@@ -104,11 +104,13 @@ public sealed class Simulator(ContentSet content, int days)
         if ((r -= P.PersuadeWeight) < 0) return Persuade(bot);
         if ((r -= P.CraftWeight) < 0) return Craft(bot);
         if ((r -= P.TradeWeight) < 0) return Trade(bot);
+        if ((r -= P.TendWeight) < 0) return Tend(bot);
+        if ((r -= P.BrewWeight) < 0) return Brew(bot);
         if (rng.NextDouble() < P.TravelChance) return Travel(bot);
         return P.NeverHunts ? Do(bot, PeacefulFiller[rng.Next(PeacefulFiller.Length)], st, region, steered: false) : Hunt(bot, st, region);
     }
 
-    private static readonly string[] PeacefulFiller = ["heal", "spare", "persuade", "explore", "meditate"];
+    private static readonly string[] PeacefulFiller = ["heal", "spare", "persuade", "explore", "meditate", "tend"];
 
     private double Do(BotAgent bot, string action, Stats st, RegionDef region, bool steered) => action switch
     {
@@ -121,6 +123,8 @@ public sealed class Simulator(ContentSet content, int days)
         "persuade" => Persuade(bot),
         "craft" => Craft(bot),
         "trade" => Trade(bot),
+        "tend" => Tend(bot),
+        "brew" => Brew(bot),
         _ => throw new InvalidOperationException($"unknown bot action '{action}'"),
     };
 
@@ -225,6 +229,22 @@ public sealed class Simulator(ContentSet content, int days)
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
 
+    /// <summary>Plant and tend growing things (growth). The spec has no base weight for it, so it borrows the craft weight (3).</summary>
+    private double Tend(BotAgent bot)
+    {
+        Event(bot, TagsOf("tend"), "craft", 1, Formulas.Context("tend", $"plot{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        AfterAction(bot);
+        return _cfg.Assumed.Pacing.CraftSeconds;
+    }
+
+    /// <summary>Brew toxins and acids (poison, acid). Borrows the craft weight (3).</summary>
+    private double Brew(BotAgent bot)
+    {
+        Event(bot, TagsOf("brew"), "craft", 1, Formulas.Context("brew", $"recipe{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        AfterAction(bot);
+        return _cfg.Assumed.Pacing.CraftSeconds;
+    }
+
     private double Travel(BotAgent bot)
     {
         var l = bot.Life; var region = _c.Regions[bot.Region]; var rng = bot.Rng;
@@ -260,7 +280,7 @@ public sealed class Simulator(ContentSet content, int days)
     private List<string> ActionsProducing(string tag, RaceDef race)
     {
         var found = _cfg.Assumed.Bots.ActionTags.Where(kv => kv.Value.Contains(tag)).Select(kv => kv.Key).ToList();
-        var hunts = _c.Creatures.Values.Any(c => c.Tags.Contains(tag)) || (tag == "absorb" && race.Kind == "slime") || tag == "magic";
+        var hunts = _c.Creatures.Values.Any(c => c.Tags.Contains(tag)) || (tag == "absorb" && race.Kind == "slime") || (tag == "decay" && race.Id == "mycelium") || tag == "magic";
         if (hunts && !found.Contains("hunt")) found.Add("hunt");
         return found;
     }

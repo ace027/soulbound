@@ -322,7 +322,8 @@
           "rule": [
             {
               "topAffinityAny": [
-                "poison"
+                "poison",
+                "acid"
               ]
             }
           ]
@@ -536,8 +537,8 @@
           "rule": [
             {
               "topAffinityAny": [
-                "life",
-                "mercy"
+                "healing",
+                "growth"
               ]
             }
           ]
@@ -551,7 +552,8 @@
           "rule": [
             {
               "topAffinityAny": [
-                "absorb"
+                "absorb",
+                "decay"
               ]
             }
           ]

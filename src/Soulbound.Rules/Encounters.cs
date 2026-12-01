@@ -73,6 +73,7 @@ public static class Encounters
             var tags = new List<string>(foe.Def.Tags) { "combat", res.UsedMagic ? "magic" : "melee" };
             tags.AddRange(usedTags);
             if (l.Race.Kind == "slime") tags.Add("absorb");
+            if (l.Race.Id == "mycelium" && foe.Def.Tags.Contains("undead")) tags.Add("decay");   // breaking down the dead
             var risk = Formulas.Risk(spec.Affinity.Risk, startHpFraction, pack.Count - 1, Math.Max(0, foe.Level - l.LifeLevel));
             var outcome = res.FinalHp / st.MaxHp < spec.Affinity.Risk.LowHpThreshold ? spec.Affinity.Outcome.NarrowEscape : spec.Affinity.Outcome.Success;
             var ev = LifeEngine.AddEvent(l, tags, spec.Affinity.Base["kill"], risk, Formulas.Context("defeat", foe.Def.Id, o.Region.Id), outcome, tierIdx + 1);

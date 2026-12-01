@@ -306,6 +306,8 @@ public sealed class PersonalityConfig
     public double VarietyPreference { get; set; }
     public double HazardFleeChance { get; set; }
     public double TierPreference { get; set; }
+    public double TendWeight { get; init; }
+    public double BrewWeight { get; init; }
     public double HealWeight { get; set; }
     public double PersuadeWeight { get; set; }
     public double TradeWeight { get; set; }

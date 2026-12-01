@@ -452,8 +452,12 @@
             "heal": 0.1,
             "persuade": 0.1,
             "craft": 0.1,
-            "trade": 0.1
-          }
+            "trade": 0.1,
+            "tend": 0.2,
+            "brew": 0.1
+          },
+          "tendWeight": 0,
+          "brewWeight": 0
         },
         "explorer": {
           "targetLevelOffset": 0,
@@ -482,8 +486,12 @@
             "heal": 0.2,
             "persuade": 0.2,
             "craft": 0.2,
-            "trade": 0.2
-          }
+            "trade": 0.2,
+            "tend": 0.2,
+            "brew": 0.1
+          },
+          "tendWeight": 0,
+          "brewWeight": 0
         },
         "casual": {
           "targetLevelOffset": -2,
@@ -512,8 +520,12 @@
             "heal": 0.5,
             "persuade": 0.5,
             "craft": 0.5,
-            "trade": 0.5
-          }
+            "trade": 0.5,
+            "tend": 0.2,
+            "brew": 0.1
+          },
+          "tendWeight": 0.01,
+          "brewWeight": 0.01
         },
         "crafter": {
           "targetLevelOffset": -1,
@@ -542,8 +554,12 @@
             "heal": 0.3,
             "persuade": 0.5,
             "craft": 1.0,
-            "trade": 1.0
-          }
+            "trade": 1.0,
+            "tend": 0.8,
+            "brew": 0.8
+          },
+          "tendWeight": 0.08,
+          "brewWeight": 0.08
         },
         "peaceful": {
           "targetLevelOffset": 0,
@@ -572,8 +588,12 @@
             "heal": 1.0,
             "persuade": 1.0,
             "craft": 0.4,
-            "trade": 0.4
-          }
+            "trade": 0.4,
+            "tend": 0.8,
+            "brew": 0.0
+          },
+          "tendWeight": 0.1,
+          "brewWeight": 0
         }
       },
       "rangedOpenerChance": 0.4,
@@ -598,8 +618,7 @@
           "mercy"
         ],
         "heal": [
-          "mercy",
-          "life"
+          "healing"
         ],
         "persuade": [
           "social"
@@ -609,6 +628,13 @@
         ],
         "trade": [
           "trade"
+        ],
+        "tend": [
+          "growth"
+        ],
+        "brew": [
+          "poison",
+          "acid"
         ]
       },
       "counterActions": {
@@ -675,7 +701,8 @@
       "Run 6 (spec update): added the Form tally (affinity since the last evolution, reset on evolving); race evolution 'top affinity' conditions now read Form. A tie for the top counts for every tied tag. No constant changed.",
       "Run 6: every affinity event now grants XP = weight x 10 x tier multiplier (x1,2,4,8,16). The x10 (xp.affinityEventXpFactor) is ASSUMED, a starting guess per the spec, not tuned; pacing is reported as measured. Event XP is ADDED to creature kill XP (reading of 'Enemy experience grows with tier and life level'). Tier: creature tier for kills/flee/spare; region danger tier for everything else (craft has no recipes yet, so craftTierProxy = regionDangerTier).",
       "Run 6: novelty context is now action:target:region (was bucketed by level band, pack size and hp). Non-creature targets are placeholders: npc0-5 and recipe0-4 per region, discovery sites, patrols.",
-      "Run 6: added Crafter and Peaceful personalities (spec shares 15 and 10 of 80, renormalised), new persuade and trade actions (trade borrows the craft base weight 3, heal borrows spare 5: the spec has no base for either), goal-steering bots (target branch picked at birth, weighted by personality) and top-up bots so every race has at least 30 lives. Peaceful bots never hunt, so they cannot die (hazards only fire inside hunts)."
+      "Run 6: added Crafter and Peaceful personalities (spec shares 15 and 10 of 80, renormalised), new persuade and trade actions (trade borrows the craft base weight 3, heal borrows spare 5: the spec has no base for either), goal-steering bots (target branch picked at birth, weighted by personality) and top-up bots so every race has at least 30 lives. Peaceful bots never hunt, so they cannot die (hazards only fire inside hunts).",
+      "Run 6 tag mapping (designer approved): new tags healing, growth, decay, acid (own tag, not poison), charm, cold, grapple, performance, sound. Heal now emits healing only (was mercy+life). New bot actions: tend (growth; craft base 3, assumed) and brew (poison+acid; craft base 3, assumed). Mycelium undead kills emit decay. Rules: sporeling [healing,growth], rotweaver [absorb,decay], acid_slime [poison,acid]."
     ]
   }
 }
