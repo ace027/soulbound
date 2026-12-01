@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "regions": [
+    {
+      "id": "sunfields",
+      "number": 1,
+      "dangerTier": 1,
+      "aether": {
+        "life": 1.5,
+        "light": 1.5,
+        "dark": 0.5
+      },
+      "neighbors": [
+        "verdant_deep",
+        "hollow_barrows",
+        "frostreach"
+      ],
+      "sunlit": true,
+      "hasShrine": true,
+      "hasTown": true
+    },
+    {
+      "id": "verdant_deep",
+      "number": 2,
+      "dangerTier": 2,
+      "aether": {
+        "life": 1.5,
+        "wind": 1.5,
+        "null": 0.5
+      },
+      "neighbors": [
+        "sunfields",
+        "ashlands",
+        "underdeep",
+        "frostreach"
+      ],
+      "sunlit": false,
+      "hasShrine": true,
+      "hasTown": false
+    },
+    {
+      "id": "ashlands",
+      "number": 3,
+      "dangerTier": 3,
+      "aether": {
+        "fire": 1.5,
+        "earth": 1.5,
+        "water": 0.5,
+        "life": 0.5
+      },
+      "neighbors": [
+        "verdant_deep",
+        "underdeep"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false
+    },
+    {
+      "id": "frostreach",
+      "number": 4,
+      "dangerTier": 3,
+      "aether": {
+        "null": 1.5,
+        "water": 1.5,
+        "fire": 0.5
+      },
+      "neighbors": [
+        "sunfields",
+        "verdant_deep",
+        "hollow_barrows"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false
+    },
+    {
+      "id": "hollow_barrows",
+      "number": 5,
+      "dangerTier": 3,
+      "aether": {
+        "dark": 1.5,
+        "null": 1.5,
+        "life": 0.5
+      },
+      "neighbors": [
+        "sunfields",
+        "frostreach",
+        "underdeep"
+      ],
+      "sunlit": false,
+      "hasShrine": true,
+      "hasTown": false
+    },
+    {
+      "id": "underdeep",
+      "number": 6,
+      "dangerTier": 4,
+      "aether": {
+        "earth": 1.5,
+        "dark": 1.5,
+        "light": 0.5,
+        "wind": 0.5
+      },
+      "neighbors": [
+        "verdant_deep",
+        "ashlands",
+        "hollow_barrows"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false
+    }
+  ]
+}

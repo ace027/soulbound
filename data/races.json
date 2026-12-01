@@ -1,0 +1,616 @@
+{
+  "schemaVersion": 1,
+  "races": [
+    {
+      "id": "human",
+      "number": 1,
+      "category": "humanoid",
+      "kind": "body",
+      "startClass": "fragile",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [],
+      "affinityBonus": 0,
+      "noveltyBonus": 0.25,
+      "basicUnlockSpeedup": 0.25,
+      "lockedSkill": {
+        "id": "versatility",
+        "number": null
+      },
+      "forms": [
+        {
+          "id": "enlightened",
+          "stage": 2,
+          "from": [
+            "human"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "mercy",
+                "meditation"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hero",
+          "stage": 2,
+          "from": [
+            "human"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "combat"
+              ]
+            },
+            {
+              "counter": "towns_defended",
+              "gte": 1
+            }
+          ]
+        },
+        {
+          "id": "noble",
+          "stage": 2,
+          "from": [
+            "human"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "social",
+                "trade"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "seeker",
+          "stage": 3,
+          "from": [
+            "enlightened"
+          ],
+          "rule": [
+            {
+              "counter": "shrines_meditated",
+              "gte": 5
+            }
+          ]
+        },
+        {
+          "id": "vanguard",
+          "stage": 3,
+          "from": [
+            "hero"
+          ],
+          "rule": [
+            {
+              "counter": "people_protected",
+              "gte": 10
+            }
+          ]
+        },
+        {
+          "id": "envoy",
+          "stage": 3,
+          "from": [
+            "noble"
+          ],
+          "rule": null
+        },
+        {
+          "id": "saint",
+          "stage": 4,
+          "from": [
+            "seeker"
+          ],
+          "rule": [
+            {
+              "counter": "heals",
+              "gte": 50
+            },
+            {
+              "pacifismGte": 0.8
+            }
+          ]
+        },
+        {
+          "id": "ascetic",
+          "stage": 4,
+          "from": [
+            "seeker"
+          ],
+          "rule": [
+            {
+              "counter": "meditations",
+              "gte": 100
+            }
+          ]
+        },
+        {
+          "id": "champion",
+          "stage": 4,
+          "from": [
+            "vanguard"
+          ],
+          "rule": [
+            {
+              "counter": "duels_won",
+              "gte": 10
+            }
+          ]
+        },
+        {
+          "id": "general",
+          "stage": 4,
+          "from": [
+            "vanguard"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lord",
+          "stage": 4,
+          "from": [
+            "envoy"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blessed",
+          "stage": 5,
+          "from": [
+            "saint"
+          ],
+          "rule": [
+            {
+              "counter": "heals",
+              "gte": 100
+            }
+          ]
+        },
+        {
+          "id": "still_master",
+          "stage": 5,
+          "from": [
+            "ascetic"
+          ],
+          "rule": null
+        },
+        {
+          "id": "paragon",
+          "stage": 5,
+          "from": [
+            "champion"
+          ],
+          "rule": [
+            {
+              "counter": "duels_won",
+              "gte": 25
+            }
+          ]
+        },
+        {
+          "id": "warlord",
+          "stage": 5,
+          "from": [
+            "general"
+          ],
+          "rule": null
+        },
+        {
+          "id": "high_lord",
+          "stage": 5,
+          "from": [
+            "lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "exalted",
+          "stage": 6,
+          "from": [
+            "blessed"
+          ],
+          "rule": null
+        },
+        {
+          "id": "philosopher",
+          "stage": 6,
+          "from": [
+            "still_master"
+          ],
+          "rule": null
+        },
+        {
+          "id": "exemplar",
+          "stage": 6,
+          "from": [
+            "paragon",
+            "warlord"
+          ],
+          "rule": [
+            {
+              "counter": "champion_kills",
+              "gte": 1
+            }
+          ]
+        },
+        {
+          "id": "regent",
+          "stage": 6,
+          "from": [
+            "high_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "seraph",
+          "stage": 7,
+          "from": [
+            "exalted"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sage",
+          "stage": 7,
+          "from": [
+            "philosopher"
+          ],
+          "rule": null
+        },
+        {
+          "id": "legend",
+          "stage": 7,
+          "from": [
+            "exemplar"
+          ],
+          "rule": null
+        },
+        {
+          "id": "emperor",
+          "stage": 7,
+          "from": [
+            "regent"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "slime",
+      "number": 9,
+      "category": "monster",
+      "kind": "slime",
+      "startClass": "weakest",
+      "rarity": "common",
+      "baseArmor": 0,
+      "affinityBonusTags": [
+        "absorb",
+        "water"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "absorb",
+        "number": 209
+      },
+      "forms": [
+        {
+          "id": "greater_slime",
+          "stage": 2,
+          "from": [
+            "slime"
+          ],
+          "rule": [
+            {
+              "counter": "absorbs",
+              "gte": 50
+            }
+          ]
+        },
+        {
+          "id": "acid_slime",
+          "stage": 2,
+          "from": [
+            "slime"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "poison"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "crystal_slime",
+          "stage": 2,
+          "from": [
+            "slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elder_slime",
+          "stage": 3,
+          "from": [
+            "greater_slime"
+          ],
+          "rule": [
+            {
+              "counter": "elite_kills",
+              "gte": 10
+            }
+          ]
+        },
+        {
+          "id": "venom_slime",
+          "stage": 3,
+          "from": [
+            "acid_slime"
+          ],
+          "rule": [
+            {
+              "counter": "form_kills",
+              "gte": 20
+            }
+          ]
+        },
+        {
+          "id": "quartz_slime",
+          "stage": 3,
+          "from": [
+            "crystal_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mimic_slime",
+          "stage": 4,
+          "from": [
+            "elder_slime"
+          ],
+          "rule": [
+            {
+              "distinct": "species",
+              "distinctGte": 20
+            }
+          ]
+        },
+        {
+          "id": "king_slime",
+          "stage": 4,
+          "from": [
+            "elder_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "corrosion_slime",
+          "stage": 4,
+          "from": [
+            "venom_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plague_slime",
+          "stage": 4,
+          "from": [
+            "venom_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "gem_slime",
+          "stage": 4,
+          "from": [
+            "quartz_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "doppel_slime",
+          "stage": 5,
+          "from": [
+            "mimic_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "slime_warden",
+          "stage": 5,
+          "from": [
+            "king_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ruin_slime",
+          "stage": 5,
+          "from": [
+            "corrosion_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blight_slime",
+          "stage": 5,
+          "from": [
+            "plague_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "prism_slime",
+          "stage": 5,
+          "from": [
+            "gem_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "omni_slime",
+          "stage": 6,
+          "from": [
+            "doppel_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "slime_regent",
+          "stage": 6,
+          "from": [
+            "slime_warden"
+          ],
+          "rule": null
+        },
+        {
+          "id": "abyss_slime",
+          "stage": 6,
+          "from": [
+            "ruin_slime",
+            "blight_slime",
+            "prism_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chaos_slime",
+          "stage": 7,
+          "from": [
+            "omni_slime"
+          ],
+          "rule": null
+        },
+        {
+          "id": "slime_sovereign",
+          "stage": 7,
+          "from": [
+            "slime_regent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "void_slime",
+          "stage": 7,
+          "from": [
+            "abyss_slime"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "mycelium",
+      "number": 17,
+      "category": "spirit",
+      "kind": "spirit",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 0,
+      "affinityBonusTags": [
+        "earth",
+        "absorb",
+        "scholarship"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "main_network",
+        "number": null
+      },
+      "forms": [
+        {
+          "id": "fruiting_mycelium",
+          "stage": 2,
+          "from": [
+            "mycelium"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "earth",
+                "absorb",
+                "scholarship"
+              ]
+            }
+          ],
+          "source": "assumed"
+        },
+        {
+          "id": "rootweaver",
+          "stage": 3,
+          "from": [
+            "fruiting_mycelium"
+          ],
+          "rule": [
+            {
+              "counter": "discoveries",
+              "gte": 10
+            }
+          ],
+          "source": "assumed"
+        },
+        {
+          "id": "deep_network",
+          "stage": 4,
+          "from": [
+            "rootweaver"
+          ],
+          "rule": [
+            {
+              "distinct": "species",
+              "distinctGte": 15
+            }
+          ],
+          "source": "assumed"
+        },
+        {
+          "id": "hyphal_elder",
+          "stage": 5,
+          "from": [
+            "deep_network"
+          ],
+          "rule": [
+            {
+              "counter": "regions_visited",
+              "gte": 6
+            }
+          ],
+          "source": "assumed"
+        },
+        {
+          "id": "great_mycelium",
+          "stage": 6,
+          "from": [
+            "hyphal_elder"
+          ],
+          "rule": [
+            {
+              "counter": "champion_kills",
+              "gte": 1
+            }
+          ],
+          "source": "assumed"
+        },
+        {
+          "id": "world_root",
+          "stage": 7,
+          "from": [
+            "great_mycelium"
+          ],
+          "rule": null,
+          "source": "assumed"
+        }
+      ],
+      "fireMultiplier": 2.0
+    }
+  ]
+}

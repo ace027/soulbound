@@ -1,0 +1,210 @@
+namespace Soulbound.Rules;
+
+public sealed class Foe
+{
+    public required CreatureDef Def { get; init; }
+    public int Level { get; init; }
+    public double Lf { get; init; }
+    public double Hp { get; set; }
+    public double MaxHp { get; init; }
+    public double Armor { get; init; }
+    public double NextAttack { get; set; }
+    public bool Alive => Hp > 0;
+}
+
+public sealed class FightOptions
+{
+    public required RegionDef Region { get; init; }
+    public double FleeBelowHp { get; init; } = 0.2;
+    public bool Ambush { get; init; }
+    public bool RangedOpener { get; init; }
+    public bool Daytime { get; init; } = true;
+}
+
+public sealed class FightResult
+{
+    public bool Won { get; set; }
+    public bool Fled { get; set; }
+    public bool Died { get; set; }
+    public double Seconds { get; set; }
+    public double FinalHp { get; set; }
+    public double MinHpFraction { get; set; } = 1;
+    public double DamageTaken { get; set; }
+    public double FireDamage { get; set; }
+    public double ColdDamage { get; set; }
+    public int Blocks { get; set; }
+    public int RangedHits { get; set; }
+    public bool UsedMagic { get; set; }
+    public int TerrorFaced { get; set; }
+    public Dictionary<string, int> SkillUses { get; } = new();
+    public HashSet<string> HitBy { get; } = new();
+    public List<Foe> Killed { get; } = [];
+    public string? KilledBy { get; set; }
+}
+
+public static class Combat
+{
+    public static Foe MakeFoe(ContentSet c, CreatureDef def, int level)
+    {
+        var t = c.Config.Assumed.Combat.CreatureTiers[def.Tier];
+        var lf = Formulas.LevelFactor(c.Config.Spec.Levels, level);
+        return new Foe { Def = def, Level = level, Lf = lf, Hp = t.Hp * lf, MaxHp = t.Hp * lf, Armor = t.Armor * lf };
+    }
+
+    private static double Variance(Random rng, double v) => 1 + (rng.NextDouble() * 2 - 1) * v;
+
+    /// <summary>Resolve one fight by formula, with no movement or physics. Bots choose; the math decides.</summary>
+    public static FightResult Fight(ContentSet c, LifeState l, List<Foe> foes, FightOptions o, Random rng)
+    {
+        var spec = c.Config.Spec; var asm = c.Config.Assumed; var ac = asm.Combat; var fx = asm.SkillEffects;
+        var st = LifeEngine.Derive(l);
+        var res = new FightResult();
+        double hp = Math.Min(l.Hp, st.MaxHp), motes = Math.Min(l.Motes, st.MaxMotes), will = 0, t = 0;
+        var maxWill = st.Resolve * spec.Will.MeterAtResolve100 / 100.0;
+        SpiritBand? band = null; double drain = 0;
+        if (st.Spirit)
+        {
+            var m = ac.SpiritFightManifestationPercent;
+            band = Formulas.SpiritBandFor(spec.Spirit, m); drain = Formulas.SpiritDrain(spec.Spirit, m);
+        }
+        var actives = l.Skills.Keys.Select(id => c.Skills[id])
+            .Where(d => d is { Category: "active", Power: > 0 } && d.System is "magic" or "will").OrderByDescending(d => d.Power!.Value).ToList();
+        var aspect = actives.FirstOrDefault(d => d.System == "magic")?.Aspect;
+        var density = aspect is null ? 1.0 : o.Region.Aether.GetValueOrDefault(aspect, 1.0);
+        var parry = l.Skills.ContainsKey("parry");
+        var fearRes = LifeEngine.IsActive(l, "fear_resistance");
+        var playerMit = Formulas.Mitigation(spec.Combat, st.Armor, st.LevelFactor);
+        var lastFlee = -99.0; var nextPlayer = 0.0; var minHp = hp;
+
+        for (var i = 0; i < foes.Count; i++) foes[i].NextAttack = 0.75 + 0.3 * i;
+        foreach (var f in foes) if (f.Def.Terror) res.TerrorFaced++;
+
+        void FoeAttack(Foe f)
+        {
+            if (rng.NextDouble() < (parry ? ac.ParryBlockChance : ac.BlockChance))
+            { res.Blocks++; will = Math.Min(maxWill, will + spec.Will.PerfectParryOrDodge); return; }
+            var ts = ac.CreatureTiers[f.Def.Tier];
+            var dmg = Formulas.Damage(spec.Combat, ts.Power, f.Lf, playerMit) * Variance(rng, ac.DamageVariance);
+            if (st.Spirit && f.Def.Power == "will") dmg *= band!.PhysicalTaken;
+            if (f.Def.Tags.Contains("fire")) { dmg *= l.Race.FireMultiplier; if (LifeEngine.IsActive(l, "fire_resistance")) dmg *= 1 - fx.FireResistanceReduction; res.FireDamage += dmg; }
+            if (f.Def.Tags.Contains("ice")) { if (LifeEngine.IsActive(l, "cold_resistance")) dmg *= 1 - fx.ColdResistanceReduction; res.ColdDamage += dmg; }
+            if (LifeEngine.IsActive(l, "pain_tolerance")) dmg *= 1 - fx.PainToleranceReduction;
+            hp -= dmg; res.DamageTaken += dmg; res.HitBy.Add(f.Def.Id);
+            var low = hp / st.MaxHp < spec.Will.LowHpThreshold ? spec.Will.LowHpMultiplier : 1;
+            will = Math.Min(maxWill, will + dmg / st.MaxHp / 0.05 * spec.Will.DamagePerFivePercentMaxHp * low);
+            minHp = Math.Min(minHp, hp);
+            if (hp <= 0) res.KilledBy ??= f.Def.Id;
+        }
+
+        double PlayerDamage(Foe target, double power, bool physical)
+        {
+            var mit = Formulas.Mitigation(spec.Combat, target.Armor, target.Lf);
+            var d = Formulas.Damage(spec.Combat, power, st.AttackScalar, mit) * Variance(rng, ac.DamageVariance);
+            if (st.Spirit && physical) d *= band!.PhysicalDealt;
+            if (target.Def.Terror && !fearRes) d *= ac.FearDamageMultiplier;
+            return d;
+        }
+
+        if (o.RangedOpener && l.Race.Kind == "body")
+        {
+            var shots = 3;
+            for (var i = 0; i < shots; i++) { var tgt = foes.FirstOrDefault(f => f.Alive); if (tgt is null) break; tgt.Hp -= PlayerDamage(tgt, ac.BasicAttackPower, true); res.RangedHits++; }
+            t = shots * ac.PlayerAttackIntervalSeconds; nextPlayer = t;
+            foreach (var f in foes) f.NextAttack += t;
+            foreach (var f in foes.Where(f => !f.Alive && !res.Killed.Contains(f))) res.Killed.Add(f);
+        }
+        if (o.Ambush && !LifeEngine.IsActive(l, "danger_sense"))
+            for (var k = 0; k < ac.AmbushFreeAttacks; k++) foreach (var f in foes.Where(f => f.Alive)) FoeAttack(f);
+
+        while (hp > 0 && foes.Any(f => f.Alive) && t < ac.MaxFightSeconds)
+        {
+            var nextFoe = foes.Where(f => f.Alive).MinBy(f => f.NextAttack)!;
+            var next = Math.Min(nextPlayer, nextFoe.NextAttack);
+            var dt = Math.Max(0, next - t); t = next;
+            if (!st.Spirit) motes = Math.Min(st.MaxMotes, motes + spec.Mana.FlowMotesPerSecond * density * dt);
+            if (st.Spirit) hp -= drain * dt;
+            var alive = foes.Count(f => f.Alive);
+            if (alive > 1) will = Math.Min(maxWill, will + Math.Min(alive - 1, spec.Will.ExtraFoeCap) * spec.Will.ExtraFoePerSecond * dt);
+
+            if (nextPlayer <= nextFoe.NextAttack)
+            {
+                SkillDef? skill = null;
+                foreach (var d in actives)
+                {
+                    if (d.System == "will" && will >= Formulas.WillCost(spec.Will, d.Power!.Value)) { skill = d; break; }
+                    if (d.System == "magic" && (st.Spirit || motes >= Formulas.MoteCost(spec, asm, d.Power!.Value))) { skill = d; break; }
+                }
+                var power = skill?.Power ?? ac.BasicAttackPower;
+                var physical = skill is null || skill.System == "will";
+                var targets = skill is { Target: "area" } ? foes.Where(f => f.Alive).ToList() : [foes.First(f => f.Alive)];
+                foreach (var tg in targets) tg.Hp -= PlayerDamage(tg, power, physical);
+                if (skill is not null)
+                {
+                    if (skill.System == "will") will -= Formulas.WillCost(spec.Will, power);
+                    else { res.UsedMagic = true; if (!st.Spirit) motes -= Formulas.MoteCost(spec, asm, power); }
+                    res.SkillUses[skill.Id] = res.SkillUses.GetValueOrDefault(skill.Id) + 1;
+                    var s = l.Skills[skill.Id];
+                    if (alive > 1) s.UsesGroup++; else if (hp / st.MaxHp < ac.FleeingUsageHpFraction) s.UsesFleeing++; else s.UsesSingle++;
+                }
+                var lowMult = hp / st.MaxHp < spec.Will.LowHpThreshold ? spec.Will.LowHpMultiplier : 1;
+                will = Math.Min(maxWill, will + spec.Will.Hit * lowMult);
+                foreach (var f in foes.Where(f => !f.Alive && !res.Killed.Contains(f))) res.Killed.Add(f);
+                nextPlayer += ac.PlayerAttackIntervalSeconds;
+            }
+            else
+            {
+                FoeAttack(nextFoe);
+                nextFoe.NextAttack += ac.CreatureAttackIntervalSeconds;
+            }
+
+            if (hp > 0 && hp / st.MaxHp < o.FleeBelowHp && t - lastFlee >= ac.FleeAttemptIntervalSeconds && foes.Any(f => f.Alive))
+            {
+                lastFlee = t;
+                if (rng.NextDouble() < ac.FleeSuccessChance) { res.Fled = true; break; }
+            }
+        }
+
+        res.Seconds = t;
+        res.Died = hp <= 0;
+        res.Won = !res.Died && !res.Fled && foes.All(f => !f.Alive);
+        res.FinalHp = Math.Max(hp, 0);
+        res.MinHpFraction = Math.Max(minHp, 0) / st.MaxHp;
+        l.Hp = res.FinalHp; l.Motes = motes;
+        return res;
+    }
+
+    /// <summary>A bot's judgement before a fight: expected fraction of max HP left after fighting the whole pack. Deterministic, ignores resource limits, so real fights can disagree.</summary>
+    public static double PredictHpFraction(ContentSet c, LifeState l, CreatureDef def, int level, int pack, bool ambush = false)
+    {
+        var spec = c.Config.Spec; var ac = c.Config.Assumed.Combat;
+        var st = LifeEngine.Derive(l);
+        var foe = MakeFoe(c, def, level);
+        var best = l.Skills.Keys.Select(id => c.Skills[id]).Where(d => d is { Category: "active", Power: > 0 } && d.System is "magic" or "will").Select(d => d.Power!.Value).DefaultIfEmpty(ac.BasicAttackPower).Max();
+        var w = ac.PredictionBestPowerWeight;
+        var power = w * best + (1 - w) * ac.BasicAttackPower;
+        var dealt = Formulas.Damage(spec.Combat, power, st.AttackScalar, Formulas.Mitigation(spec.Combat, foe.Armor, foe.Lf));
+        var band = st.Spirit ? Formulas.SpiritBandFor(spec.Spirit, ac.SpiritFightManifestationPercent) : null;
+        if (band is not null) dealt *= band.PhysicalDealt;
+        var tts = foe.MaxHp / Math.Max(0.01, dealt) * ac.PlayerAttackIntervalSeconds;
+        var ts = ac.CreatureTiers[def.Tier];
+        var taken = Formulas.Damage(spec.Combat, ts.Power, foe.Lf, Formulas.Mitigation(spec.Combat, st.Armor, st.LevelFactor));
+        if (band is not null && def.Power == "will") taken *= band.PhysicalTaken;
+        if (def.Tags.Contains("fire")) taken *= l.Race.FireMultiplier;
+        var foeDps = taken / ac.CreatureAttackIntervalSeconds * (1 - ac.BlockChance);
+        var total = foeDps * tts * pack * (pack + 1) / 2.0;
+        if (ambush) total += taken * ac.AmbushFreeAttacks * pack;
+        return l.Hp / st.MaxHp - total / st.MaxHp;
+    }
+
+    /// <summary>Solo time-to-kill of one creature of a tier at equal level, for checking the Numbers tab's targets. Uses an Ember-Touch-class attack mix.</summary>
+    public static double ReferenceTtkSeconds(ContentSet c, string tier, int level, int partySize)
+    {
+        var spec = c.Config.Spec; var ac = c.Config.Assumed.Combat;
+        var ts = ac.CreatureTiers[tier]; var lf = Formulas.LevelFactor(spec.Levels, level);
+        var armor = ts.Armor * lf;
+        var mit = Formulas.Mitigation(spec.Combat, armor, lf);
+        var power = 0.5 * c.Skills["ember_touch"].Power!.Value + 0.5 * ac.BasicAttackPower;
+        var dps = Formulas.Damage(spec.Combat, power, lf, mit) / ac.PlayerAttackIntervalSeconds * partySize;
+        return ts.Hp * lf / dps;
+    }
+}

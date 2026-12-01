@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Every tunable constant lives here. `spec` holds values taken from the design spec's Numbers tab; `assumed` holds values the spec does not give, invented so the simulator can run. Tune `assumed` freely; changing `spec` means the spec changed.",
+  "spec": {
+    "time": {
+      "inGameDayRealMinutes": 40,
+      "turningRealDays": 90,
+      "revivalWindowRealMinutes": 60,
+      "fledglingProtectionInGameDays": 5,
+      "currentAffinityHalfLifeInGameDays": 1,
+      "skillDormancyInGameDays": 5,
+      "generatedProbationRealDays": 2,
+      "regionCrossingRealMinutes": 10
+    },
+    "levels": {
+      "xpBase": 50,
+      "xpExponent": 1.6,
+      "stageGates": [
+        10,
+        10,
+        10,
+        20,
+        20,
+        40
+      ],
+      "apexLevelCap": 20,
+      "statGrowthPerLifeLevel": 0.035,
+      "coreGainPerLifeLevel": 1,
+      "resolveGainEveryLifeLevels": 2
+    },
+    "startStats": {
+      "fragile": {
+        "hp": 55,
+        "core": 30,
+        "resolve": 70
+      },
+      "weakest": {
+        "hp": 60,
+        "core": 20,
+        "resolve": 80
+      },
+      "weak": {
+        "hp": 80,
+        "core": 25,
+        "resolve": 90
+      },
+      "average": {
+        "hp": 100,
+        "core": 30,
+        "resolve": 100
+      },
+      "strong": {
+        "hp": 140,
+        "core": 40,
+        "resolve": 120
+      },
+      "spiritResonance": 90
+    },
+    "formMultipliers": [
+      1.0,
+      1.05,
+      1.1,
+      1.2,
+      1.3,
+      1.4,
+      1.6
+    ],
+    "affinity": {
+      "base": {
+        "hit": 1,
+        "craft": 3,
+        "kill": 5,
+        "spare": 5,
+        "persuade": 5,
+        "discovery": 10
+      },
+      "risk": {
+        "lowHpThreshold": 0.25,
+        "lowHpMultiplier": 2,
+        "perExtraFoe": 0.25,
+        "perLevelAboveYou": 0.5,
+        "cap": 3
+      },
+      "outcome": {
+        "success": 1,
+        "narrowEscape": 1.5,
+        "failure": 0.3
+      },
+      "basicUnlockThreshold": 100,
+      "uniqueLifetimeThreshold": 1500
+    },
+    "mastery": {
+      "cumulativePointsForLevel2To10": [
+        10,
+        25,
+        45,
+        70,
+        100,
+        140,
+        190,
+        250,
+        320
+      ]
+    },
+    "ranks": {
+      "pointsForRank1To5": [
+        0,
+        20,
+        60,
+        150,
+        300
+      ]
+    },
+    "combat": {
+      "damagePowerMultiplier": 4,
+      "mitigationLevelFactorScale": 100,
+      "mitigationCap": 0.75,
+      "ttkTargetsSeconds": {
+        "lesser": [
+          2,
+          3
+        ],
+        "even": [
+          10,
+          15
+        ],
+        "elite": [
+          30,
+          45
+        ],
+        "champion": [
+          90,
+          90
+        ],
+        "calamity": [
+          360,
+          600
+        ]
+      },
+      "ttkPartySize": {
+        "lesser": 1,
+        "even": 1,
+        "elite": 1,
+        "champion": 3,
+        "calamity": 5
+      }
+    },
+    "mana": {
+      "weaveCostMotes": [
+        4,
+        10
+      ],
+      "flowMotesPerSecond": 1.5
+    },
+    "will": {
+      "meterAtResolve100": 100,
+      "hit": 2,
+      "perfectParryOrDodge": 10,
+      "damagePerFivePercentMaxHp": 1,
+      "extraFoePerSecond": 1,
+      "extraFoeCap": 4,
+      "lowHpThreshold": 0.25,
+      "lowHpMultiplier": 2,
+      "outOfCombatDrainPerSecond": 5,
+      "outOfCombatDrainDelaySeconds": 5,
+      "techniqueCostBase": 6,
+      "techniqueCostPerPower": 0.7
+    },
+    "spirit": {
+      "drainAt30Percent": 0.5,
+      "drainAt100Percent": 2,
+      "drainStartsAbovePercent": 30,
+      "approachRatePerSecond": 0.2,
+      "sunDrainPerSecond": 0.02,
+      "bands": {
+        "astral": {
+          "min": 0,
+          "max": 29,
+          "physicalTaken": 0.0,
+          "physicalDealt": 0.0
+        },
+        "faint": {
+          "min": 30,
+          "max": 59,
+          "physicalTaken": 0.5,
+          "physicalDealt": 0.7
+        },
+        "present": {
+          "min": 60,
+          "max": 89,
+          "physicalTaken": 0.8,
+          "physicalDealt": 0.9
+        },
+        "embodied": {
+          "min": 90,
+          "max": 100,
+          "physicalTaken": 1.0,
+          "physicalDealt": 1.1
+        }
+      }
+    },
+    "powerBudgets": {
+      "title": 0,
+      "basic": 8,
+      "advanced": 14,
+      "unique": 22,
+      "mythic": 36,
+      "unison": 54,
+      "passiveBonusCap": {
+        "title": 0.05,
+        "basic": 0.1,
+        "advanced": 0.2,
+        "unique": 0.3,
+        "mythic": 0.45
+      }
+    },
+    "items": {
+      "quality": {
+        "crude": 0.8,
+        "standard": 1.0,
+        "fine": 1.15,
+        "masterwork": 1.3,
+        "legendary": 1.5
+      },
+      "ruinedScrapFraction": 0.5
+    },
+    "soul": {
+      "essencePerLifeLevel": 7,
+      "lifetimeAffinityDivisor": 100,
+      "imprintCosts": {
+        "affinityMemory": 50,
+        "titleInheritance": 100,
+        "skillEcho": 150,
+        "raceInfluence": 150,
+        "soulDepthBase": 300
+      },
+      "depthGainPerPoint": 0.05,
+      "depthMax": 10,
+      "attunementCapPerAspect": 30,
+      "factionLegacyCap": 50
+    },
+    "rarityDrawWeights": {
+      "common": 50,
+      "uncommon": 30,
+      "rare": 20
+    }
+  },
+  "assumed": {
+    "_comment": "The spec gives no value for any of these. They exist so the simulator can run; report misses before tuning them.",
+    "combat": {
+      "playerAttackIntervalSeconds": 1.0,
+      "creatureAttackIntervalSeconds": 1.5,
+      "basicAttackPower": 3,
+      "damageVariance": 0.15,
+      "maxFightSeconds": 120,
+      "fleeSuccessChance": 0.7,
+      "mitigationUsesDefenderLevelFactor": true,
+      "playerBaseArmorByKind": {
+        "body": 20,
+        "slime": 0,
+        "spirit": 0
+      },
+      "moteCostFormula": {
+        "base": 1,
+        "perPower": 0.9
+      },
+      "creatureTiers": {
+        "lesser": {
+          "hp": 30,
+          "power": 1.0,
+          "armor": 0,
+          "xp": 12
+        },
+        "common": {
+          "hp": 160,
+          "power": 1.8,
+          "armor": 10,
+          "xp": 40
+        },
+        "elite": {
+          "hp": 480,
+          "power": 0.8,
+          "armor": 20,
+          "xp": 120
+        },
+        "champion": {
+          "hp": 3500,
+          "power": 2.0,
+          "armor": 40,
+          "xp": 600
+        },
+        "calamity": {
+          "hp": 25000,
+          "power": 4.0,
+          "armor": 80,
+          "xp": 3000
+        }
+      },
+      "packSizeBySwarm": [
+        1,
+        3
+      ],
+      "fireWeaknessMultiplier": 2.0,
+      "blockChance": 0.1,
+      "parryBlockChance": 0.25,
+      "fearDamageMultiplier": 0.8,
+      "ambushFreeAttacks": 2,
+      "spiritFightManifestationPercent": 45,
+      "fleeAttemptIntervalSeconds": 3,
+      "fleeingUsageHpFraction": 0.35,
+      "predictionBestPowerWeight": 0.5
+    },
+    "xp": {
+      "perEnemyLevel": 0.05
+    },
+    "pacing": {
+      "seekSecondsBetweenEncounters": 25,
+      "restHpRegenPerSecond": 0.015,
+      "exploreSecondsPerDiscovery": 120,
+      "meditationSeconds": 300,
+      "craftSeconds": 180,
+      "helpSeconds": 120,
+      "restUntilHpFraction": 0.95
+    },
+    "hazard": {
+      "_comment": "Chance per encounter that something much stronger finds the bot (accidents, wandering elites, ambushes).",
+      "perEncounterByRegionDanger": [
+        0,
+        0.0005,
+        0.001,
+        0.0015,
+        0.0025
+      ],
+      "tiersAbove": [
+        1,
+        2
+      ],
+      "ambushChance": 0.5
+    },
+    "revival": {
+      "allyRevivalChance": 0.25,
+      "helpArrivesWithinMinutes": [
+        5,
+        50
+      ],
+      "letGoImmediatelyChance": 0.4,
+      "driftTouchedHpMultiplier": 0.8,
+      "driftTouchedInGameDays": 1,
+      "revivedHpFraction": 0.5
+    },
+    "essence": {
+      "deedBonuses": {
+        "evolution": 10,
+        "championKill": 15,
+        "discoveryPer10": 1,
+        "survivedToTurningEnd": 0
+      },
+      "spendPolicy": [
+        "skillEcho",
+        "affinityMemory",
+        "raceInfluence",
+        "soulDepth"
+      ],
+      "unspentEssenceCarriesOver": true,
+      "affinityMemoryAmount": 60,
+      "deathImprints": {
+        "fire": "fire_resistance",
+        "ice": "cold_resistance",
+        "water": "cold_resistance",
+        "dark": "fear_resistance",
+        "spirit": "fear_resistance",
+        "earth": "stone_skin",
+        "beast": "endurance"
+      },
+      "_deathImprintNote": "How you died seeds a free imprint for the next life (spec, Main tab): the killer's first matching tag picks a resistance skill; otherwise its first tag becomes banked affinity. A peaceful passing earns none."
+    },
+    "bots": {
+      "mixSpecShares": {
+        "fighter": 25,
+        "explorer": 15,
+        "casual": 15
+      },
+      "mixRenormalizedPercent": {
+        "fighter": 45,
+        "explorer": 27,
+        "casual": 28
+      },
+      "schedules": {
+        "casual": 1.0,
+        "regular": 2.5,
+        "hardcore": 6.0
+      },
+      "scheduleByPersonality": {
+        "fighter": {
+          "regular": 0.6,
+          "hardcore": 0.4
+        },
+        "explorer": {
+          "regular": 0.8,
+          "hardcore": 0.2
+        },
+        "casual": {
+          "casual": 1.0
+        }
+      },
+      "personalities": {
+        "fighter": {
+          "targetLevelOffset": 1,
+          "minHpFractionAfterFight": 0.25,
+          "fleeBelowHp": 0.15,
+          "exploreWeight": 0.05,
+          "meditateWeight": 0.02,
+          "spareChance": 0.02,
+          "restBelowHp": 0.5,
+          "travelChance": 0.01,
+          "craftWeight": 0.01,
+          "varietyPreference": 0.5,
+          "hazardFleeChance": 0.5,
+          "tierPreference": 1.0
+        },
+        "explorer": {
+          "targetLevelOffset": 0,
+          "minHpFractionAfterFight": 0.4,
+          "fleeBelowHp": 0.3,
+          "exploreWeight": 0.35,
+          "meditateWeight": 0.05,
+          "spareChance": 0.05,
+          "restBelowHp": 0.6,
+          "travelChance": 0.04,
+          "craftWeight": 0.03,
+          "varietyPreference": 1.0,
+          "hazardFleeChance": 0.7,
+          "tierPreference": 0.5
+        },
+        "casual": {
+          "targetLevelOffset": -2,
+          "minHpFractionAfterFight": 0.6,
+          "fleeBelowHp": 0.4,
+          "exploreWeight": 0.1,
+          "meditateWeight": 0.1,
+          "spareChance": 0.1,
+          "restBelowHp": 0.7,
+          "travelChance": 0.02,
+          "craftWeight": 0.06,
+          "varietyPreference": 0.3,
+          "hazardFleeChance": 0.8,
+          "tierPreference": 0.0
+        }
+      },
+      "rangedOpenerChance": 0.4
+    },
+    "evolution": {
+      "choiceByPersonality": true
+    },
+    "skillEffects": {
+      "stoneSkinArmorBonus": 0.25,
+      "enduranceHpBonus": 0.08,
+      "fireResistanceReduction": 0.25,
+      "coldResistanceReduction": 0.25,
+      "painToleranceReduction": 0.05,
+      "devourerHealFraction": 0.1,
+      "devourerSkillChance": 0.05,
+      "scentTrackingSeekMultiplier": 0.7,
+      "masteryPointsPerUse": 0.4,
+      "absorbHealFraction": 0.05
+    },
+    "world": {
+      "discoverySitesPerRegion": 6,
+      "towns": {
+        "defendChancePerPackFightInTown": 0.2,
+        "peopleProtectedPerDefense": [
+          2,
+          5
+        ]
+      },
+      "creatureLevelBandWidth": 5,
+      "trailChance": 0.3,
+      "sneakChance": 0.3,
+      "unvisitedTravelChance": 0.5
+    },
+    "_calibrationLog": [
+      "Run 1 (first sim): every life ended in ~4 play hours; deaths came almost entirely from `hazard`. hazard.perEncounterByRegionDanger [0,.004,.008,.012,.02] -> [0,.0005,.001,.0015,.0025].",
+      "Run 2: with hazard off nobody died, but nobody got past stage 3 either: Elite and Champion foes out-damaged any player at equal level, so bots refused them and `duels_won` (Champion/Paragon) never rose. creatureTiers power: common 2.0->1.8, elite 3.5->0.8, champion 7->2.0, calamity 14->4. Elite/Champion HP is fixed by the Numbers tab's time-to-kill targets, so damage is the only free knob.",
+      "Run 3: stage 3 stalled because `towns_defended`/`people_protected` (Hero/Vanguard) rarely fired. world.towns.defendChancePerPackFightInTown 0.05->0.2, peopleProtectedPerDefense [1,4]->[2,5].",
+      "Not tuned: creatureTiers.xp and xp.perEnemyLevel were set once, from the stage-2 target (3-4 h), and never touched again. Every other miss is reported as measured.",
+      "Run 4: the time-to-kill check read Champion 104 s (target 90) and Calamity 800 s (target 360-600). creatureTiers hp: champion 4000->3500, calamity 40000->25000. Those HP values exist only to meet the Numbers tab's targets.",
+      "Run 5 (review): a turning ending is a peaceful passing (World tab), so lives still alive on day 90 are now distilled like any other; a life-level cap of 124 is enforced; the hard-coded literals in the bot and combat code moved here (fleeingUsageHpFraction, predictionBestPowerWeight, ambushChance, helpSeconds, trailChance, sneakChance, rangedOpenerChance, revivedHpFraction). None of that changed a value."
+    ]
+  }
+}

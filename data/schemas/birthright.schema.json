@@ -1,0 +1,54 @@
+{
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "birthrights"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "birthrights": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "tags"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 508,
+            "maximum": 571
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "system": {
+            "enum": [
+              "magic",
+              "will",
+              "astral",
+              "none"
+            ]
+          },
+          "power": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:soulbound:schema:birthright.schema.json"
+}

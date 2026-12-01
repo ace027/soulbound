@@ -1,0 +1,364 @@
+{
+  "schemaVersion": 1,
+  "creatures": [
+    {
+      "id": "forest_wolf",
+      "number": 1,
+      "family": "beast",
+      "tier": "lesser",
+      "behavior": "swarm",
+      "power": "will",
+      "tags": [
+        "beast"
+      ],
+      "regions": [
+        "verdant_deep",
+        "frostreach"
+      ],
+      "teaches": "scent_tracking",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "dire_boar",
+      "number": 2,
+      "family": "beast",
+      "tier": "common",
+      "behavior": "bruiser",
+      "power": "will",
+      "tags": [
+        "beast"
+      ],
+      "regions": [
+        "sunfields",
+        "verdant_deep"
+      ],
+      "teaches": "power_strike",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "cave_bear",
+      "number": 3,
+      "family": "beast",
+      "tier": "common",
+      "behavior": "bruiser",
+      "power": "will",
+      "tags": [
+        "beast"
+      ],
+      "regions": [
+        "underdeep"
+      ],
+      "teaches": "endurance",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "shadow_panther",
+      "number": 4,
+      "family": "beast",
+      "tier": "elite",
+      "behavior": "ambusher",
+      "power": "will",
+      "tags": [
+        "beast",
+        "dark",
+        "stealth"
+      ],
+      "regions": [
+        "underdeep"
+      ],
+      "teaches": "shadow_meld",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "slime",
+      "number": 5,
+      "family": "monster",
+      "tier": "lesser",
+      "behavior": "swarm",
+      "power": "magic",
+      "tags": [
+        "absorb"
+      ],
+      "regions": [
+        "underdeep"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "goblin_raider",
+      "number": 6,
+      "family": "monster",
+      "tier": "lesser",
+      "behavior": "swarm",
+      "power": "will",
+      "tags": [
+        "trickery"
+      ],
+      "regions": [
+        "underdeep",
+        "sunfields"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "hobgoblin_captain",
+      "number": 7,
+      "family": "monster",
+      "tier": "elite",
+      "behavior": "controller",
+      "power": "will",
+      "tags": [
+        "social",
+        "combat"
+      ],
+      "regions": [
+        "underdeep"
+      ],
+      "teaches": "battle_cry",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "skeleton",
+      "number": 8,
+      "family": "undead",
+      "tier": "lesser",
+      "behavior": "swarm",
+      "power": "will",
+      "tags": [
+        "undead"
+      ],
+      "regions": [
+        "hollow_barrows"
+      ],
+      "teaches": "pain_tolerance",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "ghoul",
+      "number": 9,
+      "family": "undead",
+      "tier": "common",
+      "behavior": "ambusher",
+      "power": "will",
+      "tags": [
+        "undead",
+        "disease"
+      ],
+      "regions": [
+        "hollow_barrows"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "wight",
+      "number": 10,
+      "family": "undead",
+      "tier": "elite",
+      "behavior": "caster",
+      "power": "magic",
+      "tags": [
+        "undead",
+        "dark"
+      ],
+      "regions": [
+        "hollow_barrows"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "banshee",
+      "number": 11,
+      "family": "undead",
+      "tier": "elite",
+      "behavior": "caster",
+      "power": "astral",
+      "tags": [
+        "undead",
+        "spirit",
+        "dark"
+      ],
+      "regions": [
+        "hollow_barrows",
+        "frostreach"
+      ],
+      "teaches": "fear_resistance",
+      "terror": true,
+      "humanoid": false
+    },
+    {
+      "id": "death_knight",
+      "number": 12,
+      "family": "undead",
+      "tier": "champion",
+      "behavior": "bruiser",
+      "power": "will",
+      "tags": [
+        "undead",
+        "dark"
+      ],
+      "regions": [
+        "hollow_barrows"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "ember_sprite",
+      "number": 13,
+      "family": "elemental",
+      "tier": "lesser",
+      "behavior": "swarm",
+      "power": "magic",
+      "tags": [
+        "fire"
+      ],
+      "regions": [
+        "ashlands"
+      ],
+      "teaches": "ember_touch",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "tide_elemental",
+      "number": 14,
+      "family": "elemental",
+      "tier": "common",
+      "behavior": "controller",
+      "power": "magic",
+      "tags": [
+        "water",
+        "ice"
+      ],
+      "regions": [
+        "frostreach"
+      ],
+      "teaches": "frost_grip",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "stone_sentinel",
+      "number": 15,
+      "family": "elemental",
+      "tier": "common",
+      "behavior": "bruiser",
+      "power": "magic",
+      "tags": [
+        "earth"
+      ],
+      "regions": [
+        "underdeep"
+      ],
+      "teaches": "stone_skin",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "magma_titan",
+      "number": 16,
+      "family": "elemental",
+      "tier": "champion",
+      "behavior": "bruiser",
+      "power": "magic",
+      "tags": [
+        "fire",
+        "earth"
+      ],
+      "regions": [
+        "ashlands"
+      ],
+      "teaches": "fire_resistance",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "wisp_swarm",
+      "number": 17,
+      "family": "spirit_fae",
+      "tier": "lesser",
+      "behavior": "swarm",
+      "power": "astral",
+      "tags": [
+        "spirit",
+        "light"
+      ],
+      "regions": [
+        "verdant_deep"
+      ],
+      "teaches": "light_flare",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "poltergeist",
+      "number": 18,
+      "family": "spirit_fae",
+      "tier": "common",
+      "behavior": "controller",
+      "power": "astral",
+      "tags": [
+        "spirit"
+      ],
+      "regions": [
+        "hollow_barrows"
+      ],
+      "teaches": "danger_sense",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "fae_trickster",
+      "number": 19,
+      "family": "spirit_fae",
+      "tier": "elite",
+      "behavior": "controller",
+      "power": "magic",
+      "tags": [
+        "spirit",
+        "mind",
+        "trickery"
+      ],
+      "regions": [
+        "verdant_deep"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "winter_fae_knight",
+      "number": 20,
+      "family": "spirit_fae",
+      "tier": "champion",
+      "behavior": "skirmisher",
+      "power": "will",
+      "tags": [
+        "spirit",
+        "ice",
+        "water"
+      ],
+      "regions": [
+        "frostreach"
+      ],
+      "teaches": "cold_resistance",
+      "terror": false,
+      "humanoid": false
+    }
+  ]
+}

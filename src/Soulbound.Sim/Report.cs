@@ -1,0 +1,249 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using Soulbound.Rules;
+
+namespace Soulbound.Sim;
+
+public static class Num
+{
+    public static double Percentile(IReadOnlyList<double> sorted, double p)
+    {
+        if (sorted.Count == 0) return double.NaN;
+        var pos = p * (sorted.Count - 1); var lo = (int)Math.Floor(pos); var hi = (int)Math.Ceiling(pos);
+        return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+    }
+    public static double[] Sorted(IEnumerable<double> xs) { var a = xs.Where(x => !double.IsNaN(x)).ToArray(); Array.Sort(a); return a; }
+    public static double Mean(IReadOnlyList<double> xs) => xs.Count == 0 ? double.NaN : xs.Average();
+    public static double Max(IReadOnlyList<double> xs) => xs.Count == 0 ? double.NaN : xs.Max();
+    public static string F(double x, string fmt = "0.0") => double.IsNaN(x) ? "–" : x.ToString(fmt, CultureInfo.InvariantCulture);
+}
+
+public sealed record RunInfo(int Seed, int Bots, int Days, Dictionary<string, int> Mix, Dictionary<string, int> Schedules);
+
+public static class ReportBuilder
+{
+    // Spec "Target playtime" column, read as cumulative playtime to reach each stage.
+    private static readonly (int Stage, string Label, double Lo, double Hi)[] StageTargets =
+    [
+        (2, "Stage 2", 3, 4), (3, "Stage 3", 6, 6), (4, "Stage 4", 8, 8), (5, "Stage 5", 17, 17), (6, "Stage 6", 25, 25), (7, "Apex (Stage 7)", 70, 70),
+    ];
+    private const double Tolerance = 0.25;   // "about N hours": the median passes if within ±25% of the target
+
+    public static (string Markdown, object Json) Build(ContentSet c, RunInfo run, List<BotAgent> bots)
+    {
+        var lives = bots.SelectMany(b => b.Lives).ToList();
+        // A turning ending is a peaceful passing, so every life is distilled: some died, the rest were still alive when the turning closed.
+        var ended = lives;
+        var died = lives.Where(l => !l.TurningEnded).ToList();
+        var sb = new StringBuilder();
+        void L(string s = "") => sb.AppendLine(s);
+        var json = new Dictionary<string, object>();
+
+        L("# Soulbound Chronicles — Phase 1 simulator report");
+        L();
+        L($"Seed **{run.Seed}** · **{run.Bots}** bots · **{run.Days}** simulated days · {lives.Count} lives: {died.Count} ended in a death, {lives.Count - died.Count} were still alive when the turning closed (a peaceful passing: distilled like any other life, with no death imprint)");
+        L();
+        L($"Bot mix (the spec's 25/15/15 shares renormalised): {string.Join(", ", run.Mix.Select(kv => $"{kv.Value} {kv.Key}"))}. Schedules: {string.Join(", ", run.Schedules.Select(kv => $"{kv.Value} {kv.Key}"))}.");
+        L($"Content: {c.Races.Count} races, {c.Skills.Count} skills, {c.Creatures.Count} creatures in {c.Creatures.Values.Select(x => x.Family).Distinct().Count()} families, {c.Regions.Count} regions.");
+        var locked = c.Races.Values.SelectMany(r => r.Forms).Count(f => f.Rule is null);
+        var allForms = c.Races.Values.SelectMany(r => r.Forms).Count();
+        L($"{locked} of {allForms} evolution forms need systems Phase 1 does not simulate (armies, factions, oaths, Mythic foes), so those branches stay locked.");
+        L();
+
+        // ---- time to each stage
+        L("## Time to each stage");
+        L();
+        L("Play hours since birth. Spec target is the Numbers tab's playtime column; a row passes when the median is within ±25% of it (needs at least 10 lives that got there).");
+        L();
+        L("| Stage | Target (h) | Lives reaching | p25 | Median | p75 | Median day | Verdict |");
+        L("|---|---|---|---|---|---|---|---|");
+        var stageRows = new List<object>(); var verdicts = new List<string>();
+        foreach (var (stage, label, lo, hi) in StageTargets)
+        {
+            var hrs = Num.Sorted(lives.Select(l => l.StageHours[stage]));
+            var days = Num.Sorted(lives.Select(l => l.StageDay[stage] - l.BornDay));
+            var med = Num.Percentile(hrs, 0.5);
+            var verdict = hrs.Length < 10 ? (hrs.Length == 0 ? "NOT REACHED" : "too few lives") : (med >= lo * (1 - Tolerance) && med <= hi * (1 + Tolerance) ? "PASS" : med < lo ? "FAST" : "SLOW");
+            var target = lo == hi ? $"~{lo}" : $"{lo}–{hi}";
+            L($"| {label} | {target} | {hrs.Length} | {Num.F(Num.Percentile(hrs, 0.25))} | {Num.F(med)} | {Num.F(Num.Percentile(hrs, 0.75))} | {Num.F(Num.Percentile(days, 0.5))} | {verdict} |");
+            verdicts.Add(verdict);
+            stageRows.Add(new { stage = label, target, n = hrs.Length, p25 = Num.Percentile(hrs, 0.25), median = med, p75 = Num.Percentile(hrs, 0.75), verdict });
+        }
+        json["timeToStage"] = stageRows;
+        L();
+        L("The spec's targets describe a dedicated player, so the Fighter row below is the closest comparison; Explorers and Casuals spend less of each hour fighting (or less of each day playing).");
+        L();
+        L("By personality (median play hours to reach each stage):");
+        L();
+        L("| Personality | Lives | Stage 2 | Stage 3 | Stage 4 | Stage 5 | Stage 6 |");
+        L("|---|---|---|---|---|---|---|");
+        foreach (var p in new[] { "fighter", "explorer", "casual" })
+        {
+            var ls = lives.Where(l => l.Personality == p).ToList();
+            var cols = Enumerable.Range(2, 5).Select(s => Num.F(Num.Percentile(Num.Sorted(ls.Select(l => l.StageHours[s])), 0.5)));
+            L($"| {p} | {ls.Count} | {string.Join(" | ", cols)} |");
+        }
+        L();
+
+        // ---- how far lives get
+        L("## How far lives get");
+        L();
+        L("Highest stage reached when the life ended, whether by death or by the turning closing. The two are kept apart because a life cut off by the calendar says less about danger than one that ended in a fight.");
+        L();
+        L("| Stage | Died | Turning ended | All lives | Share of all |");
+        L("|---|---|---|---|---|");
+        var farRows = new List<object>();
+        for (var s = 1; s <= 7; s++)
+        {
+            var e = died.Count(l => l.MaxStage == s); var a = lives.Count(l => l.TurningEnded && l.MaxStage == s);
+            L($"| {s} | {e} | {a} | {e + a} | {Num.F(100.0 * (e + a) / Math.Max(1, ended.Count))}% |");
+            farRows.Add(new { stage = s, died = e, turningEnded = a });
+        }
+        json["finalStage"] = farRows;
+        var in35 = ended.Count(l => l.MaxStage is >= 3 and <= 5);
+        var share35 = 100.0 * in35 / Math.Max(1, ended.Count);
+        var in35Died = died.Count(l => l.MaxStage is >= 3 and <= 5);
+        L();
+        L($"Lives that ended between stages 3 and 5: **{in35} of {ended.Count} ({Num.F(share35)}%)**; counting only deaths, {in35Died} of {died.Count} ({Num.F(100.0 * in35Died / Math.Max(1, died.Count))}%). Spec target: most.");
+        var playHours = Num.Sorted(ended.Select(l => l.PlayHours)); var calDays = Num.Sorted(ended.Select(l => l.EndDay - l.BornDay));
+        var diedHours = Num.Sorted(died.Select(l => l.PlayHours));
+        L($"Life length, all lives: median {Num.F(Num.Percentile(playHours, 0.5))} play hours (p90 {Num.F(Num.Percentile(playHours, 0.9))}), median {Num.F(Num.Percentile(calDays, 0.5))} calendar days. Lives that died: median {Num.F(Num.Percentile(diedHours, 0.5))} play hours. Median final life level {Num.F(Num.Percentile(Num.Sorted(ended.Select(l => (double)l.LifeLevel)), 0.5), "0")} (cap {Formulas.LifeLevelCap(c.Config.Spec.Levels)}), highest {ended.Max(l => l.LifeLevel)}.");
+        var deepLives = ended.Count(l => l.LifeLevel > Formulas.LifeLevelAtStage(c.Config.Spec.Levels, l.MaxStage) + 2 * c.Config.Spec.Levels.StageGates[Math.Min(l.MaxStage, 6) - 1]);
+        L($"{deepLives} lives ran more than twice their current form's gate past it. A form whose deed is locked keeps leveling (the spec allows waiting), so a life stuck at stage 5 behind a Stage 6 deed no bot can do piles up levels, and with them Essence.");
+        L($"Lives per bot: mean {Num.F(lives.Count / (double)run.Bots)}. Falls: {bots.Sum(b => b.FallsTotal)}, revived by an ally: {bots.Sum(b => b.RevivedTotal)} ({Num.F(100.0 * bots.Sum(b => b.RevivedTotal) / Math.Max(1, bots.Sum(b => b.FallsTotal)))}%), souls let go straight away: {bots.Sum(b => b.FinishedOffTotal)}.");
+        L();
+        L("Final stage by personality (all lives):");
+        L();
+        L("| Personality | Ended | Median stage | Median level | Median play h |");
+        L("|---|---|---|---|---|");
+        foreach (var p in new[] { "fighter", "explorer", "casual" })
+        {
+            var ls = ended.Where(l => l.Personality == p).ToList();
+            L($"| {p} | {ls.Count} | {Num.F(Num.Percentile(Num.Sorted(ls.Select(l => (double)l.MaxStage)), 0.5), "0")} | {Num.F(Num.Percentile(Num.Sorted(ls.Select(l => (double)l.LifeLevel)), 0.5), "0")} | {Num.F(Num.Percentile(Num.Sorted(ls.Select(l => l.PlayHours)), 0.5))} |");
+        }
+        L();
+        L("Causes of death (top 8):");
+        L();
+        foreach (var g in died.GroupBy(l => l.End).OrderByDescending(g => g.Count()).Take(8)) L($"- {g.Key}: {g.Count()}");
+        L($"- turning ended while alive: {ended.Count - died.Count}");
+        L();
+
+        // ---- skills
+        L("## Skills unlocked per life");
+        L();
+        var totalSkills = Num.Sorted(lives.Select(l => (double)(l.CatalogSkills + l.RaceSkills)));
+        var catalogSkills = Num.Sorted(lives.Select(l => (double)l.CatalogSkills));
+        L($"Per life (catalog skills + race skills): mean {Num.F(Num.Mean(totalSkills))}, median {Num.F(Num.Percentile(totalSkills, 0.5))}, p10 {Num.F(Num.Percentile(totalSkills, 0.1))}, p90 {Num.F(Num.Percentile(totalSkills, 0.9))}, max {Num.F(Num.Max(totalSkills), "0")}. Catalog skills alone: median {Num.F(Num.Percentile(catalogSkills, 0.5))}. Spec target: 10–20 per typical life, from a catalog of 200+.");
+        L($"The starter catalog has only {c.Skills.Count} skills, so the upper range is out of reach by construction.");
+        L();
+        L("| Personality | Lives | Median skills | Mean |");
+        L("|---|---|---|---|");
+        foreach (var p in new[] { "fighter", "explorer", "casual" })
+        {
+            var s = Num.Sorted(lives.Where(l => l.Personality == p).Select(l => (double)(l.CatalogSkills + l.RaceSkills)));
+            L($"| {p} | {s.Length} | {Num.F(Num.Percentile(s, 0.5))} | {Num.F(Num.Mean(s))} |");
+        }
+        L();
+        L("Share of lives that earned each skill (spec telemetry: over 80% is too easy, under 1% too obscure):");
+        L();
+        L("| Skill | Lives | Share |");
+        L("|---|---|---|");
+        var skillRows = new List<object>();
+        foreach (var s in c.Skills.Values.OrderBy(s => s.Number ?? 999))
+        {
+            var n = lives.Count(l => l.Skills.Contains(s.Id));
+            var share = 100.0 * n / Math.Max(1, lives.Count);
+            var flag = share > 80 ? " ⚠ too easy" : share < 1 ? " ⚠ too obscure" : "";
+            L($"| {c.Name("skill", s.Id)} (#{s.Number}) | {n} | {Num.F(share)}%{flag} |");
+            skillRows.Add(new { skill = s.Id, lives = n, share });
+        }
+        json["skillShares"] = skillRows;
+        L();
+
+        // ---- essence
+        L("## Soul Essence");
+        L();
+        var ess = Num.Sorted(ended.Select(l => l.Essence));
+        L($"Essence earned per life (died and turning-ended together): mean {Num.F(Num.Mean(ess))}, median {Num.F(Num.Percentile(ess, 0.5))}, p90 {Num.F(Num.Percentile(ess, 0.9))}, max {Num.F(Num.Max(ess))}. Total across the run: {Num.F(ess.Sum(), "0")}.");
+        var imp = Num.Sorted(ended.Select(l => (double)l.Imprints));
+        L($"Death imprints (free): {died.Count(l => l.DeathImprint is not null)}. Imprints bought per life: mean {Num.F(Num.Mean(imp))}, median {Num.F(Num.Percentile(imp, 0.5), "0")}. Spec target: one or two meaningful imprints per life.");
+        L($"Final soul depth: mean {Num.F(bots.Average(b => b.Soul.Depth))}, max {bots.Max(b => b.Soul.Depth)}. A life near stage 4 / level ~35 should earn about 400 Essence; the sim's median stage-4 life earned {Num.F(Num.Percentile(Num.Sorted(ended.Where(l => l.MaxStage == 4).Select(l => l.Essence)), 0.5))}.");
+        L();
+        L("| Personality | Ended | Median Essence | Mean Essence |");
+        L("|---|---|---|---|");
+        foreach (var p in new[] { "fighter", "explorer", "casual" })
+        {
+            var e = Num.Sorted(ended.Where(l => l.Personality == p).Select(l => l.Essence));
+            L($"| {p} | {e.Length} | {Num.F(Num.Percentile(e, 0.5))} | {Num.F(Num.Mean(e))} |");
+        }
+        L();
+        L("Rebirth draw (all lives):");
+        L();
+        foreach (var g in lives.GroupBy(l => l.RaceId).OrderByDescending(g => g.Count())) L($"- {c.Name("race", g.Key)}: {g.Count()} lives ({Num.F(100.0 * g.Count() / lives.Count)}%)");
+        L();
+
+        // ---- race parity
+        L("## Race parity (PvE)");
+        L();
+        L("Progression speed = life levels gained per play hour, over all lives of the race. Spec target: no race more than 25% behind the average.");
+        L();
+        L("| Race | Lives | Levels per play hour | vs average |");
+        L("|---|---|---|---|");
+        var speeds = lives.GroupBy(l => l.RaceId).ToDictionary(g => g.Key, g => (n: g.Count(), v: (g.Sum(l => l.LifeLevel - 1.0)) / Math.Max(0.01, g.Sum(l => l.PlayHours))));
+        var avg = speeds.Values.Average(s => s.v);
+        var parityFail = false;
+        foreach (var (race, (n, v)) in speeds.OrderBy(kv => kv.Key))
+        {
+            var rel = v / avg - 1; var bad = rel < -0.25; parityFail |= bad;
+            L($"| {c.Name("race", race)} | {n} | {Num.F(v, "0.00")} | {Num.F(rel * 100)}%{(bad ? " ⚠ more than 25% behind" : "")} |");
+        }
+        L();
+
+        // ---- time to kill
+        L("## Time-to-kill check (Numbers tab targets)");
+        L();
+        L("Solo reference fighter (Ember Touch / basic attack mix) against one creature of the tier at equal level, scaled by the party size the target assumes. Level 10.");
+        L();
+        L("| Fight | Party | Target (s) | Simulated (s) | Verdict |");
+        L("|---|---|---|---|---|");
+        var ttkFail = false;
+        foreach (var (tier, key) in new[] { ("lesser", "lesser"), ("common", "even"), ("elite", "elite"), ("champion", "champion"), ("calamity", "calamity") })
+        {
+            var target = c.Config.Spec.Combat.TtkTargetsSeconds[key]; var party = c.Config.Spec.Combat.TtkPartySize[key];
+            var ttk = Combat.ReferenceTtkSeconds(c, tier, 10, party);
+            var ok = ttk >= target[0] * (1 - Tolerance) && ttk <= target[1] * (1 + Tolerance); ttkFail |= !ok;
+            L($"| {tier} ({key}) | {party} | {target[0]}–{target[1]} | {Num.F(ttk)} | {(ok ? "PASS" : ttk < target[0] ? "TOO FAST" : "TOO SLOW")} |");
+        }
+        L();
+
+        // ---- scorecard
+        L("## Scorecard against the spec's pass/fail targets");
+        L();
+        L("| Area | Target | Result | Verdict |");
+        L("|---|---|---|---|");
+        var apexRow = verdicts[^1];
+        L($"| Pacing — apex | ~70 h of play | {(apexRow == "NOT REACHED" ? "no bot reached the apex" : apexRow)} | {(apexRow == "PASS" ? "PASS" : "FAIL")} |");
+        L($"| Pacing — early stages | stages 2–6 within ±25% of the table | see table above | {(verdicts.Take(5).All(v => v == "PASS") ? "PASS" : "FAIL")} |");
+        L($"| Pacing — where lives end | most between stages 3 and 5 | {Num.F(share35)}% | {(share35 >= 50 ? "PASS" : "FAIL")} |");
+        L($"| Races (PvE) | none >25% behind average | {(parityFail ? "at least one race behind" : "all within 25%")} | {(parityFail ? "FAIL" : "PASS")} |");
+        L($"| Skills per life | 10–20 | median {Num.F(Num.Percentile(totalSkills, 0.5))} | {(Num.Percentile(totalSkills, 0.5) is >= 10 and <= 20 ? "PASS" : "FAIL")} |");
+        var medImp = Num.Percentile(imp, 0.5);
+        L($"| Imprints per life | 1–2 | median {Num.F(medImp, "0")} | {(medImp is >= 1 and <= 2 ? "PASS" : "FAIL")} |");
+        L($"| Time to kill | Numbers tab | see table above | {(ttkFail ? "FAIL" : "PASS")} |");
+        L("| Griefing, economy, settlements, tuner, API cost | — | not simulated until later phases | n/a |");
+        L();
+        L("A miss names its cause in the tables above. Constants the spec does not give live under `assumed` in `data/config.json`; nothing was tuned to make a row pass except as the README's calibration note says.");
+
+        json["summary"] = new
+        {
+            run.Seed, run.Bots, run.Days, lives = lives.Count, ended = ended.Count,
+            shareEndedStage3to5 = share35, medianSkills = Num.Percentile(totalSkills, 0.5), medianEssence = Num.Percentile(ess, 0.5), medianImprints = medImp,
+        };
+        json["lives"] = lives.Select(l => new
+        {
+            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.TurningEnded, l.Revived, l.DeathImprint,
+        }).ToList();
+        return (sb.ToString(), json);
+    }
+}

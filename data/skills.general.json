@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "system": "general",
+  "skills": [
+    {
+      "id": "stone_skin",
+      "number": 4,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "earth"
+      ],
+      "unlock": [
+        {
+          "counter": "damage_taken",
+          "gte": 500
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "shadow_meld",
+      "number": 6,
+      "tier": "basic",
+      "category": "active",
+      "system": "none",
+      "tags": [
+        "dark",
+        "stealth"
+      ],
+      "power": 0,
+      "unlock": [
+        {
+          "affinity": "stealth",
+          "currentGte": 100
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "steady_aim",
+      "number": 10,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "ranged"
+      ],
+      "unlock": [
+        {
+          "counter": "ranged_hits",
+          "gte": 100
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "fire_resistance",
+      "number": 24,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "fire"
+      ],
+      "unlock": [
+        {
+          "counter": "fire_damage_survived",
+          "gte": 300
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "cold_resistance",
+      "number": 25,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "water"
+      ],
+      "unlock": [
+        {
+          "counter": "cold_damage_survived",
+          "gte": 300
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "pain_tolerance",
+      "number": 27,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "physical"
+      ],
+      "unlock": [
+        {
+          "distinct": "damage_sources",
+          "distinctGte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "fear_resistance",
+      "number": 28,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "dark",
+        "mind"
+      ],
+      "unlock": [
+        {
+          "counter": "terror_foes_faced",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "endurance",
+      "number": 35,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "physical"
+      ],
+      "unlock": [
+        {
+          "counter": "near_death_fights",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "danger_sense",
+      "number": 42,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "sense",
+        "combat"
+      ],
+      "unlock": [
+        {
+          "counter": "ambushes",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "scent_tracking",
+      "number": 46,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "beast",
+        "sense"
+      ],
+      "unlock": [
+        {
+          "counter": "trails_followed",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "devourer",
+      "number": 137,
+      "tier": "unique",
+      "category": "active",
+      "system": "none",
+      "tags": [
+        "absorb"
+      ],
+      "power": 10,
+      "unlock": [
+        {
+          "race": "slime"
+        },
+        {
+          "counter": "absorbs",
+          "gte": 50
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    }
+  ]
+}

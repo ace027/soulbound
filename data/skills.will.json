@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "system": "will",
+  "skills": [
+    {
+      "id": "power_strike",
+      "number": 8,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "melee"
+      ],
+      "power": 8,
+      "unlock": [
+        {
+          "counter": "kills",
+          "gte": 50
+        },
+        {
+          "distinct": "species",
+          "distinctGte": 5
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "parry",
+      "number": 11,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "melee",
+        "defense"
+      ],
+      "power": 0,
+      "unlock": [
+        {
+          "counter": "blocks_made",
+          "gte": 50
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "battle_cry",
+      "number": 19,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "social",
+        "combat"
+      ],
+      "power": 0,
+      "unlock": [
+        {
+          "counter": "fights_outnumbered",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    }
+  ]
+}

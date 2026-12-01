@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "system": "magic",
+  "skills": [
+    {
+      "id": "ember_touch",
+      "number": 1,
+      "tier": "basic",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "fire",
+        "melee"
+      ],
+      "power": 6,
+      "aspect": "fire",
+      "unlock": [
+        {
+          "affinity": "fire",
+          "currentGte": 100
+        }
+      ],
+      "evolves": [
+        {
+          "to": "flame_burst",
+          "atMastery": 10,
+          "usage": "group"
+        },
+        {
+          "to": "searing_lance",
+          "atMastery": 10,
+          "usage": "single"
+        },
+        {
+          "to": "ember_trail",
+          "atMastery": 10,
+          "usage": "fleeing"
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "frost_grip",
+      "number": 2,
+      "tier": "basic",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "water",
+        "melee"
+      ],
+      "power": 6,
+      "aspect": "water",
+      "unlock": [
+        {
+          "affinity": "ice",
+          "currentGte": 100
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "static_palm",
+      "number": 3,
+      "tier": "basic",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "lightning",
+        "melee"
+      ],
+      "power": 6,
+      "aspect": "wind",
+      "unlock": [
+        {
+          "affinity": "lightning",
+          "currentGte": 100
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "light_flare",
+      "number": 7,
+      "tier": "basic",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "light"
+      ],
+      "power": 3,
+      "aspect": "light",
+      "unlock": [
+        {
+          "affinity": "light",
+          "currentGte": 100
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "flame_burst",
+      "number": 81,
+      "tier": "advanced",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "fire"
+      ],
+      "power": 11,
+      "aspect": "fire",
+      "unlock": null,
+      "source": "designer",
+      "target": "area"
+    },
+    {
+      "id": "searing_lance",
+      "number": 82,
+      "tier": "advanced",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "fire"
+      ],
+      "power": 12,
+      "aspect": "fire",
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "ember_trail",
+      "number": 83,
+      "tier": "advanced",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "fire",
+        "movement"
+      ],
+      "power": 10,
+      "aspect": "fire",
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    }
+  ]
+}

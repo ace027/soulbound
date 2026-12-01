@@ -1,0 +1,47 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Soulbound.Rules;
+using Soulbound.Sim;
+
+// usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out]
+var opts = ParseArgs(args);
+var seed = int.Parse(opts.GetValueOrDefault("seed", "42"));
+var botCount = int.Parse(opts.GetValueOrDefault("bots", "100"));
+var days = int.Parse(opts.GetValueOrDefault("days", "90"));
+var dataDir = opts.GetValueOrDefault("data", FindDataDir());
+var outDir = opts.GetValueOrDefault("out", "out");
+
+var content = ContentSet.Load(dataDir);
+var problems = ContentValidator.Validate(content);
+if (problems.Count > 0) { Console.Error.WriteLine("Content is invalid:"); problems.ForEach(p => Console.Error.WriteLine("  " + p)); return 1; }
+
+var bots = BotFactory.Build(content, seed, botCount);
+var sim = new Simulator(content, days);
+var clock = Stopwatch.StartNew();
+Parallel.ForEach(bots, bot => sim.Run(bot));   // bots are independent in Phase 1 and each owns its own Random, so order does not matter
+Console.WriteLine($"Simulated {bots.Count} bots × {days} days in {clock.Elapsed.TotalSeconds:0.0}s");
+
+var run = new RunInfo(seed, botCount, days,
+    bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => g.Count()),
+    bots.GroupBy(b => b.Schedule).ToDictionary(g => g.Key, g => g.Count()));
+var (markdown, json) = ReportBuilder.Build(content, run, bots);
+Directory.CreateDirectory(outDir);
+File.WriteAllText(Path.Combine(outDir, "report.md"), markdown);
+File.WriteAllText(Path.Combine(outDir, "report.json"), JsonSerializer.Serialize(json, new JsonSerializerOptions { WriteIndented = true, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals }));
+Console.WriteLine(markdown);
+Console.WriteLine($"Wrote {Path.Combine(outDir, "report.md")} and report.json");
+return 0;
+
+static Dictionary<string, string> ParseArgs(string[] a)
+{
+    var d = new Dictionary<string, string>();
+    for (var i = 0; i + 1 < a.Length; i += 2) d[a[i].TrimStart('-')] = a[i + 1];
+    return d;
+}
+
+static string FindDataDir()
+{
+    for (var dir = new DirectoryInfo(Directory.GetCurrentDirectory()); dir is not null; dir = dir.Parent)
+        if (File.Exists(Path.Combine(dir.FullName, "data", "config.json"))) return Path.Combine(dir.FullName, "data");
+    throw new DirectoryNotFoundException("data/config.json not found; pass --data");
+}

@@ -1,0 +1,259 @@
+namespace Soulbound.Rules;
+
+public sealed class SkillState
+{
+    public required string Id { get; init; }
+    public double Points { get; set; }
+    public int Level { get; set; } = 1;
+    public double LastUsedMinute { get; set; }
+    public int UsesGroup { get; set; }
+    public int UsesSingle { get; set; }
+    public int UsesFleeing { get; set; }
+    public bool Echo { get; init; }
+}
+
+public sealed record Stats(double MaxHp, double MaxMotes, double Resolve, double AttackScalar, double Armor, double LevelFactor, bool Spirit);
+
+/// <summary>Everything about one life. Pure data; <see cref="LifeEngine"/> holds the rules.</summary>
+public sealed class LifeState
+{
+    public required ContentSet Content { get; init; }
+    public required RaceDef Race { get; init; }
+    public string FormId { get; set; } = "";
+    public int Stage { get; set; } = 1;
+    public int FormLevel { get; set; } = 1;
+    public double FormXp { get; set; }
+    public int LifeLevel { get; set; } = 1;
+    public double ClockMinutes { get; set; }
+    public double PlayMinutes { get; set; }
+    public double BornClockMinutes { get; set; }
+    public Dictionary<string, double> Current { get; } = new();
+    public Dictionary<string, double> Lifetime { get; } = new();
+    public Dictionary<string, int> ContextsSeen { get; } = new();
+    public Dictionary<string, double> Counters { get; } = new();
+    public Dictionary<string, HashSet<string>> Distinct { get; } = new();
+    public Dictionary<string, SkillState> Skills { get; } = new();
+    public HashSet<string> VisitedRegions { get; } = new();
+    public Dictionary<string, int> SitesFound { get; } = new();
+    public double Hp { get; set; }
+    public double Motes { get; set; }
+    public double DriftTouchedUntilMinute { get; set; } = -1;
+    public double DepthMultiplier { get; set; } = 1;
+    public double DeedBonus { get; set; }
+    public int Evolutions { get; set; }
+    public int SkillsUnlocked { get; set; }
+    public List<string> EarnedThisLife { get; } = [];   // skills earned in this life (never echoes), including ones that later evolved
+    public int RaceSkills { get; set; } = 1;   // the locked skill is granted at birth
+    public List<StageReach> StageLog { get; } = [];
+    public string CurrentRegion { get; set; } = "";
+
+    public double Counter(string name) => Counters.GetValueOrDefault(name);
+    public void Bump(string name, double by = 1) => Counters[name] = Counter(name) + by;
+    public int DistinctCount(string set) => Distinct.TryGetValue(set, out var s) ? s.Count : 0;
+    public void AddDistinct(string set, string item)
+    {
+        if (!Distinct.TryGetValue(set, out var s)) Distinct[set] = s = new HashSet<string>();
+        s.Add(item);
+    }
+    public double LifetimeAffinityTotal => Lifetime.Values.Sum();
+}
+
+public sealed record StageReach(int Stage, double PlayMinutes, double ClockMinutes, int LifeLevel);
+
+public static class LifeEngine
+{
+    public static LifeState Create(ContentSet c, RaceDef race, double clockMinutes, SoulRecord? soul = null)
+    {
+        var life = new LifeState { Content = c, Race = race, FormId = race.Id, ClockMinutes = clockMinutes, BornClockMinutes = clockMinutes };
+        life.StageLog.Add(new StageReach(1, 0, clockMinutes, 1));
+        if (soul is not null)
+        {
+            life.DepthMultiplier = Formulas.DepthMultiplier(c.Config.Spec.Soul, soul.Depth);
+            foreach (var (tag, amount) in soul.AffinityMemory) { life.Current[tag] = amount; }
+            foreach (var skillId in soul.PendingEchoes)
+                if (c.Skills.ContainsKey(skillId) && !life.Skills.ContainsKey(skillId))
+                    life.Skills[skillId] = new SkillState { Id = skillId, Echo = true, LastUsedMinute = clockMinutes };
+        }
+        var st = Derive(life);
+        life.Hp = st.MaxHp; life.Motes = st.MaxMotes;
+        return life;
+    }
+
+    // ---- derived stats ------------------------------------------------------
+
+    public static Stats Derive(LifeState l)
+    {
+        var spec = l.Content.Config.Spec; var asm = l.Content.Config.Assumed;
+        var lf = Formulas.LevelFactor(spec.Levels, l.LifeLevel);
+        var fm = Formulas.FormMultiplier(spec, l.Stage);
+        var spirit = l.Race.Kind == "spirit";
+        double maxHp, core, resolve;
+        if (spirit) { maxHp = spec.StartStats.SpiritResonance * fm * lf; core = double.PositiveInfinity; resolve = spec.StartStats.Average.Resolve * fm + (l.LifeLevel - 1.0) / spec.Levels.ResolveGainEveryLifeLevels; }
+        else
+        {
+            var s = spec.StartStats.ForClass(l.Race.StartClass);
+            maxHp = s.Hp * fm * lf;
+            core = Formulas.CoreAt(spec.Levels, s.Core * fm, l.LifeLevel);
+            resolve = Formulas.ResolveAt(spec.Levels, s.Resolve * fm, l.LifeLevel);
+        }
+        if (IsActive(l, "endurance")) maxHp *= 1 + asm.SkillEffects.EnduranceHpBonus;
+        if (l.ClockMinutes < l.DriftTouchedUntilMinute) maxHp *= asm.Revival.DriftTouchedHpMultiplier;
+        var armor = l.Race.BaseArmor * lf * fm * (IsActive(l, "stone_skin") ? 1 + asm.SkillEffects.StoneSkinArmorBonus : 1);
+        return new Stats(maxHp, core, resolve, lf * fm, armor, lf, spirit);
+    }
+
+    public static double DormancyMinutes(LifeState l) => l.Content.Config.Spec.Time.SkillDormancyInGameDays * l.Content.Config.Spec.Time.InGameDayRealMinutes;
+
+    /// <summary>A passive is on if owned and used within the dormancy window.</summary>
+    public static bool IsActive(LifeState l, string skillId) =>
+        l.Skills.TryGetValue(skillId, out var s) && l.ClockMinutes - s.LastUsedMinute <= DormancyMinutes(l);
+
+    public static void Touch(LifeState l, string skillId) { if (l.Skills.TryGetValue(skillId, out var s)) s.LastUsedMinute = l.ClockMinutes; }
+
+    // ---- time ---------------------------------------------------------------
+
+    /// <summary>Move the world clock forward. Current affinity decays with a half-life of one in-game day (40 real minutes).</summary>
+    public static void Advance(LifeState l, double minutes, bool playing)
+    {
+        if (minutes <= 0) return;
+        var t = l.Content.Config.Spec.Time;
+        var halfLife = t.CurrentAffinityHalfLifeInGameDays * t.InGameDayRealMinutes;
+        var factor = Math.Pow(0.5, minutes / halfLife);
+        foreach (var k in l.Current.Keys.ToList()) l.Current[k] *= factor;
+        l.ClockMinutes += minutes;
+        if (playing) l.PlayMinutes += minutes;
+    }
+
+    // ---- affinity -----------------------------------------------------------
+
+    public static double AddEvent(LifeState l, IEnumerable<string> tags, double baseWeight, double risk, string contextKey, double outcome)
+    {
+        var race = l.Race;
+        l.ContextsSeen.TryGetValue(contextKey, out var seen);
+        l.ContextsSeen[contextKey] = seen + 1;
+        var novelty = Formulas.Novelty(seen) * (1 + race.NoveltyBonus);
+        var weight = Formulas.EventWeight(baseWeight, risk, novelty, outcome) * l.DepthMultiplier;
+        foreach (var tag in tags.Distinct())
+        {
+            var w = race.AffinityBonusTags.Contains(tag) ? weight * (1 + race.AffinityBonus) : weight;
+            l.Current[tag] = l.Current.GetValueOrDefault(tag) + w;
+            l.Lifetime[tag] = l.Lifetime.GetValueOrDefault(tag) + w;
+        }
+        return weight;
+    }
+
+    public static string? TopAffinity(LifeState l) => l.Lifetime.Count == 0 ? null : l.Lifetime.MaxBy(kv => kv.Value).Key;
+
+    // ---- rules --------------------------------------------------------------
+
+    public static bool Holds(LifeState l, Clause c, SkillDef? forSkill = null)
+    {
+        if (c.Affinity is { } tag)
+        {
+            var speed = forSkill is { Tier: "basic" } ? 1 - l.Race.BasicUnlockSpeedup : 1;
+            if (c.CurrentGte is { } cg && l.Current.GetValueOrDefault(tag) < cg * speed) return false;
+            if (c.LifetimeGte is { } lg && l.Lifetime.GetValueOrDefault(tag) < lg) return false;
+        }
+        if (c.Counter is { } ct && l.Counter(ct) < (c.Gte ?? 0)) return false;
+        if (c.Distinct is { } ds && l.DistinctCount(ds) < (c.DistinctGte ?? 0)) return false;
+        if (c.Owns is { } o && !l.Skills.ContainsKey(o)) return false;
+        if (c.Race is { } r && l.Race.Id != r) return false;
+        if (c.TopAffinityAny is { } any && !(TopAffinity(l) is { } top && any.Contains(top))) return false;
+        if (c.PacifismGte is { } p)
+        {
+            var spared = l.Counter(Counters.Spares); var total = spared + l.Counter(Counters.Kills);
+            if (total <= 0 || spared / total < p) return false;
+        }
+        return true;
+    }
+
+    public static bool RuleHolds(LifeState l, List<Clause>? rule, SkillDef? forSkill = null) => rule is not null && rule.All(c => Holds(l, c, forSkill));
+
+    public static List<string> CheckUnlocks(LifeState l)
+    {
+        var granted = new List<string>();
+        foreach (var s in l.Content.Skills.Values)
+        {
+            if (s.Unlock is null || l.Skills.ContainsKey(s.Id)) continue;
+            if (!RuleHolds(l, s.Unlock, s)) continue;
+            l.Skills[s.Id] = new SkillState { Id = s.Id, LastUsedMinute = l.ClockMinutes };
+            l.SkillsUnlocked++; l.EarnedThisLife.Add(s.Id); granted.Add(s.Id);
+        }
+        return granted;
+    }
+
+    // ---- mastery ------------------------------------------------------------
+
+    public static void Practice(LifeState l, string skillId, double points)
+    {
+        if (!l.Skills.TryGetValue(skillId, out var s)) return;
+        s.Points += points * l.DepthMultiplier;
+        s.Level = Formulas.MasteryLevel(l.Content.Config.Spec.Mastery, s.Points);
+        s.LastUsedMinute = l.ClockMinutes;
+    }
+
+    /// <summary>Total mastery of every owned skill in a system; feeds ranks.</summary>
+    public static int RankPoints(LifeState l, string system) =>
+        l.Skills.Values.Where(s => l.Content.Skills[s.Id].System == system).Sum(s => s.Level);
+
+    public static int Rank(LifeState l, string system) => Formulas.Rank(l.Content.Config.Spec.Ranks, RankPoints(l, system));
+
+    /// <summary>At max mastery a skill evolves along the branch its usage log matches.</summary>
+    public static List<string> EvolveSkills(LifeState l)
+    {
+        var made = new List<string>();
+        foreach (var s in l.Skills.Values.ToList())
+        {
+            var def = l.Content.Skills[s.Id];
+            if (def.Evolves.Count == 0 || s.Level < def.Evolves[0].AtMastery) continue;
+            var total = s.UsesGroup + s.UsesSingle + s.UsesFleeing;
+            if (total == 0) continue;
+            double Share(string usage) => usage switch { "group" => s.UsesGroup, "single" => s.UsesSingle, "fleeing" => s.UsesFleeing, _ => 0 } / (double)total;
+            var best = def.Evolves.MaxBy(e => Share(e.Usage))!;
+            l.Skills.Remove(s.Id);
+            l.Skills[best.To] = new SkillState { Id = best.To, LastUsedMinute = l.ClockMinutes };
+            l.SkillsUnlocked++; l.EarnedThisLife.Add(best.To); made.Add(best.To);
+        }
+        return made;
+    }
+
+    // ---- XP, levels, evolution ---------------------------------------------
+
+    public static int GainXp(LifeState l, double xp)
+    {
+        var lv = l.Content.Config.Spec.Levels;
+        l.FormXp += xp;
+        var gained = 0;
+        while (true)
+        {
+            if (l.LifeLevel >= Formulas.LifeLevelCap(lv) || (l.Stage >= 7 && l.FormLevel >= lv.ApexLevelCap)) { l.FormXp = 0; break; }
+            var need = Formulas.XpToNextLevel(lv, l.FormLevel);
+            if (l.FormXp + 1e-9 < need) break;   // tolerance for float drift when XP lands exactly on a level
+            l.FormXp -= need; l.FormLevel++; l.LifeLevel++; gained++;
+        }
+        return gained;
+    }
+
+    public static bool AtGate(LifeState l) =>
+        Formulas.GateToLeaveStage(l.Content.Config.Spec.Levels, l.Stage) is { } gate && l.FormLevel >= gate;
+
+    public static List<FormDef> EvolutionCandidates(LifeState l)
+    {
+        if (!AtGate(l)) return [];
+        return l.Race.Forms.Where(f => f.Stage == l.Stage + 1 && f.From.Contains(l.FormId) && RuleHolds(l, f.Rule)).ToList();
+    }
+
+    public static FormDef? Evolve(LifeState l, Func<List<FormDef>, FormDef>? choose = null)
+    {
+        var options = EvolutionCandidates(l);
+        if (options.Count == 0) return null;
+        var form = choose is null ? options[0] : choose(options);
+        l.Stage = form.Stage; l.FormId = form.Id; l.FormLevel = 1; l.FormXp = 0;
+        l.Counters[Counters.FormKills] = 0;
+        l.Evolutions++; l.RaceSkills++;
+        l.DeedBonus += l.Content.Config.Assumed.Essence.DeedBonuses.GetValueOrDefault("evolution");
+        l.StageLog.Add(new StageReach(form.Stage, l.PlayMinutes, l.ClockMinutes, l.LifeLevel));
+        var st = Derive(l); l.Hp = st.MaxHp; // evolving fully heals
+        return form;
+    }
+}
