@@ -1,0 +1,73 @@
+{
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "regions"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "regions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "name",
+          "dangerTier",
+          "aether",
+          "neighbors",
+          "sunlit",
+          "hasShrine",
+          "hasTown"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "dangerTier": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "aether": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "neighbors": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "minItems": 1
+          },
+          "sunlit": {
+            "type": "boolean"
+          },
+          "hasShrine": {
+            "type": "boolean"
+          },
+          "hasTown": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:soulbound:schema:region.schema.json"
+}

@@ -1,0 +1,299 @@
+using System.Text.Json;
+
+namespace Soulbound.Rules;
+
+/// <summary>Typed view of data/config.json. `Spec` is from the design spec; `Assumed` is invented for the simulator.</summary>
+public sealed class GameConfig
+{
+    public int SchemaVersion { get; set; }
+    public SpecConfig Spec { get; set; } = new();
+    public AssumedConfig Assumed { get; set; } = new();
+
+    public static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    public static GameConfig Load(string path) => Parse(File.ReadAllText(path));
+    public static GameConfig Parse(string json) =>
+        JsonSerializer.Deserialize<GameConfig>(json, JsonOptions) ?? throw new InvalidDataException("config.json is empty");
+}
+
+// ---------------------------------------------------------------- spec
+
+public sealed class SpecConfig
+{
+    public TimeConfig Time { get; set; } = new();
+    public LevelsConfig Levels { get; set; } = new();
+    public StartStatsConfig StartStats { get; set; } = new();
+    public double[] FormMultipliers { get; set; } = [];
+    public AffinityConfig Affinity { get; set; } = new();
+    public MasteryConfig Mastery { get; set; } = new();
+    public RanksConfig Ranks { get; set; } = new();
+    public CombatSpec Combat { get; set; } = new();
+    public ManaConfig Mana { get; set; } = new();
+    public WillConfig Will { get; set; } = new();
+    public SpiritConfig Spirit { get; set; } = new();
+    public PowerBudgetsConfig PowerBudgets { get; set; } = new();
+    public SoulConfig Soul { get; set; } = new();
+    public Dictionary<string, double> RarityDrawWeights { get; set; } = new();
+}
+
+public sealed class TimeConfig
+{
+    public double InGameDayRealMinutes { get; set; }
+    public double TurningRealDays { get; set; }
+    public double RevivalWindowRealMinutes { get; set; }
+    public double FledglingProtectionInGameDays { get; set; }
+    public double CurrentAffinityHalfLifeInGameDays { get; set; }
+    public double SkillDormancyInGameDays { get; set; }
+    public double RegionCrossingRealMinutes { get; set; }
+}
+
+public sealed class LevelsConfig
+{
+    public double XpBase { get; set; }
+    public double XpExponent { get; set; }
+    public int[] StageGates { get; set; } = [];
+    public int ApexLevelCap { get; set; }
+    public double StatGrowthPerLifeLevel { get; set; }
+    public double CoreGainPerLifeLevel { get; set; }
+    public int ResolveGainEveryLifeLevels { get; set; }
+}
+
+public sealed class StartStat { public double Hp { get; set; } public double Core { get; set; } public double Resolve { get; set; } }
+
+public sealed class StartStatsConfig
+{
+    public StartStat Fragile { get; set; } = new();
+    public StartStat Weakest { get; set; } = new();
+    public StartStat Weak { get; set; } = new();
+    public StartStat Average { get; set; } = new();
+    public StartStat Strong { get; set; } = new();
+    public double SpiritResonance { get; set; }
+
+    public StartStat ForClass(string startClass) => startClass switch
+    {
+        "fragile" => Fragile, "weakest" => Weakest, "weak" => Weak, "average" => Average, "strong" => Strong,
+        _ => throw new ArgumentException($"unknown start class '{startClass}'"),
+    };
+}
+
+public sealed class RiskConfig
+{
+    public double LowHpThreshold { get; set; }
+    public double LowHpMultiplier { get; set; }
+    public double PerExtraFoe { get; set; }
+    public double PerLevelAboveYou { get; set; }
+    public double Cap { get; set; }
+}
+
+public sealed class OutcomeConfig { public double Success { get; set; } public double NarrowEscape { get; set; } public double Failure { get; set; } }
+
+public sealed class AffinityConfig
+{
+    public Dictionary<string, double> Base { get; set; } = new();
+    public RiskConfig Risk { get; set; } = new();
+    public OutcomeConfig Outcome { get; set; } = new();
+    public double BasicUnlockThreshold { get; set; }
+    public double UniqueLifetimeThreshold { get; set; }
+}
+
+public sealed class MasteryConfig { public double[] CumulativePointsForLevel2To10 { get; set; } = []; }
+public sealed class RanksConfig { public double[] PointsForRank1To5 { get; set; } = []; }
+
+public sealed class CombatSpec
+{
+    public double DamagePowerMultiplier { get; set; }
+    public double MitigationLevelFactorScale { get; set; }
+    public double MitigationCap { get; set; }
+    public Dictionary<string, double[]> TtkTargetsSeconds { get; set; } = new();
+    public Dictionary<string, int> TtkPartySize { get; set; } = new();
+}
+
+public sealed class ManaConfig { public double[] WeaveCostMotes { get; set; } = []; public double FlowMotesPerSecond { get; set; } }
+
+public sealed class WillConfig
+{
+    public double MeterAtResolve100 { get; set; }
+    public double Hit { get; set; }
+    public double PerfectParryOrDodge { get; set; }
+    public double DamagePerFivePercentMaxHp { get; set; }
+    public double ExtraFoePerSecond { get; set; }
+    public double ExtraFoeCap { get; set; }
+    public double LowHpThreshold { get; set; }
+    public double LowHpMultiplier { get; set; }
+    public double OutOfCombatDrainPerSecond { get; set; }
+    public double OutOfCombatDrainDelaySeconds { get; set; }
+    public double TechniqueCostBase { get; set; }
+    public double TechniqueCostPerPower { get; set; }
+}
+
+public sealed class SpiritBand { public double Min { get; set; } public double Max { get; set; } public double PhysicalTaken { get; set; } public double PhysicalDealt { get; set; } }
+
+public sealed class SpiritConfig
+{
+    public double DrainAt30Percent { get; set; }
+    public double DrainAt100Percent { get; set; }
+    public double DrainStartsAbovePercent { get; set; }
+    public double ApproachRatePerSecond { get; set; }
+    public double SunDrainPerSecond { get; set; }
+    public Dictionary<string, SpiritBand> Bands { get; set; } = new();
+}
+
+public sealed class PowerBudgetsConfig
+{
+    public double Title { get; set; }
+    public double Basic { get; set; }
+    public double Advanced { get; set; }
+    public double Unique { get; set; }
+    public double Mythic { get; set; }
+    public double Unison { get; set; }
+    public Dictionary<string, double> PassiveBonusCap { get; set; } = new();
+
+    public double ForTier(string tier) => tier switch
+    {
+        "title" => Title, "basic" => Basic, "advanced" => Advanced, "unique" => Unique, "mythic" => Mythic, "unison" => Unison,
+        "soul" => 0,
+        _ => throw new ArgumentException($"unknown tier '{tier}'"),
+    };
+}
+
+public sealed class ImprintCosts
+{
+    public double AffinityMemory { get; set; }
+    public double TitleInheritance { get; set; }
+    public double SkillEcho { get; set; }
+    public double RaceInfluence { get; set; }
+    public double SoulDepthBase { get; set; }
+}
+
+public sealed class SoulConfig
+{
+    public double EssencePerLifeLevel { get; set; }
+    public double LifetimeAffinityDivisor { get; set; }
+    public ImprintCosts ImprintCosts { get; set; } = new();
+    public double DepthGainPerPoint { get; set; }
+    public int DepthMax { get; set; }
+    public double AttunementCapPerAspect { get; set; }
+    public double FactionLegacyCap { get; set; }
+}
+
+// ---------------------------------------------------------------- assumed
+
+public sealed class AssumedConfig
+{
+    public CombatAssumed Combat { get; set; } = new();
+    public XpAssumed Xp { get; set; } = new();
+    public PacingAssumed Pacing { get; set; } = new();
+    public HazardAssumed Hazard { get; set; } = new();
+    public RevivalAssumed Revival { get; set; } = new();
+    public EssenceAssumed Essence { get; set; } = new();
+    public BotsAssumed Bots { get; set; } = new();
+    public SkillEffectsAssumed SkillEffects { get; set; } = new();
+    public WorldAssumed World { get; set; } = new();
+}
+
+public sealed class CreatureTierStats { public double Hp { get; set; } public double Power { get; set; } public double Armor { get; set; } public double Xp { get; set; } }
+public sealed class MoteCostFormula { public double Base { get; set; } public double PerPower { get; set; } }
+
+public sealed class CombatAssumed
+{
+    public double PlayerAttackIntervalSeconds { get; set; }
+    public double CreatureAttackIntervalSeconds { get; set; }
+    public double BasicAttackPower { get; set; }
+    public double DamageVariance { get; set; }
+    public double MaxFightSeconds { get; set; }
+    public double FleeSuccessChance { get; set; }
+    public bool MitigationUsesDefenderLevelFactor { get; set; } = true;
+    public Dictionary<string, double> PlayerBaseArmorByKind { get; set; } = new();
+    public MoteCostFormula MoteCostFormula { get; set; } = new();
+    public Dictionary<string, CreatureTierStats> CreatureTiers { get; set; } = new();
+    public int[] PackSizeBySwarm { get; set; } = [1, 1];
+    public double FireWeaknessMultiplier { get; set; } = 2;
+    public double BlockChance { get; set; }
+    public double ParryBlockChance { get; set; }
+    public double FearDamageMultiplier { get; set; } = 1;
+    public int AmbushFreeAttacks { get; set; }
+    public double SpiritFightManifestationPercent { get; set; } = 45;
+    public double FleeAttemptIntervalSeconds { get; set; } = 3;
+}
+
+public sealed class SkillEffectsAssumed
+{
+    public double StoneSkinArmorBonus { get; set; }
+    public double EnduranceHpBonus { get; set; }
+    public double FireResistanceReduction { get; set; }
+    public double ColdResistanceReduction { get; set; }
+    public double PainToleranceReduction { get; set; }
+    public double DevourerHealFraction { get; set; }
+    public double DevourerSkillChance { get; set; }
+    public double ScentTrackingSeekMultiplier { get; set; } = 1;
+    public double MasteryPointsPerUse { get; set; }
+    public double AbsorbHealFraction { get; set; }
+}
+
+public sealed class WorldAssumed
+{
+    public int DiscoverySitesPerRegion { get; set; }
+    public TownAssumed Towns { get; set; } = new();
+    public int CreatureLevelBandWidth { get; set; } = 5;
+}
+
+public sealed class TownAssumed { public double DefendChancePerPackFightInTown { get; set; } public int[] PeopleProtectedPerDefense { get; set; } = [1, 1]; }
+
+public sealed class XpAssumed { public double PerEnemyLevel { get; set; } }
+
+public sealed class PacingAssumed
+{
+    public double SeekSecondsBetweenEncounters { get; set; }
+    public double RestHpRegenPerSecond { get; set; }
+    public double ExploreSecondsPerDiscovery { get; set; }
+    public double MeditationSeconds { get; set; }
+    public double CraftSeconds { get; set; }
+}
+
+public sealed class HazardAssumed { public double[] PerEncounterByRegionDanger { get; set; } = []; public int[] TiersAbove { get; set; } = [1, 1]; }
+
+public sealed class RevivalAssumed
+{
+    public double AllyRevivalChance { get; set; }
+    public double[] HelpArrivesWithinMinutes { get; set; } = [5, 50];
+    public double LetGoImmediatelyChance { get; set; }
+    public double DriftTouchedHpMultiplier { get; set; }
+    public double DriftTouchedInGameDays { get; set; }
+}
+
+public sealed class EssenceAssumed
+{
+    public Dictionary<string, double> DeedBonuses { get; set; } = new();
+    public string[] SpendPolicy { get; set; } = [];
+    public bool UnspentEssenceCarriesOver { get; set; } = true;
+    public double AffinityMemoryAmount { get; set; }
+}
+
+public sealed class PersonalityConfig
+{
+    public int TargetLevelOffset { get; set; }
+    public double MinHpFractionAfterFight { get; set; }
+    public double FleeBelowHp { get; set; }
+    public double ExploreWeight { get; set; }
+    public double MeditateWeight { get; set; }
+    public double SpareChance { get; set; }
+    public double RestBelowHp { get; set; }
+    public double TravelChance { get; set; }
+    public double CraftWeight { get; set; }
+    public double VarietyPreference { get; set; }
+    public double HazardFleeChance { get; set; }
+    public double TierPreference { get; set; }
+}
+
+public sealed class BotsAssumed
+{
+    public Dictionary<string, double> MixRenormalizedPercent { get; set; } = new();
+    public Dictionary<string, double> Schedules { get; set; } = new();
+    public Dictionary<string, Dictionary<string, double>> ScheduleByPersonality { get; set; } = new();
+    public Dictionary<string, PersonalityConfig> Personalities { get; set; } = new();
+}

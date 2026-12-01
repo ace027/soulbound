@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "families": {
+    "aspect": [
+      "fire",
+      "water",
+      "earth",
+      "wind",
+      "light",
+      "dark",
+      "life",
+      "null",
+      "lightning",
+      "ice",
+      "poison",
+      "void"
+    ],
+    "method": [
+      "melee",
+      "ranged",
+      "stealth",
+      "magic",
+      "social",
+      "trickery",
+      "defense",
+      "movement",
+      "absorb",
+      "combat",
+      "sense"
+    ],
+    "target": [
+      "beast",
+      "undead",
+      "humanoid",
+      "spirit",
+      "construct"
+    ],
+    "condition": [
+      "night",
+      "low_hp_self",
+      "outnumbered"
+    ],
+    "moral": [
+      "mercy",
+      "cruelty",
+      "honesty",
+      "deceit",
+      "sacrifice"
+    ],
+    "domain": [
+      "crafting",
+      "trade",
+      "exploration",
+      "taming",
+      "scholarship",
+      "meditation",
+      "physical",
+      "mind",
+      "disease"
+    ]
+  }
+}

@@ -1,0 +1,206 @@
+{
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "races"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "races": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "category",
+          "kind",
+          "startClass",
+          "rarity",
+          "lockedSkill",
+          "forms"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "category": {
+            "enum": [
+              "humanoid",
+              "beast",
+              "monster",
+              "spirit",
+              "construct",
+              "undead",
+              "dragonkin"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "body",
+              "slime",
+              "spirit"
+            ]
+          },
+          "startClass": {
+            "enum": [
+              "fragile",
+              "weakest",
+              "weak",
+              "average",
+              "strong"
+            ]
+          },
+          "rarity": {
+            "enum": [
+              "common",
+              "uncommon",
+              "rare"
+            ]
+          },
+          "lockedSkill": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "forms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "stage",
+                "from",
+                "conditionText",
+                "rule",
+                "gains"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "stage": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 7
+                },
+                "from": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "minItems": 1
+                },
+                "conditionText": {
+                  "type": "string"
+                },
+                "rule": {
+                  "$ref": "#/$defs/rule"
+                },
+                "gains": {
+                  "type": "string"
+                },
+                "source": {
+                  "enum": [
+                    "designer",
+                    "assumed"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "clause": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "affinity": {
+          "type": "string"
+        },
+        "currentGte": {
+          "type": "number"
+        },
+        "lifetimeGte": {
+          "type": "number"
+        },
+        "counter": {
+          "type": "string"
+        },
+        "gte": {
+          "type": "number"
+        },
+        "distinct": {
+          "type": "string"
+        },
+        "distinctGte": {
+          "type": "integer"
+        },
+        "owns": {
+          "type": "string"
+        },
+        "race": {
+          "type": "string"
+        },
+        "topAffinityAny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "pacifismGte": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "rule": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/clause"
+          },
+          "minItems": 1
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:soulbound:schema:race.schema.json"
+}
