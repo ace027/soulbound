@@ -23,7 +23,7 @@ Writes `out/report.md` and `out/report.json` (about 10 s). Same seed, same repor
 
 ## What the run does
 
-100 bots (45 Fighter, 27 Explorer, 28 Casual: the spec's 25/15/15 shares renormalised) play 90 simulated days. Each bot gets a play schedule (casual 1 h/day, regular 2.5, hardcore 6) separate from its personality. Bots pick actions (hunt, explore, meditate, help, craft, travel, rest); the Rules library resolves them. Falls follow the spec: a one-hour revival window, ally revival, or letting go; then distillation, imprints and a weighted rebirth. A new soul's first life is Humanoid. A turning closing is a peaceful passing (World tab), so every life still alive on day 90 is distilled too, with no death imprint; how a bot died seeds a free imprint (death by fire seeds fire resistance).
+100 bots (31 Fighter, 19 Explorer, 19 Crafter, 12 Peaceful, 19 Casual: the spec's 25/15/15/10/15 shares renormalised) play 90 simulated days, plus top-up bots so every race has at least 30 lives (the first life is always Humanoid, so Slime and Mycelium need them). Each bot gets a play schedule (casual 1 h/day, regular 2.5, hardcore 6) separate from its personality. At birth a bot picks a target branch in its race's tree, weighted by personality, and steers toward its conditions. Bots pick actions (hunt, explore, meditate, spare, heal, persuade, craft, trade, tend, brew, travel, rest); the Rules library resolves them. Every affinity event also grants XP (weight x 10 x tier multiplier; the x10 is assumed). Race evolution reads the Form tally (affinity since the last evolution). Falls follow the spec: a one-hour revival window, ally revival, or letting go; then distillation, imprints and a weighted rebirth. A turning closing is a peaceful passing (World tab), so every life still alive on day 90 is distilled too, with no death imprint.
 
 ## Where each spec number lives
 
@@ -70,7 +70,7 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 ## Known limits (read the report with these in mind)
 
 - **45 of 70 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
-- **Mycelium never evolves in the baseline.** All 10 Mycelium lives (seed 42) stay at Stage 1, but not because they die early: 8 of 10 reach the turning's end (levels 26–104, median ~120 play hours). All 10 were drawn by *fighter* bots, whose top affinity is combat, and every Mycelium Stage 2 form needs life/mercy, absorb, or earth/exploration on top (the spec's Hearth path). So this is a bot/race mismatch, not a data or rules bug; nothing was tuned. A bot that plays to its race would test the tree.
+- **Mycelium now evolves** once bots steer toward their race's branches: of 39 Mycelium lives (29 from top-up bots) 26 reach Stage 2 and 8 reach Stage 4, none Stage 5 (seed 42, see `reports/phase1-baseline.md`). Peaceful bots never hunt, so they cannot die; hazards only fire during hunts.
 - **Static Palm** cannot be earned: it needs lightning affinity, and the Storm Elemental lives in Stormcrown, which is not one of the six starter regions. The validator warns about it. Ember Trail and Flame Burst need mastery 10 on Ember Touch with a matching usage log, which no life reached.
 - Skills per life are judged against a 21-skill catalog, not the spec's 200+.
 - No parties, economy, PvP, factions or settlements (phases 2 to 4). Birthrights, titles and oaths are not modelled.
@@ -84,7 +84,7 @@ The first run killed every bot in about four play hours, and later runs stalled 
 
 See `reports/phase1-baseline.md` (and `.json`). 100 bots, 90 days, 144 lives: 44 ended in a death and 100 were still alive when the turning closed.
 
-- **Pacing.** Fighters track the spec's table: Stage 2 at 4.3 play hours, Stage 3 at 7.2, Stage 4 at 9.7, Stage 5 at 15.6 (targets 3–4, ~6, ~8, ~17). Explorers and Casuals are two to three times slower. Across all lives the Stage 2–4 medians read SLOW and Stage 5 passes. No bot reaches Stage 6 or the apex, so those targets cannot be judged.
+- **Pacing.** Measured, not tuned (the x10 event XP is assumed). Across all lives, median play hours to Stage 2/3/4/5 are 5.0 / 10.9 / 25.5 / 20.9 (targets 3-4, ~6, ~8, ~17): Stages 2-4 read SLOW. Fighters reach Stage 2 at 3.3 h and Stage 3 at 5.0 h. No bot reaches Stage 6 or the apex, so those targets cannot be judged.
 - **Where lives end.** 84.7% of lives (70.5% of deaths) end between Stages 3 and 5.
 - **Skills.** Median 17 per life (catalog plus race skills), inside 10–20, from a 21-skill catalog. The telemetry flags nine skills as earned by over 80% of lives and three as never earned (Static Palm, Flame Burst, Ember Trail).
 - **Essence.** A Stage 4 life earns about 463 (spec: about 400). The median life earns about 1,470, because a form whose deed is locked keeps leveling (the spec allows waiting): 128 of 144 lives ran well past their form's gate, up to the life-level cap of 124.

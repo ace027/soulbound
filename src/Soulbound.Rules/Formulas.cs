@@ -95,6 +95,13 @@ public static class Formulas
 
     public static double EventWeight(double baseWeight, double risk, double novelty, double outcome) => baseWeight * risk * novelty * outcome;
 
+    /// <summary>XP = event weight × 10 × tier multiplier (tiers 1 to 5 → ×1, 2, 4, 8, 16). The ×10 is assumed; the multipliers are spec.</summary>
+    public static double EventXp(AffinityConfig spec, XpAssumed xp, double eventWeight, int tier) =>
+        eventWeight * xp.AffinityEventXpFactor * spec.TierXpMultipliers[Math.Clamp(tier, 1, spec.TierXpMultipliers.Length) - 1];
+
+    /// <summary>Novelty context: the action, what it was done to, and the region (Numbers tab, "What counts as a context").</summary>
+    public static string Context(string action, string target, string region) => $"{action}:{target}:{region}";
+
     public static double Decay(double value, double elapsedMinutes, double halfLifeMinutes) =>
         value * Math.Pow(0.5, elapsedMinutes / halfLifeMinutes);
 

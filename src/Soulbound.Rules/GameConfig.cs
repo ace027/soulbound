@@ -99,6 +99,8 @@ public sealed class AffinityConfig
     public OutcomeConfig Outcome { get; set; } = new();
     public double BasicUnlockThreshold { get; set; }
     public double UniqueLifetimeThreshold { get; set; }
+    /// <summary>Numbers tab, "Experience from every playstyle": XP multiplier for tiers 1 to 5.</summary>
+    public double[] TierXpMultipliers { get; set; } = [1, 2, 4, 8, 16];
 }
 
 public sealed class MasteryConfig { public double[] CumulativePointsForLevel2To10 { get; set; } = []; }
@@ -249,7 +251,14 @@ public sealed class WorldAssumed
 
 public sealed class TownAssumed { public double DefendChancePerPackFightInTown { get; set; } public int[] PeopleProtectedPerDefense { get; set; } = [1, 1]; }
 
-public sealed class XpAssumed { public double PerEnemyLevel { get; set; } }
+public sealed class XpAssumed
+{
+    public double PerEnemyLevel { get; set; }
+    /// <summary>The ×10 in XP = event weight × 10 × tier multiplier. The spec calls it a starting guess, so it lives under assumed.</summary>
+    public double AffinityEventXpFactor { get; set; } = 10;
+    /// <summary>No recipes exist yet, so a craft takes its tier from the region it was made in.</summary>
+    public string CraftTierProxy { get; set; } = "regionDangerTier";
+}
 
 public sealed class PacingAssumed
 {
@@ -297,6 +306,16 @@ public sealed class PersonalityConfig
     public double VarietyPreference { get; set; }
     public double HazardFleeChance { get; set; }
     public double TierPreference { get; set; }
+    public double TendWeight { get; init; }
+    public double BrewWeight { get; init; }
+    public double HealWeight { get; set; }
+    public double PersuadeWeight { get; set; }
+    public double TradeWeight { get; set; }
+    public bool NeverHunts { get; set; }
+    /// <summary>Chance per step that the bot does something its current goal needs instead of its usual mix.</summary>
+    public double SteeringStrength { get; set; }
+    /// <summary>How much this personality likes each kind of action; weighs the choice of target branch.</summary>
+    public Dictionary<string, double> BranchAffinity { get; set; } = new();
 }
 
 public sealed class BotsAssumed
@@ -306,4 +325,14 @@ public sealed class BotsAssumed
     public Dictionary<string, Dictionary<string, double>> ScheduleByPersonality { get; set; } = new();
     public Dictionary<string, PersonalityConfig> Personalities { get; set; } = new();
     public double RangedOpenerChance { get; set; }
+    public int MinLivesPerRace { get; set; } = 30;
+    public double BranchFloor { get; set; } = 0.05;
+    /// <summary>Which affinity tags each bot action emits (hunting also emits the creature's own tags).</summary>
+    public Dictionary<string, string[]> ActionTags { get; set; } = new();
+    /// <summary>Which action advances each counter a form rule can read.</summary>
+    public Dictionary<string, string> CounterActions { get; set; } = new();
+    public Dictionary<string, string> DistinctActions { get; set; } = new();
+    public int NpcsPerRegion { get; set; } = 6;
+    public int RecipesPerRegion { get; set; } = 5;
+    public int SneakTargetsPerRegion { get; set; } = 3;
 }

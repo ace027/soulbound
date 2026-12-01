@@ -14,7 +14,7 @@ public sealed class Clause
     public int? DistinctGte { get; set; }
     public string? Owns { get; set; }
     public string? Race { get; set; }
-    public string[]? TopAffinityAny { get; set; }  // top lifetime affinity is one of these
+    public string[]? TopAffinityAny { get; set; }  // the top Form affinity (earned since the last evolution) is one of these
     public double? PacifismGte { get; set; }       // spared ÷ (spared + defeated)
 }
 

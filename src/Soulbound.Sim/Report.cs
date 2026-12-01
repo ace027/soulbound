@@ -19,7 +19,7 @@ public static class Num
     public static string F(double x, string fmt = "0.0") => double.IsNaN(x) ? "–" : x.ToString(fmt, CultureInfo.InvariantCulture);
 }
 
-public sealed record RunInfo(int Seed, int Bots, int Days, Dictionary<string, int> Mix, Dictionary<string, int> Schedules);
+public sealed record RunInfo(int Seed, int Bots, int Days, Dictionary<string, int> Mix, Dictionary<string, int> Schedules, int TopUpBots = 0, int MinLivesPerRace = 0);
 
 public static class ReportBuilder
 {
@@ -30,8 +30,9 @@ public static class ReportBuilder
     ];
     private const double Tolerance = 0.25;   // "about N hours": the median passes if within ±25% of the target
 
-    public static (string Markdown, object Json) Build(ContentSet c, RunInfo run, List<BotAgent> bots)
+    public static (string Markdown, object Json) Build(ContentSet c, RunInfo run, List<BotAgent> bots, List<BotAgent>? topUps = null)
     {
+        topUps ??= [];
         var lives = bots.SelectMany(b => b.Lives).ToList();
         // A turning ending is a peaceful passing, so every life is distilled: some died, the rest were still alive when the turning closed.
         var ended = lives;
@@ -44,7 +45,7 @@ public static class ReportBuilder
         L();
         L($"Seed **{run.Seed}** · **{run.Bots}** bots · **{run.Days}** simulated days · {lives.Count} lives: {died.Count} ended in a death, {lives.Count - died.Count} were still alive when the turning closed (a peaceful passing: distilled like any other life, with no death imprint)");
         L();
-        L($"Bot mix (the spec's 25/15/15 shares renormalised): {string.Join(", ", run.Mix.Select(kv => $"{kv.Value} {kv.Key}"))}. Schedules: {string.Join(", ", run.Schedules.Select(kv => $"{kv.Value} {kv.Key}"))}.");
+        L($"Bot mix (the spec's 25/15/15/10/15 shares renormalised): {string.Join(", ", run.Mix.Select(kv => $"{kv.Value} {kv.Key}"))}. Schedules: {string.Join(", ", run.Schedules.Select(kv => $"{kv.Value} {kv.Key}"))}.");
         L($"Content: {c.Races.Count} races, {c.Skills.Count} skills, {c.Creatures.Count} creatures in {c.Creatures.Values.Select(x => x.Family).Distinct().Count()} families, {c.Regions.Count} regions.");
         var locked = c.Races.Values.SelectMany(r => r.Forms).Count(f => f.Rule is null);
         var allForms = c.Races.Values.SelectMany(r => r.Forms).Count();
@@ -78,7 +79,7 @@ public static class ReportBuilder
         L();
         L("| Personality | Lives | Stage 2 | Stage 3 | Stage 4 | Stage 5 | Stage 6 |");
         L("|---|---|---|---|---|---|---|");
-        foreach (var p in new[] { "fighter", "explorer", "casual" })
+        foreach (var p in run.Mix.Keys)
         {
             var ls = lives.Where(l => l.Personality == p).ToList();
             var cols = Enumerable.Range(2, 5).Select(s => Num.F(Num.Percentile(Num.Sorted(ls.Select(l => l.StageHours[s])), 0.5)));
@@ -117,7 +118,7 @@ public static class ReportBuilder
         L();
         L("| Personality | Ended | Median stage | Median level | Median play h |");
         L("|---|---|---|---|---|");
-        foreach (var p in new[] { "fighter", "explorer", "casual" })
+        foreach (var p in run.Mix.Keys)
         {
             var ls = ended.Where(l => l.Personality == p).ToList();
             L($"| {p} | {ls.Count} | {Num.F(Num.Percentile(Num.Sorted(ls.Select(l => (double)l.MaxStage)), 0.5), "0")} | {Num.F(Num.Percentile(Num.Sorted(ls.Select(l => (double)l.LifeLevel)), 0.5), "0")} | {Num.F(Num.Percentile(Num.Sorted(ls.Select(l => l.PlayHours)), 0.5))} |");
@@ -127,6 +128,30 @@ public static class ReportBuilder
         L();
         foreach (var g in died.GroupBy(l => l.End).OrderByDescending(g => g.Count()).Take(8)) L($"- {g.Key}: {g.Count()}");
         L($"- turning ended while alive: {ended.Count - died.Count}");
+        L();
+
+        // ---- per race
+        L("## By race");
+        L();
+        L("Every life, by the race it was born as. `n` is the number of lives, so read a rate with its n beside it. Reaching a stage means evolving into a form of that stage; Stage 1 is every life.");
+        L();
+        var allLives = bots.Concat(topUps).SelectMany(b => b.Lives).ToList();
+        L($"Guarantee: at least {run.MinLivesPerRace} lives per race. {run.TopUpBots} extra top-up bots ran (their first life is forced to the short race; they are in this table only, not in the tables above or below). Lives from top-up bots are counted in n.");
+        L();
+        L("| Race | Lives (n) | of which top-up | Died | Turning ended | Stage 2 | Stage 3 | Stage 4 | Stage 5 | Stage 6 | Apex | Median play h to Stage 2 | to Stage 3 | to Stage 4 |");
+        L("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+        var raceRows = new List<object>();
+        foreach (var rid in c.Races.Values.OrderBy(r => r.Number).Select(r => r.Id))
+        {
+            var ls = allLives.Where(l => l.RaceId == rid).ToList();
+            if (ls.Count == 0) continue;
+            var tu = topUps.SelectMany(b => b.Lives).Count(l => l.RaceId == rid);
+            var reach = Enumerable.Range(2, 6).Select(s => ls.Count(l => l.MaxStage >= s)).ToArray();
+            double Med(int stage) => Num.Percentile(Num.Sorted(ls.Select(l => l.StageHours[stage])), 0.5);
+            L($"| {rid} | {ls.Count} | {tu} | {ls.Count(l => !l.TurningEnded)} | {ls.Count(l => l.TurningEnded)} | {string.Join(" | ", reach.Select(r => $"{r} ({Num.F(100.0 * r / ls.Count, "0")}%)"))} | {Num.F(Med(2))} | {Num.F(Med(3))} | {Num.F(Med(4))} |");
+            raceRows.Add(new { race = rid, lives = ls.Count, topUpLives = tu, died = ls.Count(l => !l.TurningEnded), turningEnded = ls.Count(l => l.TurningEnded), reached = reach, medianHoursToStage = Enumerable.Range(2, 6).Select(Med).ToArray() });
+        }
+        json["byRace"] = raceRows;
         L();
 
         // ---- skills
@@ -139,7 +164,7 @@ public static class ReportBuilder
         L();
         L("| Personality | Lives | Median skills | Mean |");
         L("|---|---|---|---|");
-        foreach (var p in new[] { "fighter", "explorer", "casual" })
+        foreach (var p in run.Mix.Keys)
         {
             var s = Num.Sorted(lives.Where(l => l.Personality == p).Select(l => (double)(l.CatalogSkills + l.RaceSkills)));
             L($"| {p} | {s.Length} | {Num.F(Num.Percentile(s, 0.5))} | {Num.F(Num.Mean(s))} |");
@@ -172,7 +197,7 @@ public static class ReportBuilder
         L();
         L("| Personality | Ended | Median Essence | Mean Essence |");
         L("|---|---|---|---|");
-        foreach (var p in new[] { "fighter", "explorer", "casual" })
+        foreach (var p in run.Mix.Keys)
         {
             var e = Num.Sorted(ended.Where(l => l.Personality == p).Select(l => l.Essence));
             L($"| {p} | {e.Length} | {Num.F(Num.Percentile(e, 0.5))} | {Num.F(Num.Mean(e))} |");
@@ -242,7 +267,7 @@ public static class ReportBuilder
         };
         json["lives"] = lives.Select(l => new
         {
-            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.TurningEnded, l.Revived, l.DeathImprint,
+            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.StageHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.TurningEnded, l.Revived, l.DeathImprint,
         }).ToList();
         return (sb.ToString(), json);
     }

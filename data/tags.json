@@ -56,7 +56,16 @@
       "meditation",
       "physical",
       "mind",
-      "disease"
+      "disease",
+      "healing",
+      "growth",
+      "decay",
+      "acid",
+      "charm",
+      "cold",
+      "grapple",
+      "performance",
+      "sound"
     ]
   }
 }

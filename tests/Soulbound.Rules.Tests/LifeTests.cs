@@ -51,26 +51,27 @@ public class LifeTests
     public void FirstEventPaysFullBaseAndTheSecondIsHalved()
     {
         var l = NewLife("slime");   // no novelty bonus
-        var first = LifeEngine.AddEvent(l, ["fire"], 5, 1, "ctx", 1);
-        var second = LifeEngine.AddEvent(l, ["fire"], 5, 1, "ctx", 1);
-        Assert.Equal(5, first, 9);
-        Assert.Equal(2.5, second, 9);
+        var first = LifeEngine.AddEvent(l, ["fire"], 5, 1, "ctx", 1, 1);
+        var second = LifeEngine.AddEvent(l, ["fire"], 5, 1, "ctx", 1, 1);
+        Assert.Equal(5, first.Weight, 9);
+        Assert.Equal(2.5, second.Weight, 9);
         Assert.Equal(7.5, l.Current["fire"], 9);
         Assert.Equal(7.5, l.Lifetime["fire"], 9);
+        Assert.Equal(7.5, l.Form["fire"], 9);
     }
 
     [Fact]
     public void HumansGetAQuarterMoreNovelty()
     {
         var l = NewLife("human");
-        Assert.Equal(5 * 1.25, LifeEngine.AddEvent(l, ["fire"], 5, 1, "ctx", 1), 9);
+        Assert.Equal(5 * 1.25, LifeEngine.AddEvent(l, ["fire"], 5, 1, "ctx", 1, 1).Weight, 9);
     }
 
     [Fact]
     public void RaceBonusTagsGainAQuarterMore()
     {
         var l = NewLife("slime");
-        LifeEngine.AddEvent(l, ["absorb", "fire"], 4, 1, "x", 1);
+        LifeEngine.AddEvent(l, ["absorb", "fire"], 4, 1, "x", 1, 1);
         Assert.Equal(5.0, l.Current["absorb"], 9);
         Assert.Equal(4.0, l.Current["fire"], 9);
     }
@@ -132,7 +133,7 @@ public class LifeTests
     {
         var l = NewLife("human");
         l.FormLevel = formLevel; l.LifeLevel = formLevel;
-        l.Lifetime["combat"] = 500; l.Counters[Counters.TownsDefended] = 1;
+        l.Form["combat"] = 500; l.Counters[Counters.TownsDefended] = 1;
         return l;
     }
 
@@ -147,7 +148,7 @@ public class LifeTests
     public void NoEvolutionWithoutTheDeedEvenAtTheGate()
     {
         var l = NewLife("human"); l.FormLevel = 10; l.LifeLevel = 10;
-        l.Lifetime["combat"] = 500;   // top affinity but town never defended
+        l.Form["combat"] = 500;   // top affinity but town never defended
         Assert.Empty(LifeEngine.EvolutionCandidates(l));
     }
 
@@ -187,7 +188,7 @@ public class LifeTests
     public void ABranchWithNoRuleStaysLockedInPhaseOne()
     {
         var l = HumanReadyForHero(10);
-        l.Lifetime["trade"] = 9999;   // Noble would fit, Hero is simply the top-affinity branch it qualifies for
+        l.Form["trade"] = 9999;   // Noble would fit, Hero is simply the top-affinity branch it qualifies for
         var ids = LifeEngine.EvolutionCandidates(l).Select(f => f.Id).ToList();
         Assert.DoesNotContain("general", ids);
         Assert.All(Content.Races.Values.SelectMany(r => r.Forms).Where(f => f.Rule is null), f => Assert.Empty(f.Rule ?? []));
@@ -309,7 +310,8 @@ public class LifeTests
     {
         var soul = new SoulRecord { Depth = 4 };
         var l = LifeEngine.Create(Content, Content.Races["slime"], 0, soul);
-        Assert.Equal(5 * 1.2, LifeEngine.AddEvent(l, ["fire"], 5, 1, "c", 1), 9);
+        LifeEngine.AddEvent(l, ["fire"], 5, 1, "c", 1, 1);
+        Assert.Equal(5 * 1.2, l.Form["fire"], 9);
     }
 
     [Fact]
@@ -345,5 +347,40 @@ public class LifeTests
         var rng = new Random(9); var soul = new SoulRecord { Lives = 3, RaceInfluenceCategory = "spirit" };
         var myc = Enumerable.Range(0, 40000).Count(_ => SoulEngine.DrawRace(Content, soul, rng).Id == "mycelium") / 40000.0;
         Assert.InRange(myc, 60.0 / 110 - 0.012, 60.0 / 110 + 0.012);
+    }
+
+    [Theory]
+    [InlineData(1, 10)] [InlineData(2, 20)] [InlineData(3, 40)] [InlineData(4, 80)] [InlineData(5, 160)]
+    public void EventXpIsWeightTimesTenTimesTierMultiplier(int tier, double expected)
+    {
+        var l = NewLife("slime");
+        var r = LifeEngine.AddEvent(l, ["fire"], 1, 1, "xp" + tier, 1, tier);
+        Assert.Equal(expected, r.Xp, 9);
+    }
+
+    [Fact]
+    public void FormTallyResetsOnEvolvingButLifetimeDoesNot()
+    {
+        var l = NewLife("slime");
+        LifeEngine.AddEvent(l, ["fire"], 5, 1, "a", 1, 1);
+        Assert.Equal(5, l.Form["fire"], 9);
+        l.Form.Clear();   // what Evolve does
+        Assert.Empty(l.Form);
+        Assert.Equal(5, l.Lifetime["fire"], 9);
+    }
+
+    [Fact]
+    public void ContextIsActionTargetAndRegion() =>
+        Assert.Equal("heal:npc3:sunfields", Formulas.Context("heal", "npc3", "sunfields"));
+
+    [Fact]
+    public void NoveltyIsPerTargetAndRegion()
+    {
+        var l = NewLife("slime");
+        var a = LifeEngine.AddEvent(l, ["fire"], 5, 1, Formulas.Context("heal", "npc1", "sunfields"), 1, 1);
+        var b = LifeEngine.AddEvent(l, ["fire"], 5, 1, Formulas.Context("heal", "npc2", "sunfields"), 1, 1);
+        var c = LifeEngine.AddEvent(l, ["fire"], 5, 1, Formulas.Context("heal", "npc1", "sunfields"), 1, 1);
+        Assert.Equal(a.Weight, b.Weight, 9);
+        Assert.True(c.Weight < a.Weight);
     }
 }
