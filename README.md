@@ -45,7 +45,7 @@ Formulas are pure functions in `Formulas.cs`. `FormulaTests.cs` checks them agai
 
 ## Content
 
-- Races: **Human**, **Slime** (full trees from the Races tab) and **Mycelium**. The Races tab read ended before the Spirit trees, so Mycelium's tree is marked `"source": "assumed"`.
+- Races: **Human**, **Slime** and **Mycelium**, each with its full evolution tree from the Races tab (24 + 22 + 24 forms). Where a condition has a close counter the rule uses it (Puffcap: `spares` 20, Mold Mat: `form_kills` 30, Deep Mat: `discoveries` 10, Glowcap: `heals` 30, Deep Root: `regions_visited` 3, Heart of the Network: `regions_visited` 6); the rest are locked (`rule: null`). Those six counter rules are proxies, not exact matches.
 - 21 skills with their real catalog numbers (17 Basic, Devourer, and Ember Touch's three Advanced evolutions).
 - 20 creatures in 5 families (beasts, monsters, undead, elementals, spirits and fae) from the Bestiary, across 6 regions from the World tab.
 - Names live in `strings.en.json`; every file has a `schemaVersion`; `data/schemas/` holds JSON Schemas that the tests validate every data file against.
@@ -69,7 +69,8 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 
 ## Known limits (read the report with these in mind)
 
-- **31 of 52 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
+- **45 of 70 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
+- **Mycelium lives all end at Stage 1** (10 of 10 in the seed-42 run, median 0.47 play hours, before and after the real tree went in), so none of its forms is exercised yet. Its Stage 2 forms also need a *top affinity* (life/mercy, absorb, or earth/exploration), so a Mycelium whose top affinity is combat or scholarship cannot evolve at all. This is the spec as written; not tuned.
 - **Static Palm** cannot be earned: it needs lightning affinity, and the Storm Elemental lives in Stormcrown, which is not one of the six starter regions. The validator warns about it. Ember Trail and Flame Burst need mastery 10 on Ember Touch with a matching usage log, which no life reached.
 - Skills per life are judged against a 21-skill catalog, not the spec's 200+.
 - No parties, economy, PvP, factions or settlements (phases 2 to 4). Birthrights, titles and oaths are not modelled.
