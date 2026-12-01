@@ -31,24 +31,19 @@ public sealed class SkillDef
     public double? Power { get; set; }
     public string? Aspect { get; set; }
     public List<Clause>? Unlock { get; set; }       // null = granted another way (evolution, race)
-    public string UnlockText { get; set; } = "";
-    public string Effect { get; set; } = "";
     public string Target { get; set; } = "single"; // single | area
     public List<SkillEvolution> Evolves { get; set; } = [];
     public string Source { get; set; } = "designer";
 }
 
-public sealed class RaceSkill { public string Id { get; set; } = ""; public int? Number { get; set; } public string Name { get; set; } = ""; }
+public sealed class RaceSkill { public string Id { get; set; } = ""; public int? Number { get; set; } }
 
 public sealed class FormDef
 {
     public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
     public int Stage { get; set; }
     public string[] From { get; set; } = [];
-    public string ConditionText { get; set; } = "";
     public List<Clause>? Rule { get; set; }         // null = needs a system Phase 1 does not simulate; the branch stays locked
-    public string Gains { get; set; } = "";
     public string? Source { get; set; }
 }
 
@@ -56,7 +51,6 @@ public sealed class RaceDef
 {
     public string Id { get; set; } = "";
     public int Number { get; set; }
-    public string Name { get; set; } = "";
     public string Category { get; set; } = "";
     public string Kind { get; set; } = "body";       // body | slime | spirit
     public string StartClass { get; set; } = "average";
@@ -68,7 +62,6 @@ public sealed class RaceDef
     public double NoveltyBonus { get; set; }
     public double BasicUnlockSpeedup { get; set; }
     public RaceSkill LockedSkill { get; set; } = new();
-    public string HardLimit { get; set; } = "";
     public List<FormDef> Forms { get; set; } = [];
 }
 
@@ -76,7 +69,6 @@ public sealed class CreatureDef
 {
     public string Id { get; set; } = "";
     public int Number { get; set; }
-    public string Name { get; set; } = "";
     public string Family { get; set; } = "";
     public string Tier { get; set; } = "lesser";
     public string Behavior { get; set; } = "";
@@ -92,7 +84,6 @@ public sealed class RegionDef
 {
     public string Id { get; set; } = "";
     public int Number { get; set; }
-    public string Name { get; set; } = "";
     public int DangerTier { get; set; }
     public Dictionary<string, double> Aether { get; set; } = new();
     public string[] Neighbors { get; set; } = [];
@@ -111,7 +102,9 @@ public sealed class ContentSet
     public required Dictionary<string, string> Strings { get; init; }
     public required HashSet<string> Tags { get; init; }
 
-    public string Name(string kind, string id) => Strings.TryGetValue($"{kind}.{id}", out var s) ? s : id;
+    /// <summary>Display name for a thing; text lives in strings.en.json so the game can be translated later.</summary>
+    public string Name(string kind, string id) => Text(kind, id, "name");
+    public string Text(string kind, string id, string field) => Strings.TryGetValue($"{kind}.{id}.{field}", out var s) ? s : id;
 
     public static ContentSet Load(string dataDir)
     {
@@ -125,7 +118,10 @@ public sealed class ContentSet
         }
         var config = Read<GameConfig>("config.json", c => c.SchemaVersion);
         var races = Read<RacesFile>("races.json", f => f.SchemaVersion);
-        var skills = Read<SkillsFile>("skills.json", f => f.SchemaVersion);
+        var skillFiles = Directory.GetFiles(dataDir, "skills.*.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => (f, Read<SkillsFile>(Path.GetFileName(f), s => s.SchemaVersion))).ToList();
+        foreach (var (file, sf) in skillFiles)
+            foreach (var s in sf.Skills)
+                if ((s.System == "none" ? "general" : s.System) != sf.System) throw new InvalidDataException($"{Path.GetFileName(file)}: skill '{s.Id}' has system '{s.System}'");
         var creatures = Read<CreaturesFile>("creatures.json", f => f.SchemaVersion);
         var regions = Read<RegionsFile>("regions.json", f => f.SchemaVersion);
         var strings = Read<StringsFile>("strings.en.json", f => f.SchemaVersion);
@@ -134,7 +130,7 @@ public sealed class ContentSet
         {
             Config = config,
             Races = races.Races.ToDictionary(r => r.Id),
-            Skills = skills.Skills.ToDictionary(s => s.Id),
+            Skills = skillFiles.SelectMany(f => f.Item2.Skills).ToDictionary(s => s.Id),
             Creatures = creatures.Creatures.ToDictionary(c => c.Id),
             Regions = regions.Regions.ToDictionary(r => r.Id),
             Strings = strings.Strings,
@@ -143,7 +139,7 @@ public sealed class ContentSet
     }
 
     private sealed class RacesFile { public int SchemaVersion { get; set; } public List<RaceDef> Races { get; set; } = []; }
-    private sealed class SkillsFile { public int SchemaVersion { get; set; } public List<SkillDef> Skills { get; set; } = []; }
+    private sealed class SkillsFile { public int SchemaVersion { get; set; } public string System { get; set; } = ""; public List<SkillDef> Skills { get; set; } = []; }
     private sealed class CreaturesFile { public int SchemaVersion { get; set; } public List<CreatureDef> Creatures { get; set; } = []; }
     private sealed class RegionsFile { public int SchemaVersion { get; set; } public List<RegionDef> Regions { get; set; } = []; }
     private sealed class StringsFile { public int SchemaVersion { get; set; } public Dictionary<string, string> Strings { get; set; } = new(); }
@@ -164,24 +160,59 @@ public static class Counters
     public static readonly HashSet<string> DistinctSets = ["species", "damage_sources"];
 }
 
+public sealed record ValidationResult(List<string> Errors, List<string> Warnings);
+
+/// <summary>
+/// The spec's validation gauntlet (Generated Content tab) applied to the hand-written catalog. Designer entries pass the same checks
+/// generated ones would. <see cref="Checks"/> says which of the ten are enforced here and which are not yet.
+/// </summary>
 public static class ContentValidator
 {
     private static readonly string[] Tiers = ["title", "basic", "advanced", "unique", "mythic", "soul", "unison"];
     private static readonly string[] CreatureTiers = ["lesser", "common", "elite", "champion", "calamity"];
-
-    /// <summary>Returns every problem found; an empty list means the catalog is valid. Hand-written entries pass the same checks generated ones would.</summary>
-    public static List<string> Validate(ContentSet c)
+    private static readonly Dictionary<string, string[]> AspectTags = new()
     {
-        var errs = new List<string>();
-        var budgets = c.Config.Spec.PowerBudgets;
+        ["fire"] = ["fire"], ["water"] = ["water", "ice"], ["earth"] = ["earth"], ["wind"] = ["wind", "lightning"],
+        ["light"] = ["light"], ["dark"] = ["dark"], ["life"] = ["life", "poison"], ["null"] = ["null", "void"],
+    };
+    /// <summary>Tags that bot actions emit directly, whatever the creatures are.</summary>
+    private static readonly string[] BaselineEventTags = ["combat", "melee", "magic", "exploration", "scholarship", "stealth", "meditation", "mercy", "life", "crafting", "absorb"];
 
+    public static readonly (int Number, string Name, string Status)[] Checks =
+    [
+        (1, "Schema", "enforced: known tiers, systems, tags, counters, skills, races, creatures and regions; every name has a string"),
+        (2, "Laws", "partly: spirits cannot be given Will techniques; rank gates and declared conflicts wait for a rank/conflict field"),
+        (3, "Tags", "enforced: a magic skill's tags must contain its aspect or a compound of it"),
+        (4, "Pricing", "enforced: power inside the tier budget; passives carry no power"),
+        (5, "Uniqueness", "enforced: no two skills differ in fewer than 2 recipe parts (system, aspect, target, power, tags, effect, unlock rule)"),
+        (6, "Unlock rule", "enforced: rules name real tags and counters; a tag nothing can produce is a warning"),
+        (7, "Graph fit", "enforced: evolutions step up exactly one tier, no cycles, targets exist; skills with no link are a warning"),
+        (8, "Simulation", "not in the validator: the report's time-to-kill table and the bot run play that role"),
+        (9, "Lore and naming", "partly: names exist and are unique; lore and tone need a human or the LLM"),
+        (10, "Interactions", "not yet: the Skill Interactions tab (stacking caps, loops) is a later phase"),
+    ];
+
+    public static List<string> Validate(ContentSet c) => Run(c).Errors;
+
+    public static ValidationResult Run(ContentSet c)
+    {
+        var errs = new List<string>(); var warns = new List<string>();
+        CheckSkills(c, errs, warns);
+        CheckRaces(c, errs);
+        CheckCreaturesAndRegions(c, errs);
+        return new ValidationResult(errs, warns);
+    }
+
+    private static void CheckSkills(ContentSet c, List<string> errs, List<string> warns)
+    {
+        var budgets = c.Config.Spec.PowerBudgets;
+        var producible = c.Creatures.Values.SelectMany(x => x.Tags).Concat(BaselineEventTags).ToHashSet();
         foreach (var s in c.Skills.Values)
         {
+            // 1 Schema
             if (!Tiers.Contains(s.Tier)) errs.Add($"skill {s.Id}: unknown tier '{s.Tier}'");
-            if (s.Tier == "soul" || s.Tier == "mythic" || s.Tier == "unison" || s.Tier == "title") { /* not used in starter data */ }
-            else if (s.Power is { } p && p > budgets.ForTier(s.Tier)) errs.Add($"skill {s.Id}: power {p} exceeds the {s.Tier} budget of {budgets.ForTier(s.Tier)}");
-            if (s.Category == "active" && s.Power is null) errs.Add($"skill {s.Id}: active skills need a power");
             if (s.System is not ("magic" or "will" or "astral" or "none")) errs.Add($"skill {s.Id}: unknown system '{s.System}'");
+            if (s.Category == "active" && s.Power is null) errs.Add($"skill {s.Id}: active skills need a power");
             foreach (var t in s.Tags) if (!c.Tags.Contains(t)) errs.Add($"skill {s.Id}: unknown tag '{t}'");
             foreach (var e in s.Evolves)
             {
@@ -189,17 +220,82 @@ public static class ContentValidator
                 if (e.Usage is not ("group" or "single" or "fleeing")) errs.Add($"skill {s.Id}: unknown evolution usage '{e.Usage}'");
             }
             CheckRule(errs, $"skill {s.Id}", s.Unlock, c);
+            if (!c.Strings.ContainsKey($"skill.{s.Id}.name")) errs.Add($"skill {s.Id}: no name in strings.en.json");
+
+            // 2 Laws
+            if (s.System == "will" && s.Unlock?.Any(cl => cl.Race is { } r && c.Races.TryGetValue(r, out var race) && race.Kind == "spirit") == true)
+                errs.Add($"skill {s.Id}: spirits cannot use Will techniques");
+
+            // 3 Tags are derived from the recipe
+            if (s.Aspect is { } aspect)
+            {
+                if (!AspectTags.TryGetValue(aspect, out var allowed)) errs.Add($"skill {s.Id}: unknown aspect '{aspect}'");
+                else if (!s.Tags.Intersect(allowed).Any()) errs.Add($"skill {s.Id}: tags [{string.Join(", ", s.Tags)}] do not derive from aspect '{aspect}'");
+            }
+
+            // 4 Pricing
+            if (s.Tier is "basic" or "advanced" or "unique" or "mythic" or "unison" && s.Power is { } p && p > budgets.ForTier(s.Tier))
+                errs.Add($"skill {s.Id}: power {p} exceeds the {s.Tier} budget of {budgets.ForTier(s.Tier)}");
+            if (s.Category == "passive" && s.Power is not null) errs.Add($"skill {s.Id}: passives carry no power");
+
+            // 6 Unlock rule: can anything produce the affinities it asks for?
+            if (s.Unlock is not null)
+                foreach (var cl in s.Unlock.Where(cl => cl.Affinity is not null))
+                    if (!producible.Contains(cl.Affinity!) && !c.Skills.Values.Any(o => o.Id != s.Id && o.Tags.Contains(cl.Affinity!)))
+                        warns.Add($"skill {s.Id}: nothing in the starter data produces '{cl.Affinity}' affinity, so it cannot be earned yet");
         }
 
+        // 5 Uniqueness: near-identical = differs in fewer than 2 recipe parts
+        var list = c.Skills.Values.ToList();
+        string[] Parts(SkillDef s) =>
+        [
+            s.System, s.Aspect ?? "", s.Target, s.Power?.ToString("0.##") ?? "", string.Join(",", s.Tags.OrderBy(x => x)), c.Text("skill", s.Id, "effect"),
+            s.Unlock is null ? "" : System.Text.Json.JsonSerializer.Serialize(s.Unlock),   // meaning: how it is earned
+        ];
+        for (var i = 0; i < list.Count; i++)
+            for (var j = i + 1; j < list.Count; j++)
+            {
+                var a = Parts(list[i]); var b = Parts(list[j]);
+                if (a.Zip(b).Count(x => x.First != x.Second) < 2) errs.Add($"skills {list[i].Id} and {list[j].Id} are near-identical (differ in fewer than 2 recipe parts)");
+            }
+
+        // 7 Graph fit
+        var tierIdx = (SkillDef s) => Array.IndexOf(Tiers, s.Tier);
+        foreach (var s in list)
+            foreach (var e in s.Evolves.Where(e => c.Skills.ContainsKey(e.To)))
+                if (tierIdx(c.Skills[e.To]) != tierIdx(s) + 1) errs.Add($"skill {s.Id}: evolves to {e.To}, which is not exactly one tier up");
+        foreach (var s in list)
+        {
+            var seen = new HashSet<string>(); var stack = new Stack<string>(s.Evolves.Select(e => e.To));
+            while (stack.Count > 0)
+            {
+                var id = stack.Pop();
+                if (id == s.Id) { errs.Add($"skill {s.Id}: evolution cycle"); break; }
+                if (c.Skills.TryGetValue(id, out var n) && seen.Add(id)) foreach (var e in n.Evolves) stack.Push(e.To);
+            }
+        }
+        var linked = list.SelectMany(s => s.Evolves.Select(e => e.To)).Concat(list.Where(s => s.Evolves.Count > 0).Select(s => s.Id)).ToHashSet();
+        var isolated = list.Count(s => !linked.Contains(s.Id) && s.Unlock is not null);
+        if (isolated > 0) warns.Add($"{isolated} skills have no evolution link (the spec's catalog evolves most Basic skills; the starter set wires only Ember Touch)");
+
+        // 9 Naming
+        foreach (var g in list.GroupBy(s => c.Name("skill", s.Id).ToLowerInvariant()).Where(g => g.Count() > 1))
+            errs.Add($"skills {string.Join(", ", g.Select(s => s.Id))} share the name '{g.Key}'");
+    }
+
+    private static void CheckRaces(ContentSet c, List<string> errs)
+    {
         foreach (var r in c.Races.Values)
         {
             if (!c.Config.Spec.RarityDrawWeights.ContainsKey(r.Rarity)) errs.Add($"race {r.Id}: unknown rarity '{r.Rarity}'");
             if (r.Kind != "spirit") { try { c.Config.Spec.StartStats.ForClass(r.StartClass); } catch (ArgumentException e) { errs.Add($"race {r.Id}: {e.Message}"); } }
+            if (!c.Strings.ContainsKey($"race.{r.Id}.name")) errs.Add($"race {r.Id}: no name in strings.en.json");
             var byId = r.Forms.ToDictionary(f => f.Id);
             if (byId.Count != r.Forms.Count) errs.Add($"race {r.Id}: duplicate form ids");
             foreach (var f in r.Forms)
             {
                 if (f.Stage < 2 || f.Stage > 7) errs.Add($"form {f.Id}: stage {f.Stage} out of range");
+                if (!c.Strings.ContainsKey($"form.{f.Id}.name")) errs.Add($"form {f.Id}: no name in strings.en.json");
                 foreach (var parent in f.From)
                 {
                     var parentStage = parent == r.Id ? 1 : byId.TryGetValue(parent, out var pf) ? pf.Stage : -1;
@@ -209,7 +305,10 @@ public static class ContentValidator
                 CheckRule(errs, $"form {f.Id}", f.Rule, c);
             }
         }
+    }
 
+    private static void CheckCreaturesAndRegions(ContentSet c, List<string> errs)
+    {
         foreach (var cr in c.Creatures.Values)
         {
             if (!CreatureTiers.Contains(cr.Tier)) errs.Add($"creature {cr.Id}: unknown tier '{cr.Tier}'");
@@ -217,10 +316,11 @@ public static class ContentValidator
             foreach (var rg in cr.Regions) if (!c.Regions.ContainsKey(rg)) errs.Add($"creature {cr.Id}: unknown region '{rg}'");
             if (cr.Teaches is { } t && !c.Skills.ContainsKey(t)) errs.Add($"creature {cr.Id}: teaches unknown skill '{t}'");
             foreach (var t2 in cr.Tags) if (!c.Tags.Contains(t2)) errs.Add($"creature {cr.Id}: unknown tag '{t2}'");
+            if (!c.Strings.ContainsKey($"creature.{cr.Id}.name")) errs.Add($"creature {cr.Id}: no name in strings.en.json");
         }
-
         foreach (var rg in c.Regions.Values)
         {
+            if (!c.Strings.ContainsKey($"region.{rg.Id}.name")) errs.Add($"region {rg.Id}: no name in strings.en.json");
             foreach (var n in rg.Neighbors)
             {
                 if (!c.Regions.TryGetValue(n, out var other)) errs.Add($"region {rg.Id}: unknown neighbor '{n}'");
@@ -228,7 +328,6 @@ public static class ContentValidator
             }
             if (!c.Creatures.Values.Any(x => x.Regions.Contains(rg.Id))) errs.Add($"region {rg.Id}: no creature lives here");
         }
-        return errs;
     }
 
     private static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c)

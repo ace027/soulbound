@@ -69,16 +69,12 @@
           "lockedSkill": {
             "type": "object",
             "required": [
-              "id",
-              "name"
+              "id"
             ],
             "properties": {
               "id": {
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9_]*$"
-              },
-              "name": {
-                "type": "string"
               },
               "number": {
                 "type": [
@@ -96,9 +92,7 @@
                 "id",
                 "stage",
                 "from",
-                "conditionText",
-                "rule",
-                "gains"
+                "rule"
               ],
               "properties": {
                 "id": {
@@ -118,14 +112,8 @@
                   },
                   "minItems": 1
                 },
-                "conditionText": {
-                  "type": "string"
-                },
                 "rule": {
                   "$ref": "#/$defs/rule"
-                },
-                "gains": {
-                  "type": "string"
                 },
                 "source": {
                   "enum": [

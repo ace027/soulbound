@@ -34,6 +34,9 @@ public static class Formulas
         return level;
     }
 
+    /// <summary>The life-level cap: every gate cleared plus the apex form at its own cap (124 with the spec's numbers).</summary>
+    public static int LifeLevelCap(LevelsConfig c) => LifeLevelAtStage(c, c.StageGates.Length + 1, c.ApexLevelCap);
+
     /// <summary>The gate (form levels) required before leaving <paramref name="stage"/>. Null at the apex.</summary>
     public static int? GateToLeaveStage(LevelsConfig c, int stage) =>
         stage >= 1 && stage <= c.StageGates.Length ? c.StageGates[stage - 1] : null;

@@ -41,6 +41,9 @@ public class FormulaTests
         Assert.Equal(expectedLifeLevel, Formulas.LifeLevelAtStage(Spec.Levels, stage));
 
     [Fact]
+    public void TheLifeLevelCapIs124() => Assert.Equal(124, Formulas.LifeLevelCap(Spec.Levels));
+
+    [Fact]
     public void ExperienceToNextLevelIs50TimesLevelToThe1Point6()
     {
         Assert.Equal(50, Formulas.XpToNextLevel(Spec.Levels, 1), 6);

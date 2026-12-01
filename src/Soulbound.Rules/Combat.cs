@@ -144,7 +144,7 @@ public static class Combat
                     else { res.UsedMagic = true; if (!st.Spirit) motes -= Formulas.MoteCost(spec, asm, power); }
                     res.SkillUses[skill.Id] = res.SkillUses.GetValueOrDefault(skill.Id) + 1;
                     var s = l.Skills[skill.Id];
-                    if (alive > 1) s.UsesGroup++; else if (hp / st.MaxHp < 0.35) s.UsesFleeing++; else s.UsesSingle++;
+                    if (alive > 1) s.UsesGroup++; else if (hp / st.MaxHp < ac.FleeingUsageHpFraction) s.UsesFleeing++; else s.UsesSingle++;
                 }
                 var lowMult = hp / st.MaxHp < spec.Will.LowHpThreshold ? spec.Will.LowHpMultiplier : 1;
                 will = Math.Min(maxWill, will + spec.Will.Hit * lowMult);
@@ -180,13 +180,15 @@ public static class Combat
         var st = LifeEngine.Derive(l);
         var foe = MakeFoe(c, def, level);
         var best = l.Skills.Keys.Select(id => c.Skills[id]).Where(d => d is { Category: "active", Power: > 0 } && d.System is "magic" or "will").Select(d => d.Power!.Value).DefaultIfEmpty(ac.BasicAttackPower).Max();
-        var power = 0.5 * best + 0.5 * ac.BasicAttackPower;
+        var w = ac.PredictionBestPowerWeight;
+        var power = w * best + (1 - w) * ac.BasicAttackPower;
         var dealt = Formulas.Damage(spec.Combat, power, st.AttackScalar, Formulas.Mitigation(spec.Combat, foe.Armor, foe.Lf));
-        if (st.Spirit) dealt *= 0.7;
+        var band = st.Spirit ? Formulas.SpiritBandFor(spec.Spirit, ac.SpiritFightManifestationPercent) : null;
+        if (band is not null) dealt *= band.PhysicalDealt;
         var tts = foe.MaxHp / Math.Max(0.01, dealt) * ac.PlayerAttackIntervalSeconds;
         var ts = ac.CreatureTiers[def.Tier];
         var taken = Formulas.Damage(spec.Combat, ts.Power, foe.Lf, Formulas.Mitigation(spec.Combat, st.Armor, st.LevelFactor));
-        if (st.Spirit && def.Power == "will") taken *= 0.5;
+        if (band is not null && def.Power == "will") taken *= band.PhysicalTaken;
         if (def.Tags.Contains("fire")) taken *= l.Race.FireMultiplier;
         var foeDps = taken / ac.CreatureAttackIntervalSeconds * (1 - ac.BlockChance);
         var total = foeDps * tts * pack * (pack + 1) / 2.0;

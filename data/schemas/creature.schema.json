@@ -16,7 +16,6 @@
         "required": [
           "id",
           "number",
-          "name",
           "family",
           "tier",
           "behavior",
@@ -31,9 +30,6 @@
           },
           "number": {
             "type": "integer"
-          },
-          "name": {
-            "type": "string"
           },
           "family": {
             "type": "string"

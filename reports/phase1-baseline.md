@@ -1,6 +1,6 @@
 # Soulbound Chronicles — Phase 1 simulator report
 
-Seed **42** · **100** bots · **90** simulated days · 150 lives (50 ended, 100 still alive at the end)
+Seed **42** · **100** bots · **90** simulated days · 144 lives: 44 ended in a death, 100 were still alive when the turning closed (a peaceful passing: distilled like any other life, with no death imprint)
 
 Bot mix (the spec's 25/15/15 shares renormalised): 45 fighter, 27 explorer, 28 casual. Schedules: 47 regular, 25 hardcore, 28 casual.
 Content: 3 races, 21 skills, 20 creatures in 5 families, 6 regions.
@@ -12,10 +12,10 @@ Play hours since birth. Spec target is the Numbers tab's playtime column; a row 
 
 | Stage | Target (h) | Lives reaching | p25 | Median | p75 | Median day | Verdict |
 |---|---|---|---|---|---|---|---|
-| Stage 2 | 3–4 | 119 | 4.3 | 5.2 | 13.6 | 2.2 | SLOW |
-| Stage 3 | ~6 | 117 | 7.2 | 20.1 | 22.3 | 5.4 | SLOW |
-| Stage 4 | ~8 | 81 | 9.0 | 15.0 | 25.0 | 4.4 | SLOW |
-| Stage 5 | ~17 | 79 | 14.7 | 20.7 | 44.2 | 6.9 | PASS |
+| Stage 2 | 3–4 | 123 | 4.2 | 5.2 | 13.5 | 1.9 | SLOW |
+| Stage 3 | ~6 | 122 | 7.1 | 19.2 | 22.3 | 3.9 | SLOW |
+| Stage 4 | ~8 | 83 | 8.8 | 14.8 | 25.3 | 4.4 | SLOW |
+| Stage 5 | ~17 | 81 | 14.6 | 20.4 | 43.6 | 6.6 | PASS |
 | Stage 6 | ~25 | 0 | – | – | – | – | NOT REACHED |
 | Apex (Stage 7) | ~70 | 0 | – | – | – | – | NOT REACHED |
 
@@ -25,101 +25,102 @@ By personality (median play hours to reach each stage):
 
 | Personality | Lives | Stage 2 | Stage 3 | Stage 4 | Stage 5 | Stage 6 |
 |---|---|---|---|---|---|---|
-| fighter | 94 | 4.3 | 7.4 | 9.9 | 15.8 | – |
+| fighter | 88 | 4.3 | 7.2 | 9.7 | 15.6 | – |
 | explorer | 28 | 13.2 | 21.3 | 26.4 | 46.5 | – |
 | casual | 28 | 14.1 | 23.3 | – | – | – |
 
 ## How far lives get
 
-Highest stage reached when the life ended (or when the turning closed, for lives still going).
+Highest stage reached when the life ended, whether by death or by the turning closing. The two are kept apart because a life cut off by the calendar says less about danger than one that ended in a fight.
 
-| Stage | Ended lives | Share | Still alive at end |
-|---|---|---|---|
-| 1 | 20 | 40.0% | 11 |
-| 2 | 0 | 0.0% | 2 |
-| 3 | 3 | 6.0% | 33 |
-| 4 | 2 | 4.0% | 0 |
-| 5 | 25 | 50.0% | 54 |
-| 6 | 0 | 0.0% | 0 |
-| 7 | 0 | 0.0% | 0 |
+| Stage | Died | Turning ended | All lives | Share of all |
+|---|---|---|---|---|
+| 1 | 13 | 8 | 21 | 14.6% |
+| 2 | 0 | 1 | 1 | 0.7% |
+| 3 | 8 | 31 | 39 | 27.1% |
+| 4 | 2 | 0 | 2 | 1.4% |
+| 5 | 21 | 60 | 81 | 56.3% |
+| 6 | 0 | 0 | 0 | 0.0% |
+| 7 | 0 | 0 | 0 | 0.0% |
 
-Ended lives that stopped between stages 3 and 5: **30 of 50 (60.0%)** — spec target: most.
-Ended-life length: median 114.7 play hours (p90 440.2), median 26.7 calendar days. Median final life level 112.
-Lives per bot: mean 1.5. Falls: 67, revived by an ally: 17 (25.4%), souls let go straight away: 27.
+Lives that ended between stages 3 and 5: **122 of 144 (84.7%)**; counting only deaths, 31 of 44 (70.5%). Spec target: most.
+Life length, all lives: median 164.5 play hours (p90 435.0), median 89.2 calendar days. Lives that died: median 83.8 play hours. Median final life level 103 (cap 124), highest 124.
+128 lives ran more than twice their current form's gate past it. A form whose deed is locked keeps leveling (the spec allows waiting), so a life stuck at stage 5 behind a Stage 6 deed no bot can do piles up levels, and with them Essence.
+Lives per bot: mean 1.4. Falls: 58, revived by an ally: 14 (24.1%), souls let go straight away: 12.
 
-Final stage by personality (ended lives):
+Final stage by personality (all lives):
 
 | Personality | Ended | Median stage | Median level | Median play h |
 |---|---|---|---|---|
-| fighter | 49 | 4 | 111 | 113.1 |
-| explorer | 1 | 5 | 112 | 319.4 |
-| casual | 0 | – | – | – |
+| fighter | 88 | 5 | 124 | 164.5 |
+| explorer | 28 | 5 | 105 | 227.6 |
+| casual | 28 | 3 | 46 | 92.6 |
 
 Causes of death (top 8):
 
-- died to magma_titan: 13
-- died to death_knight: 11
-- died to dire_boar: 10
-- died to winter_fae_knight: 9
-- died to banshee: 4
+- died to death_knight: 15
+- died to magma_titan: 12
+- died to dire_boar: 7
+- died to winter_fae_knight: 5
+- died to banshee: 2
+- died to fae_trickster: 2
 - died to tide_elemental: 1
-- died to goblin_raider: 1
-- died to fae_trickster: 1
+- turning ended while alive: 100
 
 ## Skills unlocked per life
 
-Per life (catalog skills + race skills): mean 15.3, median 17.0, p10 6.9, p90 20.0, max 21. Catalog skills alone: median 12.0. Spec target: 10–20 per typical life, from a catalog of 200+.
+Per life (catalog skills + race skills): mean 15.6, median 17.0, p10 11.0, p90 20.0, max 21. Catalog skills alone: median 12.0. Spec target: 10–20 per typical life, from a catalog of 200+.
 The starter catalog has only 21 skills, so the upper range is out of reach by construction.
 
 | Personality | Lives | Median skills | Mean |
 |---|---|---|---|
-| fighter | 94 | 19.0 | 15.7 |
-| explorer | 28 | 17.0 | 17.0 |
+| fighter | 88 | 19.0 | 16.1 |
+| explorer | 28 | 17.0 | 16.9 |
 | casual | 28 | 13.0 | 12.6 |
 
 Share of lives that earned each skill (spec telemetry: over 80% is too easy, under 1% too obscure):
 
 | Skill | Lives | Share |
 |---|---|---|
-| Ember Touch (#1) | 131 | 87.3% ⚠ too easy |
-| Frost Grip (#2) | 12 | 8.0% |
+| Ember Touch (#1) | 122 | 84.7% ⚠ too easy |
+| Frost Grip (#2) | 13 | 9.0% |
 | Static Palm (#3) | 0 | 0.0% ⚠ too obscure |
-| Stone Skin (#4) | 146 | 97.3% ⚠ too easy |
-| Shadow Meld (#6) | 8 | 5.3% |
-| Light Flare (#7) | 80 | 53.3% |
-| Power Strike (#8) | 134 | 89.3% ⚠ too easy |
-| Steady Aim (#10) | 55 | 36.7% |
-| Parry (#11) | 136 | 90.7% ⚠ too easy |
-| Battle Cry (#19) | 143 | 95.3% ⚠ too easy |
-| Fire Resistance (#24) | 129 | 86.0% ⚠ too easy |
-| Cold Resistance (#25) | 127 | 84.7% ⚠ too easy |
-| Pain Tolerance (#27) | 134 | 89.3% ⚠ too easy |
-| Fear Resistance (#28) | 101 | 67.3% |
-| Endurance (#35) | 71 | 47.3% |
-| Danger Sense (#42) | 104 | 69.3% |
-| Scent Tracking (#46) | 133 | 88.7% ⚠ too easy |
+| Stone Skin (#4) | 142 | 98.6% ⚠ too easy |
+| Shadow Meld (#6) | 6 | 4.2% |
+| Light Flare (#7) | 70 | 48.6% |
+| Power Strike (#8) | 124 | 86.1% ⚠ too easy |
+| Steady Aim (#10) | 55 | 38.2% |
+| Parry (#11) | 133 | 92.4% ⚠ too easy |
+| Battle Cry (#19) | 140 | 97.2% ⚠ too easy |
+| Fire Resistance (#24) | 118 | 81.9% ⚠ too easy |
+| Cold Resistance (#25) | 128 | 88.9% ⚠ too easy |
+| Pain Tolerance (#27) | 133 | 92.4% ⚠ too easy |
+| Fear Resistance (#28) | 85 | 59.0% |
+| Endurance (#35) | 65 | 45.1% |
+| Danger Sense (#42) | 104 | 72.2% |
+| Scent Tracking (#46) | 131 | 91.0% ⚠ too easy |
 | Flame Burst (#81) | 0 | 0.0% ⚠ too obscure |
-| Searing Lance (#82) | 81 | 54.0% |
+| Searing Lance (#82) | 57 | 39.6% |
 | Ember Trail (#83) | 0 | 0.0% ⚠ too obscure |
-| Devourer (#137) | 14 | 9.3% |
+| Devourer (#137) | 13 | 9.0% |
 
 ## Soul Essence
 
-Essence earned per ended life: mean 1695.4, median 1823.4, p90 4345.3, max 4776.7. Total across the run: 84770.
-Imprints bought per ended life: mean 5.4, median 5. Spec target: one or two meaningful imprints per life.
-Final soul depth: mean 0.7, max 5. A life near stage 4 / level ~35 should earn about 400 Essence; the sim's median stage-4 life earned 463.4.
+Essence earned per life (died and turning-ended together): mean 1295.1, median 1469.5, p90 1978.4, max 2910.4. Total across the run: 186488.
+Death imprints (free): 44. Imprints bought per life: mean 5.1, median 6. Spec target: one or two meaningful imprints per life.
+Final soul depth: mean 1.7, max 5. A life near stage 4 / level ~35 should earn about 400 Essence; the sim's median stage-4 life earned 463.4.
 
 | Personality | Ended | Median Essence | Mean Essence |
 |---|---|---|---|
-| fighter | 49 | 1887.3 | 1694.1 |
-| explorer | 1 | 1759.6 | 1759.6 |
-| casual | 0 | – | – |
+| fighter | 88 | 1797.1 | 1432.6 |
+| explorer | 28 | 1495.8 | 1556.4 |
+| casual | 28 | 596.0 | 601.3 |
 
 Rebirth draw (all lives):
 
-- Human: 118 lives (78.7%)
-- Slime: 16 lives (10.7%)
-- Mycelium: 16 lives (10.7%)
+- Human: 121 lives (84.0%)
+- Slime: 13 lives (9.0%)
+- Mycelium: 10 lives (6.9%)
 
 ## Race parity (PvE)
 
@@ -127,9 +128,9 @@ Progression speed = life levels gained per play hour, over all lives of the race
 
 | Race | Lives | Levels per play hour | vs average |
 |---|---|---|---|
-| Human | 118 | 0.59 | 9.8% |
-| Mycelium | 16 | 0.41 | -23.2% |
-| Slime | 16 | 0.61 | 13.4% |
+| Human | 121 | 0.45 | -11.5% |
+| Mycelium | 10 | 0.47 | -6.5% |
+| Slime | 13 | 0.60 | 18.0% |
 
 ## Time-to-kill check (Numbers tab targets)
 
@@ -149,10 +150,10 @@ Solo reference fighter (Ember Touch / basic attack mix) against one creature of 
 |---|---|---|---|
 | Pacing — apex | ~70 h of play | no bot reached the apex | FAIL |
 | Pacing — early stages | stages 2–6 within ±25% of the table | see table above | FAIL |
-| Pacing — where lives end | most between stages 3 and 5 | 60.0% | PASS |
+| Pacing — where lives end | most between stages 3 and 5 | 84.7% | PASS |
 | Races (PvE) | none >25% behind average | all within 25% | PASS |
 | Skills per life | 10–20 | median 17.0 | PASS |
-| Imprints per life | 1–2 | median 5 | FAIL |
+| Imprints per life | 1–2 | median 6 | FAIL |
 | Time to kill | Numbers tab | see table above | PASS |
 | Griefing, economy, settlements, tuner, API cost | — | not simulated until later phases | n/a |
 

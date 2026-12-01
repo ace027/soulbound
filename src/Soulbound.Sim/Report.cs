@@ -33,14 +33,16 @@ public static class ReportBuilder
     public static (string Markdown, object Json) Build(ContentSet c, RunInfo run, List<BotAgent> bots)
     {
         var lives = bots.SelectMany(b => b.Lives).ToList();
-        var ended = lives.Where(l => !l.Censored).ToList();
+        // A turning ending is a peaceful passing, so every life is distilled: some died, the rest were still alive when the turning closed.
+        var ended = lives;
+        var died = lives.Where(l => !l.TurningEnded).ToList();
         var sb = new StringBuilder();
         void L(string s = "") => sb.AppendLine(s);
         var json = new Dictionary<string, object>();
 
         L("# Soulbound Chronicles — Phase 1 simulator report");
         L();
-        L($"Seed **{run.Seed}** · **{run.Bots}** bots · **{run.Days}** simulated days · {lives.Count} lives ({ended.Count} ended, {lives.Count - ended.Count} still alive at the end)");
+        L($"Seed **{run.Seed}** · **{run.Bots}** bots · **{run.Days}** simulated days · {lives.Count} lives: {died.Count} ended in a death, {lives.Count - died.Count} were still alive when the turning closed (a peaceful passing: distilled like any other life, with no death imprint)");
         L();
         L($"Bot mix (the spec's 25/15/15 shares renormalised): {string.Join(", ", run.Mix.Select(kv => $"{kv.Value} {kv.Key}"))}. Schedules: {string.Join(", ", run.Schedules.Select(kv => $"{kv.Value} {kv.Key}"))}.");
         L($"Content: {c.Races.Count} races, {c.Skills.Count} skills, {c.Creatures.Count} creatures in {c.Creatures.Values.Select(x => x.Family).Distinct().Count()} families, {c.Regions.Count} regions.");
@@ -87,27 +89,31 @@ public static class ReportBuilder
         // ---- how far lives get
         L("## How far lives get");
         L();
-        L("Highest stage reached when the life ended (or when the turning closed, for lives still going).");
+        L("Highest stage reached when the life ended, whether by death or by the turning closing. The two are kept apart because a life cut off by the calendar says less about danger than one that ended in a fight.");
         L();
-        L("| Stage | Ended lives | Share | Still alive at end |");
-        L("|---|---|---|---|");
+        L("| Stage | Died | Turning ended | All lives | Share of all |");
+        L("|---|---|---|---|---|");
         var farRows = new List<object>();
         for (var s = 1; s <= 7; s++)
         {
-            var e = ended.Count(l => l.MaxStage == s); var a = lives.Count(l => l.Censored && l.MaxStage == s);
-            L($"| {s} | {e} | {Num.F(100.0 * e / Math.Max(1, ended.Count))}% | {a} |");
-            farRows.Add(new { stage = s, ended = e, alive = a });
+            var e = died.Count(l => l.MaxStage == s); var a = lives.Count(l => l.TurningEnded && l.MaxStage == s);
+            L($"| {s} | {e} | {a} | {e + a} | {Num.F(100.0 * (e + a) / Math.Max(1, ended.Count))}% |");
+            farRows.Add(new { stage = s, died = e, turningEnded = a });
         }
         json["finalStage"] = farRows;
         var in35 = ended.Count(l => l.MaxStage is >= 3 and <= 5);
         var share35 = 100.0 * in35 / Math.Max(1, ended.Count);
+        var in35Died = died.Count(l => l.MaxStage is >= 3 and <= 5);
         L();
-        L($"Ended lives that stopped between stages 3 and 5: **{in35} of {ended.Count} ({Num.F(share35)}%)** — spec target: most.");
+        L($"Lives that ended between stages 3 and 5: **{in35} of {ended.Count} ({Num.F(share35)}%)**; counting only deaths, {in35Died} of {died.Count} ({Num.F(100.0 * in35Died / Math.Max(1, died.Count))}%). Spec target: most.");
         var playHours = Num.Sorted(ended.Select(l => l.PlayHours)); var calDays = Num.Sorted(ended.Select(l => l.EndDay - l.BornDay));
-        L($"Ended-life length: median {Num.F(Num.Percentile(playHours, 0.5))} play hours (p90 {Num.F(Num.Percentile(playHours, 0.9))}), median {Num.F(Num.Percentile(calDays, 0.5))} calendar days. Median final life level {Num.F(Num.Percentile(Num.Sorted(ended.Select(l => (double)l.LifeLevel)), 0.5), "0")}.");
+        var diedHours = Num.Sorted(died.Select(l => l.PlayHours));
+        L($"Life length, all lives: median {Num.F(Num.Percentile(playHours, 0.5))} play hours (p90 {Num.F(Num.Percentile(playHours, 0.9))}), median {Num.F(Num.Percentile(calDays, 0.5))} calendar days. Lives that died: median {Num.F(Num.Percentile(diedHours, 0.5))} play hours. Median final life level {Num.F(Num.Percentile(Num.Sorted(ended.Select(l => (double)l.LifeLevel)), 0.5), "0")} (cap {Formulas.LifeLevelCap(c.Config.Spec.Levels)}), highest {ended.Max(l => l.LifeLevel)}.");
+        var deepLives = ended.Count(l => l.LifeLevel > Formulas.LifeLevelAtStage(c.Config.Spec.Levels, l.MaxStage) + 2 * c.Config.Spec.Levels.StageGates[Math.Min(l.MaxStage, 6) - 1]);
+        L($"{deepLives} lives ran more than twice their current form's gate past it. A form whose deed is locked keeps leveling (the spec allows waiting), so a life stuck at stage 5 behind a Stage 6 deed no bot can do piles up levels, and with them Essence.");
         L($"Lives per bot: mean {Num.F(lives.Count / (double)run.Bots)}. Falls: {bots.Sum(b => b.FallsTotal)}, revived by an ally: {bots.Sum(b => b.RevivedTotal)} ({Num.F(100.0 * bots.Sum(b => b.RevivedTotal) / Math.Max(1, bots.Sum(b => b.FallsTotal)))}%), souls let go straight away: {bots.Sum(b => b.FinishedOffTotal)}.");
         L();
-        L("Final stage by personality (ended lives):");
+        L("Final stage by personality (all lives):");
         L();
         L("| Personality | Ended | Median stage | Median level | Median play h |");
         L("|---|---|---|---|---|");
@@ -119,7 +125,8 @@ public static class ReportBuilder
         L();
         L("Causes of death (top 8):");
         L();
-        foreach (var g in ended.GroupBy(l => l.End).OrderByDescending(g => g.Count()).Take(8)) L($"- {g.Key}: {g.Count()}");
+        foreach (var g in died.GroupBy(l => l.End).OrderByDescending(g => g.Count()).Take(8)) L($"- {g.Key}: {g.Count()}");
+        L($"- turning ended while alive: {ended.Count - died.Count}");
         L();
 
         // ---- skills
@@ -158,9 +165,9 @@ public static class ReportBuilder
         L("## Soul Essence");
         L();
         var ess = Num.Sorted(ended.Select(l => l.Essence));
-        L($"Essence earned per ended life: mean {Num.F(Num.Mean(ess))}, median {Num.F(Num.Percentile(ess, 0.5))}, p90 {Num.F(Num.Percentile(ess, 0.9))}, max {Num.F(Num.Max(ess))}. Total across the run: {Num.F(ess.Sum(), "0")}.");
+        L($"Essence earned per life (died and turning-ended together): mean {Num.F(Num.Mean(ess))}, median {Num.F(Num.Percentile(ess, 0.5))}, p90 {Num.F(Num.Percentile(ess, 0.9))}, max {Num.F(Num.Max(ess))}. Total across the run: {Num.F(ess.Sum(), "0")}.");
         var imp = Num.Sorted(ended.Select(l => (double)l.Imprints));
-        L($"Imprints bought per ended life: mean {Num.F(Num.Mean(imp))}, median {Num.F(Num.Percentile(imp, 0.5), "0")}. Spec target: one or two meaningful imprints per life.");
+        L($"Death imprints (free): {died.Count(l => l.DeathImprint is not null)}. Imprints bought per life: mean {Num.F(Num.Mean(imp))}, median {Num.F(Num.Percentile(imp, 0.5), "0")}. Spec target: one or two meaningful imprints per life.");
         L($"Final soul depth: mean {Num.F(bots.Average(b => b.Soul.Depth))}, max {bots.Max(b => b.Soul.Depth)}. A life near stage 4 / level ~35 should earn about 400 Essence; the sim's median stage-4 life earned {Num.F(Num.Percentile(Num.Sorted(ended.Where(l => l.MaxStage == 4).Select(l => l.Essence)), 0.5))}.");
         L();
         L("| Personality | Ended | Median Essence | Mean Essence |");
@@ -235,7 +242,7 @@ public static class ReportBuilder
         };
         json["lives"] = lives.Select(l => new
         {
-            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.Censored, l.Revived,
+            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.TurningEnded, l.Revived, l.DeathImprint,
         }).ToList();
         return (sb.ToString(), json);
     }

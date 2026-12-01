@@ -219,6 +219,8 @@ public sealed class CombatAssumed
     public int AmbushFreeAttacks { get; set; }
     public double SpiritFightManifestationPercent { get; set; } = 45;
     public double FleeAttemptIntervalSeconds { get; set; } = 3;
+    public double FleeingUsageHpFraction { get; set; } = 0.35;
+    public double PredictionBestPowerWeight { get; set; } = 0.5;
 }
 
 public sealed class SkillEffectsAssumed
@@ -240,6 +242,9 @@ public sealed class WorldAssumed
     public int DiscoverySitesPerRegion { get; set; }
     public TownAssumed Towns { get; set; } = new();
     public int CreatureLevelBandWidth { get; set; } = 5;
+    public double TrailChance { get; set; }
+    public double UnvisitedTravelChance { get; set; }
+    public double SneakChance { get; set; }
 }
 
 public sealed class TownAssumed { public double DefendChancePerPackFightInTown { get; set; } public int[] PeopleProtectedPerDefense { get; set; } = [1, 1]; }
@@ -253,9 +258,11 @@ public sealed class PacingAssumed
     public double ExploreSecondsPerDiscovery { get; set; }
     public double MeditationSeconds { get; set; }
     public double CraftSeconds { get; set; }
+    public double HelpSeconds { get; set; }
+    public double RestUntilHpFraction { get; set; }
 }
 
-public sealed class HazardAssumed { public double[] PerEncounterByRegionDanger { get; set; } = []; public int[] TiersAbove { get; set; } = [1, 1]; }
+public sealed class HazardAssumed { public double[] PerEncounterByRegionDanger { get; set; } = []; public int[] TiersAbove { get; set; } = [1, 1]; public double AmbushChance { get; set; } }
 
 public sealed class RevivalAssumed
 {
@@ -264,6 +271,7 @@ public sealed class RevivalAssumed
     public double LetGoImmediatelyChance { get; set; }
     public double DriftTouchedHpMultiplier { get; set; }
     public double DriftTouchedInGameDays { get; set; }
+    public double RevivedHpFraction { get; set; } = 0.5;
 }
 
 public sealed class EssenceAssumed
@@ -272,6 +280,7 @@ public sealed class EssenceAssumed
     public string[] SpendPolicy { get; set; } = [];
     public bool UnspentEssenceCarriesOver { get; set; } = true;
     public double AffinityMemoryAmount { get; set; }
+    public Dictionary<string, string> DeathImprints { get; set; } = new();
 }
 
 public sealed class PersonalityConfig
@@ -296,4 +305,5 @@ public sealed class BotsAssumed
     public Dictionary<string, double> Schedules { get; set; } = new();
     public Dictionary<string, Dictionary<string, double>> ScheduleByPersonality { get; set; } = new();
     public Dictionary<string, PersonalityConfig> Personalities { get; set; } = new();
+    public double RangedOpenerChance { get; set; }
 }

@@ -15,10 +15,8 @@
       "basicUnlockSpeedup": 0.25,
       "lockedSkill": {
         "id": "versatility",
-        "number": null,
-        "name": "Versatility"
+        "number": null
       },
-      "hardLimit": "Fragile: the lowest base HP and Resolve of any race",
       "forms": [
         {
           "id": "enlightened",
@@ -26,7 +24,6 @@
           "from": [
             "human"
           ],
-          "conditionText": "Mercy or meditation is the top affinity",
           "rule": [
             {
               "topAffinityAny": [
@@ -34,8 +31,7 @@
                 "meditation"
               ]
             }
-          ],
-          "gains": "Clear Mind: immune to fear and charm"
+          ]
         },
         {
           "id": "hero",
@@ -43,7 +39,6 @@
           "from": [
             "human"
           ],
-          "conditionText": "Combat is the top affinity + defend a town",
           "rule": [
             {
               "topAffinityAny": [
@@ -54,8 +49,7 @@
               "counter": "towns_defended",
               "gte": 1
             }
-          ],
-          "gains": "Rally: allies near you gain stats"
+          ]
         },
         {
           "id": "noble",
@@ -63,7 +57,6 @@
           "from": [
             "human"
           ],
-          "conditionText": "Social or trade is the top affinity",
           "rule": [
             {
               "topAffinityAny": [
@@ -71,8 +64,7 @@
                 "trade"
               ]
             }
-          ],
-          "gains": "Presence: NPCs defer to you"
+          ]
         },
         {
           "id": "seeker",
@@ -80,14 +72,12 @@
           "from": [
             "enlightened"
           ],
-          "conditionText": "Meditate at 5 shrines",
           "rule": [
             {
               "counter": "shrines_meditated",
               "gte": 5
             }
-          ],
-          "gains": "Inner Calm: Will and motes regenerate while you stand still"
+          ]
         },
         {
           "id": "vanguard",
@@ -95,14 +85,12 @@
           "from": [
             "hero"
           ],
-          "conditionText": "Protect 10 people from harm",
           "rule": [
             {
               "counter": "people_protected",
               "gte": 10
             }
-          ],
-          "gains": "Steady Hearts: allies near you shake off fear"
+          ]
         },
         {
           "id": "envoy",
@@ -110,9 +98,7 @@
           "from": [
             "noble"
           ],
-          "conditionText": "Broker a deal between 2 factions",
-          "rule": null,
-          "gains": "Silver Word: reputation gains with one chosen faction +25%"
+          "rule": null
         },
         {
           "id": "saint",
@@ -120,7 +106,6 @@
           "from": [
             "seeker"
           ],
-          "conditionText": "Heal 50 people with pacifism 0.8+",
           "rule": [
             {
               "counter": "heals",
@@ -129,8 +114,7 @@
             {
               "pacifismGte": 0.8
             }
-          ],
-          "gains": "Sanctify: consecrate ground that heals allies and burns undead"
+          ]
         },
         {
           "id": "ascetic",
@@ -138,14 +122,12 @@
           "from": [
             "seeker"
           ],
-          "conditionText": "Complete an oath + 100 meditations",
           "rule": [
             {
               "counter": "meditations",
               "gte": 100
             }
-          ],
-          "gains": "Stillness: huge regen and mana while motionless"
+          ]
         },
         {
           "id": "champion",
@@ -153,14 +135,12 @@
           "from": [
             "vanguard"
           ],
-          "conditionText": "Win 10 duels against champions",
           "rule": [
             {
               "counter": "duels_won",
               "gte": 10
             }
-          ],
-          "gains": "Champion's Resolve: cannot be stunned or feared in a duel"
+          ]
         },
         {
           "id": "general",
@@ -168,9 +148,7 @@
           "from": [
             "vanguard"
           ],
-          "conditionText": "Lead an army to victory",
-          "rule": null,
-          "gains": "Battle Plan: set formations that buff your army"
+          "rule": null
         },
         {
           "id": "lord",
@@ -178,9 +156,7 @@
           "from": [
             "envoy"
           ],
-          "conditionText": "Rule a territory",
-          "rule": null,
-          "gains": "Decree: set laws in your lands"
+          "rule": null
         },
         {
           "id": "blessed",
@@ -188,14 +164,12 @@
           "from": [
             "saint"
           ],
-          "conditionText": "Heal 100 people",
           "rule": [
             {
               "counter": "heals",
               "gte": 100
             }
-          ],
-          "gains": "Blessing: give an ally a shield that heals over time"
+          ]
         },
         {
           "id": "still_master",
@@ -203,9 +177,7 @@
           "from": [
             "ascetic"
           ],
-          "conditionText": "Keep an oath for 30 days",
-          "rule": null,
-          "gains": "Still Water: while motionless, attacks against you miss more often"
+          "rule": null
         },
         {
           "id": "paragon",
@@ -213,14 +185,12 @@
           "from": [
             "champion"
           ],
-          "conditionText": "Win 25 duels",
           "rule": [
             {
               "counter": "duels_won",
               "gte": 25
             }
-          ],
-          "gains": "Perfect Form: a successful parry makes your next technique cost less Will"
+          ]
         },
         {
           "id": "warlord",
@@ -228,9 +198,7 @@
           "from": [
             "general"
           ],
-          "conditionText": "Win 3 battles with an army",
-          "rule": null,
-          "gains": "War Drums: your army attacks faster"
+          "rule": null
         },
         {
           "id": "high_lord",
@@ -238,9 +206,7 @@
           "from": [
             "lord"
           ],
-          "conditionText": "Grow your territory's population by half",
-          "rule": null,
-          "gains": "Tithe: your lands send you materials each day"
+          "rule": null
         },
         {
           "id": "exalted",
@@ -248,9 +214,7 @@
           "from": [
             "blessed"
           ],
-          "conditionText": "Save a town from a Rare-tier threat without killing",
-          "rule": null,
-          "gains": "Halo: allies near you resist death once per fight; +20% base HP and Resolve (fragility eased further)"
+          "rule": null
         },
         {
           "id": "philosopher",
@@ -258,9 +222,7 @@
           "from": [
             "still_master"
           ],
-          "conditionText": "Teach 3 apprentices a skill each",
-          "rule": null,
-          "gains": "Lucid Mind: near-unlock hints show exact progress; +20% base HP and Resolve (fragility eased further)"
+          "rule": null
         },
         {
           "id": "exemplar",
@@ -269,14 +231,12 @@
             "paragon",
             "warlord"
           ],
-          "conditionText": "Defeat a Rare-tier foe with your party",
           "rule": [
             {
               "counter": "champion_kills",
               "gte": 1
             }
-          ],
-          "gains": "Unbreakable: once per fight, survive a lethal hit at 1 HP; +20% base HP and Resolve (fragility eased further)"
+          ]
         },
         {
           "id": "regent",
@@ -284,9 +244,7 @@
           "from": [
             "high_lord"
           ],
-          "conditionText": "Win the loyalty of 2 factions",
-          "rule": null,
-          "gains": "Royal Mandate: faction troops answer your call; +20% base HP and Resolve (fragility eased further)"
+          "rule": null
         },
         {
           "id": "seraph",
@@ -294,9 +252,7 @@
           "from": [
             "exalted"
           ],
-          "conditionText": "Save 100 lives",
-          "rule": null,
-          "gains": "Becomes Spirit. Divine Wings: flight; a holy aura heals all allies"
+          "rule": null
         },
         {
           "id": "sage",
@@ -304,9 +260,7 @@
           "from": [
             "philosopher"
           ],
-          "conditionText": "Reach max mastery in 5 skills",
-          "rule": null,
-          "gains": "Truth of the World: reveals hidden unlock rules in the codex"
+          "rule": null
         },
         {
           "id": "legend",
@@ -314,9 +268,7 @@
           "from": [
             "exemplar"
           ],
-          "conditionText": "Defeat a Mythic-tier foe",
-          "rule": null,
-          "gains": "Legend's Echo: your deeds become a world echo that buffs future lives"
+          "rule": null
         },
         {
           "id": "emperor",
@@ -324,9 +276,7 @@
           "from": [
             "regent"
           ],
-          "conditionText": "Unite 3 factions",
-          "rule": null,
-          "gains": "Imperial Will: give orders to every faction you rule"
+          "rule": null
         }
       ]
     },
@@ -347,10 +297,8 @@
       "basicUnlockSpeedup": 0,
       "lockedSkill": {
         "id": "absorb",
-        "number": 209,
-        "name": "Absorb"
+        "number": 209
       },
-      "hardLimit": "No gear, very low HP",
       "forms": [
         {
           "id": "greater_slime",
@@ -358,14 +306,12 @@
           "from": [
             "slime"
           ],
-          "conditionText": "Absorb 50 foes",
           "rule": [
             {
               "counter": "absorbs",
               "gte": 50
             }
-          ],
-          "gains": "Firm Body: can hold and use gear (limit removed)"
+          ]
         },
         {
           "id": "acid_slime",
@@ -373,15 +319,13 @@
           "from": [
             "slime"
           ],
-          "conditionText": "Poison or acid is the top affinity",
           "rule": [
             {
               "topAffinityAny": [
                 "poison"
               ]
             }
-          ],
-          "gains": "Acid Body: touch corrodes armor"
+          ]
         },
         {
           "id": "crystal_slime",
@@ -389,9 +333,7 @@
           "from": [
             "slime"
           ],
-          "conditionText": "Absorb 100 ore or gems",
-          "rule": null,
-          "gains": "Crystal Core: spells deal reduced damage"
+          "rule": null
         },
         {
           "id": "elder_slime",
@@ -399,14 +341,12 @@
           "from": [
             "greater_slime"
           ],
-          "conditionText": "Absorb 10 elite foes",
           "rule": [
             {
               "counter": "elite_kills",
               "gte": 10
             }
-          ],
-          "gains": "Elastic Body: blows bounce off; no fall damage"
+          ]
         },
         {
           "id": "venom_slime",
@@ -414,14 +354,12 @@
           "from": [
             "acid_slime"
           ],
-          "conditionText": "Dissolve 20 foes",
           "rule": [
             {
               "counter": "form_kills",
               "gte": 20
             }
-          ],
-          "gains": "Caustic Pool: leave a pool of acid where you move"
+          ]
         },
         {
           "id": "quartz_slime",
@@ -429,9 +367,7 @@
           "from": [
             "crystal_slime"
           ],
-          "conditionText": "Absorb 50 mana crystals",
-          "rule": null,
-          "gains": "Mana Lattice: store 10 extra motes"
+          "rule": null
         },
         {
           "id": "mimic_slime",
@@ -439,14 +375,12 @@
           "from": [
             "elder_slime"
           ],
-          "conditionText": "Absorb 20 distinct species",
           "rule": [
             {
               "distinct": "species",
               "distinctGte": 20
             }
-          ],
-          "gains": "Borrowed Shape: take the form of anything absorbed"
+          ]
         },
         {
           "id": "king_slime",
@@ -454,9 +388,7 @@
           "from": [
             "elder_slime"
           ],
-          "conditionText": "Merge with 10 other slimes",
-          "rule": null,
-          "gains": "Split: spawn slimelings that fight for you"
+          "rule": null
         },
         {
           "id": "corrosion_slime",
@@ -464,9 +396,7 @@
           "from": [
             "venom_slime"
           ],
-          "conditionText": "Destroy 30 pieces of gear",
-          "rule": null,
-          "gains": "Dissolve: melts weapons that strike you"
+          "rule": null
         },
         {
           "id": "plague_slime",
@@ -474,9 +404,7 @@
           "from": [
             "venom_slime"
           ],
-          "conditionText": "Infect 50 foes",
-          "rule": null,
-          "gains": "Contagion: diseases spread from your kills"
+          "rule": null
         },
         {
           "id": "gem_slime",
@@ -484,9 +412,7 @@
           "from": [
             "quartz_slime"
           ],
-          "conditionText": "Reflect 30 spells",
-          "rule": null,
-          "gains": "Prism Body: reflects spells back"
+          "rule": null
         },
         {
           "id": "doppel_slime",
@@ -494,9 +420,7 @@
           "from": [
             "mimic_slime"
           ],
-          "conditionText": "Fool 10 players while disguised",
-          "rule": null,
-          "gains": "Perfect Copy: copied forms also take the target's voice"
+          "rule": null
         },
         {
           "id": "slime_warden",
@@ -504,9 +428,7 @@
           "from": [
             "king_slime"
           ],
-          "conditionText": "Defend a slime colony from 3 raids",
-          "rule": null,
-          "gains": "Colony Link: share HP with nearby slimelings"
+          "rule": null
         },
         {
           "id": "ruin_slime",
@@ -514,9 +436,7 @@
           "from": [
             "corrosion_slime"
           ],
-          "conditionText": "Dissolve a fortress gate or wall",
-          "rule": null,
-          "gains": "Melt Stone: dissolve walls and doors"
+          "rule": null
         },
         {
           "id": "blight_slime",
@@ -524,9 +444,7 @@
           "from": [
             "plague_slime"
           ],
-          "conditionText": "Spread disease to 100 foes",
-          "rule": null,
-          "gains": "Blight Cloud: breathe out a poison mist"
+          "rule": null
         },
         {
           "id": "prism_slime",
@@ -534,9 +452,7 @@
           "from": [
             "gem_slime"
           ],
-          "conditionText": "Reflect a Rare-tier spell",
-          "rule": null,
-          "gains": "Refraction: reflected spells split into 3"
+          "rule": null
         },
         {
           "id": "omni_slime",
@@ -544,9 +460,7 @@
           "from": [
             "doppel_slime"
           ],
-          "conditionText": "Hold 5 absorbed forms at once",
-          "rule": null,
-          "gains": "Morph Chain: switch between absorbed forms mid-fight"
+          "rule": null
         },
         {
           "id": "slime_regent",
@@ -554,9 +468,7 @@
           "from": [
             "slime_warden"
           ],
-          "conditionText": "Grow a colony to 50 slimes",
-          "rule": null,
-          "gains": "Regent's Pulse: nearby slimes heal you"
+          "rule": null
         },
         {
           "id": "abyss_slime",
@@ -566,9 +478,7 @@
             "blight_slime",
             "prism_slime"
           ],
-          "conditionText": "Absorb a rift creature",
-          "rule": null,
-          "gains": "Rift Taste: absorbing a spell refills your Core"
+          "rule": null
         },
         {
           "id": "chaos_slime",
@@ -576,9 +486,7 @@
           "from": [
             "omni_slime"
           ],
-          "conditionText": "Absorb a boss + hold Devourer",
-          "rule": null,
-          "gains": "Becomes Humanoid in a permanent form of your choice; keeps all absorption"
+          "rule": null
         },
         {
           "id": "slime_sovereign",
@@ -586,9 +494,7 @@
           "from": [
             "slime_regent"
           ],
-          "conditionText": "Found a slime colony that lasts 30 days",
-          "rule": null,
-          "gains": "Living Tide: command every slime in the region"
+          "rule": null
         },
         {
           "id": "void_slime",
@@ -596,9 +502,7 @@
           "from": [
             "abyss_slime"
           ],
-          "conditionText": "Enter a void rift",
-          "rule": null,
-          "gains": "Null Body: eats magic; spells heal you"
+          "rule": null
         }
       ]
     },
@@ -620,10 +524,8 @@
       "basicUnlockSpeedup": 0,
       "lockedSkill": {
         "id": "main_network",
-        "number": null,
-        "name": "Main Network"
+        "number": null
       },
-      "hardLimit": "Fire deals double damage; open sun drains Manifestation",
       "forms": [
         {
           "id": "fruiting_mycelium",
@@ -631,7 +533,6 @@
           "from": [
             "mycelium"
           ],
-          "conditionText": "Earth, absorb, or scholarship is the top affinity",
           "rule": [
             {
               "topAffinityAny": [
@@ -641,7 +542,6 @@
               ]
             }
           ],
-          "gains": "Fruiting Body: spores heal nearby allies",
           "source": "assumed"
         },
         {
@@ -650,14 +550,12 @@
           "from": [
             "fruiting_mycelium"
           ],
-          "conditionText": "Make 10 discoveries",
           "rule": [
             {
               "counter": "discoveries",
               "gte": 10
             }
           ],
-          "gains": "Root Web: sense creatures through the ground",
           "source": "assumed"
         },
         {
@@ -666,14 +564,12 @@
           "from": [
             "rootweaver"
           ],
-          "conditionText": "Meet 15 distinct species",
           "rule": [
             {
               "distinct": "species",
               "distinctGte": 15
             }
           ],
-          "gains": "Deep Network: share vision with allies",
           "source": "assumed"
         },
         {
@@ -682,14 +578,12 @@
           "from": [
             "deep_network"
           ],
-          "conditionText": "Visit all regions",
           "rule": [
             {
               "counter": "regions_visited",
               "gte": 6
             }
           ],
-          "gains": "Hyphal Mind: learn what any creature you meet knows",
           "source": "assumed"
         },
         {
@@ -698,14 +592,12 @@
           "from": [
             "hyphal_elder"
           ],
-          "conditionText": "Defeat a Rare-tier foe",
           "rule": [
             {
               "counter": "champion_kills",
               "gte": 1
             }
           ],
-          "gains": "Great Network: the whole region is your body",
           "source": "assumed"
         },
         {
@@ -714,9 +606,7 @@
           "from": [
             "great_mycelium"
           ],
-          "conditionText": "Unique-tier condition (needs systems Phase 1 does not simulate)",
           "rule": null,
-          "gains": "World Root: apex form",
           "source": "assumed"
         }
       ],

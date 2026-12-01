@@ -5,7 +5,7 @@ namespace Soulbound.Sim;
 public sealed record LifeRecord(
     int BotId, string Personality, string Schedule, int LifeIndex, string RaceId, string FinalForm, int MaxStage, int LifeLevel,
     double PlayHours, double[] StageHours, double[] StageDay, double BornDay, double EndDay, int CatalogSkills, int RaceSkills,
-    double Essence, int Imprints, string End, bool Censored, int Revived, int MaxMastery, List<string> Skills, List<string> Purchases);
+    double Essence, int Imprints, string End, bool TurningEnded, int Revived, int MaxMastery, List<string> Skills, List<string> Purchases, string? DeathImprint);
 
 public sealed class BotAgent
 {
@@ -50,7 +50,8 @@ public sealed class Simulator(ContentSet content, int days)
                 if (!ReferenceEquals(before, bot.Life)) { bot.Life.ClockMinutes = bot.Clock; bot.Life.BornClockMinutes = bot.Clock; bot.Life.StageLog[0] = new StageReach(1, 0, bot.Clock, 1); }
             }
         }
-        Record(bot, "alive at turning end", censored: true, null);
+        // The turning closing is a peaceful passing: everyone still alive is distilled, with no death imprint (World tab).
+        Record(bot, "turning ended", turningEnded: true, SoulEngine.Distill(_c, bot.Soul, bot.Life));
     }
 
     private void StartLife(BotAgent bot)
@@ -61,16 +62,15 @@ public sealed class Simulator(ContentSet content, int days)
         bot.Life.CurrentRegion = bot.Region; bot.Life.VisitedRegions.Add(bot.Region);
     }
 
-    private void Record(BotAgent bot, string end, bool censored, Distillation? d)
+    private void Record(BotAgent bot, string end, bool turningEnded, Distillation d)
     {
         var l = bot.Life;
         var stageHours = Enumerable.Repeat(double.NaN, 8).ToArray(); var stageDay = Enumerable.Repeat(double.NaN, 8).ToArray();
         foreach (var s in l.StageLog) { stageHours[s.Stage] = s.PlayMinutes / 60; stageDay[s.Stage] = s.ClockMinutes / 1440; }
-        var catalog = l.Skills.Keys.ToList();
+        var earned = l.EarnedThisLife.Distinct().ToList();   // earned this life: echoes do not count, an evolved skill counts both steps
         bot.Lives.Add(new LifeRecord(bot.Id, bot.Personality, bot.Schedule, bot.Lives.Count + 1, l.Race.Id, l.FormId, l.Stage, l.LifeLevel,
             l.PlayMinutes / 60, stageHours, stageDay, l.BornClockMinutes / 1440, bot.Clock / 1440, l.SkillsUnlocked, l.RaceSkills,
-            d?.Earned ?? Formulas.Essence(_cfg.Spec.Soul, l.LifeLevel, l.LifetimeAffinityTotal, l.DeedBonus), d?.Purchases.Count ?? 0,
-            end, censored, bot.RevivedThisLife, l.Skills.Values.Select(s => s.Level).DefaultIfEmpty(0).Max(), catalog, d?.Purchases ?? []));
+            d.Earned, d.Purchases.Count, end, turningEnded, bot.RevivedThisLife, l.Skills.Values.Select(s => s.Level).DefaultIfEmpty(0).Max(), earned, d.Purchases, d.DeathImprint));
     }
 
     // ------------------------------------------------------------- one step
@@ -114,8 +114,8 @@ public sealed class Simulator(ContentSet content, int days)
             l.DeedBonus += _cfg.Assumed.Essence.DeedBonuses.GetValueOrDefault("discoveryPer10") / 10.0;
             LifeEngine.AddEvent(l, ["exploration", "scholarship"], s.Base["discovery"], 1, $"discover:{bot.Region}:{found}", s.Outcome.Success);
         }
-        if (rng.NextDouble() < 0.3) l.Bump(Counters.TrailsFollowed);
-        if (rng.NextDouble() < 0.3) LifeEngine.AddEvent(l, ["stealth", "exploration"], s.Base["craft"], 1, $"sneak:{bot.Region}:{rng.Next(6)}", s.Outcome.Success);
+        if (rng.NextDouble() < _cfg.Assumed.World.TrailChance) l.Bump(Counters.TrailsFollowed);
+        if (rng.NextDouble() < _cfg.Assumed.World.SneakChance) LifeEngine.AddEvent(l, ["stealth", "exploration"], s.Base["craft"], 1, $"sneak:{bot.Region}:{rng.Next(6)}", s.Outcome.Success);
         AfterAction(bot);
         return _cfg.Assumed.Pacing.ExploreSecondsPerDiscovery;
     }
@@ -136,7 +136,7 @@ public sealed class Simulator(ContentSet content, int days)
         l.Bump(Counters.Spares); l.Bump(Counters.Heals, bot.Rng.Next(1, 4));
         LifeEngine.AddEvent(l, ["mercy", "life"], s.Base["spare"], 1, $"spare:{bot.Region}:{bot.Rng.Next(4)}", s.Outcome.Success);
         AfterAction(bot);
-        return 120;
+        return _cfg.Assumed.Pacing.HelpSeconds;
     }
 
     private double Craft(BotAgent bot)
@@ -153,7 +153,7 @@ public sealed class Simulator(ContentSet content, int days)
         var l = bot.Life; var region = _c.Regions[bot.Region]; var rng = bot.Rng;
         var options = region.Neighbors.ToList();
         var unvisited = options.Where(n => !l.VisitedRegions.Contains(n)).ToList();
-        var dest = unvisited.Count > 0 && (bot.Personality == "explorer" || rng.NextDouble() < 0.5) ? unvisited[rng.Next(unvisited.Count)] : options[rng.Next(options.Count)];
+        var dest = unvisited.Count > 0 && (bot.Personality == "explorer" || rng.NextDouble() < _cfg.Assumed.World.UnvisitedTravelChance) ? unvisited[rng.Next(unvisited.Count)] : options[rng.Next(options.Count)];
         bot.Region = dest; l.CurrentRegion = dest;
         if (l.VisitedRegions.Add(dest))
         {
@@ -197,7 +197,7 @@ public sealed class Simulator(ContentSet content, int days)
         if (weighted.Count == 0)
         {
             // Nothing here is safe enough: go somewhere else, or recover first.
-            if (l.Hp < st.MaxHp * 0.95) return Rest(bot, st);
+            if (l.Hp < st.MaxHp * _cfg.Assumed.Pacing.RestUntilHpFraction) return Rest(bot, st);
             return Travel(bot);
         }
         var pick = rng.NextDouble() * weighted.Sum(w => w.Weight);
@@ -215,7 +215,7 @@ public sealed class Simulator(ContentSet content, int days)
             var targetTier = Math.Min(TierOrder.Length - 2, Array.IndexOf(TierOrder, def2.Tier) + upTiers);
             var worse = candidates.Where(c => Array.IndexOf(TierOrder, c.Tier) >= targetTier).OrderBy(c => Array.IndexOf(TierOrder, c.Tier)).FirstOrDefault()
                         ?? candidates.OrderByDescending(c => Array.IndexOf(TierOrder, c.Tier)).First();
-            def2 = worse; packSize = 1; foeLevel = level + 2; ambush = rng.NextDouble() < 0.5;
+            def2 = worse; packSize = 1; foeLevel = level + 2; ambush = rng.NextDouble() < asm.Hazard.AmbushChance;
             if (rng.NextDouble() < P.HazardFleeChance && rng.NextDouble() < asm.Combat.FleeSuccessChance) return seek + 5;
         }
 
@@ -223,7 +223,7 @@ public sealed class Simulator(ContentSet content, int days)
         var opts = new FightOptions
         {
             Region = region, FleeBelowHp = P.FleeBelowHp, Ambush = ambush, Daytime = IsDaytime(bot),
-            RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < 0.4,
+            RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
         };
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);
@@ -253,15 +253,15 @@ public sealed class Simulator(ContentSet content, int days)
         {
             var wait = rev.HelpArrivesWithinMinutes[0] + rng.NextDouble() * (rev.HelpArrivesWithinMinutes[1] - rev.HelpArrivesWithinMinutes[0]);
             l.DriftTouchedUntilMinute = l.ClockMinutes + wait + rev.DriftTouchedInGameDays * time.InGameDayRealMinutes;
-            l.Hp = LifeEngine.Derive(l).MaxHp * 0.5;
+            l.Hp = LifeEngine.Derive(l).MaxHp * rev.RevivedHpFraction;
             bot.RevivedThisLife++; bot.RevivedTotal++;
             return wait * 60;
         }
         double waited;
         if (rng.NextDouble() < rev.LetGoImmediatelyChance) { waited = 0; bot.FinishedOffTotal++; }
         else waited = time.RevivalWindowRealMinutes;
-        var distillation = SoulEngine.Distill(_c, bot.Soul, l);
-        Record(bot, $"died to {cause}", censored: false, distillation);
+        var distillation = SoulEngine.Distill(_c, bot.Soul, l, cause);
+        Record(bot, $"died to {cause}", turningEnded: false, distillation);
         StartLife(bot);
         return waited * 60;   // the new life starts after the wait
     }

@@ -4,7 +4,6 @@
     {
       "id": "forest_wolf",
       "number": 1,
-      "name": "Forest Wolf",
       "family": "beast",
       "tier": "lesser",
       "behavior": "swarm",
@@ -23,7 +22,6 @@
     {
       "id": "dire_boar",
       "number": 2,
-      "name": "Dire Boar",
       "family": "beast",
       "tier": "common",
       "behavior": "bruiser",
@@ -42,7 +40,6 @@
     {
       "id": "cave_bear",
       "number": 3,
-      "name": "Cave Bear",
       "family": "beast",
       "tier": "common",
       "behavior": "bruiser",
@@ -60,7 +57,6 @@
     {
       "id": "shadow_panther",
       "number": 4,
-      "name": "Shadow Panther",
       "family": "beast",
       "tier": "elite",
       "behavior": "ambusher",
@@ -80,7 +76,6 @@
     {
       "id": "slime",
       "number": 5,
-      "name": "Slime",
       "family": "monster",
       "tier": "lesser",
       "behavior": "swarm",
@@ -98,7 +93,6 @@
     {
       "id": "goblin_raider",
       "number": 6,
-      "name": "Goblin Raider",
       "family": "monster",
       "tier": "lesser",
       "behavior": "swarm",
@@ -117,7 +111,6 @@
     {
       "id": "hobgoblin_captain",
       "number": 7,
-      "name": "Hobgoblin Captain",
       "family": "monster",
       "tier": "elite",
       "behavior": "controller",
@@ -136,7 +129,6 @@
     {
       "id": "skeleton",
       "number": 8,
-      "name": "Skeleton",
       "family": "undead",
       "tier": "lesser",
       "behavior": "swarm",
@@ -154,7 +146,6 @@
     {
       "id": "ghoul",
       "number": 9,
-      "name": "Ghoul",
       "family": "undead",
       "tier": "common",
       "behavior": "ambusher",
@@ -173,7 +164,6 @@
     {
       "id": "wight",
       "number": 10,
-      "name": "Wight",
       "family": "undead",
       "tier": "elite",
       "behavior": "caster",
@@ -192,7 +182,6 @@
     {
       "id": "banshee",
       "number": 11,
-      "name": "Banshee",
       "family": "undead",
       "tier": "elite",
       "behavior": "caster",
@@ -213,7 +202,6 @@
     {
       "id": "death_knight",
       "number": 12,
-      "name": "Death Knight",
       "family": "undead",
       "tier": "champion",
       "behavior": "bruiser",
@@ -232,7 +220,6 @@
     {
       "id": "ember_sprite",
       "number": 13,
-      "name": "Ember Sprite",
       "family": "elemental",
       "tier": "lesser",
       "behavior": "swarm",
@@ -250,7 +237,6 @@
     {
       "id": "tide_elemental",
       "number": 14,
-      "name": "Tide Elemental",
       "family": "elemental",
       "tier": "common",
       "behavior": "controller",
@@ -269,7 +255,6 @@
     {
       "id": "stone_sentinel",
       "number": 15,
-      "name": "Stone Sentinel",
       "family": "elemental",
       "tier": "common",
       "behavior": "bruiser",
@@ -287,7 +272,6 @@
     {
       "id": "magma_titan",
       "number": 16,
-      "name": "Magma Titan",
       "family": "elemental",
       "tier": "champion",
       "behavior": "bruiser",
@@ -306,7 +290,6 @@
     {
       "id": "wisp_swarm",
       "number": 17,
-      "name": "Wisp Swarm",
       "family": "spirit_fae",
       "tier": "lesser",
       "behavior": "swarm",
@@ -325,7 +308,6 @@
     {
       "id": "poltergeist",
       "number": 18,
-      "name": "Poltergeist",
       "family": "spirit_fae",
       "tier": "common",
       "behavior": "controller",
@@ -343,7 +325,6 @@
     {
       "id": "fae_trickster",
       "number": 19,
-      "name": "Fae Trickster",
       "family": "spirit_fae",
       "tier": "elite",
       "behavior": "controller",
@@ -363,7 +344,6 @@
     {
       "id": "winter_fae_knight",
       "number": 20,
-      "name": "Winter Fae Knight",
       "family": "spirit_fae",
       "tier": "champion",
       "behavior": "skirmisher",

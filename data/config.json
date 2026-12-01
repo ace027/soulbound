@@ -306,7 +306,9 @@
       "fearDamageMultiplier": 0.8,
       "ambushFreeAttacks": 2,
       "spiritFightManifestationPercent": 45,
-      "fleeAttemptIntervalSeconds": 3
+      "fleeAttemptIntervalSeconds": 3,
+      "fleeingUsageHpFraction": 0.35,
+      "predictionBestPowerWeight": 0.5
     },
     "xp": {
       "perEnemyLevel": 0.05
@@ -316,7 +318,9 @@
       "restHpRegenPerSecond": 0.015,
       "exploreSecondsPerDiscovery": 120,
       "meditationSeconds": 300,
-      "craftSeconds": 180
+      "craftSeconds": 180,
+      "helpSeconds": 120,
+      "restUntilHpFraction": 0.95
     },
     "hazard": {
       "_comment": "Chance per encounter that something much stronger finds the bot (accidents, wandering elites, ambushes).",
@@ -330,7 +334,8 @@
       "tiersAbove": [
         1,
         2
-      ]
+      ],
+      "ambushChance": 0.5
     },
     "revival": {
       "allyRevivalChance": 0.25,
@@ -340,7 +345,8 @@
       ],
       "letGoImmediatelyChance": 0.4,
       "driftTouchedHpMultiplier": 0.8,
-      "driftTouchedInGameDays": 1
+      "driftTouchedInGameDays": 1,
+      "revivedHpFraction": 0.5
     },
     "essence": {
       "deedBonuses": {
@@ -356,7 +362,17 @@
         "soulDepth"
       ],
       "unspentEssenceCarriesOver": true,
-      "affinityMemoryAmount": 60
+      "affinityMemoryAmount": 60,
+      "deathImprints": {
+        "fire": "fire_resistance",
+        "ice": "cold_resistance",
+        "water": "cold_resistance",
+        "dark": "fear_resistance",
+        "spirit": "fear_resistance",
+        "earth": "stone_skin",
+        "beast": "endurance"
+      },
+      "_deathImprintNote": "How you died seeds a free imprint for the next life (spec, Main tab): the killer's first matching tag picks a resistance skill; otherwise its first tag becomes banked affinity. A peaceful passing earns none."
     },
     "bots": {
       "mixSpecShares": {
@@ -430,7 +446,8 @@
           "hazardFleeChance": 0.8,
           "tierPreference": 0.0
         }
-      }
+      },
+      "rangedOpenerChance": 0.4
     },
     "evolution": {
       "choiceByPersonality": true
@@ -456,14 +473,18 @@
           5
         ]
       },
-      "creatureLevelBandWidth": 5
+      "creatureLevelBandWidth": 5,
+      "trailChance": 0.3,
+      "sneakChance": 0.3,
+      "unvisitedTravelChance": 0.5
     },
     "_calibrationLog": [
       "Run 1 (first sim): every life ended in ~4 play hours; deaths came almost entirely from `hazard`. hazard.perEncounterByRegionDanger [0,.004,.008,.012,.02] -> [0,.0005,.001,.0015,.0025].",
       "Run 2: with hazard off nobody died, but nobody got past stage 3 either: Elite and Champion foes out-damaged any player at equal level, so bots refused them and `duels_won` (Champion/Paragon) never rose. creatureTiers power: common 2.0->1.8, elite 3.5->0.8, champion 7->2.0, calamity 14->4. Elite/Champion HP is fixed by the Numbers tab's time-to-kill targets, so damage is the only free knob.",
       "Run 3: stage 3 stalled because `towns_defended`/`people_protected` (Hero/Vanguard) rarely fired. world.towns.defendChancePerPackFightInTown 0.05->0.2, peopleProtectedPerDefense [1,4]->[2,5].",
       "Not tuned: creatureTiers.xp and xp.perEnemyLevel were set once, from the stage-2 target (3-4 h), and never touched again. Every other miss is reported as measured.",
-      "Run 4: the time-to-kill check read Champion 104 s (target 90) and Calamity 800 s (target 360-600). creatureTiers hp: champion 4000->3500, calamity 40000->25000. Those HP values exist only to meet the Numbers tab's targets."
+      "Run 4: the time-to-kill check read Champion 104 s (target 90) and Calamity 800 s (target 360-600). creatureTiers hp: champion 4000->3500, calamity 40000->25000. Those HP values exist only to meet the Numbers tab's targets.",
+      "Run 5 (review): a turning ending is a peaceful passing (World tab), so lives still alive on day 90 are now distilled like any other; a life-level cap of 124 is enforced; the hard-coded literals in the bot and combat code moved here (fleeingUsageHpFraction, predictionBestPowerWeight, ambushChance, helpSeconds, trailChance, sneakChance, rangedOpenerChance, revivedHpFraction). None of that changed a value."
     ]
   }
 }

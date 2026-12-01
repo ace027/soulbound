@@ -251,6 +251,49 @@ public class LifeTests
         Assert.Equal(1, soul.Lives);
     }
 
+    [Theory]
+    [InlineData("ember_sprite", "fire_resistance")]
+    [InlineData("tide_elemental", "cold_resistance")]
+    [InlineData("banshee", "fear_resistance")]
+    public void HowYouDiedSeedsAFreeImprint(string killer, string skill)
+    {
+        var soul = new SoulRecord();
+        var l = NewLife("human");
+        var d = SoulEngine.Distill(Content, soul, l, killer);
+        Assert.Contains(skill, soul.PendingEchoes);
+        Assert.StartsWith(skill, d.DeathImprint);
+        Assert.Equal(7, soul.EssenceBank, 9);   // life level 1 earns 7 and the free imprint cost nothing
+    }
+
+    [Fact]
+    public void APeacefulPassingEarnsNoDeathImprint()
+    {
+        var soul = new SoulRecord();
+        var d = SoulEngine.Distill(Content, soul, NewLife("human"), killedBy: null);
+        Assert.Null(d.DeathImprint);
+        Assert.Empty(soul.PendingEchoes);
+    }
+
+    [Fact]
+    public void LifeLevelNeverPassesTheCapOf124()
+    {
+        Assert.Equal(124, Formulas.LifeLevelCap(Spec.Levels));
+        var l = NewLife("human"); l.Stage = 5; l.FormLevel = 30; l.LifeLevel = 123;   // a stage-5 form still waiting on its deed
+        LifeEngine.GainXp(l, 1e12);
+        Assert.Equal(124, l.LifeLevel);
+    }
+
+    [Fact]
+    public void EarnedThisLifeCountsEarnedSkillsButNotEchoes()
+    {
+        var soul = new SoulRecord(); soul.PendingEchoes.Add("parry");
+        var l = LifeEngine.Create(Content, Content.Races["slime"], 0, soul);
+        l.Current["fire"] = 100;
+        LifeEngine.CheckUnlocks(l);
+        Assert.Equal(["ember_touch"], l.EarnedThisLife);
+        Assert.Contains("parry", l.Skills.Keys);
+    }
+
     [Fact]
     public void AnEchoSeedsTheNextLifeAtMasteryOne()
     {

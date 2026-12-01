@@ -42,6 +42,7 @@ public sealed class LifeState
     public double DeedBonus { get; set; }
     public int Evolutions { get; set; }
     public int SkillsUnlocked { get; set; }
+    public List<string> EarnedThisLife { get; } = [];   // skills earned in this life (never echoes), including ones that later evolved
     public int RaceSkills { get; set; } = 1;   // the locked skill is granted at birth
     public List<StageReach> StageLog { get; } = [];
     public string CurrentRegion { get; set; } = "";
@@ -176,7 +177,7 @@ public static class LifeEngine
             if (s.Unlock is null || l.Skills.ContainsKey(s.Id)) continue;
             if (!RuleHolds(l, s.Unlock, s)) continue;
             l.Skills[s.Id] = new SkillState { Id = s.Id, LastUsedMinute = l.ClockMinutes };
-            l.SkillsUnlocked++; granted.Add(s.Id);
+            l.SkillsUnlocked++; l.EarnedThisLife.Add(s.Id); granted.Add(s.Id);
         }
         return granted;
     }
@@ -211,7 +212,7 @@ public static class LifeEngine
             var best = def.Evolves.MaxBy(e => Share(e.Usage))!;
             l.Skills.Remove(s.Id);
             l.Skills[best.To] = new SkillState { Id = best.To, LastUsedMinute = l.ClockMinutes };
-            l.SkillsUnlocked++; made.Add(best.To);
+            l.SkillsUnlocked++; l.EarnedThisLife.Add(best.To); made.Add(best.To);
         }
         return made;
     }
@@ -225,7 +226,7 @@ public static class LifeEngine
         var gained = 0;
         while (true)
         {
-            if (l.Stage >= 7 && l.FormLevel >= lv.ApexLevelCap) { l.FormXp = 0; break; }
+            if (l.LifeLevel >= Formulas.LifeLevelCap(lv) || (l.Stage >= 7 && l.FormLevel >= lv.ApexLevelCap)) { l.FormXp = 0; break; }
             var need = Formulas.XpToNextLevel(lv, l.FormLevel);
             if (l.FormXp + 1e-9 < need) break;   // tolerance for float drift when XP lands exactly on a level
             l.FormXp -= need; l.FormLevel++; l.LifeLevel++; gained++;

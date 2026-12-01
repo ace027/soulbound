@@ -4,7 +4,6 @@
     {
       "id": "sunfields",
       "number": 1,
-      "name": "Sunfields",
       "dangerTier": 1,
       "aether": {
         "life": 1.5,
@@ -23,7 +22,6 @@
     {
       "id": "verdant_deep",
       "number": 2,
-      "name": "Verdant Deep",
       "dangerTier": 2,
       "aether": {
         "life": 1.5,
@@ -43,7 +41,6 @@
     {
       "id": "ashlands",
       "number": 3,
-      "name": "Ashlands",
       "dangerTier": 3,
       "aether": {
         "fire": 1.5,
@@ -62,7 +59,6 @@
     {
       "id": "frostreach",
       "number": 4,
-      "name": "Frostreach",
       "dangerTier": 3,
       "aether": {
         "null": 1.5,
@@ -81,7 +77,6 @@
     {
       "id": "hollow_barrows",
       "number": 5,
-      "name": "Hollow Barrows",
       "dangerTier": 3,
       "aether": {
         "dark": 1.5,
@@ -100,7 +95,6 @@
     {
       "id": "underdeep",
       "number": 6,
-      "name": "Underdeep",
       "dangerTier": 4,
       "aether": {
         "earth": 1.5,

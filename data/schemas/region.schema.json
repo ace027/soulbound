@@ -16,7 +16,6 @@
         "required": [
           "id",
           "number",
-          "name",
           "dangerTier",
           "aether",
           "neighbors",
@@ -31,9 +30,6 @@
           },
           "number": {
             "type": "integer"
-          },
-          "name": {
-            "type": "string"
           },
           "dangerTier": {
             "type": "integer",

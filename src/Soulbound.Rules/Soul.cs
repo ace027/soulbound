@@ -13,12 +13,13 @@ public sealed class SoulRecord
     public HashSet<string> Codex { get; } = new();
 }
 
-public sealed record Distillation(double Earned, double LifetimeAffinity, double DeedBonus, List<string> Purchases);
+public sealed record Distillation(double Earned, double LifetimeAffinity, double DeedBonus, List<string> Purchases, string? DeathImprint);
 
 public static class SoulEngine
 {
     /// <summary>Turn a finished life into Essence and spend it on imprints for the next life.</summary>
-    public static Distillation Distill(ContentSet c, SoulRecord soul, LifeState life)
+    /// <param name="killedBy">The creature that finished the life, or null for a peaceful passing (no death imprint).</param>
+    public static Distillation Distill(ContentSet c, SoulRecord soul, LifeState life, string? killedBy = null)
     {
         var cfg = c.Config.Spec.Soul; var asm = c.Config.Assumed.Essence;
         var affinity = life.LifetimeAffinityTotal;
@@ -31,6 +32,7 @@ public static class SoulEngine
         // Last life's imprints were consumed; buy fresh ones.
         soul.PendingEchoes.Clear(); soul.AffinityMemory.Clear(); soul.RaceInfluenceCategory = null;
         var bought = new List<string>();
+        var deathImprint = SeedDeathImprint(c, soul, life, killedBy);
         foreach (var item in asm.SpendPolicy)
         {
             switch (item)
@@ -56,7 +58,23 @@ public static class SoulEngine
                     break;
             }
         }
-        return new Distillation(earned, affinity, life.DeedBonus, bought);
+        return new Distillation(earned, affinity, life.DeedBonus, bought, deathImprint);
+    }
+
+    /// <summary>How you died grants a free seed: death by fire seeds fire resistance. Free, so it never touches the Essence bank.</summary>
+    private static string? SeedDeathImprint(ContentSet c, SoulRecord soul, LifeState life, string? killedBy)
+    {
+        if (killedBy is null || !c.Creatures.TryGetValue(killedBy, out var killer)) return null;
+        foreach (var tag in killer.Tags)
+            if (c.Config.Assumed.Essence.DeathImprints.TryGetValue(tag, out var skillId) && c.Skills.ContainsKey(skillId))
+            {
+                if (!soul.PendingEchoes.Contains(skillId)) soul.PendingEchoes.Add(skillId);
+                return $"{skillId} (died to {killedBy})";
+            }
+        var first = killer.Tags.FirstOrDefault();
+        if (first is null) return null;
+        soul.AffinityMemory[first] = soul.AffinityMemory.GetValueOrDefault(first) + c.Config.Assumed.Essence.AffinityMemoryAmount;
+        return $"{first} affinity (died to {killedBy})";
     }
 
     /// <summary>Weighted draw at rebirth: rarity weights 50/30/20 across the classes present, even within a class; race influence doubles a category. A new soul's first life is Humanoid.</summary>

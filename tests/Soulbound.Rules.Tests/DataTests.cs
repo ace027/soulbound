@@ -68,13 +68,72 @@ public class DataTests
     }
 
     [Fact]
-    public void EveryNamedThingHasAString()
+    public void NamesAndFlavorTextLiveOnlyInTheStringsFile()
     {
-        foreach (var r in Content.Races.Keys) Assert.True(Content.Strings.ContainsKey($"race.{r}"), r);
-        foreach (var s in Content.Skills.Keys) Assert.True(Content.Strings.ContainsKey($"skill.{s}"), s);
-        foreach (var c in Content.Creatures.Keys) Assert.True(Content.Strings.ContainsKey($"creature.{c}"), c);
-        foreach (var g in Content.Regions.Keys) Assert.True(Content.Strings.ContainsKey($"region.{g}"), g);
-        foreach (var f in Content.Races.Values.SelectMany(r => r.Forms)) Assert.True(Content.Strings.ContainsKey($"form.{f.Id}"), f.Id);
+        foreach (var r in Content.Races.Keys) Assert.True(Content.Strings.ContainsKey($"race.{r}.name") && Content.Strings.ContainsKey($"race.{r}.hardLimit"), r);
+        foreach (var s in Content.Skills.Keys) Assert.True(Content.Strings.ContainsKey($"skill.{s}.name"), s);
+        foreach (var s in Content.Skills.Values.Where(s => s.Unlock is not null)) Assert.True(Content.Strings.ContainsKey($"skill.{s.Id}.unlock") && Content.Strings.ContainsKey($"skill.{s.Id}.effect"), s.Id);
+        foreach (var c in Content.Creatures.Keys) Assert.True(Content.Strings.ContainsKey($"creature.{c}.name"), c);
+        foreach (var g in Content.Regions.Keys) Assert.True(Content.Strings.ContainsKey($"region.{g}.name"), g);
+        foreach (var f in Content.Races.Values.SelectMany(r => r.Forms)) Assert.True(Content.Strings.ContainsKey($"form.{f.Id}.name") && Content.Strings.ContainsKey($"form.{f.Id}.gains") && Content.Strings.ContainsKey($"form.{f.Id}.condition"), f.Id);
+        // and the content files themselves carry no display text
+        foreach (var file in new[] { "races.json", "creatures.json", "regions.json" }.Concat(Directory.GetFiles(DataDir, "skills.*.json").Select(Path.GetFileName)!))
+        {
+            var raw = File.ReadAllText(Path.Combine(DataDir, file!));
+            foreach (var banned in new[] { "\"name\"", "\"gains\"", "\"conditionText\"", "\"unlockText\"", "\"effect\"", "\"hardLimit\"" })
+                Assert.DoesNotContain(banned, raw);
+        }
+    }
+
+    [Fact]
+    public void SkillsAreSplitBySystemAndEachFileHoldsOnlyItsOwn()
+    {
+        var files = Directory.GetFiles(DataDir, "skills.*.json").Select(Path.GetFileName).Order().ToArray();
+        Assert.Equal(["skills.astral.json", "skills.general.json", "skills.magic.json", "skills.will.json"], files);
+        Assert.All(Content.Skills.Values.Where(s => s.System == "magic"), s => Assert.Contains($"\"id\": \"{s.Id}\"", File.ReadAllText(Path.Combine(DataDir, "skills.magic.json"))));
+    }
+
+    [Fact]
+    public void TheValidatorReportsAllTenGauntletChecks()
+    {
+        Assert.Equal(Enumerable.Range(1, 10), ContentValidator.Checks.Select(c => c.Number));
+        Assert.Equal(["Schema", "Laws", "Tags", "Pricing", "Uniqueness", "Unlock rule", "Graph fit", "Simulation", "Lore and naming", "Interactions"], ContentValidator.Checks.Select(c => c.Name));
+    }
+
+    [Fact]
+    public void TheValidatorRejectsNearIdenticalSkills()
+    {
+        var c = ContentSet.Load(DataDir);
+        var ember = c.Skills["ember_touch"];
+        c.Skills["ember_copy"] = new SkillDef { Id = "ember_copy", Tier = "basic", Category = "active", System = ember.System, Aspect = ember.Aspect, Power = ember.Power, Tags = ember.Tags, Target = ember.Target };
+        c.Strings["skill.ember_copy.name"] = "Ember Copy"; c.Strings["skill.ember_copy.effect"] = c.Strings["skill.ember_touch.effect"];
+        Assert.Contains(ContentValidator.Validate(c), e => e.Contains("near-identical"));
+    }
+
+    [Fact]
+    public void TheValidatorRejectsTagsThatDoNotDeriveFromTheAspectAndEvolutionsThatSkipATier()
+    {
+        var c = ContentSet.Load(DataDir);
+        c.Skills["ember_touch"].Tags = ["water", "melee"];
+        c.Skills["ember_touch"].Evolves[0].To = "devourer";   // basic -> unique skips advanced
+        var errs = ContentValidator.Validate(c);
+        Assert.Contains(errs, e => e.Contains("do not derive from aspect"));
+        Assert.Contains(errs, e => e.Contains("not exactly one tier up"));
+    }
+
+    [Fact]
+    public void TheValidatorRejectsASkillWithoutAName()
+    {
+        var c = ContentSet.Load(DataDir);
+        c.Strings.Remove("skill.parry.name");
+        Assert.Contains(ContentValidator.Validate(c), e => e.Contains("parry") && e.Contains("no name"));
+    }
+
+    [Fact]
+    public void StaticPalmIsFlaggedAsUnreachableUntilAStormCreatureExists()
+    {
+        var w = ContentValidator.Run(Content).Warnings;
+        Assert.Contains(w, x => x.Contains("static_palm") && x.Contains("lightning"));
     }
 
     [Fact]
@@ -87,7 +146,12 @@ public class DataTests
     [Theory]
     [InlineData("config.json", "config.schema.json")]
     [InlineData("races.json", "race.schema.json")]
-    [InlineData("skills.json", "skill.schema.json")]
+    [InlineData("skills.magic.json", "skill.schema.json")]
+    [InlineData("skills.will.json", "skill.schema.json")]
+    [InlineData("skills.astral.json", "skill.schema.json")]
+    [InlineData("skills.general.json", "skill.schema.json")]
+    [InlineData("birthrights.json", "birthright.schema.json")]
+    [InlineData("items.json", "item.schema.json")]
     [InlineData("creatures.json", "creature.schema.json")]
     [InlineData("regions.json", "region.schema.json")]
     [InlineData("strings.en.json", "strings.schema.json")]

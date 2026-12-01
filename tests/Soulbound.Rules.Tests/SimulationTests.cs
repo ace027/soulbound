@@ -54,6 +54,29 @@ public class SimulationTests
     }
 
     [Fact]
+    public void EveryLifeIsDistilledIncludingThoseStillAliveWhenTheTurningCloses()
+    {
+        var bots = BotFactory.Build(Content, 4, 12); var sim = new Simulator(Content, 6);
+        foreach (var bot in bots) sim.Run(bot);
+        foreach (var bot in bots)
+        {
+            Assert.Equal(bot.Lives.Count, bot.Soul.Lives);                    // one distillation per recorded life
+            Assert.True(bot.Lives[^1].TurningEnded);                          // the last life ends with the turning
+            Assert.All(bot.Lives.Take(bot.Lives.Count - 1), l => Assert.False(l.TurningEnded));
+            Assert.Null(bot.Lives[^1].DeathImprint);                          // a peaceful passing earns none
+            Assert.True(bot.Lives[^1].Essence > 0);
+        }
+    }
+
+    [Fact]
+    public void NoLifeEverPassesTheLevelCap()
+    {
+        var bots = BotFactory.Build(Content, 8, 12); var sim = new Simulator(Content, 30);
+        foreach (var bot in bots) sim.Run(bot);
+        Assert.All(bots.SelectMany(b => b.Lives), l => Assert.True(l.LifeLevel <= 124));
+    }
+
+    [Fact]
     public void EveryLifeRecordIsInternallyConsistent()
     {
         var bots = BotFactory.Build(Content, 4, 20); var sim = new Simulator(Content, 12);
