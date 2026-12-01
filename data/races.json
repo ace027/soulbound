@@ -528,7 +528,36 @@
       },
       "forms": [
         {
-          "id": "fruiting_mycelium",
+          "id": "sporeling",
+          "stage": 2,
+          "from": [
+            "mycelium"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "life",
+                "mercy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rotweaver",
+          "stage": 2,
+          "from": [
+            "mycelium"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "absorb"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rootnet",
           "stage": 2,
           "from": [
             "mycelium"
@@ -537,77 +566,211 @@
             {
               "topAffinityAny": [
                 "earth",
-                "absorb",
-                "scholarship"
+                "exploration"
               ]
             }
-          ],
-          "source": "assumed"
+          ]
         },
         {
-          "id": "rootweaver",
+          "id": "puffcap",
           "stage": 3,
           "from": [
-            "fruiting_mycelium"
+            "sporeling"
+          ],
+          "rule": [
+            {
+              "counter": "spares",
+              "gte": 20
+            }
+          ]
+        },
+        {
+          "id": "mold_mat",
+          "stage": 3,
+          "from": [
+            "rotweaver"
+          ],
+          "rule": [
+            {
+              "counter": "form_kills",
+              "gte": 30
+            }
+          ]
+        },
+        {
+          "id": "deep_mat",
+          "stage": 3,
+          "from": [
+            "rootnet"
           ],
           "rule": [
             {
               "counter": "discoveries",
               "gte": 10
             }
-          ],
-          "source": "assumed"
+          ]
         },
         {
-          "id": "deep_network",
+          "id": "glowcap",
           "stage": 4,
           "from": [
-            "rootweaver"
+            "puffcap"
           ],
           "rule": [
             {
-              "distinct": "species",
-              "distinctGte": 15
+              "counter": "heals",
+              "gte": 30
             }
-          ],
-          "source": "assumed"
+          ]
         },
         {
-          "id": "hyphal_elder",
+          "id": "dreamcap",
+          "stage": 4,
+          "from": [
+            "puffcap"
+          ],
+          "rule": null
+        },
+        {
+          "id": "cordyceps",
+          "stage": 4,
+          "from": [
+            "mold_mat"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grave_moss",
+          "stage": 4,
+          "from": [
+            "mold_mat"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mycorrhiza",
+          "stage": 4,
+          "from": [
+            "deep_mat"
+          ],
+          "rule": null
+        },
+        {
+          "id": "webcap",
+          "stage": 4,
+          "from": [
+            "deep_mat"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moonglow",
           "stage": 5,
           "from": [
-            "deep_network"
+            "glowcap"
+          ],
+          "rule": null
+        },
+        {
+          "id": "slumbercap",
+          "stage": 5,
+          "from": [
+            "dreamcap"
+          ],
+          "rule": null
+        },
+        {
+          "id": "cordyceps_lord",
+          "stage": 5,
+          "from": [
+            "cordyceps"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ossuary_bloom",
+          "stage": 5,
+          "from": [
+            "grave_moss"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grovebond",
+          "stage": 5,
+          "from": [
+            "mycorrhiza"
+          ],
+          "rule": null
+        },
+        {
+          "id": "great_web",
+          "stage": 5,
+          "from": [
+            "webcap"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sporemother",
+          "stage": 6,
+          "from": [
+            "moonglow",
+            "slumbercap"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hive_mind",
+          "stage": 6,
+          "from": [
+            "cordyceps_lord",
+            "ossuary_bloom"
+          ],
+          "rule": null
+        },
+        {
+          "id": "deep_root",
+          "stage": 6,
+          "from": [
+            "grovebond",
+            "great_web"
+          ],
+          "rule": [
+            {
+              "counter": "regions_visited",
+              "gte": 3
+            }
+          ]
+        },
+        {
+          "id": "myconid",
+          "stage": 7,
+          "from": [
+            "sporemother"
+          ],
+          "rule": null
+        },
+        {
+          "id": "cordyceps_sovereign",
+          "stage": 7,
+          "from": [
+            "hive_mind"
+          ],
+          "rule": null
+        },
+        {
+          "id": "heart_of_the_network",
+          "stage": 7,
+          "from": [
+            "deep_root"
           ],
           "rule": [
             {
               "counter": "regions_visited",
               "gte": 6
             }
-          ],
-          "source": "assumed"
-        },
-        {
-          "id": "great_mycelium",
-          "stage": 6,
-          "from": [
-            "hyphal_elder"
-          ],
-          "rule": [
-            {
-              "counter": "champion_kills",
-              "gte": 1
-            }
-          ],
-          "source": "assumed"
-        },
-        {
-          "id": "world_root",
-          "stage": 7,
-          "from": [
-            "great_mycelium"
-          ],
-          "rule": null,
-          "source": "assumed"
+          ]
         }
       ],
       "fireMultiplier": 2.0

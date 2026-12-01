@@ -60,11 +60,13 @@ public class DataTests
     }
 
     [Fact]
-    public void HumanAndSlimeTreesComeFromTheRacesTab()
+    public void AllThreeTreesComeFromTheRacesTab()
     {
         Assert.Equal(24, Content.Races["human"].Forms.Count);
         Assert.Equal(22, Content.Races["slime"].Forms.Count);
-        Assert.All(Content.Races["mycelium"].Forms, f => Assert.Equal("assumed", f.Source));   // the Races tab read ended before the Spirit trees
+        Assert.Equal(24, Content.Races["mycelium"].Forms.Count);
+        Assert.All(Content.Races.Values.SelectMany(r => r.Forms), f => Assert.NotEqual("assumed", f.Source));
+        Assert.Equal([3, 3, 6, 6, 3, 3], Enumerable.Range(2, 6).Select(st => Content.Races["mycelium"].Forms.Count(f => f.Stage == st)).ToArray());
     }
 
     [Fact]

@@ -4,7 +4,7 @@ Seed **42** · **100** bots · **90** simulated days · 144 lives: 44 ended in a
 
 Bot mix (the spec's 25/15/15 shares renormalised): 45 fighter, 27 explorer, 28 casual. Schedules: 47 regular, 25 hardcore, 28 casual.
 Content: 3 races, 21 skills, 20 creatures in 5 families, 6 regions.
-31 of 52 evolution forms need systems Phase 1 does not simulate (armies, factions, oaths, Mythic foes), so those branches stay locked.
+45 of 70 evolution forms need systems Phase 1 does not simulate (armies, factions, oaths, Mythic foes), so those branches stay locked.
 
 ## Time to each stage
 
