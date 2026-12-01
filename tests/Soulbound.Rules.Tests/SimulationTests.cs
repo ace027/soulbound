@@ -32,12 +32,14 @@ public class SimulationTests
     }
 
     [Fact]
-    public void BotMixIsFortyFiveTwentySevenTwentyEightPerHundred()
+    public void BotMixIsTheSpecSharesRenormalisedOverFivePersonalities()
     {
-        var bots = BotFactory.Build(Content, 1, 100);
-        Assert.Equal(45, bots.Count(b => b.Personality == "fighter"));
-        Assert.Equal(27, bots.Count(b => b.Personality == "explorer"));
-        Assert.Equal(28, bots.Count(b => b.Personality == "casual"));
+        var bots = BotFactory.Build(Content, 1, 160);
+        Assert.Equal(50, bots.Count(b => b.Personality == "fighter"));
+        Assert.Equal(30, bots.Count(b => b.Personality == "explorer"));
+        Assert.Equal(30, bots.Count(b => b.Personality == "crafter"));
+        Assert.Equal(20, bots.Count(b => b.Personality == "peaceful"));
+        Assert.Equal(30, bots.Count(b => b.Personality == "casual"));
         Assert.All(bots.Where(b => b.Personality == "casual"), b => Assert.Equal(1.0, b.HoursPerDay));
     }
 

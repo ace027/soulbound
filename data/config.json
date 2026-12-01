@@ -87,7 +87,14 @@
         "failure": 0.3
       },
       "basicUnlockThreshold": 100,
-      "uniqueLifetimeThreshold": 1500
+      "uniqueLifetimeThreshold": 1500,
+      "tierXpMultipliers": [
+        1,
+        2,
+        4,
+        8,
+        16
+      ]
     },
     "mastery": {
       "cumulativePointsForLevel2To10": [
@@ -311,7 +318,9 @@
       "predictionBestPowerWeight": 0.5
     },
     "xp": {
-      "perEnemyLevel": 0.05
+      "perEnemyLevel": 0.05,
+      "affinityEventXpFactor": 10,
+      "craftTierProxy": "regionDangerTier"
     },
     "pacing": {
       "seekSecondsBetweenEncounters": 25,
@@ -378,12 +387,16 @@
       "mixSpecShares": {
         "fighter": 25,
         "explorer": 15,
+        "crafter": 15,
+        "peaceful": 10,
         "casual": 15
       },
       "mixRenormalizedPercent": {
-        "fighter": 45,
-        "explorer": 27,
-        "casual": 28
+        "fighter": 31.25,
+        "explorer": 18.75,
+        "crafter": 18.75,
+        "peaceful": 12.5,
+        "casual": 18.75
       },
       "schedules": {
         "casual": 1.0,
@@ -401,6 +414,14 @@
         },
         "casual": {
           "casual": 1.0
+        },
+        "crafter": {
+          "regular": 0.7,
+          "casual": 0.3
+        },
+        "peaceful": {
+          "regular": 0.5,
+          "casual": 0.5
         }
       },
       "personalities": {
@@ -416,7 +437,23 @@
           "craftWeight": 0.01,
           "varietyPreference": 0.5,
           "hazardFleeChance": 0.5,
-          "tierPreference": 1.0
+          "tierPreference": 1.0,
+          "healWeight": 0.02,
+          "persuadeWeight": 0,
+          "tradeWeight": 0,
+          "neverHunts": false,
+          "steeringStrength": 0.6,
+          "branchAffinity": {
+            "hunt": 1.0,
+            "explore": 0.2,
+            "travel": 0.2,
+            "meditate": 0.1,
+            "spare": 0.1,
+            "heal": 0.1,
+            "persuade": 0.1,
+            "craft": 0.1,
+            "trade": 0.1
+          }
         },
         "explorer": {
           "targetLevelOffset": 0,
@@ -430,7 +467,23 @@
           "craftWeight": 0.03,
           "varietyPreference": 1.0,
           "hazardFleeChance": 0.7,
-          "tierPreference": 0.5
+          "tierPreference": 0.5,
+          "healWeight": 0.05,
+          "persuadeWeight": 0,
+          "tradeWeight": 0,
+          "neverHunts": false,
+          "steeringStrength": 0.6,
+          "branchAffinity": {
+            "hunt": 0.3,
+            "explore": 1.0,
+            "travel": 1.0,
+            "meditate": 0.3,
+            "spare": 0.2,
+            "heal": 0.2,
+            "persuade": 0.2,
+            "craft": 0.2,
+            "trade": 0.2
+          }
         },
         "casual": {
           "targetLevelOffset": -2,
@@ -444,10 +497,144 @@
           "craftWeight": 0.06,
           "varietyPreference": 0.3,
           "hazardFleeChance": 0.8,
-          "tierPreference": 0.0
+          "tierPreference": 0.0,
+          "healWeight": 0.1,
+          "persuadeWeight": 0,
+          "tradeWeight": 0,
+          "neverHunts": false,
+          "steeringStrength": 0.6,
+          "branchAffinity": {
+            "hunt": 0.5,
+            "explore": 0.5,
+            "travel": 0.5,
+            "meditate": 0.5,
+            "spare": 0.5,
+            "heal": 0.5,
+            "persuade": 0.5,
+            "craft": 0.5,
+            "trade": 0.5
+          }
+        },
+        "crafter": {
+          "targetLevelOffset": -1,
+          "minHpFractionAfterFight": 0.5,
+          "fleeBelowHp": 0.25,
+          "exploreWeight": 0.05,
+          "meditateWeight": 0.03,
+          "spareChance": 0.02,
+          "restBelowHp": 0.6,
+          "travelChance": 0.03,
+          "craftWeight": 0.3,
+          "varietyPreference": 0.7,
+          "hazardFleeChance": 0.6,
+          "tierPreference": 0.5,
+          "healWeight": 0.02,
+          "persuadeWeight": 0.03,
+          "tradeWeight": 0.15,
+          "neverHunts": false,
+          "steeringStrength": 0.6,
+          "branchAffinity": {
+            "hunt": 0.2,
+            "explore": 0.3,
+            "travel": 0.3,
+            "meditate": 0.2,
+            "spare": 0.2,
+            "heal": 0.3,
+            "persuade": 0.5,
+            "craft": 1.0,
+            "trade": 1.0
+          }
+        },
+        "peaceful": {
+          "targetLevelOffset": 0,
+          "minHpFractionAfterFight": 0.5,
+          "fleeBelowHp": 0.3,
+          "exploreWeight": 0.15,
+          "meditateWeight": 0.1,
+          "spareChance": 0.2,
+          "restBelowHp": 0.6,
+          "travelChance": 0.04,
+          "craftWeight": 0.1,
+          "varietyPreference": 0.8,
+          "hazardFleeChance": 0.8,
+          "tierPreference": 0.0,
+          "healWeight": 0.2,
+          "persuadeWeight": 0.08,
+          "tradeWeight": 0.05,
+          "neverHunts": true,
+          "steeringStrength": 0.6,
+          "branchAffinity": {
+            "hunt": 0.0,
+            "explore": 0.4,
+            "travel": 0.4,
+            "meditate": 0.7,
+            "spare": 1.0,
+            "heal": 1.0,
+            "persuade": 1.0,
+            "craft": 0.4,
+            "trade": 0.4
+          }
         }
       },
-      "rangedOpenerChance": 0.4
+      "rangedOpenerChance": 0.4,
+      "minLivesPerRace": 30,
+      "branchFloor": 0.05,
+      "actionTags": {
+        "hunt": [
+          "combat",
+          "melee"
+        ],
+        "explore": [
+          "exploration",
+          "scholarship"
+        ],
+        "travel": [
+          "exploration"
+        ],
+        "meditate": [
+          "meditation"
+        ],
+        "spare": [
+          "mercy"
+        ],
+        "heal": [
+          "mercy",
+          "life"
+        ],
+        "persuade": [
+          "social"
+        ],
+        "craft": [
+          "crafting"
+        ],
+        "trade": [
+          "trade"
+        ]
+      },
+      "counterActions": {
+        "kills": "hunt",
+        "form_kills": "hunt",
+        "elite_kills": "hunt",
+        "champion_kills": "hunt",
+        "absorbs": "hunt",
+        "duels_won": "hunt",
+        "towns_defended": "hunt",
+        "people_protected": "hunt",
+        "spares": "spare",
+        "heals": "heal",
+        "discoveries": "explore",
+        "trails_followed": "explore",
+        "regions_visited": "travel",
+        "shrines_meditated": "meditate",
+        "meditations": "meditate",
+        "crafts": "craft"
+      },
+      "distinctActions": {
+        "species": "hunt"
+      },
+      "npcsPerRegion": 6,
+      "recipesPerRegion": 5,
+      "sneakTargetsPerRegion": 3
     },
     "evolution": {
       "choiceByPersonality": true

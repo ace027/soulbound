@@ -29,6 +29,8 @@ public sealed class LifeState
     public double BornClockMinutes { get; set; }
     public Dictionary<string, double> Current { get; } = new();
     public Dictionary<string, double> Lifetime { get; } = new();
+    /// <summary>Affinity earned since the last evolution; cleared on evolving. Race evolution's "top affinity" reads this tally.</summary>
+    public Dictionary<string, double> Form { get; } = new();
     public Dictionary<string, int> ContextsSeen { get; } = new();
     public Dictionary<string, double> Counters { get; } = new();
     public Dictionary<string, HashSet<string>> Distinct { get; } = new();
@@ -126,23 +128,37 @@ public static class LifeEngine
 
     // ---- affinity -----------------------------------------------------------
 
-    public static double AddEvent(LifeState l, IEnumerable<string> tags, double baseWeight, double risk, string contextKey, double outcome)
+    /// <summary>What one affinity event came to: its weight (base × risk × novelty × outcome) and the XP it grants.</summary>
+    public readonly record struct EventResult(double Weight, double Xp);
+
+    /// <summary>Log one affinity event. The weight feeds the three tallies once per tag; the XP is per event, not per tag, and the caller grants it.</summary>
+    public static EventResult AddEvent(LifeState l, IEnumerable<string> tags, double baseWeight, double risk, string contextKey, double outcome, int tier)
     {
-        var race = l.Race;
+        var race = l.Race; var cfg = l.Content.Config;
         l.ContextsSeen.TryGetValue(contextKey, out var seen);
         l.ContextsSeen[contextKey] = seen + 1;
         var novelty = Formulas.Novelty(seen) * (1 + race.NoveltyBonus);
-        var weight = Formulas.EventWeight(baseWeight, risk, novelty, outcome) * l.DepthMultiplier;
+        var weight = Formulas.EventWeight(baseWeight, risk, novelty, outcome);
+        var gained = weight * l.DepthMultiplier;
         foreach (var tag in tags.Distinct())
         {
-            var w = race.AffinityBonusTags.Contains(tag) ? weight * (1 + race.AffinityBonus) : weight;
+            var w = race.AffinityBonusTags.Contains(tag) ? gained * (1 + race.AffinityBonus) : gained;
             l.Current[tag] = l.Current.GetValueOrDefault(tag) + w;
             l.Lifetime[tag] = l.Lifetime.GetValueOrDefault(tag) + w;
+            l.Form[tag] = l.Form.GetValueOrDefault(tag) + w;
         }
-        return weight;
+        return new EventResult(weight, Formulas.EventXp(cfg.Spec.Affinity, cfg.Assumed.Xp, weight, tier));
     }
 
-    public static string? TopAffinity(LifeState l) => l.Lifetime.Count == 0 ? null : l.Lifetime.MaxBy(kv => kv.Value).Key;
+    /// <summary>The tags tied for the highest Form tally. Empty before any affinity is earned in this form.</summary>
+    public static HashSet<string> TopAffinities(LifeState l)
+    {
+        if (l.Form.Count == 0) return [];
+        var max = l.Form.Values.Max();
+        return max <= 0 ? [] : l.Form.Where(kv => kv.Value >= max - 1e-9).Select(kv => kv.Key).ToHashSet();
+    }
+
+    public static string? TopAffinity(LifeState l) => l.Form.Count == 0 ? null : l.Form.MaxBy(kv => kv.Value).Key;
 
     // ---- rules --------------------------------------------------------------
 
@@ -158,7 +174,7 @@ public static class LifeEngine
         if (c.Distinct is { } ds && l.DistinctCount(ds) < (c.DistinctGte ?? 0)) return false;
         if (c.Owns is { } o && !l.Skills.ContainsKey(o)) return false;
         if (c.Race is { } r && l.Race.Id != r) return false;
-        if (c.TopAffinityAny is { } any && !(TopAffinity(l) is { } top && any.Contains(top))) return false;
+        if (c.TopAffinityAny is { } any && !TopAffinities(l).Overlaps(any)) return false;
         if (c.PacifismGte is { } p)
         {
             var spared = l.Counter(Counters.Spares); var total = spared + l.Counter(Counters.Kills);
@@ -248,7 +264,7 @@ public static class LifeEngine
         var options = EvolutionCandidates(l);
         if (options.Count == 0) return null;
         var form = choose is null ? options[0] : choose(options);
-        l.Stage = form.Stage; l.FormId = form.Id; l.FormLevel = 1; l.FormXp = 0;
+        l.Stage = form.Stage; l.FormId = form.Id; l.FormLevel = 1; l.FormXp = 0; l.Form.Clear();
         l.Counters[Counters.FormKills] = 0;
         l.Evolutions++; l.RaceSkills++;
         l.DeedBonus += l.Content.Config.Assumed.Essence.DeedBonuses.GetValueOrDefault("evolution");

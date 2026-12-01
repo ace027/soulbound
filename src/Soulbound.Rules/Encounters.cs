@@ -49,8 +49,6 @@ public static class Encounters
         }
 
         // --- kills
-        var band = pack[0].Level / Math.Max(1, asm.World.CreatureLevelBandWidth);
-        var hpBucket = startHpFraction >= 0.5 ? 2 : startHpFraction >= spec.Affinity.Risk.LowHpThreshold ? 1 : 0;
         var usedTags = res.SkillUses.Keys.SelectMany(id => c.Skills[id].Tags).ToList();
         foreach (var foe in res.Killed)
         {
@@ -77,14 +75,17 @@ public static class Encounters
             if (l.Race.Kind == "slime") tags.Add("absorb");
             var risk = Formulas.Risk(spec.Affinity.Risk, startHpFraction, pack.Count - 1, Math.Max(0, foe.Level - l.LifeLevel));
             var outcome = res.FinalHp / st.MaxHp < spec.Affinity.Risk.LowHpThreshold ? spec.Affinity.Outcome.NarrowEscape : spec.Affinity.Outcome.Success;
-            LifeEngine.AddEvent(l, tags, spec.Affinity.Base["kill"], risk, $"defeat:{foe.Def.Id}:{o.Region.Id}:b{band}:p{pack.Count}:h{hpBucket}:{(o.Daytime ? "d" : "n")}", outcome);
+            var ev = LifeEngine.AddEvent(l, tags, spec.Affinity.Base["kill"], risk, Formulas.Context("defeat", foe.Def.Id, o.Region.Id), outcome, tierIdx + 1);
 
             var ts = asm.Combat.CreatureTiers[foe.Def.Tier];
             var xp = ts.Xp * (1 + asm.Xp.PerEnemyLevel * (foe.Level - 1));
-            sum.Xp += xp;
+            sum.Xp += xp + ev.Xp;   // enemy XP, plus the event's own XP from every affinity event (Numbers tab)
         }
         if (res.Fled && pack.Count > 0)   // a failed delve still teaches a little
-            LifeEngine.AddEvent(l, new[] { "combat", pack[0].Def.Tags.FirstOrDefault() ?? "combat" }, spec.Affinity.Base["kill"], rank, $"flee:{species}:{o.Region.Id}", spec.Affinity.Outcome.Failure);
+        {
+            var fled = LifeEngine.AddEvent(l, new[] { "combat", pack[0].Def.Tags.FirstOrDefault() ?? "combat" }, spec.Affinity.Base["kill"], rank, Formulas.Context("flee", species, o.Region.Id), spec.Affinity.Outcome.Failure, Array.IndexOf(["lesser", "common", "elite", "champion", "calamity"], pack[0].Def.Tier) + 1);
+            sum.Xp += fled.Xp;
+        }
 
         sum.LevelsGained = LifeEngine.GainXp(l, sum.Xp);
         sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(l));
