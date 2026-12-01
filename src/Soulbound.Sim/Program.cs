@@ -21,10 +21,29 @@ var clock = Stopwatch.StartNew();
 Parallel.ForEach(bots, bot => sim.Run(bot));   // bots are independent in Phase 1 and each owns its own Random, so order does not matter
 Console.WriteLine($"Simulated {bots.Count} bots × {days} days in {clock.Elapsed.TotalSeconds:0.0}s");
 
+// Spec: every run guarantees a minimum number of lives per race. A soul's first life is always Humanoid, so rare races
+// come only from rebirth; top-up bots start as the short race and are kept out of the overall tables.
+var minLives = content.Config.Assumed.Bots.MinLivesPerRace;
+var topUps = new List<BotAgent>();
+for (var round = 0; round < 20; round++)
+{
+    var have = bots.Concat(topUps).SelectMany(b => b.Lives).GroupBy(l => l.RaceId).ToDictionary(g => g.Key, g => g.Count());
+    var added = new List<BotAgent>();
+    foreach (var rid in content.Races.Keys)
+    {
+        var need = minLives - have.GetValueOrDefault(rid);
+        if (need > 0) added.AddRange(BotFactory.BuildTopUp(content, seed, bots.Count + topUps.Count + added.Count, rid, need));
+    }
+    if (added.Count == 0) break;
+    Parallel.ForEach(added, bot => sim.Run(bot));
+    topUps.AddRange(added);
+}
+Console.WriteLine($"Top-up bots: {topUps.Count}");
+
 var run = new RunInfo(seed, botCount, days,
     bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => g.Count()),
-    bots.GroupBy(b => b.Schedule).ToDictionary(g => g.Key, g => g.Count()));
-var (markdown, json) = ReportBuilder.Build(content, run, bots);
+    bots.GroupBy(b => b.Schedule).ToDictionary(g => g.Key, g => g.Count()), topUps.Count, minLives);
+var (markdown, json) = ReportBuilder.Build(content, run, bots, topUps);
 Directory.CreateDirectory(outDir);
 File.WriteAllText(Path.Combine(outDir, "report.md"), markdown);
 File.WriteAllText(Path.Combine(outDir, "report.json"), JsonSerializer.Serialize(json, new JsonSerializerOptions { WriteIndented = true, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals }));

@@ -8,7 +8,7 @@ public static class BotFactory
     public static List<BotAgent> Build(ContentSet c, int seed, int count)
     {
         var cfg = c.Config.Assumed.Bots;
-        // 100 bots in the renormalised 45/27/28 mix, scaled for other counts.
+        // The renormalised personality mix, scaled for other counts.
         var mix = cfg.MixRenormalizedPercent;
         var names = mix.Keys.ToList();
         var counts = names.ToDictionary(n => n, n => (int)Math.Round(count * mix[n] / mix.Values.Sum()));
@@ -25,6 +25,24 @@ public static class BotFactory
         return bots;
     }
     
+    /// <summary>Extra bots whose first life is forced to one race, used only to bring a rare race up to the minimum lives per race.</summary>
+    public static List<BotAgent> BuildTopUp(ContentSet c, int seed, int firstId, string raceId, int count)
+    {
+        var cfg = c.Config.Assumed.Bots;
+        var mix = cfg.MixRenormalizedPercent;
+        var bots = new List<BotAgent>();
+        for (var i = 0; i < count; i++)
+        {
+            var id = firstId + i;
+            var rng = new Random(unchecked(seed * 7919 + id * 104729 + 17));
+            var roll = rng.NextDouble() * mix.Values.Sum(); var name = mix.Keys.Last();
+            foreach (var (k, w) in mix) { roll -= w; if (roll <= 0) { name = k; break; } }
+            var sched = PickSchedule(cfg.ScheduleByPersonality[name], rng);
+            bots.Add(new BotAgent { Id = id, Personality = name, Schedule = sched, HoursPerDay = cfg.Schedules[sched], Rng = rng, P = cfg.Personalities[name], TopUp = true, ForceFirstRace = raceId });
+        }
+        return bots;
+    }
+
     private static string PickSchedule(Dictionary<string, double> weights, Random rng)
     {
         var roll = rng.NextDouble() * weights.Values.Sum();
