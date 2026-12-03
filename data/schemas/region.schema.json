@@ -59,6 +59,9 @@
           },
           "hasTown": {
             "type": "boolean"
+          },
+          "sanctuary": {
+            "type": "boolean"
           }
         }
       }

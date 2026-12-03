@@ -38,6 +38,7 @@ public sealed class SpecConfig
     public SpiritConfig Spirit { get; set; } = new();
     public PowerBudgetsConfig PowerBudgets { get; set; } = new();
     public SoulConfig Soul { get; set; } = new();
+    public EnvironmentalDangersConfig EnvironmentalDangers { get; set; } = new();
     public Dictionary<string, double> RarityDrawWeights { get; set; } = new();
 }
 
@@ -271,7 +272,15 @@ public sealed class PacingAssumed
     public double RestUntilHpFraction { get; set; }
 }
 
-public sealed class HazardAssumed { public double[] PerEncounterByRegionDanger { get; set; } = []; public int[] TiersAbove { get; set; } = [1, 1]; public double AmbushChance { get; set; } }
+public sealed class HazardAssumed { public string[] OutdoorActions { get; set; } = []; public double PreparedChance { get; set; } }
+
+/// <summary>Numbers tab, Environmental dangers. Index 0-4 is region danger tier 1-5.</summary>
+public sealed class EnvironmentalDangersConfig
+{
+    public double[] ChancePerHourOutdoors { get; set; } = [];
+    public double[] DamageFractionOfMaxHp { get; set; } = [];
+    public double PreparationChanceMultiplier { get; set; } = 0.5;
+}
 
 public sealed class RevivalAssumed
 {

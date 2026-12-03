@@ -90,6 +90,8 @@ public sealed class RegionDef
     public bool Sunlit { get; set; }
     public bool HasShrine { get; set; }
     public bool HasTown { get; set; }
+    /// <summary>No environmental hazards strike here (Numbers tab: none in Sanctuary zones).</summary>
+    public bool Sanctuary { get; set; }
 }
 
 public sealed class ContentSet

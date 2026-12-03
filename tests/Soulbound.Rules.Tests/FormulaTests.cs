@@ -201,6 +201,15 @@ public class FormulaTests
     }
 
     [Fact]
+    public void EnvironmentalDangersMatchTheNumbersTab()
+    {
+        var d = Spec.EnvironmentalDangers;
+        Assert.Equal([0.02, 0.05, 0.10, 0.15, 0.25], d.ChancePerHourOutdoors);
+        Assert.Equal([0.10, 0.15, 0.25, 0.35, 0.45], d.DamageFractionOfMaxHp);
+        Assert.Equal(0.5, d.PreparationChanceMultiplier);
+    }
+
+    [Fact]
     public void EventWeightIsBaseTimesRiskTimesNoveltyTimesOutcome()
     {
         var a = Spec.Affinity;

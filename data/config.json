@@ -258,6 +258,24 @@
       "common": 50,
       "uncommon": 30,
       "rare": 20
+    },
+    "environmentalDangers": {
+      "_comment": "Numbers tab, Environmental dangers: hazards strike during any outdoor activity. Index 0-4 = region danger tier 1-5. Preparation halves the chance; Sanctuary zones have none; there are no ambushes outside normal creature encounters.",
+      "chancePerHourOutdoors": [
+        0.02,
+        0.05,
+        0.1,
+        0.15,
+        0.25
+      ],
+      "damageFractionOfMaxHp": [
+        0.1,
+        0.15,
+        0.25,
+        0.35,
+        0.45
+      ],
+      "preparationChanceMultiplier": 0.5
     }
   },
   "assumed": {
@@ -340,19 +358,17 @@
       "restUntilHpFraction": 0.95
     },
     "hazard": {
-      "_comment": "Chance per encounter that something much stronger finds the bot (accidents, wandering elites, ambushes).",
-      "perEncounterByRegionDanger": [
-        0,
-        0.0005,
-        0.001,
-        0.0015,
-        0.0025
+      "_comment": "Which activities count as outdoors, and how often a bot is prepared when one starts. Both are ASSUMED: the spec gives the table but not these.",
+      "outdoorActions": [
+        "hunt",
+        "explore",
+        "travel",
+        "gather",
+        "scout",
+        "tame",
+        "tend"
       ],
-      "tiersAbove": [
-        1,
-        2
-      ],
-      "ambushChance": 0.5
+      "preparedChance": 0.5
     },
     "revival": {
       "allyRevivalChance": 0.25,
@@ -767,7 +783,8 @@
       "Run 6: novelty context is now action:target:region (was bucketed by level band, pack size and hp). Non-creature targets are placeholders: npc0-5 and recipe0-4 per region, discovery sites, patrols.",
       "Run 6: added Crafter and Peaceful personalities (spec shares 15 and 10 of 80, renormalised), new persuade and trade actions (trade borrows the craft base weight 3, heal borrows spare 5: the spec has no base for either), goal-steering bots (target branch picked at birth, weighted by personality) and top-up bots so every race has at least 30 lives. Peaceful bots never hunt, so they cannot die (hazards only fire inside hunts).",
       "Run 6 tag mapping (designer approved): new tags healing, growth, decay, acid (own tag, not poison), charm, cold, grapple, performance, sound. Heal now emits healing only (was mercy+life). New bot actions: tend (growth; craft base 3, assumed) and brew (poison+acid; craft base 3, assumed). Mycelium undead kills emit decay. Rules: sporeling [healing,growth], rotweaver [absorb,decay], acid_slime [poison,acid].",
-      "Run 7 (item 1, Numbers tab peaceful weights): heal 3, tend 2, brew 3, trade 2, gather 1, tame 5, perform 3, scout 2 are now spec bases (spec.affinity.base); the borrowed spare/craft weights are gone. New bot actions gather/tame/perform/scout are ASSUMED: emitted tags (gather crafting; tame taming; perform performance+sound; scout exploration+sense), per-personality weights and branchAffinity, and 4 resources and 5 plots per region. Scout's context includes day/night and weather. The Peaceful mix was rebalanced (explore .15->.08, meditate .1->.08, spare .2->.1, heal .2->.1, persuade .08->.06, craft .1->.04) so the new actions fit in a mix that already summed to 0.98."
+      "Run 7 (item 1, Numbers tab peaceful weights): heal 3, tend 2, brew 3, trade 2, gather 1, tame 5, perform 3, scout 2 are now spec bases (spec.affinity.base); the borrowed spare/craft weights are gone. New bot actions gather/tame/perform/scout are ASSUMED: emitted tags (gather crafting; tame taming; perform performance+sound; scout exploration+sense), per-personality weights and branchAffinity, and 4 resources and 5 plots per region. Scout's context includes day/night and weather. The Peaceful mix was rebalanced (explore .15->.08, meditate .1->.08, spare .2->.1, heal .2->.1, persuade .08->.06, craft .1->.04) so the new actions fit in a mix that already summed to 0.98.",
+      "Run 7 (item 2, environmental dangers): the old hunt-only hazard (perEncounterByRegionDanger, tiersAbove, ambushChance, a stronger foe appearing mid-hunt) is removed; hazards now come from the spec's per-hour table over the play-seconds of any outdoor action. Assumed: outdoorActions (hunt, explore, travel, gather, scout, tame, tend; indoor: craft, brew, trade, heal, persuade, perform, meditate, rest), and a bot is prepared with probability hazard.preparedChance 0.5 each time an outdoor action starts. Sanctuary is a new region flag (none in sanctuary zones). Hazard damage that kills routes through the normal fall/revival path with cause `hazard`. Peaceful bots can now die."
     ]
   }
 }
