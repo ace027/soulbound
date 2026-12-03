@@ -27,3 +27,18 @@ Fighters are identical in every run (43 of 46, 3.4 h).
 
 Ember Touch, Frost Grip, Shadow Meld and Light Flare fell from 6 to 8 lives each (run 2) to 0 or 1 now. They need concentrated hunting of one aspect creature, which bots did by accident in a 6-region map. Adding ember sprites, tide elementals and shadow panthers to regions near the start barely moved it (1 life each), so the cause is not just distance. Bots do not seek an aspect on purpose. Not fixed here.
 Fighter Stage 4 moved from about 12 h to 47 h after the map grew: elite duels (10 solo Elite/Champion wins) are spread over many more regions.
+
+## Addendum: content counterfactual and the party model
+
+**Content scarcity (counterfactual G).** Per-region NPCs, recipes, plots, resources, sneak targets and discovery sites ×3, seed 42, shipped bots.
+
+| Personality | Stage 2 reach (before → after) | Median h | Stale-context share |
+|---|---|---|---|
+| Fighter | 43/46 → 47/50 | 3.4 → 2.9 | 40% → 32% |
+| Explorer | 2/20 → 0/19 | 17.4 → – | 66% → 56% |
+| Peaceful | 2/12 → 6/12 | 42.7 → 10.2 | 77% → 55% |
+| Crafter | 19/19 → 19/19 | 5.4 → 4.8 | 70% → 52% |
+
+Content scarcity was a real cause for Peaceful and Crafter, so the ×3 counts are now the shipped values (npcs 18, recipes 15, plots 15, resources 12, sneak targets 9, discovery sites 18). It did not fix Explorers: they still reach Stage 2 in 0 of 19 lives, so their problem is the rules/bot interaction described above (the exploration tally outruns the goal tag), not content. Peaceful is still 3.5× the Fighter median.
+
+**Party model.** With `maxFightSeconds` 120, party fights time out or flee and none are won, so the Defeat rule rarely fires. With a 600 s cap (counterfactual F), 8 of 15 party fights were won and all 8 met the rule. Counter note: in the final shipped run the bots took 0 party fights, so the Defeat rule has no measured effect on pacing here. Hypotheses, not verified: the Fighter Stage 4 slowdown comes from map spread; the drop in elemental skills comes from nearby elemental creatures being too rare.

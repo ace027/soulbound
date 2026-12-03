@@ -741,11 +741,11 @@
       "distinctActions": {
         "species": "hunt"
       },
-      "npcsPerRegion": 6,
-      "recipesPerRegion": 5,
-      "sneakTargetsPerRegion": 3,
-      "plotsPerRegion": 5,
-      "resourcesPerRegion": 4
+      "npcsPerRegion": 18,
+      "recipesPerRegion": 15,
+      "sneakTargetsPerRegion": 9,
+      "plotsPerRegion": 15,
+      "resourcesPerRegion": 12
     },
     "evolution": {
       "choiceByPersonality": true
@@ -763,7 +763,7 @@
       "absorbHealFraction": 0.05
     },
     "world": {
-      "discoverySitesPerRegion": 6,
+      "discoverySitesPerRegion": 18,
       "towns": {
         "defendChancePerPackFightInTown": 0.2,
         "peopleProtectedPerDefense": [

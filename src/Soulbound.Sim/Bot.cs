@@ -6,7 +6,7 @@ public sealed record LifeRecord(
     int BotId, string Personality, string Schedule, int LifeIndex, string RaceId, string FinalForm, int MaxStage, int LifeLevel,
     double PlayHours, double[] StageHours, double[] StageDay, double BornDay, double EndDay, int CatalogSkills, int RaceSkills,
     double Essence, int Imprints, string End, bool TurningEnded, int Revived, int MaxMastery, List<string> Skills, List<string> Purchases, string? DeathImprint,
-    string? TargetBranch, bool TopUp, string TopForm);
+    string? TargetBranch, bool TopUp, string TopForm, double DuelsWon, double EliteKills, double ChampionKills);
 
 public sealed class BotAgent
 {
@@ -35,6 +35,13 @@ public sealed class BotAgent
     /// <summary>The kind of action the last step ended up doing (a fallback overrides it), for the outdoor hazard roll.</summary>
     public string? LastAction { get; set; }
     public int HazardHits { get; set; }
+    public int PartyFights { get; set; }
+    public int PartyDefeatWins { get; set; }
+    public int PartyWon { get; set; }
+    public int PartyFled { get; set; }
+    public int PartyDied { get; set; }
+    public double PartyShareSum { get; set; }
+    public int SoloChampionFights { get; set; }
     /// <summary>Diagnostics by action kind, over the whole run: XP earned, play-seconds spent, affinity events, and how many of those events hit a context already seen at least 3 times (novelty 0.25 or less).</summary>
     public Dictionary<string, double> XpBy { get; } = [];
     public Dictionary<string, double> SecondsBy { get; } = [];
@@ -89,7 +96,8 @@ public sealed class Simulator(ContentSet content, int days)
         bot.Lives.Add(new LifeRecord(bot.Id, bot.Personality, bot.Schedule, bot.Lives.Count + 1, l.Race.Id, l.FormId, l.Stage, l.LifeLevel,
             l.PlayMinutes / 60, stageHours, stageDay, l.BornClockMinutes / 1440, bot.Clock / 1440, l.SkillsUnlocked, l.RaceSkills,
             d.Earned, d.Purchases.Count, end, turningEnded, bot.RevivedThisLife, l.Skills.Values.Select(s => s.Level).DefaultIfEmpty(0).Max(), earned, d.Purchases, d.DeathImprint, bot.TargetBranch, bot.TopUp,
-            string.Join(",", l.Form.OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Key}:{kv.Value:0}"))));
+            string.Join(",", l.Form.OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Key}:{kv.Value:0}")),
+            l.Counter(Counters.DuelsWon), l.Counter(Counters.EliteKills), l.Counter(Counters.ChampionKills)));
     }
 
     // ------------------------------------------------------------- one step
@@ -505,6 +513,12 @@ public sealed class Simulator(ContentSet content, int days)
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);
         Encounters.Apply(_c, l, res, foes, opts, startFrac, rng);
+        if (chosen.Party > 1)
+        {
+            bot.PartyFights++; bot.PartyWon += res.Won ? 1 : 0; bot.PartyFled += res.Fled ? 1 : 0; bot.PartyDied += res.Died ? 1 : 0; bot.PartyShareSum += res.PlayerShare;
+            if (res.Won && chosen.Party <= _cfg.Spec.DefeatCondition.MaxPartySize && res.PlayerShare >= _cfg.Spec.DefeatCondition.MinDamageShare) bot.PartyDefeatWins++;
+        }
+        else if (def2.Tier is "champion" or "calamity") bot.SoloChampionFights++;
 
         if (res.Won && region.HasTown && packSize >= 2 && rng.NextDouble() < asm.World.Towns.DefendChancePerPackFightInTown)
         {

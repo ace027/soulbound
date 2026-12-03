@@ -175,6 +175,12 @@ public static class ReportBuilder
         foreach (var g in died.GroupBy(l => l.End).OrderByDescending(g => g.Count()).Take(8)) L($"- {g.Key}: {g.Count()}");
         L($"- turning ended while alive: {ended.Count - died.Count}");
         L();
+        {
+            var fighters = lives.Where(l => l.Personality == "fighter").ToList();
+            L($"Party model (Numbers tab 'Defeat': a win in a party of 3 or fewer with at least 20% of the damage): {bots.Sum(b => b.PartyFights)} fights in a party ({bots.Sum(b => b.PartyWon)} won, {bots.Sum(b => b.PartyFled)} fled, {bots.Sum(b => b.PartyDied)} died; the player's mean damage share was {Num.F(100.0 * bots.Sum(b => b.PartyShareSum) / Math.Max(1, bots.Sum(b => b.PartyFights)), "0")}%), {bots.Sum(b => b.PartyDefeatWins)} of them wins that met the rule; {bots.Sum(b => b.SoloChampionFights)} Champion or Calamity fights taken solo. Per Fighter life: mean {Num.F(fighters.Average(l => l.EliteKills))} Elite+ kills that counted, {Num.F(fighters.Average(l => l.ChampionKills))} Champion+ kills that counted, {Num.F(fighters.Average(l => l.DuelsWon))} duels won.");
+            json["partyModel"] = new { partyFights = bots.Sum(b => b.PartyFights), partyDefeatWins = bots.Sum(b => b.PartyDefeatWins), soloChampionFights = bots.Sum(b => b.SoloChampionFights), fighterMeanDuels = fighters.Average(l => l.DuelsWon), fighterMeanEliteKills = fighters.Average(l => l.EliteKills), fighterMeanChampionKills = fighters.Average(l => l.ChampionKills) };
+            L();
+        }
         L("Deaths from environmental hazards (outdoor activity, per the Numbers tab), by personality:");
         L();
         L("| Personality | Lives | Died to a hazard | Share of lives | Other deaths |");
@@ -308,7 +314,7 @@ public static class ReportBuilder
         L("|---|---|---|---|");
         var apexRow = verdicts[^1];
         L($"| Pacing — apex | ~70 h of play | {(apexRow == "NOT REACHED" ? "no bot reached the apex" : apexRow)} | {(apexRow == "PASS" ? "PASS" : "FAIL")} |");
-        L($"| Pacing — early stages | stage medians within ±25% of the Numbers tab (over lives that got there) | see tables above | {(verdicts.Take(5).All(v => v == "PASS") ? "PASS" : "FAIL")} |");
+        L($"| Pacing — early stages | legacy check: stage medians within ±25% of the Numbers tab, over survivors only (the spec has no share-based pass rule; see the share table) | see tables above | {(verdicts.Take(5).All(v => v == "PASS") ? "PASS" : "FAIL")} |");
         L($"| Pacing — where lives end | most between stages 3 and 5 | {Num.F(share35)}% | {(share35 >= 50 ? "PASS" : "FAIL")} |");
         L($"| Races (PvE) | none >25% behind average | {(parityFail ? "at least one race behind" : "all within 25%")} | {(parityFail ? "FAIL" : "PASS")} |");
         L($"| Skills per life | 10–20 | median {Num.F(Num.Percentile(totalSkills, 0.5))} | {(Num.Percentile(totalSkills, 0.5) is >= 10 and <= 20 ? "PASS" : "FAIL")} |");
@@ -326,7 +332,7 @@ public static class ReportBuilder
         };
         json["lives"] = lives.Select(l => new
         {
-            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.StageHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.TurningEnded, l.Revived, l.DeathImprint, l.TopForm, l.TargetBranch,
+            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.StageHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.TurningEnded, l.Revived, l.DeathImprint, l.TopForm, l.TargetBranch, l.DuelsWon, l.EliteKills, l.ChampionKills,
         }).ToList();
         return (sb.ToString(), json);
     }
