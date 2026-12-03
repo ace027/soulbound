@@ -276,6 +276,11 @@
         0.45
       ],
       "preparationChanceMultiplier": 0.5
+    },
+    "defeatCondition": {
+      "_comment": "Numbers tab, 'Defeat' in conditions: any win in a party of 3 or fewer where the player dealt at least 20% of the damage. Gates the Defeat-style counters (elite_kills, champion_kills). duels_won stays solo by definition.",
+      "maxPartySize": 3,
+      "minDamageShare": 0.2
     }
   },
   "assumed": {
@@ -784,7 +789,17 @@
       "Run 6: added Crafter and Peaceful personalities (spec shares 15 and 10 of 80, renormalised), new persuade and trade actions (trade borrows the craft base weight 3, heal borrows spare 5: the spec has no base for either), goal-steering bots (target branch picked at birth, weighted by personality) and top-up bots so every race has at least 30 lives. Peaceful bots never hunt, so they cannot die (hazards only fire inside hunts).",
       "Run 6 tag mapping (designer approved): new tags healing, growth, decay, acid (own tag, not poison), charm, cold, grapple, performance, sound. Heal now emits healing only (was mercy+life). New bot actions: tend (growth; craft base 3, assumed) and brew (poison+acid; craft base 3, assumed). Mycelium undead kills emit decay. Rules: sporeling [healing,growth], rotweaver [absorb,decay], acid_slime [poison,acid].",
       "Run 7 (item 1, Numbers tab peaceful weights): heal 3, tend 2, brew 3, trade 2, gather 1, tame 5, perform 3, scout 2 are now spec bases (spec.affinity.base); the borrowed spare/craft weights are gone. New bot actions gather/tame/perform/scout are ASSUMED: emitted tags (gather crafting; tame taming; perform performance+sound; scout exploration+sense), per-personality weights and branchAffinity, and 4 resources and 5 plots per region. Scout's context includes day/night and weather. The Peaceful mix was rebalanced (explore .15->.08, meditate .1->.08, spare .2->.1, heal .2->.1, persuade .08->.06, craft .1->.04) so the new actions fit in a mix that already summed to 0.98.",
-      "Run 7 (item 2, environmental dangers): the old hunt-only hazard (perEncounterByRegionDanger, tiersAbove, ambushChance, a stronger foe appearing mid-hunt) is removed; hazards now come from the spec's per-hour table over the play-seconds of any outdoor action. Assumed: outdoorActions (hunt, explore, travel, gather, scout, tame, tend; indoor: craft, brew, trade, heal, persuade, perform, meditate, rest), and a bot is prepared with probability hazard.preparedChance 0.5 each time an outdoor action starts. Sanctuary is a new region flag (none in sanctuary zones). Hazard damage that kills routes through the normal fall/revival path with cause `hazard`. Peaceful bots can now die."
-    ]
+      "Run 7 (item 2, environmental dangers): the old hunt-only hazard (perEncounterByRegionDanger, tiersAbove, ambushChance, a stronger foe appearing mid-hunt) is removed; hazards now come from the spec's per-hour table over the play-seconds of any outdoor action. Assumed: outdoorActions (hunt, explore, travel, gather, scout, tame, tend; indoor: craft, brew, trade, heal, persuade, perform, meditate, rest), and a bot is prepared with probability hazard.preparedChance 0.5 each time an outdoor action starts. Sanctuary is a new region flag (none in sanctuary zones). Hazard damage that kills routes through the normal fall/revival path with cause `hazard`. Peaceful bots can now die.",
+      "Run 7 (item 3, Defeat): elite_kills and champion_kills (and the champion deed bonus) count only a WON fight in a party of 3 or fewer where the player dealt >= 20% of the damage (spec.defeatCondition). duels_won is unchanged (solo, enemy pack of one). Party model is ASSUMED (assumed.party): bots group up against Champions (party 3) and Calamities (party 5, which cannot count: above 3), allies deal 0.8x the player's damage, each foe attack lands on the player with probability 1/party, and forming a party costs 180 s."
+    ],
+    "party": {
+      "_comment": "ASSUMED simple party model: bots group up against these creature tiers, using the Numbers tab's time-to-kill party size for the tier. Allies deal allyDamageRatio of the player's damage each; foes pick their target at random among the party.",
+      "groupUpTiers": [
+        "champion",
+        "calamity"
+      ],
+      "allyDamageRatio": 0.8,
+      "formationSeconds": 180
+    }
   }
 }

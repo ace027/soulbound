@@ -442,6 +442,10 @@ public sealed class Simulator(ContentSet content, int days)
 
     private static readonly string[] TierOrder = ["lesser", "common", "elite", "champion", "calamity"];
 
+    /// <summary>Bots group up against the tiers in assumed.party, at the Numbers tab's time-to-kill party size for that tier.</summary>
+    private int PartyFor(CreatureDef def) =>
+        _cfg.Assumed.Party.GroupUpTiers.Contains(def.Tier) ? Math.Max(1, _cfg.Spec.Combat.TtkPartySize.GetValueOrDefault(def.Tier, 1)) : 1;
+
     private double Hunt(BotAgent bot, Stats st, RegionDef region)
     {
         bot.LastAction = "hunt";
@@ -450,16 +454,17 @@ public sealed class Simulator(ContentSet content, int days)
         var candidates = _c.Creatures.Values.Where(c => c.Regions.Contains(region.Id)).ToList();
 
         // Judge each option; keep the ones the bot is willing to take.
-        var weighted = new List<(CreatureDef Def, int Pack, double Weight)>();
+        var weighted = new List<(CreatureDef Def, int Pack, int Party, double Weight)>();
         foreach (var def in candidates)
         {
             var pack = def.Behavior == "swarm" ? rng.Next(asm.Combat.PackSizeBySwarm[0], asm.Combat.PackSizeBySwarm[1] + 1) : 1;
-            var predicted = Combat.PredictHpFraction(_c, l, def, level, pack, def.Behavior == "ambusher");
+            var party = PartyFor(def);
+            var predicted = Combat.PredictHpFraction(_c, l, def, level, pack, def.Behavior == "ambusher", party);
             if (predicted < P.MinHpFractionAfterFight) continue;
             l.ContextsSeen.TryGetValue(Formulas.Context("defeat", def.Id, region.Id), out var seen);
             var novelty = Math.Pow(1.0 / (1 + seen), P.VarietyPreference);
             var tier = Math.Pow(1 + Array.IndexOf(TierOrder, def.Tier), P.TierPreference * 2);
-            weighted.Add((def, pack, Math.Max(1e-6, novelty * tier)));
+            weighted.Add((def, pack, party, Math.Max(1e-6, novelty * tier)));
         }
         if (weighted.Count == 0)
         {
@@ -473,11 +478,12 @@ public sealed class Simulator(ContentSet content, int days)
 
         var seek = asm.Pacing.SeekSecondsBetweenEncounters * (LifeEngine.IsActive(l, "scent_tracking") ? asm.SkillEffects.ScentTrackingSeekMultiplier : 1);
         var def2 = chosen.Def; var foeLevel = level; var packSize = chosen.Pack; var ambush = def2.Behavior == "ambusher";
+        if (chosen.Party > 1) seek += asm.Party.FormationSeconds;   // gathering the party takes time
 
         var foes = Enumerable.Range(0, packSize).Select(_ => Combat.MakeFoe(_c, def2, foeLevel)).ToList();
         var opts = new FightOptions
         {
-            Region = region, FleeBelowHp = P.FleeBelowHp, Ambush = ambush, Daytime = IsDaytime(bot),
+            Region = region, FleeBelowHp = P.FleeBelowHp, Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party,
             RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
         };
         var startFrac = l.Hp / st.MaxHp;

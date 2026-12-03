@@ -39,6 +39,7 @@ public sealed class SpecConfig
     public PowerBudgetsConfig PowerBudgets { get; set; } = new();
     public SoulConfig Soul { get; set; } = new();
     public EnvironmentalDangersConfig EnvironmentalDangers { get; set; } = new();
+    public DefeatConditionConfig DefeatCondition { get; set; } = new();
     public Dictionary<string, double> RarityDrawWeights { get; set; } = new();
 }
 
@@ -192,6 +193,7 @@ public sealed class AssumedConfig
     public XpAssumed Xp { get; set; } = new();
     public PacingAssumed Pacing { get; set; } = new();
     public HazardAssumed Hazard { get; set; } = new();
+    public PartyAssumed Party { get; set; } = new();
     public RevivalAssumed Revival { get; set; } = new();
     public EssenceAssumed Essence { get; set; } = new();
     public BotsAssumed Bots { get; set; } = new();
@@ -273,6 +275,11 @@ public sealed class PacingAssumed
 }
 
 public sealed class HazardAssumed { public string[] OutdoorActions { get; set; } = []; public double PreparedChance { get; set; } }
+
+/// <summary>Numbers tab, 'Defeat' in conditions.</summary>
+public sealed class DefeatConditionConfig { public int MaxPartySize { get; set; } = 3; public double MinDamageShare { get; set; } = 0.2; }
+
+public sealed class PartyAssumed { public string[] GroupUpTiers { get; set; } = []; public double AllyDamageRatio { get; set; } = 0.8; public double FormationSeconds { get; set; } }
 
 /// <summary>Numbers tab, Environmental dangers. Index 0-4 is region danger tier 1-5.</summary>
 public sealed class EnvironmentalDangersConfig
