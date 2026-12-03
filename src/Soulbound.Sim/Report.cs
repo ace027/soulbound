@@ -53,29 +53,52 @@ public static class ReportBuilder
         L();
 
         // ---- time to each stage
-        L("## Time to each stage");
+        L("## Share of all lives that reached each stage by 5, 10, 20 and 40 play hours");
         L();
-        L("Play hours since birth. Spec target is the Numbers tab's playtime column; a row passes when the median is within ±25% of it (needs at least 10 lives that got there).");
+        L("Every life is in the denominator, including lives that never evolved, so a slow or stuck group shows as a low share and not as a hole in the table. Play hours since birth. The Target column is the Numbers tab's playtime for the stage.");
         L();
-        L("| Stage | Target (h) | Lives reaching | p25 | Median | p75 | Median day | Verdict |");
-        L("|---|---|---|---|---|---|---|---|");
-        var stageRows = new List<object>(); var verdicts = new List<string>();
+        var cutoffs = new[] { 5.0, 10.0, 20.0, 40.0 };
+        L($"| Stage | Target (h) | by 5 h | by 10 h | by 20 h | by 40 h | Ever (of {lives.Count}) |");
+        L("|---|---|---|---|---|---|---|");
+        string Share(IEnumerable<LifeRecord> ls, int stage, double h) { var all = ls.ToList(); return all.Count == 0 ? "–" : $"{Num.F(100.0 * all.Count(l => l.StageHours[stage] <= h) / all.Count, "0")}%"; }
+        var shareRows = new List<object>(); var stageRows = new List<object>(); var verdicts = new List<string>();
         foreach (var (stage, label, lo, hi) in StageTargets)
         {
-            var hrs = Num.Sorted(lives.Select(l => l.StageHours[stage]));
-            var days = Num.Sorted(lives.Select(l => l.StageDay[stage] - l.BornDay));
-            var med = Num.Percentile(hrs, 0.5);
-            var verdict = hrs.Length < 10 ? (hrs.Length == 0 ? "NOT REACHED" : "too few lives") : (med >= lo * (1 - Tolerance) && med <= hi * (1 + Tolerance) ? "PASS" : med < lo ? "FAST" : "SLOW");
             var target = lo == hi ? $"~{lo}" : $"{lo}–{hi}";
-            L($"| {label} | {target} | {hrs.Length} | {Num.F(Num.Percentile(hrs, 0.25))} | {Num.F(med)} | {Num.F(Num.Percentile(hrs, 0.75))} | {Num.F(Num.Percentile(days, 0.5))} | {verdict} |");
+            var ever = lives.Count(l => !double.IsNaN(l.StageHours[stage]));
+            L($"| {label} | {target} | {string.Join(" | ", cutoffs.Select(h => Share(lives, stage, h)))} | {ever} ({Num.F(100.0 * ever / Math.Max(1, lives.Count), "0")}%) |");
+            shareRows.Add(new { stage = label, target, n = lives.Count, ever, share = cutoffs.Select(h => (double)lives.Count(l => l.StageHours[stage] <= h) / Math.Max(1, lives.Count)).ToArray() });
+            var hrs = Num.Sorted(lives.Select(l => l.StageHours[stage])); var med = Num.Percentile(hrs, 0.5);
+            var verdict = hrs.Length < 10 ? (hrs.Length == 0 ? "NOT REACHED" : "too few lives") : (med >= lo * (1 - Tolerance) && med <= hi * (1 + Tolerance) ? "PASS" : med < lo ? "FAST" : "SLOW");
             verdicts.Add(verdict);
             stageRows.Add(new { stage = label, target, n = hrs.Length, p25 = Num.Percentile(hrs, 0.25), median = med, p75 = Num.Percentile(hrs, 0.75), verdict });
         }
+        json["stageShares"] = new { cutoffsHours = cutoffs, denominator = lives.Count, rows = shareRows };
         json["timeToStage"] = stageRows;
         L();
-        L("The spec's targets describe a dedicated player, so the Fighter row below is the closest comparison; Explorers and Casuals spend less of each hour fighting (or less of each day playing).");
+        L($"Lives that ended before each cutoff: {string.Join(", ", cutoffs.Select(h => $"{lives.Count(l => l.PlayHours < h)} of {lives.Count} before {h:0} h"))} (lives that ended, by death or by the turning closing, before that many play hours). Such a life could not have reached a stage after it ended, so a low 40-hour share is partly a short-life effect, not only slow pacing.");
         L();
-        L("By personality (median play hours to reach each stage):");
+        L("The same, by personality. Stage 2 is the first evolution, so it is the cleanest pacing comparison across playstyles. The median is over the lives that got there; the shares have every life in the denominator.");
+        L();
+        L("| Personality | Lives | Stage 2 by 5 h | by 10 h | by 20 h | by 40 h | Ever | Median h to Stage 2 (those who got there) | vs Fighter |");
+        L("|---|---|---|---|---|---|---|---|---|");
+        double Stage2Median(string p) => Num.Percentile(Num.Sorted(lives.Where(l => l.Personality == p).Select(l => l.StageHours[2])), 0.5);
+        var fighterMed = Stage2Median("fighter");
+        var p2Rows = new List<object>();
+        foreach (var p in run.Mix.Keys)
+        {
+            var ls = lives.Where(l => l.Personality == p).ToList();
+            var ever = ls.Count(l => !double.IsNaN(l.StageHours[2])); var med = Stage2Median(p);
+            var within = !double.IsNaN(med) && !double.IsNaN(fighterMed) && med <= 1.5 * fighterMed;
+            var rel = double.IsNaN(med) ? "never" : p == "fighter" ? "–" : $"{Num.F(med / fighterMed, "0.0")}× ({(within ? "within 50%" : "outside 50%")})";
+            L($"| {p} | {ls.Count} | {string.Join(" | ", cutoffs.Select(h => Share(ls, 2, h)))} | {ever} ({Num.F(100.0 * ever / Math.Max(1, ls.Count), "0")}%) | {Num.F(med)} | {rel} |");
+            p2Rows.Add(new { personality = p, lives = ls.Count, ever, share = cutoffs.Select(h => ls.Count == 0 ? 0 : (double)ls.Count(l => l.StageHours[2] <= h) / ls.Count).ToArray(), medianHoursToStage2 = med, ratioToFighter = med / fighterMed, withinHalf = within });
+        }
+        json["stage2ByPersonality"] = p2Rows;
+        L();
+        L("\"Within 50%\" means a personality's median time to Stage 2 is at most 1.5 times the Fighter median. A personality that mostly never reaches Stage 2 can still show a fast median among the few that do, so read it with the Ever column.");
+        L();
+        L("Median play hours to reach each later stage, over the lives that got there (selection effect: slow lives drop out):");
         L();
         L("| Personality | Lives | Stage 2 | Stage 3 | Stage 4 | Stage 5 | Stage 6 |");
         L("|---|---|---|---|---|---|---|");
@@ -128,6 +151,19 @@ public static class ReportBuilder
         L();
         foreach (var g in died.GroupBy(l => l.End).OrderByDescending(g => g.Count()).Take(8)) L($"- {g.Key}: {g.Count()}");
         L($"- turning ended while alive: {ended.Count - died.Count}");
+        L();
+        L("Deaths from environmental hazards (outdoor activity, per the Numbers tab), by personality:");
+        L();
+        L("| Personality | Lives | Died to a hazard | Share of lives | Other deaths |");
+        L("|---|---|---|---|---|");
+        var hazardRows = new List<object>();
+        foreach (var p in run.Mix.Keys)
+        {
+            var ls = lives.Where(l => l.Personality == p).ToList(); var hz = ls.Count(l => l.End == "died to hazard"); var other = ls.Count(l => !l.TurningEnded) - hz;
+            L($"| {p} | {ls.Count} | {hz} | {Num.F(100.0 * hz / Math.Max(1, ls.Count))}% | {other} |");
+            hazardRows.Add(new { personality = p, lives = ls.Count, hazardDeaths = hz, otherDeaths = other });
+        }
+        json["hazardDeaths"] = hazardRows;
         L();
 
         // ---- per race
@@ -249,7 +285,7 @@ public static class ReportBuilder
         L("|---|---|---|---|");
         var apexRow = verdicts[^1];
         L($"| Pacing — apex | ~70 h of play | {(apexRow == "NOT REACHED" ? "no bot reached the apex" : apexRow)} | {(apexRow == "PASS" ? "PASS" : "FAIL")} |");
-        L($"| Pacing — early stages | stages 2–6 within ±25% of the table | see table above | {(verdicts.Take(5).All(v => v == "PASS") ? "PASS" : "FAIL")} |");
+        L($"| Pacing — early stages | stage medians within ±25% of the Numbers tab (over lives that got there) | see tables above | {(verdicts.Take(5).All(v => v == "PASS") ? "PASS" : "FAIL")} |");
         L($"| Pacing — where lives end | most between stages 3 and 5 | {Num.F(share35)}% | {(share35 >= 50 ? "PASS" : "FAIL")} |");
         L($"| Races (PvE) | none >25% behind average | {(parityFail ? "at least one race behind" : "all within 25%")} | {(parityFail ? "FAIL" : "PASS")} |");
         L($"| Skills per life | 10–20 | median {Num.F(Num.Percentile(totalSkills, 0.5))} | {(Num.Percentile(totalSkills, 0.5) is >= 10 and <= 20 ? "PASS" : "FAIL")} |");
