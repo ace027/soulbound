@@ -308,6 +308,10 @@ public sealed class PersonalityConfig
     public double TierPreference { get; set; }
     public double TendWeight { get; init; }
     public double BrewWeight { get; init; }
+    public double GatherWeight { get; init; }
+    public double TameWeight { get; init; }
+    public double PerformWeight { get; init; }
+    public double ScoutWeight { get; init; }
     public double HealWeight { get; set; }
     public double PersuadeWeight { get; set; }
     public double TradeWeight { get; set; }
@@ -335,4 +339,6 @@ public sealed class BotsAssumed
     public int NpcsPerRegion { get; set; } = 6;
     public int RecipesPerRegion { get; set; } = 5;
     public int SneakTargetsPerRegion { get; set; } = 3;
+    public int PlotsPerRegion { get; set; } = 5;
+    public int ResourcesPerRegion { get; set; } = 4;
 }

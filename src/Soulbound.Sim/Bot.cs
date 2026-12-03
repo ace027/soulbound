@@ -106,11 +106,15 @@ public sealed class Simulator(ContentSet content, int days)
         if ((r -= P.TradeWeight) < 0) return Trade(bot);
         if ((r -= P.TendWeight) < 0) return Tend(bot);
         if ((r -= P.BrewWeight) < 0) return Brew(bot);
+        if ((r -= P.GatherWeight) < 0) return Gather(bot);
+        if ((r -= P.TameWeight) < 0) return Tame(bot);
+        if ((r -= P.PerformWeight) < 0) return Perform(bot);
+        if ((r -= P.ScoutWeight) < 0) return Scout(bot);
         if (rng.NextDouble() < P.TravelChance) return Travel(bot);
         return P.NeverHunts ? Do(bot, PeacefulFiller[rng.Next(PeacefulFiller.Length)], st, region, steered: false) : Hunt(bot, st, region);
     }
 
-    private static readonly string[] PeacefulFiller = ["heal", "spare", "persuade", "explore", "meditate", "tend"];
+    private static readonly string[] PeacefulFiller = ["heal", "spare", "persuade", "explore", "meditate", "tend", "gather", "scout", "perform"];
 
     private double Do(BotAgent bot, string action, Stats st, RegionDef region, bool steered) => action switch
     {
@@ -125,6 +129,10 @@ public sealed class Simulator(ContentSet content, int days)
         "trade" => Trade(bot),
         "tend" => Tend(bot),
         "brew" => Brew(bot),
+        "gather" => Gather(bot),
+        "tame" => Tame(bot),
+        "perform" => Perform(bot),
+        "scout" => Scout(bot),
         _ => throw new InvalidOperationException($"unknown bot action '{action}'"),
     };
 
@@ -192,12 +200,12 @@ public sealed class Simulator(ContentSet content, int days)
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
 
-    /// <summary>Heal someone in the region. The spec has no base weight for healing, so it borrows the spare weight (5).</summary>
+    /// <summary>Heal someone in the region (Numbers tab: base weight 3).</summary>
     private double Heal(BotAgent bot)
     {
         var l = bot.Life; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Heals, bot.Rng.Next(1, 4));
-        Event(bot, TagsOf("heal"), "spare", 1, Formulas.Context("heal", $"npc{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("heal"), "heal", 1, Formulas.Context("heal", $"npc{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
@@ -219,30 +227,74 @@ public sealed class Simulator(ContentSet content, int days)
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
 
-    /// <summary>Sell to a merchant in a town. The spec has no base weight for trading, so it borrows the craft weight (3).</summary>
+    /// <summary>Sell to a merchant in a town (base weight 2).</summary>
     private double Trade(BotAgent bot)
     {
         if (!_c.Regions[bot.Region].HasTown) return Travel(bot);
         var s = _cfg.Spec.Affinity;
-        Event(bot, TagsOf("trade"), "craft", 1, Formulas.Context("trade", $"merchant{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("trade"), "trade", 1, Formulas.Context("trade", $"merchant{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
 
-    /// <summary>Plant and tend growing things (growth). The spec has no base weight for it, so it borrows the craft weight (3).</summary>
+    /// <summary>Plant, tend and harvest growing things (base weight 2).</summary>
     private double Tend(BotAgent bot)
     {
-        Event(bot, TagsOf("tend"), "craft", 1, Formulas.Context("tend", $"plot{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("tend"), "tend", 1, Formulas.Context("tend", $"plot{bot.Rng.Next(_cfg.Assumed.Bots.PlotsPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
 
-    /// <summary>Brew toxins and acids (poison, acid). Borrows the craft weight (3).</summary>
+    /// <summary>Brew toxins and acids (poison, acid); base weight 3.</summary>
     private double Brew(BotAgent bot)
     {
-        Event(bot, TagsOf("brew"), "craft", 1, Formulas.Context("brew", $"recipe{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("brew"), "brew", 1, Formulas.Context("brew", $"recipe{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
+    }
+
+
+    /// <summary>Gather herbs, ore and other resources (base weight 1).</summary>
+    private double Gather(BotAgent bot)
+    {
+        Event(bot, TagsOf("gather"), "gather", 1, Formulas.Context("gather", $"resource{bot.Rng.Next(_cfg.Assumed.Bots.ResourcesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        AfterAction(bot);
+        return _cfg.Assumed.Pacing.CraftSeconds;
+    }
+
+    /// <summary>Tame a beast (base weight 5). Its tier is the creature's; regions with no beast send the bot elsewhere.</summary>
+    private double Tame(BotAgent bot)
+    {
+        var pool = CreaturesIn(bot.Region).Where(c => c.Family == "beast").ToList();
+        if (pool.Count == 0) return Travel(bot);
+        var target = pool[bot.Rng.Next(pool.Count)];
+        Event(bot, TagsOf("tame"), "tame", 1, Formulas.Context("tame", target.Id, bot.Region), _cfg.Spec.Affinity.Outcome.Success, CreatureTier(target));
+        AfterAction(bot);
+        return _cfg.Assumed.Pacing.HelpSeconds;
+    }
+
+    /// <summary>Perform for an audience (base weight 3).</summary>
+    private double Perform(BotAgent bot)
+    {
+        Event(bot, TagsOf("perform"), "perform", 1, Formulas.Context("perform", $"audience{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        AfterAction(bot);
+        return _cfg.Assumed.Pacing.CraftSeconds;
+    }
+
+    private static readonly string[] Weathers = ["clear", "rain", "storm", "fog"];
+
+    /// <summary>Observe a creature family, resource or landmark under conditions not seen before (base weight 2). The conditions are part of the context, so the same subject under night or storm is new.</summary>
+    private double Scout(BotAgent bot)
+    {
+        var rng = bot.Rng; var bots = _cfg.Assumed.Bots;
+        var families = CreaturesIn(bot.Region).Select(c => c.Family).Distinct().OrderBy(f => f).ToList();
+        var kind = rng.Next(3);
+        var subject = kind == 0 && families.Count > 0 ? $"family:{families[rng.Next(families.Count)]}"
+            : kind == 1 ? $"resource{rng.Next(bots.ResourcesPerRegion)}" : $"landmark{rng.Next(_cfg.Assumed.World.DiscoverySitesPerRegion)}";
+        var conditions = $"{(IsDaytime(bot) ? "day" : "night")}-{Weathers[rng.Next(Weathers.Length)]}";
+        Event(bot, TagsOf("scout"), "scout", 1, Formulas.Context("scout", subject, $"{bot.Region}:{conditions}"), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        AfterAction(bot);
+        return _cfg.Assumed.Pacing.ExploreSecondsPerDiscovery;
     }
 
     private double Travel(BotAgent bot)

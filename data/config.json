@@ -72,7 +72,15 @@
         "kill": 5,
         "spare": 5,
         "persuade": 5,
-        "discovery": 10
+        "discovery": 10,
+        "heal": 3,
+        "tend": 2,
+        "brew": 3,
+        "trade": 2,
+        "gather": 1,
+        "tame": 5,
+        "perform": 3,
+        "scout": 2
       },
       "risk": {
         "lowHpThreshold": 0.25,
@@ -454,10 +462,18 @@
             "craft": 0.1,
             "trade": 0.1,
             "tend": 0.2,
-            "brew": 0.1
+            "brew": 0.1,
+            "gather": 0.1,
+            "tame": 0.4,
+            "perform": 0.1,
+            "scout": 0.2
           },
           "tendWeight": 0,
-          "brewWeight": 0
+          "brewWeight": 0,
+          "gatherWeight": 0,
+          "tameWeight": 0.02,
+          "performWeight": 0,
+          "scoutWeight": 0
         },
         "explorer": {
           "targetLevelOffset": 0,
@@ -488,10 +504,18 @@
             "craft": 0.2,
             "trade": 0.2,
             "tend": 0.2,
-            "brew": 0.1
+            "brew": 0.1,
+            "gather": 0.3,
+            "tame": 0.3,
+            "perform": 0.2,
+            "scout": 1.0
           },
           "tendWeight": 0,
-          "brewWeight": 0
+          "brewWeight": 0,
+          "gatherWeight": 0.04,
+          "tameWeight": 0.02,
+          "performWeight": 0,
+          "scoutWeight": 0.15
         },
         "casual": {
           "targetLevelOffset": -2,
@@ -522,10 +546,18 @@
             "craft": 0.5,
             "trade": 0.5,
             "tend": 0.2,
-            "brew": 0.1
+            "brew": 0.1,
+            "gather": 0.4,
+            "tame": 0.4,
+            "perform": 0.4,
+            "scout": 0.5
           },
           "tendWeight": 0.01,
-          "brewWeight": 0.01
+          "brewWeight": 0.01,
+          "gatherWeight": 0.03,
+          "tameWeight": 0.02,
+          "performWeight": 0.03,
+          "scoutWeight": 0.04
         },
         "crafter": {
           "targetLevelOffset": -1,
@@ -556,26 +588,34 @@
             "craft": 1.0,
             "trade": 1.0,
             "tend": 0.8,
-            "brew": 0.8
+            "brew": 0.8,
+            "gather": 0.9,
+            "tame": 0.2,
+            "perform": 0.4,
+            "scout": 0.3
           },
           "tendWeight": 0.08,
-          "brewWeight": 0.08
+          "brewWeight": 0.08,
+          "gatherWeight": 0.08,
+          "tameWeight": 0,
+          "performWeight": 0.03,
+          "scoutWeight": 0
         },
         "peaceful": {
           "targetLevelOffset": 0,
           "minHpFractionAfterFight": 0.5,
           "fleeBelowHp": 0.3,
-          "exploreWeight": 0.15,
-          "meditateWeight": 0.1,
-          "spareChance": 0.2,
+          "exploreWeight": 0.08,
+          "meditateWeight": 0.08,
+          "spareChance": 0.1,
           "restBelowHp": 0.6,
           "travelChance": 0.04,
-          "craftWeight": 0.1,
+          "craftWeight": 0.04,
           "varietyPreference": 0.8,
           "hazardFleeChance": 0.8,
           "tierPreference": 0.0,
-          "healWeight": 0.2,
-          "persuadeWeight": 0.08,
+          "healWeight": 0.1,
+          "persuadeWeight": 0.06,
           "tradeWeight": 0.05,
           "neverHunts": true,
           "steeringStrength": 0.6,
@@ -590,10 +630,18 @@
             "craft": 0.4,
             "trade": 0.4,
             "tend": 0.8,
-            "brew": 0.0
+            "brew": 0.0,
+            "gather": 0.6,
+            "tame": 0.8,
+            "perform": 0.8,
+            "scout": 0.6
           },
           "tendWeight": 0.1,
-          "brewWeight": 0
+          "brewWeight": 0,
+          "gatherWeight": 0.08,
+          "tameWeight": 0.05,
+          "performWeight": 0.07,
+          "scoutWeight": 0.1
         }
       },
       "rangedOpenerChance": 0.4,
@@ -635,6 +683,20 @@
         "brew": [
           "poison",
           "acid"
+        ],
+        "gather": [
+          "crafting"
+        ],
+        "tame": [
+          "taming"
+        ],
+        "perform": [
+          "performance",
+          "sound"
+        ],
+        "scout": [
+          "exploration",
+          "sense"
         ]
       },
       "counterActions": {
@@ -660,7 +722,9 @@
       },
       "npcsPerRegion": 6,
       "recipesPerRegion": 5,
-      "sneakTargetsPerRegion": 3
+      "sneakTargetsPerRegion": 3,
+      "plotsPerRegion": 5,
+      "resourcesPerRegion": 4
     },
     "evolution": {
       "choiceByPersonality": true
@@ -702,7 +766,8 @@
       "Run 6: every affinity event now grants XP = weight x 10 x tier multiplier (x1,2,4,8,16). The x10 (xp.affinityEventXpFactor) is ASSUMED, a starting guess per the spec, not tuned; pacing is reported as measured. Event XP is ADDED to creature kill XP (reading of 'Enemy experience grows with tier and life level'). Tier: creature tier for kills/flee/spare; region danger tier for everything else (craft has no recipes yet, so craftTierProxy = regionDangerTier).",
       "Run 6: novelty context is now action:target:region (was bucketed by level band, pack size and hp). Non-creature targets are placeholders: npc0-5 and recipe0-4 per region, discovery sites, patrols.",
       "Run 6: added Crafter and Peaceful personalities (spec shares 15 and 10 of 80, renormalised), new persuade and trade actions (trade borrows the craft base weight 3, heal borrows spare 5: the spec has no base for either), goal-steering bots (target branch picked at birth, weighted by personality) and top-up bots so every race has at least 30 lives. Peaceful bots never hunt, so they cannot die (hazards only fire inside hunts).",
-      "Run 6 tag mapping (designer approved): new tags healing, growth, decay, acid (own tag, not poison), charm, cold, grapple, performance, sound. Heal now emits healing only (was mercy+life). New bot actions: tend (growth; craft base 3, assumed) and brew (poison+acid; craft base 3, assumed). Mycelium undead kills emit decay. Rules: sporeling [healing,growth], rotweaver [absorb,decay], acid_slime [poison,acid]."
+      "Run 6 tag mapping (designer approved): new tags healing, growth, decay, acid (own tag, not poison), charm, cold, grapple, performance, sound. Heal now emits healing only (was mercy+life). New bot actions: tend (growth; craft base 3, assumed) and brew (poison+acid; craft base 3, assumed). Mycelium undead kills emit decay. Rules: sporeling [healing,growth], rotweaver [absorb,decay], acid_slime [poison,acid].",
+      "Run 7 (item 1, Numbers tab peaceful weights): heal 3, tend 2, brew 3, trade 2, gather 1, tame 5, perform 3, scout 2 are now spec bases (spec.affinity.base); the borrowed spare/craft weights are gone. New bot actions gather/tame/perform/scout are ASSUMED: emitted tags (gather crafting; tame taming; perform performance+sound; scout exploration+sense), per-personality weights and branchAffinity, and 4 resources and 5 plots per region. Scout's context includes day/night and weather. The Peaceful mix was rebalanced (explore .15->.08, meditate .1->.08, spare .2->.1, heal .2->.1, persuade .08->.06, craft .1->.04) so the new actions fit in a mix that already summed to 0.98."
     ]
   }
 }
