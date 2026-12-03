@@ -13,7 +13,26 @@ public class DataTests
         Assert.Equal(["human", "mycelium", "slime"], Content.Races.Keys.OrderBy(k => k));
         Assert.InRange(Content.Skills.Count, 18, 24);                                  // "about 20 skills"
         Assert.Equal(5, Content.Creatures.Values.Select(c => c.Family).Distinct().Count());
-        Assert.Equal(6, Content.Regions.Count);
+        Assert.Equal(40, Content.Regions.Count);                                       // Simulation tab: grow the starter map toward 40 regions
+    }
+
+    [Fact]
+    public void TheGrownMapIsOneConnectedWorldWithAModerateDangerMix()
+    {
+        var seen = new HashSet<string> { "sunfields" }; var todo = new Queue<string>(seen);
+        while (todo.Count > 0) foreach (var n in Content.Regions[todo.Dequeue()].Neighbors) if (seen.Add(n)) todo.Enqueue(n);
+        Assert.Equal(Content.Regions.Count, seen.Count);
+        var byTier = Content.Regions.Values.GroupBy(r => r.DangerTier).ToDictionary(g => g.Key, g => g.Count());
+        Assert.True(byTier[1] >= 6 && byTier[4] <= 8, "too few safe regions or too many deadly ones");
+        Assert.All(Content.Regions.Values.Where(r => r.Sanctuary), r => Assert.True(r.DangerTier <= 2));
+        Assert.True(Content.Regions.Values.Count(r => r.HasTown) >= 6);
+    }
+
+    [Fact]
+    public void ALightningCreatureMakesStaticPalmEarnable()
+    {
+        Assert.Contains(Content.Creatures.Values, c => c.Tags.Contains("lightning"));
+        Assert.Contains(Content.Skills["static_palm"].Unlock!, u => u.Affinity == "lightning");
     }
 
     [Fact]
@@ -132,10 +151,10 @@ public class DataTests
     }
 
     [Fact]
-    public void StaticPalmIsFlaggedAsUnreachableUntilAStormCreatureExists()
+    public void StaticPalmIsNoLongerFlaggedUnreachableNowThatStormCreaturesExist()
     {
         var w = ContentValidator.Run(Content).Warnings;
-        Assert.Contains(w, x => x.Contains("static_palm") && x.Contains("lightning"));
+        Assert.DoesNotContain(w, x => x.Contains("static_palm") && x.Contains("lightning"));
     }
 
     [Fact]
