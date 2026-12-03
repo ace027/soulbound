@@ -334,6 +334,8 @@ public sealed class PersonalityConfig
     public bool NeverHunts { get; set; }
     /// <summary>Chance per step that the bot does something its current goal needs instead of its usual mix.</summary>
     public double SteeringStrength { get; set; }
+    /// <summary>Counterfactual knob, 0 in the shipped config: chance that a steered step is spent moving on to somewhere with fresh contexts instead.</summary>
+    public double RoamWhenSteered { get; set; }
     /// <summary>How much this personality likes each kind of action; weighs the choice of target branch.</summary>
     public Dictionary<string, double> BranchAffinity { get; set; } = new();
 }

@@ -110,6 +110,29 @@ public static class ReportBuilder
         }
         L();
 
+        // ---- where the XP comes from
+        L("## Where the XP comes from");
+        L();
+        L("XP per play hour by what the bot was doing, over every life of each personality (the XP is event XP plus creature XP for hunts; the hours are play hours spent on that action, including the wait after a fall). `stale` is the share of affinity events whose context had already been seen at least 3 times (novelty 0.25 or less).");
+        L();
+        var kinds = bots.SelectMany(b => b.SecondsBy.Keys).Distinct().OrderBy(k => k).ToList();
+        L($"| Personality | All actions | {string.Join(" | ", kinds)} | stale |");
+        L($"|---|---|{string.Join("|", kinds.Select(_ => "---"))}|---|");
+        var xpRows = new List<object>();
+        foreach (var p in run.Mix.Keys)
+        {
+            var bs = bots.Where(b => b.Personality == p).ToList();
+            double X(string k) => bs.Sum(b => b.XpBy.GetValueOrDefault(k)); double H(string k) => bs.Sum(b => b.SecondsBy.GetValueOrDefault(k)) / 3600.0;
+            var totalX = kinds.Sum(X); var totalH = kinds.Sum(H);
+            var ev = bs.Sum(b => b.EventsBy.Values.Sum()); var stale = bs.Sum(b => b.StaleBy.Values.Sum());
+            L($"| {p} | {Num.F(totalX / Math.Max(1e-9, totalH), "0")} | {string.Join(" | ", kinds.Select(k => H(k) < 0.05 ? "–" : $"{Num.F(X(k) / H(k), "0")} ({Num.F(100 * H(k) / Math.Max(1e-9, totalH), "0")}%)"))} | {Num.F(100.0 * stale / Math.Max(1, ev), "0")}% |");
+            xpRows.Add(new { personality = p, xpPerHour = totalX / Math.Max(1e-9, totalH), byAction = kinds.ToDictionary(k => k, k => new { xp = X(k), hours = H(k) }), events = ev, staleEvents = stale });
+        }
+        json["xpByAction"] = xpRows;
+        L();
+        L("Each cell is XP per hour of that action, with the share of the personality's play time in brackets.");
+        L();
+
         // ---- how far lives get
         L("## How far lives get");
         L();
@@ -303,7 +326,7 @@ public static class ReportBuilder
         };
         json["lives"] = lives.Select(l => new
         {
-            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.StageHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.TurningEnded, l.Revived, l.DeathImprint,
+            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.StageHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.TurningEnded, l.Revived, l.DeathImprint, l.TopForm, l.TargetBranch,
         }).ToList();
         return (sb.ToString(), json);
     }

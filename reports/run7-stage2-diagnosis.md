@@ -1,0 +1,29 @@
+# Run 7: why Explorer and Peaceful bots miss the Stage 2 target
+
+Question: are Explorer and Peaceful bots within 50% of the Fighters' time to Stage 2 (median at most 1.5x Fighter)?
+**No.** Fighter median 3.4 h; Explorer 17.4 h (5.2x, and only 2 of 20 lives got there); Peaceful 42.7 h (12.7x, 2 of 12).
+
+Nothing was changed to fix this. The x10 XP factor is untouched. These are counterfactual runs of the same seed (42), each changing only the bot settings named, with the shipped config unchanged. `bots.personalities.*.roamWhenSteered` is a new knob that defaults to 0.
+
+| Run | Explorer reached Stage 2 | Explorer median h | Peaceful reached Stage 2 | Peaceful median h |
+|---|---|---|---|---|
+| Shipped (steering 0.6, no roaming) | 2 of 20 | 17.4 | 2 of 12 | 42.7 |
+| A: steering 1.0 | 13 of 19 | 13.5 | 0 of 12 | – |
+| B: steering 1.0, 20% of steered steps spent moving on | 19 of 20 | 17.7 | 12 of 12 | 7.6 |
+| C: steering 0.6, 20% roaming | 2 of 19 | 2.5 | 10 of 12 | 67.3 |
+| D: steering 1.0, 50% roaming | 19 of 19 | 42.0 | 12 of 12 | 42.2 |
+
+Fighters are identical in every run (43 of 46, 3.4 h).
+
+## What the runs show
+
+1. **It is not XP volume for the shipped bots.** The lives that never evolved had plenty of levels: Explorer median level 46 after 227 play hours, Peaceful 24 after 159 h (the Stage 2 gate is level 10). They missed the form *condition*.
+2. **Bots, first cause.** All of those lives are Human. Human Stage 2 forms read top affinity: Enlightened (mercy or meditation), Hero (combat + a town defended), Noble (social or trade). Every non-reaching life had **exploration** as its top Form affinity (Explorer: 18 of 18, Peaceful: 10 of 10; e.g. `exploration 5185, combat 3715, melee 3508`). Fresh discoveries, region arrivals and scouting keep paying 10 and 2 weight with full novelty across a 40-region map, while every goal action saturates. Steering harder (A, B) makes the goal tag win: Peaceful goes from 17% to 100% reaching Stage 2.
+3. **Bots, second cause: staying put starves XP.** In A the Peaceful bots had the right top affinity but sat at level 5 to 7 after 90 to 227 hours, because a steered bot repeated the same few contexts in one region (spare, persuade, meditate: novelty fell to 0.25 or less). Moving on to new regions (B) fixed it. Too much moving (D) costs time.
+4. **Rules, remaining gap.** Even with the best bot behaviour (B), Peaceful is 2.2x and Explorer 5.2x the Fighter time. Per play hour, combat earns far more XP than any peaceful action: Fighters about 31,000 XP/h while hunting (about 16,000 averaged over everything they do), against about 500 to 3,100 XP/h for peaceful actions (Peaceful averages 877 XP/h in B). Enemy XP was set once from the 3-4 h Stage 2 target, while event XP is `weight x 10 x tier`, with the 10 an assumed starting guess. The gap between the two is the x10 factor's job to close, and it was not touched.
+5. **Rules: the Human tree has no exploration branch.** Only Mycelium's Rootnet reads exploration. A Human whose play is mostly exploration has no Stage 2 form that fits, whatever the bots do. That is a spec question, not a bot one.
+
+## Side effects of the larger map worth knowing
+
+Ember Touch, Frost Grip, Shadow Meld and Light Flare fell from 6 to 8 lives each (run 2) to 0 or 1 now. They need concentrated hunting of one aspect creature, which bots did by accident in a 6-region map. Adding ember sprites, tide elementals and shadow panthers to regions near the start barely moved it (1 life each), so the cause is not just distance. Bots do not seek an aspect on purpose. Not fixed here.
+Fighter Stage 4 moved from about 12 h to 47 h after the map grew: elite duels (10 solo Elite/Champion wins) are spread over many more regions.

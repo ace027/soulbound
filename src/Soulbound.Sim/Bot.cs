@@ -6,7 +6,7 @@ public sealed record LifeRecord(
     int BotId, string Personality, string Schedule, int LifeIndex, string RaceId, string FinalForm, int MaxStage, int LifeLevel,
     double PlayHours, double[] StageHours, double[] StageDay, double BornDay, double EndDay, int CatalogSkills, int RaceSkills,
     double Essence, int Imprints, string End, bool TurningEnded, int Revived, int MaxMastery, List<string> Skills, List<string> Purchases, string? DeathImprint,
-    string? TargetBranch, bool TopUp);
+    string? TargetBranch, bool TopUp, string TopForm);
 
 public sealed class BotAgent
 {
@@ -35,6 +35,11 @@ public sealed class BotAgent
     /// <summary>The kind of action the last step ended up doing (a fallback overrides it), for the outdoor hazard roll.</summary>
     public string? LastAction { get; set; }
     public int HazardHits { get; set; }
+    /// <summary>Diagnostics by action kind, over the whole run: XP earned, play-seconds spent, affinity events, and how many of those events hit a context already seen at least 3 times (novelty 0.25 or less).</summary>
+    public Dictionary<string, double> XpBy { get; } = [];
+    public Dictionary<string, double> SecondsBy { get; } = [];
+    public Dictionary<string, int> EventsBy { get; } = [];
+    public Dictionary<string, int> StaleBy { get; } = [];
 }
 
 /// <summary>Plays one bot through a turning. Bots choose actions; the Rules library decides what happens.</summary>
@@ -83,7 +88,8 @@ public sealed class Simulator(ContentSet content, int days)
         var earned = l.EarnedThisLife.Distinct().ToList();   // earned this life: echoes do not count, an evolved skill counts both steps
         bot.Lives.Add(new LifeRecord(bot.Id, bot.Personality, bot.Schedule, bot.Lives.Count + 1, l.Race.Id, l.FormId, l.Stage, l.LifeLevel,
             l.PlayMinutes / 60, stageHours, stageDay, l.BornClockMinutes / 1440, bot.Clock / 1440, l.SkillsUnlocked, l.RaceSkills,
-            d.Earned, d.Purchases.Count, end, turningEnded, bot.RevivedThisLife, l.Skills.Values.Select(s => s.Level).DefaultIfEmpty(0).Max(), earned, d.Purchases, d.DeathImprint, bot.TargetBranch, bot.TopUp));
+            d.Earned, d.Purchases.Count, end, turningEnded, bot.RevivedThisLife, l.Skills.Values.Select(s => s.Level).DefaultIfEmpty(0).Max(), earned, d.Purchases, d.DeathImprint, bot.TargetBranch, bot.TopUp,
+            string.Join(",", l.Form.OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Key}:{kv.Value:0}"))));
     }
 
     // ------------------------------------------------------------- one step
@@ -93,7 +99,11 @@ public sealed class Simulator(ContentSet content, int days)
     {
         var before = bot.Life; var start = _c.Regions[bot.Region];
         bot.LastAction = null;
+        var xp0 = before.XpEarned;
         var seconds = StepCore(bot);
+        var kind = bot.LastAction ?? "other";
+        bot.XpBy[kind] = bot.XpBy.GetValueOrDefault(kind) + before.XpEarned - xp0;
+        bot.SecondsBy[kind] = bot.SecondsBy.GetValueOrDefault(kind) + seconds;
         if (!ReferenceEquals(before, bot.Life)) return seconds;   // the life already ended in the action
         if (bot.LastAction is { } a && _cfg.Assumed.Hazard.OutdoorActions.Contains(a) && !start.Sanctuary) seconds += OutdoorHazard(bot, start, seconds);
         return seconds;
@@ -120,7 +130,10 @@ public sealed class Simulator(ContentSet content, int days)
         if (l.Race.Id == "mycelium" && region.Sunlit && IsDaytime(bot)) return Travel(bot);   // open sun drains Manifestation
         // A bot with a goal does what that goal needs some of the time, and otherwise plays its usual mix.
         if (bot.GoalActions.Count > 0 && rng.NextDouble() < P.SteeringStrength)
+        {
+            if (P.RoamWhenSteered > 0 && rng.NextDouble() < P.RoamWhenSteered) return Travel(bot);
             return Do(bot, bot.GoalActions[rng.Next(bot.GoalActions.Count)], st, region, steered: true);
+        }
         var r = rng.NextDouble();
         if ((r -= P.ExploreWeight) < 0) return Explore(bot, steered: false);
         if ((r -= P.MeditateWeight) < 0) return Meditate(bot);
@@ -175,6 +188,9 @@ public sealed class Simulator(ContentSet content, int days)
     /// <summary>Log an affinity event and level on the XP it grants (Numbers tab: XP from every playstyle).</summary>
     private void Event(BotAgent bot, string[] tags, string baseKey, double risk, string context, double outcome, int tier)
     {
+        var kind = bot.LastAction ?? "other";
+        bot.EventsBy[kind] = bot.EventsBy.GetValueOrDefault(kind) + 1;
+        if (bot.Life.ContextsSeen.GetValueOrDefault(context) >= 3) bot.StaleBy[kind] = bot.StaleBy.GetValueOrDefault(kind) + 1;
         var ev = LifeEngine.AddEvent(bot.Life, tags, _cfg.Spec.Affinity.Base[baseKey], risk, context, outcome, tier);
         LifeEngine.GainXp(bot.Life, ev.Xp);
     }
