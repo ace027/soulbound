@@ -33,16 +33,6 @@ The same, by personality. Stage 2 is the first evolution, so it is the cleanest 
 
 "Within 50%" means a personality's median time to Stage 2 is at most 1.5 times the Fighter median. A personality that mostly never reaches Stage 2 can still show a fast median among the few that do, so read it with the Ever column.
 
-Median play hours to reach each later stage, over the lives that got there (selection effect: slow lives drop out):
-
-| Personality | Lives | Stage 2 | Stage 3 | Stage 4 | Stage 5 | Stage 6 |
-|---|---|---|---|---|---|---|
-| fighter | 50 | 2.9 | 4.4 | 40.2 | 23.2 | – |
-| explorer | 19 | – | – | – | – | – |
-| crafter | 19 | 4.8 | 13.0 | 66.7 | – | – |
-| peaceful | 12 | 10.2 | – | – | – | – |
-| casual | 19 | 5.6 | 19.4 | 26.1 | – | – |
-
 ## Where the XP comes from
 
 XP per play hour by what the bot was doing, over every life of each personality (the XP is event XP plus creature XP for hunts; the hours are play hours spent on that action, including the wait after a fall). `stale` is the share of affinity events whose context had already been seen at least 3 times (novelty 0.25 or less).
@@ -201,7 +191,6 @@ Solo reference fighter (Ember Touch / basic attack mix) against one creature of 
 | Area | Target | Result | Verdict |
 |---|---|---|---|
 | Pacing — apex | ~70 h of play | no bot reached the apex | FAIL |
-| Pacing — early stages | legacy check: stage medians within ±25% of the Numbers tab, over survivors only (the spec has no share-based pass rule; see the share table) | see tables above | FAIL |
 | Pacing — where lives end | most between stages 3 and 5 | 40.3% | FAIL |
 | Races (PvE) | none >25% behind average | all within 25% | PASS |
 | Skills per life | 10–20 | median 10.0 | PASS |

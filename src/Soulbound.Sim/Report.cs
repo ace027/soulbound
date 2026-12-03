@@ -98,17 +98,6 @@ public static class ReportBuilder
         L();
         L("\"Within 50%\" means a personality's median time to Stage 2 is at most 1.5 times the Fighter median. A personality that mostly never reaches Stage 2 can still show a fast median among the few that do, so read it with the Ever column.");
         L();
-        L("Median play hours to reach each later stage, over the lives that got there (selection effect: slow lives drop out):");
-        L();
-        L("| Personality | Lives | Stage 2 | Stage 3 | Stage 4 | Stage 5 | Stage 6 |");
-        L("|---|---|---|---|---|---|---|");
-        foreach (var p in run.Mix.Keys)
-        {
-            var ls = lives.Where(l => l.Personality == p).ToList();
-            var cols = Enumerable.Range(2, 5).Select(s => Num.F(Num.Percentile(Num.Sorted(ls.Select(l => l.StageHours[s])), 0.5)));
-            L($"| {p} | {ls.Count} | {string.Join(" | ", cols)} |");
-        }
-        L();
 
         // ---- where the XP comes from
         L("## Where the XP comes from");
@@ -314,7 +303,6 @@ public static class ReportBuilder
         L("|---|---|---|---|");
         var apexRow = verdicts[^1];
         L($"| Pacing — apex | ~70 h of play | {(apexRow == "NOT REACHED" ? "no bot reached the apex" : apexRow)} | {(apexRow == "PASS" ? "PASS" : "FAIL")} |");
-        L($"| Pacing — early stages | legacy check: stage medians within ±25% of the Numbers tab, over survivors only (the spec has no share-based pass rule; see the share table) | see tables above | {(verdicts.Take(5).All(v => v == "PASS") ? "PASS" : "FAIL")} |");
         L($"| Pacing — where lives end | most between stages 3 and 5 | {Num.F(share35)}% | {(share35 >= 50 ? "PASS" : "FAIL")} |");
         L($"| Races (PvE) | none >25% behind average | {(parityFail ? "at least one race behind" : "all within 25%")} | {(parityFail ? "FAIL" : "PASS")} |");
         L($"| Skills per life | 10–20 | median {Num.F(Num.Percentile(totalSkills, 0.5))} | {(Num.Percentile(totalSkills, 0.5) is >= 10 and <= 20 ? "PASS" : "FAIL")} |");

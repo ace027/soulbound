@@ -1,3 +1,5 @@
+> Note: tables A–D below were run before the content counts were tripled. The addendum at the end and `phase1-baseline.md` reflect the shipped config.
+
 # Run 7: why Explorer and Peaceful bots miss the Stage 2 target
 
 Question: are Explorer and Peaceful bots within 50% of the Fighters' time to Stage 2 (median at most 1.5x Fighter)?
@@ -42,3 +44,7 @@ Fighter Stage 4 moved from about 12 h to 47 h after the map grew: elite duels (1
 Content scarcity was a real cause for Peaceful and Crafter, so the ×3 counts are now the shipped values (npcs 18, recipes 15, plots 15, resources 12, sneak targets 9, discovery sites 18). It did not fix Explorers: they still reach Stage 2 in 0 of 19 lives, so their problem is the rules/bot interaction described above (the exploration tally outruns the goal tag), not content. Peaceful is still 3.5× the Fighter median.
 
 **Party model.** With `maxFightSeconds` 120, party fights time out or flee and none are won, so the Defeat rule rarely fires. With a 600 s cap (counterfactual F), 8 of 15 party fights were won and all 8 met the rule. Counter note: in the final shipped run the bots took 0 party fights, so the Defeat rule has no measured effect on pacing here. Hypotheses, not verified: the Fighter Stage 4 slowdown comes from map spread; the drop in elemental skills comes from nearby elemental creatures being too rare.
+
+**x6 check (counterfactual H).** Counts doubled again: Peaceful reach stayed 6/12 (median 8.6 h), Explorer stayed 0/19, stale share fell only to 45% (Peaceful) and 49% (Explorer). Reach plateaus, so more content does not move Stage 2 reach; x3 stays.
+
+**Evolution condition, not XP volume.** Explorers earn more XP per hour than Crafters (about 2,200 vs 1,300) but 0% reach Stage 2 versus 100% of Crafters. That points at the evolution condition (the top Form tag is not the goal tag). The Human tree has no exploration branch; that is a spec question for the owner, not a code fix.

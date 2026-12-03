@@ -82,11 +82,11 @@ The first run killed every bot in about four play hours, and later runs stalled 
 
 ## Baseline result (seed 42)
 
-See `reports/phase1-baseline.md` (and `.json`) for the full tables, and `reports/run7-stage2-diagnosis.md` for the Explorer/Peaceful investigation. 100 bots, 90 days, 116 lives: 16 ended in a death (all environmental hazards) and 100 were still alive when the turning closed.
+See `reports/phase1-baseline.md` (and `.json`) for the full tables, and `reports/run7-stage2-diagnosis.md` for the Explorer/Peaceful investigation. 100 bots, 90 days, 119 lives: 19 ended in a death (all environmental hazards, all Fighters) and 100 were still alive when the turning closed.
 
-- **Pacing.** Measured, not tuned (the x10 event XP is assumed). The report now gives the share of all lives that reached each stage by 5, 10, 20 and 40 play hours. Stage 2: 37% / 55% / 67% / 69%. Stage 3: 17% / 29% / 39% / 44%. Stage 4: 1% / 3% / 7% / 12%. Stage 5: 0% / 1% / 5% / 9%. Nobody reaches Stage 6 or the apex.
-- **Explorer and Peaceful vs Fighter (Stage 2).** Not within 50%: Fighter median 3.4 h, Explorer 17.4 h (2 of 20 got there), Peaceful 42.7 h (2 of 12). Bots and rules both contribute; see the diagnosis file.
-- **Where lives end.** 47.4% of lives end between Stages 3 and 5.
-- **Hazards.** 16 deaths, 15 of them Fighters (hunting is outdoors and takes the most outdoor time).
-- **Skills.** Median 10 per life. Static Palm is earned by 9 lives (7.8%).
+- **Pacing.** Measured, not tuned (the x10 event XP is assumed). Share of all lives reaching Stage 2 by 5 / 10 / 20 / 40 play hours: 49% / 60% / 71% / 71%. Stage 3: 17% / 25% / 32% / 35%. Stage 4: 2% / 4% / 11% / 14%. Stage 5: 0% / 2% / 8% / 11%. Nobody reaches Stage 6 or the apex.
+- **Explorer and Peaceful vs Fighter (Stage 2).** None are within 50%. Reach: Fighter 47 of 50 (median 2.9 h), Crafter 19 of 19 (4.8 h, 1.6x), Casual 14 of 19 (5.6 h, 1.9x), Peaceful 6 of 12 (10.2 h, 3.5x), Explorer 0 of 19. Content counts were raised x3 (a x6 test changed nothing for reach), so scarcity is not what blocks Stage 2. Cause is split between bots and rules; see the diagnosis file.
+- **Where lives end.** 40.3% of lives end between Stages 3 and 5 (target: most). Fails.
+- **Defeat rule.** Covered by unit tests. In this run no Fighter took a party or Champion fight, so it had no measured effect (a different run had 158 party fights, all timed out or fled at the 120 s cap; the 158 to 0 change is unexplained).
+- **Skills.** Median 10 per life. Static Palm is earned by 6 lives (5.0%).
 - **Misses.** Imprints median 4 against 1-2; race parity is unreadable at this seed (only one main-population Slime life); the apex target is untestable.

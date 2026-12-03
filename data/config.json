@@ -777,6 +777,7 @@
       "unvisitedTravelChance": 0.5
     },
     "_calibrationLog": [
+      "Run 7 (content): npcsPerRegion 6->18, recipesPerRegion 5->15, sneakTargetsPerRegion 3->9, plotsPerRegion 5->15, resourcesPerRegion 4->12, world.discoverySitesPerRegion 6->18. Set under spec item 4 (enough content that explorers and peaceful bots do not run out of new contexts) after a x3 counterfactual cut the stale-context share (Peaceful 77%->55%) and raised Peaceful Stage 2 reach 2/12->6/12. A x6 counterfactual left reach unchanged (Peaceful 6/12, Explorer 0/19), so x3 is kept. Not tuned against a report row.",
       "Run 1 (first sim): every life ended in ~4 play hours; deaths came almost entirely from `hazard`. hazard.perEncounterByRegionDanger [0,.004,.008,.012,.02] -> [0,.0005,.001,.0015,.0025].",
       "Run 2: with hazard off nobody died, but nobody got past stage 3 either: Elite and Champion foes out-damaged any player at equal level, so bots refused them and `duels_won` (Champion/Paragon) never rose. creatureTiers power: common 2.0->1.8, elite 3.5->0.8, champion 7->2.0, calamity 14->4. Elite/Champion HP is fixed by the Numbers tab's time-to-kill targets, so damage is the only free knob.",
       "Run 3: stage 3 stalled because `towns_defended`/`people_protected` (Hero/Vanguard) rarely fired. world.towns.defendChancePerPackFightInTown 0.05->0.2, peopleProtectedPerDefense [1,4]->[2,5].",
