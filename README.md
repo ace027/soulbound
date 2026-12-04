@@ -80,14 +80,26 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 
 The first run killed every bot in about four play hours, and later runs stalled at Stage 3, so a few `assumed` constants were adjusted once each. They are listed with before/after values in `assumed._calibrationLog` in `config.json`. Nothing was tuned to make a row pass beyond that: enemy XP was set once from the Stage 2 target (3–4 h), and enemy HP only so that time-to-kill meets the Numbers tab. Every remaining miss is in the report.
 
-## Baseline result (seed 42)
+## Results come from batches, not single runs
 
-See `reports/phase1-baseline.md` (and `.json`) for the full tables, `reports/playstyle-audit.md` for which playstyles can reach which Stage 2 branch, and `reports/run7-stage2-diagnosis.md` for the Stage 2 investigation. 100 bots, 90 days, 232 lives: 132 ended in a death (99 in combat, 33 to hazards) and 100 were still alive when the turning closed.
+Per the spec ("Sample size and comparisons"), every result is a batch of 20 seeds at 1,000 bots, reported as the median across seeds with its 90% range (5th to 95th percentile). A change is tested by running the same 20 seeds before and after it and taking the difference seed by seed; it counts only if the 90% range of that difference does not cross zero, otherwise the verdict is "no clear effect". A race or personality row with fewer than 100 lives across the batch is marked "too few lives". Seed 42 is for debugging and determinism tests only.
 
-- **Branch rule.** A branch condition on an affinity holds when that affinity is in the top three Form affinities (spec, "Matching a branch").
-- **Pacing.** Share of all lives reaching Stage 2 by 5 / 10 / 20 / 40 play hours: 67% / 75% / 83% / 85%. Stage 3: 28% / 35% / 42% / 49%. Stage 4: 4% / 8% / 16% / 25%. Stage 5: 0% / 3% / 9% / 14%. Stage 6 and the apex are marked not testable yet. These shares are over all lives, and Fighter lives are now 70% of them (they die and are reborn), so they mostly track Fighters.
-- **Stage 2 vs Fighter (median 2.1 h).** Casual 1.5x (within 50%), Crafter 1.9x, Explorer 2.1x, Peaceful 5.6x. Every Explorer, Crafter, Casual and Peaceful life now reaches Stage 2. Without risk appetite the ratios were Explorer 1.3x, Crafter 1.4x, Casual 1.2x, Peaceful 3.6x; appetite makes Fighters faster and the rest fall behind. See the diagnosis file for the step-by-step table.
-- **Life length (target: median about 12 h, most between 6 and 25).** Fails over all lives: median 52.9 h, 16% between 6 and 25 h. Lives that died have a median of 13.0 h. Fighters die in 81% of lives; every other personality dies in 0 or 1 lives out of about 20. Non-fighters spend 0 to 19% of their hours hunting and choose fights by predicted HP left, so few meet a lethal fight. The appetite values are assumed, so read this as a result of those values.
-- **Defeat rule.** Exercised: 584 party fights, 36 won, all 36 met the rule.
-- **Skills.** Median 11 per life. Static Palm is earned by 14 lives (6.0%).
-- **Misses.** Imprints median 4 against 1-2; races differ (Stage 4 reached by 52% of Human lives, 3% of Slime, 7% of Mycelium).
+```
+python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <dir>       # seeds 1-20, 1,000 bots
+python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-run8
+python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
+```
+
+Reports: `reports/batch-run8.md` (the current code), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 8 (20 seeds, 1,000 bots; medians with 90% ranges)
+
+- **Stage 2 vs the Fighter median (2.2 h).** None are within 50%: Explorer 1.78x [1.65 to 1.87], Casual 1.88x [1.70 to 2.09], Crafter 2.07x [1.86 to 2.20], Peaceful 5.13x [4.84 to 5.45]. Nearly every life of each reaches Stage 2 (99% to 100%).
+- **Run 7 to run 8 (paired).** Real increases: Stage 2 share by 40 h (71.6% to 87.2%), Explorer reach of Stage 2 (1.1% to 99.3%), Peaceful reach (57.6% to 100%), Casual reach (75.5% to 98.9%), share of lives that died (14.5% to 53.2%), where lives end in Stages 3 to 5 (43.0% to 54.0%). Real decreases: Fighter and Slime reach of Stage 2 (Slime Stage 4: 35.5% to 3.0%), median life length. No clear effect: Crafter reach of Stage 2, Casual time-vs-Fighter, Mycelium reach of Stages 3 and 4, imprints.
+- **Life length (target: median about 12 h, most between 6 and 25).** Fails: median 85.7 h [76.6 to 91.6] over all lives, 14.4% between 6 and 25 h; lives that died have a median of 20.7 h. Fighters die in 78% of lives; Explorers 10.5%, Crafters 3.6%, Casuals 0.5%, Peaceful 0%.
+- **Deaths.** 42.1% of lives end in a combat death and 11.3% in a hazard death (run 7: 1.5% and 12.9%).
+- **Races.** Stage 4 reached by 46.3% of Human lives, 3.0% of Slime, 6.4% of Mycelium.
+- **Skills and imprints.** Median 11 skills per life; imprints median 4 against 1 to 2.
+- Stage 6, the apex and branches that need parties, settlements or factions are not testable yet.
+
+A single seed-42 run earlier said Casual was within 50% (1.5x); across 20 seeds it is 1.88x [1.70 to 2.09], outside. Single-seed numbers from earlier runs in this repo are superseded by the batch.

@@ -2,6 +2,8 @@
 
 Seed **42** · **100** bots · **90** simulated days · 232 lives: 132 ended in a death, 100 were still alive when the turning closed (a peaceful passing: distilled like any other life, with no death imprint)
 
+**One seed.** A single run is for debugging and determinism checks. Spec 'Sample size and comparisons': judge results and changes with a batch of 20 seeds at 1,000 bots (`tools/batch.py`), reported as medians with 90% ranges and paired differences. Rows with fewer than 100 lives are too few to read from one run.
+
 Bot mix (the spec's 25/15/15/10/15 shares renormalised): 31 fighter, 19 explorer, 19 crafter, 12 peaceful, 19 casual. Schedules: 54 regular, 16 hardcore, 30 casual.
 Content: 3 races, 21 skills, 23 creatures in 5 families, 40 regions.
 45 of 70 evolution forms need systems Phase 1 does not simulate (armies, factions, oaths, Mythic foes), so those branches are marked **not testable yet** and stay locked.

@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Batch runner and paired comparison (Simulation tab, 'Sample size and comparisons').
+
+  run:     python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <dir> [--seeds 1-20] [--bots 1000] [--days 90]
+  report:  python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-run8
+  compare: python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
+
+Every metric is the median across seeds with its 90% range (5th to 95th percentile). A comparison runs the same
+seeds on both code versions, takes the difference seed by seed, and calls an effect real only when the 90% range
+of that difference does not cross zero; otherwise it says "no clear effect". A row for one race or personality
+with fewer than 100 lives across the batch is marked "too few lives". Seed 42 is for debugging and determinism
+tests only and is not in the default seed list."""
+import argparse, json, os, subprocess, sys, math, statistics as st
+
+PERSONALITIES = ['fighter', 'explorer', 'crafter', 'peaceful', 'casual']
+RACES = ['human', 'slime', 'mycelium']
+CUTOFFS = [5, 10, 20, 40]
+MIN_LIVES = 100
+
+def parse_seeds(s):
+    out = []
+    for part in s.split(','):
+        if '-' in part: a, b = part.split('-'); out += range(int(a), int(b) + 1)
+        else: out.append(int(part))
+    return out
+
+def pct(v, q):
+    v = sorted(v)
+    if not v: return None
+    k = (len(v) - 1) * q; f = math.floor(k); c = math.ceil(k)
+    return v[f] if f == c else v[f] + (v[c] - v[f]) * (k - f)
+
+def run(a):
+    os.makedirs(a.out, exist_ok=True)
+    for seed in parse_seeds(a.seeds):
+        d = os.path.join(a.out, f'seed-{seed}'); f = os.path.join(d, 'report.json')
+        if os.path.exists(f): print('have', seed, flush=True); continue
+        r = subprocess.run(['dotnet', a.dll, '--seed', str(seed), '--bots', str(a.bots), '--days', str(a.days), '--data', a.data, '--out', d], capture_output=True, text=True)
+        if r.returncode != 0 or not os.path.exists(f): print('FAILED', seed, r.stderr[-500:], r.stdout[-300:], flush=True); sys.exit(1)
+        md = os.path.join(d, 'report.md')
+        if os.path.exists(md): os.remove(md)
+        print('done', seed, flush=True)
+
+def load(dirpath):
+    out = {}
+    for n in sorted(os.listdir(dirpath)):
+        if n.startswith('seed-'):
+            with open(os.path.join(dirpath, n, 'report.json')) as fh: out[int(n[5:])] = json.load(fh)
+    return out
+
+def med(v): return st.median(v) if v else None
+
+def seed_metrics(rep):
+    """Every metric for one seed, from the per-life records. None = not defined in this seed."""
+    L = rep['lives']; m = {}; counts = {}
+    n = len(L) or 1
+    def sh(ls, stage, h): return sum(1 for l in ls if l['MaxStage'] >= stage and l['StageHours'][stage] <= h) / max(1, len(ls))
+    for s in range(2, 6):
+        for h in CUTOFFS: m[f'share_stage{s}_by{h}h'] = sh(L, s, h)
+    fight = [l['StageHours'][2] for l in L if l['Personality'] == 'fighter' and l['MaxStage'] >= 2]
+    fm = med(fight)
+    for p in PERSONALITIES:
+        ls = [l for l in L if l['Personality'] == p]; counts[f'personality:{p}'] = len(ls)
+        r = [l['StageHours'][2] for l in ls if l['MaxStage'] >= 2]
+        m[f'{p}: reached Stage 2'] = len(r) / len(ls) if ls else None
+        m[f'{p}: median h to Stage 2'] = med(r)
+        if p != 'fighter': m[f'{p}: Stage 2 median vs Fighter'] = (med(r) / fm) if (r and fm) else None
+        for h in CUTOFFS: m[f'{p}: Stage 2 by {h} h'] = sh(ls, 2, h) if ls else None
+        died = [l for l in ls if not l['TurningEnded']]
+        m[f'{p}: share of lives that died'] = len(died) / len(ls) if ls else None
+        m[f'{p}: median life h'] = med([l['PlayHours'] for l in ls])
+        m[f'{p}: median life h (died)'] = med([l['PlayHours'] for l in died])
+    for rc in RACES:
+        ls = [l for l in L if l['RaceId'] == rc]; counts[f'race:{rc}'] = len(ls)
+        for s in (2, 3, 4): m[f'{rc}: reached Stage {s}'] = sum(1 for l in ls if l['MaxStage'] >= s) / len(ls) if ls else None
+        m[f'{rc}: median h to Stage 2'] = med([l['StageHours'][2] for l in ls if l['MaxStage'] >= 2])
+    ph = [l['PlayHours'] for l in L]; died = [l for l in L if not l['TurningEnded']]
+    m['life: median h, all lives'] = med(ph)
+    m['life: median h, lives that died'] = med([l['PlayHours'] for l in died])
+    m['life: share between 6 and 25 h'] = sum(1 for x in ph if 6 <= x <= 25) / n
+    m['life: share that died'] = len(died) / n
+    m['deaths: share of lives, combat'] = sum(1 for l in died if l['End'] != 'died to hazard') / n
+    m['deaths: share of lives, hazard'] = sum(1 for l in died if l['End'] == 'died to hazard') / n
+    m['where lives end: share in Stages 3 to 5'] = sum(1 for l in L if 3 <= l['MaxStage'] <= 5) / n
+    m['skills per life (median)'] = med([l['CatalogSkills'] + l['RaceSkills'] for l in L])
+    m['imprints per life (median)'] = med([l['Imprints'] for l in L])
+    m['lives per seed'] = len(L)
+    return m, counts
+
+def collect(dirpath):
+    per, tot = {}, {}
+    for seed, rep in load(dirpath).items():
+        m, c = seed_metrics(rep); per[seed] = m
+        for k, v in c.items(): tot[k] = tot.get(k, 0) + v
+    return per, tot
+
+def row_key(metric):
+    head = metric.split(':')[0]
+    if head in PERSONALITIES: return f'personality:{head}'
+    if head in RACES: return f'race:{head}'
+    return None
+
+def too_few(metric, totals):
+    k = row_key(metric)
+    return k is not None and totals.get(k, 0) < MIN_LIVES
+
+def fmt(x, metric):
+    if x is None: return '–'
+    if 'share' in metric or 'reached' in metric or ' by ' in metric and 'Stage' in metric: return f'{100 * x:.1f}%'
+    if 'vs Fighter' in metric: return f'{x:.2f}×'
+    return f'{x:.1f}'
+
+def spread(vals):
+    v = [x for x in vals if x is not None]
+    return (med(v), pct(v, 0.05), pct(v, 0.95), len(v)) if v else (None, None, None, 0)
+
+def group_order(metrics):
+    return metrics
+
+def report_md(per, tot, label, seeds):
+    names = list(next(iter(per.values())).keys()); lines = []
+    lines += [f'# Batch report: {label}', '', f'{len(seeds)} seeds ({seeds[0]} to {seeds[-1]}), each with the full bot count. Every metric is the median across seeds, with the 90% range (5th to 95th percentile) in brackets. Lives across the batch: ' + ', '.join(f'{k.split(":")[1]} {v}' for k, v in sorted(tot.items())) + '. A row for a single race or personality with fewer than 100 lives across the batch is marked "too few lives".', '', '| Metric | Median across seeds | 90% range | Seeds with a value |', '|---|---|---|---|']
+    out = {}
+    for mt in names:
+        if too_few(mt, tot): lines.append(f'| {mt} | too few lives | | |'); out[mt] = 'too few lives'; continue
+        md, lo, hi, k = spread([per[s][mt] for s in per])
+        lines.append(f'| {mt} | {fmt(md, mt)} | {fmt(lo, mt)} to {fmt(hi, mt)} | {k} of {len(per)} |'); out[mt] = {'median': md, 'p5': lo, 'p95': hi, 'seeds': k}
+    lines += ['', '## Stage 2 against the Fighter median', '', 'A personality is within 50% when its median time to Stage 2 is at most 1.5 times the Fighter median in the same seed. "Within" needs the whole 90% range at or below 1.5; "outside" needs the whole range above 1.5; anything else is not clear.', '', '| Personality | Reached Stage 2 | Median time vs Fighter [90% range] | Verdict |', '|---|---|---|---|']
+    for p in PERSONALITIES[1:]:
+        k = f'{p}: Stage 2 median vs Fighter'
+        if too_few(k, tot): lines.append(f'| {p} | too few lives | | too few lives |'); continue
+        md, lo, hi, n = spread([per[x][k] for x in per]); rc = spread([per[x][f'{p}: reached Stage 2'] for x in per])[0]
+        v = 'undefined' if md is None else 'within 50%' if hi <= 1.5 else 'outside 50%' if lo > 1.5 else 'not clear'
+        lines.append(f'| {p} | {100 * rc:.1f}% | {md:.2f}× [{lo:.2f}× to {hi:.2f}×] | {v} |')
+    lines += ['', 'Stage 6, the apex and branches that need parties, settlements or factions are not testable yet and are not scored.']
+    return '\n'.join(lines) + '\n', out
+
+def compare_md(po, to, pn, tn, ol, nl, seeds):
+    names = [k for k in next(iter(pn.values())).keys()]
+    lines = [f'# Paired comparison: {ol} to {nl}', '', f'The same {len(seeds)} seeds ({seeds[0]} to {seeds[-1]}) were run on both code versions. For each metric the difference ({nl} minus {ol}) is taken seed by seed, and shown as the median across seeds with its 90% range (5th to 95th percentile). An effect is called real only when that range does not cross zero; otherwise the verdict is "no clear effect". A seed where the metric is undefined in either version (for example no Explorer reached Stage 2) is left out of that metric\'s pairs, and the number of pairs is shown. Rows with fewer than 100 lives across a batch, in either version, are marked "too few lives".', '', f'| Metric | {ol} median [90% range] | {nl} median [90% range] | Difference, {nl} minus {ol} [90% range] | Pairs | Verdict |', '|---|---|---|---|---|---|']
+    out = {}
+    for mt in names:
+        if too_few(mt, to) or too_few(mt, tn): lines.append(f'| {mt} | too few lives | | | | too few lives |'); out[mt] = 'too few lives'; continue
+        a = spread([po[s][mt] for s in po]); b = spread([pn[s][mt] for s in pn])
+        d = [pn[s][mt] - po[s][mt] for s in pn if s in po and pn[s][mt] is not None and po[s][mt] is not None]
+        md, lo, hi, k = spread(d)
+        if k < 10: verdict = 'too few paired seeds' if k else 'undefined'
+        elif lo > 0: verdict = 'real increase'
+        elif hi < 0: verdict = 'real decrease'
+        else: verdict = 'no clear effect'
+        def cell(x): return f'{fmt(x[0], mt)} [{fmt(x[1], mt)} to {fmt(x[2], mt)}]' if x[0] is not None else '–'
+        dd = '–' if md is None else f'{md:+.3f} [{lo:+.3f} to {hi:+.3f}]' if ('share' in mt or 'reached' in mt or ' by ' in mt or 'vs Fighter' in mt) else ('–' if md is None else f'{md:+.1f} [{lo:+.1f} to {hi:+.1f}]')
+        lines.append(f'| {mt} | {cell(a)} | {cell(b)} | {dd} | {k} | {verdict} |'); out[mt] = {'old': a, 'new': b, 'diff': {'median': md, 'p5': lo, 'p95': hi, 'pairs': k}, 'verdict': verdict}
+    lines += ['', 'Differences in shares are in fractions (0.05 = 5 percentage points); differences in hours are in hours.']
+    return '\n'.join(lines) + '\n', out
+
+def main():
+    ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
+    r = sp.add_parser('run'); r.add_argument('--dll', required=True); r.add_argument('--data', required=True); r.add_argument('--out', required=True); r.add_argument('--seeds', default='1-20'); r.add_argument('--bots', type=int, default=1000); r.add_argument('--days', type=int, default=90)
+    p = sp.add_parser('report'); p.add_argument('--dir', required=True); p.add_argument('--label', required=True); p.add_argument('--out', required=True)
+    c = sp.add_parser('compare'); c.add_argument('--old', required=True); c.add_argument('--new', required=True); c.add_argument('--old-label', required=True); c.add_argument('--new-label', required=True); c.add_argument('--out', required=True)
+    a = ap.parse_args()
+    if a.cmd == 'run': run(a)
+    elif a.cmd == 'report':
+        per, tot = collect(a.dir); seeds = sorted(per)
+        md, js = report_md(per, tot, a.label, seeds); open(a.out + '.md', 'w').write(md); json.dump({'label': a.label, 'seeds': seeds, 'lives': tot, 'metrics': js}, open(a.out + '.json', 'w'), indent=1)
+    else:
+        po, to = collect(a.old); pn, tn = collect(a.new); seeds = sorted(set(po) & set(pn))
+        po = {s: po[s] for s in seeds}; pn = {s: pn[s] for s in seeds}
+        md, js = compare_md(po, to, pn, tn, a.old_label, a.new_label, seeds); open(a.out + '.md', 'w').write(md); json.dump({'old': a.old_label, 'new': a.new_label, 'seeds': seeds, 'metrics': js}, open(a.out + '.json', 'w'), indent=1)
+main()

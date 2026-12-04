@@ -45,6 +45,8 @@ public static class ReportBuilder
         L();
         L($"Seed **{run.Seed}** · **{run.Bots}** bots · **{run.Days}** simulated days · {lives.Count} lives: {died.Count} ended in a death, {lives.Count - died.Count} were still alive when the turning closed (a peaceful passing: distilled like any other life, with no death imprint)");
         L();
+        L("**One seed.** A single run is for debugging and determinism checks. Spec 'Sample size and comparisons': judge results and changes with a batch of 20 seeds at 1,000 bots (`tools/batch.py`), reported as medians with 90% ranges and paired differences. Rows with fewer than 100 lives are too few to read from one run.");
+        L();
         L($"Bot mix (the spec's 25/15/15/10/15 shares renormalised): {string.Join(", ", run.Mix.Select(kv => $"{kv.Value} {kv.Key}"))}. Schedules: {string.Join(", ", run.Schedules.Select(kv => $"{kv.Value} {kv.Key}"))}.");
         L($"Content: {c.Races.Count} races, {c.Skills.Count} skills, {c.Creatures.Count} creatures in {c.Creatures.Values.Select(x => x.Family).Distinct().Count()} families, {c.Regions.Count} regions.");
         var locked = c.Races.Values.SelectMany(r => r.Forms).Count(f => f.Rule is null);

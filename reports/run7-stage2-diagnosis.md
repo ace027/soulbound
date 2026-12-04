@@ -49,15 +49,10 @@ Content scarcity was a real cause for Peaceful and Crafter, so the ×3 counts ar
 
 **Evolution condition, not XP volume.** Explorers earn more XP per hour than Crafters (about 2,200 vs 1,300) but 0% reach Stage 2 versus 100% of Crafters. That points at the evolution condition (the top Form tag is not the goal tag). The Human tree has no exploration branch; that is a spec question for the owner, not a code fix.
 
-## Run 8 addendum: top-three rule, peaceful tier and risk appetite
+## Run 8 addendum (single-seed steps superseded by the batch)
 
-Stage 2 median hours (multiple of the Fighter median), seed 42, one step at a time:
+The step-by-step table that was here came from single seed-42 runs and is withdrawn: one seed cannot support those ratios. The batch (20 seeds, 1,000 bots, paired) in `reports/batch-compare-run7-run8.md` is the evidence:
 
-| Step | Fighter | Explorer | Crafter | Peaceful | Casual |
-|---|---|---|---|---|---|
-| Run 7 baseline | 2.9 | 0 of 19 reach it | 4.8 (1.6x) | 10.2 (3.5x), 6 of 12 | 5.6 (1.9x) |
-| + top-three rule | 2.9 | 4.2 (1.4x) | 4.4 (1.5x) | 11.4 (3.9x) | 3.9 (1.3x) |
-| + peaceful tier and work risk | 3.1 | 4.1 (1.3x) | 4.5 (1.4x) | 11.4 (3.6x) | 3.9 (1.2x) |
-| + risk appetite (shipped) | 2.1 | 4.5 (2.1x) | 4.1 (1.9x) | 11.9 (5.6x) | 3.1 (1.5x) |
-
-The top-three rule is what unblocked Explorers (0 of 19 to 19 of 19). The peaceful tier changes little. Appetite makes Fighters faster (more risk, more XP) and far deadlier (131 of 162 Fighter lives died, against 18 of 49 without), which widens the ratios; its values are assumptions. Peaceful stays slow in every step (3.6x to 5.6x): peaceful work earns less than combat even with the tier and risk bonus.
+- The top-three rule and the other run 8 changes took Explorer reach of Stage 2 from 1.1% to 99.3% (real, 20 of 20 paired seeds).
+- Stage 2 vs the Fighter median is now Explorer 1.78x, Casual 1.88x, Crafter 2.07x, Peaceful 5.13x, all outside 50% with ranges that stay above 1.5x.
+- The batch did not separate the top-three rule, the peaceful tier and risk appetite; that would take three more paired batches. What it does show is that Fighters got faster (2.5 h to 2.2 h) and much deadlier (35% to 78% of Fighter lives ended in a death).
