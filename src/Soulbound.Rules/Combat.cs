@@ -16,6 +16,8 @@ public sealed class FightOptions
 {
     public required RegionDef Region { get; init; }
     public double FleeBelowHp { get; init; } = 0.2;
+    /// <summary>Chance that a retreat check is skipped (the bot hesitates), so retreats are never perfect.</summary>
+    public double RetreatMistakeChance { get; init; }
     public bool Ambush { get; init; }
     public bool RangedOpener { get; init; }
     public bool Daytime { get; init; } = true;
@@ -173,7 +175,8 @@ public static class Combat
             if (hp > 0 && hp / st.MaxHp < o.FleeBelowHp && t - lastFlee >= ac.FleeAttemptIntervalSeconds && foes.Any(f => f.Alive))
             {
                 lastFlee = t;
-                if (rng.NextDouble() < ac.FleeSuccessChance) { res.Fled = true; break; }
+                var hesitated = o.RetreatMistakeChance > 0 && rng.NextDouble() < o.RetreatMistakeChance;   // no attempt this time
+                if (!hesitated && rng.NextDouble() < ac.FleeSuccessChance) { res.Fled = true; break; }
             }
         }
 

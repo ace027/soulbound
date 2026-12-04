@@ -203,6 +203,20 @@ public sealed class Simulator(ContentSet content, int days)
         LifeEngine.GainXp(bot.Life, ev.Xp);
     }
 
+    /// <summary>Numbers tab, "Tier for peaceful actions": working in a region above your stage adds +0.5 risk per tier above.</summary>
+    private double WorkRisk(BotAgent bot) => Formulas.WorkRisk(_cfg.Spec.Affinity.Risk, RegionTier(bot.Region), bot.Life.Stage);
+
+    /// <summary>ASSUMED: the tier of recipe, node or ally number i in a region is the region's tier plus (i mod 3) - 1, within 1..5.</summary>
+    private int WorkTier(string region, int index) => Math.Clamp(RegionTier(region) + index % 3 - 1, 1, 5);
+
+    /// <summary>Choose which recipe, node or ally to work on. With the personality's risk appetite the bot takes the hardest kind (tier + 1); otherwise an even or easier one.</summary>
+    private int PickWork(BotAgent bot, int count)
+    {
+        var rng = bot.Rng; var klass = rng.NextDouble() < bot.P.RiskAppetite ? 2 : rng.Next(2);
+        var n = Math.Max(1, (count + 2 - klass) / 3);
+        return Math.Min(count - 1, klass + 3 * rng.Next(n));
+    }
+
     private string[] TagsOf(string action) => _cfg.Assumed.Bots.ActionTags[action];
     private int RegionTier(string regionId) => Math.Max(1, _c.Regions[regionId].DangerTier);
     private static int CreatureTier(CreatureDef def) => Array.IndexOf(TierOrder, def.Tier) + 1;
@@ -220,10 +234,10 @@ public sealed class Simulator(ContentSet content, int days)
             l.SitesFound[bot.Region] = found + 1;
             l.Bump(Counters.Discoveries);
             l.DeedBonus += _cfg.Assumed.Essence.DeedBonuses.GetValueOrDefault("discoveryPer10") / 10.0;
-            Event(bot, TagsOf("explore"), "discovery", 1, Formulas.Context("discover", $"site{found}", bot.Region), s.Outcome.Success, tier);
+            Event(bot, TagsOf("explore"), "discovery", WorkRisk(bot), Formulas.Context("discover", $"site{found}", bot.Region), s.Outcome.Success, tier);
         }
         if (rng.NextDouble() < _cfg.Assumed.World.TrailChance) l.Bump(Counters.TrailsFollowed);
-        if (rng.NextDouble() < _cfg.Assumed.World.SneakChance) Event(bot, ["stealth", "exploration"], "craft", 1, Formulas.Context("sneak", $"patrol{rng.Next(_cfg.Assumed.Bots.SneakTargetsPerRegion)}", bot.Region), s.Outcome.Success, tier);
+        if (rng.NextDouble() < _cfg.Assumed.World.SneakChance) Event(bot, ["stealth", "exploration"], "craft", WorkRisk(bot), Formulas.Context("sneak", $"patrol{rng.Next(_cfg.Assumed.Bots.SneakTargetsPerRegion)}", bot.Region), s.Outcome.Success, tier);
         AfterAction(bot);
         return _cfg.Assumed.Pacing.ExploreSecondsPerDiscovery;
     }
@@ -234,7 +248,7 @@ public sealed class Simulator(ContentSet content, int days)
         var l = bot.Life; var region = _c.Regions[bot.Region]; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Meditations);
         if (region.HasShrine) l.Bump(Counters.ShrinesMeditated);
-        Event(bot, TagsOf("meditate"), "craft", 1, Formulas.Context("meditate", region.HasShrine ? "shrine" : "wilds", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("meditate"), "craft", WorkRisk(bot), Formulas.Context("meditate", region.HasShrine ? "shrine" : "wilds", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.MeditationSeconds;
     }
@@ -248,7 +262,7 @@ public sealed class Simulator(ContentSet content, int days)
         if (pool.Count == 0) return Travel(bot);
         var target = pool[bot.Rng.Next(pool.Count)];
         l.Bump(Counters.Spares);
-        Event(bot, TagsOf("spare"), "spare", 1, Formulas.Context("spare", target.Id, bot.Region), s.Outcome.Success, CreatureTier(target));
+        Event(bot, TagsOf("spare"), "spare", WorkRisk(bot), Formulas.Context("spare", target.Id, bot.Region), s.Outcome.Success, CreatureTier(target));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
@@ -259,7 +273,8 @@ public sealed class Simulator(ContentSet content, int days)
         bot.LastAction = "heal";
         var l = bot.Life; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Heals, bot.Rng.Next(1, 4));
-        Event(bot, TagsOf("heal"), "heal", 1, Formulas.Context("heal", $"npc{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        var ally = PickWork(bot, _cfg.Assumed.Bots.NpcsPerRegion);   // the ally's evolution stage sets the tier
+        Event(bot, TagsOf("heal"), "heal", WorkRisk(bot), Formulas.Context("heal", $"npc{ally}", bot.Region), s.Outcome.Success, WorkTier(bot.Region, ally));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
@@ -268,7 +283,7 @@ public sealed class Simulator(ContentSet content, int days)
     {
         bot.LastAction = "persuade";
         var s = _cfg.Spec.Affinity;
-        Event(bot, TagsOf("persuade"), "persuade", 1, Formulas.Context("persuade", $"npc{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("persuade"), "persuade", WorkRisk(bot), Formulas.Context("persuade", $"npc{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
@@ -278,7 +293,8 @@ public sealed class Simulator(ContentSet content, int days)
         bot.LastAction = "craft";
         var l = bot.Life; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Crafts);
-        Event(bot, TagsOf("craft"), "craft", 1, Formulas.Context("craft", $"recipe{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        var recipe = PickWork(bot, _cfg.Assumed.Bots.RecipesPerRegion);
+        Event(bot, TagsOf("craft"), "craft", WorkRisk(bot), Formulas.Context("craft", $"recipe{recipe}", bot.Region), s.Outcome.Success, WorkTier(bot.Region, recipe));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -289,7 +305,7 @@ public sealed class Simulator(ContentSet content, int days)
         bot.LastAction = "trade";
         if (!_c.Regions[bot.Region].HasTown) return Travel(bot);
         var s = _cfg.Spec.Affinity;
-        Event(bot, TagsOf("trade"), "trade", 1, Formulas.Context("trade", $"merchant{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("trade"), "trade", WorkRisk(bot), Formulas.Context("trade", $"merchant{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -298,7 +314,7 @@ public sealed class Simulator(ContentSet content, int days)
     private double Tend(BotAgent bot)
     {
         bot.LastAction = "tend";
-        Event(bot, TagsOf("tend"), "tend", 1, Formulas.Context("tend", $"plot{bot.Rng.Next(_cfg.Assumed.Bots.PlotsPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("tend"), "tend", WorkRisk(bot), Formulas.Context("tend", $"plot{bot.Rng.Next(_cfg.Assumed.Bots.PlotsPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -307,7 +323,8 @@ public sealed class Simulator(ContentSet content, int days)
     private double Brew(BotAgent bot)
     {
         bot.LastAction = "brew";
-        Event(bot, TagsOf("brew"), "brew", 1, Formulas.Context("brew", $"recipe{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        var recipe = PickWork(bot, _cfg.Assumed.Bots.RecipesPerRegion);
+        Event(bot, TagsOf("brew"), "brew", WorkRisk(bot), Formulas.Context("brew", $"recipe{recipe}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkTier(bot.Region, recipe));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -317,7 +334,8 @@ public sealed class Simulator(ContentSet content, int days)
     private double Gather(BotAgent bot)
     {
         bot.LastAction = "gather";
-        Event(bot, TagsOf("gather"), "gather", 1, Formulas.Context("gather", $"resource{bot.Rng.Next(_cfg.Assumed.Bots.ResourcesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        var node = PickWork(bot, _cfg.Assumed.Bots.ResourcesPerRegion);
+        Event(bot, TagsOf("gather"), "gather", WorkRisk(bot), Formulas.Context("gather", $"resource{node}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkTier(bot.Region, node));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -329,7 +347,7 @@ public sealed class Simulator(ContentSet content, int days)
         var pool = CreaturesIn(bot.Region).Where(c => c.Family == "beast").ToList();
         if (pool.Count == 0) return Travel(bot);
         var target = pool[bot.Rng.Next(pool.Count)];
-        Event(bot, TagsOf("tame"), "tame", 1, Formulas.Context("tame", target.Id, bot.Region), _cfg.Spec.Affinity.Outcome.Success, CreatureTier(target));
+        Event(bot, TagsOf("tame"), "tame", WorkRisk(bot), Formulas.Context("tame", target.Id, bot.Region), _cfg.Spec.Affinity.Outcome.Success, CreatureTier(target));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
@@ -338,7 +356,7 @@ public sealed class Simulator(ContentSet content, int days)
     private double Perform(BotAgent bot)
     {
         bot.LastAction = "perform";
-        Event(bot, TagsOf("perform"), "perform", 1, Formulas.Context("perform", $"audience{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("perform"), "perform", WorkRisk(bot), Formulas.Context("perform", $"audience{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -355,7 +373,7 @@ public sealed class Simulator(ContentSet content, int days)
         var subject = kind == 0 && families.Count > 0 ? $"family:{families[rng.Next(families.Count)]}"
             : kind == 1 ? $"resource{rng.Next(bots.ResourcesPerRegion)}" : $"landmark{rng.Next(_cfg.Assumed.World.DiscoverySitesPerRegion)}";
         var conditions = $"{(IsDaytime(bot) ? "day" : "night")}-{Weathers[rng.Next(Weathers.Length)]}";
-        Event(bot, TagsOf("scout"), "scout", 1, Formulas.Context("scout", subject, $"{bot.Region}:{conditions}"), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("scout"), "scout", WorkRisk(bot), Formulas.Context("scout", subject, $"{bot.Region}:{conditions}"), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.ExploreSecondsPerDiscovery;
     }
@@ -366,12 +384,13 @@ public sealed class Simulator(ContentSet content, int days)
         var l = bot.Life; var region = _c.Regions[bot.Region]; var rng = bot.Rng;
         var options = region.Neighbors.ToList();
         var unvisited = options.Where(n => !l.VisitedRegions.Contains(n)).ToList();
-        var dest = unvisited.Count > 0 && (bot.Personality == "explorer" || rng.NextDouble() < _cfg.Assumed.World.UnvisitedTravelChance) ? unvisited[rng.Next(unvisited.Count)] : options[rng.Next(options.Count)];
+        var harder = options.Where(n => _c.Regions[n].DangerTier > _c.Regions[bot.Region].DangerTier).ToList();
+        var dest = harder.Count > 0 && rng.NextDouble() < bot.P.RiskAppetite * 0.5 ? harder[rng.Next(harder.Count)] : unvisited.Count > 0 && (bot.Personality == "explorer" || rng.NextDouble() < _cfg.Assumed.World.UnvisitedTravelChance) ? unvisited[rng.Next(unvisited.Count)] : options[rng.Next(options.Count)];
         bot.Region = dest; l.CurrentRegion = dest;
         if (l.VisitedRegions.Add(dest))
         {
             l.Bump(Counters.RegionsVisited);
-            Event(bot, TagsOf("travel"), "discovery", 1, Formulas.Context("arrive", "region", dest), _cfg.Spec.Affinity.Outcome.Success, RegionTier(dest));
+            Event(bot, TagsOf("travel"), "discovery", WorkRisk(bot), Formulas.Context("arrive", "region", dest), _cfg.Spec.Affinity.Outcome.Success, RegionTier(dest));
         }
         AfterAction(bot);
         return _cfg.Spec.Time.RegionCrossingRealMinutes * 60;
@@ -474,7 +493,11 @@ public sealed class Simulator(ContentSet content, int days)
     {
         bot.LastAction = "hunt";
         var l = bot.Life; var P = bot.P; var rng = bot.Rng; var asm = _cfg.Assumed;
-        var level = Math.Max(1, l.LifeLevel + P.TargetLevelOffset);
+        var baseLevel = Math.Max(1, l.LifeLevel + P.TargetLevelOffset);
+        // Risk appetite (ASSUMED): now and then the bot goes after a foe above its level, and accepts a worse predicted outcome.
+        var stretch = P.RiskAppetite > 0 && rng.NextDouble() < P.RiskAppetite;
+        var level = stretch ? baseLevel + rng.Next(1, Math.Max(1, P.LevelsAboveMax) + 1) : baseLevel;
+        var minHp = stretch ? Math.Min(P.MinHpFractionAfterFight, 0.1) : P.MinHpFractionAfterFight;
         var candidates = _c.Creatures.Values.Where(c => c.Regions.Contains(region.Id)).ToList();
 
         // Judge each option; keep the ones the bot is willing to take.
@@ -484,7 +507,7 @@ public sealed class Simulator(ContentSet content, int days)
             var pack = def.Behavior == "swarm" ? rng.Next(asm.Combat.PackSizeBySwarm[0], asm.Combat.PackSizeBySwarm[1] + 1) : 1;
             var party = PartyFor(def);
             var predicted = Combat.PredictHpFraction(_c, l, def, level, pack, def.Behavior == "ambusher", party);
-            if (predicted < P.MinHpFractionAfterFight) continue;
+            if (predicted < minHp) continue;
             l.ContextsSeen.TryGetValue(Formulas.Context("defeat", def.Id, region.Id), out var seen);
             var novelty = Math.Pow(1.0 / (1 + seen), P.VarietyPreference);
             var tier = Math.Pow(1 + Array.IndexOf(TierOrder, def.Tier), P.TierPreference * 2);
@@ -507,7 +530,7 @@ public sealed class Simulator(ContentSet content, int days)
         var foes = Enumerable.Range(0, packSize).Select(_ => Combat.MakeFoe(_c, def2, foeLevel)).ToList();
         var opts = new FightOptions
         {
-            Region = region, FleeBelowHp = P.FleeBelowHp, Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party,
+            Region = region, FleeBelowHp = P.FleeBelowHp, RetreatMistakeChance = P.RetreatMistakeChance, Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party,
             RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
         };
         var startFrac = l.Hp / st.MaxHp;
@@ -524,7 +547,7 @@ public sealed class Simulator(ContentSet content, int days)
         {
             l.Bump(Counters.TownsDefended);
             l.Bump(Counters.PeopleProtected, rng.Next(asm.World.Towns.PeopleProtectedPerDefense[0], asm.World.Towns.PeopleProtectedPerDefense[1] + 1));
-            Event(bot, ["combat", "mercy"], "kill", 1, Formulas.Context("defend", "town", region.Id), _cfg.Spec.Affinity.Outcome.Success, RegionTier(region.Id));
+            Event(bot, ["combat", "mercy"], "kill", WorkRisk(bot), Formulas.Context("defend", "town", region.Id), _cfg.Spec.Affinity.Outcome.Success, RegionTier(region.Id));
         }
 
         if (res.Died) return seek + res.Seconds + Fall(bot, res.KilledBy ?? def2.Id);

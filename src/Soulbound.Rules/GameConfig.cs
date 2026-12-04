@@ -89,6 +89,8 @@ public sealed class RiskConfig
     public double LowHpMultiplier { get; set; }
     public double PerExtraFoe { get; set; }
     public double PerLevelAboveYou { get; set; }
+    /// <summary>Numbers tab, "Tier for peaceful actions": +this per tier the region's danger is above your stage.</summary>
+    public double PerTierRegionAboveStage { get; set; }
     public double Cap { get; set; }
 }
 
@@ -103,6 +105,8 @@ public sealed class AffinityConfig
     public double UniqueLifetimeThreshold { get; set; }
     /// <summary>Numbers tab, "Experience from every playstyle": XP multiplier for tiers 1 to 5.</summary>
     public double[] TierXpMultipliers { get; set; } = [1, 2, 4, 8, 16];
+    /// <summary>Numbers tab, "Matching a branch": a branch condition on an affinity holds when it is among this many top Form affinities.</summary>
+    public int BranchTopN { get; set; } = 3;
 }
 
 public sealed class MasteryConfig { public double[] CumulativePointsForLevel2To10 { get; set; } = []; }
@@ -336,6 +340,12 @@ public sealed class PersonalityConfig
     public double SteeringStrength { get; set; }
     /// <summary>Counterfactual knob, 0 in the shipped config: chance that a steered step is spent moving on to somewhere with fresh contexts instead.</summary>
     public double RoamWhenSteered { get; set; }
+    /// <summary>ASSUMED risk appetite: chance per hunt of taking a foe above the bot's level (and, for peaceful work, a harder region or recipe).</summary>
+    public double RiskAppetite { get; set; }
+    /// <summary>ASSUMED: how many levels above itself an appetite fight can go.</summary>
+    public int LevelsAboveMax { get; set; } = 1;
+    /// <summary>ASSUMED: chance that a retreat check is skipped, so bots never retreat perfectly.</summary>
+    public double RetreatMistakeChance { get; set; }
     /// <summary>How much this personality likes each kind of action; weighs the choice of target branch.</summary>
     public Dictionary<string, double> BranchAffinity { get; set; } = new();
 }

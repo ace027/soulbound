@@ -48,3 +48,7 @@ Content scarcity was a real cause for Peaceful and Crafter, so the ×3 counts ar
 **x6 check (counterfactual H).** Counts doubled again: Peaceful reach stayed 6/12 (median 8.6 h), Explorer stayed 0/19, stale share fell only to 45% (Peaceful) and 49% (Explorer). Reach plateaus, so more content does not move Stage 2 reach; x3 stays.
 
 **Evolution condition, not XP volume.** Explorers earn more XP per hour than Crafters (about 2,200 vs 1,300) but 0% reach Stage 2 versus 100% of Crafters. That points at the evolution condition (the top Form tag is not the goal tag). The Human tree has no exploration branch; that is a spec question for the owner, not a code fix.
+
+## Run 8 addendum: top-three rule and risk appetite
+
+Counterfactual with riskAppetite and retreatMistakeChance set to 0 (everything else as shipped, so it includes the top-three rule and the peaceful work tier): Fighter median 3.2 h, Explorer 19 of 19 at 1.3x, Crafter 1.3x, Casual 0.9x, Peaceful 3.5x. So the top-three rule (with the peaceful tier) is what put Explorers, Crafters and Casuals within 50%. Adding risk appetite (shipped) makes Fighters faster (2.0 h) and far deadlier (137 of 168 Fighter lives died, against 18 of 49 without), which pushes the other ratios back out (Explorer 2.1x, Crafter 1.9x, Peaceful 5.9x). The appetite values are assumptions.

@@ -49,7 +49,7 @@ public static class ReportBuilder
         L($"Content: {c.Races.Count} races, {c.Skills.Count} skills, {c.Creatures.Count} creatures in {c.Creatures.Values.Select(x => x.Family).Distinct().Count()} families, {c.Regions.Count} regions.");
         var locked = c.Races.Values.SelectMany(r => r.Forms).Count(f => f.Rule is null);
         var allForms = c.Races.Values.SelectMany(r => r.Forms).Count();
-        L($"{locked} of {allForms} evolution forms need systems Phase 1 does not simulate (armies, factions, oaths, Mythic foes), so those branches stay locked.");
+        L($"{locked} of {allForms} evolution forms need systems Phase 1 does not simulate (armies, factions, oaths, Mythic foes), so those branches are marked **not testable yet** and stay locked.");
         L();
 
         // ---- time to each stage
@@ -66,7 +66,7 @@ public static class ReportBuilder
         {
             var target = lo == hi ? $"~{lo}" : $"{lo}–{hi}";
             var ever = lives.Count(l => !double.IsNaN(l.StageHours[stage]));
-            L($"| {label} | {target} | {string.Join(" | ", cutoffs.Select(h => Share(lives, stage, h)))} | {ever} ({Num.F(100.0 * ever / Math.Max(1, lives.Count), "0")}%) |");
+            L($"| {label}{(stage >= 6 ? " (not testable yet)" : "")} | {target} | {string.Join(" | ", cutoffs.Select(h => Share(lives, stage, h)))} | {ever} ({Num.F(100.0 * ever / Math.Max(1, lives.Count), "0")}%) |");
             shareRows.Add(new { stage = label, target, n = lives.Count, ever, share = cutoffs.Select(h => (double)lives.Count(l => l.StageHours[stage] <= h) / Math.Max(1, lives.Count)).ToArray() });
             var hrs = Num.Sorted(lives.Select(l => l.StageHours[stage])); var med = Num.Percentile(hrs, 0.5);
             var verdict = hrs.Length < 10 ? (hrs.Length == 0 ? "NOT REACHED" : "too few lives") : (med >= lo * (1 - Tolerance) && med <= hi * (1 + Tolerance) ? "PASS" : med < lo ? "FAST" : "SLOW");
@@ -145,6 +145,35 @@ public static class ReportBuilder
         var playHours = Num.Sorted(ended.Select(l => l.PlayHours)); var calDays = Num.Sorted(ended.Select(l => l.EndDay - l.BornDay));
         var diedHours = Num.Sorted(died.Select(l => l.PlayHours));
         L($"Life length, all lives: median {Num.F(Num.Percentile(playHours, 0.5))} play hours (p90 {Num.F(Num.Percentile(playHours, 0.9))}), median {Num.F(Num.Percentile(calDays, 0.5))} calendar days. Lives that died: median {Num.F(Num.Percentile(diedHours, 0.5))} play hours. Median final life level {Num.F(Num.Percentile(Num.Sorted(ended.Select(l => (double)l.LifeLevel)), 0.5), "0")} (cap {Formulas.LifeLevelCap(c.Config.Spec.Levels)}), highest {ended.Max(l => l.LifeLevel)}.");
+        {
+            double[] Spread(double[] v) => [Num.Percentile(v, 0.1), Num.Percentile(v, 0.25), Num.Percentile(v, 0.5), Num.Percentile(v, 0.75), Num.Percentile(v, 0.9)];
+            var all = Spread(playHours); var dd = Spread(diedHours);
+            L();
+            L("**Life length (Simulation tab target: median life about 12 hours of play, most between 6 and 25).** In play hours:");
+            L();
+            L("| Lives | n | p10 | p25 | median | p75 | p90 | Share between 6 and 25 h |");
+            L("|---|---|---|---|---|---|---|---|");
+            double Between(double[] v) => v.Length == 0 ? 0 : 100.0 * v.Count(x => x >= 6 && x <= 25) / v.Length;
+            L($"| all lives (a life still alive when the turning closed counts its hours so far) | {playHours.Length} | {string.Join(" | ", all.Select(x => Num.F(x)))} | {Num.F(Between(playHours), "0")}% |");
+            L($"| lives that died | {diedHours.Length} | {string.Join(" | ", dd.Select(x => Num.F(x)))} | {Num.F(Between(diedHours), "0")}% |");
+            L();
+            L();
+            L("By personality (all lives, hours so far for those still alive):");
+            L();
+            L("| Personality | Lives | Died | p25 | median | p75 | Median of those that died |");
+            L("|---|---|---|---|---|---|---|");
+            var byP = new List<object>();
+            foreach (var pn in run.Mix.Keys)
+            {
+                var ls = ended.Where(l => l.Personality == pn).ToList(); var h = Num.Sorted(ls.Select(l => l.PlayHours)); var dh = Num.Sorted(ls.Where(l => !l.TurningEnded).Select(l => l.PlayHours));
+                L($"| {pn} | {ls.Count} | {dh.Length} | {Num.F(Num.Percentile(h, 0.25))} | {Num.F(Num.Percentile(h, 0.5))} | {Num.F(Num.Percentile(h, 0.75))} | {(dh.Length == 0 ? "–" : Num.F(Num.Percentile(dh, 0.5)))} |");
+                byP.Add(new { personality = pn, lives = ls.Count, died = dh.Length, p25 = Num.Percentile(h, 0.25), median = Num.Percentile(h, 0.5), p75 = Num.Percentile(h, 0.75), medianDied = dh.Length == 0 ? (double?)null : Num.Percentile(dh, 0.5) });
+            }
+            json["lifeLengthByPersonality"] = byP;
+            L();
+            L($"{died.Count} of {ended.Count} lives ({Num.F(100.0 * died.Count / Math.Max(1, ended.Count), "0")}%) ended in a death; the rest were still alive when the turning closed, so their length is a lower bound. If bots that take realistic risks still rarely die, the Simulation tab says combat is too forgiving and the question goes back to the designer.");
+            json["lifeLength"] = new { all = new { n = playHours.Length, p10 = all[0], p25 = all[1], median = all[2], p75 = all[3], p90 = all[4], shareBetween6And25 = Between(playHours) }, died = new { n = diedHours.Length, p10 = dd[0], p25 = dd[1], median = dd[2], p75 = dd[3], p90 = dd[4], shareBetween6And25 = Between(diedHours) }, deaths = died.Count, lives = ended.Count };
+        }
         var deepLives = ended.Count(l => l.LifeLevel > Formulas.LifeLevelAtStage(c.Config.Spec.Levels, l.MaxStage) + 2 * c.Config.Spec.Levels.StageGates[Math.Min(l.MaxStage, 6) - 1]);
         L($"{deepLives} lives ran more than twice their current form's gate past it. A form whose deed is locked keeps leveling (the spec allows waiting), so a life stuck at stage 5 behind a Stage 6 deed no bot can do piles up levels, and with them Essence.");
         L($"Lives per bot: mean {Num.F(lives.Count / (double)run.Bots)}. Falls: {bots.Sum(b => b.FallsTotal)}, revived by an ally: {bots.Sum(b => b.RevivedTotal)} ({Num.F(100.0 * bots.Sum(b => b.RevivedTotal) / Math.Max(1, bots.Sum(b => b.FallsTotal)))}%), souls let go straight away: {bots.Sum(b => b.FinishedOffTotal)}.");
@@ -170,16 +199,20 @@ public static class ReportBuilder
             json["partyModel"] = new { partyFights = bots.Sum(b => b.PartyFights), partyDefeatWins = bots.Sum(b => b.PartyDefeatWins), soloChampionFights = bots.Sum(b => b.SoloChampionFights), fighterMeanDuels = fighters.Average(l => l.DuelsWon), fighterMeanEliteKills = fighters.Average(l => l.EliteKills), fighterMeanChampionKills = fighters.Average(l => l.ChampionKills) };
             L();
         }
-        L("Deaths from environmental hazards (outdoor activity, per the Numbers tab), by personality:");
+        L("Deaths by cause and personality. A hazard is an environmental danger during outdoor activity (Numbers tab); a combat death is a fight that was lost. The rest were still alive when the turning closed.");
         L();
-        L("| Personality | Lives | Died to a hazard | Share of lives | Other deaths |");
-        L("|---|---|---|---|---|");
+        L("| Personality | Lives | Died in combat | Died to a hazard | Alive at turning end | Share that died |");
+        L("|---|---|---|---|---|---|");
         var hazardRows = new List<object>();
         foreach (var p in run.Mix.Keys)
         {
-            var ls = lives.Where(l => l.Personality == p).ToList(); var hz = ls.Count(l => l.End == "died to hazard"); var other = ls.Count(l => !l.TurningEnded) - hz;
-            L($"| {p} | {ls.Count} | {hz} | {Num.F(100.0 * hz / Math.Max(1, ls.Count))}% | {other} |");
-            hazardRows.Add(new { personality = p, lives = ls.Count, hazardDeaths = hz, otherDeaths = other });
+            var ls = lives.Where(l => l.Personality == p).ToList(); var hz = ls.Count(l => l.End == "died to hazard"); var cb = ls.Count(l => !l.TurningEnded) - hz; var alive = ls.Count(l => l.TurningEnded);
+            L($"| {p} | {ls.Count} | {cb} | {hz} | {alive} | {Num.F(100.0 * (hz + cb) / Math.Max(1, ls.Count), "0")}% |");
+            hazardRows.Add(new { personality = p, lives = ls.Count, combatDeaths = cb, hazardDeaths = hz, otherDeaths = cb, alive });
+        }
+        {
+            var hzAll = lives.Count(l => l.End == "died to hazard"); var cbAll = lives.Count(l => !l.TurningEnded) - hzAll;
+            L($"| all | {lives.Count} | {cbAll} | {hzAll} | {lives.Count(l => l.TurningEnded)} | {Num.F(100.0 * (hzAll + cbAll) / Math.Max(1, lives.Count), "0")}% |");
         }
         json["hazardDeaths"] = hazardRows;
         L();
@@ -302,8 +335,14 @@ public static class ReportBuilder
         L("| Area | Target | Result | Verdict |");
         L("|---|---|---|---|");
         var apexRow = verdicts[^1];
-        L($"| Pacing — apex | ~70 h of play | {(apexRow == "NOT REACHED" ? "no bot reached the apex" : apexRow)} | {(apexRow == "PASS" ? "PASS" : "FAIL")} |");
+        L($"| Pacing — Stage 6 and apex | ~25 h and ~70 h of play | {(apexRow == "NOT REACHED" ? "no bot reached the apex" : apexRow)} | not testable yet |");
         L($"| Pacing — where lives end | most between stages 3 and 5 | {Num.F(share35)}% | {(share35 >= 50 ? "PASS" : "FAIL")} |");
+        {
+            var lm = Num.Percentile(playHours, 0.5); var lb = playHours.Length == 0 ? 0 : 100.0 * playHours.Count(x => x >= 6 && x <= 25) / playHours.Length;
+            var lok = lm >= 12 * (1 - Tolerance) && lm <= 12 * (1 + Tolerance) && lb >= 50;
+            L($"| Life length | median about 12 h, most between 6 and 25 h | median {Num.F(lm)} h, {Num.F(lb, "0")}% between 6 and 25 h, {Num.F(100.0 * died.Count / Math.Max(1, ended.Count), "0")}% of lives died | {(lok ? "PASS" : "FAIL (see the by-personality table; if bots taking real risks rarely die, combat is too forgiving, a designer question)")} |");
+        }
+        L($"| Evolution branches that need parties, settlements or factions | — | {locked} of {allForms} forms | not testable yet |");
         L($"| Races (PvE) | none >25% behind average | {(parityFail ? "at least one race behind" : "all within 25%")} | {(parityFail ? "FAIL" : "PASS")} |");
         L($"| Skills per life | 10–20 | median {Num.F(Num.Percentile(totalSkills, 0.5))} | {(Num.Percentile(totalSkills, 0.5) is >= 10 and <= 20 ? "PASS" : "FAIL")} |");
         var medImp = Num.Percentile(imp, 0.5);
