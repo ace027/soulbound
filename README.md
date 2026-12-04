@@ -40,14 +40,14 @@ Formulas are pure functions in `Formulas.cs`. `FormulaTests.cs` checks them agai
 - Risk: start at 1, ×2 below 25% HP, then +0.25 per extra foe and +0.5 per level the foe is above you, capped at 3.
 - Per-form reset: reaching stage N means every earlier gate was cleared (9/9/9/19/19/39 level-ups), so life level never resets and evolving never weakens a character.
 - Waiting is allowed: a form past its gate but short of its deed keeps leveling.
-- Novelty context includes region, a 5-level band of the foe's level, pack size, HP bucket and day/night, so a long life keeps meeting "new" situations.
+- Novelty context is `action:target:region` (Scout adds day/night and weather), so a long life keeps meeting "new" situations only by going somewhere or doing something new.
 - Skill rules read counters, not text: the validator rejects a rule that names a counter the simulator never emits.
 
 ## Content
 
 - Races: **Human**, **Slime** and **Mycelium**, each with its full evolution tree from the Races tab (24 + 22 + 24 forms). Where a condition has a close counter the rule uses it (Puffcap: `spares` 20, Mold Mat: `form_kills` 30, Deep Mat: `discoveries` 10, Glowcap: `heals` 30, Deep Root: `regions_visited` 3, Heart of the Network: `regions_visited` 6); the rest are locked (`rule: null`). Those six counter rules are proxies, not exact matches.
 - 21 skills with their real catalog numbers (17 Basic, Devourer, and Ember Touch's three Advanced evolutions).
-- 20 creatures in 5 families (beasts, monsters, undead, elementals, spirits and fae) from the Bestiary, across 6 regions from the World tab.
+- 23 creatures in 5 families (beasts, monsters, undead, elementals, spirits and fae) from the Bestiary, including three lightning creatures (Storm Hawk, Spark Elemental, Thunderhorn Stag), across 40 regions: the 6 starter regions from the World tab plus 34 more (`tools/grow_map.py` generates them).
 - Names live in `strings.en.json`; every file has a `schemaVersion`; `data/schemas/` holds JSON Schemas that the tests validate every data file against.
 
 ## The validation gauntlet
@@ -70,8 +70,8 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 ## Known limits (read the report with these in mind)
 
 - **45 of 70 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
-- **Mycelium now evolves** once bots steer toward their race's branches: of 39 Mycelium lives (29 from top-up bots) 26 reach Stage 2 and 8 reach Stage 4, none Stage 5 (seed 42, see `reports/phase1-baseline.md`). Peaceful bots never hunt, so they cannot die; hazards only fire during hunts.
-- **Static Palm** cannot be earned: it needs lightning affinity, and the Storm Elemental lives in Stormcrown, which is not one of the six starter regions. The validator warns about it. Ember Trail and Flame Burst need mastery 10 on Ember Touch with a matching usage log, which no life reached.
+- **Mycelium now evolves** once bots steer toward their race's branches: of 39 Mycelium lives (29 from top-up bots) 26 reach Stage 2 and 8 reach Stage 4, none Stage 5 (seed 42, see `reports/phase1-baseline.md`). Environmental hazards (Numbers tab) now fire during any outdoor action, so every personality can die; none strike in Sanctuary regions.
+- **Static Palm** can now be earned (lightning creatures live in the Stormspire region cluster): 9 of 116 lives in the seed-42 run. Ember Touch, Frost Grip, Shadow Meld and Light Flare dropped to 0 or 1 life each after the map grew (see `reports/run7-stage2-diagnosis.md`). Flame Burst, Searing Lance and Ember Trail need mastery of Ember Touch, which no life reaches.
 - Skills per life are judged against a 21-skill catalog, not the spec's 200+.
 - No parties, economy, PvP, factions or settlements (phases 2 to 4). Birthrights, titles and oaths are not modelled.
 - Soul-quest and affinity-memory effects are simple (a banked starting affinity that decays at the normal half-life).
@@ -82,10 +82,11 @@ The first run killed every bot in about four play hours, and later runs stalled 
 
 ## Baseline result (seed 42)
 
-See `reports/phase1-baseline.md` (and `.json`). 100 bots, 90 days, 144 lives: 44 ended in a death and 100 were still alive when the turning closed.
+See `reports/phase1-baseline.md` (and `.json`) for the full tables, and `reports/run7-stage2-diagnosis.md` for the Explorer/Peaceful investigation. 100 bots, 90 days, 119 lives: 19 ended in a death (all environmental hazards, all Fighters) and 100 were still alive when the turning closed.
 
-- **Pacing.** Measured, not tuned (the x10 event XP is assumed). Across all lives, median play hours to Stage 2/3/4/5 are 5.0 / 10.9 / 25.5 / 20.9 (targets 3-4, ~6, ~8, ~17): Stages 2-4 read SLOW. Fighters reach Stage 2 at 3.3 h and Stage 3 at 5.0 h. No bot reaches Stage 6 or the apex, so those targets cannot be judged.
-- **Where lives end.** 84.7% of lives (70.5% of deaths) end between Stages 3 and 5.
-- **Skills.** Median 17 per life (catalog plus race skills), inside 10–20, from a 21-skill catalog. The telemetry flags nine skills as earned by over 80% of lives and three as never earned (Static Palm, Flame Burst, Ember Trail).
-- **Essence.** A Stage 4 life earns about 463 (spec: about 400). The median life earns about 1,470, because a form whose deed is locked keeps leveling (the spec allows waiting): 128 of 144 lives ran well past their form's gate, up to the life-level cap of 124.
-- **Misses.** Imprints per life: median 6 against a target of 1–2, for that same reason. The apex target is untestable until the locked branches exist. Time-to-kill and race parity pass: Human is the slowest race (11.5% behind the average), Slime the fastest (18% ahead).
+- **Pacing.** Measured, not tuned (the x10 event XP is assumed). Share of all lives reaching Stage 2 by 5 / 10 / 20 / 40 play hours: 49% / 60% / 71% / 71%. Stage 3: 17% / 25% / 32% / 35%. Stage 4: 2% / 4% / 11% / 14%. Stage 5: 0% / 2% / 8% / 11%. Nobody reaches Stage 6 or the apex.
+- **Explorer and Peaceful vs Fighter (Stage 2).** None are within 50%. Reach: Fighter 47 of 50 (median 2.9 h), Crafter 19 of 19 (4.8 h, 1.6x), Casual 14 of 19 (5.6 h, 1.9x), Peaceful 6 of 12 (10.2 h, 3.5x), Explorer 0 of 19. Content counts were raised x3 (a x6 test changed nothing for reach), so scarcity is not what blocks Stage 2. Cause is split between bots and rules; see the diagnosis file.
+- **Where lives end.** 40.3% of lives end between Stages 3 and 5 (target: most). Fails.
+- **Defeat rule.** Covered by unit tests. In this run no Fighter took a party or Champion fight, so it had no measured effect (a different run had 158 party fights, all timed out or fled at the 120 s cap; the 158 to 0 change is unexplained).
+- **Skills.** Median 10 per life. Static Palm is earned by 6 lives (5.0%).
+- **Misses.** Imprints median 4 against 1-2; race parity is unreadable at this seed (only one main-population Slime life); the apex target is untestable.

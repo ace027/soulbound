@@ -49,6 +49,8 @@ public sealed class LifeState
     public List<StageReach> StageLog { get; } = [];
     public string CurrentRegion { get; set; } = "";
 
+    /// <summary>All XP this life has earned, whatever it was spent on (a diagnostic; levels spend it).</summary>
+    public double XpEarned { get; set; }
     public double Counter(string name) => Counters.GetValueOrDefault(name);
     public void Bump(string name, double by = 1) => Counters[name] = Counter(name) + by;
     public int DistinctCount(string set) => Distinct.TryGetValue(set, out var s) ? s.Count : 0;
@@ -238,7 +240,7 @@ public static class LifeEngine
     public static int GainXp(LifeState l, double xp)
     {
         var lv = l.Content.Config.Spec.Levels;
-        l.FormXp += xp;
+        l.FormXp += xp; l.XpEarned += xp;
         var gained = 0;
         while (true)
         {

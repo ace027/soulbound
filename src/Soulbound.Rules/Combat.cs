@@ -19,6 +19,8 @@ public sealed class FightOptions
     public bool Ambush { get; init; }
     public bool RangedOpener { get; init; }
     public bool Daytime { get; init; } = true;
+    /// <summary>The player plus allies. Allies split the foes' attention and add their own damage.</summary>
+    public int PartySize { get; init; } = 1;
 }
 
 public sealed class FightResult
@@ -30,6 +32,10 @@ public sealed class FightResult
     public double FinalHp { get; set; }
     public double MinHpFraction { get; set; } = 1;
     public double DamageTaken { get; set; }
+    /// <summary>Damage the player dealt, and everyone's together (allies included), for the Defeat rule.</summary>
+    public double PlayerDamage { get; set; }
+    public double TotalDamage { get; set; }
+    public double PlayerShare => TotalDamage <= 0 ? 0 : PlayerDamage / TotalDamage;
     public double FireDamage { get; set; }
     public double ColdDamage { get; set; }
     public int Blocks { get; set; }
@@ -81,6 +87,7 @@ public static class Combat
 
         void FoeAttack(Foe f)
         {
+            if (o.PartySize > 1 && rng.NextDouble() >= 1.0 / o.PartySize) return;   // the blow lands on an ally
             if (rng.NextDouble() < (parry ? ac.ParryBlockChance : ac.BlockChance))
             { res.Blocks++; will = Math.Min(maxWill, will + spec.Will.PerfectParryOrDodge); return; }
             var ts = ac.CreatureTiers[f.Def.Tier];
@@ -108,7 +115,7 @@ public static class Combat
         if (o.RangedOpener && l.Race.Kind == "body")
         {
             var shots = 3;
-            for (var i = 0; i < shots; i++) { var tgt = foes.FirstOrDefault(f => f.Alive); if (tgt is null) break; tgt.Hp -= PlayerDamage(tgt, ac.BasicAttackPower, true); res.RangedHits++; }
+            for (var i = 0; i < shots; i++) { var tgt = foes.FirstOrDefault(f => f.Alive); if (tgt is null) break; var shot = PlayerDamage(tgt, ac.BasicAttackPower, true); tgt.Hp -= shot; res.PlayerDamage += shot; res.TotalDamage += shot; res.RangedHits++; }
             t = shots * ac.PlayerAttackIntervalSeconds; nextPlayer = t;
             foreach (var f in foes) f.NextAttack += t;
             foreach (var f in foes.Where(f => !f.Alive && !res.Killed.Contains(f))) res.Killed.Add(f);
@@ -137,7 +144,13 @@ public static class Combat
                 var power = skill?.Power ?? ac.BasicAttackPower;
                 var physical = skill is null || skill.System == "will";
                 var targets = skill is { Target: "area" } ? foes.Where(f => f.Alive).ToList() : [foes.First(f => f.Alive)];
-                foreach (var tg in targets) tg.Hp -= PlayerDamage(tg, power, physical);
+                foreach (var tg in targets) { var dealt = PlayerDamage(tg, power, physical); tg.Hp -= dealt; res.PlayerDamage += dealt; res.TotalDamage += dealt; }
+                for (var a = 1; a < o.PartySize; a++)
+                {
+                    var tg = foes.FirstOrDefault(f => f.Alive);
+                    if (tg is null) break;
+                    var ally = PlayerDamage(tg, power, physical) * asm.Party.AllyDamageRatio; tg.Hp -= ally; res.TotalDamage += ally;
+                }
                 if (skill is not null)
                 {
                     if (skill.System == "will") will -= Formulas.WillCost(spec.Will, power);
@@ -174,7 +187,7 @@ public static class Combat
     }
 
     /// <summary>A bot's judgement before a fight: expected fraction of max HP left after fighting the whole pack. Deterministic, ignores resource limits, so real fights can disagree.</summary>
-    public static double PredictHpFraction(ContentSet c, LifeState l, CreatureDef def, int level, int pack, bool ambush = false)
+    public static double PredictHpFraction(ContentSet c, LifeState l, CreatureDef def, int level, int pack, bool ambush = false, int party = 1)
     {
         var spec = c.Config.Spec; var ac = c.Config.Assumed.Combat;
         var st = LifeEngine.Derive(l);
@@ -185,14 +198,14 @@ public static class Combat
         var dealt = Formulas.Damage(spec.Combat, power, st.AttackScalar, Formulas.Mitigation(spec.Combat, foe.Armor, foe.Lf));
         var band = st.Spirit ? Formulas.SpiritBandFor(spec.Spirit, ac.SpiritFightManifestationPercent) : null;
         if (band is not null) dealt *= band.PhysicalDealt;
-        var tts = foe.MaxHp / Math.Max(0.01, dealt) * ac.PlayerAttackIntervalSeconds;
+        var team = 1 + (party - 1) * c.Config.Assumed.Party.AllyDamageRatio;
+        var tts = foe.MaxHp / Math.Max(0.01, dealt * team) * ac.PlayerAttackIntervalSeconds;
         var ts = ac.CreatureTiers[def.Tier];
         var taken = Formulas.Damage(spec.Combat, ts.Power, foe.Lf, Formulas.Mitigation(spec.Combat, st.Armor, st.LevelFactor));
         if (band is not null && def.Power == "will") taken *= band.PhysicalTaken;
         if (def.Tags.Contains("fire")) taken *= l.Race.FireMultiplier;
         var foeDps = taken / ac.CreatureAttackIntervalSeconds * (1 - ac.BlockChance);
-        var total = foeDps * tts * pack * (pack + 1) / 2.0;
-        if (ambush) total += taken * ac.AmbushFreeAttacks * pack;
+        var total = (foeDps * tts * pack * (pack + 1) / 2.0 + (ambush ? taken * ac.AmbushFreeAttacks * pack : 0)) / party;
         return l.Hp / st.MaxHp - total / st.MaxHp;
     }
 

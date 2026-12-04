@@ -72,7 +72,15 @@
         "kill": 5,
         "spare": 5,
         "persuade": 5,
-        "discovery": 10
+        "discovery": 10,
+        "heal": 3,
+        "tend": 2,
+        "brew": 3,
+        "trade": 2,
+        "gather": 1,
+        "tame": 5,
+        "perform": 3,
+        "scout": 2
       },
       "risk": {
         "lowHpThreshold": 0.25,
@@ -250,6 +258,29 @@
       "common": 50,
       "uncommon": 30,
       "rare": 20
+    },
+    "environmentalDangers": {
+      "_comment": "Numbers tab, Environmental dangers: hazards strike during any outdoor activity. Index 0-4 = region danger tier 1-5. Preparation halves the chance; Sanctuary zones have none; there are no ambushes outside normal creature encounters.",
+      "chancePerHourOutdoors": [
+        0.02,
+        0.05,
+        0.1,
+        0.15,
+        0.25
+      ],
+      "damageFractionOfMaxHp": [
+        0.1,
+        0.15,
+        0.25,
+        0.35,
+        0.45
+      ],
+      "preparationChanceMultiplier": 0.5
+    },
+    "defeatCondition": {
+      "_comment": "Numbers tab, 'Defeat' in conditions: any win in a party of 3 or fewer where the player dealt at least 20% of the damage. Gates the Defeat-style counters (elite_kills, champion_kills). duels_won stays solo by definition.",
+      "maxPartySize": 3,
+      "minDamageShare": 0.2
     }
   },
   "assumed": {
@@ -332,19 +363,17 @@
       "restUntilHpFraction": 0.95
     },
     "hazard": {
-      "_comment": "Chance per encounter that something much stronger finds the bot (accidents, wandering elites, ambushes).",
-      "perEncounterByRegionDanger": [
-        0,
-        0.0005,
-        0.001,
-        0.0015,
-        0.0025
+      "_comment": "Which activities count as outdoors, and how often a bot is prepared when one starts. Both are ASSUMED: the spec gives the table but not these.",
+      "outdoorActions": [
+        "hunt",
+        "explore",
+        "travel",
+        "gather",
+        "scout",
+        "tame",
+        "tend"
       ],
-      "tiersAbove": [
-        1,
-        2
-      ],
-      "ambushChance": 0.5
+      "preparedChance": 0.5
     },
     "revival": {
       "allyRevivalChance": 0.25,
@@ -454,10 +483,18 @@
             "craft": 0.1,
             "trade": 0.1,
             "tend": 0.2,
-            "brew": 0.1
+            "brew": 0.1,
+            "gather": 0.1,
+            "tame": 0.4,
+            "perform": 0.1,
+            "scout": 0.2
           },
           "tendWeight": 0,
-          "brewWeight": 0
+          "brewWeight": 0,
+          "gatherWeight": 0,
+          "tameWeight": 0.02,
+          "performWeight": 0,
+          "scoutWeight": 0
         },
         "explorer": {
           "targetLevelOffset": 0,
@@ -488,10 +525,18 @@
             "craft": 0.2,
             "trade": 0.2,
             "tend": 0.2,
-            "brew": 0.1
+            "brew": 0.1,
+            "gather": 0.3,
+            "tame": 0.3,
+            "perform": 0.2,
+            "scout": 1.0
           },
           "tendWeight": 0,
-          "brewWeight": 0
+          "brewWeight": 0,
+          "gatherWeight": 0.04,
+          "tameWeight": 0.02,
+          "performWeight": 0,
+          "scoutWeight": 0.15
         },
         "casual": {
           "targetLevelOffset": -2,
@@ -522,10 +567,18 @@
             "craft": 0.5,
             "trade": 0.5,
             "tend": 0.2,
-            "brew": 0.1
+            "brew": 0.1,
+            "gather": 0.4,
+            "tame": 0.4,
+            "perform": 0.4,
+            "scout": 0.5
           },
           "tendWeight": 0.01,
-          "brewWeight": 0.01
+          "brewWeight": 0.01,
+          "gatherWeight": 0.03,
+          "tameWeight": 0.02,
+          "performWeight": 0.03,
+          "scoutWeight": 0.04
         },
         "crafter": {
           "targetLevelOffset": -1,
@@ -556,26 +609,34 @@
             "craft": 1.0,
             "trade": 1.0,
             "tend": 0.8,
-            "brew": 0.8
+            "brew": 0.8,
+            "gather": 0.9,
+            "tame": 0.2,
+            "perform": 0.4,
+            "scout": 0.3
           },
           "tendWeight": 0.08,
-          "brewWeight": 0.08
+          "brewWeight": 0.08,
+          "gatherWeight": 0.08,
+          "tameWeight": 0,
+          "performWeight": 0.03,
+          "scoutWeight": 0
         },
         "peaceful": {
           "targetLevelOffset": 0,
           "minHpFractionAfterFight": 0.5,
           "fleeBelowHp": 0.3,
-          "exploreWeight": 0.15,
-          "meditateWeight": 0.1,
-          "spareChance": 0.2,
+          "exploreWeight": 0.08,
+          "meditateWeight": 0.08,
+          "spareChance": 0.1,
           "restBelowHp": 0.6,
           "travelChance": 0.04,
-          "craftWeight": 0.1,
+          "craftWeight": 0.04,
           "varietyPreference": 0.8,
           "hazardFleeChance": 0.8,
           "tierPreference": 0.0,
-          "healWeight": 0.2,
-          "persuadeWeight": 0.08,
+          "healWeight": 0.1,
+          "persuadeWeight": 0.06,
           "tradeWeight": 0.05,
           "neverHunts": true,
           "steeringStrength": 0.6,
@@ -590,10 +651,18 @@
             "craft": 0.4,
             "trade": 0.4,
             "tend": 0.8,
-            "brew": 0.0
+            "brew": 0.0,
+            "gather": 0.6,
+            "tame": 0.8,
+            "perform": 0.8,
+            "scout": 0.6
           },
           "tendWeight": 0.1,
-          "brewWeight": 0
+          "brewWeight": 0,
+          "gatherWeight": 0.08,
+          "tameWeight": 0.05,
+          "performWeight": 0.07,
+          "scoutWeight": 0.1
         }
       },
       "rangedOpenerChance": 0.4,
@@ -635,6 +704,20 @@
         "brew": [
           "poison",
           "acid"
+        ],
+        "gather": [
+          "crafting"
+        ],
+        "tame": [
+          "taming"
+        ],
+        "perform": [
+          "performance",
+          "sound"
+        ],
+        "scout": [
+          "exploration",
+          "sense"
         ]
       },
       "counterActions": {
@@ -658,9 +741,11 @@
       "distinctActions": {
         "species": "hunt"
       },
-      "npcsPerRegion": 6,
-      "recipesPerRegion": 5,
-      "sneakTargetsPerRegion": 3
+      "npcsPerRegion": 18,
+      "recipesPerRegion": 15,
+      "sneakTargetsPerRegion": 9,
+      "plotsPerRegion": 15,
+      "resourcesPerRegion": 12
     },
     "evolution": {
       "choiceByPersonality": true
@@ -678,7 +763,7 @@
       "absorbHealFraction": 0.05
     },
     "world": {
-      "discoverySitesPerRegion": 6,
+      "discoverySitesPerRegion": 18,
       "towns": {
         "defendChancePerPackFightInTown": 0.2,
         "peopleProtectedPerDefense": [
@@ -692,6 +777,7 @@
       "unvisitedTravelChance": 0.5
     },
     "_calibrationLog": [
+      "Run 7 (content): npcsPerRegion 6->18, recipesPerRegion 5->15, sneakTargetsPerRegion 3->9, plotsPerRegion 5->15, resourcesPerRegion 4->12, world.discoverySitesPerRegion 6->18. Set under spec item 4 (enough content that explorers and peaceful bots do not run out of new contexts) after a x3 counterfactual cut the stale-context share (Peaceful 77%->55%) and raised Peaceful Stage 2 reach 2/12->6/12. A x6 counterfactual left reach unchanged (Peaceful 6/12, Explorer 0/19), so x3 is kept. Not tuned against a report row.",
       "Run 1 (first sim): every life ended in ~4 play hours; deaths came almost entirely from `hazard`. hazard.perEncounterByRegionDanger [0,.004,.008,.012,.02] -> [0,.0005,.001,.0015,.0025].",
       "Run 2: with hazard off nobody died, but nobody got past stage 3 either: Elite and Champion foes out-damaged any player at equal level, so bots refused them and `duels_won` (Champion/Paragon) never rose. creatureTiers power: common 2.0->1.8, elite 3.5->0.8, champion 7->2.0, calamity 14->4. Elite/Champion HP is fixed by the Numbers tab's time-to-kill targets, so damage is the only free knob.",
       "Run 3: stage 3 stalled because `towns_defended`/`people_protected` (Hero/Vanguard) rarely fired. world.towns.defendChancePerPackFightInTown 0.05->0.2, peopleProtectedPerDefense [1,4]->[2,5].",
@@ -702,7 +788,20 @@
       "Run 6: every affinity event now grants XP = weight x 10 x tier multiplier (x1,2,4,8,16). The x10 (xp.affinityEventXpFactor) is ASSUMED, a starting guess per the spec, not tuned; pacing is reported as measured. Event XP is ADDED to creature kill XP (reading of 'Enemy experience grows with tier and life level'). Tier: creature tier for kills/flee/spare; region danger tier for everything else (craft has no recipes yet, so craftTierProxy = regionDangerTier).",
       "Run 6: novelty context is now action:target:region (was bucketed by level band, pack size and hp). Non-creature targets are placeholders: npc0-5 and recipe0-4 per region, discovery sites, patrols.",
       "Run 6: added Crafter and Peaceful personalities (spec shares 15 and 10 of 80, renormalised), new persuade and trade actions (trade borrows the craft base weight 3, heal borrows spare 5: the spec has no base for either), goal-steering bots (target branch picked at birth, weighted by personality) and top-up bots so every race has at least 30 lives. Peaceful bots never hunt, so they cannot die (hazards only fire inside hunts).",
-      "Run 6 tag mapping (designer approved): new tags healing, growth, decay, acid (own tag, not poison), charm, cold, grapple, performance, sound. Heal now emits healing only (was mercy+life). New bot actions: tend (growth; craft base 3, assumed) and brew (poison+acid; craft base 3, assumed). Mycelium undead kills emit decay. Rules: sporeling [healing,growth], rotweaver [absorb,decay], acid_slime [poison,acid]."
-    ]
+      "Run 6 tag mapping (designer approved): new tags healing, growth, decay, acid (own tag, not poison), charm, cold, grapple, performance, sound. Heal now emits healing only (was mercy+life). New bot actions: tend (growth; craft base 3, assumed) and brew (poison+acid; craft base 3, assumed). Mycelium undead kills emit decay. Rules: sporeling [healing,growth], rotweaver [absorb,decay], acid_slime [poison,acid].",
+      "Run 7 (item 1, Numbers tab peaceful weights): heal 3, tend 2, brew 3, trade 2, gather 1, tame 5, perform 3, scout 2 are now spec bases (spec.affinity.base); the borrowed spare/craft weights are gone. New bot actions gather/tame/perform/scout are ASSUMED: emitted tags (gather crafting; tame taming; perform performance+sound; scout exploration+sense), per-personality weights and branchAffinity, and 4 resources and 5 plots per region. Scout's context includes day/night and weather. The Peaceful mix was rebalanced (explore .15->.08, meditate .1->.08, spare .2->.1, heal .2->.1, persuade .08->.06, craft .1->.04) so the new actions fit in a mix that already summed to 0.98.",
+      "Run 7 (item 2, environmental dangers): the old hunt-only hazard (perEncounterByRegionDanger, tiersAbove, ambushChance, a stronger foe appearing mid-hunt) is removed; hazards now come from the spec's per-hour table over the play-seconds of any outdoor action. Assumed: outdoorActions (hunt, explore, travel, gather, scout, tame, tend; indoor: craft, brew, trade, heal, persuade, perform, meditate, rest), and a bot is prepared with probability hazard.preparedChance 0.5 each time an outdoor action starts. Sanctuary is a new region flag (none in sanctuary zones). Hazard damage that kills routes through the normal fall/revival path with cause `hazard`. Peaceful bots can now die.",
+      "Run 7 (item 3, Defeat): elite_kills and champion_kills (and the champion deed bonus) count only a WON fight in a party of 3 or fewer where the player dealt >= 20% of the damage (spec.defeatCondition). duels_won is unchanged (solo, enemy pack of one). Party model is ASSUMED (assumed.party): bots group up against Champions (party 3) and Calamities (party 5, which cannot count: above 3), allies deal 0.8x the player's damage, each foe attack lands on the player with probability 1/party, and forming a party costs 180 s.",
+      "Run 7 (items 4-6): map grown from 6 to 40 regions (tools/grow_map.py); 3 lightning creatures added so Static Palm is earnable; perHour hazards and party rule as above. NOT tuned: xp.affinityEventXpFactor stays 10. Diagnostic only: bots.personalities.*.roamWhenSteered (default 0) was used for counterfactual runs; see reports/run7-stage2-diagnosis.md. Explorer/Peaceful are not within 50% of Fighter Stage 2 time; Ember Touch, Frost Grip, Shadow Meld and Light Flare fell to 0 or 1 life after the map grew."
+    ],
+    "party": {
+      "_comment": "ASSUMED simple party model: bots group up against these creature tiers, using the Numbers tab's time-to-kill party size for the tier. Allies deal allyDamageRatio of the player's damage each; foes pick their target at random among the party.",
+      "groupUpTiers": [
+        "champion",
+        "calamity"
+      ],
+      "allyDamageRatio": 0.8,
+      "formationSeconds": 180
+    }
   }
 }

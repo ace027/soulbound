@@ -13,11 +13,14 @@
       "neighbors": [
         "verdant_deep",
         "hollow_barrows",
-        "frostreach"
+        "frostreach",
+        "goldmeadow",
+        "millbrook"
       ],
       "sunlit": true,
       "hasShrine": true,
-      "hasTown": true
+      "hasTown": true,
+      "sanctuary": true
     },
     {
       "id": "verdant_deep",
@@ -32,11 +35,13 @@
         "sunfields",
         "ashlands",
         "underdeep",
-        "frostreach"
+        "frostreach",
+        "whisperwood"
       ],
       "sunlit": false,
       "hasShrine": true,
-      "hasTown": false
+      "hasTown": false,
+      "sanctuary": false
     },
     {
       "id": "ashlands",
@@ -50,11 +55,14 @@
       },
       "neighbors": [
         "verdant_deep",
-        "underdeep"
+        "underdeep",
+        "cinderwaste",
+        "magma_rift"
       ],
       "sunlit": false,
       "hasShrine": false,
-      "hasTown": false
+      "hasTown": false,
+      "sanctuary": false
     },
     {
       "id": "frostreach",
@@ -68,11 +76,13 @@
       "neighbors": [
         "sunfields",
         "verdant_deep",
-        "hollow_barrows"
+        "hollow_barrows",
+        "rimehold"
       ],
       "sunlit": false,
       "hasShrine": false,
-      "hasTown": false
+      "hasTown": false,
+      "sanctuary": false
     },
     {
       "id": "hollow_barrows",
@@ -86,11 +96,13 @@
       "neighbors": [
         "sunfields",
         "frostreach",
-        "underdeep"
+        "underdeep",
+        "gravemoor"
       ],
       "sunlit": false,
       "hasShrine": true,
-      "hasTown": false
+      "hasTown": false,
+      "sanctuary": false
     },
     {
       "id": "underdeep",
@@ -105,11 +117,641 @@
       "neighbors": [
         "verdant_deep",
         "ashlands",
-        "hollow_barrows"
+        "hollow_barrows",
+        "gloamcaverns",
+        "blackroot_depths"
       ],
       "sunlit": false,
       "hasShrine": false,
-      "hasTown": false
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "goldmeadow",
+      "number": 7,
+      "dangerTier": 1,
+      "aether": {
+        "life": 1.5,
+        "light": 1.5,
+        "dark": 0.5
+      },
+      "neighbors": [
+        "sunfields",
+        "larkspur_vale",
+        "millbrook"
+      ],
+      "sunlit": true,
+      "hasShrine": true,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "larkspur_vale",
+      "number": 8,
+      "dangerTier": 1,
+      "aether": {
+        "life": 1.5,
+        "light": 1.5,
+        "dark": 0.5
+      },
+      "neighbors": [
+        "goldmeadow",
+        "dewfall_glen"
+      ],
+      "sunlit": true,
+      "hasShrine": false,
+      "hasTown": true,
+      "sanctuary": true
+    },
+    {
+      "id": "millbrook",
+      "number": 9,
+      "dangerTier": 1,
+      "aether": {
+        "life": 1.5,
+        "light": 1.5,
+        "dark": 0.5
+      },
+      "neighbors": [
+        "sunfields",
+        "goldmeadow",
+        "hayfen"
+      ],
+      "sunlit": true,
+      "hasShrine": false,
+      "hasTown": true,
+      "sanctuary": true
+    },
+    {
+      "id": "hayfen",
+      "number": 10,
+      "dangerTier": 1,
+      "aether": {
+        "life": 1.5,
+        "light": 1.5,
+        "dark": 0.5
+      },
+      "neighbors": [
+        "millbrook",
+        "cloverdown",
+        "mirewater"
+      ],
+      "sunlit": true,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "cloverdown",
+      "number": 11,
+      "dangerTier": 1,
+      "aether": {
+        "life": 1.5,
+        "light": 1.5,
+        "dark": 0.5
+      },
+      "neighbors": [
+        "hayfen",
+        "bramblewick"
+      ],
+      "sunlit": true,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "bramblewick",
+      "number": 12,
+      "dangerTier": 1,
+      "aether": {
+        "life": 1.5,
+        "light": 1.5,
+        "dark": 0.5
+      },
+      "neighbors": [
+        "cloverdown",
+        "dewfall_glen",
+        "rimehold"
+      ],
+      "sunlit": true,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "dewfall_glen",
+      "number": 13,
+      "dangerTier": 1,
+      "aether": {
+        "life": 1.5,
+        "light": 1.5,
+        "dark": 0.5
+      },
+      "neighbors": [
+        "larkspur_vale",
+        "bramblewick",
+        "mossglen"
+      ],
+      "sunlit": true,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "whisperwood",
+      "number": 14,
+      "dangerTier": 2,
+      "aether": {
+        "life": 1.5,
+        "wind": 1.5,
+        "null": 0.5
+      },
+      "neighbors": [
+        "verdant_deep",
+        "mossglen",
+        "fernhollow"
+      ],
+      "sunlit": false,
+      "hasShrine": true,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "mossglen",
+      "number": 15,
+      "dangerTier": 2,
+      "aether": {
+        "life": 1.5,
+        "wind": 1.5,
+        "null": 0.5
+      },
+      "neighbors": [
+        "whisperwood",
+        "thornwick",
+        "dewfall_glen"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "thornwick",
+      "number": 16,
+      "dangerTier": 2,
+      "aether": {
+        "life": 1.5,
+        "wind": 1.5,
+        "null": 0.5
+      },
+      "neighbors": [
+        "mossglen",
+        "elderbough"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": true,
+      "sanctuary": true
+    },
+    {
+      "id": "elderbough",
+      "number": 17,
+      "dangerTier": 2,
+      "aether": {
+        "life": 1.5,
+        "wind": 1.5,
+        "null": 0.5
+      },
+      "neighbors": [
+        "thornwick",
+        "fernhollow",
+        "galecrest"
+      ],
+      "sunlit": false,
+      "hasShrine": true,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "fernhollow",
+      "number": 18,
+      "dangerTier": 2,
+      "aether": {
+        "life": 1.5,
+        "wind": 1.5,
+        "null": 0.5
+      },
+      "neighbors": [
+        "elderbough",
+        "whisperwood",
+        "saltmarsh"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "mirewater",
+      "number": 19,
+      "dangerTier": 2,
+      "aether": {
+        "water": 1.5,
+        "life": 1.5,
+        "wind": 0.5
+      },
+      "neighbors": [
+        "hayfen",
+        "reedhollow"
+      ],
+      "sunlit": false,
+      "hasShrine": true,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "reedhollow",
+      "number": 20,
+      "dangerTier": 2,
+      "aether": {
+        "water": 1.5,
+        "life": 1.5,
+        "wind": 0.5
+      },
+      "neighbors": [
+        "mirewater",
+        "gloamfen"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "gloamfen",
+      "number": 21,
+      "dangerTier": 2,
+      "aether": {
+        "water": 1.5,
+        "life": 1.5,
+        "wind": 0.5
+      },
+      "neighbors": [
+        "reedhollow",
+        "bogmoor",
+        "gravemoor"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "bogmoor",
+      "number": 22,
+      "dangerTier": 2,
+      "aether": {
+        "water": 1.5,
+        "life": 1.5,
+        "wind": 0.5
+      },
+      "neighbors": [
+        "gloamfen",
+        "saltmarsh"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "saltmarsh",
+      "number": 23,
+      "dangerTier": 2,
+      "aether": {
+        "water": 1.5,
+        "life": 1.5,
+        "wind": 0.5
+      },
+      "neighbors": [
+        "bogmoor",
+        "fernhollow"
+      ],
+      "sunlit": true,
+      "hasShrine": false,
+      "hasTown": true,
+      "sanctuary": false
+    },
+    {
+      "id": "galecrest",
+      "number": 24,
+      "dangerTier": 3,
+      "aether": {
+        "wind": 1.5,
+        "light": 1.5,
+        "earth": 0.5
+      },
+      "neighbors": [
+        "elderbough",
+        "stormspire"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": true,
+      "sanctuary": false
+    },
+    {
+      "id": "stormspire",
+      "number": 25,
+      "dangerTier": 3,
+      "aether": {
+        "wind": 1.5,
+        "light": 1.5,
+        "earth": 0.5
+      },
+      "neighbors": [
+        "galecrest",
+        "thunderpeak"
+      ],
+      "sunlit": false,
+      "hasShrine": true,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "thunderpeak",
+      "number": 26,
+      "dangerTier": 3,
+      "aether": {
+        "wind": 1.5,
+        "light": 1.5,
+        "earth": 0.5
+      },
+      "neighbors": [
+        "stormspire",
+        "voltaic_steppe"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "voltaic_steppe",
+      "number": 27,
+      "dangerTier": 3,
+      "aether": {
+        "wind": 1.5,
+        "light": 1.5,
+        "earth": 0.5
+      },
+      "neighbors": [
+        "thunderpeak",
+        "slagfield"
+      ],
+      "sunlit": true,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "gravemoor",
+      "number": 28,
+      "dangerTier": 3,
+      "aether": {
+        "dark": 1.5,
+        "null": 1.5,
+        "life": 0.5
+      },
+      "neighbors": [
+        "hollow_barrows",
+        "boneyard_rise",
+        "gloamfen"
+      ],
+      "sunlit": false,
+      "hasShrine": true,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "boneyard_rise",
+      "number": 29,
+      "dangerTier": 3,
+      "aether": {
+        "dark": 1.5,
+        "null": 1.5,
+        "life": 0.5
+      },
+      "neighbors": [
+        "gravemoor",
+        "ossuary_deep"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "ossuary_deep",
+      "number": 30,
+      "dangerTier": 4,
+      "aether": {
+        "dark": 1.5,
+        "null": 1.5,
+        "life": 0.5
+      },
+      "neighbors": [
+        "boneyard_rise",
+        "blackroot_depths"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "cinderwaste",
+      "number": 31,
+      "dangerTier": 3,
+      "aether": {
+        "fire": 1.5,
+        "earth": 1.5,
+        "water": 0.5
+      },
+      "neighbors": [
+        "ashlands",
+        "slagfield",
+        "crystal_warren"
+      ],
+      "sunlit": false,
+      "hasShrine": true,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "slagfield",
+      "number": 32,
+      "dangerTier": 3,
+      "aether": {
+        "fire": 1.5,
+        "earth": 1.5,
+        "water": 0.5
+      },
+      "neighbors": [
+        "voltaic_steppe",
+        "cinderwaste",
+        "magma_rift"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "magma_rift",
+      "number": 33,
+      "dangerTier": 4,
+      "aether": {
+        "fire": 1.5,
+        "earth": 1.5,
+        "water": 0.5
+      },
+      "neighbors": [
+        "slagfield",
+        "ashlands"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "rimehold",
+      "number": 34,
+      "dangerTier": 3,
+      "aether": {
+        "null": 1.5,
+        "water": 1.5,
+        "fire": 0.5
+      },
+      "neighbors": [
+        "frostreach",
+        "glacier_gate",
+        "bramblewick"
+      ],
+      "sunlit": false,
+      "hasShrine": true,
+      "hasTown": true,
+      "sanctuary": false
+    },
+    {
+      "id": "glacier_gate",
+      "number": 35,
+      "dangerTier": 3,
+      "aether": {
+        "null": 1.5,
+        "water": 1.5,
+        "fire": 0.5
+      },
+      "neighbors": [
+        "rimehold",
+        "whiteout_expanse"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "whiteout_expanse",
+      "number": 36,
+      "dangerTier": 4,
+      "aether": {
+        "null": 1.5,
+        "water": 1.5,
+        "fire": 0.5
+      },
+      "neighbors": [
+        "glacier_gate"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "gloamcaverns",
+      "number": 37,
+      "dangerTier": 3,
+      "aether": {
+        "earth": 1.5,
+        "dark": 1.5,
+        "light": 0.5
+      },
+      "neighbors": [
+        "underdeep",
+        "crystal_warren"
+      ],
+      "sunlit": false,
+      "hasShrine": true,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "crystal_warren",
+      "number": 38,
+      "dangerTier": 3,
+      "aether": {
+        "earth": 1.5,
+        "dark": 1.5,
+        "light": 0.5
+      },
+      "neighbors": [
+        "gloamcaverns",
+        "abyssal_hollow",
+        "cinderwaste"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": true,
+      "sanctuary": false
+    },
+    {
+      "id": "abyssal_hollow",
+      "number": 39,
+      "dangerTier": 4,
+      "aether": {
+        "earth": 1.5,
+        "dark": 1.5,
+        "light": 0.5
+      },
+      "neighbors": [
+        "crystal_warren",
+        "blackroot_depths"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
+    },
+    {
+      "id": "blackroot_depths",
+      "number": 40,
+      "dangerTier": 4,
+      "aether": {
+        "earth": 1.5,
+        "dark": 1.5,
+        "light": 0.5
+      },
+      "neighbors": [
+        "abyssal_hollow",
+        "underdeep",
+        "ossuary_deep"
+      ],
+      "sunlit": false,
+      "hasShrine": false,
+      "hasTown": false,
+      "sanctuary": false
     }
   ]
 }

@@ -38,6 +38,8 @@ public sealed class SpecConfig
     public SpiritConfig Spirit { get; set; } = new();
     public PowerBudgetsConfig PowerBudgets { get; set; } = new();
     public SoulConfig Soul { get; set; } = new();
+    public EnvironmentalDangersConfig EnvironmentalDangers { get; set; } = new();
+    public DefeatConditionConfig DefeatCondition { get; set; } = new();
     public Dictionary<string, double> RarityDrawWeights { get; set; } = new();
 }
 
@@ -191,6 +193,7 @@ public sealed class AssumedConfig
     public XpAssumed Xp { get; set; } = new();
     public PacingAssumed Pacing { get; set; } = new();
     public HazardAssumed Hazard { get; set; } = new();
+    public PartyAssumed Party { get; set; } = new();
     public RevivalAssumed Revival { get; set; } = new();
     public EssenceAssumed Essence { get; set; } = new();
     public BotsAssumed Bots { get; set; } = new();
@@ -271,7 +274,20 @@ public sealed class PacingAssumed
     public double RestUntilHpFraction { get; set; }
 }
 
-public sealed class HazardAssumed { public double[] PerEncounterByRegionDanger { get; set; } = []; public int[] TiersAbove { get; set; } = [1, 1]; public double AmbushChance { get; set; } }
+public sealed class HazardAssumed { public string[] OutdoorActions { get; set; } = []; public double PreparedChance { get; set; } }
+
+/// <summary>Numbers tab, 'Defeat' in conditions.</summary>
+public sealed class DefeatConditionConfig { public int MaxPartySize { get; set; } = 3; public double MinDamageShare { get; set; } = 0.2; }
+
+public sealed class PartyAssumed { public string[] GroupUpTiers { get; set; } = []; public double AllyDamageRatio { get; set; } = 0.8; public double FormationSeconds { get; set; } }
+
+/// <summary>Numbers tab, Environmental dangers. Index 0-4 is region danger tier 1-5.</summary>
+public sealed class EnvironmentalDangersConfig
+{
+    public double[] ChancePerHourOutdoors { get; set; } = [];
+    public double[] DamageFractionOfMaxHp { get; set; } = [];
+    public double PreparationChanceMultiplier { get; set; } = 0.5;
+}
 
 public sealed class RevivalAssumed
 {
@@ -308,12 +324,18 @@ public sealed class PersonalityConfig
     public double TierPreference { get; set; }
     public double TendWeight { get; init; }
     public double BrewWeight { get; init; }
+    public double GatherWeight { get; init; }
+    public double TameWeight { get; init; }
+    public double PerformWeight { get; init; }
+    public double ScoutWeight { get; init; }
     public double HealWeight { get; set; }
     public double PersuadeWeight { get; set; }
     public double TradeWeight { get; set; }
     public bool NeverHunts { get; set; }
     /// <summary>Chance per step that the bot does something its current goal needs instead of its usual mix.</summary>
     public double SteeringStrength { get; set; }
+    /// <summary>Counterfactual knob, 0 in the shipped config: chance that a steered step is spent moving on to somewhere with fresh contexts instead.</summary>
+    public double RoamWhenSteered { get; set; }
     /// <summary>How much this personality likes each kind of action; weighs the choice of target branch.</summary>
     public Dictionary<string, double> BranchAffinity { get; set; } = new();
 }
@@ -335,4 +357,6 @@ public sealed class BotsAssumed
     public int NpcsPerRegion { get; set; } = 6;
     public int RecipesPerRegion { get; set; } = 5;
     public int SneakTargetsPerRegion { get; set; } = 3;
+    public int PlotsPerRegion { get; set; } = 5;
+    public int ResourcesPerRegion { get; set; } = 4;
 }

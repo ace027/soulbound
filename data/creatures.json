@@ -13,7 +13,22 @@
       ],
       "regions": [
         "verdant_deep",
-        "frostreach"
+        "frostreach",
+        "goldmeadow",
+        "larkspur_vale",
+        "millbrook",
+        "hayfen",
+        "cloverdown",
+        "bramblewick",
+        "dewfall_glen",
+        "whisperwood",
+        "mossglen",
+        "thornwick",
+        "elderbough",
+        "fernhollow",
+        "rimehold",
+        "glacier_gate",
+        "whiteout_expanse"
       ],
       "teaches": "scent_tracking",
       "terror": false,
@@ -31,7 +46,24 @@
       ],
       "regions": [
         "sunfields",
-        "verdant_deep"
+        "verdant_deep",
+        "goldmeadow",
+        "larkspur_vale",
+        "millbrook",
+        "hayfen",
+        "cloverdown",
+        "bramblewick",
+        "dewfall_glen",
+        "whisperwood",
+        "mossglen",
+        "thornwick",
+        "elderbough",
+        "fernhollow",
+        "mirewater",
+        "reedhollow",
+        "gloamfen",
+        "bogmoor",
+        "saltmarsh"
       ],
       "teaches": "power_strike",
       "terror": false,
@@ -48,7 +80,11 @@
         "beast"
       ],
       "regions": [
-        "underdeep"
+        "underdeep",
+        "gloamcaverns",
+        "crystal_warren",
+        "abyssal_hollow",
+        "blackroot_depths"
       ],
       "teaches": "endurance",
       "terror": false,
@@ -67,7 +103,10 @@
         "stealth"
       ],
       "regions": [
-        "underdeep"
+        "underdeep",
+        "gloamcaverns",
+        "abyssal_hollow",
+        "blackroot_depths"
       ],
       "teaches": "shadow_meld",
       "terror": false,
@@ -84,7 +123,16 @@
         "absorb"
       ],
       "regions": [
-        "underdeep"
+        "underdeep",
+        "mirewater",
+        "reedhollow",
+        "gloamfen",
+        "bogmoor",
+        "saltmarsh",
+        "gloamcaverns",
+        "crystal_warren",
+        "abyssal_hollow",
+        "blackroot_depths"
       ],
       "teaches": null,
       "terror": false,
@@ -102,7 +150,26 @@
       ],
       "regions": [
         "underdeep",
-        "sunfields"
+        "sunfields",
+        "goldmeadow",
+        "larkspur_vale",
+        "millbrook",
+        "hayfen",
+        "cloverdown",
+        "bramblewick",
+        "dewfall_glen",
+        "mirewater",
+        "reedhollow",
+        "gloamfen",
+        "bogmoor",
+        "saltmarsh",
+        "cinderwaste",
+        "slagfield",
+        "magma_rift",
+        "gloamcaverns",
+        "crystal_warren",
+        "abyssal_hollow",
+        "blackroot_depths"
       ],
       "teaches": null,
       "terror": false,
@@ -120,7 +187,11 @@
         "combat"
       ],
       "regions": [
-        "underdeep"
+        "underdeep",
+        "gloamcaverns",
+        "crystal_warren",
+        "abyssal_hollow",
+        "blackroot_depths"
       ],
       "teaches": "battle_cry",
       "terror": false,
@@ -137,7 +208,10 @@
         "undead"
       ],
       "regions": [
-        "hollow_barrows"
+        "hollow_barrows",
+        "gravemoor",
+        "boneyard_rise",
+        "ossuary_deep"
       ],
       "teaches": "pain_tolerance",
       "terror": false,
@@ -155,7 +229,11 @@
         "disease"
       ],
       "regions": [
-        "hollow_barrows"
+        "hollow_barrows",
+        "gloamfen",
+        "gravemoor",
+        "boneyard_rise",
+        "ossuary_deep"
       ],
       "teaches": null,
       "terror": false,
@@ -173,7 +251,10 @@
         "dark"
       ],
       "regions": [
-        "hollow_barrows"
+        "hollow_barrows",
+        "gravemoor",
+        "boneyard_rise",
+        "ossuary_deep"
       ],
       "teaches": null,
       "terror": false,
@@ -193,7 +274,13 @@
       ],
       "regions": [
         "hollow_barrows",
-        "frostreach"
+        "frostreach",
+        "gravemoor",
+        "boneyard_rise",
+        "ossuary_deep",
+        "rimehold",
+        "glacier_gate",
+        "whiteout_expanse"
       ],
       "teaches": "fear_resistance",
       "terror": true,
@@ -211,7 +298,8 @@
         "dark"
       ],
       "regions": [
-        "hollow_barrows"
+        "hollow_barrows",
+        "ossuary_deep"
       ],
       "teaches": null,
       "terror": false,
@@ -228,7 +316,10 @@
         "fire"
       ],
       "regions": [
-        "ashlands"
+        "ashlands",
+        "cinderwaste",
+        "slagfield",
+        "magma_rift"
       ],
       "teaches": "ember_touch",
       "terror": false,
@@ -246,7 +337,15 @@
         "ice"
       ],
       "regions": [
-        "frostreach"
+        "frostreach",
+        "mirewater",
+        "reedhollow",
+        "gloamfen",
+        "bogmoor",
+        "saltmarsh",
+        "rimehold",
+        "glacier_gate",
+        "whiteout_expanse"
       ],
       "teaches": "frost_grip",
       "terror": false,
@@ -263,7 +362,18 @@
         "earth"
       ],
       "regions": [
-        "underdeep"
+        "underdeep",
+        "galecrest",
+        "stormspire",
+        "thunderpeak",
+        "voltaic_steppe",
+        "cinderwaste",
+        "slagfield",
+        "magma_rift",
+        "gloamcaverns",
+        "crystal_warren",
+        "abyssal_hollow",
+        "blackroot_depths"
       ],
       "teaches": "stone_skin",
       "terror": false,
@@ -281,7 +391,8 @@
         "earth"
       ],
       "regions": [
-        "ashlands"
+        "ashlands",
+        "magma_rift"
       ],
       "teaches": "fire_resistance",
       "terror": false,
@@ -299,7 +410,19 @@
         "light"
       ],
       "regions": [
-        "verdant_deep"
+        "verdant_deep",
+        "goldmeadow",
+        "larkspur_vale",
+        "millbrook",
+        "hayfen",
+        "cloverdown",
+        "bramblewick",
+        "dewfall_glen",
+        "whisperwood",
+        "mossglen",
+        "thornwick",
+        "elderbough",
+        "fernhollow"
       ],
       "teaches": "light_flare",
       "terror": false,
@@ -316,7 +439,10 @@
         "spirit"
       ],
       "regions": [
-        "hollow_barrows"
+        "hollow_barrows",
+        "gravemoor",
+        "boneyard_rise",
+        "ossuary_deep"
       ],
       "teaches": "danger_sense",
       "terror": false,
@@ -335,7 +461,12 @@
         "trickery"
       ],
       "regions": [
-        "verdant_deep"
+        "verdant_deep",
+        "whisperwood",
+        "mossglen",
+        "thornwick",
+        "elderbough",
+        "fernhollow"
       ],
       "teaches": null,
       "terror": false,
@@ -354,9 +485,70 @@
         "water"
       ],
       "regions": [
-        "frostreach"
+        "frostreach",
+        "whiteout_expanse"
       ],
       "teaches": "cold_resistance",
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "storm_hawk",
+      "family": "beast",
+      "tier": "lesser",
+      "behavior": "skirmisher",
+      "power": "will",
+      "tags": [
+        "beast",
+        "lightning",
+        "wind"
+      ],
+      "number": 21,
+      "regions": [
+        "galecrest",
+        "stormspire",
+        "thunderpeak",
+        "voltaic_steppe"
+      ],
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "spark_elemental",
+      "family": "elemental",
+      "tier": "common",
+      "behavior": "caster",
+      "power": "magic",
+      "tags": [
+        "lightning"
+      ],
+      "number": 22,
+      "regions": [
+        "galecrest",
+        "stormspire",
+        "thunderpeak",
+        "voltaic_steppe"
+      ],
+      "terror": false,
+      "humanoid": false
+    },
+    {
+      "id": "thunderhorn_stag",
+      "family": "beast",
+      "tier": "elite",
+      "behavior": "bruiser",
+      "power": "will",
+      "tags": [
+        "beast",
+        "lightning"
+      ],
+      "number": 23,
+      "regions": [
+        "galecrest",
+        "stormspire",
+        "thunderpeak",
+        "voltaic_steppe"
+      ],
       "terror": false,
       "humanoid": false
     }

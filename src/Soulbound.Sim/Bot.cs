@@ -6,7 +6,7 @@ public sealed record LifeRecord(
     int BotId, string Personality, string Schedule, int LifeIndex, string RaceId, string FinalForm, int MaxStage, int LifeLevel,
     double PlayHours, double[] StageHours, double[] StageDay, double BornDay, double EndDay, int CatalogSkills, int RaceSkills,
     double Essence, int Imprints, string End, bool TurningEnded, int Revived, int MaxMastery, List<string> Skills, List<string> Purchases, string? DeathImprint,
-    string? TargetBranch, bool TopUp);
+    string? TargetBranch, bool TopUp, string TopForm, double DuelsWon, double EliteKills, double ChampionKills);
 
 public sealed class BotAgent
 {
@@ -32,6 +32,21 @@ public sealed class BotAgent
     public string? TargetBranch { get; set; }
     public string? GoalFormId { get; set; }
     public List<string> GoalActions { get; } = [];
+    /// <summary>The kind of action the last step ended up doing (a fallback overrides it), for the outdoor hazard roll.</summary>
+    public string? LastAction { get; set; }
+    public int HazardHits { get; set; }
+    public int PartyFights { get; set; }
+    public int PartyDefeatWins { get; set; }
+    public int PartyWon { get; set; }
+    public int PartyFled { get; set; }
+    public int PartyDied { get; set; }
+    public double PartyShareSum { get; set; }
+    public int SoloChampionFights { get; set; }
+    /// <summary>Diagnostics by action kind, over the whole run: XP earned, play-seconds spent, affinity events, and how many of those events hit a context already seen at least 3 times (novelty 0.25 or less).</summary>
+    public Dictionary<string, double> XpBy { get; } = [];
+    public Dictionary<string, double> SecondsBy { get; } = [];
+    public Dictionary<string, int> EventsBy { get; } = [];
+    public Dictionary<string, int> StaleBy { get; } = [];
 }
 
 /// <summary>Plays one bot through a turning. Bots choose actions; the Rules library decides what happens.</summary>
@@ -80,13 +95,41 @@ public sealed class Simulator(ContentSet content, int days)
         var earned = l.EarnedThisLife.Distinct().ToList();   // earned this life: echoes do not count, an evolved skill counts both steps
         bot.Lives.Add(new LifeRecord(bot.Id, bot.Personality, bot.Schedule, bot.Lives.Count + 1, l.Race.Id, l.FormId, l.Stage, l.LifeLevel,
             l.PlayMinutes / 60, stageHours, stageDay, l.BornClockMinutes / 1440, bot.Clock / 1440, l.SkillsUnlocked, l.RaceSkills,
-            d.Earned, d.Purchases.Count, end, turningEnded, bot.RevivedThisLife, l.Skills.Values.Select(s => s.Level).DefaultIfEmpty(0).Max(), earned, d.Purchases, d.DeathImprint, bot.TargetBranch, bot.TopUp));
+            d.Earned, d.Purchases.Count, end, turningEnded, bot.RevivedThisLife, l.Skills.Values.Select(s => s.Level).DefaultIfEmpty(0).Max(), earned, d.Purchases, d.DeathImprint, bot.TargetBranch, bot.TopUp,
+            string.Join(",", l.Form.OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Key}:{kv.Value:0}")),
+            l.Counter(Counters.DuelsWon), l.Counter(Counters.EliteKills), l.Counter(Counters.ChampionKills)));
     }
 
     // ------------------------------------------------------------- one step
 
     /// <summary>Do one thing; return how many play-seconds it took.</summary>
     private double Step(BotAgent bot)
+    {
+        var before = bot.Life; var start = _c.Regions[bot.Region];
+        bot.LastAction = null;
+        var xp0 = before.XpEarned;
+        var seconds = StepCore(bot);
+        var kind = bot.LastAction ?? "other";
+        bot.XpBy[kind] = bot.XpBy.GetValueOrDefault(kind) + before.XpEarned - xp0;
+        bot.SecondsBy[kind] = bot.SecondsBy.GetValueOrDefault(kind) + seconds;
+        if (!ReferenceEquals(before, bot.Life)) return seconds;   // the life already ended in the action
+        if (bot.LastAction is { } a && _cfg.Assumed.Hazard.OutdoorActions.Contains(a) && !start.Sanctuary) seconds += OutdoorHazard(bot, start, seconds);
+        return seconds;
+    }
+
+    /// <summary>Numbers tab, Environmental dangers: a hazard can strike during any outdoor activity, at a per-hour chance by region danger tier, halved when the bot is prepared. Returns extra seconds spent if the hit was fatal.</summary>
+    private double OutdoorHazard(BotAgent bot, RegionDef region, double seconds)
+    {
+        var l = bot.Life; var d = _cfg.Spec.EnvironmentalDangers; var rng = bot.Rng;
+        var t = Math.Clamp(region.DangerTier, 1, d.ChancePerHourOutdoors.Length) - 1;
+        var perHour = d.ChancePerHourOutdoors[t] * (rng.NextDouble() < _cfg.Assumed.Hazard.PreparedChance ? d.PreparationChanceMultiplier : 1);
+        if (rng.NextDouble() >= 1 - Math.Pow(1 - perHour, seconds / 3600.0)) return 0;
+        bot.HazardHits++;
+        l.Hp -= d.DamageFractionOfMaxHp[t] * LifeEngine.Derive(l).MaxHp;
+        return l.Hp <= 0 ? Fall(bot, "hazard") : 0;
+    }
+
+    private double StepCore(BotAgent bot)
     {
         var l = bot.Life; var P = bot.P; var rng = bot.Rng;
         var st = LifeEngine.Derive(l);
@@ -95,7 +138,10 @@ public sealed class Simulator(ContentSet content, int days)
         if (l.Race.Id == "mycelium" && region.Sunlit && IsDaytime(bot)) return Travel(bot);   // open sun drains Manifestation
         // A bot with a goal does what that goal needs some of the time, and otherwise plays its usual mix.
         if (bot.GoalActions.Count > 0 && rng.NextDouble() < P.SteeringStrength)
+        {
+            if (P.RoamWhenSteered > 0 && rng.NextDouble() < P.RoamWhenSteered) return Travel(bot);
             return Do(bot, bot.GoalActions[rng.Next(bot.GoalActions.Count)], st, region, steered: true);
+        }
         var r = rng.NextDouble();
         if ((r -= P.ExploreWeight) < 0) return Explore(bot, steered: false);
         if ((r -= P.MeditateWeight) < 0) return Meditate(bot);
@@ -106,11 +152,15 @@ public sealed class Simulator(ContentSet content, int days)
         if ((r -= P.TradeWeight) < 0) return Trade(bot);
         if ((r -= P.TendWeight) < 0) return Tend(bot);
         if ((r -= P.BrewWeight) < 0) return Brew(bot);
+        if ((r -= P.GatherWeight) < 0) return Gather(bot);
+        if ((r -= P.TameWeight) < 0) return Tame(bot);
+        if ((r -= P.PerformWeight) < 0) return Perform(bot);
+        if ((r -= P.ScoutWeight) < 0) return Scout(bot);
         if (rng.NextDouble() < P.TravelChance) return Travel(bot);
         return P.NeverHunts ? Do(bot, PeacefulFiller[rng.Next(PeacefulFiller.Length)], st, region, steered: false) : Hunt(bot, st, region);
     }
 
-    private static readonly string[] PeacefulFiller = ["heal", "spare", "persuade", "explore", "meditate", "tend"];
+    private static readonly string[] PeacefulFiller = ["heal", "spare", "persuade", "explore", "meditate", "tend", "gather", "scout", "perform"];
 
     private double Do(BotAgent bot, string action, Stats st, RegionDef region, bool steered) => action switch
     {
@@ -125,6 +175,10 @@ public sealed class Simulator(ContentSet content, int days)
         "trade" => Trade(bot),
         "tend" => Tend(bot),
         "brew" => Brew(bot),
+        "gather" => Gather(bot),
+        "tame" => Tame(bot),
+        "perform" => Perform(bot),
+        "scout" => Scout(bot),
         _ => throw new InvalidOperationException($"unknown bot action '{action}'"),
     };
 
@@ -132,6 +186,7 @@ public sealed class Simulator(ContentSet content, int days)
 
     private double Rest(BotAgent bot, Stats st)
     {
+        bot.LastAction = "rest";
         var l = bot.Life;
         var seconds = Math.Max(5, (st.MaxHp - l.Hp) / (_cfg.Assumed.Pacing.RestHpRegenPerSecond * st.MaxHp));
         l.Hp = st.MaxHp; l.Motes = st.MaxMotes;
@@ -141,6 +196,9 @@ public sealed class Simulator(ContentSet content, int days)
     /// <summary>Log an affinity event and level on the XP it grants (Numbers tab: XP from every playstyle).</summary>
     private void Event(BotAgent bot, string[] tags, string baseKey, double risk, string context, double outcome, int tier)
     {
+        var kind = bot.LastAction ?? "other";
+        bot.EventsBy[kind] = bot.EventsBy.GetValueOrDefault(kind) + 1;
+        if (bot.Life.ContextsSeen.GetValueOrDefault(context) >= 3) bot.StaleBy[kind] = bot.StaleBy.GetValueOrDefault(kind) + 1;
         var ev = LifeEngine.AddEvent(bot.Life, tags, _cfg.Spec.Affinity.Base[baseKey], risk, context, outcome, tier);
         LifeEngine.GainXp(bot.Life, ev.Xp);
     }
@@ -152,6 +210,7 @@ public sealed class Simulator(ContentSet content, int days)
 
     private double Explore(BotAgent bot, bool steered)
     {
+        bot.LastAction = "explore";
         var l = bot.Life; var rng = bot.Rng;
         var found = l.SitesFound.GetValueOrDefault(bot.Region);
         var s = _cfg.Spec.Affinity; var tier = RegionTier(bot.Region);
@@ -171,6 +230,7 @@ public sealed class Simulator(ContentSet content, int days)
 
     private double Meditate(BotAgent bot)
     {
+        bot.LastAction = "meditate";
         var l = bot.Life; var region = _c.Regions[bot.Region]; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Meditations);
         if (region.HasShrine) l.Bump(Counters.ShrinesMeditated);
@@ -182,6 +242,7 @@ public sealed class Simulator(ContentSet content, int days)
     /// <summary>Spare a creature that could have been fought (mercy). Its tier is the creature's.</summary>
     private double Spare(BotAgent bot)
     {
+        bot.LastAction = "spare";
         var l = bot.Life; var s = _cfg.Spec.Affinity;
         var pool = CreaturesIn(bot.Region);
         if (pool.Count == 0) return Travel(bot);
@@ -192,18 +253,20 @@ public sealed class Simulator(ContentSet content, int days)
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
 
-    /// <summary>Heal someone in the region. The spec has no base weight for healing, so it borrows the spare weight (5).</summary>
+    /// <summary>Heal someone in the region (Numbers tab: base weight 3).</summary>
     private double Heal(BotAgent bot)
     {
+        bot.LastAction = "heal";
         var l = bot.Life; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Heals, bot.Rng.Next(1, 4));
-        Event(bot, TagsOf("heal"), "spare", 1, Formulas.Context("heal", $"npc{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("heal"), "heal", 1, Formulas.Context("heal", $"npc{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
 
     private double Persuade(BotAgent bot)
     {
+        bot.LastAction = "persuade";
         var s = _cfg.Spec.Affinity;
         Event(bot, TagsOf("persuade"), "persuade", 1, Formulas.Context("persuade", $"npc{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
@@ -212,6 +275,7 @@ public sealed class Simulator(ContentSet content, int days)
 
     private double Craft(BotAgent bot)
     {
+        bot.LastAction = "craft";
         var l = bot.Life; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Crafts);
         Event(bot, TagsOf("craft"), "craft", 1, Formulas.Context("craft", $"recipe{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
@@ -219,34 +283,86 @@ public sealed class Simulator(ContentSet content, int days)
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
 
-    /// <summary>Sell to a merchant in a town. The spec has no base weight for trading, so it borrows the craft weight (3).</summary>
+    /// <summary>Sell to a merchant in a town (base weight 2).</summary>
     private double Trade(BotAgent bot)
     {
+        bot.LastAction = "trade";
         if (!_c.Regions[bot.Region].HasTown) return Travel(bot);
         var s = _cfg.Spec.Affinity;
-        Event(bot, TagsOf("trade"), "craft", 1, Formulas.Context("trade", $"merchant{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("trade"), "trade", 1, Formulas.Context("trade", $"merchant{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
 
-    /// <summary>Plant and tend growing things (growth). The spec has no base weight for it, so it borrows the craft weight (3).</summary>
+    /// <summary>Plant, tend and harvest growing things (base weight 2).</summary>
     private double Tend(BotAgent bot)
     {
-        Event(bot, TagsOf("tend"), "craft", 1, Formulas.Context("tend", $"plot{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        bot.LastAction = "tend";
+        Event(bot, TagsOf("tend"), "tend", 1, Formulas.Context("tend", $"plot{bot.Rng.Next(_cfg.Assumed.Bots.PlotsPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
 
-    /// <summary>Brew toxins and acids (poison, acid). Borrows the craft weight (3).</summary>
+    /// <summary>Brew toxins and acids (poison, acid); base weight 3.</summary>
     private double Brew(BotAgent bot)
     {
-        Event(bot, TagsOf("brew"), "craft", 1, Formulas.Context("brew", $"recipe{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        bot.LastAction = "brew";
+        Event(bot, TagsOf("brew"), "brew", 1, Formulas.Context("brew", $"recipe{bot.Rng.Next(_cfg.Assumed.Bots.RecipesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
+    }
+
+
+    /// <summary>Gather herbs, ore and other resources (base weight 1).</summary>
+    private double Gather(BotAgent bot)
+    {
+        bot.LastAction = "gather";
+        Event(bot, TagsOf("gather"), "gather", 1, Formulas.Context("gather", $"resource{bot.Rng.Next(_cfg.Assumed.Bots.ResourcesPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        AfterAction(bot);
+        return _cfg.Assumed.Pacing.CraftSeconds;
+    }
+
+    /// <summary>Tame a beast (base weight 5). Its tier is the creature's; regions with no beast send the bot elsewhere.</summary>
+    private double Tame(BotAgent bot)
+    {
+        bot.LastAction = "tame";
+        var pool = CreaturesIn(bot.Region).Where(c => c.Family == "beast").ToList();
+        if (pool.Count == 0) return Travel(bot);
+        var target = pool[bot.Rng.Next(pool.Count)];
+        Event(bot, TagsOf("tame"), "tame", 1, Formulas.Context("tame", target.Id, bot.Region), _cfg.Spec.Affinity.Outcome.Success, CreatureTier(target));
+        AfterAction(bot);
+        return _cfg.Assumed.Pacing.HelpSeconds;
+    }
+
+    /// <summary>Perform for an audience (base weight 3).</summary>
+    private double Perform(BotAgent bot)
+    {
+        bot.LastAction = "perform";
+        Event(bot, TagsOf("perform"), "perform", 1, Formulas.Context("perform", $"audience{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        AfterAction(bot);
+        return _cfg.Assumed.Pacing.CraftSeconds;
+    }
+
+    private static readonly string[] Weathers = ["clear", "rain", "storm", "fog"];
+
+    /// <summary>Observe a creature family, resource or landmark under conditions not seen before (base weight 2). The conditions are part of the context, so the same subject under night or storm is new.</summary>
+    private double Scout(BotAgent bot)
+    {
+        bot.LastAction = "scout";
+        var rng = bot.Rng; var bots = _cfg.Assumed.Bots;
+        var families = CreaturesIn(bot.Region).Select(c => c.Family).Distinct().OrderBy(f => f).ToList();
+        var kind = rng.Next(3);
+        var subject = kind == 0 && families.Count > 0 ? $"family:{families[rng.Next(families.Count)]}"
+            : kind == 1 ? $"resource{rng.Next(bots.ResourcesPerRegion)}" : $"landmark{rng.Next(_cfg.Assumed.World.DiscoverySitesPerRegion)}";
+        var conditions = $"{(IsDaytime(bot) ? "day" : "night")}-{Weathers[rng.Next(Weathers.Length)]}";
+        Event(bot, TagsOf("scout"), "scout", 1, Formulas.Context("scout", subject, $"{bot.Region}:{conditions}"), _cfg.Spec.Affinity.Outcome.Success, RegionTier(bot.Region));
+        AfterAction(bot);
+        return _cfg.Assumed.Pacing.ExploreSecondsPerDiscovery;
     }
 
     private double Travel(BotAgent bot)
     {
+        bot.LastAction = "travel";
         var l = bot.Life; var region = _c.Regions[bot.Region]; var rng = bot.Rng;
         var options = region.Neighbors.ToList();
         var unvisited = options.Where(n => !l.VisitedRegions.Contains(n)).ToList();
@@ -350,23 +466,29 @@ public sealed class Simulator(ContentSet content, int days)
 
     private static readonly string[] TierOrder = ["lesser", "common", "elite", "champion", "calamity"];
 
+    /// <summary>Bots group up against the tiers in assumed.party, at the Numbers tab's time-to-kill party size for that tier.</summary>
+    private int PartyFor(CreatureDef def) =>
+        _cfg.Assumed.Party.GroupUpTiers.Contains(def.Tier) ? Math.Max(1, _cfg.Spec.Combat.TtkPartySize.GetValueOrDefault(def.Tier, 1)) : 1;
+
     private double Hunt(BotAgent bot, Stats st, RegionDef region)
     {
+        bot.LastAction = "hunt";
         var l = bot.Life; var P = bot.P; var rng = bot.Rng; var asm = _cfg.Assumed;
         var level = Math.Max(1, l.LifeLevel + P.TargetLevelOffset);
         var candidates = _c.Creatures.Values.Where(c => c.Regions.Contains(region.Id)).ToList();
 
         // Judge each option; keep the ones the bot is willing to take.
-        var weighted = new List<(CreatureDef Def, int Pack, double Weight)>();
+        var weighted = new List<(CreatureDef Def, int Pack, int Party, double Weight)>();
         foreach (var def in candidates)
         {
             var pack = def.Behavior == "swarm" ? rng.Next(asm.Combat.PackSizeBySwarm[0], asm.Combat.PackSizeBySwarm[1] + 1) : 1;
-            var predicted = Combat.PredictHpFraction(_c, l, def, level, pack, def.Behavior == "ambusher");
+            var party = PartyFor(def);
+            var predicted = Combat.PredictHpFraction(_c, l, def, level, pack, def.Behavior == "ambusher", party);
             if (predicted < P.MinHpFractionAfterFight) continue;
             l.ContextsSeen.TryGetValue(Formulas.Context("defeat", def.Id, region.Id), out var seen);
             var novelty = Math.Pow(1.0 / (1 + seen), P.VarietyPreference);
             var tier = Math.Pow(1 + Array.IndexOf(TierOrder, def.Tier), P.TierPreference * 2);
-            weighted.Add((def, pack, Math.Max(1e-6, novelty * tier)));
+            weighted.Add((def, pack, party, Math.Max(1e-6, novelty * tier)));
         }
         if (weighted.Count == 0)
         {
@@ -380,28 +502,23 @@ public sealed class Simulator(ContentSet content, int days)
 
         var seek = asm.Pacing.SeekSecondsBetweenEncounters * (LifeEngine.IsActive(l, "scent_tracking") ? asm.SkillEffects.ScentTrackingSeekMultiplier : 1);
         var def2 = chosen.Def; var foeLevel = level; var packSize = chosen.Pack; var ambush = def2.Behavior == "ambusher";
-
-        // Hazard: something much worse finds the bot.
-        var danger = Math.Clamp(region.DangerTier, 0, asm.Hazard.PerEncounterByRegionDanger.Length - 1);
-        if (rng.NextDouble() < asm.Hazard.PerEncounterByRegionDanger[danger])
-        {
-            var upTiers = rng.Next(asm.Hazard.TiersAbove[0], asm.Hazard.TiersAbove[1] + 1);
-            var targetTier = Math.Min(TierOrder.Length - 2, Array.IndexOf(TierOrder, def2.Tier) + upTiers);
-            var worse = candidates.Where(c => Array.IndexOf(TierOrder, c.Tier) >= targetTier).OrderBy(c => Array.IndexOf(TierOrder, c.Tier)).FirstOrDefault()
-                        ?? candidates.OrderByDescending(c => Array.IndexOf(TierOrder, c.Tier)).First();
-            def2 = worse; packSize = 1; foeLevel = level + 2; ambush = rng.NextDouble() < asm.Hazard.AmbushChance;
-            if (rng.NextDouble() < P.HazardFleeChance && rng.NextDouble() < asm.Combat.FleeSuccessChance) return seek + 5;
-        }
+        if (chosen.Party > 1) seek += asm.Party.FormationSeconds;   // gathering the party takes time
 
         var foes = Enumerable.Range(0, packSize).Select(_ => Combat.MakeFoe(_c, def2, foeLevel)).ToList();
         var opts = new FightOptions
         {
-            Region = region, FleeBelowHp = P.FleeBelowHp, Ambush = ambush, Daytime = IsDaytime(bot),
+            Region = region, FleeBelowHp = P.FleeBelowHp, Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party,
             RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
         };
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);
         Encounters.Apply(_c, l, res, foes, opts, startFrac, rng);
+        if (chosen.Party > 1)
+        {
+            bot.PartyFights++; bot.PartyWon += res.Won ? 1 : 0; bot.PartyFled += res.Fled ? 1 : 0; bot.PartyDied += res.Died ? 1 : 0; bot.PartyShareSum += res.PlayerShare;
+            if (res.Won && chosen.Party <= _cfg.Spec.DefeatCondition.MaxPartySize && res.PlayerShare >= _cfg.Spec.DefeatCondition.MinDamageShare) bot.PartyDefeatWins++;
+        }
+        else if (def2.Tier is "champion" or "calamity") bot.SoloChampionFights++;
 
         if (res.Won && region.HasTown && packSize >= 2 && rng.NextDouble() < asm.World.Towns.DefendChancePerPackFightInTown)
         {

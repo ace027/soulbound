@@ -49,15 +49,18 @@ public static class Encounters
         }
 
         // --- kills
+        // Numbers tab, 'Defeat': any win in a party of 3 or fewer where the player dealt at least 20% of the damage.
+        var dc = spec.DefeatCondition;
+        var defeat = res.Won && o.PartySize <= dc.MaxPartySize && res.PlayerShare >= dc.MinDamageShare;
         var usedTags = res.SkillUses.Keys.SelectMany(id => c.Skills[id].Tags).ToList();
         foreach (var foe in res.Killed)
         {
             sum.Kills++;
             l.Bump(Counters.Kills); l.Bump(Counters.FormKills); l.AddDistinct("species", foe.Def.Id);
             var tierIdx = Array.IndexOf(["lesser", "common", "elite", "champion", "calamity"], foe.Def.Tier);
-            if (tierIdx >= 2) l.Bump(Counters.EliteKills);
-            if (tierIdx >= 3) { l.Bump(Counters.ChampionKills); l.DeedBonus += asm.Essence.DeedBonuses.GetValueOrDefault("championKill"); }
-            if (tierIdx >= 2 && pack.Count == 1) l.Bump(Counters.DuelsWon);
+            if (tierIdx >= 2 && defeat) l.Bump(Counters.EliteKills);
+            if (tierIdx >= 3 && defeat) { l.Bump(Counters.ChampionKills); l.DeedBonus += asm.Essence.DeedBonuses.GetValueOrDefault("championKill"); }
+            if (tierIdx >= 2 && pack.Count == 1 && o.PartySize == 1) l.Bump(Counters.DuelsWon);
             if (l.Race.Kind == "slime")
             {
                 l.Bump(Counters.Absorbs);
