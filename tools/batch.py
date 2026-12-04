@@ -51,63 +51,66 @@ def load(dirpath):
 def med(v): return st.median(v) if v else None
 
 def seed_metrics(rep):
-    """Every metric for one seed, from the per-life records. None = not defined in this seed."""
-    L = rep['lives']; m = {}; counts = {}
+    """Every metric for one seed, from the per-life records, with the number of lives each statistic is computed from.
+    Returns (values, lives_behind_each_value). None = not defined in this seed."""
+    L = rep['lives']; m = {}; nn = {}
     n = len(L) or 1
+    def put(name, value, k): m[name] = value; nn[name] = k
     def sh(ls, stage, h): return sum(1 for l in ls if l['MaxStage'] >= stage and l['StageHours'][stage] <= h) / max(1, len(ls))
     for s in range(2, 6):
-        for h in CUTOFFS: m[f'share_stage{s}_by{h}h'] = sh(L, s, h)
+        for h in CUTOFFS: put(f'share_stage{s}_by{h}h', sh(L, s, h), len(L))
     fight = [l['StageHours'][2] for l in L if l['Personality'] == 'fighter' and l['MaxStage'] >= 2]
     fm = med(fight)
     for p in PERSONALITIES:
-        ls = [l for l in L if l['Personality'] == p]; counts[f'personality:{p}'] = len(ls)
+        ls = [l for l in L if l['Personality'] == p]
         r = [l['StageHours'][2] for l in ls if l['MaxStage'] >= 2]
-        m[f'{p}: reached Stage 2'] = len(r) / len(ls) if ls else None
-        m[f'{p}: median h to Stage 2'] = med(r)
-        if p != 'fighter': m[f'{p}: Stage 2 median vs Fighter'] = (med(r) / fm) if (r and fm) else None
-        for h in CUTOFFS: m[f'{p}: Stage 2 by {h} h'] = sh(ls, 2, h) if ls else None
+        put(f'{p}: reached Stage 2', len(r) / len(ls) if ls else None, len(ls))
+        put(f'{p}: median h to Stage 2', med(r), len(r))
+        if p != 'fighter': put(f'{p}: Stage 2 median vs Fighter', (med(r) / fm) if (r and fm) else None, min(len(r), len(fight)))
+        for h in CUTOFFS: put(f'{p}: Stage 2 by {h} h', sh(ls, 2, h) if ls else None, len(ls))
         died = [l for l in ls if not l['TurningEnded']]
-        m[f'{p}: share of lives that died'] = len(died) / len(ls) if ls else None
-        m[f'{p}: median life h'] = med([l['PlayHours'] for l in ls])
-        m[f'{p}: median life h (died)'] = med([l['PlayHours'] for l in died])
+        put(f'{p}: share of lives that died', len(died) / len(ls) if ls else None, len(ls))
+        put(f'{p}: median life h', med([l['PlayHours'] for l in ls]), len(ls))
+        put(f'{p}: median life h (died)', med([l['PlayHours'] for l in died]), len(died))
+    speeds = {}
     for rc in RACES:
-        ls = [l for l in L if l['RaceId'] == rc]; counts[f'race:{rc}'] = len(ls)
-        for s in (2, 3, 4): m[f'{rc}: reached Stage {s}'] = sum(1 for l in ls if l['MaxStage'] >= s) / len(ls) if ls else None
-        m[f'{rc}: median h to Stage 2'] = med([l['StageHours'][2] for l in ls if l['MaxStage'] >= 2])
+        ls = [l for l in L if l['RaceId'] == rc]
+        for s in (2, 3, 4): put(f'{rc}: reached Stage {s}', sum(1 for l in ls if l['MaxStage'] >= s) / len(ls) if ls else None, len(ls))
+        r2 = [l['StageHours'][2] for l in ls if l['MaxStage'] >= 2]
+        put(f'{rc}: median h to Stage 2', med(r2), len(r2))
+        if ls: speeds[rc] = sum(l['LifeLevel'] - 1.0 for l in ls) / max(0.01, sum(l['PlayHours'] for l in ls))
+    avg = sum(speeds.values()) / len(speeds) if speeds else None
+    for rc in RACES:
+        ls = [l for l in L if l['RaceId'] == rc]
+        put(f'{rc}: progression vs race average', (speeds[rc] / avg - 1) if rc in speeds and avg else None, len(ls))
     ph = [l['PlayHours'] for l in L]; died = [l for l in L if not l['TurningEnded']]
-    m['life: median h, all lives'] = med(ph)
-    m['life: median h, lives that died'] = med([l['PlayHours'] for l in died])
-    m['life: share between 6 and 25 h'] = sum(1 for x in ph if 6 <= x <= 25) / n
-    m['life: share that died'] = len(died) / n
-    m['deaths: share of lives, combat'] = sum(1 for l in died if l['End'] != 'died to hazard') / n
-    m['deaths: share of lives, hazard'] = sum(1 for l in died if l['End'] == 'died to hazard') / n
-    m['where lives end: share in Stages 3 to 5'] = sum(1 for l in L if 3 <= l['MaxStage'] <= 5) / n
-    m['skills per life (median)'] = med([l['CatalogSkills'] + l['RaceSkills'] for l in L])
-    m['imprints per life (median)'] = med([l['Imprints'] for l in L])
-    m['lives per seed'] = len(L)
-    return m, counts
+    put('life: median h, all lives', med(ph), len(L))
+    put('life: median h, lives that died', med([l['PlayHours'] for l in died]), len(died))
+    put('life: share between 6 and 25 h', sum(1 for x in ph if 6 <= x <= 25) / n, len(L))
+    put('life: share that died', len(died) / n, len(L))
+    put('deaths: share of lives, combat', sum(1 for l in died if l['End'] != 'died to hazard') / n, len(L))
+    put('deaths: share of lives, hazard', sum(1 for l in died if l['End'] == 'died to hazard') / n, len(L))
+    put('where lives end: share in Stages 3 to 5', sum(1 for l in L if 3 <= l['MaxStage'] <= 5) / n, len(L))
+    put('skills per life (median)', med([l['CatalogSkills'] + l['RaceSkills'] for l in L]), len(L))
+    put('imprints per life (median)', med([l['Imprints'] for l in L]), len(L))
+    put('lives per seed', len(L), len(L))
+    return m, nn
 
 def collect(dirpath):
     per, tot = {}, {}
     for seed, rep in load(dirpath).items():
-        m, c = seed_metrics(rep); per[seed] = m
-        for k, v in c.items(): tot[k] = tot.get(k, 0) + v
+        m, nn = seed_metrics(rep); per[seed] = m
+        for k, v in nn.items(): tot[k] = tot.get(k, 0) + v
     return per, tot
 
-def row_key(metric):
-    head = metric.split(':')[0]
-    if head in PERSONALITIES: return f'personality:{head}'
-    if head in RACES: return f'race:{head}'
-    return None
-
 def too_few(metric, totals):
-    k = row_key(metric)
-    return k is not None and totals.get(k, 0) < MIN_LIVES
+    return metric not in ('lives per seed',) and totals.get(metric, 0) < MIN_LIVES
 
 def fmt(x, metric):
     if x is None: return '–'
     if 'share' in metric or 'reached' in metric or ' by ' in metric and 'Stage' in metric: return f'{100 * x:.1f}%'
     if 'vs Fighter' in metric: return f'{x:.2f}×'
+    if 'progression vs' in metric: return f'{100 * x:+.1f}%'
     return f'{x:.1f}'
 
 def spread(vals):
@@ -119,12 +122,12 @@ def group_order(metrics):
 
 def report_md(per, tot, label, seeds):
     names = list(next(iter(per.values())).keys()); lines = []
-    lines += [f'# Batch report: {label}', '', f'{len(seeds)} seeds ({seeds[0]} to {seeds[-1]}), each with the full bot count. Every metric is the median across seeds, with the 90% range (5th to 95th percentile) in brackets. Lives across the batch: ' + ', '.join(f'{k.split(":")[1]} {v}' for k, v in sorted(tot.items())) + '. A row for a single race or personality with fewer than 100 lives across the batch is marked "too few lives".', '', '| Metric | Median across seeds | 90% range | Seeds with a value |', '|---|---|---|---|']
+    lines += [f'# Batch report: {label}', '', f'{len(seeds)} seeds ({seeds[0]} to {seeds[-1]}), each with the full bot count. Every metric is the median across seeds, with the 90% range (5th to 95th percentile) in brackets.' + ' Each statistic is computed from some number of lives (last column); a row computed from fewer than 100 lives across the batch is marked "too few lives" and not read.', '', '| Metric | Median across seeds | 90% range | Seeds with a value | Lives behind it (batch) |', '|---|---|---|---|---|']
     out = {}
     for mt in names:
-        if too_few(mt, tot): lines.append(f'| {mt} | too few lives | | |'); out[mt] = 'too few lives'; continue
+        if too_few(mt, tot): lines.append(f'| {mt} | too few lives | | | {tot.get(mt, 0)} |'); out[mt] = 'too few lives'; continue
         md, lo, hi, k = spread([per[s][mt] for s in per])
-        lines.append(f'| {mt} | {fmt(md, mt)} | {fmt(lo, mt)} to {fmt(hi, mt)} | {k} of {len(per)} |'); out[mt] = {'median': md, 'p5': lo, 'p95': hi, 'seeds': k}
+        lines.append(f'| {mt} | {fmt(md, mt)} | {fmt(lo, mt)} to {fmt(hi, mt)} | {k} of {len(per)} | {tot.get(mt, 0)} |'); out[mt] = {'median': md, 'p5': lo, 'p95': hi, 'seeds': k, 'lives': tot.get(mt, 0)}
     lines += ['', '## Stage 2 against the Fighter median', '', 'A personality is within 50% when its median time to Stage 2 is at most 1.5 times the Fighter median in the same seed. "Within" needs the whole 90% range at or below 1.5; "outside" needs the whole range above 1.5; anything else is not clear.', '', '| Personality | Reached Stage 2 | Median time vs Fighter [90% range] | Verdict |', '|---|---|---|---|']
     for p in PERSONALITIES[1:]:
         k = f'{p}: Stage 2 median vs Fighter'
@@ -132,15 +135,22 @@ def report_md(per, tot, label, seeds):
         md, lo, hi, n = spread([per[x][k] for x in per]); rc = spread([per[x][f'{p}: reached Stage 2'] for x in per])[0]
         v = 'undefined' if md is None else 'within 50%' if hi <= 1.5 else 'outside 50%' if lo > 1.5 else 'not clear'
         lines.append(f'| {p} | {100 * rc:.1f}% | {md:.2f}× [{lo:.2f}× to {hi:.2f}×] | {v} |')
+    SC = [('Life length: median about 12 h (within 25%)', 'life: median h, all lives', 9, 15), ('Life length: most lives between 6 and 25 h', 'life: share between 6 and 25 h', 0.5, 1), ('Where lives end: most in Stages 3 to 5', 'where lives end: share in Stages 3 to 5', 0.5, 1), ('Skills per life: 10 to 20', 'skills per life (median)', 10, 20), ('Imprints per life: 1 to 2', 'imprints per life (median)', 1, 2)] + [(f'Race parity: {rc} no more than 25% behind the average', f'{rc}: progression vs race average', -0.25, 9) for rc in RACES]
+    lines += ['', '## Scorecard against the spec targets', '', 'A verdict comes from the 90% range across seeds: pass when the whole range is inside the target, fail when it is entirely outside, otherwise not clear. Stage 6, the apex and branches that need parties, settlements or factions are not testable yet.', '', '| Target | Median [90% range] | Verdict |', '|---|---|---|']
+    for name, mt, lo_t, hi_t in SC:
+        if too_few(mt, tot): lines.append(f'| {name} | too few lives | too few lives |'); continue
+        md, lo, hi, k = spread([per[x][mt] for x in per])
+        v = 'pass' if lo >= lo_t and hi <= hi_t else 'fail' if (hi < lo_t or lo > hi_t) else 'not clear'
+        lines.append(f'| {name} | {fmt(md, mt)} [{fmt(lo, mt)} to {fmt(hi, mt)}] | {v} |')
     lines += ['', 'Stage 6, the apex and branches that need parties, settlements or factions are not testable yet and are not scored.']
     return '\n'.join(lines) + '\n', out
 
 def compare_md(po, to, pn, tn, ol, nl, seeds):
     names = [k for k in next(iter(pn.values())).keys()]
-    lines = [f'# Paired comparison: {ol} to {nl}', '', f'The same {len(seeds)} seeds ({seeds[0]} to {seeds[-1]}) were run on both code versions. For each metric the difference ({nl} minus {ol}) is taken seed by seed, and shown as the median across seeds with its 90% range (5th to 95th percentile). An effect is called real only when that range does not cross zero; otherwise the verdict is "no clear effect". A seed where the metric is undefined in either version (for example no Explorer reached Stage 2) is left out of that metric\'s pairs, and the number of pairs is shown. Rows with fewer than 100 lives across a batch, in either version, are marked "too few lives".', '', f'| Metric | {ol} median [90% range] | {nl} median [90% range] | Difference, {nl} minus {ol} [90% range] | Pairs | Verdict |', '|---|---|---|---|---|---|']
+    lines = [f'# Paired comparison: {ol} to {nl}', '', f'The same {len(seeds)} seeds ({seeds[0]} to {seeds[-1]}) were run on both code versions. For each metric the difference ({nl} minus {ol}) is taken seed by seed, and shown as the median across seeds with its 90% range (5th to 95th percentile). An effect is called real only when that range does not cross zero; otherwise the verdict is "no clear effect". A seed where the metric is undefined in either version (for example no Explorer reached Stage 2) is left out of that metric\'s pairs, and the number of pairs is shown. A row computed from fewer than 100 lives across a batch, in either version, is marked "too few lives" and not read; the lives behind each statistic are shown.', '', f'| Metric | {ol} median [90% range] | {nl} median [90% range] | Difference, {nl} minus {ol} [90% range] | Pairs | Lives behind it ({ol} / {nl}) | Verdict |', '|---|---|---|---|---|---|---|']
     out = {}
     for mt in names:
-        if too_few(mt, to) or too_few(mt, tn): lines.append(f'| {mt} | too few lives | | | | too few lives |'); out[mt] = 'too few lives'; continue
+        if too_few(mt, to) or too_few(mt, tn): lines.append(f'| {mt} | too few lives | | | | {to.get(mt, 0)} / {tn.get(mt, 0)} | too few lives |'); out[mt] = 'too few lives'; continue
         a = spread([po[s][mt] for s in po]); b = spread([pn[s][mt] for s in pn])
         d = [pn[s][mt] - po[s][mt] for s in pn if s in po and pn[s][mt] is not None and po[s][mt] is not None]
         md, lo, hi, k = spread(d)
@@ -149,8 +159,8 @@ def compare_md(po, to, pn, tn, ol, nl, seeds):
         elif hi < 0: verdict = 'real decrease'
         else: verdict = 'no clear effect'
         def cell(x): return f'{fmt(x[0], mt)} [{fmt(x[1], mt)} to {fmt(x[2], mt)}]' if x[0] is not None else '–'
-        dd = '–' if md is None else f'{md:+.3f} [{lo:+.3f} to {hi:+.3f}]' if ('share' in mt or 'reached' in mt or ' by ' in mt or 'vs Fighter' in mt) else ('–' if md is None else f'{md:+.1f} [{lo:+.1f} to {hi:+.1f}]')
-        lines.append(f'| {mt} | {cell(a)} | {cell(b)} | {dd} | {k} | {verdict} |'); out[mt] = {'old': a, 'new': b, 'diff': {'median': md, 'p5': lo, 'p95': hi, 'pairs': k}, 'verdict': verdict}
+        dd = '–' if md is None else f'{md:+.3f} [{lo:+.3f} to {hi:+.3f}]' if ('share' in mt or 'reached' in mt or ' by ' in mt or 'vs Fighter' in mt or 'progression vs' in mt) else ('–' if md is None else f'{md:+.1f} [{lo:+.1f} to {hi:+.1f}]')
+        lines.append(f'| {mt} | {cell(a)} | {cell(b)} | {dd} | {k} | {to.get(mt, 0)} / {tn.get(mt, 0)} | {verdict} |'); out[mt] = {'old': a, 'new': b, 'diff': {'median': md, 'p5': lo, 'p95': hi, 'pairs': k}, 'verdict': verdict}
     lines += ['', 'Differences in shares are in fractions (0.05 = 5 percentage points); differences in hours are in hours.']
     return '\n'.join(lines) + '\n', out
 

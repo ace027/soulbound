@@ -1,3 +1,5 @@
+> **Evidence level.** Every counterfactual in this file (A to H, I, J, K) is a single seed-42 run at 100 bots. Per the spec ("Sample size and comparisons") that is debugging evidence only and was not re-tested in a 20-seed batch. The batch comparison is `reports/batch-compare-run7-run8.md`.
+
 > Note: tables A–D below were run before the content counts were tripled. The addendum at the end and `phase1-baseline.md` reflect the shipped config.
 
 # Run 7: why Explorer and Peaceful bots miss the Stage 2 target

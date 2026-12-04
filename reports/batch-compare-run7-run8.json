@@ -570,48 +570,8 @@
    },
    "verdict": "real increase"
   },
-  "explorer: median h to Stage 2": {
-   "old": [
-    2.5427806353573654,
-    1.7291773949499285,
-    3.8523083193746377,
-    19
-   ],
-   "new": [
-    3.943060018401699,
-    3.59838181480896,
-    4.193762065222193,
-    20
-   ],
-   "diff": {
-    "median": 1.3521865183353938,
-    "p5": 0.16055566300147187,
-    "p95": 2.265916091096577,
-    "pairs": 19
-   },
-   "verdict": "real increase"
-  },
-  "explorer: Stage 2 median vs Fighter": {
-   "old": [
-    0.9863743779589027,
-    0.679967674410186,
-    1.542653921742268,
-    19
-   ],
-   "new": [
-    1.7826096872684802,
-    1.6525062566436033,
-    1.8733645921041098,
-    20
-   ],
-   "diff": {
-    "median": 0.8152939762066964,
-    "p5": 0.27480667957026966,
-    "p95": 1.1845457372557715,
-    "pairs": 19
-   },
-   "verdict": "real increase"
-  },
+  "explorer: median h to Stage 2": "too few lives",
+  "explorer: Stage 2 median vs Fighter": "too few lives",
   "explorer: Stage 2 by 5 h": {
    "old": [
     0.010526315789473684,
@@ -738,27 +698,7 @@
    },
    "verdict": "real decrease"
   },
-  "explorer: median life h (died)": {
-   "old": [
-    123.62430458540372,
-    67.42712351383385,
-    173.10928191801094,
-    19
-   ],
-   "new": [
-    68.41221950751842,
-    43.42695155923755,
-    95.93433594541114,
-    20
-   ],
-   "diff": {
-    "median": -42.39431259366269,
-    "p5": -117.10479815627338,
-    "p95": 7.359634993324266,
-    "pairs": 19
-   },
-   "verdict": "no clear effect"
-  },
+  "explorer: median life h (died)": "too few lives",
   "crafter: reached Stage 2": {
    "old": [
     0.9893617021276596,
@@ -948,27 +888,7 @@
    },
    "verdict": "real decrease"
   },
-  "crafter: median life h (died)": {
-   "old": [
-    94.97415312763034,
-    32.20384014570328,
-    204.70660906420835,
-    3
-   ],
-   "new": [
-    49.136654031922774,
-    30.14766818104233,
-    69.46870669558358,
-    20
-   ],
-   "diff": {
-    "median": -44.93091510374423,
-    "p5": -154.35525415709935,
-    "p95": 15.135500078416307,
-    "pairs": 3
-   },
-   "verdict": "too few paired seeds"
-  },
+  "crafter: median life h (died)": "too few lives",
   "peaceful: reached Stage 2": {
    "old": [
     0.576,
@@ -1158,27 +1078,7 @@
    },
    "verdict": "no clear effect"
   },
-  "peaceful: median life h (died)": {
-   "old": [
-    null,
-    null,
-    null,
-    0
-   ],
-   "new": [
-    null,
-    null,
-    null,
-    0
-   ],
-   "diff": {
-    "median": null,
-    "p5": null,
-    "p95": null,
-    "pairs": 0
-   },
-   "verdict": "undefined"
-  },
+  "peaceful: median life h (died)": "too few lives",
   "casual: reached Stage 2": {
    "old": [
     0.7553191489361702,
@@ -1368,27 +1268,7 @@
    },
    "verdict": "real decrease"
   },
-  "casual: median life h (died)": {
-   "old": [
-    null,
-    null,
-    null,
-    0
-   ],
-   "new": [
-    15.719450873192365,
-    4.930053903653155,
-    48.14451505374112,
-    11
-   ],
-   "diff": {
-    "median": null,
-    "p5": null,
-    "p95": null,
-    "pairs": 0
-   },
-   "verdict": "undefined"
-  },
+  "casual: median life h (died)": "too few lives",
   "human: reached Stage 2": {
    "old": [
     0.7275702922266505,
@@ -1640,6 +1520,69 @@
     "pairs": 20
    },
    "verdict": "real decrease"
+  },
+  "human: progression vs race average": {
+   "old": [
+    -0.3157556916129051,
+    -0.3660344138635432,
+    -0.26126115404550376,
+    20
+   ],
+   "new": [
+    -0.43552319709699866,
+    -0.4739628467081464,
+    -0.4136839420845832,
+    20
+   ],
+   "diff": {
+    "median": -0.12704126011394978,
+    "p5": -0.17813070510195866,
+    "p95": -0.0574093660965155,
+    "pairs": 20
+   },
+   "verdict": "real decrease"
+  },
+  "slime: progression vs race average": {
+   "old": [
+    0.17815678832061765,
+    0.05328812861741293,
+    0.305026986089285,
+    20
+   ],
+   "new": [
+    0.32168222500024013,
+    0.2767054214203193,
+    0.39284806302341424,
+    20
+   ],
+   "diff": {
+    "median": 0.16461790524862796,
+    "p5": 0.018515433595974053,
+    "p95": 0.2466597427126048,
+    "pairs": 20
+   },
+   "verdict": "real increase"
+  },
+  "mycelium: progression vs race average": {
+   "old": [
+    0.1497245950708216,
+    0.031906966434390956,
+    0.2345406184436009,
+    20
+   ],
+   "new": [
+    0.1004776713835851,
+    0.03060688098684542,
+    0.1954197465152349,
+    20
+   ],
+   "diff": {
+    "median": -0.010912084323931981,
+    "p5": -0.10916127629637744,
+    "p95": 0.07611687672912908,
+    "pairs": 20
+   },
+   "verdict": "no clear effect"
   },
   "life: median h, all lives": {
    "old": [
