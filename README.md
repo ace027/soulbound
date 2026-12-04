@@ -7,7 +7,7 @@ src/Soulbound.Rules   rules library, no engine dependency (the future game serve
 src/Soulbound.Sim     console app: bots, simulated clock, report
 tests/                xUnit: formulas vs the spec's worked examples, engine, data, determinism
 data/                 config.json, races, skills, creatures, regions, tags, strings, schemas/
-reports/              the baseline run (seed 42, 100 bots, 90 days)
+reports/              the 20-seed batch reports and one seed-42 debugging run
 ```
 
 ## Run it
@@ -70,8 +70,8 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 ## Known limits (read the report with these in mind)
 
 - **45 of 70 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
-- **Mycelium now evolves** once bots steer toward their race's branches: of 39 Mycelium lives (29 from top-up bots) 26 reach Stage 2 and 8 reach Stage 4, none Stage 5 (seed 42, see `reports/phase1-baseline.md`). Environmental hazards (Numbers tab) now fire during any outdoor action, so every personality can die; none strike in Sanctuary regions.
-- **Static Palm** can now be earned (lightning creatures live in the Stormspire region cluster): 9 of 116 lives in the seed-42 run. Ember Touch, Frost Grip, Shadow Meld and Light Flare dropped to 0 or 1 life each after the map grew (see `reports/run7-stage2-diagnosis.md`). Flame Burst, Searing Lance and Ember Trail need mastery of Ember Touch, which no life reaches.
+- **Mycelium now evolves** once bots steer toward their race's branches. Batch result (20 seeds, 1,000 bots): 62.9% of Mycelium lives reach Stage 2 and 6.4% reach Stage 4 (`reports/batch-run8.md`). Environmental hazards (Numbers tab) fire during any outdoor action, so every personality can die; none strike in Sanctuary regions.
+- **Static Palm** can now be earned (lightning creatures live in the Stormspire region cluster). An earlier single seed-42 run saw it earned by a few percent of lives and Ember Touch, Frost Grip, Shadow Meld and Light Flare almost never after the map grew; neither was re-tested in the batch, so treat both as single-seed observations.
 - Skills per life are judged against a 21-skill catalog, not the spec's 200+.
 - No parties, economy, PvP, factions or settlements (phases 2 to 4). Birthrights, titles and oaths are not modelled.
 - Soul-quest and affinity-memory effects are simple (a banked starting affinity that decays at the normal half-life).
@@ -80,13 +80,27 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 
 The first run killed every bot in about four play hours, and later runs stalled at Stage 3, so a few `assumed` constants were adjusted once each. They are listed with before/after values in `assumed._calibrationLog` in `config.json`. Nothing was tuned to make a row pass beyond that: enemy XP was set once from the Stage 2 target (3–4 h), and enemy HP only so that time-to-kill meets the Numbers tab. Every remaining miss is in the report.
 
-## Baseline result (seed 42)
+## Results come from batches, not single runs
 
-See `reports/phase1-baseline.md` (and `.json`) for the full tables, and `reports/run7-stage2-diagnosis.md` for the Explorer/Peaceful investigation. 100 bots, 90 days, 119 lives: 19 ended in a death (all environmental hazards, all Fighters) and 100 were still alive when the turning closed.
+Per the spec ("Sample size and comparisons"), every result is a batch of 20 seeds at 1,000 bots, reported as the median across seeds with its 90% range (5th to 95th percentile). A change is tested by running the same 20 seeds before and after it and taking the difference seed by seed; it counts only if the 90% range of that difference does not cross zero, otherwise the verdict is "no clear effect". A race or personality row with fewer than 100 lives across the batch is marked "too few lives". Seed 42 is for debugging and determinism tests only.
 
-- **Pacing.** Measured, not tuned (the x10 event XP is assumed). Share of all lives reaching Stage 2 by 5 / 10 / 20 / 40 play hours: 49% / 60% / 71% / 71%. Stage 3: 17% / 25% / 32% / 35%. Stage 4: 2% / 4% / 11% / 14%. Stage 5: 0% / 2% / 8% / 11%. Nobody reaches Stage 6 or the apex.
-- **Explorer and Peaceful vs Fighter (Stage 2).** None are within 50%. Reach: Fighter 47 of 50 (median 2.9 h), Crafter 19 of 19 (4.8 h, 1.6x), Casual 14 of 19 (5.6 h, 1.9x), Peaceful 6 of 12 (10.2 h, 3.5x), Explorer 0 of 19. Content counts were raised x3 (a x6 test changed nothing for reach), so scarcity is not what blocks Stage 2. Cause is split between bots and rules; see the diagnosis file.
-- **Where lives end.** 40.3% of lives end between Stages 3 and 5 (target: most). Fails.
-- **Defeat rule.** Covered by unit tests. In this run no Fighter took a party or Champion fight, so it had no measured effect (a different run had 158 party fights, all timed out or fled at the 120 s cap; the 158 to 0 change is unexplained).
-- **Skills.** Median 10 per life. Static Palm is earned by 6 lives (5.0%).
-- **Misses.** Imprints median 4 against 1-2; race parity is unreadable at this seed (only one main-population Slime life); the apex target is untestable.
+```
+python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <dir>       # seeds 1-20, 1,000 bots
+python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-run8
+python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
+```
+
+Reports: `reports/batch-run8.md` (the current code), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 8 (20 seeds, 1,000 bots; medians with 90% ranges)
+
+- **Stage 2 vs the Fighter median (2.2 h).** None are within 50%: Explorer 1.78x [1.65 to 1.87], Casual 1.88x [1.70 to 2.09], Crafter 2.07x [1.86 to 2.20], Peaceful 5.13x [4.84 to 5.45]. Nearly every life of each reaches Stage 2 (99% to 100%).
+- **Run 7 to run 8 (paired).** Real increases: Stage 2 share by 40 h (71.6% to 87.2%), Explorer reach of Stage 2 (1.1% to 99.3%), Peaceful reach (57.6% to 100%), Casual reach (75.5% to 98.9%), share of lives that died (14.5% to 53.2%), where lives end in Stages 3 to 5 (43.0% to 54.0%). Real decreases: Fighter and Slime reach of Stage 2 (Slime Stage 4: 35.5% to 3.0%), median life length. No clear effect: Crafter reach of Stage 2, Casual time-vs-Fighter, Mycelium reach of Stages 3 and 4, imprints.
+- **Life length (target: median about 12 h, most between 6 and 25).** Fails: median 85.7 h [76.6 to 91.6] over all lives, 14.4% between 6 and 25 h; lives that died have a median of 20.7 h. Fighters die in 78% of lives; Explorers 10.5%, Crafters 3.6%, Casuals 0.5%, Peaceful 0%.
+- **Deaths.** 42.1% of lives end in a combat death and 11.3% in a hazard death (run 7: 1.5% and 12.9%).
+- **Races.** Stage 4 reached by 46.3% of Human lives, 3.0% of Slime, 6.4% of Mycelium. Race parity fails: Human progresses 43.6% slower than the race average [41.4% to 47.4%] (levels per play hour).
+- **Scorecard (90% ranges).** Life length median and 6 to 25 h share fail; where lives end passes; skills pass; imprints fail; race parity fails for Human. Rows computed from fewer than 100 lives are marked "too few lives" (for example Run 7's Explorer time to Stage 2, 46 lives).
+- **Skills and imprints.** Median 11 skills per life; imprints median 4 against 1 to 2.
+- Stage 6, the apex and branches that need parties, settlements or factions are not testable yet.
+
+A single seed-42 run earlier said Casual was within 50% (1.5x); across 20 seeds it is 1.88x [1.70 to 2.09], outside. Single-seed numbers from earlier runs in this repo are superseded by the batch.
