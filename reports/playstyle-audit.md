@@ -10,7 +10,7 @@ Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire,
 |---|---|---|---|---|---|---|---|
 | enlightened | top-3: mercy or meditation | – | – | – | – | – | yes |
 | hero | top-3: combat; towns_defended ≥ 1 | yes | yes | – | – | – | – |
-| noble | top-3: social or trade | – | – | yes | yes | – | – |
+| noble | top-3: social or trade | – | – | yes | yes | – | yes* |
 
 **Cannot reach any Stage 2 branch:** exploration.
 
@@ -19,7 +19,7 @@ Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire,
 | Stage 2 branch | Condition | combat | magic | crafting | social | exploration | peaceful |
 |---|---|---|---|---|---|---|---|
 | greater_slime | absorbs ≥ 50 | yes | yes | – | – | – | – |
-| acid_slime | top-3: poison or acid | – | – | yes | – | – | – |
+| acid_slime | top-3: poison or acid | – | – | yes | – | – | yes* |
 | crystal_slime | locked (needs systems Phase 1 lacks) | not testable yet | not testable yet | not testable yet | not testable yet | not testable yet | not testable yet |
 
 **Cannot reach any Stage 2 branch:** social, exploration, peaceful.
@@ -41,6 +41,8 @@ Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire,
 | human | exploration |
 | slime | social, exploration, peaceful |
 | mycelium | social |
+
+`yes*` = reachable only if Peaceful play includes persuading or brewing (the Simulation tab lists persuade for Peaceful; whether brewing fits "never kill" is a call for the designer). A playstyle whose only branches are starred is listed as a gap in the strict reading.
 
 Notes. (1) Every kill adds the `combat` tag, so a magic bot qualifies for a combat-keyed branch (Human hero, Slime greater_slime, Mycelium rotweaver) without any branch asking for magic: no Stage 2 branch in any race is keyed on magic or an aspect, so magic has no branch of its own. (2) Human has no branch for exploration, Slime has none for social, exploration or peaceful play, Mycelium none for social. (3) Crystal Slime has no rule yet, so it is not testable.
 

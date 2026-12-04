@@ -49,6 +49,15 @@ Content scarcity was a real cause for Peaceful and Crafter, so the ×3 counts ar
 
 **Evolution condition, not XP volume.** Explorers earn more XP per hour than Crafters (about 2,200 vs 1,300) but 0% reach Stage 2 versus 100% of Crafters. That points at the evolution condition (the top Form tag is not the goal tag). The Human tree has no exploration branch; that is a spec question for the owner, not a code fix.
 
-## Run 8 addendum: top-three rule and risk appetite
+## Run 8 addendum: top-three rule, peaceful tier and risk appetite
 
-Counterfactual with riskAppetite and retreatMistakeChance set to 0 (everything else as shipped, so it includes the top-three rule and the peaceful work tier): Fighter median 3.2 h, Explorer 19 of 19 at 1.3x, Crafter 1.3x, Casual 0.9x, Peaceful 3.5x. So the top-three rule (with the peaceful tier) is what put Explorers, Crafters and Casuals within 50%. Adding risk appetite (shipped) makes Fighters faster (2.0 h) and far deadlier (137 of 168 Fighter lives died, against 18 of 49 without), which pushes the other ratios back out (Explorer 2.1x, Crafter 1.9x, Peaceful 5.9x). The appetite values are assumptions.
+Stage 2 median hours (multiple of the Fighter median), seed 42, one step at a time:
+
+| Step | Fighter | Explorer | Crafter | Peaceful | Casual |
+|---|---|---|---|---|---|
+| Run 7 baseline | 2.9 | 0 of 19 reach it | 4.8 (1.6x) | 10.2 (3.5x), 6 of 12 | 5.6 (1.9x) |
+| + top-three rule | 2.9 | 4.2 (1.4x) | 4.4 (1.5x) | 11.4 (3.9x) | 3.9 (1.3x) |
+| + peaceful tier and work risk | 3.1 | 4.1 (1.3x) | 4.5 (1.4x) | 11.4 (3.6x) | 3.9 (1.2x) |
+| + risk appetite (shipped) | 2.1 | 4.5 (2.1x) | 4.1 (1.9x) | 11.9 (5.6x) | 3.1 (1.5x) |
+
+The top-three rule is what unblocked Explorers (0 of 19 to 19 of 19). The peaceful tier changes little. Appetite makes Fighters faster (more risk, more XP) and far deadlier (131 of 162 Fighter lives died, against 18 of 49 without), which widens the ratios; its values are assumptions. Peaceful stays slow in every step (3.6x to 5.6x): peaceful work earns less than combat even with the tier and risk bonus.

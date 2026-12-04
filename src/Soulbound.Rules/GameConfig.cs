@@ -357,6 +357,10 @@ public sealed class BotsAssumed
     public Dictionary<string, Dictionary<string, double>> ScheduleByPersonality { get; set; } = new();
     public Dictionary<string, PersonalityConfig> Personalities { get; set; } = new();
     public double RangedOpenerChance { get; set; }
+    /// <summary>ASSUMED: a risk-appetite fight is accepted when the predicted HP left is at least this fraction (capped at the personality's usual floor).</summary>
+    public double StretchMinHpFraction { get; set; } = 0.1;
+    /// <summary>ASSUMED: a bot picks a harder-tier neighbour when travelling with chance riskAppetite x this.</summary>
+    public double TravelHarderFactor { get; set; } = 0.5;
     public int MinLivesPerRace { get; set; } = 30;
     public double BranchFloor { get; set; } = 0.05;
     /// <summary>Which affinity tags each bot action emits (hunting also emits the creature's own tags).</summary>

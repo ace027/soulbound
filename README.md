@@ -82,12 +82,12 @@ The first run killed every bot in about four play hours, and later runs stalled 
 
 ## Baseline result (seed 42)
 
-See `reports/phase1-baseline.md` (and `.json`) for the full tables, `reports/playstyle-audit.md` for which playstyles can reach which Stage 2 branch, and `reports/run7-stage2-diagnosis.md` for the earlier Stage 2 investigation. 100 bots, 90 days, 239 lives: 139 ended in a death (107 in combat, 32 to hazards) and 100 were still alive when the turning closed.
+See `reports/phase1-baseline.md` (and `.json`) for the full tables, `reports/playstyle-audit.md` for which playstyles can reach which Stage 2 branch, and `reports/run7-stage2-diagnosis.md` for the Stage 2 investigation. 100 bots, 90 days, 232 lives: 132 ended in a death (99 in combat, 33 to hazards) and 100 were still alive when the turning closed.
 
-- **Branch rule.** A branch condition on an affinity now holds when that affinity is in the top three Form affinities (spec, "Matching a branch").
-- **Pacing.** Share of all lives reaching Stage 2 by 5 / 10 / 20 / 40 play hours: 69% / 79% / 86% / 88%. Stage 3: 30% / 41% / 46% / 52%. Stage 4: 2% / 5% / 10% / 19%. Stage 5: 0% / 2% / 6% / 11%. Stage 6 and the apex are marked not testable yet.
-- **Stage 2 vs Fighter (median 2.0 h).** Casual 1.0x (within 50%), Crafter 1.9x, Explorer 2.1x, Peaceful 5.9x. All four of Explorer, Crafter, Casual and Peaceful now reach Stage 2 in nearly every life (Explorer 20 of 20), so the top-three rule is what unblocked Explorers. Risk appetite also speeds Fighters up, which widens the ratios.
-- **Life length (target: median about 12 h, most between 6 and 25).** Fails. Median 71.6 h over all lives, 15% between 6 and 25 h. Only Fighters die much (137 of 168 lives; median life 25.8 h, 19.3 h for those that died). The other personalities die in 0 to 1 lives each, so the hazard and combat model leaves them almost no real danger. This goes to the designer.
-- **Defeat rule.** Now exercised: 664 party fights, 42 won, all 42 met the rule.
-- **Skills.** Median 11 per life. Static Palm is earned by 11 lives (4.6%).
-- **Misses.** Imprints median 4 against 1-2; races differ a lot (Stage 4 reached by 43% of Human lives, 3% of Slime, 5% of Mycelium); where lives end and Stage 6 and apex are reported as in the report.
+- **Branch rule.** A branch condition on an affinity holds when that affinity is in the top three Form affinities (spec, "Matching a branch").
+- **Pacing.** Share of all lives reaching Stage 2 by 5 / 10 / 20 / 40 play hours: 67% / 75% / 83% / 85%. Stage 3: 28% / 35% / 42% / 49%. Stage 4: 4% / 8% / 16% / 25%. Stage 5: 0% / 3% / 9% / 14%. Stage 6 and the apex are marked not testable yet. These shares are over all lives, and Fighter lives are now 70% of them (they die and are reborn), so they mostly track Fighters.
+- **Stage 2 vs Fighter (median 2.1 h).** Casual 1.5x (within 50%), Crafter 1.9x, Explorer 2.1x, Peaceful 5.6x. Every Explorer, Crafter, Casual and Peaceful life now reaches Stage 2. Without risk appetite the ratios were Explorer 1.3x, Crafter 1.4x, Casual 1.2x, Peaceful 3.6x; appetite makes Fighters faster and the rest fall behind. See the diagnosis file for the step-by-step table.
+- **Life length (target: median about 12 h, most between 6 and 25).** Fails over all lives: median 52.9 h, 16% between 6 and 25 h. Lives that died have a median of 13.0 h. Fighters die in 81% of lives; every other personality dies in 0 or 1 lives out of about 20. Non-fighters spend 0 to 19% of their hours hunting and choose fights by predicted HP left, so few meet a lethal fight. The appetite values are assumed, so read this as a result of those values.
+- **Defeat rule.** Exercised: 584 party fights, 36 won, all 36 met the rule.
+- **Skills.** Median 11 per life. Static Palm is earned by 14 lives (6.0%).
+- **Misses.** Imprints median 4 against 1-2; races differ (Stage 4 reached by 52% of Human lives, 3% of Slime, 7% of Mycelium).

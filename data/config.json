@@ -682,6 +682,8 @@
           "scoutWeight": 0.1
         }
       },
+      "stretchMinHpFraction": 0.1,
+      "travelHarderFactor": 0.5,
       "rangedOpenerChance": 0.4,
       "minLivesPerRace": 30,
       "branchFloor": 0.05,
@@ -794,7 +796,7 @@
       "unvisitedTravelChance": 0.5
     },
     "_calibrationLog": [
-      "Run 8 (risk appetite, ASSUMED): each personality gets riskAppetite (chance per hunt of taking a foe above its level), levelsAboveMax (how far above, in levels) and retreatMistakeChance (chance a retreat check is skipped, so bots never retreat perfectly). fighter .35/3/.25, explorer .2/2/.2, casual .05/1/.1, crafter .1/1/.15, peaceful .15/1/.2. Peaceful bots use riskAppetite to prefer neighbours of a higher danger tier and to pick recipes, nodes and allies above their region tier. Chosen for plausibility, not tuned against a report row; the Life length target (median about 12 h) is reported as measured.",
+      "Run 8 (risk appetite, ASSUMED): each personality gets riskAppetite (chance per hunt of taking a foe above its level), levelsAboveMax (how far above, in levels) and retreatMistakeChance (chance a retreat check is skipped, so bots never retreat perfectly). fighter .35/3/.25, explorer .2/2/.2, casual .05/1/.1, crafter .1/1/.15, peaceful .15/1/.2. Peaceful bots use riskAppetite to prefer neighbours of a higher danger tier and to pick recipes, nodes and allies above their region tier. fleeBelowHp is the how-late-it-retreats half of the appetite (spec). New knobs assumed.bots.stretchMinHpFraction 0.1 (an appetite fight is accepted when the predicted HP left is at least this) and assumed.bots.travelHarderFactor 0.5 (travel to a harder neighbour with chance riskAppetite x 0.5). WorkRisk applies only to the peaceful-weights actions plus craft (heal, tend, brew, trade, gather, tame, perform, scout, craft), not to discoveries, travel, meditate, spare, persuade or sneaking. Chosen for plausibility, not tuned against a report row; the Life length target (median about 12 h) is reported as measured.",
       "Run 8 (peaceful tier, spec): crafting and brewing take the recipe tier, gathering the node tier, healing the ally stage. Working in a region whose danger tier is above your stage adds spec.affinity.risk.perTierRegionAboveStage (0.5) per tier above, within the x3 cap. ASSUMED: recipe, node and ally tiers inside a region are regionTier + (index mod 3) - 1, clamped to 1..5.",
       "Run 8 (matching a branch, spec): a topAffinityAny clause holds when the tag is among the top spec.affinity.branchTopN (3) Form affinities (ties at the cut-off included).",
       "Run 7 (content): npcsPerRegion 6->18, recipesPerRegion 5->15, sneakTargetsPerRegion 3->9, plotsPerRegion 5->15, resourcesPerRegion 4->12, world.discoverySitesPerRegion 6->18. Set under spec item 4 (enough content that explorers and peaceful bots do not run out of new contexts) after a x3 counterfactual cut the stale-context share (Peaceful 77%->55%) and raised Peaceful Stage 2 reach 2/12->6/12. A x6 counterfactual left reach unchanged (Peaceful 6/12, Explorer 0/19), so x3 is kept. Not tuned against a report row.",

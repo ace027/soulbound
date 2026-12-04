@@ -99,6 +99,35 @@ public static class ReportBuilder
         L("\"Within 50%\" means a personality's median time to Stage 2 is at most 1.5 times the Fighter median. A personality that mostly never reaches Stage 2 can still show a fast median among the few that do, so read it with the Ever column.");
         L();
 
+        // ---- which Stage 2 branch each personality actually took, by race (read it next to reports/playstyle-audit.md)
+        L("Which Stage 2 branch lives actually took, by race and personality (from each life's final form back up the tree). Compare with `reports/playstyle-audit.md`, which lists which playstyles can reach which branch:");
+        L();
+        string? Stage2Of(RaceDef race, string formId)
+        {
+            var f = race.Forms.FirstOrDefault(x => x.Id == formId);
+            while (f is not null && f.Stage > 2) f = race.Forms.FirstOrDefault(x => f.From.Contains(x.Id));
+            return f is { Stage: 2 } ? f.Id : null;
+        }
+        var branchJson = new List<object>();
+        foreach (var race in c.Races.Values)
+        {
+            var s2 = race.Forms.Where(f => f.Stage == 2).Select(f => f.Id).ToList();
+            L($"**{race.Id}**");
+            L();
+            L($"| Personality | Lives | {string.Join(" | ", s2)} | none yet |");
+            L($"|---|---|{string.Concat(s2.Select(_ => "---|"))}---|");
+            foreach (var pn in run.Mix.Keys)
+            {
+                var ls = lives.Where(l => l.Personality == pn && l.RaceId == race.Id).ToList();
+                if (ls.Count == 0) continue;
+                var counts = s2.Select(b => ls.Count(l => Stage2Of(race, l.FinalForm) == b)).ToList();
+                L($"| {pn} | {ls.Count} | {string.Join(" | ", counts)} | {ls.Count - counts.Sum()} |");
+                branchJson.Add(new { race = race.Id, personality = pn, lives = ls.Count, branches = s2.Zip(counts).ToDictionary(z => z.First, z => z.Second) });
+            }
+            L();
+        }
+        json["stage2Branches"] = branchJson;
+
         // ---- where the XP comes from
         L("## Where the XP comes from");
         L();
@@ -171,7 +200,9 @@ public static class ReportBuilder
             }
             json["lifeLengthByPersonality"] = byP;
             L();
-            L($"{died.Count} of {ended.Count} lives ({Num.F(100.0 * died.Count / Math.Max(1, ended.Count), "0")}%) ended in a death; the rest were still alive when the turning closed, so their length is a lower bound. If bots that take realistic risks still rarely die, the Simulation tab says combat is too forgiving and the question goes back to the designer.");
+            L("Share of play hours spent hunting, by personality: " + string.Join(", ", run.Mix.Keys.Select(pn => { var bs = bots.Where(b => b.Personality == pn).ToList(); var tot = bs.Sum(b => b.SecondsBy.Values.Sum()); return $"{pn} {Num.F(100.0 * bs.Sum(b => b.SecondsBy.GetValueOrDefault("hunt")) / Math.Max(1, tot), "0")}%"; })) + ". Non-fighters pick fights by the predicted HP left (a personality floor, 0.4 to 0.6) and only now and then stretch above their level (risk appetite), so few of their lives meet a lethal fight.");
+            L();
+            L($"{died.Count} of {ended.Count} lives ({Num.F(100.0 * died.Count / Math.Max(1, ended.Count), "0")}%) ended in a death; the rest were still alive when the turning closed, so their length is a lower bound. The Simulation tab says that if bots taking realistic risks still rarely die, combat is too forgiving and the question goes back to the designer. Read the by-personality table first: it shows who dies, and the appetite values are assumptions.");
             json["lifeLength"] = new { all = new { n = playHours.Length, p10 = all[0], p25 = all[1], median = all[2], p75 = all[3], p90 = all[4], shareBetween6And25 = Between(playHours) }, died = new { n = diedHours.Length, p10 = dd[0], p25 = dd[1], median = dd[2], p75 = dd[3], p90 = dd[4], shareBetween6And25 = Between(diedHours) }, deaths = died.Count, lives = ended.Count };
         }
         var deepLives = ended.Count(l => l.LifeLevel > Formulas.LifeLevelAtStage(c.Config.Spec.Levels, l.MaxStage) + 2 * c.Config.Spec.Levels.StageGates[Math.Min(l.MaxStage, 6) - 1]);
@@ -340,7 +371,7 @@ public static class ReportBuilder
         {
             var lm = Num.Percentile(playHours, 0.5); var lb = playHours.Length == 0 ? 0 : 100.0 * playHours.Count(x => x >= 6 && x <= 25) / playHours.Length;
             var lok = lm >= 12 * (1 - Tolerance) && lm <= 12 * (1 + Tolerance) && lb >= 50;
-            L($"| Life length | median about 12 h, most between 6 and 25 h | median {Num.F(lm)} h, {Num.F(lb, "0")}% between 6 and 25 h, {Num.F(100.0 * died.Count / Math.Max(1, ended.Count), "0")}% of lives died | {(lok ? "PASS" : "FAIL (see the by-personality table; if bots taking real risks rarely die, combat is too forgiving, a designer question)")} |");
+            L($"| Life length | median about 12 h, most between 6 and 25 h | median {Num.F(lm)} h, {Num.F(lb, "0")}% between 6 and 25 h, {Num.F(100.0 * died.Count / Math.Max(1, ended.Count), "0")}% of lives died | {(lok ? "PASS" : "FAIL (see the by-personality table: Fighters die often, the others rarely)")} |");
         }
         L($"| Evolution branches that need parties, settlements or factions | — | {locked} of {allForms} forms | not testable yet |");
         L($"| Races (PvE) | none >25% behind average | {(parityFail ? "at least one race behind" : "all within 25%")} | {(parityFail ? "FAIL" : "PASS")} |");
