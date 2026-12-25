@@ -152,7 +152,7 @@ public sealed class Simulator(ContentSet content, int days)
         if ((r -= P.TradeWeight) < 0) return Trade(bot);
         if ((r -= P.TendWeight) < 0) return Tend(bot);
         if ((r -= P.BrewWeight) < 0) return Brew(bot);
-        if ((r -= P.GatherWeight) < 0) return Gather(bot);
+        if ((r -= P.GatherWeight) < 0) return Gather(bot, steered: false);
         if ((r -= P.TameWeight) < 0) return Tame(bot);
         if ((r -= P.PerformWeight) < 0) return Perform(bot);
         if ((r -= P.ScoutWeight) < 0) return Scout(bot);
@@ -175,7 +175,7 @@ public sealed class Simulator(ContentSet content, int days)
         "trade" => Trade(bot),
         "tend" => Tend(bot),
         "brew" => Brew(bot),
-        "gather" => Gather(bot),
+        "gather" => Gather(bot, steered),
         "tame" => Tame(bot),
         "perform" => Perform(bot),
         "scout" => Scout(bot),
@@ -331,13 +331,31 @@ public sealed class Simulator(ContentSet content, int days)
 
 
     /// <summary>Gather herbs, ore and other resources (base weight 1).</summary>
-    private double Gather(BotAgent bot)
+    private double Gather(BotAgent bot, bool steered)
     {
         bot.LastAction = "gather";
-        var node = PickWork(bot, _cfg.Assumed.Bots.ResourcesPerRegion);
+        var wanted = steered ? WantedNodes(bot) : null;
+        if (wanted is { Count: 0 }) return Travel(bot);   // nothing here helps the goal: move on, as a steered explorer does
+        var node = wanted is null ? PickWork(bot, _cfg.Assumed.Bots.ResourcesPerRegion) : wanted[bot.Rng.Next(wanted.Count)];
+        LifeEngine.AbsorbMaterial(bot.Life, MaterialKind(bot.Region, node), WorkTier(bot.Region, node));
         Event(bot, TagsOf("gather"), "gather", WorkRisk(bot), Formulas.Context("gather", $"resource{node}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkTier(bot.Region, node));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
+    }
+
+    /// <summary>ASSUMED: every resource node in every region is its own kind of plant, ore or object.</summary>
+    private static string MaterialKind(string region, int node) => $"{region}:resource{node}";
+
+    /// <summary>The nodes here that bring a goal about absorbing materials closer, or null when the goal is not about materials.</summary>
+    private List<int>? WantedNodes(BotAgent bot)
+    {
+        var l = bot.Life;
+        var clauses = l.Race.Forms.FirstOrDefault(f => f.Id == bot.GoalFormId)?.Rule?.SelectMany(c => c.AnyOf ?? [c]).ToList() ?? [];
+        var newKinds = clauses.Any(c => c.Distinct == "materials"); var rare = clauses.Any(c => c.Counter == Counters.RareMaterials);
+        if (!newKinds && !rare) return null;
+        var absorbed = l.Distinct.GetValueOrDefault("materials");
+        return Enumerable.Range(0, _cfg.Assumed.Bots.ResourcesPerRegion)
+            .Where(n => (newKinds && absorbed?.Contains(MaterialKind(bot.Region, n)) != true) || (rare && WorkTier(bot.Region, n) >= _cfg.Assumed.World.RareMaterialMinTier)).ToList();
     }
 
     /// <summary>Tame a beast (base weight 5). Its tier is the creature's; regions with no beast send the bot elsewhere.</summary>
@@ -424,21 +442,31 @@ public sealed class Simulator(ContentSet content, int days)
     private List<string>? FormActions(FormDef f, RaceDef race, PersonalityConfig p)
     {
         if (f.Rule is null) return null;
-        var bots = _cfg.Assumed.Bots; var all = new List<string>();
+        var all = new List<string>();
         foreach (var c in f.Rule)
         {
-            var acts = new List<string>();
-            if (c.TopAffinityAny is { } any) foreach (var t in any) acts.AddRange(ActionsProducing(t, race));
-            else if (c.Affinity is { } tag) acts.AddRange(ActionsProducing(tag, race));
-            else if (c.Counter is { } ct) { if (!bots.CounterActions.TryGetValue(ct, out var a)) return null; acts.Add(a); }
-            else if (c.Distinct is { } ds) { if (!bots.DistinctActions.TryGetValue(ds, out var a)) return null; acts.Add(a); }
-            else if (c.PacifismGte is not null) acts.Add("spare");
-            else continue;
-            if (p.NeverHunts) acts.RemoveAll(a => a == "hunt");
-            if (acts.Count == 0) return null;
+            if (ClauseActions(c, race, p) is not { } acts) return null;
             all.AddRange(acts);
         }
         return all.Distinct().ToList();
+    }
+
+    /// <summary>The actions one clause asks for; empty when it asks for none, null when it is out of reach. For "A or B" the bot follows only the alternative it likes best (the first on a tie).</summary>
+    private List<string>? ClauseActions(Clause c, RaceDef race, PersonalityConfig p)
+    {
+        if (c.AnyOf is { } alternatives)
+            return alternatives.Select(a => ClauseActions(a, race, p)).OfType<List<string>>().Where(a => a.Count > 0)
+                .OrderByDescending(a => a.Max(x => p.BranchAffinity.GetValueOrDefault(x))).FirstOrDefault();
+        var bots = _cfg.Assumed.Bots;
+        var acts = new List<string>();
+        if (c.TopAffinityAny is { } any) foreach (var t in any) acts.AddRange(ActionsProducing(t, race));
+        else if (c.Affinity is { } tag) acts.AddRange(ActionsProducing(tag, race));
+        else if (c.Counter is { } ct) { if (!bots.CounterActions.TryGetValue(ct, out var a)) return null; acts.Add(a); }
+        else if (c.Distinct is { } ds) { if (!bots.DistinctActions.TryGetValue(ds, out var a)) return null; acts.Add(a); }
+        else if (c.PacifismGte is not null) acts.Add("spare");
+        else return acts;
+        if (p.NeverHunts) acts.RemoveAll(a => a == "hunt");
+        return acts.Count == 0 ? null : acts;
     }
 
     /// <summary>How well a form's conditions suit a personality: the mean, over its clauses, of the best-liked action that can meet each.</summary>

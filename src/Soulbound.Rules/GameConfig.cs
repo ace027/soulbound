@@ -254,6 +254,8 @@ public sealed class WorldAssumed
     public double TrailChance { get; set; }
     public double UnvisitedTravelChance { get; set; }
     public double SneakChance { get; set; }
+    /// <summary>A plant, ore or object from a node of this tier or higher counts as rare.</summary>
+    public int RareMaterialMinTier { get; set; } = 3;
 }
 
 public sealed class TownAssumed { public double DefendChancePerPackFightInTown { get; set; } public int[] PeopleProtectedPerDefense { get; set; } = [1, 1]; }

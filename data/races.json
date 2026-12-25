@@ -28,7 +28,8 @@
             {
               "topAffinityAny": [
                 "mercy",
-                "meditation"
+                "meditation",
+                "exploration"
               ]
             }
           ]
@@ -308,8 +309,16 @@
           ],
           "rule": [
             {
-              "counter": "absorbs",
-              "gte": 50
+              "anyOf": [
+                {
+                  "counter": "absorbs",
+                  "gte": 50
+                },
+                {
+                  "distinct": "materials",
+                  "distinctGte": 50
+                }
+              ]
             }
           ]
         },
@@ -334,7 +343,20 @@
           "from": [
             "slime"
           ],
-          "rule": null
+          "rule": [
+            {
+              "topAffinityAny": [
+                "fire",
+                "water",
+                "earth",
+                "wind",
+                "light",
+                "dark",
+                "life",
+                "null"
+              ]
+            }
+          ]
         },
         {
           "id": "elder_slime",
@@ -344,8 +366,16 @@
           ],
           "rule": [
             {
-              "counter": "elite_kills",
-              "gte": 10
+              "anyOf": [
+                {
+                  "counter": "elite_kills",
+                  "gte": 10
+                },
+                {
+                  "counter": "rare_materials",
+                  "gte": 10
+                }
+              ]
             }
           ]
         },
@@ -568,7 +598,8 @@
             {
               "topAffinityAny": [
                 "earth",
-                "exploration"
+                "exploration",
+                "social"
               ]
             }
           ]

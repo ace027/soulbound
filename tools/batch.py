@@ -178,4 +178,4 @@ def main():
         po, to = collect(a.old); pn, tn = collect(a.new); seeds = sorted(set(po) & set(pn))
         po = {s: po[s] for s in seeds}; pn = {s: pn[s] for s in seeds}
         md, js = compare_md(po, to, pn, tn, a.old_label, a.new_label, seeds); open(a.out + '.md', 'w').write(md); json.dump({'old': a.old_label, 'new': a.new_label, 'seeds': seeds, 'metrics': js}, open(a.out + '.json', 'w'), indent=1)
-main()
+if __name__ == "__main__": main()

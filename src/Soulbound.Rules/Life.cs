@@ -164,6 +164,16 @@ public static class LifeEngine
 
     public static string? TopAffinity(LifeState l) => l.Form.Count == 0 ? null : l.Form.MaxBy(kv => kv.Value).Key;
 
+    // ---- absorbing plants, ores and objects ----------------------------------
+
+    /// <summary>A Slime absorbs what it gathers: each new kind counts once, and every rare piece counts. Other races gain nothing from this.</summary>
+    public static void AbsorbMaterial(LifeState l, string kind, int tier)
+    {
+        if (l.Race.Kind != "slime") return;
+        l.AddDistinct("materials", kind);
+        if (tier >= l.Content.Config.Assumed.World.RareMaterialMinTier) l.Bump(Counters.RareMaterials);
+    }
+
     // ---- rules --------------------------------------------------------------
 
     public static bool Holds(LifeState l, Clause c, SkillDef? forSkill = null)
@@ -184,6 +194,7 @@ public static class LifeEngine
             var spared = l.Counter(Counters.Spares); var total = spared + l.Counter(Counters.Kills);
             if (total <= 0 || spared / total < p) return false;
         }
+        if (c.AnyOf is { } alternatives && !alternatives.Any(a => Holds(l, a, forSkill))) return false;
         return true;
     }
 

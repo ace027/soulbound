@@ -9,7 +9,7 @@ import json, glob, sys
 
 cfg = json.load(open('data/config.json'))
 bots = cfg['assumed']['bots']
-at, ca = bots['actionTags'], bots['counterActions']
+at, ca, da = bots['actionTags'], bots['counterActions'], bots['distinctActions']
 races = json.load(open('data/races.json'))['races']
 
 magic_skill_tags = set()
@@ -23,14 +23,11 @@ PLAYSTYLES = {   # ASSUMED
     'crafting':    {'actions': ['craft', 'gather', 'brew', 'tend', 'trade'], 'extra': set()},
     'social':      {'actions': ['persuade', 'trade', 'perform'], 'extra': set()},
     'exploration': {'actions': ['explore', 'travel', 'scout'], 'extra': set()},
-    'peaceful':    {'actions': ['spare', 'heal', 'meditate', 'tame', 'tend'], 'extra': set()},
+    'peaceful':    {'actions': ['spare', 'heal', 'meditate', 'tame', 'tend', 'persuade', 'perform', 'brew'], 'extra': set()},
 }
-# Actions the Simulation tab lists for Peaceful ('heal, persuade, spare, build') that may or may not count: a cell that is
-# reachable only through them is marked yes*.
-BROAD = {'peaceful': ['persuade', 'brew']}
-def tags(ps, broad=False):
+def tags(ps):
     t = set(PLAYSTYLES[ps]['extra'])
-    acts = PLAYSTYLES[ps]['actions'] + (BROAD.get(ps, []) if broad else [])
+    acts = PLAYSTYLES[ps]['actions']
     for a in acts: t |= set(at.get(a, []))
     if ps == 'magic': t.discard('melee')
     return t
@@ -38,20 +35,32 @@ def tags(ps, broad=False):
 # race-specific tags a fight earns (Encounters.cs): slimes add 'absorb'; mycelium adds 'decay' against the undead.
 RACE_COMBAT_EXTRA = {'slime': {'absorb'}, 'mycelium': {'decay'}}
 
-def reach(race, form, ps, broad=False):
+# Deeds any playstyle can do count for every playstyle (Numbers tab, 'Matching a branch'): gathering is open to all.
+ANY_PLAYSTYLE_DEEDS = {'materials', 'rare_materials'}
+
+def clause_ok(c, t, acts):
+    if c.get('distinct') in ANY_PLAYSTYLE_DEEDS or c.get('counter') in ANY_PLAYSTYLE_DEEDS: return True
+    if 'anyOf' in c: return any(clause_ok(x, t, acts) for x in c['anyOf'])
+    if 'topAffinityAny' in c: return bool(t & set(c['topAffinityAny']))
+    if 'counter' in c: return ca.get(c['counter']) in acts
+    if 'distinct' in c: return da.get(c['distinct']) in acts
+    if 'pacifismGte' in c: return 'spare' in acts
+    return True
+
+def reach(race, form, ps):
     """yes / no / locked (rule null = needs systems Phase 1 lacks)."""
     rule = form.get('rule')
     if rule is None: return 'locked'
-    t = tags(ps, broad)
+    t = tags(ps)
     if ps in ('combat', 'magic'): t |= RACE_COMBAT_EXTRA.get(race['id'], set())
-    for c in rule:
-        if 'topAffinityAny' in c:
-            if not (t & set(c['topAffinityAny'])): return 'no'
-        elif 'counter' in c:
-            if ca.get(c['counter']) not in PLAYSTYLES[ps]['actions']: return 'no'
-        elif 'pacifismGte' in c:
-            if 'spare' not in PLAYSTYLES[ps]['actions']: return 'no'
-    return 'yes'
+    return 'yes' if all(clause_ok(c, t, PLAYSTYLES[ps]['actions']) for c in rule) else 'no'
+
+def describe(c):
+    if 'anyOf' in c: return ' or '.join(describe(x) for x in c['anyOf'])
+    if 'topAffinityAny' in c: return 'top-3: ' + ' or '.join(c['topAffinityAny'])
+    if 'counter' in c: return f"{c['counter']} ≥ {c.get('gte', 0)}"
+    if 'distinct' in c: return f"distinct {c['distinct']} ≥ {c.get('distinctGte', 0)}"
+    return json.dumps(c)
 
 print('# Playstyle audit: Stage 2 branches under the top-three rule\n')
 print('Numbers tab: every race tree must let each main playstyle reach at least one Stage 2 branch. This audit reads the data and changes nothing. The playstyle-to-action mapping is assumed (see `tools/playstyle_audit.py`); a tag counts as reachable when some action of that playstyle earns it, so "yes" means possible, not likely.\n')
@@ -64,21 +73,17 @@ for r in races:
     print('|---|---|' + '---|' * len(PLAYSTYLES))
     cov = {p: [] for p in PLAYSTYLES}
     for f in forms:
-        cond = 'locked (needs systems Phase 1 lacks)' if f.get('rule') is None else '; '.join(
-            ('top-3: ' + ' or '.join(c['topAffinityAny'])) if 'topAffinityAny' in c else
-            (f"{c['counter']} ≥ {c.get('gte', 0)}") if 'counter' in c else json.dumps(c) for c in f['rule'])
+        cond = 'locked (needs systems Phase 1 lacks)' if f.get('rule') is None else '; '.join(describe(c) for c in f['rule'])
         cells = []
         for p in PLAYSTYLES:
             v = reach(r, f, p)
-            if v == 'no' and reach(r, f, p, True) == 'yes': cells.append('yes*'); cov[p].append(f['id'] + '*'); continue
             cells.append({'yes': 'yes', 'no': '–', 'locked': 'not testable yet'}[v])
             if v == 'yes': cov[p].append(f['id'])
         print(f"| {f['id']} | {cond} | " + ' | '.join(cells) + ' |')
-    miss = [p for p in PLAYSTYLES if not [x for x in cov[p] if not x.endswith('*')]]
+    miss = [p for p in PLAYSTYLES if not cov[p]]
     gaps[r['id']] = miss
     print(f"\n**Cannot reach any Stage 2 branch:** {', '.join(miss) if miss else 'none'}.\n")
 print('## Summary of gaps\n')
 print('| Race | Playstyles with no Stage 2 branch |\n|---|---|')
 for k, v in gaps.items(): print(f"| {k} | {', '.join(v) if v else 'none'} |")
-print('\n`yes*` = reachable only if Peaceful play includes persuading or brewing (the Simulation tab lists persuade for Peaceful; whether brewing fits "never kill" is a call for the designer). A playstyle whose only branches are starred is listed as a gap in the strict reading.\n')
-print('Notes. (1) Every kill adds the `combat` tag, so a magic bot qualifies for a combat-keyed branch (Human hero, Slime greater_slime, Mycelium rotweaver) without any branch asking for magic: no Stage 2 branch in any race is keyed on magic or an aspect, so magic has no branch of its own. (2) Human has no branch for exploration, Slime has none for social, exploration or peaceful play, Mycelium none for social. (3) Crystal Slime has no rule yet, so it is not testable.\n\nAny fix (a new branch, a changed condition) is a design decision and is left to the designer. No tree was changed.')
+print('\nNotes. (1) Peaceful covers healing, sparing, taming, tending, meditating, persuading, performing and brewing (Numbers tab). (2) Absorbing plants, ores or objects is a deed any playstyle can do, so Greater Slime counts for all six. (3) Crystal Slime also opens at 100 ore or gems, which the simulator does not have; only its magic-aspect half is in the data. (4) Every kill adds the `combat` tag, so a magic bot also qualifies for combat-keyed branches.\n\nThis audit changes no tree. Any fix is a design decision and is left to the designer.')
