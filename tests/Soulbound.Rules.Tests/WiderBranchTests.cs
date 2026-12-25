@@ -81,6 +81,15 @@ public class WiderBranchTests
     }
 
     [Fact]
+    public void AFirstRaceBatchStartsEveryBotAsThatRaceAndChangesNothingElse()
+    {
+        var plain = BotFactory.Build(TestData.Content, 1, 20); var forced = BotFactory.Build(TestData.Content, 1, 20, "mycelium");
+        Assert.Equal(plain.Select(b => (b.Personality, b.Schedule)), forced.Select(b => (b.Personality, b.Schedule)));
+        new Simulator(TestData.Content, 1).Run(forced[0]);
+        Assert.Equal("mycelium", forced[0].Lives[0].RaceId);
+    }
+
+    [Fact]
     public void ASlimeThatNeverHuntsCanBecomeAGreaterSlime()
     {
         var bot = new BotAgent { Id = 0, Personality = "peaceful", Schedule = "regular", HoursPerDay = 6, Rng = new Random(1), P = TestData.Config.Assumed.Bots.Personalities["peaceful"], ForceFirstRace = "slime" };
