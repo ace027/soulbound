@@ -152,12 +152,14 @@ public static class LifeEngine
         return new EventResult(weight, Formulas.EventXp(cfg.Spec.Affinity, cfg.Assumed.Xp, weight, tier));
     }
 
-    /// <summary>The tags tied for the highest Form tally. Empty before any affinity is earned in this form.</summary>
+    /// <summary>The tags among the top N Form tallies (N = spec.affinity.branchTopN, 3), ties at the cut-off included. Empty before any affinity is earned in this form.</summary>
     public static HashSet<string> TopAffinities(LifeState l)
     {
-        if (l.Form.Count == 0) return [];
-        var max = l.Form.Values.Max();
-        return max <= 0 ? [] : l.Form.Where(kv => kv.Value >= max - 1e-9).Select(kv => kv.Key).ToHashSet();
+        var n = Math.Max(1, l.Content.Config.Spec.Affinity.BranchTopN);
+        var pos = l.Form.Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).ToList();
+        if (pos.Count == 0) return [];
+        var cut = pos[Math.Min(n, pos.Count) - 1].Value;
+        return pos.Where(kv => kv.Value >= cut - 1e-9).Select(kv => kv.Key).ToHashSet();
     }
 
     public static string? TopAffinity(LifeState l) => l.Form.Count == 0 ? null : l.Form.MaxBy(kv => kv.Value).Key;

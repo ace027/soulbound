@@ -93,6 +93,10 @@ public static class Formulas
         return Math.Min(c.Cap, r);
     }
 
+    /// <summary>Peaceful work in a region whose danger tier is above your stage: 1 + 0.5 per tier above, capped (Numbers tab, "Tier for peaceful actions").</summary>
+    public static double WorkRisk(RiskConfig c, int regionTier, int stage) =>
+        Math.Min(c.Cap, 1.0 + c.PerTierRegionAboveStage * Math.Max(0, regionTier - stage));
+
     public static double EventWeight(double baseWeight, double risk, double novelty, double outcome) => baseWeight * risk * novelty * outcome;
 
     /// <summary>XP = event weight × 10 × tier multiplier (tiers 1 to 5 → ×1, 2, 4, 8, 16). The ×10 is assumed; the multipliers are spec.</summary>

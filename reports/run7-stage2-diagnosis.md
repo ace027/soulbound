@@ -1,3 +1,5 @@
+> **Evidence level.** Every counterfactual in this file (A to H, I, J, K) is a single seed-42 run at 100 bots. Per the spec ("Sample size and comparisons") that is debugging evidence only and was not re-tested in a 20-seed batch. The batch comparison is `reports/batch-compare-run7-run8.md`.
+
 > Note: tables A–D below were run before the content counts were tripled. The addendum at the end and `phase1-baseline.md` reflect the shipped config.
 
 # Run 7: why Explorer and Peaceful bots miss the Stage 2 target
@@ -48,3 +50,11 @@ Content scarcity was a real cause for Peaceful and Crafter, so the ×3 counts ar
 **x6 check (counterfactual H).** Counts doubled again: Peaceful reach stayed 6/12 (median 8.6 h), Explorer stayed 0/19, stale share fell only to 45% (Peaceful) and 49% (Explorer). Reach plateaus, so more content does not move Stage 2 reach; x3 stays.
 
 **Evolution condition, not XP volume.** Explorers earn more XP per hour than Crafters (about 2,200 vs 1,300) but 0% reach Stage 2 versus 100% of Crafters. That points at the evolution condition (the top Form tag is not the goal tag). The Human tree has no exploration branch; that is a spec question for the owner, not a code fix.
+
+## Run 8 addendum (single-seed steps superseded by the batch)
+
+The step-by-step table that was here came from single seed-42 runs and is withdrawn: one seed cannot support those ratios. The batch (20 seeds, 1,000 bots, paired) in `reports/batch-compare-run7-run8.md` is the evidence:
+
+- The top-three rule and the other run 8 changes took Explorer reach of Stage 2 from 1.1% to 99.3% (real, 20 of 20 paired seeds).
+- Stage 2 vs the Fighter median is now Explorer 1.78x, Casual 1.88x, Crafter 2.07x, Peaceful 5.13x, all outside 50% with ranges that stay above 1.5x.
+- The batch did not separate the top-three rule, the peaceful tier and risk appetite; that would take three more paired batches. What it does show is that Fighters got faster (2.5 h to 2.2 h) and much deadlier (35% to 78% of Fighter lives ended in a death).
