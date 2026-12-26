@@ -90,17 +90,20 @@ python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-ru
 python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
 ```
 
-Reports: `reports/batch-run9.md` (the current code), `reports/batch-compare-run8-run9.md` (paired), `reports/batch-run9-branches.md` (each run 9 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/batch-run10.md` (the current code), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
-### Run 9 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
+### Run 10 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
 
-Each change was measured on its own against run 8 (`reports/batch-run9-branches.md`). Non-fighters rarely die, so they are almost never reborn as a Slime or Mycelium; those tests start every soul as that race (`--first-race`).
+Each change was measured on its own (`reports/batch-run10-branches.md`). Non-fighters rarely die, so they are almost never reborn as a Slime or Mycelium; those tests start every soul as that race (`--first-race`). Mostly social players are a test-only personality (`--personality social`) with no share in the bot mix.
 
 - **Enlightened, add exploration.** Explorer time to Stage 2 falls from 4.1 h to 2.5 h, Peaceful from 11.4 h to 5.5 h. Human lives reaching Stage 4: 46.3% to 53.2%.
 - **Greater and Elder Slime, or absorb materials.** Peaceful Slimes reaching Stage 3: 0% to 92.8%; their time to Stage 2 falls from 18.2 h to 5.3 h. Fighters are unchanged. No Peaceful Slime reaches Stage 4, because Mimic Slime needs 20 absorbed species.
-- **Crystal Slime, a magic aspect.** Only 12% of the Slimes that aimed for it became one. Every kill feeds absorb, combat and often magic, which probably leave no room in the top three, and many reach 50 absorbed foes (Greater Slime) first. Stage 3 reach falls by 5.1 points only because the next form, Quartz Slime, is locked in the simulator.
-- **Rootnet, add social.** No clear effect on reaching Stage 2 or 3. Peaceful reach of Stage 4 falls by 12.0 points because Rootnet's Stage 4 forms are locked in the simulator.
-- **Not tested:** the "100 ore or gems" half of Crystal Slime, and a player who mostly socialises (there is no such personality; Peaceful bots persuade in about 6% of their unsteered actions). What counts as a kind and as rare is assumed (`assumed._calibrationLog`), so the Slime times depend on those assumptions.
+- **Crystal Slime, magic or a magic aspect.** About 12.6% of the Slimes that aim for it at birth get it. Counting magic itself, on top of the aspects, has no clear effect (+0.0 points [+0.0 to +0.4]). In a small diagnostic (400 bots, not a batch), 120 of 168 Slimes aiming for it knew no spell when they evolved. No bot sets out to learn a spell, so a player who does is not tested.
+- **Crystal Slime, add 100 ore or gems.** The share that aims for it and gets it rises to 47.6%. Nearly every gathering Slime gets there, but late: median 7.9 h for Explorers, 14.4 h for Crafters, 16.1 h for social players and 26.1 h for Peaceful. In a one-seed diagnostic the 100th ore came at 7 to 8 h; the rest is waiting for form level 10, because gathering the same ore again earns almost no XP.
+- **Rootnet, add social.** No clear effect on reaching Stage 2 or 3 with the normal mix. Mostly social Mycelium take Rootnet more often (50.6% to 66.3%).
+- **Mostly social players, all changes.** They reach Stage 2 in 3.1 h as a Human (was 4.5 h), 2.4 h as a Mycelium (was 2.5 h) and 8.5 h as a Slime (was 3.7 h). The Slime figure rises because they now gather instead of hunting.
+- **Drops that come from locked forms, not the design.** Slime reach of Stage 3 (Quartz Slime is locked) and Mycelium reach of Stage 4 (Rootnet's Stage 4 forms are locked).
+- **Assumed** (`assumed._calibrationLog`): what counts as a kind, as rare and as ore, and how a social player spends time. The Slime times depend on these.
 
 ### Run 8 (20 seeds, 1,000 bots; medians with 90% ranges)
 

@@ -39,7 +39,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', required=True); ap.add_argument('--arm', action='append', required=True); ap.add_argument('--out', required=True)
     a = ap.parse_args(); lines = stage2_branches(a.data); out = {}
-    md = ['# Branch effects, one change at a time', '', 'Each table changes only the condition named in its heading and compares the same seeds with and without it. Values are medians across seeds with the 90% range (5th to 95th percentile). A share is a share of lives of that race. An effect is called real only when the 90% range of the seed-by-seed difference does not cross zero.', '']
+    md = ['# Branch effects, one change at a time', '', 'Each table changes only what its heading names and compares the same seeds with and without it. Values are medians across seeds with the 90% range (5th to 95th percentile). A share is a share of lives of that race. An effect is called real only when the 90% range of the seed-by-seed difference does not cross zero.', '']
     for arm in a.arm:
         label, race, od, nd = arm.split('='); old, new = load(od), load(nd); seeds = sorted(set(old) & set(new)); out[label] = {}
         mo = {s: metrics(old[s], race, lines[race]) for s in seeds}; mn = {s: metrics(new[s], race, lines[race]) for s in seeds}
