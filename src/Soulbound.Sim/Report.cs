@@ -392,7 +392,7 @@ public static class ReportBuilder
         };
         json["lives"] = lives.Select(l => new
         {
-            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.StageHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.TurningEnded, l.Revived, l.DeathImprint, l.TopForm, l.TargetBranch, l.DuelsWon, l.EliteKills, l.ChampionKills,
+            l.BotId, l.Personality, l.Schedule, l.LifeIndex, l.RaceId, l.FinalForm, l.MaxStage, l.LifeLevel, l.PlayHours, l.StageHours, l.BornDay, l.EndDay, l.CatalogSkills, l.RaceSkills, l.Essence, l.Imprints, l.End, l.TurningEnded, l.Revived, l.DeathImprint, l.TopForm, l.TargetBranch, l.DuelsWon, l.EliteKills, l.ChampionKills, l.XpAtHours,
         }).ToList();
         return (sb.ToString(), json);
     }

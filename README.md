@@ -90,7 +90,26 @@ python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-ru
 python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
 ```
 
+To compare races, start the same bots once as each race and stop each after its first life or 25 play hours, then:
+
+```
+python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <dir>/<race> --first-race <race> --first-life-hours 25
+python3 tools/batch.py parity --race human=<dir>/human --race slime=<dir>/slime --race mycelium=<dir>/mycelium --out reports/race-parity-12h
+```
+
 Reports: `reports/batch-run10.md` (the current code), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Race progression at equal age (proposed measure, not yet the spec's)
+
+`reports/race-parity-12h.md`, 20 seeds x 1,000 bots. The batch scorecard's race parity row (life levels per play hour, all lives) still stands until the spec changes, but it is not a fair comparison:
+
+- **It rewards short lives.** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The proposed measure moves by -2.5% [-4.2% to -1.2%].
+- **It compares different players.** About 95% of Slime play hours and 93% of Mycelium hours belong to Fighters, against 39% of Human hours.
+- **The proposed measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -12.4% [-14.1% to -10.8%], Slime +1.0% [-1.6% to +3.0%], Mycelium +11.3% [+10.1% to +13.4%]: all within 25%. The current measure gives Human -45.2%.
+- **Deaths are shown on their own.** Mycelium Fighters are still alive at 12 h in 60.6% of lives, against 91.6% for Human and 94.4% for Slime.
+- **By playstyle,** Crafter and Peaceful Slimes are more than 25% behind. Human Explorers and Casuals are not clear.
+- **It reads a known handicap.** Giving Humans 25% less XP lowers their score by 29.5% [27.6% to 30.8%]. Levels by 12 h would show only 13.2%.
+- **Locked forms still move it.** Locking every Human Stage 3 form raises the Human score by 25.5% [22.9% to 27.4%], probably because bots with no goal go back to their usual mix of actions. Rerun it as more forms are unlocked.
 
 ### Run 10 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
 

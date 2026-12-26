@@ -3,6 +3,8 @@
 
   run:     python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <dir> [--seeds 1-20] [--bots 1000] [--days 90]
   report:  python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-run8
+  parity:  python3 tools/batch.py parity --race human=<dir> --race slime=<dir> ... --out reports/race-parity
+           (each <dir> from: run --first-race <race> --first-life-hours 25)
   compare: python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
 
 Every metric is the median across seeds with its 90% range (5th to 95th percentile). A comparison runs the same
@@ -35,7 +37,7 @@ def run(a):
     for seed in parse_seeds(a.seeds):
         d = os.path.join(a.out, f'seed-{seed}'); f = os.path.join(d, 'report.json')
         if os.path.exists(f): print('have', seed, flush=True); continue
-        r = subprocess.run(['dotnet', a.dll, '--seed', str(seed), '--bots', str(a.bots), '--days', str(a.days), '--data', a.data, '--out', d] + (['--first-race', a.first_race] if a.first_race else []) + (['--personality', a.personality] if a.personality else []), capture_output=True, text=True)
+        r = subprocess.run(['dotnet', a.dll, '--seed', str(seed), '--bots', str(a.bots), '--days', str(a.days), '--data', a.data, '--out', d] + (['--first-race', a.first_race] if a.first_race else []) + (['--personality', a.personality] if a.personality else []) + (['--first-life-hours', str(a.first_life_hours)] if a.first_life_hours else []), capture_output=True, text=True)
         if r.returncode != 0 or not os.path.exists(f): print('FAILED', seed, r.stderr[-500:], r.stdout[-300:], flush=True); sys.exit(1)
         md = os.path.join(d, 'report.md')
         if os.path.exists(md): os.remove(md)
@@ -164,13 +166,47 @@ def compare_md(po, to, pn, tn, ol, nl, seeds):
     lines += ['', 'Differences in shares are in fractions (0.05 = 5 percentage points); differences in hours are in hours.']
     return '\n'.join(lines) + '\n', out
 
+HOUR_MARKS = [6, 12, 25]   # Simulator.XpHourMarks
+
+def parity_md(dirs, hours):
+    """Race progression at equal age: the same bots start their first life once as each race, and the score is
+    XP earned per hour played, counting only each life's hours up to a set play hour. Early deaths do not raise or lower
+    the speed much, so the share still alive is shown beside it."""
+    races = list(dirs); mark = HOUR_MARKS.index(hours); score = {}; lives = {}; alive = {}
+    for rc in races:
+        for seed, rep in load(dirs[rc]).items():
+            L = rep['lives']
+            if any(l['RaceId'] != rc or l['LifeIndex'] != 1 for l in L): sys.exit(f'{dirs[rc]} is not a first-life batch of {rc}')
+            for g in ['all'] + PERSONALITIES:
+                ls = [l for l in L if g in ('all', l['Personality'])]
+                if not ls: continue
+                score[g, rc, seed] = sum(l['XpAtHours'][mark] for l in ls) / max(0.01, sum(min(l['PlayHours'], hours) for l in ls))
+                alive[g, rc, seed] = sum(1 for l in ls if l['TurningEnded'] or l['PlayHours'] >= hours) / len(ls)
+                lives[g, rc] = lives.get((g, rc), 0) + len(ls)
+    seeds = sorted(set.intersection(*[{s for g, r, s in score if g == 'all' and r == rc} for rc in races])); out = {}
+    if not seeds: sys.exit('the batches share no seed')
+    lines = [f'# Race progression over the first {hours} play hours', '', f'{len(seeds)} seeds ({seeds[0]} to {seeds[-1]}). The same bots start their first life once as each race. The score is XP earned per hour played, counting only the first {hours} hours of each life. Deaths are shown on their own, in the "still alive" column. Each race is compared with the average of the races in the same seed, and shown as the median across seeds with its 90% range (5th to 95th percentile). "Behind" needs the whole range below -25%, "within" the whole range at or above it.', '', f'| Players | Race | Against the race average [90% range] | Verdict | Still alive at {hours} h | Lives |', '|---|---|---|---|---|---|']
+    for g in ['all'] + PERSONALITIES:
+        for rc in races:
+            n = lives.get((g, rc), 0)
+            if n < MIN_LIVES: lines.append(f'| {g} | {rc} | too few lives | too few lives | | {n} |'); out[f'{g}: {rc}'] = 'too few lives'; continue
+            ok = [s for s in seeds if all((g, r, s) in score for r in races)]
+            md, lo, hi, _ = spread([score[g, rc, s] / st.mean(score[g, r, s] for r in races) - 1 for s in ok])
+            al = med([alive[g, rc, s] for s in ok]); v = 'behind' if hi < -0.25 else 'within' if lo >= -0.25 else 'not clear'
+            lines.append(f'| {g} | {rc} | {100 * md:+.1f}% [{100 * lo:+.1f}% to {100 * hi:+.1f}%] | {v} | {100 * al:.1f}% | {n} |')
+            out[f'{g}: {rc}'] = {'median': md, 'p5': lo, 'p95': hi, 'alive': al, 'lives': n, 'verdict': v}
+    return '\n'.join(lines) + '\n', {'hours': hours, 'seeds': seeds, 'rows': out}
+
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
-    r = sp.add_parser('run'); r.add_argument('--dll', required=True); r.add_argument('--data', required=True); r.add_argument('--out', required=True); r.add_argument('--seeds', default='1-20'); r.add_argument('--bots', type=int, default=1000); r.add_argument('--days', type=int, default=90); r.add_argument('--first-race', help="diagnostic: every soul's first life is this race"); r.add_argument('--personality', help='diagnostic: every bot has this personality')
+    r = sp.add_parser('run'); r.add_argument('--dll', required=True); r.add_argument('--data', required=True); r.add_argument('--out', required=True); r.add_argument('--seeds', default='1-20'); r.add_argument('--bots', type=int, default=1000); r.add_argument('--days', type=int, default=90); r.add_argument('--first-race', help="diagnostic: every soul's first life is this race"); r.add_argument('--personality', help='diagnostic: every bot has this personality'); r.add_argument('--first-life-hours', type=float, help='diagnostic: stop each bot when its first life ends or reaches this many play hours')
+    q = sp.add_parser('parity'); q.add_argument('--race', action='append', required=True, help='race=<first-life batch dir>, once per race'); q.add_argument('--hours', type=int, default=12, choices=HOUR_MARKS); q.add_argument('--out', required=True)
     p = sp.add_parser('report'); p.add_argument('--dir', required=True); p.add_argument('--label', required=True); p.add_argument('--out', required=True)
     c = sp.add_parser('compare'); c.add_argument('--old', required=True); c.add_argument('--new', required=True); c.add_argument('--old-label', required=True); c.add_argument('--new-label', required=True); c.add_argument('--out', required=True)
     a = ap.parse_args()
     if a.cmd == 'run': run(a)
+    elif a.cmd == 'parity':
+        md, js = parity_md(dict(x.split('=', 1) for x in a.race), a.hours); open(a.out + '.md', 'w').write(md); json.dump(js, open(a.out + '.json', 'w'), indent=1)
     elif a.cmd == 'report':
         per, tot = collect(a.dir); seeds = sorted(per)
         md, js = report_md(per, tot, a.label, seeds); open(a.out + '.md', 'w').write(md); json.dump({'label': a.label, 'seeds': seeds, 'lives': tot, 'metrics': js}, open(a.out + '.json', 'w'), indent=1)
