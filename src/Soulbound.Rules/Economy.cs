@@ -40,13 +40,12 @@ public static class Economy
         _ => c.Assumed.SharedWorld.Economy.MaterialBasePrice,
     };
 
-    /// <summary>The Merchant League's daily step: a new base price from one day's demand and supply. The spec names the step but gives no formula, so both rules are ASSUMED.</summary>
-    public static double NextPrice(EconomyAssumed a, double price, double anchor, double demand, double supply)
+    /// <summary>The Merchant League's faction step: supply and demand move a price, but it stays between half and double its listed value (Items tab). How fast it moves inside those limits (the exponent) is ASSUMED.</summary>
+    public static double NextPrice(EconomySpec s, EconomyAssumed a, double price, double anchor, double demand, double supply)
     {
         if (demand + supply <= 0) return price;
-        if (a.PriceRule == "drift") return price * (1 + a.DriftMaxPerDay * (demand - supply) / (demand + supply));
         var ratio = Math.Max(demand, 1) / Math.Max(supply, 1);
-        return anchor * Math.Clamp(Math.Pow(ratio, a.BandExponent), a.BandLimits[0], a.BandLimits[1]);
+        return anchor * Math.Clamp(Math.Pow(ratio, a.PriceExponent), s.PriceLimits[0], s.PriceLimits[1]);
     }
 }
 
@@ -64,7 +63,8 @@ public sealed class Market
     private static readonly Good[] AllGoods = Enum.GetValues<Good>();
     private readonly GameConfig _c;
     private readonly LinkedList<Listing>[] _listings = [new(), new(), new(), new()];
-    private readonly double[] _demand = new double[4], _supply = new double[4], _recentDemand = new double[4];
+    private readonly double[] _demand = new double[4], _supply = new double[4], _dayDemand = new double[4], _recentDemand = new double[4], _dayLogPrice = new double[4];
+    private int _daySteps;
     public double[] Price { get; }
     public int[] Listed { get; } = new int[4];
     public long[] PlayerSales { get; } = new long[4];
@@ -72,7 +72,7 @@ public sealed class Market
     public long[] NpcSold { get; } = new long[4];
     public Dictionary<string, double> Minted { get; } = new();
     public Dictionary<string, double> Removed { get; } = new();
-    /// <summary>Price level at the end of each daily step: the geometric mean of price over anchor. 1 at the start.</summary>
+    /// <summary>Average price level of each real day: the geometric mean of price over anchor. 1 at the start.</summary>
     public List<double> Index { get; } = [1];
     public List<double[]> PriceHistory { get; } = [];
 
@@ -126,17 +126,26 @@ public sealed class Market
         if (rest > 0) { Mint(w, rest * Price[i] * Spec.SellToNpcFraction, "sold to NPCs"); NpcBought[i] += rest; }
     }
 
-    /// <summary>The daily faction step: new base prices from the day's demand and supply.</summary>
-    public void DailyStep()
+    /// <summary>The faction step, once per in-game day: new base prices from the demand and supply since the last one.</summary>
+    public void FactionStep()
     {
         foreach (var g in AllGoods)
         {
             var i = (int)g;
-            Price[i] = Economy.NextPrice(Asm, Price[i], Economy.Anchor(_c, g), _demand[i], _supply[i]);
-            _recentDemand[i] = _demand[i]; _demand[i] = 0; _supply[i] = 0;
+            Price[i] = Economy.NextPrice(Spec, Asm, Price[i], Economy.Anchor(_c, g), _demand[i], _supply[i]);
+            _dayDemand[i] += _demand[i]; _dayLogPrice[i] += Math.Log(Price[i]); _demand[i] = 0; _supply[i] = 0;
         }
-        PriceHistory.Add([.. Price]);
-        Index.Add(Math.Exp(AllGoods.Average(g => Math.Log(Price[(int)g] / Economy.Anchor(_c, g)))));
+        _daySteps++;
+    }
+
+    /// <summary>The end of a real day: note its average prices, and how much was bought, which sets how much players will list tomorrow.</summary>
+    public void CloseDay()
+    {
+        var average = AllGoods.Select(g => _daySteps == 0 ? Price[(int)g] : Math.Exp(_dayLogPrice[(int)g] / _daySteps)).ToArray();
+        PriceHistory.Add(average);
+        Index.Add(Math.Exp(AllGoods.Average(g => Math.Log(average[(int)g] / Economy.Anchor(_c, g)))));
+        foreach (var g in AllGoods) { var i = (int)g; _recentDemand[i] = _dayDemand[i]; _dayDemand[i] = 0; _dayLogPrice[i] = 0; }
+        _daySteps = 0;
     }
 
     /// <summary>In-game weeks in one real day: 1,440 real minutes over 7 in-game days of 40 minutes each, about 5.1.</summary>

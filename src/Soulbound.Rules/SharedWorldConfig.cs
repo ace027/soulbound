@@ -11,6 +11,8 @@ public sealed class EconomySpec
     public double SellToNpcFraction { get; set; }
     public double RepairFraction { get; set; }
     public double MarketTax { get; set; }
+    /// <summary>Lowest and highest price, as shares of the listed value.</summary>
+    public double[] PriceLimits { get; set; } = [0.5, 2];
     /// <summary>Basic potions brewed from one crystal shard.</summary>
     public int PotionsPerBrew { get; set; }
     /// <summary>Items and Auto-Balance tabs: inflation under 30% across the turning.</summary>
@@ -50,14 +52,11 @@ public sealed class SharedWorldAssumed
 public sealed class EconomyAssumed
 {
     public double MaterialBasePrice { get; set; }
-    /// <summary>"drift": base prices compound a little each daily step. "banded": they stay inside a band around the anchor.</summary>
-    public string PriceRule { get; set; } = "drift";
-    public double DriftMaxPerDay { get; set; }
-    public double BandExponent { get; set; }
-    public double[] BandLimits { get; set; } = [0.5, 2];
+    /// <summary>How sharply the ratio of demand to supply moves a price: 0 not at all, 1 in proportion.</summary>
+    public double PriceExponent { get; set; }
     /// <summary>Players list goods at this fraction of the base price, just under what the NPC merchant asks.</summary>
     public double ListingFraction { get; set; }
-    /// <summary>How many days of recent demand the player market will hold before sellers turn to the NPC merchant.</summary>
+    /// <summary>How many real days of recent demand the player market will hold before sellers turn to the NPC merchant.</summary>
     public double ListingDaysOfDemand { get; set; }
     public int WeaponSteps { get; set; }
     public double MaterialDropChance { get; set; }

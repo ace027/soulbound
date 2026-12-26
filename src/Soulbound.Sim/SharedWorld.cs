@@ -80,12 +80,16 @@ public sealed class SharedWorld
             _sim.StartDay(bot, 0);
             queue.Enqueue((bot, 0), (bot.Clock, bot.Id));
         }
-        var nextDay = 1440.0;
+        var nextDay = 1440.0; double nextStep = _c.Config.Spec.Time.InGameDayRealMinutes;
         while (queue.TryDequeue(out var item, out var key))
         {
             var (bot, day) = item;
             _now = Math.Max(_now, key.Time);
-            while (_now >= nextDay) { EndOfDay(bots); nextDay += 1440; }
+            while (_now >= Math.Min(nextStep, nextDay))
+            {
+                if (nextStep <= nextDay) { if (On.Economy) Market.FactionStep(); nextStep += _c.Config.Spec.Time.InGameDayRealMinutes; }
+                else { EndOfDay(bots); nextDay += 1440; }
+            }
             if (bot.BudgetMinutes <= 0)
             {
                 Leave(bot);
@@ -109,7 +113,7 @@ public sealed class SharedWorld
 
     private void EndOfDay(List<BotAgent> bots)
     {
-        if (On.Economy) Market.DailyStep();
+        if (On.Economy) Market.CloseDay();
         CoinHeld.Add(bots.Sum(b => b.World.Wallet.Coin));
     }
 

@@ -56,14 +56,23 @@ public class SharedWorldTests
     }
 
     [Fact]
-    public void BothPriceRulesRaisePricesWhenDemandBeatsSupply()
+    public void SupplyAndDemandMoveAPriceBetweenHalfAndDoubleItsListedValue()
     {
-        var drift = new EconomyAssumed { PriceRule = "drift", DriftMaxPerDay = 0.05 };
-        var band = new EconomyAssumed { PriceRule = "banded", BandExponent = 0.25, BandLimits = [0.5, 2] };
-        Assert.Equal(105, Economy.NextPrice(drift, 100, 100, 10, 0), 9); Assert.Equal(95, Economy.NextPrice(drift, 100, 100, 0, 10), 9);
-        Assert.Equal(200, Economy.NextPrice(band, 100, 100, 1e6, 1), 9); Assert.Equal(50, Economy.NextPrice(band, 100, 100, 1, 1e6), 9);
-        Assert.Equal(100, Economy.NextPrice(band, 170, 100, 5, 5), 9);               // back to the anchor when they match
-        Assert.Equal(100, Economy.NextPrice(drift, 100, 100, 0, 0), 9);
+        double Next(double price, double demand, double supply) => Economy.NextPrice(Spec.Economy, Config.Assumed.SharedWorld.Economy, price, 100, demand, supply);
+        Assert.InRange(Next(100, 20, 10), 101, 199); Assert.InRange(Next(100, 10, 20), 51, 99);
+        Assert.Equal(200, Next(100, 1e6, 1), 9); Assert.Equal(50, Next(100, 1, 1e6), 9);
+        Assert.Equal(100, Next(170, 5, 5), 9);    // back to the listed value when they match
+        Assert.Equal(170, Next(170, 0, 0), 9);    // no trade, no change
+    }
+
+    [Fact]
+    public void ADayIsTheAverageOfItsFactionSteps()
+    {
+        var m = new Market(Config); var w = new Wallet { Coin = 1e6 };
+        for (var i = 0; i < 50; i++) m.Buy(w, Good.Weapon, w);
+        m.FactionStep(); var high = m.Price[0]; m.FactionStep(); m.CloseDay();
+        Assert.True(high > 100); Assert.Equal(high, m.PriceHistory[1][0], 9); Assert.True(m.Index[1] > 1);
+        m.CloseDay(); Assert.Equal(high, m.PriceHistory[2][0], 9);
     }
 
     [Fact]
