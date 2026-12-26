@@ -137,14 +137,14 @@ def report_md(per, tot, label, seeds):
         md, lo, hi, n = spread([per[x][k] for x in per]); rc = spread([per[x][f'{p}: reached Stage 2'] for x in per])[0]
         v = 'undefined' if md is None else 'within 50%' if hi <= 1.5 else 'outside 50%' if lo > 1.5 else 'not clear'
         lines.append(f'| {p} | {100 * rc:.1f}% | {md:.2f}× [{lo:.2f}× to {hi:.2f}×] | {v} |')
-    SC = [('Life length: median about 12 h (within 25%)', 'life: median h, all lives', 9, 15), ('Life length: most lives between 6 and 25 h', 'life: share between 6 and 25 h', 0.5, 1), ('Where lives end: most in Stages 3 to 5', 'where lives end: share in Stages 3 to 5', 0.5, 1), ('Skills per life: 10 to 20', 'skills per life (median)', 10, 20), ('Imprints per life: 1 to 2', 'imprints per life (median)', 1, 2)] + [(f'Race parity: {rc} no more than 25% behind the average', f'{rc}: progression vs race average', -0.25, 9) for rc in RACES]
+    SC = [('Life length: median about 12 h (within 25%)', 'life: median h, all lives', 9, 15), ('Life length: most lives between 6 and 25 h', 'life: share between 6 and 25 h', 0.5, 1), ('Where lives end: most in Stages 3 to 5', 'where lives end: share in Stages 3 to 5', 0.5, 1), ('Skills per life: 10 to 20', 'skills per life (median)', 10, 20), ('Imprints per life: 1 to 2', 'imprints per life (median)', 1, 2)]
     lines += ['', '## Scorecard against the spec targets', '', 'A verdict comes from the 90% range across seeds: pass when the whole range is inside the target, fail when it is entirely outside, otherwise not clear. Stage 6, the apex and branches that need parties, settlements or factions are not testable yet.', '', '| Target | Median [90% range] | Verdict |', '|---|---|---|']
     for name, mt, lo_t, hi_t in SC:
         if too_few(mt, tot): lines.append(f'| {name} | too few lives | too few lives |'); continue
         md, lo, hi, k = spread([per[x][mt] for x in per])
         v = 'pass' if lo >= lo_t and hi <= hi_t else 'fail' if (hi < lo_t or lo > hi_t) else 'not clear'
         lines.append(f'| {name} | {fmt(md, mt)} [{fmt(lo, mt)} to {fmt(hi, mt)}] | {v} |')
-    lines += ['', 'Stage 6, the apex and branches that need parties, settlements or factions are not testable yet and are not scored.']
+    lines += ['', 'Stage 6, the apex and branches that need parties, settlements or factions are not testable yet and are not scored.', '', 'Race parity is scored by `batch.py parity`, from first-life batches. The "progression vs race average" rows above are life levels per play hour, which favours races whose lives are short.']
     return '\n'.join(lines) + '\n', out
 
 def compare_md(po, to, pn, tn, ol, nl, seeds):

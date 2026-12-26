@@ -329,19 +329,18 @@ public static class ReportBuilder
         L();
 
         // ---- race parity
-        L("## Race parity (PvE)");
+        L("## Levels per play hour by race (diagnostic, not the parity target)");
         L();
-        L("Progression speed = life levels gained per play hour, over all lives of the race. Spec target: no race more than 25% behind the average.");
+        L("Life levels gained per play hour, over all lives of the race. This favours races whose lives are short, so it is not judged. The spec's target (XP per hour over the first 12 hours, same bots as each race) needs a batch: `tools/batch.py parity`.");
         L();
         L("| Race | Lives | Levels per play hour | vs average |");
         L("|---|---|---|---|");
         var speeds = lives.GroupBy(l => l.RaceId).ToDictionary(g => g.Key, g => (n: g.Count(), v: (g.Sum(l => l.LifeLevel - 1.0)) / Math.Max(0.01, g.Sum(l => l.PlayHours))));
         var avg = speeds.Values.Average(s => s.v);
-        var parityFail = false;
         foreach (var (race, (n, v)) in speeds.OrderBy(kv => kv.Key))
         {
-            var rel = v / avg - 1; var bad = rel < -0.25; parityFail |= bad;
-            L($"| {c.Name("race", race)} | {n} | {Num.F(v, "0.00")} | {Num.F(rel * 100)}%{(bad ? " ⚠ more than 25% behind" : "")} |");
+            var rel = v / avg - 1;
+            L($"| {c.Name("race", race)} | {n} | {Num.F(v, "0.00")} | {Num.F(rel * 100)}% |");
         }
         L();
 
@@ -376,7 +375,7 @@ public static class ReportBuilder
             L($"| Life length | median about 12 h, most between 6 and 25 h | median {Num.F(lm)} h, {Num.F(lb, "0")}% between 6 and 25 h, {Num.F(100.0 * died.Count / Math.Max(1, ended.Count), "0")}% of lives died | {(lok ? "PASS" : "FAIL (see the by-personality table: Fighters die often, the others rarely)")} |");
         }
         L($"| Evolution branches that need parties, settlements or factions | — | {locked} of {allForms} forms | not testable yet |");
-        L($"| Races (PvE) | none >25% behind average | {(parityFail ? "at least one race behind" : "all within 25%")} | {(parityFail ? "FAIL" : "PASS")} |");
+        L($"| Races (PvE) | none >25% behind average | needs a first-life batch per race (`tools/batch.py parity`) | not judged here |");
         L($"| Skills per life | 10–20 | median {Num.F(Num.Percentile(totalSkills, 0.5))} | {(Num.Percentile(totalSkills, 0.5) is >= 10 and <= 20 ? "PASS" : "FAIL")} |");
         var medImp = Num.Percentile(imp, 0.5);
         L($"| Imprints per life | 1–2 | median {Num.F(medImp, "0")} | {(medImp is >= 1 and <= 2 ? "PASS" : "FAIL")} |");

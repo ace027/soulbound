@@ -99,13 +99,13 @@ python3 tools/batch.py parity --race human=<dir>/human --race slime=<dir>/slime 
 
 Reports: `reports/batch-run10.md` (the current code), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
-### Race progression at equal age (proposed measure, not yet the spec's)
+### Race parity (the spec's measure since 2026-12-26)
 
-`reports/race-parity-12h.md`, 20 seeds x 1,000 bots. The batch scorecard's race parity row (life levels per play hour, all lives) still stands until the spec changes, but it is not a fair comparison:
+`reports/race-parity-12h.md`, 20 seeds x 1,000 bots. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison:
 
-- **It rewards short lives.** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The proposed measure moves by -2.5% [-4.2% to -1.2%].
+- **It rewards short lives.** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The new measure moves by -2.5% [-4.2% to -1.2%].
 - **It compares different players.** About 95% of Slime play hours and 93% of Mycelium hours belong to Fighters, against 39% of Human hours.
-- **The proposed measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -12.4% [-14.1% to -10.8%], Slime +1.0% [-1.6% to +3.0%], Mycelium +11.3% [+10.1% to +13.4%]: all within 25%. The current measure gives Human -45.2%.
+- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -12.4% [-14.1% to -10.8%], Slime +1.0% [-1.6% to +3.0%], Mycelium +11.3% [+10.1% to +13.4%]: all within 25%. The old measure gives Human -45.2%.
 - **Deaths are shown on their own.** Mycelium Fighters are still alive at 12 h in 60.6% of lives, against 91.6% for Human and 94.4% for Slime.
 - **By playstyle,** Crafter and Peaceful Slimes are more than 25% behind. Human Explorers and Casuals are not clear.
 - **It reads a known handicap.** Giving Humans 25% less XP lowers their score by 29.5% [27.6% to 30.8%]. Levels by 12 h would show only 13.2%.
