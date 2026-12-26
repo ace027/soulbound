@@ -36,7 +36,7 @@ public static class WorldReport
         L();
         L("## Economy");
         L();
-        L($"Price level at the end: {Num.F(m.Index[^1], "0.00")} times the start. Fastest rise over any 7 real days: {Num.F(100 * m.WorstWeeklyInflation(), "0.00")}% per in-game week (target under {spec.Economy.MaxInflationPerInGameWeek:P0}).");
+        L($"Price level at the end: {Num.F(m.Index[^1], "0.00")} times the start (target: at most {1 + spec.Economy.MaxInflationPerTurning:0.00}). Fastest rise over any 7 real days: {Num.F(100 * m.WorstWeeklyInflation(), "0.00")}% per in-game week.");
         L();
         L("| Good | Start price | End price | Player sales | Sold to NPCs | Bought from NPCs |");
         L("|---|---|---|---|---|---|");

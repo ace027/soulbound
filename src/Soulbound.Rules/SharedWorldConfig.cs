@@ -11,8 +11,7 @@ public sealed class EconomySpec
     public double SellToNpcFraction { get; set; }
     public double RepairFraction { get; set; }
     public double MarketTax { get; set; }
-    public double MaxInflationPerInGameWeek { get; set; }
-    /// <summary>Auto-Balance tab: "Inflation under 30% across the turning".</summary>
+    /// <summary>Items and Auto-Balance tabs: inflation under 30% across the turning.</summary>
     public double MaxInflationPerTurning { get; set; }
     public double[] TargetCoinPerHour { get; set; } = [100, 400];
     /// <summary>Price anchors: a Standard weapon, a basic potion, an aether crystal shard.</summary>

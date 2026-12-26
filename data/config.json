@@ -285,7 +285,7 @@
       "minDamageShare": 0.2
     },
     "economy": {
-      "_comment": "Items tab, 'The economy', and the inflation targets from the Simulation and Auto-Balance tabs. The creature tier the spec calls Standard is 'common' here.",
+      "_comment": "Items tab, 'The economy', and the inflation target from the Items and Auto-Balance tabs. The creature tier the spec calls Standard is 'common' here.",
       "creatureCoin": {
         "lesser": 2,
         "common": 5,
@@ -300,7 +300,6 @@
       "sellToNpcFraction": 0.4,
       "repairFraction": 0.1,
       "marketTax": 0.05,
-      "maxInflationPerInGameWeek": 0.05,
       "maxInflationPerTurning": 0.3,
       "targetCoinPerHour": [
         100,
@@ -943,6 +942,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Inflation target (SPEC): Dyllan approved 2026-12-26 one limit, under 30% across the turning, in place of 5% per in-game week. It only changes what the report compares against, not a result.",
       "Run 13 (karma, SPEC): Dyllan approved 2026-12-26 that mercy never cancels cruelty. The race draw now reads the two tallies separately, each as tally / (tally + softening). The softening of 50 and the largest tilt of 1.0 are unchanged and still ASSUMED. Atonement (the Absolution weave, a redemption soul quest) is not simulated, so cruelty only grows.",
       "Run 12 (much weaker, SPEC): Dyllan approved 2026-12-26 that a much weaker player is 10 or more life levels below the killer. It is now spec.pvp.muchWeakerLifeLevels and replaces the assumed two evolution stages that run 11 used.",
       "Run 11 (Phase 2, ASSUMED): new block assumed.sharedWorld, used only with --phase 2, and a 'griefer' personality that is a copy of 'fighter' plus stalking. Prices: material base 10 and four craft steps per weapon were set once from the spec's own anchors, so that gathering and crafting a 100-coin weapon and selling it to an NPC pays about 100 coin an hour, the spec's stage 1 figure; crafter income at stage 1 is therefore partly built in, not a result. Karma: a much weaker kill costs 5 (the base weight of a kill) and a vow kill ten times that. No existing constant changed.",
