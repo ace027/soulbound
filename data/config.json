@@ -300,6 +300,7 @@
       "sellToNpcFraction": 0.4,
       "repairFraction": 0.1,
       "marketTax": 0.05,
+      "potionsPerBrew": 3,
       "maxInflationPerTurning": 0.3,
       "targetCoinPerHour": [
         100,
@@ -942,6 +943,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Potions (SPEC): Dyllan approved 2026-12-26 that one crystal shard brews three basic potions. The value was already 3 as an assumption, so it moves to spec.economy.potionsPerBrew and no result changes.",
       "Inflation target (SPEC): Dyllan approved 2026-12-26 one limit, under 30% across the turning, in place of 5% per in-game week. It only changes what the report compares against, not a result.",
       "Run 13 (karma, SPEC): Dyllan approved 2026-12-26 that mercy never cancels cruelty. The race draw now reads the two tallies separately, each as tally / (tally + softening). The softening of 50 and the largest tilt of 1.0 are unchanged and still ASSUMED. Atonement (the Absolution weave, a redemption soul quest) is not simulated, so cruelty only grows.",
       "Run 12 (much weaker, SPEC): Dyllan approved 2026-12-26 that a much weaker player is 10 or more life levels below the killer. It is now spec.pvp.muchWeakerLifeLevels and replaces the assumed two evolution stages that run 11 used.",
@@ -1001,7 +1003,6 @@
         "listingFraction": 0.9,
         "listingDaysOfDemand": 1,
         "weaponSteps": 4,
-        "potionsPerBrew": 3,
         "materialDropChance": 0.25,
         "shardDropChance": 0.1,
         "gatherShardChance": 0.1,

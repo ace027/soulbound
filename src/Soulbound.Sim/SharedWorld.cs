@@ -203,7 +203,7 @@ public sealed class SharedWorld
         if (!On.Economy) return true;
         var w = bot.World.Wallet;
         if (w[Good.Material] < 1 || w[Good.Shard] < 1) return false;
-        w[Good.Material]--; w[Good.Shard]--; w[Good.Potion] += Eco.PotionsPerBrew;
+        w[Good.Material]--; w[Good.Shard]--; w[Good.Potion] += _c.Config.Spec.Economy.PotionsPerBrew;
         return true;
     }
 

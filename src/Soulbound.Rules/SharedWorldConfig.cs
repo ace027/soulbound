@@ -11,6 +11,8 @@ public sealed class EconomySpec
     public double SellToNpcFraction { get; set; }
     public double RepairFraction { get; set; }
     public double MarketTax { get; set; }
+    /// <summary>Basic potions brewed from one crystal shard.</summary>
+    public int PotionsPerBrew { get; set; }
     /// <summary>Items and Auto-Balance tabs: inflation under 30% across the turning.</summary>
     public double MaxInflationPerTurning { get; set; }
     public double[] TargetCoinPerHour { get; set; } = [100, 400];
@@ -53,7 +55,6 @@ public sealed class EconomyAssumed
     /// <summary>How many days of recent demand the player market will hold before sellers turn to the NPC merchant.</summary>
     public double ListingDaysOfDemand { get; set; }
     public int WeaponSteps { get; set; }
-    public int PotionsPerBrew { get; set; }
     public double MaterialDropChance { get; set; }
     public double ShardDropChance { get; set; }
     public double GatherShardChance { get; set; }
