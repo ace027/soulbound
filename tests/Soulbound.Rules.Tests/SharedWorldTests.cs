@@ -169,6 +169,7 @@ public class SharedWorldTests
         Assert.True(Pvp.RaceWeight(Config, "spirit", 500, 0) > 1.5); Assert.Equal(1, Pvp.RaceWeight(Config, "monster", 500, 0));
         Assert.True(Pvp.RaceWeight(Config, "monster", 0, 500) > 1.5); Assert.Equal(1, Pvp.RaceWeight(Config, "humanoid", 0, 500));
         Assert.Equal(1, Pvp.RaceWeight(Config, "spirit", 0, 0), 9);
+        Assert.Equal(Pvp.RaceWeight(Config, "monster", 0, 500), Pvp.RaceWeight(Config, "monster", 5000, 500));   // mercy never cancels cruelty
     }
 
     // ---- the whole world

@@ -943,6 +943,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Run 13 (karma, SPEC): Dyllan approved 2026-12-26 that mercy never cancels cruelty. The race draw now reads the two tallies separately, each as tally / (tally + softening). The softening of 50 and the largest tilt of 1.0 are unchanged and still ASSUMED. Atonement (the Absolution weave, a redemption soul quest) is not simulated, so cruelty only grows.",
       "Run 12 (much weaker, SPEC): Dyllan approved 2026-12-26 that a much weaker player is 10 or more life levels below the killer. It is now spec.pvp.muchWeakerLifeLevels and replaces the assumed two evolution stages that run 11 used.",
       "Run 11 (Phase 2, ASSUMED): new block assumed.sharedWorld, used only with --phase 2, and a 'griefer' personality that is a copy of 'fighter' plus stalking. Prices: material base 10 and four craft steps per weapon were set once from the spec's own anchors, so that gathering and crafting a 100-coin weapon and selling it to an NPC pays about 100 coin an hour, the spec's stage 1 figure; crafter income at stage 1 is therefore partly built in, not a result. Karma: a much weaker kill costs 5 (the base weight of a kill) and a vow kill ten times that. No existing constant changed.",
       "Run 11 (what-if knob, ASSUMED): pvp.damageMultiplier scales damage between players and is 1, so it changes nothing by default. It exists because even player fights end in about 3 seconds against the spec's 10 to 15. One paired batch runs it at 0.3 through --set pvp-damage=0.3; the default was not tuned.",

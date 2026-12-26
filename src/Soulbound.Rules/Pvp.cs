@@ -56,15 +56,16 @@ public static class Pvp
         return zone switch { Zone.Contested => c.Spec.Pvp.LootFractionContested, Zone.Wilds => c.Spec.Pvp.LootFractionWilds, _ => 0 };
     }
 
-    /// <summary>From -1 (all cruelty) to 1 (all mercy); near 0 for a soul with little history either way.</summary>
-    public static double NetKarma(KarmaAssumed k, double mercy, double cruelty) => (mercy - cruelty) / (mercy + cruelty + k.Softening);
+    /// <summary>How strongly one karma tally pulls, from 0 (no history) toward 1. Mercy and cruelty are separate tallies: mercy never cancels cruelty (Factions tab).</summary>
+    public static double KarmaPull(KarmaAssumed k, double tally) => tally / (tally + k.Softening);
 
     /// <summary>Races tab: mercy leans the draw toward Spirit and Humanoid, cruelty toward Monster and Undead.</summary>
     public static double RaceWeight(GameConfig c, string category, double mercy, double cruelty)
     {
-        var k = c.Assumed.SharedWorld.Karma; var net = NetKarma(k, mercy, cruelty);
-        var favoured = net >= 0 ? c.Spec.Pvp.MercyRaceCategories : c.Spec.Pvp.CrueltyRaceCategories;
-        return favoured.Contains(category) ? 1 + k.MaxRaceTilt * Math.Abs(net) : 1;
+        var k = c.Assumed.SharedWorld.Karma;
+        var pull = c.Spec.Pvp.MercyRaceCategories.Contains(category) ? KarmaPull(k, mercy)
+            : c.Spec.Pvp.CrueltyRaceCategories.Contains(category) ? KarmaPull(k, cruelty) : 0;
+        return 1 + k.MaxRaceTilt * pull;
     }
 
     /// <summary>0 below the threshold, then tier 1 to 5 as the kills add up.</summary>

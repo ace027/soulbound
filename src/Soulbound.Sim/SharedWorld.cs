@@ -31,7 +31,7 @@ public sealed class WorldState
 }
 
 /// <summary>One finished life, in the same order as the bot's life records.</summary>
-public sealed record WorldLife(int BotId, string Personality, string RaceId, int Stage, double PlayHours, bool Vow, bool Oathbreaker, int PlayerKills, double CoinAtEnd, double NetKarma, bool First);
+public sealed record WorldLife(int BotId, string Personality, string RaceId, int Stage, double PlayHours, bool Vow, bool Oathbreaker, int PlayerKills, double CoinAtEnd, double MercyPull, double CrueltyPull, bool First);
 
 /// <summary>One attack by a player on a player, and how it ended.</summary>
 public sealed record AttackRecord(double Day, string Attacker, string Victim, string AttackerRace, string VictimRace, int AttackerStage, int VictimStage, int AttackerLevel, int VictimLevel, double PowerRatio,
@@ -157,7 +157,7 @@ public sealed class SharedWorld
         var l = bot.Life; var w = bot.World;
         if (!turningEnded && w.Wallet.Coin > 0) Market.Burn(w.Wallet, w.Wallet.Coin, "lost at death");
         w.Lives.Add(new WorldLife(bot.Id, bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.VowTaken, l.Oathbreaker, l.PlayerKills, w.Wallet.Coin,
-            Pvp.NetKarma(_c.Config.Assumed.SharedWorld.Karma, bot.Soul.Mercy, bot.Soul.Cruelty), bot.Soul.Lives <= 1));
+            Pvp.KarmaPull(_c.Config.Assumed.SharedWorld.Karma, bot.Soul.Mercy), Pvp.KarmaPull(_c.Config.Assumed.SharedWorld.Karma, bot.Soul.Cruelty), bot.Soul.Lives <= 1));
     }
 
     // ------------------------------------------------------------- economy

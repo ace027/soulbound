@@ -62,7 +62,8 @@ def metrics(rep):
     put('vow-keepers killed', len(vk), 'num', len(vk))
     for name, pick in (('Griefers', lambda x: x['Personality'] == 'griefer'), ('everyone else', lambda x: x['Personality'] != 'griefer')):
         ws = [x for x in W if pick(x)]; re = [x for x in ws if not x['First']]
-        put(f'karma at the end of a life, {name} (-1 cruel to +1 merciful)', st.median([x['NetKarma'] for x in ws]) if ws else None, 'rate', len(ws))
+        for key, label in (('MercyPull', 'mercy'), ('CrueltyPull', 'cruelty')):   # reports from before run 13 hold one net number instead
+            if ws and key in ws[0]: put(f'{label} pull at the end of a life, {name} (0 to 1)', st.median([x[key] for x in ws]), 'rate', len(ws))
         put(f'reborn as a Monster (Slime), {name}', ratio(sum(x['RaceId'] == 'slime' for x in re), len(re)), 'share', len(re))
     n = len(W); mint = sum(w['minted'].values())
     put('prices at the end, start = 1', w['index'][-1], 'rate', n)
@@ -115,7 +116,7 @@ def report(a):
 def compare(a):
     O, N = load(a.old), load(a.new); seeds = sorted(set(O) & set(N)); out = {}
     lines = [f'# Paired comparison: {a.old_label} to {a.new_label}', '', f'The same {len(seeds)} seeds on both sides. The difference is taken seed by seed; it is real only when its 90% range does not cross zero.', '', f'| Metric | {a.old_label} | {a.new_label} | Difference | Verdict |', '|---|---|---|---|---|']
-    for k in N[seeds[0]]:
+    for k in (k for k in N[seeds[0]] if k in O[seeds[0]]):
         u = N[seeds[0]][k][1]; o = [O[s][k][0] for s in seeds]; n = [N[s][k][0] for s in seeds]
         if min(total(O, k), total(N, k)) < MIN_LIVES: lines.append(f'| {k} | too few | | | too few |'); continue
         d = [y - x for x, y in zip(o, n) if x is not None and y is not None]
