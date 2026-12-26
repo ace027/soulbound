@@ -943,6 +943,7 @@
     },
     "_calibrationLog": [
       "Run 11 (Phase 2, ASSUMED): new block assumed.sharedWorld, used only with --phase 2, and a 'griefer' personality that is a copy of 'fighter' plus stalking. Prices: material base 10 and four craft steps per weapon were set once from the spec's own anchors, so that gathering and crafting a 100-coin weapon and selling it to an NPC pays about 100 coin an hour, the spec's stage 1 figure; crafter income at stage 1 is therefore partly built in, not a result. Karma: a much weaker kill costs 5 (the base weight of a kill) and a vow kill ten times that. No existing constant changed.",
+      "Run 11 (what-if knob, ASSUMED): pvp.damageMultiplier scales damage between players and is 1, so it changes nothing by default. It exists because even player fights end in about 3 seconds against the spec's 10 to 15. One paired batch runs it at 0.3 through --set pvp-damage=0.3; the default was not tuned.",
       "Run 10 (Crystal Slime, spec): the approved condition is 'Absorb 100 ore or gems, or have magic or a magic aspect in your top three affinities'. The affinity half is the magic tag and the tags of the eight aspects (fire, water, earth, wind, light, dark, life, null), not compounds such as ice or lightning. A foe's own tags feed the same tallies, so fighting dark or water foes can meet it without casting anything. ASSUMED for the ore half: one resource node in three holds ore or gems (new constant world.oreEveryNthResource 3, spread evenly over tiers), and the same node counts each time it is gathered. Set once and not tuned.",
       "Run 10 (Social test personality, ASSUMED): 'social' has no share in the spec's bot mix, so normal batches never use it; --personality social runs a batch of only social bots. About 65% of its usual actions are persuading (.35), trading (.15) and performing (.15), and about 10% are hunts. Its fighting settings are the Crafter's. Set once and not tuned.",
       "Run 9 (absorbing materials, ASSUMED): Dyllan's Greater Slime and Elder Slime conditions name plants, ores and objects, which the simulator does not have. A Slime now absorbs each resource node it gathers. Every node in every region is its own kind (12 per region, 480 on the map), a node of tier 3 or higher is rare (new constant world.rareMaterialMinTier 3, the tier of an Elite foe), and rare nodes count each time they are gathered. A bot whose rule says 'A or B' follows only the alternative its personality likes best. Set once before the first batch and not tuned; absorbing a node earns no extra affinity. No existing constant changed.",
@@ -1022,6 +1023,7 @@
         "challengePowerBand": 0.2,
         "stalkChance": 0.2,
         "stalkSeconds": 300,
+        "damageMultiplier": 1,
         "attackerFleeBelowHp": 0.25,
         "killsForBounty": 3,
         "killsPerBountyTier": 3,

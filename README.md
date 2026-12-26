@@ -1,4 +1,4 @@
-# The Soulbound Chronicles — Phase 1 simulator
+# The Soulbound Chronicles — simulator (Phases 1 and 2)
 
 A headless simulator for one life, start to finish: affinity, skill unlocks, mastery, XP and form levels, evolution gates, combat by formula, death, the revival window, Soul Essence, imprints and rebirth. It follows the design spec's Simulation, Numbers and Main (Technology, Data format) tabs.
 
@@ -43,6 +43,21 @@ Formulas are pure functions in `Formulas.cs`. `FormulaTests.cs` checks them agai
 - Novelty context is `action:target:region` (Scout adds day/night and weather), so a long life keeps meeting "new" situations only by going somewhere or doing something new.
 - Skill rules read counters, not text: the validator rejects a rule that names a counter the simulator never emits.
 
+## Phase 2: the shared world
+
+```
+dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 100 --days 90 --out out
+```
+
+Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
+
+- `--off economy,pvp,karma,vow` switches parts off for a paired test.
+- `--set price-rule=banded,fledgling=everyLife,stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open.
+
+Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy` and `spec.pvp`. Everything the spec leaves open is in `assumed.sharedWorld`: what "much weaker" means, karma amounts, how prices move, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
+
+Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoes, leylines, item quality above Standard and regional prices. Leaving out parties and Slayers makes griefing look worse than it would be. About 100 bots are online at once against the spec's 300 to 400, which makes players meet less often.
+
 ## Content
 
 - Races: **Human**, **Slime** and **Mycelium**, each with its full evolution tree from the Races tab (24 + 22 + 24 forms). Where a condition has a close counter the rule uses it (Puffcap: `spares` 20, Mold Mat: `form_kills` 30, Deep Mat: `discoveries` 10, Glowcap: `heals` 30, Deep Root: `regions_visited` 3, Heart of the Network: `regions_visited` 6); the rest are locked (`rule: null`). Those six counter rules are proxies, not exact matches.
@@ -73,7 +88,7 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 - **Mycelium now evolves** once bots steer toward their race's branches. Batch result (20 seeds, 1,000 bots): 62.9% of Mycelium lives reach Stage 2 and 6.4% reach Stage 4 (`reports/batch-run8.md`). Environmental hazards (Numbers tab) fire during any outdoor action, so every personality can die; none strike in Sanctuary regions.
 - **Static Palm** can now be earned (lightning creatures live in the Stormspire region cluster). An earlier single seed-42 run saw it earned by a few percent of lives and Ember Touch, Frost Grip, Shadow Meld and Light Flare almost never after the map grew; neither was re-tested in the batch, so treat both as single-seed observations.
 - Skills per life are judged against a 21-skill catalog, not the spec's 200+.
-- No parties, economy, PvP, factions or settlements (phases 2 to 4). Birthrights, titles and oaths are not modelled.
+- No parties, factions or settlements (phases 3 and 4). Economy and PvP exist only with `--phase 2`. Birthrights, titles and oaths are not modelled.
 - Soul-quest and affinity-memory effects are simple (a banked starting affinity that decays at the normal half-life).
 
 ## Calibration log

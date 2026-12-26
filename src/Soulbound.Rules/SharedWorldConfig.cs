@@ -80,6 +80,8 @@ public sealed class PvpAssumed
     public double ChallengePowerBand { get; set; }
     public double StalkChance { get; set; }
     public double StalkSeconds { get; set; }
+    /// <summary>1 follows the Numbers tab. Lower is a what-if for player fights that end sooner than its 10 to 15 seconds.</summary>
+    public double DamageMultiplier { get; set; } = 1;
     public double AttackerFleeBelowHp { get; set; }
     public int KillsForBounty { get; set; }
     public int KillsPerBountyTier { get; set; }
