@@ -117,7 +117,8 @@ Full tables: `reports/world-run15.md`. Each rule was also tested on its own agai
 - **Mercy never cancels cruelty** (`world-compare-karma.md`): Griefers reborn as a Monster go from 25.1% to 28.0%; everyone else, no clear effect.
 - **Prices stay between half and double** (`world-compare-price-limits.md`): the price level ends at 0.65 of the start instead of 0.05. Weapons sit near the 50 coin floor because bots make more than they need.
 - **Coin piles up.** Repairs, tax and NPC purchases remove about 1% of the coin made. The spec's big sinks, settlements and armies, come in Phase 3.
-- **The vow** is linked to fewer deaths by players (0.15 against 0.28 per 100 h for Crafters and Casuals). Those who take it also behave differently, so this row alone does not show that the vow protects.
+- **The vow works for Peaceful players** (`world-compare-vow.md`): deaths by players fall from 0.39 to 0.19 per 100 h. For Crafters and Casuals, where a quarter take it, the group as a whole shows no clear effect.
+- **Protection in every life, not only the first** (`world-compare-fledgling.md`): victims below level 10 fall from 10.4% to 0.8% of Griefer kills, with no clear effect on Griefers' share of all deaths.
 
 ### Run 10 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
 
