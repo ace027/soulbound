@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Paired branch report: what a change to one race's evolution conditions did to that race's own lives.
 
-  python3 tools/branch_report.py --old <dir> --data <data dir> --arm "label=race=<dir>" [--arm ...] --out reports/<name>
+  python3 tools/branch_report.py --data <data dir> --arm "label=race=<old dir>=<new dir>" [--arm ...] --out reports/<name>
 
-Each arm is a batch made by tools/batch.py on the same seeds as --old. For the named race it compares, seed by seed,
+Each arm is a pair of batches made by tools/batch.py on the same seeds. For the named race it compares, seed by seed,
 which Stage 2 branch lives took and how far each personality got. Same rules as tools/batch.py: median across seeds,
 90% range, "no clear effect" when the range of the difference touches zero, "too few lives" under 100 lives."""
 import argparse, json, os
@@ -34,11 +34,11 @@ def metrics(rep, race, line):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--old', required=True); ap.add_argument('--data', required=True); ap.add_argument('--arm', action='append', required=True); ap.add_argument('--out', required=True)
-    a = ap.parse_args(); lines = stage2_branches(a.data); old = load(a.old); out = {}
+    ap.add_argument('--data', required=True); ap.add_argument('--arm', action='append', required=True); ap.add_argument('--out', required=True)
+    a = ap.parse_args(); lines = stage2_branches(a.data); out = {}
     md = ['# Branch effects, one change at a time', '', 'Each table changes only the condition named in its heading and compares the same seeds with and without it. Values are medians across seeds with the 90% range (5th to 95th percentile). A share is a share of lives of that race. An effect is called real only when the 90% range of the seed-by-seed difference does not cross zero.', '']
     for arm in a.arm:
-        label, race, d = arm.split('=', 2); new = load(d); seeds = sorted(set(old) & set(new)); out[label] = {}
+        label, race, od, nd = arm.split('='); old, new = load(od), load(nd); seeds = sorted(set(old) & set(new)); out[label] = {}
         mo = {s: metrics(old[s], race, lines[race]) for s in seeds}; mn = {s: metrics(new[s], race, lines[race]) for s in seeds}
         md += [f'## {label}', '', f'{race.capitalize()} lives only, {len(seeds)} seeds.', '', '| Metric | Before | After | Difference | Lives (before / after) | Verdict |', '|---|---|---|---|---|---|']
         for k in mo[seeds[0]]:
