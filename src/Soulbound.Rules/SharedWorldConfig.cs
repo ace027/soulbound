@@ -25,6 +25,8 @@ public sealed class PvpSpec
     public double LootFractionWilds { get; set; }
     public double LootFractionContested { get; set; }
     public int FledglingEndsAtLifeLevel { get; set; }
+    /// <summary>A victim this many life levels below the killer counts as much weaker.</summary>
+    public int MuchWeakerLifeLevels { get; set; }
     public double MaxGrieferDeathShare { get; set; }
     public string[] MercyRaceCategories { get; set; } = [];
     public string[] CrueltyRaceCategories { get; set; } = [];
@@ -69,8 +71,6 @@ public sealed class EconomyAssumed
 
 public sealed class PvpAssumed
 {
-    /// <summary>A victim this many evolution stages below the killer counts as much weaker.</summary>
-    public int MuchWeakerStages { get; set; }
     public string FledglingAppliesTo { get; set; } = "firstLife";   // or "everyLife"
     public double MeetingsPerHourPerPlayer { get; set; }
     public double SpotChance { get; set; }

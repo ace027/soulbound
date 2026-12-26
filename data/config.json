@@ -317,6 +317,7 @@
       "lootFractionWilds": 0.5,
       "lootFractionContested": 1.0,
       "fledglingEndsAtLifeLevel": 10,
+      "muchWeakerLifeLevels": 10,
       "maxGrieferDeathShare": 0.15,
       "mercyRaceCategories": [
         "spirit",
@@ -942,6 +943,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Run 12 (much weaker, SPEC): Dyllan approved 2026-12-26 that a much weaker player is 10 or more life levels below the killer. It is now spec.pvp.muchWeakerLifeLevels and replaces the assumed two evolution stages that run 11 used.",
       "Run 11 (Phase 2, ASSUMED): new block assumed.sharedWorld, used only with --phase 2, and a 'griefer' personality that is a copy of 'fighter' plus stalking. Prices: material base 10 and four craft steps per weapon were set once from the spec's own anchors, so that gathering and crafting a 100-coin weapon and selling it to an NPC pays about 100 coin an hour, the spec's stage 1 figure; crafter income at stage 1 is therefore partly built in, not a result. Karma: a much weaker kill costs 5 (the base weight of a kill) and a vow kill ten times that. No existing constant changed.",
       "Run 11 (what-if knob, ASSUMED): pvp.damageMultiplier scales damage between players and is 1, so it changes nothing by default. It exists because even player fights end in about 3 seconds against the spec's 10 to 15. One paired batch runs it at 0.3 through --set pvp-damage=0.3; the default was not tuned.",
       "Run 10 (Crystal Slime, spec): the approved condition is 'Absorb 100 ore or gems, or have magic or a magic aspect in your top three affinities'. The affinity half is the magic tag and the tags of the eight aspects (fire, water, earth, wind, light, dark, life, null), not compounds such as ice or lightning. A foe's own tags feed the same tallies, so fighting dark or water foes can meet it without casting anything. ASSUMED for the ore half: one resource node in three holds ore or gems (new constant world.oreEveryNthResource 3, spread evenly over tiers), and the same node counts each time it is gathered. Set once and not tuned.",
@@ -1013,7 +1015,6 @@
         "crafterShardStock": 2
       },
       "pvp": {
-        "muchWeakerStages": 2,
         "fledglingAppliesTo": "firstLife",
         "meetingsPerHourPerPlayer": 0.5,
         "spotChance": 0.5,

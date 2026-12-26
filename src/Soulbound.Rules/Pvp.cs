@@ -35,8 +35,8 @@ public static class Pvp
         return l.PlayMinutes < c.Spec.Time.FledglingProtectionInGameDays * c.Spec.Time.InGameDayRealMinutes;
     }
 
-    /// <summary>The spec says "much weaker" without a number. ASSUMED: this many evolution stages below, because a nameplate shows the stage.</summary>
-    public static bool IsMuchWeaker(GameConfig c, LifeState killer, LifeState victim) => killer.Stage - victim.Stage >= c.Assumed.SharedWorld.Pvp.MuchWeakerStages;
+    /// <summary>Multiplayer tab: a much weaker player is 10 or more life levels below the killer.</summary>
+    public static bool IsMuchWeaker(GameConfig c, LifeState killer, LifeState victim) => killer.LifeLevel - victim.LifeLevel >= c.Spec.Pvp.MuchWeakerLifeLevels;
 
     /// <summary>Cruelty added to the killer's soul. Killing a bountied player costs nothing (ASSUMED).</summary>
     public static double CrueltyFor(GameConfig c, bool muchWeaker, bool vowKeeper, bool victimHasBounty, Zone zone)

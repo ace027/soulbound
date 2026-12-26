@@ -33,9 +33,9 @@ def metrics(rep):
     put('Griefer attacks the victim gets away from', ratio(sum(a['Outcome'].startswith('escaped') for a in G), len(G)), 'share', len(G))
     put('attacks avoided by seeing them coming', ratio(w['spotted'], w['spotted'] + len(A)), 'share', w['spotted'] + len(A))
     put('Griefer kills: median level gap', st.median([a['AttackerLevel'] - a['VictimLevel'] for a in K]) if K else None, 'num', len(K))
-    put('Griefer kills that count as much weaker: 2+ stages below (used)', ratio(sum(a['AttackerStage'] - a['VictimStage'] >= 2 for a in K), len(K)), 'share', len(K))
+    put('Griefer kills that count as much weaker: 2+ stages below', ratio(sum(a['AttackerStage'] - a['VictimStage'] >= 2 for a in K), len(K)), 'share', len(K))
     put('Griefer kills that count as much weaker: 1+ stage below', ratio(sum(a['AttackerStage'] - a['VictimStage'] >= 1 for a in K), len(K)), 'share', len(K))
-    put('Griefer kills that count as much weaker: 10+ levels below', ratio(sum(a['AttackerLevel'] - a['VictimLevel'] >= 10 for a in K), len(K)), 'share', len(K))
+    put('Griefer kills that count as much weaker: 10+ levels below (the rule)', ratio(sum(a['AttackerLevel'] - a['VictimLevel'] >= 10 for a in K), len(K)), 'share', len(K))
     put('Griefer kills: victim below level 10 (reborn souls)', ratio(sum(a['VictimLevel'] < 10 for a in K), len(K)), 'share', len(K))
     even = [a['Seconds'] for a in A if a['PowerRatio'] > 0.9 and a['Outcome'] in ('killed', 'downed, revived', 'attacker killed', 'attacker downed, revived')]
     put('even player fight to the death: median seconds', st.median(even) if even else None, 'num', len(even))

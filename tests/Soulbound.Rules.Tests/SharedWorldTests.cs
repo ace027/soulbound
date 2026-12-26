@@ -103,7 +103,8 @@ public class SharedWorldTests
     public void KillingAMuchWeakerPlayerEarnsNothingAndIsCruel()
     {
         Assert.True(Pvp.IsMuchWeaker(Config, Grown("human", 4, 30), Grown("human", 2, 12)));
-        Assert.False(Pvp.IsMuchWeaker(Config, Grown("human", 3, 20), Grown("human", 2, 12)));
+        Assert.True(Pvp.IsMuchWeaker(Config, Grown("human", 2, 18), Grown("human", 1, 8)));
+        Assert.False(Pvp.IsMuchWeaker(Config, Grown("human", 3, 21), Grown("human", 2, 12)));
         Assert.False(Pvp.EarnsRewards(true, false, false)); Assert.Equal(0, Pvp.LootFraction(Config, Zone.Contested, true, false));
         Assert.True(Pvp.CrueltyFor(Config, true, false, false, Zone.Wilds) > 0); Assert.Equal(0, Pvp.CrueltyFor(Config, false, false, false, Zone.Wilds));
     }
