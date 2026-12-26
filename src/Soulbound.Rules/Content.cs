@@ -16,6 +16,7 @@ public sealed class Clause
     public string? Race { get; set; }
     public string[]? TopAffinityAny { get; set; }  // the top Form affinity (earned since the last evolution) is one of these
     public double? PacifismGte { get; set; }       // spared ÷ (spared + defeated)
+    public List<Clause>? AnyOf { get; set; }       // holds when at least one of these holds ("absorb 50 foes, or 50 kinds of ...")
 }
 
 public sealed class SkillEvolution { public string To { get; set; } = ""; public int AtMastery { get; set; } = 10; public string Usage { get; set; } = ""; }
@@ -156,10 +157,11 @@ public static class Counters
         Ambushes = "ambushes", NearDeathFights = "near_death_fights", FireDamageSurvived = "fire_damage_survived", ColdDamageSurvived = "cold_damage_survived",
         PoisonDamageSurvived = "poison_damage_survived", Discoveries = "discoveries", RegionsVisited = "regions_visited", ShrinesMeditated = "shrines_meditated",
         Meditations = "meditations", Crafts = "crafts", TownsDefended = "towns_defended", PeopleProtected = "people_protected", DuelsWon = "duels_won",
-        BlocksMade = "blocks_made", RangedHits = "ranged_hits", StealthKills = "stealth_kills", TerrorFoesFaced = "terror_foes_faced", TrailsFollowed = "trails_followed";
+        BlocksMade = "blocks_made", RangedHits = "ranged_hits", StealthKills = "stealth_kills", TerrorFoesFaced = "terror_foes_faced", TrailsFollowed = "trails_followed",
+        RareMaterials = "rare_materials", OreAbsorbs = "ore_absorbs";
 
     public static readonly HashSet<string> All = typeof(Counters).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
-    public static readonly HashSet<string> DistinctSets = ["species", "damage_sources"];
+    public static readonly HashSet<string> DistinctSets = ["species", "damage_sources", "materials"];
 }
 
 public sealed record ValidationResult(List<string> Errors, List<string> Warnings);
@@ -337,6 +339,11 @@ public static class ContentValidator
         if (rule is null) return;
         foreach (var cl in rule)
         {
+            if (cl.AnyOf is { } alts)
+            {
+                if (alts.Count < 2) errs.Add($"{owner}: anyOf needs at least two alternatives");
+                CheckRule(errs, owner, alts, c);
+            }
             if (cl.Counter is { } ct && !Counters.All.Contains(ct)) errs.Add($"{owner}: rule uses counter '{ct}', which the simulator does not emit");
             if (cl.Distinct is { } d && !Counters.DistinctSets.Contains(d)) errs.Add($"{owner}: rule uses unknown distinct set '{d}'");
             if (cl.Affinity is { } a && !c.Tags.Contains(a)) errs.Add($"{owner}: rule uses unknown tag '{a}'");

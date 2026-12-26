@@ -69,7 +69,7 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 
 ## Known limits (read the report with these in mind)
 
-- **45 of 70 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
+- **44 of 70 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
 - **Mycelium now evolves** once bots steer toward their race's branches. Batch result (20 seeds, 1,000 bots): 62.9% of Mycelium lives reach Stage 2 and 6.4% reach Stage 4 (`reports/batch-run8.md`). Environmental hazards (Numbers tab) fire during any outdoor action, so every personality can die; none strike in Sanctuary regions.
 - **Static Palm** can now be earned (lightning creatures live in the Stormspire region cluster). An earlier single seed-42 run saw it earned by a few percent of lives and Ember Touch, Frost Grip, Shadow Meld and Light Flare almost never after the map grew; neither was re-tested in the batch, so treat both as single-seed observations.
 - Skills per life are judged against a 21-skill catalog, not the spec's 200+.
@@ -90,7 +90,20 @@ python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-ru
 python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
 ```
 
-Reports: `reports/batch-run8.md` (the current code), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/batch-run10.md` (the current code), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 10 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+Each change was measured on its own (`reports/batch-run10-branches.md`). Non-fighters rarely die, so they are almost never reborn as a Slime or Mycelium; those tests start every soul as that race (`--first-race`). Mostly social players are a test-only personality (`--personality social`) with no share in the bot mix.
+
+- **Enlightened, add exploration.** Explorer time to Stage 2 falls from 4.1 h to 2.5 h, Peaceful from 11.4 h to 5.5 h. Human lives reaching Stage 4: 46.3% to 53.2%.
+- **Greater and Elder Slime, or absorb materials.** Peaceful Slimes reaching Stage 3: 0% to 92.8%; their time to Stage 2 falls from 18.2 h to 5.3 h. Fighters are unchanged. No Peaceful Slime reaches Stage 4, because Mimic Slime needs 20 absorbed species.
+- **Crystal Slime, magic or a magic aspect.** About 12.6% of the Slimes that aim for it at birth get it. Counting magic itself, on top of the aspects, has no clear effect (+0.0 points [+0.0 to +0.4]). In a small diagnostic (400 bots, not a batch), 120 of 168 Slimes aiming for it knew no spell when they evolved. No bot sets out to learn a spell, so a player who does is not tested.
+- **Crystal Slime, add 100 ore or gems.** The share that aims for it and gets it rises to 47.6%. Nearly every gathering Slime gets there, but late: median 7.9 h for Explorers, 14.4 h for Crafters, 16.1 h for social players and 26.1 h for Peaceful. In a one-seed diagnostic the 100th ore came at 7 to 8 h; the rest is waiting for form level 10, because gathering the same ore again earns almost no XP. Asking for 50 ore instead was tested and barely helps (`reports/ore-50-vs-100.md`): the time to Crystal Slime stays at 26.1 h for Peaceful and 16.1 h for social players, and goes from 14.4 h to 14.1 h for Crafters. The rule stays at 100.
+- **Rootnet, add social.** No clear effect on reaching Stage 2 or 3 with the normal mix. Mostly social Mycelium take Rootnet more often (50.6% to 66.3%).
+- **Mostly social players, all changes.** They reach Stage 2 in 3.1 h as a Human (was 4.5 h), 2.4 h as a Mycelium (was 2.5 h) and 8.5 h as a Slime (was 3.7 h). The Slime figure rises because they now gather instead of hunting.
+- **Drops that come from locked forms, not the design.** Slime reach of Stage 3 (Quartz Slime is locked) and Mycelium reach of Stage 4 (Rootnet's Stage 4 forms are locked).
+- **Assumed** (`assumed._calibrationLog`): what counts as a kind, as rare and as ore, and how a social player spends time. The Slime times depend on these.
 
 ### Run 8 (20 seeds, 1,000 bots; medians with 90% ranges)
 

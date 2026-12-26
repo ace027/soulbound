@@ -3,7 +3,7 @@ using System.Text.Json;
 using Soulbound.Rules;
 using Soulbound.Sim;
 
-// usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out]
+// usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out] [--first-race slime] [--personality social]
 var opts = ParseArgs(args);
 var seed = int.Parse(opts.GetValueOrDefault("seed", "42"));
 var botCount = int.Parse(opts.GetValueOrDefault("bots", "100"));
@@ -15,7 +15,11 @@ var content = ContentSet.Load(dataDir);
 var problems = ContentValidator.Validate(content);
 if (problems.Count > 0) { Console.Error.WriteLine("Content is invalid:"); problems.ForEach(p => Console.Error.WriteLine("  " + p)); return 1; }
 
-var bots = BotFactory.Build(content, seed, botCount);
+var firstRace = opts.GetValueOrDefault("first-race");
+if (firstRace is not null && !content.Races.ContainsKey(firstRace)) { Console.Error.WriteLine($"unknown race '{firstRace}'"); return 1; }
+var personality = opts.GetValueOrDefault("personality");
+if (personality is not null && !content.Config.Assumed.Bots.Personalities.ContainsKey(personality)) { Console.Error.WriteLine($"unknown personality '{personality}'"); return 1; }
+var bots = BotFactory.Build(content, seed, botCount, firstRace, personality);
 var sim = new Simulator(content, days);
 var clock = Stopwatch.StartNew();
 Parallel.ForEach(bots, bot => sim.Run(bot));   // bots are independent in Phase 1 and each owns its own Random, so order does not matter

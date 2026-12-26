@@ -171,6 +171,13 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "anyOf": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/clause"
+          },
+          "minItems": 2
         }
       }
     },

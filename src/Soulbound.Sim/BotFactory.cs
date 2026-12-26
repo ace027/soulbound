@@ -5,11 +5,13 @@ namespace Soulbound.Sim;
 /// <summary>Builds the bot population: the spec's 25/15/15 shares renormalised, each bot with its own seeded Random.</summary>
 public static class BotFactory
 {
-    public static List<BotAgent> Build(ContentSet c, int seed, int count)
+    /// <param name="firstRace">Diagnostic only: every soul's first life is this race, so that playstyles which rarely die are seen in it too.</param>
+    /// <param name="onlyPersonality">Diagnostic only: every bot has this personality instead of the spec's mix.</param>
+    public static List<BotAgent> Build(ContentSet c, int seed, int count, string? firstRace = null, string? onlyPersonality = null)
     {
         var cfg = c.Config.Assumed.Bots;
         // The renormalised personality mix, scaled for other counts.
-        var mix = cfg.MixRenormalizedPercent;
+        var mix = onlyPersonality is null ? cfg.MixRenormalizedPercent : new Dictionary<string, double> { [onlyPersonality] = 100 };
         var names = mix.Keys.ToList();
         var counts = names.ToDictionary(n => n, n => (int)Math.Round(count * mix[n] / mix.Values.Sum()));
         counts[names[0]] += count - counts.Values.Sum();
@@ -20,11 +22,11 @@ public static class BotFactory
                 var id = bots.Count;
                 var rng = new Random(unchecked(seed * 7919 + id * 104729 + 17));
                 var sched = PickSchedule(cfg.ScheduleByPersonality[name], rng);
-                bots.Add(new BotAgent { Id = id, Personality = name, Schedule = sched, HoursPerDay = cfg.Schedules[sched], Rng = rng, P = cfg.Personalities[name] });
+                bots.Add(new BotAgent { Id = id, Personality = name, Schedule = sched, HoursPerDay = cfg.Schedules[sched], Rng = rng, P = cfg.Personalities[name], ForceFirstRace = firstRace });
             }
         return bots;
     }
-    
+
     /// <summary>Extra bots whose first life is forced to one race, used only to bring a rare race up to the minimum lives per race.</summary>
     public static List<BotAgent> BuildTopUp(ContentSet c, int seed, int firstId, string raceId, int count)
     {
