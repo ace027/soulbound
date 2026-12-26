@@ -6,11 +6,12 @@ namespace Soulbound.Sim;
 public static class BotFactory
 {
     /// <param name="firstRace">Diagnostic only: every soul's first life is this race, so that playstyles which rarely die are seen in it too.</param>
-    public static List<BotAgent> Build(ContentSet c, int seed, int count, string? firstRace = null)
+    /// <param name="onlyPersonality">Diagnostic only: every bot has this personality instead of the spec's mix.</param>
+    public static List<BotAgent> Build(ContentSet c, int seed, int count, string? firstRace = null, string? onlyPersonality = null)
     {
         var cfg = c.Config.Assumed.Bots;
         // The renormalised personality mix, scaled for other counts.
-        var mix = cfg.MixRenormalizedPercent;
+        var mix = onlyPersonality is null ? cfg.MixRenormalizedPercent : new Dictionary<string, double> { [onlyPersonality] = 100 };
         var names = mix.Keys.ToList();
         var counts = names.ToDictionary(n => n, n => (int)Math.Round(count * mix[n] / mix.Values.Sum()));
         counts[names[0]] += count - counts.Values.Sum();

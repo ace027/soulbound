@@ -337,7 +337,7 @@ public sealed class Simulator(ContentSet content, int days)
         var wanted = steered ? WantedNodes(bot) : null;
         if (wanted is { Count: 0 }) return Travel(bot);   // nothing here helps the goal: move on, as a steered explorer does
         var node = wanted is null ? PickWork(bot, _cfg.Assumed.Bots.ResourcesPerRegion) : wanted[bot.Rng.Next(wanted.Count)];
-        LifeEngine.AbsorbMaterial(bot.Life, MaterialKind(bot.Region, node), WorkTier(bot.Region, node));
+        LifeEngine.AbsorbMaterial(bot.Life, MaterialKind(bot.Region, node), WorkTier(bot.Region, node), IsOre(node));
         Event(bot, TagsOf("gather"), "gather", WorkRisk(bot), Formulas.Context("gather", $"resource{node}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkTier(bot.Region, node));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
@@ -346,16 +346,19 @@ public sealed class Simulator(ContentSet content, int days)
     /// <summary>ASSUMED: every resource node in every region is its own kind of plant, ore or object.</summary>
     private static string MaterialKind(string region, int node) => $"{region}:resource{node}";
 
+    /// <summary>ASSUMED: ore nodes are spread evenly over the node tiers (the tier follows node mod 3, so the row shifts the pick by one).</summary>
+    private bool IsOre(int node) => (node + node / 3) % _cfg.Assumed.World.OreEveryNthResource == 0;
+
     /// <summary>The nodes here that bring a goal about absorbing materials closer, or null when the goal is not about materials.</summary>
     private List<int>? WantedNodes(BotAgent bot)
     {
         var l = bot.Life;
         var clauses = l.Race.Forms.FirstOrDefault(f => f.Id == bot.GoalFormId)?.Rule?.SelectMany(c => c.AnyOf ?? [c]).ToList() ?? [];
-        var newKinds = clauses.Any(c => c.Distinct == "materials"); var rare = clauses.Any(c => c.Counter == Counters.RareMaterials);
-        if (!newKinds && !rare) return null;
+        var newKinds = clauses.Any(c => c.Distinct == "materials"); var rare = clauses.Any(c => c.Counter == Counters.RareMaterials); var ore = clauses.Any(c => c.Counter == Counters.OreAbsorbs);
+        if (!newKinds && !rare && !ore) return null;
         var absorbed = l.Distinct.GetValueOrDefault("materials");
         return Enumerable.Range(0, _cfg.Assumed.Bots.ResourcesPerRegion)
-            .Where(n => (newKinds && absorbed?.Contains(MaterialKind(bot.Region, n)) != true) || (rare && WorkTier(bot.Region, n) >= _cfg.Assumed.World.RareMaterialMinTier)).ToList();
+            .Where(n => (newKinds && absorbed?.Contains(MaterialKind(bot.Region, n)) != true) || (ore && IsOre(n)) || (rare && WorkTier(bot.Region, n) >= _cfg.Assumed.World.RareMaterialMinTier)).ToList();
     }
 
     /// <summary>Tame a beast (base weight 5). Its tier is the creature's; regions with no beast send the bot elsewhere.</summary>

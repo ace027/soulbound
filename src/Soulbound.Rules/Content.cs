@@ -158,7 +158,7 @@ public static class Counters
         PoisonDamageSurvived = "poison_damage_survived", Discoveries = "discoveries", RegionsVisited = "regions_visited", ShrinesMeditated = "shrines_meditated",
         Meditations = "meditations", Crafts = "crafts", TownsDefended = "towns_defended", PeopleProtected = "people_protected", DuelsWon = "duels_won",
         BlocksMade = "blocks_made", RangedHits = "ranged_hits", StealthKills = "stealth_kills", TerrorFoesFaced = "terror_foes_faced", TrailsFollowed = "trails_followed",
-        RareMaterials = "rare_materials";
+        RareMaterials = "rare_materials", OreAbsorbs = "ore_absorbs";
 
     public static readonly HashSet<string> All = typeof(Counters).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
     public static readonly HashSet<string> DistinctSets = ["species", "damage_sources", "materials"];

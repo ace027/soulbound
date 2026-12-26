@@ -20,7 +20,7 @@ Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire,
 |---|---|---|---|---|---|---|---|
 | greater_slime | absorbs ≥ 50 or distinct materials ≥ 50 | yes | yes | yes | yes | yes | yes |
 | acid_slime | top-3: poison or acid | – | – | yes | – | – | yes |
-| crystal_slime | top-3: fire or water or earth or wind or light or dark or life or null | – | yes | – | – | – | – |
+| crystal_slime | ore_absorbs ≥ 100 or top-3: magic or fire or water or earth or wind or light or dark or life or null | yes | yes | yes | yes | yes | yes |
 
 **Cannot reach any Stage 2 branch:** none.
 
@@ -42,6 +42,6 @@ Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire,
 | slime | none |
 | mycelium | none |
 
-Notes. (1) Peaceful covers healing, sparing, taming, tending, meditating, persuading, performing and brewing (Numbers tab). (2) Absorbing plants, ores or objects is a deed any playstyle can do, so Greater Slime counts for all six. (3) Crystal Slime also opens at 100 ore or gems, which the simulator does not have; only its magic-aspect half is in the data. (4) Every kill adds the `combat` tag, so a magic bot also qualifies for combat-keyed branches.
+Notes. (1) Peaceful covers healing, sparing, taming, tending, meditating, persuading, performing and brewing (Numbers tab). (2) Absorbing plants, ores or objects is a deed any playstyle can do, so Greater Slime and Crystal Slime count for all six. (3) Every kill adds the `combat` tag, so a magic bot also qualifies for combat-keyed branches.
 
 This audit changes no tree. Any fix is a design decision and is left to the designer.

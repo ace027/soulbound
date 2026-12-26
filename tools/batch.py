@@ -35,7 +35,7 @@ def run(a):
     for seed in parse_seeds(a.seeds):
         d = os.path.join(a.out, f'seed-{seed}'); f = os.path.join(d, 'report.json')
         if os.path.exists(f): print('have', seed, flush=True); continue
-        r = subprocess.run(['dotnet', a.dll, '--seed', str(seed), '--bots', str(a.bots), '--days', str(a.days), '--data', a.data, '--out', d] + (['--first-race', a.first_race] if a.first_race else []), capture_output=True, text=True)
+        r = subprocess.run(['dotnet', a.dll, '--seed', str(seed), '--bots', str(a.bots), '--days', str(a.days), '--data', a.data, '--out', d] + (['--first-race', a.first_race] if a.first_race else []) + (['--personality', a.personality] if a.personality else []), capture_output=True, text=True)
         if r.returncode != 0 or not os.path.exists(f): print('FAILED', seed, r.stderr[-500:], r.stdout[-300:], flush=True); sys.exit(1)
         md = os.path.join(d, 'report.md')
         if os.path.exists(md): os.remove(md)
@@ -166,7 +166,7 @@ def compare_md(po, to, pn, tn, ol, nl, seeds):
 
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
-    r = sp.add_parser('run'); r.add_argument('--dll', required=True); r.add_argument('--data', required=True); r.add_argument('--out', required=True); r.add_argument('--seeds', default='1-20'); r.add_argument('--bots', type=int, default=1000); r.add_argument('--days', type=int, default=90); r.add_argument('--first-race', help="diagnostic: every soul's first life is this race")
+    r = sp.add_parser('run'); r.add_argument('--dll', required=True); r.add_argument('--data', required=True); r.add_argument('--out', required=True); r.add_argument('--seeds', default='1-20'); r.add_argument('--bots', type=int, default=1000); r.add_argument('--days', type=int, default=90); r.add_argument('--first-race', help="diagnostic: every soul's first life is this race"); r.add_argument('--personality', help='diagnostic: every bot has this personality')
     p = sp.add_parser('report'); p.add_argument('--dir', required=True); p.add_argument('--label', required=True); p.add_argument('--out', required=True)
     c = sp.add_parser('compare'); c.add_argument('--old', required=True); c.add_argument('--new', required=True); c.add_argument('--old-label', required=True); c.add_argument('--new-label', required=True); c.add_argument('--out', required=True)
     a = ap.parse_args()

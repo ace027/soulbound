@@ -256,6 +256,8 @@ public sealed class WorldAssumed
     public double SneakChance { get; set; }
     /// <summary>A plant, ore or object from a node of this tier or higher counts as rare.</summary>
     public int RareMaterialMinTier { get; set; } = 3;
+    /// <summary>One resource node in this many holds ore or gems; the rest are plants and objects.</summary>
+    public int OreEveryNthResource { get; set; } = 3;
 }
 
 public sealed class TownAssumed { public double DefendChancePerPackFightInTown { get; set; } public int[] PeopleProtectedPerDefense { get; set; } = [1, 1]; }

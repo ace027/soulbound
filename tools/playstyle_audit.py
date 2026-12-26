@@ -36,7 +36,7 @@ def tags(ps):
 RACE_COMBAT_EXTRA = {'slime': {'absorb'}, 'mycelium': {'decay'}}
 
 # Deeds any playstyle can do count for every playstyle (Numbers tab, 'Matching a branch'): gathering is open to all.
-ANY_PLAYSTYLE_DEEDS = {'materials', 'rare_materials'}
+ANY_PLAYSTYLE_DEEDS = {'materials', 'rare_materials', 'ore_absorbs'}
 
 def clause_ok(c, t, acts):
     if c.get('distinct') in ANY_PLAYSTYLE_DEEDS or c.get('counter') in ANY_PLAYSTYLE_DEEDS: return True
@@ -86,4 +86,4 @@ for r in races:
 print('## Summary of gaps\n')
 print('| Race | Playstyles with no Stage 2 branch |\n|---|---|')
 for k, v in gaps.items(): print(f"| {k} | {', '.join(v) if v else 'none'} |")
-print('\nNotes. (1) Peaceful covers healing, sparing, taming, tending, meditating, persuading, performing and brewing (Numbers tab). (2) Absorbing plants, ores or objects is a deed any playstyle can do, so Greater Slime counts for all six. (3) Crystal Slime also opens at 100 ore or gems, which the simulator does not have; only its magic-aspect half is in the data. (4) Every kill adds the `combat` tag, so a magic bot also qualifies for combat-keyed branches.\n\nThis audit changes no tree. Any fix is a design decision and is left to the designer.')
+print('\nNotes. (1) Peaceful covers healing, sparing, taming, tending, meditating, persuading, performing and brewing (Numbers tab). (2) Absorbing plants, ores or objects is a deed any playstyle can do, so Greater Slime and Crystal Slime count for all six. (3) Every kill adds the `combat` tag, so a magic bot also qualifies for combat-keyed branches.\n\nThis audit changes no tree. Any fix is a design decision and is left to the designer.')

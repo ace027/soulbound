@@ -25,7 +25,10 @@ def metrics(rep, race, line):
     def share(name, ls, test): m[name] = (sum(1 for l in ls if test(l)) / len(ls) if ls else None, len(ls))
     for s in (2, 3, 4): share(f'reached Stage {s}', lives, lambda l: l['MaxStage'] >= s)
     for b in dict.fromkeys(v for v in line.values() if v): share(f'took {b}', lives, lambda l: line.get(l['FinalForm']) == b)
-    for p in PERSONALITIES:
+    aimed = [l for l in lives if l['TargetBranch']]
+    for b in dict.fromkeys(l for l in line.values() if l):
+        share(f'aimed for {b} at birth and took it', [l for l in aimed if l['TargetBranch'] == b], lambda l: line.get(l['FinalForm']) == b)
+    for p in PERSONALITIES + ['social']:
         ls = [l for l in lives if l['Personality'] == p]
         for s in (2, 3, 4): share(f'{p}: reached Stage {s}', ls, lambda l: l['MaxStage'] >= s)
         hours = [l['StageHours'][2] for l in ls if l['MaxStage'] >= 2]
@@ -43,6 +46,7 @@ def main():
         md += [f'## {label}', '', f'{race.capitalize()} lives only, {len(seeds)} seeds.', '', '| Metric | Before | After | Difference | Lives (before / after) | Verdict |', '|---|---|---|---|---|---|']
         for k in mo[seeds[0]]:
             no, nn = sum(mo[s][k][1] for s in seeds), sum(mn[s][k][1] for s in seeds)
+            if no == nn == 0: continue
             if min(no, nn) < MIN_LIVES: md.append(f'| {k} | | | | {no} / {nn} | too few lives |'); out[label][k] = 'too few lives'; continue
             hours = ' h ' in k
             f = (lambda x: f'{x:.1f}') if hours else (lambda x: f'{100 * x:.1f}%')

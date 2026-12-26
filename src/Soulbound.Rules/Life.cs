@@ -166,12 +166,13 @@ public static class LifeEngine
 
     // ---- absorbing plants, ores and objects ----------------------------------
 
-    /// <summary>A Slime absorbs what it gathers: each new kind counts once, and every rare piece counts. Other races gain nothing from this.</summary>
-    public static void AbsorbMaterial(LifeState l, string kind, int tier)
+    /// <summary>A Slime absorbs what it gathers: each new kind counts once, and every rare piece and every piece of ore or gem counts. Other races gain nothing from this.</summary>
+    public static void AbsorbMaterial(LifeState l, string kind, int tier, bool ore = false)
     {
         if (l.Race.Kind != "slime") return;
         l.AddDistinct("materials", kind);
         if (tier >= l.Content.Config.Assumed.World.RareMaterialMinTier) l.Bump(Counters.RareMaterials);
+        if (ore) l.Bump(Counters.OreAbsorbs);
     }
 
     // ---- rules --------------------------------------------------------------

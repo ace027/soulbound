@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Soulbound.Rules.Tests;
 
-/// <summary>Races tab, 2026-12-25: Enlightened takes exploration, Rootnet takes social, and Greater and Elder Slime can absorb plants, ores or objects instead of foes. Crystal Slime takes a magic aspect (its ore half is not modelled).</summary>
+/// <summary>Races tab, 2026-12-25: Enlightened takes exploration, Rootnet takes social, and Greater and Elder Slime can absorb plants, ores or objects instead of foes. Crystal Slime takes 100 ore or gems, or magic or a magic aspect.</summary>
 public class WiderBranchTests
 {
     private static List<Clause> RuleOf(string race, string form) => TestData.Content.Races[race].Forms.Single(f => f.Id == form).Rule!;
@@ -21,6 +21,7 @@ public class WiderBranchTests
     [InlineData("human", "enlightened", "meditation", true)]
     [InlineData("human", "enlightened", "exploration", true)]
     [InlineData("human", "enlightened", "combat", false)]
+    [InlineData("slime", "crystal_slime", "magic", true)]
     [InlineData("slime", "crystal_slime", "fire", true)]
     [InlineData("slime", "crystal_slime", "null", true)]
     [InlineData("slime", "crystal_slime", "lightning", false)]   // a compound, not one of the eight aspects
@@ -52,6 +53,33 @@ public class WiderBranchTests
         l.Bump(Counters.EliteKills, elites);
         for (var i = 0; i < rare; i++) LifeEngine.AbsorbMaterial(l, "ore", TestData.Config.Assumed.World.RareMaterialMinTier);
         Assert.Equal(expected, LifeEngine.RuleHolds(l, RuleOf("slime", "elder_slime")));
+    }
+
+    [Theory]
+    [InlineData(100, 0, true)]
+    [InlineData(99, 50, false)]   // plants and objects are not ore
+    public void CrystalSlimeTakesAHundredOreOrGems(int ore, int other, bool expected)
+    {
+        var l = TestData.NewLife("slime");
+        for (var i = 0; i < ore; i++) LifeEngine.AbsorbMaterial(l, "ore", 1, ore: true);
+        for (var i = 0; i < other; i++) LifeEngine.AbsorbMaterial(l, "herb", 1);
+        Assert.Equal(expected, LifeEngine.RuleHolds(l, RuleOf("slime", "crystal_slime")));
+    }
+
+    [Fact]
+    public void TheSocialPersonalityIsOnlyForDiagnosticBatches()
+    {
+        Assert.DoesNotContain(BotFactory.Build(TestData.Content, 1, 80), b => b.Personality == "social");
+        Assert.All(BotFactory.Build(TestData.Content, 1, 80, onlyPersonality: "social"), b => Assert.Equal("social", b.Personality));
+    }
+
+    [Fact]
+    public void ABatchOfOnePersonalityStillMakesAReport()
+    {
+        var bots = BotFactory.Build(TestData.Content, 1, 4, "slime", "social");
+        foreach (var b in bots) new Simulator(TestData.Content, 2).Run(b);
+        var run = new RunInfo(1, 4, 2, new() { ["social"] = 4 }, bots.GroupBy(b => b.Schedule).ToDictionary(g => g.Key, g => g.Count()));
+        Assert.NotEmpty(ReportBuilder.Build(TestData.Content, run, bots).Markdown);
     }
 
     [Fact]

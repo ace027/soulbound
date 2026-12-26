@@ -345,15 +345,24 @@
           ],
           "rule": [
             {
-              "topAffinityAny": [
-                "fire",
-                "water",
-                "earth",
-                "wind",
-                "light",
-                "dark",
-                "life",
-                "null"
+              "anyOf": [
+                {
+                  "counter": "ore_absorbs",
+                  "gte": 100
+                },
+                {
+                  "topAffinityAny": [
+                    "magic",
+                    "fire",
+                    "water",
+                    "earth",
+                    "wind",
+                    "light",
+                    "dark",
+                    "life",
+                    "null"
+                  ]
+                }
               ]
             }
           ]

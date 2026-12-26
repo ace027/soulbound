@@ -453,6 +453,10 @@
         "peaceful": {
           "regular": 0.5,
           "casual": 0.5
+        },
+        "social": {
+          "regular": 0.5,
+          "casual": 0.5
         }
       },
       "personalities": {
@@ -680,6 +684,51 @@
           "tameWeight": 0.05,
           "performWeight": 0.07,
           "scoutWeight": 0.1
+        },
+        "social": {
+          "targetLevelOffset": -1,
+          "minHpFractionAfterFight": 0.5,
+          "fleeBelowHp": 0.25,
+          "riskAppetite": 0.1,
+          "levelsAboveMax": 1,
+          "retreatMistakeChance": 0.15,
+          "exploreWeight": 0.06,
+          "meditateWeight": 0.02,
+          "spareChance": 0.03,
+          "restBelowHp": 0.6,
+          "travelChance": 0.04,
+          "craftWeight": 0.02,
+          "varietyPreference": 0.7,
+          "hazardFleeChance": 0.6,
+          "tierPreference": 0.5,
+          "healWeight": 0.05,
+          "persuadeWeight": 0.35,
+          "tradeWeight": 0.15,
+          "neverHunts": false,
+          "steeringStrength": 0.6,
+          "branchAffinity": {
+            "hunt": 0.2,
+            "explore": 0.4,
+            "travel": 0.4,
+            "meditate": 0.3,
+            "spare": 0.4,
+            "heal": 0.6,
+            "persuade": 1.0,
+            "craft": 0.3,
+            "trade": 0.9,
+            "tend": 0.3,
+            "brew": 0.1,
+            "gather": 0.3,
+            "tame": 0.3,
+            "perform": 0.9,
+            "scout": 0.3
+          },
+          "tendWeight": 0.02,
+          "brewWeight": 0,
+          "gatherWeight": 0.03,
+          "tameWeight": 0.02,
+          "performWeight": 0.15,
+          "scoutWeight": 0.02
         }
       },
       "stretchMinHpFraction": 0.1,
@@ -756,7 +805,8 @@
         "shrines_meditated": "meditate",
         "meditations": "meditate",
         "crafts": "craft",
-        "rare_materials": "gather"
+        "rare_materials": "gather",
+        "ore_absorbs": "gather"
       },
       "distinctActions": {
         "species": "hunt",
@@ -796,10 +846,12 @@
       "trailChance": 0.3,
       "sneakChance": 0.3,
       "unvisitedTravelChance": 0.5,
-      "rareMaterialMinTier": 3
+      "rareMaterialMinTier": 3,
+      "oreEveryNthResource": 3
     },
     "_calibrationLog": [
-      "Run 9 (Crystal Slime): the approved condition is 'Absorb 100 ore or gems, or have a magic aspect in your top three affinities'. Only the aspect half is in the data: the tags of the eight aspects (fire, water, earth, wind, light, dark, life, null), not compounds such as ice or lightning. The simulator has no ore or gems, so that half is not modelled. A foe's own tags feed the same tallies, so fighting dark or water foes can meet the condition without casting anything.",
+      "Run 10 (Crystal Slime, spec): the approved condition is 'Absorb 100 ore or gems, or have magic or a magic aspect in your top three affinities'. The affinity half is the magic tag and the tags of the eight aspects (fire, water, earth, wind, light, dark, life, null), not compounds such as ice or lightning. A foe's own tags feed the same tallies, so fighting dark or water foes can meet it without casting anything. ASSUMED for the ore half: one resource node in three holds ore or gems (new constant world.oreEveryNthResource 3, spread evenly over tiers), and the same node counts each time it is gathered. Set once and not tuned.",
+      "Run 10 (Social test personality, ASSUMED): 'social' has no share in the spec's bot mix, so normal batches never use it; --personality social runs a batch of only social bots. About 65% of its usual actions are persuading (.35), trading (.15) and performing (.15), and about 10% are hunts. Its fighting settings are the Crafter's. Set once and not tuned.",
       "Run 9 (absorbing materials, ASSUMED): Dyllan's Greater Slime and Elder Slime conditions name plants, ores and objects, which the simulator does not have. A Slime now absorbs each resource node it gathers. Every node in every region is its own kind (12 per region, 480 on the map), a node of tier 3 or higher is rare (new constant world.rareMaterialMinTier 3, the tier of an Elite foe), and rare nodes count each time they are gathered. A bot whose rule says 'A or B' follows only the alternative its personality likes best. Set once before the first batch and not tuned; absorbing a node earns no extra affinity. No existing constant changed.",
       "Run 8 (risk appetite, ASSUMED): each personality gets riskAppetite (chance per hunt of taking a foe above its level), levelsAboveMax (how far above, in levels) and retreatMistakeChance (chance a retreat check is skipped, so bots never retreat perfectly). fighter .35/3/.25, explorer .2/2/.2, casual .05/1/.1, crafter .1/1/.15, peaceful .15/1/.2. Peaceful bots use riskAppetite to prefer neighbours of a higher danger tier and to pick recipes, nodes and allies above their region tier. fleeBelowHp is the how-late-it-retreats half of the appetite (spec). New knobs assumed.bots.stretchMinHpFraction 0.1 (an appetite fight is accepted when the predicted HP left is at least this) and assumed.bots.travelHarderFactor 0.5 (travel to a harder neighbour with chance riskAppetite x 0.5). WorkRisk applies only to the peaceful-weights actions plus craft (heal, tend, brew, trade, gather, tame, perform, scout, craft), not to discoveries, travel, meditate, spare, persuade or sneaking. Chosen for plausibility, not tuned against a report row; the Life length target (median about 12 h) is reported as measured.",
       "Run 8 (peaceful tier, spec): crafting and brewing take the recipe tier, gathering the node tier, healing the ally stage. Working in a region whose danger tier is above your stage adds spec.affinity.risk.perTierRegionAboveStage (0.5) per tier above, within the x3 cap. ASSUMED: recipe, node and ally tiers inside a region are regionTier + (index mod 3) - 1, clamped to 1..5.",
