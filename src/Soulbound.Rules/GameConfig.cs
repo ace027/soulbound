@@ -107,6 +107,8 @@ public sealed class AffinityConfig
     public double[] TierXpMultipliers { get; set; } = [1, 2, 4, 8, 16];
     /// <summary>Numbers tab, "Matching a branch": a branch condition on an affinity holds when it is among this many top Form affinities.</summary>
     public int BranchTopN { get; set; } = 3;
+    /// <summary>Numbers tab, "Tier for peaceful actions": a peaceful action takes the tier of the recipe, node or ally. False goes back to the region's tier (for testing the rule on its own).</summary>
+    public bool PeacefulTierByWork { get; set; } = true;
 }
 
 public sealed class MasteryConfig { public double[] CumulativePointsForLevel2To10 { get; set; } = []; }
@@ -198,6 +200,7 @@ public sealed class AssumedConfig
     public PacingAssumed Pacing { get; set; } = new();
     public HazardAssumed Hazard { get; set; } = new();
     public PartyAssumed Party { get; set; } = new();
+    public TrialsAssumed Trials { get; set; } = new();
     public RevivalAssumed Revival { get; set; } = new();
     public EssenceAssumed Essence { get; set; } = new();
     public BotsAssumed Bots { get; set; } = new();
@@ -352,6 +355,17 @@ public sealed class PersonalityConfig
     public double RetreatMistakeChance { get; set; }
     /// <summary>How much this personality likes each kind of action; weighs the choice of target branch.</summary>
     public Dictionary<string, double> BranchAffinity { get; set; } = new();
+}
+
+/// <summary>Rules under test, all off in the shipped config. None is part of the design; each exists so a batch can measure it before the designer decides.</summary>
+public sealed class TrialsAssumed
+{
+    /// <summary>World tab, "Passing into the Drift": a bot ends its life at a shrine once it has played this many hours since its last evolution. 0 = bots never pass.</summary>
+    public double PassAfterIdleHours { get; set; }
+    /// <summary>Persuading, sparing and meditating also take the tier of what is worked on and the +0.5 risk per region tier above your stage.</summary>
+    public bool WorkTierCoversWords { get; set; }
+    /// <summary>Share of environmental hazards that bring a character down whatever their HP.</summary>
+    public double LethalHazardShare { get; set; }
 }
 
 public sealed class BotsAssumed

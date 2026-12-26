@@ -90,7 +90,16 @@ python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-ru
 python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
 ```
 
-Reports: `reports/batch-run10.md` (the current code), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md` and `reports/peaceful-pace-trials.md` (rule tests), `reports/batch-run10.md` (the current code), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Rule tests (20 seeds, 1,000 bots; medians with 90% ranges)
+
+`tools/rule_tests.py` switches one rule off, or one trial rule on, and compares it with the current rules on the same seeds. The current rules reproduce the run 10 numbers. Trial rules live in `assumed.trials` and are all off.
+
+- **What each run 8 rule does** (`reports/rules-one-at-a-time.md`). Only bot risk appetite clearly moves the all-lives median: without it, it is 226.3 h instead of 88.9 h, because 14.1% of lives die instead of 53.0%. The peaceful tier and the top-three rule show no clear effect on it, or on Peaceful time to Stage 2. The top-three rule was tested with the run 10 branches in place, which already widened the Explorer path; it still raises Fighter reach of Stage 2 (77.2% to 82.0%).
+- **Why lives run long.** Most non-fighters are still alive when the turning closes. Two causes: bots never use the World tab's "Passing into the Drift" (ending a life at a shrine), and a hazard takes at most 45% of max HP while bots rest below 50% to 70%, so a hazard alone cannot kill a bot that is not already hurt by a fight.
+- **Life length trials** (`reports/life-length-trials.md`). Passing at a shrine 10 h after the last evolution: median 12.9 h, 81.7% of lives between 6 and 25 h. After 20 h: 22.8 h and 49.9%. The result mostly follows the waiting time, which is a guess about players, so it shows the target is reachable and does not confirm it. It also cuts Stage 4 reach (36.3% to 12.7% at 10 h); locked forms leave many bots with nothing to evolve into, which exaggerates this. Every hazard lethal: 18.1 h, with 66.7% of Peaceful lives dying. Foes hitting 25% harder: 40.4 h, with Peaceful unchanged.
+- **Peaceful pace** (`reports/peaceful-pace-trials.md`, every bot Peaceful). The slow half is the Noble branch: 10.0 h against 2.7 h for Enlightened. Spending one steered step in five on moving to another region brings Noble to 3.0 h and Peaceful overall from 5.4 h to 2.8 h, with no rule changed. Extending the work tier to persuading, sparing and meditating has no clear effect overall.
 
 ### Run 10 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
 
