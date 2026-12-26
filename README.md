@@ -111,13 +111,14 @@ Reports: `reports/batch-run10.md` (the current code), `reports/batch-compare-run
 
 Full tables: `reports/world-run16.md`. Each rule was also tested on its own against the same seeds.
 
-- **Griefing is still over target.** Griefers cause 29.8% [25.4 to 34.2] of deaths; the Simulation tab asks for under 15%. How eager they are (`stalkChance`) is assumed, and parties and NPC Slayers, which would help victims, are not simulated.
+- **Griefing is still over target.** Griefers cause 29.8% [25.4 to 34.2] of deaths; the Simulation tab asks for under 15%. Making them stalk a quarter as often had no clear effect (`world-compare-stalk.md`), so most attacks come from chance meetings. How often players meet is assumed, and parties and NPC Slayers, which would help victims, are not simulated.
 - **Quarter damage between players** (`world-compare-quarter-damage.md`): an even fight goes from 3 to 9 seconds, just under the 10 to 15 target. Griefer deaths fall from 43.7% to 31.7%. Lives get longer: the median life goes from 13.7 h to 21.8 h.
 - **Much weaker means 10 or more life levels** (`world-compare-much-weaker.md`): Griefers earn less coin; no clear effect on how many they kill.
 - **Mercy never cancels cruelty** (`world-compare-karma.md`): Griefers reborn as a Monster go from 25.1% to 28.0%; everyone else, no clear effect.
 - **Prices stay between half and double** (`world-compare-price-limits.md`): the price level ends at 0.66 of the start instead of 0.05. Weapons sit near the 50 coin floor because bots make more than they need.
 - **Coin piles up.** Repairs, tax and NPC purchases remove about 1% of the coin made. The spec's big sinks, settlements and armies, come in Phase 3.
 - **The vow works for Peaceful players** (`world-compare-vow.md`): deaths by players fall from 0.39 to 0.19 per 100 h. For Crafters and Casuals, where a quarter take it, the group as a whole shows no clear effect.
+- **PvP shortens lives toward the 12 h target** (`world-compare-pvp.md`): the median life is 40.3 h without PvP and 22.7 h with it.
 - **Protection in every life, not only the first** (`world-compare-fledgling.md`): victims below level 10 fall from 10.4% to 0.8% of Griefer kills, with no clear effect on Griefers' share of all deaths.
 
 ### Run 10 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
