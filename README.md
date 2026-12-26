@@ -67,6 +67,10 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 | 9 | Lore and naming | partly: names exist and are unique; lore and tone need a human |
 | 10 | Interactions | not yet: the Skill Interactions tab is a later phase |
 
+## Godot stress test
+
+[client/stress-test](client/stress-test/README.md) draws an 80-player, 48-squad battle to decide whether Godot stays as the client engine. It has its own .NET 10 setup and isn't part of `Soulbound.sln`, so `dotnet test` here needs only .NET 8.
+
 ## Known limits (read the report with these in mind)
 
 - **44 of 70 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
