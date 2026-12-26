@@ -21,7 +21,7 @@ if (firstRace is not null && !content.Races.ContainsKey(firstRace)) { Console.Er
 var personality = opts.GetValueOrDefault("personality");
 if (personality is not null && !content.Config.Assumed.Bots.Personalities.ContainsKey(personality)) { Console.Error.WriteLine($"unknown personality '{personality}'"); return 1; }
 var shared = opts.GetValueOrDefault("phase", "1") == "2";
-if (shared) ApplySettings(content.Config.Assumed.SharedWorld, opts.GetValueOrDefault("set"));
+if (shared) ApplySettings(content.Config, opts.GetValueOrDefault("set"));
 var bots = BotFactory.Build(content, seed, botCount, firstRace, personality, shared ? content.Config.Assumed.SharedWorld.MixSpecShares : null);
 SharedWorld? world = null;
 var sim = new Simulator(content, days);
@@ -77,8 +77,9 @@ static Dictionary<string, string> ParseArgs(string[] a)
 }
 
 // Test settings for paired runs; the shipped values stay in config.json.
-static void ApplySettings(SharedWorldAssumed a, string? text)
+static void ApplySettings(GameConfig c, string? text)
 {
+    var a = c.Assumed.SharedWorld;
     foreach (var part in (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
     {
         var (key, value) = (part.Split('=')[0], part.Split('=')[1]);
@@ -87,7 +88,7 @@ static void ApplySettings(SharedWorldAssumed a, string? text)
             case "price-rule" when value is "drift" or "banded": a.Economy.PriceRule = value; break;
             case "fledgling" when value is "firstLife" or "everyLife": a.Pvp.FledglingAppliesTo = value; break;
             case "stalk": a.Pvp.StalkChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
-            case "pvp-damage": a.Pvp.DamageMultiplier = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "pvp-damage": c.Spec.Pvp.DamageBetweenPlayers = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             default: throw new ArgumentException($"unknown setting '{part}'");
         }
     }

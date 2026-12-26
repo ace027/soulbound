@@ -120,7 +120,7 @@ public static class Pvp
             if (skill?.System == "will") me.Will -= Formulas.WillCost(spec.Will, power);
             else if (skill is not null) { me.UsedMagic = true; if (!me.St.Spirit) me.Motes -= Formulas.MoteCost(spec, asm, power); }
             if (rng.NextDouble() < (foe.Parry ? ac.ParryBlockChance : ac.BlockChance)) { foe.Will = Math.Min(foe.MaxWill, foe.Will + spec.Will.PerfectParryOrDodge); return; }
-            var dmg = Formulas.Damage(spec.Combat, power, me.St.AttackScalar, foe.Mit) * me.Side.WeaponMultiplier * asm.SharedWorld.Pvp.DamageMultiplier * (1 + (rng.NextDouble() * 2 - 1) * ac.DamageVariance);
+            var dmg = Formulas.Damage(spec.Combat, power, me.St.AttackScalar, foe.Mit) * me.Side.WeaponMultiplier * c.Config.Spec.Pvp.DamageBetweenPlayers * (1 + (rng.NextDouble() * 2 - 1) * ac.DamageVariance);
             var physical = skill is null || skill.System == "will";
             if (physical && me.Band is { } mb) dmg *= mb.PhysicalDealt;
             if (physical && foe.Band is { } fb) dmg *= fb.PhysicalTaken;

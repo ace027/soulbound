@@ -318,6 +318,7 @@
       "lootFractionContested": 1.0,
       "fledglingEndsAtLifeLevel": 10,
       "muchWeakerLifeLevels": 10,
+      "damageBetweenPlayers": 0.25,
       "killsForBounty": 3,
       "killsPerBountyTier": 3,
       "maxGrieferDeathShare": 0.15,
@@ -945,6 +946,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Run 14 (damage between players, SPEC): Dyllan approved 2026-12-26 that players deal a quarter of normal damage to each other, because even player fights ended in 3 seconds against the Numbers tab's 10 to 15. It replaces the what-if pvp.damageMultiplier and is now spec.pvp.damageBetweenPlayers.",
       "Bounties (SPEC): Dyllan approved 2026-12-26 that a bounty starts at 3 player kills, pays 50 coin, and rises every 3 kills to 300 coin at 15. The values were already 3 and 3 as assumptions, so they move to spec.pvp and no result changes. Still ASSUMED: killing a bountied player does not count toward your own bounty.",
       "Potions (SPEC): Dyllan approved 2026-12-26 that one crystal shard brews three basic potions. The value was already 3 as an assumption, so it moves to spec.economy.potionsPerBrew and no result changes.",
       "Inflation target (SPEC): Dyllan approved 2026-12-26 one limit, under 30% across the turning, in place of 5% per in-game week. It only changes what the report compares against, not a result.",
@@ -1029,7 +1031,6 @@
         "challengePowerBand": 0.2,
         "stalkChance": 0.2,
         "stalkSeconds": 300,
-        "damageMultiplier": 1,
         "attackerFleeBelowHp": 0.25,
         "duskDays": 5,
         "contestedInDuskMinTier": 4

@@ -28,6 +28,8 @@ public sealed class PvpSpec
     public int FledglingEndsAtLifeLevel { get; set; }
     /// <summary>A victim this many life levels below the killer counts as much weaker.</summary>
     public int MuchWeakerLifeLevels { get; set; }
+    /// <summary>Numbers tab: players deal this share of normal damage to each other.</summary>
+    public double DamageBetweenPlayers { get; set; } = 1;
     /// <summary>A bounty starts at this many player kills, and rises one tier for every KillsPerBountyTier more.</summary>
     public int KillsForBounty { get; set; }
     public int KillsPerBountyTier { get; set; }
@@ -83,8 +85,6 @@ public sealed class PvpAssumed
     public double ChallengePowerBand { get; set; }
     public double StalkChance { get; set; }
     public double StalkSeconds { get; set; }
-    /// <summary>1 follows the Numbers tab. Lower is a what-if for player fights that end sooner than its 10 to 15 seconds.</summary>
-    public double DamageMultiplier { get; set; } = 1;
     public double AttackerFleeBelowHp { get; set; }
     public double DuskDays { get; set; }
     public int ContestedInDuskMinTier { get; set; }

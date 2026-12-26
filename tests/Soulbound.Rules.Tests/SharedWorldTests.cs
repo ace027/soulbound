@@ -135,16 +135,16 @@ public class SharedWorldTests
     }
 
     [Fact]
-    public void AnEvenPlayerFightEndsSoonerThanTheNumbersTabAsks()
+    public void AnEvenPlayerFightLastsLongEnoughToReact()
     {
-        // Recorded, not wanted: the target is 10 to 15 seconds. Update this when the design or the constants change.
+        // The Numbers tab asks for 10 to 15 seconds. Recorded at level 15: longer with only basic attacks. Update this when the design or the constants change.
         double Seconds(string? skill)
         {
             LifeState Make() { var l = Grown("human", 2, 15); if (skill is not null) l.Skills[skill] = new SkillState { Id = skill }; l.Motes = LifeEngine.Derive(l).MaxMotes; return l; }
             var t = Enumerable.Range(0, 201).Select(i => Pvp.Fight(Content, new DuelSide { Life = Make() }, new DuelSide { Life = Make() }, new Random(i)).Seconds).Order().ToList();
             return t[100];
         }
-        Assert.Equal(6, Seconds(null)); Assert.Equal(3, Seconds("ember_touch"));
+        Assert.Equal(24, Seconds(null)); Assert.Equal(14, Seconds("ember_touch"));
     }
 
     [Fact]
