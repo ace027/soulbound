@@ -272,7 +272,7 @@ public sealed class SharedWorld
 
     private bool CanBeAttacked(BotAgent target, BotAgent by) =>
         !ReferenceEquals(target, by) && target.World.Online && target.Region == by.Region && target.World.DownUntil <= _now && target.Life.Hp > 0
-        && !Pvp.IsProtected(_c.Config, target.Life, target.Soul.Lives);
+        && !Pvp.IsProtected(_c.Config, target.Life);
 
     private void MeetSomeone(BotAgent bot, double seconds, bool stalking)
     {

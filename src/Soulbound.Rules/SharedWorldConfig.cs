@@ -75,7 +75,6 @@ public sealed class EconomyAssumed
 
 public sealed class PvpAssumed
 {
-    public string FledglingAppliesTo { get; set; } = "firstLife";   // or "everyLife"
     public double MeetingsPerHourPerPlayer { get; set; }
     public double SpotChance { get; set; }
     public double DangerSenseSpotBonus { get; set; }

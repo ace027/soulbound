@@ -102,10 +102,10 @@ public class SharedWorldTests
     [Fact]
     public void FledglingsAreProtectedUntilTenLevelsFiveDaysOrTheirFirstAttack()
     {
-        var l = NewLife(); Assert.True(Pvp.IsProtected(Config, l, 0)); Assert.False(Pvp.IsProtected(Config, l, 1));
-        l.LifeLevel = 10; Assert.False(Pvp.IsProtected(Config, l, 0)); l.LifeLevel = 1;
-        l.PlayMinutes = 200; Assert.False(Pvp.IsProtected(Config, l, 0)); l.PlayMinutes = 0;
-        l.AttackedAPlayer = true; Assert.False(Pvp.IsProtected(Config, l, 0));
+        var l = NewLife(); Assert.True(Pvp.IsProtected(Config, l));
+        l.LifeLevel = 10; Assert.False(Pvp.IsProtected(Config, l)); l.LifeLevel = 1;
+        l.PlayMinutes = 200; Assert.False(Pvp.IsProtected(Config, l)); l.PlayMinutes = 0;
+        l.AttackedAPlayer = true; Assert.False(Pvp.IsProtected(Config, l));
     }
 
     [Fact]

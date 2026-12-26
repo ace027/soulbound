@@ -52,7 +52,7 @@ dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 
 Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
 
 - `--off economy,pvp,karma,vow` switches parts off for a paired test.
-- `--set fledgling=everyLife,stalk=0.05,pvp-damage=0.3,karma-tilt=3` tries another reading of a rule the spec leaves open.
+- `--set stalk=0.05,pvp-damage=0.3,karma-tilt=3` tries another reading of a rule the spec leaves open.
 
 Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy` and `spec.pvp`. Everything the spec leaves open is in `assumed.sharedWorld`: karma amounts, how fast prices move within their limits, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
 
@@ -107,15 +107,15 @@ python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new
 
 Reports: `reports/batch-run10.md` (the current code), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
-### Run 15 (Phase 2 with every approved rule; 20 seeds, 1,000 bots; medians with 90% ranges)
+### Run 16 (Phase 2 with every approved rule; 20 seeds, 1,000 bots; medians with 90% ranges)
 
-Full tables: `reports/world-run15.md`. Each rule was also tested on its own against the same seeds.
+Full tables: `reports/world-run16.md`. Each rule was also tested on its own against the same seeds.
 
-- **Griefing is still over target.** Griefers cause 31.6% [27.1 to 35.4] of deaths; the Simulation tab asks for under 15%. How eager they are (`stalkChance`) is assumed, and parties and NPC Slayers, which would help victims, are not simulated.
+- **Griefing is still over target.** Griefers cause 29.8% [25.4 to 34.2] of deaths; the Simulation tab asks for under 15%. How eager they are (`stalkChance`) is assumed, and parties and NPC Slayers, which would help victims, are not simulated.
 - **Quarter damage between players** (`world-compare-quarter-damage.md`): an even fight goes from 3 to 9 seconds, just under the 10 to 15 target. Griefer deaths fall from 43.7% to 31.7%. Lives get longer: the median life goes from 13.7 h to 21.8 h.
 - **Much weaker means 10 or more life levels** (`world-compare-much-weaker.md`): Griefers earn less coin; no clear effect on how many they kill.
 - **Mercy never cancels cruelty** (`world-compare-karma.md`): Griefers reborn as a Monster go from 25.1% to 28.0%; everyone else, no clear effect.
-- **Prices stay between half and double** (`world-compare-price-limits.md`): the price level ends at 0.65 of the start instead of 0.05. Weapons sit near the 50 coin floor because bots make more than they need.
+- **Prices stay between half and double** (`world-compare-price-limits.md`): the price level ends at 0.66 of the start instead of 0.05. Weapons sit near the 50 coin floor because bots make more than they need.
 - **Coin piles up.** Repairs, tax and NPC purchases remove about 1% of the coin made. The spec's big sinks, settlements and armies, come in Phase 3.
 - **The vow works for Peaceful players** (`world-compare-vow.md`): deaths by players fall from 0.39 to 0.19 per 100 h. For Crafters and Casuals, where a quarter take it, the group as a whole shows no clear effect.
 - **Protection in every life, not only the first** (`world-compare-fledgling.md`): victims below level 10 fall from 10.4% to 0.8% of Griefer kills, with no clear effect on Griefers' share of all deaths.

@@ -27,11 +27,10 @@ public static class Pvp
         return r.DangerTier >= a.ContestedInDuskMinTier && day >= turningDays - a.DuskDays ? Zone.Contested : Zone.Wilds;
     }
 
-    /// <summary>New Players tab: protected for 5 in-game days, or until life level 10 or the first attack on a player. ASSUMED: the 5 days are play time, and only a soul's first life is a fledgling.</summary>
-    public static bool IsProtected(GameConfig c, LifeState l, int livesBefore)
+    /// <summary>New Players tab: protected for 5 in-game days, or until life level 10 or the first attack on a player. Every life gets it again. ASSUMED: the 5 days are play time.</summary>
+    public static bool IsProtected(GameConfig c, LifeState l)
     {
         if (l.AttackedAPlayer || l.LifeLevel >= c.Spec.Pvp.FledglingEndsAtLifeLevel) return false;
-        if (c.Assumed.SharedWorld.Pvp.FledglingAppliesTo == "firstLife" && livesBefore > 0) return false;
         return l.PlayMinutes < c.Spec.Time.FledglingProtectionInGameDays * c.Spec.Time.InGameDayRealMinutes;
     }
 
