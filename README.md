@@ -98,7 +98,7 @@ Each change was measured on its own against run 8 (`reports/batch-run9-branches.
 
 - **Enlightened, add exploration.** Explorer time to Stage 2 falls from 4.1 h to 2.5 h, Peaceful from 11.4 h to 5.5 h. Human lives reaching Stage 4: 46.3% to 53.2%.
 - **Greater and Elder Slime, or absorb materials.** Peaceful Slimes reaching Stage 3: 0% to 92.8%; their time to Stage 2 falls from 18.2 h to 5.3 h. Fighters are unchanged. No Peaceful Slime reaches Stage 4, because Mimic Slime needs 20 absorbed species.
-- **Crystal Slime, a magic aspect.** Only 12% of the Slimes that aimed for it became one. Every kill feeds absorb, combat and often magic, which tend to fill the top three. Stage 3 reach falls by 5.1 points only because the next form, Quartz Slime, is locked in the simulator.
+- **Crystal Slime, a magic aspect.** Only 12% of the Slimes that aimed for it became one. Every kill feeds absorb, combat and often magic, which probably leave no room in the top three, and many reach 50 absorbed foes (Greater Slime) first. Stage 3 reach falls by 5.1 points only because the next form, Quartz Slime, is locked in the simulator.
 - **Rootnet, add social.** No clear effect on reaching Stage 2 or 3. Peaceful reach of Stage 4 falls by 12.0 points because Rootnet's Stage 4 forms are locked in the simulator.
 - **Not tested:** the "100 ore or gems" half of Crystal Slime, and a player who mostly socialises (there is no such personality; Peaceful bots persuade in about 6% of their unsteered actions). What counts as a kind and as rare is assumed (`assumed._calibrationLog`), so the Slime times depend on those assumptions.
 
