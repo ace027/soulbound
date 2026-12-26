@@ -23,6 +23,8 @@ public sealed class FightOptions
     public bool Daytime { get; init; } = true;
     /// <summary>The player plus allies. Allies split the foes' attention and add their own damage.</summary>
     public int PartySize { get; init; } = 1;
+    /// <summary>Weapon quality or damage (Numbers tab, Items). 1 is a Standard weapon.</summary>
+    public double WeaponMultiplier { get; init; } = 1;
 }
 
 public sealed class FightResult
@@ -108,7 +110,7 @@ public static class Combat
         double PlayerDamage(Foe target, double power, bool physical)
         {
             var mit = Formulas.Mitigation(spec.Combat, target.Armor, target.Lf);
-            var d = Formulas.Damage(spec.Combat, power, st.AttackScalar, mit) * Variance(rng, ac.DamageVariance);
+            var d = Formulas.Damage(spec.Combat, power, st.AttackScalar, mit) * o.WeaponMultiplier * Variance(rng, ac.DamageVariance);
             if (st.Spirit && physical) d *= band!.PhysicalDealt;
             if (target.Def.Terror && !fearRes) d *= ac.FearDamageMultiplier;
             return d;

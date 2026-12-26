@@ -1,0 +1,361 @@
+using Soulbound.Rules;
+
+namespace Soulbound.Sim;
+
+/// <summary>Which Phase 2 systems are running. Turning one off gives the "before" side of a paired test.</summary>
+public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true)
+{
+    public static readonly string[] Names = ["economy", "pvp", "karma", "vow"];
+    public static WorldSwitches Without(IEnumerable<string> off)
+    {
+        var set = off.ToHashSet();
+        if (set.FirstOrDefault(n => !Names.Contains(n)) is { } bad) throw new ArgumentException($"unknown system '{bad}'");
+        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"));
+    }
+}
+
+/// <summary>What the shared world keeps for one bot.</summary>
+public sealed class WorldState
+{
+    /// <summary>A second random stream, so that switching a world system on never changes what the bot's own stream rolls.</summary>
+    public Random Rng { get; set; } = new(0);
+    public Wallet Wallet { get; set; } = new();
+    public bool Online { get; set; }
+    public string? ListedIn { get; set; }
+    public double DownUntil { get; set; } = -1;
+    public bool Stalking { get; set; }
+    public bool VowTaken { get; set; }
+    public double[] CoinEarnedByStage { get; } = new double[8];
+    public double[] PlayMinutesByStage { get; } = new double[8];
+    public List<WorldLife> Lives { get; } = [];
+}
+
+/// <summary>One finished life, in the same order as the bot's life records.</summary>
+public sealed record WorldLife(int BotId, string Personality, string RaceId, int Stage, double PlayHours, bool Vow, bool Oathbreaker, int PlayerKills, double CoinAtEnd, double NetKarma, bool First);
+
+/// <summary>One attack by a player on a player, and how it ended.</summary>
+public sealed record AttackRecord(double Day, string Attacker, string Victim, string AttackerRace, string VictimRace, int AttackerStage, int VictimStage, int AttackerLevel, int VictimLevel, double PowerRatio,
+    bool VictimVow, bool VictimFirstLife, bool MuchWeaker, bool Bountied, string Zone, string Outcome, double Seconds);
+
+/// <summary>One turning that every bot shares. Steps run in clock order, one at a time, so a seed always replays the same world.</summary>
+public sealed class SharedWorld
+{
+    private readonly ContentSet _c;
+    private readonly int _days;
+    private readonly Simulator _sim;
+    private readonly Dictionary<string, List<BotAgent>> _here;
+    private double _now;
+
+    public WorldSwitches On { get; }
+    public Market Market { get; }
+    public List<AttackRecord> Attacks { get; } = [];
+    public int Spotted { get; private set; }
+    public int MeetingsRefused { get; private set; }
+    public int BountiesPaid { get; private set; }
+    public double Looted { get; private set; }
+    /// <summary>Coin held by all living characters at the end of each day.</summary>
+    public List<double> CoinHeld { get; } = [];
+    public List<double> OnlineSamples { get; } = [];
+
+    private EconomyAssumed Eco => _c.Config.Assumed.SharedWorld.Economy;
+    private PvpAssumed P => _c.Config.Assumed.SharedWorld.Pvp;
+
+    public SharedWorld(ContentSet c, int days, WorldSwitches? on = null)
+    {
+        _c = c; _days = days; On = on ?? new WorldSwitches();
+        Market = new Market(c.Config);
+        _here = c.Regions.Keys.ToDictionary(r => r, _ => new List<BotAgent>());
+        _sim = new Simulator(c, days, this);
+    }
+
+    // ------------------------------------------------------------- the clock
+
+    public void Run(List<BotAgent> bots, int seed)
+    {
+        var queue = new PriorityQueue<(BotAgent Bot, int Day), (double Time, int Id)>();
+        foreach (var bot in bots)
+        {
+            bot.World.Rng = new Random(unchecked(seed * 15485863 + bot.Id * 32452843 + 101));
+            _sim.StartLife(bot);
+            _sim.StartDay(bot, 0);
+            queue.Enqueue((bot, 0), (bot.Clock, bot.Id));
+        }
+        var nextDay = 1440.0;
+        while (queue.TryDequeue(out var item, out var key))
+        {
+            var (bot, day) = item;
+            _now = Math.Max(_now, key.Time);
+            while (_now >= nextDay) { EndOfDay(bots); nextDay += 1440; }
+            if (bot.BudgetMinutes <= 0)
+            {
+                Leave(bot);
+                if (++day >= _days) continue;
+                _sim.StartDay(bot, day);
+                queue.Enqueue((bot, day), (bot.Clock, bot.Id));
+                continue;
+            }
+            if (bot.Clock > key.Time + 1e-9) { queue.Enqueue((bot, day), (bot.Clock, bot.Id)); continue; }   // an attack cost this bot time while it waited its turn
+            Arrive(bot);
+            var life = bot.Life; var stage = life.Stage;
+            var seconds = _sim.PlayStep(bot);
+            bot.World.PlayMinutesByStage[stage] += seconds / 60;
+            if (ReferenceEquals(life, bot.Life)) AfterStep(bot, stage, seconds);
+            Arrive(bot);   // it may have moved
+            queue.Enqueue((bot, day), (bot.Clock, bot.Id));
+        }
+        while (CoinHeld.Count < _days) EndOfDay(bots);
+        foreach (var bot in bots) _sim.Close(bot);
+    }
+
+    private void EndOfDay(List<BotAgent> bots)
+    {
+        if (On.Economy) Market.DailyStep();
+        CoinHeld.Add(bots.Sum(b => b.World.Wallet.Coin));
+    }
+
+    private void Arrive(BotAgent bot)
+    {
+        bot.World.Online = true;
+        if (bot.World.ListedIn == bot.Region) return;
+        if (bot.World.ListedIn is { } old) _here[old].Remove(bot);
+        _here[bot.Region].Add(bot); bot.World.ListedIn = bot.Region;
+    }
+
+    private void Leave(BotAgent bot)
+    {
+        bot.World.Online = false;
+        if (bot.World.ListedIn is { } old) _here[old].Remove(bot);
+        bot.World.ListedIn = null;
+    }
+
+    private void AfterStep(BotAgent bot, int stage, double seconds)
+    {
+        var w = bot.World;
+        if (On.Economy)
+        {
+            w.Wallet.PlayMinutesSinceQuest += seconds / 60;
+            if (bot.LastAction == "hunt") w.Wallet.WeaponCondition = Math.Max(0, w.Wallet.WeaponCondition - seconds / 3600 / Eco.WeaponLifeHuntHours);
+            if (_c.Regions[bot.Region].HasTown) VisitMarket(bot);
+        }
+        var stalking = w.Stalking; w.Stalking = false;
+        if (On.Pvp) MeetSomeone(bot, seconds, stalking);
+    }
+
+    // ------------------------------------------------------------- births and ends
+
+    public void OnBirth(BotAgent bot)
+    {
+        var w = bot.World; var cfg = _c.Config.Assumed.SharedWorld;
+        w.Wallet = new Wallet();   // everything carried stays behind
+        var roll = w.Rng.NextDouble();
+        w.VowTaken = On.Vow && roll < cfg.Vow.TakeChance.GetValueOrDefault(bot.Personality);
+        bot.Life.VowKeeper = w.VowTaken;
+    }
+
+    public void OnLifeEnd(BotAgent bot, bool turningEnded)
+    {
+        var l = bot.Life; var w = bot.World;
+        if (!turningEnded && w.Wallet.Coin > 0) Market.Burn(w.Wallet, w.Wallet.Coin, "lost at death");
+        w.Lives.Add(new WorldLife(bot.Id, bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.VowTaken, l.Oathbreaker, l.PlayerKills, w.Wallet.Coin,
+            Pvp.NetKarma(_c.Config.Assumed.SharedWorld.Karma, bot.Soul.Mercy, bot.Soul.Cruelty), bot.Soul.Lives <= 1));
+    }
+
+    // ------------------------------------------------------------- economy
+
+    private void Earn(BotAgent bot, double coin, string source)
+    {
+        Market.Mint(bot.World.Wallet, coin, source);
+        bot.World.CoinEarnedByStage[bot.Life.Stage] += coin;
+    }
+
+    public void OnKills(BotAgent bot, List<Foe> killed, int party)
+    {
+        if (!On.Economy) return;
+        var w = bot.World;
+        foreach (var foe in killed)
+        {
+            Earn(bot, Economy.CreatureCoin(_c.Config.Spec.Economy, foe.Def.Tier, party), "creature drops");
+            if (w.Rng.NextDouble() < Eco.MaterialDropChance) w.Wallet[Good.Material]++;
+            if (foe.Def.Tier is "lesser" or "common" && w.Rng.NextDouble() < Eco.ShardDropChance) w.Wallet[Good.Shard]++;
+        }
+    }
+
+    public void OnGather(BotAgent bot)
+    {
+        if (!On.Economy) return;
+        bot.World.Wallet[Good.Material]++;
+        if (bot.World.Rng.NextDouble() < Eco.GatherShardChance) bot.World.Wallet[Good.Shard]++;
+    }
+
+    /// <summary>One crafting action works one material; enough of them finish a Standard weapon. False when there is no material to work.</summary>
+    public bool TakeCraftInputs(BotAgent bot)
+    {
+        if (!On.Economy) return true;
+        var w = bot.World.Wallet;
+        if (w[Good.Material] < 1) return false;
+        w[Good.Material]--;
+        if (++w.WeaponSteps >= Eco.WeaponSteps) { w.WeaponSteps = 0; w[Good.Weapon]++; }
+        return true;
+    }
+
+    public bool TakeBrewInputs(BotAgent bot)
+    {
+        if (!On.Economy) return true;
+        var w = bot.World.Wallet;
+        if (w[Good.Material] < 1 || w[Good.Shard] < 1) return false;
+        w[Good.Material]--; w[Good.Shard]--; w[Good.Potion] += Eco.PotionsPerBrew;
+        return true;
+    }
+
+    public double WeaponMultiplier(BotAgent bot) => On.Economy && bot.World.Wallet.WeaponCondition <= 0 ? Eco.BrokenWeaponMultiplier : 1;
+
+    public void DrinkPotion(BotAgent bot, Stats st)
+    {
+        var l = bot.Life; var w = bot.World.Wallet;
+        if (!On.Economy || w[Good.Potion] < 1 || l.Hp >= Eco.DrinkPotionBelowHp * st.MaxHp) return;
+        w[Good.Potion]--; l.Hp = Math.Min(st.MaxHp, l.Hp + Eco.PotionHealFraction * st.MaxHp);
+    }
+
+    /// <summary>In a town: hand in a quest, look after the weapon, restock, and sell what is left over. ASSUMED to take no play time.</summary>
+    private void VisitMarket(BotAgent bot)
+    {
+        var w = bot.World; var purse = w.Wallet; var spec = _c.Config.Spec.Economy;
+        if (purse.PlayMinutesSinceQuest >= Eco.QuestPlayMinutes)
+        {
+            purse.PlayMinutesSinceQuest = 0;
+            Earn(bot, Economy.QuestCoin(spec, bot.Life.Stage), "quests");
+        }
+        var weaponPrice = Market.Price[(int)Good.Weapon];
+        if (purse.WeaponCondition <= 0)
+        {
+            if (purse[Good.Weapon] > 0 || Market.Buy(purse, Good.Weapon, bot)) { purse[Good.Weapon]--; purse.WeaponCondition = 1; }
+        }
+        else if (purse.WeaponCondition < Eco.RepairBelowCondition)
+        {
+            var cost = Economy.RepairCost(spec, weaponPrice, purse.WeaponCondition);
+            if (purse.Coin >= cost) { Market.Burn(purse, cost, "repairs"); purse.WeaponCondition = 1; }
+        }
+        var crafts = bot.P.CraftWeight + bot.P.BrewWeight >= 0.1;
+        var potionStock = bot.Life.VowKeeper ? _c.Config.Assumed.SharedWorld.Vow.EscapeStock : Eco.PotionStock;
+        while (purse[Good.Potion] < potionStock && Market.Buy(purse, Good.Potion, bot)) { }
+        if (crafts)
+        {
+            while (purse[Good.Material] < Eco.CrafterMaterialStock && Market.Buy(purse, Good.Material, bot)) { }
+            while (purse[Good.Shard] < Eco.CrafterShardStock && Market.Buy(purse, Good.Shard, bot)) { }
+        }
+        SellExtra(bot, Good.Weapon, 0); SellExtra(bot, Good.Potion, potionStock);
+        SellExtra(bot, Good.Material, crafts ? Eco.CrafterMaterialStock : 0); SellExtra(bot, Good.Shard, crafts ? Eco.CrafterShardStock : 0);
+    }
+
+    private void SellExtra(BotAgent bot, Good g, int keep)
+    {
+        var purse = bot.World.Wallet; var extra = purse[g] - keep;
+        if (extra <= 0) return;
+        var before = purse.Coin; var life = bot.Life;
+        Market.Sell(purse, g, extra, bot, coin =>
+        {
+            if (!ReferenceEquals(life, bot.Life)) { Market.NoteRemoved(coin, "unclaimed sales"); return; }   // the seller died first
+            purse.Coin += coin; bot.World.CoinEarnedByStage[life.Stage] += coin;
+        });
+        bot.World.CoinEarnedByStage[life.Stage] += purse.Coin - before;
+    }
+
+    // ------------------------------------------------------------- players meeting players
+
+    public bool WantsToStalk(BotAgent bot) => On.Pvp && bot.Personality == "griefer" && bot.World.Rng.NextDouble() < P.StalkChance;
+
+    public bool CanStalk(BotAgent bot) => !_c.Regions[bot.Region].Sanctuary && _here[bot.Region].Any(o => CanBeAttacked(o, bot));
+
+    private bool CanBeAttacked(BotAgent target, BotAgent by) =>
+        !ReferenceEquals(target, by) && target.World.Online && target.Region == by.Region && target.World.DownUntil <= _now && target.Life.Hp > 0
+        && !Pvp.IsProtected(_c.Config, target.Life, target.Soul.Lives);
+
+    private void MeetSomeone(BotAgent bot, double seconds, bool stalking)
+    {
+        var region = _c.Regions[bot.Region]; var rng = bot.World.Rng;
+        if (region.Sanctuary || bot.Life.Hp <= 0 || bot.World.DownUntil > _now) return;
+        var others = _here[bot.Region].Where(o => CanBeAttacked(o, bot)).ToList();
+        if (others.Count == 0) return;
+        var chance = stalking ? 1 : 1 - Math.Exp(-P.MeetingsPerHourPerPlayer * others.Count * seconds / 3600);
+        if (rng.NextDouble() >= chance) return;
+        var target = others[rng.Next(others.Count)];
+        var bountied = Pvp.BountyTier(_c.Config, target.Life.PlayerKills) > 0;
+        if (!WantsToAttack(bot, target, bountied)) { MeetingsRefused++; return; }
+        // The weaker player's first tool is seeing trouble coming.
+        var spot = P.SpotChance + (LifeEngine.IsActive(target.Life, "danger_sense") ? P.DangerSenseSpotBonus : 0);
+        if (Pvp.Power(target.Life) < Pvp.Power(bot.Life) && rng.NextDouble() < spot) { Spotted++; return; }
+        Attack(bot, target, bountied, region);
+    }
+
+    private bool WantsToAttack(BotAgent bot, BotAgent target, bool bountied)
+    {
+        if (bot.Life.VowKeeper) return false;
+        var ratio = Pvp.Power(target.Life) / Pvp.Power(bot.Life);
+        if (bot.Personality == "griefer") return ratio <= 1 && Pvp.PredictHpLeft(_c, bot.Life, target.Life) >= P.AttackMinPredictedHp;   // ignores karma
+        if (bot.Personality != "fighter") return false;
+        if (bountied && !target.Life.VowKeeper) return Pvp.PredictHpLeft(_c, bot.Life, target.Life) >= P.AttackMinPredictedHp;
+        return !target.Life.VowKeeper && Math.Abs(ratio - 1) <= P.ChallengePowerBand && bot.World.Rng.NextDouble() < P.ChallengeChance;
+    }
+
+    private void Attack(BotAgent a, BotAgent v, bool bountied, RegionDef region)
+    {
+        var rng = a.World.Rng; var al = a.Life; var vl = v.Life;
+        var zone = Pvp.ZoneOf(_c.Config, region, _now / 1440, _days);
+        var weaker = Pvp.IsMuchWeaker(_c.Config, al, vl); var ratio = Pvp.Power(vl) / Pvp.Power(al);
+        var tool = On.Economy && v.World.Wallet[Good.Potion] > 0 && ratio < 1;
+        if (tool) v.World.Wallet[Good.Potion]--;   // smoke bombs and charms are priced and carried as basic potions (ASSUMED)
+        var vow = vl.VowKeeper; var firstLife = v.Soul.Lives == 0;
+        var fight = Pvp.Fight(_c,
+            new DuelSide { Life = al, WeaponMultiplier = WeaponMultiplier(a), FleeBelowHp = P.AttackerFleeBelowHp },
+            new DuelSide { Life = vl, WeaponMultiplier = WeaponMultiplier(v), FleeBelowHp = vow || ratio < 1 - P.ChallengePowerBand ? 1 : v.P.FleeBelowHp, EscapeTool = tool, WillNotHarm = vow }, rng);
+        AttackRecord Log(string outcome) => new(_now / 1440, a.Personality, v.Personality, al.Race.Id, vl.Race.Id, al.Stage, vl.Stage, al.LifeLevel, vl.LifeLevel, ratio, vow, firstLife, weaker, bountied, zone.ToString(), outcome, fight.Seconds);
+        var row = Log("attacker backed off");
+
+        if (fight.DefenderDied)
+        {
+            var purse = v.World.Wallet;
+            var lootCoin = purse.Coin; var loot = Pvp.LootFraction(_c.Config, zone, weaker, bountied);
+            var goods = purse.Goods.ToArray();
+            if (Down(v, a, al))
+            {
+                row = Log("killed");
+                al.PlayerKills += bountied ? 0 : 1;
+                if (On.Karma) a.Soul.Cruelty += Pvp.CrueltyFor(_c.Config, weaker, vow, bountied, zone);
+                if (Pvp.EarnsRewards(weaker, vow, bountied))
+                {
+                    var spec = _c.Config.Spec.Affinity;
+                    var risk = Formulas.Risk(spec.Risk, al.Hp / LifeEngine.Derive(al).MaxHp, 0, Math.Max(0, vl.LifeLevel - al.LifeLevel));
+                    var ev = LifeEngine.AddEvent(al, ["combat", fight.AttackerUsedMagic ? "magic" : "melee"], spec.Base["kill"], risk, Formulas.Context("defeat", $"player:{vl.Race.Id}", region.Id), spec.Outcome.Success, vl.Stage);
+                    LifeEngine.GainXp(al, ev.Xp);
+                }
+                if (On.Economy)
+                {
+                    if (loot > 0)
+                    {
+                        a.World.Wallet.Coin += lootCoin * loot; a.World.CoinEarnedByStage[al.Stage] += lootCoin * loot; Looted += lootCoin * loot;
+                        Market.NoteRemoved(-lootCoin * loot, "lost at death");   // taken, not lost
+                        for (var i = 0; i < goods.Length; i++) a.World.Wallet.Goods[i] += (int)(goods[i] * loot);
+                    }
+                    if (bountied && !vow) { Earn(a, Economy.QuestCoin(_c.Config.Spec.Economy, Pvp.BountyTier(_c.Config, vl.PlayerKills)), "player bounties"); BountiesPaid++; }
+                }
+            }
+            else row = Log("downed, revived");
+        }
+        else if (fight.DefenderFled) row = Log(fight.Seconds == 0 ? "escaped with a tool" : "escaped");
+        else if (fight.AttackerDied) row = Log(Down(a, v, vl) ? "attacker killed" : "attacker downed, revived");
+        else if (fight.AttackerFled) row = Log("attacker fled");
+        Attacks.Add(row);
+        if (ReferenceEquals(a.Life, al) && al.Hp > 0) _sim.Spend(a, al, fight.Seconds);
+
+    }
+
+    /// <summary>A player fell to another player. True when the life ended; false when an ally got there in time.</summary>
+    private bool Down(BotAgent victim, BotAgent killer, LifeState killerLife)
+    {
+        var life = victim.Life;
+        var seconds = _sim.Fall(victim, $"player:{killer.Personality}", killerLife);
+        _sim.Spend(victim, life, seconds);
+        victim.World.DownUntil = _now + seconds / 60;
+        return !ReferenceEquals(life, victim.Life);
+    }
+}
