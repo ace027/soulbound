@@ -83,6 +83,8 @@ public sealed class PvpAssumed
     /// <summary>1 follows the Numbers tab. Lower is a what-if for player fights that end sooner than its 10 to 15 seconds.</summary>
     public double DamageMultiplier { get; set; } = 1;
     public double AttackerFleeBelowHp { get; set; }
+    /// <summary>Which kills count toward a bounty: "anyKill", or "cruelKill" for vow-keepers and much weaker players only.</summary>
+    public string BountyRule { get; set; } = "anyKill";
     public int KillsForBounty { get; set; }
     public int KillsPerBountyTier { get; set; }
     public double DuskDays { get; set; }

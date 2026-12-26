@@ -52,6 +52,8 @@ public sealed class LifeState
     public bool Oathbreaker { get; set; }
     public bool AttackedAPlayer { get; set; }
     public int PlayerKills { get; set; }
+    /// <summary>The kills that count toward a bounty.</summary>
+    public int BountyKills { get; set; }
 
     /// <summary>All XP this life has earned, whatever it was spent on (a diagnostic; levels spend it).</summary>
     public double XpEarned { get; set; }

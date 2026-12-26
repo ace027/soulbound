@@ -4,7 +4,7 @@ using Soulbound.Rules;
 using Soulbound.Sim;
 
 // usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out] [--first-race slime] [--personality social]
-//        [--phase 2 [--off economy,pvp,karma,vow] [--set price-rule=banded,fledgling=everyLife,stalk=0.4,pvp-damage=0.3]]
+//        [--phase 2 [--off economy,pvp,karma,vow] [--set price-rule=banded,fledgling=everyLife,stalk=0.4,pvp-damage=0.3,bounty=cruelKill]]
 var opts = ParseArgs(args);
 var seed = int.Parse(opts.GetValueOrDefault("seed", "42"));
 var botCount = int.Parse(opts.GetValueOrDefault("bots", "100"));
@@ -86,6 +86,7 @@ static void ApplySettings(SharedWorldAssumed a, string? text)
         {
             case "price-rule" when value is "drift" or "banded": a.Economy.PriceRule = value; break;
             case "fledgling" when value is "firstLife" or "everyLife": a.Pvp.FledglingAppliesTo = value; break;
+            case "bounty" when value is "anyKill" or "cruelKill": a.Pvp.BountyRule = value; break;
             case "stalk": a.Pvp.StalkChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "pvp-damage": a.Pvp.DamageMultiplier = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             default: throw new ArgumentException($"unknown setting '{part}'");

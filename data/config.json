@@ -1028,6 +1028,7 @@
         "stalkSeconds": 300,
         "damageMultiplier": 1,
         "attackerFleeBelowHp": 0.25,
+        "bountyRule": "anyKill",
         "killsForBounty": 3,
         "killsPerBountyTier": 3,
         "duskDays": 5,

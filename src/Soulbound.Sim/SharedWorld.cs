@@ -279,7 +279,7 @@ public sealed class SharedWorld
         var chance = stalking ? 1 : 1 - Math.Exp(-P.MeetingsPerHourPerPlayer * others.Count * seconds / 3600);
         if (rng.NextDouble() >= chance) return;
         var target = others[rng.Next(others.Count)];
-        var bountied = Pvp.BountyTier(_c.Config, target.Life.PlayerKills) > 0;
+        var bountied = Pvp.BountyTier(_c.Config, target.Life.BountyKills) > 0;
         if (!WantsToAttack(bot, target, bountied)) { MeetingsRefused++; return; }
         // The weaker player's first tool is seeing trouble coming.
         var spot = P.SpotChance + (LifeEngine.IsActive(target.Life, "danger_sense") ? P.DangerSenseSpotBonus : 0);
@@ -320,7 +320,9 @@ public sealed class SharedWorld
             {
                 row = Log("killed");
                 al.PlayerKills += bountied ? 0 : 1;
-                if (On.Karma) a.Soul.Cruelty += Pvp.CrueltyFor(_c.Config, weaker, vow, bountied, zone);
+                var cruelty = Pvp.CrueltyFor(_c.Config, weaker, vow, bountied, zone);
+                al.BountyKills += P.BountyRule == "cruelKill" ? (cruelty > 0 ? 1 : 0) : (bountied ? 0 : 1);
+                if (On.Karma) a.Soul.Cruelty += cruelty;
                 if (Pvp.EarnsRewards(weaker, vow, bountied))
                 {
                     var spec = _c.Config.Spec.Affinity;
@@ -336,7 +338,7 @@ public sealed class SharedWorld
                         Market.NoteRemoved(-lootCoin * loot, "lost at death");   // taken, not lost
                         for (var i = 0; i < goods.Length; i++) a.World.Wallet.Goods[i] += (int)(goods[i] * loot);
                     }
-                    if (bountied && !vow) { Earn(a, Economy.QuestCoin(_c.Config.Spec.Economy, Pvp.BountyTier(_c.Config, vl.PlayerKills)), "player bounties"); BountiesPaid++; }
+                    if (bountied && !vow) { Earn(a, Economy.QuestCoin(_c.Config.Spec.Economy, Pvp.BountyTier(_c.Config, vl.BountyKills)), "player bounties"); BountiesPaid++; }
                 }
             }
             else row = Log("downed, revived");
