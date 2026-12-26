@@ -38,7 +38,7 @@ public static class Pvp
     /// <summary>Multiplayer tab: a much weaker player is 10 or more life levels below the killer.</summary>
     public static bool IsMuchWeaker(GameConfig c, LifeState killer, LifeState victim) => killer.LifeLevel - victim.LifeLevel >= c.Spec.Pvp.MuchWeakerLifeLevels;
 
-    /// <summary>Cruelty added to the killer's soul. Killing a bountied player costs nothing (ASSUMED).</summary>
+    /// <summary>Cruelty added to the killer's soul. Killing a bountied player is never cruel, unless they keep the vow (Multiplayer tab).</summary>
     public static double CrueltyFor(GameConfig c, bool muchWeaker, bool vowKeeper, bool victimHasBounty, Zone zone)
     {
         var k = c.Assumed.SharedWorld.Karma;
@@ -46,7 +46,7 @@ public static class Pvp
         return muchWeaker && !victimHasBounty ? k.MuchWeakerKill : 0;
     }
 
-    /// <summary>Will, affinity and bounty rewards: none for a much weaker victim or a vow-keeper. A bountied victim always pays (ASSUMED).</summary>
+    /// <summary>Will, affinity and bounty rewards: none for a much weaker victim or a vow-keeper. A bountied victim always pays (Multiplayer tab).</summary>
     public static bool EarnsRewards(bool muchWeaker, bool vowKeeper, bool victimHasBounty) => !vowKeeper && (victimHasBounty || !muchWeaker);
 
     /// <summary>Share of the victim's goods the killer may take. A vow-keeper's gear follows the normal zone rules; a much weaker victim yields nothing.</summary>
