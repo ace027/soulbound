@@ -345,7 +345,7 @@ public sealed class PersonalityConfig
     public bool NeverHunts { get; set; }
     /// <summary>Chance per step that the bot does something its current goal needs instead of its usual mix.</summary>
     public double SteeringStrength { get; set; }
-    /// <summary>Counterfactual knob, 0 in the shipped config: chance that a steered step is spent moving on to somewhere with fresh contexts instead.</summary>
+    /// <summary>ASSUMED, used by Peaceful bots: chance that a steered step is spent moving on to somewhere with fresh contexts instead.</summary>
     public double RoamWhenSteered { get; set; }
     /// <summary>ASSUMED risk appetite: chance per hunt of taking a foe above the bot's level (and, for peaceful work, a harder region or recipe).</summary>
     public double RiskAppetite { get; set; }
@@ -360,8 +360,6 @@ public sealed class PersonalityConfig
 /// <summary>Rules under test, all off in the shipped config. None is part of the design; each exists so a batch can measure it before the designer decides.</summary>
 public sealed class TrialsAssumed
 {
-    /// <summary>World tab, "Passing into the Drift": a bot ends its life at a shrine once it has played this many hours since its last evolution. 0 = bots never pass.</summary>
-    public double PassAfterIdleHours { get; set; }
     /// <summary>Persuading, sparing and meditating also take the tier of what is worked on and the +0.5 risk per region tier above your stage.</summary>
     public bool WorkTierCoversWords { get; set; }
     /// <summary>Share of environmental hazards that bring a character down whatever their HP.</summary>
@@ -379,6 +377,8 @@ public sealed class BotsAssumed
     public double StretchMinHpFraction { get; set; } = 0.1;
     /// <summary>ASSUMED: a bot picks a harder-tier neighbour when travelling with chance riskAppetite x this.</summary>
     public double TravelHarderFactor { get; set; } = 0.5;
+    /// <summary>World tab, "Passing into the Drift": a bot ends its life at a shrine once it has played this many hours since its last evolution. ASSUMED range [least, most], drawn for each life; [0, 0] = bots never pass.</summary>
+    public double[] PassAfterIdleHours { get; set; } = [0, 0];
     public int MinLivesPerRace { get; set; } = 30;
     public double BranchFloor { get; set; } = 0.05;
     /// <summary>Which affinity tags each bot action emits (hunting also emits the creature's own tags).</summary>

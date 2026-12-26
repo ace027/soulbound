@@ -20,14 +20,14 @@ public class TrialTests
     public void ShippedConfigHasEveryTrialOff()
     {
         var t = TestData.Config.Assumed.Trials;
-        Assert.Equal(0, t.PassAfterIdleHours); Assert.False(t.WorkTierCoversWords); Assert.Equal(0, t.LethalHazardShare);
+        Assert.False(t.WorkTierCoversWords); Assert.Equal(0, t.LethalHazardShare);
         Assert.True(TestData.Spec.Affinity.PeacefulTierByWork);
     }
 
     [Fact]
     public void PassingEndsALifeOnceTheIdleHoursAreUpAndIsNotADeath()
     {
-        var lives = Play("peaceful", 20, c => c.Assumed.Trials.PassAfterIdleHours = 5);
+        var lives = Play("peaceful", 20, c => c.Assumed.Bots.PassAfterIdleHours = [5, 5]);
         var passed = lives.Where(l => l.End == LifeRecord.Passed).ToList();
         Assert.NotEmpty(passed);
         Assert.All(passed, l =>
@@ -38,7 +38,7 @@ public class TrialTests
     }
 
     [Fact]
-    public void WithoutTheTrialNobodyPasses() => Assert.DoesNotContain(Play("peaceful", 20, _ => { }), l => l.End == LifeRecord.Passed);
+    public void WithoutTheShrineEndingNobodyPasses() => Assert.DoesNotContain(Play("peaceful", 20, c => c.Assumed.Bots.PassAfterIdleHours = [0, 0]), l => l.End == LifeRecord.Passed);
 
     [Fact]
     public void LethalHazardsCanEndAPeacefulLife() => Assert.Contains(Play("peaceful", 40, c => c.Assumed.Trials.LethalHazardShare = 1), l => l.Died && l.End == "died to hazard");

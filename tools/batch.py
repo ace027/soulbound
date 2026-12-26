@@ -16,6 +16,9 @@ PERSONALITIES = ['fighter', 'explorer', 'crafter', 'peaceful', 'casual']
 RACES = ['human', 'slime', 'mycelium']
 CUTOFFS = [5, 10, 20, 40]
 MIN_LIVES = 100
+PASSED = 'passed into the Drift'   # the player ended the life at a shrine: not a death
+
+def has_died(l): return not l['TurningEnded'] and l['End'] != PASSED
 
 def parse_seeds(s):
     out = []
@@ -68,7 +71,7 @@ def seed_metrics(rep):
         put(f'{p}: median h to Stage 2', med(r), len(r))
         if p != 'fighter': put(f'{p}: Stage 2 median vs Fighter', (med(r) / fm) if (r and fm) else None, min(len(r), len(fight)))
         for h in CUTOFFS: put(f'{p}: Stage 2 by {h} h', sh(ls, 2, h) if ls else None, len(ls))
-        died = [l for l in ls if not l['TurningEnded']]
+        died = [l for l in ls if has_died(l)]
         put(f'{p}: share of lives that died', len(died) / len(ls) if ls else None, len(ls))
         put(f'{p}: median life h', med([l['PlayHours'] for l in ls]), len(ls))
         put(f'{p}: median life h (died)', med([l['PlayHours'] for l in died]), len(died))
@@ -83,11 +86,12 @@ def seed_metrics(rep):
     for rc in RACES:
         ls = [l for l in L if l['RaceId'] == rc]
         put(f'{rc}: progression vs race average', (speeds[rc] / avg - 1) if rc in speeds and avg else None, len(ls))
-    ph = [l['PlayHours'] for l in L]; died = [l for l in L if not l['TurningEnded']]
+    ph = [l['PlayHours'] for l in L]; died = [l for l in L if has_died(l)]
     put('life: median h, all lives', med(ph), len(L))
     put('life: median h, lives that died', med([l['PlayHours'] for l in died]), len(died))
     put('life: share between 6 and 25 h', sum(1 for x in ph if 6 <= x <= 25) / n, len(L))
     put('life: share that died', len(died) / n, len(L))
+    put('life: share that passed at a shrine', sum(1 for l in L if l['End'] == PASSED) / n, len(L))
     put('deaths: share of lives, combat', sum(1 for l in died if l['End'] != 'died to hazard') / n, len(L))
     put('deaths: share of lives, hazard', sum(1 for l in died if l['End'] == 'died to hazard') / n, len(L))
     put('where lives end: share in Stages 3 to 5', sum(1 for l in L if 3 <= l['MaxStage'] <= 5) / n, len(L))

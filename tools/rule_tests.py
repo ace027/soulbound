@@ -9,7 +9,7 @@ A variant is the shipped data folder with a few config values changed; nothing i
 as tools/batch.py: median across seeds with the 90% range, paired by seed, "no clear effect" when the range of the
 difference touches zero, "too few lives" under 100 lives."""
 import argparse, json, os, shutil, types
-from batch import run, load, spread, med, PERSONALITIES
+from batch import run, load, spread, med, has_died, PASSED, PERSONALITIES
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
 
@@ -17,6 +17,7 @@ def no_top_three(c): c['spec']['affinity']['branchTopN'] = 1
 def no_peaceful_tier(c): c['spec']['affinity']['peacefulTierByWork'] = False; c['spec']['affinity']['risk']['perTierRegionAboveStage'] = 0
 def no_risk_appetite(c):
     for p in c['assumed']['bots']['personalities'].values(): p['riskAppetite'] = 0; p['retreatMistakeChance'] = 0
+def pass_after(hours): return lambda c: c['assumed']['bots'].update(passAfterIdleHours=[hours, hours])
 def trial(**values): return lambda c: c['assumed']['trials'].update(values)
 def foe_damage(factor):
     def change(c):
@@ -31,15 +32,17 @@ VARIANTS = {
     'no-peaceful-tier': ("peaceful work counts at the region's tier, with no extra risk for harder regions", [no_peaceful_tier]),
     'no-risk-appetite': ('bots never pick a fight or work above their level and never miss a retreat', [no_risk_appetite]),
     'none-of-the-three': ('all three run 8 rules off', [no_top_three, no_peaceful_tier, no_risk_appetite]),
-    # trials for life length
-    'pass-after-5h': ('bots pass into the Drift at a shrine 5 h after their last evolution', [trial(passAfterIdleHours=5)]),
-    'pass-after-10h': ('bots pass into the Drift at a shrine 10 h after their last evolution', [trial(passAfterIdleHours=10)]),
-    'pass-after-20h': ('bots pass into the Drift at a shrine 20 h after their last evolution', [trial(passAfterIdleHours=20)]),
+    # life length
+    'no-shrine-ending': ('bots never end a life at a shrine, as before run 11', [pass_after(0)]),
+    'pass-after-5h': ('bots pass into the Drift at a shrine 5 h after their last evolution', [pass_after(5)]),
+    'pass-after-10h': ('bots pass into the Drift at a shrine 10 h after their last evolution', [pass_after(10)]),
+    'pass-after-20h': ('bots pass into the Drift at a shrine 20 h after their last evolution', [pass_after(20)]),
     'lethal-hazards': ('every environmental hazard brings the character down', [trial(lethalHazardShare=1)]),
     'lethal-hazards-quarter': ('one environmental hazard in four brings the character down', [trial(lethalHazardShare=0.25)]),
     'foes-hit-25-harder': ('every creature deals 25% more damage', [foe_damage(1.25)]),
     # trials for the peaceful pace
     'work-tier-covers-words': ('persuading, sparing and meditating also take the work tier and the harder-region bonus', [trial(workTierCoversWords=True)]),
+    'peaceful-stays': ('Peaceful bots do not go out of their way to change region, as before run 11', [peaceful_moves_on(0)]),
     'peaceful-moves-on': ('Peaceful bots spend 1 steered step in 5 moving to another region', [peaceful_moves_on(0.2)]),
 }
 
@@ -51,8 +54,6 @@ def make_data(name, out):
     with open(path, 'w') as fh: json.dump(config, fh, indent=2)
     return d
 
-PASSED = 'passed into the Drift'
-
 def seed_metrics(rep):
     """{metric: (value, lives behind it)} for one seed."""
     lives = rep['lives']; m = {}
@@ -61,7 +62,7 @@ def seed_metrics(rep):
     def length(who, ls):
         put(f'{who}: median life h', med([l['PlayHours'] for l in ls]), len(ls))
         share(f'{who}: share of lives between 6 and 25 h', ls, lambda l: 6 <= l['PlayHours'] <= 25)
-        share(f'{who}: share that died', ls, lambda l: not l['TurningEnded'] and l['End'] != PASSED)
+        share(f'{who}: share that died', ls, has_died)
         share(f'{who}: share that passed at a shrine', ls, lambda l: l['End'] == PASSED)
         share(f'{who}: share alive when the turning ended', ls, lambda l: l['TurningEnded'])
     length('all', lives)

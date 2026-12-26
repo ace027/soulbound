@@ -27,6 +27,8 @@ public sealed class BotAgent
     public double Clock { get; set; }          // real minutes since the turning opened
     public List<LifeRecord> Lives { get; } = [];
     public int RevivedThisLife { get; set; }
+    /// <summary>How long this life goes on after its last evolution before the bot ends it at a shrine (0 = never).</summary>
+    public double PassAfterIdleHours { get; set; }
     public int FallsTotal { get; set; }
     public int RevivedTotal { get; set; }
     public int FinishedOffTotal { get; set; }
@@ -90,6 +92,8 @@ public sealed class Simulator(ContentSet content, int days)
         bot.Life.CurrentRegion = bot.Region; bot.Life.VisitedRegions.Add(bot.Region);
         PickGoal(bot);
         bot.TargetBranch = bot.GoalFormId;   // the branch it picked at birth
+        var wait = _cfg.Assumed.Bots.PassAfterIdleHours;
+        bot.PassAfterIdleHours = wait[1] > wait[0] ? wait[0] + bot.Rng.NextDouble() * (wait[1] - wait[0]) : wait[0];
     }
 
     private void Record(BotAgent bot, string end, bool turningEnded, Distillation d)
@@ -141,7 +145,7 @@ public sealed class Simulator(ContentSet content, int days)
         var st = LifeEngine.Derive(l);
         if (l.Hp < P.RestBelowHp * st.MaxHp) return Rest(bot, st);
         var region = _c.Regions[bot.Region];
-        if (_cfg.Assumed.Trials.PassAfterIdleHours is > 0 and var idle && l.PlayMinutes - l.StageLog[^1].PlayMinutes >= idle * 60) return region.HasShrine ? PassIntoTheDrift(bot) : Travel(bot);
+        if (bot.PassAfterIdleHours > 0 && l.PlayMinutes - l.StageLog[^1].PlayMinutes >= bot.PassAfterIdleHours * 60) return region.HasShrine ? PassIntoTheDrift(bot) : Travel(bot);
         if (l.Race.Id == "mycelium" && region.Sunlit && IsDaytime(bot)) return Travel(bot);   // open sun drains Manifestation
         // A bot with a goal does what that goal needs some of the time, and otherwise plays its usual mix.
         if (bot.GoalActions.Count > 0 && rng.NextDouble() < P.SteeringStrength)

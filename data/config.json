@@ -662,6 +662,7 @@
           "tradeWeight": 0.05,
           "neverHunts": true,
           "steeringStrength": 0.6,
+          "roamWhenSteered": 0.2,
           "branchAffinity": {
             "hunt": 0.0,
             "explore": 0.4,
@@ -734,6 +735,10 @@
       },
       "stretchMinHpFraction": 0.1,
       "travelHarderFactor": 0.5,
+      "passAfterIdleHours": [
+        10,
+        20
+      ],
       "rangedOpenerChance": 0.4,
       "minLivesPerRace": 30,
       "branchFloor": 0.05,
@@ -821,7 +826,6 @@
     },
     "trials": {
       "_comment": "Rules under test. All off: none of these is part of the design. tools/rule_tests.py turns them on one at a time.",
-      "passAfterIdleHours": 0,
       "workTierCoversWords": false,
       "lethalHazardShare": 0
     },
@@ -857,7 +861,9 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
-      "Rule tests (no value changed): added spec.affinity.peacefulTierByWork (true, the existing rule) and assumed.trials (all off) so tools/rule_tests.py can switch single rules. The trials passAfterIdleHours, workTierCoversWords and lethalHazardShare are measurements, not design; none was adopted or tuned.",
+      "Run 11 (Peaceful bots move on, approved by Dyllan 2026-12-26): personalities.peaceful.roamWhenSteered 0 -> 0.2, so one steered step in five is travel to another region. Without it a Peaceful bot aiming for Noble stays in one region and repeats the same contexts. ASSUMED behaviour; 0.2 was the only value tried. No game rule changed.",
+      "Run 11 (Passing into the Drift, approved by Dyllan 2026-12-26 as the way long lives end): bots now use the World tab's shrine ending. ASSUMED: assumed.bots.passAfterIdleHours [10, 20], play hours since the last evolution, drawn evenly for each life. It is the whole range tested before the decision, not a value picked to hit the 12 h target; median life follows it closely, so only player data can confirm it.",
+      "Rule tests (no value changed): added spec.affinity.peacefulTierByWork (true, the existing rule) and assumed.trials (all off) so tools/rule_tests.py can switch single rules. The trials workTierCoversWords and lethalHazardShare are measurements, not design; none was adopted or tuned.",
       "Run 10 (Crystal Slime, spec): the approved condition is 'Absorb 100 ore or gems, or have magic or a magic aspect in your top three affinities'. The affinity half is the magic tag and the tags of the eight aspects (fire, water, earth, wind, light, dark, life, null), not compounds such as ice or lightning. A foe's own tags feed the same tallies, so fighting dark or water foes can meet it without casting anything. ASSUMED for the ore half: one resource node in three holds ore or gems (new constant world.oreEveryNthResource 3, spread evenly over tiers), and the same node counts each time it is gathered. Set once and not tuned.",
       "Run 10 (Social test personality, ASSUMED): 'social' has no share in the spec's bot mix, so normal batches never use it; --personality social runs a batch of only social bots. About 65% of its usual actions are persuading (.35), trading (.15) and performing (.15), and about 10% are hunts. Its fighting settings are the Crafter's. Set once and not tuned.",
       "Run 9 (absorbing materials, ASSUMED): Dyllan's Greater Slime and Elder Slime conditions name plants, ores and objects, which the simulator does not have. A Slime now absorbs each resource node it gathers. Every node in every region is its own kind (12 per region, 480 on the map), a node of tier 3 or higher is rare (new constant world.rareMaterialMinTier 3, the tier of an Elite foe), and rare nodes count each time they are gathered. A bot whose rule says 'A or B' follows only the alternative its personality likes best. Set once before the first batch and not tuned; absorbing a node earns no extra affinity. No existing constant changed.",
