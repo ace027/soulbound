@@ -71,7 +71,7 @@ public static class Pvp
     /// <summary>0 below the threshold, then tier 1 to 5 as the kills add up.</summary>
     public static int BountyTier(GameConfig c, int playerKills)
     {
-        var a = c.Assumed.SharedWorld.Pvp;
+        var a = c.Spec.Pvp;
         return playerKills < a.KillsForBounty ? 0 : Math.Min(5, 1 + (playerKills - a.KillsForBounty) / Math.Max(1, a.KillsPerBountyTier));
     }
 
