@@ -107,6 +107,18 @@ python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new
 
 Reports: `reports/batch-run10.md` (the current code), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
+### Run 15 (Phase 2 with every approved rule; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+Full tables: `reports/world-run15.md`. Each rule was also tested on its own against the same seeds.
+
+- **Griefing is still over target.** Griefers cause 31.6% [27.1 to 35.4] of deaths; the Simulation tab asks for under 15%. How eager they are (`stalkChance`) is assumed, and parties and NPC Slayers, which would help victims, are not simulated.
+- **Quarter damage between players** (`world-compare-quarter-damage.md`): an even fight goes from 3 to 9 seconds, just under the 10 to 15 target. Griefer deaths fall from 43.7% to 31.7%. Lives get longer: the median life goes from 13.7 h to 21.8 h.
+- **Much weaker means 10 or more life levels** (`world-compare-much-weaker.md`): Griefers earn less coin; no clear effect on how many they kill.
+- **Mercy never cancels cruelty** (`world-compare-karma.md`): Griefers reborn as a Monster go from 25.1% to 28.0%; everyone else, no clear effect.
+- **Prices stay between half and double** (`world-compare-price-limits.md`): the price level ends at 0.65 of the start instead of 0.05. Weapons sit near the 50 coin floor because bots make more than they need.
+- **Coin piles up.** Repairs, tax and NPC purchases remove about 1% of the coin made. The spec's big sinks, settlements and armies, come in Phase 3.
+- **The vow** is linked to fewer deaths by players (0.15 against 0.28 per 100 h for Crafters and Casuals). Those who take it also behave differently, so this row alone does not show that the vow protects.
+
 ### Run 10 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
 
 Each change was measured on its own (`reports/batch-run10-branches.md`). Non-fighters rarely die, so they are almost never reborn as a Slime or Mycelium; those tests start every soul as that race (`--first-race`). Mostly social players are a test-only personality (`--personality social`) with no share in the bot mix.
