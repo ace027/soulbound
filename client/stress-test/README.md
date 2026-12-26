@@ -10,7 +10,7 @@ It is a throwaway test, not the start of the game client. No game rules are in i
 2. Run `SoulboundStressTest.exe` and leave the PC alone for about seven minutes. Esc quits.
 3. The answer appears on screen. The full report is saved in the `results` folder next to the program.
 
-The build is not signed, so Windows may show a warning the first time.
+The build is new and not signed, so Windows may show a warning, and a PC managed by an organization may block it.
 
 ## What it measures
 
@@ -31,6 +31,21 @@ Only the as-designed mode counts, using the median of the five runs for each sho
 | PASS ON AVERAGE, WITH DIPS | Every shot averages 60 FPS, but the slowest 1% of frames fall below |
 | MISS | At least one shot averages below 60 FPS |
 | NOT VALID | The run can't answer the question: no graphics card, a smaller crowd, a short run, or another window took over |
+
+## Result on 2026-12-26: pass on average, with dips
+
+RTX 2070 SUPER, Ryzen 7 2700X, 64 GB, Windows, 1920 x 1080. Median of five runs, lowest and highest run in brackets.
+
+| Shot | As designed, average FPS | As designed, slowest 1% | Worst case, average FPS |
+|---|---|---|---|
+| In the fight | 79.5 [79.1 to 79.8] | 61.7 [58.4 to 62.4] | 43.6 [43.4 to 43.6] |
+| Pulled back | 71.4 [69.2 to 71.6] | 54.7 [39.8 to 57.3] | 37.1 [36.5 to 37.3] |
+| War view | 94.4 [93.7 to 94.7] | 71.7 [68.0 to 75.5] | 35.5 [35.2 to 35.8] |
+
+- The processor is the limit. The graphics card needs about 3.5 ms of each 14 ms frame in the pulled-back shot.
+- Stand-ins for distant soldiers are required on this PC. Without them no shot reaches 60 FPS.
+
+Every run is in [reports](reports/2026-12-26-rtx2070super-ryzen2700x.csv).
 
 ## What it assumes
 

@@ -80,7 +80,7 @@ public static class Results
     {
         var o = new StringBuilder("mode,shot,run,frames,fps,low_fps,slow_share,script_ms,code_and_animation_ms,draw_cpu_ms,gpu_ms,draw_calls,triangles,full_bodies,stand_ins,spells,lost_focus\n");
         foreach (var s in samples)
-            o.AppendLine(string.Join(',', s.Mode, s.Shot, s.Run, s.FrameMs.Count, F(s.Fps, 2), F(s.LowFps, 2), F(s.SlowShare, 4),
+            o.AppendLine(string.Join(',', $"\"{s.Mode}\"", s.Shot, s.Run, s.FrameMs.Count, F(s.Fps, 2), F(s.LowFps, 2), F(s.SlowShare, 4),
                 F(Stats.Median(s.ScriptMs), 3), F(Stats.Median(s.LogicMs), 3), F(Stats.Median(s.DrawCpuMs), 3), F(Stats.Median(s.GpuMs), 3),
                 F(s.DrawCalls, 0), F(s.Triangles, 0), F(s.FullBodies, 0), F(s.StandIns, 0), F(s.Spells, 1), s.LostFocus));
         return o.ToString();
