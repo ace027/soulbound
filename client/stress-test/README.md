@@ -53,7 +53,7 @@ Every run is in [reports](reports/2026-12-26-rtx2070super-ryzen2700x.csv).
 
 ## What the tuned version changes
 
-The tuned version has **not been measured on a real graphics card yet**. The cloud machine it was built on has none.
+Its [result from 2026-12-26](../../engine/reports/2026-12-26-summary.md) is a pass in both modes.
 
 The original spends most of each frame on the processor: it animates every skeleton one by one, then prepares thousands of small draws. The tuned version moves that work to the graphics card.
 
@@ -96,7 +96,7 @@ Options go after `--`: `--players=`, `--squads=`, `--runs=`, `--seconds=`, `--mo
 
 The first test's battlefield never changes. This one plays the same tuned battle in front of a town of 20,000 pieces while players break and repair it, dig and raise the ground, and change their own stats and bodies. It is Godot's side of the comparison with the custom engine, which plays the same list from [client/world-changes](../world-changes/README.md).
 
-It has **not been measured on a real graphics card yet**. Only its correctness was checked, on a cloud machine without one. [run-changes.cmd](../../engine/parts/TestBench/README.md#run-and-score-both) runs both programs and scores them.
+**Result on 2026-12-27:** Godot keeps up in every shot, and so does the engine. See the [summary](../../engine/reports/2026-12-27-changes-summary.md). [run-changes.cmd](../../engine/parts/TestBench/README.md#run-and-score-both) runs both programs and scores them.
 
 ```
 godot --path . -- --test=changing
