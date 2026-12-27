@@ -96,7 +96,7 @@ Options go after `--`: `--players=`, `--squads=`, `--runs=`, `--seconds=`, `--mo
 
 The first test's battlefield never changes. This one plays the same tuned battle in front of a town of 20,000 pieces while players break and repair it, dig and raise the ground, and change their own stats and bodies. It is Godot's side of the comparison with the custom engine, which plays the same list from [client/world-changes](../world-changes/README.md).
 
-It has **not been measured on a real graphics card yet**. Only its correctness was checked, on a cloud machine without one. Scoring and the Windows package come in a later step.
+It has **not been measured on a real graphics card yet**. Only its correctness was checked, on a cloud machine without one. [run-changes.cmd](../../engine/parts/TestBench/README.md#run-and-score-both) runs both programs and scores them.
 
 ```
 godot --path . -- --test=changing
@@ -122,7 +122,7 @@ Results go to `godot-changes-<date>-<time>.csv`, with the same columns as the en
 
 The collision columns hold the time spent on the main thread. Godot's physics thread works beside it, so its own work only shows in the frame times.
 
-Options: `--mode=all|still,normal,worst,stats,atonce,break,arrival`, `--shot=0|1|2` (one camera), `--runs=`, `--seconds=`, `--out=<folder>`, `--pictures=<folder>`, `--at=<second of the picture>`, `--picture=<width>x<height>`, `--no-warmup`, `--quit`. Without the warm-up, or with a shorter run, the result is marked NOT VALID.
+Options: `--mode=all|still,normal,worst,stats,atonce,break,arrival`, `--shot=0|1|2` (one camera), `--runs=`, `--seconds=`, `--out=<folder>`, `--pictures=<folder>`, `--at=<second of the picture>`, `--size=<width>x<height>`, `--no-warmup`, `--quit`. Without the warm-up, or with a shorter run, the result is marked NOT VALID.
 
 ### How Godot is given its best chance
 

@@ -56,7 +56,7 @@ dotnet run --project src/Soulbound.Engine.App -- --headless --frames=30 --shot=1
 
 ## The changing-world test
 
-`--changes` plays the same battle beside a settlement that players break, build and dig up, while everyone's stats change. The [test plan](https://claude.ai/artifact/FdDxqZAjwYC4DqVbCokQ7o) has the pass rule, and [`client/world-changes`](../../../client/world-changes/README.md) the list of changes, shared with Godot. **It isn't scored yet:** the report only holds numbers.
+`--changes` plays the same battle beside a settlement that players break, build and dig up, while everyone's stats change. The [test plan](https://claude.ai/artifact/FdDxqZAjwYC4DqVbCokQ7o) has the pass rule, and [`client/world-changes`](../../../client/world-changes/README.md) the list of changes, shared with Godot. The engine's own report only holds numbers. [Scoring](#run-and-score-both) takes Godot's too.
 
 ```
 SoulboundEngine.exe --changes                                                  the whole test, about 20 minutes
@@ -81,6 +81,29 @@ Agreed with the Godot version, so the numbers compare:
 - **The end of every shot** is checked: what the parts' buffers hold must match the shared library's world. The report prints the fingerprints of the list and the world, and Godot must print the same.
 
 Files are named `engine-changes-…`. The first one, `.csv`, has the columns both programs share.
+
+### Run and score both
+
+`engine/tools/run-changes.cmd` runs Godot, the engine and Godot's pictures, then scores them. It takes about 35 minutes and expects this folder:
+
+```
+SoulboundChangingWorld/
+  run-changes.cmd    with Windows line ends
+  Godot/             the Windows export of client/stress-test
+  Engine/            the engine's Windows build
+```
+
+The answer is in `results/answer.txt`. The pictures of both programs have the same names, and a person has to compare them. The script stops if `results` already exists. To score a folder again: `SoulboundEngine.exe --score=path\to\results`.
+
+The rule is the plan's. Its limits are constants at the top of `ChangeScore.cs`. How it is read where the plan leaves room:
+
+- **Cost of change** is worked out in each round, from the changing run and the still run of that round. The score uses the median of the five.
+- **Everything falls** counts for the longest frame and the 2 seconds. It isn't part of "clearly better", which the plan bases on the worst case.
+- **Memory** is the program's private memory. Graphics memory is shown but not judged. A run without the warm-up is never scored.
+- **A still run with a frame over 33 ms** in either program makes both play that camera's whole set again, about 10 more minutes. Only the second set counts, and the answer shows what the first one said. There is no third.
+- **Collision** and `touches` are never compared, because the programs count them differently.
+
+Any run that is too short, incomplete, drawn without a graphics card, interrupted by another window or played with other changes is NOT VALID.
 
 ## The same battle as Godot
 

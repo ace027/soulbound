@@ -4,7 +4,7 @@ using System.Text;
 namespace Soulbound.Engine.TestBench;
 
 /// <summary>
-/// The numbers of the changing-world test. It doesn't score them: that takes the Godot version's report too.
+/// The numbers of the changing-world test. <see cref="ChangeScore"/> judges them together with Godot's.
 /// </summary>
 internal static class ChangeReport
 {
@@ -75,7 +75,7 @@ internal static class ChangeReport
     {
         int wrong = runs.Count(r => r.Problems is not { Count: 0 });
         string world = wrong == 0 ? "Every shot ended with the right world" : $"{wrong} of {runs.Count} shots ended with a WRONG world";
-        return invalid == null ? $"{world}. Not scored: that needs Godot's report too." : $"NOT VALID: {invalid}. {world}.";
+        return invalid == null ? $"{world}. Not scored yet: that needs Godot's report too." : $"NOT VALID: {invalid}. {world}.";
     }
 
     private static string Range(IEnumerable<ChangeRun> runs, Func<ChangeRun, double> pick, int digits)
