@@ -198,6 +198,7 @@ public sealed class SoulConfig
 public sealed class AssumedConfig
 {
     public CombatAssumed Combat { get; set; } = new();
+    public LiveCombatAssumed LiveCombat { get; set; } = new();
     public XpAssumed Xp { get; set; } = new();
     public PacingAssumed Pacing { get; set; } = new();
     public HazardAssumed Hazard { get; set; } = new();
@@ -236,6 +237,24 @@ public sealed class CombatAssumed
     public double FleeAttemptIntervalSeconds { get; set; } = 3;
     public double FleeingUsageHpFraction { get; set; } = 0.35;
     public double PredictionBestPowerWeight { get; set; } = 0.5;
+}
+
+/// <summary>Timing for fights played by hand. The simulator does not read it.</summary>
+public sealed class LiveCombatAssumed
+{
+    /// <summary>Length of each swing in the basic attack chain.</summary>
+    public double[] SwingSeconds { get; set; } = [1];
+    public double ChainResetSeconds { get; set; }
+    /// <summary>Share of a blow that gets through a raised guard that was not timed.</summary>
+    public double GuardDamageTaken { get; set; } = 1;
+    public double PerfectGuardSeconds { get; set; }
+    public double PerfectGuardSecondsWithParry { get; set; }
+    public double DodgeSeconds { get; set; }
+    public double PerfectDodgeSeconds { get; set; }
+    public double DodgeCooldownSeconds { get; set; }
+    public double StaggerSeconds { get; set; }
+    /// <summary>A fight with creatures still standing ends after this long without a blow.</summary>
+    public double LeaveFightSeconds { get; set; }
 }
 
 public sealed class SkillEffectsAssumed
