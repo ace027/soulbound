@@ -116,7 +116,16 @@ python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <di
 python3 tools/batch.py parity --race human=<dir>/human --race slime=<dir>/slime --race mycelium=<dir>/mycelium --out reports/race-parity-12h
 ```
 
-Reports: `reports/batch-run18.md` and `reports/world-run18.md` (the current code), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/batch-run19.md` and `reports/world-run19.md` (the current code), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 19 (lingering hazards; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+One game rule changed (Numbers tab, Environmental dangers): a hazard that catches a character unprepared hurts again every 20 minutes of play, for the same damage, until they reach a town or Sanctuary, evolve or are revived. They cannot rest before that. **The 20 minutes is a design choice, not player data,** and is not tuned to any target. Reports: `reports/batch-compare-run18-run19.md`, `reports/world-compare-run18-run19.md`, `reports/race-parity-12h.md`.
+
+- **What it does.** Peaceful lives that end in a death: 0.0% to 1.0% [0.4% to 1.2%], all from hazards. Over all lives, hazards end 3.9% instead of 1.8%.
+- **No target changes between pass and fail,** in Phase 1, in the shared world or in race parity. Median life: 17.8 h to 17.6 h, which still misses 12 h. Stage 2 to 5 reach: no clear effect.
+- **Fighters lose the most.** 41.5% of their lives end in a death, up from 39.4%. Mycelium Fighters who get to 12 h without dying: 59.8% to 56.8% (two batches side by side, not a paired test).
+- **ASSUMED.** A hurt bot walks straight to the nearest shelter, which is at most three crossings (30 minutes) away on today's map. A healthy character who does that survives one hazard of any tier (`LingeringHazardTests`). Players who linger will die more often than these bots.
 
 ### Run 18 (Crafter bots move on; 20 seeds, 1,000 bots; medians with 90% ranges)
 
@@ -150,7 +159,7 @@ Two bot changes Dyllan approved; no game rule changed. Each was added on its own
 
 ### Hazard deaths (trials on top of run 17; 20 seeds, 1,000 bots)
 
-The Numbers tab says every life can end, including a peaceful one. In run 17 no Peaceful life was killed by a hazard (0 of 17,816). Three ideas were tested, each at two strengths, all off in the shipped config (`reports/hazard-death-trials.md`). Values are the median share of lives a hazard ended.
+The Numbers tab says every life can end, including a peaceful one. In run 17 no Peaceful life was killed by a hazard (0 of 17,816). Three ideas were tested, each at two strengths, all off at the time (`reports/hazard-death-trials.md`); the 20 minute one became a game rule in run 19. Values are the median share of lives a hazard ended.
 
 | Trial | Fighter | Explorer | Crafter | Peaceful | Casual | All |
 |---|---|---|---|---|---|---|
@@ -184,13 +193,13 @@ Full tables: `reports/world-run16.md`. Each rule was also tested on its own agai
 
 ### Race parity (the spec's measure since 2026-12-26)
 
-`reports/race-parity-12h.md`, 20 seeds x 1,000 bots, with the run 18 bots. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison. The checks marked (run 10) were made before run 17 changed how bots play:
+`reports/race-parity-12h.md`, 20 seeds x 1,000 bots, with the run 19 code. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison. The checks marked (run 10) were made before run 17 changed how bots play:
 
 - **The old measure rewards short lives (run 10).** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The new measure moves by -2.5% [-4.2% to -1.2%].
 - **It compares different players (run 10).** About 95% of Slime play hours and 93% of Mycelium hours belong to Fighters, against 39% of Human hours.
-- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -9.2% [-10.9% to -7.2%], Slime +2.1% [+1.1% to +3.5%], Mycelium +7.0% [+5.0% to +8.3%]: all within 25%. In run 17 the old measure gives Human -2.4%, against -45.2% in run 10, when Human lives ran far longer than Slime and Mycelium lives.
-- **Deaths are shown on their own.** 59.8% of Mycelium Fighter lives get to 12 h without dying, against 91.8% for Human and 95.2% for Slime.
-- **By playstyle,** no playstyle is clearly behind. Crafter Slimes were 33.7% behind until run 18 made Crafter bots move on, and are now 14.7% behind. Human Casuals are not clear. Peaceful Slimes were 34.4% behind before run 17 made Peaceful bots move on, and are now 21.1% behind.
+- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -9.3% [-10.8% to -7.3%], Slime +2.3% [+1.4% to +3.9%], Mycelium +6.9% [+4.6% to +7.9%]: all within 25%. In run 17 the old measure gives Human -2.4%, against -45.2% in run 10, when Human lives ran far longer than Slime and Mycelium lives.
+- **Deaths are shown on their own.** 56.8% of Mycelium Fighter lives get to 12 h without dying, against 91.2% for Human and 95.0% for Slime.
+- **By playstyle,** no playstyle is clearly behind. Crafter Slimes were 33.7% behind until run 18 made Crafter bots move on, and are now 15.2% behind. Human Casuals are not clear. Peaceful Slimes were 34.4% behind before run 17 made Peaceful bots move on, and are now 20.7% behind.
 - **It reads a known handicap (run 10).** Giving Humans 25% less XP lowers their score by 29.5% [27.6% to 30.8%]. Levels by 12 h would show only 13.2%.
 - **Locked forms still move it (run 10).** Locking every Human Stage 3 form raises the Human score by 25.5% [22.9% to 27.4%], probably because bots with no goal go back to their usual mix of actions. Rerun it as more forms are unlocked.
 
