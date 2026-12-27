@@ -11,7 +11,7 @@ public static class WorldReport
         var sb = new StringBuilder(); void L(string s = "") => sb.AppendLine(s);
         var spec = c.Config.Spec; var m = w.Market;
         var lives = bots.SelectMany(b => b.Lives.Zip(b.World.Lives)).ToList();
-        var died = lives.Where(x => !x.First.TurningEnded).ToList();
+        var died = lives.Where(x => x.First.Died).ToList();
         var byPlayer = died.Where(x => x.First.End.StartsWith("died to player:")).ToList();
         var byGriefer = byPlayer.Count(x => x.First.End == "died to player:griefer");
         string Pc(double n, double of) => of <= 0 ? "–" : $"{Num.F(100 * n / of)}%";

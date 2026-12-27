@@ -18,6 +18,9 @@ PERSONALITIES = ['fighter', 'explorer', 'crafter', 'peaceful', 'casual']
 RACES = ['human', 'slime', 'mycelium']
 CUTOFFS = [5, 10, 20, 40]
 MIN_LIVES = 100
+PASSED = 'passed into the Drift'   # the player ended the life at a shrine: not a death
+
+def has_died(l): return not l['TurningEnded'] and l['End'] != PASSED
 
 def parse_seeds(s):
     out = []
@@ -70,7 +73,7 @@ def seed_metrics(rep):
         put(f'{p}: median h to Stage 2', med(r), len(r))
         if p != 'fighter': put(f'{p}: Stage 2 median vs Fighter', (med(r) / fm) if (r and fm) else None, min(len(r), len(fight)))
         for h in CUTOFFS: put(f'{p}: Stage 2 by {h} h', sh(ls, 2, h) if ls else None, len(ls))
-        died = [l for l in ls if not l['TurningEnded']]
+        died = [l for l in ls if has_died(l)]
         put(f'{p}: share of lives that died', len(died) / len(ls) if ls else None, len(ls))
         put(f'{p}: median life h', med([l['PlayHours'] for l in ls]), len(ls))
         put(f'{p}: median life h (died)', med([l['PlayHours'] for l in died]), len(died))
@@ -85,11 +88,12 @@ def seed_metrics(rep):
     for rc in RACES:
         ls = [l for l in L if l['RaceId'] == rc]
         put(f'{rc}: progression vs race average', (speeds[rc] / avg - 1) if rc in speeds and avg else None, len(ls))
-    ph = [l['PlayHours'] for l in L]; died = [l for l in L if not l['TurningEnded']]
+    ph = [l['PlayHours'] for l in L]; died = [l for l in L if has_died(l)]
     put('life: median h, all lives', med(ph), len(L))
     put('life: median h, lives that died', med([l['PlayHours'] for l in died]), len(died))
     put('life: share between 6 and 25 h', sum(1 for x in ph if 6 <= x <= 25) / n, len(L))
     put('life: share that died', len(died) / n, len(L))
+    put('life: share that passed at a shrine', sum(1 for l in L if l['End'] == PASSED) / n, len(L))
     put('deaths: share of lives, combat', sum(1 for l in died if l['End'] != 'died to hazard') / n, len(L))
     put('deaths: share of lives, hazard', sum(1 for l in died if l['End'] == 'died to hazard') / n, len(L))
     put('where lives end: share in Stages 3 to 5', sum(1 for l in L if 3 <= l['MaxStage'] <= 5) / n, len(L))
@@ -171,7 +175,7 @@ HOUR_MARKS = [6, 12, 25]   # Simulator.XpHourMarks
 def parity_md(dirs, hours):
     """Race progression at equal age: the same bots start their first life once as each race, and the score is
     XP earned per hour played, counting only each life's hours up to a set play hour. Early deaths do not raise or lower
-    the speed much, so the share still alive is shown beside it."""
+    the speed much, so the share that had not died is shown beside it."""
     races = list(dirs); mark = HOUR_MARKS.index(hours); score = {}; lives = {}; alive = {}
     for rc in races:
         for seed, rep in load(dirs[rc]).items():
@@ -181,11 +185,11 @@ def parity_md(dirs, hours):
                 ls = [l for l in L if g in ('all', l['Personality'])]
                 if not ls: continue
                 score[g, rc, seed] = sum(l['XpAtHours'][mark] for l in ls) / max(0.01, sum(min(l['PlayHours'], hours) for l in ls))
-                alive[g, rc, seed] = sum(1 for l in ls if l['TurningEnded'] or l['PlayHours'] >= hours) / len(ls)
+                alive[g, rc, seed] = sum(1 for l in ls if not has_died(l) or l['PlayHours'] >= hours) / len(ls)
                 lives[g, rc] = lives.get((g, rc), 0) + len(ls)
     seeds = sorted(set.intersection(*[{s for g, r, s in score if g == 'all' and r == rc} for rc in races])); out = {}
     if not seeds: sys.exit('the batches share no seed')
-    lines = [f'# Race progression over the first {hours} play hours', '', f'{len(seeds)} seeds ({seeds[0]} to {seeds[-1]}). The same bots start their first life once as each race. The score is XP earned per hour played, counting only the first {hours} hours of each life. Deaths are shown on their own, in the "still alive" column. Each race is compared with the average of the races in the same seed, and shown as the median across seeds with its 90% range (5th to 95th percentile). "Behind" needs the whole range below -25%, "within" the whole range at or above it.', '', f'| Players | Race | Against the race average [90% range] | Verdict | Still alive at {hours} h | Lives |', '|---|---|---|---|---|---|']
+    lines = [f'# Race progression over the first {hours} play hours', '', f'{len(seeds)} seeds ({seeds[0]} to {seeds[-1]}). The same bots start their first life once as each race. The score is XP earned per hour played, counting only the first {hours} hours of each life. Deaths are shown on their own, in the "no death" column; a life its player ended at a shrine is not a death. Each race is compared with the average of the races in the same seed, and shown as the median across seeds with its 90% range (5th to 95th percentile). "Behind" needs the whole range below -25%, "within" the whole range at or above it.', '', f'| Players | Race | Against the race average [90% range] | Verdict | No death by {hours} h | Lives |', '|---|---|---|---|---|---|']
     for g in ['all'] + PERSONALITIES:
         for rc in races:
             n = lives.get((g, rc), 0)

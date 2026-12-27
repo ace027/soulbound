@@ -96,6 +96,7 @@
         "failure": 0.3
       },
       "branchTopN": 3,
+      "peacefulTierByWork": true,
       "basicUnlockThreshold": 100,
       "uniqueLifetimeThreshold": 1500,
       "tierXpMultipliers": [
@@ -717,6 +718,7 @@
           "tradeWeight": 0.05,
           "neverHunts": true,
           "steeringStrength": 0.6,
+          "roamWhenSteered": 0.2,
           "branchAffinity": {
             "hunt": 0.0,
             "explore": 0.4,
@@ -834,6 +836,10 @@
       },
       "stretchMinHpFraction": 0.1,
       "travelHarderFactor": 0.5,
+      "passAfterIdleHours": [
+        10,
+        20
+      ],
       "rangedOpenerChance": 0.4,
       "minLivesPerRace": 30,
       "branchFloor": 0.05,
@@ -919,6 +925,11 @@
       "plotsPerRegion": 15,
       "resourcesPerRegion": 12
     },
+    "trials": {
+      "_comment": "Rules under test. All off: none of these is part of the design. tools/rule_tests.py turns them on one at a time.",
+      "workTierCoversWords": false,
+      "lethalHazardShare": 0
+    },
     "evolution": {
       "choiceByPersonality": true
     },
@@ -951,6 +962,9 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Run 17 (Peaceful bots move on, approved by Dyllan 2026-12-26): personalities.peaceful.roamWhenSteered 0 -> 0.2, so one steered step in five is travel to another region. Without it a Peaceful bot aiming for Noble stays in one region and repeats the same contexts. ASSUMED behaviour; 0.2 was the only value tried. No game rule changed.",
+      "Run 17 (Passing into the Drift, approved by Dyllan 2026-12-26 as the way long lives end): bots now use the World tab's shrine ending. ASSUMED: assumed.bots.passAfterIdleHours [10, 20], play hours since the last evolution, drawn evenly for each life. It is the whole range tested before the decision, not a value picked to hit the 12 h target; median life follows it closely, so only player data can confirm it.",
+      "Rule tests (no value changed): added spec.affinity.peacefulTierByWork (true, the existing rule) and assumed.trials (all off) so tools/rule_tests.py can switch single rules. The trials workTierCoversWords and lethalHazardShare are measurements, not design; none was adopted or tuned.",
       "Karma tilt (SPEC): Dyllan approved 2026-12-27 that karma at most doubles the odds of the races it favours, for mercy and cruelty alike. The value was already 1.0 as an assumption, so it moves to spec.pvp.maxKarmaTilt and no result changes.",
       "Karma tilt (ASSUMED): karma.maxRaceTilt is split into maxMercyTilt and maxCrueltyTilt, both still 1.0, so no result changes. Two paired tests tried 3.0, once for both and once for cruelty only.",
       "Run 16 (new-player protection, SPEC): Dyllan approved 2026-12-26 that every life gets the protection again, not only the first. It replaces the assumed fledglingAppliesTo. Still ASSUMED: the 5 in-game days count play time.",

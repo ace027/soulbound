@@ -1,0 +1,52 @@
+using Soulbound.Rules;
+using Soulbound.Sim;
+
+namespace Soulbound.Rules.Tests;
+
+/// <summary>Rules under test (assumed.trials) and the switch for the peaceful tier rule: off by default, and doing what they say when on.</summary>
+public class TrialTests
+{
+    private static List<LifeRecord> Play(string personality, int days, Action<GameConfig> change)
+    {
+        var content = ContentSet.Load(TestData.DataDir);   // a fresh copy, so no other test sees the change
+        change(content.Config);
+        var bots = BotFactory.Build(content, 5, 12, onlyPersonality: personality);
+        var sim = new Simulator(content, days);
+        foreach (var b in bots) sim.Run(b);
+        return bots.SelectMany(b => b.Lives).ToList();
+    }
+
+    [Fact]
+    public void ShippedConfigHasEveryTrialOff()
+    {
+        var t = TestData.Config.Assumed.Trials;
+        Assert.False(t.WorkTierCoversWords); Assert.Equal(0, t.LethalHazardShare);
+        Assert.True(TestData.Spec.Affinity.PeacefulTierByWork);
+    }
+
+    [Fact]
+    public void PassingEndsALifeOnceTheIdleHoursAreUpAndIsNotADeath()
+    {
+        var lives = Play("peaceful", 20, c => c.Assumed.Bots.PassAfterIdleHours = [5, 5]);
+        var passed = lives.Where(l => l.End == LifeRecord.Passed).ToList();
+        Assert.NotEmpty(passed);
+        Assert.All(passed, l =>
+        {
+            Assert.False(l.Died); Assert.False(l.TurningEnded); Assert.Null(l.DeathImprint);
+            Assert.True(l.PlayHours - l.StageHours.Where(h => !double.IsNaN(h)).Max() >= 5 - 1e-6);
+        });
+    }
+
+    [Fact]
+    public void WithoutTheShrineEndingNobodyPasses() => Assert.DoesNotContain(Play("peaceful", 20, c => c.Assumed.Bots.PassAfterIdleHours = [0, 0]), l => l.End == LifeRecord.Passed);
+
+    [Fact]
+    public void LethalHazardsCanEndAPeacefulLife() => Assert.Contains(Play("peaceful", 40, c => c.Assumed.Trials.LethalHazardShare = 1), l => l.Died && l.End == "died to hazard");
+
+    [Fact]
+    public void SwitchingThePeacefulTierRuleOffChangesPeacefulXp()
+    {
+        double Essence(bool byWork) => Play("peaceful", 5, c => c.Spec.Affinity.PeacefulTierByWork = byWork).Sum(l => l.Essence);
+        Assert.NotEqual(Essence(true), Essence(false));
+    }
+}

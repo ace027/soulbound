@@ -112,9 +112,27 @@ python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <di
 python3 tools/batch.py parity --race human=<dir>/human --race slime=<dir>/slime --race mycelium=<dir>/mycelium --out reports/race-parity-12h
 ```
 
-Reports: `reports/batch-run10.md` (the current code), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/batch-run17.md` (the current code), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md` and `reports/peaceful-pace-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
-### Run 16 (Phase 2 with every approved rule; 20 seeds, 1,000 bots; medians with 90% ranges)
+### Run 17 (shrine ending, Peaceful bots move on; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+Two bot changes Dyllan approved; no game rule changed. Each was added on its own (`reports/run17-shrine-ending.md`, `reports/run17-peaceful-moves-on.md`); the result is `reports/batch-run17.md`.
+
+- **Shrine ending.** Bots end a life at a shrine 10 to 20 h after their last evolution (drawn evenly per life, ASSUMED). Median life: 88.9 h to 17.6 h [17.5 to 17.7]. Lives between 6 and 25 h: 14.0% to 67.8%. The spread target passes; the 12 h median still fails. The median follows the assumed wait, so only player data can confirm it.
+- **What it costs.** Skills per life fall from 11 to 7, below the 10 to 20 target. Stage 4 reach falls from 36.3% to 14.9%. Many bots wait at a locked form with nothing to evolve into, which exaggerates this. Imprints fall from 4 to 3, closer to the 1 to 2 target.
+- **Peaceful bots move on.** One steered step in five is travel. Noble: 10.0 h to 3.0 h. Peaceful overall: 4.1 h to 3.4 h, and 86.5% to 94.4% reach Stage 2.
+- **In the shared world (Phase 2)**, run 16 against run 17 on the same seeds (`reports/world-compare-run16-run17.md`, full tables in `reports/world-run17.md`). Median life 23.1 h to 16.9 h. Griefers cause 11.5% [10.6 to 12.6] of deaths instead of 29.8%, inside the under 15% target. An even player fight lasts 13 seconds instead of 9, inside 10 to 15. Coin held per player on day 90 falls from 30,726 to 1,741. All of these rest on the same assumed wait. The likely reason is that fewer characters live long enough to grow strong or rich, but that cause was not tested separately. Player bounties nearly vanish, from 44 to 1 per seed.
+
+### Rule tests (20 seeds, 1,000 bots; medians with 90% ranges)
+
+`tools/rule_tests.py` switches one rule off, or one trial rule on, and compares it with the current rules on the same seeds. These tests were made before run 17, so "shipped" in the three reports below means the run 10 rules. Trial rules live in `assumed.trials` and are all off.
+
+- **What each run 8 rule does** (`reports/rules-one-at-a-time.md`). Only bot risk appetite clearly moves the all-lives median: without it, it is 226.3 h instead of 88.9 h, because 14.1% of lives die instead of 53.0%. The peaceful tier and the top-three rule show no clear effect on it, or on Peaceful time to Stage 2. The top-three rule was tested with the run 10 branches in place, which already widened the Explorer path; it still raises Fighter reach of Stage 2 (77.2% to 82.0%).
+- **Why lives run long.** Most non-fighters are still alive when the turning closes. Two causes: before run 17 bots never used the World tab's "Passing into the Drift" (ending a life at a shrine), and a hazard takes at most 45% of max HP while bots rest below 50% to 70%, so a hazard alone cannot kill a bot that is not already hurt by a fight.
+- **Life length trials** (`reports/life-length-trials.md`). Passing at a shrine 10 h after the last evolution: median 12.9 h, 81.7% of lives between 6 and 25 h. After 20 h: 22.8 h and 49.9%. The result mostly follows the waiting time, which is a guess about players, so it shows the target is reachable and does not confirm it. It also cuts Stage 4 reach (36.3% to 12.7% at 10 h); locked forms leave many bots with nothing to evolve into, which exaggerates this. Every hazard lethal: 18.1 h, with 66.7% of Peaceful lives dying. Foes hitting 25% harder: 40.4 h, with Peaceful unchanged.
+- **Peaceful pace** (`reports/peaceful-pace-trials.md`, every bot Peaceful). The slow half is the Noble branch: 10.0 h against 2.7 h for Enlightened. Spending one steered step in five on moving to another region brings Noble to 3.0 h and Peaceful overall from 5.4 h to 2.8 h, with no rule changed. Extending the work tier to persuading, sparing and meditating has no clear effect overall.
+
+### Run 16 (Phase 2 with every approved rule, before run 17; 20 seeds, 1,000 bots; medians with 90% ranges)
 
 Full tables: `reports/world-run16.md`. Each rule was also tested on its own against the same seeds.
 
@@ -132,15 +150,15 @@ Full tables: `reports/world-run16.md`. Each rule was also tested on its own agai
 
 ### Race parity (the spec's measure since 2026-12-26)
 
-`reports/race-parity-12h.md`, 20 seeds x 1,000 bots. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison:
+`reports/race-parity-12h.md`, 20 seeds x 1,000 bots, with the run 17 bots. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison. The checks marked (run 10) were made before run 17 changed how bots play:
 
-- **It rewards short lives.** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The new measure moves by -2.5% [-4.2% to -1.2%].
-- **It compares different players.** About 95% of Slime play hours and 93% of Mycelium hours belong to Fighters, against 39% of Human hours.
-- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -12.4% [-14.1% to -10.8%], Slime +1.0% [-1.6% to +3.0%], Mycelium +11.3% [+10.1% to +13.4%]: all within 25%. The old measure gives Human -45.2%.
-- **Deaths are shown on their own.** Mycelium Fighters are still alive at 12 h in 60.6% of lives, against 91.6% for Human and 94.4% for Slime.
-- **By playstyle,** Crafter and Peaceful Slimes are more than 25% behind. Human Explorers and Casuals are not clear.
-- **It reads a known handicap.** Giving Humans 25% less XP lowers their score by 29.5% [27.6% to 30.8%]. Levels by 12 h would show only 13.2%.
-- **Locked forms still move it.** Locking every Human Stage 3 form raises the Human score by 25.5% [22.9% to 27.4%], probably because bots with no goal go back to their usual mix of actions. Rerun it as more forms are unlocked.
+- **The old measure rewards short lives (run 10).** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The new measure moves by -2.5% [-4.2% to -1.2%].
+- **It compares different players (run 10).** About 95% of Slime play hours and 93% of Mycelium hours belong to Fighters, against 39% of Human hours.
+- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -9.4% [-10.9% to -7.3%], Slime +0.4% [-0.2% to +1.9%], Mycelium +8.9% [+6.5% to +10.1%]: all within 25%. The old measure gives Human -2.4%.
+- **Deaths are shown on their own.** 59.8% of Mycelium Fighter lives get to 12 h without dying, against 91.8% for Human and 95.2% for Slime.
+- **By playstyle,** Crafter Slimes are 33.7% behind [29.7% to 37.3%]. Human Casuals are not clear. Peaceful Slimes were 34.4% behind before run 17 made Peaceful bots move on, and are now 21.1% behind.
+- **It reads a known handicap (run 10).** Giving Humans 25% less XP lowers their score by 29.5% [27.6% to 30.8%]. Levels by 12 h would show only 13.2%.
+- **Locked forms still move it (run 10).** Locking every Human Stage 3 form raises the Human score by 25.5% [22.9% to 27.4%], probably because bots with no goal go back to their usual mix of actions. Rerun it as more forms are unlocked.
 
 ### Run 10 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
 

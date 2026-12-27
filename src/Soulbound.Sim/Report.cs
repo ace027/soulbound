@@ -36,7 +36,7 @@ public static class ReportBuilder
         var lives = bots.SelectMany(b => b.Lives).ToList();
         // A turning ending is a peaceful passing, so every life is distilled: some died, the rest were still alive when the turning closed.
         var ended = lives;
-        var died = lives.Where(l => !l.TurningEnded).ToList();
+        var died = lives.Where(l => l.Died).ToList();
         var sb = new StringBuilder();
         void L(string s = "") => sb.AppendLine(s);
         var json = new Dictionary<string, object>();
@@ -196,7 +196,7 @@ public static class ReportBuilder
             var byP = new List<object>();
             foreach (var pn in run.Mix.Keys)
             {
-                var ls = ended.Where(l => l.Personality == pn).ToList(); var h = Num.Sorted(ls.Select(l => l.PlayHours)); var dh = Num.Sorted(ls.Where(l => !l.TurningEnded).Select(l => l.PlayHours));
+                var ls = ended.Where(l => l.Personality == pn).ToList(); var h = Num.Sorted(ls.Select(l => l.PlayHours)); var dh = Num.Sorted(ls.Where(l => l.Died).Select(l => l.PlayHours));
                 L($"| {pn} | {ls.Count} | {dh.Length} | {Num.F(Num.Percentile(h, 0.25))} | {Num.F(Num.Percentile(h, 0.5))} | {Num.F(Num.Percentile(h, 0.75))} | {(dh.Length == 0 ? "–" : Num.F(Num.Percentile(dh, 0.5)))} |");
                 byP.Add(new { personality = pn, lives = ls.Count, died = dh.Length, p25 = Num.Percentile(h, 0.25), median = Num.Percentile(h, 0.5), p75 = Num.Percentile(h, 0.75), medianDied = dh.Length == 0 ? (double?)null : Num.Percentile(dh, 0.5) });
             }
@@ -239,12 +239,12 @@ public static class ReportBuilder
         var hazardRows = new List<object>();
         foreach (var p in run.Mix.Keys)
         {
-            var ls = lives.Where(l => l.Personality == p).ToList(); var hz = ls.Count(l => l.End == "died to hazard"); var cb = ls.Count(l => !l.TurningEnded) - hz; var alive = ls.Count(l => l.TurningEnded);
+            var ls = lives.Where(l => l.Personality == p).ToList(); var hz = ls.Count(l => l.End == "died to hazard"); var cb = ls.Count(l => l.Died) - hz; var alive = ls.Count(l => l.TurningEnded);
             L($"| {p} | {ls.Count} | {cb} | {hz} | {alive} | {Num.F(100.0 * (hz + cb) / Math.Max(1, ls.Count), "0")}% |");
             hazardRows.Add(new { personality = p, lives = ls.Count, combatDeaths = cb, hazardDeaths = hz, otherDeaths = cb, alive });
         }
         {
-            var hzAll = lives.Count(l => l.End == "died to hazard"); var cbAll = lives.Count(l => !l.TurningEnded) - hzAll;
+            var hzAll = lives.Count(l => l.End == "died to hazard"); var cbAll = lives.Count(l => l.Died) - hzAll;
             L($"| all | {lives.Count} | {cbAll} | {hzAll} | {lives.Count(l => l.TurningEnded)} | {Num.F(100.0 * (hzAll + cbAll) / Math.Max(1, lives.Count), "0")}% |");
         }
         json["hazardDeaths"] = hazardRows;
@@ -268,8 +268,8 @@ public static class ReportBuilder
             var tu = topUps.SelectMany(b => b.Lives).Count(l => l.RaceId == rid);
             var reach = Enumerable.Range(2, 6).Select(s => ls.Count(l => l.MaxStage >= s)).ToArray();
             double Med(int stage) => Num.Percentile(Num.Sorted(ls.Select(l => l.StageHours[stage])), 0.5);
-            L($"| {rid} | {ls.Count} | {tu} | {ls.Count(l => !l.TurningEnded)} | {ls.Count(l => l.TurningEnded)} | {string.Join(" | ", reach.Select(r => $"{r} ({Num.F(100.0 * r / ls.Count, "0")}%)"))} | {Num.F(Med(2))} | {Num.F(Med(3))} | {Num.F(Med(4))} |");
-            raceRows.Add(new { race = rid, lives = ls.Count, topUpLives = tu, died = ls.Count(l => !l.TurningEnded), turningEnded = ls.Count(l => l.TurningEnded), reached = reach, medianHoursToStage = Enumerable.Range(2, 6).Select(Med).ToArray() });
+            L($"| {rid} | {ls.Count} | {tu} | {ls.Count(l => l.Died)} | {ls.Count(l => l.TurningEnded)} | {string.Join(" | ", reach.Select(r => $"{r} ({Num.F(100.0 * r / ls.Count, "0")}%)"))} | {Num.F(Med(2))} | {Num.F(Med(3))} | {Num.F(Med(4))} |");
+            raceRows.Add(new { race = rid, lives = ls.Count, topUpLives = tu, died = ls.Count(l => l.Died), turningEnded = ls.Count(l => l.TurningEnded), reached = reach, medianHoursToStage = Enumerable.Range(2, 6).Select(Med).ToArray() });
         }
         json["byRace"] = raceRows;
         L();
