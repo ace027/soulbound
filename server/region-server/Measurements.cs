@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Soulbound.Regions;
 using Soulbound.Regions.Saving;
 using Soulbound.Server;
@@ -8,17 +9,20 @@ namespace Soulbound.RegionServer;
 public sealed record Spread(double Median, double P99, double Worst);
 public sealed record SlowUpdate(int Update, double Milliseconds, Dictionary<string, double> Steps, double MemoryCleanupMs);
 
-/// <summary>Collects the numbers of the measured part of a run. Everything is set aside beforehand, so measuring leaves no memory to clean up.</summary>
-public sealed class Measurements(int updates, int players)
+/// <summary>
+/// Collects the numbers of the measured part of a run. Everything is set aside and written to beforehand, so measuring leaves no memory to clean up,
+/// and a long run doesn't seem to need more and more memory only because its notes fill up.
+/// </summary>
+public sealed class Measurements
 {
-    private const int UpdatesPerMinute = 60 * Scenario.UpdatesPerSecond;
-    private readonly double[] _ms = new double[updates], _late = new double[updates], _pause = new double[updates];
-    private readonly double[,] _steps = new double[StepTimes.Count, updates];
-    private readonly List<float> _answers = new((int)(updates / 20.0 * players * 6));
-    private readonly List<float> _gainAnswers = new(updates * 4), _crossings = new(updates * 2), _changeAnswers = new(updates * players / 2);
+    private const int UpdatesPerMinute = 60 * Scenario.UpdatesPerSecond, UpdatesPerLook = 10 * Scenario.UpdatesPerSecond;
+    private readonly int updates;
+    private readonly double[] _ms, _late, _pause, _workingSets, _live;
+    private readonly double[,] _steps;
+    private readonly List<float> _answers, _gainAnswers, _crossings, _changeAnswers;
     private readonly List<double> _placeKilobytes = [], _placeMs = [];
-    private readonly long[] _bytes = new long[players];
-    private readonly int[,] _gains = new int[Enum.GetValues<GainKind>().Length, (updates + UpdatesPerMinute - 1) / UpdatesPerMinute];
+    private readonly long[] _bytes;
+    private readonly int[,] _gains;
     private readonly int[] _collections = new int[3];
     private Totals? _totals;
     private Func<double>? _others;
@@ -26,6 +30,23 @@ public sealed class Measurements(int updates, int players)
     private long _started, _allocated, _packets, _workingSet;
     private int _n;
     private bool _on;
+
+    /// <param name="changesShown">World changes shown to players a second, at most. More only means that the notes have to grow.</param>
+    public Measurements(int updates, int players, int changesShown = 0)
+    {
+        this.updates = updates;
+        _ms = Set(updates); _late = Set(updates); _pause = Set(updates); _workingSets = Set(updates / UpdatesPerLook); _live = Set(updates / UpdatesPerLook);
+        _steps = new double[StepTimes.Count, updates]; Array.Clear(_steps);
+        _answers = Room((int)(updates / 20.0 * players * 6)); _gainAnswers = Room(updates * 4); _crossings = Room(updates * 2); _changeAnswers = Room(Math.Max(updates * players / 2, updates / Scenario.UpdatesPerSecond * changesShown));
+        _bytes = new long[players]; _gains = new int[Enum.GetValues<GainKind>().Length, (updates + UpdatesPerMinute - 1) / UpdatesPerMinute];
+
+        // The system only hands out memory once something is written to it.
+        static double[] Set(int count) { var a = new double[count]; Array.Clear(a); return a; }
+        static List<float> Room(int count) { var l = new List<float>(count); CollectionsMarshal.SetCount(l, count); CollectionsMarshal.AsSpan(l).Clear(); CollectionsMarshal.SetCount(l, 0); return l; }
+    }
+
+    /// <summary>How much memory the notes take. The game's server would not have them.</summary>
+    private long NotesBytes => 8L * (_ms.Length + _late.Length + _pause.Length + _steps.Length) + 4L * (_answers.Capacity + _gainAnswers.Capacity + _crossings.Capacity + _changeAnswers.Capacity) + 8L * (_placeKilobytes.Capacity + _placeMs.Capacity);
 
     public double Seconds { get; private set; }
     public double Cores { get; private set; }
@@ -44,6 +65,15 @@ public sealed class Measurements(int updates, int players)
         for (var s = 0; s < StepTimes.Count; s++) _steps[s, _n] = steps.Milliseconds((Step)s);
         _pause[_n] = GC.GetTotalPauseDuration().TotalMilliseconds;   // the total so far; the report takes differences
         _n++;
+    }
+
+    /// <summary>Between two updates: every ten seconds, notes how much memory the server has, without the notes of the test.</summary>
+    /// <param name="keeperNotes">See <see cref="IKeeper.NotesBytes"/>.</param>
+    public void Look(long keeperNotes)
+    {
+        if (!_on || _n == 0 || _n % UpdatesPerLook != 0) return;
+        var notes = NotesBytes + keeperNotes; var at = _n / UpdatesPerLook - 1;
+        _workingSets[at] = (Environment.WorkingSet - notes) / 1048576.0; _live[at] = (GC.GetTotalMemory(false) - notes) / 1048576.0;
     }
 
     /// <summary>Counts what an update's players gained for good. Call it before <see cref="Update"/>.</summary>
@@ -93,6 +123,9 @@ public sealed class Measurements(int updates, int players)
             slowest,
             kilobytesPerPlayerPerSecond = new { mean = _bytes.Average() / 1000.0 / Seconds, most = _bytes.Max() / 1000.0 / Seconds }, kilobytesPerSecond = _bytes.Sum() / 1000.0 / Seconds, packetsPerSecond = _packets / Seconds,
             coresUsed = Cores, workingSetMb = _workingSet / 1048576.0,
+            notesMb = NotesBytes / 1048576.0,
+            // The average of each whole measured minute, without the notes of the test: all of the server's memory, and the part .NET keeps the game's data in.
+            memoryPerMinute = new { workingSetMb = PerMinute(_workingSets), dataMb = PerMinute(_live) },
             memory = new { allocatedMbPerSecond = _allocated / 1048576.0 / Seconds, collections = _collections, pauseMs = _gcPause.TotalMilliseconds },
             perSecond = new { actions = t.Actions / Seconds, playerHits = t.PlayerHits / Seconds, squadHits = t.SquadHits / Seconds, creatureHits = t.CreatureHits / Seconds, statChanges = t.StatChanges / Seconds, worldChangeActions = t.WorldChangeActions / Seconds, falls = t.Falls / Seconds, permanentGains = (t.Levels + t.Skills + t.Evolutions + t.Deaths) / Seconds },
             // How many permanent gains of each kind in each measured minute (the last one can be shorter).
@@ -100,6 +133,8 @@ public sealed class Measurements(int updates, int players)
             othersShare = OthersShare,
         };
     }
+
+    private static double[] PerMinute(double[] looks) => looks.Chunk(UpdatesPerMinute / UpdatesPerLook).Where(c => c.Length == UpdatesPerMinute / UpdatesPerLook).Select(c => c.Average()).ToArray();
 
     private static Spread Of(IEnumerable<double> values)
     {

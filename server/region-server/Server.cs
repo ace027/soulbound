@@ -55,6 +55,7 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
             One(began, u == 0 ? recovered : null);
             if (u >= warmupUpdates) measured.Update(began - due, Stopwatch.GetTimestamp() - began + _between, times);
             _between = 0;
+            measured.Look(keeper.NotesBytes);
         }
         measured.End(region.Totals);
         keeper.Finish(region);
