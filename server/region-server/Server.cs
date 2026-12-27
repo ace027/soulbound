@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Soulbound.Regions;
+using Soulbound.Regions.Ground;
 using Soulbound.Regions.Nearby;
 using Soulbound.Regions.Saving;
 
@@ -18,15 +19,18 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
         public uint Sequence; public float MoveX, MoveZ; public int LastAction, UpdateSeen = -1, ActedIn = -1; public long AskedAt;
         /// <summary>When a player who has just come over a border left the other region, until they are sent their first update here.</summary>
         public long LeftAt;
-        /// <summary>The server started again, so the player's next action can have any higher number: the ones between were undone.</summary>
-        public bool Skips;
+        /// <summary>See <see cref="Player.MaySkip"/>.</summary>
+        public bool MaySkip;
+        /// <summary>The place whose changes the player hears about, or -1. They got it as it was when they came in.</summary>
+        public int Place = -1;
     }
 
     private readonly Seat[] _seats = Enumerable.Range(0, region.Players.Count).Select(_ => new Seat()).ToArray();
     private readonly List<Input> _inputs = [];
-    private readonly List<(long AskedAt, bool Gain)> _firstSent = [];
-    private readonly HashSet<int> _holding = [];   // players with gains that aren't saved yet
-    private long _savedThrough, _between;
+    private readonly List<(long AskedAt, MessageKind Kind)> _firstSent = [];
+    private readonly HashSet<int> _holding = [];   // players with messages that wait for something to be saved
+    private readonly Dictionary<int, (int Changes, PlacePart[] Parts)> _places = [];   // each place as it was last sent to someone
+    private long _savedThrough, _between, _news;   // _news: how many updates there had been after the last one with something to save
     private int _sendings;
     private long _nearbyTicks;
     private readonly byte[] _packet = new byte[Packets.MostBytes];
@@ -34,7 +38,6 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
     /// <param name="recovered">Players an earlier server of this region saved. They come in with the first update.</param>
     public void Run(int warmupUpdates, int updates, IReadOnlyList<Arrival>? recovered = null)
     {
-        if (recovered is not null) foreach (var a in recovered) _seats[a.Player].Skips = true;
         var start = Stopwatch.GetTimestamp(); var length = Stopwatch.Frequency / Scenario.UpdatesPerSecond;
         for (var u = 0; u < warmupUpdates + updates; u++)
         {
@@ -66,7 +69,7 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
         for (var again = 0; again < 5; again++) { for (var p = 0; p < _seats.Length; p++) net.Send(p, bye); Thread.Sleep(20); }
     }
 
-    /// <summary>Between two updates: a gain is shown as soon as it is saved, because waiting for the next update could take another 50 ms. The time counts towards the next update.</summary>
+    /// <summary>Between two updates: gains and world changes are shown as soon as they are saved, because waiting for the next update could take another 50 ms. The time counts towards the next update.</summary>
     private void ShowSaved()
     {
         if (keeper.SavedThrough == _savedThrough || _holding.Count == 0) return;
@@ -92,9 +95,10 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
                 if (r.MoveX == seat.MoveX && r.MoveZ == seat.MoveZ) continue;
                 seat.MoveX = r.MoveX; seat.MoveZ = r.MoveZ; _inputs.Add(Input.Walk(r.Player, r.MoveX, r.MoveZ));
             }
-            else if (region.Players[r.Player].Present && (r.ActionId == seat.LastAction + 1 || (seat.Skips && r.ActionId > seat.LastAction)))   // players repeat actions until the server confirms them, so each must count once
+            else if (region.Players[r.Player].Present && (r.ActionId == seat.LastAction + 1 || (seat.MaySkip && r.ActionId > seat.LastAction)))   // players repeat actions until the server confirms them, so each must count once
             {
-                seat.LastAction = r.ActionId; seat.Skips = false; seat.AskedAt = r.At; seat.ActedIn = region.Updates; firstAsked = Math.Min(firstAsked, r.At);
+                if (r.ActionId != seat.LastAction + 1) measured.Skipped++;
+                seat.LastAction = r.ActionId; seat.MaySkip = false; seat.AskedAt = r.At; seat.ActedIn = region.Updates; firstAsked = Math.Min(firstAsked, r.At);
                 _inputs.Add(new Input(r.Player, r.Action, r.ActionId, r.ChangesWorld, r.X, r.Z));
             }
         }
@@ -104,19 +108,19 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
         foreach (var a in arrivals)
         {
             var (seat, p) = (_seats[a.Player], region.Players[a.Player]);
-            seat.MoveX = p.MoveX; seat.MoveZ = p.MoveZ; seat.LastAction = p.LastAction;
+            seat.MoveX = p.MoveX; seat.MoveZ = p.MoveZ; seat.LastAction = p.LastAction; seat.MaySkip = p.MaySkip;
             if (recovered is null) seat.LeftAt = keeper.LeftAt(a.Player);
         }
 
         t = Stopwatch.GetTimestamp();
-        keeper.Keep(region, region.Gains);
+        keeper.Keep(region, region.Gains); if (IKeeper.HasNews(region)) _news = region.Updates;
         t = times.Add(Step.Saving, t);
 
         foreach (var r in region.Results) _seats[r.Player].Outbox.Add(new Message(MessageKind.Result, r.ActionId, r.Hits, (float)r.Damage, 0, 0, null), _seats[r.Player].AskedAt, 0);
         // A death comes from someone else's action, or from a squad or creature, and planned gains from nobody's. They are timed from the first action of this update, which is never too kind.
-        foreach (var g in region.Gains) _seats[g.Player].Outbox.Add(new Message(MessageKind.Gain, 0, 0, 0, g.Kind, g.Value, g.What), g.Kind == GainKind.Death || _seats[g.Player].ActedIn != region.Updates - 1 ? Math.Min(firstAsked, t) : _seats[g.Player].AskedAt, g.Number);
+        foreach (var g in region.Gains) _seats[g.Player].Outbox.Add(new Message(MessageKind.Gain, 0, 0, 0, g.Kind, g.Value, g.What), g.Kind == GainKind.Death || _seats[g.Player].ActedIn != region.Updates - 1 ? Math.Min(firstAsked, t) : _seats[g.Player].AskedAt, _news);
         foreach (var g in region.Gains) _holding.Add(g.Player);
-        TellOfWorldChanges();
+        TellOfPlaces(Math.Min(firstAsked, t));
         measured.Gained(region.Gains);
         var tell = Stopwatch.GetTimestamp();
         nearby.Begin(region);
@@ -126,19 +130,32 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
     }
 
     /// <summary>
-    /// Everyone in a place hears of every change to it. These aren't timed: the player who acted gets the result, which is, in the same packets.
-    /// Someone who arrives over a border or after a crash would first need the place as it is now. That isn't built yet.
+    /// Whoever comes into a place, on foot, over a border or after a crash, gets it as it is now. After that they hear of every change to it.
+    /// Both wait until they are saved. They are timed from the first action of this update, like deaths.
     /// </summary>
-    private void TellOfWorldChanges()
+    private void TellOfPlaces(long askedAt)
     {
-        if (region.Ground.Changed.Count == 0) return;
         foreach (var p in region.Players)
         {
-            if (!p.Present) continue;
-            var place = region.Ground.PlaceAt(p.X, p.Z);
-            if (place < 0) continue;
-            foreach (var c in region.Ground.Changed) if (c.Place == place) _seats[p.Id].Outbox.Add(Message.Of(c), 0, 0);
+            var seat = _seats[p.Id]; var before = seat.Place;
+            seat.Place = p.Present ? region.Ground.PlaceAt(p.X, p.Z) : -1;
+            if (seat.Place < 0) continue;
+            if (seat.Place != before) foreach (var part in PlaceNow(seat.Place)) seat.Outbox.Add(Message.Of(part), 0, _news);
+            else foreach (var c in region.Ground.Changed) if (c.Place == seat.Place) seat.Outbox.Add(Message.Of(c), askedAt, _news);
+            if (seat.Outbox.Held > 0) _holding.Add(p.Id);
         }
+    }
+
+    /// <summary>Players who come in one after another, or all at once after a crash, get the same bytes as long as nothing changed.</summary>
+    private PlacePart[] PlaceNow(int place)
+    {
+        var changes = region.Ground.ChangesOf(place); long made = 0;
+        if (!_places.TryGetValue(place, out var known) || known.Changes != changes)
+        {
+            var began = Stopwatch.GetTimestamp(); _places[place] = known = (changes, PlacePart.Cut(region.Ground.StateOf(place))); made = Stopwatch.GetTimestamp() - began;
+        }
+        measured.PlaceSent(known.Parts.Sum(p => p.Bytes.Length), made);
+        return known.Parts;
     }
 
     /// <summary>Everyone here gets their update. Whoever left is only sent the messages they don't have yet.</summary>
@@ -158,7 +175,7 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
         for (var part = 0; more || moreNearby; part++)
         {
             var w = new PacketWriter(_packet); _firstSent.Clear();
-            w.Put((byte)(p.Present ? PacketKind.State : PacketKind.Left)); w.Put(p.Crossings); w.Put(region.Updates - 1); w.Put((byte)Math.Min(part, 255)); w.Put(seat.LastAction);
+            w.Put((byte)(p.Present ? PacketKind.State : PacketKind.Left)); w.Put(net.KeyOf(p.Id)); w.Put(p.Crossings); w.Put(region.Updates - 1); w.Put((byte)Math.Min(part, 255)); w.Put(seat.LastAction);
             w.Put(p.X); w.Put(p.Z); w.Put((float)p.Hp); w.Put((float)p.Will);
             var at = w.Length; w.Skip(1);
             more = seat.Outbox.Write(ref w, _sendings, out var count, _firstSent); w.PutAt(at, count);
@@ -168,10 +185,10 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
                 w.Skip(nearby.Write(p, part, w.Rest, out moreNearby));
                 _nearbyTicks += Stopwatch.GetTimestamp() - tell;
             }
-            net.Send(p.Id, _packet.AsSpan(0, w.Length));
+            if (!net.Send(p.Id, _packet.AsSpan(0, w.Length))) return;   // the messages are sent again
             measured.Sent(p.Id, w.Length + Packets.HeaderBytes);
             var now = Stopwatch.GetTimestamp();
-            foreach (var (asked, gain) in _firstSent) measured.Answered(now - asked, gain);
+            foreach (var (asked, kind) in _firstSent) measured.Answered(now - asked, kind);
             if (seat.LeftAt != 0 && p.Present) { measured.Crossed(now - seat.LeftAt); seat.LeftAt = 0; }
         }
     }

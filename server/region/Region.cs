@@ -51,7 +51,8 @@ public sealed class Region
     private readonly List<Hit> _hits = [];
     private readonly CreatureTierStats _soldier;
     private readonly double _soldierLevelFactor;
-    private long _gainNumber, _actionCount, _playerHits, _squadHits, _creatureHits, _statChanges, _worldChangeActions, _thingsChanged, _falls, _deaths, _levels, _skills, _evolutions;
+    private readonly bool _tookOver;
+    private long _actionCount, _playerHits, _squadHits, _creatureHits, _statChanges, _worldChangeActions, _thingsChanged, _falls, _deaths, _levels, _skills, _evolutions;
 
     public Scenario Scenario { get; }
     public IGround Ground { get; }
@@ -75,7 +76,7 @@ public sealed class Region
     /// <param name="empty">Start without players. They come in as arrivals in the first update, when a server takes over from one that stopped.</param>
     public Region(ContentSet content, Scenario scenario, int seed, IGround? ground = null, ActionLog? log = null, StepTimes? times = null, bool empty = false)
     {
-        _c = content; Scenario = scenario; _rng = new Random(seed); _gifts = new Random(~seed); _log = log; _times = times ?? new StepTimes();
+        _c = content; Scenario = scenario; _rng = new Random(seed); _gifts = new Random(~seed); _log = log; _times = times ?? new StepTimes(); _tookOver = empty;
         Ground = ground ?? new OpenField(seed);
         _soldier = content.Config.Assumed.Combat.CreatureTiers[SoldierTier];
         _soldierLevelFactor = Formulas.LevelFactor(content.Config.Spec.Levels, SoldierLevel);
@@ -263,6 +264,7 @@ public sealed class Region
         if (p.Present) throw new InvalidOperationException($"player {p.Id} arrived twice");
         _records.Read(_c, a.Record, p, Updates); p.Present = true;
         _log?.Add(Updates, EntryKind.Arrived, p.Id, a.Record);
+        if (_tookOver && Updates == 0) p.MaySkip = true;
     }
 
     /// <summary>The region a player at the edge goes to, or -1.</summary>
@@ -337,7 +339,7 @@ public sealed class Region
         var hits = _grid.Nearest(x, z, AimRadius, me.Side, false, _targets.AsSpan(0, most));
         var attack = LifeEngine.Derive(me.Life).AttackScalar; double damage = 0; var first = hits > 0 ? _targets[0] : null;
         for (var i = 0; i < hits; i++) { _playerHits++; damage += Strike(me, _targets[i], power, attack); }
-        me.Actions++; me.LastAction = action.ActionId; _actionCount++;
+        me.Actions++; me.LastAction = action.ActionId; me.MaySkip = false; _actionCount++;
         _results.Add(new ActionResult(me.Id, action.ActionId, hits, damage));
 
         var t = Stopwatch.GetTimestamp(); var start = t;
@@ -435,7 +437,7 @@ public sealed class Region
     }
 
     private void NewSkill(Player p, string skill) { _skills++; Gained(p, GainKind.Skill, 0, skill); }
-    private void Gained(Player p, GainKind kind, int value, string? what = null) => _gains.Add(new Gain(++_gainNumber, Updates, p.Id, kind, value, what));
+    private void Gained(Player p, GainKind kind, int value, string? what = null) => _gains.Add(new Gain(Updates, p.Id, kind, value, what));
 
     // ---- checking ------------------------------------------------------------------
 

@@ -6,15 +6,24 @@ Steps 2 and 3 of the [server load test plan](https://claude.ai/artifact/YVpVZaqx
 python3 server/run-test.py --crowds normal,battle,dusk --seeds 1-5 --out reports/region-server
 ```
 
+With all parts on, which is what scoring uses:
+
+```
+python3 server/run-test.py --crowds normal,battle,dusk --seeds 1-5 --ground settlements --nearby changes --saving postgres --gains simulator10 --out reports/<name>
+```
+
 It needs Linux, Python 3, the .NET 10 SDK and four processor cores: two for the server and two for the bots. A full run takes about 6.5 minutes, so five seeds of three crowds take about 100. For a quick look, add `--seeds 1 --warmup 5 --seconds 15`. To look for the limit, use `--crowds dusk --players 500`.
 
-[Saving and crossings](#saving-crash-recovery-and-border-crossings) have three commands of their own, and also need PostgreSQL (`apt-get install postgresql`):
+[Saving and crossings](#saving-crash-recovery-and-border-crossings) have four commands of their own, and also need PostgreSQL (`apt-get install postgresql`):
 
 ```
 python3 server/run-test.py --saving postgres --gains simulator10 --crowds dusk --seeds 1-3 --gen0size default,400000 --out reports/saving
 python3 server/run-save-test.py crash --seeds 1-8 --out reports/saving-crash
 python3 server/run-save-test.py world --seeds 1-5 --out reports/saving-world
+python3 server/run-save-test.py world-crash --seeds 1-4 --out reports/joined-world-crash
 ```
+
+`run-save-test.py` runs with all parts on. Add `--nearby none --ground field` to repeat the older saving reports.
 
 | Folder | What is in it |
 |---|---|
@@ -26,7 +35,7 @@ python3 server/run-save-test.py world --seeds 1-5 --out reports/saving-world
 
 ## Results
 
-**This is not a pass yet.** The numbers in this section are from step 2, when nearby updates, saving and world changes were still stand-ins. Results with saving are [below](#saving-crash-recovery-and-border-crossings), and so are those [with world changes](#world-changes-and-squad-pathfinding) and [with nearby updates](#nearby-updates).
+**This is not a pass yet.** The newest results, with everything joined, are [in the next section](#all-parts-together). The numbers in this section are from step 2, when nearby updates, saving and world changes were still stand-ins.
 
 With the smaller memory setting, one seed for each crowd ([full report](../reports/region-server.md)). The plan's limits are in brackets.
 
@@ -41,6 +50,40 @@ With the smaller memory setting, one seed for each crowd ([full report](../repor
 - **Sending is the largest part** of a Dusk war update, even though each player only gets about 1 kB a second so far.
 - **The full battle played 95% of the planned player hits**, because an attack there sometimes finds fewer than five targets. The other crowds played over 99%.
 - **Nobody evolved** in any measured run, so evolutions are not tested here.
+
+## All parts together
+
+`--ground settlements --nearby changes --saving postgres --gains simulator10`. **Every run was correct and stayed within the plan's limits, but this is not a pass yet:** scoring needs five seeds for every crowd. Five minutes each, 400000 as the memory setting. Median run, worst run in brackets.
+
+| Crowd | Seeds | 99% of updates within (25 ms) | Slowest update (100 ms) | 99% of results sent within (100 ms) | 99% of permanent gains (100 ms) | 99% of world changes (100 ms) | Data per player (60 kB/s) |
+|---|---|---|---|---|---|---|---|
+| Normal day, 65 players | 1 | 2.0 ms | 11.5 ms | 50 ms | 58 ms | 58 ms | 2.5 kB |
+| Full battle, 145 players | 1 | 4.6 ms | 12.2 ms | 51 ms | 60 ms | 60 ms | 9.4 kB |
+| Dusk war, 400 players | 2 | 11.8 ms (11.9) | 21.8 ms (23.7) | 56 ms (57) | 64 ms | 64 ms | 14.5 kB |
+
+- **Saving world changes costs little:** saving takes 0.3 ms of a Dusk war update. Sending is still the largest part (5.9 ms), then working out who sees what (3.8 ms).
+- **Four crashes in a full battle:** everyone was back within 1.4 s (limit 60 s) and had their whole place 0.8 s later at most. At most 8.8 s of play was undone (limit 10 s). None of the 812 to 984 world changes that players had been shown before each crash was lost.
+- **Four crashes of one server out of nine:** it was back within 2.4 s, nothing was lost or doubled, and everyone could go on, also in the next region. Two of these crashes took the database down too. In each of those, one crossing between two other regions took over 250 ms, because every crossing waits for the database.
+- **Nine servers without a crash:** 2,670 crossings in two runs, the slowest 65 ms (limit 250 ms). Players had the whole place within 0.21 s in 99% of cases. These places were small (up to 8 kB), because few players change them.
+
+Reports: [Dusk war](../reports/joined-dusk.md), [smaller crowds](../reports/joined-small.md), [crashes](../reports/joined-crash.md), [a crash among nine servers](../reports/joined-world-crash.md), [borders](../reports/joined-world.md).
+
+### How the parts work together
+
+- **A world change is saved before anyone sees it,** in the same database change as the gains of its update. The messages wait for that, and then go out at once, as gains do.
+- **A place is saved as its changes, and now and then whole.** Every change is one small row. After 1,000 changes the place is saved as it is, and those rows go. So a server that starts again has at most about 1,000 changes to replay for each place, however old the place is.
+- **Whoever comes into a place is sent it as it is now,** on foot, over a border or after a crash. After that they hear of every change. The place holds every piece and every bit of ground that isn't as it was built, compressed. An hour of the plan's battle, 144,000 changes, came to 129 kB, and it hardly grows after that.
+- **A place is sent in parts,** at most four in each update (about 90 kB a second), so that a large one doesn't hold up results and gains. Until it is complete, the player's program knows only the place as it was built. A real client should ask for it before the player reaches the border.
+- **Undone actions:** players number their actions, and a crash can undo some that were already confirmed. The next one may then have any higher number. That permission is now part of the player's record. Before, only the restarted server had it, so a player who crossed a border before their first new action was stuck there for good. A test shows it: `APlayerWhoCrossesABorderRightAfterACrashIsNotStuck`.
+- **Every packet names its server,** with the player's key. Otherwise a player who comes over a border to a server that has just started again could take its message numbers for those of the old one.
+- **How it is checked:** every place has a check number that takes in each change in order. Every bot keeps its own and must end with the server's. After a crash the last number a bot was shown must be one that the new server loaded. One bot in ten also builds the whole place, and it must be equal piece by piece. At the end the server reads its places back from the database and compares them.
+
+### Limits
+
+- **After a restart nobody collapses old tunnels.** They stay as they were, but the test's players only pick tunnels dug since. The place itself is complete.
+- **A place belongs to one region.** The test has a settlement on each side of a border, but none across it. The spec doesn't say what happens to a building that stands on a border.
+- **Making a place to send or save takes 3 to 7 ms of an update** in a town of 20,000 pieces, and up to 13 ms when nine servers share two cores. Players who arrive between two changes share one. If many arrive in a busy battle one by one, it should move to another thread.
+- **In the nine-region runs players cross about 40% less often** than on the open field, probably because walls that players raise near the border stand in their way.
 
 ## How it works
 
@@ -100,11 +143,10 @@ Never a level, skill, evolution or death that a player was shown. Normally up to
 
 - **The disk is made slower on purpose.** This cloud machine confirms a write in about 0.05 ms, which no real disk does, so 5 ms is added to every save (`--disk-ms`). A rented server needs its own measurement.
 - **Killing a program isn't a power cut.** PostgreSQL is told to wait for the disk, but these tests can't show that the disk keeps its word.
-- **World changes are not saved yet,** although the plan says a building is never lost once a player has seen it. That is a later step, after all three parts are joined. `Keep` is called once an update, so it can take `IGround.Changed` along with the gains in one save, and the messages can wait for the save as gains do. Players who arrive in a place also need to be sent how it looks now.
-- **The nine-region test runs on the open field,** without settlements. There are no items or coins in the test.
+- **There are no items or coins** in the test.
 - **Soldiers and creatures start fresh after a crash.**
 - **Everything shares one machine,** so there is no network between the servers and the database.
-- **Bots say hello to all nine servers at the start.** A real client would do that when it comes near a border.
+- **Bots say hello to all nine servers at the start,** and once a second after that, to notice one that has started again. A real client would only do that near a border.
 - **In the first seconds after nine servers start on two cores,** updates come late and crossings can take up to a second. Runs are timed after the warm-up.
 
 ## Plug in the next parts
@@ -180,7 +222,6 @@ Left out: the way fighters face, animations, names, gear and hiding. Changes to 
 ## Limits
 
 - With `settlements`: hits go through walls, players and creatures walk straight into them, and nobody is hidden or slowed by a tunnel or crater.
-- With `settlements`: changes are shown at once, not after they are saved. Someone who arrives in a changed place isn't sent it as it is now.
 - With `settlements`: a whole town that falls in one update isn't tried.
 - Blocks, dodges, resistances, spirit bands and most skills are left out. Players use two attacks: one that hits one target and one that hits five.
 - Whoever falls is up again at once, so the crowd keeps its size. Players fall about once a second in a battle, so only every 50th fall counts as a death to save.

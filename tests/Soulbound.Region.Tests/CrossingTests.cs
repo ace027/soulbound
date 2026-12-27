@@ -62,6 +62,17 @@ public class CrossingTests
     }
 
     [Fact]
+    public void APlayerWhoseActionsACrashUndidMaySkipNumbersAlsoInTheNextRegion()
+    {
+        var before = new Regions.Region(Content.Set, WorldMap.Region(0), 1); var records = new PlayerRecord(); var log = new ActionLog();
+        var west = new Regions.Region(Content.Set, WorldMap.Region(0), 1, log: log, empty: true); Assert.False(before.Players[0].MaySkip);
+        west.Update([], [new Arrival(0, records.Write(before.Players[0], 0))]); var p = west.Players[0]; Assert.True(p.MaySkip);
+        p.X = Scenario.Size / 2; west.Update([]); var left = Assert.Single(west.Departures);
+        var east = new Regions.Region(Content.Set, WorldMap.Region(1), 1); east.Update([]); east.Update([], [new Arrival(0, left.Record)]); p = east.Players[0]; Assert.True(p.MaySkip);
+        east.Update([new Input(0, ActionKind.Strike, 9, false, p.X, p.Z)]); Assert.False(p.MaySkip); Assert.Equal(9, p.LastAction);
+    }
+
+    [Fact]
     public void ALostStatIsNoticedWhenAPlayerLeaves()
     {
         var log = new ActionLog(); var region = new Regions.Region(Content.Set, WorldMap.Region(0), 1, log: log); var p = region.Players[0];

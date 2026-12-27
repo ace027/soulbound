@@ -1,0 +1,124 @@
+{
+ "arguments": {
+  "test": "world",
+  "seeds": "1-2",
+  "warmup": 15,
+  "seconds": 60,
+  "gen0size": "400000",
+  "disk_ms": 5,
+  "nearby": "changes",
+  "ground": "settlements",
+  "port": 27100,
+  "out": "reports/joined-world"
+ },
+ "runs": [
+  {
+   "seed": 1,
+   "players": 400,
+   "crossings": 1379,
+   "crossingsOver250Ms": 0,
+   "crossingMs": {
+    "median": 43.219886779785156,
+    "p99": 63.225624084472656,
+    "worst": 64.7804946899414
+   },
+   "seenCrossingMs": {
+    "count": 1372,
+    "median": 84.94067,
+    "p99": 123.09118,
+    "worst": 203.93799
+   },
+   "placeMs": {
+    "count": 1962,
+    "median": 14.688111,
+    "p99": 207.86723,
+    "worst": 569.66144,
+    "kilobytes": 2.842711009174312,
+    "mostKilobytes": 7.681
+   },
+   "worldChanges": 947,
+   "worldChangeMs": {
+    "p99": 61.326011657714844,
+    "worst": 70.13793182373047
+   },
+   "placeMakingMs": {
+    "p99": 13.454973,
+    "worst": 13.454973
+   },
+   "updateMs": {
+    "p99": 4.81472,
+    "worst": 18.538995
+   },
+   "answerP99Ms": 58.06706619262695,
+   "serverCores": 0.5474036632600372,
+   "databaseCores": 0.09532666608005311,
+   "workingSetMb": 868.77734375,
+   "databaseLogKilobytesPerSecond": 254.55960398562513,
+   "kilobytesPerPlayerPerSecond": 6.066535436230338,
+   "gains": 13599,
+   "othersShare": 0.0015109652909687445,
+   "seconds": 60,
+   "wrong": 0,
+   "firstWrong": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "firstForgotten": [],
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 2,
+   "players": 400,
+   "crossings": 1291,
+   "crossingsOver250Ms": 0,
+   "crossingMs": {
+    "median": 38.28449630737305,
+    "p99": 62.365272521972656,
+    "worst": 63.807098388671875
+   },
+   "seenCrossingMs": {
+    "count": 1278,
+    "median": 83.38651,
+    "p99": 121.38994,
+    "worst": 182.67279
+   },
+   "placeMs": {
+    "count": 1837,
+    "median": 10.335568,
+    "p99": 199.23015,
+    "worst": 728.8997,
+    "kilobytes": 1.7754393032117581,
+    "mostKilobytes": 6.567
+   },
+   "worldChanges": 923,
+   "worldChangeMs": {
+    "p99": 71.13726043701172,
+    "worst": 71.16542053222656
+   },
+   "placeMakingMs": {
+    "p99": 10.493003,
+    "worst": 10.493003
+   },
+   "updateMs": {
+    "p99": 5.520996,
+    "worst": 20.82952
+   },
+   "answerP99Ms": 58.311134338378906,
+   "serverCores": 0.5811357518009477,
+   "databaseCores": 0.1037034409721354,
+   "workingSetMb": 864.63671875,
+   "databaseLogKilobytesPerSecond": 249.1329697078679,
+   "kilobytesPerPlayerPerSecond": 5.680398787703557,
+   "gains": 13594,
+   "othersShare": 0.0033240997229916896,
+   "seconds": 60,
+   "wrong": 0,
+   "firstWrong": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "firstForgotten": [],
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  }
+ ]
+}

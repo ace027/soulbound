@@ -35,10 +35,14 @@ public sealed class Settlements : IGround
     public IReadOnlyList<Place> Places { get; }
     public IReadOnlyList<PlaceChange> Changed => _changed;
 
-    public Settlements(Scenario scenario, int seed)
+    private static readonly Lazy<Town> Small = new(() => new Town(TownSize.Normal)), Large = new(() => new Town(TownSize.Large));
+    /// <summary>The settlement before a fight, as it was built. Servers and players both know it, so only what changed is saved and sent.</summary>
+    public static Town TownOf(Fight f) => (f.Battle ? Large : Small).Value;
+
+    /// <param name="saved">The places that had changed when an earlier server of this region stopped.</param>
+    public Settlements(Scenario scenario, int seed, IReadOnlyList<SavedPlace>? saved = null)
     {
-        Town small = new(TownSize.Normal), large = new(TownSize.Large);
-        var places = scenario.Fights.Select((f, i) => new Place(i, f.X, f.Z, f.Battle ? large : small, seed)).ToArray();
+        var places = scenario.Fights.Select((f, i) => new Place(i, f.X, f.Z, TownOf(f), seed, saved?.FirstOrDefault(s => s.Place == i))).ToArray();
         _field = new OpenField(seed, (x, z) => places.Any(p => p.World.Town.Bounds is var b && x - p.X > b.MinX / 100f - 3 && x - p.X < b.MaxX / 100f + 3 && z - p.Z > b.MinZ / 100f - 3 && z - p.Z < b.MaxZ / 100f + 3));
         foreach (var o in _field.Obstacles) foreach (var p in places) p.AddTree(o.X - p.X, o.Z - p.Z, o.Radius);
         Places = places;
@@ -61,6 +65,9 @@ public sealed class Settlements : IGround
         _changed.Add(change); _piecesChanged += change.Pieces.Length; _groundChanged += change.Ground.Length;
         return change.Pieces.Length + change.Ground.Length;
     }
+
+    public int ChangesOf(int place) => Places[place].Changes;
+    public PlaceState StateOf(int place) => Places[place].State();
 
     /// <summary>Squads are ten people who walk in a column where it is narrow, so solid things only see that much of them.</summary>
     public void PushOut(ref float x, ref float z, float radius)

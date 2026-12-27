@@ -1,16 +1,18 @@
+using Soulbound.Regions.Ground;
+
 namespace Soulbound.Regions.Saving;
 
-/// <summary>Things a player keeps for good. They are shown only once they are saved.</summary>
+/// <summary>Things a player keeps for good. They are shown only once they are saved, like changes to the world.</summary>
 public enum GainKind : byte { Level = 1, Skill, Evolution, Death }
 
-/// <param name="Number">Counts up by one with every gain in the region.</param>
+/// <param name="Update">The update it came in, from 0.</param>
 /// <param name="Value">The new life level, the new stage, or the player's deaths so far. Not used for a skill.</param>
 /// <param name="What">The skill or form, or null.</param>
-public readonly record struct Gain(long Number, int Update, int Player, GainKind Kind, int Value, string? What);
+public readonly record struct Gain(int Update, int Player, GainKind Kind, int Value, string? What);
 
 /// <summary>
 /// PLUG-IN for saving, crash recovery and border crossings. It runs on the server's update thread, after the region's update, so it must not wait for the disk:
-/// hand the work to another thread and move <see cref="SavedThrough"/> on when it is done. The server holds each gain's message back until then,
+/// hand the work to another thread and move <see cref="SavedThrough"/> on when it is done. The server holds the message of each gain and world change back until then,
 /// and the wait counts in the response time.
 /// </summary>
 /// <remarks>
@@ -23,16 +25,22 @@ public interface IKeeper : IDisposable
     IReadOnlyList<Arrival>? Recover() => null;
     /// <summary>The same players as rows, for a test to look at.</summary>
     IReadOnlyList<SavedPlayer> Recovered => [];
+    /// <summary>After <see cref="Recover"/>: the places that had changed.</summary>
+    IReadOnlyList<SavedPlace> RecoveredPlaces => [];
     /// <summary>After <see cref="Recover"/> gave null: saves the players of the new region, and waits until it is done.</summary>
     void Begin(Region region) { }
     /// <summary>Players who came over a border since the last call. The region must take them in its next update.</summary>
     IReadOnlyList<Arrival> Arrivals() => [];
     /// <summary>When a player's record was made, as a <see cref="System.Diagnostics.Stopwatch"/> time. For someone in <see cref="Arrivals"/>, that is when they left.</summary>
     long LeftAt(int player) => 0;
-    /// <summary>After every update, with the gains it made, in order. The region may only be read during the call.</summary>
+    /// <summary>After every update, with the gains it made, in order. It also saves what changed in the world (<see cref="IGround.Changed"/>). The region may only be read during the call.</summary>
     void Keep(Region region, IReadOnlyList<Gain> gains);
-    /// <summary>Every gain up to and including this number is safe.</summary>
+    /// <summary>
+    /// Every gain and world change of the first so many updates is safe. It only has to reach updates that had any (<see cref="HasNews"/>), and never goes back.
+    /// </summary>
     long SavedThrough { get; }
+    /// <summary>Whether the region's last update made something that must be saved before it is shown.</summary>
+    static bool HasNews(Region region) => region.Gains.Count > 0 || region.Ground.Changed.Count > 0;
     /// <summary>How long the oldest records that aren't saved yet have been waiting. The server stops the world when this gets too long, because a crash would undo too much.</summary>
     TimeSpan Behind => TimeSpan.Zero;
     /// <summary>Waits until more is saved, but no longer than this.</summary>
@@ -55,10 +63,10 @@ public static class Keepers
     };
 }
 
-/// <summary>The stand-in: nothing is saved, and every gain is shown at once.</summary>
+/// <summary>The stand-in: nothing is saved, and everything is shown at once.</summary>
 public sealed class NoSaving : IKeeper
 {
     public long SavedThrough { get; private set; }
-    public void Keep(Region region, IReadOnlyList<Gain> gains) { if (gains.Count > 0) SavedThrough = gains[^1].Number; }
+    public void Keep(Region region, IReadOnlyList<Gain> gains) => SavedThrough = region.Updates;
     public void Dispose() { }
 }

@@ -36,12 +36,39 @@ public sealed class Place
     public World World { get; }
     public WalkMap Map { get; } = new();
 
-    public Place(int number, float x, float z, Town town, int seed)
+    /// <summary>How many changes the place has seen, and a check number of all of them in order. Two sides with the same pair have the same place.</summary>
+    public int Changes { get; private set; }
+    public ulong Trail { get; private set; } = PlaceState.EmptyTrail;
+
+    /// <param name="saved">What an earlier server saved of it, or null for a place that nobody touched.</param>
+    public Place(int number, float x, float z, Town town, int seed, SavedPlace? saved = null)
     {
-        Number = number; X = MathF.Round(x); Z = MathF.Round(z); World = new World(town);
+        Number = number; X = MathF.Round(x); Z = MathF.Round(z);
+        (World, Changes, Trail) = saved is null ? (new World(town), 0, PlaceState.EmptyTrail) : saved.Restore(town);
         _rng = new Random(unchecked(seed * 1_000_003 + number * 7919 + 17));
-        _standing = [.. town.Structures.Select(s => s.Count)];
+        // Structures come down from the top, so counting what is whole says how far each one still stands.
+        _standing = [.. town.Structures.Select(s => { var whole = 0; foreach (var p in World.Pieces.Slice(s.First, s.Count)) if (p.State == PieceState.Whole) whole++; return whole; })];
+        for (var wall = 0; wall < RaisedWalls; wall++) FindRaised(wall);
+        if (World.Ground.Changed.Count > 0) Map.LookAtGround(World.Ground, WalkMap.MinX, WalkMap.MinZ, WalkMap.MinX + WalkMap.Size - 1, WalkMap.MinZ + WalkMap.Size - 1);
         for (var id = 0; id < World.Pieces.Length; id++) Solid(id, World.Pieces[id], 1);
+    }
+
+    public PlaceState State() => PlaceState.Of(this);
+
+    /// <summary>
+    /// Looks up a raised wall in the loaded pieces. For one that has fallen, the area its rubble covers is near enough: it only keeps new walls and holes at a distance.
+    /// Tunnels that were open or half dug aren't remembered, so nobody makes them collapse or finishes them. They stay as they are.
+    /// </summary>
+    private void FindRaised(int wall)
+    {
+        var pieces = World.Pieces.Slice(RaisedId(wall), PiecesPerAction);
+        _walls[wall] = pieces[0].State switch { PieceState.Whole => Wall.Standing, PieceState.Rubble => Wall.Fallen, _ => Wall.None };
+        if (_walls[wall] == Wall.None) return;
+        pieces.CopyTo(_wallPieces.AsSpan(wall * PiecesPerAction));
+        int x0 = int.MaxValue, z0 = int.MaxValue, x1 = int.MinValue, z1 = int.MinValue; var alongX = pieces[0].Turn % 2 == 0;
+        foreach (var p in pieces) (x0, z0, x1, z1) = (Math.Min(x0, p.X), Math.Min(z0, p.Z), Math.Max(x1, p.X), Math.Max(z1, p.Z));
+        int alongside = Town.Cell / 2, across = 50;
+        _wallAreas[wall] = alongX ? (x0 - alongside, z0 - across, x1 + alongside, z1 + across) : (x0 - across, z0 - alongside, x1 + across, z1 + alongside);
     }
 
     // ---- what is solid ---------------------------------------------------------------
@@ -145,7 +172,8 @@ public sealed class Place
         PieceChange[]? pieces = null; GroundChange[] ground = [];
         if (_rng.Next(4) > 0) pieces = Build(x, z);
         if (pieces is null) ground = [Dig(x, z)];
-        var change = new PlaceChange(Number, pieces ?? [], ground);
+        var change = new PlaceChange(Number, pieces ?? [], ground) { Number = ++Changes };
+        Trail = PlaceState.Follow(Trail, change);
         foreach (var (id, now) in change.Pieces) { Solid(id, World.Pieces[id], -1); Solid(id, now, 1); }
         World.Apply(new WorldUpdate(0, change.Pieces, change.Ground, [], []));
         foreach (var g in ground) Map.GroundChanged(World.Ground, g);
