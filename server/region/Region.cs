@@ -27,7 +27,7 @@ public sealed class Region
     // Assumptions for the load test, not game rules: the spec gives no speeds, ranges or soldier stats.
     private const float Tick = 1f / Scenario.UpdatesPerSecond, PlayerSpeed = 6, SquadSpeed = 4, CreatureSpeed = 5, IdleSpeed = 1.5f;
     private const float AimRange = 20, AimRadius = 10, SquadSight = 40, SquadReach = 12, CreatureSight = 30, CreatureReach = 3;
-    private const int BurstTargets = 5, ThinkEvery = 10, SquadHitEvery = 20, CreatureHitEvery = 30, SoldierLevel = 10, MostNeighbours = 256, FallsPerDeath = 50;
+    private const int BurstTargets = 5, ThinkEvery = 10, SquadHitEvery = 20, CreatureHitEvery = 30, SoldierLevel = 10, MostNeighbours = 256, FallsPerDeath = 50, OrderEvery = 400;
     private const string SoldierTier = "common", RegionId = "verdant_deep";
 
     private readonly ContentSet _c;
@@ -90,7 +90,7 @@ public sealed class Region
             for (var i = 0; i < f.SquadsPerSide * 2; i++)
             {
                 var side = i % 2; var (x, z) = Near(f, SideShift(side)); var hp = _soldier.Hp * _soldierLevelFactor * Squad.Soldiers;
-                squads.Add(new Squad { Id = players.Count + squads.Count, Side = side, Radius = 1.5f, MaxHp = hp, Hp = hp, Armor = _soldier.Armor * _soldierLevelFactor, X = x, Z = z, HomeX = x, HomeZ = z, ReadyAt = i % SquadHitEvery });
+                squads.Add(new Squad { Id = players.Count + squads.Count, Side = side, Radius = 1.5f, MaxHp = hp, Hp = hp, Armor = _soldier.Armor * _soldierLevelFactor, X = x, Z = z, Fight = f, HomeX = x, HomeZ = z, ReadyAt = i % SquadHitEvery });
             }
         void AddCreature(float x, float z, bool fights)
         {
@@ -125,6 +125,7 @@ public sealed class Region
         t = _times.Add(Step.WorldChanges, t);
         foreach (var c in Creatures) Think(c);
         t = _times.Add(Step.Creatures, t);
+        Ground.FindWays();
         foreach (var s in Squads) Think(s);
         t = _times.Add(Step.Squads, t);
         foreach (var p in Players) { p.X += p.MoveX * PlayerSpeed * Tick; p.Z += p.MoveZ * PlayerSpeed * Tick; }
@@ -166,9 +167,19 @@ public sealed class Region
     private void Think(Squad s)
     {
         if ((Updates + s.Id) % ThinkEvery == 0) s.Target = _grid.Nearest(s.X, s.Z, SquadSight, s.Side, false, _targets.AsSpan(0, 1)) > 0 ? _targets[0] : null;
-        if (InReach(s, s.Target, SquadReach * 0.8f)) return;
-        var (x, z) = Ground.Way(s.Id - Players.Count, s.X, s.Z, s.Target?.X ?? s.HomeX, s.Target?.Z ?? s.HomeZ);
+        var chases = !Scenario.SquadsMarch && s.Target is not null;
+        if (Scenario.SquadsMarch) Order(s); else if (InReach(s, s.Target, SquadReach * 0.8f)) return;
+        var (x, z) = Ground.Way(s.Id - Players.Count, s.X, s.Z, chases ? s.Target!.X : s.HomeX, chases ? s.Target!.Z : s.HomeZ);
         s.X += x * SquadSpeed * Tick; s.Z += z * SquadSpeed * Tick;
+    }
+
+    /// <summary>Every 20 seconds a marching squad is sent somewhere else, in turn to the battlefield and 25 to 110 m behind it. Half of them start each way.</summary>
+    private void Order(Squad s)
+    {
+        if ((Updates + s.Id * 7) % OrderEvery != 0) return;
+        var back = ((Updates + s.Id * 7) / OrderEvery + s.Id) % 2 == 0; var f = s.Fight;
+        s.HomeX = f.X + (_rng.NextSingle() - 0.5f) * (back ? 120 : 2 * f.Radius);
+        s.HomeZ = f.Z + (back ? 25 + _rng.NextSingle() * 85 : (_rng.NextSingle() - 0.5f) * 2 * f.Radius);
     }
 
     private static bool InReach(Fighter a, Fighter? b, float reach)

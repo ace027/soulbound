@@ -12,16 +12,16 @@ using Soulbound.Server;
 
 // One region server (server load test plan, step 2). server/run-test.py starts it together with its bots.
 // usage: Soulbound.RegionServer [--crowd normal|battle|dusk] [--players n] [--seed 1] [--skills 1000] [--port 47000] [--warmup 60] [--seconds 300]
-//                               [--ground field] [--nearby none] [--saving none] [--log actions.bin] [--out result.json]
+//                               [--ground field|settlements] [--squads hold|march] [--nearby none] [--saving none] [--log actions.bin] [--out result.json]
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var opts = Machine.Options(args);
 string Option(string name, string otherwise) => opts.GetValueOrDefault(name, otherwise);
-var scenario = Scenario.Make(Option("crowd", "normal"), int.Parse(Option("players", "0")));
+var scenario = Scenario.Make(Option("crowd", "normal"), int.Parse(Option("players", "0")), Option("squads", "hold") == "march");
 int seed = int.Parse(Option("seed", "1")), warmup = int.Parse(Option("warmup", "60")), seconds = int.Parse(Option("seconds", "300")), port = int.Parse(Option("port", "47000"));
 var logPath = Option("log", Path.Combine(Path.GetTempPath(), $"soulbound-actions-{port}.bin"));
 
 var content = SkillCopies.Fill(ContentSet.Load(Machine.DataDir()), int.Parse(Option("skills", "1000")));
-IGround Ground() => Grounds.Make(Option("ground", "field"), seed);
+IGround Ground() => Grounds.Make(Option("ground", "field"), scenario, seed);
 var times = new StepTimes(); var measured = new Measurements(seconds * Scenario.UpdatesPerSecond, scenario.Players);
 using var log = new ActionLog(logPath);
 var region = new Region(content, scenario, seed, Ground(), log, times);
@@ -50,6 +50,7 @@ var report = new
     parts = new { ground = Option("ground", "field"), nearby = Option("nearby", "none"), saving = Option("saving", "none") },
     processor = Machine.Processor(), cores = Environment.ProcessorCount, serverGc = GCSettings.IsServerGC, gen0Size = Environment.GetEnvironmentVariable("DOTNET_GCgen0size"),
     planned = new { scenario.PlayerHitsPerSecond, scenario.SquadHitsPerSecond, scenario.CreatureHitsPerSecond, scenario.WorldChangesPerSecond },
+    squadsMarch = scenario.SquadsMarch, ground = region.Ground.Report(),
     measured = measured.Report(),
     correct = new { fingerprint, replayMatches = fingerprint == replayed, recountDifferences = wrong.Count, firstDifferences = wrong.Take(5) },
 };

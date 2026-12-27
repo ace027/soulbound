@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Soulbound.Regions;
+using Soulbound.Regions.Ground;
 using Soulbound.Regions.Nearby;
 
 namespace Soulbound.Bots;
@@ -31,6 +32,9 @@ public sealed class Bot
     public int Gains { get; private set; }
     /// <summary>What the player sees around them. Empty if the server sends no nearby updates.</summary>
     public NearbyView View { get; } = new();
+    public int WorldChanges { get; private set; }
+    /// <summary>Set this to keep every world change with its number. Changes can arrive out of order; the numbers put them right.</summary>
+    public List<(int Number, PlaceChange Change)>? KeptChanges { get; set; }
     public List<string> Problems { get; } = [];
     public List<float> AnswerMs { get; } = [];
     public long PacketsLost => _toServer.Lost + _fromServer.Lost;
@@ -92,6 +96,7 @@ public sealed class Bot
             if (number <= _messagesReceived || !_early.Add(number)) continue;   // had it already
             while (_early.Remove(_messagesReceived + 1)) _messagesReceived++;
             if (m.Kind == MessageKind.Gain) { Gains++; continue; }
+            if (m.Kind == MessageKind.WorldChange) { WorldChanges++; KeptChanges?.Add((number, m.Change!)); continue; }
             Results++;
             if (_unanswered.Remove(m.ActionId, out var asked)) AnswerMs.Add((float)((now - asked) * 1000.0 / Stopwatch.Frequency));
             else Problems.Add($"a second result for action {m.ActionId}, or a result nobody asked for");
