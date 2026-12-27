@@ -1,0 +1,212 @@
+using Soulbound.Rules;
+using Soulbound.Sim;
+using static Soulbound.Rules.Tests.TestData;
+
+namespace Soulbound.Rules.Tests;
+
+public class SharedWorldTests
+{
+    private static SharedWorldAssumed Asm => Config.Assumed.SharedWorld;
+
+    private static (SharedWorld World, List<BotAgent> Bots) Play(int seed, int count, int days, WorldSwitches? on = null)
+    {
+        var bots = BotFactory.Build(Content, seed, count, shares: Asm.MixSpecShares);
+        var world = new SharedWorld(Content, days, on); world.Run(bots, seed);
+        return (world, bots);
+    }
+
+    private static LifeState Grown(string race, int stage, int level)
+    {
+        var l = NewLife(race); l.Stage = stage; l.LifeLevel = level; l.Hp = LifeEngine.Derive(l).MaxHp; return l;
+    }
+
+    // ---- economy
+
+    [Fact]
+    public void CoinSourcesAndSinksMatchTheItemsTab()
+    {
+        var e = Spec.Economy;
+        Assert.Equal([2, 5, 20, 80, 500], Economy.CreatureTiers.Select(t => Economy.CreatureCoin(e, t, 1)));
+        Assert.Equal(80.0 / 3, Economy.CreatureCoin(e, "champion", 3), 9);           // split among the party
+        Assert.Equal([50.0, 300.0], new[] { Economy.QuestCoin(e, 1), Economy.QuestCoin(e, 5) });
+        Assert.Equal(10, Economy.RepairCost(e, 100, 0), 9);                          // 10% of base price for a full repair
+        Assert.Equal(5, Economy.RepairCost(e, 100, 0.5), 9);
+        Assert.Equal([100.0, 10.0, 15.0], new[] { Good.Weapon, Good.Potion, Good.Shard }.Select(g => Economy.Anchor(Config, g)));
+        Assert.Equal([100.0, 400.0], new[] { Economy.TargetCoinPerHour(e, 1), Economy.TargetCoinPerHour(e, 7) });
+    }
+
+    [Fact]
+    public void AnNpcMerchantSellsAtFullPriceAndBuysAtFortyPercent()
+    {
+        var m = new Market(Config); var w = new Wallet { Coin = 100 }; var me = new object();
+        Assert.True(m.Buy(w, Good.Weapon, me)); Assert.Equal(0, w.Coin, 9);
+        Assert.False(m.Buy(w, Good.Potion, me));                                     // no coin, no sale
+        w[Good.Weapon] = 3; m.Sell(w, Good.Weapon, 3, me, _ => { });                 // one is listed, two go to the NPC
+        Assert.Equal(80, w.Coin, 9); Assert.Equal(1, m.Listed[(int)Good.Weapon]);
+    }
+
+    [Fact]
+    public void ASaleBetweenPlayersPaysFivePercentTaxAndKeepsTheRest()
+    {
+        var m = new Market(Config); var seller = new Wallet { [Good.Weapon] = 1 }; var buyer = new Wallet { Coin = 100 };
+        m.Sell(seller, Good.Weapon, 1, seller, c => seller.Coin += c);
+        Assert.True(m.Buy(buyer, Good.Weapon, buyer));
+        Assert.Equal(90, 100 - buyer.Coin, 9);                                       // listed at 90% of base
+        Assert.Equal(90 * 0.95, seller.Coin, 9); Assert.Equal(90 * 0.05, m.Removed["market tax"], 9);
+    }
+
+    [Fact]
+    public void SupplyAndDemandMoveAPriceBetweenHalfAndDoubleItsListedValue()
+    {
+        double Next(double price, double demand, double supply) => Economy.NextPrice(Spec.Economy, Config.Assumed.SharedWorld.Economy, price, 100, demand, supply);
+        Assert.InRange(Next(100, 20, 10), 101, 199); Assert.InRange(Next(100, 10, 20), 51, 99);
+        Assert.Equal(200, Next(100, 1e6, 1), 9); Assert.Equal(50, Next(100, 1, 1e6), 9);
+        Assert.Equal(100, Next(170, 5, 5), 9);    // back to the listed value when they match
+        Assert.Equal(170, Next(170, 0, 0), 9);    // no trade, no change
+    }
+
+    [Fact]
+    public void ADayIsTheAverageOfItsFactionSteps()
+    {
+        var m = new Market(Config); var w = new Wallet { Coin = 1e6 };
+        for (var i = 0; i < 50; i++) m.Buy(w, Good.Weapon, w);
+        m.FactionStep(); var high = m.Price[0]; m.FactionStep(); m.CloseDay();
+        Assert.True(high > 100); Assert.Equal(high, m.PriceHistory[1][0], 9); Assert.True(m.Index[1] > 1);
+        m.CloseDay(); Assert.Equal(high, m.PriceHistory[2][0], 9);
+    }
+
+    [Fact]
+    public void ARealDayHoldsAboutFiveInGameWeeks() => Assert.Equal(1440.0 / 280, Market.InGameWeeksPerRealDay(Spec.Time), 9);
+
+    [Fact]
+    public void EveryCoinIsAccountedFor()
+    {
+        var (world, bots) = Play(3, 60, 12);
+        var made = world.Market.Minted.Values.Sum() - world.Market.Removed.Values.Sum();
+        Assert.True(world.Market.Minted.Values.Sum() > 1000);
+        // Sales whose listing is still unsold hold no coin, so what was made and not removed is exactly what is held.
+        Assert.Equal(made, bots.Sum(b => b.World.Wallet.Coin), 3);
+        Assert.All(bots, b => { Assert.True(b.World.Wallet.Coin >= -1e-6); Assert.All(b.World.Wallet.Goods, g => Assert.True(g >= 0)); });
+    }
+
+    // ---- player versus player
+
+    [Fact]
+    public void ZonesFollowTheMap()
+    {
+        Assert.Equal(Zone.Sanctuary, Pvp.ZoneOf(Config, Content.Regions["sunfields"], 89, 90));
+        Assert.Equal(Zone.Wilds, Pvp.ZoneOf(Config, Content.Regions["magma_rift"], 10, 90));
+        Assert.Equal(Zone.Contested, Pvp.ZoneOf(Config, Content.Regions["magma_rift"], 89, 90));   // boss lairs during Dusk
+    }
+
+    [Fact]
+    public void FledglingsAreProtectedUntilTenLevelsFiveDaysOrTheirFirstAttack()
+    {
+        var l = NewLife(); Assert.True(Pvp.IsProtected(Config, l));
+        l.LifeLevel = 10; Assert.False(Pvp.IsProtected(Config, l)); l.LifeLevel = 1;
+        l.PlayMinutes = 200; Assert.False(Pvp.IsProtected(Config, l)); l.PlayMinutes = 0;
+        l.AttackedAPlayer = true; Assert.False(Pvp.IsProtected(Config, l));
+    }
+
+    [Fact]
+    public void KillingAMuchWeakerPlayerEarnsNothingAndIsCruel()
+    {
+        Assert.True(Pvp.IsMuchWeaker(Config, Grown("human", 4, 30), Grown("human", 2, 12)));
+        Assert.True(Pvp.IsMuchWeaker(Config, Grown("human", 2, 18), Grown("human", 1, 8)));
+        Assert.False(Pvp.IsMuchWeaker(Config, Grown("human", 3, 21), Grown("human", 2, 12)));
+        Assert.False(Pvp.EarnsRewards(true, false, false)); Assert.Equal(0, Pvp.LootFraction(Config, Zone.Contested, true, false));
+        Assert.True(Pvp.CrueltyFor(Config, true, false, false, Zone.Wilds) > 0); Assert.Equal(0, Pvp.CrueltyFor(Config, false, false, false, Zone.Wilds));
+    }
+
+    [Fact]
+    public void LootFollowsTheZone()
+    {
+        Assert.Equal(0.5, Pvp.LootFraction(Config, Zone.Wilds, false, false)); Assert.Equal(1, Pvp.LootFraction(Config, Zone.Contested, false, false));
+        Assert.Equal(0, Pvp.LootFraction(Config, Zone.Sanctuary, false, false));
+    }
+
+    [Fact]
+    public void KillingAVowKeeperCostsFarMoreKarmaButLessInContestedGround()
+    {
+        var wilds = Pvp.CrueltyFor(Config, false, true, false, Zone.Wilds);
+        Assert.True(wilds >= 5 * Pvp.CrueltyFor(Config, true, false, false, Zone.Wilds));
+        Assert.True(Pvp.CrueltyFor(Config, false, true, false, Zone.Contested) < wilds);
+        Assert.False(Pvp.EarnsRewards(false, true, false)); Assert.False(Pvp.EarnsRewards(false, true, true));
+    }
+
+    [Fact]
+    public void AStrongPlayerBeatsAWeakOneAndSeesItComing()
+    {
+        var strong = Grown("human", 4, 40); var weak = Grown("human", 1, 3);
+        Assert.True(Pvp.PredictHpLeft(Content, strong, weak) > 0.7); Assert.True(Pvp.PredictHpLeft(Content, weak, strong) < 0);
+        var r = Pvp.Fight(Content, new DuelSide { Life = strong }, new DuelSide { Life = weak }, new Random(1));
+        Assert.True(r.DefenderDied); Assert.True(strong.AttackedAPlayer); Assert.False(weak.AttackedAPlayer);
+    }
+
+    [Fact]
+    public void AnEvenPlayerFightLastsLongEnoughToReact()
+    {
+        // The Numbers tab asks for 10 to 15 seconds. Recorded at level 15: longer with only basic attacks. Update this when the design or the constants change.
+        double Seconds(string? skill)
+        {
+            LifeState Make() { var l = Grown("human", 2, 15); if (skill is not null) l.Skills[skill] = new SkillState { Id = skill }; l.Motes = LifeEngine.Derive(l).MaxMotes; return l; }
+            var t = Enumerable.Range(0, 201).Select(i => Pvp.Fight(Content, new DuelSide { Life = Make() }, new DuelSide { Life = Make() }, new Random(i)).Seconds).Order().ToList();
+            return t[100];
+        }
+        Assert.Equal(24, Seconds(null)); Assert.Equal(14, Seconds("ember_touch"));
+    }
+
+    [Fact]
+    public void AVowKeeperWhoOnlyDefendsKeepsTheVowAndOneWhoStrikesLosesIt()
+    {
+        var calm = Grown("human", 2, 15); calm.VowKeeper = true; var foe = Grown("human", 2, 15);
+        Pvp.Fight(Content, new DuelSide { Life = foe }, new DuelSide { Life = calm, WillNotHarm = true, FleeBelowHp = 1 }, new Random(4));
+        Assert.True(calm.VowKeeper); Assert.False(calm.Oathbreaker); Assert.Equal(LifeEngine.Derive(foe).MaxHp, foe.Hp, 6);
+        var liar = Grown("human", 2, 15); liar.VowKeeper = true;
+        Pvp.Fight(Content, new DuelSide { Life = liar }, new DuelSide { Life = Grown("human", 2, 15) }, new Random(4));
+        Assert.False(liar.VowKeeper); Assert.True(liar.Oathbreaker);
+    }
+
+    [Fact]
+    public void RepeatedKillsRaiseABounty() => Assert.Equal([0, 0, 1, 1, 2, 5], new[] { 0, 2, 3, 5, 6, 60 }.Select(k => Pvp.BountyTier(Config, k)));
+
+    // ---- karma
+
+    [Fact]
+    public void MercyLeansTheDrawToSpiritsAndHumanoidsAndCrueltyToMonsters()
+    {
+        Assert.True(Pvp.RaceWeight(Config, "spirit", 500, 0) > 1.5); Assert.Equal(1, Pvp.RaceWeight(Config, "monster", 500, 0));
+        Assert.True(Pvp.RaceWeight(Config, "monster", 0, 500) > 1.5); Assert.Equal(1, Pvp.RaceWeight(Config, "humanoid", 0, 500));
+        Assert.Equal(1, Pvp.RaceWeight(Config, "spirit", 0, 0), 9);
+        Assert.Equal(Pvp.RaceWeight(Config, "monster", 0, 500), Pvp.RaceWeight(Config, "monster", 5000, 500));   // mercy never cancels cruelty
+    }
+
+    // ---- the whole world
+
+    [Fact]
+    public void TheSameSeedReplaysTheSameSharedWorld()
+    {
+        string Text() { var (w, b) = Play(5, 40, 8); return WorldReport.Build(Content, w, b).Markdown + string.Join("\n", w.Attacks) + string.Join("\n", b.SelectMany(x => x.World.Lives)); }
+        Assert.Equal(Text(), Text());
+    }
+
+    [Fact]
+    public void WithEverySystemOffTheSharedWorldPlaysExactlyLikePhaseOne()
+    {
+        var (_, shared) = Play(6, 24, 8, new WorldSwitches(false, false, false, false));
+        var alone = BotFactory.Build(Content, 6, 24, shares: Asm.MixSpecShares); var sim = new Simulator(Content, 8);
+        foreach (var b in alone) sim.Run(b);
+        Assert.Equal(alone.SelectMany(b => b.Lives).Select(l => (l.BotId, l.RaceId, l.LifeLevel, l.Essence, l.PlayHours, l.End)), shared.SelectMany(b => b.Lives).Select(l => (l.BotId, l.RaceId, l.LifeLevel, l.Essence, l.PlayHours, l.End)));
+    }
+
+    [Fact]
+    public void NobodyIsAttackedWhileProtectedAndNoVowKeeperEverAttacks()
+    {
+        var (world, bots) = Play(7, 120, 20);
+        Assert.NotEmpty(world.Attacks);
+        Assert.DoesNotContain(world.Attacks, a => a.Zone == "Sanctuary");
+        Assert.DoesNotContain(world.Attacks, a => a.Attacker is not ("griefer" or "fighter"));
+        Assert.All(bots.SelectMany(b => b.World.Lives).Where(l => l.Vow), l => { Assert.Equal(0, l.PlayerKills); Assert.False(l.Oathbreaker); });
+        Assert.All(bots, b => Assert.Equal(b.Lives.Count, b.World.Lives.Count));
+    }
+}

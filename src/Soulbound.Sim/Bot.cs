@@ -20,6 +20,7 @@ public sealed class BotAgent
     public LifeState Life { get; set; } = null!;
     public string Region { get; set; } = "sunfields";
     public double Clock { get; set; }          // real minutes since the turning opened
+    public double BudgetMinutes { get; set; }  // play time left today
     public List<LifeRecord> Lives { get; } = [];
     public int RevivedThisLife { get; set; }
     public int FallsTotal { get; set; }
@@ -47,11 +48,14 @@ public sealed class BotAgent
     public Dictionary<string, double> SecondsBy { get; } = [];
     public Dictionary<string, int> EventsBy { get; } = [];
     public Dictionary<string, int> StaleBy { get; } = [];
+    /// <summary>Shared-world state; unused when bots play alone (Phase 1).</summary>
+    public WorldState World { get; } = new();
 }
 
 /// <summary>Plays one bot through a turning. Bots choose actions; the Rules library decides what happens.</summary>
-public sealed class Simulator(ContentSet content, int days)
+public sealed class Simulator(ContentSet content, int days, SharedWorld? world = null)
 {
+    private readonly SharedWorld? _world = world;
     private readonly ContentSet _c = content;
     private readonly GameConfig _cfg = content.Config;
 
@@ -60,35 +64,57 @@ public sealed class Simulator(ContentSet content, int days)
         StartLife(bot);
         for (var day = 0; day < days; day++)
         {
-            var budget = bot.HoursPerDay * 60;
-            bot.Clock = day * 1440.0 + bot.Rng.NextDouble() * (1440 - budget);
-            LifeEngine.Advance(bot.Life, Math.Max(0, bot.Clock - bot.Life.ClockMinutes), playing: false);
-            while (budget > 0)
-            {
-                var before = bot.Life;
-                var seconds = Step(bot);
-                var minutes = seconds / 60.0;
-                if (ReferenceEquals(before, bot.Life)) LifeEngine.Advance(bot.Life, minutes, playing: true);
-                bot.Clock += minutes; budget -= minutes;
-                if (!ReferenceEquals(before, bot.Life)) { bot.Life.ClockMinutes = bot.Clock; bot.Life.BornClockMinutes = bot.Clock; bot.Life.StageLog[0] = new StageReach(1, 0, bot.Clock, 1); }
-            }
+            StartDay(bot, day);
+            while (bot.BudgetMinutes > 0) PlayStep(bot);
         }
+        Close(bot);
+    }
+
+    internal void StartDay(BotAgent bot, int day)
+    {
+        bot.BudgetMinutes = bot.HoursPerDay * 60;
+        bot.Clock = day * 1440.0 + bot.Rng.NextDouble() * (1440 - bot.BudgetMinutes);
+        LifeEngine.Advance(bot.Life, Math.Max(0, bot.Clock - bot.Life.ClockMinutes), playing: false);
+    }
+
+    /// <summary>Take one step and move the bot's clock past it.</summary>
+    internal double PlayStep(BotAgent bot)
+    {
+        var before = bot.Life;
+        var seconds = Step(bot);
+        Spend(bot, before, seconds);
+        return seconds;
+    }
+
+    /// <summary>Charge time to a bot. <paramref name="before"/> is the life it had when the time began; if that life has ended, the new one is born now.</summary>
+    internal void Spend(BotAgent bot, LifeState before, double seconds)
+    {
+        var minutes = seconds / 60.0;
+        if (ReferenceEquals(before, bot.Life)) LifeEngine.Advance(bot.Life, minutes, playing: true);
+        bot.Clock += minutes; bot.BudgetMinutes -= minutes;
+        if (!ReferenceEquals(before, bot.Life)) { bot.Life.ClockMinutes = bot.Clock; bot.Life.BornClockMinutes = bot.Clock; bot.Life.StageLog[0] = new StageReach(1, 0, bot.Clock, 1); }
+    }
+
+    internal void Close(BotAgent bot)
+    {
         // The turning closing is a peaceful passing: everyone still alive is distilled, with no death imprint (World tab).
         Record(bot, "turning ended", turningEnded: true, SoulEngine.Distill(_c, bot.Soul, bot.Life));
     }
 
-    private void StartLife(BotAgent bot)
+    internal void StartLife(BotAgent bot)
     {
-        var race = bot.ForceFirstRace is { } forced && bot.Soul.Lives == 0 ? _c.Races[forced] : SoulEngine.DrawRace(_c, bot.Soul, bot.Rng);
+        var race = bot.ForceFirstRace is { } forced && bot.Soul.Lives == 0 ? _c.Races[forced] : SoulEngine.DrawRace(_c, bot.Soul, bot.Rng, _world?.On.Karma == true);
         bot.Life = LifeEngine.Create(_c, race, bot.Clock, bot.Soul);
         bot.Region = "sunfields"; bot.RevivedThisLife = 0;
         bot.Life.CurrentRegion = bot.Region; bot.Life.VisitedRegions.Add(bot.Region);
         PickGoal(bot);
         bot.TargetBranch = bot.GoalFormId;   // the branch it picked at birth
+        _world?.OnBirth(bot);
     }
 
     private void Record(BotAgent bot, string end, bool turningEnded, Distillation d)
     {
+        _world?.OnLifeEnd(bot, turningEnded);
         var l = bot.Life;
         var stageHours = Enumerable.Repeat(double.NaN, 8).ToArray(); var stageDay = Enumerable.Repeat(double.NaN, 8).ToArray();
         foreach (var s in l.StageLog) { stageHours[s.Stage] = s.PlayMinutes / 60; stageDay[s.Stage] = s.ClockMinutes / 1440; }
@@ -136,6 +162,7 @@ public sealed class Simulator(ContentSet content, int days)
         if (l.Hp < P.RestBelowHp * st.MaxHp) return Rest(bot, st);
         var region = _c.Regions[bot.Region];
         if (l.Race.Id == "mycelium" && region.Sunlit && IsDaytime(bot)) return Travel(bot);   // open sun drains Manifestation
+        if (_world?.WantsToStalk(bot) == true) return _world.CanStalk(bot) ? Stalk(bot) : Travel(bot);
         // A bot with a goal does what that goal needs some of the time, and otherwise plays its usual mix.
         if (bot.GoalActions.Count > 0 && rng.NextDouble() < P.SteeringStrength)
         {
@@ -182,12 +209,20 @@ public sealed class Simulator(ContentSet content, int days)
         _ => throw new InvalidOperationException($"unknown bot action '{action}'"),
     };
 
+    /// <summary>A Griefer looks for a player here. The world resolves the meeting right after this step.</summary>
+    private double Stalk(BotAgent bot)
+    {
+        bot.LastAction = "stalk"; bot.World.Stalking = true;
+        return _cfg.Assumed.SharedWorld.Pvp.StalkSeconds;
+    }
+
     private bool IsDaytime(BotAgent bot) => bot.Clock % _cfg.Spec.Time.InGameDayRealMinutes < _cfg.Spec.Time.InGameDayRealMinutes / 2;
 
     private double Rest(BotAgent bot, Stats st)
     {
         bot.LastAction = "rest";
         var l = bot.Life;
+        _world?.DrinkPotion(bot, st);
         var seconds = Math.Max(5, (st.MaxHp - l.Hp) / (_cfg.Assumed.Pacing.RestHpRegenPerSecond * st.MaxHp));
         l.Hp = st.MaxHp; l.Motes = st.MaxMotes;
         return seconds;
@@ -220,7 +255,8 @@ public sealed class Simulator(ContentSet content, int days)
     private string[] TagsOf(string action) => _cfg.Assumed.Bots.ActionTags[action];
     private int RegionTier(string regionId) => Math.Max(1, _c.Regions[regionId].DangerTier);
     private static int CreatureTier(CreatureDef def) => Array.IndexOf(TierOrder, def.Tier) + 1;
-    private List<CreatureDef> CreaturesIn(string regionId) => _c.Creatures.Values.Where(c => c.Regions.Contains(regionId)).ToList();
+    private readonly Dictionary<string, List<CreatureDef>> _creaturesIn = content.Regions.Keys.ToDictionary(r => r, r => content.Creatures.Values.Where(c => c.Regions.Contains(r)).ToList());
+    private List<CreatureDef> CreaturesIn(string regionId) => _creaturesIn[regionId];
 
     private double Explore(BotAgent bot, bool steered)
     {
@@ -290,6 +326,7 @@ public sealed class Simulator(ContentSet content, int days)
 
     private double Craft(BotAgent bot)
     {
+        if (_world?.TakeCraftInputs(bot) == false) return Gather(bot, steered: false);   // nothing to work with: go and get some
         bot.LastAction = "craft";
         var l = bot.Life; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Crafts);
@@ -322,6 +359,7 @@ public sealed class Simulator(ContentSet content, int days)
     /// <summary>Brew toxins and acids (poison, acid); base weight 3.</summary>
     private double Brew(BotAgent bot)
     {
+        if (_world?.TakeBrewInputs(bot) == false) return Gather(bot, steered: false);
         bot.LastAction = "brew";
         var recipe = PickWork(bot, _cfg.Assumed.Bots.RecipesPerRegion);
         Event(bot, TagsOf("brew"), "brew", WorkRisk(bot), Formulas.Context("brew", $"recipe{recipe}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkTier(bot.Region, recipe));
@@ -337,6 +375,7 @@ public sealed class Simulator(ContentSet content, int days)
         var wanted = steered ? WantedNodes(bot) : null;
         if (wanted is { Count: 0 }) return Travel(bot);   // nothing here helps the goal: move on, as a steered explorer does
         var node = wanted is null ? PickWork(bot, _cfg.Assumed.Bots.ResourcesPerRegion) : wanted[bot.Rng.Next(wanted.Count)];
+        _world?.OnGather(bot);
         LifeEngine.AbsorbMaterial(bot.Life, MaterialKind(bot.Region, node), WorkTier(bot.Region, node), IsOre(node));
         Event(bot, TagsOf("gather"), "gather", WorkRisk(bot), Formulas.Context("gather", $"resource{node}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkTier(bot.Region, node));
         AfterAction(bot);
@@ -529,7 +568,7 @@ public sealed class Simulator(ContentSet content, int days)
         var stretch = P.RiskAppetite > 0 && rng.NextDouble() < P.RiskAppetite;
         var level = stretch ? baseLevel + rng.Next(1, Math.Max(1, P.LevelsAboveMax) + 1) : baseLevel;
         var minHp = stretch ? Math.Min(P.MinHpFractionAfterFight, asm.Bots.StretchMinHpFraction) : P.MinHpFractionAfterFight;
-        var candidates = _c.Creatures.Values.Where(c => c.Regions.Contains(region.Id)).ToList();
+        var candidates = CreaturesIn(region.Id);
 
         // Judge each option; keep the ones the bot is willing to take.
         var weighted = new List<(CreatureDef Def, int Pack, int Party, double Weight)>();
@@ -561,12 +600,13 @@ public sealed class Simulator(ContentSet content, int days)
         var foes = Enumerable.Range(0, packSize).Select(_ => Combat.MakeFoe(_c, def2, foeLevel)).ToList();
         var opts = new FightOptions
         {
-            Region = region, FleeBelowHp = P.FleeBelowHp, RetreatMistakeChance = P.RetreatMistakeChance, Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party,
+            Region = region, FleeBelowHp = P.FleeBelowHp, RetreatMistakeChance = P.RetreatMistakeChance, Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party, WeaponMultiplier = _world?.WeaponMultiplier(bot) ?? 1,
             RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
         };
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);
         Encounters.Apply(_c, l, res, foes, opts, startFrac, rng);
+        _world?.OnKills(bot, res.Killed, chosen.Party);
         if (chosen.Party > 1)
         {
             bot.PartyFights++; bot.PartyWon += res.Won ? 1 : 0; bot.PartyFled += res.Fled ? 1 : 0; bot.PartyDied += res.Died ? 1 : 0; bot.PartyShareSum += res.PlayerShare;
@@ -590,7 +630,7 @@ public sealed class Simulator(ContentSet content, int days)
     // ------------------------------------------------------------- death
 
     /// <summary>The character falls. Allies may revive them within the window; otherwise the life ends and the soul is distilled. Returns seconds spent waiting.</summary>
-    private double Fall(BotAgent bot, string cause)
+    internal double Fall(BotAgent bot, string cause, LifeState? killer = null)
     {
         var l = bot.Life; var rev = _cfg.Assumed.Revival; var rng = bot.Rng; var time = _cfg.Spec.Time;
         bot.FallsTotal++;
@@ -600,12 +640,15 @@ public sealed class Simulator(ContentSet content, int days)
             l.DriftTouchedUntilMinute = l.ClockMinutes + wait + rev.DriftTouchedInGameDays * time.InGameDayRealMinutes;
             l.Hp = LifeEngine.Derive(l).MaxHp * rev.RevivedHpFraction;
             bot.RevivedThisLife++; bot.RevivedTotal++;
+            bot.World.DownUntil = bot.Clock + wait;
             return wait * 60;
         }
         double waited;
         if (rng.NextDouble() < rev.LetGoImmediatelyChance) { waited = 0; bot.FinishedOffTotal++; }
         else waited = time.RevivalWindowRealMinutes;
         var distillation = SoulEngine.Distill(_c, bot.Soul, l, cause);
+        if (killer is not null) distillation = distillation with { DeathImprint = SoulEngine.SeedPlayerDeathImprint(_c, bot.Soul, killer) };
+        bot.World.DownUntil = bot.Clock + waited;
         Record(bot, $"died to {cause}", turningEnded: false, distillation);
         StartLife(bot);
         return waited * 60;   // the new life starts after the wait
