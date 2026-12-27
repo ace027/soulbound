@@ -22,6 +22,8 @@ public sealed class LiveCombat
     private double _startHpFraction = 1, _fightStart, _lastBlow = double.NegativeInfinity;
     private double _busyUntil, _lastSwingEnd = double.NegativeInfinity, _guardSince, _guardEnd = double.NegativeInfinity, _dodgeSince = double.NegativeInfinity;
     private int _nextStep;
+    private double _fallenAt;
+    private bool _letGo;
     private bool _guardCanBeTimed;
 
     public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng) { _c = content; Life = life; Region = region; _rng = rng; }
@@ -35,6 +37,12 @@ public sealed class LiveCombat
     public bool Guarding { get; private set; }
     public bool Dodging => Time < _dodgeSince + Live.DodgeSeconds;
     public bool Fallen => Life.Hp <= 0;
+    /// <summary>The creature that struck the last blow, once the player has fallen.</summary>
+    public string? KilledBy { get; private set; }
+    /// <summary>How long a fallen player can still be brought back. A whole hour of real time, whatever happens around them.</summary>
+    public double RevivalSecondsLeft => Fallen ? Math.Max(0, _fallenAt + Spec.Time.RevivalWindowRealMinutes * 60 - Time) : 0;
+    /// <summary>The fallen soul has let go, or its hour ran out. Nothing can bring this life back.</summary>
+    public bool LifeOver => Fallen && (_letGo || RevivalSecondsLeft <= 0);
     public bool InFight => _foes.Count > 0;
     /// <summary>Blocks in the fight still going. They are added to the life's own count when it ends.</summary>
     public int BlocksThisFight => InFight ? _result.Blocks : 0;
@@ -96,6 +104,19 @@ public sealed class LiveCombat
         return true;
     }
 
+    // ---- falling -------------------------------------------------------------
+
+    /// <summary>A fallen soul passes into the Drift without waiting for help.</summary>
+    public void LetGo() { if (Fallen) _letGo = true; }
+
+    /// <summary>Someone brings the fallen player back. False when there is nobody to bring back, or it is too late.</summary>
+    public bool Revive()
+    {
+        if (!Fallen || LifeOver || InFight) return false;
+        LifeEngine.Revive(Life); KilledBy = null; Will = 0;
+        return true;
+    }
+
     // ---- the creatures -------------------------------------------------------
 
     /// <summary>A creature turns on the player. It can't land a blow for a moment, the same moment as in the simulator.</summary>
@@ -142,7 +163,7 @@ public sealed class LiveCombat
         _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id);
         _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);
-        if (Fallen) { _result.KilledBy ??= foe.Def.Id; Guarding = false; }
+        if (Fallen) { _result.KilledBy ??= foe.Def.Id; KilledBy = foe.Def.Id; _fallenAt = Time; Guarding = false; }
         return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
     }
 
@@ -153,7 +174,7 @@ public sealed class LiveCombat
     {
         if (seconds <= 0) return null;
         Time += seconds;
-        LifeEngine.Advance(Life, seconds / 60, playing: true);
+        LifeEngine.Advance(Life, seconds / 60, playing: !Fallen);   // the hour spent fallen isn't time lived
         if (Time > _busyUntil) CurrentSwing = null;
 
         var standing = _foes.Count(f => f.Alive);
@@ -196,7 +217,8 @@ public sealed class LiveCombat
     private void GainWill(double amount)
     {
         var low = Life.Hp / LifeEngine.Derive(Life).MaxHp < Spec.Will.LowHpThreshold ? Spec.Will.LowHpMultiplier : 1;
-        Will = Math.Min(MaxWill, Will + amount * low);
+        var touched = LifeEngine.IsDriftTouched(Life) ? Live.DriftTouchedWillMultiplier : 1;
+        Will = Math.Min(MaxWill, Will + amount * low * touched);
     }
 
     private double Variance() => 1 + (_rng.NextDouble() * 2 - 1) * Assumed.DamageVariance;
