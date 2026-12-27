@@ -25,7 +25,7 @@ Writes `out/report.md` and `out/report.json` (about 10 s). Same seed, same repor
 
 ## What the run does
 
-100 bots (31 Fighter, 19 Explorer, 19 Crafter, 12 Peaceful, 19 Casual: the spec's 25/15/15/10/15 shares renormalised) play 90 simulated days, plus top-up bots so every race has at least 30 lives (the first life is always Humanoid, so Slime and Mycelium need them). Each bot gets a play schedule (casual 1 h/day, regular 2.5, hardcore 6) separate from its personality. At birth a bot picks a target branch in its race's tree, weighted by personality, and steers toward its conditions. Bots pick actions (hunt, explore, meditate, spare, heal, persuade, craft, trade, tend, brew, travel, rest); the Rules library resolves them. Every affinity event also grants XP (weight x 10 x tier multiplier; the x10 is assumed). Race evolution reads the Form tally (affinity since the last evolution). Falls follow the spec: a one-hour revival window, ally revival, or letting go; then distillation, imprints and a weighted rebirth. A turning closing is a peaceful passing (World tab), so every life still alive on day 90 is distilled too, with no death imprint.
+100 bots (31 Fighter, 19 Explorer, 19 Crafter, 12 Peaceful, 19 Casual: the spec's 25/15/15/10/15 shares renormalised) play 90 simulated days, plus top-up bots so every race has at least 30 lives (the first life is always Humanoid, so Slime, Goblin and Mycelium need them). Each bot gets a play schedule (casual 1 h/day, regular 2.5, hardcore 6) separate from its personality. At birth a bot picks a target branch in its race's tree, weighted by personality, and steers toward its conditions. Bots pick actions (hunt, explore, meditate, spare, heal, persuade, craft, trade, tend, brew, travel, rest); the Rules library resolves them. Every affinity event also grants XP (weight x 10 x tier multiplier; the x10 is assumed). Race evolution reads the Form tally (affinity since the last evolution). Falls follow the spec: a one-hour revival window, ally revival, or letting go; then distillation, imprints and a weighted rebirth. A turning closing is a peaceful passing (World tab), so every life still alive on day 90 is distilled too, with no death imprint.
 
 ## Where each spec number lives
 
@@ -63,6 +63,11 @@ Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoe
 ## Content
 
 - Races: **Human**, **Slime** and **Mycelium**, each with its full evolution tree from the Races tab (24 + 22 + 24 forms). Where a condition has a close counter the rule uses it (Puffcap: `spares` 20, Mold Mat: `form_kills` 30, Deep Mat: `discoveries` 10, Glowcap: `heals` 30, Deep Root: `regions_visited` 3, Heart of the Network: `regions_visited` 6); the rest are locked (`rule: null`). Those six counter rules are proxies, not exact matches.
+- Races for the vertical slice: **Elf**, **Dwarf**, **Beastfolk** and **Goblin** (22 + 18 + 18 + 20 forms), copied from the Races tab. All their Stage 2 branches are open except Deep Delver. Three Stage 3 forms are open too: Ranger (`regions_visited` 3), Ironwall (`blocks_made` 500) and Fang Warrior (`form_kills` 30 or `regions_visited` 3). The other forms are locked, because nothing counts their deeds yet. That includes every Goblin form past Stage 2. What the data can't say yet:
+  - Deep Delver needs caves, and the map has none marked. Ironwall's other path, keeping 10 promises, isn't counted.
+  - Nothing earns `honesty` or `cruelty` yet, and blocking doesn't earn `defense` (approved in the Numbers tab, not built), so Shieldbearer opens mainly on mercy.
+  - ASSUMED, as for the first three races: a race's affinity bonus is 25% (the Races tab gives only the tags), and base armor follows the body kind (20).
+  - Hard limits and starting race skills are names only. A Goblin is not yet turned away from towns, and a Dwarf crosses water like anyone else.
 - 21 skills with their real catalog numbers (17 Basic, Devourer, and Ember Touch's three Advanced evolutions).
 - 23 creatures in 5 families (beasts, monsters, undead, elementals, spirits and fae) from the Bestiary, including three lightning creatures (Storm Hawk, Spark Elemental, Thunderhorn Stag), across 40 regions: the 6 starter regions from the World tab plus 34 more (`tools/grow_map.py` generates them).
 - Names live in `strings.en.json`; every file has a `schemaVersion`; `data/schemas/` holds JSON Schemas that the tests validate every data file against.
@@ -130,7 +135,7 @@ To compare races, start the same bots once as each race and stop each after its 
 
 ```
 python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <dir>/<race> --first-race <race> --first-life-hours 25
-python3 tools/batch.py parity --race human=<dir>/human --race slime=<dir>/slime --race mycelium=<dir>/mycelium --out reports/race-parity-12h
+python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... --out reports/race-parity-12h
 ```
 
 Reports: `reports/batch-run19.md` and `reports/world-run19.md` (the current code), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
