@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="src/Soulbound.Engine.Contracts/Soulbound.Engine.Contracts.csproj" />
+  <Project Path="src/Soulbound.Engine.Host/Soulbound.Engine.Host.csproj" />
+  <Project Path="src/Soulbound.Engine.StandIns/Soulbound.Engine.StandIns.csproj" />
+  <Project Path="src/Soulbound.Engine.App/Soulbound.Engine.App.csproj" />
+  <Project Path="tools/Soulbound.Engine.ShaderBuild/Soulbound.Engine.ShaderBuild.csproj" />
+  <Project Path="tests/Soulbound.Engine.Tests/Soulbound.Engine.Tests.csproj" />
+</Solution>

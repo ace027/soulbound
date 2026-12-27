@@ -1,0 +1,33 @@
+<Project>
+  <!--
+    Shader build. Any project with shaders/*.vert.hlsl, *.frag.hlsl or *.comp.hlsl gets them compiled
+    to SPIR-V and embedded in its assembly. ILoadContext.Shader("name.vert") finds them again.
+  -->
+  <PropertyGroup>
+    <ShaderIncludeDir>$(MSBuildThisFileDirectory)src/Soulbound.Engine.Contracts/shaders</ShaderIncludeDir>
+    <ShaderToolProject>$(MSBuildThisFileDirectory)tools/Soulbound.Engine.ShaderBuild/Soulbound.Engine.ShaderBuild.csproj</ShaderToolProject>
+    <ShaderToolDll>$(MSBuildThisFileDirectory)tools/Soulbound.Engine.ShaderBuild/bin/$(Configuration)/net10.0/Soulbound.Engine.ShaderBuild.dll</ShaderToolDll>
+    <ShaderOutDir>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)shaders</ShaderOutDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ShaderSource Include="shaders/*.vert.hlsl;shaders/*.frag.hlsl;shaders/*.comp.hlsl" />
+    <ShaderHeader Include="shaders/*.hlsli;$(ShaderIncludeDir)/*.hlsli" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'@(ShaderSource)' != ''">
+    <EmbeddedResource Include="@(ShaderSource->'$(ShaderOutDir)/%(Filename).spv')" LogicalName="%(Filename)%(Extension)" WithCulture="false" />
+    <!-- The compiler runs on this machine, so it must not inherit the target system of a publish. -->
+    <ProjectReference Include="$(ShaderToolProject)" ReferenceOutputAssembly="false" Private="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishDir;PublishReadyToRun" />
+  </ItemGroup>
+
+  <Target Name="CompileShaders" AfterTargets="ResolveProjectReferences" BeforeTargets="PrepareResources"
+          Condition="'@(ShaderSource)' != ''"
+          Inputs="@(ShaderSource);@(ShaderHeader);$(ShaderToolDll)"
+          Outputs="@(ShaderSource->'$(ShaderOutDir)/%(Filename).spv')">
+    <MakeDir Directories="$(ShaderOutDir)" />
+    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; &quot;$(ShaderToolDll)&quot; &quot;$(ShaderOutDir)&quot; &quot;$(ShaderIncludeDir)&quot; @(ShaderSource->'&quot;%(FullPath)&quot;', ' ')" />
+  </Target>
+</Project>

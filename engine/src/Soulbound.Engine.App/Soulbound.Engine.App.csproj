@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>SoulboundEngine</AssemblyName>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Soulbound.Engine.Host/Soulbound.Engine.Host.csproj" />
+    <ProjectReference Include="../Soulbound.Engine.StandIns/Soulbound.Engine.StandIns.csproj" />
+    <!-- Every part joins the program by being in this folder. Nobody edits this file to add one. -->
+    <ProjectReference Include="../../parts/*/*.csproj" />
+    <!-- Shows that the shared game rules load beside the engine. No rule is used yet. -->
+    <ProjectReference Include="../../../src/Soulbound.Rules/Soulbound.Rules.csproj" />
+  </ItemGroup>
+</Project>
