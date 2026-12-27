@@ -33,7 +33,7 @@ if (opts.TryGetValue("show-saved", out var show)) { using var saved = new Databa
 var crowd = Option("crowd", "normal"); const int QuietEnd = 3 * Scenario.UpdatesPerSecond;
 var scenario = (crowd == WorldMap.Name ? WorldMap.Region(number, (warmup + seconds) * Scenario.UpdatesPerSecond - QuietEnd) : Scenario.Make(crowd, int.Parse(Option("players", "0")), Option("squads", "hold") == "march"))
     with { PlannedGains = planned ? GainRates.Simulator.Times(10) : null, NearEvolution = nearEvolution };
-var times = new StepTimes(); var measured = new Measurements(seconds * Scenario.UpdatesPerSecond, scenario.Players, scenario.WorldChangesPerSecond * 100);
+var times = new StepTimes(); var measured = new Measurements(seconds * Scenario.UpdatesPerSecond, scenario.Players, scenario.WorldChangesPerSecond * 100, opts.GetValueOrDefault("memory-log"));
 using var log = new ActionLog(logPath);
 using var keeper = Keepers.Make(Option("saving", "none"), database, number);
 var recovered = keeper.Recover();

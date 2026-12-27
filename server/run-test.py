@@ -110,6 +110,62 @@ class CpuWatch:
         return (n[-1][1] - n[0][1]) / (n[-1][0] - n[0][0]) if len(n) > 1 else 0
 
 
+class MemoryMap:
+    """Every ten seconds, adds up the server's memory by what the system says each part is. Writes a line each time, so that a run that is cut off still leaves its notes."""
+
+    def __init__(self, pid, path):
+        self.pid, self.path, self.stop = pid, path, threading.Event()
+        self.began = time.monotonic()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self):
+        os.sched_setaffinity(0, {2, 3})   # only this thread: away from the server's cores
+        with open(self.path, "w") as f:
+            while not self.stop.wait(10):
+                try:
+                    f.write(json.dumps({"second": round(time.monotonic() - self.began, 1), **self.parts()}) + "\n")
+                    f.flush()
+                except (FileNotFoundError, ProcessLookupError):
+                    return
+
+    def parts(self):
+        """In MB. .NET reserves one long stretch of addresses for its objects, by far the longest, so that is how it is told from other nameless memory."""
+        maps, rows = [], open(f"/proc/{self.pid}/smaps").read().splitlines()
+        for line in rows:
+            head = line.split(None, 5)
+            if "-" in head[0] and not head[0].endswith(":"):
+                a, b = (int(x, 16) for x in head[0].split("-"))
+                maps.append([a, b, head[5] if len(head) > 5 else "", 0])
+            elif line.startswith("Rss:"):
+                maps[-1][3] = int(head[1]) / 1024
+        stretches = []
+        for m in maps:
+            if not m[2] and stretches and stretches[-1][-1][1] == m[0] and not stretches[-1][-1][2]:
+                stretches[-1].append(m)
+            else:
+                stretches.append([m])
+        objects = max((s for s in stretches if not s[0][2]), key=lambda s: s[-1][1] - s[0][0])
+        out = {"objects": sum(m[3] for m in objects), "arenas": 0, "otherNameless": 0, "heap": 0, "compiledCode": 0, "stack": 0, "files": 0}
+        for s in stretches:
+            if s is objects:
+                continue
+            arena = not s[0][2] and s[0][0] % (64 << 20) == 0 and s[-1][1] - s[0][0] == 64 << 20   # how the C library sets memory aside for a thread
+            for m in s:
+                kind = ("arenas" if arena else "otherNameless") if not m[2] else "heap" if m[2] == "[heap]" else "compiledCode" if "doublemapper" in m[2] else "stack" if m[2].startswith("[stack") else "files"
+                out[kind] += m[3]
+        others = sorted(([round((s[-1][1] - s[0][0]) / 1048576, 1), round(sum(m[3] for m in s), 1), hex(s[0][0])] for s in stretches if s is not objects and not s[0][2]), key=lambda x: -x[1])
+        return {**out, "largestNameless": others[:6]}   # length and use in MB, and where, to follow one stretch through the run
+
+    def end(self):
+        self.stop.set()
+        self.thread.join()
+
+
+def lines_of(path):
+    return [json.loads(x) for x in open(path)]
+
+
 def run(crowd, seed, gen0, a, extra):
     folder = tempfile.mkdtemp(prefix="region-")
     s_out, b_out = os.path.join(folder, "server.json"), os.path.join(folder, "bots.json")
@@ -125,6 +181,9 @@ def run(crowd, seed, gen0, a, extra):
 
 def run_with(crowd, seed, gen0, a, extra, db, folder, s_out, b_out):
     env = environment(gen0)
+    net_log, map_log = a.out + ".memory-net.jsonl", a.out + ".memory-map.jsonl"
+    if a.memory:
+        extra = [*extra, "--memory-log", os.path.abspath(net_log)]
     same = ["--crowd", crowd, "--players", str(a.players), "--seed", str(seed), "--port", str(a.port)]
     server = subprocess.Popen(["taskset", "-c", "0,1", "dotnet", dll(SERVER, "Soulbound.RegionServer"), *same, "--skills", str(a.skills), "--warmup", str(a.warmup), "--seconds", str(a.seconds), "--out", s_out, *extra], cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
     bots = subprocess.Popen(["taskset", "-c", "2,3", "dotnet", dll(BOTS, "Soulbound.Bots"), *same, "--delay", str(a.delay), "--jitter", str(a.jitter), "--loss", str(a.loss), "--out", b_out], cwd=ROOT, stdout=subprocess.DEVNULL)
@@ -132,7 +191,12 @@ def run_with(crowd, seed, gen0, a, extra, db, folder, s_out, b_out):
         while (line := server.stdout.readline()) and line != "started\n":
             pass
         started, watch = time.monotonic(), CpuWatch(db) if db else None
+        memory = MemoryMap(server.pid, map_log) if a.memory else None
         limit = a.warmup + 1.5 * a.seconds + 300   # the check after a run plays it again
+        while not server.stdout.closed and server.poll() is None and time.monotonic() < started + a.warmup + a.seconds:
+            time.sleep(0.2)
+        if memory:
+            memory.end()   # the check after the run needs memory of its own
         codes = server.wait(limit), bots.wait(60)
     finally:
         for p in (server, bots):
@@ -142,6 +206,9 @@ def run_with(crowd, seed, gen0, a, extra, db, folder, s_out, b_out):
         sys.exit(f"{crowd}, seed {seed}: no result (server ended with {codes[0]}, bots with {codes[1]})")
     result = json.load(open(s_out))
     result["bots"] = json.load(open(b_out))
+    if a.memory:
+        result["memoryKinds"] = {"net": lines_of(net_log), "map": lines_of(map_log)}
+        os.remove(net_log), os.remove(map_log)
     if db:
         result["databaseCores"] = watch.cores(a.warmup, a.seconds, started)
         result["diskMs"] = a.disk_ms
@@ -194,7 +261,7 @@ def memory_section(kept, name, a):
     """Whether memory keeps growing, for a run of at least 15 minutes. Compares the last whole minute with the 10th minute of the run, warm-up included."""
     at = max(0, 10 - a.warmup // 60 - 1)
     if a.seconds < 900:
-        return []
+        return kinds_section(kept, name, a) if a.memory else []
     lines = ["", "## Memory over a long run", "", "Each number is the average of one minute. The test's own notes are left out, because the game's server would not have them.", "",
              "| Crowd | Memory setting | Seed | What | 10th minute | Highest after it | Last minute | Growth from the 10th to the last (limit 5%) |", "|---|---|---|---|---|---|---|---|"]
     for s in kept:
@@ -202,6 +269,33 @@ def memory_section(kept, name, a):
             for k, what in (("workingSetMb", "All memory"), ("dataMb", "The game's data in .NET")):
                 v = r["measured"]["memoryPerMinute"][k]
                 lines.append(f"| {name(s)} | {r['seed']} | {what} | {v[at]:.1f} MB | {max(v[at + 1:]):.1f} MB | {v[-1]:.1f} MB | {v[-1] / v[at] - 1:+.1%} |")
+    return lines + (kinds_section(kept, name, a) if a.memory else [])
+
+
+NET = {"workingSet": "All memory", "committed": ".NET: memory it holds", "inUseAfterFull": ".NET: still in use after the newest full clean-up", "gapsAfterFull": ".NET: gaps after the newest full clean-up"}
+MAP = {"objects": "System: .NET's objects", "compiledCode": "System: compiled code", "files": "System: program files", "heap": "System: heap of other libraries", "arenas": "System: the same, set aside per thread", "otherNameless": "System: other nameless memory", "stack": "System: main stack"}
+
+
+def hours(a):
+    """The third and the fifth hour of the run, in minutes with the warm-up included. Shorter runs compare the same shares of their length."""
+    end = (a.warmup + a.seconds) // 60
+    return (end * 2 // 5, end * 3 // 5), (end * 4 // 5, end)
+
+
+def kinds_section(kept, name, a):
+    """What kind of memory grows. The two stretches of time were fixed before the first long run."""
+    early, late = hours(a)
+    lines = ["", "## What kind of memory grows", "", f"Averages of minutes {early[0] + 1} to {early[1]} and {late[0] + 1} to {late[1]}, warm-up included. For all memory, under 2% means that it levels off, and 2% or more that it keeps climbing.", "",
+             "The .NET lines come from the server itself, the system lines from the map that Linux keeps of its memory. The test's own notes are left out of both. The two ways of counting overlap and are not meant to add up.", "",
+             f"| Crowd | Memory setting | Seed | What | Minutes {early[0] + 1} to {early[1]} | Minutes {late[0] + 1} to {late[1]} | Change | Share of the first |", "|---|---|---|---|---|---|---|---|"]
+    for s in kept:
+        for r in s["runs"]:
+            net, maps = r["memoryKinds"]["net"], r["memoryKinds"]["map"]
+            notes = net[-1]["notes"]
+            for rows, names, before in ((net, NET, a.warmup), (maps, MAP, 0)):   # the server counts from the end of the warm-up
+                for k, what in names.items():
+                    x, y = (statistics.fmean(v[k] - (notes if k == "objects" else 0) for v in rows if t[0] * 60 < v["second"] + before <= t[1] * 60) for t in (early, late))
+                    lines.append(f"| {name(s)} | {r['seed']} | {what} | {x:.1f} MB | {y:.1f} MB | {y - x:+.1f} MB | {f'{y / x - 1:+.1%}' if x > 0.05 else '-'} |")
     return lines
 
 
@@ -287,6 +381,7 @@ def main():
     p.add_argument("--saving", default="none", choices=["none", "postgres"])
     p.add_argument("--gains", default="earned", choices=["earned", "simulator10"])
     p.add_argument("--disk-ms", type=float, default=5, help="milliseconds added to every wait for the database's disk")
+    p.add_argument("--memory", action="store_true", help="note every ten seconds what the server's memory is made of, to compare the third fifth of the run with the last")
     p.add_argument("--port", type=int, default=27000, help="below 32768, because the system gives the bots ports from there up")
     p.add_argument("--out", required=True, help="writes this name with .md and .json")
     a, extra = p.parse_known_args()
