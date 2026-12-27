@@ -353,15 +353,17 @@ internal sealed class ChangeBench : IDisposable
 
     private string? WhyInvalid()
     {
-        if (_setup.SoftwareGpu) return "this computer drew it without a graphics card";
-        if (_setup.Facts.Any(f => f.StartsWith("Parts:") && f.Contains("StandIn"))) return "some parts were plain stand-ins";
-        if (_setup.PictureWidth != 1920 || _setup.PictureHeight != 1080) return "the picture was not 1920 x 1080";
-        if (_options.Shot != null || _options.Scenario != null) return "only some of the shots ran";
-        if (_options.Runs < 5 || _options.Seconds < 15 || !_options.Warmup) return "a short run is only a check that the test works";
+        List<string> why = [];
+        if (_setup.SoftwareGpu) why.Add("this computer drew it without a graphics card");
+        if (_setup.Facts.Any(f => f.StartsWith("Parts:") && f.Contains("StandIn"))) why.Add("some parts were plain stand-ins");
+        if (_setup.PictureWidth != 1920 || _setup.PictureHeight != 1080) why.Add("the picture was not 1920 x 1080");
+        // A repeat of one camera is scored if this is the only reason, so every reason must be named.
+        if (_options.Shot != null || _options.Scenario != null || !_options.Plays("scored") || !_options.Plays("extra")) why.Add(ChangeResult.OnlySome);
+        if (_options.Runs < 5 || _options.Seconds < 15 || !_options.Warmup) why.Add("a short run is only a check that the test works");
         double real = _runs.Sum(r => r.Frames.FrameMs.Sum()), clock = _runs.Sum(r => r.Frames.ClockMs);
-        if (Math.Abs(clock - real) > real * 0.05) return "the battle did not run on the real clock, as with --headless or --step";
-        if (_runs.Any(r => r.Frames.LostFocus)) return "another window took over during the test, so please run it again";
-        return null;
+        if (Math.Abs(clock - real) > real * 0.05) why.Add("the battle did not run on the real clock, as with --headless or --step");
+        if (_runs.Any(r => r.Frames.LostFocus)) why.Add("another window took over during the test, so please run it again");
+        return why.Count == 0 ? null : string.Join("; ", why);
     }
 
     private string Finish()

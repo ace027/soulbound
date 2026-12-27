@@ -80,7 +80,7 @@ public partial class ChangingTest : Node3D
         _pictureAt = Number("--at", _pictureAt);
         _outDir = Arg("--out") ?? Path.Combine(OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://") : Path.GetDirectoryName(OS.GetExecutablePath())!, "results");
         // A smaller picture makes a trial without a graphics card bearable.
-        if (Arg("--picture")?.Split('x') is [var wide, var high]) GetWindow().ContentScaleSize = new Vector2I(int.Parse(wide), int.Parse(high));
+        if (Arg("--size")?.Split('x') is [var wide, var high]) GetWindow().ContentScaleSize = new Vector2I(int.Parse(wide), int.Parse(high));
         bool warm = !args.Contains("--no-warmup");
         PlanShots(Arg("--mode")?.Split(',') ?? ["all"], Arg("--shot") is { } only ? [int.Parse(only)] : [0, 1, 2], warm);
 
