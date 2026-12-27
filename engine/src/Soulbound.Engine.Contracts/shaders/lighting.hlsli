@@ -32,12 +32,20 @@ float SunShadow(float3 world, float3 normal)
     float lit = 0;
     for (int y = -1; y <= 1; y += 2)
         for (int x = -1; x <= 1; x += 2)
-            lit += ShadowMap.SampleCmpLevelZero(ShadowSampler, float3(uv + 0.5 * float2(x, y) / size, slice), p.z);
-    return lit * 0.25;
+            lit += ShadowMap.SampleCmpLevelZero(ShadowSampler, float3(uv + float2(x, y) / size, slice), p.z);
+    // Far shadows fade out over the last fifth of their reach, as in Godot, instead of ending at a line.
+    return lerp(lit * 0.25, 1, smoothstep(0.8 * CascadeEnds.w, CascadeEnds.w, distance));
 }
 
 // Two tones with a hard edge, as the Presentation tab asks for.
 float ToonStep(float3 normal, float3 towardsLight) { return smoothstep(0.0, 0.06, dot(normal, towardsLight)); }
+
+// How strongly a spell light arrives: Godot's falloff, which fades to nothing at the light's range.
+float LightReach(float distance, float range)
+{
+    float share = distance / range, fade = saturate(1 - share * share * share * share);
+    return fade * fade / max(distance, 1e-3);
+}
 
 float3 ToonLight(float3 albedo, float3 normal, float3 world)
 {
@@ -46,8 +54,8 @@ float3 ToonLight(float3 albedo, float3 normal, float3 world)
     for (int i = 0; i < LightCount; i++)
     {
         float3 to = LightList[i].Position - world;
-        float distance = length(to), reach = saturate(1 - distance / LightList[i].Range);
-        light += ToonStep(normal, to / max(distance, 1e-3)) * reach * reach * LightList[i].Color;
+        float distance = length(to);
+        light += ToonStep(normal, to / max(distance, 1e-3)) * LightReach(distance, LightList[i].Range) * LightList[i].Color;
     }
     return albedo * light;
 }
