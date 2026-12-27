@@ -6,11 +6,11 @@ namespace Soulbound.Rules.Tests;
 /// <summary>Rules under test (assumed.trials) and the switch for the peaceful tier rule: off by default, and doing what they say when on.</summary>
 public class TrialTests
 {
-    private static List<LifeRecord> Play(string personality, int days, Action<GameConfig> change)
+    private static List<LifeRecord> Play(string personality, int days, Action<GameConfig> change, int count = 12)
     {
         var content = ContentSet.Load(TestData.DataDir);   // a fresh copy, so no other test sees the change
         change(content.Config);
-        var bots = BotFactory.Build(content, 5, 12, onlyPersonality: personality);
+        var bots = BotFactory.Build(content, 5, count, onlyPersonality: personality);
         var sim = new Simulator(content, days);
         foreach (var b in bots) sim.Run(b);
         return bots.SelectMany(b => b.Lives).ToList();
@@ -54,8 +54,9 @@ public class TrialTests
     [Fact]
     public void LingeringHazardsCanEndAPeacefulLife() => Assert.Contains(Play("peaceful", 40, c => c.Spec.EnvironmentalDangers.UnpreparedRepeatMinutes = 5), l => l.End == "died to hazard");
 
+    /// <summary>About one life in eight ends this way, so 60 bots: 12 can all come through by luck.</summary>
     [Fact]
-    public void HazardsThatHitOnceCanKillABotThatNeverRests() => Assert.Contains(Play("peaceful", 40, c => { HitOnce(c); c.Assumed.Trials.PressOnChance = 1; c.Assumed.Trials.PressOnMinutes = 1e6; c.Assumed.Bots.PassAfterIdleHours = [0, 0]; }), l => l.End == "died to hazard");
+    public void HazardsThatHitOnceCanKillABotThatNeverRests() => Assert.Contains(Play("peaceful", 40, c => { HitOnce(c); c.Assumed.Trials.PressOnChance = 1; c.Assumed.Trials.PressOnMinutes = 1e6; c.Assumed.Bots.PassAfterIdleHours = [0, 0]; }, 60), l => l.End == "died to hazard");
 
     [Fact]
     public void SwitchingThePeacefulTierRuleOffChangesPeacefulXp()

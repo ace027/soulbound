@@ -25,7 +25,7 @@ Writes `out/report.md` and `out/report.json` (about 10 s). Same seed, same repor
 
 ## What the run does
 
-100 bots (31 Fighter, 19 Explorer, 19 Crafter, 12 Peaceful, 19 Casual: the spec's 25/15/15/10/15 shares renormalised) play 90 simulated days, plus top-up bots so every race has at least 30 lives (the first life is always Humanoid, so Slime and Mycelium need them). Each bot gets a play schedule (casual 1 h/day, regular 2.5, hardcore 6) separate from its personality. At birth a bot picks a target branch in its race's tree, weighted by personality, and steers toward its conditions. Bots pick actions (hunt, explore, meditate, spare, heal, persuade, craft, trade, tend, brew, travel, rest); the Rules library resolves them. Every affinity event also grants XP (weight x 10 x tier multiplier; the x10 is assumed). Race evolution reads the Form tally (affinity since the last evolution). Falls follow the spec: a one-hour revival window, ally revival, or letting go; then distillation, imprints and a weighted rebirth. A turning closing is a peaceful passing (World tab), so every life still alive on day 90 is distilled too, with no death imprint.
+100 bots (31 Fighter, 19 Explorer, 19 Crafter, 12 Peaceful, 19 Casual: the spec's 25/15/15/10/15 shares renormalised) play 90 simulated days, plus top-up bots so every race has at least 30 lives (the first life is always Humanoid, so Slime, Goblin and Mycelium need them). Each bot gets a play schedule (casual 1 h/day, regular 2.5, hardcore 6) separate from its personality. At birth a bot picks a target branch in its race's tree, weighted by personality, and steers toward its conditions. Bots pick actions (hunt, explore, meditate, spare, heal, persuade, craft, trade, tend, brew, travel, rest); the Rules library resolves them. Every affinity event also grants XP (weight x 10 x tier multiplier; the x10 is assumed). Race evolution reads the Form tally (affinity since the last evolution). Falls follow the spec: a one-hour revival window, ally revival, or letting go; then distillation, imprints and a weighted rebirth. A turning closing is a peaceful passing (World tab), so every life still alive on day 90 is distilled too, with no death imprint.
 
 ## Where each spec number lives
 
@@ -63,6 +63,11 @@ Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoe
 ## Content
 
 - Races: **Human**, **Slime** and **Mycelium**, each with its full evolution tree from the Races tab (24 + 22 + 24 forms). Where a condition has a close counter the rule uses it (Puffcap: `spares` 20, Mold Mat: `form_kills` 30, Deep Mat: `discoveries` 10, Glowcap: `heals` 30, Deep Root: `regions_visited` 3, Heart of the Network: `regions_visited` 6); the rest are locked (`rule: null`). Those six counter rules are proxies, not exact matches.
+- Races for the vertical slice: **Elf**, **Dwarf**, **Beastfolk** and **Goblin** (22 + 18 + 18 + 20 forms), copied from the Races tab. All their Stage 2 branches are open except Deep Delver. Three Stage 3 forms are open too: Ranger (`regions_visited` 3), Ironwall (`blocks_made` 500) and Fang Warrior (`form_kills` 30 or `regions_visited` 3). The other forms are locked, because nothing counts their deeds yet. That includes every Goblin form past Stage 2. What the data can't say yet:
+  - Deep Delver needs caves, and the map has none marked. Ironwall's other path, keeping 10 promises, isn't counted.
+  - Nothing earns `honesty` or `cruelty` yet, and blocking doesn't earn `defense` (approved in the Numbers tab, not built), so Shieldbearer opens mainly on mercy.
+  - ASSUMED, as for the first three races: a race's affinity bonus is 25% (the Races tab gives only the tags), and base armor follows the body kind (20).
+  - Hard limits and starting race skills are names only. A Goblin is not yet turned away from towns, and a Dwarf crosses water like anyone else.
 - 21 skills with their real catalog numbers (17 Basic, Devourer, and Ember Touch's three Advanced evolutions).
 - 23 creatures in 5 families (beasts, monsters, undead, elementals, spirits and fae) from the Bestiary, including three lightning creatures (Storm Hawk, Spark Elemental, Thunderhorn Stag), across 40 regions: the 6 starter regions from the World tab plus 34 more (`tools/grow_map.py` generates them).
 - Names live in `strings.en.json`; every file has a `schemaVersion`; `data/schemas/` holds JSON Schemas that the tests validate every data file against.
@@ -130,10 +135,21 @@ To compare races, start the same bots once as each race and stop each after its 
 
 ```
 python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <dir>/<race> --first-race <race> --first-life-hours 25
-python3 tools/batch.py parity --race human=<dir>/human --race slime=<dir>/slime --race mycelium=<dir>/mycelium --out reports/race-parity-12h
+python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... --out reports/race-parity-12h
 ```
 
-Reports: `reports/batch-run19.md` and `reports/world-run19.md` (the current code), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/batch-run20.md` and `reports/world-run20.md` (the current code), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 20 (Elf, Dwarf, Beastfolk and Goblin; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+No rule or bot changed. The four races joined the data, so a new soul's first life is now one of four Humanoids and a later life one of seven races. Results before and after are therefore about different mixes of races. Reports: `reports/batch-compare-run19-run20.md`, `reports/world-compare-run19-run20.md`, `reports/race-parity-12h.md`.
+
+- **One target goes from pass to fail: where lives end.** Lives ending in Stages 3 to 5: 53.1% to 48.8% [48.0% to 49.3%], just under the half it needs. The new races have few forms open past Stage 2: 0% of Goblin and 5.4% of Dwarf lives reach Stage 3, against 53.0% for Elf and 64.6% for Beastfolk. None can reach Stage 4. Judge this target again when their deeds can be counted.
+- **Stage 2 works for all four.** 90.7% of Elf, 95.0% of Dwarf, 98.3% of Beastfolk and 94.1% of Goblin lives reach it. The Dwarf takes longest: 4.4 h against 2.3 to 2.7 h.
+- **Race parity passes overall,** from -17.7% (Dwarf) to +15.5% (Beastfolk). By playstyle, Dwarf Explorers (-34.3%) and Dwarf Casuals (-47.6%) are behind.
+- **The locked Deep Delver explains most of the Explorer gap.** In a trial that opened it at 20 discoveries of any kind, Dwarf Explorers reach Stage 2 in 2.4 h instead of 5.9 h and are 10.4% behind. Casuals improve to 29.3% behind, which is not clear. The trial is not in the data: the Races tab says 20 caves, and the map has no caves marked.
+- **Fewer deaths.** Fighter lives that end in a death: 41.5% to 34.2%, because the mix of races is sturdier. 8% to 11% of Elf, Dwarf and Beastfolk Fighters die, against 32% of Humans, the most fragile race.
+- **In the shared world,** the same shift shows. Stages 3 to 5: 53.9% to 50.0%. Lives reborn as a Monster fall from 22.4% to 13.6% for Griefers and from 17.9% to 11.2% for everyone else: a Common race's chance is now split six ways instead of two.
 
 ### Run 19 (lingering hazards; 20 seeds, 1,000 bots; medians with 90% ranges)
 
@@ -210,13 +226,13 @@ Full tables: `reports/world-run16.md`. Each rule was also tested on its own agai
 
 ### Race parity (the spec's measure since 2026-12-26)
 
-`reports/race-parity-12h.md`, 20 seeds x 1,000 bots, with the run 19 code. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison. The checks marked (run 10) were made before run 17 changed how bots play:
+`reports/race-parity-12h.md`, 20 seeds x 1,000 bots, with the run 20 code. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison. The checks marked (run 10) were made before run 17 changed how bots play:
 
 - **The old measure rewards short lives (run 10).** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The new measure moves by -2.5% [-4.2% to -1.2%].
 - **It compares different players (run 10).** About 95% of Slime play hours and 93% of Mycelium hours belong to Fighters, against 39% of Human hours.
-- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -9.3% [-10.8% to -7.3%], Slime +2.3% [+1.4% to +3.9%], Mycelium +6.9% [+4.6% to +7.9%]: all within 25%. In run 17 the old measure gives Human -2.4%, against -45.2% in run 10, when Human lives ran far longer than Slime and Mycelium lives.
-- **Deaths are shown on their own.** 56.8% of Mycelium Fighter lives get to 12 h without dying, against 91.2% for Human and 95.0% for Slime.
-- **By playstyle,** no playstyle is clearly behind. Crafter Slimes were 33.7% behind until run 18 made Crafter bots move on, and are now 15.2% behind. Human Casuals are not clear. Peaceful Slimes were 34.4% behind before run 17 made Peaceful bots move on, and are now 20.7% behind.
+- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -12.1% [-14.2% to -10.4%], Elf +5.5% [+3.9% to +7.1%], Dwarf -17.7% [-19.1% to -16.1%], Beastfolk +15.5% [+13.1% to +17.1%], Slime -1.0% [-1.9% to +0.5%], Goblin +6.6% [+5.2% to +8.7%], Mycelium +3.2% [+1.6% to +4.8%]: all within 25%. The average is now over seven races, so these don't compare directly with earlier runs.
+- **Deaths are shown on their own.** 56.8% of Mycelium Fighter lives get to 12 h without dying, against 91.2% to 95.7% for the other races.
+- **By playstyle,** Dwarf Explorers and Dwarf Casuals are behind (see run 20). Human Explorers and Peaceful Slimes are not clear.
 - **It reads a known handicap (run 10).** Giving Humans 25% less XP lowers their score by 29.5% [27.6% to 30.8%]. Levels by 12 h would show only 13.2%.
 - **Locked forms still move it (run 10).** Locking every Human Stage 3 form raises the Human score by 25.5% [22.9% to 27.4%], probably because bots with no goal go back to their usual mix of actions. Rerun it as more forms are unlocked.
 
