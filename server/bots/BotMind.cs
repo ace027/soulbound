@@ -3,7 +3,7 @@ using Soulbound.Regions;
 namespace Soulbound.Bots;
 
 /// <summary>Decides what one bot does. It knows only the crowd it belongs to and its own position. The same seed makes the same choices from the same positions.</summary>
-public sealed class BotMind
+public sealed class BotMind : IBotMind
 {
     private readonly Random _rng;
     private readonly Fight _fight;

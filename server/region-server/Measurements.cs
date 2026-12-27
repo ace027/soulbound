@@ -15,6 +15,7 @@ public sealed class Measurements(int updates, int players)
     private readonly double[] _ms = new double[updates], _late = new double[updates], _pause = new double[updates];
     private readonly double[,] _steps = new double[StepTimes.Count, updates];
     private readonly List<float> _answers = new((int)(updates / 20.0 * players * 6));
+    private readonly List<float> _gainAnswers = new(updates * 4), _crossings = new(updates * 2);
     private readonly long[] _bytes = new long[players];
     private readonly int[,] _gains = new int[Enum.GetValues<GainKind>().Length, (updates + UpdatesPerMinute - 1) / UpdatesPerMinute];
     private readonly int[] _collections = new int[3];
@@ -47,7 +48,11 @@ public sealed class Measurements(int updates, int players)
     /// <summary>Counts what an update's players gained for good. Call it before <see cref="Update"/>.</summary>
     public void Gained(IReadOnlyList<Gain> gains) { if (_on) foreach (var g in gains) _gains[(int)g.Kind - 1, _n / UpdatesPerMinute]++; }
     public void Sent(int player, int bytes) { if (!_on) return; _bytes[player] += bytes; _packets++; }
-    public void Answered(long took) { if (_on) _answers.Add((float)(took * 1000.0 / Stopwatch.Frequency)); }
+    /// <param name="gain">It shows a permanent gain, which had to be saved first.</param>
+    public void Answered(long took, bool gain) { if (!_on) return; var ms = (float)(took * 1000.0 / Stopwatch.Frequency); _answers.Add(ms); if (gain) _gainAnswers.Add(ms); }
+    /// <summary>A player who came over a border was sent their first update here.</summary>
+    /// <param name="took">Since they left the old region, at the end of the update in which they reached the border.</param>
+    public void Crossed(long took) { if (_on) _crossings.Add((float)(took * 1000.0 / Stopwatch.Frequency)); }
 
     public void End(Totals totals)
     {
@@ -66,10 +71,11 @@ public sealed class Measurements(int updates, int players)
         {
             seconds = Seconds, updates,
             updateMs = Of(_ms), lateMs = Of(_late), answerMs = Of(_answers.Select(a => (double)a)), answers = _answers.Count, answersOver100Ms = _answers.Count(a => a > 100),
+            gainAnswerMs = Of(_gainAnswers.Select(a => (double)a)), gainAnswers = _gainAnswers.Count, crossingMs = Of(_crossings.Select(a => (double)a)), crossings = _crossings.Count, crossingsOver250Ms = _crossings.Count(c => c > 250),
             updatesOver25Ms = _ms.Count(m => m > 25), updatesOver50Ms = _ms.Count(m => m > 50), updatesOver100Ms = _ms.Count(m => m > 100),
             stepMs = Enum.GetValues<Step>().ToDictionary(s => s.ToString(), s => Of(Enumerable.Range(0, updates).Select(u => _steps[(int)s, u]))),
             slowest,
-            kilobytesPerPlayerPerSecond = new { mean = _bytes.Average() / 1000.0 / Seconds, most = _bytes.Max() / 1000.0 / Seconds }, packetsPerSecond = _packets / Seconds,
+            kilobytesPerPlayerPerSecond = new { mean = _bytes.Average() / 1000.0 / Seconds, most = _bytes.Max() / 1000.0 / Seconds }, kilobytesPerSecond = _bytes.Sum() / 1000.0 / Seconds, packetsPerSecond = _packets / Seconds,
             coresUsed = Cores, workingSetMb = _workingSet / 1048576.0,
             memory = new { allocatedMbPerSecond = _allocated / 1048576.0 / Seconds, collections = _collections, pauseMs = _gcPause.TotalMilliseconds },
             perSecond = new { actions = t.Actions / Seconds, playerHits = t.PlayerHits / Seconds, squadHits = t.SquadHits / Seconds, creatureHits = t.CreatureHits / Seconds, statChanges = t.StatChanges / Seconds, worldChangeActions = t.WorldChangeActions / Seconds, falls = t.Falls / Seconds, permanentGains = (t.Levels + t.Skills + t.Evolutions + t.Deaths) / Seconds },

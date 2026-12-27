@@ -17,7 +17,9 @@ public sealed class Grid
         Array.Clear(_first);
         for (var i = all.Length - 1; i >= 0; i--)   // backwards, so each cell lists the lowest id first
         {
-            var f = all[i]; f.Cell = Along(f.Z) * _side + Along(f.X);
+            var f = all[i];
+            if (!f.Present) continue;
+            f.Cell = Along(f.Z) * _side + Along(f.X);
             f.NextInCell = _first[f.Cell]; _first[f.Cell] = f;
         }
     }

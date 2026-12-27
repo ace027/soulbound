@@ -16,8 +16,9 @@ public enum ActionKind : byte { None, Strike, Burst }
 /// <summary>
 /// Input: see <see cref="ActionLog.Add(int, in Input)"/>. Hit: Who hit Other for A damage; Other gained B Will (a squad lost B morale) and Who gained C Will.
 /// BackUp: Who fell and is back with A health and no Will. Xp: Who earned A XP. Evolved: Who reached stage A and has B health.
+/// Arrived and Left: Who came in or went to region A. Other is the length of their record, which stands before it in Record entries of up to 24 bytes, held in A, B and C.
 /// </summary>
-public enum EntryKind : byte { Input, Hit, BackUp, Xp, Evolved }
+public enum EntryKind : byte { Input, Hit, BackUp, Xp, Evolved, Record, Arrived, Left }
 
 /// <summary>One line of the log. What Who, Other, A, B and C mean depends on the <see cref="EntryKind"/>.</summary>
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
@@ -60,6 +61,18 @@ public sealed class ActionLog : IDisposable
 
     public void Add(int update, in Input i) => Add(new LogEntry { Update = update, Kind = EntryKind.Input, Action = i.Action, ChangesWorld = i.ChangesWorld, Who = i.Player, Other = i.ActionId, A = i.X, B = i.Z });
 
+    /// <summary>A player who arrived or left, with everything about them.</summary>
+    public void Add(int update, EntryKind kind, int player, ReadOnlySpan<byte> record, int to = 0)
+    {
+        Span<double> piece = stackalloc double[3];
+        for (var at = 0; at < record.Length; at += 24)
+        {
+            piece.Clear(); record[at..Math.Min(at + 24, record.Length)].CopyTo(MemoryMarshal.AsBytes(piece));
+            Add(new LogEntry { Update = update, Kind = EntryKind.Record, Who = player, Other = at, A = piece[0], B = piece[1], C = piece[2] });
+        }
+        Add(new LogEntry { Update = update, Kind = kind, Who = player, Other = record.Length, A = to });
+    }
+
     public void Add(in LogEntry entry)
     {
         _chunk[_count++] = entry;
@@ -94,4 +107,19 @@ public sealed class ActionLog : IDisposable
             if (bytes < ChunkSize * Unsafe.SizeOf<LogEntry>()) yield break;
         }
     }
+}
+
+/// <summary>Puts the pieces of a player's record together again while a log is read.</summary>
+public sealed class RecordPieces
+{
+    private readonly List<double> _pieces = [];
+
+    public void Add(in LogEntry e)
+    {
+        if (e.Other == 0) _pieces.Clear();
+        _pieces.Add(e.A); _pieces.Add(e.B); _pieces.Add(e.C);
+    }
+
+    /// <param name="end">The Arrived or Left entry after the pieces.</param>
+    public byte[] Take(in LogEntry end) => MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(_pieces))[..end.Other].ToArray();
 }

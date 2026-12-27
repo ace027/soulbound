@@ -3,14 +3,20 @@
 
   python3 server/run-test.py --crowds normal,battle,dusk --seeds 1-5 --out reports/region-server
   python3 server/run-test.py --crowds dusk --gen0size default,400000 --out reports/region-server-memory
+  python3 server/run-test.py --saving postgres --gains simulator10 --out reports/saving
+
+With --saving postgres every run gets a new, empty PostgreSQL on the server's two processor cores.
+--gains simulator10 is the load that counts for saving: 10 times the simulator's rate of permanent gains. --gains earned is the stress load.
 
 The memory setting is DOTNET_GCgen0size, how much new memory (hexadecimal bytes) may pile up before a clean-up. 400000 is 4 MB.
 
 The server gets processor cores 0 and 1, the bots 2 and 3, so runs go one after another. A run takes warm-up + measured time + about 20 s.
 If other users of the machine took over 1% of the processor time in any run, the crowd's whole set is run again, up to three times. Every attempt is reported.
-Arguments this script doesn't know go to the server, such as --nearby, --saving and --ground.
+Arguments this script doesn't know go to the server, such as --nearby, --ground and --start.
 """
-import argparse, json, os, statistics, subprocess, sys, tempfile
+import argparse, json, os, shutil, statistics, subprocess, sys, tempfile, threading, time
+
+from database import Postgres
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SERVER, BOTS = "server/region-server", "server/bots"
@@ -29,17 +35,86 @@ def dll(project, name):
     return os.path.join(ROOT, project, "bin/Release/net10.0", name + ".dll")
 
 
-def run(crowd, seed, gen0, a, extra):
-    folder = tempfile.mkdtemp(prefix="region-")
-    s_out, b_out = os.path.join(folder, "server.json"), os.path.join(folder, "bots.json")
+def environment(gen0):
     env = dict(os.environ)
     env.pop("DOTNET_GCgen0size", None)
     if gen0 != "default":
         env["DOTNET_GCgen0size"] = gen0
+    return env
+
+
+def build():
+    for project in (SERVER, BOTS):
+        subprocess.run(["dotnet", "build", "-c", "Release", project, "-v", "q", "--nologo"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+
+
+def show_saved(db, folder):
+    """Every player as the database has them now."""
+    out = os.path.join(folder, "saved.json")
+    subprocess.run(["dotnet", dll(SERVER, "Soulbound.RegionServer"), "--show-saved", out, "--database", db.where], cwd=ROOT, check=True)
+    return {p["id"]: p for p in json.load(open(out))}
+
+
+def shown_but_not_saved(shown, saved, exact):
+    """Compares what each bot was shown with what is saved, and lists every difference. If not exact, more may be saved than shown."""
+    wrong = []
+    for player, s in enumerate(shown):
+        if s is None:
+            continue
+        p = saved.get(player)
+        if p is None:
+            wrong.append(f"player {player} is not saved at all")
+            continue
+        for what, seen, kept in (("level", s["level"], p["level"]), ("stage", s["stage"], p["stage"]), ("deaths", s["deaths"], p["deaths"])):
+            if seen > kept or (exact and seen != kept and not (what == "level" and seen == 0)):   # level 0: none was shown
+                wrong.append(f"player {player}: {what} {seen} was shown but {kept} is saved")
+        lost, unseen = set(s["skills"]) - set(p["skills"]), set(p["skills"]) - set(s["skills"])
+        if lost or (exact and unseen):
+            wrong.append(f"player {player}: skills shown but not saved {sorted(lost)}, saved but not shown {sorted(unseen)}")
+    return wrong
+
+
+class CpuWatch:
+    """Notes how much processor time the database has used, once a second."""
+
+    def __init__(self, db):
+        self.db, self.notes, self.stop = db, [], threading.Event()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self):
+        while not self.stop.wait(1):
+            self.notes.append((time.monotonic(), self.db.cpu_seconds()))
+
+    def cores(self, warmup, seconds, started):
+        self.stop.set()
+        self.thread.join()
+        n = [x for x in self.notes if started + warmup <= x[0] <= started + warmup + seconds]
+        return (n[-1][1] - n[0][1]) / (n[-1][0] - n[0][0]) if len(n) > 1 else 0
+
+
+def run(crowd, seed, gen0, a, extra):
+    folder = tempfile.mkdtemp(prefix="region-")
+    s_out, b_out = os.path.join(folder, "server.json"), os.path.join(folder, "bots.json")
+    db = Postgres("0,1", a.disk_ms) if a.saving == "postgres" else None
+    extra = [*extra, "--saving", a.saving, "--gains", a.gains] + (["--database", db.where] if db else [])
+    try:
+        return run_with(crowd, seed, gen0, a, extra, db, folder, s_out, b_out)
+    finally:
+        if db:
+            db.close()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def run_with(crowd, seed, gen0, a, extra, db, folder, s_out, b_out):
+    env = environment(gen0)
     same = ["--crowd", crowd, "--players", str(a.players), "--seed", str(seed), "--port", str(a.port)]
-    server = subprocess.Popen(["taskset", "-c", "0,1", "dotnet", dll(SERVER, "Soulbound.RegionServer"), *same, "--skills", str(a.skills), "--warmup", str(a.warmup), "--seconds", str(a.seconds), "--out", s_out, *extra], cwd=ROOT, env=env, stdout=subprocess.DEVNULL)
+    server = subprocess.Popen(["taskset", "-c", "0,1", "dotnet", dll(SERVER, "Soulbound.RegionServer"), *same, "--skills", str(a.skills), "--warmup", str(a.warmup), "--seconds", str(a.seconds), "--out", s_out, *extra], cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
     bots = subprocess.Popen(["taskset", "-c", "2,3", "dotnet", dll(BOTS, "Soulbound.Bots"), *same, "--delay", str(a.delay), "--jitter", str(a.jitter), "--loss", str(a.loss), "--out", b_out], cwd=ROOT, stdout=subprocess.DEVNULL)
     try:
+        while (line := server.stdout.readline()) and line != "started\n":
+            pass
+        started, watch = time.monotonic(), CpuWatch(db) if db else None
         limit = a.warmup + a.seconds + 300
         codes = server.wait(limit), bots.wait(60)
     finally:
@@ -50,12 +125,19 @@ def run(crowd, seed, gen0, a, extra):
         sys.exit(f"{crowd}, seed {seed}: no result (server ended with {codes[0]}, bots with {codes[1]})")
     result = json.load(open(s_out))
     result["bots"] = json.load(open(b_out))
+    if db:
+        result["databaseCores"] = watch.cores(a.warmup, a.seconds, started)
+        result["diskMs"] = a.disk_ms
+        wrong = shown_but_not_saved(result["bots"]["shown"], show_saved(db, folder), exact=True)
+        result["shownButNotSaved"] = {"count": len(wrong), "first": wrong[:5]}
+    for long in ("shown", "shownBeforeRestart", "crossings"):
+        del result["bots"][long]
     return result
 
 
 def correct(r):
     c, b = r["correct"], r["bots"]
-    return c["replayMatches"] and c["recountDifferences"] == 0 and b["forgotten"] == 0 and b["problems"] == 0 and b["unfinished"] == 0
+    return c["replayMatches"] and c["recountDifferences"] == 0 and b["forgotten"] == 0 and b["problems"] == 0 and b["unfinished"] == 0 and r.get("shownButNotSaved", {"count": 0})["count"] == 0
 
 
 def med(runs, of):
@@ -83,7 +165,7 @@ def report(sets, a, extra):
     for s in kept:
         r = s["runs"]
         lines.append(f"| {name(s)} | {both(r, lambda x: m(x)['updateMs']['p99'], '{:.1f} ms')} | {both(r, lambda x: m(x)['updateMs']['worst'], '{:.1f} ms')} | {both(r, lambda x: m(x)['answerMs']['p99'], '{:.0f} ms')} | {both(r, lambda x: m(x)['kilobytesPerPlayerPerSecond']['mean'], '{:.1f} kB')} | {'yes' if all(map(correct, r)) else 'NO'} |")
-    lines += ["", "Correct means: every stat matches a recount from the action log, a replay of the log ends with the same world, and every action got exactly one result.", "",
+    lines += ["", "Correct means: every stat matches a recount from the action log, a replay of the log ends with the same world, and every action got exactly one result." + (" With saving on, every player also ended with exactly the levels, skills, evolutions and deaths they had been shown." if first.get("saving") else ""), "",
               "## Processor and memory for one region", "", "| Crowd | Memory setting | Typical update | Cores used | Memory in use | New memory a second | Clean-ups (small, medium, full) | Total clean-up pause |", "|---|---|---|---|---|---|---|---|"]
     for s in kept:
         r = s["runs"]
@@ -92,6 +174,13 @@ def report(sets, a, extra):
               "| Crowd | Memory setting | " + " | ".join(m(first)["stepMs"]) + " |", "|---" * (2 + len(m(first)["stepMs"])) + "|"]
     for s in kept:
         lines.append(f"| {name(s)} | " + " | ".join(f"{med(s['runs'], lambda x: m(x)['stepMs'][k]['p99']):.2f}" for k in m(first)["stepMs"]) + " |")
+    if all(r.get("saving") for s in kept for r in s["runs"]):
+        lines += ["", "## Saving", "", f"PostgreSQL on this machine, on the server's two cores, with {first['diskMs']:g} ms added to every wait for the disk. " + ("The load is 10 times the simulator's rate of permanent gains, which is the one that counts." if a.gains == "simulator10" else "The load is the stress test: every gain the copied skills give."), "",
+                  "| Crowd | Memory setting | 99% of permanent gains shown within (limit 100 ms) | Slowest gain shown | 99% of saves done within | Slowest save | Data saved a second | Database log a second | Size of a player | Cores the database used |", "|---|---|---|---|---|---|---|---|---|---|"]
+        for s in kept:
+            r, v = s["runs"], lambda x: x["saving"]
+            lines.append(f"| {name(s)} | {both(r, lambda x: m(x)['gainAnswerMs']['p99'], '{:.0f} ms')} | {both(r, lambda x: m(x)['gainAnswerMs']['worst'], '{:.0f} ms')} | {both(r, lambda x: v(x)['waitMs']['p99'], '{:.1f} ms')} | {both(r, lambda x: v(x)['waitMs']['worst'], '{:.0f} ms')} | {both(r, lambda x: v(x)['savedKilobytesPerSecond'], '{:.0f} kB')} | {both(r, lambda x: v(x)['databaseLogKilobytesPerSecond'], '{:.0f} kB')} | {both(r, lambda x: v(x)['recordKilobytes'], '{:.1f} kB')} | {both(r, lambda x: x['databaseCores'], '{:.2f}')} |")
+        lines += ["", "A gain's time starts when the action behind it reaches the server, so it includes the wait for the next update."]
     lines += ["", "## The slowest update of every run", "", "| Crowd | Memory setting | Seed | Time | Longest part | Memory clean-up in it | Updates over 25 ms |", "|---|---|---|---|---|---|---|"]
     for s in kept:
         for r in s["runs"]:
@@ -129,13 +218,15 @@ def main():
     p.add_argument("--delay", type=float, default=40)
     p.add_argument("--jitter", type=float, default=10)
     p.add_argument("--loss", type=float, default=1)
+    p.add_argument("--saving", default="none", choices=["none", "postgres"])
+    p.add_argument("--gains", default="earned", choices=["earned", "simulator10"])
+    p.add_argument("--disk-ms", type=float, default=5, help="milliseconds added to every wait for the database's disk")
     p.add_argument("--port", type=int, default=47000)
     p.add_argument("--out", required=True, help="writes this name with .md and .json")
     a, extra = p.parse_known_args()
     if os.cpu_count() < 4:
         sys.exit("this needs four processor cores: two for the server and two for the bots")
-    for project in (SERVER, BOTS):
-        subprocess.run(["dotnet", "build", "-c", "Release", project, "-v", "q", "--nologo"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    build()
 
     sets = []
     for crowd in a.crowds.split(","):

@@ -34,6 +34,7 @@ public sealed class LifeState
     public Dictionary<string, int> ContextsSeen { get; } = new();
     public Tally Counters { get; } = new();
     private readonly Dictionary<string, HashSet<string>> _distinct = new();
+    internal Dictionary<string, HashSet<string>> Distinct => _distinct;
     internal HashSet<string> DistinctChanged { get; } = new();
     public Tracked<SkillState> Skills { get; } = new();
     internal UnlockTracker Unlocks { get; } = new();

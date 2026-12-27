@@ -13,6 +13,8 @@ public sealed class Outbox
     private readonly List<Item> _sending = [];
     private int _lastNumber;
 
+    /// <summary>Messages that wait for something to be saved.</summary>
+    public int Held => _held.Count;
     public int Waiting => _held.Count + _sending.Count;
 
     /// <param name="askedAt">When the action behind it reached the server.</param>
@@ -24,7 +26,13 @@ public sealed class Outbox
 
     private void Queue(in Message m, long askedAt) => _sending.Add(new Item { Number = ++_lastNumber, Message = m, AskedAt = askedAt, SentIn = -1 });
 
-    public void Saved(long through) { while (_held.TryPeek(out var h) && h.WaitsFor <= through) { _held.Dequeue(); Queue(h.Message, h.AskedAt); } }
+    /// <summary>Everything up to this gain is saved, so messages that waited for it can go. Returns whether there were any.</summary>
+    public bool Saved(long through)
+    {
+        var any = false;
+        while (_held.TryPeek(out var h) && h.WaitsFor <= through) { _held.Dequeue(); Queue(h.Message, h.AskedAt); any = true; }
+        return any;
+    }
 
     public void Received(int through)
     {
@@ -33,8 +41,8 @@ public sealed class Outbox
         if (n > 0) _sending.RemoveRange(0, n);
     }
 
-    /// <summary>Puts as many due messages in the packet as fit. Adds the arrival time of each one that goes out for the first time to <paramref name="firstSent"/>. Returns whether some are left over.</summary>
-    public bool Write(ref PacketWriter w, int update, out byte count, List<long> firstSent)
+    /// <summary>Puts as many due messages in the packet as fit. Adds the arrival time of the action behind each one that goes out for the first time to <paramref name="firstSent"/>, and whether it is a gain. Returns whether some are left over.</summary>
+    public bool Write(ref PacketWriter w, int update, out byte count, List<(long AskedAt, bool Gain)> firstSent)
     {
         count = 0;
         for (var i = 0; i < _sending.Count; i++)
@@ -43,7 +51,7 @@ public sealed class Outbox
             if (item.SentIn >= 0 && update - item.SentIn < Patience) continue;
             if (w.Rest.Length < Packets.MostMessageBytes || count == byte.MaxValue) return true;
             w.Put(item.Number, item.Message); count++;
-            if (item.SentIn < 0) firstSent.Add(item.AskedAt);
+            if (item.SentIn < 0) firstSent.Add((item.AskedAt, item.Message.Kind == MessageKind.Gain));
             item.SentIn = update; _sending[i] = item;
         }
         return false;
