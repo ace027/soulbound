@@ -41,10 +41,9 @@ dotnet run --project src/Soulbound.Engine.App -- --headless --frames=30 --shot=1
 
 ## The same battle as Godot
 
-The tests compile the Godot test's own `Battle`, `Rig`, `BodyMesh` and `Results` and compare: every position, turn, action and spell for 50 seconds, every pose, every vertex, and the way a run's numbers are worked out. If someone changes those files, the tests fail until this part follows.
+The tests compile the Godot test's own `Battle`, `Rig`, `BodyMesh` and `Results` and compare: every position, turn, action and spell for 50 seconds, every pose, every vertex, every pixel of the surface patterns, and the way a run's numbers are worked out. If someone changes those files, the tests fail until this part follows.
 
-Three things differ on purpose:
+Two things differ on purpose:
 
-- **Detail patterns** come from another kind of noise, with the same size, layers and brightness range.
 - **Spells and actions** start at the exact moment of the server's update, not at the next frame. That is less than a frame of difference, and it makes every frame repeatable.
 - **Soldiers** ease between standing and running at the players' pace, 1/6 of a second. Godot uses 0.15.

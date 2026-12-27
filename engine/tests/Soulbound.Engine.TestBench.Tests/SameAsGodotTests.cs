@@ -124,4 +124,20 @@ public class SameAsGodotTests
         var hair = Godot.Color.FromHsv(2 * 0.618f % 1f, 0.7f, 0.8f).SrgbToLinear();
         Assert.True(Vector3.Distance(new(hair.R, hair.G, hair.B), scene.Characters[2].PartColors[2]) < 1e-4f);
     }
+
+    [Fact]
+    public void SurfacePatternsAreTheSameToTheLastByte()
+    {
+        // MD5 of what Godot 4.8 returned for FastNoiseLite { Seed = 100 to 107, Frequency = 0.02 }.GetSeamlessImage(1024, 1024).
+        string[] godot =
+        [
+            "1B9E4791291BCAC88D69B93DEBC9B5CE", "2FEC25BA373B105511A374DC85E481BF",
+            "594D8FFB39D64FAC1CE1B27C93BBFFF0", "B04DD1ADE986AB9F2B10DFDA37C552A2",
+            "51B827159C505FF7180DC2DC2ADA209E", "CE88B176770773353C6686F8B7A21506",
+            "FB80DB5BBDF2BBFA4EF5FC758976C24F", "A2F8524226B66B38F6F7957E0E76A1B3",
+        ];
+        var details = Scene.Build(new Battle(1, 0)).Details;
+        Assert.Equal(godot, details.Select(d => Convert.ToHexString(System.Security.Cryptography.MD5.HashData([.. d.Pixels.Where((_, i) => i % 4 == 0)]))));
+        Assert.All(details, d => Assert.True(d.Pixels.Chunk(4).All(p => p[0] == p[1] && p[1] == p[2] && p[3] == 255)));
+    }
 }

@@ -82,64 +82,21 @@ internal static class Scene
         return new Vector3(Channel(5), Channel(3), Channel(1));
     }
 
-    /// <summary>
-    /// Cloudy gray patterns that tile. Godot's noise is another kind, so the blotches sit elsewhere,
-    /// but size, number of layers and brightness range are the same.
-    /// </summary>
-    public static ImageAsset[] Details(int count, int size)
+    /// <summary>Godot's own noise pictures, so surfaces look the same in both.</summary>
+    private static ImageAsset[] Details(int count, int size)
     {
         var images = new ImageAsset[count];
-        Parallel.For(0, count, i => images[i] = Pattern(100 + i, size));
-        return images;
-    }
-
-    private static ImageAsset Pattern(int seed, int size)
-    {
-        const int octaves = 5;
-        const float frequency = 0.02f; // Blotches for each pixel, as in Godot.
-        int cells = Math.Max(1, (int)MathF.Round(size * frequency));
-        var values = new float[size * size];
-        float low = float.MaxValue, high = float.MinValue;
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
+        Parallel.For(0, count, i =>
+        {
+            byte[] gray = GodotNoise.SeamlessImage(100 + i, 0.02f, size);
+            var pixels = new byte[gray.Length * 4];
+            for (int p = 0; p < gray.Length; p++)
             {
-                float sum = 0, strength = 1;
-                for (int o = 0; o < octaves; o++, strength /= 2)
-                {
-                    int across = cells << o;
-                    sum += strength * Noise((x + 0.5f) * across / size, (y + 0.5f) * across / size, across, seed + o * 1000);
-                }
-                values[y * size + x] = sum;
-                low = MathF.Min(low, sum);
-                high = MathF.Max(high, sum);
+                pixels.AsSpan(p * 4, 3).Fill(gray[p]);
+                pixels[p * 4 + 3] = 255;
             }
-        var pixels = new byte[size * size * 4];
-        for (int i = 0; i < values.Length; i++)
-        {
-            pixels.AsSpan(i * 4, 3).Fill((byte)((values[i] - low) / (high - low) * 255));
-            pixels[i * 4 + 3] = 255;
-        }
-        return new ImageAsset(size, size, pixels);
-    }
-
-    /// <summary>Smooth noise that repeats after a whole number of cells.</summary>
-    private static float Noise(float x, float y, int repeat, int seed)
-    {
-        int cx = (int)x, cy = (int)y;
-        float fx = x - cx, fy = y - cy;
-        float Corner(int ox, int oy)
-        {
-            uint h = (uint)((cx + ox) % repeat) * 374761393u + (uint)((cy + oy) % repeat) * 668265263u + (uint)seed * 2246822519u;
-            h = (h ^ (h >> 13)) * 1274126177u;
-            h ^= h >> 16;
-            // Eight directions, so nothing here depends on how a computer rounds a sine.
-            const float d = 0.70710678f;
-            var (gx, gy) = (h & 7) switch { 0 => (1f, 0f), 1 => (-1f, 0f), 2 => (0f, 1f), 3 => (0f, -1f), 4 => (d, d), 5 => (-d, d), 6 => (d, -d), _ => (-d, -d) };
-            return gx * (fx - ox) + gy * (fy - oy);
-        }
-        static float Smooth(float t) => t * t * t * (t * (t * 6 - 15) + 10);
-        static float Mix(float a, float b, float t) => a + (b - a) * t;
-        float u = Smooth(fx), v = Smooth(fy);
-        return Mix(Mix(Corner(0, 0), Corner(1, 0), u), Mix(Corner(0, 1), Corner(1, 1), u), v);
+            images[i] = new ImageAsset(size, size, pixels);
+        });
+        return images;
     }
 }

@@ -90,7 +90,6 @@ public sealed class TestBenchTests : IDisposable
             return frames;
         }
         Assert.Equal(Record(), Record());
-        Assert.Equal(Scene.Details(2, 64).Select(d => d.Pixels), Scene.Details(2, 64).Select(d => d.Pixels));
     }
 
     [Fact]
