@@ -9,17 +9,16 @@ namespace Soulbound.Game;
 /// <summary>The screen over the game, laid out as in the UI mockups. Every word comes from strings.en.json.</summary>
 public partial class Hud : CanvasLayer
 {
-    private static readonly Color Ink = new("e9ecf5"), Dim = new("9aa4bf"), Panel = new Color("0b0f1a") with { A = 0.72f }, Line = new Color("ffffff") with { A = 0.10f }, Gold = new("e8c27a"), Health = new("4fc46b"), Core = new("6fa8ff"), Foe = new("e8604c");
+    internal static readonly Color Ink = new("e9ecf5"), Dim = new("9aa4bf"), Panel = new Color("0b0f1a") with { A = 0.72f }, Line = new Color("ffffff") with { A = 0.10f }, Gold = new("e8c27a"), Health = new("4fc46b"), Core = new("6fa8ff"), Foe = new("e8604c");
     // Marcellus and Figtree in the mockups. System fonts stand in until the font files are in the project.
-    private static readonly Font Title = new SystemFont { FontNames = ["Marcellus", "Palatino Linotype", "Georgia", "serif"] }, Body = new SystemFont { FontNames = ["Figtree", "Segoe UI", "Noto Sans", "sans-serif"] },
+    internal static readonly Font Title = new SystemFont { FontNames = ["Marcellus", "Palatino Linotype", "Georgia", "serif"] }, Body = new SystemFont { FontNames = ["Figtree", "Segoe UI", "Noto Sans", "sans-serif"] },
         Strong = new SystemFont { FontNames = ["Figtree", "Segoe UI", "Noto Sans", "sans-serif"], FontWeight = 700 };
 
     private ContentSet _content = null!;
     private Control _root = null!, _foeBox = null!, _hint = null!, _unlock = null!, _keys = null!;
     private Bar _hp = null!, _core = null!, _will = null!, _foeHp = null!, _hintBar = null!;
     private Label _name = null!, _hpText = null!, _foeName = null!, _foeTeaches = null!, _hintName = null!, _hintRule = null!, _hintCount = null!, _unlockName = null!, _unlockHow = null!, _unlockWhat = null!, _notice = null!;
-    private ColorRect _veil = null!;
-    private Label _fallen = null!;
+    private Label _touched = null!;
     private PanelContainer _guardSlot = null!;
     private Label _guardLabel = null!;
     private float _unlockAge = 99, _noticeAge = 99, _keysAge;
@@ -45,8 +44,7 @@ public partial class Hud : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; _root.SetAnchorsPreset(Control.LayoutPreset.FullRect); AddChild(_root);
         BuildPlayer(portrait); BuildFoe(); BuildPlace(life); BuildHint(); BuildUnlock(); BuildSkills(); BuildKeys();
         _notice = Text(Title, 30, Gold); _notice.HorizontalAlignment = HorizontalAlignment.Center; Pin(_notice, 0.5f, 0.24f, new Vector2(-300, 0), new Vector2(600, 44));
-        _veil = new ColorRect { Color = new Color("05070d") with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore }; _veil.SetAnchorsPreset(Control.LayoutPreset.FullRect); _root.AddChild(_veil);
-        _fallen = Text(Title, 28, Ink); _fallen.Text = Ui("fallen"); _fallen.HorizontalAlignment = HorizontalAlignment.Center; _fallen.Modulate = Colors.Transparent; Pin(_fallen, 0.5f, 0.46f, new Vector2(-400, 0), new Vector2(800, 50));
+        _touched = Text(Strong, 12, new Color("b9a4ff")); Pin(_touched, 0, 0, new Vector2(114, 100), new Vector2(340, 20));
     }
 
     private string Ui(string key) => _content.Strings.TryGetValue($"ui.{key}", out var s) ? s : key;
@@ -70,6 +68,8 @@ public partial class Hud : CanvasLayer
             _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt);
         }
         ShowHint(dt, fight);
+        _touched.Visible = LifeEngine.IsDriftTouched(life);
+        if (_touched.Visible) _touched.Text = Ui("touched", FallenScreen.Clock((life.DriftTouchedUntilMinute - life.ClockMinutes) * 60));
 
         var knows = life.Skills.ContainsKey("parry");
         _guardLabel.Text = knows ? _content.Name("skill", "parry") : Ui("guard"); _guardLabel.Modulate = knows ? Gold : Dim;
@@ -108,12 +108,10 @@ public partial class Hud : CanvasLayer
 
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
     public string Word(string key) => Ui(key);
-    /// <summary>Darken the screen after a fall, 0 to 1.</summary>
-    public void Veil(float amount) { _veil.Color = _veil.Color with { A = amount }; _fallen.Modulate = new Color(1, 1, 1, Mathf.Clamp(amount * 1.6f - 0.5f, 0, 1)); }
 
     // ---- building ----------------------------------------------------------------
 
-    private static Label Text(Font font, int size, Color color)
+    internal static Label Text(Font font, int size, Color color)
     {
         var l = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
         l.AddThemeFontOverride("font", font); l.AddThemeFontSizeOverride("font_size", size); l.AddThemeColorOverride("font_color", color);
@@ -129,7 +127,7 @@ public partial class Hud : CanvasLayer
         c.OffsetLeft = offset.X; c.OffsetTop = offset.Y; c.OffsetRight = offset.X + size.X; c.OffsetBottom = offset.Y + size.Y;
     }
 
-    private static PanelContainer Card(Color? edge = null, int margin = 14, int radius = 10)
+    internal static PanelContainer Card(Color? edge = null, int margin = 14, int radius = 10)
     {
         var p = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         var s = new StyleBoxFlat { BgColor = Panel, BorderColor = edge ?? Line, ContentMarginLeft = margin, ContentMarginRight = margin, ContentMarginTop = margin * 0.7f, ContentMarginBottom = margin * 0.7f };
@@ -137,7 +135,7 @@ public partial class Hud : CanvasLayer
         return p;
     }
 
-    private static T Stack<T>(int gap, params Control[] items) where T : BoxContainer, new()
+    internal static T Stack<T>(int gap, params Control[] items) where T : BoxContainer, new()
     {
         var b = new T { MouseFilter = Control.MouseFilterEnum.Ignore }; b.AddThemeConstantOverride("separation", gap);
         foreach (var i in items) b.AddChild(i);

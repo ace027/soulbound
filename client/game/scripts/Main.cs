@@ -8,8 +8,8 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// Step one of the vertical slice: one Human, a patch of the Sunfields, Dire Boars, and Parry to earn.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard.
+/// The vertical slice so far: one Human, part of the Sunfields, Dire Boars, Parry to earn, and death and rebirth.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -21,7 +21,15 @@ public partial class Main : Node3D
     private Effects _effects = null!;
     private Hud _hud = null!;
     private LiveCombat _fight = null!;
-    private float _fallen = -1;
+    private ContentSet _content = null!;
+    private Texture2D _portrait = null!;
+    private readonly SoulRecord _soul = new();
+    private Random _chance = null!;
+    private FallenScreen? _fallen;
+    private DriftScreen? _drift;
+    private bool _rescue;
+    private string? _deathShots;
+    private float _idle;
     private Bot? _bot;
     private string? _shots, _tour;
     private bool _tryControls, _held, _inTown;
@@ -32,32 +40,47 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        double? hour = null;
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--play=")) { _playFor = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture); _bot = new Bot(7, OS.GetCmdlineUserArgs().Contains("--careless")); }
+            if (arg == "--rescue") _rescue = true;
+            if (arg.StartsWith("--death-shots=")) { _deathShots = arg[14..]; _bot = new Bot(7, careless: true); }
             if (arg == "--controls") _tryControls = true;
             if (arg.StartsWith("--shots=")) _shots = arg[8..];
             if (arg.StartsWith("--tour=")) _tour = arg[7..];
             if (arg == "--walk") _tour = "";
+            if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
         }
-        var content = ContentSet.Load(DataFolder());
-        var life = LifeEngine.Create(content, content.Races["human"], 0); life.CurrentRegion = "sunfields";
-        _fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(_bot is null && _shots is null ? System.Environment.TickCount : 7));
-
-        AddChild(_world = new World { Days = content.Config.Assumed.LiveWorld }); AddChild(_effects = new Effects()); AddChild(_player = new Player()); AddChild(_camera = new CameraRig());
-        _player.Setup(_world, _fight, _effects); _player.Place(new Vector3(1, 0, 8.6f), 0.1f); _player.Boars = _boars; _player.Struck += OnStruck;
-        for (var i = 0; i < Herd.Length; i++)
-        {
-            var boar = new Boar { Attacked = OnAttacked }; AddChild(boar);
-            boar.Setup(_world, _fight, _effects, _player, _world.Clear(Herd[i], 1.2f), (ulong)i + 1); _boars.Add(boar);
-        }
-        _camera.Yaw = 0.1f; _camera.Snap(_player.Position);
-        AddChild(_hud = new Hud()); _hud.Setup(content, life, Portrait());
+        _content = ContentSet.Load(DataFolder());
+        _chance = new Random(_bot is null && _shots is null && _tour is null ? System.Environment.TickCount : 7);
+        AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
+        _portrait = Portrait();
+        BeginLife(LifeEngine.Create(_content, _content.Races["human"], 0));
         if (_tryControls) { _held = true; TryControls(); }
         else if (_bot is null && _shots is null && _tour is null) Hold(true);
         else DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         if (_shots is not null) TakeShots();
+        if (_deathShots is not null) TakeDeathShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _boars); else if (_tour is not null) Tour.Take(this, _world, _camera, _hud, _tour);
+    }
+
+    /// <summary>Put a new life into the world at the wayshrine. The creatures are new, but the world itself goes on: its day and weather never start over.</summary>
+    private void BeginLife(LifeState life)
+    {
+        life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
+        foreach (var old in _boars) old.QueueFree();
+        _boars.Clear(); _player?.QueueFree(); _hud?.QueueFree();
+        _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _chance);
+        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects); _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Boars = _boars; _player.Struck += OnStruck; _inTown = false;
+        for (var i = 0; i < Herd.Length; i++)
+        {
+            var home = Herd[i]; if (_soul.Lives > 0) home += new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
+            var boar = new Boar { Attacked = OnAttacked }; AddChild(boar);
+            boar.Setup(_world, _fight, _effects, _player, _world.Clear(home, 1.2f), (ulong)(i + 1 + _soul.Lives * 100)); _boars.Add(boar);
+        }
+        _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
+        AddChild(_hud = new Hud()); _hud.Setup(_content, life, _portrait);
     }
 
     /// <summary>The game's data: next to the program in a finished build, in the repository while developing.</summary>
@@ -67,24 +90,29 @@ public partial class Main : Node3D
         return File.Exists(Path.Combine(beside, "config.json")) ? beside : ProjectSettings.GlobalizePath("res://../../data");
     }
 
+    /// <summary>Clear up before the game closes. Otherwise the clean-up thread can still be freeing old meshes while Godot shuts C# down, which now and then crashes the closing game.</summary>
+    public override void _ExitTree() { GC.Collect(); GC.WaitForPendingFinalizers(); }
+
     public override void _Process(double delta)
     {
-        if (_shots is null && _tour is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _bot.Think(_player, _boars, _fight));
-        if (_bot is null || _shots is not null) return;
+        if (_shots is null && _deathShots is null && _tour is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _bot.Think(_player, _boars, _fight), delta);
+        if (_bot is null || _shots is not null || _deathShots is not null) return;
         _played += delta; if (_played > 3) _frames.Add(delta);
         if (_played >= _playFor) { Report(); GetTree().Quit(); }
     }
 
-    private void Tick(float dt, Intent want)
+    /// <param name="real">Seconds that really passed. A slow frame may shorten a step of the fight, but never the hour a fallen soul has.</param>
+    private void Tick(float dt, Intent want, double? real = null)
     {
+        if (_drift is not null) { _drift.Step(dt); if (_drift is not null && _bot is not null && _deathShots is null) DriftForTheBot(dt); return; }
         _player.Step(dt, want);
         foreach (var b in _boars) b.Step(dt);
-        if (_fight.Advance(dt) is { } end) OnFightOver(end);
-        if (_fallen >= 0) StepFall(dt);
-        var inTown = World.InTown(_player.Position); if (inTown && !_inTown) _hud.Notice("place.sunfields_town"); _inTown = inTown;
+        if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
+        if (_fallen is not null) StepFall(dt);
+        var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
-        _camera.Follow(dt, _world, _player.Position, foe?.Position, _effects.Shake);
-        if (_bot is not null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
+        _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
+        if (_bot is not null && _fallen is null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
         RenderingServer.GlobalShaderParameterSet("walker", _player.Position);
         _hud.Refresh(dt, _fight, foe);
     }
@@ -127,21 +155,54 @@ public partial class Main : Node3D
         _fights++; if (end.Kills > 0) _won++;
         if (end.LevelsGained > 0) { _hud.Notice("level_up", _fight.Life.LifeLevel); _effects.Ring(_player.Position + Vector3.Up, 2.0f, new Color("ffd56b"), 0.8f, 0); }
         foreach (var skill in end.NewSkills) { _hud.Earned(skill); GD.Print($"Earned {skill} after {_fights} fights, {_fight.Life.Counter(Counters.BlocksMade):0} blocks, {_fight.Time:0} seconds."); }
-        if (_fight.Fallen) { _fallen = 0; _falls++; }
+        if (_fight.Fallen) Fall();
     }
 
-    /// <summary>No death in this step: the screen darkens and the player gets up at the shrine, whole again.</summary>
+    // ---- death and rebirth ---------------------------------------------------------
+
+    private void Fall()
+    {
+        _falls++; _idle = 0; _hud.Visible = false;
+        AddChild(_fallen = new FallenScreen()); _fallen.Setup(_content, _fight, _player.Position);
+        _fallen.WatchingChanged += watching => { if (_bot is null) Hold(watching); };
+        if (_bot is null) Hold(false);
+    }
+
     private void StepFall(float dt)
     {
-        var before = _fallen; _fallen += dt;
-        _hud.Veil(Mathf.Clamp(Mathf.Min((_fallen - 1.2f) * 1.2f, (5.0f - _fallen) * 1.1f), 0, 1));
-        if (before < 3.4f && _fallen >= 3.4f)
-        {
-            _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp;
-            _player.Place(new Vector3(1, 0, 8.6f), 0.1f); _player.Rise(); _camera.Yaw = 0.1f; _camera.Snap(_player.Position);
-            foreach (var b in _boars) b.Forget();
-        }
-        if (_fallen > 5.2f) { _fallen = -1; _hud.Veil(0); }
+        var screen = _fallen!; screen.Step(dt);
+        if (!screen.Watching) { _camera.Yaw += dt * 0.06f; _camera.Pitch = Mathf.Lerp(_camera.Pitch, -0.42f, 1 - Mathf.Exp(-0.7f * dt)); }
+        _idle += dt;
+        if (_bot is not null && _deathShots is null) { if (_rescue) { if (_idle > 3) screen.Call(); } else if (_idle > 4) _fight.LetGo(); }
+        if (_rescue && screen.CalledFor > 4 && _fight.Revive()) { Rescue(); return; }
+        if (_fight.LifeOver && screen.FadeOut(dt)) EnterDrift();
+    }
+
+    private void Rescue()
+    {
+        CloseFallen(); _hud.Visible = true; _hud.Notice("fallen.revived"); _player.Rise(); if (_bot is null) Hold(true);
+        _effects.Ring(_player.Position + Vector3.Up * 0.4f, 2.4f, new Color("b9a4ff"), 0.9f, 0);
+        foreach (var b in _boars) b.Forget();
+        GD.Print($"Revived with {_fight.Life.Hp:0} HP, Drift-touched.");
+    }
+
+    private void CloseFallen() { _fallen?.QueueFree(); _fallen = null; }
+
+    private void EnterDrift()
+    {
+        CloseFallen(); _idle = 0;
+        GetViewport().Disable3D = true;   // the Drift covers everything
+        AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy), _chance, () => _world.Sky.Part);
+        _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; BeginLife(life); GD.Print($"Life {_soul.Lives + 1}: {life.Race.Id}, carrying [{string.Join(", ", life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left, {_world.Sky.Part} at {_world.Sky.Hour:0.0} h"); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); };
+        if (_bot is null) Hold(false);
+    }
+
+    /// <summary>The test bot takes the first thing it can afford, then is reborn.</summary>
+    private void DriftForTheBot(float dt)
+    {
+        _idle += dt; var drift = _drift!;
+        if (drift.Reborn is not null) drift.Wake();
+        else if (_idle > 3) { drift.ChooseFirst(); drift.BeReborn(); }
     }
 
     // ---- controls ------------------------------------------------------------------
@@ -168,7 +229,13 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_bot is not null || _shots is not null || _tour is not null) return;
+        if (_bot is not null || _shots is not null || _tour is not null || _drift is not null) return;
+        if (_fallen is { } fallen)
+        {
+            if (fallen.Watching && e is InputEventMouseMotion look) _camera.Turn(look.Relative * 0.0026f);
+            if (fallen.Watching && e is InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) fallen.Watch(false);
+            return;
+        }
         switch (e)
         {
             case InputEventMouseMotion m when _held: _camera.Turn(m.Relative * 0.0026f); break;
@@ -229,6 +296,26 @@ public partial class Main : Node3D
         for (var i = 0; i < 3; i++) { Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(0.15); GD.Print($"Click {i + 1}: swing {_fight.CurrentSwing?.Step + 1}"); await Wait(0.32); }
         await Wait(1); Click(MouseButton.Right, true); await Wait(0.2); var guarding = _fight.Guarding; Click(MouseButton.Right, false); await Wait(0.2); GD.Print($"Right button guards {guarding}, let go {_fight.Guarding}");
         Press(Key.Q, true); Press(Key.Q, false); await Wait(0.1); GD.Print($"Q dodges {_fight.Dodging}"); await Wait(0.6);
+
+        // Fall to a boar, then go through every button between two lives.
+        async System.Threading.Tasks.Task Push(Node screen, string word)
+        {
+            var button = screen.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == Ui.Word(_content, word)); var at = GetWindow().GetFinalTransform() * button.GetGlobalRect().GetCenter();
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Wait(0.05);
+            foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }); await Wait(0.05); }
+        }
+        async System.Threading.Tasks.Task Until(Func<bool> done) { for (var i = 0; i < 300 && !done(); i++) await Wait(0.1); }
+        _fight.Life.Hp = 1; _player.Place(_boars[1].Position + new Vector3(2.4f, 0, 0), 0); await Until(() => _fallen is not null); await Wait(3); GD.Print($"Fell to {_fight.KilledBy}, {FallenScreen.Clock(_fight.RevivalSecondsLeft)} left");
+        await Push(_fallen!, "fallen.help"); GD.Print($"Help called {_fallen!.CalledFor >= 0}");
+        await Push(_fallen, "fallen.watch"); var watching = _fallen.Watching; Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.1); GD.Print($"Watching {watching}, after Esc {_fallen.Watching}");
+        await Push(_fallen, "fallen.let_go"); var early = _fight.LifeOver; await Push(_fallen, "fallen.sure"); GD.Print($"Let go once ends the life {early}, twice {_fight.LifeOver}");
+        await Until(() => _drift is not null); await Wait(1); Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(2);   // a click skips the telling
+        var left = _drift!.Chosen; var card = GetWindow().GetFinalTransform() * _drift.FirstCard.GetGlobalRect().GetCenter();
+        foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = card, GlobalPosition = card }); await Wait(0.05); }
+        GD.Print($"Imprints chosen {left}, after a click {_drift.Chosen}");
+        await Push(_drift, "drift.reborn"); GD.Print($"Reborn {_drift.Reborn is not null}"); await Until(() => _drift.CanWake); await Wait(1);
+        Press(Key.Enter, true); Press(Key.Enter, false); await Until(() => _drift is null); await Wait(0.3); w = await Walk(Key.W);
+        GD.Print($"Woke as {_fight.Life.Race.Id} with {_fight.Life.Hp:0} HP, life {_soul.Lives + 1}, W {w.Length():0.0}");
         GetTree().Quit();
     }
 
@@ -256,5 +343,24 @@ public partial class Main : Node3D
         await Run(20, Play, () => hits > 0); await Run(0.05f, Play); await Save("9-heavy");
         await Run(600, Play, () => _fight.Life.Skills.ContainsKey("parry")); await Run(1.2f, Play); await Save("10-parry-earned");
         Report(); GetTree().Quit();
+    }
+
+    /// <summary>From a fall to the next life, one picture at each step.</summary>
+    private async void TakeDeathShots()
+    {
+        Directory.CreateDirectory(_deathShots!);
+        async System.Threading.Tasks.Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        async System.Threading.Tasks.Task Save(string name) { RenderingServer.RenderLoopEnabled = true; await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_deathShots!, name + ".png")); GD.Print($"Saved {name} after {Time.GetTicksMsec() / 1000} s"); RenderingServer.RenderLoopEnabled = false; }   // nothing is drawn between pictures: on a machine without a graphics card that takes most of the time
+        async System.Threading.Tasks.Task Run(float seconds, Func<bool>? until = null) { for (var t = 0f; t < seconds && until?.Invoke() != true; t += 1 / 30f) { Tick(1 / 30f, _bot!.Think(_player, _boars, _fight)); if (until is null) await Frames(1); } await Frames(2); }
+        RenderingServer.RenderLoopEnabled = false; await Frames(20);
+        await Run(300, () => _fallen is not null); await Run(2.5f); await Save("1-fallen");
+        _fallen!.Call(); await Run(3); await Save("2-called");
+        _fallen!.Watch(true); await Run(1); await Save("3-watching"); _fallen!.Watch(false);
+        _fight.Advance(52 * 60); await Run(0.5f); await Save("4-thin-thread");
+        _fight.LetGo(); await Run(5, () => _drift is not null); await Run(1.2f); await Save("5-eulogy-begins");
+        await Run(9); await Save("6-drift"); _drift!.ChooseFirst(); await Run(0.4f); await Save("7-chosen");
+        _drift!.BeReborn(); await Run(1.2f); await Save("8-drawing"); await Run(20, () => _drift.CanWake); await Run(1.5f); await Save("9-born");
+        _drift!.Wake(); await Run(1.2f); await Save("10-second-life");
+        GetTree().Quit();
     }
 }

@@ -954,7 +954,20 @@
       "perfectDodgeSeconds": 0.2,
       "dodgeCooldownSeconds": 0.8,
       "staggerSeconds": 1.2,
-      "leaveFightSeconds": 8
+      "leaveFightSeconds": 8,
+      "driftTouchedWillMultiplier": 0.8
+    },
+    "slice": {
+      "_comment": "The vertical slice only, approved by the review thread. The simulator reads none of this.",
+      "races": [
+        "human",
+        "elf",
+        "dwarf",
+        "beastfolk",
+        "goblin",
+        "slime"
+      ],
+      "affinityMemoryChoices": 6
     },
     "liveWorld": {
       "_comment": "Time of day and weather in the client. The simulator reads none of this. The 40 minute day is from the World tab; the rest are first guesses, to be judged by playing.",
@@ -999,6 +1012,7 @@
     },
     "_calibrationLog": [
       "Run 20 (Elf, Dwarf, Beastfolk and Goblin, no existing value changed): the four races follow the first three where the spec gives no number: affinityBonus 0.25 (the Races tab gives only the tags) and baseArmor 20 (the body kind). Not tuned.",
+      "Vertical slice step 6 (no existing value changed): added assumed.liveCombat.driftTouchedWillMultiplier 0.8, because the spec says a revived character has slower Will but gives no number; it copies the 0.8 already used for their HP. Added assumed.slice: the races a rebirth can draw, and affinityMemoryChoices 6. All are test values, not tuned. The simulator reads none of them, so its reports are unchanged.",
       "Vertical slice step 3 (no existing value changed): added assumed.liveWorld, the length of a day and how often the weather turns in the client. The simulator reads none of it.",
       "Vertical slice step 1 (no existing value changed): added assumed.liveCombat, the timing of fights played by hand (swing lengths, guard, dodge and stagger windows). The simulator does not read it, so its reports are unchanged. First guesses, not tuned.",
       "Vertical slice step 1 follow-up (review of PR 48): added assumed.liveCombat.guardResetSeconds 0.5, so tapping guard over and over can't stop every blow. Not tuned. The simulator does not read it.",
