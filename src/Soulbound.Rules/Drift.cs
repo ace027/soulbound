@@ -1,12 +1,12 @@
 namespace Soulbound.Rules;
 
-public enum ImprintKind { SkillEcho, AffinityMemory, RaceInfluence, SoulDepth }
+public enum ImprintKind { SkillEcho, AffinityMemory, RaceInfluence, SoulDepth, BirthrightEcho, TitleInheritance }
 
-/// <summary>Something a soul can carry into its next life. Id is the skill, the tag or the race category; empty for Soul depth.</summary>
+/// <summary>Something a soul can carry into its next life. Id is the skill, the tag, the race category, the birthright or the title; empty for Soul depth.</summary>
 public readonly record struct Imprint(ImprintKind Kind, string Id);
 
 /// <summary>Why an imprint can't be chosen right now.</summary>
-public enum Refusal { None, TooCostly, TierTaken, OneInfluence, DepthFull }
+public enum Refusal { None, TooCostly, TierTaken, OneInfluence, DepthFull, NotTwice, OneTitle }
 
 public sealed record Offer(Imprint Imprint, double Cost, bool Chosen, bool Free, Refusal Refusal);
 
@@ -20,6 +20,7 @@ public sealed class SoulInTheDrift
     private readonly List<Imprint> _offers = [];
     private readonly List<Imprint> _chosen = [];
     private bool _reborn;
+    private LifeState? _next;
 
     /// <param name="killedBy">The creature that ended the life, or null for a peaceful passing.</param>
     public SoulInTheDrift(ContentSet content, SoulRecord soul, LifeState life, string? killedBy)
@@ -34,19 +35,23 @@ public sealed class SoulInTheDrift
         foreach (var s in life.Skills.Values.Where(s => !s.Echo && s.Id != Death?.Skill).OrderByDescending(s => s.Level).ThenByDescending(s => s.Points)) _offers.Add(new(ImprintKind.SkillEcho, s.Id));
         foreach (var (tag, _) in life.Lifetime.Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Take(content.Config.Assumed.Slice.AffinityMemoryChoices)) _offers.Add(new(ImprintKind.AffinityMemory, tag));
         foreach (var category in Pool.OrderBy(r => r.Number).Select(r => r.Category).Distinct()) _offers.Add(new(ImprintKind.RaceInfluence, category));
+        foreach (var title in life.Titles.Where(t => !content.Titles[t].Negative)) _offers.Add(new(ImprintKind.TitleInheritance, title));
+        if (life.Birthright is { } born) _offers.Add(new(ImprintKind.BirthrightEcho, born.Id));
         _offers.Add(new(ImprintKind.SoulDepth, ""));
     }
 
     public SoulRecord Soul { get; }
     public LifeState Life { get; }
     public string? KilledBy { get; }
-    /// <summary>A soul's first death teaches that dying makes it stronger: one imprint, other than Soul depth, is free.</summary>
+    /// <summary>A soul's first death teaches that dying makes it stronger: one imprint is free. Not Soul depth, nor a Birthright echo, which costs as much.</summary>
     public bool FirstDeath { get; }
     public double Earned { get; }
     public int NewInCodex { get; }
     public DeathImprint? Death { get; }
     /// <summary>The races the next life can be drawn from.</summary>
     public IReadOnlyList<RaceDef> Pool { get; }
+    /// <summary>The birthrights to pick from, once the race is drawn. Null before that, and when a Birthright echo already decided it.</summary>
+    public BirthrightDeal? Deal { get; private set; }
     public double EssenceLeft => Soul.EssenceBank - Price(_chosen);
     public string? Influence => _chosen.Where(i => i.Kind == ImprintKind.RaceInfluence).Select(i => i.Id).FirstOrDefault();
     public List<(RaceDef Race, double Chance)> Odds => SoulEngine.RaceOdds(_c, Soul, Pool, Influence, karma: true);
@@ -62,7 +67,7 @@ public sealed class SoulInTheDrift
         return true;
     }
 
-    /// <summary>Spend the Essence, draw a race and begin the next life. Only once.</summary>
+    /// <summary>Spend the Essence, draw a race and begin the next life. Only once. Unless an echo keeps the last birthright, three are dealt to fit the new body: see <see cref="Deal"/>.</summary>
     public LifeState BeReborn(Random rng, double clockMinutes)
     {
         if (_reborn) throw new InvalidOperationException("this soul has already been reborn");
@@ -75,14 +80,23 @@ public sealed class SoulInTheDrift
                 case ImprintKind.AffinityMemory: Soul.AffinityMemory[id] = Soul.AffinityMemory.GetValueOrDefault(id) + _c.Config.Assumed.Essence.AffinityMemoryAmount; break;
                 case ImprintKind.RaceInfluence: Soul.RaceInfluenceCategory = id; break;
                 case ImprintKind.SoulDepth: Soul.Depth++; break;
+                case ImprintKind.BirthrightEcho: Soul.PendingBirthright = id; break;
+                case ImprintKind.TitleInheritance: Soul.PendingTitle = id; break;
             }
-        return LifeEngine.Create(_c, SoulEngine.DrawRace(_c, Soul, rng, karma: true, Pool), clockMinutes, Soul);
+        _next = LifeEngine.Create(_c, SoulEngine.DrawRace(_c, Soul, rng, karma: true, Pool), clockMinutes, Soul);
+        if (_next.Birthright is null) Deal = Birthrights.Deal(_c, Soul, _next.Race, new PastLife(Life, KilledBy, []), rng);
+        return _next;
     }
+
+    /// <summary>Take one of the birthrights in <see cref="Deal"/>.</summary>
+    public void Hold(string birthright) => Birthrights.Hold(Soul, _next ?? throw new InvalidOperationException("not reborn yet"), Deal!, birthright);
 
     private Refusal Check(Imprint i)
     {
         if (i.Kind == ImprintKind.SoulDepth && Soul.Depth >= _c.Config.Spec.Soul.DepthMax) return Refusal.DepthFull;
         if (i.Kind == ImprintKind.RaceInfluence && Influence is not null) return Refusal.OneInfluence;
+        if (i.Kind == ImprintKind.BirthrightEcho && Life.Birthright!.Echo) return Refusal.NotTwice;
+        if (i.Kind == ImprintKind.TitleInheritance && _chosen.Any(o => o.Kind == ImprintKind.TitleInheritance)) return Refusal.OneTitle;
         if (i.Kind == ImprintKind.SkillEcho && _chosen.Any(o => o.Kind == ImprintKind.SkillEcho && _c.Skills[o.Id].Tier == _c.Skills[i.Id].Tier)) return Refusal.TierTaken;   // echoes cap at one per tier per life
         return Price([.. _chosen, i]) > Soul.EssenceBank ? Refusal.TooCostly : Refusal.None;
     }
@@ -93,6 +107,7 @@ public sealed class SoulInTheDrift
         return i.Kind switch
         {
             ImprintKind.SkillEcho => costs.SkillEcho, ImprintKind.AffinityMemory => costs.AffinityMemory, ImprintKind.RaceInfluence => costs.RaceInfluence,
+            ImprintKind.TitleInheritance => costs.TitleInheritance, ImprintKind.BirthrightEcho => _c.Config.Assumed.Birthrights.EchoCost,
             _ => Formulas.SoulDepthCost(_c.Config.Spec.Soul, Soul.Depth),
         };
     }
@@ -103,7 +118,7 @@ public sealed class SoulInTheDrift
     private Imprint? Gift(List<Imprint> chosen)
     {
         if (!FirstDeath) return null;
-        var able = chosen.Where(i => i.Kind != ImprintKind.SoulDepth).ToList();
+        var able = chosen.Where(i => i.Kind is not (ImprintKind.SoulDepth or ImprintKind.BirthrightEcho)).ToList();
         return able.Count == 0 ? null : able.MaxBy(Cost);
     }
 }
@@ -117,6 +132,7 @@ public static class Eulogy
     {
         string Say(string key, params object[] with) => string.Format(c.Strings[$"eulogy.{key}"], with);
         var lines = new List<string> { Say("born", c.Name("race", life.Race.Id), c.Name("region", life.CurrentRegion)), Say(life.LifeLevel > 1 ? "lived" : "lived_level_one", TimeLived(c, life.PlayMinutes), life.LifeLevel) };
+        if (life.Birthright is { } born) lines.Insert(1, Say("birthright", c.Name("birthright", born.Id)));
         if (life.FormId != life.Race.Id) lines.Add(Say("evolved", c.Name("form", life.FormId)));
 
         var kills = (int)life.Counter(Counters.Kills); var species = life.DistinctItems("species");
@@ -127,6 +143,8 @@ public static class Eulogy
         if (life.Counter(Counters.BlocksMade) is >= 2 and var blocks) lines.Add(Say("blocks", (int)blocks));
         if (life.EarnedThisLife.Distinct().Select(id => c.Name("skill", id)).ToList() is { Count: > 0 } skills)
             lines.Add(skills.Count == 1 ? Say("one_skill", skills[0]) : Say("skills", string.Join(", ", skills.SkipLast(1)), skills[^1]));
+        if (life.TitlesEarned.Select(id => c.Name("title", id)).ToList() is { Count: > 0 } titles)
+            lines.Add(titles.Count == 1 ? Say("one_title", titles[0]) : Say("titles", string.Join(", ", titles.SkipLast(1)), titles[^1]));
         lines.Add(killedBy is null ? Say("passed") : c.Creatures.ContainsKey(killedBy) ? Say("killed", c.Name("creature", killedBy)) : Say("died"));
         return lines;
     }

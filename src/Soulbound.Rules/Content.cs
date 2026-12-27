@@ -106,6 +106,9 @@ public sealed class ContentSet
     public required Dictionary<string, RegionDef> Regions { get; init; }
     public required Dictionary<string, string> Strings { get; init; }
     public required HashSet<string> Tags { get; init; }
+    public required Dictionary<string, BirthrightDef> Birthrights { get; init; }
+    public required List<SoulQuestion> SoulQuestions { get; init; }
+    public required Dictionary<string, TitleDef> Titles { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -144,6 +147,8 @@ public sealed class ContentSet
         var regions = Read<RegionsFile>("regions.json", f => f.SchemaVersion);
         var strings = Read<StringsFile>("strings.en.json", f => f.SchemaVersion);
         var tags = Read<TagsFile>("tags.json", f => f.SchemaVersion);
+        var birthrights = Read<BirthrightsFile>("birthrights.json", f => f.SchemaVersion);
+        var titles = Read<TitlesFile>("titles.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config,
@@ -153,6 +158,9 @@ public sealed class ContentSet
             Regions = regions.Regions.ToDictionary(r => r.Id),
             Strings = strings.Strings,
             Tags = tags.Families.Values.SelectMany(x => x).ToHashSet(),
+            Birthrights = birthrights.Birthrights.ToDictionary(b => b.Id),
+            SoulQuestions = birthrights.Questions,
+            Titles = titles.Titles.ToDictionary(t => t.Id),
         };
     }
 
@@ -160,6 +168,8 @@ public sealed class ContentSet
     private sealed class SkillsFile { public int SchemaVersion { get; set; } public string System { get; set; } = ""; public List<SkillDef> Skills { get; set; } = []; }
     private sealed class CreaturesFile { public int SchemaVersion { get; set; } public List<CreatureDef> Creatures { get; set; } = []; }
     private sealed class RegionsFile { public int SchemaVersion { get; set; } public List<RegionDef> Regions { get; set; } = []; }
+    private sealed class BirthrightsFile { public int SchemaVersion { get; set; } public List<SoulQuestion> Questions { get; set; } = []; public List<BirthrightDef> Birthrights { get; set; } = []; }
+    private sealed class TitlesFile { public int SchemaVersion { get; set; } public List<TitleDef> Titles { get; set; } = []; }
     private sealed class StringsFile { public int SchemaVersion { get; set; } public Dictionary<string, string> Strings { get; set; } = new(); }
     private sealed class TagsFile { public int SchemaVersion { get; set; } public Dictionary<string, string[]> Families { get; set; } = new(); }
 }
@@ -219,6 +229,7 @@ public static class ContentValidator
         CheckSkills(c, errs, warns);
         CheckRaces(c, errs);
         CheckCreaturesAndRegions(c, errs);
+        CheckBirthrightsAndTitles(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -346,6 +357,24 @@ public static class ContentValidator
                 else if (!other.Neighbors.Contains(rg.Id)) errs.Add($"region {rg.Id}: neighbor '{n}' does not link back");
             }
             if (!c.Creatures.Values.Any(x => x.Regions.Contains(rg.Id))) errs.Add($"region {rg.Id}: no creature lives here");
+        }
+    }
+
+    private static void CheckBirthrightsAndTitles(ContentSet c, List<string> errs)
+    {
+        void Words(string owner, string kind, string id, params string[] fields) { foreach (var f in fields) if (!c.Strings.ContainsKey($"{kind}.{id}.{f}")) errs.Add($"{owner}: no {f} in strings.en.json"); }
+        foreach (var b in c.Birthrights.Values)
+        {
+            Words($"birthright {b.Id}", "birthright", b.Id, "name", "effect", "awakened");
+            foreach (var tag in b.DrawnBy.SelectMany(d => new[] { d.Affinity, d.KillerTag }).OfType<string>()) if (!c.Tags.Contains(tag)) errs.Add($"birthright {b.Id}: unknown tag '{tag}'");
+            foreach (var counter in b.DrawnBy.Select(d => d.Counter).OfType<string>()) if (!Counters.All.Contains(counter) && !LiveCounters.All.Contains(counter)) errs.Add($"birthright {b.Id}: unknown counter '{counter}'");
+            if (b is { Active: true, Playable: true } && !c.Config.Assumed.Birthrights.CooldownSeconds.ContainsKey(b.Id)) errs.Add($"birthright {b.Id}: no cooldown");
+        }
+        foreach (var t in c.Titles.Values)
+        {
+            Words($"title {t.Id}", "title", t.Id, "name", "earned", "bonus");
+            if (t.Negative && t.Bonus is not null) errs.Add($"title {t.Id}: a negative title has no bonus");
+            foreach (var tag in new[] { t.EarnedBy?.Tag, t.Bonus?.Against }.OfType<string>()) if (tag != "higher_level" && !c.Tags.Contains(tag)) errs.Add($"title {t.Id}: unknown tag '{tag}'");
         }
     }
 

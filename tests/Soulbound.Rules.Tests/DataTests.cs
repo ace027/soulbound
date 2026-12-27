@@ -98,7 +98,7 @@ public class DataTests
         foreach (var g in Content.Regions.Keys) Assert.True(Content.Strings.ContainsKey($"region.{g}.name"), g);
         foreach (var f in Content.Races.Values.SelectMany(r => r.Forms)) Assert.True(Content.Strings.ContainsKey($"form.{f.Id}.name") && Content.Strings.ContainsKey($"form.{f.Id}.gains") && Content.Strings.ContainsKey($"form.{f.Id}.condition"), f.Id);
         // and the content files themselves carry no display text
-        foreach (var file in new[] { "races.json", "creatures.json", "regions.json" }.Concat(Directory.GetFiles(DataDir, "skills.*.json").Select(Path.GetFileName)!))
+        foreach (var file in new[] { "races.json", "creatures.json", "regions.json", "birthrights.json", "titles.json" }.Concat(Directory.GetFiles(DataDir, "skills.*.json").Select(Path.GetFileName)!))
         {
             var raw = File.ReadAllText(Path.Combine(DataDir, file!));
             foreach (var banned in new[] { "\"name\"", "\"gains\"", "\"conditionText\"", "\"unlockText\"", "\"effect\"", "\"hardLimit\"" })
@@ -172,6 +172,7 @@ public class DataTests
     [InlineData("skills.astral.json", "skill.schema.json")]
     [InlineData("skills.general.json", "skill.schema.json")]
     [InlineData("birthrights.json", "birthright.schema.json")]
+    [InlineData("titles.json", "title.schema.json")]
     [InlineData("items.json", "item.schema.json")]
     [InlineData("creatures.json", "creature.schema.json")]
     [InlineData("regions.json", "region.schema.json")]

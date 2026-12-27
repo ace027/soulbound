@@ -2,11 +2,65 @@
   "type": "object",
   "required": [
     "schemaVersion",
+    "questions",
     "birthrights"
   ],
   "properties": {
     "schemaVersion": {
       "const": 1
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "answers"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "answers": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "groups"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "groups": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "enum": [
+                      "battle",
+                      "weaving",
+                      "body",
+                      "senses",
+                      "movement",
+                      "fate",
+                      "bonds",
+                      "hearth"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "birthrights": {
       "type": "array",
@@ -15,8 +69,10 @@
         "required": [
           "id",
           "number",
-          "tags"
+          "group",
+          "rarity"
         ],
+        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string",
@@ -27,23 +83,77 @@
             "minimum": 508,
             "maximum": 571
           },
-          "tags": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "system": {
+          "group": {
             "enum": [
-              "magic",
-              "will",
-              "astral",
-              "none"
+              "battle",
+              "weaving",
+              "body",
+              "senses",
+              "movement",
+              "fate",
+              "bonds",
+              "hearth"
             ]
           },
-          "power": {
-            "type": "number",
-            "minimum": 0
+          "rarity": {
+            "enum": [
+              "common",
+              "rare",
+              "fabled"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "playable": {
+            "type": "boolean"
+          },
+          "needsPast": {
+            "type": "boolean"
+          },
+          "drawnBy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "affinity": {
+                  "type": "string"
+                },
+                "karma": {
+                  "enum": [
+                    "mercy",
+                    "cruelty"
+                  ]
+                },
+                "killerTag": {
+                  "type": "string"
+                },
+                "counter": {
+                  "type": "string"
+                },
+                "gte": {
+                  "type": "number"
+                },
+                "livedAtLeastMinutes": {
+                  "type": "number"
+                },
+                "livedUnderMinutes": {
+                  "type": "number"
+                },
+                "sameDeathTimes": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       }

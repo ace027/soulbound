@@ -1,0 +1,203 @@
+namespace Soulbound.Rules;
+
+/// <summary>One thing the spec says draws a birthright, as far as the game can measure it. Exactly one part is set.</summary>
+public sealed class Draw
+{
+    public string? Affinity { get; set; }            // among the strongest current affinities when the life ended
+    public string? Karma { get; set; }               // "mercy" or "cruelty"
+    public string? KillerTag { get; set; }           // the creature that ended the life has this tag
+    public string? Counter { get; set; }             // with Gte
+    public double Gte { get; set; }
+    public double? LivedAtLeastMinutes { get; set; } // and then died, as with the two below
+    public double? LivedUnderMinutes { get; set; }
+    public int? SameDeathTimes { get; set; }         // deaths to the damage type that ended this life, over the soul's whole past
+}
+
+public sealed class BirthrightDef
+{
+    public string Id { get; set; } = "";
+    public int Number { get; set; }
+    public string Group { get; set; } = "";
+    public string Rarity { get; set; } = "common";   // common | rare | fabled
+    public bool Active { get; set; }
+    /// <summary>The game can do what it says. The others wait for their systems and are never dealt.</summary>
+    public bool Playable { get; set; }
+    /// <summary>Needs a past life or a bond, so a first life is never dealt it.</summary>
+    public bool NeedsPast { get; set; }
+    public List<Draw> DrawnBy { get; set; } = [];
+    /// <summary>The spec's own numbers for the effect.</summary>
+    public Dictionary<string, double> Values { get; set; } = [];
+}
+
+public sealed class SoulAnswer { public string Id { get; set; } = ""; public string[] Groups { get; set; } = []; }
+/// <summary>One of the three questions the Chronicle asks a new soul.</summary>
+public sealed class SoulQuestion { public string Id { get; set; } = ""; public List<SoulAnswer> Answers { get; set; } = []; }
+
+/// <summary>The birthright a life holds. A life holds exactly one.</summary>
+public sealed class BirthrightState
+{
+    public required string Id { get; init; }
+    public double Points { get; set; }
+    public int Level { get; set; } = 1;
+    /// <summary>Kept from the last life by a Birthright echo, so it can't be kept again.</summary>
+    public bool Echo { get; init; }
+    /// <summary>What it can do only once in a life has been done.</summary>
+    public bool Spent { get; set; }
+}
+
+public sealed record BirthrightOption(BirthrightDef Birthright, bool NeverHeld, bool DrawnByLastLife);
+
+/// <summary>The three birthrights dealt to a soul, and the odds behind them.</summary>
+public sealed record BirthrightDeal(IReadOnlyList<BirthrightOption> Options, IReadOnlyList<(string Group, double Chance)> GroupOdds);
+
+/// <summary>What the last life says about the next birthright.</summary>
+/// <param name="Life">The life that ended, or null before the first.</param>
+/// <param name="Answers">The groups a new soul's answers favor, one entry for each time.</param>
+public sealed record PastLife(LifeState? Life, string? KilledBy, IReadOnlyList<string> Answers);
+
+/// <summary>How a birthright is chosen (Birthrights tab): weigh, roll a rarity for each option, deal three from different groups, pick one.</summary>
+public static class Birthrights
+{
+    private static readonly string[] Rarities = ["common", "rare", "fabled"];
+
+    public static BirthrightDeal Deal(ContentSet c, SoulRecord soul, RaceDef race, PastLife past, Random rng)
+    {
+        var pool = Pool(c, soul, past).ToList(); var options = new List<BirthrightOption>(); var left = pool.ToList();
+        while (options.Count < c.Config.Spec.Birthrights.Options && left.Count > 0)
+        {
+            var rarity = Rarities[RollRarity(c, race, past, rng)];
+            var could = left.Where(b => b.Def.Rarity == Nearest(left, rarity)).ToList();
+            var roll = rng.NextDouble() * could.Sum(b => b.Weight); var picked = could[^1];
+            foreach (var b in could) if ((roll -= b.Weight) <= 0) { picked = b; break; }
+            options.Add(new BirthrightOption(picked.Def, !soul.BirthrightsHeld.Contains(picked.Def.Id), picked.Drawn));
+            left.RemoveAll(b => b.Def.Group == picked.Def.Group);   // each option comes from a different group
+        }
+        return new BirthrightDeal(options, Odds(c, race, past, pool));
+    }
+
+    /// <summary>The player picks one. The others were only glimpsed, and stay unknown.</summary>
+    public static void Hold(SoulRecord soul, LifeState life, BirthrightDeal deal, string id)
+    {
+        if (life.Birthright is not null) throw new InvalidOperationException("this life already holds a birthright");
+        if (deal.Options.All(o => o.Birthright.Id != id)) throw new ArgumentException($"'{id}' was not dealt");
+        foreach (var o in deal.Options) if (o.Birthright.Id != id) soul.BirthrightsGlimpsed.Add(o.Birthright.Id);
+        life.Birthright = new BirthrightState { Id = id }; soul.BirthrightsHeld.Add(id);
+    }
+
+    /// <summary>What a creature's blows count as: the first element among its tags, or plain force.</summary>
+    public static string DamageType(CreatureDef foe) => foe.Tags.FirstOrDefault(t => t is "fire" or "water" or "earth" or "wind" or "light" or "dark" or "life" or "null" or "lightning" or "ice" or "poison" or "void") ?? "physical";
+
+    private static IEnumerable<(BirthrightDef Def, double Weight, bool Drawn)> Pool(ContentSet c, SoulRecord soul, PastLife past)
+    {
+        var asm = c.Config.Assumed.Birthrights; var spec = c.Config.Spec.Birthrights;
+        // No playable birthright breaks a race's hard limits: the spell ones, which can, are not playable yet.
+        foreach (var b in c.Birthrights.Values.Where(b => b.Playable && b.Id != soul.LastBirthright).OrderBy(b => b.Number))
+        {
+            if (past.Life is null && (b.NeedsPast || b.Rarity == "fabled")) continue;
+            var w = past.Answers.Where(g => g == b.Group).Aggregate(1.0, (x, _) => x * spec.AnswerMultiplier); var drawn = false;
+            if (past.Life is { } life)
+                foreach (var d in b.DrawnBy)
+                {
+                    var by = d.Karma is { } karma ? 1 + c.Config.Spec.Pvp.MaxKarmaTilt * Pvp.KarmaPull(c.Config.Assumed.SharedWorld.Karma, karma == "mercy" ? soul.Mercy : soul.Cruelty)
+                        : Fits(c, soul, life, past.KilledBy, d) ? asm.DrawnByMultiplier : 1;
+                    w *= by; drawn |= by > 1.1;   // a trace of karma is not worth telling
+                }
+            if (!soul.BirthrightsHeld.Contains(b.Id)) w *= spec.UnknownMultiplier;
+            yield return (b, w, drawn);
+        }
+    }
+
+    private static bool Fits(ContentSet c, SoulRecord soul, LifeState life, string? killedBy, Draw d)
+    {
+        var killer = killedBy is null ? null : c.Creatures.GetValueOrDefault(killedBy);
+        if (d.Affinity is { } tag) return life.Current.Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Take(c.Config.Assumed.Birthrights.TopAffinities).Any(kv => kv.Key == tag);
+        if (d.KillerTag is { } kind) return killer?.Tags.Contains(kind) == true;
+        if (d.Counter is { } counter) return life.Counter(counter) >= d.Gte;
+        if (killer is null) return false;   // the rest are about how a life was cut off
+        if (d.LivedAtLeastMinutes is { } min) return life.PlayMinutes >= min;
+        if (d.LivedUnderMinutes is { } max) return life.PlayMinutes < max;
+        return d.SameDeathTimes is { } times && soul.DeathsByType.GetValueOrDefault(DamageType(killer)) >= times;
+    }
+
+    private static double[] RarityChances(ContentSet c, RaceDef race, PastLife past)
+    {
+        var odds = Rarities.Select(r => past.Life is null && r == "fabled" ? 0 : c.Config.Spec.Birthrights.RarityOdds[r]).ToArray(); var total = odds.Sum();
+        for (var i = 0; i < odds.Length; i++) odds[i] /= total;
+        if (!RollsTwice(c, race)) return odds;
+        // The better of two rolls: the chance that both are at most this good, less the chance that both are worse.
+        var upTo = 0.0; return odds.Select(p => { var was = upTo; upTo += p; return upTo * upTo - was * was; }).ToArray();
+    }
+
+    private static bool RollsTwice(ContentSet c, RaceDef race) => c.Config.Spec.Birthrights.RacesThatRollTwice.Contains(race.Id);
+
+    private static int RollRarity(ContentSet c, RaceDef race, PastLife past, Random rng)
+    {
+        var chances = RarityChances(c, race, past); var roll = rng.NextDouble();
+        for (var i = 0; i < chances.Length; i++) if ((roll -= chances[i]) <= 0) return i;
+        return Array.FindLastIndex(chances, p => p > 0);
+    }
+
+    /// <summary>The rolled rarity, or when none of it can be dealt, the next one down, and then up.</summary>
+    private static string Nearest(List<(BirthrightDef Def, double Weight, bool Drawn)> left, string rarity)
+    {
+        var at = Array.IndexOf(Rarities, rarity);
+        return Enumerable.Range(0, at + 1).Reverse().Concat(Enumerable.Range(at + 1, Rarities.Length - at - 1)).Select(i => Rarities[i]).First(r => left.Any(b => b.Def.Rarity == r));
+    }
+
+    /// <summary>The chance that a card comes from each group, before any other card has been dealt.</summary>
+    private static List<(string, double)> Odds(ContentSet c, RaceDef race, PastLife past, List<(BirthrightDef Def, double Weight, bool Drawn)> pool)
+    {
+        var chances = RarityChances(c, race, past); var odds = c.Birthrights.Values.OrderBy(b => b.Number).Select(b => b.Group).Distinct().ToDictionary(g => g, _ => 0.0);
+        if (pool.Count > 0)
+            for (var i = 0; i < chances.Length; i++)
+            {
+                var could = pool.Where(b => b.Def.Rarity == Nearest(pool, Rarities[i])).ToList(); var total = could.Sum(b => b.Weight);
+                foreach (var b in could) odds[b.Def.Group] += chances[i] * b.Weight / total;
+            }
+        return odds.Where(o => o.Value > 0).Select(o => (o.Key, o.Value)).ToList();
+    }
+}
+
+/// <summary>A new soul before its first birth: three questions, a race it may choose, and a birthright.</summary>
+public sealed class FirstBirth(ContentSet content, SoulRecord soul)
+{
+    private readonly Dictionary<string, SoulAnswer> _answers = [];
+
+    public IReadOnlyList<SoulQuestion> Questions => content.SoulQuestions;
+    /// <summary>The Humanoids that have rules data.</summary>
+    public IReadOnlyList<RaceDef> Races { get; } = content.Config.Assumed.Slice.Races.Where(content.Races.ContainsKey).Select(id => content.Races[id]).Where(r => r.Category == "humanoid").ToList();
+    public RaceDef? Race { get; private set; }
+    public BirthrightDeal? Deal { get; private set; }
+
+    public bool CanBeDealt(string group) => content.Birthrights.Values.Any(b => b.Group == group && b.Playable && !b.NeedsPast && b.Rarity != "fabled");
+
+    public void Answer(string question, string answer)
+    {
+        if (Deal is not null) throw new InvalidOperationException("the birthrights have been dealt");
+        _answers[question] = Questions.Single(q => q.Id == question).Answers.Single(a => a.Id == answer);
+    }
+
+    /// <summary>Choose a body. The birthrights are dealt to fit it.</summary>
+    public BirthrightDeal ChooseRace(string race, Random rng)
+    {
+        if (Deal is not null) throw new InvalidOperationException("the birthrights have been dealt");
+        if (_answers.Count < Questions.Count) throw new InvalidOperationException("the Chronicle still has questions");
+        Race = Races.Single(r => r.Id == race);
+        foreach (var (q, a) in _answers) soul.FirstWords[q] = a.Id;
+        return Deal = Birthrights.Deal(content, soul, Race, new PastLife(null, null, _answers.Values.SelectMany(a => a.Groups).ToList()), rng);
+    }
+
+    public LifeState BeBorn(string birthright, double clockMinutes)
+    {
+        if (Race is null || Deal is null) throw new InvalidOperationException("choose a race first");
+        var life = LifeEngine.Create(content, Race, clockMinutes, soul); Birthrights.Hold(soul, life, Deal, birthright);
+        return life;
+    }
+}
+
+/// <summary>Things only a played life counts. The simulator doesn't emit them, so no unlock rule may read them.</summary>
+public static class LiveCounters
+{
+    public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left";
+    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft];
+}
