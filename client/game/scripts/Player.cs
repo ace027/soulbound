@@ -1,0 +1,180 @@
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>What the player wants this frame, whether a person or the test bot is playing. Move is a direction on the ground.</summary>
+public struct Intent
+{
+    public Vector3 Move;
+    public bool Sprint, Jump, Attack, Guard, Dodge;
+}
+
+/// <summary>The Human under the player's control. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
+public partial class Player : Actor
+{
+    private const float Run = 5.2f, Sprint = 8.0f, Gravity = 22, JumpSpeed = 7.6f, SwingReach = 2.5f, SwingHalfAngle = 70;
+    private static readonly float[] HitAt = [0.40f, 0.38f, 0.48f];   // the share of each swing at which the blade arrives
+
+    private LiveCombat _fight = null!;
+    private Effects _effects = null!;
+    private Vector3 _velocity;
+    private float _floor, _air, _busy, _swingAge, _wantSwing, _still, _blink = 2, _shove, _drawn;
+    private Vector3 _dodgeWay, _shoveWay;
+    private float _dodge;
+    private bool _grounded = true, _swingDone = true, _guardShown;
+    private Swing? _swing;
+    private MeshInstance3D? _sword, _face;
+
+    public System.Collections.Generic.IReadOnlyList<Boar> Boars { get; set; } = [];
+    public bool Down { get; private set; }
+    public float Speed => new Vector2(_velocity.X, _velocity.Z).Length();
+    public event System.Action<Boar, double, int>? Struck;
+
+    public void Setup(World world, LiveCombat fight, Effects effects)
+    {
+        _fight = fight; _effects = effects;
+        Load(world, "human", "idle", "ready", "walk", "run", "sprint", "fall", "guard");
+        _sword = Part("sword"); _face = Part("face");
+        Show("idle", 0);
+    }
+
+    public void Place(Vector3 at, float yaw)
+    {
+        _floor = World.Floor(at); Position = at with { Y = _floor }; Yaw = yaw; _velocity = Vector3.Zero; _air = 0; _grounded = true; _swing = null; _swingDone = true; _dodge = 0; _busy = 0;
+        Settle(0);
+    }
+
+    public void Step(float dt, Intent want)
+    {
+        _busy -= dt; _dodge -= dt; _wantSwing -= dt; _drawn -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * 14);
+        var armed = _fight.InFight || _drawn > 0 || _swing is not null || _fight.Guarding;
+        if (_sword is not null && _sword.Visible != armed) { _sword.Visible = armed; if (armed) _effects.Glint(HandPosition()); }
+        if (_fight.InFight) _drawn = 2.5f;
+
+        var move = Down ? Vector3.Zero : want.Move.LimitLength(1);
+        if (!Down)
+        {
+            if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
+            if (want.Dodge && _grounded && _fight.StartDodge()) StartDodge(move);
+            else if (_wantSwing > 0 && _grounded && _dodge <= 0 && _fight.StartSwing() is { } swing) StartSwing(swing, move);
+            if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
+            if (want.Jump && _grounded && _swing is null && _dodge <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; Show("jump", 0.06f, 1.4f); }
+        }
+
+        var speed = Vector3.Zero;
+        if (_dodge > 0) speed = _dodgeWay * Mathf.Lerp(3.5f, 12.5f, Mathf.Clamp(_dodge / 0.45f, 0, 1));
+        else if (_swing is not null) speed = StepSwing(dt);
+        else if (_fight.Guarding) { speed = move * 1.7f; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
+        else if (move.LengthSquared() > 0.01f) { speed = move * (want.Sprint ? Sprint : Run); TurnToward(YawTo(move), 13, dt); }
+
+        var ease = _dodge > 0 || _swing is not null ? 40 : _grounded ? 14 : 3.5f;
+        _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
+        var at = World.Clear(Position + (_velocity + _shoveWay * _shove) * dt, 0.32f);
+        foreach (var b in Boars) if (b.Solid) at = b.KeepOut(at, 0.32f);
+
+        var floor = World.Floor(at);
+        if (_grounded && floor < _floor - 0.45f) _grounded = false;
+        if (_grounded) { _floor = Mathf.Lerp(_floor, floor, 1 - Mathf.Exp(-22 * dt)); at.Y = _floor; }
+        else
+        {
+            _air -= Gravity * dt; at.Y = Position.Y + _air * dt;
+            if (at.Y <= floor && _air < 0) { at.Y = _floor = floor; _grounded = true; _effects.Dust(at, 6); if (_air < -5 && Speed < 1.5f && !Down) { Show("land", 0.04f); _busy = 0.24f; } _air = 0; }
+        }
+        Position = at;
+        Pose(move);
+        Blink(dt);
+        Settle(dt);
+    }
+
+    private void Pose(Vector3 move)
+    {
+        if (Down) return;
+        if (_swing is not null || _dodge > 0 || _busy > 0) return;
+        if (!_grounded) { if (_air < 1.5f) Show("fall", 0.2f); return; }
+        if (_fight.Guarding) { if (!_guardShown) Show("guard", 0.05f); _guardShown = true; return; }
+        _guardShown = false;
+        var v = Speed;
+        if (v > 6.4f) Show("sprint", 0.15f, v / 8.0f);
+        else if (v > 2.6f) Show("run", 0.12f, v / 5.0f);
+        else if (v > 0.35f) Show("walk", 0.15f, v / 1.6f);
+        else Show(_fight.InFight || _drawn > 0.4f ? "ready" : "idle", 0.22f);
+    }
+
+    // ---- swings ------------------------------------------------------------
+
+    private void StartSwing(Swing swing, Vector3 move)
+    {
+        _swing = swing; _swingAge = 0; _swingDone = false; _wantSwing = 0; _drawn = 2.5f; _busy = 0;
+        var foe = Nearest(5.5f);
+        if (foe is not null && (move.LengthSquared() < 0.01f || move.Normalized().Dot((foe.Position - Position).Normalized()) > 0.1f)) Yaw = YawTo(foe.Position - Position);
+        else if (move.LengthSquared() > 0.01f) Yaw = YawTo(move);
+        Show($"swing{swing.Step + 1}", 0.05f);
+    }
+
+    private Vector3 StepSwing(float dt)
+    {
+        var length = (float)_swing!.Seconds; var hit = HitAt[_swing.Step] * length;
+        _swingAge += dt;
+        if (!_swingDone && _swingAge >= hit - 0.05f && _swingAge - dt < hit - 0.05f) _effects.Slash(this, _swing.Step);
+        if (!_swingDone && _swingAge >= hit)
+        {
+            _swingDone = true;
+            foreach (var b in Boars)
+            {
+                var to = b.Position - Position; to.Y = 0; var gap = to.Length() - b.Bulk;
+                if (!b.Solid || gap > SwingReach - 0.6f || Mathf.RadToDeg(Facing.AngleTo(to)) > SwingHalfAngle) continue;
+                var damage = _fight.SwingLands(b.Foe);
+                if (damage > 0) Struck?.Invoke(b, damage, _swing.Step);
+            }
+        }
+        if (_swingAge >= length) { _swing = null; return Vector3.Zero; }
+        // Close the gap before the blade arrives, but never push into the foe.
+        if (_swingAge > hit) return Vector3.Zero;
+        var foe = Nearest(5.5f); var room = foe is null ? 1.1f : Mathf.Clamp(foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f, 0, 2.4f);
+        return Facing * Mathf.Min(room / Mathf.Max(hit - _swingAge, 0.05f), 11);
+    }
+
+    private Boar? Nearest(float within)
+    {
+        Boar? best = null;
+        foreach (var b in Boars) if (b.Solid && b.Position.DistanceTo(Position) < within) { within = b.Position.DistanceTo(Position); best = b; }
+        return best;
+    }
+
+    // ---- what happens to the player -------------------------------------------
+
+    private void StartDodge(Vector3 move)
+    {
+        _dodge = 0.45f; _swing = null; _swingDone = true; _wantSwing = 0; _busy = 0; _guardShown = false;
+        _dodgeWay = move.LengthSquared() > 0.01f ? move.Normalized() : Facing; Yaw = YawTo(_dodgeWay);
+        Show("dodge", 0.04f); _effects.Dust(Position, 10);
+    }
+
+    public void Take(Blow blow, Vector3 from)
+    {
+        _shoveWay = (Position - from) with { Y = 0 }; _shoveWay = _shoveWay.Normalized();
+        switch (blow.Outcome)
+        {
+            case BlowOutcome.Parried: _shove = 1.5f; Show("parry", 0.02f); _busy = 0.35f; _guardShown = false; break;
+            case BlowOutcome.Blocked: _shove = 4.0f; Show("blocked", 0.03f); _busy = 0.30f; _guardShown = false; break;
+            case BlowOutcome.Hit:
+                _shove = 6.0f; Flash(new Color("ff5a4a"), 0.6f);
+                if (_fight.Fallen) { Down = true; _swing = null; _dodge = 0; Show("down", 0.08f); }
+                else if (_swing is null) { Show("hurt", 0.03f); _busy = 0.32f; }
+                break;
+        }
+    }
+
+    public void Rise() { Down = false; Show("rise", 0); _busy = 1.6f; _drawn = 0; }
+
+    public Vector3 HandPosition() => Bones.GlobalTransform * Bones.GetBoneGlobalPose(Bones.FindBone("hand_R")).Origin;
+
+    private void Blink(float dt)
+    {
+        _blink -= dt; if (_blink < -0.14f) _blink = (float)GD.RandRange(1.6, 5.0);
+        if (_face is null) return;
+        _still = Down ? 1 : _blink < 0 ? 1 - Mathf.Abs(_blink / 0.07f + 1) : 0;
+        _face.SetBlendShapeValue(0, _still);
+    }
+}

@@ -35,6 +35,8 @@ public sealed class LiveCombat
     public bool Dodging => Time < _dodgeSince + Live.DodgeSeconds;
     public bool Fallen => Life.Hp <= 0;
     public bool InFight => _foes.Count > 0;
+    /// <summary>Blocks in the fight still going. They are added to the life's own count when it ends.</summary>
+    public int BlocksThisFight => InFight ? _result.Blocks : 0;
     /// <summary>Everyone in the current fight, the defeated included.</summary>
     public IReadOnlyList<Foe> Foes => _foes;
 

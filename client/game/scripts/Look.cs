@@ -1,0 +1,72 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace Soulbound.Game;
+
+/// <summary>Gives the models their anime look. The model files only name their materials; what each name means is decided here.</summary>
+public static class Look
+{
+    private static readonly Dictionary<string, Material> Made = new();
+    private static readonly Dictionary<string, Shader> Shaders = new();
+
+    public static Shader Shader(string name) => Shaders.TryGetValue(name, out var s) ? s : Shaders[name] = GD.Load<Shader>($"res://shaders/{name}.gdshader");
+
+    public static ShaderMaterial Of(string shader, params (string Name, Variant Value)[] values)
+    {
+        var m = new ShaderMaterial { Shader = Shader(shader) };
+        foreach (var (name, value) in values) m.SetShaderParameter(name, value);
+        return m;
+    }
+
+    /// <summary>Swap every named material under a model for its look. Returns the parts, so a hit can flash them.</summary>
+    public static List<MeshInstance3D> Dress(Node model)
+    {
+        var parts = new List<MeshInstance3D>();
+        foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            var part = (MeshInstance3D)node; parts.Add(part);
+            for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++)
+                if (part.Mesh.SurfaceGetMaterial(i) is BaseMaterial3D m) part.SetSurfaceOverrideMaterial(i, For(m.ResourceName, m.AlbedoColor));
+        }
+        return parts;
+    }
+
+    public static Material For(string name, Color color)
+    {
+        if (!Made.TryGetValue(name, out var m)) Made[name] = m = Make(name, color);
+        return m;
+    }
+
+    private static Material Make(string name, Color color)
+    {
+        // Flat face shapes, each a step closer to the camera than the one it lies on.
+        var lift = name switch { "face_blush" => 0.0015f, "eye_white" => 0.002f, "eye_dark" => 0.003f, "eye_light" => 0.004f, "eye_pupil" => 0.005f, "eye_shine" => 0.006f, "face_line" => 0.007f, "face_lip" => 0.003f, _ => 0f };
+        if (lift > 0) return Of("face", ("base_color", color), ("lift", lift));
+        if (name == "leaf_green") return Of("leaves", ("base_color", new Color("6fae45")), ("light_color", new Color("b9d95a")), ("deep_color", new Color("2f7355")));
+        if (name == "leaf_gold") return Of("leaves", ("base_color", new Color("f0a93a")), ("light_color", new Color("ffd968")), ("deep_color", new Color("b8603a")));
+
+        var cool = new Color("b4a9dc");   // most things turn violet in shade
+        var m = name switch
+        {
+            "skin" => Of("toon", ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
+            "hair" => Of("toon", ("shade_color", new Color("b277a0")), ("shine", 0.45f), ("shine_size", 0.045f)),
+            "metal_gold" or "shrine_gold" => Of("toon", ("shade_color", new Color("c08a7a")), ("shine", 1.1f), ("shine_size", 0.10f)),
+            "metal_steel" => Of("toon", ("shade_color", new Color("8e9fd0")), ("shine", 0.9f), ("shine_size", 0.14f)),
+            "leather" => Of("toon", ("shade_color", new Color("a981a8")), ("shine", 0.18f), ("shine_size", 0.07f)),
+            "stone_pale" => Of("toon", ("shade_color", new Color("a9a6d6")), ("rim", 0f)),
+            "boar_hide" or "boar_mane" or "boar_belly" => Of("toon", ("shade_color", new Color("b99fc4")), ("softness", 0.05f)),
+            "soul_light" => Of("toon", ("shade_color", new Color("c8e8ff")), ("glow", 1.5f), ("rim", 1.0f)),
+            "boar_eye" => Of("toon", ("shade_color", Colors.White), ("glow", 0.9f)),
+            "boar_snout" => Of("toon", ("shade_color", new Color("c08aa0")), ("shine", 0.25f), ("shine_size", 0.05f)),
+            _ => Of("toon", ("shade_color", cool)),
+        };
+        m.SetShaderParameter("base_color", color);
+        if (name != "soul_light" && name != "boar_eye")
+        {
+            var ink = color.Darkened(0.68f).Lerp(new Color("2a1626"), 0.35f);
+            var big = name.StartsWith("stone") || name.StartsWith("bark") || name.StartsWith("shrine");
+            m.NextPass = Of("outline", ("ink", ink), ("width", big ? 0.0022f : 0.0015f));
+        }
+        return m;
+    }
+}
