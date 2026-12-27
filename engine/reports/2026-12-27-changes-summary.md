@@ -13,6 +13,8 @@ Worst case, median of five runs, Godot / engine:
 | War view | 286 / 385 | 3.81 / 3.01 ms | 5.5 / 4.2 ms | 23.8 / 10.7 ms | 0.09 / 0.21 ms |
 | Limit | | 16.7 ms | 33 ms | 100 ms | |
 
+The table shows medians. The longest frame in any single worst-case run was 22.8 ms, in one Godot run (pulled back, run 4), still within the 33 ms limit.
+
 - **The whole town falling at once:** complete after 25 ms in Godot and 8 ms in the engine. The limit is 2 seconds.
 - **Memory after five rounds of building and breaking:** +0.1% in Godot and no change in the engine. The limit is 5%.
 - **The final world** was right in all 55 shots of each program.
@@ -33,7 +35,9 @@ Worst case, median of five runs, Godot / engine:
 Claude compared the six pairs. Town, rubble, craters, raised walls, withered ground, soldiers and banners are there in both. Two differences:
 
 - In one pair the spells have other colors. Godot hands out colors in turn and doesn't start over between shots, so its second shot begins at another color. The spells are the same.
-- Some spell trails look thinner in Godot, in two of the pairs. The spells themselves are all there. The cause wasn't traced. If anything, the engine draws more here.
+- Spell trails look thinner or partly missing in Godot, in at least four of the six pairs: "In the fight" at 9 s, "Pulled back" at 16 s, and both pictures of the whole town falling. The bolts themselves are there. The cause isn't known. The code shows one difference, at landing, but it goes the other way: Godot lets a trail fade out after its bolt lands (`spell_sparks.gdshader`), while the engine stops drawing it at once (`Spells.cs`). So it doesn't explain thin trails behind bolts still in the air.
+
+The result stands. The trails come from the first speed test's effects and are the same in the still run, so they mostly cancel out of the cost of change. Godot also passes the 16.7 ms limit with about 12 ms to spare. The engine shows fuller trails behind flying bolts, so thin trails don't flatter its times.
 
 ## What to be careful about
 
