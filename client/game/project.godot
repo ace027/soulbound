@@ -1,0 +1,44 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="The Soulbound Chronicles"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "C#", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1600
+window/size/window_height_override=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[dotnet]
+
+project/assembly_name="SoulboundGame"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+textures/vram_compression/import_etc2_astc=false
+
+[shader_globals]
+
+shade_tint={
+"type": "vec3",
+"value": Vector3(0.46, 0.55, 0.78)
+}
+walker={
+"type": "vec3",
+"value": Vector3(0, -100, 0)
+}

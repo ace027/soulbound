@@ -1,0 +1,197 @@
+namespace Soulbound.Rules;
+
+public enum BlowOutcome { Missed, Dodged, PerfectDodge, Blocked, Parried, Hit }
+
+/// <summary>What one creature attack came to. A staggered creature can't attack for a while.</summary>
+public readonly record struct Blow(BlowOutcome Outcome, double Damage, bool Staggers);
+
+/// <summary>One swing of the basic attack chain. Step is its place in the chain, from 0.</summary>
+public sealed record Swing(int Step, double Seconds) { internal HashSet<Foe> Landed { get; } = []; }
+
+/// <summary>
+/// A fight played in real time. The caller decides what reaches what; this decides what is allowed, how much it hurts and what it teaches.
+/// It uses the same formulas and constants as <see cref="Combat.Fight"/> and ends in the same <see cref="Encounters.Apply"/>, so a played life and a simulated one follow the same rules.
+/// No engine types and no clock of its own: time moves only in <see cref="Advance"/>.
+/// </summary>
+public sealed class LiveCombat
+{
+    private readonly ContentSet _c;
+    private readonly Random _rng;
+    private readonly List<Foe> _foes = [];
+    private FightResult _result = new();
+    private double _startHpFraction = 1, _fightStart, _lastBlow = double.NegativeInfinity;
+    private double _busyUntil, _lastSwingEnd = double.NegativeInfinity, _guardSince, _dodgeSince = double.NegativeInfinity;
+    private int _nextStep;
+
+    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng) { _c = content; Life = life; Region = region; _rng = rng; }
+
+    public LifeState Life { get; }
+    public RegionDef Region { get; }
+    public double Time { get; private set; }
+    public double Will { get; private set; }
+    public double MaxWill => Formulas.MaxWill(_c.Config.Spec.Will, LifeEngine.Derive(Life).Resolve);
+    public Swing? CurrentSwing { get; private set; }
+    public bool Guarding { get; private set; }
+    public bool Dodging => Time < _dodgeSince + Live.DodgeSeconds;
+    public bool Fallen => Life.Hp <= 0;
+    public bool InFight => _foes.Count > 0;
+    /// <summary>Blocks in the fight still going. They are added to the life's own count when it ends.</summary>
+    public int BlocksThisFight => InFight ? _result.Blocks : 0;
+    /// <summary>Everyone in the current fight, the defeated included.</summary>
+    public IReadOnlyList<Foe> Foes => _foes;
+
+    private LiveCombatAssumed Live => _c.Config.Assumed.LiveCombat;
+    private CombatAssumed Assumed => _c.Config.Assumed.Combat;
+    private SpecConfig Spec => _c.Config.Spec;
+
+    // ---- the player ----------------------------------------------------------
+
+    /// <summary>Start the next swing of the chain, or null while the last one or a dodge is still going.</summary>
+    public Swing? StartSwing()
+    {
+        if (Fallen || Time < _busyUntil || Dodging) return null;
+        var step = Time - _lastSwingEnd <= Live.ChainResetSeconds ? _nextStep : 0;
+        var seconds = Live.SwingSeconds[step];
+        Guarding = false;
+        _busyUntil = _lastSwingEnd = Time + seconds;
+        _nextStep = (step + 1) % Live.SwingSeconds.Length;
+        return CurrentSwing = new Swing(step, seconds);
+    }
+
+    /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once.</summary>
+    public double SwingLands(Foe foe)
+    {
+        if (Fallen || !foe.Alive || CurrentSwing is not { } swing || Time > _busyUntil || !swing.Landed.Add(foe)) return 0;
+        Join(foe);
+        // Power and Will follow the length of the swing, so a chain deals exactly what the simulator's one attack per interval does.
+        var share = swing.Seconds / Assumed.PlayerAttackIntervalSeconds;
+        var damage = Formulas.Damage(Spec.Combat, Assumed.BasicAttackPower * share, LifeEngine.Derive(Life).AttackScalar, Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance();
+        if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
+        foe.Hp -= damage;
+        _result.PlayerDamage += damage; _result.TotalDamage += damage;
+        if (!foe.Alive) _result.Killed.Add(foe);
+        GainWill(Spec.Will.Hit * share);
+        _lastBlow = Time;
+        return damage;
+    }
+
+    public void RaiseGuard()
+    {
+        if (Guarding || Fallen || Time < _busyUntil || Dodging) return;
+        Guarding = true; _guardSince = Time;
+    }
+
+    public void LowerGuard() => Guarding = false;
+
+    public bool StartDodge()
+    {
+        if (Fallen || Time < _busyUntil || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
+        Guarding = false; _dodgeSince = Time;
+        return true;
+    }
+
+    // ---- the creatures -------------------------------------------------------
+
+    /// <summary>A creature turns on the player. It can't land a blow for a moment, the same moment as in the simulator.</summary>
+    public void Engage(Foe foe) { if (foe.Alive && !Fallen) Join(foe); }
+
+    /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing.</summary>
+    public Blow? FoeStrikes(Foe foe, bool reaches)
+    {
+        if (!foe.Alive || Fallen) return null;
+        Join(foe);
+        if (Time < foe.NextAttack) return null;
+        foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds;
+        if (!reaches) return new Blow(BlowOutcome.Missed, 0, false);
+        _lastBlow = Time;
+
+        if (Dodging)
+        {
+            if (Time - _dodgeSince > Live.PerfectDodgeSeconds) return new Blow(BlowOutcome.Dodged, 0, false);
+            GainWill(Spec.Will.PerfectParryOrDodge);
+            return new Blow(BlowOutcome.PerfectDodge, 0, false);
+        }
+        if (Guarding)
+        {
+            _result.Blocks++;
+            var skilled = Life.Skills.ContainsKey("parry");
+            if (Time - _guardSince <= (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds))
+            {
+                GainWill(Spec.Will.PerfectParryOrDodge);
+                LifeEngine.Touch(Life, "parry");
+                if (skilled) { _result.SkillUses["parry"] = _result.SkillUses.GetValueOrDefault("parry") + 1; foe.NextAttack += Live.StaggerSeconds; }
+                return new Blow(BlowOutcome.Parried, 0, skilled);
+            }
+        }
+
+        var stats = LifeEngine.Derive(Life); var fx = _c.Config.Assumed.SkillEffects;
+        var damage = Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power, foe.Lf, Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor)) * Variance();
+        if (foe.Def.Tags.Contains("fire")) damage *= Life.Race.FireMultiplier * (LifeEngine.IsActive(Life, "fire_resistance") ? 1 - fx.FireResistanceReduction : 1);
+        if (foe.Def.Tags.Contains("ice") && LifeEngine.IsActive(Life, "cold_resistance")) damage *= 1 - fx.ColdResistanceReduction;
+        if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
+        if (Guarding) damage *= Live.GuardDamageTaken;
+        if (foe.Def.Tags.Contains("fire")) _result.FireDamage += damage;
+        if (foe.Def.Tags.Contains("ice")) _result.ColdDamage += damage;
+        Life.Hp = Math.Max(0, Life.Hp - damage);
+        _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id);
+        _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
+        GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);
+        if (Fallen) { _result.KilledBy ??= foe.Def.Id; Guarding = false; }
+        return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
+    }
+
+    // ---- time ----------------------------------------------------------------
+
+    /// <summary>Move time forward. Returns what the fight came to on the step that ends it: everyone defeated, the player fallen, or no blow for a while.</summary>
+    public EncounterSummary? Advance(double seconds)
+    {
+        if (seconds <= 0) return null;
+        Time += seconds;
+        LifeEngine.Advance(Life, seconds / 60, playing: true);
+        if (Time > _busyUntil) CurrentSwing = null;
+
+        var standing = _foes.Count(f => f.Alive);
+        if (standing > 1) GainWill(Math.Min(standing - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
+        if (InFight && (standing == 0 || Fallen || Time - Math.Max(_lastBlow, _fightStart) >= Live.LeaveFightSeconds)) return EndFight();
+        if (InFight || Fallen) return null;
+
+        if (Time - _lastBlow > Spec.Will.OutOfCombatDrainDelaySeconds) Will = Math.Max(0, Will - Spec.Will.OutOfCombatDrainPerSecond * seconds);
+        var maxHp = LifeEngine.Derive(Life).MaxHp;
+        if (Life.LingeringDamage <= 0) Life.Hp = Math.Min(maxHp, Life.Hp + _c.Config.Assumed.Pacing.RestHpRegenPerSecond * maxHp * seconds);
+        return null;
+    }
+
+    private EncounterSummary EndFight()
+    {
+        var pack = _foes.ToList();
+        _result.Seconds = Time - _fightStart;
+        _result.FinalHp = Life.Hp;
+        _result.Died = Fallen;
+        _result.Won = !Fallen && pack.All(f => !f.Alive);
+        _result.Fled = !Fallen && !_result.Won;
+        var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region }, _startHpFraction, _rng);
+        _foes.Clear();
+        return summary;
+    }
+
+    private void Join(Foe foe)
+    {
+        if (_foes.Contains(foe)) return;
+        if (_foes.Count == 0)
+        {
+            var hp = Life.Hp / LifeEngine.Derive(Life).MaxHp;
+            _result = new FightResult { MinHpFraction = hp }; _startHpFraction = hp; _fightStart = Time;
+        }
+        foe.NextAttack = Time + 0.75 + 0.3 * _foes.Count;   // as in Combat.Fight
+        if (foe.Def.Terror) _result.TerrorFaced++;
+        _foes.Add(foe);
+    }
+
+    private void GainWill(double amount)
+    {
+        var low = Life.Hp / LifeEngine.Derive(Life).MaxHp < Spec.Will.LowHpThreshold ? Spec.Will.LowHpMultiplier : 1;
+        Will = Math.Min(MaxWill, Will + amount * low);
+    }
+
+    private double Variance() => 1 + (_rng.NextDouble() * 2 - 1) * Assumed.DamageVariance;
+}
