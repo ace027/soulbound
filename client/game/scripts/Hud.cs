@@ -115,7 +115,8 @@ public partial class Hud : CanvasLayer
     /// <summary>What the use key would do here, or nothing.</summary>
     public void Offer(string? key) { _offerBox.Visible = key is not null; if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key)); }
     /// <summary>The name in the corner: a place of its own, or the region.</summary>
-    public void Place(string? key) { _place.Text = key is null ? _content.Name("region", "sunfields") : Ui(key); if (key is not null) Notice(key); }
+    public void Place(string? key) { var name = key is null ? _content.Name("region", "sunfields") : Ui(key); if (_place.Text != name) _place.Text = name; }
+    public string PlaceName => _place.Text;
     public void Crystals(int count) { _crystals.Visible = count > 0; _crystals.Text = Ui("crystals", count); }
     /// <summary>Darken the screen for a moment without a word.</summary>
     public void Fade(float amount) => _veil.Color = _veil.Color with { A = amount };
