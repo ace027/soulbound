@@ -154,7 +154,7 @@ Full tables: `reports/world-run16.md`. Each rule was also tested on its own agai
 
 - **The old measure rewards short lives (run 10).** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The new measure moves by -2.5% [-4.2% to -1.2%].
 - **It compares different players (run 10).** About 95% of Slime play hours and 93% of Mycelium hours belong to Fighters, against 39% of Human hours.
-- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -9.4% [-10.9% to -7.3%], Slime +0.4% [-0.2% to +1.9%], Mycelium +8.9% [+6.5% to +10.1%]: all within 25%. The old measure gives Human -2.4%.
+- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -9.4% [-10.9% to -7.3%], Slime +0.4% [-0.2% to +1.9%], Mycelium +8.9% [+6.5% to +10.1%]: all within 25%. The old measure gives Human -2.4%, against -45.2% in run 10, when Human lives ran far longer than Slime and Mycelium lives.
 - **Deaths are shown on their own.** 59.8% of Mycelium Fighter lives get to 12 h without dying, against 91.8% for Human and 95.2% for Slime.
 - **By playstyle,** Crafter Slimes are 33.7% behind [29.7% to 37.3%]. Human Casuals are not clear. Peaceful Slimes were 34.4% behind before run 17 made Peaceful bots move on, and are now 21.1% behind.
 - **It reads a known handicap (run 10).** Giving Humans 25% less XP lowers their score by 29.5% [27.6% to 30.8%]. Levels by 12 h would show only 13.2%.
