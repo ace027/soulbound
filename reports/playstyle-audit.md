@@ -14,6 +14,35 @@ Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire,
 
 **Cannot reach any Stage 2 branch:** none.
 
+## elf
+
+| Stage 2 branch | Condition | combat | magic | crafting | social | exploration | peaceful |
+|---|---|---|---|---|---|---|---|
+| high_elf | top-3: magic or social | – | yes | – | yes | – | yes |
+| wood_elf | top-3: ranged or exploration or growth | yes | – | yes | – | yes | yes |
+| dark_elf | top-3: dark or stealth or cruelty | – | – | – | – | – | – |
+
+**Cannot reach any Stage 2 branch:** none.
+
+## dwarf
+
+| Stage 2 branch | Condition | combat | magic | crafting | social | exploration | peaceful |
+|---|---|---|---|---|---|---|---|
+| runesmith | top-3: crafting or magic | – | yes | yes | – | – | – |
+| shieldbearer | top-3: defense or honesty or mercy | – | – | – | – | – | yes |
+| deep_delver | locked (needs systems Phase 1 lacks) | not testable yet | not testable yet | not testable yet | not testable yet | not testable yet | not testable yet |
+
+**Cannot reach any Stage 2 branch:** combat, social, exploration.
+
+## beastfolk
+
+| Stage 2 branch | Condition | combat | magic | crafting | social | exploration | peaceful |
+|---|---|---|---|---|---|---|---|
+| wildblood | top-3: melee or exploration | yes | – | – | – | yes | – |
+| totem_speaker | top-3: spirit or mercy or magic or crafting or social | – | yes | yes | yes | – | yes |
+
+**Cannot reach any Stage 2 branch:** none.
+
 ## slime
 
 | Stage 2 branch | Condition | combat | magic | crafting | social | exploration | peaceful |
@@ -21,6 +50,16 @@ Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire,
 | greater_slime | absorbs ≥ 50 or distinct materials ≥ 50 | yes | yes | yes | yes | yes | yes |
 | acid_slime | top-3: poison or acid | – | – | yes | – | – | yes |
 | crystal_slime | ore_absorbs ≥ 100 or top-3: magic or fire or water or earth or wind or light or dark or life or null | yes | yes | yes | yes | yes | yes |
+
+**Cannot reach any Stage 2 branch:** none.
+
+## goblin
+
+| Stage 2 branch | Condition | combat | magic | crafting | social | exploration | peaceful |
+|---|---|---|---|---|---|---|---|
+| hobgoblin | top-3: social or trade or combat | yes | yes | yes | yes | – | yes |
+| goblin_shaman | top-3: magic | – | yes | – | – | – | – |
+| goblin_sneak | top-3: stealth or trickery or exploration | – | – | – | – | yes | – |
 
 **Cannot reach any Stage 2 branch:** none.
 
@@ -39,7 +78,11 @@ Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire,
 | Race | Playstyles with no Stage 2 branch |
 |---|---|
 | human | none |
+| elf | none |
+| dwarf | combat, social, exploration |
+| beastfolk | none |
 | slime | none |
+| goblin | none |
 | mycelium | none |
 
 Notes. (1) Peaceful covers healing, sparing, taming, tending, meditating, persuading, performing and brewing (Numbers tab). (2) Absorbing plants, ores or objects is a deed any playstyle can do, so Greater Slime and Crystal Slime count for all six. (3) Every kill adds the `combat` tag, so a magic bot also qualifies for combat-keyed branches.

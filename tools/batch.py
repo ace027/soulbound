@@ -15,7 +15,7 @@ tests only and is not in the default seed list."""
 import argparse, json, os, subprocess, sys, math, statistics as st
 
 PERSONALITIES = ['fighter', 'explorer', 'crafter', 'peaceful', 'casual']
-RACES = ['human', 'slime', 'mycelium']
+RACES = ['human', 'elf', 'dwarf', 'beastfolk', 'slime', 'goblin', 'mycelium']
 CUTOFFS = [5, 10, 20, 40]
 MIN_LIVES = 100
 PASSED = 'passed into the Drift'   # the player ended the life at a shrine: not a death
