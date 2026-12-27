@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <Using Include="Xunit" />
+    <ProjectReference Include="../../parts/Renderer/Soulbound.Engine.Renderer.csproj" />
+    <ProjectReference Include="../../src/Soulbound.Engine.Host/Soulbound.Engine.Host.csproj" />
+    <ProjectReference Include="../../src/Soulbound.Engine.StandIns/Soulbound.Engine.StandIns.csproj" />
+  </ItemGroup>
+</Project>
