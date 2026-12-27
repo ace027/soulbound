@@ -6,7 +6,8 @@ namespace Soulbound.Bots;
 /// <summary>Plays bots straight into a region with no network or clock, so the same seed always ends with the same world. For tests.</summary>
 public static class OfflineRun
 {
-    public static void Play(Region region, int seed, int updates)
+    /// <param name="after">Called after every update.</param>
+    public static void Play(Region region, int seed, int updates, Action? after = null)
     {
         var minds = region.Players.Select(p => new BotMind(region.Scenario, p.Id, seed)).ToArray();
         var walking = new (sbyte X, sbyte Z)[minds.Length]; var inputs = new List<Input>();
@@ -20,6 +21,7 @@ public static class OfflineRun
                 if (action is { } a) inputs.Add(a);
             }
             region.Update(CollectionsMarshal.AsSpan(inputs));
+            after?.Invoke();
         }
     }
 }

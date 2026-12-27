@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Soulbound.Regions;
+using Soulbound.Regions.Nearby;
 
 namespace Soulbound.Bots;
 
@@ -28,6 +29,8 @@ public sealed class Bot
     public int ActionsAsked { get; private set; }
     public int Results { get; private set; }
     public int Gains { get; private set; }
+    /// <summary>What the player sees around them. Empty if the server sends no nearby updates.</summary>
+    public NearbyView View { get; } = new();
     public List<string> Problems { get; } = [];
     public List<float> AnswerMs { get; } = [];
     public long PacketsLost => _toServer.Lost + _fromServer.Lost;
@@ -63,7 +66,7 @@ public sealed class Bot
         if (!Playing) { w.Put((byte)PacketKind.Hello); w.Put((ushort)_player); return (w.Length, _toServer.Arrival(now)); }
         sbyte moveX = 0, moveZ = 0;
         if (_updateSeen >= 0 && _mind.Step(_x, _z, _player, out moveX, out moveZ) is { } action) { _unconfirmed.Add((action, now)); _unanswered.Add(action.ActionId, now); ActionsAsked++; }
-        w.Put((byte)PacketKind.Play); w.Put((ushort)_player); w.Put(_key); w.Put(++_sequence); w.Put(_messagesReceived); w.Put(_updateSeen); w.Put(moveX); w.Put(moveZ);
+        w.Put((byte)PacketKind.Play); w.Put((ushort)_player); w.Put(_key); w.Put(++_sequence); w.Put(_messagesReceived); w.Put(View.Newest); w.Put(moveX); w.Put(moveZ);
         var count = Math.Min(_unconfirmed.Count, Packets.MostActions); w.Put((byte)count);
         for (var i = 0; i < count; i++) { var a = _unconfirmed[i].Action; w.Put(a.ActionId); w.Put((byte)a.Action); w.Put((byte)(a.ChangesWorld ? 1 : 0)); w.Put(a.X); w.Put(a.Z); }
         return (w.Length, _toServer.Arrival(now));
@@ -93,7 +96,8 @@ public sealed class Bot
             if (_unanswered.Remove(m.ActionId, out var asked)) AnswerMs.Add((float)((now - asked) * 1000.0 / Stopwatch.Frequency));
             else Problems.Add($"a second result for action {m.ActionId}, or a result nobody asked for");
         }
-        if (r.Bad) Problems.Add("a packet that ends too early");
+        if (r.Bad) { Problems.Add("a packet that ends too early"); return; }
+        if (r.Left > 0 && View.Read(update, packet[^r.Left..]) is { } wrong) Problems.Add(wrong);
     }
 
     /// <summary>Actions asked for more than two seconds ago that never got a result.</summary>
