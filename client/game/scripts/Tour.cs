@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>Takes pictures of the region at chosen places, hours and weathers, so its look can be checked without walking there. "--tour=FOLDER", and "--only=name,name" for some of them.</summary>
+public static class Tour
+{
+    /// <summary>Eye and target are x, height above the ground, z.</summary>
+    private sealed record View(string Name, Vector3 Eye, Vector3 At, float Fov, double Hour = 10, Weather Sky = Weather.Clear);
+
+    private static readonly View[] Views =
+    [
+        new("valley", new(-7, 5.0f, -14), new(12, -4, 120), 52), new("town", new(62, 34, 158), new(14, 4, 268), 50), new("bridge", new(3, 3.2f, 136), new(22, 4, 215), 55), new("gate", new(20, 1.9f, 178), new(20, 5, 215), 55),
+        new("street", new(18.5f, 1.8f, 213), new(20, 4.2f, 280), 58), new("plaza", new(26, 2.4f, 247), new(15, 4.5f, 288), 62), new("temple", new(20, 1.8f, 268), new(20, 10, 306), 62), new("wheat", new(24, 2.6f, 122), new(80, 1.5f, 118), 52),
+        new("mill", new(-92, 3.5f, 226), new(-132, 6, 252), 52), new("farm", new(-88, 3.2f, 84), new(-112, 2, 100), 58), new("ruin", new(-200, 3.4f, 56), new(-224, 2, 64), 55), new("river", new(-34, 3.5f, 150), new(40, 0, 172), 55), new("blooms", new(34, 1.7f, 58), new(62, 1.2f, 68), 52),
+        new("sunset", new(62, 26, 158), new(-20, 6, 262), 55, 18.2), new("night", new(18.5f, 1.8f, 213), new(20, 4.2f, 280), 58, 22.5), new("valley_night", new(-7, 5.0f, -14), new(12, 2, 120), 52, 23), new("dawn", new(-7, 5.0f, -14), new(12, -1, 120), 52, 6.3),
+        new("rain", new(26, 2.4f, 247), new(15, 4.5f, 288), 62, 13, Weather.Rain), new("storm", new(-7, 5.0f, -14), new(12, 2, 120), 52, 15, Weather.Storm), new("high", new(20, 210, -120), new(20, 0, 170), 50),
+    ];
+
+    public static async void Take(Node3D host, World world, CameraRig camera, CanvasLayer hud, string folder)
+    {
+        Directory.CreateDirectory(folder); hud.Visible = false;
+        var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
+        foreach (var v in Views)
+        {
+            if (only is not null && !only.Contains(v.Name)) continue;
+            Vector3 Up(Vector3 p) => p with { Y = world.Height(p.X, p.Z) + p.Y };
+            world.Hold = new SkyNow(v.Hour, v.Sky, v.Sky, 1); camera.Look(Up(v.Eye), Up(v.At), v.Fov);
+            for (var i = 0; i < 3; i++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            await host.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            host.GetViewport().GetTexture().GetImage().SaveJpg(Path.Combine(folder, v.Name + ".jpg"), 0.92f);
+            GD.Print($"{v.Name}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} million triangles, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws");
+        }
+        host.GetTree().Quit();
+    }
+
+    /// <summary>"--walk" sends the player along routes that cross every kind of ground, and into things that must stop them. It needs no window and says what went wrong, if anything.</summary>
+    public static async void Walk(Node3D host, World world, Player player, IReadOnlyList<Boar> boars)
+    {
+        for (var i = 0; i < 3; i++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.PhysicsFrame);
+        var bad = 0; const float dt = 1 / 60f; Vector2 Here() => new(player.Position.X, player.Position.Z); void Say(bool fine, string what) { if (!fine) bad++; GD.Print($"{(fine ? "ok  " : "FAIL")} {what}"); }
+
+        // Runs toward each point in turn. A route fails if a point is not reached in time.
+        (bool Arrived, float Low, float High, float Jump) Route(params Vector2[] points)
+        {
+            var (low, high, jump) = (float.MaxValue, float.MinValue, 0f);
+            foreach (var p in points)
+            {
+                var left = Here().DistanceTo(p) / 5.2f * 1.35f + 2;
+                while (Here().DistanceTo(p) > 0.8f)
+                {
+                    if ((left -= dt) < 0) return (false, low, high, jump);
+                    var before = player.Position; var way = (p - Here()).Normalized(); player.Step(dt, new Intent { Move = new Vector3(way.X, 0, way.Y) });
+                    low = Math.Min(low, player.Position.Y - world.Height(player.Position.X, player.Position.Z)); high = Math.Max(high, player.Position.Y - world.Height(player.Position.X, player.Position.Z)); jump = Math.Max(jump, Math.Abs(player.Position.Y - before.Y));
+                }
+            }
+            return (true, low, high, jump);
+        }
+        void Go(string name, Vector2 from, params Vector2[] points) { player.Place(new Vector3(from.X, world.Height(from.X, from.Y), from.Y), 0); var (arrived, low, high, jump) = Route(points); Say(arrived && low > -0.25f && jump < 0.25f, $"{name}: {(arrived ? "arrived" : $"stopped at {Here()}")}, {low:0.00} to {high:0.00} m above the ground, largest step in a frame {jump:0.00} m"); }
+        void Stop(string name, Vector2 from, Vector2 toward, float least) { player.Place(new Vector3(from.X, world.Height(from.X, from.Y), from.Y), 0); var way = (toward - from).Normalized(); for (var i = 0; i < 360; i++) player.Step(dt, new Intent { Move = new Vector3(way.X, 0, way.Y), Sprint = true }); var gap = (toward - from).Length() - (Here() - from).Dot(way); Say(gap > least, $"{name}: stopped {gap:0.0} m short of its middle, at {Here()}"); }
+
+        Go("wayshrine to the plaza, over the bridge", new Vector2(1, 9), [.. Land.Roads[0].Skip(2), new Vector2(20, 252)]);
+        Go("up the temple steps", new Vector2(20, 280), new Vector2(20, 288), new Vector2(20, 294.5f));
+        Go("around the temple's steps", new Vector2(20, 288), new Vector2(29, 293), new Vector2(29.5f, 316));
+        Go("cross street to the west gate and the mill", new Vector2(6, 262), new Vector2(-40, 262), new Vector2(-46, 262), new Vector2(-84, 256), new Vector2(-112, 256), new Vector2(-122, 251));
+        Go("east gate to the east farm", new Vector2(34, 262), new Vector2(86, 262), new Vector2(130, 258), new Vector2(172, 262));
+        Go("to the old ruin and up on its floor", new Vector2(-140, 104), new Vector2(-180, 84), new Vector2(-216, 64), new Vector2(-220.5f, 62.5f));
+        Go("wading the river", new Vector2(-60, 150), new Vector2(-60, 190));
+        Go("through the wheat", new Vector2(66, 139), new Vector2(66, 104));
+        Stop("a house", new(20, 231), Land.Town + new Vector2(-9.6f, -31), 3);  Stop("a windmill", Land.Mill + new Vector2(0, 14), Land.Mill, 2.8f); Stop("the fountain", new(9.2f, 250), new(9.2f, 261), 3); Stop("the shrine's arch", new(26, 262), new(22.13f, 262), 0.2f);
+        Stop("along the town wall", new(66, 190), new(66, 217), -99); Say(Here().DistanceTo(Land.Town) > Land.TownRadius - 1.5f, $"the wall kept the player outside, at {Here()}");
+        Stop("the edge of the region", Land.Middle + new Vector2(0, -385), Land.Middle + new Vector2(0, -410), 9.5f);
+        var boar = world.Clear(new Vector3(20, 0, 240), 0.7f); Say(!world.Safe(boar), "creatures are kept out of the town");
+        var b = boars[0]; var home = b.Position; player.Place(home + new Vector3(4, 0, 0), 0); for (var i = 0; i < 90; i++) b.Step(dt);
+        var chased = b.Angry; b.Foe.Hp = b.Foe.MaxHp * 0.4; player.Place(new Vector3(1, 0, 6), 0); for (var i = 0; i < 1500; i++) b.Step(dt);
+        Say(chased && !b.Angry && b.Foe.Hp >= b.Foe.MaxHp && b.Position.DistanceTo(home) < 12, $"a boar chases, gives up at the shrine, walks home and heals: {b.Position.DistanceTo(home):0.0} m from home, {b.Foe.Hp / b.Foe.MaxHp:P0} health");
+        GD.Print(bad == 0 ? "Every walk went as it should." : $"{bad} walks went wrong."); host.GetTree().Quit(bad);
+    }
+}

@@ -5,7 +5,7 @@ namespace Soulbound.Game;
 /// <summary>Follows the player over the shoulder, eases back in a fight and never sinks into a hill.</summary>
 public partial class CameraRig : Node3D
 {
-    private readonly Camera3D _camera = new() { Fov = 52, Near = 0.08f, Far = 700 };
+    private readonly Camera3D _camera = new() { Fov = 52, Near = 0.08f, Far = 1500 };
     private Vector3 _focus;
     private float _back = 4.6f, _wide;
     private double _time;
@@ -32,6 +32,9 @@ public partial class CameraRig : Node3D
         var way = new Vector3(Mathf.Sin(Yaw) * Mathf.Cos(Pitch), Mathf.Sin(Pitch), Mathf.Cos(Yaw) * Mathf.Cos(Pitch));
         var want = Distance + _wide * 1.7f; var free = want;
         for (var d = 0.4f; d <= want; d += 0.2f) { var p = _focus - way * d; if (p.Y < world.Height(p.X, p.Z) + 0.28f) { free = Mathf.Max(0.8f, d - 0.2f); break; } }
+        // Walls and roofs push it closer too.
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(_focus, _focus - way * (free + 0.25f), Feet.Ground));
+        if (hit.Count > 0) free = Mathf.Clamp(((Vector3)hit["position"]).DistanceTo(_focus) - 0.25f, 0.5f, free);
         _back = free < _back ? Mathf.Lerp(_back, free, 1 - Mathf.Exp(-20 * dt)) : Mathf.Lerp(_back, free, 1 - Mathf.Exp(-4 * dt));
         var at = _focus - way * _back; var t = (float)_time * 38;
         at += new Vector3(Mathf.Sin(t), Mathf.Sin(t * 1.3f + 1), Mathf.Sin(t * 0.9f + 2)) * shake * shake * 0.12f;

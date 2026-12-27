@@ -42,3 +42,31 @@ walker={
 "type": "vec3",
 "value": Vector3(0, -100, 0)
 }
+sunlit={
+"type": "float",
+"value": 1.0
+}
+daylight={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+night={
+"type": "float",
+"value": 0.0
+}
+gust={
+"type": "float",
+"value": 1.0
+}
+wet={
+"type": "float",
+"value": 0.0
+}
+sun_way={
+"type": "vec3",
+"value": Vector3(0.43, 0.72, -0.55)
+}
+sky_low={
+"type": "vec3",
+"value": Vector3(0.75, 0.88, 0.95)
+}
