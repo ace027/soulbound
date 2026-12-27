@@ -8,7 +8,7 @@ The memory setting is DOTNET_GCgen0size, how much new memory (hexadecimal bytes)
 
 The server gets processor cores 0 and 1, the bots 2 and 3, so runs go one after another. A run takes warm-up + measured time + about 20 s.
 If other users of the machine took over 1% of the processor time in any run, the crowd's whole set is run again, up to three times. Every attempt is reported.
-Arguments this script doesn't know go to the server, such as --nearby, --saving and --ground.
+Arguments this script doesn't know go to the server, such as --nearby, --saving, --ground and --squads.
 """
 import argparse, json, os, statistics, subprocess, sys, tempfile
 
@@ -66,6 +66,21 @@ def both(runs, of, form):
     return f"{form.format(med(runs, of))} ({form.format(max(of(r) for r in runs))})"
 
 
+def world_section(kept, name):
+    """World changes and the ways squads looked for, when the ground can change (--ground settlements)."""
+    if not all(r.get("ground") for s in kept for r in s["runs"]):
+        return []
+    lines = ["", "## World changes and squad ways", "",
+             "The whole run, warm-up included. Median run, with the worst run in brackets. A point is one square metre a search looked at.", "",
+             "| Crowd | Memory setting | Pieces that can change | Pieces changed a second | Ground changes a second | Searches a second | Searches that stopped short of the goal | Points per search | Most points in one update | Longest wait for a way |", "|---|---|---|---|---|---|---|---|---|---|"]
+    for s in kept:
+        r = s["runs"]
+        rate = lambda k: med(r, lambda x: x["ground"][k] / x["ground"]["updates"] * 20)
+        short = med(r, lambda x: x["ground"]["searchesThatStoppedShort"] / max(1, x["ground"]["searches"]))
+        lines.append(f"| {name(s)} | {r[0]['ground']['pieces']:,} | {rate('piecesChanged'):.0f} | {rate('groundChanged'):.1f} | {rate('searches'):.2f} | {short:.0%} | {both(r, lambda x: x['ground']['pointsPerSearch'], '{:,.0f}')} | {both(r, lambda x: x['ground']['mostPointsInAnUpdate'], '{:,.0f}')} | {both(r, lambda x: x['ground']['longestWaitUpdates'] * 50, '{:.0f} ms')} |")
+    return lines
+
+
 def report(sets, a, extra):
     m = lambda r: r["measured"]
     first = sets[0]["runs"][0]
@@ -74,7 +89,7 @@ def report(sets, a, extra):
         "# Region server timing", "",
         f"One region, updated 20 times a second in real time, with {first['skills']:,} skills. Bots play over a local network connection with {a.delay} ms delay each way, give or take {a.jitter} ms, and {a.loss}% of packets lost each way.",
         f"{len(sets[0]['runs'])} seed{'s' if len(sets[0]['runs']) > 1 else ''} per row, {a.warmup} s of warm-up and {a.seconds} s measured ({a.seconds * 20:,} updates). Numbers are the median run, with the worst run in brackets. Processor: {first['processor']}, two cores for the server and two for the bots.", "",
-        f"Parts: ground `{parts['ground']}`, nearby updates `{parts['nearby']}`, saving `{parts['saving']}`." + (" `none` and `field` are stand-ins, so this is not a pass or fail for the plan yet." if "none" in parts.values() or parts["ground"] == "field" else ""), "",
+        f"Parts: ground `{parts['ground']}`, nearby updates `{parts['nearby']}`, saving `{parts['saving']}`." + (" Every squad keeps marching, which is a stress test beyond the plan's crowds." if first.get("squadsMarch") else "") + (" `none` and `field` are stand-ins, so this is not a pass or fail for the plan yet." if "none" in parts.values() or parts["ground"] == "field" else ""), "",
         "## Against the plan's limits", "",
         "| Crowd | Memory setting | 99% of updates within (limit 25 ms) | Slowest update (limit 100 ms) | 99% of results sent within (limit 100 ms) | Data per player (limit 60 kB/s) | Correct in every run |",
         "|---|---|---|---|---|---|---|"]
@@ -108,6 +123,7 @@ def report(sets, a, extra):
         lines += ["", "## Permanent gains to save", "", "Per second in the first and in the last measured minute, median run.", "", "| Crowd | Memory setting | " + " | ".join(m(first)["gainsPerMinute"]) + " |", "|---" * (2 + len(m(first)["gainsPerMinute"])) + "|"]
         for s in kept:
             lines.append(f"| {name(s)} | " + " | ".join(" to ".join(f"{med(s['runs'], lambda x: m(x)['gainsPerMinute'][k][i]) / length:.1f}" for i, length in ((0, min(60, a.seconds)), (-1, (a.seconds - 1) % 60 + 1))) for k in m(first)["gainsPerMinute"]) + " |")
+    lines += world_section(kept, name)
     lines += ["", "## Every attempt", "", "| Crowd | Memory setting | Set | Most processor time others took | Latest turn of a bot | Used |", "|---|---|---|---|---|---|"]
     for s in sets:
         lines.append(f"| {name(s)} | {s['attempt']} | {max(m(r)['othersShare'] for r in s['runs']):.2%} | {max(r['bots']['latestTurnMs'] for r in s['runs']):.0f} ms | {'yes' if s['kept'] else 'no, disturbed'} |")
