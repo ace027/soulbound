@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Godot's build configurations have names the library doesn't know. Without this it would be built without optimization. -->
+    <ProjectReference Include="../world-changes/Soulbound.WorldChanges.csproj" SetConfiguration="Configuration=Release" />
+  </ItemGroup>
 </Project>

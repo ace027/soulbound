@@ -91,3 +91,51 @@ godot --headless --path . --export-release Windows
 ```
 
 Options go after `--`: `--players=`, `--squads=`, `--runs=`, `--seconds=`, `--mode=designed|worst|costs|all`, `--version=both|original|tuned`, `--out=<folder>`, `--pictures=<folder>`, `--no-warmup`, `--quit`. Changing the crowd or shortening the run marks the result NOT VALID.
+
+## The changing-world test
+
+The first test's battlefield never changes. This one plays the same tuned battle in front of a town of 20,000 pieces while players break and repair it, dig and raise the ground, and change their own stats and bodies. It is Godot's side of the comparison with the custom engine, which plays the same list from [client/world-changes](../world-changes/README.md).
+
+It has **not been measured on a real graphics card yet**. Only its correctness was checked, on a cloud machine without one. [run-changes.cmd](../../engine/parts/TestBench/README.md#run-and-score-both) runs both programs and scores them.
+
+```
+godot --path . -- --test=changing
+```
+
+### What it plays
+
+First it replays the whole worst-case list five times on throwaway worlds, so .NET has compiled everything, and draws each camera once. Then:
+
+| Scenario | Cameras | Runs | Measured seconds |
+|---|---|---|---|
+| Still, Normal, WorstCase | all three | 5 each, taking turns | 15 |
+| AllAtOnce: 20,000 pieces fall together | pulled back | 5 | 5 |
+| StatsOnly | all three | 1 | 15 |
+| BuildAndBreak: memory before and after | pulled back | 1 | 30.5 |
+| Arrival: a player reaches a town that is already changed | pulled back | 1 | 5 |
+
+Every shot starts from an untouched town and the same moment of the battle and settles for 1.5 seconds before it is measured. After each shot the program compares what it shows with what the list leads to. It checks pieces, ground, characters and collision, and reads the piece and character tables back from the graphics card. A difference is reported as WRONG WORLD.
+
+A change's time runs from the moment it is due until the frame that shows it is handed over. A change near the player also has to be solid by then.
+
+Results go to `godot-changes-<date>-<time>.csv`, with the same columns as the engine's file. `touches` can't be compared: Godot counts blocked physics steps, at 60 a second, and the engine counts frames.
+
+The collision columns hold the time spent on the main thread. Godot's physics thread works beside it, so its own work only shows in the frame times.
+
+Options: `--mode=all|still,normal,worst,stats,atonce,break,arrival`, `--shot=0|1|2` (one camera), `--runs=`, `--seconds=`, `--out=<folder>`, `--pictures=<folder>`, `--at=<second of the picture>`, `--size=<width>x<height>`, `--no-warmup`, `--quit`. Without the warm-up, or with a shorter run, the result is marked NOT VALID.
+
+### How Godot is given its best chance
+
+- **Pieces, stats and looks** live in tables on the graphics card. A change rewrites one row. Nothing is rebuilt.
+- **Each frame lists what is visible** once, and every group of pieces, ground and characters draws from that list.
+- **The ground** is changed and meshed on its own thread, using all cores. The frame only takes over finished meshes.
+- **Collision** uses Jolt, on Godot's separate physics thread, for everything within 40 m of the player. Building ground collision there took the slowest physics steps from about 1.2 ms to 0.15 ms on the cloud machine.
+- **New body parts** are drawn with the same groups and poses as the bodies they belong to.
+
+The two physics settings in `project.godot` also apply to the first test, which uses no physics.
+
+### What it leaves out
+
+- Characters don't react to walls or holes in their path. They stand on the changed ground.
+- The server, saving and network traffic have their own test.
+- Pieces, new body parts and dust are placeholder shapes.

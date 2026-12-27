@@ -24,13 +24,7 @@ public partial class Arena : Node3D
 
     public void Build(Texture2D detail)
     {
-        var ground = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground.gdshader") };
-        ground.SetShaderParameter("detail_tex", detail);
-        AddChild(new MeshInstance3D
-        {
-            Mesh = new PlaneMesh { Size = Vector2.One * 600, SubdivideDepth = 100, SubdivideWidth = 100 },
-            MaterialOverride = ground,
-        });
+        AddGround(detail);
 
         Sun = new DirectionalLight3D
         {
@@ -82,18 +76,39 @@ public partial class Arena : Node3D
         Scatter(rock, 150, 0, true, Edge, () => R(0.4f, 2f));
     }
 
+    protected virtual void AddGround(Texture2D detail)
+    {
+        var ground = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground.gdshader") };
+        ground.SetShaderParameter("detail_tex", detail);
+        AddChild(new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = Vector2.One * 600, SubdivideDepth = 100, SubdivideWidth = 100 },
+            MaterialOverride = ground,
+        });
+    }
+
     private void Scatter(Mesh mesh, int count, float visibleTo, bool shadow, Func<int, Vector3> place, Func<float> scale)
     {
-        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = count };
+        var copies = new Transform3D[count];
         for (int i = 0; i < count; i++)
         {
             var basis = new Basis(Vector3.Up, i * 2.4f).Scaled(Vector3.One * scale());
-            mm.SetInstanceTransform(i, new Transform3D(basis, place(i)));
+            copies[i] = new Transform3D(basis, place(i));
         }
-        AddChild(new MultiMeshInstance3D
+        AddCopies(mesh, copies, visibleTo, shadow);
+    }
+
+    /// <summary>Trees and rocks cast shadows. Grass doesn't.</summary>
+    protected virtual MultiMeshInstance3D AddCopies(Mesh mesh, Transform3D[] copies, float visibleTo, bool shadow)
+    {
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = copies.Length };
+        for (int i = 0; i < copies.Length; i++) mm.SetInstanceTransform(i, copies[i]);
+        var node = new MultiMeshInstance3D
         {
             Multimesh = mm, VisibilityRangeEnd = visibleTo,
             CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
-        });
+        };
+        AddChild(node);
+        return node;
     }
 }
