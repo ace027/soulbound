@@ -9,6 +9,11 @@ using Soulbound.RegionServer;
 
 namespace Soulbound.Region.Tests;
 
+/// <summary>Tests that run in real time. They get the machine to themselves, because busy tests beside them can leave the bots without a thread for seconds.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public class RealTime { public const string Name = "real time"; }
+
+[Collection(RealTime.Name)]
 public class NetworkTests
 {
     private static Message Result(int action) => new(MessageKind.Result, action, 5, 12.5f, 0, 0, null);
