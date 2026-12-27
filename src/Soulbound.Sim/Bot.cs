@@ -731,9 +731,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (rng.NextDouble() < rev.AllyRevivalChance)
         {
             var wait = rev.HelpArrivesWithinMinutes[0] + rng.NextDouble() * (rev.HelpArrivesWithinMinutes[1] - rev.HelpArrivesWithinMinutes[0]);
-            l.DriftTouchedUntilMinute = l.ClockMinutes + wait + rev.DriftTouchedInGameDays * time.InGameDayRealMinutes;
-            l.Hp = LifeEngine.Derive(l).MaxHp * rev.RevivedHpFraction;
-            l.LingeringDamage = 0;
+            LifeEngine.Revive(l, wait);
             bot.RevivedThisLife++; bot.RevivedTotal++;
             bot.World.DownUntil = bot.Clock + wait;
             return wait * 60;

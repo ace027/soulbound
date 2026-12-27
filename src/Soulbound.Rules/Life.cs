@@ -122,6 +122,17 @@ public static class LifeEngine
         return l.LingeringDamage <= 0;
     }
 
+    /// <summary>An ally brings a fallen character back, <paramref name="afterMinutes"/> from now: on part of their health, and Drift-touched for a while.</summary>
+    public static void Revive(LifeState l, double afterMinutes = 0)
+    {
+        var rev = l.Content.Config.Assumed.Revival;
+        l.DriftTouchedUntilMinute = l.ClockMinutes + afterMinutes + rev.DriftTouchedInGameDays * l.Content.Config.Spec.Time.InGameDayRealMinutes;
+        l.Hp = Derive(l).MaxHp * rev.RevivedHpFraction;
+        l.LingeringDamage = 0;
+    }
+
+    public static bool IsDriftTouched(LifeState l) => l.ClockMinutes < l.DriftTouchedUntilMinute;
+
     // ---- derived stats ------------------------------------------------------
 
     public static Stats Derive(LifeState l)
@@ -140,7 +151,7 @@ public static class LifeEngine
             resolve = Formulas.ResolveAt(spec.Levels, s.Resolve * fm, l.LifeLevel);
         }
         if (IsActive(l, "endurance")) maxHp *= 1 + asm.SkillEffects.EnduranceHpBonus;
-        if (l.ClockMinutes < l.DriftTouchedUntilMinute) maxHp *= asm.Revival.DriftTouchedHpMultiplier;
+        if (IsDriftTouched(l)) maxHp *= asm.Revival.DriftTouchedHpMultiplier;
         var armor = l.Race.BaseArmor * lf * fm * (IsActive(l, "stone_skin") ? 1 + asm.SkillEffects.StoneSkinArmorBonus : 1);
         return new Stats(maxHp, core, resolve, lf * fm, armor, lf, spirit);
     }

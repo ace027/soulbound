@@ -44,7 +44,7 @@ public static class Tour
     }
 
     /// <summary>"--walk" sends the player along routes that cross every kind of ground, and into things that must stop them. It needs no window and says what went wrong, if anything.</summary>
-    public static async void Walk(Node3D host, World world, Player player, IReadOnlyList<Creature> boars)
+    public static async void Walk(Node3D host, World world, Player player, IReadOnlyList<Creature> creatures, LiveCombat fight)
     {
         for (var i = 0; i < 3; i++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.PhysicsFrame);
         var bad = 0; const float dt = 1 / 60f; Vector2 Here() => new(player.Position.X, player.Position.Z); void Say(bool fine, string what) { if (!fine) bad++; GD.Print($"{(fine ? "ok  " : "FAIL")} {what}"); }
@@ -80,9 +80,17 @@ public static class Tour
         Stop("along the town wall", new(66, 190), new(66, 217), -99); Say(Here().DistanceTo(Land.Town) > Land.TownRadius - 1.5f, $"the wall kept the player outside, at {Here()}");
         Stop("the edge of the region", Land.Middle + new Vector2(0, -385), Land.Middle + new Vector2(0, -410), 9.5f);
         var boar = world.Clear(new Vector3(20, 0, 240), 0.7f); Say(!world.Safe(boar), "creatures are kept out of the town");
-        var b = boars[0]; var home = b.Position; player.Place(home + new Vector3(4, 0, 0), 0); for (var i = 0; i < 90; i++) b.Step(dt);
+        var b = creatures[0]; var home = b.Position; player.Place(home + new Vector3(4, 0, 0), 0); for (var i = 0; i < 90; i++) b.Step(dt);
         var chased = b.Angry; b.Foe.Hp = b.Foe.MaxHp * 0.4; player.Place(new Vector3(1, 0, 6), 0); for (var i = 0; i < 1500; i++) b.Step(dt);
         Say(chased && !b.Angry && b.Foe.Hp >= b.Foe.MaxHp && b.Position.DistanceTo(home) < 12, $"a boar chases, gives up at the shrine, walks home and heals: {b.Position.DistanceTo(home):0.0} m from home, {b.Foe.Hp / b.Foe.MaxHp:P0} health");
+        // Those a new soul can't beat must let it get away, even after a first blow.
+        foreach (var (kind, toward) in new[] { (Kind.Knight, new Vector2(0, 1)), (Kind.Slayer, new Vector2(1, 0)), (Kind.Battlemage, new Vector2(1, -0.9f)) })
+        {
+            fight.Advance(30); fight.Life.Hp = LifeEngine.Derive(fight.Life).MaxHp; var foe = creatures.First(c => c.Kind == kind); var way = new Vector3(toward.X, 0, toward.Y).Normalized();
+            player.Place(foe.Position + way * 3, 0); foe.Provoke(); var hits = 0; foe.Attacked += (_, blow) => hits += blow.Outcome == BlowOutcome.Hit ? 1 : 0; var seconds = 0f;
+            while (seconds < 25 && foe.Angry && !fight.Fallen) { player.Step(dt, new Intent { Move = way, Sprint = true }); foe.Step(dt); fight.Advance(dt); seconds += dt; }
+            Say(!foe.Angry && !fight.Fallen, $"running from a {kind.Id}: it gave up after {seconds:0.0} s, {hits} hits taken, {fight.Life.Hp:0} health left"); foe.Forget();
+        }
         GD.Print(bad == 0 ? "Every walk went as it should." : $"{bad} walks went wrong."); host.GetTree().Quit(bad);
     }
 }

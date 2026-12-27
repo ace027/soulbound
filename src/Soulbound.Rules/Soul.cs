@@ -18,6 +18,12 @@ public sealed class SoulRecord
 
 public sealed record Distillation(double Earned, double LifetimeAffinity, double DeedBonus, List<string> Purchases, string? DeathImprint);
 
+/// <summary>The free seed left by how a life ended: a skill at mastery 1, or banked affinity for a tag.</summary>
+public sealed record DeathImprint(string? Skill, string? Tag, string Killer)
+{
+    public override string ToString() => Skill is not null ? $"{Skill} (died to {Killer})" : $"{Tag} affinity (died to {Killer})";
+}
+
 public static class SoulEngine
 {
     /// <summary>Turn a finished life into Essence and spend it on imprints for the next life.</summary>
@@ -25,18 +31,8 @@ public static class SoulEngine
     public static Distillation Distill(ContentSet c, SoulRecord soul, LifeState life, string? killedBy = null)
     {
         var cfg = c.Config.Spec.Soul; var asm = c.Config.Assumed.Essence;
-        var affinity = life.LifetimeAffinityTotal;
-        var earned = Formulas.Essence(cfg, life.LifeLevel, affinity, life.DeedBonus);
-        soul.Lives++;
-        soul.LifetimeEssence += earned;
-        soul.EssenceBank = (asm.UnspentEssenceCarriesOver ? soul.EssenceBank : 0) + earned;
-        foreach (var id in life.Skills.Keys) soul.Codex.Add(id);
-        soul.Mercy += life.Lifetime.GetValueOrDefault("mercy"); soul.Cruelty += life.Lifetime.GetValueOrDefault("cruelty");
-
-        // Last life's imprints were consumed; buy fresh ones.
-        soul.PendingEchoes.Clear(); soul.AffinityMemory.Clear(); soul.RaceInfluenceCategory = null;
+        var (earned, affinity, deathImprint) = EndLife(c, soul, life, killedBy);
         var bought = new List<string>();
-        var deathImprint = SeedDeathImprint(c, soul, life, killedBy);
         foreach (var item in asm.SpendPolicy)
         {
             switch (item)
@@ -62,23 +58,37 @@ public static class SoulEngine
                     break;
             }
         }
-        return new Distillation(earned, affinity, life.DeedBonus, bought, deathImprint);
+        return new Distillation(earned, affinity, life.DeedBonus, bought, deathImprint?.ToString());
+    }
+
+    /// <summary>What every ended life comes to before anything is bought: Essence banked, deeds and karma remembered, last life's imprints used up, and the free death imprint.</summary>
+    internal static (double Earned, double LifetimeAffinity, DeathImprint? Death) EndLife(ContentSet c, SoulRecord soul, LifeState life, string? killedBy)
+    {
+        var affinity = life.LifetimeAffinityTotal;
+        var earned = Formulas.Essence(c.Config.Spec.Soul, life.LifeLevel, affinity, life.DeedBonus);
+        soul.Lives++;
+        soul.LifetimeEssence += earned;
+        soul.EssenceBank = (c.Config.Assumed.Essence.UnspentEssenceCarriesOver ? soul.EssenceBank : 0) + earned;
+        foreach (var id in life.Skills.Keys) soul.Codex.Add(id);
+        soul.Mercy += life.Lifetime.GetValueOrDefault("mercy"); soul.Cruelty += life.Lifetime.GetValueOrDefault("cruelty");
+        soul.PendingEchoes.Clear(); soul.AffinityMemory.Clear(); soul.RaceInfluenceCategory = null;
+        return (earned, affinity, SeedDeathImprint(c, soul, killedBy));
     }
 
     /// <summary>How you died grants a free seed: death by fire seeds fire resistance. Free, so it never touches the Essence bank.</summary>
-    private static string? SeedDeathImprint(ContentSet c, SoulRecord soul, LifeState life, string? killedBy)
+    private static DeathImprint? SeedDeathImprint(ContentSet c, SoulRecord soul, string? killedBy)
     {
         if (killedBy is null || !c.Creatures.TryGetValue(killedBy, out var killer)) return null;
         foreach (var tag in killer.Tags)
             if (c.Config.Assumed.Essence.DeathImprints.TryGetValue(tag, out var skillId) && c.Skills.ContainsKey(skillId))
             {
                 if (!soul.PendingEchoes.Contains(skillId)) soul.PendingEchoes.Add(skillId);
-                return $"{skillId} (died to {killedBy})";
+                return new DeathImprint(skillId, null, killedBy);
             }
         var first = killer.Tags.FirstOrDefault();
         if (first is null) return null;
         soul.AffinityMemory[first] = soul.AffinityMemory.GetValueOrDefault(first) + c.Config.Assumed.Essence.AffinityMemoryAmount;
-        return $"{first} affinity (died to {killedBy})";
+        return new DeathImprint(null, first, killedBy);
     }
 
     /// <summary>Multiplayer tab: a player killed by a player takes a death imprint from the killer's power. ASSUMED: affinity for the killer's strongest tag.</summary>
@@ -91,21 +101,30 @@ public static class SoulEngine
     }
 
     /// <summary>Weighted draw at rebirth: rarity weights 50/30/20 across the classes present, even within a class; race influence doubles a category. A new soul's first life is Humanoid. With <paramref name="karma"/> on, mercy and cruelty tilt it too.</summary>
-    public static RaceDef DrawRace(ContentSet c, SoulRecord soul, Random rng, bool karma = false)
+    /// <param name="pool">The races that can be drawn, or null for all of them.</param>
+    public static RaceDef DrawRace(ContentSet c, SoulRecord soul, Random rng, bool karma = false, IEnumerable<RaceDef>? pool = null)
     {
-        var races = c.Races.Values.OrderBy(r => r.Number).ToList();
+        var races = (pool ?? c.Races.Values).OrderBy(r => r.Number).ToList();
         if (soul.Lives == 0) { var humanoids = races.Where(r => r.Category == "humanoid").ToList(); return humanoids[rng.Next(humanoids.Count)]; }
-        var weights = c.Config.Spec.RarityDrawWeights;
-        double Weight(RaceDef r)
-        {
-            var sameRarity = races.Count(x => x.Rarity == r.Rarity);
-            var w = weights[r.Rarity] / sameRarity;
-            if (karma) w *= Pvp.RaceWeight(c.Config, r.Category, soul.Mercy, soul.Cruelty);
-            return soul.RaceInfluenceCategory == r.Category ? w * 2 : w;
-        }
+        double Weight(RaceDef r) => RaceWeight(c, races, r, soul, soul.RaceInfluenceCategory, karma);
         var total = races.Sum(Weight);
         var roll = rng.NextDouble() * total;
         foreach (var r in races) { roll -= Weight(r); if (roll <= 0) return r; }
         return races[^1];
+    }
+
+    /// <summary>The chance of each race in the draw <see cref="DrawRace"/> would make, if the soul bought this influence.</summary>
+    public static List<(RaceDef Race, double Chance)> RaceOdds(ContentSet c, SoulRecord soul, IEnumerable<RaceDef> pool, string? influence, bool karma)
+    {
+        var races = pool.OrderBy(r => r.Number).ToList();
+        var weights = races.Select(r => RaceWeight(c, races, r, soul, influence, karma)).ToList(); var total = weights.Sum();
+        return races.Zip(weights, (r, w) => (r, w / total)).ToList();
+    }
+
+    private static double RaceWeight(ContentSet c, List<RaceDef> races, RaceDef r, SoulRecord soul, string? influence, bool karma)
+    {
+        var w = c.Config.Spec.RarityDrawWeights[r.Rarity] / races.Count(x => x.Rarity == r.Rarity);
+        if (karma) w *= Pvp.RaceWeight(c.Config, r.Category, soul.Mercy, soul.Cruelty);
+        return influence == r.Category ? w * 2 : w;
     }
 }

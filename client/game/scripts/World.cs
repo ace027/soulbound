@@ -24,10 +24,12 @@ public partial class World : Node3D
     public ulong Seed { get; set; } = 1;
     /// <summary>The world's age in seconds.</summary>
     public double Age { get; set; }
+    /// <summary>The time of day and weather right now.</summary>
+    public SkyNow Sky => Hold ?? _clock.At(Age);
     /// <summary>Holds the sky still, for pictures.</summary>
     public SkyNow? Hold { get; set; }
     public Land Land { get; } = new();
-    /// <summary>Where a fallen player can get up again.</summary>
+    /// <summary>The shrines, the old wayshrine first. A new life begins beside it.</summary>
     public List<Vector3> Shrines { get; } = [];
 
     public override void _Ready()
@@ -62,7 +64,7 @@ public partial class World : Node3D
 
     public void ShowSky(float dt)
     {
-        _heavens.Show(Hold ?? _clock.At(Age), dt); _town.Show(_heavens.Night, dt);
+        _heavens.Show(Sky, dt); _town.Show(_heavens.Night, dt);
         if (Below is null && GetViewport().GetCamera3D() is { } eye) _flora.Around(eye.GlobalPosition);
     }
 

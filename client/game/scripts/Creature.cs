@@ -201,6 +201,9 @@ public sealed partial class Creature : Actor
         _hidden = false; _angered = true; _fight.Engage(Foe); _effects.Notice(this); Yaw = YawTo(_player.Position - Position); Hunt();
     }
 
+    /// <summary>Make it angry, as a blow would.</summary>
+    public void Provoke() { _angered = true; _fight.Engage(Foe); Hunt(); }
+
     // ---- attacking -----------------------------------------------------------------
 
     private void WindUp(Move move)

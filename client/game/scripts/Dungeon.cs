@@ -25,7 +25,7 @@ public sealed partial class Dungeon : Node3D
     /// <summary>Who lives where: the kind, the place and the way it faces.</summary>
     private static readonly (Kind Kind, int Room, float X, float Z, float Yaw)[] Dwellers =
     [
-        (Kind.Raider, 0, -2.6f, 10.5f, 180), (Kind.Raider, 0, 2.4f, 11.4f, 190), (Kind.Bandit, 1, -4.5f, 30.5f, 170), (Kind.Bandit, 1, 4.5f, 31.5f, 190), (Kind.Boar, 2, -25, 26, 90), (Kind.Boar, 2, -24.5f, 32.5f, 70),
+        (Kind.Raider, 0, -2.6f, 11.8f, 180), (Kind.Raider, 0, 2.4f, 12.4f, 190), (Kind.Bandit, 1, -4.5f, 30.5f, 170), (Kind.Bandit, 1, 4.5f, 31.5f, 190), (Kind.Boar, 2, -25, 26, 90), (Kind.Boar, 2, -24.5f, 32.5f, 70),
         (Kind.Mimic, 3, 27.2f, 31, -90), (Kind.Wisps, 4, -6, 53, 150), (Kind.Wisps, 4, 6, 57, 200),
     ];
     private static readonly Vector3 ChestAt = new(27.2f, 0.24f, 27);
@@ -76,8 +76,12 @@ public sealed partial class Dungeon : Node3D
         Visible = false; NewTurning();
     }
 
-    /// <summary>Put everyone in their place. The caller makes the creatures, because it also listens to them.</summary>
-    public void Fill(Func<Kind, Vector3, float, int, Creature> spawn) { foreach (var (kind, room, x, z, yaw) in Dwellers) _dwellers.Add(spawn(kind, At(x, z, room == 3 ? 0.24f : 0), Mathf.DegToRad(yaw), room)); }
+    /// <summary>A new life is a new turning: everyone is in their place, the core is whole and the chest is shut. The caller makes the creatures, because it also listens to them.</summary>
+    public void Fill(Func<Kind, Vector3, float, int, Creature> spawn) 
+    {
+        _dwellers.Clear(); NewTurning();
+        foreach (var (kind, room, x, z, yaw) in Dwellers) _dwellers.Add(spawn(kind, At(x, z, room == 3 ? 0.24f : 0), Mathf.DegToRad(yaw), room));
+    }
 
     private Node3D Add(string model, Vector3 at, float turn)
     {
@@ -93,11 +97,9 @@ public sealed partial class Dungeon : Node3D
         }
     }
 
-    /// <summary>A new turning finds the core whole, the chest shut and everyone home.</summary>
-    public void NewTurning()
+    private void NewTurning()
     {
         State = new WildDungeon(Numbers, _world.Days.DayMinutes); _power = 1; _ring.Position = Vector3.Zero; _lift = 0; _lid.Rotation = Vector3.Zero; _gem.Visible = true; _glow.SetShaderParameter("power", 1f);
-        foreach (var d in _dwellers) d.Reset();
     }
 
     private LiveCreaturesAssumed Numbers { get; set; } = new();
@@ -141,8 +143,8 @@ public sealed partial class Dungeon : Node3D
     public (string Word, Action Use)? Offer(Vector3 p, bool fighting, Action through, Action<string, int> found)
     {
         if (!Under(p)) return p.DistanceTo(Door) < 2.6f && !fighting ? ("enter", through) : null;
+        if (p.DistanceTo(Landing) < 2.0f) return ("leave", through);   // running away is always allowed
         if (fighting) return null;
-        if (p.DistanceTo(Landing) < 2.0f) return ("leave", through);
         if (!State.ChestOpen && p.DistanceTo(Chest) < 1.9f) return ("open_chest", () => { found("chest", State.OpenChest()); _effects.Ring(Chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); });
         if (Mimic.Hidden && p.DistanceTo(Mimic.Position) < 1.9f) return ("open_chest", Mimic.Wake);
         if (!State.Dark && (p - Core with { Y = p.Y }).Length() < 3.4f) return ("core.shatter", () => { found("core", State.Shatter()); Burst(); });

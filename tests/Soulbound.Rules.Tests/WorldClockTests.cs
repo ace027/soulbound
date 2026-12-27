@@ -16,6 +16,15 @@ public class WorldClockTests
         Assert.Equal(World.StartHour, clock.At(40 * 60).Hour, 6);
     }
 
+    [Theory]
+    [InlineData(0, DayPart.Night), InlineData(6, DayPart.Dawn), InlineData(9, DayPart.Morning), InlineData(12, DayPart.Midday), InlineData(15, DayPart.Afternoon), InlineData(18, DayPart.Dusk), InlineData(22.5, DayPart.Night)]
+    public void EveryHourHasAPartOfTheDayWithWordsForIt(double hour, DayPart part)
+    {
+        var age = WorldClock.AgeAt(World, hour); var sky = new WorldClock(World, 1).At(age);
+        Assert.InRange(age, 0, World.DayMinutes * 60); Assert.Equal(hour, sky.Hour, 6); Assert.Equal(part, sky.Part);
+        Assert.Contains($"ui.day.{part.ToString().ToLowerInvariant()}", TestData.Content.Strings.Keys);
+    }
+
     [Fact]
     public void TheSameSeedGivesTheSameSkyAndAnotherSeedDoesNot()
     {

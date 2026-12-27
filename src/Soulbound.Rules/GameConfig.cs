@@ -199,6 +199,7 @@ public sealed class AssumedConfig
 {
     public CombatAssumed Combat { get; set; } = new();
     public LiveCombatAssumed LiveCombat { get; set; } = new();
+    public SliceAssumed Slice { get; set; } = new();
     public LiveWorldAssumed LiveWorld { get; set; } = new();
     public LiveCreaturesAssumed LiveCreatures { get; set; } = new();
     public XpAssumed Xp { get; set; } = new();
@@ -259,6 +260,17 @@ public sealed class LiveCombatAssumed
     public double StaggerSeconds { get; set; }
     /// <summary>A fight with creatures still standing ends after this long without a blow.</summary>
     public double LeaveFightSeconds { get; set; }
+    /// <summary>How fast Will fills for a while after being revived.</summary>
+    public double DriftTouchedWillMultiplier { get; set; } = 1;
+}
+
+/// <summary>Choices for the vertical slice only. The simulator reads none of this.</summary>
+public sealed class SliceAssumed
+{
+    /// <summary>The races a rebirth can draw. Any without rules data yet are skipped.</summary>
+    public string[] Races { get; set; } = [];
+    /// <summary>How many of a life's strongest affinities can be kept as memories.</summary>
+    public int AffinityMemoryChoices { get; set; }
 }
 
 /// <summary>Creatures and the dungeon in the played world. The simulator reads none of this.</summary>
