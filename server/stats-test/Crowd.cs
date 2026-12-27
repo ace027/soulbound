@@ -25,7 +25,7 @@ public sealed class Crowd
     public Crowd(ContentSet c, int players, int seed)
     {
         _c = c; _rng = new Random(seed);
-        _creatures = c.Creatures.Values.ToArray(); _regions = c.Regions.Values.ToArray();
+        _creatures = c.SimulatedCreatures.ToArray(); _regions = c.Regions.Values.ToArray();
         var races = c.Races.Values.ToArray();
         _players = Enumerable.Range(0, players).Select(_ => new Player { Life = LifeEngine.Create(c, races[_rng.Next(races.Length)], 0) }).ToArray();
         foreach (var p in _players) LifeEngine.GainXp(p.Life, _rng.NextDouble() * 3000);   // a mix of levels
