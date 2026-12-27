@@ -1,6 +1,6 @@
 # The game client
 
-Step one of the vertical slice: one Human on a patch of the Sunfields, Dire Boars to fight, and Parry to earn by blocking 50 melee hits.
+The vertical slice so far: one Human in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are Dire Boars to fight, and Parry to earn by blocking 50 melee hits. Time and weather pass: a day lasts 40 minutes.
 
 ## Play it
 
@@ -26,23 +26,30 @@ The first time, run `godot --headless --path client/game --import` before playin
 ## How it fits together
 
 - `src/Soulbound.Rules/LiveCombat.cs` decides every number: damage, Will, blocks, unlocks. The client only says what touched what.
-- `scripts/` is the client: `Main` ties it together, `Player`, `Boar`, `World`, `CameraRig`, `Effects`, `Hud`. `Look` decides what each named material looks like.
-- `shaders/` is the anime look: two-tone light with tinted shade (`light.gdshaderinc`), ink outlines, painted sky, grass that shares its color with the ground.
+- `src/Soulbound.Rules/WorldClock.cs` says what time it is and what the weather does. Both follow from the world's age and a seed alone. Its numbers are in `data/config.json` under `assumed.liveWorld`.
+- `scripts/` is the client: `Main` ties it together, `Player`, `Boar`, `CameraRig`, `Effects`, `Hud`. `Look` decides what each named material looks like.
+- The region: `Land` holds only numbers (heights, river, roads, fields, where the town is), and `World` builds from it. `Town` puts up the buildings, `Flora` moves the grass and wheat along with the player, `Heavens` draws the sky, light and weather, `Scenery` names the building materials.
+- `Feet` walks the player through the solid world with the physics engine: walls stop, steps are climbed, bridges and floors carry. Buildings are solid by their own shape, so a dungeon or a cave needs nothing extra. Boars still follow the open ground and are kept out of buildings, the town and the shrines by `World.Clear`.
+- `shaders/` is the anime look: two-tone light with tinted shade (`light.gdshaderinc`), ink outlines, painted sky, grass that shares its color with the ground. `Heavens` sets the shared values (`shade_tint`, `sunlit`, `daylight`, `night`, `gust`, `wet`) every frame. Unshaded materials should multiply by `daylight`, or they glow at night.
 - `art/` holds the Blender scripts that make every file in `models/`. Change a script and run it again, for example `blender -b -P client/game/art/human.py -- client/game/models/human.glb`. Add a folder at the end to get preview pictures. `art/head.py` is the base head (skull, face, hair) that other humanoid races will reuse by changing its `Look`.
 - All words come from `data/strings.en.json`, under `ui.`.
 
 ## Tests that play the game
 
-Put these after `--` on the Godot command line. They need a window.
+Put these after `--` on the Godot command line. The ones that take pictures need a window; the others also run with `--headless --fixed-fps 60`.
 
 - `--play=100`: a bot plays for 100 seconds, then prints fights, blocks and frame times. Add `--careless` for a bot that never guards, to test falling.
 - `--controls`: presses every key and button and prints what each did.
-- `--model=FOLDER`: saves the Human from all sides, near and far, plus a sheet of every move, in the game's own light.
+- `--model=FOLDER`: saves the Human from all sides, near and far, plus a sheet of every move, in the game's own light, and at night, at sunset and in rain.
 - `--shots=FOLDER`: saves pictures of the shrine, the Human, a boar, a fight and the unlock. Add `--fixed-fps 60` before the `--` so motion looks right.
+- `--tour=FOLDER`: saves pictures of the region at set places, hours and weathers, with triangle and draw counts. Add `--only=valley,night` for some of them; the list is in `Tour.cs`.
+- `--walk`: sends the player over the bridge, up the temple steps, through a gate, the river and a field, and against walls. Prints what went wrong, if anything.
 
 ## Known limits
 
-- Movement reads the ground's height directly instead of using the physics engine. That suits one open meadow, not caves or buildings.
+- The town is empty and its doors don't open. Townspeople need the finished Human. Once they live there, new souls should start there instead of at the wayshrine, as the spec says.
+- Time and weather only change the look. The aether shifts in the spec wait until the slice has magic.
+- The old ruin in the west (`Land.Ruins`) is a sealed door for now, kept for the dungeon in step 4.
 - System fonts stand in for Marcellus and Figtree.
 - No saving, sound, other players or real death yet. If you fall, you get up at the shrine.
 - Some numbers here are feel, not rules: movement speeds, reach, the boar's warning time. Fight timings that affect the rules are in `data/config.json` under `assumed.liveCombat`.

@@ -23,8 +23,8 @@ public partial class Main : Node3D
     private LiveCombat _fight = null!;
     private float _fallen = -1;
     private Bot? _bot;
-    private string? _shots, _turntable;
-    private bool _tryControls, _held;
+    private string? _shots, _turntable, _tour;
+    private bool _tryControls, _held, _inTown;
     private double _playFor, _played;
     private readonly List<double> _frames = [];
     private int _fights, _won, _falls;
@@ -38,12 +38,14 @@ public partial class Main : Node3D
             if (arg == "--controls") _tryControls = true;
             if (arg.StartsWith("--shots=")) _shots = arg[8..];
             if (arg.StartsWith("--model=")) _shots = _turntable = arg[8..];
+            if (arg.StartsWith("--tour=")) _tour = arg[7..];
+            if (arg == "--walk") _tour = "";
         }
         var content = ContentSet.Load(DataFolder());
         var life = LifeEngine.Create(content, content.Races["human"], 0); life.CurrentRegion = "sunfields";
         _fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(_bot is null && _shots is null ? System.Environment.TickCount : 7));
 
-        AddChild(_world = new World()); AddChild(_effects = new Effects()); AddChild(_player = new Player()); AddChild(_camera = new CameraRig());
+        AddChild(_world = new World { Days = content.Config.Assumed.LiveWorld }); AddChild(_effects = new Effects()); AddChild(_player = new Player()); AddChild(_camera = new CameraRig());
         _player.Setup(_world, _fight, _effects); _player.Place(new Vector3(1, 0, 8.6f), 0.1f); _player.Boars = _boars; _player.Struck += OnStruck;
         for (var i = 0; i < Herd.Length; i++)
         {
@@ -53,9 +55,10 @@ public partial class Main : Node3D
         _camera.Yaw = 0.1f; _camera.Snap(_player.Position);
         AddChild(_hud = new Hud()); _hud.Setup(content, life, Portrait());
         if (_tryControls) { _held = true; TryControls(); }
-        else if (_bot is null && _shots is null) Hold(true);
+        else if (_bot is null && _shots is null && _tour is null) Hold(true);
         else DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
+        if (_tour is "") Tour.Walk(this, _world, _player, _boars); else if (_tour is not null) Tour.Take(this, _world, _camera, _hud, _tour);
     }
 
     /// <summary>The game's data: next to the program in a finished build, in the repository while developing.</summary>
@@ -67,7 +70,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
-        if (_shots is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _bot.Think(_player, _boars, _fight));
+        if (_shots is null && _tour is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _bot.Think(_player, _boars, _fight));
         if (_bot is null || _shots is not null) return;
         _played += delta; if (_played > 3) _frames.Add(delta);
         if (_played >= _playFor) { Report(); GetTree().Quit(); }
@@ -79,6 +82,7 @@ public partial class Main : Node3D
         foreach (var b in _boars) b.Step(dt);
         if (_fight.Advance(dt) is { } end) OnFightOver(end);
         if (_fallen >= 0) StepFall(dt);
+        var inTown = World.InTown(_player.Position); if (inTown && !_inTown) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
         _camera.Follow(dt, _world, _player.Position, foe?.Position, _effects.Shake);
         if (_bot is not null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
@@ -165,7 +169,7 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_bot is not null || _shots is not null) return;
+        if (_bot is not null || _shots is not null || _tour is not null) return;
         switch (e)
         {
             case InputEventMouseMotion m when _held: _camera.Turn(m.Relative * 0.0026f); break;
@@ -233,12 +237,16 @@ public partial class Main : Node3D
     private async void TakeTurntable()
     {
         Directory.CreateDirectory(_turntable!); _hud.Visible = false;
+        void Sky(double hour, Weather weather) => _world.Hold = new SkyNow(hour, weather, weather, 1);
+        Sky(10, Weather.Clear);
         for (var i = 0; i < 20; i++) { Tick(1 / 60f, new Intent()); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         var p = _player.Position; var sun = Mathf.DegToRad(20);
         foreach (var (name, turn, height, look, back, fov) in new[] {
             ("face-front", 0f, 1.71f, 1.71f, 1.6f, 21f), ("face-three", 38f, 1.72f, 1.71f, 1.6f, 21f), ("face-side", 90f, 1.72f, 1.71f, 1.6f, 21f), ("face-other", -42f, 1.74f, 1.71f, 1.6f, 21f), ("face-back", 160f, 1.76f, 1.70f, 1.6f, 22f),
-            ("body-front", 0f, 1.05f, 0.94f, 5.0f, 25f), ("body-three", 35f, 1.2f, 0.94f, 5.0f, 25f), ("body-side", -90f, 1.05f, 0.94f, 5.0f, 25f), ("body-back", 150f, 1.2f, 0.94f, 5.0f, 25f) })
+            ("body-front", 0f, 1.05f, 0.94f, 5.0f, 25f), ("body-three", 35f, 1.2f, 0.94f, 5.0f, 25f), ("body-side", -90f, 1.05f, 0.94f, 5.0f, 25f), ("body-back", 150f, 1.2f, 0.94f, 5.0f, 25f),
+            ("night-face", 38f, 1.72f, 1.71f, 1.6f, 21f), ("night-body", 35f, 1.2f, 0.94f, 5.0f, 25f), ("sunset-body", 35f, 1.2f, 0.94f, 5.0f, 25f), ("rain-body", 35f, 1.2f, 0.94f, 5.0f, 25f) })
         {
+            Sky(name.StartsWith("night") ? 23 : name.StartsWith("sunset") ? 18.2 : 10, name.StartsWith("rain") ? Weather.Rain : Weather.Clear);
             // The body turns, not the camera, so every picture has the same sun.
             _player.Rotation = new Vector3(0, sun - Mathf.DegToRad(turn), 0);
             _camera.Look(p + new Vector3(Mathf.Sin(sun), 0, Mathf.Cos(sun)) * back + Vector3.Up * height, p + Vector3.Up * look, fov);
@@ -246,6 +254,7 @@ public partial class Main : Node3D
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_turntable!, name + ".png"));
         }
+        Sky(10, Weather.Clear);
         // Every move at its telling moments, as one sheet.
         var clips = (AnimationPlayer)_player.FindChild("AnimationPlayer", true, false); var tiles = new List<Image>();
         _player.Rotation = new Vector3(0, sun - 0.7f, 0); _camera.Look(p + new Vector3(Mathf.Sin(sun), 0, Mathf.Cos(sun)) * 5.2f + Vector3.Up * 1.3f, p + Vector3.Up * 0.9f, 28);

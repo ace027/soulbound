@@ -199,6 +199,7 @@ public sealed class AssumedConfig
 {
     public CombatAssumed Combat { get; set; } = new();
     public LiveCombatAssumed LiveCombat { get; set; } = new();
+    public LiveWorldAssumed LiveWorld { get; set; } = new();
     public XpAssumed Xp { get; set; } = new();
     public PacingAssumed Pacing { get; set; } = new();
     public HazardAssumed Hazard { get; set; } = new();
@@ -257,6 +258,17 @@ public sealed class LiveCombatAssumed
     public double StaggerSeconds { get; set; }
     /// <summary>A fight with creatures still standing ends after this long without a blow.</summary>
     public double LeaveFightSeconds { get; set; }
+}
+
+/// <summary>Time of day and weather in the played world. The simulator reads none of this.</summary>
+public sealed class LiveWorldAssumed
+{
+    public double DayMinutes { get; set; } = 40;
+    public double StartHour { get; set; }
+    /// <summary>How long one kind of weather holds, and how long the sky takes to turn into the next.</summary>
+    public double WeatherSeconds { get; set; } = 1;
+    public double WeatherChangeSeconds { get; set; } = 1;
+    public Dictionary<string, double> WeatherWeights { get; set; } = [];
 }
 
 public sealed class SkillEffectsAssumed

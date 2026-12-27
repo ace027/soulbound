@@ -24,14 +24,14 @@ public static class Meshes
         return m;
     }
 
-    /// <summary>Five bending blades from one root.</summary>
-    public static ArrayMesh Tuft(RandomNumberGenerator rng)
+    /// <summary>Bending blades from one root. Wide ones stand in for many when seen from afar.</summary>
+    public static ArrayMesh Tuft(RandomNumberGenerator rng, int blades = 5, float wide = 1, float high = 1)
     {
         var v = new List<Vector3>(); var c = new List<Color>(); var idx = new List<int>();
-        for (var b = 0; b < 5; b++)
+        for (var b = 0; b < blades; b++)
         {
-            var turn = b * Mathf.Tau / 5 + rng.RandfRange(-0.4f, 0.4f); var tall = rng.RandfRange(0.30f, 0.50f); var lean = rng.RandfRange(0.08f, 0.20f); var tone = rng.Randf();
-            var outward = new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)); var across = new Vector3(-outward.Z, 0, outward.X) * 0.026f; var root = outward * rng.RandfRange(0.02f, 0.13f);
+            var turn = b * Mathf.Tau / blades + rng.RandfRange(-0.4f, 0.4f); var tall = rng.RandfRange(0.30f, 0.50f) * high; var lean = rng.RandfRange(0.08f, 0.20f); var tone = rng.Randf();
+            var outward = new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)); var across = new Vector3(-outward.Z, 0, outward.X) * 0.026f * wide; var root = outward * rng.RandfRange(0.02f, 0.13f) * wide;
             var first = v.Count;
             foreach (var (t, w) in new[] { (0f, 1f), (0.45f, 0.85f) })
             {
@@ -40,6 +40,44 @@ public static class Meshes
             }
             v.Add(root + outward * lean + Vector3.Up * tall); c.Add(new Color(1, tone, 0));
             idx.AddRange([first, first + 1, first + 2, first + 1, first + 3, first + 2, first + 2, first + 3, first + 4]);
+        }
+        var n = new Vector3[v.Count]; Array.Fill(n, Vector3.Up);
+        return Of(v.ToArray(), n, c.ToArray(), null, idx.ToArray());
+    }
+
+    /// <summary>Stalks of ripe wheat: a thin stem, a drooping leaf and a full ear. COLOR.b marks the ears.</summary>
+    public static ArrayMesh Wheat(RandomNumberGenerator rng, int stalks, float wide)
+    {
+        var v = new List<Vector3>(); var c = new List<Color>(); var idx = new List<int>();
+        void Tri(int a, int b, int d) => idx.AddRange([a, b, d]);
+        for (var i = 0; i < stalks; i++)
+        {
+            var turn = i * Mathf.Tau / stalks + rng.RandfRange(-0.6f, 0.6f); var tone = rng.Randf(); var tall = rng.RandfRange(0.72f, 0.92f);
+            var outward = new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)); var across = new Vector3(-outward.Z, 0, outward.X) * wide; var root = outward * rng.RandfRange(0.03f, 0.17f) * wide; var tip = root + outward * 0.07f + Vector3.Up * tall;
+            var k = v.Count; void P(Vector3 p, float t, float ear) { v.Add(p); c.Add(new Color(t, tone, ear)); }
+            P(root - across * 0.011f, 0, 0); P(root + across * 0.011f, 0, 0); P(tip - across * 0.008f, 0.82f, 0); P(tip + across * 0.008f, 0.82f, 0);
+            Tri(k, k + 1, k + 2); Tri(k + 1, k + 3, k + 2);
+            var nod = outward * 0.05f; P(tip, 0.82f, 0.4f); P(tip + nod * 0.5f + Vector3.Up * 0.07f - across * 0.030f, 0.9f, 1); P(tip + nod * 0.5f + Vector3.Up * 0.07f + across * 0.030f, 0.9f, 1); P(tip + nod + Vector3.Up * 0.21f, 1, 1);
+            Tri(k + 4, k + 6, k + 5); Tri(k + 5, k + 6, k + 7);
+            var low = root + Vector3.Up * tall * 0.42f; P(low, 0.42f, 0); P(low + across * 0.10f + Vector3.Up * 0.10f, 0.5f, 0); P(low + across * 0.24f - Vector3.Up * 0.03f, 0.4f, 0); Tri(k + 8, k + 9, k + 10);
+        }
+        var n = new Vector3[v.Count]; Array.Fill(n, Vector3.Up);
+        return Of(v.ToArray(), n, c.ToArray(), null, idx.ToArray());
+    }
+
+    /// <summary>Three small open flowers on thin stems. COLOR.b marks the petals.</summary>
+    public static ArrayMesh Flower(RandomNumberGenerator rng)
+    {
+        var v = new List<Vector3>(); var c = new List<Color>(); var idx = new List<int>();
+        for (var i = 0; i < 3; i++)
+        {
+            var root = new Vector3(rng.RandfRange(-0.2f, 0.2f), 0, rng.RandfRange(-0.2f, 0.2f)); var head = root + new Vector3(rng.RandfRange(-0.05f, 0.05f), rng.RandfRange(0.30f, 0.46f), rng.RandfRange(-0.05f, 0.05f)); var k = v.Count;
+            v.AddRange([root - Vector3.Right * 0.008f, root + Vector3.Right * 0.008f, head]); c.AddRange([new Color(0, 0.5f, 0), new Color(0, 0.5f, 0), new Color(0.9f, 0.5f, 0)]); idx.AddRange([k, k + 1, k + 2]);
+            for (var p = 0; p < 5; p++)
+            {
+                var a = p * Mathf.Tau / 5 + i; var d = new Vector3(MathF.Cos(a), 0.45f, MathF.Sin(a)); var s = new Vector3(-MathF.Sin(a), 0, MathF.Cos(a)); k = v.Count;
+                v.AddRange([head, head + d * 0.045f - s * 0.026f, head + d * 0.045f + s * 0.026f, head + d * 0.075f]); for (var q = 0; q < 4; q++) c.Add(new Color(0.9f, 0.5f, 1)); idx.AddRange([k, k + 1, k + 2, k + 1, k + 3, k + 2]);
+            }
         }
         var n = new Vector3[v.Count]; Array.Fill(n, Vector3.Up);
         return Of(v.ToArray(), n, c.ToArray(), null, idx.ToArray());
@@ -106,6 +144,16 @@ public static class Meshes
     {
         var v = new List<Vector3> { Head + Tilt * new Vector3(0, 0, 0.055f) }; var n = new List<Vector3> { Tilt * Vector3.Back }; var idx = new List<int>();
         for (var i = 0; i < 12; i++) { var d = new Vector3(MathF.Cos(Mathf.Tau * i / 12), MathF.Sin(Mathf.Tau * i / 12), 0); v.Add(Head + Tilt * (d * 0.085f + Vector3.Back * 0.02f)); n.Add(Tilt * (d + Vector3.Back).Normalized()); idx.AddRange([0, 1 + i, 1 + (i + 1) % 12]); }
+        return Of(v.ToArray(), n.ToArray(), null, null, idx.ToArray());
+    }
+
+    /// <summary>A round head inside a ring of open leaves.</summary>
+    public static ArrayMesh Cabbage()
+    {
+        var v = new List<Vector3>(); var n = new List<Vector3>(); var idx = new List<int>();
+        for (var i = 0; i <= 4; i++) for (var j = 0; j < 8; j++) { var a = Mathf.Pi * 0.55f * i / 4; var b = Mathf.Tau * j / 8; var d = new Vector3(MathF.Sin(a) * MathF.Cos(b), MathF.Cos(a), MathF.Sin(a) * MathF.Sin(b)); v.Add(d * 0.20f + Vector3.Up * 0.14f); n.Add(d); }
+        for (var i = 0; i < 4; i++) for (var j = 0; j < 8; j++) { int a = i * 8 + j, b = i * 8 + (j + 1) % 8; idx.AddRange([a, b, a + 8, b, b + 8, a + 8]); }
+        for (var j = 0; j < 7; j++) { var b = Mathf.Tau * j / 7; var d = new Vector3(MathF.Cos(b), 0, MathF.Sin(b)); var s = new Vector3(-d.Z, 0, d.X); var k = v.Count; v.AddRange([d * 0.10f + Vector3.Up * 0.04f, d * 0.30f + s * 0.16f + Vector3.Up * 0.16f, d * 0.30f - s * 0.16f + Vector3.Up * 0.16f, d * 0.42f + Vector3.Up * 0.20f]); for (var q = 0; q < 4; q++) n.Add((Vector3.Up + d * 0.6f).Normalized()); idx.AddRange([k, k + 1, k + 2, k + 1, k + 3, k + 2]); }
         return Of(v.ToArray(), n.ToArray(), null, null, idx.ToArray());
     }
 

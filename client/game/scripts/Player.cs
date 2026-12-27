@@ -18,6 +18,7 @@ public partial class Player : Actor
 
     private LiveCombat _fight = null!;
     private Effects _effects = null!;
+    private Feet _feet = null!;
     private Vector3 _velocity;
     private float _floor, _air, _busy, _swingAge, _wantSwing, _still, _blink = 2, _shove, _drawn;
     private Vector3 _dodgeWay, _shoveWay;
@@ -36,6 +37,7 @@ public partial class Player : Actor
     {
         _fight = fight; _effects = effects;
         Load(world, "human", "idle", "ready", "walk", "run", "sprint", "fall", "guard");
+        AddChild(_feet = new Feet().Setup(0.32f, 1.7f));
         _sword = Part("sword"); _face = Part("face");
         Show("idle", 0);
     }
@@ -71,10 +73,11 @@ public partial class Player : Actor
 
         var ease = _dodge > 0 || _swing is not null ? 40 : _grounded ? 14 : 3.5f;
         _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
-        var at = World.Clear(Position + (_velocity + _shoveWay * _shove) * dt, 0.32f);
+        var by = (_velocity + _shoveWay * _shove) * dt; var at = Position + by;
         foreach (var b in Boars) if (b.Solid) at = b.KeepOut(at, 0.32f);
+        at = _feet.Walk(Position, World.Within(at) - Position, _grounded);
 
-        var floor = World.Floor(at);
+        var floor = _feet.Floor;
         if (_grounded && floor < _floor - 0.45f) _grounded = false;
         if (_grounded) { _floor = Mathf.Lerp(_floor, floor, 1 - Mathf.Exp(-22 * dt)); at.Y = _floor; }
         else

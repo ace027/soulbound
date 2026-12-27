@@ -44,11 +44,12 @@ def leaves(blobs, count, size, rng, name, mat):
     bpy.context.scene.collection.objects.link(ob)
 
 
-def tree(rng, height, spread, blobs, count, leaf_mat, bark):
+def tree(rng, height, spread, blobs, count, leaf_mat, bark, leaf=1.0, thick=1.0):
+    """Fewer, larger leaves (leaf above 1) make the version seen from afar."""
     t = Mesh("trunk")
     lean = Vector((rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), 0))
     path = [Vector((0, 0, -0.3)), Vector((0, 0, 0.12)), lean * 0.4 + Vector((0, 0, height * 0.3)), lean + Vector((0, 0, height * 0.62)), lean * 1.3 + Vector((0, 0, height * 0.9))]
-    r = height * 0.045
+    r = height * 0.045 * thick
     t.tube(path, [r * 2.1, r * 1.5, r, r * 0.8, r * 0.3], bark, NONE, 12, up=(0, -1, 0), steps=14)
     for i in range(5):   # roots
         a = TAU * i / 5 + rng.uniform(-0.3, 0.3)
@@ -59,7 +60,7 @@ def tree(rng, height, spread, blobs, count, leaf_mat, bark):
         start = lean * 0.7 + Vector((0, 0, height * rng.uniform(0.42, 0.62)))
         t.tube([start, start.lerp(c, 0.5) + Vector((0, 0, -0.12 * spread)), c], [r * 0.6, r * 0.42, r * 0.1], bark, NONE, 8, up=(0, -1, 0), steps=8)
     t.build()
-    leaves(blobs, count, 0.16 * height / 5, rng, "leaves", leaf_mat)
+    leaves(blobs, count, 0.16 * leaf * height / 5, rng, "leaves", leaf_mat)
 
 
 def rock(rng, size, seed, stone):
@@ -155,3 +156,14 @@ g.loft([[Vector((r * math.cos(TAU * j / 6), r * math.sin(TAU * j / 6), z)) for j
 o = g.build()
 o.location = (0, 0, 1.72)
 finish("shrine")
+
+# ---- far versions, and the poplars that line the roads -------------------------------------------------
+GREEN = [((0, 0, 5.9), (1.9, 1.9, 1.35)), ((1.7, 0.4, 5.0), (1.5, 1.4, 1.0)), ((-1.6, 0.7, 4.8), (1.55, 1.45, 1.0)), ((0.3, -1.6, 4.9), (1.5, 1.4, 1.0)), ((-0.6, 1.5, 5.3), (1.4, 1.3, 1.0))]
+GOLD = [((0, 0, 5.2), (1.5, 1.5, 1.3)), ((1.15, -0.4, 4.2), (1.2, 1.1, 0.85)), ((-1.1, 0.5, 4.1), (1.2, 1.2, 0.85)), ((-0.2, -1.1, 4.4), (1.1, 1.1, 0.8))]
+POPLAR = [((0, 0, 2.6), (0.95, 0.95, 1.5)), ((0.1, 0.1, 4.6), (1.05, 1.05, 1.8)), ((-0.05, 0, 6.8), (0.85, 0.85, 1.7)), ((0, 0.05, 8.6), (0.5, 0.5, 1.3))]
+rng = random.Random(8)
+for name, height, spread, blobs, count, leaf, bark in (("tree_green_far", 6.4, 3.0, GREEN, 420, "leaf_green", ("bark_far", "6E4B3C")), ("tree_gold_far", 5.4, 2.4, GOLD, 340, "leaf_gold", ("bark_pale_far", "BFA48C")),
+                                                       ("poplar", 7.6, 0.6, POPLAR, 2300, "leaf_poplar", ("bark", "6E4B3C")), ("poplar_far", 7.6, 0.6, POPLAR, 300, "leaf_poplar", ("bark_far", "6E4B3C"))):
+    reset()
+    tree(rng, height, spread, blobs, count, material(leaf, {"leaf_gold": "F0B540"}.get(leaf, "7DB24A")), material(*bark), 2.6 if name.endswith("far") else 1.0, 0.5 if name.startswith("poplar") else 1.0)
+    finish(name)
