@@ -13,6 +13,8 @@ from batch import run, load, spread, med, has_died, PASSED, PERSONALITIES
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
 
+HAZARD = 'died to hazard'
+
 def no_top_three(c): c['spec']['affinity']['branchTopN'] = 1
 def no_peaceful_tier(c): c['spec']['affinity']['peacefulTierByWork'] = False; c['spec']['affinity']['risk']['perTierRegionAboveStage'] = 0
 def no_risk_appetite(c):
@@ -39,6 +41,13 @@ VARIANTS = {
     'pass-after-20h': ('bots pass into the Drift at a shrine 20 h after their last evolution', [pass_after(20)]),
     'lethal-hazards': ('every environmental hazard brings the character down', [trial(lethalHazardShare=1)]),
     'lethal-hazards-quarter': ('one environmental hazard in four brings the character down', [trial(lethalHazardShare=0.25)]),
+    # ways for a hazard to kill, on top of run 17
+    'press-on-1-in-4': ('a bot hurt enough to rest presses on for an hour of play 1 time in 4; the hazard rules are as written', [trial(pressOnChance=0.25, pressOnMinutes=60)]),
+    'press-on-always': ('a hurt bot never stops to rest for that reason; the hazard rules are as written', [trial(pressOnChance=1, pressOnMinutes=1000000)]),
+    'lethal-tier-4-1-in-10': ('one hazard in ten brings the character down, in danger tiers 4 and 5 only', [trial(lethalHazardShare=0.1, lethalHazardMinTier=4)]),
+    'lethal-tier-4-1-in-4': ('one hazard in four brings the character down, in danger tiers 4 and 5 only', [trial(lethalHazardShare=0.25, lethalHazardMinTier=4)]),
+    'lingering-20-min': ('a hazard that catches a character unprepared hurts again every 20 minutes until they reach a town or Sanctuary; no resting before that', [trial(lingeringHazardMinutes=20)]),
+    'lingering-10-min': ('a hazard that catches a character unprepared hurts again every 10 minutes until they reach a town or Sanctuary; no resting before that', [trial(lingeringHazardMinutes=10)]),
     'foes-hit-25-harder': ('every creature deals 25% more damage', [foe_damage(1.25)]),
     # trials for the peaceful pace
     'work-tier-covers-words': ('persuading, sparing and meditating also take the work tier and the harder-region bonus', [trial(workTierCoversWords=True)]),
@@ -63,6 +72,8 @@ def seed_metrics(rep):
         put(f'{who}: median life h', med([l['PlayHours'] for l in ls]), len(ls))
         share(f'{who}: share of lives between 6 and 25 h', ls, lambda l: 6 <= l['PlayHours'] <= 25)
         share(f'{who}: share that died', ls, has_died)
+        share(f'{who}: share killed by a hazard', ls, lambda l: l['End'] == HAZARD)
+        share(f'{who}: share killed in combat', ls, lambda l: has_died(l) and l['End'] != HAZARD)
         share(f'{who}: share that passed at a shrine', ls, lambda l: l['End'] == PASSED)
         share(f'{who}: share alive when the turning ended', ls, lambda l: l['TurningEnded'])
     length('all', lives)
@@ -72,13 +83,14 @@ def seed_metrics(rep):
     for p in PERSONALITIES:
         ls = [l for l in lives if l['Personality'] == p]; h = hours2(ls)
         share(f'{p}: reached Stage 2', ls, lambda l: l['MaxStage'] >= 2)
+        share(f'{p}: reached Stage 4', ls, lambda l: l['MaxStage'] >= 4)
         put(f'{p}: median h to Stage 2', med(h), len(h))
         if p != 'fighter': put(f'{p}: Stage 2 time as a multiple of Fighter', med(h) / fighter if h and fighter else None, len(h))
         for b in ('enlightened', 'noble'):
             aimed = hours2([l for l in ls if l['TargetBranch'] == b])
             if p != 'fighter': put(f'{p} aiming for {b}: median h to Stage 2', med(aimed), len(aimed))
     share('all: share of lives ending in Stages 3 to 5', lives, lambda l: 3 <= l['MaxStage'] <= 5)
-    for s in (3, 4, 5): share(f'all: reached Stage {s}', lives, lambda l: l['MaxStage'] >= s)
+    for s in (2, 3, 4, 5): share(f'all: reached Stage {s}', lives, lambda l: l['MaxStage'] >= s)
     put('all: median imprints per life', med([l['Imprints'] for l in lives]), len(lives))
     put('all: median skills per life', med([l['CatalogSkills'] + l['RaceSkills'] for l in lives]), len(lives))
     put('lives per seed', len(lives), len(lives))
@@ -128,5 +140,5 @@ def main():
     else:
         for v in a.variant:
             print(v, flush=True)
-            run(types.SimpleNamespace(dll=a.dll, data=make_data(v, a.out), out=os.path.join(a.out, v), seeds=a.seeds, bots=a.bots, days=a.days, first_race=None, personality=a.personality))
+            run(types.SimpleNamespace(dll=a.dll, data=make_data(v, a.out), out=os.path.join(a.out, v), seeds=a.seeds, bots=a.bots, days=a.days, first_race=None, first_life_hours=None, personality=a.personality))
 if __name__ == '__main__': main()

@@ -116,7 +116,7 @@ python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <di
 python3 tools/batch.py parity --race human=<dir>/human --race slime=<dir>/slime --race mycelium=<dir>/mycelium --out reports/race-parity-12h
 ```
 
-Reports: `reports/batch-run17.md` (the current code), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md` and `reports/peaceful-pace-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/batch-run17.md` (the current code), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
 ### Run 17 (shrine ending, Peaceful bots move on; 20 seeds, 1,000 bots; medians with 90% ranges)
 
@@ -135,6 +135,24 @@ Two bot changes Dyllan approved; no game rule changed. Each was added on its own
 - **Why lives run long.** Most non-fighters are still alive when the turning closes. Two causes: before run 17 bots never used the World tab's "Passing into the Drift" (ending a life at a shrine), and a hazard takes at most 45% of max HP while bots rest below 50% to 70%, so a hazard alone cannot kill a bot that is not already hurt by a fight.
 - **Life length trials** (`reports/life-length-trials.md`). Passing at a shrine 10 h after the last evolution: median 12.9 h, 81.7% of lives between 6 and 25 h. After 20 h: 22.8 h and 49.9%. The result mostly follows the waiting time, which is a guess about players, so it shows the target is reachable and does not confirm it. It also cuts Stage 4 reach (36.3% to 12.7% at 10 h); locked forms leave many bots with nothing to evolve into, which exaggerates this. Every hazard lethal: 18.1 h, with 66.7% of Peaceful lives dying. Foes hitting 25% harder: 40.4 h, with Peaceful unchanged.
 - **Peaceful pace** (`reports/peaceful-pace-trials.md`, every bot Peaceful). The slow half is the Noble branch: 10.0 h against 2.7 h for Enlightened. Spending one steered step in five on moving to another region brings Noble to 3.0 h and Peaceful overall from 5.4 h to 2.8 h, with no rule changed. Extending the work tier to persuading, sparing and meditating has no clear effect overall.
+
+### Hazard deaths (trials on top of run 17; 20 seeds, 1,000 bots)
+
+The Numbers tab says every life can end, including a peaceful one. In run 17 no Peaceful life was killed by a hazard (0 of 17,816). Three ideas were tested, each at two strengths, all off in the shipped config (`reports/hazard-death-trials.md`). Values are the median share of lives a hazard ended.
+
+| Trial | Fighter | Explorer | Crafter | Peaceful | Casual | All |
+|---|---|---|---|---|---|---|
+| Run 17 | 3.0% | 0.6% | 0.2% | 0.0% | 0.0% | 1.8% |
+| Hurt bots press on 1 time in 4, for an hour | 4.0% | 1.6% | 0.4% | 0.0% | 0.0% | 2.6% |
+| Hurt bots never stop to rest for it | 5.9% | 3.6% | 0.9% | 1.2% | 0.1% | 4.2% |
+| 1 hazard in 10 is lethal, danger tiers 4 and 5 | 4.0% | 2.3% | 0.7% | 1.5% | 0.9% | 3.0% |
+| 1 hazard in 4 is lethal, danger tiers 4 and 5 | 5.5% | 4.8% | 1.5% | 3.7% | 2.5% | 4.6% |
+| Unprepared hazards hurt again every 20 min until shelter | 5.7% | 2.4% | 0.6% | 1.0% | 0.7% | 3.8% |
+| Unprepared hazards hurt again every 10 min until shelter | 10.4% | 10.6% | 3.8% | 9.7% | 5.3% | 9.2% |
+
+- **Cause.** The written rule can kill, but only a character who does not rest. Resting is quick, free and possible anywhere, so a careful character always recovers between hazards.
+- **Stages.** Only the 10 minute version moves Stage 2 reach (Peaceful, 94.4% to 92.5%). No trial has a clear effect on Stage 4 reach.
+- **Limits.** The lingering result depends heavily on its interval, because crossing a region takes 10 minutes. Its bots always walk to the nearest town or Sanctuary at once, and players may not. The map has no danger tier 5 region, so the lethal trials only test tier 4.
 
 ### Run 16 (Phase 2 with every approved rule, before run 17; 20 seeds, 1,000 bots; medians with 90% ranges)
 
