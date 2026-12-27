@@ -3,10 +3,12 @@
   <Project Path="src/Soulbound.Engine.Host/Soulbound.Engine.Host.csproj" />
   <Project Path="src/Soulbound.Engine.StandIns/Soulbound.Engine.StandIns.csproj" />
   <Project Path="src/Soulbound.Engine.App/Soulbound.Engine.App.csproj" />
-  <Project Path="parts/Effects/Soulbound.Engine.Effects.csproj" />
+  <Project Path="parts/TestBench/Soulbound.Engine.TestBench.csproj" />
   <Project Path="tools/Soulbound.Engine.ShaderBuild/Soulbound.Engine.ShaderBuild.csproj" />
   <Project Path="parts/Characters/Soulbound.Engine.Characters.csproj" />
   <Project Path="parts/Characters/tests/Soulbound.Engine.Characters.Tests.csproj" />
   <Project Path="tests/Soulbound.Engine.Tests/Soulbound.Engine.Tests.csproj" />
+  <Project Path="tests/Soulbound.Engine.TestBench.Tests/Soulbound.Engine.TestBench.Tests.csproj" />
+  <Project Path="parts/Effects/Soulbound.Engine.Effects.csproj" />
   <Project Path="tests/Soulbound.Engine.Effects.Tests/Soulbound.Engine.Effects.Tests.csproj" />
 </Solution>
