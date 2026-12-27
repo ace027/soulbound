@@ -22,7 +22,7 @@ var end = Stopwatch.GetTimestamp(); var answers = bots.SelectMany(b => b.AnswerM
 var forgotten = bots.Sum(b => b.Forgotten(end)); var unfinished = bots.Count(b => !b.Finished);
 var report = new
 {
-    delayMs = delay, jitterMs = jitter, lossPercent = loss, actionsAsked = bots.Sum(b => b.ActionsAsked), results = bots.Sum(b => b.Results), gains = bots.Sum(b => b.Gains), forgotten, unfinished,
+    delayMs = delay, jitterMs = jitter, lossPercent = loss, actionsAsked = bots.Sum(b => b.ActionsAsked), results = bots.Sum(b => b.Results), gains = bots.Sum(b => b.Gains), worldChanges = bots.Sum(b => b.WorldChanges), forgotten, unfinished,
     problems = problems.Count, firstProblems = problems.Take(5),
     seenAnswerMs = answers.Length == 0 ? null : new { median = answers[answers.Length / 2], p99 = answers[(int)(answers.Length * 0.99)], worst = answers[^1] },
     packetsLostShare = bots.Sum(b => b.PacketsLost) / (double)Math.Max(1, bots.Sum(b => b.PacketsLost + b.PacketsPassed)),

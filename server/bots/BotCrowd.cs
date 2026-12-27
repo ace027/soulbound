@@ -9,9 +9,9 @@ namespace Soulbound.Bots;
 public static class BotCrowd
 {
     /// <param name="latestTurnMs">The longest a bot had to wait for its turn. Many milliseconds mean the bots, not the server, were too slow.</param>
-    public static Bot[] Play(Scenario scenario, int seed, IPEndPoint server, double delay, double jitter, double loss, out double latestTurnMs)
+    public static Bot[] Play(Scenario scenario, int seed, IPEndPoint server, double delay, double jitter, double loss, out double latestTurnMs, bool keepWorldChanges = false)
     {
-        var bots = Enumerable.Range(0, scenario.Players).Select(p => new Bot(scenario, p, seed, server, delay, jitter, loss)).ToArray();
+        var bots = Enumerable.Range(0, scenario.Players).Select(p => new Bot(scenario, p, seed, server, delay, jitter, loss) { KeptChanges = keepWorldChanges ? [] : null }).ToArray();
         var arrivals = new ConcurrentQueue<(Bot, byte[], int, long)>(); var free = new ConcurrentBag<byte[]>();
         using var stop = new CancellationTokenSource();
         foreach (var bot in bots) _ = bot.Listen(arrivals, free, stop.Token);

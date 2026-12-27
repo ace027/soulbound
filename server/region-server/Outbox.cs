@@ -15,7 +15,7 @@ public sealed class Outbox
 
     public int Waiting => _held.Count + _sending.Count;
 
-    /// <param name="askedAt">When the action behind it reached the server.</param>
+    /// <param name="askedAt">When the action behind it reached the server, or 0 if its answer time shouldn't be measured.</param>
     /// <param name="waitsFor">The gain that must be saved first, or 0.</param>
     public void Add(in Message m, long askedAt, long waitsFor)
     {
@@ -43,7 +43,7 @@ public sealed class Outbox
             if (item.SentIn >= 0 && update - item.SentIn < Patience) continue;
             if (w.Rest.Length < Packets.MostMessageBytes || count == byte.MaxValue) return true;
             w.Put(item.Number, item.Message); count++;
-            if (item.SentIn < 0) firstSent.Add(item.AskedAt);
+            if (item.SentIn < 0 && item.AskedAt != 0) firstSent.Add(item.AskedAt);
             item.SentIn = update; _sending[i] = item;
         }
         return false;

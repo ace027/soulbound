@@ -20,6 +20,11 @@ public sealed class Scenario
     public required IReadOnlyList<Fight> Fights { get; init; }
     /// <summary>Actions a second that also change the world. All come from the first fight's players, or from everyone on a normal day.</summary>
     public required int WorldChangesPerSecond { get; init; }
+    /// <summary>
+    /// Every squad keeps marching between the battlefield and the ground behind it, where a town stands if there is one, and hits whoever is in reach on the way.
+    /// It is a stress test of pathfinding, beyond the plan's crowds: there, squads start among their enemies and hardly move.
+    /// </summary>
+    public bool SquadsMarch { get; init; }
     public int Squads => Fights.Sum(f => f.SquadsPerSide * 2);
     public int Creatures => Fights.Sum(f => f.Creatures) + IdleCreatures;
 
@@ -28,17 +33,17 @@ public sealed class Scenario
     public double CreatureHitsPerSecond => FightingCreatures / 1.5;
 
     /// <param name="players">Only for the Dusk war, to look for the limit: how many players share its five fronts.</param>
-    public static Scenario Make(string name, int players = 0) => name switch
+    public static Scenario Make(string name, int players = 0, bool squadsMarch = false) => name switch
     {
         "normal" => new() { Name = name, Players = Elsewhere, WorldChangesPerSecond = 2, Fights = Groups(0) },
-        "battle" => new() { Name = name, Players = FrontPlayers + Elsewhere, WorldChangesPerSecond = 40, Fights = [new Fight(0, 0, true, 0, FrontPlayers, 24, 0, 0), .. Groups(FrontPlayers)] },
-        "dusk" => Dusk(players > 0 ? players : 5 * FrontPlayers),
+        "battle" => new() { Name = name, Players = FrontPlayers + Elsewhere, WorldChangesPerSecond = 40, SquadsMarch = squadsMarch, Fights = [new Fight(0, 0, true, 0, FrontPlayers, 24, 0, 0), .. Groups(FrontPlayers)] },
+        "dusk" => Dusk(players > 0 ? players : 5 * FrontPlayers, squadsMarch),
         _ => throw new ArgumentException($"no crowd called {name}: use normal, battle or dusk"),
     };
 
-    private static Scenario Dusk(int players) => new()
+    private static Scenario Dusk(int players, bool squadsMarch) => new()
     {
-        Name = "dusk", Players = players, WorldChangesPerSecond = 40,
+        Name = "dusk", Players = players, WorldChangesPerSecond = 40, SquadsMarch = squadsMarch,
         Fights = Enumerable.Range(0, 5).Select(i => At(500, i, 5) is var (x, z) ? new Fight(x, z, true, players * i / 5, players * (i + 1) / 5 - players * i / 5, 24, 20 * i, 20) : null!).ToList(),
     };
 

@@ -70,10 +70,26 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
         foreach (var r in region.Results) _seats[r.Player].Outbox.Add(new Message(MessageKind.Result, r.ActionId, r.Hits, (float)r.Damage, 0, 0, null), _seats[r.Player].AskedAt, 0);
         // A death comes from someone else's action, or from a squad or creature. It is timed from the first action of this update, which is never too kind.
         foreach (var g in region.Gains) _seats[g.Player].Outbox.Add(new Message(MessageKind.Gain, 0, 0, 0, g.Kind, g.Value, g.What), g.Kind == GainKind.Death ? Math.Min(firstAsked, t) : _seats[g.Player].AskedAt, g.Number);
+        TellOfWorldChanges();
         measured.Gained(region.Gains);
         nearby.Begin(region);
         foreach (var p in region.Players) Answer(p);
         times.Add(Step.Sending, t);
+    }
+
+    /// <summary>
+    /// Everyone in a place hears of every change to it. These aren't timed: the player who acted gets the result, which is, in the same packets.
+    /// Someone who arrives later would need the place as it is now first; here nobody does.
+    /// </summary>
+    private void TellOfWorldChanges()
+    {
+        if (region.Ground.Changed.Count == 0) return;
+        foreach (var p in region.Players)
+        {
+            var place = region.Ground.PlaceAt(p.X, p.Z);
+            if (place < 0) continue;
+            foreach (var c in region.Ground.Changed) if (c.Place == place) _seats[p.Id].Outbox.Add(Message.Of(c), 0, 0);
+        }
     }
 
     private void Answer(Player p)
