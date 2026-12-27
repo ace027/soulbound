@@ -91,7 +91,6 @@ public sealed class ChangeScoreTests : IDisposable
         Fails(In("AllAtOnce", Pulled), l => l.ChangeMax = 2001);
         Fails(In("BuildAndBreak", Pulled), l => l.After = 1051);
         Holds(In("BuildAndBreak", Pulled), l => l.After = 1050);
-        Fails(In("BuildAndBreak", Pulled), l => l.Before = l.After = 0);
         Fails(In("StatsOnly", Fight), l => l.Problems = 1);
         // The median of five runs decides, and the other scenarios don't.
         Holds(In("WorstCase", Fight, runs: 2), l => (l.Slow, l.Longest) = (50, 90));
@@ -142,6 +141,7 @@ public sealed class ChangeScoreTests : IDisposable
         Not("0 time(s)", Result("godot", [.. Lines(2).Where(l => l.Scenario != "Arrival")]), good);
         Not("4 time(s)", Result("godot", [.. Lines(2).Where(l => l.Run < 5)]), good);
         Not("less than 15 s", Result("godot", With(Lines(2), l => l.Scenario == "Normal", l => l.Seconds = 8)), good);
+        Not("how much memory", Result("godot", With(Lines(2), l => l.Scenario == "BuildAndBreak", l => l.Before = l.After = 0)), good);
         Not("different changes", Result("godot", With(Lines(2), l => l.Scenario == "Normal", l => l.List = "other")), good);
         Not("different worlds", Result("godot", With(Lines(2), l => l.Scenario == "Arrival", l => l.World = "other")), good);
         Assert.Throws<ArgumentException>(() => ChangeResult.Parse("godot", "mode,shot\n", ""));

@@ -84,6 +84,7 @@ internal sealed class ChangeScore
         {
             var rows = Rows(result.Rows, w.Scenario, w.Shot).ToList();
             if (rows.Count != w.Runs) return $"{name}: {w.Scenario}, {w.Shot} was played {rows.Count} time(s) instead of {w.Runs}";
+            if (w.Scenario == Memory && rows.Any(r => r.MemoryBefore <= 0 || r.MemoryAfter <= 0)) return $"{name}: the system didn't say how much memory it used";
             if (rows.Any(r => r.Seconds < w.Seconds * 0.95)) return $"{name}: {w.Scenario}, {w.Shot} was measured for less than {w.Seconds} s";
         }
         return null;
@@ -132,7 +133,7 @@ internal sealed class ChangeScore
     private static Report.Check MemoryCheck(IReadOnlyList<ChangeRow> rows)
     {
         var r = Rows(rows, Memory, PulledBack).First();
-        bool ok = r.MemoryBefore > 0 && r.MemoryAfter <= r.MemoryBefore * MoreMemory;
+        bool ok = r.MemoryAfter <= r.MemoryBefore * MoreMemory;
         return new Report.Check("Building and breaking the settlement five times adds no more than 5% memory", ok,
             [$"{F(r.MemoryBefore, 0)} MB, then {F(r.MemoryAfter, 0)} MB ({Percent(r.MemoryAfter, r.MemoryBefore)}). {(ok ? "Yes" : "No")}. Graphics memory, not judged: {F(r.GpuBefore, 0)} MB, then {F(r.GpuAfter, 0)} MB"]);
     }
