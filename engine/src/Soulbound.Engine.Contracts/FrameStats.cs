@@ -25,6 +25,8 @@ public sealed class FrameStats
     /// <summary>Counts draws the graphics card decided itself, except those it left empty.</summary>
     public long DrawCalls, Triangles;
     public double FullBodies, StandIns, Spells;
+    /// <summary>Graphics memory asked for so far: every buffer and texture, without what the driver adds.</summary>
+    public long GpuBytes;
     /// <summary>Another window was in front at some point in this frame.</summary>
     public bool LostFocus;
     /// <summary>Processor time of each part and stage, such as "Characters update".</summary>

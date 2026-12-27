@@ -60,7 +60,12 @@ internal sealed class Auras
         {
             float t = fresh ? 1 : Math.Clamp((birth * Every - _timeBefore) / (time - _timeBefore), 0, 1);
             var row = u.Uploads.Write<Vector4>(_births, _owners.Length, Row(birth) * _owners.Length, WriteMode.Keep);
-            for (int i = 0; i < row.Length; i++) row[i] = new Vector4(Vector3.Lerp(fresh ? people[_owners[i]].Position : _before[i], people[_owners[i]].Position, t), 0);
+            for (int i = 0; i < row.Length; i++)
+            {
+                ref readonly var who = ref people[_owners[i]];
+                // A spark keeps the size its aura had when it was born.
+                row[i] = new Vector4(Vector3.Lerp(fresh ? who.Position : _before[i], who.Position, t), 1 + who.AuraGrowth);
+            }
         }
         for (int i = 0; i < _owners.Length; i++) _before[i] = people[_owners[i]].Position;
         _timeBefore = time;

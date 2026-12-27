@@ -8,6 +8,8 @@ Draws the battlefield of the Godot test: sun and shadows, ground, grass, trees, 
 | `Sun.cs` | Sun, air, the four shadow slices and which spell lights count |
 | `Field.cs` | Where every blade, tree and rock stands |
 | `Scenery.cs`, `Shapes.cs`, `Culling.cs` | The meshes, what each view sees, and drawing it |
+| `TownPieces.cs` | Building pieces, whole or as rubble, of the changing-world test |
+| `DugGround.cs`, `Space.cs` | Dug and raised ground, the look map, and room for its meshes in one large buffer |
 | `Glow.cs` | The blurred light around bright things |
 
 ## Same as the Godot test
@@ -31,6 +33,15 @@ With Godot's own noise texture, 53 to 68% of the empty field's pixels have exact
 - Trees and rocks are picked for each view on the processor, which takes well under a tenth of a millisecond. A shadow slice that holds none has no draw.
 - Characters are drawn first and the ground last, so hidden ground costs almost nothing.
 - Tree trunks have no end caps and no rings along their length. Neither can be seen, but triangle counts are a little lower than Godot's.
+
+## The world that players change
+
+Only used when `SceneAssets.MostPieces` is above 0. Otherwise nothing of it is loaded.
+
+- **Pieces** are 16 bytes each in one buffer on the graphics card. A change writes just those 16 bytes. `piececull.comp` picks what each view sees and its detail level, so 20,000 pieces cost the processor nothing while they stand still.
+- **Ground** is flat rectangles until someone digs. A dug chunk of 8 m gets a mesh, which arrives finished from the world's thread. The meshes of a view are one indirect draw call.
+- **Grass** reads the height and look maps, stands on raised ground and is left out where it can't grow.
+- **The check at the end** reads the pieces and meshes back from the graphics card.
 
 ## Good to know
 

@@ -2,6 +2,7 @@
   <Project Path="src/Soulbound.Engine.Contracts/Soulbound.Engine.Contracts.csproj" />
   <Project Path="src/Soulbound.Engine.Host/Soulbound.Engine.Host.csproj" />
   <Project Path="src/Soulbound.Engine.StandIns/Soulbound.Engine.StandIns.csproj" />
+  <Project Path="src/Soulbound.Engine.World/Soulbound.Engine.World.csproj" />
   <Project Path="src/Soulbound.Engine.App/Soulbound.Engine.App.csproj" />
   <Project Path="parts/TestBench/Soulbound.Engine.TestBench.csproj" />
   <Project Path="tools/Soulbound.Engine.ShaderBuild/Soulbound.Engine.ShaderBuild.csproj" />
@@ -10,6 +11,7 @@
   <Project Path="parts/Renderer/Soulbound.Engine.Renderer.csproj" />
   <Project Path="tests/Soulbound.Engine.Renderer.Tests/Soulbound.Engine.Renderer.Tests.csproj" />
   <Project Path="tests/Soulbound.Engine.Tests/Soulbound.Engine.Tests.csproj" />
+  <Project Path="tests/Soulbound.Engine.World.Tests/Soulbound.Engine.World.Tests.csproj" />
   <Project Path="tests/Soulbound.Engine.TestBench.Tests/Soulbound.Engine.TestBench.Tests.csproj" />
   <Project Path="parts/Effects/Soulbound.Engine.Effects.csproj" />
   <Project Path="tests/Soulbound.Engine.Effects.Tests/Soulbound.Engine.Effects.Tests.csproj" />

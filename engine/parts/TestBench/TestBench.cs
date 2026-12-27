@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Numerics;
 using Soulbound.Engine.Contracts;
 
 namespace Soulbound.Engine.TestBench;
@@ -21,6 +20,8 @@ public sealed class TestBench : IFrameSource
     /// <summary>Pictures use this clock instead of the real one, so they repeat exactly on any computer.</summary>
     private const float PictureStep = 1 / 60f, PictureLead = 0.5f;
 
+    /// <summary>Plays the changing-world test instead of the first one.</summary>
+    private ChangeBench? _changes;
     private Options _options = new();
     private FrameSourceSetup _setup = null!;
     private readonly List<GodotReport> _godot = [];
@@ -36,12 +37,13 @@ public sealed class TestBench : IFrameSource
     private int _round = -1, _shot;
     private float _shotTime;
     private bool _newShot = true;
-    private Vector3 _camera;
+    private readonly ShotCamera _camera = new();
     private string _hud = "", _stem = "";
     private string? _finished;
 
     public SceneAssets Load(FrameSourceSetup setup)
     {
+        if (setup.Args.Contains(ChangeOptions.Switch)) return (_changes = new ChangeBench()).Load(setup);
         _setup = setup;
         _options = Options.Parse(setup.Args);
         _godot.Add(GodotReport.BuiltIn());
@@ -100,6 +102,7 @@ public sealed class TestBench : IFrameSource
 
     public FrameView? Next(in FrameInput input)
     {
+        if (_changes != null) return _changes.Next(input);
         // This is how long the clock says the last frame took.
         if (_lastFrameSample != null) _lastFrameSample.ClockMs += input.Delta * 1000.0;
         _lastFrameSample = null;
@@ -127,7 +130,7 @@ public sealed class TestBench : IFrameSource
 
         if (_sample == null && (round.Kind == Kind.Look || round.Kind == Kind.Measured && _shotTime >= Settle))
             _samples.Add(_sample = new Sample(round.Mode, Shots[_shot], round.Run));
-        var frame = _view.Frame(round.Settings, Camera(), _hud, restarted, picture);
+        var frame = _view.Frame(round.Settings, _camera.View, _hud, restarted, picture);
         if (round.Kind != Kind.Look && (_shotTime >= ShotLength(round.Kind) || picture != null)) EndShot();
         Expect(_sample);
         return frame;
@@ -190,32 +193,17 @@ public sealed class TestBench : IFrameSource
     private void Advance(float step)
     {
         _view.Advance(step);
-        var (target, from) = View();
-        // Pulled along a fifth of the way each frame, as in the Godot test.
-        _camera = _shotTime == 0 ? from : Vector3.Lerp(_camera, from, 0.2f);
-        _target = target;
+        _camera.Follow(_shot, _view.Position(0), _shotTime);
         _shotTime += step;
-    }
-
-    private Vector3 _target;
-    private CameraView Camera() => new(_camera, _target);
-
-    private (Vector3 Target, Vector3 From) View()
-    {
-        float sway = MathF.Sin(_shotTime * 0.35f) * 0.5f;
-        var who = _view.Position(0);
-        // The followed player roams, so stay with them but keep the melee ahead.
-        var (target, back, up) = _shot switch
-        {
-            0 => (who + new Vector3(0, 1.5f, 0), 4.5f, 1.6f),
-            1 => (new Vector3(who.X * 0.5f, 0, 0), 26f, 13f),
-            _ => (Vector3.Zero, 52f, 34f),
-        };
-        return (target, target + new Vector3(MathF.Sin(sway) * back, up, -MathF.Cos(sway) * back));
     }
 
     public void OnStats(FrameStats stats)
     {
+        if (_changes != null)
+        {
+            _changes.OnStats(stats);
+            return;
+        }
         if (_waiting.Dequeue() is not { } sample) return;
         sample.Add(stats);
         _unreported--;
@@ -233,7 +221,7 @@ public sealed class TestBench : IFrameSource
         }
         Expect(null);
         _view.Hold();
-        return _view.Frame(_rounds[^1].Settings, Camera(), _hud, false, null);
+        return _view.Frame(_rounds[^1].Settings, _camera.View, _hud, false, null);
     }
 
     private string? WhyInvalid()
@@ -268,6 +256,11 @@ public sealed class TestBench : IFrameSource
 
     public void Dispose()
     {
+        if (_changes != null)
+        {
+            _changes.Dispose();
+            return;
+        }
         if (_finished is not (null or "")) return;
         if (_options.Shot == null) Console.WriteLine("Stopped before the end, so there is no report.");
         else if (_samples.Count > 0 && _samples[0].Frames > 0) Console.Write(Report.Tables(_samples));

@@ -10,7 +10,7 @@ namespace Soulbound.Engine.Host;
 /// </summary>
 internal sealed unsafe class FrameSlot : IDisposable
 {
-    private const int MaxPasses = 64, MaxIndirect = 256;
+    private const int MaxPasses = 64, MaxIndirect = 8192;
     private const int TimesSize = MaxPasses * 2 * sizeof(ulong), CommandSize = 20;
 
     private readonly SdlGpu _gpu;

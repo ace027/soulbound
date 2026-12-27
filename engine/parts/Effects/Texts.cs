@@ -27,6 +27,15 @@ internal sealed class Texts
     private readonly int _squads, _plateLetters;
     private readonly GpuBuffer _letters = null!, _places = null!;
 
+    // Stages can change during a run. Everything here goes by plate.
+    private readonly Dictionary<int, int> _plateOf;
+    private readonly string[] _names;
+    private readonly int[] _firstStages, _stages;
+    /// <summary>Where each plate's letters start, and where the last plate's end.</summary>
+    private readonly int[] _letterStarts;
+    private readonly HashSet<int> _renamed = [];
+    private readonly List<Letter> _onePlate = [];
+
     private readonly List<Letter> _hudLetters = [];
     private GpuBuffer _hudBuffer;
     private int _hudCapacity = 256;
@@ -37,7 +46,11 @@ internal sealed class Texts
         var scene = load.Scene;
         _named = [.. Enumerable.Range(0, scene.Characters.Count).Where(i => scene.Characters[i].Name != "")];
         _squads = scene.Squads.Count;
-        var plates = _named.Select(i => scene.Characters[i]).Select(c => (Text: c.Stage > 0 ? $"{c.Name}\nStage {c.Stage}" : c.Name, Size: PlayerSize))
+        _plateOf = Enumerable.Range(0, _named.Length).ToDictionary(plate => _named[plate]);
+        _names = [.. _named.Select(i => scene.Characters[i].Name)];
+        _firstStages = [.. _named.Select(i => scene.Characters[i].Stage)];
+        _stages = [.. _firstStages];
+        var plates = _named.Select(i => scene.Characters[i]).Select(c => (Text: PlateText(c.Name, c.Stage), Size: PlayerSize))
             .Concat(scene.Squads.Select(s => (Text: s.Name, Size: SquadSize))).ToList();
         _font = new Font(Font.Everyday.Concat(plates.SelectMany(p => p.Text.EnumerateRunes()).Select(r => r.Value).Where(r => r >= ' ')));
 
@@ -49,14 +62,46 @@ internal sealed class Texts
         _hud = load.Gpu.CreatePipeline(new PipelineDesc("hud text", DrawStep.Overlay, load.Shader("hud.vert")) { Fragment = load.Shader("hud.frag"), Blend = Blend.Alpha });
         _hudBuffer = HudBuffer(load.Gpu);
 
-        // Names don't change during a run, so their letters are placed once.
+        // Names don't change during a run, so their letters are placed once. Only a new stage writes a plate again.
         var letters = new List<Letter>();
-        for (int i = 0; i < plates.Count; i++) _font.Write(letters, plates[i].Text, plates[i].Size, PlatePixel, centered: true, owner: (uint)i);
+        _letterStarts = new int[plates.Count + 1];
+        for (int i = 0; i < plates.Count; i++)
+        {
+            _font.Write(letters, plates[i].Text, plates[i].Size, PlatePixel, centered: true, owner: (uint)i);
+            _letterStarts[i + 1] = letters.Count;
+        }
         _plateLetters = letters.Count;
         if (_plateLetters == 0) return;
         _letters = load.Gpu.CreateBuffer("plate letters", BufferUse.DrawRead, _plateLetters * Marshal.SizeOf<Letter>());
         _places = load.Gpu.CreateBuffer("plate places", BufferUse.DrawRead, plates.Count * 16);
         load.Uploads.Write<Letter>(_letters, CollectionsMarshal.AsSpan(letters));
+    }
+
+    private static string PlateText(string name, int stage) => stage > 0 ? $"{name}\nStage {stage}" : name;
+
+    /// <summary>Writes the plates again of everyone who reached another stage. A stage has one digit, so the number of letters stays.</summary>
+    private void Rename(IUpdateContext u, WorldView world)
+    {
+        _renamed.Clear();
+        if (world.Started)
+            for (int i = 0; i < _named.Length; i++) SetStage(i, _firstStages[i]);
+        foreach (var news in world.News)
+            foreach (var s in news.Stats)
+                if (_plateOf.TryGetValue(s.Character, out int plate)) SetStage(plate, s.Now.Stage);
+        foreach (int plate in _renamed)
+        {
+            _onePlate.Clear();
+            _font.Write(_onePlate, PlateText(_names[plate], _stages[plate]), PlayerSize, PlatePixel, centered: true, owner: (uint)plate);
+            if (_onePlate.Count != _letterStarts[plate + 1] - _letterStarts[plate]) throw new InvalidOperationException($"Stage {_stages[plate]} doesn't fit on {_names[plate]}'s nameplate.");
+            u.Uploads.Write<Letter>(_letters, CollectionsMarshal.AsSpan(_onePlate), _letterStarts[plate], WriteMode.Keep);
+        }
+    }
+
+    private void SetStage(int plate, int stage)
+    {
+        if (_stages[plate] == stage) return;
+        _stages[plate] = stage;
+        _renamed.Add(plate);
     }
 
     private GpuBuffer HudBuffer(IGpu gpu) => gpu.CreateBuffer("hud letters", BufferUse.DrawRead, _hudCapacity * Marshal.SizeOf<Letter>());
@@ -68,9 +113,15 @@ internal sealed class Texts
             var places = u.Uploads.Write<Vector4>(_places, _named.Length + _squads);
             var people = u.Frame.Characters.Span;
             var squads = u.Frame.Squads.Span;
-            for (int i = 0; i < _named.Length; i++) places[i] = new Vector4(people[_named[i]].Position + new Vector3(0, PlayerHeight, 0), 0);
+            for (int i = 0; i < _named.Length; i++)
+            {
+                ref readonly var who = ref people[_named[i]];
+                places[i] = new Vector4(who.Position + new Vector3(0, PlayerHeight * (1 + who.Growth), 0), 0);
+            }
             for (int i = 0; i < _squads; i++) places[_named.Length + i] = new Vector4(squads[i] + new Vector3(0, SquadHeight, 0), 0);
         }
+
+        if (u.Frame.World is { } world) Rename(u, world);
 
         if (u.Frame.Hud == _hudText) return;
         _hudText = u.Frame.Hud;
