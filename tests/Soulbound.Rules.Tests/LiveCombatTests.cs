@@ -70,6 +70,20 @@ public class LiveCombatTests
     }
 
     [Fact]
+    public void TappingGuardDoesNotReplaceTimingIt()
+    {
+        // Lowered and raised again just before the blow: it softens the blow, no more.
+        var f = Start(); var boar = Boar(); f.Engage(boar);
+        f.Advance(boar.NextAttack - f.Time - 0.3); f.RaiseGuard(); f.Advance(0.1); f.LowerGuard(); f.Advance(0.1); f.RaiseGuard(); f.Advance(0.101);
+        Assert.Equal(BlowOutcome.Blocked, f.FoeStrikes(boar, true)!.Value.Outcome);
+        // Left down long enough, the next one can be timed again.
+        f.LowerGuard(); f.Advance(boar.NextAttack - f.Time - 0.1);
+        Assert.True(Live.GuardResetSeconds < TestData.Config.Assumed.Combat.CreatureAttackIntervalSeconds - 0.1);
+        f.RaiseGuard(); f.Advance(0.101);
+        Assert.Equal(BlowOutcome.Parried, f.FoeStrikes(boar, true)!.Value.Outcome);
+    }
+
+    [Fact]
     public void ADodgeAvoidsTheBlowAndAWellTimedOneBuildsWill()
     {
         var f = Start(); var boar = Boar(); f.Engage(boar);

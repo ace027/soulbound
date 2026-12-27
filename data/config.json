@@ -949,6 +949,7 @@
       "guardDamageTaken": 0.5,
       "perfectGuardSeconds": 0.2,
       "perfectGuardSecondsWithParry": 0.35,
+      "guardResetSeconds": 0.5,
       "dodgeSeconds": 0.45,
       "perfectDodgeSeconds": 0.2,
       "dodgeCooldownSeconds": 0.8,
@@ -985,6 +986,7 @@
     },
     "_calibrationLog": [
       "Vertical slice step 1 (no existing value changed): added assumed.liveCombat, the timing of fights played by hand (swing lengths, guard, dodge and stagger windows). The simulator does not read it, so its reports are unchanged. First guesses, not tuned.",
+      "Vertical slice step 1 follow-up (review of PR 48): added assumed.liveCombat.guardResetSeconds 0.5, so tapping guard over and over can't stop every blow. Not tuned. The simulator does not read it.",
       "Run 19 (lingering hazards, SPEC): approved 2026-12-27 by the review thread on Dyllan's behalf: a hazard that catches a character unprepared hurts again every 20 minutes of play, for the same damage, until they reach a town or Sanctuary, evolve or are revived, and they cannot rest before that. It moves from assumed.trials.lingeringHazardMinutes to spec.environmentalDangers.unpreparedRepeatMinutes. 20 minutes is a design choice, not player data, and is not tuned to any target. ASSUMED: a bot goes straight to the nearest shelter. No other value changed.",
       "Run 18 (Crafter bots move on, approved 2026-12-27 by the project's review thread, which Dyllan asked to handle approvals): personalities.crafter.roamWhenSteered 0 -> 0.2, so one steered step in five is travel to another region, for crafters of every race. ASSUMED behaviour about players. It copies the habit and value approved for Peaceful bots in run 17; 0.2 was the only value tried. Without it a Crafter steered to gather or brew stays in one region and repeats the same contexts until they earn little. It also moves a failing row (Crafter Slimes, race parity) inside the limit, so 0.2 must not be tuned further against that row. No game rule changed.",
       "Hazard trials (no value changed, all off): added lethalHazardMinTier, lingeringHazardMinutes, pressOnChance and pressOnMinutes to assumed.trials, so tools/rule_tests.py can test ways for a hazard to kill against run 17. The strengths tested (1 in 10 and 1 in 4 lethal; 20 and 10 minutes; press on 1 time in 4 for an hour, and always) were picked before the batches and not tuned.",

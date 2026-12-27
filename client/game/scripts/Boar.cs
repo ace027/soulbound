@@ -119,7 +119,7 @@ public partial class Boar : Actor
         var p = (_player.Position - _strikeAt).Rotated(Vector3.Up, -_laneYaw);   // the player in the lane's own space
         var reaches = Mathf.Abs(p.X) < LaneWidth * 0.5f + 0.25f && p.Z > -0.3f && p.Z < LaneLength + 0.25f && _player.Position.Y < World.Height(_player.Position.X, _player.Position.Z) + 1.1f;
         if (_fight.FoeStrikes(Foe, reaches) is not { } blow) return;
-        if (blow.Outcome is BlowOutcome.Parried) { _shove = blow.Staggers ? 6 : 3; _shoveWay = -Facing; if (blow.Staggers) { _mood = Mood.Stagger; _timer = 1.2f; _lane.Visible = false; Show("stagger", 0.03f); } }
+        if (blow.Outcome is BlowOutcome.Parried) { _shove = blow.Staggers ? 6 : 3; _shoveWay = -Facing; if (blow.Staggers) { _mood = Mood.Stagger; _timer = (float)_fight.Life.Content.Config.Assumed.LiveCombat.StaggerSeconds; _lane.Visible = false; Show("stagger", 0.03f, 1.2f / _timer); } }
         Attacked?.Invoke(this, blow);
     }
 

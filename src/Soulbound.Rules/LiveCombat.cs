@@ -20,8 +20,9 @@ public sealed class LiveCombat
     private readonly List<Foe> _foes = [];
     private FightResult _result = new();
     private double _startHpFraction = 1, _fightStart, _lastBlow = double.NegativeInfinity;
-    private double _busyUntil, _lastSwingEnd = double.NegativeInfinity, _guardSince, _dodgeSince = double.NegativeInfinity;
+    private double _busyUntil, _lastSwingEnd = double.NegativeInfinity, _guardSince, _guardEnd = double.NegativeInfinity, _dodgeSince = double.NegativeInfinity;
     private int _nextStep;
+    private bool _guardCanBeTimed;
 
     public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng) { _c = content; Life = life; Region = region; _rng = rng; }
 
@@ -52,7 +53,7 @@ public sealed class LiveCombat
         if (Fallen || Time < _busyUntil || Dodging) return null;
         var step = Time - _lastSwingEnd <= Live.ChainResetSeconds ? _nextStep : 0;
         var seconds = Live.SwingSeconds[step];
-        Guarding = false;
+        LowerGuard();
         _busyUntil = _lastSwingEnd = Time + seconds;
         _nextStep = (step + 1) % Live.SwingSeconds.Length;
         return CurrentSwing = new Swing(step, seconds);
@@ -79,14 +80,19 @@ public sealed class LiveCombat
     {
         if (Guarding || Fallen || Time < _busyUntil || Dodging) return;
         Guarding = true; _guardSince = Time;
+        _guardCanBeTimed = Time - _guardEnd >= Live.GuardResetSeconds;   // tapping guard over and over must not beat timing it
     }
 
-    public void LowerGuard() => Guarding = false;
+    public void LowerGuard()
+    {
+        if (!Guarding) return;
+        Guarding = false; _guardEnd = Time;
+    }
 
     public bool StartDodge()
     {
         if (Fallen || Time < _busyUntil || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
-        Guarding = false; _dodgeSince = Time;
+        LowerGuard(); _dodgeSince = Time;
         return true;
     }
 
@@ -115,7 +121,7 @@ public sealed class LiveCombat
         {
             _result.Blocks++;
             var skilled = Life.Skills.ContainsKey("parry");
-            if (Time - _guardSince <= (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds))
+            if (_guardCanBeTimed && Time - _guardSince <= (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds))
             {
                 GainWill(Spec.Will.PerfectParryOrDodge);
                 LifeEngine.Touch(Life, "parry");
