@@ -45,6 +45,8 @@ public static class Look
         if (name == "leaf_green") return Of("leaves", ("base_color", new Color("6fae45")), ("light_color", new Color("b9d95a")), ("deep_color", new Color("2f7355")));
         if (name == "leaf_gold") return Of("leaves", ("base_color", new Color("f0a93a")), ("light_color", new Color("ffd968")), ("deep_color", new Color("b8603a")));
 
+        if (Scenery.Make(name, color) is { } built) return built;
+
         var cool = new Color("b4a9dc");   // most things turn violet in shade
         var m = name switch
         {

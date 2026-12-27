@@ -23,7 +23,7 @@ public partial class Main : Node3D
     private LiveCombat _fight = null!;
     private float _fallen = -1;
     private Bot? _bot;
-    private string? _shots;
+    private string? _shots, _tour;
     private bool _tryControls, _held;
     private double _playFor, _played;
     private readonly List<double> _frames = [];
@@ -37,12 +37,14 @@ public partial class Main : Node3D
             if (arg.StartsWith("--play=")) { _playFor = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture); _bot = new Bot(7, OS.GetCmdlineUserArgs().Contains("--careless")); }
             if (arg == "--controls") _tryControls = true;
             if (arg.StartsWith("--shots=")) _shots = arg[8..];
+            if (arg.StartsWith("--tour=")) _tour = arg[7..];
+            if (arg == "--walk") _tour = "";
         }
         var content = ContentSet.Load(DataFolder());
         var life = LifeEngine.Create(content, content.Races["human"], 0); life.CurrentRegion = "sunfields";
         _fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(_bot is null && _shots is null ? System.Environment.TickCount : 7));
 
-        AddChild(_world = new World()); AddChild(_effects = new Effects()); AddChild(_player = new Player()); AddChild(_camera = new CameraRig());
+        AddChild(_world = new World { Days = content.Config.Assumed.LiveWorld }); AddChild(_effects = new Effects()); AddChild(_player = new Player()); AddChild(_camera = new CameraRig());
         _player.Setup(_world, _fight, _effects); _player.Place(new Vector3(1, 0, 8.6f), 0.1f); _player.Boars = _boars; _player.Struck += OnStruck;
         for (var i = 0; i < Herd.Length; i++)
         {
@@ -52,9 +54,10 @@ public partial class Main : Node3D
         _camera.Yaw = 0.1f; _camera.Snap(_player.Position);
         AddChild(_hud = new Hud()); _hud.Setup(content, life, Portrait());
         if (_tryControls) { _held = true; TryControls(); }
-        else if (_bot is null && _shots is null) Hold(true);
+        else if (_bot is null && _shots is null && _tour is null) Hold(true);
         else DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         if (_shots is not null) TakeShots();
+        if (_tour is "") Tour.Walk(this, _world, _player, _boars); else if (_tour is not null) Tour.Take(this, _world, _camera, _hud, _tour);
     }
 
     /// <summary>The game's data: next to the program in a finished build, in the repository while developing.</summary>
@@ -66,7 +69,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
-        if (_shots is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _bot.Think(_player, _boars, _fight));
+        if (_shots is null && _tour is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _bot.Think(_player, _boars, _fight));
         if (_bot is null || _shots is not null) return;
         _played += delta; if (_played > 3) _frames.Add(delta);
         if (_played >= _playFor) { Report(); GetTree().Quit(); }
@@ -164,7 +167,7 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_bot is not null || _shots is not null) return;
+        if (_bot is not null || _shots is not null || _tour is not null) return;
         switch (e)
         {
             case InputEventMouseMotion m when _held: _camera.Turn(m.Relative * 0.0026f); break;

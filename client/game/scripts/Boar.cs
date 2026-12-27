@@ -6,7 +6,7 @@ namespace Soulbound.Game;
 /// <summary>A Dire Boar. It grazes until someone comes too close, then paws the ground, marks where it will strike and gores.</summary>
 public partial class Boar : Actor
 {
-    private enum Mood { Graze, Wander, Chase, WindUp, Gore, Hurt, Stagger, Dead }
+    private enum Mood { Graze, Wander, Home, Chase, WindUp, Gore, Hurt, Stagger, Dead }
     private const float WindUpSeconds = 0.70f, Impact = 0.11f, LaneLength = 3.6f, LaneWidth = 1.7f, StrikeFrom = 2.9f, Notice = 7.5f, GiveUp = 24;
 
     private readonly RandomNumberGenerator _rng = new();
@@ -62,8 +62,13 @@ public partial class Boar : Actor
                 TurnToward(YawTo(way), 2.2f, dt); want = 1.3f; Show("walk", 0.25f, 1.1f);
                 Watch(gap);
                 break;
+            case Mood.Home:   // it gave up: walk back and heal, so the edge of safe ground can't be used to wear it down
+                var back = _home - Position; back.Y = 0; Foe.Hp = System.Math.Min(Foe.MaxHp, Foe.Hp + Foe.MaxHp * 0.2 * dt);
+                if (back.Length() < 1.5f || _timer <= 0) { Foe.Hp = Foe.MaxHp; Calm(); break; }
+                TurnToward(YawTo(back), 5, dt); want = 4.5f; Show("walk", 0.2f, 2.6f);
+                break;
             case Mood.Chase:
-                if (_player.Down || gap > GiveUp || !_fight.InFight) { if (_player.Down || gap > GiveUp || _timer <= 0) { Calm(); break; } }
+                if (_player.Down || gap > GiveUp || World.Safe(_player.Position) || (!_fight.InFight && _timer <= 0)) { GoHome(); break; }
                 TurnToward(YawTo(to), 5.5f, dt);
                 if (gap > StrikeFrom) { want = gap > 5 ? 7.0f : 3.4f; Show(gap > 5 ? "charge" : "walk", 0.15f, gap > 5 ? 1 : 2.1f); }
                 else
@@ -103,7 +108,8 @@ public partial class Boar : Actor
         Basis = new Basis(up.Cross(f).Normalized(), up, f);
     }
 
-    private void Watch(float gap) { if (gap < Notice && !_player.Down) { _fight.Engage(Foe); _effects.Notice(this); Hunt(); } }
+    private void Watch(float gap) { if (gap < Notice && !_player.Down && !World.Safe(_player.Position)) { _fight.Engage(Foe); _effects.Notice(this); Hunt(); } }
+    private void GoHome() { _mood = Mood.Home; _timer = 20; _lane.Visible = false; }
     private void Hunt() { _mood = Mood.Chase; _timer = 6; _lane.Visible = false; }
     public void Forget() { if (Solid) { Foe.Hp = Foe.MaxHp; Calm(); } }
 
