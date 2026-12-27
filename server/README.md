@@ -47,14 +47,24 @@ Each part has its own folder with one interface, a stand-in and a list of names.
 
 | Part | Interface | Option | Stand-in |
 |---|---|---|---|
-| Nearby updates | [`INearby`](region/Nearby/INearby.cs) | `--nearby` | Players hear only about themselves |
+| Nearby updates: built, see below | [`INearby`](region/Nearby/INearby.cs) | `--nearby changes` | `none`: players hear only about themselves |
 | Saving, crash recovery and border crossings | [`IKeeper`](region/Saving/IKeeper.cs) | `--saving` | Nothing is saved, and gains show at once |
 | World changes and squad pathfinding | [`IGround`](region/Ground/IGround.cs) | `--ground` | A field with fixed trees and rocks. Squads walk straight |
 
-- **Nearby updates** write into the room left in each player's packet and can ask for more packets. They are told which update each player has seen, so they can send only what changed. The bots skip these bytes, so the part must also teach them to read and check them.
 - **Saving** gets each update's permanent gains, numbered in order. The server holds the message about a gain until `SavedThrough` reaches its number, and the wait counts as response time. A crossing starts where `Region.KeepInside` stops people at the edge. Arrivals and departures must go through the log as inputs, or the replay will fail.
   **Report two loads for saving.** The bots' own load is a stress test: copied skills make it far too high at first (87 skills a second in the Dusk war's first measured minute, under 1 in the last). It shows the headroom. The load that counts for the pass rule is 10 times the simulator's own rate of permanent gains per player-hour. The review thread decided this on 2026-12-27.
 - **World changes** run inside the region's update and must be repeatable. Bots already send the plan's 2 or 40 world-changing actions a second. With the stand-in they change nothing.
+
+## Nearby updates
+
+Run them with `--nearby changes`. [`NearbyChanges`](region/Nearby/NearbyChanges.cs) is the server's side and [`NearbyView`](region/Nearby/NearbyView.cs) the player's.
+
+- **What a player hears:** every fighter within 150 m (place, health, Will or morale, level and stage) and every hit on them. The spec gives no range. 150 m is an assumption for the test: the spec's battle zone is about 300 m across, so a player in its middle sees all of it.
+- **Only changes are sent.** Each update is written as changes to the last picture the player has confirmed. A lost packet needs no repeat, because the next update still starts from a picture the player has. After 3.2 s without a confirmation, everything is sent again.
+- **Hits are sent once.** They are only for show, so a lost one stays lost. A player's own results still always arrive.
+- **Every picture is checked.** The server sends a check number with each one, and the bot compares it with its own picture. One difference makes the run not correct. The tests also compare pictures with a slow, simple search of the whole region.
+
+Left out: the way fighters face, animations, names, gear and hiding. Changes to the ground come from the world-changes part. The crowd must keep its size during a run, so arrivals and departures at a border need a change here.
 
 ## Limits
 
