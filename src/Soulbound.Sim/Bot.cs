@@ -45,9 +45,6 @@ public sealed class BotAgent
     /// <summary>The kind of action the last step ended up doing (a fallback overrides it), for the outdoor hazard roll.</summary>
     public string? LastAction { get; set; }
     public int HazardHits { get; set; }
-    /// <summary>Trial, lingering hazards: the share of max HP lost each time the untreated hazard hurts again (0 = nothing lingers), and the play-seconds since it last did.</summary>
-    public double LingeringDamage { get; set; }
-    public double LingeringSeconds { get; set; }
     /// <summary>Trial, pressing on while hurt: the play minute of this life when the bot will rest after all (0 = not pressing on).</summary>
     public double PressOnUntil { get; set; }
     public int PartyFights { get; set; }
@@ -133,7 +130,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     {
         var race = bot.ForceFirstRace is { } forced && bot.Soul.Lives == 0 ? _c.Races[forced] : SoulEngine.DrawRace(_c, bot.Soul, bot.Rng, _world?.On.Karma == true);
         bot.Life = LifeEngine.Create(_c, race, bot.Clock, bot.Soul);
-        bot.Region = "sunfields"; bot.RevivedThisLife = 0; bot.XpAtHours.Clear(); bot.LingeringDamage = 0; bot.PressOnUntil = 0;
+        bot.Region = "sunfields"; bot.RevivedThisLife = 0; bot.XpAtHours.Clear(); bot.PressOnUntil = 0;
         bot.Life.CurrentRegion = bot.Region; bot.Life.VisitedRegions.Add(bot.Region);
         PickGoal(bot);
         bot.TargetBranch = bot.GoalFormId;   // the branch it picked at birth
@@ -170,16 +167,17 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         bot.XpBy[kind] = bot.XpBy.GetValueOrDefault(kind) + before.XpEarned - xp0;
         bot.SecondsBy[kind] = bot.SecondsBy.GetValueOrDefault(kind) + seconds;
         if (!ReferenceEquals(before, bot.Life)) return seconds;   // the life already ended in the action
-        if (bot.LingeringDamage > 0)
+        LifeEngine.PassHazardTime(before, seconds);
+        if (before.Hp <= 0)
         {
-            seconds += LingeringHazard(bot, seconds);
+            seconds += Fall(bot, "hazard");
             if (!ReferenceEquals(before, bot.Life)) return seconds;
         }
         if (bot.LastAction is { } a && _cfg.Assumed.Hazard.OutdoorActions.Contains(a) && !start.Sanctuary) seconds += OutdoorHazard(bot, start, seconds);
         return seconds;
     }
 
-    /// <summary>Numbers tab, Environmental dangers: a hazard can strike during any outdoor activity, at a per-hour chance by region danger tier, halved when the bot is prepared. Returns extra seconds spent if the hit was fatal.</summary>
+    /// <summary>Numbers tab, Environmental dangers: a hazard can strike during any outdoor activity, at a per-hour chance by region danger tier, halved when the bot is prepared. One that catches it unprepared goes on hurting until it reaches shelter. Returns extra seconds spent if the hit was fatal.</summary>
     private double OutdoorHazard(BotAgent bot, RegionDef region, double seconds)
     {
         var l = bot.Life; var d = _cfg.Spec.EnvironmentalDangers; var rng = bot.Rng;
@@ -189,26 +187,10 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (rng.NextDouble() >= 1 - Math.Pow(1 - perHour, seconds / 3600.0)) return 0;
         bot.HazardHits++;
         var lethal = trials.LethalHazardShare > 0 && t + 1 >= trials.LethalHazardMinTier && rng.NextDouble() < trials.LethalHazardShare;
-        if (trials.LingeringHazardMinutes > 0 && !prepared) { bot.LingeringDamage = Math.Max(bot.LingeringDamage, d.DamageFractionOfMaxHp[t]); bot.LingeringSeconds = 0; }
-        l.Hp = lethal ? 0 : l.Hp - d.DamageFractionOfMaxHp[t] * LifeEngine.Derive(l).MaxHp;
+        LifeEngine.HazardHits(l, d.DamageFractionOfMaxHp[t], prepared);
+        if (lethal) l.Hp = 0;
         return l.Hp <= 0 ? Fall(bot, "hazard") : 0;
     }
-
-    /// <summary>Trial: a hazard that has not been treated hurts again each time its interval passes. Returns extra seconds spent if it brought the bot down.</summary>
-    private double LingeringHazard(BotAgent bot, double seconds)
-    {
-        var l = bot.Life; var interval = _cfg.Assumed.Trials.LingeringHazardMinutes * 60;
-        bot.LingeringSeconds += seconds;
-        while (bot.LingeringSeconds >= interval)
-        {
-            bot.LingeringSeconds -= interval;
-            l.Hp -= bot.LingeringDamage * LifeEngine.Derive(l).MaxHp;
-            if (l.Hp <= 0) return Fall(bot, "hazard");
-        }
-        return 0;
-    }
-
-    private static bool IsShelter(RegionDef region) => region.HasTown || region.Sanctuary;
 
     /// <summary>The neighbour to walk to from each region without shelter, on a shortest way to one that has it.</summary>
     private readonly Dictionary<string, string> _wayToShelter = WaysToShelter(content);
@@ -216,7 +198,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     private static Dictionary<string, string> WaysToShelter(ContentSet content)
     {
         var way = new Dictionary<string, string>();
-        var reached = new Queue<string>(content.Regions.Values.Where(IsShelter).Select(r => r.Id).OrderBy(id => id, StringComparer.Ordinal));
+        var reached = new Queue<string>(content.Regions.Values.Where(r => r.Shelter).Select(r => r.Id).OrderBy(id => id, StringComparer.Ordinal));
         var seen = reached.ToHashSet();
         while (reached.TryDequeue(out var at))
             foreach (var from in content.Regions.Values.Where(r => r.Neighbors.Contains(at)).Select(r => r.Id).OrderBy(id => id, StringComparer.Ordinal))
@@ -244,11 +226,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     {
         var l = bot.Life; var P = bot.P; var rng = bot.Rng;
         var st = LifeEngine.Derive(l);
-        if (bot.LingeringDamage > 0)
-        {
-            if (!IsShelter(_c.Regions[bot.Region])) return TravelTo(bot, _wayToShelter[bot.Region]);
-            bot.LingeringDamage = 0;   // treated
-        }
+        if (!LifeEngine.TreatHazard(l, _c.Regions[bot.Region])) return TravelTo(bot, _wayToShelter[bot.Region]);   // ASSUMED: a hurt bot goes straight to the nearest shelter
         if (l.Hp >= P.RestBelowHp * st.MaxHp) bot.PressOnUntil = 0;
         else if (!PressesOn(bot)) return Rest(bot, st);
         var region = _c.Regions[bot.Region];
@@ -571,7 +549,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
 
     private void TryEvolve(BotAgent bot)
     {
-        if (LifeEngine.Evolve(bot.Life, options => ChooseForm(bot, options)) is not null) { PickGoal(bot); bot.LingeringDamage = 0; }   // evolving fully heals
+        if (LifeEngine.Evolve(bot.Life, options => ChooseForm(bot, options)) is not null) PickGoal(bot);
     }
 
     // ------------------------------------------------------------- goals: a bot reads the tree the way a player does
@@ -755,7 +733,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
             var wait = rev.HelpArrivesWithinMinutes[0] + rng.NextDouble() * (rev.HelpArrivesWithinMinutes[1] - rev.HelpArrivesWithinMinutes[0]);
             l.DriftTouchedUntilMinute = l.ClockMinutes + wait + rev.DriftTouchedInGameDays * time.InGameDayRealMinutes;
             l.Hp = LifeEngine.Derive(l).MaxHp * rev.RevivedHpFraction;
-            bot.LingeringDamage = 0;
+            l.LingeringDamage = 0;
             bot.RevivedThisLife++; bot.RevivedTotal++;
             bot.World.DownUntil = bot.Clock + wait;
             return wait * 60;
