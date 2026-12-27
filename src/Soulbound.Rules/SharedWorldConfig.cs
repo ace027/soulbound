@@ -94,7 +94,10 @@ public sealed class KarmaAssumed
     public double VowKill { get; set; }
     public double ContestedVowMultiplier { get; set; }
     public double Softening { get; set; }
-    public double MaxRaceTilt { get; set; }
+    /// <summary>The most that mercy adds to the odds of a Spirit or Humanoid race: 1 doubles them, 3 makes them four times.</summary>
+    public double MaxMercyTilt { get; set; }
+    /// <summary>The same for cruelty and Monster and Undead races.</summary>
+    public double MaxCrueltyTilt { get; set; }
 }
 
 public sealed class VowAssumed

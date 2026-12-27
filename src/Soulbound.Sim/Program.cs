@@ -4,7 +4,7 @@ using Soulbound.Rules;
 using Soulbound.Sim;
 
 // usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out] [--first-race slime] [--personality social]
-//        [--phase 2 [--off economy,pvp,karma,vow] [--set stalk=0.4,pvp-damage=0.3,karma-tilt=3]]
+//        [--phase 2 [--off economy,pvp,karma,vow] [--set stalk=0.4,pvp-damage=0.3,cruelty-tilt=3]]
 var opts = ParseArgs(args);
 var seed = int.Parse(opts.GetValueOrDefault("seed", "42"));
 var botCount = int.Parse(opts.GetValueOrDefault("bots", "100"));
@@ -85,7 +85,8 @@ static void ApplySettings(GameConfig c, string? text)
         var (key, value) = (part.Split('=')[0], part.Split('=')[1]);
         switch (key)
         {
-            case "karma-tilt": a.Karma.MaxRaceTilt = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "mercy-tilt": a.Karma.MaxMercyTilt = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "cruelty-tilt": a.Karma.MaxCrueltyTilt = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "stalk": a.Pvp.StalkChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "pvp-damage": c.Spec.Pvp.DamageBetweenPlayers = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             default: throw new ArgumentException($"unknown setting '{part}'");

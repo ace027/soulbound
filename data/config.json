@@ -950,6 +950,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Karma tilt (ASSUMED): karma.maxRaceTilt is split into maxMercyTilt and maxCrueltyTilt, both still 1.0, so no result changes. Two paired tests tried 3.0, once for both and once for cruelty only.",
       "Run 16 (new-player protection, SPEC): Dyllan approved 2026-12-26 that every life gets the protection again, not only the first. It replaces the assumed fledglingAppliesTo. Still ASSUMED: the 5 in-game days count play time.",
       "Bounty victims (SPEC): Dyllan approved 2026-12-26 that killing a player with a bounty is never cruel and always pays, however much weaker, unless they keep the vow. The simulator already did this, so no result changes.",
       "Run 15 (prices, SPEC): Dyllan approved 2026-12-26 that each price stays between half and double its listed value (spec.economy.priceLimits), which replaces the assumed free drift. Also a fix: prices now change once per in-game day, as the Factions tab says, not once per real day as in runs 11 to 14. How fast a price moves inside its limits stays ASSUMED (priceExponent 0.25, not tuned).",
@@ -1040,7 +1041,8 @@
         "vowKill": 50,
         "contestedVowMultiplier": 0.5,
         "softening": 50,
-        "maxRaceTilt": 1.0
+        "maxMercyTilt": 1.0,
+        "maxCrueltyTilt": 1.0
       },
       "vow": {
         "takeChance": {

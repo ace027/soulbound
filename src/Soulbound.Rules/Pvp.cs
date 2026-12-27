@@ -62,9 +62,8 @@ public static class Pvp
     public static double RaceWeight(GameConfig c, string category, double mercy, double cruelty)
     {
         var k = c.Assumed.SharedWorld.Karma;
-        var pull = c.Spec.Pvp.MercyRaceCategories.Contains(category) ? KarmaPull(k, mercy)
-            : c.Spec.Pvp.CrueltyRaceCategories.Contains(category) ? KarmaPull(k, cruelty) : 0;
-        return 1 + k.MaxRaceTilt * pull;
+        if (c.Spec.Pvp.MercyRaceCategories.Contains(category)) return 1 + k.MaxMercyTilt * KarmaPull(k, mercy);
+        return c.Spec.Pvp.CrueltyRaceCategories.Contains(category) ? 1 + k.MaxCrueltyTilt * KarmaPull(k, cruelty) : 1;
     }
 
     /// <summary>0 below the threshold, then tier 1 to 5 as the kills add up.</summary>
