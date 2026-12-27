@@ -7,7 +7,7 @@ namespace Soulbound.Game;
 public struct Intent
 {
     public Vector3 Move;
-    public bool Sprint, Jump, Attack, Guard, Dodge;
+    public bool Sprint, Jump, Attack, Guard, Dodge, Use;
 }
 
 /// <summary>The Human under the player's control. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
@@ -28,10 +28,12 @@ public partial class Player : Actor
     private Swing? _swing;
     private MeshInstance3D? _sword, _face;
 
-    public System.Collections.Generic.IReadOnlyList<Boar> Boars { get; set; } = [];
+    public System.Collections.Generic.IReadOnlyList<Creature> Creatures { get; set; } = [];
     public bool Down { get; private set; }
+    /// <summary>How far above the floor the feet are.</summary>
+    public float Lift => Position.Y - _floor;
     public float Speed => new Vector2(_velocity.X, _velocity.Z).Length();
-    public event System.Action<Boar, double, int>? Struck;
+    public event System.Action<Creature, double, int>? Struck;
 
     public void Setup(World world, LiveCombat fight, Effects effects)
     {
@@ -74,7 +76,7 @@ public partial class Player : Actor
         var ease = _dodge > 0 || _swing is not null ? 40 : _grounded ? 14 : 3.5f;
         _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
         var by = (_velocity + _shoveWay * _shove) * dt; var at = Position + by;
-        foreach (var b in Boars) if (b.Solid) at = b.KeepOut(at, 0.32f);
+        foreach (var b in Creatures) if (b.Solid) at = b.KeepOut(at, 0.32f);
         at = _feet.Walk(Position, World.Within(at) - Position, _grounded);
 
         var floor = _feet.Floor;
@@ -124,9 +126,9 @@ public partial class Player : Actor
         if (!_swingDone && _swingAge >= hit)
         {
             _swingDone = true;
-            foreach (var b in Boars)
+            foreach (var b in Creatures)
             {
-                var to = b.Position - Position; to.Y = 0; var gap = to.Length() - b.Bulk;
+                var to = b.Position - Position; if (Mathf.Abs(to.Y) > 3) continue; to.Y = 0; var gap = to.Length() - b.Bulk;
                 if (!b.Solid || gap > SwingReach - 0.6f || Mathf.RadToDeg(Facing.AngleTo(to)) > SwingHalfAngle) continue;
                 var damage = _fight.SwingLands(b.Foe);
                 if (damage > 0) Struck?.Invoke(b, damage, _swing.Step);
@@ -139,10 +141,10 @@ public partial class Player : Actor
         return Facing * Mathf.Min(room / Mathf.Max(hit - _swingAge, 0.05f), 11);
     }
 
-    private Boar? Nearest(float within)
+    private Creature? Nearest(float within)
     {
-        Boar? best = null;
-        foreach (var b in Boars) if (b.Solid && b.Position.DistanceTo(Position) < within) { within = b.Position.DistanceTo(Position); best = b; }
+        Creature? best = null;
+        foreach (var b in Creatures) if (b.Solid && !b.Hidden && (b.Angry || b.Hostile) && b.Position.DistanceTo(Position) < within) { within = b.Position.DistanceTo(Position); best = b; }
         return best;
     }
 

@@ -24,10 +24,12 @@ public partial class World : Node3D
     public ulong Seed { get; set; } = 1;
     /// <summary>The world's age in seconds.</summary>
     public double Age { get; set; }
+    /// <summary>The time of day and weather right now.</summary>
+    public SkyNow Sky => Hold ?? _clock.At(Age);
     /// <summary>Holds the sky still, for pictures.</summary>
     public SkyNow? Hold { get; set; }
     public Land Land { get; } = new();
-    /// <summary>Where a fallen player can get up again.</summary>
+    /// <summary>The shrines, the old wayshrine first. A new life begins beside it.</summary>
     public List<Vector3> Shrines { get; } = [];
 
     public override void _Ready()
@@ -49,10 +51,21 @@ public partial class World : Node3D
         for (var i = 0; i < _souls.Count; i++) { var t = (float)Age + i * 2; _souls[i].Position = _souls[i].Position with { Y = 1.72f + MathF.Sin(t * 1.4f) * 0.07f }; _souls[i].Rotation = new Vector3(0, t * 0.7f, 0); }
     }
 
+    /// <summary>Go under the land or come back up. Below, nothing above is drawn, and the light is the dungeon's: 1 for a living core, 0 for a dead one, null for the open sky.</summary>
+    public float? Below
+    {
+        get => _heavens.Below;
+        set
+        {
+            if (_heavens.Below is null != value is null) foreach (var child in GetChildren()) if (child is Node3D n && n != _heavens) n.Visible = value is null;
+            _heavens.Below = value;
+        }
+    }
+
     public void ShowSky(float dt)
     {
-        _heavens.Show(Hold ?? _clock.At(Age), dt); _town.Show(_heavens.Night, dt);
-        if (GetViewport().GetCamera3D() is { } eye) _flora.Around(eye.GlobalPosition);
+        _heavens.Show(Sky, dt); _town.Show(_heavens.Night, dt);
+        if (Below is null && GetViewport().GetCamera3D() is { } eye) _flora.Around(eye.GlobalPosition);
     }
 
     // ---- asking about a place ---------------------------------------------------
@@ -64,9 +77,9 @@ public partial class World : Node3D
     /// <summary>The height of what a foot stands on, counting steps, floors and bridges.</summary>
     public float Floor(Vector3 p)
     {
-        var from = new Vector3(p.X, Math.Max(p.Y, Height(p.X, p.Z)) + 1.5f, p.Z);
+        var from = new Vector3(p.X, (Dungeon.Under(p) ? p.Y : Math.Max(p.Y, Height(p.X, p.Z))) + 1.5f, p.Z);
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, from + Vector3.Down * 30, Feet.Ground));
-        return hit.Count == 0 ? Height(p.X, p.Z) : ((Vector3)hit["position"]).Y;
+        return hit.Count == 0 ? Dungeon.Under(p) ? p.Y : Height(p.X, p.Z) : ((Vector3)hit["position"]).Y;
     }
 
     /// <summary>Ground wild creatures don't enter: the town, and a circle around each shrine.</summary>

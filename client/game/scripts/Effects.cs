@@ -33,13 +33,20 @@ public partial class Effects : Node3D
         }
     }
 
-    public void Slash(Node3D by, int step)
+    public void Slash(Node3D by, int step, float size = 1)
     {
         var look = Look.Of("slash", ("tint", step == 2 ? new Color("ffd98a") : new Color("9fe6ff")));
-        var arc = Add(new MeshInstance3D { Mesh = _arc, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, by.GlobalPosition + Vector3.Up * 1.02f, 0.24f, t => look.SetShaderParameter("age", t));
+        var arc = Add(new MeshInstance3D { Mesh = _arc, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, by.GlobalPosition + Vector3.Up * 1.02f * size, 0.24f, t => look.SetShaderParameter("age", t));
         // First from the right shoulder down, then back up, then straight down from above.
         var tilt = step switch { 0 => new Basis(Vector3.Back, 0.55f) * Basis.FromScale(new Vector3(1, 1, 1)), 1 => new Basis(Vector3.Back, 0.30f) * Basis.FromScale(new Vector3(-1, 1, 1)), _ => new Basis(Vector3.Back, 1.45f) };
-        arc.GlobalBasis = new Basis(Vector3.Up, by.Rotation.Y) * tilt;
+        arc.GlobalBasis = (new Basis(Vector3.Up, by.Rotation.Y) * tilt).Scaled(Vector3.One * size);
+    }
+
+    /// <summary>A spell crossing the field.</summary>
+    public void Bolt(Vector3 from, Vector3 to, float seconds, Color tint)
+    {
+        var orb = new MeshInstance3D { Mesh = Meshes.Diamond(0.22f, Look.Of("toon", ("base_color", tint.Lightened(0.35f)), ("glow", 2.2f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var trail = 0; Add(orb, from, seconds, t => { orb.GlobalPosition = from.Lerp(to, t); orb.Rotation = new Vector3(t * 9, t * 14, 0); if ((int)(t * 9) > trail) { trail++; Ring(orb.GlobalPosition, 0.45f, tint, 0.25f); } });
     }
 
     public void Glint(Vector3 at) => Ring(at, 0.35f, new Color("9fe6ff"), 0.25f);

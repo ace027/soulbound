@@ -9,18 +9,24 @@ public sealed class Bot(ulong seed, bool careless = false)
 {
     private readonly RandomNumberGenerator _rng = new() { Seed = seed };
     private float _lead = 0.3f;
-    private Boar? _seen;
+    private Creature? _seen;
     private bool _dodges;
 
-    public Intent Think(Player me, IReadOnlyList<Boar> boars, LiveCombat fight)
+    /// <summary>Where to find a way through walls, when there are any.</summary>
+    public Dungeon? Den { get; set; }
+
+    /// <summary>Go somewhere, or stand still once there.</summary>
+    public Intent Go(Player me, Vector3 to) { var way = (Den?.Way(me.Position, to) ?? to) - me.Position; way.Y = 0; return new Intent { Move = way.Length() < 0.3f ? Vector3.Zero : way.Normalized() }; }
+
+    public Intent Think(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight)
     {
-        var want = new Intent(); Boar? foe = null; var best = 999f;
-        foreach (var b in boars) { if (!b.Solid || !b.Visible) continue; var d = b.Position.DistanceTo(me.Position) - (b.Angry ? 50 : 0); if (d < best) { best = d; foe = b; } }
+        var want = new Intent(); Creature? foe = null; var best = 999f;
+        foreach (var b in creatures) { if (!b.Solid || !b.Visible || b.Hidden || !b.Angry && !b.Hostile || Mathf.Abs(b.Position.Y - me.Position.Y) > 6) continue; var d = b.Position.DistanceTo(me.Position) - (b.Angry ? 50 : 0); if (d < best) { best = d; foe = b; } }
         if (foe is null || me.Down) return want;
         var life = fight.Life;
         if (!careless && !fight.InFight && life.Hp < LifeEngine.Derive(life).MaxHp * 0.8) return want;   // catch a breath first
         var to = foe.Position - me.Position; to.Y = 0; var gap = to.Length();
-        if (!careless && foe.BlowIn is { } blow && gap < 5)
+        if (!careless && foe.BlowIn is { } blow && gap < Mathf.Max(5, foe.Reach + 1))
         {
             if (_seen != foe) { _seen = foe; _lead = _rng.RandfRange(0.05f, 0.5f); _dodges = _rng.Randf() < 0.12f; }
             if (_dodges) want.Dodge = blow < 0.15f; else want.Guard = blow < _lead + 0.1f;
@@ -29,7 +35,7 @@ public sealed class Bot(ulong seed, bool careless = false)
             return want;
         }
         _seen = null;
-        if (gap > 2.4f) { want.Move = to.Normalized(); want.Sprint = gap > 12; } else want.Attack = true;
+        if (gap > 1.55f + foe.Bulk) { want.Move = Den is null ? to.Normalized() : Go(me, foe.Position).Move; want.Sprint = gap > 12; } else want.Attack = true;
         return want;
     }
 }

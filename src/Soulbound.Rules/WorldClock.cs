@@ -2,10 +2,14 @@ namespace Soulbound.Rules;
 
 public enum Weather { Clear, Cloudy, Rain, Storm }
 
+/// <summary>The parts of a day that players are told about.</summary>
+public enum DayPart { Night, Dawn, Morning, Midday, Afternoon, Dusk }
+
 /// <summary>The sky at one moment. Share says how far the change from Before to Now has come, 0 to 1.</summary>
 public readonly record struct SkyNow(double Hour, Weather Before, Weather Now, double Share)
 {
     public bool Night => Hour is < 5.5 or >= 18.5;
+    public DayPart Part => Night ? DayPart.Night : Hour switch { < 7.5 => DayPart.Dawn, < 11 => DayPart.Morning, < 14 => DayPart.Midday, < 17 => DayPart.Afternoon, _ => DayPart.Dusk };
 }
 
 /// <summary>
@@ -14,6 +18,9 @@ public readonly record struct SkyNow(double Hour, Weather Before, Weather Now, d
 public sealed class WorldClock(LiveWorldAssumed settings, ulong seed)
 {
     public const double Hours = 24;
+
+    /// <summary>How old the world is when an hour of the day first comes round.</summary>
+    public static double AgeAt(LiveWorldAssumed settings, double hour) => ((hour - settings.StartHour) % Hours + Hours) % Hours / Hours * settings.DayMinutes * 60;
 
     public SkyNow At(double worldSeconds)
     {

@@ -282,6 +282,619 @@
       ]
     },
     {
+      "id": "elf",
+      "number": 2,
+      "category": "humanoid",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "wind",
+        "magic",
+        "ranged"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "sylvan_step",
+        "number": 202
+      },
+      "forms": [
+        {
+          "id": "high_elf",
+          "stage": 2,
+          "from": [
+            "elf"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "magic",
+                "social"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "wood_elf",
+          "stage": 2,
+          "from": [
+            "elf"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "ranged",
+                "exploration",
+                "growth"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dark_elf",
+          "stage": 2,
+          "from": [
+            "elf"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "dark",
+                "stealth",
+                "cruelty"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "spellwright",
+          "stage": 3,
+          "from": [
+            "high_elf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ranger",
+          "stage": 3,
+          "from": [
+            "wood_elf"
+          ],
+          "rule": [
+            {
+              "counter": "regions_visited",
+              "gte": 3
+            }
+          ]
+        },
+        {
+          "id": "nightblade",
+          "stage": 3,
+          "from": [
+            "dark_elf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "archmage",
+          "stage": 4,
+          "from": [
+            "spellwright"
+          ],
+          "rule": null
+        },
+        {
+          "id": "starseer",
+          "stage": 4,
+          "from": [
+            "spellwright"
+          ],
+          "rule": null
+        },
+        {
+          "id": "warden",
+          "stage": 4,
+          "from": [
+            "ranger"
+          ],
+          "rule": null
+        },
+        {
+          "id": "windrunner",
+          "stage": 4,
+          "from": [
+            "ranger"
+          ],
+          "rule": null
+        },
+        {
+          "id": "shadow_blade",
+          "stage": 4,
+          "from": [
+            "nightblade"
+          ],
+          "rule": null
+        },
+        {
+          "id": "magister",
+          "stage": 5,
+          "from": [
+            "archmage"
+          ],
+          "rule": null
+        },
+        {
+          "id": "astromancer",
+          "stage": 5,
+          "from": [
+            "starseer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grove_keeper",
+          "stage": 5,
+          "from": [
+            "warden"
+          ],
+          "rule": null
+        },
+        {
+          "id": "gale_archer",
+          "stage": 5,
+          "from": [
+            "windrunner"
+          ],
+          "rule": null
+        },
+        {
+          "id": "shadow_dancer",
+          "stage": 5,
+          "from": [
+            "shadow_blade"
+          ],
+          "rule": null
+        },
+        {
+          "id": "star_touched",
+          "stage": 6,
+          "from": [
+            "magister",
+            "astromancer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sylvan_elder",
+          "stage": 6,
+          "from": [
+            "grove_keeper",
+            "gale_archer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "night_regent",
+          "stage": 6,
+          "from": [
+            "shadow_dancer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "starborn",
+          "stage": 7,
+          "from": [
+            "star_touched"
+          ],
+          "rule": null
+        },
+        {
+          "id": "forest_lord",
+          "stage": 7,
+          "from": [
+            "sylvan_elder"
+          ],
+          "rule": null
+        },
+        {
+          "id": "umbral_sovereign",
+          "stage": 7,
+          "from": [
+            "night_regent"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "dwarf",
+      "number": 3,
+      "category": "humanoid",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "earth",
+        "crafting"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "deep_forge",
+        "number": 203
+      },
+      "forms": [
+        {
+          "id": "runesmith",
+          "stage": 2,
+          "from": [
+            "dwarf"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "crafting",
+                "magic"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "shieldbearer",
+          "stage": 2,
+          "from": [
+            "dwarf"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "defense",
+                "honesty",
+                "mercy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "deep_delver",
+          "stage": 2,
+          "from": [
+            "dwarf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "rune_adept",
+          "stage": 3,
+          "from": [
+            "runesmith"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ironwall",
+          "stage": 3,
+          "from": [
+            "shieldbearer"
+          ],
+          "rule": [
+            {
+              "counter": "blocks_made",
+              "gte": 500
+            }
+          ]
+        },
+        {
+          "id": "stonereader",
+          "stage": 3,
+          "from": [
+            "deep_delver"
+          ],
+          "rule": null
+        },
+        {
+          "id": "forge_master",
+          "stage": 4,
+          "from": [
+            "rune_adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "thane",
+          "stage": 4,
+          "from": [
+            "ironwall"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tunneler",
+          "stage": 4,
+          "from": [
+            "stonereader"
+          ],
+          "rule": null
+        },
+        {
+          "id": "runelord",
+          "stage": 5,
+          "from": [
+            "forge_master"
+          ],
+          "rule": null
+        },
+        {
+          "id": "holdguard",
+          "stage": 5,
+          "from": [
+            "thane"
+          ],
+          "rule": null
+        },
+        {
+          "id": "delvemaster",
+          "stage": 5,
+          "from": [
+            "tunneler"
+          ],
+          "rule": null
+        },
+        {
+          "id": "forgeheart",
+          "stage": 6,
+          "from": [
+            "runelord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bulwark_thane",
+          "stage": 6,
+          "from": [
+            "holdguard"
+          ],
+          "rule": null
+        },
+        {
+          "id": "heartdelver",
+          "stage": 6,
+          "from": [
+            "delvemaster"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hearthforge",
+          "stage": 7,
+          "from": [
+            "forgeheart"
+          ],
+          "rule": null
+        },
+        {
+          "id": "high_thane",
+          "stage": 7,
+          "from": [
+            "bulwark_thane"
+          ],
+          "rule": null
+        },
+        {
+          "id": "stoneborn",
+          "stage": 7,
+          "from": [
+            "heartdelver"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "beastfolk",
+      "number": 4,
+      "category": "humanoid",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "beast",
+        "melee",
+        "sense"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "feral_instinct",
+        "number": 204
+      },
+      "forms": [
+        {
+          "id": "wildblood",
+          "stage": 2,
+          "from": [
+            "beastfolk"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee",
+                "exploration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "totem_speaker",
+          "stage": 2,
+          "from": [
+            "beastfolk"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "spirit",
+                "mercy",
+                "magic",
+                "crafting",
+                "social"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fang_warrior",
+          "stage": 3,
+          "from": [
+            "wildblood"
+          ],
+          "rule": [
+            {
+              "anyOf": [
+                {
+                  "counter": "form_kills",
+                  "gte": 30
+                },
+                {
+                  "counter": "regions_visited",
+                  "gte": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "spirit_caller",
+          "stage": 3,
+          "from": [
+            "totem_speaker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "packlord",
+          "stage": 4,
+          "from": [
+            "fang_warrior"
+          ],
+          "rule": null
+        },
+        {
+          "id": "primal",
+          "stage": 4,
+          "from": [
+            "fang_warrior"
+          ],
+          "rule": null
+        },
+        {
+          "id": "shaman",
+          "stage": 4,
+          "from": [
+            "spirit_caller"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moonsworn",
+          "stage": 4,
+          "from": [
+            "spirit_caller"
+          ],
+          "rule": null
+        },
+        {
+          "id": "warchief",
+          "stage": 5,
+          "from": [
+            "packlord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "feral_lord",
+          "stage": 5,
+          "from": [
+            "primal"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elder_shaman",
+          "stage": 5,
+          "from": [
+            "shaman"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moon_sentinel",
+          "stage": 5,
+          "from": [
+            "moonsworn"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wild_warlord",
+          "stage": 6,
+          "from": [
+            "warchief"
+          ],
+          "rule": null
+        },
+        {
+          "id": "apex_hunter",
+          "stage": 6,
+          "from": [
+            "feral_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ancestor_caller",
+          "stage": 6,
+          "from": [
+            "elder_shaman",
+            "moon_sentinel"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chieftain",
+          "stage": 7,
+          "from": [
+            "wild_warlord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "beast_avatar",
+          "stage": 7,
+          "from": [
+            "apex_hunter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "spirit_guide",
+          "stage": 7,
+          "from": [
+            "ancestor_caller"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
       "id": "slime",
       "number": 9,
       "category": "monster",
@@ -541,6 +1154,211 @@
           "stage": 7,
           "from": [
             "abyss_slime"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "goblin",
+      "number": 10,
+      "category": "monster",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "trickery",
+        "crafting"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "scavenger",
+        "number": 210
+      },
+      "forms": [
+        {
+          "id": "hobgoblin",
+          "stage": 2,
+          "from": [
+            "goblin"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "social",
+                "trade",
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "goblin_shaman",
+          "stage": 2,
+          "from": [
+            "goblin"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "magic"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "goblin_sneak",
+          "stage": 2,
+          "from": [
+            "goblin"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "stealth",
+                "trickery",
+                "exploration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hob_veteran",
+          "stage": 3,
+          "from": [
+            "hobgoblin"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_hexer",
+          "stage": 3,
+          "from": [
+            "goblin_shaman"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_scrounger",
+          "stage": 3,
+          "from": [
+            "goblin_sneak"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_lord",
+          "stage": 4,
+          "from": [
+            "hob_veteran"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_artificer",
+          "stage": 4,
+          "from": [
+            "hob_veteran"
+          ],
+          "rule": null
+        },
+        {
+          "id": "witch_doctor",
+          "stage": 4,
+          "from": [
+            "goblin_hexer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_cutthroat",
+          "stage": 4,
+          "from": [
+            "goblin_scrounger"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_chieftain",
+          "stage": 5,
+          "from": [
+            "goblin_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_tinker",
+          "stage": 5,
+          "from": [
+            "goblin_artificer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "totem_keeper",
+          "stage": 5,
+          "from": [
+            "witch_doctor"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_shadowblade",
+          "stage": 5,
+          "from": [
+            "goblin_cutthroat"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_overlord",
+          "stage": 6,
+          "from": [
+            "goblin_chieftain"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_schemer",
+          "stage": 6,
+          "from": [
+            "goblin_tinker",
+            "goblin_shadowblade"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_spiritseer",
+          "stage": 6,
+          "from": [
+            "totem_keeper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_king",
+          "stage": 7,
+          "from": [
+            "goblin_overlord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "goblin_mastermind",
+          "stage": 7,
+          "from": [
+            "goblin_schemer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "spirit_talker",
+          "stage": 7,
+          "from": [
+            "goblin_spiritseer"
           ],
           "rule": null
         }

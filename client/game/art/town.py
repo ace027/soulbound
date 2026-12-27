@@ -857,3 +857,186 @@ def _(rng):   # where the old stones stand: broken columns around a sunken door.
         with k.at(y=-0.26, z=2.4):
             k.sun(1.05, 0.12)
     k.done(0.06)
+
+
+# ---- the dungeon under the old ruin -------------------------------------------------
+# Game coordinates: the entrance is at z = 0 and the rooms run toward +z. The same numbers are in the game's Dungeon.cs.
+ROOMS = [(-8, 0, 8, 14, 5.6), (-10, 20, 10, 38, 6.4), (-32, 20, -16, 38, 5.0), (16, 22, 30, 36, 5.4), (-12, 44, 12, 68, 9.0)]
+LAMPS = [(-3, 1.4), (3, 1.4), (-6.8, 7.2), (6.8, 7.2), (-8.8, 29 - 4.6), (8.8, 29 + 4.6), (-3.4, 36.8), (3.4, 36.8), (-18, 25), (-24, 36.8), (24.4, 25), (24.4, 33), (-5, 45.2), (5, 45.2), (-5, 66.6), (5, 66.6)]
+HALLS = [(-2, 14, 2, 20), (-16, 27, -10, 31), (10, 27, 16, 31), (-2, 38, 2, 44)]
+
+
+@scene("dungeon")
+def _(rng):
+    k = Kit()
+    glow = Kit("crystals")
+    glow.m["gem"] = material("aether_core", "FFD25A")
+    THICK, DOOR = 1.0, 3.9
+
+    def box(x0, y0, z0, x1, y1, z1, mat, taper=1.0):   # corners in game coordinates
+        k.block(((x0 + x1) / 2, -(z0 + z1) / 2, (y0 + y1) / 2), (abs(x1 - x0), abs(z1 - z0), abs(y1 - y0)), mat, taper)
+
+    def run(along, at, a, b, h, side, gaps):
+        """A wall from a to b. It stands outside the room, with an opening where a hall begins."""
+        lo, hi = (at, at + THICK) if side > 0 else (at - THICK, at)
+
+        def part(p, q, y0, y1, mat, out=0.0):
+            f, g = (lo - out, hi) if side > 0 else (lo, hi + out)
+            if along == "x":
+                box(p, y0, f, q, y1, g, mat)
+            else:
+                box(f, y0, p, g, y1, q, mat)
+        edges = [a] + [e for c in gaps for e in (c - 2, c + 2)] + [b]
+        for p, q in zip(edges[::2], edges[1::2]):
+            part(p, q, -0.2, h, "stone")
+            part(p, q, -0.2, 0.42, "stone_pale", 0.14)
+            part(p, q, h - 0.55, h - 0.15, "stone_pale", 0.18)
+            n = max(1, round((q - p) / 4.4))
+            for i in range(n + 1):   # flat pillars along the wall
+                c = lerp(p + 0.4, q - 0.4, i / n)
+                part(c - 0.4, c + 0.4, 0, h - 0.5, "stone_pale", 0.26)
+        for c in gaps:   # the arch over an opening
+            part(c - 2, c + 2, DOOR, h, "stone")
+            part(c - 2.5, c + 2.5, DOOR - 0.05, DOOR + 0.55, "stone_pale", 0.30)
+            part(c - 0.35, c + 0.35, DOOR - 0.15, DOOR + 0.70, "trim_gold", 0.38)
+            for s in (-1, 1):
+                part(c + s * 2.25 - 0.25, c + s * 2.25 + 0.25, 0, DOOR, "stone_pale", 0.30)
+
+    for i, (x0, z0, x1, z1, h) in enumerate(ROOMS):
+        box(x0 - 1, -0.6, z0 - 1, x1 + 1, 0, z1 + 1, "stone")
+        box(x0 - 1, h, z0 - 1, x1 + 1, h + 0.6, z1 + 1, "stone")
+        gap = lambda axis, v: [((hx0 + hx1) / 2 if axis == "z" else (hz0 + hz1) / 2) for hx0, hz0, hx1, hz1 in HALLS if (v in (hz0, hz1) and x0 < hx1 and hx0 < x1 and hx1 - hx0 == 4 if axis == "z" else v in (hx0, hx1) and z0 < hz1 and hz0 < z1 and hz1 - hz0 == 4 and hx1 - hx0 == 6)]
+        run("x", z0, x0 - 1, x1 + 1, h, -1, gap("z", z0))
+        run("x", z1, x0 - 1, x1 + 1, h, 1, gap("z", z1))
+        run("z", x0, z0, z1, h, -1, gap("x", x0))
+        run("z", x1, z0, z1, h, 1, gap("x", x1))
+        n = round((z1 - z0) / 4.5)
+        for j in range(1, n):   # ribs under the ceiling
+            z = lerp(z0, z1, j / n)
+            box(x0, h - 0.35, z - 0.25, x1, h, z + 0.25, "timber" if i == 2 else "stone_pale")
+    for x0, z0, x1, z1 in HALLS:
+        box(x0 - 1, -0.6, z0, x1 + 1, 0, z1, "stone")
+        long = z1 - z0 > x1 - x0
+        if long:
+            box(x0 - 1, 4.2, z0, x1 + 1, 4.8, z1, "stone")
+            for s, x in ((-1, x0), (1, x1)):
+                box(x, 0, z0 + 1, x + s, 4.4, z1 - 1, "stone")
+        else:
+            box(x0, 4.2, z0 - 1, x1, 4.8, z1 + 1, "stone")
+            for s, z in ((-1, z0), (1, z1)):
+                box(x0 + 1, 0, z, x1 - 1, 4.4, z + s, "stone")
+        # a pale path that leads the eye onward
+    for x0, z0, x1, z1 in ((-1.1, 0.5, 1.1, 24.6), (-1.1, 33.4, 1.1, 51.5), (-20, 27.9, -4.4, 30.1), (4.4, 27.9, 20, 30.1)):
+        box(x0, -0.1, z0, x1, 0.035, z1, "stone_pale")
+
+    def column(x, z, h, r=0.55, broken=0.0):
+        top = h - 0.35 if not broken else broken
+        k.lathe((x, -z, 0), [(0, r * 1.6), (0.35, r * 1.6), (0.5, r * 1.12), (top * 0.5, r * 1.02), (top, r * 0.92)], "stone_pale", 12)
+        if not broken:
+            k.lathe((x, -z, h - 0.95), [(0, r * 0.95), (0.35, r * 1.5), (0.6, r * 1.5)], "stone", 12)
+            k.lathe((x, -z, h - 1.05), [(0, r * 1.02), (0.12, r * 1.02)], "trim_gold", 12)
+
+    def crystal(x, z, size, n=5, y=0.0):
+        for i in range(n):
+            a = TAU * i / n + rng.uniform(-0.3, 0.3)
+            lean = 0 if i == 0 else rng.uniform(0.25, 0.6)
+            tall = size * (1 if i == 0 else rng.uniform(0.45, 0.75))
+            r, d = tall * 0.17, Vector((math.cos(a) * lean, math.sin(a) * lean, 1)).normalized()
+            base = Vector((x, -z, y - 0.08)) + Vector((math.cos(a), math.sin(a), 0)) * (0 if i == 0 else size * 0.16)
+            side = d.cross(Vector((0.3, 1, 0.1))).normalized()
+            up = d.cross(side)
+            rings = [[base + d * tall * t + (side * math.cos(TAU * j / 6) + up * math.sin(TAU * j / 6)) * r * w for j in range(6)] for t, w in ((0, 0.8), (0.7, 1.0), (1.0, 0.02))]
+            v = [p for q in rings for p in q]
+            f = [(6 * q + j, 6 * q + (j + 1) % 6, 6 * q + 6 + (j + 1) % 6, 6 * q + 6 + j) for q in range(2) for j in range(6)]
+            glow.put(v, f, "gem")
+
+    def rubble(x, z, n, r):
+        for _ in range(n):
+            a, d, s = rng.uniform(0, TAU), rng.uniform(0, r), rng.uniform(0.18, 0.62)
+            k.block((x + math.cos(a) * d, -z + math.sin(a) * d, s * 0.28), (s * 1.3, s, s * 0.8), rng.choice(["stone", "stone_pale"]), 0.85, (rng.uniform(-12, 12), rng.uniform(-12, 12), rng.uniform(0, 90)))
+
+    def lampstand(x, z):   # a bowl of light on a post. Dungeon.cs puts a light over each one
+        k.lathe((x, -z, 0), [(0, 0.34), (0.10, 0.34), (0.18, 0.10), (1.30, 0.08), (1.42, 0.30), (1.62, 0.40), (1.66, 0.34)], "iron", 10)
+        k.lathe((x, -z, 1.56), [(0, 0.30), (0.14, 0.26), (0.34, 0.13), (0.52, 0.02)], "lamp", 8)
+
+    # the entrance: the door back up, between two lamps
+    with k.at(0, -0.02, 0, 0):
+        k.block((0, 0.1, 1.9), (3.1, 0.5, 3.9), "iron")
+        k.block((0, 0.0, 4.15), (4.6, 0.9, 0.7), "stone_pale")
+        for s in (-1, 1):
+            k.block((s * 1.9, 0.0, 2.0), (0.7, 0.9, 4.1), "stone_pale", 0.94)
+        with k.at(y=-0.16, z=2.4):
+            k.sun(1.0, 0.12)
+    for x, z in ((-5.2, 4), (5.2, 4), (-5.2, 10.4), (5.2, 10.4)):
+        column(x, z, 5.6, broken=2.1 if (x, z) == (5.2, 10.4) else 0)
+    rubble(5.6, 11.4, 9, 1.6)
+    crystal(-7.1, 12.9, 1.3)
+    # the hall of the old guard: a sun set in the floor, columns, fallen stones
+    k.lathe((0, -29, -0.05), [(0, 4.1), (0.10, 4.1), (0.12, 3.9)], "stone_pale", 32)
+    with k.at(0, -29, 0.055):
+        old = k.frame
+        k.frame = old @ Matrix.Rotation(math.radians(-90), 4, "X")
+        k.sun(3.5, 0.03, rays=16)
+        k.frame = old
+    for x, z in ((-6.6, 23.6), (6.6, 23.6), (-6.6, 34.4), (6.6, 34.4)):
+        column(x, z, 6.4, 0.6, 1.5 if (x, z) == (-6.6, 34.4) else 0)
+    rubble(-7.6, 35.6, 10, 1.7)
+    for x, z in ((8.6, 21.5), (-8.8, 21.2)):
+        crystal(x, z, 1.1, 4)
+    # the den: straw, bones of furniture and a collapsed corner
+    for x, z, r in ((-28.6, 23.6, 1.9), (-27.6, 34.4, 2.2), (-20.6, 35.2, 1.5)):
+        k.lathe((x, -z, -0.05), [(0, r), (0.16, r * 0.98), (0.30, r * 0.72), (0.22, r * 0.45)], "hay", 14, 0.06, 7)
+    rubble(-30, 29.4, 16, 2.0)
+    column(-20, 23, 5.0, 0.5, 1.2)
+    crystal(-30.8, 36.8, 1.7, 6)
+    # the treasury
+    k.block((26.6, -29, 0.12), (5.2, 8.6, 0.24), "stone_pale")
+    for z in (23.6, 34.4):
+        for x in (18.5, 22.5):
+            k.lathe((x, -z, 0), [(0, 0.22), (0.12, 0.36), (0.42, 0.44), (0.72, 0.26), (0.80, 0.18), (0.92, 0.25)], "cloth_teal" if (x + z) % 2 < 1 else "roof", 12)
+    for x, z, r in ((28.6, 24.0, 0.9), (28.8, 34.2, 1.1), (24.2, 34.6, 0.6)):
+        k.lathe((x, -z, 0), [(0, r), (0.12, r * 0.86), (0.30, r * 0.5), (0.42, r * 0.12)], "trim_gold", 14, 0.05, 9)
+    with k.at(30, -29, 3.0, -90):
+        k.sun(1.3, 0.14)
+    crystal(28.9, 22.9, 1.2, 4)
+    # the heart: eight columns around the core's stand
+    for i in range(8):
+        a = TAU * (i + 0.5) / 8
+        column(9.4 * math.cos(a), 56 + 9.4 * math.sin(a), 9.0, 0.62)
+    k.lathe((0, -56, -0.05), [(0, 3.7), (0.20, 3.7), (0.21, 3.0), (0.42, 3.0), (0.43, 2.3), (0.64, 2.3)], "stone_pale", 28)
+    k.lathe((0, -56, 0.55), [(0, 1.0), (0.12, 1.0), (0.3, 0.7), (0.5, 0.95), (0.62, 0.95)], "trim_gold", 16)
+    with k.at(0, -67.9, 5.4):
+        k.sun(2.6, 0.2, rays=16)
+    for x, z, s in ((-10.6, 45.6, 2.0), (10.7, 45.4, 1.6), (-10.4, 66.4, 2.6), (10.5, 66.5, 2.2), (-11.2, 56, 1.4), (11.2, 56, 1.5)):
+        crystal(x, z, s, 6)
+    for x, z in LAMPS:
+        lampstand(x, z)
+    k.done(0.045)
+    glow.build()
+
+
+@scene("core")
+def _(rng):   # the dungeon's living core: a great cut crystal inside a turning ring of rays
+    k = Kit("ring")
+    n = 16
+    for i in range(n):
+        a0, a1 = TAU * (i + 0.1) / n, TAU * (i + 0.9) / n
+        p = lambda a, r, z: (r * math.cos(a), r * math.sin(a), z)
+        v = [p(a, r, z) for a in (a0, a1) for r, z in ((1.12, -0.05), (1.24, -0.05), (1.24, 0.05), (1.12, 0.05))]
+        k.put(v, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "trim_gold")
+        a, far = TAU * i / n, 1.75 if i % 2 == 0 else 1.5
+        d, s = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+        q = [d * 1.28 - s * 0.10, d * 1.28 + s * 0.10, d * far]
+        k.put([w + Vector((0, 0, z)) for z in (-0.04, 0.04) for w in q], [(2, 1, 0), (3, 4, 5), (1, 4, 3, 0), (2, 5, 4, 1), (0, 3, 5, 2)], "trim_gold")
+    k.done(0.012)
+    g = Kit("heart")
+    g.m["gem"] = material("aether_core", "FFD25A")
+    rows = [(-1.15, 0.02), (-0.55, 0.46), (0.05, 0.66), (0.60, 0.50), (1.30, 0.02)]
+    v = [Vector((r * math.cos(TAU * (j + 0.5 * (i % 2)) / 7), r * math.sin(TAU * (j + 0.5 * (i % 2)) / 7), z)) for i, (z, r) in enumerate(rows) for j in range(7)]
+    f = []
+    for i in range(len(rows) - 1):
+        for j in range(7):
+            a, b, c, d = i * 7 + j, i * 7 + (j + 1) % 7, i * 7 + 7 + j, i * 7 + 7 + (j + 1) % 7
+            f += [(a, b, c), (b, d, c)] if i % 2 == 0 else [(a, b, d), (a, d, c)]
+    g.put(v, f, "gem")
+    g.build()

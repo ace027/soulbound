@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Soulbound.Rules;
 
@@ -79,6 +80,14 @@ public sealed class CreatureDef
     public string? Teaches { get; set; }
     public bool Terror { get; set; }
     public bool Humanoid { get; set; }
+    /// <summary>Only the played game has this creature so far. The simulator never meets it, so its results don't change.</summary>
+    [JsonIgnore] public bool GameOnly { get; internal set; }
+    /// <summary>It leaves players alone until one strikes it, unless their race is of a kind it hunts.</summary>
+    public bool Provoked { get; set; }
+    /// <summary>Race categories it hunts on sight.</summary>
+    public string[] Hunts { get; set; } = [];
+
+    public bool AttacksFirst(RaceDef race) => !Provoked || Hunts.Contains(race.Category);
 }
 
 public sealed class RegionDef
@@ -103,6 +112,8 @@ public sealed class ContentSet
     public required Dictionary<string, RaceDef> Races { get; init; }
     public required Dictionary<string, SkillDef> Skills { get; init; }
     public required Dictionary<string, CreatureDef> Creatures { get; init; }
+    /// <summary>The creatures the simulator and the region server use.</summary>
+    public IEnumerable<CreatureDef> SimulatedCreatures => Creatures.Values.Where(c => !c.GameOnly);
     public required Dictionary<string, RegionDef> Regions { get; init; }
     public required Dictionary<string, string> Strings { get; init; }
     public required HashSet<string> Tags { get; init; }
@@ -141,6 +152,8 @@ public sealed class ContentSet
             foreach (var s in sf.Skills)
                 if ((s.System == "none" ? "general" : s.System) != sf.System) throw new InvalidDataException($"{Path.GetFileName(file)}: skill '{s.Id}' has system '{s.System}'");
         var creatures = Read<CreaturesFile>("creatures.json", f => f.SchemaVersion);
+        var gameOnly = Read<CreaturesFile>("creatures.game.json", f => f.SchemaVersion);
+        foreach (var creature in gameOnly.Creatures) creature.GameOnly = true;
         var regions = Read<RegionsFile>("regions.json", f => f.SchemaVersion);
         var strings = Read<StringsFile>("strings.en.json", f => f.SchemaVersion);
         var tags = Read<TagsFile>("tags.json", f => f.SchemaVersion);
@@ -149,7 +162,7 @@ public sealed class ContentSet
             Config = config,
             Races = races.Races.ToDictionary(r => r.Id),
             Skills = skillFiles.SelectMany(f => f.Item2.Skills).ToDictionary(s => s.Id),
-            Creatures = creatures.Creatures.ToDictionary(c => c.Id),
+            Creatures = creatures.Creatures.Concat(gameOnly.Creatures).ToDictionary(c => c.Id),
             Regions = regions.Regions.ToDictionary(r => r.Id),
             Strings = strings.Strings,
             Tags = tags.Families.Values.SelectMany(x => x).ToHashSet(),
@@ -225,7 +238,7 @@ public static class ContentValidator
     private static void CheckSkills(ContentSet c, List<string> errs, List<string> warns)
     {
         var budgets = c.Config.Spec.PowerBudgets;
-        var producible = c.Creatures.Values.SelectMany(x => x.Tags).Concat(BaselineEventTags).ToHashSet();
+        var producible = c.SimulatedCreatures.SelectMany(x => x.Tags).Concat(BaselineEventTags).ToHashSet();
         foreach (var s in c.Skills.Values)
         {
             // 1 Schema
@@ -345,7 +358,7 @@ public static class ContentValidator
                 if (!c.Regions.TryGetValue(n, out var other)) errs.Add($"region {rg.Id}: unknown neighbor '{n}'");
                 else if (!other.Neighbors.Contains(rg.Id)) errs.Add($"region {rg.Id}: neighbor '{n}' does not link back");
             }
-            if (!c.Creatures.Values.Any(x => x.Regions.Contains(rg.Id))) errs.Add($"region {rg.Id}: no creature lives here");
+            if (!c.SimulatedCreatures.Any(x => x.Regions.Contains(rg.Id))) errs.Add($"region {rg.Id}: no creature lives here");
         }
     }
 

@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "creatures": [
+    {
+      "id": "bandit",
+      "number": 24,
+      "family": "people",
+      "tier": "lesser",
+      "behavior": "swarm",
+      "power": "will",
+      "tags": [
+        "humanoid",
+        "trickery"
+      ],
+      "regions": [
+        "sunfields"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": true
+    },
+    {
+      "id": "knight",
+      "number": 25,
+      "family": "people",
+      "tier": "elite",
+      "behavior": "bruiser",
+      "power": "will",
+      "tags": [
+        "humanoid",
+        "defense"
+      ],
+      "regions": [
+        "sunfields"
+      ],
+      "teaches": "parry",
+      "terror": false,
+      "humanoid": true
+    },
+    {
+      "id": "battlemage",
+      "number": 26,
+      "family": "people",
+      "tier": "elite",
+      "behavior": "caster",
+      "power": "magic",
+      "tags": [
+        "humanoid",
+        "magic"
+      ],
+      "regions": [
+        "sunfields"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": true,
+      "provoked": true
+    },
+    {
+      "id": "slayer",
+      "number": 27,
+      "family": "people",
+      "tier": "champion",
+      "behavior": "ambusher",
+      "power": "will",
+      "tags": [
+        "humanoid",
+        "stealth"
+      ],
+      "regions": [
+        "sunfields"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": true,
+      "provoked": true,
+      "hunts": [
+        "monster",
+        "undead",
+        "dragonkin"
+      ]
+    },
+    {
+      "id": "mimic",
+      "number": 28,
+      "family": "monster",
+      "tier": "common",
+      "behavior": "ambusher",
+      "power": "will",
+      "tags": [
+        "trickery"
+      ],
+      "regions": [
+        "sunfields"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": false
+    }
+  ]
+}

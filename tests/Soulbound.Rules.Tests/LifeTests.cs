@@ -327,7 +327,7 @@ public class LifeTests
     public void AnewSoulsFirstLifeIsHumanoid()
     {
         var rng = new Random(1);
-        for (var i = 0; i < 50; i++) Assert.Equal("human", SoulEngine.DrawRace(Content, new SoulRecord(), rng).Id);
+        for (var i = 0; i < 50; i++) Assert.Equal("humanoid", SoulEngine.DrawRace(Content, new SoulRecord(), rng).Category);
     }
 
     [Fact]
@@ -335,9 +335,9 @@ public class LifeTests
     {
         var rng = new Random(7); var soul = new SoulRecord { Lives = 3 };
         var counts = Enumerable.Range(0, 40000).Select(_ => SoulEngine.DrawRace(Content, soul, rng).Id).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count() / 40000.0);
-        // Common 50 split across Human and Slime, Uncommon 30 to Mycelium, renormalised over the classes present: 25 / 25 / 30
-        Assert.InRange(counts["human"], 25.0 / 80 - 0.012, 25.0 / 80 + 0.012);
-        Assert.InRange(counts["slime"], 25.0 / 80 - 0.012, 25.0 / 80 + 0.012);
+        // Common 50 split across the six Common races, Uncommon 30 to Mycelium, renormalised over the classes present
+        var common = Content.Races.Values.Where(r => r.Rarity == "common").ToList(); Assert.Equal(6, common.Count);
+        Assert.All(common, r => Assert.InRange(counts[r.Id], 50.0 / 6 / 80 - 0.012, 50.0 / 6 / 80 + 0.012));
         Assert.InRange(counts["mycelium"], 30.0 / 80 - 0.012, 30.0 / 80 + 0.012);
     }
 

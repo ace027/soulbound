@@ -10,9 +10,9 @@ public class DataTests
     [Fact]
     public void TheStarterDatasetHasTheRequestedShape()
     {
-        Assert.Equal(["human", "mycelium", "slime"], Content.Races.Keys.OrderBy(k => k));
+        Assert.Equal(["beastfolk", "dwarf", "elf", "goblin", "human", "mycelium", "slime"], Content.Races.Keys.OrderBy(k => k));
         Assert.InRange(Content.Skills.Count, 18, 24);                                  // "about 20 skills"
-        Assert.Equal(5, Content.Creatures.Values.Select(c => c.Family).Distinct().Count());
+        Assert.Equal(5, Content.SimulatedCreatures.Select(c => c.Family).Distinct().Count());
         Assert.Equal(40, Content.Regions.Count);                                       // Simulation tab: grow the starter map toward 40 regions
     }
 
@@ -79,11 +79,15 @@ public class DataTests
     }
 
     [Fact]
-    public void AllThreeTreesComeFromTheRacesTab()
+    public void EveryTreeComesFromTheRacesTab()
     {
         Assert.Equal(24, Content.Races["human"].Forms.Count);
         Assert.Equal(22, Content.Races["slime"].Forms.Count);
         Assert.Equal(24, Content.Races["mycelium"].Forms.Count);
+        Assert.Equal(22, Content.Races["elf"].Forms.Count);
+        Assert.Equal(18, Content.Races["dwarf"].Forms.Count);
+        Assert.Equal(18, Content.Races["beastfolk"].Forms.Count);
+        Assert.Equal(20, Content.Races["goblin"].Forms.Count);
         Assert.All(Content.Races.Values.SelectMany(r => r.Forms), f => Assert.NotEqual("assumed", f.Source));
         Assert.Equal([3, 3, 6, 6, 3, 3], Enumerable.Range(2, 6).Select(st => Content.Races["mycelium"].Forms.Count(f => f.Stage == st)).ToArray());
     }
@@ -174,6 +178,7 @@ public class DataTests
     [InlineData("birthrights.json", "birthright.schema.json")]
     [InlineData("items.json", "item.schema.json")]
     [InlineData("creatures.json", "creature.schema.json")]
+    [InlineData("creatures.game.json", "creature.schema.json")]
     [InlineData("regions.json", "region.schema.json")]
     [InlineData("strings.en.json", "strings.schema.json")]
     [InlineData("tags.json", "tags.schema.json")]
