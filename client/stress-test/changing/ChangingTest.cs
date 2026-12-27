@@ -27,7 +27,7 @@ public partial class ChangingTest : Node3D
     private readonly record struct Pending(double Due, int Cell, int Tick);
 
     private const int BattleSeed = 20261226, Players = World.Players, Squads = World.Soldiers / Battle.SquadSize, WarmupReplays = 5;
-    private const float Settle = 1.5f, Opening = 14, ArrivesAt = 2, BreakSeconds = 32, LongestDrain = 3;
+    private const float Settle = 1.5f, Opening = 14, ArrivesAt = 2, BreakSeconds = 32, FallSeconds = 5, ArrivalSeconds = 5, LongestDrain = 3;
 
     private readonly List<Shot> _shots = [];
     private readonly List<ChangingSample> _samples = [];
@@ -93,7 +93,7 @@ public partial class ChangingTest : Node3D
         }
         foreach (var scenario in _shots.Where(s => !s.Arrives).Select(s => s.Scenario).Distinct())
         {
-            var list = ChangeList.Make(scenario, scenario == Scenario.BuildAndBreak ? BreakSeconds : Settle + _seconds);
+            var list = ChangeList.Make(scenario, Length(scenario, false));
             _lists[scenario] = (list, list.Fingerprint(), list.Play().Fingerprint());
         }
 
@@ -210,7 +210,7 @@ public partial class ChangingTest : Node3D
         _showing.Clear();
         _groundShown = -1;
         _groundNear.Clear();
-        _length = shot.Warmup ? 5 : shot.Scenario == Scenario.BuildAndBreak ? BreakSeconds : Settle + _seconds;
+        _length = shot.Warmup ? 5 : Length(shot.Scenario, shot.Arrives);
 
         _battle = NewBattle();
         _time = _battle.Time;
@@ -451,12 +451,22 @@ public partial class ChangingTest : Node3D
         s.Problems.AddRange(shown.Problems());
     }
 
+    /// <summary>
+    /// Seconds a shot plays, settling included. The fall and the arrival are over in a moment, so they are measured for as
+    /// long as in the engine's program. A shorter --seconds shortens them too.
+    /// </summary>
+    private float Length(Scenario scenario, bool arrives) =>
+        arrives ? Settle + Math.Min(_seconds, ArrivalSeconds)
+        : scenario == Scenario.BuildAndBreak ? BreakSeconds
+        : Settle + (scenario == Scenario.AllAtOnce ? Math.Min(_seconds, FallSeconds) : _seconds);
+
     private string? WhyInvalid()
     {
         if (DisplayServer.GetName() == "headless") return "nothing was drawn";
         if (RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.Cpu) return "this computer drew it without a graphics card";
         if (GetViewport().GetVisibleRect().Size != new Vector2(1920, 1080)) return "the picture was not 1920 x 1080";
         if (_pictures != null) return "saving pictures slows the run down";
+        if (OS.GetCmdlineUserArgs().Contains("--no-warmup")) return "it was not warmed up, so the first changes also pay for .NET compiling the code";
         if (_runs < 5 || _seconds < 15) return "a short run is only a check that the test works";
         if (_samples.Any(s => s.LostFocus)) return "another window took over during the test, so please run it again";
         return null;
@@ -472,7 +482,7 @@ public partial class ChangingTest : Node3D
             $"Processor: {OS.GetProcessorName()}, {OS.GetProcessorCount()} threads",
             $"Memory: {memory["physical"].AsInt64() / 1073741824.0:F0} GB. System: {OS.GetName()} {OS.GetVersion()}",
             $"Godot {Engine.GetVersionInfo()["string"]}, {(OS.IsDebugBuild() ? "debug" : "release")} build, {GetViewport().GetVisibleRect().Size} picture, 2x MSAA",
-            $"Each shot: {_seconds} s after {Settle} s to settle. Battle seed {BattleSeed}, change seed {ChangeList.Seed}. Focus lost {_focusLosses} time(s).",
+            $"Each shot: {_seconds} s after {Settle} s to settle (All at once {Math.Min(_seconds, FallSeconds)} s, Arrival {Math.Min(_seconds, ArrivalSeconds)} s, Build and break {BreakSeconds - Settle} s). Battle seed {BattleSeed}, change seed {ChangeList.Seed}. Focus lost {_focusLosses} time(s).",
         };
         string text = ChangingResults.Report(_samples, WhyInvalid(), facts);
         GD.Print(text);

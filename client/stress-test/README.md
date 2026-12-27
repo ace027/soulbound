@@ -106,15 +106,15 @@ godot --path . -- --test=changing
 
 First it replays the whole worst-case list five times on throwaway worlds, so .NET has compiled everything, and draws each camera once. Then:
 
-| Scenario | Cameras | Runs |
-|---|---|---|
-| Still, Normal, WorstCase | all three | 5 each, taking turns |
-| AllAtOnce: 20,000 pieces fall together | pulled back | 5 |
-| StatsOnly | all three | 1 |
-| BuildAndBreak: memory before and after | pulled back | 1 |
-| Arrival: a player reaches a town that is already changed | pulled back | 1 |
+| Scenario | Cameras | Runs | Measured seconds |
+|---|---|---|---|
+| Still, Normal, WorstCase | all three | 5 each, taking turns | 15 |
+| AllAtOnce: 20,000 pieces fall together | pulled back | 5 | 5 |
+| StatsOnly | all three | 1 | 15 |
+| BuildAndBreak: memory before and after | pulled back | 1 | 30.5 |
+| Arrival: a player reaches a town that is already changed | pulled back | 1 | 5 |
 
-Every shot starts from an untouched town and the same moment of the battle, settles for 1.5 seconds and is measured for 15. After each shot the program compares what it shows with what the list leads to. It checks pieces, ground, characters and collision, and reads the piece and character tables back from the graphics card. A difference is reported as WRONG WORLD.
+Every shot starts from an untouched town and the same moment of the battle and settles for 1.5 seconds before it is measured. After each shot the program compares what it shows with what the list leads to. It checks pieces, ground, characters and collision, and reads the piece and character tables back from the graphics card. A difference is reported as WRONG WORLD.
 
 A change's time runs from the moment it is due until the frame that shows it is handed over. A change near the player also has to be solid by then.
 
@@ -122,7 +122,7 @@ Results go to `godot-changes-<date>-<time>.csv`, with the same columns as the en
 
 The collision columns hold the time spent on the main thread. Godot's physics thread works beside it, so its own work only shows in the frame times.
 
-Options: `--mode=all|still,normal,worst,stats,atonce,break,arrival`, `--shot=0|1|2` (one camera), `--runs=`, `--seconds=`, `--out=<folder>`, `--pictures=<folder>`, `--at=<second of the picture>`, `--picture=<width>x<height>`, `--no-warmup`, `--quit`.
+Options: `--mode=all|still,normal,worst,stats,atonce,break,arrival`, `--shot=0|1|2` (one camera), `--runs=`, `--seconds=`, `--out=<folder>`, `--pictures=<folder>`, `--at=<second of the picture>`, `--picture=<width>x<height>`, `--no-warmup`, `--quit`. Without the warm-up, or with a shorter run, the result is marked NOT VALID.
 
 ### How Godot is given its best chance
 
