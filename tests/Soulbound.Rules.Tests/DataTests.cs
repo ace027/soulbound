@@ -12,7 +12,7 @@ public class DataTests
     {
         Assert.Equal(["human", "mycelium", "slime"], Content.Races.Keys.OrderBy(k => k));
         Assert.InRange(Content.Skills.Count, 18, 24);                                  // "about 20 skills"
-        Assert.Equal(5, Content.Creatures.Values.Select(c => c.Family).Distinct().Count());
+        Assert.Equal(5, Content.SimulatedCreatures.Select(c => c.Family).Distinct().Count());
         Assert.Equal(40, Content.Regions.Count);                                       // Simulation tab: grow the starter map toward 40 regions
     }
 
@@ -175,6 +175,7 @@ public class DataTests
     [InlineData("titles.json", "title.schema.json")]
     [InlineData("items.json", "item.schema.json")]
     [InlineData("creatures.json", "creature.schema.json")]
+    [InlineData("creatures.game.json", "creature.schema.json")]
     [InlineData("regions.json", "region.schema.json")]
     [InlineData("strings.en.json", "strings.schema.json")]
     [InlineData("tags.json", "tags.schema.json")]

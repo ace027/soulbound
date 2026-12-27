@@ -76,6 +76,7 @@ public sealed partial class LiveCombat
         // Power and Will follow the length of the swing, so a chain deals exactly what the simulator's one attack per interval does.
         var share = swing.Share;
         var damage = Formulas.Damage(Spec.Combat, Assumed.BasicAttackPower * share, LifeEngine.Derive(Life).AttackScalar, Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance();
+        if (IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe);
         foe.Hp -= damage;
@@ -125,8 +126,8 @@ public sealed partial class LiveCombat
     /// <summary>A creature turns on the player. It can't land a blow for a moment, the same moment as in the simulator.</summary>
     public void Engage(Foe foe) { if (foe.Alive && !Fallen) Join(foe); }
 
-    /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing.</summary>
-    public Blow? FoeStrikes(Foe foe, bool reaches)
+    /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing. A guard works against spells and spirits as well, but only melee blows teach Parry or can be answered with it.</summary>
+    public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true)
     {
         if (!foe.Alive || Fallen) return null;
         Join(foe);
@@ -143,13 +144,13 @@ public sealed partial class LiveCombat
         }
         if (Guarding)
         {
-            _result.Blocks++;
-            var skilled = Life.Skills.ContainsKey("parry");
+            if (melee) _result.Blocks++;
+            var skilled = melee && Life.Skills.ContainsKey("parry");
             if (_guardCanBeTimed && Time - _guardSince <= (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds)
             {
                 if (Time - _guardSince > (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds)) PracticeGift();
                 GainWill(Spec.Will.PerfectParryOrDodge);
-                LifeEngine.Touch(Life, "parry");
+                if (melee) LifeEngine.Touch(Life, "parry");
                 if (skilled) { _result.SkillUses["parry"] = _result.SkillUses.GetValueOrDefault("parry") + 1; foe.NextAttack += Live.StaggerSeconds; }
                 return new Blow(BlowOutcome.Parried, 0, skilled);
             }
@@ -173,6 +174,15 @@ public sealed partial class LiveCombat
         else GiftAfterBlow(foe, stats);
         return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
     }
+
+    /// <summary>Move a spirit's Manifestation toward a target, at the pace the spec gives every spirit.</summary>
+    public void Manifest(Foe foe, double percent, double seconds)
+    {
+        var step = Spec.Spirit.ApproachRatePerSecond * 100 * seconds;
+        foe.Manifestation += Math.Clamp(percent - foe.Manifestation, -step, step);
+    }
+
+    private static bool IsSpirit(Foe foe) => foe.Def.Tags.Contains("spirit");
 
     // ---- time ----------------------------------------------------------------
 

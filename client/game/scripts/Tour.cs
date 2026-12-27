@@ -11,7 +11,7 @@ namespace Soulbound.Game;
 public static class Tour
 {
     /// <summary>Eye and target are x, height above the ground, z.</summary>
-    private sealed record View(string Name, Vector3 Eye, Vector3 At, float Fov, double Hour = 10, Weather Sky = Weather.Clear);
+    private sealed record View(string Name, Vector3 Eye, Vector3 At, float Fov, double Hour = 10, Weather Sky = Weather.Clear, bool Under = false);
 
     private static readonly View[] Views =
     [
@@ -19,17 +19,21 @@ public static class Tour
         new("street", new(18.5f, 1.8f, 213), new(20, 4.2f, 280), 58), new("plaza", new(26, 2.4f, 247), new(15, 4.5f, 288), 62), new("temple", new(20, 1.8f, 268), new(20, 10, 306), 62), new("wheat", new(24, 2.6f, 122), new(80, 1.5f, 118), 52),
         new("mill", new(-92, 3.5f, 226), new(-132, 6, 252), 52), new("farm", new(-88, 3.2f, 84), new(-112, 2, 100), 58), new("ruin", new(-200, 3.4f, 56), new(-224, 2, 64), 55), new("river", new(-34, 3.5f, 150), new(40, 0, 172), 55), new("blooms", new(34, 1.7f, 58), new(62, 1.2f, 68), 52),
         new("sunset", new(62, 26, 158), new(-20, 6, 262), 55, 18.2), new("night", new(18.5f, 1.8f, 213), new(20, 4.2f, 280), 58, 22.5), new("valley_night", new(-7, 5.0f, -14), new(12, 2, 120), 52, 23), new("dawn", new(-7, 5.0f, -14), new(12, -1, 120), 52, 6.3),
-        new("rain", new(26, 2.4f, 247), new(15, 4.5f, 288), 62, 13, Weather.Rain), new("storm", new(-7, 5.0f, -14), new(12, 2, 120), 52, 15, Weather.Storm), new("high", new(20, 210, -120), new(20, 0, 170), 50),
+        new("rain", new(26, 2.4f, 247), new(15, 4.5f, 288), 62, 13, Weather.Rain), new("storm", new(-7, 5.0f, -14), new(12, 2, 120), 52, 15, Weather.Storm), new("door", new(-217, 2.4f, 64.6f), new(-226, 2.4f, 59.8f), 58),
+        new("den_entry", new(0.6f, 2.3f, 1.2f), new(0, 1.7f, 20), 66, Under: true), new("den_hall", new(-8.4f, 3.2f, 21.6f), new(6, 1.2f, 35), 66, Under: true), new("den_boars", new(-17, 2.6f, 27.6f), new(-29, 0.8f, 29.5f), 68, Under: true), new("den_treasury", new(17.2f, 2.4f, 28), new(29, 0.9f, 29), 60, Under: true), new("den_core", new(0, 2.6f, 43), new(0, 3.2f, 60), 62, Under: true), new("den_core_dark", new(-8, 3, 48), new(2, 1.8f, 58), 62, Under: true),
+        new("high", new(20, 210, -120), new(20, 0, 170), 50),
     ];
 
-    public static async void Take(Node3D host, World world, CameraRig camera, CanvasLayer hud, string folder)
+    public static async void Take(Node3D host, World world, CameraRig camera, CanvasLayer hud, Dungeon den, string folder)
     {
         Directory.CreateDirectory(folder); hud.Visible = false;
         var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
         foreach (var v in Views)
         {
             if (only is not null && !only.Contains(v.Name)) continue;
-            Vector3 Up(Vector3 p) => p with { Y = world.Height(p.X, p.Z) + p.Y };
+            den.Visible = v.Under; world.Below = v.Under ? 1 : null; if (v.Name.EndsWith("_dark")) { den.State.Shatter(); for (var i = 0; i < 240; i++) den.Step(1 / 60f, 0, den.Core); world.Below = 0; }
+            if (v.Under) foreach (var d in den.All) d.Visible = true;
+            Vector3 Up(Vector3 p) => v.Under ? den.GlobalPosition + p : p with { Y = world.Height(p.X, p.Z) + p.Y };
             world.Hold = new SkyNow(v.Hour, v.Sky, v.Sky, 1); camera.Look(Up(v.Eye), Up(v.At), v.Fov);
             for (var i = 0; i < 3; i++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await host.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -40,7 +44,7 @@ public static class Tour
     }
 
     /// <summary>"--walk" sends the player along routes that cross every kind of ground, and into things that must stop them. It needs no window and says what went wrong, if anything.</summary>
-    public static async void Walk(Node3D host, World world, Player player, IReadOnlyList<Boar> boars)
+    public static async void Walk(Node3D host, World world, Player player, IReadOnlyList<Creature> creatures, LiveCombat fight)
     {
         for (var i = 0; i < 3; i++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.PhysicsFrame);
         var bad = 0; const float dt = 1 / 60f; Vector2 Here() => new(player.Position.X, player.Position.Z); void Say(bool fine, string what) { if (!fine) bad++; GD.Print($"{(fine ? "ok  " : "FAIL")} {what}"); }
@@ -76,9 +80,17 @@ public static class Tour
         Stop("along the town wall", new(66, 190), new(66, 217), -99); Say(Here().DistanceTo(Land.Town) > Land.TownRadius - 1.5f, $"the wall kept the player outside, at {Here()}");
         Stop("the edge of the region", Land.Middle + new Vector2(0, -385), Land.Middle + new Vector2(0, -410), 9.5f);
         var boar = world.Clear(new Vector3(20, 0, 240), 0.7f); Say(!world.Safe(boar), "creatures are kept out of the town");
-        var b = boars[0]; var home = b.Position; player.Place(home + new Vector3(4, 0, 0), 0); for (var i = 0; i < 90; i++) b.Step(dt);
+        var b = creatures[0]; var home = b.Position; player.Place(home + new Vector3(4, 0, 0), 0); for (var i = 0; i < 90; i++) b.Step(dt);
         var chased = b.Angry; b.Foe.Hp = b.Foe.MaxHp * 0.4; player.Place(new Vector3(1, 0, 6), 0); for (var i = 0; i < 1500; i++) b.Step(dt);
         Say(chased && !b.Angry && b.Foe.Hp >= b.Foe.MaxHp && b.Position.DistanceTo(home) < 12, $"a boar chases, gives up at the shrine, walks home and heals: {b.Position.DistanceTo(home):0.0} m from home, {b.Foe.Hp / b.Foe.MaxHp:P0} health");
+        // Those a new soul can't beat must let it get away, even after a first blow.
+        foreach (var (kind, toward) in new[] { (Kind.Knight, new Vector2(0, 1)), (Kind.Slayer, new Vector2(1, 0)), (Kind.Battlemage, new Vector2(1, -0.9f)) })
+        {
+            fight.Advance(30); fight.Life.Hp = LifeEngine.Derive(fight.Life).MaxHp; var foe = creatures.First(c => c.Kind == kind); var way = new Vector3(toward.X, 0, toward.Y).Normalized();
+            player.Place(foe.Position + way * 3, 0); foe.Provoke(); var hits = 0; foe.Attacked += (_, blow) => hits += blow.Outcome == BlowOutcome.Hit ? 1 : 0; var seconds = 0f;
+            while (seconds < 25 && foe.Angry && !fight.Fallen) { player.Step(dt, new Intent { Move = way, Sprint = true }); foe.Step(dt); fight.Advance(dt); seconds += dt; }
+            Say(!foe.Angry && !fight.Fallen, $"running from a {kind.Id}: it gave up after {seconds:0.0} s, {hits} hits taken, {fight.Life.Hp:0} health left"); foe.Forget();
+        }
         GD.Print(bad == 0 ? "Every walk went as it should." : $"{bad} walks went wrong."); host.GetTree().Quit(bad);
     }
 }

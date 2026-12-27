@@ -9,6 +9,8 @@ public sealed class Foe
     public double MaxHp { get; init; }
     public double Armor { get; init; }
     public double NextAttack { get; set; }
+    /// <summary>How much of a spirit is in the material world, 0 to 100. It decides what share of a physical blow lands. Bodies are always whole. The simulator leaves it at 100.</summary>
+    public double Manifestation { get; set; } = 100;
     public bool Alive => Hp > 0;
 }
 
