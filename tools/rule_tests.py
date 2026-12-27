@@ -33,7 +33,7 @@ VARIANTS = {
     'no-risk-appetite': ('bots never pick a fight or work above their level and never miss a retreat', [no_risk_appetite]),
     'none-of-the-three': ('all three run 8 rules off', [no_top_three, no_peaceful_tier, no_risk_appetite]),
     # life length
-    'no-shrine-ending': ('bots never end a life at a shrine, as before run 11', [pass_after(0)]),
+    'no-shrine-ending': ('bots never end a life at a shrine, as before run 17', [pass_after(0)]),
     'pass-after-5h': ('bots pass into the Drift at a shrine 5 h after their last evolution', [pass_after(5)]),
     'pass-after-10h': ('bots pass into the Drift at a shrine 10 h after their last evolution', [pass_after(10)]),
     'pass-after-20h': ('bots pass into the Drift at a shrine 20 h after their last evolution', [pass_after(20)]),
@@ -42,7 +42,7 @@ VARIANTS = {
     'foes-hit-25-harder': ('every creature deals 25% more damage', [foe_damage(1.25)]),
     # trials for the peaceful pace
     'work-tier-covers-words': ('persuading, sparing and meditating also take the work tier and the harder-region bonus', [trial(workTierCoversWords=True)]),
-    'peaceful-stays': ('Peaceful bots do not go out of their way to change region, as before run 11', [peaceful_moves_on(0)]),
+    'peaceful-stays': ('Peaceful bots do not go out of their way to change region, as before run 17', [peaceful_moves_on(0)]),
     'peaceful-moves-on': ('Peaceful bots spend 1 steered step in 5 moving to another region', [peaceful_moves_on(0.2)]),
 }
 

@@ -41,6 +41,8 @@ public sealed class SpecConfig
     public EnvironmentalDangersConfig EnvironmentalDangers { get; set; } = new();
     public DefeatConditionConfig DefeatCondition { get; set; } = new();
     public Dictionary<string, double> RarityDrawWeights { get; set; } = new();
+    public EconomySpec Economy { get; set; } = new();
+    public PvpSpec Pvp { get; set; } = new();
 }
 
 public sealed class TimeConfig
@@ -206,6 +208,7 @@ public sealed class AssumedConfig
     public BotsAssumed Bots { get; set; } = new();
     public SkillEffectsAssumed SkillEffects { get; set; } = new();
     public WorldAssumed World { get; set; } = new();
+    public SharedWorldAssumed SharedWorld { get; set; } = new();
 }
 
 public sealed class CreatureTierStats { public double Hp { get; set; } public double Power { get; set; } public double Armor { get; set; } public double Xp { get; set; } }

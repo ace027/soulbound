@@ -1,6 +1,6 @@
-# Run 11, step 2: Peaceful bots move on
+# Run 17, step 2: Peaceful bots move on
 
-Each table compares one variant with "peaceful-stays" (Peaceful bots do not go out of their way to change region, as before run 11) on the same 20 seeds (1 to 20). Values are medians across seeds with the 90% range (5th to 95th percentile). An effect is called real only when the 90% range of the seed-by-seed difference does not cross zero. Differences in shares are in percentage points. The configs are the variants in `tools/rule_tests.py`.
+Each table compares one variant with "peaceful-stays" (Peaceful bots do not go out of their way to change region, as before run 17) on the same 20 seeds (1 to 20). Values are medians across seeds with the 90% range (5th to 95th percentile). An effect is called real only when the 90% range of the seed-by-seed difference does not cross zero. Differences in shares are in percentage points. The configs are the variants in `tools/rule_tests.py`.
 
 ## shipped
 

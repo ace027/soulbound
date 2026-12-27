@@ -1,4 +1,4 @@
-# The Soulbound Chronicles — Phase 1 simulator
+# The Soulbound Chronicles — simulator (Phases 1 and 2)
 
 A headless simulator for one life, start to finish: affinity, skill unlocks, mastery, XP and form levels, evolution gates, combat by formula, death, the revival window, Soul Essence, imprints and rebirth. It follows the design spec's Simulation, Numbers and Main (Technology, Data format) tabs.
 
@@ -43,6 +43,21 @@ Formulas are pure functions in `Formulas.cs`. `FormulaTests.cs` checks them agai
 - Novelty context is `action:target:region` (Scout adds day/night and weather), so a long life keeps meeting "new" situations only by going somewhere or doing something new.
 - Skill rules read counters, not text: the validator rejects a rule that names a counter the simulator never emits.
 
+## Phase 2: the shared world
+
+```
+dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 100 --days 90 --out out
+```
+
+Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
+
+- `--off economy,pvp,karma,vow` switches parts off for a paired test.
+- `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open.
+
+Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy` and `spec.pvp`. Everything the spec leaves open is in `assumed.sharedWorld`: karma amounts, how fast prices move within their limits, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
+
+Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoes, leylines, item quality above Standard and regional prices. Leaving out parties and Slayers makes griefing look worse than it would be. About 100 bots are online at once against the spec's 300 to 400, which makes players meet less often.
+
 ## Content
 
 - Races: **Human**, **Slime** and **Mycelium**, each with its full evolution tree from the Races tab (24 + 22 + 24 forms). Where a condition has a close counter the rule uses it (Puffcap: `spares` 20, Mold Mat: `form_kills` 30, Deep Mat: `discoveries` 10, Glowcap: `heals` 30, Deep Root: `regions_visited` 3, Heart of the Network: `regions_visited` 6); the rest are locked (`rule: null`). Those six counter rules are proxies, not exact matches.
@@ -73,7 +88,7 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 - **Mycelium now evolves** once bots steer toward their race's branches. Batch result (20 seeds, 1,000 bots): 62.9% of Mycelium lives reach Stage 2 and 6.4% reach Stage 4 (`reports/batch-run8.md`). Environmental hazards (Numbers tab) fire during any outdoor action, so every personality can die; none strike in Sanctuary regions.
 - **Static Palm** can now be earned (lightning creatures live in the Stormspire region cluster). An earlier single seed-42 run saw it earned by a few percent of lives and Ember Touch, Frost Grip, Shadow Meld and Light Flare almost never after the map grew; neither was re-tested in the batch, so treat both as single-seed observations.
 - Skills per life are judged against a 21-skill catalog, not the spec's 200+.
-- No parties, economy, PvP, factions or settlements (phases 2 to 4). Birthrights, titles and oaths are not modelled.
+- No parties, factions or settlements (phases 3 and 4). Economy and PvP exist only with `--phase 2`. Birthrights, titles and oaths are not modelled.
 - Soul-quest and affinity-memory effects are simple (a banked starting affinity that decays at the normal half-life).
 
 ## Calibration log
@@ -90,11 +105,11 @@ python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-ru
 python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
 ```
 
-Reports: `reports/batch-run11.md` (the current code), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md` and `reports/peaceful-pace-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/batch-run17.md` (the current code), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md` and `reports/peaceful-pace-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
-### Run 11 (shrine ending, Peaceful bots move on; 20 seeds, 1,000 bots; medians with 90% ranges)
+### Run 17 (shrine ending, Peaceful bots move on; 20 seeds, 1,000 bots; medians with 90% ranges)
 
-Two bot changes Dyllan approved; no game rule changed. Each was added on its own (`reports/run11-shrine-ending.md`, `reports/run11-peaceful-moves-on.md`); the result is `reports/batch-run11.md`.
+Two bot changes Dyllan approved; no game rule changed. Each was added on its own (`reports/run17-shrine-ending.md`, `reports/run17-peaceful-moves-on.md`); the result is `reports/batch-run17.md`.
 
 - **Shrine ending.** Bots end a life at a shrine 10 to 20 h after their last evolution (drawn evenly per life, ASSUMED). Median life: 88.9 h to 17.6 h [17.5 to 17.7]. Lives between 6 and 25 h: 14.0% to 67.8%. The spread target passes; the 12 h median still fails. The median follows the assumed wait, so only player data can confirm it.
 - **What it costs.** Skills per life fall from 11 to 7, below the 10 to 20 target. Stage 4 reach falls from 36.3% to 14.9%. Many bots wait at a locked form with nothing to evolve into, which exaggerates this. Imprints fall from 4 to 3, closer to the 1 to 2 target.
@@ -102,12 +117,28 @@ Two bot changes Dyllan approved; no game rule changed. Each was added on its own
 
 ### Rule tests (20 seeds, 1,000 bots; medians with 90% ranges)
 
-`tools/rule_tests.py` switches one rule off, or one trial rule on, and compares it with the current rules on the same seeds. These tests were made before run 11, so "shipped" in the three reports below means the run 10 rules. Trial rules live in `assumed.trials` and are all off.
+`tools/rule_tests.py` switches one rule off, or one trial rule on, and compares it with the current rules on the same seeds. These tests were made before run 17, so "shipped" in the three reports below means the run 10 rules. Trial rules live in `assumed.trials` and are all off.
 
 - **What each run 8 rule does** (`reports/rules-one-at-a-time.md`). Only bot risk appetite clearly moves the all-lives median: without it, it is 226.3 h instead of 88.9 h, because 14.1% of lives die instead of 53.0%. The peaceful tier and the top-three rule show no clear effect on it, or on Peaceful time to Stage 2. The top-three rule was tested with the run 10 branches in place, which already widened the Explorer path; it still raises Fighter reach of Stage 2 (77.2% to 82.0%).
-- **Why lives run long.** Most non-fighters are still alive when the turning closes. Two causes: before run 11 bots never used the World tab's "Passing into the Drift" (ending a life at a shrine), and a hazard takes at most 45% of max HP while bots rest below 50% to 70%, so a hazard alone cannot kill a bot that is not already hurt by a fight.
+- **Why lives run long.** Most non-fighters are still alive when the turning closes. Two causes: before run 17 bots never used the World tab's "Passing into the Drift" (ending a life at a shrine), and a hazard takes at most 45% of max HP while bots rest below 50% to 70%, so a hazard alone cannot kill a bot that is not already hurt by a fight.
 - **Life length trials** (`reports/life-length-trials.md`). Passing at a shrine 10 h after the last evolution: median 12.9 h, 81.7% of lives between 6 and 25 h. After 20 h: 22.8 h and 49.9%. The result mostly follows the waiting time, which is a guess about players, so it shows the target is reachable and does not confirm it. It also cuts Stage 4 reach (36.3% to 12.7% at 10 h); locked forms leave many bots with nothing to evolve into, which exaggerates this. Every hazard lethal: 18.1 h, with 66.7% of Peaceful lives dying. Foes hitting 25% harder: 40.4 h, with Peaceful unchanged.
 - **Peaceful pace** (`reports/peaceful-pace-trials.md`, every bot Peaceful). The slow half is the Noble branch: 10.0 h against 2.7 h for Enlightened. Spending one steered step in five on moving to another region brings Noble to 3.0 h and Peaceful overall from 5.4 h to 2.8 h, with no rule changed. Extending the work tier to persuading, sparing and meditating has no clear effect overall.
+
+### Run 16 (Phase 2 with every approved rule; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+Full tables: `reports/world-run16.md`. Each rule was also tested on its own against the same seeds.
+
+- **Griefing is still over target.** Griefers cause 29.8% [25.4 to 34.2] of deaths; the Simulation tab asks for under 15%. Making them stalk a quarter as often had no clear effect (`world-compare-stalk.md`), so most attacks come from chance meetings. How often players meet is assumed, and parties and NPC Slayers, which would help victims, are not simulated.
+- **Quarter damage between players** (`world-compare-quarter-damage.md`): an even fight goes from 3 to 9 seconds, just under the 10 to 15 target. Griefer deaths fall from 43.7% to 31.7%. Lives get longer: the median life goes from 13.7 h to 21.8 h.
+- **Much weaker means 10 or more life levels** (`world-compare-much-weaker.md`): Griefers earn less coin; no clear effect on how many they kill.
+- **Mercy never cancels cruelty** (`world-compare-karma.md`): Griefers reborn as a Monster go from 25.1% to 28.0%; everyone else, no clear effect.
+- **Prices stay between half and double** (`world-compare-price-limits.md`): the price level ends at 0.66 of the start instead of 0.05. Weapons sit near the 50 coin floor because bots make more than they need.
+- **Coin piles up.** Repairs, tax and NPC purchases remove about 1% of the coin made. The spec's big sinks, settlements and armies, come in Phase 3.
+- **The vow works for Peaceful players** (`world-compare-vow.md`): deaths by players fall from 0.39 to 0.19 per 100 h. For Crafters and Casuals, where a quarter take it, the group as a whole shows no clear effect.
+- **A stronger karma push, up to 4 times instead of 2** (`world-compare-karma-tilt.md`): fewer Slime rebirths for everyone (Griefers 24.8% to 19.8%, others 18.4% to 10.1%), because nearly every soul earns mercy just by playing. Tested, not adopted.
+- **The stronger push for cruelty only** (`world-compare-cruelty-tilt.md`): Griefers reborn as a Slime go from 24.8% to 32.3%; everyone else, no clear effect. Tested, not adopted: karma stays at up to double for both sides.
+- **PvP shortens lives toward the 12 h target** (`world-compare-pvp.md`): the median life is 40.3 h without PvP and 22.7 h with it.
+- **Protection in every life, not only the first** (`world-compare-fledgling.md`): victims below level 10 fall from 10.4% to 0.8% of Griefer kills, with no clear effect on Griefers' share of all deaths.
 
 ### Run 10 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
 

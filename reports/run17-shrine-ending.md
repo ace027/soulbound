@@ -1,10 +1,10 @@
-# Run 11, step 1: bots end lives at a shrine
+# Run 17, step 1: bots end lives at a shrine
 
-Each table compares one variant with "no-shrine-ending" (bots never end a life at a shrine, as before run 11) on the same 20 seeds (1 to 20). Values are medians across seeds with the 90% range (5th to 95th percentile). An effect is called real only when the 90% range of the seed-by-seed difference does not cross zero. Differences in shares are in percentage points. The configs are the variants in `tools/rule_tests.py`.
+Each table compares one variant with "no-shrine-ending" (bots never end a life at a shrine, as before run 17) on the same 20 seeds (1 to 20). Values are medians across seeds with the 90% range (5th to 95th percentile). An effect is called real only when the 90% range of the seed-by-seed difference does not cross zero. Differences in shares are in percentage points. The configs are the variants in `tools/rule_tests.py`.
 
 ## peaceful-stays
 
-Change: Peaceful bots do not go out of their way to change region, as before run 11.
+Change: Peaceful bots do not go out of their way to change region, as before run 17.
 
 | Metric | no-shrine-ending | peaceful-stays | Difference | Lives (no-shrine-ending / peaceful-stays) | Verdict |
 |---|---|---|---|---|---|

@@ -1,4 +1,4 @@
-# Batch report: run 11
+# Batch report: run 17
 
 20 seeds (1 to 20), each with the full bot count. Every metric is the median across seeds, with the 90% range (5th to 95th percentile) in brackets. Each statistic is computed from some number of lives (last column); a row computed from fewer than 100 lives across the batch is marked "too few lives" and not read.
 

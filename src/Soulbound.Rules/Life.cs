@@ -48,6 +48,10 @@ public sealed class LifeState
     public int RaceSkills { get; set; } = 1;   // the locked skill is granted at birth
     public List<StageReach> StageLog { get; } = [];
     public string CurrentRegion { get; set; } = "";
+    public bool VowKeeper { get; set; }
+    public bool Oathbreaker { get; set; }
+    public bool AttackedAPlayer { get; set; }
+    public int PlayerKills { get; set; }
 
     /// <summary>All XP this life has earned, whatever it was spent on (a diagnostic; levels spend it).</summary>
     public double XpEarned { get; set; }
