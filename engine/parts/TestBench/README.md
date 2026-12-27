@@ -21,6 +21,19 @@ The `results` folder beside the program then holds:
 
 The rounds are Godot's: a warm-up, then five runs of three shots in both modes, taking turns, then one run each of the four cost checks. The pictures come last, because saving one is slow.
 
+## Run Godot and the engine together
+
+`engine/tools/run-both.cmd` runs the Godot test, takes its pictures, then runs the engine and scores it against that same Godot run. It takes about 25 minutes. It expects this folder:
+
+```
+SoulboundSpeedTest/
+  run-both.cmd
+  Godot/    the Windows export of client/stress-test
+  Engine/   the engine's Windows build
+```
+
+Everything lands in `results`. The script stops if that folder already exists, so old and new numbers never mix.
+
 ## How it decides
 
 1. **Everyone animated:** the average and the slowest 1% are both at 60 FPS or more in every shot.
