@@ -325,6 +325,7 @@
       "damageBetweenPlayers": 0.25,
       "killsForBounty": 3,
       "killsPerBountyTier": 3,
+      "maxKarmaTilt": 1.0,
       "maxGrieferDeathShare": 0.15,
       "mercyRaceCategories": [
         "spirit",
@@ -950,6 +951,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Karma tilt (SPEC): Dyllan approved 2026-12-27 that karma at most doubles the odds of the races it favours, for mercy and cruelty alike. The value was already 1.0 as an assumption, so it moves to spec.pvp.maxKarmaTilt and no result changes.",
       "Karma tilt (ASSUMED): karma.maxRaceTilt is split into maxMercyTilt and maxCrueltyTilt, both still 1.0, so no result changes. Two paired tests tried 3.0, once for both and once for cruelty only.",
       "Run 16 (new-player protection, SPEC): Dyllan approved 2026-12-26 that every life gets the protection again, not only the first. It replaces the assumed fledglingAppliesTo. Still ASSUMED: the 5 in-game days count play time.",
       "Bounty victims (SPEC): Dyllan approved 2026-12-26 that killing a player with a bounty is never cruel and always pays, however much weaker, unless they keep the vow. The simulator already did this, so no result changes.",
@@ -1040,9 +1042,7 @@
         "muchWeakerKill": 5,
         "vowKill": 50,
         "contestedVowMultiplier": 0.5,
-        "softening": 50,
-        "maxMercyTilt": 1.0,
-        "maxCrueltyTilt": 1.0
+        "softening": 50
       },
       "vow": {
         "takeChance": {

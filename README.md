@@ -52,7 +52,7 @@ dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 
 Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
 
 - `--off economy,pvp,karma,vow` switches parts off for a paired test.
-- `--set stalk=0.05,pvp-damage=0.3,cruelty-tilt=3` tries another reading of a rule the spec leaves open.
+- `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open.
 
 Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy` and `spec.pvp`. Everything the spec leaves open is in `assumed.sharedWorld`: karma amounts, how fast prices move within their limits, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
 
@@ -119,7 +119,7 @@ Full tables: `reports/world-run16.md`. Each rule was also tested on its own agai
 - **Coin piles up.** Repairs, tax and NPC purchases remove about 1% of the coin made. The spec's big sinks, settlements and armies, come in Phase 3.
 - **The vow works for Peaceful players** (`world-compare-vow.md`): deaths by players fall from 0.39 to 0.19 per 100 h. For Crafters and Casuals, where a quarter take it, the group as a whole shows no clear effect.
 - **A stronger karma push, up to 4 times instead of 2** (`world-compare-karma-tilt.md`): fewer Slime rebirths for everyone (Griefers 24.8% to 19.8%, others 18.4% to 10.1%), because nearly every soul earns mercy just by playing. Tested, not adopted.
-- **The stronger push for cruelty only** (`world-compare-cruelty-tilt.md`): Griefers reborn as a Slime go from 24.8% to 32.3%; everyone else, no clear effect. Tested, waiting for a decision.
+- **The stronger push for cruelty only** (`world-compare-cruelty-tilt.md`): Griefers reborn as a Slime go from 24.8% to 32.3%; everyone else, no clear effect. Tested, not adopted: karma stays at up to double for both sides.
 - **PvP shortens lives toward the 12 h target** (`world-compare-pvp.md`): the median life is 40.3 h without PvP and 22.7 h with it.
 - **Protection in every life, not only the first** (`world-compare-fledgling.md`): victims below level 10 fall from 10.4% to 0.8% of Griefer kills, with no clear effect on Griefers' share of all deaths.
 

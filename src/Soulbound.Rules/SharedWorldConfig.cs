@@ -35,6 +35,8 @@ public sealed class PvpSpec
     /// <summary>A bounty starts at this many player kills, and rises one tier for every KillsPerBountyTier more.</summary>
     public int KillsForBounty { get; set; }
     public int KillsPerBountyTier { get; set; }
+    /// <summary>The most that karma adds to the odds of the races it favours: 1 doubles them (Factions tab).</summary>
+    public double MaxKarmaTilt { get; set; }
     public double MaxGrieferDeathShare { get; set; }
     public string[] MercyRaceCategories { get; set; } = [];
     public string[] CrueltyRaceCategories { get; set; } = [];
@@ -94,10 +96,6 @@ public sealed class KarmaAssumed
     public double VowKill { get; set; }
     public double ContestedVowMultiplier { get; set; }
     public double Softening { get; set; }
-    /// <summary>The most that mercy adds to the odds of a Spirit or Humanoid race: 1 doubles them, 3 makes them four times.</summary>
-    public double MaxMercyTilt { get; set; }
-    /// <summary>The same for cruelty and Monster and Undead races.</summary>
-    public double MaxCrueltyTilt { get; set; }
 }
 
 public sealed class VowAssumed
