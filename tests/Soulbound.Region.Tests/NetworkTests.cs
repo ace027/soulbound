@@ -9,6 +9,11 @@ using Soulbound.RegionServer;
 
 namespace Soulbound.Region.Tests;
 
+/// <summary>Tests that run in real time. They get the machine to themselves, because busy tests beside them can leave the bots without a thread for seconds.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public class RealTime { public const string Name = "real time"; }
+
+[Collection(RealTime.Name)]
 public class NetworkTests
 {
     private static Message Result(int action) => new(MessageKind.Result, action, 5, 12.5f, 0, 0, null);
@@ -71,10 +76,11 @@ public class NetworkTests
         var play = Task.Run(() => { var bots = BotCrowd.Play(scenario, seed, new IPEndPoint(IPAddress.Loopback, port), 20, 15, 20, out _); return bots; });
         for (var i = 0; net.Joined < scenario.Players && i < 1000; i++) await Task.Delay(20);
         Assert.Equal(scenario.Players, net.Joined);
-        new RegionServer.Server(region, net, new Nothing(), new NoSaving(), times, new Measurements(updates, scenario.Players)).Run(0, updates);
+        new RegionServer.Server(region, net, new NearbyChanges(), new NoSaving(), times, new Measurements(updates, scenario.Players)).Run(0, updates);
         var played = await play;
 
         Assert.All(played, b => Assert.Empty(b.Problems));
+        Assert.All(played, b => Assert.InRange(b.View.Pictures / (double)(b.View.Newest - b.View.First + 1), 0.4, 1));   // each picture they got was checked
         Assert.InRange(played.Sum(b => b.PacketsLost) / (double)played.Sum(b => b.PacketsLost + b.PacketsPassed), 0.17, 0.23);
         Assert.Equal(0, net.BadPackets);
         Assert.True(region.Totals.Actions > 300);

@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using Soulbound.Regions;
 using Soulbound.Regions.Saving;
 using Soulbound.Regions.Ground;
+using Soulbound.Regions.Nearby;
 
 namespace Soulbound.Bots;
 
@@ -50,6 +51,7 @@ public sealed class Bot
         public readonly SocketAddress To = to; public readonly float MiddleX = middleX, MiddleZ = middleZ;
         public readonly HashSet<int> Early = [];
         public uint Key, Sequence; public int MessagesReceived, UpdateSeen = -1; public bool Playing, Finished; public long LastHeard;
+        public NearbyView View = new();
     }
 
     private readonly Socket _socket = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -86,6 +88,10 @@ public sealed class Bot
     public List<(long At, float Ms)> CrossingMs { get; } = [];
     /// <summary>When the first update came, or 0.</summary>
     public long FirstState { get; private set; }
+    /// <summary>What the player sees around them in the region they are in. Empty if the server sends no nearby updates.</summary>
+    public NearbyView View => _here.View;
+    /// <summary>One for each region. A player who comes back goes on from the picture they had, if it isn't too old.</summary>
+    public IEnumerable<NearbyView> Views => _links.Select(l => l.View);
     public int WorldChanges { get; private set; }
     /// <summary>Set this to keep every world change with its number. Changes can arrive out of order; the numbers put them right.</summary>
     public List<(int Number, PlaceChange Change)>? KeptChanges { get; set; }
@@ -137,7 +143,7 @@ public sealed class Bot
             if (!l.Playing) { w.Put((byte)PacketKind.Hello); w.Put((ushort)_player); }
             else
             {
-                w.Put((byte)PacketKind.Play); w.Put((ushort)_player); w.Put(l.Key); w.Put(++l.Sequence); w.Put(l.MessagesReceived); w.Put(l.UpdateSeen); w.Put(moveX); w.Put(moveZ);
+                w.Put((byte)PacketKind.Play); w.Put((ushort)_player); w.Put(l.Key); w.Put(++l.Sequence); w.Put(l.MessagesReceived); w.Put(l.View.Newest); w.Put(moveX); w.Put(moveZ);
                 var count = l == _here ? Math.Min(_unconfirmed.Count, Packets.MostActions) : 0; w.Put((byte)count);
                 for (var k = 0; k < count; k++) { var a = _unconfirmed[k].Action; w.Put(a.ActionId); w.Put((byte)a.Action); w.Put((byte)(a.ChangesWorld ? 1 : 0)); w.Put(a.X - l.MiddleX); w.Put(a.Z - l.MiddleZ); }
             }
@@ -177,7 +183,8 @@ public sealed class Bot
             if (_unanswered.Remove(m.ActionId, out var asked)) AnswerMs.Add((float)((now - asked) * 1000.0 / Stopwatch.Frequency));
             else Problems.Add($"a second result for action {m.ActionId}, or a result nobody asked for");
         }
-        if (r.Bad) Problems.Add("a packet that ends too early");
+        if (r.Bad) { Problems.Add("a packet that ends too early"); return; }
+        if (kind == PacketKind.State && r.Left > 0 && l.View.Read(update, packet[^r.Left..]) is { } wrong) Problems.Add(wrong);
     }
 
     private void Welcome(Link l, uint key)
@@ -188,7 +195,7 @@ public sealed class Bot
         {
             // Another server has taken over. It numbers everything from the start, and may have undone the newest actions, with a lower count of crossings.
             ShownBeforeRestart = Shown.Copy(); LastUpdateBeforeRestart = l.UpdateSeen; _restarting = true;
-            l.Sequence = 0; l.MessagesReceived = 0; l.Early.Clear(); l.UpdateSeen = -1; _crossings = 0; _optionalThrough = ActionsAsked;
+            l.Sequence = 0; l.MessagesReceived = 0; l.Early.Clear(); l.UpdateSeen = -1; l.View = new(); _crossings = 0; _optionalThrough = ActionsAsked;
             foreach (var id in _unanswered.Keys.Where(id => _unconfirmed.All(a => a.Action.ActionId != id)).ToList()) _unanswered.Remove(id);   // done by the old server, which can't answer any more
         }
         l.Key = key;

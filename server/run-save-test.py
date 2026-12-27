@@ -20,7 +20,7 @@ CRASHES = ["server", "server and database", "server, slow database", "database, 
 
 def start_server(a, db, folder, name, *more, seed, cores="0,1"):
     out = os.path.join(folder, name + ".json")
-    p = subprocess.Popen(["taskset", "-c", cores, "dotnet", base.dll(base.SERVER, "Soulbound.RegionServer"), "--seed", str(seed), "--port", str(a.port), "--saving", "postgres", "--database", db.where, "--log", os.path.join(folder, name + ".bin"), "--out", out, *more],
+    p = subprocess.Popen(["taskset", "-c", cores, "dotnet", base.dll(base.SERVER, "Soulbound.RegionServer"), "--seed", str(seed), "--port", str(a.port), "--nearby", a.nearby, "--saving", "postgres", "--database", db.where, "--log", os.path.join(folder, name + ".bin"), "--out", out, *more],
                          cwd=base.ROOT, env=base.environment(a.gen0size), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     return p, out
 
@@ -188,6 +188,7 @@ def main():
     p.add_argument("--seconds", type=int, help="crash: before the kill, and again after it (20). world: measured (60)")
     p.add_argument("--gen0size", default="400000")
     p.add_argument("--disk-ms", type=float, default=5)
+    p.add_argument("--nearby", default="none", help="changes: players also hear what happens around them")
     p.add_argument("--port", type=int, default=27100)
     p.add_argument("--out", required=True, help="writes this name with .md and .json")
     a = p.parse_args()
@@ -199,7 +200,7 @@ def main():
         runs.append(r)
         print(json.dumps({k: v for k, v in r.items() if k != "processor"}), flush=True)
         json.dump({"arguments": vars(a), "runs": runs}, open(a.out + ".json", "w"), indent=1)
-    open(a.out + ".md", "w").write((crash_report if a.test == "crash" else world_report)(runs, a))
+    open(a.out + ".md", "w").write((crash_report if a.test == "crash" else world_report)(runs, a) + (f"\nPlayers were also told what happens around them (`--nearby {a.nearby}`), and every picture was checked.\n" if a.nearby != "none" else ""))
     return 0 if all(r["correct"] and not r.get("lost") and not r.get("wrong") for r in runs) else 2
 
 

@@ -1,0 +1,51 @@
+{
+ "arguments": {
+  "test": "world",
+  "seeds": "1",
+  "warmup": 15,
+  "seconds": 60,
+  "gen0size": "400000",
+  "disk_ms": 5,
+  "nearby": "changes",
+  "port": 27100,
+  "out": "/tmp/res/near-world"
+ },
+ "runs": [
+  {
+   "seed": 1,
+   "players": 400,
+   "crossings": 2345,
+   "crossingsOver250Ms": 0,
+   "crossingMs": {
+    "median": 46.010833740234375,
+    "p99": 63.51569366455078,
+    "worst": 73.30598449707031
+   },
+   "seenCrossingMs": {
+    "count": 2332,
+    "median": 91.78656,
+    "p99": 141.90498,
+    "worst": 186.11856
+   },
+   "updateMs": {
+    "p99": 3.906906,
+    "worst": 13.521743
+   },
+   "answerP99Ms": 59.13109588623047,
+   "serverCores": 0.4895303440071906,
+   "databaseCores": 0.11231432941266527,
+   "workingSetMb": 808.54296875,
+   "databaseLogKilobytesPerSecond": 273.1942764006481,
+   "kilobytesPerPlayerPerSecond": 6.067477723830936,
+   "gains": 14025,
+   "othersShare": 0.0010798687544129252,
+   "seconds": 60,
+   "wrong": 0,
+   "firstWrong": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  }
+ ]
+}

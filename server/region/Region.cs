@@ -12,6 +12,9 @@ public readonly record struct Arrival(int Player, byte[] Record);
 /// <summary>A player who went over the border. The record already holds their place in the region they go to.</summary>
 public readonly record struct Departure(int Player, int To, byte[] Record);
 
+/// <summary>One hit, by and on whoever. Fell: it took the last of their health.</summary>
+public readonly record struct Hit(int From, int To, double Damage, bool Fell);
+
 /// <summary>What happened in the region so far.</summary>
 public sealed record Totals(long Actions, long PlayerHits, long SquadHits, long CreatureHits, long StatChanges, long WorldChangeActions, long ThingsChanged, long Falls, long Deaths, long Levels, long Skills, long Evolutions)
 {
@@ -45,6 +48,7 @@ public sealed class Region
     private readonly PlayerRecord _records = new();
     private readonly Random _gifts;
     private readonly double[] _owed = new double[Enum.GetValues<GainKind>().Length];
+    private readonly List<Hit> _hits = [];
     private readonly CreatureTierStats _soldier;
     private readonly double _soldierLevelFactor;
     private long _gainNumber, _actionCount, _playerHits, _squadHits, _creatureHits, _statChanges, _worldChangeActions, _thingsChanged, _falls, _deaths, _levels, _skills, _evolutions;
@@ -64,6 +68,8 @@ public sealed class Region
     public IReadOnlyList<Gain> Gains => _gains;
     /// <summary>Who left in the last update.</summary>
     public IReadOnlyList<Departure> Departures => _departures;
+    /// <summary>Every hit of the last update, for telling those who are near.</summary>
+    public IReadOnlyList<Hit> Hits => _hits;
     public Totals Totals => new(_actionCount, _playerHits, _squadHits, _creatureHits, _statChanges, _worldChangeActions, _thingsChanged, _falls, _deaths, _levels, _skills, _evolutions);
 
     /// <param name="empty">Start without players. They come in as arrivals in the first update, when a server takes over from one that stopped.</param>
@@ -125,7 +131,7 @@ public sealed class Region
     /// <summary>Plays one update. Arrivals come in first. Inputs of one player are used in order. Actions happen after everyone has moved. Whoever crossed a border leaves at the end.</summary>
     public void Update(ReadOnlySpan<Input> inputs, IReadOnlyList<Arrival>? arrivals = null)
     {
-        _results.Clear(); _gains.Clear(); _actions.Clear(); _departures.Clear();
+        _results.Clear(); _gains.Clear(); _hits.Clear(); _actions.Clear(); _departures.Clear();
         var t = Stopwatch.GetTimestamp();
         if (arrivals is not null) foreach (var a in arrivals) Arrive(a);
         t = _times.Add(Step.Saving, t);
@@ -365,7 +371,8 @@ public sealed class Region
         _statChanges += 2;   // health, and Will, morale or whom a creature is angry at
         if (from is Player me) { mine = AddWill(me, LifeEngine.Derive(me.Life), spec.Will.Hit); _statChanges++; }
         _log?.Add(new LogEntry { Update = Updates, Kind = EntryKind.Hit, Who = from.Id, Other = to.Id, A = damage, B = gained, C = mine });
-        if (to.Hp <= 0) Fall(to, from as Player);
+        var fell = to.Hp <= 0; _hits.Add(new Hit(from.Id, to.Id, damage, fell));
+        if (fell) Fall(to, from as Player);
         return damage;
     }
 

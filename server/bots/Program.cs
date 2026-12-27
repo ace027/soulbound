@@ -23,11 +23,18 @@ var bots = BotCrowd.Play(scenario, seed, server, delay, jitter, loss, out var la
 
 var end = Stopwatch.GetTimestamp(); var crossings = bots.SelectMany(b => b.CrossingMs.Where(c => c.At - b.FirstState >= Number("warmup", 0) * Stopwatch.Frequency)).Select(c => c.Ms).Order().ToArray(); var restarts = bots.Where(b => b.ShownBeforeRestart is not null).ToList(); var answers = bots.SelectMany(b => b.AnswerMs).Order().ToArray(); var problems = bots.SelectMany(b => b.Problems).ToList();
 var forgotten = bots.Sum(b => b.Forgotten(end)); var unfinished = bots.Count(b => !b.Finished);
+var views = bots.SelectMany(b => b.Views).Where(v => v.Pictures > 0).ToArray();
 var report = new
 {
     delayMs = delay, jitterMs = jitter, lossPercent = loss, actionsAsked = bots.Sum(b => b.ActionsAsked), results = bots.Sum(b => b.Results), gains = bots.Sum(b => b.Gains), worldChanges = bots.Sum(b => b.WorldChanges), forgotten, unfinished,
     problems = problems.Count, firstProblems = problems.Take(5),
     seenAnswerMs = answers.Length == 0 ? null : new { median = answers[answers.Length / 2], p99 = answers[(int)(answers.Length * 0.99)], worst = answers[^1] },
+    // What the players saw around them, over the whole run. A picture is one complete nearby update; a wrong one counts as a problem.
+    view = views.Length == 0 ? null : new
+    {
+        players = views.Length, pictures = views.Sum(v => (long)v.Pictures), fightersInView = views.Sum(v => v.FightersSeen) / (double)views.Sum(v => (long)v.Pictures), hitsPerSecond = views.Average(v => v.HitsSeen * (double)Scenario.UpdatesPerSecond / (v.Newest - v.First + 1)),
+        updatesSeenShare = views.Average(v => v.Pictures / (double)(v.Newest - v.First + 1)), leastUpdatesSeenShare = views.Min(v => v.Pictures / (double)(v.Newest - v.First + 1)), longestStepMs = views.Max(v => v.LongestStep) * 1000 / Scenario.UpdatesPerSecond,
+    },
     packetsLostShare = bots.Sum(b => b.PacketsLost) / (double)Math.Max(1, bots.Sum(b => b.PacketsLost + b.PacketsPassed)),
     latestTurnMs = latest,
     seenCrossingMs = crossings.Length == 0 ? null : new { count = crossings.Length, median = crossings[crossings.Length / 2], p99 = crossings[(int)(crossings.Length * 0.99)], worst = crossings[^1] },

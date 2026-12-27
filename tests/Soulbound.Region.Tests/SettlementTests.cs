@@ -11,6 +11,7 @@ using Scenario = Soulbound.Regions.Scenario;
 
 namespace Soulbound.Region.Tests;
 
+[Collection(RealTime.Name)]
 public class SettlementTests
 {
     private static (Regions.Region Region, Settlements Ground) Played(string crowd, int seed, int updates, bool march = false, ActionLog? log = null)

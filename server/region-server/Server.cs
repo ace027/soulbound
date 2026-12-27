@@ -28,6 +28,7 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
     private readonly HashSet<int> _holding = [];   // players with gains that aren't saved yet
     private long _savedThrough, _between;
     private int _sendings;
+    private long _nearbyTicks;
     private readonly byte[] _packet = new byte[Packets.MostBytes];
 
     /// <param name="recovered">Players an earlier server of this region saved. They come in with the first update.</param>
@@ -117,9 +118,11 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
         foreach (var g in region.Gains) _holding.Add(g.Player);
         TellOfWorldChanges();
         measured.Gained(region.Gains);
+        var tell = Stopwatch.GetTimestamp();
         nearby.Begin(region);
+        _nearbyTicks = Stopwatch.GetTimestamp() - tell;
         SendAll(nearbyToo: true);
-        times.Add(Step.Sending, t);
+        times.Add(Step.Sending, t); times.Take(Step.Sending, _nearbyTicks); times.Take(Step.Nearby, -_nearbyTicks);
     }
 
     /// <summary>
@@ -159,7 +162,12 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
             w.Put(p.X); w.Put(p.Z); w.Put((float)p.Hp); w.Put((float)p.Will);
             var at = w.Length; w.Skip(1);
             more = seat.Outbox.Write(ref w, _sendings, out var count, _firstSent); w.PutAt(at, count);
-            if (!more && moreNearby) w.Skip(nearby.Write(p, part, w.Rest, out moreNearby));
+            if (!more && moreNearby)
+            {
+                var tell = Stopwatch.GetTimestamp();
+                w.Skip(nearby.Write(p, part, w.Rest, out moreNearby));
+                _nearbyTicks += Stopwatch.GetTimestamp() - tell;
+            }
             net.Send(p.Id, _packet.AsSpan(0, w.Length));
             measured.Sent(p.Id, w.Length + Packets.HeaderBytes);
             var now = Stopwatch.GetTimestamp();

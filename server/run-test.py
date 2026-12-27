@@ -212,6 +212,13 @@ def report(sets, a, extra):
         lines += ["", "## Permanent gains to save", "", "Per second in the first and in the last measured minute, median run.", "", "| Crowd | Memory setting | " + " | ".join(m(first)["gainsPerMinute"]) + " |", "|---" * (2 + len(m(first)["gainsPerMinute"])) + "|"]
         for s in kept:
             lines.append(f"| {name(s)} | " + " | ".join(" to ".join(f"{med(s['runs'], lambda x: m(x)['gainsPerMinute'][k][i]) / length:.1f}" for i, length in ((0, min(60, a.seconds)), (-1, (a.seconds - 1) % 60 + 1))) for k in m(first)["gainsPerMinute"]) + " |")
+    if all(r["bots"].get("view") for s in kept for r in s["runs"]):
+        lines += ["", "## What players see around them", "", "A picture is one complete nearby update. The player's side checks every picture against a number the server sends with it, and one that differs makes the run not correct.", "",
+                  "| Crowd | Memory setting | Fighters in view | Hits seen a second | Updates that gave a picture | The same, for the worst-off player | Longest wait for a new picture |", "|---|---|---|---|---|---|---|"]
+        v = lambda r: r["bots"]["view"]
+        for s in kept:
+            r = s["runs"]
+            lines.append(f"| {name(s)} | {med(r, lambda x: v(x)['fightersInView']):.0f} | {med(r, lambda x: v(x)['hitsPerSecond']):.0f} | {med(r, lambda x: v(x)['updatesSeenShare']):.1%} | {min(v(x)['leastUpdatesSeenShare'] for x in r):.1%} | {both(r, lambda x: v(x)['longestStepMs'], '{:.0f} ms')} |")
     lines += world_section(kept, name)
     lines += ["", "## Every attempt", "", "| Crowd | Memory setting | Set | Most processor time others took | Latest turn of a bot | Used |", "|---|---|---|---|---|---|"]
     for s in sets:
