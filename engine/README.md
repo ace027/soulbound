@@ -15,7 +15,7 @@ dotnet test
 dotnet publish src/Soulbound.Engine.App -c Release -r win-x64 --self-contained -o out/windows
 ```
 
-The Windows build can be made on Linux. `--help` lists the options, and Esc quits.
+The Windows build can be made on Linux. `--help` lists the options, and Esc quits. Without options it runs the whole speed test against Godot, about eight minutes: see [the test bench](parts/TestBench/README.md). Add `--shot=0` to just look around.
 
 In the cloud, run `source engine/tools/cloud-env.sh` first, then draw without a window:
 

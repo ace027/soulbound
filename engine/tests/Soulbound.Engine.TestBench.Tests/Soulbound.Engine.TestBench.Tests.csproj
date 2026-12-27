@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <GodotTest>../../../client/stress-test/scripts</GodotTest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <Using Include="Xunit" />
+    <ProjectReference Include="../../parts/TestBench/Soulbound.Engine.TestBench.csproj" />
+    <!-- The Godot test's own code, so the two battles are compared directly and can't drift apart. Its math needs no running Godot. -->
+    <PackageReference Include="GodotSharp" Version="4.8.0" />
+    <Compile Include="$(GodotTest)/Battle.cs;$(GodotTest)/Rig.cs;$(GodotTest)/BodyMesh.cs;$(GodotTest)/Effects.cs;$(GodotTest)/Results.cs" LinkBase="Godot" />
+  </ItemGroup>
+</Project>
