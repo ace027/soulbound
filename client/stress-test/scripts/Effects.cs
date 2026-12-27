@@ -5,7 +5,7 @@ using Godot;
 namespace Soulbound.StressTest;
 
 /// <summary>Pooled spell effects: a bolt with a trail, a ground warning, a burst and a light.</summary>
-public partial class Effects : Node3D
+public partial class Effects : Node3D, IEffects
 {
     // The eight aspect colors the Presentation tab names.
     public static readonly Color[] Aspects =
@@ -14,8 +14,8 @@ public partial class Effects : Node3D
         new(1f, 0.95f, 0.65f), new(0.45f, 0.15f, 0.8f), new(0.3f, 0.85f, 0.25f), new(0.55f, 0.65f, 0.75f),
     };
 
-    private const int PoolSize = 96, LightCount = 24;
-    private const float BoltTime = 0.6f, WarnTime = 0.9f, BurstTime = 1.1f;
+    internal const int PoolSize = 96, LightCount = 24;
+    internal const float BoltTime = 0.6f, WarnTime = 0.9f, BurstTime = 1.1f;
 
     private sealed class Slot
     {

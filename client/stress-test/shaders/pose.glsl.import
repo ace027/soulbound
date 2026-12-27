@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cg54r2mwsdpwp"
+path="res://.godot/imported/pose.glsl-333795e65e2745bf29e55e55ae8bf214.res"
+
+[deps]
+
+source_file="res://shaders/pose.glsl"
+dest_files=["res://.godot/imported/pose.glsl-333795e65e2745bf29e55e55ae8bf214.res"]
+
+[params]
+

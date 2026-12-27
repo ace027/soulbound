@@ -140,7 +140,7 @@ public sealed class Rig
     }
 
     /// <summary>How far the hips drop in the fall, so the body lands on the ground.</summary>
-    private static Vector3 HipOffset(Clip clip, float t)
+    public static Vector3 HipOffset(Clip clip, float t)
     {
         if (clip == Clip.Run) return new Vector3(0, 0.04f * MathF.Abs(MathF.Sin(t * MathF.Tau)), 0);
         if (clip != Clip.Fall) return Vector3.Zero;
@@ -161,7 +161,7 @@ public sealed class Rig
         return s;
     }
 
-    private Vector3 Local(int i) => Parents[i] < 0 ? Joints[i] : Joints[i] - Joints[Parents[i]];
+    public Vector3 Local(int i) => Parents[i] < 0 ? Joints[i] : Joints[i] - Joints[Parents[i]];
 
     /// <summary>One track per bone at 30 keys a second, like an imported clip.</summary>
     public AnimationLibrary BuildClips()

@@ -11,7 +11,7 @@ namespace Soulbound.StressTest;
 /// <summary>Plays the same battle several times and records every frame.</summary>
 public partial class Main : Node3D
 {
-    private sealed record Pass(string Mode, int Run, bool AllFull, bool Effects = true, bool Shadows = true, bool Outlines = true, bool People = true, bool Warmup = false);
+    private sealed record Pass(string Mode, int Run, bool Tuned, bool AllFull, bool Effects = true, bool Shadows = true, bool Outlines = true, bool People = true, bool Warmup = false);
 
     private static readonly string[] Shots = { "In the fight", "Pulled back", "War view" };
     private const int Seed = 20261226;
@@ -27,8 +27,13 @@ public partial class Main : Node3D
     private string _outDir = "";
 
     private Battle _battle = null!;
-    private Crowd _crowd = null!;
-    private Effects _effects = null!;
+    // The version now playing, and both versions. One is null when only the other was asked for.
+    private ICrowd _crowd = null!;
+    private IEffects _effects = null!;
+    private Crowd? _firstCrowd;
+    private Effects? _firstEffects;
+    private TunedCrowd? _tunedCrowd;
+    private TunedEffects? _tunedEffects;
     private Arena _arena = null!;
     private Camera3D _camera = null!;
     private Label _hud = null!;
@@ -53,20 +58,33 @@ public partial class Main : Node3D
 
         // The warm-up shows everything once, so first-use loading isn't measured.
         bool warm = !args.Contains("--no-warmup");
-        if (warm) _passes.Add(new Pass("Warm-up", 0, false, Warmup: true));
-        if (warm && mode is ("all" or "worst")) _passes.Add(new Pass("Warm-up", 0, true, Warmup: true));
-        for (int r = 1; r <= _runs; r++)
+        string version = Arg("--version") ?? "both";
+        var versions = version switch
         {
-            // The two modes take turns, so heat builds up evenly across both.
-            if (mode is "all" or "designed") _passes.Add(new Pass(Results.Designed, r, false));
-            if (mode is "all" or "worst") _passes.Add(new Pass(Results.Worst, r, true));
+            "original" => new[] { false },
+            "tuned" => new[] { true },
+            _ => new[] { false, true },
+        };
+        foreach (bool t in versions)
+        {
+            if (warm) _passes.Add(new Pass("Warm-up", 0, t, false, Warmup: true));
+            if (warm && mode is ("all" or "worst")) _passes.Add(new Pass("Warm-up", 0, t, true, Warmup: true));
         }
+        for (int r = 1; r <= _runs; r++)
+            // Versions and modes take turns, so heat builds up evenly across all of them.
+            foreach (bool t in versions)
+            {
+                if (mode is "all" or "designed") _passes.Add(new Pass(Results.Name(Results.Designed, t), r, t, false));
+                if (mode is "all" or "worst") _passes.Add(new Pass(Results.Name(Results.Worst, t), r, t, true));
+            }
         if (mode is "all" or "costs")
         {
-            _passes.Add(new Pass("As designed, no spells", 1, false, Effects: false));
-            _passes.Add(new Pass("As designed, no shadows", 1, false, Shadows: false));
-            _passes.Add(new Pass("As designed, no outlines", 1, false, Outlines: false));
-            _passes.Add(new Pass("Empty battlefield", 1, false, Effects: false, People: false));
+            // What costs the most, in the newest version asked for.
+            bool t = versions[^1];
+            _passes.Add(new Pass(Results.Name("As designed, no spells", t), 1, t, false, Effects: false));
+            _passes.Add(new Pass(Results.Name("As designed, no shadows", t), 1, t, false, Shadows: false));
+            _passes.Add(new Pass(Results.Name("As designed, no outlines", t), 1, t, false, Outlines: false));
+            _passes.Add(new Pass("Empty battlefield", 1, t, false, Effects: false, People: false));
         }
 
         _battle = new Battle(_players, _squads, Seed);
@@ -74,11 +92,26 @@ public partial class Main : Node3D
         _arena = new Arena();
         AddChild(_arena);
         _arena.Build(detail[0]);
-        _crowd = new Crowd();
-        AddChild(_crowd);
-        _crowd.Build(_battle, detail);
-        _effects = new Effects();
-        AddChild(_effects);
+        if (versions.Contains(false))
+        {
+            AddChild(_firstCrowd = new Crowd());
+            _firstCrowd.Build(_battle, detail);
+            AddChild(_firstEffects = new Effects());
+        }
+        if (versions.Contains(true) && RenderingServer.GetRenderingDevice() is { } device)
+        {
+            AddChild(_tunedCrowd = new TunedCrowd());
+            _tunedCrowd.Build(device, _battle, detail);
+            AddChild(_tunedEffects = new TunedEffects());
+            _tunedEffects.Build(device);
+        }
+        else if (versions.Contains(true))
+        {
+            GD.PushError("The tuned version needs a Vulkan or Direct3D 12 graphics device. Use --version=original without one.");
+            _done = true;
+            GetTree().Quit(1);
+            return;
+        }
         _camera = new Camera3D { Fov = 70, Far = 600 };
         AddChild(_camera);
         var layer = new CanvasLayer();
@@ -122,14 +155,25 @@ public partial class Main : Node3D
         while (_battle.Time < Opening) _battle.Tick();
         _battle.Casts.Clear();
         _time = _battle.Time;
+        _crowd = p.Tuned ? _tunedCrowd! : _firstCrowd!;
+        _effects = p.Tuned ? _tunedEffects! : _firstEffects!;
         _effects.Clear();
-        _effects.Visible = p.Effects;
         _arena.Sun.ShadowEnabled = p.Shadows;
-        foreach (var m in _crowd.Outlined) m.NextPass = p.Outlines ? _crowd.Outline : null;
+        _crowd.ShowOutlines(p.Outlines);
         _crowd.Reset(_battle, p.AllFull);
-        _crowd.Visible = p.People;
-        _crowd.ProcessMode = p.People ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+        // The version that isn't playing is hidden and does no work.
+        Use(_firstCrowd, p.People && !p.Tuned);
+        Use(_tunedCrowd, p.People && p.Tuned);
+        Use(_firstEffects, p.Effects && !p.Tuned);
+        Use(_tunedEffects, p.Effects && p.Tuned);
         BeginShot(0);
+    }
+
+    private static void Use(Node3D? version, bool on)
+    {
+        if (version == null) return;
+        version.Visible = on;
+        version.ProcessMode = on ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
     }
 
     private void BeginShot(int shot)
@@ -160,7 +204,7 @@ public partial class Main : Node3D
         // Everyone is shown one update late, so there are always two updates to blend between.
         float shown = _time - Battle.Step;
         PlaceCamera(blend);
-        if (p.People) _crowd.Advance(shown, blend, step, _camera.Position);
+        if (p.People) _crowd.Advance(shown, blend, step, _camera);
         if (p.Effects)
         {
             foreach (var c in _battle.Casts) _effects.Launch(c, shown);
@@ -179,7 +223,7 @@ public partial class Main : Node3D
         {
             _pictureTaken = true;
             Directory.CreateDirectory(_pictures);
-            GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_pictures, $"{p.Mode}-{p.Run}-{Shots[_shot]}.png".Replace(' ', '-')));
+            GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_pictures, $"{p.Mode}-{p.Run}-{Shots[_shot]}.png".Replace(": ", "-").Replace(' ', '-')));
         }
         if (_shotTime < Settle + (p.Warmup ? 2.5f : _shotSeconds)) return;
         Close(_sample);
@@ -197,9 +241,9 @@ public partial class Main : Node3D
         s.GpuMs.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(view));
         s.DrawCalls += Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
         s.Triangles += Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
-        s.FullBodies += _crowd.Visible ? _crowd.FullBodies : 0;
-        s.StandIns += _crowd.Visible ? _crowd.StandIns : 0;
-        s.Spells += _effects.Visible ? _effects.Active : 0;
+        s.FullBodies += _passes[_pass].People ? _crowd.FullBodies : 0;
+        s.StandIns += _passes[_pass].People ? _crowd.StandIns : 0;
+        s.Spells += _passes[_pass].Effects ? _effects.Active : 0;
     }
 
     private static void Close(Sample? s)
@@ -248,7 +292,8 @@ public partial class Main : Node3D
             $"Memory: {memory["physical"].AsInt64() / 1073741824.0:F0} GB. System: {OS.GetName()} {OS.GetVersion()}",
             $"Godot {Engine.GetVersionInfo()["string"]}, {(OS.IsDebugBuild() ? "debug" : "release")} build, {GetViewport().GetVisibleRect().Size} picture, 2x MSAA",
             $"Crowd: {_players} players and {_squads} squads of {Battle.SquadSize}, {_players + _squads * Battle.SquadSize} characters",
-            $"Models: {_crowd.MeshSummary}",
+            $"Models: {_firstCrowd?.MeshSummary ?? "as in the original version"}",
+            $"Tuned version: {_tunedCrowd?.MeshSummary ?? "not run"}",
             $"Each shot: {_shotSeconds} s after {Settle} s to settle. Seed {Seed}. Focus lost {_focusLosses} time(s).",
         };
         string text = Results.Report(_samples, invalid, facts);
