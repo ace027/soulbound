@@ -65,6 +65,13 @@ public static class Formulas
     /// <summary>Will cost = 6 + power × 0.7.</summary>
     public static double WillCost(WillConfig w, double power) => w.TechniqueCostBase + power * w.TechniqueCostPerPower;
 
+    /// <summary>How much Will the meter holds: 100 at Resolve 100.</summary>
+    public static double MaxWill(WillConfig w, double resolve) => resolve * w.MeterAtResolve100 / 100;
+
+    /// <summary>Will gained from taking damage: 1 for every 5% of max HP, twice that when the hit leaves you below 25% HP.</summary>
+    public static double WillFromDamage(WillConfig w, double damage, double maxHp, double hpFractionAfter) =>
+        damage / maxHp / 0.05 * w.DamagePerFivePercentMaxHp * (hpFractionAfter < w.LowHpThreshold ? w.LowHpMultiplier : 1);
+
     /// <summary>Weaves cost 4–10 motes; this maps power onto that range (assumed formula, spec range).</summary>
     public static double MoteCost(SpecConfig s, AssumedConfig a, double power) =>
         Math.Clamp(Math.Round(a.Combat.MoteCostFormula.Base + power * a.Combat.MoteCostFormula.PerPower), s.Mana.WeaveCostMotes[0], s.Mana.WeaveCostMotes[1]);

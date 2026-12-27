@@ -6,6 +6,7 @@ A headless simulator for one life, start to finish: affinity, skill unlocks, mas
 src/Soulbound.Rules   rules library, no engine dependency (the future game server runs on it too)
 src/Soulbound.Sim     console app: bots, simulated clock, report
 server/stats-test     timing of stat changes alone, the first step of the server load test
+server/               the region server and its bots, the second step (see server/README.md)
 tests/                xUnit: formulas vs the spec's worked examples, engine, data, determinism
 data/                 config.json, races, skills, creatures, regions, tags, strings, schemas/
 reports/              the 20-seed batch reports and one seed-42 debugging run
