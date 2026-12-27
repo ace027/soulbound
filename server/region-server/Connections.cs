@@ -20,6 +20,9 @@ public sealed class Connections : IDisposable
     private volatile bool _closed;
 
     public int Joined => Volatile.Read(ref _joined);
+    /// <summary>Whether this player has said hello.</summary>
+    public bool Knows(int player) => Volatile.Read(ref _addresses[player]) is not null;
+    public uint KeyOf(int player) => _keys[player];
     public long BadPackets { get; private set; }
 
     public Connections(int port, int players)
@@ -53,7 +56,7 @@ public sealed class Connections : IDisposable
             if (_addresses[player] is null)
             {
                 var copy = new SocketAddress(from.Family, from.Size); from.Buffer.Span[..from.Size].CopyTo(copy.Buffer.Span);
-                _addresses[player] = copy; Interlocked.Increment(ref _joined);
+                Volatile.Write(ref _addresses[player], copy); Interlocked.Increment(ref _joined);
             }
             else if (!_addresses[player]!.Equals(from)) return false;   // the place is taken
             Span<byte> hello = stackalloc byte[8]; var w = new PacketWriter(hello); w.Put((byte)PacketKind.Welcome); w.Put(_keys[player]);
@@ -85,10 +88,13 @@ public sealed class Connections : IDisposable
         return _out;
     }
 
-    public void Send(int player, ReadOnlySpan<byte> packet)
+    /// <summary>Returns false for a player who hasn't said hello yet, such as one who crosses the border to a server that has just started again.</summary>
+    public bool Send(int player, ReadOnlySpan<byte> packet)
     {
-        try { _socket.SendTo(packet, SocketFlags.None, _addresses[player]!); }
+        if (Volatile.Read(ref _addresses[player]) is not { } to) return false;
+        try { _socket.SendTo(packet, SocketFlags.None, to); }
         catch (SocketException) { }   // the same as a lost packet
+        return true;
     }
 
     public void Dispose() { _closed = true; _socket.Dispose(); }

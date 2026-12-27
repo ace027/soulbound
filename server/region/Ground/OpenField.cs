@@ -55,6 +55,8 @@ public sealed class OpenField : IGround
     public int Change(int player, float x, float z) => 0;
     public IReadOnlyList<PlaceChange> Changed => [];
     public int PlaceAt(float x, float z) => -1;
+    public int ChangesOf(int place) => 0;
+    public PlaceState StateOf(int place) => throw new NotSupportedException("the open field has no places");
     public object? Report() => null;
     public ulong Fingerprint() => 0;
 }

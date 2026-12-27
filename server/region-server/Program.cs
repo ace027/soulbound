@@ -28,26 +28,27 @@ var logPath = Option("log", Path.Combine(Path.GetTempPath(), $"soulbound-actions
 bool Choice(string name, string no, string yes) => Option(name, no) is var chosen && chosen == yes || (chosen == no ? false : throw new ArgumentException($"--{name} is {no} or {yes}, not {chosen}"));
 bool planned = Choice("gains", "earned", "simulator10"), nearEvolution = Choice("start", "fresh", "near-evolution"), together = Choice("together", "no", "yes");
 var content = SkillCopies.Fill(ContentSet.Load(Machine.DataDir()), int.Parse(Option("skills", "1000")), earnable: !planned);
-if (opts.TryGetValue("show-saved", out var show)) { using var saved = new Database(database!); SavedPlayers.Write(content, saved.Load(null), show); return 0; }
+if (opts.TryGetValue("show-saved", out var show)) { using var saved = new Database(database!); SavedPlayers.Write(content, saved.Load(null), [], show); return 0; }
 
 var crowd = Option("crowd", "normal"); const int QuietEnd = 3 * Scenario.UpdatesPerSecond;
 var scenario = (crowd == WorldMap.Name ? WorldMap.Region(number, (warmup + seconds) * Scenario.UpdatesPerSecond - QuietEnd) : Scenario.Make(crowd, int.Parse(Option("players", "0")), Option("squads", "hold") == "march"))
     with { PlannedGains = planned ? GainRates.Simulator.Times(10) : null, NearEvolution = nearEvolution };
-IGround Ground() => Grounds.Make(Option("ground", "field"), scenario, seed);
 var times = new StepTimes(); var measured = new Measurements(seconds * Scenario.UpdatesPerSecond, scenario.Players);
 using var log = new ActionLog(logPath);
 using var keeper = Keepers.Make(Option("saving", "none"), database, number);
 var recovered = keeper.Recover();
+IGround Ground() => Grounds.Make(Option("ground", "field"), scenario, seed, keeper.RecoveredPlaces);
 var region = new Region(content, scenario, seed, Ground(), log, times, empty: recovered is not null);
 if (recovered is null) keeper.Begin(region);
-else if (opts.TryGetValue("recovered", out var recoveredFile)) SavedPlayers.Write(content, keeper.Recovered, recoveredFile);
+else if (opts.TryGetValue("recovered", out var recoveredFile)) SavedPlayers.Write(content, keeper.Recovered, keeper.RecoveredPlaces, recoveredFile);
 using (var net = new Connections(port, scenario.Players))
 {
     Console.WriteLine($"{scenario.Name}, seed {seed}: waiting for {scenario.Players} players on port {port}");
-    var waited = Stopwatch.StartNew();
-    while (net.Joined < scenario.Players)
+    // A server that starts again goes on as soon as those who stand in its region are back. The others may be anywhere and say hello when they can.
+    var expected = recovered is null ? Enumerable.Range(0, scenario.Players).ToList() : recovered.Select(a => a.Player).ToList(); var waited = Stopwatch.StartNew();
+    while (expected.Count(p => !net.Knows(p)) is var missing and > 0)
     {
-        if (waited.Elapsed.TotalSeconds > 60) { Console.Error.WriteLine($"only {net.Joined} players came"); return 1; }
+        if (waited.Elapsed.TotalSeconds > 60) { Console.Error.WriteLine($"{missing} players never came"); return 1; }
         Thread.Sleep(20);
     }
     if (together) { Console.WriteLine("ready"); Console.ReadLine(); }
@@ -60,6 +61,9 @@ if (together) { Console.WriteLine("played"); Console.ReadLine(); }
 log.Dispose();
 var fingerprint = region.Fingerprint();
 var replayed = LogCheck.Replay(content, scenario, seed, Ground(), log.Read(), region.Updates, empty: recovered is not null).Fingerprint();
+// The places in the database must be the ones that the server ended with, and a server that starts again must be able to read them.
+var savedPlaces = true;
+if (keeper is PostgresKeeper) { using var db = new Database(database!); savedPlaces = Grounds.Make(Option("ground", "field"), scenario, seed, db.LoadPlaces(number)).Fingerprint() == region.Ground.Fingerprint(); }
 var wrong = LogCheck.Recount(new Region(content, scenario, seed, Ground(), empty: recovered is not null), region, log.Read());
 if (!opts.ContainsKey("log")) File.Delete(logPath);
 var report = new
@@ -70,8 +74,9 @@ var report = new
     planned = new { scenario.PlayerHitsPerSecond, scenario.SquadHitsPerSecond, scenario.CreatureHitsPerSecond, scenario.WorldChangesPerSecond },
     squadsMarch = scenario.SquadsMarch, ground = region.Ground.Report(),
     measured = measured.Report(), saving = keeper.Report(),
-    correct = new { fingerprint, replayMatches = fingerprint == replayed, recountDifferences = wrong.Count, firstDifferences = wrong.Take(5) },
+    places = (region.Ground as Settlements)?.Places.Select(p => new { place = p.Number, changes = p.Changes, trail = p.Trail.ToString("x16"), fingerprint = p.World.Fingerprint() }),
+    correct = new { savedPlacesMatch = savedPlaces, fingerprint, replayMatches = fingerprint == replayed, recountDifferences = wrong.Count, firstDifferences = wrong.Take(5) },
 };
 var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 if (opts.TryGetValue("out", out var file)) File.WriteAllText(file, json + "\n"); else Console.WriteLine(json);
-return fingerprint == replayed && wrong.Count == 0 ? 0 : 2;
+return fingerprint == replayed && wrong.Count == 0 && savedPlaces ? 0 : 2;

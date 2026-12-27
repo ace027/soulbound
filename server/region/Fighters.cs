@@ -31,6 +31,10 @@ public sealed class Player : Fighter
     public int Actions { get; set; }
     /// <summary>The number of the last action that counted, so that none counts twice when another server takes over.</summary>
     public int LastAction { get; set; }
+    /// <summary>
+    /// A crash undid some of their last actions, so their next one can have any higher number. It goes with them over a border, because the next server must know it too.
+    /// </summary>
+    public bool MaySkip { get; set; }
     /// <summary>How often this player went from one region to another.</summary>
     public int Crossings { get; set; }
 }

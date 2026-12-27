@@ -9,14 +9,17 @@ public interface IBotMind
     Input? Step(float x, float z, int player, out sbyte moveX, out sbyte moveZ);
 }
 
-/// <summary>Walks to and fro over one border of the <see cref="WorldMap"/>, 5 to 45 m past it each time, and attacks the creatures near it every two seconds.</summary>
+/// <summary>Walks to and fro over one border of the <see cref="WorldMap"/>, 5 to 45 m past it each time, and attacks the creatures near it every two seconds. As many of the attacks change the world as on a normal day.</summary>
 public sealed class WorldMind(int player, int seed) : IBotMind
 {
     private const int UpdatesPerAction = 2 * Scenario.UpdatesPerSecond;
+    private static readonly double WorldChangeShare = ShareOf(Scenario.Make("normal"));
     private readonly WorldMap.Border _border = WorldMap.BorderOf(player);
     private readonly Random _rng = new(unchecked(seed * 1_000_003 + player * 7919));
     private int _step, _actions, _side = 1;
     private float _past, _along;
+
+    private static double ShareOf(Scenario s) => s.WorldChangesPerSecond * (double)UpdatesPerAction / Scenario.UpdatesPerSecond / s.Players;
 
     public Input? Step(float x, float z, int player, out sbyte moveX, out sbyte moveZ)
     {
@@ -31,6 +34,6 @@ public sealed class WorldMind(int player, int seed) : IBotMind
         if (_step++ % UpdatesPerAction != player % UpdatesPerAction) return null;
         var reach = past + Math.Clamp((past < 0 ? -12 : 12) - past, -4, 4);
         var (ax, az) = _border.Down ? (x, _border.Z + reach) : (_border.X + reach, z);
-        return new Input(player, ActionKind.Strike, ++_actions, false, ax, az);
+        return new Input(player, ActionKind.Strike, ++_actions, _rng.NextDouble() < WorldChangeShare, ax, az);
     }
 }

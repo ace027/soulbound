@@ -15,7 +15,8 @@ public sealed class Measurements(int updates, int players)
     private readonly double[] _ms = new double[updates], _late = new double[updates], _pause = new double[updates];
     private readonly double[,] _steps = new double[StepTimes.Count, updates];
     private readonly List<float> _answers = new((int)(updates / 20.0 * players * 6));
-    private readonly List<float> _gainAnswers = new(updates * 4), _crossings = new(updates * 2);
+    private readonly List<float> _gainAnswers = new(updates * 4), _crossings = new(updates * 2), _changeAnswers = new(updates * players / 2);
+    private readonly List<double> _placeKilobytes = [], _placeMs = [];
     private readonly long[] _bytes = new long[players];
     private readonly int[,] _gains = new int[Enum.GetValues<GainKind>().Length, (updates + UpdatesPerMinute - 1) / UpdatesPerMinute];
     private readonly int[] _collections = new int[3];
@@ -48,11 +49,22 @@ public sealed class Measurements(int updates, int players)
     /// <summary>Counts what an update's players gained for good. Call it before <see cref="Update"/>.</summary>
     public void Gained(IReadOnlyList<Gain> gains) { if (_on) foreach (var g in gains) _gains[(int)g.Kind - 1, _n / UpdatesPerMinute]++; }
     public void Sent(int player, int bytes) { if (!_on) return; _bytes[player] += bytes; _packets++; }
-    /// <param name="gain">It shows a permanent gain, which had to be saved first.</param>
-    public void Answered(long took, bool gain) { if (!_on) return; var ms = (float)(took * 1000.0 / Stopwatch.Frequency); _answers.Add(ms); if (gain) _gainAnswers.Add(ms); }
+    /// <summary>A message went out for the first time. Changes to the world are kept apart, because everyone in the place gets each one and they would drown the players' own results.</summary>
+    public void Answered(long took, MessageKind kind)
+    {
+        if (!_on) return;
+        var ms = (float)(took * 1000.0 / Stopwatch.Frequency);
+        if (kind == MessageKind.WorldChange) { _changeAnswers.Add(ms); return; }
+        _answers.Add(ms); if (kind == MessageKind.Gain) _gainAnswers.Add(ms);
+    }
+    /// <summary>Someone came into a place and is sent how it is now.</summary>
+    /// <param name="made">How long it took to make, or 0 if another player had just been sent the same.</param>
+    public void PlaceSent(int bytes, long made) { if (!_on) return; _placeKilobytes.Add(bytes / 1000.0); if (made > 0) _placeMs.Add(made * 1000.0 / Stopwatch.Frequency); }
     /// <summary>A player who came over a border was sent their first update here.</summary>
     /// <param name="took">Since they left the old region, at the end of the update in which they reached the border.</param>
     public void Paused(long ticks) => PausedSeconds += ticks / (double)Stopwatch.Frequency;
+    /// <summary>How many players went on with a higher action number than their next one, because a crash had undone the ones between. In the whole run.</summary>
+    public int Skipped { get; set; }
     /// <summary>How long the world stood still because saving was behind, in the whole run.</summary>
     public double PausedSeconds { get; private set; }
     public void Crossed(long took) { if (_on) _crossings.Add((float)(took * 1000.0 / Stopwatch.Frequency)); }
@@ -72,9 +84,10 @@ public sealed class Measurements(int updates, int players)
         var t = _totals!;
         return new
         {
-            seconds = Seconds, updates, pausedSeconds = PausedSeconds,
+            seconds = Seconds, updates, pausedSeconds = PausedSeconds, skipped = Skipped,
             updateMs = Of(_ms), lateMs = Of(_late), answerMs = Of(_answers.Select(a => (double)a)), answers = _answers.Count, answersOver100Ms = _answers.Count(a => a > 100),
-            gainAnswerMs = Of(_gainAnswers.Select(a => (double)a)), gainAnswers = _gainAnswers.Count, crossingMs = Of(_crossings.Select(a => (double)a)), crossings = _crossings.Count, crossingsOver250Ms = _crossings.Count(c => c > 250),
+            gainAnswerMs = Of(_gainAnswers.Select(a => (double)a)), gainAnswers = _gainAnswers.Count, worldChangeMs = Of(_changeAnswers.Select(a => (double)a)), worldChangesShown = _changeAnswers.Count,
+            placesSent = _placeKilobytes.Count, placeKilobytes = Of(_placeKilobytes), placeMakingMs = Of(_placeMs), crossingMs = Of(_crossings.Select(a => (double)a)), crossings = _crossings.Count, crossingsOver250Ms = _crossings.Count(c => c > 250),
             updatesOver25Ms = _ms.Count(m => m > 25), updatesOver50Ms = _ms.Count(m => m > 50), updatesOver100Ms = _ms.Count(m => m > 100),
             stepMs = Enum.GetValues<Step>().ToDictionary(s => s.ToString(), s => Of(Enumerable.Range(0, updates).Select(u => _steps[(int)s, u]))),
             slowest,

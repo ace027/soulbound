@@ -52,7 +52,7 @@ def show_saved(db, folder):
     """Every player as the database has them now."""
     out = os.path.join(folder, "saved.json")
     subprocess.run(["dotnet", dll(SERVER, "Soulbound.RegionServer"), "--show-saved", out, "--database", db.where], cwd=ROOT, check=True)
-    return {p["id"]: p for p in json.load(open(out))}
+    return {p["id"]: p for p in json.load(open(out))["players"]}
 
 
 def shown_but_not_saved(shown, saved, exact):
@@ -71,6 +71,23 @@ def shown_but_not_saved(shown, saved, exact):
         lost, unseen = set(s["skills"]) - set(p["skills"]), set(p["skills"]) - set(s["skills"])
         if lost or (exact and unseen):
             wrong.append(f"player {player}: skills shown but not saved {sorted(lost)}, saved but not shown {sorted(unseen)}")
+    return wrong
+
+
+def places_that_differ(bots, regions):
+    """Compares each place as the players know it with the place as its server ended, and lists every difference.
+
+    regions: what each server wrote about its places. Players who are in a region must have all of it. Those who left may lack the newest changes.
+    """
+    wrong = []
+    for player, (known, here) in enumerate(zip(bots["places"], bots["regions"])):
+        for k in known:
+            real = regions[k["region"]][k["place"]]
+            name = f"player {player}, region {k['region']}, place {k['place']}"
+            if k["changes"] > real["changes"] or (k["region"] == here and k["changes"] != real["changes"]):
+                wrong.append(f"{name}: has {k['changes']} changes of {real['changes']}")
+            elif k["changes"] == real["changes"] and (k["trail"] != real["trail"] or k["fingerprint"] not in (None, real["fingerprint"])):
+                wrong.append(f"{name}: is not the same as the server's")
     return wrong
 
 
@@ -130,14 +147,17 @@ def run_with(crowd, seed, gen0, a, extra, db, folder, s_out, b_out):
         result["diskMs"] = a.disk_ms
         wrong = shown_but_not_saved(result["bots"]["shown"], show_saved(db, folder), exact=True)
         result["shownButNotSaved"] = {"count": len(wrong), "first": wrong[:5]}
-    for long in ("shown", "shownBeforeRestart", "crossings"):
+    if result["places"]:
+        wrong = places_that_differ(result["bots"], [result["places"]])
+        result["placesThatDiffer"] = {"count": len(wrong), "first": wrong[:5]}
+    for long in ("shown", "shownBeforeRestart", "crossings", "places", "placeBeforeRestart", "regions"):
         del result["bots"][long]
     return result
 
 
 def correct(r):
     c, b = r["correct"], r["bots"]
-    return c["replayMatches"] and c["recountDifferences"] == 0 and b["forgotten"] == 0 and b["problems"] == 0 and b["unfinished"] == 0 and r.get("shownButNotSaved", {"count": 0})["count"] == 0
+    return c["replayMatches"] and c["recountDifferences"] == 0 and b["forgotten"] == 0 and b["problems"] == 0 and b["unfinished"] == 0 and all(r.get(k, {"count": 0})["count"] == 0 for k in ("shownButNotSaved", "placesThatDiffer")) and c["savedPlacesMatch"]
 
 
 def med(runs, of):
@@ -160,6 +180,13 @@ def world_section(kept, name):
         rate = lambda k: med(r, lambda x: x["ground"][k] / x["ground"]["updates"] * 20)
         short = med(r, lambda x: x["ground"]["searchesThatStoppedShort"] / max(1, x["ground"]["searches"]))
         lines.append(f"| {name(s)} | {r[0]['ground']['pieces']:,} | {rate('piecesChanged'):.0f} | {rate('groundChanged'):.1f} | {rate('searches'):.2f} | {short:.0%} | {both(r, lambda x: x['ground']['pointsPerSearch'], '{:,.0f}')} | {both(r, lambda x: x['ground']['mostPointsInAnUpdate'], '{:,.0f}')} | {both(r, lambda x: x['ground']['longestWaitUpdates'] * 50, '{:.0f} ms')} |")
+    lines += ["", "## World changes that players see", "", "Every change is " + ("saved and then " if kept[0]["runs"][0].get("saving") else "") + "sent to everyone in its place. The time starts when the first action of the update reaches the server.", "",
+              "| Crowd | Memory setting | 99% of changes sent within (limit 100 ms) | Slowest | Whole places saved | Time to make one | Size of one |", "|---|---|---|---|---|---|---|"]
+    for s in kept:
+        r = s["runs"]
+        w = lambda x: x["measured"]["worldChangeMs"]
+        saved = lambda k, form: both(r, lambda x: x["saving"][k], form) if r[0].get("saving") else "-"
+        lines.append(f"| {name(s)} | {both(r, lambda x: w(x)['p99'], '{:.0f} ms')} | {both(r, lambda x: w(x)['worst'], '{:.0f} ms')} | {saved('states', '{:.0f}')} | {both(r, lambda x: x['saving']['stateMs']['worst'], '{:.1f} ms') if r[0].get('saving') else '-'} | {saved('stateKilobytes', '{:.0f} kB')} |")
     return lines
 
 
@@ -180,7 +207,7 @@ def report(sets, a, extra):
     for s in kept:
         r = s["runs"]
         lines.append(f"| {name(s)} | {both(r, lambda x: m(x)['updateMs']['p99'], '{:.1f} ms')} | {both(r, lambda x: m(x)['updateMs']['worst'], '{:.1f} ms')} | {both(r, lambda x: m(x)['answerMs']['p99'], '{:.0f} ms')} | {both(r, lambda x: m(x)['kilobytesPerPlayerPerSecond']['mean'], '{:.1f} kB')} | {'yes' if all(map(correct, r)) else 'NO'} |")
-    lines += ["", "Correct means: every stat matches a recount from the action log, a replay of the log ends with the same world, and every action got exactly one result." + (" With saving on, every player also ended with exactly the levels, skills, evolutions and deaths they had been shown." if first.get("saving") else ""), "",
+    lines += ["", "Correct means: every stat matches a recount from the action log, a replay of the log ends with the same world, and every action got exactly one result." + (" With saving on, every player also ended with exactly the levels, skills, evolutions and deaths they had been shown." if first.get("saving") else "") + (" With settlements, every player also ended with the same place as the server" + (", and so did the database." if first.get("saving") else ".") if first.get("ground") else ""), "",
               "## Processor and memory for one region", "", "| Crowd | Memory setting | Typical update | Cores used | Memory in use | New memory a second | Clean-ups (small, medium, full) | Total clean-up pause |", "|---|---|---|---|---|---|---|---|"]
     for s in kept:
         r = s["runs"]

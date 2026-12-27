@@ -72,6 +72,22 @@ public sealed class Ground
                     to[i++] = Sample(key.X * ChunkSamples + x, key.Y * ChunkSamples + y, key.Z * ChunkSamples + z);
     }
 
+    /// <summary>A changed chunk's own samples, X fastest, then Z, then Y. For saving the ground: see <see cref="Load"/>.</summary>
+    public ReadOnlySpan<sbyte> Samples(ChunkKey key) => _chunks[key];
+
+    /// <summary>The sample that untouched ground has at place <paramref name="i"/> of a chunk's samples.</summary>
+    public static sbyte FlatSample(ChunkKey key, int i) => Flat(key.Y * ChunkSamples + i / (ChunkSamples * ChunkSamples));
+
+    /// <summary>Makes untouched ground the same as ground that was saved.</summary>
+    public void Load(IReadOnlyCollection<(ChunkKey Key, sbyte[] Samples)> chunks, ReadOnlySpan<sbyte> look)
+    {
+        if (_chunks.Count > 0) throw new InvalidOperationException("this ground has already changed");
+        foreach (var (key, samples) in chunks) _chunks.Add(key, samples);
+        foreach (var (cx, cz) in chunks.Select(c => (c.Key.X, c.Key.Z)).Distinct())
+            for (int i = 0; i < ChunkSamples * ChunkSamples; i++) FindTop(cx * ChunkSamples + i % ChunkSamples, cz * ChunkSamples + i / ChunkSamples);
+        look.CopyTo(_look);
+    }
+
     /// <summary>Height a character's feet are at, in metres. A tunnel below doesn't count.</summary>
     public float StandHeight(float x, float z)
     {

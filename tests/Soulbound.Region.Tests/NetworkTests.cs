@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using Soulbound.Bots;
 using Soulbound.Regions;
 using Soulbound.Regions.Ground;
@@ -9,7 +10,7 @@ using Soulbound.RegionServer;
 
 namespace Soulbound.Region.Tests;
 
-/// <summary>Tests that run in real time. They get the machine to themselves, because busy tests beside them can leave the bots without a thread for seconds.</summary>
+/// <summary>Tests that run in real time. They get the machine to themselves. Beside busy tests the server once started 7 seconds late, and by then the bots had given up, because they leave after 3 seconds of silence.</summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
 public class RealTime { public const string Name = "real time"; }
 
@@ -64,6 +65,44 @@ public class NetworkTests
     {
         var bytes = new byte[100]; var w = new PacketWriter(bytes); w.Put(3, new Message(MessageKind.Gain, 0, 0, 0, GainKind.Skill, 0, "ember_touch"));
         for (var length = 0; length < w.Length; length++) { var r = new PacketReader(bytes.AsSpan(0, length)); r.GetMessage(out _); Assert.True(r.Bad); }
+    }
+
+    /// <summary>Lets one player come over the border in the first update, and saves nothing.</summary>
+    private sealed class OneArrival(Arrival who) : IKeeper
+    {
+        private bool _came;
+        public long SavedThrough { get; private set; }
+        public IReadOnlyList<Arrival> Arrivals() { if (_came) return []; _came = true; return [who]; }
+        public void Keep(Regions.Region region, IReadOnlyList<Gain> gains) => SavedThrough = region.Updates;
+        public void Dispose() { }
+    }
+
+    /// <summary>The region they come from crashed and undid their actions 6 to 8. They crossed the border before their next one, number 9.</summary>
+    [Fact]
+    public async Task APlayerWhoCrossesABorderRightAfterACrashIsNotStuck()
+    {
+        var before = new Regions.Region(Content.Set, WorldMap.Region(0), 1).Players[0]; before.LastAction = 5; var records = new PlayerRecord();
+        var west = new Regions.Region(Content.Set, WorldMap.Region(0), 1, empty: true);   // the server that started again
+        west.Update([], [new Arrival(0, records.Write(before, 0))]); west.Players[0].X = Scenario.Size / 2; west.Update([]);
+
+        int port; using (var free = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0))) port = ((IPEndPoint)free.Client.LocalEndPoint!).Port;
+        var times = new StepTimes(); const int updates = 2 * Scenario.UpdatesPerSecond; var east = new Regions.Region(Content.Set, WorldMap.Region(1), 1, times: times);
+        using var net = new Connections(port, WorldMap.Players); using var keeper = new OneArrival(new Arrival(0, west.Departures[0].Record));
+        using var player = new UdpClient(); player.Connect(IPAddress.Loopback, port);
+        var bytes = new byte[100]; var hello = new PacketWriter(bytes); hello.Put((byte)PacketKind.Hello); hello.Put((ushort)0); player.Send(bytes, hello.Length);
+        var play = Task.Run(() =>
+        {
+            IPEndPoint? from = null; var room = new byte[100]; var key = MemoryMarshal.Read<uint>(player.Receive(ref from).AsSpan(1));
+            for (var i = 1u; i < 20; i++)
+            {
+                var w = new PacketWriter(room); w.Put((byte)PacketKind.Play); w.Put((ushort)0); w.Put(key); w.Put(i); w.Put(0); w.Put(-1); w.Put((sbyte)0); w.Put((sbyte)0);
+                w.Put((byte)1); w.Put(9); w.Put((byte)ActionKind.Strike); w.Put((byte)0); w.Put(0f); w.Put(0f);
+                player.Send(room, w.Length); Thread.Sleep(50);
+            }
+        });
+        new RegionServer.Server(east, net, new Nothing(), keeper, times, new Measurements(updates, WorldMap.Players)).Run(0, updates);
+        await play;
+        Assert.True(east.Players[0].Present); Assert.Equal(9, east.Players[0].LastAction); Assert.Equal(1, east.Players[0].Actions - before.Actions);
     }
 
     [Fact]

@@ -27,6 +27,9 @@ public static class WorldMap
         }).ToList();
     }
 
+    /// <summary>All nine, for players, who may go anywhere.</summary>
+    public static readonly IReadOnlyList<Scenario> AllRegions = Enumerable.Range(0, Regions).Select(r => Region(r)).ToList();
+
     /// <summary>The middle of a region in the world. A region's own places count from there.</summary>
     public static (float X, float Z) Middle(int region) => (region % Side * Scenario.Size, region / Side * Scenario.Size);
 

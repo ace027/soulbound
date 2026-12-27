@@ -4,7 +4,11 @@ namespace Soulbound.Regions.Ground;
 
 /// <summary>What one action did to one place: pieces that changed, or one change to the ground. Apply a place's changes in their order.</summary>
 /// <param name="Place">Which of <see cref="Settlements.Places"/>.</param>
-public sealed record PlaceChange(int Place, PieceChange[] Pieces, GroundChange[] Ground);
+public sealed record PlaceChange(int Place, PieceChange[] Pieces, GroundChange[] Ground)
+{
+    /// <summary>Counts up by one with every change to the place. It is saved but not sent, because players get changes in order and can count.</summary>
+    public int Number { get; init; }
+}
 
 /// <summary>
 /// PLUG-IN for world changes and squad pathfinding. Everything that moves asks the ground where it can go.
@@ -27,6 +31,10 @@ public interface IGround
     IReadOnlyList<PlaceChange> Changed { get; }
     /// <summary>The place whose changes someone at this point must hear about, or -1.</summary>
     int PlaceAt(float x, float z);
+    /// <summary>How many changes a place has seen.</summary>
+    int ChangesOf(int place);
+    /// <summary>A place as it is now, for saving it and for players who arrive.</summary>
+    PlaceState StateOf(int place);
     /// <summary>Counts for the timing report, or null if there is nothing to say.</summary>
     object? Report();
     /// <summary>A fingerprint of the ground's state, mixed into the region's own.</summary>
@@ -35,10 +43,11 @@ public interface IGround
 
 public static class Grounds
 {
-    public static IGround Make(string name, Scenario scenario, int seed) => name switch
+    /// <param name="saved">The places that had changed when an earlier server of this region stopped.</param>
+    public static IGround Make(string name, Scenario scenario, int seed, IReadOnlyList<SavedPlace>? saved = null) => name switch
     {
         "field" => new OpenField(seed),
-        "settlements" => new Settlements(scenario, seed),
+        "settlements" => new Settlements(scenario, seed, saved),
         _ => throw new ArgumentException($"no ground called {name}: use field or settlements"),
     };
 }

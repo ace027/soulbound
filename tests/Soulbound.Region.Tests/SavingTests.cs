@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Npgsql;
 using Soulbound.Bots;
 using Soulbound.Regions;
+using Soulbound.Regions.Ground;
 using Soulbound.Regions.Saving;
 
 namespace Soulbound.Region.Tests;
@@ -70,9 +71,9 @@ public class SavingTests(TestPostgres postgres) : IClassFixture<TestPostgres>
             safe = keeper.SavedThrough;   // nothing is waited for: the server stops here
             using var db = new Database(where); saved = db.Load(0);
         }
-        Assert.True(safe > 100, $"only {safe} gains were saved"); Assert.Equal(region.Players.Count, saved.Count);
+        Assert.True(gains.Count(g => g.Update < safe) > 100, $"only the first {safe} updates were saved"); Assert.Equal(region.Players.Count, saved.Count);
         var players = saved.Select(Loaded).ToArray();
-        Assert.All(gains.Where(g => g.Number <= safe), g => Assert.True(g.Kind switch
+        Assert.All(gains.Where(g => g.Update < safe), g => Assert.True(g.Kind switch
         {
             GainKind.Level => players[g.Player].Life.LifeLevel >= g.Value, GainKind.Evolution => players[g.Player].Life.Stage >= g.Value, GainKind.Death => players[g.Player].Deaths >= g.Value, _ => players[g.Player].Life.Skills.ContainsKey(g.What!),
         }, $"{g} is lost"));
@@ -88,6 +89,52 @@ public class SavingTests(TestPostgres postgres) : IClassFixture<TestPostgres>
         using var db = new Database(where); var before = db.Load(0).ToDictionary(p => p.Player, p => p.At);
         for (var u = 0; u < PostgresKeeper.SaveEvery; u++) { region.Update([]); keeper.Keep(region, region.Gains); }
         Until(() => db.Load(0).All(p => p.At > before[p.Player]), "everyone to be saved again");
+    }
+
+    /// <summary>Changes a place 40 times a second, as in a battle, and nothing else.</summary>
+    private static void Change(Regions.Region region, IKeeper keeper, int updates, Action? after = null)
+    {
+        var rng = new Random(region.Updates);
+        for (var u = 0; u < updates; u++)
+        {
+            region.Update([.. Enumerable.Range(0, 2).Select(i => rng.Next(80)).Distinct().Select(p => new Input(p, ActionKind.Burst, region.Players[p].LastAction + 1, true, rng.Next(-15, 15), rng.Next(-15, 15)))]);
+            keeper.Keep(region, region.Gains); after?.Invoke();
+        }
+    }
+
+    [PostgresFact]
+    public void EveryWorldChangeThatCountsAsSavedIsThereAfterACrash()
+    {
+        var where = postgres.New(); var scenario = Scenario.Make("battle"); var ground = new Settlements(scenario, 1); var region = new Regions.Region(Content.Set, scenario, 1, ground);
+        var trails = new Dictionary<int, string>(); long safe;
+        using (var keeper = new PostgresKeeper(where, 0))
+        {
+            Assert.Null(keeper.Recover()); keeper.Begin(region);
+            Change(region, keeper, 900, () => trails[region.Updates] = ground.Places[0].Trail.ToString("x16"));   // enough for the place to be saved whole on the way
+            safe = keeper.SavedThrough;
+        }
+        Assert.True(safe > 100 && ground.Places[0].Changes > PostgresKeeper.ChangesPerState);
+        using var next = new PostgresKeeper(where, 0); next.Recover(); var saved = Assert.Single(next.RecoveredPlaces);
+        Assert.NotNull(saved.State); Assert.True(saved.Since.Count < PostgresKeeper.ChangesPerState + 100);
+        var back = new Settlements(scenario, 1, next.RecoveredPlaces).Places[0];
+        // What came back is the place as it was at some moment, and not one before the last that players may have been shown.
+        var at = trails.First(t => t.Value == back.Trail.ToString("x16")).Key; Assert.True(at >= safe, $"{safe} updates count as saved, but {at} came back");
+        Assert.Contains(trails[(int)safe], saved.Trails().Trails);
+    }
+
+    [PostgresFact]
+    public void AServerThatStartsAgainGoesOnChangingTheSamePlace()
+    {
+        var where = postgres.New(); var scenario = Scenario.Make("battle"); string before = ""; ActionLog log = new();
+        for (var life = 0; life < 3; life++)
+        {
+            using var keeper = new PostgresKeeper(where, 0); var recovered = keeper.Recover(); Assert.Equal(life > 0, recovered is not null); var places = keeper.RecoveredPlaces;
+            var ground = new Settlements(scenario, 1, places); log = new ActionLog(); var region = new Regions.Region(Content.Set, scenario, 1, ground, log, empty: life > 0);
+            if (life == 0) keeper.Begin(region); else { Assert.Equal(before, ground.Places[0].World.Fingerprint()); region.Update([], recovered); keeper.Keep(region, region.Gains); }
+            Change(region, keeper, 300); keeper.Finish(region); before = ground.Places[0].World.Fingerprint();
+            Assert.Equal(region.Fingerprint(), LogCheck.Replay(Content.Set, scenario, 1, new Settlements(scenario, 1, places), log.Read(), region.Updates, empty: life > 0).Fingerprint());
+            using var db = new Database(where); Assert.Equal(ground.Fingerprint(), new Settlements(scenario, 1, db.LoadPlaces(0)).Fingerprint());
+        }
     }
 
     [PostgresFact]
@@ -140,7 +187,7 @@ public class SavingTests(TestPostgres postgres) : IClassFixture<TestPostgres>
     {
         var where = postgres.New(); var region = new Regions.Region(Content.Set, Scenario.Make("battle"), 1);
         using var keeper = new PostgresKeeper(where, 0); keeper.Recover(); keeper.Begin(region);
-        long last = 0; void Note() { if (region.Gains.Count > 0) last = region.Gains[^1].Number; }
+        long last = 0; void Note() { if (region.Gains.Count > 0) last = region.Updates; }
         Play(region, keeper, 1, 100, Note); Until(() => keeper.SavedThrough == last, "the first gains to be saved"); var before = last;
         postgres.Stop();
         try { Play(region, keeper, 2, 100, Note); Thread.Sleep(300); Assert.True(last > before); Assert.Equal(before, keeper.SavedThrough); Assert.True(keeper.Behind > TimeSpan.FromMilliseconds(250)); }
