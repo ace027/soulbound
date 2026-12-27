@@ -221,7 +221,7 @@ def main():
     p.add_argument("--saving", default="none", choices=["none", "postgres"])
     p.add_argument("--gains", default="earned", choices=["earned", "simulator10"])
     p.add_argument("--disk-ms", type=float, default=5, help="milliseconds added to every wait for the database's disk")
-    p.add_argument("--port", type=int, default=47000)
+    p.add_argument("--port", type=int, default=27000, help="below 32768, because the system gives the bots ports from there up")
     p.add_argument("--out", required=True, help="writes this name with .md and .json")
     a, extra = p.parse_known_args()
     if os.cpu_count() < 4:

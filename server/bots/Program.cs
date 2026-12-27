@@ -7,7 +7,7 @@ using Soulbound.Regions;
 using Soulbound.Server;
 
 // Bots that play over the network like real players (server load test plan, step 2).
-// usage: Soulbound.Bots [--crowd normal|battle|dusk] [--players n] [--seed 1] [--port 47000] [--delay 40] [--jitter 10] [--loss 1] [--patience 3] [--warmup 0] [--out bots.json]
+// usage: Soulbound.Bots [--crowd normal|battle|dusk] [--players n] [--seed 1] [--port 27000] [--delay 40] [--jitter 10] [--loss 1] [--patience 3] [--warmup 0] [--out bots.json]
 // With --crowd world there are nine servers, on --port and the eight ports after it. Patience is how many seconds the servers may be silent before a bot gives up.
 // Crossings in the first --warmup seconds are not timed.
 // Delay and jitter are milliseconds one way; loss is the percentage of packets lost each way. All three are assumptions for the test.
@@ -16,7 +16,7 @@ var opts = Machine.Options(args);
 double Number(string name, double otherwise) => opts.TryGetValue(name, out var v) ? double.Parse(v) : otherwise;
 var crowd = opts.GetValueOrDefault("crowd", "normal"); var world = crowd == WorldMap.Name;
 var scenario = world ? WorldMap.Region(0) : Scenario.Make(crowd, (int)Number("players", 0));
-var seed = (int)Number("seed", 1); var server = new IPEndPoint(IPAddress.Loopback, (int)Number("port", 47000));
+var seed = (int)Number("seed", 1); var server = new IPEndPoint(IPAddress.Loopback, (int)Number("port", 27000));
 double delay = Number("delay", 40), jitter = Number("jitter", 10), loss = Number("loss", 1);
 
 var bots = BotCrowd.Play(scenario, seed, server, delay, jitter, loss, out var latest, world ? WorldMap.Regions : 1, Number("patience", 3));

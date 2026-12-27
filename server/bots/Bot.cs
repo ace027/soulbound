@@ -63,6 +63,7 @@ public sealed class Bot
     private float _x, _z;
     private int _crossings;
     private long _lastState;
+    private bool _restarting;
     private int _optionalThrough;   // actions up to this one may have been answered by a server that stopped
 
     /// <summary>All servers know the bot.</summary>
@@ -76,7 +77,7 @@ public sealed class Bot
     public int Results { get; private set; }
     public int Gains { get; private set; }
     public Shown Shown { get; } = new();
-    /// <summary>What had been shown when a server that had stopped was back, and how long this bot heard no server.</summary>
+    /// <summary>What had been shown when a server that had stopped was back, and how long this bot got no updates.</summary>
     public object? ShownBeforeRestart { get; private set; }
     public double RestartSeconds { get; private set; }
     /// <summary>From the last update of one region to the first of the next, as the player sees it.</summary>
@@ -155,6 +156,7 @@ public sealed class Bot
         if (kind == PacketKind.State && crossings >= _crossings)
         {
             if (crossings > _crossings) { CrossingMs.Add((now, (float)((now - _lastState) * 1000.0 / Stopwatch.Frequency))); _crossings = crossings; l.UpdateSeen = -1; }
+            if (_restarting) { _restarting = false; RestartSeconds = (now - _lastState) / (double)Stopwatch.Frequency; }
             _here = l; _lastState = now; if (FirstState == 0) FirstState = now;
             if (update > l.UpdateSeen) { l.UpdateSeen = update; _x = x + l.MiddleX; _z = z + l.MiddleZ; }
             _unconfirmed.RemoveAll(a => a.Action.ActionId <= confirmed);
@@ -179,7 +181,7 @@ public sealed class Bot
         if (l.Key != 0)
         {
             // Another server has taken over. It numbers everything from the start, and may have undone the newest actions, with a lower count of crossings.
-            ShownBeforeRestart = Shown.Copy(); RestartSeconds = (Stopwatch.GetTimestamp() - _lastState) / (double)Stopwatch.Frequency;
+            ShownBeforeRestart = Shown.Copy(); _restarting = true;
             l.Sequence = 0; l.MessagesReceived = 0; l.Early.Clear(); l.UpdateSeen = -1; _crossings = 0; _optionalThrough = ActionsAsked;
             foreach (var id in _unanswered.Keys.Where(id => _unconfirmed.All(a => a.Action.ActionId != id)).ToList()) _unanswered.Remove(id);   // done by the old server, which can't answer any more
         }

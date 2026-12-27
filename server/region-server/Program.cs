@@ -11,7 +11,7 @@ using Soulbound.Rules;
 using Soulbound.Server;
 
 // One region server (server load test plan, step 2). server/run-test.py starts it together with its bots.
-// usage: Soulbound.RegionServer [--crowd normal|battle|dusk] [--players n] [--seed 1] [--skills 1000] [--port 47000] [--warmup 60] [--seconds 300]
+// usage: Soulbound.RegionServer [--crowd normal|battle|dusk] [--players n] [--seed 1] [--skills 1000] [--port 27000] [--warmup 60] [--seconds 300]
 //                               [--ground field] [--nearby none] [--saving none|postgres --database "<Npgsql connection>"] [--log actions.bin] [--out result.json]
 //                               [--gains earned|simulator10] [--start fresh|near-evolution]   simulator10: 10 times the simulator's rate of permanent gains; copied skills can't be earned then
 //                               [--crowd world --region 0-8]                                  one of nine servers whose players cross borders; its port is --port plus its region
@@ -21,7 +21,7 @@ using Soulbound.Server;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var opts = Machine.Options(args);
 string Option(string name, string otherwise) => opts.GetValueOrDefault(name, otherwise);
-int seed = int.Parse(Option("seed", "1")), warmup = int.Parse(Option("warmup", "60")), seconds = int.Parse(Option("seconds", "300")), number = int.Parse(Option("region", "0")), port = int.Parse(Option("port", "47000")) + number;
+int seed = int.Parse(Option("seed", "1")), warmup = int.Parse(Option("warmup", "60")), seconds = int.Parse(Option("seconds", "300")), number = int.Parse(Option("region", "0")), port = int.Parse(Option("port", "27000")) + number;
 opts.TryGetValue("database", out var database);
 var logPath = Option("log", Path.Combine(Path.GetTempPath(), $"soulbound-actions-{port}.bin"));
 

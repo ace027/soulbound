@@ -140,7 +140,7 @@ def crash_report(runs, a):
     for r in runs:
         s = r["shownBefore"]
         lines.append(f"| {r['seed']} | {'server and database' if r['databaseKilledToo'] else 'server'} | {r['backAfterSeconds']:.1f} s | {r['playersBack']} of {r['players']} | {r['oldestRecordSeconds']:.1f} s | {s['evolutions']}, {s['skills']:,}, {s['deaths']} | {r['lost']} | {yes(r['correct'])} |")
-    lines += ["", "Back after is the longest time any player heard nothing, from the last update before to the first contact after. Shown but lost counts every difference between what the bots had been shown and what the new server loaded, and again at the end. "
+    lines += ["", "Back after is the longest time any player got no updates, from the last update before to the first update after. Shown but lost counts every difference between what the bots had been shown and what the new server loaded, and again at the end. "
               "Correct afterwards means that the new server's log replays and adds up, that nothing was shown twice and that every later action got one result."]
     return "\n".join(lines) + "\n"
 
@@ -179,7 +179,7 @@ def main():
     p.add_argument("--seconds", type=int, help="crash: before the kill, and again after it (20). world: measured (60)")
     p.add_argument("--gen0size", default="400000")
     p.add_argument("--disk-ms", type=float, default=5)
-    p.add_argument("--port", type=int, default=47100)
+    p.add_argument("--port", type=int, default=27100)
     p.add_argument("--out", required=True, help="writes this name with .md and .json")
     a = p.parse_args()
     a.seconds = a.seconds or (20 if a.test == "crash" else 60)
