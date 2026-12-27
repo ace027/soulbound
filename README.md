@@ -86,6 +86,10 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 
 [client/stress-test](client/stress-test/README.md) draws an 80-player, 48-squad battle to decide whether Godot stays as the client engine. It isn't part of `Soulbound.sln`, so `dotnet test` here doesn't build it.
 
+## Changing-world test
+
+`client/world-changes` is the shared library for the second engine test, where players change the settlement, the ground and their own stats. The Godot test and the custom engine will both use it. See [its README](client/world-changes/README.md).
+
 ## Known limits (read the report with these in mind)
 
 - **44 of 70 evolution forms are locked** (`"rule": null`): they need armies, factions, oaths, apprentices or Mythic foes. So no bot reaches Stage 6 or the apex, and the "apex in ~70 h" target cannot be judged yet. Stage 6 also needs a solo Champion kill, which the time-to-kill targets make a party fight.
