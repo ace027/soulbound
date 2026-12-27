@@ -9,7 +9,7 @@ Each seed's full report is several MB, so a run keeps only metrics.json per seed
 import argparse, json, os, shutil, statistics as st, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from batch import MIN_LIVES, parse_seeds, spread
+from batch import MIN_LIVES, has_died, parse_seeds, spread
 
 PEOPLE = ['fighter', 'explorer', 'crafter', 'peaceful', 'casual', 'griefer']
 
@@ -18,7 +18,7 @@ def metrics(rep):
     w = rep['world']; L = rep['lives']; W = w['lives']; A = w['attacks']; m = {}
     def put(name, value, unit, n): m[name] = [value, unit, n]
     def ratio(a, b): return a / b if b else None
-    died = [l for l in L if not l['TurningEnded']]
+    died = [l for l in L if has_died(l)]
     byp = [l for l in died if l['End'].startswith('died to player:')]
     byg = [l for l in byp if l['End'] == 'died to player:griefer']
     ghours = sum(x['PlayHours'] for x in W if x['Personality'] == 'griefer')
@@ -41,7 +41,7 @@ def metrics(rep):
     put('even player fight to the death: median seconds', st.median(even) if even else None, 'num', len(even))
     put('player bounties paid', w['bountiesPaid'], 'num', len(byp))
     for p in PEOPLE:
-        ls = [l for l in L if l['Personality'] == p]; d = [l for l in ls if not l['TurningEnded']]; h = sum(l['PlayHours'] for l in ls)
+        ls = [l for l in L if l['Personality'] == p]; d = [l for l in ls if has_died(l)]; h = sum(l['PlayHours'] for l in ls)
         put(f'{p}: median life h', st.median([l['PlayHours'] for l in ls]) if ls else None, 'num', len(ls))
         put(f'{p}: killed by a player, per 100 h', ratio(100 * sum(l['End'].startswith('died to player:') for l in ls), h), 'rate', len(ls))
         put(f'{p}: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), len(ls)), 'share', len(ls))

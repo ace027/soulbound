@@ -6,7 +6,12 @@ public sealed record LifeRecord(
     int BotId, string Personality, string Schedule, int LifeIndex, string RaceId, string FinalForm, int MaxStage, int LifeLevel,
     double PlayHours, double[] StageHours, double[] StageDay, double BornDay, double EndDay, int CatalogSkills, int RaceSkills,
     double Essence, int Imprints, string End, bool TurningEnded, int Revived, int MaxMastery, List<string> Skills, List<string> Purchases, string? DeathImprint,
-    string? TargetBranch, bool TopUp, string TopForm, double DuelsWon, double EliteKills, double ChampionKills);
+    string? TargetBranch, bool TopUp, string TopForm, double DuelsWon, double EliteKills, double ChampionKills)
+{
+    /// <summary>How a life that its player ended at a shrine is recorded.</summary>
+    public const string Passed = "passed into the Drift";
+    public bool Died => !TurningEnded && End != Passed;
+}
 
 public sealed class BotAgent
 {
@@ -23,6 +28,8 @@ public sealed class BotAgent
     public double BudgetMinutes { get; set; }  // play time left today
     public List<LifeRecord> Lives { get; } = [];
     public int RevivedThisLife { get; set; }
+    /// <summary>How long this life goes on after its last evolution before the bot ends it at a shrine (0 = never).</summary>
+    public double PassAfterIdleHours { get; set; }
     public int FallsTotal { get; set; }
     public int RevivedTotal { get; set; }
     public int FinishedOffTotal { get; set; }
@@ -109,6 +116,8 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         bot.Life.CurrentRegion = bot.Region; bot.Life.VisitedRegions.Add(bot.Region);
         PickGoal(bot);
         bot.TargetBranch = bot.GoalFormId;   // the branch it picked at birth
+        var wait = _cfg.Assumed.Bots.PassAfterIdleHours;
+        bot.PassAfterIdleHours = wait[1] > wait[0] ? wait[0] + bot.Rng.NextDouble() * (wait[1] - wait[0]) : wait[0];
         _world?.OnBirth(bot);
     }
 
@@ -151,7 +160,8 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var perHour = d.ChancePerHourOutdoors[t] * (rng.NextDouble() < _cfg.Assumed.Hazard.PreparedChance ? d.PreparationChanceMultiplier : 1);
         if (rng.NextDouble() >= 1 - Math.Pow(1 - perHour, seconds / 3600.0)) return 0;
         bot.HazardHits++;
-        l.Hp -= d.DamageFractionOfMaxHp[t] * LifeEngine.Derive(l).MaxHp;
+        var lethal = _cfg.Assumed.Trials.LethalHazardShare is > 0 and var share && rng.NextDouble() < share;
+        l.Hp = lethal ? 0 : l.Hp - d.DamageFractionOfMaxHp[t] * LifeEngine.Derive(l).MaxHp;
         return l.Hp <= 0 ? Fall(bot, "hazard") : 0;
     }
 
@@ -161,6 +171,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var st = LifeEngine.Derive(l);
         if (l.Hp < P.RestBelowHp * st.MaxHp) return Rest(bot, st);
         var region = _c.Regions[bot.Region];
+        if (bot.PassAfterIdleHours > 0 && l.PlayMinutes - l.StageLog[^1].PlayMinutes >= bot.PassAfterIdleHours * 60) return region.HasShrine ? PassIntoTheDrift(bot) : Travel(bot);
         if (l.Race.Id == "mycelium" && region.Sunlit && IsDaytime(bot)) return Travel(bot);   // open sun drains Manifestation
         if (_world?.WantsToStalk(bot) == true) return _world.CanStalk(bot) ? Stalk(bot) : Travel(bot);
         // A bot with a goal does what that goal needs some of the time, and otherwise plays its usual mix.
@@ -241,12 +252,19 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     /// <summary>Numbers tab, "Tier for peaceful actions": working in a region above your stage adds +0.5 risk per tier above.</summary>
     private double WorkRisk(BotAgent bot) => Formulas.WorkRisk(_cfg.Spec.Affinity.Risk, RegionTier(bot.Region), bot.Life.Stage);
 
+    /// <summary>The risk of persuading, sparing and meditating: 1, unless the trial that extends the peaceful work rule to them is on.</summary>
+    private double WordsRisk(BotAgent bot) => _cfg.Assumed.Trials.WorkTierCoversWords ? WorkRisk(bot) : 1;
+
     /// <summary>ASSUMED: the tier of recipe, node or ally number i in a region is the region's tier plus (i mod 3) - 1, within 1..5.</summary>
     private int WorkTier(string region, int index) => Math.Clamp(RegionTier(region) + index % 3 - 1, 1, 5);
+
+    /// <summary>The tier a piece of work counts at: its own (Numbers tab, "Tier for peaceful actions"), or the region's when that rule is switched off for a test.</summary>
+    private int WorkEventTier(string region, int index) => _cfg.Spec.Affinity.PeacefulTierByWork ? WorkTier(region, index) : RegionTier(region);
 
     /// <summary>Choose which recipe, node or ally to work on. With the personality's risk appetite the bot takes the hardest kind (tier + 1); otherwise an even or easier one.</summary>
     private int PickWork(BotAgent bot, int count)
     {
+        if (!_cfg.Spec.Affinity.PeacefulTierByWork) return bot.Rng.Next(count);   // without the rule all work is alike
         var rng = bot.Rng; var klass = rng.NextDouble() < bot.P.RiskAppetite ? 2 : rng.Next(2);
         var n = Math.Max(1, (count + 2 - klass) / 3);
         return Math.Min(count - 1, klass + 3 * rng.Next(n));
@@ -284,7 +302,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var l = bot.Life; var region = _c.Regions[bot.Region]; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Meditations);
         if (region.HasShrine) l.Bump(Counters.ShrinesMeditated);
-        Event(bot, TagsOf("meditate"), "craft", 1, Formulas.Context("meditate", region.HasShrine ? "shrine" : "wilds", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        Event(bot, TagsOf("meditate"), "craft", WordsRisk(bot), Formulas.Context("meditate", region.HasShrine ? "shrine" : "wilds", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.MeditationSeconds;
     }
@@ -298,7 +316,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (pool.Count == 0) return Travel(bot);
         var target = pool[bot.Rng.Next(pool.Count)];
         l.Bump(Counters.Spares);
-        Event(bot, TagsOf("spare"), "spare", 1, Formulas.Context("spare", target.Id, bot.Region), s.Outcome.Success, CreatureTier(target));
+        Event(bot, TagsOf("spare"), "spare", WordsRisk(bot), Formulas.Context("spare", target.Id, bot.Region), s.Outcome.Success, CreatureTier(target));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
@@ -310,7 +328,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var l = bot.Life; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Heals, bot.Rng.Next(1, 4));
         var ally = PickWork(bot, _cfg.Assumed.Bots.NpcsPerRegion);   // the ally's evolution stage sets the tier
-        Event(bot, TagsOf("heal"), "heal", WorkRisk(bot), Formulas.Context("heal", $"npc{ally}", bot.Region), s.Outcome.Success, WorkTier(bot.Region, ally));
+        Event(bot, TagsOf("heal"), "heal", WorkRisk(bot), Formulas.Context("heal", $"npc{ally}", bot.Region), s.Outcome.Success, WorkEventTier(bot.Region, ally));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
@@ -319,7 +337,9 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     {
         bot.LastAction = "persuade";
         var s = _cfg.Spec.Affinity;
-        Event(bot, TagsOf("persuade"), "persuade", 1, Formulas.Context("persuade", $"npc{bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion)}", bot.Region), s.Outcome.Success, RegionTier(bot.Region));
+        var words = _cfg.Assumed.Trials.WorkTierCoversWords;
+        var npc = words ? PickWork(bot, _cfg.Assumed.Bots.NpcsPerRegion) : bot.Rng.Next(_cfg.Assumed.Bots.NpcsPerRegion);
+        Event(bot, TagsOf("persuade"), "persuade", WordsRisk(bot), Formulas.Context("persuade", $"npc{npc}", bot.Region), s.Outcome.Success, words ? WorkEventTier(bot.Region, npc) : RegionTier(bot.Region));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
     }
@@ -331,7 +351,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var l = bot.Life; var s = _cfg.Spec.Affinity;
         l.Bump(Counters.Crafts);
         var recipe = PickWork(bot, _cfg.Assumed.Bots.RecipesPerRegion);
-        Event(bot, TagsOf("craft"), "craft", WorkRisk(bot), Formulas.Context("craft", $"recipe{recipe}", bot.Region), s.Outcome.Success, WorkTier(bot.Region, recipe));
+        Event(bot, TagsOf("craft"), "craft", WorkRisk(bot), Formulas.Context("craft", $"recipe{recipe}", bot.Region), s.Outcome.Success, WorkEventTier(bot.Region, recipe));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -362,7 +382,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (_world?.TakeBrewInputs(bot) == false) return Gather(bot, steered: false);
         bot.LastAction = "brew";
         var recipe = PickWork(bot, _cfg.Assumed.Bots.RecipesPerRegion);
-        Event(bot, TagsOf("brew"), "brew", WorkRisk(bot), Formulas.Context("brew", $"recipe{recipe}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkTier(bot.Region, recipe));
+        Event(bot, TagsOf("brew"), "brew", WorkRisk(bot), Formulas.Context("brew", $"recipe{recipe}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkEventTier(bot.Region, recipe));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -377,7 +397,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var node = wanted is null ? PickWork(bot, _cfg.Assumed.Bots.ResourcesPerRegion) : wanted[bot.Rng.Next(wanted.Count)];
         _world?.OnGather(bot);
         LifeEngine.AbsorbMaterial(bot.Life, MaterialKind(bot.Region, node), WorkTier(bot.Region, node), IsOre(node));
-        Event(bot, TagsOf("gather"), "gather", WorkRisk(bot), Formulas.Context("gather", $"resource{node}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkTier(bot.Region, node));
+        Event(bot, TagsOf("gather"), "gather", WorkRisk(bot), Formulas.Context("gather", $"resource{node}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkEventTier(bot.Region, node));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.CraftSeconds;
     }
@@ -445,7 +465,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var options = region.Neighbors.ToList();
         var unvisited = options.Where(n => !l.VisitedRegions.Contains(n)).ToList();
         var harder = options.Where(n => _c.Regions[n].DangerTier > _c.Regions[bot.Region].DangerTier).ToList();
-        var dest = harder.Count > 0 && rng.NextDouble() < bot.P.RiskAppetite * _cfg.Assumed.Bots.TravelHarderFactor ? harder[rng.Next(harder.Count)] : unvisited.Count > 0 && (bot.Personality == "explorer" || rng.NextDouble() < _cfg.Assumed.World.UnvisitedTravelChance) ? unvisited[rng.Next(unvisited.Count)] : options[rng.Next(options.Count)];
+        var dest = harder.Count > 0 && bot.P.RiskAppetite > 0 && rng.NextDouble() < bot.P.RiskAppetite * _cfg.Assumed.Bots.TravelHarderFactor ? harder[rng.Next(harder.Count)] : unvisited.Count > 0 && (bot.Personality == "explorer" || rng.NextDouble() < _cfg.Assumed.World.UnvisitedTravelChance) ? unvisited[rng.Next(unvisited.Count)] : options[rng.Next(options.Count)];
         bot.Region = dest; l.CurrentRegion = dest;
         if (l.VisitedRegions.Add(dest))
         {
@@ -628,6 +648,15 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     }
 
     // ------------------------------------------------------------- death
+
+    /// <summary>World tab, "Passing into the Drift": end a life deliberately at a shrine. Full distillation, no death imprint. Returns seconds spent.</summary>
+    private double PassIntoTheDrift(BotAgent bot)
+    {
+        bot.LastAction = "pass";
+        Record(bot, LifeRecord.Passed, turningEnded: false, SoulEngine.Distill(_c, bot.Soul, bot.Life));
+        StartLife(bot);
+        return _cfg.Assumed.Pacing.MeditationSeconds;
+    }
 
     /// <summary>The character falls. Allies may revive them within the window; otherwise the life ends and the soul is distilled. Returns seconds spent waiting.</summary>
     internal double Fall(BotAgent bot, string cause, LifeState? killer = null)

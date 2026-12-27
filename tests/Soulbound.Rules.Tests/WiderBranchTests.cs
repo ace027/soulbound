@@ -120,8 +120,10 @@ public class WiderBranchTests
     [Fact]
     public void ASlimeThatNeverHuntsCanBecomeAGreaterSlime()
     {
+        var content = ContentSet.Load(TestData.DataDir);
+        content.Config.Assumed.Bots.PassAfterIdleHours = [0, 0];   // stay in the first life, so its counters can be read at the end
         var bot = new BotAgent { Id = 0, Personality = "peaceful", Schedule = "regular", HoursPerDay = 6, Rng = new Random(1), P = TestData.Config.Assumed.Bots.Personalities["peaceful"], ForceFirstRace = "slime" };
-        new Simulator(TestData.Content, 20).Run(bot);
+        new Simulator(content, 20).Run(bot);
         Assert.Equal("greater_slime", bot.TargetBranch);
         Assert.Equal(0, bot.Life.Counter(Counters.Kills));
         Assert.True(bot.Life.Stage >= 2);

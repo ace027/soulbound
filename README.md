@@ -105,9 +105,27 @@ python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-ru
 python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
 ```
 
-Reports: `reports/batch-run10.md` (the current code), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/batch-run17.md` (the current code), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md` and `reports/peaceful-pace-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
-### Run 16 (Phase 2 with every approved rule; 20 seeds, 1,000 bots; medians with 90% ranges)
+### Run 17 (shrine ending, Peaceful bots move on; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+Two bot changes Dyllan approved; no game rule changed. Each was added on its own (`reports/run17-shrine-ending.md`, `reports/run17-peaceful-moves-on.md`); the result is `reports/batch-run17.md`.
+
+- **Shrine ending.** Bots end a life at a shrine 10 to 20 h after their last evolution (drawn evenly per life, ASSUMED). Median life: 88.9 h to 17.6 h [17.5 to 17.7]. Lives between 6 and 25 h: 14.0% to 67.8%. The spread target passes; the 12 h median still fails. The median follows the assumed wait, so only player data can confirm it.
+- **What it costs.** Skills per life fall from 11 to 7, below the 10 to 20 target. Stage 4 reach falls from 36.3% to 14.9%. Many bots wait at a locked form with nothing to evolve into, which exaggerates this. Imprints fall from 4 to 3, closer to the 1 to 2 target.
+- **Peaceful bots move on.** One steered step in five is travel. Noble: 10.0 h to 3.0 h. Peaceful overall: 4.1 h to 3.4 h, and 86.5% to 94.4% reach Stage 2.
+- **In the shared world (Phase 2)**, run 16 against run 17 on the same seeds (`reports/world-compare-run16-run17.md`, full tables in `reports/world-run17.md`). Median life 23.1 h to 16.9 h. Griefers cause 11.5% [10.6 to 12.6] of deaths instead of 29.8%, inside the under 15% target. An even player fight lasts 13 seconds instead of 9, inside 10 to 15. Coin held per player on day 90 falls from 30,726 to 1,741. All of these rest on the same assumed wait. The likely reason is that fewer characters live long enough to grow strong or rich, but that cause was not tested separately. Player bounties nearly vanish, from 44 to 1 per seed.
+
+### Rule tests (20 seeds, 1,000 bots; medians with 90% ranges)
+
+`tools/rule_tests.py` switches one rule off, or one trial rule on, and compares it with the current rules on the same seeds. These tests were made before run 17, so "shipped" in the three reports below means the run 10 rules. Trial rules live in `assumed.trials` and are all off.
+
+- **What each run 8 rule does** (`reports/rules-one-at-a-time.md`). Only bot risk appetite clearly moves the all-lives median: without it, it is 226.3 h instead of 88.9 h, because 14.1% of lives die instead of 53.0%. The peaceful tier and the top-three rule show no clear effect on it, or on Peaceful time to Stage 2. The top-three rule was tested with the run 10 branches in place, which already widened the Explorer path; it still raises Fighter reach of Stage 2 (77.2% to 82.0%).
+- **Why lives run long.** Most non-fighters are still alive when the turning closes. Two causes: before run 17 bots never used the World tab's "Passing into the Drift" (ending a life at a shrine), and a hazard takes at most 45% of max HP while bots rest below 50% to 70%, so a hazard alone cannot kill a bot that is not already hurt by a fight.
+- **Life length trials** (`reports/life-length-trials.md`). Passing at a shrine 10 h after the last evolution: median 12.9 h, 81.7% of lives between 6 and 25 h. After 20 h: 22.8 h and 49.9%. The result mostly follows the waiting time, which is a guess about players, so it shows the target is reachable and does not confirm it. It also cuts Stage 4 reach (36.3% to 12.7% at 10 h); locked forms leave many bots with nothing to evolve into, which exaggerates this. Every hazard lethal: 18.1 h, with 66.7% of Peaceful lives dying. Foes hitting 25% harder: 40.4 h, with Peaceful unchanged.
+- **Peaceful pace** (`reports/peaceful-pace-trials.md`, every bot Peaceful). The slow half is the Noble branch: 10.0 h against 2.7 h for Enlightened. Spending one steered step in five on moving to another region brings Noble to 3.0 h and Peaceful overall from 5.4 h to 2.8 h, with no rule changed. Extending the work tier to persuading, sparing and meditating has no clear effect overall.
+
+### Run 16 (Phase 2 with every approved rule, before run 17; 20 seeds, 1,000 bots; medians with 90% ranges)
 
 Full tables: `reports/world-run16.md`. Each rule was also tested on its own against the same seeds.
 

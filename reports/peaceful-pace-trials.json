@@ -1,0 +1,1649 @@
+{
+ "base": "shipped",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20
+ ],
+ "variants": {
+  "peaceful-moves-on": {
+   "all: median life h": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     192.90865209274625,
+     92.94093721463389,
+     226.21818264078297,
+     20
+    ],
+    "new": [
+     193.08508149573657,
+     93.30254530058771,
+     226.30556080759013,
+     20
+    ],
+    "diff": [
+     0.16507060930669581,
+     -0.0033057756984973697,
+     0.505227408715033,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: share of lives between 6 and 25 h": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: share that died": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: share that passed at a shrine": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: share alive when the turning ended": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "new": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "fighter: median life h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: share of lives between 6 and 25 h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: share that died": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: share that passed at a shrine": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: share alive when the turning ended": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: median life h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: share of lives between 6 and 25 h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: share that died": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: share that passed at a shrine": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: share alive when the turning ended": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: median life h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: share of lives between 6 and 25 h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: share that died": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: share that passed at a shrine": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: share alive when the turning ended": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "peaceful: median life h": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     192.90865209274625,
+     92.94093721463389,
+     226.21818264078297,
+     20
+    ],
+    "new": [
+     193.08508149573657,
+     93.30254530058771,
+     226.30556080759013,
+     20
+    ],
+    "diff": [
+     0.16507060930669581,
+     -0.0033057756984973697,
+     0.505227408715033,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: share of lives between 6 and 25 h": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: share that died": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: share that passed at a shrine": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: share alive when the turning ended": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "new": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "casual: median life h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: share of lives between 6 and 25 h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: share that died": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: share that passed at a shrine": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: share alive when the turning ended": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: reached Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: reached Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: Stage 2 time as a multiple of Fighter": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer aiming for enlightened: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer aiming for noble: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: reached Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: Stage 2 time as a multiple of Fighter": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter aiming for enlightened: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter aiming for noble: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "peaceful: reached Stage 2": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "new": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: median h to Stage 2": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     5.358333333333333,
+     5.197916666666667,
+     5.709583333333334,
+     20
+    ],
+    "new": [
+     2.816666666666667,
+     2.6824999999999997,
+     2.933333333333333,
+     20
+    ],
+    "diff": [
+     -2.5374999999999996,
+     -2.8054166666666673,
+     -2.3958333333333335,
+     20
+    ],
+    "verdict": "real decrease"
+   },
+   "peaceful: Stage 2 time as a multiple of Fighter": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     null,
+     null,
+     null,
+     0
+    ],
+    "new": [
+     null,
+     null,
+     null,
+     0
+    ],
+    "diff": [
+     null,
+     null,
+     null,
+     0
+    ],
+    "verdict": "too few paired seeds"
+   },
+   "peaceful aiming for enlightened: median h to Stage 2": {
+    "lives": [
+     9985,
+     9985
+    ],
+    "old": [
+     2.6624999999999996,
+     2.5316666666666667,
+     2.8225000000000002,
+     20
+    ],
+    "new": [
+     2.683333333333333,
+     2.5387528935185184,
+     2.796515151515151,
+     20
+    ],
+    "diff": [
+     0.03781183042546665,
+     -0.1524999999999999,
+     0.15776515151515116,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful aiming for noble: median h to Stage 2": {
+    "lives": [
+     10015,
+     10015
+    ],
+    "old": [
+     10.037500000000001,
+     9.933333333333334,
+     10.184166666666666,
+     20
+    ],
+    "new": [
+     2.95,
+     2.8325,
+     3.1358333333333333,
+     20
+    ],
+    "diff": [
+     -7.091666666666667,
+     -7.258749999999999,
+     -6.815833333333333,
+     20
+    ],
+    "verdict": "real decrease"
+   },
+   "casual: reached Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: Stage 2 time as a multiple of Fighter": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual aiming for enlightened: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual aiming for noble: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "all: share of lives ending in Stages 3 to 5": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.486,
+     0.481,
+     0.495,
+     20
+    ],
+    "new": [
+     0.506,
+     0.4978,
+     0.5161,
+     20
+    ],
+    "diff": [
+     0.016500000000000015,
+     0.011900000000000011,
+     0.023250000000000024,
+     20
+    ],
+    "verdict": "real increase"
+   },
+   "all: reached Stage 3": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.486,
+     0.481,
+     0.495,
+     20
+    ],
+    "new": [
+     0.506,
+     0.4978,
+     0.5161,
+     20
+    ],
+    "diff": [
+     0.016500000000000015,
+     0.011900000000000011,
+     0.023250000000000024,
+     20
+    ],
+    "verdict": "real increase"
+   },
+   "all: reached Stage 4": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.4855,
+     0.478,
+     0.49405,
+     20
+    ],
+    "new": [
+     0.506,
+     0.4978,
+     0.5161,
+     20
+    ],
+    "diff": [
+     0.019500000000000017,
+     0.01200000000000001,
+     0.024350000000000028,
+     20
+    ],
+    "verdict": "real increase"
+   },
+   "all: reached Stage 5": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.2585,
+     0.2389,
+     0.26780000000000004,
+     20
+    ],
+    "new": [
+     0.292,
+     0.27795000000000003,
+     0.3131,
+     20
+    ],
+    "diff": [
+     0.03749999999999998,
+     0.018149999999999965,
+     0.04904999999999999,
+     20
+    ],
+    "verdict": "real increase"
+   },
+   "all: median imprints per life": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     4.0,
+     4.0,
+     4.0,
+     20
+    ],
+    "new": [
+     4.0,
+     4.0,
+     4.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: median skills per life": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     3.0,
+     3.0,
+     3.0,
+     20
+    ],
+    "new": [
+     5.0,
+     3.0,
+     5.0,
+     20
+    ],
+    "diff": [
+     2.0,
+     0.0,
+     2.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "lives per seed": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     1000.0,
+     1000.0,
+     1000.0,
+     20
+    ],
+    "new": [
+     1000.0,
+     1000.0,
+     1000.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   }
+  },
+  "work-tier-covers-words": {
+   "all: median life h": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     192.90865209274625,
+     92.94093721463389,
+     226.21818264078297,
+     20
+    ],
+    "new": [
+     192.82960200796398,
+     92.9034055779428,
+     226.19491210159757,
+     20
+    ],
+    "diff": [
+     -0.03051759055608727,
+     -0.22114595073269,
+     0.09478480562044571,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: share of lives between 6 and 25 h": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: share that died": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: share that passed at a shrine": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: share alive when the turning ended": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "new": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "fighter: median life h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: share of lives between 6 and 25 h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: share that died": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: share that passed at a shrine": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: share alive when the turning ended": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: median life h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: share of lives between 6 and 25 h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: share that died": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: share that passed at a shrine": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: share alive when the turning ended": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: median life h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: share of lives between 6 and 25 h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: share that died": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: share that passed at a shrine": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: share alive when the turning ended": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "peaceful: median life h": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     192.90865209274625,
+     92.94093721463389,
+     226.21818264078297,
+     20
+    ],
+    "new": [
+     192.82960200796398,
+     92.9034055779428,
+     226.19491210159757,
+     20
+    ],
+    "diff": [
+     -0.03051759055608727,
+     -0.22114595073269,
+     0.09478480562044571,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: share of lives between 6 and 25 h": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: share that died": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: share that passed at a shrine": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "new": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: share alive when the turning ended": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "new": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "casual: median life h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: share of lives between 6 and 25 h": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: share that died": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: share that passed at a shrine": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: share alive when the turning ended": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: reached Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "fighter: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: reached Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer: Stage 2 time as a multiple of Fighter": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer aiming for enlightened: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "explorer aiming for noble: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: reached Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter: Stage 2 time as a multiple of Fighter": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter aiming for enlightened: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "crafter aiming for noble: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "peaceful: reached Stage 2": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "new": [
+     1.0,
+     1.0,
+     1.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: median h to Stage 2": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     5.358333333333333,
+     5.197916666666667,
+     5.709583333333334,
+     20
+    ],
+    "new": [
+     5.233333333333333,
+     4.904583333333333,
+     5.4904166666666665,
+     20
+    ],
+    "diff": [
+     -0.18333333333333357,
+     -0.47791666666666716,
+     0.15291666666666703,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "peaceful: Stage 2 time as a multiple of Fighter": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     null,
+     null,
+     null,
+     0
+    ],
+    "new": [
+     null,
+     null,
+     null,
+     0
+    ],
+    "diff": [
+     null,
+     null,
+     null,
+     0
+    ],
+    "verdict": "too few paired seeds"
+   },
+   "peaceful aiming for enlightened: median h to Stage 2": {
+    "lives": [
+     9985,
+     9985
+    ],
+    "old": [
+     2.6624999999999996,
+     2.5316666666666667,
+     2.8225000000000002,
+     20
+    ],
+    "new": [
+     2.3625,
+     2.2766666666666664,
+     2.5208333333333335,
+     20
+    ],
+    "diff": [
+     -0.2746881695745331,
+     -0.3850000000000004,
+     -0.1912500000000002,
+     20
+    ],
+    "verdict": "real decrease"
+   },
+   "peaceful aiming for noble: median h to Stage 2": {
+    "lives": [
+     10015,
+     10015
+    ],
+    "old": [
+     10.037500000000001,
+     9.933333333333334,
+     10.184166666666666,
+     20
+    ],
+    "new": [
+     9.2375,
+     9.165416666666665,
+     9.3,
+     20
+    ],
+    "diff": [
+     -0.7999999999999998,
+     -0.9500000000000011,
+     -0.6995833333333327,
+     20
+    ],
+    "verdict": "real decrease"
+   },
+   "casual: reached Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual: Stage 2 time as a multiple of Fighter": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual aiming for enlightened: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "casual aiming for noble: median h to Stage 2": {
+    "lives": [
+     0,
+     0
+    ],
+    "verdict": "too few lives"
+   },
+   "all: share of lives ending in Stages 3 to 5": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.486,
+     0.481,
+     0.495,
+     20
+    ],
+    "new": [
+     0.489,
+     0.4839,
+     0.49615,
+     20
+    ],
+    "diff": [
+     0.0020000000000000018,
+     -0.0013500000000000005,
+     0.007100000000000007,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: reached Stage 3": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.486,
+     0.481,
+     0.495,
+     20
+    ],
+    "new": [
+     0.489,
+     0.4839,
+     0.49615,
+     20
+    ],
+    "diff": [
+     0.0020000000000000018,
+     -0.0013500000000000005,
+     0.007100000000000007,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: reached Stage 4": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.4855,
+     0.478,
+     0.49405,
+     20
+    ],
+    "new": [
+     0.486,
+     0.47995,
+     0.49515,
+     20
+    ],
+    "diff": [
+     0.0020000000000000018,
+     -0.002400000000000002,
+     0.0062000000000000085,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: reached Stage 5": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     0.2585,
+     0.2389,
+     0.26780000000000004,
+     20
+    ],
+    "new": [
+     0.264,
+     0.23695,
+     0.28175000000000006,
+     20
+    ],
+    "diff": [
+     -0.0009999999999999731,
+     -0.025250000000000022,
+     0.034600000000000034,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: median imprints per life": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     4.0,
+     4.0,
+     4.0,
+     20
+    ],
+    "new": [
+     4.0,
+     4.0,
+     4.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "all: median skills per life": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     3.0,
+     3.0,
+     3.0,
+     20
+    ],
+    "new": [
+     3.0,
+     3.0,
+     3.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   },
+   "lives per seed": {
+    "lives": [
+     20000,
+     20000
+    ],
+    "old": [
+     1000.0,
+     1000.0,
+     1000.0,
+     20
+    ],
+    "new": [
+     1000.0,
+     1000.0,
+     1000.0,
+     20
+    ],
+    "diff": [
+     0.0,
+     0.0,
+     0.0,
+     20
+    ],
+    "verdict": "no clear effect"
+   }
+  }
+ }
+}
