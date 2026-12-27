@@ -4,6 +4,8 @@
   python3 server/run-test.py --crowds normal,battle,dusk --seeds 1-5 --out reports/region-server
   python3 server/run-test.py --crowds dusk --gen0size default,400000 --out reports/region-server-memory
 
+The memory setting is DOTNET_GCgen0size, how much new memory (hexadecimal bytes) may pile up before a clean-up. 400000 is 4 MB.
+
 The server gets processor cores 0 and 1, the bots 2 and 3, so runs go one after another. A run takes warm-up + measured time + about 20 s.
 If other users of the machine took over 1% of the processor time in any run, the crowd's whole set is run again, up to three times. Every attempt is reported.
 Arguments this script doesn't know go to the server, such as --nearby, --saving and --ground.
@@ -71,7 +73,7 @@ def report(sets, a, extra):
     lines = [
         "# Region server timing", "",
         f"One region, updated 20 times a second in real time, with {first['skills']:,} skills. Bots play over a local network connection with {a.delay} ms delay each way, give or take {a.jitter} ms, and {a.loss}% of packets lost each way.",
-        f"{len(sets[0]['runs'])} seeds per row, {a.warmup} s of warm-up and {a.seconds} s measured ({a.seconds * 20:,} updates). Numbers are the median run, with the worst run in brackets. Processor: {first['processor']}, two cores for the server and two for the bots.", "",
+        f"{len(sets[0]['runs'])} seed{'s' if len(sets[0]['runs']) > 1 else ''} per row, {a.warmup} s of warm-up and {a.seconds} s measured ({a.seconds * 20:,} updates). Numbers are the median run, with the worst run in brackets. Processor: {first['processor']}, two cores for the server and two for the bots.", "",
         f"Parts: ground `{parts['ground']}`, nearby updates `{parts['nearby']}`, saving `{parts['saving']}`." + (" `none` and `field` are stand-ins, so this is not a pass or fail for the plan yet." if "none" in parts.values() or parts["ground"] == "field" else ""), "",
         "## Against the plan's limits", "",
         "| Crowd | Memory setting | 99% of updates within (limit 25 ms) | Slowest update (limit 100 ms) | 99% of results sent within (limit 100 ms) | Data per player (limit 60 kB/s) | Correct in every run |",
@@ -102,9 +104,14 @@ def report(sets, a, extra):
         rate = lambda k: med(r, lambda x: m(x)["perSecond"][k])
         changes = 3 * p["playerHitsPerSecond"] + 2 * (p["squadHitsPerSecond"] + p["creatureHitsPerSecond"])
         lines.append(f"| {name(s)} | {rate('playerHits'):,.0f} ({p['playerHitsPerSecond']:,.0f}) | {rate('squadHits'):.0f} ({p['squadHitsPerSecond']:.0f}) | {rate('creatureHits'):.0f} ({p['creatureHitsPerSecond']:.0f}) | {rate('statChanges'):,.0f} ({changes:,.0f}) | {rate('worldChangeActions'):.0f} ({p['worldChangesPerSecond']}) | {rate('falls'):.0f} | {rate('permanentGains'):.1f} |")
-    lines += ["", "## Every attempt", "", "| Crowd | Memory setting | Set | Most processor time others took | Used |", "|---|---|---|---|---|"]
+    if all("gainsPerMinute" in m(r) for s in kept for r in s["runs"]):
+        lines += ["", "## Permanent gains to save", "", "Per second in the first and in the last measured minute, median run.", "", "| Crowd | Memory setting | " + " | ".join(m(first)["gainsPerMinute"]) + " |", "|---" * (2 + len(m(first)["gainsPerMinute"])) + "|"]
+        for s in kept:
+            lines.append(f"| {name(s)} | " + " | ".join(" to ".join(f"{med(s['runs'], lambda x: m(x)['gainsPerMinute'][k][i]) / length:.1f}" for i, length in ((0, min(60, a.seconds)), (-1, (a.seconds - 1) % 60 + 1))) for k in m(first)["gainsPerMinute"]) + " |")
+    lines += ["", "## Every attempt", "", "| Crowd | Memory setting | Set | Most processor time others took | Latest turn of a bot | Used |", "|---|---|---|---|---|---|"]
     for s in sets:
-        lines.append(f"| {name(s)} | {s['attempt']} | {max(m(r)['othersShare'] for r in s['runs']):.2%} | {'yes' if s['kept'] else 'no, disturbed'} |")
+        lines.append(f"| {name(s)} | {s['attempt']} | {max(m(r)['othersShare'] for r in s['runs']):.2%} | {max(r['bots']['latestTurnMs'] for r in s['runs']):.0f} ms | {'yes' if s['kept'] else 'no, disturbed'} |")
+    lines += ["", "A bot's turn comes every 50 ms. A turn that is much later than that means the bots, not the server, were slow. The start of the run, when the bots are still warming up, counts too."]
     for s in {(x["crowd"], x["gen0size"]) for x in sets} - {(x["crowd"], x["gen0size"]) for x in kept}:
         lines.append(f"\n**{s[0]} with memory setting {s[1]}: not measured.** All {MOST_SETS} sets were disturbed.")
     return "\n".join(lines) + "\n"
@@ -115,7 +122,7 @@ def main():
     p.add_argument("--crowds", default="normal,battle,dusk")
     p.add_argument("--seeds", default="1-5")
     p.add_argument("--players", type=int, default=0, help="only for dusk: how many players, to look for the limit")
-    p.add_argument("--gen0size", default="default", help="values of DOTNET_GCgen0size to compare, in hexadecimal bytes")
+    p.add_argument("--gen0size", default="400000", help="values of DOTNET_GCgen0size to compare, in hexadecimal bytes; \"default\" leaves it to .NET")
     p.add_argument("--skills", type=int, default=1000)
     p.add_argument("--warmup", type=int, default=60)
     p.add_argument("--seconds", type=int, default=300)

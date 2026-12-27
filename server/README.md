@@ -18,7 +18,21 @@ It needs Linux, Python 3, the .NET 10 SDK and four processor cores: two for the 
 
 ## Results
 
-The full runs are still going. The numbers come in the next commit.
+**This is not a pass yet.** Nearby updates, saving and world changes are still stand-ins, and the plan expects those to be the hard parts.
+
+With the smaller memory setting, one seed for each crowd ([full report](../reports/region-server.md)). The plan's limits are in brackets.
+
+| Crowd | 99% of updates within (25 ms) | Slowest update (100 ms) | 99% of results sent within (100 ms) | Cores used | Memory |
+|---|---|---|---|---|---|
+| Normal day, 65 players | 0.9 ms | 9.6 ms | 50 ms | 0.03 | 63 MB |
+| Full battle, 145 players | 2.1 ms | 5.5 ms | 50 ms | 0.05 | 67 MB |
+| Dusk war, 400 players | 4.9 ms | 7.7 ms | 52 ms | 0.09 | 80 MB |
+
+- **The rare slow updates were memory clean-up.** Five seeds of the Dusk war, each run with both settings ([report](../reports/region-server-memory.md)): with .NET's own setting, every run had one update of 68 to 75 ms, and nearly all of it was one clean-up. With `DOTNET_GCgen0size=400000` the slowest update of a run was 7 to 13 ms. 99% of updates took about 4 ms either way.
+- **The smaller setting is now the default** in `run-test.py`. Nearby updates and saving will leave more memory to clean up, so compare both again with `--gen0size default,400000`.
+- **Sending is the largest part** of a Dusk war update, even though each player only gets about 1 kB a second so far.
+- **The full battle played 95% of the planned player hits**, because an attack there sometimes finds fewer than five targets. The other crowds played over 99%.
+- **Nobody evolved** in any measured run, so evolutions are not tested here.
 
 ## How it works
 
@@ -39,6 +53,7 @@ Each part has its own folder with one interface, a stand-in and a list of names.
 
 - **Nearby updates** write into the room left in each player's packet and can ask for more packets. They are told which update each player has seen, so they can send only what changed. The bots skip these bytes, so the part must also teach them to read and check them.
 - **Saving** gets each update's permanent gains, numbered in order. The server holds the message about a gain until `SavedThrough` reaches its number, and the wait counts as response time. A crossing starts where `Region.KeepInside` stops people at the edge. Arrivals and departures must go through the log as inputs, or the replay will fail.
+  **Report two loads for saving.** The bots' own load is a stress test: copied skills make it far too high at first (87 skills a second in the Dusk war's first measured minute, under 1 in the last). It shows the headroom. The load that counts for the pass rule is 10 times the simulator's own rate of permanent gains per player-hour. The review thread decided this on 2026-12-27.
 - **World changes** run inside the region's update and must be repeatable. Bots already send the plan's 2 or 40 world-changing actions a second. With the stand-in they change nothing.
 
 ## Limits
@@ -46,5 +61,5 @@ Each part has its own folder with one interface, a stand-in and a list of names.
 - Blocks, dodges, resistances, spirit bands and most skills are left out. Players use two attacks: one that hits one target and one that hits five.
 - Whoever falls is up again at once, so the crowd keeps its size. Players fall about once a second in a battle, so only every 50th fall counts as a death to save.
 - Squads lose morale but never run.
-- Copied skills are earned much faster than real ones would be, so there are more permanent gains to save than in the real game.
+- Copied skills are earned much faster than real ones would be, so there are more permanent gains to save than in the real game. Most come in the first minutes.
 - The bots and the server share one machine, so no real network card or internet is involved.

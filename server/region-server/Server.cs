@@ -70,6 +70,7 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
         foreach (var r in region.Results) _seats[r.Player].Outbox.Add(new Message(MessageKind.Result, r.ActionId, r.Hits, (float)r.Damage, 0, 0, null), _seats[r.Player].AskedAt, 0);
         // A death comes from someone else's action, or from a squad or creature. It is timed from the first action of this update, which is never too kind.
         foreach (var g in region.Gains) _seats[g.Player].Outbox.Add(new Message(MessageKind.Gain, 0, 0, 0, g.Kind, g.Value, g.What), g.Kind == GainKind.Death ? Math.Min(firstAsked, t) : _seats[g.Player].AskedAt, g.Number);
+        measured.Gained(region.Gains);
         nearby.Begin(region);
         foreach (var p in region.Players) Answer(p);
         times.Add(Step.Sending, t);

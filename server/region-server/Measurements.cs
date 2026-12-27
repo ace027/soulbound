@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Soulbound.Regions;
+using Soulbound.Regions.Saving;
 using Soulbound.Server;
 
 namespace Soulbound.RegionServer;
@@ -10,10 +11,12 @@ public sealed record SlowUpdate(int Update, double Milliseconds, Dictionary<stri
 /// <summary>Collects the numbers of the measured part of a run. Everything is set aside beforehand, so measuring leaves no memory to clean up.</summary>
 public sealed class Measurements(int updates, int players)
 {
+    private const int UpdatesPerMinute = 60 * Scenario.UpdatesPerSecond;
     private readonly double[] _ms = new double[updates], _late = new double[updates], _pause = new double[updates];
     private readonly double[,] _steps = new double[StepTimes.Count, updates];
     private readonly List<float> _answers = new((int)(updates / 20.0 * players * 6));
     private readonly long[] _bytes = new long[players];
+    private readonly int[,] _gains = new int[Enum.GetValues<GainKind>().Length, (updates + UpdatesPerMinute - 1) / UpdatesPerMinute];
     private readonly int[] _collections = new int[3];
     private Totals? _totals;
     private Func<double>? _others;
@@ -41,6 +44,8 @@ public sealed class Measurements(int updates, int players)
         _n++;
     }
 
+    /// <summary>Counts what an update's players gained for good. Call it before <see cref="Update"/>.</summary>
+    public void Gained(IReadOnlyList<Gain> gains) { if (_on) foreach (var g in gains) _gains[(int)g.Kind - 1, _n / UpdatesPerMinute]++; }
     public void Sent(int player, int bytes) { if (!_on) return; _bytes[player] += bytes; _packets++; }
     public void Answered(long took) { if (_on) _answers.Add((float)(took * 1000.0 / Stopwatch.Frequency)); }
 
@@ -68,7 +73,8 @@ public sealed class Measurements(int updates, int players)
             coresUsed = Cores, workingSetMb = _workingSet / 1048576.0,
             memory = new { allocatedMbPerSecond = _allocated / 1048576.0 / Seconds, collections = _collections, pauseMs = _gcPause.TotalMilliseconds },
             perSecond = new { actions = t.Actions / Seconds, playerHits = t.PlayerHits / Seconds, squadHits = t.SquadHits / Seconds, creatureHits = t.CreatureHits / Seconds, statChanges = t.StatChanges / Seconds, worldChangeActions = t.WorldChangeActions / Seconds, falls = t.Falls / Seconds, permanentGains = (t.Levels + t.Skills + t.Evolutions + t.Deaths) / Seconds },
-            gained = new { t.Levels, t.Skills, t.Evolutions, t.Deaths },
+            // How many permanent gains of each kind in each measured minute (the last one can be shorter).
+            gainsPerMinute = Enum.GetValues<GainKind>().ToDictionary(k => k.ToString(), k => Enumerable.Range(0, _gains.GetLength(1)).Select(minute => _gains[(int)k - 1, minute])),
             othersShare = OthersShare,
         };
     }
