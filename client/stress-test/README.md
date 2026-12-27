@@ -57,7 +57,7 @@ Movement comes from a fixed seed at 20 updates a second, standing in for the ser
 
 ## Build it
 
-Needs Godot 4.8 (.NET version), its export templates, and the .NET 10 SDK, which Godot 4.8 requires. The rest of the repository stays on .NET 8 and doesn't include this folder.
+Needs Godot 4.8 (.NET version), its export templates, and the .NET 10 SDK, which Godot 4.8 requires. The rest of the repository also uses .NET 10, but its solution doesn't include this folder.
 
 ```
 godot --headless --path . --export-release Windows

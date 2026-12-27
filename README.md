@@ -12,7 +12,7 @@ reports/              the 20-seed batch reports and one seed-42 debugging run
 
 ## Run it
 
-Needs the .NET 8 SDK.
+Needs the .NET 10 SDK.
 
 ```
 dotnet test
@@ -84,7 +84,7 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 
 ## Godot stress test
 
-[client/stress-test](client/stress-test/README.md) draws an 80-player, 48-squad battle to decide whether Godot stays as the client engine. It has its own .NET 10 setup and isn't part of `Soulbound.sln`, so `dotnet test` here needs only .NET 8.
+[client/stress-test](client/stress-test/README.md) draws an 80-player, 48-squad battle to decide whether Godot stays as the client engine. It isn't part of `Soulbound.sln`, so `dotnet test` here doesn't build it.
 
 ## Known limits (read the report with these in mind)
 
