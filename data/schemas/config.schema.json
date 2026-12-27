@@ -25,7 +25,9 @@
         "spirit",
         "powerBudgets",
         "soul",
-        "rarityDrawWeights"
+        "rarityDrawWeights",
+        "economy",
+        "pvp"
       ],
       "properties": {
         "formMultipliers": {
@@ -82,6 +84,36 @@
               "maxItems": 5
             }
           }
+        },
+        "economy": {
+          "type": "object",
+          "required": [
+            "creatureCoin",
+            "questCoinRange",
+            "sellToNpcFraction",
+            "repairFraction",
+            "marketTax",
+            "priceAnchors"
+          ],
+          "properties": {
+            "priceAnchors": {
+              "type": "object",
+              "required": [
+                "weapon",
+                "potion",
+                "shard"
+              ],
+              "additionalProperties": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "marketTax": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
         }
       }
     },
@@ -96,7 +128,8 @@
         "essence",
         "bots",
         "skillEffects",
-        "world"
+        "world",
+        "sharedWorld"
       ],
       "properties": {
         "combat": {
@@ -139,6 +172,40 @@
                     "type": "number",
                     "exclusiveMinimum": 0
                   }
+                }
+              }
+            }
+          }
+        },
+        "sharedWorld": {
+          "type": "object",
+          "required": [
+            "mixSpecShares",
+            "economy",
+            "pvp",
+            "karma",
+            "vow"
+          ],
+          "properties": {
+            "economy": {
+              "type": "object",
+              "properties": {
+                "priceRule": {
+                  "enum": [
+                    "drift",
+                    "banded"
+                  ]
+                }
+              }
+            },
+            "pvp": {
+              "type": "object",
+              "properties": {
+                "fledglingAppliesTo": {
+                  "enum": [
+                    "firstLife",
+                    "everyLife"
+                  ]
                 }
               }
             }

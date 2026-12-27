@@ -283,6 +283,58 @@
       "_comment": "Numbers tab, 'Defeat' in conditions: any win in a party of 3 or fewer where the player dealt at least 20% of the damage. Gates the Defeat-style counters (elite_kills, champion_kills). duels_won stays solo by definition.",
       "maxPartySize": 3,
       "minDamageShare": 0.2
+    },
+    "economy": {
+      "_comment": "Items tab, 'The economy', and the inflation target from the Items and Auto-Balance tabs. The creature tier the spec calls Standard is 'common' here.",
+      "creatureCoin": {
+        "lesser": 2,
+        "common": 5,
+        "elite": 20,
+        "champion": 80,
+        "calamity": 500
+      },
+      "questCoinRange": [
+        50,
+        300
+      ],
+      "sellToNpcFraction": 0.4,
+      "repairFraction": 0.1,
+      "marketTax": 0.05,
+      "potionsPerBrew": 3,
+      "priceLimits": [
+        0.5,
+        2
+      ],
+      "maxInflationPerTurning": 0.3,
+      "targetCoinPerHour": [
+        100,
+        400
+      ],
+      "priceAnchors": {
+        "weapon": 100,
+        "potion": 10,
+        "shard": 15
+      }
+    },
+    "pvp": {
+      "_comment": "Multiplayer, Items, New Players, Races and Simulation tabs.",
+      "lootFractionWilds": 0.5,
+      "lootFractionContested": 1.0,
+      "fledglingEndsAtLifeLevel": 10,
+      "muchWeakerLifeLevels": 10,
+      "damageBetweenPlayers": 0.25,
+      "killsForBounty": 3,
+      "killsPerBountyTier": 3,
+      "maxKarmaTilt": 1.0,
+      "maxGrieferDeathShare": 0.15,
+      "mercyRaceCategories": [
+        "spirit",
+        "humanoid"
+      ],
+      "crueltyRaceCategories": [
+        "monster",
+        "undead"
+      ]
     }
   },
   "assumed": {
@@ -457,6 +509,10 @@
         "social": {
           "regular": 0.5,
           "casual": 0.5
+        },
+        "griefer": {
+          "regular": 0.6,
+          "hardcore": 0.4
         }
       },
       "personalities": {
@@ -729,6 +785,51 @@
           "tameWeight": 0.02,
           "performWeight": 0.15,
           "scoutWeight": 0.02
+        },
+        "griefer": {
+          "targetLevelOffset": 1,
+          "minHpFractionAfterFight": 0.25,
+          "fleeBelowHp": 0.15,
+          "riskAppetite": 0.35,
+          "levelsAboveMax": 3,
+          "retreatMistakeChance": 0.25,
+          "exploreWeight": 0.05,
+          "meditateWeight": 0.02,
+          "spareChance": 0.02,
+          "restBelowHp": 0.5,
+          "travelChance": 0.01,
+          "craftWeight": 0.01,
+          "varietyPreference": 0.5,
+          "hazardFleeChance": 0.5,
+          "tierPreference": 1.0,
+          "healWeight": 0.02,
+          "persuadeWeight": 0,
+          "tradeWeight": 0,
+          "neverHunts": false,
+          "steeringStrength": 0.6,
+          "branchAffinity": {
+            "hunt": 1.0,
+            "explore": 0.2,
+            "travel": 0.2,
+            "meditate": 0.1,
+            "spare": 0.1,
+            "heal": 0.1,
+            "persuade": 0.1,
+            "craft": 0.1,
+            "trade": 0.1,
+            "tend": 0.2,
+            "brew": 0.1,
+            "gather": 0.1,
+            "tame": 0.4,
+            "perform": 0.1,
+            "scout": 0.2
+          },
+          "tendWeight": 0,
+          "brewWeight": 0,
+          "gatherWeight": 0,
+          "tameWeight": 0.02,
+          "performWeight": 0,
+          "scoutWeight": 0
         }
       },
       "stretchMinHpFraction": 0.1,
@@ -850,6 +951,19 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Karma tilt (SPEC): Dyllan approved 2026-12-27 that karma at most doubles the odds of the races it favours, for mercy and cruelty alike. The value was already 1.0 as an assumption, so it moves to spec.pvp.maxKarmaTilt and no result changes.",
+      "Karma tilt (ASSUMED): karma.maxRaceTilt is split into maxMercyTilt and maxCrueltyTilt, both still 1.0, so no result changes. Two paired tests tried 3.0, once for both and once for cruelty only.",
+      "Run 16 (new-player protection, SPEC): Dyllan approved 2026-12-26 that every life gets the protection again, not only the first. It replaces the assumed fledglingAppliesTo. Still ASSUMED: the 5 in-game days count play time.",
+      "Bounty victims (SPEC): Dyllan approved 2026-12-26 that killing a player with a bounty is never cruel and always pays, however much weaker, unless they keep the vow. The simulator already did this, so no result changes.",
+      "Run 15 (prices, SPEC): Dyllan approved 2026-12-26 that each price stays between half and double its listed value (spec.economy.priceLimits), which replaces the assumed free drift. Also a fix: prices now change once per in-game day, as the Factions tab says, not once per real day as in runs 11 to 14. How fast a price moves inside its limits stays ASSUMED (priceExponent 0.25, not tuned).",
+      "Run 14 (damage between players, SPEC): Dyllan approved 2026-12-26 that players deal a quarter of normal damage to each other, because even player fights ended in 3 seconds against the Numbers tab's 10 to 15. It replaces the what-if pvp.damageMultiplier and is now spec.pvp.damageBetweenPlayers.",
+      "Bounties (SPEC): Dyllan approved 2026-12-26 that a bounty starts at 3 player kills, pays 50 coin, and rises every 3 kills to 300 coin at 15. The values were already 3 and 3 as assumptions, so they move to spec.pvp and no result changes. Still ASSUMED: killing a bountied player does not count toward your own bounty.",
+      "Potions (SPEC): Dyllan approved 2026-12-26 that one crystal shard brews three basic potions. The value was already 3 as an assumption, so it moves to spec.economy.potionsPerBrew and no result changes.",
+      "Inflation target (SPEC): Dyllan approved 2026-12-26 one limit, under 30% across the turning, in place of 5% per in-game week. It only changes what the report compares against, not a result.",
+      "Run 13 (karma, SPEC): Dyllan approved 2026-12-26 that mercy never cancels cruelty. The race draw now reads the two tallies separately, each as tally / (tally + softening). The softening of 50 and the largest tilt of 1.0 are unchanged and still ASSUMED. Atonement (the Absolution weave, a redemption soul quest) is not simulated, so cruelty only grows.",
+      "Run 12 (much weaker, SPEC): Dyllan approved 2026-12-26 that a much weaker player is 10 or more life levels below the killer. It is now spec.pvp.muchWeakerLifeLevels and replaces the assumed two evolution stages that run 11 used.",
+      "Run 11 (Phase 2, ASSUMED): new block assumed.sharedWorld, used only with --phase 2, and a 'griefer' personality that is a copy of 'fighter' plus stalking. Prices: material base 10 and four craft steps per weapon were set once from the spec's own anchors, so that gathering and crafting a 100-coin weapon and selling it to an NPC pays about 100 coin an hour, the spec's stage 1 figure; crafter income at stage 1 is therefore partly built in, not a result. Karma: a much weaker kill costs 5 (the base weight of a kill) and a vow kill ten times that. No existing constant changed.",
+      "Run 11 (what-if knob, ASSUMED): pvp.damageMultiplier scales damage between players and is 1, so it changes nothing by default. It exists because even player fights end in about 3 seconds against the spec's 10 to 15. One paired batch runs it at 0.3 through --set pvp-damage=0.3; the default was not tuned.",
       "Run 10 (Crystal Slime, spec): the approved condition is 'Absorb 100 ore or gems, or have magic or a magic aspect in your top three affinities'. The affinity half is the magic tag and the tags of the eight aspects (fire, water, earth, wind, light, dark, life, null), not compounds such as ice or lightning. A foe's own tags feed the same tallies, so fighting dark or water foes can meet it without casting anything. ASSUMED for the ore half: one resource node in three holds ore or gems (new constant world.oreEveryNthResource 3, spread evenly over tiers), and the same node counts each time it is gathered. Set once and not tuned.",
       "Run 10 (Social test personality, ASSUMED): 'social' has no share in the spec's bot mix, so normal batches never use it; --personality social runs a batch of only social bots. About 65% of its usual actions are persuading (.35), trading (.15) and performing (.15), and about 10% are hunts. Its fighting settings are the Crafter's. Set once and not tuned.",
       "Run 9 (absorbing materials, ASSUMED): Dyllan's Greater Slime and Elder Slime conditions name plants, ores and objects, which the simulator does not have. A Slime now absorbs each resource node it gathers. Every node in every region is its own kind (12 per region, 480 on the map), a node of tier 3 or higher is rare (new constant world.rareMaterialMinTier 3, the tier of an Elite foe), and rare nodes count each time they are gathered. A bot whose rule says 'A or B' follows only the alternative its personality likes best. Set once before the first batch and not tuned; absorbing a node earns no extra affinity. No existing constant changed.",
@@ -881,6 +995,63 @@
       ],
       "allyDamageRatio": 0.8,
       "formationSeconds": 180
+    },
+    "sharedWorld": {
+      "_comment": "Phase 2. The spec names these rules but gives no number for any of them. Set once before the first batch and not tuned.",
+      "mixSpecShares": {
+        "fighter": 25,
+        "explorer": 15,
+        "crafter": 15,
+        "peaceful": 10,
+        "griefer": 5,
+        "casual": 15
+      },
+      "economy": {
+        "materialBasePrice": 10,
+        "priceExponent": 0.25,
+        "listingFraction": 0.9,
+        "listingDaysOfDemand": 1,
+        "weaponSteps": 4,
+        "materialDropChance": 0.25,
+        "shardDropChance": 0.1,
+        "gatherShardChance": 0.1,
+        "questPlayMinutes": 60,
+        "weaponLifeHuntHours": 10,
+        "repairBelowCondition": 0.5,
+        "brokenWeaponMultiplier": 0.8,
+        "potionStock": 2,
+        "potionHealFraction": 0.3,
+        "drinkPotionBelowHp": 0.35,
+        "crafterMaterialStock": 8,
+        "crafterShardStock": 2
+      },
+      "pvp": {
+        "meetingsPerHourPerPlayer": 0.5,
+        "spotChance": 0.5,
+        "dangerSenseSpotBonus": 0.25,
+        "attackMinPredictedHp": 0.4,
+        "challengeChance": 0.1,
+        "challengePowerBand": 0.2,
+        "stalkChance": 0.2,
+        "stalkSeconds": 300,
+        "attackerFleeBelowHp": 0.25,
+        "duskDays": 5,
+        "contestedInDuskMinTier": 4
+      },
+      "karma": {
+        "muchWeakerKill": 5,
+        "vowKill": 50,
+        "contestedVowMultiplier": 0.5,
+        "softening": 50
+      },
+      "vow": {
+        "takeChance": {
+          "peaceful": 1.0,
+          "crafter": 0.25,
+          "casual": 0.25
+        },
+        "escapeStock": 5
+      }
     }
   }
 }

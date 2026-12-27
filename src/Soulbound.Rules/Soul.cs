@@ -11,6 +11,9 @@ public sealed class SoulRecord
     public List<string> PendingEchoes { get; } = [];
     public string? RaceInfluenceCategory { get; set; }
     public HashSet<string> Codex { get; } = new();
+    /// <summary>Karma belongs to the soul and is built from the moral tags of every life (Factions tab).</summary>
+    public double Mercy { get; set; }
+    public double Cruelty { get; set; }
 }
 
 public sealed record Distillation(double Earned, double LifetimeAffinity, double DeedBonus, List<string> Purchases, string? DeathImprint);
@@ -28,6 +31,7 @@ public static class SoulEngine
         soul.LifetimeEssence += earned;
         soul.EssenceBank = (asm.UnspentEssenceCarriesOver ? soul.EssenceBank : 0) + earned;
         foreach (var id in life.Skills.Keys) soul.Codex.Add(id);
+        soul.Mercy += life.Lifetime.GetValueOrDefault("mercy"); soul.Cruelty += life.Lifetime.GetValueOrDefault("cruelty");
 
         // Last life's imprints were consumed; buy fresh ones.
         soul.PendingEchoes.Clear(); soul.AffinityMemory.Clear(); soul.RaceInfluenceCategory = null;
@@ -77,8 +81,17 @@ public static class SoulEngine
         return $"{first} affinity (died to {killedBy})";
     }
 
-    /// <summary>Weighted draw at rebirth: rarity weights 50/30/20 across the classes present, even within a class; race influence doubles a category. A new soul's first life is Humanoid.</summary>
-    public static RaceDef DrawRace(ContentSet c, SoulRecord soul, Random rng)
+    /// <summary>Multiplayer tab: a player killed by a player takes a death imprint from the killer's power. ASSUMED: affinity for the killer's strongest tag.</summary>
+    public static string? SeedPlayerDeathImprint(ContentSet c, SoulRecord soul, LifeState killer)
+    {
+        if (killer.Lifetime.Count == 0) return null;
+        var tag = killer.Lifetime.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).First().Key;
+        soul.AffinityMemory[tag] = soul.AffinityMemory.GetValueOrDefault(tag) + c.Config.Assumed.Essence.AffinityMemoryAmount;
+        return $"{tag} affinity (died to a player)";
+    }
+
+    /// <summary>Weighted draw at rebirth: rarity weights 50/30/20 across the classes present, even within a class; race influence doubles a category. A new soul's first life is Humanoid. With <paramref name="karma"/> on, mercy and cruelty tilt it too.</summary>
+    public static RaceDef DrawRace(ContentSet c, SoulRecord soul, Random rng, bool karma = false)
     {
         var races = c.Races.Values.OrderBy(r => r.Number).ToList();
         if (soul.Lives == 0) { var humanoids = races.Where(r => r.Category == "humanoid").ToList(); return humanoids[rng.Next(humanoids.Count)]; }
@@ -87,6 +100,7 @@ public static class SoulEngine
         {
             var sameRarity = races.Count(x => x.Rarity == r.Rarity);
             var w = weights[r.Rarity] / sameRarity;
+            if (karma) w *= Pvp.RaceWeight(c.Config, r.Category, soul.Mercy, soul.Cruelty);
             return soul.RaceInfluenceCategory == r.Category ? w * 2 : w;
         }
         var total = races.Sum(Weight);

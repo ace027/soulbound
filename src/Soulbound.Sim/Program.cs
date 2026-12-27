@@ -4,6 +4,7 @@ using Soulbound.Rules;
 using Soulbound.Sim;
 
 // usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out] [--first-race slime] [--personality social] [--first-life-hours 25]
+//        [--phase 2 [--off economy,pvp,karma,vow] [--set stalk=0.4,pvp-damage=0.3]]
 var opts = ParseArgs(args);
 var seed = int.Parse(opts.GetValueOrDefault("seed", "42"));
 var botCount = int.Parse(opts.GetValueOrDefault("bots", "100"));
@@ -19,18 +20,27 @@ var firstRace = opts.GetValueOrDefault("first-race");
 if (firstRace is not null && !content.Races.ContainsKey(firstRace)) { Console.Error.WriteLine($"unknown race '{firstRace}'"); return 1; }
 var personality = opts.GetValueOrDefault("personality");
 if (personality is not null && !content.Config.Assumed.Bots.Personalities.ContainsKey(personality)) { Console.Error.WriteLine($"unknown personality '{personality}'"); return 1; }
-var bots = BotFactory.Build(content, seed, botCount, firstRace, personality);
 var firstLifeHours = double.Parse(opts.GetValueOrDefault("first-life-hours", "0"), System.Globalization.CultureInfo.InvariantCulture);
-var sim = new Simulator(content, days, firstLifeHours);
+var shared = opts.GetValueOrDefault("phase", "1") == "2";
+if (shared && firstLifeHours > 0) { Console.Error.WriteLine("--first-life-hours works only without --phase 2"); return 1; }
+if (shared) ApplySettings(content.Config, opts.GetValueOrDefault("set"));
+var bots = BotFactory.Build(content, seed, botCount, firstRace, personality, shared ? content.Config.Assumed.SharedWorld.MixSpecShares : null);
+SharedWorld? world = null;
+var sim = new Simulator(content, days, firstLifeHours: firstLifeHours);
 var clock = Stopwatch.StartNew();
-Parallel.ForEach(bots, bot => sim.Run(bot));   // bots are independent in Phase 1 and each owns its own Random, so order does not matter
+if (shared)
+{
+    world = new SharedWorld(content, days, WorldSwitches.Without(opts.GetValueOrDefault("off", "").Split(',', StringSplitOptions.RemoveEmptyEntries)));
+    world.Run(bots, seed);   // one shared world: one step at a time, in clock order
+}
+else Parallel.ForEach(bots, bot => sim.Run(bot));   // bots are independent in Phase 1 and each owns its own Random, so order does not matter
 Console.WriteLine($"Simulated {bots.Count} bots × {days} days in {clock.Elapsed.TotalSeconds:0.0}s");
 
 // Spec: every run guarantees a minimum number of lives per race. A soul's first life is always Humanoid, so rare races
 // come only from rebirth; top-up bots start as the short race and are kept out of the overall tables.
 var minLives = content.Config.Assumed.Bots.MinLivesPerRace;
 var topUps = new List<BotAgent>();
-for (var round = 0; firstLifeHours <= 0 && round < 20; round++)   // a first-life batch compares one race at a time, so it needs no top-ups
+for (var round = 0; round < 20 && !shared && firstLifeHours <= 0; round++)   // extra bots would change a shared world, and a first-life batch compares one race at a time
 {
     var have = bots.Concat(topUps).SelectMany(b => b.Lives).GroupBy(l => l.RaceId).ToDictionary(g => g.Key, g => g.Count());
     var added = new List<BotAgent>();
@@ -49,6 +59,11 @@ var run = new RunInfo(seed, botCount, days,
     bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => g.Count()),
     bots.GroupBy(b => b.Schedule).ToDictionary(g => g.Key, g => g.Count()), topUps.Count, minLives);
 var (markdown, json) = ReportBuilder.Build(content, run, bots, topUps);
+if (world is not null)
+{
+    var (worldMd, worldJson) = WorldReport.Build(content, world, bots);
+    markdown += "\n" + worldMd; ((Dictionary<string, object>)json)["world"] = worldJson;
+}
 Directory.CreateDirectory(outDir);
 File.WriteAllText(Path.Combine(outDir, "report.md"), markdown);
 File.WriteAllText(Path.Combine(outDir, "report.json"), JsonSerializer.Serialize(json, new JsonSerializerOptions { WriteIndented = true, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals }));
@@ -61,6 +76,22 @@ static Dictionary<string, string> ParseArgs(string[] a)
     var d = new Dictionary<string, string>();
     for (var i = 0; i + 1 < a.Length; i += 2) d[a[i].TrimStart('-')] = a[i + 1];
     return d;
+}
+
+// Test settings for paired runs; the shipped values stay in config.json.
+static void ApplySettings(GameConfig c, string? text)
+{
+    var a = c.Assumed.SharedWorld;
+    foreach (var part in (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+    {
+        var (key, value) = (part.Split('=')[0], part.Split('=')[1]);
+        switch (key)
+        {
+            case "stalk": a.Pvp.StalkChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "pvp-damage": c.Spec.Pvp.DamageBetweenPlayers = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            default: throw new ArgumentException($"unknown setting '{part}'");
+        }
+    }
 }
 
 static string FindDataDir()
