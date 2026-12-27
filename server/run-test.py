@@ -132,7 +132,7 @@ def run_with(crowd, seed, gen0, a, extra, db, folder, s_out, b_out):
         while (line := server.stdout.readline()) and line != "started\n":
             pass
         started, watch = time.monotonic(), CpuWatch(db) if db else None
-        limit = a.warmup + a.seconds + 300
+        limit = a.warmup + 1.5 * a.seconds + 300   # the check after a run plays it again
         codes = server.wait(limit), bots.wait(60)
     finally:
         for p in (server, bots):
@@ -187,6 +187,21 @@ def world_section(kept, name):
         w = lambda x: x["measured"]["worldChangeMs"]
         saved = lambda k, form: both(r, lambda x: x["saving"][k], form) if r[0].get("saving") else "-"
         lines.append(f"| {name(s)} | {both(r, lambda x: w(x)['p99'], '{:.0f} ms')} | {both(r, lambda x: w(x)['worst'], '{:.0f} ms')} | {saved('states', '{:.0f}')} | {both(r, lambda x: x['saving']['stateMs']['worst'], '{:.1f} ms') if r[0].get('saving') else '-'} | {saved('stateKilobytes', '{:.0f} kB')} |")
+    return lines
+
+
+def memory_section(kept, name, a):
+    """Whether memory keeps growing, for a run of at least 15 minutes. Compares the last whole minute with the 10th minute of the run, warm-up included."""
+    at = max(0, 10 - a.warmup // 60 - 1)
+    if a.seconds < 900:
+        return []
+    lines = ["", "## Memory over a long run", "", "Each number is the average of one minute. The test's own notes are left out, because the game's server would not have them.", "",
+             "| Crowd | Memory setting | Seed | What | 10th minute | Highest after it | Last minute | Growth from the 10th to the last (limit 5%) |", "|---|---|---|---|---|---|---|---|"]
+    for s in kept:
+        for r in s["runs"]:
+            for k, what in (("workingSetMb", "All memory"), ("dataMb", "The game's data in .NET")):
+                v = r["measured"]["memoryPerMinute"][k]
+                lines.append(f"| {name(s)} | {r['seed']} | {what} | {v[at]:.1f} MB | {max(v[at + 1:]):.1f} MB | {v[-1]:.1f} MB | {v[-1] / v[at] - 1:+.1%} |")
     return lines
 
 
@@ -247,6 +262,7 @@ def report(sets, a, extra):
             r = s["runs"]
             lines.append(f"| {name(s)} | {med(r, lambda x: v(x)['fightersInView']):.0f} | {med(r, lambda x: v(x)['hitsPerSecond']):.0f} | {med(r, lambda x: v(x)['updatesSeenShare']):.1%} | {min(v(x)['leastUpdatesSeenShare'] for x in r):.1%} | {both(r, lambda x: v(x)['longestStepMs'], '{:.0f} ms')} |")
     lines += world_section(kept, name)
+    lines += memory_section(kept, name, a)
     lines += ["", "## Every attempt", "", "| Crowd | Memory setting | Set | Most processor time others took | Latest turn of a bot | Used |", "|---|---|---|---|---|---|"]
     for s in sets:
         lines.append(f"| {name(s)} | {s['attempt']} | {max(m(r)['othersShare'] for r in s['runs']):.2%} | {max(r['bots']['latestTurnMs'] for r in s['runs']):.0f} ms | {'yes' if s['kept'] else 'no, disturbed'} |")

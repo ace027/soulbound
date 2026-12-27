@@ -47,6 +47,8 @@ public interface IKeeper : IDisposable
     void WaitForMore(TimeSpan most) => Thread.Sleep(most);
     /// <summary>After the last update: saves everyone, and waits until it is done.</summary>
     void Finish(Region region) { }
+    /// <summary>How much memory the notes for <see cref="Report"/> take, which the game's server would not have.</summary>
+    long NotesBytes => 0;
     /// <summary>Counts for the timing report, or null if there is nothing to say.</summary>
     object? Report() => null;
 }

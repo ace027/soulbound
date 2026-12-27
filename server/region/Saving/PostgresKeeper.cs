@@ -199,6 +199,8 @@ public sealed class PostgresKeeper : IKeeper
     /// <summary>The database went away or is still starting. Anything else is a mistake in this program and must be seen.</summary>
     private static bool IsConnection(Exception e) => e is TimeoutException or IOException or System.Net.Sockets.SocketException || (e is Npgsql.PostgresException p ? p.SqlState.StartsWith("57P") || p.SqlState.StartsWith("08") : e is DbException);
 
+    public long NotesBytes { get { lock (_counting) return 8L * (_commitMs.Capacity + _waitMs.Capacity + _stateMs.Capacity); } }
+
     public object Report()
     {
         lock (_counting)
