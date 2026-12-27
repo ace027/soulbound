@@ -14,7 +14,7 @@ public static class SavedPlayers
         File.WriteAllText(path, JsonSerializer.Serialize(players.Select(s =>
         {
             var p = new Player { Id = s.Player, Side = 0, Radius = 0, Life = null! }; records.Read(content, s.Record, p, 0);
-            return new { id = s.Player, region = s.To, savedAt = s.At, bytes = s.Record.Length, level = p.Life.LifeLevel, stage = p.Life.Stage, form = p.Life.FormId, deaths = p.Deaths, skills = p.Life.Skills.Keys, crossings = p.Crossings, hp = p.Hp, will = p.Will };
+            return new { id = s.Player, region = s.To, savedAt = s.At, played = s.Played, bytes = s.Record.Length, level = p.Life.LifeLevel, stage = p.Life.Stage, form = p.Life.FormId, deaths = p.Deaths, skills = p.Life.Skills.Keys, crossings = p.Crossings, hp = p.Hp, will = p.Will };
         })));
     }
 }

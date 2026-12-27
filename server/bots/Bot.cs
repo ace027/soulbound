@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using Soulbound.Regions;
 using Soulbound.Regions.Saving;
+using Soulbound.Regions.Ground;
 
 namespace Soulbound.Bots;
 
@@ -77,13 +78,17 @@ public sealed class Bot
     public int Results { get; private set; }
     public int Gains { get; private set; }
     public Shown Shown { get; } = new();
-    /// <summary>What had been shown when a server that had stopped was back, and how long this bot got no updates.</summary>
+    /// <summary>What had been shown when a server that had stopped was back, when the bot got its first update from the new one, and the last update it had from the old one.</summary>
     public object? ShownBeforeRestart { get; private set; }
-    public double RestartSeconds { get; private set; }
+    public long RestartedAt { get; private set; }
+    public int LastUpdateBeforeRestart { get; private set; }
     /// <summary>From the last update of one region to the first of the next, as the player sees it.</summary>
     public List<(long At, float Ms)> CrossingMs { get; } = [];
     /// <summary>When the first update came, or 0.</summary>
     public long FirstState { get; private set; }
+    public int WorldChanges { get; private set; }
+    /// <summary>Set this to keep every world change with its number. Changes can arrive out of order; the numbers put them right.</summary>
+    public List<(int Number, PlaceChange Change)>? KeptChanges { get; set; }
     public List<string> Problems { get; } = [];
     public List<float> AnswerMs { get; } = [];
     public long PacketsLost => _toServer.Lost + _fromServer.Lost;
@@ -156,7 +161,7 @@ public sealed class Bot
         if (kind == PacketKind.State && crossings >= _crossings)
         {
             if (crossings > _crossings) { CrossingMs.Add((now, (float)((now - _lastState) * 1000.0 / Stopwatch.Frequency))); _crossings = crossings; l.UpdateSeen = -1; }
-            if (_restarting) { _restarting = false; RestartSeconds = (now - _lastState) / (double)Stopwatch.Frequency; }
+            if (_restarting) { _restarting = false; RestartedAt = now; }
             _here = l; _lastState = now; if (FirstState == 0) FirstState = now;
             if (update > l.UpdateSeen) { l.UpdateSeen = update; _x = x + l.MiddleX; _z = z + l.MiddleZ; }
             _unconfirmed.RemoveAll(a => a.Action.ActionId <= confirmed);
@@ -167,6 +172,7 @@ public sealed class Bot
             if (number <= l.MessagesReceived || !l.Early.Add(number)) continue;   // had it already
             while (l.Early.Remove(l.MessagesReceived + 1)) l.MessagesReceived++;
             if (m.Kind == MessageKind.Gain) { Gains++; if (!Shown.Add(m)) Problems.Add($"player {_player} was shown {m.Gain} {m.Value} {m.What} twice"); continue; }
+            if (m.Kind == MessageKind.WorldChange) { WorldChanges++; KeptChanges?.Add((number, m.Change!)); continue; }
             Results++;
             if (_unanswered.Remove(m.ActionId, out var asked)) AnswerMs.Add((float)((now - asked) * 1000.0 / Stopwatch.Frequency));
             else Problems.Add($"a second result for action {m.ActionId}, or a result nobody asked for");
@@ -181,7 +187,7 @@ public sealed class Bot
         if (l.Key != 0)
         {
             // Another server has taken over. It numbers everything from the start, and may have undone the newest actions, with a lower count of crossings.
-            ShownBeforeRestart = Shown.Copy(); _restarting = true;
+            ShownBeforeRestart = Shown.Copy(); LastUpdateBeforeRestart = l.UpdateSeen; _restarting = true;
             l.Sequence = 0; l.MessagesReceived = 0; l.Early.Clear(); l.UpdateSeen = -1; _crossings = 0; _optionalThrough = ActionsAsked;
             foreach (var id in _unanswered.Keys.Where(id => _unconfirmed.All(a => a.Action.ActionId != id)).ToList()) _unanswered.Remove(id);   // done by the old server, which can't answer any more
         }

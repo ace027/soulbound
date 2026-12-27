@@ -11,9 +11,9 @@ public static class BotCrowd
     /// <param name="regions">How many region servers there are, on ports one after another.</param>
     /// <param name="patienceSeconds">How long servers may be silent before a bot gives up.</param>
     /// <param name="latestTurnMs">The longest a bot had to wait for its turn. Many milliseconds mean the bots, not the server, were too slow.</param>
-    public static Bot[] Play(Scenario scenario, int seed, IPEndPoint server, double delay, double jitter, double loss, out double latestTurnMs, int regions = 1, double patienceSeconds = 3)
+    public static Bot[] Play(Scenario scenario, int seed, IPEndPoint server, double delay, double jitter, double loss, out double latestTurnMs, bool keepWorldChanges = false, int regions = 1, double patienceSeconds = 3)
     {
-        var bots = Enumerable.Range(0, scenario.Players).Select(p => new Bot(scenario, p, seed, server, delay, jitter, loss, regions)).ToArray();
+        var bots = Enumerable.Range(0, scenario.Players).Select(p => new Bot(scenario, p, seed, server, delay, jitter, loss, regions) { KeptChanges = keepWorldChanges ? [] : null }).ToArray();
         var arrivals = new ConcurrentQueue<Packet>(); var free = new ConcurrentBag<byte[]>();
         using var stop = new CancellationTokenSource();
         foreach (var bot in bots) _ = bot.Listen(arrivals, free, stop.Token);

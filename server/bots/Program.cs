@@ -19,19 +19,19 @@ var scenario = world ? WorldMap.Region(0) : Scenario.Make(crowd, (int)Number("pl
 var seed = (int)Number("seed", 1); var server = new IPEndPoint(IPAddress.Loopback, (int)Number("port", 27000));
 double delay = Number("delay", 40), jitter = Number("jitter", 10), loss = Number("loss", 1);
 
-var bots = BotCrowd.Play(scenario, seed, server, delay, jitter, loss, out var latest, world ? WorldMap.Regions : 1, Number("patience", 3));
+var bots = BotCrowd.Play(scenario, seed, server, delay, jitter, loss, out var latest, regions: world ? WorldMap.Regions : 1, patienceSeconds: Number("patience", 3));
 
 var end = Stopwatch.GetTimestamp(); var crossings = bots.SelectMany(b => b.CrossingMs.Where(c => c.At - b.FirstState >= Number("warmup", 0) * Stopwatch.Frequency)).Select(c => c.Ms).Order().ToArray(); var restarts = bots.Where(b => b.ShownBeforeRestart is not null).ToList(); var answers = bots.SelectMany(b => b.AnswerMs).Order().ToArray(); var problems = bots.SelectMany(b => b.Problems).ToList();
 var forgotten = bots.Sum(b => b.Forgotten(end)); var unfinished = bots.Count(b => !b.Finished);
 var report = new
 {
-    delayMs = delay, jitterMs = jitter, lossPercent = loss, actionsAsked = bots.Sum(b => b.ActionsAsked), results = bots.Sum(b => b.Results), gains = bots.Sum(b => b.Gains), forgotten, unfinished,
+    delayMs = delay, jitterMs = jitter, lossPercent = loss, actionsAsked = bots.Sum(b => b.ActionsAsked), results = bots.Sum(b => b.Results), gains = bots.Sum(b => b.Gains), worldChanges = bots.Sum(b => b.WorldChanges), forgotten, unfinished,
     problems = problems.Count, firstProblems = problems.Take(5),
     seenAnswerMs = answers.Length == 0 ? null : new { median = answers[answers.Length / 2], p99 = answers[(int)(answers.Length * 0.99)], worst = answers[^1] },
     packetsLostShare = bots.Sum(b => b.PacketsLost) / (double)Math.Max(1, bots.Sum(b => b.PacketsLost + b.PacketsPassed)),
     latestTurnMs = latest,
     seenCrossingMs = crossings.Length == 0 ? null : new { count = crossings.Length, median = crossings[crossings.Length / 2], p99 = crossings[(int)(crossings.Length * 0.99)], worst = crossings[^1] },
-    restarted = restarts.Count, restartSeconds = restarts.Select(b => b.RestartSeconds).DefaultIfEmpty(0).Max(),
+    restarted = restarts.Count, restartedAt = restarts.Select(b => b.RestartedAt).DefaultIfEmpty(0).Max(), lastUpdateBeforeRestart = restarts.Select(b => b.LastUpdateBeforeRestart).DefaultIfEmpty(0).Max(),
     crossings = bots.Select(b => b.Crossings), shown = bots.Select(b => b.Shown.Copy()), shownBeforeRestart = bots.Select(b => b.ShownBeforeRestart),
 };
 var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase });

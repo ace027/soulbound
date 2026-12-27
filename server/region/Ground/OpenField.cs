@@ -3,24 +3,29 @@ namespace Soulbound.Regions.Ground;
 /// <summary>The stand-in: a field with 2,000 round trees and rocks that never change. Squads walk straight at their goal and slide around what they meet.</summary>
 public sealed class OpenField : IGround
 {
-    private const int Obstacles = 2000;
+    private const int Count = 2000;
     private const float Cell = 10, MaxRadius = 1.5f, MaxBody = 3;
     private static readonly int Side = (int)(Scenario.Size / Cell) + 1;
     private readonly List<(float X, float Z, float Radius)>?[] _cells = new List<(float, float, float)>?[Side * Side];
 
-    public OpenField(int seed)
+    /// <param name="keepClear">Where no tree or rock may stand. The others stay where they were.</param>
+    public OpenField(int seed, Func<float, float, bool>? keepClear = null)
     {
         var rng = new Random(seed);
-        for (var i = 0; i < Obstacles; i++)
+        for (var i = 0; i < Count; i++)
         {
             var x = (rng.NextSingle() - 0.5f) * Scenario.Size; var z = (rng.NextSingle() - 0.5f) * Scenario.Size;
-            (_cells[Along(z) * Side + Along(x)] ??= []).Add((x, z, 0.4f + rng.NextSingle() * (MaxRadius - 0.4f)));
+            var radius = 0.4f + rng.NextSingle() * (MaxRadius - 0.4f);
+            if (keepClear is null || !keepClear(x, z)) (_cells[Along(z) * Side + Along(x)] ??= []).Add((x, z, radius));
         }
     }
+
+    public IEnumerable<(float X, float Z, float Radius)> Obstacles => _cells.Where(c => c is not null).SelectMany(c => c!);
 
     private static int Along(float v) => Math.Clamp((int)((v + Scenario.Size / 2) / Cell), 0, Side - 1);
 
     public void Update(int update) { }
+    public void FindWays() { }
 
     public void PushOut(ref float x, ref float z, float radius)
     {
@@ -48,5 +53,8 @@ public sealed class OpenField : IGround
     }
 
     public int Change(int player, float x, float z) => 0;
+    public IReadOnlyList<PlaceChange> Changed => [];
+    public int PlaceAt(float x, float z) => -1;
+    public object? Report() => null;
     public ulong Fingerprint() => 0;
 }

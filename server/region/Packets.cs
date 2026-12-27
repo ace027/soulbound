@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using Soulbound.Regions.Ground;
 using Soulbound.Regions.Saving;
+using Soulbound.WorldChanges;
 
 namespace Soulbound.Regions;
 
@@ -10,10 +12,13 @@ namespace Soulbound.Regions;
 // After a player goes to another region, the old server sends Left until the player has the last messages. It looks like State, but only its messages count.
 // State starts with how often the player crossed a border. The server with the highest number is the one the player is on.
 public enum PacketKind : byte { Hello = 1, Play, Welcome, State, Bye, Left }
-public enum MessageKind : byte { Result = 1, Gain }
+public enum MessageKind : byte { Result = 1, Gain, WorldChange }
 
-/// <summary>What the server must get across: the result of an action, or something gained for good.</summary>
-public readonly record struct Message(MessageKind Kind, int ActionId, int Hits, float Damage, GainKind Gain, int Value, string? What);
+/// <summary>What the server must get across: the result of an action, something gained for good, or a change to the place the player is in.</summary>
+public readonly record struct Message(MessageKind Kind, int ActionId, int Hits, float Damage, GainKind Gain, int Value, string? What, PlaceChange? Change = null)
+{
+    public static Message Of(PlaceChange change) => new(MessageKind.WorldChange, 0, 0, 0, 0, 0, null, change);
+}
 
 public static class Packets
 {
@@ -40,9 +45,19 @@ public ref struct PacketWriter(Span<byte> room)
     {
         Put(number); Put((byte)m.Kind);
         if (m.Kind == MessageKind.Result) { Put(m.ActionId); Put((byte)m.Hits); Put(m.Damage); return; }
+        if (m.Kind == MessageKind.WorldChange) { Put(m.Change!); return; }
         Put((byte)m.Gain); Put(m.Value);
         var at = Length++; _room[at] = (byte)Encoding.UTF8.GetBytes(m.What ?? "", _room.Slice(Length, 60)); Length += _room[at];
     }
+
+    /// <summary>At most four pieces or one change to the ground, so it always fits. Centimetres and 1/64 metres fit in two bytes, because a place is 256 m wide.</summary>
+    private void Put(PlaceChange c)
+    {
+        Put((byte)c.Place); Put((byte)c.Pieces.Length); Put((byte)c.Ground.Length);
+        foreach (var (id, p) in c.Pieces) { Put(checked((ushort)id)); Put((byte)p.Kind); Put((byte)((int)p.State << 4 | p.Turn)); PutShort(p.X); PutShort(p.Y); PutShort(p.Z); }
+        foreach (var g in c.Ground) { Put((byte)g.Kind); PutShort(g.X); PutShort(g.Y); PutShort(g.Z); PutShort(g.ToX); PutShort(g.ToY); PutShort(g.ToZ); PutShort(g.Radius); }
+    }
+    private void PutShort(int value) => Put(checked((short)value));
 }
 
 /// <summary>Reads them back. A packet that is too short sets <see cref="Bad"/> and reads as zeros.</summary>
@@ -64,10 +79,25 @@ public ref struct PacketReader(ReadOnlySpan<byte> packet)
     {
         number = Get<int>(); var kind = (MessageKind)Get<byte>();
         if (kind == MessageKind.Result) return new Message(kind, Get<int>(), Get<byte>(), Get<float>(), 0, 0, null);
+        if (kind == MessageKind.WorldChange) return Message.Of(GetChange());
         if (kind != MessageKind.Gain) Bad = true;
         var gain = (GainKind)Get<byte>(); var value = Get<int>(); int length = Get<byte>();
         if (length > _rest.Length) { Bad = true; return default; }
         var what = length == 0 ? null : Encoding.UTF8.GetString(_rest[..length]); _rest = _rest[length..];
         return new Message(kind, 0, 0, 0, gain, value, what);
+    }
+
+    private PlaceChange GetChange()
+    {
+        int place = Get<byte>(), pieces = Get<byte>(), ground = Get<byte>();
+        if (pieces * 10 + ground * 15 > _rest.Length) { Bad = true; return new PlaceChange(place, [], []); }
+        var change = new PlaceChange(place, new PieceChange[pieces], new GroundChange[ground]);
+        for (var i = 0; i < pieces; i++)
+        {
+            int id = Get<ushort>(); var kind = (PieceKind)Get<byte>(); int state = Get<byte>();
+            change.Pieces[i] = new PieceChange(id, new Piece(kind, (PieceState)(state >> 4), Get<short>(), Get<short>(), Get<short>(), (byte)(state & 15)));
+        }
+        for (var i = 0; i < ground; i++) change.Ground[i] = new GroundChange((GroundKind)Get<byte>(), Get<short>(), Get<short>(), Get<short>(), Get<short>(), Get<short>(), Get<short>(), Get<short>());
+        return change;
     }
 }

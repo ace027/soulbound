@@ -52,6 +52,9 @@ public sealed class Measurements(int updates, int players)
     public void Answered(long took, bool gain) { if (!_on) return; var ms = (float)(took * 1000.0 / Stopwatch.Frequency); _answers.Add(ms); if (gain) _gainAnswers.Add(ms); }
     /// <summary>A player who came over a border was sent their first update here.</summary>
     /// <param name="took">Since they left the old region, at the end of the update in which they reached the border.</param>
+    public void Paused(long ticks) => PausedSeconds += ticks / (double)Stopwatch.Frequency;
+    /// <summary>How long the world stood still because saving was behind, in the whole run.</summary>
+    public double PausedSeconds { get; private set; }
     public void Crossed(long took) { if (_on) _crossings.Add((float)(took * 1000.0 / Stopwatch.Frequency)); }
 
     public void End(Totals totals)
@@ -69,7 +72,7 @@ public sealed class Measurements(int updates, int players)
         var t = _totals!;
         return new
         {
-            seconds = Seconds, updates,
+            seconds = Seconds, updates, pausedSeconds = PausedSeconds,
             updateMs = Of(_ms), lateMs = Of(_late), answerMs = Of(_answers.Select(a => (double)a)), answers = _answers.Count, answersOver100Ms = _answers.Count(a => a > 100),
             gainAnswerMs = Of(_gainAnswers.Select(a => (double)a)), gainAnswers = _gainAnswers.Count, crossingMs = Of(_crossings.Select(a => (double)a)), crossings = _crossings.Count, crossingsOver250Ms = _crossings.Count(c => c > 250),
             updatesOver25Ms = _ms.Count(m => m > 25), updatesOver50Ms = _ms.Count(m => m > 50), updatesOver100Ms = _ms.Count(m => m > 100),

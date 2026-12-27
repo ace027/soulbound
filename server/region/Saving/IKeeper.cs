@@ -21,6 +21,8 @@ public interface IKeeper : IDisposable
 {
     /// <summary>Before the first update. The players an earlier server of this region saved, or null if there was none.</summary>
     IReadOnlyList<Arrival>? Recover() => null;
+    /// <summary>The same players as rows, for a test to look at.</summary>
+    IReadOnlyList<SavedPlayer> Recovered => [];
     /// <summary>After <see cref="Recover"/> gave null: saves the players of the new region, and waits until it is done.</summary>
     void Begin(Region region) { }
     /// <summary>Players who came over a border since the last call. The region must take them in its next update.</summary>
@@ -31,6 +33,8 @@ public interface IKeeper : IDisposable
     void Keep(Region region, IReadOnlyList<Gain> gains);
     /// <summary>Every gain up to and including this number is safe.</summary>
     long SavedThrough { get; }
+    /// <summary>How long the oldest records that aren't saved yet have been waiting. The server stops the world when this gets too long, because a crash would undo too much.</summary>
+    TimeSpan Behind => TimeSpan.Zero;
     /// <summary>Waits until more is saved, but no longer than this.</summary>
     void WaitForMore(TimeSpan most) => Thread.Sleep(most);
     /// <summary>After the last update: saves everyone, and waits until it is done.</summary>

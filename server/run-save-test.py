@@ -4,7 +4,8 @@
   python3 server/run-save-test.py crash --seeds 1-5 --out reports/saving-crash
   python3 server/run-save-test.py world --seeds 1-5 --out reports/saving-world
 
-crash: a full battle in which players evolve. The server is killed in the middle, in every second run together with PostgreSQL, and started again at once.
+crash: a full battle in which players evolve. The server is killed in the middle and started again at once. The runs take turns between four crashes:
+only the server; the server and PostgreSQL together; the server while every save takes over 100 ms; and PostgreSQL first, the server 7 seconds later.
 world: nine region servers and 400 players who walk to and fro over the borders.
 The servers and PostgreSQL share processor cores 0 and 1, the bots 2 and 3. Both tests use the stress load of permanent gains.
 """
@@ -14,6 +15,7 @@ from database import Postgres
 base = importlib.import_module("run-test")
 
 REGIONS = 9
+CRASHES = ["server", "server and database", "server, slow database", "database, server 7 s later"]
 
 
 def start_server(a, db, folder, name, *more, seed, cores="0,1"):
@@ -46,9 +48,9 @@ def stop(*programs):
             p.kill()
 
 
-def crash(a, seed, with_database):
+def crash(a, seed, kind):
     folder = tempfile.mkdtemp(prefix="crash-")
-    db = Postgres("0,1", a.disk_ms)
+    db = Postgres("0,1", 100 if kind == CRASHES[2] else a.disk_ms)
     first = second = bots = None
     crowd = ["--crowd", "battle", "--start", "near-evolution", "--warmup", "0"]
     try:
@@ -56,12 +58,15 @@ def crash(a, seed, with_database):
         bots, b_out = start_bots(a, folder, "battle", seed, 90)
         until(first, "started")
         time.sleep(a.seconds + random.Random(seed).random() * 5)   # somewhere in the middle of an update, a save or a wait
+        if kind == CRASHES[3]:
+            db.kill()
+            time.sleep(7)
         killed = time.monotonic()
         first.kill()
-        if with_database:
+        if kind == CRASHES[1]:
             db.kill()
         first.wait()
-        if with_database:
+        if kind in (CRASHES[1], CRASHES[3]):
             db.start()
         recovered = os.path.join(folder, "recovered.json")
         second, s_out = start_server(a, db, folder, "second", *crowd, "--seconds", str(a.seconds), "--recovered", recovered, seed=seed)
@@ -71,11 +76,15 @@ def crash(a, seed, with_database):
         server, b = json.load(open(s_out)), json.load(open(b_out))
         back = {p["id"]: p for p in json.load(open(recovered))}
         before = b["shownBeforeRestart"]
-        lost = base.shown_but_not_saved(before, back, exact=False) + base.shown_but_not_saved(b["shown"], base.show_saved(db, folder), exact=False)
+        lost = base.shown_but_not_saved(before, back, exact=False)
+        # At the end, everyone must have exactly what came back and what they were shown since: nothing earned twice, skipped or lost.
+        known = [{"level": max(s["level"], back[i]["level"]), "stage": max(s["stage"], back[i]["stage"]), "deaths": max(s["deaths"], back[i]["deaths"]), "skills": sorted({*s["skills"], *back[i]["skills"]})} for i, s in enumerate(b["shown"])]
+        lost += base.shown_but_not_saved(known, base.show_saved(db, folder), exact=True)
         c = server["correct"]
         return {
-            "seed": seed, "databaseKilledToo": with_database, "backAfterSeconds": b["restartSeconds"], "playersBack": b["restarted"], "players": server["players"],
-            "oldestRecordSeconds": killed - min(p["savedAt"] for p in back.values()) / 1e9,
+            "seed": seed, "killed": kind, "backAfterSeconds": b["restartedAt"] / 1e9 - killed, "playersBack": b["restarted"], "players": server["players"],
+            # One more update than any bot had heard of may have been played, and one was perhaps under way.
+            "undoneSeconds": (b["lastUpdateBeforeRestart"] + 3 - min(p["played"] for p in back.values())) / 20,
             "shownBefore": {"levels": sum(s["level"] > 0 for s in before), "skills": sum(len(s["skills"]) for s in before), "evolutions": sum(s["stage"] > 1 for s in before), "deaths": sum(s["deaths"] for s in before)},
             "savedButNotYetShown": sum(len(set(back[i]["skills"]) - set(s["skills"])) for i, s in enumerate(before)),
             "lost": len(lost), "firstLost": lost[:5], "correct": c["replayMatches"] and c["recountDifferences"] == 0 and b["problems"] == 0 and b["forgotten"] == 0 and b["unfinished"] == 0,
@@ -135,12 +144,12 @@ def world(a, seed):
 def crash_report(runs, a):
     yes = lambda b: "yes" if b else "NO"
     lines = ["# Killing the server in a full battle", "",
-             f"145 players with 1,000 skills, all close to their first evolution, on the stress load. After {a.seconds:g} to {a.seconds + 5:g} seconds the server is killed, in every second run together with PostgreSQL, and started again at once. {a.disk_ms:g} ms is added to every wait for the database's disk. Processor: {runs[0]['processor']}.", "",
-             "| Seed | Killed | Back after (limit 60 s) | Players back | Oldest saved health and Will (limit 10 s) | Shown before: evolutions, skills, deaths | Shown but lost | Correct afterwards |", "|---|---|---|---|---|---|---|---|"]
+             f"145 players with 1,000 skills, all close to their first evolution, on the stress load. After {a.seconds:g} to {a.seconds + 5:g} seconds the server is killed and started again at once. {a.disk_ms:g} ms is added to every wait for the database's disk, and 100 ms with the slow database. Processor: {runs[0]['processor']}.", "",
+             "| Seed | Killed | Back after (limit 60 s) | Players back | Most play undone for anyone (limit 10 s) | Shown before: evolutions, skills, deaths | Shown but lost | Correct afterwards |", "|---|---|---|---|---|---|---|---|"]
     for r in runs:
         s = r["shownBefore"]
-        lines.append(f"| {r['seed']} | {'server and database' if r['databaseKilledToo'] else 'server'} | {r['backAfterSeconds']:.1f} s | {r['playersBack']} of {r['players']} | {r['oldestRecordSeconds']:.1f} s | {s['evolutions']}, {s['skills']:,}, {s['deaths']} | {r['lost']} | {yes(r['correct'])} |")
-    lines += ["", "Back after is the longest time any player got no updates, from the last update before to the first update after. Shown but lost counts every difference between what the bots had been shown and what the new server loaded, and again at the end. "
+        lines.append(f"| {r['seed']} | {r['killed']} | {r['backAfterSeconds']:.1f} s | {r['playersBack']} of {r['players']} | {r['undoneSeconds']:.1f} s | {s['evolutions']}, {s['skills']:,}, {s['deaths']} | {r['lost']} | {yes(r['correct'])} |")
+    lines += ["", "Back after is the time from killing the server until every player had an update from the new one. Play undone covers health, Will, place, and XP, affinity and mastery towards the next gain. Shown but lost counts every difference between what the bots had been shown and what the new server loaded, and also checks that at the end everyone has exactly what came back plus what they were shown since. "
               "Correct afterwards means that the new server's log replays and adds up, that nothing was shown twice and that every later action got one result."]
     return "\n".join(lines) + "\n"
 
@@ -186,7 +195,7 @@ def main():
     base.build()
     runs = []
     for i, seed in enumerate(base.numbers(a.seeds)):
-        r = crash(a, seed, i % 2 == 1) if a.test == "crash" else world(a, seed)
+        r = crash(a, seed, CRASHES[i % len(CRASHES)]) if a.test == "crash" else world(a, seed)
         runs.append(r)
         print(json.dumps({k: v for k, v in r.items() if k != "processor"}), flush=True)
         json.dump({"arguments": vars(a), "runs": runs}, open(a.out + ".json", "w"), indent=1)

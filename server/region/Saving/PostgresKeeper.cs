@@ -7,7 +7,7 @@ namespace Soulbound.Regions.Saving;
 /// <summary>
 /// Saves players in PostgreSQL. A player's whole record is saved with each of their permanent gains, and everyone's at least every five seconds.
 /// The update thread only turns players into bytes. A second thread writes: everything that piled up during one commit goes into the next. A third one listens for players who come over a border.
-/// While the database can't be reached the region goes on, but gains stay hidden and nobody finishes a crossing.
+/// While the database can't be reached gains stay hidden and nobody finishes a crossing. The region goes on for a few seconds and then stands still: see <see cref="Behind"/>.
 /// </summary>
 public sealed class PostgresKeeper : IKeeper
 {
@@ -33,10 +33,12 @@ public sealed class PostgresKeeper : IKeeper
     private readonly Thread _writer, _listener;
     private Database? _first;
     private Exception? _failed;
-    private long _savedThrough, _recordCount, _bytes, _reconnects, _logBytes;
+    private long _oldestWaiting, _savedThrough, _recordCount, _bytes, _reconnects, _logBytes;
     private readonly long _started = Stopwatch.GetTimestamp();
 
     public long SavedThrough => Volatile.Read(ref _savedThrough);
+    public TimeSpan Behind { get { ThrowIfFailed(); return Volatile.Read(ref _oldestWaiting) is var at and not 0 ? Stopwatch.GetElapsedTime(at) : TimeSpan.Zero; } }
+    private void ThrowIfFailed() { if (Volatile.Read(ref _failed) is { } failed) throw new InvalidOperationException("saving has stopped", failed); }
 
     public PostgresKeeper(string where, int region)
     {
@@ -46,10 +48,12 @@ public sealed class PostgresKeeper : IKeeper
 
     // ---- on the update thread ----------------------------------------------------
 
+    public IReadOnlyList<SavedPlayer> Recovered { get; private set; } = [];
+
     public IReadOnlyList<Arrival>? Recover()
     {
         if (_epoch == 1) return null;
-        var players = _first!.Load(_region);
+        var players = _first!.Load(_region); Recovered = players;
         foreach (var p in players) { _leftAt[p.Player] = p.At; _arrived.Add(p.Player); }
         Start();
         return players.Select(p => new Arrival(p.Player, p.Record)).ToList();
@@ -57,7 +61,7 @@ public sealed class PostgresKeeper : IKeeper
 
     public void Begin(Region region)
     {
-        _first!.AddNew(_region, region.Players.Where(p => p.Present).Select(p => new SavedPlayer(p.Id, _region, Stopwatch.GetTimestamp(), _records.Write(p, region.Updates))).ToList());
+        _first!.AddNew(_region, region.Players.Where(p => p.Present).Select(p => new SavedPlayer(p.Id, _region, Stopwatch.GetTimestamp(), region.Updates, _records.Write(p, region.Updates))).ToList());
         Start();
     }
 
@@ -78,7 +82,7 @@ public sealed class PostgresKeeper : IKeeper
 
     public void Keep(Region region, IReadOnlyList<Gain> gains)
     {
-        if (Volatile.Read(ref _failed) is { } failed) throw new InvalidOperationException("saving has stopped", failed);
+        ThrowIfFailed();
         _toSave.Clear();
         foreach (var g in gains) _toSave.Add(g.Player);
         foreach (var p in _arrived) _toSave.Add(p);   // at once, so that they no longer count as on their way
@@ -90,8 +94,8 @@ public sealed class PostgresKeeper : IKeeper
     private void Hand(Region region, long savedThrough)
     {
         var now = Stopwatch.GetTimestamp(); var players = new List<SavedPlayer>(_toSave.Count + region.Departures.Count);
-        foreach (var id in _toSave) if (region.Players[id] is { Present: true } p) players.Add(new SavedPlayer(id, _region, now, _records.Write(p, region.Updates)));
-        foreach (var d in region.Departures) players.Add(new SavedPlayer(d.Player, d.To, now, d.Record));   // what they gained in this update is in the record
+        foreach (var id in _toSave) if (region.Players[id] is { Present: true } p) players.Add(new SavedPlayer(id, _region, now, region.Updates, _records.Write(p, region.Updates)));
+        foreach (var d in region.Departures) players.Add(new SavedPlayer(d.Player, d.To, now, region.Updates, d.Record));   // what they gained in this update is in the record
         if (players.Count > 0) _work.Add(new Work(savedThrough, [.. players], now));
     }
 
@@ -105,9 +109,9 @@ public sealed class PostgresKeeper : IKeeper
     {
         // The last update's departures were handed over by Keep, so only those who are here are left.
         var now = Stopwatch.GetTimestamp();
-        _work.Add(new Work(0, region.Players.Where(p => p.Present).Select(p => new SavedPlayer(p.Id, _region, now, _records.Write(p, region.Updates))).ToArray(), now));
+        _work.Add(new Work(0, region.Players.Where(p => p.Present).Select(p => new SavedPlayer(p.Id, _region, now, region.Updates, _records.Write(p, region.Updates))).ToArray(), now));
         _work.CompleteAdding(); _writer.Join();
-        if (_failed is not null) throw new InvalidOperationException("saving has stopped", _failed);
+        ThrowIfFailed();
     }
 
     // ---- on their own threads ------------------------------------------------------
@@ -121,6 +125,7 @@ public sealed class PostgresKeeper : IKeeper
             {
                 latest.Clear(); long through = 0, oldest = work.At;
                 do { through = Math.Max(through, work.SavedThrough); foreach (var p in work.Players) latest[p.Player] = p; } while (_work.TryTake(out work));
+                Volatile.Write(ref _oldestWaiting, oldest);
                 batch++; var players = latest.Values.ToArray(); var began = Stopwatch.GetTimestamp();
                 for (var tries = 0; ; tries++)
                 {
@@ -133,6 +138,7 @@ public sealed class PostgresKeeper : IKeeper
                     }
                     catch (Exception e) when (IsConnection(e)) { db?.Dispose(); db = null; Interlocked.Increment(ref _reconnects); if (_stop.Token.WaitHandle.WaitOne(TryAgainAfter)) return; }
                 }
+                Volatile.Write(ref _oldestWaiting, 0);
                 if (through > 0) Volatile.Write(ref _savedThrough, through);
                 _more.Release();
                 lock (_counting) { _commitMs.Add(Stopwatch.GetElapsedTime(began).TotalMilliseconds); _waitMs.Add(Stopwatch.GetElapsedTime(oldest).TotalMilliseconds); _recordCount += players.Length; _bytes += players.Sum(p => (long)p.Record.Length); }

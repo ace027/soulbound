@@ -9,6 +9,9 @@ namespace Soulbound.RegionServer;
 /// <summary>Runs one region in real time: takes in what players sent, updates the region 20 times a second, saves, and answers.</summary>
 public sealed class Server(Region region, Connections net, INearby nearby, IKeeper keeper, StepTimes times, Measurements measured)
 {
+    /// <summary>The world stands still while saving is further behind than this. With everyone saved every five seconds, a crash can then undo at most about nine seconds of play. The plan allows ten.</summary>
+    private static readonly TimeSpan MostBehind = TimeSpan.FromSeconds(4);
+
     private sealed class Seat
     {
         public Outbox Outbox { get; } = new();
@@ -35,6 +38,12 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
         for (var u = 0; u < warmupUpdates + updates; u++)
         {
             if (u == warmupUpdates) measured.Begin(region.Totals);
+            if (keeper.Behind > MostBehind)
+            {
+                var stopped = Stopwatch.GetTimestamp();
+                while (keeper.Behind > MostBehind) Thread.Sleep(5);
+                stopped = Stopwatch.GetTimestamp() - stopped; start += stopped; measured.Paused(stopped);
+            }
             var due = start + u * length;
             for (long wait; (wait = due - Stopwatch.GetTimestamp()) > 0;) { keeper.WaitForMore(TimeSpan.FromSeconds((double)wait / Stopwatch.Frequency)); ShowSaved(); }
             var began = Stopwatch.GetTimestamp();
@@ -106,10 +115,27 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
         // A death comes from someone else's action, or from a squad or creature, and planned gains from nobody's. They are timed from the first action of this update, which is never too kind.
         foreach (var g in region.Gains) _seats[g.Player].Outbox.Add(new Message(MessageKind.Gain, 0, 0, 0, g.Kind, g.Value, g.What), g.Kind == GainKind.Death || _seats[g.Player].ActedIn != region.Updates - 1 ? Math.Min(firstAsked, t) : _seats[g.Player].AskedAt, g.Number);
         foreach (var g in region.Gains) _holding.Add(g.Player);
+        TellOfWorldChanges();
         measured.Gained(region.Gains);
         nearby.Begin(region);
         SendAll(nearbyToo: true);
         times.Add(Step.Sending, t);
+    }
+
+    /// <summary>
+    /// Everyone in a place hears of every change to it. These aren't timed: the player who acted gets the result, which is, in the same packets.
+    /// Someone who arrives over a border or after a crash would first need the place as it is now. That isn't built yet.
+    /// </summary>
+    private void TellOfWorldChanges()
+    {
+        if (region.Ground.Changed.Count == 0) return;
+        foreach (var p in region.Players)
+        {
+            if (!p.Present) continue;
+            var place = region.Ground.PlaceAt(p.X, p.Z);
+            if (place < 0) continue;
+            foreach (var c in region.Ground.Changed) if (c.Place == place) _seats[p.Id].Outbox.Add(Message.Of(c), 0, 0);
+        }
     }
 
     /// <summary>Everyone here gets their update. Whoever left is only sent the messages they don't have yet.</summary>

@@ -143,9 +143,9 @@ public class SavingTests(TestPostgres postgres) : IClassFixture<TestPostgres>
         long last = 0; void Note() { if (region.Gains.Count > 0) last = region.Gains[^1].Number; }
         Play(region, keeper, 1, 100, Note); Until(() => keeper.SavedThrough == last, "the first gains to be saved"); var before = last;
         postgres.Stop();
-        try { Play(region, keeper, 2, 100, Note); Thread.Sleep(300); Assert.True(last > before); Assert.Equal(before, keeper.SavedThrough); }
+        try { Play(region, keeper, 2, 100, Note); Thread.Sleep(300); Assert.True(last > before); Assert.Equal(before, keeper.SavedThrough); Assert.True(keeper.Behind > TimeSpan.FromMilliseconds(250)); }
         finally { postgres.Start(); }
-        Until(() => keeper.SavedThrough == last, "the rest to be saved");
+        Until(() => keeper.SavedThrough == last, "the rest to be saved"); Assert.Equal(TimeSpan.Zero, keeper.Behind);
         keeper.Finish(region);
         using var db = new Database(where);
         Assert.Equal(region.Players.Select(p => p.Life.XpEarned), db.Load(0).Select(p => Loaded(p).Life.XpEarned));

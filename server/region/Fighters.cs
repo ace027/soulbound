@@ -44,8 +44,10 @@ public sealed class Squad : Fighter
     public override double Hp { get; set; }
     /// <summary>1 is steady. Squads never run in this test, so that the load stays the same.</summary>
     public double Morale { get; set; } = 1;
-    public required float HomeX { get; init; }
-    public required float HomeZ { get; init; }
+    public required Fight Fight { get; init; }
+    /// <summary>Where it returns to with nobody in sight, or where its marching order sends it.</summary>
+    public required float HomeX { get; set; }
+    public required float HomeZ { get; set; }
     public Fighter? Target { get; set; }
     /// <summary>The first update in which it can hit again.</summary>
     public int ReadyAt { get; set; }
