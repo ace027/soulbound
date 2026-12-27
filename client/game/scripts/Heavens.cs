@@ -69,7 +69,22 @@ public sealed partial class Heavens : Node3D
 
     private static (float Cloud, float Rain, float Wind) Mood(Weather w) => w switch { Weather.Cloudy => (0.55f, 0, 1.3f), Weather.Rain => (0.90f, 0.55f, 1.6f), Weather.Storm => (1, 1, 2.4f), _ => (0, 0, 1) };
 
-    public void Show(SkyNow now, float dt)
+    /// <summary>Under the land: how strongly the dungeon's core shines, or null under the open sky.</summary>
+    public float? Below { get; set; }
+
+    public void Show(SkyNow now, float dt) { ShowSky(now, dt); if (Below is { } power) ShowBelow(power); else Sun.ShadowEnabled = true; }
+
+    /// <summary>No sky, no weather: a soft light from above gives things their shape, and the lamps do the rest.</summary>
+    private void ShowBelow(float power)
+    {
+        Color Mix(string dead, string alive) => new Color(dead).SrgbToLinear().Lerp(new Color(alive).SrgbToLinear(), power);
+        var light = Mix("7f8cc8", "c9b8d8"); var strength = Mathf.Lerp(0.42f, 0.62f, power); var level = light * strength; var dark = Mix("0a0d1c", "2a2140");
+        Sun.ShadowEnabled = false; Sun.LightColor = light.LinearToSrgb(); Sun.LightEnergy = strength; var way = new Vector3(0.35f, 0.80f, -0.49f).Normalized(); Sun.Basis = Basis.LookingAt(-way, Vector3.Up);
+        Set("daylight", V(level)); Set("shade_tint", V(Mix("5a64a8", "7a70b0"))); Set("sunlit", 0.85f); Set("night", 1f); Set("gust", 0f); Set("wet", 0f); Set("sun_way", way);
+        _air.FogLightColor = dark.LinearToSrgb(); _air.FogDensity = 0.012f; _drops.Visible = _splashes.Visible = false;
+    }
+
+    private void ShowSky(SkyNow now, float dt)
     {
         _seconds += dt;
         // Rain falls only once the clouds have closed, and stops before they part.

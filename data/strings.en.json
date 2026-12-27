@@ -379,6 +379,7 @@
     "ui.open_chest": "Open the chest",
     "ui.parried": "Parried!",
     "ui.perfect_dodge": "Perfect dodge!",
+    "ui.warned": "{0} has seen you. Turn back, or fight.",
     "ui.place.sunfields_dungeon": "Under the old ruin",
     "ui.place.sunfields_town": "Dawnwick",
     "ui.stopped": "Stopped!",

@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>Any creature. It rests until someone comes too close, marks where it will strike, and strikes there. <see cref="Kind"/> says what makes each one different.</summary>
+public sealed partial class Creature : Actor
+{
+    private enum Mood { Rest, Roam, Home, Warn, Chase, WindUp, Strike, Open, Hurt, Stagger, Dead }
+    private const float Asleep = 90;
+
+    private readonly RandomNumberGenerator _rng = new();
+    private LiveCombat _fight = null!;
+    private Effects _effects = null!;
+    private Player _player = null!;
+    private Dungeon? _den;
+    private Feet? _feet;
+    private Mark _mark = null!;
+    private Move _move = null!;
+    private Mood _mood;
+    private Vector3 _home, _goal, _shoveWay;
+    private float _homeYaw, _timer, _shove, _speed, _sink, _impact, _bob, _dead, _shown;
+    private bool _struck, _hidden, _angered;
+
+    public Kind Kind { get; private set; } = null!;
+    public Foe Foe { get; private set; } = null!;
+    /// <summary>The dungeon room it belongs to, or -1 out in the open.</summary>
+    public int Room { get; private set; } = -1;
+    public float Bulk => Kind.Bulk;
+    public Vector3 Middle => Position + Vector3.Up * Kind.Middle;
+    public bool Solid => _mood != Mood.Dead;
+    public bool Angry => _mood is Mood.Warn or Mood.Chase or Mood.WindUp or Mood.Strike or Mood.Open or Mood.Hurt or Mood.Stagger;
+    /// <summary>A mimic nobody has touched yet.</summary>
+    public bool Hidden => _hidden;
+    /// <summary>Whether it goes for this player without being struck first.</summary>
+    public bool Hostile => _angered || Foe.Def.AttacksFirst(_fight.Life.Race);
+    /// <summary>Seconds until the blow lands, or null when none is coming. The test bot reads this the way a person reads the mark.</summary>
+    public float? BlowIn => _mood == Mood.WindUp ? _timer + _impact : _mood == Mood.Strike && !_struck ? _timer - (_move.Seconds - _impact) : null;
+    public float Reach => _move?.Length ?? 0;
+    public IReadOnlyList<Creature> Others { get; set; } = [];
+    public Action<Creature, Blow>? Attacked;
+    /// <summary>It has seen the player and gives them time to leave.</summary>
+    public Action<Creature>? Warned;
+
+    public void Setup(Kind kind, World world, LiveCombat fight, Effects effects, Player player, Vector3 home, float yaw, ulong seed, Dungeon? den = null, int room = -1)
+    {
+        Kind = kind; _fight = fight; _effects = effects; _player = player; _home = home; _homeYaw = yaw; _rng.Seed = seed; _den = den; Room = room; _move = kind.Moves[0];
+        Load(world, kind.Model, kind.StandIn is not null ? ["idle", "ready", "walk", "run"] : [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, .. kind.Roams > 0 ? [WalkClip] : Array.Empty<string>()])]);
+        Model.Scale = Vector3.One * kind.Scale;
+        if (kind.StandIn is { } color) PaintPlain(color);
+        if (den is not null || kind.Townsfolk) AddChild(_feet = new Feet().Setup(Math.Min(kind.Bulk * 0.75f, 0.55f), Math.Max(1.2f, 1.7f * kind.Scale)));
+        AddChild(_mark = new Mark());
+        Reset();
+    }
+
+    private string WalkClip => Kind.Floats ? "drift" : "walk";
+
+    public void Reset()
+    {
+        Foe = Combat.MakeFoe(_fight.Life.Content, _fight.Life.Content.Creatures[Kind.Id], 1);
+        if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent;
+        Position = _feet is null ? World.On(_home.X, _home.Z) : _home; Yaw = Kind.Roams > 0 && _den is null ? _rng.RandfRange(0, Mathf.Tau) : _homeYaw;
+        _sink = 0; _dead = 0; Model.Position = Vector3.Zero; Visible = true;
+        Settle(0); Calm(); Ghost(0);
+    }
+
+    private bool Spirit => Foe.Def.Tags.Contains("spirit");
+    private LiveCreaturesAssumed Numbers => _fight.Life.Content.Config.Assumed.LiveCreatures;
+
+    private void Calm() { _mood = Mood.Rest; _angered = false; _hidden = Kind.Hides; _timer = _rng.RandfRange(3, 8); _mark.Visible = false; Show(Kind.Rests[_rng.RandiRange(0, Kind.Rests.Length - 1)], 0.3f); }
+
+    public void Step(float dt)
+    {
+        var to = _player.Position - Position; var level = Mathf.Abs(to.Y) < 12; to.Y = 0; var gap = level ? to.Length() : 999;
+        _timer -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * 12);
+        if (_mood == Mood.Dead) { StepDead(dt); return; }
+        // Far away and at peace: nothing to see, nothing to work out.
+        if (!Angry && _mood != Mood.Home && gap > Asleep) { Visible = false; return; }
+        Visible = true;
+
+        var want = 0f; var way = Way(to);
+        switch (_mood)
+        {
+            case Mood.Rest:
+                if (_timer <= 0 && Kind.Roams > 0) { _mood = Mood.Roam; _goal = _home + new Vector3(_rng.RandfRange(-1, 1), 0, _rng.RandfRange(-1, 1)) * Kind.Roams * (_den is null ? 1 : 0.4f); _timer = 8; }
+                Watch(gap);
+                break;
+            case Mood.Roam:
+                var there = Flat(_goal - Position);
+                if (there.Length() < 0.6f || _timer <= 0) { Calm(); break; }
+                TurnToward(YawTo(there), 2.2f, dt); want = Kind.Walk; Show(WalkClip, 0.25f, Kind.FourLegs ? 1.1f : 0.85f);
+                Watch(gap);
+                break;
+            case Mood.Home:   // it gave up: walk back and heal, so the edge of safe ground can't be used to wear it down
+                var back = Flat(_home - Position); Foe.Hp = Math.Min(Foe.MaxHp, Foe.Hp + Foe.MaxHp * 0.2 * dt);
+                if (back.Length() < (Kind.Roams > 0 ? 1.5f : 0.35f) || _timer <= 0) { Foe.Hp = Foe.MaxHp; if (Kind.Roams == 0) { Position = _home; Yaw = _homeYaw; } Calm(); break; }
+                TurnToward(YawTo(_den is null ? back : Flat(_den.Way(Position, _home) - Position)), 5, dt); want = Math.Min(4.5f, back.Length() * 3); Show(Kind.FourLegs ? "walk" : Kind.RunClip, 0.2f, Kind.FourLegs ? 2.6f : want / Kind.RunPace);
+                break;
+            case Mood.Warn:
+                TurnToward(YawTo(to), 4, dt); Show(Kind.Stand, 0.2f);
+                if (gap > Kind.Notice * 1.25f || OutOfReach()) { Calm(); break; }
+                if (_timer <= 0) { _fight.Engage(Foe); Hunt(); }
+                break;
+            case Mood.Chase:
+                if (OutOfReach() || gap > Kind.GiveUp || Flat(_player.Position - _home).Length() > Kind.GiveUp * 1.6f || (!_fight.InFight && _timer <= 0)) { GoHome(); break; }
+                TurnToward(YawTo(gap < 2.5f ? to : way), Kind.Turn, dt);
+                want = Chase(gap, to, dt);
+                break;
+            case Mood.WindUp:
+                // For the first half it still turns with the player. After that the mark is a promise.
+                if (_timer > _move.WindUp * 0.45f) { TurnToward(YawTo(to), 4, dt); Lay(); }
+                _mark.Fill(1 - (_timer + _impact) / (_move.WindUp + _impact));
+                if (_timer <= 0) StartStrike();
+                break;
+            case Mood.Strike:
+                var age = _move.Seconds - _timer; if (age < _impact + 0.05f) want = _move.Lunge;
+                _mark.Fill(1, _struck ? Mathf.Clamp(1 - (age - _impact) * 6, 0, 1) : 1);
+                if (!_struck && age >= _impact) Land();
+                if (_timer <= 0 && _mood == Mood.Strike) { _mark.Visible = false; if (_move.Open > 0) { _mood = Mood.Open; _timer = _move.Open; Show(Kind.Stand, 0.25f); } else Hunt(); }
+                break;
+            case Mood.Open or Mood.Hurt or Mood.Stagger:
+                if (_timer <= 0) Hunt();
+                break;
+        }
+        _speed = Mathf.Lerp(_speed, want, 1 - Mathf.Exp(-(_mood == Mood.Strike ? 30 : 10) * dt));
+        Walk((Facing * _speed + _shoveWay * _shove) * dt);
+        if (Spirit) { _fight.Manifest(Foe, _mood is Mood.WindUp or Mood.Strike or Mood.Open or Mood.Stagger ? Numbers.SpiritStrikePercent : Numbers.SpiritDriftPercent, dt); Ghost(dt); }
+        Settle(dt);
+        if (Kind.FourLegs && _den is null)   // lie along the slope
+        {
+            var up = World.Normal(Position.X, Position.Z); var f = Facing; f = (f - up * f.Dot(up)).Normalized();
+            Basis = new Basis(up.Cross(f).Normalized(), up, f);
+        }
+    }
+
+    private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
+    private Vector3 Way(Vector3 to) => _den is null ? to : Flat(_den.Way(Position, _player.Position) - Position);
+    private bool OutOfReach() => _player.Down || !Kind.Townsfolk && _den is null && World.Safe(_player.Position);
+
+    private float Chase(float gap, Vector3 to, float dt)
+    {
+        var ready = _fight.InFight && Mathf.Abs(Mathf.AngleDifference(Yaw, YawTo(to))) < 0.5f && Sees();
+        // Pick among the attacks that fit the distance, once the rules allow a blow by the time it would land.
+        if (ready)
+        {
+            Move? pick = null; var fits = 0;
+            foreach (var m in Kind.Moves) if (gap <= m.From && gap >= m.TooNear && Foe.NextAttack - _fight.Time <= m.WindUp + m.Impact && _rng.RandiRange(0, fits++) == 0) pick = m;
+            if (pick is not null) { WindUp(pick); return 0; }
+        }
+        var near = Kind.Moves[0].From * 0.85f;
+        if (gap <= near) { Show(Kind.Stand, 0.2f); return 0; }
+        var fast = gap > near + 2 || !Kind.FourLegs; var speed = fast ? Kind.Run : 3.4f; if (Kind.Moves.Length > 2 && Kind.Townsfolk && gap < 8) speed = 1.6f;   // a caster is in no hurry
+        Show(fast ? Kind.RunClip : "walk", 0.15f, Kind.Floats ? 1 : fast ? speed / Kind.RunPace : 2.1f);
+        return speed;
+    }
+
+    /// <summary>Under a roof, walls hide the player.</summary>
+    private bool Sees()
+    {
+        if (_den is null) return true;
+        var ray = PhysicsRayQueryParameters3D.Create(Position + Vector3.Up, _player.Position + Vector3.Up, Feet.Ground);
+        return GetWorld3D().DirectSpaceState.IntersectRay(ray).Count == 0;
+    }
+
+    private void Walk(Vector3 by)
+    {
+        var at = Position + by;
+        foreach (var o in Others)   // a pack spreads out instead of standing in one spot
+        {
+            if (o == this || !o.Solid || !Solid) continue;
+            var off = Flat(at - o.Position); var min = (Bulk + o.Bulk) * 0.95f;
+            if (off.LengthSquared() < min * min && Mathf.Abs(o.Position.Y - at.Y) < 3) at += (off.LengthSquared() < 1e-4f ? Facing : off.Normalized()) * (min - off.Length()) * 0.25f;
+        }
+        if (!_player.Down) { var off = Flat(at - _player.Position); var min = Bulk + 0.30f; if (off.Length() < min && Mathf.Abs(_player.Position.Y - at.Y) < 3) at = (_player.Position + (off.LengthSquared() < 1e-4f ? -Facing : off.Normalized()) * min) with { Y = at.Y }; }
+        if (_feet is null) { at = World.Clear(at, Bulk * 0.82f); at.Y = World.Height(at.X, at.Z); }
+        else if (Flat(at - Position).LengthSquared() > 1e-8f) { at = _feet.Walk(Position, at - Position, true); at.Y = _feet.Floor; }
+        Position = at;
+    }
+
+    // ---- noticing ------------------------------------------------------------------
+
+    private void Watch(float gap)
+    {
+        if (gap >= Kind.Notice || !Hostile || OutOfReach() || !Sees()) return;
+        _effects.Notice(this);
+        if (Kind.Warns > 0) { _mood = Mood.Warn; _timer = Kind.Warns; Warned?.Invoke(this); return; }
+        _fight.Engage(Foe); Hunt();
+        foreach (var o in Others) if (o.Kind == Kind && o._mood is Mood.Rest or Mood.Roam && o.Position.DistanceTo(Position) < 9) { o._fight.Engage(o.Foe); o.Hunt(); }   // the pack comes together
+    }
+
+    private void GoHome() { _mood = Mood.Home; _timer = 20; _mark.Visible = false; }
+    private void Hunt() { _mood = Mood.Chase; _timer = 6; _mark.Visible = false; }
+    public void Forget() { if (Solid) { Foe.Hp = Foe.MaxHp; Position = _feet is null ? Position : _home; Calm(); } }
+
+    /// <summary>Someone reached for the chest.</summary>
+    public void Wake()
+    {
+        if (!_hidden) return;
+        _hidden = false; _angered = true; _fight.Engage(Foe); _effects.Notice(this); Yaw = YawTo(_player.Position - Position); Hunt();
+    }
+
+    // ---- attacking -----------------------------------------------------------------
+
+    private void WindUp(Move move)
+    {
+        _move = move; _mood = Mood.WindUp; _timer = move.WindUp; _impact = move.Impact; _struck = false;
+        Show(move.WindClip, 0.08f, move.WindSpeed); Lay(); _mark.Fill(0); _mark.Visible = true; Flash(move.Tint, 0.35f);
+    }
+
+    private void Lay()
+    {
+        var at = _move.Under ? _player.Position : Position; var floor = Position.Y;
+        _mark.Lay(_move.Shape, at, Yaw, _move.Length, _move.Width, _move.Tint, _move.Star, _den is null ? World.Height : (_, _) => floor);
+    }
+
+    private void StartStrike()
+    {
+        _mood = Mood.Strike; _timer = _move.Seconds; _struck = false;
+        if (_move.StrikeClip is { } clip) Show(clip, 0.03f); else Pace(1);
+        if (_move.Slash is { } step) _effects.Slash(this, step, Kind.Scale);
+        if (_move.Bolt)   // it arrives when it gets there
+        {
+            var far = Math.Min(Flat(_player.Position - Position).Length(), _move.Length); _impact = 0.06f + far / 38; _timer = _move.Seconds + _impact; _move = _move with { Seconds = _timer };
+            _effects.Bolt(Middle + Facing * 0.5f, Position + Facing * _move.Length + Vector3.Up * Kind.Middle, _move.Length / 38, _move.Tint);
+        }
+        else if (_move.Lunge > 0 && !Kind.Floats) _effects.Dust(Position - Facing * Bulk, 8);
+        if (_move.Under) _effects.Ring(_player.Position + Vector3.Up * 0.3f, _move.Length, _move.Tint, 0.4f);
+        if (Kind.Floats) _effects.Ring(Middle, _move.Length, _move.Tint, 0.4f);
+    }
+
+    private void Land()
+    {
+        _struck = true;
+        if (_fight.FoeStrikes(Foe, _mark.Reaches(_player.Position) && _player.Lift < 1.1f, _move.Melee) is not { } blow) return;
+        if (blow.Outcome is BlowOutcome.Parried && _move.Melee)
+        {
+            _shove = blow.Staggers ? 6 : 3; _shoveWay = -Facing;
+            if (blow.Staggers) { _mood = Mood.Stagger; _timer = (float)_fight.Life.Content.Config.Assumed.LiveCombat.StaggerSeconds; _mark.Visible = false; Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer); }
+        }
+        Attacked?.Invoke(this, blow);
+    }
+
+    public void Hurt(Vector3 from, int step)
+    {
+        Flash(Colors.White, 0.45f); _shoveWay = Flat(Position - from).Normalized(); _shove = (step == 2 ? 4.5f : 1.8f) * (Bulk < 0.5f ? 1.2f : 1);
+        if (!Foe.Alive) { _mood = Mood.Dead; _timer = 0; _mark.Visible = false; Show("down", 0.06f); return; }
+        if (!Angry || _mood == Mood.Warn) { _hidden = false; _angered = true; Hunt(); }
+        // It only flinches between attacks: a swing never cancels a blow that is already marked.
+        if (_mood is Mood.WindUp or Mood.Strike or Mood.Stagger) return;
+        _mood = Mood.Hurt; _timer = 0.28f; Show("hurt", 0.03f);
+    }
+
+    private void StepDead(float dt)
+    {
+        _dead += dt; _shove = Mathf.MoveToward(_shove, 0, dt * 6);
+        if (_dead < 1) Walk(_shoveWay * _shove * dt);
+        if (Spirit) { Foe.Manifestation = Math.Max(0, Foe.Manifestation - dt * 90); Ghost(dt); if (_dead > 0.9f) Visible = false; }
+        if (_dead > 1.8f) { _sink += dt * 0.35f; Model.Position = new Vector3(0, -_sink, 0); }
+        if (_dead > 4) Visible = false;
+        if (_den is null && _dead > 4 + Kind.Returns) Reset();   // rooms refill on the dungeon's own terms
+        else Settle(dt);
+    }
+
+    public Vector3 KeepOut(Vector3 p, float radius)
+    {
+        var off = Flat(p - Position); var min = Bulk + radius - 0.15f;
+        return off.Length() >= min || Mathf.Abs(p.Y - Position.Y) > 3 ? p : (Position + (off.LengthSquared() < 1e-4f ? Facing : off.Normalized()) * min) with { Y = p.Y };
+    }
+
+    // ---- looks ---------------------------------------------------------------------
+
+    /// <summary>A spirit is as solid as it is manifested.</summary>
+    private void Ghost(float dt)
+    {
+        if (!Spirit) return;
+        _bob += dt; Model.Position = new Vector3(0, Mathf.Sin(_bob * 1.7f) * 0.08f, 0);
+        var share = (float)Foe.Manifestation / 100; if (Mathf.Abs(share - _shown) < 0.004f) return;
+        _shown = share; foreach (var p in Parts) p.SetInstanceShaderParameter("manifest", share);
+    }
+
+    private void PaintPlain(Color color)
+    {
+        var main = Look.Plain(color); var dark = Look.Plain(color.Darkened(0.30f)); var pale = Look.Plain(color.Lightened(0.45f));
+        foreach (var part in Parts)
+        {
+            var name = part.Name.ToString(); if (name.StartsWith("face")) { part.Visible = false; continue; }
+            if (name.StartsWith("sword")) continue;
+            for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++) part.SetSurfaceOverrideMaterial(i, name.StartsWith("hair") ? dark : part.Mesh.SurfaceGetMaterial(i).ResourceName is "skin" ? pale : part.Mesh.SurfaceGetMaterial(i).ResourceName is "leather" or "cloth_slate" or "cloth_sash" ? dark : main);
+        }
+    }
+}
