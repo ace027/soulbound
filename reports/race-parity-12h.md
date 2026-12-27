@@ -4,18 +4,18 @@
 
 | Players | Race | Against the race average [90% range] | Verdict | No death by 12 h | Lives |
 |---|---|---|---|---|---|
-| all | human | -9.4% [-10.9% to -7.3%] | within | 97.3% | 20000 |
-| all | slime | +0.4% [-0.2% to +1.9%] | within | 97.9% | 20000 |
-| all | mycelium | +8.9% [+6.5% to +10.1%] | within | 85.8% | 20000 |
+| all | human | -9.2% [-10.9% to -7.2%] | within | 97.3% | 20000 |
+| all | slime | +2.1% [+1.1% to +3.5%] | within | 98.1% | 20000 |
+| all | mycelium | +7.0% [+5.0% to +8.3%] | within | 86.0% | 20000 |
 | fighter | human | -9.0% [-11.7% to -4.7%] | within | 91.8% | 6220 |
 | fighter | slime | +8.2% [+5.8% to +9.7%] | within | 95.2% | 6220 |
 | fighter | mycelium | +0.7% [-2.0% to +3.7%] | within | 59.8% | 6220 |
 | explorer | human | -20.8% [-24.4% to -16.6%] | within | 99.5% | 3760 |
 | explorer | slime | -9.0% [-12.9% to -6.5%] | within | 98.9% | 3760 |
 | explorer | mycelium | +30.1% [+26.4% to +32.0%] | within | 93.6% | 3760 |
-| crafter | human | +4.4% [-0.2% to +7.0%] | within | 100.0% | 3760 |
-| crafter | slime | -33.7% [-37.3% to -29.7%] | behind | 98.4% | 3760 |
-| crafter | mycelium | +29.7% [+25.5% to +32.1%] | within | 98.4% | 3760 |
+| crafter | human | +4.0% [+1.1% to +6.6%] | within | 100.0% | 3760 |
+| crafter | slime | -14.7% [-16.1% to -12.0%] | within | 99.5% | 3760 |
+| crafter | mycelium | +10.6% [+7.9% to +12.7%] | within | 99.2% | 3760 |
 | peaceful | human | +10.4% [+5.6% to +14.4%] | within | 100.0% | 2500 |
 | peaceful | slime | -21.1% [-24.7% to -17.9%] | within | 100.0% | 2500 |
 | peaceful | mycelium | +10.8% [+8.8% to +13.5%] | within | 100.0% | 2500 |
