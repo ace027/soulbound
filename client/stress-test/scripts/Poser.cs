@@ -19,6 +19,8 @@ public struct PoseInput
     public Vector3 Position;
     public float Yaw;
     public Layer A, B, C, D;
+    /// <summary>Body size, from the feet up. The rest only fills the row.</summary>
+    public float Size, Unused1, Unused2, Unused3;
 }
 
 /// <summary>
@@ -28,7 +30,7 @@ public struct PoseInput
 /// </summary>
 public sealed class Poser : IDisposable
 {
-    private const int InputBytes = 80, GroupSize = 32;
+    private const int InputBytes = 96, GroupSize = 32;
 
     public readonly Texture2Drd Poses = new();
 

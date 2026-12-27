@@ -13,7 +13,6 @@ public partial class Main : Node3D
 {
     private sealed record Pass(string Mode, int Run, bool Tuned, bool AllFull, bool Effects = true, bool Shadows = true, bool Outlines = true, bool People = true, bool Warmup = false);
 
-    private static readonly string[] Shots = { "In the fight", "Pulled back", "War view" };
     private const int Seed = 20261226;
     private const float Settle = 1.5f, Opening = 14f;
 
@@ -46,6 +45,13 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         var args = OS.GetCmdlineUserArgs();
+        if (args.Contains("--test=changing"))
+        {
+            // The other test in this program: players change the world.
+            _done = true;
+            GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://changing.tscn");
+            return;
+        }
         string? Arg(string name) => args.FirstOrDefault(a => a.StartsWith(name + "="))?[(name.Length + 1)..];
         int Int(string name, int fallback) => Arg(name) is { } v ? int.Parse(v, CultureInfo.InvariantCulture) : fallback;
         _players = Math.Max(1, Int("--players", _players));
@@ -183,7 +189,7 @@ public partial class Main : Node3D
         _sample = null;
         _pictureTaken = false;
         var p = _passes[_pass];
-        _hud.Text = p.Warmup ? "Warming up" : $"{p.Mode}, run {p.Run}: {Shots[shot]}";
+        _hud.Text = p.Warmup ? "Warming up" : $"{p.Mode}, run {p.Run}: {Cameras.Shots[shot]}";
         _hud.Text += $"\nStep {_pass + 1} of {_passes.Count}. Please leave the PC alone until it finishes. Esc quits.";
     }
 
@@ -203,7 +209,7 @@ public partial class Main : Node3D
         float blend = Mathf.Clamp(1 - (_battle.Time - _time) / Battle.Step, 0, 1);
         // Everyone is shown one update late, so there are always two updates to blend between.
         float shown = _time - Battle.Step;
-        PlaceCamera(blend);
+        Cameras.Place(_camera, _shot, _shotTime, _battle.Prev[0].Lerp(_battle.Now[0], blend));
         if (p.People) _crowd.Advance(shown, blend, step, _camera);
         if (p.Effects)
         {
@@ -216,18 +222,18 @@ public partial class Main : Node3D
         _shotTime += step;
         if (_sample == null && _shotTime >= Settle && !p.Warmup)
         {
-            _sample = new Sample { Mode = p.Mode, Shot = Shots[_shot], Run = p.Run };
+            _sample = new Sample { Mode = p.Mode, Shot = Cameras.Shots[_shot], Run = p.Run };
             _samples.Add(_sample);
         }
         if (_pictures != null && !_pictureTaken && !p.Warmup && _shotTime > Settle + _shotSeconds / 2)
         {
             _pictureTaken = true;
             Directory.CreateDirectory(_pictures);
-            GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_pictures, $"{p.Mode}-{p.Run}-{Shots[_shot]}.png".Replace(": ", "-").Replace(' ', '-')));
+            GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_pictures, $"{p.Mode}-{p.Run}-{Cameras.Shots[_shot]}.png".Replace(": ", "-").Replace(' ', '-')));
         }
         if (_shotTime < Settle + (p.Warmup ? 2.5f : _shotSeconds)) return;
         Close(_sample);
-        if (_shot + 1 < Shots.Length) BeginShot(_shot + 1);
+        if (_shot + 1 < Cameras.Shots.Length) BeginShot(_shot + 1);
         else NextPass();
     }
 
@@ -251,22 +257,6 @@ public partial class Main : Node3D
         if (s == null) return;
         int n = Math.Max(1, s.FrameMs.Count);
         s.DrawCalls /= n; s.Triangles /= n; s.FullBodies /= n; s.StandIns /= n; s.Spells /= n;
-    }
-
-    private void PlaceCamera(float blend)
-    {
-        float sway = MathF.Sin(_shotTime * 0.35f) * 0.5f;
-        var who = _battle.Prev[0].Lerp(_battle.Now[0], blend);
-        // The followed player roams, so stay with them but keep the melee ahead.
-        var (target, back, up) = _shot switch
-        {
-            0 => (who + new Vector3(0, 1.5f, 0), 4.5f, 1.6f),
-            1 => (new Vector3(who.X * 0.5f, 0, 0), 26f, 13f),
-            _ => (Vector3.Zero, 52f, 34f),
-        };
-        var from = target + new Vector3(MathF.Sin(sway) * back, up, -MathF.Cos(sway) * back);
-        _camera.Position = _shotTime == 0 ? from : _camera.Position.Lerp(from, 0.2f);
-        _camera.LookAt(target, Vector3.Up);
     }
 
     private string? WhyInvalid()

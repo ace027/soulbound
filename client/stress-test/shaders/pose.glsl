@@ -5,7 +5,7 @@
 layout(local_size_x = 32) in;
 
 struct Layer { float key, part, legs, upper; };
-struct Character { vec4 place; Layer layers[4]; };
+struct Character { vec4 place; Layer layers[4]; vec4 size; };
 struct Bone { vec4 local_parent; vec4 joint_leg; };
 
 layout(set = 0, binding = 0, std430) restrict readonly buffer Characters { Character characters[]; };
@@ -68,6 +68,11 @@ void main() {
 		vec3 y = rotate(turn[b], vec3(0.0, 1.0, 0.0));
 		vec3 z = cross(x, y);
 		vec3 o = place[b] - rotate(turn[b], bone.joint_leg.xyz);
+		// Grown from the feet up. A size of 1 changes nothing.
+		x *= c.size.x;
+		y *= c.size.x;
+		z *= c.size.x;
+		o = o * c.size.x + c.place.xyz * (1.0 - c.size.x);
 		imageStore(poses, ivec2(b * 3, who), vec4(x.x, y.x, z.x, o.x));
 		imageStore(poses, ivec2(b * 3 + 1, who), vec4(x.y, y.y, z.y, o.y));
 		imageStore(poses, ivec2(b * 3 + 2, who), vec4(x.z, y.z, z.z, o.z));

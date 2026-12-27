@@ -19,18 +19,23 @@ public sealed class PlateMesh
         public readonly List<int> Index = new();
     }
 
-    private readonly List<(int Who, string Text, float Height, int Size)> _plates = new();
+    private sealed record Plate(int Who, string Text, float Height, int Size, int Line, int Mark);
 
-    public void Add(int who, string text, float height, int size) => _plates.Add((who, text, height, size));
+    private readonly List<Plate> _plates = new();
+
+    /// <param name="line">The only line to draw, or -1 for all. The others still take up their room.</param>
+    /// <param name="mark">Stored as each corner's Z, for a shader that shows only some of the letters.</param>
+    public void Add(int who, string text, float height, int size, int line = -1, int mark = 0) =>
+        _plates.Add(new Plate(who, text, height, size, line, mark));
 
     /// <summary>One mesh for each sheet of letters, outlines apart from fills.</summary>
     public List<(ArrayMesh Mesh, Rid Letters, bool Outline)> Build()
     {
         var sheets = new Dictionary<(Rid, bool), Sheet>();
         // The first pass draws every letter into the font's sheets, which may still move. The second uses them.
-        foreach (var p in _plates) Lay(p.Who, p.Text, p.Height, p.Size, sheets);
+        foreach (var p in _plates) Lay(p, sheets);
         sheets.Clear();
-        foreach (var p in _plates) Lay(p.Who, p.Text, p.Height, p.Size, sheets);
+        foreach (var p in _plates) Lay(p, sheets);
 
         var result = new List<(ArrayMesh, Rid, bool)>();
         foreach (var ((letters, outline), s) in sheets)
@@ -48,8 +53,9 @@ public sealed class PlateMesh
         return result;
     }
 
-    private static void Lay(int who, string text, float height, int size, Dictionary<(Rid, bool), Sheet> sheets)
+    private static void Lay(Plate plate, Dictionary<(Rid, bool), Sheet> sheets)
     {
+        var (who, text, height, size, only, mark) = plate;
         var ts = TextServerManager.GetPrimaryInterface();
         var font = ThemeDB.FallbackFont;
         var lines = new List<Rid>();
@@ -62,8 +68,9 @@ public sealed class PlateMesh
             total += ts.ShapedTextGetSize(shaped).Y * PixelSize;
         }
         float y = total / 2;
-        foreach (var shaped in lines)
+        for (int l = 0; l < lines.Count; l++)
         {
+            var shaped = lines[l];
             float left = -(float)ts.ShapedTextGetWidth(shaped) * PixelSize / 2;
             y -= (float)ts.ShapedTextGetAscent(shaped) * PixelSize;
             var letters = ts.ShapedTextGetGlyphs(shaped);
@@ -77,7 +84,7 @@ public sealed class PlateMesh
                     float advance = g["advance"].AsSingle() * PixelSize * g["repeat"].AsInt32();
                     var key = new Vector2I(g["font_size"].AsInt32(), outline);
                     var sheet = index != 0 && from.IsValid ? ts.FontGetGlyphTextureRid(from, key, index) : default;
-                    if (sheet.IsValid)
+                    if (sheet.IsValid && (only < 0 || only == l))
                     {
                         var offset = (ts.FontGetGlyphOffset(from, key, index) + g["offset"].AsVector2()) * PixelSize;
                         var box = ts.FontGetGlyphSize(from, key, index) * PixelSize;
@@ -89,7 +96,7 @@ public sealed class PlateMesh
                         {
                             // Clockwise from the top left.
                             var corner = new Vector2(c is 1 or 2 ? 1 : 0, c >= 2 ? 1 : 0);
-                            to.Verts.Add(new Vector3(x + offset.X + box.X * corner.X, y - offset.Y - box.Y * corner.Y, 0));
+                            to.Verts.Add(new Vector3(x + offset.X + box.X * corner.X, y - offset.Y - box.Y * corner.Y, mark));
                             to.Uvs.Add((uv.Position + uv.Size * corner) / texture);
                             to.Owners.Add(new Vector2(who, height));
                         }

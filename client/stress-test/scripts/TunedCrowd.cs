@@ -9,6 +9,7 @@ namespace Soulbound.StressTest;
 /// The same crowd as <see cref="Crowd"/>, drawn the fastest way Godot allows. The original
 /// gives every character its own skeleton, animation player and draws. Here the graphics
 /// card poses everyone at once, and all bodies that share a part and detail level are one draw.
+/// The changing-world test adds to it through the virtual methods, which do nothing here.
 /// </summary>
 public partial class TunedCrowd : Node3D, ICrowd
 {
@@ -23,7 +24,7 @@ public partial class TunedCrowd : Node3D, ICrowd
     /// </summary>
     private static readonly float[] Bands = { 12, 24, 60 };
     /// <summary>One more band holds whoever is out of view but may still cast a shadow into it.</summary>
-    private const int Unseen = 4, BandCount = 5;
+    protected const int Unseen = 4, BandCount = 5;
 
     private static readonly StringName BattleTime = "battle_time", SquadTime = "squad_time";
 
@@ -66,6 +67,9 @@ public partial class TunedCrowd : Node3D, ICrowd
 
     private RenderingDevice _rd = null!;
     private Battle _battle = null!;
+    /// <summary>Every character's color and surface detail, one row each, by body part.</summary>
+    protected Image Looks { get; private set; } = null!;
+    protected ImageTexture LooksTexture { get; private set; } = null!;
     private bool _allFull;
     private Poser _poser = null!;
     private Part[] _playerParts = null!, _soldierParts = null!;
@@ -89,6 +93,7 @@ public partial class TunedCrowd : Node3D, ICrowd
     private readonly float[][] _farBuffers = new float[BandCount][];
     private readonly Color[] _teamColors = { Crowd.Teams[0].SrgbToLinear(), Crowd.Teams[1].SrgbToLinear() };
 
+    /// <summary>Materials that follow the battle's clock.</summary>
     private readonly List<ShaderMaterial> _timed = new();
     private MultiMesh _poles = null!;
     private readonly MultiMesh[] _cloths = new MultiMesh[2];
@@ -118,11 +123,12 @@ public partial class TunedCrowd : Node3D, ICrowd
         var layers = new Godot.Collections.Array<Image>();
         foreach (var d in detail) layers.Add(d.GetImage());
         details.CreateFromImages(layers);
-        var looks = Looks(detail.Length);
+        Looks = PaintLooks(detail.Length);
+        LooksTexture = ImageTexture.CreateFromImage(Looks);
 
         int soldiers = n - battle.Players;
-        _playerParts = Parts(BodyMesh.PlayerParts(player), battle.Players, toon, details, looks);
-        _soldierParts = Parts(BodyMesh.SoldierParts(soldier), soldiers, toon, details, looks);
+        _playerParts = Parts(BodyMesh.PlayerParts(player), battle.Players, toon, details, LooksTexture);
+        _soldierParts = Parts(BodyMesh.SoldierParts(soldier), soldiers, toon, details, LooksTexture);
         _members = new DataTexture<Vector2>(rd, Math.Max(battle.Players, Math.Max(1, soldiers)), _groups.Count);
         foreach (var m in _bodies.Append(_outline))
         {
@@ -134,9 +140,30 @@ public partial class TunedCrowd : Node3D, ICrowd
         BuildStandIns(soldier, soldiers);
         _track = new DataTexture<Vector4>(rd, battle.Players + Math.Max(1, battle.Squads), TrackRows);
         BuildBanners();
-        BuildPlates();
-        BuildAuras();
+        BuildPlates(_track.Texture);
+        BuildAuras(_track.Texture);
+        BuildMore(player, _farMaterial);
     }
+
+    protected Battle Battle => _battle;
+    /// <summary>The bones of every character that <see cref="WearMore"/> is told about.</summary>
+    protected Texture2D Poses => _poser.Poses;
+    /// <summary>Where someone stands this frame.</summary>
+    protected Vector3 Feet(int who) => _pos[who];
+    protected void FollowClock(ShaderMaterial material) => _timed.Add(material);
+
+    /// <summary>How high the ground is here.</summary>
+    protected virtual float Ground(Vector3 at) => 0;
+    protected virtual float Size(int who) => 1;
+    protected virtual Color StandInColor(int who, Color team) => team;
+    /// <summary>Builds whatever else the characters wear. A soldier's bones have the same numbers as a player's.</summary>
+    protected virtual void BuildMore(Rig rig, ShaderMaterial standIn) { }
+    protected virtual void BeginMore() { }
+    /// <param name="row">Where this character's bones are in the pose texture.</param>
+    protected virtual void WearMore(int who, int row, int band, float distance) { }
+    /// <param name="copy">The stand-in's own transform, color and clip.</param>
+    protected virtual void StandInWearsMore(int who, int band, ReadOnlySpan<float> copy) { }
+    protected virtual void ShowMore() { }
 
     public override void _ExitTree()
     {
@@ -146,7 +173,7 @@ public partial class TunedCrowd : Node3D, ICrowd
     }
 
     /// <summary>Every character's color and surface detail, by body part.</summary>
-    private ImageTexture Looks(int details)
+    private Image PaintLooks(int details)
     {
         var img = Image.CreateEmpty(5, _battle.Count, false, Image.Format.Rgbaf);
         for (int i = 0; i < _battle.Count; i++)
@@ -161,7 +188,7 @@ public partial class TunedCrowd : Node3D, ICrowd
             img.SetPixel(0, i, new Color(Crowd.SoldierSkin.SrgbToLinear() * team.SrgbToLinear(), 0));
             img.SetPixel(1, i, new Color(team.SrgbToLinear(), 1));
         }
-        return ImageTexture.CreateFromImage(img);
+        return img;
     }
 
     private Part[] Parts(BodyMesh[] bodies, int most, Shader toon, Texture2DArray details, Texture2D looks)
@@ -299,7 +326,7 @@ public partial class TunedCrowd : Node3D, ICrowd
         }
     }
 
-    private void BuildPlates()
+    protected virtual void BuildPlates(Texture2D track)
     {
         var plates = new PlateMesh();
         for (int i = 0; i < _battle.Players; i++) plates.Add(i, $"Player {i + 1}\nStage {1 + i % 7}", 2.15f, 26);
@@ -309,7 +336,7 @@ public partial class TunedCrowd : Node3D, ICrowd
             var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/plate.gdshader"), RenderPriority = outline ? -1 : 0 };
             RenderingServer.MaterialSetParam(m.GetRid(), "letters", letters);
             m.SetShaderParameter("ink", outline ? Colors.Black : Colors.White);
-            m.SetShaderParameter("track_tex", _track.Texture);
+            m.SetShaderParameter("track_tex", track);
             m.SetShaderParameter("players", _battle.Players);
             _timed.Add(m);
             AddChild(new MeshInstance3D
@@ -319,10 +346,10 @@ public partial class TunedCrowd : Node3D, ICrowd
         }
     }
 
-    private void BuildAuras()
+    protected virtual void BuildAuras(Texture2D track)
     {
         var m = TunedEffects.SparkMaterial("res://shaders/aura.gdshader");
-        m.SetShaderParameter("track_tex", _track.Texture);
+        m.SetShaderParameter("track_tex", track);
         _timed.Add(m);
         AddChild(TunedEffects.Sparks(_battle.Players, 24, 0.28f, m));
     }
@@ -341,6 +368,7 @@ public partial class TunedCrowd : Node3D, ICrowd
         for (int i = 0; i < _battle.Count; i++)
         {
             _pos[i] = _battle.Prev[i].Lerp(_battle.Now[i], blend);
+            _pos[i].Y = Ground(_pos[i]);
             _yaw[i] = Mathf.LerpAngle(_battle.YawPrev[i], _battle.YawNow[i], blend);
         }
         SetView(camera);
@@ -348,6 +376,7 @@ public partial class TunedCrowd : Node3D, ICrowd
         Track();
 
         foreach (var g in _groups) g.Empty();
+        BeginMore();
         int row = 0, players = 0;
         for (int i = 0; i < _battle.Count; i++)
         {
@@ -361,6 +390,8 @@ public partial class TunedCrowd : Node3D, ICrowd
             if (band < 0) continue;
             input.Position = _pos[i];
             input.Yaw = _yaw[i];
+            input.Size = Size(i);
+            WearMore(i, row, band, _pos[i].DistanceTo(_eye));
             Join(player ? _playerParts : _soldierParts, i, row++, band);
             if (player) players = row;
         }
@@ -369,6 +400,7 @@ public partial class TunedCrowd : Node3D, ICrowd
         foreach (var g in _groups) Show(g);
 
         DrawStandIns();
+        ShowMore();
         // Characters are shown one update late, but their places are not.
         var rs = time + Battle.Step;
         foreach (var m in _timed) m.SetShaderParameter(BattleTime, m == _farMaterial ? time : rs);
@@ -495,13 +527,14 @@ public partial class TunedCrowd : Node3D, ICrowd
         {
             int at = t % TrackRows * _track.Width;
             var places = t == tick ? _battle.Now : _battle.Prev;
-            for (int i = 0; i < _battle.Players; i++) _track.Data[at + i] = new Vector4(places[i].X, places[i].Y, places[i].Z, 0);
+            for (int i = 0; i < _battle.Players; i++) _track.Data[at + i] = new Vector4(places[i].X, Ground(places[i]), places[i].Z, 0);
         }
         int now = tick % TrackRows * _track.Width + _battle.Players;
         int next = (tick + 1) % TrackRows * _track.Width + _battle.Players;
         for (int s = 0; s < _battle.Squads; s++)
         {
             var c = _battle.SquadCentre(s);
+            c.Y = Ground(c);
             _track.Data[now + s] = _track.Data[next + s] = new Vector4(c.X, c.Y, c.Z, 0);
             _poles.SetInstanceTransform(s, new Transform3D(Basis.Identity, c + new Vector3(0, 1.7f, 0)));
             _cloths[s % 2].SetInstanceTransform(s / 2, new Transform3D(Basis.Identity, c + new Vector3(0.48f, 2.8f, 0)));
@@ -521,18 +554,19 @@ public partial class TunedCrowd : Node3D, ICrowd
             total++;
             int band = BandOf(_pos[i]);
             if (band < 0) continue;
-            float c = MathF.Cos(_yaw[i]), s = MathF.Sin(_yaw[i]);
+            float size = Size(i), c = MathF.Cos(_yaw[i]) * size, s = MathF.Sin(_yaw[i]) * size;
             var clip = Shown(i);
-            var team = _teamColors[_battle.Side(i) < 0 ? 0 : 1];
+            var team = StandInColor(i, _teamColors[_battle.Side(i) < 0 ? 0 : 1]);
             var o = _farBuffers[band].AsSpan(_far[band].Add(_pos[i]) * FarStride, FarStride);
             o[0] = c; o[1] = 0; o[2] = s; o[3] = _pos[i].X;
-            o[4] = 0; o[5] = 1; o[6] = 0; o[7] = _pos[i].Y;
+            o[4] = 0; o[5] = size; o[6] = 0; o[7] = _pos[i].Y;
             o[8] = -s; o[9] = 0; o[10] = c; o[11] = _pos[i].Z;
             o[12] = team.R; o[13] = team.G; o[14] = team.B; o[15] = 1;
             o[16] = _firstRow[clip];
             o[17] = Rig.Frames(clip);
             o[18] = Rig.Loops(clip) ? -_battle.Phase[i] : _battle.ActionAt[i];
             o[19] = Rig.Loops(clip) ? 0 : 1;
+            StandInWearsMore(i, band, o);
         }
         StandIns = total;
         for (int band = 0; band < BandCount; band++)
