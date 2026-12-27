@@ -8,7 +8,7 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// The vertical slice so far: one Human, part of the Sunfields, Dire Boars, Parry to earn, and death and rebirth.
+/// The vertical slice so far: one Human, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, and death and rebirth.
 /// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
