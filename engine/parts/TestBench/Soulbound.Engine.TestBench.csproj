@@ -2,6 +2,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Soulbound.Engine.TestBench.Tests" />
     <ProjectReference Include="../../src/Soulbound.Engine.Contracts/Soulbound.Engine.Contracts.csproj" />
+    <!-- Keeps the world of the changing-world test, with its collision. -->
+    <ProjectReference Include="../../src/Soulbound.Engine.World/Soulbound.Engine.World.csproj" />
     <!-- The run Dyllan accepted on 2026-12-26. Every report is compared with it. -->
     <EmbeddedResource Include="../../../client/stress-test/reports/2026-12-26-rtx2070super-ryzen2700x.csv" LogicalName="godot.csv" />
   </ItemGroup>

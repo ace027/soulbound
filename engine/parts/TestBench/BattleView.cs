@@ -1,5 +1,6 @@
 using System.Numerics;
 using Soulbound.Engine.Contracts;
+using Soulbound.WorldChanges;
 
 namespace Soulbound.Engine.TestBench;
 
@@ -82,14 +83,27 @@ internal sealed class BattleView(Battle battle)
 
     public Vector3 Position(int i) => Vector3.Lerp(_battle.Prev[i], _battle.Now[i], _blend);
 
-    public FrameView Frame(RenderSettings settings, CameraView camera, string hud, bool restarted, string? picture)
+    /// <summary>Puts everyone's feet and banner on ground that has changed, and shows their size and Will. Only for drawing: the battle doesn't know.</summary>
+    public void Stand(Func<float, float, float> height, ReadOnlySpan<CharacterStats> stats)
+    {
+        for (int i = 0; i < _characters.Length; i++)
+        {
+            ref var c = ref _characters[i];
+            c.Position.Y = height(c.Position.X, c.Position.Z);
+            c.Growth = stats[i].Scale - 1;
+            c.AuraGrowth = stats[i].AuraScale - 1;
+        }
+        foreach (ref var s in _squads.AsSpan()) s.Y = height(s.X, s.Z);
+    }
+
+    public FrameView Frame(RenderSettings settings, CameraView camera, string hud, bool restarted, string? picture, WorldView? world = null, ShownWorld? check = null)
     {
         if (_spells.Count > _shownSpells.Length) _shownSpells = new SpellEvent[_spells.Count * 2];
         _spells.CopyTo(_shownSpells);
         return new FrameView
         {
             Time = Shown, Delta = _delta, Camera = camera, Settings = settings, Characters = _characters, Squads = _squads,
-            Spells = _shownSpells.AsMemory(0, _spells.Count), Restarted = restarted, Hud = hud, SavePictureTo = picture,
+            Spells = _shownSpells.AsMemory(0, _spells.Count), Restarted = restarted, Hud = hud, SavePictureTo = picture, World = world, Check = check,
         };
     }
 }

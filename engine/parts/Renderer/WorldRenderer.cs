@@ -1,11 +1,12 @@
 using System.Numerics;
 using Soulbound.Engine.Contracts;
+using Soulbound.WorldChanges;
 
 namespace Soulbound.Engine.Renderer;
 
 /// <summary>The battlefield of the Godot test: sun and shadows, scenery, spell lights, glow and the tone curve.</summary>
 [EnginePart(PartSlot.Renderer)]
-public sealed class WorldRenderer : IRenderer
+public sealed class WorldRenderer : IRenderer, IShowsWorld
 {
     private readonly Scenery _scenery = new();
     private readonly Glow _glow = new();
@@ -35,7 +36,9 @@ public sealed class WorldRenderer : IRenderer
 
     public void Update(IUpdateContext update) => _scenery.Update(update);
 
-    public void Compute(IComputeContext compute) { }
+    public void Compute(IComputeContext compute) => _scenery.Compute(compute);
+
+    public void Show(ShownWorld shown, IReadback read) => _scenery.Show(shown, read);
 
     public void Render(IRenderContext r)
     {

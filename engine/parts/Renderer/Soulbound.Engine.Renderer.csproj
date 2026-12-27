@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Soulbound.Engine.Renderer.Tests" />
     <ProjectReference Include="../../src/Soulbound.Engine.Contracts/Soulbound.Engine.Contracts.csproj" />
   </ItemGroup>
 </Project>

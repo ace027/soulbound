@@ -9,6 +9,10 @@ Draws every player, soldier, far stand-in and squad banner. The processor sends 
 3. **Cull** (`cull.comp`): picks each character's detail level, tests it against the camera and the four shadow slices, and writes the lists and draw commands.
 4. **Draw**: one indirect draw for each body and detail level in each step, whatever the size of the crowd.
 
+## Evolving
+
+In the changing-world test a character's stats change its size, its color and up to three extra parts, such as a crown or a tail (`WornParts`). Extra parts hang on a bone of the body, so they move with it. The size changes in the skeleton, so shadows and outlines follow by themselves. A new look rewrites only that character's few bytes.
+
 ## Detail levels
 
 `MeshDetail` makes up to eight levels while loading, each with about half the triangles. A level is used once its surface is off by less than a quarter of a pixel (`GpuCharacters.PixelError`). Raise that number to trade looks for speed. Shadows and outlines use the same level as the body.

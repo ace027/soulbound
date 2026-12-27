@@ -7,6 +7,7 @@ namespace Soulbound.Engine.TestBench;
 internal sealed class Options
 {
     public const string Help = """
+        --changes                      the changing-world test instead of this one, with options of its own
         The whole test runs unless told otherwise. Its options:
         --mode=designed|worst|costs|pictures|all
         --runs=N --seconds=N           runs of each shot, and measured seconds in each (5 and 8)

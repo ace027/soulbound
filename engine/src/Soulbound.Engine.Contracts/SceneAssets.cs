@@ -14,6 +14,8 @@ public sealed class SceneAssets
     public required BodyAsset StandInBody { get; init; }
     /// <summary>Pale, tiling surface patterns, all the same square size. The host uploads them once for everyone.</summary>
     public required IReadOnlyList<ImageAsset> Details { get; init; }
+    /// <summary>The most building pieces any <see cref="FrameView.World"/> of this run will hold. 0 if no frame will have a world.</summary>
+    public int MostPieces { get; init; }
 }
 
 public enum CharacterKind { Player, Soldier }

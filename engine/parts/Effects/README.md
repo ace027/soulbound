@@ -7,14 +7,15 @@ Bolts, trails, ground warnings, bursts, Battle Will auras, nameplates and the HU
 | `EffectsPart.cs` | Fills the slot and sets the drawing order |
 | `Spells.cs` | Everything a spell shows, except its light, which is the renderer's |
 | `Auras.cs` | Where each owner stood at the last 24 sparks |
+| `Dust.cs` | Dust where a building fell, in the changing-world test |
 | `Texts.cs`, `Font.cs` | Nameplates and HUD, and the letters they are made of |
 
 ## How it stays cheap
 
 - **Sparks are not simulated.** A spark's place follows from its birth, its age and a seed, and the vertex shader works that out. The processor sends 48 bytes for each spell.
 - **Only auras remember anything,** because their sparks stay behind a running character. One row of places is sent for each new spark, 30 times a second.
-- **Names are placed once,** while loading. After that only their positions are sent.
-- **At most nine draws a frame,** however many spells there are.
+- **Names are placed once,** while loading. After that only their positions are sent, and a new second line when a player evolves.
+- **At most ten draws a frame,** however many spells there are.
 
 ## Good to know
 

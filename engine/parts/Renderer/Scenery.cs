@@ -2,10 +2,11 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using SDL;
 using Soulbound.Engine.Contracts;
+using Soulbound.WorldChanges;
 
 namespace Soulbound.Engine.Renderer;
 
-/// <summary>Draws the ground, grass, trees and rocks.</summary>
+/// <summary>Draws the ground, grass, trees and rocks. Where players change the world, also the town and the dug ground.</summary>
 internal sealed class Scenery
 {
     private const int Views = 1 + StepFormats.Cascades;
@@ -28,6 +29,13 @@ internal sealed class Scenery
     private GpuBuffer _blades = null!, _bladeIndices = null!, _props = null!, _visibleProps = null!, _vertices = null!, _indices = null!;
     private GpuPipeline _ground = null!, _grassPipeline = null!, _prop = null!, _propShadow = null!;
     private TextureBinding _details;
+
+    // Only in a changing world.
+    private GpuPipeline _dugGrass = null!;
+    private TownPieces? _pieces;
+    private DugGround? _dug;
+    /// <summary>This frame has a world, so its ground is drawn instead of the plain one.</summary>
+    private bool _changing;
 
     public Scenery()
     {
@@ -73,6 +81,14 @@ internal sealed class Scenery
         _prop = gpu.CreatePipeline(new PipelineDesc("prop", DrawStep.Solid, load.Shader("prop.vert")) { Fragment = load.Shader("prop.frag"), VertexBuffers = [layout] });
         _propShadow = gpu.CreatePipeline(new PipelineDesc("prop shadow", DrawStep.Shadow, load.Shader("propshadow.vert")) { VertexBuffers = [layout] });
 
+        if (load.Scene.MostPieces > 0)
+        {
+            _pieces = new TownPieces(load);
+            _dug = new DugGround(load);
+            _dugGrass = gpu.CreatePipeline(new PipelineDesc("grass on dug ground", DrawStep.Solid, load.Shader("grassdug.vert"))
+                { Fragment = load.Shader("grass.frag"), Cull = SDL_GPUCullMode.SDL_GPU_CULLMODE_NONE });
+        }
+
         GpuBuffer Filled<T>(BufferUse use, string name, ReadOnlySpan<T> data) where T : unmanaged
         {
             var b = gpu.CreateBuffer(name, use, data.Length * Marshal.SizeOf<T>());
@@ -84,6 +100,13 @@ internal sealed class Scenery
     /// <summary>Decides what each view sees. There are few enough things that the processor is quick at it.</summary>
     public void Update(IUpdateContext u)
     {
+        _changing = u.Frame.World != null;
+        if (u.Frame.World is { } world)
+        {
+            if (_pieces == null || _dug == null) throw new InvalidOperationException("A frame has a world, but SceneAssets.MostPieces said there would be none.");
+            _pieces.Update(u, world);
+            _dug.Update(u, world);
+        }
         Span<Vector4> planes = stackalloc Vector4[6];
         ref readonly var c = ref u.Constants;
         int written = 0;
@@ -96,7 +119,7 @@ internal sealed class Scenery
             {
                 int first = written;
                 for (int i = 0; i < kind.Props.Length; i++)
-                    if (Culling.Sees(planes, kind.Props[i].Position, kind.Shape.Radius * kind.Props[i].Scale)) _visible[written++] = (uint)(kind.FirstProp + i);
+                    if (Culling.Sees(planes, kind.Props[i].Position, kind.Shape.Radius * kind.Props[i].Scale) && !(_changing && _dug!.InTown(kind.Props[i].Position))) _visible[written++] = (uint)(kind.FirstProp + i);
                 kind.Visible[view] = (first, written - first);
             }
         }
@@ -117,22 +140,49 @@ internal sealed class Scenery
         _grass.Sort();
     }
 
-    public void DrawShadows(IDrawContext d) => DrawProps(d, _propShadow);
+    public void Compute(IComputeContext c) { if (_changing) _pieces!.Compute(c); }
+
+    public void DrawShadows(IDrawContext d)
+    {
+        DrawProps(d, _propShadow);
+        if (!_changing) return;
+        _pieces!.Draw(d);
+        _dug!.DrawMeshes(d);
+    }
 
     public void DrawSolid(IDrawContext d)
     {
+        if (_changing) _pieces!.Draw(d);
         DrawProps(d, _prop);
+        if (_changing) _dug!.DrawMeshes(d);
 
-        d.SetPipeline(_grassPipeline);
+        d.SetPipeline(_changing ? _dugGrass : _grassPipeline);
         d.BindIndexBuffer(_bladeIndices, wide: false);
-        d.BindBuffers(Stage.Vertex, 0, _blades);
+        if (_changing)
+        {
+            d.BindTextures(Stage.Vertex, 0, _dug!.Look);
+            d.BindBuffers(Stage.Vertex, 0, _blades, _dug.Heights, _dug.Covered);
+        }
+        else d.BindBuffers(Stage.Vertex, 0, _blades);
         foreach (var (_, square) in _grass)
             d.DrawIndexed(Field.BladesPerSquare * 6, vertexOffset: square * Field.BladesPerSquare * 4);
 
         // The ground comes last, because most of it is hidden by now.
+        if (_changing)
+        {
+            _dug!.DrawFlat(d);
+            return;
+        }
         d.SetPipeline(_ground);
         d.BindTextures(Stage.Fragment, 1, _details);
         d.Draw(6);
+    }
+
+    public void Show(ShownWorld shown, IReadback read)
+    {
+        if (!_changing) return;
+        _pieces!.Show(shown, read);
+        _dug!.Show(shown, read);
     }
 
     private void DrawProps(IDrawContext d, GpuPipeline pipeline)
