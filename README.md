@@ -5,6 +5,7 @@ A headless simulator for one life, start to finish: affinity, skill unlocks, mas
 ```
 src/Soulbound.Rules   rules library, no engine dependency (the future game server runs on it too)
 src/Soulbound.Sim     console app: bots, simulated clock, report
+server/stats-test     timing of stat changes alone, the first step of the server load test
 tests/                xUnit: formulas vs the spec's worked examples, engine, data, determinism
 data/                 config.json, races, skills, creatures, regions, tags, strings, schemas/
 reports/              the 20-seed batch reports and one seed-42 debugging run
@@ -81,6 +82,17 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 | 8 | Simulation | not in the validator: the report's time-to-kill table and the bot run play that role |
 | 9 | Lore and naming | partly: names exist and are unique; lore and tone need a human |
 | 10 | Interactions | not yet: the Skill Interactions tab is a later phase |
+
+## The skill check
+
+After every action a life gets the skills it has just earned. `LifeEngine.CheckUnlocks` looks only at skills whose rule reads something that changed since the last check: an affinity, a deed counter, a set of different things met, an owned skill, the top affinities, or spares and kills for pacifism. `UnlockIndex` maps each of those to the skills that read it, and `Tally` and `Tracked` note what changed, so code that changes a life has nothing extra to call.
+
+- The result is the same as scanning every skill, in catalog order. A skill granted early in a check can unlock a later one in the same check, and an earlier one in the next.
+- `FullUnlockScan` in the tests is the old scan. The two are compared at every check of whole bot runs on 20 seeds, with today's skills, with 1,000 copied skills and with random rules of every kind.
+- **Adding a kind of rule condition:** add it to `LifeEngine.Holds`, to `UnlockIndex.InputsOf` and to the random rules in `UnlockIndexTests`.
+- Skills can be added while lives are running. Changing the rule of an existing skill needs a new `ContentSet`.
+
+How long stat changes take is in [server/stats-test](server/stats-test/README.md).
 
 ## Godot stress test
 

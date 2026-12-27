@@ -6,7 +6,7 @@ namespace Soulbound.Rules.Tests;
 /// <summary>Numbers tab: "Matching a branch" (top three Form affinities) and "Tier for peaceful actions" (+0.5 risk per tier above your stage).</summary>
 public class BranchAndWorkTests
 {
-    private static HashSet<string> Top(params (string tag, double v)[] tallies)
+    private static IReadOnlySet<string> Top(params (string tag, double v)[] tallies)
     {
         var l = TestData.NewLife();
         foreach (var (t, v) in tallies) l.Form[t] = v;
