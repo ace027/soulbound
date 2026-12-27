@@ -11,4 +11,8 @@
     <ProjectReference Include="..\..\src\Soulbound.Rules\Soulbound.Rules.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\common\*.cs" LinkBase="common" />
+  </ItemGroup>
+
 </Project>

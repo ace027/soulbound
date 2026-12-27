@@ -344,4 +344,12 @@ public class FormulaTests
         Assert.Equal(1.3, cfg.GetProperty("masterwork").GetDouble());
         Assert.Equal(1.5, cfg.GetProperty("legendary").GetDouble());
     }
+
+    [Fact]
+    public void WillMeterAndWillFromDamage()
+    {
+        Assert.Equal(100, Formulas.MaxWill(TestData.Spec.Will, 100), 6);
+        Assert.Equal(2, Formulas.WillFromDamage(TestData.Spec.Will, 10, 100, 0.5), 6);   // 10% of max HP
+        Assert.Equal(4, Formulas.WillFromDamage(TestData.Spec.Will, 10, 100, 0.2), 6);   // twice that below 25% HP
+    }
 }

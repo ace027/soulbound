@@ -1,0 +1,71 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
+using Soulbound.Regions.Saving;
+
+namespace Soulbound.Regions;
+
+// The test's own packet format, over UDP. Anything that must arrive is numbered and sent again until the other side says it has it.
+// Player to server: Hello, then Play 20 times a second. Server to player: Welcome, then State every update, then Bye.
+public enum PacketKind : byte { Hello = 1, Play, Welcome, State, Bye }
+public enum MessageKind : byte { Result = 1, Gain }
+
+/// <summary>What the server must get across: the result of an action, or something gained for good.</summary>
+public readonly record struct Message(MessageKind Kind, int ActionId, int Hits, float Damage, GainKind Gain, int Value, string? What);
+
+public static class Packets
+{
+    /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
+    public const int MostBytes = 1200;
+    /// <summary>What IPv4 and UDP add to every packet.</summary>
+    public const int HeaderBytes = 28;
+    public const int MostActions = 16;
+    /// <summary>The largest message: a gain with a 60-character id.</summary>
+    public const int MostMessageBytes = 80;
+}
+
+/// <summary>Writes numbers into a packet, one after another.</summary>
+public ref struct PacketWriter(Span<byte> room)
+{
+    private readonly Span<byte> _room = room;
+    public int Length { get; private set; }
+    public readonly Span<byte> Rest => _room[Length..];
+    public void Skip(int bytes) => Length += bytes;
+    public void Put<T>(T value) where T : unmanaged { MemoryMarshal.Write(_room[Length..], in value); Length += Unsafe.SizeOf<T>(); }
+    public void PutAt(int at, byte value) => _room[at] = value;
+
+    public void Put(int number, in Message m)
+    {
+        Put(number); Put((byte)m.Kind);
+        if (m.Kind == MessageKind.Result) { Put(m.ActionId); Put((byte)m.Hits); Put(m.Damage); return; }
+        Put((byte)m.Gain); Put(m.Value);
+        var at = Length++; _room[at] = (byte)Encoding.UTF8.GetBytes(m.What ?? "", _room.Slice(Length, 60)); Length += _room[at];
+    }
+}
+
+/// <summary>Reads them back. A packet that is too short sets <see cref="Bad"/> and reads as zeros.</summary>
+public ref struct PacketReader(ReadOnlySpan<byte> packet)
+{
+    private ReadOnlySpan<byte> _rest = packet;
+    public bool Bad { get; private set; }
+    public readonly int Left => _rest.Length;
+
+    public T Get<T>() where T : unmanaged
+    {
+        var size = Unsafe.SizeOf<T>();
+        if (_rest.Length < size) { Bad = true; return default; }
+        var value = MemoryMarshal.Read<T>(_rest); _rest = _rest[size..];
+        return value;
+    }
+
+    public Message GetMessage(out int number)
+    {
+        number = Get<int>(); var kind = (MessageKind)Get<byte>();
+        if (kind == MessageKind.Result) return new Message(kind, Get<int>(), Get<byte>(), Get<float>(), 0, 0, null);
+        if (kind != MessageKind.Gain) Bad = true;
+        var gain = (GainKind)Get<byte>(); var value = Get<int>(); int length = Get<byte>();
+        if (length > _rest.Length) { Bad = true; return default; }
+        var what = length == 0 ? null : Encoding.UTF8.GetString(_rest[..length]); _rest = _rest[length..];
+        return new Message(kind, 0, 0, 0, gain, value, what);
+    }
+}
