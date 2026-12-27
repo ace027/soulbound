@@ -7,6 +7,8 @@ namespace Soulbound.Game;
 /// <summary>Puts up everything people built: the town with its temple, wall and market, the bridge, the farms, the windmills and the old ruin.</summary>
 public sealed partial class Town : Node3D
 {
+    /// <summary>Which way the old ruin faces, in degrees.</summary>
+    public const float RuinTurn = 61;
     private readonly Dictionary<string, PackedScene> _models = [];
     private readonly Dictionary<Mesh, Shape3D> _shapes = [];
     private readonly List<(OmniLight3D Light, float Strength)> _lamps = [];
@@ -22,7 +24,7 @@ public sealed partial class Town : Node3D
         var (_, level) = land.NearRiver(Land.Bridge); Put("bridge", Land.Bridge, 0, level + 0.93f);
         Farms();
         Mill(Land.Mill, 25); Mill(Land.Mill2, 5); Mill(Land.Mill3, 60);
-        Put("ruin", Land.Ruins, 61, land.Height(Land.Ruins.X, Land.Ruins.Y) + 0.05f);
+        Put("ruin", Land.Ruins, RuinTurn, land.Height(Land.Ruins.X, Land.Ruins.Y) + 0.05f);
         foreach (var p in new Vector2[] { new(5, 88), new(13, 128), new(-60, 97), new(-150, 100), new(110, 139), new(186, 116) }) Lamp(p + new Vector2(2.6f, 2.4f));
     }
 

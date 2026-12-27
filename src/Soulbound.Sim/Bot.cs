@@ -332,7 +332,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     private string[] TagsOf(string action) => _cfg.Assumed.Bots.ActionTags[action];
     private int RegionTier(string regionId) => Math.Max(1, _c.Regions[regionId].DangerTier);
     private static int CreatureTier(CreatureDef def) => Array.IndexOf(TierOrder, def.Tier) + 1;
-    private readonly Dictionary<string, List<CreatureDef>> _creaturesIn = content.Regions.Keys.ToDictionary(r => r, r => content.Creatures.Values.Where(c => c.Regions.Contains(r)).ToList());
+    private readonly Dictionary<string, List<CreatureDef>> _creaturesIn = content.Regions.Keys.ToDictionary(r => r, r => content.SimulatedCreatures.Where(c => c.Regions.Contains(r)).ToList());
     private List<CreatureDef> CreaturesIn(string regionId) => _creaturesIn[regionId];
 
     private double Explore(BotAgent bot, bool steered)
@@ -560,7 +560,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     private List<string> ActionsProducing(string tag, RaceDef race)
     {
         var found = _cfg.Assumed.Bots.ActionTags.Where(kv => kv.Value.Contains(tag)).Select(kv => kv.Key).ToList();
-        var hunts = _c.Creatures.Values.Any(c => c.Tags.Contains(tag)) || (tag == "absorb" && race.Kind == "slime") || (tag == "decay" && race.Id == "mycelium") || tag == "magic";
+        var hunts = _c.SimulatedCreatures.Any(c => c.Tags.Contains(tag)) || (tag == "absorb" && race.Kind == "slime") || (tag == "decay" && race.Id == "mycelium") || tag == "magic";
         if (hunts && !found.Contains("hunt")) found.Add("hunt");
         return found;
     }

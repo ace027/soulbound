@@ -201,6 +201,7 @@ public sealed class AssumedConfig
     public LiveCombatAssumed LiveCombat { get; set; } = new();
     public SliceAssumed Slice { get; set; } = new();
     public LiveWorldAssumed LiveWorld { get; set; } = new();
+    public LiveCreaturesAssumed LiveCreatures { get; set; } = new();
     public XpAssumed Xp { get; set; } = new();
     public PacingAssumed Pacing { get; set; } = new();
     public HazardAssumed Hazard { get; set; } = new();
@@ -270,6 +271,17 @@ public sealed class SliceAssumed
     public string[] Races { get; set; } = [];
     /// <summary>How many of a life's strongest affinities can be kept as memories.</summary>
     public int AffinityMemoryChoices { get; set; }
+}
+
+/// <summary>Creatures and the dungeon in the played world. The simulator reads none of this.</summary>
+public sealed class LiveCreaturesAssumed
+{
+    /// <summary>Manifestation a spirit creature rests at while it drifts, and rises to before it strikes.</summary>
+    public double SpiritDriftPercent { get; set; } = 100;
+    public double SpiritStrikePercent { get; set; } = 100;
+    /// <summary>Aether crystals of the dungeon's grade in its chest and from its core.</summary>
+    public int ChestCrystals { get; set; }
+    public int CoreCrystals { get; set; }
 }
 
 /// <summary>Time of day and weather in the played world. The simulator reads none of this.</summary>

@@ -85,6 +85,15 @@
           },
           "humanoid": {
             "type": "boolean"
+          },
+          "provoked": {
+            "type": "boolean"
+          },
+          "hunts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
