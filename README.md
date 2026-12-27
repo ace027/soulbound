@@ -116,7 +116,19 @@ python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <di
 python3 tools/batch.py parity --race human=<dir>/human --race slime=<dir>/slime --race mycelium=<dir>/mycelium --out reports/race-parity-12h
 ```
 
-Reports: `reports/batch-run17.md` (the current code), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/batch-run18.md` and `reports/world-run18.md` (the current code), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 18 (Crafter bots move on; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+One bot change, no game rule changed: one steered step in five is travel to another region, for Crafters of every race. It is the habit and the value (0.2) that run 17 gave Peaceful bots, and 0.2 was the only value tried. It is an assumption about players. Reports: `reports/batch-compare-run17-run18.md`, `reports/world-compare-run17-run18.md`, `reports/race-parity-12h.md`.
+
+- **Why.** Every Slime branch steers Crafters to gather or brew. Bots did that in one region until repeats earned little: in one seed, 46% of their gathers met something already seen 3 or more times, against 3% for Humans.
+- **One verdict changes: Crafter Slimes, race parity.** From 33.7% behind (behind) to 14.7% behind [12.0% to 16.1%] (within). No other pass or fail changes, in Phase 1 or in the shared world.
+- **Human and Mycelium Crafters.** Over the first 12 h, Human Crafters earn 15.5% more XP per hour [8.9% to 20.3%] and Mycelium Crafters 1.9% less [0.1% to 6.6%]. Against the race average, Humans show no clear effect (+4.0% now) and Mycelium goes from +29.7% to +10.6%.
+- **Crafters overall.** Reaching Stage 2: 87.7% to 95.8%. Median time to it: 3.8 h to 3.2 h, or 1.95 to 1.64 times the Fighter median, still outside the 1.5 limit.
+- **What gets worse.** Lives between 6 and 25 h: 67.5% to 66.5% (still a pass). Median life: 17.6 h to 17.8 h, slightly further from the 12 h target it already missed. In the shared world, Crafters earn 25% less coin per hour (194.6 to 146.4), and potions end 1.6 coins dearer.
+- **Crystal Slime is mostly out of reach within 12 h, and this change makes it rarer.** Of Crafter Slimes that aim for it at birth, 6.2% [2.9% to 12.1%] are one by 12 h, against 35.4% before. By 25 h it is 22.3%, against 45.0%. Most of the rest become an Elder or Venom Slime instead. Its condition is Dyllan's and stays as it is.
+- **A real Crafter who stays in one region would still fall behind as a Slime,** by about a third, as in run 17. This run changes what bots do, not the rules that cause it.
 
 ### Run 17 (shrine ending, Peaceful bots move on; 20 seeds, 1,000 bots; medians with 90% ranges)
 
@@ -172,13 +184,13 @@ Full tables: `reports/world-run16.md`. Each rule was also tested on its own agai
 
 ### Race parity (the spec's measure since 2026-12-26)
 
-`reports/race-parity-12h.md`, 20 seeds x 1,000 bots, with the run 17 bots. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison. The checks marked (run 10) were made before run 17 changed how bots play:
+`reports/race-parity-12h.md`, 20 seeds x 1,000 bots, with the run 18 bots. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison. The checks marked (run 10) were made before run 17 changed how bots play:
 
 - **The old measure rewards short lives (run 10).** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The new measure moves by -2.5% [-4.2% to -1.2%].
 - **It compares different players (run 10).** About 95% of Slime play hours and 93% of Mycelium hours belong to Fighters, against 39% of Human hours.
-- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -9.4% [-10.9% to -7.3%], Slime +0.4% [-0.2% to +1.9%], Mycelium +8.9% [+6.5% to +10.1%]: all within 25%. The old measure gives Human -2.4%, against -45.2% in run 10, when Human lives ran far longer than Slime and Mycelium lives.
+- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -9.2% [-10.9% to -7.2%], Slime +2.1% [+1.1% to +3.5%], Mycelium +7.0% [+5.0% to +8.3%]: all within 25%. In run 17 the old measure gives Human -2.4%, against -45.2% in run 10, when Human lives ran far longer than Slime and Mycelium lives.
 - **Deaths are shown on their own.** 59.8% of Mycelium Fighter lives get to 12 h without dying, against 91.8% for Human and 95.2% for Slime.
-- **By playstyle,** Crafter Slimes are 33.7% behind [29.7% to 37.3%]. Human Casuals are not clear. Peaceful Slimes were 34.4% behind before run 17 made Peaceful bots move on, and are now 21.1% behind.
+- **By playstyle,** no playstyle is clearly behind. Crafter Slimes were 33.7% behind until run 18 made Crafter bots move on, and are now 14.7% behind. Human Casuals are not clear. Peaceful Slimes were 34.4% behind before run 17 made Peaceful bots move on, and are now 21.1% behind.
 - **It reads a known handicap (run 10).** Giving Humans 25% less XP lowers their score by 29.5% [27.6% to 30.8%]. Levels by 12 h would show only 13.2%.
 - **Locked forms still move it (run 10).** Locking every Human Stage 3 form raises the Human score by 25.5% [22.9% to 27.4%], probably because bots with no goal go back to their usual mix of actions. Rerun it as more forms are unlocked.
 
