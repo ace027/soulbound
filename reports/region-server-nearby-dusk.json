@@ -1,0 +1,2914 @@
+{
+ "arguments": {
+  "crowds": "dusk",
+  "seeds": "1-5",
+  "players": 0,
+  "gen0size": "default,400000",
+  "skills": 1000,
+  "warmup": 60,
+  "seconds": 300,
+  "delay": 40,
+  "jitter": 10,
+  "loss": 1,
+  "port": 47000,
+  "out": "/tmp/dusk"
+ },
+ "sets": [
+  {
+   "crowd": "dusk",
+   "gen0size": "default",
+   "attempt": 1,
+   "kept": true,
+   "runs": [
+    {
+     "crowd": "dusk",
+     "players": 400,
+     "squads": 240,
+     "creatures": 200,
+     "seed": 1,
+     "skills": 1000,
+     "warmupSeconds": 60,
+     "parts": {
+      "ground": "field",
+      "nearby": "changes",
+      "saving": "none"
+     },
+     "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "cores": 2,
+     "serverGc": false,
+     "gen0Size": null,
+     "planned": {
+      "playerHitsPerSecond": 2000,
+      "squadHitsPerSecond": 240,
+      "creatureHitsPerSecond": 66.66666666666667,
+      "worldChangesPerSecond": 40
+     },
+     "measured": {
+      "seconds": 299.992815,
+      "updates": 6000,
+      "updateMs": {
+       "median": 6.287226,
+       "p99": 9.606682,
+       "worst": 56.04931
+      },
+      "lateMs": {
+       "median": 0.017086,
+       "p99": 0.18941,
+       "worst": 6.118646
+      },
+      "answerMs": {
+       "median": 30.347551345825195,
+       "p99": 54.68191909790039,
+       "worst": 98.75145721435547
+      },
+      "answers": 142275,
+      "answersOver100Ms": 0,
+      "updatesOver25Ms": 2,
+      "updatesOver50Ms": 1,
+      "updatesOver100Ms": 0,
+      "stepMs": {
+       "Receive": {
+        "median": 0.046563,
+        "p99": 0.11686,
+        "worst": 0.719718
+       },
+       "Creatures": {
+        "median": 0.049183,
+        "p99": 0.094619,
+        "worst": 0.226575
+       },
+       "Squads": {
+        "median": 0.064328,
+        "p99": 0.109991,
+        "worst": 0.272224
+       },
+       "Move": {
+        "median": 0.258712,
+        "p99": 0.392624,
+        "worst": 0.737584
+       },
+       "Combat": {
+        "median": 0.197045,
+        "p99": 0.349632,
+        "worst": 51.061611
+       },
+       "Stats": {
+        "median": 0.385514,
+        "p99": 0.675044,
+        "worst": 43.053854
+       },
+       "WorldChanges": {
+        "median": 0.000295,
+        "p99": 0.001012,
+        "worst": 0.029426
+       },
+       "Saving": {
+        "median": 0.000177,
+        "p99": 0.000553,
+        "worst": 0.027788
+       },
+       "Nearby": {
+        "median": 2.053853,
+        "p99": 3.253844,
+        "worst": 7.930855
+       },
+       "Sending": {
+        "median": 3.175561,
+        "p99": 5.146008,
+        "worst": 9.653692
+       },
+       "Log": {
+        "median": 0.005649,
+        "p99": 0.042288,
+        "worst": 0.354243
+       }
+      },
+      "slowest": [
+       {
+        "update": 348,
+        "milliseconds": 56.04931,
+        "steps": {
+         "Receive": 0.031989,
+         "Creatures": 0.042987,
+         "Squads": 0.055432,
+         "Move": 0.246613,
+         "Combat": 51.061611,
+         "Stats": 0.440036,
+         "WorldChanges": 0.000111,
+         "Saving": 0.000286,
+         "Nearby": 1.852963,
+         "Sending": 2.310545,
+         "Log": 0.004814
+        },
+        "memoryCleanupMs": 50.809
+       },
+       {
+        "update": 2018,
+        "milliseconds": 48.997517,
+        "steps": {
+         "Receive": 0.031711,
+         "Creatures": 0.036307,
+         "Squads": 0.059303,
+         "Move": 0.237986,
+         "Combat": 0.161582,
+         "Stats": 43.053854,
+         "WorldChanges": 3.8e-05,
+         "Saving": 0.000303,
+         "Nearby": 1.814486,
+         "Sending": 3.595226,
+         "Log": 0.005081
+        },
+        "memoryCleanupMs": 42.755
+       },
+       {
+        "update": 3285,
+        "milliseconds": 16.569101,
+        "steps": {
+         "Receive": 0.047948,
+         "Creatures": 0.056184,
+         "Squads": 0.088005,
+         "Move": 0.313077,
+         "Combat": 0.288265,
+         "Stats": 0.416457,
+         "WorldChanges": 0.000317,
+         "Saving": 0.000242,
+         "Nearby": 5.887243,
+         "Sending": 9.461598,
+         "Log": 0.007546
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 4366,
+        "milliseconds": 16.564102,
+        "steps": {
+         "Receive": 0.135069,
+         "Creatures": 0.061308,
+         "Squads": 0.153495,
+         "Move": 0.438479,
+         "Combat": 0.327432,
+         "Stats": 0.779873,
+         "WorldChanges": 0.000624,
+         "Saving": 0.000322,
+         "Nearby": 4.995052,
+         "Sending": 9.653692,
+         "Log": 0.017023
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 1693,
+        "milliseconds": 13.614562,
+        "steps": {
+         "Receive": 0.101714,
+         "Creatures": 0.035016,
+         "Squads": 0.092249,
+         "Move": 0.350416,
+         "Combat": 0.292056,
+         "Stats": 0.599044,
+         "WorldChanges": 0.000178,
+         "Saving": 0.000198,
+         "Nearby": 2.642158,
+         "Sending": 9.489785,
+         "Log": 0.010522
+        },
+        "memoryCleanupMs": 0
+       }
+      ],
+      "kilobytesPerPlayerPerSecond": {
+       "mean": 13.803439542377038,
+       "most": 13.987788340864096
+      },
+      "packetsPerSecond": 8000.191604588929,
+      "coresUsed": 0.16774663086514255,
+      "workingSetMb": 201.31640625,
+      "memory": {
+       "allocatedMbPerSecond": 1.5592808140137768,
+       "collections": [
+        5,
+        3,
+        1
+       ],
+       "pauseMs": 102.488
+      },
+      "perSecond": {
+       "actions": 400.01624705578365,
+       "playerHits": 1997.4678393547524,
+       "squadHits": 240.0057481376679,
+       "creatureHits": 62.208156552016085,
+       "statChanges": 6596.831327443625,
+       "worldChangeActions": 40.3843005373312,
+       "falls": 479.7748239403667,
+       "permanentGains": 74.24511150375385
+      },
+      "gainsPerMinute": {
+       "Level": [
+        30,
+        12,
+        12,
+        9,
+        6
+       ],
+       "Skill": [
+        5240,
+        4987,
+        4587,
+        4473,
+        35
+       ],
+       "Evolution": [
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "Death": [
+        561,
+        587,
+        575,
+        575,
+        584
+       ]
+      },
+      "othersShare": 0.0006262786522483404
+     },
+     "correct": {
+      "fingerprint": "de29cc455c32267b",
+      "replayMatches": true,
+      "recountDifferences": 0,
+      "firstDifferences": []
+     },
+     "bots": {
+      "delayMs": 40,
+      "jitterMs": 10,
+      "lossPercent": 1,
+      "actionsAsked": 143976,
+      "results": 143925,
+      "gains": 49779,
+      "forgotten": 0,
+      "unfinished": 0,
+      "problems": 0,
+      "firstProblems": [],
+      "seenAnswerMs": {
+       "median": 112.17407,
+       "p99": 231.95427,
+       "worst": 538.5339
+      },
+      "view": {
+       "players": 400,
+       "pictures": 2850973,
+       "fightersInView": 148.65977229528306,
+       "hitsPerSecond": 455.12614217155954,
+       "updatesSeenShare": 0.9899266842134707,
+       "leastUpdatesSeenShare": 0.9861111111111112,
+       "longestStepMs": 200
+      },
+      "packetsLostShare": 0.009968914231649495,
+      "latestTurnMs": 50.901535
+     }
+    },
+    {
+     "crowd": "dusk",
+     "players": 400,
+     "squads": 240,
+     "creatures": 200,
+     "seed": 2,
+     "skills": 1000,
+     "warmupSeconds": 60,
+     "parts": {
+      "ground": "field",
+      "nearby": "changes",
+      "saving": "none"
+     },
+     "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "cores": 2,
+     "serverGc": false,
+     "gen0Size": null,
+     "planned": {
+      "playerHitsPerSecond": 2000,
+      "squadHitsPerSecond": 240,
+      "creatureHitsPerSecond": 66.66666666666667,
+      "worldChangesPerSecond": 40
+     },
+     "measured": {
+      "seconds": 299.996546,
+      "updates": 6000,
+      "updateMs": {
+       "median": 6.287631,
+       "p99": 9.743384,
+       "worst": 55.805852
+      },
+      "lateMs": {
+       "median": 0.000293,
+       "p99": 0.203347,
+       "worst": 5.807163
+      },
+      "answerMs": {
+       "median": 28.751201629638672,
+       "p99": 54.853843688964844,
+       "worst": 103.83587646484375
+      },
+      "answers": 142274,
+      "answersOver100Ms": 4,
+      "updatesOver25Ms": 2,
+      "updatesOver50Ms": 2,
+      "updatesOver100Ms": 0,
+      "stepMs": {
+       "Receive": {
+        "median": 0.033807,
+        "p99": 0.070431,
+        "worst": 4.276384
+       },
+       "Creatures": {
+        "median": 0.045776,
+        "p99": 0.085608,
+        "worst": 0.54757
+       },
+       "Squads": {
+        "median": 0.065815,
+        "p99": 0.114755,
+        "worst": 1.072346
+       },
+       "Move": {
+        "median": 0.26582,
+        "p99": 0.469393,
+        "worst": 2.904764
+       },
+       "Combat": {
+        "median": 0.207389,
+        "p99": 0.360497,
+        "worst": 1.082922
+       },
+       "Stats": {
+        "median": 0.407968,
+        "p99": 0.66021,
+        "worst": 3.249093
+       },
+       "WorldChanges": {
+        "median": 0.000319,
+        "p99": 0.000995,
+        "worst": 0.022736
+       },
+       "Saving": {
+        "median": 0.000237,
+        "p99": 0.000633,
+        "worst": 0.015411
+       },
+       "Nearby": {
+        "median": 2.024197,
+        "p99": 3.189286,
+        "worst": 51.821024
+       },
+       "Sending": {
+        "median": 3.231865,
+        "p99": 5.324689,
+        "worst": 11.255228
+       },
+       "Log": {
+        "median": 0.0056,
+        "p99": 0.029782,
+        "worst": 0.20353
+       }
+      },
+      "slowest": [
+       {
+        "update": 347,
+        "milliseconds": 55.805852,
+        "steps": {
+         "Receive": 0.028412,
+         "Creatures": 0.08273,
+         "Squads": 0.060685,
+         "Move": 0.219983,
+         "Combat": 0.201359,
+         "Stats": 0.354594,
+         "WorldChanges": 0.000122,
+         "Saving": 0.000228,
+         "Nearby": 51.821024,
+         "Sending": 3.030648,
+         "Log": 0.00463
+        },
+        "memoryCleanupMs": 49.437
+       },
+       {
+        "update": 2017,
+        "milliseconds": 54.38583,
+        "steps": {
+         "Receive": 0.031949,
+         "Creatures": 0.029064,
+         "Squads": 0.08644,
+         "Move": 0.417778,
+         "Combat": 0.197131,
+         "Stats": 0.398253,
+         "WorldChanges": 0.000196,
+         "Saving": 0.000385,
+         "Nearby": 50.297576,
+         "Sending": 2.920756,
+         "Log": 0.005015
+        },
+        "memoryCleanupMs": 47.699
+       },
+       {
+        "update": 5225,
+        "milliseconds": 19.070399,
+        "steps": {
+         "Receive": 0.042466,
+         "Creatures": 0.056818,
+         "Squads": 0.07783,
+         "Move": 0.322959,
+         "Combat": 0.189314,
+         "Stats": 0.493577,
+         "WorldChanges": 0.00074,
+         "Saving": 0.000363,
+         "Nearby": 6.62124,
+         "Sending": 11.255228,
+         "Log": 0.007453
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 1376,
+        "milliseconds": 15.328662,
+        "steps": {
+         "Receive": 0.092237,
+         "Creatures": 0.089632,
+         "Squads": 0.166453,
+         "Move": 0.568053,
+         "Combat": 0.430517,
+         "Stats": 1.193888,
+         "WorldChanges": 0.001648,
+         "Saving": 0.000294,
+         "Nearby": 4.245821,
+         "Sending": 8.522971,
+         "Log": 0.015692
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 856,
+        "milliseconds": 15.300534,
+        "steps": {
+         "Receive": 0.045446,
+         "Creatures": 0.027334,
+         "Squads": 0.087535,
+         "Move": 0.960036,
+         "Combat": 0.286551,
+         "Stats": 1.056651,
+         "WorldChanges": 0.000434,
+         "Saving": 0.000241,
+         "Nearby": 2.446722,
+         "Sending": 10.381281,
+         "Log": 0.006472
+        },
+        "memoryCleanupMs": 0
+       }
+      ],
+      "kilobytesPerPlayerPerSecond": {
+       "mean": 13.789810225015056,
+       "most": 14.0065712623238
+      },
+      "packetsPerSecond": 8000.092107727133,
+      "coresUsed": 0.16934920644053014,
+      "workingSetMb": 201.62890625,
+      "memory": {
+       "allocatedMbPerSecond": 1.559175818742567,
+       "collections": [
+        5,
+        3,
+        1
+       ],
+       "pauseMs": 107.667
+      },
+      "perSecond": {
+       "actions": 399.99793864293355,
+       "playerHits": 1997.7763343981965,
+       "squadHits": 240.002763231814,
+       "creatureHits": 62.25738345667486,
+       "statChanges": 6597.849296571568,
+       "worldChangeActions": 40.2104629564635,
+       "falls": 477.5854986010405,
+       "permanentGains": 74.25418824655401
+      },
+      "gainsPerMinute": {
+       "Level": [
+        28,
+        16,
+        11,
+        6,
+        4
+       ],
+       "Skill": [
+        5249,
+        5025,
+        4588,
+        4430,
+        48
+       ],
+       "Evolution": [
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "Death": [
+        570,
+        569,
+        571,
+        583,
+        578
+       ]
+      },
+      "othersShare": 0.000900787136422949
+     },
+     "correct": {
+      "fingerprint": "8ae2eeaeea59f11f",
+      "replayMatches": true,
+      "recountDifferences": 0,
+      "firstDifferences": []
+     },
+     "bots": {
+      "delayMs": 40,
+      "jitterMs": 10,
+      "lossPercent": 1,
+      "actionsAsked": 143982,
+      "results": 143931,
+      "gains": 49799,
+      "forgotten": 0,
+      "unfinished": 0,
+      "problems": 0,
+      "firstProblems": [],
+      "seenAnswerMs": {
+       "median": 110.60219,
+       "p99": 272.55563,
+       "worst": 535.98114
+      },
+      "view": {
+       "players": 400,
+       "pictures": 2850639,
+       "fightersInView": 148.72295404644362,
+       "hitsPerSecond": 455.20224206441134,
+       "updatesSeenShare": 0.9898113970294736,
+       "leastUpdatesSeenShare": 0.9865277777777778,
+       "longestStepMs": 200
+      },
+      "packetsLostShare": 0.010040756053931718,
+      "latestTurnMs": 65.990676
+     }
+    },
+    {
+     "crowd": "dusk",
+     "players": 400,
+     "squads": 240,
+     "creatures": 200,
+     "seed": 3,
+     "skills": 1000,
+     "warmupSeconds": 60,
+     "parts": {
+      "ground": "field",
+      "nearby": "changes",
+      "saving": "none"
+     },
+     "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "cores": 2,
+     "serverGc": false,
+     "gen0Size": null,
+     "planned": {
+      "playerHitsPerSecond": 2000,
+      "squadHitsPerSecond": 240,
+      "creatureHitsPerSecond": 66.66666666666667,
+      "worldChangesPerSecond": 40
+     },
+     "measured": {
+      "seconds": 299.9976821,
+      "updates": 6000,
+      "updateMs": {
+       "median": 6.190367,
+       "p99": 10.113198,
+       "worst": 58.89364
+      },
+      "lateMs": {
+       "median": 0.000295,
+       "p99": 0.222064,
+       "worst": 8.895198
+      },
+      "answerMs": {
+       "median": 29.149206161499023,
+       "p99": 54.5703125,
+       "worst": 106.33697509765625
+      },
+      "answers": 142365,
+      "answersOver100Ms": 3,
+      "updatesOver25Ms": 2,
+      "updatesOver50Ms": 2,
+      "updatesOver100Ms": 0,
+      "stepMs": {
+       "Receive": {
+        "median": 0.033422,
+        "p99": 0.078881,
+        "worst": 0.30039
+       },
+       "Creatures": {
+        "median": 0.04785,
+        "p99": 0.096167,
+        "worst": 0.554909
+       },
+       "Squads": {
+        "median": 0.064258,
+        "p99": 0.120144,
+        "worst": 1.122613
+       },
+       "Move": {
+        "median": 0.286257,
+        "p99": 0.545305,
+        "worst": 1.397287
+       },
+       "Combat": {
+        "median": 0.201164,
+        "p99": 0.398015,
+        "worst": 0.763522
+       },
+       "Stats": {
+        "median": 0.389964,
+        "p99": 0.753226,
+        "worst": 53.207114
+       },
+       "WorldChanges": {
+        "median": 0.000316,
+        "p99": 0.001093,
+        "worst": 0.006224
+       },
+       "Saving": {
+        "median": 0.000158,
+        "p99": 0.00055,
+        "worst": 0.009312
+       },
+       "Nearby": {
+        "median": 1.950115,
+        "p99": 3.331627,
+        "worst": 9.189968
+       },
+       "Sending": {
+        "median": 3.204142,
+        "p99": 5.42678,
+        "worst": 12.228645
+       },
+       "Log": {
+        "median": 0.005322,
+        "p99": 0.028568,
+        "worst": 0.551527
+       }
+      },
+      "slowest": [
+       {
+        "update": 350,
+        "milliseconds": 58.89364,
+        "steps": {
+         "Receive": 0.030225,
+         "Creatures": 0.062146,
+         "Squads": 0.04644,
+         "Move": 0.235986,
+         "Combat": 0.199934,
+         "Stats": 53.207114,
+         "WorldChanges": 0.000246,
+         "Saving": 0.000294,
+         "Nearby": 1.80089,
+         "Sending": 3.304271,
+         "Log": 0.004304
+        },
+        "memoryCleanupMs": 52.653
+       },
+       {
+        "update": 2020,
+        "milliseconds": 58.681384,
+        "steps": {
+         "Receive": 0.028077,
+         "Creatures": 0.032468,
+         "Squads": 0.064559,
+         "Move": 0.239113,
+         "Combat": 0.283225,
+         "Stats": 47.301925,
+         "WorldChanges": 4e-05,
+         "Saving": 0.000213,
+         "Nearby": 3.489143,
+         "Sending": 7.236989,
+         "Log": 0.0045
+        },
+        "memoryCleanupMs": 46.789
+       },
+       {
+        "update": 2783,
+        "milliseconds": 19.906034,
+        "steps": {
+         "Receive": 0.028916,
+         "Creatures": 0.043107,
+         "Squads": 0.078141,
+         "Move": 0.325567,
+         "Combat": 0.223322,
+         "Stats": 0.378408,
+         "WorldChanges": 0.000159,
+         "Saving": 0.00038,
+         "Nearby": 6.58987,
+         "Sending": 12.228645,
+         "Log": 0.005425
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 2820,
+        "milliseconds": 16.287351,
+        "steps": {
+         "Receive": 0.040622,
+         "Creatures": 0.027955,
+         "Squads": 0.082512,
+         "Move": 0.446121,
+         "Combat": 0.462583,
+         "Stats": 0.95662,
+         "WorldChanges": 0.000366,
+         "Saving": 0.000516,
+         "Nearby": 4.831246,
+         "Sending": 9.431618,
+         "Log": 0.004703
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 2243,
+        "milliseconds": 14.027101,
+        "steps": {
+         "Receive": 0.029928,
+         "Creatures": 0.029475,
+         "Squads": 0.066272,
+         "Move": 0.263927,
+         "Combat": 0.180864,
+         "Stats": 0.397947,
+         "WorldChanges": 0.00035,
+         "Saving": 0.000197,
+         "Nearby": 4.109298,
+         "Sending": 8.940246,
+         "Log": 0.005376
+        },
+        "memoryCleanupMs": 0
+       }
+      ],
+      "kilobytesPerPlayerPerSecond": {
+       "mean": 13.766636707290745,
+       "most": 13.927030938216706
+      },
+      "packetsPerSecond": 8000.06181114424,
+      "coresUsed": 0.16879310748514612,
+      "workingSetMb": 201.14453125,
+      "memory": {
+       "allocatedMbPerSecond": 1.5585277684303085,
+       "collections": [
+        5,
+        3,
+        1
+       ],
+       "pauseMs": 110.754
+      },
+      "perSecond": {
+       "actions": 400.003090557212,
+       "playerHits": 1997.5454337018691,
+       "squadHits": 240.0018543343272,
+       "creatureHits": 62.25714768614207,
+       "statChanges": 6597.154305146546,
+       "worldChangeActions": 39.673639865099474,
+       "falls": 478.17369452935515,
+       "permanentGains": 74.55057600260038
+      },
+      "gainsPerMinute": {
+       "Level": [
+        30,
+        19,
+        12,
+        8,
+        5
+       ],
+       "Skill": [
+        5329,
+        5033,
+        4582,
+        4431,
+        50
+       ],
+       "Evolution": [
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "Death": [
+        558,
+        593,
+        558,
+        589,
+        568
+       ]
+      },
+      "othersShare": 0.0008975606482568869
+     },
+     "correct": {
+      "fingerprint": "4de71b907a6b41b3",
+      "replayMatches": true,
+      "recountDifferences": 0,
+      "firstDifferences": []
+     },
+     "bots": {
+      "delayMs": 40,
+      "jitterMs": 10,
+      "lossPercent": 1,
+      "actionsAsked": 143980,
+      "results": 143929,
+      "gains": 49807,
+      "forgotten": 0,
+      "unfinished": 0,
+      "problems": 0,
+      "firstProblems": [],
+      "seenAnswerMs": {
+       "median": 111.03811,
+       "p99": 277.08862,
+       "worst": 537.5484
+      },
+      "view": {
+       "players": 400,
+       "pictures": 2850609,
+       "fightersInView": 148.43535293686367,
+       "hitsPerSecond": 455.14996327380913,
+       "updatesSeenShare": 0.9897996035320265,
+       "leastUpdatesSeenShare": 0.9855555555555555,
+       "longestStepMs": 200
+      },
+      "packetsLostShare": 0.010018625913953133,
+      "latestTurnMs": 57.460777
+     }
+    },
+    {
+     "crowd": "dusk",
+     "players": 400,
+     "squads": 240,
+     "creatures": 200,
+     "seed": 4,
+     "skills": 1000,
+     "warmupSeconds": 60,
+     "parts": {
+      "ground": "field",
+      "nearby": "changes",
+      "saving": "none"
+     },
+     "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "cores": 2,
+     "serverGc": false,
+     "gen0Size": null,
+     "planned": {
+      "playerHitsPerSecond": 2000,
+      "squadHitsPerSecond": 240,
+      "creatureHitsPerSecond": 66.66666666666667,
+      "worldChangesPerSecond": 40
+     },
+     "measured": {
+      "seconds": 299.9911756,
+      "updates": 6000,
+      "updateMs": {
+       "median": 6.264895,
+       "p99": 10.719874,
+       "worst": 60.194168
+      },
+      "lateMs": {
+       "median": 0.000296,
+       "p99": 0.204882,
+       "worst": 10.195756
+      },
+      "answerMs": {
+       "median": 29.575777053833008,
+       "p99": 55.57483673095703,
+       "worst": 107.0589599609375
+      },
+      "answers": 142339,
+      "answersOver100Ms": 5,
+      "updatesOver25Ms": 2,
+      "updatesOver50Ms": 1,
+      "updatesOver100Ms": 0,
+      "stepMs": {
+       "Receive": {
+        "median": 0.034994,
+        "p99": 0.069187,
+        "worst": 0.418488
+       },
+       "Creatures": {
+        "median": 0.045592,
+        "p99": 0.086701,
+        "worst": 0.480398
+       },
+       "Squads": {
+        "median": 0.06614,
+        "p99": 0.112997,
+        "worst": 0.632445
+       },
+       "Move": {
+        "median": 0.267176,
+        "p99": 0.415859,
+        "worst": 5.298341
+       },
+       "Combat": {
+        "median": 0.209563,
+        "p99": 0.391874,
+        "worst": 2.601563
+       },
+       "Stats": {
+        "median": 0.40308,
+        "p99": 0.705781,
+        "worst": 55.202105
+       },
+       "WorldChanges": {
+        "median": 0.000276,
+        "p99": 0.000993,
+        "worst": 0.102015
+       },
+       "Saving": {
+        "median": 0.000189,
+        "p99": 0.000596,
+        "worst": 0.030954
+       },
+       "Nearby": {
+        "median": 2.008859,
+        "p99": 3.416507,
+        "worst": 44.620072
+       },
+       "Sending": {
+        "median": 3.200861,
+        "p99": 5.871936,
+        "worst": 10.640539
+       },
+       "Log": {
+        "median": 0.005511,
+        "p99": 0.02881,
+        "worst": 0.190595
+       }
+      },
+      "slowest": [
+       {
+        "update": 348,
+        "milliseconds": 60.194168,
+        "steps": {
+         "Receive": 0.033199,
+         "Creatures": 0.056317,
+         "Squads": 0.052188,
+         "Move": 0.250631,
+         "Combat": 0.194985,
+         "Stats": 55.202105,
+         "WorldChanges": 0.000101,
+         "Saving": 0.000276,
+         "Nearby": 1.753809,
+         "Sending": 2.641912,
+         "Log": 0.00706
+        },
+        "memoryCleanupMs": 54.656000000000006
+       },
+       {
+        "update": 2017,
+        "milliseconds": 48.469559,
+        "steps": {
+         "Receive": 0.041997,
+         "Creatures": 0.046531,
+         "Squads": 0.07899,
+         "Move": 0.30781,
+         "Combat": 0.224949,
+         "Stats": 0.464774,
+         "WorldChanges": 0.000207,
+         "Saving": 0.00021,
+         "Nearby": 44.620072,
+         "Sending": 2.675054,
+         "Log": 0.007359
+        },
+        "memoryCleanupMs": 42.742000000000004
+       },
+       {
+        "update": 4815,
+        "milliseconds": 17.440319,
+        "steps": {
+         "Receive": 0.084831,
+         "Creatures": 0.066979,
+         "Squads": 0.228277,
+         "Move": 0.674735,
+         "Combat": 0.535381,
+         "Stats": 1.536907,
+         "WorldChanges": 0.000733,
+         "Saving": 0.000384,
+         "Nearby": 4.979878,
+         "Sending": 9.315183,
+         "Log": 0.013747
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 665,
+        "milliseconds": 15.235881,
+        "steps": {
+         "Receive": 0.034735,
+         "Creatures": 0.034716,
+         "Squads": 0.070089,
+         "Move": 0.251071,
+         "Combat": 0.195297,
+         "Stats": 0.366794,
+         "WorldChanges": 0.000185,
+         "Saving": 0.000126,
+         "Nearby": 5.528937,
+         "Sending": 8.747307,
+         "Log": 0.004927
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 2030,
+        "milliseconds": 14.530814,
+        "steps": {
+         "Receive": 0.039422,
+         "Creatures": 0.045472,
+         "Squads": 0.089418,
+         "Move": 0.571644,
+         "Combat": 0.407035,
+         "Stats": 0.983116,
+         "WorldChanges": 0.000264,
+         "Saving": 0.000563,
+         "Nearby": 4.040222,
+         "Sending": 8.345358,
+         "Log": 0.006145
+        },
+        "memoryCleanupMs": 0
+       }
+      ],
+      "kilobytesPerPlayerPerSecond": {
+       "mean": 13.768382359044297,
+       "most": 14.069517183491445
+      },
+      "packetsPerSecond": 8000.235324255317,
+      "coresUsed": 0.16991984813569294,
+      "workingSetMb": 202.7734375,
+      "memory": {
+       "allocatedMbPerSecond": 1.5591676682240612,
+       "collections": [
+        5,
+        3,
+        1
+       ],
+       "pauseMs": 107.879
+      },
+      "perSecond": {
+       "actions": 400.01509964415095,
+       "playerHits": 1997.5154229169932,
+       "squadHits": 240.0070597276595,
+       "creatureHits": 62.041824939599984,
+       "statChanges": 6596.644038085498,
+       "worldChangeActions": 39.634499168914886,
+       "falls": 481.82750612881694,
+       "permanentGains": 74.46219028050636
+      },
+      "gainsPerMinute": {
+       "Level": [
+        24,
+        19,
+        12,
+        6,
+        16
+       ],
+       "Skill": [
+        5266,
+        5013,
+        4579,
+        4459,
+        52
+       ],
+       "Evolution": [
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "Death": [
+        574,
+        568,
+        580,
+        588,
+        582
+       ]
+      },
+      "othersShare": 0.0013000498071029994
+     },
+     "correct": {
+      "fingerprint": "ad9d888664b4b0a1",
+      "replayMatches": true,
+      "recountDifferences": 0,
+      "firstDifferences": []
+     },
+     "bots": {
+      "delayMs": 40,
+      "jitterMs": 10,
+      "lossPercent": 1,
+      "actionsAsked": 143978,
+      "results": 143932,
+      "gains": 49874,
+      "forgotten": 0,
+      "unfinished": 0,
+      "problems": 0,
+      "firstProblems": [],
+      "seenAnswerMs": {
+       "median": 111.29295,
+       "p99": 199.94835,
+       "worst": 696.63403
+      },
+      "view": {
+       "players": 400,
+       "pictures": 2851127,
+       "fightersInView": 148.35813592309287,
+       "hitsPerSecond": 455.1472054249431,
+       "updatesSeenShare": 0.9899794652710249,
+       "leastUpdatesSeenShare": 0.985,
+       "longestStepMs": 200
+      },
+      "packetsLostShare": 0.00994099156712697,
+      "latestTurnMs": 60.687979
+     }
+    },
+    {
+     "crowd": "dusk",
+     "players": 400,
+     "squads": 240,
+     "creatures": 200,
+     "seed": 5,
+     "skills": 1000,
+     "warmupSeconds": 60,
+     "parts": {
+      "ground": "field",
+      "nearby": "changes",
+      "saving": "none"
+     },
+     "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "cores": 2,
+     "serverGc": false,
+     "gen0Size": null,
+     "planned": {
+      "playerHitsPerSecond": 2000,
+      "squadHitsPerSecond": 240,
+      "creatureHitsPerSecond": 66.66666666666667,
+      "worldChangesPerSecond": 40
+     },
+     "measured": {
+      "seconds": 299.9954263,
+      "updates": 6000,
+      "updateMs": {
+       "median": 6.449547,
+       "p99": 10.336642,
+       "worst": 63.037875
+      },
+      "lateMs": {
+       "median": 0.000313,
+       "p99": 0.221326,
+       "worst": 13.172145
+      },
+      "answerMs": {
+       "median": 29.188753128051758,
+       "p99": 55.900184631347656,
+       "worst": 111.42701721191406
+      },
+      "answers": 142383,
+      "answersOver100Ms": 9,
+      "updatesOver25Ms": 2,
+      "updatesOver50Ms": 2,
+      "updatesOver100Ms": 0,
+      "stepMs": {
+       "Receive": {
+        "median": 0.039185,
+        "p99": 0.08048,
+        "worst": 1.147394
+       },
+       "Creatures": {
+        "median": 0.047884,
+        "p99": 0.091953,
+        "worst": 0.302082
+       },
+       "Squads": {
+        "median": 0.07025,
+        "p99": 0.12326,
+        "worst": 1.733364
+       },
+       "Move": {
+        "median": 0.279028,
+        "p99": 0.460466,
+        "worst": 1.00969
+       },
+       "Combat": {
+        "median": 0.226271,
+        "p99": 0.438162,
+        "worst": 7.132935
+       },
+       "Stats": {
+        "median": 0.441707,
+        "p99": 0.821537,
+        "worst": 4.87
+       },
+       "WorldChanges": {
+        "median": 0.000332,
+        "p99": 0.001149,
+        "worst": 0.033418
+       },
+       "Saving": {
+        "median": 0.000225,
+        "p99": 0.000635,
+        "worst": 0.021535
+       },
+       "Nearby": {
+        "median": 2.045255,
+        "p99": 3.351365,
+        "worst": 59.460924
+       },
+       "Sending": {
+        "median": 3.266949,
+        "p99": 5.710546,
+        "worst": 13.968191
+       },
+       "Log": {
+        "median": 0.005782,
+        "p99": 0.032327,
+        "worst": 0.145353
+       }
+      },
+      "slowest": [
+       {
+        "update": 347,
+        "milliseconds": 63.037875,
+        "steps": {
+         "Receive": 0.052662,
+         "Creatures": 0.053158,
+         "Squads": 0.085812,
+         "Move": 0.235171,
+         "Combat": 0.180169,
+         "Stats": 0.452676,
+         "WorldChanges": 0.000168,
+         "Saving": 6.3e-05,
+         "Nearby": 59.460924,
+         "Sending": 2.506715,
+         "Log": 0.008088
+        },
+        "memoryCleanupMs": 57.574000000000005
+       },
+       {
+        "update": 2015,
+        "milliseconds": 61.339798,
+        "steps": {
+         "Receive": 0.033587,
+         "Creatures": 0.048452,
+         "Squads": 0.058725,
+         "Move": 0.296967,
+         "Combat": 0.360156,
+         "Stats": 0.452506,
+         "WorldChanges": 0.000153,
+         "Saving": 0.000629,
+         "Nearby": 56.526826,
+         "Sending": 3.5552,
+         "Log": 0.004272
+        },
+        "memoryCleanupMs": 54.431
+       },
+       {
+        "update": 154,
+        "milliseconds": 19.306569,
+        "steps": {
+         "Receive": 0.055199,
+         "Creatures": 0.04339,
+         "Squads": 0.091136,
+         "Move": 0.315641,
+         "Combat": 0.177494,
+         "Stats": 0.476208,
+         "WorldChanges": 0.000685,
+         "Saving": 0.000205,
+         "Nearby": 4.166897,
+         "Sending": 13.968191,
+         "Log": 0.009202
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 1014,
+        "milliseconds": 16.41283,
+        "steps": {
+         "Receive": 0.052158,
+         "Creatures": 0.068643,
+         "Squads": 0.072765,
+         "Move": 0.273366,
+         "Combat": 0.209805,
+         "Stats": 2.691047,
+         "WorldChanges": 0.000321,
+         "Saving": 0.000375,
+         "Nearby": 1.848322,
+         "Sending": 11.180979,
+         "Log": 0.013687
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 2068,
+        "milliseconds": 15.444936,
+        "steps": {
+         "Receive": 0.036139,
+         "Creatures": 0.037967,
+         "Squads": 0.098768,
+         "Move": 0.344399,
+         "Combat": 0.424876,
+         "Stats": 1.165097,
+         "WorldChanges": 0.000297,
+         "Saving": 0.000628,
+         "Nearby": 4.332401,
+         "Sending": 8.993078,
+         "Log": 0.007149
+        },
+        "memoryCleanupMs": 0
+       }
+      ],
+      "kilobytesPerPlayerPerSecond": {
+       "mean": 13.753893920615415,
+       "most": 13.8978218815598
+      },
+      "packetsPerSecond": 8000.121967192804,
+      "coresUsed": 0.17437791850761958,
+      "workingSetMb": 201.30859375,
+      "memory": {
+       "allocatedMbPerSecond": 1.5592892651615349,
+       "collections": [
+        5,
+        3,
+        1
+       ],
+       "pauseMs": 123.473
+      },
+      "perSecond": {
+       "actions": 400.0060983596402,
+       "playerHits": 1997.6304552080433,
+       "squadHits": 240.0036590157841,
+       "creatureHits": 62.19094814246506,
+       "statChanges": 6597.280579940628,
+       "worldChangeActions": 40.180612580225855,
+       "falls": 482.5673570610699,
+       "permanentGains": 74.61113749653188
+      },
+      "gainsPerMinute": {
+       "Level": [
+        31,
+        14,
+        8,
+        9,
+        10
+       ],
+       "Skill": [
+        5312,
+        5024,
+        4584,
+        4441,
+        57
+       ],
+       "Evolution": [
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "Death": [
+        570,
+        571,
+        579,
+        589,
+        584
+       ]
+      },
+      "othersShare": 0.0014797027065876365
+     },
+     "correct": {
+      "fingerprint": "12758fa3765c8bf0",
+      "replayMatches": true,
+      "recountDifferences": 0,
+      "firstDifferences": []
+     },
+     "bots": {
+      "delayMs": 40,
+      "jitterMs": 10,
+      "lossPercent": 1,
+      "actionsAsked": 143978,
+      "results": 143931,
+      "gains": 49929,
+      "forgotten": 0,
+      "unfinished": 0,
+      "problems": 0,
+      "firstProblems": [],
+      "seenAnswerMs": {
+       "median": 110.93433,
+       "p99": 278.31168,
+       "worst": 537.39404
+      },
+      "view": {
+       "players": 400,
+       "pictures": 2850943,
+       "fightersInView": 148.1698771248671,
+       "hitsPerSecond": 455.2088251068822,
+       "updatesSeenShare": 0.9899138576345483,
+       "leastUpdatesSeenShare": 0.9868055555555556,
+       "longestStepMs": 200
+      },
+      "packetsLostShare": 0.010004852414119381,
+      "latestTurnMs": 58.620278
+     }
+    }
+   ]
+  },
+  {
+   "crowd": "dusk",
+   "gen0size": "400000",
+   "attempt": 1,
+   "kept": true,
+   "runs": [
+    {
+     "crowd": "dusk",
+     "players": 400,
+     "squads": 240,
+     "creatures": 200,
+     "seed": 1,
+     "skills": 1000,
+     "warmupSeconds": 60,
+     "parts": {
+      "ground": "field",
+      "nearby": "changes",
+      "saving": "none"
+     },
+     "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "cores": 2,
+     "serverGc": false,
+     "gen0Size": "400000",
+     "planned": {
+      "playerHitsPerSecond": 2000,
+      "squadHitsPerSecond": 240,
+      "creatureHitsPerSecond": 66.66666666666667,
+      "worldChangesPerSecond": 40
+     },
+     "measured": {
+      "seconds": 299.9971695,
+      "updates": 6000,
+      "updateMs": {
+       "median": 6.615365,
+       "p99": 10.99937,
+       "worst": 23.87307
+      },
+      "lateMs": {
+       "median": 0.000304,
+       "p99": 0.215841,
+       "worst": 3.704112
+      },
+      "answerMs": {
+       "median": 30.123178482055664,
+       "p99": 55.63068771362305,
+       "worst": 66.7762680053711
+      },
+      "answers": 142250,
+      "answersOver100Ms": 0,
+      "updatesOver25Ms": 0,
+      "updatesOver50Ms": 0,
+      "updatesOver100Ms": 0,
+      "stepMs": {
+       "Receive": {
+        "median": 0.036858,
+        "p99": 0.07962,
+        "worst": 2.011869
+       },
+       "Creatures": {
+        "median": 0.046415,
+        "p99": 0.091319,
+        "worst": 0.83708
+       },
+       "Squads": {
+        "median": 0.069134,
+        "p99": 0.12758,
+        "worst": 1.603757
+       },
+       "Move": {
+        "median": 0.278426,
+        "p99": 0.485715,
+        "worst": 4.553273
+       },
+       "Combat": {
+        "median": 0.208579,
+        "p99": 0.432539,
+        "worst": 3.674911
+       },
+       "Stats": {
+        "median": 0.420829,
+        "p99": 0.817345,
+        "worst": 5.987604
+       },
+       "WorldChanges": {
+        "median": 0.000339,
+        "p99": 0.001131,
+        "worst": 0.032528
+       },
+       "Saving": {
+        "median": 0.000244,
+        "p99": 0.000621,
+        "worst": 0.081353
+       },
+       "Nearby": {
+        "median": 2.145432,
+        "p99": 3.671015,
+        "worst": 7.465528
+       },
+       "Sending": {
+        "median": 3.339029,
+        "p99": 5.848489,
+        "worst": 11.946613
+       },
+       "Log": {
+        "median": 0.005462,
+        "p99": 0.033261,
+        "worst": 1.174449
+       }
+      },
+      "slowest": [
+       {
+        "update": 526,
+        "milliseconds": 23.87307,
+        "steps": {
+         "Receive": 0.291995,
+         "Creatures": 0.041923,
+         "Squads": 0.109516,
+         "Move": 2.31418,
+         "Combat": 0.391655,
+         "Stats": 5.987604,
+         "WorldChanges": 0.000217,
+         "Saving": 0.000209,
+         "Nearby": 7.465528,
+         "Sending": 7.26489,
+         "Log": 0.003594
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 5833,
+        "milliseconds": 21.479277,
+        "steps": {
+         "Receive": 0.078059,
+         "Creatures": 0.081823,
+         "Squads": 0.213318,
+         "Move": 0.722226,
+         "Combat": 0.479997,
+         "Stats": 1.519251,
+         "WorldChanges": 0.00013,
+         "Saving": 0.000391,
+         "Nearby": 6.420214,
+         "Sending": 11.946613,
+         "Log": 0.013885
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 4738,
+        "milliseconds": 15.211273,
+        "steps": {
+         "Receive": 0.031237,
+         "Creatures": 0.039865,
+         "Squads": 1.603757,
+         "Move": 4.553273,
+         "Combat": 3.674911,
+         "Stats": 0.518122,
+         "WorldChanges": 0.000688,
+         "Saving": 0.000337,
+         "Nearby": 2.061739,
+         "Sending": 2.721314,
+         "Log": 0.0047
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 3959,
+        "milliseconds": 15.077531,
+        "steps": {
+         "Receive": 0.08265,
+         "Creatures": 0.09965,
+         "Squads": 0.082597,
+         "Move": 0.430451,
+         "Combat": 0.375865,
+         "Stats": 0.777765,
+         "WorldChanges": 0.000949,
+         "Saving": 0.000449,
+         "Nearby": 4.516532,
+         "Sending": 8.700393,
+         "Log": 0.007844
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 575,
+        "milliseconds": 14.763507,
+        "steps": {
+         "Receive": 0.04733,
+         "Creatures": 0.046099,
+         "Squads": 1.295961,
+         "Move": 1.395078,
+         "Combat": 0.170557,
+         "Stats": 0.352648,
+         "WorldChanges": 0.000309,
+         "Saving": 0.000133,
+         "Nearby": 3.394977,
+         "Sending": 8.029281,
+         "Log": 0.029476
+        },
+        "memoryCleanupMs": 0
+       }
+      ],
+      "kilobytesPerPlayerPerSecond": {
+       "mean": 13.811716755214254,
+       "most": 14.0503225647934
+      },
+      "packetsPerSecond": 8000.075480712161,
+      "coresUsed": 0.17439947212568618,
+      "workingSetMb": 78.83984375,
+      "memory": {
+       "allocatedMbPerSecond": 1.5583089226153881,
+       "collections": [
+        118,
+        44,
+        1
+       ],
+       "pauseMs": 92.14
+      },
+      "perSecond": {
+       "actions": 400.0071074003917,
+       "playerHits": 1997.472179483347,
+       "squadHits": 240.00226442136483,
+       "creatureHits": 62.22392041602246,
+       "statChanges": 6596.868908124815,
+       "worldChangeActions": 40.487048661970796,
+       "falls": 475.30115113302764,
+       "permanentGains": 74.16403307098537
+      },
+      "gainsPerMinute": {
+       "Level": [
+        30,
+        12,
+        12,
+        9,
+        6
+       ],
+       "Skill": [
+        5229,
+        5014,
+        4594,
+        4441,
+        44
+       ],
+       "Evolution": [
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "Death": [
+        569,
+        564,
+        583,
+        576,
+        566
+       ]
+      },
+      "othersShare": 0.0009610723896438182
+     },
+     "correct": {
+      "fingerprint": "9af5f8a244591c97",
+      "replayMatches": true,
+      "recountDifferences": 0,
+      "firstDifferences": []
+     },
+     "bots": {
+      "delayMs": 40,
+      "jitterMs": 10,
+      "lossPercent": 1,
+      "actionsAsked": 143974,
+      "results": 143926,
+      "gains": 49757,
+      "forgotten": 0,
+      "unfinished": 0,
+      "problems": 0,
+      "firstProblems": [],
+      "seenAnswerMs": {
+       "median": 111.675026,
+       "p99": 198.44101,
+       "worst": 549.5603
+      },
+      "view": {
+       "players": 400,
+       "pictures": 2851197,
+       "fightersInView": 148.65869527780788,
+       "hitsPerSecond": 455.17287981548367,
+       "updatesSeenShare": 0.9900041181452666,
+       "leastUpdatesSeenShare": 0.98625,
+       "longestStepMs": 200
+      },
+      "packetsLostShare": 0.009968804782168453,
+      "latestTurnMs": 51.89888
+     }
+    },
+    {
+     "crowd": "dusk",
+     "players": 400,
+     "squads": 240,
+     "creatures": 200,
+     "seed": 2,
+     "skills": 1000,
+     "warmupSeconds": 60,
+     "parts": {
+      "ground": "field",
+      "nearby": "changes",
+      "saving": "none"
+     },
+     "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "cores": 2,
+     "serverGc": false,
+     "gen0Size": "400000",
+     "planned": {
+      "playerHitsPerSecond": 2000,
+      "squadHitsPerSecond": 240,
+      "creatureHitsPerSecond": 66.66666666666667,
+      "worldChangesPerSecond": 40
+     },
+     "measured": {
+      "seconds": 299.9947063,
+      "updates": 6000,
+      "updateMs": {
+       "median": 6.74069,
+       "p99": 10.540449,
+       "worst": 17.28993
+      },
+      "lateMs": {
+       "median": 0.00032,
+       "p99": 0.270939,
+       "worst": 2.430223
+      },
+      "answerMs": {
+       "median": 30.13062286376953,
+       "p99": 55.90472412109375,
+       "worst": 64.54464721679688
+      },
+      "answers": 142303,
+      "answersOver100Ms": 0,
+      "updatesOver25Ms": 0,
+      "updatesOver50Ms": 0,
+      "updatesOver100Ms": 0,
+      "stepMs": {
+       "Receive": {
+        "median": 0.041597,
+        "p99": 0.090868,
+        "worst": 0.604827
+       },
+       "Creatures": {
+        "median": 0.050918,
+        "p99": 0.122218,
+        "worst": 0.317254
+       },
+       "Squads": {
+        "median": 0.071287,
+        "p99": 0.168092,
+        "worst": 0.454547
+       },
+       "Move": {
+        "median": 0.293126,
+        "p99": 0.506596,
+        "worst": 1.354485
+       },
+       "Combat": {
+        "median": 0.230261,
+        "p99": 0.489502,
+        "worst": 2.682777
+       },
+       "Stats": {
+        "median": 0.45423,
+        "p99": 0.914987,
+        "worst": 2.715097
+       },
+       "WorldChanges": {
+        "median": 0.000377,
+        "p99": 0.001252,
+        "worst": 0.051195
+       },
+       "Saving": {
+        "median": 0.000218,
+        "p99": 0.000602,
+        "worst": 0.035529
+       },
+       "Nearby": {
+        "median": 2.127154,
+        "p99": 3.631975,
+        "worst": 9.09446
+       },
+       "Sending": {
+        "median": 3.402642,
+        "p99": 5.82399,
+        "worst": 12.088163
+       },
+       "Log": {
+        "median": 0.006068,
+        "p99": 0.030816,
+        "worst": 0.365288
+       }
+      },
+      "slowest": [
+       {
+        "update": 4139,
+        "milliseconds": 17.28993,
+        "steps": {
+         "Receive": 0.042058,
+         "Creatures": 0.018104,
+         "Squads": 0.085879,
+         "Move": 0.288269,
+         "Combat": 0.351612,
+         "Stats": 0.984436,
+         "WorldChanges": 0.000506,
+         "Saving": 0.000167,
+         "Nearby": 3.684878,
+         "Sending": 11.826508,
+         "Log": 0.004941
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 1239,
+        "milliseconds": 17.038218,
+        "steps": {
+         "Receive": 0.054168,
+         "Creatures": 0.044311,
+         "Squads": 0.08752,
+         "Move": 0.449108,
+         "Combat": 0.767059,
+         "Stats": 1.311505,
+         "WorldChanges": 0.000646,
+         "Saving": 0.000551,
+         "Nearby": 5.583971,
+         "Sending": 8.72831,
+         "Log": 0.008199
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 1230,
+        "milliseconds": 16.448859,
+        "steps": {
+         "Receive": 0.050909,
+         "Creatures": 0.091459,
+         "Squads": 0.065892,
+         "Move": 0.285874,
+         "Combat": 0.306173,
+         "Stats": 0.639724,
+         "WorldChanges": 0.000513,
+         "Saving": 0.00036,
+         "Nearby": 2.907626,
+         "Sending": 12.088163,
+         "Log": 0.009611
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 1213,
+        "milliseconds": 16.417524,
+        "steps": {
+         "Receive": 0.060931,
+         "Creatures": 0.073242,
+         "Squads": 0.080017,
+         "Move": 0.642077,
+         "Combat": 0.371919,
+         "Stats": 1.051785,
+         "WorldChanges": 0.000388,
+         "Saving": 0.000377,
+         "Nearby": 4.300605,
+         "Sending": 9.822999,
+         "Log": 0.01011
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 652,
+        "milliseconds": 16.134478,
+        "steps": {
+         "Receive": 0.126351,
+         "Creatures": 0.07413,
+         "Squads": 0.111558,
+         "Move": 0.549738,
+         "Combat": 0.385906,
+         "Stats": 1.028489,
+         "WorldChanges": 0.000757,
+         "Saving": 0.000279,
+         "Nearby": 4.602591,
+         "Sending": 9.239927,
+         "Log": 0.011271
+        },
+        "memoryCleanupMs": 0
+       }
+      ],
+      "kilobytesPerPlayerPerSecond": {
+       "mean": 13.814524024819434,
+       "most": 13.992726910994827
+      },
+      "packetsPerSecond": 8000.141167824333,
+      "coresUsed": 0.17997575912558691,
+      "workingSetMb": 80.0390625,
+      "memory": {
+       "allocatedMbPerSecond": 1.559801388481461,
+       "collections": [
+        118,
+        40,
+        1
+       ],
+       "pauseMs": 99.367
+      },
+      "perSecond": {
+       "actions": 399.9937248226036,
+       "playerHits": 1997.2485761159578,
+       "squadHits": 240.00423503473,
+       "creatureHits": 62.0077608349451,
+       "statChanges": 6595.7697200872235,
+       "worldChangeActions": 40.164042054631416,
+       "falls": 478.7951153256733,
+       "permanentGains": 74.35797876277391
+      },
+      "gainsPerMinute": {
+       "Level": [
+        24,
+        11,
+        14,
+        6,
+        4
+       ],
+       "Skill": [
+        5276,
+        5016,
+        4590,
+        4439,
+        46
+       ],
+       "Evolution": [
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "Death": [
+        560,
+        596,
+        563,
+        576,
+        586
+       ]
+      },
+      "othersShare": 0.0009706853038245001
+     },
+     "correct": {
+      "fingerprint": "c7a7dd21e351ddf0",
+      "replayMatches": true,
+      "recountDifferences": 0,
+      "firstDifferences": []
+     },
+     "bots": {
+      "delayMs": 40,
+      "jitterMs": 10,
+      "lossPercent": 1,
+      "actionsAsked": 143979,
+      "results": 143930,
+      "gains": 49798,
+      "forgotten": 0,
+      "unfinished": 0,
+      "problems": 0,
+      "firstProblems": [],
+      "seenAnswerMs": {
+       "median": 111.78282,
+       "p99": 284.4953,
+       "worst": 547.35315
+      },
+      "view": {
+       "players": 400,
+       "pictures": 2850998,
+       "fightersInView": 148.72352137742644,
+       "hitsPerSecond": 455.078162050864,
+       "updatesSeenShare": 0.9899336433686772,
+       "leastUpdatesSeenShare": 0.9865277777777778,
+       "longestStepMs": 200
+      },
+      "packetsLostShare": 0.010041324392142989,
+      "latestTurnMs": 54.546941
+     }
+    },
+    {
+     "crowd": "dusk",
+     "players": 400,
+     "squads": 240,
+     "creatures": 200,
+     "seed": 3,
+     "skills": 1000,
+     "warmupSeconds": 60,
+     "parts": {
+      "ground": "field",
+      "nearby": "changes",
+      "saving": "none"
+     },
+     "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "cores": 2,
+     "serverGc": false,
+     "gen0Size": "400000",
+     "planned": {
+      "playerHitsPerSecond": 2000,
+      "squadHitsPerSecond": 240,
+      "creatureHitsPerSecond": 66.66666666666667,
+      "worldChangesPerSecond": 40
+     },
+     "measured": {
+      "seconds": 299.9879713,
+      "updates": 6000,
+      "updateMs": {
+       "median": 6.550961,
+       "p99": 10.244999,
+       "worst": 14.588227
+      },
+      "lateMs": {
+       "median": 0.000302,
+       "p99": 0.227878,
+       "worst": 1.972688
+      },
+      "answerMs": {
+       "median": 29.42597770690918,
+       "p99": 55.92335510253906,
+       "worst": 62.988285064697266
+      },
+      "answers": 142276,
+      "answersOver100Ms": 0,
+      "updatesOver25Ms": 0,
+      "updatesOver50Ms": 0,
+      "updatesOver100Ms": 0,
+      "stepMs": {
+       "Receive": {
+        "median": 0.037243,
+        "p99": 0.080307,
+        "worst": 2.283005
+       },
+       "Creatures": {
+        "median": 0.050222,
+        "p99": 0.095661,
+        "worst": 2.415266
+       },
+       "Squads": {
+        "median": 0.069031,
+        "p99": 0.135043,
+        "worst": 1.458258
+       },
+       "Move": {
+        "median": 0.311338,
+        "p99": 0.551212,
+        "worst": 3.076518
+       },
+       "Combat": {
+        "median": 0.206694,
+        "p99": 0.433657,
+        "worst": 1.718013
+       },
+       "Stats": {
+        "median": 0.406641,
+        "p99": 0.87516,
+        "worst": 2.040433
+       },
+       "WorldChanges": {
+        "median": 0.000332,
+        "p99": 0.001183,
+        "worst": 0.095366
+       },
+       "Saving": {
+        "median": 0.000279,
+        "p99": 0.000667,
+        "worst": 0.033073
+       },
+       "Nearby": {
+        "median": 2.078556,
+        "p99": 3.408486,
+        "worst": 7.034966
+       },
+       "Sending": {
+        "median": 3.337259,
+        "p99": 5.577815,
+        "worst": 8.962679
+       },
+       "Log": {
+        "median": 0.005906,
+        "p99": 0.033741,
+        "worst": 0.405187
+       }
+      },
+      "slowest": [
+       {
+        "update": 464,
+        "milliseconds": 14.588227,
+        "steps": {
+         "Receive": 0.03841,
+         "Creatures": 0.057412,
+         "Squads": 0.062449,
+         "Move": 0.36976,
+         "Combat": 0.411701,
+         "Stats": 0.64942,
+         "WorldChanges": 0.000253,
+         "Saving": 0.000805,
+         "Nearby": 4.026728,
+         "Sending": 8.962679,
+         "Log": 0.005745
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 419,
+        "milliseconds": 14.160069,
+        "steps": {
+         "Receive": 0.084933,
+         "Creatures": 0.061089,
+         "Squads": 0.085051,
+         "Move": 0.364541,
+         "Combat": 0.384546,
+         "Stats": 0.645941,
+         "WorldChanges": 0.00026,
+         "Saving": 0.000271,
+         "Nearby": 3.701835,
+         "Sending": 8.818177,
+         "Log": 0.010941
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 4308,
+        "milliseconds": 13.563899,
+        "steps": {
+         "Receive": 0.052758,
+         "Creatures": 0.055988,
+         "Squads": 0.064417,
+         "Move": 0.32091,
+         "Combat": 0.244567,
+         "Stats": 0.39588,
+         "WorldChanges": 0.000267,
+         "Saving": 0.000338,
+         "Nearby": 7.034966,
+         "Sending": 5.383848,
+         "Log": 0.008613
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 3792,
+        "milliseconds": 13.445072,
+        "steps": {
+         "Receive": 0.086999,
+         "Creatures": 0.098219,
+         "Squads": 0.775146,
+         "Move": 0.713437,
+         "Combat": 0.766715,
+         "Stats": 1.195723,
+         "WorldChanges": 0.000454,
+         "Saving": 0.000253,
+         "Nearby": 4.184925,
+         "Sending": 5.613304,
+         "Log": 0.008286
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 225,
+        "milliseconds": 12.630148,
+        "steps": {
+         "Receive": 0.029689,
+         "Creatures": 0.026693,
+         "Squads": 0.077476,
+         "Move": 0.438086,
+         "Combat": 0.405195,
+         "Stats": 1.22898,
+         "WorldChanges": 0.001246,
+         "Saving": 0.000894,
+         "Nearby": 3.576548,
+         "Sending": 6.837069,
+         "Log": 0.005146
+        },
+        "memoryCleanupMs": 0
+       }
+      ],
+      "kilobytesPerPlayerPerSecond": {
+       "mean": 13.787053334428146,
+       "most": 14.080554569222489
+      },
+      "packetsPerSecond": 8000.320778195148,
+      "coresUsed": 0.1753923224720977,
+      "workingSetMb": 79.91796875,
+      "memory": {
+       "allocatedMbPerSecond": 1.5583552791108766,
+       "collections": [
+        118,
+        44,
+        1
+       ],
+       "pauseMs": 95.301
+      },
+      "perSecond": {
+       "actions": 400.0160389097574,
+       "playerHits": 1997.3667524181826,
+       "squadHits": 240.00962334585444,
+       "creatureHits": 62.28249725824923,
+       "statChanges": 6596.684498462755,
+       "worldChangeActions": 39.81159627249361,
+       "falls": 477.4058085708318,
+       "permanentGains": 74.25631068961464
+      },
+      "gainsPerMinute": {
+       "Level": [
+        27,
+        17,
+        16,
+        9,
+        2
+       ],
+       "Skill": [
+        5255,
+        4989,
+        4606,
+        4453,
+        44
+       ],
+       "Evolution": [
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "Death": [
+        567,
+        565,
+        570,
+        583,
+        573
+       ]
+      },
+      "othersShare": 0.0010417716839735188
+     },
+     "correct": {
+      "fingerprint": "42d711fcc632d4e0",
+      "replayMatches": true,
+      "recountDifferences": 0,
+      "firstDifferences": []
+     },
+     "bots": {
+      "delayMs": 40,
+      "jitterMs": 10,
+      "lossPercent": 1,
+      "actionsAsked": 143978,
+      "results": 143929,
+      "gains": 49786,
+      "forgotten": 0,
+      "unfinished": 0,
+      "problems": 0,
+      "firstProblems": [],
+      "seenAnswerMs": {
+       "median": 111.16033,
+       "p99": 288.10318,
+       "worst": 541.8179
+      },
+      "view": {
+       "players": 400,
+       "pictures": 2850743,
+       "fightersInView": 148.43667878865264,
+       "hitsPerSecond": 455.1317531491487,
+       "updatesSeenShare": 0.9898464763615854,
+       "leastUpdatesSeenShare": 0.9855555555555555,
+       "longestStepMs": 200
+      },
+      "packetsLostShare": 0.010018093789059336,
+      "latestTurnMs": 64.200689
+     }
+    },
+    {
+     "crowd": "dusk",
+     "players": 400,
+     "squads": 240,
+     "creatures": 200,
+     "seed": 4,
+     "skills": 1000,
+     "warmupSeconds": 60,
+     "parts": {
+      "ground": "field",
+      "nearby": "changes",
+      "saving": "none"
+     },
+     "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "cores": 2,
+     "serverGc": false,
+     "gen0Size": "400000",
+     "planned": {
+      "playerHitsPerSecond": 2000,
+      "squadHitsPerSecond": 240,
+      "creatureHitsPerSecond": 66.66666666666667,
+      "worldChangesPerSecond": 40
+     },
+     "measured": {
+      "seconds": 299.9974871,
+      "updates": 6000,
+      "updateMs": {
+       "median": 6.377704,
+       "p99": 10.928418,
+       "worst": 17.976047
+      },
+      "lateMs": {
+       "median": 0.000312,
+       "p99": 0.206055,
+       "worst": 9.484851
+      },
+      "answerMs": {
+       "median": 29.652280807495117,
+       "p99": 55.76222229003906,
+       "worst": 62.75167465209961
+      },
+      "answers": 142302,
+      "answersOver100Ms": 0,
+      "updatesOver25Ms": 0,
+      "updatesOver50Ms": 0,
+      "updatesOver100Ms": 0,
+      "stepMs": {
+       "Receive": {
+        "median": 0.036949,
+        "p99": 0.093863,
+        "worst": 0.573594
+       },
+       "Creatures": {
+        "median": 0.064938,
+        "p99": 0.107508,
+        "worst": 0.363603
+       },
+       "Squads": {
+        "median": 0.071234,
+        "p99": 0.121274,
+        "worst": 2.063385
+       },
+       "Move": {
+        "median": 0.276728,
+        "p99": 0.428202,
+        "worst": 1.000541
+       },
+       "Combat": {
+        "median": 0.197131,
+        "p99": 0.407541,
+        "worst": 1.89754
+       },
+       "Stats": {
+        "median": 0.384763,
+        "p99": 0.776783,
+        "worst": 2.624053
+       },
+       "WorldChanges": {
+        "median": 0.000333,
+        "p99": 0.001112,
+        "worst": 0.049151
+       },
+       "Saving": {
+        "median": 0.000219,
+        "p99": 0.000628,
+        "worst": 0.027497
+       },
+       "Nearby": {
+        "median": 2.082741,
+        "p99": 3.610335,
+        "worst": 7.246834
+       },
+       "Sending": {
+        "median": 3.226349,
+        "p99": 5.901627,
+        "worst": 9.982136
+       },
+       "Log": {
+        "median": 0.005468,
+        "p99": 0.041658,
+        "worst": 0.439983
+       }
+      },
+      "slowest": [
+       {
+        "update": 2823,
+        "milliseconds": 17.976047,
+        "steps": {
+         "Receive": 0.114216,
+         "Creatures": 0.074471,
+         "Squads": 0.110476,
+         "Move": 0.694186,
+         "Combat": 0.51586,
+         "Stats": 1.158943,
+         "WorldChanges": 0.000617,
+         "Saving": 0.000205,
+         "Nearby": 5.308596,
+         "Sending": 9.982136,
+         "Log": 0.013464
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 4427,
+        "milliseconds": 15.141792,
+        "steps": {
+         "Receive": 0.102722,
+         "Creatures": 0.050338,
+         "Squads": 0.144049,
+         "Move": 0.566046,
+         "Combat": 0.372934,
+         "Stats": 0.600738,
+         "WorldChanges": 0.000239,
+         "Saving": 0.000201,
+         "Nearby": 4.348752,
+         "Sending": 8.935771,
+         "Log": 0.014289
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 2938,
+        "milliseconds": 14.854869,
+        "steps": {
+         "Receive": 0.065841,
+         "Creatures": 0.084085,
+         "Squads": 0.115231,
+         "Move": 0.428202,
+         "Combat": 0.349929,
+         "Stats": 0.724071,
+         "WorldChanges": 0.004431,
+         "Saving": 0.000352,
+         "Nearby": 4.594459,
+         "Sending": 8.437858,
+         "Log": 0.008965
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 5683,
+        "milliseconds": 14.280515,
+        "steps": {
+         "Receive": 0.110654,
+         "Creatures": 0.064559,
+         "Squads": 0.146039,
+         "Move": 0.36036,
+         "Combat": 0.363505,
+         "Stats": 0.688827,
+         "WorldChanges": 0.001897,
+         "Saving": 0.000392,
+         "Nearby": 3.940263,
+         "Sending": 8.58809,
+         "Log": 0.010375
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 5573,
+        "milliseconds": 13.784726,
+        "steps": {
+         "Receive": 0.048117,
+         "Creatures": 0.083459,
+         "Squads": 0.099984,
+         "Move": 0.349025,
+         "Combat": 0.422897,
+         "Stats": 0.668391,
+         "WorldChanges": 0.000673,
+         "Saving": 0.000237,
+         "Nearby": 4.311388,
+         "Sending": 7.792372,
+         "Log": 0.00631
+        },
+        "memoryCleanupMs": 0
+       }
+      ],
+      "kilobytesPerPlayerPerSecond": {
+       "mean": 13.76693045806516,
+       "most": 14.052294373368436
+      },
+      "packetsPerSecond": 8000.067011227975,
+      "coresUsed": 0.17151800335863548,
+      "workingSetMb": 77.39453125,
+      "memory": {
+       "allocatedMbPerSecond": 1.5588404448590416,
+       "collections": [
+        118,
+        42,
+        1
+       ],
+       "pauseMs": 85.077
+      },
+      "perSecond": {
+       "actions": 400.0100172839081,
+       "playerHits": 1996.8067259187385,
+       "squadHits": 240.00201033683925,
+       "creatureHits": 62.123853703439906,
+       "statChanges": 6594.6719058367735,
+       "worldChangeActions": 39.636998679379936,
+       "falls": 481.6407010497256,
+       "permanentGains": 74.3339559793266
+      },
+      "gainsPerMinute": {
+       "Level": [
+        28,
+        17,
+        10,
+        9,
+        13
+       ],
+       "Skill": [
+        5234,
+        4994,
+        4593,
+        4448,
+        50
+       ],
+       "Evolution": [
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "Death": [
+        584,
+        585,
+        570,
+        577,
+        588
+       ]
+      },
+      "othersShare": 0.0010981863030825245
+     },
+     "correct": {
+      "fingerprint": "c3ffe086912a3368",
+      "replayMatches": true,
+      "recountDifferences": 0,
+      "firstDifferences": []
+     },
+     "bots": {
+      "delayMs": 40,
+      "jitterMs": 10,
+      "lossPercent": 1,
+      "actionsAsked": 143982,
+      "results": 143934,
+      "gains": 49855,
+      "forgotten": 0,
+      "unfinished": 0,
+      "problems": 0,
+      "firstProblems": [],
+      "seenAnswerMs": {
+       "median": 111.33888,
+       "p99": 194.0668,
+       "worst": 542.358
+      },
+      "view": {
+       "players": 400,
+       "pictures": 2851286,
+       "fightersInView": 148.35999826043405,
+       "hitsPerSecond": 455.0806802960667,
+       "updatesSeenShare": 0.9900339843689698,
+       "leastUpdatesSeenShare": 0.9848611111111111,
+       "longestStepMs": 200
+      },
+      "packetsLostShare": 0.009940862964718434,
+      "latestTurnMs": 55.492012
+     }
+    },
+    {
+     "crowd": "dusk",
+     "players": 400,
+     "squads": 240,
+     "creatures": 200,
+     "seed": 5,
+     "skills": 1000,
+     "warmupSeconds": 60,
+     "parts": {
+      "ground": "field",
+      "nearby": "changes",
+      "saving": "none"
+     },
+     "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+     "cores": 2,
+     "serverGc": false,
+     "gen0Size": "400000",
+     "planned": {
+      "playerHitsPerSecond": 2000,
+      "squadHitsPerSecond": 240,
+      "creatureHitsPerSecond": 66.66666666666667,
+      "worldChangesPerSecond": 40
+     },
+     "measured": {
+      "seconds": 299.988916,
+      "updates": 6000,
+      "updateMs": {
+       "median": 5.804731,
+       "p99": 9.564658,
+       "worst": 19.79377
+      },
+      "lateMs": {
+       "median": 0.000273,
+       "p99": 0.203389,
+       "worst": 1.771607
+      },
+      "answerMs": {
+       "median": 29.323429107666016,
+       "p99": 54.94712448120117,
+       "worst": 64.98402404785156
+      },
+      "answers": 142363,
+      "answersOver100Ms": 0,
+      "updatesOver25Ms": 0,
+      "updatesOver50Ms": 0,
+      "updatesOver100Ms": 0,
+      "stepMs": {
+       "Receive": {
+        "median": 0.03096,
+        "p99": 0.091437,
+        "worst": 0.456727
+       },
+       "Creatures": {
+        "median": 0.054746,
+        "p99": 0.093525,
+        "worst": 0.193922
+       },
+       "Squads": {
+        "median": 0.064063,
+        "p99": 0.114551,
+        "worst": 0.455062
+       },
+       "Move": {
+        "median": 0.275135,
+        "p99": 0.393503,
+        "worst": 0.951467
+       },
+       "Combat": {
+        "median": 0.180212,
+        "p99": 0.347552,
+        "worst": 1.851588
+       },
+       "Stats": {
+        "median": 0.360139,
+        "p99": 0.643636,
+        "worst": 2.034747
+       },
+       "WorldChanges": {
+        "median": 0.000294,
+        "p99": 0.001019,
+        "worst": 0.032859
+       },
+       "Saving": {
+        "median": 0.000175,
+        "p99": 0.000537,
+        "worst": 0.025639
+       },
+       "Nearby": {
+        "median": 1.814434,
+        "p99": 3.18805,
+        "worst": 7.668916
+       },
+       "Sending": {
+        "median": 2.990293,
+        "p99": 5.145051,
+        "worst": 11.035202
+       },
+       "Log": {
+        "median": 0.005347,
+        "p99": 0.045498,
+        "worst": 0.109746
+       }
+      },
+      "slowest": [
+       {
+        "update": 1363,
+        "milliseconds": 19.79377,
+        "steps": {
+         "Receive": 0.029147,
+         "Creatures": 0.079325,
+         "Squads": 0.055943,
+         "Move": 0.363647,
+         "Combat": 0.209855,
+         "Stats": 0.38566,
+         "WorldChanges": 0.000542,
+         "Saving": 0.00021,
+         "Nearby": 7.668916,
+         "Sending": 10.994492,
+         "Log": 0.004182
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 4336,
+        "milliseconds": 17.599208,
+        "steps": {
+         "Receive": 0.070528,
+         "Creatures": 0.055655,
+         "Squads": 0.082247,
+         "Move": 0.398297,
+         "Combat": 0.3121,
+         "Stats": 0.952718,
+         "WorldChanges": 0.000251,
+         "Saving": 0.000287,
+         "Nearby": 4.680428,
+         "Sending": 11.035202,
+         "Log": 0.009887
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 3435,
+        "milliseconds": 16.235648,
+        "steps": {
+         "Receive": 0.073917,
+         "Creatures": 0.1003,
+         "Squads": 0.117846,
+         "Move": 0.495187,
+         "Combat": 0.403075,
+         "Stats": 1.015854,
+         "WorldChanges": 0.00043,
+         "Saving": 0.000309,
+         "Nearby": 4.48382,
+         "Sending": 9.531959,
+         "Log": 0.010635
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 411,
+        "milliseconds": 14.165058,
+        "steps": {
+         "Receive": 0.046257,
+         "Creatures": 0.037054,
+         "Squads": 0.062359,
+         "Move": 0.573355,
+         "Combat": 1.196433,
+         "Stats": 1.027877,
+         "WorldChanges": 0.000192,
+         "Saving": 0.000321,
+         "Nearby": 4.833712,
+         "Sending": 6.379339,
+         "Log": 0.007088
+        },
+        "memoryCleanupMs": 0
+       },
+       {
+        "update": 5019,
+        "milliseconds": 14.152955,
+        "steps": {
+         "Receive": 0.086594,
+         "Creatures": 0.062682,
+         "Squads": 0.073351,
+         "Move": 0.381269,
+         "Combat": 0.304244,
+         "Stats": 0.825136,
+         "WorldChanges": 0.000292,
+         "Saving": 0.000189,
+         "Nearby": 4.224264,
+         "Sending": 8.183168,
+         "Log": 0.009361
+        },
+        "memoryCleanupMs": 0
+       }
+      ],
+      "kilobytesPerPlayerPerSecond": {
+       "mean": 13.748499294553934,
+       "most": 13.906133785289585
+      },
+      "packetsPerSecond": 8000.295584254186,
+      "coresUsed": 0.15837569812079322,
+      "workingSetMb": 80.59765625,
+      "memory": {
+       "allocatedMbPerSecond": 1.559572900154199,
+       "collections": [
+        118,
+        45,
+        1
+       ],
+       "pauseMs": 84.851
+      },
+      "perSecond": {
+       "actions": 400.0181126692027,
+       "playerHits": 1997.7004750402177,
+       "squadHits": 240.00886752762557,
+       "creatureHits": 62.075626820825605,
+       "statChanges": 6597.270413817556,
+       "worldChangeActions": 40.064813594646274,
+       "falls": 482.51449396883714,
+       "permanentGains": 74.54275410628837
+      },
+      "gainsPerMinute": {
+       "Level": [
+        35,
+        7,
+        16,
+        9,
+        4
+       ],
+       "Skill": [
+        5293,
+        5020,
+        4594,
+        4433,
+        54
+       ],
+       "Evolution": [
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "Death": [
+        575,
+        576,
+        574,
+        574,
+        598
+       ]
+      },
+      "othersShare": 0.0004723028135753323
+     },
+     "correct": {
+      "fingerprint": "28fca0b6d56cd286",
+      "replayMatches": true,
+      "recountDifferences": 0,
+      "firstDifferences": []
+     },
+     "bots": {
+      "delayMs": 40,
+      "jitterMs": 10,
+      "lossPercent": 1,
+      "actionsAsked": 143966,
+      "results": 143919,
+      "gains": 49917,
+      "forgotten": 0,
+      "unfinished": 0,
+      "problems": 0,
+      "firstProblems": [],
+      "seenAnswerMs": {
+       "median": 110.862946,
+       "p99": 192.8545,
+       "worst": 547.95184
+      },
+      "view": {
+       "players": 400,
+       "pictures": 2851025,
+       "fightersInView": 148.16895397269403,
+       "hitsPerSecond": 455.17161223491706,
+       "updatesSeenShare": 0.9899433612017868,
+       "leastUpdatesSeenShare": 0.9868055555555556,
+       "longestStepMs": 200
+      },
+      "packetsLostShare": 0.010004665028415053,
+      "latestTurnMs": 62.401158
+     }
+    }
+   ]
+  }
+ ]
+}

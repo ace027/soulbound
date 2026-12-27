@@ -18,7 +18,7 @@ It needs Linux, Python 3, the .NET 10 SDK and four processor cores: two for the 
 
 ## Results
 
-**This is not a pass yet.** These runs used stand-ins for nearby updates, saving and world changes, and the plan expects those to be the hard parts. Results with world changes are [below](#world-changes-and-squad-pathfinding).
+**This is not a pass yet.** These runs used stand-ins for nearby updates, saving and world changes, and the plan expects those to be the hard parts. Results with [world changes](#world-changes-and-squad-pathfinding) and with [nearby updates](#nearby-updates) are below.
 
 With the smaller memory setting, one seed for each crowd ([full report](../reports/region-server.md)). The plan's limits are in brackets.
 
@@ -29,7 +29,7 @@ With the smaller memory setting, one seed for each crowd ([full report](../repor
 | Dusk war, 400 players | 4.9 ms | 7.7 ms | 52 ms | 0.09 | 80 MB |
 
 - **The rare slow updates were memory clean-up.** Five seeds of the Dusk war, each run with both settings ([report](../reports/region-server-memory.md)): with .NET's own setting, every run had one update of 68 to 75 ms, and nearly all of it was one clean-up. With `DOTNET_GCgen0size=400000` the slowest update of a run was 7 to 13 ms. 99% of updates took about 4 ms either way.
-- **The smaller setting is now the default** in `run-test.py`. Nearby updates and saving will leave more memory to clean up, so compare both again with `--gen0size default,400000`.
+- **The smaller setting is now the default** in `run-test.py`. It is still the better one with [nearby updates](#nearby-updates). Saving will leave more memory to clean up, so compare both again with `--gen0size default,400000`.
 - **Sending is the largest part** of a Dusk war update, even though each player only gets about 1 kB a second so far.
 - **The full battle played 95% of the planned player hits**, because an attack there sometimes finds fewer than five targets. The other crowds played over 99%.
 - **Nobody evolved** in any measured run, so evolutions are not tested here.
@@ -47,11 +47,10 @@ Each part has its own folder with one interface, a stand-in and a list of names.
 
 | Part | Interface | Option | Stand-in |
 |---|---|---|---|
-| Nearby updates | [`INearby`](region/Nearby/INearby.cs) | `--nearby` | Players hear only about themselves |
+| Nearby updates: built, see below | [`INearby`](region/Nearby/INearby.cs) | `--nearby changes` | `none`: players hear only about themselves |
 | Saving, crash recovery and border crossings | [`IKeeper`](region/Saving/IKeeper.cs) | `--saving` | Nothing is saved, and gains show at once |
 | World changes and squad pathfinding | [`IGround`](region/Ground/IGround.cs) | `--ground settlements` ([below](#world-changes-and-squad-pathfinding)) | `field`: fixed trees and rocks. Squads walk straight |
 
-- **Nearby updates** write into the room left in each player's packet and can ask for more packets. They are told which update each player has seen, so they can send only what changed. The bots skip these bytes, so the part must also teach them to read and check them.
 - **Saving** gets each update's permanent gains, numbered in order. The server holds the message about a gain until `SavedThrough` reaches its number, and the wait counts as response time. A crossing starts where `Region.KeepInside` stops people at the edge. Arrivals and departures must go through the log as inputs, or the replay will fail.
   **Report two loads for saving.** The bots' own load is a stress test: copied skills make it far too high at first (87 skills a second in the Dusk war's first measured minute, under 1 in the last). It shows the headroom. The load that counts for the pass rule is 10 times the simulator's own rate of permanent gains per player-hour. The review thread decided this on 2026-12-27.
 - **World changes** run inside the region's update and must be repeatable. Bots send the plan's 2 or 40 world-changing actions a second. With the stand-in they change nothing. `IGround.Changed` lists what changed in the last update, for saving.
@@ -82,6 +81,36 @@ Each part has its own folder with one interface, a stand-in and a list of names.
 - **Ways:** each place has a map of points 1 m apart, kept up to date with every change. A squad walks straight if it can, and otherwise asks for the shortest way around. Steep ground counts as four times as long.
 - **Work limit:** a search stops after 12,000 points and leads as near as it got. After 12,000 points in one update, the other squads wait for the next. The limit counts points, not time, so runs stay repeatable.
 - **`--squads march`** sends every squad back and forth between the battlefield and the town every 20 seconds. In the plan's crowds squads start among their enemies and hardly walk, so those say little about pathfinding.
+
+## Nearby updates
+
+Run them with `--nearby changes`. [`NearbyChanges`](region/Nearby/NearbyChanges.cs) is the server's side and [`NearbyView`](region/Nearby/NearbyView.cs) the player's.
+
+**Results**, five minutes each, with saving still a stand-in. Every run was correct, and every picture the players built matched the server's. Reports: [Dusk war](../reports/region-server-nearby-dusk.md), [other crowds](../reports/region-server-nearby.md), [with settlements](../reports/region-server-nearby-settlements.md).
+
+| Crowd | Memory setting | Seeds | 99% of updates within (25 ms) | Slowest update (100 ms) | 99% of results sent within (100 ms) | Data per player (60 kB/s) |
+|---|---|---|---|---|---|---|
+| Normal day, 65 players | 400000 | 1 | 1.5 ms | 2.9 ms | 50 ms | 2.4 kB |
+| Normal day, 65 players | .NET's own | 1 | 1.5 ms | 2.7 ms | 50 ms | 2.4 kB |
+| Full battle, 145 players | 400000 | 1 | 3.6 ms | 5.9 ms | 51 ms | 7.8 kB |
+| Full battle, 145 players | .NET's own | 1 | 3.3 ms | 48.4 ms | 51 ms | 7.7 kB |
+| Dusk war, 400 players | 400000 | 5 | 10.5 ms | 18.0 ms (worst run 23.9) | 56 ms | 13.8 kB |
+| Dusk war, 400 players | .NET's own | 5 | 10.1 ms | 58.9 ms (worst run 63.0) | 55 ms | 13.8 kB |
+| Dusk war with `--ground settlements` | 400000 | 1 | 11.5 ms | 17.0 ms | 55 ms | 14.1 kB |
+
+- **Nearby updates more than double a Dusk war update,** from about 4 to 10.5 ms for the slowest 1%. Working out who sees what takes 3.6 ms of that, and handing the packets to the network 5.8 ms.
+- **Keep the smaller memory setting.** With .NET's own, every Dusk war run had two updates over 25 ms, and the slowest was nearly all one clean-up. The smaller setting had none, and used 80 MB instead of 201.
+- **Players miss few updates.** In the Dusk war each saw about 148 fighters and 455 hits a second. 99% of updates gave a new picture, and the longest wait for one was 200 ms.
+- **The limit may be under 800 players.** One 15-second trial with 800 took 31 ms, over the 25 ms limit. That is a hint, not a result: it was short, and the bots were late too.
+
+**How it works**
+
+- **What a player hears:** every fighter within 150 m (place, health, Will or morale, level and stage) and every hit on them. The spec gives no range. 150 m is an assumption for the test: the spec's battle zone is about 300 m across, so a player in its middle sees all of it.
+- **Only changes are sent.** Each update is written as changes to the last picture the player has confirmed. A lost packet needs no repeat, because the next update still starts from a picture the player has. After 3.2 s without a confirmation, everything is sent again.
+- **Hits are sent once.** They are only for show, so a lost one stays lost. A player's own results still always arrive.
+- **Every picture is checked.** The server sends a check number with each one, and the bot compares it with its own picture. One difference makes the run not correct. The tests also compare pictures with a slow, simple search of the whole region.
+
+Left out: the way fighters face, animations, names, gear and hiding. Changes to the ground come from the world-changes part. The crowd must keep its size during a run, so arrivals and departures at a border need a change here.
 
 ## Limits
 

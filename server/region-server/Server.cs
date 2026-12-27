@@ -18,6 +18,7 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
     private readonly Seat[] _seats = Enumerable.Range(0, region.Players.Count).Select(_ => new Seat()).ToArray();
     private readonly List<Input> _inputs = [];
     private readonly List<long> _firstSent = [];
+    private long _nearbyTicks;
     private readonly byte[] _packet = new byte[Packets.MostBytes];
 
     public void Run(int warmupUpdates, int updates)
@@ -72,9 +73,11 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
         foreach (var g in region.Gains) _seats[g.Player].Outbox.Add(new Message(MessageKind.Gain, 0, 0, 0, g.Kind, g.Value, g.What), g.Kind == GainKind.Death ? Math.Min(firstAsked, t) : _seats[g.Player].AskedAt, g.Number);
         TellOfWorldChanges();
         measured.Gained(region.Gains);
+        var tell = Stopwatch.GetTimestamp();
         nearby.Begin(region);
+        _nearbyTicks = Stopwatch.GetTimestamp() - tell;
         foreach (var p in region.Players) Answer(p);
-        times.Add(Step.Sending, t);
+        times.Add(Step.Sending, t); times.Take(Step.Sending, _nearbyTicks); times.Take(Step.Nearby, -_nearbyTicks);
     }
 
     /// <summary>
@@ -103,7 +106,12 @@ public sealed class Server(Region region, Connections net, INearby nearby, IKeep
             w.Put(p.X); w.Put(p.Z); w.Put((float)p.Hp); w.Put((float)p.Will);
             var at = w.Length; w.Skip(1);
             more = seat.Outbox.Write(ref w, region.Updates, out var count, _firstSent); w.PutAt(at, count);
-            if (!more && moreNearby) w.Skip(nearby.Write(p, part, w.Rest, out moreNearby));
+            if (!more && moreNearby)
+            {
+                var tell = Stopwatch.GetTimestamp();
+                w.Skip(nearby.Write(p, part, w.Rest, out moreNearby));
+                _nearbyTicks += Stopwatch.GetTimestamp() - tell;
+            }
             net.Send(p.Id, _packet.AsSpan(0, w.Length));
             measured.Sent(p.Id, w.Length + Packets.HeaderBytes);
             var now = Stopwatch.GetTimestamp();

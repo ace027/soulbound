@@ -8,6 +8,9 @@ namespace Soulbound.Regions;
 
 public readonly record struct ActionResult(int Player, int ActionId, int Hits, double Damage);
 
+/// <summary>One hit, by and on whoever. Fell: it took the last of their health.</summary>
+public readonly record struct Hit(int From, int To, double Damage, bool Fell);
+
 /// <summary>What happened in the region so far.</summary>
 public sealed record Totals(long Actions, long PlayerHits, long SquadHits, long CreatureHits, long StatChanges, long WorldChangeActions, long ThingsChanged, long Falls, long Deaths, long Levels, long Skills, long Evolutions)
 {
@@ -37,6 +40,7 @@ public sealed class Region
     private readonly List<Input> _actions = [];
     private readonly List<ActionResult> _results = [];
     private readonly List<Gain> _gains = [];
+    private readonly List<Hit> _hits = [];
     private readonly CreatureTierStats _soldier;
     private readonly double _soldierLevelFactor;
     private long _gainNumber, _actionCount, _playerHits, _squadHits, _creatureHits, _statChanges, _worldChangeActions, _thingsChanged, _falls, _deaths, _levels, _skills, _evolutions;
@@ -54,6 +58,8 @@ public sealed class Region
     /// <summary>What the last update's actions did and what players gained in it.</summary>
     public IReadOnlyList<ActionResult> Results => _results;
     public IReadOnlyList<Gain> Gains => _gains;
+    /// <summary>Every hit of the last update, for telling those who are near.</summary>
+    public IReadOnlyList<Hit> Hits => _hits;
     public Totals Totals => new(_actionCount, _playerHits, _squadHits, _creatureHits, _statChanges, _worldChangeActions, _thingsChanged, _falls, _deaths, _levels, _skills, _evolutions);
 
     public Region(ContentSet content, Scenario scenario, int seed, IGround? ground = null, ActionLog? log = null, StepTimes? times = null)
@@ -105,7 +111,7 @@ public sealed class Region
     /// <summary>Plays one update. Inputs of one player are used in order. Actions happen after everyone has moved.</summary>
     public void Update(ReadOnlySpan<Input> inputs)
     {
-        _results.Clear(); _gains.Clear(); _actions.Clear();
+        _results.Clear(); _gains.Clear(); _hits.Clear(); _actions.Clear();
         var t = Stopwatch.GetTimestamp();
         foreach (var input in inputs)
         {
@@ -263,7 +269,8 @@ public sealed class Region
         _statChanges += 2;   // health, and Will, morale or whom a creature is angry at
         if (from is Player me) { mine = AddWill(me, LifeEngine.Derive(me.Life), spec.Will.Hit); _statChanges++; }
         _log?.Add(new LogEntry { Update = Updates, Kind = EntryKind.Hit, Who = from.Id, Other = to.Id, A = damage, B = gained, C = mine });
-        if (to.Hp <= 0) Fall(to, from as Player);
+        var fell = to.Hp <= 0; _hits.Add(new Hit(from.Id, to.Id, damage, fell));
+        if (fell) Fall(to, from as Player);
         return damage;
     }
 
