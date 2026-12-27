@@ -249,6 +249,8 @@ public sealed class LiveCombatAssumed
     public double GuardDamageTaken { get; set; } = 1;
     public double PerfectGuardSeconds { get; set; }
     public double PerfectGuardSecondsWithParry { get; set; }
+    /// <summary>A guard raised again sooner than this after it was lowered still softens blows, but can't be a timed one.</summary>
+    public double GuardResetSeconds { get; set; }
     public double DodgeSeconds { get; set; }
     public double PerfectDodgeSeconds { get; set; }
     public double DodgeCooldownSeconds { get; set; }

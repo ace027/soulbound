@@ -22,6 +22,7 @@ public partial class Player : Actor
     private float _floor, _air, _busy, _swingAge, _wantSwing, _still, _blink = 2, _shove, _drawn;
     private Vector3 _dodgeWay, _shoveWay;
     private float _dodge;
+    private float DodgeSeconds => (float)_fight.Life.Content.Config.Assumed.LiveCombat.DodgeSeconds;
     private bool _grounded = true, _swingDone = true, _guardShown;
     private Swing? _swing;
     private MeshInstance3D? _sword, _face;
@@ -63,7 +64,7 @@ public partial class Player : Actor
         }
 
         var speed = Vector3.Zero;
-        if (_dodge > 0) speed = _dodgeWay * Mathf.Lerp(3.5f, 12.5f, Mathf.Clamp(_dodge / 0.45f, 0, 1));
+        if (_dodge > 0) speed = _dodgeWay * Mathf.Lerp(3.5f, 12.5f, Mathf.Clamp(_dodge / DodgeSeconds, 0, 1));
         else if (_swing is not null) speed = StepSwing(dt);
         else if (_fight.Guarding) { speed = move * 1.7f; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
         else if (move.LengthSquared() > 0.01f) { speed = move * (want.Sprint ? Sprint : Run); TurnToward(YawTo(move), 13, dt); }
@@ -146,9 +147,9 @@ public partial class Player : Actor
 
     private void StartDodge(Vector3 move)
     {
-        _dodge = 0.45f; _swing = null; _swingDone = true; _wantSwing = 0; _busy = 0; _guardShown = false;
+        _dodge = DodgeSeconds; _swing = null; _swingDone = true; _wantSwing = 0; _busy = 0; _guardShown = false;
         _dodgeWay = move.LengthSquared() > 0.01f ? move.Normalized() : Facing; Yaw = YawTo(_dodgeWay);
-        Show("dodge", 0.04f); _effects.Dust(Position, 10);
+        Show("dodge", 0.04f, 0.45f / DodgeSeconds); _effects.Dust(Position, 10);
     }
 
     public void Take(Blow blow, Vector3 from)
