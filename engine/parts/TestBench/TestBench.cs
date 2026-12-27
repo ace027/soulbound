@@ -45,7 +45,7 @@ public sealed class TestBench : IFrameSource
         _setup = setup;
         _options = Options.Parse(setup.Args);
         _godot.Add(GodotReport.BuiltIn());
-        _godot.AddRange(_options.Godot.Select(GodotReport.Load));
+        _godot.AddRange(_options.Godot.SelectMany(GodotReport.Load));
         _stem = Path.Combine(_options.Out, "engine-test-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
         PlanRounds();
 

@@ -182,6 +182,30 @@ public sealed class TestBenchTests : IDisposable
     }
 
     [Fact]
+    public void BothGodotVersionsInOneFileAreRivals()
+    {
+        // As the tuned test saves it: the original keeps its mode names, the tuned one gets a prefix.
+        string Rows(string prefix, double fps, double low, IEnumerable<string> modes) => string.Concat(modes.SelectMany(mode => TestBench.Shots.Select(shot =>
+            FormattableString.Invariant($"\"{prefix}{mode}\",{shot},1,600,{fps},{low},0.01,0.5,5,4,3,2000,5000000,180,380,53.0,False\n"))));
+        string[] main = [Report.Designed, Report.Everyone];
+        string file = Path.Combine(_folder, "both.csv");
+        File.WriteAllText(file, $"{FrameStats.CsvHeader}\n{Rows("", 70, 50, main)}{Rows("Tuned: ", 150, 90, [.. main, "As designed, no spells"])}");
+        var versions = GodotReport.Load(file);
+        Assert.Equal(["both", "both, tuned"], versions.Select(v => v.Name));
+        Assert.All(versions[1].Runs, r => Assert.DoesNotContain("Tuned", r.Mode));
+        Assert.Equal(["both, tuned"], Report.GodotHoldsEveryone(versions));
+
+        string Judge(double low) => Report.Verdict([.. Runs(Report.Everyone, 70, 60), .. Runs(Report.Designed, 200, low)], versions, null);
+        Assert.Contains("not far enough ahead", Judge(100));       // Beats the original by far, but not the tuned one.
+        Assert.StartsWith("BOTH SPEED TESTS PASSED", Judge(110)); // Median 113, and 90 x 1.25 is 112.5.
+
+        File.WriteAllText(file, $"{FrameStats.CsvHeader}\n{Rows("Tuned: ", 150, 90, main)}");
+        Assert.Equal("both, tuned", Assert.Single(GodotReport.Load(file)).Name);
+        File.WriteAllText(file, $"{FrameStats.CsvHeader}\n{Rows("Tuned: ", 150, 90, [Report.Designed])}");
+        Assert.Throws<ArgumentException>(() => GodotReport.Load(file));
+    }
+
+    [Fact]
     public void GodotsOwnReportIsReadRight()
     {
         var runs = GodotReport.BuiltIn().Runs;

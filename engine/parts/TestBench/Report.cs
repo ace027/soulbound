@@ -23,7 +23,7 @@ internal static class Report
         {
             var all = Runs(engine, Everyone, shot);
             double fps = Stats.Median(all.Select(r => r.Fps)), low = Stats.Median(all.Select(r => r.LowFps));
-            bool ok = fps >= Target && low >= Target;
+            bool ok = Holds(all);
             everyone &= ok;
             everyoneLines.Add($"{shot}: average {F(fps, 1)}, slowest 1% {F(low, 1)}. {(ok ? "Yes" : "No")}");
 
@@ -43,6 +43,13 @@ internal static class Report
             new Check("As designed: slowest 1% at least 25% faster than the best Godot, and the worst run beats Godot's best run", designed, designedLines),
         ];
     }
+
+    private static bool Holds(IReadOnlyList<RunSummary> runs) =>
+        Stats.Median(runs.Select(r => r.Fps)) >= Target && Stats.Median(runs.Select(r => r.LowFps)) >= Target;
+
+    /// <summary>Godot versions that pass the first test themselves. The plan says to stop then, whatever the engine does.</summary>
+    public static IEnumerable<string> GodotHoldsEveryone(IReadOnlyList<GodotReport> godot) =>
+        godot.Where(g => TestBench.Shots.All(shot => Holds(Runs(g.Runs, Everyone, shot)))).Select(g => g.Name);
 
     private static List<RunSummary> Runs(IEnumerable<RunSummary> runs, string mode, string shot) => [.. runs.Where(r => r.Mode == mode && r.Shot == shot)];
 
@@ -74,8 +81,9 @@ internal static class Report
                 o.AppendLine($"[{(invalid != null ? "NOT VALID" : c.Passed ? "PASS" : "MISS")}] {c.Rule}");
                 foreach (string line in c.Lines) o.AppendLine("    " + line);
             }
+            foreach (string name in GodotHoldsEveryone(godot)) o.AppendLine($"[NOTE] {name} also holds 60 FPS with everyone animated. By the plan, the engine has then lost its main reason to exist.");
             o.AppendLine("[TO JUDGE] Same picture: compare the pictures side by side with Godot's");
-            o.AppendLine("Compared with: " + string.Join(", ", godot.Select(g => g.Name)));
+            o.AppendLine("Compared with: " + string.Join("; ", godot.Select(g => g.Name)));
             o.AppendLine();
         }
         foreach (string f in facts) o.AppendLine(f);

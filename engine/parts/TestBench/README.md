@@ -8,7 +8,7 @@ Plays the Godot stress test's battle to the engine, records every frame and scor
 SoulboundEngine.exe --godot=path\to\tuned-godot.csv
 ```
 
-It takes about eight minutes. Leave the PC alone and close other heavy programs. Esc quits without a report. Run the tuned Godot test first, so its report can be given to `--godot`. The Godot run from 2026-12-26 is always compared too.
+It takes about eight minutes. Leave the PC alone and close other heavy programs. Esc quits without a report. Run the tuned Godot test first, so its report can be given to `--godot`. That file holds the original and the tuned version, and each counts as a rival. The Godot run from 2026-12-26 is always compared too.
 
 The `results` folder beside the program then holds:
 
@@ -27,6 +27,8 @@ The rounds are Godot's: a warm-up, then five runs of three shots in both modes, 
 2. **As designed:** the slowest 1% is at least 25% faster than the best Godot report in every shot, and the engine's worst run beats that report's best run. Both are read as the slowest 1%, and the best report is picked for each shot.
 3. **Same picture:** a person compares the pictures.
 
+The report also says if a Godot version passes the first test itself, because the plan stops the experiment then.
+
 Numbers are the median of the five runs. The result is NOT VALID without a graphics card, with a stand-in part, with another crowd, picture size or a short run, on a made-up clock (`--headless`, `--step`), or if another window took over.
 
 Don't compare triangle counts with Godot's: each picks its own detail levels. The report compares bodies, stand-ins and spells instead.
@@ -41,7 +43,7 @@ dotnet run --project src/Soulbound.Engine.App -- --headless --frames=30 --shot=1
 
 ## The same battle as Godot
 
-The tests compile the Godot test's own `Battle`, `Rig`, `BodyMesh` and `Results` and compare: every position, turn, action and spell for 50 seconds, every pose, every vertex, every pixel of the surface patterns, and the way a run's numbers are worked out. If someone changes those files, the tests fail until this part follows.
+The tests compile the Godot test's own scripts and compare: every position, turn, action and spell for 50 seconds, every pose, every vertex, every pixel of the surface patterns, and the way a run's numbers are worked out. If someone changes the battle there, the tests fail until this part follows.
 
 Two things differ on purpose:
 
