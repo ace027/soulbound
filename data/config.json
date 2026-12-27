@@ -928,7 +928,11 @@
     "trials": {
       "_comment": "Rules under test. All off: none of these is part of the design. tools/rule_tests.py turns them on one at a time.",
       "workTierCoversWords": false,
-      "lethalHazardShare": 0
+      "lethalHazardShare": 0,
+      "lethalHazardMinTier": 1,
+      "lingeringHazardMinutes": 0,
+      "pressOnChance": 0,
+      "pressOnMinutes": 0
     },
     "evolution": {
       "choiceByPersonality": true
@@ -962,6 +966,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Hazard trials (no value changed, all off): added lethalHazardMinTier, lingeringHazardMinutes, pressOnChance and pressOnMinutes to assumed.trials, so tools/rule_tests.py can test ways for a hazard to kill against run 17. The strengths tested (1 in 10 and 1 in 4 lethal; 20 and 10 minutes; press on 1 time in 4 for an hour, and always) were picked before the batches and not tuned.",
       "Run 17 (Peaceful bots move on, approved by Dyllan 2026-12-26): personalities.peaceful.roamWhenSteered 0 -> 0.2, so one steered step in five is travel to another region. Without it a Peaceful bot aiming for Noble stays in one region and repeats the same contexts. ASSUMED behaviour; 0.2 was the only value tried. No game rule changed.",
       "Run 17 (Passing into the Drift, approved by Dyllan 2026-12-26 as the way long lives end): bots now use the World tab's shrine ending. ASSUMED: assumed.bots.passAfterIdleHours [10, 20], play hours since the last evolution, drawn evenly for each life. It is the whole range tested before the decision, not a value picked to hit the 12 h target; median life follows it closely, so only player data can confirm it.",
       "Rule tests (no value changed): added spec.affinity.peacefulTierByWork (true, the existing rule) and assumed.trials (all off) so tools/rule_tests.py can switch single rules. The trials workTierCoversWords and lethalHazardShare are measurements, not design; none was adopted or tuned.",
