@@ -50,8 +50,10 @@ public static class Look
         {
             "skin" => Of("toon", ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
             "hair" => Of("hair"),
+            "hair_streak" => Of("hair", ("shade_color", new Color("b0a0c0")), ("ring_color", new Color("ff8a80")), ("ring", 0.12f)),
+            "cloth_black" or "cloth_jacket" or "leather_black" => Of("toon", ("shade_color", new Color("a39cc8")), ("rim", 0.9f)),
             "metal_gold" or "shrine_gold" => Of("toon", ("shade_color", new Color("c08a7a")), ("shine", 1.1f), ("shine_size", 0.10f)),
-            "metal_steel" => Of("toon", ("shade_color", new Color("8e9fd0")), ("shine", 0.9f), ("shine_size", 0.14f)),
+            "metal_steel" or "metal_silver" => Of("toon", ("shade_color", new Color("8e9fd0")), ("shine", 0.9f), ("shine_size", 0.14f)),
             "leather" => Of("toon", ("shade_color", new Color("a981a8")), ("shine", 0.18f), ("shine_size", 0.07f)),
             "stone_pale" => Of("toon", ("shade_color", new Color("a9a6d6")), ("rim", 0f)),
             "boar_hide" or "boar_mane" or "boar_belly" => Of("toon", ("shade_color", new Color("b99fc4")), ("softness", 0.05f)),
@@ -65,7 +67,7 @@ public static class Look
         {
             var ink = color.Darkened(0.68f).Lerp(new Color("2a1626"), 0.35f);
             var big = name.StartsWith("stone") || name.StartsWith("bark") || name.StartsWith("shrine");
-            m.NextPass = Of("outline", ("ink", ink), ("width", big ? 0.0022f : 0.0013f), ("taper", name == "hair" ? 1f : 0f));
+            m.NextPass = Of("outline", ("ink", ink), ("width", big ? 0.0022f : 0.0013f), ("taper", name.StartsWith("hair") ? 1f : 0f));
         }
         return m;
     }

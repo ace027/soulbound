@@ -199,7 +199,7 @@ public partial class Main : Node3D
         var model = GD.Load<PackedScene>("res://models/human.glb").Instantiate<Node3D>(); view.AddChild(model); Look.Dress(model);
         if (model.FindChild("sword*", true, false) is Node3D sword) sword.Visible = false;
         view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-30, 35, 0) });
-        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); camera.LookAtFromPosition(new Vector3(0.42f, 1.58f, 1.15f), new Vector3(0, 1.545f, 0)); camera.Current = true;
+        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); camera.LookAtFromPosition(new Vector3(0.42f, 1.74f, 1.15f), new Vector3(0, 1.70f, 0)); camera.Current = true;
         return view.GetTexture();
     }
 
@@ -236,8 +236,8 @@ public partial class Main : Node3D
         for (var i = 0; i < 20; i++) { Tick(1 / 60f, new Intent()); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         var p = _player.Position; var sun = Mathf.DegToRad(20);
         foreach (var (name, turn, height, look, back, fov) in new[] {
-            ("face-front", 0f, 1.56f, 1.565f, 1.5f, 20f), ("face-three", 32f, 1.58f, 1.565f, 1.5f, 20f), ("face-side", 90f, 1.58f, 1.565f, 1.5f, 20f), ("face-back", 160f, 1.62f, 1.55f, 1.5f, 22f),
-            ("body-front", 0f, 1.0f, 0.88f, 4.6f, 25f), ("body-three", 35f, 1.2f, 0.88f, 4.6f, 25f), ("body-side", -90f, 1.0f, 0.88f, 4.6f, 25f), ("body-back", 150f, 1.2f, 0.88f, 4.6f, 25f) })
+            ("face-front", 0f, 1.71f, 1.71f, 1.6f, 21f), ("face-three", 38f, 1.72f, 1.71f, 1.6f, 21f), ("face-side", 90f, 1.72f, 1.71f, 1.6f, 21f), ("face-other", -42f, 1.74f, 1.71f, 1.6f, 21f), ("face-back", 160f, 1.76f, 1.70f, 1.6f, 22f),
+            ("body-front", 0f, 1.05f, 0.94f, 5.0f, 25f), ("body-three", 35f, 1.2f, 0.94f, 5.0f, 25f), ("body-side", -90f, 1.05f, 0.94f, 5.0f, 25f), ("body-back", 150f, 1.2f, 0.94f, 5.0f, 25f) })
         {
             // The body turns, not the camera, so every picture has the same sun.
             _player.Rotation = new Vector3(0, sun - Mathf.DegToRad(turn), 0);
@@ -251,6 +251,7 @@ public partial class Main : Node3D
         _player.Rotation = new Vector3(0, sun - 0.7f, 0); _camera.Look(p + new Vector3(Mathf.Sin(sun), 0, Mathf.Cos(sun)) * 5.2f + Vector3.Up * 1.3f, p + Vector3.Up * 0.9f, 28);
         foreach (var (clip, at) in new[] { ("walk", 0.12), ("run", 0.0), ("run", 0.15), ("sprint", 0.12), ("jump", 0.2), ("fall", 0.2), ("ready", 0.0), ("swing1", 0.1), ("swing1", 0.21), ("swing2", 0.09), ("swing2", 0.21), ("swing3", 0.21), ("swing3", 0.36), ("guard", 0.0), ("parry", 0.09), ("dodge", 0.16), ("hurt", 0.09), ("rise", 0.0) })
         {
+            if (_player.FindChild("sword*", true, false) is Node3D sword) sword.Visible = clip is not ("walk" or "run" or "sprint" or "jump" or "fall" or "rise");
             clips.Play(clip); clips.Seek(at, true); clips.Pause();
             for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

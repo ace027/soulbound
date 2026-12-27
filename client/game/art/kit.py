@@ -278,6 +278,7 @@ def turn(rx=0, ry=0, rz=0):
 FPS = 60
 
 
+STRIDE = {"hips": 1.0}   # how much longer the legs are than the ones the clips were written for
 REST = {}   # bone -> a turn applied before every pose, so poses can be written against another rest pose
 
 
@@ -292,7 +293,7 @@ def make_clip(rig, name, seconds, keys, base=None, loop=False):
     names = [b.name for b in rig.pose.bones]
     last = {}
     for key in keys:
-        t, pose, off = key[0], {**base, **key[1]}, Vector(key[2] if len(key) > 2 else (0, 0, 0))
+        t, pose, off = key[0], {**base, **key[1]}, Vector(key[2] if len(key) > 2 else (0, 0, 0)) * STRIDE["hips"]
         frame = 1 + t * seconds * FPS
         for b in names:
             pb, rest = rig.pose.bones[b], rig.data.bones[b].matrix_local.to_3x3()

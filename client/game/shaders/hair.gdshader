@@ -4,8 +4,8 @@ render_mode ambient_light_disabled, specular_disabled;
 // Hair: two-tone like everything else, with a jagged ring of light that slides as the view moves.
 // The model paints roots darker than tips (COLOR), gives each strand its own luck (COLOR.a), and lays UV across and along each strand.
 uniform vec3 base_color : source_color = vec3(1.0);
-uniform vec3 shade_color : source_color = vec3(0.74, 0.55, 0.68);
-uniform vec3 ring_color : source_color = vec3(1.0, 0.86, 0.66);
+uniform vec3 shade_color : source_color = vec3(0.72, 0.42, 0.58);
+uniform vec3 ring_color : source_color = vec3(1.0, 0.72, 0.62);
 uniform float ring = 0.75;
 uniform float rim = 0.35;
 instance uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
