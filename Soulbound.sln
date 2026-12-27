@@ -13,6 +13,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{9E657D6E
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Soulbound.Rules.Tests", "tests\Soulbound.Rules.Tests\Soulbound.Rules.Tests.csproj", "{80CCBBFA-805C-4C3C-B19D-A46408E032F0}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "server", "server", "{0C9B6F0E-3D5A-4E0F-8B52-7A1D94E6C230}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Soulbound.StatsTest", "server\stats-test\Soulbound.StatsTest.csproj", "{5E7C1A52-8B0D-4B6E-9A41-2F0C6D3B7E11}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -34,10 +38,15 @@ Global
 		{80CCBBFA-805C-4C3C-B19D-A46408E032F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{80CCBBFA-805C-4C3C-B19D-A46408E032F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{80CCBBFA-805C-4C3C-B19D-A46408E032F0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5E7C1A52-8B0D-4B6E-9A41-2F0C6D3B7E11}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5E7C1A52-8B0D-4B6E-9A41-2F0C6D3B7E11}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5E7C1A52-8B0D-4B6E-9A41-2F0C6D3B7E11}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5E7C1A52-8B0D-4B6E-9A41-2F0C6D3B7E11}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{FAF0DCF4-C238-4EF7-ABC1-46FD4CBF9089} = {FAEF7286-EE1B-4C25-B92F-FC73468A2A25}
 		{F1D67407-37F9-4A63-845E-6ADAACAA42C4} = {FAEF7286-EE1B-4C25-B92F-FC73468A2A25}
 		{80CCBBFA-805C-4C3C-B19D-A46408E032F0} = {9E657D6E-F432-4962-9C54-123F1512BD19}
+		{5E7C1A52-8B0D-4B6E-9A41-2F0C6D3B7E11} = {0C9B6F0E-3D5A-4E0F-8B52-7A1D94E6C230}
 	EndGlobalSection
 EndGlobal

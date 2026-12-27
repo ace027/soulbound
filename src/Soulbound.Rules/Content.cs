@@ -107,6 +107,19 @@ public sealed class ContentSet
     public required Dictionary<string, string> Strings { get; init; }
     public required HashSet<string> Tags { get; init; }
 
+    private UnlockIndex? _unlockIndex;
+    /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
+    public UnlockIndex UnlockIndex
+    {
+        get
+        {
+            var index = _unlockIndex;   // two threads may both build it: the copies are alike, and a life that gets the other one only rechecks every skill once
+            return index is not null && index.CatalogSize == Skills.Count ? index : _unlockIndex = new UnlockIndex(Skills.Values);
+        }
+    }
+    /// <summary>Lets the tests play whole runs with the old full scan, to compare it with the indexed check.</summary>
+    internal Func<LifeState, List<string>>? UnlockCheckForTests { get; set; }
+
     /// <summary>Display name for a thing; text lives in strings.en.json so the game can be translated later.</summary>
     public string Name(string kind, string id) => Text(kind, id, "name");
     public string Text(string kind, string id, string field) => Strings.TryGetValue($"{kind}.{id}.{field}", out var s) ? s : id;

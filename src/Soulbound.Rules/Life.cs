@@ -27,14 +27,17 @@ public sealed class LifeState
     public double ClockMinutes { get; set; }
     public double PlayMinutes { get; set; }
     public double BornClockMinutes { get; set; }
-    public Dictionary<string, double> Current { get; } = new();
-    public Dictionary<string, double> Lifetime { get; } = new();
+    public Tally Current { get; } = new();
+    public Tally Lifetime { get; } = new();
     /// <summary>Affinity earned since the last evolution; cleared on evolving. Race evolution's "top affinity" reads this tally.</summary>
-    public Dictionary<string, double> Form { get; } = new();
+    public Tally Form { get; } = new();
     public Dictionary<string, int> ContextsSeen { get; } = new();
-    public Dictionary<string, double> Counters { get; } = new();
-    public Dictionary<string, HashSet<string>> Distinct { get; } = new();
-    public Dictionary<string, SkillState> Skills { get; } = new();
+    public Tally Counters { get; } = new();
+    private readonly Dictionary<string, HashSet<string>> _distinct = new();
+    internal HashSet<string> DistinctChanged { get; } = new();
+    public Tracked<SkillState> Skills { get; } = new();
+    internal UnlockTracker Unlocks { get; } = new();
+    internal (IReadOnlySet<string> Tags, int FormVersion, int TopN)? TopAffinitiesCache { get; set; }
     public HashSet<string> VisitedRegions { get; } = new();
     public Dictionary<string, int> SitesFound { get; } = new();
     public double Hp { get; set; }
@@ -60,11 +63,13 @@ public sealed class LifeState
     public double XpEarned { get; set; }
     public double Counter(string name) => Counters.GetValueOrDefault(name);
     public void Bump(string name, double by = 1) => Counters[name] = Counter(name) + by;
-    public int DistinctCount(string set) => Distinct.TryGetValue(set, out var s) ? s.Count : 0;
+    /// <summary>The different things met so far in a set such as "species", or null when there are none yet.</summary>
+    public IReadOnlySet<string>? DistinctItems(string set) => _distinct.GetValueOrDefault(set);
+    public int DistinctCount(string set) => _distinct.TryGetValue(set, out var s) ? s.Count : 0;
     public void AddDistinct(string set, string item)
     {
-        if (!Distinct.TryGetValue(set, out var s)) Distinct[set] = s = new HashSet<string>();
-        s.Add(item);
+        if (!_distinct.TryGetValue(set, out var s)) _distinct[set] = s = new HashSet<string>();
+        if (s.Add(item)) DistinctChanged.Add(set);
     }
     public double LifetimeAffinityTotal => Lifetime.Values.Sum();
 }
@@ -156,7 +161,7 @@ public static class LifeEngine
         var t = l.Content.Config.Spec.Time;
         var halfLife = t.CurrentAffinityHalfLifeInGameDays * t.InGameDayRealMinutes;
         var factor = Math.Pow(0.5, minutes / halfLife);
-        foreach (var k in l.Current.Keys.ToList()) l.Current[k] *= factor;
+        l.Current.Decay(factor);
         l.ClockMinutes += minutes;
         if (playing) l.PlayMinutes += minutes;
     }
@@ -186,9 +191,17 @@ public static class LifeEngine
     }
 
     /// <summary>The tags among the top N Form tallies (N = spec.affinity.branchTopN, 3), ties at the cut-off included. Empty before any affinity is earned in this form.</summary>
-    public static HashSet<string> TopAffinities(LifeState l)
+    public static IReadOnlySet<string> TopAffinities(LifeState l)
     {
         var n = Math.Max(1, l.Content.Config.Spec.Affinity.BranchTopN);
+        if (l.TopAffinitiesCache is { } known && known.FormVersion == l.Form.Version && known.TopN == n) return known.Tags;
+        var tags = FindTopAffinities(l, n);
+        l.TopAffinitiesCache = (tags, l.Form.Version, n);
+        return tags;
+    }
+
+    private static HashSet<string> FindTopAffinities(LifeState l, int n)
+    {
         var pos = l.Form.Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).ToList();
         if (pos.Count == 0) return [];
         var cut = pos[Math.Min(n, pos.Count) - 1].Value;
@@ -228,24 +241,25 @@ public static class LifeEngine
             var spared = l.Counter(Counters.Spares); var total = spared + l.Counter(Counters.Kills);
             if (total <= 0 || spared / total < p) return false;
         }
-        if (c.AnyOf is { } alternatives && !alternatives.Any(a => Holds(l, a, forSkill))) return false;
+        return c.AnyOf is not { } alternatives || AnyHolds(l, alternatives, forSkill);
+    }
+
+    // Plain loops here and in RuleHolds: a lambda would allocate on every call, and the server makes thousands a second.
+    private static bool AnyHolds(LifeState l, List<Clause> alternatives, SkillDef? forSkill)
+    {
+        foreach (var a in alternatives) if (Holds(l, a, forSkill)) return true;
+        return false;
+    }
+
+    public static bool RuleHolds(LifeState l, List<Clause>? rule, SkillDef? forSkill = null)
+    {
+        if (rule is null) return false;
+        foreach (var c in rule) if (!Holds(l, c, forSkill)) return false;
         return true;
     }
 
-    public static bool RuleHolds(LifeState l, List<Clause>? rule, SkillDef? forSkill = null) => rule is not null && rule.All(c => Holds(l, c, forSkill));
-
-    public static List<string> CheckUnlocks(LifeState l)
-    {
-        var granted = new List<string>();
-        foreach (var s in l.Content.Skills.Values)
-        {
-            if (s.Unlock is null || l.Skills.ContainsKey(s.Id)) continue;
-            if (!RuleHolds(l, s.Unlock, s)) continue;
-            l.Skills[s.Id] = new SkillState { Id = s.Id, LastUsedMinute = l.ClockMinutes };
-            l.SkillsUnlocked++; l.EarnedThisLife.Add(s.Id); granted.Add(s.Id);
-        }
-        return granted;
-    }
+    /// <summary>Grant every skill earned since the last check. Looks only at skills whose rule reads something that changed; the result is the same as scanning the whole catalog.</summary>
+    public static List<string> CheckUnlocks(LifeState l) => l.Content.UnlockCheckForTests is { } check ? check(l) : l.Unlocks.Check(l);
 
     // ---- mastery ------------------------------------------------------------
 

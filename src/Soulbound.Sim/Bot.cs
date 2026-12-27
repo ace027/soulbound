@@ -474,7 +474,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var clauses = l.Race.Forms.FirstOrDefault(f => f.Id == bot.GoalFormId)?.Rule?.SelectMany(c => c.AnyOf ?? [c]).ToList() ?? [];
         var newKinds = clauses.Any(c => c.Distinct == "materials"); var rare = clauses.Any(c => c.Counter == Counters.RareMaterials); var ore = clauses.Any(c => c.Counter == Counters.OreAbsorbs);
         if (!newKinds && !rare && !ore) return null;
-        var absorbed = l.Distinct.GetValueOrDefault("materials");
+        var absorbed = l.DistinctItems("materials");
         return Enumerable.Range(0, _cfg.Assumed.Bots.ResourcesPerRegion)
             .Where(n => (newKinds && absorbed?.Contains(MaterialKind(bot.Region, n)) != true) || (ore && IsOre(n)) || (rare && WorkTier(bot.Region, n) >= _cfg.Assumed.World.RareMaterialMinTier)).ToList();
     }
