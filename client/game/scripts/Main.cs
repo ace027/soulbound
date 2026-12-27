@@ -24,7 +24,7 @@ public partial class Main : Node3D
     private float _fallen = -1;
     private Bot? _bot;
     private string? _shots, _tour;
-    private bool _tryControls, _held;
+    private bool _tryControls, _held, _inTown;
     private double _playFor, _played;
     private readonly List<double> _frames = [];
     private int _fights, _won, _falls;
@@ -81,6 +81,7 @@ public partial class Main : Node3D
         foreach (var b in _boars) b.Step(dt);
         if (_fight.Advance(dt) is { } end) OnFightOver(end);
         if (_fallen >= 0) StepFall(dt);
+        var inTown = World.InTown(_player.Position); if (inTown && !_inTown) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
         _camera.Follow(dt, _world, _player.Position, foe?.Position, _effects.Shake);
         if (_bot is not null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));

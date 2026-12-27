@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: one Human in part of the Sunfields, about 800 m across, with farmland, a river and the town of Dawnwick. There are Dire Boars to fight, and Parry to earn by blocking 50 melee hits. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: one Human in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are Dire Boars to fight, and Parry to earn by blocking 50 melee hits. Time and weather pass: a day lasts 40 minutes.
 
 ## Play it
 
@@ -46,7 +46,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 
 ## Known limits
 
-- Dawnwick is empty and its doors don't open. Townspeople need the finished Human. Once they live there, new souls should start in Dawnwick instead of at the wayshrine, as the spec says.
+- The town is empty and its doors don't open. Townspeople need the finished Human. Once they live there, new souls should start there instead of at the wayshrine, as the spec says.
 - Time and weather only change the look. The aether shifts in the spec wait until the slice has magic.
 - The old ruin in the west (`Land.Ruins`) is a sealed door for now, kept for the dungeon in step 4.
 - System fonts stand in for Marcellus and Figtree.

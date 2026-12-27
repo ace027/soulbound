@@ -72,6 +72,8 @@ public partial class World : Node3D
     /// <summary>Ground wild creatures don't enter: the town, and a circle around each shrine.</summary>
     public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < 8;
 
+    public static bool InTown(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius - 3;
+
     /// <summary>Keep the player inside the region.</summary>
     public static Vector3 Within(Vector3 p)
     {
