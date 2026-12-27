@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- The tests are their own project inside this folder. -->
+    <Compile Remove="tests/**" />
+    <EmbeddedResource Remove="tests/**" />
+    <None Remove="tests/**" />
+    <InternalsVisibleTo Include="Soulbound.Engine.Characters.Tests" />
+    <ProjectReference Include="../../src/Soulbound.Engine.Contracts/Soulbound.Engine.Contracts.csproj" />
+  </ItemGroup>
+</Project>

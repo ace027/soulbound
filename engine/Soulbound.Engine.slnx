@@ -4,5 +4,7 @@
   <Project Path="src/Soulbound.Engine.StandIns/Soulbound.Engine.StandIns.csproj" />
   <Project Path="src/Soulbound.Engine.App/Soulbound.Engine.App.csproj" />
   <Project Path="tools/Soulbound.Engine.ShaderBuild/Soulbound.Engine.ShaderBuild.csproj" />
+  <Project Path="parts/Characters/Soulbound.Engine.Characters.csproj" />
+  <Project Path="parts/Characters/tests/Soulbound.Engine.Characters.Tests.csproj" />
   <Project Path="tests/Soulbound.Engine.Tests/Soulbound.Engine.Tests.csproj" />
 </Solution>
