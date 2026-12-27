@@ -54,6 +54,34 @@ dotnet run --project src/Soulbound.Engine.App -- --headless --frames=30 --shot=1
 
 `--shot` is 0 in the fight, 1 pulled back or 2 war view. Add `--at=SECONDS` for another moment, or `--everyone`, `--no-spells`, `--no-people`, `--no-shadows`, `--no-outlines`. A wrong option prints the full list.
 
+## The changing-world test
+
+`--changes` plays the same battle beside a settlement that players break, build and dig up, while everyone's stats change. The [test plan](https://claude.ai/artifact/FdDxqZAjwYC4DqVbCokQ7o) has the pass rule, and [`client/world-changes`](../../../client/world-changes/README.md) the list of changes, shared with Godot. **It isn't scored yet:** the report only holds numbers.
+
+```
+SoulboundEngine.exe --changes                                                  the whole test, about 20 minutes
+dotnet run --project src/Soulbound.Engine.App -- --changes --scenario=worstcase --shot=1 --at=9      look at one moment
+dotnet run --project src/Soulbound.Engine.App -- --changes --mode=scored --scenario=normal --shot=0  measure one shot
+```
+
+| Round | Shots | Seconds measured |
+|---|---|---|
+| Five times: still, normal and worst case, then everything falling at once | All three cameras, the last one pulled back | 15, the last one 5 |
+| Once: only stats | All three cameras | 15 |
+| Once: built and broken five times | Pulled back | 30.5 |
+| Once: arriving at a changed settlement | Pulled back | 5 |
+
+Agreed with the Godot version, so the numbers compare:
+
+- **Warm-up:** the world's thread plays the whole worst case five times on throwaway worlds, then each camera has one unmeasured shot. Otherwise .NET still compiles code during the first runs.
+- **Every shot** starts the battle at 14 s beside an untouched settlement and settles for 1.5 s. The changes start with the shot.
+- **A change's time** runs from the moment it is due until the frame that shows it is handed to the driver, with its collision ready. Each piece, ground change and character counts as one.
+- **Collision:** each frame asks what a capsule (0.35 m wide each way, 1.8 m high) touches between the followed player's last place and the new one. It is only counted, so nobody walks differently. Godot can only ask in its physics step, 60 times a second.
+- **Memory** is the program's private memory after collecting garbage, at the start and end of the build and break run. That pause is in the run's own frame times, so don't judge those. Only judge memory after the warm-up, because the first frames of a program always take more.
+- **The end of every shot** is checked: what the parts' buffers hold must match the shared library's world. The report prints the fingerprints of the list and the world, and Godot must print the same.
+
+Files are named `engine-changes-…`. The first one, `.csv`, has the columns both programs share.
+
 ## The same battle as Godot
 
 The tests compile the Godot test's own scripts and compare: every position, turn, action and spell for 50 seconds, every pose, every vertex, every pixel of the surface patterns, and the way a run's numbers are worked out. If someone changes the battle there, the tests fail until this part follows.

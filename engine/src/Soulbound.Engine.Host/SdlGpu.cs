@@ -9,7 +9,8 @@ public sealed unsafe class SdlGpu : IGpu, IDisposable
 {
     private sealed record SamplerSet(GpuSampler Surface, GpuSampler Smooth, GpuSampler Point, GpuSampler Shadow) : ISamplers;
 
-    private readonly HashSet<nint> _buffers = [], _textures = [];
+    /// <summary>What is on the card now, and the bytes each takes.</summary>
+    private readonly Dictionary<nint, long> _buffers = [], _textures = [];
     private readonly List<nint> _pipelines = [], _computePipelines = [], _samplers = [];
     private readonly SDL_GPUShader* _depthOnly;
 
@@ -22,6 +23,8 @@ public sealed unsafe class SdlGpu : IGpu, IDisposable
     public SDL_GPUSampleCount SceneSamples { get; }
     /// <summary>The processor pretends to be a graphics card, as on a cloud machine.</summary>
     public bool Software { get; }
+    /// <summary>What every buffer and texture on the card takes together.</summary>
+    public long Bytes { get; private set; }
 
     public SdlGpu(bool debug)
     {
@@ -78,7 +81,8 @@ public sealed unsafe class SdlGpu : IGpu, IDisposable
         var info = new SDL_GPUBufferCreateInfo { usage = usage, size = (uint)size };
         var made = Sdl.Check(SDL_CreateGPUBuffer(Device, &info), $"Making buffer {name}");
         SDL_SetGPUBufferName(Device, made, name);
-        _buffers.Add((nint)made);
+        _buffers.Add((nint)made, size);
+        Bytes += size;
         return new GpuBuffer(name, use, size, (nint)made);
     }
 
@@ -92,12 +96,27 @@ public sealed unsafe class SdlGpu : IGpu, IDisposable
         };
         var made = Sdl.Check(SDL_CreateGPUTexture(Device, &info), $"Making texture {d.Name}");
         SDL_SetGPUTextureName(Device, made, d.Name);
-        _textures.Add((nint)made);
+        long bytes = 0;
+        for (int mip = 0; mip < d.Mips; mip++)
+            bytes += (long)SDL_CalculateGPUTextureFormatSize(d.Format, (uint)Math.Max(1, d.Width >> mip), (uint)Math.Max(1, d.Height >> mip), (uint)d.Layers) << (int)d.Samples;
+        _textures.Add((nint)made, bytes);
+        Bytes += bytes;
         return new GpuTexture(d, (nint)made);
     }
 
-    public void Release(GpuBuffer buffer) { if (_buffers.Remove(buffer.Handle)) SDL_ReleaseGPUBuffer(Device, (SDL_GPUBuffer*)buffer.Handle); }
-    public void Release(GpuTexture texture) { if (_textures.Remove(texture.Handle)) SDL_ReleaseGPUTexture(Device, (SDL_GPUTexture*)texture.Handle); }
+    public void Release(GpuBuffer buffer)
+    {
+        if (!_buffers.Remove(buffer.Handle, out long bytes)) return;
+        Bytes -= bytes;
+        SDL_ReleaseGPUBuffer(Device, (SDL_GPUBuffer*)buffer.Handle);
+    }
+
+    public void Release(GpuTexture texture)
+    {
+        if (!_textures.Remove(texture.Handle, out long bytes)) return;
+        Bytes -= bytes;
+        SDL_ReleaseGPUTexture(Device, (SDL_GPUTexture*)texture.Handle);
+    }
 
     private SDL_GPUShader* MakeShader(ShaderCode shader, SDL_GPUShaderStage stage)
     {
@@ -215,8 +234,8 @@ public sealed unsafe class SdlGpu : IGpu, IDisposable
     public void Dispose()
     {
         SDL_WaitForGPUIdle(Device);
-        foreach (nint b in _buffers) SDL_ReleaseGPUBuffer(Device, (SDL_GPUBuffer*)b);
-        foreach (nint t in _textures) SDL_ReleaseGPUTexture(Device, (SDL_GPUTexture*)t);
+        foreach (nint b in _buffers.Keys) SDL_ReleaseGPUBuffer(Device, (SDL_GPUBuffer*)b);
+        foreach (nint t in _textures.Keys) SDL_ReleaseGPUTexture(Device, (SDL_GPUTexture*)t);
         foreach (nint p in _pipelines) SDL_ReleaseGPUGraphicsPipeline(Device, (SDL_GPUGraphicsPipeline*)p);
         foreach (nint p in _computePipelines) SDL_ReleaseGPUComputePipeline(Device, (SDL_GPUComputePipeline*)p);
         foreach (nint s in _samplers) SDL_ReleaseGPUSampler(Device, (SDL_GPUSampler*)s);

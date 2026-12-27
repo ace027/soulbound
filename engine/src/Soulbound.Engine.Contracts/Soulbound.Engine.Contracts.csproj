@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="ppy.SDL3-CS" Version="$(SdlVersion)" />
+    <!-- What can change in the changing-world test. Shared with Godot, and free of any engine. -->
+    <ProjectReference Include="../../../client/world-changes/Soulbound.WorldChanges.csproj" />
   </ItemGroup>
 </Project>

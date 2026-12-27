@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Soulbound.WorldChanges;
 
 namespace Soulbound.Engine.Contracts;
 
@@ -26,6 +27,10 @@ public sealed class FrameView
     public bool Restarted { get; init; }
     /// <summary>Text for the top left corner. May have several lines.</summary>
     public string Hud { get; init; } = "";
+    /// <summary>The settlement and ground that players change, or null for the plain battlefield.</summary>
+    public WorldView? World { get; init; }
+    /// <summary>After this frame is drawn, every part that shows the world fills this in. Slow, so never use it in a measured frame.</summary>
+    public ShownWorld? Check { get; init; }
     /// <summary>Saves this frame's picture here as a PNG. Slow, so never use it in a measured frame.</summary>
     public string? SavePictureTo { get; init; }
 }
@@ -70,7 +75,11 @@ public struct CharacterState
 
     /// <summary>Seconds added to looping clips, so a crowd is not in step.</summary>
     public float Phase;
-    private readonly float _pad0, _pad1, _pad2;
+    /// <summary>Added to the body's size from the feet up. 0 is the normal size.</summary>
+    public float Growth;
+    /// <summary>Added to the size of the aura. 0 is the normal size.</summary>
+    public float AuraGrowth;
+    private readonly float _pad0;
 }
 
 public enum Clip : uint { Idle, Run, Attack, Cast, Fall }

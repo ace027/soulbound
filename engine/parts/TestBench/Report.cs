@@ -153,7 +153,7 @@ internal static class Report
         return o.ToString();
     }
 
-    private static string Parts(IEnumerable<Sample> shot, Func<Sample, Dictionary<string, List<double>>> pick)
+    public static string Parts(IEnumerable<Sample> shot, Func<Sample, Dictionary<string, List<double>>> pick)
     {
         var names = shot.SelectMany(s => pick(s).Keys).Distinct();
         return string.Join(", ", names.Select(n => $"{n} {F(Stats.Median(shot.Where(s => pick(s).ContainsKey(n)).Select(s => Stats.Median(pick(s)[n]))), 2)}"));

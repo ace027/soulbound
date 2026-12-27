@@ -29,9 +29,9 @@ One folder for each part: `Renderer`, `Characters`, `Effects`, `TestBench`. A pa
 
 | Part | Slot | Draws | Reads from the frame |
 |---|---|---|---|
-| Renderer | `Renderer` (`IRenderer`) | Ground, grass, trees, rocks, sky, sun, shadows, spell lights, tone curve | Camera, `SpellEvent.LightEnergy` |
-| Characters | `Characters` (`IRenderFeature`) | Players, soldiers, stand-ins, banner poles and cloth | `Characters`, `Squads`, the `BodyAsset`s |
-| Effects and text | `Effects` (`IRenderFeature`) | Bolts, trails, bursts, ground warnings, auras, nameplates, HUD text | `Spells`, character positions, `CharacterInfo`, `SquadInfo`, `Hud` |
+| Renderer | `Renderer` (`IRenderer`) | Ground, grass, trees, rocks, buildings, sky, sun, shadows, spell lights, tone curve | Camera, `SpellEvent.LightEnergy`, `World` |
+| Characters | `Characters` (`IRenderFeature`) | Players, soldiers, stand-ins, evolved parts, banner poles and cloth | `Characters`, `Squads`, the `BodyAsset`s, `World` stats |
+| Effects and text | `Effects` (`IRenderFeature`) | Bolts, trails, bursts, ground warnings, auras, dust, nameplates, HUD text | `World` dust and stats, `Spells`, character positions, `CharacterInfo`, `SquadInfo`, `Hud` |
 | Test bench | `FrameSource` (`IFrameSource`) | Nothing. Makes the battle, bodies, clips, cameras and report | `FrameStats` |
 
 Characters reports `Counter.FullBodies` and `Counter.StandIns`. Effects reports `Counter.Spells`.
@@ -41,6 +41,7 @@ Characters reports `Counter.FullBodies` and `Counter.StandIns`. Effects reports 
 - Bindings stay after a draw, also across parts. Bind everything you use after each `SetPipeline`.
 - Fragment texture 0 is the shadow map, so yours start at 1. Your constants are slots 2 and 3 when drawing, and 1 to 3 in compute.
 - In a shader, buffers are numbered after textures. In `BindBuffers` they are counted from 0.
+- Never write the same bytes twice in one frame. The order of the two copies isn't certain.
 - `WriteMode.Replace` forgets the whole buffer. To write one buffer in pieces, use `Keep`.
 - Dispatches in one compute pass may overlap. Open a new pass to read what the last one wrote.
 - `FrameView.Restarted` means the clock may have gone back. Drop everything you remember.

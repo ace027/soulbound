@@ -5,7 +5,7 @@ struct CharacterState
 {
     float3 Position; float Yaw;
     uint Action; float ActionStart; float ActionEnd; float Run;
-    float Phase; float Pad0, Pad1, Pad2;
+    float Phase; float Growth; float AuraGrowth; float Pad0;
 };
 
 static const uint ClipIdle = 0, ClipRun = 1, ClipAttack = 2, ClipCast = 3, ClipFall = 4;

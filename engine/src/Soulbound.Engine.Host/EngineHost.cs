@@ -159,7 +159,14 @@ public sealed unsafe class EngineHost : IDisposable
         clock.Restart();
         slot.Submit(commands);
         stats.SubmitMs = clock.Elapsed.TotalMilliseconds;
+        stats.GpuBytes = _gpu.Bytes;
         if (saver != null) { slot.Wait(); saver.Save(picture!); }
+        if (frame.Check != null)
+        {
+            slot.Wait();
+            var read = new Readback(_gpu);
+            foreach (var part in _features.Select(f => (object)f.Feature).Prepend(_renderer).OfType<IShowsWorld>()) part.Show(frame.Check, read);
+        }
         return true;
     }
 

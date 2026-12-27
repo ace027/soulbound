@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Soulbound.Engine.World.Tests" />
+    <PackageReference Include="JoltPhysicsSharp" Version="2.30.0" />
+    <ProjectReference Include="../Soulbound.Engine.Contracts/Soulbound.Engine.Contracts.csproj" />
+  </ItemGroup>
+</Project>

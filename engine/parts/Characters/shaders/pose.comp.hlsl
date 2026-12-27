@@ -99,7 +99,10 @@ void main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
         // Three rows that take a resting vertex to its place in the world.
         float4 q = Rotation[bone];
         float3 x = Rotate(q, float3(1, 0, 0)), y = Rotate(q, float3(0, 1, 0)), z = Rotate(q, float3(0, 0, 1));
-        float3 t = Position[bone] - Rotate(q, Bones[rig.FirstBone + bone].Joint);
+        // Everything grows from the feet.
+        float size = 1 + c.Growth;
+        float3 t = c.Position + (Position[bone] - Rotate(q, Bones[rig.FirstBone + bone].Joint) - c.Position) * size;
+        x *= size; y *= size; z *= size;
         uint at = (who.FirstBone + bone) * 3;
         Placed[at] = float4(x.x, y.x, z.x, t.x);
         Placed[at + 1] = float4(x.y, y.y, z.y, t.y);

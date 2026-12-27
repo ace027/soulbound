@@ -3,15 +3,13 @@ using Soulbound.Engine.Contracts;
 namespace Soulbound.Engine.TestBench;
 
 /// <summary>Every frame of one camera shot in one run.</summary>
-internal sealed class Sample(string mode, string shot, int run)
+/// <param name="room">Frames to make room for, so lists don't grow while the clock runs. Eight seconds at 500 frames a second unless given.</param>
+internal sealed class Sample(string mode, string shot, int run, int room = 4096)
 {
-    // Room for eight seconds at 500 frames a second, so lists don't grow while the clock runs.
-    private const int Room = 4096;
-
     public string Mode { get; } = mode;
     public string Shot { get; } = shot;
     public int Run { get; } = run;
-    public readonly List<double> FrameMs = new(Room), ScriptMs = new(Room), LogicMs = new(Room), DrawCpuMs = new(Room), SubmitMs = new(Room), WaitMs = new(Room), GpuMs = new(Room);
+    public readonly List<double> FrameMs = new(room), ScriptMs = new(room), LogicMs = new(room), DrawCpuMs = new(room), SubmitMs = new(room), WaitMs = new(room), GpuMs = new(room);
     /// <summary>Processor time of each part, and graphics card time of each pass, for every frame that had them.</summary>
     public readonly Dictionary<string, List<double>> CpuParts = [], GpuPasses = [];
     private double _drawCalls, _triangles, _fullBodies, _standIns, _spells;
@@ -47,9 +45,9 @@ internal sealed class Sample(string mode, string shot, int run)
         LostFocus |= s.LostFocus;
     }
 
-    private static void AddTo(Dictionary<string, List<double>> times, string name, double ms)
+    private void AddTo(Dictionary<string, List<double>> times, string name, double ms)
     {
-        if (!times.TryGetValue(name, out var list)) times[name] = list = new List<double>(Room);
+        if (!times.TryGetValue(name, out var list)) times[name] = list = new List<double>(room);
         list.Add(ms);
     }
 }

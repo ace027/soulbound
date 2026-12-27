@@ -88,7 +88,7 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 
 ## Changing-world test
 
-`client/world-changes` is the shared library for the second engine test, where players change the settlement, the ground and their own stats. The Godot test and the custom engine both use it. See [its README](client/world-changes/README.md). Godot's side is described in [client/stress-test](client/stress-test/README.md#the-changing-world-test).
+`client/world-changes` is the shared library for the second engine test, where players change the settlement, the ground and their own stats. The Godot test and the [custom engine](engine/README.md) both use it. See [its README](client/world-changes/README.md). Godot's side is described in [client/stress-test](client/stress-test/README.md#the-changing-world-test).
 
 ## Known limits (read the report with these in mind)
 

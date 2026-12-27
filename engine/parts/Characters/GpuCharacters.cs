@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using SDL;
 using Soulbound.Engine.Contracts;
+using Soulbound.WorldChanges;
 
 namespace Soulbound.Engine.Characters;
 
@@ -11,7 +12,7 @@ namespace Soulbound.Engine.Characters;
 /// The graphics card blends the clips, places the bones, and chooses who is drawn in each view and how finely.
 /// </summary>
 [EnginePart(PartSlot.Characters)]
-public sealed class GpuCharacters : IRenderFeature
+public sealed class GpuCharacters : IRenderFeature, IShowsWorld
 {
     private const int Views = 1 + StepFormats.Cascades, Kinds = 2, BodyCount = 3;
     /// <summary>
@@ -69,6 +70,13 @@ public sealed class GpuCharacters : IRenderFeature
     private CullConstants _cullConstants;
     private int _count, _players, _fullBodies;
 
+    // Only where characters change during a run.
+    private WornParts? _worn;
+    private SceneAssets _scene = null!;
+    private uint[] _firstLook = [];
+    private CharacterStats[] _stats = [];
+    private readonly HashSet<int> _changed = [];
+
     /// <summary>Three rows for each bone, for the tests.</summary>
     internal GpuBuffer PlacedBones => _placed;
 
@@ -95,6 +103,14 @@ public sealed class GpuCharacters : IRenderFeature
             people[i] = new Person { Kind = (uint)c.Kind, FirstBone = bones, FirstLook = (uint)looks.Count };
             bones += (uint)library.Rigs[(int)c.Kind].Bones;
             for (int p = 0; p < parts; p++) looks.Add(new Vector4(c.PartColors[p], c.PartDetails[p]));
+        }
+
+        _scene = scene;
+        _firstLook = [.. people.Select(p => p.FirstLook)];
+        if (scene.MostPieces > 0)
+        {
+            _stats = new CharacterStats[_count];
+            _worn = new WornParts(load, people.Select(p => p.FirstBone));
         }
 
         _vertices = Filled("body vertices", BufferUse.Vertex, CollectionsMarshal.AsSpan(library.Vertices));
@@ -154,6 +170,7 @@ public sealed class GpuCharacters : IRenderFeature
 
     public void Update(IUpdateContext u)
     {
+        if (u.Frame.World is { } world) Change(u, world);
         if (!u.Frame.Settings.People) return;
         var people = u.Frame.Characters.Span;
         _fullBodies = _chooser.Choose(people, u.Frame.Camera.Position, u.Frame.Settings, u.Frame.Restarted, _chosen);
@@ -161,8 +178,63 @@ public sealed class GpuCharacters : IRenderFeature
         u.Uploads.Write<Body>(_bodies, _chosen);
         u.Uploads.Write<SDL_GPUIndexedIndirectDrawCommand>(_commands, _empty);
         _banners.Update(u);
+        _worn?.Update(u);
         u.Count(Counter.FullBodies, _fullBodies);
         u.Count(Counter.StandIns, _count - _fullBodies);
+    }
+
+    /// <summary>Which part takes the color of an evolution: a player's cloth, or a soldier's gear, which is also a stand-in's color.</summary>
+    private static int ColoredPart(CharacterKind kind) => kind == CharacterKind.Player ? 3 : 1;
+
+    private Vector4 ColorOf(int who, in CharacterStats stats)
+    {
+        var info = _scene.Characters[who];
+        int part = ColoredPart(info.Kind);
+        return new Vector4(stats.Color is { } c ? Colors.Linear(c) : info.PartColors[part], info.PartDetails[part]);
+    }
+
+    /// <summary>New colors and parts. Size and place come with <see cref="CharacterState"/>.</summary>
+    private void Change(IUpdateContext u, WorldView world)
+    {
+        _changed.Clear();
+        if (world.Started)
+            for (int i = 0; i < _count; i++)
+            {
+                var start = CharacterStats.Start(i, _players);
+                if (LooksDifferent(_stats[i], start)) _changed.Add(i);
+                _stats[i] = start;
+            }
+        foreach (var news in world.News)
+            foreach (var s in news.Stats)
+            {
+                // Most changes are to HP and Will, which nothing here shows.
+                if (LooksDifferent(_stats[s.Character], s.Now)) _changed.Add(s.Character);
+                _stats[s.Character] = s.Now;
+            }
+        foreach (int who in _changed)
+        {
+            u.Uploads.Write<Vector4>(_looks, [ColorOf(who, _stats[who])], (int)_firstLook[who] + ColoredPart(_scene.Characters[who].Kind), WriteMode.Keep);
+            _worn!.Dress(u, who, _stats[who]);
+        }
+    }
+
+    private static bool LooksDifferent(in CharacterStats a, in CharacterStats b) =>
+        a.Color != b.Color || a.Head != b.Head || a.Shoulders != b.Shoulders || a.Back != b.Back;
+
+    /// <summary>Reports a character's stats only if the card holds the color and parts that belong to them.</summary>
+    public void Show(ShownWorld shown, IReadback read)
+    {
+        if (_worn == null) return;
+        var looks = read.Read<Vector4>(_looks, _looks.Size / Unsafe.SizeOf<Vector4>());
+        var worn = _worn.ReadAll(read);
+        for (int i = 0; i < _count; i++)
+        {
+            var s = _stats[i];
+            // One entry for each model, and shoulders are two.
+            var want = new Enum[] { s.Head, s.Shoulders, s.Back }.SelectMany(p => PartModels.Of(p, 0).Select(_ => (p, Colors.Linear(s.Color ?? Vector3.One))));
+            bool right = looks[_firstLook[i] + ColoredPart(_scene.Characters[i].Kind)] == ColorOf(i, s) && _worn.Read(worn, i).ToHashSet().SetEquals(want);
+            if (right) shown.Character(i, s);
+        }
     }
 
     public void Compute(IComputeContext c)
@@ -193,6 +265,7 @@ public sealed class GpuCharacters : IRenderFeature
             pass.SetConstants(1, _cullConstants);
             pass.Dispatch((_count + 63) / 64);
         }
+        _worn?.Compute(c, planes, _states, _bodies);
     }
 
     public void Draw(IDrawContext d)
@@ -220,6 +293,7 @@ public sealed class GpuCharacters : IRenderFeature
             d.SetConstants(Stage.Vertex, 2, new ListConstants { First = (uint)(draw * _count) });
             d.DrawIndexedIndirect(_commands, draw * Unsafe.SizeOf<SDL_GPUIndexedIndirectDrawCommand>());
         }
+        _worn?.Draw(d, _placed);
         _banners.Draw(d);
     }
 

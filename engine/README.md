@@ -15,7 +15,7 @@ dotnet test
 dotnet publish src/Soulbound.Engine.App -c Release -r win-x64 --self-contained -o out/windows
 ```
 
-The Windows build can be made on Linux. `--help` lists the options, and Esc quits. Without options it runs the whole speed test against Godot, about eight minutes: see [the test bench](parts/TestBench/README.md). Add `--shot=0` to just look around.
+The Windows build can be made on Linux. `--help` lists the options, and Esc quits. Without options it runs the whole speed test against Godot, about eight minutes: see [the test bench](parts/TestBench/README.md). Add `--shot=0` to just look around. `--changes` runs [the changing-world test](parts/TestBench/README.md#the-changing-world-test) instead.
 
 In the cloud, run `source engine/tools/cloud-env.sh` first, then draw without a window:
 
@@ -32,6 +32,7 @@ A software driver draws there, so check pictures but never quote speeds. Add `--
 | `src/Soulbound.Engine.Contracts` | Everything parts share. **Parts depend on this and nothing else** |
 | `src/Soulbound.Engine.Host` | Window, graphics device, frame loop, statistics |
 | `src/Soulbound.Engine.StandIns` | A plain version of every part, and working examples of the contract |
+| `src/Soulbound.Engine.World` | The world that players change, with collision, on its own thread. See [its README](src/Soulbound.Engine.World/README.md) |
 | `src/Soulbound.Engine.App` | The program |
 | `parts/` | The real parts. Any project here joins the program by itself, see [parts/README.md](parts/README.md) |
 | `tools/` | The shader compiler step and the cloud setup |
@@ -46,6 +47,8 @@ A software driver draws there, so check pictures but never quote speeds. Add `--
 6. The host copies the picture to the window. A few frames later `IFrameSource.OnStats` gets the frame's cost.
 
 The picture is always `--size` (1920 x 1080 unless given), whatever the window's size is.
+
+In the changing-world test, `FrameView.World` brings what is new in the settlement, ground and characters, already worked out on another thread. After the last frame of a shot the host asks every part that is an `IShowsWorld` what its buffers hold, and compares it with the shared library's world.
 
 ## Rules everyone shares
 
