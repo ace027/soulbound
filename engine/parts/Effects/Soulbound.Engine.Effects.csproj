@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Soulbound.Engine.Contracts/Soulbound.Engine.Contracts.csproj" />
+    <PackageReference Include="StbTrueTypeSharp" Version="1.26.13" />
+    <EmbeddedResource Include="font/OpenSans-SemiBold.ttf" LogicalName="OpenSans-SemiBold.ttf" />
+    <InternalsVisibleTo Include="Soulbound.Engine.Effects.Tests" />
+  </ItemGroup>
+</Project>

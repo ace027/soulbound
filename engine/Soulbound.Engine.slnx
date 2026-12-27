@@ -7,4 +7,6 @@
   <Project Path="tools/Soulbound.Engine.ShaderBuild/Soulbound.Engine.ShaderBuild.csproj" />
   <Project Path="tests/Soulbound.Engine.Tests/Soulbound.Engine.Tests.csproj" />
   <Project Path="tests/Soulbound.Engine.TestBench.Tests/Soulbound.Engine.TestBench.Tests.csproj" />
+  <Project Path="parts/Effects/Soulbound.Engine.Effects.csproj" />
+  <Project Path="tests/Soulbound.Engine.Effects.Tests/Soulbound.Engine.Effects.Tests.csproj" />
 </Solution>
