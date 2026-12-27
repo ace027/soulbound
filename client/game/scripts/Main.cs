@@ -8,8 +8,8 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// The vertical slice so far: one Human, a patch of the Sunfields, Dire Boars, Parry to earn, and death and rebirth.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life.
+/// The vertical slice so far: one Human, part of the Sunfields, Dire Boars, Parry to earn, and death and rebirth.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -31,8 +31,8 @@ public partial class Main : Node3D
     private string? _deathShots;
     private float _idle;
     private Bot? _bot;
-    private string? _shots;
-    private bool _tryControls, _held;
+    private string? _shots, _tour;
+    private bool _tryControls, _held, _inTown;
     private double _playFor, _played;
     private readonly List<double> _frames = [];
     private int _fights, _won, _falls;
@@ -40,6 +40,7 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        double? hour = null;
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--play=")) { _playFor = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture); _bot = new Bot(7, OS.GetCmdlineUserArgs().Contains("--careless")); }
@@ -47,27 +48,31 @@ public partial class Main : Node3D
             if (arg.StartsWith("--death-shots=")) { _deathShots = arg[14..]; _bot = new Bot(7, careless: true); }
             if (arg == "--controls") _tryControls = true;
             if (arg.StartsWith("--shots=")) _shots = arg[8..];
+            if (arg.StartsWith("--tour=")) _tour = arg[7..];
+            if (arg == "--walk") _tour = "";
+            if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
         }
         _content = ContentSet.Load(DataFolder());
-        _chance = new Random(_bot is null && _shots is null ? System.Environment.TickCount : 7);
-        AddChild(_world = new World()); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
+        _chance = new Random(_bot is null && _shots is null && _tour is null ? System.Environment.TickCount : 7);
+        AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
         _portrait = Portrait();
         BeginLife(LifeEngine.Create(_content, _content.Races["human"], 0));
         if (_tryControls) { _held = true; TryControls(); }
-        else if (_bot is null && _shots is null) Hold(true);
+        else if (_bot is null && _shots is null && _tour is null) Hold(true);
         else DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
+        if (_tour is "") Tour.Walk(this, _world, _player, _boars); else if (_tour is not null) Tour.Take(this, _world, _camera, _hud, _tour);
     }
 
-    /// <summary>Put a new life into the world at the shrine. Whatever was left of the last one is gone: this is another turning.</summary>
+    /// <summary>Put a new life into the world at the wayshrine. The creatures are new, but the world itself goes on: its day and weather never start over.</summary>
     private void BeginLife(LifeState life)
     {
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _boars) old.QueueFree();
         _boars.Clear(); _player?.QueueFree(); _hud?.QueueFree();
         _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _chance);
-        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects); _player.Place(new Vector3(1, 0, 8.6f), 0.1f); _player.Boars = _boars; _player.Struck += OnStruck;
+        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects); _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Boars = _boars; _player.Struck += OnStruck; _inTown = false;
         for (var i = 0; i < Herd.Length; i++)
         {
             var home = Herd[i]; if (_soul.Lives > 0) home += new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
@@ -85,9 +90,12 @@ public partial class Main : Node3D
         return File.Exists(Path.Combine(beside, "config.json")) ? beside : ProjectSettings.GlobalizePath("res://../../data");
     }
 
+    /// <summary>Clear up before the game closes. Otherwise the clean-up thread can still be freeing old meshes while Godot shuts C# down, which now and then crashes the closing game.</summary>
+    public override void _ExitTree() { GC.Collect(); GC.WaitForPendingFinalizers(); }
+
     public override void _Process(double delta)
     {
-        if (_shots is null && _deathShots is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _bot.Think(_player, _boars, _fight), delta);
+        if (_shots is null && _deathShots is null && _tour is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _bot.Think(_player, _boars, _fight), delta);
         if (_bot is null || _shots is not null || _deathShots is not null) return;
         _played += delta; if (_played > 3) _frames.Add(delta);
         if (_played >= _playFor) { Report(); GetTree().Quit(); }
@@ -101,6 +109,7 @@ public partial class Main : Node3D
         foreach (var b in _boars) b.Step(dt);
         if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
         if (_fallen is not null) StepFall(dt);
+        var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
         _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
         if (_bot is not null && _fallen is null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
@@ -183,8 +192,8 @@ public partial class Main : Node3D
     {
         CloseFallen(); _idle = 0;
         GetViewport().Disable3D = true;   // the Drift covers everything
-        AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy), _chance);
-        _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; BeginLife(life); GD.Print($"Life {_soul.Lives + 1}: {life.Race.Id}, carrying [{string.Join(", ", life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left"); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); };
+        AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy), _chance, () => _world.Sky.Part);
+        _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; BeginLife(life); GD.Print($"Life {_soul.Lives + 1}: {life.Race.Id}, carrying [{string.Join(", ", life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left, {_world.Sky.Part} at {_world.Sky.Hour:0.0} h"); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); };
         if (_bot is null) Hold(false);
     }
 
@@ -220,7 +229,7 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_bot is not null || _shots is not null || _drift is not null) return;
+        if (_bot is not null || _shots is not null || _tour is not null || _drift is not null) return;
         if (_fallen is { } fallen)
         {
             if (fallen.Watching && e is InputEventMouseMotion look) _camera.Turn(look.Relative * 0.0026f);

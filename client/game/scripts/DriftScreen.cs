@@ -16,6 +16,8 @@ public partial class DriftScreen : CanvasLayer
     private ContentSet _content = null!;
     private SoulInTheDrift _soul = null!;
     private Random _chance = null!;
+    private Func<DayPart> _outside = null!;
+    private Label? _when;
     private ShaderMaterial _sky = null!;
     private ColorRect _back = null!, _veil = null!;
     private Control _board = null!, _born = null!;
@@ -35,9 +37,9 @@ public partial class DriftScreen : CanvasLayer
     internal int Chosen => _soul.Offers.Count(o => o.Chosen);
     internal Button FirstCard => _cards[0];
 
-    public void Setup(ContentSet content, SoulInTheDrift soul, Random chance)
+    public void Setup(ContentSet content, SoulInTheDrift soul, Random chance, Func<DayPart> outside)
     {
-        _content = content; _soul = soul; _chance = chance; Layer = 5;
+        _content = content; _soul = soul; _chance = chance; _outside = outside; Layer = 5;
         _back = Ui.Fill(this, new ColorRect { Material = _sky = Look.Of("drift") });
         BuildBoard(); BuildBirth();
         _veil = Ui.Fill(this, new ColorRect { Color = new Color("05070d"), MouseFilter = Control.MouseFilterEnum.Ignore });
@@ -117,6 +119,7 @@ public partial class DriftScreen : CanvasLayer
         _name.PivotOffset = _name.Size / 2; _name.Scale = Vector2.One * (landed ? 1 + 0.22f * Mathf.Exp(-(_draw - DrawSeconds) * 6) : 0.86f);
         _drawing.Text = Say(landed ? "you_are" : "drawing");
         _bornText.Modulate = new Color(1, 1, 1, Mathf.Clamp((_draw - DrawSeconds - 0.3f) * 1.8f, 0, 1)); _bornText.ProcessMode = landed ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+        if (landed) TellTheHour();
         if (landed && before < DrawSeconds) _wake.GrabFocus();
     }
 
@@ -200,15 +203,18 @@ public partial class DriftScreen : CanvasLayer
 
     private void FillBirth(LifeState next)
     {
-        void Line(string text, Color color, int size = 15) { var l = Ui.Centered(Hud.Body, size, color); l.Text = text; l.CustomMinimumSize = new Vector2(620, 0); _bornText.AddChild(l); }
+        Label Line(string text, Color color, int size = 15) { var l = Ui.Centered(Hud.Body, size, color); l.Text = text; l.CustomMinimumSize = new Vector2(620, 0); _bornText.AddChild(l); return l; }
         var race = _content.Name("race", next.Race.Id);
         Line(Say("limit", _content.Text("race", next.Race.Id, "hardLimit")), new Color("c3cadb"));
         var carried = next.Skills.Keys.Select(s => _content.Name("skill", s)).Concat(next.Current.Keys.Select(t => Say("affinity", Tag(t)))).ToList();
         Line(carried.Count == 0 ? Say("carried_none") : Say("carried", string.Join(", ", carried)), Hud.Gold);
-        Line(Say("turning", _content.Name("region", _soul.Life.CurrentRegion)), Hud.Dim);
+        _when = Line("", Hud.Dim); TellTheHour();
         if (!ResourceLoader.Exists($"res://models/{next.Race.Id}.glb")) Line(Say("stand_in", race), new Color("b9a4ff"), 13);
         _bornText.AddChild(Gap(6)); _wake = Ui.Button(Say("wake"), true, Wake); _wake.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(_wake);
     }
+
+    /// <summary>The world went on while the soul was away, so this says when it will really wake.</summary>
+    private void TellTheHour() { if (_when is not null) _when.Text = Say("turning", Ui.Word(_content, $"day.{_outside().ToString().ToLowerInvariant()}"), _content.Name("region", _soul.Life.CurrentRegion)); }
 
     // ---- one imprint -------------------------------------------------------------------
 

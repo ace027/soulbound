@@ -1,270 +1,300 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
 /// <summary>
-/// A small patch of the Sunfields: rolling meadow inside a ring of hills, with the shrine in the middle.
-/// The ground is one grid of heights. The mesh is built from it and everything that walks reads it, so feet always meet the ground.
+/// The playable part of the Sunfields: the old wayshrine on its hill, farmland, a river, and the town of the Temple of the Dawn. <see cref="Land"/> says where everything is; this builds what is seen and what is solid.
 /// </summary>
 public partial class World : Node3D
 {
-    public const float PlayRadius = 84;
-    private const float Cell = 2, Half = 260;
-    private const int Side = (int)(Half * 2 / Cell) + 1;
-    private readonly float[] _heights = new float[Side * Side];
     private readonly List<(Vector2 At, float Radius)> _solid = [];
-    private readonly FastNoiseLite _hills = new() { Seed = 11, Frequency = 0.011f, FractalOctaves = 3 };
+    private readonly List<Node3D> _souls = [];
     private readonly RandomNumberGenerator _rng = new() { Seed = 20261227 };
-    private NoiseTexture2D _noise = null!;
-    private Node3D _soul = null!;
-    private double _time;
+    private Flora _flora = null!;
+    private Town _town = null!;
+    private Heavens _heavens = null!;
+    private WorldClock _clock = null!;
+    private ImageTexture _heightMap = null!, _maskMap = null!;
 
-    private static readonly Vector2[] Trail = [new(0, 3), new(1, 10), new(-5, 19), new(-3, 31), new(8, 41), new(7, 56), new(-6, 70), new(-4, 96), new(4, 130)];
-
-    public DirectionalLight3D Sun { get; private set; } = null!;
+    /// <summary>How time and weather pass. Set before the world enters the scene.</summary>
+    public LiveWorldAssumed Days { get; set; } = new() { StartHour = 9, WeatherSeconds = 1e9, WeatherWeights = new() { ["clear"] = 1 } };
+    public ulong Seed { get; set; } = 1;
+    /// <summary>The world's age in seconds.</summary>
+    public double Age { get; set; }
+    /// <summary>The time of day and weather right now.</summary>
+    public SkyNow Sky => Hold ?? _clock.At(Age);
+    /// <summary>Holds the sky still, for pictures.</summary>
+    public SkyNow? Hold { get; set; }
+    public Land Land { get; } = new();
+    /// <summary>The shrines, the old wayshrine first. A new life begins beside it.</summary>
+    public List<Vector3> Shrines { get; } = [];
 
     public override void _Ready()
     {
-        _noise = new NoiseTexture2D { Width = 512, Height = 512, Seamless = true, GenerateMipmaps = true, Normalize = true, Noise = new FastNoiseLite { Seed = 4, Frequency = 0.012f, FractalOctaves = 4 } };
-        Shape();
-        AddChild(new MeshInstance3D { Name = "Ground", Mesh = GroundMesh(), MaterialOverride = Look.Of("ground", ("noise_map", _noise)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        Light();
-        PlaceShrine();
-        PlantTrees();
-        PlantGrass();
-        PlantSunblooms();
+        _clock = new WorldClock(Days, Seed);
+        MakeMaps();
+        AddChild(_heavens = new Heavens()); _heavens.Setup(Scenery.Paint, OnLand);
+        BuildGround(); BuildRiver();
+        PlaceShrine(Vector2.Zero);
+        AddChild(_town = new Town()); _town.Setup(this);
+        PlantTrees(); PlantSunblooms(); PlantRows();
+        AddChild(_flora = new Flora()); _flora.Setup(Land, OnLand);
+        ShowSky(0);
     }
 
     public override void _Process(double delta)
     {
-        _time += delta;
-        _soul.Position = _soul.Position with { Y = 1.72f + MathF.Sin((float)_time * 1.4f) * 0.07f };
-        _soul.Rotation = new Vector3(0, (float)_time * 0.7f, 0);
+        Age += delta; ShowSky((float)delta);
+        for (var i = 0; i < _souls.Count; i++) { var t = (float)Age + i * 2; _souls[i].Position = _souls[i].Position with { Y = 1.72f + MathF.Sin(t * 1.4f) * 0.07f }; _souls[i].Rotation = new Vector3(0, t * 0.7f, 0); }
     }
 
-    // ---- the ground ----------------------------------------------------------
-
-    /// <summary>The height of the ground, on the same triangles the mesh is drawn with.</summary>
-    public float Height(float x, float z)
+    public void ShowSky(float dt)
     {
-        var fx = Math.Clamp((x + Half) / Cell, 0, Side - 1.001f); var fz = Math.Clamp((z + Half) / Cell, 0, Side - 1.001f);
-        int i = (int)fx, j = (int)fz; fx -= i; fz -= j;
-        float a = _heights[j * Side + i], b = _heights[j * Side + i + 1], c = _heights[(j + 1) * Side + i], d = _heights[(j + 1) * Side + i + 1];
-        return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
+        _heavens.Show(Sky, dt); _town.Show(_heavens.Night, dt);
+        if (GetViewport().GetCamera3D() is { } eye) _flora.Around(eye.GlobalPosition);
     }
 
-    /// <summary>The height of what a foot stands on: the ground, or the steps of the shrine.</summary>
-    public float Floor(Vector3 p)
-    {
-        var r = new Vector2(p.X, p.Z).Length(); var h = Height(p.X, p.Z);
-        return h + (r < 1.3f ? 0.42f : r < 1.72f ? 0.34f : r < 2.32f ? 0.16f : 0);
-    }
+    // ---- asking about a place ---------------------------------------------------
 
+    public float Height(float x, float z) => Land.Height(x, z);
     public Vector3 On(float x, float z) => new(x, Height(x, z), z);
-
     public Vector3 Normal(float x, float z) => new Vector3(Height(x - 1, z) - Height(x + 1, z), 2, Height(x, z - 1) - Height(x, z + 1)).Normalized();
 
-    /// <summary>Keep something round inside the meadow and out of trees and rocks.</summary>
+    /// <summary>The height of what a foot stands on, counting steps, floors and bridges.</summary>
+    public float Floor(Vector3 p)
+    {
+        var from = new Vector3(p.X, Math.Max(p.Y, Height(p.X, p.Z)) + 1.5f, p.Z);
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, from + Vector3.Down * 30, Feet.Ground));
+        return hit.Count == 0 ? Height(p.X, p.Z) : ((Vector3)hit["position"]).Y;
+    }
+
+    /// <summary>Ground wild creatures don't enter: the town, and a circle around each shrine.</summary>
+    public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < 8;
+
+    public static bool InTown(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius - 3;
+
+    /// <summary>Keep the player inside the region.</summary>
+    public static Vector3 Within(Vector3 p)
+    {
+        var off = new Vector2(p.X, p.Z) - Land.Middle; if (off.Length() <= Land.PlayRadius) return p;
+        off = Land.Middle + off.Normalized() * Land.PlayRadius; return new Vector3(off.X, p.Y, off.Y);
+    }
+
+    /// <summary>Keep a creature out of trees, rocks, buildings, the river and safe ground.</summary>
     public Vector3 Clear(Vector3 p, float radius)
     {
         var at = new Vector2(p.X, p.Z);
-        foreach (var (center, r) in _solid)
-        {
-            var away = at - center; var min = r + radius;
-            if (away.LengthSquared() < min * min) at = center + (away.LengthSquared() < 1e-6f ? Vector2.Right : away.Normalized()) * min;
-        }
-        if (at.Length() > PlayRadius) at = at.Normalized() * PlayRadius;
-        return new Vector3(at.X, p.Y, at.Y);
+        void Out(Vector2 center, float min) { var away = at - center; if (away.LengthSquared() < min * min) at = center + (away.LengthSquared() < 1e-6f ? Vector2.Right : away.Normalized()) * min; }
+        foreach (var (center, r) in _solid) Out(center, r + radius);
+        Out(Land.Town, Land.TownRadius + 3 + radius); Out(Vector2.Zero, 8 + radius);
+        return Within(new Vector3(at.X, p.Y, at.Y));
     }
 
-    private float PathWear(float x, float z)
+    public void Block(Vector2 at, float radius) => _solid.Add((at, radius));
+
+    /// <summary>Whether nothing stands, grows in rows or runs through here.</summary>
+    public bool Open(Vector2 at, float gap, bool solids = true)
     {
-        var p = new Vector2(x, z); var best = 99f;
-        for (var i = 0; i + 1 < Trail.Length; i++) best = Math.Min(best, Geometry2D.GetClosestPointToSegment(p, Trail[i], Trail[i + 1]).DistanceTo(p));
-        best = Math.Min(best, Math.Max(0, p.Length() - 2.6f));
-        return 1 - Mathf.SmoothStep(0.5f, 2.0f, best);
-    }
-
-    private void Shape()
-    {
-        for (var j = 0; j < Side; j++)
-            for (var i = 0; i < Side; i++)
-            {
-                float x = i * Cell - Half, z = j * Cell - Half; var r = MathF.Sqrt(x * x + z * z);
-                var roll = _hills.GetNoise2D(x, z) * 5.5f * Mathf.SmoothStep(4, 26, r);
-                var ridge = 0.55f + 0.75f * _hills.GetNoise2D(x * 0.45f + 500, z * 0.45f);
-                var rim = Mathf.SmoothStep(80, 210, r) * 62 * Math.Max(0.12f, ridge);
-                _heights[j * Side + i] = roll + rim - PathWear(x, z) * 0.12f * Mathf.SmoothStep(3, 8, r);
-            }
-    }
-
-    private ArrayMesh GroundMesh()
-    {
-        var v = new Vector3[Side * Side]; var n = new Vector3[v.Length]; var c = new Color[v.Length]; var idx = new int[(Side - 1) * (Side - 1) * 6];
-        for (var j = 0; j < Side; j++)
-            for (var i = 0; i < Side; i++)
-            {
-                float x = i * Cell - Half, z = j * Cell - Half; var k = j * Side + i;
-                v[k] = new Vector3(x, _heights[k], z); n[k] = Normal(x, z); c[k] = new Color(PathWear(x, z), 0, 0);
-            }
-        var t = 0;
-        for (var j = 0; j < Side - 1; j++)
-            for (var i = 0; i < Side - 1; i++)
-            {
-                var a = j * Side + i;
-                idx[t++] = a; idx[t++] = a + 1; idx[t++] = a + Side;
-                idx[t++] = a + 1; idx[t++] = a + Side + 1; idx[t++] = a + Side;
-            }
-        return Meshes.Of(v, n, c, null, idx);
-    }
-
-    // ---- sky and sun ---------------------------------------------------------
-
-    private void Light()
-    {
-        Sun = new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-46, 142, 0), LightColor = new Color("fff1d6"), LightEnergy = 1.02f, ShadowEnabled = true, DirectionalShadowMaxDistance = 85,
-            DirectionalShadowSplit1 = 0.09f, DirectionalShadowSplit2 = 0.24f, DirectionalShadowSplit3 = 0.52f, DirectionalShadowBlendSplits = true, ShadowBias = 0.03f, ShadowNormalBias = 1.2f, ShadowBlur = 0.7f,
-        };
-        AddChild(Sun);
-        AddChild(new WorldEnvironment
-        {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = Look.Of("sky", ("noise_map", _noise)), ProcessMode = Sky.ProcessModeEnum.Quality, RadianceSize = Sky.RadianceSizeEnum.Size32 },
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White, AmbientLightEnergy = 0.4f, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
-                TonemapMode = Godot.Environment.ToneMapper.Linear, FogEnabled = true, FogLightColor = new Color("bfe0f5"), FogDensity = 0.0034f, FogSkyAffect = 0, FogSunScatter = 0.12f,
-                GlowEnabled = true, GlowIntensity = 0.55f, GlowBloom = 0.04f, GlowHdrThreshold = 1.0f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen,
-                AdjustmentEnabled = true, AdjustmentSaturation = 1.10f, AdjustmentContrast = 1.03f,
-            },
-        });
-    }
-
-    // ---- things that stand and grow --------------------------------------------
-
-    private void PlaceShrine()
-    {
-        var shrine = GD.Load<PackedScene>("res://models/shrine.glb").Instantiate<Node3D>();
-        AddChild(shrine); shrine.Position = On(0, 0); Look.Dress(shrine);
-        _soul = (Node3D)shrine.FindChild("soul*", true, false);
-        _solid.Add((Vector2.Zero, 0.42f)); _solid.Add((new Vector2(1.02f, 0), 0.32f)); _solid.Add((new Vector2(-1.02f, 0), 0.32f));
-        shrine.AddChild(new OmniLight3D { Position = new Vector3(0, 1.7f, 0), LightColor = new Color("8fe9ff"), LightEnergy = 0.35f, OmniRange = 4.0f });
-        var motes = new GpuParticles3D
-        {
-            Amount = 26, Lifetime = 5, Preprocess = 5, Position = new Vector3(0, 0.6f, 0), VisibilityAabb = new Aabb(-4, -1, -4, 8, 8, 8), DrawPass1 = Meshes.Diamond(0.035f, Look.Of("toon", ("base_color", new Color("b8f5ff")), ("glow", 2.0f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            ProcessMaterial = new ParticleProcessMaterial { EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Ring, EmissionRingRadius = 2.1f, EmissionRingInnerRadius = 0.4f, EmissionRingHeight = 0.4f, EmissionRingAxis = Vector3.Up, Gravity = new Vector3(0, 0.10f, 0), InitialVelocityMin = 0.05f, InitialVelocityMax = 0.25f, Direction = Vector3.Up, Spread = 40, ScaleMin = 0.4f, ScaleMax = 1.1f, ScaleCurve = Meshes.Swell() },
-        };
-        shrine.AddChild(motes);
-    }
-
-    private bool Free(Vector2 at, float gap)
-    {
-        if (at.Length() < 9 || PathWear(at.X, at.Y) > 0.02f) return false;
-        foreach (var (c, r) in _solid) if (c.DistanceTo(at) < r + gap) return false;
+        if (at.Length() < 9 + gap || Land.RoadGap(at) < 2.2f + gap || Land.InField(at) > -gap || at.DistanceTo(Land.Town) < Land.TownRadius + 3 + gap || Land.NearRiver(at).Gap < Land.RiverWidth + 2.5f + gap) return false;
+        if (solids) foreach (var (c, r) in _solid) if (c.DistanceSquaredTo(at) < (r + gap) * (r + gap)) return false;
         return true;
+    }
+
+    // ---- ground and water ----------------------------------------------------------
+
+    /// <summary>A look that reads the land's maps.</summary>
+    private ShaderMaterial OnLand(string shader, (string, Variant)[] more)
+    {
+        var m = Look.Of(shader, ("noise_map", Scenery.Paint), ("height_map", _heightMap), ("mask_map", _maskMap), ("land_corner", Land.Middle - new Vector2(Land.Half, Land.Half)), ("land_cell", Land.Cell), ("land_size", Land.Half * 2));
+        foreach (var (name, value) in more) m.SetShaderParameter(name, value);
+        return m;
+    }
+
+    private void MakeMaps()
+    {
+        var data = new float[Land.Side * Land.Side * 3]; var h = Land.Heights;
+        for (var j = 0; j < Land.Side; j++)
+            for (var i = 0; i < Land.Side; i++)
+            {
+                var k = j * Land.Side + i; data[k * 3] = h[k];
+                data[k * 3 + 1] = (h[j * Land.Side + Math.Max(i - 1, 0)] - h[j * Land.Side + Math.Min(i + 1, Land.Side - 1)]) / (2 * Land.Cell); data[k * 3 + 2] = (h[Math.Max(j - 1, 0) * Land.Side + i] - h[Math.Min(j + 1, Land.Side - 1) * Land.Side + i]) / (2 * Land.Cell);
+            }
+        var bytes = new byte[data.Length * 4]; Buffer.BlockCopy(data, 0, bytes, 0, bytes.Length);
+        _heightMap = ImageTexture.CreateFromImage(Image.CreateFromData(Land.Side, Land.Side, false, Image.Format.Rgbf, bytes));
+        var mask = Image.CreateFromData(Land.MaskSide, Land.MaskSide, false, Image.Format.Rgba8, Land.Mask); mask.GenerateMipmaps(); _maskMap = ImageTexture.CreateFromImage(mask);
+    }
+
+    /// <summary>The ground in square pieces, each at three levels of detail. A skirt around each piece hides the seams between levels.</summary>
+    private void BuildGround()
+    {
+        const int cells = 64; var look = OnLand("ground", []); var pieces = (Land.Side - 1) / cells; var corner = Land.Middle - new Vector2(Land.Half, Land.Half);
+        for (var pz = 0; pz < pieces; pz++)
+            for (var px = 0; px < pieces; px++)
+            {
+                var at = corner + new Vector2((px + 0.5f) * cells, (pz + 0.5f) * cells) * Land.Cell; var i0 = px * cells; var j0 = pz * cells;
+                foreach (var (step, from, to) in new[] { (1, 0f, 210f), (2, 210f, 430f), (4, 430f, 0f) })
+                    AddChild(new MeshInstance3D { Mesh = Piece(i0, j0, cells, step, at), Position = new Vector3(at.X, 0, at.Y), MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeBegin = from, VisibilityRangeEnd = to });
+            }
+        // Two units to a cell each way: the shape is made at half size and doubled, because the engine wants cells of one.
+        var heights = new float[Land.Heights.Length]; for (var i = 0; i < heights.Length; i++) heights[i] = Land.Heights[i] / Land.Cell;
+        var body = new StaticBody3D { Name = "GroundBody", CollisionLayer = Feet.Ground, CollisionMask = 0, Position = new Vector3(Land.Middle.X, 0, Land.Middle.Y) };
+        body.AddChild(new CollisionShape3D { Shape = new HeightMapShape3D { MapWidth = Land.Side, MapDepth = Land.Side, MapData = heights }, Scale = Vector3.One * Land.Cell });
+        AddChild(body);
+    }
+
+    private ArrayMesh Piece(int i0, int j0, int cells, int step, Vector2 at)
+    {
+        var n = cells / step + 1; var v = new List<Vector3>(n * n + n * 8); var nor = new List<Vector3>(v.Capacity); var idx = new List<int>((n - 1) * (n - 1) * 6 + n * 24); var corner = Land.Middle - new Vector2(Land.Half, Land.Half);
+        for (var j = 0; j < n; j++)
+            for (var i = 0; i < n; i++)
+            {
+                int gi = i0 + i * step, gj = j0 + j * step; float x = corner.X + gi * Land.Cell, z = corner.Y + gj * Land.Cell;
+                v.Add(new Vector3(x - at.X, Land.Heights[gj * Land.Side + gi], z - at.Y)); nor.Add(Normal(x, z));
+            }
+        for (var j = 0; j < n - 1; j++) for (var i = 0; i < n - 1; i++) { var a = j * n + i; idx.AddRange([a, a + 1, a + n, a + 1, a + n + 1, a + n]); }
+        void Skirt(Func<int, int> edge, bool flip)
+        {
+            var k = v.Count; for (var e = 0; e < n; e++) { v.Add(v[edge(e)] - Vector3.Up * step * 1.2f); nor.Add(nor[edge(e)]); }
+            for (var e = 0; e < n - 1; e++) { int a = edge(e), b = edge(e + 1), c = k + e, d = k + e + 1; if (flip) idx.AddRange([a, c, b, b, c, d]); else idx.AddRange([a, b, c, b, d, c]); }
+        }
+        Skirt(e => e, true); Skirt(e => (n - 1) * n + e, false); Skirt(e => e * n, false); Skirt(e => e * n + n - 1, true);
+        return Meshes.Of(v.ToArray(), nor.ToArray(), null, null, idx.ToArray());
+    }
+
+    private void BuildRiver()
+    {
+        const int across = 12; const float reach = Land.RiverWidth + 6; var line = Land.River; var v = new List<Vector3>(); var uv = new List<Vector2>(); var c = new List<Color>(); var idx = new List<int>(); var along = 0f;
+        for (var i = 0; i < line.Count; i++)
+        {
+            var way = (line[Math.Min(i + 1, line.Count - 1)] - line[Math.Max(i - 1, 0)]).Normalized(); var side = new Vector2(-way.Y, way.X); if (i > 0) along += line[i].DistanceTo(line[i - 1]); var level = Land.Level(i);
+            for (var j = 0; j <= across; j++) { var x = (j / (float)across * 2 - 1) * reach; var p = line[i] + side * x; v.Add(new Vector3(p.X, level, p.Y)); uv.Add(new Vector2(x, along)); c.Add(new Color(Mathf.Clamp(level - Height(p.X, p.Y), 0, 1), 0, 0)); }
+            if (i == 0) continue;
+            for (var j = 0; j < across; j++) { var a = i * (across + 1) + j; var b = a - across - 1; idx.AddRange([b, a, b + 1, b + 1, a, a + 1]); }
+        }
+        var n = new Vector3[v.Count]; Array.Fill(n, Vector3.Up);
+        AddChild(new MeshInstance3D { Name = "River", Mesh = Meshes.Of(v.ToArray(), n, c.ToArray(), uv.ToArray(), idx.ToArray()), MaterialOverride = Look.Of("water", ("noise_map", Scenery.Paint)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+
+    // ---- things that stand and grow --------------------------------------------------
+
+    public void PlaceShrine(Vector2 at, float size = 1)
+    {
+        var shrine = GD.Load<PackedScene>("res://models/shrine.glb").Instantiate<Node3D>(); AddChild(shrine); shrine.Position = On(at.X, at.Y); shrine.Scale = Vector3.One * size; Shrines.Add(shrine.Position);
+        foreach (var part in Look.Dress(shrine)) if (!part.Name.ToString().StartsWith("soul")) { var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; body.AddChild(new CollisionShape3D { Shape = part.Mesh.CreateTrimeshShape() }); part.AddChild(body); }
+        _souls.Add((Node3D)shrine.FindChild("soul*", true, false)); Block(at, 2.4f * size);
+        shrine.AddChild(new OmniLight3D { Position = new Vector3(0, 1.7f, 0), LightColor = new Color("8fe9ff"), LightEnergy = 0.35f, OmniRange = 4.0f });
+        shrine.AddChild(new GpuParticles3D
+        {
+            Amount = 26, Lifetime = 5, Preprocess = 5, Position = new Vector3(0, 0.6f, 0), VisibilityAabb = new Aabb(-4, -1, -4, 8, 8, 8), DrawPass1 = Meshes.Diamond(0.035f, Look.Of("toon", ("base_color", new Color("b8f5ff")), ("glow", 2.0f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 60,
+            ProcessMaterial = new ParticleProcessMaterial { EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Ring, EmissionRingRadius = 2.1f, EmissionRingInnerRadius = 0.4f, EmissionRingHeight = 0.4f, EmissionRingAxis = Vector3.Up, Gravity = new Vector3(0, 0.10f, 0), InitialVelocityMin = 0.05f, InitialVelocityMax = 0.25f, Direction = Vector3.Up, Spread = 40, ScaleMin = 0.4f, ScaleMax = 1.1f, ScaleCurve = Meshes.Swell() },
+        });
     }
 
     private void PlantTrees()
     {
-        var kinds = new Dictionary<string, List<Transform3D>>();
+        var kinds = new Dictionary<string, List<Transform3D>>(); var trunks = new Dictionary<Vector2I, StaticBody3D>();
         void Put(string model, Vector2 at, float scale, float solid, float sink = 0)
         {
             if (!kinds.TryGetValue(model, out var list)) kinds[model] = list = [];
             list.Add(new Transform3D(new Basis(Vector3.Up, _rng.RandfRange(0, Mathf.Tau)).Scaled(Vector3.One * scale), On(at.X, at.Y) - new Vector3(0, sink, 0)));
-            if (solid > 0) _solid.Add((at, solid * scale));
+            if (solid <= 0 || at.DistanceTo(Land.Middle) > Land.PlayRadius + 5) return;
+            Block(at, solid * scale);
+            var cell = new Vector2I(Mathf.FloorToInt(at.X / 64), Mathf.FloorToInt(at.Y / 64)); if (!trunks.TryGetValue(cell, out var body)) trunks[cell] = body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 };
+            var rock = model.StartsWith("rock"); body.AddChild(new CollisionShape3D { Shape = rock ? new SphereShape3D { Radius = solid * scale } : new CylinderShape3D { Radius = solid * scale, Height = 6 }, Position = On(at.X, at.Y) + Vector3.Up * (rock ? 0 : 2.5f) });
         }
-        // Small groves in the meadow, then woods thickening up the hills.
-        Vector2[] groves = [new(-24, -14), new(27, -20), new(-40, 30), new(38, 26), new(-18, 58), new(30, 64), new(-58, -8), new(60, -6), new(4, -44)];
-        for (var g = 0; g < groves.Length; g++)
-            for (var i = 0; i < 7; i++)
+        void Avenue(Vector2 a, Vector2 b, float gap)
+        {
+            var way = (b - a).Normalized(); var side = new Vector2(-way.Y, way.X); for (var d = 0f; d <= a.DistanceTo(b); d += gap) foreach (var s in new[] { -5.2f, 5.2f }) { var at = a + way * d + side * s; if (Open(at, 0.6f)) Put("poplar", at, _rng.RandfRange(0.95f, 1.25f), 0.36f); }
+        }
+        Avenue(new(-1, 94), new(18, 132), 10); Avenue(new(20, 178), new(20, 186), 8); Avenue(new(90, 262), new(170, 262), 11); Avenue(new(-50, 262), new(-108, 256), 11); Avenue(new(30, 136), new(108, 142), 12);
+        // Shade in the town's gardens.
+        foreach (var (x, z, model, size) in new[] { (-15.5f, -9.5f, "tree_green", 0.8f), (16.5f, -14f, "tree_gold", 0.8f), (15.5f, 14f, "tree_green", 0.85f), (-17, 16, "tree_gold", 0.75f), (-33, -20, "tree_green", 1), (-44, -22, "tree_gold", 0.9f), (44, -21, "tree_green", 1.05f), (34, -23, "tree_gold", 0.8f), (45, 20, "tree_green", 0.95f), (-46, 21, "tree_green", 0.9f), (-15, 57, "poplar", 0.9f), (15, 57, "poplar", 0.9f), (-15, 34, "poplar", 0.8f), (15, 34, "poplar", 0.8f), (-20, -52, "tree_green", 0.95f), (20, -53, "tree_gold", 0.9f), (-36, 45, "tree_gold", 0.9f), (37, 44, "tree_green", 1), (-56, 16, "poplar", 0.8f), (57, -16, "poplar", 0.85f) }) Put(model, Land.Town + new Vector2(x, z), size, model == "poplar" ? 0.3f : 0.4f);
+        for (var i = 0; i < 70; i++) { var at = Land.Town + Vector2.FromAngle(_rng.RandfRange(0, Mathf.Tau)) * _rng.RandfRange(20, 60); if (_solid.TrueForAll(o => o.At.DistanceTo(at) > o.Radius + 0.4f) && Math.Abs(at.X - 20) > 6 && Math.Abs(at.Y - 262) > 5.5f && Land.Mask[(((int)(at.Y - Land.Middle.Y + Land.Half)) * Land.MaskSide + (int)(at.X - Land.Middle.X + Land.Half)) * 4 + 2] < 20) Put("bush", at, _rng.RandfRange(0.55f, 1), 0); }
+        // An orchard by the east farm.
+        for (var i = 0; i < 6; i++) for (var j = 0; j < 4; j++) { var at = new Vector2(196 + i * 7.5f, 316 + j * 7.5f); if (Open(at, 1)) Put("tree_gold", at, _rng.RandfRange(0.62f, 0.75f), 0.42f); }
+        // Woods and groves: thick where the noise says so, thickest on the hills around the region.
+        for (var x = -560f; x < 560; x += 6.6f)
+            for (var z = -560f; z < 560; z += 6.6f)
             {
-                var at = groves[g] + Vector2.FromAngle(_rng.RandfRange(0, Mathf.Tau)) * _rng.RandfRange(0, 9);
-                if (Free(at, 2.6f)) Put(g % 3 == 1 || _rng.Randf() < 0.15f ? "tree_gold" : "tree_green", at, _rng.RandfRange(0.85f, 1.35f), 0.42f);
-                at = groves[g] + Vector2.FromAngle(_rng.RandfRange(0, Mathf.Tau)) * _rng.RandfRange(3, 12);
-                if (Free(at, 1.4f)) Put("bush", at, _rng.RandfRange(0.8f, 1.6f), 0);
+                var at = Land.Middle + new Vector2(x + _rng.RandfRange(-2.8f, 2.8f), z + _rng.RandfRange(-2.8f, 2.8f)); var r = at.DistanceTo(Land.Middle); var roll = _rng.Randf(); if (r > 545) continue;
+                var wild = Land.Noise(at * 0.012f + new Vector2(31, 7), 2) + Mathf.SmoothStep(210, 400, r) * 0.42f - 0.35f * Mathf.SmoothStep(60, 20, at.Length());
+                var thick = Mathf.SmoothStep(0.16f, 0.55f, wild) * 0.62f + 0.010f; if (r > Land.PlayRadius + 20) thick *= 0.62f;
+                if (roll < thick) { if (Open(at, 2.2f) && Normal(at.X, at.Y).Y > 0.78f) Put(Land.Noise(at * 0.02f, 1) > 0.22f || _rng.Randf() < 0.10f ? "tree_gold" : "tree_green", at, _rng.RandfRange(0.85f, 1.45f) * (r > Land.PlayRadius ? 1.25f : 1), 0.42f); }
+                else if (roll < thick * 1.35f + 0.012f && r < Land.PlayRadius) { if (Open(at, 1)) Put("bush", at, _rng.RandfRange(0.8f, 1.6f), 0); }
+                else if (roll > 0.991f && r < Land.PlayRadius + 40) { var s = _rng.RandfRange(0.6f, 1.7f); var kind = _rng.RandiRange(0, 2); if (Open(at, 1.6f)) Put(kind == 0 ? "rock_a" : kind == 1 ? "rock_b" : "rock_c", at, s, kind == 0 ? 1.05f : kind == 1 ? 0.65f : 0.35f, 0.28f * s); }
             }
-        for (var i = 0; i < 260; i++)
-        {
-            var at = Vector2.FromAngle(_rng.RandfRange(0, Mathf.Tau)) * _rng.RandfRange(PlayRadius + 3, 175);
-            if (PathWear(at.X, at.Y) < 0.02f) Put(_rng.Randf() < 0.25f ? "tree_gold" : "tree_green", at, _rng.RandfRange(1.1f, 2.0f), 0);
-        }
-        for (var i = 0; i < 46; i++)
-        {
-            var at = Vector2.FromAngle(_rng.RandfRange(0, Mathf.Tau)) * _rng.RandfRange(12, 105); var s = _rng.RandfRange(0.6f, 1.6f);
-            if (!Free(at, 1.6f)) continue;
-            var kind = i % 3; Put(kind == 0 ? "rock_a" : kind == 1 ? "rock_b" : "rock_c", at, s, kind == 0 ? 1.05f : kind == 1 ? 0.65f : 0.35f, 0.28f * s);
-        }
+        // Stones in the shallows.
+        for (var i = 0; i < Land.River.Count; i += 2) { var p = Land.River[i] + Vector2.FromAngle(_rng.RandfRange(0, Mathf.Tau)) * _rng.RandfRange(4, 9); if (p.DistanceTo(Land.Bridge) > 16 && p.DistanceTo(Land.Middle) < Land.PlayRadius) Put(_rng.Randf() < 0.5f ? "rock_a" : "rock_c", p, _rng.RandfRange(0.5f, 1.1f), 0.5f, 0.1f); }
+        foreach (var body in trunks.Values) AddChild(body);
         foreach (var (model, places) in kinds)
         {
-            var scene = GD.Load<PackedScene>($"res://models/{model}.glb").Instantiate<Node3D>();
-            foreach (var part in Look.Dress(scene))
-                for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++)
-                {
-                    // Split into a near and a far set so the far woods cast no shadows.
-                    foreach (var near in new[] { true, false })
-                    {
-                        var set = places.FindAll(p => new Vector2(p.Origin.X, p.Origin.Z).Length() < PlayRadius + 14 == near);
-                        if (set.Count == 0) continue;
-                        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Meshes.Surface(part.Mesh, i), InstanceCount = set.Count };
-                        for (var k = 0; k < set.Count; k++) mm.SetInstanceTransform(k, set[k] * part.Transform);
-                        AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = part.GetSurfaceOverrideMaterial(i), CastShadow = near ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
-                    }
-                }
-            scene.Free();
+            var tree = model.StartsWith("tree") || model == "poplar"; var end = tree ? 85f : model == "bush" ? 150f : 260f;
+            Spread(model, places, 48, 0, end, true); if (tree) Spread(model + "_far", places, 96, end, 0, false);
         }
     }
 
-    private void PlantGrass()
+    /// <summary>Draw one model in many places, in square groups so what is behind the camera or too far costs nothing.</summary>
+    private void Spread(string model, List<Transform3D> places, float group, float from, float to, bool shadows)
     {
-        const float chunk = 14; const int each = 1150;
-        var material = Look.Of("grass", ("noise_map", _noise)); var tuft = Meshes.Tuft(_rng);
-        for (var cx = -7; cx <= 7; cx++)
-            for (var cz = -7; cz <= 7; cz++)
+        var cells = new Dictionary<Vector2I, List<Transform3D>>();
+        foreach (var p in places) { var cell = new Vector2I(Mathf.FloorToInt(p.Origin.X / group), Mathf.FloorToInt(p.Origin.Z / group)); if (!cells.TryGetValue(cell, out var list)) cells[cell] = list = []; list.Add(p); }
+        var scene = GD.Load<PackedScene>($"res://models/{model}.glb").Instantiate<Node3D>();
+        foreach (var part in Look.Dress(scene))
+            for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++)
             {
-                var corner = new Vector2(cx - 0.5f, cz - 0.5f) * chunk; var middle = On(cx * chunk, cz * chunk);
-                if (new Vector2(middle.X, middle.Z).Length() > PlayRadius + 18) continue;
-                var at = new List<(Transform3D, Color)>();
-                for (var i = 0; i < each; i++)
+                var mesh = Meshes.Surface(part.Mesh, i);
+                foreach (var (cell, set) in cells)
                 {
-                    var p = corner + new Vector2(_rng.Randf(), _rng.Randf()) * chunk; var wear = PathWear(p.X, p.Y);
-                    if (wear > 0.35f + _rng.Randf() * 0.25f || p.Length() < 2.5f) continue;
-                    var n = Normal(p.X, p.Y); if (n.Y < 0.80f) continue;
-                    var s = _rng.RandfRange(0.75f, 1.3f) * (1 - wear * 0.6f);
-                    at.Add((new Transform3D(new Basis(Vector3.Up, _rng.RandfRange(0, Mathf.Tau)).Scaled(new Vector3(1.1f, s, 1.1f)), On(p.X, p.Y) - middle), new Color(n.X * 0.5f + 0.5f, n.Y * 0.5f + 0.5f, n.Z * 0.5f + 0.5f)));
+                    var middle = new Vector3((cell.X + 0.5f) * group, set[0].Origin.Y, (cell.Y + 0.5f) * group);
+                    var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = set.Count };
+                    for (var k = 0; k < set.Count; k++) mm.SetInstanceTransform(k, new Transform3D(set[k].Basis, set[k].Origin - middle) * part.Transform);
+                    AddChild(new MultiMeshInstance3D { Multimesh = mm, Position = middle, MaterialOverride = part.GetSurfaceOverrideMaterial(i), CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeBegin = from, VisibilityRangeEnd = to });
                 }
-                if (at.Count == 0) continue;
-                var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = tuft, InstanceCount = at.Count };
-                for (var i = 0; i < at.Count; i++) { mm.SetInstanceTransform(i, at[i].Item1); mm.SetInstanceCustomData(i, at[i].Item2); }
-                AddChild(new MultiMeshInstance3D { Multimesh = mm, Position = middle, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 74 });
             }
+        scene.Free();
     }
 
-    /// <summary>The flower the Sunfields are named for: tall, gold and always turned to the sun.</summary>
+    /// <summary>The flower the Sunfields are named for: tall, gold, and always turned to the sun. Farmed in rows, and wild in the meadow.</summary>
     private void PlantSunblooms()
     {
-        var towardSun = Sun.Basis.Z with { Y = 0 }; var yaw = MathF.Atan2(towardSun.X, towardSun.Z);
-        var spots = new List<Transform3D>();
-        Vector2[] beds = [new(12, 9), new(-13, 12), new(18, 34), new(-16, 38), new(-30, -2), new(20, 52), new(-9, -16), new(44, 8), new(-46, 16)];
-        foreach (var bed in beds)
-            for (var i = 0; i < 62; i++)
-            {
-                var p = bed + new Vector2(_rng.Randfn(0, 3.2f), _rng.Randfn(0, 2.4f)); if (!Free(p, 0.3f)) continue;
-                spots.Add(new Transform3D(new Basis(Vector3.Up, yaw + _rng.RandfRange(-0.3f, 0.3f)).Scaled(Vector3.One * _rng.RandfRange(0.65f, 1.15f)), On(p.X, p.Y)));
-            }
+        var spots = new List<Vector3>();
+        foreach (var f in Land.Fields)
+        {
+            if (f.Crop != Land.Crop.Sunblooms) continue;
+            for (var x = -f.Size.X + 0.5f; x < f.Size.X; x += 0.62f) for (var z = -f.Size.Y + 0.5f; z < f.Size.Y; z += 1.15f) { var p = f.Out(x + _rng.RandfRange(-0.14f, 0.14f), z + _rng.RandfRange(-0.14f, 0.14f)); if (Land.RoadGap(p) > 2.6f) spots.Add(On(p.X, p.Y)); }
+        }
+        Vector2[] beds = [new(12, 9), new(-13, 12), new(18, 34), new(-16, 38), new(-30, -2), new(20, 52), new(-9, -16), new(-46, 16), new(34, 180), new(4, 186), new(-30, 152), new(96, 188), new(-120, 190), new(150, 60), new(-170, 100), new(60, -30)];
+        foreach (var bed in beds) for (var i = 0; i < 62; i++) { var p = bed + new Vector2(_rng.Randfn(0, 3.2f), _rng.Randfn(0, 2.4f)); if (p.Length() > 6 && Land.RoadGap(p) > 2.4f && Land.NearRiver(p).Gap > Land.RiverWidth + 3) spots.Add(On(p.X, p.Y)); }
         (Mesh Mesh, Material Material)[] parts =
         [
-            (Meshes.BloomStem(), Look.Of("leaves", ("base_color", new Color("6f9f3e")), ("light_color", new Color("9cc653")), ("deep_color", new Color("3c7a4a")), ("sway", 0.025f))),
-            (Meshes.BloomPetals(), Look.Of("leaves", ("base_color", new Color("ffc22e")), ("light_color", new Color("ffe27a")), ("deep_color", new Color("f08a2c")), ("sway", 0.025f))),
-            (Meshes.BloomHeart(), Look.Of("leaves", ("base_color", new Color("9a4f2c")), ("light_color", new Color("c06c36")), ("deep_color", new Color("6d3030")), ("sway", 0.025f))),
+            (Meshes.BloomStem(), Look.Of("bloom", ("base_color", new Color("6f9f3e")), ("light_color", new Color("9cc653")), ("deep_color", new Color("3c7a4a")))),
+            (Meshes.BloomPetals(), Look.Of("bloom", ("base_color", new Color("ffc22e")), ("light_color", new Color("ffe27a")), ("deep_color", new Color("f08a2c")))),
+            (Meshes.BloomHeart(), Look.Of("bloom", ("base_color", new Color("9a4f2c")), ("light_color", new Color("c06c36")), ("deep_color", new Color("6d3030")))),
         ];
-        foreach (var (mesh, material) in parts)
-        {
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = spots.Count };
-            for (var i = 0; i < spots.Count; i++) mm.SetInstanceTransform(i, spots[i]);
-            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = material });
-        }
+        Scatter(spots, parts, 26, 210, 1.25f);
+    }
+
+    /// <summary>Cabbages in the farms' small plots.</summary>
+    private void PlantRows()
+    {
+        var spots = new List<Vector3>();
+        foreach (var f in Land.Fields) if (f.Crop == Land.Crop.Rows) for (var x = -f.Size.X + 0.8f; x < f.Size.X; x += 1.5f) for (var z = -f.Size.Y + 0.6f; z < f.Size.Y; z += 0.85f) { var p = f.Out(x, z); spots.Add(On(p.X, p.Y)); }
+        Scatter(spots, [(Meshes.Cabbage(), Look.Of("leaves", ("base_color", new Color("8cc06a")), ("light_color", new Color("cfe79a")), ("deep_color", new Color("3f8a68")), ("sway", 0f)))], 30, 150, 1);
+    }
+
+    private void Scatter(List<Vector3> spots, (Mesh Mesh, Material Material)[] parts, float group, float reach, float size)
+    {
+        var cells = new Dictionary<Vector2I, List<Transform3D>>();
+        foreach (var p in spots) { var cell = new Vector2I(Mathf.FloorToInt(p.X / group), Mathf.FloorToInt(p.Z / group)); if (!cells.TryGetValue(cell, out var list)) cells[cell] = list = []; list.Add(new Transform3D(new Basis(Vector3.Up, _rng.RandfRange(-0.3f, 0.3f)).Scaled(Vector3.One * _rng.RandfRange(0.72f, 1.12f) * size), p)); }
+        foreach (var set in cells.Values)
+            foreach (var (mesh, material) in parts)
+            {
+                var middle = set[set.Count / 2].Origin; var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = set.Count };
+                for (var i = 0; i < set.Count; i++) mm.SetInstanceTransform(i, new Transform3D(set[i].Basis, set[i].Origin - middle));
+                AddChild(new MultiMeshInstance3D { Multimesh = mm, Position = middle, MaterialOverride = material, VisibilityRangeEnd = reach });
+            }
     }
 }

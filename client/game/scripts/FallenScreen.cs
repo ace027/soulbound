@@ -69,6 +69,12 @@ public partial class FallenScreen : CanvasLayer
         _drain.SetShaderParameter("amount", Mathf.Clamp(_age * 0.8f, 0, 1)); _drain.SetShaderParameter("dim", Watching ? 0 : seen);
         _soul.Position = _body + new Vector3(0, 0.35f + Mathf.SmoothStep(0.4f, 3.4f, _age) * 0.95f + Mathf.Sin(_age * 1.5f) * 0.06f, 0); _soul.Rotation = new Vector3(0, _age * 0.9f, 0); _soul.Scale = Vector3.One * Mathf.Clamp(_age - 0.3f, 0.001f, 1);
 
+        if (GetViewport().GetCamera3D() is { } eye)
+        {
+            var at = eye.UnprojectPosition(_soul.Position) / GetViewport().GetVisibleRect().Size; var far = eye.GlobalPosition.DistanceTo(_soul.Position);
+            _drain.SetShaderParameter("soul_at", new Vector3(at.X, at.Y, eye.IsPositionBehind(_soul.Position) ? 0 : 1.6f / (2 * far * Mathf.Tan(Mathf.DegToRad(eye.Fov) / 2))));
+        }
+
         var left = _fight.RevivalSecondsLeft; var thin = left < 600;
         _time.Text = Clock(left); _time.Modulate = thin ? new Color("ffb0a0") : Colors.White;
         _dial.Set((float)(left / (_content.Config.Spec.Time.RevivalWindowRealMinutes * 60)), thin ? new Color("c96a6a") : Hud.Gold);
