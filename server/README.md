@@ -35,7 +35,7 @@ python3 server/run-save-test.py world-crash --seeds 1-4 --out reports/joined-wor
 
 ## Results
 
-**This is not a pass yet.** The newest results, with everything joined, are [in the next section](#all-parts-together). The numbers in this section are from step 2, when nearby updates, saving and world changes were still stand-ins.
+**The final score is [in the next section](#score).** The numbers in this section are from step 2, when nearby updates, saving and world changes were still stand-ins.
 
 With the smaller memory setting, one seed for each crowd ([full report](../reports/region-server.md)). The plan's limits are in brackets.
 
@@ -51,22 +51,68 @@ With the smaller memory setting, one seed for each crowd ([full report](../repor
 - **The full battle played 95% of the planned player hits**, because an attack there sometimes finds fewer than five targets. The other crowds played over 99%.
 - **Nobody evolved** in any measured run, so evolutions are not tested here.
 
+## Score
+
+**The server keeps up in all three crowds.** Five seeds for each, all parts on (`--ground settlements --nearby changes --saving postgres --gains simulator10`), one minute of warm-up and five minutes measured. Median run, worst run in brackets. Every run was correct. **One shorter test misses its limit:** over two hours memory grew by 6.5%, and the plan allows 5%.
+
+| Crowd | 99% of updates within (25 ms) | Slowest update (100 ms) | 99% of results sent within (100 ms) | 99% of permanent gains (100 ms) | 99% of world changes (100 ms) | Data per player (60 kB/s) |
+|---|---|---|---|---|---|---|
+| Normal day, 65 players | 2.4 ms (2.4) | 18.7 ms (34.0) | 51 ms (51) | 58 ms (58) | 59 ms (59) | 2.5 kB |
+| Full battle, 145 players | 5.4 ms (5.5) | 16.5 ms (25.7) | 52 ms (52) | 61 ms (61) | 60 ms (61) | 9.4 kB |
+| Dusk war, 400 players | 12.9 ms (13.5) | 20.8 ms (35.4) | 55 ms (57) | 64 ms (79) | 65 ms (65) | 14.5 kB |
+
+| Shorter test | Result | Limit | |
+|---|---|---|---|
+| Crash in a full battle, 5 | Everyone back within 1.5 s, nothing shown was lost, at most 9.0 s undone | 60 s, 0, 10 s | Pass |
+| Borders: nine servers, 5 seeds | 4,764 crossings, the slowest 117 ms, nothing lost or doubled | 250 ms, 0 | Pass |
+| Crash of one server out of nine, 5 | Back within 2.7 s, nothing lost or doubled, at most 5.0 s undone | 60 s, 0, 10 s | Pass |
+| Two hours of full battle, 1 seed | Memory grew from 107.0 to 114.0 MB, 6.5%. Speed and correctness passed: 99% of updates took 5.3 ms, the slowest 45.8 ms | 5% | **Miss** |
+| Stats alone | See [stats-test](stats-test/README.md) | none | |
+
+- **The limit is between 700 and 800 players in one region.** 700 passes with 20.1 ms for 99% of updates (worst run 23.8). 800 fails with 28.3 ms (worst run 30.2), over the limit in all five. 500 and 600 were tried once each, and passed. Only the players grow: squads and creatures stay as in the Dusk war. With 800 some bots were up to 1.4 s late at some point, so their load was less even.
+- **The normal day needed three sets.** Other users of the cloud machine took 1.5% and 4.5% of the processor time in the first two, over the plan's 1%. Even those runs stayed within the limits.
+- **The full battle played 96% of the planned player hits** (415 of 432 a second), because an attack sometimes finds fewer than five targets.
+- **A crash can slow other regions for a moment.** When the database went down with a server, 3 crossings between the other regions took over 250 ms. The plan sets no limit for this.
+- **In one border run, world changes took 129 ms for 99% in the slowest region.** The median run took 63 ms, and the plan has no limit for it in this test.
+
+### Memory over two hours
+
+- **The miss is 7 MB, but it looks real.** Memory goes up and down by about 14 MB every 8 minutes or so, as .NET cleans up, so one minute against another is partly luck. But the low points also rose, from 103 to 106 MB in the first 80 minutes to 110 to 114 MB after that, and the high points from about 117 to 124 MB.
+- **It came mostly as one step after about 80 minutes,** and stayed at that level for the last 35. One run can't show whether more steps follow.
+- **The game's own data did not grow.** Right after a clean-up it was 18 to 21 MB from start to end. So the growth is in memory that .NET or its libraries hold besides that data. The cause isn't known yet.
+- **How it was measured:** the average of the 10th minute against that of the last, chosen before the run. The test's own notes (152 MB) are left out, and so is the database.
+- **One save took 487 ms** in the two hours, so one gain was shown after 436 ms and one world change after 526 ms. 99% took 60 ms.
+
+### Regions per machine
+
+Processor time of one region, its share of the database included. **How many fit is a calculation, not a measurement.** It keeps the processor half free, for busy moments.
+
+| Region | Cores | Memory | Regions per core at half load | On 8 cores |
+|---|---|---|---|---|
+| Normal day, 65 players | 0.08 | 101 MB | 6 | 48 |
+| Full battle, 145 players | 0.14 | 112 MB | 3.5 | 28 |
+| Dusk war, 400 players | 0.26 | 113 MB | 1.9 | 15 |
+
+- **One check of it:** the nine servers of the border test shared two cores with their database, used 0.73 cores together, and 99% of updates took 5.0 ms.
+- **Memory is never the limit:** 48 normal regions need about 5 GB, the database not counted.
+- **A rented server will differ.** Its cores, disk and network aren't measured here.
+
+Processor: Intel Xeon at 2.10 GHz. Don't compare these times with runs on another machine.
+
+Reports: [crowds](../reports/server-score-crowds.md), [700 players](../reports/server-score-limit-700.md), [800 players](../reports/server-score-limit-800.md), [crashes](../reports/server-score-crash.md), [borders](../reports/server-score-world.md), [a crash among nine servers](../reports/server-score-world-crash.md), [two hours](../reports/server-score-long.md).
+
+```
+python3 server/run-test.py --crowds normal,battle,dusk --seeds 1-5 --ground settlements --nearby changes --saving postgres --gains simulator10 --out reports/server-score-crowds
+python3 server/run-save-test.py crash --seeds 1-5 --out reports/server-score-crash
+python3 server/run-save-test.py world --warmup 60 --seeds 1-5 --out reports/server-score-world
+python3 server/run-save-test.py world-crash --warmup 60 --seeds 1-5 --out reports/server-score-world-crash
+python3 server/run-test.py --crowds dusk --players 700 --seeds 1-5 --ground settlements --nearby changes --saving postgres --gains simulator10 --out reports/server-score-limit-700
+python3 server/run-test.py --crowds battle --seeds 1 --seconds 7200 --ground settlements --nearby changes --saving postgres --gains simulator10 --out reports/server-score-long
+```
+
 ## All parts together
 
-`--ground settlements --nearby changes --saving postgres --gains simulator10`. **Every run was correct and stayed within the plan's limits, but this is not a pass yet:** scoring needs five seeds for every crowd. Five minutes each, 400000 as the memory setting. Median run, worst run in brackets.
-
-| Crowd | Seeds | 99% of updates within (25 ms) | Slowest update (100 ms) | 99% of results sent within (100 ms) | 99% of permanent gains (100 ms) | 99% of world changes (100 ms) | Data per player (60 kB/s) |
-|---|---|---|---|---|---|---|---|
-| Normal day, 65 players | 1 | 2.0 ms | 11.5 ms | 50 ms | 58 ms | 58 ms | 2.5 kB |
-| Full battle, 145 players | 1 | 4.6 ms | 12.2 ms | 51 ms | 60 ms | 60 ms | 9.4 kB |
-| Dusk war, 400 players | 2 | 11.8 ms (11.9) | 21.8 ms (23.7) | 56 ms (57) | 64 ms | 64 ms | 14.5 kB |
-
-- **Saving world changes costs little:** saving takes 0.3 ms of a Dusk war update. Sending is still the largest part (5.9 ms), then working out who sees what (3.8 ms).
-- **Four crashes in a full battle:** everyone was back within 1.4 s (limit 60 s) and had their whole place 0.8 s later at most. At most 8.8 s of play was undone (limit 10 s). None of the 812 to 984 world changes that players had been shown before each crash was lost.
-- **Four crashes of one server out of nine:** it was back within 2.4 s, nothing was lost or doubled, and everyone could go on, also in the next region. Two of these crashes took the database down too. In each of those, one crossing between two other regions took over 250 ms, because every crossing waits for the database.
-- **Nine servers without a crash:** 2,670 crossings in two runs, the slowest 65 ms (limit 250 ms). Players had the whole place within 0.21 s in 99% of cases. These places were small (up to 8 kB), because few players change them.
-
-Reports: [Dusk war](../reports/joined-dusk.md), [smaller crowds](../reports/joined-small.md), [crashes](../reports/joined-crash.md), [a crash among nine servers](../reports/joined-world-crash.md), [borders](../reports/joined-world.md).
+The first runs with everything joined: [Dusk war](../reports/joined-dusk.md), [smaller crowds](../reports/joined-small.md), [crashes](../reports/joined-crash.md), [a crash among nine servers](../reports/joined-world-crash.md), [borders](../reports/joined-world.md). The [score](#score) replaces them.
 
 ### How the parts work together
 
@@ -94,7 +140,7 @@ Reports: [Dusk war](../reports/joined-dusk.md), [smaller crowds](../reports/join
 
 ## Saving, crash recovery and border crossings
 
-**Saving stays within the plan's limits on both loads, and nothing a player was shown was ever lost.** This is not a pass yet: scoring comes later. Five minutes each, 400000 as the memory setting unless it says .NET's own, 5 ms added to every save. Median run, worst run in brackets. The plan's limits are in the column heads.
+**Saving stays within the plan's limits on both loads, and nothing a player was shown was ever lost.** These are from before the [score](#score). Five minutes each, 400000 as the memory setting unless it says .NET's own, 5 ms added to every save. Median run, worst run in brackets. The plan's limits are in the column heads.
 
 | Dusk war, 400 players | Seeds | 99% of updates within (25 ms) | Slowest update (100 ms) | 99% of results sent within (100 ms) | 99% of permanent gains shown within (100 ms) |
 |---|---|---|---|---|---|
@@ -208,7 +254,7 @@ Run them with `--nearby changes`. [`NearbyChanges`](region/Nearby/NearbyChanges.
 - **Nearby updates more than double a Dusk war update,** from about 4 to 10.5 ms for the slowest 1%. Working out who sees what takes 3.6 ms of that, and handing the packets to the network 5.8 ms.
 - **Keep the smaller memory setting.** With .NET's own, every Dusk war run had two updates over 25 ms, and the slowest was nearly all one clean-up. The smaller setting had none, and used 80 MB instead of 201.
 - **Players miss few updates.** In the Dusk war each saw about 148 fighters and 455 hits a second. 99% of updates gave a new picture, and the longest wait for one was 200 ms.
-- **The limit may be under 800 players.** One 15-second trial with 800 took 31 ms, over the 25 ms limit. That is a hint, not a result: it was short, and the bots were late too.
+- **An early hint of the limit** (the [score](#score) has the result): 800 players may be too many. One 15-second trial with 800 took 31 ms, over the 25 ms limit. That is a hint, not a result: it was short, and the bots were late too.
 
 **How it works**
 
