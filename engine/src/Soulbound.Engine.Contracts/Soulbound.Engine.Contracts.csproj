@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="ppy.SDL3-CS" Version="$(SdlVersion)" />
+  </ItemGroup>
+</Project>

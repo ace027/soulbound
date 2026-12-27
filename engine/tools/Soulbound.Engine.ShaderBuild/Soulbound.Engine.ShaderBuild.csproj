@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Vortice.Dxc.Native" Version="$(DxcVersion)" />
+    <Compile Include="../../src/Soulbound.Engine.Contracts/ShaderLayout.cs" Link="ShaderLayout.cs" />
+  </ItemGroup>
+</Project>
