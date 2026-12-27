@@ -122,6 +122,8 @@ public partial class Hud : CanvasLayer
     private void Pin(Control c, float ax, float ay, Vector2 offset, Vector2 size)
     {
         _root.AddChild(c); c.AnchorLeft = c.AnchorRight = ax; c.AnchorTop = c.AnchorBottom = ay;
+        // Text wider than its box grows into the screen, never off its edge.
+        c.GrowHorizontal = ax == 0 ? Control.GrowDirection.End : ax == 1 ? Control.GrowDirection.Begin : Control.GrowDirection.Both;
         c.OffsetLeft = offset.X; c.OffsetTop = offset.Y; c.OffsetRight = offset.X + size.X; c.OffsetBottom = offset.Y + size.Y;
     }
 
