@@ -39,12 +39,21 @@ public static class Results
 {
     public const string Designed = "As designed", Worst = "Worst case";
 
-    /// <summary>The answer in one line, from the as-designed runs only.</summary>
+    /// <summary>The original version's modes keep the names they had before there was a tuned one.</summary>
+    public static string Name(string mode, bool tuned) => tuned ? "Tuned: " + mode : mode;
+
+    /// <summary>The answer in one line for each version and mode that ran.</summary>
     public static string Verdict(List<Sample> samples, string? invalid)
     {
         if (invalid != null) return "NOT VALID: " + invalid;
-        var shots = samples.Where(s => s.Mode == Designed).GroupBy(s => s.Shot).ToList();
-        if (shots.Count == 0) return "NO VERDICT: the as-designed mode was not run";
+        var lines = new[] { Name(Designed, false), Name(Designed, true), Name(Worst, false), Name(Worst, true) }
+            .Where(m => samples.Any(s => s.Mode == m)).Select(m => $"{m}: {Judge(samples, m)}").ToList();
+        return lines.Count > 0 ? string.Join("\n", lines) : "NO VERDICT: neither main mode was run";
+    }
+
+    private static string Judge(List<Sample> samples, string mode)
+    {
+        var shots = samples.Where(s => s.Mode == mode).GroupBy(s => s.Shot).ToList();
         bool average = shots.All(g => Stats.Median(g.Select(s => s.Fps)) >= 60);
         bool lows = shots.All(g => Stats.Median(g.Select(s => s.LowFps)) >= 60);
         if (average && lows) return "PASS: 60 FPS held in every shot, including the slowest 1% of frames";

@@ -9,12 +9,14 @@ namespace Soulbound.StressTest;
 /// they are near the camera, and a cheap stand-in when they are far, as the spec's Scale
 /// section describes. In the worst-case mode every soldier gets a full body.
 /// </summary>
-public partial class Crowd : Node3D
+public partial class Crowd : Node3D, ICrowd
 {
-    private const float NearIn = 28f, NearOut = 33f;
-    private const int NearLimit = 100, Stride = 20;
+    internal const float NearIn = 28f, NearOut = 33f;
+    internal const int NearLimit = 100;
+    private const int Stride = 20;
 
-    private static readonly Color[] Teams = { new(0.35f, 0.5f, 0.95f), new(0.95f, 0.4f, 0.32f) };
+    internal static readonly Color[] Teams = { new(0.35f, 0.5f, 0.95f), new(0.95f, 0.4f, 0.32f) };
+    internal static readonly Color SoldierSkin = new(0.88f, 0.7f, 0.58f);
 
     /// <summary>A full skinned body with its own skeleton and animation player.</summary>
     private sealed class Body
@@ -32,9 +34,9 @@ public partial class Crowd : Node3D
     public int FullBodies { get; private set; }
     public int StandIns { get; private set; }
     public string MeshSummary { get; private set; } = "";
-    public readonly List<ShaderMaterial> Outlined = new();
-    public readonly ShaderMaterial Outline = new();
 
+    private readonly List<ShaderMaterial> _outlined = new();
+    private readonly ShaderMaterial _outline = new();
     private Battle _battle = null!;
     private bool _allFull;
     private readonly List<Body> _players = new(), _soldiers = new();
@@ -53,7 +55,7 @@ public partial class Crowd : Node3D
         _bodyOf = new Body?[battle.Count];
         _pos = new Vector3[battle.Count];
         var toon = GD.Load<Shader>("res://shaders/toon.gdshader");
-        Outline.Shader = GD.Load<Shader>("res://shaders/outline.gdshader");
+        _outline.Shader = GD.Load<Shader>("res://shaders/outline.gdshader");
 
         BuildPlayers(toon, detail);
         BuildSoldiers(toon, detail);
@@ -62,10 +64,10 @@ public partial class Crowd : Node3D
 
     private ShaderMaterial Toon(Shader shader, Texture2D detail, Color color)
     {
-        var m = new ShaderMaterial { Shader = shader, NextPass = Outline };
+        var m = new ShaderMaterial { Shader = shader, NextPass = _outline };
         m.SetShaderParameter("detail_tex", detail);
         m.SetShaderParameter("base_color", color);
-        Outlined.Add(m);
+        _outlined.Add(m);
         return m;
     }
 
@@ -73,15 +75,7 @@ public partial class Crowd : Node3D
     {
         var rig = new Rig(true);
         var clips = rig.BuildClips();
-        // Five parts, as a character with separate body, armor, hair, cloth and weapon would have.
-        var builders = new[]
-        {
-            new BodyMesh(rig).Body(0, 12, 20).Fingers(5, 8),
-            new BodyMesh(rig).Body(0.022f, 9, 18, head: false),
-            new BodyMesh(rig).Hair(9, 12),
-            new BodyMesh(rig).Cloth(12, 20, true),
-            new BodyMesh(rig).Weapon(12, 16),
-        };
+        var builders = BodyMesh.PlayerParts(rig);
         int triangles = 0;
         var meshes = new List<ArrayMesh>();
         foreach (var b in builders) { triangles += b.Triangles; meshes.Add(b.Build(lods: true)); }
@@ -90,13 +84,8 @@ public partial class Crowd : Node3D
         var quad = Effects.Quad(Effects.GlowTexture(), 0.28f);
         for (int i = 0; i < _battle.Players; i++)
         {
-            float hue = i * 0.618f % 1f;
             // Every player has their own materials, because every player looks different.
-            var colors = new[]
-            {
-                new Color(0.93f, 0.76f, 0.65f), Teams[_battle.Side(i) < 0 ? 0 : 1],
-                Color.FromHsv(hue, 0.7f, 0.8f), Color.FromHsv((hue + 0.4f) % 1f, 0.6f, 0.6f), new Color(0.8f, 0.82f, 0.88f),
-            };
+            var colors = PlayerColors(i, Teams[_battle.Side(i) < 0 ? 0 : 1]);
             var materials = new Material[colors.Length];
             for (int m = 0; m < colors.Length; m++) materials[m] = Toon(toon, detail[(i + m) % detail.Length], colors[m]);
             var body = MakeBody(rig, clips, meshes, materials, blendTree: true);
@@ -109,17 +98,27 @@ public partial class Crowd : Node3D
         }
     }
 
+    /// <summary>One color for each of a player's five parts.</summary>
+    internal static Color[] PlayerColors(int i, Color team)
+    {
+        float hue = i * 0.618f % 1f;
+        return new[]
+        {
+            new Color(0.93f, 0.76f, 0.65f), team,
+            Color.FromHsv(hue, 0.7f, 0.8f), Color.FromHsv((hue + 0.4f) % 1f, 0.6f, 0.6f), new Color(0.8f, 0.82f, 0.88f),
+        };
+    }
+
     private void BuildSoldiers(Shader toon, Texture2D[] detail)
     {
         var rig = new Rig(false);
         var clips = rig.BuildClips();
-        var skin = new BodyMesh(rig).Body(0, 7, 12);
-        var gear = new BodyMesh(rig).Body(0.02f, 6, 12, head: false).Cloth(6, 12, false).Weapon(8, 10);
-        var meshes = new List<ArrayMesh> { skin.Build(true), gear.Build(true) };
-        MeshSummary += $"; soldier {skin.Triangles + gear.Triangles} triangles in 2 parts, {rig.Count} bones";
+        var parts = BodyMesh.SoldierParts(rig);
+        var meshes = new List<ArrayMesh> { parts[0].Build(true), parts[1].Build(true) };
+        MeshSummary += $"; soldier {parts[0].Triangles + parts[1].Triangles} triangles in 2 parts, {rig.Count} bones";
         var materials = new Material[]
         {
-            Toon(toon, detail[0], new Color(0.88f, 0.7f, 0.58f)), Toon(toon, detail[1], Colors.White),
+            Toon(toon, detail[0], SoldierSkin), Toon(toon, detail[1], Colors.White),
         };
         int soldiers = _battle.Count - _battle.Players;
         for (int i = 0; i < soldiers; i++)
@@ -129,7 +128,7 @@ public partial class Crowd : Node3D
             _soldiers.Add(b);
         }
 
-        var low = new BodyMesh(rig).Body(0.02f, 3, 6).Cloth(2, 5, false).Weapon(2, 4);
+        var low = BodyMesh.StandIn(rig);
         MeshSummary += $"; stand-in {low.Triangles} triangles";
         var (tex, rows) = rig.BakePoses();
         _firstRow = rows;
@@ -227,6 +226,11 @@ public partial class Crowd : Node3D
         return t;
     }
 
+    public void ShowOutlines(bool on)
+    {
+        foreach (var m in _outlined) m.NextPass = on ? _outline : null;
+    }
+
     public void Reset(Battle battle, bool allFull)
     {
         _battle = battle;
@@ -248,10 +252,10 @@ public partial class Crowd : Node3D
     /// <summary>Moves and animates everyone for this frame.</summary>
     /// <param name="time">Battle time being shown, one update behind the server.</param>
     /// <param name="blend">Position between the last two server updates, 0 to 1.</param>
-    public void Advance(float time, float blend, float delta, Vector3 camera)
+    public void Advance(float time, float blend, float delta, Camera3D camera)
     {
         for (int i = 0; i < _battle.Count; i++) _pos[i] = _battle.Prev[i].Lerp(_battle.Now[i], blend);
-        ChooseBodies(camera);
+        ChooseBodies(camera.Position);
 
         for (int i = 0; i < _battle.Count; i++)
         {

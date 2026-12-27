@@ -4,26 +4,30 @@ Decides whether Godot 4 stays as the client engine. It draws the largest battle 
 
 It is a throwaway test, not the start of the game client. No game rules are in it.
 
+It plays the same battle in two versions. The **original** draws the crowd the usual Godot way. The **tuned** version is Godot at its best, and is the fair rival for the custom engine experiment.
+
 ## Run it on Windows
 
 1. Unzip the Windows build into a folder and close other heavy programs.
-2. Run `SoulboundStressTest.exe` and leave the PC alone for about seven minutes. Esc quits.
+2. Run `SoulboundStressTest.exe` and leave the PC alone for about 13 minutes. Esc quits.
 3. The answer appears on screen. The full report is saved in the `results` folder next to the program.
 
 The build is new and not signed, so Windows may show a warning, and a PC managed by an organization may block it.
 
 ## What it measures
 
-Three camera shots: in the fight, pulled back, and the high war view. Each is played five times in two modes, which take turns:
+Three camera shots: in the fight, pulled back, and the high war view. Each is played five times in two modes and both versions, which take turns:
 
 - **As designed.** All 80 players have full animated bodies. Soldiers within about 30 m do too, up to 100 of them, and the rest are simple stand-ins, as the Scale section of the spec says.
 - **Worst case.** All 560 characters have full animated bodies. This shows how much room there is.
 
-Then one run each without spells, without shadows, without outlines, and with an empty field shows what costs the most. One run is a hint, not evidence.
+Tuned modes are named `Tuned: As designed` and `Tuned: Worst case` in the report. The original keeps the plain names.
+
+Then one run each of the tuned version without spells, without shadows, without outlines, and with an empty field shows what costs the most. One run is a hint, not evidence.
 
 ## How it decides
 
-Only the as-designed mode counts, using the median of the five runs for each shot.
+Only the as-designed mode counts, using the median of the five runs for each shot. Each version gets its own line.
 
 | Result | Meaning |
 |---|---|
@@ -32,7 +36,7 @@ Only the as-designed mode counts, using the median of the five runs for each sho
 | MISS | At least one shot averages below 60 FPS |
 | NOT VALID | The run can't answer the question: no graphics card, a smaller crowd, a short run, or another window took over |
 
-## Result on 2026-12-26: pass on average, with dips
+## Result on 2026-12-26, original version: pass on average, with dips
 
 RTX 2070 SUPER, Ryzen 7 2700X, 64 GB, Windows, 1920 x 1080. Median of five runs, lowest and highest run in brackets.
 
@@ -46,6 +50,29 @@ RTX 2070 SUPER, Ryzen 7 2700X, 64 GB, Windows, 1920 x 1080. Median of five runs,
 - Stand-ins for distant soldiers are required on this PC. Without them no shot reaches 60 FPS.
 
 Every run is in [reports](reports/2026-12-26-rtx2070super-ryzen2700x.csv).
+
+## What the tuned version changes
+
+The tuned version has **not been measured on a real graphics card yet**. The cloud machine it was built on has none.
+
+The original spends most of each frame on the processor: it animates every skeleton one by one, then prepares thousands of small draws. The tuned version moves that work to the graphics card.
+
+- One compute shader poses every visible character. The processor only tracks which clip each one plays.
+- Characters are drawn in groups by body part, detail level and distance, not one by one.
+- Spells, auras, nameplates and banners are drawn in a few groups too, with their motion worked out in shaders.
+
+Draws per frame with the full crowd, shadows included:
+
+| Shot | As designed, original | As designed, tuned | Worst case, original | Worst case, tuned |
+|---|---|---|---|---|
+| In the fight | 2,140 | 334 | 3,684 | 360 |
+| Pulled back | 2,904 | 240 | 5,318 | 245 |
+| War view | 2,215 | 124 | 6,265 | 142 |
+
+The seed, crowd, models, detail levels, cameras and lights are the same. Two known differences remain:
+
+- A few soldiers can be one frame off in their animation when an action starts just as another ends. Players match exactly.
+- A group is shadowed as a whole, so the shadow passes draw more triangles: up to 1.3 times as many as designed, and 1.6 to 1.9 times in the worst case. This costs graphics card time, not processor time.
 
 ## What it assumes
 
@@ -63,4 +90,4 @@ Needs Godot 4.8 (.NET version), its export templates, and the .NET 10 SDK, which
 godot --headless --path . --export-release Windows
 ```
 
-Options go after `--`: `--players=`, `--squads=`, `--runs=`, `--seconds=`, `--mode=designed|worst|costs|all`, `--out=<folder>`, `--pictures=<folder>`, `--no-warmup`, `--quit`. Changing the crowd or shortening the run marks the result NOT VALID.
+Options go after `--`: `--players=`, `--squads=`, `--runs=`, `--seconds=`, `--mode=designed|worst|costs|all`, `--version=both|original|tuned`, `--out=<folder>`, `--pictures=<folder>`, `--no-warmup`, `--quit`. Changing the crowd or shortening the run marks the result NOT VALID.

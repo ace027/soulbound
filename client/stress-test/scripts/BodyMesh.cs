@@ -125,8 +125,51 @@ public sealed class BodyMesh
     public BodyMesh Weapon(int rings, int segs) =>
         Tube("weapon", _rig.Joints[_rig.Index("weapon")] + new Vector3(0, 0.05f, 1.15f), 0.022f, 0.035f, rings, segs, 0.4f);
 
+    /// <summary>A player's five parts, as separate body, armor, hair, cloth and weapon would have.</summary>
+    public static BodyMesh[] PlayerParts(Rig rig) => new[]
+    {
+        new BodyMesh(rig).Body(0, 12, 20).Fingers(5, 8),
+        new BodyMesh(rig).Body(0.022f, 9, 18, head: false),
+        new BodyMesh(rig).Hair(9, 12),
+        new BodyMesh(rig).Cloth(12, 20, true),
+        new BodyMesh(rig).Weapon(12, 16),
+    };
+
+    /// <summary>A near soldier's skin and gear.</summary>
+    public static BodyMesh[] SoldierParts(Rig rig) => new[]
+    {
+        new BodyMesh(rig).Body(0, 7, 12),
+        new BodyMesh(rig).Body(0.02f, 6, 12, head: false).Cloth(6, 12, false).Weapon(8, 10),
+    };
+
+    public static BodyMesh StandIn(Rig rig) => new BodyMesh(rig).Body(0.02f, 3, 6).Cloth(2, 5, false).Weapon(2, 4);
+
     /// <summary>A finished mesh, with automatic detail levels like an imported model.</summary>
     public ArrayMesh Build(bool lods)
+    {
+        if (!lods)
+        {
+            var a = Arrays();
+            var plain = new ArrayMesh();
+            plain.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
+            return plain;
+        }
+        return Importer().GetMesh();
+    }
+
+    /// <summary>The skinned mesh with its detail levels, before it is packed for drawing.</summary>
+    public ImporterMesh Importer()
+    {
+        var a = Arrays();
+        a[(int)Mesh.ArrayType.Bones] = _bones.ToArray();
+        a[(int)Mesh.ArrayType.Weights] = _weights.ToArray();
+        var importer = new ImporterMesh();
+        importer.AddSurface(Mesh.PrimitiveType.Triangles, a);
+        importer.GenerateLods(60, 25, new Godot.Collections.Array());
+        return importer;
+    }
+
+    private Godot.Collections.Array Arrays()
     {
         var a = new Godot.Collections.Array();
         a.Resize((int)Mesh.ArrayType.Max);
@@ -135,17 +178,6 @@ public sealed class BodyMesh
         a[(int)Mesh.ArrayType.TexUV] = _uvs.ToArray();
         a[(int)Mesh.ArrayType.TexUV2] = _uv2.ToArray();
         a[(int)Mesh.ArrayType.Index] = _index.ToArray();
-        if (!lods)
-        {
-            var plain = new ArrayMesh();
-            plain.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
-            return plain;
-        }
-        a[(int)Mesh.ArrayType.Bones] = _bones.ToArray();
-        a[(int)Mesh.ArrayType.Weights] = _weights.ToArray();
-        var importer = new ImporterMesh();
-        importer.AddSurface(Mesh.PrimitiveType.Triangles, a);
-        importer.GenerateLods(60, 25, new Godot.Collections.Array());
-        return importer.GetMesh();
+        return a;
     }
 }
