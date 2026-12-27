@@ -387,6 +387,8 @@ def main():
     a, extra = p.parse_known_args()
     if os.cpu_count() < 4:
         sys.exit("this needs four processor cores: two for the server and two for the bots")
+    if a.memory and a.warmup + a.seconds < 300:
+        sys.exit("--memory compares parts of the run, so it needs at least five minutes")
     build()
 
     sets = []
