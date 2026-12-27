@@ -10,7 +10,7 @@ internal sealed record ChangeRow(string Scenario, string Shot, int Run, int Fram
 }
 
 /// <summary>What one program saved in one go: its lines, and why they don't count if it said so.</summary>
-/// <param name="Facts">What the program says about the computer.</param>
+/// <param name="Facts">What the program says about the computer. Indented lines are about the shots.</param>
 internal sealed record ChangeResult(IReadOnlyList<ChangeRow> Rows, string? Invalid, IReadOnlyList<string> Facts)
 {
     public const string OnlySome = "only some of the shots ran";
@@ -34,7 +34,7 @@ internal sealed record ChangeResult(IReadOnlyList<ChangeRow> Rows, string? Inval
         if (lines.Length == 0 || lines[0] != ChangeReport.CsvHeader) throw new ArgumentException($"The {program} file is not a changing-world report: its columns are different.");
         string[] names = lines[0].Split(',');
         var rows = lines.Skip(1).Select(Row).ToList();
-        string[] said = text.Split('\n', StringSplitOptions.TrimEntries);
+        string[] said = [.. text.Split('\n').Select(l => l.TrimEnd())];
         string? invalid = said.Take(3).FirstOrDefault(l => l.StartsWith(NotValid))?[NotValid.Length..];
         if (invalid == null && rows.Any(r => r.LostFocus)) invalid = "another window took over during the test";
         return new ChangeResult(rows, invalid, [.. said.Where(l => FactNames.Any(l.StartsWith))]);
