@@ -118,6 +118,7 @@ Full tables: `reports/world-run16.md`. Each rule was also tested on its own agai
 - **Prices stay between half and double** (`world-compare-price-limits.md`): the price level ends at 0.66 of the start instead of 0.05. Weapons sit near the 50 coin floor because bots make more than they need.
 - **Coin piles up.** Repairs, tax and NPC purchases remove about 1% of the coin made. The spec's big sinks, settlements and armies, come in Phase 3.
 - **The vow works for Peaceful players** (`world-compare-vow.md`): deaths by players fall from 0.39 to 0.19 per 100 h. For Crafters and Casuals, where a quarter take it, the group as a whole shows no clear effect.
+- **A stronger karma push, up to 4 times instead of 2** (`world-compare-karma-tilt.md`): fewer Slime rebirths for everyone (Griefers 24.8% to 19.8%, others 18.4% to 10.1%), because nearly every soul earns mercy just by playing. Tested, not adopted.
 - **PvP shortens lives toward the 12 h target** (`world-compare-pvp.md`): the median life is 40.3 h without PvP and 22.7 h with it.
 - **Protection in every life, not only the first** (`world-compare-fledgling.md`): victims below level 10 fall from 10.4% to 0.8% of Griefer kills, with no clear effect on Griefers' share of all deaths.
 
