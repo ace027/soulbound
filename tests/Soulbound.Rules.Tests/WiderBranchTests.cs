@@ -118,6 +118,29 @@ public class WiderBranchTests
     }
 
     [Fact]
+    public void AFirstLifeBatchStopsAfterOneLifeAndNotesItsXpAtEqualAges()
+    {
+        var bots = BotFactory.Build(TestData.Content, 3, 24, "slime");
+        foreach (var b in bots) new Simulator(TestData.Content, 90, firstLifeHours: 13).Run(b);
+        Assert.All(bots, b =>
+        {
+            var life = Assert.Single(b.Lives);
+            Assert.True(life.XpAtHours[0] <= life.XpAtHours[1] && life.XpAtHours[1] <= life.XpAtHours[2]);
+            if (life.TurningEnded) Assert.InRange(life.PlayHours, 13, 16); else Assert.True(life.PlayHours < 16);
+        });
+        Assert.Contains(bots, b => b.Lives[0].XpAtHours[0] < b.Lives[0].XpAtHours[1]);
+    }
+
+    [Fact]
+    public void NotingXpDoesNotChangeHowALifePlays()
+    {
+        var full = BotFactory.Build(TestData.Content, 3, 12, "human"); var first = BotFactory.Build(TestData.Content, 3, 12, "human");
+        foreach (var b in full) new Simulator(TestData.Content, 30).Run(b);
+        foreach (var b in first) new Simulator(TestData.Content, 30, firstLifeHours: 12).Run(b);
+        Assert.Equal(full.Select(b => b.Lives[0].XpAtHours[1]), first.Select(b => b.Lives[0].XpAtHours[1]));
+    }
+
+    [Fact]
     public void ASlimeThatNeverHuntsCanBecomeAGreaterSlime()
     {
         var content = ContentSet.Load(TestData.DataDir);

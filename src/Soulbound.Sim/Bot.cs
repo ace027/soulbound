@@ -6,7 +6,7 @@ public sealed record LifeRecord(
     int BotId, string Personality, string Schedule, int LifeIndex, string RaceId, string FinalForm, int MaxStage, int LifeLevel,
     double PlayHours, double[] StageHours, double[] StageDay, double BornDay, double EndDay, int CatalogSkills, int RaceSkills,
     double Essence, int Imprints, string End, bool TurningEnded, int Revived, int MaxMastery, List<string> Skills, List<string> Purchases, string? DeathImprint,
-    string? TargetBranch, bool TopUp, string TopForm, double DuelsWon, double EliteKills, double ChampionKills)
+    string? TargetBranch, bool TopUp, string TopForm, double DuelsWon, double EliteKills, double ChampionKills, double[] XpAtHours)
 {
     /// <summary>How a life that its player ended at a shrine is recorded.</summary>
     public const string Passed = "passed into the Drift";
@@ -27,6 +27,8 @@ public sealed class BotAgent
     public double Clock { get; set; }          // real minutes since the turning opened
     public double BudgetMinutes { get; set; }  // play time left today
     public List<LifeRecord> Lives { get; } = [];
+    /// <summary>XP this life had earned when it passed each of <see cref="Simulator.XpHourMarks"/>.</summary>
+    public List<double> XpAtHours { get; } = [];
     public int RevivedThisLife { get; set; }
     /// <summary>How long this life goes on after its last evolution before the bot ends it at a shrine (0 = never).</summary>
     public double PassAfterIdleHours { get; set; }
@@ -60,8 +62,12 @@ public sealed class BotAgent
 }
 
 /// <summary>Plays one bot through a turning. Bots choose actions; the Rules library decides what happens.</summary>
-public sealed class Simulator(ContentSet content, int days, SharedWorld? world = null)
+/// <param name="firstLifeHours">Diagnostic, for comparing races: when above 0, each bot stops when its first life ends or reaches this many play hours.</param>
+public sealed class Simulator(ContentSet content, int days, SharedWorld? world = null, double firstLifeHours = 0)
 {
+    /// <summary>The play hours at which a life's XP is noted, for comparing races at equal age. A life that ends earlier keeps its final XP.</summary>
+    public static readonly double[] XpHourMarks = [6, 12, 25];
+
     private readonly SharedWorld? _world = world;
     private readonly ContentSet _c = content;
     private readonly GameConfig _cfg = content.Config;
@@ -72,7 +78,13 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         for (var day = 0; day < days; day++)
         {
             StartDay(bot, day);
-            while (bot.BudgetMinutes > 0) PlayStep(bot);
+            while (bot.BudgetMinutes > 0)
+            {
+                PlayStep(bot);
+                if (firstLifeHours <= 0) continue;
+                if (bot.Lives.Count > 0) return;
+                if (bot.Life.PlayMinutes >= firstLifeHours * 60) { Record(bot, "stopped", turningEnded: true, SoulEngine.Distill(_c, bot.Soul, bot.Life)); return; }
+            }
         }
         Close(bot);
     }
@@ -97,7 +109,11 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     internal void Spend(BotAgent bot, LifeState before, double seconds)
     {
         var minutes = seconds / 60.0;
-        if (ReferenceEquals(before, bot.Life)) LifeEngine.Advance(bot.Life, minutes, playing: true);
+        if (ReferenceEquals(before, bot.Life))
+        {
+            LifeEngine.Advance(bot.Life, minutes, playing: true);
+            while (bot.XpAtHours.Count < XpHourMarks.Length && bot.Life.PlayMinutes >= XpHourMarks[bot.XpAtHours.Count] * 60) bot.XpAtHours.Add(bot.Life.XpEarned);
+        }
         bot.Clock += minutes; bot.BudgetMinutes -= minutes;
         if (!ReferenceEquals(before, bot.Life)) { bot.Life.ClockMinutes = bot.Clock; bot.Life.BornClockMinutes = bot.Clock; bot.Life.StageLog[0] = new StageReach(1, 0, bot.Clock, 1); }
     }
@@ -112,7 +128,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     {
         var race = bot.ForceFirstRace is { } forced && bot.Soul.Lives == 0 ? _c.Races[forced] : SoulEngine.DrawRace(_c, bot.Soul, bot.Rng, _world?.On.Karma == true);
         bot.Life = LifeEngine.Create(_c, race, bot.Clock, bot.Soul);
-        bot.Region = "sunfields"; bot.RevivedThisLife = 0;
+        bot.Region = "sunfields"; bot.RevivedThisLife = 0; bot.XpAtHours.Clear();
         bot.Life.CurrentRegion = bot.Region; bot.Life.VisitedRegions.Add(bot.Region);
         PickGoal(bot);
         bot.TargetBranch = bot.GoalFormId;   // the branch it picked at birth
@@ -132,7 +148,8 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
             l.PlayMinutes / 60, stageHours, stageDay, l.BornClockMinutes / 1440, bot.Clock / 1440, l.SkillsUnlocked, l.RaceSkills,
             d.Earned, d.Purchases.Count, end, turningEnded, bot.RevivedThisLife, l.Skills.Values.Select(s => s.Level).DefaultIfEmpty(0).Max(), earned, d.Purchases, d.DeathImprint, bot.TargetBranch, bot.TopUp,
             string.Join(",", l.Form.OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Key}:{kv.Value:0}")),
-            l.Counter(Counters.DuelsWon), l.Counter(Counters.EliteKills), l.Counter(Counters.ChampionKills)));
+            l.Counter(Counters.DuelsWon), l.Counter(Counters.EliteKills), l.Counter(Counters.ChampionKills),
+            XpHourMarks.Select((_, i) => i < bot.XpAtHours.Count ? bot.XpAtHours[i] : l.XpEarned).ToArray()));
     }
 
     // ------------------------------------------------------------- one step

@@ -3,7 +3,7 @@ using System.Text.Json;
 using Soulbound.Rules;
 using Soulbound.Sim;
 
-// usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out] [--first-race slime] [--personality social]
+// usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out] [--first-race slime] [--personality social] [--first-life-hours 25]
 //        [--phase 2 [--off economy,pvp,karma,vow] [--set stalk=0.4,pvp-damage=0.3]]
 var opts = ParseArgs(args);
 var seed = int.Parse(opts.GetValueOrDefault("seed", "42"));
@@ -20,11 +20,13 @@ var firstRace = opts.GetValueOrDefault("first-race");
 if (firstRace is not null && !content.Races.ContainsKey(firstRace)) { Console.Error.WriteLine($"unknown race '{firstRace}'"); return 1; }
 var personality = opts.GetValueOrDefault("personality");
 if (personality is not null && !content.Config.Assumed.Bots.Personalities.ContainsKey(personality)) { Console.Error.WriteLine($"unknown personality '{personality}'"); return 1; }
+var firstLifeHours = double.Parse(opts.GetValueOrDefault("first-life-hours", "0"), System.Globalization.CultureInfo.InvariantCulture);
 var shared = opts.GetValueOrDefault("phase", "1") == "2";
+if (shared && firstLifeHours > 0) { Console.Error.WriteLine("--first-life-hours works only without --phase 2"); return 1; }
 if (shared) ApplySettings(content.Config, opts.GetValueOrDefault("set"));
 var bots = BotFactory.Build(content, seed, botCount, firstRace, personality, shared ? content.Config.Assumed.SharedWorld.MixSpecShares : null);
 SharedWorld? world = null;
-var sim = new Simulator(content, days);
+var sim = new Simulator(content, days, firstLifeHours: firstLifeHours);
 var clock = Stopwatch.StartNew();
 if (shared)
 {
@@ -38,7 +40,7 @@ Console.WriteLine($"Simulated {bots.Count} bots × {days} days in {clock.Elapsed
 // come only from rebirth; top-up bots start as the short race and are kept out of the overall tables.
 var minLives = content.Config.Assumed.Bots.MinLivesPerRace;
 var topUps = new List<BotAgent>();
-for (var round = 0; round < 20 && !shared; round++)   // extra bots would change a shared world
+for (var round = 0; round < 20 && !shared && firstLifeHours <= 0; round++)   // extra bots would change a shared world, and a first-life batch compares one race at a time
 {
     var have = bots.Concat(topUps).SelectMany(b => b.Lives).GroupBy(l => l.RaceId).ToDictionary(g => g.Key, g => g.Count());
     var added = new List<BotAgent>();

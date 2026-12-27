@@ -109,6 +109,13 @@ python3 tools/batch.py report --dir <dir> --label "run 8" --out reports/batch-ru
 python3 tools/batch.py compare --old <dir> --new <dir> --old-label "run 7" --new-label "run 8" --out reports/batch-compare
 ```
 
+To compare races, start the same bots once as each race and stop each after its first life or 25 play hours, then:
+
+```
+python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <dir>/<race> --first-race <race> --first-life-hours 25
+python3 tools/batch.py parity --race human=<dir>/human --race slime=<dir>/slime --race mycelium=<dir>/mycelium --out reports/race-parity-12h
+```
+
 Reports: `reports/batch-run17.md` (the current code), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md` and `reports/peaceful-pace-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
 ### Run 17 (shrine ending, Peaceful bots move on; 20 seeds, 1,000 bots; medians with 90% ranges)
@@ -144,6 +151,18 @@ Full tables: `reports/world-run16.md`. Each rule was also tested on its own agai
 - **The stronger push for cruelty only** (`world-compare-cruelty-tilt.md`): Griefers reborn as a Slime go from 24.8% to 32.3%; everyone else, no clear effect. Tested, not adopted: karma stays at up to double for both sides.
 - **PvP shortens lives toward the 12 h target** (`world-compare-pvp.md`): the median life is 40.3 h without PvP and 22.7 h with it.
 - **Protection in every life, not only the first** (`world-compare-fledgling.md`): victims below level 10 fall from 10.4% to 0.8% of Griefer kills, with no clear effect on Griefers' share of all deaths.
+
+### Race parity (the spec's measure since 2026-12-26)
+
+`reports/race-parity-12h.md`, 20 seeds x 1,000 bots, with the run 17 bots. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison. The checks marked (run 10) were made before run 17 changed how bots play:
+
+- **The old measure rewards short lives (run 10).** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The new measure moves by -2.5% [-4.2% to -1.2%].
+- **It compares different players (run 10).** About 95% of Slime play hours and 93% of Mycelium hours belong to Fighters, against 39% of Human hours.
+- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -9.4% [-10.9% to -7.3%], Slime +0.4% [-0.2% to +1.9%], Mycelium +8.9% [+6.5% to +10.1%]: all within 25%. The old measure gives Human -2.4%, against -45.2% in run 10, when Human lives ran far longer than Slime and Mycelium lives.
+- **Deaths are shown on their own.** 59.8% of Mycelium Fighter lives get to 12 h without dying, against 91.8% for Human and 95.2% for Slime.
+- **By playstyle,** Crafter Slimes are 33.7% behind [29.7% to 37.3%]. Human Casuals are not clear. Peaceful Slimes were 34.4% behind before run 17 made Peaceful bots move on, and are now 21.1% behind.
+- **It reads a known handicap (run 10).** Giving Humans 25% less XP lowers their score by 29.5% [27.6% to 30.8%]. Levels by 12 h would show only 13.2%.
+- **Locked forms still move it (run 10).** Locking every Human Stage 3 form raises the Human score by 25.5% [22.9% to 27.4%], probably because bots with no goal go back to their usual mix of actions. Rerun it as more forms are unlocked.
 
 ### Run 10 (wider Stage 2 conditions; 20 seeds, 1,000 bots; medians with 90% ranges)
 
