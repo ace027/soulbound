@@ -1,0 +1,48 @@
+using System.Reflection;
+using static Soulbound.Rules.Tests.TestData;
+
+namespace Soulbound.Rules.Tests;
+
+public class SavedLifeTests
+{
+    private static byte[] Bytes(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); return room.ToArray(); }
+    private static LifeState Again(byte[] saved) => SavedLife.Read(Content, new BinaryReader(new MemoryStream(saved)));
+
+    /// <summary>Sets every property that can be set to something it doesn't start with, so a property added later is covered without touching this test.</summary>
+    private static void Fill(object o, ref int next)
+    {
+        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id")))
+        {
+            next++;
+            if (p.PropertyType == typeof(int)) p.SetValue(o, next); else if (p.PropertyType == typeof(double)) p.SetValue(o, next + 0.1); else if (p.PropertyType == typeof(bool)) p.SetValue(o, true);
+            else if (p.PropertyType == typeof(string)) p.SetValue(o, "text " + next); else Assert.Fail($"give {p.Name} a value here");
+        }
+    }
+
+    [Fact]
+    public void EveryPartOfALifeComesBack()
+    {
+        var l = NewLife("slime"); var next = 0; Fill(l, ref next);
+        foreach (var tally in (Tally[])[l.Current, l.Lifetime, l.Form, l.Counters]) { tally["fire"] = ++next + 0.3; tally["a"] = ++next; }
+        l.ContextsSeen["here"] = ++next; l.SitesFound["cave"] = ++next; l.VisitedRegions.Add("sunfields"); l.EarnedThisLife.AddRange(["b", "a"]);
+        l.AddDistinct("species", "wolf"); l.AddDistinct("species", "bear"); l.AddDistinct("materials", "iron");
+        foreach (var id in (string[])["ember_touch", "endurance"]) { var s = new SkillState { Id = id, Echo = id == "endurance" }; Fill(s, ref next); l.Skills[id] = s; }
+        l.StageLog.Add(new StageReach(3, 1.5, 2.5, 9));
+
+        var back = Again(Bytes(l));
+
+        foreach (var p in typeof(LifeState).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            if (p.Name == "Skills") Assert.Equivalent(l.Skills.Values.ToList(), back.Skills.Values.ToList(), strict: true);
+            else Assert.Equal(p.GetValue(l), p.GetValue(back));
+        Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));
+        Assert.Equal(l.Skills.Keys, back.Skills.Keys); Assert.Equal(l.Counters.Keys, back.Counters.Keys);   // in the same order
+        Assert.Equal(Bytes(l), Bytes(back));
+    }
+
+    [Fact]
+    public void ALifeSavedByAnUnknownVersionIsRefused()
+    {
+        var saved = Bytes(NewLife()); saved[0] = 200;
+        Assert.Throws<InvalidDataException>(() => Again(saved));
+    }
+}

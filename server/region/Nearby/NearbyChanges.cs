@@ -7,6 +7,7 @@ namespace Soulbound.Regions.Nearby;
 /// <summary>
 /// Tells each player about every fighter within <see cref="Range"/> and every hit on them. It sends only what changed since the last picture the player is known to have,
 /// so a lost packet repairs itself with the next one. Hits are sent once: they are only for show, and a player's own results come separately.
+/// Players can arrive and leave: someone who comes back is told what changed since the last picture they had here, or everything if that is too long ago.
 /// <see cref="NearbyView"/> reads it.
 /// </summary>
 public sealed class NearbyChanges : INearby
@@ -36,7 +37,9 @@ public sealed class NearbyChanges : INearby
         var now = _looks[_update % Kept];
         for (var i = 0; i < now.Length; i++)
         {
-            var f = region.Everyone[i]; _x[i] = f.X; _z[i] = f.Z;
+            var f = region.Everyone[i];
+            if (!f.Present) { _x[i] = float.NaN; _hashes[i] = 0; continue; }   // is near nobody
+            _x[i] = f.X; _z[i] = f.Z;
             now[i] = LooksOf(f, now[i]); _hashes[i] = now[i].Hash(i);
         }
         var most = 16 + now.Length * BytesPerFighter + region.Hits.Count * BytesPerHit;
@@ -50,7 +53,6 @@ public sealed class NearbyChanges : INearby
         _region = region; _words = (all + 63) / 64;
         _hashes = new ulong[all]; _x = new float[all]; _z = new float[all];
         _seen = new ulong[region.Players.Count * Kept * _words]; _received = new int[region.Players.Count]; Array.Fill(_received, -1);
-        byte WhatOf(string id) { if (!_what.TryGetValue(id, out var n)) _what.Add(id, n = checked((byte)_what.Count)); return n; }
         var fixedLooks = region.Everyone.Select(f => f switch
         {
             Player p => new Looks { Kind = Looks.KindOf(Looks.Player, f.Side), What = WhatOf(p.Life.Race.Id) },
@@ -61,6 +63,8 @@ public sealed class NearbyChanges : INearby
         for (var u = 0; u < Kept; u++) _looks[u] = [.. fixedLooks];
     }
 
+    private byte WhatOf(string id) { if (!_what.TryGetValue(id, out var n)) _what.Add(id, n = checked((byte)_what.Count)); return n; }
+
     private Looks LooksOf(Fighter f, in Looks before)
     {
         var at = before with { X = Looks.Place(f.X), Z = Looks.Place(f.Z) };
@@ -68,7 +72,7 @@ public sealed class NearbyChanges : INearby
         {
             case Player p:
                 var stats = LifeEngine.Derive(p.Life);
-                return at with { Health = Looks.Share(p.Hp, stats.MaxHp), Will = Looks.Share(p.Will, Formulas.MaxWill(p.Life.Content.Config.Spec.Will, stats.Resolve)), Level = (ushort)p.Life.LifeLevel, Stage = (byte)p.Life.Stage };
+                return at with { Health = Looks.Share(p.Hp, stats.MaxHp), Will = Looks.Share(p.Will, Formulas.MaxWill(p.Life.Content.Config.Spec.Will, stats.Resolve)), Level = (ushort)p.Life.LifeLevel, Stage = (byte)p.Life.Stage, What = WhatOf(p.Life.Race.Id) };   // someone who arrives brings their race along
             case Squad s: return at with { Health = Looks.Share(s.Hp, s.MaxHp), Will = Looks.Share(s.Morale, 1) };
             case Creature c: return at with { Health = Looks.Share(c.Hp, c.Foe.MaxHp) };
             default: throw new InvalidOperationException();

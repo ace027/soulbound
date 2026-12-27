@@ -9,7 +9,9 @@ namespace Soulbound.Regions;
 
 // The test's own packet format, over UDP. Anything that must arrive is numbered and sent again until the other side says it has it.
 // Player to server: Hello, then Play 20 times a second. Server to player: Welcome, then State every update, then Bye.
-public enum PacketKind : byte { Hello = 1, Play, Welcome, State, Bye }
+// After a player goes to another region, the old server sends Left until the player has the last messages. It looks like State, but only its messages count.
+// State starts with how often the player crossed a border. The server with the highest number is the one the player is on.
+public enum PacketKind : byte { Hello = 1, Play, Welcome, State, Bye, Left }
 public enum MessageKind : byte { Result = 1, Gain, WorldChange }
 
 /// <summary>What the server must get across: the result of an action, something gained for good, or a change to the place the player is in.</summary>

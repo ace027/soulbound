@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="..\common\*.cs" LinkBase="common" />
   </ItemGroup>
 

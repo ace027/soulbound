@@ -1,6 +1,7 @@
 using Soulbound.Bots;
 using Soulbound.Regions;
 using Soulbound.Regions.Nearby;
+using Soulbound.Regions.Saving;
 
 namespace Soulbound.Region.Tests;
 
@@ -20,7 +21,7 @@ public class NearbyTests
     /// <summary>What the player should see, worked out the slow way.</summary>
     private static void AssertRight(Regions.Region region, Player me, NearbyView view)
     {
-        bool Near(Fighter f) => (f.X - me.X) * (f.X - me.X) + (f.Z - me.Z) * (f.Z - me.Z) <= NearbyChanges.Range * NearbyChanges.Range;
+        bool Near(Fighter f) => f.Present && (f.X - me.X) * (f.X - me.X) + (f.Z - me.Z) * (f.Z - me.Z) <= NearbyChanges.Range * NearbyChanges.Range;
         Assert.Equal(region.Updates - 1, view.Newest);
         Assert.Equal(region.Everyone.Where(f => f != me && Near(f)).Select(f => f.Id), view.Ids);
         foreach (var (id, l) in view.Ids.Zip(view.Fighters))
@@ -88,6 +89,36 @@ public class NearbyTests
         Next(); Assert.Contains(other.Id, view.Ids);
         (other.X, other.Z) = (x, z);
         Next(); Assert.DoesNotContain(other.Id, view.Ids);
+    }
+
+    [Fact]
+    public void PlayersArriveLeaveAndComeBack()
+    {
+        var before = new Regions.Region(Content.Set, Scenario.Make("battle"), 2); before.Update([]); var records = new PlayerRecord();
+        var region = new Regions.Region(Content.Set, WorldMap.Region(0) with { Fights = before.Scenario.Fights }, 2, empty: true); var nearby = new NearbyChanges(); var views = region.Players.Select(_ => new NearbyView()).ToArray();
+        int Next(params int[] arriving)
+        {
+            region.Update([], arriving.Select(id => new Arrival(id, records.Write(before.Players[id], region.Updates))).ToList()); nearby.Begin(region); var bytes = 0;
+            foreach (var p in region.Players.Where(p => p.Present))
+            {
+                var pieces = Pieces(nearby, p); bytes += pieces.Sum(b => b.Length);
+                Give(views[p.Id], region.Updates - 1, pieces); nearby.Received(p.Id, region.Updates - 1); AssertRight(region, p, views[p.Id]);
+            }
+            return bytes;
+        }
+        Next(); Next(3); Assert.DoesNotContain(views[3].Ids, id => id < region.Players.Count);   // nobody else is here
+        var everyone = Enumerable.Range(0, 80).Where(id => id != 3).ToArray(); Next(everyone);   // those in the battle
+        Assert.Equal(everyone, views[3].Ids.Where(id => id < region.Players.Count));
+        // Their places here held someone else's life until they came, so the race must be theirs.
+        var races = views[3].Ids.Zip(views[3].Fighters).Where(f => f.First < region.Players.Count).GroupBy(f => before.Players[f.First].Life.Race.Id, f => f.Second.What).ToList();
+        Assert.True(races.Count > 2); Assert.All(races, r => Assert.Single(r.Distinct())); Assert.Equal(races.Count, races.Select(r => r.First()).Distinct().Count());
+
+        foreach (var away in new[] { 5, NearbyChanges.Kept + 5 })   // back while the server still has their last picture, and after that
+        {
+            region.Players[4].X = Scenario.Size / 2; Next(); Assert.False(region.Players[4].Present); Assert.DoesNotContain(4, views[3].Ids);
+            var last = views[4].Newest; for (var i = 1; i < away; i++) Next();
+            Next(4); Assert.Contains(4, views[3].Ids); Assert.Equal(last + away + 1, views[4].Newest);
+        }
     }
 
     [Fact]

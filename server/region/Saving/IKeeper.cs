@@ -14,23 +14,44 @@ public readonly record struct Gain(long Number, int Update, int Player, GainKind
 /// and the wait counts in the response time.
 /// </summary>
 /// <remarks>
-/// Players who arrive or leave change the region, so a crossing must enter it as an <see cref="Input"/> in the action log, or a replay won't match.
-/// Today the region stops everyone at its edge (<see cref="Region.KeepInside"/>); that is the place to start a crossing.
+/// Leaving is decided inside the region (<see cref="Region.Departures"/>) and an arrival is given to <see cref="Region.Update"/>, which logs it, so a replay matches.
+/// A crossing is one database change: the row's owner becomes the other region in the same step that saves the player. So a player always belongs to exactly one region, even if a server stops halfway.
 /// </remarks>
 public interface IKeeper : IDisposable
 {
+    /// <summary>Before the first update. The players an earlier server of this region saved, or null if there was none.</summary>
+    IReadOnlyList<Arrival>? Recover() => null;
+    /// <summary>The same players as rows, for a test to look at.</summary>
+    IReadOnlyList<SavedPlayer> Recovered => [];
+    /// <summary>After <see cref="Recover"/> gave null: saves the players of the new region, and waits until it is done.</summary>
+    void Begin(Region region) { }
+    /// <summary>Players who came over a border since the last call. The region must take them in its next update.</summary>
+    IReadOnlyList<Arrival> Arrivals() => [];
+    /// <summary>When a player's record was made, as a <see cref="System.Diagnostics.Stopwatch"/> time. For someone in <see cref="Arrivals"/>, that is when they left.</summary>
+    long LeftAt(int player) => 0;
     /// <summary>After every update, with the gains it made, in order. The region may only be read during the call.</summary>
     void Keep(Region region, IReadOnlyList<Gain> gains);
     /// <summary>Every gain up to and including this number is safe.</summary>
     long SavedThrough { get; }
+    /// <summary>How long the oldest records that aren't saved yet have been waiting. The server stops the world when this gets too long, because a crash would undo too much.</summary>
+    TimeSpan Behind => TimeSpan.Zero;
+    /// <summary>Waits until more is saved, but no longer than this.</summary>
+    void WaitForMore(TimeSpan most) => Thread.Sleep(most);
+    /// <summary>After the last update: saves everyone, and waits until it is done.</summary>
+    void Finish(Region region) { }
+    /// <summary>Counts for the timing report, or null if there is nothing to say.</summary>
+    object? Report() => null;
 }
 
 public static class Keepers
 {
-    public static IKeeper Make(string name) => name switch
+    /// <param name="database">How to reach the database: an Npgsql connection string.</param>
+    /// <param name="region">This region's number, the same after every restart.</param>
+    public static IKeeper Make(string name, string? database = null, int region = 0) => name switch
     {
         "none" => new NoSaving(),
-        _ => throw new ArgumentException($"no saving called {name}: use none"),
+        "postgres" => new PostgresKeeper(database ?? throw new ArgumentException("saving with postgres needs a database"), region),
+        _ => throw new ArgumentException($"no saving called {name}: use none or postgres"),
     };
 }
 

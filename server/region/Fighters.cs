@@ -12,13 +12,15 @@ public abstract class Fighter
     public float X { get; set; }
     public float Z { get; set; }
     public abstract double Hp { get; set; }
+    /// <summary>False for a player who is in another region or not in the game. Their place in the lists stays empty: they can't be found, hit or moved.</summary>
+    public bool Present { get; internal set; } = true;
     internal Fighter? NextInCell;
     internal int Cell = -1;
 }
 
 public sealed class Player : Fighter
 {
-    public required LifeState Life { get; init; }
+    public required LifeState Life { get; set; }
     public override double Hp { get => Life.Hp; set => Life.Hp = value; }
     public double Will { get; set; }
     public float MoveX { get; set; }
@@ -27,6 +29,10 @@ public sealed class Player : Fighter
     public int Falls { get; set; }
     public int Deaths { get; set; }
     public int Actions { get; set; }
+    /// <summary>The number of the last action that counted, so that none counts twice when another server takes over.</summary>
+    public int LastAction { get; set; }
+    /// <summary>How often this player went from one region to another.</summary>
+    public int Crossings { get; set; }
 }
 
 /// <summary>Ten soldiers with one brain, treated as a single formation (Settlements and war tab).</summary>

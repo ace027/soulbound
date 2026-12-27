@@ -8,18 +8,38 @@ public sealed record Fight(float X, float Z, bool Battle, int FirstPlayer, int P
     public int UpdatesPerAction => Battle ? Scenario.UpdatesPerSecond : 2 * Scenario.UpdatesPerSecond;
 }
 
+/// <summary>The number of the region on each side, or -1 at the edge of the world.</summary>
+public sealed record Borders(int West, int East, int North, int South);
+
+/// <summary>Permanent gains per player and hour of play.</summary>
+public sealed record GainRates(double Levels, double Skills, double Evolutions, double Deaths)
+{
+    /// <summary>What the simulator's bots gain: 20 seeds of 1,000 bots over 90 days with the run 19 rules, median seed. Every seed was within 3% of these.</summary>
+    public static readonly GainRates Simulator = new(2.068, 0.2747, 0.0943, 0.0201);
+    public GainRates Times(double by) => new(Levels * by, Skills * by, Evolutions * by, Deaths * by);
+}
+
 /// <summary>One crowd from the server load test plan. Every number here is an assumption for the test, not a game rule.</summary>
-public sealed class Scenario
+public sealed record Scenario
 {
     public const int UpdatesPerSecond = 20;
     public const float Size = 2000;   // metres on a side; the spec gives no region size
     private const int Elsewhere = 65, FightingCreatures = 100, IdleCreatures = 100, FrontPlayers = 80;
 
     public required string Name { get; init; }
+    /// <summary>Places for players. In a world of several regions that is everyone in the world, and most places in a region are empty.</summary>
     public required int Players { get; init; }
     public required IReadOnlyList<Fight> Fights { get; init; }
     /// <summary>Actions a second that also change the world. All come from the first fight's players, or from everyone on a normal day.</summary>
     public required int WorldChangesPerSecond { get; init; }
+    /// <summary>The regions next to this one, or null if nobody can leave.</summary>
+    public Borders? Borders { get; init; }
+    /// <summary>Nobody leaves from this update on, so that a run doesn't end with players between two regions.</summary>
+    public int BordersCloseAt { get; init; } = int.MaxValue;
+    /// <summary>Permanent gains handed out at a fixed rate. Then falls never count as deaths. Null leaves it to what players earn.</summary>
+    public GainRates? PlannedGains { get; init; }
+    /// <summary>Everyone starts just short of their first evolution, some closer than others.</summary>
+    public bool NearEvolution { get; init; }
     /// <summary>
     /// Every squad keeps marching between the battlefield and the ground behind it, where a town stands if there is one, and hits whoever is in reach on the way.
     /// It is a stress test of pathfinding, beyond the plan's crowds: there, squads start among their enemies and hardly move.

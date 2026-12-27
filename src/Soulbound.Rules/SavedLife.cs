@@ -1,0 +1,52 @@
+namespace Soulbound.Rules;
+
+/// <summary>
+/// One life as bytes, and back. Everything that decides what happens next is kept, in the same order, so a life that was saved and loaded goes on exactly like one that never was.
+/// What a life can work out again (which skills to check, the top affinities) is left out.
+/// </summary>
+public static class SavedLife
+{
+    /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
+    private const byte Format = 1;
+
+    public static void Write(LifeState l, BinaryWriter w)
+    {
+        w.Write(Format); w.Write(l.Race.Id); w.Write(l.FormId); w.Write(l.CurrentRegion);
+        w.Write(l.Stage); w.Write(l.FormLevel); w.Write(l.LifeLevel); w.Write(l.Evolutions); w.Write(l.SkillsUnlocked); w.Write(l.RaceSkills); w.Write(l.PlayerKills);
+        w.Write(l.FormXp); w.Write(l.XpEarned); w.Write(l.ClockMinutes); w.Write(l.PlayMinutes); w.Write(l.BornClockMinutes); w.Write(l.Hp); w.Write(l.Motes);
+        w.Write(l.LingeringDamage); w.Write(l.LingeringSeconds); w.Write(l.DriftTouchedUntilMinute); w.Write(l.DepthMultiplier); w.Write(l.DeedBonus);
+        w.Write(l.VowKeeper); w.Write(l.Oathbreaker); w.Write(l.AttackedAPlayer);
+        Write(w, l.Current); Write(w, l.Lifetime); Write(w, l.Form); Write(w, l.Counters);
+        Write(w, l.ContextsSeen); Write(w, l.SitesFound); Write(w, l.VisitedRegions); Write(w, l.EarnedThisLife);
+        w.Write(l.Distinct.Count); foreach (var (set, items) in l.Distinct) { w.Write(set); Write(w, items); }
+        w.Write(l.Skills.Count);
+        foreach (var (_, s) in l.Skills) { w.Write(s.Id); w.Write(s.Points); w.Write(s.Level); w.Write(s.LastUsedMinute); w.Write(s.UsesGroup); w.Write(s.UsesSingle); w.Write(s.UsesFleeing); w.Write(s.Echo); }
+        w.Write(l.StageLog.Count); foreach (var s in l.StageLog) { w.Write(s.Stage); w.Write(s.PlayMinutes); w.Write(s.ClockMinutes); w.Write(s.LifeLevel); }
+    }
+
+    public static LifeState Read(ContentSet c, BinaryReader r)
+    {
+        if (r.ReadByte() is var format && format != Format) throw new InvalidDataException($"a saved life has format {format}; this version reads {Format}");
+        var l = new LifeState { Content = c, Race = c.Races[r.ReadString()] }; l.FormId = r.ReadString(); l.CurrentRegion = r.ReadString();
+        l.Stage = r.ReadInt32(); l.FormLevel = r.ReadInt32(); l.LifeLevel = r.ReadInt32(); l.Evolutions = r.ReadInt32(); l.SkillsUnlocked = r.ReadInt32(); l.RaceSkills = r.ReadInt32(); l.PlayerKills = r.ReadInt32();
+        l.FormXp = r.ReadDouble(); l.XpEarned = r.ReadDouble(); l.ClockMinutes = r.ReadDouble(); l.PlayMinutes = r.ReadDouble(); l.BornClockMinutes = r.ReadDouble(); l.Hp = r.ReadDouble(); l.Motes = r.ReadDouble();
+        l.LingeringDamage = r.ReadDouble(); l.LingeringSeconds = r.ReadDouble(); l.DriftTouchedUntilMinute = r.ReadDouble(); l.DepthMultiplier = r.ReadDouble(); l.DeedBonus = r.ReadDouble();
+        l.VowKeeper = r.ReadBoolean(); l.Oathbreaker = r.ReadBoolean(); l.AttackedAPlayer = r.ReadBoolean();
+        foreach (var tally in (Tally[])[l.Current, l.Lifetime, l.Form, l.Counters]) for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); tally[name] = r.ReadDouble(); }
+        foreach (var counts in (Dictionary<string, int>[])[l.ContextsSeen, l.SitesFound]) for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); counts[name] = r.ReadInt32(); }
+        foreach (var texts in (ICollection<string>[])[l.VisitedRegions, l.EarnedThisLife]) for (var n = r.ReadInt32(); n > 0; n--) texts.Add(r.ReadString());
+        for (var sets = r.ReadInt32(); sets > 0; sets--) { var set = r.ReadString(); for (var n = r.ReadInt32(); n > 0; n--) l.AddDistinct(set, r.ReadString()); }
+        for (var n = r.ReadInt32(); n > 0; n--)
+        {
+            var s = new SkillState { Id = r.ReadString(), Points = r.ReadDouble(), Level = r.ReadInt32(), LastUsedMinute = r.ReadDouble(), UsesGroup = r.ReadInt32(), UsesSingle = r.ReadInt32(), UsesFleeing = r.ReadInt32(), Echo = r.ReadBoolean() };
+            l.Skills[s.Id] = s;
+        }
+        for (var n = r.ReadInt32(); n > 0; n--) l.StageLog.Add(new StageReach(r.ReadInt32(), r.ReadDouble(), r.ReadDouble(), r.ReadInt32()));
+        return l;
+    }
+
+    private static void Write(BinaryWriter w, Tally t) { w.Write(t.Count); foreach (var (name, v) in t) { w.Write(name); w.Write(v); } }
+    private static void Write(BinaryWriter w, Dictionary<string, int> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
+    private static void Write(BinaryWriter w, HashSet<string> items) { w.Write(items.Count); foreach (var i in items) w.Write(i); }
+    private static void Write(BinaryWriter w, List<string> items) { w.Write(items.Count); foreach (var i in items) w.Write(i); }
+}

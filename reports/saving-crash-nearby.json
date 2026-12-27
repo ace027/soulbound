@@ -1,0 +1,99 @@
+{
+ "arguments": {
+  "test": "crash",
+  "seeds": "1-4",
+  "warmup": 15,
+  "seconds": 20,
+  "gen0size": "400000",
+  "disk_ms": 5,
+  "nearby": "changes",
+  "port": 27100,
+  "out": "/tmp/res/near-crash"
+ },
+ "runs": [
+  {
+   "seed": 1,
+   "killed": "server",
+   "backAfterSeconds": 1.2674203970000235,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 4.9,
+   "shownBefore": {
+    "levels": 39,
+    "skills": 4364,
+    "evolutions": 11,
+    "deaths": 3
+   },
+   "savedButNotYetShown": 0,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 2,
+   "killed": "server and database",
+   "backAfterSeconds": 1.4263027599990892,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 5.0,
+   "shownBefore": {
+    "levels": 48,
+    "skills": 4963,
+    "evolutions": 11,
+    "deaths": 9
+   },
+   "savedButNotYetShown": 0,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 3,
+   "killed": "server, slow database",
+   "backAfterSeconds": 1.3745799230000557,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 4.7,
+   "shownBefore": {
+    "levels": 46,
+    "skills": 4376,
+    "evolutions": 15,
+    "deaths": 5
+   },
+   "savedButNotYetShown": 2,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 4,
+   "killed": "database, server 7 s later",
+   "backAfterSeconds": 0.8057166790003976,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 8.95,
+   "shownBefore": {
+    "levels": 55,
+    "skills": 4620,
+    "evolutions": 8,
+    "deaths": 4
+   },
+   "savedButNotYetShown": 0,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  }
+ ]
+}

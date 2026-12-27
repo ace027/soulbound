@@ -1,12 +1,20 @@
 # Region server and bots
 
-Step 2 of the [server load test plan](https://claude.ai/artifact/YVpVZaqxVV3KzcZ7xehiS8): one region server that runs in real time, bots that play on it over the network, and a report of where the time goes. **Every crowd size, rate, speed and range here is an assumption for the test, not a game rule.**
+Steps 2 and 3 of the [server load test plan](https://claude.ai/artifact/YVpVZaqxVV3KzcZ7xehiS8): a region server that runs in real time, bots that play on it over the network, saving in PostgreSQL, border crossings between nine servers, and a report of where the time goes. **Every crowd size, rate, speed and range here is an assumption for the test, not a game rule.**
 
 ```
 python3 server/run-test.py --crowds normal,battle,dusk --seeds 1-5 --out reports/region-server
 ```
 
 It needs Linux, Python 3, the .NET 10 SDK and four processor cores: two for the server and two for the bots. A full run takes about 6.5 minutes, so five seeds of three crowds take about 100. For a quick look, add `--seeds 1 --warmup 5 --seconds 15`. To look for the limit, use `--crowds dusk --players 500`.
+
+[Saving and crossings](#saving-crash-recovery-and-border-crossings) have three commands of their own, and also need PostgreSQL (`apt-get install postgresql`):
+
+```
+python3 server/run-test.py --saving postgres --gains simulator10 --crowds dusk --seeds 1-3 --gen0size default,400000 --out reports/saving
+python3 server/run-save-test.py crash --seeds 1-8 --out reports/saving-crash
+python3 server/run-save-test.py world --seeds 1-5 --out reports/saving-world
+```
 
 | Folder | What is in it |
 |---|---|
@@ -18,7 +26,7 @@ It needs Linux, Python 3, the .NET 10 SDK and four processor cores: two for the 
 
 ## Results
 
-**This is not a pass yet.** These runs used stand-ins for nearby updates, saving and world changes, and the plan expects those to be the hard parts. Results with [world changes](#world-changes-and-squad-pathfinding) and with [nearby updates](#nearby-updates) are below.
+**This is not a pass yet.** The numbers in this section are from step 2, when nearby updates, saving and world changes were still stand-ins. Results with saving are [below](#saving-crash-recovery-and-border-crossings), and so are those [with world changes](#world-changes-and-squad-pathfinding) and [with nearby updates](#nearby-updates).
 
 With the smaller memory setting, one seed for each crowd ([full report](../reports/region-server.md)). The plan's limits are in brackets.
 
@@ -41,6 +49,64 @@ With the smaller memory setting, one seed for each crowd ([full report](../repor
 - **Players send packets 20 times a second.** Anything that must arrive is repeated until the other side confirms it. Delay is 40 ms each way, give or take 10, and 1% of packets are lost each way.
 - **Skills:** 1,000, mostly copies of today's 21, as in the stats test.
 
+## Saving, crash recovery and border crossings
+
+**Saving stays within the plan's limits on both loads, and nothing a player was shown was ever lost.** This is not a pass yet: scoring comes later. Five minutes each, 400000 as the memory setting unless it says .NET's own, 5 ms added to every save. Median run, worst run in brackets. The plan's limits are in the column heads.
+
+| Dusk war, 400 players | Seeds | 99% of updates within (25 ms) | Slowest update (100 ms) | 99% of results sent within (100 ms) | 99% of permanent gains shown within (100 ms) |
+|---|---|---|---|---|---|
+| Load that counts | 3 | 5.4 ms (5.5) | 12.8 ms (13.6) | 53 ms | 60 ms (62) |
+| Load that counts, .NET's own | 3 | 5.2 ms (5.3) | 62.8 ms (63.5) | 53 ms | 60 ms |
+| Stress load | 2 | 8.5 ms (8.8) | 14.2 ms (17.0) | 61 ms | 65 ms |
+| Stress load, .NET's own | 2 | 7.7 ms (8.2) | 58.9 ms (61.6) | 60 ms | 64 ms (65) |
+| Load that counts, with `--ground settlements` | 1 | 6.6 ms | 12.0 ms | 52 ms | 61 ms |
+| The same, .NET's own | 1 | 6.2 ms | 69.3 ms | 53 ms | 61 ms |
+| **All three parts on:** the same with `--nearby changes` | 1 | 11.0 ms | 34.6 ms | 57 ms | 63 ms |
+
+- **Saving is cheap for the update:** 0.2 ms on the load that counts, 2 ms on the stress load. A save takes about 10 ms, 5 of them added. The database uses 0.02 of a core and writes about 90 kB a second.
+- **Keep the smaller memory setting.** With .NET's own, every run again had one clean-up of about 60 ms.
+- **Eight crashes in a full battle, of four kinds:** all 145 players were back within 1.4 s (limit 60 s). At most 5.2 s of play was undone, or 9.1 s when the database went down 7 seconds before the server (limit 10 s).
+- **Nine servers and 400 players who keep crossing borders:** 11,579 crossings in five runs. 99% took up to 64 ms and the slowest 80 ms (limit 250 ms). Nothing was lost or doubled.
+- **All three parts together** had one update over 25 ms in five minutes, the 34.6 ms one: 16 ms of it was handing packets to the network and 6 ms a memory clean-up. That is one seed, so scoring needs more.
+- **With `--nearby changes`** one run of the nine servers (2,345 crossings, slowest 73 ms) and one crash of each kind were also correct, and every picture was right.
+
+Reports: [load that counts](../reports/saving.md), [smaller crowds](../reports/saving-small.md), [stress load](../reports/saving-stress.md), [with settlements](../reports/saving-settlements.md), [all three parts](../reports/saving-all-parts.md), [crashes](../reports/saving-crash.md), [borders](../reports/saving-world.md), and with nearby updates [crashes](../reports/saving-crash-nearby.md) and [borders](../reports/saving-world-nearby.md). The first two and the crash, border, stress and settlement reports are from before nearby updates were joined, and the first two also from before world changes were.
+
+### How saving works
+
+- **A player is saved whole**, as one row in PostgreSQL: life, Will, place and the number of their last action. That happens at once with every permanent gain, and for everyone at least every five seconds.
+- **The update never waits for the disk.** It turns players into bytes, and another thread writes them. Whatever piles up during one save goes into the next.
+- **A gain is shown the moment it is saved,** not at the next update, which would add up to 50 ms.
+- **While the database is down** gains stay hidden and nobody finishes a crossing. After four seconds the world stands still, because a crash would undo too much. Everything goes on where it was once the database is back.
+- **A crossing is one change in the database:** it saves the player and makes the other region their owner. So a player always belongs to exactly one region, also when a server stops halfway. The old server then sends the messages the player doesn't have yet.
+- **A server that starts again** loads its region's players and goes on. An older server of the same region that is still running can't save any more, and stops.
+
+### Two loads of permanent gains
+
+| `--gains` | What it is |
+|---|---|
+| `simulator10` | **The load that counts.** 10 times the simulator's own rate, which is 2.07 levels, 0.27 skills, 0.09 evolutions and 0.02 deaths per player and hour (20 seeds of 1,000 bots, run 19 rules). Copied skills are still checked but can't be earned. Players also keep what they earn by fighting, so the real load is a little higher |
+| `earned` | The stress load. Copied skills are earned as in step 2 |
+
+`--start near-evolution` starts everyone just short of their first evolution, so that some evolve during the run. Nobody did in step 2. Many never do here, because fighting alone doesn't meet the conditions of any of their race's branches.
+
+### What a crash can undo
+
+Never a level, skill, evolution or death that a player was shown. Normally up to five seconds of everything else, and at most about nine when the database is slow or down: health, motes, Will, place, and also **XP, affinity, mastery and deed counters towards the next gain**. Each player goes back as a whole to one moment. A border crossing undoes nothing.
+
+**This is a choice for the test, not a game rule.** The review thread allowed it on 2026-12-27, within the plan's 10 seconds. In the real game players would see an XP bar go back a little, so a rule for the spec is Dyllan's decision.
+
+### Limits of these tests
+
+- **The disk is made slower on purpose.** This cloud machine confirms a write in about 0.05 ms, which no real disk does, so 5 ms is added to every save (`--disk-ms`). A rented server needs its own measurement.
+- **Killing a program isn't a power cut.** PostgreSQL is told to wait for the disk, but these tests can't show that the disk keeps its word.
+- **World changes are not saved yet,** although the plan says a building is never lost once a player has seen it. That is a later step, after all three parts are joined. `Keep` is called once an update, so it can take `IGround.Changed` along with the gains in one save, and the messages can wait for the save as gains do. Players who arrive in a place also need to be sent how it looks now.
+- **The nine-region test runs on the open field,** without settlements. There are no items or coins in the test.
+- **Soldiers and creatures start fresh after a crash.**
+- **Everything shares one machine,** so there is no network between the servers and the database.
+- **Bots say hello to all nine servers at the start.** A real client would do that when it comes near a border.
+- **In the first seconds after nine servers start on two cores,** updates come late and crossings can take up to a second. Runs are timed after the warm-up.
+
 ## Plug in the next parts
 
 Each part has its own folder with one interface, a stand-in and a list of names. Add your class there, add its name to the list in the same file, and choose it with an option that `run-test.py` passes on. The three parts need no edits to each other's files.
@@ -48,11 +114,10 @@ Each part has its own folder with one interface, a stand-in and a list of names.
 | Part | Interface | Option | Stand-in |
 |---|---|---|---|
 | Nearby updates: built, see below | [`INearby`](region/Nearby/INearby.cs) | `--nearby changes` | `none`: players hear only about themselves |
-| Saving, crash recovery and border crossings | [`IKeeper`](region/Saving/IKeeper.cs) | `--saving` | Nothing is saved, and gains show at once |
+| Saving, crash recovery and border crossings: built, see [above](#saving-crash-recovery-and-border-crossings) | [`IKeeper`](region/Saving/IKeeper.cs) | `--saving postgres` | `none`: nothing is saved, and gains show at once |
 | World changes and squad pathfinding | [`IGround`](region/Ground/IGround.cs) | `--ground settlements` ([below](#world-changes-and-squad-pathfinding)) | `field`: fixed trees and rocks. Squads walk straight |
 
-- **Saving** gets each update's permanent gains, numbered in order. The server holds the message about a gain until `SavedThrough` reaches its number, and the wait counts as response time. A crossing starts where `Region.KeepInside` stops people at the edge. Arrivals and departures must go through the log as inputs, or the replay will fail.
-  **Report two loads for saving.** The bots' own load is a stress test: copied skills make it far too high at first (87 skills a second in the Dusk war's first measured minute, under 1 in the last). It shows the headroom. The load that counts for the pass rule is 10 times the simulator's own rate of permanent gains per player-hour. The review thread decided this on 2026-12-27.
+- **Players can be absent.** `Region.Players` has a place for everyone in the world, so check `Present`. The `Grid` only finds people who are there.
 - **World changes** run inside the region's update and must be repeatable. Bots send the plan's 2 or 40 world-changing actions a second. With the stand-in they change nothing. `IGround.Changed` lists what changed in the last update, for saving.
 
 ## World changes and squad pathfinding
@@ -110,7 +175,7 @@ Run them with `--nearby changes`. [`NearbyChanges`](region/Nearby/NearbyChanges.
 - **Hits are sent once.** They are only for show, so a lost one stays lost. A player's own results still always arrive.
 - **Every picture is checked.** The server sends a check number with each one, and the bot compares it with its own picture. One difference makes the run not correct. The tests also compare pictures with a slow, simple search of the whole region.
 
-Left out: the way fighters face, animations, names, gear and hiding. Changes to the ground come from the world-changes part. The crowd must keep its size during a run, so arrivals and departures at a border need a change here.
+Left out: the way fighters face, animations, names, gear and hiding. Changes to the ground come from the world-changes part. Players can arrive and leave at a border.
 
 ## Limits
 

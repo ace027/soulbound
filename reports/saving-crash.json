@@ -1,0 +1,182 @@
+{
+ "arguments": {
+  "test": "crash",
+  "seeds": "1-8",
+  "warmup": 15,
+  "seconds": 20,
+  "gen0size": "400000",
+  "disk_ms": 5,
+  "port": 27100,
+  "out": "/tmp/res/saving-crash"
+ },
+ "runs": [
+  {
+   "seed": 1,
+   "killed": "server",
+   "backAfterSeconds": 1.3642347180002616,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 4.85,
+   "shownBefore": {
+    "levels": 35,
+    "skills": 4373,
+    "evolutions": 9,
+    "deaths": 4
+   },
+   "savedButNotYetShown": 0,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 2,
+   "killed": "server and database",
+   "backAfterSeconds": 1.3148849930003053,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 5.05,
+   "shownBefore": {
+    "levels": 47,
+    "skills": 4993,
+    "evolutions": 10,
+    "deaths": 9
+   },
+   "savedButNotYetShown": 0,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 3,
+   "killed": "server, slow database",
+   "backAfterSeconds": 1.2827521460003481,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 5.15,
+   "shownBefore": {
+    "levels": 45,
+    "skills": 4426,
+    "evolutions": 14,
+    "deaths": 4
+   },
+   "savedButNotYetShown": 17,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 4,
+   "killed": "database, server 7 s later",
+   "backAfterSeconds": 0.7472149729992452,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 9.0,
+   "shownBefore": {
+    "levels": 55,
+    "skills": 4446,
+    "evolutions": 9,
+    "deaths": 3
+   },
+   "savedButNotYetShown": 0,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 5,
+   "killed": "server",
+   "backAfterSeconds": 1.274834381000801,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 4.15,
+   "shownBefore": {
+    "levels": 52,
+    "skills": 4682,
+    "evolutions": 14,
+    "deaths": 6
+   },
+   "savedButNotYetShown": 0,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 6,
+   "killed": "server and database",
+   "backAfterSeconds": 1.3288759280003433,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 4.95,
+   "shownBefore": {
+    "levels": 48,
+    "skills": 4780,
+    "evolutions": 7,
+    "deaths": 12
+   },
+   "savedButNotYetShown": 0,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 7,
+   "killed": "server, slow database",
+   "backAfterSeconds": 1.3985169649995441,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 5.05,
+   "shownBefore": {
+    "levels": 47,
+    "skills": 4356,
+    "evolutions": 10,
+    "deaths": 3
+   },
+   "savedButNotYetShown": 26,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  {
+   "seed": 8,
+   "killed": "database, server 7 s later",
+   "backAfterSeconds": 0.8570734550003181,
+   "playersBack": 145,
+   "players": 145,
+   "undoneSeconds": 9.05,
+   "shownBefore": {
+    "levels": 42,
+    "skills": 4575,
+    "evolutions": 10,
+    "deaths": 1
+   },
+   "savedButNotYetShown": 0,
+   "lost": 0,
+   "firstLost": [],
+   "correct": true,
+   "botProblems": [],
+   "forgotten": 0,
+   "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  }
+ ]
+}
