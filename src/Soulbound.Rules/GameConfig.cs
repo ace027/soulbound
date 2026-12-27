@@ -301,6 +301,8 @@ public sealed class EnvironmentalDangersConfig
     public double[] ChancePerHourOutdoors { get; set; } = [];
     public double[] DamageFractionOfMaxHp { get; set; } = [];
     public double PreparationChanceMultiplier { get; set; } = 0.5;
+    /// <summary>Minutes of play between repeats of the damage of a hazard that caught the character unprepared. 0 = a hazard hits once.</summary>
+    public double UnpreparedRepeatMinutes { get; set; }
 }
 
 public sealed class RevivalAssumed
@@ -369,8 +371,6 @@ public sealed class TrialsAssumed
     public double LethalHazardShare { get; set; }
     /// <summary>The lowest region danger tier where <see cref="LethalHazardShare"/> applies.</summary>
     public int LethalHazardMinTier { get; set; } = 1;
-    /// <summary>Real minutes between repeats of a hazard's damage when it caught the character unprepared; it goes on until they reach a town or Sanctuary, and they cannot rest before that. 0 = a hazard hits once.</summary>
-    public double LingeringHazardMinutes { get; set; }
     /// <summary>Chance that a bot that is hurt enough to rest presses on instead, for <see cref="PressOnMinutes"/> of play. The rules stay as written; only the bot's caution changes.</summary>
     public double PressOnChance { get; set; }
     public double PressOnMinutes { get; set; }

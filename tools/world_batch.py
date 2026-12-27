@@ -21,6 +21,7 @@ def metrics(rep):
     died = [l for l in L if has_died(l)]
     byp = [l for l in died if l['End'].startswith('died to player:')]
     byg = [l for l in byp if l['End'] == 'died to player:griefer']
+    for who, ls in (('all', L), ('Peaceful', [l for l in L if l['Personality'] == 'peaceful'])): put(f'{who}: lives ended by a hazard', ratio(sum(l['End'] == 'died to hazard' for l in ls), len(ls)), 'share', len(ls))
     ghours = sum(x['PlayHours'] for x in W if x['Personality'] == 'griefer')
     put('deaths: by a Griefer', ratio(len(byg), len(died)), 'share', len(died))
     put('deaths: by any player', ratio(len(byp), len(died)), 'share', len(died))

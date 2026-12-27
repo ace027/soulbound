@@ -16,11 +16,13 @@ public class TrialTests
         return bots.SelectMany(b => b.Lives).ToList();
     }
 
+    private static void HitOnce(GameConfig c) => c.Spec.EnvironmentalDangers.UnpreparedRepeatMinutes = 0;
+
     [Fact]
     public void ShippedConfigHasEveryTrialOff()
     {
         var t = TestData.Config.Assumed.Trials;
-        Assert.False(t.WorkTierCoversWords); Assert.Equal(0, t.LethalHazardShare); Assert.Equal(0, t.LingeringHazardMinutes); Assert.Equal(0, t.PressOnChance);
+        Assert.False(t.WorkTierCoversWords); Assert.Equal(0, t.LethalHazardShare); Assert.Equal(0, t.PressOnChance);
         Assert.True(TestData.Spec.Affinity.PeacefulTierByWork);
     }
 
@@ -44,16 +46,16 @@ public class TrialTests
     public void LethalHazardsCanEndAPeacefulLife() => Assert.Contains(Play("peaceful", 40, c => c.Assumed.Trials.LethalHazardShare = 1), l => l.Died && l.End == "died to hazard");
 
     [Fact]
-    public void HazardsAsWrittenDoNotKillABotThatRests() => Assert.DoesNotContain(Play("peaceful", 40, _ => { }), l => l.End == "died to hazard");
+    public void HazardsThatHitOnceDoNotKillABotThatRests() => Assert.DoesNotContain(Play("peaceful", 40, HitOnce), l => l.End == "died to hazard");
 
     [Fact]
-    public void ALethalHazardShareStaysInsideItsDangerTiers() => Assert.DoesNotContain(Play("peaceful", 40, c => { c.Assumed.Trials.LethalHazardShare = 1; c.Assumed.Trials.LethalHazardMinTier = 6; }), l => l.End == "died to hazard");
+    public void ALethalHazardShareStaysInsideItsDangerTiers() => Assert.DoesNotContain(Play("peaceful", 40, c => { HitOnce(c); c.Assumed.Trials.LethalHazardShare = 1; c.Assumed.Trials.LethalHazardMinTier = 6; }), l => l.End == "died to hazard");
 
     [Fact]
-    public void LingeringHazardsCanEndAPeacefulLife() => Assert.Contains(Play("peaceful", 40, c => c.Assumed.Trials.LingeringHazardMinutes = 5), l => l.End == "died to hazard");
+    public void LingeringHazardsCanEndAPeacefulLife() => Assert.Contains(Play("peaceful", 40, c => c.Spec.EnvironmentalDangers.UnpreparedRepeatMinutes = 5), l => l.End == "died to hazard");
 
     [Fact]
-    public void HazardsAsWrittenCanKillABotThatNeverRests() => Assert.Contains(Play("peaceful", 40, c => { c.Assumed.Trials.PressOnChance = 1; c.Assumed.Trials.PressOnMinutes = 1e6; c.Assumed.Bots.PassAfterIdleHours = [0, 0]; }), l => l.End == "died to hazard");
+    public void HazardsThatHitOnceCanKillABotThatNeverRests() => Assert.Contains(Play("peaceful", 40, c => { HitOnce(c); c.Assumed.Trials.PressOnChance = 1; c.Assumed.Trials.PressOnMinutes = 1e6; c.Assumed.Bots.PassAfterIdleHours = [0, 0]; }), l => l.End == "died to hazard");
 
     [Fact]
     public void SwitchingThePeacefulTierRuleOffChangesPeacefulXp()

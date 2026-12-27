@@ -39,6 +39,9 @@ public sealed class LifeState
     public Dictionary<string, int> SitesFound { get; } = new();
     public double Hp { get; set; }
     public double Motes { get; set; }
+    /// <summary>The share of max HP a hazard that caught this character unprepared takes each time it hurts again (0 = nothing lingers), and the play-seconds since it last did.</summary>
+    public double LingeringDamage { get; set; }
+    public double LingeringSeconds { get; set; }
     public double DriftTouchedUntilMinute { get; set; } = -1;
     public double DepthMultiplier { get; set; } = 1;
     public double DeedBonus { get; set; }
@@ -85,6 +88,32 @@ public static class LifeEngine
         var st = Derive(life);
         life.Hp = st.MaxHp; life.Motes = st.MaxMotes;
         return life;
+    }
+
+    // ---- environmental dangers (Numbers tab) --------------------------------
+
+    /// <summary>A hazard strikes. If it caught the character unprepared it goes on hurting: see <see cref="PassHazardTime"/>.</summary>
+    public static void HazardHits(LifeState l, double damageFraction, bool prepared)
+    {
+        l.Hp -= damageFraction * Derive(l).MaxHp;
+        if (prepared || l.Content.Config.Spec.EnvironmentalDangers.UnpreparedRepeatMinutes <= 0) return;
+        l.LingeringDamage = Math.Max(l.LingeringDamage, damageFraction); l.LingeringSeconds = 0;
+    }
+
+    /// <summary>Play time passes with a hazard lingering: it takes the same share of max HP each time its interval is up. Stops as soon as HP runs out.</summary>
+    public static void PassHazardTime(LifeState l, double seconds)
+    {
+        var interval = l.Content.Config.Spec.EnvironmentalDangers.UnpreparedRepeatMinutes * 60;
+        if (l.LingeringDamage <= 0 || interval <= 0) return;
+        for (l.LingeringSeconds += seconds; l.LingeringSeconds >= interval && l.Hp > 0; l.LingeringSeconds -= interval)
+            l.Hp -= l.LingeringDamage * Derive(l).MaxHp;
+    }
+
+    /// <summary>A town or Sanctuary ends a lingering hazard. Returns whether the character is free of one, and so can rest.</summary>
+    public static bool TreatHazard(LifeState l, RegionDef region)
+    {
+        if (region.Shelter) l.LingeringDamage = 0;
+        return l.LingeringDamage <= 0;
     }
 
     // ---- derived stats ------------------------------------------------------
@@ -289,7 +318,7 @@ public static class LifeEngine
         l.Evolutions++; l.RaceSkills++;
         l.DeedBonus += l.Content.Config.Assumed.Essence.DeedBonuses.GetValueOrDefault("evolution");
         l.StageLog.Add(new StageReach(form.Stage, l.PlayMinutes, l.ClockMinutes, l.LifeLevel));
-        var st = Derive(l); l.Hp = st.MaxHp; // evolving fully heals
+        var st = Derive(l); l.Hp = st.MaxHp; l.LingeringDamage = 0; // evolving fully heals
         return form;
     }
 }

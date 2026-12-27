@@ -21,6 +21,7 @@ def no_risk_appetite(c):
     for p in c['assumed']['bots']['personalities'].values(): p['riskAppetite'] = 0; p['retreatMistakeChance'] = 0
 def pass_after(hours): return lambda c: c['assumed']['bots'].update(passAfterIdleHours=[hours, hours])
 def trial(**values): return lambda c: c['assumed']['trials'].update(values)
+def hazard_repeats(minutes): return lambda c: c['spec']['environmentalDangers'].update(unpreparedRepeatMinutes=minutes)
 def foe_damage(factor):
     def change(c):
         for t in c['assumed']['combat']['creatureTiers'].values(): t['power'] *= factor
@@ -41,13 +42,14 @@ VARIANTS = {
     'pass-after-20h': ('bots pass into the Drift at a shrine 20 h after their last evolution', [pass_after(20)]),
     'lethal-hazards': ('every environmental hazard brings the character down', [trial(lethalHazardShare=1)]),
     'lethal-hazards-quarter': ('one environmental hazard in four brings the character down', [trial(lethalHazardShare=0.25)]),
-    # ways for a hazard to kill, on top of run 17
-    'press-on-1-in-4': ('a bot hurt enough to rest presses on for an hour of play 1 time in 4; the hazard rules are as written', [trial(pressOnChance=0.25, pressOnMinutes=60)]),
-    'press-on-always': ('a hurt bot never stops to rest for that reason; the hazard rules are as written', [trial(pressOnChance=1, pressOnMinutes=1000000)]),
-    'lethal-tier-4-1-in-10': ('one hazard in ten brings the character down, in danger tiers 4 and 5 only', [trial(lethalHazardShare=0.1, lethalHazardMinTier=4)]),
-    'lethal-tier-4-1-in-4': ('one hazard in four brings the character down, in danger tiers 4 and 5 only', [trial(lethalHazardShare=0.25, lethalHazardMinTier=4)]),
-    'lingering-20-min': ('a hazard that catches a character unprepared hurts again every 20 minutes until they reach a town or Sanctuary; no resting before that', [trial(lingeringHazardMinutes=20)]),
-    'lingering-10-min': ('a hazard that catches a character unprepared hurts again every 10 minutes until they reach a town or Sanctuary; no resting before that', [trial(lingeringHazardMinutes=10)]),
+    # ways for a hazard to kill, tested against run 17, where a hazard hit once
+    'hazards-hit-once': ('a hazard never hurts again, as before run 19', [hazard_repeats(0)]),
+    'press-on-1-in-4': ('a bot hurt enough to rest presses on for an hour of play 1 time in 4; the hazard rules are as written', [hazard_repeats(0), trial(pressOnChance=0.25, pressOnMinutes=60)]),
+    'press-on-always': ('a hurt bot never stops to rest for that reason; the hazard rules are as written', [hazard_repeats(0), trial(pressOnChance=1, pressOnMinutes=1000000)]),
+    'lethal-tier-4-1-in-10': ('one hazard in ten brings the character down, in danger tiers 4 and 5 only', [hazard_repeats(0), trial(lethalHazardShare=0.1, lethalHazardMinTier=4)]),
+    'lethal-tier-4-1-in-4': ('one hazard in four brings the character down, in danger tiers 4 and 5 only', [hazard_repeats(0), trial(lethalHazardShare=0.25, lethalHazardMinTier=4)]),
+    'lingering-20-min': ('a hazard that catches a character unprepared hurts again every 20 minutes until they reach a town or Sanctuary; no resting before that', [hazard_repeats(20)]),
+    'lingering-10-min': ('a hazard that catches a character unprepared hurts again every 10 minutes until they reach a town or Sanctuary; no resting before that', [hazard_repeats(10)]),
     'foes-hit-25-harder': ('every creature deals 25% more damage', [foe_damage(1.25)]),
     # trials for the peaceful pace
     'work-tier-covers-words': ('persuading, sparing and meditating also take the work tier and the harder-region bonus', [trial(workTierCoversWords=True)]),

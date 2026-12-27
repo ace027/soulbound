@@ -93,6 +93,8 @@ public sealed class RegionDef
     public bool HasTown { get; set; }
     /// <summary>No environmental hazards strike here (Numbers tab: none in Sanctuary zones).</summary>
     public bool Sanctuary { get; set; }
+    /// <summary>Somewhere a lingering hazard can be treated: a town or a Sanctuary.</summary>
+    public bool Shelter => HasTown || Sanctuary;
 }
 
 public sealed class ContentSet
