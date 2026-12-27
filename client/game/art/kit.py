@@ -53,21 +53,28 @@ class Mesh:
 
     def __init__(self, name):
         self.name, self.verts, self.faces, self.weights, self.mats, self.face_mats = name, [], [], [], [], []
+        self.colors, self.uvs, self.normals = [], [], []   # one per vertex: tint, (across, along), (direction, how much it wins)
 
     def slot(self, mat):
         if mat not in self.mats:
             self.mats.append(mat)
         return self.mats.index(mat)
 
-    def add(self, verts, faces, mat, weights):
+    def add(self, verts, faces, mat, weights, color=None, uv=None, normal=None):
+        """color, uv and normal are functions of a vertex, or lists with one entry per vertex."""
+        def each(what, default):
+            return [default] * len(verts) if what is None else [what(Vector(v)) for v in verts] if callable(what) else list(what)
         base, slot = len(self.verts), self.slot(mat)
+        self.colors += [tuple(c) if len(c) == 4 else (*c, 1) for c in each(color, (1, 1, 1, 1))]
+        self.uvs += each(uv, (0, 0))
+        self.normals += each(normal, None)
         self.verts += [Vector(v) for v in verts]
         self.faces += [tuple(base + i for i in f) for f in faces]
         self.face_mats += [slot] * len(faces)
         self.weights += [weights(Vector(v)) if callable(weights) else dict(weights) for v in verts]
         return range(base, base + len(verts))
 
-    def loft(self, rings, mat, weights, cap=(True, True), closed=True):
+    def loft(self, rings, mat, weights, cap=(True, True), closed=True, color=None, normal=None):
         """Join rings of points, each a list of the same length, into a skin."""
         n = len(rings[0])
         verts, faces = [p for r in rings for p in r], []
@@ -82,9 +89,46 @@ class Mesh:
                 for j in range(n):
                     a, b = i * n + j, i * n + (j + 1) % n
                     faces.append((len(verts) - 1, b, a) if i == 0 else (len(verts) - 1, a, b))
-        return self.add(verts, faces, mat, weights)
+        return self.add(verts, faces, mat, weights, color, None, normal)
 
-    def tube(self, path, radii, mat, weights, sides=14, cap=(True, True), up=(0, -1, 0), power=2.0, steps=None):
+    def sheet(self, grid, thick, mat, weights, lining=None, rim=None, color=None):
+        """Cloth with a real thickness and its own lining. grid is rows of points, the outside facing away from the body."""
+        h, n = len(grid), len(grid[0])
+        inner = []
+        for i in range(h):
+            for j in range(n):
+                p = grid[i][j]
+                du = grid[i][min(j + 1, n - 1)] - grid[i][max(j - 1, 0)]
+                dv = grid[min(i + 1, h - 1)][j] - grid[max(i - 1, 0)][j]
+                out = du.cross(dv).normalized()
+                if out.dot(Vector((p.x, p.y, 0.02))) < 0:
+                    out.negate()
+                inner.append(p - out * thick)
+        quads = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(h - 1) for j in range(n - 1)]
+        edge = [j for j in range(n)] + [i * n + n - 1 for i in range(1, h)] + [(h - 1) * n + j for j in range(n - 2, -1, -1)] + [i * n for i in range(h - 2, 0, -1)]
+        m = h * n
+        verts = [p for r in grid for p in r] + inner
+        ids = self.add(verts, quads, mat, weights, color)
+        base = ids[0]
+        for more, look in (([(m + a, m + d, m + c, m + b) for a, b, c, d in quads], lining or mat), ([(a, b, m + b, m + a) for a, b in zip(edge, edge[1:] + edge[:1])], rim or mat)):
+            self.faces += [tuple(base + i for i in f) for f in more]
+            self.face_mats += [self.slot(look)] * len(more)
+
+    def cord(self, path, radius, mat, weights, sides=6, closed=False, color=None):
+        """A thin round trim along any path."""
+        path = [Vector(p) for p in path]
+        n, rings, side = len(path), [], None
+        for i, p in enumerate(path):
+            a, b = (path[i - 1], path[(i + 1) % n]) if closed else (path[max(i - 1, 0)], path[min(i + 1, n - 1)])
+            d = (b - a).normalized()
+            side = (side - d * d.dot(side)).normalized() if side else d.orthogonal().normalized()
+            r, up = radius(i / (n - 1)) if callable(radius) else radius, d.cross(side)
+            rings.append([p + side * r * math.cos(TAU * j / sides) + up * r * math.sin(TAU * j / sides) for j in range(sides)])
+        if closed:
+            rings.append([v.copy() for v in rings[0]])
+        self.loft(rings, mat, weights, (not closed, not closed), color=color)
+
+    def tube(self, path, radii, mat, weights, sides=14, cap=(True, True), up=(0, -1, 0), power=2.0, steps=None, color=None):
         """A tube along a path. Radii are numbers or (side, depth) pairs, one for each path point."""
         path = [Vector(p) for p in path]
         radii = [r if isinstance(r, tuple) else (r, r) for r in radii]
@@ -102,7 +146,7 @@ class Mesh:
             side = d.cross(depth)
             rings.append([p + side * ra * sq(math.cos(a), power) + depth * rb * sq(math.sin(a), power)
                           for a in (TAU * j / sides for j in range(sides))])
-        return self.loft(rings, mat, weights, cap)
+        return self.loft(rings, mat, weights, cap, color=color)
 
     def build(self, rig=None, subdivide=0, solidify=0.0):
         me = bpy.data.meshes.new(self.name)
@@ -111,6 +155,10 @@ class Mesh:
             me.materials.append(m)
         me.polygons.foreach_set("material_index", self.face_mats)
         me.polygons.foreach_set("use_smooth", [True] * len(self.faces))
+        if any(c != (1, 1, 1, 1) for c in self.colors):
+            tint = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
+            tint.data.foreach_set("color", [x for c in self.colors for x in c])
+            me.color_attributes.active_color = tint
         ob = bpy.data.objects.new(self.name, me)
         bpy.context.scene.collection.objects.link(ob)
         for bone in {b for w in self.weights for b in w}:
@@ -133,10 +181,39 @@ class Mesh:
             s.levels = s.render_levels = subdivide
             bpy.ops.object.modifier_apply(modifier="smooth")
         ob.select_set(False)
+        if any(u != (0, 0) for u in self.uvs):
+            layer = me.uv_layers.new(name="strand")
+            layer.data.foreach_set("uv", [x for l in me.loops for x in self.uvs[l.vertex_index]])
+        if any(self.normals):
+            own = [v.normal.copy() for v in me.vertices]
+            me.normals_split_custom_set_from_vertices([o if b is None else o.lerp(b[0], b[1]).normalized() for o, b in zip(own, self.normals)])
         if rig:
             ob.parent = rig
             ob.modifiers.new("rig", "ARMATURE").object = rig
         return ob
+
+
+def spline(points, steps):
+    """A smooth line through every point, evenly spaced along its length. Points are tuples of any size."""
+    p = [tuple(q) for q in points]
+    p = [tuple(2 * a - b for a, b in zip(p[0], p[1]))] + p + [tuple(2 * a - b for a, b in zip(p[-1], p[-2]))]
+    fine = []
+    for i in range(1, len(p) - 2):
+        for k in range(24):
+            t = k / 24
+            fine.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(*p[i - 1:i + 3])))
+    fine.append(p[-2])
+    at = [0.0]
+    for a, b in zip(fine, fine[1:]):
+        at.append(at[-1] + math.dist(a[:3], b[:3]))
+    out, j = [], 0
+    for i in range(steps + 1):
+        s = at[-1] * i / steps
+        while j < len(at) - 2 and at[j + 1] < s:
+            j += 1
+        k = (s - at[j]) / max(at[j + 1] - at[j], 1e-9)
+        out.append(tuple(lerp(a, b, min(k, 1)) for a, b in zip(fine[j], fine[j + 1])))
+    return out
 
 
 def sq(v, power):

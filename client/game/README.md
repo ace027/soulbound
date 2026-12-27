@@ -28,7 +28,7 @@ The first time, run `godot --headless --path client/game --import` before playin
 - `src/Soulbound.Rules/LiveCombat.cs` decides every number: damage, Will, blocks, unlocks. The client only says what touched what.
 - `scripts/` is the client: `Main` ties it together, `Player`, `Boar`, `World`, `CameraRig`, `Effects`, `Hud`. `Look` decides what each named material looks like.
 - `shaders/` is the anime look: two-tone light with tinted shade (`light.gdshaderinc`), ink outlines, painted sky, grass that shares its color with the ground.
-- `art/` holds the Blender scripts that make every file in `models/`. Change a script and run it again, for example `blender -b -P client/game/art/human.py -- client/game/models/human.glb`. Add a folder at the end to get preview pictures.
+- `art/` holds the Blender scripts that make every file in `models/`. Change a script and run it again, for example `blender -b -P client/game/art/human.py -- client/game/models/human.glb`. Add a folder at the end to get preview pictures. `art/head.py` is the base head (skull, face, hair) that other humanoid races will reuse by changing its `Look`.
 - All words come from `data/strings.en.json`, under `ui.`.
 
 ## Tests that play the game
@@ -37,6 +37,7 @@ Put these after `--` on the Godot command line. They need a window.
 
 - `--play=100`: a bot plays for 100 seconds, then prints fights, blocks and frame times. Add `--careless` for a bot that never guards, to test falling.
 - `--controls`: presses every key and button and prints what each did.
+- `--model=FOLDER`: saves the Human from all sides, near and far, plus a sheet of every move, in the game's own light.
 - `--shots=FOLDER`: saves pictures of the shrine, the Human, a boar, a fight and the unlock. Add `--fixed-fps 60` before the `--` so motion looks right.
 
 ## Known limits

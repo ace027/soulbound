@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 
 /// <summary>
 /// Step one of the vertical slice: one Human, a patch of the Sunfields, Dire Boars, and Parry to earn.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -23,7 +23,7 @@ public partial class Main : Node3D
     private LiveCombat _fight = null!;
     private float _fallen = -1;
     private Bot? _bot;
-    private string? _shots;
+    private string? _shots, _turntable;
     private bool _tryControls, _held;
     private double _playFor, _played;
     private readonly List<double> _frames = [];
@@ -37,6 +37,7 @@ public partial class Main : Node3D
             if (arg.StartsWith("--play=")) { _playFor = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture); _bot = new Bot(7, OS.GetCmdlineUserArgs().Contains("--careless")); }
             if (arg == "--controls") _tryControls = true;
             if (arg.StartsWith("--shots=")) _shots = arg[8..];
+            if (arg.StartsWith("--model=")) _shots = _turntable = arg[8..];
         }
         var content = ContentSet.Load(DataFolder());
         var life = LifeEngine.Create(content, content.Races["human"], 0); life.CurrentRegion = "sunfields";
@@ -54,7 +55,7 @@ public partial class Main : Node3D
         if (_tryControls) { _held = true; TryControls(); }
         else if (_bot is null && _shots is null) Hold(true);
         else DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
-        if (_shots is not null) TakeShots();
+        if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
     }
 
     /// <summary>The game's data: next to the program in a finished build, in the repository while developing.</summary>
@@ -225,6 +226,39 @@ public partial class Main : Node3D
         for (var i = 0; i < 3; i++) { Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(0.15); GD.Print($"Click {i + 1}: swing {_fight.CurrentSwing?.Step + 1}"); await Wait(0.32); }
         await Wait(1); Click(MouseButton.Right, true); await Wait(0.2); var guarding = _fight.Guarding; Click(MouseButton.Right, false); await Wait(0.2); GD.Print($"Right button guards {guarding}, let go {_fight.Guarding}");
         Press(Key.Q, true); Press(Key.Q, false); await Wait(0.1); GD.Print($"Q dodges {_fight.Dodging}"); await Wait(0.6);
+        GetTree().Quit();
+    }
+
+    /// <summary>The Human in the game's own light, near and from all sides, for judging the model.</summary>
+    private async void TakeTurntable()
+    {
+        Directory.CreateDirectory(_turntable!); _hud.Visible = false;
+        for (var i = 0; i < 20; i++) { Tick(1 / 60f, new Intent()); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        var p = _player.Position; var sun = Mathf.DegToRad(20);
+        foreach (var (name, turn, height, look, back, fov) in new[] {
+            ("face-front", 0f, 1.56f, 1.565f, 1.5f, 20f), ("face-three", 32f, 1.58f, 1.565f, 1.5f, 20f), ("face-side", 90f, 1.58f, 1.565f, 1.5f, 20f), ("face-back", 160f, 1.62f, 1.55f, 1.5f, 22f),
+            ("body-front", 0f, 1.0f, 0.88f, 4.6f, 25f), ("body-three", 35f, 1.2f, 0.88f, 4.6f, 25f), ("body-side", -90f, 1.0f, 0.88f, 4.6f, 25f), ("body-back", 150f, 1.2f, 0.88f, 4.6f, 25f) })
+        {
+            // The body turns, not the camera, so every picture has the same sun.
+            _player.Rotation = new Vector3(0, sun - Mathf.DegToRad(turn), 0);
+            _camera.Look(p + new Vector3(Mathf.Sin(sun), 0, Mathf.Cos(sun)) * back + Vector3.Up * height, p + Vector3.Up * look, fov);
+            for (var i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_turntable!, name + ".png"));
+        }
+        // Every move at its telling moments, as one sheet.
+        var clips = (AnimationPlayer)_player.FindChild("AnimationPlayer", true, false); var tiles = new List<Image>();
+        _player.Rotation = new Vector3(0, sun - 0.7f, 0); _camera.Look(p + new Vector3(Mathf.Sin(sun), 0, Mathf.Cos(sun)) * 5.2f + Vector3.Up * 1.3f, p + Vector3.Up * 0.9f, 28);
+        foreach (var (clip, at) in new[] { ("walk", 0.12), ("run", 0.0), ("run", 0.15), ("sprint", 0.12), ("jump", 0.2), ("fall", 0.2), ("ready", 0.0), ("swing1", 0.1), ("swing1", 0.21), ("swing2", 0.09), ("swing2", 0.21), ("swing3", 0.21), ("swing3", 0.36), ("guard", 0.0), ("parry", 0.09), ("dodge", 0.16), ("hurt", 0.09), ("rise", 0.0) })
+        {
+            clips.Play(clip); clips.Seek(at, true); clips.Pause();
+            for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            var tile = GetViewport().GetTexture().GetImage(); tile.Resize(tile.GetWidth() * 440 / tile.GetHeight(), 440, Image.Interpolation.Lanczos); tiles.Add(tile);
+        }
+        var size = tiles[0].GetSize(); var sheet = Image.CreateEmpty(size.X * 6, size.Y * 3, false, tiles[0].GetFormat());
+        for (var i = 0; i < tiles.Count; i++) sheet.BlitRect(tiles[i], new Rect2I(Vector2I.Zero, size), new Vector2I(i % 6 * size.X, i / 6 * size.Y));
+        sheet.SavePng(Path.Combine(_turntable!, "moves.png"));
         GetTree().Quit();
     }
 

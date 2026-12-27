@@ -14,7 +14,7 @@ uniform float glow = 0.0;
 instance uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 
 void fragment() {
-	ALBEDO = mix(base_color, flash.rgb, flash.a);
+	ALBEDO = mix(base_color * COLOR.rgb, flash.rgb, flash.a);   // models may paint tints onto their color
 	float edge_on = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float toward_sky = smoothstep(-0.2, 0.6, dot(NORMAL, up));
