@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_front, shadows_disabled;
 // The back faces, pushed out, as an ink line of nearly the same width at any distance.
+global uniform vec3 daylight;
 uniform vec3 ink : source_color = vec3(0.16, 0.10, 0.14);
 uniform float width = 0.0016;
 
@@ -10,5 +11,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = ink;
+	ALBEDO = ink * daylight;
 }
