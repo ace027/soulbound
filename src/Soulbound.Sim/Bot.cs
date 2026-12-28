@@ -345,10 +345,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (found >= _cfg.Assumed.World.DiscoverySitesPerRegion && steered) return Travel(bot);   // nothing left to find here: a bot after discoveries moves on
         if (found < _cfg.Assumed.World.DiscoverySitesPerRegion)
         {
-            l.SitesFound[bot.Region] = found + 1;
-            l.Bump(Counters.Discoveries);
-            if (found < _c.Regions[bot.Region].Caves) l.Bump(Counters.CavesExplored);   // each site is found once per life, so revisits never add up
-            l.DeedBonus += _cfg.Assumed.Essence.DeedBonuses.GetValueOrDefault("discoveryPer10") / 10.0;
+            LifeEngine.CountDiscovery(l, _c.Regions[bot.Region]);
             Event(bot, TagsOf("explore"), "discovery", 1, Formulas.Context("discover", $"site{found}", bot.Region), s.Outcome.Success, tier);
         }
         if (rng.NextDouble() < _cfg.Assumed.World.TrailChance) l.Bump(Counters.TrailsFollowed);

@@ -994,6 +994,13 @@
         "beastfolk": { "tall": 1.06, "wide": 1.06 },
         "goblin": { "tall": 0.66, "wide": 0.66 },
         "slime": { "tall": 0.37, "wide": 1 }
+      },
+      "huntFrenzySpeed": 1.25,
+      "huntFrenzySeconds": 5,
+      "deeds": {
+        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light"],
+        "counters": ["kills", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries"],
+        "distinct": { "species": 8 }
       }
     },
     "birthrights": {
@@ -1061,6 +1068,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Vertical slice step 7 (no existing value changed, the simulator reads none of it): added assumed.slice.huntFrenzySpeed 1.25 and huntFrenzySeconds 5, because the spec says only that a Wildblood gets a speed burst after each kill. Both are test values, not tuned. Added assumed.slice.deeds, a list of what the played game can count so far; it only decides which branches the evolution page calls out of reach.",
         "Birthrights and titles in the vertical slice (no existing value changed): added spec.birthrights, straight from the Birthrights tab, and assumed.birthrights for what the tab leaves open. ASSUMED: each thing that draws a birthright doubles its weight (the same step as an answer to the three questions), an affinity draws when it is in the top three current ones, karma uses the race draw's formula, a rarity with nothing left to deal becomes the next one down, then up; echoCost 300 (the tab says High; it copies the first Soul depth); cooldowns of 1 to 60 seconds; Read the Blade widens the timed guard by 0.1 s; Momentum is 4% attack speed a stack. ASSUMED in birthrights.json, how much counts as drawing one: a fight of 60 s, 5 minutes of sprinting, 3 fights left, 3 near-death fights, 3 regions, one duel, 2 deaths to one damage type, a life of 12 h or more, a life under one in-game day (40 minutes). ASSUMED for titles: a title's bonus is its budget's ceiling, 5%, and Giant Slayer's larger foes are those of a higher level. None is tuned. The simulator reads none of them, so its reports are unchanged.",
       "Run 20 (Elf, Dwarf, Beastfolk and Goblin, no existing value changed): the four races follow the first three where the spec gives no number: affinityBonus 0.25 (the Races tab gives only the tags) and baseArmor 20 (the body kind). Not tuned.",
       "Run 21 (blocking earns defense affinity, a SPEC value and not tuned): spec.affinity.base.block = 1, from the Numbers tab. Only an active block earns it, never a hit taken without blocking. Player duels do not record blocks yet, so they earn none.",

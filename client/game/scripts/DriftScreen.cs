@@ -142,7 +142,7 @@ public partial class DriftScreen : CanvasLayer
 
     private void BuildBoard()
     {
-        var life = _soul.Life; var record = _soul.Soul; var race = _content.Name("race", life.Race.Id); var region = _content.Name("region", life.CurrentRegion);
+        var life = _soul.Life; var record = _soul.Soul; var race = Evolution.Name(life); var region = _content.Name("region", life.CurrentRegion);
         var number = Hud.Text(Hud.Body, 13, Hud.Dim); number.Text = Say("life", record.Lives); number.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; number.HorizontalAlignment = HorizontalAlignment.Right;
         var top = Hud.Stack<HBoxContainer>(0, Ui.Header(Ui.Word(_content, "drift"), Hud.Dim, 6), number);
 

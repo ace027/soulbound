@@ -45,7 +45,7 @@ public class SavedLifeTests
     public void ALifeSavedBeforeBirthrightsStillLoads()
     {
         var l = NewLife(); l.LifeLevel = 7; var saved = Bytes(l);
-        const int added = 1 + 4 + 4 + 1;   // no birthright, no titles, none earned, none shown
+        const int added = 1 + 4 + 4 + 1 + 4;   // no birthright, no titles, none earned, none shown, no forms taken
         var old = saved[..^added]; old[0] = 1; var back = Again(old);
         Assert.Equal(7, back.LifeLevel); Assert.Null(back.Birthright); Assert.Empty(back.Titles); Assert.Equal(saved, Bytes(back));
     }

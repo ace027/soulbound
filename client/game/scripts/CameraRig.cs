@@ -32,16 +32,32 @@ public partial class CameraRig : Node3D
         if (foe is { } f) focus = focus.Lerp(f + Vector3.Up * 0.9f, 0.28f);
         _focus = _focus.Lerp(focus, 1 - Mathf.Exp(-11 * dt));
         var way = new Vector3(Mathf.Sin(Yaw) * Mathf.Cos(Pitch), Mathf.Sin(Pitch), Mathf.Cos(Yaw) * Mathf.Cos(Pitch));
-        var below = Dungeon.Under(player); var want = Distance + _wide * 1.7f; var free = want;
-        for (var d = 0.4f; d <= want; d += 0.2f) { var p = _focus - way * d; if (!below && p.Y < world.Height(p.X, p.Z) + 0.28f) { free = Mathf.Max(0.8f, d - 0.2f); break; } }
-        // Walls and roofs push it closer too.
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(_focus, _focus - way * (free + 0.25f), Feet.Ground));
-        if (hit.Count > 0) free = Mathf.Clamp(((Vector3)hit["position"]).DistanceTo(_focus) - 0.25f, 0.5f, free);
+        var below = Dungeon.Under(player); var free = Room(world, _focus, way, Distance + _wide * 1.7f, below);
         _back = free < _back ? Mathf.Lerp(_back, free, 1 - Mathf.Exp(-20 * dt)) : Mathf.Lerp(_back, free, 1 - Mathf.Exp(-4 * dt));
         var at = _focus - way * _back; var t = (float)_time * 38;
         at += new Vector3(Mathf.Sin(t), Mathf.Sin(t * 1.3f + 1), Mathf.Sin(t * 0.9f + 2)) * shake * shake * 0.12f;
         if (!below) at.Y = Mathf.Max(at.Y, world.Height(at.X, at.Z) + 0.2f);
         _camera.GlobalPosition = at; _camera.LookAt(_focus);
+    }
+
+    /// <summary>How far back from a point the camera can go before a hill, a wall or a roof is in the way.</summary>
+    private float Room(World world, Vector3 focus, Vector3 way, float want, bool below)
+    {
+        var free = want;
+        for (var d = 0.4f; d <= want; d += 0.2f) { var p = focus - way * d; if (!below && p.Y < world.Height(p.X, p.Z) + 0.28f) { free = Mathf.Max(0.8f, d - 0.2f); break; } }
+        // Walls and roofs push it closer too.
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(focus, focus - way * (free + 0.25f), Feet.Ground));
+        return hit.Count > 0 ? Mathf.Clamp(((Vector3)hit["position"]).DistanceTo(focus) - 0.25f, 0.5f, free) : free;
+    }
+
+    /// <summary>Where the camera is, and what it follows.</summary>
+    public (Vector3 From, Vector3 At) Pose => (_camera.GlobalPosition, _focus);
+
+    /// <summary>Look at a point from a side, as far back as there is room for, without following anyone.</summary>
+    public void Shoot(World world, Vector3 at, float yaw, float pitch, float back, float fov)
+    {
+        var way = new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch), Mathf.Cos(yaw) * Mathf.Cos(pitch));
+        Look(at - way * Room(world, at, way, back, Dungeon.Under(at)), at, fov);
     }
 
     /// <summary>Put the camera somewhere for a picture.</summary>

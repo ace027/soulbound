@@ -44,6 +44,12 @@ public abstract partial class Actor : Node3D
 
     public void Flash(Color color, float strength = 0.75f) { _flashColor = color; _flash = strength; }
 
+    /// <summary>Turn the whole body toward one color, eyes and outline too, until told otherwise. 0 is its own look, 1 is all light.</summary>
+    protected void Shine(Color color, float amount)
+    {
+        _flash = 0; foreach (var p in _parts) { p.SetInstanceShaderParameter("flash", new Color(color, amount)); p.SetInstanceShaderParameter("shine", new Color(color, amount)); }
+    }
+
     protected void Settle(float dt)
     {
         Rotation = new Vector3(0, Yaw, 0);

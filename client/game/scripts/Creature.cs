@@ -35,7 +35,7 @@ public sealed partial class Creature : Actor
     /// <summary>A mimic nobody has touched yet.</summary>
     public bool Hidden => _hidden;
     /// <summary>Whether it goes for this player without being struck first.</summary>
-    public bool Hostile => _angered || Foe.Def.AttacksFirst(_fight.Life.Race) && !_fight.LeavesAlone(Foe);
+    public bool Hostile => _angered || Foe.Def.AttacksFirst(_fight.Life) && !_fight.LeavesAlone(Foe);
     /// <summary>Seconds until the blow lands, or null when none is coming. The test bot reads this the way a person reads the mark.</summary>
     public float? BlowIn => _mood == Mood.WindUp ? _timer + _impact : _mood == Mood.Strike && !_struck ? _timer - (_move.Seconds - _impact) : null;
     public float Reach => _move?.Length ?? 0;

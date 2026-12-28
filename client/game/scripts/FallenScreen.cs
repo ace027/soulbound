@@ -39,7 +39,7 @@ public partial class FallenScreen : CanvasLayer
         Ui.Pin(_panels, middle, 0.5f, 0, new Vector2(-300, 54), new Vector2(600, 380));
 
         Ui.Pin(_panels, Ui.Panel(Ui.Header(Ui.Word(content, "fallen.reach"), Hud.Dim), Ui.Para(Ui.Word(content, "fallen.alone"))), 0, 0, new Vector2(32, 64), new Vector2(280, 0));
-        var line = Ui.Word(content, "life_line", content.Name("race", life.Race.Id), life.LifeLevel, Eulogy.TimeLived(content, life.PlayMinutes));
+        var line = Ui.Word(content, "life_line", Evolution.Name(life), life.LifeLevel, Eulogy.TimeLived(content, life.PlayMinutes));
         Ui.Pin(_panels, Hud.Stack<VBoxContainer>(12, Ui.Panel(Ui.Header(Ui.Word(content, "fallen.if_revived"), Hud.Dim), Ui.Para(Ui.Word(content, "fallen.touched"))), Ui.Panel(Ui.Header(Ui.Word(content, "fallen.life"), Hud.Dim), Ui.Para(line))), 1, 0, new Vector2(-312, 64), new Vector2(280, 0));
 
         _call = Ui.Button(Ui.Word(content, "fallen.help"), true, Call); var watch = Ui.Button(Ui.Word(content, "fallen.watch"), false, () => Watch(true)); _let = Ui.Button(Ui.Word(content, "fallen.let_go"), false, LetGo);
