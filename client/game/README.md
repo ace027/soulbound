@@ -131,6 +131,7 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 
 Put these after `--` on the Godot command line. The ones that take pictures need a window; the others also run with `--headless --fixed-fps 60`.
 
+- To end the game from code, call `Closing.Quit(GetTree())`, never `GetTree().Quit()`. Godot 4.8 freezes if it shuts down while shaders are still being prepared, so `Closing` waits for that first.
 - `--play=100`: a bot plays for 100 seconds, then prints fights, blocks and frame times. Add `--careless` for a bot that never guards: it falls, lets go and is reborn, over and over. Add `--rescue` as well and its calls for help are answered, to test being revived.
 - `--controls`: presses every key and button and prints what each did, including the first birth, an evolution, one fall, the Drift and the next life. It works with `--headless` or in a window, and ends with an error code if a click in the Drift misses.
 - `--meet=knight` (or another creature's id) with `--play`: starts beside that creature, already angry.

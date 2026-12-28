@@ -35,9 +35,9 @@ public partial class Main
                 "fall" => LastBlow(seconds ?? 5), "fallen" => HourOfTheSoul(seconds ?? 7), "drift" => InTheDrift(seconds ?? 12), "reborn" => RebornAs("slime", seconds ?? 8),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
-            GetTree().Quit();
+            Closing.Quit(GetTree());
         }
-        catch (Exception e) { GD.PrintErr(e); GetTree().Quit(1); }
+        catch (Exception e) { GD.PrintErr(e); Closing.Quit(GetTree(), 1); }
     }
 
     private async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

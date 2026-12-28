@@ -11,7 +11,7 @@ public partial class Main
 {
     private async void TryMagic()
     {
-        try { await PlayMagic(); } catch (Exception e) { GD.PrintErr(e); GetTree().Quit(1); }
+        try { await PlayMagic(); } catch (Exception e) { GD.PrintErr(e); Closing.Quit(GetTree(), 1); }
     }
 
     private async System.Threading.Tasks.Task PlayMagic()
@@ -67,7 +67,7 @@ public partial class Main
         Stand(Below(0, 46), 0); guard.MoveTo(Below(0, 54)); await Cast("radiant_bolt", Vector3.Back); Check($"but it is from inside its room: {guard.Foe.MaxHp - guard.Foe.Hp:0}", guard.Foe.Hp < guard.Foe.MaxHp);
         Calm(); var walled = _dungeon.All.First(d => d.Kind == Kind.Boar); Stand(Below(-8, 25), 0); walled.MoveTo(Below(-17.2f, 24.5f)); await Cast("radiant_bolt", To(walled.Position)); Check($"a bolt doesn't pass a wall, {walled.Position.DistanceTo(_player.Position):0.0} m away", walled.Foe.Hp >= walled.Foe.MaxHp);
         var leaks = 0; for (var turn = 0; turn < 16; turn++) { Calm(); foreach (var c in _dungeon.All) c.MoveTo(Below(0, 200)); Stand(Below(-9.4f, 21), 0); var way = Vector3.Back.Rotated(Vector3.Up, turn * Mathf.Tau / 16); _player.Yaw = Mathf.Atan2(way.X, way.Z); await Run(0.7f, () => new Intent { Skill = _fight.Casting ? 0 : Slot("tide_bolt"), Aim = way }, () => { foreach (var at in _bolts.Places) if (!_dungeon.Holds(at)) leaks++; return false; }); } Check($"thrown from a corner in 16 directions, none leaves the dungeon ({leaks})", leaks == 0);
-        GD.Print(bad == 0 ? "All of the magic works." : $"{bad} things went wrong."); GetTree().Quit(bad == 0 ? 0 : 1);
+        GD.Print(bad == 0 ? "All of the magic works." : $"{bad} things went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }
 
     private async void TakeSpellShots()
@@ -96,6 +96,6 @@ public partial class Main
             var name = id[..id.IndexOf('_')]; if (!Wants($"{name}-flight", $"{name}-hit", $"{name}-after")) continue;
             await Face(8); wanted = id; await Run(2, Want, () => _bolts.Flying > 0); await Run(0.1f, Want); await Save($"{name}-flight"); await Run(1, Want, () => boar.Foe.Hp < 60); await Run(0.05f, Want); await Save($"{name}-hit"); await Run(id == "ember_bolt" ? 1.0f : 0.3f, Want); await Save($"{name}-after");
         }
-        GetTree().Quit();
+        Closing.Quit(GetTree());
     }
 }

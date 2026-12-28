@@ -51,7 +51,7 @@ public static class Tour
             GD.Print($"{v.Name}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} million triangles, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws");
             if (seconds > 0) await Pace(host, port, v.Name, seconds);
         }
-        host.GetTree().Quit();
+        Closing.Quit(host.GetTree());
     }
 
     /// <summary>How fast one view is drawn: real time between frames, and the time the graphics card itself worked on each.</summary>
@@ -121,6 +121,6 @@ public static class Tour
             while (seconds < 25 && foe.Angry && !fight.Fallen) { player.Step(dt, new Intent { Move = way, Sprint = true }); foe.Step(dt); fight.Advance(dt); seconds += dt; }
             Say(!foe.Angry && !fight.Fallen, $"running from a {kind.Id}: it gave up after {seconds:0.0} s, {hits} hits taken, {fight.Life.Hp:0} health left"); foe.Forget();
         }
-        GD.Print(bad == 0 ? "Every walk went as it should." : $"{bad} walks went wrong."); host.GetTree().Quit(bad);
+        GD.Print(bad == 0 ? "Every walk went as it should." : $"{bad} walks went wrong."); Closing.Quit(host.GetTree(), bad);
     }
 }

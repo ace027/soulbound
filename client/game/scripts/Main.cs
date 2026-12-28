@@ -56,6 +56,7 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        GetTree().AutoAcceptQuit = false;   // _Notification closes the game instead
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--studio=")) is { } studio) { SetProcess(false); SetProcessUnhandledInput(false); Studio.Take(this, studio[9..]); return; }
         // Godot lets a gamepad move between buttons, but gives it none to press them with.
         if (!InputMap.ActionGetEvents("ui_accept").Any(e => e is InputEventJoypadButton)) InputMap.ActionAddEvent("ui_accept", new InputEventJoypadButton { ButtonIndex = JoyButton.A, Device = -1 });
@@ -172,16 +173,18 @@ public partial class Main : Node3D
         return File.Exists(Path.Combine(beside, "config.json")) ? beside : ProjectSettings.GlobalizePath("res://../../data");
     }
 
+    public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Closing.Quit(GetTree()); }
+
     /// <summary>Clear up before the game closes. Otherwise the clean-up thread can still be freeing old meshes while Godot shuts C# down, which now and then crashes the closing game.</summary>
     public override void _ExitTree() { GC.Collect(); GC.WaitForPendingFinalizers(); }
 
     public override void _Process(double delta)
     {
         if (_shots is null && _deathShots is null && _tour is null && _fightShots is null && !_tryGifts && _birthShots is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _delve is not null ? _delve.Think(_bot, _player, _creatures, _dungeon, _fight) : _bot.Think(_player, _creatures, _fight), delta);
-        if (_delve is { Done: true } or { Stuck: true }) { Report(); GetTree().Quit(_delve.Done ? 0 : 1); return; }
+        if (_delve is { Done: true } or { Stuck: true }) { Report(); Closing.Quit(GetTree(), _delve.Done ? 0 : 1); return; }
         if (_bot is null || _shots is not null || _deathShots is not null) return;
         _played += delta; if (_played > 3) _frames.Add(delta);
-        if (_played >= _playFor) { Report(); GetTree().Quit(); }
+        if (_played >= _playFor) { Report(); Closing.Quit(GetTree()); }
     }
 
     /// <param name="real">Seconds that really passed. A slow frame may shorten a step of the fight, but never the hour a fallen soul has.</param>
@@ -528,12 +531,12 @@ public partial class Main : Node3D
         boar.Forget(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); await Wait(0.3); void Fill() => _fight.Life.Motes = _fight.MaxMotes;
         // The page for the bar, first with a gamepad and then with a mouse.
         async System.Threading.Tasks.Task Thumb(JoyButton b) { Pad(b, true); await Wait(0.05); Pad(b, false); await Wait(0.15); }
-        var laid = _fight.SkillBar.ToList(); await Thumb(JoyButton.DpadRight); Must(_skills is not null, "D-pad right opens the page for the bar"); if (_skills is null) { GetTree().Quit(1); return; }
+        var laid = _fight.SkillBar.ToList(); await Thumb(JoyButton.DpadRight); Must(_skills is not null, "D-pad right opens the page for the bar"); if (_skills is null) { Closing.Quit(GetTree(), 1); return; }
         await Thumb(JoyButton.A); var up = _skills.Picked; await Thumb(JoyButton.DpadRight); await Thumb(JoyButton.A); Must(up == laid[0] && _fight.SkillBar[0] == laid[1] && _fight.SkillBar[1] == laid[0], $"A picks up {laid[0]}, D-pad right and A change it with {laid[1]}");
         await Thumb(JoyButton.A); await Thumb(JoyButton.B); var put = _skills is { Picked: null }; await Thumb(JoyButton.B); Must(put && _skills is null && !_fight.Dodging && _player.Lift < 0.05f, "B puts a skill down again, then closes the page without a dodge");
         Press(Key.B, true); Press(Key.B, false); await Wait(0.4); Must(_skills is not null && !_held, "B on the keyboard opens it and frees the mouse"); await Hit(_skills!.Open[laid[0]]); await Wait(0.1); await Hit(_skills.Open[laid[1]]); await Wait(0.1); Must(_fight.SkillBar.SequenceEqual(laid), "two clicks put the bar back"); Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.3); Must(_skills is null && _held, "Esc closes it");
         Pad(JoyButton.DpadLeft, true); Pad(JoyButton.DpadLeft, false); await Wait(0.3); var paged = _weaving is not null; Pad(JoyButton.B, true); Pad(JoyButton.B, false); await Wait(0.3); Must(paged && _weaving is null && !_fight.Dodging, "D-pad left opens the Weaving page, and B closes it without a dodge");
-        Press(Key.C, true); Press(Key.C, false); await Wait(0.4); Must(_weaving is not null && !_held, "C opens it and frees the mouse"); if (_weaving is null) { GetTree().Quit(1); return; }
+        Press(Key.C, true); Press(Key.C, false); await Wait(0.4); Must(_weaving is not null && !_held, "C opens it and frees the mouse"); if (_weaving is null) { Closing.Quit(GetTree(), 1); return; }
         await Hit(_weaving.Open["ember_bolt"]); await Wait(0.2); Must(_weaving is null && _held && _fight.Learning == "ember_bolt", "a click takes up Ember Bolt"); Press(Key.Key3, true); Press(Key.Key3, false); await Wait(0.3); Must(_fight.Casting, "3 begins to weave it"); await Until(() => !_fight.Casting); Must(_fight.CastsOf("ember_bolt") == 1, "and one cast is counted");
         TrainSpells(_fight.Life); await Until(() => _fight.CurrentTechnique is null); Fill(); Press(Key.Key5, true); Press(Key.Key5, false); await Wait(0.15); Must(_fight.CurrentTechnique?.Id == _fight.SkillBar[4], $"5 is {_fight.SkillBar[4]}"); await Until(() => _fight.CurrentTechnique is null && _bolts.Flying == 0);
         Fill(); Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 1 }); await Wait(0.05); Pad(JoyButton.X, true); Pad(JoyButton.X, false); await Wait(0.15); Must(_fight.CurrentTechnique?.Id == _fight.SkillBar[4] && _fight.CurrentSwing is null && !_fight.Guarding, "so is the right trigger and X, which neither swings nor guards"); Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 0 });
@@ -554,7 +557,7 @@ public partial class Main : Node3D
         void Tap(JoyButton button) { Pad(button, true); Pad(button, false); }
         var bar = _fight.SkillBar; Tap(JoyButton.DpadDown); await Wait(0.3); var opened = _tree is not null; Tap(JoyButton.B); await Wait(0.3); Must(opened && _tree is null && !_fight.Dodging, "D-pad down opens the evolution page, and B closes it without a dodge");
         Press(Key.R, true); Press(Key.R, false); await Wait(0.3); Must(_tree is not null && !_held, "R opens the page and frees the mouse");
-        if (_tree is null) { GetTree().Quit(1); return; }
+        if (_tree is null) { Closing.Quit(GetTree(), 1); return; }
         var pick = _tree.Open.First(); await Hit(pick.Value); Must(_change is null && _tree is not null, "one click only asks"); await Hit(pick.Value); Must(_change is not null && _held, "a second click begins the change");
         await Wait(1.3); var stood = _player.Position; Press(Key.Space, true); Press(Key.Space, false); await Until(() => _change is null); await Wait(0.2); Must(_fight.Life.FormId == pick.Key && _player.Lift < 0.05f && _player.Position.DistanceTo(stood) < 0.1f, $"Space skips to the end, without a jump: now {Evolution.Name(_fight.Life)}");
         Must(bar.Count == 2 && _fight.SkillBar.SequenceEqual(bar), $"the skill bar is the same after evolving: {string.Join(", ", _fight.SkillBar)}");
@@ -593,11 +596,11 @@ public partial class Main : Node3D
         var telling = _drift!.Telling; Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(0.2); Must(telling && !_drift.Telling, "a click skips the story");
         var left = _drift.Chosen; await Hit(_drift.FirstCard); Must(_drift.Chosen == left + 1, "a click picks an imprint");
         await Push(_drift, "drift.reborn"); Must(_drift.Reborn is not null, "a click is reborn");
-        if (_drift.Birthrights is null) { GetTree().Quit(1); return; }
+        if (_drift.Birthrights is null) { Closing.Quit(GetTree(), 1); return; }
         await Until(_drift.Birthrights.Cards[2].CanProcess); var shut = !_drift.CanWake; await Hit(_drift.Birthrights.Cards[2]); Must(shut && _drift.CanWake, "waking waits for a birthright, and a click picks one"); await Wait(0.3);
         Press(Key.Enter, true); Press(Key.Enter, false); await Until(() => _drift is null); await Wait(0.3); w = await Walk(Key.W);
         GD.Print($"Woke as {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id} with {_fight.Life.Hp:0} HP, life {_soul.Lives + 1}, W {w.Length():0.0}, in the open {!Dungeon.Under(_player.Position) && _world.Below is null}, core whole again {!_dungeon.State.Dark}");
-        GetTree().Quit(missed == 0 ? 0 : 1);
+        Closing.Quit(GetTree(), missed == 0 ? 0 : 1);
     }
 
     /// <summary>The Human in the game's own light, near and from all sides, for judging the model.</summary>
@@ -636,7 +639,7 @@ public partial class Main : Node3D
         var size = tiles[0].GetSize(); var sheet = Image.CreateEmpty(size.X * 6, size.Y * 3, false, tiles[0].GetFormat());
         for (var i = 0; i < tiles.Count; i++) sheet.BlitRect(tiles[i], new Rect2I(Vector2I.Zero, size), new Vector2I(i % 6 * size.X, i / 6 * size.Y));
         sheet.SavePng(Path.Combine(_turntable!, "moves.png"));
-        GetTree().Quit();
+        Closing.Quit(GetTree());
     }
 
 
@@ -658,7 +661,7 @@ public partial class Main : Node3D
             RenderingServer.RenderLoopEnabled = true; await Frames(4); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SaveJpg(Path.Combine(_fightShots!, kind.Id + ".jpg"), 0.92f); foe.Forget(); if (foe.Room >= 0) { _dungeon.Visible = false; _world.Below = null; }
         }
-        GetTree().Quit();
+        Closing.Quit(GetTree());
     }
 
     private async void TakeShots()
@@ -684,7 +687,7 @@ public partial class Main : Node3D
         var hits = 0; _player.Struck += (_, _, step) => { if (step == 2) hits++; };
         await Run(20, Play, () => hits > 0); await Run(0.05f, Play); await Save("9-heavy");
         await Run(600, Play, () => _fight.Life.Skills.ContainsKey("parry")); await Run(1.2f, Play); await Save("10-parry-earned");
-        Report(); GetTree().Quit();
+        Report(); Closing.Quit(GetTree());
     }
 
     /// <summary>From a fall to the next life, one picture at each step.</summary>
@@ -704,6 +707,6 @@ public partial class Main : Node3D
         await Run(9); await Save("6-drift"); _drift!.ChooseFirst(); await Run(0.4f); await Save("7-chosen");
         _drift!.BeReborn(); await Run(1.2f); await Save("8-drawing"); await Run(4.3f); await Run(1.5f); await Save("9-born"); _drift.PickBirthright(); await Run(0.4f); await Save("9b-birthright");
         _drift!.Wake(); await Run(1.2f); await Save("10-second-life");
-        GetTree().Quit();
+        Closing.Quit(GetTree());
     }
 }

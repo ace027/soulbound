@@ -48,6 +48,6 @@ public partial class Main
             await Run(0.14f, new Intent { Skill = _fight.SkillBar.ToList().IndexOf("battle_cry") + 1 }); await Save("5-cry"); await Run(0.25f); await Save("6-shaken");
         }
         _hud.Earned("power_strike"); _hud.Earned("battle_cry"); foreach (var c in pack) c.Forget(); _fight.Advance(10); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); for (var i = 0; i < 9; i++) _hud.Refresh(1, _fight, null); await Run(0.6f); await Save("7-card");
-        GetTree().Quit();
+        Closing.Quit(GetTree());
     }
 }

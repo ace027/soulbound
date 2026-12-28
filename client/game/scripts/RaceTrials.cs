@@ -11,7 +11,7 @@ public partial class Main
 {
     private async void TryRaces()
     {
-        try { await PlayRaces(); } catch (Exception e) { GD.PrintErr(e); GetTree().Quit(1); }
+        try { await PlayRaces(); } catch (Exception e) { GD.PrintErr(e); Closing.Quit(GetTree(), 1); }
     }
 
     private async System.Threading.Tasks.Task PlayRaces()
@@ -95,7 +95,7 @@ public partial class Main
             Check($"passes through the Drift {drift} and wakes as a {_fight.Life.Race.Id}", drift && _drift is null && _fight.Life.Birthright is not null);
         }
         var same = reaches.Values.Select(r => MathF.Round(r, 1)).Distinct().Count() <= 1; if (!same) bad++; GD.Print($"{(!same ? "FAIL" : "ok  ")} all reach the same: {string.Join(", ", reaches.Select(r => $"{r.Key} {r.Value:0.00} m"))}");
-        GD.Print(bad == 0 ? "Every race plays as it should." : $"{bad} went wrong."); GetTree().Quit(bad == 0 ? 0 : 1);
+        GD.Print(bad == 0 ? "Every race plays as it should." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }
 
     /// <summary>"--race-shots=FOLDER": the race cards, then each race at the shrine, in a fight, fallen and being reborn. Needs "--fixed-fps 30"; "--only=goblin" or "--only=goblin-born,elf-reborn" for some of them.</summary>
@@ -126,6 +126,6 @@ public partial class Main
             for (var tries = 0; tries < 400; tries++) { _drift!.BeReborn(); if (_drift.Reborn!.Race.Id == id) break; _drift.QueueFree(); AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy), _chance, () => _world.Sky.Part); }
             await Run(6.5f); await Part(id, "reborn"); _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false;
         }
-        GetTree().Quit();
+        Closing.Quit(GetTree());
     }
 }
