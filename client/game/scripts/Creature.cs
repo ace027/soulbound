@@ -61,7 +61,7 @@ public sealed partial class Creature : Actor
 
     public void Reset()
     {
-        Foe = Combat.MakeFoe(_fight.Life.Content, _fight.Life.Content.Creatures[Kind.Id], 1);
+        Foe = Combat.MakeFoe(_fight.Life.Content, _fight.Life.Content.Creatures[Kind.Id], Room < 0 ? 1 : Kind.KeepsRoom ? Numbers.GuardianLevel : Numbers.RoomLevels[Room]);
         if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent;
         Position = _feet is null ? World.On(_home.X, _home.Z) : _home; Yaw = Kind.Roams > 0 && _den is null ? _rng.RandfRange(0, Mathf.Tau) : _homeYaw;
         _sink = 0; _dead = 0; Model.Position = Vector3.Zero; Visible = true;
@@ -139,7 +139,7 @@ public sealed partial class Creature : Actor
 
     private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
     private Vector3 Way(Vector3 to) => _den is null ? to : Flat(_den.Way(Position, _player.Position) - Position);
-    private bool OutOfReach() => _player.Down || (Kind.Townsfolk ? !World.InTown(_player.Position) : _den is null && World.Safe(_player.Position));
+    private bool OutOfReach() => _player.Down || Kind.KeepsRoom && _den!.Room(_player.Position) != Room || (Kind.Townsfolk ? !World.InTown(_player.Position) : _den is null && World.Safe(_player.Position));
 
     private float Chase(float gap, Vector3 to, float dt)
     {
@@ -177,7 +177,7 @@ public sealed partial class Creature : Actor
         }
         if (!_player.Down) { var off = Flat(at - _player.Position); var min = Bulk + 0.30f; if (off.Length() < min && Mathf.Abs(_player.Position.Y - at.Y) < 3) at = (_player.Position + (off.LengthSquared() < 1e-4f ? -Facing : off.Normalized()) * min) with { Y = at.Y }; }
         if (_feet is null) { at = World.Clear(at, Bulk * 0.82f); at.Y = World.Height(at.X, at.Z); }
-        else if (Flat(at - Position).LengthSquared() > 1e-8f) { at = _feet.Walk(Position, at - Position, true); at.Y = _feet.Floor; }
+        else if (Flat(at - Position).LengthSquared() > 1e-8f) { if (Kind.KeepsRoom) at = _den!.Inside(Room, at, Bulk); at = _feet.Walk(Position, at - Position, true); at.Y = _feet.Floor; }
         Position = at;
     }
 

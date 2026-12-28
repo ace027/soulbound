@@ -4,8 +4,8 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>Plays the game through the same controls a person has, so the slice can be tested end to end. It guards with human-like timing: usually early, sometimes sharp, sometimes late. A careless one never guards, to test falling.</summary>
-public sealed class Bot(ulong seed, bool careless = false)
+/// <summary>Plays the game through the same controls a person has, so the slice can be tested end to end. It guards with human-like timing: usually early, sometimes sharp, sometimes late. A careless one never guards, to test falling. A good one is never early.</summary>
+public sealed class Bot(ulong seed, bool careless = false, bool good = false)
 {
     private readonly RandomNumberGenerator _rng = new() { Seed = seed };
     private float _lead = 0.3f;
@@ -36,7 +36,7 @@ public sealed class Bot(ulong seed, bool careless = false)
         var to = foe.Position - me.Position; to.Y = 0; var gap = to.Length();
         if (!careless && foe.BlowIn is { } blow && gap < Mathf.Max(5, foe.Reach + 1))
         {
-            if (_seen != foe) { _seen = foe; _lead = _rng.RandfRange(0.05f, 0.5f); _dodges = _rng.Randf() < 0.12f; }
+            if (_seen != foe) { _seen = foe; _lead = _rng.RandfRange(0.05f, good ? 0.25f : 0.5f); _dodges = _rng.Randf() < 0.12f; }
             if (_dodges) want.Dodge = blow < 0.15f; else want.Guard = blow < _lead + 0.1f;
             if (want.Dodge) want.Move = to.Normalized().Rotated(Vector3.Up, 1.4f);
             if (blow > _lead + 0.75f) want.Attack = true;

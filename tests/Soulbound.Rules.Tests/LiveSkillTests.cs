@@ -62,6 +62,7 @@ public class LiveSkillTests
     [Theory]
     [InlineData("knight")]
     [InlineData("slayer")]
+    [InlineData("rune_guardian")]
     public void StaggersCannotBeChained(string id)
     {
         var f = Start("power_strike", "battle_cry"); var foe = Foe(id, 100); f.Engage(foe); int blows = 0, strikes = 0; double quiet = 0, longest = 0;
@@ -172,5 +173,15 @@ public class LiveSkillTests
         l.Counters[Counters.DamageTaken] = 250; l.Counters[Counters.Ambushes] = 9; l.Counters[Counters.NearDeathFights] = 2; l.Counters[Counters.TerrorFoesFaced] = 7; l.Counters[Counters.BlocksMade] = 49; l.Counters[Counters.RangedHits] = 5;
         Assert.Equal(["danger_sense", "fear_resistance", "stone_skin"], f.NearlyEarned(3).Select(n => n.Skill.Id));
         Assert.Equal(["danger_sense", "fear_resistance", "stone_skin", "endurance"], f.NearlyEarned(9).Select(n => n.Skill.Id));   // parry is owned, and ranged hits are under a tenth
+    }
+
+    /// <summary>A Slime heals from what it absorbs once the fight is over. If it fell in that fight, it stays fallen.</summary>
+    [Fact]
+    public void AbsorbingNeverRaisesTheFallen()
+    {
+        var f = new LiveCombat(TestData.Content, TestData.NewLife("slime"), TestData.Content.Regions["sunfields"], new Random(3)); Foe weak = Foe("bandit", 0.01), strong = Foe();
+        f.Engage(weak); f.Engage(strong); f.StartSwing(); f.SwingLands(weak); Assert.False(weak.Alive); f.Advance(3); f.Life.Hp = 1;
+        f.FoeStrikes(strong, true); Assert.True(f.Fallen); var end = f.Advance(0.1);
+        Assert.Equal(1, end!.Kills); Assert.True(f.Fallen); Assert.True(f.RevivalSecondsLeft > 0);
     }
 }

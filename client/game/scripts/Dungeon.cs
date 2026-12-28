@@ -26,7 +26,7 @@ public sealed partial class Dungeon : Node3D
     private static readonly (Kind Kind, int Room, float X, float Z, float Yaw)[] Dwellers =
     [
         (Kind.Raider, 0, -2.6f, 11.8f, 180), (Kind.Raider, 0, 2.4f, 12.4f, 190), (Kind.Bandit, 1, -4.5f, 30.5f, 170), (Kind.Bandit, 1, 4.5f, 31.5f, 190), (Kind.Boar, 2, -25, 26, 90), (Kind.Boar, 2, -24.5f, 32.5f, 70),
-        (Kind.Mimic, 3, 27.2f, 31, -90), (Kind.Wisps, 4, -6, 53, 150), (Kind.Wisps, 4, 6, 57, 200),
+        (Kind.Mimic, 3, 27.2f, 31, -90), (Kind.Wisps, 4, -6, 53, 150), (Kind.Wisps, 4, 6, 57, 200), (Kind.Guardian, 4, 0, 61, 180),
     ];
     private static readonly Vector3 ChestAt = new(27.2f, 0.24f, 27);
 
@@ -50,6 +50,10 @@ public sealed partial class Dungeon : Node3D
     public Vector3 Core => At(Heart.X, Heart.Y, 2.6f);
     public Vector3 Chest => GlobalPosition + ChestAt;
     public Creature Mimic => _dwellers.First(d => d.Kind == Kind.Mimic);
+    /// <summary>The one that stands between everyone and the core.</summary>
+    public Creature Guardian => _dwellers.First(d => d.Kind == Kind.Guardian);
+    /// <summary>The weakest and the strongest foes in here, for those who ask at the door.</summary>
+    public (int Least, int Most) Levels => (_dwellers.Min(d => d.Foe.Level), _dwellers.Max(d => d.Foe.Level));
     public static bool Under(Vector3 p) => p.Y < Deep;
 
     private static Rect2 Plan(float x0, float z0, float x1, float z1) => new(x0, z0, x1 - x0, z1 - z0);
@@ -114,6 +118,12 @@ public sealed partial class Dungeon : Node3D
         return best;
     }
 
+    /// <summary>The nearest point inside a room, this far from its walls.</summary>
+    public Vector3 Inside(int room, Vector3 p, float margin)
+    {
+        var r = Rooms[room].Grow(-margin); var at = new Vector2(p.X - GlobalPosition.X, p.Z - GlobalPosition.Z).Clamp(r.Position, r.End); return new Vector3(GlobalPosition.X + at.X, p.Y, GlobalPosition.Z + at.Y);
+    }
+
     /// <summary>Whether a point is inside a room or a hall, for the tests.</summary>
     public bool Holds(Vector3 p)
     {
@@ -154,7 +164,7 @@ public sealed partial class Dungeon : Node3D
         if (fighting) return null;
         if (!State.ChestOpen && p.DistanceTo(Chest) < 1.9f) return ("open_chest", () => { found("chest", State.OpenChest()); _effects.Ring(Chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); });
         if (Mimic.Hidden && p.DistanceTo(Mimic.Position) < 1.9f) return ("open_chest", Mimic.Wake);
-        if (!State.Dark && (p - Core with { Y = p.Y }).Length() < 3.4f) return ("core.shatter", () => { found("core", State.Shatter()); Burst(); });
+        if (State.CanShatter(Guardian.Foe.Alive) && (p - Core with { Y = p.Y }).Length() < 3.4f) return ("core.shatter", () => { found("core", State.Shatter(Guardian.Foe.Alive)); Burst(); });
         return null;
     }
 

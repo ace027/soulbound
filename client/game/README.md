@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are eight kinds of creatures to fight, a small dungeon under the old ruin, three fighting skills to earn and use, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, three fighting skills to earn and use, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 ## Play it
 
@@ -31,8 +31,8 @@ The first time, run `godot --headless --path client/game --import` before playin
 ## Creatures and the dungeon
 
 - **In the open:** Dire Boars around the wayshrine, Goblin Raiders on the road to the ruin, Bandits by the eastern wheat. A hostile Knight walks the east road and a Slayer the northern woods. Both are far too strong for a new soul: they stand far from the start, warn before they come and give up a chase. The Slayer only hunts those born as monsters, undead or dragonkin. A Battlemage guards Dawnwick. It fights only if struck, or if a Goblin stays after its warning, and never leaves the town.
-- **Under the old ruin** in the west (use its door): raiders, bandits, a boar den, a treasury with one chest and one Mimic, and Wisp Swarms around a Radiance core. Emptied rooms fill again once a day while the player is elsewhere. Shattering the core gives a crystal and leaves the dungeon dark until the next life, which is a new turning.
-- The Goblin Raider, Bandit, Knight, Battlemage and Slayer are **plain stand-ins**: the Human's body in one color, until they get bodies of their own.
+- **Under the old ruin** in the west (use its door): raiders, bandits, a boar den, a treasury with one chest and one Mimic, and Wisp Swarms around a Radiance core, with a Rune Guardian that must fall before the core can be shattered. Its foes are level 5 to 10, so it isn't meant for a new life; the door says so. The guardian never leaves its room, and heals once the player does. Emptied rooms fill again once a day while the player is elsewhere. Shattering the core gives a crystal and leaves the dungeon dark until the next life, which is a new turning.
+- The Goblin Raider, Bandit, Knight, Battlemage, Slayer and Rune Guardian are **plain stand-ins**: the Human's body in one color, until they get bodies of their own.
 
 ## Races
 
@@ -104,7 +104,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--play=100`: a bot plays for 100 seconds, then prints fights, blocks and frame times. Add `--careless` for a bot that never guards: it falls, lets go and is reborn, over and over. Add `--rescue` as well and its calls for help are answered, to test being revived.
 - `--controls`: presses every key and button and prints what each did, including the first birth, an evolution, one fall, the Drift and the next life. It works with `--headless` or in a window, and ends with an error code if a click in the Drift misses.
 - `--meet=knight` (or another creature's id) with `--play`: starts beside that creature, already angry.
-- `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance.
+- `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.

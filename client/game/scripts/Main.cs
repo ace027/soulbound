@@ -48,6 +48,7 @@ public partial class Main : Node3D
     private Delve? _delve;
     private bool _tryControls, _tryGifts, _tryRaces, _tryEvolutions, _held, _inTown;
     private double _playFor, _played;
+    private int _seed = 7;
     private readonly List<double> _frames = [];
     private int _fights, _won, _falls, _skillsUsed;
     private bool _trained;
@@ -81,11 +82,11 @@ public partial class Main : Node3D
             if (arg.StartsWith("--evolution-shots=")) { _evolutionShots = arg[18..]; _tryGifts = true; }
             if (arg.StartsWith("--birth-shots=")) _birthShots = arg[14..];
             if (arg.StartsWith("--clip=")) { clip = arg[7..]; _tryGifts = _trained = true; }
-            if (arg == "--delve") { _delve = new Delve(); _bot = new Bot(7); _playFor = 600; }
+            if (arg == "--delve") { var said = OS.GetCmdlineUserArgs(); _seed = int.Parse(said.FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"); _delve = new Delve(said.Contains("--unaided")); _bot = new Bot((ulong)_seed, said.Contains("--careless"), said.Contains("--good")); _playFor = 1500; }
             if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
         }
         _content = ContentSet.Load(DataFolder());
-        _chance = new Random(_bot is null && _shots is null && _tour is null && !_tryGifts && _birthShots is null ? System.Environment.TickCount : 7);
+        _chance = new Random(_bot is null && _shots is null && _tour is null && !_tryGifts && _birthShots is null ? System.Environment.TickCount : _seed);
         AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects, _content.Config.Assumed.LiveCreatures);
         // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
@@ -195,7 +196,7 @@ public partial class Main : Node3D
         _hud.Place(Dungeon.Under(_player.Position) ? "place.sunfields_dungeon" : null);   // follows where the player really is, however they got there
         var offer = _travel >= 0 || _player.Down ? null : _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferPlace();
         _places.Step(dt, _world.Below is not null); TellReady();
-        _hud.Offer(offer?.Word); if (want.Use) offer?.Use();
+        if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else _hud.Offer(offer?.Word); if (want.Use) offer?.Use();
         var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
         _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
@@ -530,7 +531,15 @@ public partial class Main : Node3D
         Stand(Below(-8, 26), 0); heard.MoveTo(Below(-5, 27)); walled.MoveTo(Below(-17.2f, 24.5f)); heard.Provoke(); walled.Provoke(); _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp; _fight.FillWill();
         Press(Key.Key2, true); Press(Key.Key2, false); await Wait(0.3); var apart = walled.Position.DistanceTo(_player.Position);
         Must(_fight.Shaken(heard.Foe) && !_fight.Shaken(walled.Foe) && walled.Angry && apart < _content.Config.Assumed.LiveCombat.BattleCryMeters, $"a cry doesn't reach a foe behind a wall, {apart:0.0} m away");
-        heard.Forget(); walled.Forget(); _dungeon.State.Shatter(); await Wait(0.5);
+        heard.Forget(); walled.Forget();
+
+        // The guardian: the core waits for it, it never follows anyone out, and it heals once they are gone.
+        var guard = _dungeon.Guardian; var struck = 0; guard.Attacked += (_, blow) => { if (blow.Outcome != BlowOutcome.Missed) struck++; }; void Heal() => _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp;
+        Heal(); Stand(Below(0, 58), 0); await Wait(0.1); Press(Key.E, true); Press(Key.E, false); await Wait(0.2); Must(!_dungeon.State.Dark && _dungeon.Offer(_player.Position, false, () => { }, (_, _) => { }) is null, "the core can't be shattered past its guardian");
+        guard.Provoke(); guard.Foe.Hp = guard.Foe.MaxHp / 2; var strayed = 0f; Stand(Below(0, 41.6f), 0);   // in the hall's mouth, where it still comes for them
+        for (var i = 0; i < 60; i++) { Heal(); await Wait(0.1); var at = guard.Position - _dungeon.GlobalPosition; strayed = Math.Max(strayed, 44 - at.Z); }
+        Stand(Below(0, 30), 0); await Until(() => { Heal(); return guard.Foe.Hp >= guard.Foe.MaxHp; }); Must(strayed <= 0.01f && struck > 0 && guard.Foe.Hp >= guard.Foe.MaxHp, $"the guardian reaches into the hall ({struck} blows), stays in its room and heals once the player leaves");
+        foreach (var one in _dungeon.All) one.Forget(); _dungeon.State.Shatter(); await Wait(0.5);
 
         // Fall to a boar down there, then go through every button between two lives.
         async System.Threading.Tasks.Task Push(Node screen, string word)

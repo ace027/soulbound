@@ -53,6 +53,8 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     public bool Hides { get; init; }
     /// <summary>Lives among the town's walls, so it walks like the player does. It never follows anyone out of the town.</summary>
     public bool Townsfolk { get; init; }
+    /// <summary>Guards the room it stands in. It never leaves, and goes back to its place and heals once the player is out of it.</summary>
+    public bool KeepsRoom { get; init; }
     /// <summary>One flat color for a plain figure, until the kind has a model of its own.</summary>
     public Color? StandIn { get; init; }
 
@@ -66,7 +68,7 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
 
     private static Kind Figure(string id, Color color, params Move[] moves) => new(id, "human", moves) { StandIn = color, Daze = "hurt", DazeSeconds = 0.35f };
 
-    private static readonly Color Arcane = new("9a7bff"), Radiant = new("ffd45a");
+    private static readonly Color Arcane = new("9a7bff"), Radiant = new("ffd45a"), Stone = new("e0a050");
 
     public static readonly Kind Boar = new("dire_boar", "dire_boar", [new("windup", "gore", Shape.Lane, 3.6f, 1.7f, 0.70f, 0.11f, 0.6f) { Lunge = 5.5f }])
     {
@@ -97,5 +99,12 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     public static readonly Kind Wisps = new("wisp_swarm", "wisp_swarm", [new("gather", "burst", Shape.Circle, 2.5f, 0, 1.5f, 0.12f, 0.6f) { From = 1.9f, Melee = false, Star = true, Open = 1.0f, Tint = Radiant }])
     { Bulk = 0.5f, Middle = 1.15f, Walk = 0.8f, Run = 3.4f, Notice = 8, Floats = true, Daze = "hurt", DazeSeconds = 0.35f, Rests = ["drift"], Stand = "drift", RunClip = "drift", RunPace = 3.4f, Roams = 3 };
 
-    public static readonly IReadOnlyList<Kind> All = [Boar, Raider, Bandit, Knight, Battlemage, Slayer, Mimic, Wisps];
+    // Slow and heavy. Up close it sweeps and slams; from afar a rune wakes under the player's feet, so there is no safe distance.
+    public static readonly Kind Guardian = Figure("rune_guardian", new("8a8478"),
+        Swing(1, Shape.Cone, 3.2f, 90, 0.85f) with { From = 2.9f, Open = 0.3f },
+        Swing(3, Shape.Lane, 4.6f, 1.9f, 1.05f) with { From = 4.0f, Lunge = 4, Open = 0.6f },
+        Swing(2, Shape.Circle, 2.4f, 0, 1.20f) with { From = 22, TooNear = 3.0f, Under = true, Melee = false, Slash = null, Tint = Stone })
+        with { Scale = 1.3f, Bulk = 0.65f, Middle = 1.35f, Run = 3.8f, Turn = 3.6f, Notice = 15, GiveUp = 40, Warns = 1.8f, Roams = 0, KeepsRoom = true };
+
+    public static readonly IReadOnlyList<Kind> All = [Boar, Raider, Bandit, Knight, Battlemage, Slayer, Mimic, Wisps, Guardian];
 }
