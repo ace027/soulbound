@@ -120,7 +120,7 @@ public partial class Hud : CanvasLayer
         c.Modulate = new Color(1, 1, 1, a); c.OffsetTransform(from * (1 - Mathf.SmoothStep(0, 1, Mathf.Clamp(age * 4, 0, 1))));
     }
 
-    /// <summary>The skill closest to being earned, once it is close enough to be worth chasing. Blocks in the fight still going count too, though they are only banked when it ends.</summary>
+    /// <summary>The skill closest to being earned, once it is close enough to be worth chasing. It moves during a fight, though the deeds are only banked, and the skill earned, when it ends.</summary>
     private void ShowHint(float dt, LiveCombat fight)
     {
         var life = fight.Life; SkillDef? best = null; double have = 0, need = 1;
@@ -135,6 +135,9 @@ public partial class Hud : CanvasLayer
         if (_hintSkill != best.Id) { _hintSkill = best.Id; _hintBar.Fill(); }
         _hintName.Text = _content.Name("skill", best.Id); _hintRule.Text = _content.Text("skill", best.Id, "unlock"); _hintCount.Text = $"{have:0} / {need:0}"; _hintBar.Set(have / need, dt);
     }
+
+    /// <summary>The skill that is nearly earned and how far it is, for the tests.</summary>
+    internal string Hint => _hint.Visible ? $"{_hintName.Text} {_hintCount.Text}" : "";
 
     private static bool Counts(Clause c) => c.Counter is not null || c.AnyOf?.Any(Counts) == true;
 

@@ -133,4 +133,35 @@ public class LiveSkillTests
         Encounters.Apply(TestData.Content, life, result, [boar], new FightOptions { Region = TestData.Content.Regions["sunfields"] }, 1, new Random(1));
         Assert.Equal(0, life.Counter(LiveCounters.HeavyHits)); Assert.Equal(0, life.DistinctCount(LiveCounters.HeavyTargets));
     }
+
+    /// <summary>The player is shown their progress as it happens: before the fight ends the count already reads what will be banked.</summary>
+    [Theory]
+    [InlineData("stone_skin", "dire_boar", 500)]       // damage taken
+    [InlineData("battle_cry", "bandit", 10)]           // two foes at once
+    [InlineData("danger_sense", "mimic", 10)]          // an ambusher
+    [InlineData("parry", "dire_boar", 50)]             // blocks
+    public void ProgressMovesDuringTheFight(string skill, string foe, double need)
+    {
+        var f = Start(); var def = TestData.Content.Skills[skill]; Foe a = Foe(foe, 1000), b = Foe(foe, 1000);
+        Assert.Equal((0, need), f.Toward(def));
+        f.Engage(a); f.Engage(b); f.Advance(2); if (skill == "parry") f.RaiseGuard(); f.Advance(1); f.FoeStrikes(a, true);
+        var during = f.Toward(def); Assert.True(during.Have > 0); Assert.True(f.InFight);
+        var counter = def.Unlock![0].Counter!; Assert.Equal(0, f.Life.Counter(counter));   // nothing is banked yet
+        EncounterSummary? end = null; for (var i = 0; i < 200 && end is null; i++) end = f.Advance(0.1);
+        Assert.NotNull(end); Assert.Equal(during, f.Toward(def)); Assert.Equal(during.Have, f.Life.Counter(counter));
+    }
+
+    [Fact]
+    public void KillsAndNewKindsShowBeforeTheFightEndsAndNeverTwice()
+    {
+        var f = new LiveCombat(TestData.Content, TestData.NewLife("slime"), TestData.Content.Regions["sunfields"], new Random(3));
+        SkillDef devourer = TestData.Content.Skills["devourer"], strike = TestData.Content.Skills["power_strike"]; Foe weak = Foe("bandit", 0.01), other = Foe(toughness: 1000);
+        f.Engage(weak); f.Engage(other); f.StartSwing(); f.SwingLands(weak);
+        Assert.False(weak.Alive); Assert.True(f.InFight); Assert.Equal(0, f.Life.Counter(Counters.Absorbs));
+        Assert.Equal((1, 50), f.Toward(devourer)); Assert.Equal((1, 50), f.Toward(strike));
+        f.Life.Counters[Counters.Kills] = 60; Assert.Equal((1, 5), f.Toward(strike));   // now the kinds are behind
+        f.Life.AddDistinct("species", "bandit"); Assert.Equal((1, 5), f.Toward(strike));   // a kind met before adds nothing
+        while (f.InFight) f.Advance(0.1);
+        Assert.Equal((1, 50), f.Toward(devourer)); Assert.Equal(1, f.Life.Counter(Counters.Absorbs));
+    }
 }
