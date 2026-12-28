@@ -388,14 +388,14 @@ public partial class Main : Node3D
     private Texture2D Portrait(Body body)
     {
         if (_portraits.TryGetValue(body.Model, out var drawn)) return drawn;
-        var up = body.Own ? body.Tall : 1;
+        var up = body.Own ? body.Tall : 1; var small = body.Own && body.Tall < 0.5f;   // a small round body fits in the picture whole
         var view = new SubViewport { Size = new Vector2I(256, 256), OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         GetTree().CreateTimer(1.5).Timeout += () => view.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;   // one good picture is enough
         AddChild(view);
         var model = GD.Load<PackedScene>($"res://models/{body.Model}.glb").Instantiate<Node3D>(); view.AddChild(model); Look.Dress(model);
         if (model.FindChild("sword*", true, false) is Node3D sword) sword.Visible = false;
         view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-30, 35, 0) });
-        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); camera.LookAtFromPosition(new Vector3(0.42f, 1.74f * up, 1.15f), new Vector3(0, 1.70f * up, 0)); camera.Current = true;
+        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); if (small) camera.LookAtFromPosition(new Vector3(0.55f, 0.55f, 1.65f), new Vector3(0, 0.29f, 0)); else camera.LookAtFromPosition(new Vector3(0.42f, 1.74f * up, 1.15f), new Vector3(0, 1.70f * up, 0)); camera.Current = true;
         return _portraits[body.Model] = view.GetTexture();
     }
 
@@ -425,6 +425,9 @@ public partial class Main : Node3D
         // Before the first life: a mouse for the first two questions and a change of mind, keys for the rest.
         await Wait(1.5); await Hit(_first!.Choices[0]); await Wait(0.6); var second = _first.Page; await Hit((Control)_first.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == Ui.Word(_content, "birth.back"))); await Wait(0.6); GD.Print($"A click answers: page {second}, and Back returns to page {_first.Page}");
         for (var i = 0; i < 4; i++) { Press(Key.Enter, true); Press(Key.Enter, false); await Wait(0.6); }
+        var spilling = Ui.Spilling(_first).Count; var longest = BirthrightCards.Longest(_content);
+        foreach (var three in longest.Chunk(3)) { var room = new CenterContainer(); _first.AddChild(room); room.AddChild(new BirthrightCards(_content, new BirthrightDeal(three, []), firstLife: false)); await Wait(0.2); spilling += Ui.Spilling(room).Count; room.QueueFree(); }
+        Must(spilling == 0, $"the words of all {longest.Count} birthrights fit their cards");
         var cards = _first.Choices.Count; var early = _first.Begin!.Disabled; await Hit(_first.Choices[1]); GD.Print($"Enter answers the rest and picks a body. {cards} birthrights dealt, Wake is shut until one is picked: {early}, then {_first.Begin.Disabled}");
         Press(Key.Enter, true); Press(Key.Enter, false); for (var i = 0; i < 50 && _first is not null; i++) await Wait(0.1);
         GD.Print($"Born a {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id}, words kept {_soul.FirstWords.Count}");

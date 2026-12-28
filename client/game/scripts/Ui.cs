@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using Soulbound.Rules;
 
@@ -15,6 +16,17 @@ internal static class Ui
     {
         parent.AddChild(child); child.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect, Control.LayoutPresetMode.Minsize, (int)margin); return child;
     }
+
+    /// <summary>A button is not a container, so nothing makes room for its words. This makes it as tall as they need.</summary>
+    public static void Grow(Button card, Container words, float margin)
+    {
+        var least = card.CustomMinimumSize.Y;
+        void Fit() => card.CustomMinimumSize = card.CustomMinimumSize with { Y = Mathf.Max(least, words.GetCombinedMinimumSize().Y + margin) };
+        words.MinimumSizeChanged += Fit; Fit();
+    }
+
+    /// <summary>The buttons under a node whose words reach past their edges.</summary>
+    public static System.Collections.Generic.List<Button> Spilling(Node under) => under.FindChildren("*", "Button", true, false).Cast<Button>().Where(b => b.GetChildren().OfType<Container>().Any(w => !b.GetGlobalRect().Grow(0.5f).Encloses(w.GetGlobalRect()))).ToList();
 
     public static void Pin(Control parent, Control c, float ax, float ay, Vector2 offset, Vector2 size)
     {
