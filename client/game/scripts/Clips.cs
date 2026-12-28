@@ -44,7 +44,7 @@ public partial class Main
     /// <param name="each">Called every frame after the world has moved, with how far through the shot it is, from 0 to 1.</param>
     private async Task Film(float seconds, Action<float> each, Func<Intent>? want = null, Func<bool>? until = null)
     {
-        var hud = OS.GetCmdlineUserArgs().Contains("--hud"); var dt = (float)GetProcessDeltaTime(); var frames = Mathf.RoundToInt(seconds / dt); ulong first = 0;
+        var hud = OS.GetCmdlineUserArgs().Contains("--hud"); var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); ulong first = 0;
         const int settle = 4;   // the first pictures after a cut still show the old place
         for (var i = -settle; i < frames && until?.Invoke() != true; i++)
         {
@@ -55,6 +55,9 @@ public partial class Main
         }
         GD.Print($"CLIP {first} {Engine.GetProcessFrames() - 1}");
     }
+
+    /// <summary>Seconds in one frame of the movie. "--clip-fps=30" says it, because the time Godot reports can differ from it in the first frames.</summary>
+    private float Step() => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--clip-fps=")) is { } fps ? 1f / int.Parse(fps[11..]) : (float)GetProcessDeltaTime();
 
     /// <summary>An upright picture is much narrower, so the lens opens until it still shows enough from side to side.</summary>
     private float Lens(float fov)
@@ -109,7 +112,7 @@ public partial class Main
         _clipBot = new Bot(7) { Den = Dungeon.Under(_player.Position) ? _dungeon : null }; foreach (var c in foes) if (c.Hidden) c.Wake(); else c.Provoke();
         Intent Play() => _clipBot.Think(_player, _creatures, _fight);
         float Toward() { var foe = Focus(); return foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z); }
-        _camera.Pitch = -0.2f; _camera.Distance = 2.3f; _camera.Yaw = Toward() + side; await Prepare(0.6f, Play); _fight.FillWill();
+        _camera.Pitch = -0.2f; _camera.Distance = GetViewport().GetVisibleRect().Size.Aspect() < 1 ? 2.3f : 2.9f; _camera.Yaw = Toward() + side; await Prepare(0.6f, Play); _fight.FillWill();
         await Film(seconds, _ => { _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, Toward() + side, 0.05f); _camera.Fov = Lens(44); }, Play);
     }
 
