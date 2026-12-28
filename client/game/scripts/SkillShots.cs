@@ -33,6 +33,11 @@ public partial class Main
             await Face(boar, new Vector3(0, 0, -3.4f)); await Run(0.3f);
             await Run(0.36f, new Intent { Skill = _fight.SkillBar.ToList().IndexOf("power_strike") + 1 }); await Save("1-charge"); await Run(0.12f); await Save("2-fall"); await Run(0.14f); await Save("3-land"); await Run(0.35f); await Save("4-staggered");
         }
+        if (Wants("nearly"))
+        {
+            foreach (var (deed, by) in new[] { (Counters.DamageTaken, 430), (Counters.NearDeathFights, 14), (Counters.Ambushes, 6) }) _fight.Life.Counters[deed] = by;
+            _hud.Crystals(2); await Face(boar, new Vector3(0, 0, -3.4f)); await Run(0.6f); await Save("nearly"); foreach (var deed in new[] { Counters.DamageTaken, Counters.NearDeathFights, Counters.Ambushes }) _fight.Life.Counters[deed] = 0;
+        }
         if (Wants("5-cry", "6-shaken"))
         {
             var first = pack[0]; await Face(first, new Vector3(0, 0, -3.2f)); foreach (var c in pack.Take(3)) c.Provoke(); await Run(0.7f); _fight.FillWill();

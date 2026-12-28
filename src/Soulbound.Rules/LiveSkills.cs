@@ -80,6 +80,13 @@ public sealed partial class LiveCombat
     /// <summary>A heavy swing that lands counts toward Power Strike, once for each foe it hits.</summary>
     private void CountHeavy(Foe foe) { Life.Bump(LiveCounters.HeavyHits); Life.AddDistinct(LiveCounters.HeavyTargets, foe.Def.Id); }
 
+    /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done.</summary>
+    public IReadOnlyList<(SkillDef Skill, double Have, double Need)> NearlyEarned(int most) =>
+        [.. _c.Skills.Values.Where(s => !Life.Skills.ContainsKey(s.Id) && s.Unlock?.Any(Counts) == true)   // meeting many kinds of foes is no deed to chase by itself
+            .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && n.Have / n.Need >= 0.1).OrderByDescending(n => n.Have / n.Need).Take(most)];
+
+    private static bool Counts(Clause c) => c.Counter is not null || c.AnyOf?.Any(Counts) == true;
+
     /// <summary>How far this life is toward a skill: the part of its rule that is furthest behind. What the fight still going adds is counted already, though it is only banked when it ends. Need is 0 for a rule that isn't about deeds.</summary>
     public (double Have, double Need) Toward(SkillDef skill)
     {

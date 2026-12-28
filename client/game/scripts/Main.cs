@@ -499,8 +499,11 @@ public partial class Main : Node3D
         Trigger(0); await Ready();
 
         // What is nearly earned moves with the blow that adds to it, while the fight goes on.
-        _fight.Life.Counters[Counters.DamageTaken] = 450; await Wait(0.2); var told = _hud.Hint; await Until(() => _hud.Hint != told || !_fight.InFight);
-        Must(_fight.InFight && _hud.Hint != told && _fight.Life.Counter(Counters.DamageTaken) == 450, $"progress shows during the fight: {told}, then {_hud.Hint}");
+        var deeds = new Dictionary<string, double> { [Counters.DamageTaken] = 450, [Counters.NearDeathFights] = 16, [Counters.Ambushes] = 7, [Counters.TerrorFoesFaced] = 5 }; foreach (var (deed, by) in deeds) _fight.Life.Counters[deed] = by;
+        await Wait(0.2); var told = _hud.Hints; await Until(() => _hud.Hints[0] != told[0] || !_fight.InFight);
+        Must(_fight.InFight && _hud.Hints[0] != told[0] && _fight.Life.Counter(Counters.DamageTaken) == 450, $"progress shows during the fight: {told[0]}, then {_hud.Hints[0]}");
+        Must(told.Count == 3 && _hud.HintCard.GetGlobalRect().End.Y < _hud.HintCard.GetViewportRect().Size.Y, $"the three nearest skills show at once: {string.Join("; ", told)}"); var tall = _hud.HintCard.Size.Y;
+        foreach (var deed in deeds.Keys.Skip(1)) _fight.Life.Counters[deed] = 0; await Wait(0.2); Must(_hud.Hints.Count == 1 && _hud.HintCard.Size.Y < tall * 0.6f, "and the card shrinks when only one is left");
         _fight.Life.Counters[Counters.DamageTaken] = 0; boar.Forget(); await Wait(0.2);
 
         Titles.Earn(_fight.Life, "giant_slayer"); Titles.Earn(_fight.Life, "monster_hunter"); var worn = Titles.Shown(_fight.Life); Press(Key.T, true); Press(Key.T, false); await Wait(0.1); GD.Print($"T changes the title from {worn} to {Titles.Shown(_fight.Life)}");

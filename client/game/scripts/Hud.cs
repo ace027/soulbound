@@ -16,8 +16,8 @@ public partial class Hud : CanvasLayer
 
     private ContentSet _content = null!;
     private Control _root = null!, _foeBox = null!, _hint = null!, _unlock = null!, _keys = null!;
-    private Bar _hp = null!, _core = null!, _will = null!, _foeHp = null!, _hintBar = null!;
-    private Label _name = null!, _hpText = null!, _foeName = null!, _foeTeaches = null!, _hintName = null!, _hintRule = null!, _hintCount = null!, _unlockName = null!, _unlockHow = null!, _unlockWhat = null!, _notice = null!;
+    private Bar _hp = null!, _core = null!, _will = null!, _foeHp = null!;
+    private Label _name = null!, _hpText = null!, _foeName = null!, _foeTeaches = null!, _unlockName = null!, _unlockHow = null!, _unlockWhat = null!, _notice = null!;
     private Label _touched = null!;
     private PanelContainer _guardSlot = null!;
     private Label _guardLabel = null!, _giftName = null!, _giftKey = null!, _state = null!, _wayText = null!, _unlockHead = null!;
@@ -29,7 +29,10 @@ public partial class Hud : CanvasLayer
     private ColorRect _veil = null!;
     private readonly List<(PanelContainer Slot, Label Name, Label Key)> _slots = [];
     private float _unlockAge = 99, _noticeAge = 99, _keysAge;
-    private string _hintSkill = "";
+    /// <summary>One nearly earned skill on the card.</summary>
+    private sealed class HintRow(Control box, Label name, Label rule, Label count, Bar bar) { public readonly Control Box = box; public readonly Label Name = name, Rule = rule, Count = count; public readonly Bar Bar = bar; public string Skill = ""; }
+    private readonly List<HintRow> _hints = [];
+    private const int MostHints = 3;
 
     /// <summary>A health-style bar: the value moves at once, a pale ghost follows.</summary>
     private sealed partial class Bar : ColorRect
@@ -120,26 +123,24 @@ public partial class Hud : CanvasLayer
         c.Modulate = new Color(1, 1, 1, a); c.OffsetTransform(from * (1 - Mathf.SmoothStep(0, 1, Mathf.Clamp(age * 4, 0, 1))));
     }
 
-    /// <summary>The skill closest to being earned, once it is close enough to be worth chasing. It moves during a fight, though the deeds are only banked, and the skill earned, when it ends.</summary>
+    /// <summary>The skills closest to being earned, at most three. The counts move during a fight, though the deeds are only banked, and the skills earned, when it ends.</summary>
     private void ShowHint(float dt, LiveCombat fight)
     {
-        var life = fight.Life; SkillDef? best = null; double have = 0, need = 1;
-        foreach (var skill in _content.Skills.Values)
+        var near = fight.NearlyEarned(MostHints); var shown = _hints.Count(h => h.Box.Visible);
+        for (var i = 0; i < MostHints; i++)
         {
-            if (life.Skills.ContainsKey(skill.Id) || skill.Unlock?.Any(Counts) != true) continue;   // meeting many kinds of foes is no deed to chase by itself
-            var (n, of) = fight.Toward(skill);
-            if (of > 0 && n / of > have / need) { best = skill; have = n; need = of; }
+            var row = _hints[i]; row.Box.Visible = i < near.Count; if (i >= near.Count) { row.Skill = ""; continue; }
+            var (skill, have, need) = near[i];
+            if (row.Skill != skill.Id) { row.Skill = skill.Id; row.Bar.Fill(); row.Name.Text = _content.Name("skill", skill.Id); row.Rule.Text = _content.Text("skill", skill.Id, "unlock"); }
+            row.Count.Text = $"{Math.Floor(have):0} / {need:0}"; row.Bar.Set(have / need, dt);
         }
-        _hint.Visible = best is not null && have / need >= 0.1;
-        if (best is null) return;
-        if (_hintSkill != best.Id) { _hintSkill = best.Id; _hintBar.Fill(); }
-        _hintName.Text = _content.Name("skill", best.Id); _hintRule.Text = _content.Text("skill", best.Id, "unlock"); _hintCount.Text = $"{have:0} / {need:0}"; _hintBar.Set(have / need, dt);
+        _hint.Visible = near.Count > 0; if (shown != near.Count) _hint.ResetSize();   // the card is only as tall as it needs to be
+        _crystals.Position = _crystals.Position with { Y = Mathf.Max(170, _hint.Visible ? _hint.Position.Y + _hint.Size.Y + 8 : 0) };
     }
 
-    /// <summary>The skill that is nearly earned and how far it is, for the tests.</summary>
-    internal string Hint => _hint.Visible ? $"{_hintName.Text} {_hintCount.Text}" : "";
-
-    private static bool Counts(Clause c) => c.Counter is not null || c.AnyOf?.Any(Counts) == true;
+    /// <summary>The nearly earned skills and how far they are, for the tests.</summary>
+    internal IReadOnlyList<string> Hints => _hint.Visible ? [.. _hints.Where(h => h.Box.Visible).Select(h => $"{h.Name.Text} {h.Count.Text}")] : [];
+    internal Control HintCard => _hint;
 
     public void Earned(string skill)
     {
@@ -250,8 +251,13 @@ public partial class Hud : CanvasLayer
 
     private void BuildHint()
     {
-        var head = Text(Strong, 11, Gold); head.Text = Ui("nearly"); _hintName = Text(Title, 18, Ink); _hintRule = Text(Body, 13, Dim); _hintCount = Text(Strong, 12, Ink); _hintBar = new Bar(new Vector2(150, 7), Gold);
-        _hint = Card(); _hint.AddChild(Stack<VBoxContainer>(3, head, _hintName, _hintRule, Stack<HBoxContainer>(10, _hintBar, _hintCount)));
+        var head = Text(Strong, 11, Gold); head.Text = Ui("nearly"); var rows = Stack<VBoxContainer>(9, head);
+        for (var i = 0; i < MostHints; i++)
+        {
+            Label name = Text(Title, 18, Ink), rule = Text(Body, 13, Dim), count = Text(Strong, 12, Ink); var bar = new Bar(new Vector2(150, 7), Gold);
+            var row = Stack<VBoxContainer>(3, name, rule, Stack<HBoxContainer>(10, bar, count)); rows.AddChild(row); _hints.Add(new HintRow(row, name, rule, count, bar));
+        }
+        _hint = Card(); _hint.CustomMinimumSize = new Vector2(240, 0); _hint.AddChild(rows);
         Pin(_hint, 1, 0, new Vector2(-264, 60), new Vector2(240, 96));
     }
 

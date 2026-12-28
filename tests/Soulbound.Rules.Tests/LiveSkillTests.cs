@@ -164,4 +164,13 @@ public class LiveSkillTests
         while (f.InFight) f.Advance(0.1);
         Assert.Equal((1, 50), f.Toward(devourer)); Assert.Equal(1, f.Life.Counter(Counters.Absorbs));
     }
+
+    [Fact]
+    public void TheNearestSkillsComeFirstAndOnlyAFew()
+    {
+        var f = Start("parry"); Assert.Empty(f.NearlyEarned(3)); var l = f.Life;
+        l.Counters[Counters.DamageTaken] = 250; l.Counters[Counters.Ambushes] = 9; l.Counters[Counters.NearDeathFights] = 2; l.Counters[Counters.TerrorFoesFaced] = 7; l.Counters[Counters.BlocksMade] = 49; l.Counters[Counters.RangedHits] = 5;
+        Assert.Equal(["danger_sense", "fear_resistance", "stone_skin"], f.NearlyEarned(3).Select(n => n.Skill.Id));
+        Assert.Equal(["danger_sense", "fear_resistance", "stone_skin", "endurance"], f.NearlyEarned(9).Select(n => n.Skill.Id));   // parry is owned, and ranged hits are under a tenth
+    }
 }
