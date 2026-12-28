@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 
 /// <summary>
 /// The vertical slice so far: one Human, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -39,7 +39,7 @@ public partial class Main : Node3D
     private float _idle;
     private double _botGiftAt = 2;
     private Bot? _bot;
-    private string? _shots, _tour, _fightShots, _birthShots;
+    private string? _shots, _turntable, _tour, _fightShots, _birthShots;
     private Delve? _delve;
     private bool _tryControls, _tryGifts, _held, _inTown;
     private double _playFor, _played;
@@ -58,6 +58,7 @@ public partial class Main : Node3D
             if (arg.StartsWith("--death-shots=")) { _deathShots = arg[14..]; _bot = new Bot(7, careless: true); }
             if (arg == "--controls") _tryControls = true;
             if (arg.StartsWith("--shots=")) _shots = arg[8..];
+            if (arg.StartsWith("--model=")) _shots = _turntable = arg[8..];
             if (arg.StartsWith("--tour=")) _tour = arg[7..];
             if (arg == "--walk") _tour = "";
             if (arg.StartsWith("--meet=")) meet = arg[7..];
@@ -82,7 +83,7 @@ public partial class Main : Node3D
         else if (_first is not null) Hold(false);
         else if (_bot is null && _shots is null && _tour is null && _fightShots is null && !_tryGifts) Hold(true);
         else DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
-        if (_shots is not null) TakeShots();
+        if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
         if (_tryGifts) TryGifts();
@@ -365,7 +366,7 @@ public partial class Main : Node3D
         var model = GD.Load<PackedScene>("res://models/human.glb").Instantiate<Node3D>(); view.AddChild(model); Look.Dress(model);
         if (model.FindChild("sword*", true, false) is Node3D sword) sword.Visible = false;
         view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-30, 35, 0) });
-        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); camera.LookAtFromPosition(new Vector3(0.42f, 1.58f, 1.15f), new Vector3(0, 1.545f, 0)); camera.Current = true;
+        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); camera.LookAtFromPosition(new Vector3(0.42f, 1.74f, 1.15f), new Vector3(0, 1.70f, 0)); camera.Current = true;
         return view.GetTexture();
     }
 
@@ -436,6 +437,46 @@ public partial class Main : Node3D
         GD.Print($"Woke as {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id} with {_fight.Life.Hp:0} HP, life {_soul.Lives + 1}, W {w.Length():0.0}, in the open {!Dungeon.Under(_player.Position) && _world.Below is null}, core whole again {!_dungeon.State.Dark}");
         GetTree().Quit(missed == 0 ? 0 : 1);
     }
+
+    /// <summary>The Human in the game's own light, near and from all sides, for judging the model.</summary>
+    private async void TakeTurntable()
+    {
+        Directory.CreateDirectory(_turntable!); _hud.Visible = false;
+        void Sky(double hour, Weather weather) => _world.Hold = new SkyNow(hour, weather, weather, 1);
+        Sky(10, Weather.Clear);
+        for (var i = 0; i < 20; i++) { Tick(1 / 60f, new Intent()); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        var p = _player.Position; var sun = Mathf.DegToRad(20);
+        foreach (var (name, turn, height, look, back, fov) in new[] {
+            ("face-front", 0f, 1.71f, 1.71f, 1.6f, 21f), ("face-three", 38f, 1.72f, 1.71f, 1.6f, 21f), ("face-side", 90f, 1.72f, 1.71f, 1.6f, 21f), ("face-other", -42f, 1.74f, 1.71f, 1.6f, 21f), ("face-back", 160f, 1.76f, 1.70f, 1.6f, 22f),
+            ("body-front", 0f, 1.05f, 0.94f, 5.0f, 25f), ("body-three", 35f, 1.2f, 0.94f, 5.0f, 25f), ("body-side", -90f, 1.05f, 0.94f, 5.0f, 25f), ("body-back", 150f, 1.2f, 0.94f, 5.0f, 25f),
+            ("night-face", 38f, 1.72f, 1.71f, 1.6f, 21f), ("night-body", 35f, 1.2f, 0.94f, 5.0f, 25f), ("sunset-body", 35f, 1.2f, 0.94f, 5.0f, 25f), ("rain-body", 35f, 1.2f, 0.94f, 5.0f, 25f) })
+        {
+            Sky(name.StartsWith("night") ? 23 : name.StartsWith("sunset") ? 18.2 : 10, name.StartsWith("rain") ? Weather.Rain : Weather.Clear);
+            // The body turns, not the camera, so every picture has the same sun.
+            _player.Rotation = new Vector3(0, sun - Mathf.DegToRad(turn), 0);
+            _camera.Look(p + new Vector3(Mathf.Sin(sun), 0, Mathf.Cos(sun)) * back + Vector3.Up * height, p + Vector3.Up * look, fov);
+            for (var i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_turntable!, name + ".png"));
+        }
+        Sky(10, Weather.Clear);
+        // Every move at its telling moments, as one sheet.
+        var clips = (AnimationPlayer)_player.FindChild("AnimationPlayer", true, false); var tiles = new List<Image>();
+        _player.Rotation = new Vector3(0, sun - 0.7f, 0); _camera.Look(p + new Vector3(Mathf.Sin(sun), 0, Mathf.Cos(sun)) * 5.2f + Vector3.Up * 1.3f, p + Vector3.Up * 0.9f, 28);
+        foreach (var (clip, at) in new[] { ("walk", 0.12), ("run", 0.0), ("run", 0.15), ("sprint", 0.12), ("jump", 0.2), ("fall", 0.2), ("ready", 0.0), ("swing1", 0.1), ("swing1", 0.21), ("swing2", 0.09), ("swing2", 0.21), ("swing3", 0.21), ("swing3", 0.36), ("guard", 0.0), ("parry", 0.09), ("dodge", 0.16), ("hurt", 0.09), ("rise", 0.0) })
+        {
+            if (_player.FindChild("sword*", true, false) is Node3D sword) sword.Visible = clip is not ("walk" or "run" or "sprint" or "jump" or "fall" or "rise");
+            clips.Play(clip); clips.Seek(at, true); clips.Pause();
+            for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            var tile = GetViewport().GetTexture().GetImage(); tile.Resize(tile.GetWidth() * 440 / tile.GetHeight(), 440, Image.Interpolation.Lanczos); tiles.Add(tile);
+        }
+        var size = tiles[0].GetSize(); var sheet = Image.CreateEmpty(size.X * 6, size.Y * 3, false, tiles[0].GetFormat());
+        for (var i = 0; i < tiles.Count; i++) sheet.BlitRect(tiles[i], new Rect2I(Vector2I.Zero, size), new Vector2I(i % 6 * size.X, i / 6 * size.Y));
+        sheet.SavePng(Path.Combine(_turntable!, "moves.png"));
+        GetTree().Quit();
+    }
+
 
     /// <summary>"--fights=FOLDER": one picture of each kind of creature about to strike. Nothing is drawn between pictures, so it runs fast; "--fixed-fps 60" keeps the time right.</summary>
     private async void TakeFightShots()

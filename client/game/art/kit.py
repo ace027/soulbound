@@ -53,21 +53,27 @@ class Mesh:
 
     def __init__(self, name):
         self.name, self.verts, self.faces, self.weights, self.mats, self.face_mats = name, [], [], [], [], []
+        self.colors, self.uvs = [], []   # one per vertex: tint, place in the picture
 
     def slot(self, mat):
         if mat not in self.mats:
             self.mats.append(mat)
         return self.mats.index(mat)
 
-    def add(self, verts, faces, mat, weights):
+    def add(self, verts, faces, mat, weights, color=None, uv=None):
+        """color and uv are functions of a vertex, or lists with one entry per vertex."""
+        def each(what, default):
+            return [default] * len(verts) if what is None else [what(Vector(v)) for v in verts] if callable(what) else list(what)
         base, slot = len(self.verts), self.slot(mat)
+        self.colors += [tuple(c) if len(c) == 4 else (*c, 1) for c in each(color, (1, 1, 1, 1))]
+        self.uvs += each(uv, (0, 0))
         self.verts += [Vector(v) for v in verts]
         self.faces += [tuple(base + i for i in f) for f in faces]
         self.face_mats += [slot] * len(faces)
         self.weights += [weights(Vector(v)) if callable(weights) else dict(weights) for v in verts]
         return range(base, base + len(verts))
 
-    def loft(self, rings, mat, weights, cap=(True, True), closed=True):
+    def loft(self, rings, mat, weights, cap=(True, True), closed=True, color=None):
         """Join rings of points, each a list of the same length, into a skin."""
         n = len(rings[0])
         verts, faces = [p for r in rings for p in r], []
@@ -82,9 +88,23 @@ class Mesh:
                 for j in range(n):
                     a, b = i * n + j, i * n + (j + 1) % n
                     faces.append((len(verts) - 1, b, a) if i == 0 else (len(verts) - 1, a, b))
-        return self.add(verts, faces, mat, weights)
+        return self.add(verts, faces, mat, weights, color)
 
-    def tube(self, path, radii, mat, weights, sides=14, cap=(True, True), up=(0, -1, 0), power=2.0, steps=None):
+    def cord(self, path, radius, mat, weights, sides=6, closed=False, color=None):
+        """A thin round trim along any path."""
+        path = [Vector(p) for p in path]
+        n, rings, side = len(path), [], None
+        for i, p in enumerate(path):
+            a, b = (path[i - 1], path[(i + 1) % n]) if closed else (path[max(i - 1, 0)], path[min(i + 1, n - 1)])
+            d = (b - a).normalized()
+            side = (side - d * d.dot(side)).normalized() if side else d.orthogonal().normalized()
+            r, up = radius(i / (n - 1)) if callable(radius) else radius, d.cross(side)
+            rings.append([p + side * r * math.cos(TAU * j / sides) + up * r * math.sin(TAU * j / sides) for j in range(sides)])
+        if closed:
+            rings.append([v.copy() for v in rings[0]])
+        self.loft(rings, mat, weights, (not closed, not closed), color=color)
+
+    def tube(self, path, radii, mat, weights, sides=14, cap=(True, True), up=(0, -1, 0), power=2.0, steps=None, color=None):
         """A tube along a path. Radii are numbers or (side, depth) pairs, one for each path point."""
         path = [Vector(p) for p in path]
         radii = [r if isinstance(r, tuple) else (r, r) for r in radii]
@@ -102,15 +122,20 @@ class Mesh:
             side = d.cross(depth)
             rings.append([p + side * ra * sq(math.cos(a), power) + depth * rb * sq(math.sin(a), power)
                           for a in (TAU * j / sides for j in range(sides))])
-        return self.loft(rings, mat, weights, cap)
+        return self.loft(rings, mat, weights, cap, color=color)
 
-    def build(self, rig=None, subdivide=0, solidify=0.0):
+    def build(self, rig=None, subdivide=0, solidify=0.0, turned=False):
+        """turned: the faces already look the right way, as in a mesh made elsewhere."""
         me = bpy.data.meshes.new(self.name)
         me.from_pydata([tuple(v) for v in self.verts], [], self.faces)
         for m in self.mats:
             me.materials.append(m)
         me.polygons.foreach_set("material_index", self.face_mats)
         me.polygons.foreach_set("use_smooth", [True] * len(self.faces))
+        if any(c != (1, 1, 1, 1) for c in self.colors):
+            tint = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
+            tint.data.foreach_set("color", [x for c in self.colors for x in c])
+            me.color_attributes.active_color = tint
         ob = bpy.data.objects.new(self.name, me)
         bpy.context.scene.collection.objects.link(ob)
         for bone in {b for w in self.weights for b in w}:
@@ -120,10 +145,11 @@ class Mesh:
                     g.add([i], w[bone], "REPLACE")
         bpy.context.view_layer.objects.active = ob
         ob.select_set(True)
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.mesh.normals_make_consistent(inside=False)
-        bpy.ops.object.mode_set(mode="OBJECT")
+        if not turned:
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.mesh.normals_make_consistent(inside=False)
+            bpy.ops.object.mode_set(mode="OBJECT")
         if solidify:
             s = ob.modifiers.new("thick", "SOLIDIFY")
             s.thickness, s.offset = solidify, 1
@@ -133,6 +159,9 @@ class Mesh:
             s.levels = s.render_levels = subdivide
             bpy.ops.object.modifier_apply(modifier="smooth")
         ob.select_set(False)
+        if any(u != (0, 0) for u in self.uvs):
+            layer = me.uv_layers.new(name="picture")
+            layer.data.foreach_set("uv", [x for l in me.loops for x in self.uvs[l.vertex_index]])
         if rig:
             ob.parent = rig
             ob.modifiers.new("rig", "ARMATURE").object = rig
@@ -201,7 +230,9 @@ def turn(rx=0, ry=0, rz=0):
 FPS = 60
 
 
+STRIDE = {"hips": 1.0}   # how much longer the legs are than the ones the clips were written for
 REST = {}   # bone -> a turn applied before every pose, so poses can be written against another rest pose
+FROM = {}   # bone -> the turn that brings the model's own rest pose to the one the poses are written for
 
 
 def make_clip(rig, name, seconds, keys, base=None, loop=False):
@@ -216,11 +247,13 @@ def make_clip(rig, name, seconds, keys, base=None, loop=False):
     pulled = {b for key in keys if len(key) > 3 for b in key[3]}
     last = {}
     for key in keys:
-        t, pose, off = key[0], {**base, **key[1]}, Vector(key[2] if len(key) > 2 else (0, 0, 0))
+        t, pose, off = key[0], {**base, **key[1]}, Vector(key[2] if len(key) > 2 else (0, 0, 0)) * STRIDE["hips"]
         frame = 1 + t * seconds * FPS
         for b in names:
             pb, rest = rig.pose.bones[b], rig.data.bones[b].matrix_local.to_3x3()
-            q = (rest.inverted() @ turn(*pose.get(b, (0, 0, 0))) @ REST.get(b, Matrix.Identity(3)) @ rest).to_quaternion()
+            up = rig.data.bones[b].parent
+            before = FROM.get(up.name, Matrix.Identity(3)).inverted() if up else Matrix.Identity(3)
+            q = (rest.inverted() @ before @ turn(*pose.get(b, (0, 0, 0))) @ REST.get(b, Matrix.Identity(3)) @ FROM.get(b, Matrix.Identity(3)) @ rest).to_quaternion()
             if b in last and last[b].dot(q) < 0:
                 q.negate()
             last[b] = q

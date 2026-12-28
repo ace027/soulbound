@@ -1,379 +1,407 @@
-"""The slice's Human: a young traveler of the Sunfields. blender -b -P human.py -- <out.glb> [preview folder]"""
+"""The slice's Human: a young traveler of the Sunfields.
+
+blender -b -P human.py -- <out.glb> <Human.vrm> [preview folder]
+
+The body, face, hair and clothes start as a VRoid Studio export. This script recolors the outfit, splits the coat into tails,
+gives the hair spikes and black streaks, moves everything onto the game's skeleton and adds the sword and every move.
+The VRoid files are not in the repository; the README says where they are.
+"""
 import math
 import os
+import random
 import sys
+
+import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 
-SIDES = (("_L", 1), ("_R", -1))
 reset()
+OUT, SOURCE = args()[0], args()[1]
+SCALE = 1.045   # brings the eyes to the height the game's cameras and doors were made for
+bpy.ops.import_scene.gltf(filepath=SOURCE)
+src = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+parts = {n: bpy.data.objects[n] for n in ("Body", "Face", "Hair")}
+J = {b.name: (src.matrix_world @ b.head_local) * SCALE for b in src.data.bones}
+SIDES = (("_L", 1), ("_R", -1))
 
-skin = material("skin", "FFE3D0")
-hair = material("hair", "B9523A")
-cream = material("cloth_cream", "F6EAD3")
-teal = material("cloth_teal", "2F8289")
-slate = material("cloth_slate", "3E4660")
-sash = material("cloth_sash", "D9893B")
-leather = material("leather", "7A4B35")
-gold = material("metal_gold", "E9BE5B")
-steel = material("metal_steel", "D5E0EA")
-white = material("eye_white", "FDFBFA")
-iris_dark = material("eye_dark", "16505A")
-iris_light = material("eye_light", "56C9B8")
-pupil = material("eye_pupil", "10262F")
-shine = material("eye_shine", "FFFFFF")
-line = material("face_line", "5A2A28")
-blush = material("face_blush", "FDCDBB")
-lip = material("face_lip", "C9665C")
+# A clean edge where the turtleneck will end.
+import bmesh
+COLLAR = J["J_Bip_C_Head"].z - 0.014
+ob = parts["Body"]
+flat = ob.matrix_world.inverted() @ Vector((0, 0, COLLAR / SCALE))
+up = (ob.matrix_world.inverted().to_3x3() @ Vector((0, 0, 1))).normalized()
+bm = bmesh.new()
+bm.from_mesh(ob.data)
+skin_at = next(i for i, m in enumerate(ob.data.materials) if "Body_00_SKIN" in m.name)
+some = [f for f in bm.faces if f.material_index == skin_at and all(abs((ob.matrix_world @ v.co).x) < 0.12 for v in f.verts)]
+bmesh.ops.bisect_plane(bm, geom=some + list({e for f in some for e in f.edges}) + list({v for f in some for v in f.verts}), plane_co=flat, plane_no=up)
+bm.to_mesh(ob.data)
+bm.free()
 
-# ---- skeleton ------------------------------------------------------------------
+# ---- fingers: closed around a grip on the sword hand, relaxed on the other --------------------
 
-ARM = Vector((math.sin(math.radians(22)), 0, -math.cos(math.radians(22))))
-REST.update(arm_L=turn(ry=-18), arm_R=turn(ry=18))   # poses are written for arms held 40 degrees out
-SHOULDER, UPPER, FORE = Vector((0.145, 0.005, 1.335)), 0.245, 0.225
-ELBOW = SHOULDER + ARM * UPPER
-WRIST = ELBOW + ARM * FORE
-HIP, KNEE, ANKLE = Vector((0.083, 0, 0.90)), Vector((0.088, -0.006, 0.48)), Vector((0.09, 0.008, 0.085))
-
-
-def side(v, s):
-    return Vector((v.x * s, v.y, v.z))
+bpy.context.view_layer.objects.active = src
+bpy.ops.object.mode_set(mode="POSE")
 
 
+def bend(name, axis, deg):
+    pb = src.pose.bones[name]
+    bpy.context.view_layer.update()
+    m = pb.matrix.copy()
+    at = Matrix.Translation(m.translation)
+    pb.matrix = at @ Matrix.Rotation(math.radians(deg), 4, axis) @ at.inverted() @ m
+
+
+for n, s in SIDES:
+    for f in ("Index", "Middle", "Ring", "Little"):
+        for j, (grip, rest) in enumerate(((62, 20), (78, 28), (52, 20)), 1):
+            bend(f"J_Bip{n}_{f}{j}", "Y", s * (grip if s < 0 else rest + (4 if f in ("Ring", "Little") else 0)))
+    for j, (grip, rest) in enumerate(((24, 8), (20, 8), (24, 10)), 1):
+        bend(f"J_Bip{n}_Thumb{j}", "Y", s * grip if s < 0 else s * rest)
+bpy.context.view_layer.update()
+FIST = sum((src.matrix_world @ src.pose.bones[f"J_Bip_R_{f}{j}"].head for f in ("Index", "Middle", "Ring", "Little") for j in (1, 2, 3)), Vector()) / 12 * SCALE
+bpy.ops.object.mode_set(mode="OBJECT")
+
+# ---- paint ---------------------------------------------------------------------------------
+
+
+def image_of(m):
+    return next(x.image for x in m.node_tree.nodes if x.type == "TEX_IMAGE" and x.image and x.image.colorspace_settings.name == "sRGB")
+
+
+def source(part, key):
+    return next(m for m in parts[part].data.materials if key in m.name)
+
+
+def pixels(i):
+    w, h = i.size
+    return np.array(i.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1].copy()
+
+
+def store(i, x):
+    i.pixels[:] = x[::-1].ravel()
+    i.update()
+    i.pack()
+
+
+def inside(shape, pts):
+    """The pixels inside a polygon."""
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
+    r = np.zeros(shape, bool)
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+        if y0 != y1:
+            r ^= ((y0 > yy) != (y1 > yy)) & (xx < (x1 - x0) * (yy - y0) / (y1 - y0) + x0)
+    return r
+
+
+def tint(x, where, color, gain, power):
+    """Recolor grey cloth and keep its painted folds."""
+    v = np.clip(x[..., :3].mean(-1) ** power * gain, 0, 1.25)[..., None] * np.array(color, np.float32)
+    x[..., :3] = np.where(where[..., None], np.clip(v, 0, 1), x[..., :3])
+
+
+# The coat's front: black turtleneck, red vest with its buckles left alone, pale patterned lapels.
+coat = image_of(source("Body", "N00_007_01_Tops_01_CLOTH"))
+x = pixels(coat)
+sub = x[360:1310, 600:1450]
+size = sub.shape[:2]
+lum = sub[..., :3].mean(-1)
+shirt = inside(size, [(349, 60), (424, 165), (499, 60), (521, 182), (497, 300), (424, 453), (350, 300), (327, 182)])
+shirt[18:62, 160:690] = True
+vest = inside(size, [(327, 182), (350, 300), (424, 453), (497, 300), (521, 182), (533, 350), (542, 500), (541, 632), (580, 790), (517, 856), (424, 780), (331, 856), (268, 790), (306, 632), (305, 500), (314, 350)]) & ~shirt
+for y0, y1, x0, x1 in ((590, 630, 308, 440), (638, 679, 310, 443), (685, 726, 313, 445)):
+    vest[y0:y1, x0:x1] &= (lum[y0:y1, x0:x1] > 0.36) & (lum[y0:y1, x0:x1] < 0.60)
+lapel = inside(size, [(236, 62), (349, 60), (327, 182), (314, 350), (303, 500), (306, 632), (262, 560), (222, 460), (196, 340), (208, 200)])
+lapel |= lapel[:, ::-1]
+PALE = (1.0, 0.93, 0.80)
+tint(sub, shirt, (0.17, 0.165, 0.18), 1.0, 1.6)
+tint(sub, vest, (0.80, 0.10, 0.12), 1.55, 1.15)
+tint(sub, lapel & ~vest & ~shirt, PALE, 1.32, 1.25)
+x[360:1310, 600:1450] = sub
+collar = np.zeros(x.shape[:2], bool)
+collar[405:575, 370:600] = True
+collar |= collar[:, ::-1]
+tint(x, collar & (x[..., :3].mean(-1) > 0.42), PALE, 1.12, 1.25)
+store(coat, x)
+
+# The back: two tails with a pale edge.
+CUT = {}
+for key, lining in (("Tops_01_CLOTH_02", False), ("Tops_01_CLOTH_03", True)):
+    im = image_of(source("Body", key))
+    y = pixels(im)
+    yy, xx = np.mgrid[0:y.shape[0], 0:y.shape[1]]
+    used = np.where((y[..., 3] > 0.5).any(0))[0]
+    half = y.shape[1] // 2
+    for some, flip in ((used[used < half], False), (used[used >= half], True)):
+        lo, hi = some.min(), some.max()
+        t = np.clip((xx - lo) / (hi - lo), 0, 1)
+        cut = 1080 + 400 * (1 - t if flip else t) ** 0.6
+        here = (xx >= lo) & (xx <= hi)
+        if lining:
+            g = np.clip((yy - 470) / 900, 0, 1)[..., None]
+            y[..., :3] = np.where(here[..., None], (1 - g) * np.array([0.30, 0.03, 0.05]) + g * np.array([0.66, 0.08, 0.10]), y[..., :3])
+        else:
+            y[..., :3] = np.where(here[..., None], np.maximum(y[..., :3], np.array([0.085, 0.082, 0.09])), y[..., :3])
+        y[..., :3] = np.where((here & (yy < cut) & (yy > cut - 26))[..., None], np.array([0.80, 0.74, 0.64]), y[..., :3])
+        y[..., 3] = np.where(here & (yy >= cut), 0, y[..., 3])
+    store(im, y)
+
+# ---- hair: every lock flares into a spike, and a few turn black -----------------------------------
+
+hair = parts["Hair"]
+me = hair.data
+owner = list(range(len(me.vertices)))
+
+
+def find(i):
+    while owner[i] != i:
+        owner[i] = owner[owner[i]]
+        i = owner[i]
+    return i
+
+
+seen = {}
+for v in me.vertices:
+    k = tuple(round(c, 5) for c in v.co)
+    if k in seen:
+        owner[find(v.index)] = find(seen[k])
+    else:
+        seen[k] = v.index
+for e in me.edges:
+    owner[find(e.vertices[0])] = find(e.vertices[1])
+groups = {}
+for p in me.polygons:
+    groups.setdefault(find(p.vertices[0]), []).append(p.index)
+world, back = hair.matrix_world, hair.matrix_world.inverted()
+locks = []
+for faces in groups.values():
+    vs = sorted({v for f in faces for v in me.polygons[f].vertices})
+    mid = sum((world @ me.vertices[v].co for v in vs), Vector()) / len(vs)
+    locks.append((mid.x, mid.z, faces, vs))
+locks.sort(key=lambda l: (l[0], l[1]))
+rnd = random.Random(5)
+middle = J["J_Bip_C_Head"] / SCALE + Vector((0, -0.007, 0.10))
+streaked = set()
+for i, (_, _, faces, vs) in enumerate(locks):
+    if i % 6 == 2:
+        streaked.update(faces)
+    at = {v: world @ me.vertices[v].co for v in vs}
+    top, low = max(c.z for c in at.values()), min(c.z for c in at.values())
+    tall = max(top - low, 1e-4)
+    ends = [c for c in at.values() if c.z < low + 0.12 * tall]
+    tip = sum(ends, Vector()) / len(ends)
+    fringe = tip.y < -0.045 and abs(tip.x) < 0.075
+    amount = rnd.uniform(0.6, 1.25) * (0.12 if fringe else 1.0) * min(1, (tall / 0.17) ** 1.5)
+    way = tip - middle
+    way.z = 0
+    way.normalize()
+    for v, c in at.items():
+        t = (top - c.z) / tall
+        k = t * t * amount
+        me.vertices[v].co = back @ (c + way * 0.075 * k + Vector((0, 0, 0.055 * k + 0.012 * (1 - t) * amount)))
+
+# ---- gather everything into meshes on the game's own skeleton --------------------------------------
+
+LEG = J["J_Bip_L_UpperLeg"].z - J["J_Bip_L_Foot"].z
+STRIDE["hips"] = 1.11 * LEG / (0.995 - 0.088)
 bones = {
-    "hips": (None, (0, 0, 0.93), (0, 0, 1.03)),
-    "spine": ("hips", (0, 0, 1.03), (0, 0, 1.16)),
-    "chest": ("spine", (0, 0, 1.16), (0, 0, 1.37)),
-    "neck": ("chest", (0, 0.008, 1.37), (0, 0.005, 1.45)),
-    "head": ("neck", (0, 0.005, 1.45), (0, 0.005, 1.70)),
-    "tail": ("head", (0, 0.115, 1.56), (0, 0.17, 1.32)),
+    "hips": (None, J["J_Bip_C_Hips"], J["J_Bip_C_Spine"]),
+    "spine": ("hips", J["J_Bip_C_Spine"], J["J_Bip_C_Chest"]),
+    "chest": ("spine", J["J_Bip_C_Chest"], J["J_Bip_C_Neck"]),
+    "neck": ("chest", J["J_Bip_C_Neck"], J["J_Bip_C_Head"]),
+    "head": ("neck", J["J_Bip_C_Head"], J["J_Bip_C_Head"] + Vector((0, 0, 0.24))),
+    "tail": ("head", J["J_Bip_C_Head"] + Vector((0, 0.075, 0.04)), J["J_Bip_C_Head"] + Vector((0, 0.12, -0.09))),   # the long hair at the neck
 }
+OLD_ARM = 22   # the moves are written for arms resting this far from straight down; VRoid's rest level with the ground
+FROM.update({b + n: Matrix.Rotation(math.radians((90 - OLD_ARM) * s), 3, "Y") for b in ("arm", "forearm", "hand") for n, s in SIDES})
+REST.update(arm_L=turn(ry=-18), arm_R=turn(ry=18))
 for n, s in SIDES:
-    bones["shoulder" + n] = ("chest", (0.03 * s, 0, 1.35), side(SHOULDER, s))
-    bones["arm" + n] = ("shoulder" + n, side(SHOULDER, s), side(ELBOW, s))
-    bones["forearm" + n] = ("arm" + n, side(ELBOW, s), side(WRIST, s))
-    bones["hand" + n] = ("forearm" + n, side(WRIST, s), side(WRIST + ARM * 0.09, s))
-    bones["leg" + n] = ("hips", side(HIP, s), side(KNEE, s))
-    bones["shin" + n] = ("leg" + n, side(KNEE, s), side(ANKLE, s))
-    bones["foot" + n] = ("shin" + n, side(ANKLE, s), side(ANKLE + Vector((0, -0.13, -0.05)), s))
+    j = lambda k: J[f"J_Bip{n}_{k}"]
+    bones["shoulder" + n] = ("chest", j("Shoulder"), j("UpperArm"))
+    bones["arm" + n] = ("shoulder" + n, j("UpperArm"), j("LowerArm"))
+    bones["forearm" + n] = ("arm" + n, j("LowerArm"), j("Hand"))
+    bones["hand" + n] = ("forearm" + n, j("Hand"), j("Hand") + Vector((0.09 * s, 0, 0)))
+    bones["leg" + n] = ("hips", j("UpperLeg"), j("LowerLeg"))
+    bones["shin" + n] = ("leg" + n, j("LowerLeg"), j("Foot"))
+    bones["foot" + n] = ("shin" + n, j("Foot"), j("ToeBase"))
+    bones["coat" + n] = ("hips", (0.075 * s * SCALE, 0.10, J["J_Bip_C_Spine"].z), (0.10 * s * SCALE, 0.16, J["J_Bip_C_Spine"].z - 0.40))
+
+NAMES = {"Hips": "hips", "Spine": "spine", "Chest": "chest", "UpperChest": "chest", "Neck": "neck", "Head": "head", "Shoulder": "shoulder", "UpperArm": "arm", "LowerArm": "forearm", "UpperLeg": "leg", "LowerLeg": "shin", "Foot": "foot", "ToeBase": "foot"}
+
+
+def bone_for(name):
+    kind, side_, rest = name.split("_", 3)[1:4] if name.count("_") > 2 else (name.split("_") + ["", "", ""])[1:4]
+    if kind == "Bip":
+        return NAMES.get(rest, "hand") + ("" if side_ == "C" else "_" + side_)
+    if "Hair" in name or "Eye" in name:
+        return "head"
+    if "Bust" in name:
+        return "chest"
+    if "CoatSkirt" in name:
+        return "leg_" + side_
+    return "hips"
+
+
+MESHES = {n: Mesh(n) for n in ("body", "face", "hair", "clothes")}
+OWN = {n: {} for n in MESHES}   # vertex normals that must survive
+
+
+def painted(name, im, limit=None):
+    """A material the game knows by name, carrying its painted texture."""
+    m = material(name, "FFFFFF")
+    if limit and max(im.size) > limit:
+        k = limit / max(im.size)
+        im.scale(int(im.size[0] * k), int(im.size[1] * k))
+        im.pack()
+    im.name = name
+    t = m.node_tree.nodes.new("ShaderNodeTexImage")
+    t.image = im
+    b = m.node_tree.nodes["Principled BSDF"]
+    m.node_tree.links.new(t.outputs[0], b.inputs["Base Color"])
+    m.node_tree.links.new(t.outputs[1], b.inputs["Alpha"])
+    return m
+
+
+deps = bpy.context.evaluated_depsgraph_get()
+
+
+def take(part, key, into, mat, keep=lambda c, w: True, weigh=None, move=None, normal=None, closed=None, faces_of=None):
+    """Copy one VRoid material's faces, posed as they stand now, with their weights renamed."""
+    o = parts[part]
+    ev = o.evaluated_get(deps).data
+    base, to = o.data, o.matrix_world
+    index = next(i for i, m in enumerate(base.materials) if key in m.name)
+    names = {g.index: bone_for(g.name) for g in o.vertex_groups}
+    uv = base.uv_layers.active.data
+    mesh = MESHES[into]
+    blink = base.shape_keys.key_blocks["Fcl_EYE_Close"].data if closed is not None else None
+    slot = mesh.slot(mat)
+    made = {}
+    for p in base.polygons:
+        if p.material_index != index or (faces_of and not faces_of(p.index)):
+            continue
+        w0 = {}
+        for g in base.vertices[p.vertices[0]].groups:
+            w0[names[g.group]] = w0.get(names[g.group], 0) + g.weight
+        if not keep(to @ p.center * SCALE, w0):
+            continue
+        face = []
+        for li in p.loop_indices:
+            vi = base.loops[li].vertex_index
+            k = (vi, round(uv[li].uv[0], 5), round(uv[li].uv[1], 5))
+            if k not in made:
+                c = to @ ev.vertices[vi].co * SCALE
+                w = {}
+                for g in base.vertices[vi].groups:
+                    w[names[g.group]] = w.get(names[g.group], 0) + g.weight
+                if weigh:
+                    w = weigh(c, w)
+                total = sum(w.values()) or 1
+                n_ = (to.to_3x3() @ ev.corner_normals[li].vector).normalized()
+                if normal:
+                    n_ = normal(c, n_).normalized()
+                if move:
+                    c = move(c)
+                made[k] = i = len(mesh.verts)
+                mesh.verts.append(c)
+                mesh.weights.append({b: a / total for b, a in w.items() if a / total > 0.004})
+                mesh.colors.append((1, 1, 1, 1))
+                mesh.uvs.append(tuple(uv[li].uv))
+                OWN[into][i] = n_
+                if closed is not None:
+                    closed[i] = c + (to.to_3x3() @ (blink[vi].co - base.vertices[vi].co)) * SCALE
+            face.append(made[k])
+        if len(set(face)) > 2:
+            mesh.faces.append(face)
+            mesh.face_mats.append(slot)
+
+
+neck_z, head_at = J["J_Bip_C_Neck"].z, J["J_Bip_C_Head"]
+skin_image, face_image = image_of(source("Body", "Body_00_SKIN")), image_of(source("Face", "Face_00_SKIN"))
+skin, face_skin = painted("human_skin", skin_image, 1024), painted("human_face", face_image, 1024)
+black = material("cloth_black", "2B2930")
+
+# Only the skin that shows: hands and neck. The turtleneck covers most of the neck.
+hand = lambda c, w: sum(a for b, a in w.items() if b.startswith("hand")) > 0.3 or (sum(a for b, a in w.items() if b.startswith("forearm")) > 0.5 and abs(c.x) > J["J_Bip_L_Hand"].x - 0.05)
+take("Body", "Body_00_SKIN", "body", skin, hand)
+take("Body", "Body_00_SKIN", "body", skin, lambda c, w: abs(c.x) < 0.12 and c.z >= COLLAR)
+take("Body", "Body_00_SKIN", "body", black, lambda c, w: abs(c.x) < 0.12 and neck_z - 0.10 < c.z < COLLAR)
+
+# A face is lit as if it were a smooth ball, so no nose or cheek breaks the edge of the shade.
+ball = head_at + Vector((0, 0.01, 0.075))
+round_ = lambda c, n: Vector(((c.x - ball.x) * 1.0, (c.y - ball.y) * 1.0, (c.z - ball.z) * 0.45)).normalized() * 0.85 + n * 0.15
+closed = {}
+take("Face", "Face_00_SKIN", "face", face_skin, normal=round_, closed=closed)
+for key, name, limit in (("EyeWhite", "human_eye_white", 512), ("EyeIris", "human_eye_iris", 512), ("EyeHighlight", "human_eye_shine", 512), ("FaceEyeline", "human_eye_line", 1024), ("FaceBrow", "human_brow", 1024), ("FaceMouth", "human_mouth", 512)):
+    take("Face", key, "face", painted(name, image_of(source("Face", key)), limit), closed=closed)
+
+long_hair = lambda c, w: {"tail": k, "head": 1 - k} if (k := min(max((head_at.z + 0.055 - c.z) / 0.09, 0), 1) * min(max((c.y - 0.02) / 0.05, 0), 1)) > 0.01 else {"head": 1}
+red_hair = painted("human_hair", image_of(source("Hair", "HAIR")))
+black_image = image_of(source("Hair", "HAIR")).copy()
+y = pixels(black_image)
+y[..., :3] = np.clip(y[..., :3].mean(-1, keepdims=True) * np.array([0.42, 0.36, 0.40]), 0, 1)
+store(black_image, y)
+take("Hair", "HAIR", "hair", red_hair, weigh=long_hair, faces_of=lambda i: i not in streaked)
+take("Hair", "HAIR", "hair", painted("human_hair_streak", black_image), weigh=long_hair, faces_of=lambda i: i in streaked)
+take("Body", "HairBack", "hair", painted("human_hair_back", image_of(source("Body", "HairBack")), 512), weigh=long_hair)
+
+chest_z = J["J_Bip_C_Chest"].z + 0.119 * SCALE
+
+
+def flat_front(c, n):
+    """The cape VRoid draws over this coat hid a ledge in the chest. Light it as if it were not there."""
+    k = min(max((c.z - (chest_z - 0.16)) / 0.06, 0), 1) * min(max((0.19 - abs(c.x)) / 0.04, 0), 1) * min(max((chest_z + 0.17 - c.z) / 0.05, 0), 1)
+    if n.y < 0.25 and c.y < 0.03 and k > 0:
+        return n.lerp(Vector((c.x * 3.2, -0.9, 0.16)).normalized(), k)
+    return n
+
+
+take("Body", "N00_007_01_Tops_01_CLOTH", "clothes", painted("human_coat", coat), normal=flat_front)
+
+# The tails lie on the back and hang from the waist, one bone each.
+spots = [parts["Body"].matrix_world @ parts["Body"].data.vertices[v].co * SCALE for p in parts["Body"].data.polygons if "Tops_01_CLOTH_02" in parts["Body"].data.materials[p.material_index].name for v in p.vertices]
+high, low = max(c.z for c in spots), min(c.z for c in spots)
+waist = J["J_Bip_C_Spine"].z + 0.05
+
+
+def lay(c):
+    u = (high - c.z) / (high - low)
+    return Vector((c.x * (1 - 0.10 * (1 - u)), c.y - (0.050 * max(0, 1 - u / 0.45) + 0.03 * u) * SCALE, c.z - 0.045 * SCALE * max(0, 1 - u / 0.25)))
+
+
+def hang(c, w):
+    k = min(max((waist - c.z) / 0.16, 0), 1)
+    k = k * k * (3 - 2 * k)
+    left = min(max(c.x / 0.06 * 0.5 + 0.5, 0), 1)
+    up = {b: a for b, a in w.items() if b in ("hips", "spine", "chest", "neck", "shoulder_L", "shoulder_R")} or {"hips": 1}
+    total = sum(up.values())
+    return {**{b: a / total * (1 - k) for b, a in up.items()}, "coat_L": k * left, "coat_R": k * (1 - left)}
+
+
+shown = lambda c, w: c.z > low + (high - low) * 0.10
+take("Body", "Tops_01_CLOTH_02", "clothes", painted("human_tails", image_of(source("Body", "Tops_01_CLOTH_02")), 1024), shown, hang, lay)
+take("Body", "Tops_01_CLOTH_03", "clothes", painted("human_lining", image_of(source("Body", "Tops_01_CLOTH_03")), 1024), shown, hang, lay)
+take("Body", "Onepiece_00_CLOTH", "clothes", painted("human_trousers", image_of(source("Body", "Onepiece_00_CLOTH")), 1024))
+take("Body", "Shoes_01_CLOTH_01", "clothes", painted("human_boots", image_of(source("Body", "Shoes_01_CLOTH_01"))))
+take("Body", "Shoes_01_CLOTH_02", "clothes", painted("human_cuffs", image_of(source("Body", "Shoes_01_CLOTH_02"))))
+
+# One dangling earring on the left ear.
+gold, red, HEAD = material("metal_gold", "F0C765"), material("cloth_red", "DC3540"), {"head": 1}
+lobe_x = max(v.x for v, m in ((MESHES["face"].verts[i], 0) for i in range(len(MESHES["face"].verts))))
+lobe = min((v for v in MESHES["face"].verts if v.x > lobe_x - 0.019), key=lambda v: v.z) + Vector((0.002, 0, 0))
+jewels = MESHES["clothes"]
+jewels.tube([lobe + Vector((0, 0, 0.004)), lobe + Vector((0, 0, -0.004))], [0.0042, 0.0042], gold, HEAD, 8, up=(1, 0, 0))
+jewels.cord([lobe, lobe + Vector((0, 0, -0.024))], 0.0013, gold, HEAD, 5)
+jewels.tube([lobe + Vector((0, 0, -0.022)), lobe + Vector((0, 0, -0.038)), lobe + Vector((0, 0, -0.058))], [0.0016, 0.0082, 0.0014], red, HEAD, 6, up=(1, 0, 0), steps=4)
+
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
 rig = make_rig("human", bones)
-
-SPINE = chain([("hips", (0, 0, 0.9)), ("spine", (0, 0, 1.03)), ("chest", (0, 0, 1.16)), ("neck", (0, 0, 1.385)), ("head", (0, 0, 1.45))], 0.035)
-
-
-def arm_weights(s):
-    return chain([("shoulder" + ("_L" if s > 0 else "_R"), side(SHOULDER - ARM * 0.08, s)), ("arm" + ("_L" if s > 0 else "_R"), side(SHOULDER, s)),
-                  ("forearm" + ("_L" if s > 0 else "_R"), side(ELBOW, s)), ("hand" + ("_L" if s > 0 else "_R"), side(WRIST, s))], 0.03)
-
-
-def leg_weights(s):
-    n = "_L" if s > 0 else "_R"
-    return chain([("hips", side(HIP + Vector((0, 0, 0.1)), s)), ("leg" + n, side(HIP, s)), ("shin" + n, side(KNEE, s))], 0.04)
-
-
-# ---- head ----------------------------------------------------------------------
-
-CHIN, TOP = 1.442, 1.705
-PROFILE = [  # share of head height: half width, front depth, back depth
-    (0.00, (0.012, 0.080, -0.055)), (0.035, (0.030, 0.090, -0.030)), (0.10, (0.051, 0.0945, 0.000)), (0.20, (0.071, 0.0960, 0.045)),
-    (0.32, (0.086, 0.0965, 0.080)), (0.45, (0.0945, 0.0970, 0.100)), (0.60, (0.099, 0.0995, 0.110)), (0.74, (0.097, 0.0980, 0.108)),
-    (0.86, (0.083, 0.0840, 0.092)), (0.95, (0.055, 0.0560, 0.062)), (1.00, (0.012, 0.0120, 0.014))]
-POWER = 2.25
-
-
-def face_y(x, z):
-    """Where the front of the face is."""
-    w, f, _ = curve(PROFILE, (z - CHIN) / (TOP - CHIN))
-    y = -f * max(1 - min(abs(x) / w, 1) ** POWER, 0) ** (1 / POWER)
-    return y - 0.0105 * math.exp(-(x / 0.0065) ** 2 - ((z - 1.504) / 0.0085) ** 2) - 0.003 * math.exp(-(x / 0.006) ** 2 - ((z - 1.522) / 0.014) ** 2)
-
-
-HEAD = {"head": 1}
-head = Mesh("body")
-rings = []
-for i in range(41):
-    t = i / 40
-    t = t * t * (3 - 2 * t) * 0.35 + t * 0.65
-    z = CHIN + (TOP - CHIN) * t
-    w, f, b = curve(PROFILE, t)
-    r = ring((0, 0, z), w, f, b, POWER, 56)
-    for p in r:
-        if p.y < -0.05 and abs(p.x) < 0.03:
-            p.y = face_y(p.x, z)
-    rings.append(r)
-head.loft(rings, skin, HEAD)
-for s in (1, -1):   # ears
-    head.tube([(0.088 * s, 0.012, 1.508), (0.098 * s, 0.018, 1.528), (0.104 * s, 0.026, 1.552), (0.100 * s, 0.028, 1.566)],
-              [(0.007, 0.004), (0.014, 0.006), (0.016, 0.006), (0.006, 0.003)], skin, HEAD, 10, up=(s, 0, 0), steps=8)
-head.tube([(0, 0.012, 1.34), (0, 0.010, 1.40), (0, 0.004, 1.455), (0, 0.0, 1.49)], [(0.052, 0.048), (0.040, 0.041), (0.040, 0.043), (0.045, 0.05)], skin, SPINE, 24, steps=10)
-
-# ---- face, as thin shapes lying on the head --------------------------------------
-
-face = Mesh("face")
-closed = {}   # vertex -> where it goes when the eyes shut
-
-
-def decal(outline, mat, lift, center=None, shut=None):
-    cx, cz = center or (sum(p[0] for p in outline) / len(outline), sum(p[1] for p in outline) / len(outline))
-    n, layers = len(outline), 4
-    flat = [(lerp(cx, x, k / layers), lerp(cz, z, k / layers)) for k in range(1, layers + 1) for x, z in outline] + [(cx, cz)]
-    faces = [(len(flat) - 1, j, (j + 1) % n) for j in range(n)]
-    for k in range(layers - 1):
-        faces += [(k * n + j, (k + 1) * n + j, (k + 1) * n + (j + 1) % n, k * n + (j + 1) % n) for j in range(n)]
-    ids = face.add([(x, face_y(x, z) - lift, z) for x, z in flat], faces, mat, HEAD)
-    if shut:
-        for i, (x, z) in zip(ids, flat):
-            zz = shut(x, z)
-            closed[i] = Vector((x, face_y(x, zz) - lift, zz))
-
-
-EYE_X, EYE_Z, EYE_W, EYE_H = 0.0435, 1.546, 0.0245, 0.0215
-
-
-def upper(u):
-    return EYE_Z + EYE_H * (0.98 * (1 - abs(u) ** 2.6) + 0.10 * u - 0.10)
-
-
-def lower(u):
-    return EYE_Z - EYE_H * (0.90 * (1 - abs(u) ** 3.0) - 0.10 * u + 0.10)
-
-
-for s in (1, -1):
-    def at(u, s=s):
-        return s * (EYE_X + u * EYE_W)
-
-    def u_of(x, s=s):
-        return max(-1, min(1, (x * s - EYE_X) / EYE_W))
-
-    def lid(x, z):   # everything inside the eye folds onto the lower lid
-        return lower(u_of(x)) + 0.002
-
-    us = [-1 + 2 * i / 16 for i in range(17)]
-    decal([(at(u), upper(u)) for u in us] + [(at(u), lower(u)) for u in us[-2:0:-1]], white, 0.0006, shut=lid)
-
-    def disc(cu, cz, rx, rz, mat, lift, a0=0.0, n=28, clip=True):
-        pts = []
-        for i in range(n):
-            a = TAU * i / n + a0
-            x, z = at(cu) + rx * math.cos(a), cz + rz * math.sin(a)
-            if clip:
-                z = min(max(z, lower(u_of(x)) + 0.0004), upper(u_of(x)))
-            pts.append((x, z))
-        decal(pts, mat, lift, shut=lid)
-
-    disc(-0.06, EYE_Z - 0.0005, 0.0148, 0.0205, iris_dark, 0.0011)
-    disc(-0.06, EYE_Z - 0.0075, 0.0118, 0.0112, iris_light, 0.0015)
-    disc(-0.06, EYE_Z + 0.0005, 0.0058, 0.0088, pupil, 0.0019)
-    disc(-0.06 - 0.28 * s, EYE_Z + 0.0085, 0.0044, 0.0052, shine, 0.0025)
-    disc(-0.06 + 0.30 * s, EYE_Z - 0.0090, 0.0023, 0.0026, shine, 0.0025)
-
-    def lash(x, z):
-        return lower(u_of(x)) + 0.0015 + (z - upper(u_of(x))) * 0.75
-
-    top = [(at(u * 1.03), upper(u) + 0.0012 + 0.0042 * (0.45 + 0.55 * (u + 1) / 2) * (1 - abs(u) ** 6)) for u in us]
-    under = [(at(u), upper(u) - 0.0014 * (1 - u * u)) for u in us]
-    # a strip, not a fan: the shape is long and bent
-    strip = [(x, z) for pair in zip(top, under) for x, z in pair]
-    wing = (at(1.24), upper(1) + 0.0062)
-    strip += [wing, (at(1.05), upper(1) - 0.0018)]
-    ids = face.add([(x, face_y(x, z) - 0.0030, z) for x, z in strip], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(strip) // 2 - 1)], line, HEAD)
-    for i, (x, z) in zip(ids, strip):
-        zz = lash(x, z)
-        closed[i] = Vector((x, face_y(x, zz) - 0.0030, zz))
-    low = [(at(u), lower(u) - 0.0002) for u in us[7:]]
-    strip = [p for x, z in low for p in ((x, z + 0.0005), (x, z - 0.0009))]
-    face.add([(x, face_y(x, z) - 0.0024, z) for x, z in strip], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(strip) // 2 - 1)], line, HEAD)
-
-    brow = [(-0.95, 0.0325, 0.0016), (-0.3, 0.0365, 0.0030), (0.4, 0.0372, 0.0026), (1.2, 0.0315, 0.0006)]
-    strip = [p for i in range(13) for u in [-0.95 + 2.15 * i / 12] for c in [curve([(b[0], (b[1], b[2])) for b in brow], u)]
-             for p in ((at(u), EYE_Z + c[0] + c[1]), (at(u), EYE_Z + c[0] - c[1]))]
-    face.add([(x, face_y(x, z) - 0.0016, z) for x, z in strip], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(12)], hair, HEAD)
-    decal([(s * 0.060 + 0.0110 * math.cos(TAU * i / 20), 1.5085 + 0.0042 * math.sin(TAU * i / 20)) for i in range(20)], blush, 0.0005)
-
-strip = [p for i in range(13) for u in [-1 + i / 6] for z in [1.4785 + 0.0022 * u * u] for h in [0.0011 * (1 - abs(u) ** 3) + 0.0002] for p in ((u * 0.0125, z + h), (u * 0.0125, z - h))]
-face.add([(x, face_y(x, z) - 0.0010, z) for x, z in strip], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(12)], lip, HEAD)
-
-# ---- hair ------------------------------------------------------------------------
-
-locks = Mesh("hair")
-
-
-def scalp(deg, t, off=0.0):
-    a = math.radians(deg)
-    w, f, b = curve(PROFILE, t)
-    d = Vector((math.sin(a), -math.cos(a), 0))
-    p = Vector((w * d.x, (f if d.y < 0 else b) * d.y, CHIN + (TOP - CHIN) * t))
-    out = Vector((d.x, d.y, max(0, (t - 0.55)) * 2.4)).normalized()
-    return p + out * off
-
-
-cap = []
-for i in range(15):
-    t = 0.42 + 0.58 * i / 14
-    row = []
-    for j in range(48):
-        deg = 360 * j / 48
-        off = abs((deg + 180) % 360 - 180)               # 0 in front, 180 behind
-        low = curve([(0, 0.80), (50, 0.77), (75, 0.60), (100, 0.40), (180, 0.16)], off)
-        row.append(scalp(deg, lerp(low, 1.0, i / 14), 0.013 if i else 0.004))
-    cap.append(row)
-locks.loft(cap, hair, HEAD, cap=(False, True))
-
-
-def lock(path, width, depth, weights=HEAD, tip=0.0):
-    c = scalp(0, 0.6)
-    mid = Vector(path[len(path) // 2]) - Vector((0, 0.01, 1.58))
-    shape = [(0, 0.5), (0.25, 0.95), (0.5, 1.0), (0.72, 0.74), (0.88, 0.36), (1, tip)]
-    n = len(path)
-    locks.tube(path, [(width * curve(shape, i / (n - 1)) + 0.0004, depth * curve(shape, i / (n - 1)) + 0.0004) for i in range(n)],
-               hair, weights, 10, up=tuple(mid.normalized()), power=1.7, steps=14)
-
-
-def fringe(d0, d1, t1, width, lift=0.020, depth=0.009, t0=0.97):
-    lock([scalp(d0 * 0.6, t0, 0.010), scalp(lerp(d0, d1, 0.25), 0.88, 0.017), scalp(lerp(d0, d1, 0.6), lerp(0.88, t1, 0.5), lift), scalp(lerp(d0, d1, 0.9), lerp(0.88, t1, 0.85), lift), scalp(d1, t1, lift * 0.75)], width, depth)
-
-
-# The fringe parts over the left eye and sweeps to the right.
-fringe(16, 3, 0.47, 0.021, 0.024)
-fringe(4, -22, 0.45, 0.026, 0.027)
-fringe(-10, -40, 0.47, 0.022, 0.023)
-fringe(-22, -56, 0.40, 0.026, 0.024)
-fringe(24, 30, 0.475, 0.022, 0.024)
-fringe(32, 55, 0.40, 0.026, 0.023)
-fringe(10, 15, 0.50, 0.013, 0.030)
-fringe(-2, -8, 0.52, 0.014, 0.031)
-for s in (1, -1):
-    fringe(44 * s, 70 * s, 0.30, 0.024, 0.017)
-for s in (1, -1):   # long locks in front of the ears
-    lock([scalp(58 * s, 0.86, 0.012), scalp(72 * s, 0.66, 0.018), scalp(77 * s, 0.42, 0.018), Vector((0.094 * s, -0.036, 1.488)), Vector((0.086 * s, -0.050, 1.432)), Vector((0.078 * s, -0.052, 1.400))], 0.017, 0.011)
-    lock([scalp(66 * s, 0.86, 0.012), scalp(88 * s, 0.66, 0.019), scalp(94 * s, 0.42, 0.021), Vector((0.104 * s, 0.002, 1.490)), Vector((0.101 * s, -0.008, 1.452))], 0.018, 0.011)
-
-for row, (t0, tip_z, flare, count, width) in enumerate([(0.98, 1.475, 0.030, 9, 0.026), (0.90, 1.435, 0.022, 9, 0.026), (0.72, 1.405, 0.006, 7, 0.024)]):
-    for i in range(count):
-        deg = 98 + (164 * (i + (0.5 if row % 2 else 0.0)) / (count - 1 + (1 if row % 2 else 0)))
-        jag = 0.018 * math.sin(i * 2.4 + row)
-        a = math.radians(deg)
-        out = Vector((math.sin(a), -math.cos(a), 0))
-        base = scalp(deg, 0.24, 0.018)
-        lock([scalp(deg, t0, 0.010), scalp(deg, lerp(t0, 0.5, 0.45), 0.021), scalp(deg + 3, 0.45, 0.024 + 0.003 * row), Vector((base.x, base.y, 1.50)) + out * flare * 0.5, Vector((base.x, base.y, tip_z + jag)) + out * flare], width, 0.013)
-p = scalp(150, 0.97, 0.010)   # one that won't lie flat
-lock([p, p + Vector((0.004, -0.004, 0.022)), p + Vector((0.014, -0.018, 0.040)), p + Vector((0.030, -0.040, 0.046)), p + Vector((0.044, -0.062, 0.036))], 0.009, 0.006)
-
-tail_w = chain([("head", (0, 0.10, 1.575)), ("tail", (0, 0.13, 1.545))], 0.012)
-for dx, width, end in ((0, 0.024, 1.225), (0.016, 0.018, 1.275), (-0.017, 0.018, 1.255)):   # a thin tail tied at the nape
-    lock([(dx * 0.3, 0.060, 1.490), (dx * 0.6, 0.098, 1.462), (dx, 0.122, 1.40), (dx * 1.3, 0.134, 1.32), (dx * 1.1, 0.146, end)], width, 0.015, tail_w)
-locks.tube([(0, 0.092, 1.462), (0, 0.112, 1.438)], [0.021, 0.021], teal, {"tail": 1}, 14)
-
-# ---- body and clothes ------------------------------------------------------------
-
-body = Mesh("clothes")
-
-
-def torso(rows, mat, weights, power=2.4, n=36, grow=0.0, cap=(True, True)):
-    body.loft([ring((0, cy, z), w + grow, f + grow, b + grow, power, n) for z, w, f, b, cy in rows], mat, weights, cap)
-
-
-def dense(rows, steps=18):
-    pts = [(r[0], r[1:]) for r in sorted(rows)]
-    return [(z, *curve(pts, z)) for z in (lerp(pts[0][0], pts[-1][0], i / steps) for i in range(steps + 1))]
-
-
-TORSO = dense([(0.86, 0.118, 0.082, 0.098, 0), (0.93, 0.128, 0.084, 0.102, 0), (1.03, 0.103, 0.076, 0.080, 0), (1.10, 0.106, 0.080, 0.078, 0), (1.20, 0.128, 0.096, 0.088, 0),
-               (1.28, 0.140, 0.094, 0.092, 0), (1.335, 0.132, 0.076, 0.086, 0.004), (1.37, 0.085, 0.056, 0.064, 0.008), (1.395, 0.058, 0.050, 0.052, 0.010)], 26)
-torso(TORSO, cream, SPINE)
-
-
-def skirt(v):
-    """Hangs from the hips and follows whichever thigh is nearer."""
-    k = min(max((0.93 - v.z) / 0.20, 0), 1) * 0.90
-    l = min(max(v.x / 0.10 + 0.5, 0), 1)
-    return {"hips": 1 - k, "leg_L": k * l, "leg_R": k * (1 - l)}
-
-
-def panel(deg0, deg1, rows, mat, grow=0.0, n=14, tip=0.0):
-    """An open piece of cloth around the body between two directions. Rows: (height, half width, front, back)."""
-    pts, out = [(r[0], r[1:]) for r in sorted(rows)], []
-    zs = [lerp(pts[-1][0], pts[0][0], i / 10) for i in range(11)]
-    for i, z in enumerate(zs):
-        w, f, b = curve(pts, z)
-        row = []
-        for j in range(n + 1):
-            u = j / n
-            a = math.radians(lerp(deg0, deg1, u))
-            d = Vector((math.sin(a), -math.cos(a), 0))
-            drop = tip * (1 - abs(2 * u - 1)) * (i / 10) ** 2
-            row.append(Vector(((w + grow) * d.x, ((f if d.y < 0 else b) + grow) * d.y, z - drop)))
-        out.append(row)
-    return out
-
-
-SKIRT = [(1.035, 0.110, 0.083, 0.087), (0.93, 0.150, 0.106, 0.118), (0.80, 0.186, 0.140, 0.150), (0.69, 0.208, 0.160, 0.172)]
-cloth = Mesh("cloth")   # thin pieces, given thickness when built
-for a, b, tip in ((8, 88, 0.035), (92, 268, 0.05), (272, 352, 0.035)):
-    cloth.loft(panel(a, b, SKIRT, cream, tip=tip, n=18), cream, skirt, (False, False), closed=False)
-    hem = [r for r in panel(a, b, SKIRT, cream, 0.003, tip=tip, n=18)[-2:]]
-    cloth.loft([[lerp(p, q, 0.45) for p, q in zip(*hem)], hem[1]], teal, skirt, (False, False), closed=False)
-
-
-def cape(v):
-    """Rides on the chest, and gives a little where the arms lift it."""
-    k = min(max((abs(v.x) - 0.10) / 0.10, 0), 1) * 0.85
-    return {"chest": 1 - k, ("shoulder_L" if v.x > 0 else "shoulder_R"): k * 0.35, ("arm_L" if v.x > 0 else "arm_R"): k * 0.65}
-
-
-CAPE = [(1.405, 0.062, 0.058, 0.060), (1.392, 0.120, 0.078, 0.084), (1.378, 0.176, 0.094, 0.102), (1.335, 0.216, 0.108, 0.116), (1.25, 0.240, 0.124, 0.132), (1.16, 0.272, 0.134, 0.152)]
-cloth.loft(panel(38, 322, CAPE, teal, n=40, tip=0.10), teal, cape, (False, False), closed=False)
-hem = panel(38, 322, CAPE, teal, 0.003, n=40, tip=0.10)[-2:]
-cloth.loft([[lerp(p, q, 0.55) for p, q in zip(*hem)], hem[1]], gold, cape, (False, False), closed=False)
-
-COLLAR = [ring((0, 0.008, z), w, f, b, 2.2, 36) for z, w, f, b in ((1.372, 0.080, 0.064, 0.068), (1.395, 0.063, 0.060, 0.061), (1.422, 0.058, 0.058, 0.057), (1.424, 0.053, 0.053, 0.052), (1.40, 0.048, 0.047, 0.047))]
-body.loft(COLLAR, teal, SPINE, (False, False))
-torso(dense([(0.985, 0.119, 0.088, 0.096, 0), (1.01, 0.115, 0.089, 0.093, 0), (1.045, 0.110, 0.086, 0.089, 0), (1.065, 0.106, 0.081, 0.085, 0)], 6), sash, SPINE, cap=(False, False), grow=0.004)
-body.tube([(0, -0.094, 1.022), (0, -0.101, 1.022)], [(0.022, 0.017), (0.018, 0.013)], gold, SPINE, 6, up=(0, 0, 1))
-for dx, z1 in ((0.030, 0.80), (0.052, 0.84)):   # the sash's loose ends
-    cloth.loft([[Vector((dx + w * u, y, z)) for u in (-1, 0, 1)] for z, y, w in ((1.01, -0.098, 0.011), (0.95, -0.112, 0.015), (0.88, -0.124, 0.017), (z1, -0.133, 0.020))], sash, skirt, (False, False), closed=False)
-body.tube([(0, -0.050, 1.385), (0, -0.066, 1.383)], [0.013, 0.009], gold, {"chest": 1}, 12, up=(0, 0, 1))
-body.tube([(-0.122, 0.055, 0.985), (-0.150, 0.062, 0.965), (-0.153, 0.062, 0.920), (-0.140, 0.060, 0.895)], [(0.030, 0.012), (0.036, 0.024), (0.036, 0.026), (0.026, 0.014)], leather, {"hips": 1}, 14, up=(-1, 0, 0), power=3, steps=8)
-
-for n, s in SIDES:
-    aw, lw = arm_weights(s), leg_weights(s)
-
-    def a(d, off=(0, 0, 0)):
-        return side(SHOULDER + ARM * d + Vector(off), s)
-
-    # sleeve, bracer, glove
-    body.tube([a(-0.035), a(0.0), a(0.06), a(0.14), a(0.215), a(0.262), a(0.285)], [0.030, 0.046, 0.049, 0.046, 0.053, 0.050, 0.036], cream, aw, 18, steps=18)
-    body.tube([a(0.262), a(0.275), a(0.292)], [0.041, 0.044, 0.040], teal, aw, 18, steps=4)
-    body.tube([a(0.27), a(0.31), a(0.40), a(0.455), a(0.462)], [0.034, 0.038, 0.031, 0.032, 0.026], leather, aw, 18, steps=12)
-    for d, r in ((0.305, 0.0395), (0.445, 0.0340)):
-        body.tube([a(d - 0.006), a(d), a(d + 0.006)], [r - 0.002, r + 0.0015, r - 0.002], gold, aw, 18)
-    hand = {"hand" + n: 1}
-    fwd, inn = Vector((0, -1, 0)), side(Vector((-ARM.z, 0, ARM.x)), s) * -1   # inn points at the thigh
-    wrist = side(WRIST, s)
-    arm = side(ARM, s)
-    body.tube([wrist - arm * 0.012, wrist + arm * 0.012, wrist + arm * 0.045, wrist + arm * 0.078], [(0.022, 0.019), (0.027, 0.016), (0.036, 0.016), (0.034, 0.014)], leather, chain([("forearm" + n, wrist - arm * 0.03), ("hand" + n, wrist)], 0.012), 14, up=tuple(inn), power=2.6, steps=8)
-    for i in range(4):   # curled as if around a grip
-        k = wrist + arm * (0.076 - 0.003 * abs(i - 1.2)) + fwd * (0.0255 - 0.017 * i)
-        length = (0.92, 1.0, 0.95, 0.80)[i]
-        body.tube([k - arm * 0.01, k + arm * 0.020 * length + inn * 0.006, k + arm * 0.030 * length + inn * 0.026, k + arm * 0.016 * length + inn * 0.040, k - arm * 0.002 + inn * 0.040], [0.0092, 0.0092, 0.0084, 0.0080, 0.0062], skin, hand, 9, up=tuple(fwd), steps=9)
-    k = wrist + arm * 0.026 + fwd * 0.027
-    body.tube([k, k + fwd * 0.016 + arm * 0.018 + inn * 0.010, k + fwd * 0.012 + arm * 0.036 + inn * 0.026, k + fwd * 0.002 + arm * 0.044 + inn * 0.038], [0.011, 0.0105, 0.0092, 0.0066], skin, hand, 9, up=tuple(inn), steps=8)
-
-    # trousers, boot
-    body.tube([side(HIP + Vector((-0.012, 0, 0.05)), s), side(HIP + Vector((0, 0, -0.05)), s), side(Vector((0.086, 0, 0.68)), s), side(KNEE, s), side(Vector((0.089, 0.006, 0.38)), s)],
-              [(0.056, 0.076), (0.066, 0.082), (0.063, 0.068), (0.050, 0.052), (0.050, 0.054)], slate, lw, 20, steps=20)
-    shin = chain([("leg" + n, side(HIP, s)), ("shin" + n, side(KNEE, s)), ("foot" + n, side(ANKLE, s))], 0.028)
-    body.tube([side(Vector((0.089, -0.002, 0.435)), s), side(Vector((0.089, 0.006, 0.36)), s), side(Vector((0.090, 0.012, 0.22)), s), side(Vector((0.090, 0.008, 0.11)), s), side(Vector((0.090, 0.004, 0.055)), s)],
-              [(0.059, 0.060), (0.060, 0.064), (0.047, 0.051), (0.041, 0.046), (0.042, 0.050)], leather, shin, 20, steps=16)
-    body.tube([side(Vector((0.089, -0.003, 0.452)), s), side(Vector((0.089, -0.002, 0.435)), s), side(Vector((0.089, 0.001, 0.392)), s)], [(0.061, 0.062), (0.066, 0.067), (0.062, 0.064)], cream, shin, 20, steps=5)
-    body.tube([side(Vector((0.090, 0.004, 0.128)), s), side(Vector((0.090, 0.004, 0.115)), s), side(Vector((0.090, 0.003, 0.102)), s)], [(0.043, 0.049), (0.048, 0.053), (0.045, 0.051)], gold, shin, 20)
-    foot = {"foot" + n: 1}
-    body.tube([side(Vector((0.090, 0.058, 0.046)), s), side(Vector((0.090, 0.040, 0.052)), s), side(Vector((0.090, 0.0, 0.054)), s), side(Vector((0.092, -0.06, 0.044)), s), side(Vector((0.094, -0.115, 0.036)), s), side(Vector((0.093, -0.148, 0.030)), s)],
-              [(0.018, 0.026), (0.036, 0.042), (0.041, 0.046), (0.046, 0.036), (0.041, 0.028), (0.016, 0.014)], leather, foot, 18, up=(0, 0, 1), power=2.6, steps=14)
 
 # ---- sword, modelled at the origin and then moved into the right hand -------------------------
 
+steel, leather = material("metal_steel", "D5E0EA"), material("leather_black", "46404C")
 sword = Mesh("sword")
 ONE = {"hand_R": 1}
 rows = []
@@ -384,7 +412,8 @@ sword.loft(rows, steel, ONE)
 sword.tube([(0, 0.10, 0), (0, -0.03, 0)], [0.0115, 0.0125], leather, ONE, 12, up=(0, 0, 1), steps=4)
 sword.tube([(0, -0.045, -0.075), (0, -0.030, -0.045), (0, -0.034, 0), (0, -0.030, 0.045), (0, -0.045, 0.075)], [0.004, 0.009, 0.013, 0.009, 0.004], gold, ONE, 10, up=(1, 0, 0), steps=12)
 sword.tube([(0, 0.098, 0), (0, 0.112, 0), (0, 0.128, 0)], [0.010, 0.017, 0.006], gold, ONE, 12, up=(0, 0, 1), steps=5)
-sword.tube([(-0.0125, -0.034, 0), (0.0125, -0.034, 0)], [0.009, 0.009], teal, ONE, 8, up=(0, 0, 1))
+sword.tube([(-0.0125, -0.034, 0), (0.0125, -0.034, 0)], [0.009, 0.009], red, ONE, 8, up=(0, 0, 1))
+sword.verts = [FIST + FROM["hand_R"].inverted() @ v for v in sword.verts]
 
 # ---- clips ----------------------------------------------------------------------------
 
@@ -404,6 +433,24 @@ LOW = (0, 0, -0.055)
 
 def pose(**k):
     return dict(k)
+
+
+plain_clip = make_clip
+
+
+def make_clip(rig, name, seconds, keys, base=None, loop=False):
+    """The coat tails are driven by the legs: each is pushed back by its own leg, hangs straight when the body leans, and lifts with speed."""
+    flare = {"walk": 5, "run": 16, "sprint": 26, "jump": 12, "fall": 38, "dodge": 22}.get(name, 3)
+    out = []
+    for key in keys:
+        p = {**(base or {}), **key[1]}
+        lean = p.get("hips", (0, 0, 0))[0]
+        tails = {}
+        for n, s in (("_L", 1), ("_R", -1)):
+            leg = p.get("leg" + n, (0, 0, 0))[0]
+            tails["coat" + n] = (max(leg * 0.95 + 4, min(-lean, 0) * 0.4 + flare), -3 * s, 0)
+        out.append((key[0], {**key[1], **tails}, *key[2:]))
+    plain_clip(rig, name, seconds, out, base, loop)
 
 
 make_clip(rig, "idle", 3.2, [
@@ -478,46 +525,26 @@ make_clip(rig, "rise", 1.6, [(0, KNEEL, (0, 0, -0.44)), (0.45, {**KNEEL, "head":
 
 # ---- build -------------------------------------------------------------------------------
 
-# An anime head is larger than life. Everything above the jaw grows about the top of the neck.
-BIG, PIVOT = 1.13, Vector((0, 0.004, 1.448))
-
-
-def grown(v, all_of_it=False):
-    k = 1 if all_of_it else min(max((v.z - 1.425) / 0.02, 0), 1)
-    return PIVOT + (v - PIVOT) * lerp(1, BIG, k)
-
-
-head.verts = [grown(v) for v in head.verts]
-face.verts = [grown(v, True) for v in face.verts]
-closed = {i: grown(p, True) for i, p in closed.items()}
-locks.verts = [grown(v) for v in locks.verts]
-
-head.build(rig)
-f = face.build(rig)
-f.shape_key_add(name="Basis")
-k = f.shape_key_add(name="blink")
-k.value = 0
-for i, p in closed.items():
-    k.data[i].co = p
-locks.build(rig)
-body.build(rig)
-cloth.build(rig, subdivide=1, solidify=0.004)
-GRIP = side(WRIST + ARM * 0.074 + Vector((ARM.z, 0, -ARM.x)) * 0.022, -1)
-sword.verts = [v + GRIP for v in sword.verts]
+for n, mesh in MESHES.items():
+    o = mesh.build(rig, turned=True)
+    me = o.data
+    if n != "hair":
+        normals = [tuple(OWN[n].get(l.vertex_index, me.vertices[l.vertex_index].normal)) for l in me.loops]
+        me.normals_split_custom_set(normals)
+    if n == "face":
+        o.shape_key_add(name="Basis")
+        k = o.shape_key_add(name="blink")
+        k.value = 0
+        for i, p in closed.items():
+            k.data[i].co = p
 sword.build(rig)
 
-out = args()
-if len(out) > 1:
-    views = [("front", dict(yaw=0)), ("side", dict(yaw=90)), ("back", dict(yaw=160)), ("face", dict(yaw=22, target=(0, 0, 1.57), distance=1.0, size=(900, 900)))]
-    for name, v in views:
-        shot(os.path.join(out[1], f"human-{name}.png"), clip="idle", **v)
-if len(out) > 1:
-    sheet(os.path.join(out[1], "human-moves.png"), [("idle", 0), ("ready", 0), ("walk", 0.12), ("run", 0), ("run", 0.15), ("sprint", 0.12), ("jump", 0.2), ("fall", 0.2), ("land", 0), ("dodge", 0.16),
-          ("swing1", 0.1), ("swing1", 0.2), ("swing1", 0.32), ("swing2", 0.09), ("swing2", 0.2), ("swing2", 0.31), ("swing3", 0.21), ("swing3", 0.36), ("swing3", 0.55), ("guard", 0), ("parry", 0.09), ("hurt", 0.09), ("down", 1.1), ("rise", 0)], 8,
+if len(args()) > 2:
+    sheet(os.path.join(args()[2], "human-moves.png"), [("idle", 0), ("ready", 0), ("walk", 0.12), ("run", 0), ("run", 0.15), ("sprint", 0.12), ("jump", 0.2), ("fall", 0.2), ("land", 0), ("dodge", 0.16),
+          ("swing1", 0.1), ("swing1", 0.2), ("swing2", 0.09), ("swing2", 0.2), ("swing3", 0.21), ("swing3", 0.36), ("guard", 0), ("parry", 0.09), ("down", 1.1), ("rise", 0)], 7,
           yaw=-40, target=(0, -0.05, 0.95), distance=5.2, height=0.15)
-if out:
-    for o in list(bpy.data.objects):
-        o.select_set(False)
-        if o.type == "CAMERA":
-            bpy.data.objects.remove(o)
-    export(out[0])
+for o in list(bpy.data.objects):
+    o.select_set(False)
+    if o.type == "CAMERA":
+        bpy.data.objects.remove(o)
+export(OUT)
