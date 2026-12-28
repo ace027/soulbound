@@ -992,7 +992,8 @@
         "elf": { "tall": 1.04, "wide": 0.98 },
         "dwarf": { "tall": 0.76, "wide": 0.95 },
         "beastfolk": { "tall": 1.06, "wide": 1.06 },
-        "goblin": { "tall": 0.66, "wide": 0.66 }
+        "goblin": { "tall": 0.66, "wide": 0.66 },
+        "slime": { "tall": 0.37, "wide": 1 }
       }
     },
     "birthrights": {
@@ -1111,7 +1112,8 @@
       "Run 7 (items 4-6): map grown from 6 to 40 regions (tools/grow_map.py); 3 lightning creatures added so Static Palm is earnable; perHour hazards and party rule as above. NOT tuned: xp.affinityEventXpFactor stays 10. Diagnostic only: bots.personalities.*.roamWhenSteered (default 0) was used for counterfactual runs; see reports/run7-stage2-diagnosis.md. Explorer/Peaceful are not within 50% of Fighter Stage 2 time; Ember Touch, Frost Grip, Shadow Meld and Light Flare fell to 0 or 1 life after the map grew.",
       "Vertical slice step 4 (no existing value changed, the simulator reads none of it): added assumed.liveCreatures. spiritDriftPercent 30 and spiritStrikePercent 60 are where a Wisp Swarm's Manifestation rests while it drifts and while it strikes; it moves between them at the spec's 20% a second and takes the spec's share of physical damage for its band. chestCrystals 1 and coreCrystals 1: one Shard crystal from the dungeon's chest and one from its core. The Mimic is Common tier, because the spec gives it no tier. Creatures that only the game uses are in creatures.game.json.",
       "Vertical slice, skills in played fights (no existing value changed, the simulator reads none of it): added assumed.liveCombat.battleCry*, because the spec gives Battle Cry no numbers. It takes 0.6 s, carries 10 m and lasts 8 s; foes who hear it deal 20% less damage (copies the fear multiplier) and the player deals 10% more (the Basic tier's cap on a bonus). Power Strike adds no number: it takes one attack interval, costs the Numbers formula's 11.6 Will and staggers for staggerSeconds. Its unlock rule also counts heavy_hits and heavy_targets now, which only played fights emit. Not tuned.",
-      "Vertical slice step 5 (no existing value changed, the simulator reads none of it): added assumed.slice.bodies, how big each race looks against the Human. Elf 1.04 tall and 0.98 wide, Dwarf 0.76 and 0.95, Beastfolk 1.06 and 1.06, Goblin 0.66 and 0.66 (as the Goblin Raider). Test values, because the spec gives no sizes. Speed, reach and jump are the same for every race."
+      "Vertical slice step 5 (no existing value changed, the simulator reads none of it): added assumed.slice.bodies, how big each race looks against the Human. Elf 1.04 tall and 0.98 wide, Dwarf 0.76 and 0.95, Beastfolk 1.06 and 1.06, Goblin 0.66 and 0.66 (as the Goblin Raider). Test values, because the spec gives no sizes. Speed, reach and jump are the same for every race.",
+      "The Slime's own body (no existing value changed, the simulator reads none of it): added assumed.slice.bodies.slime, 0.37 tall and 1 wide, which is the real size of its model, about 0.63 m. The owner approved the look; the size is a test value like the others. Speed, reach and jump stay the same."
     ],
     "party": {
       "_comment": "ASSUMED simple party model: bots group up against these creature tiers, using the Numbers tab's time-to-kill party size for the tier. Allies deal allyDamageRatio of the player's damage each; foes pick their target at random among the party.",

@@ -103,7 +103,7 @@ public partial class FirstBirthScreen : CanvasLayer
             foreach (var state in new[] { "normal", "pressed" }) b.AddThemeStyleboxOverride(state, Ui.Box(fill, new Color("3a4566"), 12, 0, 0));
             b.AddThemeStyleboxOverride("hover", Ui.Box(fill.Lightened(0.06f), Hud.Gold, 12, 0, 0)); b.AddThemeStyleboxOverride("focus", Ui.Ring(12));
             var title = Hud.Text(Hud.Title, 21, Hud.Ink); title.Text = name; var words = Hud.Stack<VBoxContainer>(3, title, Ui.Para(line, new Color("c3cadb"), 13)); if (note != "") words.AddChild(Ui.Para(note, Hud.Dim, 12));
-            words.Alignment = BoxContainer.AlignmentMode.Center; Ui.Fill(b, words); words.OffsetLeft = 20; words.OffsetRight = -20; words.OffsetTop = 6; words.OffsetBottom = -6;
+            words.Alignment = BoxContainer.AlignmentMode.Center; Ui.Fill(b, words); words.OffsetLeft = 20; words.OffsetRight = -20; words.OffsetTop = 6; words.OffsetBottom = -6; Ui.Grow(b, words, 12);
             b.Pressed += pick; made.Add(b); grid.AddChild(b);
         }
         all.AddChild(grid); Choices = made;

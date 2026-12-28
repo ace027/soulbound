@@ -16,10 +16,16 @@ internal sealed partial class BirthrightCards : VBoxContainer
     public event Action? Picked;
     public IReadOnlyList<Button> Cards => _cards.Select(c => c.Card).ToList();
 
+    /// <summary>For the tests: shown instead of what was dealt.</summary>
+    internal static BirthrightDeal? Instead { get; set; }
+
+    /// <summary>For the tests: every birthright that can be dealt, the longest texts first, with all the notes a card can carry.</summary>
+    internal static List<BirthrightOption> Longest(ContentSet content) => content.Birthrights.Values.Where(b => b.Playable).OrderByDescending(b => Effect(content, b.Id).Length).Select(b => new BirthrightOption(b, true, true)).ToList();
+
     public BirthrightCards(ContentSet content, BirthrightDeal deal, bool firstLife)
     {
         string Say(string key, params object[] with) => Ui.Word(content, $"birth.{key}", with);
-        MouseFilter = MouseFilterEnum.Ignore; AddThemeConstantOverride("separation", 10);
+        deal = Instead ?? deal; MouseFilter = MouseFilterEnum.Ignore; AddThemeConstantOverride("separation", 10);
         var head = Ui.Centered(Hud.Title, 22, Hud.Ink); head.Text = Say("choose"); AddChild(head);
         var row = Hud.Stack<HBoxContainer>(16); row.Alignment = AlignmentMode.Center; AddChild(row);
         foreach (var option in deal.Options)
@@ -33,7 +39,7 @@ internal sealed partial class BirthrightCards : VBoxContainer
             var note = Hud.Text(Hud.Body, 12, new Color("a9d8ff")); note.Text = string.Join(" · ", notes);
             var card = new Button { CustomMinimumSize = new Vector2(264, 176), MouseDefaultCursorShape = CursorShape.PointingHand };
             card.AddThemeStyleboxOverride("focus", Ui.Ring(12));
-            var words = Ui.Fill(card, Hud.Stack<VBoxContainer>(5, kind, name, what, note, use)); words.OffsetLeft = 16; words.OffsetRight = -16; words.OffsetTop = 12; words.OffsetBottom = -12;
+            var words = Ui.Fill(card, Hud.Stack<VBoxContainer>(5, kind, name, what, note, use)); words.OffsetLeft = 16; words.OffsetRight = -16; words.OffsetTop = 12; words.OffsetBottom = -12; Ui.Grow(card, words, 24);
             card.Pressed += () => Pick(b.Id); _cards.Add((card, b.Id, tint)); row.AddChild(card);
         }
         var odds = Ui.Centered(Hud.Body, 12, Hud.Dim); odds.Text = string.Join("   ", deal.GroupOdds.OrderByDescending(o => o.Chance).Select(o => $"{content.Name("birthright_group", o.Group)} {o.Chance * 100:0}%".Replace(' ', '\u00a0'))); odds.CustomMinimumSize = new Vector2(830, 0);

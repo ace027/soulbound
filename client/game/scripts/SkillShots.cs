@@ -28,7 +28,11 @@ public partial class Main
         }
         RenderingServer.RenderLoopEnabled = false; await Run(0.5f);
         bool Wants(params string[] names) => only is null || names.Any(only.Contains);
-        if (Wants("1-charge", "2-fall", "3-land", "4-staggered")) { await Face(boar, new Vector3(0, 0, -3.4f)); await Run(0.3f); await Run(0.36f, new Intent { Skill = _fight.SkillBar.ToList().IndexOf("power_strike") + 1 }); await Save("1-charge"); await Run(0.12f); await Save("2-fall"); await Run(0.14f); await Save("3-land"); await Run(0.35f); await Save("4-staggered"); }
+        if (Wants("1-charge", "2-fall", "3-land", "4-staggered"))
+        {
+            await Face(boar, new Vector3(0, 0, -3.4f)); await Run(0.3f);
+            await Run(0.36f, new Intent { Skill = _fight.SkillBar.ToList().IndexOf("power_strike") + 1 }); await Save("1-charge"); await Run(0.12f); await Save("2-fall"); await Run(0.14f); await Save("3-land"); await Run(0.35f); await Save("4-staggered");
+        }
         if (Wants("5-cry", "6-shaken"))
         {
             var first = pack[0]; await Face(first, new Vector3(0, 0, -3.2f)); foreach (var c in pack.Take(3)) c.Provoke(); await Run(0.7f); _fight.FillWill();

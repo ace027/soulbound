@@ -37,7 +37,8 @@ The first time, run `godot --headless --path client/game --import` before playin
 
 Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life picks one of the four Humanoids; later the Drift draws.
 
-- **Bodies.** Only the Human has a body of his own. Until another race does, he stands in at that race's size (`assumed.slice.bodies` in `data/config.json`, test values). Size never changes speed, reach or damage. Add `models/elf.glb` and the game uses it for Elves, unstretched. It needs the Human's skeleton and clips, and materials named like his (`elf_face`, `elf_hair`). `Body` decides this.
+- **Bodies.** The Human and the Slime have bodies of their own. For the other races the Human stands in at that race's size (`assumed.slice.bodies` in `data/config.json`, test values). Size never changes speed, reach or damage. Add `models/elf.glb` and the game uses it for Elves, unstretched. It needs the Human's skeleton and clips, and materials named like his (`elf_face`, `elf_hair`). `Body` decides this.
+- **The Slime** is made by `art/slime.py` and drawn by `shaders/jelly.gdshader`. It has the Human's clips but no sword: it strikes by stretching the part of its skin that hangs on the bone `hand_R`.
 - **What works here:** Versatility's faster skills, a Slime's healing from what it defeats, and Feral Instinct. A Beastfolk slips the first unguarded blow of a fight from an ambusher, such as the Mimic. That earns no Will and teaches nothing.
 - **Goblins** are not welcome in Dawnwick, and Wayfinder doesn't lead them there.
 - **What does nothing yet:** Sylvan Step, Deep Forge, Scavenger, and the limits of the Elf, Dwarf and Beastfolk. Nothing here tracks, crafts, swims or trades. The cards say so (`race.*.now` in the strings).
@@ -96,8 +97,8 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
 - `--race-shots=FOLDER`: pictures of the race cards and of each race born, guarding, fighting, fallen and reborn. Add `--fixed-fps 30` before the `--`, and `--only=cards,goblin-born` for some of them.
-- `--birth-shots=FOLDER`: pictures of the first birth and of birthrights in play. Add `--fixed-fps 30` before the `--`, and `--only=keen_nose` for one of the later ones.
-- `--studio=FOLDER`: pictures of the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.
+- `--birth-shots=FOLDER`: pictures of the first birth and of birthrights in play. Add `--fixed-fps 30` before the `--`, and `--only=keen_nose` for one of the later ones. `--only=longest` shows both birth screens with the longest texts they can hold.
+- `--studio=FOLDER`: pictures of the Slime, the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.
 - `--model=FOLDER`: saves the Human from all sides, near and far, plus a sheet of every move, in the game's own light, and at night, at sunset and in rain.
 - `--trained`: a test start whose first life knows Parry, Power Strike and Battle Cry. Works with the others, for example `--delve`.
 - `--skill-shots=FOLDER`: pictures of the skills in use, the bar and the card. Add `--fixed-fps 60` before the `--`, and `--only=3-land,5-cry` for some of them.
@@ -105,7 +106,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--death-shots=FOLDER`: saves eleven pictures from a fall to the second life. Use `--fixed-fps 30`, and `--only=6-drift,9-born` for some of them.
 - `--hour=22.5`: starts the world at that time of day. Works with the others, for example to see a fall at night.
 - `--tour=FOLDER`: saves pictures of the region at set places, hours and weathers, with triangle and draw counts. Add `--only=valley,night` for some of them; the list is in `Tour.cs`.
-- `--walk`: sends the player over the bridge, up the temple steps, through a gate, the river and a field, and against walls, then runs from the Knight, the Slayer and the Battlemage. Prints what went wrong, if anything.
+- `--walk` and `--walk --race=slime`: run both, because the Slime's body is much lower than the others. Each sends the player over the bridge, up the temple steps, through a gate, the river and a field, and against walls, then runs from the Knight, the Slayer and the Battlemage. Prints what went wrong, if anything.
 
 ## Known limits
 
