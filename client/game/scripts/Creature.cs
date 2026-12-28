@@ -35,10 +35,12 @@ public sealed partial class Creature : Actor
     /// <summary>A mimic nobody has touched yet.</summary>
     public bool Hidden => _hidden;
     /// <summary>Whether it goes for this player without being struck first.</summary>
-    public bool Hostile => _angered || Foe.Def.AttacksFirst(_fight.Life.Race);
+    public bool Hostile => _angered || Foe.Def.AttacksFirst(_fight.Life.Race) && !_fight.LeavesAlone(Foe);
     /// <summary>Seconds until the blow lands, or null when none is coming. The test bot reads this the way a person reads the mark.</summary>
     public float? BlowIn => _mood == Mood.WindUp ? _timer + _impact : _mood == Mood.Strike && !_struck ? _timer - (_move.Seconds - _impact) : null;
     public float Reach => _move?.Length ?? 0;
+    /// <summary>The blow it is making, or made last, is a blade or a body.</summary>
+    public bool Melee => _move.Melee;
     public IReadOnlyList<Creature> Others { get; set; } = [];
     public Action<Creature, Blow>? Attacked;
     /// <summary>It has seen the player and gives them time to leave.</summary>
@@ -187,7 +189,7 @@ public sealed partial class Creature : Actor
         _effects.Notice(this);
         if (Kind.Warns > 0) { _mood = Mood.Warn; _timer = Kind.Warns; Warned?.Invoke(this); return; }
         _fight.Engage(Foe); Hunt();
-        foreach (var o in Others) if (o.Kind == Kind && o._mood is Mood.Rest or Mood.Roam && o.Position.DistanceTo(Position) < 9) { o._fight.Engage(o.Foe); o.Hunt(); }   // the pack comes together
+        foreach (var o in Others) if (o.Kind == Kind && o.Hostile && o._mood is Mood.Rest or Mood.Roam && o.Position.DistanceTo(Position) < 9) { o._fight.Engage(o.Foe); o.Hunt(); }   // the pack comes together
     }
 
     private void GoHome() { _mood = Mood.Home; _timer = 20; _mark.Visible = false; }
@@ -199,6 +201,26 @@ public sealed partial class Creature : Actor
     {
         if (!_hidden) return;
         _hidden = false; _angered = true; _fight.Engage(Foe); _effects.Notice(this); Yaw = YawTo(_player.Position - Position); Hunt();
+    }
+
+    /// <summary>Whether its body would fit standing at a point. In the open that also means outside safe ground.</summary>
+    public bool Fits(Vector3 at)
+    {
+        if (_den is null && (World.Safe(at) || World.Clear(at, Bulk * 0.82f).DistanceTo(at) > 0.05f)) return false;
+        for (var i = 0; i < 8; i++)
+        {
+            var ray = PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 0.9f, at + Vector3.Up * 0.9f + Vector3.Right.Rotated(Vector3.Up, i * Mathf.Pi / 4) * Math.Min(Bulk, 0.6f), Feet.Ground);
+            if (GetWorld3D().DirectSpaceState.IntersectRay(ray).Count > 0) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Swapped to another place by a birthright. A blow on its way still comes, from there and the way it was facing.</summary>
+    public void MoveTo(Vector3 at)
+    {
+        Position = at; _shove = 0;
+        if (_mood == Mood.Roam) _goal = at;
+        if (_mood == Mood.WindUp || _mood == Mood.Strike && !_struck) Lay();
     }
 
     /// <summary>Make it angry, as a blow would.</summary>

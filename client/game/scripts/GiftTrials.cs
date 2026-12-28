@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>"--gifts": every birthright of the slice is used in the real world, with its walls, creatures and doors, and the results are printed. "--birth-shots=FOLDER": pictures of the first birth and of birthrights in play.</summary>
+public partial class Main
+{
+    private const float Beat = 1 / 60f;
+
+    private async void TryGifts()
+    {
+        var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(','); var bad = 0;
+        async System.Threading.Tasks.Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        async System.Threading.Tasks.Task<bool> Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null, bool heal = false)
+        {
+            for (var t = 0f; t < seconds; t += Beat) { if (heal) _fight.Life.Hp = Full(); Tick(Beat, want?.Invoke() ?? new Intent()); if (until?.Invoke() == true) return true; await Frame(); }
+            return until is null;
+        }
+        double Full() => LifeEngine.Derive(_fight.Life).MaxHp;
+        void Check(string what, bool good) { if (!good) bad++; GD.Print($"{(good ? "ok  " : "FAIL")} {_fight.Life.Birthright?.Id,-16} {what}"); }
+        async System.Threading.Tasks.Task<Creature> Beside(Kind kind, float gap, bool angry = true)
+        {
+            var foe = _creatures.First(c => c.Kind == kind && c.Room < 0); Stand(foe.Position + new Vector3(0, 0, -gap), 0); if (angry) foe.Provoke(); await Run(0.1f); return foe;
+        }
+        async System.Threading.Tasks.Task Open(float x, float z, float yaw) { Stand(_world.On(x, z), yaw); foreach (var c in _creatures) c.Forget(); await Run(0.2f); }
+        void Below(Vector3 at, float yaw) { Descend(); Stand(at, yaw); }
+        await Frame(); await Frame();
+
+        foreach (var def in _content.Birthrights.Values.Where(b => b.Playable).OrderBy(b => b.Number))
+        {
+            if (only is not null && !only.Contains(def.Id)) continue;
+            CloseFallen(); _soul.LastBirthright = null; BeginLife(Holding(def.Id)); await Run(0.2f); var stirred = ""; _fight.GiftStirred += id => stirred = id; _blows.Clear(); var press = new Intent { Gift = true };
+            switch (def.Id)
+            {
+                case "second_wind":
+                    await Beside(Kind.Boar, 3); _fight.Life.Hp = Full() * 0.32; var low = 1.0; await Run(20, until: () => { if (stirred == "") low = _fight.Life.Hp / Full(); return stirred != ""; }); Check($"woke below 30% HP: {_fight.Life.Hp / Full():P0} after the blow and the help", stirred == def.Id); break;
+                case "read_the_blade":
+                    // Guard on the flash alone, as a person would.
+                    var flashes = 0; var hold = 0f; await Beside(Kind.Boar, 3); await Run(40, () => { hold -= Beat; if (_gifts.Warnings > flashes) { flashes = _gifts.Warnings; hold = 0.6f; } return new Intent { Guard = hold > 0 }; }, heal: true);
+                    Check($"{flashes} flashes; blows " + string.Join(", ", _blows.Select(b => $"{b.Key} {b.Value}")), flashes > 3 && _blows.GetValueOrDefault(BlowOutcome.Parried) >= flashes - 1); break;
+                case "grudgebearer":
+                    await Beside(Kind.Boar, 3); var none = _gifts.Press(default); await Run(20, until: () => _blows.GetValueOrDefault(BlowOutcome.Hit) > 0, heal: true); await Run(0.1f, () => press); Check($"no one to mark before a blow ({none}), then marks {_fight.Marked?.Def.Id}", none == GiftUse.NoTarget && _fight.Marked is not null); break;
+                case "momentum":
+                    var knight = await Beside(Kind.Knight, 2); var quickest = 9.0; await Run(25, () => { knight.Foe.Hp = knight.Foe.MaxHp; var block = knight.BlowIn is < 0.75f; return new Intent { Attack = !block, Guard = block }; }, () => { if (_fight.CurrentSwing is { } s) quickest = Math.Min(quickest, s.Seconds / _content.Config.Assumed.LiveCombat.SwingSeconds[s.Step]); return quickest < 0.84; }, heal: true); Check($"swings take {quickest:P0} of their usual time at the full stack", quickest < 0.84); break;
+                case "duelists_call":
+                    var rival = await Beside(Kind.Bandit, 8, angry: false); await Run(Beat, () => press); Check($"calls {_fight.DuelWith?.Def.Id} for {_fight.DuelSecondsLeft:0} s, and it comes {rival.Angry}", _fight.DuelWith == rival.Foe && rival.Angry); break;
+                case "second_skin": await Beside(Kind.Boar, 3); Check("wakes after five blows of one type", await Run(60, until: () => stirred == def.Id, heal: true) && _blows.GetValueOrDefault(BlowOutcome.Hit) == 6); break;
+                case "stubborn_heart": await Beside(Kind.Boar, 3); _fight.Life.Hp = 1; await Run(20, until: () => _fallen is not null); Check($"{FallenScreen.Clock(_fight.RevivalSecondsLeft)} left to be revived", _fight.RevivalSecondsLeft > 7190); break;
+                case "borrowed_time":
+                    await Beside(Kind.Boar, 3); _fight.Life.Hp = 1; await Run(20, until: () => _fight.Borrowing); var up = !_fight.Fallen && _fallen is null; await Open(40, -60, 0); await Run(65, until: () => _fallen is not null);
+                    Check($"stands through the blow {up}; falls a minute later, away from any fight, with {FallenScreen.Clock(_fight.RevivalSecondsLeft)} left", up && _fallen is not null && _player.Down && _fight.RevivalSecondsLeft is > 1790 and <= 1800); break;
+                case "keen_nose": await Open(0, 12, 0); await Run(40); Check($"{_gifts.Scent} marks of passing creatures nearby after 40 s", _gifts.Scent > 3); break;
+                case "fleetfoot":
+                    await Open(60, 40, 0); Intent Dash() => new() { Move = Vector3.Back, Sprint = true }; await Run(1, Dash); var a = _player.Speed; Check($"sprints at {a:0.0} m a second, against 8.0", a is > 9.0f and < 9.4f); break;
+                case "wayfinder":
+                    await Open(30, 0, 0); var one = _hud.Way; Stand(_world.On(40, 170), Mathf.Pi); await Run(0.2f); Check($"near the start: {one}; near the town, looking away: {_hud.Way}", one.Contains("wayshrine") && one.Contains("30") && _hud.Way.Contains("Dawnwick")); break;
+                case "featherstep":
+                    await Open(60, 40, 0); var ground = _player.Position.Y; var top = 0f; var after = 0; await Run(2, () => { after++; return new Intent { Jump = after is 1 or 20 or 40 }; }, () => { top = Math.Max(top, _player.Position.Y - ground); return false; }); Check($"two jumps reach {top:0.0} m, where one reaches 1.3; a third does nothing", top is > 2 and < 2.9f && _player.Lift < 0.1f); break;
+                case "anchor_point":
+                {
+                    await Open(60, 40, 0); var spot = _player.Position; await Run(Beat, () => press); await Run(3, () => new Intent { Move = Vector3.Back }); var far = _player.Position.DistanceTo(spot); await Run(Beat, () => press); var near = _player.Position.DistanceTo(spot);
+                    Check($"from {far:0.0} m away back to {near:0.0} m", far > 10 && near < 0.3f && _fight.GiftReadyIn > 25);
+                    _fight.Advance(60); await Open(60, 40, 0); await Run(Beat, () => press); Below(_dungeon.Middle(0), 0); await Run(0.3f); var use = _gifts.Press(default); Check("refuses to pass the dungeon's door", use == GiftUse.None && Dungeon.Under(_player.Position) && _fight.AnchorSecondsLeft > 0); break;
+                }
+                case "blink":
+                {
+                    await Open(60, 40, 0); var from = _player.Position; await Run(Beat, () => press); Check($"crosses {_player.Position.DistanceTo(from):0.0} m of open field", _player.Position.DistanceTo(from) is > 7 and < 9);
+                    // Everywhere in the dungeon and all round the town's wall, in every direction: never out of a room, never through.
+                    var through = 0; var tries = 0; var moved = 0;
+                    for (var room = 0; room < 5; room++)
+                        for (var i = 0; i < 48; i++)
+                        {
+                            var way = Vector3.Back.Rotated(Vector3.Up, i * Mathf.Tau / 16); Below(_dungeon.Middle(room) + way.Rotated(Vector3.Up, 1.1f) * (i / 16 * 2.4f), 0); await Frame(); from = _player.Position; tries++;
+                            if (!_player.Blink(way, 8, 1)) continue;
+                            moved++; if (!_dungeon.Holds(_player.Position) || _player.Position.Y < from.Y - 1.5f) through++;
+                        }
+                    Surface(_world.On(60, 40), 0); Check($"{tries} blinks in the dungeon: {moved} moved, {through} ended outside a room", through == 0 && moved > 100);
+                    through = moved = 0; var gates = 0;
+                    for (var i = 0; i < 120; i++)
+                    {
+                        var way = Vector3.Back.Rotated(Vector3.Up, i * Mathf.Tau / 120); var town = new Vector3(Land.Town.X, 0, Land.Town.Y); var start = town - way * (Land.TownRadius + 3); Stand(_world.On(start.X, start.Z), 0); await Frame(); from = _player.Position;
+                        // On foot first: where walking gets in, there is a gate.
+                        var foot = from; for (var s = 0; s < 32; s++) foot = _player.WalkTest(foot, way * 0.25f);
+                        Stand(from, 0); if (!_player.Blink(way, 8, 1)) continue; moved++;
+                        float In(Vector3 p) => Land.TownRadius - (new Vector2(p.X, p.Z) - Land.Town).Length(); if (In(foot) > 3) gates++; if (In(_player.Position) > In(foot) + 0.6f) through++;
+                    }
+                    Check($"120 blinks at the town's wall: {moved} moved, {gates} through a gate, {through} further in than walking gets", through == 0 && gates < 30); break;
+                }
+                case "swap":
+                {
+                    var foe = await Beside(Kind.Bandit, 7, angry: false); var mine = _player.Position; var its = foe.Position; await Run(Beat, () => press); Check($"trades places with a bandit 7 m away: {_player.Position.DistanceTo(its):0.0} m and {foe.Position.DistanceTo(mine):0.0} m from each other's spot", _player.Position.DistanceTo(its) < 0.5f && foe.Position.DistanceTo(mine) < 0.5f);
+                    GiftUse At(Vector3 me, Creature with, Vector3 there) { _fight.Advance(60); Stand(me, 0); with.MoveTo(there); with.Visible = true; var to = there - me; _camera.Yaw = Mathf.Atan2(to.X, to.Z); var was = with.Position; var use = _gifts.Press(default); if (with.Position != was && use == GiftUse.None) bad++; return use; }
+                    var boar = _creatures.First(c => c.Kind == Kind.Boar && c.Room < 0); Check("won't bring a boar into the shrine's circle", At(_world.On(0, 6), boar, _world.On(0, 14)) == GiftUse.None);
+                    var mage = _creatures.First(c => c.Kind == Kind.Battlemage); Check("won't move the Battlemage about the town", At(mage.Position + new Vector3(0, 0, -5), mage, mage.Position) == GiftUse.None);
+                    Below(_dungeon.Middle(3), 0); await Frame(); var mimic = _dungeon.Mimic; Check("doesn't give a hidden mimic away", At(mimic.Position + new Vector3(-4, 0, 0), mimic, mimic.Position) == GiftUse.NoTarget && mimic.Hidden);
+                    var inside = _dungeon.All.First(c => c.Kind == Kind.Bandit); Check("doesn't reach through a wall", At(_dungeon.Middle(1) + new Vector3(8.6f, 0, -5), inside, _dungeon.Middle(3) + new Vector3(-5.6f, 0, -5)) == GiftUse.NoTarget);
+                    var u = At(_dungeon.Middle(1) + new Vector3(-3, 0, 0), inside, _dungeon.Middle(1) + new Vector3(3, 0, 0)); Check("works within a room of the dungeon", u == GiftUse.Swap && Dungeon.Under(inside.Position)); break;
+                }
+                case "lucky_break": await Beside(Kind.Boar, 3); Check("glances off now and then", await Run(240, until: () => stirred == def.Id, heal: true)); GD.Print($"     after {_blows.GetValueOrDefault(BlowOutcome.Hit)} hits"); break;
+                case "rewind":
+                {
+                    await Open(60, 40, 0); await Run(2); var hp = _fight.Life.Hp; var spot = _player.Position; await Run(4, () => new Intent { Move = Vector3.Back }); _fight.Life.Hp *= 0.5; await Run(Beat, () => press); Check($"back to {_player.Position.DistanceTo(spot):0.0} m from where it was, HP {_fight.Life.Hp / hp:P0}", _player.Position.DistanceTo(spot) < 1 && _fight.Life.Hp > hp * 0.98);
+                    _fight.Advance(60); await Open(60, 40, 0); await Run(2); Below(_dungeon.Middle(0), 0); await Run(1); var use = _gifts.Press(default); Check("refuses to pass the dungeon's door", use == GiftUse.None && Dungeon.Under(_player.Position)); break;
+                }
+                case "beast_friend":
+                {
+                    var boar = await Beside(Kind.Boar, 2.5f, angry: false); await Run(8); var calm = _creatures.Where(c => c.Kind == Kind.Boar).All(c => !c.Angry); Stand(boar.Position - boar.Facing * 1.6f, boar.Yaw); await Run(4, () => { _player.Yaw = Mathf.Atan2(boar.Position.X - _player.Position.X, boar.Position.Z - _player.Position.Z); return new Intent { Attack = true }; }, () => boar.Angry);
+                    Check($"boars stay calm {calm}, until one is struck {boar.Angry}", calm && boar.Angry); await Open(60, 40, 0); await Beside(Kind.Raider, 5, angry: false); Check("raiders still come", await Run(4, until: () => _creatures.Any(c => c.Kind == Kind.Raider && c.Angry))); break;
+                }
+                default: Check("has no trial", false); break;
+            }
+        }
+        GD.Print(bad == 0 ? "Every birthright works." : $"{bad} went wrong."); GetTree().Quit(bad == 0 ? 0 : 1);
+    }
+
+    private async void TakeBirthShots()
+    {
+        Directory.CreateDirectory(_birthShots!);
+        async System.Threading.Tasks.Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        async System.Threading.Tasks.Task Save(string name) { RenderingServer.RenderLoopEnabled = true; await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_birthShots!, name + ".png")); GD.Print($"Saved {name}"); RenderingServer.RenderLoopEnabled = false; }
+        async System.Threading.Tasks.Task Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null) { for (var t = 0f; t < seconds && until?.Invoke() != true; t += 1 / 30f) { Tick(1 / 30f, want?.Invoke() ?? new Intent()); await Frames(1); } }
+        RenderingServer.RenderLoopEnabled = false; await Frames(5);
+        var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
+        if (only is null)
+        {
+            await Run(2); await Save("1-question"); _first!.Choices[0].EmitSignal(BaseButton.SignalName.Pressed); await Run(1); _first.Choices[1].EmitSignal(BaseButton.SignalName.Pressed); await Run(1); await Save("2-last-question");
+            _first.Choices[2].EmitSignal(BaseButton.SignalName.Pressed); await Run(1); await Save("3-race"); _first.Choices[0].EmitSignal(BaseButton.SignalName.Pressed); await Run(1); await Save("4-birthrights");
+            _first.Choices[1].EmitSignal(BaseButton.SignalName.Pressed); await Run(0.5f); await Save("5-picked"); _first.Begin!.EmitSignal(BaseButton.SignalName.Pressed); await Run(1.2f); await Run(1.5f); await Save("6-first-life");
+        }
+        else { _first!.QueueFree(); _first = null; GetViewport().Disable3D = false; }
+
+        async System.Threading.Tasks.Task Scene(string id, string name, Func<System.Threading.Tasks.Task> act) { if (only is not null && !only.Contains(id)) return; BeginLife(Holding(id)); await Run(0.2f); await act(); await Save(name); }
+        Creature First(Kind k) => _creatures.First(c => c.Kind == k && c.Room < 0); void Before(Creature c, float gap) { Stand(c.Position + new Vector3(-gap * 0.5f, 0, -gap), 0.46f); }
+        await Scene("wayfinder", "7-wayfinder", async () => { Stand(_world.On(34, 60), 2.6f); Titles.Earn(_fight.Life, "monster_hunter"); _hud.Titled("monster_hunter"); await Run(10.5f); });
+        await Scene("keen_nose", "8-keen-nose", async () => { Stand(_world.On(0, 14), 0); await Run(25); var b = First(Kind.Boar); Stand(b.Position + new Vector3(-6, 0, -9), 0.6f); await Run(0.5f); });
+        await Scene("grudgebearer", "9-marked", async () => { Before(First(Kind.Boar), 3); First(Kind.Boar).Provoke(); await Run(15, until: () => _blows.GetValueOrDefault(BlowOutcome.Hit) > 0); _gifts.Press(default); await Run(0.6f); });
+        await Scene("duelists_call", "10-duel", async () => { Before(First(Kind.Bandit), 6); await Run(0.2f); _gifts.Press(default); await Run(0.4f); });
+        await Scene("anchor_point", "11-anchor", async () => { Stand(_world.On(40, 60), 0); await Run(0.5f); _gifts.Press(default); await Run(0.5f, () => new Intent { Move = Vector3.Right + Vector3.Back }); });
+        // Between two lives: what is left behind, the echo, and three new birthrights.
+        await Scene("momentum", "12-second-life", async () =>
+        {
+            Titles.Earn(_fight.Life, "monster_hunter"); Before(First(Kind.Boar), 3); First(Kind.Boar).Provoke(); _fight.Life.Hp = 1; await Run(20, until: () => _fallen is not null); _fight.LetGo(); EnterDrift();   // without the hour of waiting, which is slow to draw
+            await Run(14); await Save("12a-drift"); _drift!.BeReborn(); await Run(6); await Save("12b-dealt"); _drift.PickBirthright(); await Run(0.4f); await Save("12c-picked"); _drift.Wake(); await Run(2.5f);
+        });
+        GetTree().Quit();
+    }
+}

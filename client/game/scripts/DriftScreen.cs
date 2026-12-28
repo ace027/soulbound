@@ -29,10 +29,12 @@ public partial class DriftScreen : CanvasLayer
     private readonly List<(ColorRect Bar, Label Percent)> _odds = [];
     private float _age, _draw = -1, _waking = -1;
     private int _shown = -1;
+    private BirthrightCards? _birthrights;
 
     /// <summary>The next life, once it has been drawn.</summary>
     public LifeState? Reborn { get; private set; }
-    public bool CanWake => _draw >= DrawSeconds;
+    public bool CanWake => _draw >= DrawSeconds && (_soul.Deal is null || _birthrights?.Choice is not null);
+    internal BirthrightCards? Birthrights => _birthrights;
     public event Action<LifeState>? Woken;
     internal int Chosen => _soul.Offers.Count(o => o.Chosen);
     internal Button FirstCard => _cards[0];
@@ -100,7 +102,15 @@ public partial class DriftScreen : CanvasLayer
         _board.ProcessMode = ProcessModeEnum.Disabled; _born.Visible = true; FillBirth(Reborn);
     }
 
-    public void Wake() { if (CanWake && _waking < 0) _waking = 0; }
+    public void Wake()
+    {
+        if (!CanWake || _waking >= 0) return;
+        if (_birthrights?.Choice is { } choice) _soul.Hold(choice);
+        _waking = 0;
+    }
+
+    /// <summary>For the test bot: take one of the birthrights, a different one each time.</summary>
+    public void PickBirthright() { if (_draw >= DrawSeconds && _birthrights is { Choice: null }) _birthrights.Pick(_soul.Deal!.Options[_soul.Soul.Lives % _soul.Deal.Options.Count].Birthright.Id); }
 
     // ---- drawing the body ------------------------------------------------------------
 
@@ -120,7 +130,7 @@ public partial class DriftScreen : CanvasLayer
         _drawing.Text = Say(landed ? "you_are" : "drawing");
         _bornText.Modulate = new Color(1, 1, 1, Mathf.Clamp((_draw - DrawSeconds - 0.3f) * 1.8f, 0, 1)); _bornText.ProcessMode = landed ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
         if (landed) TellTheHour();
-        if (landed && before < DrawSeconds) _wake.GrabFocus();
+        if (landed && before < DrawSeconds) (_birthrights?.Cards[0] ?? _wake).GrabFocus();
     }
 
     // ---- building --------------------------------------------------------------------
@@ -137,6 +147,9 @@ public partial class DriftScreen : CanvasLayer
             Ui.Panel(Ui.Header(Say("keeps"), Hud.Dim), Row(Say("depth"), $"{record.Depth}"), Row(Say("codex"), $"+{_soul.NewInCodex}"), Row(Say("lives"), $"{record.Lives}"), Row(Say("essence_earned"), $"+{_soul.Earned:0}")),
             Ui.Panel(Ui.Header(Say("left"), Hud.Dim), Ui.Para(Say("left_level", life.LifeLevel), new Color("c3cadb"), 13), Ui.Para(Say("left_skills", skills), new Color("c3cadb"), 13), Ui.Para(Say("left_gear"), new Color("c3cadb"), 13)));
         if (_soul.FirstDeath) left.AddChild(Ui.Panel(Ui.Para(Say("lesson"), new Color("cfe0ff"), 13)));
+        var gone = left.GetChild(1).GetChild(0);
+        if (life.Titles.Count > 0) { var titles = Ui.Para(Say("left_titles", string.Join(", ", life.Titles.Select(t => _content.Name("title", t)))), new Color("c3cadb"), 13); gone.AddChild(titles); gone.MoveChild(titles, 3); }
+        if (life.Birthright is { } born) { var held = Ui.Para(Say("left_birthright", _content.Name("birthright", born.Id)), new Color("c3cadb"), 13); gone.AddChild(held); gone.MoveChild(held, 3); }
         left.CustomMinimumSize = new Vector2(250, 0); _sides = left;
 
         // Middle: the eulogy and the mark the death left.
@@ -210,7 +223,11 @@ public partial class DriftScreen : CanvasLayer
         Line(carried.Count == 0 ? Say("carried_none") : Say("carried", string.Join(", ", carried)), Hud.Gold);
         _when = Line("", Hud.Dim); TellTheHour();
         if (!ResourceLoader.Exists($"res://models/{next.Race.Id}.glb")) Line(Say("stand_in", race), new Color("b9a4ff"), 13);
-        _bornText.AddChild(Gap(6)); _wake = Ui.Button(Say("wake"), true, Wake); _wake.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(_wake);
+        if (_soul.Deal is { } deal) _bornText.AddChild(_birthrights = new BirthrightCards(_content, deal, firstLife: false));
+        else if (next.Birthright is { } kept) Line(Ui.Word(_content, "birth.echo", _content.Name("birthright", kept.Id)), Hud.Gold);
+        _wake = Ui.Button(Say("wake"), true, Wake); _wake.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(_wake);
+        if (_birthrights is null) return;
+        _wake.Disabled = true; _wake.Modulate = new Color(1, 1, 1, 0.4f); _birthrights.Picked += () => { _wake.Disabled = false; _wake.Modulate = Colors.White; _wake.GrabFocus(); };
     }
 
     /// <summary>The world went on while the soul was away, so this says when it will really wake.</summary>
@@ -231,10 +248,10 @@ public partial class DriftScreen : CanvasLayer
 
         public void Show(DriftScreen of, Offer o)
         {
-            var key = o.Imprint.Kind switch { ImprintKind.SkillEcho => "echo", ImprintKind.AffinityMemory => "memory", ImprintKind.RaceInfluence => "influence", _ => "depth_offer" };
-            var name = o.Imprint.Kind switch { ImprintKind.SkillEcho => of._content.Name("skill", o.Imprint.Id), ImprintKind.AffinityMemory => of.Tag(o.Imprint.Id), ImprintKind.RaceInfluence => of._content.Name("category", o.Imprint.Id), _ => "" };
+            var key = o.Imprint.Kind switch { ImprintKind.SkillEcho => "echo", ImprintKind.AffinityMemory => "memory", ImprintKind.RaceInfluence => "influence", ImprintKind.BirthrightEcho => "birthright_echo", ImprintKind.TitleInheritance => "title_keep", _ => "depth_offer" };
+            var name = o.Imprint.Kind switch { ImprintKind.SkillEcho => of._content.Name("skill", o.Imprint.Id), ImprintKind.AffinityMemory => of.Tag(o.Imprint.Id), ImprintKind.RaceInfluence => of._content.Name("category", o.Imprint.Id), ImprintKind.BirthrightEcho => of._content.Name("birthright", o.Imprint.Id), ImprintKind.TitleInheritance => of._content.Name("title", o.Imprint.Id), _ => "" };
             _what.Text = of.Say(key, name);
-            _detail.Text = o.Refusal switch { Refusal.TooCostly => of.Say("too_costly"), Refusal.TierTaken => of.Say("tier_taken"), Refusal.OneInfluence => of.Say("one_influence"), Refusal.DepthFull => of.Say("depth_full"), _ => of.Say($"{key}.detail", name) };
+            _detail.Text = o.Refusal switch { Refusal.TooCostly => of.Say("too_costly"), Refusal.TierTaken => of.Say("tier_taken"), Refusal.OneInfluence => of.Say("one_influence"), Refusal.DepthFull => of.Say("depth_full"), Refusal.NotTwice => of.Say("not_twice"), Refusal.OneTitle => of.Say("one_title"), _ => of.Say($"{key}.detail", name) };
             _cost.Text = o.Free ? of.Say("free") : $"{o.Cost:0}";
             var shut = o.Refusal != Refusal.None; _what.Modulate = _cost.Modulate = o.Chosen ? new Color("f2d9a6") : shut ? new Color("8791ab") : Hud.Ink;
             var fill = o.Chosen ? new Color("2a2414") : new Color("0b0f1a"); var edge = o.Chosen ? Hud.Gold : new Color("26304c");

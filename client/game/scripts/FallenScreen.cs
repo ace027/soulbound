@@ -77,7 +77,7 @@ public partial class FallenScreen : CanvasLayer
 
         var left = _fight.RevivalSecondsLeft; var thin = left < 600;
         _time.Text = Clock(left); _time.Modulate = thin ? new Color("ffb0a0") : Colors.White;
-        _dial.Set((float)(left / (_content.Config.Spec.Time.RevivalWindowRealMinutes * 60)), thin ? new Color("c96a6a") : Hud.Gold);
+        _dial.Set((float)(left / _fight.RevivalWindowSeconds), thin ? new Color("c96a6a") : Hud.Gold);
         _chronicle.Text = Ui.Word(_content, _answer is >= 0 and < 2 ? "fallen.calling" : _answer is >= 2 and < 8 ? "fallen.no_answer" : thin ? "fallen.thin" : "fallen.chronicle");
         _watching.Text = Ui.Word(_content, "fallen.watching", Clock(left));
         if (_sure > 0 && (_sure -= dt) <= 0) _let.Text = Ui.Word(_content, "fallen.let_go");

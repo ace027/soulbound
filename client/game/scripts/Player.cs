@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using Soulbound.Rules;
 
@@ -7,7 +8,7 @@ namespace Soulbound.Game;
 public struct Intent
 {
     public Vector3 Move;
-    public bool Sprint, Jump, Attack, Guard, Dodge, Use;
+    public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift;
 }
 
 /// <summary>The Human under the player's control. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
@@ -23,6 +24,7 @@ public partial class Player : Actor
     private float _floor, _air, _busy, _swingAge, _wantSwing, _still, _blink = 2, _shove, _drawn;
     private Vector3 _dodgeWay, _shoveWay;
     private float _dodge;
+    private int _jumps;
     private float DodgeSeconds => (float)_fight.Life.Content.Config.Assumed.LiveCombat.DodgeSeconds;
     private bool _grounded = true, _swingDone = true, _guardShown;
     private Swing? _swing;
@@ -33,7 +35,7 @@ public partial class Player : Actor
     /// <summary>How far above the floor the feet are.</summary>
     public float Lift => Position.Y - _floor;
     public float Speed => new Vector2(_velocity.X, _velocity.Z).Length();
-    public event System.Action<Creature, double, int>? Struck;
+    public event Action<Creature, double, int>? Struck;
 
     public void Setup(World world, LiveCombat fight, Effects effects)
     {
@@ -64,14 +66,18 @@ public partial class Player : Actor
             if (want.Dodge && _grounded && _fight.StartDodge()) StartDodge(move);
             else if (_wantSwing > 0 && _grounded && _dodge <= 0 && _fight.StartSwing() is { } swing) StartSwing(swing, move);
             if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
-            if (want.Jump && _grounded && _swing is null && _dodge <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; Show("jump", 0.06f, 1.4f); }
+            if (want.Jump && _grounded && _swing is null && _dodge <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; _jumps = 1; Show("jump", 0.06f, 1.4f); }
+            else if (want.Jump && !_grounded && _swing is null && _dodge <= 0 && Math.Max(_jumps, 1) < _fight.Jumps)   // stepping off a ledge uses up the first one
+            {
+                _jumps = Math.Max(_jumps, 1) + 1; _air = JumpSpeed; Show("jump", 0.04f, 1.4f); _fight.PracticeGift(); _effects.Ring(Position + Vector3.Up * 0.1f, 0.9f, new Color("9fe6ff"), 0.3f);
+            }
         }
 
         var speed = Vector3.Zero;
         if (_dodge > 0) speed = _dodgeWay * Mathf.Lerp(3.5f, 12.5f, Mathf.Clamp(_dodge / DodgeSeconds, 0, 1));
         else if (_swing is not null) speed = StepSwing(dt);
         else if (_fight.Guarding) { speed = move * 1.7f; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
-        else if (move.LengthSquared() > 0.01f) { speed = move * (want.Sprint ? Sprint : Run); TurnToward(YawTo(move), 13, dt); }
+        else if (move.LengthSquared() > 0.01f) { speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : Run); if (want.Sprint) _fight.Sprinted(dt); TurnToward(YawTo(move), 13, dt); }
 
         var ease = _dodge > 0 || _swing is not null ? 40 : _grounded ? 14 : 3.5f;
         _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
@@ -85,7 +91,7 @@ public partial class Player : Actor
         else
         {
             _air -= Gravity * dt; at.Y = Position.Y + _air * dt;
-            if (at.Y <= floor && _air < 0) { at.Y = _floor = floor; _grounded = true; _effects.Dust(at, 6); if (_air < -5 && Speed < 1.5f && !Down) { Show("land", 0.04f); _busy = 0.24f; } _air = 0; }
+            if (at.Y <= floor && _air < 0) { at.Y = _floor = floor; _grounded = true; _jumps = 0; _effects.Dust(at, 6); if (_air < -5 && Speed < 1.5f && !Down) { Show("land", 0.04f); _busy = 0.24f; } _air = 0; }
         }
         Position = at;
         Pose(move);
@@ -115,7 +121,7 @@ public partial class Player : Actor
         var foe = Nearest(5.5f);
         if (foe is not null && (move.LengthSquared() < 0.01f || move.Normalized().Dot((foe.Position - Position).Normalized()) > 0.1f)) Yaw = YawTo(foe.Position - Position);
         else if (move.LengthSquared() > 0.01f) Yaw = YawTo(move);
-        Show($"swing{swing.Step + 1}", 0.05f);
+        Show($"swing{swing.Step + 1}", 0.05f, (float)(_fight.Life.Content.Config.Assumed.LiveCombat.SwingSeconds[swing.Step] / swing.Seconds));
     }
 
     private Vector3 StepSwing(float dt)
@@ -171,6 +177,35 @@ public partial class Player : Actor
                 break;
         }
     }
+
+    /// <summary>Fall without a blow: the time was up.</summary>
+    public void Collapse() { if (Down) return; Down = true; _swing = null; _dodge = 0; Show("down", 0.08f); }
+
+    /// <summary>A birthright puts the player somewhere else, in the middle of whatever they were doing.</summary>
+    public void Carry(Vector3 at)
+    {
+        _velocity = Vector3.Zero; _swing = null; _swingDone = true; _dodge = 0; _shove = 0; _busy = 0;
+        _floor = World.Floor(at); _grounded = at.Y - _floor < 0.45f; _air = 0; if (_grounded) at.Y = _floor;
+        Position = at;
+    }
+
+    /// <summary>Cross up to this many meters at once, through creatures but never through anything solid. False if there is no room to go at least a little way.</summary>
+    public bool Blink(Vector3 way, float meters, float least)
+    {
+        const float step = 0.25f; var at = Position; var grounded = _grounded;
+        for (var gone = 0f; gone < meters; gone += step)
+        {
+            var next = _feet.Walk(at, World.Within(at + way * step) - at, grounded); if ((next - at).Dot(way) < step * 0.4f) break;
+            if (grounded && _feet.Floor < at.Y - 0.45f) grounded = false; else if (grounded) next.Y = _feet.Floor;
+            at = next;
+        }
+        if (((at - Position) with { Y = 0 }).Length() < least) return false;
+        Yaw = YawTo(way); Carry(at);
+        return true;
+    }
+
+    /// <summary>One step on foot from a place, for the tests.</summary>
+    internal Vector3 WalkTest(Vector3 from, Vector3 by) { var at = _feet.Walk(from, by, true); return at with { Y = _feet.Floor }; }
 
     public void Rise() { Down = false; Show("rise", 0); _busy = 1.6f; _drawn = 0; }
 

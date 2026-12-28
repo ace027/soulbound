@@ -55,6 +55,7 @@ internal static class Ui
         foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" }) b.AddThemeColorOverride(state, ink);
         var fill = gold ? Hud.Gold : new Color("0e1322"); var edge = gold ? Hud.Gold : new Color("3a4566");
         b.AddThemeStyleboxOverride("normal", Box(fill, edge, 10, 28, 11)); b.AddThemeStyleboxOverride("hover", Box(fill.Lightened(gold ? 0.25f : 0.1f), Hud.Gold, 10, 28, 11)); b.AddThemeStyleboxOverride("pressed", Box(fill.Darkened(0.12f), edge, 10, 28, 11));
+        b.AddThemeStyleboxOverride("disabled", Box(new Color("0e1322"), new Color("3a4566"), 10, 28, 11)); b.AddThemeColorOverride("font_disabled_color", Hud.Ink);
         b.AddThemeStyleboxOverride("focus", Ring(10)); b.Pressed += pressed;
         return b;
     }

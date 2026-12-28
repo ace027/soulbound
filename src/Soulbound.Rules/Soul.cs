@@ -14,6 +14,20 @@ public sealed class SoulRecord
     /// <summary>Karma belongs to the soul and is built from the moral tags of every life (Factions tab).</summary>
     public double Mercy { get; set; }
     public double Cruelty { get; set; }
+
+    /// <summary>What the soul told the Chronicle before its first life: the answer to each question.</summary>
+    public Dictionary<string, string> FirstWords { get; } = new();
+    public string? LastBirthright { get; set; }
+    /// <summary>Birthrights held in any life, and those dealt but passed over. The Codex keeps both; only the held ones count as known.</summary>
+    public HashSet<string> BirthrightsHeld { get; } = new();
+    public HashSet<string> BirthrightsGlimpsed { get; } = new();
+    /// <summary>The birthright and the title the next life is born with, bought as imprints.</summary>
+    public string? PendingBirthright { get; set; }
+    public string? PendingTitle { get; set; }
+    /// <summary>How many lives have earned each title. Three with the same one is a soul quest (Bloodline), which isn't built.</summary>
+    public Dictionary<string, int> LivesWithTitle { get; } = new();
+    /// <summary>How often each kind of damage has ended a life.</summary>
+    public Dictionary<string, int> DeathsByType { get; } = new();
 }
 
 public sealed record Distillation(double Earned, double LifetimeAffinity, double DeedBonus, List<string> Purchases, string? DeathImprint);
@@ -72,6 +86,9 @@ public static class SoulEngine
         foreach (var id in life.Skills.Keys) soul.Codex.Add(id);
         soul.Mercy += life.Lifetime.GetValueOrDefault("mercy"); soul.Cruelty += life.Lifetime.GetValueOrDefault("cruelty");
         soul.PendingEchoes.Clear(); soul.AffinityMemory.Clear(); soul.RaceInfluenceCategory = null;
+        soul.LastBirthright = life.Birthright?.Id; soul.PendingBirthright = null; soul.PendingTitle = null;
+        foreach (var title in life.TitlesEarned) soul.LivesWithTitle[title] = soul.LivesWithTitle.GetValueOrDefault(title) + 1;
+        if (killedBy is not null && c.Creatures.TryGetValue(killedBy, out var killer)) { var type = Birthrights.DamageType(killer); soul.DeathsByType[type] = soul.DeathsByType.GetValueOrDefault(type) + 1; }
         return (earned, affinity, SeedDeathImprint(c, soul, killedBy));
     }
 

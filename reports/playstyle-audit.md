@@ -2,7 +2,7 @@
 
 Numbers tab: every race tree must let each main playstyle reach at least one Stage 2 branch. This audit reads the data and changes nothing. The playstyle-to-action mapping is assumed (see `tools/playstyle_audit.py`); a tag counts as reachable when some action of that playstyle earns it, so "yes" means possible, not likely.
 
-Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire, light, lightning, magic, movement, water; **crafting**: acid, crafting, growth, poison, trade; **social**: performance, social, sound, trade; **exploration**: exploration, scholarship, sense; **peaceful**: acid, growth, healing, meditation, mercy, performance, poison, social, sound, taming.
+Playstyle tags used: **combat**: combat, defense, melee, ranged; **magic**: combat, defense, fire, light, lightning, magic, movement, water; **crafting**: acid, crafting, growth, poison, trade; **social**: performance, social, sound, trade; **exploration**: exploration, scholarship, sense; **peaceful**: acid, growth, healing, meditation, mercy, performance, poison, social, sound, taming.
 
 ## human
 
@@ -29,10 +29,10 @@ Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire,
 | Stage 2 branch | Condition | combat | magic | crafting | social | exploration | peaceful |
 |---|---|---|---|---|---|---|---|
 | runesmith | top-3: crafting or magic | – | yes | yes | – | – | – |
-| shieldbearer | top-3: defense or honesty or mercy | – | – | – | – | – | yes |
+| shieldbearer | top-3: defense or honesty or mercy | yes | yes | – | – | – | yes |
 | deep_delver | locked (needs systems Phase 1 lacks) | not testable yet | not testable yet | not testable yet | not testable yet | not testable yet | not testable yet |
 
-**Cannot reach any Stage 2 branch:** combat, social, exploration.
+**Cannot reach any Stage 2 branch:** social, exploration.
 
 ## beastfolk
 
@@ -79,7 +79,7 @@ Playstyle tags used: **combat**: combat, melee, ranged; **magic**: combat, fire,
 |---|---|
 | human | none |
 | elf | none |
-| dwarf | combat, social, exploration |
+| dwarf | social, exploration |
 | beastfolk | none |
 | slime | none |
 | goblin | none |

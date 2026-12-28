@@ -7,10 +7,15 @@ public sealed class EncounterSummary
     public int LevelsGained { get; set; }
     public List<string> NewSkills { get; } = [];
     public List<string> EvolvedSkills { get; } = [];
+    /// <summary>Titles earned, in played fights only.</summary>
+    public List<string> NewTitles { get; } = [];
 }
 
 public static class Encounters
 {
+    private static readonly string[] Tiers = ["lesser", "common", "elite", "champion", "calamity"];
+    private static int TierOf(Foe foe) => Array.IndexOf(Tiers, foe.Def.Tier) + 1;
+
     /// <summary>Everything that follows a fight: counters, affinity events, XP, mastery, unlocks. Death and revival are the caller's business.</summary>
     public static EncounterSummary Apply(ContentSet c, LifeState l, FightResult res, List<Foe> pack, FightOptions o, double startHpFraction, Random rng)
     {
@@ -48,6 +53,13 @@ public static class Encounters
             LifeEngine.Practice(l, skillId, uses * fx.MasteryPointsPerUse * rank * Formulas.Novelty(seen));
         }
 
+        // --- blocks earn defense affinity (Numbers tab); a blow taken without blocking earns none
+        foreach (var foe in res.Blocked)
+        {
+            var risk = Formulas.Risk(spec.Affinity.Risk, startHpFraction, pack.Count - 1, Math.Max(0, foe.Level - l.LifeLevel));
+            sum.Xp += LifeEngine.AddEvent(l, ["defense"], spec.Affinity.Base["block"], risk, Formulas.Context("block", foe.Def.Id, o.Region.Id), spec.Affinity.Outcome.Success, TierOf(foe)).Xp;
+        }
+
         // --- kills
         // Numbers tab, 'Defeat': any win in a party of 3 or fewer where the player dealt at least 20% of the damage.
         var dc = spec.DefeatCondition;
@@ -57,7 +69,7 @@ public static class Encounters
         {
             sum.Kills++;
             l.Bump(Counters.Kills); l.Bump(Counters.FormKills); l.AddDistinct("species", foe.Def.Id);
-            var tierIdx = Array.IndexOf(["lesser", "common", "elite", "champion", "calamity"], foe.Def.Tier);
+            var tierIdx = TierOf(foe) - 1;
             if (tierIdx >= 2 && defeat) l.Bump(Counters.EliteKills);
             if (tierIdx >= 3 && defeat) { l.Bump(Counters.ChampionKills); l.DeedBonus += asm.Essence.DeedBonuses.GetValueOrDefault("championKill"); }
             if (tierIdx >= 2 && pack.Count == 1 && o.PartySize == 1) l.Bump(Counters.DuelsWon);
@@ -87,7 +99,7 @@ public static class Encounters
         }
         if (res.Fled && pack.Count > 0)   // a failed delve still teaches a little
         {
-            var fled = LifeEngine.AddEvent(l, new[] { "combat", pack[0].Def.Tags.FirstOrDefault() ?? "combat" }, spec.Affinity.Base["kill"], rank, Formulas.Context("flee", species, o.Region.Id), spec.Affinity.Outcome.Failure, Array.IndexOf(["lesser", "common", "elite", "champion", "calamity"], pack[0].Def.Tier) + 1);
+            var fled = LifeEngine.AddEvent(l, new[] { "combat", pack[0].Def.Tags.FirstOrDefault() ?? "combat" }, spec.Affinity.Base["kill"], rank, Formulas.Context("flee", species, o.Region.Id), spec.Affinity.Outcome.Failure, TierOf(pack[0]));
             sum.Xp += fled.Xp;
         }
 

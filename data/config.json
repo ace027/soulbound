@@ -68,6 +68,7 @@
     "affinity": {
       "base": {
         "hit": 1,
+        "block": 1,
         "craft": 3,
         "kill": 5,
         "spare": 5,
@@ -256,6 +257,19 @@
       "depthMax": 10,
       "attunementCapPerAspect": 30,
       "factionLegacyCap": 50
+    },
+    "birthrights": {
+      "options": 3,
+      "rarityOdds": {
+        "common": 0.7,
+        "rare": 0.25,
+        "fabled": 0.05
+      },
+      "unknownMultiplier": 1.5,
+      "answerMultiplier": 2,
+      "racesThatRollTwice": [
+        "human"
+      ]
     },
     "rarityDrawWeights": {
       "common": 50,
@@ -969,6 +983,22 @@
       ],
       "affinityMemoryChoices": 6
     },
+    "birthrights": {
+      "_comment": "What the Birthrights tab leaves open: test values for the vertical slice, to be judged by playing. The simulator reads none of this.",
+      "drawnByMultiplier": 2,
+      "topAffinities": 3,
+      "echoCost": 300,
+      "readTheBladeGuardSeconds": 0.1,
+      "momentumPerStack": 0.04,
+      "cooldownSeconds": {
+        "grudgebearer": 1,
+        "blink": 12,
+        "swap": 20,
+        "anchor_point": 30,
+        "rewind": 45,
+        "duelists_call": 60
+      }
+    },
     "liveCreatures": {
       "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, and the crystals, are first guesses.",
       "spiritDriftPercent": 30,
@@ -1018,7 +1048,9 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+        "Birthrights and titles in the vertical slice (no existing value changed): added spec.birthrights, straight from the Birthrights tab, and assumed.birthrights for what the tab leaves open. ASSUMED: each thing that draws a birthright doubles its weight (the same step as an answer to the three questions), an affinity draws when it is in the top three current ones, karma uses the race draw's formula, a rarity with nothing left to deal becomes the next one down, then up; echoCost 300 (the tab says High; it copies the first Soul depth); cooldowns of 1 to 60 seconds; Read the Blade widens the timed guard by 0.1 s; Momentum is 4% attack speed a stack. ASSUMED in birthrights.json, how much counts as drawing one: a fight of 60 s, 5 minutes of sprinting, 3 fights left, 3 near-death fights, 3 regions, one duel, 2 deaths to one damage type, a life of 12 h or more, a life under one in-game day (40 minutes). ASSUMED for titles: a title's bonus is its budget's ceiling, 5%, and Giant Slayer's larger foes are those of a higher level. None is tuned. The simulator reads none of them, so its reports are unchanged.",
       "Run 20 (Elf, Dwarf, Beastfolk and Goblin, no existing value changed): the four races follow the first three where the spec gives no number: affinityBonus 0.25 (the Races tab gives only the tags) and baseArmor 20 (the body kind). Not tuned.",
+      "Run 21 (blocking earns defense affinity, a SPEC value and not tuned): spec.affinity.base.block = 1, from the Numbers tab. Only an active block earns it, never a hit taken without blocking. Player duels do not record blocks yet, so they earn none.",
       "Vertical slice step 6 (no existing value changed): added assumed.liveCombat.driftTouchedWillMultiplier 0.8, because the spec says a revived character has slower Will but gives no number; it copies the 0.8 already used for their HP. Added assumed.slice: the races a rebirth can draw, and affinityMemoryChoices 6. All are test values, not tuned. The simulator reads none of them, so its reports are unchanged.",
       "Vertical slice step 3 (no existing value changed): added assumed.liveWorld, the length of a day and how often the weather turns in the client. The simulator reads none of it.",
       "Vertical slice step 1 (no existing value changed): added assumed.liveCombat, the timing of fights played by hand (swing lengths, guard, dodge and stagger windows). The simulator does not read it, so its reports are unchanged. First guesses, not tuned.",

@@ -114,6 +114,13 @@ public sealed partial class Dungeon : Node3D
         return best;
     }
 
+    /// <summary>Whether a point is inside a room or a hall, for the tests.</summary>
+    public bool Holds(Vector3 p)
+    {
+        var at = new Vector2(p.X - GlobalPosition.X, p.Z - GlobalPosition.Z);
+        return Array.Exists(Rooms, r => r.Grow(0.1f).HasPoint(at)) || Array.Exists(Halls, h => { var way = h.Far - h.Near; var t = Math.Clamp((at - h.Near).Dot(way) / way.LengthSquared(), 0, 1); return at.DistanceTo(h.Near + way * t) < 2.2f; });
+    }
+
     /// <summary>Where to walk next to get from one place to another through the halls.</summary>
     public Vector3 Way(Vector3 from, Vector3 to)
     {

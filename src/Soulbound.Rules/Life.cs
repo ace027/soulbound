@@ -59,6 +59,12 @@ public sealed class LifeState
     public bool Oathbreaker { get; set; }
     public bool AttackedAPlayer { get; set; }
     public int PlayerKills { get; set; }
+    /// <summary>The Unique skill this life was born holding. Null for lives that never chose one, such as the simulator's.</summary>
+    public BirthrightState? Birthright { get; set; }
+    /// <summary>Every title this life owns; the ones it earned itself, not carried from the last life; and the one the player picked to show. See <see cref="Rules.Titles"/>.</summary>
+    public List<string> Titles { get; } = [];
+    public List<string> TitlesEarned { get; } = [];
+    public string? ChosenTitle { get; set; }
 
     /// <summary>All XP this life has earned, whatever it was spent on (a diagnostic; levels spend it).</summary>
     public double XpEarned { get; set; }
@@ -90,6 +96,8 @@ public static class LifeEngine
             foreach (var skillId in soul.PendingEchoes)
                 if (c.Skills.ContainsKey(skillId) && !life.Skills.ContainsKey(skillId))
                     life.Skills[skillId] = new SkillState { Id = skillId, Echo = true, LastUsedMinute = clockMinutes };
+            if (soul.PendingBirthright is { } kept) life.Birthright = new BirthrightState { Id = kept, Echo = true };
+            if (soul.PendingTitle is { } title) { life.Titles.Add(title); life.ChosenTitle = title; }
         }
         var st = Derive(life);
         life.Hp = st.MaxHp; life.Motes = st.MaxMotes;
