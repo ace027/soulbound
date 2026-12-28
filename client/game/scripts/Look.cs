@@ -50,10 +50,10 @@ public static class Look
         if (layer > 0) { var eye = Of("figure_eye", ("picture", picture), ("lift", layer * 0.0006f)); eye.RenderPriority = layer; return eye; }
         var m = name switch
         {
-            "face" => Of("figure", ("shade_color", new Color("f4d3d6")), ("edge", -0.25f), ("softness", 0.05f), ("shadow_reach", 0f), ("soul", false)),
-            "skin" => Of("figure", ("soul", false), ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
-            _ when name.StartsWith("hair") => Of("figure", ("shade_color", hairShade), ("lift", name.EndsWith("streak") ? 0.01f : 0f)),
-            _ => Of("figure", ("shade_color", new Color("b3a9d2")), ("lift", 0.022f), ("shadow_reach", name == "coat" ? 0f : 0.35f), ("sheen", name is "boots" or "cuffs" ? 0.10f : 0f)),
+            "face" => Of("figure", ("shade_color", new Color("f4d3d6")), ("edge", -0.25f), ("softness", 0.05f), ("shadow_reach", 0f), ("rim", 0f), ("edge_light", 0f)),
+            "skin" => Of("figure", ("edge_light", 0.45f), ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
+            _ when name.StartsWith("hair") => Of("figure", ("shade_color", hairShade), ("rim", 0.30f), ("edge_light", 0.55f), ("lift", name.EndsWith("streak") ? 0.01f : 0f)),
+            _ => Of("figure", ("shade_color", new Color("b3a9d2")), ("rim", 0.8f), ("lift", 0.022f), ("shadow_reach", name == "coat" ? 0f : 0.35f), ("sheen", name is "boots" or "cuffs" ? 0.10f : 0f)),
         };
         m.SetShaderParameter("picture", picture);
         m.NextPass = Of("figure_outline", ("picture", picture), ("width", name == "face" ? 0.0010f : 0.0013f));
@@ -63,9 +63,6 @@ public static class Look
     /// <summary>One flat color, for figures that stand in for a model still to come.</summary>
     public static Material Plain(Color color) => For($"plain_{color.ToHtml(false)}", color);
 
-    /// <summary>A mass of leaves: its own color, the color of its top in the light, and the color deep inside.</summary>
-    public static Material Leaves(string own, string top, string deep, float sway = 0.05f) => Of("leaves", ("base_color", new Color(own)), ("light_color", new Color(top)), ("deep_color", new Color(deep)), ("sway", sway));
-
     private static Material Make(string name, Color color)
     {
         if (name.StartsWith("wisp_")) return Of("wisp", ("base_color", color), ("core", name is "wisp_core" or "wisp_eye" or "wisp_halo" ? 1f : 0f));
@@ -74,8 +71,8 @@ public static class Look
         // Flat face shapes, each a step closer to the camera than the one it lies on.
         var lift = name switch { "eye_white" => 0.002f, "face_fold" => 0.002f, "eye_iris" => 0.003f, "eye_pupil" => 0.004f, "eye_shine" => 0.005f, "face_line" => 0.006f, "face_brow" => 0.006f, _ => 0f };
         if (lift > 0) return Of("face", ("base_color", color), ("lift", lift));
-        if (name == "leaf_green") return Leaves("388280", "9bc89b", "1d4b65");
-        if (name == "leaf_gold") return Leaves("dd857d", "ffceaa", "84426c");   // the gold trees are rose-gold
+        if (name == "leaf_green") return Of("leaves", ("base_color", new Color("6fae45")), ("light_color", new Color("b9d95a")), ("deep_color", new Color("2f7355")));
+        if (name == "leaf_gold") return Of("leaves", ("base_color", new Color("f0a93a")), ("light_color", new Color("ffd968")), ("deep_color", new Color("b8603a")));
 
         if (Scenery.Make(name, color) is { } built) return built;
 
@@ -88,23 +85,23 @@ public static class Look
             "metal_steel" or "metal_silver" => Of("toon", ("shade_color", new Color("8e9fd0")), ("shine", 0.9f), ("shine_size", 0.14f)),
             "leather" => Of("toon", ("shade_color", new Color("a981a8")), ("shine", 0.18f), ("shine_size", 0.07f)),
             "stone_pale" => Of("toon", ("shade_color", new Color("a9a6d6")), ("rim", 0f)),
-            "boar_hide" or "boar_mane" or "boar_belly" => Of("toon", ("soul", true), ("shade_color", new Color("b99fc4")), ("softness", 0.05f)),
+            "boar_hide" or "boar_mane" or "boar_belly" => Of("toon", ("shade_color", new Color("b99fc4")), ("softness", 0.05f)),
             "soul_light" => Of("toon", ("shade_color", new Color("c8e8ff")), ("glow", 1.5f), ("rim", 1.0f)),
             "slime_core" => Of("toon", ("shade_color", Colors.White), ("glow", 3.0f), ("rim", 0f)),
             "slime_bubble" => Of("toon", ("shade_color", new Color("c8f0ff")), ("glow", 0.35f), ("rim", 0f)),
             "boar_eye" or "mimic_eye" => Of("toon", ("shade_color", Colors.White), ("glow", 0.9f)),
             "aether_light" or "aether_core" => Of("crystal"),
-            "mimic_tongue" or "mimic_gum" => Of("toon", ("soul", true), ("shade_color", new Color("b070a0")), ("shine", 0.5f), ("shine_size", 0.05f)),
+            "mimic_tongue" or "mimic_gum" => Of("toon", ("shade_color", new Color("b070a0")), ("shine", 0.5f), ("shine_size", 0.05f)),
             "boar_snout" => Of("toon", ("shade_color", new Color("c08aa0")), ("shine", 0.25f), ("shine_size", 0.05f)),
-            _ when name.StartsWith("plain_") => Of("toon", ("soul", true), ("shade_color", cool)),   // a creature without a body of its own yet
             _ => Of("toon", ("shade_color", cool)),
         };
         m.SetShaderParameter("base_color", color); m.SetShaderParameter("noise_map", Scenery.Paint);
         m.SetShaderParameter("matter", name.StartsWith("stone") ? 1 : name.StartsWith("metal") || name == "shrine_gold" ? 4 : 0);   // only shows in the town square
         if (name is not ("soul_light" or "boar_eye" or "mimic_eye" or "aether_light" or "aether_core" or "slime_core" or "slime_bubble"))
         {
+            var ink = color.Darkened(0.68f).Lerp(new Color("2a1626"), 0.35f);
             var big = name.StartsWith("stone") || name.StartsWith("bark") || name.StartsWith("shrine");
-            m.NextPass = Of("outline", ("width", big ? 0.0022f : 0.0013f));
+            m.NextPass = Of("outline", ("ink", ink), ("width", big ? 0.0022f : 0.0013f));
         }
         return m;
     }

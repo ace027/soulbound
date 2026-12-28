@@ -11,7 +11,7 @@ public static class Scenery
 
     public static Material? Make(string name, Color color)
     {
-        if (name == "leaf_poplar") return Look.Leaves("388280", "9bc89b", "1d4b65", 0.07f);
+        if (name == "leaf_poplar") return Look.Of("leaves", ("base_color", new Color("8fb93f")), ("light_color", new Color("d8dc62")), ("deep_color", new Color("3f8050")), ("sway", 0.07f));
         if (name.EndsWith("_far")) return Look.Of("toon", ("base_color", color), ("shade_color", new Color("b4a9dc")), ("rim", 0f));
         if (!name.StartsWith("t_")) return null;
         var kind = name[2..];
@@ -32,7 +32,7 @@ public static class Scenery
         // What it is made of, which only shows in the town square.
         var matter = kind switch { "stone" or "stone_pale" => 1, "plank" or "door" or "timber" => 2, "iron" or "trim_gold" => 4, "plaster" or "plaster_warm" => 5, "leaf" => 6, _ when kind.StartsWith("shutter") => 2, _ when kind.StartsWith("cloth") => 3, _ => 0 };
         var m = Look.Of("painted", ("base_color", color), ("pattern", pattern), ("matter", matter), ("shade_color", new Color(shade)), ("strength", strength), ("glow", glow), ("noise_map", Paint));
-        if (kind is not ("window" or "water" or "leaf" or "petal" or "petal_gold" or "fruit" or "lamp" or "hay")) m.NextPass = Look.Of("outline", ("width", 0.0016f));
+        if (kind is not ("window" or "water" or "leaf" or "petal" or "petal_gold" or "fruit" or "lamp" or "hay")) m.NextPass = Look.Of("outline", ("ink", color.Darkened(0.66f).Lerp(new Color("2a1626"), 0.35f)), ("width", 0.0016f));
         return m;
     }
 }

@@ -6,8 +6,8 @@ using Godot;
 namespace Soulbound.Game;
 
 /// <summary>
-/// The finer look of Dawnwick's square, and of nothing else: deeper shade, distinct materials, dark contact with the ground and a calm lawn, all inside the game's one look (shaders/style.gdshaderinc).
-/// Every setting is in the first block. Things look different by where they stand; people look the same everywhere.
+/// The finer look of Dawnwick's square, and of nothing else: tinted shade, rim light on characters, distinct materials, dark contact with the ground, air in the distance, a calm lawn and one color grade.
+/// Every setting is in the first block. Things look different by where they stand; the air and the grade come and go with the eye.
 /// </summary>
 public sealed partial class SquareLook : Node3D
 {
@@ -15,23 +15,43 @@ public sealed partial class SquareLook : Node3D
     // Tints multiply what is there, so they follow the hour and the weather. 1 changes nothing.
 
     /// <summary>Shade beside the light, and shade on faces turned right away from it.</summary>
-    private static readonly Vector3 ShadeNear = new(1.12f, 1.02f, 1.00f), ShadeFar = new(0.82f, 0.84f, 1.02f);
-    /// <summary>The warmth the sunny paving throws up under eaves and arches.</summary>
-    private static readonly Vector3 Bounce = new(1.30f, 1.06f, 0.88f);
-    /// <summary>Light along the outline of things such as the shrine: gold from the sun on one side, blue from the sky on the other.</summary>
-    private static readonly Vector3 RimSun = new(1.00f, 0.72f, 0.40f), RimSky = new(0.05f, 0.13f, 0.32f);
+    private static readonly Vector3 ShadeNear = new(1.24f, 0.98f, 1.04f), ShadeFar = new(0.86f, 0.80f, 1.10f);
+    /// <summary>The thin line where light turns into shade, and the warmth the sunny paving throws up under eaves and arches.</summary>
+    private static readonly Vector3 Edge = new(1.06f, 0.86f, 0.74f), Bounce = new(1.30f, 1.06f, 0.88f);
+    /// <summary>Light along a character's outline: from the sun on one side, from the sky on the other.</summary>
+    private static readonly Vector3 RimSun = new(1.00f, 0.64f, 0.30f), RimSky = new(0.05f, 0.13f, 0.32f);
     /// <summary>What a surface is multiplied by where something meets the ground.</summary>
-    private static readonly Vector3 Contact = new(0.18f, 0.17f, 0.30f);
+    private static readonly Vector3 Contact = new(0.24f, 0.15f, 0.22f);
     /// <summary>The green the lawn is pulled toward, and how far.</summary>
-    private static readonly Color Lawn = new("74a57d");
+    private static readonly Color Lawn = new("86a45c");
     private const float LawnCalm = 0.72f;
+    /// <summary>Air in the distance: metres that stay clear, how fast it thickens after that, and the most it ever covers.</summary>
+    private const float AirStart = 62, AirThickness = 0.0050f, AirMost = 0.68f;
+
+    /// <summary>The grade. Colors are as seen on screen, from 0 to 1.</summary>
+    private static Vector3 Grade(Vector3 c)
+    {
+        var light = c.X * 0.30f + c.Y * 0.59f + c.Z * 0.11f;
+        var strong = Math.Max(c.X, Math.Max(c.Y, c.Z)) - Math.Min(c.X, Math.Min(c.Y, c.Z));
+        c = new Vector3(light, light, light).Lerp(c, 1.02f - 0.20f * strong * strong);                                  // the loudest colors give way
+        c += new Vector3(0.020f, 0.004f, 0.034f) * MathF.Pow(1 - light, 3);                                             // violet in the darks
+        c *= new Vector3(1, 1, 1).Lerp(new Vector3(1.026f, 1.004f, 0.970f), Mathf.SmoothStep(0.35f, 0.95f, light));     // cream in the lights
+        Vector3 Curve(Vector3 v) => v * v * (new Vector3(3, 3, 3) - 2 * v);
+        var held = c.Clamp(Vector3.Zero, Vector3.One); return held.Lerp(Curve(held), 0.14f);                            // a little more depth
+    }
 
     // ---- where it is ----------------------------------------------------------------
 
     /// <summary>From the middle of the plaza on to the temple, and this far to each side. The shaders add the same fade.</summary>
     private const float Radius = 33, Fade = 9, North = 44, Texel = 0.125f;
+    /// <summary>The eye is inside up to here, and quite out of it this much farther on.</summary>
+    private const float EyeRadius = 27, EyeFade = 14;
 
     public static readonly bool Off = Array.IndexOf(OS.GetCmdlineUserArgs(), "--plain-square") >= 0;
+    private ShaderMaterial _air = null!;
+    private MeshInstance3D _sheet = null!;
+    private ImageTexture3D? _grade;
+    private float _shown = -1;
 
     private static float Gap(Vector2 p) { var q = p - Land.Town; q.Y -= Mathf.Clamp(q.Y, 0, North); return q.Length(); }
 
@@ -40,12 +60,47 @@ public sealed partial class SquareLook : Node3D
     {
         if (Off) return;
         Set("square", new Vector4(Land.Town.X, Land.Town.Y, North, Radius));
-        Set("square_shade_near", ShadeNear); Set("square_shade_far", ShadeFar); Set("square_bounce", Bounce); Set("square_contact_tint", Contact);
+        Set("square_shade_near", ShadeNear); Set("square_shade_far", ShadeFar); Set("square_edge", Edge); Set("square_bounce", Bounce); Set("square_contact_tint", Contact);
         Set("square_rim_sun", RimSun); Set("square_rim_sky", RimSky); var lawn = Lawn.SrgbToLinear(); Set("square_lawn", new Vector3(lawn.R, lawn.G, lawn.B)); Set("square_lawn_calm", LawnCalm);
         Set("square_contact", Touching(world, [.. Standing(town), .. more]));
+        _air = Look.Of("haze", ("start", AirStart), ("thickness", AirThickness), ("most", AirMost)); _air.RenderPriority = -100;
+        AddChild(_sheet = new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(2, 2) }, MaterialOverride = _air, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-1e4f, -1e4f, -1e4f, 2e4f, 2e4f, 2e4f), IgnoreOcclusionCulling = true, Visible = false });
     }
 
     private static void Set(string name, Variant value) => RenderingServer.GlobalShaderParameterSet(name, value);
+
+    /// <summary>The air and the grade for an eye at this place. The colors of the air are the sky's own.</summary>
+    public void Show(Vector3 eye, Godot.Environment view, Color high, Color low)
+    {
+        if (Off) return;
+        var share = eye.Y < -20 ? 0 : 1 - Mathf.SmoothStep(EyeRadius, EyeRadius + EyeFade, Gap(new Vector2(eye.X, eye.Z)));
+        _sheet.Visible = share > 0.004f;
+        if (_sheet.Visible) { _air.SetShaderParameter("amount", share); _air.SetShaderParameter("near_air", new Vector3(high.R, high.G, high.B)); _air.SetShaderParameter("far_air", new Vector3(low.R, low.G, low.B)); }
+        var step = MathF.Round(share * 48) / 48; if (step == _shown) return;
+        _shown = step; if (step <= 0) { view.AdjustmentColorCorrection = null; return; }
+        var table = Table(step); if (_grade is null) { _grade = new ImageTexture3D(); _grade.Create(Image.Format.Rgbah, Side, Side, Side, false, table); } else _grade.Update(table);
+        view.AdjustmentColorCorrection = _grade;
+    }
+
+    private const int Side = 17;
+
+    /// <summary>The grade as a cube of colors, part of the way from no change.</summary>
+    private static Godot.Collections.Array<Image> Table(float share)
+    {
+        var all = new Godot.Collections.Array<Image>();
+        for (var b = 0; b < Side; b++)
+        {
+            var bytes = new byte[Side * Side * 8]; var k = 0;
+            for (var g = 0; g < Side; g++)
+                for (var r = 0; r < Side; r++)
+                {
+                    var c = new Vector3(r, g, b) / (Side - 1); c = c.Lerp(Grade(c), share);
+                    foreach (var v in new[] { c.X, c.Y, c.Z, 1 }) { BitConverter.TryWriteBytes(bytes.AsSpan(k), (Half)v); k += 2; }
+                }
+            all.Add(Image.CreateFromData(Side, Side, false, Image.Format.Rgbah, bytes));
+        }
+        return all;
+    }
 
     // ---- where things touch the ground -------------------------------------------------
 
