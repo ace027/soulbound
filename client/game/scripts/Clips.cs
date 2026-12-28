@@ -54,7 +54,7 @@ public partial class Main
     private async Task Film(float seconds, Action<float> each, Func<Intent>? want = null, Func<bool>? until = null, bool show = false, bool heal = true)
     {
         var hud = show || _clipHud || OS.GetCmdlineUserArgs().Contains("--hud"); var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); ulong first = 0;
-        if (hud) Enlarge(1060);
+        if (hud) { Enlarge(1060); if (GetWindow().Size.X < GetWindow().Size.Y) _hud.MakeUpright(); }
         const int settle = 4;   // the first pictures after a cut still show the old place
         for (var i = -settle; i < frames && until?.Invoke() != true; i++)
         {
