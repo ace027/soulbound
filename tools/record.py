@@ -21,7 +21,7 @@ MARK = "; Written by tools/record.py and removed when it ends. Safe to delete.\n
 def film(shot, number, args, width, height, raw, folder):
     movie = raw / f"{number}.avi"
     command = [args.godot, "--path", str(GAME), "--position", args.position,
-               "--write-movie", str(movie), "--fixed-fps", str(args.fps), "--disable-vsync", "--", f"--clip={shot}"]
+               "--write-movie", str(movie), "--fixed-fps", str(args.fps), "--disable-vsync", "--", f"--clip={shot}", f"--clip-fps={args.fps}"]
     if args.hud:
         command.append("--hud")
     if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):

@@ -100,6 +100,9 @@ public partial class DriftScreen : CanvasLayer
     /// <summary>For the test bot: take the first imprint that can be had.</summary>
     public void ChooseFirst() { if (_soul.Offers.FirstOrDefault(o => !o.Chosen && o.Refusal == Refusal.None) is { } o && _soul.Toggle(o.Imprint)) Refresh(); }
 
+    /// <summary>For filming only: a chance that makes the draw land on this race.</summary>
+    internal void DrawFor(string race) { for (var seed = 0; seed < 10000; seed++) if (SoulEngine.DrawRace(_content, _soul.Soul, new Random(seed), true, _soul.Pool).Id == race) { _chance = new Random(seed); return; } throw new ArgumentException($"The Drift can't draw {race} here."); }
+
     public void BeReborn()
     {
         if (Reborn is not null) return;
