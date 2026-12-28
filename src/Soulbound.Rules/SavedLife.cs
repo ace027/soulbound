@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    private const byte Format = 1;
+    private const byte Format = 2;   // 2 added the birthright and titles
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -22,11 +22,13 @@ public static class SavedLife
         w.Write(l.Skills.Count);
         foreach (var (_, s) in l.Skills) { w.Write(s.Id); w.Write(s.Points); w.Write(s.Level); w.Write(s.LastUsedMinute); w.Write(s.UsesGroup); w.Write(s.UsesSingle); w.Write(s.UsesFleeing); w.Write(s.Echo); }
         w.Write(l.StageLog.Count); foreach (var s in l.StageLog) { w.Write(s.Stage); w.Write(s.PlayMinutes); w.Write(s.ClockMinutes); w.Write(s.LifeLevel); }
+        w.Write(l.Birthright is not null); if (l.Birthright is { } b) { w.Write(b.Id); w.Write(b.Points); w.Write(b.Level); w.Write(b.Echo); w.Write(b.Spent); }
+        Write(w, l.Titles); Write(w, l.TitlesEarned); w.Write(l.ChosenTitle ?? "");
     }
 
     public static LifeState Read(ContentSet c, BinaryReader r)
     {
-        if (r.ReadByte() is var format && format != Format) throw new InvalidDataException($"a saved life has format {format}; this version reads {Format}");
+        var format = r.ReadByte(); if (format is < 1 or > Format) throw new InvalidDataException($"a saved life has format {format}; this version reads 1 to {Format}");
         var l = new LifeState { Content = c, Race = c.Races[r.ReadString()] }; l.FormId = r.ReadString(); l.CurrentRegion = r.ReadString();
         l.Stage = r.ReadInt32(); l.FormLevel = r.ReadInt32(); l.LifeLevel = r.ReadInt32(); l.Evolutions = r.ReadInt32(); l.SkillsUnlocked = r.ReadInt32(); l.RaceSkills = r.ReadInt32(); l.PlayerKills = r.ReadInt32();
         l.FormXp = r.ReadDouble(); l.XpEarned = r.ReadDouble(); l.ClockMinutes = r.ReadDouble(); l.PlayMinutes = r.ReadDouble(); l.BornClockMinutes = r.ReadDouble(); l.Hp = r.ReadDouble(); l.Motes = r.ReadDouble();
@@ -42,6 +44,10 @@ public static class SavedLife
             l.Skills[s.Id] = s;
         }
         for (var n = r.ReadInt32(); n > 0; n--) l.StageLog.Add(new StageReach(r.ReadInt32(), r.ReadDouble(), r.ReadDouble(), r.ReadInt32()));
+        if (format < 2) return l;
+        if (r.ReadBoolean()) l.Birthright = new BirthrightState { Id = r.ReadString(), Points = r.ReadDouble(), Level = r.ReadInt32(), Echo = r.ReadBoolean(), Spent = r.ReadBoolean() };
+        foreach (var titles in (List<string>[])[l.Titles, l.TitlesEarned]) for (var n = r.ReadInt32(); n > 0; n--) titles.Add(r.ReadString());
+        l.ChosenTitle = r.ReadString() is { Length: > 0 } chosen ? chosen : null;
         return l;
     }
 

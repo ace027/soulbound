@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "_comment": "The launch titles of the Skill Catalog tab. Those without earnedBy need systems the game does not have yet. Words are in strings.en.json.",
+  "titles": [
+    {"id": "giant_slayer", "number": 110, "earnedBy": {"soloLevelsAbove": 3}, "bonus": {"against": "higher_level"}},
+    {"id": "monster_hunter", "number": 111, "earnedBy": {"kinds": 30, "tag": "beast"}, "bonus": {"against": "beast"}},
+    {"id": "wyrm_hunter", "number": 113},
+    {"id": "founder", "number": 488},
+    {"id": "kingbreaker", "number": 489},
+    {"id": "dungeon_lord", "number": 490},
+    {"id": "keeper_of_the_wellspring", "number": 491},
+    {"id": "riftcloser", "number": 492},
+    {"id": "stormbreaker", "number": 493},
+    {"id": "regents_bane", "number": 494},
+    {"id": "friend_of_the_forest", "number": 495},
+    {"id": "wyrmbane", "number": 496},
+    {"id": "titanfeller", "number": 497},
+    {"id": "leviathans_end", "number": 498},
+    {"id": "rider_of_the_hunt", "number": 499},
+    {"id": "bannerbreaker", "number": 500},
+    {"id": "peacebringer", "number": 501},
+    {"id": "mentor", "number": 502},
+    {"id": "first_discoverer", "number": 503},
+    {"id": "beloved", "number": 504},
+    {"id": "oathbound", "number": 505},
+    {"id": "oathbreaker", "number": 506, "negative": true},
+    {"id": "wanted", "number": 507, "negative": true}
+  ]
+}

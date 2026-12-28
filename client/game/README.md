@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: one Human in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are eight kinds of creatures to fight, a small dungeon under the old ruin, Parry to earn by blocking 50 melee hits, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: one Human in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are eight kinds of creatures to fight, a small dungeon under the old ruin, Parry to earn by blocking 50 melee hits, a birthright for every life, titles, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 ## Play it
 
@@ -22,6 +22,8 @@ The first time, run `godot --headless --path client/game --import` before playin
 | Dodge | Q or Ctrl | B |
 | Jump | Space | A |
 | Use (doors, chests, the core) | E | Y |
+| Use an active birthright | F | LB and RB together |
+| Show the next title | T | D-pad up |
 | Zoom, free the mouse | Wheel, Esc | |
 
 ## Creatures and the dungeon
@@ -30,16 +32,25 @@ The first time, run `godot --headless --path client/game --import` before playin
 - **Under the old ruin** in the west (use its door): raiders, bandits, a boar den, a treasury with one chest and one Mimic, and Wisp Swarms around a Radiance core. Emptied rooms fill again once a day while the player is elsewhere. Shattering the core gives a crystal and leaves the dungeon dark until the next life, which is a new turning.
 - The Goblin Raider, Bandit, Knight, Battlemage and Slayer are **plain stand-ins**: the first Human's body in one color. They wait for the new character base.
 
+## Birthrights and titles
+
+- **The first birth.** The Chronicle asks three questions. Each answer leans the deal toward one or two groups of birthrights. Then the player picks a body among the Humanoids with rules data, and one of three birthrights from three different groups. A first life is dealt Common and Rare ones only.
+- **Later births.** Once the Drift has drawn the race, three more are dealt. How the last life was lived and ended leans them, and so does never having held one. A Birthright echo keeps the last one instead, but not two lives in a row.
+- **All 64 are in the data, 18 work here** (`playable` in `data/birthrights.json`), and only those are dealt. Where only part of one works, its card tells just that part (`birthright.*.now` in the strings).
+- Moving ones never pass a wall or a sealed door. Swap won't bring a creature onto safe ground. Anchor Point and Rewind go back the way the player came, so never through the dungeon's door.
+- **Titles** are earned by deeds and shown after the name; only the one on show gives its bonus. Of the 23, Monster Hunter and Giant Slayer have rules. Neither can be earned here yet: there are fewer than 30 kinds of beasts, and every creature is level 1.
+
 ## Falling and being reborn
 
 1. **Fallen.** At 0 HP the body stays and the soul rises beside it for one real hour. Call for help, hold on and watch, or let go. Letting go asks twice, because it ends the life.
 2. **The Drift.** The Chronicle tells the life from what really happened in it. The death leaves a free imprint. The rest are bought with Soul Essence, and a soul's first death pays for one of them. A click or key skips the telling.
-3. **Reborn.** The next race is drawn with the odds shown. Bodies for other races come in step 5, so until then a Slime plays by its own numbers and looks Human.
+3. **Reborn.** The next race is drawn with the odds shown, then a birthright is picked. Bodies for other races come in step 5, so until then a Slime plays by its own numbers and looks Human.
 
 ## How it fits together
 
 - `src/Soulbound.Rules/LiveCombat.cs` decides every number: damage, Will, blocks, unlocks. The client only says what touched what.
 - `src/Soulbound.Rules/Drift.cs` decides everything between two lives: Essence, imprints, odds and the eulogy's facts. `FallenScreen` and `DriftScreen` show it, built from the pieces in `Ui`.
+- `src/Soulbound.Rules/Birthrights.cs` deals birthrights, `LiveBirthright.cs` is what they do in a fight, and `Titles.cs` is titles. `FirstBirthScreen` and `BirthrightCards` show the choice. `Gifts` is the birthright out in the world: the button, the moves, and what the player sees.
 - `src/Soulbound.Rules/WorldClock.cs` says what time it is and what the weather does. Both follow from the world's age and a seed alone. Its numbers are in `data/config.json` under `assumed.liveWorld`.
 - `scripts/` is the client: `Main` ties it together, `Player`, `Creature`, `Dungeon`, `CameraRig`, `Effects`, `Hud`. `Look` decides what each named material looks like.
 - The region: `Land` holds only numbers (heights, river, roads, fields, where the town is), and `World` builds from it. `Town` puts up the buildings, `Flora` moves the grass and wheat along with the player, `Heavens` draws the sky, light and weather, `Scenery` names the building materials.
@@ -55,13 +66,16 @@ The first time, run `godot --headless --path client/game --import` before playin
 Put these after `--` on the Godot command line. The ones that take pictures need a window; the others also run with `--headless --fixed-fps 60`.
 
 - `--play=100`: a bot plays for 100 seconds, then prints fights, blocks and frame times. Add `--careless` for a bot that never guards: it falls, lets go and is reborn, over and over. Add `--rescue` as well and its calls for help are answered, to test being revived.
-- `--controls`: presses every key and button and prints what each did, including one fall, the Drift and the next life.
+- `--controls`: presses every key and button and prints what each did, including the first birth, one fall, the Drift and the next life.
 - `--meet=knight` (or another creature's id) with `--play`: starts beside that creature, already angry.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
+- `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
+- `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
+- `--birth-shots=FOLDER`: pictures of the first birth and of birthrights in play. Add `--fixed-fps 30` before the `--`, and `--only=keen_nose` for one of the later ones.
 - `--studio=FOLDER`: pictures of the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.
 - `--shots=FOLDER`: saves pictures of the shrine, the Human, a boar, a fight and the unlock. Add `--fixed-fps 60` before the `--` so motion looks right.
-- `--death-shots=FOLDER`: saves ten pictures from a fall to the second life. Use `--fixed-fps 30`.
+- `--death-shots=FOLDER`: saves eleven pictures from a fall to the second life. Use `--fixed-fps 30`, and `--only=6-drift,9-born` for some of them.
 - `--hour=22.5`: starts the world at that time of day. Works with the others, for example to see a fall at night.
 - `--tour=FOLDER`: saves pictures of the region at set places, hours and weathers, with triangle and draw counts. Add `--only=valley,night` for some of them; the list is in `Tour.cs`.
 - `--walk`: sends the player over the bridge, up the temple steps, through a gate, the river and a field, and against walls, then runs from the Knight, the Slayer and the Battlemage. Prints what went wrong, if anything.
@@ -75,5 +89,6 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - Crystals are only counted on screen until there are items.
 - System fonts stand in for Marcellus and Figtree.
 - No saving, sound or other players yet. Closing the game forgets the soul, and nobody can answer a call for help.
-- Birthrights, the first life's three questions, titles and choosing a turning aren't built. Neither is passing into the Drift at a shrine.
+- A birthright gains mastery with use, but awakening isn't built, because the spec doesn't say which deeds awaken one. Cooldowns and the price of a Birthright echo are test values.
+- Choosing a turning isn't built. Neither is passing into the Drift at a shrine.
 - Some numbers here are feel, not rules: movement speeds, reach, each creature's warning time and reach. Fight timings that affect the rules are in `data/config.json` under `assumed.liveCombat`.

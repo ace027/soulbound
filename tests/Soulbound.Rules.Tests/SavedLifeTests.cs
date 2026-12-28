@@ -11,7 +11,7 @@ public class SavedLifeTests
     /// <summary>Sets every property that can be set to something it doesn't start with, so a property added later is covered without touching this test.</summary>
     private static void Fill(object o, ref int next)
     {
-        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id")))
+        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright")))
         {
             next++;
             if (p.PropertyType == typeof(int)) p.SetValue(o, next); else if (p.PropertyType == typeof(double)) p.SetValue(o, next + 0.1); else if (p.PropertyType == typeof(bool)) p.SetValue(o, true);
@@ -27,16 +27,27 @@ public class SavedLifeTests
         l.ContextsSeen["here"] = ++next; l.SitesFound["cave"] = ++next; l.VisitedRegions.Add("sunfields"); l.EarnedThisLife.AddRange(["b", "a"]);
         l.AddDistinct("species", "wolf"); l.AddDistinct("species", "bear"); l.AddDistinct("materials", "iron");
         foreach (var id in (string[])["ember_touch", "endurance"]) { var s = new SkillState { Id = id, Echo = id == "endurance" }; Fill(s, ref next); l.Skills[id] = s; }
+        var born = new BirthrightState { Id = "blink", Echo = true }; Fill(born, ref next); l.Birthright = born; l.Titles.AddRange(["giant_slayer", "wanted"]); l.TitlesEarned.Add("wanted");
         l.StageLog.Add(new StageReach(3, 1.5, 2.5, 9));
 
         var back = Again(Bytes(l));
 
         foreach (var p in typeof(LifeState).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             if (p.Name == "Skills") Assert.Equivalent(l.Skills.Values.ToList(), back.Skills.Values.ToList(), strict: true);
+            else if (p.Name == "Birthright") Assert.Equivalent(l.Birthright, back.Birthright, strict: true);
             else Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));
         Assert.Equal(l.Skills.Keys, back.Skills.Keys); Assert.Equal(l.Counters.Keys, back.Counters.Keys);   // in the same order
         Assert.Equal(Bytes(l), Bytes(back));
+    }
+
+    [Fact]
+    public void ALifeSavedBeforeBirthrightsStillLoads()
+    {
+        var l = NewLife(); l.LifeLevel = 7; var saved = Bytes(l);
+        const int added = 1 + 4 + 4 + 1;   // no birthright, no titles, none earned, none shown
+        var old = saved[..^added]; old[0] = 1; var back = Again(old);
+        Assert.Equal(7, back.LifeLevel); Assert.Null(back.Birthright); Assert.Empty(back.Titles); Assert.Equal(saved, Bytes(back));
     }
 
     [Fact]

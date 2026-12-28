@@ -6,14 +6,15 @@ public enum BlowOutcome { Missed, Dodged, PerfectDodge, Blocked, Parried, Hit }
 public readonly record struct Blow(BlowOutcome Outcome, double Damage, bool Staggers);
 
 /// <summary>One swing of the basic attack chain. Step is its place in the chain, from 0.</summary>
-public sealed record Swing(int Step, double Seconds) { internal HashSet<Foe> Landed { get; } = []; }
+/// <param name="Share">How much of a full attack it is worth. Quicker swings are worth as much as slow ones.</param>
+public sealed record Swing(int Step, double Seconds, double Share) { internal HashSet<Foe> Landed { get; } = []; }
 
 /// <summary>
 /// A fight played in real time. The caller decides what reaches what; this decides what is allowed, how much it hurts and what it teaches.
 /// It uses the same formulas and constants as <see cref="Combat.Fight"/> and ends in the same <see cref="Encounters.Apply"/>, so a played life and a simulated one follow the same rules.
 /// No engine types and no clock of its own: time moves only in <see cref="Advance"/>.
 /// </summary>
-public sealed class LiveCombat
+public sealed partial class LiveCombat
 {
     private readonly ContentSet _c;
     private readonly Random _rng;
@@ -39,8 +40,8 @@ public sealed class LiveCombat
     public bool Fallen => Life.Hp <= 0;
     /// <summary>The creature that struck the last blow, once the player has fallen.</summary>
     public string? KilledBy { get; private set; }
-    /// <summary>How long a fallen player can still be brought back. A whole hour of real time, whatever happens around them.</summary>
-    public double RevivalSecondsLeft => Fallen ? Math.Max(0, _fallenAt + Spec.Time.RevivalWindowRealMinutes * 60 - Time) : 0;
+    /// <summary>How long a fallen player can still be brought back. An hour of real time unless a birthright changes it, whatever happens around them.</summary>
+    public double RevivalSecondsLeft => Fallen ? Math.Max(0, _fallenAt + RevivalWindowSeconds - Time) : 0;
     /// <summary>The fallen soul has let go, or its hour ran out. Nothing can bring this life back.</summary>
     public bool LifeOver => Fallen && (_letGo || RevivalSecondsLeft <= 0);
     public bool InFight => _foes.Count > 0;
@@ -60,11 +61,11 @@ public sealed class LiveCombat
     {
         if (Fallen || Time < _busyUntil || Dodging) return null;
         var step = Time - _lastSwingEnd <= Live.ChainResetSeconds ? _nextStep : 0;
-        var seconds = Live.SwingSeconds[step];
+        var seconds = Live.SwingSeconds[step] / Pace; var share = Live.SwingSeconds[step] / Assumed.PlayerAttackIntervalSeconds;
         LowerGuard();
         _busyUntil = _lastSwingEnd = Time + seconds;
         _nextStep = (step + 1) % Live.SwingSeconds.Length;
-        return CurrentSwing = new Swing(step, seconds);
+        return CurrentSwing = new Swing(step, seconds, share);
     }
 
     /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once.</summary>
@@ -73,14 +74,16 @@ public sealed class LiveCombat
         if (Fallen || !foe.Alive || CurrentSwing is not { } swing || Time > _busyUntil || !swing.Landed.Add(foe)) return 0;
         Join(foe);
         // Power and Will follow the length of the swing, so a chain deals exactly what the simulator's one attack per interval does.
-        var share = swing.Seconds / Assumed.PlayerAttackIntervalSeconds;
+        var share = swing.Share;
         var damage = Formulas.Damage(Spec.Combat, Assumed.BasicAttackPower * share, LifeEngine.Derive(Life).AttackScalar, Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance();
         if (IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
+        damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe);
         foe.Hp -= damage;
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) _result.Killed.Add(foe);
-        GainWill(Spec.Will.Hit * share);
+        GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
+        GiftAfterHit(foe);
         _lastBlow = Time;
         return damage;
     }
@@ -114,7 +117,7 @@ public sealed class LiveCombat
     public bool Revive()
     {
         if (!Fallen || LifeOver || InFight) return false;
-        LifeEngine.Revive(Life); KilledBy = null; Will = 0;
+        LifeEngine.Revive(Life); KilledBy = null; Will = 0; _borrowedFall = false;
         return true;
     }
 
@@ -143,8 +146,9 @@ public sealed class LiveCombat
         {
             if (melee) _result.Blocked.Add(foe);
             var skilled = melee && Life.Skills.ContainsKey("parry");
-            if (_guardCanBeTimed && Time - _guardSince <= (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds))
+            if (_guardCanBeTimed && Time - _guardSince <= (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds)
             {
+                if (Time - _guardSince > (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds)) PracticeGift();
                 GainWill(Spec.Will.PerfectParryOrDodge);
                 if (melee) LifeEngine.Touch(Life, "parry");
                 if (skilled) { _result.SkillUses["parry"] = _result.SkillUses.GetValueOrDefault("parry") + 1; foe.NextAttack += Live.StaggerSeconds; }
@@ -158,13 +162,16 @@ public sealed class LiveCombat
         if (foe.Def.Tags.Contains("ice") && LifeEngine.IsActive(Life, "cold_resistance")) damage *= 1 - fx.ColdResistanceReduction;
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
         if (Guarding) damage *= Live.GuardDamageTaken;
+        damage *= GiftDamageFrom(foe, stats);
         if (foe.Def.Tags.Contains("fire")) _result.FireDamage += damage;
         if (foe.Def.Tags.Contains("ice")) _result.ColdDamage += damage;
-        Life.Hp = Math.Max(0, Life.Hp - damage);
+        var least = GiftKeepsStanding(foe, damage) ? 1 : 0;
+        Life.Hp = Math.Max(least, Life.Hp - damage);
         _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id);
         _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);
         if (Fallen) { _result.KilledBy ??= foe.Def.Id; KilledBy = foe.Def.Id; _fallenAt = Time; Guarding = false; }
+        else GiftAfterBlow(foe, stats);
         return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
     }
 
@@ -186,11 +193,12 @@ public sealed class LiveCombat
         Time += seconds;
         LifeEngine.Advance(Life, seconds / 60, playing: !Fallen);   // the hour spent fallen isn't time lived
         if (Time > _busyUntil) CurrentSwing = null;
+        AdvanceGift();
 
         var standing = _foes.Count(f => f.Alive);
         if (standing > 1) GainWill(Math.Min(standing - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
         if (InFight && (standing == 0 || Fallen || Time - Math.Max(_lastBlow, _fightStart) >= Live.LeaveFightSeconds)) return EndFight();
-        if (InFight || Fallen) return null;
+        if (InFight || Fallen || Borrowing) return null;
 
         if (Time - _lastBlow > Spec.Will.OutOfCombatDrainDelaySeconds) Will = Math.Max(0, Will - Spec.Will.OutOfCombatDrainPerSecond * seconds);
         var maxHp = LifeEngine.Derive(Life).MaxHp;
@@ -206,7 +214,10 @@ public sealed class LiveCombat
         _result.Died = Fallen;
         _result.Won = !Fallen && pack.All(f => !f.Alive);
         _result.Fled = !Fallen && !_result.Won;
+        var level = Life.LifeLevel;
         var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region }, _startHpFraction, _rng);
+        summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
+        CountFight();
         _foes.Clear();
         return summary;
     }

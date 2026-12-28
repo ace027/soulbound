@@ -43,6 +43,7 @@ public sealed class SpecConfig
     public Dictionary<string, double> RarityDrawWeights { get; set; } = new();
     public EconomySpec Economy { get; set; } = new();
     public PvpSpec Pvp { get; set; } = new();
+    public BirthrightsSpec Birthrights { get; set; } = new();
 }
 
 public sealed class TimeConfig
@@ -200,6 +201,7 @@ public sealed class AssumedConfig
     public CombatAssumed Combat { get; set; } = new();
     public LiveCombatAssumed LiveCombat { get; set; } = new();
     public SliceAssumed Slice { get; set; } = new();
+    public BirthrightsAssumed Birthrights { get; set; } = new();
     public LiveWorldAssumed LiveWorld { get; set; } = new();
     public LiveCreaturesAssumed LiveCreatures { get; set; } = new();
     public XpAssumed Xp { get; set; } = new();
@@ -271,6 +273,30 @@ public sealed class SliceAssumed
     public string[] Races { get; set; } = [];
     /// <summary>How many of a life's strongest affinities can be kept as memories.</summary>
     public int AffinityMemoryChoices { get; set; }
+}
+
+/// <summary>Birthrights tab: how one is dealt.</summary>
+public sealed class BirthrightsSpec
+{
+    public int Options { get; set; } = 3;
+    public Dictionary<string, double> RarityOdds { get; set; } = new();
+    /// <summary>How much more a birthright never held in any life weighs, and one in a group that a new soul's answer points to.</summary>
+    public double UnknownMultiplier { get; set; } = 1;
+    public double AnswerMultiplier { get; set; } = 1;
+    public string[] RacesThatRollTwice { get; set; } = [];
+}
+
+/// <summary>What the Birthrights tab leaves open. The simulator reads none of this.</summary>
+public sealed class BirthrightsAssumed
+{
+    /// <summary>How much more a birthright weighs for each thing about the last life that draws it.</summary>
+    public double DrawnByMultiplier { get; set; } = 1;
+    /// <summary>How many of the strongest current affinities can draw one.</summary>
+    public int TopAffinities { get; set; } = 3;
+    public double EchoCost { get; set; }
+    public double ReadTheBladeGuardSeconds { get; set; }
+    public double MomentumPerStack { get; set; }
+    public Dictionary<string, double> CooldownSeconds { get; set; } = new();
 }
 
 /// <summary>Creatures and the dungeon in the played world. The simulator reads none of this.</summary>

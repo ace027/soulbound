@@ -7,6 +7,8 @@ public sealed class EncounterSummary
     public int LevelsGained { get; set; }
     public List<string> NewSkills { get; } = [];
     public List<string> EvolvedSkills { get; } = [];
+    /// <summary>Titles earned, in played fights only.</summary>
+    public List<string> NewTitles { get; } = [];
 }
 
 public static class Encounters
