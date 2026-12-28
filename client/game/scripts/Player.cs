@@ -95,7 +95,7 @@ public partial class Player : Actor
     public void Place(Vector3 at, float yaw)
     {
         _floor = World.Floor(at); Position = at with { Y = _floor }; Yaw = yaw; _velocity = Vector3.Zero; _air = 0; _grounded = true; _swing = null; _strike = null; _cast = null; _swingDone = true; _dodge = 0; _leap = 0; _busy = 0;
-        Settle(0);
+        Settle(0); Thaw();
     }
 
     public void Step(float dt, Intent want)
@@ -148,7 +148,7 @@ public partial class Player : Actor
         Position = at;
         Pose(move);
         Blink(dt);
-        Settle(dt);
+        Settle(dt); Hang(dt);
     }
 
     private void Pose(Vector3 move)
@@ -340,7 +340,7 @@ public partial class Player : Actor
     {
         _velocity = Vector3.Zero; _swing = null; _strike = null; _cast = null; _swingDone = true; _dodge = 0; _leap = 0; _shove = 0; _busy = 0;
         _floor = World.Floor(at); _grounded = at.Y - _floor < 0.45f; _air = 0; if (_grounded) at.Y = _floor;
-        Position = at;
+        Position = at; Thaw();
     }
 
     /// <summary>Cross up to this many meters at once, through creatures but never through anything solid. False if there is no room to go at least a little way.</summary>
@@ -365,7 +365,7 @@ public partial class Player : Actor
 
     /// <summary>Hold the body in the air while it changes. Only the model rises; the player stands where they stood.</summary>
     public void Float(float up, Color light, float amount) { Model.Position = Vector3.Up * up; Shine(light, amount); if (_sword is not null) _sword.Visible = false; }
-    public void FloatPose() => Show("fall", 0.5f, 0.45f);
+    public void FloatPose() { Thaw(); Show("fall", 0.5f, 0.45f); }
     public void Touch() { Show("land", 0.10f); _busy = 0.3f; }
     /// <summary>Back on the ground in its own colors, whatever the change was doing.</summary>
     public void Ground() { _swing = null; _strike = null; _cast = null; _swingDone = true; Model.Position = Vector3.Zero; Shine(Colors.White, 0); _velocity = Vector3.Zero; _drawn = 0; _shove = 0; }

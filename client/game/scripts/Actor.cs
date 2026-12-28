@@ -13,6 +13,8 @@ public abstract partial class Actor : Node3D
     private float _flash;
     private Color _flashColor;
 
+    /// <summary>Holds the model, so that a freeze can keep it in place while the actor moves on. Everything else moves the model inside it.</summary>
+    private readonly Node3D _stage = new() { Name = "stage" };
     protected Node3D Model { get; private set; } = null!;
     protected Skeleton3D Bones { get; private set; } = null!;
     protected World World { get; private set; } = null!;
@@ -23,7 +25,7 @@ public abstract partial class Actor : Node3D
     protected void Load(World world, string model, params string[] loops)
     {
         World = world;
-        Model = GD.Load<PackedScene>($"res://models/{model}.glb").Instantiate<Node3D>(); AddChild(Model);
+        Model = GD.Load<PackedScene>($"res://models/{model}.glb").Instantiate<Node3D>(); AddChild(_stage); _stage.AddChild(Model);
         _parts = Look.Dress(Model);
         _clips = (AnimationPlayer)Model.FindChild("AnimationPlayer", true, false); Bones = (Skeleton3D)Model.FindChild("Skeleton3D", true, false);
         foreach (var loop in loops) { _loops.Add(loop); _clips.GetAnimation(loop).LoopMode = Animation.LoopModeEnum.Linear; }
@@ -32,13 +34,13 @@ public abstract partial class Actor : Node3D
     /// <summary>Loops keep going when asked for again; everything else starts over.</summary>
     protected void Show(string clip, float blend = 0.12f, float speed = 1)
     {
-        if (Clip == clip && _loops.Contains(clip)) { _clips.SpeedScale = speed; return; }
-        Clip = clip; _clips.SpeedScale = speed;
+        if (Clip == clip && _loops.Contains(clip)) { Pace(speed); return; }
+        Clip = clip; _lead = _hold = _behind = 0; _rate = 1; _sinceShown = 0; Pace(speed);   // a new move ends a freeze: nothing the player asks for waits for it
         _clips.Play(clip, blend); if (!_loops.Contains(clip)) _clips.Seek(0, false);
     }
 
     /// <summary>Change how fast the current clip plays.</summary>
-    protected void Pace(float speed) => _clips.SpeedScale = speed;
+    protected void Pace(float speed) { _pace = speed; _clips.SpeedScale = speed * _rate; }
 
     protected MeshInstance3D? Part(string name) => _parts.Find(p => p.Name.ToString().StartsWith(name));
 
@@ -56,6 +58,45 @@ public abstract partial class Actor : Node3D
         if (_flash <= 0) return;
         _flash = Mathf.Max(0, _flash - dt * 5);
         foreach (var p in _parts) p.SetInstanceShaderParameter("flash", new Color(_flashColor, _flash));
+    }
+
+    // ---- the freeze when a blow lands --------------------------------------------
+
+    private const float Rush = 2, Recoil = 0.033f, Tremble = 0.035f, Farthest = 1.2f;   // how fast it goes to catch up; seconds the struck one gets to start recoiling; meters it shakes; meters the picture may lag behind
+    private float _pace = 1, _rate = 1, _sinceShown, _lead, _hold, _behind, _shaking;
+    private Vector3 _heldAt, _lag;
+    private bool _aside;
+
+    /// <summary>Whether the picture stands still right now.</summary>
+    public bool Frozen => _hold > 1e-4f && _lead <= 1e-4f;
+
+    /// <summary>
+    /// Stop the picture of this body for a moment, then let it catch up. Only the picture: where it is, what it does and when its blow lands go on as if nothing happened, because other players will share the fight.
+    /// The one who was <paramref name="struck"/> also shakes, and if the blow made it recoil it first gets there.
+    /// </summary>
+    public void Freeze(float seconds, bool struck)
+    {
+        if (seconds <= _lead + _hold) return;
+        _lead = struck && _sinceShown <= 0 ? Recoil : 0; _hold = seconds - _lead; _shaking = struck ? Tremble : 0; _heldAt = Position;
+    }
+
+    /// <summary>End a freeze at once, for a body that is suddenly somewhere else.</summary>
+    protected void Thaw() { _lead = _hold = _behind = 0; _rate = 1; _lag = Vector3.Zero; _aside = false; _stage.Position = Vector3.Zero; Pace(_pace); }
+
+    /// <summary>Keep the picture still, or behind, or let it catch up. Call it last in a step, once the body stands where it will.</summary>
+    protected void Hang(float dt)
+    {
+        if (dt <= 0) return;
+        _sinceShown += dt; var rate = 1f; var frozen = Frozen;
+        if (_lead > 1e-4f) { _lead -= dt; rate = Rush; }
+        else if (frozen) { _hold -= dt; rate = 0; }
+        else if (_behind > 1e-4f) rate = Mathf.Min(Rush, 1 + _behind / dt);
+        _behind += (1 - rate) * dt;
+        if (rate != _rate) { _rate = rate; Pace(_pace); }
+        if (!frozen && !_aside) return;
+        _lag = frozen ? _heldAt - Position : _lag * Mathf.Exp(-22 * dt); if (_lag.Length() is < 0.002f or > Farthest) _lag = Vector3.Zero;
+        var at = Basis.Inverse() * _lag; if (frozen) at.X += _shaking * Mathf.Cos(_hold * 60 * Mathf.Pi);   // from side to side, sixty times a second
+        _aside = at != Vector3.Zero; _stage.Position = at;
     }
 
     protected static float YawTo(Vector3 d) => Mathf.Atan2(d.X, d.Z);

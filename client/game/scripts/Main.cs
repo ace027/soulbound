@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 
 /// <summary>
 /// The vertical slice so far: six races, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--magic" learns and throws every spell. "--trained" starts the first life with the skills the slice teaches, and "--spells" with the three bolts as well. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--magic" learns and throws every spell. "--trained" starts the first life with the skills the slice teaches, and "--spells" with the three bolts as well. "--no-freeze" leaves out the short stop when a blow lands, to compare, and "--freezes" tries it with every kind of blow. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -46,7 +46,7 @@ public partial class Main : Node3D
     private Bot? _bot;
     private string? _skillShots, _shots, _turntable, _tour, _fightShots, _birthShots, _raceShots, _evolutionShots, _spellShots;
     private Delve? _delve;
-    private bool _tryControls, _tryGifts, _tryRaces, _tryEvolutions, _tryMagic, _held, _inTown;
+    private bool _tryControls, _tryGifts, _tryRaces, _tryEvolutions, _tryMagic, _tryFreezes, _held, _inTown;
     private double _playFor, _played;
     private int _seed = 7;
     private readonly List<double> _frames = [];
@@ -83,6 +83,7 @@ public partial class Main : Node3D
             if (arg == "--races") _tryGifts = _tryRaces = true;
             if (arg == "--magic") _tryGifts = _tryMagic = true;
             if (arg.StartsWith("--spell-shots=")) { _spellShots = arg[14..]; _tryGifts = _trained = _spells = true; }
+            if (arg == "--freezes") _tryGifts = _tryFreezes = _trained = _spells = true;
             if (arg == "--techniques") _tryGifts = _tryTechniques = true;
             if (arg.StartsWith("--technique-shots=")) { _techniqueShots = arg[18..]; _tryGifts = _tryTechniques = true; }
             if (arg.StartsWith("--knows=")) _knows = arg[8..].Split(',');
@@ -110,7 +111,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -253,6 +254,7 @@ public partial class Main : Node3D
         by.Hurt(_player.Position, step);
         _effects.Sparks(at, _player.Facing, heavy ? new Color("ffd98a") : new Color("bdf0ff"), heavy ? 18 : 10, heavy ? 8 : 6); _effects.Ring(at, heavy ? 1.0f : 0.6f, heavy ? new Color("ffcf6a") : new Color("9fe6ff"), 0.22f);
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", heavy ? new Color("ffd56b") : Colors.White, heavy ? 1.15f : 0.9f); _effects.Shake = Math.Max(_effects.Shake, heavy ? 0.75f : 0.4f);
+        Freeze(heavy ? Freezes.Heavy : Freezes.Light, by, _player);
         if (_fight.CurrentSwing is { Counter: true }) Countered(by);
     }
 
@@ -266,6 +268,7 @@ public partial class Main : Node3D
         if (_fight.CurrentTechnique is { Critical: true }) _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.critical"), Roar, 0.5f);
         _effects.Ring(at, 2.3f, Gilt, 0.4f); _effects.Wave(by.Position, 2.8f, Gilt, 0.45f); _effects.Sparks(at, _player.Facing, new Color("ffe9a8"), 34, 11);
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", Gilt, 1.7f); _effects.Shake = 1; _skillsUsed++;
+        Freeze(Freezes.Strike, by, _player);
     }
 
     private void OnCried(IReadOnlyList<Creature> heard)
@@ -295,6 +298,8 @@ public partial class Main : Node3D
             case BlowOutcome.Slipped: _effects.Ring(at, 1.2f, new Color("ffb36b"), 0.35f); _effects.Number(over, _hud.Word("slipped"), new Color("ffb36b"), 0.5f); break;
             case BlowOutcome.Dodged: _effects.Number(over, _hud.Word("dodged"), new Color("d5def2"), 0.45f); break;
         }
+        // A bolt or a rune is on its own by now, so its caster doesn't stop.
+        if (blow.Outcome is BlowOutcome.Parried) Freeze(Freezes.Parry, by.Melee ? by : null, _player); else if (blow.Outcome is BlowOutcome.Blocked or BlowOutcome.Hit) Freeze(blow.Outcome is BlowOutcome.Blocked ? Freezes.Block : Freezes.Hurt, _player, by.Melee ? by : null);
     }
 
     private void OnFightOver(EncounterSummary end)

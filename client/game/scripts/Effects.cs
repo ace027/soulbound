@@ -9,6 +9,7 @@ public partial class Effects : Node3D
 {
     private readonly List<(Node3D Node, float Life, Action<float>? Tick)> _live = [];
     private readonly List<float> _ages = [];
+    private readonly Dictionary<Node3D, Actor> _swungBy = [];
     private readonly ArrayMesh _arc = Meshes.Crescent(0.55f, 2.35f, 175);
     private readonly QuadMesh _quad = new() { Size = new Vector2(2, 2) };
     private static readonly Font Numbers = new SystemFont { FontNames = ["Segoe UI", "Noto Sans", "Arial"], FontWeight = 800 };
@@ -27,16 +28,17 @@ public partial class Effects : Node3D
         Shake = Mathf.Max(0, Shake - (float)delta * 3.2f);
         for (var i = _live.Count - 1; i >= 0; i--)
         {
-            var (node, life, tick) = _live[i]; _ages[i] += (float)delta;
-            if (_ages[i] >= life) { node.QueueFree(); _live.RemoveAt(i); _ages.RemoveAt(i); }
+            var (node, life, tick) = _live[i]; if (_swungBy.TryGetValue(node, out var by) && IsInstanceValid(by) && by.Frozen) continue;   // the arc hangs in the air with the blade
+            _ages[i] += (float)delta;
+            if (_ages[i] >= life) { _swungBy.Remove(node); node.QueueFree(); _live.RemoveAt(i); _ages.RemoveAt(i); }
             else tick?.Invoke(_ages[i] / life);
         }
     }
 
-    public void Slash(Node3D by, int step, float size = 1)
+    public void Slash(Actor by, int step, float size = 1)
     {
         var look = Look.Of("slash", ("tint", step == 2 ? new Color("ffd98a") : new Color("9fe6ff")));
-        var arc = Add(new MeshInstance3D { Mesh = _arc, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, by.GlobalPosition + Vector3.Up * 1.02f * size, 0.24f, t => look.SetShaderParameter("age", t));
+        var arc = Add(new MeshInstance3D { Mesh = _arc, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, by.GlobalPosition + Vector3.Up * 1.02f * size, 0.24f, t => look.SetShaderParameter("age", t)); _swungBy[arc] = by;
         // First from the right shoulder down, then back up, then straight down from above.
         var tilt = step switch { 0 => new Basis(Vector3.Back, 0.55f) * Basis.FromScale(new Vector3(1, 1, 1)), 1 => new Basis(Vector3.Back, 0.30f) * Basis.FromScale(new Vector3(-1, 1, 1)), _ => new Basis(Vector3.Back, 1.45f) };
         arc.GlobalBasis = (new Basis(Vector3.Up, by.Rotation.Y) * tilt).Scaled(Vector3.One * size);
