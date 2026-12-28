@@ -166,6 +166,7 @@ public partial class Hud : CanvasLayer
     /// <summary>What a skill does here, with its numbers, or the catalog's words.</summary>
     internal static string Now(ContentSet content, string skill)
     {
+        if (TechniqueCards.Text(content, skill) is { } filled) return filled;
         if (!content.Strings.TryGetValue($"skill.{skill}.now", out var now)) return content.Text("skill", skill, "effect");
         var live = content.Config.Assumed.LiveCombat; var def = content.Skills[skill]; string Percent(double by) => $"{Math.Abs(by - 1) * 100:0}";
         var price = def.System == "magic" ? def.Weave?.Cost ?? Formulas.MoteCost(content.Config.Spec, content.Config.Assumed, def.Power ?? 0) : Formulas.WillCost(content.Config.Spec.Will, def.Power ?? 0);

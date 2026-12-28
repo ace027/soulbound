@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using Soulbound.Rules;
 
@@ -15,10 +16,24 @@ public struct Intent
     public int Skill;
 }
 
+/// <summary>How a strike looks. The blade is raised for Wind seconds and arrives Fall seconds later. TopOfClip is where in its clip the blade is highest. A strike with a False start shows another swing first, and lets it go.</summary>
+public sealed record StrikeLook(string Clip, float TopOfClip, float Wind, float Fall, int Slash, float Size)
+{
+    public (string Clip, float Seconds, int Slash)? False { get; init; }
+
+    private static readonly StrikeLook Heavy = new("swing3", 0.21f, 0.45f, 0.13f, 2, 1.55f);
+    private static readonly Dictionary<string, StrikeLook> Own = new()
+    {
+        ["feint"] = new("swing2", 0.09f, 0.46f, 0.08f, 1, 1.15f) { False = ("swing1", 0.22f, 0) },
+    };
+    /// <summary>A strike that isn't listed is a heavy blow from above.</summary>
+    public static StrikeLook Of(string skill) => Own.GetValueOrDefault(skill, Heavy);
+}
+
 /// <summary>The character under the player's control, of any race. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
 public partial class Player : Actor
 {
-    private const float Run = 5.2f, Sprint = 8.0f, Gravity = 22, JumpSpeed = 7.6f, SwingReach = 2.5f, SwingHalfAngle = 70, StrikeFrom = 6, StrikeWind = 0.45f, StrikeFall = 0.13f;
+    private const float Run = 5.2f, Sprint = 8.0f, Gravity = 22, JumpSpeed = 7.6f, SwingReach = 2.5f, SwingHalfAngle = 70, StrikeFrom = 6;
     private static readonly float[] HitAt = [0.40f, 0.38f, 0.48f];   // the share of each swing at which the blade arrives
 
     private LiveCombat _fight = null!;
@@ -40,16 +55,16 @@ public partial class Player : Actor
     private int _slot;
     private MeshInstance3D? _sword, _face;
 
-    public System.Collections.Generic.IReadOnlyList<Creature> Creatures { get; set; } = [];
+    public IReadOnlyList<Creature> Creatures { get; set; } = [];
     public bool Down { get; private set; }
     /// <summary>How far above the floor the feet are.</summary>
     public float Lift => Position.Y - _floor;
     public float Speed => new Vector2(_velocity.X, _velocity.Z).Length();
     public event Action<Creature, double, int>? Struck;
-    /// <summary>A skill's strike landed.</summary>
-    public event Action<Creature, double>? StruckHard;
+    /// <summary>A skill's strike landed, and which skill it was.</summary>
+    public event Action<Creature, double, string>? StruckHard;
     /// <summary>A Battle Cry went out, and these heard it.</summary>
-    public event Action<System.Collections.Generic.IReadOnlyList<Creature>>? Cried;
+    public event Action<IReadOnlyList<Creature>>? Cried;
     /// <summary>A skill was asked for and didn't start.</summary>
     public event Action<SkillUse>? Refused;
     /// <summary>A spell left the hand: from where, which way, and toward whom, if anyone.</summary>
@@ -184,7 +199,7 @@ public partial class Player : Actor
         var bar = _fight.SkillBar; if (_slot > bar.Count) { _wantSkill = 0; return false; }
         var id = bar[_slot - 1]; var cry = id == "battle_cry"; var meters = (float)_fight.Life.Content.Config.Assumed.LiveCombat.BattleCryMeters;
         var target = cry ? null : Nearest(StrikeFrom, seen: true);
-        var reached = new System.Collections.Generic.List<Creature>();
+        var reached = new List<Creature>();
         if (target is not null) reached.Add(target); else if (cry) foreach (var c in Creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(Position) < meters && Sees(c)) reached.Add(c);
         var bolt = _fight.IsBolt(id); var use = _fight.StartSkill(id, reached.ConvertAll(c => c.Foe));
         if (use == SkillUse.Busy) return false;   // a press just before the last swing ends still counts
@@ -194,30 +209,32 @@ public partial class Player : Actor
         if (bolt) { _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _target = Aimed(); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero) Yaw = YawTo(_aim); Show("guard", 0.12f); return true; }
         _strike = _fight.CurrentTechnique; _strikeAge = 0; _target = target; _busy = 0; Yaw = YawTo(target!.Position - Position);
         var tint = _fight.IsSpell(id) ? Aspects.Tint(_fight.Life.Content.Skills[id].Aspect) : Gold; _glow = tint;
-        Show("swing3", 0.06f, 0.21f / StrikeWind); Flash(tint, 0.45f);
+        _look = StrikeLook.Of(id); if (_look.False is { } trick) Show(trick.Clip, 0.05f, 0.10f / trick.Seconds); else Show(_look.Clip, 0.06f, _look.TopOfClip / _look.Wind); Flash(tint, 0.45f);
         return true;
     }
 
     private static readonly Color Gold = new("ffc24a");
     private Color _glow = Gold;
+    private StrikeLook _look = StrikeLook.Of("");
 
     private Vector3 StepStrike(float dt)
     {
-        const float hit = StrikeWind + StrikeFall; var before = _strikeAge; _strikeAge += dt; var foe = _target!; var gone = !IsInstanceValid(foe) || !foe.Solid;
-        if (_strikeAge < StrikeWind)
+        var look = _look; var hit = look.Wind + look.Fall; var before = _strikeAge; _strikeAge += dt; var foe = _target!; var gone = !IsInstanceValid(foe) || !foe.Solid;
+        if (look.False is { } trick && before < trick.Seconds && _strikeAge >= trick.Seconds) { _effects.Slash(this, trick.Slash, 0.8f * Tall); Show(look.Clip, 0.07f, look.TopOfClip / (look.Wind - trick.Seconds)); }
+        if (_strikeAge < look.Wind)
         {
             if (!gone) TurnToward(YawTo(foe.Position - Position), 9, dt);
             if ((int)(_strikeAge / 0.11f) != (int)(before / 0.11f)) _effects.Gather(HandPosition(), 1.1f * Tall, _glow);
         }
-        else if (before < StrikeWind) { Pace(1); _effects.Slash(this, 2, 1.55f * Tall); }
+        else if (before < look.Wind) { Pace(1); _effects.Slash(this, look.Slash, look.Size * Tall); }
         if (before < hit && _strikeAge >= hit)
         {
             var to = gone ? Vector3.Zero : foe.Position - Position; var level = Mathf.Abs(to.Y) < 3; to.Y = 0;
-            if (!gone && level && to.Length() - foe.Bulk < SwingReach && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe) is > 0 and var damage) StruckHard?.Invoke(foe, damage);
+            if (!gone && level && to.Length() - foe.Bulk < SwingReach && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe) is > 0 and var damage) StruckHard?.Invoke(foe, damage, _strike!.Id);
             _effects.Dust(Position + Facing * 1.3f, 14);
         }
         if (_strikeAge >= (float)_strike!.Seconds) { _strike = null; return Vector3.Zero; }
-        if (gone || _strikeAge is < StrikeWind - 0.12f or > hit) return Vector3.Zero;
+        if (gone || _strikeAge < look.Wind - 0.12f || _strikeAge > hit) return Vector3.Zero;
         return Facing * Mathf.Min(Mathf.Max(0, foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall) / Mathf.Max(hit - _strikeAge, 0.03f), 22);
     }
 

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "system": "general",
+  "skills": [
+    {
+      "id": "second_wind",
+      "number": 20,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "low_hp_self"
+      ],
+      "unlock": [
+        {
+          "counter": "recoveries",
+          "gte": 5
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    }
+  ]
+}

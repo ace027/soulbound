@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, three fighting skills to earn and use, three spells to learn, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, six fighting skills to earn and use, three spells to learn, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 ## Play it
 
@@ -51,7 +51,11 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 - **Parry:** block 50 melee hits. A guard raised just in time stops the blow and staggers.
 - **Power Strike:** land 50 heavy hits (the third swing of a chain) on 5 or more kinds of foes. Each foe a heavy swing hits counts once. The fifth kind is only met in the dungeon, or by taking on someone far too strong. The rule in the data also accepts 50 kills across 5 species, because the simulator has no heavy swings. It costs 11.6 Will, takes a second, hits one foe and staggers it, which stops the blow it was making.
 - **Battle Cry:** fight outnumbered 10 times. It costs 6 Will. Foes within 10 m who are already fighting and not behind a wall deal 20% less damage for 8 seconds, and the player deals 10% more. Using it again renews it.
-- `src/Soulbound.Rules/LiveSkills.cs` decides all of this. Battle Cry's numbers are test values under `assumed.liveCombat`. `Player` moves and `Main` shows it. A `skill.*.now` string says what a skill does here.
+- **Counterblow** (passive): strike right after a block 30 times. An attack pressed within 0.6 seconds of stopping a blade or a body with the guard is a counter: it lands after 0.15 seconds and is worth a full attack. It costs nothing and earns no Will. The guard can stay up.
+- **Second Wind** (passive): recover from under 10% health 5 times. It counts when a foe's blow took you that low and you get back to half without falling. Once in a fight, a blow that leaves you under a quarter gives back a tenth of your health. A life with the birthright of the same name only gets the birthright's.
+- **Feint:** bait 20 attacks that miss, by stepping out of the mark or dodging. It costs 10.2 Will: a false swing, then a real one of power 6 that ignores armor. It doesn't stagger.
+- These last three are in `LiveTechniques.cs`, and their numbers are test values under `assumed.liveTechniques`. The simulator doesn't know them: they come from the `data/skills.*.game.json` files. `.claude/skills/add-skill` explains how to add another one.
+- `src/Soulbound.Rules/LiveSkills.cs` decides the rest. Battle Cry's numbers are test values under `assumed.liveCombat`. `Player` moves and `Main` shows it. A `skill.*.now` string says what a skill does here.
 - **To judge fights with the skills at hand**, start with `--trained`: a normal first birth, but the life already knows all three and is level 6. The screen says "Test start". Nothing is saved, so nothing carries over.
 
 ## Magic
@@ -130,6 +134,9 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--model=FOLDER`: saves the Human (or another race, with `--race=elf`) from all sides, near and far, plus a sheet of every move, in the game's own light, and at night, at sunset and in rain.
 - `--trained`: a test start whose first life knows Parry, Power Strike and Battle Cry. Works with the others, for example `--delve`.
 - `--spells`: `--trained`, and the life also knows the three bolts. Works with the others, for example `--delve`.
+- `--knows=feint,counterblow`: the first life also starts with these skills. Works with the others, for example `--trained --delve`.
+- `--techniques`: earns and uses each skill that `assumed.liveTechniques` lists, against real creatures, and prints what worked. `--only=feint` for some of them.
+- `--technique-shots=FOLDER`: a picture of each of them. Add `--fixed-fps 60` before the `--`.
 - `--magic`: learns a spell and throws all three in the real world, against walls and from safe ground, and prints what worked.
 - `--spell-shots=FOLDER`: pictures of the Weaving page and the spells. Add `--fixed-fps 60` before the `--`, and `--only=page` for some of them: each takes about a minute without a graphics card.
 - `--skill-shots=FOLDER`: pictures of the skills in use, the bar and the card. Add `--fixed-fps 60` before the `--`, and `--only=3-land,5-cry` for some of them.
