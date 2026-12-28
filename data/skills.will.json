@@ -14,12 +14,28 @@
       "power": 8,
       "unlock": [
         {
-          "counter": "kills",
-          "gte": 50
+          "anyOf": [
+            {
+              "counter": "kills",
+              "gte": 50
+            },
+            {
+              "counter": "heavy_hits",
+              "gte": 50
+            }
+          ]
         },
         {
-          "distinct": "species",
-          "distinctGte": 5
+          "anyOf": [
+            {
+              "distinct": "species",
+              "distinctGte": 5
+            },
+            {
+              "distinct": "heavy_targets",
+              "distinctGte": 5
+            }
+          ]
         }
       ],
       "source": "designer",

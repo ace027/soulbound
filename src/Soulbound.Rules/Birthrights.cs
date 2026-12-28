@@ -198,6 +198,8 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
 /// <summary>Things only a played life counts. The simulator doesn't emit them, so no unlock rule may read them.</summary>
 public static class LiveCounters
 {
-    public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left";
-    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft];
+    public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left", HeavyHits = "heavy_hits";
+    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits];
+    /// <summary>The kinds of foes a heavy swing has landed on.</summary>
+    public const string HeavyTargets = "heavy_targets";
 }

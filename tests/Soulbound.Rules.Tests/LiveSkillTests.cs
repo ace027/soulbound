@@ -1,0 +1,136 @@
+using Soulbound.Rules;
+
+namespace Soulbound.Rules.Tests;
+
+/// <summary>The active skills used by hand: what they cost, what they do, and how they are earned in play.</summary>
+public class LiveSkillTests
+{
+    private static LiveCombatAssumed Live => TestData.Config.Assumed.LiveCombat;
+    private static LiveCombat Start(params string[] skills)
+    {
+        var life = TestData.NewLife(); foreach (var id in skills) life.Skills[id] = new SkillState { Id = id };
+        return new LiveCombat(TestData.Content, life, TestData.Content.Regions["sunfields"], new Random(3));
+    }
+    private static Foe Foe(string id = "dire_boar", double toughness = 1)
+    {
+        var foe = Combat.MakeFoe(TestData.Content, TestData.Content.Creatures[id], 1);
+        return toughness == 1 ? foe : new Foe { Def = foe.Def, Level = 1, Lf = foe.Lf, Hp = foe.Hp * toughness, MaxHp = foe.MaxHp * toughness, Armor = foe.Armor };
+    }
+
+    /// <summary>Swing at a foe until there is this much Will.</summary>
+    private static void BuildWill(LiveCombat f, Foe on, double will) { while (f.Will < will) { var s = f.StartSwing()!; f.SwingLands(on); f.Advance(s.Seconds + 1e-6); } }
+
+    [Fact]
+    public void TheBarHoldsUsableSkillsInTheOrderTheyWereEarned()
+    {
+        Assert.Empty(Start("parry", "stone_skin", "shadow_meld").SkillBar);
+        Assert.Equal(["battle_cry", "power_strike"], Start("parry", "battle_cry", "power_strike").SkillBar);
+        Assert.Equal(SkillUse.NotKnown, Start().StartSkill("power_strike", [Foe()]));
+        Assert.Equal(SkillUse.NotKnown, Start("parry").StartSkill("parry", [Foe()]));
+    }
+
+    [Fact]
+    public void PowerStrikeCostsTheFormulasWillAndNothingWithoutATarget()
+    {
+        var f = Start("power_strike"); var boar = Foe(toughness: 100); f.Engage(boar);
+        Assert.Equal(11.6, f.WillCost("power_strike"), 9);
+        Assert.Equal(SkillUse.NotEnoughWill, f.StartSkill("power_strike", [boar]));
+        BuildWill(f, boar, 12); var before = f.Will;
+        Assert.Equal(SkillUse.NoTarget, f.StartSkill("power_strike", [])); Assert.Equal(before, f.Will);
+        Assert.Equal(SkillUse.Started, f.StartSkill("power_strike", [boar])); Assert.Equal(before - 11.6, f.Will, 9);
+        Assert.Null(f.StartSwing()); Assert.Equal(SkillUse.Busy, f.StartSkill("power_strike", [boar]));
+        Assert.Equal(TestData.Config.Assumed.Combat.PlayerAttackIntervalSeconds, f.CurrentTechnique!.Seconds);
+    }
+
+    [Fact]
+    public void PowerStrikeHitsOnceAsHardAsItsPowerSaysAndStaggers()
+    {
+        double total = 0; const int strikes = 300;
+        for (var i = 0; i < strikes; i++)
+        {
+            var life = TestData.NewLife(); life.Skills["power_strike"] = new SkillState { Id = "power_strike" };
+            var f = new LiveCombat(TestData.Content, life, TestData.Content.Regions["sunfields"], new Random(i)); var boar = Foe(toughness: 100); f.Engage(boar);
+            BuildWill(f, boar, 12); f.StartSkill("power_strike", [boar]); f.Advance(0.5);
+            total += f.TechniqueLands(boar); Assert.Equal(0, f.TechniqueLands(boar));
+            Assert.True(boar.NextAttack >= f.Time + Live.StaggerSeconds - 1e-9); Assert.Null(f.FoeStrikes(boar, true));
+        }
+        var expected = Formulas.Damage(TestData.Spec.Combat, 8, 1, Formulas.Mitigation(TestData.Spec.Combat, 10, 1));
+        Assert.InRange(total / strikes / expected, 0.98, 1.02);
+    }
+
+    /// <summary>The review's condition: striking with everything there is can't keep a strong foe from ever striking back.</summary>
+    [Theory]
+    [InlineData("knight")]
+    [InlineData("slayer")]
+    public void StaggersCannotBeChained(string id)
+    {
+        var f = Start("power_strike", "battle_cry"); var foe = Foe(id, 100); f.Engage(foe); int blows = 0, strikes = 0; double quiet = 0, longest = 0;
+        for (var t = 0.0; t < 120; t += 1 / 60.0)
+        {
+            f.Life.Hp = LifeEngine.Derive(f.Life).MaxHp;   // only the rhythm matters here; blows taken feed Will, which helps the player most
+            if (f.StartSkill("power_strike", [foe]) == SkillUse.Started) strikes++; else f.StartSwing();
+            if (f.CurrentTechnique is not null) f.TechniqueLands(foe); else f.SwingLands(foe);
+            if (f.FoeStrikes(foe, true) is not null) { blows++; quiet = 0; } else longest = Math.Max(longest, quiet += 1 / 60.0);
+            f.Advance(1 / 60.0);
+        }
+        Assert.True(strikes > 10, $"{strikes} strikes"); Assert.True(blows > 30, $"{blows} blows"); Assert.True(longest < 4, $"{longest} s without a blow");
+    }
+
+    [Fact]
+    public void ABattleCryShakesOnlyThoseFightingAndRenewsItself()
+    {
+        var f = Start("battle_cry"); Foe near = Foe(toughness: 100), late = Foe(toughness: 100), resting = Foe(); f.Engage(near); f.Engage(late); BuildWill(f, near, 13);
+        Assert.Equal(SkillUse.NoTarget, f.StartSkill("battle_cry", [resting])); Assert.Equal(2, f.Foes.Count);
+        var before = f.Will; Assert.Equal(SkillUse.Started, f.StartSkill("battle_cry", [near, resting])); Assert.Equal(before - 6, f.Will, 9);
+        Assert.True(f.Shaken(near)); Assert.False(f.Shaken(late)); Assert.False(f.Shaken(resting)); Assert.Equal(2, f.Foes.Count);
+        f.Advance(3); BuildWill(f, near, 6); var left = f.CrySecondsLeft; Assert.True(left < 5.01);
+        Assert.Equal(SkillUse.Started, f.StartSkill("battle_cry", [near, late])); Assert.Equal(Live.BattleCryLastsSeconds, f.CrySecondsLeft, 9);
+        f.Advance(Live.BattleCryLastsSeconds + 0.01); Assert.False(f.Shaken(near)); Assert.Equal(0, f.CrySecondsLeft);
+    }
+
+    [Fact]
+    public void ACryChangesWhatBothSidesDealByTheTestValues()
+    {
+        // The same rolls with and without the cry, so the only difference is the cry.
+        (double Dealt, double Taken) Trade(bool cry)
+        {
+            var life = TestData.NewLife(); life.Skills["battle_cry"] = new SkillState { Id = "battle_cry" };
+            var f = new LiveCombat(TestData.Content, life, TestData.Content.Regions["sunfields"], new Random(5)); var boar = Foe(toughness: 100); f.Engage(boar); BuildWill(f, boar, 6);
+            if (cry) f.StartSkill("battle_cry", [boar]);
+            f.Advance(Live.BattleCrySeconds + 0.01); f.StartSwing(); var dealt = f.SwingLands(boar); f.Advance(1);
+            return (dealt, f.FoeStrikes(boar, true)!.Value.Damage);
+        }
+        var plain = Trade(false); var roused = Trade(true);
+        Assert.Equal(1.1, roused.Dealt / plain.Dealt, 6); Assert.Equal(0.8, roused.Taken / plain.Taken, 6);
+    }
+
+    [Fact]
+    public void UsingASkillTeachesItOnceTheFightEnds()
+    {
+        var f = Start("power_strike"); var boar = Foe(); f.Engage(boar); BuildWill(f, boar, 12); f.StartSkill("power_strike", [boar]); f.TechniqueLands(boar);
+        Assert.Equal(1, f.Life.Skills["power_strike"].UsesSingle);
+        EncounterSummary? end = null; for (var i = 0; i < 600 && end is null; i++) { f.StartSwing(); f.SwingLands(boar); end = f.Advance(0.1); }
+        Assert.NotNull(end); Assert.True(f.Life.Skills["power_strike"].Points > 0);
+    }
+
+    [Fact]
+    public void HeavySwingsThatLandCountOnceForEachFoeAndEarnPowerStrike()
+    {
+        var f = Start(); var skill = TestData.Content.Skills["power_strike"]; Foe a = Foe(toughness: 1000), b = Foe("bandit", 1000);
+        for (var i = 0; i < 3; i++) { var s = f.StartSwing()!; if (i < 2) { f.SwingLands(a); f.SwingLands(b); } else { f.SwingLands(a); f.SwingLands(a); f.SwingLands(b); } f.Advance(s.Seconds + 1e-6); }
+        Assert.Equal(2, f.Life.Counter(LiveCounters.HeavyHits)); Assert.Equal(2, f.Life.DistinctCount(LiveCounters.HeavyTargets));
+        Assert.Equal((2, 50), f.Toward(skill));
+        f.Life.Counters[LiveCounters.HeavyHits] = 50; Assert.Equal((2, 5), f.Toward(skill)); Assert.False(LifeEngine.RuleHolds(f.Life, skill.Unlock, skill));
+        foreach (var id in new[] { "goblin_raider", "mimic", "wisp_swarm" }) f.Life.AddDistinct(LiveCounters.HeavyTargets, id);
+        Assert.Contains("power_strike", LifeEngine.CheckUnlocks(f.Life));
+    }
+
+    [Fact]
+    public void ASimulatedLifeNeverSeesTheNewCounters()
+    {
+        var life = TestData.NewLife(); var boar = Foe();
+        var result = Combat.Fight(TestData.Content, life, [boar], new FightOptions { Region = TestData.Content.Regions["sunfields"] }, new Random(1));
+        Encounters.Apply(TestData.Content, life, result, [boar], new FightOptions { Region = TestData.Content.Regions["sunfields"] }, 1, new Random(1));
+        Assert.Equal(0, life.Counter(LiveCounters.HeavyHits)); Assert.Equal(0, life.DistinctCount(LiveCounters.HeavyTargets));
+    }
+}
