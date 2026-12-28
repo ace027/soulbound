@@ -168,6 +168,68 @@ class Mesh:
         return ob
 
 
+def sq(v, power):
+    """Roundness: 2 is an ellipse, higher is boxier."""
+    return math.copysign(abs(v) ** (2 / power), v)
+
+
+def ring(center, w, front, back, power=2.0, n=24):
+    """A flat cross-section with its own front and back depth. Point 0 is the left side, a quarter turn on is the front."""
+    out = []
+    for j in range(n):
+        a = TAU * j / n
+        c, s = sq(math.cos(a), power), sq(math.sin(a), power)
+        out.append(Vector(center) + Vector((w * c, -(front if s > 0 else back) * s, 0)))
+    return out
+
+
+def chain(joints, blend=0.05):
+    """Weights along a chain of (bone, start point) joints, blended across each joint."""
+    joints = [(b, Vector(p)) for b, p in joints]
+
+    def at(v):
+        w, left = {}, 1.0
+        for i in range(len(joints) - 1, 0, -1):
+            bone, p = joints[i]
+            prev = joints[i - 1][1]
+            nxt = joints[i + 1][1] if i + 1 < len(joints) else p + (p - prev)
+            axis = ((p - prev).normalized() + (nxt - p).normalized()).normalized()
+            k = min(max((v - p).dot(axis) / (2 * blend) + 0.5, 0), 1)
+            k = k * k * (3 - 2 * k)
+            if left * k > 0.001:
+                w[bone] = left * k
+            left *= 1 - k
+        if left > 0.001:
+            w[joints[0][0]] = left
+        return w
+    return at
+
+
+def make_rig(name, bones):
+    """bones: name -> (parent, head, tail)."""
+    rig = bpy.data.objects.new(name, bpy.data.armatures.new(name))
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for b, (parent, head, tail) in bones.items():
+        e = rig.data.edit_bones.new(b)
+        e.head, e.tail = head, tail
+        if parent:
+            e.parent = rig.data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for pb in rig.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+    return rig
+
+
+def turn(rx=0, ry=0, rz=0):
+    """Degrees about the character's own axes, Y first, then X, then Z."""
+    return (Matrix.Rotation(math.radians(rz), 3, "Z") @ Matrix.Rotation(math.radians(rx), 3, "X") @ Matrix.Rotation(math.radians(ry), 3, "Y"))
+
+
+FPS = 60
+
+
 STRIDE = {"hips": 1.0}   # how much longer the legs are than the ones the clips were written for
 REST = {}   # bone -> a turn applied before every pose, so poses can be written against another rest pose
 FROM = {}   # bone -> the turn that brings the model's own rest pose to the one the poses are written for
