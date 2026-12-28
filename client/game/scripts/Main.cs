@@ -289,7 +289,8 @@ public partial class Main : Node3D
 
     private bool _attack, _dodge, _jump, _use, _gift;
 
-    private void Hold(bool held) { _held = held; Input.MouseMode = held ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible; }
+    /// <summary>Take the mouse for looking around, or give it back. Taking pictures leaves it alone.</summary>
+    private void Hold(bool held) { if (_birthShots is not null) return; _held = held; Input.MouseMode = held ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible; }
 
     private Intent Read()
     {
@@ -380,10 +381,13 @@ public partial class Main : Node3D
     {
         async System.Threading.Tasks.Task Wait(double seconds) => await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
         void Press(Key key, bool down) => Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down });
-        void Click(MouseButton button, bool down) => Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = new Vector2(400, 400) });
+        void Click(MouseButton button, bool down) => Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = GetWindow().GetFinalTransform() * GetViewport().GetVisibleRect().GetCenter() });
         async System.Threading.Tasks.Task<Vector3> Walk(Key key) { var from = _player.Position; Press(key, true); await Wait(0.5); Press(key, false); var moved = _player.Position - from; await Wait(0.4); return moved; }
+        async System.Threading.Tasks.Task Until(Func<bool> done) { for (var i = 0; i < 300 && !done(); i++) await Wait(0.1); }
+        var missed = 0; void Must(bool worked, string what) { if (!worked) missed++; GD.Print($"{(worked ? "ok  " : "FAIL")} {what}"); }
         async System.Threading.Tasks.Task Hit(Control on)
         {
+            await Until(on.CanProcess);   // buttons fade in by the game's clock, which runs behind when frames are slow
             var at = GetWindow().GetFinalTransform() * on.GetGlobalRect().GetCenter(); Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Wait(0.05);
             foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }); await Wait(0.05); }
         }
@@ -416,23 +420,21 @@ public partial class Main : Node3D
         // Fall to a boar down there, then go through every button between two lives.
         async System.Threading.Tasks.Task Push(Node screen, string word)
         {
-            var button = screen.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == Ui.Word(_content, word)); var at = GetWindow().GetFinalTransform() * button.GetGlobalRect().GetCenter();
-            Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Wait(0.05);
-            foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }); await Wait(0.05); }
+            if (screen.FindChildren("*", "Button", true, false).Cast<Button>().FirstOrDefault(b => b.Text == Ui.Word(_content, word)) is { } button) await Hit(button); else Must(false, $"a button that says {word}");
         }
-        async System.Threading.Tasks.Task Until(Func<bool> done) { for (var i = 0; i < 300 && !done(); i++) await Wait(0.1); }
         _fight.Life.Hp = 1; _player.Place(_dungeon.All.First(d => d.Kind == Kind.Boar).Position + new Vector3(2.4f, 0, 0), 0); await Until(() => _fallen is not null); await Wait(3); GD.Print($"Fell to {_fight.KilledBy}, {FallenScreen.Clock(_fight.RevivalSecondsLeft)} left");
         await Push(_fallen!, "fallen.help"); GD.Print($"Help called {_fallen!.CalledFor >= 0}");
         await Push(_fallen, "fallen.watch"); var watching = _fallen.Watching; Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.1); GD.Print($"Watching {watching}, after Esc {_fallen.Watching}");
         await Push(_fallen, "fallen.let_go"); var once = _fight.LifeOver; await Push(_fallen, "fallen.sure"); GD.Print($"Let go once ends the life {once}, twice {_fight.LifeOver}");
-        await Until(() => _drift is not null); await Wait(1); Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(2);   // a click skips the telling
-        var left = _drift!.Chosen; var card = GetWindow().GetFinalTransform() * _drift.FirstCard.GetGlobalRect().GetCenter();
-        foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = card, GlobalPosition = card }); await Wait(0.05); }
-        GD.Print($"Imprints chosen {left}, after a click {_drift.Chosen}");
-        await Push(_drift, "drift.reborn"); GD.Print($"Reborn {_drift.Reborn is not null}"); await Wait(5.2); var shut = !_drift.CanWake; await Hit(_drift.Birthrights!.Cards[2]); GD.Print($"Waking waits for a birthright {shut}, then not {_drift.CanWake}"); await Wait(0.3);
+        await Until(() => _drift is not null); await Wait(1);
+        var telling = _drift!.Telling; Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(0.2); Must(telling && !_drift.Telling, "a click skips the story");
+        var left = _drift.Chosen; await Hit(_drift.FirstCard); Must(_drift.Chosen == left + 1, "a click picks an imprint");
+        await Push(_drift, "drift.reborn"); Must(_drift.Reborn is not null, "a click is reborn");
+        if (_drift.Birthrights is null) { GetTree().Quit(1); return; }
+        await Until(_drift.Birthrights.Cards[2].CanProcess); var shut = !_drift.CanWake; await Hit(_drift.Birthrights.Cards[2]); Must(shut && _drift.CanWake, "waking waits for a birthright, and a click picks one"); await Wait(0.3);
         Press(Key.Enter, true); Press(Key.Enter, false); await Until(() => _drift is null); await Wait(0.3); w = await Walk(Key.W);
         GD.Print($"Woke as {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id} with {_fight.Life.Hp:0} HP, life {_soul.Lives + 1}, W {w.Length():0.0}, in the open {!Dungeon.Under(_player.Position) && _world.Below is null}, core whole again {!_dungeon.State.Dark}");
-        GetTree().Quit();
+        GetTree().Quit(missed == 0 ? 0 : 1);
     }
 
     /// <summary>"--fights=FOLDER": one picture of each kind of creature about to strike. Nothing is drawn between pictures, so it runs fast; "--fixed-fps 60" keeps the time right.</summary>

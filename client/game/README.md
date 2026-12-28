@@ -66,7 +66,7 @@ The first time, run `godot --headless --path client/game --import` before playin
 Put these after `--` on the Godot command line. The ones that take pictures need a window; the others also run with `--headless --fixed-fps 60`.
 
 - `--play=100`: a bot plays for 100 seconds, then prints fights, blocks and frame times. Add `--careless` for a bot that never guards: it falls, lets go and is reborn, over and over. Add `--rescue` as well and its calls for help are answered, to test being revived.
-- `--controls`: presses every key and button and prints what each did, including the first birth, one fall, the Drift and the next life.
+- `--controls`: presses every key and button and prints what each did, including the first birth, one fall, the Drift and the next life. It works with `--headless` or in a window, and ends with an error code if a click in the Drift misses.
 - `--meet=knight` (or another creature's id) with `--play`: starts beside that creature, already angry.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
