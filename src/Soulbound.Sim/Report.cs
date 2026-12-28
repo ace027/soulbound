@@ -48,7 +48,7 @@ public static class ReportBuilder
         L("**One seed.** A single run is for debugging and determinism checks. Spec 'Sample size and comparisons': judge results and changes with a batch of 20 seeds at 1,000 bots (`tools/batch.py`), reported as medians with 90% ranges and paired differences. Rows with fewer than 100 lives are too few to read from one run.");
         L();
         L($"Bot mix (the spec's 25/15/15/10/15 shares renormalised): {string.Join(", ", run.Mix.Select(kv => $"{kv.Value} {kv.Key}"))}. Schedules: {string.Join(", ", run.Schedules.Select(kv => $"{kv.Value} {kv.Key}"))}.");
-        L($"Content: {c.Races.Count} races, {c.Skills.Count} skills, {c.SimulatedCreatures.Count()} creatures in {c.SimulatedCreatures.Select(x => x.Family).Distinct().Count()} families, {c.Regions.Count} regions.");
+        L($"Content: {c.Races.Count} races, {c.SimulatedSkills.Count()} skills, {c.SimulatedCreatures.Count()} creatures in {c.SimulatedCreatures.Select(x => x.Family).Distinct().Count()} families, {c.Regions.Count} regions.");
         var locked = c.Races.Values.SelectMany(r => r.Forms).Count(f => f.Rule is null);
         var allForms = c.Races.Values.SelectMany(r => r.Forms).Count();
         L($"{locked} of {allForms} evolution forms need systems Phase 1 does not simulate (armies, factions, oaths, Mythic foes), so those branches are marked **not testable yet** and stay locked.");
@@ -280,7 +280,7 @@ public static class ReportBuilder
         var totalSkills = Num.Sorted(lives.Select(l => (double)(l.CatalogSkills + l.RaceSkills)));
         var catalogSkills = Num.Sorted(lives.Select(l => (double)l.CatalogSkills));
         L($"Per life (catalog skills + race skills): mean {Num.F(Num.Mean(totalSkills))}, median {Num.F(Num.Percentile(totalSkills, 0.5))}, p10 {Num.F(Num.Percentile(totalSkills, 0.1))}, p90 {Num.F(Num.Percentile(totalSkills, 0.9))}, max {Num.F(Num.Max(totalSkills), "0")}. Catalog skills alone: median {Num.F(Num.Percentile(catalogSkills, 0.5))}. Spec target: 10–20 per typical life, from a catalog of 200+.");
-        L($"The starter catalog has only {c.Skills.Count} skills, so the upper range is out of reach by construction.");
+        L($"The starter catalog has only {c.SimulatedSkills.Count()} skills, so the upper range is out of reach by construction.");
         L();
         L("| Personality | Lives | Median skills | Mean |");
         L("|---|---|---|---|");
