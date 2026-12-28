@@ -54,7 +54,7 @@ public partial class WeavingScreen : CanvasLayer
         string Aspect(string id) => _content.Name("aspect", id);
         var name = Ui.Centered(Hud.Title, 24, Hud.Ink); name.Text = _content.Name("skill", spell.Id); name.AutowrapMode = TextServer.AutowrapMode.Off;
         var kind = Ui.Centered(Hud.Strong, 13, tint); kind.Text = Aspect(aspect);
-        var motes = Hud.Stack<VBoxContainer>(6);
+        var motes = Hud.Stack<VBoxContainer>(6); motes.CustomMinimumSize = new Vector2(0, 78);
         foreach (var part in weave.Core) motes.AddChild(Motes(part.Aspect, part.Count, Say("core", part.Count, Aspect(part.Aspect))));
         foreach (var (anchor, count) in Weave.Anchors[weave.Shape]) motes.AddChild(Motes(anchor, count, Say("anchor", count, Aspect(anchor))));
         foreach (var more in weave.Modifiers) motes.AddChild(Motes("any", more.Motes, Say(more.Kind, more.Motes)));

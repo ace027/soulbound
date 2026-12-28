@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, three fighting skills to earn and use, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, three fighting skills to earn and use, three spells to learn, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 ## Play it
 
@@ -22,7 +22,8 @@ The first time, run `godot --headless --path client/game --import` before playin
 | Dodge | Q or Ctrl | B |
 | Jump | Space | A |
 | Use (doors, chests, the core) | E | Y |
-| Use a skill | 1 to 4 | Hold LT, then X, Y, B or A |
+| Use a skill | 1 to 8 | Hold LT (the first four) or RT (the rest), then X, Y, B or A |
+| Weaving page | C | D-pad left |
 | Use an active birthright | F | LB and RB together |
 | Show the next title | T | D-pad up |
 | Evolution page (skip the sequence) | R (Space) | D-pad down (A) |
@@ -46,12 +47,22 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 
 ## Skills in a fight
 
-- **The bar** has four places on keys 1 to 4, filled in the order skills are earned. A skill is gold while there is Will enough for it. Will starts each fight low and fills by hitting, timing guards and dodges, and being hurt. Parry works through the guard, so it takes no place.
+- **The bar** has eight places on keys 1 to 8, filled in the order skills are earned. The last four only show once they hold something, and a spell being learned comes last. A skill is gold while there is Will enough for it. Will starts each fight low and fills by hitting, timing guards and dodges, and being hurt. Parry works through the guard, so it takes no place.
 - **Parry:** block 50 melee hits. A guard raised just in time stops the blow and staggers.
 - **Power Strike:** land 50 heavy hits (the third swing of a chain) on 5 or more kinds of foes. Each foe a heavy swing hits counts once. The fifth kind is only met in the dungeon, or by taking on someone far too strong. The rule in the data also accepts 50 kills across 5 species, because the simulator has no heavy swings. It costs 11.6 Will, takes a second, hits one foe and staggers it, which stops the blow it was making.
 - **Battle Cry:** fight outnumbered 10 times. It costs 6 Will. Foes within 10 m who are already fighting and not behind a wall deal 20% less damage for 8 seconds, and the player deals 10% more. Using it again renews it.
 - `src/Soulbound.Rules/LiveSkills.cs` decides all of this. Battle Cry's numbers are test values under `assumed.liveCombat`. `Player` moves and `Main` shows it. A `skill.*.now` string says what a skill does here.
 - **To judge fights with the skills at hand**, start with `--trained`: a normal first birth, but the life already knows all three and is level 6. The screen says "Test start". Nothing is saved, so nothing carries over.
+
+## Magic
+
+- **A first spell** is woven by hand. The Weaving page (C, only in peace) shows three bolts, what goes into each and what it costs. Pick one and cast it: by hand it takes 1.5 seconds, and after 5 finished casts it is a skill that takes 0.35. A blow or a dodge breaks a cast off, which costs nothing and doesn't count. The cast needn't hit anything. Changing to another spell keeps the casts already made.
+- **The bolts** cost 5 motes each, the number of motes in their weave: **Ember** (6 at once and 2 more as a burn over 4 seconds), **Tide** (6, and pushes about 2 m) and **Radiant** (8).
+- **Motes** are the blue bar. They flow back at 1.5 a second times how dense the aether is for the aspect cast last. Radiance and Vita are dense in the Sunfields, so a Radiant Bolt is paid back faster.
+- **Aiming.** A bolt goes to the foe nearest to where the view points, within 18 m and in sight, or straight ahead. It bends a little, and stops at the first body or wall.
+- **No safe place to shoot from.** A bolt does nothing to a creature that couldn't answer: from safe ground, from outside the town at a Battlemage, from outside the room the guardian keeps, or from a spot the creature can't come near (`Creature.CanAnswer`).
+- **Ember Touch, Frost Grip and Static Palm** are used as one blow by hand for motes. What else the catalog says they do isn't built, and their cards say so.
+- `src/Soulbound.Rules/Weave.cs` counts a weave's cost, power and stability, and `LiveMagic.cs` decides the rest. The bolts are in `data/skills.magic.game.json`, which the simulator doesn't read. In the client, `Weaving` ties it together, `WeavingScreen` is the page, `Bolts` flies them and `Aspects` holds each aspect's color and sign. Cast times, range, speed, burn time and push are test values under `assumed.liveCombat`.
 
 ## Birthrights and titles
 
@@ -118,6 +129,9 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--studio=FOLDER`: pictures of the Slime, the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.
 - `--model=FOLDER`: saves the Human (or another race, with `--race=elf`) from all sides, near and far, plus a sheet of every move, in the game's own light, and at night, at sunset and in rain.
 - `--trained`: a test start whose first life knows Parry, Power Strike and Battle Cry. Works with the others, for example `--delve`.
+- `--spells`: `--trained`, and the life also knows the three bolts. Works with the others, for example `--delve`.
+- `--magic`: learns a spell and throws all three in the real world, against walls and from safe ground, and prints what worked.
+- `--spell-shots=FOLDER`: pictures of the Weaving page and the spells. Add `--fixed-fps 60` before the `--`, and `--only=page` for some of them: each takes about a minute without a graphics card.
 - `--skill-shots=FOLDER`: pictures of the skills in use, the bar and the card. Add `--fixed-fps 60` before the `--`, and `--only=3-land,5-cry` for some of them.
 - `--clip=fight:8`: plays one staged shot for a video, then quits. Meant for `tools/record.py`.
 - `--shots=FOLDER`: saves pictures of the shrine, the Human, a boar, a fight and the unlock. Add `--fixed-fps 60` before the `--` so motion looks right.
@@ -157,9 +171,10 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
 ## Known limits
 
 - The town is empty and its doors don't open. Townspeople need the finished Human. Once they live there, new souls should start there instead of at the wayshrine, as the spec says.
-- Time and weather only change the look. The aether shifts in the spec wait until the slice has magic.
+- Time and weather only change the look. The aether shifts in the spec aren't built yet.
 - Guarding spells isn't in the spec. For now a guard works on them, but only melee hits count toward Parry.
-- No magic can be earned here: nothing in the Sunfields gives enough fire, ice, lightning or light affinity. Only the three fighting skills above do something when used.
+- Magic is three bolts. Compounds, bursts, weaves of your own and Mana Sense come later. Casting borrows the guard and swing moves until there is one of its own.
+- The spec doesn't say how a first spell is earned, what stability loss does in numbers, or whether dense aether lowers the cost (Magic tab) or speeds the refill (Numbers tab). The game does the second.
 - The spec's second set of four skills uses Q, E, R and F, which the slice uses for other things.
 - The Battle Will tab lists Power Strike at 10 Will. The Numbers tab's formula gives 11.6, and the game and the simulator use that.
 - Crystals are only counted on screen until there are items.

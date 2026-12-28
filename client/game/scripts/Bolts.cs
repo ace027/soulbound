@@ -30,7 +30,7 @@ public sealed partial class Bolts : Node3D
     public void Throw(Bolt bolt, Vector3 from, Vector3 way, Creature? to)
     {
         var tint = Aspects.Tint(bolt.Spell.Aspect);
-        var orb = new MeshInstance3D { Mesh = Meshes.Diamond(0.2f, Look.Of("toon", ("base_color", tint.Lightened(0.25f)), ("glow", 2.2f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var orb = new MeshInstance3D { Mesh = Meshes.Diamond(0.2f, Look.Of("toon", ("base_color", tint.Lightened(0.05f)), ("glow", 1.4f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(orb); orb.GlobalPosition = from;
         _flying.Add(new Flight(bolt, orb, way.Normalized(), to, (float)_fight.Life.Content.Config.Assumed.LiveCombat.BoltMeters));
         _effects.Ring(from, 0.9f, tint, 0.25f);

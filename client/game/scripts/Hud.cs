@@ -246,7 +246,7 @@ public partial class Hud : CanvasLayer
         var face = new TextureRect { Texture = portrait, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = Control.MouseFilterEnum.Ignore }; frame.AddChild(face); face.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var rim = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore }; var ring = new StyleBoxFlat { DrawCenter = false, BorderColor = Gold }; ring.SetBorderWidthAll(2); ring.SetCornerRadiusAll(42); rim.AddThemeStyleboxOverride("panel", ring);
         Pin(rim, 0, 0, new Vector2(22, 18), new Vector2(80, 80));
-        _name = Text(Title, 19, Ink); _hpText = Text(Strong, 12, Ink); _motes = Text(Strong, 11, Core);
+        _name = Text(Title, 19, Ink); _hpText = Text(Strong, 12, Ink); _motes = Text(Strong, 11, Ink);
         _hp = new Bar(new Vector2(240, 12), Health); _core = new Bar(new Vector2(200, 7), Core); _will = new Bar(new Vector2(200, 7), Gold);
         Pin(Stack<VBoxContainer>(5, _name, Stack<HBoxContainer>(8, _hp, _hpText), Stack<HBoxContainer>(8, _core, _motes), _will), 0, 0, new Vector2(114, 20), new Vector2(340, 80));
     }
@@ -312,7 +312,7 @@ public partial class Hud : CanvasLayer
     private void BuildCast()
     {
         _castName = Text(Strong, 13, Colors.White); _castName.HorizontalAlignment = HorizontalAlignment.Center; _castBar = new Bar(new Vector2(180, 7), Core) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
-        _castBox = Stack<VBoxContainer>(4, _castName, _castBar); _castBox.Visible = false; Pin(_castBox, 0.5f, 0.74f, new Vector2(-120, 0), new Vector2(240, 30));
+        _castBox = Stack<VBoxContainer>(4, _castName, _castBar); _castBox.Visible = false; Pin(_castBox, 0.5f, 0.81f, new Vector2(-120, 0), new Vector2(240, 30));
     }
 
     private void BuildWay()

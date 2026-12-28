@@ -1,2 +1,4 @@
 *.cmd text eol=crlf
 *.patch text eol=lf
+# Bash cannot run a script with Windows line endings.
+*.sh text eol=lf
