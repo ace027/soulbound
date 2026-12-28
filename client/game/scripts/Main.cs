@@ -404,6 +404,9 @@ public partial class Main : Node3D
         // Before the first life: a mouse for the first two questions and a change of mind, keys for the rest.
         await Wait(1.5); await Hit(_first!.Choices[0]); await Wait(0.6); var second = _first.Page; await Hit((Control)_first.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == Ui.Word(_content, "birth.back"))); await Wait(0.6); GD.Print($"A click answers: page {second}, and Back returns to page {_first.Page}");
         for (var i = 0; i < 4; i++) { Press(Key.Enter, true); Press(Key.Enter, false); await Wait(0.6); }
+        var spilling = Ui.Spilling(_first).Count; var longest = BirthrightCards.Longest(_content);
+        foreach (var three in longest.Chunk(3)) { var room = new CenterContainer(); _first.AddChild(room); room.AddChild(new BirthrightCards(_content, new BirthrightDeal(three, []), firstLife: false)); await Wait(0.2); spilling += Ui.Spilling(room).Count; room.QueueFree(); }
+        Must(spilling == 0, $"the words of all {longest.Count} birthrights fit their cards");
         var cards = _first.Choices.Count; var early = _first.Begin!.Disabled; await Hit(_first.Choices[1]); GD.Print($"Enter answers the rest and picks a body. {cards} birthrights dealt, Wake is shut until one is picked: {early}, then {_first.Begin.Disabled}");
         Press(Key.Enter, true); Press(Key.Enter, false); for (var i = 0; i < 50 && _first is not null; i++) await Wait(0.1);
         GD.Print($"Born a {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id}, words kept {_soul.FirstWords.Count}");

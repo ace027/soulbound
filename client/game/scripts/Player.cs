@@ -45,7 +45,7 @@ public partial class Player : Actor
     {
         _fight = fight; _effects = effects; _body = body;
         Load(world, body.Model, "idle", "ready", "walk", "run", "sprint", "fall", "guard");
-        AddChild(_feet = new Feet().Setup(0.32f, 1.7f * Tall)); Model.Scale = body.Stretch;
+        AddChild(_feet = new Feet().Setup(0.32f, Math.Max(1.1f, 1.7f * Tall))); Model.Scale = body.Stretch;
         _sword = Part("sword"); _face = Part("face");
         Show("idle", 0);
     }
