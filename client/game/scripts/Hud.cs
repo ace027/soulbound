@@ -126,7 +126,7 @@ public partial class Hud : CanvasLayer
         var life = fight.Life; SkillDef? best = null; double have = 0, need = 1;
         foreach (var skill in _content.Skills.Values)
         {
-            if (life.Skills.ContainsKey(skill.Id)) continue;
+            if (life.Skills.ContainsKey(skill.Id) || skill.Unlock?.Any(Counts) != true) continue;   // meeting many kinds of foes is no deed to chase by itself
             var (n, of) = fight.Toward(skill);
             if (of > 0 && n / of > have / need) { best = skill; have = n; need = of; }
         }
@@ -135,6 +135,8 @@ public partial class Hud : CanvasLayer
         if (_hintSkill != best.Id) { _hintSkill = best.Id; _hintBar.Fill(); }
         _hintName.Text = _content.Name("skill", best.Id); _hintRule.Text = _content.Text("skill", best.Id, "unlock"); _hintCount.Text = $"{have:0} / {need:0}"; _hintBar.Set(have / need, dt);
     }
+
+    private static bool Counts(Clause c) => c.Counter is not null || c.AnyOf?.Any(Counts) == true;
 
     public void Earned(string skill)
     {
