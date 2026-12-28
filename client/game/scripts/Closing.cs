@@ -23,7 +23,9 @@ public static class Closing
         while (calm < 2 && clock.Elapsed.TotalSeconds < Longest)
         {
             self.Refresh(); var (busy, from) = (self.TotalProcessorTime, clock.Elapsed);
-            await tree.ToSignal(tree.CreateTimer(Look, true, false, true), SceneTreeTimer.SignalName.Timeout);
+            // Godot's movie writer ignores MaxFps, so the game would never look idle and would film every one of those frames.
+            if (OS.HasFeature("movie")) { System.Threading.Thread.Sleep((int)(Look * 1000)); await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame); }
+            else await tree.ToSignal(tree.CreateTimer(Look, true, false, true), SceneTreeTimer.SignalName.Timeout);
             self.Refresh(); var share = (self.TotalProcessorTime - busy) / (clock.Elapsed - from);
             calm = share < Quiet ? calm + 1 : 0;
         }
