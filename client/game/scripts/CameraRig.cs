@@ -15,6 +15,7 @@ public partial class CameraRig : Node3D
     public float Distance { get; set; } = 4.6f;
     /// <summary>How far above the player's feet it looks.</summary>
     public float Eye { get; set; } = 1.25f;
+    public float Fov { set => _camera.Fov = value; }
     public Vector3 Forward => new(Mathf.Sin(Yaw), 0, Mathf.Cos(Yaw));
     public Vector3 Right => new(-Mathf.Cos(Yaw), 0, Mathf.Sin(Yaw));
 

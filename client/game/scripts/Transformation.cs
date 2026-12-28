@@ -34,6 +34,8 @@ public partial class Transformation : Node3D
     /// <summary>Whether the new form has been taken.</summary>
     public bool Changed { get; private set; }
     public float Age => _age;
+    /// <summary>Off while filming, so the hint about skipping isn't in the video.</summary>
+    public bool ShowsSkip { set => _skip.Visible = value; }
 
     /// <summary>The light of a branch, by the affinity that opened it.</summary>
     public static Color Tint(string affinity) => affinity switch
