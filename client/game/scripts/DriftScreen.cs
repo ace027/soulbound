@@ -29,6 +29,7 @@ public partial class DriftScreen : CanvasLayer
     private readonly List<(ColorRect Bar, Label Percent)> _odds = [];
     private float _age, _draw = -1, _waking = -1;
     private int _shown = -1;
+    private bool _light;   // whether the soul light look is on
     private BirthrightCards? _birthrights;
 
     /// <summary>The next life, once it has been drawn.</summary>
@@ -39,9 +40,9 @@ public partial class DriftScreen : CanvasLayer
     internal int Chosen => _soul.Offers.Count(o => o.Chosen);
     internal Button FirstCard => _cards[0];
 
-    public void Setup(ContentSet content, SoulInTheDrift soul, Random chance, Func<DayPart> outside)
+    public void Setup(ContentSet content, SoulInTheDrift soul, Random chance, Func<DayPart> outside, bool light = false)
     {
-        _content = content; _soul = soul; _chance = chance; _outside = outside; Layer = 5;
+        _content = content; _light = light; _soul = soul; _chance = chance; _outside = outside; Layer = 5;
         _back = Ui.Fill(this, new ColorRect { Material = _sky = Look.Of("drift") });
         BuildBoard(); BuildBirth();
         _veil = Ui.Fill(this, new ColorRect { Color = new Color("05070d"), MouseFilter = Control.MouseFilterEnum.Ignore });
@@ -161,6 +162,7 @@ public partial class DriftScreen : CanvasLayer
         var left = Hud.Stack<VBoxContainer>(14,
             Ui.Panel(Ui.Header(Say("keeps"), Hud.Dim), Row(Say("depth"), $"{record.Depth}"), Row(Say("codex"), $"+{_soul.NewInCodex}"), Row(Say("lives"), $"{record.Lives}"), Row(Say("essence_earned"), $"+{_soul.Earned:0}")),
             Ui.Panel(Ui.Header(Say("left"), Hud.Dim), Ui.Para(Say("left_level", life.LifeLevel), new Color("c3cadb"), 13), Ui.Para(Say("left_skills", skills), new Color("c3cadb"), 13), Ui.Para(Say("left_gear"), new Color("c3cadb"), 13)));
+        if (_light) left.AddChild(SoulAura.Panel(_content, SoulLight.Of(_content, record, null)));
         if (_soul.FirstDeath) left.AddChild(Ui.Panel(Ui.Para(Say("lesson"), new Color("cfe0ff"), 13)));
         var gone = left.GetChild(1).GetChild(0);
         if (life.Titles.Count > 0) { var titles = Ui.Para(Say("left_titles", string.Join(", ", life.Titles.Select(t => _content.Name("title", t)))), new Color("c3cadb"), 13); gone.AddChild(titles); gone.MoveChild(titles, 3); }

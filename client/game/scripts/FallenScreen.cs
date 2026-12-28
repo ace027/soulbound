@@ -24,8 +24,9 @@ public partial class FallenScreen : CanvasLayer
     /// <summary>Seconds since the last call for help, or -1.</summary>
     public float CalledFor => _answer;
 
-    public void Setup(ContentSet content, LiveCombat fight, Vector3 body)
+    public void Setup(ContentSet content, LiveCombat fight, Vector3 body, Color? soul)
     {
+        var glow = soul ?? new Color("62c8ff"); var cast = soul?.Lightened(0.4f) ?? new Color("a9d8ff");
         _content = content; _fight = fight; _body = body; var life = fight.Life;
         var drained = new ColorRect { Material = _drain = Look.Of("fallen"), MouseFilter = Control.MouseFilterEnum.Ignore }; Ui.Fill(this, drained);
         _root = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
@@ -50,11 +51,11 @@ public partial class FallenScreen : CanvasLayer
         _watching = Ui.Centered(Hud.Body, 14, Hud.Ink); _watching.Visible = false; Ui.Pin(_root, _watching, 0.5f, 1, new Vector2(-300, -48), new Vector2(600, 24));
         _veil = Ui.Fill(this, new ColorRect { Color = new Color("05070d") with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore });
 
-        _soul = new MeshInstance3D { Mesh = Meshes.Diamond(0.13f, Look.Of("toon", ("base_color", new Color("62c8ff")), ("shade_color", Colors.White), ("glow", 1.0f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        AddChild(_soul); _soul.AddChild(new OmniLight3D { LightColor = new Color("a9d8ff"), LightEnergy = 1.1f, OmniRange = 4.5f });
+        _soul = new MeshInstance3D { Mesh = Meshes.Diamond(0.13f, Look.Of("toon", ("base_color", glow), ("shade_color", Colors.White), ("glow", 1.0f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(_soul); _soul.AddChild(new OmniLight3D { LightColor = cast, LightEnergy = 1.1f, OmniRange = 4.5f });
         _soul.AddChild(new GpuParticles3D
         {
-            Amount = 18, Lifetime = 2.6, LocalCoords = false, VisibilityAabb = new Aabb(-3, -3, -3, 6, 6, 6), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, DrawPass1 = Meshes.Diamond(0.026f, Look.Of("toon", ("base_color", new Color("62c8ff")), ("glow", 1.0f))),
+            Amount = 18, Lifetime = 2.6, LocalCoords = false, VisibilityAabb = new Aabb(-3, -3, -3, 6, 6, 6), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, DrawPass1 = Meshes.Diamond(0.026f, Look.Of("toon", ("base_color", glow), ("glow", 1.0f))),
             ProcessMaterial = new ParticleProcessMaterial { EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere, EmissionSphereRadius = 0.35f, Direction = Vector3.Down, Spread = 25, Gravity = Vector3.Zero, InitialVelocityMin = 0.15f, InitialVelocityMax = 0.45f, ScaleMin = 0.4f, ScaleMax = 1.2f, ScaleCurve = Meshes.Swell() },
         });
         Step(0);

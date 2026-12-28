@@ -26,6 +26,7 @@ void fragment() {
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float h = dot(n, up);
 	ALBEDO = mix(mix(deep_color, base_color, smoothstep(-0.75, 0.05, h)), light_color, smoothstep(0.35, 0.95, h));
+	if (soul_look > 0.5) ALBEDO = mix(ALBEDO, mix(vec3(0.16, 0.34, 0.24), vec3(0.30, 0.50, 0.26), smoothstep(-0.5, 0.8, h)), smoothstep(60.0, 220.0, length(VERTEX)) * 0.72);   // far woods turn one green
 	ROUGHNESS = 1.0;
 }
 

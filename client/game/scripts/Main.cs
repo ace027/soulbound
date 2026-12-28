@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 
 /// <summary>
 /// The vertical slice so far: six races, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--magic" learns and throws every spell. "--trained" starts the first life with the skills the slice teaches, and "--spells" with the three bolts as well. "--no-freeze" leaves out the short stop when a blow lands, to compare, and "--freezes" tries it with every kind of blow. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--magic" learns and throws every spell. "--trained" starts the first life with the skills the slice teaches, and "--spells" with the three bolts as well. "--soul-light" turns on the soul light and the look that comes with it, which are on trial; L puts them away to compare, and K tries on other lights. "--soul-trial=FOLDER" checks it, and "--souls=FOLDER" saves pictures of it. "--no-freeze" leaves out the short stop when a blow lands, to compare, and "--freezes" tries it with every kind of blow. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -51,7 +51,7 @@ public partial class Main : Node3D
     private int _seed = 7;
     private readonly List<double> _frames = [];
     private int _fights, _won, _falls, _skillsUsed;
-    private bool _trained, _filming, _spells;
+    private bool _soulLight, _souls, _trained, _filming, _spells;
     private readonly Dictionary<BlowOutcome, int> _blows = new();
 
     public override void _Ready()
@@ -88,6 +88,9 @@ public partial class Main : Node3D
             if (arg.StartsWith("--technique-shots=")) { _techniqueShots = arg[18..]; _tryGifts = _tryTechniques = true; }
             if (arg.StartsWith("--knows=")) _knows = arg[8..].Split(',');
             if (arg == "--ready") ready = true;
+            if (arg.StartsWith("--souls=")) { _tour = arg[8..]; _souls = _soulLight = SquareLook.Wide = true; }
+            if (arg.StartsWith("--soul-trial=")) { _soulTrial = arg[13..]; _tryGifts = _soulLight = SquareLook.Wide = true; }
+            if (arg == "--soul-light") _soulLight = SquareLook.Wide = true;
             if (arg == "--evolutions") _tryGifts = _tryEvolutions = true;
             if (arg.StartsWith("--evolution-shots=")) { _evolutionShots = arg[18..]; _tryGifts = true; }
             if (arg.StartsWith("--birth-shots=")) _birthShots = arg[14..];
@@ -111,9 +114,9 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
-        if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
+        if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
 
     /// <summary>Put a new life into the world at the wayshrine. The creatures are new, but the world itself goes on: its day and weather never start over.</summary>
@@ -125,7 +128,7 @@ public partial class Main : Node3D
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
         _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _even ?? _chance);
         var body = Body.Of(_content, life.Race);
-        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body); _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
+        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => _tried ?? SoulLight.Of(_content, _soul, life)); _player.Aura.Shown = SquareLook.Wide; _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
         Vector3 Stray(Vector3 home) => _soul.Lives == 0 ? home : home + new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
         foreach (var at in Herd) Spawn(Kind.Boar, _world.Clear(Stray(at), 1.2f));
         foreach (var (kind, x, z) in Wilds) Spawn(kind, _world.Clear(Stray(new Vector3(x, 0, z)), 1));
@@ -323,7 +326,7 @@ public partial class Main : Node3D
     private void Fall()
     {
         _falls++; _idle = 0; _hud.Visible = false; _player.Collapse();
-        AddChild(_fallen = new FallenScreen()); _fallen.Setup(_content, _fight, _player.Position);
+        AddChild(_fallen = new FallenScreen()); _fallen.Setup(_content, _fight, _player.Position, _soulLight ? _player.Aura.Tint : null);
         _fallen.WatchingChanged += watching => { if (_bot is null) Hold(watching); };
         if (_bot is null) Hold(false);
     }
@@ -360,7 +363,7 @@ public partial class Main : Node3D
     {
         CloseFallen(); _idle = 0;
         GetViewport().Disable3D = true;   // the Drift covers everything
-        AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy), _chance, () => _world.Sky.Part);
+        AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy), _chance, () => _world.Sky.Part, _soulLight);
         _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; BeginLife(life); _botGiftAt = 2; GD.Print($"Life {_soul.Lives + 1}: {life.Race.Id}, born holding {life.Birthright?.Id}, carrying [{string.Join(", ", life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left, {_world.Sky.Part} at {_world.Sky.Hour:0.0} h"); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); };
         if (_bot is null) Hold(false);
     }
@@ -428,6 +431,8 @@ public partial class Main : Node3D
                 if (k.PhysicalKeycode == Key.R) _evolve = true;
                 if (k.PhysicalKeycode == Key.C) _weave = true;
                 if (k.PhysicalKeycode == Key.B) _arrange = true;
+                if (k.PhysicalKeycode == Key.L && _soulLight) _player.Aura.Shown = SquareLook.Wide = !SquareLook.Wide;
+                if (k.PhysicalKeycode == Key.K && _soulLight) TryNextSoul();
                 if (k.PhysicalKeycode == Key.Escape) Hold(!_held);
                 break;
             // With a trigger held, the four face buttons are the skill bar and nothing else: the left one for the first four, the right one for the rest.
@@ -450,6 +455,17 @@ public partial class Main : Node3D
     }
 
     private static bool Held(JoyAxis trigger) => Input.GetJoyAxis(0, trigger) > 0.4f;
+
+    private SoulLight? _tried;
+    private int _triedAt;
+
+    /// <summary>With "--soul-light" only: try on the next light, first each way of living, then what mercy and cruelty do, then the soul's own again. It changes nothing about the soul.</summary>
+    private void TryNextSoul()
+    {
+        var ways = _content.Config.Assumed.SoulLight.Ways.Keys.ToList(); var n = _triedAt; _triedAt = (n + 1) % (ways.Count + 3);
+        _tried = n < ways.Count ? SoulShots.Light(ways[n]) : n == ways.Count ? SoulShots.Light(ways[^1], mercy: 0.8) : n == ways.Count + 1 ? SoulShots.Light(ways[^1], cruelty: 0.8) : null;
+        _player.Aura.Settle(); GD.Print($"Soul light: {SoulAura.Tell(_content, _tried ?? SoulLight.Of(_content, _soul, _fight.Life))}");
+    }
 
     /// <summary>Show the next title this life owns.</summary>
     private void NextTitle()

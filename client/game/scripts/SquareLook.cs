@@ -27,6 +27,13 @@ public sealed partial class SquareLook : Node3D
     private const float LawnCalm = 0.72f;
     /// <summary>Air in the distance: metres that stay clear, how fast it thickens after that, and the most it ever covers.</summary>
     private const float AirStart = 62, AirThickness = 0.0050f, AirMost = 0.68f;
+    /// <summary>The same outside the square, only with the soul light look: blue by day, deep blue at night.</summary>
+    private const float WideStart = 80, WideThickness = 0.0034f, WideMost = 0.50f, WideMostNight = 0.36f;
+    private static readonly Color WideDay = new(0.30f, 0.62f, 0.98f), WideNight = new(0.05f, 0.08f, 0.24f);
+
+    /// <summary>Whether the soul light look is on: brighter shade, blue distance, cleaner clouds and greener woods. It is on trial, so it is off unless the game is started with "--soul-light".</summary>
+    public static bool Wide { get => _wide; set { _wide = value; Set("soul_look", value ? 1f : 0f); } }
+    private static bool _wide;
 
     /// <summary>The grade. Colors are as seen on screen, from 0 to 1.</summary>
     private static Vector3 Grade(Vector3 c)
@@ -70,17 +77,25 @@ public sealed partial class SquareLook : Node3D
     private static void Set(string name, Variant value) => RenderingServer.GlobalShaderParameterSet(name, value);
 
     /// <summary>The air and the grade for an eye at this place. The colors of the air are the sky's own.</summary>
-    public void Show(Vector3 eye, Godot.Environment view, Color high, Color low)
+    public void Show(Vector3 eye, Godot.Environment view, Color high, Color low, float night, Color daylight, float overcast)
     {
         if (Off) return;
         var share = eye.Y < -20 ? 0 : 1 - Mathf.SmoothStep(EyeRadius, EyeRadius + EyeFade, Gap(new Vector2(eye.X, eye.Z)));
-        _sheet.Visible = share > 0.004f;
-        if (_sheet.Visible) { _air.SetShaderParameter("amount", share); _air.SetShaderParameter("near_air", new Vector3(high.R, high.G, high.B)); _air.SetShaderParameter("far_air", new Vector3(low.R, low.G, low.B)); }
+        _sheet.Visible = share > 0.004f || Wide && eye.Y > -20;
+        if (_sheet.Visible)
+        {
+            var blue = WideDay.Lerp(WideNight, night) * Colors.White.Lerp(daylight, 0.7f); blue = blue.Lerp(low, 0.8f * overcast); var own = Wide ? share : 1;   // how much of the air is the square's own
+            _air.SetShaderParameter("amount", Wide ? 1 : share);
+            _air.SetShaderParameter("near_air", Of(blue.Lerp(low, 0.10f).Lerp(high, own))); _air.SetShaderParameter("far_air", Of(blue.Lerp(low, 0.55f).Lerp(low, own)));
+            _air.SetShaderParameter("start", Mathf.Lerp(WideStart, AirStart, own)); _air.SetShaderParameter("thickness", Mathf.Lerp(WideThickness, AirThickness, own)); _air.SetShaderParameter("most", Mathf.Lerp(Mathf.Lerp(WideMost, WideMostNight, night), AirMost, own));
+        }
         var step = MathF.Round(share * 48) / 48; if (step == _shown) return;
         _shown = step; if (step <= 0) { view.AdjustmentColorCorrection = null; return; }
         var table = Table(step); if (_grade is null) { _grade = new ImageTexture3D(); _grade.Create(Image.Format.Rgbah, Side, Side, Side, false, table); } else _grade.Update(table);
         view.AdjustmentColorCorrection = _grade;
     }
+
+    private static Vector3 Of(Color c) => new(c.R, c.G, c.B);
 
     private const int Side = 17;
 

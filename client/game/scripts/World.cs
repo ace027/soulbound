@@ -67,7 +67,7 @@ public partial class World : Node3D
     public void ShowSky(float dt)
     {
         _heavens.Show(Sky, dt); _town.Show(_heavens.Night, dt);
-        if (Below is null && GetViewport().GetCamera3D() is { } eye) { _flora.Around(eye.GlobalPosition); _square.Show(eye.GlobalPosition, _heavens.Air, _heavens.High, _heavens.Low); }
+        if (Below is null && GetViewport().GetCamera3D() is { } eye) { _flora.Around(eye.GlobalPosition); _square.Show(eye.GlobalPosition, _heavens.Air, _heavens.High, _heavens.Low, _heavens.Night, _heavens.Daylight, _heavens.Overcast); }
     }
 
     // ---- asking about a place ---------------------------------------------------

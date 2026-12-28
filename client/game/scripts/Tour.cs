@@ -22,6 +22,7 @@ public static class Tour
         new("rain", new(26, 2.4f, 247), new(15, 4.5f, 288), 62, 13, Weather.Rain), new("storm", new(-7, 5.0f, -14), new(12, 2, 120), 52, 15, Weather.Storm), new("door", new(-217, 2.4f, 64.6f), new(-226, 2.4f, 59.8f), 58),
         new("den_entry", new(0.6f, 2.3f, 1.2f), new(0, 1.7f, 20), 66, Under: true), new("den_hall", new(-8.4f, 3.2f, 21.6f), new(6, 1.2f, 35), 66, Under: true), new("den_boars", new(-17, 2.6f, 27.6f), new(-29, 0.8f, 29.5f), 68, Under: true), new("den_treasury", new(17.2f, 2.4f, 28), new(29, 0.9f, 29), 60, Under: true), new("den_core", new(0, 2.6f, 43), new(0, 3.2f, 60), 62, Under: true), new("den_core_dark", new(-8, 3, 48), new(2, 1.8f, 58), 62, Under: true),
         new("square", new(27.5f, 2.3f, 248), new(17.5f, 4.4f, 288), 58, Hero: new(27.7f, 254.4f), Facing: 205), new("square_close", new(27.6f, 1.6f, 251.4f), new(30.4f, 1.45f, 257), 50, Hero: new(29.0f, 255.0f), Facing: 215), new("square_evening", new(27.5f, 2.3f, 248), new(17.5f, 4.4f, 288), 58, 17.6, Hero: new(27.7f, 254.4f), Facing: 205),
+        new("square_cloudy", new(27.6f, 1.6f, 251.4f), new(30.4f, 1.45f, 257), 50, 13, Weather.Cloudy, Hero: new(29.0f, 255.0f), Facing: 215), new("square_dawn", new(27.6f, 1.6f, 251.4f), new(30.4f, 1.45f, 257), 50, 6, Hero: new(29.0f, 255.0f), Facing: 215), new("square_dusk", new(27.6f, 1.6f, 251.4f), new(30.4f, 1.45f, 257), 50, 19, Hero: new(29.0f, 255.0f), Facing: 215),
         new("high", new(20, 210, -120), new(20, 0, 170), 50),
     ];
 

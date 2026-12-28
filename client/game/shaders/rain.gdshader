@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, blend_mix, depth_draw_never, world_vertex_coords;
 // Streaks of rain in a box that stays around the camera, and the rings they leave on the ground. INSTANCE_CUSTOM holds each drop's own place and moment.
+global uniform float soul_look;
 #include "land.gdshaderinc"
 global uniform vec3 daylight;
 uniform float amount = 0.0;

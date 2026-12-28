@@ -35,9 +35,10 @@ public partial class Effects : Node3D
         }
     }
 
-    public void Slash(Actor by, int step, float size = 1)
+    /// <param name="tint">The color of the arc, or null for the usual: gold for a heavy blow, pale blue for the rest.</param>
+    public void Slash(Actor by, int step, float size = 1, Color? tint = null)
     {
-        var look = Look.Of("slash", ("tint", step == 2 ? new Color("ffd98a") : new Color("9fe6ff")));
+        var look = Look.Of("slash", ("tint", tint ?? (step == 2 ? new Color("ffd98a") : new Color("9fe6ff"))));
         var arc = Add(new MeshInstance3D { Mesh = _arc, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, by.GlobalPosition + Vector3.Up * 1.02f * size, 0.24f, t => look.SetShaderParameter("age", t)); _swungBy[arc] = by;
         // First from the right shoulder down, then back up, then straight down from above.
         var tilt = step switch { 0 => new Basis(Vector3.Back, 0.55f) * Basis.FromScale(new Vector3(1, 1, 1)), 1 => new Basis(Vector3.Back, 0.30f) * Basis.FromScale(new Vector3(-1, 1, 1)), _ => new Basis(Vector3.Back, 1.45f) };

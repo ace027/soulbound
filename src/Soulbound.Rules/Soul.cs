@@ -14,6 +14,8 @@ public sealed class SoulRecord
     /// <summary>Karma belongs to the soul and is built from the moral tags of every life (Factions tab).</summary>
     public double Mercy { get; set; }
     public double Cruelty { get; set; }
+    /// <summary>How much of the soul each way of living has filled, over every life. It only colors its light: see <see cref="SoulLight"/>.</summary>
+    public Dictionary<string, double> Ways { get; } = new();
 
     /// <summary>What the soul told the Chronicle before its first life: the answer to each question.</summary>
     public Dictionary<string, string> FirstWords { get; } = new();
@@ -85,6 +87,7 @@ public static class SoulEngine
         soul.EssenceBank = (c.Config.Assumed.Essence.UnspentEssenceCarriesOver ? soul.EssenceBank : 0) + earned;
         foreach (var id in life.Skills.Keys) soul.Codex.Add(id);
         soul.Mercy += life.Lifetime.GetValueOrDefault("mercy"); soul.Cruelty += life.Lifetime.GetValueOrDefault("cruelty");
+        SoulLight.Keep(c, soul, life);
         soul.PendingEchoes.Clear(); soul.AffinityMemory.Clear(); soul.RaceInfluenceCategory = null;
         soul.LastBirthright = life.Birthright?.Id; soul.PendingBirthright = null; soul.PendingTitle = null;
         foreach (var title in life.TitlesEarned) soul.LivesWithTitle[title] = soul.LivesWithTitle.GetValueOrDefault(title) + 1;
