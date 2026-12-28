@@ -108,6 +108,7 @@
       "id": "underdeep",
       "number": 6,
       "dangerTier": 4,
+      "caves": 18,
       "aether": {
         "earth": 1.5,
         "dark": 1.5,
@@ -695,7 +696,8 @@
       "sunlit": false,
       "hasShrine": true,
       "hasTown": false,
-      "sanctuary": false
+      "sanctuary": false,
+      "caves": 18
     },
     {
       "id": "crystal_warren",
@@ -714,7 +716,8 @@
       "sunlit": false,
       "hasShrine": false,
       "hasTown": true,
-      "sanctuary": false
+      "sanctuary": false,
+      "caves": 18
     },
     {
       "id": "abyssal_hollow",
@@ -732,7 +735,8 @@
       "sunlit": false,
       "hasShrine": false,
       "hasTown": false,
-      "sanctuary": false
+      "sanctuary": false,
+      "caves": 18
     },
     {
       "id": "blackroot_depths",
@@ -751,7 +755,8 @@
       "sunlit": false,
       "hasShrine": false,
       "hasTown": false,
-      "sanctuary": false
+      "sanctuary": false,
+      "caves": 18
     }
   ]
 }

@@ -30,9 +30,9 @@ Playstyle tags used: **combat**: combat, defense, melee, ranged; **magic**: comb
 |---|---|---|---|---|---|---|---|
 | runesmith | top-3: crafting or magic | – | yes | yes | – | – | – |
 | shieldbearer | top-3: defense or honesty or mercy | yes | yes | – | – | – | yes |
-| deep_delver | locked (needs systems Phase 1 lacks) | not testable yet | not testable yet | not testable yet | not testable yet | not testable yet | not testable yet |
+| deep_delver | caves_explored ≥ 20 | – | – | – | – | yes | – |
 
-**Cannot reach any Stage 2 branch:** social, exploration.
+**Cannot reach any Stage 2 branch:** social.
 
 ## beastfolk
 
@@ -79,7 +79,7 @@ Playstyle tags used: **combat**: combat, defense, melee, ranged; **magic**: comb
 |---|---|
 | human | none |
 | elf | none |
-| dwarf | social, exploration |
+| dwarf | social |
 | beastfolk | none |
 | slime | none |
 | goblin | none |

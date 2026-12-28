@@ -341,11 +341,13 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var l = bot.Life; var rng = bot.Rng;
         var found = l.SitesFound.GetValueOrDefault(bot.Region);
         var s = _cfg.Spec.Affinity; var tier = RegionTier(bot.Region);
+        if (steered && SeeksCaves(bot) && found >= _c.Regions[bot.Region].Caves && WayToCaves(l, bot.Region) is { } way) return TravelTo(bot, way);   // ASSUMED: a bot after caves walks the shortest way to ones it has not seen
         if (found >= _cfg.Assumed.World.DiscoverySitesPerRegion && steered) return Travel(bot);   // nothing left to find here: a bot after discoveries moves on
         if (found < _cfg.Assumed.World.DiscoverySitesPerRegion)
         {
             l.SitesFound[bot.Region] = found + 1;
             l.Bump(Counters.Discoveries);
+            if (found < _c.Regions[bot.Region].Caves) l.Bump(Counters.CavesExplored);   // each site is found once per life, so revisits never add up
             l.DeedBonus += _cfg.Assumed.Essence.DeedBonuses.GetValueOrDefault("discoveryPer10") / 10.0;
             Event(bot, TagsOf("explore"), "discovery", 1, Formulas.Context("discover", $"site{found}", bot.Region), s.Outcome.Success, tier);
         }
@@ -353,6 +355,24 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (rng.NextDouble() < _cfg.Assumed.World.SneakChance) Event(bot, ["stealth", "exploration"], "craft", 1, Formulas.Context("sneak", $"patrol{rng.Next(_cfg.Assumed.Bots.SneakTargetsPerRegion)}", bot.Region), s.Outcome.Success, tier);
         AfterAction(bot);
         return _cfg.Assumed.Pacing.ExploreSecondsPerDiscovery;
+    }
+
+    /// <summary>Whether the form this bot steers toward still needs caves.</summary>
+    private static bool SeeksCaves(BotAgent bot) =>
+        bot.Life.Race.Forms.FirstOrDefault(f => f.Id == bot.GoalFormId)?.Rule?.Any(c => c.Counter == Counters.CavesExplored && bot.Life.Counter(Counters.CavesExplored) < c.Gte) == true;
+
+    /// <summary>The neighbour to walk to for the nearest region with caves this life has not found, or null when none is left.</summary>
+    private string? WayToCaves(LifeState l, string from)
+    {
+        var first = new Dictionary<string, string>(); var queue = new Queue<string>([from]);
+        while (queue.TryDequeue(out var at))
+            foreach (var next in _c.Regions[at].Neighbors)
+            {
+                if (next == from || !first.TryAdd(next, at == from ? next : first[at])) continue;
+                if (l.SitesFound.GetValueOrDefault(next) < _c.Regions[next].Caves) return first[next];
+                queue.Enqueue(next);
+            }
+        return null;
     }
 
     private double Meditate(BotAgent bot)

@@ -567,7 +567,12 @@
           "from": [
             "dwarf"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "caves_explored",
+              "gte": 20
+            }
+          ]
         },
         {
           "id": "rune_adept",
