@@ -54,6 +54,7 @@ public partial class Main
     private async Task Film(float seconds, Action<float> each, Func<Intent>? want = null, Func<bool>? until = null, bool show = false, bool heal = true)
     {
         var hud = show || _clipHud || OS.GetCmdlineUserArgs().Contains("--hud"); var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); ulong first = 0;
+        if (hud) Enlarge(1060);
         const int settle = 4;   // the first pictures after a cut still show the old place
         for (var i = -settle; i < frames && until?.Invoke() != true; i++)
         {
@@ -247,7 +248,7 @@ public partial class Main
     }
 
     /// <summary>The screens are laid out for a wide window. In an upright one they are drawn larger, so they can be read on a phone.</summary>
-    private void Enlarge() { var window = GetWindow(); if (window.Size.X < window.Size.Y) window.ContentScaleSize = new Vector2I(860, 484); }
+    private void Enlarge(int across = 860) { var window = GetWindow(); if (window.Size.X < window.Size.Y && window.ContentScaleSize.X != 860) window.ContentScaleSize = new Vector2I(across, across * 9 / 16); }
 
     private async Task HourOfTheSoul(float seconds) { Enlarge(); await UntilFallen(); await Prepare(0.8f); await Film(seconds, _ => { }, heal: false); }
 
@@ -270,7 +271,7 @@ public partial class Main
     /// <summary>The game as a player sees it: its own camera and the display, and nobody healed. The test bot plays.</summary>
     private async Task Play(float seconds, Func<Intent> want, float side = 0.5f)
     {
-        _camera.Release(); _camera.Distance = 4.6f; _camera.Pitch = -0.2f; _camera.Yaw = _player.Yaw; _camera.Snap(_player.Position); Enlarge(); var dt = Step();
+        _camera.Release(); _camera.Distance = 4.6f; _camera.Pitch = -0.2f; _camera.Yaw = _player.Yaw; _camera.Snap(_player.Position); var dt = Step();
         await Film(seconds, _ =>
         {
             var foe = Focus(); var to = foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + side;
