@@ -83,7 +83,7 @@ public sealed class Region
 
         var players = new Player[scenario.Players]; var squads = new List<Squad>(); var creatures = new List<Creature>();
         var races = content.Races.Values.ToArray();
-        var kinds = content.Creatures.Values.Where(d => d.Regions.Contains(RegionId) && d.Tier is "lesser" or "common").ToArray();
+        var kinds = content.SimulatedCreatures.Where(d => d.Regions.Contains(RegionId) && d.Tier is "lesser" or "common").ToArray();
         (float X, float Z) Near(Fight f, float shift = 0)
         {
             var angle = _rng.NextSingle() * MathF.Tau; var r = MathF.Sqrt(_rng.NextSingle()) * f.Radius;

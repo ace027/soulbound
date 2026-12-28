@@ -205,7 +205,7 @@ REST = {}   # bone -> a turn applied before every pose, so poses can be written 
 
 
 def make_clip(rig, name, seconds, keys, base=None, loop=False):
-    """keys: [(share of the clip, {bone: (rx, ry, rz)}, optional hips offset)]. A bone missing from a key keeps its base pose."""
+    """keys: [(share of the clip, {bone: (rx, ry, rz)}, optional hips offset, optional {bone: offset} that pulls bones away from their parents)]. A bone missing from a key keeps its base pose."""
     act = bpy.data.actions.new(name)
     rig.animation_data_create()
     rig.animation_data.action = act
@@ -213,6 +213,7 @@ def make_clip(rig, name, seconds, keys, base=None, loop=False):
         keys = keys + [(1.0, *keys[0][1:])]
     base = base or {}
     names = [b.name for b in rig.pose.bones]
+    pulled = {b for key in keys if len(key) > 3 for b in key[3]}
     last = {}
     for key in keys:
         t, pose, off = key[0], {**base, **key[1]}, Vector(key[2] if len(key) > 2 else (0, 0, 0))
@@ -227,6 +228,9 @@ def make_clip(rig, name, seconds, keys, base=None, loop=False):
             pb.keyframe_insert("rotation_quaternion", frame=frame)
             if rig.data.bones[b].parent is None:
                 pb.location = rest.inverted() @ off
+                pb.keyframe_insert("location", frame=frame)
+            elif b in pulled:
+                pb.location = rest.inverted() @ Vector((key[3] if len(key) > 3 else {}).get(b, (0, 0, 0)))
                 pb.keyframe_insert("location", frame=frame)
     track = rig.animation_data.nla_tracks.new()
     track.name = name

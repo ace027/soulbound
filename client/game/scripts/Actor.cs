@@ -9,6 +9,7 @@ public abstract partial class Actor : Node3D
     private readonly HashSet<string> _loops = [];
     private AnimationPlayer _clips = null!;
     private List<MeshInstance3D> _parts = [];
+    protected IReadOnlyList<MeshInstance3D> Parts => _parts;
     private float _flash;
     private Color _flashColor;
 
@@ -35,6 +36,9 @@ public abstract partial class Actor : Node3D
         Clip = clip; _clips.SpeedScale = speed;
         _clips.Play(clip, blend); if (!_loops.Contains(clip)) _clips.Seek(0, false);
     }
+
+    /// <summary>Change how fast the current clip plays.</summary>
+    protected void Pace(float speed) => _clips.SpeedScale = speed;
 
     protected MeshInstance3D? Part(string name) => _parts.Find(p => p.Name.ToString().StartsWith(name));
 

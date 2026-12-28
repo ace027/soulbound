@@ -37,8 +37,12 @@ public static class Look
         return m;
     }
 
+    /// <summary>One flat color, for figures that stand in for a model still to come.</summary>
+    public static Material Plain(Color color) => For($"plain_{color.ToHtml(false)}", color);
+
     private static Material Make(string name, Color color)
     {
+        if (name.StartsWith("wisp_")) return Of("wisp", ("base_color", color), ("core", name is "wisp_core" or "wisp_eye" or "wisp_halo" ? 1f : 0f));
         // Flat face shapes, each a step closer to the camera than the one it lies on.
         var lift = name switch { "face_blush" => 0.0015f, "eye_white" => 0.002f, "eye_dark" => 0.003f, "eye_light" => 0.004f, "eye_pupil" => 0.005f, "eye_shine" => 0.006f, "face_line" => 0.007f, "face_lip" => 0.003f, _ => 0f };
         if (lift > 0) return Of("face", ("base_color", color), ("lift", lift));
@@ -58,12 +62,14 @@ public static class Look
             "stone_pale" => Of("toon", ("shade_color", new Color("a9a6d6")), ("rim", 0f)),
             "boar_hide" or "boar_mane" or "boar_belly" => Of("toon", ("shade_color", new Color("b99fc4")), ("softness", 0.05f)),
             "soul_light" => Of("toon", ("shade_color", new Color("c8e8ff")), ("glow", 1.5f), ("rim", 1.0f)),
-            "boar_eye" => Of("toon", ("shade_color", Colors.White), ("glow", 0.9f)),
+            "boar_eye" or "mimic_eye" => Of("toon", ("shade_color", Colors.White), ("glow", 0.9f)),
+            "aether_light" or "aether_core" => Of("crystal"),
+            "mimic_tongue" or "mimic_gum" => Of("toon", ("shade_color", new Color("b070a0")), ("shine", 0.5f), ("shine_size", 0.05f)),
             "boar_snout" => Of("toon", ("shade_color", new Color("c08aa0")), ("shine", 0.25f), ("shine_size", 0.05f)),
             _ => Of("toon", ("shade_color", cool)),
         };
         m.SetShaderParameter("base_color", color);
-        if (name != "soul_light" && name != "boar_eye")
+        if (name is not ("soul_light" or "boar_eye" or "mimic_eye" or "aether_light" or "aether_core"))
         {
             var ink = color.Darkened(0.68f).Lerp(new Color("2a1626"), 0.35f);
             var big = name.StartsWith("stone") || name.StartsWith("bark") || name.StartsWith("shrine");

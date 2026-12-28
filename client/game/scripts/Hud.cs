@@ -21,6 +21,9 @@ public partial class Hud : CanvasLayer
     private Label _touched = null!;
     private PanelContainer _guardSlot = null!;
     private Label _guardLabel = null!;
+    private Label _place = null!, _crystals = null!, _offer = null!;
+    private PanelContainer _offerBox = null!;
+    private ColorRect _veil = null!;
     private float _unlockAge = 99, _noticeAge = 99, _keysAge;
     private string _hintSkill = "";
 
@@ -44,6 +47,7 @@ public partial class Hud : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; _root.SetAnchorsPreset(Control.LayoutPreset.FullRect); AddChild(_root);
         BuildPlayer(portrait); BuildFoe(); BuildPlace(life); BuildHint(); BuildUnlock(); BuildSkills(); BuildKeys();
         _notice = Text(Title, 30, Gold); _notice.HorizontalAlignment = HorizontalAlignment.Center; Pin(_notice, 0.5f, 0.24f, new Vector2(-300, 0), new Vector2(600, 44));
+        _veil = Game.Ui.Fill(_root, new ColorRect { Color = new Color("05070d") with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore });
         _touched = Text(Strong, 12, new Color("b9a4ff")); Pin(_touched, 0, 0, new Vector2(114, 100), new Vector2(340, 20));
     }
 
@@ -52,7 +56,7 @@ public partial class Hud : CanvasLayer
 
     // ---- every frame ---------------------------------------------------------
 
-    public void Refresh(float dt, LiveCombat fight, Boar? foe)
+    public void Refresh(float dt, LiveCombat fight, Creature? foe)
     {
         var life = fight.Life; var stats = LifeEngine.Derive(life);
         _name.Text = Ui("name_level", _content.Name("race", life.Race.Id), life.LifeLevel);
@@ -108,6 +112,14 @@ public partial class Hud : CanvasLayer
 
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
     public string Word(string key) => Ui(key);
+    /// <summary>What the use key would do here, or nothing.</summary>
+    public void Offer(string? key) { _offerBox.Visible = key is not null; if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key)); }
+    /// <summary>The name in the corner: a place of its own, or the region.</summary>
+    public void Place(string? key) { var name = key is null ? _content.Name("region", "sunfields") : Ui(key); if (_place.Text != name) _place.Text = name; }
+    public string PlaceName => _place.Text;
+    public void Crystals(int count) { _crystals.Visible = count > 0; _crystals.Text = Ui("crystals", count); }
+    /// <summary>Darken the screen for a moment without a word.</summary>
+    public void Fade(float amount) => _veil.Color = _veil.Color with { A = amount };
 
     // ---- building ----------------------------------------------------------------
 
@@ -164,8 +176,10 @@ public partial class Hud : CanvasLayer
 
     private void BuildPlace(LifeState life)
     {
-        var place = Text(Title, 20, Ink); place.Text = _content.Name("region", "sunfields"); place.HorizontalAlignment = HorizontalAlignment.Right;
+        var place = _place = Text(Title, 20, Ink); place.Text = _content.Name("region", "sunfields"); place.HorizontalAlignment = HorizontalAlignment.Right;
         Pin(place, 1, 0, new Vector2(-264, 20), new Vector2(240, 28));
+        _crystals = Text(Strong, 13, Gold); _crystals.HorizontalAlignment = HorizontalAlignment.Right; _crystals.Visible = false; Pin(_crystals, 1, 0, new Vector2(-264, 170), new Vector2(240, 22));
+        _offer = Text(Body, 16, Ink); _offerBox = Card(Gold with { A = 0.5f }, 14); _offerBox.AddChild(_offer); _offerBox.Visible = false; Pin(_offerBox, 0.5f, 0.66f, new Vector2(-60, 0), new Vector2(120, 36));
     }
 
     private void BuildHint()
