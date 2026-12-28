@@ -16,6 +16,8 @@ void vertex() {
 }
 
 void fragment() {
+	// Leaves right in front of the camera thin out, so walking past a tree doesn't cover the picture.
+	if (!IN_SHADOW_PASS && smoothstep(1.2, 4.0, length(VERTEX)) < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
 	vec3 n = normalize(soft);
 	NORMAL = n;   // both sides of a leaf are lit alike
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
