@@ -20,7 +20,10 @@ public partial class Hud : CanvasLayer
     private Label _name = null!, _hpText = null!, _foeName = null!, _foeTeaches = null!, _hintName = null!, _hintRule = null!, _hintCount = null!, _unlockName = null!, _unlockHow = null!, _unlockWhat = null!, _notice = null!;
     private Label _touched = null!;
     private PanelContainer _guardSlot = null!;
-    private Label _guardLabel = null!;
+    private Label _guardLabel = null!, _giftName = null!, _giftKey = null!, _state = null!, _wayText = null!, _unlockHead = null!;
+    private Control _way = null!;
+    private Polygon2D _arrow = null!;
+    private readonly Queue<(string Head, string Name, string How, string What)> _told = [];
     private Label _place = null!, _crystals = null!, _offer = null!;
     private PanelContainer _offerBox = null!;
     private ColorRect _veil = null!;
@@ -45,10 +48,11 @@ public partial class Hud : CanvasLayer
     {
         _content = content;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; _root.SetAnchorsPreset(Control.LayoutPreset.FullRect); AddChild(_root);
-        BuildPlayer(portrait); BuildFoe(); BuildPlace(life); BuildHint(); BuildUnlock(); BuildSkills(); BuildKeys();
+        BuildPlayer(portrait); BuildFoe(); BuildPlace(life); BuildHint(); BuildUnlock(); BuildSkills(life); BuildKeys(); BuildWay();
         _notice = Text(Title, 30, Gold); _notice.HorizontalAlignment = HorizontalAlignment.Center; Pin(_notice, 0.5f, 0.24f, new Vector2(-300, 0), new Vector2(600, 44));
         _veil = Game.Ui.Fill(_root, new ColorRect { Color = new Color("05070d") with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore });
         _touched = Text(Strong, 12, new Color("b9a4ff")); Pin(_touched, 0, 0, new Vector2(114, 100), new Vector2(340, 20));
+        _state = Text(Strong, 13, Gold); Pin(_state, 0, 0, new Vector2(24, 122), new Vector2(430, 22));
     }
 
     private string Ui(string key) => _content.Strings.TryGetValue($"ui.{key}", out var s) ? s : key;
@@ -59,7 +63,7 @@ public partial class Hud : CanvasLayer
     public void Refresh(float dt, LiveCombat fight, Creature? foe)
     {
         var life = fight.Life; var stats = LifeEngine.Derive(life);
-        _name.Text = Ui("name_level", _content.Name("race", life.Race.Id), life.LifeLevel);
+        var who = Ui("name_level", _content.Name("race", life.Race.Id), life.LifeLevel); _name.Text = Titles.Shown(life) is { } title ? Ui("title.name_level", who, _content.Name("title", title)) : who;
         _hp.Set(life.Hp / stats.MaxHp, dt); _core.Set(1, dt); _will.Set(fight.Will / fight.MaxWill, dt);
         _hpText.Text = $"{Math.Ceiling(life.Hp):0} / {stats.MaxHp:0}";
 
@@ -78,9 +82,23 @@ public partial class Hud : CanvasLayer
         var knows = life.Skills.ContainsKey("parry");
         _guardLabel.Text = knows ? _content.Name("skill", "parry") : Ui("guard"); _guardLabel.Modulate = knows ? Gold : Dim;
 
+        ShowGift(fight);
+
+        if (_unlockAge > 9 && _told.TryDequeue(out var told)) { (_unlockHead.Text, _unlockName.Text, _unlockHow.Text, _unlockWhat.Text) = told; _unlockHow.Visible = told.How != ""; _unlockAge = 0; }
         _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);
         _noticeAge += dt; _notice.Modulate = new Color(1, 1, 1, Mathf.Clamp(Mathf.Min(_noticeAge * 5, (2.6f - _noticeAge) * 2), 0, 1));
         _keysAge += dt; _keys.Modulate = new Color(1, 1, 1, Mathf.Clamp(22 - _keysAge, 0, 1));
+    }
+
+    private void ShowGift(LiveCombat fight)
+    {
+        if (fight.Gift is { } gift)
+        {
+            var wait = Math.Ceiling(fight.GiftReadyIn); var back = Math.Ceiling(fight.AnchorSecondsLeft);
+            _giftKey.Text = !gift.Active ? Ui("birth.passive") : back > 0 ? Ui("gift.anchor_left", back) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
+            _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
+        }
+        _state.Text = fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
     }
 
     private static void Slide(Control c, float age, float stay, float from)
@@ -107,8 +125,19 @@ public partial class Hud : CanvasLayer
 
     public void Earned(string skill)
     {
-        _unlockName.Text = _content.Name("skill", skill); _unlockHow.Text = Ui("earned", _content.Text("skill", skill, "unlock")); _unlockWhat.Text = _content.Text("skill", skill, "effect"); _unlockAge = 0;
+        _told.Enqueue((Ui("chronicle"), _content.Name("skill", skill), Ui("earned", _content.Text("skill", skill, "unlock")), _content.Text("skill", skill, "effect")));
     }
+
+    public void Titled(string title) => _told.Enqueue((Ui("title.earned"), _content.Name("title", title), Ui("earned", _content.Text("title", title, "earned")), _content.Strings.TryGetValue($"title.{title}.now", out var now) ? now : ""));
+
+    /// <summary>What this life was born holding, said once as it begins.</summary>
+    public void BornHolding(string birthright) => _told.Enqueue((Ui("chronicle"), Ui("birth.held", _content.Name("birthright", birthright)), "", BirthrightCards.Effect(_content, birthright)));
+
+    /// <summary>Show the way to a place. The angle is from straight ahead, to the right.</summary>
+    public void Point(string place, float meters, float angle) { _way.Visible = true; _arrow.Rotation = angle; _wayText.Text = Ui("gift.wayfinder", Ui(place), $"{meters:0}"); }
+
+    /// <summary>The words beside the arrow, for the tests.</summary>
+    internal string Way => _wayText.Text;
 
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
     public string Word(string key) => Ui(key);
@@ -190,12 +219,12 @@ public partial class Hud : CanvasLayer
 
     private void BuildUnlock()
     {
-        var head = Text(Strong, 11, Gold); head.Text = Ui("chronicle"); _unlockName = Text(Title, 26, Ink); _unlockHow = Text(Body, 14, Dim); _unlockWhat = Text(Body, 14, Ink);
-        _unlock = Card(Gold with { A = 0.7f }, 20); _unlock.AddChild(Stack<VBoxContainer>(4, head, _unlockName, _unlockHow, _unlockWhat)); _unlock.Visible = false;
-        Pin(_unlock, 0, 1, new Vector2(24, -190), new Vector2(330, 124));
+        var head = _unlockHead = Text(Strong, 11, Gold); _unlockName = Text(Title, 26, Ink); _unlockHow = Text(Body, 14, Dim); _unlockWhat = Text(Body, 14, Ink);
+        _unlock = Card(Gold with { A = 0.7f }, 20); _unlock.AddChild(Stack<VBoxContainer>(4, head, _unlockName, _unlockHow, _unlockWhat)); _unlock.Visible = false; _unlockWhat.AutowrapMode = _unlockHow.AutowrapMode = TextServer.AutowrapMode.WordSmart; _unlockWhat.CustomMinimumSize = _unlockHow.CustomMinimumSize = new Vector2(300, 0); _unlock.GrowVertical = Control.GrowDirection.Begin;
+        Pin(_unlock, 0, 1, new Vector2(24, -206), new Vector2(330, 124));
     }
 
-    private void BuildSkills()
+    private void BuildSkills(LifeState life)
     {
         PanelContainer Slot(string key, Label name)
         {
@@ -205,12 +234,23 @@ public partial class Hud : CanvasLayer
         Label Name(string key) { var l = Text(Body, 13, Colors.White); l.Text = Ui(key); l.Modulate = Dim; return l; }
         _guardLabel = Name("guard"); _guardSlot = Slot(Ui("key.guard"), _guardLabel);
         var row = Stack<HBoxContainer>(8, Slot(Ui("key.attack"), Name("attack")), _guardSlot, Slot(Ui("key.dodge"), Name("dodge")), Slot(Ui("key.jump"), Name("jump")));
+        if (life.Birthright is { } born)
+        {
+            _giftName = Name("birth.key"); _giftName.Text = _content.Name("birthright", born.Id); var slot = Slot("", _giftName); row.AddChild(slot);
+            _giftKey = (Label)slot.GetChild(0).GetChild(1);
+        }
         row.Alignment = BoxContainer.AlignmentMode.Center; Pin(row, 0.5f, 1, new Vector2(-300, -72), new Vector2(600, 50));
+    }
+
+    private void BuildWay()
+    {
+        _arrow = new Polygon2D { Polygon = [new(0, -11), new(8, 9), new(0, 4), new(-8, 9)], Color = Gold, Position = new Vector2(12, 13), Antialiased = true }; var dial = new Control { CustomMinimumSize = new Vector2(26, 26), MouseFilter = Control.MouseFilterEnum.Ignore }; dial.AddChild(_arrow);
+        _wayText = Text(Strong, 13, Ink); var row = Stack<HBoxContainer>(6, dial, _wayText); row.Alignment = BoxContainer.AlignmentMode.Center; _way = row; row.Visible = false; Pin(row, 0.5f, 1, new Vector2(-200, -112), new Vector2(400, 28));
     }
 
     private void BuildKeys()
     {
-        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -58), new Vector2(400, 40));
+        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -78), new Vector2(400, 60));
     }
 }
 

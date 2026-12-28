@@ -8,8 +8,8 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// The vertical slice so far: one Human, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, and death and rebirth.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--tour" and "--walk" are explained in <see cref="Tour"/>.
+/// The vertical slice so far: one Human, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -32,13 +32,16 @@ public partial class Main : Node3D
     private Random _chance = null!;
     private FallenScreen? _fallen;
     private DriftScreen? _drift;
+    private FirstBirthScreen? _first;
+    private Gifts _gifts = null!;
     private bool _rescue;
     private string? _deathShots;
     private float _idle;
+    private double _botGiftAt = 2;
     private Bot? _bot;
-    private string? _shots, _tour, _fightShots;
+    private string? _shots, _tour, _fightShots, _birthShots;
     private Delve? _delve;
-    private bool _tryControls, _held, _inTown;
+    private bool _tryControls, _tryGifts, _held, _inTown;
     private double _playFor, _played;
     private readonly List<double> _frames = [];
     private int _fights, _won, _falls;
@@ -47,7 +50,7 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--studio=")) is { } studio) { SetProcess(false); SetProcessUnhandledInput(false); Studio.Take(this, studio[9..]); return; }
-        double? hour = null; string? meet = null;
+        double? hour = null; string? meet = null, gift = null;
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--play=")) { _playFor = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture); _bot = new Bot(7, OS.GetCmdlineUserArgs().Contains("--careless")); }
@@ -59,23 +62,31 @@ public partial class Main : Node3D
             if (arg == "--walk") _tour = "";
             if (arg.StartsWith("--meet=")) meet = arg[7..];
             if (arg.StartsWith("--fights=")) _fightShots = arg[9..];
+            if (arg.StartsWith("--gift=")) gift = arg[7..];
+            if (arg == "--gifts") _tryGifts = true;
+            if (arg.StartsWith("--birth-shots=")) _birthShots = arg[14..];
             if (arg == "--delve") { _delve = new Delve(); _bot = new Bot(7); _playFor = 600; }
             if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
         }
         _content = ContentSet.Load(DataFolder());
-        _chance = new Random(_bot is null && _shots is null && _tour is null ? System.Environment.TickCount : 7);
+        _chance = new Random(_bot is null && _shots is null && _tour is null && !_tryGifts && _birthShots is null ? System.Environment.TickCount : 7);
         AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects, _content.Config.Assumed.LiveCreatures);
         _portrait = Portrait();
-        BeginLife(LifeEngine.Create(_content, _content.Races["human"], 0));
+        // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
+        if (_birthShots is not null || _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && !_tryGifts) EnterFirstBirth();
+        else BeginLife(Holding(gift));
         if (meet is not null) Meet(meet);
         else if (_delve is not null) Stand(_dungeon.Door + new Vector3(0, 0, 4).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw + Mathf.Pi);
         if (_tryControls) { _held = true; TryControls(); }
-        else if (_bot is null && _shots is null && _tour is null && _fightShots is null) Hold(true);
+        else if (_first is not null) Hold(false);
+        else if (_bot is null && _shots is null && _tour is null && _fightShots is null && !_tryGifts) Hold(true);
         else DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
+        if (_tryGifts) TryGifts();
+        if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_tour is not null) Tour.Take(this, _world, _camera, _hud, _dungeon, _tour);
     }
 
@@ -84,7 +95,7 @@ public partial class Main : Node3D
     {
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
-        _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree();
+        _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree();
         _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _chance);
         AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects); _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _inTown = false;
         Vector3 Stray(Vector3 home) => _soul.Lives == 0 ? home : home + new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
@@ -95,6 +106,15 @@ public partial class Main : Node3D
         _dungeon.Fill((kind, at, yaw, room) => Spawn(kind, at, yaw, room)); _dungeon.Visible = false; _world.Below = null; _travel = -1;
         _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, _portrait);
+        AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
+        if (life.Birthright is { } born) _hud.BornHolding(born.Id);
+    }
+
+    private LifeState Holding(string? birthright)
+    {
+        var life = LifeEngine.Create(_content, _content.Races["human"], 0);
+        if (birthright is not null) life.Birthright = _content.Birthrights[birthright].Playable ? new BirthrightState { Id = birthright } : throw new ArgumentException($"{birthright} does nothing in the slice yet.");
+        return life;
     }
 
     private Creature Spawn(Kind kind, Vector3 at, float yaw = 0, int room = -1)
@@ -119,7 +139,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
-        if (_shots is null && _deathShots is null && _tour is null && _fightShots is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _delve is not null ? _delve.Think(_bot, _player, _creatures, _dungeon, _fight) : _bot.Think(_player, _creatures, _fight), delta);
+        if (_shots is null && _deathShots is null && _tour is null && _fightShots is null && !_tryGifts && _birthShots is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _delve is not null ? _delve.Think(_bot, _player, _creatures, _dungeon, _fight) : _bot.Think(_player, _creatures, _fight), delta);
         if (_delve is { Done: true } or { Stuck: true }) { Report(); GetTree().Quit(_delve.Done ? 0 : 1); return; }
         if (_bot is null || _shots is not null || _deathShots is not null) return;
         _played += delta; if (_played > 3) _frames.Add(delta);
@@ -129,10 +149,15 @@ public partial class Main : Node3D
     /// <param name="real">Seconds that really passed. A slow frame may shorten a step of the fight, but never the hour a fallen soul has.</param>
     private void Tick(float dt, Intent want, double? real = null)
     {
+        if (_first is not null) { _first.Step(dt); return; }
         if (_drift is not null) { _drift.Step(dt); if (_drift is not null && _bot is not null && _deathShots is null) DriftForTheBot(dt); return; }
+        if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
+        if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
         _player.Step(dt, want);
         foreach (var b in _creatures) b.Step(dt);
         if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
+        if (_fight.Fallen && _fallen is null) Fall();   // a borrowed minute can run out when no one is fighting
+        _gifts.Step(dt);
         if (_fallen is not null) StepFall(dt);
         if (_travel >= 0) StepTravel(dt);
         _dungeon.Step(dt, _world.Age, _player.Position); if (_world.Below is not null) _world.Below = _dungeon.Power;
@@ -200,6 +225,7 @@ public partial class Main : Node3D
         _fights++; if (end.Kills > 0) _won++;
         if (end.LevelsGained > 0) { _hud.Notice("level_up", _fight.Life.LifeLevel); _effects.Ring(_player.Position + Vector3.Up, 2.0f, new Color("ffd56b"), 0.8f, 0); }
         foreach (var skill in end.NewSkills) { _hud.Earned(skill); GD.Print($"Earned {skill} after {_fights} fights, {_fight.Life.Counter(Counters.BlocksMade):0} blocks, {_fight.Time:0} seconds."); }
+        foreach (var title in end.NewTitles) { _hud.Titled(title); GD.Print($"Earned the title {title}."); }
         if (_fight.Fallen) Fall();
     }
 
@@ -207,7 +233,7 @@ public partial class Main : Node3D
 
     private void Fall()
     {
-        _falls++; _idle = 0; _hud.Visible = false;
+        _falls++; _idle = 0; _hud.Visible = false; _player.Collapse();
         AddChild(_fallen = new FallenScreen()); _fallen.Setup(_content, _fight, _player.Position);
         _fallen.WatchingChanged += watching => { if (_bot is null) Hold(watching); };
         if (_bot is null) Hold(false);
@@ -233,12 +259,20 @@ public partial class Main : Node3D
 
     private void CloseFallen() { _fallen?.QueueFree(); _fallen = null; }
 
+    /// <summary>A new soul: three questions, a body and a birthright, and then its first life.</summary>
+    private void EnterFirstBirth()
+    {
+        GetViewport().Disable3D = true;
+        AddChild(_first = new FirstBirthScreen()); _first.Setup(_content, _soul, _chance);
+        _first.Born += life => { _first!.QueueFree(); _first = null; GetViewport().Disable3D = false; BeginLife(life); GD.Print($"First life: {life.Race.Id}, born holding {life.Birthright!.Id}"); _hud.Notice("birth.first_life"); if (_bot is null) Hold(true); };
+    }
+
     private void EnterDrift()
     {
         CloseFallen(); _idle = 0;
         GetViewport().Disable3D = true;   // the Drift covers everything
         AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy), _chance, () => _world.Sky.Part);
-        _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; BeginLife(life); GD.Print($"Life {_soul.Lives + 1}: {life.Race.Id}, carrying [{string.Join(", ", life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left, {_world.Sky.Part} at {_world.Sky.Hour:0.0} h"); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); };
+        _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; BeginLife(life); _botGiftAt = 2; GD.Print($"Life {_soul.Lives + 1}: {life.Race.Id}, born holding {life.Birthright?.Id}, carrying [{string.Join(", ", life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left, {_world.Sky.Part} at {_world.Sky.Hour:0.0} h"); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); };
         if (_bot is null) Hold(false);
     }
 
@@ -246,13 +280,13 @@ public partial class Main : Node3D
     private void DriftForTheBot(float dt)
     {
         _idle += dt; var drift = _drift!;
-        if (drift.Reborn is not null) drift.Wake();
+        if (drift.Reborn is not null) { drift.PickBirthright(); drift.Wake(); }
         else if (_idle > 3) { drift.ChooseFirst(); drift.BeReborn(); }
     }
 
     // ---- controls ------------------------------------------------------------------
 
-    private bool _attack, _dodge, _jump, _use;
+    private bool _attack, _dodge, _jump, _use, _gift;
 
     private void Hold(bool held) { _held = held; Input.MouseMode = held ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible; }
 
@@ -262,10 +296,10 @@ public partial class Main : Node3D
         var look = new Vector2(Stick(JoyAxis.RightX), Stick(JoyAxis.RightY)); if (look != Vector2.Zero) _camera.Turn(look * 0.045f);
         var want = new Intent
         {
-            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
+            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
             Guard = _held && Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder),
         };
-        _attack = _dodge = _jump = _use = false;
+        _attack = _dodge = _jump = _use = _gift = false;
         return want;
     }
 
@@ -274,7 +308,7 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_bot is not null || _shots is not null || _tour is not null || _drift is not null) return;
+        if (_bot is not null || _shots is not null || _tour is not null || _drift is not null || _first is not null || _tryGifts) return;
         if (_fallen is { } fallen)
         {
             if (fallen.Watching && e is InputEventMouseMotion look) _camera.Turn(look.Relative * 0.0026f);
@@ -294,6 +328,8 @@ public partial class Main : Node3D
                 if (k.PhysicalKeycode == Key.Space) _jump = true;
                 if (k.PhysicalKeycode is Key.Q or Key.Ctrl) _dodge = true;
                 if (k.PhysicalKeycode == Key.E) _use = true;
+                if (k.PhysicalKeycode == Key.F) _gift = true;
+                if (k.PhysicalKeycode == Key.T) NextTitle();
                 if (k.PhysicalKeycode == Key.Escape) Hold(!_held);
                 break;
             case InputEventJoypadButton { Pressed: true } j:
@@ -301,8 +337,19 @@ public partial class Main : Node3D
                 if (j.ButtonIndex == JoyButton.A) _jump = true;
                 if (j.ButtonIndex == JoyButton.B) _dodge = true;
                 if (j.ButtonIndex == JoyButton.Y) _use = true;
+                if (j.ButtonIndex == JoyButton.DpadUp) NextTitle();
+                // Both bumpers together: the left one alone guards.
+                if (j.ButtonIndex == JoyButton.RightShoulder && Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder) || j.ButtonIndex == JoyButton.LeftShoulder && Input.IsJoyButtonPressed(0, JoyButton.RightShoulder)) _gift = true;
                 break;
         }
+    }
+
+    /// <summary>Show the next title this life owns.</summary>
+    private void NextTitle()
+    {
+        var life = _fight.Life; if (life.Titles.Count == 0) return;
+        var next = life.Titles[(life.Titles.IndexOf(Titles.Shown(life) ?? "") + 1) % life.Titles.Count];
+        if (Titles.Show(life, next)) _hud.Notice("title.shown", _content.Name("title", next));
     }
 
     // ---- pictures and tests ---------------------------------------------------------
@@ -334,6 +381,18 @@ public partial class Main : Node3D
         void Press(Key key, bool down) => Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down });
         void Click(MouseButton button, bool down) => Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = new Vector2(400, 400) });
         async System.Threading.Tasks.Task<Vector3> Walk(Key key) { var from = _player.Position; Press(key, true); await Wait(0.5); Press(key, false); var moved = _player.Position - from; await Wait(0.4); return moved; }
+        async System.Threading.Tasks.Task Hit(Control on)
+        {
+            var at = GetWindow().GetFinalTransform() * on.GetGlobalRect().GetCenter(); Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Wait(0.05);
+            foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }); await Wait(0.05); }
+        }
+
+        // Before the first life: a mouse for the first two questions and a change of mind, keys for the rest.
+        await Wait(1.5); await Hit(_first!.Choices[0]); await Wait(0.6); var second = _first.Page; await Hit((Control)_first.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == Ui.Word(_content, "birth.back"))); await Wait(0.6); GD.Print($"A click answers: page {second}, and Back returns to page {_first.Page}");
+        for (var i = 0; i < 4; i++) { Press(Key.Enter, true); Press(Key.Enter, false); await Wait(0.6); }
+        var cards = _first.Choices.Count; var early = _first.Begin!.Disabled; await Hit(_first.Choices[1]); GD.Print($"Enter answers the rest and picks a body. {cards} birthrights dealt, Wake is shut until one is picked: {early}, then {_first.Begin.Disabled}");
+        Press(Key.Enter, true); Press(Key.Enter, false); for (var i = 0; i < 50 && _first is not null; i++) await Wait(0.1);
+        GD.Print($"Born a {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id}, words kept {_soul.FirstWords.Count}");
         await Wait(1); var f = _camera.Forward; var r = _camera.Right;
         var w = await Walk(Key.W); var s = await Walk(Key.S); var d = await Walk(Key.D); var a = await Walk(Key.A);
         GD.Print($"W {w.Dot(f):0.0} forward, S {s.Dot(f):0.0} forward, D {d.Dot(r):0.0} right, A {a.Dot(r):0.0} right");
@@ -343,6 +402,10 @@ public partial class Main : Node3D
         for (var i = 0; i < 3; i++) { Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(0.15); GD.Print($"Click {i + 1}: swing {_fight.CurrentSwing?.Step + 1}"); await Wait(0.32); }
         await Wait(1); Click(MouseButton.Right, true); await Wait(0.2); var guarding = _fight.Guarding; Click(MouseButton.Right, false); await Wait(0.2); GD.Print($"Right button guards {guarding}, let go {_fight.Guarding}");
         Press(Key.Q, true); Press(Key.Q, false); await Wait(0.1); GD.Print($"Q dodges {_fight.Dodging}"); await Wait(0.6);
+        _fight.Life.Birthright = new BirthrightState { Id = "anchor_point" }; Press(Key.F, true); Press(Key.F, false); await Wait(0.2); var set = _fight.AnchorSecondsLeft; var spot = _player.Position; await Walk(Key.W); var gone = _player.Position.DistanceTo(spot);
+        foreach (var bumper in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder }) { Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = bumper, Pressed = true }); await Wait(0.05); } foreach (var bumper in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder }) Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = bumper, Pressed = false }); await Wait(0.2);
+        GD.Print($"F sets an anchor for {set:0} s; {gone:0.0} m away, both bumpers return to {_player.Position.DistanceTo(spot):0.0} m from it");
+        Titles.Earn(_fight.Life, "giant_slayer"); Titles.Earn(_fight.Life, "monster_hunter"); var worn = Titles.Shown(_fight.Life); Press(Key.T, true); Press(Key.T, false); await Wait(0.1); GD.Print($"T changes the title from {worn} to {Titles.Shown(_fight.Life)}");
 
         // Through the ruin's door and back, and in again.
         async System.Threading.Tasks.Task Use() { Press(Key.E, true); Press(Key.E, false); await Wait(1.2); }
@@ -360,14 +423,14 @@ public partial class Main : Node3D
         _fight.Life.Hp = 1; _player.Place(_dungeon.All.First(d => d.Kind == Kind.Boar).Position + new Vector3(2.4f, 0, 0), 0); await Until(() => _fallen is not null); await Wait(3); GD.Print($"Fell to {_fight.KilledBy}, {FallenScreen.Clock(_fight.RevivalSecondsLeft)} left");
         await Push(_fallen!, "fallen.help"); GD.Print($"Help called {_fallen!.CalledFor >= 0}");
         await Push(_fallen, "fallen.watch"); var watching = _fallen.Watching; Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.1); GD.Print($"Watching {watching}, after Esc {_fallen.Watching}");
-        await Push(_fallen, "fallen.let_go"); var early = _fight.LifeOver; await Push(_fallen, "fallen.sure"); GD.Print($"Let go once ends the life {early}, twice {_fight.LifeOver}");
+        await Push(_fallen, "fallen.let_go"); var once = _fight.LifeOver; await Push(_fallen, "fallen.sure"); GD.Print($"Let go once ends the life {once}, twice {_fight.LifeOver}");
         await Until(() => _drift is not null); await Wait(1); Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(2);   // a click skips the telling
         var left = _drift!.Chosen; var card = GetWindow().GetFinalTransform() * _drift.FirstCard.GetGlobalRect().GetCenter();
         foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = card, GlobalPosition = card }); await Wait(0.05); }
         GD.Print($"Imprints chosen {left}, after a click {_drift.Chosen}");
-        await Push(_drift, "drift.reborn"); GD.Print($"Reborn {_drift.Reborn is not null}"); await Until(() => _drift.CanWake); await Wait(1);
+        await Push(_drift, "drift.reborn"); GD.Print($"Reborn {_drift.Reborn is not null}"); await Wait(5.2); var shut = !_drift.CanWake; await Hit(_drift.Birthrights!.Cards[2]); GD.Print($"Waking waits for a birthright {shut}, then not {_drift.CanWake}"); await Wait(0.3);
         Press(Key.Enter, true); Press(Key.Enter, false); await Until(() => _drift is null); await Wait(0.3); w = await Walk(Key.W);
-        GD.Print($"Woke as {_fight.Life.Race.Id} with {_fight.Life.Hp:0} HP, life {_soul.Lives + 1}, W {w.Length():0.0}, in the open {!Dungeon.Under(_player.Position) && _world.Below is null}, core whole again {!_dungeon.State.Dark}");
+        GD.Print($"Woke as {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id} with {_fight.Life.Hp:0} HP, life {_soul.Lives + 1}, W {w.Length():0.0}, in the open {!Dungeon.Under(_player.Position) && _world.Below is null}, core whole again {!_dungeon.State.Dark}");
         GetTree().Quit();
     }
 
@@ -392,7 +455,7 @@ public partial class Main : Node3D
         GetTree().Quit();
     }
 
-        private async void TakeShots()
+    private async void TakeShots()
     {
         Directory.CreateDirectory(_shots!);
         async System.Threading.Tasks.Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
@@ -424,7 +487,7 @@ public partial class Main : Node3D
         Directory.CreateDirectory(_deathShots!);
         async System.Threading.Tasks.Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         async System.Threading.Tasks.Task Save(string name) { RenderingServer.RenderLoopEnabled = true; await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_deathShots!, name + ".png")); GD.Print($"Saved {name} after {Time.GetTicksMsec() / 1000} s"); RenderingServer.RenderLoopEnabled = false; }   // nothing is drawn between pictures: on a machine without a graphics card that takes most of the time
-        async System.Threading.Tasks.Task Run(float seconds, Func<bool>? until = null) { for (var t = 0f; t < seconds && until?.Invoke() != true; t += 1 / 30f) { Tick(1 / 30f, _bot!.Think(_player, _creatures, _fight)); if (until is null) await Frames(1); } await Frames(2); }
+        async System.Threading.Tasks.Task Run(float seconds, Func<bool>? until = null) { for (var t = 0f; t < seconds && until?.Invoke() != true; t += 1 / 30f) { Tick(1 / 30f, _bot!.Think(_player, _creatures, _fight)); await Frames(1); } }
         RenderingServer.RenderLoopEnabled = false; await Frames(20);
         await Run(300, () => _fallen is not null); await Run(2.5f); await Save("1-fallen");
         _fallen!.Call(); await Run(3); await Save("2-called");
@@ -432,7 +495,7 @@ public partial class Main : Node3D
         _fight.Advance(52 * 60); await Run(0.5f); await Save("4-thin-thread");
         _fight.LetGo(); await Run(5, () => _drift is not null); await Run(1.2f); await Save("5-eulogy-begins");
         await Run(9); await Save("6-drift"); _drift!.ChooseFirst(); await Run(0.4f); await Save("7-chosen");
-        _drift!.BeReborn(); await Run(1.2f); await Save("8-drawing"); await Run(20, () => _drift.CanWake); await Run(1.5f); await Save("9-born");
+        _drift!.BeReborn(); await Run(1.2f); await Save("8-drawing"); await Run(4.3f); await Run(1.5f); await Save("9-born"); _drift.PickBirthright(); await Run(0.4f); await Save("9b-birthright");
         _drift!.Wake(); await Run(1.2f); await Save("10-second-life");
         GetTree().Quit();
     }
