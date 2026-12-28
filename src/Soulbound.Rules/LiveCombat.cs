@@ -140,7 +140,7 @@ public sealed class LiveCombat
         }
         if (Guarding)
         {
-            _result.Blocks++;
+            _result.Blocked.Add(foe);
             var skilled = Life.Skills.ContainsKey("parry");
             if (_guardCanBeTimed && Time - _guardSince <= (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds))
             {

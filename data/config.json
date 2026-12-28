@@ -68,6 +68,7 @@
     "affinity": {
       "base": {
         "hit": 1,
+        "block": 1,
         "craft": 3,
         "kill": 5,
         "spare": 5,
@@ -1012,6 +1013,7 @@
     },
     "_calibrationLog": [
       "Run 20 (Elf, Dwarf, Beastfolk and Goblin, no existing value changed): the four races follow the first three where the spec gives no number: affinityBonus 0.25 (the Races tab gives only the tags) and baseArmor 20 (the body kind). Not tuned.",
+      "Run 21 (blocking earns defense affinity, a SPEC value and not tuned): spec.affinity.base.block = 1, from the Numbers tab. Only an active block earns it, never a hit taken without blocking. Player duels do not record blocks yet, so they earn none.",
       "Vertical slice step 6 (no existing value changed): added assumed.liveCombat.driftTouchedWillMultiplier 0.8, because the spec says a revived character has slower Will but gives no number; it copies the 0.8 already used for their HP. Added assumed.slice: the races a rebirth can draw, and affinityMemoryChoices 6. All are test values, not tuned. The simulator reads none of them, so its reports are unchanged.",
       "Vertical slice step 3 (no existing value changed): added assumed.liveWorld, the length of a day and how often the weather turns in the client. The simulator reads none of it.",
       "Vertical slice step 1 (no existing value changed): added assumed.liveCombat, the timing of fights played by hand (swing lengths, guard, dodge and stagger windows). The simulator does not read it, so its reports are unchanged. First guesses, not tuned.",

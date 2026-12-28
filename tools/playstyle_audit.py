@@ -18,8 +18,8 @@ for f in glob.glob('data/skills.magic.json'):
         magic_skill_tags |= set(s.get('tags', []))
 
 PLAYSTYLES = {   # ASSUMED
-    'combat':      {'actions': ['hunt'], 'extra': {'ranged'}},
-    'magic':       {'actions': ['hunt'], 'extra': {'magic'} | magic_skill_tags},   # hunting with magic skills
+    'combat':      {'actions': ['hunt'], 'extra': {'ranged', 'defense'}},
+    'magic':       {'actions': ['hunt'], 'extra': {'magic', 'defense'} | magic_skill_tags},   # hunting with magic skills
     'crafting':    {'actions': ['craft', 'gather', 'brew', 'tend', 'trade'], 'extra': set()},
     'social':      {'actions': ['persuade', 'trade', 'perform'], 'extra': set()},
     'exploration': {'actions': ['explore', 'travel', 'scout'], 'extra': set()},
