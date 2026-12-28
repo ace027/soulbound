@@ -27,7 +27,7 @@ public partial class Main
 
     private async void TryTechniques()
     {
-        try { GetTree().Quit(await new TechniqueTrials(this).All()); } catch (Exception e) { GD.PrintErr(e); GetTree().Quit(1); }
+        try { Closing.Quit(GetTree(), await new TechniqueTrials(this).All()); } catch (Exception e) { GD.PrintErr(e); Closing.Quit(GetTree(), 1); }
     }
 
     /// <summary>Two methods for each skill, named in <see cref="Each"/>: one earns it by its deed, the other uses it. Pictures only need the second.</summary>

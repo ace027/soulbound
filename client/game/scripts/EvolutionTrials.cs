@@ -12,7 +12,7 @@ public partial class Main
 {
     private async void TryEvolutions()
     {
-        try { await PlayEvolutions(); } catch (Exception e) { GD.PrintErr(e); GetTree().Quit(1); }
+        try { await PlayEvolutions(); } catch (Exception e) { GD.PrintErr(e); Closing.Quit(GetTree(), 1); }
     }
 
     private async System.Threading.Tasks.Task PlayEvolutions()
@@ -134,7 +134,7 @@ public partial class Main
             for (var room = 0; room < 5; room++) for (var i = 0; i < 32; i++) await Charge(_dungeon.Middle(room) + new Vector3(1.5f, 0, room == 4 ? 4 : 0), Vector3.Back.Rotated(Vector3.Up, i * Mathf.Tau / 32), 1.6f, true);
             Check($"{runs} charges in the dungeon: {met} met a wall, {slips} went through", slips == 0 && met > 60);
         }
-        GD.Print(bad == 0 ? "Every evolution works." : $"{bad} went wrong."); GetTree().Quit(bad == 0 ? 0 : 1);
+        GD.Print(bad == 0 ? "Every evolution works." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }
 
     /// <summary>Needs "--fixed-fps 30"; "--only=human,moments" for some: a race's name for its page and its new life, "moments" for the sequence step by step, "place" for a place to find.</summary>
@@ -154,6 +154,6 @@ public partial class Main
             foreach (var moment in Wants("moments") ? new[] { 0.7f, 1.6f, 2.3f, 3.1f, 3.5f, 3.72f, 4.0f, 4.9f, 5.8f } : [2.3f, 3.1f, 4.9f]) { while (_change is { } c && c.Age < moment) await Run(1 / 30f); await Save($"{id}-{form}-{moment:0.00}"); }
             while (_change is not null) await Run(1 / 30f); await Run(1.5f); await Save($"{id}-{form}-after");
         }
-        GetTree().Quit();
+        Closing.Quit(GetTree());
     }
 }

@@ -115,7 +115,7 @@ public partial class Main
                 default: Check("has no trial", false); break;
             }
         }
-        GD.Print(bad == 0 ? "Every birthright works." : $"{bad} went wrong."); GetTree().Quit(bad == 0 ? 0 : 1);
+        GD.Print(bad == 0 ? "Every birthright works." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }
 
     private async void TakeBirthShots()
@@ -155,6 +155,6 @@ public partial class Main
             Titles.Earn(_fight.Life, "monster_hunter"); Before(First(Kind.Boar), 3); First(Kind.Boar).Provoke(); _fight.Life.Hp = 1; await Run(20, until: () => _fallen is not null); _fight.LetGo(); EnterDrift();   // without the hour of waiting, which is slow to draw
             await Run(14); await Save("12a-drift"); _drift!.BeReborn(); await Run(6); await Save("12b-dealt"); _drift.PickBirthright(); await Run(0.4f); await Save("12c-picked"); _drift.Wake(); await Run(2.5f);
         });
-        GetTree().Quit();
+        Closing.Quit(GetTree());
     }
 }

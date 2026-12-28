@@ -44,6 +44,6 @@ public static class Studio
             await host.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             host.GetViewport().GetTexture().GetImage().SavePng(Path.Combine(folder, p.Name + ".png")); model.QueueFree();
         }
-        host.GetTree().Quit();
+        Closing.Quit(host.GetTree());
     }
 }
