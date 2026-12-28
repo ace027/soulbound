@@ -35,6 +35,10 @@ public sealed partial class Heavens : Node3D
     /// <summary>0 by day, 1 at night: what lamps and windows go by.</summary>
     public float Night { get; private set; }
     public float Rain { get; private set; }
+    public Godot.Environment Air => _air;
+    /// <summary>The sky's colors above the hills and at their foot, for the air in front of them.</summary>
+    public Color High { get; private set; }
+    public Color Low { get; private set; }
 
     public void Setup(Texture2D noise, Func<string, (string, Variant)[], ShaderMaterial> look)
     {
@@ -102,6 +106,7 @@ public sealed partial class Heavens : Node3D
         var shade = Mix(a.Shade, b.Shade).Lerp(new Color(0.62f, 0.70f, 0.86f), cloud * 0.75f);
         var top = Grey(Mix(a.Top, b.Top), 0.95f); var middle = Grey(Mix(a.Middle, b.Middle), 0.82f); var horizon = Grey(Mix(a.Horizon, b.Horizon), 0.72f);
         var lit = Grey(Mix(a.Cloud, b.Cloud), 0.72f); var under = Grey(Mix(a.CloudShade, b.CloudShade), 0.62f); if (Rain > 0) { var heavy = 1 - 0.38f * Rain; top *= heavy; middle *= heavy; horizon *= heavy; lit *= heavy; under *= heavy; }
+        High = middle.Lerp(horizon, 0.30f); Low = horizon.Lerp(middle, 0.35f);
         var hills = Grey(Mix(a.Hills, b.Hills), 0.7f); var glow = Mix(a.Glow, b.Glow);
         Night = Mathf.Clamp(Mathf.SmoothStep(18.3f, 19.6f, h) + 1 - Mathf.SmoothStep(4.9f, 6.2f, h), 0, 1); var stars = Mathf.Lerp(a.Stars, b.Stars, t) * (1 - Mathf.SmoothStep(0.1f, 0.6f, cloud));
 

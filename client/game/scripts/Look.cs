@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -19,14 +20,15 @@ public static class Look
     }
 
     /// <summary>Swap every named material under a model for its look. Returns the parts, so a hit can flash them.</summary>
-    public static List<MeshInstance3D> Dress(Node model)
+    /// <param name="rename">Another name for a material on this model, where the file's own would say the wrong thing.</param>
+    public static List<MeshInstance3D> Dress(Node model, Func<string, string>? rename = null)
     {
         var parts = new List<MeshInstance3D>();
         foreach (var node in model.FindChildren("*", "MeshInstance3D", true, false))
         {
             var part = (MeshInstance3D)node; parts.Add(part);
             for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++)
-                if (part.Mesh.SurfaceGetMaterial(i) is BaseMaterial3D m) part.SetSurfaceOverrideMaterial(i, For(m.ResourceName, m.AlbedoColor, m.AlbedoTexture));
+                if (part.Mesh.SurfaceGetMaterial(i) is BaseMaterial3D m) part.SetSurfaceOverrideMaterial(i, For(rename is null ? m.ResourceName : rename(m.ResourceName), m.AlbedoColor, m.AlbedoTexture));
         }
         return parts;
     }
@@ -48,10 +50,10 @@ public static class Look
         if (layer > 0) { var eye = Of("figure_eye", ("picture", picture), ("lift", layer * 0.0006f)); eye.RenderPriority = layer; return eye; }
         var m = name switch
         {
-            "face" => Of("figure", ("shade_color", new Color("f4d3d6")), ("edge", -0.25f), ("softness", 0.05f), ("shadow_reach", 0f), ("rim", 0f)),
-            "skin" => Of("figure", ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
-            _ when name.StartsWith("hair") => Of("figure", ("shade_color", hairShade), ("rim", 0.30f), ("lift", name.EndsWith("streak") ? 0.01f : 0f)),
-            _ => Of("figure", ("shade_color", new Color("b3a9d2")), ("rim", 0.8f), ("lift", 0.022f), ("shadow_reach", name == "coat" ? 0f : 0.35f)),
+            "face" => Of("figure", ("shade_color", new Color("f4d3d6")), ("edge", -0.25f), ("softness", 0.05f), ("shadow_reach", 0f), ("rim", 0f), ("edge_light", 0f)),
+            "skin" => Of("figure", ("edge_light", 0.45f), ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
+            _ when name.StartsWith("hair") => Of("figure", ("shade_color", hairShade), ("rim", 0.30f), ("edge_light", 0.55f), ("lift", name.EndsWith("streak") ? 0.01f : 0f)),
+            _ => Of("figure", ("shade_color", new Color("b3a9d2")), ("rim", 0.8f), ("lift", 0.022f), ("shadow_reach", name == "coat" ? 0f : 0.35f), ("sheen", name is "boots" or "cuffs" ? 0.10f : 0f)),
         };
         m.SetShaderParameter("picture", picture);
         m.NextPass = Of("figure_outline", ("picture", picture), ("width", name == "face" ? 0.0010f : 0.0013f));
@@ -93,7 +95,8 @@ public static class Look
             "boar_snout" => Of("toon", ("shade_color", new Color("c08aa0")), ("shine", 0.25f), ("shine_size", 0.05f)),
             _ => Of("toon", ("shade_color", cool)),
         };
-        m.SetShaderParameter("base_color", color);
+        m.SetShaderParameter("base_color", color); m.SetShaderParameter("noise_map", Scenery.Paint);
+        m.SetShaderParameter("matter", name.StartsWith("stone") ? 1 : name.StartsWith("metal") || name == "shrine_gold" ? 4 : 0);   // only shows in the town square
         if (name is not ("soul_light" or "boar_eye" or "mimic_eye" or "aether_light" or "aether_core" or "slime_core" or "slime_bubble"))
         {
             var ink = color.Darkened(0.68f).Lerp(new Color("2a1626"), 0.35f);

@@ -10,8 +10,8 @@ namespace Soulbound.Game;
 /// <summary>Takes pictures of the region at chosen places, hours and weathers, so its look can be checked without walking there. "--tour=FOLDER", and "--only=name,name" for some of them.</summary>
 public static class Tour
 {
-    /// <summary>Eye and target are x, height above the ground, z.</summary>
-    private sealed record View(string Name, Vector3 Eye, Vector3 At, float Fov, double Hour = 10, Weather Sky = Weather.Clear, bool Under = false);
+    /// <summary>Eye and target are x, height above the ground, z. Hero is where the player stands, if the picture needs one, and Facing the way they look, in degrees.</summary>
+    private sealed record View(string Name, Vector3 Eye, Vector3 At, float Fov, double Hour = 10, Weather Sky = Weather.Clear, bool Under = false, Vector2? Hero = null, float Facing = 0);
 
     private static readonly View[] Views =
     [
@@ -21,13 +21,16 @@ public static class Tour
         new("sunset", new(62, 26, 158), new(-20, 6, 262), 55, 18.2), new("night", new(18.5f, 1.8f, 213), new(20, 4.2f, 280), 58, 22.5), new("valley_night", new(-7, 5.0f, -14), new(12, 2, 120), 52, 23), new("dawn", new(-7, 5.0f, -14), new(12, -1, 120), 52, 6.3),
         new("rain", new(26, 2.4f, 247), new(15, 4.5f, 288), 62, 13, Weather.Rain), new("storm", new(-7, 5.0f, -14), new(12, 2, 120), 52, 15, Weather.Storm), new("door", new(-217, 2.4f, 64.6f), new(-226, 2.4f, 59.8f), 58),
         new("den_entry", new(0.6f, 2.3f, 1.2f), new(0, 1.7f, 20), 66, Under: true), new("den_hall", new(-8.4f, 3.2f, 21.6f), new(6, 1.2f, 35), 66, Under: true), new("den_boars", new(-17, 2.6f, 27.6f), new(-29, 0.8f, 29.5f), 68, Under: true), new("den_treasury", new(17.2f, 2.4f, 28), new(29, 0.9f, 29), 60, Under: true), new("den_core", new(0, 2.6f, 43), new(0, 3.2f, 60), 62, Under: true), new("den_core_dark", new(-8, 3, 48), new(2, 1.8f, 58), 62, Under: true),
+        new("square", new(27.5f, 2.3f, 248), new(17.5f, 4.4f, 288), 58, Hero: new(27.7f, 254.4f), Facing: 205), new("square_close", new(27.6f, 1.6f, 251.4f), new(30.4f, 1.45f, 257), 50, Hero: new(29.0f, 255.0f), Facing: 215), new("square_evening", new(27.5f, 2.3f, 248), new(17.5f, 4.4f, 288), 58, 17.6, Hero: new(27.7f, 254.4f), Facing: 205),
         new("high", new(20, 210, -120), new(20, 0, 170), 50),
     ];
 
-    public static async void Take(Node3D host, World world, CameraRig camera, CanvasLayer hud, Dungeon den, string folder)
+    public static async void Take(Node3D host, World world, Player player, CameraRig camera, CanvasLayer hud, Dungeon den, string folder)
     {
         Directory.CreateDirectory(folder); hud.Visible = false;
         var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
+        var pace = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--pace="))?[7..]; var seconds = pace is null ? 0 : double.Parse(pace, System.Globalization.CultureInfo.InvariantCulture);
+        var port = host.GetViewport().GetViewportRid(); if (seconds > 0) RenderingServer.ViewportSetMeasureRenderTime(port, true);
         foreach (var v in Views)
         {
             if (only is not null && !only.Contains(v.Name)) continue;
@@ -35,12 +38,32 @@ public static class Tour
             if (v.Under) foreach (var d in den.All) d.Visible = true;
             Vector3 Up(Vector3 p) => v.Under ? den.GlobalPosition + p : p with { Y = world.Height(p.X, p.Z) + p.Y };
             world.Hold = new SkyNow(v.Hour, v.Sky, v.Sky, 1); camera.Look(Up(v.Eye), Up(v.At), v.Fov);
+            if (v.Hero is { } spot)
+            {
+                await host.ToSignal(host.GetTree(), SceneTree.SignalName.PhysicsFrame); player.Place(world.On(spot.X, spot.Y), Mathf.DegToRad(v.Facing)); RenderingServer.GlobalShaderParameterSet("walker", player.Position);
+                for (var i = 0; i < 30; i++) { player.Step(1 / 60f, new Intent()); await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame); }
+            }
             for (var i = 0; i < 3; i++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await host.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             host.GetViewport().GetTexture().GetImage().SaveJpg(Path.Combine(folder, v.Name + ".jpg"), 0.92f);
             GD.Print($"{v.Name}: {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} million triangles, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws");
+            if (seconds > 0) await Pace(host, port, v.Name, seconds);
         }
         host.GetTree().Quit();
+    }
+
+    /// <summary>How fast one view is drawn: real time between frames, and the time the graphics card itself worked on each.</summary>
+    private static async System.Threading.Tasks.Task Pace(Node3D host, Rid port, string name, double seconds)
+    {
+        for (var i = 0; i < 60; i++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+        var (frames, card) = (new List<double>(), new List<double>()); var all = System.Diagnostics.Stopwatch.StartNew(); var last = 0.0;
+        while (all.Elapsed.TotalSeconds < seconds)
+        {
+            await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            var now = all.Elapsed.TotalMilliseconds; frames.Add(now - last); last = now; card.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(port));
+        }
+        frames.Sort(); card.Sort(); double At(List<double> l, double share) => l[(int)Math.Min(l.Count - 1, l.Count * share)];
+        GD.Print($"PACE {name}: {frames.Count / seconds:0} frames a second, median {At(frames, 0.5):0.00} ms, slowest 1% {At(frames, 0.99):0.00} ms, graphics card median {At(card, 0.5):0.00} ms, at {host.GetViewport().GetVisibleRect().Size}, window {DisplayServer.WindowGetSize()}");
     }
 
     /// <summary>"--walk" sends the player along routes that cross every kind of ground, and into things that must stop them. It needs no window and says what went wrong, if anything.</summary>

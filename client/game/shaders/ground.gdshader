@@ -2,7 +2,10 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 #include "light.gdshaderinc"
 #include "land.gdshaderinc"
+#include "square.gdshaderinc"
+#include "lawn.gdshaderinc"
 global uniform float wet;
+global uniform vec3 walker;
 uniform vec3 path : source_color = vec3(0.86, 0.72, 0.50);
 uniform vec3 cliff : source_color = vec3(0.66, 0.58, 0.54);
 uniform vec3 soil : source_color = vec3(0.60, 0.42, 0.30);
@@ -38,6 +41,8 @@ void fragment() {
 	float far = length(at - CAMERA_POSITION_WORLD);
 	vec4 m = texture(mask_map, (at.xz - land_corner) / land_size);
 	vec3 c = land_color(at.xz) * mix(0.93, 1.05, smoothstep(0.42, 0.56, grain));
+	float here = in_square(at);
+	if (here > 0.0) c = lawn(c, here);
 	float steep = 1.0 - normalize(up).y;
 	c = mix(c, cliff * mix(0.86, 1.05, smoothstep(0.4, 0.6, texture(noise_map, vec2(at.x + at.z, at.y * 4.0) * 0.04).r)), smoothstep(0.24, 0.30, steep + (grain - 0.5) * 0.12));
 	// Ripe fields keep their color and their waves of wind when the stalks are too far off to draw.
@@ -49,12 +54,31 @@ void fragment() {
 	if (m.b > 0.05) {
 		vec2 stone = cobbles(at.xz * 1.75);
 		float joint = mix(smoothstep(0.03, 0.12, stone.x), 0.9, smoothstep(25.0, 70.0, far));
-		c = mix(c, paving * mix(0.90, 1.06, stone.y) * mix(0.70, 1.0, joint), smoothstep(0.42, 0.56, m.b + (grain - 0.5) * 0.35));
+		vec3 slab = paving * mix(0.90, 1.06, stone.y) * mix(0.70, 1.0, joint);
+		if (here > 0.0) {
+			// Worn stone: each slab leans warm or cool, its middle is walked smooth and pale, and its rim is chipped.
+			float grit = texture(noise_map, at.xz * 1.7).r;
+			vec3 worn = paving * mix(vec3(0.84, 0.86, 0.92), vec3(0.97, 0.95, 0.93), smoothstep(0.15, 0.85, stone.y)) * mix(0.95, 1.04, smoothstep(0.40, 0.60, fine));
+			worn *= mix(1.0, mix(0.94, 1.03, smoothstep(0.36, 0.56, grit)), 1.0 - smoothstep(9.0, 26.0, far));
+			float rim = smoothstep(0.03, 0.10, stone.x) * smoothstep(0.24, 0.12, stone.x);
+			worn *= 1.0 + 0.07 * rim * (1.0 - smoothstep(12.0, 30.0, far));
+			worn *= mix(vec3(0.66, 0.60, 0.62), vec3(1.0), joint);
+			slab = mix(slab, worn, here);
+		}
+		c = mix(c, slab, smoothstep(0.42, 0.56, m.b + (grain - 0.5) * 0.35));
+	}
+	if (here > 0.0) {
+		vec2 foot = at.xz - walker.xz;
+		float shut = max(contact_at(at).r, 0.85 * smoothstep(0.46, 0.10, length(foot)) * smoothstep(0.6, 0.0, abs(at.y - walker.y)));
+		c *= contact_shade(shut * here);
 	}
 	ALBEDO = c * mix(1.0, 0.80, wet);
 	ROUGHNESS = 1.0;
 }
 
 void light() {
-	DIFFUSE_LIGHT += toon_light(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, 0.25, 0.22, shade_tint);
+	vec3 lit = toon_light(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, 0.25, 0.22, shade_tint);
+	float here = in_square(at);
+	if (here > 0.0 && LIGHT_IS_DIRECTIONAL) lit = mix(lit, ramp_light(NORMAL, LIGHT, NORMAL, ATTENUATION, LIGHT_COLOR, 0.25, 0.22, shade_tint), here);
+	DIFFUSE_LIGHT += lit;
 }

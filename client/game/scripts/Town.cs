@@ -121,7 +121,9 @@ public sealed partial class Town : Node3D
     {
         if (!_models.TryGetValue(model, out var scene)) _models[model] = scene = GD.Load<PackedScene>($"res://models/{model}.glb");
         var node = scene.Instantiate<Node3D>(); AddChild(node); var big = 0f;
-        foreach (var part in Look.Dress(node))
+        // Some houses' shutters are named after the cloth whose color they share.
+        var house = model.StartsWith("house") || model is "shop" or "inn"; Func<string, string>? wooden = house ? n => n == "t_cloth_teal" || model != "shop" && n == "t_cloth_red" ? n.Replace("cloth", "shutter") : n : null;
+        foreach (var part in Look.Dress(node, wooden))
         {
             var box = part.GetAabb(); big = Math.Max(big, Math.Max(box.Size.X, box.Size.Z) / 2);
             if (big < 3) part.VisibilityRangeEnd = 190;
