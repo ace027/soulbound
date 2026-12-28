@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, cull_disabled;
-// Eyes, brows and mouth: painted color, drawn a hair closer to the camera than the skin they lie on.
+// Eyes, brows and mouth: flat color, drawn a hair closer to the camera than the skin they lie on.
 global uniform vec3 daylight;   // unshaded parts darken with the sky too
 uniform vec3 base_color : source_color = vec3(1.0);
 uniform float lift = 0.002;
@@ -12,5 +12,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = base_color * COLOR.rgb * daylight;
+	ALBEDO = base_color * daylight;
 }

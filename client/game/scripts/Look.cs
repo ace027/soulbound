@@ -26,14 +26,32 @@ public static class Look
         {
             var part = (MeshInstance3D)node; parts.Add(part);
             for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++)
-                if (part.Mesh.SurfaceGetMaterial(i) is BaseMaterial3D m) part.SetSurfaceOverrideMaterial(i, For(m.ResourceName, m.AlbedoColor));
+                if (part.Mesh.SurfaceGetMaterial(i) is BaseMaterial3D m) part.SetSurfaceOverrideMaterial(i, For(m.ResourceName, m.AlbedoColor, m.AlbedoTexture));
         }
         return parts;
     }
 
-    public static Material For(string name, Color color)
+    public static Material For(string name, Color color, Texture2D? picture = null)
     {
-        if (!Made.TryGetValue(name, out var m)) Made[name] = m = Make(name, color);
+        if (!Made.TryGetValue(name, out var m)) Made[name] = m = picture is null ? Make(name, color) : Painted(name, picture);
+        return m;
+    }
+
+    /// <summary>A person's painted parts, by the names art/human.py gives them.</summary>
+    private static ShaderMaterial Painted(string name, Texture2D picture)
+    {
+        // The order the parts of an eye are painted in, each a step closer to the camera than the one before.
+        var layer = name switch { "human_eye_white" => 1, "human_eye_iris" => 2, "human_eye_shine" => 3, "human_eye_line" => 4, "human_mouth" => 4, "human_brow" => 5, _ => 0 };
+        if (layer > 0) { var eye = Of("figure_eye", ("picture", picture), ("lift", layer * 0.0006f)); eye.RenderPriority = layer; return eye; }
+        var m = name switch
+        {
+            "human_face" => Of("figure", ("shade_color", new Color("f4d3d6")), ("edge", -0.25f), ("softness", 0.05f), ("shadow_reach", 0f), ("rim", 0f)),
+            "human_skin" => Of("figure", ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
+            _ when name.StartsWith("human_hair") => Of("figure", ("shade_color", new Color("b8749a")), ("rim", 0.30f), ("lift", name.EndsWith("streak") ? 0.01f : 0f)),
+            _ => Of("figure", ("shade_color", new Color("b3a9d2")), ("rim", 0.8f), ("lift", 0.022f), ("shadow_reach", name == "human_coat" ? 0f : 0.35f)),
+        };
+        m.SetShaderParameter("picture", picture);
+        m.NextPass = Of("figure_outline", ("picture", picture), ("width", name == "human_face" ? 0.0010f : 0.0013f));
         return m;
     }
 
@@ -55,9 +73,7 @@ public static class Look
         var m = name switch
         {
             "skin" => Of("toon", ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
-            "hair" => Of("hair"),
-            "hair_streak" => Of("hair", ("shade_color", new Color("b0a0c0")), ("ring_color", new Color("ff8a80")), ("ring", 0.12f)),
-            "cloth_black" or "cloth_jacket" or "leather_black" => Of("toon", ("shade_color", new Color("a39cc8")), ("rim", 0.9f)),
+            "cloth_black" or "leather_black" => Of("toon", ("shade_color", new Color("a39cc8")), ("rim", 0.9f)),
             "metal_gold" or "shrine_gold" => Of("toon", ("shade_color", new Color("c08a7a")), ("shine", 1.1f), ("shine_size", 0.10f)),
             "metal_steel" or "metal_silver" => Of("toon", ("shade_color", new Color("8e9fd0")), ("shine", 0.9f), ("shine_size", 0.14f)),
             "leather" => Of("toon", ("shade_color", new Color("a981a8")), ("shine", 0.18f), ("shine_size", 0.07f)),
@@ -75,7 +91,7 @@ public static class Look
         {
             var ink = color.Darkened(0.68f).Lerp(new Color("2a1626"), 0.35f);
             var big = name.StartsWith("stone") || name.StartsWith("bark") || name.StartsWith("shrine");
-            m.NextPass = Of("outline", ("ink", ink), ("width", big ? 0.0022f : 0.0013f), ("taper", name.StartsWith("hair") ? 1f : 0f));
+            m.NextPass = Of("outline", ("ink", ink), ("width", big ? 0.0022f : 0.0013f));
         }
         return m;
     }

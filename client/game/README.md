@@ -28,7 +28,7 @@ The first time, run `godot --headless --path client/game --import` before playin
 
 - **In the open:** Dire Boars around the wayshrine, Goblin Raiders on the road to the ruin, Bandits by the eastern wheat. A hostile Knight walks the east road and a Slayer the northern woods. Both are far too strong for a new soul: they stand far from the start, warn before they come and give up a chase. The Slayer only hunts those born as monsters, undead or dragonkin. A Battlemage stands in Dawnwick and fights only if struck.
 - **Under the old ruin** in the west (use its door): raiders, bandits, a boar den, a treasury with one chest and one Mimic, and Wisp Swarms around a Radiance core. Emptied rooms fill again once a day while the player is elsewhere. Shattering the core gives a crystal and leaves the dungeon dark until the next life, which is a new turning.
-- The Goblin Raider, Bandit, Knight, Battlemage and Slayer are **plain stand-ins**: the first Human's body in one color. They wait for the new character base.
+- The Goblin Raider, Bandit, Knight, Battlemage and Slayer are **plain stand-ins**: the Human's body in one color, until they get bodies of their own.
 
 ## Falling and being reborn
 
@@ -47,7 +47,9 @@ The first time, run `godot --headless --path client/game --import` before playin
 - `Kinds` lists how each creature looks, moves and attacks; `Creature` plays any of them. `Mark` is the warning on the ground, and also decides whether a blow reaches the player. What a creature can take and how hard it hits is in `data/creatures.game.json` and `data/creatures.json`.
 - The dungeon lies 70 m below the ruin in the same world. Its rooms are built by `art/town.py` ("dungeon"); `Dungeon` holds the same floor plan for finding the way. `WildDungeon` in the rules decides refills, the chest and the core. `World.Below` swaps the sky's light for the dungeon's.
 - `shaders/` is the anime look: two-tone light with tinted shade (`light.gdshaderinc`), ink outlines, painted sky, grass that shares its color with the ground. `Heavens` sets the shared values (`shade_tint`, `sunlit`, `daylight`, `night`, `gust`, `wet`) every frame. Unshaded materials should multiply by `daylight`, or they glow at night.
-- `art/` holds the Blender scripts that make every file in `models/`. Change a script and run it again, for example `blender -b -P client/game/art/human.py -- client/game/models/human.glb`. Add a folder at the end to get preview pictures. `art/head.py` is the base head (skull, face, hair) that other humanoid races will reuse by changing its `Look`.
+- `art/` holds the Blender scripts that make every file in `models/`. Change a script and run it again, for example `blender -b -P client/game/art/mimic.py -- client/game/models/mimic.glb`. Add a folder at the end to get preview pictures.
+- **The Human** starts in VRoid Studio 2.18.1 and is finished by a script: `blender -b -P client/game/art/human.py -- client/game/models/human.glb Human.vrm`. The script recolors the outfit, splits the coat into tails, adds the hair's spikes and streaks, and puts everything on the game's skeleton with its moves and sword. `Human.vrm` and its `human.vroid` project are not in this repository. They are on the project owner's PC in `characters/human`, next to the repository folder.
+- **VRoid terms** (vroid.com/en/studio/guidelines, read 2026-12-27): exported models may be edited and used in commercial games unless an item shows its own terms. We used only built-in items: the masculine base, one face set, one shaggy mullet hair set, and the outfit "Long Coat (Stand-up Collar)" with its trousers and boots. We saw no special terms, but check each item before release. An in-game character creator that changes or combines VRoid parts needs a separate license from pixiv.
 - All words come from `data/strings.en.json`, under `ui.`.
 
 ## Tests that play the game

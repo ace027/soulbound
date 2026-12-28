@@ -53,28 +53,27 @@ class Mesh:
 
     def __init__(self, name):
         self.name, self.verts, self.faces, self.weights, self.mats, self.face_mats = name, [], [], [], [], []
-        self.colors, self.uvs, self.normals = [], [], []   # one per vertex: tint, (across, along), (direction, how much it wins)
+        self.colors, self.uvs = [], []   # one per vertex: tint, place in the picture
 
     def slot(self, mat):
         if mat not in self.mats:
             self.mats.append(mat)
         return self.mats.index(mat)
 
-    def add(self, verts, faces, mat, weights, color=None, uv=None, normal=None):
-        """color, uv and normal are functions of a vertex, or lists with one entry per vertex."""
+    def add(self, verts, faces, mat, weights, color=None, uv=None):
+        """color and uv are functions of a vertex, or lists with one entry per vertex."""
         def each(what, default):
             return [default] * len(verts) if what is None else [what(Vector(v)) for v in verts] if callable(what) else list(what)
         base, slot = len(self.verts), self.slot(mat)
         self.colors += [tuple(c) if len(c) == 4 else (*c, 1) for c in each(color, (1, 1, 1, 1))]
         self.uvs += each(uv, (0, 0))
-        self.normals += each(normal, None)
         self.verts += [Vector(v) for v in verts]
         self.faces += [tuple(base + i for i in f) for f in faces]
         self.face_mats += [slot] * len(faces)
         self.weights += [weights(Vector(v)) if callable(weights) else dict(weights) for v in verts]
         return range(base, base + len(verts))
 
-    def loft(self, rings, mat, weights, cap=(True, True), closed=True, color=None, normal=None):
+    def loft(self, rings, mat, weights, cap=(True, True), closed=True, color=None):
         """Join rings of points, each a list of the same length, into a skin."""
         n = len(rings[0])
         verts, faces = [p for r in rings for p in r], []
@@ -89,30 +88,7 @@ class Mesh:
                 for j in range(n):
                     a, b = i * n + j, i * n + (j + 1) % n
                     faces.append((len(verts) - 1, b, a) if i == 0 else (len(verts) - 1, a, b))
-        return self.add(verts, faces, mat, weights, color, None, normal)
-
-    def sheet(self, grid, thick, mat, weights, lining=None, rim=None, color=None):
-        """Cloth with a real thickness and its own lining. grid is rows of points, the outside facing away from the body."""
-        h, n = len(grid), len(grid[0])
-        inner = []
-        for i in range(h):
-            for j in range(n):
-                p = grid[i][j]
-                du = grid[i][min(j + 1, n - 1)] - grid[i][max(j - 1, 0)]
-                dv = grid[min(i + 1, h - 1)][j] - grid[max(i - 1, 0)][j]
-                out = du.cross(dv).normalized()
-                if out.dot(Vector((p.x, p.y, 0.02))) < 0:
-                    out.negate()
-                inner.append(p - out * thick)
-        quads = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(h - 1) for j in range(n - 1)]
-        edge = [j for j in range(n)] + [i * n + n - 1 for i in range(1, h)] + [(h - 1) * n + j for j in range(n - 2, -1, -1)] + [i * n for i in range(h - 2, 0, -1)]
-        m = h * n
-        verts = [p for r in grid for p in r] + inner
-        ids = self.add(verts, quads, mat, weights, color)
-        base = ids[0]
-        for more, look in (([(m + a, m + d, m + c, m + b) for a, b, c, d in quads], lining or mat), ([(a, b, m + b, m + a) for a, b in zip(edge, edge[1:] + edge[:1])], rim or mat)):
-            self.faces += [tuple(base + i for i in f) for f in more]
-            self.face_mats += [self.slot(look)] * len(more)
+        return self.add(verts, faces, mat, weights, color)
 
     def cord(self, path, radius, mat, weights, sides=6, closed=False, color=None):
         """A thin round trim along any path."""
@@ -148,7 +124,8 @@ class Mesh:
                           for a in (TAU * j / sides for j in range(sides))])
         return self.loft(rings, mat, weights, cap, color=color)
 
-    def build(self, rig=None, subdivide=0, solidify=0.0):
+    def build(self, rig=None, subdivide=0, solidify=0.0, turned=False):
+        """turned: the faces already look the right way, as in a mesh made elsewhere."""
         me = bpy.data.meshes.new(self.name)
         me.from_pydata([tuple(v) for v in self.verts], [], self.faces)
         for m in self.mats:
@@ -168,10 +145,11 @@ class Mesh:
                     g.add([i], w[bone], "REPLACE")
         bpy.context.view_layer.objects.active = ob
         ob.select_set(True)
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.mesh.normals_make_consistent(inside=False)
-        bpy.ops.object.mode_set(mode="OBJECT")
+        if not turned:
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.mesh.normals_make_consistent(inside=False)
+            bpy.ops.object.mode_set(mode="OBJECT")
         if solidify:
             s = ob.modifiers.new("thick", "SOLIDIFY")
             s.thickness, s.offset = solidify, 1
@@ -182,104 +160,17 @@ class Mesh:
             bpy.ops.object.modifier_apply(modifier="smooth")
         ob.select_set(False)
         if any(u != (0, 0) for u in self.uvs):
-            layer = me.uv_layers.new(name="strand")
+            layer = me.uv_layers.new(name="picture")
             layer.data.foreach_set("uv", [x for l in me.loops for x in self.uvs[l.vertex_index]])
-        if any(self.normals):
-            own = [v.normal.copy() for v in me.vertices]
-            me.normals_split_custom_set_from_vertices([o if b is None else o.lerp(b[0], b[1]).normalized() for o, b in zip(own, self.normals)])
         if rig:
             ob.parent = rig
             ob.modifiers.new("rig", "ARMATURE").object = rig
         return ob
 
 
-def spline(points, steps):
-    """A smooth line through every point, evenly spaced along its length. Points are tuples of any size."""
-    p = [tuple(q) for q in points]
-    p = [tuple(2 * a - b for a, b in zip(p[0], p[1]))] + p + [tuple(2 * a - b for a, b in zip(p[-1], p[-2]))]
-    fine = []
-    for i in range(1, len(p) - 2):
-        for k in range(24):
-            t = k / 24
-            fine.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(*p[i - 1:i + 3])))
-    fine.append(p[-2])
-    at = [0.0]
-    for a, b in zip(fine, fine[1:]):
-        at.append(at[-1] + math.dist(a[:3], b[:3]))
-    out, j = [], 0
-    for i in range(steps + 1):
-        s = at[-1] * i / steps
-        while j < len(at) - 2 and at[j + 1] < s:
-            j += 1
-        k = (s - at[j]) / max(at[j + 1] - at[j], 1e-9)
-        out.append(tuple(lerp(a, b, min(k, 1)) for a, b in zip(fine[j], fine[j + 1])))
-    return out
-
-
-def sq(v, power):
-    """Roundness: 2 is an ellipse, higher is boxier."""
-    return math.copysign(abs(v) ** (2 / power), v)
-
-
-def ring(center, w, front, back, power=2.0, n=24):
-    """A flat cross-section with its own front and back depth. Point 0 is the left side, a quarter turn on is the front."""
-    out = []
-    for j in range(n):
-        a = TAU * j / n
-        c, s = sq(math.cos(a), power), sq(math.sin(a), power)
-        out.append(Vector(center) + Vector((w * c, -(front if s > 0 else back) * s, 0)))
-    return out
-
-
-def chain(joints, blend=0.05):
-    """Weights along a chain of (bone, start point) joints, blended across each joint."""
-    joints = [(b, Vector(p)) for b, p in joints]
-
-    def at(v):
-        w, left = {}, 1.0
-        for i in range(len(joints) - 1, 0, -1):
-            bone, p = joints[i]
-            prev = joints[i - 1][1]
-            nxt = joints[i + 1][1] if i + 1 < len(joints) else p + (p - prev)
-            axis = ((p - prev).normalized() + (nxt - p).normalized()).normalized()
-            k = min(max((v - p).dot(axis) / (2 * blend) + 0.5, 0), 1)
-            k = k * k * (3 - 2 * k)
-            if left * k > 0.001:
-                w[bone] = left * k
-            left *= 1 - k
-        if left > 0.001:
-            w[joints[0][0]] = left
-        return w
-    return at
-
-
-def make_rig(name, bones):
-    """bones: name -> (parent, head, tail)."""
-    rig = bpy.data.objects.new(name, bpy.data.armatures.new(name))
-    bpy.context.scene.collection.objects.link(rig)
-    bpy.context.view_layer.objects.active = rig
-    bpy.ops.object.mode_set(mode="EDIT")
-    for b, (parent, head, tail) in bones.items():
-        e = rig.data.edit_bones.new(b)
-        e.head, e.tail = head, tail
-        if parent:
-            e.parent = rig.data.edit_bones[parent]
-    bpy.ops.object.mode_set(mode="OBJECT")
-    for pb in rig.pose.bones:
-        pb.rotation_mode = "QUATERNION"
-    return rig
-
-
-def turn(rx=0, ry=0, rz=0):
-    """Degrees about the character's own axes, Y first, then X, then Z."""
-    return (Matrix.Rotation(math.radians(rz), 3, "Z") @ Matrix.Rotation(math.radians(rx), 3, "X") @ Matrix.Rotation(math.radians(ry), 3, "Y"))
-
-
-FPS = 60
-
-
 STRIDE = {"hips": 1.0}   # how much longer the legs are than the ones the clips were written for
 REST = {}   # bone -> a turn applied before every pose, so poses can be written against another rest pose
+FROM = {}   # bone -> the turn that brings the model's own rest pose to the one the poses are written for
 
 
 def make_clip(rig, name, seconds, keys, base=None, loop=False):
@@ -298,7 +189,9 @@ def make_clip(rig, name, seconds, keys, base=None, loop=False):
         frame = 1 + t * seconds * FPS
         for b in names:
             pb, rest = rig.pose.bones[b], rig.data.bones[b].matrix_local.to_3x3()
-            q = (rest.inverted() @ turn(*pose.get(b, (0, 0, 0))) @ REST.get(b, Matrix.Identity(3)) @ rest).to_quaternion()
+            up = rig.data.bones[b].parent
+            before = FROM.get(up.name, Matrix.Identity(3)).inverted() if up else Matrix.Identity(3)
+            q = (rest.inverted() @ before @ turn(*pose.get(b, (0, 0, 0))) @ REST.get(b, Matrix.Identity(3)) @ FROM.get(b, Matrix.Identity(3)) @ rest).to_quaternion()
             if b in last and last[b].dot(q) < 0:
                 q.negate()
             last[b] = q

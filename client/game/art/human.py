@@ -1,335 +1,407 @@
-"""The slice's Human: a young traveler of the Sunfields. blender -b -P human.py -- <out.glb> [preview folder]"""
+"""The slice's Human: a young traveler of the Sunfields.
+
+blender -b -P human.py -- <out.glb> <Human.vrm> [preview folder]
+
+The body, face, hair and clothes start as a VRoid Studio export. This script recolors the outfit, splits the coat into tails,
+gives the hair spikes and black streaks, moves everything onto the game's skeleton and adds the sword and every move.
+The VRoid files are not in the repository; the README says where they are.
+"""
 import math
 import os
+import random
 import sys
+
+import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-from head import HEAD, SIDES, Hair, Head, Look, wild_mane
 
 reset()
+OUT, SOURCE = args()[0], args()[1]
+SCALE = 1.045   # brings the eyes to the height the game's cameras and doors were made for
+bpy.ops.import_scene.gltf(filepath=SOURCE)
+src = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+parts = {n: bpy.data.objects[n] for n in ("Body", "Face", "Hair")}
+J = {b.name: (src.matrix_world @ b.head_local) * SCALE for b in src.data.bones}
+SIDES = (("_L", 1), ("_R", -1))
 
-black = material("cloth_black", "454250")
-jacket = material("cloth_jacket", "4B4959")
-charcoal = material("cloth_charcoal", "625F6E")
-red = material("cloth_red", "DC3540")
-pale = material("cloth_pale", "EFE6DC")
-leather = material("leather_black", "46404C")
-silver = material("metal_silver", "D3D8E4")
-gold = material("metal_gold", "F0C765")
-steel = material("metal_steel", "D5E0EA")
-crystal = material("soul_light", "9FF0FF")
+# A clean edge where the turtleneck will end.
+import bmesh
+COLLAR = J["J_Bip_C_Head"].z - 0.014
+ob = parts["Body"]
+flat = ob.matrix_world.inverted() @ Vector((0, 0, COLLAR / SCALE))
+up = (ob.matrix_world.inverted().to_3x3() @ Vector((0, 0, 1))).normalized()
+bm = bmesh.new()
+bm.from_mesh(ob.data)
+skin_at = next(i for i, m in enumerate(ob.data.materials) if "Body_00_SKIN" in m.name)
+some = [f for f in bm.faces if f.material_index == skin_at and all(abs((ob.matrix_world @ v.co).x) < 0.12 for v in f.verts)]
+bmesh.ops.bisect_plane(bm, geom=some + list({e for f in some for e in f.edges}) + list({v for f in some for v in f.verts}), plane_co=flat, plane_no=up)
+bm.to_mesh(ob.data)
+bm.free()
 
-# ---- skeleton ------------------------------------------------------------------
+# ---- fingers: closed around a grip on the sword hand, relaxed on the other --------------------
 
-ARM = Vector((math.sin(math.radians(22)), 0, -math.cos(math.radians(22))))
-REST.update(arm_L=turn(ry=-18), arm_R=turn(ry=18))   # poses are written for arms held 40 degrees out
-STRIDE["hips"] = 1.11
-SHOULDER, UPPER, FORE = Vector((0.166, 0.005, 1.462)), 0.272, 0.248
-ELBOW = SHOULDER + ARM * UPPER
-WRIST = ELBOW + ARM * FORE
-HIP, KNEE, ANKLE = Vector((0.086, 0, 0.995)), Vector((0.094, -0.006, 0.535)), Vector((0.098, 0.008, 0.088))
-
-
-def side(v, s):
-    return Vector((v.x * s, v.y, v.z))
-
-
-bones = {
-    "hips": (None, (0, 0, 1.02), (0, 0, 1.12)),
-    "spine": ("hips", (0, 0, 1.12), (0, 0, 1.26)),
-    "chest": ("spine", (0, 0, 1.26), (0, 0, 1.50)),
-    "neck": ("chest", (0, 0.010, 1.50), (0, 0.006, 1.585)),
-    "head": ("neck", (0, 0.006, 1.585), (0, 0.006, 1.83)),
-    "tail": ("head", (0, 0.085, 1.605), (0, 0.130, 1.47)),   # the long hair at the neck
-}
-for n, s in SIDES:
-    bones["shoulder" + n] = ("chest", (0.03 * s, 0, 1.475), side(SHOULDER, s))
-    bones["arm" + n] = ("shoulder" + n, side(SHOULDER, s), side(ELBOW, s))
-    bones["forearm" + n] = ("arm" + n, side(ELBOW, s), side(WRIST, s))
-    bones["hand" + n] = ("forearm" + n, side(WRIST, s), side(WRIST + ARM * 0.09, s))
-    bones["leg" + n] = ("hips", side(HIP, s), side(KNEE, s))
-    bones["shin" + n] = ("leg" + n, side(KNEE, s), side(ANKLE, s))
-    bones["foot" + n] = ("shin" + n, side(ANKLE, s), side(ANKLE + Vector((0, -0.14, -0.05)), s))
-rig = make_rig("human", bones)
-
-SPINE = chain([("hips", (0, 0, 0.99)), ("spine", (0, 0, 1.12)), ("chest", (0, 0, 1.26)), ("neck", (0, 0, 1.515)), ("head", (0, 0, 1.585))], 0.035)
+bpy.context.view_layer.objects.active = src
+bpy.ops.object.mode_set(mode="POSE")
 
 
-def arm_weights(s):
-    n = "_L" if s > 0 else "_R"
-    return chain([("shoulder" + n, side(SHOULDER - ARM * 0.08, s)), ("arm" + n, side(SHOULDER, s)), ("forearm" + n, side(ELBOW, s)), ("hand" + n, side(WRIST, s))], 0.034)
+def bend(name, axis, deg):
+    pb = src.pose.bones[name]
+    bpy.context.view_layer.update()
+    m = pb.matrix.copy()
+    at = Matrix.Translation(m.translation)
+    pb.matrix = at @ Matrix.Rotation(math.radians(deg), 4, axis) @ at.inverted() @ m
 
-
-def leg_weights(s):
-    n = "_L" if s > 0 else "_R"
-    return chain([("hips", side(HIP + Vector((0, 0, 0.1)), s)), ("leg" + n, side(HIP, s)), ("shin" + n, side(KNEE, s))], 0.05)
-
-
-# ---- head and hair ---------------------------------------------------------------
-
-look = Look()
-base = Head(look)
-head, face, locks, body = Mesh("body"), Mesh("face"), Mesh("hair"), Mesh("clothes")
-base.skull(head)
-closed = {i: base.moved(p) for i, p in base.features(face).items()}
-wild_mane(Hair(locks, base.hair), base.streak, chain([("head", (0, 0.04, 1.51)), ("tail", (0, 0.07, 1.455))], 0.03))
-for m in (head, face, locks):
-    m.verts = [base.moved(v) for v in m.verts]
-# The neck is always a little in the head's shade.
-head.tube([(0, 0.016, 1.47), (0, 0.014, 1.52), (0, 0.012, 1.58), (0, 0.016, 1.625)], [(0.058, 0.054), (0.047, 0.047), (0.046, 0.049), (0.050, 0.054)], base.skin, SPINE, 28, steps=16, color=lambda v: (0.92, 0.76, 0.76))
-ear = base.moved(Vector((0.0935, 0.012, base.z(0.38) - 0.031)))   # one long earring on the left, a ring on the right
-body.tube([ear + Vector((0.002, 0, 0.004)), ear + Vector((0.003, 0, -0.004))], [0.0036, 0.0036], silver, HEAD, 8, up=(1, 0, 0))
-body.cord([ear + Vector((0.003, 0, 0.0)), ear + Vector((0.004, 0.001, -0.018))], 0.0011, silver, HEAD, 5)
-body.tube([ear + Vector((0.004, 0.001, -0.014)), ear + Vector((0.004, 0.001, -0.021)), ear + Vector((0.004, 0.001, -0.029))], [0.0012, 0.0058, 0.0012], silver, HEAD, 6, up=(1, 0, 0))
-body.tube([ear + Vector((0.004, 0.001, -0.030)), ear + Vector((0.004, 0.001, -0.042)), ear + Vector((0.004, 0.001, -0.066))], [0.0016, 0.0048, 0.0006], red, HEAD, 8, up=(1, 0, 0), steps=6)
-for s, dz in ((-1, 0.0), (-1, 0.040), (1, 0.040)):
-    c = side(ear, s) + Vector((0.004 * s, 0.006 if dz else 0, dz))
-    body.cord([c + Vector((0, math.cos(TAU * j / 12) * 0.0052, math.sin(TAU * j / 12) * 0.0062)) for j in range(12)], 0.0012, silver, HEAD, 5, True)
-
-# ---- body and clothes ------------------------------------------------------------
-
-
-def fade(top, bottom, dark=(0.80, 0.76, 0.84)):
-    """Cloth that deepens toward its lower edge."""
-    def at(v):
-        k = min(max((top - v.z) / (top - bottom), 0), 1) ** 1.5
-        return tuple(lerp(1, c, k) for c in dark)
-    return at
-
-
-def dense(rows, steps=18):
-    pts = [(r[0], r[1:]) for r in sorted(rows)]
-    return [(z, *curve(pts, z)) for z in (lerp(pts[0][0], pts[-1][0], i / steps) for i in range(steps + 1))]
-
-
-TORSO = [(0.945, 0.094, 0.074, 0.090, 0), (0.985, 0.120, 0.083, 0.103, 0), (1.04, 0.121, 0.081, 0.099, 0), (1.10, 0.109, 0.077, 0.084, 0), (1.16, 0.104, 0.076, 0.077, 0), (1.24, 0.117, 0.087, 0.083, 0),
-         (1.33, 0.136, 0.099, 0.093, 0), (1.41, 0.146, 0.099, 0.100, 0), (1.455, 0.140, 0.085, 0.095, 0.003), (1.492, 0.104, 0.066, 0.078, 0.007), (1.518, 0.066, 0.058, 0.063, 0.011), (1.545, 0.056, 0.055, 0.058, 0.013), (1.578, 0.055, 0.056, 0.058, 0.013), (1.582, 0.049, 0.050, 0.052, 0.013)]
-folds = lambda v: (0.80, 0.76, 0.84) if 1.542 < v.z < 1.552 else (1, 1, 1)
-rows = dense(TORSO, 60)
-for some, mat, ends in (([r for r in rows if r[0] > 1.075], black, (False, False)), ([r for r in rows if r[0] < 1.095], charcoal, (True, False))):
-    body.loft([ring((0, cy, z), w, f, b, 2.3, 40) for z, w, f, b, cy in some], mat, SPINE, ends, color=folds)
-
-
-def around(deg, z, rows, grow=0.0):
-    """A point on a body-shaped shell. Rows, lowest first: (height, (half width, front, back))."""
-    w, f, b = curve(rows, z)
-    a = math.radians(deg)
-    x, y = sq(math.sin(a), 2.3), sq(math.cos(a), 2.3)
-    return Vector(((w + grow) * x, -((f if y > 0 else b) + grow) * y, z))
-
-
-def front(x, z, rows, grow=0.0):
-    """The point on the front of a shell straight ahead of x."""
-    w, f, _ = curve(rows, z)
-    return Vector((x, -(f + grow) * max(1 - (abs(x) / (w + grow)) ** 2.3, 0) ** (1 / 2.3), z))
-
-
-def shell(grow=0.0):
-    return [(r[0], (r[1] + grow, r[2] + grow, r[3] + grow)) for r in sorted(TORSO)]
-
-
-def cut(rows, z0, z1, deg0, deg1, n=24, m=14, bottom=None):
-    """A piece of cloth on a shell from height z0 down to z1, between two edges given as functions of the share of the way down."""
-    grid = []
-    for i in range(m + 1):
-        k, row = i / m, []
-        for j in range(n + 1):
-            u = j / n
-            row.append(around(lerp(deg0(k), deg1(k), u), lerp(z0, z1 - (bottom(u) if bottom else 0), k), rows))
-        grid.append(row)
-    return grid
-
-
-def trim(points, mat, weights, r=0.0030, closed=False):
-    body.cord(points, r, mat, weights, 6, closed)
-
-
-def out(p, d):
-    return p + Vector((p.x, p.y, 0)).normalized() * d
-
-
-# A red vest, square at the neck, with the broken wheel and a soul at its center.
-VEST = shell(0.007)
-vest = cut(VEST, 1.392, 1.10, lambda k: -78, lambda k: 78, 40, 20)
-vest = [[out(p, 0.010 * math.sin(math.pi * min(max((1.20 - p.z) / 0.10, 0), 1))) for p in r] for r in vest]   # bloused over the belt
-body.sheet(vest, 0.005, red, SPINE, black, red, fade(1.38, 1.08, (0.78, 0.62, 0.68)))
-trim(vest[0], pale, SPINE, 0.0032)
-trim([out(p, 0.0005) for p in vest[1]], jacket, SPINE, 0.0024)
-wheel = lambda a, r, z=1.285: front(math.sin(math.radians(a)) * r, z + math.cos(math.radians(a)) * r, VEST, 0.0015)
-for a0, a1 in ((22, 158), (202, 338)):
-    trim([wheel(lerp(a0, a1, i / 20), 0.042) for i in range(21)], pale, SPINE, 0.0036)
-    trim([wheel(lerp(a0 + 14, a1 - 14, i / 14), 0.031) for i in range(15)], pale, SPINE, 0.0018)
-for a in (55, 125, 235, 305):
-    trim([wheel(a, r) for r in (0.046, 0.054, 0.062)], pale, SPINE, 0.0026)
-c = wheel(0, 0)
-body.tube([c + Vector((0, 0.002, 0)), c + Vector((0, -0.003, 0)), c + Vector((0, -0.005, 0))], [(0.012, 0.020), (0.012, 0.020), (0.007, 0.012)], pale, SPINE, 4, up=(0, 0, 1))
-for s in (1, -1):   # rays that rise to the shoulders and fall to a point
-    trim([front(s * x, z, VEST, 0.0015) for x, z in ((0.018, 1.338), (0.040, 1.360), (0.074, 1.380))], pale, SPINE, 0.0026)
-    trim([front(s * x, z, VEST, 0.0015) for x, z in ((0.040, 1.228), (0.020, 1.208), (0.0, 1.188))], pale, SPINE, 0.0026)
-
-# A chain with a soul crystal.
-links = [front(0.066 * math.sin(math.radians(a)) * 1.0, 1.500 - 0.072 * math.cos(math.radians(a)) ** 1.0, shell(0.0045)) for a in [lerp(-82, 82, i / 22) for i in range(23)]]
-for i, p in enumerate(links[1:-1], 1):
-    along = (links[i + 1] - links[i - 1]).normalized()
-    face_out = Vector((p.x, p.y, 0)).normalized()
-    other = face_out if i % 2 else along.cross(face_out)
-    body.cord([p + along * 0.0068 * math.cos(TAU * j / 10) + other * 0.0036 * math.sin(TAU * j / 10) for j in range(10)], 0.0015, silver, SPINE, 5, True)
-p = links[11] + Vector((0, -0.004, -0.016))
-body.tube([p + Vector((0, 0.003, 0)), p + Vector((0, -0.002, 0)), p + Vector((0, -0.003, 0))], [(0.0115, 0.0165), (0.0115, 0.0165), (0.009, 0.013)], silver, SPINE, 4, up=(0, 0, 1))
-body.tube([p + Vector((0, -0.002, 0)), p + Vector((0, -0.007, 0))], [(0.0078, 0.0115), (0.003, 0.005)], crystal, SPINE, 4, up=(0, 0, 1))
-
-# The coat: open in front, black outside, red within, a patterned band down each edge.
-COAT = [(z, (w + g + 0.004, f + g, b + g)) for z, (w, f, b) in shell() for g in [curve([(1.0, 0.030), (1.16, 0.034), (1.35, 0.024), (1.47, 0.019), (1.52, 0.017)], z)]]
-gap = lambda k: curve([(0, 30), (0.25, 31), (0.6, 36), (1, 47)], k)
-coat = cut(COAT, 1.500, 1.075, gap, lambda k: 360 - gap(k), 72, 24)
-body.sheet(coat, 0.008, jacket, SPINE, red, red, fade(1.45, 1.05, (0.82, 0.80, 0.88)))
-for s in (1, -1):
-    way = (lambda d: d) if s > 0 else (lambda d: 360 - d)
-    band = cut([(z, (w + 0.0035, f + 0.0035, b + 0.0035)) for z, (w, f, b) in COAT], 1.490, 1.077, lambda k: way(gap(k) + 0.5), lambda k: way(gap(k) + 17 - 3 * k), 6, 24)
-    body.sheet(band, 0.003, pale, SPINE)
-    edges = [[r[0] for r in band], [r[-1] for r in band]]
-    trim(edges[0], red, SPINE, 0.0040)
-    trim(edges[1], silver, SPINE, 0.0024)
-    zig = [out(lerp(band[i][1], band[i][5], 0.0 if (i // 2) % 2 else 1.0), 0.001) for i in range(0, 25, 2)]
-    zag = [out(lerp(band[i][5], band[i][1], 0.0 if (i // 2) % 2 else 1.0), 0.001) for i in range(0, 25, 2)]
-    for line in (zig, zag):
-        trim(line, charcoal, SPINE, 0.0013)
-    # a cord and tassel on the chest
-    knot = out(around(way(56), 1.372, COAT), 0.004)
-    trim([out(around(way(d), 1.372 + 0.002 * math.sin(d), COAT), 0.004) for d in range(44, 66, 3)], silver, SPINE, 0.0024)
-    body.tube([knot + Vector((0, 0, -0.002)), knot + Vector((0, -0.002, -0.014)), knot + Vector((0, -0.003, -0.020)), knot + Vector((0, -0.003, -0.056))], [0.003, 0.0062, 0.0045, 0.0085], red, {"chest": 1}, 10, up=(1, 0, 0), steps=9)
-
-# The hood lies in a thick roll around the neck and spills down the back.
-roll, size = [], []
-for i in range(33):
-    d = lerp(-1, 1, i / 32)
-    a, e = math.radians(180 - d * 158), abs(d)
-    roll.append(Vector((math.sin(a) * lerp(0.108, 0.094, e ** 4), 0.012 - math.cos(a) * (0.092 if abs(a - math.pi) < math.pi / 2 else 0.084), curve([(0, 1.494), (0.45, 1.510), (0.75, 1.498), (1, 1.430)], e))))
-    size.append((curve([(0, 0.036), (0.5, 0.032), (0.8, 0.026), (1, 0.006)], e), curve([(0, 0.038), (0.5, 0.032), (0.8, 0.028), (1, 0.010)], e)))
-body.tube(roll, size, red, SPINE, 16, up=(0, 0, 1), power=2.3, color=lambda v: (0.72, 0.56, 0.62) if math.hypot(v.x, v.y - 0.012) < 0.082 else (1, 1, 1))
-body.tube([(0, 0.085, 1.516), (0, 0.122, 1.480), (0, 0.140, 1.425), (0, 0.136, 1.360), (0, 0.126, 1.325)], [(0.095, 0.020), (0.112, 0.034), (0.098, 0.036), (0.052, 0.026), (0.008, 0.008)], red, {"chest": 1}, 24, steps=16, color=fade(1.50, 1.33, (0.74, 0.60, 0.66)))
-trim([Vector((0, 0.158 + 0.018 * math.sin(math.pi * i / 10), lerp(1.488, 1.352, i / 10))) for i in range(11)], jacket, {"chest": 1}, 0.0024)
-
-
-def skirt(v):
-    """Hangs from the hips. The front follows the nearer thigh, the long back only partly."""
-    k = min(max((1.07 - v.z) / 0.20, 0), 1) * lerp(0.96, 0.62, min(max((v.y + 0.02) / 0.10, 0), 1))
-    l = min(max(v.x / 0.08 + 0.5, 0), 1)
-    return {"hips": 1 - k, "leg_L": k * l, "leg_R": k * (1 - l)}
-
-
-SKIRT = [(0.30, (0.315, 0.200, 0.330)), (0.60, (0.258, 0.176, 0.262)), (0.85, (0.202, 0.146, 0.192)), (1.00, (0.166, 0.122, 0.146)), (1.12, (0.138, 0.110, 0.114))]
-
-
-def tassel(p, weights, size=1.0):
-    trim([p, p + Vector((0, 0, -0.020 * size))], red, weights, 0.0022)
-    body.tube([p + Vector((0, 0, -0.016 * size)), p + Vector((0, 0, -0.026 * size)), p + Vector((0, 0, -0.034 * size)), p + Vector((0, 0, -0.082 * size))], [0.003, 0.0085 * size, 0.006 * size, 0.0125 * size], red, weights, 10, steps=9, color=fade(p.z, p.z - 0.09 * size, (0.70, 0.55, 0.60)))
-
-
-for way in (lambda d: d, lambda d: 360 - d):   # two long tails
-    tip = lambda u: 0.13 * (u / 0.45 if u < 0.45 else (1 - u) / 0.55)
-    g = cut(SKIRT, 1.10, 0.475, lambda k: way(lerp(84, 92, k)), lambda k: way(lerp(179, 171, k)), 26, 26, tip)
-    g = [[out(p, 0.010 * math.sin(j * 0.75) * (i / 26) ** 1.4) for j, p in enumerate(r)] for i, r in enumerate(g)]
-    body.sheet(g, 0.007, jacket, skirt, red, red, fade(1.05, 0.40, (0.84, 0.80, 0.90)))
-    trim([r[0] for r in g] + g[-1][1:-1] + [r[-1] for r in reversed(g)], red, skirt, 0.0036)
-    band = [[out(lerp(p, q, k), 0.002) for p, q in zip(g[-4], g[-2])] for k in (0, 0.5, 1)]
-    body.sheet(band, 0.003, pale, skirt)
-    trim([out(band[0 if (j // 2) % 2 else 2][j], 0.001) for j in range(0, 27, 2)], charcoal, skirt, 0.0014)
-    for j in (0, 12, 26):
-        tassel(g[-1][j], skirt, 1.0)
-
-# Belt, hanging strap and a silver chain at the hip.
-BELT = shell(0.014)
-body.loft([[around(360 * j / 48, z, BELT, g) for j in range(48)] for z, g in ((1.075, -0.004), (1.077, 0.001), (1.093, 0.002), (1.111, 0.001), (1.113, -0.004))], leather, SPINE, (False, False))
-buckle = around(0, 1.094, BELT)
-body.cord([buckle + Vector((x, -0.004, z)) for x, z in ((-0.020, -0.015), (0.020, -0.015), (0.020, 0.015), (-0.020, 0.015))], 0.0034, silver, SPINE, 6, True)
-strap = [[around(d, z, [(z0, (w + 0.012 + g, f + 0.018 + g, b)) for z0, (w, f, b) in shell() for g in [0.02 * max(1.0 - z0, 0)]]) if z > 1.0 else around(d, 1.0, shell(), 0.018) + Vector((0, -0.012 * (1.0 - z), z - 1.0)) for d in (17, 22, 27)] for z in [lerp(1.085, 0.72, i / 16) for i in range(17)]]
-body.sheet(strap, 0.004, leather, skirt, leather, leather)
-for i in (6, 9, 12, 15):   # chevrons
-    a, b, c = (out(strap[i][j], 0.001) for j in range(3))
-    trim([a, b + Vector((0, 0, -0.014)), c], red, skirt, 0.0030)
-trim([strap[-1][0], strap[-1][1] + Vector((0, 0, -0.018)), strap[-1][2]], silver, skirt, 0.0034)
-drape = [around(lerp(-72, -14, i / 18), 1.075 - 0.060 * math.sin(math.pi * i / 18), shell(0.017)) for i in range(19)]
-for i, p in enumerate(drape[:-1]):
-    along, face_out = (drape[i + 1] - p).normalized(), Vector((p.x, p.y, 0)).normalized()
-    other = face_out if i % 2 else along.cross(face_out)
-    body.cord([p + along * 0.0072 * math.cos(TAU * j / 8) + other * 0.0042 * math.sin(TAU * j / 8) for j in range(8)], 0.0017, silver, {"hips": 1}, 5, True)
 
 for n, s in SIDES:
-    aw, lw = arm_weights(s), leg_weights(s)
+    for f in ("Index", "Middle", "Ring", "Little"):
+        for j, (grip, rest) in enumerate(((62, 20), (78, 28), (52, 20)), 1):
+            bend(f"J_Bip{n}_{f}{j}", "Y", s * (grip if s < 0 else rest + (4 if f in ("Ring", "Little") else 0)))
+    for j, (grip, rest) in enumerate(((24, 8), (20, 8), (24, 10)), 1):
+        bend(f"J_Bip{n}_Thumb{j}", "Y", s * grip if s < 0 else s * rest)
+bpy.context.view_layer.update()
+FIST = sum((src.matrix_world @ src.pose.bones[f"J_Bip_R_{f}{j}"].head for f in ("Index", "Middle", "Ring", "Little") for j in (1, 2, 3)), Vector()) / 12 * SCALE
+bpy.ops.object.mode_set(mode="OBJECT")
 
-    def a(d, off=(0, 0, 0)):
-        return side(SHOULDER + ARM * d + Vector(off), s)
+# ---- paint ---------------------------------------------------------------------------------
 
-    t = side(ARM, s)
-    e1 = Vector((0, -1, 0))
-    e2 = t.cross(e1)
 
-    def hoop(d, r, sides=24):
-        return [a(d) + e1 * r * math.cos(TAU * j / sides) + e2 * r * math.sin(TAU * j / sides) for j in range(sides)]
-    # A roomy sleeve, pushed up the forearm, over a red ribbed cuff.
-    outer = [(-0.075, 0.020), (-0.050, 0.046), (-0.020, 0.0590), (0.03, 0.0640), (0.10, 0.0620), (0.17, 0.0610), (0.23, 0.0655), (0.285, 0.0700), (0.330, 0.0680), (0.362, 0.0560), (0.368, 0.0460)]
-    rings = []
-    for i in range(41):
-        d = lerp(outer[0][0], outer[-1][0], i / 40)
-        crease = 0.0032 * min(max((d - 0.13) / 0.08, 0), 1)
-        rings.append([a(d) + (e1 * math.cos(b) + e2 * math.sin(b)) * (curve(outer, d) + crease * math.sin(d * 150 + 1.6 * math.sin(b + s))) for b in (TAU * j / 28 for j in range(28))])
-    shade = lambda v: (1, 1, 1) if v.z > SHOULDER.z - 0.13 else (0.93, 0.91, 0.96) if math.sin(v.z * 170) > 0 else (0.80, 0.77, 0.86)
-    body.loft(rings, jacket, aw, (True, False), color=shade)
-    body.loft([hoop(0.120, 0.0615), hoop(0.121, 0.0645), hoop(0.139, 0.0640), hoop(0.140, 0.0610)], pale, aw, (False, False))
-    for d in (0.119, 0.141):
-        trim(hoop(d, 0.0635), red, aw, 0.0022, True)
-    body.loft([[p for p in hoop(d, r + (0.0012 if i % 2 else -0.0006))] for i, (d, r) in enumerate([(lerp(0.350, 0.402, k / 10), lerp(0.0450, 0.0385, k / 10)) for k in range(11)] + [(0.403, 0.034)])], red, aw, (False, False))
-    body.tube([a(0.36), a(0.40), a(0.46), a(0.51), a(0.526)], [(0.036, 0.034), (0.033, 0.031), (0.0265, 0.025), (0.0235, 0.0205), (0.022, 0.0185)], base.skin, aw, 18, steps=12)
-    glove = leather if s < 0 else base.skin   # one glove, on the sword hand
-    if s < 0:
-        body.tube([a(0.462), a(0.470), a(0.505), a(0.528)], [0.0275, 0.0300, 0.0270, 0.0240], leather, aw, 18, steps=8)
-        trim(hoop(0.470, 0.0300), red, aw, 0.0022, True)
+def image_of(m):
+    return next(x.image for x in m.node_tree.nodes if x.type == "TEX_IMAGE" and x.image and x.image.colorspace_settings.name == "sRGB")
+
+
+def source(part, key):
+    return next(m for m in parts[part].data.materials if key in m.name)
+
+
+def pixels(i):
+    w, h = i.size
+    return np.array(i.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1].copy()
+
+
+def store(i, x):
+    i.pixels[:] = x[::-1].ravel()
+    i.update()
+    i.pack()
+
+
+def inside(shape, pts):
+    """The pixels inside a polygon."""
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
+    r = np.zeros(shape, bool)
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+        if y0 != y1:
+            r ^= ((y0 > yy) != (y1 > yy)) & (xx < (x1 - x0) * (yy - y0) / (y1 - y0) + x0)
+    return r
+
+
+def tint(x, where, color, gain, power):
+    """Recolor grey cloth and keep its painted folds."""
+    v = np.clip(x[..., :3].mean(-1) ** power * gain, 0, 1.25)[..., None] * np.array(color, np.float32)
+    x[..., :3] = np.where(where[..., None], np.clip(v, 0, 1), x[..., :3])
+
+
+# The coat's front: black turtleneck, red vest with its buckles left alone, pale patterned lapels.
+coat = image_of(source("Body", "N00_007_01_Tops_01_CLOTH"))
+x = pixels(coat)
+sub = x[360:1310, 600:1450]
+size = sub.shape[:2]
+lum = sub[..., :3].mean(-1)
+shirt = inside(size, [(349, 60), (424, 165), (499, 60), (521, 182), (497, 300), (424, 453), (350, 300), (327, 182)])
+shirt[18:62, 160:690] = True
+vest = inside(size, [(327, 182), (350, 300), (424, 453), (497, 300), (521, 182), (533, 350), (542, 500), (541, 632), (580, 790), (517, 856), (424, 780), (331, 856), (268, 790), (306, 632), (305, 500), (314, 350)]) & ~shirt
+for y0, y1, x0, x1 in ((590, 630, 308, 440), (638, 679, 310, 443), (685, 726, 313, 445)):
+    vest[y0:y1, x0:x1] &= (lum[y0:y1, x0:x1] > 0.36) & (lum[y0:y1, x0:x1] < 0.60)
+lapel = inside(size, [(236, 62), (349, 60), (327, 182), (314, 350), (303, 500), (306, 632), (262, 560), (222, 460), (196, 340), (208, 200)])
+lapel |= lapel[:, ::-1]
+PALE = (1.0, 0.93, 0.80)
+tint(sub, shirt, (0.17, 0.165, 0.18), 1.0, 1.6)
+tint(sub, vest, (0.80, 0.10, 0.12), 1.55, 1.15)
+tint(sub, lapel & ~vest & ~shirt, PALE, 1.32, 1.25)
+x[360:1310, 600:1450] = sub
+collar = np.zeros(x.shape[:2], bool)
+collar[405:575, 370:600] = True
+collar |= collar[:, ::-1]
+tint(x, collar & (x[..., :3].mean(-1) > 0.42), PALE, 1.12, 1.25)
+store(coat, x)
+
+# The back: two tails with a pale edge.
+CUT = {}
+for key, lining in (("Tops_01_CLOTH_02", False), ("Tops_01_CLOTH_03", True)):
+    im = image_of(source("Body", key))
+    y = pixels(im)
+    yy, xx = np.mgrid[0:y.shape[0], 0:y.shape[1]]
+    used = np.where((y[..., 3] > 0.5).any(0))[0]
+    half = y.shape[1] // 2
+    for some, flip in ((used[used < half], False), (used[used >= half], True)):
+        lo, hi = some.min(), some.max()
+        t = np.clip((xx - lo) / (hi - lo), 0, 1)
+        cut = 1080 + 400 * (1 - t if flip else t) ** 0.6
+        here = (xx >= lo) & (xx <= hi)
+        if lining:
+            g = np.clip((yy - 470) / 900, 0, 1)[..., None]
+            y[..., :3] = np.where(here[..., None], (1 - g) * np.array([0.30, 0.03, 0.05]) + g * np.array([0.66, 0.08, 0.10]), y[..., :3])
+        else:
+            y[..., :3] = np.where(here[..., None], np.maximum(y[..., :3], np.array([0.085, 0.082, 0.09])), y[..., :3])
+        y[..., :3] = np.where((here & (yy < cut) & (yy > cut - 26))[..., None], np.array([0.80, 0.74, 0.64]), y[..., :3])
+        y[..., 3] = np.where(here & (yy >= cut), 0, y[..., 3])
+    store(im, y)
+
+# ---- hair: every lock flares into a spike, and a few turn black -----------------------------------
+
+hair = parts["Hair"]
+me = hair.data
+owner = list(range(len(me.vertices)))
+
+
+def find(i):
+    while owner[i] != i:
+        owner[i] = owner[owner[i]]
+        i = owner[i]
+    return i
+
+
+seen = {}
+for v in me.vertices:
+    k = tuple(round(c, 5) for c in v.co)
+    if k in seen:
+        owner[find(v.index)] = find(seen[k])
     else:
-        for d, r, m in ((0.478, 0.0268, red), (0.488, 0.0262, leather), (0.497, 0.0256, silver)):
-            trim(hoop(d, r), m, aw, 0.0030, True)
-    hand = {"hand" + n: 1}
-    fwd, inn = Vector((0, -1, 0)), side(Vector((-ARM.z, 0, ARM.x)), s) * -1   # inn points at the thigh
-    wrist = side(WRIST, s)
-    arm = side(ARM, s)
-    body.tube([wrist - arm * 0.012, wrist + arm * 0.012, wrist + arm * 0.045, wrist + arm * 0.080], [(0.0225, 0.019), (0.027, 0.0165), (0.036, 0.0170), (0.034, 0.0145)], glove, chain([("forearm" + n, wrist - arm * 0.03), ("hand" + n, wrist)], 0.012), 16, up=tuple(inn), power=2.5, steps=8)
-    for i in range(4):   # curled as if around a grip
-        k = wrist + arm * (0.078 - 0.003 * abs(i - 1.2)) + fwd * (0.0255 - 0.0170 * i)
-        length = (0.98, 1.08, 1.02, 0.86)[i]
-        body.tube([k - arm * 0.01, k + arm * 0.020 * length + inn * 0.006, k + arm * 0.030 * length + inn * 0.026, k + arm * 0.016 * length + inn * 0.040, k - arm * 0.002 + inn * 0.040], [0.0092, 0.0092, 0.0084, 0.0078, 0.0056], base.skin, hand, 10, up=tuple(fwd), steps=10)
-    k = wrist + arm * 0.026 + fwd * 0.027
-    body.tube([k, k + fwd * 0.017 + arm * 0.018 + inn * 0.010, k + fwd * 0.013 + arm * 0.038 + inn * 0.026, k + fwd * 0.002 + arm * 0.046 + inn * 0.038], [0.0112, 0.0104, 0.0090, 0.0062], base.skin, hand, 10, up=tuple(inn), steps=8)
+        seen[k] = v.index
+for e in me.edges:
+    owner[find(e.vertices[0])] = find(e.vertices[1])
+groups = {}
+for p in me.polygons:
+    groups.setdefault(find(p.vertices[0]), []).append(p.index)
+world, back = hair.matrix_world, hair.matrix_world.inverted()
+locks = []
+for faces in groups.values():
+    vs = sorted({v for f in faces for v in me.polygons[f].vertices})
+    mid = sum((world @ me.vertices[v].co for v in vs), Vector()) / len(vs)
+    locks.append((mid.x, mid.z, faces, vs))
+locks.sort(key=lambda l: (l[0], l[1]))
+rnd = random.Random(5)
+middle = J["J_Bip_C_Head"] / SCALE + Vector((0, -0.007, 0.10))
+streaked = set()
+for i, (_, _, faces, vs) in enumerate(locks):
+    if i % 6 == 2:
+        streaked.update(faces)
+    at = {v: world @ me.vertices[v].co for v in vs}
+    top, low = max(c.z for c in at.values()), min(c.z for c in at.values())
+    tall = max(top - low, 1e-4)
+    ends = [c for c in at.values() if c.z < low + 0.12 * tall]
+    tip = sum(ends, Vector()) / len(ends)
+    fringe = tip.y < -0.045 and abs(tip.x) < 0.075
+    amount = rnd.uniform(0.6, 1.25) * (0.12 if fringe else 1.0) * min(1, (tall / 0.17) ** 1.5)
+    way = tip - middle
+    way.z = 0
+    way.normalize()
+    for v, c in at.items():
+        t = (top - c.z) / tall
+        k = t * t * amount
+        me.vertices[v].co = back @ (c + way * 0.075 * k + Vector((0, 0, 0.055 * k + 0.012 * (1 - t) * amount)))
 
-    # Loose trousers, gathered over the boots.
-    at = lambda x, y, z: side(Vector((x, y, z)), s)
-    legs = [(1.050, (0.064, 0.004, 0.052, 0.080)), (0.960, (0.078, 0.004, 0.072, 0.092)), (0.840, (0.089, 0.000, 0.077, 0.088)), (0.680, (0.094, -0.004, 0.070, 0.077)), (0.535, (0.095, -0.006, 0.065, 0.069)), (0.400, (0.097, 0.006, 0.066, 0.072)),
-            (0.280, (0.098, 0.012, 0.070, 0.076)), (0.215, (0.098, 0.010, 0.073, 0.078)), (0.180, (0.098, 0.008, 0.066, 0.070)), (0.158, (0.098, 0.008, 0.050, 0.054))]
-    shin = chain([("hips", at(0.086, 0, 1.095)), ("leg" + n, side(HIP, s)), ("shin" + n, side(KNEE, s)), ("foot" + n, side(ANKLE, s))], 0.045)
-    rings, up = [], sorted(legs)
-    for i in range(61):
-        z = lerp(1.050, 0.158, i / 60)
-        x, y, w, d = curve(up, z)
-        crease = 0.0050 * max(min((0.40 - z) / 0.12, 1), 0) + 0.0028 * math.exp(-((z - 0.535) / 0.05) ** 2) + 0.0020 * math.exp(-((z - 0.93) / 0.05) ** 2)
-        rings.append([at(x, y, z) + Vector((math.cos(b) * w * s, -math.sin(b) * d, 0)) * (1 + crease / w * math.sin(z * 135 + 1.8 * math.sin(b + 0.6))) for b in (TAU * j / 28 for j in range(28))])
-    gather = lambda v: (1, 1, 1) if v.z > 0.42 else (0.94, 0.92, 0.97) if math.sin(v.z * 135) > -0.2 else (0.78, 0.75, 0.84)
-    body.loft(rings, charcoal, shin, (True, False), color=gather)
-    trim([at(0.0, 0, 0) + Vector(((curve(up, z)[0] + curve(up, z)[2] + 0.0005) * s, 0, z)) for z in [lerp(0.95, 0.34, i / 24) for i in range(25)]], black, shin, 0.0022)
-    # Black boots with a red tongue.
-    body.tube([at(0.098, 0.008, 0.235), at(0.098, 0.008, 0.17), at(0.098, 0.008, 0.115), at(0.098, 0.004, 0.062)], [(0.049, 0.053), (0.045, 0.050), (0.041, 0.048), (0.042, 0.053)], leather, shin, 22, steps=10)
-    foot = {"foot" + n: 1}
-    toe = [at(0.098, 0.060, 0.056), at(0.098, 0.042, 0.066), at(0.098, 0.0, 0.074), at(0.100, -0.055, 0.058), at(0.102, -0.108, 0.044), at(0.103, -0.148, 0.036), at(0.103, -0.168, 0.032)]
-    body.tube(toe, [(0.022, 0.028), (0.037, 0.044), (0.041, 0.050), (0.044, 0.040), (0.043, 0.029), (0.031, 0.020), (0.012, 0.010)], leather, foot, 20, up=(0, 0, 1), power=2.4, steps=20)
-    body.sheet([[at(0.100 + x, y, z) for x in (-0.014, 0, 0.014)] for y, z in ((-0.047, 0.118), (-0.060, 0.106), (-0.078, 0.092), (-0.096, 0.080))], 0.005, red, foot)
-    for i in range(4):   # laces
-        y, z = lerp(-0.052, -0.092, i / 3), lerp(0.116, 0.086, i / 3)
-        trim([at(0.100 - 0.022, y + 0.004, z - 0.004), at(0.100, y - 0.002, z + 0.004), at(0.100 + 0.022, y + 0.004, z - 0.004)], silver if i == 0 else black, foot, 0.0026)
-    outline = [(0.0, -0.174), (0.028, -0.158), (0.046, -0.116), (0.046, -0.060), (0.039, -0.005), (0.039, 0.044), (0.022, 0.066), (-0.022, 0.066), (-0.039, 0.044), (-0.039, -0.005), (-0.046, -0.060), (-0.046, -0.116), (-0.028, -0.158)]
-    lift = lambda y: 0.012 * min(max((y + 0.10) / -0.065, 0), 1)
-    body.loft([[at(0.101 + x * g, y * g, z + lift(y)) for x, y in outline] for z, g in ((0.002, 0.94), (0.004, 1.0), (0.022, 1.0), (0.024, 0.94))], leather, foot, color=(lambda v: (0.62, 0.58, 0.64)))
+# ---- gather everything into meshes on the game's own skeleton --------------------------------------
+
+LEG = J["J_Bip_L_UpperLeg"].z - J["J_Bip_L_Foot"].z
+STRIDE["hips"] = 1.11 * LEG / (0.995 - 0.088)
+bones = {
+    "hips": (None, J["J_Bip_C_Hips"], J["J_Bip_C_Spine"]),
+    "spine": ("hips", J["J_Bip_C_Spine"], J["J_Bip_C_Chest"]),
+    "chest": ("spine", J["J_Bip_C_Chest"], J["J_Bip_C_Neck"]),
+    "neck": ("chest", J["J_Bip_C_Neck"], J["J_Bip_C_Head"]),
+    "head": ("neck", J["J_Bip_C_Head"], J["J_Bip_C_Head"] + Vector((0, 0, 0.24))),
+    "tail": ("head", J["J_Bip_C_Head"] + Vector((0, 0.075, 0.04)), J["J_Bip_C_Head"] + Vector((0, 0.12, -0.09))),   # the long hair at the neck
+}
+OLD_ARM = 22   # the moves are written for arms resting this far from straight down; VRoid's rest level with the ground
+FROM.update({b + n: Matrix.Rotation(math.radians((90 - OLD_ARM) * s), 3, "Y") for b in ("arm", "forearm", "hand") for n, s in SIDES})
+REST.update(arm_L=turn(ry=-18), arm_R=turn(ry=18))
+for n, s in SIDES:
+    j = lambda k: J[f"J_Bip{n}_{k}"]
+    bones["shoulder" + n] = ("chest", j("Shoulder"), j("UpperArm"))
+    bones["arm" + n] = ("shoulder" + n, j("UpperArm"), j("LowerArm"))
+    bones["forearm" + n] = ("arm" + n, j("LowerArm"), j("Hand"))
+    bones["hand" + n] = ("forearm" + n, j("Hand"), j("Hand") + Vector((0.09 * s, 0, 0)))
+    bones["leg" + n] = ("hips", j("UpperLeg"), j("LowerLeg"))
+    bones["shin" + n] = ("leg" + n, j("LowerLeg"), j("Foot"))
+    bones["foot" + n] = ("shin" + n, j("Foot"), j("ToeBase"))
+    bones["coat" + n] = ("hips", (0.075 * s * SCALE, 0.10, J["J_Bip_C_Spine"].z), (0.10 * s * SCALE, 0.16, J["J_Bip_C_Spine"].z - 0.40))
+
+NAMES = {"Hips": "hips", "Spine": "spine", "Chest": "chest", "UpperChest": "chest", "Neck": "neck", "Head": "head", "Shoulder": "shoulder", "UpperArm": "arm", "LowerArm": "forearm", "UpperLeg": "leg", "LowerLeg": "shin", "Foot": "foot", "ToeBase": "foot"}
+
+
+def bone_for(name):
+    kind, side_, rest = name.split("_", 3)[1:4] if name.count("_") > 2 else (name.split("_") + ["", "", ""])[1:4]
+    if kind == "Bip":
+        return NAMES.get(rest, "hand") + ("" if side_ == "C" else "_" + side_)
+    if "Hair" in name or "Eye" in name:
+        return "head"
+    if "Bust" in name:
+        return "chest"
+    if "CoatSkirt" in name:
+        return "leg_" + side_
+    return "hips"
+
+
+MESHES = {n: Mesh(n) for n in ("body", "face", "hair", "clothes")}
+OWN = {n: {} for n in MESHES}   # vertex normals that must survive
+
+
+def painted(name, im, limit=None):
+    """A material the game knows by name, carrying its painted texture."""
+    m = material(name, "FFFFFF")
+    if limit and max(im.size) > limit:
+        k = limit / max(im.size)
+        im.scale(int(im.size[0] * k), int(im.size[1] * k))
+        im.pack()
+    im.name = name
+    t = m.node_tree.nodes.new("ShaderNodeTexImage")
+    t.image = im
+    b = m.node_tree.nodes["Principled BSDF"]
+    m.node_tree.links.new(t.outputs[0], b.inputs["Base Color"])
+    m.node_tree.links.new(t.outputs[1], b.inputs["Alpha"])
+    return m
+
+
+deps = bpy.context.evaluated_depsgraph_get()
+
+
+def take(part, key, into, mat, keep=lambda c, w: True, weigh=None, move=None, normal=None, closed=None, faces_of=None):
+    """Copy one VRoid material's faces, posed as they stand now, with their weights renamed."""
+    o = parts[part]
+    ev = o.evaluated_get(deps).data
+    base, to = o.data, o.matrix_world
+    index = next(i for i, m in enumerate(base.materials) if key in m.name)
+    names = {g.index: bone_for(g.name) for g in o.vertex_groups}
+    uv = base.uv_layers.active.data
+    mesh = MESHES[into]
+    blink = base.shape_keys.key_blocks["Fcl_EYE_Close"].data if closed is not None else None
+    slot = mesh.slot(mat)
+    made = {}
+    for p in base.polygons:
+        if p.material_index != index or (faces_of and not faces_of(p.index)):
+            continue
+        w0 = {}
+        for g in base.vertices[p.vertices[0]].groups:
+            w0[names[g.group]] = w0.get(names[g.group], 0) + g.weight
+        if not keep(to @ p.center * SCALE, w0):
+            continue
+        face = []
+        for li in p.loop_indices:
+            vi = base.loops[li].vertex_index
+            k = (vi, round(uv[li].uv[0], 5), round(uv[li].uv[1], 5))
+            if k not in made:
+                c = to @ ev.vertices[vi].co * SCALE
+                w = {}
+                for g in base.vertices[vi].groups:
+                    w[names[g.group]] = w.get(names[g.group], 0) + g.weight
+                if weigh:
+                    w = weigh(c, w)
+                total = sum(w.values()) or 1
+                n_ = (to.to_3x3() @ ev.corner_normals[li].vector).normalized()
+                if normal:
+                    n_ = normal(c, n_).normalized()
+                if move:
+                    c = move(c)
+                made[k] = i = len(mesh.verts)
+                mesh.verts.append(c)
+                mesh.weights.append({b: a / total for b, a in w.items() if a / total > 0.004})
+                mesh.colors.append((1, 1, 1, 1))
+                mesh.uvs.append(tuple(uv[li].uv))
+                OWN[into][i] = n_
+                if closed is not None:
+                    closed[i] = c + (to.to_3x3() @ (blink[vi].co - base.vertices[vi].co)) * SCALE
+            face.append(made[k])
+        if len(set(face)) > 2:
+            mesh.faces.append(face)
+            mesh.face_mats.append(slot)
+
+
+neck_z, head_at = J["J_Bip_C_Neck"].z, J["J_Bip_C_Head"]
+skin_image, face_image = image_of(source("Body", "Body_00_SKIN")), image_of(source("Face", "Face_00_SKIN"))
+skin, face_skin = painted("human_skin", skin_image, 1024), painted("human_face", face_image, 1024)
+black = material("cloth_black", "2B2930")
+
+# Only the skin that shows: hands and neck. The turtleneck covers most of the neck.
+hand = lambda c, w: sum(a for b, a in w.items() if b.startswith("hand")) > 0.3 or (sum(a for b, a in w.items() if b.startswith("forearm")) > 0.5 and abs(c.x) > J["J_Bip_L_Hand"].x - 0.05)
+take("Body", "Body_00_SKIN", "body", skin, hand)
+take("Body", "Body_00_SKIN", "body", skin, lambda c, w: abs(c.x) < 0.12 and c.z >= COLLAR)
+take("Body", "Body_00_SKIN", "body", black, lambda c, w: abs(c.x) < 0.12 and neck_z - 0.10 < c.z < COLLAR)
+
+# A face is lit as if it were a smooth ball, so no nose or cheek breaks the edge of the shade.
+ball = head_at + Vector((0, 0.01, 0.075))
+round_ = lambda c, n: Vector(((c.x - ball.x) * 1.0, (c.y - ball.y) * 1.0, (c.z - ball.z) * 0.45)).normalized() * 0.85 + n * 0.15
+closed = {}
+take("Face", "Face_00_SKIN", "face", face_skin, normal=round_, closed=closed)
+for key, name, limit in (("EyeWhite", "human_eye_white", 512), ("EyeIris", "human_eye_iris", 512), ("EyeHighlight", "human_eye_shine", 512), ("FaceEyeline", "human_eye_line", 1024), ("FaceBrow", "human_brow", 1024), ("FaceMouth", "human_mouth", 512)):
+    take("Face", key, "face", painted(name, image_of(source("Face", key)), limit), closed=closed)
+
+long_hair = lambda c, w: {"tail": k, "head": 1 - k} if (k := min(max((head_at.z + 0.055 - c.z) / 0.09, 0), 1) * min(max((c.y - 0.02) / 0.05, 0), 1)) > 0.01 else {"head": 1}
+red_hair = painted("human_hair", image_of(source("Hair", "HAIR")))
+black_image = image_of(source("Hair", "HAIR")).copy()
+y = pixels(black_image)
+y[..., :3] = np.clip(y[..., :3].mean(-1, keepdims=True) * np.array([0.42, 0.36, 0.40]), 0, 1)
+store(black_image, y)
+take("Hair", "HAIR", "hair", red_hair, weigh=long_hair, faces_of=lambda i: i not in streaked)
+take("Hair", "HAIR", "hair", painted("human_hair_streak", black_image), weigh=long_hair, faces_of=lambda i: i in streaked)
+take("Body", "HairBack", "hair", painted("human_hair_back", image_of(source("Body", "HairBack")), 512), weigh=long_hair)
+
+chest_z = J["J_Bip_C_Chest"].z + 0.119 * SCALE
+
+
+def flat_front(c, n):
+    """The cape VRoid draws over this coat hid a ledge in the chest. Light it as if it were not there."""
+    k = min(max((c.z - (chest_z - 0.16)) / 0.06, 0), 1) * min(max((0.19 - abs(c.x)) / 0.04, 0), 1) * min(max((chest_z + 0.17 - c.z) / 0.05, 0), 1)
+    if n.y < 0.25 and c.y < 0.03 and k > 0:
+        return n.lerp(Vector((c.x * 3.2, -0.9, 0.16)).normalized(), k)
+    return n
+
+
+take("Body", "N00_007_01_Tops_01_CLOTH", "clothes", painted("human_coat", coat), normal=flat_front)
+
+# The tails lie on the back and hang from the waist, one bone each.
+spots = [parts["Body"].matrix_world @ parts["Body"].data.vertices[v].co * SCALE for p in parts["Body"].data.polygons if "Tops_01_CLOTH_02" in parts["Body"].data.materials[p.material_index].name for v in p.vertices]
+high, low = max(c.z for c in spots), min(c.z for c in spots)
+waist = J["J_Bip_C_Spine"].z + 0.05
+
+
+def lay(c):
+    u = (high - c.z) / (high - low)
+    return Vector((c.x * (1 - 0.10 * (1 - u)), c.y - (0.050 * max(0, 1 - u / 0.45) + 0.03 * u) * SCALE, c.z - 0.045 * SCALE * max(0, 1 - u / 0.25)))
+
+
+def hang(c, w):
+    k = min(max((waist - c.z) / 0.16, 0), 1)
+    k = k * k * (3 - 2 * k)
+    left = min(max(c.x / 0.06 * 0.5 + 0.5, 0), 1)
+    up = {b: a for b, a in w.items() if b in ("hips", "spine", "chest", "neck", "shoulder_L", "shoulder_R")} or {"hips": 1}
+    total = sum(up.values())
+    return {**{b: a / total * (1 - k) for b, a in up.items()}, "coat_L": k * left, "coat_R": k * (1 - left)}
+
+
+shown = lambda c, w: c.z > low + (high - low) * 0.10
+take("Body", "Tops_01_CLOTH_02", "clothes", painted("human_tails", image_of(source("Body", "Tops_01_CLOTH_02")), 1024), shown, hang, lay)
+take("Body", "Tops_01_CLOTH_03", "clothes", painted("human_lining", image_of(source("Body", "Tops_01_CLOTH_03")), 1024), shown, hang, lay)
+take("Body", "Onepiece_00_CLOTH", "clothes", painted("human_trousers", image_of(source("Body", "Onepiece_00_CLOTH")), 1024))
+take("Body", "Shoes_01_CLOTH_01", "clothes", painted("human_boots", image_of(source("Body", "Shoes_01_CLOTH_01"))))
+take("Body", "Shoes_01_CLOTH_02", "clothes", painted("human_cuffs", image_of(source("Body", "Shoes_01_CLOTH_02"))))
+
+# One dangling earring on the left ear.
+gold, red, HEAD = material("metal_gold", "F0C765"), material("cloth_red", "DC3540"), {"head": 1}
+lobe_x = max(v.x for v, m in ((MESHES["face"].verts[i], 0) for i in range(len(MESHES["face"].verts))))
+lobe = min((v for v in MESHES["face"].verts if v.x > lobe_x - 0.019), key=lambda v: v.z) + Vector((0.002, 0, 0))
+jewels = MESHES["clothes"]
+jewels.tube([lobe + Vector((0, 0, 0.004)), lobe + Vector((0, 0, -0.004))], [0.0042, 0.0042], gold, HEAD, 8, up=(1, 0, 0))
+jewels.cord([lobe, lobe + Vector((0, 0, -0.024))], 0.0013, gold, HEAD, 5)
+jewels.tube([lobe + Vector((0, 0, -0.022)), lobe + Vector((0, 0, -0.038)), lobe + Vector((0, 0, -0.058))], [0.0016, 0.0082, 0.0014], red, HEAD, 6, up=(1, 0, 0), steps=4)
+
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+rig = make_rig("human", bones)
 
 # ---- sword, modelled at the origin and then moved into the right hand -------------------------
 
+steel, leather = material("metal_steel", "D5E0EA"), material("leather_black", "46404C")
 sword = Mesh("sword")
 ONE = {"hand_R": 1}
 rows = []
@@ -341,6 +413,7 @@ sword.tube([(0, 0.10, 0), (0, -0.03, 0)], [0.0115, 0.0125], leather, ONE, 12, up
 sword.tube([(0, -0.045, -0.075), (0, -0.030, -0.045), (0, -0.034, 0), (0, -0.030, 0.045), (0, -0.045, 0.075)], [0.004, 0.009, 0.013, 0.009, 0.004], gold, ONE, 10, up=(1, 0, 0), steps=12)
 sword.tube([(0, 0.098, 0), (0, 0.112, 0), (0, 0.128, 0)], [0.010, 0.017, 0.006], gold, ONE, 12, up=(0, 0, 1), steps=5)
 sword.tube([(-0.0125, -0.034, 0), (0.0125, -0.034, 0)], [0.009, 0.009], red, ONE, 8, up=(0, 0, 1))
+sword.verts = [FIST + FROM["hand_R"].inverted() @ v for v in sword.verts]
 
 # ---- clips ----------------------------------------------------------------------------
 
@@ -360,6 +433,24 @@ LOW = (0, 0, -0.055)
 
 def pose(**k):
     return dict(k)
+
+
+plain_clip = make_clip
+
+
+def make_clip(rig, name, seconds, keys, base=None, loop=False):
+    """The coat tails are driven by the legs: each is pushed back by its own leg, hangs straight when the body leans, and lifts with speed."""
+    flare = {"walk": 5, "run": 16, "sprint": 26, "jump": 12, "fall": 38, "dodge": 22}.get(name, 3)
+    out = []
+    for key in keys:
+        p = {**(base or {}), **key[1]}
+        lean = p.get("hips", (0, 0, 0))[0]
+        tails = {}
+        for n, s in (("_L", 1), ("_R", -1)):
+            leg = p.get("leg" + n, (0, 0, 0))[0]
+            tails["coat" + n] = (max(leg * 0.95 + 4, min(-lean, 0) * 0.4 + flare), -3 * s, 0)
+        out.append((key[0], {**key[1], **tails}, *key[2:]))
+    plain_clip(rig, name, seconds, out, base, loop)
 
 
 make_clip(rig, "idle", 3.2, [
@@ -434,31 +525,26 @@ make_clip(rig, "rise", 1.6, [(0, KNEEL, (0, 0, -0.44)), (0.45, {**KNEEL, "head":
 
 # ---- build -------------------------------------------------------------------------------
 
-head.build(rig)
-f = face.build(rig)
-f.shape_key_add(name="Basis")
-k = f.shape_key_add(name="blink")
-k.value = 0
-for i, p in closed.items():
-    k.data[i].co = p
-locks.build(rig)
-body.build(rig)
-GRIP = side(WRIST + ARM * 0.074 + Vector((ARM.z, 0, -ARM.x)) * 0.022, -1)
-sword.verts = [v + GRIP for v in sword.verts]
+for n, mesh in MESHES.items():
+    o = mesh.build(rig, turned=True)
+    me = o.data
+    if n != "hair":
+        normals = [tuple(OWN[n].get(l.vertex_index, me.vertices[l.vertex_index].normal)) for l in me.loops]
+        me.normals_split_custom_set(normals)
+    if n == "face":
+        o.shape_key_add(name="Basis")
+        k = o.shape_key_add(name="blink")
+        k.value = 0
+        for i, p in closed.items():
+            k.data[i].co = p
 sword.build(rig)
 
-out = args()
-if len(out) > 1:
-    views = [("front", dict(yaw=0)), ("side", dict(yaw=90)), ("back", dict(yaw=160)), ("face", dict(yaw=22, target=(0, 0, 1.57), distance=1.0, size=(900, 900)))]
-    for name, v in views:
-        shot(os.path.join(out[1], f"human-{name}.png"), clip="idle", **v)
-if len(out) > 1:
-    sheet(os.path.join(out[1], "human-moves.png"), [("idle", 0), ("ready", 0), ("walk", 0.12), ("run", 0), ("run", 0.15), ("sprint", 0.12), ("jump", 0.2), ("fall", 0.2), ("land", 0), ("dodge", 0.16),
-          ("swing1", 0.1), ("swing1", 0.2), ("swing1", 0.32), ("swing2", 0.09), ("swing2", 0.2), ("swing2", 0.31), ("swing3", 0.21), ("swing3", 0.36), ("swing3", 0.55), ("guard", 0), ("parry", 0.09), ("hurt", 0.09), ("down", 1.1), ("rise", 0)], 8,
+if len(args()) > 2:
+    sheet(os.path.join(args()[2], "human-moves.png"), [("idle", 0), ("ready", 0), ("walk", 0.12), ("run", 0), ("run", 0.15), ("sprint", 0.12), ("jump", 0.2), ("fall", 0.2), ("land", 0), ("dodge", 0.16),
+          ("swing1", 0.1), ("swing1", 0.2), ("swing2", 0.09), ("swing2", 0.2), ("swing3", 0.21), ("swing3", 0.36), ("guard", 0), ("parry", 0.09), ("down", 1.1), ("rise", 0)], 7,
           yaw=-40, target=(0, -0.05, 0.95), distance=5.2, height=0.15)
-if out:
-    for o in list(bpy.data.objects):
-        o.select_set(False)
-        if o.type == "CAMERA":
-            bpy.data.objects.remove(o)
-    export(out[0])
+for o in list(bpy.data.objects):
+    o.select_set(False)
+    if o.type == "CAMERA":
+        bpy.data.objects.remove(o)
+export(OUT)
