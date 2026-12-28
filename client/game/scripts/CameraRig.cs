@@ -7,6 +7,7 @@ public partial class CameraRig : Node3D
 {
     private readonly Camera3D _camera = new() { Fov = 52, Near = 0.08f, Far = 1500 };
     private Vector3 _focus;
+    private readonly SphereShape3D _ball = new() { Radius = 0.22f };
     private float _back = 4.6f, _wide;
     private double _time;
 
@@ -33,8 +34,9 @@ public partial class CameraRig : Node3D
         if (foe is { } f) focus = focus.Lerp(f + Vector3.Up * 0.9f, 0.28f);
         _focus = _focus.Lerp(focus, 1 - Mathf.Exp(-11 * dt));
         var way = new Vector3(Mathf.Sin(Yaw) * Mathf.Cos(Pitch), Mathf.Sin(Pitch), Mathf.Cos(Yaw) * Mathf.Cos(Pitch));
-        var below = Dungeon.Under(player); var free = Room(world, _focus, way, Distance + _wide * 1.7f, below);
-        _back = free < _back ? Mathf.Lerp(_back, free, 1 - Mathf.Exp(-20 * dt)) : Mathf.Lerp(_back, free, 1 - Mathf.Exp(-4 * dt));
+        var below = Dungeon.Under(player); var want = Distance + _wide * 1.7f; var free = Room(world, _focus, way, want, below);
+        // Out again slowly, but in at once: easing in would show the inside of the wall or pillar for a few frames.
+        _back = free < Mathf.Min(_back, want) ? free : Mathf.Lerp(_back, free, 1 - Mathf.Exp((free < _back ? -20 : -4) * dt));
         var at = _focus - way * _back; var t = (float)_time * 38;
         at += new Vector3(Mathf.Sin(t), Mathf.Sin(t * 1.3f + 1), Mathf.Sin(t * 0.9f + 2)) * shake * shake * 0.12f;
         if (!below) at.Y = Mathf.Max(at.Y, world.Height(at.X, at.Z) + 0.2f);
@@ -46,7 +48,9 @@ public partial class CameraRig : Node3D
     {
         var free = want;
         for (var d = 0.4f; d <= want; d += 0.2f) { var p = focus - way * d; if (!below && p.Y < world.Height(p.X, p.Z) + 0.28f) { free = Mathf.Max(0.8f, d - 0.2f); break; } }
-        // Walls and roofs push it closer too.
+        // Walls and roofs push it closer too. A ball is swept back, not a line, so a pillar beside the line can't cover the picture. A ball that starts in a wall says nothing, and the line decides alone.
+        var sweep = GetWorld3D().DirectSpaceState.CastMotion(new PhysicsShapeQueryParameters3D { Shape = _ball, Transform = new Transform3D(Basis.Identity, focus), Motion = -way * free, CollisionMask = Feet.Ground });
+        if (sweep[0] > 0) free = Mathf.Max(0.5f, free * sweep[0]);
         var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(focus, focus - way * (free + 0.25f), Feet.Ground));
         return hit.Count > 0 ? Mathf.Clamp(((Vector3)hit["position"]).DistanceTo(focus) - 0.25f, 0.5f, free) : free;
     }
