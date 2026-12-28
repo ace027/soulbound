@@ -367,14 +367,14 @@ public partial class Main : Node3D
     private Texture2D Portrait(Body body)
     {
         if (_portraits.TryGetValue(body.Model, out var drawn)) return drawn;
-        var up = body.Own ? body.Tall : 1;
+        var up = body.Own ? body.Tall : 1; var small = body.Own && body.Tall < 0.5f;   // a small round body fits in the picture whole
         var view = new SubViewport { Size = new Vector2I(256, 256), OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         GetTree().CreateTimer(1.5).Timeout += () => view.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;   // one good picture is enough
         AddChild(view);
         var model = GD.Load<PackedScene>($"res://models/{body.Model}.glb").Instantiate<Node3D>(); view.AddChild(model); Look.Dress(model);
         if (model.FindChild("sword*", true, false) is Node3D sword) sword.Visible = false;
         view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-30, 35, 0) });
-        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); camera.LookAtFromPosition(new Vector3(0.42f, 1.74f * up, 1.15f), new Vector3(0, 1.70f * up, 0)); camera.Current = true;
+        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); if (small) camera.LookAtFromPosition(new Vector3(0.55f, 0.55f, 1.65f), new Vector3(0, 0.29f, 0)); else camera.LookAtFromPosition(new Vector3(0.42f, 1.74f * up, 1.15f), new Vector3(0, 1.70f * up, 0)); camera.Current = true;
         return _portraits[body.Model] = view.GetTexture();
     }
 

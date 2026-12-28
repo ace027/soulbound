@@ -62,6 +62,8 @@ public static class Look
     private static Material Make(string name, Color color)
     {
         if (name.StartsWith("wisp_")) return Of("wisp", ("base_color", color), ("core", name is "wisp_core" or "wisp_eye" or "wisp_halo" ? 1f : 0f));
+        if (name == "slime_body") return Of("jelly", ("base_color", color));
+        if (name is "slime_eye" or "slime_iris" or "slime_shine" or "slime_line") return Of("face", ("base_color", color), ("lift", 0.001f));
         // Flat face shapes, each a step closer to the camera than the one it lies on.
         var lift = name switch { "eye_white" => 0.002f, "face_fold" => 0.002f, "eye_iris" => 0.003f, "eye_pupil" => 0.004f, "eye_shine" => 0.005f, "face_line" => 0.006f, "face_brow" => 0.006f, _ => 0f };
         if (lift > 0) return Of("face", ("base_color", color), ("lift", lift));
@@ -81,6 +83,8 @@ public static class Look
             "stone_pale" => Of("toon", ("shade_color", new Color("a9a6d6")), ("rim", 0f)),
             "boar_hide" or "boar_mane" or "boar_belly" => Of("toon", ("shade_color", new Color("b99fc4")), ("softness", 0.05f)),
             "soul_light" => Of("toon", ("shade_color", new Color("c8e8ff")), ("glow", 1.5f), ("rim", 1.0f)),
+            "slime_core" => Of("toon", ("shade_color", Colors.White), ("glow", 3.0f), ("rim", 0f)),
+            "slime_bubble" => Of("toon", ("shade_color", new Color("c8f0ff")), ("glow", 0.35f), ("rim", 0f)),
             "boar_eye" or "mimic_eye" => Of("toon", ("shade_color", Colors.White), ("glow", 0.9f)),
             "aether_light" or "aether_core" => Of("crystal"),
             "mimic_tongue" or "mimic_gum" => Of("toon", ("shade_color", new Color("b070a0")), ("shine", 0.5f), ("shine_size", 0.05f)),
@@ -88,7 +92,7 @@ public static class Look
             _ => Of("toon", ("shade_color", cool)),
         };
         m.SetShaderParameter("base_color", color);
-        if (name is not ("soul_light" or "boar_eye" or "mimic_eye" or "aether_light" or "aether_core"))
+        if (name is not ("soul_light" or "boar_eye" or "mimic_eye" or "aether_light" or "aether_core" or "slime_core" or "slime_bubble"))
         {
             var ink = color.Darkened(0.68f).Lerp(new Color("2a1626"), 0.35f);
             var big = name.StartsWith("stone") || name.StartsWith("bark") || name.StartsWith("shrine");

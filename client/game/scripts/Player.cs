@@ -111,9 +111,9 @@ public partial class Player : Actor
         if (_fight.Guarding) { if (!_guardShown) Show("guard", 0.05f); _guardShown = true; return; }
         _guardShown = false;
         var v = Speed;   // short legs take more steps
-        if (v > 6.4f) Show("sprint", 0.15f, v / 8.0f / Tall);
-        else if (v > 2.6f) Show("run", 0.12f, v / 5.0f / Tall);
-        else if (v > 0.35f) Show("walk", 0.15f, v / 1.6f / Tall);
+        if (v > 6.4f) Show("sprint", 0.15f, v / 8.0f / _body.Step);
+        else if (v > 2.6f) Show("run", 0.12f, v / 5.0f / _body.Step);
+        else if (v > 0.35f) Show("walk", 0.15f, v / 1.6f / _body.Step);
         else Show(_fight.InFight || _drawn > 0.4f ? "ready" : "idle", 0.22f);
     }
 
