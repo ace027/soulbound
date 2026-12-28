@@ -26,11 +26,12 @@ vec3 contact_shade(float shut) {
 // Light in a ramp of tints: sun, a warm edge, near shade, far shade.
 vec3 ramp_light(vec3 normal, vec3 light, vec3 up, float attenuation, vec3 color, float edge, float softness, vec3 shade) {
 	float turn = dot(normal, light);
-	float lit = smoothstep(edge - softness, edge + softness, turn) * attenuation;
+	float lit = smoothstep(edge - softness, edge + softness, turn);
+	float open = attenuation * sunlit;
 	vec3 dark = shade * SHADE_LEAN * mix(square_shade_far, square_shade_near, smoothstep(-0.95, 0.10, turn));
 	dark *= mix(square_bounce, vec3(1.0), smoothstep(-0.8, 0.1, dot(normal, up)));
-	vec3 c = mix(dark, vec3(1.0), lit * sunlit);
-	return (c + SEAM * seam(lit) * sunlit) * color / PI;
+	vec3 c = mix(dark, vec3(1.0), lit * open);
+	return (c + SEAM * seam(lit) * open) * color / PI;
 }
 
 // How far a face at the outline is turned to the side the light comes from, as the eye sees it: 1 on the sunny side, 0 on the other.

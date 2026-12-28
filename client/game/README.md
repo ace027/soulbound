@@ -159,7 +159,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--shots=FOLDER`: saves pictures of the shrine, the Human, a boar, a fight and the unlock. Add `--fixed-fps 60` before the `--` so motion looks right.
 - `--death-shots=FOLDER`: saves eleven pictures from a fall to the second life. Use `--fixed-fps 30`, and `--only=6-drift,9-born` for some of them.
 - `--hour=22.5`: starts the world at that time of day. Works with the others, for example to see a fall at night.
-- `--tour=FOLDER`: saves pictures of the region at set places, hours and weathers, with triangle and draw counts. Add `--only=valley,night` for some of them; the list is in `Tour.cs`. `square`, `square_close` and `square_evening` show Dawnwick's square with the player in it.
+- `--tour=FOLDER`: saves pictures of the region at set places, hours and weathers, with triangle and draw counts. Add `--only=valley,night` for some of them; the list is in `Tour.cs`. `square`, `square_close`, `square_cloudy`, `square_dawn`, `square_dusk` and `square_evening` show Dawnwick's square with the player in it.
 - `--pace=8`: with `--tour`, also times the frames for that many seconds at each place and prints one `PACE` line. Needs a window.
 - `--plain-square`: draws Dawnwick's square like the rest of the world, to compare. Works with the others, for example `--tour`.
 - `--walk` and `--walk --race=slime`: run both, because the Slime's body is much lower than the others. Each sends the player over the bridge, up the temple steps, through a gate, the river and a field, and against walls, then runs from the Knight, the Slayer and the Battlemage. Prints what went wrong, if anything.

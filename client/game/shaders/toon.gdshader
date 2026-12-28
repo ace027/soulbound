@@ -16,7 +16,6 @@ uniform float glow = 0.0;
 uniform bool soul = false;           // on for living things, whose shade opens onto the Drift
 uniform int matter = 0;              // only in the square: 1 stone, 2 wood, 3 cloth, 4 metal
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
-global uniform vec3 daylight;
 global uniform vec3 sun_way;
 global uniform vec3 square_rim_sun;
 global uniform vec3 square_rim_sky;

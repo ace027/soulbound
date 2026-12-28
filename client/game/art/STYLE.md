@@ -15,7 +15,7 @@ The project owner chose this style on 2026-12-28. It is settled: follow it, and 
 7. **Shade is never grey.** Everything shaded leans to indigo, the town and the land too, but without stars.
 8. **In the Sunfields the land is cool and the light is warm.** Teal greens, rose-gold trees, pale gold grass, warm clouds, a deep blue sky, and blue air in the distance. Red roofs and gold flowers are the accents. Other regions get their own colors from their aether, as the design spec says, under the same indigo shade.
 9. **A great broken ring of threads hangs in the northern sky**, open at the top like the shrines. Faint by day, clear at night, hidden by heavy cloud.
-10. **At night the stars in a body get fainter**, so nobody looks like a ghost. Spirits are see-through, bodies never are.
+10. **The stars in a body fade with the light**, at dawn, at night and under the ground, so nobody glows or looks like a ghost. Spirits are see-through, bodies never are.
 11. **A disguise gives nothing away.** A shut Mimic is drawn exactly like a chest. Only its tongue and gums carry stars.
 
 ## What it must not change
@@ -44,4 +44,4 @@ The project owner chose this style on 2026-12-28. It is settled: follow it, and 
 - **Something made of light or jelly:** it needs its own shader. `jelly.gdshader` shows how to put the Drift inside.
 - **A thing:** nothing to do. It gets the shade, the gold line and the outline by itself.
 
-Then look at it in the game, never only in Blender: from the lit side, from the shaded side, at night and in rain. It passes if you can tell at a glance who it is and what color they wear, and if the face is clean.
+Then look at it in the game, never only in Blender: from the lit side, from the shaded side, in clouds, at dawn, at night and in rain. It passes if you can tell at a glance who it is and what color they wear, and if the face is clean.
