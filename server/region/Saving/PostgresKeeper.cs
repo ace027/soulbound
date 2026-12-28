@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Soulbound.Regions.Ground;
 
 namespace Soulbound.Regions.Saving;
@@ -45,8 +46,11 @@ public sealed class PostgresKeeper : IKeeper
     public TimeSpan Behind { get { ThrowIfFailed(); return Volatile.Read(ref _oldestWaiting) is var at and not 0 ? Stopwatch.GetElapsedTime(at) : TimeSpan.Zero; } }
     private void ThrowIfFailed() { if (Volatile.Read(ref _failed) is { } failed) throw new InvalidOperationException("saving has stopped", failed); }
 
-    public PostgresKeeper(string where, int region)
+    /// <param name="saves">How many saves to set room aside for in the notes for <see cref="Report"/>, so that they don't grow during a run and look like the server's own memory.</param>
+    public PostgresKeeper(string where, int region, int saves = 0)
     {
+        // The system only hands out memory once something is written to it.
+        foreach (var notes in (List<double>[])[_commitMs, _waitMs]) { CollectionsMarshal.SetCount(notes, saves); CollectionsMarshal.AsSpan(notes).Clear(); CollectionsMarshal.SetCount(notes, 0); }
         _where = where; _region = region; _first = new Database(where); _epoch = _first.TakeOver(region); _logBytes = _first.LogBytes();
         _writer = new Thread(Write) { IsBackground = true, Name = "saving" }; _listener = new Thread(Listen) { IsBackground = true, Name = "arrivals" };
     }

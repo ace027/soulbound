@@ -291,10 +291,10 @@ def kinds_section(kept, name, a):
     for s in kept:
         for r in s["runs"]:
             net, maps = r["memoryKinds"]["net"], r["memoryKinds"]["map"]
-            notes = net[-1]["notes"]
+            notes_at = lambda second: min(net, key=lambda v: abs(v["second"] + a.warmup - second))["notes"]
             for rows, names, before in ((net, NET, a.warmup), (maps, MAP, 0)):   # the server counts from the end of the warm-up
                 for k, what in names.items():
-                    x, y = (statistics.fmean(v[k] - (notes if k == "objects" else 0) for v in rows if t[0] * 60 < v["second"] + before <= t[1] * 60) for t in (early, late))
+                    x, y = (statistics.fmean(v[k] - (notes_at(v["second"]) if k == "objects" else 0) for v in rows if t[0] * 60 < v["second"] + before <= t[1] * 60) for t in (early, late))
                     lines.append(f"| {name(s)} | {r['seed']} | {what} | {x:.1f} MB | {y:.1f} MB | {y - x:+.1f} MB | {f'{y / x - 1:+.1%}' if x > 0.05 else '-'} |")
     return lines
 

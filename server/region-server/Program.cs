@@ -35,7 +35,7 @@ var scenario = (crowd == WorldMap.Name ? WorldMap.Region(number, (warmup + secon
     with { PlannedGains = planned ? GainRates.Simulator.Times(10) : null, NearEvolution = nearEvolution };
 var times = new StepTimes(); var measured = new Measurements(seconds * Scenario.UpdatesPerSecond, scenario.Players, scenario.WorldChangesPerSecond * 100, opts.GetValueOrDefault("memory-log"));
 using var log = new ActionLog(logPath);
-using var keeper = Keepers.Make(Option("saving", "none"), database, number);
+using var keeper = Keepers.Make(Option("saving", "none"), database, number, saves: (warmup + seconds) * Scenario.UpdatesPerSecond * 3 / 2);
 var recovered = keeper.Recover();
 IGround Ground() => Grounds.Make(Option("ground", "field"), scenario, seed, keeper.RecoveredPlaces);
 var region = new Region(content, scenario, seed, Ground(), log, times, empty: recovered is not null);
