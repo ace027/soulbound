@@ -8,8 +8,8 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// The vertical slice so far: one Human, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
+/// The vertical slice so far: six races, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--race=ID" starts as a race and "--races" tries every race. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -27,7 +27,8 @@ public partial class Main : Node3D
     private Hud _hud = null!;
     private LiveCombat _fight = null!;
     private ContentSet _content = null!;
-    private Texture2D _portrait = null!;
+    private readonly Dictionary<string, Texture2D> _portraits = [];
+    private string _race = "human";
     private readonly SoulRecord _soul = new();
     private Random _chance = null!;
     private FallenScreen? _fallen;
@@ -39,9 +40,9 @@ public partial class Main : Node3D
     private float _idle;
     private double _botGiftAt = 2;
     private Bot? _bot;
-    private string? _shots, _turntable, _tour, _fightShots, _birthShots;
+    private string? _shots, _turntable, _tour, _fightShots, _birthShots, _raceShots;
     private Delve? _delve;
-    private bool _tryControls, _tryGifts, _held, _inTown;
+    private bool _tryControls, _tryGifts, _tryRaces, _held, _inTown;
     private double _playFor, _played;
     private readonly List<double> _frames = [];
     private int _fights, _won, _falls;
@@ -50,7 +51,7 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--studio=")) is { } studio) { SetProcess(false); SetProcessUnhandledInput(false); Studio.Take(this, studio[9..]); return; }
-        double? hour = null; string? meet = null, gift = null;
+        double? hour = null; string? meet = null, gift = null, race = null;
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--play=")) { _playFor = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture); _bot = new Bot(7, OS.GetCmdlineUserArgs().Contains("--careless")); }
@@ -64,7 +65,10 @@ public partial class Main : Node3D
             if (arg.StartsWith("--meet=")) meet = arg[7..];
             if (arg.StartsWith("--fights=")) _fightShots = arg[9..];
             if (arg.StartsWith("--gift=")) gift = arg[7..];
+            if (arg.StartsWith("--race=")) race = _race = arg[7..];
             if (arg == "--gifts") _tryGifts = true;
+            if (arg.StartsWith("--race-shots=")) { _raceShots = arg[13..]; _tryGifts = true; }
+            if (arg == "--races") _tryGifts = _tryRaces = true;
             if (arg.StartsWith("--birth-shots=")) _birthShots = arg[14..];
             if (arg == "--delve") { _delve = new Delve(); _bot = new Bot(7); _playFor = 600; }
             if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
@@ -73,9 +77,8 @@ public partial class Main : Node3D
         _chance = new Random(_bot is null && _shots is null && _tour is null && !_tryGifts && _birthShots is null ? System.Environment.TickCount : 7);
         AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects, _content.Config.Assumed.LiveCreatures);
-        _portrait = Portrait();
         // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
-        if (_birthShots is not null || _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && !_tryGifts) EnterFirstBirth();
+        if (_birthShots is not null || _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !_tryGifts) EnterFirstBirth();
         else BeginLife(Holding(gift));
         if (meet is not null) Meet(meet);
         else if (_delve is not null) Stand(_dungeon.Door + new Vector3(0, 0, 4).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw + Mathf.Pi);
@@ -86,7 +89,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (_tryGifts) TryGifts();
+        if (_tryRaces) TryRaces(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_tour is not null) Tour.Take(this, _world, _camera, _hud, _dungeon, _tour);
     }
@@ -98,7 +101,8 @@ public partial class Main : Node3D
         foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree();
         _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _chance);
-        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects); _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _inTown = false;
+        var body = Body.Of(_content, life.Race);
+        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body); _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _inTown = false;
         Vector3 Stray(Vector3 home) => _soul.Lives == 0 ? home : home + new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
         foreach (var at in Herd) Spawn(Kind.Boar, _world.Clear(Stray(at), 1.2f));
         foreach (var (kind, x, z) in Wilds) Spawn(kind, _world.Clear(Stray(new Vector3(x, 0, z)), 1));
@@ -106,14 +110,14 @@ public partial class Main : Node3D
         Spawn(Kind.Battlemage, MageAt with { Y = _world.Height(MageAt.X, MageAt.Z) + 0.1f }, Mathf.Pi);
         _dungeon.Fill((kind, at, yaw, room) => Spawn(kind, at, yaw, room)); _dungeon.Visible = false; _world.Below = null; _travel = -1;
         _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
-        AddChild(_hud = new Hud()); _hud.Setup(_content, life, _portrait);
+        AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
         if (life.Birthright is { } born) _hud.BornHolding(born.Id);
     }
 
     private LifeState Holding(string? birthright)
     {
-        var life = LifeEngine.Create(_content, _content.Races["human"], 0);
+        var life = LifeEngine.Create(_content, _content.Races[_race], 0);
         if (birthright is not null) life.Birthright = _content.Birthrights[birthright].Playable ? new BirthrightState { Id = birthright } : throw new ArgumentException($"{birthright} does nothing in the slice yet.");
         return life;
     }
@@ -211,13 +215,14 @@ public partial class Main : Node3D
         _blows[blow.Outcome] = _blows.GetValueOrDefault(blow.Outcome) + 1;
         if (blow.Outcome == BlowOutcome.Missed) return;
         _player.Take(blow, by.Position);
-        var at = _player.Position + Vector3.Up * 1.1f + by.Facing * -0.45f; var over = _player.Position + Vector3.Up * 1.9f;
+        var at = _player.Position + Vector3.Up * 1.1f * _player.Tall + by.Facing * -0.45f; var over = _player.Position + Vector3.Up * 1.9f * _player.Tall;
         switch (blow.Outcome)
         {
             case BlowOutcome.Parried: _effects.Ring(at, 1.7f, new Color("ffd56b"), 0.38f); _effects.Sparks(at, -by.Facing, new Color("ffe9a8"), 26, 9); _effects.Number(over, _hud.Word(blow.Staggers ? "parried" : "stopped"), new Color("ffd56b"), 0.5f); _effects.Shake = 0.7f; break;
             case BlowOutcome.Blocked: _effects.Ring(at, 0.8f, new Color("a9c4ff"), 0.22f); _effects.Sparks(at, -by.Facing, new Color("cfe0ff"), 10, 5); _effects.Number(over, $"-{Math.Max(1, blow.Damage):0}", new Color("ff9d7a"), 0.7f); _effects.Shake = 0.5f; break;
             case BlowOutcome.Hit: _effects.Ring(at, 0.9f, new Color("ff6a4a"), 0.25f); _effects.Number(over, $"-{Math.Max(1, blow.Damage):0}", new Color("ff5a4a"), 1); _effects.Shake = 0.95f; break;
             case BlowOutcome.PerfectDodge: _effects.Ring(at, 1.2f, new Color("9fe6ff"), 0.35f); _effects.Number(over, _hud.Word("perfect_dodge"), new Color("9fe6ff"), 0.5f); break;
+            case BlowOutcome.Slipped: _effects.Ring(at, 1.2f, new Color("ffb36b"), 0.35f); _effects.Number(over, _hud.Word("slipped"), new Color("ffb36b"), 0.5f); break;
             case BlowOutcome.Dodged: _effects.Number(over, _hud.Word("dodged"), new Color("d5def2"), 0.45f); break;
         }
     }
@@ -225,6 +230,7 @@ public partial class Main : Node3D
     private void OnFightOver(EncounterSummary end)
     {
         _fights++; if (end.Kills > 0) _won++;
+        if (end.Kills > 0 && _fight.Life.Race.Kind == "slime" && !_fight.Fallen) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word("absorbed"), new Color("8ff0c8"), 0.5f);
         if (end.LevelsGained > 0) { _hud.Notice("level_up", _fight.Life.LifeLevel); _effects.Ring(_player.Position + Vector3.Up, 2.0f, new Color("ffd56b"), 0.8f, 0); }
         foreach (var skill in end.NewSkills) { _hud.Earned(skill); GD.Print($"Earned {skill} after {_fights} fights, {_fight.Life.Counter(Counters.BlocksMade):0} blocks, {_fight.Time:0} seconds."); }
         foreach (var title in end.NewTitles) { _hud.Titled(title); GD.Print($"Earned the title {title}."); }
@@ -357,23 +363,25 @@ public partial class Main : Node3D
 
     // ---- pictures and tests ---------------------------------------------------------
 
-    /// <summary>The Human's own face, drawn once for the portrait.</summary>
-    private Texture2D Portrait()
+    /// <summary>The face of a body, drawn once for the portrait.</summary>
+    private Texture2D Portrait(Body body)
     {
+        if (_portraits.TryGetValue(body.Model, out var drawn)) return drawn;
+        var up = body.Own ? body.Tall : 1;
         var view = new SubViewport { Size = new Vector2I(256, 256), OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         GetTree().CreateTimer(1.5).Timeout += () => view.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;   // one good picture is enough
         AddChild(view);
-        var model = GD.Load<PackedScene>("res://models/human.glb").Instantiate<Node3D>(); view.AddChild(model); Look.Dress(model);
+        var model = GD.Load<PackedScene>($"res://models/{body.Model}.glb").Instantiate<Node3D>(); view.AddChild(model); Look.Dress(model);
         if (model.FindChild("sword*", true, false) is Node3D sword) sword.Visible = false;
         view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-30, 35, 0) });
-        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); camera.LookAtFromPosition(new Vector3(0.42f, 1.74f, 1.15f), new Vector3(0, 1.70f, 0)); camera.Current = true;
-        return view.GetTexture();
+        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); camera.LookAtFromPosition(new Vector3(0.42f, 1.74f * up, 1.15f), new Vector3(0, 1.70f * up, 0)); camera.Current = true;
+        return _portraits[body.Model] = view.GetTexture();
     }
 
     private void Report()
     {
         _frames.Sort(); double At(double share) => _frames.Count == 0 ? 0 : _frames[(int)Math.Min(_frames.Count - 1, _frames.Count * share)] * 1000;
-        GD.Print($"Played {_played:0} s: {_fights} fights, {_won} won, {_falls} falls, level {_fight.Life.LifeLevel}, blocks {_fight.Life.Counter(Counters.BlocksMade):0}, skills [{string.Join(", ", _fight.Life.Skills.Keys)}]");
+        GD.Print($"Played {_played:0} s: {_fights} fights, {_won} won, {_falls} falls, now a {_fight.Life.Race.Id}, level {_fight.Life.LifeLevel}, blocks {_fight.Life.Counter(Counters.BlocksMade):0}, skills [{string.Join(", ", _fight.Life.Skills.Keys)}]");
         GD.Print("Blows: " + string.Join(", ", _blows.Select(b => $"{b.Key} {b.Value}")));
         GD.Print($"Frames: {_frames.Count / Math.Max(_frames.Sum(), 1e-9):0} a second on average, median {At(0.5):0.0} ms, slowest 1% {At(0.99):0.0} ms, worst {At(1):0.0} ms, at {GetViewport().GetVisibleRect().Size}, window {DisplayServer.WindowGetSize()}");
     }
@@ -454,7 +462,7 @@ public partial class Main : Node3D
             Sky(name.StartsWith("night") ? 23 : name.StartsWith("sunset") ? 18.2 : 10, name.StartsWith("rain") ? Weather.Rain : Weather.Clear);
             // The body turns, not the camera, so every picture has the same sun.
             _player.Rotation = new Vector3(0, sun - Mathf.DegToRad(turn), 0);
-            _camera.Look(p + new Vector3(Mathf.Sin(sun), 0, Mathf.Cos(sun)) * back + Vector3.Up * height, p + Vector3.Up * look, fov);
+            _camera.Look(p + new Vector3(Mathf.Sin(sun), 0, Mathf.Cos(sun)) * back + Vector3.Up * height * _player.Tall, p + Vector3.Up * look * _player.Tall, fov);
             for (var i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_turntable!, name + ".png"));

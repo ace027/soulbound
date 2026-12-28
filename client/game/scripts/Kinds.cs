@@ -51,7 +51,7 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     public bool Floats { get; init; }
     /// <summary>Looks like a treasure chest until someone touches it.</summary>
     public bool Hides { get; init; }
-    /// <summary>Lives among the town's walls, so it walks like the player does.</summary>
+    /// <summary>Lives among the town's walls, so it walks like the player does. It never follows anyone out of the town.</summary>
     public bool Townsfolk { get; init; }
     /// <summary>One flat color for a plain figure, until the kind has a model of its own.</summary>
     public Color? StandIn { get; init; }
@@ -86,7 +86,7 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
         Swing(1, Shape.Cone, 2.6f, 75, 0.70f) with { From = 2.4f },
         Swing(2, Shape.Lane, 15, 1.1f, 0.85f) with { From = 14, TooNear = 2.6f, Bolt = true, Melee = false, Slash = null, Tint = Arcane },
         Swing(3, Shape.Circle, 2.3f, 0, 1.15f) with { From = 12, TooNear = 2.6f, Under = true, Melee = false, Slash = null, Tint = Arcane })
-        with { Run = 3.8f, Notice = 0, GiveUp = 19, Returns = 300, Roams = 0, Townsfolk = true };
+        with { Run = 3.8f, Notice = 14, Warns = 3, GiveUp = 19, Returns = 300, Roams = 0, Townsfolk = true };
 
     public static readonly Kind Slayer = Figure("slayer", new("3f5f55"), Swing(3, Shape.Lane, 7.0f, 1.3f, 0.95f) with { From = 6.4f, TooNear = 2.6f, Lunge = 17, Open = 0.5f }, Swing(1, Shape.Cone, 3.2f, 70, 0.70f) with { From = 2.8f }, Swing(2, Shape.Circle, 3.0f, 0, 0.90f) with { From = 2.6f, Open = 0.4f })
         with { Scale = 1.06f, Bulk = 0.5f, Middle = 1.1f, Run = 5.6f, Notice = 20, GiveUp = 28, Warns = 2.6f, Returns = 300, Roams = 4 };

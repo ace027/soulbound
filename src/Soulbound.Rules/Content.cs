@@ -64,6 +64,8 @@ public sealed class RaceDef
     public double NoveltyBonus { get; set; }
     public double BasicUnlockSpeedup { get; set; }
     public RaceSkill LockedSkill { get; set; } = new();
+    /// <summary>The race's hard limit: most towns turn on it. Only the played game has guards who act on this.</summary>
+    public bool HostileInTowns { get; set; }
     public List<FormDef> Forms { get; set; } = [];
 }
 
@@ -86,8 +88,10 @@ public sealed class CreatureDef
     public bool Provoked { get; set; }
     /// <summary>Race categories it hunts on sight.</summary>
     public string[] Hunts { get; set; } = [];
+    /// <summary>It guards a town, so it turns on races that towns are hostile to.</summary>
+    public bool GuardsTown { get; set; }
 
-    public bool AttacksFirst(RaceDef race) => !Provoked || Hunts.Contains(race.Category);
+    public bool AttacksFirst(RaceDef race) => !Provoked || Hunts.Contains(race.Category) || GuardsTown && race.HostileInTowns;
 }
 
 public sealed class RegionDef

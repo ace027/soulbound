@@ -105,15 +105,16 @@ public sealed partial class Gifts : Node3D
     }
 
     /// <summary>The shrines and the town. The data calls all of the Sunfields a Sanctuary, but the spec means places like these.</summary>
+    /// <summary>A town that would attack the player is no Sanctuary to them.</summary>
     private (string Key, Vector3 At) NearestSanctuary()
     {
         var town = new Vector3(Land.Town.X, 0, Land.Town.Y); var shrine = _world.Shrines[0]; float Gap(Vector3 p) => new Vector2(p.X - _player.Position.X, p.Z - _player.Position.Z).Length();
-        return Gap(shrine) <= Gap(town) - Land.TownRadius ? ("place.wayshrine", shrine) : ("place.sunfields_town", town);
+        return _fight.Life.Race.HostileInTowns || Gap(shrine) <= Gap(town) - Land.TownRadius ? ("place.wayshrine", shrine) : ("place.sunfields_town", town);
     }
 
     private void Stirred(string id)
     {
-        var over = _player.Position + Vector3.Up * 2.1f;
+        var over = _player.Position + Vector3.Up * 2.1f * _player.Tall;
         switch (id)
         {
             case "second_wind": _hud.Notice("gift.second_wind"); _effects.Ring(_player.Position + Vector3.Up, 2.2f, new Color("8ff0a8"), 0.6f, 0); break;
@@ -144,7 +145,7 @@ public sealed partial class Gifts : Node3D
         return use;
     }
 
-    private void Say(string word, Color? color = null) => _effects.Number(_player.Position + Vector3.Up * 1.9f, _hud.Word($"gift.{word}"), color ?? new Color("d5def2"), 0.45f);
+    private void Say(string word, Color? color = null) => _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word($"gift.{word}"), color ?? new Color("d5def2"), 0.45f);
 
     /// <summary>The creature the player is looking at: near the middle of the view, in reach, and with nothing solid between. A mimic that still looks like a chest is no creature yet.</summary>
     private Creature? Meant(float within)
@@ -154,7 +155,7 @@ public sealed partial class Gifts : Node3D
         {
             var to = c.Position - _player.Position; if (!c.Solid || !c.Visible || c.Hidden || to.Length() > within) continue;
             to.Y = 0; var off = Mathf.RadToDeg(_camera.Forward.AngleTo(to)) + to.Length() * 0.5f;
-            if (off < least && Clear(_player.Position + Vector3.Up * 1.4f, c.Middle)) { least = off; best = c; }
+            if (off < least && Clear(_player.Position + Vector3.Up * 1.4f * _player.Tall, c.Middle)) { least = off; best = c; }
         }
         return best;
     }

@@ -1,6 +1,7 @@
 namespace Soulbound.Rules;
 
-public enum BlowOutcome { Missed, Dodged, PerfectDodge, Blocked, Parried, Hit }
+/// <summary>Slipped is a blow that Feral Instinct dodged, not the player.</summary>
+public enum BlowOutcome { Missed, Dodged, PerfectDodge, Blocked, Parried, Hit, Slipped }
 
 /// <summary>What one creature attack came to. A staggered creature can't attack for a while.</summary>
 public readonly record struct Blow(BlowOutcome Outcome, double Damage, bool Staggers);
@@ -25,7 +26,7 @@ public sealed partial class LiveCombat
     private int _nextStep;
     private double _fallenAt;
     private bool _letGo;
-    private bool _guardCanBeTimed;
+    private bool _guardCanBeTimed, _instinctUsed;
 
     public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng) { _c = content; Life = life; Region = region; _rng = rng; }
 
@@ -156,6 +157,13 @@ public sealed partial class LiveCombat
             }
         }
 
+        // Feral Instinct: the first ambush blow of a fight that nothing else stopped. The body moved by itself, so it earns no Will and teaches nothing.
+        if (!Guarding && !_instinctUsed && Life.Race.LockedSkill.Id == "feral_instinct" && foe.Def.Behavior == "ambusher")
+        {
+            _instinctUsed = true;
+            return new Blow(BlowOutcome.Slipped, 0, false);
+        }
+
         var stats = LifeEngine.Derive(Life); var fx = _c.Config.Assumed.SkillEffects;
         var damage = Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power, foe.Lf, Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor)) * Variance();
         if (foe.Def.Tags.Contains("fire")) damage *= Life.Race.FireMultiplier * (LifeEngine.IsActive(Life, "fire_resistance") ? 1 - fx.FireResistanceReduction : 1);
@@ -228,7 +236,7 @@ public sealed partial class LiveCombat
         if (_foes.Count == 0)
         {
             var hp = Life.Hp / LifeEngine.Derive(Life).MaxHp;
-            _result = new FightResult { MinHpFraction = hp }; _startHpFraction = hp; _fightStart = Time;
+            _result = new FightResult { MinHpFraction = hp }; _startHpFraction = hp; _fightStart = Time; _instinctUsed = false;
         }
         foe.NextAttack = Time + 0.75 + 0.3 * _foes.Count;   // as in Combat.Fight
         if (foe.Def.Terror) _result.TerrorFaced++;

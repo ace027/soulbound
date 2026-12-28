@@ -54,7 +54,8 @@
       "teaches": null,
       "terror": false,
       "humanoid": true,
-      "provoked": true
+      "provoked": true,
+      "guardsTown": true
     },
     {
       "id": "slayer",

@@ -1179,6 +1179,7 @@
       "affinityBonus": 0.25,
       "noveltyBonus": 0,
       "basicUnlockSpeedup": 0,
+      "hostileInTowns": true,
       "lockedSkill": {
         "id": "scavenger",
         "number": 210
