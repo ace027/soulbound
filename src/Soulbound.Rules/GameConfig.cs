@@ -200,6 +200,7 @@ public sealed class AssumedConfig
 {
     public CombatAssumed Combat { get; set; } = new();
     public LiveCombatAssumed LiveCombat { get; set; } = new();
+    public LiveTechniquesAssumed LiveTechniques { get; set; } = new();
     public SliceAssumed Slice { get; set; } = new();
     public BirthrightsAssumed Birthrights { get; set; } = new();
     public LiveWorldAssumed LiveWorld { get; set; } = new();
@@ -278,6 +279,9 @@ public sealed class LiveCombatAssumed
     public double BurnSeconds { get; set; } = 1;
     public double PushMeters { get; set; }
 }
+
+/// <summary>The numbers of the melee and defense skills only the played game has, by skill and name. The simulator reads none of this. A yes or no is 1 or 0.</summary>
+public sealed class LiveTechniquesAssumed { public Dictionary<string, Dictionary<string, double>> Skills { get; set; } = new(); }
 
 /// <summary>Choices for the vertical slice only. The simulator reads none of this.</summary>
 public sealed class SliceAssumed

@@ -15,7 +15,7 @@
       "regions": [
         "sunfields"
       ],
-      "teaches": null,
+      "teaches": "feint",
       "terror": false,
       "humanoid": true
     },

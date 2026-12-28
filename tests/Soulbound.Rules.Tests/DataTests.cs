@@ -11,7 +11,7 @@ public class DataTests
     public void TheStarterDatasetHasTheRequestedShape()
     {
         Assert.Equal(["beastfolk", "dwarf", "elf", "goblin", "human", "mycelium", "slime"], Content.Races.Keys.OrderBy(k => k));
-        Assert.InRange(Content.Skills.Count, 18, 24);                                  // "about 20 skills"
+        Assert.InRange(Content.SimulatedSkills.Count(), 18, 24);                                  // "about 20 skills"
         Assert.Equal(5, Content.SimulatedCreatures.Select(c => c.Family).Distinct().Count());
         Assert.Equal(40, Content.Regions.Count);                                       // Simulation tab: grow the starter map toward 40 regions
     }
@@ -114,7 +114,7 @@ public class DataTests
     public void SkillsAreSplitBySystemAndEachFileHoldsOnlyItsOwn()
     {
         var files = Directory.GetFiles(DataDir, "skills.*.json").Select(Path.GetFileName).Order().ToArray();
-        Assert.Equal(["skills.astral.json", "skills.general.json", "skills.magic.game.json", "skills.magic.json", "skills.will.json"], files);
+        Assert.Equal(["skills.astral.json", "skills.general.game.json", "skills.general.json", "skills.magic.game.json", "skills.magic.json", "skills.will.game.json", "skills.will.json"], files);
         Assert.All(Content.Skills.Values.Where(s => s.System == "magic"), s => Assert.Contains($"\"id\": \"{s.Id}\"", File.ReadAllText(Path.Combine(DataDir, s.GameOnly ? "skills.magic.game.json" : "skills.magic.json"))));
     }
 
@@ -173,6 +173,8 @@ public class DataTests
     [InlineData("races.json", "race.schema.json")]
     [InlineData("skills.magic.json", "skill.schema.json")]
     [InlineData("skills.magic.game.json", "skill.schema.json")]
+    [InlineData("skills.will.game.json", "skill.schema.json")]
+    [InlineData("skills.general.game.json", "skill.schema.json")]
     [InlineData("skills.will.json", "skill.schema.json")]
     [InlineData("skills.astral.json", "skill.schema.json")]
     [InlineData("skills.general.json", "skill.schema.json")]

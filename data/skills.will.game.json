@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "system": "will",
+  "skills": [
+    {
+      "id": "counterblow",
+      "number": 12,
+      "tier": "basic",
+      "category": "passive",
+      "system": "will",
+      "tags": [
+        "melee"
+      ],
+      "unlock": [
+        {
+          "counter": "blocks_answered",
+          "gte": 30
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "feint",
+      "number": 38,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "trickery",
+        "melee"
+      ],
+      "power": 6,
+      "unlock": [
+        {
+          "counter": "blows_baited",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    }
+  ]
+}

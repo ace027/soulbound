@@ -983,6 +983,14 @@
       "burnSeconds": 4,
       "pushMeters": 2
     },
+    "liveTechniques": {
+      "_comment": "The melee and defense skills only the played game has, one block for each. Test values for what the Skill Catalog leaves open, approved by the review thread for the slice, to be judged by playing. The simulator reads none of this. A strike takes 1 second and staggers unless its block says otherwise.",
+      "skills": {
+        "counterblow": { "windowSeconds": 0.6, "swingSeconds": 0.35, "gapSeconds": 0.5 },
+        "second_wind": { "gaspBelowHp": 0.1, "wellAboveHp": 0.5, "belowHp": 0.25, "heal": 0.1 },
+        "feint": { "seconds": 0.9, "staggers": 0, "ignoresArmor": 1 }
+      }
+    },
     "slice": {
       "_comment": "The vertical slice only, approved by the review thread. The simulator reads none of this. Bodies are height and breadth against the Human: test values, because the spec gives no sizes, and looks only.",
       "races": [

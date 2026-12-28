@@ -45,7 +45,7 @@ public sealed partial class LiveCombat
         if (!CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
         LowerGuard(); Pay(id); CurrentSwing = null;
-        var seconds = id == BattleCry ? Live.BattleCrySeconds : Assumed.PlayerAttackIntervalSeconds;   // a strike takes as long as the simulator's one attack
+        var seconds = id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id);
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
         {
@@ -56,14 +56,14 @@ public sealed partial class LiveCombat
         return SkillUse.Started;
     }
 
-    /// <summary>The strike reaches its foe. Returns the damage. A technique staggers: the foe can't strike for a moment, and the caller stops the blow it was making. A spell's touch doesn't.</summary>
+    /// <summary>The strike reaches its foe. Returns the damage. If it <see cref="Staggers"/>, the foe can't strike for a moment, and the caller stops the blow it was making.</summary>
     public double TechniqueLands(Foe foe)
     {
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsBolt(strike.Id) || Time > _busyUntil) return 0;
         strike.Landed = true; Join(foe); var spell = IsSpell(strike.Id);
-        var damage = Deal(foe, _c.Skills[strike.Id].Power!.Value, 1, physical: !spell);
+        var damage = Deal(foe, _c.Skills[strike.Id].Power!.Value, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id));
         CountUse(strike.Id);
-        if (spell) _result.UsedMagic = true; else foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
+        if (spell) _result.UsedMagic = true; if (Staggers(strike.Id)) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
         return damage;
     }
 

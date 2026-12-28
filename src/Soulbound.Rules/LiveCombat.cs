@@ -8,7 +8,14 @@ public readonly record struct Blow(BlowOutcome Outcome, double Damage, bool Stag
 
 /// <summary>One swing of the basic attack chain. Step is its place in the chain, from 0.</summary>
 /// <param name="Share">How much of a full attack it is worth. Quicker swings are worth as much as slow ones.</param>
-public sealed record Swing(int Step, double Seconds, double Share) { internal HashSet<Foe> Landed { get; } = []; }
+public sealed record Swing(int Step, double Seconds, double Share)
+{
+    /// <summary>Counterblow's answer to a block. It costs nothing, earns no Will and sets off no other skill.</summary>
+    public bool Counter { get; init; }
+    /// <summary>It comes right after a block, and hasn't landed yet.</summary>
+    internal bool Answers { get; set; }
+    internal HashSet<Foe> Landed { get; } = [];
+}
 
 /// <summary>
 /// A fight played in real time. The caller decides what reaches what; this decides what is allowed, how much it hurts and what it teaches.
@@ -61,12 +68,13 @@ public sealed partial class LiveCombat
     public Swing? StartSwing()
     {
         if (Fallen || Time < _busyUntil || Dodging) return null;
+        if (Counter() is { } counter) return counter;
         var step = Time - _lastSwingEnd <= Live.ChainResetSeconds ? _nextStep : 0;
         var seconds = Live.SwingSeconds[step] / Pace; var share = Live.SwingSeconds[step] / Assumed.PlayerAttackIntervalSeconds;
         LowerGuard();
         _busyUntil = _lastSwingEnd = Time + seconds;
         _nextStep = (step + 1) % Live.SwingSeconds.Length;
-        return CurrentSwing = new Swing(step, seconds, share);
+        return CurrentSwing = new Swing(step, seconds, share) { Answers = TakeAnswer() };
     }
 
     /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once.</summary>
@@ -75,15 +83,15 @@ public sealed partial class LiveCombat
         if (Fallen || !foe.Alive || CurrentSwing is not { } swing || Time > _busyUntil || !swing.Landed.Add(foe)) return 0;
         Join(foe);
         // Power and Will follow the length of the swing, so a chain deals exactly what the simulator's one attack per interval does.
-        var damage = Deal(foe, Assumed.BasicAttackPower * swing.Share, swing.Share);
+        var damage = Deal(foe, Assumed.BasicAttackPower * swing.Share, swing.Counter ? 0 : swing.Share, blow: !swing.Counter); SwingLanded(swing, foe);
         if (swing.Step == Live.SwingSeconds.Length - 1) CountHeavy(foe);
         return damage;
     }
 
     /// <summary>Hurt a creature with a blow of this power. <paramref name="share"/> is how much of a full hit's Will it earns. Only what is <paramref name="physical"/> passes through a half-present spirit. Burning is no <paramref name="blow"/>.</summary>
-    private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true)
+    private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true, bool ignoresArmor = false)
     {
-        var damage = Formulas.Damage(Spec.Combat, power, LifeEngine.Derive(Life).AttackScalar, Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance();
+        var damage = Formulas.Damage(Spec.Combat, power, LifeEngine.Derive(Life).AttackScalar, ignoresArmor ? 0 : Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance();
         if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt;
@@ -141,18 +149,19 @@ public sealed partial class LiveCombat
         Join(foe);
         if (Time < foe.NextAttack) return null;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds;
-        if (!reaches) return new Blow(BlowOutcome.Missed, 0, false);
+        if (!reaches) { Baited(melee); return new Blow(BlowOutcome.Missed, 0, false); }
         _lastBlow = Time;
 
         if (Dodging)
         {
+            Baited(melee);
             if (Time - _dodgeSince > Live.PerfectDodgeSeconds) return new Blow(BlowOutcome.Dodged, 0, false);
             GainWill(Spec.Will.PerfectParryOrDodge);
             return new Blow(BlowOutcome.PerfectDodge, 0, false);
         }
         if (Guarding)
         {
-            if (melee) _result.Blocked.Add(foe);
+            if (melee) { _result.Blocked.Add(foe); Stopped(); }
             var skilled = melee && Life.Skills.ContainsKey("parry");
             if (_guardCanBeTimed && Time - _guardSince <= (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds)
             {
@@ -186,7 +195,7 @@ public sealed partial class LiveCombat
         _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);
         if (Fallen) { _result.KilledBy ??= foe.Def.Id; KilledBy = foe.Def.Id; _fallenAt = Time; Guarding = false; }
-        else GiftAfterBlow(foe, stats);
+        else AfterBlow(foe, stats);
         StopCasting();   // a guard can't be up while weaving, so this blow came through
         return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
     }
@@ -209,7 +218,7 @@ public sealed partial class LiveCombat
         Time += seconds;
         LifeEngine.Advance(Life, seconds / 60, playing: !Fallen);   // the hour spent fallen isn't time lived
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(); AdvanceMagic(seconds);
+        AdvanceGift(); AdvanceMagic(seconds); CatchBreath();
 
         var standing = _foes.Count(f => f.Alive);
         if (standing > 1) GainWill(Math.Min(standing - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
@@ -235,7 +244,7 @@ public sealed partial class LiveCombat
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
         CountFight();
-        _foes.Clear(); _shaken.Clear(); _burning.Clear();
+        _foes.Clear(); _shaken.Clear(); _windSpent = false; _burning.Clear();
         return summary;
     }
 

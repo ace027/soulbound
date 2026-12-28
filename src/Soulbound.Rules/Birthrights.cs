@@ -195,11 +195,12 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
     }
 }
 
-/// <summary>Things only a played life counts. The simulator doesn't emit them, so no unlock rule may read them.</summary>
+/// <summary>Things only a played life counts. The simulator doesn't emit them, so only the rules of game-only skills may ask for them alone.</summary>
 public static class LiveCounters
 {
-    public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left", HeavyHits = "heavy_hits";
-    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits];
+    public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left", HeavyHits = "heavy_hits",
+        BlocksAnswered = "blocks_answered", Recoveries = "recoveries", BlowsBaited = "blows_baited";
+    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited];
     /// <summary>Finished casts of a spell.</summary>
     public static string Casts(string spell) => $"casts_{spell}";
     /// <summary>The kinds of foes a heavy swing has landed on.</summary>

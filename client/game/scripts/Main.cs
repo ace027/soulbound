@@ -80,6 +80,9 @@ public partial class Main : Node3D
             if (arg == "--races") _tryGifts = _tryRaces = true;
             if (arg == "--magic") _tryGifts = _tryMagic = true;
             if (arg.StartsWith("--spell-shots=")) { _spellShots = arg[14..]; _tryGifts = _trained = _spells = true; }
+            if (arg == "--techniques") _tryGifts = _tryTechniques = true;
+            if (arg.StartsWith("--technique-shots=")) { _techniqueShots = arg[18..]; _tryGifts = _tryTechniques = true; }
+            if (arg.StartsWith("--knows=")) _knows = arg[8..].Split(',');
             if (arg == "--ready") ready = true;
             if (arg == "--evolutions") _tryGifts = _tryEvolutions = true;
             if (arg.StartsWith("--evolution-shots=")) { _evolutionShots = arg[18..]; _tryGifts = true; }
@@ -104,7 +107,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryMagic) TryMagic(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_tour is not null) Tour.Take(this, _world, _camera, _hud, _dungeon, _tour);
     }
@@ -112,7 +115,7 @@ public partial class Main : Node3D
     /// <summary>Put a new life into the world at the wayshrine. The creatures are new, but the world itself goes on: its day and weather never start over.</summary>
     private void BeginLife(LifeState life)
     {
-        if (_trained && _soul.Lives == 0) Train(life); if (_spells && _soul.Lives == 0) TrainSpells(life);
+        if (_trained && _soul.Lives == 0) Train(life); if (_spells && _soul.Lives == 0) TrainSpells(life); if (_soul.Lives == 0) Teach(life, _knows);
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
@@ -128,7 +131,7 @@ public partial class Main : Node3D
         _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
-        BeginMagic();
+        BeginMagic(); BeginTechniques();
         AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects);
         if (life.Birthright is { } born) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
@@ -243,15 +246,16 @@ public partial class Main : Node3D
         by.Hurt(_player.Position, step);
         _effects.Sparks(at, _player.Facing, heavy ? new Color("ffd98a") : new Color("bdf0ff"), heavy ? 18 : 10, heavy ? 8 : 6); _effects.Ring(at, heavy ? 1.0f : 0.6f, heavy ? new Color("ffcf6a") : new Color("9fe6ff"), 0.22f);
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", heavy ? new Color("ffd56b") : Colors.White, heavy ? 1.15f : 0.9f); _effects.Shake = Math.Max(_effects.Shake, heavy ? 0.75f : 0.4f);
+        if (_fight.CurrentSwing is { Counter: true }) Countered(by);
     }
 
     private static readonly Color Gilt = new("ffc24a"), Roar = new("ff9a5c");
 
     /// <summary>A skill's strike: the heaviest thing a hand can do, so it looks it.</summary>
-    private void OnStruckHard(Creature by, double damage)
+    private void OnStruckHard(Creature by, double damage, string skill)
     {
         var at = by.Middle - (by.Position - _player.Position).Normalized() * Math.Min(by.Bulk, 0.5f);
-        by.Hurt(_player.Position, 2); if (by.Foe.Alive) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
+        by.Hurt(_player.Position, 2); if (by.Foe.Alive && _fight.Staggers(skill)) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
         _effects.Ring(at, 2.3f, Gilt, 0.4f); _effects.Wave(by.Position, 2.8f, Gilt, 0.45f); _effects.Sparks(at, _player.Facing, new Color("ffe9a8"), 34, 11);
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", Gilt, 1.7f); _effects.Shake = 1; _skillsUsed++;
     }
