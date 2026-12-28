@@ -200,6 +200,8 @@ public static class LiveCounters
 {
     public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left", HeavyHits = "heavy_hits";
     public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits];
+    /// <summary>Finished casts of a spell.</summary>
+    public static string Casts(string spell) => $"casts_{spell}";
     /// <summary>The kinds of foes a heavy swing has landed on.</summary>
     public const string HeavyTargets = "heavy_targets";
 }

@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 public sealed partial class Creature : Actor
 {
     private enum Mood { Rest, Roam, Home, Warn, Chase, WindUp, Strike, Open, Hurt, Stagger, Dead }
-    private const float Asleep = 90;
+    private const float Asleep = 90, Slowing = 12;
 
     private readonly RandomNumberGenerator _rng = new();
     private LiveCombat _fight = null!;
@@ -76,7 +76,7 @@ public sealed partial class Creature : Actor
     public void Step(float dt)
     {
         var to = _player.Position - Position; var level = Mathf.Abs(to.Y) < 12; to.Y = 0; var gap = level ? to.Length() : 999;
-        _timer -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * 12);
+        _timer -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * Slowing);
         if (_mood == Mood.Dead) { StepDead(dt); return; }
         // Far away and at peace: nothing to see, nothing to work out.
         if (!Angry && _mood != Mood.Home && gap > Asleep) { Visible = false; return; }
@@ -139,6 +139,9 @@ public sealed partial class Creature : Actor
 
     private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
     private Vector3 Way(Vector3 to) => _den is null ? to : Flat(_den.Way(Position, _player.Position) - Position);
+    /// <summary>Whether it could strike back at the player where they stand. A spell does nothing to one that couldn't, so nobody can wear it down from safe ground, from outside the room it keeps, or from a perch it can't come near.</summary>
+    public bool CanAnswer => !OutOfReach() && Flat(_player.Position - _home).Length() <= Kind.GiveUp * 1.6f && (_feet is not null || Flat(World.Clear(_player.Position, Bulk * 0.82f) - _player.Position).Length() < Longest);
+    private float Longest { get { var far = 0f; foreach (var m in Kind.Moves) far = Math.Max(far, m.From); return far; } }
     private bool OutOfReach() => _player.Down || Kind.KeepsRoom && _den!.Room(_player.Position) != Room || (Kind.Townsfolk ? !World.InTown(_player.Position) : _den is null && World.Safe(_player.Position));
 
     private float Chase(float gap, Vector3 to, float dt)
@@ -274,14 +277,15 @@ public sealed partial class Creature : Actor
         _mood = Mood.Stagger; _timer = (float)_fight.Life.Content.Config.Assumed.LiveCombat.StaggerSeconds; _mark.Visible = false; Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer);
     }
 
-    public void Hurt(Vector3 from, int step)
+    /// <param name="push">Meters it is thrown back. 0 is only the jolt of the blow.</param>
+    public void Hurt(Vector3 from, int step, float push = 0)
     {
-        Flash(Colors.White, 0.45f); _shoveWay = Flat(Position - from).Normalized(); _shove = (step == 2 ? 4.5f : 1.8f) * (Bulk < 0.5f ? 1.2f : 1);
+        Flash(Colors.White, 0.45f); _shoveWay = Flat(Position - from).Normalized(); _shove = push > 0 ? Mathf.Sqrt(2 * Slowing * push) : (step == 2 ? 4.5f : 1.8f) * (Bulk < 0.5f ? 1.2f : 1);
         if (!Foe.Alive) { _mood = Mood.Dead; _timer = 0; _mark.Visible = false; Show("down", 0.06f); return; }
         if (!Angry || _mood == Mood.Warn) { _hidden = false; _angered = true; Hunt(); }
         // It only flinches between attacks: a swing never cancels a blow that is already marked.
         if (_mood is Mood.WindUp or Mood.Strike or Mood.Stagger) return;
-        _mood = Mood.Hurt; _timer = 0.28f; Show("hurt", 0.03f);
+        _mood = Mood.Hurt; _timer = push > 0 ? _shove / Slowing : 0.28f; Show("hurt", 0.03f);
     }
 
     private void StepDead(float dt)

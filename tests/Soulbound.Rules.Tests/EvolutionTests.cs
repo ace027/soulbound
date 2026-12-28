@@ -195,7 +195,7 @@ public class EvolutionTests
         var f = AtTheGate("goblin", "combat"); f.Evolve("hobgoblin"); var room = new MemoryStream(); SavedLife.Write(f.Life, new BinaryWriter(room)); var saved = room.ToArray();
         LifeState Read(byte[] b) => SavedLife.Read(Content, new BinaryReader(new MemoryStream(b)));
         Assert.Equal(["hobgoblin"], Read(saved).FormsTaken); Assert.Equal("Hobgoblin", Evolution.Name(Read(saved)));
-        var older = saved[..^(4 + 1 + "hobgoblin".Length)]; older[0] = 2; Assert.Equal(["hobgoblin"], Read(older).FormsTaken); Assert.True(Evolution.WelcomeInTowns(Read(older)));
+        var older = saved[..^(4 + 1 + "hobgoblin".Length + 1)]; older[0] = 2; Assert.Equal(["hobgoblin"], Read(older).FormsTaken); Assert.True(Evolution.WelcomeInTowns(Read(older)));
     }
 
     [Fact]

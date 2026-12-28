@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    private const byte Format = 3;   // 2 added the birthright and titles, 3 the forms taken
+    private const byte Format = 4;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -23,7 +23,7 @@ public static class SavedLife
         foreach (var (_, s) in l.Skills) { w.Write(s.Id); w.Write(s.Points); w.Write(s.Level); w.Write(s.LastUsedMinute); w.Write(s.UsesGroup); w.Write(s.UsesSingle); w.Write(s.UsesFleeing); w.Write(s.Echo); }
         w.Write(l.StageLog.Count); foreach (var s in l.StageLog) { w.Write(s.Stage); w.Write(s.PlayMinutes); w.Write(s.ClockMinutes); w.Write(s.LifeLevel); }
         w.Write(l.Birthright is not null); if (l.Birthright is { } b) { w.Write(b.Id); w.Write(b.Points); w.Write(b.Level); w.Write(b.Echo); w.Write(b.Spent); }
-        Write(w, l.Titles); Write(w, l.TitlesEarned); w.Write(l.ChosenTitle ?? ""); Write(w, l.FormsTaken);
+        Write(w, l.Titles); Write(w, l.TitlesEarned); w.Write(l.ChosenTitle ?? ""); Write(w, l.FormsTaken); w.Write(l.Learning ?? "");
     }
 
     public static LifeState Read(ContentSet c, BinaryReader r)
@@ -49,6 +49,7 @@ public static class SavedLife
         foreach (var titles in (List<string>[])[l.Titles, l.TitlesEarned]) for (var n = r.ReadInt32(); n > 0; n--) titles.Add(r.ReadString());
         l.ChosenTitle = r.ReadString() is { Length: > 0 } chosen ? chosen : null;
         if (format < 3) FillForms(l); else for (var n = r.ReadInt32(); n > 0; n--) l.FormsTaken.Add(r.ReadString());
+        if (format >= 4) l.Learning = r.ReadString() is { Length: > 0 } spell ? spell : null;
         return l;
     }
 

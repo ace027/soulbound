@@ -311,7 +311,7 @@ public sealed class Region
             case GainKind.Level: GiveXp(p, Formulas.XpToNextLevel(levels, l.FormLevel) - l.FormXp); return true;
             case GainKind.Death: p.Deaths++; _deaths++; Gained(p, GainKind.Death, p.Deaths); return true;
             case GainKind.Skill:
-                var skill = _c.Skills.Values.ElementAt(_gifts.Next(_c.Skills.Count)).Id;
+                var skill = _c.SimulatedSkills.ElementAt(_gifts.Next(_c.SimulatedSkills.Count())).Id;
                 if (l.Skills.ContainsKey(skill)) return false;
                 l.Skills[skill] = new SkillState { Id = skill, LastUsedMinute = l.ClockMinutes }; l.SkillsUnlocked++; l.EarnedThisLife.Add(skill); NewSkill(p, skill);
                 return true;

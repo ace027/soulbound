@@ -36,6 +36,10 @@ public sealed class SkillDef
     public string Target { get; set; } = "single"; // single | area
     public List<SkillEvolution> Evolves { get; set; } = [];
     public string Source { get; set; } = "designer";
+    /// <summary>The recipe of a spell. Null where the spec gives none.</summary>
+    public Weave? Weave { get; set; }
+    /// <summary>Only the played game has this skill so far. The simulator can't earn it, so its results don't change.</summary>
+    [JsonIgnore] public bool GameOnly { get; internal set; }
 }
 
 public sealed class RaceSkill { public string Id { get; set; } = ""; public int? Number { get; set; } }
@@ -120,6 +124,8 @@ public sealed class ContentSet
     public required GameConfig Config { get; init; }
     public required Dictionary<string, RaceDef> Races { get; init; }
     public required Dictionary<string, SkillDef> Skills { get; init; }
+    /// <summary>The skills the simulator and the region server use.</summary>
+    public IEnumerable<SkillDef> SimulatedSkills => Skills.Values.Where(s => !s.GameOnly);
     public required Dictionary<string, CreatureDef> Creatures { get; init; }
     /// <summary>The creatures the simulator and the region server use.</summary>
     public IEnumerable<CreatureDef> SimulatedCreatures => Creatures.Values.Where(c => !c.GameOnly);
@@ -159,10 +165,12 @@ public sealed class ContentSet
         }
         var config = Read<GameConfig>("config.json", c => c.SchemaVersion);
         var races = Read<RacesFile>("races.json", f => f.SchemaVersion);
-        var skillFiles = Directory.GetFiles(dataDir, "skills.*.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => (f, Read<SkillsFile>(Path.GetFileName(f), s => s.SchemaVersion))).ToList();
+        var skillFiles = Directory.GetFiles(dataDir, "skills.*.json").Where(f => !f.EndsWith(".game.json")).OrderBy(f => f, StringComparer.Ordinal).Select(f => (f, Read<SkillsFile>(Path.GetFileName(f), s => s.SchemaVersion))).ToList();
         foreach (var (file, sf) in skillFiles)
             foreach (var s in sf.Skills)
                 if ((s.System == "none" ? "general" : s.System) != sf.System) throw new InvalidDataException($"{Path.GetFileName(file)}: skill '{s.Id}' has system '{s.System}'");
+        var woven = Read<SkillsFile>("skills.magic.game.json", f => f.SchemaVersion);
+        foreach (var skill in woven.Skills) skill.GameOnly = true;
         var creatures = Read<CreaturesFile>("creatures.json", f => f.SchemaVersion);
         var gameOnly = Read<CreaturesFile>("creatures.game.json", f => f.SchemaVersion);
         foreach (var creature in gameOnly.Creatures) creature.GameOnly = true;
@@ -175,7 +183,7 @@ public sealed class ContentSet
         {
             Config = config,
             Races = races.Races.ToDictionary(r => r.Id),
-            Skills = skillFiles.SelectMany(f => f.Item2.Skills).ToDictionary(s => s.Id),
+            Skills = skillFiles.SelectMany(f => f.Item2.Skills).Concat(woven.Skills).ToDictionary(s => s.Id),
             Creatures = creatures.Creatures.Concat(gameOnly.Creatures).ToDictionary(c => c.Id),
             Regions = regions.Regions.ToDictionary(r => r.Id),
             Strings = strings.Strings,
@@ -271,7 +279,8 @@ public static class ContentValidator
                 if (!c.Skills.ContainsKey(e.To)) errs.Add($"skill {s.Id}: evolves into unknown skill '{e.To}'");
                 if (e.Usage is not ("group" or "single" or "fleeing")) errs.Add($"skill {s.Id}: unknown evolution usage '{e.Usage}'");
             }
-            CheckRule(errs, $"skill {s.Id}", s.Unlock, c);
+            CheckRule(errs, $"skill {s.Id}", s.Unlock, c, casts: s.GameOnly ? s.Id : null);
+            if (s.Weave is { } weave) CheckWeave(errs, s, weave, c);
             if (!c.Strings.ContainsKey($"skill.{s.Id}.name")) errs.Add($"skill {s.Id}: no name in strings.en.json");
 
             // 2 Laws
@@ -333,6 +342,19 @@ public static class ContentValidator
         // 9 Naming
         foreach (var g in list.GroupBy(s => c.Name("skill", s.Id).ToLowerInvariant()).Where(g => g.Count() > 1))
             errs.Add($"skills {string.Join(", ", g.Select(s => s.Id))} share the name '{g.Key}'");
+    }
+
+    /// <summary>A spell's power and price follow from its weave (Magic tab), so the data can't say otherwise.</summary>
+    private static void CheckWeave(List<string> errs, SkillDef s, Weave w, ContentSet c)
+    {
+        var range = c.Config.Spec.Mana.WeaveCostMotes;
+        if (!Weave.Anchors.ContainsKey(w.Shape)) { errs.Add($"skill {s.Id}: unknown shape '{w.Shape}'"); return; }
+        foreach (var part in w.Core.Where(p => !Weave.Valence.ContainsKey(p.Aspect))) { errs.Add($"skill {s.Id}: unknown aspect '{part.Aspect}' in its weave"); return; }
+        if (s.Aspect is not { } aspect || w.Core.All(p => p.Aspect != aspect)) errs.Add($"skill {s.Id}: its aspect isn't in its weave");
+        if (w.Power != (s.Power ?? 0) + w.Burn) errs.Add($"skill {s.Id}: its weave has power {w.Power}, but it deals {(s.Power ?? 0) + w.Burn}");
+        if (w.Power > c.Config.Spec.PowerBudgets.ForTier(s.Tier)) errs.Add($"skill {s.Id}: power {w.Power} exceeds the {s.Tier} budget");
+        if (w.Cost < range[0] || w.Cost > range[1]) errs.Add($"skill {s.Id}: a weave of {w.Cost} motes is outside {range[0]} to {range[1]}");
+        if (!w.Stable) errs.Add($"skill {s.Id}: its weave isn't stable");
     }
 
     private static void CheckRaces(ContentSet c, List<string> errs)
@@ -401,7 +423,7 @@ public static class ContentValidator
         }
     }
 
-    private static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c, bool choice = false)
+    private static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c, bool choice = false, string? casts = null)
     {
         if (rule is null) return;
         foreach (var cl in rule)
@@ -412,7 +434,7 @@ public static class ContentValidator
                 CheckRule(errs, owner, alts, c, choice: true);
             }
             // What only a played fight counts may be one way among several, never the only one: the simulator couldn't earn it.
-            if (cl.Counter is { } ct && !Counters.All.Contains(ct) && !(choice && LiveCounters.All.Contains(ct))) errs.Add($"{owner}: rule uses counter '{ct}', which the simulator does not emit");
+            if (cl.Counter is { } ct && !Counters.All.Contains(ct) && !(choice && LiveCounters.All.Contains(ct)) && !(casts is not null && ct == LiveCounters.Casts(casts))) errs.Add($"{owner}: rule uses counter '{ct}', which the simulator does not emit");
             if (cl.Distinct is { } d && !Counters.DistinctSets.Contains(d) && !(choice && d == LiveCounters.HeavyTargets)) errs.Add($"{owner}: rule uses unknown distinct set '{d}'");
             if (cl.Affinity is { } a && !c.Tags.Contains(a)) errs.Add($"{owner}: rule uses unknown tag '{a}'");
             if (cl.TopAffinityAny is { } ta) foreach (var t in ta) if (!c.Tags.Contains(t)) errs.Add($"{owner}: rule uses unknown tag '{t}'");

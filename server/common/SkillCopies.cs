@@ -9,7 +9,7 @@ public static class SkillCopies
     public static ContentSet Fill(ContentSet c, int count, bool earnable = true)
     {
         if (count < c.Skills.Count) throw new ArgumentException($"the catalog already has {c.Skills.Count} skills");
-        var originals = c.Skills.Values.Where(s => s.Unlock is not null).ToList();
+        var originals = c.SimulatedSkills.Where(s => s.Unlock is not null).ToList();
         for (var i = 0; c.Skills.Count < count; i++)
         {
             var from = originals[i % originals.Count]; var scale = 0.1 + 2.9 * i / count; var id = $"{from.Id}_copy{i}";

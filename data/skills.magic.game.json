@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "system": "magic",
+  "skills": [
+    {
+      "id": "ember_bolt",
+      "tier": "basic",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "fire"
+      ],
+      "power": 6,
+      "aspect": "fire",
+      "unlock": [
+        {
+          "counter": "casts_ember_bolt",
+          "gte": 5
+        }
+      ],
+      "source": "designer",
+      "target": "single",
+      "weave": {
+        "core": [
+          {
+            "aspect": "fire",
+            "count": 4,
+            "energy": 2
+          }
+        ],
+        "shape": "bolt",
+        "burn": 2
+      }
+    },
+    {
+      "id": "tide_bolt",
+      "tier": "basic",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "water"
+      ],
+      "power": 6,
+      "aspect": "water",
+      "unlock": [
+        {
+          "counter": "casts_tide_bolt",
+          "gte": 5
+        }
+      ],
+      "source": "designer",
+      "target": "single",
+      "weave": {
+        "core": [
+          {
+            "aspect": "water",
+            "count": 3,
+            "energy": 2
+          }
+        ],
+        "shape": "bolt",
+        "modifiers": [
+          {
+            "kind": "push",
+            "motes": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "radiant_bolt",
+      "tier": "basic",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "light"
+      ],
+      "power": 8,
+      "aspect": "light",
+      "unlock": [
+        {
+          "counter": "casts_radiant_bolt",
+          "gte": 5
+        }
+      ],
+      "source": "designer",
+      "target": "single",
+      "weave": {
+        "core": [
+          {
+            "aspect": "light",
+            "count": 4,
+            "energy": 2
+          }
+        ],
+        "shape": "bolt"
+      }
+    }
+  ]
+}

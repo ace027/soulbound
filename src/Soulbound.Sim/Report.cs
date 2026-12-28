@@ -295,7 +295,7 @@ public static class ReportBuilder
         L("| Skill | Lives | Share |");
         L("|---|---|---|");
         var skillRows = new List<object>();
-        foreach (var s in c.Skills.Values.OrderBy(s => s.Number ?? 999))
+        foreach (var s in c.SimulatedSkills.OrderBy(s => s.Number ?? 999))
         {
             var n = lives.Count(l => l.Skills.Contains(s.Id));
             var share = 100.0 * n / Math.Max(1, lives.Count);

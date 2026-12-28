@@ -115,6 +115,38 @@
               }
             }
           },
+          "weave": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["core", "shape"],
+            "properties": {
+              "core": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["aspect", "count", "energy"],
+                  "properties": {
+                    "aspect": { "type": "string" },
+                    "count": { "type": "integer", "minimum": 1 },
+                    "energy": { "type": "integer", "minimum": 1, "maximum": 5 }
+                  }
+                }
+              },
+              "shape": { "enum": ["bolt", "lance", "cone", "burst", "field", "ward", "aura", "self", "imbue", "construct"] },
+              "modifiers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "motes"],
+                  "properties": { "kind": { "enum": ["push"] }, "motes": { "type": "integer", "minimum": 1 } }
+                }
+              },
+              "burn": { "type": "number", "minimum": 0 }
+            }
+          },
           "source": {
             "enum": [
               "designer",
