@@ -68,6 +68,11 @@ public static class Tour
         void Go(string name, Vector2 from, params Vector2[] points) { player.Place(new Vector3(from.X, world.Height(from.X, from.Y), from.Y), 0); var (arrived, low, high, jump) = Route(points); Say(arrived && low > -0.25f && jump < 0.25f, $"{name}: {(arrived ? "arrived" : $"stopped at {Here()}")}, {low:0.00} to {high:0.00} m above the ground, largest step in a frame {jump:0.00} m"); }
         void Stop(string name, Vector2 from, Vector2 toward, float least) { player.Place(new Vector3(from.X, world.Height(from.X, from.Y), from.Y), 0); var way = (toward - from).Normalized(); for (var i = 0; i < 360; i++) player.Step(dt, new Intent { Move = new Vector3(way.X, 0, way.Y), Sprint = true }); var gap = (toward - from).Length() - (Here() - from).Dot(way); Say(gap > least, $"{name}: stopped {gap:0.0} m short of its middle, at {Here()}"); }
 
+        // Round walls turn a runner aside, so what counts is how near it ever came to the middle.
+        void Outside(string name, Vector2 from, Vector2 middle, float wall) { player.Place(new Vector3(from.X, world.Height(from.X, from.Y), from.Y), 0); var near = float.MaxValue; for (var i = 0; i < 1200; i++) { var way = (middle - Here()).Normalized(); player.Step(dt, new Intent { Move = new Vector3(way.X, 0, way.Y), Sprint = true }); near = Math.Min(near, Here().DistanceTo(middle)); } Say(near > wall, $"{name}: never nearer than {near:0.00} m to its middle, its wall is {wall:0.0} m from it"); }
+        // Pushing on for half a minute must not press anyone into a wall bit by bit.
+        void Firm(string name, Vector2 from, Vector2 toward) { player.Place(new Vector3(from.X, world.Height(from.X, from.Y), from.Y), 0); var way = (toward - from).Normalized(); var early = from; for (var i = 0; i < 1800; i++) { player.Step(dt, new Intent { Move = new Vector3(way.X, 0, way.Y), Sprint = true }); if (i == 180) early = Here(); } Say(Here().DistanceTo(early) < 0.05f, $"{name}: moved {Here().DistanceTo(early):0.00} m between 3 and 30 s of pushing, at {Here()}"); }
+
         Go("wayshrine to the plaza, over the bridge", new Vector2(1, 9), [.. Land.Roads[0].Skip(2), new Vector2(20, 252)]);
         Go("up the temple steps", new Vector2(20, 280), new Vector2(20, 288), new Vector2(20, 294.5f));
         Go("around the temple's steps", new Vector2(20, 288), new Vector2(29, 293), new Vector2(29.5f, 316));
@@ -76,7 +81,7 @@ public static class Tour
         Go("to the old ruin and up on its floor", new Vector2(-140, 104), new Vector2(-180, 84), new Vector2(-216, 64), new Vector2(-220.5f, 62.5f));
         Go("wading the river", new Vector2(-60, 150), new Vector2(-60, 190));
         Go("through the wheat", new Vector2(66, 139), new Vector2(66, 104));
-        Stop("a house", new(20, 231), Land.Town + new Vector2(-9.6f, -31), 3);  Stop("a windmill", Land.Mill + new Vector2(0, 14), Land.Mill, 2.8f); Stop("the fountain", new(9.2f, 250), new(9.2f, 261), 3); Stop("the shrine's arch", new(26, 262), new(22.13f, 262), 0.2f);
+        Stop("a house", new(20, 231), Land.Town + new Vector2(-9.6f, -31), 3);  Outside("a windmill", Land.Mill + new Vector2(0, 14), Land.Mill, 3.5f); Stop("the fountain", new(9.2f, 250), new(9.2f, 261), 3); Stop("the shrine's arch", new(26, 262), new(22.13f, 262), 0.2f); Firm("the shrine's arch, pushed for longer", new(26, 262), new(22.13f, 262));
         Stop("along the town wall", new(66, 190), new(66, 217), -99); Say(Here().DistanceTo(Land.Town) > Land.TownRadius - 1.5f, $"the wall kept the player outside, at {Here()}");
         Stop("the edge of the region", Land.Middle + new Vector2(0, -385), Land.Middle + new Vector2(0, -410), 9.5f);
         var boar = world.Clear(new Vector3(20, 0, 240), 0.7f); Say(!world.Safe(boar), "creatures are kept out of the town");

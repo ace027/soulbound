@@ -133,6 +133,14 @@ public partial class Main
             _first.Choices[1].EmitSignal(BaseButton.SignalName.Pressed); await Run(0.5f); await Save("5-picked"); _first.Begin!.EmitSignal(BaseButton.SignalName.Pressed); await Run(1.2f); await Run(1.5f); await Save("6-first-life");
         }
         else { _first!.QueueFree(); _first = null; GetViewport().Disable3D = false; }
+        if (only is null || only.Contains("longest"))   // both birth screens with the longest texts they can hold
+        {
+            BirthrightCards.Instead = new BirthrightDeal(BirthrightCards.Longest(_content).Take(3).ToList(), _content.Birthrights.Values.Where(b => b.Playable).Select(b => (b.Group, 0.1)).Distinct().ToList());
+            EnterFirstBirth(); await Run(1); foreach (var _ in _content.SoulQuestions) { _first!.Choices[0].EmitSignal(BaseButton.SignalName.Pressed); await Run(0.7f); } await Save("longest-races"); _first!.Choices[0].EmitSignal(BaseButton.SignalName.Pressed); await Run(0.7f); await Save("longest-first-birth"); _first.QueueFree(); _first = null;
+            BeginLife(Holding(null)); EnterDrift(); int Told(RaceDef r) { var (traits, notes) = Body.Tell(_content, r); return traits.Length + notes.Length; } var wordy = _content.Config.Assumed.Slice.Races.MaxBy(id => Told(_content.Races[id]));
+            for (var tries = 0; tries < 400; tries++) { _drift!.BeReborn(); if (_drift.Reborn!.Race.Id == wordy) break; _drift.QueueFree(); AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, "boar"), _chance, () => _world.Sky.Part); }
+            await Run(6.5f); await Save("longest-rebirth"); _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; BirthrightCards.Instead = null;
+        }
 
         async System.Threading.Tasks.Task Scene(string id, string name, Func<System.Threading.Tasks.Task> act) { if (only is not null && !only.Contains(id)) return; BeginLife(Holding(id)); await Run(0.2f); await act(); await Save(name); }
         Creature First(Kind k) => _creatures.First(c => c.Kind == k && c.Room < 0); void Before(Creature c, float gap) { Stand(c.Position + new Vector3(-gap * 0.5f, 0, -gap), 0.46f); }

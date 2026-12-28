@@ -12,6 +12,10 @@ public static class Studio
 
     private static readonly Pose[] Poses =
     [
+        new("slime-front", "slime", "idle", 0f, 0, new(0, 0.95f, 2.6f), new(0, 0.30f, 0), 28), new("slime-side", "slime", "idle", 0f, -90, new(0, 0.95f, 2.6f), new(0, 0.30f, 0), 28), new("slime-back", "slime", "idle", 0f, 180, new(0, 0.95f, 2.6f), new(0, 0.30f, 0), 28),
+        new("slime-threequarter", "slime", "idle", 0.8f, -32, new(0, 0.95f, 2.6f), new(0, 0.30f, 0), 28), new("slime-run", "slime", "run", 0.13f, -40, new(0, 0.95f, 2.6f), new(0, 0.30f, 0), 28), new("slime-strike", "slime", "swing1", 0.18f, -60, new(-0.35f, 1.0f, 3.3f), new(-0.35f, 0.32f, 0), 30),
+        new("slime-slam", "slime", "swing3", 0.31f, -60, new(-0.35f, 1.0f, 3.3f), new(-0.35f, 0.32f, 0), 30), new("slime-guard", "slime", "guard", 0f, -32, new(0, 0.95f, 2.6f), new(0, 0.30f, 0), 28), new("slime-dodge", "slime", "dodge", 0.1f, -50, new(0, 0.95f, 2.6f), new(0, 0.30f, 0), 28),
+        new("slime-fallen", "slime", "down", 1.1f, -32, new(0, 0.95f, 2.6f), new(0, 0.30f, 0), 28),
         new("mimic-shut", "mimic", "shut", 0, -28, new(0, 1.7f, 3.6f), new(0, 0.40f, 0)), new("mimic-peek", "mimic", "shut", 6.1f, -28, new(0, 1.5f, 3.6f), new(0, 0.40f, 0)), new("mimic-ready", "mimic", "ready", 0.4f, -28, new(0, 1.3f, 4.0f), new(0, 0.55f, 0.1f)),
         new("mimic-windup", "mimic", "windup", 0.6f, -28, new(0, 1.3f, 4.2f), new(0, 0.6f, 0)), new("mimic-bite", "mimic", "bite", 0.12f, -28, new(0, 1.3f, 4.2f), new(0, 0.5f, 0.3f)), new("mimic-lash", "mimic", "lash", 0.2f, -52, new(1.2f, 1.5f, 6.2f), new(1.2f, 0.6f, 0.8f)),
         new("chest", "chest", "", 0, -28, new(0, 1.7f, 3.6f), new(0, 0.40f, 0)),
@@ -34,6 +38,7 @@ public static class Studio
             var model = GD.Load<PackedScene>($"res://models/{p.Model}.glb").Instantiate<Node3D>(); host.AddChild(model); model.RotationDegrees = new Vector3(0, p.Yaw, 0);
             foreach (var part in Look.Dress(model)) { part.SetInstanceShaderParameter("manifest", p.Manifest); if (p.Clip == "shut" && part.Name.ToString().StartsWith("tongue")) part.Visible = false; }
             if (model.FindChild("AnimationPlayer", true, false) is AnimationPlayer clips) { clips.Play(p.Clip); clips.Seek(p.At, true); clips.SpeedScale = 0; }
+            if (p.Name == "slime-fallen") ((MeshInstance3D)model.FindChild("face", true, false)).SetBlendShapeValue(0, 1);
             camera.Fov = p.Fov; camera.LookAtFromPosition(p.Eye, p.Look);
             for (var i = 0; i < 3; i++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await host.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
