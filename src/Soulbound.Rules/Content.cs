@@ -208,7 +208,7 @@ public static class ContentValidator
         ["light"] = ["light"], ["dark"] = ["dark"], ["life"] = ["life", "poison"], ["null"] = ["null", "void"],
     };
     /// <summary>Tags that bot actions emit directly, whatever the creatures are.</summary>
-    private static readonly string[] BaselineEventTags = ["combat", "melee", "magic", "exploration", "scholarship", "stealth", "meditation", "mercy", "life", "crafting", "absorb"];
+    private static readonly string[] BaselineEventTags = ["combat", "melee", "magic", "exploration", "scholarship", "stealth", "meditation", "mercy", "life", "crafting", "absorb", "defense"];
 
     public static readonly (int Number, string Name, string Status)[] Checks =
     [

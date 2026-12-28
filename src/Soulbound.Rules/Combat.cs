@@ -44,7 +44,9 @@ public sealed class FightResult
     public double PlayerShare => TotalDamage <= 0 ? 0 : PlayerDamage / TotalDamage;
     public double FireDamage { get; set; }
     public double ColdDamage { get; set; }
-    public int Blocks { get; set; }
+    /// <summary>Whoever struck each blow the player blocked, once per block.</summary>
+    public List<Foe> Blocked { get; } = [];
+    public int Blocks => Blocked.Count;
     public int RangedHits { get; set; }
     public bool UsedMagic { get; set; }
     public int TerrorFaced { get; set; }
@@ -95,7 +97,7 @@ public static class Combat
         {
             if (o.PartySize > 1 && rng.NextDouble() >= 1.0 / o.PartySize) return;   // the blow lands on an ally
             if (rng.NextDouble() < (parry ? ac.ParryBlockChance : ac.BlockChance))
-            { res.Blocks++; will = Math.Min(maxWill, will + spec.Will.PerfectParryOrDodge); return; }
+            { res.Blocked.Add(f); will = Math.Min(maxWill, will + spec.Will.PerfectParryOrDodge); return; }
             var ts = ac.CreatureTiers[f.Def.Tier];
             var dmg = Formulas.Damage(spec.Combat, ts.Power, f.Lf, playerMit) * Variance(rng, ac.DamageVariance);
             if (st.Spirit && f.Def.Power == "will") dmg *= band!.PhysicalTaken;
