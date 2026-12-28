@@ -121,7 +121,7 @@ public partial class Main : Node3D
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
-        _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _chance);
+        _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _even ?? _chance);
         var body = Body.Of(_content, life.Race);
         AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body); _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
         Vector3 Stray(Vector3 home) => _soul.Lives == 0 ? home : home + new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same

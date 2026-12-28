@@ -19,6 +19,10 @@ public partial class Main
     private bool _tryTechniques;
     private string[] _knows = [];
 
+    /// <summary>Luck that always rolls the middle, so two blows in a trial differ only by what the trial changed. Null in the game.</summary>
+    private EvenLuck? _even;
+    private sealed class EvenLuck : Random { public override double NextDouble() => 0.5; }
+
     private static void Teach(LifeState life, params string[] ids) { foreach (var id in ids) if (!life.Skills.ContainsKey(id)) life.Skills[life.Content.Skills[id].Id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
 
     private async void TryTechniques()
@@ -50,6 +54,7 @@ public partial class Main
         public async Task<int> All()
         {
             RenderingServer.RenderLoopEnabled = !Filming;   // only what is saved gets drawn
+            game._even = new EvenLuck();
             await Frame(); await Frame();
             foreach (var id in game._content.Config.Assumed.LiveTechniques.Skills.Keys)
             {
@@ -164,7 +169,7 @@ public partial class Main
             await Run(0.1f, () => Use("feint")); Check($"it costs {price:0.0} Will", Math.Abs(will - Fight.Will - price) < 0.2); await Picture("trick", 0.1f);
             var landed = await Run(1, until: () => knight.Foe.Hp < hp); Check($"it lands on a Knight after {Fight.Time - at:0.00} s for {hp - knight.Foe.Hp:0}", landed); await Picture("lands"); var trick = hp - knight.Foe.Hp;
             await Run(0.6f); hp = knight.Foe.Hp; await Run(3, () => Toward(knight) with { Attack = true }, () => knight.Foe.Hp < hp); var share = Fight.CurrentSwing?.Share ?? 1; var plain = (hp - knight.Foe.Hp) / share / 3 * 6;
-            Check($"armor would have left {plain:0} of it", trick > plain * 1.05);
+            Check($"armor would have left {plain:0.0} of its {trick:0.0}", trick > plain * 1.05);
         }
 
         /// <summary>Swing at a foe until it is hurt, with health held at a share. Returns the damage for each share of a full attack.</summary>
@@ -174,8 +179,8 @@ public partial class Main
             var dealt = (hp - foe.Foe.Hp) / (Fight.CurrentSwing?.Share ?? 1); await Run(0.8f, until: () => { Life.Hp = Full * share; return false; }); return dealt;
         }
 
-        /// <summary>The middle of several hits, since each one varies a little.</summary>
-        private async Task<double> Typical(Creature foe, double share) { var hits = new List<double>(); for (var i = 0; i < 9; i++) { foe.Foe.Hp = 5000; hits.Add(await Hit(foe, share)); } hits.Sort(); return hits[4]; }
+        /// <summary>Whether one blow is this many times another. Luck is even, so anything more than a rounding is a mistake.</summary>
+        private static bool Times(double more, double plain, double times) => Math.Abs(more / plain - times) < 0.005;
 
         private async Task EarnAdrenaline()
         {
@@ -240,7 +245,7 @@ public partial class Main
                 var foe = await Against(Kind.Raider, 2.2f); await Run(8, () => Toward(foe), () => foe.BlowIn is < 0.42f); if (behind) Sneak(foe, 1.5f); Fight.FillWill(); var hp = foe.Foe.Hp; await Run(0.05f, () => Use("backstab")); var critical = false;
                 await Run(0.8f, until: () => { critical |= Fight.CurrentTechnique is { Critical: true }; return foe.Foe.Hp < hp; }); dealt[behind] = hp - foe.Foe.Hp; if (behind) await Picture("critical"); Check($"from {(behind ? "behind" : "the front")} it deals {dealt[behind]:0}, critical {critical}", dealt[behind] > 0 && critical == behind); await Run(1);
             }
-            Check($"that is {dealt[true] / dealt[false]:0.00} times as much, give or take the usual luck", dealt[true] / dealt[false] is > 1.2 and < 1.9);
+            Check($"that is {dealt[true] / dealt[false]:0.000} times as much", Times(dealt[true], dealt[false], 1.5));
         }
 
         private async Task EarnUnarmed()
@@ -250,7 +255,7 @@ public partial class Main
 
         private async Task UseUnarmed()
         {
-            var foe = await Against(Kind.Knight, 3); Life.Skills.Remove(_id); var plain = await Typical(foe, 1); Teach(Life, _id); var more = await Typical(foe, 1); await Picture("hit"); Check($"a full attack deals {more:0.0} instead of {plain:0.0}", more / plain is > 1.02 and < 1.18);
+            var foe = await Against(Kind.Knight, 3); Life.Skills.Remove(_id); var plain = await Hit(foe, 1); Teach(Life, _id); var more = await Hit(foe, 1); await Picture("hit"); Check($"a full attack deals {more:0.00} instead of {plain:0.00}, {more / plain:0.000} times as much", Times(more, plain, 1.1));
         }
 
         private async Task EarnBerserker()
@@ -260,7 +265,7 @@ public partial class Main
 
         private async Task UseBerserker()
         {
-            var foe = await Against(Kind.Knight, 3); var well = await Typical(foe, 0.9); var low = await Typical(foe, 0.1); await Picture("hit"); Check($"a full attack deals {low:0.0} near death and {well:0.0} in good health", low / well is > 1.07 and < 1.25);
+            var foe = await Against(Kind.Knight, 3); var well = await Hit(foe, 0.9); var low = await Hit(foe, 0.1); await Picture("hit"); Check($"a full attack deals {low:0.00} at a tenth of its health and {well:0.00} in good health, {low / well:0.000} times as much", Times(low, well, 1.16));
         }
 
         private async Task EarnGust()

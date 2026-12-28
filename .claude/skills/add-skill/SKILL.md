@@ -104,7 +104,7 @@ dotnet test tests/Soulbound.Rules.Tests --filter LiveTechnique
 
 ## 8. Try it in the world
 
-Add two methods to `client/game/scripts/TechniqueTrials.cs`: `EarnX` earns it by its deed from real creatures, `UseX` uses it and checks what changed. A skill without them fails the run. Take one `Picture` at the moment it happens.
+Add two methods to `client/game/scripts/TechniqueTrials.cs`: `EarnX` earns it by its deed from real creatures, `UseX` uses it and checks what changed. A skill without them fails the run. Take one `Picture` at the moment it happens. Run the whole of `--techniques` too, not only your skill: a trial must not depend on the ones before it.
 
 ```bash
 dotnet build client/game
@@ -152,4 +152,5 @@ If one of the skills is for something else than the others, such as a spell, als
 | A gamepad could reach a button but not press it | Godot binds no gamepad button to `ui_accept`. `Main` does now. Try every new page in `--controls` with a gamepad |
 | Eight long names pushed the bar off the screen | `Hud` makes the row smaller. Check with `--techniques --only=bar` |
 | The dungeon run said every bot was stuck | `GODOT` wasn't set. The script now stops |
+| A check of "10% more damage" failed now and then | Blows vary by 15% either way. The trials use `EvenLuck`, so compare one blow with one blow and check the exact ratio with `Times`. Never widen the limits |
 | Pictures took minutes | Draw only the frames that are saved, as `Picture` does |
