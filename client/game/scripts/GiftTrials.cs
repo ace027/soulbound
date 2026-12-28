@@ -141,6 +141,12 @@ public partial class Main
         await Scene("grudgebearer", "9-marked", async () => { Before(First(Kind.Boar), 3); First(Kind.Boar).Provoke(); await Run(15, until: () => _blows.GetValueOrDefault(BlowOutcome.Hit) > 0); _gifts.Press(default); await Run(0.6f); });
         await Scene("duelists_call", "10-duel", async () => { Before(First(Kind.Bandit), 6); await Run(0.2f); _gifts.Press(default); await Run(0.4f); });
         await Scene("anchor_point", "11-anchor", async () => { Stand(_world.On(40, 60), 0); await Run(0.5f); _gifts.Press(default); await Run(0.5f, () => new Intent { Move = Vector3.Right + Vector3.Back }); });
+        // Between two lives: what is left behind, the echo, and three new birthrights.
+        await Scene("momentum", "12-second-life", async () =>
+        {
+            Titles.Earn(_fight.Life, "monster_hunter"); Before(First(Kind.Boar), 3); First(Kind.Boar).Provoke(); _fight.Life.Hp = 1; await Run(20, until: () => _fallen is not null); _fight.LetGo(); EnterDrift();   // without the hour of waiting, which is slow to draw
+            await Run(14); await Save("12a-drift"); _drift!.BeReborn(); await Run(6); await Save("12b-dealt"); _drift.PickBirthright(); await Run(0.4f); await Save("12c-picked"); _drift.Wake(); await Run(2.5f);
+        });
         GetTree().Quit();
     }
 }
