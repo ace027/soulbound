@@ -161,6 +161,7 @@ public partial class Main : Node3D
         if (_fallen is not null) StepFall(dt);
         if (_travel >= 0) StepTravel(dt);
         _dungeon.Step(dt, _world.Age, _player.Position); if (_world.Below is not null) _world.Below = _dungeon.Power;
+        _hud.Place(Dungeon.Under(_player.Position) ? "place.sunfields_dungeon" : null);   // follows where the player really is, however they got there
         var offer = _travel >= 0 || _player.Down ? null : _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound);
         _hud.Offer(offer?.Word); if (want.Use) offer?.Use();
         var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
@@ -183,8 +184,8 @@ public partial class Main : Node3D
         if (_travel > 1) { _travel = -1; _hud.Fade(0); }
     }
 
-    private void Descend() { _dungeon.Visible = true; _world.Below = _dungeon.Power; Stand(_dungeon.Landing + new Vector3(0, 0, 1.2f), 0); _hud.Place("place.sunfields_dungeon"); }
-    private void Surface(Vector3 at, float yaw) { _dungeon.Visible = false; _world.Below = null; Stand(at, yaw); _hud.Place(null); }
+    private void Descend() { _dungeon.Visible = true; _world.Below = _dungeon.Power; Stand(_dungeon.Landing + new Vector3(0, 0, 1.2f), 0); _hud.Notice("place.sunfields_dungeon"); }
+    private void Surface(Vector3 at, float yaw) { _dungeon.Visible = false; _world.Below = null; Stand(at, yaw); }
     private void Stand(Vector3 at, float yaw) { _player.Place(at, yaw); _camera.Yaw = yaw; _camera.Snap(_player.Position); }
 
     private Creature? Focus()
@@ -409,7 +410,7 @@ public partial class Main : Node3D
 
         // Through the ruin's door and back, and in again.
         async System.Threading.Tasks.Task Use() { Press(Key.E, true); Press(Key.E, false); await Wait(1.2); }
-        Stand(_dungeon.Door, 0); await Wait(0.2); await Use(); var under = Dungeon.Under(_player.Position); Stand(_dungeon.Landing, 0); await Wait(0.2); await Use(); GD.Print($"E goes under the ruin {under}, and comes back up {!Dungeon.Under(_player.Position)}");
+        Stand(_dungeon.Door, 0); await Wait(0.2); await Use(); var under = Dungeon.Under(_player.Position); var below = _hud.PlaceName; Stand(_dungeon.Landing, 0); await Wait(0.2); await Use(); GD.Print($"E goes under the ruin {under}, and comes back up {!Dungeon.Under(_player.Position)}. The corner says {below}, then {_hud.PlaceName}");
         await Use(); _dungeon.State.Shatter(); await Wait(0.5);
 
         // Fall to a boar down there, then go through every button between two lives.
