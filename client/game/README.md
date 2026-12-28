@@ -143,6 +143,11 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
   - Death: `fall`, `fallen` (the hour of the soul), `drift` (the story of the life), `reborn` (the draw, made to land on Slime).
 - **Staged, not played:** a filmed fighter never runs out of health, and counts and draws are set up beforehand.
 - **What comes out:** 1080p at 60 frames a second, or upright for Shorts. `--size`, `--fps` and `--hud` change that. Each shot is also kept on its own in a folder beside the video. There is no sound yet.
+- **The first playable version** (PR 48) can be filmed too, in a second copy of the repository. Build and import that copy as above, then add `--game ../soulbound-first/client/game` and use the shots `first-shrine`, `first-fight`, `first-parry`, `first-edge` and `first-human`:
+  ```
+  git worktree add --detach ../soulbound-first b2509ef
+  git -C ../soulbound-first apply "$(pwd)/tools/film/first-version.patch"
+  ```
 - The frame rate of the video is always even, however slowly the computer draws. A slow one only takes longer. The same shot can be filmed again after a change, for a before and after.
 - While it films, `client/game/override.cfg` sets the picture's size, because Godot ignores `--resolution` for movies. It is removed at the end. If the tool was stopped by force, delete it, or the game keeps that window size.
 - One shot can be about three minutes long at most, because Godot's movie file stops at 4 GB.

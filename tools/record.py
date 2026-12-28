@@ -12,15 +12,14 @@ import argparse, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-GAME = Path(__file__).resolve().parent.parent / "client" / "game"
 # Godot takes a movie's size from the project's settings and ignores --resolution. This file overrides them, only while filming.
-OVERRIDE = GAME / "override.cfg"
+OVERRIDE = "override.cfg"
 MARK = "; Written by tools/record.py and removed when it ends. Safe to delete.\n"
 
 
 def film(shot, number, args, width, height, raw, folder):
     movie = raw / f"{number}.avi"
-    command = [args.godot, "--path", str(GAME), "--position", args.position,
+    command = [args.godot, "--path", str(args.game), "--position", args.position,
                "--write-movie", str(movie), "--fixed-fps", str(args.fps), "--disable-vsync", "--", f"--clip={shot}", f"--clip-fps={args.fps}"]
     if args.hud:
         command.append("--hud")
@@ -46,6 +45,7 @@ def main():
     p.add_argument("shots", nargs="+", metavar="NAME[:SECONDS]")
     p.add_argument("-o", "--out", type=Path, required=True)
     p.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
+    p.add_argument("--game", type=Path, default=Path(__file__).resolve().parent.parent / "client" / "game", help="another copy of the game, for example an older version")
     p.add_argument("--shape", choices=["wide", "upright"], default="wide", help="upright is for YouTube Shorts")
     p.add_argument("--size", type=int, default=1080, help="the shorter side in pixels")
     p.add_argument("--fps", type=int, default=60)
@@ -54,16 +54,18 @@ def main():
     p.add_argument("--jobs", type=int, default=1, help="shots to film at the same time")
     p.add_argument("--position", default="0,0", help="where the window opens; 6000,100 keeps it off most screens")
     args = p.parse_args()
+    args.game = args.game.resolve()
     if not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg is needed.")
     long_side = args.size * 16 // 9 // 2 * 2
     width, height = (long_side, args.size) if args.shape == "wide" else (args.size, long_side)
-    if OVERRIDE.exists() and not OVERRIDE.read_text(encoding="utf-8").startswith(MARK):
-        raise SystemExit(f"{OVERRIDE} is already there and isn't from this tool. Move it away first.")
+    override = args.game / OVERRIDE
+    if override.exists() and not override.read_text(encoding="utf-8").startswith(MARK):
+        raise SystemExit(f"{override} is already there and isn't from this tool. Move it away first.")
     args.out = args.out.resolve()
     folder = args.out.with_suffix("")
     folder.mkdir(parents=True, exist_ok=True)
-    OVERRIDE.write_text(f"{MARK}[display]\nwindow/size/window_width_override={width}\nwindow/size/window_height_override={height}\nwindow/size/borderless=true\n", encoding="utf-8")
+    override.write_text(f"{MARK}[display]\nwindow/size/window_width_override={width}\nwindow/size/window_height_override={height}\nwindow/size/borderless=true\n", encoding="utf-8")
     try:
         with tempfile.TemporaryDirectory() as raw, ThreadPoolExecutor(args.jobs) as pool:
             clips = list(pool.map(lambda s: film(s[1], s[0], args, width, height, Path(raw), folder), enumerate(args.shots, 1)))
@@ -71,7 +73,7 @@ def main():
             order.write_text("".join(f"file '{c.as_posix()}'\n" for c in clips), encoding="utf-8")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(order), "-c", "copy", "-movflags", "+faststart", str(args.out)], check=True)
     finally:
-        OVERRIDE.unlink(missing_ok=True)
+        override.unlink(missing_ok=True)
     print(args.out)
 
 
