@@ -25,7 +25,7 @@ public partial class Hud : CanvasLayer
     private Polygon2D _arrow = null!;
     private readonly Queue<(string Head, string Name, string How, string What)> _told = [];
     private Label _place = null!, _crystals = null!, _offer = null!;
-    private PanelContainer _offerBox = null!;
+    private PanelContainer _offerBox = null!, _readyBox = null!;
     private ColorRect _veil = null!;
     private float _unlockAge = 99, _noticeAge = 99, _keysAge;
     private string _hintSkill = "";
@@ -63,7 +63,7 @@ public partial class Hud : CanvasLayer
     public void Refresh(float dt, LiveCombat fight, Creature? foe)
     {
         var life = fight.Life; var stats = LifeEngine.Derive(life);
-        var who = Ui("name_level", _content.Name("race", life.Race.Id), life.LifeLevel); _name.Text = Titles.Shown(life) is { } title ? Ui("title.name_level", who, _content.Name("title", title)) : who;
+        var who = Ui("name_level", Evolution.Name(life), life.LifeLevel); _name.Text = Titles.Shown(life) is { } title ? Ui("title.name_level", who, _content.Name("title", title)) : who;
         _hp.Set(life.Hp / stats.MaxHp, dt); _core.Set(1, dt); _will.Set(fight.Will / fight.MaxWill, dt);
         _hpText.Text = $"{Math.Ceiling(life.Hp):0} / {stats.MaxHp:0}";
 
@@ -130,6 +130,9 @@ public partial class Hud : CanvasLayer
 
     public void Titled(string title) => _told.Enqueue((Ui("title.earned"), _content.Name("title", title), Ui("earned", _content.Text("title", title, "earned")), _content.Strings.TryGetValue($"title.{title}.now", out var now) ? now : ""));
 
+    /// <summary>The form just taken, and what its skill does here.</summary>
+    public void Became(string form) => _told.Enqueue((Ui("chronicle"), _content.Name("form", form), Ui("earned", _content.Text("form", form, "condition")), $"{_content.Text("form", form, "gains")}\n{EvolutionScreen.Now(_content, form)}"));
+
     /// <summary>What this life was born holding, said once as it begins.</summary>
     public void BornHolding(string birthright) => _told.Enqueue((Ui("chronicle"), Ui("birth.held", _content.Name("birthright", birthright)), "", BirthrightCards.Effect(_content, birthright)));
 
@@ -140,12 +143,16 @@ public partial class Hud : CanvasLayer
     internal string Way => _wayText.Text;
 
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
+    /// <summary>A reminder that a form can be taken.</summary>
+    public void CanEvolve(bool can) => _readyBox.Visible = can;
     public string Word(string key) => Ui(key);
     /// <summary>What the use key would do here, or nothing.</summary>
     public void Offer(string? key) { _offerBox.Visible = key is not null; if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key)); }
     /// <summary>The name in the corner: a place of its own, or the region.</summary>
     public void Place(string? key) { var name = key is null ? _content.Name("region", "sunfields") : Ui(key); if (_place.Text != name) _place.Text = name; }
     public string PlaceName => _place.Text;
+    /// <summary>The name and level beside the portrait, for the tests.</summary>
+    internal string Named => _name.Text;
     public void Crystals(int count) { _crystals.Visible = count > 0; _crystals.Text = Ui("crystals", count); }
     /// <summary>Darken the screen for a moment without a word.</summary>
     public void Fade(float amount) => _veil.Color = _veil.Color with { A = amount };
@@ -209,6 +216,7 @@ public partial class Hud : CanvasLayer
         Pin(place, 1, 0, new Vector2(-264, 20), new Vector2(240, 28));
         _crystals = Text(Strong, 13, Gold); _crystals.HorizontalAlignment = HorizontalAlignment.Right; _crystals.Visible = false; Pin(_crystals, 1, 0, new Vector2(-264, 170), new Vector2(240, 22));
         _offer = Text(Body, 16, Ink); _offerBox = Card(Gold with { A = 0.5f }, 14); _offerBox.AddChild(_offer); _offerBox.Visible = false; Pin(_offerBox, 0.5f, 0.66f, new Vector2(-60, 0), new Vector2(120, 36));
+        var ready = Text(Strong, 13, Gold); ready.Text = Ui("evolve.offer", Ui("evolve.key")); _readyBox = Card(Gold with { A = 0.6f }, 11); _readyBox.AddChild(ready); _readyBox.Visible = false; Pin(_readyBox, 0, 0, new Vector2(24, 150), new Vector2(90, 30));
     }
 
     private void BuildHint()
@@ -251,7 +259,7 @@ public partial class Hud : CanvasLayer
 
     private void BuildKeys()
     {
-        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -78), new Vector2(400, 60));
+        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -98), new Vector2(400, 80));
     }
 }
 

@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 
 /// <summary>
 /// The vertical slice so far: six races, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--race=ID" starts as a race and "--races" tries every race. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -35,14 +35,18 @@ public partial class Main : Node3D
     private DriftScreen? _drift;
     private FirstBirthScreen? _first;
     private Gifts _gifts = null!;
+    private Places _places = null!;
+    private EvolutionScreen? _tree;
+    private Transformation? _change;
+    private int _toldStage;
     private bool _rescue;
     private string? _deathShots;
     private float _idle;
     private double _botGiftAt = 2;
     private Bot? _bot;
-    private string? _shots, _turntable, _tour, _fightShots, _birthShots, _raceShots;
+    private string? _shots, _turntable, _tour, _fightShots, _birthShots, _raceShots, _evolutionShots;
     private Delve? _delve;
-    private bool _tryControls, _tryGifts, _tryRaces, _held, _inTown;
+    private bool _tryControls, _tryGifts, _tryRaces, _tryEvolutions, _held, _inTown;
     private double _playFor, _played;
     private readonly List<double> _frames = [];
     private int _fights, _won, _falls;
@@ -51,7 +55,7 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--studio=")) is { } studio) { SetProcess(false); SetProcessUnhandledInput(false); Studio.Take(this, studio[9..]); return; }
-        double? hour = null; string? meet = null, gift = null, race = null;
+        double? hour = null; string? meet = null, gift = null, race = null; var ready = false;
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
             if (arg.StartsWith("--play=")) { _playFor = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture); _bot = new Bot(7, OS.GetCmdlineUserArgs().Contains("--careless")); }
@@ -69,6 +73,9 @@ public partial class Main : Node3D
             if (arg == "--gifts") _tryGifts = true;
             if (arg.StartsWith("--race-shots=")) { _raceShots = arg[13..]; _tryGifts = true; }
             if (arg == "--races") _tryGifts = _tryRaces = true;
+            if (arg == "--ready") ready = true;
+            if (arg == "--evolutions") _tryGifts = _tryEvolutions = true;
+            if (arg.StartsWith("--evolution-shots=")) { _evolutionShots = arg[18..]; _tryGifts = true; }
             if (arg.StartsWith("--birth-shots=")) _birthShots = arg[14..];
             if (arg == "--delve") { _delve = new Delve(); _bot = new Bot(7); _playFor = 600; }
             if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
@@ -78,8 +85,8 @@ public partial class Main : Node3D
         AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects, _content.Config.Assumed.LiveCreatures);
         // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
-        if (_birthShots is not null || _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !_tryGifts) EnterFirstBirth();
-        else BeginLife(Holding(gift));
+        if (_birthShots is not null || _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts) EnterFirstBirth();
+        else { BeginLife(Holding(gift)); if (ready) MakeReady(); }
         if (meet is not null) Meet(meet);
         else if (_delve is not null) Stand(_dungeon.Door + new Vector3(0, 0, 4).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw + Mathf.Pi);
         if (_tryControls) { _held = true; TryControls(); }
@@ -89,7 +96,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (_tryRaces) TryRaces(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_tour is not null) Tour.Take(this, _world, _camera, _hud, _dungeon, _tour);
     }
@@ -99,7 +106,7 @@ public partial class Main : Node3D
     {
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
-        _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree();
+        _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
         _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _chance);
         var body = Body.Of(_content, life.Race);
         AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body); _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _inTown = false;
@@ -112,6 +119,7 @@ public partial class Main : Node3D
         _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
+        AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects);
         if (life.Birthright is { } born) _hud.BornHolding(born.Id);
     }
 
@@ -156,6 +164,9 @@ public partial class Main : Node3D
     {
         if (_first is not null) { _first.Step(dt); return; }
         if (_drift is not null) { _drift.Step(dt); if (_drift is not null && _bot is not null && _deathShots is null) DriftForTheBot(dt); return; }
+        if (_tree is not null || _change is not null) { StepEvolution(dt); return; }
+        if (_bot is not null && _fight.CanEvolve) want.Evolve = MayEvolve;
+        if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
         if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
         _player.Step(dt, want);
@@ -167,7 +178,8 @@ public partial class Main : Node3D
         if (_travel >= 0) StepTravel(dt);
         _dungeon.Step(dt, _world.Age, _player.Position); if (_world.Below is not null) _world.Below = _dungeon.Power;
         _hud.Place(Dungeon.Under(_player.Position) ? "place.sunfields_dungeon" : null);   // follows where the player really is, however they got there
-        var offer = _travel >= 0 || _player.Down ? null : _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound);
+        var offer = _travel >= 0 || _player.Down ? null : _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferPlace();
+        _places.Step(dt, _world.Below is not null); TellReady();
         _hud.Offer(offer?.Word); if (want.Use) offer?.Use();
         var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
@@ -231,10 +243,16 @@ public partial class Main : Node3D
     {
         _fights++; if (end.Kills > 0) _won++;
         if (end.Kills > 0 && _fight.Life.Race.Kind == "slime" && !_fight.Fallen) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word("absorbed"), new Color("8ff0c8"), 0.5f);
+        OnGained(end);
+        if (_fight.Fallen) Fall();
+    }
+
+    /// <summary>Say what was gained, in a fight or by finding a place.</summary>
+    private void OnGained(EncounterSummary end)
+    {
         if (end.LevelsGained > 0) { _hud.Notice("level_up", _fight.Life.LifeLevel); _effects.Ring(_player.Position + Vector3.Up, 2.0f, new Color("ffd56b"), 0.8f, 0); }
         foreach (var skill in end.NewSkills) { _hud.Earned(skill); GD.Print($"Earned {skill} after {_fights} fights, {_fight.Life.Counter(Counters.BlocksMade):0} blocks, {_fight.Time:0} seconds."); }
         foreach (var title in end.NewTitles) { _hud.Titled(title); GD.Print($"Earned the title {title}."); }
-        if (_fight.Fallen) Fall();
     }
 
     // ---- death and rebirth ---------------------------------------------------------
@@ -294,7 +312,7 @@ public partial class Main : Node3D
 
     // ---- controls ------------------------------------------------------------------
 
-    private bool _attack, _dodge, _jump, _use, _gift;
+    private bool _attack, _dodge, _jump, _use, _gift, _evolve;
 
     /// <summary>Take the mouse for looking around, or give it back. Taking pictures leaves it alone.</summary>
     private void Hold(bool held) { if (_birthShots is not null) return; _held = held; Input.MouseMode = held ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible; }
@@ -305,10 +323,10 @@ public partial class Main : Node3D
         var look = new Vector2(Stick(JoyAxis.RightX), Stick(JoyAxis.RightY)); if (look != Vector2.Zero) _camera.Turn(look * 0.045f);
         var want = new Intent
         {
-            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
+            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Evolve = _evolve, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
             Guard = _held && Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder),
         };
-        _attack = _dodge = _jump = _use = _gift = false;
+        _attack = _dodge = _jump = _use = _gift = _evolve = false;
         return want;
     }
 
@@ -324,6 +342,7 @@ public partial class Main : Node3D
             if (fallen.Watching && e is InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) fallen.Watch(false);
             return;
         }
+        if (_tree is not null || _change is not null) { EvolutionInput(e); return; }
         switch (e)
         {
             case InputEventMouseMotion m when _held: _camera.Turn(m.Relative * 0.0026f); break;
@@ -339,6 +358,7 @@ public partial class Main : Node3D
                 if (k.PhysicalKeycode == Key.E) _use = true;
                 if (k.PhysicalKeycode == Key.F) _gift = true;
                 if (k.PhysicalKeycode == Key.T) NextTitle();
+                if (k.PhysicalKeycode == Key.R) _evolve = true;
                 if (k.PhysicalKeycode == Key.Escape) Hold(!_held);
                 break;
             case InputEventJoypadButton { Pressed: true } j:
@@ -347,6 +367,7 @@ public partial class Main : Node3D
                 if (j.ButtonIndex == JoyButton.B) _dodge = true;
                 if (j.ButtonIndex == JoyButton.Y) _use = true;
                 if (j.ButtonIndex == JoyButton.DpadUp) NextTitle();
+                if (j.ButtonIndex == JoyButton.DpadDown) _evolve = true;
                 // Both bumpers together: the left one alone guards.
                 if (j.ButtonIndex == JoyButton.RightShoulder && Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder) || j.ButtonIndex == JoyButton.LeftShoulder && Input.IsJoyButtonPressed(0, JoyButton.RightShoulder)) _gift = true;
                 break;
@@ -420,6 +441,15 @@ public partial class Main : Node3D
         foreach (var bumper in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder }) { Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = bumper, Pressed = true }); await Wait(0.05); } foreach (var bumper in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder }) Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = bumper, Pressed = false }); await Wait(0.2);
         GD.Print($"F sets an anchor for {set:0} s; {gone:0.0} m away, both bumpers return to {_player.Position.DistanceTo(spot):0.0} m from it");
         Titles.Earn(_fight.Life, "giant_slayer"); Titles.Earn(_fight.Life, "monster_hunter"); var worn = Titles.Shown(_fight.Life); Press(Key.T, true); Press(Key.T, false); await Wait(0.1); GD.Print($"T changes the title from {worn} to {Titles.Shown(_fight.Life)}");
+
+        // Evolve: the pad opens the page and closes it, R opens it, the mouse chooses twice, and Space skips the rest.
+        MakeReady(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); await Wait(0.3);
+        void Pad(JoyButton button) { foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = down }); }
+        Pad(JoyButton.DpadDown); await Wait(0.3); var opened = _tree is not null; Pad(JoyButton.B); await Wait(0.3); Must(opened && _tree is null && !_fight.Dodging, "D-pad down opens the evolution page, and B closes it without a dodge");
+        Press(Key.R, true); Press(Key.R, false); await Wait(0.3); Must(_tree is not null && !_held, "R opens the page and frees the mouse");
+        if (_tree is null) { GetTree().Quit(1); return; }
+        var pick = _tree.Open.First(); await Hit(pick.Value); Must(_change is null && _tree is not null, "one click only asks"); await Hit(pick.Value); Must(_change is not null && _held, "a second click begins the change");
+        await Wait(1.3); var stood = _player.Position; Press(Key.Space, true); Press(Key.Space, false); await Until(() => _change is null); await Wait(0.2); Must(_fight.Life.FormId == pick.Key && _player.Lift < 0.05f && _player.Position.DistanceTo(stood) < 0.1f, $"Space skips to the end, without a jump: now {Evolution.Name(_fight.Life)}");
 
         // Through the ruin's door and back, and in again.
         async System.Threading.Tasks.Task Use() { Press(Key.E, true); Press(Key.E, false); await Wait(1.2); }

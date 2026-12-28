@@ -82,7 +82,7 @@ public sealed partial class LiveCombat
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe);
         foe.Hp -= damage;
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
-        if (!foe.Alive) _result.Killed.Add(foe);
+        if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); }
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
         GiftAfterHit(foe);
         _lastBlow = Time;

@@ -91,7 +91,10 @@ public sealed class CreatureDef
     /// <summary>It guards a town, so it turns on races that towns are hostile to.</summary>
     public bool GuardsTown { get; set; }
 
-    public bool AttacksFirst(RaceDef race) => !Provoked || Hunts.Contains(race.Category) || GuardsTown && race.HostileInTowns;
+    public bool AttacksFirst(RaceDef race) => AttacksFirst(race, !race.HostileInTowns);
+    /// <summary>Whether it goes for this life unprovoked. A form can win a race's welcome in towns.</summary>
+    public bool AttacksFirst(LifeState life) => AttacksFirst(life.Race, Evolution.WelcomeInTowns(life));
+    private bool AttacksFirst(RaceDef race, bool welcome) => !Provoked || Hunts.Contains(race.Category) || GuardsTown && !welcome;
 }
 
 public sealed class RegionDef

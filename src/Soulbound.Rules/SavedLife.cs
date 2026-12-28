@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    private const byte Format = 2;   // 2 added the birthright and titles
+    private const byte Format = 3;   // 2 added the birthright and titles, 3 the forms taken
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -23,7 +23,7 @@ public static class SavedLife
         foreach (var (_, s) in l.Skills) { w.Write(s.Id); w.Write(s.Points); w.Write(s.Level); w.Write(s.LastUsedMinute); w.Write(s.UsesGroup); w.Write(s.UsesSingle); w.Write(s.UsesFleeing); w.Write(s.Echo); }
         w.Write(l.StageLog.Count); foreach (var s in l.StageLog) { w.Write(s.Stage); w.Write(s.PlayMinutes); w.Write(s.ClockMinutes); w.Write(s.LifeLevel); }
         w.Write(l.Birthright is not null); if (l.Birthright is { } b) { w.Write(b.Id); w.Write(b.Points); w.Write(b.Level); w.Write(b.Echo); w.Write(b.Spent); }
-        Write(w, l.Titles); Write(w, l.TitlesEarned); w.Write(l.ChosenTitle ?? "");
+        Write(w, l.Titles); Write(w, l.TitlesEarned); w.Write(l.ChosenTitle ?? ""); Write(w, l.FormsTaken);
     }
 
     public static LifeState Read(ContentSet c, BinaryReader r)
@@ -44,11 +44,18 @@ public static class SavedLife
             l.Skills[s.Id] = s;
         }
         for (var n = r.ReadInt32(); n > 0; n--) l.StageLog.Add(new StageReach(r.ReadInt32(), r.ReadDouble(), r.ReadDouble(), r.ReadInt32()));
-        if (format < 2) return l;
+        if (format < 2) { FillForms(l); return l; }
         if (r.ReadBoolean()) l.Birthright = new BirthrightState { Id = r.ReadString(), Points = r.ReadDouble(), Level = r.ReadInt32(), Echo = r.ReadBoolean(), Spent = r.ReadBoolean() };
         foreach (var titles in (List<string>[])[l.Titles, l.TitlesEarned]) for (var n = r.ReadInt32(); n > 0; n--) titles.Add(r.ReadString());
         l.ChosenTitle = r.ReadString() is { Length: > 0 } chosen ? chosen : null;
+        if (format < 3) FillForms(l); else for (var n = r.ReadInt32(); n > 0; n--) l.FormsTaken.Add(r.ReadString());
         return l;
+    }
+
+    /// <summary>Older saves name only the last form. The ones before it follow from the tree; where two branches meet, the first is taken.</summary>
+    private static void FillForms(LifeState l)
+    {
+        for (var form = l.Race.Forms.Find(f => f.Id == l.FormId); form is not null; form = l.Race.Forms.Find(f => form.From.Contains(f.Id))) l.FormsTaken.Insert(0, form.Id);
     }
 
     private static void Write(BinaryWriter w, Tally t) { w.Write(t.Count); foreach (var (name, v) in t) { w.Write(name); w.Write(v); } }

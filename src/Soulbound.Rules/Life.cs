@@ -50,6 +50,8 @@ public sealed class LifeState
     public double DepthMultiplier { get; set; } = 1;
     public double DeedBonus { get; set; }
     public int Evolutions { get; set; }
+    /// <summary>Every form this life has evolved into, in order. A form's skill stays when the next one is taken.</summary>
+    public List<string> FormsTaken { get; } = [];
     public int SkillsUnlocked { get; set; }
     public List<string> EarnedThisLife { get; } = [];   // skills earned in this life (never echoes), including ones that later evolved
     public int RaceSkills { get; set; } = 1;   // the locked skill is granted at birth
@@ -230,6 +232,18 @@ public static class LifeEngine
 
     public static string? TopAffinity(LifeState l) => l.Form.Count == 0 ? null : l.Form.MaxBy(kv => kv.Value).Key;
 
+    // ---- discoveries --------------------------------------------------------
+
+    /// <summary>One more site of a region found: what every discovery counts toward, whoever finds it. Each site is found once per life, so revisits never add up.</summary>
+    public static void CountDiscovery(LifeState l, RegionDef region)
+    {
+        var found = l.SitesFound.GetValueOrDefault(region.Id);
+        l.SitesFound[region.Id] = found + 1;
+        l.Bump(Counters.Discoveries);
+        if (found < region.Caves) l.Bump(Counters.CavesExplored);
+        l.DeedBonus += l.Content.Config.Assumed.Essence.DeedBonuses.GetValueOrDefault("discoveryPer10") / 10.0;
+    }
+
     // ---- absorbing plants, ores and objects ----------------------------------
 
     /// <summary>A Slime absorbs what it gathers: each new kind counts once, and every rare piece and every piece of ore or gem counts. Other races gain nothing from this.</summary>
@@ -349,7 +363,7 @@ public static class LifeEngine
         var form = choose is null ? options[0] : choose(options);
         l.Stage = form.Stage; l.FormId = form.Id; l.FormLevel = 1; l.FormXp = 0; l.Form.Clear();
         l.Counters[Counters.FormKills] = 0;
-        l.Evolutions++; l.RaceSkills++;
+        l.Evolutions++; l.RaceSkills++; l.FormsTaken.Add(form.Id);
         l.DeedBonus += l.Content.Config.Assumed.Essence.DeedBonuses.GetValueOrDefault("evolution");
         l.StageLog.Add(new StageReach(form.Stage, l.PlayMinutes, l.ClockMinutes, l.LifeLevel));
         var st = Derive(l); l.Hp = st.MaxHp; l.LingeringDamage = 0; // evolving fully heals

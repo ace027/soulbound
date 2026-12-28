@@ -8,7 +8,7 @@ namespace Soulbound.Game;
 public struct Intent
 {
     public Vector3 Move;
-    public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift;
+    public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift, Evolve;
 }
 
 /// <summary>The character under the player's control, of any race. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
@@ -81,7 +81,7 @@ public partial class Player : Actor
         if (_dodge > 0) speed = _dodgeWay * Mathf.Lerp(3.5f, 12.5f, Mathf.Clamp(_dodge / DodgeSeconds, 0, 1));
         else if (_swing is not null) speed = StepSwing(dt);
         else if (_fight.Guarding) { speed = move * 1.7f; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
-        else if (move.LengthSquared() > 0.01f) { speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : Run); if (want.Sprint) _fight.Sprinted(dt); TurnToward(YawTo(move), 13, dt); }
+        else if (move.LengthSquared() > 0.01f) { speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : Run) * (float)_fight.MoveMultiplier; if (want.Sprint) _fight.Sprinted(dt); TurnToward(YawTo(move), 13, dt); }
 
         var ease = _dodge > 0 || _swing is not null ? 40 : _grounded ? 14 : 3.5f;
         _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
@@ -169,11 +169,11 @@ public partial class Player : Actor
 
     public void Take(Blow blow, Vector3 from)
     {
-        _shoveWay = (Position - from) with { Y = 0 }; _shoveWay = _shoveWay.Normalized();
+        _shoveWay = (Position - from) with { Y = 0 }; _shoveWay = _shoveWay.Normalized(); var stands = Evolution.StandsFast(_fight.Life);
         switch (blow.Outcome)
         {
-            case BlowOutcome.Parried: _shove = 1.5f; Show("parry", 0.02f); _busy = 0.35f; _guardShown = false; break;
-            case BlowOutcome.Blocked: _shove = 4.0f; Show("blocked", 0.03f); _busy = 0.30f; _guardShown = false; break;
+            case BlowOutcome.Parried: _shove = stands ? 0 : 1.5f; Show("parry", 0.02f); _busy = 0.35f; _guardShown = false; break;
+            case BlowOutcome.Blocked: _shove = stands ? 0 : 4.0f; Show("blocked", 0.03f); _busy = 0.30f; _guardShown = false; break;
             case BlowOutcome.Slipped: _shove = 5.0f; _swing = null; _swingDone = true; Show("dodge", 0.03f, 1.2f); _busy = 0.35f; _guardShown = false; break;
             case BlowOutcome.Hit:
                 _shove = 6.0f; Flash(new Color("ff5a4a"), 0.6f);
@@ -211,6 +211,15 @@ public partial class Player : Actor
 
     /// <summary>One step on foot from a place, for the tests.</summary>
     internal Vector3 WalkTest(Vector3 from, Vector3 by) { var at = _feet.Walk(from, by, true); return at with { Y = _feet.Floor }; }
+
+    // ---- evolving ------------------------------------------------------------------
+
+    /// <summary>Hold the body in the air while it changes. Only the model rises; the player stands where they stood.</summary>
+    public void Float(float up, Color light, float amount) { Model.Position = Vector3.Up * up; Shine(light, amount); if (_sword is not null) _sword.Visible = false; }
+    public void FloatPose() => Show("fall", 0.5f, 0.45f);
+    public void Touch() { Show("land", 0.10f); _busy = 0.3f; }
+    /// <summary>Back on the ground in its own colors, whatever the change was doing.</summary>
+    public void Ground() { Model.Position = Vector3.Zero; Shine(Colors.White, 0); _velocity = Vector3.Zero; _drawn = 0; _shove = 0; }
 
     public void Rise() { Down = false; Show("rise", 0); _busy = 1.6f; _drawn = 0; }
 

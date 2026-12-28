@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are eight kinds of creatures to fight, a small dungeon under the old ruin, Parry to earn by blocking 50 melee hits, a birthright for every life, titles, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are eight kinds of creatures to fight, a small dungeon under the old ruin, Parry to earn by blocking 50 melee hits, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 ## Play it
 
@@ -24,6 +24,7 @@ The first time, run `godot --headless --path client/game --import` before playin
 | Use (doors, chests, the core) | E | Y |
 | Use an active birthright | F | LB and RB together |
 | Show the next title | T | D-pad up |
+| Evolution page (skip the sequence) | R (Space) | D-pad down (A) |
 | Zoom, free the mouse | Wheel, Esc | |
 
 ## Creatures and the dungeon
@@ -49,6 +50,16 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 - Moving ones never pass a wall or a sealed door. Swap won't bring a creature onto safe ground. Anchor Point and Rewind go back the way the player came, so never through the dungeon's door.
 - **Titles** are earned by deeds and shown after the name; only the one on show gives its bonus. Of the 23, Monster Hunter and Giant Slayer have rules. Neither can be earned here yet: there are fewer than 30 kinds of beasts, and every creature is level 1.
 
+## Evolution and places to find
+
+- **The gate.** At form level 10 (6,686 XP) a life can take a Stage 2 form if it has done what the form asks. The game says so once, and a small "R Evolve" stays up. Nobody evolves by itself, in a fight, or with a creature after them.
+- **The page** shows the whole tree, the strongest affinities, and what each next form asks for and gives. The last form of a tree stays a "?" until reached. Branches nothing in the game can open yet are marked, from the list in `assumed.slice.deeds`.
+- **The sequence** takes 6.8 seconds and can be skipped after one. The world, its creatures and its clock stand still from opening the page until the sequence ends.
+- **What works here:** a Hobgoblin is let into Dawnwick, a Shieldbearer isn't pushed when it blocks, and a Wildblood moves 25% faster for 5 seconds after a kill (test values). Every form gets the 5% higher stats and the full heal. The other skills do nothing yet, and the page says so (`form.*.now` in the strings).
+- **Looks.** An evolved form keeps the body it had. New looks need the project owner's yes first.
+- **Six places** can each be found once per life by pressing Use beside a small gold light: the old ruin, the mill hill, the Temple of the Dawn, the stone bridge, the west farm and the eastern mill. Each is one discovery of exploration and scholarship, as in the simulator. They are what lets a Human or an Elf evolve: about four are enough.
+- **A Dwarf** becomes a Shieldbearer by blocking everyone and killing mostly boars and wisps. One who kills everything doesn't, because a kill is worth five times a block.
+
 ## Falling and being reborn
 
 1. **Fallen.** At 0 HP the body stays and the soul rises beside it for one real hour. Call for help, hold on and watch, or let go. Letting go asks twice, because it ends the life.
@@ -60,6 +71,7 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 - `src/Soulbound.Rules/LiveCombat.cs` decides every number: damage, Will, blocks, unlocks. The client only says what touched what.
 - `src/Soulbound.Rules/Drift.cs` decides everything between two lives: Essence, imprints, odds and the eulogy's facts. `FallenScreen` and `DriftScreen` show it, built from the pieces in `Ui`.
 - `src/Soulbound.Rules/Birthrights.cs` deals birthrights, `LiveBirthright.cs` is what they do in a fight, and `Titles.cs` is titles. `FirstBirthScreen` and `BirthrightCards` show the choice. `Gifts` is the birthright out in the world: the button, the moves, and what the player sees.
+- `src/Soulbound.Rules/Evolution.cs` reads the tree for a life being played and holds what the new forms do; `LifeEngine` decides whether a form can be taken. In the client, `Evolving` runs it, `EvolutionScreen` is the page, `Transformation` the sequence and `Places` the six places.
 - `src/Soulbound.Rules/WorldClock.cs` says what time it is and what the weather does. Both follow from the world's age and a seed alone. Its numbers are in `data/config.json` under `assumed.liveWorld`.
 - `scripts/` is the client: `Main` ties it together, `Player`, `Creature`, `Dungeon`, `CameraRig`, `Effects`, `Hud`. `Look` decides what each named material looks like.
 - The region: `Land` holds only numbers (heights, river, roads, fields, where the town is), and `World` builds from it. `Town` puts up the buildings, `Flora` moves the grass and wheat along with the player, `Heavens` draws the sky, light and weather, `Scenery` names the building materials.
@@ -77,7 +89,7 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 Put these after `--` on the Godot command line. The ones that take pictures need a window; the others also run with `--headless --fixed-fps 60`.
 
 - `--play=100`: a bot plays for 100 seconds, then prints fights, blocks and frame times. Add `--careless` for a bot that never guards: it falls, lets go and is reborn, over and over. Add `--rescue` as well and its calls for help are answered, to test being revived.
-- `--controls`: presses every key and button and prints what each did, including the first birth, one fall, the Drift and the next life. It works with `--headless` or in a window, and ends with an error code if a click in the Drift misses.
+- `--controls`: presses every key and button and prints what each did, including the first birth, an evolution, one fall, the Drift and the next life. It works with `--headless` or in a window, and ends with an error code if a click in the Drift misses.
 - `--meet=knight` (or another creature's id) with `--play`: starts beside that creature, already angry.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
@@ -85,6 +97,9 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
+- `--ready`: skips the first birth and starts at the gate, with what the branches within reach ask for. Works with `--race=dwarf`.
+- `--evolutions`: every race evolves into every form it can reach, finds the places, tries the new skills, and charges at walls as fast as anyone can move. `--only=goblin`, or `places`, `tongue`, `stand`, `frenzy`.
+- `--evolution-shots=FOLDER`: pictures of the page, the sequence and a place. Add `--fixed-fps 30` before the `--`, and `--only=human,moments,place` for some of them.
 - `--race-shots=FOLDER`: pictures of the race cards and of each race born, guarding, fighting, fallen and reborn. Add `--fixed-fps 30` before the `--`, and `--only=cards,goblin-born` for some of them.
 - `--birth-shots=FOLDER`: pictures of the first birth and of birthrights in play. Add `--fixed-fps 30` before the `--`, and `--only=keen_nose` for one of the later ones.
 - `--studio=FOLDER`: pictures of the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.

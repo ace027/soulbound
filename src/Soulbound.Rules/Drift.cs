@@ -133,7 +133,7 @@ public static class Eulogy
         string Say(string key, params object[] with) => string.Format(c.Strings[$"eulogy.{key}"], with);
         var lines = new List<string> { Say("born", c.Name("race", life.Race.Id), c.Name("region", life.CurrentRegion)), Say(life.LifeLevel > 1 ? "lived" : "lived_level_one", TimeLived(c, life.PlayMinutes), life.LifeLevel) };
         if (life.Birthright is { } born) lines.Insert(1, Say("birthright", c.Name("birthright", born.Id)));
-        if (life.FormId != life.Race.Id) lines.Add(Say("evolved", c.Name("form", life.FormId)));
+        if (life.FormId != life.Race.Id) lines.Add(Say("evolved", Evolution.Name(life)));
 
         var kills = (int)life.Counter(Counters.Kills); var species = life.DistinctItems("species");
         if (kills == 0) lines.Add(Say("no_kills"));

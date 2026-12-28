@@ -1,0 +1,100 @@
+namespace Soulbound.Rules;
+
+/// <summary>One thing a form asks for. Either a count, or an affinity among the strongest.</summary>
+/// <param name="AnyOf">The affinities of which one must be among the strongest; empty for a count.</param>
+/// <param name="What">The counter or the set of different things that is counted.</param>
+public sealed record FormNeed(string[] AnyOf, string What, double Have, double Need, bool Met);
+
+/// <summary>A form a life could take next.</summary>
+/// <param name="Needs">Groups that must all be met; one need of a group is enough.</param>
+/// <param name="Here">Whether anything in the played game can meet its condition so far.</param>
+public sealed record FormChoice(FormDef Form, IReadOnlyList<IReadOnlyList<FormNeed>> Needs, bool Met, bool Here);
+
+/// <summary>Reads a race's tree for a life being played. <see cref="LifeEngine"/> decides whether a form can be taken; this says why, and what a form's skill changes.</summary>
+public static class Evolution
+{
+    /// <summary>What this life is called: its form once it has evolved, its race before.</summary>
+    public static string Name(LifeState l) => l.FormId == l.Race.Id ? l.Content.Name("race", l.Race.Id) : l.Content.Name("form", l.FormId);
+
+    /// <summary>Common Tongue belongs to the Hobgoblin and what grows from it. Other Goblins stay unwelcome.</summary>
+    public static bool WelcomeInTowns(LifeState l) => !l.Race.HostileInTowns || l.FormsTaken.Contains("hobgoblin");
+
+    /// <summary>Stand Fast: a guarding Shieldbearer isn't pushed. The damage is the same.</summary>
+    public static bool StandsFast(LifeState l) => l.FormsTaken.Contains("shieldbearer");
+
+    /// <summary>Form levels the current form needs before it can evolve, or null at the apex.</summary>
+    public static int? Gate(LifeState l) => Formulas.GateToLeaveStage(l.Content.Config.Spec.Levels, l.Stage);
+
+    public static List<FormChoice> Next(LifeState l) =>
+        l.Race.Forms.Where(f => f.Stage == l.Stage + 1 && f.From.Contains(l.FormId)).Select(f => new FormChoice(f, Needs(l, f), LifeEngine.RuleHolds(l, f.Rule), CanBeReached(l.Content, l.Race, f))).ToList();
+
+    /// <summary>The strongest affinities of the current form, as the branch rule counts them.</summary>
+    public static List<string> Strongest(LifeState l) { var top = LifeEngine.TopAffinities(l); return l.Form.Where(kv => top.Contains(kv.Key)).OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key).ToList(); }
+
+    /// <summary>Whether a life in the played game can get to a form: its own condition and that of a form before it.</summary>
+    public static bool CanBeReached(ContentSet c, RaceDef race, FormDef form) =>
+        form.Rule is { } rule && rule.All(cl => Possible(c, race, cl)) && (form.Stage == 2 || race.Forms.Any(f => form.From.Contains(f.Id) && CanBeReached(c, race, f)));
+
+    private static bool Possible(ContentSet c, RaceDef race, Clause cl)
+    {
+        var here = c.Config.Assumed.Slice.Deeds;
+        if (cl.PacifismGte is not null || cl.Owns is not null) return false;   // nothing can be spared here, and no form asks for a skill yet
+        if (cl.TopAffinityAny is { } tags && !tags.Any(t => here.Affinities.Contains(t) || t == "absorb" && race.Kind == "slime")) return false;
+        if (cl.Counter is { } counter && !(here.Counters.Contains(counter) || counter == Counters.Absorbs && race.Kind == "slime")) return false;
+        if (cl.Distinct is { } set && here.Distinct.GetValueOrDefault(set) < cl.DistinctGte) return false;
+        return cl.AnyOf is not { } any || any.Any(a => Possible(c, race, a));
+    }
+
+    private static List<IReadOnlyList<FormNeed>> Needs(LifeState l, FormDef f) => (f.Rule ?? []).Select(cl => (IReadOnlyList<FormNeed>)(cl.AnyOf ?? [cl]).Select(a => NeedOf(l, a)).ToList()).ToList();
+
+    private static FormNeed NeedOf(LifeState l, Clause c)
+    {
+        var met = LifeEngine.Holds(l, c);
+        if (c.TopAffinityAny is { } tags) return new FormNeed(tags, "", 0, 0, met);
+        if (c.Counter is { } counter) return new FormNeed([], counter, Math.Min(l.Counter(counter), c.Gte ?? 0), c.Gte ?? 0, met);
+        if (c.Distinct is { } set) return new FormNeed([], set, Math.Min(l.DistinctCount(set), c.DistinctGte ?? 0), c.DistinctGte ?? 0, met);
+        return new FormNeed([], "pacifism", 0, c.PacifismGte ?? 0, met);
+    }
+
+    /// <summary>Which deed opened a form: the strongest affinity it asks for, or the count that was reached. Asked just before evolving, because evolving clears the form's affinities.</summary>
+    public static FormNeed Reason(LifeState l, FormDef form)
+    {
+        var need = Needs(l, form).SelectMany(g => g).First(n => n.Met);
+        return need.AnyOf.Length == 0 ? need with { Have = need.What is "species" or "materials" ? l.DistinctCount(need.What) : l.Counter(need.What) } : need with { AnyOf = [Strongest(l).First(need.AnyOf.Contains)] };
+    }
+}
+
+public sealed partial class LiveCombat
+{
+    private double _frenzyUntil;
+
+    /// <summary>A body can only change in peace: standing, with no one fighting it and its time not already up.</summary>
+    public bool AtPeace => !InFight && !Fallen && !Borrowing;
+    public bool CanEvolve => AtPeace && LifeEngine.EvolutionCandidates(Life).Count > 0;
+
+    /// <summary>Become the chosen form. Null if it can't be taken now.</summary>
+    public FormDef? Evolve(string form)
+    {
+        if (!AtPeace || LifeEngine.EvolutionCandidates(Life).Find(f => f.Id == form) is not { } chosen) return null;
+        return LifeEngine.Evolve(Life, _ => chosen);
+    }
+
+    /// <summary>Hunt Frenzy: how much faster than usual the player moves right now.</summary>
+    public double MoveMultiplier => Time < _frenzyUntil ? _c.Config.Assumed.Slice.HuntFrenzySpeed : 1;
+    private void FrenzyAfterKill() { if (Life.FormsTaken.Contains("wildblood")) _frenzyUntil = Time + _c.Config.Assumed.Slice.HuntFrenzySeconds; }
+
+    /// <summary>Whether this life has found a place already.</summary>
+    public bool Found(string place) => Life.ContextsSeen.ContainsKey(Formulas.Context("discover", place, Region.Id));
+
+    /// <summary>Find a place, once per life. The same event as a discovery in the simulator: what it feeds, how much it weighs and what it counts toward.</summary>
+    public EncounterSummary? Discover(string place)
+    {
+        if (!AtPeace || Found(place) || Life.SitesFound.GetValueOrDefault(Region.Id) >= All.World.DiscoverySitesPerRegion) return null;
+        LifeEngine.CountDiscovery(Life, Region);
+        var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["explore"], Spec.Affinity.Base["discovery"], 1, Formulas.Context("discover", place, Region.Id), Spec.Affinity.Outcome.Success, Region.DangerTier);
+        var sum = new EncounterSummary { Xp = ev.Xp, LevelsGained = LifeEngine.GainXp(Life, ev.Xp) };
+        sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
+        return sum;
+    }
+    private AssumedConfig All => _c.Config.Assumed;
+}

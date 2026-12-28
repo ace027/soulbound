@@ -275,7 +275,20 @@ public sealed class SliceAssumed
     public int AffinityMemoryChoices { get; set; }
     /// <summary>How big each race's body is. A race that isn't listed is as big as the Human.</summary>
     public Dictionary<string, BodySize> Bodies { get; set; } = new();
+    /// <summary>Hunt Frenzy: how much faster a Wildblood moves after a kill, and for how long.</summary>
+    public double HuntFrenzySpeed { get; set; } = 1;
+    public double HuntFrenzySeconds { get; set; }
+    /// <summary>What a life can do here, so the evolution page can say which branches are out of reach.</summary>
+    public SliceDeeds Deeds { get; set; } = new();
     public BodySize BodyOf(RaceDef race) => Bodies.GetValueOrDefault(race.Id) ?? new BodySize();
+}
+
+/// <summary>The affinities a deed here can feed, the counters something here raises, and how many different things of a set there are to meet.</summary>
+public sealed class SliceDeeds
+{
+    public string[] Affinities { get; set; } = [];
+    public string[] Counters { get; set; } = [];
+    public Dictionary<string, int> Distinct { get; set; } = new();
 }
 
 /// <summary>Height and breadth against the Human. Looks only: every race moves as fast and reaches as far.</summary>
