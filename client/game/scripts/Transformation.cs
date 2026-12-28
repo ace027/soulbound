@@ -63,8 +63,8 @@ public partial class Transformation : Node3D
         var layer = new CanvasLayer { Layer = 3 }; AddChild(layer); Ui.Fill(layer, new ColorRect { Material = _rush = Look.Of("speed", ("tint", tint)), MouseFilter = Control.MouseFilterEnum.Ignore });
         var room = Ui.Fill(layer, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var name = Ui.Centered(Hud.Title, 58, Colors.White); name.Text = content.Name("form", form.Id); name.AddThemeColorOverride("font_shadow_color", tint.Darkened(0.55f) with { A = 0.85f }); name.AddThemeConstantOverride("shadow_outline_size", 14);
-        var line = Ui.Centered(Hud.Body, 17, new Color("eef1fa")); line.Text = why;
-        _words = Hud.Stack<VBoxContainer>(6, Ui.Header(Ui.Word(content, "chronicle"), tint.Lightened(0.3f), 6), name, line); Ui.Pin(room, _words, 0.5f, 1, new Vector2(-420, -236), new Vector2(840, 140));
+        var tall = room.GetViewportRect().Size.Aspect() < 1; var line = Ui.Centered(Hud.Body, tall ? 21 : 17, new Color("eef1fa")); line.Text = why;
+        _words = Hud.Stack<VBoxContainer>(6, Ui.Header(Ui.Word(content, "chronicle"), tint.Lightened(0.3f), 6), name, line); Ui.Pin(room, _words, 0.5f, 1, new Vector2(-420, tall ? -330 : -236), new Vector2(840, 140));   // the bars are taller in an upright picture
         _skip = Hud.Text(Hud.Body, 13, Hud.Dim); _skip.Text = Ui.Word(content, "evolve.skip"); _skip.HorizontalAlignment = HorizontalAlignment.Right; Ui.Pin(room, _skip, 1, 1, new Vector2(-224, -42), new Vector2(200, 22));
         _player.FloatPose(); Step(0);
     }

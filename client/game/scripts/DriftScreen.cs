@@ -143,6 +143,13 @@ public partial class DriftScreen : CanvasLayer
 
     // ---- building --------------------------------------------------------------------
 
+    /// <summary>For filming an upright video, which has no room for three columns: the story on top, the choices and the odds below it, and nothing at the left.</summary>
+    internal void MakeUpright()
+    {
+        _sides.GetParent().RemoveChild(_sides); TreeExiting += _sides.QueueFree;
+        _right.GetParent().RemoveChild(_right); _right.SizeFlagsVertical = Control.SizeFlags.ExpandFill; _board.AddChild(_right); _board.MoveChild(_right, 2);
+    }
+
     private void BuildBoard()
     {
         var life = _soul.Life; var record = _soul.Soul; var race = Evolution.Name(life); var region = _content.Name("region", life.CurrentRegion);

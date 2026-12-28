@@ -197,6 +197,8 @@ public sealed partial class Creature : Actor
 
     private void GoHome() { _mood = Mood.Home; _timer = 20; _mark.Visible = false; }
     private void Hunt() { _mood = Mood.Chase; _timer = 6; _mark.Visible = false; }
+    /// <summary>For filming: the same creature with more health. Call it before the fight starts.</summary>
+    public void Toughen(double times) => Foe = new Foe { Def = Foe.Def, Level = Foe.Level, Lf = Foe.Lf, Armor = Foe.Armor, Hp = Foe.MaxHp * times, MaxHp = Foe.MaxHp * times };
     public void Forget() { if (Solid) { Foe.Hp = Foe.MaxHp; Position = _feet is null ? Position : _home; Calm(); } }
 
     /// <summary>Someone reached for the chest.</summary>

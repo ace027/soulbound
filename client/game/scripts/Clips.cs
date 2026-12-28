@@ -54,12 +54,12 @@ public partial class Main
     private async Task Film(float seconds, Action<float> each, Func<Intent>? want = null, Func<bool>? until = null, bool show = false, bool heal = true)
     {
         var hud = show || _clipHud || OS.GetCmdlineUserArgs().Contains("--hud"); var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); ulong first = 0;
-        if (hud) Enlarge(1060);
+        if (hud) { Enlarge(1060); if (GetWindow().Size.X < GetWindow().Size.Y) _hud.MakeUpright(); }
         const int settle = 4;   // the first pictures after a cut still show the old place
         for (var i = -settle; i < frames && until?.Invoke() != true; i++)
         {
             if (i == 0) first = Engine.GetProcessFrames();
-            if (heal) Heal();
+            if (heal) { Heal(); if ((frames - i) * dt > 1.5f) foreach (var c in _creatures) if (c.Angry && c.Foe.Alive) c.Foe.Hp = Math.Max(c.Foe.Hp, c.Foe.MaxHp * 0.7); }   // a staged fight lasts until just before the cut
             if (i >= 0) Tick(dt, want?.Invoke() ?? new Intent());
             _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); await Frame();
         }
@@ -78,6 +78,8 @@ public partial class Main
 
     private Vector3 Over(float x, float height, float z) => new(x, _world.Height(x, z) + height, z);
     private void Light(double hour, Weather sky = Weather.Clear) => _world.Hold = new SkyNow(hour, sky, sky, 1);
+    /// <summary>Foes who can take several blows, so a staged fight doesn't end after two.</summary>
+    private static void Toughen(IEnumerable<Creature> foes) { foreach (var c in foes) c.Toughen(3); }
     private void Heal() => _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp;
 
     private async Task Valley(float seconds)
@@ -120,7 +122,7 @@ public partial class Main
     /// <summary>A fight the test bot plays. The camera swings slowly around whoever it faces.</summary>
     private async Task Fight(float seconds, IReadOnlyList<Creature> foes, float side)
     {
-        _clipBot = new Bot(7) { Den = Dungeon.Under(_player.Position) ? _dungeon : null }; foreach (var c in foes) if (c.Hidden) c.Wake(); else c.Provoke();
+        _clipBot = new Bot(7) { Den = Dungeon.Under(_player.Position) ? _dungeon : null }; Toughen(foes); foreach (var c in foes) if (c.Hidden) c.Wake(); else c.Provoke();
         Intent Play() => _clipBot.Think(_player, _creatures, _fight);
         float Toward() { var foe = Focus(); return foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z); }
         _camera.Pitch = -0.2f; _camera.Distance = GetViewport().GetVisibleRect().Size.Aspect() < 1 ? 2.3f : 2.9f; _camera.Yaw = Toward() + side; await Prepare(0.6f, Play); _fight.FillWill();
@@ -142,7 +144,7 @@ public partial class Main
     private async Task BecomeMore(string race)
     {
         if (race != "human") { _race = race; BeginLife(Holding(null)); }
-        Light(18.1); MakeReady(); await Prepare(0.4f); _camera.Yaw = 2.6f; _camera.Snap(_player.Position); await Prepare(0.4f); OpenTree();
+        Light(18.1); MakeReady(); await Prepare(0.4f); _camera.Yaw = 2.6f; _camera.Snap(_player.Position); await Prepare(0.4f); Enlarge(); OpenTree();
         if (_tree?.Open.FirstOrDefault() is not { Value: { } card }) throw new InvalidOperationException("No form can be taken here.");
         card.EmitSignal(BaseButton.SignalName.Pressed); card.EmitSignal(BaseButton.SignalName.Pressed); _change!.ShowsSkip = false;   // the first press only asks
         await Film(Transformation.Seconds + 1, _ => { }, until: () => _change is null);
@@ -168,7 +170,7 @@ public partial class Main
         {
             var here = new Vector2(_player.Position.X, _player.Position.Z); while (step < way.Length && here.DistanceTo(way[step]) < 1) step++;
             if (step == way.Length) return new Intent();
-            var go = (way[step] - here).Normalized(); ahead = Mathf.Atan2(go.X, go.Y); return new Intent { Move = new Vector3(go.X, 0, go.Y) };
+            var go = (way[step] - here).Normalized(); ahead = Mathf.Atan2(go.X, go.Y); return new Intent { Move = new Vector3(go.X, 0, go.Y) * (name == "bridge" ? 1 : 0.55f) };   // a walk, so there is time to look around
         }
         _camera.Distance = 4; _camera.Pitch = name == "temple" ? 0.04f : -0.1f; _camera.Yaw = side; await Prepare(0.8f, Along);
         await Film(seconds, t => { _camera.Yaw = ahead + Mathf.Lerp(side, 0.05f, Mathf.SmoothStep(0, 1, t)); _camera.Fov = Lens(WideFov); }, Along);
@@ -177,7 +179,7 @@ public partial class Main
     /// <summary>One foe in front of the player, and a camera that sees both from the side.</summary>
     private async Task Duel(float seconds, IReadOnlyList<Creature> foes, Func<Creature, Intent> play, bool show = false, float warm = 0.4f, bool heal = true, float pitch = -0.15f)
     {
-        var foe = foes[0]; Stand(foe.Position + new Vector3(0, 0, -3.4f), 0); foreach (var c in foes) c.Provoke();
+        var foe = foes[0]; Stand(foe.Position + new Vector3(0, 0, -3.4f), 0); if (heal) Toughen(foes); foreach (var c in foes) c.Provoke();
         float Toward() => Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z);
         Intent Play() => play(foe);
         _camera.Pitch = pitch; _camera.Distance = 2.8f; _camera.Yaw = Toward() + 0.9f; await Prepare(warm, Play);
@@ -218,7 +220,7 @@ public partial class Main
 
     private async Task FindPlace(float seconds)
     {
-        Light(17.6); var place = Places.All.First(p => p.Id == "mill_hill"); var at = _places.At(place); var used = false; Stand(_world.On(at.X + 9, at.Z - 9), 0);
+        Light(17.6); var place = Places.All.First(p => p.Id == "mill_hill"); var at = _places.At(place); var used = false; Stand(_world.On(at.X + 19, at.Z - 19), 0);
         Intent Go()
         {
             var way = (at - _player.Position) with { Y = 0 }; if (way.Length() > 1) return new Intent { Move = way.Normalized() };
@@ -237,7 +239,9 @@ public partial class Main
 
     private async Task LastBlow(float seconds)
     {
-        Light(18); Weaken(); await Duel(seconds, Boars().Take(1).ToList(), _ => new Intent(), warm: 0, heal: false);
+        Light(18); Weaken(); var from = _fight.Time; var life = _fight.Life; life.Hp = 24;
+        // The first blows are blocked, so there is a fight to see before the one that ends it.
+        await Duel(seconds, Boars().Take(1).ToList(), _ => { var over = _fight.Time - from > 3; if (over) life.Hp = Math.Min(life.Hp, 4); return new Intent { Guard = !over }; }, warm: 0, heal: false);
     }
 
     private async Task UntilFallen()
@@ -250,7 +254,8 @@ public partial class Main
     /// <summary>The screens are laid out for a wide window. In an upright one they are drawn larger, so they can be read on a phone.</summary>
     private void Enlarge(int across = 860) { var window = GetWindow(); if (window.Size.X < window.Size.Y && window.ContentScaleSize.X != 860) window.ContentScaleSize = new Vector2I(across, across * 9 / 16); }
 
-    private async Task HourOfTheSoul(float seconds) { Enlarge(); await UntilFallen(); await Prepare(0.8f); await Film(seconds, _ => { }, heal: false); }
+    private async Task HourOfTheSoul(float seconds) { Enlarge(); await UntilFallen(); foreach (var c in _creatures.ToList()) if (c.Position.DistanceTo(_player.Position) < 30) { _creatures.Remove(c); c.QueueFree(); }   // or the winner strolls through the body
+        await Prepare(0.8f); await Film(seconds, _ => { }, heal: false); }
 
     private async Task UntilDrift()
     {
@@ -258,7 +263,7 @@ public partial class Main
         if (_drift is null) throw new InvalidOperationException("The soul never reached the Drift.");
     }
 
-    private async Task InTheDrift(float seconds) { Enlarge(); await UntilDrift(); await Prepare(0.3f); await Film(seconds, _ => { }, heal: false); }
+    private async Task InTheDrift(float seconds) { Enlarge(); await UntilDrift(); if (GetWindow().Size.X < GetWindow().Size.Y) _drift!.MakeUpright(); await Prepare(0.3f); await Film(seconds, _ => { }, heal: false); }
 
     /// <summary>The draw, landing on the race the video needs. In the game the odds decide.</summary>
     private async Task RebornAs(string race, float seconds)
@@ -284,7 +289,9 @@ public partial class Main
 
     private async Task PlayWalk(float seconds)
     {
-        Live("human", false); Light(9.5); var road = Land.Roads[0]; Stand(_world.On(road[3].X, road[3].Y), 0); var step = 4;
+        Live("human", false); Light(9.5); var road = Land.Roads[0];
+        foreach (var c in Boars().Where(b => road.Any(p => p.DistanceTo(new Vector2(b.Position.X, b.Position.Z)) < 22))) { _creatures.Remove(c); c.QueueFree(); }   // a quiet walk: a boar would turn the camera around
+        Stand(_world.On(road[3].X, road[3].Y), 0); var step = 4;
         await Play(seconds, () =>
         {
             var here = new Vector2(_player.Position.X, _player.Position.Z); while (step < road.Length - 1 && here.DistanceTo(road[step]) < 2) step++;
