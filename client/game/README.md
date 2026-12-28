@@ -141,7 +141,9 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
   - Fights: `fight` (three raiders), `dungeon`, `block` (the Nearly yours count rising, with the display on), `guard` (a timed guard), `strike` (Power Strike), `cry` (Battle Cry), `slime-fight`.
   - Evolution: `place` (finding one), `tree` (the page), `evolve`, and `evolve-slime` or another race. The sequence has its own length.
   - Death: `fall`, `fallen` (the hour of the soul), `drift` (the story of the life), `reborn` (the draw, made to land on Slime).
-- **Staged, not played:** a filmed fighter never runs out of health, and counts and draws are set up beforehand.
+  - Gameplay, with the game's own camera and the display on: `play-walk`, `play-boar`, `play-raiders`, `play-slime`, `play-door` (the ruin's door and its level warning), `play-dungeon` (the first room), `play-boars` (the boar den), `play-guardian` (the core room). The test bot plays, and nobody heals it.
+  - `+hud` after any other name keeps the display on for that shot, such as `fight+hud:8`.
+- **Staged, not played:** in every shot but the `play-` ones, a filmed fighter never runs out of health, and counts and draws are set up beforehand.
 - **What comes out:** 1080p at 60 frames a second, or upright for Shorts. `--size`, `--fps` and `--hud` change that. Each shot is also kept on its own in a folder beside the video. There is no sound yet.
 - **The first playable version** (PR 48) can be filmed too, in a second copy of the repository. Build and import that copy as above, then add `--game ../soulbound-first/client/game` and use the shots `first-shrine`, `first-fight`, `first-parry`, `first-edge` and `first-human`:
   ```

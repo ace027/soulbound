@@ -51,7 +51,7 @@ public partial class Main : Node3D
     private int _seed = 7;
     private readonly List<double> _frames = [];
     private int _fights, _won, _falls, _skillsUsed;
-    private bool _trained;
+    private bool _trained, _filming;
     private readonly Dictionary<BlowOutcome, int> _blows = new();
 
     public override void _Ready()
@@ -81,7 +81,7 @@ public partial class Main : Node3D
             if (arg == "--evolutions") _tryGifts = _tryEvolutions = true;
             if (arg.StartsWith("--evolution-shots=")) { _evolutionShots = arg[18..]; _tryGifts = true; }
             if (arg.StartsWith("--birth-shots=")) _birthShots = arg[14..];
-            if (arg.StartsWith("--clip=")) { clip = arg[7..]; _tryGifts = _trained = true; }
+            if (arg.StartsWith("--clip=")) { clip = arg[7..]; _filming = _tryGifts = _trained = true; }
             if (arg == "--delve") { var said = OS.GetCmdlineUserArgs(); _seed = int.Parse(said.FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"); _delve = new Delve(said.Contains("--unaided")); _bot = new Bot((ulong)_seed, said.Contains("--careless"), said.Contains("--good")); _playFor = 1500; }
             if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
         }
@@ -127,7 +127,7 @@ public partial class Main : Node3D
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
         AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects);
         if (life.Birthright is { } born) _hud.BornHolding(born.Id);
-        if (_trained) _hud.TestStart();
+        if (_trained && !_filming) _hud.TestStart();
     }
 
     /// <summary>"--trained": a test start, not part of the game. The first life already knows what fighting in the Sunfields teaches, at about the level that takes. Nothing is saved, so it ends with the program.</summary>
