@@ -77,16 +77,23 @@ With the smaller memory setting, one seed for each crowd ([full report](../repor
 
 ### Memory over two hours, and over five
 
-**The two-hour test stays a miss: 6.5%, limit 5%.** Its low points rose from about 103 to 110 MB, mostly in one step after about 80 minutes. A second battle of five hours, same seed and settings, was played to find out why ([report](../reports/server-score-memory.md)). It explains the miss and doesn't turn it into a pass.
+**The two-hour test stays a miss (6.5%, limit 5%), but memory levels off.** Two battles of five hours, same seed and settings, were played to find out why it grew. They explain the miss and don't turn it into a pass.
 
-- **The step came again, at 83 minutes, and it is .NET compiling the program.** .NET first compiles every method quickly, and again for speed once it has been used often. The compiler needs memory of its own for that and keeps it. All three large steps (at 11, 25 and 83 minutes: 2.8, 2.4 and 7.2 MB) came in the same ten seconds as newly compiled code, and the memory still holds the name of the compiler's thread. After 83 minutes there was only one more, of 0.9 MB. That is strong evidence, not proof: no run was made with this turned off.
-- **The game's own data hardly grew:** 15.5 to 15.8 MB still in use after a full clean-up.
-- **Whether memory levels off isn't settled.** The rule, fixed before the run, compares minutes 121 to 180 with 241 to 300: under 2% means that it levels off. The run gave **+1.0%** (122.3 to 123.5 MB). But the test's own notes about saving doubled their room between the two hours, and room that isn't used yet was subtracted although it takes no memory. Corrected for that, it is **+2.5%**. The old, smaller lists also left gaps behind that the game's server would not have, and that pulls the other way by an unknown amount. So the true number is near the 2% limit.
-- **The notes are fixed:** they now have all their room from the start. It takes another run to settle the question.
+The rule, fixed before both runs, compares all memory in minutes 121 to 180 with minutes 241 to 300. Under 2% means that it levels off.
+
+| Five-hour battle | Minutes 121 to 180 | Minutes 241 to 300 | Change | Counts |
+|---|---|---|---|---|
+| [First](../reports/server-score-memory.md) | 122.3 MB | 123.5 MB | +1.0%, or about +2.5% corrected | No: the test's own notes grew during the run |
+| [Second](../reports/server-score-memory-2.md) | 124.2 MB | 123.0 MB | **-1.0%** | **Yes: it levels off** |
+
+- **The second run counts.** The notes kept exactly the same size, others took 0.05% of the processor time, and every check was correct. The first 20 minutes of its earlier hour were a little high. Without them the change is +0.5%, which gives the same answer.
+- **What grows is mostly .NET compiling the program.** It first compiles every method quickly, and again for speed once it has been used often. The compiler needs memory of its own for that and keeps it. In both runs the large step of about 7 MB came after 83 to 85 minutes, together with newly compiled code. That is why two hours showed growth. In the second run no such step came after that. This is strong evidence, not proof: no run was made with this turned off.
+- **The game's own data hardly grew:** in the second run from 16.1 to 16.4 MB still in use after a full clean-up.
+- **It is one seed and five hours.** A server that runs for days needs its own check.
 - **One save took 487 ms** in the two hours, so one gain was shown after 436 ms and one world change after 526 ms. 99% took 60 ms.
 
 ```
-python3 server/run-test.py --crowds battle --seeds 1 --seconds 17940 --memory --ground settlements --nearby changes --saving postgres --gains simulator10 --out reports/server-score-memory
+python3 server/run-test.py --crowds battle --seeds 1 --seconds 17940 --memory --ground settlements --nearby changes --saving postgres --gains simulator10 --out reports/server-score-memory-2
 ```
 
 ### Regions per machine

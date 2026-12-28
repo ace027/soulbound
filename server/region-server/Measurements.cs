@@ -21,7 +21,7 @@ public sealed class Measurements
     private readonly double[] _ms, _late, _pause, _workingSets, _live;
     private readonly double[,] _steps;
     private readonly List<float> _answers, _gainAnswers, _crossings, _changeAnswers;
-    private readonly List<double> _placeKilobytes = [], _placeMs = [];
+    private readonly List<double> _placeKilobytes, _placeMs;
     private readonly long[] _bytes;
     private readonly int[,] _gains;
     private readonly int[] _collections = new int[3];
@@ -40,12 +40,13 @@ public sealed class Measurements
         this.updates = updates; _memoryLog = memoryLog is null ? null : new StreamWriter(memoryLog) { AutoFlush = true };
         _ms = Set(updates); _late = Set(updates); _pause = Set(updates); _workingSets = Set(updates / UpdatesPerLook); _live = Set(updates / UpdatesPerLook);
         _steps = new double[StepTimes.Count, updates]; Array.Clear(_steps);
-        _answers = Room((int)(updates / 20.0 * players * 6)); _gainAnswers = Room(updates * 4); _crossings = Room(updates * 2); _changeAnswers = Room(Math.Max(updates * players / 2, updates / Scenario.UpdatesPerSecond * changesShown));
+        _answers = Room<float>((int)(updates / 20.0 * players * 6)); _gainAnswers = Room<float>(updates * 4); _crossings = Room<float>(updates * 2); _changeAnswers = Room<float>(Math.Max(updates * players / 2, updates / Scenario.UpdatesPerSecond * changesShown));
+        _placeKilobytes = Room<double>(updates); _placeMs = Room<double>(updates);
         _bytes = new long[players]; _gains = new int[Enum.GetValues<GainKind>().Length, (updates + UpdatesPerMinute - 1) / UpdatesPerMinute];
 
         // The system only hands out memory once something is written to it.
         static double[] Set(int count) { var a = new double[count]; Array.Clear(a); return a; }
-        static List<float> Room(int count) { var l = new List<float>(count); CollectionsMarshal.SetCount(l, count); CollectionsMarshal.AsSpan(l).Clear(); CollectionsMarshal.SetCount(l, 0); return l; }
+        static List<T> Room<T>(int count) where T : struct { var l = new List<T>(count); CollectionsMarshal.SetCount(l, count); CollectionsMarshal.AsSpan(l).Clear(); CollectionsMarshal.SetCount(l, 0); return l; }
     }
 
     /// <summary>How much memory the notes take. The game's server would not have them.</summary>

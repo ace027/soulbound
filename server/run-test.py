@@ -14,7 +14,7 @@ The server gets processor cores 0 and 1, the bots 2 and 3, so runs go one after 
 If other users of the machine took over 1% of the processor time in any run, the crowd's whole set is run again, up to three times. Every attempt is reported.
 Arguments this script doesn't know go to the server, such as --nearby, --ground, --squads and --start.
 """
-import argparse, json, os, shutil, statistics, subprocess, sys, tempfile, threading, time
+import argparse, json, math, os, shutil, statistics, subprocess, sys, tempfile, threading, time
 
 from database import Postgres
 
@@ -162,8 +162,20 @@ class MemoryMap:
         self.thread.join()
 
 
-def lines_of(path):
-    return [json.loads(x) for x in open(path)]
+def minutes_of(path, before):
+    """The average of each whole minute of the run. before: the second of the run at which the notes began."""
+    minutes = {}
+    for v in map(json.loads, open(path)):
+        minutes.setdefault(math.ceil((v["second"] + before) / 60), []).append(v)
+    return [{"minute": n, **{k: round(statistics.fmean(v[k] for v in vs), 3) for k, x in vs[0].items() if k != "second" and isinstance(x, (int, float))}} for n, vs in sorted(minutes.items()) if len(vs) >= 5]
+
+
+def keep(sets, out):
+    """Everything but the memory notes goes into one file. Those get their own, with a line for each minute."""
+    json.dump({"arguments": sets["arguments"], "sets": [{**s, "runs": [{k: v for k, v in r.items() if k != "memoryKinds"} for r in s["runs"]]} for s in sets["sets"]]}, open(out + ".json", "w"), indent=1)
+    notes = [json.dumps({"set": s["attempt"], "seed": r["seed"], "gen0size": s["gen0size"], "from": kind, **row}) for s in sets["sets"] for r in s["runs"] if "memoryKinds" in r for kind, rows in r["memoryKinds"].items() for row in rows]
+    if notes:
+        open(out + ".memory.jsonl", "w").write("\n".join(notes) + "\n")
 
 
 def run(crowd, seed, gen0, a, extra):
@@ -207,7 +219,7 @@ def run_with(crowd, seed, gen0, a, extra, db, folder, s_out, b_out):
     result = json.load(open(s_out))
     result["bots"] = json.load(open(b_out))
     if a.memory:
-        result["memoryKinds"] = {"net": lines_of(net_log), "map": lines_of(map_log)}
+        result["memoryKinds"] = {"net": minutes_of(net_log, a.warmup), "map": minutes_of(map_log, 0)}
         os.remove(net_log), os.remove(map_log)
     if db:
         result["databaseCores"] = watch.cores(a.warmup, a.seconds, started)
@@ -291,11 +303,12 @@ def kinds_section(kept, name, a):
     for s in kept:
         for r in s["runs"]:
             net, maps = r["memoryKinds"]["net"], r["memoryKinds"]["map"]
-            notes_at = lambda second: min(net, key=lambda v: abs(v["second"] + a.warmup - second))["notes"]
-            for rows, names, before in ((net, NET, a.warmup), (maps, MAP, 0)):   # the server counts from the end of the warm-up
+            notes = {v["minute"]: v["notes"] for v in net}
+            for rows, names in ((net, NET), (maps, MAP)):
                 for k, what in names.items():
-                    x, y = (statistics.fmean(v[k] - (notes_at(v["second"]) if k == "objects" else 0) for v in rows if t[0] * 60 < v["second"] + before <= t[1] * 60) for t in (early, late))
+                    x, y = (statistics.fmean(v[k] - (notes[v["minute"]] if k == "objects" else 0) for v in rows if t[0] < v["minute"] <= t[1] and v["minute"] in notes) for t in (early, late))
                     lines.append(f"| {name(s)} | {r['seed']} | {what} | {x:.1f} MB | {y:.1f} MB | {y - x:+.1f} MB | {f'{y / x - 1:+.1%}' if x > 0.05 else '-'} |")
+    lines += ["", "The room that the test's own notes take: " + ", ".join(f"{min(n):.2f} to {max(n):.2f} MB (seed {r['seed']})" for s in kept for r in s["runs"] for n in [[v["notes"] for v in r["memoryKinds"]["net"]]]) + ". It must not change during a run, or it would look like the server's own memory."]
     return lines
 
 
@@ -404,7 +417,7 @@ def main():
                     print(f"{crowd}, set {attempt}, seed {seed}, gen0size {g}: 99% {m['updateMs']['p99']:.2f} ms, slowest {m['updateMs']['worst']:.2f} ms, results {m['answerMs']['p99']:.0f} ms, {m['coresUsed']:.2f} cores, others {m['othersShare']:.2%}, {'correct' if correct(r) else 'NOT CORRECT'}", flush=True)
             fine = all(r["measured"]["othersShare"] <= MOST_OTHERS for rs in now.values() for r in rs)
             sets += [{"crowd": crowd, "gen0size": g, "attempt": attempt, "kept": fine, "runs": rs} for g, rs in now.items()]
-            json.dump({"arguments": vars(a), "sets": sets}, open(a.out + ".json", "w"), indent=1)
+            keep({"arguments": vars(a), "sets": sets}, a.out)
             if fine:
                 break
     open(a.out + ".md", "w").write(report(sets, a, extra))
