@@ -27,6 +27,7 @@ public partial class Main
         by.Hurt(_player.Position, 0, spell.Weave!.Modifiers.Exists(m => m.Kind == "push") ? (float)_content.Config.Assumed.LiveCombat.PushMeters : 0);
         _effects.Ring(at, 1.4f, tint, 0.32f); _effects.Sparks(at, away.Normalized(), tint.Lightened(0.3f), 20, 7); if (spell.Aspect == "water") _effects.Wave(by.Position, 1.8f, tint, 0.4f);
         _effects.Number(at + Vector3.Up * 0.5f, $"{System.Math.Max(1, damage):0}", tint.Lightened(0.25f), 1.1f); _effects.Shake = System.Math.Max(_effects.Shake, 0.45f);
+        Freeze(Freezes.Spell, by, null);
     }
 
     /// <summary>Fire goes on hurting after the hit, and can finish a foe by itself.</summary>

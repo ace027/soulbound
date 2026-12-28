@@ -67,6 +67,10 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 - **Mana Shield:** take 30 spell hits, or learn it from the Rune Guardian. It costs 4 motes. For 8 seconds, motes take half of what is left of a blow after armor, guard and Battle Cry. One mote stops 1% of your full health, and the shield breaks at zero.
 - All of these from Counterblow on are in `LiveTechniques.cs`, and their numbers are test values under `assumed.liveTechniques`. The simulator doesn't know them: they come from the `data/skills.*.game.json` files. `.claude/skills/add-skill` explains how to add another one.
 - `src/Soulbound.Rules/LiveSkills.cs` decides the rest. Battle Cry's numbers are test values under `assumed.liveCombat`. `Player` moves and `Main` shows it. A `skill.*.now` string says what a skill does here.
+- **When a blow lands**, the picture of both sides stops for a moment: about 0.07 seconds for a light hit or a spell, 0.1 for a heavy one, 0.14 for a skill's strike or a timed guard, 0.05 for a block and 0.08 when the player is hurt. The one who was struck shakes.
+  - It is only the picture. The fight's clock, movement and every timing go on, and the picture catches up right after, because other players will share the fight. Starting any other move ends the stop at once.
+  - A creature whose own blow lands within 0.3 seconds isn't stopped, so its timing can still be read. A caster or thrower far away isn't stopped by its own hit.
+  - The lengths are in `Freezes.cs`, and `Actor.Freeze` does the rest.
 - **To judge fights with the skills at hand**, start with `--trained`: a normal first birth, but the life already knows all three and is level 6. The screen says "Test start". Nothing is saved, so nothing carries over.
 
 ## Magic
@@ -152,6 +156,8 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--knows=feint,counterblow`: the first life also starts with these skills. Works with the others, for example `--trained --delve`.
 - `--techniques`: earns and uses each skill that `assumed.liveTechniques` lists, against real creatures, tries the Skills page, and prints what worked. `--only=feint` for some of them, `--only=bar` for the page.
 - `--technique-shots=FOLDER`: a picture of each of them. Add `--fixed-fps 60` before the `--`.
+- `--freezes`: lands every kind of blow and prints how many frames the picture stopped on each side, and whether the fight's clock, the swing and a dodge went on as they should. Needs `--fixed-fps 60` before the `--`.
+- `--no-freeze`: leaves out the short stop when a blow lands, to compare. Works with the others. Played runs must print the same with and without it.
 - `--magic`: learns a spell and throws all three in the real world, against walls and from safe ground, and prints what worked.
 - `--spell-shots=FOLDER`: pictures of the Weaving page and the spells. Add `--fixed-fps 60` before the `--`, and `--only=page` for some of them: each takes about a minute without a graphics card.
 - `--skill-shots=FOLDER`: pictures of the skills in use, the bar and the card. Add `--fixed-fps 60` before the `--`, and `--only=3-land,5-cry` for some of them.

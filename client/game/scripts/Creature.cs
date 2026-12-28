@@ -45,6 +45,8 @@ public sealed partial class Creature : Actor
     public bool Melee => _move.Melee;
     public IReadOnlyList<Creature> Others { get; set; } = [];
     public Action<Creature, Blow>? Attacked;
+    /// <summary>A blow is so close that its picture must not stop: the player reads the moment from it.</summary>
+    public bool AboutToStrike => BlowIn is < 0.3f;
     /// <summary>It has seen the player and gives them time to leave.</summary>
     public Action<Creature>? Warned;
 
@@ -67,7 +69,7 @@ public sealed partial class Creature : Actor
         if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent;
         Position = _feet is null ? World.On(_home.X, _home.Z) : _home; Yaw = Kind.Roams > 0 && _den is null ? _rng.RandfRange(0, Mathf.Tau) : _homeYaw;
         _sink = 0; _dead = 0; Model.Position = Vector3.Zero; Visible = true;
-        Settle(0); Calm(); Ghost(0);
+        Settle(0); Calm(); Ghost(0); Thaw();
     }
 
     private bool Spirit => Foe.Def.Tags.Contains("spirit");
@@ -137,6 +139,7 @@ public sealed partial class Creature : Actor
             var up = World.Normal(Position.X, Position.Z); var f = Facing; f = (f - up * f.Dot(up)).Normalized();
             Basis = new Basis(up.Cross(f).Normalized(), up, f);
         }
+        Hang(dt);
     }
 
     private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
@@ -225,7 +228,7 @@ public sealed partial class Creature : Actor
     /// <summary>Swapped to another place by a birthright. A blow on its way still comes, from there and the way it was facing.</summary>
     public void MoveTo(Vector3 at)
     {
-        Position = at; _shove = 0;
+        Position = at; _shove = 0; Thaw();
         if (_mood == Mood.Roam) _goal = at;
         if (_mood == Mood.WindUp || _mood == Mood.Strike && !_struck) Lay();
     }
@@ -300,7 +303,7 @@ public sealed partial class Creature : Actor
         if (_dead > 1.8f) { _sink += dt * 0.35f; Model.Position = new Vector3(0, -_sink, 0); }
         if (_dead > 4) Visible = false;
         if (_den is null && _dead > 4 + Kind.Returns) Reset();   // rooms refill on the dungeon's own terms
-        else Settle(dt);
+        else { Settle(dt); Hang(dt); }
     }
 
     public Vector3 KeepOut(Vector3 p, float radius)
