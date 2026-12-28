@@ -95,7 +95,7 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     { Bulk = 0.62f, Middle = 0.7f, Run = 5, Turn = 7, Notice = 0, GiveUp = 14, Roams = 0, Hides = true, Rests = ["shut"], RunClip = "hop", RunPace = 5 };
 
     public static readonly Kind Wisps = new("wisp_swarm", "wisp_swarm", [new("gather", "burst", Shape.Circle, 2.5f, 0, 1.5f, 0.12f, 0.6f) { From = 1.9f, Melee = false, Star = true, Open = 1.0f, Tint = Radiant }])
-    { Bulk = 0.5f, Middle = 1.15f, Walk = 0.8f, Run = 3.4f, Notice = 8, Floats = true, Rests = ["drift"], Stand = "drift", RunClip = "drift", RunPace = 3.4f, Roams = 3 };
+    { Bulk = 0.5f, Middle = 1.15f, Walk = 0.8f, Run = 3.4f, Notice = 8, Floats = true, Daze = "hurt", DazeSeconds = 0.35f, Rests = ["drift"], Stand = "drift", RunClip = "drift", RunPace = 3.4f, Roams = 3 };
 
     public static readonly IReadOnlyList<Kind> All = [Boar, Raider, Bandit, Knight, Battlemage, Slayer, Mimic, Wisps];
 }

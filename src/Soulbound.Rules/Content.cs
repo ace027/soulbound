@@ -398,7 +398,7 @@ public static class ContentValidator
         }
     }
 
-    private static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c)
+    private static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c, bool choice = false)
     {
         if (rule is null) return;
         foreach (var cl in rule)
@@ -406,10 +406,11 @@ public static class ContentValidator
             if (cl.AnyOf is { } alts)
             {
                 if (alts.Count < 2) errs.Add($"{owner}: anyOf needs at least two alternatives");
-                CheckRule(errs, owner, alts, c);
+                CheckRule(errs, owner, alts, c, choice: true);
             }
-            if (cl.Counter is { } ct && !Counters.All.Contains(ct)) errs.Add($"{owner}: rule uses counter '{ct}', which the simulator does not emit");
-            if (cl.Distinct is { } d && !Counters.DistinctSets.Contains(d)) errs.Add($"{owner}: rule uses unknown distinct set '{d}'");
+            // What only a played fight counts may be one way among several, never the only one: the simulator couldn't earn it.
+            if (cl.Counter is { } ct && !Counters.All.Contains(ct) && !(choice && LiveCounters.All.Contains(ct))) errs.Add($"{owner}: rule uses counter '{ct}', which the simulator does not emit");
+            if (cl.Distinct is { } d && !Counters.DistinctSets.Contains(d) && !(choice && d == LiveCounters.HeavyTargets)) errs.Add($"{owner}: rule uses unknown distinct set '{d}'");
             if (cl.Affinity is { } a && !c.Tags.Contains(a)) errs.Add($"{owner}: rule uses unknown tag '{a}'");
             if (cl.TopAffinityAny is { } ta) foreach (var t in ta) if (!c.Tags.Contains(t)) errs.Add($"{owner}: rule uses unknown tag '{t}'");
             if (cl.Owns is { } o && !c.Skills.ContainsKey(o)) errs.Add($"{owner}: rule needs unknown skill '{o}'");

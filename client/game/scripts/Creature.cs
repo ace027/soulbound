@@ -262,9 +262,16 @@ public sealed partial class Creature : Actor
         if (blow.Outcome is BlowOutcome.Parried && _move.Melee)
         {
             _shove = blow.Staggers ? 6 : 3; _shoveWay = -Facing;
-            if (blow.Staggers) { _mood = Mood.Stagger; _timer = (float)_fight.Life.Content.Config.Assumed.LiveCombat.StaggerSeconds; _mark.Visible = false; Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer); }
+            if (blow.Staggers) Stagger();
         }
         Attacked?.Invoke(this, blow);
+    }
+
+    /// <summary>Knocked off balance: whatever it was about to do doesn't happen. A spell already in the air still arrives.</summary>
+    public void Stagger()
+    {
+        if (!Solid || _mood == Mood.Strike && !_struck && !_move.Melee) return;
+        _mood = Mood.Stagger; _timer = (float)_fight.Life.Content.Config.Assumed.LiveCombat.StaggerSeconds; _mark.Visible = false; Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer);
     }
 
     public void Hurt(Vector3 from, int step)
