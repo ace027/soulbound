@@ -311,7 +311,7 @@ public partial class Hud : CanvasLayer
     private void BuildCast()
     {
         _castName = Text(Strong, 13, Colors.White); _castName.HorizontalAlignment = HorizontalAlignment.Center; _castBar = new Bar(new Vector2(180, 7), Core) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
-        _castBox = Stack<VBoxContainer>(4, _castName, _castBar); _castBox.Visible = false; Pin(_castBox, 0.5f, 0.74f, new Vector2(-120, 0), new Vector2(240, 30));
+        _castBox = Stack<VBoxContainer>(4, _castName, _castBar); _castBox.Visible = false; Pin(_castBox, 0.5f, 0.81f, new Vector2(-120, 0), new Vector2(240, 30));
     }
 
     private void BuildWay()
