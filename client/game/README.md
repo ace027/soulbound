@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, six fighting skills to earn and use, three spells to learn, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, eleven fighting skills to earn and use, three bolts and two other spells to learn, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 ## Play it
 
@@ -23,11 +23,14 @@ The first time, run `godot --headless --path client/game --import` before playin
 | Jump | Space | A |
 | Use (doors, chests, the core) | E | Y |
 | Use a skill | 1 to 8 | Hold LT (the first four) or RT (the rest), then X, Y, B or A |
+| Skills page (peace only) | B | D-pad right |
 | Weaving page | C | D-pad left |
 | Use an active birthright | F | LB and RB together |
 | Show the next title | T | D-pad up |
 | Evolution page (skip the sequence) | R (Space) | D-pad down (A) |
 | Zoom, free the mouse | Wheel, Esc | |
+
+On every page a gamepad moves with the D-pad, presses with A and goes back with B.
 
 ## Creatures and the dungeon
 
@@ -47,14 +50,22 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 
 ## Skills in a fight
 
-- **The bar** has eight places on keys 1 to 8, filled in the order skills are earned. The last four only show once they hold something, and a spell being learned comes last. A skill is gold while there is Will enough for it. Will starts each fight low and fills by hitting, timing guards and dodges, and being hurt. Parry works through the guard, so it takes no place.
+- **The bar** has eight places on keys 1 to 8, filled in the order skills are earned. The last four only show once they hold something; the reminders for attack and jump make way for them. A spell being learned always has the last place. A skill is gold while there is Will enough for it. Will starts each fight low and fills by hitting, timing guards and dodges, and being hurt. Parry works through the guard, so it takes no place.
+- **The Skills page** (B, or D-pad right) decides which eight are on the bar once a life knows more. Press a skill, then the one it should change places with. It opens only in peace, and the order is saved with the life. It also lists the passives and what each skill does.
 - **Parry:** block 50 melee hits. A guard raised just in time stops the blow and staggers.
 - **Power Strike:** land 50 heavy hits (the third swing of a chain) on 5 or more kinds of foes. Each foe a heavy swing hits counts once. The fifth kind is only met in the dungeon, or by taking on someone far too strong. The rule in the data also accepts 50 kills across 5 species, because the simulator has no heavy swings. It costs 11.6 Will, takes a second, hits one foe and staggers it, which stops the blow it was making.
 - **Battle Cry:** fight outnumbered 10 times. It costs 6 Will. Foes within 10 m who are already fighting and not behind a wall deal 20% less damage for 8 seconds, and the player deals 10% more. Using it again renews it.
 - **Counterblow** (passive): strike right after a block 30 times. An attack pressed within 0.6 seconds of stopping a blade or a body with the guard is a counter: it lands after 0.15 seconds and is worth a full attack. It costs nothing and earns no Will. The guard can stay up.
 - **Second Wind** (passive): recover from under 10% health 5 times. It counts when a foe's blow took you that low and you get back to half without falling. Once in a fight, a blow that leaves you under a quarter gives back a tenth of your health. A life with the birthright of the same name only gets the birthright's.
 - **Feint:** bait 20 attacks that miss, by stepping out of the mark or dodging. It costs 10.2 Will: a false swing, then a real one of power 6 that ignores armor. It doesn't stagger.
-- These last three are in `LiveTechniques.cs`, and their numbers are test values under `assumed.liveTechniques`. The simulator doesn't know them: they come from the `data/skills.*.game.json` files. `.claude/skills/add-skill` explains how to add another one.
+- **Adrenaline** (passive): land 50 hits under a quarter of your health. While you are that low, you move and swing 10% faster.
+- **Tactical Retreat:** escape 10 losing fights: a foe has hurt you, you are under 35% health, and you get away. It costs 6 Will: a leap of 7 m back from the foe, also out of a swing, and nothing can hit you for 0.6 seconds. Only in a fight, and at most every 3 seconds.
+- **Backstab:** 10 kills from behind (the rear 120 degrees). It costs 9.5 Will: a quick strike of power 5, worth one and a half times as much from behind. The spec has no general critical hits, so this is only for Backstab. It doesn't stagger.
+- **Unarmed Mastery** (passive): 30 unarmed kills. Blows without a weapon deal 10% more. In the slice only a Slime fights that way.
+- **Berserker** (passive): 30 kills under a quarter of your health. Below half health, blows by hand grow stronger, up to 20% more.
+- **Gust Step:** dodge 30 attacks. It costs 4 motes: a dash of 6 m in a quarter of a second, the way you are moving. It isn't a dodge, so a blow on the way still lands. It can be used as often as a dodge.
+- **Mana Shield:** take 30 spell hits, or learn it from the Rune Guardian. It costs 4 motes. For 8 seconds, motes take half of what is left of a blow after armor, guard and Battle Cry. One mote stops 1% of your full health, and the shield breaks at zero.
+- All of these from Counterblow on are in `LiveTechniques.cs`, and their numbers are test values under `assumed.liveTechniques`. The simulator doesn't know them: they come from the `data/skills.*.game.json` files. `.claude/skills/add-skill` explains how to add another one.
 - `src/Soulbound.Rules/LiveSkills.cs` decides the rest. Battle Cry's numbers are test values under `assumed.liveCombat`. `Player` moves and `Main` shows it. A `skill.*.now` string says what a skill does here.
 - **To judge fights with the skills at hand**, start with `--trained`: a normal first birth, but the life already knows all three and is level 6. The screen says "Test start". Nothing is saved, so nothing carries over.
 
@@ -135,7 +146,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--trained`: a test start whose first life knows Parry, Power Strike and Battle Cry. Works with the others, for example `--delve`.
 - `--spells`: `--trained`, and the life also knows the three bolts. Works with the others, for example `--delve`.
 - `--knows=feint,counterblow`: the first life also starts with these skills. Works with the others, for example `--trained --delve`.
-- `--techniques`: earns and uses each skill that `assumed.liveTechniques` lists, against real creatures, and prints what worked. `--only=feint` for some of them.
+- `--techniques`: earns and uses each skill that `assumed.liveTechniques` lists, against real creatures, tries the Skills page, and prints what worked. `--only=feint` for some of them, `--only=bar` for the page.
 - `--technique-shots=FOLDER`: a picture of each of them. Add `--fixed-fps 60` before the `--`.
 - `--magic`: learns a spell and throws all three in the real world, against walls and from safe ground, and prints what worked.
 - `--spell-shots=FOLDER`: pictures of the Weaving page and the spells. Add `--fixed-fps 60` before the `--`, and `--only=page` for some of them: each takes about a minute without a graphics card.
@@ -182,6 +193,8 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
 - Guarding spells isn't in the spec. For now a guard works on them, but only melee hits count toward Parry.
 - Magic is three bolts. Compounds, bursts, weaves of your own and Mana Sense come later. Casting borrows the guard and swing moves until there is one of its own.
 - The spec doesn't say how a first spell is earned, what stability loss does in numbers, or whether dense aether lowers the cost (Magic tab) or speeds the refill (Numbers tab). The game does the second.
+- Taking a skill off the bar entirely isn't possible, only changing which eight are on it.
+- The leaps have only been tried by scripts and test bots. The bots never use Gust Step.
 - The spec's second set of four skills uses Q, E, R and F, which the slice uses for other things.
 - The Battle Will tab lists Power Strike at 10 Will. The Numbers tab's formula gives 11.6, and the game and the simulator use that.
 - Crystals are only counted on screen until there are items.

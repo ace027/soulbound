@@ -9,9 +9,11 @@ namespace Soulbound.Rules;
 /// </summary>
 public sealed partial class LiveCombat
 {
-    private const string Counterblow = "counterblow", SecondWind = "second_wind";
+    private const string Counterblow = "counterblow", SecondWind = "second_wind", Adrenaline = "adrenaline", TacticalRetreat = "tactical_retreat", Backstab = "backstab", UnarmedMastery = "unarmed_mastery", Berserker = "berserker", GustStep = "gust_step", ManaShield = "mana_shield";
     private double _stoppedAt = double.NegativeInfinity, _counterReadyAt = double.NegativeInfinity;
-    private bool _gasping, _windSpent;
+    private double _untouchableUntil = double.NegativeInfinity, _retreatReadyAt = double.NegativeInfinity, _gustReadyAt = double.NegativeInfinity, _shieldUntil;
+    private bool _gasping, _windSpent, _low, _rushing;
+    private readonly HashSet<string> _bonusUsed = [];
 
     /// <summary>A passive skill has just done something worth showing.</summary>
     public event Action<string>? SkillStirred;
@@ -27,6 +29,8 @@ public sealed partial class LiveCombat
         var awake = LifeEngine.IsActive(Life, id); LifeEngine.Touch(Life, id);
         return awake;
     }
+
+    private double HpShare => Life.Hp / LifeEngine.Derive(Life).MaxHp;
 
     // ---- strikes ---------------------------------------------------------------
 
@@ -86,6 +90,118 @@ public sealed partial class LiveCombat
 
     /// <summary>A foe's own attack found nothing. Spells aren't baited, only blades and bodies.</summary>
     private void Baited(bool melee) { if (melee) Life.Bump(LiveCounters.BlowsBaited); }
+
+    // ---- blows that land -----------------------------------------------------------
+
+    /// <summary>What a blow teaches, and the kill it may have been. Hits, unarmed kills and kills from behind are blows by hand; a kill near death may also be a spell's.</summary>
+    private void CountBlow(Foe foe, bool physical, double offFace)
+    {
+        if (HpShare < Number(Adrenaline, "belowHp") && physical) Life.Bump(LiveCounters.HitsNearDeath);
+        if (foe.Alive) return;
+        if (HpShare < Number(Berserker, "killBelowHp")) Life.Bump(LiveCounters.KillsNearDeath);
+        if (physical && Unarmed) Life.Bump(LiveCounters.UnarmedKills);
+        if (physical && Behind(offFace)) Life.Bump(LiveCounters.KillsFromBehind);
+    }
+
+    /// <summary>What skills add to a blow by hand. Bonuses from skills add together; everything else multiplies.</summary>
+    private double SkillDamage()
+    {
+        var more = 0.0; var lost = 1 - HpShare / Number(Berserker, "startsAtHp");
+        if (Unarmed && Bonus(UnarmedMastery)) more += Number(UnarmedMastery, "damage");
+        if (lost > 0 && Bonus(Berserker)) more += Number(Berserker, "damage") * Math.Min(1, lost);
+        return 1 + more;
+    }
+
+    /// <summary>Whether a passive that lifts every blow does so now. It counts as used once in a fight.</summary>
+    private bool Bonus(string id) { if (!Stirs(id)) return false; if (_bonusUsed.Add(id)) CountUse(id); return true; }
+
+    /// <summary>A body that fights without a weapon. In the slice that is only the Slime.</summary>
+    public bool Unarmed => Life.Race.Kind == "slime";
+
+    // ---- Backstab ------------------------------------------------------------------
+
+    private bool Behind(double offFace) => offFace >= 180 - Number(Backstab, "behindDegrees") / 2;
+    /// <summary>From behind, a Backstab is always a critical hit. The spec has no critical hits yet, so this is no general rule.</summary>
+    private double CriticalFrom(string id, double offFace) => id == Backstab && Behind(offFace) ? Number(Backstab, "critical") : 1;
+
+    // ---- Adrenaline ----------------------------------------------------------------
+
+    /// <summary>How much faster skills make the player move and swing.</summary>
+    private double SkillSpeed => _rushing ? 1 + Number(Adrenaline, "faster") : 1;
+
+    /// <summary>The rush begins when health drops low, and lasts until it doesn't.</summary>
+    private void FeelAdrenaline()
+    {
+        var low = !Fallen && HpShare < Number(Adrenaline, "belowHp"); if (low == _low) return;
+        _low = low; _rushing = low && Stirs(Adrenaline); if (_rushing) { CountUse(Adrenaline); SkillStirred?.Invoke(Adrenaline); }
+    }
+
+    // ---- Tactical Retreat ------------------------------------------------------------
+
+    /// <summary>Nothing reaches the player for a moment after a retreat.</summary>
+    public bool Untouchable => Time < _untouchableUntil;
+    /// <summary>Whether a skill has to wait before it can be used again.</summary>
+    public bool Resting(string id) => id == TacticalRetreat && RetreatReadyIn > 0 || id == GustStep && Time < _gustReadyAt;
+    /// <summary>Seconds until the player can retreat again.</summary>
+    public double RetreatReadyIn => Math.Max(0, _retreatReadyAt - Time);
+
+    /// <summary>How far a skill carries the player, or 0 if it doesn't. The caller knows the ground.</summary>
+    public double LeapMeters(string id) => Number(id, "meters", 0);
+    public double LeapSeconds(string id) => Number(id, "seconds");
+    public double CastSeconds(string id) => Number(id, "seconds");
+
+    /// <summary>Leave the fight's reach at once, even in the middle of a swing. The caller moves the player.</summary>
+    private SkillUse Retreat()
+    {
+        if (Fallen || Dodging || Time < _busyUntil && CurrentSwing is null) return SkillUse.Busy;
+        if (!InFight) return SkillUse.NoTarget;
+        if (RetreatReadyIn > 0) return SkillUse.NotReady;
+        if (!CanPay(TacticalRetreat)) return SkillUse.NotEnoughWill;
+        LowerGuard(); Pay(TacticalRetreat); CurrentSwing = null; CountUse(TacticalRetreat);
+        _busyUntil = Time + Number(TacticalRetreat, "seconds"); _untouchableUntil = Time + Number(TacticalRetreat, "untouchableSeconds"); _retreatReadyAt = Time + Number(TacticalRetreat, "againSeconds");
+        return SkillUse.Started;
+    }
+
+    /// <summary>A fight that was going badly and is over, with the player alive and a foe still standing. Someone in it must have hurt the player.</summary>
+    private void CountEscape() { if (_result.Fled && _result.DamageTaken > 0 && HpShare < Number(TacticalRetreat, "losingBelowHp")) Life.Bump(LiveCounters.LosingFightsEscaped); }
+
+    // ---- Gust Step -------------------------------------------------------------------
+
+    /// <summary>A dash on a gust of wind. It is no dodge: a blow that reaches the player still lands. The caller moves the player.</summary>
+    private SkillUse Gust()
+    {
+        if (Fallen || Dodging || Time < _busyUntil) return SkillUse.Busy;
+        if (Resting(GustStep)) return SkillUse.NotReady;
+        if (!CanPay(GustStep)) return SkillUse.NotEnoughMotes;
+        LowerGuard(); Pay(GustStep); CurrentSwing = null; CountUse(GustStep);
+        _busyUntil = Time + Number(GustStep, "seconds"); _gustReadyAt = Time + Live.DodgeCooldownSeconds;   // no oftener than a dodge
+        return SkillUse.Started;
+    }
+
+    // ---- Mana Shield -------------------------------------------------------------------
+
+    public double ShieldSecondsLeft => Math.Max(0, _shieldUntil - Time);
+    /// <summary>Motes stopped part of a blow: how much health that saved, and whether the shield held.</summary>
+    public event Action<double, bool>? Shielded;
+
+    private SkillUse RaiseShield()
+    {
+        if (Fallen || Dodging || Time < _busyUntil) return SkillUse.Busy;
+        if (!CanPay(ManaShield)) return SkillUse.NotEnoughMotes;
+        LowerGuard(); Pay(ManaShield); CurrentSwing = null; CountUse(ManaShield);
+        _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Number(ManaShield, "lastsSeconds");   // again renews it, and never adds up
+        return SkillUse.Started;
+    }
+
+    /// <summary>What the motes take of a blow, after everything else has lessened it. When they run out the shield breaks, and the rest of the blow lands.</summary>
+    private double ShieldTakes(double damage, double maxHp)
+    {
+        if (ShieldSecondsLeft <= 0) return 0;
+        var each = Number(ManaShield, "hpPerMote") * maxHp; var asked = damage * Number(ManaShield, "share"); var holds = asked < Life.Motes * each; var taken = holds ? asked : Life.Motes * each;
+        Life.Motes = holds ? Life.Motes - taken / each : 0; if (!holds) _shieldUntil = 0;
+        Shielded?.Invoke(taken, holds);
+        return taken;
+    }
 }
 
 /// <summary>What the cards say about these skills.</summary>
@@ -93,13 +209,15 @@ public static partial class TechniqueCards
 {
     [GeneratedRegex(@"\{(\w+)(%?)\}")] private static partial Regex Named();
 
+    private static double Price(ContentSet c, SkillDef s) => s.System == "magic" ? Formulas.MoteCost(c.Config.Spec, c.Config.Assumed, s.Power ?? 0) : Math.Ceiling(Formulas.WillCost(c.Config.Spec.Will, s.Power ?? 0));
+
     /// <summary>The text of a skill with its numbers filled in: {heal%} is the number "heal" as a percentage, and {price} is what the skill costs. Null if the skill has no numbers here.</summary>
     public static string? Text(ContentSet c, string skill)
     {
         if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers) || !c.Strings.TryGetValue($"skill.{skill}.now", out var text)) return null;
         return Named().Replace(text, m =>
         {
-            var value = m.Groups[1].Value == "price" ? Math.Ceiling(Formulas.WillCost(c.Config.Spec.Will, c.Skills[skill].Power ?? 0)) : numbers.TryGetValue(m.Groups[1].Value, out var n) ? n : throw new InvalidDataException($"skill {skill}: its text asks for '{m.Groups[1].Value}', which has no number");
+            var value = m.Groups[1].Value == "price" ? Price(c, c.Skills[skill]) : numbers.TryGetValue(m.Groups[1].Value, out var n) ? n : throw new InvalidDataException($"skill {skill}: its text asks for '{m.Groups[1].Value}', which has no number");
             return (m.Groups[2].Length > 0 ? value * 100 : value).ToString("0.##", CultureInfo.InvariantCulture);
         });
     }

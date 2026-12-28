@@ -79,8 +79,8 @@ public sealed partial class LiveCombat
         return LifeEngine.Evolve(Life, _ => chosen);
     }
 
-    /// <summary>Hunt Frenzy: how much faster than usual the player moves right now.</summary>
-    public double MoveMultiplier => Time < _frenzyUntil ? _c.Config.Assumed.Slice.HuntFrenzySpeed : 1;
+    /// <summary>How much faster than usual the player moves right now: Hunt Frenzy, and what skills add.</summary>
+    public double MoveMultiplier => (Time < _frenzyUntil ? _c.Config.Assumed.Slice.HuntFrenzySpeed : 1) * SkillSpeed;
     private void FrenzyAfterKill() { if (Life.FormsTaken.Contains("wildblood")) _frenzyUntil = Time + _c.Config.Assumed.Slice.HuntFrenzySeconds; }
 
     /// <summary>Whether this life has found a place already.</summary>

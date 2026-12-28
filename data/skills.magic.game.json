@@ -95,6 +95,47 @@
         ],
         "shape": "bolt"
       }
+    },
+    {
+      "id": "gust_step",
+      "number": 5,
+      "tier": "basic",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "wind",
+        "movement"
+      ],
+      "power": 0,
+      "aspect": "wind",
+      "unlock": [
+        {
+          "counter": "attacks_dodged",
+          "gte": 30
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "mana_shield",
+      "number": 32,
+      "tier": "basic",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "magic",
+        "defense"
+      ],
+      "power": 0,
+      "unlock": [
+        {
+          "counter": "spells_taken",
+          "gte": 30
+        }
+      ],
+      "source": "designer",
+      "target": "single"
     }
   ]
 }

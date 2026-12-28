@@ -39,7 +39,7 @@ public partial class Main
 
     private void OpenWeaving()
     {
-        if (_weaving is not null || _tree is not null || _change is not null || _player.Down) return;
+        if (_weaving is not null || _skills is not null || _tree is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("weave.not_now"); return; }
         Pause(true); AddChild(_weaving = new WeavingScreen()); _weaving.Setup(_content, _fight);
         _weaving.Closed += CloseWeaving;

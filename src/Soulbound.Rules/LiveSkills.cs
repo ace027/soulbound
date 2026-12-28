@@ -1,10 +1,16 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
-public sealed record Technique(string Id, double Seconds) { internal bool Landed { get; set; } internal double ReadyAt { get; init; } }
+public sealed record Technique(string Id, double Seconds)
+{
+    internal bool Landed { get; set; }
+    internal double ReadyAt { get; init; }
+    /// <summary>It landed as a critical hit.</summary>
+    public bool Critical { get; internal set; }
+}
 
 /// <summary>
 /// The active skills a player uses by hand. Power and cost follow the same formulas as in <see cref="Combat.Fight"/>; what the spec leaves open is in assumed.liveCombat.
@@ -17,9 +23,23 @@ public sealed partial class LiveCombat
     private readonly Dictionary<Foe, double> _shaken = [];
     private double _cryUntil;
 
-    /// <summary>The active skills this life can use in a fight, in the order they were earned.</summary>
-    /// <remarks>A spell still being learned comes last, after the ones this life owns.</remarks>
-    public IReadOnlyList<string> SkillBar => [.. Life.Skills.Keys.Where(WorksHere).Take(Learning is null ? SkillSlots : SkillSlots - 1), .. Learning is { } id ? [id] : Array.Empty<string>()];
+    /// <summary>The active skills within reach in a fight. A spell still being learned always has the last place, so it can be practised.</summary>
+    public IReadOnlyList<string> SkillBar => [.. Usable.Take(Places), .. Learning is { } id ? [id] : Array.Empty<string>()];
+
+    /// <summary>Every active skill this life can use, the ones on the bar first: in the order the player chose, then in the order they were earned.</summary>
+    public IReadOnlyList<string> Usable => [.. Life.BarOrder.Where(id => Life.Skills.ContainsKey(id) && WorksHere(id)), .. Life.Skills.Keys.Where(id => WorksHere(id) && !Life.BarOrder.Contains(id))];
+    /// <summary>The places the player can fill.</summary>
+    public int Places => Learning is null ? SkillSlots : SkillSlots - 1;
+
+    /// <summary>Put a skill in a place on the bar, from 0. What was there takes the place it came from, on the bar or off it. Only in peace.</summary>
+    public bool Arrange(string id, int place)
+    {
+        var order = Usable.ToList(); var from = order.IndexOf(id);
+        if (!AtPeace || from < 0 || place < 0 || place >= Math.Min(Places, order.Count)) return false;
+        (order[from], order[place]) = (order[place], order[from]);
+        Life.BarOrder.Clear(); Life.BarOrder.AddRange(order);
+        return true;
+    }
 
     /// <summary>The strike the player is making, if any.</summary>
     public Technique? CurrentTechnique { get; private set; }
@@ -28,7 +48,7 @@ public sealed partial class LiveCombat
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
     public bool Shaken(Foe foe) => _shaken.GetValueOrDefault(foe) > Time;
 
-    private bool WorksHere(string id) => IsStrike(id) || IsBolt(id) || id == BattleCry;
+    private bool WorksHere(string id) => IsStrike(id) || IsBolt(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
     private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee"));
     public double WillCost(string id) => Formulas.WillCost(Spec.Will, _c.Skills[id].Power ?? 0);
@@ -38,6 +58,9 @@ public sealed partial class LiveCombat
     {
         if (!Life.Skills.ContainsKey(id) && id != Learning || !WorksHere(id)) return SkillUse.NotKnown;
         if (IsBolt(id)) return StartBolt(id);
+        if (id == TacticalRetreat) return Retreat();
+        if (id == GustStep) return Gust();
+        if (id == ManaShield) return RaiseShield();
         if (Fallen || Time < _busyUntil || Dodging) return SkillUse.Busy;
         // A cry shakes those already fighting. It never wakes anyone.
         var foes = reached.Where(f => f.Alive && (id != BattleCry || _foes.Contains(f))).ToList();
@@ -56,12 +79,12 @@ public sealed partial class LiveCombat
         return SkillUse.Started;
     }
 
-    /// <summary>The strike reaches its foe. Returns the damage. If it <see cref="Staggers"/>, the foe can't strike for a moment, and the caller stops the blow it was making.</summary>
-    public double TechniqueLands(Foe foe)
+    /// <summary>The strike reaches its foe. Returns the damage. If it <see cref="Staggers"/>, the foe can't strike for a moment, and the caller stops the blow it was making. <paramref name="offFace"/> is as in <see cref="SwingLands"/>.</summary>
+    public double TechniqueLands(Foe foe, double offFace = 0)
     {
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsBolt(strike.Id) || Time > _busyUntil) return 0;
-        strike.Landed = true; Join(foe); var spell = IsSpell(strike.Id);
-        var damage = Deal(foe, _c.Skills[strike.Id].Power!.Value, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id));
+        strike.Landed = true; Join(foe); var spell = IsSpell(strike.Id); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
+        var damage = Deal(foe, _c.Skills[strike.Id].Power!.Value * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace);
         CountUse(strike.Id);
         if (spell) _result.UsedMagic = true; if (Staggers(strike.Id)) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
         return damage;

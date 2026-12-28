@@ -77,29 +77,30 @@ public sealed partial class LiveCombat
         return CurrentSwing = new Swing(step, seconds, share) { Answers = TakeAnswer() };
     }
 
-    /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once.</summary>
-    public double SwingLands(Foe foe)
+    /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once. <paramref name="offFace"/> is how many degrees from the way it faces the blow comes: 0 is from the front, 180 from behind.</summary>
+    public double SwingLands(Foe foe, double offFace = 0)
     {
         if (Fallen || !foe.Alive || CurrentSwing is not { } swing || Time > _busyUntil || !swing.Landed.Add(foe)) return 0;
         Join(foe);
         // Power and Will follow the length of the swing, so a chain deals exactly what the simulator's one attack per interval does.
-        var damage = Deal(foe, Assumed.BasicAttackPower * swing.Share, swing.Counter ? 0 : swing.Share, blow: !swing.Counter); SwingLanded(swing, foe);
+        var damage = Deal(foe, Assumed.BasicAttackPower * swing.Share, swing.Counter ? 0 : swing.Share, blow: !swing.Counter, offFace: offFace); SwingLanded(swing, foe);
         if (swing.Step == Live.SwingSeconds.Length - 1) CountHeavy(foe);
         return damage;
     }
 
     /// <summary>Hurt a creature with a blow of this power. <paramref name="share"/> is how much of a full hit's Will it earns. Only what is <paramref name="physical"/> passes through a half-present spirit. Burning is no <paramref name="blow"/>.</summary>
-    private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true, bool ignoresArmor = false)
+    private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true, bool ignoresArmor = false, double offFace = 0)
     {
         var damage = Formulas.Damage(Spec.Combat, power, LifeEngine.Derive(Life).AttackScalar, ignoresArmor ? 0 : Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance();
         if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
-        damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt;
+        damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * (physical ? SkillDamage() : 1);
         foe.Hp -= damage;
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); }
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
         if (blow) GiftAfterHit(foe);
+        CountBlow(foe, physical, offFace);
         _lastBlow = Time;
         return damage;
     }
@@ -149,12 +150,13 @@ public sealed partial class LiveCombat
         Join(foe);
         if (Time < foe.NextAttack) return null;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds;
+        if (Untouchable) return new Blow(BlowOutcome.Missed, 0, false);
         if (!reaches) { Baited(melee); return new Blow(BlowOutcome.Missed, 0, false); }
         _lastBlow = Time;
 
         if (Dodging)
         {
-            Baited(melee);
+            Baited(melee); Life.Bump(LiveCounters.AttacksDodged);
             if (Time - _dodgeSince > Live.PerfectDodgeSeconds) return new Blow(BlowOutcome.Dodged, 0, false);
             GainWill(Spec.Will.PerfectParryOrDodge);
             return new Blow(BlowOutcome.PerfectDodge, 0, false);
@@ -187,6 +189,8 @@ public sealed partial class LiveCombat
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
         if (Guarding) damage *= Live.GuardDamageTaken;
         damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe);
+        if (!melee && damage > 0) Life.Bump(LiveCounters.SpellsTaken);
+        damage -= ShieldTakes(damage, stats.MaxHp);
         if (foe.Def.Tags.Contains("fire")) _result.FireDamage += damage;
         if (foe.Def.Tags.Contains("ice")) _result.ColdDamage += damage;
         var least = GiftKeepsStanding(foe, damage) ? 1 : 0;
@@ -194,7 +198,7 @@ public sealed partial class LiveCombat
         _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id);
         _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);
-        if (Fallen) { _result.KilledBy ??= foe.Def.Id; KilledBy = foe.Def.Id; _fallenAt = Time; Guarding = false; }
+        if (Fallen) { _result.KilledBy ??= foe.Def.Id; KilledBy = foe.Def.Id; _fallenAt = Time; Guarding = false; _shieldUntil = 0; }
         else AfterBlow(foe, stats);
         StopCasting();   // a guard can't be up while weaving, so this blow came through
         return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
@@ -218,7 +222,7 @@ public sealed partial class LiveCombat
         Time += seconds;
         LifeEngine.Advance(Life, seconds / 60, playing: !Fallen);   // the hour spent fallen isn't time lived
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(); AdvanceMagic(seconds); CatchBreath();
+        AdvanceGift(); AdvanceMagic(seconds); CatchBreath(); FeelAdrenaline();
 
         var standing = _foes.Count(f => f.Alive);
         if (standing > 1) GainWill(Math.Min(standing - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
@@ -239,12 +243,13 @@ public sealed partial class LiveCombat
         _result.Died = Fallen;
         _result.Won = !Fallen && pack.All(f => !f.Alive);
         _result.Fled = !Fallen && !_result.Won;
+        CountEscape();
         var level = Life.LifeLevel;
         var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
         CountFight();
-        _foes.Clear(); _shaken.Clear(); _windSpent = false; _burning.Clear();
+        _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _burning.Clear();
         return summary;
     }
 

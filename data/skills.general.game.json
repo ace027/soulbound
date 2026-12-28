@@ -3,6 +3,24 @@
   "system": "general",
   "skills": [
     {
+      "id": "unarmed_mastery",
+      "number": 14,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "unarmed"
+      ],
+      "unlock": [
+        {
+          "counter": "unarmed_kills",
+          "gte": 30
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
       "id": "second_wind",
       "number": 20,
       "tier": "basic",
@@ -15,6 +33,24 @@
         {
           "counter": "recoveries",
           "gte": 5
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "adrenaline",
+      "number": 21,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "low_hp_self"
+      ],
+      "unlock": [
+        {
+          "counter": "hits_near_death",
+          "gte": 50
         }
       ],
       "source": "designer",

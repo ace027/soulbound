@@ -20,6 +20,10 @@ public partial class Hud : CanvasLayer
     private Label _name = null!, _hpText = null!, _foeName = null!, _foeTeaches = null!, _unlockName = null!, _unlockHow = null!, _unlockWhat = null!, _notice = null!;
     private Label _touched = null!;
     private PanelContainer _guardSlot = null!;
+    private HBoxContainer _row = null!;
+    private PanelContainer[] _basics = [];
+    /// <summary>Where the row of skills lies on the screen, for the tests.</summary>
+    internal Rect2 Row { get { var size = _row.GetCombinedMinimumSize() * _row.Scale; var all = _row.GetGlobalRect(); return new Rect2(all.GetCenter().X - size.X / 2, all.Position.Y, size.X, all.Size.Y); } }
     private Label _motes = null!, _castName = null!, _guardLabel = null!, _giftName = null!, _giftKey = null!, _state = null!, _wayText = null!, _unlockHead = null!;
     private Control _way = null!, _castBox = null!;
     private Bar _castBar = null!;
@@ -103,21 +107,24 @@ public partial class Hud : CanvasLayer
             _giftKey.Text = !gift.Active ? Ui("birth.passive") : back > 0 ? Ui("gift.anchor_left", back) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
-        _state.Text = fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
+        var lasting = fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
+        var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; _state.Text = lasting != "" && shield != "" ? $"{lasting}     {shield}" : lasting + shield;
     }
 
     /// <summary>A skill is lit while there is enough to pay for it: gold for Will, the aspect's own color for motes. The second four places only show once they hold something.</summary>
     private void ShowSkills(LiveCombat fight)
     {
-        var bar = fight.SkillBar;
+        var bar = fight.SkillBar; foreach (var basic in _basics) basic.Visible = bar.Count <= FirstSet;
         for (var i = 0; i < _slots.Count; i++)
         {
             var (slot, name, key, sign) = _slots[i]; var here = i < bar.Count; slot.Visible = here || i < FirstSet; if (!slot.Visible) continue;
-            var spell = here && fight.IsSpell(bar[i]); var ready = here && fight.CanPay(bar[i]); var aspect = spell ? _content.Skills[bar[i]].Aspect : null; sign.Aspect = aspect; sign.Visible = spell;
+            var spell = here && fight.IsSpell(bar[i]); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]); var aspect = spell ? _content.Skills[bar[i]].Aspect : null; sign.Aspect = aspect; sign.Visible = aspect is not null;
             name.Text = here ? _content.Name("skill", bar[i]) : ""; name.Modulate = !ready ? Dim : spell ? Aspects.Tint(aspect) : Gold; var price = here ? $"{Math.Ceiling(fight.Price(bar[i])):0}" : "";
             key.Text = !here ? KeyOf(i + 1) : bar[i] == fight.Learning ? Ui("key.learning", KeyOf(i + 1), $"{fight.CastsOf(bar[i]):0}", $"{fight.Toward(_content.Skills[bar[i]]).Need:0}") : Ui(spell ? "key.spell" : "key.skill", KeyOf(i + 1), price);
             slot.Modulate = new Color(1, 1, 1, ready ? 1 : here ? 0.75f : 0.4f);
         }
+        // Long names must not push the row past the edges of the screen.
+        var least = _row.GetCombinedMinimumSize().X; var room = _root.Size.X - 24; _row.PivotOffset = new Vector2(_row.Size.X / 2, _row.Size.Y); _row.Scale = Vector2.One * Mathf.Min(1, room / Mathf.Max(least, 1));
     }
 
     private const int FirstSet = 4;
@@ -294,8 +301,9 @@ public partial class Hud : CanvasLayer
             var c = Card(null, 8, 9); c.CustomMinimumSize = new Vector2(74, 46); c.AddChild(Stack<VBoxContainer>(0, name, cap)); return c;
         }
         Label Name(string key) { var l = Text(Body, 13, Colors.White); l.Text = Ui(key); l.Modulate = Dim; return l; }
-        _guardLabel = Name("guard"); _guardSlot = Slot(Ui("key.guard"), _guardLabel);
-        var row = Stack<HBoxContainer>(8, Slot(Ui("key.attack"), Name("attack")), _guardSlot, Slot(Ui("key.dodge"), Name("dodge")), Slot(Ui("key.jump"), Name("jump")));
+        // With a second set on the bar, attacking and jumping need no reminder, and the row needs the room.
+        _guardLabel = Name("guard"); _guardSlot = Slot(Ui("key.guard"), _guardLabel); _basics = [Slot(Ui("key.attack"), Name("attack")), Slot(Ui("key.jump"), Name("jump"))];
+        var row = _row = Stack<HBoxContainer>(8, _basics[0], _guardSlot, Slot(Ui("key.dodge"), Name("dodge")), _basics[1]);
         for (var i = 0; i < LiveCombat.SkillSlots; i++)
         {
             var name = Name("attack"); var slot = Slot("", name); slot.CustomMinimumSize = new Vector2(92, 46); row.AddChild(slot);

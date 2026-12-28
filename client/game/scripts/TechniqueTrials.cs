@@ -9,7 +9,7 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// "--techniques": earns and uses every melee and defense skill that only the game has, in the real world, and prints what worked. "--only=feint" for some of them.
+/// "--techniques": earns and uses every melee and defense skill that only the game has, in the real world, and prints what worked. "--only=feint" for some of them, and "bar" for the page.
 /// "--technique-shots=FOLDER": a picture of each at the moment it happens; needs "--fixed-fps 60", and takes half a minute for each without a graphics card.
 /// "--knows=ID,ID": the first life starts with these skills, for example to try one by hand or to measure the dungeon with it.
 /// </summary>
@@ -35,6 +35,8 @@ public partial class Main
         private Dictionary<string, (Func<Task> Earn, Func<Task> Use)> Each => new()
         {
             ["counterblow"] = (EarnCounterblow, UseCounterblow), ["second_wind"] = (EarnSecondWind, UseSecondWind), ["feint"] = (EarnFeint, UseFeint),
+            ["adrenaline"] = (EarnAdrenaline, UseAdrenaline), ["tactical_retreat"] = (EarnRetreat, UseRetreat), ["backstab"] = (EarnBackstab, UseBackstab), ["unarmed_mastery"] = (EarnUnarmed, UseUnarmed), ["berserker"] = (EarnBerserker, UseBerserker),
+            ["gust_step"] = (EarnGust, UseGust), ["mana_shield"] = (EarnShield, UseShield),
         };
         private bool Filming => game._techniqueShots is not null;
 
@@ -52,11 +54,12 @@ public partial class Main
             foreach (var id in game._content.Config.Assumed.LiveTechniques.Skills.Keys)
             {
                 if (_only is not null && !_only.Contains(id)) continue;
-                _id = id; game.BeginLife(game.Holding(null)); await Run(0.2f);
+                _id = id; game._race = id == "unarmed_mastery" ? "slime" : "human"; game.BeginLife(game.Holding(null)); await Run(0.2f);
                 if (!Each.TryGetValue(id, out var trial)) { Check("nobody has written a trial for it", false); continue; }
                 if (!Filming) await trial.Earn();
                 Teach(Life, id); await trial.Use();
             }
+            if (_only is null || _only.Contains("bar")) await Bar();
             if (!Filming) GD.Print(_bad == 0 ? "All of the techniques work." : $"{_bad} things went wrong.");
             return _bad == 0 ? 0 : 1;
         }
@@ -77,7 +80,7 @@ public partial class Main
         /// <summary>End every fight, and stand rested in front of an angry foe with plenty of life.</summary>
         private async Task<Creature> Against(Kind kind, float gap, double hp = 5000)
         {
-            await Calm(); var alike = game._creatures.Where(c => c.Kind == kind && c.Room < 0).ToList(); var foe = alike.Find(c => c.Solid) ?? alike[0]; if (!foe.Solid) foe.Reset();
+            await Calm(); Standing(); var alike = game._creatures.Where(c => c.Kind == kind && c.Room < 0).ToList(); var foe = alike.Find(c => c.Solid) ?? alike[0]; if (!foe.Solid) foe.Reset();
             game.Stand(foe.Position + new Vector3(0, 0, -gap), 0); foe.Foe.Hp = hp; foe.Provoke(); await Run(0.05f); return foe;
         }
 
@@ -85,6 +88,9 @@ public partial class Main
         private async Task Leave() { foreach (var c in game._creatures) c.Forget(); game.Stand(game._world.On(0, 5), 0); await Run(0.1f); }
         private async Task Rest() { await Leave(); await Calm(); }
         private async Task Calm() { foreach (var c in game._creatures) c.Forget(); await Run(0.8f); Fight.Advance(30); Life.Hp = Full; Fight.FillWill(); }
+
+        /// <summary>A trial means nothing once the player has fallen, so say so.</summary>
+        private void Standing() { if (Me.Down) Check("the player fell, so what follows says nothing", false); }
 
         /// <summary>Strike a foe down, so that the fight ends and what it taught is counted.</summary>
         private async Task Finish(Creature foe) { foe.Foe.Hp = 0.1; await Run(6, () => { Life.Hp = Full; return Toward(foe) with { Attack = true }; }, () => !Fight.InFight); }
@@ -159,6 +165,145 @@ public partial class Main
             var landed = await Run(1, until: () => knight.Foe.Hp < hp); Check($"it lands on a Knight after {Fight.Time - at:0.00} s for {hp - knight.Foe.Hp:0}", landed); await Picture("lands"); var trick = hp - knight.Foe.Hp;
             await Run(0.6f); hp = knight.Foe.Hp; await Run(3, () => Toward(knight) with { Attack = true }, () => knight.Foe.Hp < hp); var share = Fight.CurrentSwing?.Share ?? 1; var plain = (hp - knight.Foe.Hp) / share / 3 * 6;
             Check($"armor would have left {plain:0} of it", trick > plain * 1.05);
+        }
+
+        /// <summary>Swing at a foe until it is hurt, with health held at a share. Returns the damage for each share of a full attack.</summary>
+        private async Task<double> Hit(Creature foe, double share)
+        {
+            var hp = foe.Foe.Hp; await Run(5, () => { Life.Hp = Full * share; return Toward(foe) with { Attack = true }; }, () => foe.Foe.Hp < hp);
+            var dealt = (hp - foe.Foe.Hp) / (Fight.CurrentSwing?.Share ?? 1); await Run(0.8f, until: () => { Life.Hp = Full * share; return false; }); return dealt;
+        }
+
+        /// <summary>The middle of several hits, since each one varies a little.</summary>
+        private async Task<double> Typical(Creature foe, double share) { var hits = new List<double>(); for (var i = 0; i < 9; i++) { foe.Foe.Hp = 5000; hits.Add(await Hit(foe, share)); } hits.Sort(); return hits[4]; }
+
+        private async Task EarnAdrenaline()
+        {
+            var foe = await Against(Kind.Raider, 3); await Hit(foe, 0.9); Check("a hit in good health doesn't count", Deeds(LiveCounters.HitsNearDeath) == 0);
+            await Hit(foe, 0.2); Check("one under a quarter does", Deeds(LiveCounters.HitsNearDeath) >= 1); Life.Counters[LiveCounters.HitsNearDeath] = 50; await Finish(foe); Check("earned once the fight is over", Knows);
+        }
+
+        private async Task UseAdrenaline()
+        {
+            await Rest(); var stirred = 0; Fight.SkillStirred += _ => stirred++; game.Stand(game._world.On(0, 14), 0);
+            async Task<float> Pace(double share) { game.Stand(game._world.On(0, 14), 0); await Run(0.6f, () => { Life.Hp = Full * share; return new Intent { Move = Vector3.Back }; }); return Me.Speed; }
+            var usual = await Pace(1); var rushed = await Pace(0.2); Check($"it runs at {rushed:0.00} m/s instead of {usual:0.00}", Mathf.Abs(rushed / usual - 1.1f) < 0.02f && stirred == 1);
+            var foe = await Against(Kind.Raider, 3); Life.Hp = Full * 0.2; await Run(0.12f); await Picture("rush"); Swing? swing = null; await Run(1, () => { Life.Hp = Full * 0.2; return new Intent { Attack = true }; }, () => (swing = Fight.CurrentSwing) is not null); Check($"a swing takes {swing?.Seconds:0.00} s", swing is { Seconds: < 0.42 });
+        }
+
+        /// <summary>Walls, sealed doors and the edges of rooms hold a leap as they hold a dodge.</summary>
+        private async Task Walls(string id)
+        {
+            game.Descend(); var lost = 0; const int turns = 16;
+            for (var turn = 0; turn < turns; turn++)
+            {
+                await Calm(); foreach (var c in game._dungeon.All) c.MoveTo(game._dungeon.GlobalPosition + new Vector3(0, 0, 200)); game.Stand(game._dungeon.GlobalPosition + new Vector3(-9.4f, 0, 21), turn * Mathf.Tau / turns); Life.Motes = Fight.MaxMotes;
+                Fight.Engage(Combat.MakeFoe(game._content, game._content.Creatures["bandit"], 1)); var from = Me.Position; await Run(0.6f, () => Use(id) with { Move = Fight.Resting(id) ? Vector3.Zero : Me.Facing }); if (!game._dungeon.Holds(Me.Position + Vector3.Up) || Me.Position.DistanceTo(from) > 7.6f) lost++;
+            }
+            Check($"from a corner in {turns} directions it never leaves the dungeon ({lost})", lost == 0);
+        }
+
+        private async Task EarnRetreat()
+        {
+            var foe = await Against(Kind.Raider, 3); await TakeOne(foe, Full * 0.3); await Leave(); var lost = Deeds(LiveCounters.LosingFightsEscaped); await Run(12, until: () => !Fight.InFight); Check("running from a losing fight counts once it is over", lost == 0 && Deeds(LiveCounters.LosingFightsEscaped) == 1);
+            await Against(Kind.Raider, 6); Life.Hp = Full * 0.3; await Leave(); await Run(12, until: () => !Fight.InFight); Check("one where nobody hit you doesn't", Deeds(LiveCounters.LosingFightsEscaped) == 1);
+            Life.Counters[LiveCounters.LosingFightsEscaped] = 9; foe = await Against(Kind.Raider, 3); await TakeOne(foe, Full * 0.3); await Leave(); await Run(12, until: () => !Fight.InFight); Check("the tenth teaches it", Knows);
+        }
+
+        private async Task UseRetreat()
+        {
+            var foe = await Against(Kind.Raider, 2.2f); await Run(8, () => Toward(foe), () => foe.BlowIn is < 0.25f); var from = Me.Position; var hp = Life.Hp; var will = Fight.Will; var there = foe.Position; await Run(0.06f, () => new Intent { Attack = true });
+            await Run(0.1f, () => Use("tactical_retreat")); var paid = will - Fight.Will; await Picture("leap", 0.12f); await Run(0.5f); var went = Me.Position - from; Check($"it leaps {went.Length():0.0} m away in the middle of a swing, for {paid:0.0} Will, and the blow finds nothing ({hp:0} to {Life.Hp:0} health)", went.Length() is > 6 and < 7.6f && went.Dot(from - there) > 0 && Life.Hp >= hp && Math.Abs(paid - 6) < 0.3);
+            from = Me.Position; await Run(0.3f, () => Use("tactical_retreat")); Check("a second one has to wait", Fight.Resting("tactical_retreat") && Me.Position.DistanceTo(from) < 0.5f);
+
+            await Walls("tactical_retreat");
+        }
+
+        /// <summary>Stand right behind a foe that isn't looking.</summary>
+        private void Sneak(Creature foe, float gap) => game.Stand(foe.Position - foe.Facing * gap, foe.Yaw);
+
+        private async Task EarnBackstab()
+        {
+            foreach (var behind in new[] { false, true })
+            {
+                var foe = await Against(Kind.Raider, 2.2f, 0.1); await Run(8, () => Toward(foe), () => foe.BlowIn is < 0.4f); if (behind) Sneak(foe, 1.5f); await Run(1.5f, () => new Intent { Attack = true }, () => !foe.Foe.Alive);
+                Check(behind ? "a kill from behind counts" : "a kill from the front doesn't", Deeds(LiveCounters.KillsFromBehind) == (behind ? 1 : 0)); await Run(1);
+            }
+            Life.Counters[LiveCounters.KillsFromBehind] = 9; var last = await Against(Kind.Raider, 2.2f, 0.1); await Run(8, () => Toward(last), () => last.BlowIn is < 0.4f); Sneak(last, 1.5f); await Run(1.5f, () => new Intent { Attack = true }, () => !Fight.InFight); await Run(9, until: () => Knows); Check("the tenth teaches it", Knows);
+        }
+
+        private async Task UseBackstab()
+        {
+            var dealt = new Dictionary<bool, double>();
+            foreach (var behind in new[] { false, true })
+            {
+                var foe = await Against(Kind.Raider, 2.2f); await Run(8, () => Toward(foe), () => foe.BlowIn is < 0.42f); if (behind) Sneak(foe, 1.5f); Fight.FillWill(); var hp = foe.Foe.Hp; await Run(0.05f, () => Use("backstab")); var critical = false;
+                await Run(0.8f, until: () => { critical |= Fight.CurrentTechnique is { Critical: true }; return foe.Foe.Hp < hp; }); dealt[behind] = hp - foe.Foe.Hp; if (behind) await Picture("critical"); Check($"from {(behind ? "behind" : "the front")} it deals {dealt[behind]:0}, critical {critical}", dealt[behind] > 0 && critical == behind); await Run(1);
+            }
+            Check($"that is {dealt[true] / dealt[false]:0.00} times as much, give or take the usual luck", dealt[true] / dealt[false] is > 1.2 and < 1.9);
+        }
+
+        private async Task EarnUnarmed()
+        {
+            var foe = await Against(Kind.Raider, 3); await Finish(foe); Check("a Slime's kill is unarmed", Deeds(LiveCounters.UnarmedKills) >= 1); Life.Counters[LiveCounters.UnarmedKills] = 29; await Finish(await Against(Kind.Raider, 3)); Check("the thirtieth teaches it", Knows);
+        }
+
+        private async Task UseUnarmed()
+        {
+            var foe = await Against(Kind.Knight, 3); Life.Skills.Remove(_id); var plain = await Typical(foe, 1); Teach(Life, _id); var more = await Typical(foe, 1); await Picture("hit"); Check($"a full attack deals {more:0.0} instead of {plain:0.0}", more / plain is > 1.02 and < 1.18);
+        }
+
+        private async Task EarnBerserker()
+        {
+            Life.Counters[LiveCounters.KillsNearDeath] = 29; var foe = await Against(Kind.Raider, 3, 0.1); await Hit(foe, 0.2); await Rest(); Check("the thirtieth kill under a quarter health teaches it", Deeds(LiveCounters.KillsNearDeath) == 30 && Knows);
+        }
+
+        private async Task UseBerserker()
+        {
+            var foe = await Against(Kind.Knight, 3); var well = await Typical(foe, 0.9); var low = await Typical(foe, 0.1); await Picture("hit"); Check($"a full attack deals {low:0.0} near death and {well:0.0} in good health", low / well is > 1.07 and < 1.25);
+        }
+
+        private async Task EarnGust()
+        {
+            var foe = await Against(Kind.Raider, 3); await Run(8, () => foe.BlowIn is < 0.12f ? new Intent { Dodge = true, Move = Vector3.Right } : Toward(foe), () => Deeds(LiveCounters.AttacksDodged) > 0); Check("a dodged blow counts", Deeds(LiveCounters.AttacksDodged) == 1);
+            Life.Counters[LiveCounters.AttacksDodged] = 30; await Finish(foe); Check("earned once the fight is over", Knows);
+        }
+
+        private async Task UseGust()
+        {
+            await Rest(); game.Stand(game._world.On(0, 14), 0); Life.Motes = Fight.MaxMotes; var from = Me.Position; var at = Fight.Time; await Run(0.02f, () => Use("gust_step") with { Move = Vector3.Right }); var paid = Fight.MaxMotes - Life.Motes; await Picture("dash", 0.12f);
+            await Run(1, until: () => Fight.Time - at > 0.27); var went = Me.Position - from; await Run(0.3f); Check($"it carries {went.Length():0.0} m to the side for {paid:0.0} motes, and stops", went.X is > 5.8f and < 6.3f && Mathf.Abs(went.Z) < 0.5f && paid is > 3.7 and <= 4 && (Me.Position - from).Length() < 6.8f);
+            Life.Motes = Fight.MaxMotes; at = Fight.Time; var dashes = 0; Me.Leapt += _ => dashes++; await Run(3, () => Use("gust_step") with { Move = Vector3.Back }); Check($"held down for 3 s it goes {dashes} times", dashes == 4);
+            await Run(1); await Run(0.05f, () => new Intent { Jump = true }); await Run(0.15f); dashes = 0; await Run(0.1f, () => Use("gust_step")); Check("not in midair", Me.Lift > 0.2f && dashes == 0); await Walls("gust_step");
+        }
+
+        private async Task EarnShield()
+        {
+            var mage = await Against(Kind.Battlemage, 8); Life.Hp = Full; await Run(8, until: () => Deeds(LiveCounters.SpellsTaken) > 0); Check("a spell that hurts counts", Deeds(LiveCounters.SpellsTaken) == 1 && Life.Hp < Full);
+            foreach (var c in game._creatures) c.Forget(); var raider = await Against(Kind.Raider, 3); await TakeOne(raider, Full); Check("a blade doesn't", Deeds(LiveCounters.SpellsTaken) == 1); Life.Counters[LiveCounters.SpellsTaken] = 30; await Finish(raider); Check("earned once the fight is over", Knows);
+        }
+
+        private async Task UseShield()
+        {
+            var broke = 0; var saved = 0.0; Fight.Shielded += (took, holds) => { saved = took; if (!holds) broke++; };
+            var foe = await Against(Kind.Raider, 3); Life.Motes = Fight.MaxMotes; await Run(0.5f, () => Use("mana_shield")); Check($"it is up for {Fight.ShieldSecondsLeft:0.0} s", Fight.ShieldSecondsLeft > 7); var hurt = await TakeOne(foe, Full); Check($"a blow takes {hurt:0.0} health, and motes stop {saved:0.0}", Math.Abs(hurt - saved) < 0.2); await Picture("holds", 0.05f);
+            await Against(Kind.Raider, 3); Life.Motes = 4.2; await Run(0.5f, () => Use("mana_shield")); await Run(8, () => { Life.Hp = Full; Life.Motes = Math.Min(Life.Motes, 0.5); return new Intent(); }, () => broke > 0); Check("without motes it breaks", broke == 1 && Fight.ShieldSecondsLeft == 0);
+        }
+
+        // ---- the bar ------------------------------------------------------------------------
+
+        private static readonly string[] Plenty = ["power_strike", "battle_cry", "tactical_retreat", "backstab", "feint", "gust_step", "mana_shield", "radiant_bolt", "ember_bolt", "tide_bolt", "parry", "counterblow", "second_wind", "adrenaline", "berserker"];
+
+        /// <summary>The page, and the fullest bar there can be: eight skills and a birthright with a long name.</summary>
+        private async Task Bar()
+        {
+            _id = "bar"; game._race = "human"; game.BeginLife(game.Holding("read_the_blade")); Teach(Life, Plenty); await Run(0.4f); if (Filming) { game._hud.Refresh(30, Fight, null); await Picture("full", 0.2f); }
+            var row = game._hud.Row; var wide = game.GetViewport().GetVisibleRect().Size.X; Check($"eight skills and a birthright fit: the row is {row.Size.X:0} of {wide:0} wide", Fight.SkillBar.Count == 8 && row.Position.X > 4 && row.End.X < wide - 4);
+            await Run(Beat, () => new Intent { Arrange = true }); var page = game._skills; Check($"the page shows {page?.Open.Count} skills", page?.Open.Count == Plenty.Length); if (page is null) return; await Run(0.4f);
+            void Press(string id) => page.Open[id].EmitSignal(BaseButton.SignalName.Pressed);
+            Press("tide_bolt"); await Picture("page"); Press("power_strike"); Check("one from off the bar takes the first place", Fight.SkillBar[0] == "tide_bolt" && !Fight.SkillBar.Contains("power_strike"));
+            Press("feint"); Press("battle_cry"); Check("two on the bar change places", Fight.SkillBar[1] == "feint" && Fight.SkillBar[4] == "battle_cry"); Press("feint"); page.Close(); Check("back puts down what was picked up", game._skills is not null && page.Picked is null); page.Close(); Check("and then closes the page", game._skills is null);
+            var foe = await Against(Kind.Raider, 3); await Run(0.05f); await Run(Beat, () => new Intent { Arrange = true }); Check("not in a fight", game._skills is null && foe.Angry);
         }
     }
 }
