@@ -174,4 +174,14 @@ public class LiveSkillTests
         Assert.Equal(["danger_sense", "fear_resistance", "stone_skin"], f.NearlyEarned(3).Select(n => n.Skill.Id));
         Assert.Equal(["danger_sense", "fear_resistance", "stone_skin", "endurance"], f.NearlyEarned(9).Select(n => n.Skill.Id));   // parry is owned, and ranged hits are under a tenth
     }
+
+    /// <summary>A Slime heals from what it absorbs once the fight is over. If it fell in that fight, it stays fallen.</summary>
+    [Fact]
+    public void AbsorbingNeverRaisesTheFallen()
+    {
+        var f = new LiveCombat(TestData.Content, TestData.NewLife("slime"), TestData.Content.Regions["sunfields"], new Random(3)); Foe weak = Foe("bandit", 0.01), strong = Foe();
+        f.Engage(weak); f.Engage(strong); f.StartSwing(); f.SwingLands(weak); Assert.False(weak.Alive); f.Advance(3); f.Life.Hp = 1;
+        f.FoeStrikes(strong, true); Assert.True(f.Fallen); var end = f.Advance(0.1);
+        Assert.Equal(1, end!.Kills); Assert.True(f.Fallen); Assert.True(f.RevivalSecondsLeft > 0);
+    }
 }

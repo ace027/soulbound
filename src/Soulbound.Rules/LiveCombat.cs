@@ -231,6 +231,7 @@ public sealed partial class LiveCombat
         _result.Fled = !Fallen && !_result.Won;
         var level = Life.LifeLevel;
         var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region }, _startHpFraction, _rng);
+        if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
         CountFight();
         _foes.Clear(); _shaken.Clear();
