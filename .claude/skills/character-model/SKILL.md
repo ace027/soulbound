@@ -14,7 +14,7 @@ Two things decide whether the work is accepted:
 
 ## Never build a person from a script
 
-The first Human was modeled entirely in Blender Python. It went through two rounds of polishing, and the owner's verdict was that it looked as if a three-year-old had made it. More polishing would not have saved it: faces, hands and hair need an artist's base, and VRoid Studio supplies one.
+The first Human was modeled entirely in Blender Python. It went through two rounds of polishing, and the owner rejected it. More polishing would not have saved it: faces, hands and hair need an artist's base, and VRoid Studio supplies one.
 
 So bodies, faces, hands and hair come from VRoid. Scripts recolor them, reshape them a little, and add what VRoid can't make: animal ears, tails, horns, tusks, a pack.
 
