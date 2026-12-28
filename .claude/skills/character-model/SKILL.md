@@ -10,7 +10,7 @@ A body starts as a VRoid Studio project, is finished by a Blender script in `cli
 Two things decide whether the work is accepted:
 
 - **The project owner's eye.** The owner sees front, side and back pictures and says yes before a new body goes into the game. No test replaces that.
-- **The outline.** Each race must be recognizable from its shape alone, and none may look like the Human in a costume. The style is anime, with Genshin Impact as the reference for quality and mood, and always our own design.
+- **The outline.** Each race must be recognizable from its shape alone, and none may look like the Human in a costume. The style is anime at the quality of Genshin Impact, in the game's own look, "Stars in the shade". Read `client/game/art/STYLE.md` before you start: the owner chose it, and it says what a body needs.
 
 ## Never build a person from a script
 
@@ -68,6 +68,8 @@ Name materials `<race>_face`, `<race>_skin`, `<race>_hair`, `<race>_coat` and so
 
 **Give the hair its own shade color** in `Look.cs` (`hairShade`). Without one, the shaded side of the hair turns wine red, which only suits the Human.
 
+**The stars come by themselves.** The game draws the Drift in the shade of every material except `<race>_face` and `<race>_skin`. So name bare skin `skin`, name fur, clothes and hair anything else, and never paint stars, dark blue shade or black outlines into the pictures.
+
 If you change `figure.py`, build every race again and compare. The Human's and the Elf's `.glb` files should come out byte for byte the same unless you meant to change them.
 
 ## 5. Take pictures in the game
@@ -86,6 +88,7 @@ Look at all four sheets yourself before showing anyone, and zoom in where parts 
 - `face.png`: do the eyes look right from the side? Do ears join the head without a gap?
 - `moves.png`: does cloth stretch when an arm goes up? Is the sword in the hand? Do the feet stand on the ground?
 - `light.png`: night, sunset and rain. Nothing should glow or go black.
+- In all of them: faces and bare skin are clean, the shaded side shows stars, and you can still tell what color the clothes are there.
 
 Fix what you find, then run it again. Use `-` in place of the `.vrm` to take pictures without building the body again.
 
