@@ -18,11 +18,11 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false)
     /// <summary>Go somewhere, or stand still once there.</summary>
     public Intent Go(Player me, Vector3 to) { var way = (Den?.Way(me.Position, to) ?? to) - me.Position; way.Y = 0; return new Intent { Move = way.Length() < 0.3f ? Vector3.Zero : way.Normalized() }; }
 
-    /// <summary>Use what the bar offers as soon as it can be paid for: a cry with two or more foes about, a strike on a foe in reach.</summary>
-    private static int Skill(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight, float gap)
+    /// <summary>Use what the bar offers as soon as it can be paid for: a cry with two or more foes about, a strike on a foe in reach, a spell on one in sight.</summary>
+    private static int Skill(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight, Creature foe, float gap)
     {
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
-        for (var i = 0; i < bar.Count; i++) if (fight.Will >= fight.WillCost(bar[i]) && (bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : gap < 5)) return i + 1;
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && (bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : gap < 5)) return i + 1;
         return 0;
     }
 
@@ -40,10 +40,10 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false)
             if (_dodges) want.Dodge = blow < 0.15f; else want.Guard = blow < _lead + 0.1f;
             if (want.Dodge) want.Move = to.Normalized().Rotated(Vector3.Up, 1.4f);
             if (blow > _lead + 0.75f) want.Attack = true;
-            if (blow > 0.6f) want.Skill = Skill(me, creatures, fight, gap);   // it lands first, and stops the blow
+            if (blow > 0.6f) want.Skill = Skill(me, creatures, fight, foe, gap);   // it lands first, and stops the blow
             return want;
         }
-        _seen = null; want.Skill = Skill(me, creatures, fight, gap);
+        _seen = null; want.Skill = Skill(me, creatures, fight, foe, gap);
         if (gap > 1.55f + foe.Bulk) { want.Move = Den is null ? to.Normalized() : Go(me, foe.Position).Move; want.Sprint = gap > 12; } else want.Attack = true;
         return want;
     }

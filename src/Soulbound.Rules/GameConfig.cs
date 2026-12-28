@@ -270,6 +270,13 @@ public sealed class LiveCombatAssumed
     public double BattleCryLastsSeconds { get; set; }
     public double BattleCryFoeDamage { get; set; } = 1;
     public double BattleCryOwnDamage { get; set; } = 1;
+    /// <summary>Spells: how long a known one and one woven by hand take to leave the hand, how far a bolt flies and how fast, how long Flame burns, and how far a push carries.</summary>
+    public double CastSeconds { get; set; }
+    public double HandWovenCastSeconds { get; set; }
+    public double BoltMeters { get; set; }
+    public double BoltMetersPerSecond { get; set; } = 1;
+    public double BurnSeconds { get; set; } = 1;
+    public double PushMeters { get; set; }
 }
 
 /// <summary>Choices for the vertical slice only. The simulator reads none of this.</summary>

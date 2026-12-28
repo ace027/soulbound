@@ -80,18 +80,18 @@ public sealed partial class LiveCombat
         return damage;
     }
 
-    /// <summary>Hurt a creature with a blow of this power. <paramref name="share"/> is how much of a full hit's Will it earns.</summary>
-    private double Deal(Foe foe, double power, double share)
+    /// <summary>Hurt a creature with a blow of this power. <paramref name="share"/> is how much of a full hit's Will it earns. Only what is <paramref name="physical"/> passes through a half-present spirit. Burning is no <paramref name="blow"/>.</summary>
+    private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true)
     {
         var damage = Formulas.Damage(Spec.Combat, power, LifeEngine.Derive(Life).AttackScalar, Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance();
-        if (IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
+        if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt;
         foe.Hp -= damage;
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); }
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
-        GiftAfterHit(foe);
+        if (blow) GiftAfterHit(foe);
         _lastBlow = Time;
         return damage;
     }
@@ -111,8 +111,8 @@ public sealed partial class LiveCombat
 
     public bool StartDodge()
     {
-        if (Fallen || Time < _busyUntil || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
-        LowerGuard(); _dodgeSince = Time;
+        if (Fallen || Time < _busyUntil && !Casting || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
+        StopCasting(); LowerGuard(); _dodgeSince = Time;
         return true;
     }
 
@@ -187,6 +187,7 @@ public sealed partial class LiveCombat
         GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);
         if (Fallen) { _result.KilledBy ??= foe.Def.Id; KilledBy = foe.Def.Id; _fallenAt = Time; Guarding = false; }
         else GiftAfterBlow(foe, stats);
+        StopCasting();   // a guard can't be up while weaving, so this blow came through
         return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
     }
 
@@ -208,7 +209,7 @@ public sealed partial class LiveCombat
         Time += seconds;
         LifeEngine.Advance(Life, seconds / 60, playing: !Fallen);   // the hour spent fallen isn't time lived
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift();
+        AdvanceGift(); AdvanceMagic(seconds);
 
         var standing = _foes.Count(f => f.Alive);
         if (standing > 1) GainWill(Math.Min(standing - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
@@ -234,7 +235,7 @@ public sealed partial class LiveCombat
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
         CountFight();
-        _foes.Clear(); _shaken.Clear();
+        _foes.Clear(); _shaken.Clear(); _burning.Clear();
         return summary;
     }
 

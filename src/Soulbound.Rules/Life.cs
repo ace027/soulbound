@@ -43,6 +43,8 @@ public sealed class LifeState
     public Dictionary<string, int> SitesFound { get; } = new();
     public double Hp { get; set; }
     public double Motes { get; set; }
+    /// <summary>The spell being learned by casting it over and over. Only the played game teaches spells this way.</summary>
+    public string? Learning { get; set; }
     /// <summary>The share of max HP a hazard that caught this character unprepared takes each time it hurts again (0 = nothing lingers), and the play-seconds since it last did.</summary>
     public double LingeringDamage { get; set; }
     public double LingeringSeconds { get; set; }

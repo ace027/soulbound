@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 
 /// <summary>
 /// The vertical slice so far: six races, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--trained" starts the first life with the skills the slice teaches. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--magic" learns and throws every spell. "--trained" starts the first life with the skills the slice teaches, and "--spells" with the three bolts as well. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -44,14 +44,14 @@ public partial class Main : Node3D
     private float _idle;
     private double _botGiftAt = 2;
     private Bot? _bot;
-    private string? _skillShots, _shots, _turntable, _tour, _fightShots, _birthShots, _raceShots, _evolutionShots;
+    private string? _skillShots, _shots, _turntable, _tour, _fightShots, _birthShots, _raceShots, _evolutionShots, _spellShots;
     private Delve? _delve;
-    private bool _tryControls, _tryGifts, _tryRaces, _tryEvolutions, _held, _inTown;
+    private bool _tryControls, _tryGifts, _tryRaces, _tryEvolutions, _tryMagic, _held, _inTown;
     private double _playFor, _played;
     private int _seed = 7;
     private readonly List<double> _frames = [];
     private int _fights, _won, _falls, _skillsUsed;
-    private bool _trained, _filming;
+    private bool _trained, _filming, _spells;
     private readonly Dictionary<BlowOutcome, int> _blows = new();
 
     public override void _Ready()
@@ -75,8 +75,11 @@ public partial class Main : Node3D
             if (arg == "--gifts") _tryGifts = true;
             if (arg.StartsWith("--skill-shots=")) { _skillShots = arg[14..]; _trained = _tryGifts = true; }
             if (arg == "--trained") _trained = true;
+            if (arg == "--spells") _trained = _spells = true;
             if (arg.StartsWith("--race-shots=")) { _raceShots = arg[13..]; _tryGifts = true; }
             if (arg == "--races") _tryGifts = _tryRaces = true;
+            if (arg == "--magic") _tryGifts = _tryMagic = true;
+            if (arg.StartsWith("--spell-shots=")) { _spellShots = arg[14..]; _tryGifts = _trained = _spells = true; }
             if (arg == "--ready") ready = true;
             if (arg == "--evolutions") _tryGifts = _tryEvolutions = true;
             if (arg.StartsWith("--evolution-shots=")) { _evolutionShots = arg[18..]; _tryGifts = true; }
@@ -101,7 +104,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryMagic) TryMagic(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_tour is not null) Tour.Take(this, _world, _camera, _hud, _dungeon, _tour);
     }
@@ -109,7 +112,7 @@ public partial class Main : Node3D
     /// <summary>Put a new life into the world at the wayshrine. The creatures are new, but the world itself goes on: its day and weather never start over.</summary>
     private void BeginLife(LifeState life)
     {
-        if (_trained && _soul.Lives == 0) Train(life);
+        if (_trained && _soul.Lives == 0) Train(life); if (_spells && _soul.Lives == 0) TrainSpells(life);
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
@@ -125,6 +128,7 @@ public partial class Main : Node3D
         _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
+        BeginMagic();
         AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects);
         if (life.Birthright is { } born) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
@@ -182,11 +186,14 @@ public partial class Main : Node3D
         if (_drift is not null) { _drift.Step(dt); if (_drift is not null && _bot is not null && _deathShots is null) DriftForTheBot(dt); return; }
         if (_tree is not null || _change is not null) { StepEvolution(dt); return; }
         if (_bot is not null && _fight.CanEvolve) want.Evolve = MayEvolve;
+        if (_weaving is not null) { _weaving.Step(dt); return; }
+        if (want.Weave) { OpenWeaving(); if (_weaving is not null) return; }
         if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
         if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
         _player.Step(dt, want);
         foreach (var b in _creatures) b.Step(dt);
+        _bolts.Step(dt);
         if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
         if (_fight.Fallen && _fallen is null) Fall();   // a borrowed minute can run out when no one is fighting
         _gifts.Step(dt);
@@ -258,7 +265,7 @@ public partial class Main : Node3D
 
     private void OnRefused(SkillUse why)
     {
-        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why == SkillUse.NoTarget ? "skill.no_target" : "skill.no_will"), new Color("d5def2"), 0.45f);
+        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NotEnoughMotes => "skill.no_motes", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
     }
 
     private void OnAttacked(Creature by, Blow blow)
@@ -351,7 +358,7 @@ public partial class Main : Node3D
 
     // ---- controls ------------------------------------------------------------------
 
-    private bool _attack, _dodge, _jump, _use, _gift, _evolve;
+    private bool _attack, _dodge, _jump, _use, _gift, _evolve, _weave;
     private int _skill;
 
     /// <summary>Take the mouse for looking around, or give it back. Taking pictures leaves it alone.</summary>
@@ -363,10 +370,10 @@ public partial class Main : Node3D
         var look = new Vector2(Stick(JoyAxis.RightX), Stick(JoyAxis.RightY)); if (look != Vector2.Zero) _camera.Turn(look * 0.045f);
         var want = new Intent
         {
-            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Evolve = _evolve, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
+            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Evolve = _evolve, Weave = _weave, Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
             Guard = _held && Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder),
         };
-        _attack = _dodge = _jump = _use = _gift = _evolve = false; _skill = 0;
+        _attack = _dodge = _jump = _use = _gift = _evolve = _weave = false; _skill = 0;
         return want;
     }
 
@@ -383,6 +390,7 @@ public partial class Main : Node3D
             return;
         }
         if (_tree is not null || _change is not null) { EvolutionInput(e); return; }
+        if (_weaving is not null) { WeavingInput(e); return; }
         switch (e)
         {
             case InputEventMouseMotion m when _held: _camera.Turn(m.Relative * 0.0026f); break;
@@ -397,14 +405,15 @@ public partial class Main : Node3D
                 if (k.PhysicalKeycode is Key.Q or Key.Ctrl) _dodge = true;
                 if (k.PhysicalKeycode == Key.E) _use = true;
                 if (k.PhysicalKeycode == Key.F) _gift = true;
-                if (k.PhysicalKeycode is >= Key.Key1 and <= Key.Key4) _skill = (int)(k.PhysicalKeycode - Key.Key1) + 1;
+                if (k.PhysicalKeycode is >= Key.Key1 and <= Key.Key8) _skill = (int)(k.PhysicalKeycode - Key.Key1) + 1;
                 if (k.PhysicalKeycode == Key.T) NextTitle();
                 if (k.PhysicalKeycode == Key.R) _evolve = true;
+                if (k.PhysicalKeycode == Key.C) _weave = true;
                 if (k.PhysicalKeycode == Key.Escape) Hold(!_held);
                 break;
-            // With the left trigger held, the four face buttons are the skill bar and nothing else.
-            case InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X or JoyButton.Y or JoyButton.B or JoyButton.A } face when Input.GetJoyAxis(0, JoyAxis.TriggerLeft) > 0.4f:
-                _skill = face.ButtonIndex switch { JoyButton.X => 1, JoyButton.Y => 2, JoyButton.B => 3, _ => 4 };
+            // With a trigger held, the four face buttons are the skill bar and nothing else: the left one for the first four, the right one for the rest.
+            case InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X or JoyButton.Y or JoyButton.B or JoyButton.A } face when Held(JoyAxis.TriggerLeft) || Held(JoyAxis.TriggerRight):
+                _skill = face.ButtonIndex switch { JoyButton.X => 1, JoyButton.Y => 2, JoyButton.B => 3, _ => 4 } + (Held(JoyAxis.TriggerLeft) ? 0 : 4);
                 break;
             case InputEventJoypadButton { Pressed: true } j:
                 if (j.ButtonIndex == JoyButton.X) _attack = true;
@@ -413,11 +422,14 @@ public partial class Main : Node3D
                 if (j.ButtonIndex == JoyButton.Y) _use = true;
                 if (j.ButtonIndex == JoyButton.DpadUp) NextTitle();
                 if (j.ButtonIndex == JoyButton.DpadDown) _evolve = true;
+                if (j.ButtonIndex == JoyButton.DpadLeft) _weave = true;
                 // Both bumpers together: the left one alone guards.
                 if (j.ButtonIndex == JoyButton.RightShoulder && Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder) || j.ButtonIndex == JoyButton.LeftShoulder && Input.IsJoyButtonPressed(0, JoyButton.RightShoulder)) _gift = true;
                 break;
         }
     }
+
+    private static bool Held(JoyAxis trigger) => Input.GetJoyAxis(0, trigger) > 0.4f;
 
     /// <summary>Show the next title this life owns.</summary>
     private void NextTitle()
@@ -499,6 +511,15 @@ public partial class Main : Node3D
         await Wait(0.8); await Ready(); Trigger(1); await Wait(0.05); Pad(JoyButton.X, true); Pad(JoyButton.X, false); await Wait(0.15); Must(_fight.CurrentTechnique is not null && _fight.CurrentSwing is null, "the left trigger and X is Power Strike, not a swing");
         await Wait(1.1); await Ready(); Trigger(1); await Wait(0.05); var ground = _player.Lift; foreach (var b in new[] { JoyButton.A, JoyButton.B }) { Pad(b, true); Pad(b, false); await Wait(0.15); } Must(!_fight.Dodging && _player.Lift <= ground + 0.05f, "with the trigger held A and B neither jump nor dodge");
         Trigger(0); await Ready();
+
+        // Magic: a page of its own, and a second set of four on the other trigger.
+        boar.Forget(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); await Wait(0.3); void Fill() => _fight.Life.Motes = _fight.MaxMotes;
+        Pad(JoyButton.DpadLeft, true); Pad(JoyButton.DpadLeft, false); await Wait(0.3); var paged = _weaving is not null; Pad(JoyButton.B, true); Pad(JoyButton.B, false); await Wait(0.3); Must(paged && _weaving is null && !_fight.Dodging, "D-pad left opens the Weaving page, and B closes it without a dodge");
+        Press(Key.C, true); Press(Key.C, false); await Wait(0.4); Must(_weaving is not null && !_held, "C opens it and frees the mouse"); if (_weaving is null) { GetTree().Quit(1); return; }
+        await Hit(_weaving.Open["ember_bolt"]); await Wait(0.2); Must(_weaving is null && _held && _fight.Learning == "ember_bolt", "a click takes up Ember Bolt"); Press(Key.Key3, true); Press(Key.Key3, false); await Wait(0.3); Must(_fight.Casting, "3 begins to weave it"); await Until(() => !_fight.Casting); Must(_fight.CastsOf("ember_bolt") == 1, "and one cast is counted");
+        TrainSpells(_fight.Life); await Until(() => _fight.CurrentTechnique is null); Fill(); Press(Key.Key5, true); Press(Key.Key5, false); await Wait(0.15); Must(_fight.CurrentTechnique?.Id == _fight.SkillBar[4], $"5 is {_fight.SkillBar[4]}"); await Until(() => _fight.CurrentTechnique is null && _bolts.Flying == 0);
+        Fill(); Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 1 }); await Wait(0.05); Pad(JoyButton.X, true); Pad(JoyButton.X, false); await Wait(0.15); Must(_fight.CurrentTechnique?.Id == _fight.SkillBar[4] && _fight.CurrentSwing is null && !_fight.Guarding, "so is the right trigger and X, which neither swings nor guards"); Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 0 });
+        await Until(() => _fight.CurrentTechnique is null && _bolts.Flying == 0); _fight.Life.Motes = 0; Press(Key.Key5, true); Press(Key.Key5, false); await Wait(0.1); Must(_fight.CurrentTechnique is null, "without motes 5 does nothing"); _fight.Life.Learning = null; Stand(boar.Position + new Vector3(0, 0, -3), 0); boar.Provoke(); foreach (var spell in _fight.Weavable) _fight.Life.Skills.Remove(spell.Id); foreach (var spell in _fight.Weavable) _fight.Life.Counters[LiveCounters.Casts(spell.Id)] = 0;
 
         // What is nearly earned moves with the blow that adds to it, while the fight goes on.
         var deeds = new Dictionary<string, double> { [Counters.DamageTaken] = 450, [Counters.NearDeathFights] = 16, [Counters.Ambushes] = 7, [Counters.TerrorFoesFaced] = 5 }; foreach (var (deed, by) in deeds) _fight.Life.Counters[deed] = by;

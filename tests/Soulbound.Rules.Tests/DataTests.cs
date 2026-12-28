@@ -114,8 +114,8 @@ public class DataTests
     public void SkillsAreSplitBySystemAndEachFileHoldsOnlyItsOwn()
     {
         var files = Directory.GetFiles(DataDir, "skills.*.json").Select(Path.GetFileName).Order().ToArray();
-        Assert.Equal(["skills.astral.json", "skills.general.json", "skills.magic.json", "skills.will.json"], files);
-        Assert.All(Content.Skills.Values.Where(s => s.System == "magic"), s => Assert.Contains($"\"id\": \"{s.Id}\"", File.ReadAllText(Path.Combine(DataDir, "skills.magic.json"))));
+        Assert.Equal(["skills.astral.json", "skills.general.json", "skills.magic.game.json", "skills.magic.json", "skills.will.json"], files);
+        Assert.All(Content.Skills.Values.Where(s => s.System == "magic"), s => Assert.Contains($"\"id\": \"{s.Id}\"", File.ReadAllText(Path.Combine(DataDir, s.GameOnly ? "skills.magic.game.json" : "skills.magic.json"))));
     }
 
     [Fact]
@@ -172,6 +172,7 @@ public class DataTests
     [InlineData("config.json", "config.schema.json")]
     [InlineData("races.json", "race.schema.json")]
     [InlineData("skills.magic.json", "skill.schema.json")]
+    [InlineData("skills.magic.game.json", "skill.schema.json")]
     [InlineData("skills.will.json", "skill.schema.json")]
     [InlineData("skills.astral.json", "skill.schema.json")]
     [InlineData("skills.general.json", "skill.schema.json")]

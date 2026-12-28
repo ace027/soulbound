@@ -38,7 +38,8 @@
         }
       ],
       "source": "designer",
-      "target": "single"
+      "target": "single",
+      "weave": { "core": [ { "aspect": "fire", "count": 3, "energy": 2 } ], "shape": "imbue" }
     },
     {
       "id": "frost_grip",
