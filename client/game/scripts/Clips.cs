@@ -12,12 +12,13 @@ public partial class Main
 {
     private const float WideFov = 52;
     private Bot? _clipBot;
+    private bool _clipHud;
 
     private async void TakeClip(string what)
     {
         try
         {
-            var parts = what.Split(':'); float? seconds = parts.Length > 1 ? float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : null;
+            var parts = what.Split(':'); if (parts[0].EndsWith("+hud")) { _clipHud = true; parts[0] = parts[0][..^4]; } float? seconds = parts.Length > 1 ? float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : null;
             await Frame();
             await (parts[0] switch
             {
@@ -28,6 +29,8 @@ public partial class Main
                 "dawn" => Morning(seconds ?? 6), "rain" => RainInTown(seconds ?? 5), "bridge" => Walk("bridge", seconds ?? 6, 9.5, 0.7f, new(20, 150), new(20, 173), new(20, 196), new(20, 236)),
                 "gate" => Walk("gate", seconds ?? 7, 10.5, 0.35f, new(20, 180), new(20, 236), new(20, 252)), "temple" => Walk("temple", seconds ?? 4, 14, -0.5f, new(20, 274), new(20, 288), new(20, 294.5f)), "river" => Walk("river", seconds ?? 6, 16.5, 0.9f, new(-60, 150), new(-60, 190)),
                 "block" => Blocks(seconds ?? 7), "guard" => TimedGuard(seconds ?? 6), "strike" => OneSkill("power_strike", seconds ?? 5), "cry" => OneSkill("battle_cry", seconds ?? 5), "slime-fight" => SlimeFight(seconds ?? 6),
+                "play-walk" => PlayWalk(seconds ?? 8), "play-boar" => PlayFight(seconds ?? 12, "human", false, Boars().Take(1)), "play-slime" => PlayFight(seconds ?? 12, "slime", false, Boars().Take(1)), "play-raiders" => PlayFight(seconds ?? 12, "human", true, _creatures.Where(c => c.Kind == Kind.Raider && c.Room < 0)),
+                "play-door" => PlayDoor(seconds ?? 8), "play-dungeon" => PlayRoom(seconds ?? 14, 0), "play-boars" => PlayRoom(seconds ?? 14, 2), "play-guardian" => PlayRoom(seconds ?? 16, 4),
                 "place" => FindPlace(seconds ?? 6), "tree" => PageOfForms(seconds ?? 6),
                 "fall" => LastBlow(seconds ?? 5), "fallen" => HourOfTheSoul(seconds ?? 7), "drift" => InTheDrift(seconds ?? 12), "reborn" => RebornAs("slime", seconds ?? 8),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
@@ -50,7 +53,7 @@ public partial class Main
     /// <param name="each">Called every frame after the world has moved, with how far through the shot it is, from 0 to 1.</param>
     private async Task Film(float seconds, Action<float> each, Func<Intent>? want = null, Func<bool>? until = null, bool show = false, bool heal = true)
     {
-        var hud = show || OS.GetCmdlineUserArgs().Contains("--hud"); var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); ulong first = 0;
+        var hud = show || _clipHud || OS.GetCmdlineUserArgs().Contains("--hud"); var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); ulong first = 0;
         const int settle = 4;   // the first pictures after a cut still show the old place
         for (var i = -settle; i < frames && until?.Invoke() != true; i++)
         {
@@ -260,5 +263,52 @@ public partial class Main
     private async Task RebornAs(string race, float seconds)
     {
         Enlarge(); await UntilDrift(); await Prepare(16); _drift!.DrawFor(race); _drift.BeReborn(); await Prepare(0.5f); await Film(seconds, _ => { }, heal: false);
+    }
+
+    // ---- gameplay ---------------------------------------------------------------------
+
+    /// <summary>The game as a player sees it: its own camera and the display, and nobody healed. The test bot plays.</summary>
+    private async Task Play(float seconds, Func<Intent> want, float side = 0.5f)
+    {
+        _camera.Release(); _camera.Distance = 4.6f; _camera.Pitch = -0.2f; _camera.Yaw = _player.Yaw; _camera.Snap(_player.Position); Enlarge(); var dt = Step();
+        await Film(seconds, _ =>
+        {
+            var foe = Focus(); var to = foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + side;
+            _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, to, 1 - Mathf.Exp(-1.6f * dt)); _camera.Fov = Lens(WideFov);
+        }, want, show: true, heal: false);
+    }
+
+    /// <summary>A life that starts where the shot needs it, with the skills already earned or not.</summary>
+    private void Live(string race, bool trained) { _trained = trained; _race = race; BeginLife(Holding(null)); }
+
+    private async Task PlayWalk(float seconds)
+    {
+        Live("human", false); Light(9.5); var road = Land.Roads[0]; Stand(_world.On(road[3].X, road[3].Y), 0); var step = 4;
+        await Play(seconds, () =>
+        {
+            var here = new Vector2(_player.Position.X, _player.Position.Z); while (step < road.Length - 1 && here.DistanceTo(road[step]) < 2) step++;
+            var way = (road[step] - here).Normalized(); return new Intent { Move = new Vector3(way.X, 0, way.Y), Sprint = true };
+        });
+    }
+
+    private async Task PlayFight(float seconds, string race, bool trained, IEnumerable<Creature> who)
+    {
+        var kind = who.First().Kind; var count = who.Count(); Live(race, trained); Light(10); var foes = _creatures.Where(c => c.Kind == kind && c.Room < 0).Take(count).ToList(); var bot = new Bot(7);
+        Stand(foes[0].Position + new Vector3(0, 0, -7), 0); foreach (var c in foes) c.Provoke(); await Play(seconds, () => bot.Think(_player, _creatures, _fight));
+    }
+
+    /// <summary>Up to the ruin's door, which says how strong one should be, and through it.</summary>
+    private async Task PlayDoor(float seconds)
+    {
+        Live("human", true); Light(16.5); var before = new Vector3(0, 0, 9).Rotated(Vector3.Up, _dungeon.DoorYaw); Stand(_dungeon.Door + before, _dungeon.DoorYaw + Mathf.Pi); var bot = new Bot(7); var age = 0f;
+        await Play(seconds, () => { age += Step(); if (_travel >= 0 || Dungeon.Under(_player.Position)) return new Intent(); var want = bot.Go(_player, _dungeon.Door); want.Use = age > seconds * 0.6f; return want; });
+    }
+
+    /// <summary>One room of the dungeon, with everyone in it.</summary>
+    private async Task PlayRoom(float seconds, int room)
+    {
+        Live("human", true); Descend(); await Prepare(0.2f); var bot = new Bot(7) { Den = _dungeon }; if (room > 0) { Stand(_dungeon.Middle(room) + new Vector3(0, 0, room == 4 ? -1 : 0), 0); await Prepare(0.2f); }
+        foreach (var c in _dungeon.All.Where(d => d.Room == room && !d.Hidden)) c.Provoke();
+        await Play(seconds, () => bot.Think(_player, _creatures, _fight));
     }
 }
