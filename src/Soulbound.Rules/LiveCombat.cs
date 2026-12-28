@@ -75,11 +75,18 @@ public sealed partial class LiveCombat
         if (Fallen || !foe.Alive || CurrentSwing is not { } swing || Time > _busyUntil || !swing.Landed.Add(foe)) return 0;
         Join(foe);
         // Power and Will follow the length of the swing, so a chain deals exactly what the simulator's one attack per interval does.
-        var share = swing.Share;
-        var damage = Formulas.Damage(Spec.Combat, Assumed.BasicAttackPower * share, LifeEngine.Derive(Life).AttackScalar, Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance();
+        var damage = Deal(foe, Assumed.BasicAttackPower * swing.Share, swing.Share);
+        if (swing.Step == Live.SwingSeconds.Length - 1) CountHeavy(foe);
+        return damage;
+    }
+
+    /// <summary>Hurt a creature with a blow of this power. <paramref name="share"/> is how much of a full hit's Will it earns.</summary>
+    private double Deal(Foe foe, double power, double share)
+    {
+        var damage = Formulas.Damage(Spec.Combat, power, LifeEngine.Derive(Life).AttackScalar, Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance();
         if (IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
-        damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe);
+        damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt;
         foe.Hp -= damage;
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) _result.Killed.Add(foe);
@@ -170,7 +177,7 @@ public sealed partial class LiveCombat
         if (foe.Def.Tags.Contains("ice") && LifeEngine.IsActive(Life, "cold_resistance")) damage *= 1 - fx.ColdResistanceReduction;
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
         if (Guarding) damage *= Live.GuardDamageTaken;
-        damage *= GiftDamageFrom(foe, stats);
+        damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe);
         if (foe.Def.Tags.Contains("fire")) _result.FireDamage += damage;
         if (foe.Def.Tags.Contains("ice")) _result.ColdDamage += damage;
         var least = GiftKeepsStanding(foe, damage) ? 1 : 0;
@@ -200,7 +207,7 @@ public sealed partial class LiveCombat
         if (seconds <= 0) return null;
         Time += seconds;
         LifeEngine.Advance(Life, seconds / 60, playing: !Fallen);   // the hour spent fallen isn't time lived
-        if (Time > _busyUntil) CurrentSwing = null;
+        if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
         AdvanceGift();
 
         var standing = _foes.Count(f => f.Alive);
@@ -226,7 +233,7 @@ public sealed partial class LiveCombat
         var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region }, _startHpFraction, _rng);
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
         CountFight();
-        _foes.Clear();
+        _foes.Clear(); _shaken.Clear();
         return summary;
     }
 

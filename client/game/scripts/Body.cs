@@ -12,6 +12,9 @@ public sealed record Body(string Model, bool Own, float Tall, float Wide)
     /// <summary>What to stretch the model by. A race's own model is made at its real size.</summary>
     public Vector3 Stretch => Own ? Vector3.One : new Vector3(Wide, Tall, Wide);
 
+    /// <summary>How long its steps are against the clips' own. Clips made for the body itself fit as they are.</summary>
+    public float Step => Own ? 1 : Tall;
+
     public static Body Of(ContentSet content, RaceDef race)
     {
         var size = content.Config.Assumed.Slice.BodyOf(race); var own = ResourceLoader.Exists($"res://models/{race.Id}.glb");
@@ -24,7 +27,7 @@ public sealed record Body(string Model, bool Own, float Tall, float Wide)
         var body = Of(content, race); var skill = race.LockedSkill.Id;
         var traits = Ui.Word(content, "race.skill", content.Name("skill", skill), content.Text("skill", skill, "effect")) + "\n" + Ui.Word(content, "drift.limit", content.Text("race", race.Id, "hardLimit"));
         var notes = content.Strings[$"race.{race.Id}.now"];
-        if (!body.Own) notes += "\n" + (body.Tall == 1 ? Ui.Word(content, "drift.stand_in", content.Name("race", race.Id)) : Ui.Word(content, "race.stand_in"));
+        if (!body.Own) notes += "\n" + Ui.Word(content, "race.stand_in");
         return (traits, notes);
     }
 }

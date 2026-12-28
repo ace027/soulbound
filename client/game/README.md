@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are eight kinds of creatures to fight, a small dungeon under the old ruin, Parry to earn by blocking 50 melee hits, a birthright for every life, titles, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are eight kinds of creatures to fight, a small dungeon under the old ruin, three fighting skills to earn and use, a birthright for every life, titles, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 ## Play it
 
@@ -22,6 +22,7 @@ The first time, run `godot --headless --path client/game --import` before playin
 | Dodge | Q or Ctrl | B |
 | Jump | Space | A |
 | Use (doors, chests, the core) | E | Y |
+| Use a skill | 1 to 4 | Hold LT, then X, Y, B or A |
 | Use an active birthright | F | LB and RB together |
 | Show the next title | T | D-pad up |
 | Zoom, free the mouse | Wheel, Esc | |
@@ -36,10 +37,20 @@ The first time, run `godot --headless --path client/game --import` before playin
 
 Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life picks one of the four Humanoids; later the Drift draws.
 
-- **Bodies.** The Human and the Elf have bodies of their own. For the other races the Human stands in at that race's size (`assumed.slice.bodies` in `data/config.json`, test values). Size never changes speed, reach or damage. Add `models/dwarf.glb` and the game uses it for Dwarves, unstretched. It needs the Human's skeleton and clips, and materials named like his (`dwarf_face`, `dwarf_hair`). `Body` decides this.
+- **Bodies.** The Human, the Elf and the Slime have bodies of their own. For the other races the Human stands in at that race's size (`assumed.slice.bodies` in `data/config.json`, test values). Size never changes speed, reach or damage. Add `models/dwarf.glb` and the game uses it for Dwarves, unstretched. It needs the Human's skeleton and clips, and materials named like his (`dwarf_face`, `dwarf_hair`). `Body` decides this.
+- **The Slime** is made by `art/slime.py` and drawn by `shaders/jelly.gdshader`. It has the Human's clips but no sword: it strikes by stretching the part of its skin that hangs on the bone `hand_R`.
 - **What works here:** Versatility's faster skills, a Slime's healing from what it defeats, and Feral Instinct. A Beastfolk slips the first unguarded blow of a fight from an ambusher, such as the Mimic. That earns no Will and teaches nothing.
 - **Goblins** are not welcome in Dawnwick, and Wayfinder doesn't lead them there.
 - **What does nothing yet:** Sylvan Step, Deep Forge, Scavenger, and the limits of the Elf, Dwarf and Beastfolk. Nothing here tracks, crafts, swims or trades. The cards say so (`race.*.now` in the strings).
+
+## Skills in a fight
+
+- **The bar** has four places on keys 1 to 4, filled in the order skills are earned. A skill is gold while there is Will enough for it. Will starts each fight low and fills by hitting, timing guards and dodges, and being hurt. Parry works through the guard, so it takes no place.
+- **Parry:** block 50 melee hits. A guard raised just in time stops the blow and staggers.
+- **Power Strike:** land 50 heavy hits (the third swing of a chain) on 5 or more kinds of foes. Each foe a heavy swing hits counts once. The fifth kind is only met in the dungeon, or by taking on someone far too strong. The rule in the data also accepts 50 kills across 5 species, because the simulator has no heavy swings. It costs 11.6 Will, takes a second, hits one foe and staggers it, which stops the blow it was making.
+- **Battle Cry:** fight outnumbered 10 times. It costs 6 Will. Foes within 10 m who are already fighting and not behind a wall deal 20% less damage for 8 seconds, and the player deals 10% more. Using it again renews it.
+- `src/Soulbound.Rules/LiveSkills.cs` decides all of this. Battle Cry's numbers are test values under `assumed.liveCombat`. `Player` moves and `Main` shows it. A `skill.*.now` string says what a skill does here.
+- **To judge fights with the skills at hand**, start with `--trained`: a normal first birth, but the life already knows all three and is level 6. The screen says "Test start". Nothing is saved, so nothing carries over.
 
 ## Birthrights and titles
 
@@ -70,7 +81,7 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 - `art/` holds the Blender scripts that make every file in `models/`. Change a script and run it again, for example `blender -b -P client/game/art/mimic.py -- client/game/models/mimic.glb`. Add a folder at the end to get preview pictures.
 - **The Human** starts in VRoid Studio 2.18.1 and is finished by a script: `blender -b -P client/game/art/human.py -- client/game/models/human.glb Human.vrm`. The script recolors the outfit, splits the coat into tails, adds the hair's spikes and streaks, and puts everything on the game's skeleton with its moves and sword. `Human.vrm` and its `human.vroid` project are not in this repository. They are on the project owner's PC in `characters/human`, next to the repository folder.
 - **The Elf** is made the same way: `blender -b -P client/game/art/elf.py -- client/game/models/elf.glb Elf.vrm`. The script recolors the outfit, sharpens the ears, lowers the boot heels and lays the hair over the hood. `Elf.vrm` and `elf.vroid` are in `characters/elf` on the same PC.
-- `art/figure.py` holds what every race shares: the skeleton, the sword, every move and the way VRoid's parts are moved over. After a change there, build every race again.
+- `art/figure.py` holds what the races from VRoid share: the skeleton, the sword, every move and the way VRoid's parts are moved over. After a change there, build each of them again.
 - **VRoid terms** (vroid.com/en/studio/guidelines, read 2026-12-27): exported models may be edited and used in commercial games unless an item shows its own terms. We used only built-in items: the masculine base, one face set, one shaggy mullet hair set, and the outfit "Long Coat (Stand-up Collar)" with its trousers and boots. Checked in VRoid Studio 2.18.1 on 2026-12-27: it shows no terms of its own on any of these items or on the export screens. The Elf uses the same base and face, the long straight hair set with bangs, the caped coat "Dress (Long Sleeve)", "Pants (No Crease)" and brown lace-up long boots, all built in. Checked the same way on 2026-12-27 for the hair, coat, trousers and boots: no terms shown. Check again if VRoid Studio or an item changes. An in-game character creator that changes or combines VRoid parts needs a separate license from pixiv.
 - All words come from `data/strings.en.json`, under `ui.`.
 
@@ -88,21 +99,25 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
 - `--race-shots=FOLDER`: pictures of the race cards and of each race born, guarding, fighting, fallen and reborn. Add `--fixed-fps 30` before the `--`, and `--only=cards,goblin-born` for some of them.
-- `--birth-shots=FOLDER`: pictures of the first birth and of birthrights in play. Add `--fixed-fps 30` before the `--`, and `--only=keen_nose` for one of the later ones.
-- `--studio=FOLDER`: pictures of the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.
+- `--birth-shots=FOLDER`: pictures of the first birth and of birthrights in play. Add `--fixed-fps 30` before the `--`, and `--only=keen_nose` for one of the later ones. `--only=longest` shows both birth screens with the longest texts they can hold.
+- `--studio=FOLDER`: pictures of the Slime, the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.
 - `--model=FOLDER`: saves the Human (or another race, with `--race=elf`) from all sides, near and far, plus a sheet of every move, in the game's own light, and at night, at sunset and in rain.
+- `--trained`: a test start whose first life knows Parry, Power Strike and Battle Cry. Works with the others, for example `--delve`.
+- `--skill-shots=FOLDER`: pictures of the skills in use, the bar and the card. Add `--fixed-fps 60` before the `--`, and `--only=3-land,5-cry` for some of them.
 - `--shots=FOLDER`: saves pictures of the shrine, the Human, a boar, a fight and the unlock. Add `--fixed-fps 60` before the `--` so motion looks right.
 - `--death-shots=FOLDER`: saves eleven pictures from a fall to the second life. Use `--fixed-fps 30`, and `--only=6-drift,9-born` for some of them.
 - `--hour=22.5`: starts the world at that time of day. Works with the others, for example to see a fall at night.
 - `--tour=FOLDER`: saves pictures of the region at set places, hours and weathers, with triangle and draw counts. Add `--only=valley,night` for some of them; the list is in `Tour.cs`.
-- `--walk`: sends the player over the bridge, up the temple steps, through a gate, the river and a field, and against walls, then runs from the Knight, the Slayer and the Battlemage. Prints what went wrong, if anything.
+- `--walk` and `--walk --race=slime`: run both, because the Slime's body is much lower than the others. Each sends the player over the bridge, up the temple steps, through a gate, the river and a field, and against walls, then runs from the Knight, the Slayer and the Battlemage. Prints what went wrong, if anything.
 
 ## Known limits
 
 - The town is empty and its doors don't open. Townspeople need the finished Human. Once they live there, new souls should start there instead of at the wayshrine, as the spec says.
 - Time and weather only change the look. The aether shifts in the spec wait until the slice has magic.
 - Guarding spells isn't in the spec. For now a guard works on them, but only melee hits count toward Parry.
-- The Knight, Battlemage and Slayer take minutes to beat with plain attacks, because skills can be earned but not used yet.
+- No magic can be earned here: nothing in the Sunfields gives enough fire, ice, lightning or light affinity. Only the three fighting skills above do something when used.
+- The spec's second set of four skills uses Q, E, R and F, which the slice uses for other things.
+- The Battle Will tab lists Power Strike at 10 Will. The Numbers tab's formula gives 11.6, and the game and the simulator use that.
 - Crystals are only counted on screen until there are items.
 - System fonts stand in for Marcellus and Figtree.
 - No saving, sound or other players yet. Closing the game forgets the soul, and nobody can answer a call for help.

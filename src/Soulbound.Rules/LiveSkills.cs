@@ -1,0 +1,102 @@
+namespace Soulbound.Rules;
+
+/// <summary>What asking for a skill came to.</summary>
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget }
+
+/// <summary>A strike in the making. It is paid for when it starts and lands once.</summary>
+public sealed record Technique(string Id, double Seconds) { internal bool Landed { get; set; } }
+
+/// <summary>
+/// The active skills a player uses by hand. Power and cost follow the same formulas as in <see cref="Combat.Fight"/>; what the spec leaves open is in assumed.liveCombat.
+/// Parry isn't here: it works through the guard, and a guard never takes a slot.
+/// </summary>
+public sealed partial class LiveCombat
+{
+    public const int SkillSlots = 4;
+    private const string BattleCry = "battle_cry";
+    private readonly Dictionary<Foe, double> _shaken = [];
+    private double _cryUntil;
+
+    /// <summary>The active skills this life can use in a fight, in the order they were earned.</summary>
+    public IReadOnlyList<string> SkillBar => Life.Skills.Keys.Where(WorksHere).Take(SkillSlots).ToList();
+
+    /// <summary>The strike the player is making, if any.</summary>
+    public Technique? CurrentTechnique { get; private set; }
+    /// <summary>How long the last Battle Cry still lifts the player.</summary>
+    public double CrySecondsLeft => Math.Max(0, _cryUntil - Time);
+    /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
+    public bool Shaken(Foe foe) => _shaken.GetValueOrDefault(foe) > Time;
+
+    private bool WorksHere(string id) => IsStrike(id) || id == BattleCry;
+    private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", System: "will", Power: > 0, Target: not "area" };
+    public double WillCost(string id) => Formulas.WillCost(Spec.Will, _c.Skills[id].Power ?? 0);
+
+    /// <summary>Use a skill. <paramref name="reached"/> is who a strike is meant for, or who can hear a cry: the caller knows what stands in between. Nothing is spent unless it starts.</summary>
+    public SkillUse StartSkill(string id, IReadOnlyCollection<Foe> reached)
+    {
+        if (!Life.Skills.ContainsKey(id) || !WorksHere(id)) return SkillUse.NotKnown;
+        if (Fallen || Time < _busyUntil || Dodging) return SkillUse.Busy;
+        // A cry shakes those already fighting. It never wakes anyone.
+        var foes = reached.Where(f => f.Alive && (id != BattleCry || _foes.Contains(f))).ToList();
+        if (foes.Count == 0) return SkillUse.NoTarget;
+        if (Will < WillCost(id)) return SkillUse.NotEnoughWill;
+
+        LowerGuard(); Will -= WillCost(id); CurrentSwing = null;
+        var seconds = id == BattleCry ? Live.BattleCrySeconds : Assumed.PlayerAttackIntervalSeconds;   // a strike takes as long as the simulator's one attack
+        _busyUntil = Time + seconds;
+        if (id == BattleCry) 
+        {
+            _cryUntil = Time + Live.BattleCryLastsSeconds; foreach (var f in foes) _shaken[f] = _cryUntil;   // again renews it, and never adds up
+            CountUse(id);
+        }
+        else CurrentTechnique = new Technique(id, seconds);
+        return SkillUse.Started;
+    }
+
+    /// <summary>The strike reaches its foe. Returns the damage. It staggers: the foe can't strike for a moment, and the caller stops the blow it was making.</summary>
+    public double TechniqueLands(Foe foe)
+    {
+        if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || Time > _busyUntil) return 0;
+        strike.Landed = true; Join(foe);
+        var damage = Deal(foe, _c.Skills[strike.Id].Power!.Value, 1);
+        CountUse(strike.Id);
+        foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
+        return damage;
+    }
+
+    /// <summary>All the Will the meter holds, for the tests.</summary>
+    public void FillWill() => Will = MaxWill;
+
+    private void CountUse(string id)
+    {
+        _result.SkillUses[id] = _result.SkillUses.GetValueOrDefault(id) + 1;
+        var s = Life.Skills[id];
+        if (_foes.Count(f => f.Alive) > 1) s.UsesGroup++; else if (Life.Hp / LifeEngine.Derive(Life).MaxHp < Assumed.FleeingUsageHpFraction) s.UsesFleeing++; else s.UsesSingle++;
+    }
+
+    private double MoraleDealt => CrySecondsLeft > 0 ? Live.BattleCryOwnDamage : 1;
+    private double MoraleTaken(Foe foe) => Shaken(foe) ? Live.BattleCryFoeDamage : 1;
+
+    /// <summary>A heavy swing that lands counts toward Power Strike, once for each foe it hits.</summary>
+    private void CountHeavy(Foe foe) { Life.Bump(LiveCounters.HeavyHits); Life.AddDistinct(LiveCounters.HeavyTargets, foe.Def.Id); }
+
+    /// <summary>How far this life is toward a skill: the part of its rule that is furthest behind. Need is 0 for a rule that isn't about deeds.</summary>
+    public (double Have, double Need) Toward(SkillDef skill)
+    {
+        (double Have, double Need) worst = (0, 0);
+        foreach (var clause in skill.Unlock ?? [])
+        {
+            var part = Toward(clause);
+            if (part.Need <= 0) { if (LifeEngine.Holds(Life, clause, skill)) continue; return (0, 0); }
+            if (worst.Need <= 0 || part.Have / part.Need < worst.Have / worst.Need) worst = part;
+        }
+        return worst;
+    }
+
+    private (double Have, double Need) Toward(Clause clause)
+    {
+        if (clause.AnyOf is { } ways) return ways.Select(Toward).MaxBy(p => p.Need <= 0 ? 0 : p.Have / p.Need);
+        if (clause is { Counter: { } counter, Gte: { } gte }) return (Math.Min(gte, Life.Counter(counter) + (counter == Counters.BlocksMade ? BlocksThisFight : 0)), gte);
+        return clause is { Distinct: { } set, DistinctGte: { } kinds } ? (Math.Min(kinds, Life.DistinctCount(set)), kinds) : (0, 0);
+    }
+}

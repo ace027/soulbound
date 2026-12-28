@@ -1,7 +1,7 @@
-"""What every playable race shares: reading its VRoid Studio export, the painted materials, the game's skeleton, the sword and every move.
+"""What the races made in VRoid Studio share: reading its VRoid Studio export, the painted materials, the game's skeleton, the sword and every move.
 
 human.py and elf.py call these in order: load, close_fingers, their own paint and shapes, skeleton, take, face, finish.
-A change here changes every race, so build them all again.
+A change here changes all of them, so build each one again.
 """
 import math
 import os

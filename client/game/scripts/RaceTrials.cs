@@ -56,7 +56,7 @@ public partial class Main
 
             // Fights: a boar dies to its swings, and blows land, are blocked and are dodged.
             await Again(); boar = First(Kind.Boar); Stand(boar.Position + new Vector3(0, 0, -3), 0); boar.Provoke(); var clock = _fight.Time;
-            var won = await Run(40, () => new Intent { Attack = true }, () => !boar.Foe.Alive, heal: true); Check($"beats a boar with its sword in {_fight.Time - clock:0} s", won);
+            var won = await Run(40, () => new Intent { Attack = true }, () => !boar.Foe.Alive, heal: true); Check($"beats a boar in {_fight.Time - clock:0} s", won);
             _fight.Advance(30); foreach (var c in _creatures) c.Forget(); boar = _creatures.First(c => c.Kind == Kind.Boar && c.Solid); Stand(boar.Position + new Vector3(0, 0, -3), 0); boar.Provoke();
             await Run(20, () => new Intent { Guard = true }, () => _blows.GetValueOrDefault(BlowOutcome.Blocked) + _blows.GetValueOrDefault(BlowOutcome.Parried) > 0, heal: true); await Run(20, () => new Intent { Dodge = boar.BlowIn is < 0.12f, Move = boar.BlowIn is < 0.12f ? To(boar.Position) : default }, () => _blows.GetValueOrDefault(BlowOutcome.Dodged) + _blows.GetValueOrDefault(BlowOutcome.PerfectDodge) > 0, heal: true);
             Check("blows came to: " + string.Join(", ", _blows.Select(b => $"{b.Key} {b.Value}")), _blows.GetValueOrDefault(BlowOutcome.Blocked) + _blows.GetValueOrDefault(BlowOutcome.Parried) > 0 && _blows.GetValueOrDefault(BlowOutcome.Dodged) + _blows.GetValueOrDefault(BlowOutcome.PerfectDodge) > 0);

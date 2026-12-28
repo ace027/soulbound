@@ -57,6 +57,20 @@ public partial class Effects : Node3D
         Add(new MeshInstance3D { Mesh = _quad, MaterialOverride = look, Scale = Vector3.One * size, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 2 }, at, seconds, t => look.SetShaderParameter("age", t));
     }
 
+    /// <summary>Light drawn in to a point.</summary>
+    public void Gather(Vector3 at, float size, Color tint)
+    {
+        var look = Look.Of("ring", ("tint", tint), ("burst", 0.7f)); var ring = new MeshInstance3D { Mesh = _quad, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 2 };
+        Add(ring, at, 0.3f, t => { ring.Scale = Vector3.One * size * (1.05f - t); look.SetShaderParameter("age", 0.25f + t * 0.35f); });
+    }
+
+    /// <summary>A ring that runs out over the ground.</summary>
+    public void Wave(Vector3 at, float meters, Color tint, float seconds)
+    {
+        var look = Look.Of("wave", ("tint", tint)); var sheet = new MeshInstance3D { Mesh = _quad, MaterialOverride = look, RotationDegrees = new Vector3(-90, 0, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        Add(sheet, at + Vector3.Up * 0.25f, seconds, t => { sheet.Scale = Vector3.One * meters * (1 - Mathf.Pow(1 - t, 2.5f)); look.SetShaderParameter("age", t); });
+    }
+
     public void Sparks(Vector3 at, Vector3 way, Color tint, int count, float speed)
     {
         var p = new GpuParticles3D

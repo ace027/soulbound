@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 
 /// <summary>
 /// The vertical slice so far: six races, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--race=ID" starts as a race and "--races" tries every race. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--trained" starts the first life with the skills the slice teaches. "--race=ID" starts as a race and "--races" tries every race. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -40,12 +40,13 @@ public partial class Main : Node3D
     private float _idle;
     private double _botGiftAt = 2;
     private Bot? _bot;
-    private string? _shots, _turntable, _tour, _fightShots, _birthShots, _raceShots;
+    private string? _skillShots, _shots, _turntable, _tour, _fightShots, _birthShots, _raceShots;
     private Delve? _delve;
     private bool _tryControls, _tryGifts, _tryRaces, _held, _inTown;
     private double _playFor, _played;
     private readonly List<double> _frames = [];
-    private int _fights, _won, _falls;
+    private int _fights, _won, _falls, _skillsUsed;
+    private bool _trained;
     private readonly Dictionary<BlowOutcome, int> _blows = new();
 
     public override void _Ready()
@@ -67,6 +68,8 @@ public partial class Main : Node3D
             if (arg.StartsWith("--gift=")) gift = arg[7..];
             if (arg.StartsWith("--race=")) race = _race = arg[7..];
             if (arg == "--gifts") _tryGifts = true;
+            if (arg.StartsWith("--skill-shots=")) { _skillShots = arg[14..]; _trained = _tryGifts = true; }
+            if (arg == "--trained") _trained = true;
             if (arg.StartsWith("--race-shots=")) { _raceShots = arg[13..]; _tryGifts = true; }
             if (arg == "--races") _tryGifts = _tryRaces = true;
             if (arg.StartsWith("--birth-shots=")) _birthShots = arg[14..];
@@ -89,7 +92,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (_tryRaces) TryRaces(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (_skillShots is not null) TakeSkillShots(); else if (_tryRaces) TryRaces(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_tour is not null) Tour.Take(this, _world, _camera, _hud, _dungeon, _tour);
     }
@@ -97,12 +100,13 @@ public partial class Main : Node3D
     /// <summary>Put a new life into the world at the wayshrine. The creatures are new, but the world itself goes on: its day and weather never start over.</summary>
     private void BeginLife(LifeState life)
     {
+        if (_trained && _soul.Lives == 0) Train(life);
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree();
         _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _chance);
         var body = Body.Of(_content, life.Race);
-        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body); _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _inTown = false;
+        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body); _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
         Vector3 Stray(Vector3 home) => _soul.Lives == 0 ? home : home + new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
         foreach (var at in Herd) Spawn(Kind.Boar, _world.Clear(Stray(at), 1.2f));
         foreach (var (kind, x, z) in Wilds) Spawn(kind, _world.Clear(Stray(new Vector3(x, 0, z)), 1));
@@ -113,7 +117,17 @@ public partial class Main : Node3D
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
         if (life.Birthright is { } born) _hud.BornHolding(born.Id);
+        if (_trained) _hud.TestStart();
     }
+
+    /// <summary>"--trained": a test start, not part of the game. The first life already knows what fighting in the Sunfields teaches, at about the level that takes. Nothing is saved, so it ends with the program.</summary>
+    private static void Train(LifeState life)
+    {
+        foreach (var id in new[] { "parry", "power_strike", "battle_cry" }) if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes };
+        LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(life.Content.Config.Spec.Levels, TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
+    }
+
+    private const int TrainedLevel = 6;
 
     private LifeState Holding(string? birthright)
     {
@@ -210,6 +224,29 @@ public partial class Main : Node3D
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", heavy ? new Color("ffd56b") : Colors.White, heavy ? 1.15f : 0.9f); _effects.Shake = Math.Max(_effects.Shake, heavy ? 0.75f : 0.4f);
     }
 
+    private static readonly Color Gilt = new("ffc24a"), Roar = new("ff9a5c");
+
+    /// <summary>A skill's strike: the heaviest thing a hand can do, so it looks it.</summary>
+    private void OnStruckHard(Creature by, double damage)
+    {
+        var at = by.Middle - (by.Position - _player.Position).Normalized() * Math.Min(by.Bulk, 0.5f);
+        by.Hurt(_player.Position, 2); if (by.Foe.Alive) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
+        _effects.Ring(at, 2.3f, Gilt, 0.4f); _effects.Wave(by.Position, 2.8f, Gilt, 0.45f); _effects.Sparks(at, _player.Facing, new Color("ffe9a8"), 34, 11);
+        _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", Gilt, 1.7f); _effects.Shake = 1; _skillsUsed++;
+    }
+
+    private void OnCried(IReadOnlyList<Creature> heard)
+    {
+        var meters = (float)_content.Config.Assumed.LiveCombat.BattleCryMeters; _skillsUsed++;
+        _effects.Wave(_player.Position, meters, Roar, 0.7f); _effects.Wave(_player.Position, meters * 0.6f, Gilt, 0.55f); _effects.Ring(_player.Position + Vector3.Up * 1.4f * _player.Tall, 2.2f, Roar, 0.5f, 0); _player.Flash(Roar, 0.6f); _effects.Shake = 0.8f;
+        foreach (var c in heard) { c.Flash(new Color("8fa6d8"), 0.6f); _effects.Number(c.Middle + Vector3.Up * (c.Bulk + 0.7f), _hud.Word("skill.shaken"), new Color("a9c4ff"), 0.45f); }
+    }
+
+    private void OnRefused(SkillUse why)
+    {
+        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why == SkillUse.NoTarget ? "skill.no_target" : "skill.no_will"), new Color("d5def2"), 0.45f);
+    }
+
     private void OnAttacked(Creature by, Blow blow)
     {
         _blows[blow.Outcome] = _blows.GetValueOrDefault(blow.Outcome) + 1;
@@ -295,6 +332,7 @@ public partial class Main : Node3D
     // ---- controls ------------------------------------------------------------------
 
     private bool _attack, _dodge, _jump, _use, _gift;
+    private int _skill;
 
     /// <summary>Take the mouse for looking around, or give it back. Taking pictures leaves it alone.</summary>
     private void Hold(bool held) { if (_birthShots is not null) return; _held = held; Input.MouseMode = held ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible; }
@@ -305,10 +343,10 @@ public partial class Main : Node3D
         var look = new Vector2(Stick(JoyAxis.RightX), Stick(JoyAxis.RightY)); if (look != Vector2.Zero) _camera.Turn(look * 0.045f);
         var want = new Intent
         {
-            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
+            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
             Guard = _held && Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder),
         };
-        _attack = _dodge = _jump = _use = _gift = false;
+        _attack = _dodge = _jump = _use = _gift = false; _skill = 0;
         return want;
     }
 
@@ -338,8 +376,13 @@ public partial class Main : Node3D
                 if (k.PhysicalKeycode is Key.Q or Key.Ctrl) _dodge = true;
                 if (k.PhysicalKeycode == Key.E) _use = true;
                 if (k.PhysicalKeycode == Key.F) _gift = true;
+                if (k.PhysicalKeycode is >= Key.Key1 and <= Key.Key4) _skill = (int)(k.PhysicalKeycode - Key.Key1) + 1;
                 if (k.PhysicalKeycode == Key.T) NextTitle();
                 if (k.PhysicalKeycode == Key.Escape) Hold(!_held);
+                break;
+            // With the left trigger held, the four face buttons are the skill bar and nothing else.
+            case InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X or JoyButton.Y or JoyButton.B or JoyButton.A } face when Input.GetJoyAxis(0, JoyAxis.TriggerLeft) > 0.4f:
+                _skill = face.ButtonIndex switch { JoyButton.X => 1, JoyButton.Y => 2, JoyButton.B => 3, _ => 4 };
                 break;
             case InputEventJoypadButton { Pressed: true } j:
                 if (j.ButtonIndex == JoyButton.X) _attack = true;
@@ -367,21 +410,21 @@ public partial class Main : Node3D
     private Texture2D Portrait(Body body)
     {
         if (_portraits.TryGetValue(body.Model, out var drawn)) return drawn;
-        var up = body.Own ? body.Tall : 1;
+        var up = body.Own ? body.Tall : 1; var small = body.Own && body.Tall < 0.5f;   // a small round body fits in the picture whole
         var view = new SubViewport { Size = new Vector2I(256, 256), OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         GetTree().CreateTimer(1.5).Timeout += () => view.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;   // one good picture is enough
         AddChild(view);
         var model = GD.Load<PackedScene>($"res://models/{body.Model}.glb").Instantiate<Node3D>(); view.AddChild(model); Look.Dress(model);
         if (model.FindChild("sword*", true, false) is Node3D sword) sword.Visible = false;
         view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-30, 35, 0) });
-        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); camera.LookAtFromPosition(new Vector3(0.42f, 1.74f * up, 1.15f), new Vector3(0, 1.70f * up, 0)); camera.Current = true;
+        var camera = new Camera3D { Fov = 22 }; view.AddChild(camera); if (small) camera.LookAtFromPosition(new Vector3(0.55f, 0.55f, 1.65f), new Vector3(0, 0.29f, 0)); else camera.LookAtFromPosition(new Vector3(0.42f, 1.74f * up, 1.15f), new Vector3(0, 1.70f * up, 0)); camera.Current = true;
         return _portraits[body.Model] = view.GetTexture();
     }
 
     private void Report()
     {
         _frames.Sort(); double At(double share) => _frames.Count == 0 ? 0 : _frames[(int)Math.Min(_frames.Count - 1, _frames.Count * share)] * 1000;
-        GD.Print($"Played {_played:0} s: {_fights} fights, {_won} won, {_falls} falls, now a {_fight.Life.Race.Id}, level {_fight.Life.LifeLevel}, blocks {_fight.Life.Counter(Counters.BlocksMade):0}, skills [{string.Join(", ", _fight.Life.Skills.Keys)}]");
+        GD.Print($"Played {_played:0} s: {_fights} fights, {_won} won, {_falls} falls, now a {_fight.Life.Race.Id}, level {_fight.Life.LifeLevel}, blocks {_fight.Life.Counter(Counters.BlocksMade):0}, skills [{string.Join(", ", _fight.Life.Skills.Keys)}], used {_skillsUsed} times");
         GD.Print("Blows: " + string.Join(", ", _blows.Select(b => $"{b.Key} {b.Value}")));
         GD.Print($"Frames: {_frames.Count / Math.Max(_frames.Sum(), 1e-9):0} a second on average, median {At(0.5):0.0} ms, slowest 1% {At(0.99):0.0} ms, worst {At(1):0.0} ms, at {GetViewport().GetVisibleRect().Size}, window {DisplayServer.WindowGetSize()}");
     }
@@ -404,6 +447,9 @@ public partial class Main : Node3D
         // Before the first life: a mouse for the first two questions and a change of mind, keys for the rest.
         await Wait(1.5); await Hit(_first!.Choices[0]); await Wait(0.6); var second = _first.Page; await Hit((Control)_first.FindChildren("*", "Button", true, false).Cast<Button>().First(b => b.Text == Ui.Word(_content, "birth.back"))); await Wait(0.6); GD.Print($"A click answers: page {second}, and Back returns to page {_first.Page}");
         for (var i = 0; i < 4; i++) { Press(Key.Enter, true); Press(Key.Enter, false); await Wait(0.6); }
+        var spilling = Ui.Spilling(_first).Count; var longest = BirthrightCards.Longest(_content);
+        foreach (var three in longest.Chunk(3)) { var room = new CenterContainer(); _first.AddChild(room); room.AddChild(new BirthrightCards(_content, new BirthrightDeal(three, []), firstLife: false)); await Wait(0.2); spilling += Ui.Spilling(room).Count; room.QueueFree(); }
+        Must(spilling == 0, $"the words of all {longest.Count} birthrights fit their cards");
         var cards = _first.Choices.Count; var early = _first.Begin!.Disabled; await Hit(_first.Choices[1]); GD.Print($"Enter answers the rest and picks a body. {cards} birthrights dealt, Wake is shut until one is picked: {early}, then {_first.Begin.Disabled}");
         Press(Key.Enter, true); Press(Key.Enter, false); for (var i = 0; i < 50 && _first is not null; i++) await Wait(0.1);
         GD.Print($"Born a {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id}, words kept {_soul.FirstWords.Count}");
@@ -419,6 +465,18 @@ public partial class Main : Node3D
         _fight.Life.Birthright = new BirthrightState { Id = "anchor_point" }; Press(Key.F, true); Press(Key.F, false); await Wait(0.2); var set = _fight.AnchorSecondsLeft; var spot = _player.Position; await Walk(Key.W); var gone = _player.Position.DistanceTo(spot);
         foreach (var bumper in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder }) { Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = bumper, Pressed = true }); await Wait(0.05); } foreach (var bumper in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder }) Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = bumper, Pressed = false }); await Wait(0.2);
         GD.Print($"F sets an anchor for {set:0} s; {gone:0.0} m away, both bumpers return to {_player.Position.DistanceTo(spot):0.0} m from it");
+
+        // Skills on a boar: the keys, then the trigger with face buttons, which must then do nothing else.
+        void Pad(JoyButton button, bool down) => Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = down }); void Trigger(float by) => Input.ParseInputEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = by });
+        foreach (var id in new[] { "power_strike", "battle_cry" }) _fight.Life.Skills[id] = new SkillState { Id = id, LastUsedMinute = _fight.Life.ClockMinutes };
+        var boar = _creatures[0]; Stand(boar.Position + new Vector3(0, 0, -3), 0); boar.Provoke(); Press(Key.Key1, true); Press(Key.Key1, false); await Wait(0.1); Must(_fight.CurrentTechnique is null, "1 without Will does nothing");
+        async System.Threading.Tasks.Task<bool> Ready() { _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp; boar.Foe.Hp = boar.Foe.MaxHp; Trigger(0); await Until(() => _fight.CurrentSwing is null && _fight.CurrentTechnique is null && !_fight.Dodging); boar.Foe.Hp = boar.Foe.MaxHp; _fight.FillWill(); return true; }
+        await Ready(); Press(Key.Key1, true); Press(Key.Key1, false); await Wait(0.15); Must(_fight.CurrentTechnique is not null, "1 is Power Strike"); await Wait(0.6); Must(boar.Foe.Hp < boar.Foe.MaxHp - 15, "and it lands");
+        await Wait(0.5); await Ready(); Press(Key.Key2, true); Press(Key.Key2, false); await Wait(0.2); Must(_fight.CrySecondsLeft > 0 && _fight.Shaken(boar.Foe), "2 is Battle Cry");
+        await Wait(0.8); await Ready(); Trigger(1); await Wait(0.05); Pad(JoyButton.X, true); Pad(JoyButton.X, false); await Wait(0.15); Must(_fight.CurrentTechnique is not null && _fight.CurrentSwing is null, "the left trigger and X is Power Strike, not a swing");
+        await Wait(1.1); await Ready(); Trigger(1); await Wait(0.05); var ground = _player.Lift; foreach (var b in new[] { JoyButton.A, JoyButton.B }) { Pad(b, true); Pad(b, false); await Wait(0.15); } Must(!_fight.Dodging && _player.Lift <= ground + 0.05f, "with the trigger held A and B neither jump nor dodge");
+        Trigger(0); boar.Forget(); await Wait(0.2);
+
         Titles.Earn(_fight.Life, "giant_slayer"); Titles.Earn(_fight.Life, "monster_hunter"); var worn = Titles.Shown(_fight.Life); Press(Key.T, true); Press(Key.T, false); await Wait(0.1); GD.Print($"T changes the title from {worn} to {Titles.Shown(_fight.Life)}");
 
         // Through the ruin's door and back, and in again.

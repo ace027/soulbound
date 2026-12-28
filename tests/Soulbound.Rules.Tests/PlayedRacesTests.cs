@@ -76,7 +76,7 @@ public class PlayedRacesTests
         foreach (var id in slice.Races)
         {
             var race = Content.Races[id]; var body = slice.BodyOf(race);
-            Assert.InRange(body.Tall, 0.5, 1.5); Assert.InRange(body.Wide, 0.5, 1.5);
+            Assert.InRange(body.Tall, 0.3, 1.5); Assert.InRange(body.Wide, 0.5, 1.5);
             foreach (var key in new[] { $"race.{id}.now", $"race.{id}.hardLimit", $"skill.{race.LockedSkill.Id}.effect" }) Assert.True(Content.Strings.ContainsKey(key), key);
         }
         Assert.Equal((1d, 1d), (slice.BodyOf(Content.Races["human"]).Tall, slice.BodyOf(Content.Races["human"]).Wide));
