@@ -13,6 +13,8 @@ public partial class CameraRig : Node3D
     public float Yaw { get; set; }
     public float Pitch { get; set; } = -0.20f;
     public float Distance { get; set; } = 4.6f;
+    /// <summary>How far above the player's feet it looks.</summary>
+    public float Eye { get; set; } = 1.25f;
     public Vector3 Forward => new(Mathf.Sin(Yaw), 0, Mathf.Cos(Yaw));
     public Vector3 Right => new(-Mathf.Cos(Yaw), 0, Mathf.Sin(Yaw));
 
@@ -20,13 +22,13 @@ public partial class CameraRig : Node3D
 
     public void Turn(Vector2 by) { Yaw -= by.X; Pitch = Mathf.Clamp(Pitch - by.Y, -1.15f, 0.45f); }
     public void Zoom(float by) => Distance = Mathf.Clamp(Distance + by, 1.6f, 8);
-    public void Snap(Vector3 player) { _focus = player + Vector3.Up * 1.25f; _back = Distance; }
+    public void Snap(Vector3 player) { _focus = player + Vector3.Up * Eye; _back = Distance; }
 
     public void Follow(float dt, World world, Vector3 player, Vector3? foe, float shake)
     {
         _time += dt;
         _wide = Mathf.Lerp(_wide, foe is null ? 0 : 1, 1 - Mathf.Exp(-2.5f * dt));
-        var focus = player + Vector3.Up * 1.25f;
+        var focus = player + Vector3.Up * Eye;
         if (foe is { } f) focus = focus.Lerp(f + Vector3.Up * 0.9f, 0.28f);
         _focus = _focus.Lerp(focus, 1 - Mathf.Exp(-11 * dt));
         var way = new Vector3(Mathf.Sin(Yaw) * Mathf.Cos(Pitch), Mathf.Sin(Pitch), Mathf.Cos(Yaw) * Mathf.Cos(Pitch));

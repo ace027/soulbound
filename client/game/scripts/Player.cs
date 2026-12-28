@@ -11,7 +11,7 @@ public struct Intent
     public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift;
 }
 
-/// <summary>The Human under the player's control. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
+/// <summary>The character under the player's control, of any race. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
 public partial class Player : Actor
 {
     private const float Run = 5.2f, Sprint = 8.0f, Gravity = 22, JumpSpeed = 7.6f, SwingReach = 2.5f, SwingHalfAngle = 70;
@@ -19,6 +19,7 @@ public partial class Player : Actor
 
     private LiveCombat _fight = null!;
     private Effects _effects = null!;
+    private Body _body = null!;
     private Feet _feet = null!;
     private Vector3 _velocity;
     private float _floor, _air, _busy, _swingAge, _wantSwing, _still, _blink = 2, _shove, _drawn;
@@ -37,11 +38,14 @@ public partial class Player : Actor
     public float Speed => new Vector2(_velocity.X, _velocity.Z).Length();
     public event Action<Creature, double, int>? Struck;
 
-    public void Setup(World world, LiveCombat fight, Effects effects)
+    /// <summary>How tall it is against the Human.</summary>
+    public float Tall => _body.Tall;
+
+    public void Setup(World world, LiveCombat fight, Effects effects, Body body)
     {
-        _fight = fight; _effects = effects;
-        Load(world, "human", "idle", "ready", "walk", "run", "sprint", "fall", "guard");
-        AddChild(_feet = new Feet().Setup(0.32f, 1.7f));
+        _fight = fight; _effects = effects; _body = body;
+        Load(world, body.Model, "idle", "ready", "walk", "run", "sprint", "fall", "guard");
+        AddChild(_feet = new Feet().Setup(0.32f, 1.7f * Tall)); Model.Scale = body.Stretch;
         _sword = Part("sword"); _face = Part("face");
         Show("idle", 0);
     }
@@ -106,10 +110,10 @@ public partial class Player : Actor
         if (!_grounded) { if (_air < 1.5f) Show("fall", 0.2f); return; }
         if (_fight.Guarding) { if (!_guardShown) Show("guard", 0.05f); _guardShown = true; return; }
         _guardShown = false;
-        var v = Speed;
-        if (v > 6.4f) Show("sprint", 0.15f, v / 8.0f);
-        else if (v > 2.6f) Show("run", 0.12f, v / 5.0f);
-        else if (v > 0.35f) Show("walk", 0.15f, v / 1.6f);
+        var v = Speed;   // short legs take more steps
+        if (v > 6.4f) Show("sprint", 0.15f, v / 8.0f / Tall);
+        else if (v > 2.6f) Show("run", 0.12f, v / 5.0f / Tall);
+        else if (v > 0.35f) Show("walk", 0.15f, v / 1.6f / Tall);
         else Show(_fight.InFight || _drawn > 0.4f ? "ready" : "idle", 0.22f);
     }
 
@@ -128,7 +132,7 @@ public partial class Player : Actor
     {
         var length = (float)_swing!.Seconds; var hit = HitAt[_swing.Step] * length;
         _swingAge += dt;
-        if (!_swingDone && _swingAge >= hit - 0.05f && _swingAge - dt < hit - 0.05f) _effects.Slash(this, _swing.Step);
+        if (!_swingDone && _swingAge >= hit - 0.05f && _swingAge - dt < hit - 0.05f) _effects.Slash(this, _swing.Step, Tall);
         if (!_swingDone && _swingAge >= hit)
         {
             _swingDone = true;
@@ -143,7 +147,7 @@ public partial class Player : Actor
         if (_swingAge >= length) { _swing = null; return Vector3.Zero; }
         // Close the gap before the blade arrives, but never push into the foe.
         if (_swingAge > hit) return Vector3.Zero;
-        var foe = Nearest(5.5f); var room = foe is null ? 1.1f : Mathf.Clamp(foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f, 0, 2.4f);
+        var foe = Nearest(5.5f); var room = foe is null ? 1.1f : Mathf.Clamp(foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall, 0, 2.4f);
         return Facing * Mathf.Min(room / Mathf.Max(hit - _swingAge, 0.05f), 11);
     }
 
@@ -170,6 +174,7 @@ public partial class Player : Actor
         {
             case BlowOutcome.Parried: _shove = 1.5f; Show("parry", 0.02f); _busy = 0.35f; _guardShown = false; break;
             case BlowOutcome.Blocked: _shove = 4.0f; Show("blocked", 0.03f); _busy = 0.30f; _guardShown = false; break;
+            case BlowOutcome.Slipped: _shove = 5.0f; _swing = null; _swingDone = true; Show("dodge", 0.03f, 1.2f); _busy = 0.35f; _guardShown = false; break;
             case BlowOutcome.Hit:
                 _shove = 6.0f; Flash(new Color("ff5a4a"), 0.6f);
                 if (_fight.Fallen) { Down = true; _swing = null; _dodge = 0; Show("down", 0.08f); }

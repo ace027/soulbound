@@ -273,7 +273,13 @@ public sealed class SliceAssumed
     public string[] Races { get; set; } = [];
     /// <summary>How many of a life's strongest affinities can be kept as memories.</summary>
     public int AffinityMemoryChoices { get; set; }
+    /// <summary>How big each race's body is. A race that isn't listed is as big as the Human.</summary>
+    public Dictionary<string, BodySize> Bodies { get; set; } = new();
+    public BodySize BodyOf(RaceDef race) => Bodies.GetValueOrDefault(race.Id) ?? new BodySize();
 }
+
+/// <summary>Height and breadth against the Human. Looks only: every race moves as fast and reaches as far.</summary>
+public sealed class BodySize { public double Tall { get; set; } = 1; public double Wide { get; set; } = 1; }
 
 /// <summary>Birthrights tab: how one is dealt.</summary>
 public sealed class BirthrightsSpec

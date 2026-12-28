@@ -139,7 +139,7 @@ public sealed partial class Creature : Actor
 
     private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
     private Vector3 Way(Vector3 to) => _den is null ? to : Flat(_den.Way(Position, _player.Position) - Position);
-    private bool OutOfReach() => _player.Down || !Kind.Townsfolk && _den is null && World.Safe(_player.Position);
+    private bool OutOfReach() => _player.Down || (Kind.Townsfolk ? !World.InTown(_player.Position) : _den is null && World.Safe(_player.Position));
 
     private float Chase(float gap, Vector3 to, float dt)
     {

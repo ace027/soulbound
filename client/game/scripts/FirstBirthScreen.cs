@@ -80,9 +80,9 @@ public partial class FirstBirthScreen : CanvasLayer
         Line(all, Hud.Title, 34, Hud.Ink, Say("race")); Line(all, Hud.Body, 13, Hud.Dim, Say("race_note"));
         Lay(all, _birth.Races.Select(r =>
         {
-            var name = _content.Name("race", r.Id); var hasBody = ResourceLoader.Exists($"res://models/{r.Id}.glb");
-            return (name, Ui.Word(_content, "drift.limit", _content.Text("race", r.Id, "hardLimit")), hasBody ? "" : Ui.Word(_content, "drift.stand_in", name), (Action)(() => { _birth.ChooseRace(r.Id, _chance); Turn(_at + 1); }));
-        }));
+            var (traits, notes) = Body.Tell(_content, r);
+            return (_content.Name("race", r.Id), traits, notes, (Action)(() => { _birth.ChooseRace(r.Id, _chance); Turn(_at + 1); }));
+        }), 196);
     }
 
     private void Deal(Control all)
@@ -94,12 +94,12 @@ public partial class FirstBirthScreen : CanvasLayer
     }
 
     /// <summary>Two rows of big buttons, each with a name, a line and a note.</summary>
-    private void Lay(Control all, IEnumerable<(string Name, string Line, string Note, Action Pick)> choices)
+    private void Lay(Control all, IEnumerable<(string Name, string Line, string Note, Action Pick)> choices, float tall = 0)
     {
         var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore }; grid.AddThemeConstantOverride("h_separation", 16); grid.AddThemeConstantOverride("v_separation", 14); var made = new List<Button>();
         foreach (var (name, line, note, pick) in choices)
         {
-            var b = new Button { CustomMinimumSize = new Vector2(400, note == "" ? 92 : 112), MouseDefaultCursorShape = Control.CursorShape.PointingHand }; var fill = new Color("0e1322") with { A = 0.92f };
+            var b = new Button { CustomMinimumSize = new Vector2(400, tall > 0 ? tall : note == "" ? 92 : 112), MouseDefaultCursorShape = Control.CursorShape.PointingHand }; var fill = new Color("0e1322") with { A = 0.92f };
             foreach (var state in new[] { "normal", "pressed" }) b.AddThemeStyleboxOverride(state, Ui.Box(fill, new Color("3a4566"), 12, 0, 0));
             b.AddThemeStyleboxOverride("hover", Ui.Box(fill.Lightened(0.06f), Hud.Gold, 12, 0, 0)); b.AddThemeStyleboxOverride("focus", Ui.Ring(12));
             var title = Hud.Text(Hud.Title, 21, Hud.Ink); title.Text = name; var words = Hud.Stack<VBoxContainer>(3, title, Ui.Para(line, new Color("c3cadb"), 13)); if (note != "") words.AddChild(Ui.Para(note, Hud.Dim, 12));

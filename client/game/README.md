@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: one Human in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are eight kinds of creatures to fight, a small dungeon under the old ruin, Parry to earn by blocking 50 melee hits, a birthright for every life, titles, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are eight kinds of creatures to fight, a small dungeon under the old ruin, Parry to earn by blocking 50 melee hits, a birthright for every life, titles, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 ## Play it
 
@@ -28,9 +28,18 @@ The first time, run `godot --headless --path client/game --import` before playin
 
 ## Creatures and the dungeon
 
-- **In the open:** Dire Boars around the wayshrine, Goblin Raiders on the road to the ruin, Bandits by the eastern wheat. A hostile Knight walks the east road and a Slayer the northern woods. Both are far too strong for a new soul: they stand far from the start, warn before they come and give up a chase. The Slayer only hunts those born as monsters, undead or dragonkin. A Battlemage stands in Dawnwick and fights only if struck.
+- **In the open:** Dire Boars around the wayshrine, Goblin Raiders on the road to the ruin, Bandits by the eastern wheat. A hostile Knight walks the east road and a Slayer the northern woods. Both are far too strong for a new soul: they stand far from the start, warn before they come and give up a chase. The Slayer only hunts those born as monsters, undead or dragonkin. A Battlemage guards Dawnwick. It fights only if struck, or if a Goblin stays after its warning, and never leaves the town.
 - **Under the old ruin** in the west (use its door): raiders, bandits, a boar den, a treasury with one chest and one Mimic, and Wisp Swarms around a Radiance core. Emptied rooms fill again once a day while the player is elsewhere. Shattering the core gives a crystal and leaves the dungeon dark until the next life, which is a new turning.
 - The Goblin Raider, Bandit, Knight, Battlemage and Slayer are **plain stand-ins**: the Human's body in one color, until they get bodies of their own.
+
+## Races
+
+Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life picks one of the four Humanoids; later the Drift draws.
+
+- **Bodies.** Only the Human has a body of his own. Until another race does, he stands in at that race's size (`assumed.slice.bodies` in `data/config.json`, test values). Size never changes speed, reach or damage. Add `models/elf.glb` and the game uses it for Elves, unstretched. It needs the Human's skeleton and clips, and materials named like his (`elf_face`, `elf_hair`). `Body` decides this.
+- **What works here:** Versatility's faster skills, a Slime's healing from what it defeats, and Feral Instinct. A Beastfolk slips the first unguarded blow of a fight from an ambusher, such as the Mimic. That earns no Will and teaches nothing.
+- **Goblins** are not welcome in Dawnwick, and Wayfinder doesn't lead them there.
+- **What does nothing yet:** Sylvan Step, Deep Forge, Scavenger, and the limits of the Elf, Dwarf and Beastfolk. Nothing here tracks, crafts, swims or trades. The cards say so (`race.*.now` in the strings).
 
 ## Birthrights and titles
 
@@ -44,7 +53,7 @@ The first time, run `godot --headless --path client/game --import` before playin
 
 1. **Fallen.** At 0 HP the body stays and the soul rises beside it for one real hour. Call for help, hold on and watch, or let go. Letting go asks twice, because it ends the life.
 2. **The Drift.** The Chronicle tells the life from what really happened in it. The death leaves a free imprint. The rest are bought with Soul Essence, and a soul's first death pays for one of them. A click or key skips the telling.
-3. **Reborn.** The next race is drawn with the odds shown, then a birthright is picked. Bodies for other races come in step 5, so until then a Slime plays by its own numbers and looks Human.
+3. **Reborn.** The next race is drawn with the odds shown, then a birthright is picked. Its card says what works here and whether its body is still a stand-in.
 
 ## How it fits together
 
@@ -74,6 +83,9 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
+- `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
+- `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
+- `--race-shots=FOLDER`: pictures of the race cards and of each race born, guarding, fighting, fallen and reborn. Add `--fixed-fps 30` before the `--`, and `--only=cards,goblin-born` for some of them.
 - `--birth-shots=FOLDER`: pictures of the first birth and of birthrights in play. Add `--fixed-fps 30` before the `--`, and `--only=keen_nose` for one of the later ones.
 - `--studio=FOLDER`: pictures of the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.
 - `--model=FOLDER`: saves the Human from all sides, near and far, plus a sheet of every move, in the game's own light, and at night, at sunset and in rain.
