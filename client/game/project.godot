@@ -20,6 +20,10 @@ window/stretch/aspect="expand"
 
 project/assembly_name="SoulboundGame"
 
+[editor]
+
+movie_writer/video_quality=0.95
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

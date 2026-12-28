@@ -119,11 +119,27 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--model=FOLDER`: saves the Human (or another race, with `--race=elf`) from all sides, near and far, plus a sheet of every move, in the game's own light, and at night, at sunset and in rain.
 - `--trained`: a test start whose first life knows Parry, Power Strike and Battle Cry. Works with the others, for example `--delve`.
 - `--skill-shots=FOLDER`: pictures of the skills in use, the bar and the card. Add `--fixed-fps 60` before the `--`, and `--only=3-land,5-cry` for some of them.
+- `--clip=fight:8`: plays one staged shot for a video, then quits. Meant for `tools/record.py`.
 - `--shots=FOLDER`: saves pictures of the shrine, the Human, a boar, a fight and the unlock. Add `--fixed-fps 60` before the `--` so motion looks right.
 - `--death-shots=FOLDER`: saves eleven pictures from a fall to the second life. Use `--fixed-fps 30`, and `--only=6-drift,9-born` for some of them.
 - `--hour=22.5`: starts the world at that time of day. Works with the others, for example to see a fall at night.
 - `--tour=FOLDER`: saves pictures of the region at set places, hours and weathers, with triangle and draw counts. Add `--only=valley,night` for some of them; the list is in `Tour.cs`.
 - `--walk` and `--walk --race=slime`: run both, because the Slime's body is much lower than the others. Each sends the player over the bridge, up the temple steps, through a gate, the river and a field, and against walls, then runs from the Knight, the Slayer and the Battlemage. Prints what went wrong, if anything.
+
+## Film it for a video
+
+`tools/record.py` films staged shots with Godot's movie writer and joins them into one MP4. It needs Python and ffmpeg, and the game built and imported as above.
+
+```
+python tools/record.py --godot PATH_TO_GODOT valley:4 run:4 fight:8 -o out/clips/sample.mp4
+python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/clips/short.mp4
+```
+
+- **Shots:** `valley`, `run`, `fight` and `dungeon` for the world and its fights, `day` for the town from afternoon to night, `human`, `elf` and `slime` for a slow turn around a character, `evolve` for the whole sequence. `:8` is the length in seconds; `evolve` has its own. `Clips.cs` stages them, and a new shot is one more method there.
+- **What comes out:** 1080p at 60 frames a second, or upright for Shorts. `--size`, `--fps` and `--hud` change that. Each shot is also kept on its own in a folder beside the video. There is no sound yet.
+- The frame rate of the video is always even, however slowly the computer draws. A slow one only takes longer. The same shot can be filmed again after a change, for a before and after.
+- While it films, `client/game/override.cfg` sets the picture's size, because Godot ignores `--resolution` for movies. It is removed at the end. If the tool was stopped by force, delete it, or the game keeps that window size.
+- One shot can be about three minutes long at most, because Godot's movie file stops at 4 GB.
 
 ## Known limits
 
