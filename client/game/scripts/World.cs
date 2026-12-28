@@ -16,7 +16,6 @@ public partial class World : Node3D
     private Flora _flora = null!;
     private Town _town = null!;
     private Heavens _heavens = null!;
-    private SquareLook _square = null!;
     private WorldClock _clock = null!;
     private ImageTexture _heightMap = null!, _maskMap = null!;
 
@@ -43,7 +42,7 @@ public partial class World : Node3D
         AddChild(_town = new Town()); _town.Setup(this);
         PlantTrees(); PlantSunblooms(); PlantRows();
         AddChild(_flora = new Flora()); _flora.Setup(Land, OnLand);
-        AddChild(_square = new SquareLook()); _square.Setup(this, _town, _shrines);
+        var square = new SquareLook(); AddChild(square); square.Setup(this, _town, _shrines);
         ShowSky(0);
     }
 
@@ -67,7 +66,7 @@ public partial class World : Node3D
     public void ShowSky(float dt)
     {
         _heavens.Show(Sky, dt); _town.Show(_heavens.Night, dt);
-        if (Below is null && GetViewport().GetCamera3D() is { } eye) { _flora.Around(eye.GlobalPosition); _square.Show(eye.GlobalPosition, _heavens.Air, _heavens.High, _heavens.Low); }
+        if (Below is null && GetViewport().GetCamera3D() is { } eye) _flora.Around(eye.GlobalPosition);
     }
 
     // ---- asking about a place ---------------------------------------------------
@@ -295,7 +294,7 @@ public partial class World : Node3D
     {
         var spots = new List<Vector3>();
         foreach (var f in Land.Fields) if (f.Crop == Land.Crop.Rows) for (var x = -f.Size.X + 0.8f; x < f.Size.X; x += 1.5f) for (var z = -f.Size.Y + 0.6f; z < f.Size.Y; z += 0.85f) { var p = f.Out(x, z); spots.Add(On(p.X, p.Y)); }
-        Scatter(spots, [(Meshes.Cabbage(), Look.Of("leaves", ("base_color", new Color("8cc06a")), ("light_color", new Color("cfe79a")), ("deep_color", new Color("3f8a68")), ("sway", 0f)))], 30, 150, 1);
+        Scatter(spots, [(Meshes.Cabbage(), Look.Leaves("5fa58c", "b9dcae", "2c6272", 0))], 30, 150, 1);
     }
 
     private void Scatter(List<Vector3> spots, (Mesh Mesh, Material Material)[] parts, float group, float reach, float size)

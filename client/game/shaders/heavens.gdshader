@@ -59,6 +59,23 @@ vec4 heap(vec2 p, float layer, float width, float low, float tall, vec2 toward) 
 	return best;
 }
 
+// Eleven threads side by side, open at the top, where they end at different lengths.
+float threads(vec3 d) {
+	const vec3 hub = vec3(0.0501, 0.1553, 0.9866);   // to the north, over the temple
+	float out_by = acos(clamp(dot(d, hub), -1.0, 1.0));
+	if (out_by > 0.32) return 0.0;
+	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), hub));
+	float turned = atan(dot(d, side), dot(d, cross(hub, side)));
+	float all = 0.0;
+	for (int i = 0; i < 11; i++) {
+		float n = float(i);
+		float drawn = smoothstep(0.22 + n * 0.012, 0.34 + n * 0.03, abs(turned - 0.10));
+		float off = abs(out_by - (0.205 + n * 0.0052 + sin(turned * 3.0 + n * 0.8 + TIME * 0.03) * (0.0025 + n * 0.0010)));
+		all += (smoothstep(0.0013, 0.0004, off) + exp(-off * 190.0) * 0.15 * smoothstep(0.32, 0.29, out_by)) * mix(1.0, 0.5, fract(n * 0.37)) * drawn;
+	}
+	return all;
+}
+
 void fragment() {
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 1.0, 1.0);
 	vec3 d = normalize((INV_VIEW_MATRIX * vec4(v.xyz / v.w, 0.0)).xyz);
@@ -114,6 +131,8 @@ void fragment() {
 			}
 		}
 	}
+	// The Drift's threads: one great broken ring, shaped like the shrines. Faint by day, clear at night, gone behind heavy cloud.
+	c += threads(d) * mix(vec3(1.0, 0.88, 0.62) * 0.42, vec3(0.72, 0.84, 1.0) * 0.50, stars) * smoothstep(-0.02, 0.10, d.y) * open;
 	// Mountains beyond the hills.
 	for (int k = 0; k < 2; k++) {
 		float f = float(k);
@@ -125,6 +144,10 @@ void fragment() {
 		float snow = smoothstep(0.012, 0.0, top_at - d.y - 0.03 * max(peak - 0.5, 0.0) - (texture(noise_map, vec2(around * 30.0, d.y * 9.0)).r - 0.5) * 0.02) * smoothstep(0.55, 0.62, peak) * (1.0 - f);
 		c = mix(c, mix(paint, cloud_lit, snow * 0.6), body);
 	}
+	// Deeper blue and warmer clouds.
+	float bright = dot(c, vec3(0.3, 0.55, 0.15));
+	c = mix(c, c * vec3(0.72, 0.86, 1.06), 1.0 - smoothstep(0.40, 0.62, bright));
+	c = mix(c, max(c, vec3(bright)) * vec3(1.08, 1.0, 0.90) + vec3(0.05, 0.02, 0.0), smoothstep(0.62, 0.85, bright));
 	if (flash > 0.0) {
 		float x = fract(around - bolt_at + 0.5) - 0.5;
 		float jag = (texture(noise_map, vec2(bolt_at * 9.0, d.y * 1.1)).r - 0.5) * 0.10 + (texture(noise_map, vec2(bolt_at * 5.0, d.y * 5.0)).r - 0.5) * 0.02;
