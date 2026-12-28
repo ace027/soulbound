@@ -485,11 +485,12 @@ public partial class Main : Node3D
     /// <summary>From a fall to the next life, one picture at each step.</summary>
     private async void TakeDeathShots()
     {
-        Directory.CreateDirectory(_deathShots!);
+        Directory.CreateDirectory(_deathShots!); var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
         async System.Threading.Tasks.Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-        async System.Threading.Tasks.Task Save(string name) { RenderingServer.RenderLoopEnabled = true; await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_deathShots!, name + ".png")); GD.Print($"Saved {name} after {Time.GetTicksMsec() / 1000} s"); RenderingServer.RenderLoopEnabled = false; }   // nothing is drawn between pictures: on a machine without a graphics card that takes most of the time
+        async System.Threading.Tasks.Task Save(string name) { if (only is not null && !only.Contains(name)) return; RenderingServer.RenderLoopEnabled = true; await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_deathShots!, name + ".png")); GD.Print($"Saved {name} after {Time.GetTicksMsec() / 1000} s"); RenderingServer.RenderLoopEnabled = false; }   // nothing is drawn between pictures: on a machine without a graphics card that takes most of the time
         async System.Threading.Tasks.Task Run(float seconds, Func<bool>? until = null) { for (var t = 0f; t < seconds && until?.Invoke() != true; t += 1 / 30f) { Tick(1 / 30f, _bot!.Think(_player, _creatures, _fight)); await Frames(1); } }
         RenderingServer.RenderLoopEnabled = false; await Frames(20);
+        _fight.Life.Hp *= 0.15; Stand(_creatures[1].Position + new Vector3(0, 0, -5), 0);   // a short last fight
         await Run(300, () => _fallen is not null); await Run(2.5f); await Save("1-fallen");
         _fallen!.Call(); await Run(3); await Save("2-called");
         _fallen!.Watch(true); await Run(1); await Save("3-watching"); _fallen!.Watch(false);
