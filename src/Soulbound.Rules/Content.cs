@@ -97,6 +97,8 @@ public sealed class RegionDef
     public int DangerTier { get; set; }
     public Dictionary<string, double> Aether { get; set; } = new();
     public string[] Neighbors { get; set; } = [];
+    /// <summary>How many of the region's discovery sites are caves. Marked by hand in regions.json, never worked out from names or aether.</summary>
+    public int Caves { get; set; }
     public bool Sunlit { get; set; }
     public bool HasShrine { get; set; }
     public bool HasTown { get; set; }
@@ -196,7 +198,7 @@ public static class Counters
         PoisonDamageSurvived = "poison_damage_survived", Discoveries = "discoveries", RegionsVisited = "regions_visited", ShrinesMeditated = "shrines_meditated",
         Meditations = "meditations", Crafts = "crafts", TownsDefended = "towns_defended", PeopleProtected = "people_protected", DuelsWon = "duels_won",
         BlocksMade = "blocks_made", RangedHits = "ranged_hits", StealthKills = "stealth_kills", TerrorFoesFaced = "terror_foes_faced", TrailsFollowed = "trails_followed",
-        RareMaterials = "rare_materials", OreAbsorbs = "ore_absorbs";
+        RareMaterials = "rare_materials", OreAbsorbs = "ore_absorbs", CavesExplored = "caves_explored";
 
     public static readonly HashSet<string> All = typeof(Counters).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
     public static readonly HashSet<string> DistinctSets = ["species", "damage_sources", "materials"];
@@ -364,6 +366,7 @@ public static class ContentValidator
         foreach (var rg in c.Regions.Values)
         {
             if (!c.Strings.ContainsKey($"region.{rg.Id}.name")) errs.Add($"region {rg.Id}: no name in strings.en.json");
+            if (rg.Caves < 0 || rg.Caves > c.Config.Assumed.World.DiscoverySitesPerRegion) errs.Add($"region {rg.Id}: {rg.Caves} caves, but a region has {c.Config.Assumed.World.DiscoverySitesPerRegion} discovery sites");
             foreach (var n in rg.Neighbors)
             {
                 if (!c.Regions.TryGetValue(n, out var other)) errs.Add($"region {rg.Id}: unknown neighbor '{n}'");

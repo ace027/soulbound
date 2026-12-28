@@ -80,6 +80,9 @@ EDGES = [
     ('underdeep', 'blackroot_depths'), ('crystal_warren', 'cinderwaste'), ('ossuary_deep', 'blackroot_depths'),
 ]
 
+# ASSUMED reading of the World tab's "Vast caverns": every discovery site in these five regions is a cave. The spec gives no counts.
+CAVES = {'underdeep': 18, 'gloamcaverns': 18, 'crystal_warren': 18, 'abyssal_hollow': 18, 'blackroot_depths': 18}
+
 regions = [r for r in R['regions'] if r['id'] in {'sunfields', 'verdant_deep', 'ashlands', 'frostreach', 'hollow_barrows', 'underdeep'}]
 regions = [dict(r) for r in regions]
 nbr = {r['id']: list(r['neighbors']) for r in regions}
@@ -104,6 +107,8 @@ for a, b in EDGES:
     for x, y in ((a, b), (b, a)):
         if y not in nbr[x]: nbr[x].append(y)
 for r in regions: r['neighbors'] = nbr[r['id']]
+for r in regions:
+    if r['id'] in CAVES: r['caves'] = CAVES[r['id']]
 R['regions'] = regions
 C['creatures'] = sorted(creatures.values(), key=lambda c: c['number'])
 S['strings'] = dict(sorted(S['strings'].items()))
