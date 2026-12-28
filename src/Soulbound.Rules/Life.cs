@@ -74,6 +74,7 @@ public sealed class LifeState
     public void Bump(string name, double by = 1) => Counters[name] = Counter(name) + by;
     /// <summary>The different things met so far in a set such as "species", or null when there are none yet.</summary>
     public IReadOnlySet<string>? DistinctItems(string set) => _distinct.GetValueOrDefault(set);
+    public bool HasMet(string set, string item) => _distinct.TryGetValue(set, out var s) && s.Contains(item);
     public int DistinctCount(string set) => _distinct.TryGetValue(set, out var s) ? s.Count : 0;
     public void AddDistinct(string set, string item)
     {

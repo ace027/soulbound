@@ -496,7 +496,15 @@ public partial class Main : Node3D
         await Wait(0.5); await Ready(); Press(Key.Key2, true); Press(Key.Key2, false); await Wait(0.2); Must(_fight.CrySecondsLeft > 0 && _fight.Shaken(boar.Foe), "2 is Battle Cry");
         await Wait(0.8); await Ready(); Trigger(1); await Wait(0.05); Pad(JoyButton.X, true); Pad(JoyButton.X, false); await Wait(0.15); Must(_fight.CurrentTechnique is not null && _fight.CurrentSwing is null, "the left trigger and X is Power Strike, not a swing");
         await Wait(1.1); await Ready(); Trigger(1); await Wait(0.05); var ground = _player.Lift; foreach (var b in new[] { JoyButton.A, JoyButton.B }) { Pad(b, true); Pad(b, false); await Wait(0.15); } Must(!_fight.Dodging && _player.Lift <= ground + 0.05f, "with the trigger held A and B neither jump nor dodge");
-        Trigger(0); boar.Forget(); await Wait(0.2);
+        Trigger(0); await Ready();
+
+        // What is nearly earned moves with the blow that adds to it, while the fight goes on.
+        var deeds = new Dictionary<string, double> { [Counters.DamageTaken] = 450, [Counters.NearDeathFights] = 16, [Counters.Ambushes] = 7, [Counters.TerrorFoesFaced] = 5 }; foreach (var (deed, by) in deeds) _fight.Life.Counters[deed] = by;
+        await Wait(0.2); var told = _hud.Hints; await Until(() => _hud.Hints[0] != told[0] || !_fight.InFight);
+        Must(_fight.InFight && _hud.Hints[0] != told[0] && _fight.Life.Counter(Counters.DamageTaken) == 450, $"progress shows during the fight: {told[0]}, then {_hud.Hints[0]}");
+        Must(told.Count == 3 && _hud.HintCard.GetGlobalRect().End.Y < _hud.HintCard.GetViewportRect().Size.Y, $"the three nearest skills show at once: {string.Join("; ", told)}"); var tall = _hud.HintCard.Size.Y;
+        foreach (var deed in deeds.Keys.Skip(1)) _fight.Life.Counters[deed] = 0; await Wait(0.2); Must(_hud.Hints.Count == 1 && _hud.HintCard.Size.Y < tall * 0.6f, "and the card shrinks when only one is left");
+        _fight.Life.Counters[Counters.DamageTaken] = 0; boar.Forget(); await Wait(0.2);
 
         Titles.Earn(_fight.Life, "giant_slayer"); Titles.Earn(_fight.Life, "monster_hunter"); var worn = Titles.Shown(_fight.Life); Press(Key.T, true); Press(Key.T, false); await Wait(0.1); GD.Print($"T changes the title from {worn} to {Titles.Shown(_fight.Life)}");
 
@@ -514,7 +522,14 @@ public partial class Main : Node3D
         // Through the ruin's door and back, and in again.
         async System.Threading.Tasks.Task Use() { Press(Key.E, true); Press(Key.E, false); await Wait(1.2); }
         Stand(_dungeon.Door, 0); await Wait(0.2); await Use(); var under = Dungeon.Under(_player.Position); var below = _hud.PlaceName; Stand(_dungeon.Landing, 0); await Wait(0.2); await Use(); GD.Print($"E goes under the ruin {under}, and comes back up {!Dungeon.Under(_player.Position)}. The corner says {below}, then {_hud.PlaceName}");
-        await Use(); _dungeon.State.Shatter(); await Wait(0.5);
+        await Use();
+
+        // Two foes in earshot, one of them behind the wall between two rooms: a cry reaches only the other.
+        var heard = _dungeon.All.First(d => d.Kind == Kind.Bandit); var walled = _dungeon.All.First(d => d.Kind == Kind.Boar); Vector3 Below(float x, float z) => _dungeon.GlobalPosition + new Vector3(x, 0, z);
+        Stand(Below(-8, 26), 0); heard.MoveTo(Below(-5, 27)); walled.MoveTo(Below(-17.2f, 24.5f)); heard.Provoke(); walled.Provoke(); _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp; _fight.FillWill();
+        Press(Key.Key2, true); Press(Key.Key2, false); await Wait(0.3); var apart = walled.Position.DistanceTo(_player.Position);
+        Must(_fight.Shaken(heard.Foe) && !_fight.Shaken(walled.Foe) && walled.Angry && apart < _content.Config.Assumed.LiveCombat.BattleCryMeters, $"a cry doesn't reach a foe behind a wall, {apart:0.0} m away");
+        heard.Forget(); walled.Forget(); _dungeon.State.Shatter(); await Wait(0.5);
 
         // Fall to a boar down there, then go through every button between two lives.
         async System.Threading.Tasks.Task Push(Node screen, string word)

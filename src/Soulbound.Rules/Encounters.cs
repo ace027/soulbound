@@ -16,6 +16,35 @@ public static class Encounters
     private static readonly string[] Tiers = ["lesser", "common", "elite", "champion", "calamity"];
     private static int TierOf(Foe foe) => Array.IndexOf(Tiers, foe.Def.Tier) + 1;
 
+    /// <summary>What a fight adds to the counters that skills and forms read, whoever was killed. A fight still going can ask too, so what the player is shown is what will be banked.</summary>
+    internal static IEnumerable<(string Counter, double By)> FightCounts(FightResult res, IReadOnlyCollection<Foe> pack, FightOptions o, SpecConfig spec)
+    {
+        yield return (Counters.DamageTaken, res.DamageTaken);
+        yield return (Counters.FireDamageSurvived, res.FireDamage);
+        yield return (Counters.ColdDamageSurvived, res.ColdDamage);
+        yield return (Counters.BlocksMade, res.Blocks);
+        yield return (Counters.RangedHits, res.RangedHits);
+        yield return (Counters.TerrorFoesFaced, res.TerrorFaced);
+        if (res.MinHpFraction < spec.Affinity.Risk.LowHpThreshold) yield return (Counters.NearDeathFights, 1);
+        if (pack.Count >= 2) yield return (Counters.FightsOutnumbered, 1);
+        if (o.Ambush || pack.Any(f => f.Def.Behavior == "ambusher")) yield return (Counters.Ambushes, 1);
+    }
+
+    /// <summary>The counters one kill adds to.</summary>
+    internal static IEnumerable<string> KillCounts(LifeState l, FightResult res, Foe foe, IReadOnlyCollection<Foe> pack, FightOptions o, SpecConfig spec)
+    {
+        var tier = TierOf(foe) - 1; var defeat = Defeat(res, o, spec);
+        yield return Counters.Kills;
+        yield return Counters.FormKills;
+        if (tier >= 2 && defeat) yield return Counters.EliteKills;
+        if (tier >= 3 && defeat) yield return Counters.ChampionKills;
+        if (tier >= 2 && pack.Count == 1 && o.PartySize == 1) yield return Counters.DuelsWon;
+        if (l.Race.Kind == "slime") yield return Counters.Absorbs;
+    }
+
+    /// <summary>Numbers tab, 'Defeat': any win in a party of 3 or fewer where the player dealt at least 20% of the damage.</summary>
+    private static bool Defeat(FightResult res, FightOptions o, SpecConfig spec) => res.Won && o.PartySize <= spec.DefeatCondition.MaxPartySize && res.PlayerShare >= spec.DefeatCondition.MinDamageShare;
+
     /// <summary>Everything that follows a fight: counters, affinity events, XP, mastery, unlocks. Death and revival are the caller's business.</summary>
     public static EncounterSummary Apply(ContentSet c, LifeState l, FightResult res, List<Foe> pack, FightOptions o, double startHpFraction, Random rng)
     {
@@ -24,16 +53,8 @@ public static class Encounters
         var st = LifeEngine.Derive(l);
 
         // --- counters that skills and forms read
-        l.Bump(Counters.DamageTaken, res.DamageTaken);
-        l.Bump(Counters.FireDamageSurvived, res.FireDamage);
-        l.Bump(Counters.ColdDamageSurvived, res.ColdDamage);
-        l.Bump(Counters.BlocksMade, res.Blocks);
-        l.Bump(Counters.RangedHits, res.RangedHits);
-        l.Bump(Counters.TerrorFoesFaced, res.TerrorFaced);
+        foreach (var (counter, by) in FightCounts(res, pack, o, spec)) l.Bump(counter, by);
         foreach (var id in res.HitBy) l.AddDistinct("damage_sources", id);
-        if (res.MinHpFraction < spec.Affinity.Risk.LowHpThreshold) l.Bump(Counters.NearDeathFights);
-        if (pack.Count >= 2) l.Bump(Counters.FightsOutnumbered);
-        if (o.Ambush || pack.Any(f => f.Def.Behavior == "ambusher")) l.Bump(Counters.Ambushes);
 
         // --- passives count as used when something triggers them
         if (res.DamageTaken > 0) foreach (var id in new[] { "stone_skin", "pain_tolerance", "endurance" }) LifeEngine.Touch(l, id);
@@ -61,23 +82,15 @@ public static class Encounters
         }
 
         // --- kills
-        // Numbers tab, 'Defeat': any win in a party of 3 or fewer where the player dealt at least 20% of the damage.
-        var dc = spec.DefeatCondition;
-        var defeat = res.Won && o.PartySize <= dc.MaxPartySize && res.PlayerShare >= dc.MinDamageShare;
         var usedTags = res.SkillUses.Keys.SelectMany(id => c.Skills[id].Tags).ToList();
         foreach (var foe in res.Killed)
         {
             sum.Kills++;
-            l.Bump(Counters.Kills); l.Bump(Counters.FormKills); l.AddDistinct("species", foe.Def.Id);
+            foreach (var counter in KillCounts(l, res, foe, pack, o, spec)) l.Bump(counter);
+            l.AddDistinct("species", foe.Def.Id);
             var tierIdx = TierOf(foe) - 1;
-            if (tierIdx >= 2 && defeat) l.Bump(Counters.EliteKills);
-            if (tierIdx >= 3 && defeat) { l.Bump(Counters.ChampionKills); l.DeedBonus += asm.Essence.DeedBonuses.GetValueOrDefault("championKill"); }
-            if (tierIdx >= 2 && pack.Count == 1 && o.PartySize == 1) l.Bump(Counters.DuelsWon);
-            if (l.Race.Kind == "slime")
-            {
-                l.Bump(Counters.Absorbs);
-                if (tierIdx <= 1) l.Hp = Math.Min(st.MaxHp, l.Hp + fx.AbsorbHealFraction * st.MaxHp);
-            }
+            if (tierIdx >= 3 && Defeat(res, o, spec)) l.DeedBonus += asm.Essence.DeedBonuses.GetValueOrDefault("championKill");
+            if (l.Race.Kind == "slime" && tierIdx <= 1) l.Hp = Math.Min(st.MaxHp, l.Hp + fx.AbsorbHealFraction * st.MaxHp);
             if (l.Skills.ContainsKey("devourer"))
             {
                 l.Hp = Math.Min(st.MaxHp, l.Hp + fx.DevourerHealFraction * st.MaxHp);
