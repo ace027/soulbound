@@ -179,6 +179,14 @@ public class EvolutionTests
         static void Kill(LiveCombat f) { var foe = Weak("dire_boar"); f.Engage(foe); f.StartSwing(); f.SwingLands(foe); Assert.False(foe.Alive); }
     }
 
+    [Fact]
+    public void EvolvingKeepsTheSkillBar()
+    {
+        var f = AtTheGate("beastfolk", "melee"); foreach (var id in new[] { "battle_cry", "power_strike" }) f.Life.Skills[id] = new SkillState { Id = id };
+        f.Evolve("wildblood"); Assert.Equal(["battle_cry", "power_strike"], f.SkillBar);
+        var foe = Weak("dire_boar"); f.Engage(foe); f.FillWill(); Assert.Equal(SkillUse.Started, f.StartSkill("power_strike", [foe])); f.Advance(0.5); Assert.True(f.TechniqueLands(foe) > 0);
+    }
+
     // ---- saving and remembering -----------------------------------------------------
 
     [Fact]

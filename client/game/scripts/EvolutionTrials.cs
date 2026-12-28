@@ -49,7 +49,7 @@ public partial class Main
             await Again(); var open = LifeEngine.EvolutionCandidates(_fight.Life).Select(f => f.Id).ToList(); var full = false;
             foreach (var form in open)
             {
-                await Again(); var life = _fight.Life; life.Hp = Full() * 0.4; life.LingeringDamage = 0.02;
+                await Again(); var life = _fight.Life; foreach (var id in new[] { "power_strike", "battle_cry" }) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; var bar = _fight.SkillBar; life.Hp = Full() * 0.4; life.LingeringDamage = 0.02;
                 // A boar on its way stops everything, and so does a fight.
                 var boar = First(Kind.Boar); Stand(boar.Position + new Vector3(0, 0, -6), 0); boar.Provoke(); await Run(Beat, () => new Intent { Evolve = true }); var chased = _tree is null; _fight.Engage(boar.Foe); await Run(Beat, () => new Intent { Evolve = true }); var fighting = _tree is null; foreach (var c in _creatures) c.Forget(); _fight.Advance(30);
                 Check($"{form}: not while chased {chased}, not in a fight {fighting}", chased && fighting);
@@ -57,6 +57,7 @@ public partial class Main
                 boar = _creatures.Last(c => c.Kind == Kind.Boar && c.Room < 0); Stand(boar.Position + new Vector3(0, 0, -boar.Kind.Notice - 2), 0); await Run(0.1f); life.LingeringDamage = 0.02; life.Hp = Full() * 0.4; var hp = life.Hp; var spot = _player.Position; var stood = _creatures.Select(c => c.Position).ToList(); var hour = _world.Age; var clock = _fight.Time; var spent = _dungeon.State.Crystals;
                 var seen = 0.0; var began = beats; var done = await Become(form, skip: full); var took = (beats - began) * Beat;
                 Check($"{form}: evolves {done} in {took:0.0} s{(full ? ", skipped" : "")}, HP {hp:0} to {life.Hp:0} of {Full():0}, hazard {life.LingeringDamage}, called {_hud.Named}", done && life.FormId == form && life.Hp == Full() && life.LingeringDamage == 0 && _hud.Named.Contains(_content.Name("form", form)) && (full || took is > 6 and < 7.5f));
+                Check($"{form}: the skill bar still holds {string.Join(", ", _fight.SkillBar)}", bar.Count == 2 && _fight.SkillBar.SequenceEqual(bar));
                 for (var i = 0; i < _creatures.Count; i++) seen = Math.Max(seen, _creatures[i].Position.DistanceTo(stood[i])); var model = _player.GetChildren().OfType<Node3D>().Max(n => n is Feet ? 0 : n.Position.Length());
                 Check($"{form}: creatures moved {seen:0.00} m, the world aged {_world.Age - hour:0.00} s, the fight {_fight.Time - clock:0.00} s; the player is {_player.Position.DistanceTo(spot):0.00} m away, body {model:0.00} m off the ground", seen < 0.15 && _world.Age - hour < 0.2 && _fight.Time - clock < 0.2 && _player.Position.DistanceTo(spot) < 0.05f && model < 0.001f && _dungeon.State.Crystals == spent);
                 await Run(1); Check($"{form}: the world goes on, {_creatures.Count(c => c.ProcessMode == ProcessModeEnum.Disabled)} creatures still held; can evolve again {_fight.CanEvolve}", _world.IsProcessing() && _creatures.All(c => c.ProcessMode != ProcessModeEnum.Disabled) && !_fight.CanEvolve && _hud.Visible);

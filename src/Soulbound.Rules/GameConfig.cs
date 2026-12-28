@@ -264,6 +264,12 @@ public sealed class LiveCombatAssumed
     public double LeaveFightSeconds { get; set; }
     /// <summary>How fast Will fills for a while after being revived.</summary>
     public double DriftTouchedWillMultiplier { get; set; } = 1;
+    /// <summary>Battle Cry: how long it takes, how far it carries, how long it lasts, and what it does to the damage foes deal and the player deals.</summary>
+    public double BattleCrySeconds { get; set; }
+    public double BattleCryMeters { get; set; }
+    public double BattleCryLastsSeconds { get; set; }
+    public double BattleCryFoeDamage { get; set; } = 1;
+    public double BattleCryOwnDamage { get; set; } = 1;
 }
 
 /// <summary>Choices for the vertical slice only. The simulator reads none of this.</summary>

@@ -9,12 +9,14 @@ public struct Intent
 {
     public Vector3 Move;
     public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift, Evolve;
+    /// <summary>The place on the skill bar being used, from 1. 0 is none.</summary>
+    public int Skill;
 }
 
 /// <summary>The character under the player's control, of any race. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
 public partial class Player : Actor
 {
-    private const float Run = 5.2f, Sprint = 8.0f, Gravity = 22, JumpSpeed = 7.6f, SwingReach = 2.5f, SwingHalfAngle = 70;
+    private const float Run = 5.2f, Sprint = 8.0f, Gravity = 22, JumpSpeed = 7.6f, SwingReach = 2.5f, SwingHalfAngle = 70, StrikeFrom = 6, StrikeWind = 0.45f, StrikeFall = 0.13f;
     private static readonly float[] HitAt = [0.40f, 0.38f, 0.48f];   // the share of each swing at which the blade arrives
 
     private LiveCombat _fight = null!;
@@ -29,6 +31,10 @@ public partial class Player : Actor
     private float DodgeSeconds => (float)_fight.Life.Content.Config.Assumed.LiveCombat.DodgeSeconds;
     private bool _grounded = true, _swingDone = true, _guardShown;
     private Swing? _swing;
+    private Technique? _strike;
+    private Creature? _target;
+    private float _strikeAge, _wantSkill;
+    private int _slot;
     private MeshInstance3D? _sword, _face;
 
     public System.Collections.Generic.IReadOnlyList<Creature> Creatures { get; set; } = [];
@@ -37,6 +43,13 @@ public partial class Player : Actor
     public float Lift => Position.Y - _floor;
     public float Speed => new Vector2(_velocity.X, _velocity.Z).Length();
     public event Action<Creature, double, int>? Struck;
+    /// <summary>A skill's strike landed.</summary>
+    public event Action<Creature, double>? StruckHard;
+    /// <summary>A Battle Cry went out, and these heard it.</summary>
+    public event Action<System.Collections.Generic.IReadOnlyList<Creature>>? Cried;
+    /// <summary>A skill was asked for and didn't start.</summary>
+    public event Action<SkillUse>? Refused;
+    public bool Attacking => _swing is not null || _strike is not null;
 
     /// <summary>How tall it is against the Human.</summary>
     public float Tall => _body.Tall;
@@ -52,14 +65,14 @@ public partial class Player : Actor
 
     public void Place(Vector3 at, float yaw)
     {
-        _floor = World.Floor(at); Position = at with { Y = _floor }; Yaw = yaw; _velocity = Vector3.Zero; _air = 0; _grounded = true; _swing = null; _swingDone = true; _dodge = 0; _busy = 0;
+        _floor = World.Floor(at); Position = at with { Y = _floor }; Yaw = yaw; _velocity = Vector3.Zero; _air = 0; _grounded = true; _swing = null; _strike = null; _swingDone = true; _dodge = 0; _busy = 0;
         Settle(0);
     }
 
     public void Step(float dt, Intent want)
     {
-        _busy -= dt; _dodge -= dt; _wantSwing -= dt; _drawn -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * 14);
-        var armed = _fight.InFight || _drawn > 0 || _swing is not null || _fight.Guarding;
+        _busy -= dt; _dodge -= dt; _wantSwing -= dt; _wantSkill -= dt; _drawn -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * 14);
+        var armed = _fight.InFight || _drawn > 0 || Attacking || _fight.Guarding;
         if (_sword is not null && _sword.Visible != armed) { _sword.Visible = armed; if (armed) _effects.Glint(HandPosition()); }
         if (_fight.InFight) _drawn = 2.5f;
 
@@ -67,11 +80,13 @@ public partial class Player : Actor
         if (!Down)
         {
             if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
+            if (want.Skill > 0) { _wantSkill = 0.28f; _slot = want.Skill; }
             if (want.Dodge && _grounded && _fight.StartDodge()) StartDodge(move);
+            else if (_wantSkill > 0 && _grounded && _dodge <= 0 && UseSkill(move)) { }
             else if (_wantSwing > 0 && _grounded && _dodge <= 0 && _fight.StartSwing() is { } swing) StartSwing(swing, move);
             if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
-            if (want.Jump && _grounded && _swing is null && _dodge <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; _jumps = 1; Show("jump", 0.06f, 1.4f); }
-            else if (want.Jump && !_grounded && _swing is null && _dodge <= 0 && Math.Max(_jumps, 1) < _fight.Jumps)   // stepping off a ledge uses up the first one
+            if (want.Jump && _grounded && !Attacking && _dodge <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; _jumps = 1; Show("jump", 0.06f, 1.4f); }
+            else if (want.Jump && !_grounded && !Attacking && _dodge <= 0 && Math.Max(_jumps, 1) < _fight.Jumps)   // stepping off a ledge uses up the first one
             {
                 _jumps = Math.Max(_jumps, 1) + 1; _air = JumpSpeed; Show("jump", 0.04f, 1.4f); _fight.PracticeGift(); _effects.Ring(Position + Vector3.Up * 0.1f, 0.9f, new Color("9fe6ff"), 0.3f);
             }
@@ -80,10 +95,11 @@ public partial class Player : Actor
         var speed = Vector3.Zero;
         if (_dodge > 0) speed = _dodgeWay * Mathf.Lerp(3.5f, 12.5f, Mathf.Clamp(_dodge / DodgeSeconds, 0, 1));
         else if (_swing is not null) speed = StepSwing(dt);
+        else if (_strike is not null) speed = StepStrike(dt);
         else if (_fight.Guarding) { speed = move * 1.7f; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
         else if (move.LengthSquared() > 0.01f) { speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : Run) * (float)_fight.MoveMultiplier; if (want.Sprint) _fight.Sprinted(dt); TurnToward(YawTo(move), 13, dt); }
 
-        var ease = _dodge > 0 || _swing is not null ? 40 : _grounded ? 14 : 3.5f;
+        var ease = _dodge > 0 || Attacking ? 40 : _grounded ? 14 : 3.5f;
         _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
         var by = (_velocity + _shoveWay * _shove) * dt; var at = Position + by;
         foreach (var b in Creatures) if (b.Solid) at = b.KeepOut(at, 0.32f);
@@ -106,7 +122,7 @@ public partial class Player : Actor
     private void Pose(Vector3 move)
     {
         if (Down) return;
-        if (_swing is not null || _dodge > 0 || _busy > 0) return;
+        if (Attacking || _dodge > 0 || _busy > 0) return;
         if (!_grounded) { if (_air < 1.5f) Show("fall", 0.2f); return; }
         if (_fight.Guarding) { if (!_guardShown) Show("guard", 0.05f); _guardShown = true; return; }
         _guardShown = false;
@@ -151,10 +167,55 @@ public partial class Player : Actor
         return Facing * Mathf.Min(room / Mathf.Max(hit - _swingAge, 0.05f), 11);
     }
 
-    private Creature? Nearest(float within)
+    // ---- skills --------------------------------------------------------------
+
+    /// <summary>Use what lies in the slot that was asked for. True once it starts.</summary>
+    private bool UseSkill(Vector3 move)
+    {
+        var bar = _fight.SkillBar; if (_slot > bar.Count) { _wantSkill = 0; return false; }
+        var id = bar[_slot - 1]; var cry = id == "battle_cry"; var meters = (float)_fight.Life.Content.Config.Assumed.LiveCombat.BattleCryMeters;
+        var target = cry ? null : Nearest(StrikeFrom, seen: true);
+        var reached = new System.Collections.Generic.List<Creature>();
+        if (target is not null) reached.Add(target); else if (cry) foreach (var c in Creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(Position) < meters && Sees(c)) reached.Add(c);
+        var use = _fight.StartSkill(id, reached.ConvertAll(c => c.Foe));
+        if (use == SkillUse.Busy) return false;   // a press just before the last swing ends still counts
+        _wantSkill = 0; if (use != SkillUse.Started) { Refused?.Invoke(use); return false; }
+        _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _guardShown = false;
+        if (cry) { _busy = (float)_fight.Life.Content.Config.Assumed.LiveCombat.BattleCrySeconds; Show("parry", 0.05f, 0.55f); Cried?.Invoke(reached); return true; }
+        _strike = _fight.CurrentTechnique; _strikeAge = 0; _target = target; _busy = 0; Yaw = YawTo(target!.Position - Position);
+        Show("swing3", 0.06f, 0.21f / StrikeWind); Flash(Gold, 0.45f);
+        return true;
+    }
+
+    private static readonly Color Gold = new("ffc24a");
+
+    private Vector3 StepStrike(float dt)
+    {
+        const float hit = StrikeWind + StrikeFall; var before = _strikeAge; _strikeAge += dt; var foe = _target!; var gone = !IsInstanceValid(foe) || !foe.Solid;
+        if (_strikeAge < StrikeWind)
+        {
+            if (!gone) TurnToward(YawTo(foe.Position - Position), 9, dt);
+            if ((int)(_strikeAge / 0.11f) != (int)(before / 0.11f)) _effects.Gather(HandPosition(), 1.1f * Tall, Gold);
+        }
+        else if (before < StrikeWind) { Pace(1); _effects.Slash(this, 2, 1.55f * Tall); }
+        if (before < hit && _strikeAge >= hit)
+        {
+            var to = gone ? Vector3.Zero : foe.Position - Position; var level = Mathf.Abs(to.Y) < 3; to.Y = 0;
+            if (!gone && level && to.Length() - foe.Bulk < SwingReach && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe) is > 0 and var damage) StruckHard?.Invoke(foe, damage);
+            _effects.Dust(Position + Facing * 1.3f, 14);
+        }
+        if (_strikeAge >= (float)_strike!.Seconds) { _strike = null; return Vector3.Zero; }
+        if (gone || _strikeAge is < StrikeWind - 0.12f or > hit) return Vector3.Zero;
+        return Facing * Mathf.Min(Mathf.Max(0, foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall) / Mathf.Max(hit - _strikeAge, 0.03f), 22);
+    }
+
+    /// <summary>Nothing solid stands between.</summary>
+    private bool Sees(Creature c) => GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(Position + Vector3.Up * 1.4f * Tall, c.Middle, Feet.Ground)).Count == 0;
+
+    private Creature? Nearest(float within, bool seen = false)
     {
         Creature? best = null;
-        foreach (var b in Creatures) if (b.Solid && !b.Hidden && (b.Angry || b.Hostile) && b.Position.DistanceTo(Position) < within) { within = b.Position.DistanceTo(Position); best = b; }
+        foreach (var b in Creatures) if (b.Solid && !b.Hidden && (b.Angry || b.Hostile) && b.Position.DistanceTo(Position) < within && (!seen || Sees(b))) { within = b.Position.DistanceTo(Position); best = b; }
         return best;
     }
 
@@ -162,7 +223,7 @@ public partial class Player : Actor
 
     private void StartDodge(Vector3 move)
     {
-        _dodge = DodgeSeconds; _swing = null; _swingDone = true; _wantSwing = 0; _busy = 0; _guardShown = false;
+        _dodge = DodgeSeconds; _swing = null; _strike = null; _swingDone = true; _wantSwing = 0; _busy = 0; _guardShown = false;
         _dodgeWay = move.LengthSquared() > 0.01f ? move.Normalized() : Facing; Yaw = YawTo(_dodgeWay);
         Show("dodge", 0.04f, 0.45f / DodgeSeconds); _effects.Dust(Position, 10);
     }
@@ -174,22 +235,22 @@ public partial class Player : Actor
         {
             case BlowOutcome.Parried: _shove = stands ? 0 : 1.5f; Show("parry", 0.02f); _busy = 0.35f; _guardShown = false; break;
             case BlowOutcome.Blocked: _shove = stands ? 0 : 4.0f; Show("blocked", 0.03f); _busy = 0.30f; _guardShown = false; break;
-            case BlowOutcome.Slipped: _shove = 5.0f; _swing = null; _swingDone = true; Show("dodge", 0.03f, 1.2f); _busy = 0.35f; _guardShown = false; break;
+            case BlowOutcome.Slipped: _shove = 5.0f; _swing = null; _strike = null; _swingDone = true; Show("dodge", 0.03f, 1.2f); _busy = 0.35f; _guardShown = false; break;
             case BlowOutcome.Hit:
                 _shove = 6.0f; Flash(new Color("ff5a4a"), 0.6f);
-                if (_fight.Fallen) { Down = true; _swing = null; _dodge = 0; Show("down", 0.08f); }
-                else if (_swing is null) { Show("hurt", 0.03f); _busy = 0.32f; }
+                if (_fight.Fallen) { Down = true; _swing = null; _strike = null; _dodge = 0; Show("down", 0.08f); }
+                else if (!Attacking) { Show("hurt", 0.03f); _busy = 0.32f; }
                 break;
         }
     }
 
     /// <summary>Fall without a blow: the time was up.</summary>
-    public void Collapse() { if (Down) return; Down = true; _swing = null; _dodge = 0; Show("down", 0.08f); }
+    public void Collapse() { if (Down) return; Down = true; _swing = null; _strike = null; _dodge = 0; Show("down", 0.08f); }
 
     /// <summary>A birthright puts the player somewhere else, in the middle of whatever they were doing.</summary>
     public void Carry(Vector3 at)
     {
-        _velocity = Vector3.Zero; _swing = null; _swingDone = true; _dodge = 0; _shove = 0; _busy = 0;
+        _velocity = Vector3.Zero; _swing = null; _strike = null; _swingDone = true; _dodge = 0; _shove = 0; _busy = 0;
         _floor = World.Floor(at); _grounded = at.Y - _floor < 0.45f; _air = 0; if (_grounded) at.Y = _floor;
         Position = at;
     }
@@ -219,7 +280,7 @@ public partial class Player : Actor
     public void FloatPose() => Show("fall", 0.5f, 0.45f);
     public void Touch() { Show("land", 0.10f); _busy = 0.3f; }
     /// <summary>Back on the ground in its own colors, whatever the change was doing.</summary>
-    public void Ground() { Model.Position = Vector3.Zero; Shine(Colors.White, 0); _velocity = Vector3.Zero; _drawn = 0; _shove = 0; }
+    public void Ground() { _swing = null; _strike = null; _swingDone = true; Model.Position = Vector3.Zero; Shine(Colors.White, 0); _velocity = Vector3.Zero; _drawn = 0; _shove = 0; }
 
     public void Rise() { Down = false; Show("rise", 0); _busy = 1.6f; _drawn = 0; }
 

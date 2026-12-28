@@ -8,7 +8,7 @@ namespace Soulbound.Game;
 public partial class Main
 {
     /// <summary>Only in peace, on their own feet, and with no one after them.</summary>
-    private bool MayEvolve => _fight.AtPeace && _fallen is null && !_player.Down && _travel < 0 && _player.Lift < 0.1f && !_creatures.Exists(c => c.Angry);
+    private bool MayEvolve => _fight.AtPeace && _fallen is null && !_player.Down && _travel < 0 && !_player.Attacking && _player.Lift < 0.1f && !_creatures.Exists(c => c.Angry);
 
     private void OpenTree()
     {

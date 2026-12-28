@@ -27,6 +27,7 @@ public partial class Hud : CanvasLayer
     private Label _place = null!, _crystals = null!, _offer = null!;
     private PanelContainer _offerBox = null!, _readyBox = null!;
     private ColorRect _veil = null!;
+    private readonly List<(PanelContainer Slot, Label Name, Label Key)> _slots = [];
     private float _unlockAge = 99, _noticeAge = 99, _keysAge;
     private string _hintSkill = "";
 
@@ -82,7 +83,7 @@ public partial class Hud : CanvasLayer
         var knows = life.Skills.ContainsKey("parry");
         _guardLabel.Text = knows ? _content.Name("skill", "parry") : Ui("guard"); _guardLabel.Modulate = knows ? Gold : Dim;
 
-        ShowGift(fight);
+        ShowGift(fight); ShowSkills(fight);
 
         if (_unlockAge > 9 && _told.TryDequeue(out var told)) { (_unlockHead.Text, _unlockName.Text, _unlockHow.Text, _unlockWhat.Text) = told; _unlockHow.Visible = told.How != ""; _unlockAge = 0; }
         _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);
@@ -98,7 +99,19 @@ public partial class Hud : CanvasLayer
             _giftKey.Text = !gift.Active ? Ui("birth.passive") : back > 0 ? Ui("gift.anchor_left", back) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
-        _state.Text = fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
+        _state.Text = fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
+    }
+
+    /// <summary>A skill is gold while there is Will enough for it.</summary>
+    private void ShowSkills(LiveCombat fight)
+    {
+        var bar = fight.SkillBar;
+        for (var i = 0; i < _slots.Count; i++)
+        {
+            var (slot, name, key) = _slots[i]; var here = i < bar.Count; var ready = here && fight.Will >= fight.WillCost(bar[i]);
+            name.Text = here ? _content.Name("skill", bar[i]) : ""; name.Modulate = ready ? Gold : Dim; key.Text = here ? Ui("key.skill", i + 1, $"{Math.Ceiling(fight.WillCost(bar[i])):0}") : $"{i + 1}";
+            slot.Modulate = new Color(1, 1, 1, ready ? 1 : here ? 0.75f : 0.4f);
+        }
     }
 
     private static void Slide(Control c, float age, float stay, float from)
@@ -113,9 +126,9 @@ public partial class Hud : CanvasLayer
         var life = fight.Life; SkillDef? best = null; double have = 0, need = 1;
         foreach (var skill in _content.Skills.Values)
         {
-            if (life.Skills.ContainsKey(skill.Id) || skill.Unlock is not [{ Counter: { } counter, Gte: { } gte }]) continue;
-            var n = life.Counter(counter) + (counter == Counters.BlocksMade ? fight.BlocksThisFight : 0);
-            if (n / gte > have / need) { best = skill; have = Math.Min(n, gte); need = gte; }
+            if (life.Skills.ContainsKey(skill.Id) || skill.Unlock?.Any(Counts) != true) continue;   // meeting many kinds of foes is no deed to chase by itself
+            var (n, of) = fight.Toward(skill);
+            if (of > 0 && n / of > have / need) { best = skill; have = n; need = of; }
         }
         _hint.Visible = best is not null && have / need >= 0.1;
         if (best is null) return;
@@ -123,10 +136,23 @@ public partial class Hud : CanvasLayer
         _hintName.Text = _content.Name("skill", best.Id); _hintRule.Text = _content.Text("skill", best.Id, "unlock"); _hintCount.Text = $"{have:0} / {need:0}"; _hintBar.Set(have / need, dt);
     }
 
+    private static bool Counts(Clause c) => c.Counter is not null || c.AnyOf?.Any(Counts) == true;
+
     public void Earned(string skill)
     {
-        _told.Enqueue((Ui("chronicle"), _content.Name("skill", skill), Ui("earned", _content.Text("skill", skill, "unlock")), _content.Text("skill", skill, "effect")));
+        _told.Enqueue((Ui("chronicle"), _content.Name("skill", skill), Ui("earned", _content.Text("skill", skill, "unlock")), What(skill)));
     }
+
+    /// <summary>What a skill does here, with its numbers, or the catalog's words.</summary>
+    private string What(string skill)
+    {
+        if (!_content.Strings.TryGetValue($"skill.{skill}.now", out var now)) return _content.Text("skill", skill, "effect");
+        var live = _content.Config.Assumed.LiveCombat; string Percent(double by) => $"{Math.Abs(by - 1) * 100:0}";
+        return string.Format(now, Percent(live.BattleCryFoeDamage), Percent(live.BattleCryOwnDamage), live.BattleCryLastsSeconds, $"{Math.Ceiling(Formulas.WillCost(_content.Config.Spec.Will, _content.Skills[skill].Power ?? 0)):0}");
+    }
+
+    /// <summary>Say all the time that this is a test start, not the game as it is meant to begin.</summary>
+    public void TestStart() { var l = Text(Strong, 11, Gold); l.Text = Ui("test_start"); l.HorizontalAlignment = HorizontalAlignment.Right; Pin(l, 1, 0, new Vector2(-264, 44), new Vector2(240, 16)); }
 
     public void Titled(string title) => _told.Enqueue((Ui("title.earned"), _content.Name("title", title), Ui("earned", _content.Text("title", title, "earned")), _content.Strings.TryGetValue($"title.{title}.now", out var now) ? now : ""));
 
@@ -243,6 +269,10 @@ public partial class Hud : CanvasLayer
         Label Name(string key) { var l = Text(Body, 13, Colors.White); l.Text = Ui(key); l.Modulate = Dim; return l; }
         _guardLabel = Name("guard"); _guardSlot = Slot(Ui("key.guard"), _guardLabel);
         var row = Stack<HBoxContainer>(8, Slot(Ui("key.attack"), Name("attack")), _guardSlot, Slot(Ui("key.dodge"), Name("dodge")), Slot(Ui("key.jump"), Name("jump")));
+        for (var i = 0; i < LiveCombat.SkillSlots; i++)
+        {
+            var name = Name("attack"); var slot = Slot("", name); slot.CustomMinimumSize = new Vector2(92, 46); row.AddChild(slot); _slots.Add((slot, name, (Label)slot.GetChild(0).GetChild(1)));
+        }
         if (life.Birthright is { } born)
         {
             _giftName = Name("birth.key"); _giftName.Text = _content.Name("birthright", born.Id); var slot = Slot("", _giftName); row.AddChild(slot);
@@ -259,7 +289,7 @@ public partial class Hud : CanvasLayer
 
     private void BuildKeys()
     {
-        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -98), new Vector2(400, 80));
+        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -170), new Vector2(400, 80));
     }
 }
 
