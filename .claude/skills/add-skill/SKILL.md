@@ -40,11 +40,13 @@ Keep a list of what the spec doesn't say. It goes into the pull request.
 | `data/strings.en.json` | `skill.<id>.name`, `.effect` and `.unlock` in the catalog's words, and `.now`: what it does **here**, in plain words. Keep the file in alphabetical order |
 | `data/config.json`, `assumed.liveTechniques.skills` | A block with this skill's numbers. Nothing is typed into the code |
 | `data/creatures.game.json` or `creatures.json` | `teaches`, if the Bestiary says so |
-| `data/tags.json` | Only if the catalog's tag is missing |
+| `data/tags.json` | Only if the catalog's tag is missing. It also needs `tag.<id>.name` in the strings |
 
 In a `.now` text, `{heal}` is the number called `heal` in the skill's block, `{heal%}` is the same as a percentage, and `{price}` is what it costs. So a card can't say something else than the game does. Every number a player should know belongs in it, and so does any part of the catalog's effect that isn't built.
 
 If the skill's number, power, cost and price are all that changes, stop here: an active skill with `power` and the tag `melee` is already a strike that staggers. Its block can hold `seconds`, `staggers` (0 or 1) and `ignoresArmor` (0 or 1).
+
+A skill that costs motes goes into `skills.magic.game.json`, also when it isn't a bolt. Its price is 1 + 0.9 × power motes, never under 4.
 
 ## 4. Count the deed
 
@@ -55,8 +57,10 @@ If the skill's number, power, cost and price are all that changes, stop here: an
 |---|---|
 | A guard stops a blade or a body | `Stopped` |
 | A swing lands | `SwingLanded` |
+| Any blow or spell of the player's landed, and may have killed. Knows if it came from behind | `CountBlow` |
 | A blow got through and the player stands | `AfterBlow` |
 | A foe's attack found nothing, or was dodged | `Baited` |
+| The fight is over | `CountEscape` |
 | Every step of time | `CatchBreath` |
 
 Skills are earned when a fight ends, or at once in peace if you call `CheckUnlocks` as `CatchBreath` does.
@@ -69,8 +73,12 @@ Put it in `src/Soulbound.Rules/LiveTechniques.cs`, under a heading of its own.
 - **A passive asks `Stirs(id)` at its moment.** That is false if the life doesn't know it or it has gone dormant, and it wakes a dormant one for next time. Ask it last, after every other condition: asking counts as using it.
 - When a passive does something the player should notice, raise `SkillStirred`.
 - Count a use with `CountUse(id)`, so mastery grows.
-- Reset what lasts for one fight in `EndFight`.
+- A passive that works **for a while** needs a beginning and an end. Ask `Stirs` once when it begins and remember the answer, as `FeelAdrenaline` does. Asking every frame would count hundreds of uses.
+- A passive that makes blows stronger goes into `SkillDamage`, through `Bonus`. One that makes the player faster goes into `SkillSpeed`. There the bonuses add up as the spec wants.
+- What lessens a blow has an order. Armor, guard and Battle Cry come first, Mana Shield last. Whatever looks at health looks after all of them.
+- Reset what lasts for one fight in `EndFight`, and what must not follow a fallen player where the life ends.
 - An active skill that isn't a strike needs a line in `WorksHere`, and its own branch in `StartSkill`.
+- A skill with a wait between two uses needs a line in `Resting`. Return `SkillUse.NotReady`, and the bar dims it by itself.
 
 ## 6. Test the rules
 
@@ -90,11 +98,13 @@ dotnet test tests/Soulbound.Rules.Tests --filter LiveTechnique
 
 - **A strike** gets a line in `StrikeLook` in `Player.cs`: which swing, when the blade is highest, when it falls. The blow must land before the strike's `seconds` are over. Without a line it looks like Power Strike.
 - **A passive** gets a line in `OnSkillStirred` in `Techniques.cs`: a ring, a flash or a word. Short, and in the color of what it does.
-- **A move** goes through `Player`, which walks with the physics engine. It must stop at walls, sealed doors and the edge of a room, like the dodge does. Don't set a position by hand.
+- **A move** goes through `Player`, which walks with the physics engine. It must stop at walls, sealed doors and the edge of a room, like the dodge does. Don't set a position by hand. Give the skill's block `meters` and `seconds`, and it already is a leap: `LeapMeters` tells the client, and `Player.Leap` measures the way it has gone. Say which way it goes there.
+- **Something that lasts** shows its seconds under the health bar, beside Battle Cry. The bar has no room for a second row.
+- **The test bot** needs to know when to use an active skill: a line in `Skill` in `Bot.cs`. Without one it uses it on any foe within 5 m, which is wrong for a leap or a shield, and then the dungeon measures the bot's mistake.
 
 ## 8. Try it in the world
 
-Add two methods to `client/game/scripts/TechniqueTrials.cs`: `EarnX` earns it by its deed from real creatures, `UseX` uses it and checks what changed. A skill without them fails the run. Take one `Picture` at the moment it happens.
+Add two methods to `client/game/scripts/TechniqueTrials.cs`: `EarnX` earns it by its deed from real creatures, `UseX` uses it and checks what changed. A skill without them fails the run. Take one `Picture` at the moment it happens. Run the whole of `--techniques` too, not only your skill: a trial must not depend on the ones before it.
 
 ```bash
 dotnet build client/game
@@ -102,7 +112,7 @@ dotnet build client/game
 "$GODOT" --path client/game --resolution 1280x720 --fixed-fps 60 -- --technique-shots=FOLDER --only=your_skill
 ```
 
-The first time in a new folder, run `"$GODOT" --headless --path client/game --import`. Look at the picture yourself: can you tell what happened without reading the code?
+The first time in a new folder, run `"$GODOT" --headless --path client/game --import`. Take pictures of two skills at a time at most, or they run out of time. Look at the picture yourself: can you tell what happened without reading the code?
 
 If a trial fails, print what the foe and the player are doing before you change a rule. So far it was always the trial: a player who had fallen, a foe that had walked home, or a button press left over from before.
 
@@ -122,6 +132,8 @@ bash .claude/skills/add-skill/scripts/dungeon.sh your_skill,another_skill       
 
 Report the median and the 90% range of the difference. If the range crosses zero, write "no clear effect". Report it, and don't tune.
 
+If one of the skills is for something else than the others, such as a spell, also measure it alone. A crowd of skills hides what one of them does. The end of each line in `$OUT` says how often each skill was used. A skill the bot never used hasn't been measured. When all skills together change the result, measure the likeliest one alone to find out which it is: with no bolts to pay for, Mana Shield was up for most of a run and was the whole difference.
+
 ## 10. Hand it over
 
 - Update "Skills in a fight" in `client/game/README.md`, and `assumed._calibrationLog` in `data/config.json`.
@@ -135,4 +147,10 @@ Report the median and the 90% range of the difference. If the range crosses zero
 | The simulator's text report changed although its numbers didn't | Use `ContentSet.SimulatedSkills` in `Soulbound.Sim`, never `Skills` |
 | A rule was refused when the data loaded | The counter was missing from `LiveCounters.All` |
 | A heal hid the blow that set it off, so a trial waited for a second one | Compare with the health before, in both directions |
+| A leap went two meters too far | Stop it by the way it has gone, not by the clock |
+| A trial's player fell before the deed was done | Heal them on every step, and use `Standing()`, which says so |
+| A gamepad could reach a button but not press it | Godot binds no gamepad button to `ui_accept`. `Main` does now. Try every new page in `--controls` with a gamepad |
+| Eight long names pushed the bar off the screen | `Hud` makes the row smaller. Check with `--techniques --only=bar` |
+| The dungeon run said every bot was stuck | `GODOT` wasn't set. The script now stops |
+| A check of "10% more damage" failed now and then | Blows vary by 15% either way. The trials use `EvenLuck`, so compare one blow with one blow and check the exact ratio with `Times`. Never widen the limits |
 | Pictures took minutes | Draw only the frames that are saved, as `Picture` does |

@@ -45,6 +45,8 @@ public sealed class LifeState
     public double Motes { get; set; }
     /// <summary>The spell being learned by casting it over and over. Only the played game teaches spells this way.</summary>
     public string? Learning { get; set; }
+    /// <summary>The order the player put their active skills in. Empty until they do: then it is the order they were earned in.</summary>
+    public List<string> BarOrder { get; } = [];
     /// <summary>The share of max HP a hazard that caught this character unprepared takes each time it hurts again (0 = nothing lingers), and the play-seconds since it last did.</summary>
     public double LingeringDamage { get; set; }
     public double LingeringSeconds { get; set; }

@@ -5,11 +5,18 @@ namespace Soulbound.Game;
 /// <summary>What is seen when a melee or defense skill does something by itself. The strikes are in <see cref="Player"/>.</summary>
 public partial class Main
 {
-    private static readonly Color Mint = new("8ff0a8");
+    private static readonly Color Mint = new("8ff0a8"), Ember = new("ff7a4a"), Mana = new("7ab8ff");
 
     private void BeginTechniques()
     {
         _fight.SkillStirred += OnSkillStirred;
+        _player.Leapt += id => _effects.Ring(_player.Position + Vector3.Up * 0.3f, 1.6f, id == "gust_step" ? Aspects.Tint("wind") : Colors.White, 0.35f);
+        _player.Shielded += () => { _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.7f, Mana, 0.6f, 0); _player.Flash(Mana, 0.5f); };
+        _fight.Shielded += (_, holds) =>
+        {
+            var at = _player.Position + Vector3.Up * _player.Tall; _effects.Ring(at, holds ? 1.3f : 2.2f, Mana, 0.35f); _player.Flash(Mana, 0.4f);
+            if (!holds) _effects.Number(at + Vector3.Up * 0.9f * _player.Tall, _hud.Word("skill.shield_broke"), Mana, 0.5f);
+        };
         _fight.EarnedInPeace += skills => { foreach (var id in skills) { _hud.Earned(id); GD.Print($"Earned {id} in peace, {_fight.Time:0} seconds."); } };
     }
 
@@ -19,8 +26,29 @@ public partial class Main
         _effects.Ring(by.Middle, 1.5f, Gilt, 0.3f); _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word("skill.counter"), Gilt, 0.5f);
     }
 
+    // ---- the page for the bar ----------------------------------------------------------
+
+    private SkillsScreen? _skills;
+
+    private void OpenSkills()
+    {
+        if (_skills is not null || _weaving is not null || _tree is not null || _change is not null || _player.Down) return;
+        if (!MayEvolve) { _hud.Notice("skills.not_now"); return; }
+        Pause(true); AddChild(_skills = new SkillsScreen()); _skills.Setup(_content, _fight); _skills.Closed += CloseSkills;
+        if (_bot is null) Hold(false);
+    }
+
+    private void CloseSkills() { _skills?.QueueFree(); _skills = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
+
+    /// <summary>The page takes its own keys, so nothing pressed there reaches the game.</summary>
+    private void SkillsInput(InputEvent e)
+    {
+        if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape or Key.B } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) _skills!.Close();
+    }
+
     private void OnSkillStirred(string id)
     {
         if (id == "second_wind") { _hud.Notice("gift.second_wind"); _effects.Ring(_player.Position + Vector3.Up, 2.2f, Mint, 0.6f, 0); _player.Flash(Mint, 0.5f); }
+        if (id == "adrenaline") { _effects.Ring(_player.Position + Vector3.Up, 1.4f, Ember, 0.35f, 0); _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _content.Name("skill", id), Ember, 0.4f); }
     }
 }

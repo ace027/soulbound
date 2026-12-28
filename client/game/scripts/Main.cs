@@ -57,6 +57,8 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--studio=")) is { } studio) { SetProcess(false); SetProcessUnhandledInput(false); Studio.Take(this, studio[9..]); return; }
+        // Godot lets a gamepad move between buttons, but gives it none to press them with.
+        if (!InputMap.ActionGetEvents("ui_accept").Any(e => e is InputEventJoypadButton)) InputMap.ActionAddEvent("ui_accept", new InputEventJoypadButton { ButtonIndex = JoyButton.A, Device = -1 });
         double? hour = null; string? meet = null, gift = null, race = null, clip = null; var ready = false;
         foreach (var arg in OS.GetCmdlineUserArgs())
         {
@@ -119,7 +121,7 @@ public partial class Main : Node3D
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
-        _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _chance);
+        _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _even ?? _chance);
         var body = Body.Of(_content, life.Race);
         AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body); _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
         Vector3 Stray(Vector3 home) => _soul.Lives == 0 ? home : home + new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
@@ -191,6 +193,8 @@ public partial class Main : Node3D
         if (_bot is not null && _fight.CanEvolve) want.Evolve = MayEvolve;
         if (_weaving is not null) { _weaving.Step(dt); return; }
         if (want.Weave) { OpenWeaving(); if (_weaving is not null) return; }
+        if (_skills is not null) { _skills.Step(dt); return; }
+        if (want.Arrange) { OpenSkills(); if (_skills is not null) return; }
         if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
         if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
@@ -256,6 +260,7 @@ public partial class Main : Node3D
     {
         var at = by.Middle - (by.Position - _player.Position).Normalized() * Math.Min(by.Bulk, 0.5f);
         by.Hurt(_player.Position, 2); if (by.Foe.Alive && _fight.Staggers(skill)) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
+        if (_fight.CurrentTechnique is { Critical: true }) _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.critical"), Roar, 0.5f);
         _effects.Ring(at, 2.3f, Gilt, 0.4f); _effects.Wave(by.Position, 2.8f, Gilt, 0.45f); _effects.Sparks(at, _player.Facing, new Color("ffe9a8"), 34, 11);
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", Gilt, 1.7f); _effects.Shake = 1; _skillsUsed++;
     }
@@ -269,7 +274,7 @@ public partial class Main : Node3D
 
     private void OnRefused(SkillUse why)
     {
-        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NotEnoughMotes => "skill.no_motes", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
+        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes or SkillUse.NotReady) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NotEnoughMotes => "skill.no_motes", SkillUse.NotReady => "skill.not_ready", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
     }
 
     private void OnAttacked(Creature by, Blow blow)
@@ -362,7 +367,7 @@ public partial class Main : Node3D
 
     // ---- controls ------------------------------------------------------------------
 
-    private bool _attack, _dodge, _jump, _use, _gift, _evolve, _weave;
+    private bool _attack, _dodge, _jump, _use, _gift, _evolve, _weave, _arrange;
     private int _skill;
 
     /// <summary>Take the mouse for looking around, or give it back. Taking pictures leaves it alone.</summary>
@@ -374,10 +379,10 @@ public partial class Main : Node3D
         var look = new Vector2(Stick(JoyAxis.RightX), Stick(JoyAxis.RightY)); if (look != Vector2.Zero) _camera.Turn(look * 0.045f);
         var want = new Intent
         {
-            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Evolve = _evolve, Weave = _weave, Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
+            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Evolve = _evolve, Weave = _weave, Arrange = _arrange, Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
             Guard = _held && Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder),
         };
-        _attack = _dodge = _jump = _use = _gift = _evolve = _weave = false; _skill = 0;
+        _attack = _dodge = _jump = _use = _gift = _evolve = _weave = _arrange = false; _skill = 0;
         return want;
     }
 
@@ -395,6 +400,7 @@ public partial class Main : Node3D
         }
         if (_tree is not null || _change is not null) { EvolutionInput(e); return; }
         if (_weaving is not null) { WeavingInput(e); return; }
+        if (_skills is not null) { SkillsInput(e); return; }
         switch (e)
         {
             case InputEventMouseMotion m when _held: _camera.Turn(m.Relative * 0.0026f); break;
@@ -413,6 +419,7 @@ public partial class Main : Node3D
                 if (k.PhysicalKeycode == Key.T) NextTitle();
                 if (k.PhysicalKeycode == Key.R) _evolve = true;
                 if (k.PhysicalKeycode == Key.C) _weave = true;
+                if (k.PhysicalKeycode == Key.B) _arrange = true;
                 if (k.PhysicalKeycode == Key.Escape) Hold(!_held);
                 break;
             // With a trigger held, the four face buttons are the skill bar and nothing else: the left one for the first four, the right one for the rest.
@@ -427,6 +434,7 @@ public partial class Main : Node3D
                 if (j.ButtonIndex == JoyButton.DpadUp) NextTitle();
                 if (j.ButtonIndex == JoyButton.DpadDown) _evolve = true;
                 if (j.ButtonIndex == JoyButton.DpadLeft) _weave = true;
+                if (j.ButtonIndex == JoyButton.DpadRight) _arrange = true;
                 // Both bumpers together: the left one alone guards.
                 if (j.ButtonIndex == JoyButton.RightShoulder && Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder) || j.ButtonIndex == JoyButton.LeftShoulder && Input.IsJoyButtonPressed(0, JoyButton.RightShoulder)) _gift = true;
                 break;
@@ -518,6 +526,12 @@ public partial class Main : Node3D
 
         // Magic: a page of its own, and a second set of four on the other trigger.
         boar.Forget(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); await Wait(0.3); void Fill() => _fight.Life.Motes = _fight.MaxMotes;
+        // The page for the bar, first with a gamepad and then with a mouse.
+        async System.Threading.Tasks.Task Thumb(JoyButton b) { Pad(b, true); await Wait(0.05); Pad(b, false); await Wait(0.15); }
+        var laid = _fight.SkillBar.ToList(); await Thumb(JoyButton.DpadRight); Must(_skills is not null, "D-pad right opens the page for the bar"); if (_skills is null) { GetTree().Quit(1); return; }
+        await Thumb(JoyButton.A); var up = _skills.Picked; await Thumb(JoyButton.DpadRight); await Thumb(JoyButton.A); Must(up == laid[0] && _fight.SkillBar[0] == laid[1] && _fight.SkillBar[1] == laid[0], $"A picks up {laid[0]}, D-pad right and A change it with {laid[1]}");
+        await Thumb(JoyButton.A); await Thumb(JoyButton.B); var put = _skills is { Picked: null }; await Thumb(JoyButton.B); Must(put && _skills is null && !_fight.Dodging && _player.Lift < 0.05f, "B puts a skill down again, then closes the page without a dodge");
+        Press(Key.B, true); Press(Key.B, false); await Wait(0.4); Must(_skills is not null && !_held, "B on the keyboard opens it and frees the mouse"); await Hit(_skills!.Open[laid[0]]); await Wait(0.1); await Hit(_skills.Open[laid[1]]); await Wait(0.1); Must(_fight.SkillBar.SequenceEqual(laid), "two clicks put the bar back"); Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.3); Must(_skills is null && _held, "Esc closes it");
         Pad(JoyButton.DpadLeft, true); Pad(JoyButton.DpadLeft, false); await Wait(0.3); var paged = _weaving is not null; Pad(JoyButton.B, true); Pad(JoyButton.B, false); await Wait(0.3); Must(paged && _weaving is null && !_fight.Dodging, "D-pad left opens the Weaving page, and B closes it without a dodge");
         Press(Key.C, true); Press(Key.C, false); await Wait(0.4); Must(_weaving is not null && !_held, "C opens it and frees the mouse"); if (_weaving is null) { GetTree().Quit(1); return; }
         await Hit(_weaving.Open["ember_bolt"]); await Wait(0.2); Must(_weaving is null && _held && _fight.Learning == "ember_bolt", "a click takes up Ember Bolt"); Press(Key.Key3, true); Press(Key.Key3, false); await Wait(0.3); Must(_fight.Casting, "3 begins to weave it"); await Until(() => !_fight.Casting); Must(_fight.CastsOf("ember_bolt") == 1, "and one cast is counted");

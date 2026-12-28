@@ -21,6 +21,26 @@
       "target": "single"
     },
     {
+      "id": "backstab",
+      "number": 17,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "stealth",
+        "melee"
+      ],
+      "power": 5,
+      "unlock": [
+        {
+          "counter": "kills_from_behind",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
       "id": "feint",
       "number": 38,
       "tier": "basic",
@@ -35,6 +55,44 @@
         {
           "counter": "blows_baited",
           "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "tactical_retreat",
+      "number": 40,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "movement"
+      ],
+      "power": 0,
+      "unlock": [
+        {
+          "counter": "losing_fights_escaped",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "berserker",
+      "number": 101,
+      "tier": "advanced",
+      "category": "passive",
+      "system": "will",
+      "tags": [
+        "low_hp_self",
+        "melee"
+      ],
+      "unlock": [
+        {
+          "counter": "kills_near_death",
+          "gte": 30
         }
       ],
       "source": "designer",

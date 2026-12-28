@@ -988,7 +988,14 @@
       "skills": {
         "counterblow": { "windowSeconds": 0.6, "swingSeconds": 0.35, "gapSeconds": 0.5 },
         "second_wind": { "gaspBelowHp": 0.1, "wellAboveHp": 0.5, "belowHp": 0.25, "heal": 0.1 },
-        "feint": { "seconds": 0.9, "staggers": 0, "ignoresArmor": 1 }
+        "feint": { "seconds": 0.9, "staggers": 0, "ignoresArmor": 1 },
+        "adrenaline": { "belowHp": 0.25, "faster": 0.1 },
+        "tactical_retreat": { "losingBelowHp": 0.35, "meters": 7, "seconds": 0.45, "untouchableSeconds": 0.6, "againSeconds": 3 },
+        "backstab": { "seconds": 0.7, "staggers": 0, "behindDegrees": 120, "critical": 1.5 },
+        "unarmed_mastery": { "damage": 0.1 },
+        "berserker": { "killBelowHp": 0.25, "startsAtHp": 0.5, "damage": 0.2 },
+        "gust_step": { "meters": 6, "seconds": 0.25 },
+        "mana_shield": { "seconds": 0.35, "lastsSeconds": 8, "share": 0.5, "hpPerMote": 0.01 }
       }
     },
     "slice": {
@@ -1093,7 +1100,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
-      "Melee and defense skills (game only, approved 2026-12-28 by the review thread): added assumed.liveTechniques with the numbers the Skill Catalog leaves open for Counterblow, Second Wind and Feint. Test values, picked before any run and not tuned. The simulator doesn't read them, and its reports are byte for byte the same.",
+      "Melee and defense skills (game only, approved 2026-12-28 by the review thread): added assumed.liveTechniques with the numbers the Skill Catalog leaves open for each skill in it. Test values, picked before any run and not tuned. The simulator doesn't read them, and its reports are byte for byte the same.",
       "Vertical slice step 7 (no existing value changed, the simulator reads none of it): added assumed.slice.huntFrenzySpeed 1.25 and huntFrenzySeconds 5, because the spec says only that a Wildblood gets a speed burst after each kill. Both are test values, not tuned. Added assumed.slice.deeds, a list of what the played game can count so far; it only decides which branches the evolution page calls out of reach.",
         "Birthrights and titles in the vertical slice (no existing value changed): added spec.birthrights, straight from the Birthrights tab, and assumed.birthrights for what the tab leaves open. ASSUMED: each thing that draws a birthright doubles its weight (the same step as an answer to the three questions), an affinity draws when it is in the top three current ones, karma uses the race draw's formula, a rarity with nothing left to deal becomes the next one down, then up; echoCost 300 (the tab says High; it copies the first Soul depth); cooldowns of 1 to 60 seconds; Read the Blade widens the timed guard by 0.1 s; Momentum is 4% attack speed a stack. ASSUMED in birthrights.json, how much counts as drawing one: a fight of 60 s, 5 minutes of sprinting, 3 fights left, 3 near-death fights, 3 regions, one duel, 2 deaths to one damage type, a life of 12 h or more, a life under one in-game day (40 minutes). ASSUMED for titles: a title's bonus is its budget's ceiling, 5%, and Giant Slayer's larger foes are those of a higher level. None is tuned. The simulator reads none of them, so its reports are unchanged.",
       "Run 20 (Elf, Dwarf, Beastfolk and Goblin, no existing value changed): the four races follow the first three where the spec gives no number: affinityBonus 0.25 (the Races tab gives only the tags) and baseArmor 20 (the body kind). Not tuned.",

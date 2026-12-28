@@ -199,8 +199,9 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
 public static class LiveCounters
 {
     public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left", HeavyHits = "heavy_hits",
-        BlocksAnswered = "blocks_answered", Recoveries = "recoveries", BlowsBaited = "blows_baited";
-    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited];
+        BlocksAnswered = "blocks_answered", Recoveries = "recoveries", BlowsBaited = "blows_baited",
+        HitsNearDeath = "hits_near_death", KillsNearDeath = "kills_near_death", KillsFromBehind = "kills_from_behind", UnarmedKills = "unarmed_kills", LosingFightsEscaped = "losing_fights_escaped", AttacksDodged = "attacks_dodged", SpellsTaken = "spells_taken";
+    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken];
     /// <summary>Finished casts of a spell.</summary>
     public static string Casts(string spell) => $"casts_{spell}";
     /// <summary>The kinds of foes a heavy swing has landed on.</summary>

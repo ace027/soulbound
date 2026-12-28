@@ -112,7 +112,7 @@
       "regions": [
         "sunfields"
       ],
-      "teaches": null,
+      "teaches": "mana_shield",
       "terror": false,
       "humanoid": false
     }

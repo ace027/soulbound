@@ -38,7 +38,8 @@
     "condition": [
       "night",
       "low_hp_self",
-      "outnumbered"
+      "outnumbered",
+      "unarmed"
     ],
     "moral": [
       "mercy",

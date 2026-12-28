@@ -29,6 +29,8 @@ public sealed partial class Creature : Actor
     /// <summary>The dungeon room it belongs to, or -1 out in the open.</summary>
     public int Room { get; private set; } = -1;
     public float Bulk => Kind.Bulk;
+    /// <summary>How many degrees from the way it faces a point lies: 0 is right in front, 180 right behind.</summary>
+    public float OffFace(Vector3 at) => Flat(at - Position) is var way && way.LengthSquared() < 1e-6f ? 0 : Mathf.RadToDeg(Facing.AngleTo(way));
     public Vector3 Middle => Position + Vector3.Up * Kind.Middle;
     public bool Solid => _mood != Mood.Dead;
     public bool Angry => _mood is Mood.Warn or Mood.Chase or Mood.WindUp or Mood.Strike or Mood.Open or Mood.Hurt or Mood.Stagger;

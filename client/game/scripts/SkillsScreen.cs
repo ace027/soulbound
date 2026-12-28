@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>The page where a player chooses the eight skills on the bar: press one, then the place or skill to change it with. It also shows the skills that work by themselves. The world waits while it is open.</summary>
+public partial class SkillsScreen : CanvasLayer
+{
+    private static readonly Color Panel = new("121828"), Edge = new("26304c");
+    private ContentSet _content = null!;
+    private LiveCombat _fight = null!;
+    private Control _all = null!;
+    private VBoxContainer _rows = null!;
+    private Label _name = null!, _what = null!, _how = null!;
+    private float _age;
+
+    public event Action? Closed;
+    /// <summary>The buttons of the skills this life knows, by id.</summary>
+    internal Dictionary<string, Button> Open { get; } = [];
+    internal Button Back { get; private set; } = null!;
+    /// <summary>The skill that was pressed first, waiting for the one to change it with.</summary>
+    internal string? Picked { get; private set; }
+
+    public void Setup(ContentSet content, LiveCombat fight)
+    {
+        _content = content; _fight = fight; Layer = 4;
+        Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
+        _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
+        var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
+        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Say("intro"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
+        _rows = Hud.Stack<VBoxContainer>(8); Ui.Pin(_all, _rows, 0.5f, 0, new Vector2(-612, 100), new Vector2(1224, 420));
+        _name = Hud.Text(Hud.Title, 22, Hud.Ink); _what = Ui.Para("", new Color("dde3f0"), 15); _how = Ui.Para("", Hud.Dim, 13);
+        var card = Ui.Panel(_name, _what, _how); card.CustomMinimumSize = new Vector2(940, 124); Ui.Pin(_all, card, 1, 1, new Vector2(-968, -150), new Vector2(940, 124));
+        Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
+        Lay(null); Step(0);
+    }
+
+    private string Say(string key, params object[] with) => Ui.Word(_content, $"skills.{key}", with);
+    public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
+
+    /// <summary>One step back: first from a skill that was picked up, then out of the page.</summary>
+    public void Close() { if (Picked is { } id) { Picked = null; Lay(id); } else Closed?.Invoke(); }
+
+    private void Lay(string? focus)
+    {
+        foreach (var old in _rows.GetChildren()) { _rows.RemoveChild(old); old.QueueFree(); }
+        Open.Clear(); var usable = _fight.Usable; var bar = _fight.SkillBar;
+        _rows.AddChild(Ui.Header(Say("bar"), Hud.Gold));
+        for (var set = 0; set < 2; set++)
+        {
+            var row = Hud.Stack<HBoxContainer>(10); _rows.AddChild(row);
+            for (var i = set * 4; i < set * 4 + 4; i++) row.AddChild(i < bar.Count ? Skill(bar[i], i) : Empty(i));
+        }
+        var off = usable.Skip(_fight.Places).ToList();
+        if (off.Count > 0) { _rows.AddChild(Ui.Header(Say("off"), Hud.Gold)); _rows.AddChild(Flow(off.Select(id => Skill(id, -1)))); }
+        var own = _fight.Life.Skills.Keys.Where(id => !usable.Contains(id)).ToList();
+        if (own.Count > 0) { _rows.AddChild(Ui.Header(Say("passive"), Hud.Gold)); _rows.AddChild(Flow(own.Select(id => Skill(id, -2)))); }
+        (focus is not null && Open.TryGetValue(focus, out var there) ? there : Open.Values.FirstOrDefault() ?? Back).GrabFocus();
+        if (Open.Count == 0) { _name.Text = Say("none"); _what.Text = Say("none_yet"); }
+    }
+
+    private static HFlowContainer Flow(IEnumerable<Control> items) { var f = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(1224, 0) }; f.AddThemeConstantOverride("h_separation", 10); f.AddThemeConstantOverride("v_separation", 8); foreach (var i in items) f.AddChild(i); return f; }
+
+    private Control Empty(int place)
+    {
+        var l = Ui.Centered(Hud.Strong, 12, Hud.Dim); l.Text = $"{place + 1}"; var p = new PanelContainer { CustomMinimumSize = new Vector2(298, 58), MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.5f) }; p.AddThemeStyleboxOverride("panel", Ui.Box(Panel, Edge, 10, 12, 8)); p.AddChild(l); return p;
+    }
+
+    /// <param name="place">Its place on the bar, -1 for one that isn't on it, and -2 for one that works by itself.</param>
+    private Button Skill(string id, int place)
+    {
+        var learning = id == _fight.Learning; var spell = _fight.IsSpell(id); var tint = spell ? Aspects.Tint(_content.Skills[id].Aspect) : Hud.Gold; var picked = Picked == id;
+        var name = Hud.Text(Hud.Title, 18, place == -2 ? Hud.Ink : tint); name.Text = _content.Name("skill", id);
+        var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = place == -2 ? "" : learning ? Say("learning", place + 1) : (place >= 0 ? $"{place + 1}  ·  " : "") + Say(spell ? "motes" : "will", $"{Math.Ceiling(_fight.Price(id)):0}"); sub.Visible = sub.Text != "";
+        var words = Hud.Stack<VBoxContainer>(0, name, sub); words.Alignment = BoxContainer.AlignmentMode.Center;
+        var b = new Button { CustomMinimumSize = new Vector2(place == -2 ? 196 : 298, place == -2 ? 40 : 58), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+        b.AddThemeStyleboxOverride("normal", Ui.Box(picked ? new Color("2c2612") : Panel, picked ? Hud.Gold : Edge, 10, 14, 6, picked ? 2 : 1)); b.AddThemeStyleboxOverride("hover", Ui.Box(Panel.Lightened(0.08f), Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Panel, Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
+        Ui.Fill(b, words, 8); b.FocusEntered += () => Tell(id); b.MouseEntered += () => Tell(id);
+        if (place != -2 && !learning) b.Pressed += () => Press(id);
+        return Open[id] = b;
+    }
+
+    private void Tell(string id) { _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _how.Text = _content.Text("skill", id, "unlock"); }
+
+    /// <summary>The first press picks a skill up. The second one lets it change places with another.</summary>
+    private void Press(string id)
+    {
+        if (Picked is not { } first) { Picked = id; Lay(id); return; }
+        Picked = null; var order = _fight.Usable.ToList(); int a = order.IndexOf(first), b = order.IndexOf(id);
+        // One of the two has to be on the bar. Of two that aren't, the second is simply the new choice.
+        if (a != b && !(b < _fight.Places ? _fight.Arrange(first, b) : _fight.Arrange(id, a))) Picked = id;
+        Lay(first == id || Picked is not null ? id : first);
+    }
+}

@@ -97,7 +97,7 @@ public sealed partial class LiveCombat
 
     // ---- inside a fight ----------------------------------------------------------
 
-    private double Pace => Holds("momentum") ? 1 + _momentum * Test.MomentumPerStack : 1;
+    private double Pace => (Holds("momentum") ? 1 + _momentum * Test.MomentumPerStack : 1) * SkillSpeed;
     private double GiftGuardSeconds => Holds("read_the_blade") ? Test.ReadTheBladeGuardSeconds : 0;
     /// <summary>How long before a blow lands a guard raised now would still be a timed one.</summary>
     public double TimedGuardSeconds => (Life.Skills.ContainsKey("parry") ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds;
