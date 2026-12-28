@@ -1020,11 +1020,22 @@
       }
     },
     "liveCreatures": {
-      "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, and the crystals, are first guesses.",
+      "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, the crystals, the dungeon's levels and how hard its guardian hits are first guesses.",
       "spiritDriftPercent": 30,
       "spiritStrikePercent": 60,
       "chestCrystals": 1,
-      "coreCrystals": 1
+      "coreCrystals": 1,
+      "roomLevels": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "guardianLevel": 10,
+      "blowPower": {
+        "rune_guardian": 2
+      }
     },
     "liveWorld": {
       "_comment": "Time of day and weather in the client. The simulator reads none of this. The 40 minute day is from the World tab; the rest are first guesses, to be judged by playing.",
@@ -1121,7 +1132,8 @@
       "Vertical slice step 4 (no existing value changed, the simulator reads none of it): added assumed.liveCreatures. spiritDriftPercent 30 and spiritStrikePercent 60 are where a Wisp Swarm's Manifestation rests while it drifts and while it strikes; it moves between them at the spec's 20% a second and takes the spec's share of physical damage for its band. chestCrystals 1 and coreCrystals 1: one Shard crystal from the dungeon's chest and one from its core. The Mimic is Common tier, because the spec gives it no tier. Creatures that only the game uses are in creatures.game.json.",
       "Vertical slice, skills in played fights (no existing value changed, the simulator reads none of it): added assumed.liveCombat.battleCry*, because the spec gives Battle Cry no numbers. It takes 0.6 s, carries 10 m and lasts 8 s; foes who hear it deal 20% less damage (copies the fear multiplier) and the player deals 10% more (the Basic tier's cap on a bonus). Power Strike adds no number: it takes one attack interval, costs the Numbers formula's 11.6 Will and staggers for staggerSeconds. Its unlock rule also counts heavy_hits and heavy_targets now, which only played fights emit. Not tuned.",
       "Vertical slice step 5 (no existing value changed, the simulator reads none of it): added assumed.slice.bodies, how big each race looks against the Human. Elf 1.04 tall and 0.98 wide, Dwarf 0.76 and 0.95, Beastfolk 1.06 and 1.06, Goblin 0.66 and 0.66 (as the Goblin Raider). Test values, because the spec gives no sizes. Speed, reach and jump are the same for every race.",
-      "The Slime's own body (no existing value changed, the simulator reads none of it): added assumed.slice.bodies.slime, 0.37 tall and 1 wide, which is the real size of its model, about 0.63 m. The owner approved the look; the size is a test value like the others. Speed, reach and jump stay the same."
+      "The Slime's own body (no existing value changed, the simulator reads none of it): added assumed.slice.bodies.slime, 0.37 tall and 1 wide, which is the real size of its model, about 0.63 m. The owner approved the look; the size is a test value like the others. Speed, reach and jump stay the same.",
+      "The first dungeon made harder (no existing value changed, the simulator reads none of it): the owner found it too easy at a level 6 test start, with every foe at level 1. Added assumed.liveCreatures.roomLevels 5 to 9, guardianLevel 10, and blowPower, which makes the Rune Guardian hit twice as hard as its tier in played fights only. Elite power 0.8 was set for simulated fights, where every blow lands. Test values, approved for the slice only and not tuned to a target."
     ],
     "party": {
       "_comment": "ASSUMED simple party model: bots group up against these creature tiers, using the Numbers tab's time-to-kill party size for the tier. Allies deal allyDamageRatio of the player's damage each; foes pick their target at random among the party.",

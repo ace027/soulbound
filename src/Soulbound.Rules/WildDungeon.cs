@@ -32,10 +32,13 @@ public sealed class WildDungeon(LiveCreaturesAssumed numbers, double dayMinutes)
         return numbers.ChestCrystals;
     }
 
+    /// <summary>Whether the core can be reached: not twice, and never past a guardian still on its feet.</summary>
+    public bool CanShatter(bool guarded) => !Dark && !guarded;
+
     /// <summary>Break the core. It leaves a crystal of its grade.</summary>
-    public int Shatter()
+    public int Shatter(bool guarded = false)
     {
-        if (Dark) return 0;
+        if (!CanShatter(guarded)) return 0;
         Dark = true; Crystals += numbers.CoreCrystals;
         return numbers.CoreCrystals;
     }

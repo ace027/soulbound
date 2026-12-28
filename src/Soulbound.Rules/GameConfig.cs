@@ -333,6 +333,11 @@ public sealed class LiveCreaturesAssumed
     /// <summary>Aether crystals of the dungeon's grade in its chest and from its core.</summary>
     public int ChestCrystals { get; set; }
     public int CoreCrystals { get; set; }
+    /// <summary>The level of the foes in each room of the dungeon, in the order of its rooms, and of the guardian at its core.</summary>
+    public int[] RoomLevels { get; set; } = [];
+    public int GuardianLevel { get; set; } = 1;
+    /// <summary>How much harder a creature hits in a played fight than its tier says, by its id. Tiers were set for simulated fights, where every blow lands.</summary>
+    public Dictionary<string, double> BlowPower { get; set; } = new();
 }
 
 /// <summary>Time of day and weather in the played world. The simulator reads none of this.</summary>

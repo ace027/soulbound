@@ -62,6 +62,7 @@ public class LiveSkillTests
     [Theory]
     [InlineData("knight")]
     [InlineData("slayer")]
+    [InlineData("rune_guardian")]
     public void StaggersCannotBeChained(string id)
     {
         var f = Start("power_strike", "battle_cry"); var foe = Foe(id, 100); f.Engage(foe); int blows = 0, strikes = 0; double quiet = 0, longest = 0;

@@ -12,7 +12,7 @@ public class GameCreatureTests
     [Fact]
     public void TheGameFindsItsOwnCreaturesButTheSimulatorNeverMeetsThem()
     {
-        foreach (var id in new[] { "bandit", "knight", "battlemage", "slayer", "mimic" })
+        foreach (var id in new[] { "bandit", "knight", "battlemage", "slayer", "mimic", "rune_guardian" })
         {
             Assert.True(Content.Creatures[id].GameOnly);
             Assert.DoesNotContain(Content.SimulatedCreatures, c => c.Id == id);
@@ -92,5 +92,35 @@ public class GameCreatureTests
     {
         var d = new WildDungeon(new LiveCreaturesAssumed { ChestCrystals = 1 }, 40);
         Assert.Equal(1, d.OpenChest()); Assert.Equal(0, d.OpenChest()); Assert.Equal(1, d.Crystals);
+    }
+
+    [Fact]
+    public void TheCoreWaitsForItsGuardian()
+    {
+        var d = new WildDungeon(new LiveCreaturesAssumed { CoreCrystals = 1 }, 40);
+        Assert.Equal(0, d.Shatter(guarded: true)); Assert.False(d.Dark);
+        Assert.Equal(1, d.Shatter(guarded: false)); Assert.False(d.CanShatter(guarded: false));
+    }
+
+    /// <summary>The guardian hits twice as hard as an Elite, and nobody else does. No single blow of it fells a level 6 life at full health.</summary>
+    [Theory]
+    [InlineData("human")]
+    [InlineData("goblin")]
+    [InlineData("slime")]
+    public void TheGuardianHitsTwiceAsHardAndNeverFellsInOneBlow(string race)
+    {
+        (double Average, double Most) Blows(string id, int level)
+        {
+            var all = new List<double>();
+            for (var i = 0; i < 400; i++)
+            {
+                var life = TestData.NewLife(race); LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(TestData.Spec.Levels, 6) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp; Assert.Equal(6, life.LifeLevel);
+                var f = new LiveCombat(Content, life, Content.Regions["sunfields"], new Random(i)); var foe = Combat.MakeFoe(Content, Content.Creatures[id], level); f.Engage(foe); f.Advance(2);
+                all.Add(f.FoeStrikes(foe, true)!.Value.Damage / LifeEngine.Derive(life).MaxHp);
+            }
+            return (all.Average(), all.Max());
+        }
+        var guardian = Blows("rune_guardian", Content.Config.Assumed.LiveCreatures.GuardianLevel); var knight = Blows("knight", Content.Config.Assumed.LiveCreatures.GuardianLevel);
+        Assert.Equal(2, guardian.Average / knight.Average, 6); Assert.InRange(guardian.Most, 0.01, 0.5);
     }
 }

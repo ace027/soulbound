@@ -177,7 +177,7 @@ public partial class Hud : CanvasLayer
     public void CanEvolve(bool can) => _readyBox.Visible = can;
     public string Word(string key) => Ui(key);
     /// <summary>What the use key would do here, or nothing.</summary>
-    public void Offer(string? key) { _offerBox.Visible = key is not null; if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key)); }
+    public void Offer(string? key, params object[] with) { _offerBox.Visible = key is not null; if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key, with)); }
     /// <summary>The name in the corner: a place of its own, or the region.</summary>
     public void Place(string? key) { var name = key is null ? _content.Name("region", "sunfields") : Ui(key); if (_place.Text != name) _place.Text = name; }
     public string PlaceName => _place.Text;

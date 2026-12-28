@@ -172,7 +172,7 @@ public sealed partial class LiveCombat
         }
 
         var stats = LifeEngine.Derive(Life); var fx = _c.Config.Assumed.SkillEffects;
-        var damage = Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power, foe.Lf, Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor)) * Variance();
+        var damage = Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power * _c.Config.Assumed.LiveCreatures.BlowPower.GetValueOrDefault(foe.Def.Id, 1), foe.Lf, Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor)) * Variance();
         if (foe.Def.Tags.Contains("fire")) damage *= Life.Race.FireMultiplier * (LifeEngine.IsActive(Life, "fire_resistance") ? 1 - fx.FireResistanceReduction : 1);
         if (foe.Def.Tags.Contains("ice") && LifeEngine.IsActive(Life, "cold_resistance")) damage *= 1 - fx.ColdResistanceReduction;
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;

@@ -97,6 +97,24 @@
       "teaches": null,
       "terror": false,
       "humanoid": false
+    },
+    {
+      "id": "rune_guardian",
+      "number": 29,
+      "family": "construct",
+      "tier": "elite",
+      "behavior": "controller",
+      "power": "magic",
+      "tags": [
+        "earth",
+        "magic"
+      ],
+      "regions": [
+        "sunfields"
+      ],
+      "teaches": null,
+      "terror": false,
+      "humanoid": false
     }
   ]
 }
