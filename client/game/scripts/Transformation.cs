@@ -129,7 +129,7 @@ public partial class Transformation : Node3D
             if (t < 0.45f) { var g = Ease(0, 0.45f, t); _camera.Shoot(_world, _home.At.Lerp(body, g), Mathf.LerpAngle(_camera.Yaw, yaw, g), Mathf.Lerp(_camera.Pitch, 0.02f, g), Mathf.Lerp(_home.From.DistanceTo(_home.At), 4.3f * size, g), Mathf.Lerp(52, 46, g)); }
             else _camera.Shoot(_world, body, yaw, Mathf.Lerp(0.02f, 0.20f, k), Mathf.Lerp(4.3f, 3.5f, k) * size, Mathf.Lerp(46, 42, k));
         }
-        else if (t < WideAt) { var k = (t - FaceAt) / (WideAt - FaceAt); _camera.Shoot(_world, Position + Vector3.Up * (up + _face * _tall), front - _side * Mathf.Lerp(0.42f, 0.24f, k), 0.05f, Mathf.Lerp(1.45f, 1.15f, k) * size, 28); }
+        else if (t < WideAt) { var k = (t - FaceAt) / (WideAt - FaceAt); _camera.Shoot(_world, Position + Vector3.Up * (up + _face * _tall), front - _side * Mathf.Lerp(0.42f, 0.24f, k), 0.05f, Mathf.Lerp(1.45f, 1.15f, k) * size * (_tall < 0.5f ? 2.6f : 1), 28); }
         else if (t < HomeAt) { var k = Ease(WideAt, HomeAt, t); var jolt = _effects.Shake * _effects.Shake * 0.10f; _camera.Shoot(_world, body + Vector3.Up * 0.25f * _tall * (1 - k) + new Vector3(Mathf.Sin(t * 61), Mathf.Sin(t * 73), 0) * jolt, front + _side * Mathf.Lerp(-0.35f, 0.45f, k), Mathf.Lerp(0.16f, -0.06f, k), Mathf.Lerp(5.6f, 4.4f, k) * size, Mathf.Lerp(48, 42, k)); }
         else { var g = Ease(HomeAt, Seconds, t); _camera.Shoot(_world, body.Lerp(_home.At, g), Mathf.LerpAngle(front + _side * 0.45f, _camera.Yaw, g), Mathf.Lerp(-0.06f, _camera.Pitch, g), Mathf.Lerp(4.4f * size, _home.From.DistanceTo(_home.At), g), Mathf.Lerp(42, 52, g)); }
     }
