@@ -69,19 +69,25 @@ With the smaller memory setting, one seed for each crowd ([full report](../repor
 | Two hours of full battle, 1 seed | Memory grew from 107.0 to 114.0 MB, 6.5%. Speed and correctness passed: 99% of updates took 5.3 ms, the slowest 45.8 ms | 5% | **Miss** |
 | Stats alone | See [stats-test](stats-test/README.md) | none | |
 
-- **The limit is between 700 and 800 players in one region.** 700 passes with 20.1 ms for 99% of updates (worst run 23.8). 800 fails with 28.3 ms (worst run 30.2), over the limit in all five. 500 and 600 were tried once each, and passed. Only the players grow: squads and creatures stay as in the Dusk war. With 800 some bots were up to 1.4 s late at some point, so their load was less even.
+- **The limit is between 700 and 800 players in one region.** 700 passes with 20.1 ms for 99% of updates (worst run 23.8). 800 fails with 28.3 ms (worst run 30.2), over the limit in all five. 500 and 600 were tried once each, and passed. Only the players grow: squads and creatures stay as in the Dusk war. One of the five runs with 700 had a single update of 124.9 ms, over the 100 ms limit. 700 still passes, because the plan judges the median run (32.7 ms). With 800 some bots were up to 1.4 s late at some point, so their load was less even.
 - **The normal day needed three sets.** Other users of the cloud machine took 1.5% and 4.5% of the processor time in the first two, over the plan's 1%. Even those runs stayed within the limits.
 - **The full battle played 96% of the planned player hits** (415 of 432 a second), because an attack sometimes finds fewer than five targets.
 - **A crash can slow other regions for a moment.** When the database went down with a server, 3 crossings between the other regions took over 250 ms. The plan sets no limit for this.
 - **In one border run, world changes took 129 ms for 99% in the slowest region.** The median run took 63 ms, and the plan has no limit for it in this test.
 
-### Memory over two hours
+### Memory over two hours, and over five
 
-- **The miss is 7 MB, but it looks real.** Memory goes up and down by about 14 MB every 8 minutes or so, as .NET cleans up, so one minute against another is partly luck. But the low points also rose, from 103 to 106 MB in the first 80 minutes to 110 to 114 MB after that, and the high points from about 117 to 124 MB.
-- **It came mostly as one step after about 80 minutes,** and stayed at that level for the last 35. One run can't show whether more steps follow.
-- **The game's own data did not grow.** Right after a clean-up it was 18 to 21 MB from start to end. So the growth is in memory that .NET or its libraries hold besides that data. The cause isn't known yet.
-- **How it was measured:** the average of the 10th minute against that of the last, chosen before the run. The test's own notes (152 MB) are left out, and so is the database.
+**The two-hour test stays a miss: 6.5%, limit 5%.** Its low points rose from about 103 to 110 MB, mostly in one step after about 80 minutes. A second battle of five hours, same seed and settings, was played to find out why ([report](../reports/server-score-memory.md)). It explains the miss and doesn't turn it into a pass.
+
+- **The step came again, at 83 minutes, and it is .NET compiling the program.** .NET first compiles every method quickly, and again for speed once it has been used often. The compiler needs memory of its own for that and keeps it. All three large steps (at 11, 25 and 83 minutes: 2.8, 2.4 and 7.2 MB) came in the same ten seconds as newly compiled code, and the memory still holds the name of the compiler's thread. After 83 minutes there was only one more, of 0.9 MB. That is strong evidence, not proof: no run was made with this turned off.
+- **The game's own data hardly grew:** 15.5 to 15.8 MB still in use after a full clean-up.
+- **Whether memory levels off isn't settled.** The rule, fixed before the run, compares minutes 121 to 180 with 241 to 300: under 2% means that it levels off. The run gave **+1.0%** (122.3 to 123.5 MB). But the test's own notes about saving doubled their room between the two hours, and room that isn't used yet was subtracted although it takes no memory. Corrected for that, it is **+2.5%**. The old, smaller lists also left gaps behind that the game's server would not have, and that pulls the other way by an unknown amount. So the true number is near the 2% limit.
+- **The notes are fixed:** they now have all their room from the start. It takes another run to settle the question.
 - **One save took 487 ms** in the two hours, so one gain was shown after 436 ms and one world change after 526 ms. 99% took 60 ms.
+
+```
+python3 server/run-test.py --crowds battle --seeds 1 --seconds 17940 --memory --ground settlements --nearby changes --saving postgres --gains simulator10 --out reports/server-score-memory
+```
 
 ### Regions per machine
 

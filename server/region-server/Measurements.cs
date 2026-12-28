@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using Soulbound.Regions;
 using Soulbound.Regions.Saving;
 using Soulbound.Server;
@@ -30,11 +31,13 @@ public sealed class Measurements
     private long _started, _allocated, _packets, _workingSet;
     private int _n;
     private bool _on;
+    private readonly StreamWriter? _memoryLog;
 
+    /// <param name="memoryLog">A file that gets a line every ten seconds with what .NET's memory is made of, so that a run that is cut off still leaves its notes.</param>
     /// <param name="changesShown">World changes shown to players a second, at most. More only means that the notes have to grow.</param>
-    public Measurements(int updates, int players, int changesShown = 0)
+    public Measurements(int updates, int players, int changesShown = 0, string? memoryLog = null)
     {
-        this.updates = updates;
+        this.updates = updates; _memoryLog = memoryLog is null ? null : new StreamWriter(memoryLog) { AutoFlush = true };
         _ms = Set(updates); _late = Set(updates); _pause = Set(updates); _workingSets = Set(updates / UpdatesPerLook); _live = Set(updates / UpdatesPerLook);
         _steps = new double[StepTimes.Count, updates]; Array.Clear(_steps);
         _answers = Room((int)(updates / 20.0 * players * 6)); _gainAnswers = Room(updates * 4); _crossings = Room(updates * 2); _changeAnswers = Room(Math.Max(updates * players / 2, updates / Scenario.UpdatesPerSecond * changesShown));
@@ -74,6 +77,16 @@ public sealed class Measurements
         if (!_on || _n == 0 || _n % UpdatesPerLook != 0) return;
         var notes = NotesBytes + keeperNotes; var at = _n / UpdatesPerLook - 1;
         _workingSets[at] = (Environment.WorkingSet - notes) / 1048576.0; _live[at] = (GC.GetTotalMemory(false) - notes) / 1048576.0;
+        if (_memoryLog is null) return;
+        // The newest clean-up of any kind says what .NET holds now. The newest full one says how much of it was still in use.
+        var (now, full) = (GC.GetGCMemoryInfo(GCKind.Any), GC.GetGCMemoryInfo(GCKind.Background)); if (GC.GetGCMemoryInfo(GCKind.FullBlocking) is var blocking && blocking.Index > full.Index) full = blocking;
+        double Mb(long bytes) => bytes / 1048576.0;
+        _memoryLog.WriteLine(JsonSerializer.Serialize(new
+        {
+            second = _n / Scenario.UpdatesPerSecond, notes = Mb(notes), workingSet = _workingSets[at], committed = Mb(now.TotalCommittedBytes - notes), heap = Mb(now.HeapSizeBytes - notes), gaps = Mb(now.FragmentedBytes),
+            fullCleanUps = GC.CollectionCount(2), inUseAfterFull = Mb(full.HeapSizeBytes - full.FragmentedBytes - notes), gapsAfterFull = Mb(full.FragmentedBytes),
+            generations = now.GenerationInfo.ToArray().Select(g => Mb(g.SizeAfterBytes)),   // 0, 1, 2, large and pinned objects; the notes are large objects
+        }));
     }
 
     /// <summary>Counts what an update's players gained for good. Call it before <see cref="Update"/>.</summary>

@@ -57,10 +57,11 @@ public static class Keepers
 {
     /// <param name="database">How to reach the database: an Npgsql connection string.</param>
     /// <param name="region">This region's number, the same after every restart.</param>
-    public static IKeeper Make(string name, string? database = null, int region = 0) => name switch
+    /// <param name="saves">About how many saves the run will make at most, to set room aside for its notes.</param>
+    public static IKeeper Make(string name, string? database = null, int region = 0, int saves = 0) => name switch
     {
         "none" => new NoSaving(),
-        "postgres" => new PostgresKeeper(database ?? throw new ArgumentException("saving with postgres needs a database"), region),
+        "postgres" => new PostgresKeeper(database ?? throw new ArgumentException("saving with postgres needs a database"), region, saves),
         _ => throw new ArgumentException($"no saving called {name}: use none or postgres"),
     };
 }
