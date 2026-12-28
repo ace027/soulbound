@@ -135,7 +135,13 @@ python tools/record.py --godot PATH_TO_GODOT valley:4 run:4 fight:8 -o out/clips
 python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/clips/short.mp4
 ```
 
-- **Shots:** `valley`, `run`, `fight` and `dungeon` for the world and its fights, `day` for the town from afternoon to night, `human`, `elf` and `slime` for a slow turn around a character, `evolve` for the whole sequence. `:8` is the length in seconds; `evolve` has its own. `Clips.cs` stages them, and a new shot is one more method there.
+- **Shots** (`:8` is the length in seconds). `Clips.cs` stages them, and a new shot is one more method there.
+  - The world: `valley`, `dawn`, `day` (afternoon to night), `rain`, `run`, `bridge`, `gate`, `temple`, `river`.
+  - Characters: `human`, `elf`, `slime`.
+  - Fights: `fight` (three raiders), `dungeon`, `block` (the Nearly yours count rising, with the display on), `guard` (a timed guard), `strike` (Power Strike), `cry` (Battle Cry), `slime-fight`.
+  - Evolution: `place` (finding one), `tree` (the page), `evolve`, and `evolve-slime` or another race. The sequence has its own length.
+  - Death: `fall`, `fallen` (the hour of the soul), `drift` (the story of the life), `reborn` (the draw, made to land on Slime).
+- **Staged, not played:** a filmed fighter never runs out of health, and counts and draws are set up beforehand.
 - **What comes out:** 1080p at 60 frames a second, or upright for Shorts. `--size`, `--fps` and `--hud` change that. Each shot is also kept on its own in a folder beside the video. There is no sound yet.
 - The frame rate of the video is always even, however slowly the computer draws. A slow one only takes longer. The same shot can be filmed again after a change, for a before and after.
 - While it films, `client/game/override.cfg` sets the picture's size, because Godot ignores `--resolution` for movies. It is removed at the end. If the tool was stopped by force, delete it, or the game keeps that window size.
