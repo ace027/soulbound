@@ -74,3 +74,47 @@ sky_low={
 "type": "vec3",
 "value": Vector3(0.75, 0.88, 0.95)
 }
+square={
+"type": "vec4",
+"value": Vector4(0, 0, 0, -100000)
+}
+square_shade_near={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+square_shade_far={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+square_edge={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+square_bounce={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+square_contact_tint={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+square_rim_sun={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+square_rim_sky={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+square_lawn={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+square_lawn_calm={
+"type": "float",
+"value": 0.0
+}
+square_contact={
+"type": "sampler2D",
+"value": ""
+}

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled, cull_disabled;
 #include "light.gdshaderinc"
+#include "square.gdshaderinc"
 global uniform float gust;
 // Leaves and petals. The mesh carries the normals of the whole canopy, so it shades as one soft mass.
 uniform vec3 base_color : source_color = vec3(0.5, 0.7, 0.3);
@@ -8,11 +9,13 @@ uniform vec3 light_color : source_color = vec3(0.8, 0.9, 0.4);
 uniform vec3 deep_color : source_color = vec3(0.2, 0.42, 0.32);
 uniform float sway = 0.05;
 varying vec3 soft;
+varying flat float here;
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX += vec3(sin(TIME * 1.3 + w.x * 0.8 + w.z * 0.5), sin(TIME * 1.9 + w.x) * 0.4, cos(TIME * 1.1 + w.z * 0.9)) * sway * gust;
 	soft = NORMAL;
+	here = in_square(MODEL_MATRIX[3].xyz);
 }
 
 void fragment() {
@@ -27,5 +30,7 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += toon_light(NORMAL, LIGHT, mix(0.35, 1.0, ATTENUATION), LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, 0.05, 0.28, shade_tint);
+	vec3 lit = toon_light(NORMAL, LIGHT, mix(0.35, 1.0, ATTENUATION), LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, 0.05, 0.28, shade_tint);
+	if (here > 0.0 && LIGHT_IS_DIRECTIONAL) lit = mix(lit, ramp_light(NORMAL, LIGHT, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, mix(0.35, 1.0, ATTENUATION), LIGHT_COLOR, 0.05, 0.28, shade_tint), here);
+	DIFFUSE_LIGHT += lit;
 }

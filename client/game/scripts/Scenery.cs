@@ -29,7 +29,9 @@ public static class Scenery
             "water" => (0, "b8d4f0", 0f, 0f),
             _ => (0, "b0a0d0", 0.7f, 0f),
         };
-        var m = Look.Of("painted", ("base_color", color), ("pattern", pattern), ("shade_color", new Color(shade)), ("strength", strength), ("glow", glow), ("noise_map", Paint));
+        // What it is made of, which only shows in the town square.
+        var matter = kind switch { "stone" or "stone_pale" => 1, "plank" or "door" or "timber" => 2, "iron" or "trim_gold" => 4, "plaster" or "plaster_warm" => 5, "leaf" => 6, _ when kind.StartsWith("shutter") => 2, _ when kind.StartsWith("cloth") => 3, _ => 0 };
+        var m = Look.Of("painted", ("base_color", color), ("pattern", pattern), ("matter", matter), ("shade_color", new Color(shade)), ("strength", strength), ("glow", glow), ("noise_map", Paint));
         if (kind is not ("window" or "water" or "leaf" or "petal" or "petal_gold" or "fruit" or "lamp" or "hay")) m.NextPass = Look.Of("outline", ("ink", color.Darkened(0.66f).Lerp(new Color("2a1626"), 0.35f)), ("width", 0.0016f));
         return m;
     }

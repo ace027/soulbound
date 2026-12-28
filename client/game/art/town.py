@@ -14,6 +14,7 @@ from kit import *
 NONE = {}
 OUT = args()
 ONLY = OUT[2].split(",") if len(OUT) > 2 else None
+WOOD = ("timber", "plank", "door", "shutter")
 
 
 def mats():
@@ -30,9 +31,21 @@ class Kit(Mesh):
         super().__init__(name)
         self.m = mats()
         self.frame = Matrix.Identity(4)
+        self.pieces = 0
 
-    def put(self, verts, faces, mat):
-        self.add([self.frame @ Vector(v) for v in verts], faces, self.m[mat], NONE)
+    def put(self, verts, faces, mat, uv=None):
+        self.add([self.frame @ Vector(v) for v in verts], faces, self.m[mat], NONE, uv=uv)
+
+    def grain(self, corners, size, mat):
+        """Which way the wood runs in a beam or a slat: metres along its longest side, and metres across. Every piece starts elsewhere, so no two look alike.
+        Broad panels have none; the shader draws upright boards on them. Only the finer look of the town square uses this."""
+        if mat not in WOOD or sorted(size)[1] > 0.42:
+            return None
+        self.pieces += 1
+        long = max(range(3), key=lambda i: size[i])
+        wide, thin = [i for i in range(3) if i != long]
+        start = (self.pieces * 7.13) % 48 + 8
+        return [(start + c[long] * size[long], start * 0.37 + c[wide] * size[wide] + c[thin] * size[thin]) for c in corners]
 
     def at(self, x=0, y=0, z=0, turn=0):
         return Placed(self, Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, "Z"))
@@ -40,11 +53,12 @@ class Kit(Mesh):
     def block(self, c, s, mat, taper=1.0, tilt=(0, 0, 0)):
         """A box by its middle and full sizes. Taper narrows the top."""
         r = turn(*tilt)
-        v = []
+        v, corners = [], []
         for z, k in ((-0.5, 1.0), (0.5, taper)):
             for x, y in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)):
+                corners.append((x, y, z))
                 v.append(Vector(c) + r @ Vector((x * s[0] * k, y * s[1] * k, z * s[2])))
-        self.put(v, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat)
+        self.put(v, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat, self.grain(corners, s, mat))
 
     def beam(self, a, b, w, d, mat):
         """A squared timber from a to b, d deep along the wall's normal."""
@@ -54,7 +68,8 @@ class Kit(Mesh):
         n = (n - u * n.dot(u)).normalized()
         s = u.cross(n)
         v = [p + s * w * x * 0.5 + n * d * y * 0.5 for p in (a, b) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        self.put(v, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat)
+        corners = [(x / 2, y / 2, z) for z in (-0.5, 0.5) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        self.put(v, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat, self.grain(corners, (w, d, (b - a).length), mat))
 
     def lathe(self, c, rows, mat, n=20, scallop=0.0, lobes=8):
         """A turned shape from (z, radius) rows."""

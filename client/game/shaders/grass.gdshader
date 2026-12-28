@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled, cull_disabled, world_vertex_coords;
 #include "light.gdshaderinc"
 #include "land.gdshaderinc"
+#include "square.gdshaderinc"
+#include "lawn.gdshaderinc"
 // Everything that covers the ground in tufts: grass, wheat and small flowers. The patches follow the player; each tuft finds its own height, lean and
 // color from the land's maps, so nothing has to be planted ahead. COLOR.r is how far up the blade a point is, COLOR.g a number for each blade, COLOR.b marks ears and petals.
 global uniform vec3 walker;   // whoever is pushing through the grass
@@ -11,6 +13,7 @@ uniform float near_end = 0.0;   // grows in from this distance; 0 for the patche
 uniform float reach = 62.0;     // and shrinks into the ground before this one
 varying vec3 tone;
 varying vec3 up;
+varying flat float here;
 
 float some(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -22,6 +25,7 @@ void vertex() {
 	vec4 m = land_mask(home);
 	up = land_normal(home);
 	float pick = some(floor(home * 16.0));
+	here = in_square(root);
 	float far = distance(root.xz, CAMERA_POSITION_WORLD.xz);
 	float size = 1.0 - smoothstep(reach * 0.72, reach, far);
 	if (near_end > 0.0) { size *= smoothstep(near_end * 0.72, near_end, far); }
@@ -63,6 +67,12 @@ void vertex() {
 			}
 		}
 	}
+	if (here > 0.0 && size >= 0.02 && kind != 1) {
+		// One quiet lawn: blades nearly the color of the ground they grow from, and paler flowers.
+		vec3 quiet = lawn(land_color(home), 1.0) * mix(0.95, 1.07, COLOR.r * COLOR.r);
+		tone = mix(tone, mix(quiet, tone, kind == 2 && COLOR.b > 0.5 ? 0.62 : 0.16), here);
+		tone *= contact_shade(contact_at(root).r * (1.0 - 0.75 * COLOR.r) * here);
+	}
 	NORMAL = up;
 }
 
@@ -73,5 +83,7 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += toon_light(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, 0.25, 0.22, shade_tint);
+	vec3 lit = toon_light(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, 0.25, 0.22, shade_tint);
+	if (here > 0.0 && LIGHT_IS_DIRECTIONAL) lit = mix(lit, ramp_light(NORMAL, LIGHT, NORMAL, ATTENUATION, LIGHT_COLOR, 0.25, 0.22, shade_tint), here);
+	DIFFUSE_LIGHT += lit;
 }

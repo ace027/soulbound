@@ -11,11 +11,12 @@ namespace Soulbound.Game;
 public partial class World : Node3D
 {
     private readonly List<(Vector2 At, float Radius)> _solid = [];
-    private readonly List<Node3D> _souls = [];
+    private readonly List<Node3D> _souls = [], _shrines = [];
     private readonly RandomNumberGenerator _rng = new() { Seed = 20261227 };
     private Flora _flora = null!;
     private Town _town = null!;
     private Heavens _heavens = null!;
+    private SquareLook _square = null!;
     private WorldClock _clock = null!;
     private ImageTexture _heightMap = null!, _maskMap = null!;
 
@@ -42,6 +43,7 @@ public partial class World : Node3D
         AddChild(_town = new Town()); _town.Setup(this);
         PlantTrees(); PlantSunblooms(); PlantRows();
         AddChild(_flora = new Flora()); _flora.Setup(Land, OnLand);
+        AddChild(_square = new SquareLook()); _square.Setup(this, _town, _shrines);
         ShowSky(0);
     }
 
@@ -65,7 +67,7 @@ public partial class World : Node3D
     public void ShowSky(float dt)
     {
         _heavens.Show(Sky, dt); _town.Show(_heavens.Night, dt);
-        if (Below is null && GetViewport().GetCamera3D() is { } eye) _flora.Around(eye.GlobalPosition);
+        if (Below is null && GetViewport().GetCamera3D() is { } eye) { _flora.Around(eye.GlobalPosition); _square.Show(eye.GlobalPosition, _heavens.Air, _heavens.High, _heavens.Low); }
     }
 
     // ---- asking about a place ---------------------------------------------------
@@ -193,7 +195,7 @@ public partial class World : Node3D
 
     public void PlaceShrine(Vector2 at, float size = 1)
     {
-        var shrine = GD.Load<PackedScene>("res://models/shrine.glb").Instantiate<Node3D>(); AddChild(shrine); shrine.Position = On(at.X, at.Y); shrine.Scale = Vector3.One * size; Shrines.Add(shrine.Position);
+        var shrine = GD.Load<PackedScene>("res://models/shrine.glb").Instantiate<Node3D>(); AddChild(shrine); _shrines.Add(shrine); shrine.Position = On(at.X, at.Y); shrine.Scale = Vector3.One * size; Shrines.Add(shrine.Position);
         foreach (var part in Look.Dress(shrine)) if (!part.Name.ToString().StartsWith("soul")) { var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; body.AddChild(new CollisionShape3D { Shape = part.Mesh.CreateTrimeshShape() }); part.AddChild(body); }
         _souls.Add((Node3D)shrine.FindChild("soul*", true, false)); Block(at, 2.4f * size);
         shrine.AddChild(new OmniLight3D { Position = new Vector3(0, 1.7f, 0), LightColor = new Color("8fe9ff"), LightEnergy = 0.35f, OmniRange = 4.0f });
