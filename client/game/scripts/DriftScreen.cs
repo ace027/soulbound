@@ -58,7 +58,7 @@ public partial class DriftScreen : CanvasLayer
         _age += dt; var size = _back.Size; _sky.SetShaderParameter("ratio", size.X / Math.Max(1, size.Y));
         for (var i = 0; i < _eulogy.Count; i++) _eulogy[i].Modulate = new Color(1, 1, 1, Mathf.Clamp((_age - 0.8f - i * LineSeconds) * 1.4f, 0, 1));
         // The story comes first. What it left behind follows, and then the choices.
-        var told = 0.8f + _eulogy.Count * LineSeconds;
+        var told = Told;
         Appear(_death, told); Appear(_sides, told + 0.6f); Appear(_right, told + 0.6f); Appear(_reborn, told + 1.0f);
         if (_age - dt < told + 1.0f && _age >= told + 1.0f) _reborn.GrabFocus();
 
@@ -70,10 +70,15 @@ public partial class DriftScreen : CanvasLayer
 
     private void Appear(Control c, float at) { var a = Mathf.Clamp((_age - at) * 1.6f, 0, 1); c.Modulate = new Color(1, 1, 1, a); c.Visible = true; c.ProcessMode = a < 1 ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit; }
 
-    /// <summary>A press skips to the end of the telling, for a soul that has heard enough.</summary>
-    public override void _UnhandledInput(InputEvent e)
+    /// <summary>The age at which the last line of the story has begun.</summary>
+    private float Told => 0.8f + _eulogy.Count * LineSeconds;
+    internal bool Telling => _draw < 0 && _age < Told;
+
+    /// <summary>A press skips to the end of the telling, for a soul that has heard enough. It is taken before the controls see it: the sky behind them, and panels not yet shown, would swallow a click.</summary>
+    public override void _Input(InputEvent e)
     {
-        if (e is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true, Echo: false } or InputEventJoypadButton { Pressed: true }) if (_draw < 0) _age = Math.Max(_age, 0.8f + _eulogy.Count * LineSeconds);
+        if (!Telling || e is not (InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true, Echo: false } or InputEventJoypadButton { Pressed: true })) return;
+        _age = Told; GetViewport().SetInputAsHandled();
     }
 
     // ---- choosing ------------------------------------------------------------------
