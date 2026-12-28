@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled, depth_prepass_alpha, cull_back;
 #include "light.gdshaderinc"
-// Clear living jelly: see-through where you look straight in, thick and dark along its outline, with light gathering at its foot and stars inside.
+// Clear living jelly: see-through where you look straight in, thick and dark along its outline, with light gathering at its foot.
 uniform vec3 base_color : source_color = vec3(0.2, 0.8, 0.75);
 uniform vec3 deep_color : source_color = vec3(0.05, 0.45, 0.55);
 uniform vec3 light_color : source_color = vec3(0.62, 1.0, 0.93);
@@ -24,11 +24,7 @@ void fragment() {
 	c = mix(c, ink, line * 0.85);
 	ALBEDO = mix(c, flash.rgb, flash.a);
 	EMISSION = ALBEDO * 0.10 + flash.rgb * flash.a * 0.5;
-	// The Drift lies inside it, deepest near the top where the jelly is thick.
-	float deep = smoothstep(0.15, 0.75, up_share) * smoothstep(0.30, 0.75, facing);
-	EMISSION += drift((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, length(VERTEX)) * (0.30 + deep) * (1.0 - line);
-	ALBEDO *= 1.0 - 0.45 * deep;
-	ALPHA = mix(mix(0.80, 0.90, rim), 1.0, line);
+	ALPHA = mix(mix(0.66, 0.90, rim), 1.0, line);
 	ROUGHNESS = 1.0;
 }
 

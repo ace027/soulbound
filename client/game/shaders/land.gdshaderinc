@@ -5,16 +5,16 @@ uniform sampler2D mask_map : repeat_disable, filter_linear;     // red road, gre
 uniform vec2 land_corner = vec2(-640.0, -500.0);
 uniform float land_cell = 2.0;
 uniform float land_size = 1280.0;
-uniform vec3 meadow : source_color = vec3(0.485, 0.715, 0.522);
-uniform vec3 meadow_deep : source_color = vec3(0.293, 0.575, 0.512);
-uniform vec3 gold : source_color = vec3(0.906, 0.832, 0.584);
+uniform vec3 meadow : source_color = vec3(0.50, 0.70, 0.25);
+uniform vec3 meadow_deep : source_color = vec3(0.32, 0.58, 0.28);
+uniform vec3 gold : source_color = vec3(0.87, 0.77, 0.38);
 uniform vec3 ripe : source_color = vec3(0.95, 0.74, 0.29);
 
 vec3 land_color(vec2 at) {
 	float wide = texture(noise_map, at * 0.0065).r;
 	float mid = texture(noise_map, at * 0.021 + 0.37).r;
 	vec3 c = mix(meadow_deep, meadow, smoothstep(0.32, 0.62, mid));
-	return mix(c, gold, smoothstep(0.54, 0.68, wide + (mid - 0.5) * 0.25) * 0.60);
+	return mix(c, gold, smoothstep(0.54, 0.68, wide + (mid - 0.5) * 0.25) * 0.62);
 }
 
 // The height on the same triangles the ground is drawn with.

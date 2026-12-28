@@ -25,7 +25,7 @@ public static class Studio
     public static async void Take(Node3D host, string folder)
     {
         Directory.CreateDirectory(folder); var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
-        var air = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, AmbientLightSource = Godot.Environment.AmbientSource.Color, TonemapMode = Godot.Environment.ToneMapper.Linear, GlowEnabled = true, GlowIntensity = 0.55f, GlowBloom = 0.04f, GlowHdrThreshold = 1.0f, AdjustmentEnabled = true, AdjustmentSaturation = 1.1f, AdjustmentColorCorrection = ArtStyle.Grade() };
+        var air = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, AmbientLightSource = Godot.Environment.AmbientSource.Color, TonemapMode = Godot.Environment.ToneMapper.Linear, GlowEnabled = true, GlowIntensity = 0.55f, GlowBloom = 0.04f, GlowHdrThreshold = 1.0f, AdjustmentEnabled = true, AdjustmentSaturation = 1.1f };
         host.AddChild(new WorldEnvironment { Environment = air });
         var sun = new DirectionalLight3D { ShadowEnabled = true, RotationDegrees = new Vector3(-48, 38, 0), LightColor = new Color("fff1d6") }; host.AddChild(sun);
         var floor = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 30, BottomRadius = 30, Height = 0.1f, RadialSegments = 64 }, Position = new Vector3(0, -0.05f, 0) }; host.AddChild(floor);

@@ -27,7 +27,6 @@ public sealed partial class Heavens : Node3D
 
     private ShaderMaterial _sky = null!, _rain = null!, _rings = null!;
     private Godot.Environment _air = null!;
-    private MeshInstance3D _distance = null!;
     private MultiMeshInstance3D _drops = null!, _splashes = null!;
     private double _drift, _seconds;
     private float _gust = 1;
@@ -36,6 +35,10 @@ public sealed partial class Heavens : Node3D
     /// <summary>0 by day, 1 at night: what lamps and windows go by.</summary>
     public float Night { get; private set; }
     public float Rain { get; private set; }
+    public Godot.Environment Air => _air;
+    /// <summary>The sky's colors above the hills and at their foot, for the air in front of them.</summary>
+    public Color High { get; private set; }
+    public Color Low { get; private set; }
 
     public void Setup(Texture2D noise, Func<string, (string, Variant)[], ShaderMaterial> look)
     {
@@ -50,12 +53,11 @@ public sealed partial class Heavens : Node3D
             BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Colors.Black, AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White, AmbientLightEnergy = 0.4f, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
             TonemapMode = Godot.Environment.ToneMapper.Linear, FogEnabled = true, FogDensity = 0.0012f, FogSunScatter = 0.10f,
             GlowEnabled = true, GlowIntensity = 0.55f, GlowBloom = 0.04f, GlowHdrThreshold = 1.0f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen,
-            AdjustmentEnabled = true, AdjustmentSaturation = 1.10f, AdjustmentContrast = 1.03f, AdjustmentColorCorrection = ArtStyle.Grade(),
+            AdjustmentEnabled = true, AdjustmentSaturation = 1.10f, AdjustmentContrast = 1.03f,
         };
         AddChild(new WorldEnvironment { Environment = _air });
         _sky = Look.Of("heavens", ("noise_map", noise)); _sky.RenderPriority = -100;
         AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(2, 2) }, MaterialOverride = _sky, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-1e4f, -1e4f, -1e4f, 2e4f, 2e4f, 2e4f), IgnoreOcclusionCulling = true });
-        AddChild(_distance = ArtStyle.Distance());
         _rain = look("rain", []); _rings = look("rain", [("rings", true)]);
         _drops = Scatter(1700, _rain); _splashes = Scatter(260, _rings);
     }
@@ -82,13 +84,12 @@ public sealed partial class Heavens : Node3D
         Color Mix(string dead, string alive) => new Color(dead).SrgbToLinear().Lerp(new Color(alive).SrgbToLinear(), power);
         var light = Mix("7f8cc8", "c9b8d8"); var strength = Mathf.Lerp(0.42f, 0.62f, power); var level = light * strength; var dark = Mix("0a0d1c", "2a2140");
         Sun.ShadowEnabled = false; Sun.LightColor = light.LinearToSrgb(); Sun.LightEnergy = strength; var way = new Vector3(0.35f, 0.80f, -0.49f).Normalized(); Sun.Basis = Basis.LookingAt(-way, Vector3.Up);
-        Set("daylight", V(level)); Set("shade_tint", V(Mix("6a70a0", "8a80aa"))); Set("sunlit", 0.85f); Set("night", 1f); Set("gust", 0f); Set("wet", 0f); Set("sun_way", way);
-        _air.FogLightColor = dark.LinearToSrgb(); _air.FogDensity = 0.012f; _drops.Visible = _splashes.Visible = _distance.Visible = false;
+        Set("daylight", V(level)); Set("shade_tint", V(Mix("5a64a8", "7a70b0"))); Set("sunlit", 0.85f); Set("night", 1f); Set("gust", 0f); Set("wet", 0f); Set("sun_way", way);
+        _air.FogLightColor = dark.LinearToSrgb(); _air.FogDensity = 0.012f; _drops.Visible = _splashes.Visible = false;
     }
 
     private void ShowSky(SkyNow now, float dt)
     {
-        _distance.Visible = true;
         _seconds += dt;
         // Rain falls only once the clouds have closed, and stops before they part.
         var (c0, r0, w0) = Mood(now.Before); var (c1, r1, w1) = Mood(now.Now); var k = (float)now.Share;
@@ -105,6 +106,7 @@ public sealed partial class Heavens : Node3D
         var shade = Mix(a.Shade, b.Shade).Lerp(new Color(0.62f, 0.70f, 0.86f), cloud * 0.75f);
         var top = Grey(Mix(a.Top, b.Top), 0.95f); var middle = Grey(Mix(a.Middle, b.Middle), 0.82f); var horizon = Grey(Mix(a.Horizon, b.Horizon), 0.72f);
         var lit = Grey(Mix(a.Cloud, b.Cloud), 0.72f); var under = Grey(Mix(a.CloudShade, b.CloudShade), 0.62f); if (Rain > 0) { var heavy = 1 - 0.38f * Rain; top *= heavy; middle *= heavy; horizon *= heavy; lit *= heavy; under *= heavy; }
+        High = middle.Lerp(horizon, 0.30f); Low = horizon.Lerp(middle, 0.35f);
         var hills = Grey(Mix(a.Hills, b.Hills), 0.7f); var glow = Mix(a.Glow, b.Glow);
         Night = Mathf.Clamp(Mathf.SmoothStep(18.3f, 19.6f, h) + 1 - Mathf.SmoothStep(4.9f, 6.2f, h), 0, 1); var stars = Mathf.Lerp(a.Stars, b.Stars, t) * (1 - Mathf.SmoothStep(0.1f, 0.6f, cloud));
 
