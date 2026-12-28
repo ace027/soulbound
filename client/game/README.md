@@ -101,6 +101,20 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 - **Six places** can each be found once per life by pressing Use beside a small gold light: the old ruin, the mill hill, the Temple of the Dawn, the stone bridge, the west farm and the eastern mill. Each is one discovery of exploration and scholarship, as in the simulator. They are what lets a Human or an Elf evolve: about four are enough.
 - **A Dwarf** becomes a Shieldbearer by blocking everyone and killing mostly boars and wisps. One who kills everything doesn't, because a kill is worth five times a block.
 
+## The soul light
+
+On trial: it only shows with `--soul-light`. Around each played body runs a thin, faint line of light. Hair, clothes and eyes keep their own colors.
+
+- **Its color says how the soul has lived.** Battle is rose red, magic deep blue, crafting and trade lime, exploring and stealth jade, social play orchid, and peace sky blue. The strongest way sets the color. The next one gets the outermost line, and the two are never mixed, because rose and blue would make the violet of Umbra. No color is an aspect's.
+- **It changes with every life.** A new soul is nearly white, and its first life can fill it. After that one life moves it at most halfway. Dying never makes it jump.
+- **Mercy** makes it brighter. **Cruelty** puts a charcoal edge between the body and the light. Mercy doesn't take that away; only atoning will, once that exists. Nothing here gives mercy or cruelty yet.
+- **It is looks only.** `SoulLight` in Soulbound.Rules decides it from the affinities of each life, with the test values in `assumed.soulLight`. The simulator reads none of it. The Skills page and the Drift also say it in words.
+- **It must never give anyone away.** Whoever is hidden, unseen or in disguise has to turn it off (`SoulAura.Shown`). Nothing here hides a player yet.
+- **It keeps still.** The large, moving aura is Battle Will's.
+- **The look that comes with it:** brighter shade with a warm edge, blue distance, calmer cloud edges and greener land. All of it hangs on the shader global `soul_look`. Dawnwick's square keeps its own look.
+
+`SoulAura` draws it as four bands: the body's back faces pushed out, held outside the body and its ink line by the stencil buffer. That draws the body five more times, so measure it before many players wear one at once.
+
 ## Falling and being reborn
 
 1. **Fallen.** At 0 HP the body stays and the soul rises beside it for one real hour. Call for help, hold on and watch, or let go. Letting go asks twice, because it ends the life.
@@ -157,6 +171,9 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--techniques`: earns and uses each skill that `assumed.liveTechniques` lists, against real creatures, tries the Skills page, and prints what worked. `--only=feint` for some of them, `--only=bar` for the page.
 - `--technique-shots=FOLDER`: a picture of each of them. Add `--fixed-fps 60` before the `--`.
 - `--freezes`: lands every kind of blow and prints how many frames the picture stopped on each side, and whether the fight's clock, the swing and a dodge went on as they should. Needs `--fixed-fps 60` before the `--`.
+- `--soul-light`: turns on the soul light and the look that comes with it (see "The soul light"). Works with the others, for example `--trained`. **L** puts it away and brings it back, to compare. **K** tries on each color, then mercy, cruelty and the soul's own again; it changes nothing about the soul.
+- `--soul-trial=FOLDER`: fights, lives, dies and is reborn with it, and prints whether the light followed. Add `--headless --fixed-fps 60` before the `--` for the checks alone (about 10 seconds), and `--only=play` or `--only=death` for half of it.
+- `--souls=FOLDER`: pictures of it on the Human, the Elf and the Slime at every hour. Add `--only=six,marks_night` for some of them; the list is in `SoulShots.cs`.
 - `--no-freeze`: leaves out the short stop when a blow lands, to compare. Works with the others. Played runs must print the same with and without it.
 - `--magic`: learns a spell and throws all three in the real world, against walls and from safe ground, and prints what worked.
 - `--spell-shots=FOLDER`: pictures of the Weaving page and the spells. Add `--fixed-fps 60` before the `--`, and `--only=page` for some of them: each takes about a minute without a graphics card.

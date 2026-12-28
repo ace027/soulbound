@@ -14,6 +14,10 @@ vec3 land_color(vec2 at) {
 	float wide = texture(noise_map, at * 0.0065).r;
 	float mid = texture(noise_map, at * 0.021 + 0.37).r;
 	vec3 c = mix(meadow_deep, meadow, smoothstep(0.32, 0.62, mid));
+	if (soul_look > 0.5) {
+		c = mix(vec3(0.115, 0.360, 0.120), vec3(0.275, 0.520, 0.085), smoothstep(0.30, 0.66, mid));   // deeper, cleaner greens
+		return mix(c, vec3(0.62, 0.60, 0.16), smoothstep(0.54, 0.68, wide + (mid - 0.5) * 0.25) * 0.55);
+	}
 	return mix(c, gold, smoothstep(0.54, 0.68, wide + (mid - 0.5) * 0.25) * 0.62);
 }
 

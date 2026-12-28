@@ -38,6 +38,10 @@ textures/vram_compression/import_etc2_astc=false
 
 [shader_globals]
 
+soul_look={
+"type": "float",
+"value": 0.0
+}
 shade_tint={
 "type": "vec3",
 "value": Vector3(0.46, 0.55, 0.78)

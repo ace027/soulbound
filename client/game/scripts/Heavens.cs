@@ -38,6 +38,9 @@ public sealed partial class Heavens : Node3D
     public Godot.Environment Air => _air;
     /// <summary>The sky's colors above the hills and at their foot, for the air in front of them.</summary>
     public Color High { get; private set; }
+    /// <summary>The light of the hour, and how closed the sky is, from 0 to 1.</summary>
+    public Color Daylight { get; private set; } = Colors.White;
+    public float Overcast { get; private set; }
     public Color Low { get; private set; }
 
     public void Setup(Texture2D noise, Func<string, (string, Variant)[], ShaderMaterial> look)
@@ -106,7 +109,7 @@ public sealed partial class Heavens : Node3D
         var shade = Mix(a.Shade, b.Shade).Lerp(new Color(0.62f, 0.70f, 0.86f), cloud * 0.75f);
         var top = Grey(Mix(a.Top, b.Top), 0.95f); var middle = Grey(Mix(a.Middle, b.Middle), 0.82f); var horizon = Grey(Mix(a.Horizon, b.Horizon), 0.72f);
         var lit = Grey(Mix(a.Cloud, b.Cloud), 0.72f); var under = Grey(Mix(a.CloudShade, b.CloudShade), 0.62f); if (Rain > 0) { var heavy = 1 - 0.38f * Rain; top *= heavy; middle *= heavy; horizon *= heavy; lit *= heavy; under *= heavy; }
-        High = middle.Lerp(horizon, 0.30f); Low = horizon.Lerp(middle, 0.35f);
+        Overcast = cloud; High = middle.Lerp(horizon, 0.30f); Low = horizon.Lerp(middle, 0.35f);
         var hills = Grey(Mix(a.Hills, b.Hills), 0.7f); var glow = Mix(a.Glow, b.Glow);
         Night = Mathf.Clamp(Mathf.SmoothStep(18.3f, 19.6f, h) + 1 - Mathf.SmoothStep(4.9f, 6.2f, h), 0, 1); var stars = Mathf.Lerp(a.Stars, b.Stars, t) * (1 - Mathf.SmoothStep(0.1f, 0.6f, cloud));
 
@@ -119,7 +122,7 @@ public sealed partial class Heavens : Node3D
         if (Rain > 0.8f && Hash(strike) < 0.75) { var at = (float)(_seconds - strike * 9 - Hash(strike + 0.5) * 6); if (at is > 0 and < 0.7f) flash = Mathf.Max(Pulse(at, 0.08f), Pulse(at, 0.36f) * 0.6f); }
         Sun.LightColor = light.LinearToSrgb(); Sun.LightEnergy = strength + flash * 0.55f;
 
-        var level = light * (strength + flash * 0.4f); Set("daylight", new Vector3(Math.Min(level.R, 1), Math.Min(level.G, 1), Math.Min(level.B, 1)));
+        var level = light * (strength + flash * 0.4f); Daylight = new Color(Math.Min(level.R, 1), Math.Min(level.G, 1), Math.Min(level.B, 1)); Set("daylight", V(Daylight));
         Set("shade_tint", V(shade)); Set("sunlit", sunlit); Set("night", Night); Set("gust", _gust); Set("wet", Rain); Set("sun_way", way); Set("sky_low", V(horizon.Lerp(middle, 0.45f)));
         _air.FogLightColor = horizon.Lerp(middle, 0.55f).LinearToSrgb(); _air.FogDensity = 0.0010f + 0.0006f * cloud + 0.0008f * Rain;
         void Paint(string name, Color c) => _sky.SetShaderParameter(name, V(c));

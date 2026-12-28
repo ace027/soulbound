@@ -266,6 +266,7 @@ public static class ContentValidator
     {
         var budgets = c.Config.Spec.PowerBudgets;
         var producible = c.SimulatedCreatures.SelectMany(x => x.Tags).Concat(BaselineEventTags).ToHashSet();
+        foreach (var (way, tags) in c.Config.Assumed.SoulLight.Ways) foreach (var t in tags) if (!c.Tags.Contains(t)) errs.Add($"soul light {way}: unknown tag '{t}'");
         foreach (var s in c.Skills.Values)
         {
             // 1 Schema

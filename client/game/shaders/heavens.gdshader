@@ -16,6 +16,7 @@ uniform float overcast = 0.0;   // 0 clear, 1 a closed grey sky
 uniform float flash = 0.0;      // lightning
 uniform float bolt_at = 0.0;
 uniform float drift = 0.0;      // how far the clouds have moved
+global uniform float soul_look;
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 
 void vertex() {
@@ -32,7 +33,7 @@ vec4 heap(vec2 p, float layer, float width, float low, float tall, vec2 toward) 
 	vec4 best = vec4(0.0, 0.0, -1.0, 0.0);   // normal x and y, nearness, cover
 	float ragged = texture(noise_map, p * 2.0 + layer * 0.31).r - 0.5;
 	float ragged2 = texture(noise_map, p * 5.0 + layer * 0.17).r - 0.5;
-	vec2 q = p + vec2(ragged, ragged2) * 0.035 + vec2(ragged2, ragged) * 0.016;
+	vec2 q = p + vec2(ragged, ragged2) * 0.035 * mix(1.0, 0.62, soul_look) + vec2(ragged2, ragged) * 0.016 * mix(1.0, 0.30, soul_look);
 	for (int s = -1; s <= 1; s++) {
 		float id = mod(cell + float(s), round(6.0 / width)) + layer * 57.0;   // the last cloud meets the first
 		if (some(id) > 0.60 + overcast * 0.4) { continue; }
@@ -109,6 +110,7 @@ void fragment() {
 				vec3 paint = mix(cloud_shade, mix(cloud_shade, cloud_lit, 0.55), smoothstep(-0.42, -0.30, lit));
 				paint = mix(paint, cloud_lit, smoothstep(0.02, 0.12, lit));
 				paint += glow_color * pow(sun, 8.0) * 0.25 * open;
+				paint = mix(paint, mix(cloud_shade, middle, 0.35), smoothstep(0.35, 0.0, p.y - 0.03) * 0.25 * soul_look);
 				paint = mix(paint, horizon, mix(0.42, 0.10, near_bank) + smoothstep(0.16, 0.0, d.y) * 0.45);
 				c = mix(c, paint, cloud.w * mix(0.96, 0.30, overcast));
 			}

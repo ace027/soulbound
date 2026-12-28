@@ -80,15 +80,19 @@ public partial class Player : Actor
     public event Action? BrokeOff;
     public bool Attacking => _swing is not null || _strike is not null || _cast is not null;
 
+    /// <summary>The light of its soul around the body, and in the arc its blade leaves.</summary>
+    public SoulAura Aura { get; private set; } = null!;
+    private Color? Trail => Aura.Shown ? Aura.Tint.Lightened(0.15f) : null;
+
     /// <summary>How tall it is against the Human.</summary>
     public float Tall => _body.Tall;
 
-    public void Setup(World world, LiveCombat fight, Effects effects, Body body)
+    public void Setup(World world, LiveCombat fight, Effects effects, Body body, Func<SoulLight> soul)
     {
         _fight = fight; _effects = effects; _body = body;
         Load(world, body.Model, "idle", "ready", "walk", "run", "sprint", "fall", "guard");
         AddChild(_feet = new Feet().Setup(0.32f, Math.Max(1.1f, 1.7f * Tall))); Model.Scale = body.Stretch;
-        _sword = Part("sword"); _face = Part("face");
+        _sword = Part("sword"); _face = Part("face"); Aura = new SoulAura(Parts, soul);
         Show("idle", 0);
     }
 
@@ -100,7 +104,7 @@ public partial class Player : Actor
 
     public void Step(float dt, Intent want)
     {
-        _aim = want.Aim;
+        _aim = want.Aim; Aura.Step(dt);
         _busy -= dt; _dodge -= dt; if (_leap <= 0 && _leapSpeed > 0) { _leapSpeed = 0; _velocity = Vector3.Zero; } _wantSwing -= dt; _wantSkill -= dt; _drawn -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * 14);
         var armed = _fight.InFight || _drawn > 0 || Attacking || _fight.Guarding;
         if (_sword is not null && _sword.Visible != armed) { _sword.Visible = armed; if (armed) _effects.Glint(HandPosition()); }
@@ -180,7 +184,7 @@ public partial class Player : Actor
     {
         var length = (float)_swing!.Seconds; var hit = HitAt[_swing.Step] * length;
         _swingAge += dt;
-        if (!_swingDone && _swingAge >= hit - 0.05f && _swingAge - dt < hit - 0.05f) _effects.Slash(this, _swing.Step, Tall);
+        if (!_swingDone && _swingAge >= hit - 0.05f && _swingAge - dt < hit - 0.05f) _effects.Slash(this, _swing.Step, Tall, Trail);
         if (!_swingDone && _swingAge >= hit)
         {
             _swingDone = true;
@@ -239,13 +243,13 @@ public partial class Player : Actor
     private Vector3 StepStrike(float dt)
     {
         var look = _look; var hit = look.Wind + look.Fall; var before = _strikeAge; _strikeAge += dt; var foe = _target!; var gone = !IsInstanceValid(foe) || !foe.Solid;
-        if (look.False is { } trick && before < trick.Seconds && _strikeAge >= trick.Seconds) { _effects.Slash(this, trick.Slash, 0.8f * Tall); Show(look.Clip, 0.07f, look.TopOfClip / (look.Wind - trick.Seconds)); }
+        if (look.False is { } trick && before < trick.Seconds && _strikeAge >= trick.Seconds) { _effects.Slash(this, trick.Slash, 0.8f * Tall, Trail); Show(look.Clip, 0.07f, look.TopOfClip / (look.Wind - trick.Seconds)); }
         if (_strikeAge < look.Wind)
         {
             if (!gone) TurnToward(YawTo(foe.Position - Position), 9, dt);
             if ((int)(_strikeAge / 0.11f) != (int)(before / 0.11f)) _effects.Gather(HandPosition(), 1.1f * Tall, _glow);
         }
-        else if (before < look.Wind) { Pace(1); _effects.Slash(this, look.Slash, look.Size * Tall); }
+        else if (before < look.Wind) { Pace(1); _effects.Slash(this, look.Slash, look.Size * Tall, Trail); }
         if (before < hit && _strikeAge >= hit)
         {
             var to = gone ? Vector3.Zero : foe.Position - Position; var level = Mathf.Abs(to.Y) < 3; to.Y = 0;

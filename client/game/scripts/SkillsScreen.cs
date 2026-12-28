@@ -24,13 +24,14 @@ public partial class SkillsScreen : CanvasLayer
     /// <summary>The skill that was pressed first, waiting for the one to change it with.</summary>
     internal string? Picked { get; private set; }
 
-    public void Setup(ContentSet content, LiveCombat fight)
+    public void Setup(ContentSet content, LiveCombat fight, SoulLight? light)
     {
         _content = content; _fight = fight; Layer = 4;
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
-        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Say("intro"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
+        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Say("intro"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(620, 22));
+        if (light is not null) Ui.Pin(_all, SoulAura.Panel(content, light), 1, 0, new Vector2(-588, 8), new Vector2(560, 0));
         _rows = Hud.Stack<VBoxContainer>(8); Ui.Pin(_all, _rows, 0.5f, 0, new Vector2(-612, 100), new Vector2(1224, 420));
         _name = Hud.Text(Hud.Title, 22, Hud.Ink); _what = Ui.Para("", new Color("dde3f0"), 15); _how = Ui.Para("", Hud.Dim, 13);
         var card = Ui.Panel(_name, _what, _how); card.CustomMinimumSize = new Vector2(940, 124); Ui.Pin(_all, card, 1, 1, new Vector2(-968, -150), new Vector2(940, 124));

@@ -202,6 +202,7 @@ public sealed class AssumedConfig
     public LiveCombatAssumed LiveCombat { get; set; } = new();
     public LiveTechniquesAssumed LiveTechniques { get; set; } = new();
     public SliceAssumed Slice { get; set; } = new();
+    public SoulLightAssumed SoulLight { get; set; } = new();
     public BirthrightsAssumed Birthrights { get; set; } = new();
     public LiveWorldAssumed LiveWorld { get; set; } = new();
     public LiveCreaturesAssumed LiveCreatures { get; set; } = new();
@@ -306,6 +307,19 @@ public sealed class SliceDeeds
     public string[] Affinities { get; set; } = [];
     public string[] Counters { get; set; } = [];
     public Dictionary<string, int> Distinct { get; set; } = new();
+}
+
+/// <summary>The color of a soul's light. Looks only, and all test values: nothing a soul can do reads any of this, and neither does the simulator.</summary>
+public sealed class SoulLightAssumed
+{
+    /// <summary>The ways of playing, each with the tags that speak for it. "combat" is left out, because every fight feeds it, also one won with magic.</summary>
+    public Dictionary<string, string[]> Ways { get; set; } = new();
+    /// <summary>The most one life can move the light of a soul that is already full.</summary>
+    public double MostPerLife { get; set; }
+    /// <summary>How much the strongest way stands out: the power its lead is raised to. At 3, a second way four fifths as strong makes up a third of the color.</summary>
+    public double Sharpness { get; set; } = 1;
+    /// <summary>The affinity at which a life has moved the light half as far as it can.</summary>
+    public double Softening { get; set; } = 1;
 }
 
 /// <summary>Height and breadth against the Human. Looks only: every race moves as fast and reaches as far.</summary>

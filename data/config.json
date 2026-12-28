@@ -998,6 +998,20 @@
         "mana_shield": { "seconds": 0.35, "lastsSeconds": 8, "share": 0.5, "hpPerMote": 0.01 }
       }
     },
+    "soulLight": {
+      "_comment": "The color of a soul's light, which Dyllan asked for on 2026-12-28. Looks only; the simulator reads none of this. Every number is a test value.",
+      "ways": {
+        "battle": ["melee", "ranged", "defense", "grapple"],
+        "weaving": ["magic", "mind"],
+        "making": ["crafting", "trade"],
+        "wandering": ["exploration", "scholarship", "sense", "stealth", "trickery"],
+        "bonds": ["social", "performance", "charm"],
+        "peace": ["meditation", "healing", "growth", "taming"]
+      },
+      "mostPerLife": 0.5,
+      "sharpness": 3,
+      "softening": 60
+    },
     "slice": {
       "_comment": "The vertical slice only, approved by the review thread. The simulator reads none of this. Bodies are height and breadth against the Human: test values, because the spec gives no sizes, and looks only.",
       "races": [
@@ -1100,6 +1114,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "The soul light (ASSUMED, looks only): new block assumed.soulLight, which gives a soul's light its color from the way it lives. Nothing else reads it, no existing value changed and simulator reports stay the same.",
       "Melee and defense skills (game only, approved 2026-12-28 by the review thread): added assumed.liveTechniques with the numbers the Skill Catalog leaves open for each skill in it. Test values, picked before any run and not tuned. The simulator doesn't read them, and its reports are byte for byte the same.",
       "Vertical slice step 7 (no existing value changed, the simulator reads none of it): added assumed.slice.huntFrenzySpeed 1.25 and huntFrenzySeconds 5, because the spec says only that a Wildblood gets a speed burst after each kill. Both are test values, not tuned. Added assumed.slice.deeds, a list of what the played game can count so far; it only decides which branches the evolution page calls out of reach.",
         "Birthrights and titles in the vertical slice (no existing value changed): added spec.birthrights, straight from the Birthrights tab, and assumed.birthrights for what the tab leaves open. ASSUMED: each thing that draws a birthright doubles its weight (the same step as an answer to the three questions), an affinity draws when it is in the top three current ones, karma uses the race draw's formula, a rarity with nothing left to deal becomes the next one down, then up; echoCost 300 (the tab says High; it copies the first Soul depth); cooldowns of 1 to 60 seconds; Read the Blade widens the timed guard by 0.1 s; Momentum is 4% attack speed a stack. ASSUMED in birthrights.json, how much counts as drawing one: a fight of 60 s, 5 minutes of sprinting, 3 fights left, 3 near-death fights, 3 regions, one duel, 2 deaths to one damage type, a life of 12 h or more, a life under one in-game day (40 minutes). ASSUMED for titles: a title's bonus is its budget's ceiling, 5%, and Giant Slayer's larger foes are those of a higher level. None is tuned. The simulator reads none of them, so its reports are unchanged.",
