@@ -40,6 +40,8 @@ public static class Look
     /// <summary>A person's painted parts, by the names art/human.py gives them. Whatever stands before the first "_" is the race, so "elf_face" is painted like "human_face".</summary>
     private static ShaderMaterial Painted(string name, Texture2D picture)
     {
+        // Shade takes up the hair's own color: red hair turns to wine, silver hair to a pale violet.
+        var hairShade = new Color(name.StartsWith("elf_") ? "bdb4da" : "b8749a");
         name = name[(name.IndexOf('_') + 1)..];
         // The order the parts of an eye are painted in, each a step closer to the camera than the one before.
         var layer = name switch { "eye_white" => 1, "eye_iris" => 2, "eye_shine" => 3, "eye_line" => 4, "mouth" => 4, "brow" => 5, _ => 0 };
@@ -48,7 +50,7 @@ public static class Look
         {
             "face" => Of("figure", ("shade_color", new Color("f4d3d6")), ("edge", -0.25f), ("softness", 0.05f), ("shadow_reach", 0f), ("rim", 0f)),
             "skin" => Of("figure", ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
-            _ when name.StartsWith("hair") => Of("figure", ("shade_color", new Color("b8749a")), ("rim", 0.30f), ("lift", name.EndsWith("streak") ? 0.01f : 0f)),
+            _ when name.StartsWith("hair") => Of("figure", ("shade_color", hairShade), ("rim", 0.30f), ("lift", name.EndsWith("streak") ? 0.01f : 0f)),
             _ => Of("figure", ("shade_color", new Color("b3a9d2")), ("rim", 0.8f), ("lift", 0.022f), ("shadow_reach", name == "coat" ? 0f : 0.35f)),
         };
         m.SetShaderParameter("picture", picture);
