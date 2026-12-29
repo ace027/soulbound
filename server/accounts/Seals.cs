@@ -9,7 +9,7 @@ namespace Soulbound.Accounts;
 //   Open   2 | game's run, first 4 | region's run 16 | mark 16   and the region that it has it too
 //   Up     3 | entry 8 | game's run, first 4 | count 4 | message | mark 16
 //   Down   4 | game's run, first 4 | count 4 | message | mark 16
-// Both sides draw a new random run whenever they start, and the keys of Up and Down follow from both runs. So no key is ever used with the same count twice, and nothing recorded earlier can be read by a server that has started again.
+// A game draws a random run when it starts, and the region draws one for each run of a game that knocks. The keys of Up and Down follow from both. So no key is ever used with the same count twice, and nothing recorded earlier can be read by a server that has started again.
 // The mark covers everything before it as well.
 
 /// <summary>One direction of a connection: seals messages with a count, or opens them.</summary>
@@ -62,13 +62,16 @@ public sealed class GameSeal(Entry entry) : IDisposable
     public const int Bytes = 33;
     private readonly byte[] _run = RandomNumberGenerator.GetBytes(Run);
     private readonly Lock _one = new();
-    private byte[] _regionRun = [];
+    /// <summary>The keys for every region run that has answered, with their counts. An answer that comes again, however old, finds its own keys here, so no count ever begins anew with a key that was used.</summary>
+    private readonly Dictionary<string, (OneWay Up, OneWay Down)> _ways = [];
+    private const int MostWays = 64;
     private OneWay? _up, _down;
+    private bool _asking;
 
     public bool Open => _down is not null;
 
     /// <summary>Ask the region to open. Asking again does no harm, and is the way back after the region has started anew.</summary>
-    public byte[] Knock() { var head = new byte[9 + Run]; head[0] = (byte)Sealed.Knock; BinaryPrimitives.WriteUInt64LittleEndian(head.AsSpan(1), entry.Id); _run.CopyTo(head, 9); return OneWay.Sign(OneWay.KeyFor("knock", entry.Key, _run, []), head); }
+    public byte[] Knock() { _asking = true; var head = new byte[9 + Run]; head[0] = (byte)Sealed.Knock; BinaryPrimitives.WriteUInt64LittleEndian(head.AsSpan(1), entry.Id); _run.CopyTo(head, 9); return OneWay.Sign(OneWay.KeyFor("knock", entry.Key, _run, []), head); }
 
     /// <summary>A message for the region, sealed. A knock while it isn't open.</summary>
     public byte[] Seal(ReadOnlySpan<byte> message)
@@ -86,14 +89,16 @@ public sealed class GameSeal(Entry entry) : IDisposable
         lock (_one)
         {
             if (packet.Length < 5 || !packet.Slice(1, 4).SequenceEqual(_run.AsSpan(0, 4))) return null;
-            if (packet[0] == (byte)Sealed.Down) return _down?.Open(packet, 5);
-            if (packet[0] != (byte)Sealed.Open || packet.Length != 5 + Run + OneWay.Mark) return null;
-            var region = packet.Slice(5, Run).ToArray(); if (region.AsSpan().SequenceEqual(_regionRun) || !OneWay.Signed(OneWay.KeyFor("open", entry.Key, _run, region), packet)) return null;
-            _up?.Dispose(); _down?.Dispose(); _regionRun = region; _up = new(OneWay.KeyFor("up", entry.Key, _run, region)); _down = new(OneWay.KeyFor("down", entry.Key, _run, region)); return null;
+            if (packet[0] == (byte)Sealed.Down) { var message = _down?.Open(packet, 5); if (message is not null) _asking = false; return message; }
+            // While the region is heard, nobody can turn the game to another one with an answer they recorded.
+            if (!_asking || packet[0] != (byte)Sealed.Open || packet.Length != 5 + Run + OneWay.Mark) return null;
+            var region = packet.Slice(5, Run).ToArray(); if (!OneWay.Signed(OneWay.KeyFor("open", entry.Key, _run, region), packet)) return null;
+            var name = Convert.ToHexString(region); if (!_ways.TryGetValue(name, out var way)) { if (_ways.Count >= MostWays) return null; _ways[name] = way = (new(OneWay.KeyFor("up", entry.Key, _run, region)), new(OneWay.KeyFor("down", entry.Key, _run, region))); }
+            (_up, _down) = way; return null;
         }
     }
 
-    public void Dispose() { _up?.Dispose(); _down?.Dispose(); }
+    public void Dispose() { foreach (var (up, down) in _ways.Values) { up.Dispose(); down.Dispose(); } }
 }
 
 /// <summary>Who an entry belongs to, as the servers know it.</summary>
@@ -111,10 +116,12 @@ public sealed class Doors<TAddress>(Func<ulong, Task<Entered?>> look, TimeSpan? 
     /// <summary>How often each entry is looked up again, so that somebody whose account is gone or whose soul was taken over doesn't stay.</summary>
     private readonly TimeSpan _again = again ?? TimeSpan.FromSeconds(10);
 
-    private sealed class Way(byte[] run, byte[] regionRun, byte[] key) : IDisposable
+    /// <summary>The keys for one run of a game. The region draws its own run for each of these, so the same keys can't be made twice, whatever is forgotten in between.</summary>
+    private sealed class Way : IDisposable
     {
-        public readonly byte[] Run = run;
-        public readonly OneWay Up = new(OneWay.KeyFor("up", key, run, regionRun)), Down = new(OneWay.KeyFor("down", key, run, regionRun));
+        public readonly byte[] Run, Mine = RandomNumberGenerator.GetBytes(Doors<TAddress>.Run);
+        public readonly OneWay Up, Down;
+        public Way(byte[] run, byte[] key) { Run = run; Up = new(OneWay.KeyFor("up", key, run, Mine)); Down = new(OneWay.KeyFor("down", key, run, Mine)); }
         public void Dispose() { Up.Dispose(); Down.Dispose(); }
     }
 
@@ -130,7 +137,6 @@ public sealed class Doors<TAddress>(Func<ulong, Task<Entered?>> look, TimeSpan? 
         public readonly List<byte[]> Over = [];
     }
 
-    private readonly byte[] _run = RandomNumberGenerator.GetBytes(Run);
     private readonly Dictionary<ulong, Guest> _guests = [];
     private readonly Dictionary<Guid, Guest> _newest = [];
     private readonly Dictionary<TAddress, Guest> _byAddress = [];
@@ -155,8 +161,9 @@ public sealed class Doors<TAddress>(Func<ulong, Task<Entered?>> look, TimeSpan? 
         }
         if (packet.Length != 9 + Run + OneWay.Mark) { Refused++; return null; }
         var run = packet.Slice(9, Run).ToArray(); if (!OneWay.Signed(OneWay.KeyFor("knock", g.Who.Key, run, []), packet) || g.Over.Exists(o => o.AsSpan().SequenceEqual(run)) || g.Over.Count >= MostRuns) { Refused++; return null; }
-        if (g.Now?.Run.AsSpan().SequenceEqual(run) != true && !g.Waiting.Exists(w => w.Run.AsSpan().SequenceEqual(run))) { g.Waiting.Add(new Way(run, _run, g.Who.Key)); if (g.Waiting.Count > 4) { g.Waiting[0].Dispose(); g.Waiting.RemoveAt(0); } }
-        byte[] open = [(byte)Sealed.Open, .. run.AsSpan(0, 4), .. _run]; answer(OneWay.Sign(OneWay.KeyFor("open", g.Who.Key, run, _run), open)); return null;
+        var way = g.Now is { } now && now.Run.AsSpan().SequenceEqual(run) ? now : g.Waiting.Find(w => w.Run.AsSpan().SequenceEqual(run));
+        if (way is null) { g.Waiting.Add(way = new Way(run, g.Who.Key)); if (g.Waiting.Count > 4) { g.Waiting[0].Dispose(); g.Waiting.RemoveAt(0); } }
+        byte[] open = [(byte)Sealed.Open, .. run.AsSpan(0, 4), .. way.Mine]; answer(OneWay.Sign(OneWay.KeyFor("open", g.Who.Key, run, way.Mine), open)); return null;
     }
 
     /// <summary>Call this now and then, such as after every update. While the database is away, everybody stays.</summary>

@@ -83,6 +83,29 @@ public class SealTests
         for (var i = 0; i < 3; i++) Assert.Null(p.Hear(old)); for (var i = 0; i < 3; i++) p.Doors.Hear("home", game.Knock(), a => game.Read(a)); Assert.Null(p.Hear(old)); Assert.Equal("again", p.Up(game, "again"));
     }
 
+    /// <summary>Found in the review of PR 124: the count began anew with a key that had been used.</summary>
+    [Fact]
+    public void AnOldAnswerPlayedAgainDoesntBringAnOldCountBack()
+    {
+        var p = new Pair(); using var game = new GameSeal(p.Enter()); byte[]? first = null, second = null; void Knock(ref byte[]? answer) { byte[]? got = null; for (var i = 0; i < 3; i++) p.Doors.Hear("home", game.Knock(), a => got = a); answer = got; }
+        Knock(ref first); game.Read(first); var one = game.Seal(Bytes("strike")); p.Doors = p.New(); Knock(ref second); game.Read(second); var two = game.Seal(Bytes("strike")); game.Read(first); var three = game.Seal(Bytes("strike")); game.Read(second); var four = game.Seal(Bytes("strike"));
+        Assert.Equal(4, new[] { one, two, three, four }.Select(m => Convert.ToHexString(m[17..])).Distinct().Count()); Assert.Equal(2u, BitConverter.ToUInt32(three, 13));
+        // It can still speak with the region that is there, and once that has spoken, the old answer changes nothing at all.
+        Assert.Equal("strike", p.Hear(two)); Assert.Equal("strike", p.Hear(four)); Assert.Equal("blow", Text(game.Read(p.Doors.Seal("home", Bytes("blow"))!))); game.Read(first); Assert.Equal("on", p.Up(game, "on"));
+    }
+
+    [Fact]
+    public void TheRegionNeverMakesTheSameKeysTwice()
+    {
+        // The same game with the same entry and the same first knock, before and after the region forgot it.
+        var p = new Pair(); var entry = p.Enter(); using var game = new GameSeal(entry); p.Meet(game); Assert.Equal("1", p.Up(game, "1")); var knock = game.Knock(); var before = p.Doors.Seal("home", Bytes("blow"))!; byte[]? was = null, now = null; p.Doors.Hear("home", knock, a => was = a);
+        var kept = p.Database[entry.Id]; p.Database.Remove(entry.Id); for (var i = 0; i < 4; i++) p.Doors.Tend(); Assert.Null(p.Doors.Seal("home", [1])); p.Database[entry.Id] = kept;
+        var end = Environment.TickCount64 + 8000; while (now is null && Environment.TickCount64 < end) { p.Doors.Hear("home", knock, a => now = a); Thread.Sleep(50); } Assert.NotNull(now); Assert.NotEqual(Convert.ToHexString(was!), Convert.ToHexString(now)); Assert.Null(p.Hear(game.Seal(Bytes("old keys"))));
+        game.Read(now); Assert.Equal("2", p.Up(game, "2")); var after = p.Doors.Seal("home", Bytes("blow"))!; Assert.Equal(before[5..9], after[5..9]); Assert.NotEqual(Convert.ToHexString(before[9..]), Convert.ToHexString(after[9..]));
+        // Nor when a knock was pushed out by others before anybody spoke.
+        using var first = new GameSeal(entry); byte[]? a1 = null, a2 = null; p.Doors.Hear("x", first.Knock(), a => a1 = a); for (var i = 0; i < 5; i++) { using var other = new GameSeal(entry); p.Doors.Hear("x", other.Knock(), _ => { }); } p.Doors.Hear("x", first.Knock(), a => a2 = a); Assert.NotEqual(Convert.ToHexString(a1!), Convert.ToHexString(a2!));
+    }
+
     [Fact]
     public void AnOldKnockPlayedAgainDoesNoHarm()
     {

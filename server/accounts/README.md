@@ -61,11 +61,13 @@ Git ignores them, and a test checks that. Without the two lists the gate works w
 
 AES-GCM with 256-bit keys, from .NET itself. `Seals.cs` begins with the layout of every packet.
 
-- Game and region each draw a random number when they start. The keys follow from both numbers and the entry's key (HKDF), so every session and each direction has its own.
-- Each message has a count that only goes up, and the count is the nonce. So none is ever used twice with the same key.
+- A game draws a random number when it starts, and the region draws one for every game that knocks. The keys follow from both numbers and the entry's key (HKDF), so every session and each direction has its own.
+- Each message has a count that only goes up, and the count is the nonce. So none is ever used twice with the same key. The game keeps the count for every region run that ever answered, so an old answer played again can't start it anew.
 - The region and the game refuse whatever was changed, came before, or is more than 64 messages old. What was recorded before a region started again is worth nothing to it.
 - An entry is good for 24 hours at most. The region looks it up again every 10 seconds. While the database is away, everybody stays.
 - It adds 33 bytes to a message.
+
+**The review found a real fault in the first version:** an old answer from the region, played again, made the game use the same key and count twice. It is fixed and has a test. But a fault like that is a good reason to take a well-known library before anything goes public.
 
 What it doesn't do: **an entry's key lies in the database while the entry is good.** Whoever can read the database and has recorded the traffic could read it afterwards.
 
