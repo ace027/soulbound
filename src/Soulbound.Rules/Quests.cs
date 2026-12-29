@@ -126,6 +126,8 @@ public sealed class HeldQuest
 {
     public required string Id { get; init; }
     public bool Promised { get; init; }
+    /// <summary>The person it makes something up to. Such work pays nothing else.</summary>
+    public string? For { get; init; }
     /// <summary>The step it is at. Past the last one, only the choice is left.</summary>
     public int Step { get; internal set; }
     /// <summary>When that step began, in minutes of play.</summary>
@@ -159,12 +161,16 @@ public sealed class QuestBook
 }
 
 /// <summary>Why a quest can't be taken or a way can't be gone now, or that it can.</summary>
-public enum QuestUse { Done, Full, Held, NotOffered, Standing, NotNow, OnlyAtNight, NoCoin, NotEnough, TooLate, TriedToday, NotHere }
+public enum QuestUse { Done, Full, Held, NotOffered, Standing, Mourning, NotNow, OnlyAtNight, NoCoin, NotEnough, TooLate, TriedToday, NotHere }
 
 public enum QuestEnding { Finished, Failed, Broken, Impossible }
 
 /// <summary>What finishing or losing a quest came to.</summary>
-public sealed record QuestResult(QuestDef Quest, QuestEnding How, string? Ending = null, int Coin = 0, bool PaidToday = false, EncounterSummary? Earned = null);
+public sealed record QuestResult(QuestDef Quest, QuestEnding How, string? Ending = null, int Coin = 0, bool PaidToday = false, EncounterSummary? Earned = null)
+{
+    /// <summary>The person it was to make something up to.</summary>
+    public string? For { get; init; }
+}
 
 /// <summary>Reading quests. Nothing here changes a life except <see cref="Board"/>, which writes down what was drawn.</summary>
 public static class Quests
@@ -217,7 +223,7 @@ public static class Quests
         var order = set.Quests.Select(q => (q, by: Next())).ToList();
         foreach (var (small, most) in new[] { (false, set.Rules.Quests), (true, set.Rules.Tasks) })
             // A raid on its way is what everybody talks about, so the quest about it comes first.
-            book.Board.AddRange(order.Where(o => o.q.Small == small && (small || !book.Done.ContainsKey(o.q.Id)) && (!o.q.Raid || raid)).OrderBy(o => o.q.Raid ? 0 : 1).ThenBy(o => o.by).Take(most).Select(o => o.q.Id));
+            book.Board.AddRange(order.Where(o => o.q.Small == small && (small || !book.Done.ContainsKey(o.q.Id)) && (!o.q.Raid || raid) && Losses.CanBeDone(l, o.q)).OrderBy(o => o.q.Raid ? 0 : 1).ThenBy(o => o.by).Take(most).Select(o => o.q.Id));
         return book.Board;
     }
 
@@ -226,6 +232,7 @@ public static class Quests
     {
         if (Holds(l, q.Id) is not null) return QuestUse.Held;
         if (!l.Quests.Board.Contains(q.Id)) return QuestUse.NotOffered;
+        if (Losses.Mourns(l, Giver(l.Content, q))) return QuestUse.Mourning;
         var tier = Reputation.TierOf(l, Giver(l.Content, q).Faction);
         if (q.Small ? !Reputation.TownOpen(l) && !Outside(l.Content, q) || tier <= Tier.Hunted : tier < Tier.Trusted) return QuestUse.Standing;
         return l.Quests.Held.Count >= l.Content.Quests.Rules.Held ? QuestUse.Full : QuestUse.Done;
@@ -244,18 +251,18 @@ public static class Quests
     }
 
     /// <summary>What a finished quest comes to: experience, affinity, the deeds it counts as, and standing. The coin is in the result, for whoever keeps the purse.</summary>
-    public static (QuestResult End, List<(string Faction, double By)> Standing) Settle(LifeState l, QuestDef def, IReadOnlyCollection<string> done, EndingDef? ending, bool promised)
+    public static (QuestResult End, List<(string Faction, double By)> Standing) Settle(LifeState l, QuestDef def, IReadOnlyCollection<string> done, EndingDef? ending, bool promised, bool owed = false)
     {
         var c = l.Content; var r = c.Quests.Rules; var giver = Giver(c, def); var ways = def.Steps.SelectMany(s => s.Ways).Where(w => done.Contains(w.Id)).ToList(); var book = l.Quests; var success = c.Config.Spec.Affinity.Outcome.Success;
-        var pays = Pays(l, def); var coin = pays ? CoinFor(l, def) : 0; var worth = StandingFor(l, def, promised, ways.Select(w => w.Style).Append(ending?.Style));
+        var pays = !owed && Pays(l, def); var coin = pays ? CoinFor(l, def) : 0; var worth = owed ? 0 : StandingFor(l, def, promised, ways.Select(w => w.Style).Append(ending?.Style));
         book.Done[def.Id] = book.Done.GetValueOrDefault(def.Id) + 1; book.Board.Remove(def.Id);   // done is done for today. A small job can be drawn again on another day
         if (!def.Small && pays) book.Paid[giver.Faction] = People.DayOf(l);
         var tier = TierOf(l, def); var xp = LifeEngine.AddEvent(l, ways.SelectMany(w => w.Tags).Concat(ending?.Tags ?? []).ToList(), def.Small ? r.TaskWeight : r.Weight, 1, Formulas.Context("quest", def.Id, def.Region), success, tier).Xp;
         if (promised) { xp += LifeEngine.AddEvent(l, ["honesty", "social"], r.PromiseWeight, 1, Formulas.Context("promise", giver.Id, def.Region), success, tier).Xp; l.Bump(Counters.PromisesKept); }
         if (!def.Small) l.Bump(Counters.QuestsDone); if (ways.Exists(w => w.Returns) || ending?.Returns == true) l.Bump(Counters.LostThingsReturned);
         if (def.Kind is "rescue" or "escort") l.Bump(Counters.PeopleGuided); if (def.Kind == "rescue") Karma.Kindness(l);   // a person's life was saved
-        People.Remember(l, giver, def.Small ? "task" : "quest"); var standing = Reputation.Deed(l, giver.Faction, worth);
+        if (!owed) People.Remember(l, giver, def.Small ? "task" : "quest"); var standing = Reputation.Deed(l, giver.Faction, worth);
         var earned = new EncounterSummary { Xp = xp, LevelsGained = LifeEngine.GainXp(l, xp) }; earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(l));
-        return (new QuestResult(def, QuestEnding.Finished, ending?.Id, coin, !pays, earned), standing);
+        return (new QuestResult(def, QuestEnding.Finished, ending?.Id, coin, !pays && !owed, earned), standing);
     }
 }
