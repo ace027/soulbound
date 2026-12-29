@@ -13,8 +13,7 @@ public class AreaTests
     private static AreaDef Area(string land, AreaKind kind) => Areas.Of(Content, land, kind);
     private static IEnumerable<string> Who(string land, AreaKind kind) => Areas.Living(Content, Area(land, kind)).Select(d => d.Creature.Id);
 
-    /// <summary>Add a land here when its data is in. Until all twelve are, the game can't build a whole world.</summary>
-    [Fact] public void TheseLandsAreBuilt() => Assert.Equal(["ashlands", "frostreach", "saltmarch", "spire_peaks", "stormcrown", "underdeep", "verdant_deep"], Content.Areas.Lands.Select(l => l.Id).Order());
+    [Fact] public void EveryLandIsBuilt() { Assert.Equal(Content.Lands.Lands.Select(l => l.Id).Order(), Content.Areas.Lands.Select(l => l.Id).Order()); Assert.Equal(60, Built.Count); }
 
     [Fact]
     public void EveryAreaKnowsItsLandAndSoItsHazards()
@@ -36,6 +35,10 @@ public class AreaTests
     [InlineData("whiteout_expanse", "breaking_ice", "cold")]
     [InlineData("voltaic_steppe", "lightning_strike", "freezing_wind")]
     [InlineData("cinderwaste", "falling_embers", "heat")]
+    [InlineData("the_hundred_barrows", "grave_collapse", "curse")]
+    [InlineData("bogmoor", "bog_gas_burst", "poison_and_fever")]
+    [InlineData("singing_dunes", "shard_storm", "heat")]
+    [InlineData("the_torn_steppe", "rift_tear", "void_sickness")]
     [InlineData("wreckers_shore", "great_wave", "soaked_and_cold")]
     public void OnlyTheHazardsOfTheLandCome(string area, string sudden, string creeping)
     {
@@ -56,9 +59,10 @@ public class AreaTests
         foreach (var a in Built)
             foreach (var d in Areas.Living(Content, a))
             {
-                var band = Content.Areas.Rules.Levels[a.Tier - 1]; Assert.InRange(d.Lowest, band[0], band[1]); Assert.InRange(d.Highest, d.Lowest, band[1]);
+                var band = a.Id == "the_old_ruin" ? [5, 10] : Content.Areas.Rules.Levels[a.Tier - 1]; Assert.InRange(d.Lowest, band[0], band[1]); Assert.InRange(d.Highest, d.Lowest, band[1]);
                 Assert.Equal(d.Lowest, d.LevelAt(0)); Assert.Equal(d.Highest, d.LevelAt(1)); Assert.InRange(d.LevelAt(.5), d.Lowest, d.Highest); if (d.Creature.Tier == "calamity") Assert.Equal(band[1], d.LevelAt(0));
             }
+        Assert.All(Areas.Living(Content, Areas.Of(Content, "the_old_ruin")), d => Assert.Equal((5, 10), (d.Lowest, d.Highest)));   // as it has been played
         // a new form is ready to evolve just as the next tier begins
         Assert.Equal([10, 19, 28, 47], Content.Areas.Rules.Levels.Skip(1).Select(l => l[0]));
     }
@@ -81,6 +85,8 @@ public class AreaTests
         Assert.Contains("iron_golem", Who("underdeep", AreaKind.Dungeon));                   // a Heart core
         foreach (var a in Built) Assert.Equal(a.Kind == AreaKind.Boss ? [a.Land.Boss!] : [], Areas.Living(Content, a).Where(d => d.Creature.IsBoss).Select(d => d.Creature.Id));
         foreach (var a in Built.Where(a => a.Kind == AreaKind.Boss)) Assert.Contains(Areas.Living(Content, a), d => d.Creature.Tier == "elite");
+        Assert.Equal(["battlemage", "warlord_of_ten_banners"], Who("sunfields", AreaKind.Boss).Order());   // the Knights serve the Crown, not him
+        Assert.Equal(["goblin_raider", "mimic", "rune_guardian"], Who("sunfields", AreaKind.Dungeon).Order());
         foreach (var l in Content.Areas.Lands) Assert.Equal(l.Creatures.Order(), Who(l.Id, AreaKind.Wilds).Where(id => id != "old_dragon").Order());
     }
 
@@ -91,19 +97,29 @@ public class AreaTests
         foreach (var a in Built)
         {
             var here = Areas.Growing(Content, a).ToList(); Assert.NotEmpty(here); Assert.Equal(here.Count, here.Select(x => x.What.Id).Distinct().Count());
+            if (a.Land.Id == "shardwastes" && here.RemoveAll(x => x.What.Kind == "crystal") > 0) Assert.True(a.Kind is AreaKind.Works or AreaKind.Dungeon);   // the desert of crystals, where shards and one crystal are mined
             Assert.All(here.Where(x => !x.OneSpot), x => Assert.True(Array.IndexOf(Grades, x.What.Grade) <= Math.Min(a.Tier, 2), $"{x.What.Id} in {a.Id}"));
-            var single = here.Where(x => x.OneSpot).ToList(); Assert.True(single.Count <= 1); Assert.All(single, x => Assert.Equal(a is { Tier: >= 4, Land.Id: "ashlands" or "riftlands" } ? "epic" : "rare", x.What.Grade)); if (single.Count > 0 && a.Tier < 3) Assert.True(a is { Kind: AreaKind.Works, Land.Id: "spire_peaks" or "underdeep" });
+            var single = here.Where(x => x.OneSpot).ToList(); Assert.True(single.Count <= 1); Assert.All(single, x => Assert.Equal(a is { Tier: >= 4, Land.Id: "ashlands" } or { Land.Id: "riftlands" } ? "epic" : "rare", x.What.Grade)); if (single.Count > 0 && a.Tier < 3) Assert.True(a is { Kind: AreaKind.Works, Land.Id: "spire_peaks" or "underdeep" });
         }
     }
 
     [Fact]
     public void ALandAboveTheGroundGrowsWhatItsOwnHazardAsksFor()
     {
-        var herb = new Dictionary<string, string> { ["antidote"] = "bitterroot", ["warming_draught"] = "emberleaf", ["cooling_draught"] = "frostmint" };
+        var herb = new Dictionary<string, string> { ["antidote"] = "bitterroot", ["warming_draught"] = "emberleaf", ["cooling_draught"] = "frostmint", ["light"] = "bluecap" };   // against the dark it takes a light, not a herb
         foreach (var l in Content.Areas.Lands.Where(l => !Content.Lands[l.Id].Below))
         {
             var early = new[] { AreaKind.Haven, AreaKind.Works }.SelectMany(k => Areas.Growing(Content, Area(l.Id, k))).Select(x => x.What.Id).ToHashSet(); Assert.Superset(new HashSet<string> { "sunwort", "bluecap", herb[Content.Config.Spec.Hazards.Regions[l.Id].PreparedBy] }, early);
         }
+    }
+
+    /// <summary>A material nobody can find would be a recipe nobody can make.</summary>
+    [Fact]
+    public void EveryMaterialComesFromSomewhereInTheLands()
+    {
+        var found = Built.SelectMany(a => Areas.Growing(Content, a)).Select(x => x.What.Id).ToHashSet();
+        foreach (var x in Built.SelectMany(a => Areas.Living(Content, a)).Select(d => d.Creature).Append(Content.Creatures["young_dragon"])) { if (x.Drops is not null) found.Add(x.Drops); if ((x.Meat ?? x.PlayedMeat) is { } meat) found.Add(meat); }
+        Assert.All(Content.Materials.Values.Where(m => m.Kind is "metal" or "leather" or "wood" or "cloth" or "stone" or "dust" or "herb" or "meat" or "fish" or "plant" && !m.Id.Contains('~')), m => Assert.Contains(m.Id, found));
     }
 
     [Fact]
@@ -137,7 +153,22 @@ public class AreaTests
         Assert.Equal(Content.Creatures["young_dragon"].Regions.Order(), homes.Order());
     }
 
-    /// <summary>Beast Tongue asks for 6 befriended kinds. The lands that aren't built yet can only add to these.</summary>
+    /// <summary>Whatever lands a seed draws, no area of the world is empty.</summary>
+    [Fact]
+    public void EverySetOfLandsHasDataForEachOfItsAreas()
+    {
+        var sets = Content.Lands.AllSets().ToList(); Assert.Equal(630, sets.Count);
+        var empty = All.Where(a => Areas.Living(Content, a).Count == 0 || !Areas.Growing(Content, a).Any()
+            || a.Kind == AreaKind.Boss && !Areas.Living(Content, a).Any(d => d.Creature.IsBoss)
+            || a.Kind == AreaKind.Dungeon && !Content.Areas.Rules.Inside.ContainsKey(Areas.CoreOf(Content, a.Land))).Select(a => a.Id).ToHashSet();
+        foreach (var set in sets)
+        {
+            var here = All.Where(a => set.Contains(a.Land.Id)).ToList(); Assert.Equal(set.Count * 5, here.Count); Assert.DoesNotContain(here, a => empty.Contains(a.Id));
+            Assert.All(Content.Lands.OutpostsOf(set), o => Assert.NotEmpty(Areas.Living(Content, o)));
+        }
+    }
+
+    /// <summary>Beast Tongue asks for 6 befriended kinds.</summary>
     [Fact]
     public void EverySetOfLandsHasSixKindsOfBeastToBefriend()
     {

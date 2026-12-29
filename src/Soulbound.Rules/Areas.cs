@@ -23,6 +23,8 @@ public sealed class AreaRules
     public int[] LonelyLevels { get; set; } = [];
     public WandererRule Wanderer { get; set; } = new();
     public SleeperRule Sleeper { get; set; } = new();
+    /// <summary>Creatures that belong to no land's own list although the game has them, such as the Slayers, who go everywhere.</summary>
+    public string[] Elsewhere { get; set; } = [];
 }
 
 /// <summary>The Young Dragon: one in each world, in the wilds of a dangerous land that the seed picks.</summary>
@@ -46,6 +48,10 @@ public sealed class LandLife
     public string[] Creatures { get; set; } = [];
     /// <summary>The Common kind that a new life can find around the haven, or it would have too little to grow on.</summary>
     public string Lonely { get; set; } = "";
+    /// <summary>Who lives in one kind of area where the rule by tiers doesn't fit, such as the Old Ruin.</summary>
+    public Dictionary<string, string[]> Own { get; set; } = new();
+    /// <summary>The levels there, if they aren't those of the danger tier.</summary>
+    public Dictionary<string, int[]> Levels { get; set; } = new();
     /// <summary>What can be gathered in each kind of area, in as many spots as the land has room for.</summary>
     public Dictionary<string, string[]> Grows { get; set; } = new();
     /// <summary>What has exactly one spot there.</summary>
@@ -81,12 +87,14 @@ public static class Areas
     /// <summary>The core of the land's fixed dungeon.</summary>
     public static string CoreOf(ContentSet c, LandDef land) => c.Areas.Rules.Cores[land.Tiers[(int)AreaKind.Dungeon]];
 
-    /// <summary>Everyone who lives here, weakest kinds first, and the old dragon where its nest is. Nobody for lands that aren't built yet. The Young Dragon depends on the world, see <see cref="WandererLand"/>.</summary>
+    private static readonly string[] AllTiers = ["lesser", "common", "elite", "champion", "calamity"];
+
+    /// <summary>Everyone who lives here, weakest kinds first, and the old dragon where its nest is. The Young Dragon depends on the world, see <see cref="WandererLand"/>.</summary>
     public static IReadOnlyList<Dweller> Living(ContentSet c, AreaDef area)
     {
-        if (c.Areas[area.Land.Id] is not { } life) return []; var r = c.Areas.Rules; var levels = r.Levels[area.Tier - 1];
-        var tiers = area.Kind == AreaKind.Dungeon ? r.Inside[CoreOf(c, area.Land)] : r.Living[area.Kind.ToString().ToLowerInvariant()];
-        var found = life.Creatures.Select(id => c.Creatures[id]).Where(x => tiers.Contains(x.Tier)).OrderBy(x => Array.IndexOf(tiers, x.Tier)).Select(x => new Dweller(x, levels[0], levels[1])).ToList();
+        if (c.Areas[area.Land.Id] is not { } life) return []; var r = c.Areas.Rules; var kind = area.Kind.ToString().ToLowerInvariant(); var levels = life.Levels.GetValueOrDefault(kind) ?? r.Levels[area.Tier - 1];
+        var own = life.Own.GetValueOrDefault(kind); var tiers = own is not null ? AllTiers : area.Kind == AreaKind.Dungeon ? r.Inside[CoreOf(c, area.Land)] : r.Living[kind];
+        var found = (own ?? life.Creatures).Select(id => c.Creatures[id]).Where(x => tiers.Contains(x.Tier)).OrderBy(x => Array.IndexOf(AllTiers, x.Tier)).Select(x => new Dweller(x, levels[0], levels[1])).ToList();
         if (area.Kind == AreaKind.Haven) found.Add(new(c.Creatures[life.Lonely], r.LonelyLevels[0], r.LonelyLevels[1]));
         if (area.Kind == AreaKind.Boss) found.Add(new(c.Creatures[area.Land.Boss!], levels[1], levels[1]));
         if (area.Kind == AreaKind.Wilds && area.Land.Id == r.Sleeper.Land) found.Add(new(c.Creatures[r.Sleeper.Creature], levels[1], levels[1]));
