@@ -1,0 +1,488 @@
+{
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "rules",
+    "lands",
+    "factions",
+    "outposts",
+    "titan",
+    "barren",
+    "anomalies"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "_comment": {
+      "type": "string"
+    },
+    "rules": {
+      "type": "object",
+      "required": [
+        "fewest",
+        "most",
+        "always",
+        "oneOf",
+        "factions",
+        "apart",
+        "minutesAcross",
+        "largestToSmallest",
+        "bridgeCells",
+        "wellspringTier",
+        "caveMouths",
+        "caveSystems",
+        "cavesInSystem",
+        "dungeonsAtStart",
+        "dungeonsAtMost",
+        "rich",
+        "poor",
+        "aetherVariance",
+        "generalSkills",
+        "awakeShare",
+        "bossReturnsAfterDays"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "fewest": {
+          "type": "integer",
+          "minimum": 5
+        },
+        "most": {
+          "type": "integer",
+          "maximum": 12
+        },
+        "always": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "uniqueItems": true
+        },
+        "oneOf": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "uniqueItems": true
+        },
+        "factions": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "apart": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "uniqueItems": true,
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "minutesAcross": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "largestToSmallest": {
+          "type": "number",
+          "minimum": 1
+        },
+        "bridgeCells": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wellspringTier": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "caveMouths": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "caveSystems": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cavesInSystem": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "dungeonsAtStart": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "dungeonsAtMost": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rich": {
+          "type": "number",
+          "minimum": 1
+        },
+        "poor": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "aetherVariance": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "generalSkills": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "awakeShare": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "bossReturnsAfterDays": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "lands": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "size",
+          "cold",
+          "rich",
+          "poor",
+          "tiers",
+          "areas"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "size": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "cold": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "rich": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "fire",
+                "water",
+                "earth",
+                "wind",
+                "light",
+                "dark",
+                "life",
+                "null"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "poor": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "fire",
+                "water",
+                "earth",
+                "wind",
+                "light",
+                "dark",
+                "life",
+                "null"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "below": {
+            "type": "boolean"
+          },
+          "terrain": {
+            "type": "object",
+            "required": [],
+            "additionalProperties": false,
+            "properties": {
+              "range": {
+                "type": "number"
+              },
+              "water": {
+                "type": "number"
+              },
+              "far": {
+                "type": "number"
+              },
+              "hills": {
+                "type": "number"
+              },
+              "peaks": {
+                "type": "number"
+              },
+              "plateau": {
+                "type": "number"
+              },
+              "flat": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "dry": {
+                "type": "boolean"
+              },
+              "lair": {
+                "enum": [
+                  "high",
+                  "volcano",
+                  "sea"
+                ]
+              }
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "minItems": 5,
+            "maxItems": 5
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "uniqueItems": true,
+            "minItems": 5,
+            "maxItems": 5
+          },
+          "boss": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        }
+      }
+    },
+    "factions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "homes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "homes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "uniqueItems": true
+          },
+          "wanders": {
+            "type": "boolean"
+          },
+          "outpost": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        }
+      }
+    },
+    "outposts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "copies",
+          "unless",
+          "where",
+          "offers",
+          "forms"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "copies": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "unless": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "where": {
+            "enum": [
+              "peak",
+              "root",
+              "range",
+              "cave",
+              "cliff"
+            ]
+          },
+          "offers": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "forms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "returnsAfterDays": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    },
+    "titan": {
+      "type": "object",
+      "required": [
+        "boss",
+        "replacedBy",
+        "forms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "boss": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "replacedBy": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "forms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      }
+    },
+    "anomalies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "weight"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "needs": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        }
+      }
+    },
+    "barren": {
+      "type": "object",
+      "required": [
+        "poorIn",
+        "outposts",
+        "forms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "poorIn": {
+          "enum": [
+            "fire",
+            "water",
+            "earth",
+            "wind",
+            "light",
+            "dark",
+            "life",
+            "null"
+          ]
+        },
+        "outposts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "forms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:soulbound:schema:land.schema.json"
+}
