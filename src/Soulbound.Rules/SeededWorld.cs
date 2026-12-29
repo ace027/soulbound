@@ -44,7 +44,7 @@ public sealed record MapOutpost(string Id, string Copies, string Land, MapSpot A
 public sealed record MapFaction(string Id, IReadOnlyList<string> Lands, bool OnlyOutpost, int Leader);
 
 /// <summary>A whole world as its seed built it. Nothing in it changes while people play.</summary>
-public sealed class WorldMap
+public sealed class SeededWorld
 {
     public const int NoLand = 255;
     public required WorldFacts Facts { get; init; }

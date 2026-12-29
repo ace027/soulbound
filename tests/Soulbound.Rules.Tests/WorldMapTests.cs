@@ -132,7 +132,7 @@ public abstract class WorldMapTests(int part)
     }
 
     /// <summary>Checks a finished map from the outside, without anything the generator worked out on the way.</summary>
-    private static IEnumerable<string> Problems(WorldMap map)
+    private static IEnumerable<string> Problems(SeededWorld map)
     {
         int w = map.Width, h = map.Height; var r = Set.Rules; var surface = map.Lands.Where(l => !l.Below).ToList(); MapSpot At(int i) => new(i % w, i / w); int Cell(MapSpot s) => s.Y * w + s.X;
         if (!map.Lands.Select(l => l.Id).Order().SequenceEqual(map.Facts.Lands.Order())) yield return "other lands than its facts say";
@@ -192,7 +192,7 @@ public class WorldMapPart4 : WorldMapTests { public WorldMapPart4() : base(3) { 
 public class WorldMapSeedTests
 {
     /// <summary>Everything that a seed decided, as one number. If this changes, every world that players know changes with it.</summary>
-    private static string Print(WorldMap map)
+    private static string Print(SeededWorld map)
     {
         var text = new StringBuilder().Append(map.Facts.Seed).Append(string.Join(' ', map.Facts.Lands)).Append(map.Facts.Anomaly).Append(map.MinutesPerCell.ToString("R", System.Globalization.CultureInfo.InvariantCulture)); string S(MapSpot s) => $"{s.X},{s.Y};";
         foreach (var l in map.Lands) { text.Append(l.Id); foreach (var a in l.Areas) text.Append(S(a.At)); foreach (var d in l.Dungeons) text.Append(S(d.At)).Append(d.Aspect); }

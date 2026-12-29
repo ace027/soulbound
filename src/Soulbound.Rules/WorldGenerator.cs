@@ -16,11 +16,11 @@ public static class WorldGenerator
     internal const double AwayFromTown = 9;
     internal static double Far(MapSpot a, MapSpot b) { double x = a.X - b.X, y = a.Y - b.Y; return Math.Sqrt(x * x + y * y); }
 
-    public static WorldMap Build(LandSet set, ulong seed) => Build(set, set.Facts(seed));
+    public static SeededWorld Build(LandSet set, ulong seed) => Build(set, set.Facts(seed));
 
-    public static WorldMap Build(LandSet set, WorldFacts facts) => Build(set, facts, out _);
+    public static SeededWorld Build(LandSet set, WorldFacts facts) => Build(set, facts, out _);
 
-    internal static WorldMap Build(LandSet set, WorldFacts facts, out int tries)
+    internal static SeededWorld Build(LandSet set, WorldFacts facts, out int tries)
     {
         if (!set.Allows(facts.Lands)) throw new ArgumentException($"no world has the lands {string.Join(", ", facts.Lands)}");
         for (tries = 1; tries <= MostTries; tries++) if (new Draft(set, facts, SeedDraw.Bits(facts.Seed, "map", tries)).Draw() is { } map) return map;
@@ -49,7 +49,7 @@ public static class WorldGenerator
         private Dice Draws(string stream) => new(seed, stream);
         private static MapSpot Spot(int i) => new(i % W, i / W);
 
-        public WorldMap? Draw()
+        public SeededWorld? Draw()
         {
             if (!Coast()) return null;
             var laid = 0; while (!Spread(laid) || !Borders()) if (++laid == Layouts) return null;   // a coast is dearer to draw than the lands on it
@@ -363,7 +363,7 @@ public static class WorldGenerator
             return nodes;
         }
 
-        private WorldMap Finish(List<CaveSystem> caves, List<CaveSystem> mouths, List<MapOutpost> outposts)
+        private SeededWorld Finish(List<CaveSystem> caves, List<CaveSystem> mouths, List<MapOutpost> outposts)
         {
             var lands = new List<MapLand>(); var lines = new List<Leyline>(); var mean = _area.Average(); var all = _surface.Concat(_below is null ? [] : [_below]).ToArray(); var nodesOf = new List<List<int>>(); var density = new List<double>();
             for (var n = 0; n < all.Length; n++)
@@ -391,7 +391,7 @@ public static class WorldGenerator
             {
                 Facts = facts, Width = W, Height = H, MinutesPerCell = _minutes, Lands = lands, Wellspring = Spot(_well), Roads = _roads, Passes = [.. _passes.Select(Spot)], Rivers = [.. _rivers.Select(r => (IReadOnlyList<MapSpot>)[.. r.Select(Spot)])], Leylines = lines,
                 Caves = caves, Mouths = mouths, Outposts = outposts, Factions = [.. set.FactionsOf(facts)], Titan = set.TitanOf(facts.Lands),
-                LandOf = [.. _of.Select(o => o < 0 ? (byte)WorldMap.NoLand : (byte)o)], Under = _under.Length > 0 ? _under : new bool[_grid.Cells], Ground = [.. _ground.Select(g => (float)g)], Range = [.. _range.Select((r, i) => _land[i] ? (float)r : 0)],
+                LandOf = [.. _of.Select(o => o < 0 ? (byte)SeededWorld.NoLand : (byte)o)], Under = _under.Length > 0 ? _under : new bool[_grid.Cells], Ground = [.. _ground.Select(g => (float)g)], Range = [.. _range.Select((r, i) => _land[i] ? (float)r : 0)],
             };
         }
 
