@@ -1,0 +1,406 @@
+namespace Soulbound.Rules;
+
+// Races tab and Skill Catalog, "Race evolution skills". Every number is in race-skills.json. Nothing in the played game or the simulator uses this yet.
+
+public sealed class RaceSkillSet
+{
+    public int SchemaVersion { get; set; }
+    /// <summary>The tier whose budget a race skill has, by the stage that gives it.</summary>
+    public Dictionary<int, string> TierOfStage { get; set; } = [];
+    /// <summary>What each foe takes of a skill that hits everyone in reach.</summary>
+    public double AreaShare { get; set; } = 1;
+    /// <summary>A foe that can't reach whoever hurts it for so long gives up, goes home and heals, and nothing is earned. Not a boss in its arena: it needs an answer of its own.</summary>
+    public double FoeWaitsSeconds { get; set; }
+    /// <summary>What every race of a category has or lacks, and what a race adds to it.</summary>
+    public Dictionary<string, RaceBodyDef> Categories { get; set; } = [];
+    public Dictionary<string, RaceBodyDef> Races { get; set; } = [];
+    public List<RaceSkillDef> Skills { get; set; } = [];
+
+    private Dictionary<string, RaceSkillDef>? _byId, _byForm;
+    public IReadOnlyDictionary<string, RaceSkillDef> ById => _byId ??= Skills.ToDictionary(s => s.Id);
+    /// <summary>The skill that a form gives, or that a race is born with, by the form's or the race's id.</summary>
+    public IReadOnlyDictionary<string, RaceSkillDef> ByForm => _byForm ??= Skills.ToDictionary(s => s.Form ?? s.Race);
+}
+
+/// <summary>What a body can and can't do. Everything left out changes nothing, so a later form names only what it changes.</summary>
+public sealed class RaceBodyDef
+{
+    /// <summary>How much harder a tag hits. The newest number for a tag counts.</summary>
+    public Dictionary<string, double> DamageTaken { get; set; } = [];
+    /// <summary>A spell with this tag heals instead: this share of what it would have dealt. A weapon that carries the tag still hurts.</summary>
+    public Dictionary<string, double> HealedBy { get; set; } = [];
+    /// <summary>Status effects that do nothing to it.</summary>
+    public string[] Immune { get; set; } = [];
+    public double? PhysicalTaken { get; set; }
+    public double? PhysicalDealt { get; set; }
+    /// <summary>The share of its health that consecrated ground, and the open sun, take each second. The sun stops at <see cref="SunLeaves"/>.</summary>
+    public double? ConsecratedPerSecond { get; set; }
+    public double? SunPerSecond { get; set; }
+    public double? SunLeaves { get; set; }
+    /// <summary>What a form makes of the sun's harm: 0 ends it.</summary>
+    public double? Sun { get; set; }
+    /// <summary>It can carry nothing but what <see cref="Carries"/> names.</summary>
+    public bool? NoItems { get; set; }
+    public string[] Carries { get; set; } = [];
+    /// <summary>Kinds of people who trade with it as long as it hides its face, although nobody else does.</summary>
+    public string[] TradesWith { get; set; } = [];
+    /// <summary>The town lets it in at night: "hooded", or "open" with its face shown.</summary>
+    public string? TownAtNight { get; set; }
+    /// <summary>Towns let it in whatever its race: "open". Its own standing and any bounty on it still count.</summary>
+    public string? Towns { get; set; }
+    /// <summary>It doesn't fit into tight places.</summary>
+    public bool? Big { get; set; }
+    /// <summary>What a suit of armor is worth on it, against a body that a suit covers whole.</summary>
+    public double? SuitShare { get; set; }
+    /// <summary>How fast it walks, against any other body.</summary>
+    public double? Speed { get; set; }
+    /// <summary>Without speech nobody can talk, promise or take lessons, but anyone can listen, give and be thanked, and trade by pointing. A person who speaks to such a life has held a conversation with it.</summary>
+    public bool? Speaks { get; set; }
+    /// <summary>What potions and bandages do for it, against 1 for others: a form's number wins over <see cref="HealingSpec.WorksOn"/>. A Healing Draught may heal it fully.</summary>
+    public double? HealingItems { get; set; }
+    public bool? PotionsHealFully { get; set; }
+    /// <summary>Its own body can be inscribed with runes: as many as gear of the quality its hide has at this stage.</summary>
+    public bool? BodyRunes { get; set; }
+    /// <summary>It holds this many at any stage, or more if its hide is better.</summary>
+    public int? BodyRunesAtLeast { get; set; }
+    /// <summary>Gear that it can wear although its race can't.</summary>
+    public string[] Wears { get; set; } = [];
+    /// <summary>In-game days of play that one winding lasts, and how fast it still moves and acts when it has run down.</summary>
+    public double? WindingDays { get; set; }
+    public double? Unwound { get; set; }
+    /// <summary>The category it belongs to from now on (the forms marked ⇄).</summary>
+    public string? Category { get; set; }
+    /// <summary>Two kinds of magic that no longer weaken each other.</summary>
+    public string[] NoConflict { get; set; } = [];
+}
+
+/// <summary>One race skill. It has one or more of the blocks below, or says in <see cref="Waits"/> what the game lacks for it.</summary>
+public sealed class RaceSkillDef
+{
+    public string Id { get; set; } = "";
+    public int Number { get; set; }
+    public string Race { get; set; } = "";
+    /// <summary>The form that gives it. Null for the one a race is born with.</summary>
+    public string? Form { get; set; }
+    public string Kind { get; set; } = "";
+    public string? Waits { get; set; }
+    /// <summary>It needs a body of this category. In a life that has another one by now it sleeps: it isn't lost, but does nothing.</summary>
+    public string? Needs { get; set; }
+    /// <summary>For whoever edits the data: where its rule stands, if not here. Nothing reads it.</summary>
+    public string? Note { get; set; }
+
+    // ---- using it --------------------------------------------------------------------------------------------
+    /// <summary>"will" for what a body does, "motes" for a breath or a spell, "resonance" for a spirit. Null for what costs nothing.</summary>
+    public string? Pays { get; set; }
+    /// <summary>All it is worth, effects paid for.</summary>
+    public double Power { get; set; }
+    public string[] Tags { get; set; } = [];
+    public List<HitEffect> Effects { get; set; } = [];
+    public double Meters { get; set; }
+    public double Degrees { get; set; }
+    public bool Everyone { get; set; }
+    /// <summary>What is left of its power pays for the area, so it does no damage.</summary>
+    public bool CoversAll { get; set; }
+    /// <summary>Only from the saddle.</summary>
+    public bool Mounted { get; set; }
+    /// <summary>It deals double damage to a foe with less health than this.</summary>
+    public double DoubleBelow { get; set; }
+    /// <summary>What it drains goes to an ally.</summary>
+    public bool GivesAway { get; set; }
+    /// <summary>All its power is a shield.</summary>
+    public bool Shield { get; set; }
+    public RaceWard? Ward { get; set; }
+    public RaceCalm? Calms { get; set; }
+    public RaceRaises? Raises { get; set; }
+    public RaceHaunt? Haunts { get; set; }
+    public RaceDoom? Dooms { get; set; }
+    public RaceDirge? Dirge { get; set; }
+    public RaceBurrow? Burrows { get; set; }
+    public RaceRepairs? Repairs { get; set; }
+    /// <summary>All its power heals: an ally it touches.</summary>
+    public bool Heals { get; set; }
+    public bool Staggers { get; set; }
+    public bool BreaksGuard { get; set; }
+    /// <summary>It runs its bearer into the foe, so everything about charges counts for it.</summary>
+    public bool Charge { get; set; }
+    public RaceStance? Stance { get; set; }
+    /// <summary>Its bearer moves and acts so many times as fast, for a while.</summary>
+    public RaceBoost? Boost { get; set; }
+    /// <summary>Back to where it stood this long ago. Its health stays as it is.</summary>
+    public RaceSeconds? StepsBack { get; set; }
+    /// <summary>A block holds against blows from every side.</summary>
+    public RaceSeconds? BlocksAll { get; set; }
+    public RaceTaunt? Taunts { get; set; }
+    /// <summary>It is sung: it reaches whoever hears it.</summary>
+    public bool Song { get; set; }
+    public RaceTaunt? Lures { get; set; }
+    public RaceGround? Ground { get; set; }
+    public RaceEnthralls? Enthralls { get; set; }
+    public RaceRallies? Rallies { get; set; }
+    /// <summary>It releases the runes of its body: they sleep until it has rested.</summary>
+    public bool ReleasesRunes { get; set; }
+    /// <summary>Only while it stands locked in <see cref="Siege"/>.</summary>
+    public bool InSiege { get; set; }
+
+    // ---- changing another one ------------------------------------------------------------------------------
+    /// <summary>The form, or the race, whose skill this one makes better.</summary>
+    public string? Changes { get; set; }
+    public List<HitEffect> Adds { get; set; } = [];
+    public string[] AddsTags { get; set; } = [];
+    public bool Twice { get; set; }
+    public double AddsMeters { get; set; }
+
+    // ---- always there ----------------------------------------------------------------------------------------
+    public RaceBodyDef? Body { get; set; }
+    public RaceRise? Rise { get; set; }
+    public RaceFeeds? Feeds { get; set; }
+    /// <summary>What a meal in a fight gives, and any meal, against before.</summary>
+    public double FeedsInFight { get; set; } = 1;
+    public double FeedsMore { get; set; } = 1;
+    public RaceDrinks? Drinks { get; set; }
+    public RaceDeals? Deals { get; set; }
+    public RaceReflects? Reflects { get; set; }
+    public RaceGrows? Grows { get; set; }
+    public double HealthMore { get; set; }
+    public RaceMends? Mends { get; set; }
+    public RaceEveryBlow? EveryBlow { get; set; }
+    public RaceAura? Aura { get; set; }
+    public RacePost? Post { get; set; }
+    public RaceSees? Sees { get; set; }
+    public RaceMarks? Marks { get; set; }
+    public RaceTrails? Trails { get; set; }
+    public RaceStores? Stores { get; set; }
+    public double ResolveMore { get; set; }
+    /// <summary>It works only while a promise is open that hasn't been broken.</summary>
+    public bool WhilePromised { get; set; }
+    public double HealingTaken { get; set; } = 1;
+    public bool DriveStays { get; set; }
+    public bool HidesAfterAmbushKill { get; set; }
+    public bool Mount { get; set; }
+    /// <summary>Hazards that do nothing to it.</summary>
+    public string[] FreeOf { get; set; } = [];
+    public double SoulEssence { get; set; }
+    public double ArmorMore { get; set; }
+    /// <summary>What its own frame or floating weapons add to each of its blows.</summary>
+    public double BlowsMore { get; set; }
+    /// <summary>Tiers that a heavy blow staggers.</summary>
+    public string[] HeavyStaggers { get; set; } = [];
+    public bool NoCrits { get; set; }
+    public bool SongsThroughWalls { get; set; }
+    /// <summary>Where nobody sees it while it stands still.</summary>
+    public string[] HiddenIn { get; set; } = [];
+    /// <summary>It takes this much less while a foe it turned to stone stands this near.</summary>
+    public RaceCover? Cover { get; set; }
+    /// <summary>It sees magic this far off: who and what carries it, and hidden weaves.</summary>
+    public double SeesMagic { get; set; }
+    /// <summary>It sees which aspect hurts a foe most.</summary>
+    public bool SeesWeakness { get; set; }
+    /// <summary>Staggers per fight that do nothing to it.</summary>
+    public int Shrugs { get; set; }
+    /// <summary>When its motes run out, it pays for a spell with this share of its health for each one missing.</summary>
+    public double HealthPerMote { get; set; }
+    /// <summary>An ambush gains nothing against it.</summary>
+    public bool Unsurprised { get; set; }
+    public RaceClang? Clang { get; set; }
+    /// <summary>It can lock itself in place: it can't move or dodge, and its blows reach far and hit harder.</summary>
+    public RaceSiege? Siege { get; set; }
+    /// <summary>A charge does more for each meter it ran, what every charge does besides, and that nothing stops one.</summary>
+    public RaceCharges? Charges { get; set; }
+    public List<HitEffect> ChargeAdds { get; set; } = [];
+    public bool Unstoppable { get; set; }
+    /// <summary>Hits per fight that it can undo after they land. One that would have killed counts as the death save of that fight.</summary>
+    public int UndoesHits { get; set; }
+    public double WindingTimes { get; set; } = 1;
+    /// <summary>The share of a winding that one block gives back, and how much of the winding down it makes up by itself: 1 is all of it.</summary>
+    public double WindsPerBlock { get; set; }
+    public double WindsItself { get; set; }
+    /// <summary>Stations whose work it can do anywhere, in peace.</summary>
+    public string[] Stations { get; set; } = [];
+    /// <summary>Weaves its body holds as an enchanted item does, weaves it can cast early and keep, and the seconds in which a leyline gives its body's weave a charge back.</summary>
+    public int BodyWeaves { get; set; }
+    public int StoresWeaves { get; set; }
+    public double LeylineSeconds { get; set; }
+    /// <summary>How far ahead it sees weather, phase changes and the coming of bosses.</summary>
+    public double ForeseesDays { get; set; }
+    public RaceBrews? Brews { get; set; }
+    /// <summary>What potions it brewed do besides: this share of another one.</summary>
+    public double BrewsMore { get; set; }
+    public RaceTransmutes? Transmutes { get; set; }
+
+    /// <summary>What it changes about a passive bonus, for the validator: the biggest of its bonuses, as a share.</summary>
+    internal double Bonus => new[] { HealthMore, Grows?.Most ?? 0, Deals?.More ?? 0, Post?.Deals ?? 0, Post?.Takes ?? 0, ResolveMore, Reflects?.Share ?? 0, Stores?.NextWeave ?? 0, ArmorMore + BlowsMore, Cover?.Takes ?? 0, Rallies?.Deals ?? 0, Siege?.Deals ?? 0, Charges?.Most ?? 0 }.Max();
+}
+
+/// <summary>It takes the next hits whole, for a while.</summary>
+public sealed class RaceWard { public int Hits { get; set; } public double Seconds { get; set; } }
+/// <summary>Creatures of these kinds and tiers, near enough, leave everyone alone until something hurts them. No tags: every kind.</summary>
+public sealed class RaceCalm { public string[] Tags { get; set; } = []; public string[] Tiers { get; set; } = []; public double Meters { get; set; } public double Seconds { get; set; } public bool Always { get; set; } public double BanishesBelow { get; set; } }
+/// <summary>Helpers, up to a number, and with a companion out no more than a pair together, as in the taming rules. Power is what one blow of all together is worth, and health what all have together, as a share of the player's.</summary>
+public sealed class RaceRaises { public int Count { get; set; } public double Power { get; set; } public double Health { get; set; } public bool AtHaunt { get; set; } }
+public sealed class RaceHaunt { public double Meters { get; set; } public double Days { get; set; } public int Most { get; set; } public string Status { get; set; } = ""; }
+/// <summary>A marked foe dies at this share of its health.</summary>
+public sealed class RaceDoom
+{
+    /// <summary>Not on a boss, whatever its tier is called, nor on somebody who has given up: sparing stays possible.</summary>
+    public bool Kills(Foe foe) => foe is { Alive: true, GaveUp: false } && !foe.Def.IsBoss && !NotOn.Contains(foe.Def.Tier) && foe.Hp < Below * foe.MaxHp;
+    public double Below { get; set; } public double Seconds { get; set; } public string[] NotOn { get; set; } = [];
+}
+/// <summary>Allies who fall keep fighting for a while, and fall then.</summary>
+public sealed class RaceDirge { public double Seconds { get; set; } public double Meters { get; set; } }
+/// <summary>Under the ground: nothing reaches it, and it reaches nothing.</summary>
+public sealed class RaceBurrow { public double Seconds { get; set; } }
+/// <summary>It rises again. That fall was no death: it leaves no legacy, no karma and no deed about dying, and whoever struck the blow has no kill until the body stays down.</summary>
+public sealed class RaceRise
+{
+    public double AfterSeconds { get; set; }
+    public double Health { get; set; }
+    /// <summary>It fails if the last blow had one of these tags.</summary>
+    public string[] NotAfter { get; set; } = [];
+    /// <summary>The place where it rises. Null where it fell.</summary>
+    public string? At { get; set; }
+}
+public sealed class RaceFeeds { public double Seconds { get; set; } public double Health { get; set; } public double InFight { get; set; } public string[] NotFrom { get; set; } = []; }
+/// <summary>A meal gives Will too.</summary>
+public sealed class RaceDrinks { public double Will { get; set; } }
+public sealed class RaceDeals { public string Against { get; set; } = ""; public double More { get; set; } }
+/// <summary>Whoever strikes it from near enough takes a share of the blow. No distance: from anywhere.</summary>
+public sealed class RaceReflects { public double Share { get; set; } public double Meters { get; set; } /// <summary>Only from foes with this tag.</summary>
+    public string? Only { get; set; } }
+/// <summary>More health for each foe that falls beside it, until it rests.</summary>
+public sealed class RaceGrows { public double PerFallen { get; set; } public double Most { get; set; } }
+public sealed class RaceMends { public double PerSecond { get; set; } public double BesideMeters { get; set; } }
+public sealed class RaceEveryBlow { public int Every { get; set; } public string Status { get; set; } = ""; public double Seconds { get; set; } }
+/// <summary>Foes this near suffer it, with this power each second.</summary>
+public sealed class RaceAura { public string Status { get; set; } = ""; public double Power { get; set; } public double Meters { get; set; } }
+/// <summary>The place it has chosen to guard, one at a time.</summary>
+public sealed class RacePost { public double Meters { get; set; } public double Deals { get; set; } public double Takes { get; set; } public bool Steady { get; set; } public double? Sun { get; set; } public double WillPerSecond { get; set; } }
+/// <summary>"dying" or "breaking": who has less health than this. No distance: the whole region.</summary>
+public sealed class RaceSees { public string What { get; set; } = ""; public double Meters { get; set; } public double Below { get; set; } }
+public sealed class RaceMarks { public int Most { get; set; } }
+public sealed class RaceTrails { public double Days { get; set; } }
+/// <summary>A defeated foe's soul makes the next weave stronger.</summary>
+public sealed class RaceStores { public int Most { get; set; } public double NextWeave { get; set; } }
+
+/// <summary>Seconds of standing still, and the health that gives. Any blow that lands breaks it off. "soil": only on open ground.</summary>
+public sealed class RaceRepairs { public double Seconds { get; set; } public double Health { get; set; } public double WaitSeconds { get; set; } public string? On { get; set; } public bool OnlyInPeace { get; set; } }
+/// <summary>It plants itself, and allies near it take this much less.</summary>
+public sealed class RaceStance { public double Seconds { get; set; } public double Meters { get; set; } public double AlliesTake { get; set; } }
+public sealed class RaceBoost { public double Seconds { get; set; } public double Moves { get; set; } = 1; public double Acts { get; set; } = 1; }
+/// <summary>Whoever stands on this ground suffers it.</summary>
+public sealed class RaceGround { public double Meters { get; set; } public double Seconds { get; set; } public string Status { get; set; } = ""; }
+/// <summary>A creature with this tag fights for the player for a while. It counts as control, so it gets shorter each time.</summary>
+public sealed class RaceEnthralls { public string Tag { get; set; } = ""; public double Seconds { get; set; } public string[] Tiers { get; set; } = []; }
+/// <summary>The player and all allies this near deal more. It is a battle state: it doesn't add to what their race gives.</summary>
+public sealed class RaceRallies { public double Meters { get; set; } public double Seconds { get; set; } public double Deals { get; set; } }
+public sealed class RaceCover { public double Meters { get; set; } public double Takes { get; set; } }
+public sealed class RaceSeconds { public double Seconds { get; set; } }
+/// <summary>Creatures of these tiers go for it, and for nobody else.</summary>
+public sealed class RaceTaunt { public double Meters { get; set; } public double Seconds { get; set; } public string[] Tiers { get; set; } = []; }
+/// <summary>The first time it comes this near, a foe suffers it. Once for each foe and fight.</summary>
+public sealed class RaceClang { public double Meters { get; set; } public string Status { get; set; } = ""; public double Seconds { get; set; } public string[] Tiers { get; set; } = []; }
+public sealed class RaceSiege { public double Deals { get; set; } public double Meters { get; set; } }
+public sealed class RaceCharges { public double PerMeter { get; set; } public double Most { get; set; } }
+/// <summary>It brews a potion of this grade at most out of itself: no table, no ingredients, but this share of its health. It can be drunk or given away. No trader buys it, no recipe takes it, and no quest counts it, or health that grows back would turn into coin.</summary>
+public sealed class RaceBrews { public double Health { get; set; } public string Grade { get; set; } = ""; }
+/// <summary>It turns materials into one of the same grade. What goes in has to be worth so many times what comes out.</summary>
+public sealed class RaceTransmutes { public double Worth { get; set; } public string[] Not { get; set; } = []; }
+
+/// <summary>One use of a race skill. <see cref="Each"/> is the power that every foe it reaches takes at once.</summary>
+public sealed record RaceMove(RaceSkillDef Skill, string? Pays, double Cost, double Each, IReadOnlyList<PlannedStatus> Statuses)
+{
+    public string[] Tags { get; init; } = [];
+    /// <summary>How often it sounds.</summary>
+    public int Times { get; init; } = 1;
+    public double Drains { get; init; }
+    /// <summary>It ends shields and wards before it hurts.</summary>
+    public bool Erases { get; init; }
+    public double JumpShare { get; init; }
+    public double JumpMeters { get; init; }
+    public double Meters { get; init; }
+    /// <summary>Foes with one of these tags take <see cref="SmiteTimes"/> as much, once.</summary>
+    public string[] Smites { get; init; } = [];
+    public double SmiteTimes { get; init; } = 1;
+    /// <summary>The power of a shield or of healing, for each it reaches.</summary>
+    public double Gives { get; init; }
+    public double Against(double healthShare) => healthShare < Skill.DoubleBelow ? 2 * Each : Each;
+    public double Against(IEnumerable<string> foeTags) => Smites.Any(foeTags.Contains) ? SmiteTimes * Each : Each;
+}
+
+public static class RaceSkills
+{
+    /// <summary>The skills this life has from its race and the forms it took, the oldest first. They stay for the whole life.</summary>
+    public static List<RaceSkillDef> Of(LifeState l) => [.. l.FormsTaken.Prepend(l.Race.Id).Select(id => l.Content.RaceSkills.ByForm.GetValueOrDefault(id)).OfType<RaceSkillDef>()];
+
+    /// <summary>Those that this body can use now.</summary>
+    public static List<RaceSkillDef> Awake(LifeState l) { var all = Of(l); return all.Exists(s => s.Needs is not null) && BodyOf(l).Category is var now ? [.. all.Where(s => s.Needs is null || s.Needs == now)] : all; }
+
+    /// <summary>What this life's body can and can't do now: its category, its race, and what each form changed, the newest last.</summary>
+    public static RaceBodyDef BodyOf(LifeState l)
+    {
+        // A form that changes the category leaves the old one's rules behind, and keeps what its race and its forms gave.
+        var set = l.Content.RaceSkills; var now = new RaceBodyDef { DamageTaken = new(l.Race.DamageTaken), Category = Of(l).Select(s => s.Body?.Category).LastOrDefault(x => x is not null) ?? l.Race.Category };
+        foreach (var by in new[] { set.Categories.GetValueOrDefault(now.Category), set.Races.GetValueOrDefault(l.Race.Id) }.Concat(Of(l).Select(s => s.Body)).OfType<RaceBodyDef>())
+        {
+            foreach (var (tag, x) in by.DamageTaken) now.DamageTaken[tag] = x;
+            foreach (var (tag, x) in by.HealedBy) now.HealedBy[tag] = x;
+            now.Immune = [.. now.Immune.Union(by.Immune)]; now.Carries = [.. now.Carries.Union(by.Carries)]; now.TradesWith = [.. now.TradesWith.Union(by.TradesWith)]; now.NoConflict = [.. now.NoConflict.Union(by.NoConflict)]; now.Wears = [.. now.Wears.Union(by.Wears)];
+            now.PhysicalTaken = by.PhysicalTaken ?? now.PhysicalTaken; now.PhysicalDealt = by.PhysicalDealt ?? now.PhysicalDealt; now.ConsecratedPerSecond = by.ConsecratedPerSecond ?? now.ConsecratedPerSecond;
+            now.SunPerSecond = by.SunPerSecond ?? now.SunPerSecond; now.SunLeaves = by.SunLeaves ?? now.SunLeaves; now.Sun = by.Sun ?? now.Sun; now.NoItems = by.NoItems ?? now.NoItems; now.TownAtNight = by.TownAtNight ?? now.TownAtNight;
+            now.Towns = by.Towns ?? now.Towns; now.Big = by.Big ?? now.Big; now.SuitShare = by.SuitShare ?? now.SuitShare; now.Speed = by.Speed ?? now.Speed; now.Speaks = by.Speaks ?? now.Speaks; now.HealingItems = by.HealingItems ?? now.HealingItems; now.PotionsHealFully = by.PotionsHealFully ?? now.PotionsHealFully; now.BodyRunes = by.BodyRunes ?? now.BodyRunes; now.BodyRunesAtLeast = by.BodyRunesAtLeast ?? now.BodyRunesAtLeast; now.WindingDays = by.WindingDays ?? now.WindingDays; now.Unwound = by.Unwound ?? now.Unwound;
+        }
+        return now;
+    }
+
+    /// <summary>What one use does and costs, with what later forms made of it. Null for a skill that isn't used.</summary>
+    /// <param name="holder">Whose skill it is. Without one, it is the skill by itself.</param>
+    public static RaceMove? Plan(ContentSet c, RaceSkillDef s, LifeState? holder = null)
+    {
+        if (s.Pays is null) return null;
+        var better = holder is null ? [] : Of(holder).Where(x => x.Changes == (s.Form ?? s.Race)).ToList(); var own = s.Effects; var added = better.SelectMany(x => x.Adds).Concat(s.Charge && holder is not null ? Of(holder).SelectMany(x => x.ChargeAdds) : []).ToList();
+        var after = s.Power - own.Sum(e => SkillPlans.PriceOf(c, e, s.Power)); var harms = after * (s.Everyone ? c.RaceSkills.AreaShare : 1); var hurts = s.Tags.Length > 0 && !s.CoversAll;
+        var statuses = own.Concat(added).Where(e => e.Does == "status").Select(e => new PlannedStatus(e.Status!, e.Seconds ?? c.Config.Spec.Status.Effects[e.Status!].Seconds, harms * e.Share, e.Stacks, e.Lasting)).ToList();
+        var chain = own.Concat(added).FirstOrDefault(e => e.Does == "chain"); var smites = own.Concat(added).Where(e => e.Does == "smite").ToList();
+        return new(s, s.Pays, CostOf(c, s), hurts ? harms - statuses.Sum(x => x.Power) : 0, statuses)
+        {
+            Tags = [.. s.Tags.Union(better.SelectMany(x => x.AddsTags))], Meters = s.Meters + better.Sum(x => x.AddsMeters), Times = better.Any(x => x.Twice) ? 2 : 1, Gives = s.Shield || s.Heals ? harms : 0, Smites = [.. smites.Select(e => e.Tag!)], SmiteTimes = smites.Select(e => e.Times).DefaultIfEmpty(1).Max(), Drains = own.Find(e => e.Does == "drain")?.Share ?? 0, Erases = own.Concat(added).Any(e => e.Does == "erase"), JumpShare = chain?.Share ?? 0, JumpMeters = chain?.Meters ?? 0,
+        };
+    }
+
+    private static double CostOf(ContentSet c, RaceSkillDef s) => s.Pays == "motes" ? Formulas.MoteCost(c.Config.Spec, c.Config.Assumed, s.Power) : Math.Ceiling(Formulas.WillCost(c.Config.Spec.Will, s.Power) - 1e-9);
+
+    internal static void Check(ContentSet c, List<string> errs)
+    {
+        var set = c.RaceSkills; var spec = c.Config.Spec; var forms = c.Races.Values.SelectMany(r => r.Forms.Select(f => (Race: r, Form: f))).ToDictionary(x => x.Form.Id); string[] categories = [.. c.Races.Values.Select(r => r.Category).Distinct()];
+        foreach (var twice in set.Skills.GroupBy(s => s.Id).Concat(set.Skills.GroupBy(s => s.Form ?? s.Race)).Concat(set.Skills.GroupBy(s => $"number {s.Number}")).Where(g => g.Count() > 1)) errs.Add($"race skills: '{twice.Key}' is there twice");
+        if (errs.Count > 0) return;
+        foreach (var id in set.Categories.Keys.Where(id => !categories.Contains(id))) errs.Add($"race skills: unknown category '{id}'"); foreach (var id in set.Races.Keys.Where(id => !c.Races.ContainsKey(id))) errs.Add($"race skills: unknown race '{id}'");
+        // A race is done as a whole: whoever starts one has to name all of its skills.
+        foreach (var race in set.Skills.Select(s => s.Race).Distinct().ToList())
+        {
+            if (!c.Races.TryGetValue(race, out var r)) { errs.Add($"race skills: unknown race '{race}'"); continue; }
+            foreach (var id in r.Forms.Select(f => f.Id).Append(race).Where(id => !set.ByForm.ContainsKey(id))) errs.Add($"race skills: nothing about the skill of '{id}'");
+        }
+        foreach (var body in set.Categories.Values.Concat(set.Races.Values).Concat(set.Skills.Select(s => s.Body).OfType<RaceBodyDef>()))
+        {
+            foreach (var t in body.DamageTaken.Keys.Concat(body.HealedBy.Keys).Where(t => !c.Tags.Contains(t))) errs.Add($"race skills: unknown tag '{t}'");
+            foreach (var s in body.Immune.Where(s => !spec.Status.Effects.ContainsKey(s))) errs.Add($"race skills: unknown status '{s}'");
+            if (body.Towns is not (null or "open")) errs.Add($"race skills: towns are 'open' or nothing, not '{body.Towns}'"); if (body.Category is { } to && !categories.Contains(to)) errs.Add($"race skills: unknown category '{to}'"); if (body.TownAtNight is not (null or "hooded" or "open")) errs.Add($"race skills: a town is open 'hooded' or 'open', not '{body.TownAtNight}'");
+        }
+        foreach (var s in set.Skills)
+        {
+            var what = $"race skill {s.Id}"; var stage = 1; void Bad(string why) => errs.Add($"{what}: {why}"); if (!c.Strings.ContainsKey(s.Form is null ? $"skill.{s.Id}.name" : $"race_skill.{s.Id}.name")) Bad("no name");
+            if (s.Form is { } form) { if (!forms.TryGetValue(form, out var at) || at.Race.Id != s.Race) { Bad($"'{form}' is no form of '{s.Race}'"); continue; } stage = at.Form.Stage; }
+            else if (c.Races.TryGetValue(s.Race, out var own) && (own.LockedSkill.Id != s.Id || own.LockedSkill.Number != s.Number)) Bad($"'{s.Race}' is born with '{own.LockedSkill.Id}'");
+            var tier = set.TierOfStage[stage]; var most = spec.PowerBudgets.ForTier(tier);
+            if (s.Power > most) Bad($"power {s.Power} is above {most}, the most of its stage"); if (s.Bonus > spec.PowerBudgets.PassiveBonusCap[tier] + 1e-9) Bad($"a bonus of {s.Bonus:P0} is above the most of its stage");
+            if (s.Needs is { } body && !categories.Contains(body)) Bad($"unknown category '{body}'");
+            if (s.Pays is not (null or "will" or "motes" or "resonance") || s.Pays is null != s.Power <= 0) Bad("what is used needs a power and something that pays for it");
+            foreach (var e in s.Effects.Concat(s.Adds).Concat(s.ChargeAdds)) SkillPlans.Check(c, what, e, errs); foreach (var t in s.Tags.Concat(s.AddsTags).Concat(s.Rise?.NotAfter ?? []).Concat(s.Calms?.Tags ?? []).Concat(s.Feeds?.NotFrom ?? []).Where(t => !c.Tags.Contains(t) && !c.Creatures.Values.Any(x => x.Tags.Contains(t) || x.Family == t))) Bad($"unknown tag '{t}'");
+            foreach (var x in new[] { s.EveryBlow?.Status, s.Aura?.Status, s.Haunts?.Status, s.Clang?.Status, s.Ground?.Status }.OfType<string>().Where(x => !spec.Status.Effects.ContainsKey(x))) Bad($"unknown status '{x}'"); foreach (var x in (s.Calms?.Tiers ?? []).Concat(s.Dooms?.NotOn ?? []).Concat(s.Taunts?.Tiers ?? []).Concat(s.Lures?.Tiers ?? []).Concat(s.Enthralls?.Tiers ?? []).Concat(s.Clang?.Tiers ?? []).Concat(s.HeavyStaggers).Where(x => !spec.Items.Loot.ContainsKey(x))) Bad($"unknown tier '{x}'");
+            foreach (var x in s.Stations.Where(x => !c.RecipeDefs.Exists(d => d.Station == x) && x != Crafting.Forge)) Bad($"unknown station '{x}'"); foreach (var x in (s.Transmutes?.Not ?? []).Where(x => !c.Materials.Values.Any(m => m.Kind == x))) Bad($"unknown kind of material '{x}'");
+            foreach (var h in s.FreeOf.Where(h => !c.Strings.ContainsKey($"hazard.{h}.name"))) Bad($"unknown hazard '{h}'");
+            if (s.Changes is { } other && (!set.ByForm.TryGetValue(other, out var changed) || changed.Race != s.Race)) Bad($"it changes the skill of '{other}', which its race doesn't have");
+            if (errs.Count == 0 && Plan(c, s) is { } plan && (plan.Each < -1e-9 || s.Tags.Length > 0 && !s.CoversAll && plan.Each + plan.Statuses.Sum(x => x.Power) <= 0)) Bad("its effects cost more than its power");
+        }
+    }
+}

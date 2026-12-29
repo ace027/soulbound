@@ -1,0 +1,204 @@
+namespace Soulbound.Rules;
+
+/// <summary>What a life has to remember about its race skills. Whoever connects them to the game saves it with the life.</summary>
+public sealed class RaceRecord
+{
+    /// <summary>The in-game day on which a skill that works once a day last did.</summary>
+    public Dictionary<string, int> UsedOn { get; } = [];
+    /// <summary>The share of health gained from the fallen since the last rest.</summary>
+    public double Grown { get; set; }
+    /// <summary>Souls kept for the next weaves.</summary>
+    public int Souls { get; set; }
+    /// <summary>The share of a winding that is left, for a body that runs down.</summary>
+    public double Wound { get; set; } = 1;
+    /// <summary>The object that a skill lets it rise at, such as a phylactery, exists.</summary>
+    public HashSet<string> Has { get; } = [];
+}
+
+/// <summary>Where a body is and what happens around it, as far as race skills ask. The caller knows the world.</summary>
+/// <param name="AtPost">It stands within reach of the place it guards.</param>
+/// <param name="Promised">A promise is open that this life hasn't broken. One made during a fight doesn't count for that fight.</param>
+/// <param name="Covered">A foe it turned to stone stands near enough to hide behind.</param>
+/// <param name="InSun">It stands under open sun: no shade, roof, rain or clouds.</param>
+public readonly record struct RaceMoment(bool AtPost = false, bool Promised = false, bool Covered = false, bool InSun = false);
+
+/// <summary>What a spell or a blow comes to for this body. One of the two is 0.</summary>
+public readonly record struct RaceHit(double Damage, double Heals);
+
+/// <summary>One life's race skills at work. It changes nothing but its record: health, Will and motes are the caller's.</summary>
+public sealed class RacePowers(LifeState life, RaceRecord record)
+{
+    private readonly ContentSet _c = life.Content;
+    private RaceSkillSet Rules => _c.RaceSkills;
+    private int Today => People.DayAt(life, life.ClockMinutes);
+    private RaceBodyDef? _body; private List<RaceSkillDef>? _skills; private int _forms = -1;
+
+    public RaceRecord Record => record;
+    public IReadOnlyList<RaceSkillDef> Skills { get { Read(); return _skills!; } }
+    public RaceBodyDef Body { get { Read(); return _body!; } }
+    private void Read() { if (_forms == life.FormsTaken.Count) return; _forms = life.FormsTaken.Count; _skills = RaceSkills.Awake(life); _body = RaceSkills.BodyOf(life); }
+    private IEnumerable<T> All<T>(Func<RaceSkillDef, T?> of) where T : class => Skills.Select(of).OfType<T>();
+    /// <summary>Bonuses of one kind don't add up, whichever skills they come from: the best of those that work now counts. That is the newest, because a tree's later numbers are higher.</summary>
+    private static double Best(IEnumerable<double> of) => of.DefaultIfEmpty(0).Max();
+    private static bool Counts(RaceSkillDef s, RaceMoment at) => !s.WhilePromised || at.Promised;
+
+    /// <summary>What one use of a skill does. Null if this life doesn't have it, or it isn't one to use.</summary>
+    public RaceMove? Move(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? RaceSkills.Plan(_c, s, life) : null;
+
+    // ---- what reaches it --------------------------------------------------------------------------------------
+
+    /// <summary>A blow or a spell reaches this body. <paramref name="damage"/> is what anyone else would take of it, armor counted.</summary>
+    /// <param name="mostHealed">For a spell of its own on itself: what a healing spell of the same cost would give. A dark spell never gives more.</param>
+    public RaceHit Struck(double damage, IReadOnlyCollection<string> tags, bool spell, bool physical, RaceMoment at = default, double mostHealed = double.PositiveInfinity)
+    {
+        if (spell && tags.Where(Body.HealedBy.ContainsKey).Select(t => Body.HealedBy[t]).DefaultIfEmpty(0).Max() is > 0 and var share) return new(0, Math.Min(damage * share, mostHealed));
+        foreach (var tag in tags) damage *= Body.DamageTaken.GetValueOrDefault(tag, 1);
+        if (physical) damage *= Body.PhysicalTaken ?? 1; damage *= 1 - Math.Max(at.AtPost ? Best(All(s => s.Post).Select(p => p.Takes)) : 0, at.Covered ? Best(All(s => s.Cover).Select(c => c.Takes)) : 0);
+        return new(damage, 0);
+    }
+
+    /// <summary>What goes back to whoever struck it. It is triggered damage: it sets off nothing, not even another one of these, and builds no Will.</summary>
+    public double Reflects(double damage, double meters, IReadOnlyCollection<string>? by = null, bool triggered = false) => triggered ? 0 : damage * Best(All(s => s.Reflects).Where(r => (r.Meters <= 0 || meters <= r.Meters) && (r.Only is null || by?.Contains(r.Only) == true)).Select(r => r.Share));
+    /// <summary>Whether a critical hit counts as one against it, and an ambush as an ambush.</summary>
+    public bool CanBeCrit => !Skills.Any(s => s.NoCrits);
+    public bool CanBeSurprised => !Skills.Any(s => s.Unsurprised);
+    public double Armor => 1 + Best(Skills.Select(s => s.ArmorMore));
+    /// <summary>What a foe suffers as this body first comes near it in a fight.</summary>
+    public (string Status, double Seconds)? Clang(CreatureDef foe, double meters) => All(s => s.Clang).FirstOrDefault(x => meters <= x.Meters && x.Tiers.Contains(foe.Tier)) is { } c ? (c.Status, c.Seconds) : null;
+    public bool Suffers(string status) => !Body.Immune.Contains(status);
+    public bool Steady(RaceMoment at) => at.AtPost && All(s => s.Post).Any(p => p.Steady);
+    /// <summary>What any healing by a spell or a skill is worth to it. Potions and bandages have their own rule: see <see cref="HealingSpec.WorksOn"/>.</summary>
+    public double HealingTaken => Skills.Aggregate(1.0, (x, s) => x * s.HealingTaken);
+
+    /// <summary>The share of its health that the open sun takes in this time. It never takes the last of it, isn't being in a fight, and stops while the body waits for a revival.</summary>
+    public double Sun(double seconds, double healthShare, RaceMoment at = default)
+    {
+        var more = at.AtPost && All(s => s.Post).Any(p => p.Sun == 0) ? 0 : Body.Sun ?? 1;
+        return Math.Clamp((Body.SunPerSecond ?? 0) * more * seconds, 0, Math.Max(0, healthShare - (Body.SunLeaves ?? 0)));
+    }
+    /// <summary>Whether anything heals by itself here: not while the open sun takes its toll.</summary>
+    private bool Withers(RaceMoment at) => at.InSun && Sun(1, 1, at) > 0;
+    /// <summary>The share of its health that consecrated ground takes in this time: ground that a light spell or a temple has blessed, and never a leyline shrine. The game has to show it before anyone steps on it.</summary>
+    public double Consecrated(double seconds) => (Body.ConsecratedPerSecond ?? 0) * seconds;
+
+    /// <summary>Whether it can undo a hit that has just landed.</summary>
+    /// <param name="used">How many it has undone in this fight.</param>
+    /// <param name="kills">That hit would have been the last. Then undoing it is a death save, and there is only one in a fight.</param>
+    public bool Undoes(int used, bool kills, bool saved) => used < Skills.Sum(s => s.UndoesHits) && !(kills && saved);
+
+    // ---- what it does ------------------------------------------------------------------------------------------
+
+    /// <summary>What its race adds to the damage it deals. Its bonuses don't add up.</summary>
+    /// <param name="kind">The kind of creature it strikes. For a player, that one soul's own name: a grudge is never held against a race, or against players.</param>
+    public double Deals(string kind, bool physical, RaceMoment at = default)
+    {
+        var more = Best([.. All(s => s.Deals).Where(d => d.Against == Counters.KillerSet && life.HasMet(Counters.KillerSet, kind)).Select(d => d.More), .. at.AtPost ? All(s => s.Post).Select(p => p.Deals) : [], .. physical ? Skills.Select(s => s.BlowsMore) : []]);
+        return (1 + more) * (physical ? Body.PhysicalDealt ?? 1 : 1);
+    }
+
+    /// <summary>What blow number <paramref name="count"/> of a fight with its own claws leaves, or null.</summary>
+    public (string Status, double Seconds)? Blow(int count) => All(s => s.EveryBlow).FirstOrDefault(e => count > 0 && count % e.Every == 0) is { } e ? (e.Status, e.Seconds) : null;
+
+    /// <summary>What a charge is worth after so many meters.</summary>
+    public double Charged(double meters) => 1 + All(s => s.Charges).Select(c => Math.Min(c.Most, c.PerMeter * meters)).DefaultIfEmpty(0).Max();
+    public bool Unstoppable => Skills.Any(s => s.Unstoppable);
+    public bool HeavyStaggers(CreatureDef foe) => Skills.Any(s => s.HeavyStaggers.Contains(foe.Tier));
+
+    // ---- a body that is wound up --------------------------------------------------------------------------------
+
+    /// <summary>Minutes of play that a full winding lasts. Infinite for a body that needs none.</summary>
+    public double WindingMinutes
+    {
+        get
+        {
+            var itself = Skills.Select(s => s.WindsItself).DefaultIfEmpty(0).Max(); if (Body.WindingDays is not { } days || itself >= 1) return double.PositiveInfinity;
+            return days * _c.Config.Spec.Time.InGameDayRealMinutes * Skills.Aggregate(1.0, (x, s) => x * s.WindingTimes) / (1 - itself);
+        }
+    }
+    /// <summary>It runs down while the life is played.</summary>
+    public void Runs(double minutes) => record.Wound = double.IsInfinity(WindingMinutes) ? 1 : Math.Max(0, record.Wound - minutes / WindingMinutes);
+    public void Wind() => record.Wound = 1;
+    public void Blocked() => record.Wound = Math.Min(1, record.Wound + Skills.Sum(s => s.WindsPerBlock));
+    /// <summary>How fast it still acts. One that has run down moves and acts slowly, and can't use what it was born with.</summary>
+    public double Acts => record.Wound > 0 ? 1 : Body.Unwound ?? 1;
+    public double Walks => (Body.Speed ?? 1) * Acts;
+
+    // ---- health ----------------------------------------------------------------------------------------------------
+
+    /// <summary>Its health against what any body of its level has.</summary>
+    public double Health => 1 + Math.Max(Best(Skills.Select(s => s.HealthMore)), record.Grown);
+    public double Resolve(RaceMoment at) => 1 + Best(Skills.Where(s => Counts(s, at)).Select(s => s.ResolveMore));
+    /// <summary>The share of its health that comes back by itself in this time.</summary>
+    /// <param name="besideMeters">How far the nearest of the fallen lies.</param>
+    public double Mends(double seconds, double besideMeters = double.MaxValue, RaceMoment at = default) => Withers(at) ? 0 : seconds * Best(All(s => s.Mends).Where(m => m.BesideMeters <= 0 || besideMeters <= m.BesideMeters).Select(m => m.PerSecond));
+
+    /// <summary>A foe falls beside it.</summary>
+    public void Fallen()
+    {
+        foreach (var g in All(s => s.Grows)) record.Grown = Math.Min(g.Most, record.Grown + g.PerFallen);
+        foreach (var s in All(s => s.Stores)) record.Souls = Math.Min(s.Most, record.Souls + 1);
+    }
+    public void Rested() => record.Grown = 0;
+    /// <summary>What the next weave is worth. It spends a soul, if there is one.</summary>
+    public double NextWeave() { if (record.Souls <= 0 || All(s => s.Stores).FirstOrDefault() is not { } s) return 1; record.Souls--; return 1 + s.NextWeave; }
+
+    /// <summary>A meal of one of the fallen, which nobody can use again. Null if nothing can be had from it. The share of health is before <see cref="HealingTaken"/>.</summary>
+    public (double Seconds, double Health, double Will)? Meal(CreatureDef of, bool inFight)
+    {
+        if (All(s => s.Feeds).FirstOrDefault() is not { } f || f.NotFrom.Any(t => of.Tags.Contains(t) || of.Family == t)) return null;
+        var more = Skills.Aggregate(1.0, (x, s) => x * s.FeedsMore * (inFight ? s.FeedsInFight : 1));
+        return (f.Seconds, Math.Min(1, (inFight ? f.InFight : f.Health) * more), All(s => s.Drinks).Sum(d => d.Will));
+    }
+
+    /// <summary>The same, of a foe that lies there: nothing from the people of a town. A meal that was broken off used nothing up, so it can be tried again.</summary>
+    public (double Seconds, double Health, double Will)? Meal(Foe of, bool inFight) => of.Person is null ? Meal(of.Def, inFight) : null;
+
+    /// <summary>
+    /// It has fallen. Which skill lets it rise again, if any does: the one that gives back the most. Each works once per in-game day.
+    /// </summary>
+    /// <param name="lastBlow">What the blow that felled it was made of.</param>
+    /// <param name="saved">Another death save has fired in this fight, or a moment ago outside one. There is only one (Skill Interactions, priorities).</param>
+    public RaceRise? Rise(IReadOnlyCollection<string> lastBlow, bool saved, RaceMoment at = default)
+    {
+        if (saved) return null; var s = Skills.Where(s => s.Rise is { } r && Counts(s, at) && !r.NotAfter.Any(lastBlow.Contains) && (r.At is null || record.Has.Contains(r.At)) && record.UsedOn.GetValueOrDefault(s.Id, -1) != Today).MaxBy(s => s.Rise!.Health);
+        if (s is null) return null; record.UsedOn[s.Id] = Today; return s.Rise;
+    }
+
+    /// <summary>What a skill that mends the body gives for <see cref="RaceRepairs.Seconds"/> of standing still, or null if it can't be used here.</summary>
+    public RaceRepairs? Repair(string ground, bool inFight) => All(s => s.Repairs).Where(r => (r.On is null || r.On == ground) && !(r.OnlyInPeace && inFight)).MaxBy(r => r.Health / (r.Seconds + r.WaitSeconds));
+    /// <summary>What potions and bandages are worth to it.</summary>
+    public double HealingItems { get { var on = _c.Config.Spec.Healing.WorksOn; return Body.HealingItems ?? (on.TryGetValue(life.Race.Id, out var race) ? race : on.GetValueOrDefault(Body.Category!, 1)); } }
+
+    /// <summary>The share of its health that a spell takes for the motes it lacks, or null if it can't pay that way. It never takes the last of it.</summary>
+    public double? PaysWithHealth(double missing, double healthShare) => Skills.Sum(s => s.HealthPerMote) is > 0 and var each && each * missing < healthShare ? each * missing : null;
+
+    // ---- work -----------------------------------------------------------------------------------------------------------
+
+    /// <summary>Whether it can do the work of a station anywhere, in peace.</summary>
+    public bool Anywhere(string station) => Skills.Any(s => s.Stations.Contains(station));
+    /// <summary>Runes that fit on its own body now: as many as on gear of its hide's quality.</summary>
+    public int BodyRunes => Body.BodyRunes == true ? Math.Max(Body.BodyRunesAtLeast ?? 0, _c.Imbuing.Runes.Slots.GetValueOrDefault(_c.Config.Spec.Items.NaturalQualityByStage[life.Stage - 1])) : 0;
+    /// <summary>How many of one material it takes to make one of another, or null if it can't be done.</summary>
+    public int? Transmute(MaterialDef from, MaterialDef to)
+    {
+        if (All(s => s.Transmutes).LastOrDefault() is not { } t || from.Id == to.Id || from.Grade != to.Grade || !Crafting.IsMaterial(from) || !Crafting.IsMaterial(to) || t.Not.Contains(from.Kind) || t.Not.Contains(to.Kind)) return null;
+        return (int)Math.Ceiling(Outfit.Price(_c, to) * t.Worth / Outfit.Price(_c, from) - 1e-9);
+    }
+
+    // ---- among others ------------------------------------------------------------------------------------------------
+
+    /// <summary>Whether it can carry a thing: anything, unless its body holds nothing. Some forms name one kind. Coin and the things of a quest are no items, or it could neither trade nor finish a quest.</summary>
+    public bool Carries(string kind) => kind is "coin" or "quest" || Body.NoItems != true || Body.Carries.Contains(kind);
+    /// <summary>Creatures it calms, by a skill in use or one that always works. Whoever is hurt isn't calm any more. It covers the bearer and those as near: a raider still goes for buildings and for everyone else.</summary>
+    public static bool Calmed(RaceCalm calm, CreatureDef foe, double meters) => meters <= calm.Meters && calm.Tiers.Contains(foe.Tier) && (calm.Tags.Length == 0 || calm.Tags.Any(t => foe.Tags.Contains(t) || foe.Family == t));
+    /// <param name="fighting">That one is in a fight with it already. Then no calm comes by itself.</param>
+    public bool AtPeaceWith(CreatureDef foe, double meters, bool fighting = false) => !fighting && All(s => s.Calms).Any(x => x.Always && Calmed(x, foe, meters));
+    /// <summary>It sees that this one is close to death, or close to breaking.</summary>
+    public string? Sees(double healthShare, double meters) => All(s => s.Sees).Where(s => healthShare < s.Below && (s.Meters <= 0 || meters <= s.Meters)).OrderBy(s => s.Below).FirstOrDefault()?.What;
+    /// <summary>Whether its race alone keeps it out of towns. What it did itself is with <see cref="Reputation"/>.</summary>
+    public bool WelcomeInTowns => Body.Towns == "open";
+    public bool Big => Body.Big == true;
+    public bool HiddenIn(string place, bool still) => still && Skills.Any(s => s.HiddenIn.Contains(place));
+    public bool Speaks => Body.Speaks ?? true;
+    public bool FreeOf(string hazard) => Skills.Any(s => s.FreeOf.Contains(hazard));
+}

@@ -232,6 +232,8 @@ public sealed class ContentSet
     public required WillSet Will { get; init; }
     /// <summary>What golems are built of, and what they can do.</summary>
     public required GolemSet Golems { get; init; }
+    /// <summary>What the skills of races and their forms do.</summary>
+    public required RaceSkillSet RaceSkills { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -293,6 +295,7 @@ public sealed class ContentSet
         var imbuing = Read<ImbuingSet>("imbuing.json", f => f.SchemaVersion);
         var will = Read<WillSet>("will.json", f => f.SchemaVersion);
         var golems = Read<GolemSet>("golems.json", f => f.SchemaVersion);
+        var raceSkills = Read<RaceSkillSet>("race-skills.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -319,6 +322,7 @@ public sealed class ContentSet
             Imbuing = imbuing,
             Will = will,
             Golems = golems,
+            RaceSkills = raceSkills,
         };
     }
 
@@ -414,6 +418,7 @@ public static class ContentValidator
         Soulbound.Rules.Imbuing.Check(c, errs);
         WillSet.Check(c, errs);
         Soulbound.Rules.Golems.Check(c, errs);
+        Soulbound.Rules.RaceSkills.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
 
