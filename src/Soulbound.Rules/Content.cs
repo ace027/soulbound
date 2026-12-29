@@ -318,6 +318,7 @@ public static class ContentValidator
         CheckRaces(c, errs);
         CheckCreaturesAndRegions(c, errs);
         CheckBirthrightsAndTitles(c, errs);
+        CheckHazards(c, errs);
         CheckItems(c, errs);
         return new ValidationResult(errs, warns);
     }
@@ -484,6 +485,13 @@ public static class ContentValidator
             if (t.Negative && t.Bonus is not null) errs.Add($"title {t.Id}: a negative title has no bonus");
             foreach (var tag in new[] { t.EarnedBy?.Tag, t.Bonus?.Against }.OfType<string>()) if (tag != "higher_level" && !c.Tags.Contains(tag)) errs.Add($"title {t.Id}: unknown tag '{tag}'");
         }
+    }
+
+    private static void CheckHazards(ContentSet c, List<string> errs)
+    {
+        var h = c.Config.Spec.Hazards;
+        foreach (var id in h.Kinds.Keys) if (!c.Strings.ContainsKey($"hazard.{id}.name")) errs.Add($"hazard {id}: no name in strings.en.json");
+        foreach (var (region, own) in h.Regions) foreach (var id in new[] { own.Sudden, own.Creeping }) if (!h.Kinds.ContainsKey(id)) errs.Add($"hazards of {region}: unknown hazard '{id}'");
     }
 
     private static void CheckItems(ContentSet c, List<string> errs)
