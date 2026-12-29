@@ -335,9 +335,9 @@ public partial class Main
     /// <summary>One of the newer skills, used again and again where it makes sense.</summary>
     private async Task Newer(string skill, float seconds)
     {
-        Live("human", false); Teach(_fight.Life, skill); Light(skill == "backstab" ? 20.6 : 10); var foe = Alone(skill == "gust_step" ? Kind.Boar : Kind.Raider); foe.Toughen(8); Stand(_world.On(foe.Position.X, foe.Position.Z - (skill == "backstab" ? 7 : 5)), 0); foe.Yaw = 0; if (skill != "backstab") { await Prepare(0.2f); foe.Provoke(); }
-        _camera.Distance = 3.8f; _camera.Pitch = -0.2f; _camera.Yaw = 0.7f; var t = 0f; var used = -9f; var began = false; var bot = new Bot(7);
-        await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), 0.65f), () =>
+        Live("human", false); Teach(_fight.Life, skill); Light(skill == "backstab" ? 20.6 : 10); var dash = skill == "gust_step"; var side = 1f; var foe = dash ? Meadow() : Alone(Kind.Raider); foe.Toughen(8); Stand(_world.On(foe.Position.X, foe.Position.Z - (skill == "backstab" ? 7 : 5)), 0); foe.Yaw = 0; if (skill != "backstab") { await Prepare(0.2f); foe.Provoke(); }
+        _camera.Distance = dash ? 6.4f : 3.8f; _camera.Pitch = -0.2f; _camera.Yaw = 0.7f; var t = 0f; var used = -9f; var began = false; var bot = new Bot(7);
+        await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), dash ? 0.3f : 0.65f, dash ? 0.5f : 2), () =>
         {
             t += Step(); _fight.FillWill(); FillMotes(); var gap = foe.Position.DistanceTo(_player.Position); var near = new Intent { Move = gap > 1.8f ? Toward(foe.Position) : Vector3.Zero, Aim = Toward(foe.Position) };
             switch (skill)
@@ -345,8 +345,8 @@ public partial class Main
                 case "backstab":
                     if (used < 0) { foe.Yaw = 0; if (!began) { began = true; return new Intent { Sneak = true }; } if (gap < 1.9f) { used = t; return new Intent { Skill = Slot(skill), Move = Toward(foe.Position) }; } return near; }
                     return t < used + 0.9f ? new Intent() : bot.Think(_player, _creatures, _fight);
-                case "gust_step":
-                    if (foe.BlowIn is < 0.4f && t > used + 0.7f) { used = t; var way = Toward(foe.Position); return new Intent { Skill = Slot(skill), Move = new Vector3(way.Z, 0, -way.X) }; }
+                case "gust_step":   // to one side and then the other, so that both stay in the picture
+                    if (foe.BlowIn is < 0.4f && t > used + 0.7f) { used = t; var way = Toward(foe.Position); return new Intent { Skill = Slot(skill), Move = new Vector3(way.Z, 0, -way.X) * (side = -side) }; }
                     return t < used + 0.9f ? new Intent() : near with { Attack = gap < 2.4f && foe.BlowIn is null };
                 default:
                     if (gap < 2.4f && t > used + 2.2f && foe.BlowIn is null) { used = t; return near with { Skill = Slot(skill) }; }
