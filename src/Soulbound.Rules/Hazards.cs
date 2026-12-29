@@ -60,6 +60,8 @@ public sealed class Hazards
     private HazardsSpec Spec => _life.Content.Config.Spec.Hazards;
     /// <summary>What is on its way, if anything.</summary>
     public ComingHazard? Coming { get; private set; }
+    /// <summary>It waits for the fight to end. That has to show, or it seems to come back out of nowhere.</summary>
+    public bool Waiting { get; private set; }
     public double SecondsLeft { get; private set; }
 
     /// <summary>A sign, a sound and a caption belong here.</summary>
@@ -89,11 +91,11 @@ public sealed class Hazards
 
     private void Approach(ComingHazard coming, double seconds, in Surroundings here)
     {
-        if (!coming.Sudden && (here.Safe || here.Campfire)) { Coming = null; Avoided?.Invoke(coming); return; }
+        if (!coming.Sudden && (here.Safe || here.Campfire)) { Coming = null; Waiting = false; Avoided?.Invoke(coming); return; }
         // A fight that starts while the cold creeps in holds it where it is. A tree that is already falling waits for nobody.
-        if (!coming.Sudden && here.InFight) return;
+        if (Waiting = !coming.Sudden && here.InFight) return;
         SecondsLeft -= seconds; if (SecondsLeft > 1e-9) return;
-        Coming = null; if (coming.Sudden && here.Aside) { Avoided?.Invoke(coming); return; }
+        Coming = null; if (coming.Sudden && (here.Aside || here.Safe)) { Avoided?.Invoke(coming); return; }
         LifeEngine.HazardHits(_life, Share(_life, coming.Id, coming.DangerTier), here.Prepared); Struck?.Invoke(coming);
     }
 
@@ -114,15 +116,20 @@ public sealed class Hazards
     {
         if (!inIt || prepared || _life.FormsTaken.Contains("tundra_bear")) { _inCold = Math.Max(0, _inCold - seconds); return 0; }
         var numb = Math.Max(0, _inCold + seconds - Spec.FreezingWaterAfterSeconds); _inCold = Math.Min(Spec.FreezingWaterAfterSeconds, _inCold + seconds);
-        return Math.Min(seconds, numb) * Spec.FreezingWaterPerSecond;
+        return Math.Min(seconds, numb) * Spec.FreezingWaterPerSecond * Resisted("cold_resistance");
     }
 
+    /// <summary>The share of maximum HP that lava takes in this time. The burn comes on top.</summary>
+    public double Scorch(double seconds) => seconds * Spec.LavaPerSecond * Resisted("fire_resistance");
+
+    private double Resisted(string skill) => LifeEngine.IsActive(_life, skill) ? Spec.ResistanceMultiplier : 1;
+
     /// <summary>After a revival nothing is on its way any more.</summary>
-    public void Clear() { Coming = null; SecondsLeft = 0; _inCold = 0; }
+    public void Clear() { Coming = null; Waiting = false; SecondsLeft = 0; _inCold = 0; }
 
     public void Keep(Keeper k)
     {
-        _risk = k.It(_risk); _dueAt = k.It(_dueAt); _inCold = k.It(_inCold); SecondsLeft = k.It(SecondsLeft);
+        _risk = k.It(_risk); _dueAt = k.It(_dueAt); _inCold = k.It(_inCold); SecondsLeft = k.It(SecondsLeft); Waiting = k.It(Waiting);
         Coming = k.Maybe(Coming, c => new ComingHazard(k.Text(c?.Id ?? ""), k.It(c?.Sudden ?? false), k.It(c?.DangerTier ?? 0), k.It(c?.Warning ?? 0)));
     }
 }
