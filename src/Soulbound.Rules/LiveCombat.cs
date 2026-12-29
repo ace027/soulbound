@@ -49,7 +49,12 @@ public sealed partial class LiveCombat
     public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); Effort.NearlyDrowned += CameUp; life.Pack.Begin(b => BeastLeft?.Invoke(b)); _hazardDice = hazardDice; if (hazardDice is null) return; Dangers = new Hazards(life, hazardDice); Dangers.Struck += what => _lastHazard = what.Id; Dangers.Ignored += _ => { PracticeGift(); GiftStirred?.Invoke("weatherborn"); }; }
 
     public LifeState Life { get; }
-    public RegionDef Region { get; }
+    public RegionDef Region { get; private set; }
+    /// <summary>The player walked into this region. The first time in a life it counts as visited.</summary>
+    public void Enter(RegionDef region)
+    {
+        if (ReferenceEquals(Region, region) && ReferenceEquals(Life.Here, region)) return; Region = Life.Here = region; Life.CurrentRegion = region.Id; if (Life.VisitedRegions.Add(region.Id)) Life.Bump(Counters.RegionsVisited);
+    }
     public double Time { get; private set; }
     public double Will { get; private set; }
     public double MaxWill => Formulas.MaxWill(_c.Config.Spec.Will, LifeEngine.Derive(Life).Resolve);

@@ -4317,6 +4317,7 @@
     "ui.pile": "Pick up what lies here",
     "ui.pile.still": "What lies here is too heavy to carry",
     "ui.place.eastern_mill": "The eastern mill",
+    "ui.place.found": "{0}, {1}",
     "ui.place.mill_hill": "The mill hill",
     "ui.place.old_ruin": "The old ruin",
     "ui.place.stone_bridge": "The stone bridge",

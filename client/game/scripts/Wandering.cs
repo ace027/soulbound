@@ -1,0 +1,32 @@
+using System.Collections.Generic;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>Where the player is in the wide world: which land counts, what they find by coming there, and what the corner of the screen says. <see cref="Whereabouts"/> knows the answers.</summary>
+public partial class Main
+{
+    private const float LookForPlacesEvery = 0.5f;
+    private Whereabouts? _where;
+    private bool _inATown;
+    private float _whereIn;
+    /// <summary>Whose names have been shown. A place shows its name at once, but counts as found only when the fighting is over.</summary>
+    private readonly HashSet<string> _named = [];
+
+    private void BeginWhere() { _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; _whereIn = 0; _inATown = false; _named.Clear(); }
+
+    private void StepWhere(float dt)
+    {
+        if (Dungeon.Under(_player.Position)) { _hud.Place(Ui.Word(_content, "place.sunfields_dungeon")); _whereIn = 0; return; }
+        if ((_whereIn -= dt) > 0) return; _whereIn = LookForPlacesEvery;
+        if (_where is null) { _hud.Place(Areas.NameOf(_content, _fight.Region.Id)); return; }
+        var (x, z) = _world.Wide!.There(_player.Position.X, _player.Position.Z); _inATown = _where.InTown(x, z); if (_where.Ashore(x, z)) _fight.Enter(_where.At(x, z)); if (_fallen is not null) return;
+        foreach (var place in _where.FoundFrom(x, z))
+        {
+            if (_fight.Found(place)) continue; if (_named.Add(place.Id)) _hud.Notice("place.found", Areas.PlaceName(_content, place.Id), Areas.NameOf(_content, place.Land));
+            if (_fight.Discover(place) is { } gained) { OnGained(gained); GD.Print($"Found {place.Id} for {gained.Xp:0} XP."); }
+        }
+        var area = _where.AreaAt(x, z); _hud.Place(area is not null && _fight.Found(new Findable(area, _fight.Region.Id)) ? Areas.PlaceName(_content, area) : Areas.NameOf(_content, _fight.Region.Id));
+    }
+}

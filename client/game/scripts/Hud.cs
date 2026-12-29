@@ -300,7 +300,7 @@ public partial class Hud : CanvasLayer
     /// <summary>The words of that offer, for the tests.</summary>
     internal string? Offered { get; private set; }
     /// <summary>The name in the corner: a place of its own, or the region.</summary>
-    public void Place(string? key) { var name = key is null ? _content.Name("region", "sunfields") : Ui(key); if (_place.Text != name) _place.Text = name; }
+    public void Place(string name) { if (_place.Text != name) _place.Text = name; }
     public string PlaceName => _place.Text;
     /// <summary>The name and level beside the portrait, for the tests.</summary>
     internal string Named => _name.Text;
