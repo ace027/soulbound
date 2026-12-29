@@ -31,6 +31,7 @@ public class SavedLifeTests
         Gear Some(string kind) { var g = new Gear(); Fill(g, ref next); g.Kind = kind; return g; }
         l.Belongings = new Belongings { Coin = ++next, Main = Some("sword"), Suit = Some("plate") }; l.Belongings.Goods["steel"] = ++next; l.Belongings.Goods["iron"] = ++next; l.Belongings.Bag.AddRange([Some("bow"), new Gear { Kind = "wand" }]);
         l.StageLog.Add(new StageReach(3, 1.5, 2.5, 9)); l.Meal = new Meal("core", ++next + 0.2, ++next + 0.5); l.Begun["sword:iron"] = ++next + 0.7;
+        var known = new Acquaintance(); Fill(known, ref next); known.Memories.AddRange([new Memory("gift", 1.5), new Memory("talk", 2.5)]); known.Asked["news"] = ++next; known.Told.Add("self"); known.Seen.Add("kind"); l.People["posy_millard"] = known; l.People["cob_penny"] = new Acquaintance();
 
         var back = Again(Bytes(l));
 
@@ -38,6 +39,7 @@ public class SavedLifeTests
             if (p.Name == "Skills") Assert.Equivalent(l.Skills.Values.ToList(), back.Skills.Values.ToList(), strict: true);
             else if (p.Name == "Birthright") Assert.Equivalent(l.Birthright, back.Birthright, strict: true);
             else if (p.Name == "Belongings") Assert.Equivalent(l.Belongings, back.Belongings, strict: true);
+            else if (p.Name == "People") Assert.Equivalent(l.People, back.People, strict: true);
             else Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));
         Assert.Equal(l.Skills.Keys, back.Skills.Keys); Assert.Equal(l.Counters.Keys, back.Counters.Keys);   // in the same order
@@ -48,7 +50,7 @@ public class SavedLifeTests
     public void ALifeSavedBeforeBirthrightsStillLoads()
     {
         var l = NewLife(); l.LifeLevel = 7; var saved = Bytes(l);
-        const int added = 1 + 4 + 4 + 1 + 4 + 1 + 4 + 1;   // no birthright, no titles, none earned, none shown, no forms taken, no spell, no order, no belongings
+        const int added = 1 + 4 + 4 + 1 + 4 + 1 + 4 + 1 + 4;   // no birthright, no titles, none earned, none shown, no forms taken, no spell, no order, no belongings, nobody met
         var old = saved[..^added]; old[0] = 1; var back = Again(old);
         Assert.Equal(7, back.LifeLevel); Assert.Null(back.Birthright); Assert.Empty(back.Titles); Assert.Equal(saved, Bytes(back));
     }

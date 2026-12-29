@@ -58,6 +58,13 @@ public partial class Main
             case "fight-waits":
                 await Back(); await Until(() => _still <= 0, 6); at = _fight.Time; await Wait(0.3); Must(_fight.Time > at, "without a key it goes on by itself"); break;
 
+            // ---- a talk ----
+            case "talk": case "talk-again":
+                await Back(); _world.Age = WorldClock.AgeAt(_world.Days, 12); await Wait(0.2); var posy = _folk.All.First(p => p.Def.Id == "posy_millard"); string Knows() => _fight.Life.People.TryGetValue(posy.Def.Id, out var known) ? $"Posy remembers {string.Join(" ", known.Memories.Select(m => m.Kind))}, asked {string.Join(" ", known.Asked.Keys)}, told {string.Join(" ", known.Told)}, on day {known.Day}" : "Posy has met nobody"; if (step == "talk-again") GD.Print(Knows());
+                Stand(posy.Position + new Vector3(1.3f, 0, 0), -Mathf.Pi / 2); await Wait(0.3); await Press(Key.E); await Until(() => _talk is not null); await Wait(0.2);
+                if (step == "talk-again") { var again = _talk!.Choices["ask.news"]; Must(again.Disabled || _fight.Life.People[posy.Def.Id].Told.Contains("news"), "the same can't be tried again today"); _talk.Close(); break; }
+                await Hit(_talk!.Choices["ask.news"]); await Wait(0.1); await Hit(_talk.Choices["threaten"]); Must(_fight.Life.People[posy.Def.Id].Asked.ContainsKey("news"), $"she answers: {_talk.Says}"); GD.Print(Knows()); OS.Kill(OS.GetProcessId()); break;
+
             // ---- fallen ----
             case "fall":
                 await Back(); await Fight(3); _fight.Life.Hp = 0.5; await Until(() => _fallen is not null); await Wait(3.5); var left = _fight.RevivalSecondsLeft; AskToClose(); await Wait(0.3);

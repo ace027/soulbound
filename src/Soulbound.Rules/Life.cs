@@ -78,6 +78,8 @@ public sealed class LifeState
     public double AteAtMinute { get; set; }
     /// <summary>Work that was begun and not finished, by recipe, with the seconds put into it. Its materials are spent.</summary>
     public Dictionary<string, double> Begun { get; } = [];
+    /// <summary>What has passed between this life and the people it has met. They know the life, not the soul: the next one starts as a stranger.</summary>
+    public Dictionary<string, Acquaintance> People { get; } = [];
 
     /// <summary>All XP this life has earned, whatever it was spent on (a diagnostic; levels spend it).</summary>
     public double XpEarned { get; set; }
