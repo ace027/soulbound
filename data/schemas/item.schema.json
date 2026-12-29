@@ -56,7 +56,8 @@
               "fish",
               "plant",
               "kit",
-              "practice"
+              "practice",
+              "trap"
             ]
           },
           "sold": {
@@ -124,6 +125,8 @@
                 "type": "number",
                 "exclusiveMinimum": 0
               },
+              "trap": { "type": "boolean", "description": "It is laid on the ground and holds the first who steps on it" },
+              "power": { "type": "number", "exclusiveMinimum": 0, "description": "The blow a trap strikes with" },
               "revives": {
                 "type": "number",
                 "exclusiveMinimum": 0,
@@ -314,7 +317,8 @@
               "tailoring",
               "carpentry",
               "alchemy",
-              "cooking"
+              "cooking",
+              "trap_making"
             ]
           },
           "station": {
@@ -348,6 +352,7 @@
             "type": "number",
             "exclusiveMinimum": 0
           },
+          "onlyWithSkill": { "type": "boolean", "description": "Whoever lacks its craft can't make it at all" },
           "luck": {
             "type": "boolean"
           },

@@ -89,13 +89,16 @@ public sealed class UseDef
     public double Days { get; set; }
     /// <summary>A meal helps "health", "core" or "rest", by <see cref="Strength"/>, until the next one.</summary>
     public string? Meal { get; set; }
+    /// <summary>It is laid on the ground and holds the first who steps on it. A blow of <see cref="Power"/> comes with it, if it has any.</summary>
+    public bool Trap { get; set; }
+    public double Power { get; set; }
     /// <summary>The only category of races it works on.</summary>
     public string? Only { get; set; }
 
     /// <summary>The same thing made better or worse: what it gives changes, or how long it lasts if it gives nothing that can be more or less.</summary>
     internal UseDef Times(double by)
     {
-        var it = (UseDef)MemberwiseClone(); it.Health *= by; it.Motes *= by; it.Strength *= by; it.Days *= by; if (Strength <= 0) it.Lasts *= by;
+        var it = (UseDef)MemberwiseClone(); it.Health *= by; it.Motes *= by; it.Strength *= by; it.Power *= by; it.Days *= by; if (Strength <= 0) it.Lasts *= by;
         return it;
     }
 }

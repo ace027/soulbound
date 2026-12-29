@@ -181,6 +181,7 @@
         "blackroot_depths"
       ],
       "teaches": null,
+      "teachesHere": "trap_making",
       "terror": false,
       "humanoid": false
     },
