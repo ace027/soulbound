@@ -25,7 +25,8 @@ public class RaceSkillTests
         // Whoever builds one of these takes it off the list. A skill that does nothing and doesn't wait would be forgotten.
         string[] waits = ["bone_charm", "cairn", "unholy_banner", "legion_of_bone", "echoes", "taste_of_lore", "stolen_craft", "memory_theft", "mind_palace", "pestilence", "library_of_the_dead", "endless_grudge", "undying_post", "foretell", "requiem", "fates_thread", "gentle_passage",
             "walking_keep", "battlements", "gear_banner", "calculated_future", "symbiosis", "masters_link", "shared_breath", "grafting", "borrowed_spells", "adaptive_graft", "spell_copy", "living_elixir", "twin_graft", "page_cast", "perfect_chimera", "mind_vault",
-            "bond_charm", "battle_chorus", "silver_court", "court_of_whispers", "brute_force", "siege_breaker", "patient_mind", "crimson_pact", "tyrants_grip", "horde"];
+            "bond_charm", "battle_chorus", "silver_court", "court_of_whispers", "brute_force", "siege_breaker", "patient_mind", "crimson_pact", "tyrants_grip", "horde",
+            "moon_ward", "unfading_page", "eyrie", "sky_dominion", "prophecy", "highborn_command", "serpent_court", "forest_guardian"];
         Assert.Equal(waits.Order(), C.RaceSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id).Order());
     }
 
@@ -140,6 +141,64 @@ public class RaceSkillTests
         var (_, saint) = Born("skeleton", "gravekeeper", "barrow_tender", "cairnwright", "barrow_saint"); Assert.True(saint.AtPeaceWith(C.Creatures["forest_wolf"], 5)); Assert.False(saint.AtPeaceWith(C.Creatures["forest_wolf"], 5, fighting: true));
         var soul = new SoulRecord { LastKiller = "forest_wolf" }; Assert.Equal(1, new RacePowers(LifeEngine.Create(C, C.Races["revenant"], 0, soul), new RaceRecord()).Deals("player", true));
         Assert.False(Born("clay_golem").Now.Speaks); Assert.True(Born("clay_golem", "stone_golem", "bedrock_golem", "awakened_golem").Now.Speaks);
+    }
+
+    // ---- beasts
+
+    [Fact]
+    public void ABeastEatsAndCarriesLittle()
+    {
+        foreach (var id in new[] { "wolf", "hawk", "serpent", "bear" })
+        {
+            var (_, now) = Born(id); Assert.All(C.Races[id].Forms.Select(f => f.Id).Append(id), f => Assert.True(C.RaceSkills.ByForm.ContainsKey(f), f)); Assert.True(now.Body is { NoGear: true, NoHands: true, HealingItems: 0, Eats: { Health: 0.1, Seconds: 10 } }); Assert.False(now.Speaks); Assert.True(now.Carries("coin"));
+            Assert.Equal(id is "wolf" or "bear", now.Carries("material")); Assert.False(now.Carries("sword"));
+        }
+        var (_, naga) = Born("serpent", "constrictor", "great_constrictor", "naga"); Assert.True(naga.Speaks && naga.Carries("sword") && naga.Body is { NoGear: false, NoHands: false, HealingItems: 1, SuitShare: 0.8 }); Assert.Equal(0.8, Born("bear").Now.Walks);
+        Assert.True(Born("hawk", "storm_hawk", "tempest_hawk", "roc").Now.Carries("sword"));
+    }
+
+    [Fact]
+    public void WhoeverGainsSpeechGainsMoreDiscipline() => Assert.Equal(C.RaceSkills.Skills.Where(s => s.Form is not null && s.Body?.Speaks == true && C.Races[s.Race].Category == "beast").Select(s => s.Form!).Order(), C.Will.Discipline.SpeechForms.Order());
+
+    [Fact]
+    public void AWolfCallsItsPack()
+    {
+        string[] pack = ["dire_wolf", "grey_hunter", "alpha_wolf", "packmaster", "wolf_king", "wolf_sovereign"]; double[] worth = [.. new[] { "wolf", "alpha_wolf", "wolf_sovereign" }.Select(f => C.RaceSkills.ByForm[f].Raises!.Power)]; Assert.Equal([0.8, 1.6, 2.4], worth);   // one companion, a pair, a Golem Lord's three
+        Assert.Equal((2, 5, 8), (Born("wolf").Now.Raises!.Count, Born("wolf", pack[..3]).Now.Raises!.Count, Born("wolf", pack).Now.Raises!.Count));
+        var (_, dire) = Born("wolf", pack[..1]); Assert.Equal(("bleed", 0.25), (dire.BlowAdds.Single().Status, dire.BlowAdds.Single().Share)); Assert.True(Born("wolf", pack[..2]).Now.Senses("tracks", 5000, false)); Assert.True(Born("wolf", pack[..5]).Now.BlowsIgnoreArmor);
+        var (_, dusk) = Born("wolf", "shadow_wolf", "dusk_stalker"); Assert.Equal((3, 1.5), (dusk.Ambush(1.5), dire.Ambush(1.5))); Assert.True(dusk.HiddenIn("night", true));
+        var howl = Move("terror_howl", Born("wolf", "dire_wolf", "grey_hunter", "warg", "war_warg").Now); Assert.Equal(["fear", "stun"], howl.Statuses.Select(x => x.Status)); Assert.Equal(0, howl.Each);
+    }
+
+    [Fact]
+    public void AHawkFliesOutOfReachUntilItDives()
+    {
+        var (_, hawk) = Born("hawk"); Assert.Equal((false, true, true, false), (hawk.InReach(3.1), hawk.InReach(3), hawk.InReach(10, 0.5), hawk.InReach(10, 1))); Assert.Equal((10.4, 7.28), (hawk.FlightSpeed(false), Math.Round(hawk.FlightSpeed(true), 9))); Assert.Null(Born("wolf").Now.Flies); Assert.Equal(0, Born("wolf").Now.FlightSpeed(false));
+        Assert.Equal(C.Config.Spec.Taming.MountMetersPerSecond, hawk.FlightSpeed(false)); Assert.Equal(20, C.Config.Spec.Moving.Stamina.Pool / hawk.Flies!.StaminaPerSecond);
+        var (_, storm) = Born("hawk", "storm_hawk", "tempest_hawk", "thunderbird"); Assert.Equal(10.4, storm.FlightSpeed(true)); Assert.True(Move("thunder_dive", storm).Skill.Dive);
+        var (_, owl) = Born("hawk", "dusk_owl", "moon_owl"); Assert.Equal((true, false, false), (owl.Senses("hidden", 20, true), owl.Senses("hidden", 20, false), owl.Senses("hidden", 40, true)));
+        var pinned = Move("impale", Born("hawk", "dusk_owl", "moon_owl", "shrike", "butcher_shrike").Now); Assert.Equal(["bind", "bleed"], pinned.Statuses.Select(x => x.Status));
+        var (l, phoenix) = Born("hawk", "storm_hawk", "tempest_hawk", "roc", "great_roc", "roc_king", "phoenix"); Assert.Equal(1, phoenix.Rise(["melee"], false)!.Health); l.ClockMinutes += 10 * C.Config.Spec.Time.InGameDayRealMinutes; Assert.Null(phoenix.Rise(["melee"], false)); Assert.Equal("spirit", phoenix.Body.Category);
+    }
+
+    [Fact]
+    public void ASerpentPoisonsAndHolds()
+    {
+        var (_, now) = Born("serpent"); Assert.Equal(("poison", 0.25, 3), (now.BlowAdds.Single().Status, now.BlowAdds.Single().Share, now.BlowAdds.Single().Stacks));
+        Assert.False(Move("crush", Born("serpent", "constrictor").Now).Silences); Assert.True(Move("crush", Born("serpent", "constrictor", "great_constrictor").Now).Silences);
+        Assert.Equal((2, 4), (Move("stone_gaze", Born("serpent", "viper", "pit_viper", "basilisk").Now).Statuses[0].Seconds, Move("stone_gaze", Born("serpent", "viper", "pit_viper", "basilisk", "elder_basilisk").Now).Statuses[0].Seconds));
+        var (l, hydra) = Born("serpent", "viper", "pit_viper", "basilisk", "elder_basilisk", "twinhead_serpent", "hydra"); Assert.Equal(1.45, hydra.Deals("forest_wolf", true), 9); Assert.Equal(0.3, hydra.Rise(["fire"], false)!.Health); Assert.Null(hydra.Rise(["fire"], false)); l.ClockMinutes += C.Config.Spec.Time.InGameDayRealMinutes; Assert.NotNull(hydra.Rise(["fire"], false));
+        var (_, deep) = Born("serpent", "viper", "pit_viper", "sea_serpent", "deep_serpent"); Assert.Equal((0, 0.01), (deep.Mends(1), deep.Mends(1, place: "deep_water"))); Assert.False(deep.Body.Drowns);
+    }
+
+    [Fact]
+    public void ABearSleepsAndHolds()
+    {
+        var (l, now) = Born("bear"); Assert.Null(now.Sleep(true)); Assert.Equal((1, 1), now.Sleep(false) is { } s ? (s.Minutes, s.Days) : default); Assert.Null(now.Sleep(false)); l.ClockMinutes += C.Config.Spec.Time.InGameDayRealMinutes; Assert.NotNull(now.Sleep(false));
+        string[] rage = ["frost_bear", "tundra_bear", "blood_bear", "berserker_bear", "mountain_bear", "titan_bear"]; var (_, blood) = Born("bear", rage[..4]); Assert.Equal((0.25, 0), (blood.Frenzied(0.2), blood.Frenzied(0.4))); Assert.Equal((5, null), (blood.Holds(false), blood.Holds(true))); Assert.Equal("slow", blood.BlowAdds.Single().Status); Assert.True(blood.FreeOf("breaking_ice"));
+        var (_, titan) = Born("bear", rage); Assert.Equal((5, 10), (titan.Struck(10, [], false, false, area: true).Damage, titan.Struck(10, [], false, false).Damage)); Assert.Equal(1.45, titan.Health, 9);
+        var (_, wall) = Born("bear", "cave_bear", "old_cave_bear", "ironhide_bear", "bulwark_bear"); Assert.Equal((0, 1, 1), (wall.AlliesTake(3, true, true), wall.AlliesTake(3, false, true), wall.AlliesTake(3, true, false))); Assert.False(wall.Suffers("bleed")); Assert.Equal(1.2, wall.Armor);
+        Assert.Equal(("chill", 4.0), Born("bear", "frost_bear", "tundra_bear", "glacier_bear", "rime_bear").Now.Answers(C.Creatures["forest_wolf"], 2)); Assert.True(Born("bear", "cave_bear", "old_cave_bear", "spirit_bear", "grove_bear").Now.AtPeaceWith(C.Creatures["cave_bear"], 5));
     }
 
     [Fact]
