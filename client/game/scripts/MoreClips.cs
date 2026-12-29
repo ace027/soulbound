@@ -113,7 +113,7 @@ public partial class Main
     /// <summary>In an upright picture the pages get larger letters, and a talk two choices in a row.</summary>
     private void Fit()
     {
-        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null || _start is not null ? 620 : _weaving is not null ? 860 : _skills is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
+        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
         if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright();
     }
 
@@ -124,7 +124,15 @@ public partial class Main
     private async Task Townsfolk(float seconds, double hour, double until, bool empty = false)
     {
         Light(hour); Quiet(); Stand(_world.On(Land.Town.X, Land.Town.Y - 48), 0); await Prepare(0.3f); var (begin, end) = (Over(Land.Town.X + 0.5f, 2.3f, Land.Town.Y - 45), Over(Land.Town.X - 0.5f, 2.6f, Land.Town.Y - 21));
-        await Film(seconds, t => { if (until != hour) Light(Mathf.Lerp(hour, until, t)); _folk.Visible = !empty; _player.Visible = false; var at = begin.Lerp(end, until == hour ? t : 0.75f + 0.25f * t); _camera.Look(at, at + new Vector3(Mathf.Lerp(-1.5f, 2.5f, t), -0.7f, 10), Lens(56)); });
+        await Film(seconds, t => { if (until != hour) Light(Mathf.Lerp(hour, until, t)); _folk.Visible = !empty; _player.Visible = false; _fight.Life.Quests.Board.Clear(); var at = begin.Lerp(end, until == hour ? t : 0.75f + 0.25f * t); _camera.Look(at, at + new Vector3(Mathf.Lerp(-1.5f, 2.5f, t), -0.7f, 10), Lens(56)); });
+    }
+
+    /// <summary>In the evening they sit and stand together by the tavern. From near, so that an upright picture is full of them.</summary>
+    private async Task Tavern(float seconds)
+    {
+        Light(19.3); Quiet(); Stand(_world.On(Land.Town.X, Land.Town.Y - 48), 0); await Prepare(0.3f); var (begin, end) = (Over(Land.Town.X + 2.2f, 1.5f, Land.Town.Y - 27.5f), Over(Land.Town.X + 1.6f, 1.7f, Land.Town.Y - 20.5f)); var middle = Over(Land.Town.X + 9, 1.1f, Land.Town.Y - 20.5f);
+        await Film(seconds, t => { _player.Visible = false; _fight.Life.Quests.Board.Clear();   // no lights over people who have work: this is the view without the display
+            _camera.Look(begin.Lerp(end, Mathf.SmoothStep(0, 1, t)), middle, Lens(44)); });
     }
 
     /// <summary>Up to a market stall, a bow for sale, and a hide sold.</summary>
