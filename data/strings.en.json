@@ -2873,7 +2873,7 @@
     "ui.craft.part_lacks": "✗ {0} × {1}  ·  you have {2}",
     "ui.craft.rank": "Craft rank {0}  ·  {1} levels in craft skills",
     "ui.craft.ready": "Enough for {0}",
-    "ui.craft.ready_new": "Never cooked before  ·  enough for {0}",
+    "ui.craft.ready_new": "New dish  ·  enough for {0}",
     "ui.craft.repaired": "As good as new: {0}",
     "ui.craft.repairing": "Repairing {0}",
     "ui.craft.risky": "One part of this is above your craft rank, so it can go wrong. It can also turn out better than ever.",
