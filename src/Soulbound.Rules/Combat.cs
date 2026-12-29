@@ -55,12 +55,14 @@ public sealed class FightOptions
     public Random? CriticalDice { get; init; }
     /// <summary>The player's companions. Null: nobody fights beside the player.</summary>
     public Pack? Beasts { get; init; }
+    /// <summary>What the companions did in this fight: their damage, and how many fell.</summary>
+    public CompanionTally Beside { get; } = new();
 }
+
+public sealed class CompanionTally { public double Damage { get; set; } public int Fell { get; set; } }
 
 public sealed class FightResult
 {
-    public double CompanionDamage { get; set; }
-    public int CompanionsFell { get; set; }
     public bool Won { get; set; }
     public bool Fled { get; set; }
     public bool Died { get; set; }
@@ -134,7 +136,7 @@ public static class Combat
             if (beside.Count > 0 && rng.NextDouble() >= 1.0 / (1 + beside.Count))   // ASSUMED: a foe goes for the player as often as for each companion. In the game it takes the nearest.
             {
                 var hit = beside[rng.Next(beside.Count)]; o.Beasts!.Hurt(hit, Formulas.Damage(spec.Combat, ac.CreatureTiers[f.Def.Tier].Power, f.Lf, playerMit) * Variance(rng, ac.DamageVariance));
-                if (hit.FellAt is not null) { beside.Remove(hit); res.CompanionsFell++; if (beside.Count == 0) nextBite = double.PositiveInfinity; }
+                if (hit.FellAt is not null) { beside.Remove(hit); o.Beside.Fell++; if (beside.Count == 0) nextBite = double.PositiveInfinity; }
                 return;
             }
             if (rng.NextDouble() < (parry ? ac.ParryBlockChance : ac.BlockChance))
@@ -178,7 +180,7 @@ public static class Combat
             {
                 if (foes.FirstOrDefault(f => f.Fights) is not { } tg) break;   // they leave alone whoever gave up
                 if (l.VowKeeper) continue;
-                var bite = o.Beasts!.Bite(tg.Armor, tg.Lf) * Variance(rng, ac.DamageVariance); tg.Hp -= bite; res.CompanionDamage += bite; res.PlayerDamage += bite; res.TotalDamage += bite;   // it counts as the player's act
+                var bite = o.Beasts!.Bite(tg.Armor, tg.Lf) * Variance(rng, ac.DamageVariance); tg.Hp -= bite; o.Beside.Damage += bite; res.PlayerDamage += bite; res.TotalDamage += bite;   // it counts as the player's act
                 if (!tg.Alive) res.Killed.Add(tg); GiveUp();
             }
             nextBite += spec.Taming.BiteSeconds;
@@ -254,7 +256,7 @@ public static class Combat
             }
         }
 
-        if (res.CompanionDamage > 0 && spec.Taming.Bonds.Keys.LastOrDefault(l.Skills.ContainsKey) is { } bond) { res.SkillUses[bond] = 1; l.Skills[bond].UsesSingle++; }
+        if (o.Beside.Damage > 0 && spec.Taming.Bonds.Keys.LastOrDefault(l.Skills.ContainsKey) is { } bond) { res.SkillUses[bond] = 1; l.Skills[bond].UsesSingle++; }
         res.Seconds = t;
         res.Died = hp <= 0;
         res.Won = !res.Died && !res.Fled && foes.All(f => !f.Alive);

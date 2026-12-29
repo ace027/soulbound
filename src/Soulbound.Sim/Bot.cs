@@ -747,7 +747,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var res = Combat.Fight(_c, l, foes, opts, rng);
         Encounters.Apply(_c, l, res, foes, opts, startFrac, rng);
         if (AwayFor(def2) is > 0 and var away && res.Killed.Count + res.Spared.Count > 0) bot.BackAt[(region.Id, def2.Id)] = bot.Clock + (seek + res.Seconds) / 60 + away;
-        _world?.OnFight(bot, res, st, def2, l.Stage);
+        _world?.OnFight(bot, res, opts.Beside, st, def2, l.Stage);
         _world?.OnKills(bot, res.Killed, chosen.Party); _world?.OnSpared(bot, res.Spared, chosen.Party);
         if (chosen.Party > 1)
         {

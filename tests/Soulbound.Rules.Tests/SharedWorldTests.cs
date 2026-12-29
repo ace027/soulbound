@@ -26,8 +26,8 @@ public class SharedWorldTests
     public void CoinSourcesAndSinksMatchTheItemsTab()
     {
         var e = Spec.Economy;
-        Assert.Equal([2, 5, 20, 80, 500], Economy.CreatureTiers.Select(t => Economy.CreatureCoin(e, t, 1)));
-        Assert.Equal(80.0 / 3, Economy.CreatureCoin(e, "champion", 3), 9);           // split among the party
+        Assert.Equal([1, 2.5, 10, 40, 250], Economy.CreatureTiers.Select(t => Economy.CreatureCoin(e, t, 1)));
+        Assert.Equal(40.0 / 3, Economy.CreatureCoin(e, "champion", 3), 9);           // split among the party
         Assert.Equal([50.0, 300.0], new[] { Economy.QuestCoin(e, 1), Economy.QuestCoin(e, 5) });
         Assert.Equal(10, Economy.RepairCost(e, 100, 0), 9);                          // 10% of base price for a full repair
         Assert.Equal(5, Economy.RepairCost(e, 100, 0.5), 9);
@@ -193,7 +193,7 @@ public class SharedWorldTests
     [Fact]
     public void WithEverySystemOffTheSharedWorldPlaysExactlyLikePhaseOne()
     {
-        var (_, shared) = Play(6, 24, 8, new WorldSwitches(false, false, false, false));
+        var (_, shared) = Play(6, 24, 8, new WorldSwitches(false, false, false, false, false, false, false, false));
         var alone = BotFactory.Build(Content, 6, 24, shares: Asm.MixSpecShares); var sim = new Simulator(Content, 8);
         foreach (var b in alone) sim.Run(b);
         Assert.Equal(alone.SelectMany(b => b.Lives).Select(l => (l.BotId, l.RaceId, l.LifeLevel, l.Essence, l.PlayHours, l.End)), shared.SelectMany(b => b.Lives).Select(l => (l.BotId, l.RaceId, l.LifeLevel, l.Essence, l.PlayHours, l.End)));
@@ -297,24 +297,25 @@ public class SharedWorldTests
         return l;
     }
 
-    private static FightResult Hunt(LifeState l, bool beside, int seed)
+    private static (FightResult Fight, CompanionTally Beside) Hunt(LifeState l, bool beside, int seed)
     {
         l.Hp = LifeEngine.Derive(l).MaxHp; foreach (var b in l.Pack.Companions) { l.Pack.Revive(b, 1); b.Health = 1; }
         var foe = Combat.MakeFoe(Content, Content.Creatures["cave_bear"], l.LifeLevel);
-        return Combat.Fight(Content, l, [foe], new FightOptions { Region = Content.Regions["underdeep"], Beasts = beside ? l.Pack : null }, new Random(seed));
+        var o = new FightOptions { Region = Content.Regions["underdeep"], Beasts = beside ? l.Pack : null };
+        return (Combat.Fight(Content, l, [foe], o, new Random(seed)), o.Beside);
     }
 
     [Fact]
     public void ACompanionShortensFightsAndTakesSomeOfTheBlows()
     {
         var l = Tamer(20); var alone = Enumerable.Range(0, 40).Select(i => Hunt(l, false, i)).ToList(); var beside = Enumerable.Range(0, 40).Select(i => Hunt(l, true, i)).ToList();
-        Assert.All(alone, r => Assert.Equal(0, r.CompanionDamage)); Assert.All(beside, r => { Assert.True(r.CompanionDamage > 0); Assert.Contains("animal_taming", r.SkillUses.Keys); });
-        Assert.True(beside.Average(r => r.Seconds) < alone.Average(r => r.Seconds)); Assert.True(beside.Average(r => r.DamageTaken) < alone.Average(r => r.DamageTaken));
+        Assert.All(alone, r => Assert.Equal(0, r.Beside.Damage)); Assert.All(beside, r => { Assert.True(r.Beside.Damage > 0); Assert.Contains("animal_taming", r.Fight.SkillUses.Keys); });
+        Assert.True(beside.Average(r => r.Fight.Seconds) < alone.Average(r => r.Fight.Seconds)); Assert.True(beside.Average(r => r.Fight.DamageTaken) < alone.Average(r => r.Fight.DamageTaken));
         Assert.True(Combat.PredictHpFraction(Content, l, Content.Creatures["cave_bear"], 20, 1, beasts: l.Pack) > Combat.PredictHpFraction(Content, l, Content.Creatures["cave_bear"], 20, 1));
     }
 
     [Fact]
-    public void ACompanionOfAVowKeeperHurtsNobody() => Assert.Equal(0, Hunt(Tamer(20, vow: true), true, 1).CompanionDamage);
+    public void ACompanionOfAVowKeeperHurtsNobody() => Assert.Equal(0, Hunt(Tamer(20, vow: true), true, 1).Beside.Damage);
 
     [Fact]
     public void BotsFindCompanionsAndNobodyDoesWithoutThem()

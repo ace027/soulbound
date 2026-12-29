@@ -46,11 +46,11 @@ public sealed partial class SharedWorld
     }
 
     /// <summary>Companions in a fight that is over.</summary>
-    private void CompanionsFought(BotAgent bot, FightResult fight)
+    private void CompanionsFought(BotAgent bot, FightResult fight, CompanionTally beside)
     {
         bot.World.FightSeconds = fight.Seconds; if (!On.Companions || bot.Life.Pack.Companions.Count == 0) return;
         if (fight.Won) bot.Life.Pack.Won();
-        Tally(bot, "fell", fight.CompanionsFell); if (fight.CompanionDamage > 0) Tally(bot, "fights beside");
+        Tally(bot, "fell", beside.Fell); if (beside.Damage > 0) Tally(bot, "fights beside");
     }
 
     private static void Tally(BotAgent bot, string what, double by = 1) { if (by != 0) bot.World.Beasts[what] = bot.World.Beasts.GetValueOrDefault(what) + by; }

@@ -58,10 +58,10 @@ public sealed partial class SharedWorld
     }
 
     /// <summary>Wear from one fight with creatures.</summary>
-    public void OnFight(BotAgent bot, FightResult fight, Stats st, CreatureDef foe, int stage)
+    public void OnFight(BotAgent bot, FightResult fight, CompanionTally beside, Stats st, CreatureDef foe, int stage)
     {
         WorldState.Add(bot.World.FightsByTier, foe.Tier, stage, 1); WorldState.Add(bot.World.FightMinutesByTier, foe.Tier, stage, fight.Seconds / 60);
-        CompanionsFought(bot, fight); if (!On.Gear) return;
+        CompanionsFought(bot, fight, beside); if (!On.Gear) return;
         var own = bot.Life.Belongings!; var g = bot.World.Gear; g.Fights++; if (own.Worn.Any(p => p.Broken)) g.FightsBroken++;
         if (own.Main is { } main) main.Condition = Math.Max(0, main.Condition - fight.Seconds * GearRules.BlowsThatLand / (100 * ItemRules.WeaponSecondsPerPercent));
         if (own.Suit is { } suit) suit.Condition = Math.Max(0, suit.Condition - fight.DamageTaken / (100 * ItemRules.ArmorHealthPerPercent * st.MaxHp));

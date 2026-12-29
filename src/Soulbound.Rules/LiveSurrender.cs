@@ -30,7 +30,7 @@ public sealed partial class LiveCombat
     {
         if (!Surrendered(foe)) return null;
         LetsGo(foe); if (Life.Belongings is not { } own || foe.Empty) return 0;
-        var coin = (int)(Spec.Economy.CreatureCoin[foe.Def.Tier] * Sparing.CoinShare); own.Coin += coin; return coin;
+        var coin = Economy.Whole(Spec.Economy.CreatureCoin[foe.Def.Tier] * Sparing.CoinShare, _rng); own.Coin += coin; return coin;
     }
 
     /// <summary>A beast that ran has got away.</summary>

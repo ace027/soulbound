@@ -29,7 +29,7 @@ public class SparingTests
     {
         var f = Play(); var bandit = Nearly("bandit"); var told = 0; f.GaveUp += foe => { Assert.Same(bandit, foe); told++; }; f.Engage(bandit); Assert.False(f.Surrendered(bandit)); Assert.Null(f.Spare(bandit));
         Assert.True(Hit(f, bandit) > 0); Assert.Equal(1, told); Assert.True(f.Surrendered(bandit)); Assert.True(bandit.Alive); Assert.True(f.InFight); f.Advance(3); Assert.Null(f.FoeStrikes(bandit, true));
-        var coin = (int)(Spec.Economy.CreatureCoin["lesser"] / 2); Assert.Equal(coin, f.Spare(bandit)); Assert.Equal(coin, f.Life.Belongings!.Coin); Assert.Null(f.Spare(bandit)); Assert.Equal(0, f.SwingLands(bandit));
+        var coin = f.Spare(bandit)!.Value; Assert.InRange(coin, Math.Floor(Spec.Economy.CreatureCoin["lesser"] / 2), Math.Ceiling(Spec.Economy.CreatureCoin["lesser"] / 2)); Assert.Equal(coin, f.Life.Belongings!.Coin); Assert.Null(f.Spare(bandit)); Assert.Equal(0, f.SwingLands(bandit));
         var end = Peace(f)!; Assert.Equal((0, 1), (end.Kills, end.Spared)); Assert.Equal(0, end.Loot.Coin); Assert.True(end.Xp > 0);
         var l = f.Life; Assert.Equal((1, 0), (l.Counter(Counters.Spares), l.Counter(Counters.Kills))); Assert.Equal(1, l.Counter(Counters.FightsWon)); Assert.True(l.Lifetime["mercy"] > 0); Assert.Equal((1, 0), (l.Mercy, l.Cruelty));
     }
@@ -67,13 +67,13 @@ public class SparingTests
     [InlineData("bandit")] [InlineData("dire_boar")]
     public void WhoeverIsLetGoLeavesNothingButCoin(string id)
     {
-        var luck = new SavedLuck(5); Find left = new(); int coin = 0, half = Content.Creatures[id].Surrenders ? (int)(Spec.Economy.CreatureCoin[Content.Creatures[id].Tier] / 2) : 0;
+        var luck = new SavedLuck(5); Find left = new(); var coin = 0; var half = Content.Creatures[id].Surrenders ? Spec.Economy.CreatureCoin[Content.Creatures[id].Tier] / 2 : 0;
         for (var i = 0; i < 60; i++)
         {
             var f = new LiveCombat(Content, NewLife(), Content.Regions["sunfields"], luck); f.Life.CurrentRegion = "sunfields"; f.Life.Belongings = new Belongings(); var foe = Nearly(id); f.Engage(foe); Hit(f, foe); Assert.True(foe.GaveUp); if (foe.Def.Surrenders) f.Spare(foe); else f.GotAway(foe);
-            var end = Peace(f)!; Assert.Equal((0, 1), (end.Kills, end.Spared)); Assert.True(end.Loot.Empty && end.TooHeavy.Empty); Assert.Empty(f.Life.Belongings.Goods); Assert.Empty(f.Life.Belongings.Bag); Assert.Equal(half, f.Life.Belongings.Coin); coin += f.Life.Belongings.Coin; left.Add(Loot.From(Content, foe.Def, luck));
+            var end = Peace(f)!; Assert.Equal((0, 1), (end.Kills, end.Spared)); Assert.True(end.Loot.Empty && end.TooHeavy.Empty); Assert.Empty(f.Life.Belongings.Goods); Assert.Empty(f.Life.Belongings.Bag); Assert.InRange(f.Life.Belongings.Coin, Math.Floor(half), Math.Ceiling(half)); coin += f.Life.Belongings.Coin; left.Add(Loot.From(Content, foe.Def, luck));
         }
-        Assert.Equal(60 * half, coin); Assert.True(left.Goods.Count + left.Gear.Count > 0); if (id == "dire_boar") Assert.Contains(left.Goods.Keys, g => Content.Materials[g].Kind == "meat");   // struck down, they would have left something
+        Assert.InRange(coin, 60 * half - 15, 60 * half + 15); Assert.True(left.Goods.Count + left.Gear.Count > 0); if (id == "dire_boar") Assert.Contains(left.Goods.Keys, g => Content.Materials[g].Kind == "meat");   // struck down, they would have left something
     }
 
     [Fact]
