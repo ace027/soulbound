@@ -50,6 +50,7 @@
         "humanoid",
         "magic"
       ],
+      "faction": "the_crown",
       "wears": ["staff", "wand", "robes"],
       "regions": [
         "sunfields"

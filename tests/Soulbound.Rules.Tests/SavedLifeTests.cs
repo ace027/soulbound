@@ -32,6 +32,7 @@ public class SavedLifeTests
         l.Belongings = new Belongings { Coin = ++next, Main = Some("sword"), Suit = Some("plate") }; l.Belongings.Goods["steel"] = ++next; l.Belongings.Goods["iron"] = ++next; l.Belongings.Bag.AddRange([Some("bow"), new Gear { Kind = "wand" }]);
         l.StageLog.Add(new StageReach(3, 1.5, 2.5, 9));
         var known = new Acquaintance(); Fill(known, ref next); known.Memories.AddRange([new Memory("gift", 1.5), new Memory("talk", 2.5)]); known.Asked["news"] = ++next; known.Told.Add("self"); known.Seen.Add("kind"); l.People["posy_millard"] = known; l.People["cob_penny"] = new Acquaintance();
+        foreach (var s in l.Standings.Values) Fill(s, ref next);
 
         var back = Again(Bytes(l));
 
@@ -40,6 +41,7 @@ public class SavedLifeTests
             else if (p.Name == "Birthright") Assert.Equivalent(l.Birthright, back.Birthright, strict: true);
             else if (p.Name == "Belongings") Assert.Equivalent(l.Belongings, back.Belongings, strict: true);
             else if (p.Name == "People") Assert.Equivalent(l.People, back.People, strict: true);
+            else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
             else Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));
         Assert.Equal(l.Skills.Keys, back.Skills.Keys); Assert.Equal(l.Counters.Keys, back.Counters.Keys);   // in the same order

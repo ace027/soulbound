@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 7;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember
+    public const byte Format = 8;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -26,6 +26,8 @@ public static class SavedLife
         Write(w, l.Titles); Write(w, l.TitlesEarned); w.Write(l.ChosenTitle ?? ""); Write(w, l.FormsTaken); w.Write(l.Learning ?? ""); Write(w, l.BarOrder);
         w.Write(l.Belongings is not null); if (l.Belongings is { } own) Write(w, own);
         w.Write(l.People.Count); foreach (var (id, known) in l.People) { w.Write(id); Write(w, known); }
+        w.Write(l.Standings.Count); foreach (var (id, s) in l.Standings) { w.Write(id); w.Write(s.Now); w.Write(s.Changed); w.Write(s.Known); w.Write(s.SmallDay); w.Write(s.SmallToday); }
+        w.Write(l.Mercy); w.Write(l.Cruelty); w.Write(l.KindDay);
     }
 
     private static void Write(BinaryWriter w, Belongings own)
@@ -52,7 +54,7 @@ public static class SavedLife
             l.Skills[s.Id] = s;
         }
         for (var n = r.ReadInt32(); n > 0; n--) l.StageLog.Add(new StageReach(r.ReadInt32(), r.ReadDouble(), r.ReadDouble(), r.ReadInt32()));
-        if (format < 2) { FillForms(l); return l; }
+        if (format < 2) { FillForms(l); Reputation.Begin(l, null); return l; }
         if (r.ReadBoolean()) l.Birthright = new BirthrightState { Id = r.ReadString(), Points = r.ReadDouble(), Level = r.ReadInt32(), Echo = r.ReadBoolean(), Spent = r.ReadBoolean() };
         foreach (var titles in (List<string>[])[l.Titles, l.TitlesEarned]) for (var n = r.ReadInt32(); n > 0; n--) titles.Add(r.ReadString());
         l.ChosenTitle = r.ReadString() is { Length: > 0 } chosen ? chosen : null;
@@ -61,6 +63,9 @@ public static class SavedLife
         if (format >= 5) for (var n = r.ReadInt32(); n > 0; n--) l.BarOrder.Add(r.ReadString());
         if (format >= 6 && r.ReadBoolean()) l.Belongings = ReadBelongings(r);
         if (format >= 7) for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); l.People[id] = ReadAcquaintance(r); }
+        if (format < 8) { Reputation.Begin(l, null); return l; }   // a life from before there were factions starts where its race does
+        for (var n = r.ReadInt32(); n > 0; n--) l.Standings[r.ReadString()] = new Standing { Now = r.ReadDouble(), Changed = r.ReadDouble(), Known = r.ReadBoolean(), SmallDay = r.ReadInt32(), SmallToday = r.ReadDouble() };
+        l.Mercy = r.ReadDouble(); l.Cruelty = r.ReadDouble(); l.KindDay = r.ReadInt32();
         return l;
     }
 

@@ -119,6 +119,7 @@ public sealed partial class LiveCombat
         foe.Hp -= damage; if (_ailing.TryGetValue(foe, out var ails)) Wake(ails);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); }
+        Wrong(foe);
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
         if (blow) GiftAfterHit(foe);
         CountBlow(foe, physical && !lingers, offFace);
@@ -162,13 +163,13 @@ public sealed partial class LiveCombat
     // ---- the creatures -------------------------------------------------------
 
     /// <summary>A creature turns on the player. It can't land a blow for a moment, the same moment as in the simulator.</summary>
-    public void Engage(Foe foe) { if (foe.Alive && !Fallen) Join(foe); }
+    public void Engage(Foe foe) { if (!foe.Alive || Fallen) return; ComesForMe(foe); Join(foe); }
 
     /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing. A guard works against spells and spirits as well, but only melee blows teach Parry or can be answered with it.</summary>
     public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true)
     {
         if (!foe.Alive || Fallen) return null;
-        Join(foe);
+        ComesForMe(foe); Join(foe);
         if (Time < foe.NextAttack || HelplessFor(foe) > 0) return null;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe);
         if (Untouchable) return new Blow(BlowOutcome.Missed, 0, false);
@@ -272,7 +273,7 @@ public sealed partial class LiveCombat
         var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
-        CountFight(); Spoils(summary);
+        CountFight(); Spoils(summary); Settle();
         _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _ailing.Clear();
         return summary;
     }

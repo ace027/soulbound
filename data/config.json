@@ -540,6 +540,15 @@
         "shard": 15
       }
     },
+    "karma": {
+      "_comment": "Numbers tab, Karma values (first values, not yet played). A pull is points / (points + softening). Kindness is one everyday mercy, once per in-game day.",
+      "kindness": 1,
+      "surrenderedKill": 2,
+      "muchWeakerKill": 5,
+      "vowKill": 50,
+      "contestedVowMultiplier": 0.5,
+      "softening": 50
+    },
     "pvp": {
       "_comment": "Multiplayer, Items, New Players, Races and Simulation tabs.",
       "lootFractionWilds": 0.5,
@@ -1332,6 +1341,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Karma counts deeds (approved 2026-12-29 by the review thread): the karma values moved from assumed.sharedWorld.karma to spec.karma, because the Numbers tab holds them now. No value changed. New there: kindness 1 (one mercy per in-game day) and surrenderedKill 2, both from the spec. The soul's tallies no longer add up mercy and cruelty affinity.",
       "Runs 23 to 28 (the 22 other races, no existing value changed, nothing tuned): added assumed.trials.slowAffinityKeepsXp false, which only a comparison run turns on, and eight counters in assumed.bots.counterActions, so bots know what to do for the new deeds. ASSUMED for the new races, as for the first ones: affinityBonus 0.25 and baseArmor 20 for bodies, 0 for spirits. ASSUMED readings, approved 2026-12-29 by the review thread for the simulator only: 2 days in a place is 80 played minutes, a piece of ore is one piece of metal, 'where your element is strong' is aether above 1, tundra is frostreach, rimehold, glacier_gate and whiteout_expanse, and 'hunting your last life's killer' is 10 kills of its kind.",
       "The soul light (ASSUMED, looks only): new block assumed.soulLight, which gives a soul's light its color from the way it lives. Nothing else reads it, no existing value changed and simulator reports stay the same.",
       "Melee and defense skills (game only, approved 2026-12-28 by the review thread): added assumed.liveTechniques with the numbers the Skill Catalog leaves open for each skill in it. Test values, picked before any run and not tuned. The simulator doesn't read them, and its reports are byte for byte the same.",
@@ -1446,12 +1456,6 @@
         "attackerFleeBelowHp": 0.25,
         "duskDays": 5,
         "contestedInDuskMinTier": 4
-      },
-      "karma": {
-        "muchWeakerKill": 5,
-        "vowKill": 50,
-        "contestedVowMultiplier": 0.5,
-        "softening": 50
       },
       "vow": {
         "takeChance": {

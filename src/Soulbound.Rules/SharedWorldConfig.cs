@@ -47,7 +47,6 @@ public sealed class SharedWorldAssumed
     public Dictionary<string, double> MixSpecShares { get; set; } = new();
     public EconomyAssumed Economy { get; set; } = new();
     public PvpAssumed Pvp { get; set; } = new();
-    public KarmaAssumed Karma { get; set; } = new();
     public VowAssumed Vow { get; set; } = new();
 }
 
@@ -90,8 +89,11 @@ public sealed class PvpAssumed
     public int ContestedInDuskMinTier { get; set; }
 }
 
-public sealed class KarmaAssumed
+/// <summary>Numbers tab, Karma values.</summary>
+public sealed class KarmaSpec
 {
+    public double Kindness { get; set; }
+    public double SurrenderedKill { get; set; }
     public double MuchWeakerKill { get; set; }
     public double VowKill { get; set; }
     public double ContestedVowMultiplier { get; set; }

@@ -40,7 +40,7 @@ public static class Pvp
     /// <summary>Cruelty added to the killer's soul. Killing a bountied player is never cruel, unless they keep the vow (Multiplayer tab).</summary>
     public static double CrueltyFor(GameConfig c, bool muchWeaker, bool vowKeeper, bool victimHasBounty, Zone zone)
     {
-        var k = c.Assumed.SharedWorld.Karma;
+        var k = c.Spec.Karma;
         if (vowKeeper) return k.VowKill * (zone == Zone.Contested ? k.ContestedVowMultiplier : 1);
         return muchWeaker && !victimHasBounty ? k.MuchWeakerKill : 0;
     }
@@ -55,15 +55,12 @@ public static class Pvp
         return zone switch { Zone.Contested => c.Spec.Pvp.LootFractionContested, Zone.Wilds => c.Spec.Pvp.LootFractionWilds, _ => 0 };
     }
 
-    /// <summary>How strongly one karma tally pulls, from 0 (no history) toward 1. Mercy and cruelty are separate tallies: mercy never cancels cruelty (Factions tab).</summary>
-    public static double KarmaPull(KarmaAssumed k, double tally) => tally / (tally + k.Softening);
-
     /// <summary>Races tab: mercy leans the draw toward Spirit and Humanoid, cruelty toward Monster and Undead.</summary>
     public static double RaceWeight(GameConfig c, string category, double mercy, double cruelty)
     {
-        var k = c.Assumed.SharedWorld.Karma;
-        if (c.Spec.Pvp.MercyRaceCategories.Contains(category)) return 1 + c.Spec.Pvp.MaxKarmaTilt * KarmaPull(k, mercy);
-        return c.Spec.Pvp.CrueltyRaceCategories.Contains(category) ? 1 + c.Spec.Pvp.MaxKarmaTilt * KarmaPull(k, cruelty) : 1;
+        var k = c.Spec.Karma;
+        if (c.Spec.Pvp.MercyRaceCategories.Contains(category)) return 1 + c.Spec.Pvp.MaxKarmaTilt * Karma.Pull(k, mercy);
+        return c.Spec.Pvp.CrueltyRaceCategories.Contains(category) ? 1 + c.Spec.Pvp.MaxKarmaTilt * Karma.Pull(k, cruelty) : 1;
     }
 
     /// <summary>0 below the threshold, then tier 1 to 5 as the kills add up.</summary>

@@ -98,7 +98,7 @@ public static class Birthrights
             if (past.Life is { } life)
                 foreach (var d in b.DrawnBy)
                 {
-                    var by = d.Karma is { } karma ? 1 + c.Config.Spec.Pvp.MaxKarmaTilt * Pvp.KarmaPull(c.Config.Assumed.SharedWorld.Karma, karma == "mercy" ? soul.Mercy : soul.Cruelty)
+                    var by = d.Karma is { } karma ? 1 + c.Config.Spec.Pvp.MaxKarmaTilt * Karma.Pull(c.Config.Spec.Karma, karma == "mercy" ? soul.Mercy : soul.Cruelty)
                         : Fits(c, soul, life, past.KilledBy, d) ? asm.DrawnByMultiplier : 1;
                     w *= by; drawn |= by > 1.1;   // a trace of karma is not worth telling
                 }

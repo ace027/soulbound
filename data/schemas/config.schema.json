@@ -28,6 +28,7 @@
         "rarityDrawWeights",
         "economy",
         "pvp",
+        "karma",
         "items",
         "status",
         "healing"
@@ -170,6 +171,20 @@
             "betweenPlayersSeconds": { "type": "number", "minimum": 0 },
             "worksOn": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
             "firstThings": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } }
+          }
+        },
+        "karma": {
+          "type": "object",
+          "required": [ "kindness", "surrenderedKill", "muchWeakerKill", "vowKill", "contestedVowMultiplier", "softening" ],
+          "additionalProperties": false,
+          "properties": {
+            "_comment": { "type": "string" },
+            "kindness": { "type": "number", "minimum": 0 },
+            "surrenderedKill": { "type": "number", "minimum": 0 },
+            "muchWeakerKill": { "type": "number", "minimum": 0 },
+            "vowKill": { "type": "number", "minimum": 0 },
+            "contestedVowMultiplier": { "type": "number", "minimum": 0 },
+            "softening": { "type": "number", "exclusiveMinimum": 0 }
           }
         },
         "items": {
@@ -355,7 +370,6 @@
             "mixSpecShares",
             "economy",
             "pvp",
-            "karma",
             "vow"
           ],
           "properties": {

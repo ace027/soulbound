@@ -25,10 +25,10 @@ public class GameCreatureTests
     public void ASlayerHuntsMonstersAndLeavesOthersAlone()
     {
         var slayer = Content.Creatures["slayer"];
-        Assert.True(slayer.AttacksFirst(Content.Races["slime"]));
-        Assert.False(slayer.AttacksFirst(Content.Races["human"]));
-        Assert.False(Content.Creatures["battlemage"].AttacksFirst(Content.Races["slime"]));
-        Assert.True(Content.Creatures["bandit"].AttacksFirst(Content.Races["human"]));
+        Assert.True(slayer.AttacksFirst(TestData.NewLife("slime")));
+        Assert.False(slayer.AttacksFirst(TestData.NewLife()));
+        Assert.False(Content.Creatures["battlemage"].AttacksFirst(TestData.NewLife()));
+        Assert.True(Content.Creatures["bandit"].AttacksFirst(TestData.NewLife()));
     }
 
     [Theory]

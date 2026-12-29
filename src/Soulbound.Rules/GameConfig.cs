@@ -49,6 +49,7 @@ public sealed class SpecConfig
     public ItemsSpec Items { get; set; } = new();
     public StatusSpec Status { get; set; } = new();
     public HealingSpec Healing { get; set; } = new();
+    public KarmaSpec Karma { get; set; } = new();
     public PvpSpec Pvp { get; set; } = new();
     public BirthrightsSpec Birthrights { get; set; } = new();
 }
