@@ -209,7 +209,7 @@ public static class ReportBuilder
         }
         var deepLives = ended.Count(l => l.LifeLevel > Formulas.LifeLevelAtStage(c.Config.Spec.Levels, l.MaxStage) + 2 * c.Config.Spec.Levels.StageGates[Math.Min(l.MaxStage, 6) - 1]);
         L($"{deepLives} lives ran more than twice their current form's gate past it. A form whose deed is locked keeps leveling (the spec allows waiting), so a life stuck at stage 5 behind a Stage 6 deed no bot can do piles up levels, and with them Essence.");
-        L($"Lives per bot: mean {Num.F(lives.Count / (double)run.Bots)}. Falls: {bots.Sum(b => b.FallsTotal)}, revived by an ally: {bots.Sum(b => b.RevivedTotal)} ({Num.F(100.0 * bots.Sum(b => b.RevivedTotal) / Math.Max(1, bots.Sum(b => b.FallsTotal)))}%), souls let go straight away: {bots.Sum(b => b.FinishedOffTotal)}.");
+        L($"Lives per bot: mean {Num.F(lives.Count / (double)run.Bots)}. Falls: {bots.Sum(b => b.FallsTotal)}, revived by an ally: {bots.Sum(b => b.RevivedTotal)} ({Num.F(100.0 * bots.Sum(b => b.RevivedTotal) / Math.Max(1, bots.Sum(b => b.FallsTotal)))}%), souls let go straight away: {bots.Sum(b => b.FinishedOffTotal)}. Spirits that dispersed instead: {bots.Sum(b => b.DispersedTotal)}.");
         L();
         L("Final stage by personality (all lives):");
         L();

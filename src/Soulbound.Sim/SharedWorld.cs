@@ -60,7 +60,7 @@ public sealed class WorldState
 }
 
 /// <summary>One finished life, in the same order as the bot's life records.</summary>
-public sealed record WorldLife(int BotId, string Personality, string RaceId, int Stage, double PlayHours, bool Vow, bool Oathbreaker, int PlayerKills, double CoinAtEnd, double MercyPull, double CrueltyPull, bool First);
+public sealed record WorldLife(int BotId, string Personality, string RaceId, int Stage, double PlayHours, bool Vow, bool Oathbreaker, int PlayerKills, double CoinAtEnd, double MercyPull, double CrueltyPull, bool First, int Dispersed = 0);
 
 /// <summary>One attack by a player on a player, where, what the victim was last doing, and how it ended.</summary>
 public sealed record AttackRecord(double Day, string Attacker, string Victim, string AttackerRace, string VictimRace, int AttackerStage, int VictimStage, int AttackerLevel, int VictimLevel, double PowerRatio,
@@ -208,7 +208,7 @@ public sealed partial class SharedWorld
         if (!turningEnded && w.Wallet.Coin > 0) Market.Burn(w.Wallet, w.Wallet.Coin, "lost at death");
         if (On.Gear) w.GearLives.Add(new GearLife(bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.Gear.WornAt.GetValueOrDefault("fine", -1), w.Gear.WornAt.GetValueOrDefault("masterwork", -1), w.Gear.WornAt.GetValueOrDefault("legendary", -1), w.Gear.Fights, w.Gear.FightsBroken, w.Gear.Kits));
         w.Lives.Add(new WorldLife(bot.Id, bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.VowTaken, l.Oathbreaker, l.PlayerKills, w.Wallet.Coin,
-            Karma.Pull(_c.Config.Spec.Karma, bot.Soul.Mercy), Karma.Pull(_c.Config.Spec.Karma, bot.Soul.Cruelty), bot.Soul.Lives <= 1));
+            Karma.Pull(_c.Config.Spec.Karma, bot.Soul.Mercy), Karma.Pull(_c.Config.Spec.Karma, bot.Soul.Cruelty), bot.Soul.Lives <= 1, bot.DispersedThisLife));
     }
 
     // ------------------------------------------------------------- economy

@@ -38,6 +38,10 @@ public sealed class BotAgent
     public double PassAfterIdleHours { get; set; }
     public int FallsTotal { get; set; }
     public int RevivedTotal { get; set; }
+    /// <summary>What this life remembers of its race and of being a spirit, for the Anchor.</summary>
+    public (RaceRecord Race, SpiritRecord Spirit) Body { get; set; } = (new(), new());
+    public int DispersedThisLife { get; set; }
+    public int DispersedTotal { get; set; }
     public int FinishedOffTotal { get; set; }
     /// <summary>Top-up bots exist only to bring a short race up to the minimum lives per race: their first life is forced to that race.</summary>
     public bool TopUp { get; init; }
@@ -99,7 +103,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     {
         bot.BudgetMinutes = bot.HoursPerDay * 60;
         bot.Clock = day * 1440.0 + bot.Rng.NextDouble() * (1440 - bot.BudgetMinutes);
-        LifeEngine.Advance(bot.Life, Math.Max(0, bot.Clock - bot.Life.ClockMinutes), playing: false);
+        LifeEngine.Advance(bot.Life, Math.Max(0, bot.Clock + bot.Body.Race.Skipped - bot.Life.ClockMinutes), playing: false);
     }
 
     /// <summary>Take one step and move the bot's clock past it.</summary>
@@ -135,7 +139,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var race = bot.ForceFirstRace is { } forced && bot.Soul.Lives == 0 ? _c.Races[forced] : SoulEngine.DrawRace(_c, bot.Soul, bot.Rng, _world?.On.Karma == true);
         bot.Life = LifeEngine.Create(_c, race, bot.Clock, bot.Soul);
         if (race.Elements.Length > 0) LifeEngine.ChooseElement(bot.Life, race.Elements[bot.Rng.Next(race.Elements.Length)]);   // in the game the player chooses
-        bot.Region = "sunfields"; bot.RevivedThisLife = 0; bot.XpAtHours.Clear(); bot.PressOnUntil = 0;
+        bot.Region = Birthplace; bot.Body = (new(), new()); bot.DispersedThisLife = 0; bot.RevivedThisLife = 0; bot.XpAtHours.Clear(); bot.PressOnUntil = 0;
         bot.Life.CurrentRegion = bot.Region; bot.Life.VisitedRegions.Add(bot.Region);
         PickGoal(bot);
         bot.TargetBranch = bot.GoalFormId;   // the branch it picked at birth
@@ -780,12 +784,27 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         return _cfg.Assumed.Pacing.MeditationSeconds;
     }
 
+    private const string Birthplace = "sunfields";
+    /// <summary>
+    /// A spirit without Resonance disperses instead of falling (Magic tab). True if it is back at its Anchor: a day has passed for its body alone. False if that took the last of the Anchor.
+    /// ASSUMED: the Anchor stands where the life began, the bot never moves it, and nobody finds it. What the spirit carries stays with it.
+    /// </summary>
+    private bool Disperses(BotAgent bot)
+    {
+        var l = bot.Life; bot.DispersedThisLife++; bot.DispersedTotal++;
+        if (!new SpiritBody(l, new RacePowers(l, bot.Body.Race), bot.Body.Spirit).Reform()) return false;
+        l.LingeringDamage = 0; l.Hp = LifeEngine.Derive(l).MaxHp * _c.RaceSkills.Spirit.ReformsWith; l.CurrentRegion = bot.Region = Birthplace;
+        return true;
+    }
+
     /// <summary>The character falls. Allies may revive them within the window; otherwise the life ends and the soul is distilled. Returns seconds spent waiting.</summary>
     internal double Fall(BotAgent bot, string cause, LifeState? killer = null)
     {
         var l = bot.Life; var rev = _cfg.Assumed.Revival; var rng = bot.Rng; var time = _cfg.Spec.Time;
         bot.FallsTotal++;
-        if (rng.NextDouble() < rev.AllyRevivalChance)
+        var spirit = !_cfg.Assumed.Trials.SpiritsHaveNoAnchor && LifeEngine.Derive(l).Spirit;
+        if (spirit && Disperses(bot)) return 0;
+        if (!spirit && rng.NextDouble() < rev.AllyRevivalChance)
         {
             var wait = rev.HelpArrivesWithinMinutes[0] + rng.NextDouble() * (rev.HelpArrivesWithinMinutes[1] - rev.HelpArrivesWithinMinutes[0]);
             LifeEngine.Revive(l, wait);
@@ -794,7 +813,8 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
             return wait * 60;
         }
         double waited;
-        if (rng.NextDouble() < rev.LetGoImmediatelyChance) { waited = 0; bot.FinishedOffTotal++; }
+        if (spirit) waited = 0;   // nobody can help one whose Anchor is gone
+        else if (rng.NextDouble() < rev.LetGoImmediatelyChance) { waited = 0; bot.FinishedOffTotal++; }
         else waited = time.RevivalWindowRealMinutes;
         var distillation = SoulEngine.Distill(_c, bot.Soul, l, cause);
         if (killer is not null) distillation = distillation with { DeathImprint = SoulEngine.SeedPlayerDeathImprint(_c, bot.Soul, killer) };

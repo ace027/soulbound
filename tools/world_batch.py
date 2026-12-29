@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from batch import MIN_LIVES, has_died, parse_seeds, spread
 
+GRIEFER_TARGET = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'config.json'), encoding='utf-8'))['spec']['pvp']['maxGrieferDeathShare']
 PEOPLE = ['fighter', 'explorer', 'crafter', 'peaceful', 'casual', 'griefer']
 KINDS = {'a Humanoid': ('human', 'elf', 'dwarf', 'beastfolk'), 'a Spirit': ('wisp', 'dryad', 'elemental', 'fae', 'mycelium'), 'a Monster': ('slime', 'goblin', 'lamia', 'ogre'), 'an Undead': ('skeleton', 'ghoul', 'revenant', 'banshee')}
 
@@ -34,7 +35,7 @@ def metrics(rep):
     victims = [l for l in died if l['Personality'] != 'griefer']; put('deaths by a Griefer, among those who are not Griefers', ratio(sum(l['End'] == 'died to player:griefer' for l in victims), len(victims)), 'share', len(victims))
     mine = [x['PlayerKills'] for x in W if x['Personality'] == 'griefer']; put('Griefer lives with a bounty (3 kills or more)', ratio(sum(k >= 3 for k in mine), len(mine)), 'share', len(mine))
     put('Griefer kills per Griefer play hour', ratio(len(byg), ghours), 'rate', len(byg))
-    put('Griefer kills per play hour that would just meet the 15% target', ratio(0.15 / 0.85 * (len(died) - len(byg)), ghours), 'rate', len(died))
+    put(f'Griefer kills per play hour that would just meet the {GRIEFER_TARGET:.0%} target', ratio(GRIEFER_TARGET / (1 - GRIEFER_TARGET) * (len(died) - len(byg)), ghours), 'rate', len(died))
     G = [a for a in A if a['Attacker'] == 'griefer']; K = [a for a in G if a['Outcome'] == 'killed']
     put('Griefer attacks that kill', ratio(len(K), len(G)), 'share', len(G))
     if G and 'Stalked' in G[0]:   # reports from before run 34 don't hold these
@@ -118,6 +119,10 @@ def metrics(rep):
         ls = [l for l in L if l['RaceId'] in races]; h = sum(l['PlayHours'] for l in ls); n = len(ls); foes = sum(has_died(l) and l['End'] != 'died to hazard' and not l['End'].startswith('died to player:') for l in ls)
         put(f'{name}, as a race: median life h', st.median([l['PlayHours'] for l in ls]) if ls else None, 'num', n); put(f'{name}, as a race: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), n), 'share', n); put(f'{name}, as a race: reached Stage 3', ratio(sum(l['MaxStage'] >= 3 for l in ls), n), 'share', n)
         put(f'{name}, as a race: killed by a creature, per 100 h', ratio(100 * foes, h), 'rate', n); put(f'{name}, as a race: killed by a player, per 100 h', ratio(100 * sum(l['End'].startswith('died to player:') for l in ls), h), 'rate', n)
+        for how, by in (('by a creature', lambda e: e.startswith('died to') and e != 'died to hazard' and not e.startswith('died to player:')), ('by a hazard', lambda e: e == 'died to hazard'), ('by a player', lambda e: e.startswith('died to player:')), ('by anything', lambda e: e.startswith('died to'))):
+            put(f'{name}, as a race: lives ended {how}', ratio(sum(by(l['End']) for l in ls), n), 'share', n)
+        if 'Dispersed' in W[0]:   # reports from before the Anchor leave these rows out
+            gone = [x['Dispersed'] for x in W if x['RaceId'] in races]; put(f'{name}, as a race: lost all Resonance, per 100 h', ratio(100 * sum(gone), h), 'rate', n); put(f'{name}, as a race: came back at the Anchor, of those times', ratio(sum(gone) - sum(has_died(l) for l, x in zip(L, W) if x['RaceId'] in races and x['Dispersed']), sum(gone)), 'share', sum(gone))
         put(f'{name}, as a race: levels gained per hour', ratio(sum(l['LifeLevel'] - 1 for l in ls), h), 'rate', n)
     if w.get('hazards'):   # reports from before hazards had kinds leave this row out
         struck = sum(v for k, v in w['hazards'].items() if k != 'resisted'); put('hazards that a skill made milder', ratio(w['hazards'].get('resisted', 0), struck), 'share', int(struck))
@@ -163,7 +168,6 @@ def cell(v, unit): md, lo, hi, _ = spread(v); return f'{fmt(md, unit)} [{fmt(lo,
 
 def total(runs, k): return sum(r[k][2] for r in runs.values())
 
-GRIEFER_TARGET = 0.15
 GRIEFER_NOTE = 'The share of deaths rises when other dangers get milder, even if Griefers kill no more people. It also rests on how often Griefers go looking for a victim, which is assumed (`stalkChance`): in run 34 the share was 22.8%, and 7.6% when none of them did.'
 
 def griefers(R):
