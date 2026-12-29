@@ -18,7 +18,7 @@ public partial class Main
     {
         async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
         var tries = int.Parse(Asked("--tries") ?? "20"); var field = new Vector3(60, 0, -40); var beats = 0;
-        var kinds = Kind.Wild.Concat(Kind.All).Where(k => !k.KeepsRoom && !k.Townsfolk && DuelLevels.ContainsKey(_content.Creatures[k.Id].Tier) && (_duels == "" || _duels!.Split(',').Contains(k.Id))).ToList();
+        var kinds = Kind.Wild.Concat(Kind.All).Append(Kind.Deathknight).DistinctBy(k => k.Id).Where(k => !k.KeepsRoom && !k.Townsfolk && DuelLevels.ContainsKey(_content.Creatures[k.Id].Tier) && (_duels == "" || _duels!.Split(',').Contains(k.Id))).ToList();
         foreach (var kind in kinds)
         {
             var def = _content.Creatures[kind.Id]; var level = DuelLevels[def.Tier]; int won = 0; List<double> took = [], left = [], blows = []; _blows.Clear();
