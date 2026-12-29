@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 9;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers
+    public const byte Format = 10;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -31,6 +31,35 @@ public static class SavedLife
         w.Write(l.AteAtMinute); w.Write(l.Meal is not null); if (l.Meal is { } meal) { w.Write(meal.What); w.Write(meal.Share); w.Write(meal.UntilMinute); }
         w.Write(l.Begun.Count); foreach (var (recipe, seconds) in l.Begun) { w.Write(recipe); w.Write(seconds); }
         w.Write(l.Prepared.Count); foreach (var (by, until) in l.Prepared) { w.Write(by); w.Write(until); }
+        Write(w, l.Quests);
+        w.Write(l.Lesson is not null); if (l.Lesson is { } lesson) { w.Write(lesson.Skill); w.Write(lesson.Until); Write(w, lesson.From); }
+        Write(w, l.LessonsLearned);
+    }
+
+    private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
+    private static void ReadInto(BinaryReader r, Dictionary<string, double> d) { for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); d[name] = r.ReadDouble(); } }
+
+    private static void Write(BinaryWriter w, QuestBook book)
+    {
+        w.Write(book.Held.Count);
+        foreach (var q in book.Held) { w.Write(q.Id); w.Write(q.Promised); w.Write(q.Step); w.Write(q.Since); w.Write(q.Health); Write(w, q.Parts); Write(w, q.Ways); Write(w, q.Tried); }
+        Write(w, book.Done); Write(w, book.Paid); w.Write(book.BoardDay); Write(w, book.Board); Write(w, book.Emptied);
+        w.Write(book.LastRaid); w.Write(book.Raid is not null); if (book.Raid is not { } raid) return;
+        w.Write(raid.Day); w.Write(raid.ByAChampion); w.Write(raid.ByGuards); w.Write(raid.ByPlayer); w.Write(raid.Missed); w.Write(raid.Killed); w.Write(raid.Guards.Length); foreach (var g in raid.Guards) w.Write(g); Write(w, raid.Foes);
+    }
+
+    private static void ReadQuests(BinaryReader r, QuestBook book)
+    {
+        void Texts(ICollection<string> into) { for (var n = r.ReadInt32(); n > 0; n--) into.Add(r.ReadString()); } void Counts(Dictionary<string, int> into) { for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); into[id] = r.ReadInt32(); } }
+        for (var held = r.ReadInt32(); held > 0; held--)
+        {
+            var q = new HeldQuest { Id = r.ReadString(), Promised = r.ReadBoolean(), Step = r.ReadInt32(), Since = r.ReadDouble(), Health = r.ReadDouble() };
+            Texts(q.Parts); Texts(q.Ways); Counts(q.Tried); book.Held.Add(q);
+        }
+        Counts(book.Done); Counts(book.Paid); book.BoardDay = r.ReadInt32(); Texts(book.Board); Texts(book.Emptied);
+        book.LastRaid = r.ReadInt32(); if (!r.ReadBoolean()) return;
+        var (day, mighty, guards, player, missed, killed) = (r.ReadInt32(), r.ReadBoolean(), r.ReadDouble(), r.ReadDouble(), r.ReadBoolean(), r.ReadBoolean()); var left = new double[r.ReadInt32()]; for (var i = 0; i < left.Length; i++) left[i] = r.ReadDouble();
+        book.Raid = new Raid { Day = day, ByAChampion = mighty, ByGuards = guards, ByPlayer = player, Missed = missed, Killed = killed, Guards = left }; Texts(book.Raid.Foes);
     }
 
     private static void Write(BinaryWriter w, Belongings own)
@@ -73,6 +102,10 @@ public static class SavedLife
         l.AteAtMinute = r.ReadDouble(); if (r.ReadBoolean()) l.Meal = new Meal(r.ReadString(), r.ReadDouble(), r.ReadDouble());
         for (var n = r.ReadInt32(); n > 0; n--) { var recipe = r.ReadString(); l.Begun[recipe] = r.ReadDouble(); }
         for (var n = r.ReadInt32(); n > 0; n--) { var by = r.ReadString(); l.Prepared[by] = r.ReadDouble(); }
+        if (format < 10) return l;
+        ReadQuests(r, l.Quests);
+        if (r.ReadBoolean()) { l.Lesson = new Lesson { Skill = r.ReadString(), Until = r.ReadDouble() }; ReadInto(r, l.Lesson.From); }
+        ReadInto(r, l.LessonsLearned);
         return l;
     }
 

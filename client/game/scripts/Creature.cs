@@ -40,8 +40,30 @@ public sealed partial class Creature : Actor
     public bool Hidden => _hidden;
     /// <summary>Thrown off balance, for the tests.</summary>
     internal bool Dazed => _mood == Mood.Stagger;
-    /// <summary>Whether it goes for this player without being struck first.</summary>
-    public bool Hostile => !Foe.GaveUp && (_angered || Foe.Def.AttacksFirst(_fight.Life) && !_fight.LeavesAlone(Foe));
+    /// <summary>Whether it goes for this player without being struck first. Raiders never go for someone who keeps the vow of peace.</summary>
+    public bool Hostile => !Foe.GaveUp && (_angered || !_waits && Foe.Def.AttacksFirst(_fight.Life) && !_fight.LeavesAlone(Foe) && !(Foe.Raids && _fight.Life.VowKeeper));
+    /// <summary>It stands here for a quest or came with a raid, and never comes back.</summary>
+    public bool Once => Foe.ForQuest is not null || Foe.Raids;
+    /// <summary>It gave up the chase and walks back.</summary>
+    public bool Heading => _mood == Mood.Home;
+    /// <summary>Where it goes while nothing else is on its mind: to a guard, or to somebody the player brings along.</summary>
+    public Vector3? Orders { get; set; }
+    private Action<Foe>? _serves;
+    private bool _waits;
+    private float _swinging;
+
+    /// <summary>What marks it for its quest or raid, now and whenever it is made anew. One that waits minds its own business until someone strikes it.</summary>
+    public void Serve(Action<Foe> mark, bool waits) { _serves = mark; _waits = waits; mark(Foe); }
+    /// <summary>It is gone already, and nobody saw it go.</summary>
+    public void Vanish() { Leave(); _dead = LeavesFor; Visible = false; }
+    /// <summary>It goes away, without a fight.</summary>
+    public void SendOff() { if (_mood is Mood.Dead or Mood.Gone) return; Orders = null; Leave(); }
+    /// <summary>Its hands are free for somebody other than the player: it can act, and either has no fight with the player or lost sight of them.</summary>
+    public bool Free => Foe.Fights && (!Angry || _mood == Mood.Chase && !_fight.Sees(Foe)) && _fight.HelplessFor(Foe) <= 0;
+    /// <summary>A blow at somebody other than the player.</summary>
+    public void Swing(Vector3 at) { Yaw = YawTo(at - Position); _swinging = 0.55f; Show(Kind.Moves[0].StrikeClip ?? Kind.Moves[0].WindClip, 0.05f); }
+    /// <summary>Somebody other than the player struck it.</summary>
+    public void StruckByAnother(Vector3 from) { if (_mood is Mood.Dead or Mood.Gone) return; Flash(Colors.White, 0.35f); if (Foe.Alive) return; _shoveWay = Flat(Position - from).Normalized(); _shove = 3; _mood = Mood.Dead; _dead = 0; _timer = 0; _mark.Visible = false; Show("down", 0.06f); }
     /// <summary>It has surrendered and waits for the player's word.</summary>
     public bool Yields => _mood == Mood.Yield && _fight.Surrendered(Foe);
     /// <summary>It was let go, and is on its way or already away.</summary>
@@ -80,7 +102,7 @@ public sealed partial class Creature : Actor
     public void Reset()
     {
         Foe = Combat.MakeFoe(_fight.Life.Content, _fight.Life.Content.Creatures[Kind.Id], Room < 0 ? 1 : Kind.KeepsRoom ? Numbers.GuardianLevel : Numbers.RoomLevels[Room]);
-        if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent;
+        if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent; _serves?.Invoke(Foe);
         Position = _feet is null ? World.On(_home.X, _home.Z) : _home; Yaw = Kind.Roams > 0 && _den is null ? _rng.RandfRange(0, Mathf.Tau) : _homeYaw;
         _sink = 0; _dead = 0; Model.Position = Vector3.Zero; Visible = true;
         Arm(true); Settle(0); Calm(); Ghost(0); Thaw();
@@ -113,8 +135,8 @@ public sealed partial class Creature : Actor
         if (Foe.Spared) { Leave(); return; }   // the player let it go, or the fight ended without an answer
         if (_mood is Mood.Yield or Mood.Flee) { if (Foe.GaveUp) StepGivenUp(dt, to, gap); else { Arm(true); GoHome(); } return; }
         // Far away and at peace: nothing to see, nothing to work out.
-        if (!Angry && _mood != Mood.Home && gap > Asleep) { Visible = false; return; }
-        Visible = true;
+        if (!Angry && _mood != Mood.Home && Orders is null && gap > Asleep) { Visible = false; return; }
+        Visible = gap <= Asleep * 1.2f || Angry;
 
         if (_fight.HelplessFor(Foe) is > 0 and var held && Solid) { StepHelpless(dt, (float)held, to); return; }
 
@@ -122,6 +144,10 @@ public sealed partial class Creature : Actor
         switch (_mood)
         {
             case Mood.Rest or Mood.Roam when Watch(gap, to, dt): break;   // it saw or heard something
+            case Mood.Rest or Mood.Roam when Orders is { } aim:
+                _mood = Mood.Rest; want = GoFor(aim, dt);
+                break;
+            case Mood.Rest when _waits: break;   // it stays where the quest needs it
             case Mood.Rest:
                 if (_timer <= 0 && Kind.Roams > 0) { _mood = Mood.Roam; _goal = _home + new Vector3(_rng.RandfRange(-1, 1), 0, _rng.RandfRange(-1, 1)) * Kind.Roams * (_den is null ? 1 : 0.4f); _timer = 8; }
                 break;
@@ -140,6 +166,9 @@ public sealed partial class Creature : Actor
                 if (gap > Kind.Notice * 1.25f || OutOfReach()) { Calm(); break; }
                 if (!_fight.Sees(Foe)) { Calm(); break; }
                 if (_timer <= 0) { _fight.Engage(Foe); Hunt(); }
+                break;
+            case Mood.Chase when !_fight.Sees(Foe) && Orders is { } aim:   // it lost the player, but it came for somebody else as well
+                want = GoFor(aim, dt);
                 break;
             case Mood.Chase when !_fight.Sees(Foe):   // it lost the player: it stands and looks about, but its fight isn't over
                 _timer = Math.Max(_timer, 2); TurnToward(Yaw + Mathf.Sin((float)_fight.Time * 1.6f), 2.5f, dt); Show(Kind.Stand, 0.2f);
@@ -177,6 +206,14 @@ public sealed partial class Creature : Actor
             Basis = new Basis(up.Cross(f).Normalized(), up, f);
         }
         Hang(dt);
+    }
+
+    /// <summary>On the way to somebody other than the player, or at them. Returns how fast.</summary>
+    private float GoFor(Vector3 aim, float dt)
+    {
+        _swinging -= dt; _home = Position; _timer = 3; var on = Flat(aim - Position); if (_swinging > 0) return 0;
+        TurnToward(YawTo(on), 6, dt); if (on.Length() <= 1.7f) { Show(Kind.Stand, 0.2f); return 0; }
+        var fast = Kind.Run * 0.8f; Show(Kind.RunClip, 0.2f, fast / Kind.RunPace); return fast;
     }
 
     private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
@@ -253,7 +290,7 @@ public sealed partial class Creature : Actor
     private void GoHome() { _mood = Mood.Home; _timer = 20; _mark.Visible = false; }
     private void Hunt() { _mood = Mood.Chase; _timer = 6; _mark.Visible = false; }
     /// <summary>For filming: the same creature with more health. Call it before the fight starts.</summary>
-    public void Toughen(double times) => Foe = new Foe { Def = Foe.Def, Level = Foe.Level, Lf = Foe.Lf, Armor = Foe.Armor, Hp = Foe.MaxHp * times, MaxHp = Foe.MaxHp * times };
+    public void Toughen(double times) => Foe = new Foe { Def = Foe.Def, Level = Foe.Level, Lf = Foe.Lf, Armor = Foe.Armor, Hp = Foe.MaxHp * times, MaxHp = Foe.MaxHp * times, ForQuest = Foe.ForQuest, Raids = Foe.Raids, Empty = Foe.Empty };
     public void Forget() { if (Solid) { Foe.Hp = Foe.MaxHp; Foe.GaveUp = false; Arm(true); Position = _feet is null ? Position : _home; Calm(); } }
 
     /// <summary>Someone reached for the chest.</summary>
@@ -284,7 +321,7 @@ public sealed partial class Creature : Actor
     }
 
     /// <summary>Make it angry, as a blow would.</summary>
-    public void Provoke() { _angered = true; _fight.Engage(Foe); Hunt(); }
+    public void Provoke() { if (!Solid) return; _angered = true; _fight.Engage(Foe); Hunt(); }
 
     // ---- attacking -----------------------------------------------------------------
 
@@ -382,7 +419,7 @@ public sealed partial class Creature : Actor
     {
         _dead += dt; Visible = _dead < LeavesFor && gap < Asleep;
         if (Visible) { Run(_den is null ? -to : Flat(_den.Way(Position, _den.Landing) - Position), dt); Settle(dt); Hang(dt); }
-        if (_den is null && _dead > _fight.Life.Content.Config.Spec.Sparing.StaysAwayDays * World.Days.DayMinutes * 60) Reset();
+        if (_den is null && !Once && _dead > _fight.Life.Content.Config.Spec.Sparing.StaysAwayDays * World.Days.DayMinutes * 60) Reset();
     }
 
     private void Run(Vector3 way, float dt)
@@ -401,7 +438,7 @@ public sealed partial class Creature : Actor
         if (Spirit) { Foe.Manifestation = Math.Max(0, Foe.Manifestation - dt * 90); Ghost(dt); if (_dead > 0.9f) Visible = false; }
         if (_dead > 1.8f) { _sink += dt * 0.35f; Model.Position = new Vector3(0, -_sink, 0); }
         if (_dead > 4) Visible = false;
-        if (_den is null && _dead > 4 + Kind.Returns) Reset();   // rooms refill on the dungeon's own terms
+        if (_den is null && !Once && _dead > 4 + Kind.Returns) Reset();   // rooms refill on the dungeon's own terms
         else { Settle(dt); Hang(dt); }
     }
 

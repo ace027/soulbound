@@ -49,12 +49,21 @@ public partial class Main
         if (mine && _continue && (_store.Now.Game ?? _store.Before.Game) is { } saved) { Resume(saved); return; }
         GetViewport().Disable3D = true; Hold(false);
         AddChild(_start = new StartScreen()); _start.Setup(_content, _store, mine, why, Peek);
-        _start.Continued += game => { CloseStart(); Resume(game); };
+        _start.Continued += Continue;
         _start.Anew += () => { CloseStart(); _store.BeginAnew(); BeginNew(); };
         _start.Retried += () => { CloseStart(); OpenStore(); };
         _start.Unsaved += () => { CloseStart(); _store.Dispose(); _store = null; BeginNew(); };
         _start.Closed += Leave;
     }
+
+    /// <summary>The first page stays up until everything is where it was, so nobody sees the life wake at the wayshrine for a moment first.</summary>
+    private StartScreen? _cover;
+    private void Continue(SavedGame game)
+    {
+        var page = _start!; _start = null; GetViewport().Disable3D = false; Resume(game);
+        if (_resuming is null) page.QueueFree(); else { _cover = page; page.Layer = 50; GetViewport().Disable3D = true; }
+    }
+    private void Uncover() { if (_cover is null) return; _cover.QueueFree(); _cover = null; GetViewport().Disable3D = false; }
 
     private void CloseStart() { _start!.QueueFree(); _start = null; GetViewport().Disable3D = false; }
 
@@ -97,6 +106,7 @@ public partial class Main
         if (l.Belongings is { } own) { h.Add(own.Coin); foreach (var (id, n) in own.Goods) { h.Add(id); h.Add(n); } foreach (var g in own.All) h.Add(g); h.Add(own.Main); h.Add(own.Off); h.Add(own.Suit); foreach (var g in own.All) h.Add(g.Broken); }
         foreach (var (_, what) in _piles.All) { h.Add(what.Gear.Count); foreach (var (id, n) in what.Goods) { h.Add(id); h.Add(n); } }
         foreach (var (id, known) in l.People) { h.Add(id); h.Add(known.Memories.Count); h.Add(known.Told.Count); h.Add(known.Asked.Count); h.Add(known.GiftDay); }
+        h.Add(l.Quests.Held.Count); foreach (var q in l.Quests.Held) { h.Add(q.Id); h.Add(q.Step); h.Add(q.Parts.Count); h.Add(q.Tried.Count); } foreach (var (id, n) in l.Quests.Done) { h.Add(id); h.Add(n); } h.Add(l.Lesson); h.Add(l.Quests.Raid is null);
         h.Add(_dungeon.State.ChestOpen); h.Add(_dungeon.State.Dark); h.Add(_fight.Fallen); h.Add(_fight.LifeOver);
         return h.ToHashCode();
     }
@@ -118,6 +128,7 @@ public partial class Main
         if (k.It(_fallen is not null) && k.Loading) Fall();
         _fallen?.Keep(k); _idle = k.It(_idle);
         if (k.Since(6)) { _spotAt = k.It(_spotAt); if (k.Loading && _fight.Dangers?.Coming is { Sudden: true }) LaySpot(); }
+        if (k.Since(11)) KeepQuests(k);
     }
 
     private void KeepLooks(Keeper k) { if (k.Text(Here) != Here) { k.Enough = true; return; } _player.KeepLook(k); foreach (var c in _creatures) c.KeepLook(k); }
@@ -150,7 +161,7 @@ public partial class Main
 
     private void PutBack(SavedGame game)
     {
-        _resuming = null; var life = game.Life!;
+        _resuming = null; var life = game.Life!; Uncover();
         try
         {
             Keeper.Load(_content, game.Parts["play"], SavedGame.PlayFormat, Keep); Keeper.Load(_content, game.Parts["looks"], SavedGame.PlayFormat, KeepLooks);
@@ -163,7 +174,7 @@ public partial class Main
         }
         if (Asked("--save") is not null) GD.Print($"Back with {Told()}");
         _fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds); _milestones = Milestones(); _sinceSaved = 0;
-        var under = Dungeon.Under(_player.Position); _dungeon.Visible = under; _world.Below = under ? _dungeon.Power : null; HandOverCrystals(); FindStation(); _camera.Snap(_player.Position); _hud.Refresh(0, _fight, Focus());
+        var under = Dungeon.Under(_player.Position); _dungeon.Visible = under; _world.Below = under ? _dungeon.Power : null; HandOverCrystals(); FindStation(); _camera.Snap(_player.Position, _world); _hud.Refresh(0, _fight, Focus());
         GD.Print($"Back as {Evolution.Name(_fight.Life)}, life {_soul.Lives + 1}, level {_fight.Life.LifeLevel}, {_fight.Life.Hp:0.0} HP, {_fight.Will:0} Will, at {_player.Position}, in a fight {_fight.InFight}, fallen {_fight.Fallen}");
         if (_fight.LifeOver && _fallen is not { Dark: false }) EnterDrift(game.Parts.GetValueOrDefault("draw"));
         else if (_bot is null && !_fight.Fallen && (_fight.InFight || _creatures.Exists(c => c.Angry))) StandStill();
@@ -235,7 +246,7 @@ public partial class Main
         Hold(false); stay.GrabFocus();
     }
 
-    private void Stay() { _asking?.QueueFree(); _asking = null; if (_fallen is not null) _fallen.ProcessMode = ProcessModeEnum.Inherit; else if (Playing && _tree is null && _weaving is null && _skills is null && _bag is null && _talk is null && _craft is null) Hold(true); }
+    private void Stay() { _asking?.QueueFree(); _asking = null; if (_fallen is not null) { _fallen.ProcessMode = ProcessModeEnum.Inherit; _fallen.Focus(); } else if (Playing && _tree is null && _weaving is null && _skills is null && _bag is null && _talk is null && _craft is null) Hold(true); }
 
     /// <summary>What was asked stays on the screen until it is answered. Escape and B mean to stay.</summary>
     private void AskInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) Stay(); }

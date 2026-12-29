@@ -194,7 +194,7 @@ public sealed partial class LiveCombat
         }
         if (Guarding)
         {
-            if (melee) { _result.Blocked.Add(foe); Stopped(); }
+            if (melee) { _result.Blocked.Add(foe); Stopped(); } StoodInTheWay(foe);
             var skilled = melee && Life.Skills.ContainsKey("parry");
             if (_guardCanBeTimed && Time - _guardSince <= (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds)
             {
@@ -256,7 +256,7 @@ public sealed partial class LiveCombat
         Time += seconds;
         AdvanceLand(seconds);
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWork(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); CatchBreath(); FeelAdrenaline();
+        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWork(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
 
         var standing = _foes.Count(f => f.Alive);
         var fighting = _foes.Count(f => f.Fights); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
@@ -283,6 +283,8 @@ public sealed partial class LiveCombat
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
         CountFight(); Spoils(summary); Settle();
+        if (Life.Quests.Raid is { } raid && _result.Killed.Exists(f => f.Raids)) raid.Killed = true;
+        foreach (var foe in _result.Killed) QuestFoeGone(foe, false); foreach (var foe in _result.Spared) QuestFoeGone(foe, true);
         _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _ailing.Clear(); _gaveUp.Clear(); _lost.Clear(); Shared?.Clear();
         return summary;
     }

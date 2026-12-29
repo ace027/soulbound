@@ -90,7 +90,7 @@ public sealed partial class LiveCombat
     private void Spoils(EncounterSummary summary)
     {
         if (Life.Belongings is null) return;
-        foreach (var foe in _result.Killed) summary.Loot.Add(Shared?.Parts.GetValueOrDefault(foe) ?? Loot.From(_c, foe.Def, _rng));
+        foreach (var foe in _result.Killed) if (Shared?.Parts.GetValueOrDefault(foe) is { } part) summary.Loot.Add(part); else if (!foe.Empty) summary.Loot.Add(Loot.From(_c, foe.Def, _rng));
         summary.TooHeavy = Take(summary.Loot);
     }
 
