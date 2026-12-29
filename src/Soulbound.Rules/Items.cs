@@ -307,7 +307,7 @@ public static class Loot
         var row = c.Config.Spec.Items.Loot[creature.Tier]; var find = new Find { Coin = (int)c.Config.Spec.Economy.CreatureCoin[creature.Tier] };
         if (creature.Wears.Length > 0) { if (rng.NextDouble() < row.GearChance) find.Gear.Add(Worn(c, creature, row.GearQuality, rng)); }
         else if (creature.Drops is { } material && rng.NextDouble() < row.MaterialChance) find.Add(material, 1);
-        if (creature.Meat is { } meat) find.Add(meat, 1);   // always, so it needs no dice
+        if ((creature.Meat ?? creature.PlayedMeat) is { } meat) find.Add(meat, 1);   // always, so it needs no dice
         if (creature.Power == "magic" && rng.NextDouble() < row.CrystalChance) find.Add(row.Crystal, 1);
         return find;
     }
@@ -329,7 +329,7 @@ public static class Loot
         var row = c.Config.Spec.Items.DungeonLoot[grade]; var find = new Find { Coin = row.Coin };
         var kinds = c.Materials.Values.Where(m => row.Grades.Contains(m.Grade) && Crafting.IsMaterial(m)).ToList(); for (var n = 0; n < row.Materials; n++) find.Add(kinds[rng.Next(kinds.Count)].Id, 1);
         find.Add(row.ChestCrystal, row.ChestCrystals);
-        if (life is not null && c.Config.Spec.Crafting.RecipeInChest.GetValueOrDefault(grade) is > 0 and var chance && Crafting.Lessons(life, "fine") is { Count: > 0 } lessons && rng.NextDouble() < chance) find.Lesson = lessons[rng.Next(lessons.Count)];
+        if (life is not null && c.Config.Spec.Crafting.RecipeInChest.GetValueOrDefault(grade) is > 0 and var chance && c.Config.Spec.Crafting.RecipeGrades[grade].SelectMany(g => Crafting.Lessons(life, g)).ToList() is { Count: > 0 } lessons && rng.NextDouble() < chance) find.Lesson = lessons[rng.Next(lessons.Count)];
         return find;
     }
 

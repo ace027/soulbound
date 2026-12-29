@@ -11,3 +11,6 @@ __pycache__/
 client/game/models/stand_ins/
 *.vrm
 *.vroid
+
+# What the lands hide, and where. This repository is public and these must never be in it: src/Soulbound.Rules/Secrets.cs.
+data/private/

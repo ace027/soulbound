@@ -15,6 +15,8 @@ public sealed class HazardsSpec
     public Dictionary<string, RegionHazards> Regions { get; set; } = new();
     /// <summary>The region that draws from the lists of all the others.</summary>
     public string AnyRegion { get; set; } = "";
+    /// <summary>Regions whose own hazards are under the ground, so they come in dungeons too.</summary>
+    public string[] Underground { get; set; } = [];
 }
 
 public sealed class HazardKind

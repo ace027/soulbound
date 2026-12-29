@@ -458,7 +458,8 @@
             "salvage",
             "salvageByRace",
             "repairMinutes",
-            "recipeInChest"
+            "recipeInChest",
+            "recipeGrades"
           ],
           "properties": {
             "_comment": {
@@ -586,6 +587,16 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1
+              }
+            },
+            "recipeGrades": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
               }
             }
           }
