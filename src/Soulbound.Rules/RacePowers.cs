@@ -81,6 +81,11 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     /// <summary>The share of its health that consecrated ground takes in this time: ground that a light spell or a temple has blessed, and never a leyline shrine. The game has to show it before anyone steps on it.</summary>
     public double Consecrated(double seconds) => (Body.ConsecratedPerSecond ?? 0) * seconds;
 
+    /// <summary>Whether it can undo a hit that has just landed.</summary>
+    /// <param name="used">How many it has undone in this fight.</param>
+    /// <param name="kills">That hit would have been the last. Then undoing it is a death save, and there is only one in a fight.</param>
+    public bool Undoes(int used, bool kills, bool saved) => used < Skills.Sum(s => s.UndoesHits) && !(kills && saved);
+
     // ---- what it does ------------------------------------------------------------------------------------------
 
     /// <summary>What its race adds to the damage it deals. Its bonuses don't add up.</summary>
@@ -172,7 +177,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     /// <summary>Whether it can do the work of a station anywhere, in peace.</summary>
     public bool Anywhere(string station) => Skills.Any(s => s.Stations.Contains(station));
     /// <summary>Runes that fit on its own body now: as many as on gear of its hide's quality.</summary>
-    public int BodyRunes => Body.BodyRunes == true ? _c.Imbuing.Runes.Slots.GetValueOrDefault(_c.Config.Spec.Items.NaturalQualityByStage[life.Stage - 1]) : 0;
+    public int BodyRunes => Body.BodyRunes == true ? Math.Max(Body.BodyRunesAtLeast ?? 0, _c.Imbuing.Runes.Slots.GetValueOrDefault(_c.Config.Spec.Items.NaturalQualityByStage[life.Stage - 1])) : 0;
     /// <summary>How many of one material it takes to make one of another, or null if it can't be done.</summary>
     public int? Transmute(MaterialDef from, MaterialDef to)
     {

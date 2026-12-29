@@ -3,6 +3,7 @@
   "_comment": "Races tab and Skill Catalog, race evolution skills. First values, not yet played. Only the rules in RaceSkills.cs and RacePowers.cs read them. A race is either here with every skill of its tree or not at all. What a skill still needs from the game stands in its waits.",
   "tierOfStage": { "1": "basic", "2": "advanced", "3": "unique", "4": "unique", "5": "unique", "6": "unique", "7": "mythic" },
   "areaShare": 0.6,
+  "foeWaitsSeconds": 8,
   "categories": {
     "undead": { "healedBy": { "dark": 0.5 }, "immune": ["poison"], "consecratedPerSecond": 0.02 },
     "construct": { "immune": ["poison", "bleed", "fear", "sleep"] }
@@ -102,7 +103,7 @@
     {"id": "bulwark_stance", "number": 900, "race": "clay_golem", "form": "bedrock_golem", "kind": "active", "pays": "will", "power": 22, "stance": {"seconds": 8, "meters": 5, "alliesTake": 0.3}},
     {"id": "tempered_frame", "number": 901, "race": "clay_golem", "form": "steel_golem", "kind": "passive", "needs": "construct", "heavyStaggers": ["lesser", "common", "elite"]},
     {"id": "walking_keep", "number": 417, "race": "clay_golem", "form": "fortress_golem", "kind": "active", "waits": "parties (step 9)"},
-    {"id": "rune_core", "number": 418, "race": "clay_golem", "form": "rune_golem", "kind": "passive", "bodyWeaves": 1},
+    {"id": "rune_core", "number": 418, "race": "clay_golem", "form": "rune_golem", "kind": "passive", "bodyWeaves": 1, "body": {"bodyRunesAtLeast": 3}},
     {"id": "self_will", "number": 419, "race": "clay_golem", "form": "awakened_golem", "kind": "social", "body": {"speed": 1, "speaks": true}},
     {"id": "battlements", "number": 902, "race": "clay_golem", "form": "citadel_golem", "kind": "passive", "waits": "parties (step 9)"},
     {"id": "runic_overload", "number": 903, "race": "clay_golem", "form": "glyphwork_golem", "kind": "active", "pays": "will", "power": 22, "tags": ["magic"], "meters": 5, "everyone": true, "releasesRunes": true},

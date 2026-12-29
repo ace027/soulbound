@@ -9,6 +9,8 @@ public sealed class RaceSkillSet
     public Dictionary<int, string> TierOfStage { get; set; } = [];
     /// <summary>What each foe takes of a skill that hits everyone in reach.</summary>
     public double AreaShare { get; set; } = 1;
+    /// <summary>A foe that can't reach whoever hurts it for so long gives up, goes home and heals, and nothing is earned. Not a boss in its arena: it needs an answer of its own.</summary>
+    public double FoeWaitsSeconds { get; set; }
     /// <summary>What every race of a category has or lacks, and what a race adds to it.</summary>
     public Dictionary<string, RaceBodyDef> Categories { get; set; } = [];
     public Dictionary<string, RaceBodyDef> Races { get; set; } = [];
@@ -44,7 +46,7 @@ public sealed class RaceBodyDef
     public string[] TradesWith { get; set; } = [];
     /// <summary>The town lets it in at night: "hooded", or "open" with its face shown.</summary>
     public string? TownAtNight { get; set; }
-    /// <summary>Towns let it in whatever its race: "open". What it did itself still counts.</summary>
+    /// <summary>Towns let it in whatever its race: "open". Its own standing and any bounty on it still count.</summary>
     public string? Towns { get; set; }
     /// <summary>It doesn't fit into tight places.</summary>
     public bool? Big { get; set; }
@@ -59,6 +61,8 @@ public sealed class RaceBodyDef
     public bool? PotionsHealFully { get; set; }
     /// <summary>Its own body can be inscribed with runes: as many as gear of the quality its hide has at this stage.</summary>
     public bool? BodyRunes { get; set; }
+    /// <summary>It holds this many at any stage, or more if its hide is better.</summary>
+    public int? BodyRunesAtLeast { get; set; }
     /// <summary>Gear that it can wear although its race can't.</summary>
     public string[] Wears { get; set; } = [];
     /// <summary>In-game days of play that one winding lasts, and how fast it still moves and acts when it has run down.</summary>
@@ -204,7 +208,7 @@ public sealed class RaceSkillDef
     public RaceCharges? Charges { get; set; }
     public List<HitEffect> ChargeAdds { get; set; } = [];
     public bool Unstoppable { get; set; }
-    /// <summary>Hits per fight that it can undo after they land.</summary>
+    /// <summary>Hits per fight that it can undo after they land. One that would have killed counts as the death save of that fight.</summary>
     public int UndoesHits { get; set; }
     public double WindingTimes { get; set; } = 1;
     /// <summary>The share of a winding that one block gives back, and how much of the winding down it makes up by itself: 1 is all of it.</summary>
@@ -296,7 +300,7 @@ public sealed class RaceTaunt { public double Meters { get; set; } public double
 public sealed class RaceClang { public double Meters { get; set; } public string Status { get; set; } = ""; public double Seconds { get; set; } public string[] Tiers { get; set; } = []; }
 public sealed class RaceSiege { public double Deals { get; set; } public double Meters { get; set; } }
 public sealed class RaceCharges { public double PerMeter { get; set; } public double Most { get; set; } }
-/// <summary>It brews a potion of this grade at most out of itself: no table, no ingredients, but this share of its health.</summary>
+/// <summary>It brews a potion of this grade at most out of itself: no table, no ingredients, but this share of its health. It can be drunk or given away. No trader buys it, no recipe takes it, and no quest counts it, or health that grows back would turn into coin.</summary>
 public sealed class RaceBrews { public double Health { get; set; } public string Grade { get; set; } = ""; }
 /// <summary>It turns materials into one of the same grade. What goes in has to be worth so many times what comes out.</summary>
 public sealed class RaceTransmutes { public double Worth { get; set; } public string[] Not { get; set; } = []; }
@@ -342,7 +346,7 @@ public static class RaceSkills
             now.Immune = [.. now.Immune.Union(by.Immune)]; now.Carries = [.. now.Carries.Union(by.Carries)]; now.TradesWith = [.. now.TradesWith.Union(by.TradesWith)]; now.NoConflict = [.. now.NoConflict.Union(by.NoConflict)]; now.Wears = [.. now.Wears.Union(by.Wears)];
             now.PhysicalTaken = by.PhysicalTaken ?? now.PhysicalTaken; now.PhysicalDealt = by.PhysicalDealt ?? now.PhysicalDealt; now.ConsecratedPerSecond = by.ConsecratedPerSecond ?? now.ConsecratedPerSecond;
             now.SunPerSecond = by.SunPerSecond ?? now.SunPerSecond; now.SunLeaves = by.SunLeaves ?? now.SunLeaves; now.Sun = by.Sun ?? now.Sun; now.NoItems = by.NoItems ?? now.NoItems; now.TownAtNight = by.TownAtNight ?? now.TownAtNight;
-            now.Towns = by.Towns ?? now.Towns; now.Big = by.Big ?? now.Big; now.SuitShare = by.SuitShare ?? now.SuitShare; now.Speed = by.Speed ?? now.Speed; now.Speaks = by.Speaks ?? now.Speaks; now.HealingItems = by.HealingItems ?? now.HealingItems; now.PotionsHealFully = by.PotionsHealFully ?? now.PotionsHealFully; now.BodyRunes = by.BodyRunes ?? now.BodyRunes; now.WindingDays = by.WindingDays ?? now.WindingDays; now.Unwound = by.Unwound ?? now.Unwound;
+            now.Towns = by.Towns ?? now.Towns; now.Big = by.Big ?? now.Big; now.SuitShare = by.SuitShare ?? now.SuitShare; now.Speed = by.Speed ?? now.Speed; now.Speaks = by.Speaks ?? now.Speaks; now.HealingItems = by.HealingItems ?? now.HealingItems; now.PotionsHealFully = by.PotionsHealFully ?? now.PotionsHealFully; now.BodyRunes = by.BodyRunes ?? now.BodyRunes; now.BodyRunesAtLeast = by.BodyRunesAtLeast ?? now.BodyRunesAtLeast; now.WindingDays = by.WindingDays ?? now.WindingDays; now.Unwound = by.Unwound ?? now.Unwound;
         }
         return now;
     }

@@ -165,7 +165,7 @@ public class RaceSkillTests
         string[] mind = ["stone_golem", "bedrock_golem", "awakened_golem", "golem_scholar", "clay_heart", "made_flesh"]; var (_, awake) = Born("clay_golem", mind[..3]); Assert.Equal((1, 1.2), (awake.Walks, awake.Armor)); Assert.False(awake.Anywhere("workbench")); Assert.True(Born("clay_golem", mind[..4]).Now.Anywhere("workbench"));
         Assert.Equal((0.5, 1), (Born("clay_golem", mind[..5]).Now.HealingItems, Born("clay_golem", mind).Now.HealingItems)); Assert.True(Born("clay_golem", mind).Now.Suffers("poison"));
         var (_, rune) = Born("clay_golem", "iron_golem", "steel_golem", "rune_golem"); Assert.Equal(1.1, rune.Deals("forest_wolf", true), 9); Assert.Equal(1, rune.Deals("forest_wolf", false)); Assert.True(rune.HeavyStaggers(C.Creatures.Values.First(x => x.Tier == "elite"))); Assert.False(clay.HeavyStaggers(C.Creatures["forest_wolf"]));
-        var hide = new List<int>(); for (var stage = 1; stage <= 7; stage++) { var (l, now) = Born("clay_golem"); l.Stage = stage; hide.Add(now.BodyRunes); } Assert.Equal([0, 0, 1, 1, 2, 2, 3], hide); Assert.Equal(0, Born("clockwork").Now.BodyRunes);
+        var hide = new List<int>(); for (var stage = 1; stage <= 7; stage++) { var (l, now) = Born("clay_golem"); l.Stage = stage; hide.Add(now.BodyRunes); } Assert.Equal([0, 0, 1, 1, 2, 2, 3], hide); var (g, runed) = Born("clay_golem", "iron_golem", "steel_golem", "rune_golem"); g.Stage = 4; Assert.Equal(3, runed.BodyRunes); g.Stage = 7; Assert.Equal(3, runed.BodyRunes); Assert.Equal(0, Born("clockwork").Now.BodyRunes);
     }
 
     [Fact]
@@ -175,6 +175,7 @@ public class RaceSkillTests
         string[] free = ["gearwright", "fine_mechanism", "tinker_engine", "artificer_engine", "self_winding_engine", "perpetual_engine"]; Assert.Equal((3, 3, 6, 6, 24), (Days(), Days(free[..1]), Days(free[..2]), Days(free[..4]), Days(free[..5]))); Assert.True(double.IsInfinity(Days(free))); Assert.True(double.IsInfinity(Born("human").Now.WindingMinutes));
         var (_, now) = Born("clockwork", "clockwork_soldier", "clockwork_sentry"); now.Runs(1.5 * day); Assert.Equal((0.5, 1), (now.Record.Wound, now.Walks)); now.Blocked(); Assert.Equal(0.51, now.Record.Wound, 9); now.Runs(9 * day); Assert.Equal((0, 0.5, 0.5), (now.Record.Wound, now.Walks, now.Acts)); now.Wind(); Assert.Equal(1, now.Acts);
         var over = C.RaceSkills.ById["overclock"].Boost!; Assert.Equal((3, 1.5, 2), (over.Seconds, over.Moves, over.Acts));   // no body goes more than half again as fast (Skill Interactions, hard caps)
+        var (_, seer) = Born("clockwork", "difference_engine"); Assert.True(seer.Undoes(0, true, false)); Assert.False(seer.Undoes(0, true, true)); Assert.True(seer.Undoes(0, false, true)); Assert.False(seer.Undoes(1, false, false)); Assert.Equal(8, C.RaceSkills.FoeWaitsSeconds);
         Assert.Null(Born("clockwork", free[..1]).Now.Repair("soil", true)); Assert.Equal(0.05, Born("clockwork", free[..1]).Now.Repair("stone_floor", false)!.Health);
     }
 
