@@ -7,10 +7,11 @@ using Soulbound.Server;
 // The played region of the two-player test, for this machine only.
 // dotnet run -c Release --project server/played-server -- --port 7777 --seed 1
 // "--gate 7700" opens a gate on that port, so that players have to sign in, see server/accounts/README.md. Its accounts are gone at the end, unless "--database" says where to keep them. With "--database" alone, a gate that runs by itself lets them in, and "--gate-at 7700" tells it who stands where, for the chat.
-// "--also gust_step,first_flame,bow,blink" gives every new life these skills, first weapon or birthright as well, to try them.
+// "--also gust_step,ember_bolt,bow,blink" gives every new life these skills, first weapon or birthright as well, to try them.
 // "--weaken 20" leaves the first player 1 health at 20 s, to see a fall.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var region = new PlayedRegion(PlayedRegion.Rules(Machine.DataDir()), Map.Load(), ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries) };
+try { region.NewLife("human"); } catch (ArgumentException e) { Console.Error.WriteLine($"--also: {e.Message}"); return 2; }   // else nobody could join, and nothing would say why
 var data = Machine.DataDir(); var signIn = opts.ContainsKey("gate") || opts.ContainsKey("database");
 IKept? accounts = !signIn ? null : opts.GetValueOrDefault("database") is { } where ? await PostgresAccounts.Open(where) : new PassingAccounts();
 using var server = new UdpServer(region, int.Parse(opts.GetValueOrDefault("port", "7777")), accounts is null ? null : accounts.Look); var stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };

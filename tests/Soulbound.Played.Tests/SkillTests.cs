@@ -102,6 +102,27 @@ public class SkillTests
         var a = new Hands(1, 12, "anchor_point"); var start = a.Who[0].At; a.Pass(0.2); a.Press(Press.Gift); a.Pass(0.2); a.Goes(start + new Vector2(0, -0.4f)); a.Press(Press.Gift, to: start + new Vector2(5, 0)); a.Pass(0.1); Assert.Equal(1, a.Refused(Press.Gift)); a.Press(Press.Gift, to: start); a.Pass(0.1); Assert.Equal(start, a.Who[0].At);
     }
 
+    /// <summary>A slow machine draws a long frame: the press and the ground walked after it come in one message.</summary>
+    [Theory]
+    [InlineData(2.0f, 0)]
+    [InlineData(6.0f, 1)]
+    public void AfterABirthrightALongFrameWalksOn(float on, int back)
+    {
+        var h = new Hands(1, 17, "blink"); var f = h.Who[0]; h.Pass(0.2); var to = f.At + new Vector2(0, -(float)f.Fight.Value("metres")); var moved = f.Moved; for (var i = 0; i < 4; i++) h.Region.Step();
+        f.Hear(h.Region.Now, new Spot(h.Region.Now, to + new Vector2(0, -on), 0), f.Moved, [new Input(1, Press.Gift, h.Region.Now, To: to)]); h.Region.Step(); Assert.Equal(back, f.Moved - moved); Assert.Equal(0, h.Refused(Press.Gift));
+    }
+
+    /// <summary>Somebody else pushes the creature away in the middle of a strike, and the body goes after it.</summary>
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(-1, 1)]
+    public void AStrikeGoesAfterACreatureThatIsPushedAway(int way, int back)
+    {
+        var h = new Hands(1, 5); var f = h.Who[0]; f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); h.Pass(0.2); var moved = f.Moved; h.Press(Press.Skill, other: 0, skill: "power_strike"); Assert.Equal(0, h.Refused(Press.Skill));
+        h.Boar.Mind.MoveTo((h.Boar.At + new Vector2(0, 3)).Up()); for (var i = 0; i < 6; i++) { h.Region.Step(); f.Hear(h.Region.Now, new Spot(h.Region.Now, f.At + new Vector2(0, 1.05f * way), 0), f.Moved, []); }
+        h.Region.Step(); if (back == 0) Assert.Equal(moved, f.Moved); else Assert.True(f.Moved > moved);
+    }
+
     [Fact]
     public void APotionIsDrunkOnTheServer()
     {

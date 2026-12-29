@@ -34,7 +34,7 @@ public sealed class Fighter : IRival
     /// <summary>The longest the server waits for a player's side of things. A press that arrives later counts from this long before it arrived.</summary>
     public const double Patience = 0.2;
     /// <summary>Meters a body may be ahead of what its speed allows, for uneven steps, and the most that swings, dodges and shoves can add. A leap or a birthright may add as much as it carries.</summary>
-    private const float Slack = 0.6f, MostSlack = 4;
+    private const float Slack = 0.6f, MostSlack = 4, StrikeSpeed = 22;
     public const float HelpMeters = 2;
     public const double HelpSeconds = 1;
 
@@ -197,6 +197,7 @@ public sealed class Fighter : IRival
         var speed = far > dt * body.Run * 1.1f + 0.05f && _free <= Slack && dt > 0 && !Fight.Sprint(dt) ? body.Run : body.Sprint * (float)Fight.SprintMultiplier;
         if (Fight.CurrentSwing is not null || Fight.CurrentTechnique is { } t && (Fight.Casting || !Fight.IsWoven(t.Id)) || Fight.Taking is not null) speed = body.Shuffle;   // the lunge has its own meters
         var may = _free + speed * (float)Fight.MoveMultiplier * dt;
+        if (_strike is { } on && Vector2.Distance(on.At.Where(Known), last.Place) - on.At.Kind.Bulk is > 0 and var gap && Vector2.Distance(on.At.Where(Known), s.Place) < Vector2.Distance(on.At.Where(Known), last.Place)) may = Math.Max(may, Math.Min(gap, StrikeSpeed * Math.Min(dt, (float)Patience)) + Slack);   // a strike goes after a creature that somebody else pushes away
         if (far > may || _region.Map.Within(s.Place) != s.Place) { _been.Add(last with { At = Math.Max(s.At, last.At) }); Moved++; _region.Refused(this); return; }   // it stood there meanwhile, so refused steps don't save up for a leap
         _free = Math.Min(may - far, Math.Max(Slack, _free));
         if (dt > 1e-4f) Velocity = (s.Place - last.Place) / dt;
@@ -328,7 +329,9 @@ public sealed class Fighter : IRival
         if (use == GiftUse.Duel) target!.Mind.Provoke(this);
         if (use is GiftUse.Mark or GiftUse.Duel or GiftUse.SetAnchor) return true;
         if (use == GiftUse.Swap) target!.Mind.MoveTo(from.Up());
-        At = p.To; _been.Add(new(Known, At, Yaw)); _path.Clear(); _swing = null; _strike = null; Loose(1.2f);   // whoever stands there moves the body out of its own
+        // Whoever stands there moves the body out of its own. And a long frame walks on after the press, so the way since the last step still counts.
+        var walked = _region.Map.Player.Sprint * (float)(Fight.SprintMultiplier * Fight.MoveMultiplier * Math.Clamp(Known - _been[^1].At, 0, Patience));
+        At = p.To; _been.Add(new(Known, At, Yaw)); _path.Clear(); _swing = null; _strike = null; Loose(1.2f + walked);
         return true;
     }
 

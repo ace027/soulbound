@@ -134,6 +134,8 @@ public partial class Player : Actor
     /// <summary>A spell was lost before it was done.</summary>
     public event Action? BrokeOff;
     public bool Attacking => _swing is not null || _strike is not null || _cast is not null;
+    /// <summary>Its hands are taken for a moment, as while it calls out.</summary>
+    public bool Busy => _busy > 0;
 
     /// <summary>The light of its soul around the body, and in the arc its blade leaves.</summary>
     public SoulAura Aura { get; private set; } = null!;
@@ -486,6 +488,12 @@ public partial class Player : Actor
 
     /// <summary>Fall without a blow: the time was up.</summary>
     public void Collapse() { if (Down) return; Down = true; _swing = null; _strike = null; _cast = null; _dodge = 0; _leap = 0; Show("down", 0.08f); }
+
+    /// <summary>The server says the body stands here. What the hands are doing goes on, because it does there too: a spell broken off only here would let the body run where the server still has it casting.</summary>
+    public void PutBack(Vector3 at)
+    {
+        _velocity = Vector3.Zero; _dodge = 0; _leap = 0; _shove = 0; _floor = World.Floor(at); _grounded = at.Y - _floor < 0.45f; _air = 0; if (_grounded) at.Y = _floor; _top = at.Y; Position = at; Thaw();
+    }
 
     /// <summary>A birthright puts the player somewhere else, in the middle of whatever they were doing.</summary>
     public void Carry(Vector3 at)

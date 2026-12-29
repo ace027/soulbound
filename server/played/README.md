@@ -85,14 +85,25 @@ Half of the damage shows within 133 ms. The first long run missed the limit with
 
 ## Skills, bows, spells and birthrights
 
-1,140 fights over a made-up network, 40 ms away with 1% lost: each of 18 skills, weapons and birthrights and one life without any, against three kinds of foe, with two test players and 20 seeds. Nobody was put back for using one. A press was refused about once in 400 hits, nearly always because the creature had died by another blow a moment before.
+1,140 fights over a made-up network, 40 ms away with 1% lost: each of 18 skills, weapons and birthrights and one life without any, against three kinds of foe, with two test players and 20 seeds. Nobody was put back for using one. A press was refused 68 times beside 34,468 hits, nearly always because the creature had died by another blow a moment before.
 
 What that search found, for whoever adds a skill:
 
 - **A blow the player hears of late mustn't break what began after it.** The game broke off a new spell because of a blow from before it, and the server went on weaving the first one. A blow now says when it landed.
 - **A strike from six meters away carries the body farther than the server allowed.** It now allows as much as the distance to the creature.
 - **A birthright and the step of the same moment:** the step already stands where the birthright led, so the birthright goes first.
+- **A strike goes after a creature that somebody else pushes away.** The server allows that much, but only toward the creature.
+- **A long frame walks on after a birthright,** and all of it comes in one message. The way since the last step still counts.
+- **Being put back changes only the place.** The game also broke off the spell in the hand while the server went on casting, so one correction led to more of them.
 - **What a strike's moments are** is in `sunfields.json` for each skill, because not every strike takes as long as the heavy one.
+
+Two games on one machine, 150 s with test players who set creatures on fire, make them bleed and shake their nerve: each game shows what the other player did to a creature (between 4 and 17 times a run). With 40 ms of delay 99% of the damage shows within about 200 ms of the blade, and with 80 ms the usual is 217 ms. To repeat it, look for `ERROR` in the games' output too, because a game goes on after one:
+
+```
+dotnet run -c Release --project server/played-server -- --also ember_touch,ember_bolt,backstab,blink
+godot --path client/game -- --join=127.0.0.1:7777 --name=Ada --race=human --play=150 --seed=1 --delay=40
+godot --path client/game -- --join=127.0.0.1:7777 --name=Brom --race=elf --play=150 --seed=2 --delay=40
+```
 
 ## Limits
 
