@@ -129,6 +129,8 @@ public sealed class CreatureDef
     public string[] Tags { get; set; } = [];
     public string[] Regions { get; set; } = [];
     public string? Teaches { get; set; }
+    /// <summary>What only the played game knows it teaches. The simulator has no such skill, and must not throw dice for it.</summary>
+    public string? TeachesHere { get; set; }
     public bool Terror { get; set; }
     public bool Humanoid { get; set; }
     /// <summary>Only the played game has this creature so far. The simulator never meets it, so its results don't change.</summary>
@@ -605,6 +607,7 @@ public static class ContentValidator
             if (!c.Config.Assumed.Combat.CreatureTiers.ContainsKey(cr.Tier)) errs.Add($"creature {cr.Id}: no stats for tier '{cr.Tier}'");
             foreach (var rg in cr.Regions) if (!c.Regions.ContainsKey(rg)) errs.Add($"creature {cr.Id}: unknown region '{rg}'");
             if (cr.Teaches is { } t && !c.Skills.ContainsKey(t)) errs.Add($"creature {cr.Id}: teaches unknown skill '{t}'");
+            if (cr.TeachesHere is { } here && !c.Skills.ContainsKey(here)) errs.Add($"creature {cr.Id}: teaches unknown skill '{here}'");
             foreach (var t2 in cr.Tags) if (!c.Tags.Contains(t2)) errs.Add($"creature {cr.Id}: unknown tag '{t2}'");
             if (!c.Strings.ContainsKey($"creature.{cr.Id}.name")) errs.Add($"creature {cr.Id}: no name in strings.en.json");
         }
@@ -649,7 +652,7 @@ public static class ContentValidator
 
     private static void CheckItems(ContentSet c, List<string> errs)
     {
-        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice"]; var effects = c.Config.Spec.Status.Effects;
+        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice", "trap"]; var effects = c.Config.Spec.Status.Effects;
         foreach (var sk in c.Skills.Values) if (sk.Inflicts is { } i && !effects.ContainsKey(i.Status)) errs.Add($"skill {sk.Id}: unknown effect '{i.Status}'");
         foreach (var (who, i) in c.Config.Assumed.LiveCreatures.Inflicts) if (!c.Creatures.ContainsKey(who) || !effects.ContainsKey(i.Status)) errs.Add($"creature {who}: unknown, or inflicts an unknown effect '{i.Status}'");
         foreach (var id in c.Config.Spec.Healing.FirstThings.Keys) if (c.Materials.GetValueOrDefault(id)?.Use is null) errs.Add($"a new life begins with '{id}', which can't be used");
@@ -686,6 +689,8 @@ public static class ContentValidator
             foreach (var id in r.Takes.Keys) if (!c.Materials.ContainsKey(id)) errs.Add($"recipe {r.Makes}: takes unknown '{id}'");
             if (r.Takes.Count == 0 == (r.AnyOf is null) || r.Count < 1 || r.Minutes <= 0) errs.Add($"recipe {r.Makes}: takes nothing, makes nothing or needs no time");
         }
+        foreach (var r in c.RecipeDefs) if (r.OnlyWithSkill && r.Craft is null) errs.Add($"recipe {r.Makes}: belongs to a skill, but names none");
+        foreach (var m in c.Materials.Values) if (m.Use is { Trap: true } != (m.Kind == "trap") || m.Use is { Trap: false, Power: > 0 }) errs.Add($"material {m.Id}: a trap needs the kind, the use, and is the only thing with a power");
         foreach (var (kind, skill) in c.Config.Spec.Gathering.Skills) if (!c.Skills.ContainsKey(skill)) errs.Add($"gathering {kind}: unknown skill '{skill}'");
         foreach (var craft in Crafting.Crafts) if (c.Skills.GetValueOrDefault(craft)?.Category != "craft") errs.Add($"craft {craft}: no such craft skill");
     }

@@ -550,6 +550,15 @@
       "mountCallSeconds": 3,
       "companionsInDungeons": 1
     },
+    "traps": {
+      "_comment": "Numbers tab, Fight and travel values: traps. First values, not yet played. A trap holds with the effect 'bind'; its power, if it has any, is with its use in items.json.",
+      "laySeconds": 3,
+      "takeSeconds": 2,
+      "meters": 1,
+      "atOnce": 3,
+      "seenMeters": 8,
+      "tags": ["trickery"]
+    },
     "defeatCondition": {
       "_comment": "Numbers tab, 'Defeat' in conditions: any win in a party of 3 or fewer where the player dealt at least 20% of the damage. Gates the Defeat-style counters (elite_kills, champion_kills). duels_won stays solo by definition.",
       "maxPartySize": 3,
@@ -1406,6 +1415,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Traps (approved 2026-12-29 by the review thread as first values, nothing tuned): new block spec.traps (3 s to lay, 2 s to take up, 1 m, three at once, seen from 8 m) and two traps in items.json (Snare, Spike Trap with power 6). Only the played game reads them, and no value in assumed changed. Dungeon, 20 paired seeds each: the two snares in the first room show no clear effect on the lowest health, sloppy +0.08 [-0.22 to 0.22], good -0.03 [-0.26 to 0.13], and nobody fell more often.",
       "Gathering, crafting, potions and food (approved by the review thread, first values, nothing tuned to a simulator target): new blocks spec.crafting, spec.gathering and spec.food, straight from the Numbers tab, which only the played game reads. One of them was changed after a measurement: spec.gathering.growsBackDays from 1 to 2, because the spec contradicted itself. It asked for one day until a spot is back and for 3 minutes per unit, and crafting prices rest on the 3 minutes. Measured with --gather-hours in the played game, one run each, one gatherer, no fights: 134 units in 3 hours (1.3 minutes each) with one day, 80 units in 4 hours (3.0 minutes each) with two. New block assumed.sharedWorld.gear for gear, loot and crafting in the simulator's shared world: ASSUMED which creatures carry arms, that found weapons count as a sword and only light armor is worn, and that every second of a fight wears the weapon. Set once before the first batch. Run 32, 20 paired seeds with and without gear: fighters +99 coin an hour [+95 to +102], stage 5 now 733 against a line of 400, deaths by a Griefer 24.3% against a target of 15% with no clear effect of gear (23.1% without it). The misses are reported, not tuned away.",
       "Quests in the simulator, a trial and off by default (assumed.trials.questsAsWritten, --set quests=1): the bots take the quests and small tasks of data/quests.json as the game pays them, instead of the flat quest income. ASSUMED for it: one quest per 60 minutes of play and one small task per 15, every town offers Dawnwick's list at its own danger tier, raids and quests that ask for material are left out, and vow-keepers only go the ways without a fight. Also assumed.slice.deeds names what quests and raids add to the deeds a form can ask for (trade, honesty, cruelty, towns_defended), which opens the Human's Hero and the Vengeful Revenant. Nothing tuned.",
       "Foes who give up (approved 2026-12-29 by the review thread): new block spec.sparing (below 20% health, half the coin, one in-game day away), from the live spec. ASSUMED: assumed.liveCombat.giveUpGraceSeconds 1, the moment in which blows already on their way do nothing (played game only), and in the simulator each bot lets a foe go as often as its spare affinity says, which --set lets-go=1 replaces. Nothing tuned to a target.",

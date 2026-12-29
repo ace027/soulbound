@@ -26,6 +26,8 @@ public partial class BagScreen : CanvasLayer
     private Control _card = null!, _middle = null!;
 
     public event Action? Closed;
+    /// <summary>Lay a trap where the player stands.</summary>
+    public Func<string, ItemUse>? Lays { get; set; }
     /// <summary>The player wants to see the quests they hold.</summary>
     public event Action? AsksQuests;
     internal Button? Quests { get; private set; }
@@ -168,7 +170,7 @@ public partial class BagScreen : CanvasLayer
                 if (gear!.Condition < 1) Add("repair", Shop("repair", Merchant.RepairCost(Life, gear)), () => _fight.Repair(gear));
             }
         }
-        else if (t.Material is { } id) { if (_content.Materials[id].Use is { Revives: 0 } use && _content.Materials[id].Kind != "kit") Add("use", Say(use.Meal is null ? "use" : "eat"), () => _fight.Use(id)); Add("drop", Say("drop"), () => Down(_fight.LayDown(id, 1))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Down(_fight.LayDown(id, t.Count))); }
+        else if (t.Material is { } id) { if (_content.Materials[id].Use is { Trap: true }) Add("lay", Say("lay"), () => { Closed?.Invoke(); return Lays?.Invoke(id) ?? ItemUse.NotNow; }); else if (_content.Materials[id].Use is { Revives: 0 } use && _content.Materials[id].Kind != "kit") Add("use", Say(use.Meal is null ? "use" : "eat"), () => _fight.Use(id)); Add("drop", Say("drop"), () => Down(_fight.LayDown(id, 1))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Down(_fight.LayDown(id, t.Count))); }
         else if (t.Where == Lies.Bag)
         {
             var def = _content.Gear[gear!.Kind]; if (Outfit.CanHold(Life)) Add("wear", Say("wear"), () => _fight.Wear(gear));

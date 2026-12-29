@@ -108,7 +108,7 @@ public partial class Main
         foreach (var (id, known) in l.People) { h.Add(id); h.Add(known.Memories.Count); h.Add(known.Told.Count); h.Add(known.Asked.Count); h.Add(known.GiftDay); }
         h.Add(l.Quests.Held.Count); foreach (var q in l.Quests.Held) { h.Add(q.Id); h.Add(q.Step); h.Add(q.Parts.Count); h.Add(q.Tried.Count); } foreach (var (id, n) in l.Quests.Done) { h.Add(id); h.Add(n); } h.Add(l.Lesson); h.Add(l.Quests.Raid is null);
         h.Add(_fight.Pack.Friends); foreach (var b in _fight.Pack.All) { h.Add(b.Who); h.Add(b.FedToday); h.Add(b.FellAt); }
-        h.Add(_dungeon.State.ChestOpen); h.Add(_dungeon.State.Dark); h.Add(_fight.Fallen); h.Add(_fight.LifeOver);
+        h.Add(_fight.Traps.Count); h.Add(_dungeon.State.ChestOpen); h.Add(_dungeon.State.Dark); h.Add(_fight.Fallen); h.Add(_fight.LifeOver);
         return h.ToHashCode();
     }
 
@@ -122,7 +122,7 @@ public partial class Main
     private void Keep(Keeper k)
     {
         var same = k.Text(Here) == Here; var luck = (SavedLuck)_chance; luck.State = k.It(luck.State); _world.Age = k.It(_world.Age);
-        _fight.Keep(k); if (k.Loading) GatherBeasts(); if (k.Since(2)) _piles.Keep(k); if (k.Since(10)) _growing.Keep(k); if (!same) { _piles.Gather(_player.Position); _moved = k.Loading; k.Enough = true; return; }
+        _fight.Keep(k); if (k.Loading) GatherBeasts(); if (k.Since(2)) _piles.Keep(k); if (k.Since(10)) _growing.Keep(k); if (!same) { if (k.Loading) _fight.GatherTraps(); _piles.Gather(_player.Position); _moved = k.Loading; k.Enough = true; return; }
         foreach (var c in _creatures) c.Keep(k);
         if (k.Since(12)) { _fight.Pack.Named = k.It(_fight.Pack.Named); foreach (var b in _beasts) b.Keep(k); }
         _dungeon.Keep(k); _player.Keep(k); _bolts.Keep(k); _gifts.Keep(k);
@@ -131,6 +131,7 @@ public partial class Main
         _fallen?.Keep(k); _idle = k.It(_idle);
         if (k.Since(6)) { _spotAt = k.It(_spotAt); if (k.Loading && _fight.Dangers?.Coming is { Sudden: true }) LaySpot(); }
         if (k.Since(11)) KeepQuests(k);
+        if (k.Since(14)) KeepTraps(k);
     }
 
     private void KeepLooks(Keeper k) { if (k.Text(Here) != Here) { k.Enough = true; return; } _player.KeepLook(k); foreach (var c in _creatures) c.KeepLook(k); }

@@ -78,6 +78,8 @@ public sealed class RecipeDef
     public double Minutes { get; set; }
     /// <summary>Its quality depends on the hand that makes it.</summary>
     public bool Luck { get; set; }
+    /// <summary>Whoever lacks its craft can't make it at all.</summary>
+    public bool OnlyWithSkill { get; set; }
     /// <summary>It can't be made yet, because nothing it does is in the game.</summary>
     public bool Waits { get; set; }
 }
@@ -102,6 +104,7 @@ public sealed class Recipe
     public bool Daring { get; init; }
     /// <summary>What has to be learned before. Null for what everyone knows.</summary>
     public string? Learn { get; init; }
+    public bool OnlyWithSkill { get; init; }
     public bool Waits { get; init; }
 }
 
@@ -111,9 +114,9 @@ public enum WorkUse { Ready, Unknown, TooHard, Lacking, NotHere, NotNow, NoNeed 
 /// <summary>What can be made, by whom and how well. No state of its own; <see cref="LiveCombat"/> does the work in the played game.</summary>
 public static class Crafting
 {
-    public const string Lowest = "crude", Learned = "recipes", Dishes = "dishes", Smithing = "smithing", Tailoring = "tailoring", Carpentry = "carpentry", Alchemy = "alchemy", Cooking = "cooking";
+    public const string Lowest = "crude", Learned = "recipes", Dishes = "dishes", Smithing = "smithing", Tailoring = "tailoring", Carpentry = "carpentry", Alchemy = "alchemy", Cooking = "cooking", Trapping = "trap_making";
     public const string Forge = "forge", Workbench = "workbench", BrewingTable = "brewing_table", CookingFire = "cooking_fire";
-    public static readonly string[] Stations = [Forge, Workbench, BrewingTable, CookingFire], Crafts = [Smithing, Tailoring, Carpentry, Alchemy, Cooking];
+    public static readonly string[] Stations = [Forge, Workbench, BrewingTable, CookingFire], Crafts = [Smithing, Tailoring, Carpentry, Alchemy, Cooking, Trapping];
     private static readonly string[] ForGear = ["metal", "leather", "wood", "cloth", "stone", "dust"], Eaten = ["meat", "fish", "plant"];
 
     /// <summary>Something that gear can be made of.</summary>
@@ -175,7 +178,7 @@ public static class Crafting
             foreach (var (id, takes) in r.AnyOf is { } grade ? materials.Where(m => m.Grade == grade && c.Gear.Values.Any(g => g.MadeOf.Contains(m.Kind))).Select(m => ($"{r.Makes}:{m.Id}", new Dictionary<string, int> { [m.Id] = 1 })) : [(r.Makes, r.Takes)])
             {
                 var parts = takes.Select(t => (c.Materials[t.Key], t.Value)).OrderBy(t => t.Item1.Kind == "crystal").ToList(); var main = GradeOf(parts.Select(p => p.Item1));
-                all.Add(new Recipe { Id = id, Craft = r.Craft, Station = r.Station, Makes = r.Makes, Count = r.Count, Minutes = r.Minutes, Luck = r.Luck, Waits = r.Waits, Grade = main, Learn = r.Luck && main != "common" ? Lesson(r.Makes, main) : null, Takes = [.. parts.Select(p => (p.Item1.Id, p.Value))] });
+                all.Add(new Recipe { Id = id, Craft = r.Craft, Station = r.Station, Makes = r.Makes, Count = r.Count, Minutes = r.Minutes, Luck = r.Luck, OnlyWithSkill = r.OnlyWithSkill, Waits = r.Waits, Grade = main, Learn = r.Luck && main != "common" ? Lesson(r.Makes, main) : null, Takes = [.. parts.Select(p => (p.Item1.Id, p.Value))] });
             }
         var foods = c.Materials.Values.Where(IsFood).ToList();
         foreach (var first in foods) foreach (var second in foods.Where(f => f != first))
@@ -187,7 +190,7 @@ public static class Crafting
     private static string Lesson(string what, string grade) => $"{what}.{grade}";
     /// <summary>Everything a recipe found in a chest of this grade could teach this life.</summary>
     public static List<string> Lessons(LifeState l, string grade) => [.. l.Content.Recipes.Values.Where(r => !r.Waits && !r.Daring && r.Grade == grade && r.Learn is not null && !l.HasMet(Learned, r.Learn)).Select(r => r.Learn!).Distinct()];
-    public static bool Knows(LifeState l, Recipe r) => !r.Waits && (r.Learn is null || l.HasMet(Learned, r.Learn));
+    public static bool Knows(LifeState l, Recipe r) => !r.Waits && (r.Learn is null || l.HasMet(Learned, r.Learn)) && (!r.OnlyWithSkill || l.Skills.ContainsKey(r.Craft!));
 
     // ---- how good it gets ------------------------------------------------------------------
 
