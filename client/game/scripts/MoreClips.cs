@@ -30,10 +30,18 @@ public partial class Main
         return foe;
     }
 
+    /// <summary>The boar, or another foe, on the open meadow, where no sunflowers stand in the picture.</summary>
+    private Creature Meadow(Kind? kind = null)
+    {
+        var spot = _creatures.First(c => c.Kind == Kind.Raider && c.Room < 0).Position; var boar = _creatures.First(c => c.Kind == (kind ?? Kind.Boar) && c.Room < 0);
+        foreach (var c in _creatures.Where(c => c != boar && c.Room < 0 && c.Position.DistanceTo(spot) < 60).ToList()) { _creatures.Remove(c); c.QueueFree(); }
+        boar.Settle(spot); return boar;
+    }
+
     /// <summary>Too close from the side: it hears something, and calms down again. Then from behind, and a blow out of hiding.</summary>
     private async Task Sneaking(float seconds)
     {
-        Live("human", true); Light(20.6); var foe = Alone(Kind.Raider); Stand(_world.On(foe.Position.X - 7.5f, foe.Position.Z - 5), 0); foe.Yaw = 0; _player.Yaw = YawOf(Toward(foe.Position));
+        Live("human", true); Light(20.6); var foe = Alone(Kind.Raider); foe.Toughen(2); Stand(_world.On(foe.Position.X - 7.5f, foe.Position.Z - 5), 0); foe.Yaw = 0; _player.Yaw = YawOf(Toward(foe.Position));
         _camera.Distance = 4.2f; _camera.Pitch = -0.22f; _camera.Yaw = YawOf(Toward(foe.Position)) + 0.3f; var t = 0f; var heard = -1f; var calm = -1f; var began = false; var bot = new Bot(7); var struck = false; foe.Foe.Hp = foe.Foe.MaxHp;
         Intent Go()
         {
@@ -56,19 +64,20 @@ public partial class Main
     /// <summary>The way up behind a foe who hears nothing, seen from the side and low. Ends just before the blow.</summary>
     private async Task Behind(float seconds)
     {
-        Live("human", true); Light(20.6); var foe = Alone(Kind.Raider); var away = new Vector3(Mathf.Sin(0.5f), 0, Mathf.Cos(0.5f)); foe.Yaw = 0.5f; var from = foe.Position - away * 6.5f; Stand(_world.On(from.X, from.Z), 0.5f); var began = false;
-        await Prepare(0.2f); var side = new Vector3(away.Z, 0, -away.X); var eye = Vector3.Zero;
-        await Film(seconds, k => { var middle = _player.Position.Lerp(foe.Position, 0.45f); eye = middle + side * (3.4f + _player.Position.DistanceTo(foe.Position) * 0.7f) - away * Mathf.Lerp(1.5f, -1.2f, k); eye.Y = _world.Height(eye.X, eye.Z) + 1.1f; _camera.Look(eye, middle + Vector3.Up * 1.05f, Lens(44)); }, () =>
+        Live("human", true); Light(20.6); var foe = Alone(Kind.Raider); var away = new Vector3(Mathf.Sin(0.5f), 0, Mathf.Cos(0.5f)); foe.Yaw = 0.5f; var from = foe.Position - away * 5.4f; Stand(_world.On(from.X, from.Z), 0.5f); var began = false; var where = foe.Position; var rest = 2.8f;
+        foe.Forget(); await Prepare(0.2f, () => { var first = !began; began = true; foe.Yaw = 0.5f; return new Intent { Sneak = first }; }); var side = new Vector3(away.Z, 0, -away.X); var eye = Vector3.Zero;
+        await Film(seconds, k => { var middle = _player.Position.Lerp(foe.Position, 0.45f); eye = middle + side * (3.2f + _player.Position.DistanceTo(foe.Position) * 1.1f) - away * Mathf.Lerp(1.5f, -1.2f, k); eye.Y = _world.Height(eye.X, eye.Z) + 1.1f; _camera.Look(eye, middle + Vector3.Up * 1.05f, Lens(44)); }, () =>
         {
-            foe.Yaw = 0.5f; if (!began) { began = true; return new Intent { Sneak = true }; }
-            return foe.Position.DistanceTo(_player.Position) > 1.7f ? new Intent { Move = Toward(foe.Position) * Math.Clamp(4.8f / seconds / 2.6f, 0.25f, 1) } : new Intent();
+            foe.Yaw = 0.5f; if (foe.Position.DistanceTo(where) > 0.3f || (rest -= Step()) < 0) { rest = 2.8f; foe.Forget(); foe.MoveTo(where); }   // it stays where it is
+           
+            return foe.Position.DistanceTo(_player.Position) > 1.7f ? new Intent { Move = Toward(foe.Position) * 0.24f } : new Intent();
         }, heal: false);
     }
 
     /// <summary>A bandit who has had enough. The player waits a moment, and lets it go.</summary>
     private async Task Mercy(float seconds)
     {
-        Live("human", true); Light(16.8); var foe = Alone(Kind.Bandit); foe.Toughen(3); Stand(_world.On(foe.Position.X, foe.Position.Z - 6), 0); foe.Provoke(); var bot = new Bot(7); var t = 0f; var gave = -1f; var gone = false;
+        Live("human", true); Light(16.8); var foe = Meadow(Kind.Bandit); foe.Toughen(3); Stand(_world.On(foe.Position.X, foe.Position.Z - 6), 0); foe.Provoke(); var bot = new Bot(7); var t = 0f; var gave = -1f; var gone = false;
         _camera.Distance = 3.8f; _camera.Pitch = -0.2f; _camera.Yaw = 0.6f; foe.Foe.Hp = foe.Foe.MaxHp;
         await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), 0.55f), () =>
         {
@@ -157,14 +166,15 @@ public partial class Main
     /// <summary>The ground is marked, and the player is out of the circle before the lightning comes.</summary>
     private async Task Lightning(float seconds)
     {
-        Live("human", false); Light(16, Weather.Storm); var boar = Alone(Kind.Boar); var field = boar.Position; _creatures.Remove(boar); boar.QueueFree(); Stand(field with { Y = _world.Height(field.X, field.Z) }, 0.4f); await Prepare(0.4f);
+        Live("human", false); Light(16, Weather.Storm); var boar = Meadow(); var field = boar.Position; _creatures.Remove(boar); boar.QueueFree(); Stand(field with { Y = _world.Height(field.X, field.Z) }, 0.4f); await Prepare(0.4f);
         var land = _fight.Dangers!; var here = new Surroundings("sunfields", 1); var t = 0f; var marked = -1f; _camera.Distance = 5.4f; _camera.Pitch = -0.3f; _camera.Yaw = 0.1f;
         await Film(seconds, _ => Follow(0.4f, -0.25f), () =>
         {
             t += Step(); var ahead = new Vector3(Mathf.Sin(0.4f), 0, Mathf.Cos(0.4f));
             // The land sends one only every fifty hours, so the hours pass here at once.
             if (t > 2 && marked < 0) { for (var i = 0; i < 500 && land.Coming is not { Sudden: true }; i++) { land.Clear(); land.Advance(1e7, here); } marked = t; }
-            return marked < 0 ? new Intent { Move = ahead * 0.55f } : t < marked + 1.1f ? new Intent() : t < marked + 2.2f ? new Intent { Move = ahead, Sprint = true } : t < marked + 4.6f ? new Intent() : new Intent { Move = ahead * 0.55f };
+            return marked < 0 ? new Intent { Move = ahead * 0.55f } : t < marked + 1.1f ? new Intent() : t < marked + 2.2f ? new Intent { Move = -ahead, Sprint = true }   // towards the camera, so that the bolt falls in the picture
+                : t < marked + 4.6f ? new Intent() : new Intent { Move = -ahead * 0.55f };
         }, show: true, heal: false);
     }
 
@@ -220,7 +230,7 @@ public partial class Main
     {
         Live("human", false); Light(18.2, Weather.Storm); var boar = Alone(Kind.Boar); var field = boar.Position; _creatures.Remove(boar); boar.QueueFree(); Stand(field with { Y = _world.Height(field.X, field.Z) }, 0.4f); await Prepare(0.4f);
         var t = 0f; var called = -1f; var eye = Over(field.X - 5.5f, 2.3f, field.Z - 7); _hud.Visible = false;
-        await Film(seconds, k => _camera.Look(eye.Lerp(eye + new Vector3(1.6f, 0.4f, 1.6f), k), field + new Vector3(1, 1.6f + k, 3), Lens(48)), () =>
+        await Film(seconds, k => _camera.Look(eye.Lerp(eye + new Vector3(1.6f, 0.4f, 1.6f), k), field.Lerp(_player.Position, 0.45f) + new Vector3(0, 1.6f + k * 0.6f, 0), Lens(48)), () =>
         {
             t += Step(); var ahead = new Vector3(Mathf.Sin(0.4f), 0, Mathf.Cos(0.4f)); if (called < 0 && t > 1.5f) { called = t; CallLightning(); }
             return called < 0 ? new Intent { Move = ahead * 0.55f } : t < called + 1 ? new Intent() : t < called + 2.2f ? new Intent { Move = ahead.Rotated(Vector3.Up, 1.3f), Sprint = true } : new Intent();
@@ -280,7 +290,7 @@ public partial class Main
     /// <summary>The slow casts of a beginner: the first finishes, and the boar's blow breaks the second.</summary>
     private async Task ByHand(float seconds)
     {
-        Live("human", false); Light(10); var foe = Alone(Kind.Boar); foe.Toughen(3); Stand(_world.On(foe.Position.X, foe.Position.Z - 9.5f), 0); await Prepare(0.2f); _fight.Weave("radiant_bolt"); FillMotes(); _camera.Distance = 5; _camera.Pitch = -0.2f; _camera.Yaw = 0.35f; var broke = -1f; var t = 0f; _player.BrokeOff += () => { if (broke < 0) broke = t; };
+        Live("human", false); Light(10); var foe = Meadow(); foe.Toughen(3); Stand(_world.On(foe.Position.X, foe.Position.Z - 9.5f), 0); await Prepare(0.2f); _fight.Weave("radiant_bolt"); FillMotes(); _camera.Distance = 5; _camera.Pitch = -0.2f; _camera.Yaw = 0.35f; var broke = -1f; var t = 0f; _player.BrokeOff += () => { if (broke < 0) broke = t; };
         await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), 0.35f), () =>
         {
             t += Step(); if (broke >= 0 && t < broke + 1.2f) return new Intent { Move = -Toward(foe.Position) };
@@ -292,7 +302,7 @@ public partial class Main
     /// <summary>The fifth cast by hand, and then the same spell as a skill.</summary>
     private async Task Learned(float seconds)
     {
-        Live("human", false); Light(10); var foe = Alone(Kind.Boar); foe.Toughen(6); Stand(_world.On(foe.Position.X, foe.Position.Z - 40), 0); await Prepare(0.2f); _fight.Weave("radiant_bolt"); for (var i = 0; i < 40 && _cast < 4; i++) { FillMotes(); await Prepare(0.5f, () => new Intent { Skill = _fight.Casting ? 0 : Slot("radiant_bolt") }); }
+        Live("human", false); Light(10); var foe = Meadow(); foe.Toughen(6); Stand(_world.On(foe.Position.X, foe.Position.Z - 40), 0); await Prepare(0.2f); _fight.Weave("radiant_bolt"); for (var i = 0; i < 40 && _cast < 4; i++) { FillMotes(); await Prepare(0.5f, () => new Intent { Skill = _fight.Casting ? 0 : Slot("radiant_bolt") }); }
         await Prepare(2); Stand(_world.On(foe.Position.X, foe.Position.Z - 9.5f), 0); await Prepare(0.2f); FillMotes(); _camera.Distance = 5; _camera.Pitch = -0.2f; _camera.Yaw = 0.5f; var t = 0f; var next = 1f; var known = false;
         await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), 0.35f), () =>
         {
@@ -305,7 +315,7 @@ public partial class Main
     /// <summary>Ember, Tide and Radiant, one after the other.</summary>
     private async Task Bolts3(float seconds, bool show)
     {
-        Live("human", false); TrainSpells(_fight.Life); Light(show ? 10 : 18.6); var foe = Alone(Kind.Boar); foe.Toughen(12); Stand(_world.On(foe.Position.X, foe.Position.Z - 10), 0); await Prepare(0.3f); _camera.Distance = 4.4f; _camera.Pitch = -0.2f; _camera.Yaw = 0.5f; var t = 0f; var next = 0.8f; var n = 0; string[] order = ["ember_bolt", "tide_bolt", "radiant_bolt"];
+        Live("human", false); TrainSpells(_fight.Life); Light(show ? 10 : 18.6); var foe = Meadow(); foe.Toughen(12); Stand(_world.On(foe.Position.X, foe.Position.Z - 10), 0); await Prepare(0.3f); _camera.Distance = 4.4f; _camera.Pitch = -0.2f; _camera.Yaw = 0.5f; var t = 0f; var next = 0.8f; var n = 0; string[] order = ["ember_bolt", "tide_bolt", "radiant_bolt"];
         await Film(seconds, _ =>
         {
             if (show) { Follow(YawOf(Toward(foe.Position)), 0.35f); return; }
@@ -365,7 +375,7 @@ public partial class Main
     /// <summary>A bandage once the fight is over.</summary>
     private async Task Bandaged(float seconds)
     {
-        Live("human", false); Light(17.4); var boar = Alone(Kind.Boar); var field = boar.Position; _creatures.Remove(boar); boar.QueueFree(); Stand(field, 0.4f); var own = _fight.Life.Belongings!; own.Goods["bandage"] = 3; _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp * 0.4; await Prepare(0.3f); _camera.Distance = 3.6f; _camera.Pitch = -0.15f; _camera.Yaw = 1.4f; var t = 0f; var used = false;
+        Live("human", false); Light(17.4); var boar = Alone(Kind.Boar); var field = boar.Position; _creatures.Remove(boar); boar.QueueFree(); Stand(field, 0.4f); var own = _fight.Life.Belongings!; own.Goods.Clear(); own.Goods["bandage"] = 3; _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp * 0.4; await Prepare(0.3f); _camera.Distance = 3.6f; _camera.Pitch = -0.15f; _camera.Yaw = 1.4f; var t = 0f; var used = false;
         await Film(seconds, _ => Follow(0.4f, 1.1f, 0.6f), () => { t += Step(); if (!used && t > 1.2f) { used = true; return new Intent { Take = true }; } return new Intent(); }, show: true, heal: false);
     }
 
@@ -387,6 +397,6 @@ public partial class Main
     private async Task FarFight(float seconds)
     {
         Live("human", true); Light(20.6); var pack = _creatures.Where(c => c.Kind == Kind.Raider && c.Room < 0).ToList(); Toughen(pack); Stand(pack[0].Position + new Vector3(3, 0, -4), 0); foreach (var c in pack) c.Provoke(); var bot = new Bot(7); await Prepare(0.8f, () => bot.Think(_player, _creatures, _fight));
-        var middle = _player.Position; await Film(seconds, k => { var turn = Mathf.Lerp(3.6f, 4.1f, k); var eye = middle + new Vector3(Mathf.Sin(turn), 0, Mathf.Cos(turn)) * 11; eye.Y = _world.Height(eye.X, eye.Z) + 2.6f; _camera.Look(eye, middle + Vector3.Up * 1.2f, Lens(44)); }, () => bot.Think(_player, _creatures, _fight));
+        var middle = _player.Position; await Film(seconds, k => { middle = middle.Lerp(_player.Position, 1 - Mathf.Exp(-1.2f * Step())); var turn = Mathf.Lerp(3.6f, 4.1f, k); var eye = middle + new Vector3(Mathf.Sin(turn), 0, Mathf.Cos(turn)) * 11; eye.Y = _world.Height(eye.X, eye.Z) + 2.6f; _camera.Look(eye, middle + Vector3.Up * 1.2f, Lens(44)); }, () => bot.Think(_player, _creatures, _fight));
     }
 }

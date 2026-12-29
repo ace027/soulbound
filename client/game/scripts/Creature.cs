@@ -283,6 +283,9 @@ public sealed partial class Creature : Actor
         if (_mood == Mood.WindUp || _mood == Mood.Strike && !_struck) Lay();
     }
 
+    /// <summary>Let it live somewhere else, for a film.</summary>
+    internal void Settle(Vector3 at) { _home = at; MoveTo(at); }
+
     /// <summary>Make it angry, as a blow would.</summary>
     public void Provoke() { _angered = true; _fight.Engage(Foe); Hunt(); }
 
