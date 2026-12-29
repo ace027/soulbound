@@ -68,7 +68,8 @@
       "grapple",
       "performance",
       "sound",
-      "fear"
+      "fear",
+      "status"
     ]
   }
 }
