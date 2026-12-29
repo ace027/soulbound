@@ -3,8 +3,10 @@ namespace Soulbound.Rules;
 /// <summary>What a life has to remember about its race skills. Whoever connects them to the game saves it with the life.</summary>
 public sealed class RaceRecord
 {
-    /// <summary>The in-game day on which a skill that works once a day last did.</summary>
+    /// <summary>The day of the world on which a skill that works once a day last did.</summary>
     public Dictionary<string, int> UsedOn { get; } = [];
+    /// <summary>Minutes that passed for this body alone, such as a day slept away. Its own clock (<see cref="LifeState.ClockMinutes"/>) runs ahead of the world's by this much, so nothing that comes back by the day is ready any sooner.</summary>
+    public double Skipped { get; set; }
     /// <summary>Skills that work once in a life and have.</summary>
     public HashSet<string> Spent { get; } = [];
     /// <summary>The share of health gained from the fallen since the last rest.</summary>
@@ -32,7 +34,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
 {
     private readonly ContentSet _c = life.Content;
     private RaceSkillSet Rules => _c.RaceSkills;
-    private int Today => People.DayAt(life, life.ClockMinutes);
+    private int Today => People.DayAt(life, life.ClockMinutes - record.Skipped);
     private RaceBodyDef? _body; private List<RaceSkillDef>? _skills; private int _forms = -1;
 
     public RaceRecord Record => record;
@@ -176,11 +178,11 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
 
     /// <summary>It would fall now. The seconds for which it keeps the last of its health instead, or null. The caller asks once a fight, and only if no other death save has fired.</summary>
     public double? Holds(bool saved) => saved ? null : All(s => s.Holds).LastOrDefault()?.Seconds;
-    /// <summary>A sleep that heals it fully, or null if it can't sleep yet.</summary>
+    /// <summary>A sleep that heals it fully, or null if it can't sleep yet. The caller moves the body's clock by the days of the sleep, and only that clock.</summary>
     public RaceSleeps? Sleep(bool inFight)
     {
         if (inFight || Skills.FirstOrDefault(s => s.Sleeps is not null) is not { } s || record.UsedOn.GetValueOrDefault(s.Id, -1) == Today) return null;
-        record.UsedOn[s.Id] = Today; return s.Sleeps;
+        record.UsedOn[s.Id] = Today; record.Skipped += s.Sleeps!.Days * _c.Config.Spec.Time.InGameDayRealMinutes; return s.Sleeps;
     }
 
     /// <summary>Helpers that it can call: what its newest skill for that says.</summary>
