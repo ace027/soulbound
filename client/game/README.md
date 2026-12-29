@@ -99,9 +99,10 @@ The rules are in `Exertion.cs`, `Stealth.cs`, `LiveMoving.cs` and `LiveStealth.c
 - **Sneaking** halves the speed and shortens the distance at which a creature notices you: by half in front of it, by half again behind it, and more in the dark. A creature that hears something stops, turns and shows a "?" with a caption. After a second it knows. Sprinting, dodging, a fall and a fight end the sneaking.
 - **Dim light** is night outside and the space between the lamps in the dungeon. Lamps and shrines make their own light.
 - **A blow out of hiding** is critical: 1.5 times as hard. The player has to sneak (or be melded), and the creature must suspect nothing when the blow begins. An arrow at a calm creature from afar is none, if the archer stands upright.
+- **Critical hits.** One of the player's blows in twenty hits 1.5 times as hard, and all blows that roll are divided by 1.025, so the average stays. Blows that are always critical (from hiding, Backstab from behind) keep their full worth. The dice are a stream of their own (`Criticals.cs`, `spec.critical`), so a fight falls the same with and without them..
 - **Shadow Meld** (8 motes, 20 s) works in dim light and in peace. It is earned by ten minutes unseen near foes, at most one minute a day for each creature.
 - **Ambushers**, such as the Mimic, can't land a blow in the first second after they show themselves; with Danger Sense in the first two.
-- **What isn't there yet:** swimming, hazards, critical hits by chance, skills that end a fight by hiding, and skills that reveal the hidden.
+- **What isn't there yet:** swimming, hazards, sounds, skills that end a fight by hiding, and skills that reveal the hidden.
 
 ## Things to carry
 
@@ -262,7 +263,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--gather-hours=3`: someone who only gathers, for that many hours, with nobody in the way. Prints units, walking and waiting. `--sprint`, or `--with=herbalism,mining` for the skills.
 - Without a graphics card, pictures of pages and of the HUD are much faster with `--rendering-method gl_compatibility --rendering-driver opengl3` before the `--`. The ground isn't drawn there.
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.
-- `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays.
+- `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays. With `--sneaks` it creeps up behind whatever is calm and strikes from hiding.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.

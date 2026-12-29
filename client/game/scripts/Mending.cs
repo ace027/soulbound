@@ -32,17 +32,17 @@ public partial class Main
         _fight.Took += id => { _drunk++; var tint = id.StartsWith("mana_draught") ? Mana : _content.Materials[id].Use?.Boost switch { "speed" => new Color("d8f07a"), "armor" => new Color("b9c4d8"), "unseen" or "sleep" => new Color("b9a4ff"), "smoke" => new Color("c8ccd8"), _ => Mint }; if (_content.Materials[id].Use is { Boost: "smoke" or "sleep" } thrown) { _effects.Wave(_player.Position, (float)thrown.Meters, tint, 0.8f); _effects.Dust(_player.Position, 40); } _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.5f, tint, 0.45f, 0); _player.Flash(tint, 0.4f); };
         _player.Mended += id => { _cast++; _skillsUsed++; var tint = Aspects.Tint(_content.Skills[id].Aspect); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.9f, tint, 0.55f, 0); _effects.Wave(_player.Position, 1.6f, tint, 0.5f); _player.Flash(tint, 0.45f); };
         _player.Flared += OnFlared; _player.Reached += OnReached;
-        _flared.Clear(); _fight.Flared += (foe, damage) => _flared.Add((foe, damage));
+        _flared.Clear(); _fight.Flared += (foe, damage) => _flared.Add((foe, damage, _fight.CriticalBlow));
     }
 
     private Vector3 Over() => _player.Position + Vector3.Up * 1.9f * _player.Tall;
-    private readonly List<(Foe Foe, double Damage)> _flared = [];
+    private readonly List<(Foe Foe, double Damage, bool Critical)> _flared = [];
 
     private void OnFlared(IReadOnlyList<Creature> reached)
     {
         var tint = Aspects.Tint("light"); var meters = (float)_fight.ReachOf("light_flare"); _skillsUsed++;
         _effects.Wave(_player.Position, meters, tint, 0.45f); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 3.2f, tint, 0.35f); _player.Flash(tint, 0.6f); _effects.Shake = Math.Max(_effects.Shake, 0.5f);
-        foreach (var (foe, damage) in _flared) if (reached.FirstOrDefault(c => c.Foe == foe) is { } by) { by.Hurt(_player.Position, 0); _effects.Number(by.Middle + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", tint, 0.9f); }
+        foreach (var (foe, damage, critical) in _flared) if (reached.FirstOrDefault(c => c.Foe == foe) is { } by) { by.Hurt(_player.Position, 0); _effects.Number(by.Middle + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", tint, 0.9f); if (critical) Critical(by, true); }
         _flared.Clear();
     }
 

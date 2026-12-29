@@ -34,6 +34,7 @@ public sealed partial class LiveCombat
 {
     private readonly ContentSet _c;
     private readonly Random _rng;
+    private readonly SavedLuck? _criticalDice;
     private readonly List<Foe> _foes = [];
     private FightResult _result = new();
     private double _startHpFraction = 1, _fightStart, _lastBlow = double.NegativeInfinity;
@@ -43,7 +44,8 @@ public sealed partial class LiveCombat
     private bool _letGo;
     private bool _guardCanBeTimed, _instinctUsed;
 
-    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng) { _c = content; Life = life; Region = region; _rng = rng; Effort = new Exertion(life); }
+    /// <param name="criticalDice">What critical hits fall by, apart from all other luck. They are saved with the fight. Without them no blow rolls for one.</param>
+    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); }
 
     public LifeState Life { get; }
     public RegionDef Region { get; }
