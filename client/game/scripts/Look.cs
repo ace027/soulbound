@@ -45,13 +45,15 @@ public static class Look
         // Shade takes up the hair's own color: red hair turns to wine, silver hair to a pale violet.
         var hairShade = new Color(name[..Math.Max(name.IndexOf('_'), 0)] switch { "elf" => "bdb4da", "beastfolk" => "a8a2c6", "dwarf" => "b0808c", "goblin" => "9c7f9a", _ => "b8749a" });
         name = name[(name.IndexOf('_') + 1)..];
+        // A sculpted person says it in the name instead: "hair_b59aa6".
+        if (name.StartsWith("hair_") && Color.HtmlIsValid(name[5..])) hairShade = new Color(name[5..]);
         // The order the parts of an eye are painted in, each a step closer to the camera than the one before.
         var layer = name switch { "eye_white" => 1, "eye_iris" => 2, "eye_shine" => 3, "eye_line" => 4, "mouth" => 4, "brow" => 5, _ => 0 };
         if (layer > 0) { var eye = Of("figure_eye", ("picture", picture), ("lift", layer * 0.0006f)); eye.RenderPriority = layer; return eye; }
         var m = name switch
         {
             "face" => Of("figure", ("shade_color", new Color("f4d3d6")), ("edge", -0.25f), ("softness", 0.05f), ("shadow_reach", 0f), ("rim", 0f), ("edge_light", 0f)),
-            "skin" => Of("figure", ("edge_light", 0.45f), ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
+            _ when name.StartsWith("skin") => Of("figure", ("edge_light", 0.45f), ("shade_color", new Color("f4d3d6")), ("edge", -0.05f), ("softness", 0.05f), ("shadow_reach", 0.35f), ("rim", 0.12f)),
             _ when name.StartsWith("hair") => Of("figure", ("shade_color", hairShade), ("rim", 0.30f), ("edge_light", 0.55f), ("lift", name.EndsWith("streak") ? 0.01f : 0f)),
             _ => Of("figure", ("shade_color", new Color("b3a9d2")), ("rim", 0.8f), ("lift", 0.022f), ("shadow_reach", name == "coat" ? 0f : 0.35f), ("sheen", name is "boots" or "cuffs" ? 0.10f : 0f)),
         };
