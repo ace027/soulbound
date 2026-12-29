@@ -24,4 +24,8 @@
     <ProjectReference Include="..\..\server\region-server\Soulbound.RegionServer.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\common\TestPostgres.cs" LinkBase="common" />
+  </ItemGroup>
+
 </Project>

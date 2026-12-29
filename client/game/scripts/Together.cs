@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using Godot;
+using Soulbound.Accounts;
 using Soulbound.Played;
 using Soulbound.Rules;
 
@@ -31,13 +32,14 @@ public partial class Main
     private double? _shotAt;
     private bool Pictures => Asked("--together-shots") is not null;
 
-    private void BeginTogether(string to)
+    /// <param name="entry">The right to enter, from the gate. Null for the open test, where anybody may say any name.</param>
+    private void BeginTogether(string to, Entry? entry = null)
     {
         var race = Asked("--race") ?? "human"; if (!_content.Config.Assumed.Slice.Races.Contains(race)) throw new ArgumentException($"{race} can't be played yet.");
-        var far = double.Parse(Asked("--delay") ?? "0", CultureInfo.InvariantCulture) / 1000; var name = Asked("--name") ?? Ui.Word(_content, "together.player"); _camera.Position = Vector3.Zero;
+        var far = double.Parse(Asked("--delay") ?? "0", CultureInfo.InvariantCulture) / 1000; var name = entry?.Name ?? Asked("--name") ?? Ui.Word(_content, "together.player"); _camera.Position = Vector3.Zero;
         foreach (var c in _content.Creatures.Values) c.GivesUp = null;   // like the server, see PlayedRegion.Rules
         _link = new Link(_content, Map.Load(), (ulong)System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue) << 32 | (uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue), name.Length > 24 ? name[..24] : name, race);
-        _line = new UdpLine(_link, IPEndPoint.Parse(to), far, far > 0 ? 0.010 : 0, far > 0 ? 0.01 : 0);
+        _line = new UdpLine(_link, IPEndPoint.Parse(to), far, far > 0 ? 0.010 : 0, far > 0 ? 0.01 : 0, entry);
         var over = new CanvasLayer(); AddChild(over); _waiting = Hud.Text(Hud.Title, 26, Hud.Gold); _waiting.SetAnchorsPreset(Control.LayoutPreset.Center); _waiting.GrowHorizontal = Control.GrowDirection.Both; _waiting.Text = Ui.Word(_content, "together.waiting", to); over.AddChild(_waiting);
         if (Pictures) { RenderingServer.RenderLoopEnabled = false; GetViewport().Disable3D = true; }   // drawing takes many seconds without a graphics card, and the server would think the line is dead
         if (_bot is not null || Pictures) { DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Engine.MaxFps = 60; } else Hold(true);
@@ -56,6 +58,7 @@ public partial class Main
     /// <summary>One frame of a game that a server decides.</summary>
     private void StepTogether(double delta)
     {
+        if (_gate is { Taken: true }) { BeSignedOut(); return; }
         var link = _link!; _line!.Hear(); var dt = (float)Math.Min(link.Pass(UdpLine.Here), 0.25);
         if (link.Ready && _knownFight is null) { Meet(); return; }   // building everything takes a while, and a message sent after that would speak of a moment long gone
         if (_knownFight is null) { _line.Talk(); _played += delta; if (_bot is not null && _played > 20) { GD.Print("FAIL nobody answered"); Closing.Quit(GetTree(), 1); SetProcess(false); } return; }
