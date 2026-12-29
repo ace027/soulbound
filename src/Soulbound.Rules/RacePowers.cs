@@ -18,7 +18,8 @@ public sealed class RaceRecord
 /// <summary>Where a body is and what happens around it, as far as race skills ask. The caller knows the world.</summary>
 /// <param name="AtPost">It stands within reach of the place it guards.</param>
 /// <param name="Promised">A promise is open that this life hasn't broken.</param>
-public readonly record struct RaceMoment(bool AtPost = false, bool Promised = false);
+/// <param name="Covered">A foe it turned to stone stands near enough to hide behind.</param>
+public readonly record struct RaceMoment(bool AtPost = false, bool Promised = false, bool Covered = false);
 
 /// <summary>What a spell or a blow comes to for this body. One of the two is 0.</summary>
 public readonly record struct RaceHit(double Damage, double Heals);
@@ -48,7 +49,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     {
         if (spell && tags.Where(Body.HealedBy.ContainsKey).Select(t => Body.HealedBy[t]).DefaultIfEmpty(0).Max() is > 0 and var share) return new(0, damage * share);
         foreach (var tag in tags) damage *= Body.DamageTaken.GetValueOrDefault(tag, 1);
-        if (physical) damage *= Body.PhysicalTaken ?? 1; if (at.AtPost) damage *= 1 - All(s => s.Post).Sum(p => p.Takes);
+        if (physical) damage *= Body.PhysicalTaken ?? 1; if (at.AtPost) damage *= 1 - All(s => s.Post).Sum(p => p.Takes); if (at.Covered) damage *= 1 - All(s => s.Cover).Sum(c => c.Takes);
         return new(damage, 0);
     }
 
@@ -155,6 +156,9 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     /// <summary>What potions and bandages are worth to it.</summary>
     public double HealingItems { get { var on = _c.Config.Spec.Healing.WorksOn; return Body.HealingItems ?? (on.TryGetValue(life.Race.Id, out var race) ? race : on.GetValueOrDefault(Body.Category!, 1)); } }
 
+    /// <summary>The share of its health that a spell takes for the motes it lacks, or null if it can't pay that way. It never takes the last of it.</summary>
+    public double? PaysWithHealth(double missing, double healthShare) => Skills.Sum(s => s.HealthPerMote) is > 0 and var each && each * missing < healthShare ? each * missing : null;
+
     // ---- work -----------------------------------------------------------------------------------------------------------
 
     /// <summary>Whether it can do the work of a station anywhere, in peace.</summary>
@@ -177,6 +181,10 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     public bool AtPeaceWith(CreatureDef foe, double meters) => All(s => s.Calms).Any(x => x.Always && Calmed(x, foe, meters));
     /// <summary>It sees that this one is close to death, or close to breaking.</summary>
     public string? Sees(double healthShare, double meters) => All(s => s.Sees).Where(s => healthShare < s.Below && (s.Meters <= 0 || meters <= s.Meters)).OrderBy(s => s.Below).FirstOrDefault()?.What;
+    /// <summary>Whether its race alone keeps it out of towns. What it did itself is with <see cref="Reputation"/>.</summary>
+    public bool WelcomeInTowns => Body.Towns == "open";
+    public bool Big => Body.Big == true;
+    public bool HiddenIn(string place, bool still) => still && Skills.Any(s => s.HiddenIn.Contains(place));
     public bool Speaks => Body.Speaks ?? true;
     public bool FreeOf(string hazard) => Skills.Any(s => s.FreeOf.Contains(hazard));
 }

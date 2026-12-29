@@ -24,7 +24,8 @@ public class RaceSkillTests
     {
         // Whoever builds one of these takes it off the list. A skill that does nothing and doesn't wait would be forgotten.
         string[] waits = ["bone_charm", "cairn", "unholy_banner", "legion_of_bone", "echoes", "taste_of_lore", "stolen_craft", "memory_theft", "mind_palace", "pestilence", "library_of_the_dead", "endless_grudge", "undying_post", "foretell", "requiem", "fates_thread", "gentle_passage",
-            "walking_keep", "battlements", "gear_banner", "calculated_future", "symbiosis", "masters_link", "shared_breath", "grafting", "borrowed_spells", "adaptive_graft", "spell_copy", "living_elixir", "twin_graft", "page_cast", "perfect_chimera", "mind_vault"];
+            "walking_keep", "battlements", "gear_banner", "calculated_future", "symbiosis", "masters_link", "shared_breath", "grafting", "borrowed_spells", "adaptive_graft", "spell_copy", "living_elixir", "twin_graft", "page_cast", "perfect_chimera", "mind_vault",
+            "bond_charm", "battle_chorus", "silver_court", "court_of_whispers", "brute_force", "siege_breaker", "patient_mind", "crimson_pact", "tyrants_grip", "horde"];
         Assert.Equal(waits.Order(), C.RaceSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id).Order());
     }
 
@@ -161,6 +162,24 @@ public class RaceSkillTests
         var iron = C.Materials["iron"]; var oak = C.Materials["oak"]; var (_, wood) = Born("homunculus", "alembic_homunculus", "distilled_homunculus", "transmuter"); var (_, great) = Born("homunculus", "alembic_homunculus", "distilled_homunculus", "transmuter", "adept"); Assert.Null(wood.Transmute(oak, iron)); Assert.Null(great.Transmute(iron, iron)); Assert.Null(Born("homunculus").Now.Transmute(oak, iron));
         foreach (var a in C.Materials.Values) foreach (var b in C.Materials.Values) if (great.Transmute(a, b) is { } n) Assert.True(n * Merchant.Pays(C, a) >= Merchant.Pays(C, b), $"{a.Id} to {b.Id}");   // nothing is earned by it
         Assert.Equal(2, great.Transmute(iron, oak)); Assert.True(Born("homunculus", "alembic_homunculus", "distilled_homunculus", "transmuter", "adept", "stone_seeker", "philosophers_heart").Now.Body.PotionsHealFully);
+    }
+
+    [Fact]
+    public void ALamiaBindsAndTurnsToStone()
+    {
+        var (_, now) = Born("lamia"); var coil = Move("coil_bind", now); Assert.Equal((6, "bind", 2.0, 0.8), (coil.Each, coil.Statuses[0].Status, coil.Statuses[0].Seconds, now.Body.SuitShare));
+        var (_, gorgon) = Born("lamia", "marsh_lamia", "bog_lamia", "gorgon", "elder_gorgon", "medusa", "gorgon_queen"); Assert.Equal(["slow", "stun"], Move("petrifying_stare", gorgon).Statuses.Select(s => s.Status)); Assert.Equal(0, Move("petrifying_stare", gorgon).Each);
+        Assert.Equal((7, 10), (Math.Round(gorgon.Struck(10, [], false, true, new RaceMoment(Covered: true)).Damage, 9), gorgon.Struck(10, [], false, true).Damage)); Assert.Equal(1.3, gorgon.Deals("forest_wolf", true), 9); Assert.True(gorgon.HiddenIn("mud", true)); Assert.False(gorgon.HiddenIn("mud", false) || gorgon.HiddenIn("grass", true));
+        var swarm = Move("swarm", Born("lamia", "marsh_lamia", "bog_lamia", "brood_mother", "brood_matron").Now); Assert.Equal((0, 18), (swarm.Each, swarm.Statuses.Single(s => s.Status == "poison").Power)); Assert.True(Born("lamia", "siren_lamia", "silver_siren", "enchantress", "heartbinder", "court_lamia").Now.WelcomeInTowns);
+    }
+
+    [Fact]
+    public void AnOgreIsTooBigUntilItIsCalm()
+    {
+        var (_, now) = Born("ogre"); Assert.True(now.Big); Assert.False(now.WelcomeInTowns); Assert.Null(now.PaysWithHealth(4, 1));
+        var (_, sage) = Born("ogre", "ogre_seer", "ogre_mystic", "ogre_sage", "ogre_hermit", "lightbearer_ogre"); Assert.False(sage.Big); Assert.True(sage.WelcomeInTowns); Assert.True(sage.AtPeaceWith(C.Creatures.Values.First(x => x.Tags.Contains("humanoid") && x.Tier == "common"), 5)); Assert.False(sage.AtPeaceWith(C.Creatures["forest_wolf"], 5));
+        var (_, giant) = Born("ogre", "ogre_brute", "ogre_bruiser", "mountain_ogre", "stone_ogre", "titanborn_ogre", "giant"); Assert.Equal((3, 8, 7.2), (Move("smash", Born("ogre", "ogre_brute").Now).Meters, Move("smash", giant).Meters, Math.Round(Move("smash", giant).Each, 9))); Assert.Equal((1.45, 1.3), (giant.Health, giant.Armor));
+        var (_, blood) = Born("ogre", "ogre_seer", "ogre_mystic", "blood_ogre"); Assert.Equal(0.06, blood.PaysWithHealth(4, 1)!.Value, 9); Assert.Null(blood.PaysWithHealth(4, 0.05));
     }
 
     [Fact]
