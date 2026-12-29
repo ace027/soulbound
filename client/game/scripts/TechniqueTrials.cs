@@ -40,7 +40,7 @@ public partial class Main
         {
             ["counterblow"] = (EarnCounterblow, UseCounterblow), ["second_wind"] = (EarnSecondWind, UseSecondWind), ["feint"] = (EarnFeint, UseFeint),
             ["adrenaline"] = (EarnAdrenaline, UseAdrenaline), ["tactical_retreat"] = (EarnRetreat, UseRetreat), ["backstab"] = (EarnBackstab, UseBackstab), ["unarmed_mastery"] = (EarnUnarmed, UseUnarmed), ["berserker"] = (EarnBerserker, UseBerserker),
-            ["gust_step"] = (EarnGust, UseGust), ["mana_shield"] = (EarnShield, UseShield),
+            ["gust_step"] = (EarnGust, UseGust), ["mana_shield"] = (EarnShield, UseShield), ["shadow_meld"] = (EarnMeld, UseMeld),
         };
         private bool Filming => game._techniqueShots is not null;
 
@@ -296,6 +296,34 @@ public partial class Main
         }
 
         // ---- the bar ------------------------------------------------------------------------
+
+        // ---- Shadow Meld ---------------------------------------------------------------
+
+        private void Night(bool dark) => game._world.Hold = dark ? new SkyNow(23, Weather.Clear, Weather.Clear, 1) : null;
+
+        /// <summary>The last of the ten minutes, behind a raider that doesn't know.</summary>
+        private async Task EarnMeld()
+        {
+            var foe = Alone(); Life.Bump(LiveCounters.UnseenMinutes, 9.9); var from = Deeds(LiveCounters.UnseenMinutes); Fight.Sneak(true);
+            await Run(14, () => { game.Stand(foe.Position - foe.Facing * 5, foe.Yaw); return new Intent(); }, () => Knows);
+            Check($"earned after {Deeds(LiveCounters.UnseenMinutes) - from:0.00} more minutes unseen behind a {foe.Kind.Id}", Knows);
+        }
+
+        /// <summary>A raider at peace, with its pack sent away.</summary>
+        private Creature Alone()
+        {
+            foreach (var c in game._creatures) c.Forget(); Fight.Sneak(false); Fight.Advance(30); var foe = game._creatures.First(c => c.Kind == Kind.Raider && c.Room < 0 && c.Solid);
+            foreach (var c in game._creatures.Where(c => c.Room < 0 && c != foe && c.Position.DistanceTo(foe.Position) < 60)) c.MoveTo(c.Position + new Vector3(0, 0, 120));
+            game.Stand(foe.Position - foe.Facing * 12, foe.Yaw); return foe;
+        }
+
+        private async Task UseMeld()
+        {
+            var foe = Alone(); Life.Motes = Fight.MaxMotes; await Run(0.4f, () => Use("shadow_meld")); Check("not by day", !Fight.Melded);
+            Night(true); await Run(0.3f); var motes = Life.Motes; await Run(0.5f, () => Fight.Melded ? new Intent() : Use("shadow_meld")); Check($"at night it lasts {Fight.MeldSecondsLeft:0.0} s and costs {motes - Life.Motes:0.0} motes", Fight.MeldSecondsLeft > 19 && motes - Life.Motes > 6.5); await Picture("melded", 0.1f);
+            game.Stand(foe.Position + foe.Facing * 2.6f, foe.Yaw + Mathf.Pi); await Run(4); Check($"a {foe.Kind.Id} looks right past them at {foe.Position.DistanceTo(Me.Position):0.0} m", !foe.Angry && !foe.Wary && !Fight.InFight);
+            await Run(1.5f, () => new Intent { Move = Me.Facing }, () => foe.Angry); Check("walking upright gives them away", foe.Angry); Night(false); await Run(0.2f); Check("daylight ends it", !Fight.Melded);
+        }
 
         private static readonly string[] Plenty = ["power_strike", "battle_cry", "tactical_retreat", "backstab", "feint", "gust_step", "mana_shield", "radiant_bolt", "ember_bolt", "tide_bolt", "parry", "counterblow", "second_wind", "adrenaline", "berserker"];
 

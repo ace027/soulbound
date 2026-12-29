@@ -92,6 +92,9 @@ public partial class World : Node3D
 
     public static bool InTown(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius - 3;
 
+    /// <summary>Out of doors it is dim at night, away from lamps and shrines.</summary>
+    public bool Dim(Vector3 at) => Sky.Night && !_town.Lit(at) && !Shrines.Exists(s => s.DistanceTo(at) < 4);
+
     /// <summary>Keep the player inside the region.</summary>
     public static Vector3 Within(Vector3 p)
     {

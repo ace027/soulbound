@@ -206,4 +206,6 @@ public sealed partial class Dungeon : Node3D
     }
 
     public float Power => _power;
+    /// <summary>Between the lamps it is dim, and more so once the core is gone and they burn low.</summary>
+    public bool Dim(Vector3 at) => !_lights.Exists(l => l.GlobalPosition.DistanceTo(at) < l.OmniRange * Mathf.Lerp(0.4f, 0.8f, _power)) && _coreLight.GlobalPosition.DistanceTo(at) > _coreLight.OmniRange * 0.7f * _power;
 }

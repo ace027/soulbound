@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
 public sealed record Technique(string Id, double Seconds)
@@ -48,7 +48,7 @@ public sealed partial class LiveCombat
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
     public bool Shaken(Foe foe) => _shaken.GetValueOrDefault(foe) > Time;
 
-    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || id is BattleCry or LightFlare or TacticalRetreat or GustStep or ManaShield;
+    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || id is BattleCry or LightFlare or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
     private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee"));
     public double WillCost(string id) => Formulas.WillCost(Spec.Will, _c.Skills[id].Power ?? 0);
@@ -61,13 +61,14 @@ public sealed partial class LiveCombat
         if (id == TacticalRetreat) return Retreat();
         if (id == GustStep) return Gust();
         if (id == ManaShield) return RaiseShield();
+        if (id == ShadowMeld) return Meld();
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
         // A cry shakes those already fighting. It never wakes anyone.
         var foes = reached.Where(f => f.Alive && (id != BattleCry || _foes.Contains(f))).ToList();
         if (foes.Count == 0) return SkillUse.NoTarget;
         if (!CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
-        LowerGuard(); Pay(id); CurrentSwing = null; if (ComesApart(id)) return SkillUse.CameApart;
+        LowerGuard(); Pay(id); CurrentSwing = null; BeginBlow(); if (ComesApart(id)) return SkillUse.CameApart;
         var seconds = (id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id)) / _own.Acts(Status);
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
@@ -86,7 +87,7 @@ public sealed partial class LiveCombat
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsWoven(strike.Id) || Time > _busyUntil) return 0;
         strike.Landed = true; Join(foe); if (GoesWide(_own)) return 0;
         var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? Outfit.FocusPower(Life, skill.Aspect) : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
-        var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace);
+        var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace, critical: strike.Critical); strike.Critical = CriticalBlow;
         CountUse(strike.Id); Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
         if (spell) _result.UsedMagic = true; if (Staggers(strike.Id)) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
         return damage;

@@ -209,12 +209,13 @@ public static partial class TechniqueCards
 {
     [GeneratedRegex(@"\{(\w+)(%?)\}")] private static partial Regex Named();
 
-    private static double Price(ContentSet c, SkillDef s) => s.System == "magic" ? Formulas.MoteCost(c.Config.Spec, c.Config.Assumed, s.Power ?? 0) : Math.Ceiling(Formulas.WillCost(c.Config.Spec.Will, s.Power ?? 0));
+    private static double Price(ContentSet c, SkillDef s) => s.Id == "shadow_meld" ? c.Config.Spec.Stealth.MeldMotes : s.System == "magic" ? Formulas.MoteCost(c.Config.Spec, c.Config.Assumed, s.Power ?? 0) : Math.Ceiling(Formulas.WillCost(c.Config.Spec.Will, s.Power ?? 0));
 
     /// <summary>The text of a skill with its numbers filled in: {heal%} is the number "heal" as a percentage, and {price} is what the skill costs. Null if the skill has no numbers here.</summary>
     public static string? Text(ContentSet c, string skill)
     {
         if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers) || !c.Strings.TryGetValue($"skill.{skill}.now", out var text)) return null;
+        if (skill == "shadow_meld") numbers = new(numbers) { ["lasts"] = c.Config.Spec.Stealth.MeldSeconds, ["meters"] = c.Config.Spec.Stealth.LeastMeters };   // the spec's own numbers
         return Named().Replace(text, m =>
         {
             var value = m.Groups[1].Value == "price" ? Price(c, c.Skills[skill]) : numbers.TryGetValue(m.Groups[1].Value, out var n) ? n : throw new InvalidDataException($"skill {skill}: its text asks for '{m.Groups[1].Value}', which has no number");
