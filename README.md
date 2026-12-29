@@ -81,7 +81,19 @@ Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoe
   - The Dragonblood has the rarity `deed`: it is never drawn, and only the race comparison plays it.
 - 21 skills with their real catalog numbers (17 Basic, Devourer, and Ember Touch's three Advanced evolutions).
 - 23 creatures in 5 families (beasts, monsters, undead, elementals, spirits and fae) from the Bestiary, including three lightning creatures (Storm Hawk, Spark Elemental, Thunderhorn Stag), across 40 regions: the 6 starter regions from the World tab plus 34 more (`tools/grow_map.py` generates them).
+- `lands.json` holds the twelve lands that worlds are made of, the rules every world map keeps to, the outposts of missing lands and the anomalies. The simulator doesn't read it: its 40 small regions stay in `regions.json`.
 - Names live in `strings.en.json`; every file has a `schemaVersion`; `data/schemas/` holds JSON Schemas that the tests validate every data file against.
+
+## Worlds from a seed
+
+`WorldGenerator.Build(content.Lands, seed)` builds a whole world: The Great Range, one continent with its lands, areas, towns, roads, ferries, rivers, leylines, dungeon sites, bosses, caves, outposts and factions. `content.Lands.Facts(seed)` gives only the seed, the lands and the anomaly, which is all that the calendar needs, and `Awakening.Draw` says which general skills can be learned there.
+
+- **The same seed always gives the same world.** Every draw goes through `SeedDraw`, each kind of thing has a stream of its own, and the generator uses no function that may differ between machines (sine, exponent, power, `System.Random`). `WorldMapSeedTests` pins three worlds; if one of those numbers changes, every world changes.
+- **A layout that breaks a rule is thrown away** and the seed draws the next one. A world takes about 0.4 seconds.
+- `dotnet test` builds 90 of the 630 possible sets of lands and checks each map from the outside. `SOULBOUND_ALL_WORLDS=1 dotnet test --filter WorldMapPart` builds all 630 in about 2 minutes. Run it after every change to the generator or to `lands.json`.
+- First values, not yet played: how far the seed moves the aether (15%), equal odds for every anomaly, ten cave systems. Test values: how strongly rich aspects draw skills, and the size and terrain of each land.
+- Open for the step that builds the lairs: the Drowned Leviathan lives in open water by the harbor and must be reachable without owning a ship.
+- Not built yet: anything that plays on this map. The game still has its one patch of the Sunfields.
 
 ## The validation gauntlet
 
@@ -99,6 +111,16 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 | 8 | Simulation | not in the validator: the report's time-to-kill table and the bot run play that role |
 | 9 | Lore and naming | partly: names exist and are unique; lore and tone need a human |
 | 10 | Interactions | not yet: the Skill Interactions tab is a later phase |
+
+## The calendar and the rifts (rules only)
+
+`Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.
+
+- `new WorldCalendar(content.Calendar, content.Config.Assumed.LiveWorld, new WorldFacts(seed, lands, anomaly))` answers for any moment of the world's age in seconds, like `WorldClock`. `Moon`, `Season`, `Sky(age, place)`, `Now` (what is going on) and `Ahead` (what the calendar shows). Everything follows from the seed, so a server doesn't send any of it.
+- `new RiftSchedule(content.Calendar, calendar, log)` says which rifts are announced or open, in which land, and where on the map as a share from 0 to 1. The `RiftLog` is the only thing that has to be saved: who closed a rift, and each defeat of the Riftborn. `Opened` is the world's record.
+- Each kind of thing has its own stream in `SeedDraw`. Changing a stream's name, or a gap in `calendar.json`, moves everything that comes later in every world.
+- **Test values, not yet played:** an eclipse lasts 5 real minutes around noon; how far a season shifts the odds of the weather; which lands a blizzard or an earthquake fits; an aurora fills one night every 8 to 16 in-game days, never a full one.
+- **Storms count by the stretch.** A deed that asks for ten storms counts 7-minute stretches (`Stretch`), so a long storm is worth more than one.
 
 ## The skill check
 
