@@ -31,6 +31,11 @@ public partial class Main
 
     private static string? Asked(string option) => OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(option + "="))?[(option.Length + 1)..];
 
+    /// <summary>Options that change nothing about a life, only its look or how the program starts and ends.</summary>
+    private static readonly string[] Harmless = ["--continue", "--leave", "--away", "--crash", "--no-freeze", "--plain-square", "--soul-light"];
+    /// <summary>Only the real game reads or writes the player's own soul. Any option not listed above counts as a test start, so a new one can't be forgotten here.</summary>
+    private static bool OwnSoul => OS.GetCmdlineUserArgs().All(a => Harmless.Contains(a.Split('=')[0]));
+
     /// <summary>A played game with a soul of its own begins here: with the soul that was saved, if there is one.</summary>
     private void BeginSaved(string? gift)
     {

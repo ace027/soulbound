@@ -135,8 +135,7 @@ public partial class Main : Node3D
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects); BeginGround();
         // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
         var played = _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts && _birthShots is null && Asked("--map") is null;
-        // Only the real game, without a test start, reads or writes the player's soul.
-        if (Asked("--save") is not null || played && !_tryControls && !_trained && _knows.Length == 0 && hour is null && _bring is null) BeginSaved(gift);
+        if (Asked("--save") is not null || OwnSoul) BeginSaved(gift);
         else if (_birthShots is not null || played) EnterFirstBirth();
         else { BeginLife(Holding(gift)); if (ready) MakeReady(); }
         if (Asked("--map") is { } map) { WriteMap(map); SetProcess(false); Closing.Quit(GetTree(), 0); return; }
