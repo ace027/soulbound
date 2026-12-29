@@ -326,6 +326,61 @@
       "preparationChanceMultiplier": 0.5,
       "unpreparedRepeatMinutes": 20
     },
+    "moving": {
+      "_comment": "Numbers tab, Fight and travel values: stamina, swimming and breath, falls. First values, not yet played. Shares are of maximum HP.",
+      "stamina": {
+        "pool": 100,
+        "endurancePool": 20,
+        "sprintPerSecond": 10,
+        "strainPerSecond": 5,
+        "refillPerSecond": 20,
+        "refillDelaySeconds": 1,
+        "steadyAgainAt": 30,
+        "fleetfootFreeSeconds": 5
+      },
+      "swimming": {
+        "speed": 0.5,
+        "fastSpeed": 0.75,
+        "skillSpeedBonus": 0.2,
+        "deepLungsSpeedBonus": 0.3,
+        "bottomSpeed": 0.5,
+        "breathSeconds": 30,
+        "deepLungsBreathMultiplier": 5,
+        "breathBackSeconds": 5,
+        "drowningPerSecond": 0.05,
+        "nearlyDrownedShare": 0.25
+      },
+      "falls": {
+        "safeMeters": 5,
+        "perMeterBeyond": 0.1,
+        "catsFallMultiplier": 3,
+        "softWaterMeters": 2,
+        "creatureShare": {
+          "lesser": 1,
+          "common": 1,
+          "elite": 0.5,
+          "champion": 0.25,
+          "calamity": 0.25
+        }
+      }
+    },
+    "stealth": {
+      "_comment": "Numbers tab, Fight and travel values: how sneaking shortens a creature's own notice distance. First values, not yet played.",
+      "sneakSpeed": 0.5,
+      "sneaking": 0.5,
+      "sneakingInHeavyArmor": 0.75,
+      "behind": 0.5,
+      "behindDegrees": 120,
+      "dimLight": 0.7,
+      "leastMeters": 1.5,
+      "noticeSeconds": 1,
+      "meldMotes": 8,
+      "meldSeconds": 20,
+      "searchSeconds": 4,
+      "ambushSignSeconds": 1,
+      "dangerSenseSignSeconds": 2,
+      "unseenSecondsPerCreaturePerDay": 60
+    },
     "defeatCondition": {
       "_comment": "Numbers tab, 'Defeat' in conditions: any win in a party of 3 or fewer where the player dealt at least 20% of the damage. Gates the Defeat-style counters (elite_kills, champion_kills). duels_won stays solo by definition.",
       "maxPartySize": 3,
