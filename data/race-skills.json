@@ -4,7 +4,7 @@
   "tierOfStage": { "1": "basic", "2": "advanced", "3": "unique", "4": "unique", "5": "unique", "6": "unique", "7": "mythic" },
   "areaShare": 0.6,
   "foeWaitsSeconds": 8,
-  "air": { "reachMeters": 3, "diveSeconds": 1, "foeWaitsSeconds": 8, "fallShare": 0.5 },
+  "air": { "reachMeters": 3, "diveSeconds": 1, "fallShare": 0.5 },
   "categories": {
     "undead": { "healedBy": { "dark": 0.5 }, "immune": ["poison"], "consecratedPerSecond": 0.02 },
     "construct": { "immune": ["poison", "bleed", "fear", "sleep"] }
@@ -17,8 +17,8 @@
     "lamia": { "suitShare": 0.8 },
     "ogre": { "big": true },
     "wolf": { "speaks": false, "noGear": true, "noHands": true, "healingItems": 0, "eats": {"health": 0.1, "seconds": 10}, "noItems": true, "carries": ["material"], "carryShare": 0.5 },
-    "hawk": { "speaks": false, "noGear": true, "noHands": true, "healingItems": 0, "eats": {"health": 0.1, "seconds": 10}, "noItems": true, "flies": {"metersPerSecond": 10.4, "mostMeters": 60, "staminaPerSecond": 5, "inStorm": 0.7} },
-    "serpent": { "speaks": false, "noGear": true, "noHands": true, "healingItems": 0, "eats": {"health": 0.1, "seconds": 10}, "noItems": true },
+    "hawk": { "speaks": false, "noGear": true, "noHands": true, "healingItems": 0, "eats": {"health": 0.1, "seconds": 10}, "noItems": true, "carries": ["small_item"], "mouthWeight": 1, "flies": {"metersPerSecond": 10.4, "mostMeters": 60, "staminaPerSecond": 5, "inStorm": 0.7} },
+    "serpent": { "speaks": false, "noGear": true, "noHands": true, "healingItems": 0, "eats": {"health": 0.1, "seconds": 10}, "noItems": true, "carries": ["small_item"], "mouthWeight": 1 },
     "bear": { "speaks": false, "noGear": true, "noHands": true, "healingItems": 0, "eats": {"health": 0.1, "seconds": 10}, "noItems": true, "carries": ["material"], "carryShare": 0.5, "speed": 0.8 }
   },
   "skills": [

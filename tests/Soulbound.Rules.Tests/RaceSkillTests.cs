@@ -281,4 +281,10 @@ public class RaceSkillTests
         var (_, saint) = Born("skeleton", "gravekeeper", "barrow_tender", "cairnwright", "barrow_saint"); var wolf = C.Creatures["forest_wolf"]; Assert.True(saint.AtPeaceWith(wolf, 9)); Assert.False(saint.AtPeaceWith(wolf, 11)); Assert.False(Born("skeleton").Now.AtPeaceWith(wolf, 1));
         var quiet = C.RaceSkills.ById["quiet_the_dead"].Calms!; Assert.False(RacePowers.Calmed(quiet, wolf, 1)); Assert.True(RacePowers.Calmed(quiet, C.Creatures.Values.First(x => x.Tags.Contains("undead") && x.Tier == "common"), 1)); Assert.False(saint.AtPeaceWith(C.Creatures.Values.First(x => x.IsBoss), 1));
     }
+
+    [Fact]
+    public void ABeakHoldsOneSmallThing()
+    {
+        var (_, hawk) = Born("hawk"); Assert.True(hawk.Carries("small_item") && hawk.Carries("quest") && hawk.Carries("coin")); Assert.False(hawk.Carries("material")); Assert.Equal((1, 1, null), (hawk.Body.MouthWeight, Born("serpent").Now.Body.MouthWeight, Born("wolf").Now.Body.MouthWeight)); Assert.False(Born("wolf").Now.Carries("small_item"));
+    }
 }

@@ -69,6 +69,8 @@ public sealed class RaceBodyDef
     /// <summary>It wears no gear, and does no work that needs hands: no crafting, and no weaving at a table.</summary>
     public bool? NoGear { get; set; }
     public bool? NoHands { get; set; }
+    /// <summary>With no hands, a thing of up to this weight fits in its beak or mouth ("small_item"): a gift, or a small errand.</summary>
+    public double? MouthWeight { get; set; }
     /// <summary>What it can carry, against what others of its strength can.</summary>
     public double? CarryShare { get; set; }
     /// <summary>It mends by eating raw meat, fish or plants, in peace. For whom potions and bandages do nothing.</summary>
@@ -361,7 +363,10 @@ public sealed class RaceBrews { public double Health { get; set; } public string
 /// <summary>It turns materials into one of the same grade. What goes in has to be worth so many times what comes out.</summary>
 public sealed class RaceTransmutes { public double Worth { get; set; } public string[] Not { get; set; } = []; }
 
-/// <summary>Flying. In peace it is free; in a fight it costs stamina, and without any it glides down. Only under the open sky.</summary>
+/// <summary>
+/// Flying. In peace it is free; in a fight it costs stamina, and without any it glides down. The cost stays until the fight is over, so nobody lands and starts afresh in it. Only under the open sky.
+/// A town's gate, its guards and its patrols count in the air too, archers shoot at flyers, and the dangers of the land strike them like walkers.
+/// </summary>
 public sealed class RaceFlight
 {
     public double MetersPerSecond { get; set; }
@@ -373,10 +378,11 @@ public sealed class RaceFlight
 /// <summary>Meters forward each second, and down. It costs nothing.</summary>
 public sealed class RaceGlide { public double Forward { get; set; } public double Down { get; set; } }
 public sealed class RaceEats { public double Health { get; set; } public double Seconds { get; set; } }
-/// <summary>While it hurts no one: once a fight by itself when a blow lands, or as it is used.</summary>
+/// <summary>Never into or out of a dungeon, past a sealed door or into a boss's arena, and it ends on free ground. While it hurts no one: once a fight by itself when a blow lands, or as it is used.</summary>
 public sealed class RacePhases { public double Seconds { get; set; } public bool WhenHit { get; set; } }
+/// <summary>Everyone and everything within so many meters, except who or what is hidden.</summary>
 public sealed class RaceScouts { public double FromMeters { get; set; } public double Meters { get; set; } public double Seconds { get; set; } }
-/// <summary>Real minutes that pass, and the in-game days that they count for on the body's clock. Not again before that many days are over.</summary>
+/// <summary>Real minutes that pass, and the in-game days that they count for on the body's clock. Not again before that many days are over. They move its age, hunger and potions, and nothing else: no deadline, no place that refills, no creature that returns, no deed that counts days, and never the world's clock.</summary>
 public sealed class RaceSleeps { public double Minutes { get; set; } public double Days { get; set; } }
 /// <summary>"warm": living bodies through cover. "hidden": whoever hides. "tracks": the way somebody went. No distance: the whole region.</summary>
 public sealed class RaceSenses { public string What { get; set; } = ""; public double Meters { get; set; } public bool OnlyAtNight { get; set; } }
@@ -391,8 +397,6 @@ public sealed class RaceAir
     public double ReachMeters { get; set; }
     /// <summary>How long a dive leaves it in the foe's reach.</summary>
     public double DiveSeconds { get; set; }
-    /// <summary>A foe that can't reach it for so long gives up, goes home and heals. Nothing is earned.</summary>
-    public double FoeWaitsSeconds { get; set; }
     /// <summary>What falling out of the air costs, against any other fall.</summary>
     public double FallShare { get; set; }
 }
@@ -440,7 +444,7 @@ public static class RaceSkills
             now.Immune = [.. now.Immune.Union(by.Immune)]; now.Carries = [.. now.Carries.Union(by.Carries)]; now.TradesWith = [.. now.TradesWith.Union(by.TradesWith)]; now.NoConflict = [.. now.NoConflict.Union(by.NoConflict)]; now.Wears = [.. now.Wears.Union(by.Wears)];
             now.PhysicalTaken = by.PhysicalTaken ?? now.PhysicalTaken; now.PhysicalDealt = by.PhysicalDealt ?? now.PhysicalDealt; now.ConsecratedPerSecond = by.ConsecratedPerSecond ?? now.ConsecratedPerSecond;
             now.SunPerSecond = by.SunPerSecond ?? now.SunPerSecond; now.SunLeaves = by.SunLeaves ?? now.SunLeaves; now.Sun = by.Sun ?? now.Sun; now.NoItems = by.NoItems ?? now.NoItems; now.TownAtNight = by.TownAtNight ?? now.TownAtNight;
-            now.Towns = by.Towns ?? now.Towns; now.Big = by.Big ?? now.Big; now.SuitShare = by.SuitShare ?? now.SuitShare; now.Speed = by.Speed ?? now.Speed; now.Speaks = by.Speaks ?? now.Speaks; now.HealingItems = by.HealingItems ?? now.HealingItems; now.PotionsHealFully = by.PotionsHealFully ?? now.PotionsHealFully; now.BodyRunes = by.BodyRunes ?? now.BodyRunes; now.NoGear = by.NoGear ?? now.NoGear; now.NoHands = by.NoHands ?? now.NoHands; now.CarryShare = by.CarryShare ?? now.CarryShare; now.Eats = by.Eats ?? now.Eats; now.Flies = by.Flies ?? now.Flies; now.Glides = by.Glides ?? now.Glides; now.AreaTaken = by.AreaTaken ?? now.AreaTaken; now.Drowns = by.Drowns ?? now.Drowns; now.WindingDays = by.WindingDays ?? now.WindingDays; now.Unwound = by.Unwound ?? now.Unwound; now.BodyRunesAtLeast = by.BodyRunesAtLeast ?? now.BodyRunesAtLeast;
+            now.Towns = by.Towns ?? now.Towns; now.Big = by.Big ?? now.Big; now.SuitShare = by.SuitShare ?? now.SuitShare; now.Speed = by.Speed ?? now.Speed; now.Speaks = by.Speaks ?? now.Speaks; now.HealingItems = by.HealingItems ?? now.HealingItems; now.PotionsHealFully = by.PotionsHealFully ?? now.PotionsHealFully; now.BodyRunes = by.BodyRunes ?? now.BodyRunes; now.NoGear = by.NoGear ?? now.NoGear; now.NoHands = by.NoHands ?? now.NoHands; now.CarryShare = by.CarryShare ?? now.CarryShare; now.MouthWeight = by.MouthWeight ?? now.MouthWeight; now.Eats = by.Eats ?? now.Eats; now.Flies = by.Flies ?? now.Flies; now.Glides = by.Glides ?? now.Glides; now.AreaTaken = by.AreaTaken ?? now.AreaTaken; now.Drowns = by.Drowns ?? now.Drowns; now.WindingDays = by.WindingDays ?? now.WindingDays; now.Unwound = by.Unwound ?? now.Unwound; now.BodyRunesAtLeast = by.BodyRunesAtLeast ?? now.BodyRunesAtLeast;
         }
         return now;
     }
