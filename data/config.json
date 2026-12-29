@@ -541,7 +541,9 @@
         "roc": { "eats": ["meat"], "mount": false },
         "slagback": { "eats": ["plant"], "mount": false },
         "reef_crab": { "eats": ["meat", "fish"], "mount": false },
-        "sea_serpent": { "eats": ["meat", "fish"], "mount": false }
+        "sea_serpent": { "eats": ["meat", "fish"], "mount": false },
+        "dune_jackal": { "eats": ["meat"], "mount": false },
+        "glass_scorpion": { "eats": ["meat"], "mount": false }
       },
       "bonds": {
         "animal_taming": { "companions": 1, "large": false, "power": 0.8, "powerAsPair": 0.8, "health": 0.5 },

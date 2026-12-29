@@ -43,9 +43,9 @@ public class CraftingTests
     }
 
     [Fact]
-    public void NineteenPlainFoodsMake171Dishes()
+    public void TwentyOnePlainFoodsMake210Dishes()
     {
-        var dishes = Content.Recipes.Values.Where(r => r.Craft == Crafting.Cooking).ToList(); Assert.Equal(342, dishes.Count); Assert.Equal(171, dishes.Select(r => Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id)).Distinct().Count());
+        var dishes = Content.Recipes.Values.Where(r => r.Craft == Crafting.Cooking).ToList(); Assert.Equal(420, dishes.Count); Assert.Equal(210, dishes.Select(r => Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id)).Distinct().Count());
         Assert.Equal("Trout and Wild Onion", Content.Name("material", Crafting.DishId("river_trout", "wild_onion"))); Assert.Equal("Crude Healing Draught", Content.Name("material", "healing_draught~crude"));
         Assert.All(Content.Materials.Keys, id => Assert.NotEqual(id, Content.Name("material", id)));
     }
