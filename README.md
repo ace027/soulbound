@@ -99,6 +99,15 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 | 9 | Lore and naming | partly: names exist and are unique; lore and tone need a human |
 | 10 | Interactions | not yet: the Skill Interactions tab is a later phase |
 
+## The calendar and the rifts (rules only)
+
+`Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.
+
+- `new WorldCalendar(content.Calendar, content.Config.Assumed.LiveWorld, new WorldFacts(seed, lands, anomaly))` answers for any moment of the world's age in seconds, like `WorldClock`. `Moon`, `Season`, `Sky(age, place)`, `Now` (what is going on) and `Ahead` (what the calendar shows). Everything follows from the seed, so a server doesn't send any of it.
+- `new RiftSchedule(content.Calendar, calendar, log)` says which rifts are announced or open, in which land, and where on the map as a share from 0 to 1. The `RiftLog` is the only thing that has to be saved: who closed a rift, and each defeat of the Riftborn. `Opened` is the world's record.
+- Each kind of thing has its own stream in `SeedDraw`. Changing a stream's name, or a gap in `calendar.json`, moves everything that comes later in every world.
+- **What the spec leaves open**, as test values in `calendar.json`: an eclipse lasts 5 real minutes around noon; how far a season shifts the odds of the weather; which lands a blizzard or an earthquake fits. An aurora has no rule yet, so it never comes.
+
 ## The skill check
 
 After every action a life gets the skills it has just earned. `LifeEngine.CheckUnlocks` looks only at skills whose rule reads something that changed since the last check: an affinity, a deed counter, a set of different things met, an owned skill, the top affinities, or spares and kills for pacifism. `UnlockIndex` maps each of those to the skills that read it, and `Tally` and `Tracked` note what changed, so code that changes a life has nothing extra to call.
