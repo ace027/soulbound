@@ -16,6 +16,8 @@ public partial class SkillsScreen : CanvasLayer
     private VBoxContainer _rows = null!;
     private Label _name = null!, _what = null!, _how = null!;
     private float _age;
+    private int _inRow = 4;
+    private Control _card = null!;
 
     public event Action? Closed;
     /// <summary>The buttons of the skills this life knows, by id.</summary>
@@ -34,10 +36,17 @@ public partial class SkillsScreen : CanvasLayer
         if (light is not null) Ui.Pin(_all, SoulAura.Panel(content, light), 1, 0, new Vector2(-588, 8), new Vector2(560, 0));
         _rows = Hud.Stack<VBoxContainer>(8); Ui.Pin(_all, _rows, 0.5f, 0, new Vector2(-612, 100), new Vector2(1224, 420));
         _name = Hud.Text(Hud.Title, 22, Hud.Ink); _what = Ui.Para("", new Color("dde3f0"), 15); _how = Ui.Para("", Hud.Dim, 13);
-        var card = Ui.Panel(_name, _what, _how); card.CustomMinimumSize = new Vector2(940, 124); Ui.Pin(_all, card, 1, 1, new Vector2(-968, -150), new Vector2(940, 124));
+        var card = Ui.Panel(_name, _what, _how); _card = card; card.CustomMinimumSize = new Vector2(940, 124); Ui.Pin(_all, card, 1, 1, new Vector2(-968, -150), new Vector2(940, 124));
         Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
         Lay(null); Step(0);
     }
+
+    /// <summary>For an upright picture 660 wide: two skills in a row, and the words about one above the way out.</summary>
+    internal void MakeUpright()
+    {
+        Upright = true; _inRow = 2; _rows.OffsetLeft = -306; _rows.OffsetRight = 306; _card.CustomMinimumSize = new Vector2(604, 124); _card.OffsetLeft = -632; _card.OffsetRight = -28; _card.OffsetTop = -230; _card.OffsetBottom = -100; Lay(null);
+    }
+    internal bool Upright { get; private set; }
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"skills.{key}", with);
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
@@ -50,10 +59,10 @@ public partial class SkillsScreen : CanvasLayer
         foreach (var old in _rows.GetChildren()) { _rows.RemoveChild(old); old.QueueFree(); }
         Open.Clear(); var usable = _fight.Usable; var bar = _fight.SkillBar;
         _rows.AddChild(Ui.Header(Say("bar"), Hud.Gold));
-        for (var set = 0; set < 2; set++)
+        for (var set = 0; set < 8 / _inRow; set++)
         {
             var row = Hud.Stack<HBoxContainer>(10); _rows.AddChild(row);
-            for (var i = set * 4; i < set * 4 + 4; i++) row.AddChild(i < bar.Count ? Skill(bar[i], i) : Empty(i));
+            for (var i = set * _inRow; i < (set + 1) * _inRow; i++) row.AddChild(i < bar.Count ? Skill(bar[i], i) : Empty(i));
         }
         var off = usable.Skip(_fight.Places).ToList();
         if (off.Count > 0) { _rows.AddChild(Ui.Header(Say("off"), Hud.Gold)); _rows.AddChild(Flow(off.Select(id => Skill(id, -1)))); }
@@ -63,7 +72,7 @@ public partial class SkillsScreen : CanvasLayer
         if (Open.Count == 0) { _name.Text = Say("none"); _what.Text = Say("none_yet"); }
     }
 
-    private static HFlowContainer Flow(IEnumerable<Control> items) { var f = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(1224, 0) }; f.AddThemeConstantOverride("h_separation", 10); f.AddThemeConstantOverride("v_separation", 8); foreach (var i in items) f.AddChild(i); return f; }
+    private HFlowContainer Flow(IEnumerable<Control> items) { var f = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(_inRow * 306, 0) }; f.AddThemeConstantOverride("h_separation", 10); f.AddThemeConstantOverride("v_separation", 8); foreach (var i in items) f.AddChild(i); return f; }
 
     private Control Empty(int place)
     {

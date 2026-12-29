@@ -228,6 +228,8 @@ public sealed class ContentSet
     public required ImbuingSet Imbuing { get; init; }
     /// <summary>Techniques, Surge, pressure and the path to Unison.</summary>
     public required WillSet Will { get; init; }
+    /// <summary>What golems are built of, and what they can do.</summary>
+    public required GolemSet Golems { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -288,6 +290,7 @@ public sealed class ContentSet
         var growth = Read<GrowthSet>("growth.json", f => f.SchemaVersion);
         var imbuing = Read<ImbuingSet>("imbuing.json", f => f.SchemaVersion);
         var will = Read<WillSet>("will.json", f => f.SchemaVersion);
+        var golems = Read<GolemSet>("golems.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -313,6 +316,7 @@ public sealed class ContentSet
             Growth = growth,
             Imbuing = imbuing,
             Will = will,
+            Golems = golems,
         };
     }
 
@@ -406,6 +410,7 @@ public static class ContentValidator
         SkillGrowth.Check(c, errs);
         Soulbound.Rules.Imbuing.Check(c, errs);
         WillSet.Check(c, errs);
+        Soulbound.Rules.Golems.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
 

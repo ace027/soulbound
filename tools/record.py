@@ -23,6 +23,8 @@ def film(shot, number, args, width, height, raw, folder):
                "--write-movie", str(movie), "--fixed-fps", str(args.fps), "--disable-vsync", "--", f"--clip={shot}", f"--clip-fps={args.fps}"]
     if args.hud:
         command.append("--hud")
+    if args.every > 1:
+        command.append(f"--clip-every={args.every}")
     if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
         command = ["xvfb-run", "-a", "-s", f"-screen 0 {width}x{height}x24", *command]
     ran = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
@@ -51,6 +53,7 @@ def main():
     p.add_argument("--fps", type=int, default=60)
     p.add_argument("--crf", type=int, default=16, help="lower is better and larger")
     p.add_argument("--hud", action="store_true", help="keep the on-screen display")
+    p.add_argument("--every", type=int, default=1, help="draw only every Nth picture: a quick look at the staging where drawing is slow")
     p.add_argument("--jobs", type=int, default=1, help="shots to film at the same time")
     p.add_argument("--position", default="0,0", help="where the window opens; 6000,100 keeps it off most screens")
     args = p.parse_args()
