@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 6;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears
+    public const byte Format = 7;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -24,7 +24,12 @@ public static class SavedLife
         w.Write(l.StageLog.Count); foreach (var s in l.StageLog) { w.Write(s.Stage); w.Write(s.PlayMinutes); w.Write(s.ClockMinutes); w.Write(s.LifeLevel); }
         w.Write(l.Birthright is not null); if (l.Birthright is { } b) { w.Write(b.Id); w.Write(b.Points); w.Write(b.Level); w.Write(b.Echo); w.Write(b.Spent); }
         Write(w, l.Titles); Write(w, l.TitlesEarned); w.Write(l.ChosenTitle ?? ""); Write(w, l.FormsTaken); w.Write(l.Learning ?? ""); Write(w, l.BarOrder);
-        w.Write(l.Belongings is not null); if (l.Belongings is not { } own) return;
+        w.Write(l.Belongings is not null); if (l.Belongings is { } own) Write(w, own);
+        w.Write(l.People.Count); foreach (var (id, known) in l.People) { w.Write(id); Write(w, known); }
+    }
+
+    private static void Write(BinaryWriter w, Belongings own)
+    {
         w.Write(own.Coin); Write(w, own.Goods); w.Write(own.Bag.Count); foreach (var g in own.Bag) Write(w, g);
         foreach (var worn in (Gear?[])[own.Main, own.Off, own.Suit]) { w.Write(worn is not null); if (worn is not null) Write(w, worn); }
     }
@@ -54,11 +59,31 @@ public static class SavedLife
         if (format < 3) FillForms(l); else for (var n = r.ReadInt32(); n > 0; n--) l.FormsTaken.Add(r.ReadString());
         if (format >= 4) l.Learning = r.ReadString() is { Length: > 0 } spell ? spell : null;
         if (format >= 5) for (var n = r.ReadInt32(); n > 0; n--) l.BarOrder.Add(r.ReadString());
-        if (format < 6 || !r.ReadBoolean()) return l;
-        var own = l.Belongings = new Belongings { Coin = r.ReadInt32() }; for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); own.Goods[id] = r.ReadInt32(); }
+        if (format >= 6 && r.ReadBoolean()) l.Belongings = ReadBelongings(r);
+        if (format >= 7) for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); l.People[id] = ReadAcquaintance(r); }
+        return l;
+    }
+
+    private static Belongings ReadBelongings(BinaryReader r)
+    {
+        var own = new Belongings { Coin = r.ReadInt32() }; for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); own.Goods[id] = r.ReadInt32(); }
         for (var n = r.ReadInt32(); n > 0; n--) own.Bag.Add(ReadGear(r));
         Gear? Worn() => r.ReadBoolean() ? ReadGear(r) : null; own.Main = Worn(); own.Off = Worn(); own.Suit = Worn();
-        return l;
+        return own;
+    }
+
+    private static void Write(BinaryWriter w, Acquaintance a)
+    {
+        w.Write(a.Memories.Count); foreach (var m in a.Memories) { w.Write(m.Kind); w.Write(m.Minute); }
+        w.Write(a.Day); w.Write(a.Lines); w.Write(a.GiftDay); Write(w, a.Asked); Write(w, a.Told); Write(w, a.Seen);
+    }
+
+    private static Acquaintance ReadAcquaintance(BinaryReader r)
+    {
+        var a = new Acquaintance(); for (var n = r.ReadInt32(); n > 0; n--) a.Memories.Add(new Memory(r.ReadString(), r.ReadDouble()));
+        a.Day = r.ReadInt32(); a.Lines = r.ReadInt32(); a.GiftDay = r.ReadInt32(); for (var n = r.ReadInt32(); n > 0; n--) { var request = r.ReadString(); a.Asked[request] = r.ReadInt32(); }
+        foreach (var texts in (HashSet<string>[])[a.Told, a.Seen]) for (var n = r.ReadInt32(); n > 0; n--) texts.Add(r.ReadString());
+        return a;
     }
 
     /// <summary>Older saves name only the last form. The ones before it follow from the tree; where two branches meet, the first is taken.</summary>

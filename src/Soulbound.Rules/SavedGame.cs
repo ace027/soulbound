@@ -10,7 +10,7 @@ namespace Soulbound.Rules;
 public sealed class SavedGame
 {
     /// <summary>Raise this with any change an older version of the game must not touch, a new part included, because it would write the save again without it.</summary>
-    public const ushort Format = 4;   // 2 came with the last killer in the soul, 3 with things to carry, 4 with status effects and drinks
+    public const ushort Format = 5;   // 2 came with the last killer in the soul, 3 with things to carry, 4 with status effects and drinks, 5 with the people a life has met
     /// <summary>The version of the running play: the fight, the dungeon, and where everyone in the game's world is. They point to the same creatures, so they are saved as one part. Raise it when any of them saves something new, and read that only <c>if (k.Since(...))</c>.</summary>
     public const byte PlayFormat = 3;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt
     private const int HashBytes = 32;
@@ -70,6 +70,7 @@ public sealed class SavedGame
         foreach (var id in life.Skills.Keys) Has(c.Skills.ContainsKey(id), id); if (life.Learning is { } spell) Has(c.Skills.ContainsKey(spell), spell);
         foreach (var g in life.Belongings?.All ?? []) { Has(c.Gear.ContainsKey(g.Kind), g.Kind); Has(c.Materials.ContainsKey(g.Material), g.Material); Has(c.Config.Spec.Items.Quality.ContainsKey(g.Quality), g.Quality); }
         foreach (var id in life.Belongings?.Goods.Keys ?? Enumerable.Empty<string>()) Has(c.Materials.ContainsKey(id), id);
+        foreach (var id in life.People.Keys) Has(c.People.ById.ContainsKey(id), id);
         if (life.Birthright is { } born) Has(c.Birthrights.ContainsKey(born.Id), born.Id); foreach (var id in life.Titles.Concat(life.TitlesEarned)) Has(c.Titles.ContainsKey(id), id);
     }
 

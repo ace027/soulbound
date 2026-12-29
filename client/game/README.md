@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, eleven fighting skills to earn and use, three bolts and two other spells to learn, a birthright for every life, titles, evolution, things to carry, wear and trade, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, eleven fighting skills to earn and use, three bolts and two other spells to learn, a birthright for every life, titles, evolution, things to carry, wear and trade, thirty people to talk to, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 The soul is kept when the game closes, and goes on where it was.
 
@@ -23,7 +23,7 @@ The first time, run `godot --headless --path client/game --import` before playin
 | Guard | Hold right click | LB |
 | Dodge | Q or Ctrl | B |
 | Jump | Space | A |
-| Use (doors, chests, the core, stalls, things on the ground) | E | Y |
+| Use (doors, chests, the core, stalls, people, things on the ground) | E | Y |
 | Use a skill | 1 to 8 | Hold LT (the first four) or RT (the rest), then X, Y, B or A |
 | Skills page (peace only) | B | D-pad right |
 | Weaving page | C | D-pad left |
@@ -112,6 +112,18 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
 - **Rest** begins 8 seconds after the last blow, given or taken. A burn or a bleed on a foe counts as a blow.
 - **Mend** is a fourth woven spell that heals only its caster. It is built but not offered (`offered` in `data/skills.magic.game.json`), because it made the dungeon clearly easier. `--knows=mend` starts a life with it.
 - `Ailments.cs` holds the effects themselves, `LiveAilments.cs` what they do in a fight and `LiveHealing.cs` healing and the belt. In the client, `Mending` shows them.
+
+## People
+
+- **Thirty people** live in Dawnwick (24) and on the farms (6). They work by day, meet in the evening and go home at night; the guards, the healer, the innkeeper and the trader at the gate stay out. Where someone is follows from the world's hour alone, so it is never saved. The Crown and the Temple each have three possible leaders, and the world's seed picks one.
+- **Talking** (use, in peace) opens a page while the world waits. Pass the time of day, ask for news, ask what they really want, or give a gift. Small talk shows their three traits one by one.
+- **A request** can be put in seven ways, with the chance on each button. Words that fit a trait add 15 points, words that offend one take 15. A lie is harder and remembered if caught. A threat counts levels instead of friendship, and is always remembered. Nobody can threaten a child. Each request can be tried once a day with each person, and the result is saved before it is shown.
+- **Regard.** A person keeps their 8 strongest memories of a life. From 5 they are a friend, from 20 a close friend, and at -10 or less they are an enemy, who answers a request only to a threat. Small talk and gifts can mend that. News goes round Dawnwick in a day and reaches the same faction's people elsewhere in three. What someone only heard counts 2 at most, and plain talks aren't news. The next life starts as a stranger.
+- **Who isn't welcome in Dawnwick** (Goblins, until they are Hobgoblins) is turned away by everyone inside. The trader at the gate and the people on the farms talk to anyone.
+- **What it teaches:** every request counts as social, a lie also as deceit and a threat as cruelty. That is what makes the Human's Noble form possible.
+- **Not yet:** standing with factions and prices by it, trade at the gate, guards who act, quests, promises, lessons, and hurting people. Blows pass by them. Small tasks, quests, saved lives and lost family already have their worth as memories, but nothing makes one yet.
+- `data/people.json` says who they are and holds every number; what they say is in `data/strings.en.json` under `person.`, `trait.` and `ui.talk.`. `src/Soulbound.Rules/People.cs` decides everything (`People` for opinions and chances, `LiveCombat` for talks and gifts). In the client, `Folk` places them and finds their ways, `Talking` ties it together and `TalkScreen` is the page. They wear the Human's body in the color of their faction until they get their own.
+- **Some lines state a rule of the game** (what a stall pays, how a broken blade cuts). The test `WhatPeopleSayAboutTheRulesIsTrue` names each line, and fails when the rule changes.
 
 ## Magic
 
@@ -223,6 +235,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
+- `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
 - `--ready`: skips the first birth and starts at the gate, with what the branches within reach ask for. Works with `--race=dwarf`.
@@ -286,7 +299,7 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
 
 ## Known limits
 
-- The town is empty and its doors don't open. Townspeople need the finished Human. Once they live there, new souls should start there instead of at the wayshrine, as the spec says.
+- The town's doors don't open, so people go in only by vanishing at their door. The player walks through people. New souls should start in the town instead of at the wayshrine, as the spec says.
 - Time and weather only change the look. The aether shifts in the spec aren't built yet.
 - Guarding spells isn't in the spec. For now a guard works on them, but only melee hits count toward Parry.
 - Magic is three bolts. Compounds, bursts, weaves of your own and Mana Sense come later. Casting borrows the guard and swing moves until there is one of its own.

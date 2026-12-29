@@ -96,6 +96,7 @@ public partial class Main
         foreach (var s in l.Skills.Values) { h.Add(s.Id); h.Add(s.Level); } foreach (var id in l.BarOrder) h.Add(id); foreach (var (region, sites) in l.SitesFound) { h.Add(region); h.Add(sites); }
         if (l.Belongings is { } own) { h.Add(own.Coin); foreach (var (id, n) in own.Goods) { h.Add(id); h.Add(n); } foreach (var g in own.All) h.Add(g); h.Add(own.Main); h.Add(own.Off); h.Add(own.Suit); foreach (var g in own.All) h.Add(g.Broken); }
         foreach (var (_, what) in _piles.All) { h.Add(what.Gear.Count); foreach (var (id, n) in what.Goods) { h.Add(id); h.Add(n); } }
+        foreach (var (id, known) in l.People) { h.Add(id); h.Add(known.Memories.Count); h.Add(known.Told.Count); h.Add(known.Asked.Count); h.Add(known.GiftDay); }
         h.Add(_dungeon.State.ChestOpen); h.Add(_dungeon.State.Dark); h.Add(_fight.Fallen); h.Add(_fight.LifeOver);
         return h.ToHashCode();
     }
@@ -233,7 +234,7 @@ public partial class Main
         Hold(false); stay.GrabFocus();
     }
 
-    private void Stay() { _asking?.QueueFree(); _asking = null; if (_fallen is not null) _fallen.ProcessMode = ProcessModeEnum.Inherit; else if (Playing && _tree is null && _weaving is null && _skills is null && _bag is null) Hold(true); }
+    private void Stay() { _asking?.QueueFree(); _asking = null; if (_fallen is not null) _fallen.ProcessMode = ProcessModeEnum.Inherit; else if (Playing && _tree is null && _weaving is null && _skills is null && _bag is null && _talk is null) Hold(true); }
 
     /// <summary>What was asked stays on the screen until it is answered. Escape and B mean to stay.</summary>
     private void AskInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) Stay(); }
