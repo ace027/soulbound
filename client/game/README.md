@@ -209,8 +209,9 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 ## Birthrights and titles
 
 - **The first birth.** The Chronicle asks three questions. Each answer leans the deal toward one or two groups of birthrights. Then the player picks a body among the Humanoids with rules data, and one of three birthrights from three different groups. A first life is dealt Common and Rare ones only.
+- **What ends a life is remembered**, also when no creature did it: a fall, drowning, or the hazard. The Drift says so, and it draws the birthright that would have helped: Cat's Fall, Deep Lungs, or Weatherborn after heat, cold or a storm. A life that a revival saved keeps nothing of it.
 - **Later births.** Once the Drift has drawn the race, three more are dealt. How the last life was lived and ended leans them, and so does never having held one. A Birthright echo keeps the last one instead, but not two lives in a row.
-- **All 64 are in the data, 18 work here** (`playable` in `data/birthrights.json`), and only those are dealt. Where only part of one works, its card tells just that part (`birthright.*.now` in the strings).
+- **All 64 are in the data, 21 work here** (`playable` in `data/birthrights.json`), and only those are dealt. Where only part of one works, its card tells just that part (`birthright.*.now` in the strings).
 - Moving ones never pass a wall or a sealed door. Swap won't bring a creature onto safe ground. Anchor Point and Rewind go back the way the player came, so never through the dungeon's door.
 - **Titles** are earned by deeds and shown after the name; only the one on show gives its bonus. Of the 23, Monster Hunter and Giant Slayer have rules. Neither can be earned here yet: there are fewer than 30 kinds of beasts, and every creature is level 1.
 

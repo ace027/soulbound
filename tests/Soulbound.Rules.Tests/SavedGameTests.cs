@@ -282,6 +282,16 @@ public class SavedGameTests
         Assert.True(f.Sneaking); Assert.Equal(tired, f.Effort.Stamina, 9); Assert.False(f.InFight);
     }
 
+    /// <summary>Written by the first version with deep water (dev 21c5492, play format 7), by a soul that had just drowned. That version kept a tally "drowned", which nothing reads any more.</summary>
+    [Fact]
+    public void ASaveOfASoulThatDrownedBeforeCausesWereKeptStillLoads()
+    {
+        var back = SavedGame.Read(Content, File.ReadAllBytes(Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-6-drowned.sav"))); Assert.Equal(1, back.Life!.Counter("drowned"));
+        var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); Assert.True(f.Fallen); Assert.Null(f.KilledBy); Assert.Null(f.EndedBy);   // that version didn't say what it was
+        back.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, f.Keep); var again = SavedGame.Read(Content, back.Write(Content)); Assert.Equal(1, again.Life!.Counter("drowned"));
+        Assert.NotEmpty(Eulogy.Tell(Content, back.Life, f.KilledBy, f.EndedBy)); Assert.True(f.Revive()); Assert.False(f.Fallen);
+    }
+
     /// <summary>The first version with factions in it (game format 7, life format 8, soul format 3, play format 8). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
     [Fact]
     public void ASaveFromTheFirstVersionWithFactionsStillLoads()
@@ -304,7 +314,7 @@ public class SavedGameTests
     }
     private static SavedGame BeforeDeeds(SavedGame g) { g.Soul.Mercy = g.Soul.Cruelty = 0; return g; }
 
-    /// <summary>The first version with gathering, crafting and food (game format 8, life format 9, play format 9). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    /// <summary>The first version with gathering, crafting and food (game format 8, life format 9, play format 10). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
     [Fact]
     public void ASaveFromTheFirstVersionWithCraftingStillLoads()
     {

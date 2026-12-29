@@ -22,10 +22,11 @@ public sealed class SoulInTheDrift
     private bool _reborn;
     private LifeState? _next;
 
-    /// <param name="killedBy">The creature that ended the life, or null for a peaceful passing.</param>
-    public SoulInTheDrift(ContentSet content, SoulRecord soul, LifeState life, string? killedBy)
+    /// <param name="killedBy">The creature that ended the life, or null.</param>
+    /// <param name="endedBy">What ended it when no creature did: a <see cref="DeathCause"/> or a hazard's id. Null as well for a peaceful passing.</param>
+    public SoulInTheDrift(ContentSet content, SoulRecord soul, LifeState life, string? killedBy, string? endedBy = null)
     {
-        _c = content; Soul = soul; Life = life; KilledBy = killedBy;
+        _c = content; Soul = soul; Life = life; KilledBy = killedBy; EndedBy = endedBy;
         FirstDeath = soul.Lives == 0;
         NewInCodex = life.Skills.Keys.Count(id => !soul.Codex.Contains(id));
         (Earned, _, Death) = SoulEngine.EndLife(content, soul, life, killedBy);
@@ -43,6 +44,7 @@ public sealed class SoulInTheDrift
     public SoulRecord Soul { get; }
     public LifeState Life { get; }
     public string? KilledBy { get; }
+    public string? EndedBy { get; }
     /// <summary>A soul's first death teaches that dying makes it stronger: one imprint is free. Not Soul depth, nor a Birthright echo, which costs as much.</summary>
     public bool FirstDeath { get; }
     public double Earned { get; }
@@ -87,7 +89,7 @@ public sealed class SoulInTheDrift
                 case ImprintKind.TitleInheritance: Soul.PendingTitle = id; break;
             }
         _next = LifeEngine.Create(_c, SoulEngine.DrawRace(_c, Soul, rng, karma: true, Pool), clockMinutes, Soul);
-        if (_next.Birthright is null) Deal = Birthrights.Deal(_c, Soul, _next.Race, new PastLife(Life, KilledBy, []), rng);
+        if (_next.Birthright is null) Deal = Birthrights.Deal(_c, Soul, _next.Race, new PastLife(Life, KilledBy, [], EndedBy), rng);
         return _next;
     }
 
@@ -131,7 +133,7 @@ public sealed class SoulInTheDrift
 /// </summary>
 public static class Eulogy
 {
-    public static List<string> Tell(ContentSet c, LifeState life, string? killedBy)
+    public static List<string> Tell(ContentSet c, LifeState life, string? killedBy, string? endedBy = null)
     {
         string Say(string key, params object[] with) => string.Format(c.Strings[$"eulogy.{key}"], with);
         var lines = new List<string> { Say("born", c.Name("race", life.Race.Id), c.Name("region", life.CurrentRegion)), Say(life.LifeLevel > 1 ? "lived" : "lived_level_one", TimeLived(c, life.PlayMinutes), life.LifeLevel) };
@@ -148,7 +150,7 @@ public static class Eulogy
             lines.Add(skills.Count == 1 ? Say("one_skill", skills[0]) : Say("skills", string.Join(", ", skills.SkipLast(1)), skills[^1]));
         if (life.TitlesEarned.Select(id => c.Name("title", id)).ToList() is { Count: > 0 } titles)
             lines.Add(titles.Count == 1 ? Say("one_title", titles[0]) : Say("titles", string.Join(", ", titles.SkipLast(1)), titles[^1]));
-        lines.Add(killedBy is null ? Say("passed") : c.Creatures.ContainsKey(killedBy) ? Say("killed", c.Name("creature", killedBy)) : Say("died"));
+        lines.Add(endedBy is DeathCause.Fall or DeathCause.Drowning ? Say(endedBy) : endedBy is not null ? Say("hazard", c.Name("hazard", endedBy)) : killedBy is null ? Say("passed") : c.Creatures.ContainsKey(killedBy) ? Say("killed", c.Name("creature", killedBy)) : Say("died"));
         return lines;
     }
 

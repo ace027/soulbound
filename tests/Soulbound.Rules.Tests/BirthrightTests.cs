@@ -21,7 +21,7 @@ public class BirthrightTests
         var groups = Content.Birthrights.Values.GroupBy(b => b.Group).ToList(); Assert.Equal(8, groups.Count);
         Assert.All(groups, g => Assert.Equal((5, 2, 1), (g.Count(b => b.Rarity == "common"), g.Count(b => b.Rarity == "rare"), g.Count(b => b.Rarity == "fabled"))));
         Assert.Equal(["aspect_born", "bound_thread", "echo_reader", "familiar_face", "old_soul"], Content.Birthrights.Values.Where(b => b.NeedsPast).Select(b => b.Id).Order());
-        Assert.Equal(18, Content.Birthrights.Values.Count(b => b.Playable));
+        Assert.Equal(21, Content.Birthrights.Values.Count(b => b.Playable));
         foreach (var q in Content.SoulQuestions) { Assert.Equal(4, q.Answers.Count); Assert.True(Content.Strings.ContainsKey($"question.{q.Id}")); Assert.All(q.Answers, a => Assert.True(Content.Strings.ContainsKey($"question.{q.Id}.{a.Id}"))); }
         Assert.All(groups, g => Assert.True(Content.Strings.ContainsKey($"birthright_group.{g.Key}.name")));
     }
@@ -76,6 +76,32 @@ public class BirthrightTests
         var knows = new SoulRecord { Lives = 1 }; knows.BirthrightsHeld.Add("momentum"); Assert.InRange(Pull("beast_friend", "momentum", knows, Past()), 1.35, 1.65);
         Assert.InRange(Pull("grudgebearer", "momentum", new SoulRecord { Lives = 1, Cruelty = 1e9 }, Past()), 1.8, 2.2);
         Assert.InRange(Pull("second_skin", "blink", new SoulRecord { Lives = 3, DeathsByType = { ["physical"] = 2 } }, Past(killedBy: "dire_boar")), 1.75, 2.25);
+    }
+
+    [Theory]
+    [InlineData("cats_fall", "fall", true)]
+    [InlineData("cats_fall", "drowning", false)]
+    [InlineData("deep_lungs", "drowning", true)]
+    [InlineData("deep_lungs", "heat", false)]
+    [InlineData("weatherborn", "heat", true)]
+    [InlineData("weatherborn", "lightning_strike", true)]
+    [InlineData("weatherborn", "freezing_wind", true)]
+    [InlineData("weatherborn", "rockfall", false)]
+    [InlineData("weatherborn", "fall", false)]
+    public void HowALifeEndedDrawsTheBirthrightThatWouldHaveSavedIt(string id, string cause, bool draws)
+    {
+        Assert.Equal(draws, Drawn(id, new PastLife(LongLife(), null, [], cause))); Assert.False(Drawn(id, new PastLife(LongLife(), "dire_boar", [])));
+        if (cause == "drowning" && draws) Assert.InRange(Pull(id, "keen_nose", new SoulRecord { Lives = 1 }, new PastLife(LongLife(), null, [], cause)), 1.8, 2.2);
+    }
+    /// <summary>Whether the last life drew it, as its card says.</summary>
+    private static bool Drawn(string id, PastLife past) => Enumerable.Range(0, 3000).SelectMany(s => Birthrights.Deal(Content, new SoulRecord { Lives = 1 }, Slime, past, new Random(s)).Options).First(o => o.Birthright.Id == id).DrawnByLastLife;
+    private static LifeState LongLife() { var l = TestData.NewLife(); l.PlayMinutes = 300; return l; }   // neither young nor old, so nothing else is drawn
+
+    [Fact]
+    public void ALifeTheLandCutShortWasCutShort()
+    {
+        static bool Told(string? cause, double minutes, string id) { var l = TestData.NewLife(); l.PlayMinutes = minutes; return Drawn(id, new PastLife(l, null, [], cause)); }
+        Assert.True(Told("fall", 20, "borrowed_time")); Assert.True(Told("drowning", 800, "stubborn_heart")); Assert.False(Told(null, 20, "borrowed_time")); Assert.False(Told(null, 800, "stubborn_heart"));
     }
 
     [Fact]
@@ -140,6 +166,18 @@ public class BirthrightTests
     {
         var d = new SoulInTheDrift(Content, new SoulRecord(), Born("blink"), "dire_boar");
         Assert.True(d.FirstDeath); Assert.Equal(Refusal.TooCostly, d.Offers.Single(o => o.Imprint.Kind == ImprintKind.BirthrightEcho).Refusal);
+    }
+
+    [Theory]
+    [InlineData("fall", "Then you fell, and the ground ended it.")]
+    [InlineData("drowning", "Then the water kept you.")]
+    [InlineData("heat", "Then the land itself ended it: Heat.")]
+    public void TheDriftKnowsWhatEndedALifeThatNoCreatureDid(string cause, string told)
+    {
+        var d = new SoulInTheDrift(Content, new SoulRecord { Lives = 1 }, Born("blink"), null, cause); Assert.Equal(cause, d.EndedBy); Assert.Null(d.Death); Assert.Equal(told, Eulogy.Tell(Content, d.Life, d.KilledBy, d.EndedBy)[^1]);
+        var drawn = cause switch { "fall" => "cats_fall", "drowning" => "deep_lungs", _ => "weatherborn" }; var seen = false;
+        for (var s = 0; s < 200 && !seen; s++) { var again = new SoulInTheDrift(Content, new SoulRecord { Lives = 1 }, Born("blink"), null, cause); again.BeReborn(new Random(s), 0); seen = again.Deal!.Options.Any(o => o.Birthright.Id == drawn && o.DrawnByLastLife); }
+        Assert.True(seen);
     }
 
     // ---- in a fight ----

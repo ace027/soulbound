@@ -51,9 +51,10 @@ public sealed partial class LiveCombat
         }
 
         if (k.Since(7)) { Deep = k.It(Deep); Under = k.It(Under); _swamSince = k.It(_swamSince); _nearlyDrownedOn = k.It(_nearlyDrownedOn); }
+        if (k.Since(9)) { _endedBy = k.It(_endedBy); _lastHazard = k.It(_lastHazard); }
 
         // gathering, work, and what potions do
-        if (k.Since(9))
+        if (k.Since(10))
         {
             _gathering = k.It(_gathering); _gatheredAt = k.It(_gatheredAt); _work = k.It(_work); _workLeft = k.It(_workLeft); _repairedAt = k.It(_repairedAt); k.All(_belt); k.All(_lost, k.Who, k.It);
             var at = k.It(_repairing is { } g && Life.Belongings is { } has ? has.All.ToList().IndexOf(g) : -1); if (k.Loading) _repairing = at < 0 ? null : Life.Belongings?.All.ElementAtOrDefault(at);
@@ -62,7 +63,7 @@ public sealed partial class LiveCombat
 
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
-        _giftReadyAt = k.It(_giftReadyAt); _duelUntil = k.It(_duelUntil); _anchorUntil = k.It(_anchorUntil); _borrowedUntil = k.It(_borrowedUntil); _sprintUnpractised = k.It(_sprintUnpractised); _momentum = k.It(_momentum);
+        _giftReadyAt = k.It(_giftReadyAt); _duelUntil = k.It(_duelUntil); _anchorUntil = k.It(_anchorUntil); _borrowedUntil = k.It(_borrowedUntil); _unpractised = k.It(_unpractised); _momentum = k.It(_momentum);
         _secondWindUsed = k.It(_secondWindUsed); _borrowedFall = k.It(_borrowedFall); _borrowedFrom = k.It(_borrowedFrom); _lastStriker = k.It(_lastStriker); _duel = k.It(_duel); Marked = k.It(Marked);
 
         // whom the player has wronged
