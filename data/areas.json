@@ -9,7 +9,7 @@
     "living": {"haven": ["lesser"], "works": ["lesser", "common"], "wilds": ["lesser", "common", "elite", "champion"], "boss": ["elite"]},
     "wanderer": {"creature": "young_dragon", "fromTier": 3},
     "sleeper": {"creature": "old_dragon", "land": "ashlands", "outpost": "dragon_nest", "paysAgainAfterDays": 36},
-    "elsewhere": ["slayer"]
+    "elsewhere": ["slayer", "townsperson", "townsperson_able", "townsperson_master", "bounty_soldier", "bounty_leader"]
   },
   "lands": [
     {

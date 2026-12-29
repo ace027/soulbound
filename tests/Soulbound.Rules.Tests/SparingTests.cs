@@ -56,6 +56,13 @@ public class SparingTests
         Assert.DoesNotContain(f.Life.Counters, c => c.Key.Contains("kill") && c.Value > 0); Assert.Null(f.Life.DistinctItems("species")); Assert.Empty(f.Life.Titles);
     }
 
+    [Fact]
+    public void ARaiderWhoWasLetGoTellsNobodyWhoStruckThem()
+    {
+        double Told(bool spare) { var f = Play(); f.Watched = () => false; var raider = spare ? Nearly("goblin_raider") : Some("goblin_raider", 500); var side = raider.Side = "the_crown"; f.Engage(raider); var before = Reputation.Of(f.Life, side); Assert.True(Hit(f, raider) > 0); if (spare) Assert.NotNull(f.Spare(raider)); Peace(f); return Reputation.Of(f.Life, side) - before; }
+        Assert.Equal(0, Told(spare: true)); Assert.True(Told(spare: false) < 0);
+    }
+
     [Theory]
     [InlineData("bandit")] [InlineData("dire_boar")]
     public void WhoeverIsLetGoLeavesNothingButCoin(string id)
