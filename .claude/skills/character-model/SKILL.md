@@ -20,6 +20,8 @@ So bodies, faces, hands and hair come from VRoid. Scripts recolor them, reshape 
 
 If a look is rejected, ask whether the base is wrong before improving details.
 
+The Beastfolk, the Dwarf and the Goblin have temporary bodies from another tool (`client/game/README.md`, "Stand-in bodies"). Don't copy parts from them into a final look, and don't put them in the repository. Adding `models/<race>.glb` replaces the stand-in by itself.
+
 ## 1. Read the brief and settle what is open
 
 - The look briefs are in the project library: `races/look-brief.md` for the base races, `evolution/look-brief.md` for evolved forms. Most lines are suggestions by an earlier thread, and each brief says which are settled. The live design spec wins where they differ.

@@ -43,7 +43,7 @@ public static class Look
     private static ShaderMaterial Painted(string name, Texture2D picture)
     {
         // Shade takes up the hair's own color: red hair turns to wine, silver hair to a pale violet.
-        var hairShade = new Color(name.StartsWith("elf_") ? "bdb4da" : "b8749a");
+        var hairShade = new Color(name[..Math.Max(name.IndexOf('_'), 0)] switch { "elf" => "bdb4da", "beastfolk" => "a8a2c6", "dwarf" => "b0808c", "goblin" => "9c7f9a", _ => "b8749a" });
         name = name[(name.IndexOf('_') + 1)..];
         // The order the parts of an eye are painted in, each a step closer to the camera than the one before.
         var layer = name switch { "eye_white" => 1, "eye_iris" => 2, "eye_shine" => 3, "eye_line" => 4, "mouth" => 4, "brow" => 5, _ => 0 };

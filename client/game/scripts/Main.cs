@@ -98,7 +98,7 @@ public partial class Main : Node3D
             if (arg == "--delve") { var said = OS.GetCmdlineUserArgs(); _seed = int.Parse(said.FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"); _delve = new Delve(said.Contains("--unaided")); _bot = new Bot((ulong)_seed, said.Contains("--careless"), said.Contains("--good")); _playFor = 1500; }
             if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
         }
-        _content = ContentSet.Load(DataFolder());
+        _content = ContentSet.Load(DataFolder()); Body.Report(_content);
         _chance = new Random(_bot is null && _shots is null && _tour is null && !_tryGifts && _birthShots is null ? System.Environment.TickCount : _seed);
         AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects, _content.Config.Assumed.LiveCreatures);

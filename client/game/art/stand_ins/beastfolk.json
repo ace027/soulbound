@@ -1,0 +1,50 @@
+{
+ "name": "Beastfolk stand-in",
+ "body": "Male",
+ "build": "Sculpt",
+ "sculpt": {
+  "preset": "Athletic",
+  "values": {
+   "thighs": 40,
+   "waist": -30
+  }
+ },
+ "shading": {
+  "preset": "Anime"
+ },
+ "hair": "Neutral Gray",
+ "browColor": "hair",
+ "eyeColor": "#f2c230",
+ "iris": "Rimor",
+ "tone": 23,
+ "ears": "cat",
+ "earColors": {
+  "primary": "#75675a",
+  "secondary": "#d8c3a8",
+  "tertiary": "#f1e6d0"
+ },
+ "values": {
+  "browAngle": -20,
+  "tilt": 25,
+  "jaw": 5
+ },
+ "locks": {
+  "AllHair": "AllHair-251"
+ },
+ "wear": {
+  "InnerBottom": "InnerBottom-Default",
+  "Tops": "Tops-139",
+  "Bottoms": "Bottoms-153",
+  "Shoes": "Shoes-f09056196a22e5ed",
+  "AccessoryArm": "AccessoryArm-110"
+ },
+ "tints": {
+  "Tops-139.1.primary": "#2f4a78",
+  "Tops-139.1.secondary": "#28406a",
+  "Tops-139.0": "#e6d9bd",
+  "Bottoms-153.0.primary": "#8a7a66",
+  "Bottoms-153.0.secondary": "#5c5044",
+  "AccessoryArm-110.0.primary": "#e9dcc2",
+  "AccessoryArm-110.0.secondary": "#b39f80"
+ }
+}

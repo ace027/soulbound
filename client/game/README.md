@@ -42,11 +42,22 @@ On every page a gamepad moves with the D-pad, presses with A and goes back with 
 
 Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life picks one of the four Humanoids; later the Drift draws.
 
-- **Bodies.** The Human, the Elf and the Slime have bodies of their own. For the other races the Human stands in at that race's size (`assumed.slice.bodies` in `data/config.json`, test values). Size never changes speed, reach or damage. Add `models/dwarf.glb` and the game uses it for Dwarves, unstretched. It needs the Human's skeleton and clips, and materials named like his (`dwarf_face`, `dwarf_hair`). `Body` decides this.
+- **Bodies.** The Human, the Elf and the Slime have bodies of their own. For the Beastfolk, the Dwarf and the Goblin a temporary body stands in where its file is present (see "Stand-in bodies"), and otherwise the Human at that race's size (`assumed.slice.bodies` in `data/config.json`, test values). Size never changes speed, reach or damage. Add `models/dwarf.glb` and the game uses it for Dwarves, unstretched. It needs the Human's skeleton and clips, and materials named like his (`dwarf_face`, `dwarf_hair`). `Body` decides this.
 - **The Slime** is made by `art/slime.py` and drawn by `shaders/jelly.gdshader`. It has the Human's clips but no sword: it strikes by stretching the part of its skin that hangs on the bone `hand_R`.
 - **What works here:** Versatility's faster skills, a Slime's healing from what it defeats, and Feral Instinct. A Beastfolk slips the first unguarded blow of a fight from an ambusher, such as the Mimic. That earns no Will and teaches nothing.
 - **Goblins** are not welcome in Dawnwick, and Wayfinder doesn't lead them there.
 - **What does nothing yet:** Sylvan Step, Deep Forge, Scavenger, and the limits of the Elf, Dwarf and Beastfolk. Nothing here tracks, crafts, swims or trades. The cards say so (`race.*.now` in the strings).
+
+## Stand-in bodies
+
+The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they can be told apart while their own looks are made. They are not the final looks, and **they must be gone before any release, any build given to others and any public video**.
+
+- **Where they are.** `models/stand_ins/beastfolk.glb`, `dwarf.glb` and `goblin.glb`, each with its `.import`. Git ignores that folder on purpose, because this repository is public. The six files are kept in the project's shared folder, under `stand-ins/game-files`; copy them here. Without them the game builds, runs and passes its tests with the Human in their place.
+- **What the game says.** It prints one line at the start, `Bodies not final: ...`, and the race's card says the body is a stand-in. A race's own `models/RACE.glb` always wins over a stand-in.
+- **What they change.** Looks only. Size, speed, reach and what the body bumps into still come from the data.
+- **How they are made.** In [Mazat](https://github.com/maravillalabs/mazat) (commit `91e6798`, version 1.3.0), from the recipes in `art/stand_ins`: `npm ci --omit=dev --ignore-scripts`, then `node tools/create.mjs goblin.json goblin`. Then `blender -b -P client/game/art/stand_in.py -- client/game/models/stand_ins/goblin.glb goblin.vrm goblin`. That script sets the height and proportions and adds the Beastfolk's tail and the Goblin's ears and tusks. A new file also needs an `.import` with the Human's settings, or Godot spills its pictures into the folder.
+- **License, known** (read 2026-12-28): Mazat calls itself MIT, and says characters made with it may be used commercially. Its library holds thousands of files whose listed source is VRoid Studio, and its people carry VRoid's part names. VRoid's guidelines say those parts belong to pixiv, and that an app that outputs avatars made of them needs a separate license from pixiv.
+- **License, unknown:** whether Mazat has such a license. Its documents mention none. Until that is clear, treat these bodies as not ours to publish.
 
 ## Skills in a fight
 

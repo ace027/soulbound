@@ -1,0 +1,53 @@
+{
+ "name": "Goblin stand-in",
+ "body": "Male",
+ "build": "Sculpt",
+ "sculpt": {
+  "preset": "Slim"
+ },
+ "shading": {
+  "preset": "Anime"
+ },
+ "hair": "Dark Brown",
+ "browColor": "hair",
+ "eyeColor": "#ffd21f",
+ "iris": "Astrid",
+ "tone": 117,
+ "covering": "scarf",
+ "coveringColors": {
+  "primary": "#c8323a",
+  "secondary": "#9c222c",
+  "tertiary": "#e25a50"
+ },
+ "values": {
+  "eyeSize": 45,
+  "tilt": 35,
+  "chin": -25,
+  "mouth": 70,
+  "nose": 60,
+  "browAngle": -30
+ },
+ "locks": {
+  "AllHair": "AllHair-tempest"
+ },
+ "wear": {
+  "InnerBottom": "InnerBottom-Default",
+  "Tops": "Tops-Field",
+  "InnerTop": "InnerTop-003",
+  "Bottoms": "Bottoms-Initial_011",
+  "Shoes": "Shoes-f09056196a22e5ed",
+  "AccessoryArm": "AccessoryArm-110",
+  "AccessoryBack": "AccessoryBack-Rucksack"
+ },
+ "tints": {
+  "Tops-Field.0.primary": "#8a6a45",
+  "Tops-Field.0.secondary": "#5c432c",
+  "Tops-Field.0.tertiary": "#d0a445",
+  "InnerTop-003.layer": "#cdbb95",
+  "Bottoms-Initial_011.0.primary": "#6b5640",
+  "Bottoms-Initial_011.0.secondary": "#4e3e2e",
+  "Bottoms-Initial_011.0.tertiary": "#8a7050",
+  "AccessoryArm-110.0.primary": "#d8c9a4",
+  "AccessoryArm-110.0.secondary": "#a08c66"
+ }
+}

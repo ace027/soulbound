@@ -1258,6 +1258,7 @@
     "ui.place.west_farm": "The west farm",
     "ui.race.skill": "{0}: {1}",
     "ui.race.stand_in": "Its body isn't made yet, so you will look like a Human of its size, with a sword.",
+    "ui.race.temporary": "Its body is a temporary stand-in. The real one is still to come.",
     "ui.slipped": "Feral Instinct",
     "ui.skill.cry_left": "Battle Cry · {0} s",
     "ui.skill.broken": "Broken off",
