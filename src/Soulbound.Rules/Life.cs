@@ -20,6 +20,8 @@ public sealed class LifeState
     public required ContentSet Content { get; init; }
     public required RaceDef Race { get; init; }
     public string FormId { get; set; } = "";
+    /// <summary>Where it is lived. Null in the simulator and in a world that belongs to a server.</summary>
+    public LifeWorld? World { get; set; }
     public int Stage { get; set; } = 1;
     public int FormLevel { get; set; } = 1;
     public double FormXp { get; set; }

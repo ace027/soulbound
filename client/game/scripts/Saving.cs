@@ -126,7 +126,7 @@ public partial class Main
     /// </summary>
     private void Keep(Keeper k)
     {
-        if (k.Since(13)) KeepTurned(k); var same = k.Text(Here) == Here; var luck = (SavedLuck)_chance; luck.State = k.It(luck.State); _world.Age = k.It(_world.Age);
+        if (k.Since(13)) KeepTurned(k); var same = k.Text(Here) == Here && !(_worlds && _fight.Life.World!.Moved); var luck = (SavedLuck)_chance; luck.State = k.It(luck.State); _world.Age = k.It(_world.Age);
         _fight.Keep(k); if (k.Loading) GatherBeasts(); if (k.Since(2)) _piles.Keep(k); if (k.Since(10)) _growing.Keep(k); if (!same) { if (k.Loading) { foreach (var c in Turned.ToList()) TurnBack(c); _fight.GatherTraps(); } _piles.Gather(_player.Position); _moved = k.Loading; k.Enough = true; return; }
         foreach (var c in _creatures) c.Keep(k);
         if (k.Since(12)) { _fight.Pack.Named = k.It(_fight.Pack.Named); foreach (var b in _beasts) b.Keep(k); }
@@ -185,7 +185,7 @@ public partial class Main
             GD.PrintErr($"The place could not be put back, so this life wakes at the wayshrine: {e.Message}"); CloseFallen(); BeginLife(life, again: true); _moved = true;
         }
         if (Asked("--save") is not null) GD.Print($"Back with {Told()}");
-        _fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds); _milestones = Milestones(); _sinceSaved = 0;
+        _fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds); _milestones = _newlyPlaced ? 0 : Milestones(); _sinceSaved = 0; if (life.World!.Moved) life.World = life.World with { Land = WorldGround.Version };
         var under = Dungeon.Under(_player.Position); _dungeon.Visible = under; _world.Below = under ? _dungeon.Power : null; HandOverCrystals(); FindStation(); _camera.Snap(_player.Position, _world); _hud.Refresh(0, _fight, Focus());
         GD.Print($"Back as {Evolution.Name(_fight.Life)}, life {_soul.Lives + 1}, level {_fight.Life.LifeLevel}, {_fight.Life.Hp:0.0} HP, {_fight.Will:0} Will, at {_player.Position}, in a fight {_fight.InFight}, fallen {_fight.Fallen}");
         if (_fight.LifeOver && _fallen is not { Dark: false }) EnterDrift(game.Parts.GetValueOrDefault("draw"));

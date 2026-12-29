@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedSoul
 {
     /// <summary>Raise this when something is added, and read it only <c>if (k.Since(...))</c>.</summary>
-    private const byte Format = 3;   // 2 added the kind of creature that ended the last life, 3 what the factions remember; from then on karma counts deeds
+    private const byte Format = 4;   // 2 added the kind of creature that ended the last life, 3 what the factions remember; from then on karma counts deeds, 4 the last world
 
     public static byte[] Write(ContentSet c, SoulRecord soul) => Keeper.Save(c, Format, k => Keep(k, soul));
     public static SoulRecord Read(ContentSet c, byte[] saved) { var soul = new SoulRecord(); Keeper.Load(c, saved, Format, k => Keep(k, soul)); return soul; }
@@ -21,5 +21,6 @@ public static class SavedSoul
         if (k.Since(2)) s.LastKiller = k.It(s.LastKiller);
         // Before, both tallies added up affinity, which nearly every life earns. That number says nothing about deeds, so they begin again.
         if (k.Since(3)) k.All(s.Legacy, k.Text, k.It); else s.Mercy = s.Cruelty = 0;
+        if (k.Since(4) && k.It(s.LastWorld is not null)) s.LastWorld = new(k.It(s.LastWorld?.Seed ?? 0), k.It(s.LastWorld?.Land ?? 0));
     }
 }

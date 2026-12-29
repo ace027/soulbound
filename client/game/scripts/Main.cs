@@ -87,6 +87,8 @@ public partial class Main : Node3D
             if (arg == "--water") _tryGifts = _tryWater = true;
             if (arg.StartsWith("--water-shots=")) { _waterShots = arg[14..]; _tryGifts = _tryWater = true; }
             if (arg.StartsWith("--danger=")) _bring = arg[9..];
+            if (arg == "--worlds") _worlds = true; if (arg == "--lives") _tryGifts = _tryLives = _worlds = true;
+            if (arg is "--wide" || arg.StartsWith("--wide-shots=")) _tryGifts = _tryWide = true;
             if (arg == "--taming") _tryGifts = _tryTaming = true;
             if (arg.StartsWith("--taming-shots=")) { _tamingShots = arg[15..]; _tryGifts = _tryTaming = true; }
             if (arg.StartsWith("--companions=")) _withBeasts = int.Parse(arg[13..]);
@@ -132,7 +134,8 @@ public partial class Main : Node3D
         }
         _content = ContentSet.Load(DataFolder()); Body.Report(_content);
         _chance = new Random(_bot is null && _shots is null && _tour is null && !_tryGifts && _birthShots is null ? System.Environment.TickCount : _seed);
-        AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
+        var wide = Asked("--world") is { } seeded ? new WideLand(_content, ulong.Parse(seeded, System.Globalization.CultureInfo.InvariantCulture)) : null;
+        AddChild(_world = new World { Wide = wide, Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig()); if (wide is not null) _camera.Sight = 3600;
         if (Asked("--gate") is { } gate) { BeginSigningIn(gate); return; }
         if (Asked("--join") is { } server) { BeginTogether(server); return; }
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects); BeginGround();
@@ -152,7 +155,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -166,7 +169,7 @@ public partial class Main : Node3D
         foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); foreach (var b in _beasts) b.QueueFree(); _beasts.Clear(); _steed?.QueueFree(); _steed = null; _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
         // Critical hits and the land's dangers have dice of their own, begun from the first ones without throwing them.
-        var from = _chance is SavedLuck saved ? saved.State : (ulong)(_seed + _soul.Lives);
+        var from = Luck; SettleIn(life);
         _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _even ?? _chance, _even is null ? new SavedLuck(from * 31 + 7) : null, new SavedLuck(from * 37 + 11));
         var body = Body.Of(_content, life.Race);
         AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => _tried ?? SoulLight.Of(_content, _soul, life)); _player.Aura.Shown = SquareLook.Wide; _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + StartAt, 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
@@ -247,6 +250,7 @@ public partial class Main : Node3D
         if (_arming is not null) { _arming.Step(dt); return; }
         if (_drift is not null) { _drift.Step(dt); if (_drift is not null && _bot is not null && _deathShots is null) DriftForTheBot(dt); return; }
         if (_tree is not null || _change is not null) { StepEvolution(dt); return; }
+        _world.Far?.Catch(_player);
         if (StandsStill(dt, want)) return;
         if (_bot is not null && _fight.CanEvolve) want.Evolve = MayEvolve;
         if (_weaving is not null) { _weaving.Step(dt); return; }
@@ -284,7 +288,7 @@ public partial class Main : Node3D
         var foe = Focus();
         _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
         if (_bot is not null && _fallen is null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
-        RenderingServer.GlobalShaderParameterSet("walker", _player.Position);
+        RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position);
         _hud.Stealing = _fight.Stealing ? StealingWords : null; _hud.Refresh(dt, _fight, foe); _hud.Track(dt, QuestNotes);
     }
 
@@ -417,7 +421,7 @@ public partial class Main : Node3D
     private void EnterFirstBirth()
     {
         GetViewport().Disable3D = true;
-        AddChild(_first = new FirstBirthScreen()); _first.Setup(_content, _soul, _chance);
+        AddChild(_first = new FirstBirthScreen()); _first.Setup(_content, _soul, _chance); LookAhead();
         if (_store is not null) _first.Dealing += (birth, race) => Save(new SavedGame { SavedAtUtc = DateTime.UtcNow, Soul = _soul, Parts = { ["first"] = SavedDraw.First(_content, birth, race, (SavedLuck)_chance) } }, wait: true);
         _first.Born += life => { _first!.QueueFree(); _first = null; GetViewport().Disable3D = false; Arm(life, old: false, () => Wake(life)); };
         void Wake(LifeState life) { BeginLife(life); if (_store is not null) Save(Now(), wait: true); GD.Print($"First life: {life.Race.Id}, born holding {life.Birthright!.Id}"); _hud.Notice("birth.first_life"); if (_bot is null) Hold(true); }
@@ -430,7 +434,7 @@ public partial class Main : Node3D
         if (_store is not null && drawn is null) { _beforeDrift = SavedGame.Read(_content, Now().Write(_content)); Save(_beforeDrift, wait: true); }
         CloseFallen(); _idle = 0;
         GetViewport().Disable3D = true;   // the Drift covers everything
-        AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy, _fight.EndedBy), _chance, () => _world.Sky.Part, _soulLight);
+        AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy, _fight.EndedBy), _chance, () => _world.Sky.Part, _soulLight); LookAhead();
         if (_store is not null) _drift.Drawing += soul => { _beforeDrift!.SavedAtUtc = DateTime.UtcNow; _beforeDrift.Parts["draw"] = SavedDraw.Rebirth(_content, soul, (SavedLuck)_chance); Save(_beforeDrift, wait: true); };
         if (drawn is not null) _drift.Again(drawn);
         _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; Arm(life, old: false, () => Wake(life)); };

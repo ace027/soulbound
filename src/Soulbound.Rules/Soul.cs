@@ -32,6 +32,8 @@ public sealed class SoulRecord
     public Dictionary<string, int> LivesWithTitle { get; } = new();
     /// <summary>The kind of creature that ended the last life, or null if none did. A Revenant hunts it.</summary>
     public string? LastKiller { get; set; }
+    /// <summary>The world of the last life. A Revenant returns to it, and so does Wanderer's Soul; neither is built yet.</summary>
+    public LifeWorld? LastWorld { get; set; }
     /// <summary>How often each kind of damage has ended a life.</summary>
     public Dictionary<string, int> DeathsByType { get; } = new();
 }
@@ -86,7 +88,7 @@ public static class SoulEngine
     {
         var affinity = life.LifetimeAffinityTotal;
         var earned = Formulas.Essence(c.Config.Spec.Soul, life.LifeLevel, affinity, life.DeedBonus);
-        soul.Lives++;
+        soul.Lives++; soul.LastWorld = life.World ?? soul.LastWorld;
         soul.LifetimeEssence += earned;
         soul.EssenceBank = (c.Config.Assumed.Essence.UnspentEssenceCarriesOver ? soul.EssenceBank : 0) + earned;
         foreach (var id in life.Skills.Keys) soul.Codex.Add(id);
