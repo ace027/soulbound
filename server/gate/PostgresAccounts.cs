@@ -4,7 +4,7 @@ using Soulbound.Accounts;
 namespace Soulbound.Gates;
 
 /// <summary>The accounts in PostgreSQL. Every call is one statement or one transaction, so nothing is ever half done.</summary>
-public sealed class PostgresAccounts : IAccounts, IAsyncDisposable
+public sealed partial class PostgresAccounts : IKept, IAsyncDisposable
 {
     // The account and its soul are two tables, because bans and chat rules will be about the soul. Deleting the account takes everything else with it.
     // "refused_names" only says which names nobody may have, not who had them.
@@ -26,7 +26,7 @@ public sealed class PostgresAccounts : IAccounts, IAsyncDisposable
     {
         var db = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(where) { Timeout = 5, CommandTimeout = 10, MaxPoolSize = 8, IncludeErrorDetail = false });   // an error with details would name the player
         await using var c = await db.OpenConnectionAsync(); await using var t = await c.BeginTransactionAsync();
-        await Do(c, "SELECT pg_advisory_xact_lock(7202)"); await Do(c, Tables); await t.CommitAsync();   // programs that start together make the tables one at a time
+        await Do(c, "SELECT pg_advisory_xact_lock(7202)"); await Do(c, Tables); await Do(c, SocialTables); await t.CommitAsync();   // programs that start together make the tables one at a time
         return new(db, entryLasts ?? Entries.Last);
     }
 

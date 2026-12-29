@@ -116,6 +116,34 @@ public sealed class LandRules
     public double AwakeShare { get; set; }
     /// <summary>In-game days until a defeated Calamity boss is back in its lair.</summary>
     public double BossReturnsAfterDays { get; set; }
+    public GroundRules Ground { get; set; } = new();
+}
+
+/// <summary>How the map becomes ground to walk on. See <see cref="WorldGround"/>.</summary>
+public sealed class GroundRules
+{
+    /// <summary>A minute on foot, at the player's normal pace.</summary>
+    public double MetersPerMinute { get; set; }
+    /// <summary>From the sea to where the map says 1, which is about the highest peak.</summary>
+    public double PeakMeters { get; set; }
+    /// <summary>The most a road or trail climbs, in meters for each meter. 0.364 is 20 degrees.</summary>
+    public double SteepestWay { get; set; }
+    public PatchDef Patch { get; set; } = new();
+}
+
+/// <summary>The part of one land that was made by hand and lies in the middle of its haven. Distances are in meters from its middle.</summary>
+public sealed class PatchDef
+{
+    public string Land { get; set; } = "";
+    /// <summary>Up to here only the patch counts, and from <see cref="Fades"/> on only the seed's land.</summary>
+    public double Radius { get; set; }
+    public double Fades { get; set; }
+    public double LeastHeight { get; set; }
+    /// <summary>Where its river leaves it, east and south of the middle.</summary>
+    public double[] RiverOut { get; set; } = [];
+    public double RiverWidth { get; set; }
+    /// <summary>How far below the patch's own ground its water stands there.</summary>
+    public double RiverDrop { get; set; }
 }
 
 public sealed class LandDef

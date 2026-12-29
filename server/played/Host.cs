@@ -3,8 +3,11 @@ using Soulbound.Rules;
 namespace Soulbound.Played;
 
 /// <summary>Somebody who signed in at the gate.</summary>
-/// <param name="Soul">The same number every time this soul comes.</param>
-public sealed record Visitor(ulong Soul, string Name);
+public sealed record Visitor(Guid Account, string Name)
+{
+    /// <summary>The same number every time this soul comes.</summary>
+    public ulong Soul => BitConverter.ToUInt64(Account.ToByteArray());
+}
 
 /// <summary>
 /// The server's side of the talking: who is connected, what each player still has to hear of, and one packet for everyone after every update. The caller brings packets and sends them, over a real network or a pretended one.
@@ -22,6 +25,7 @@ public sealed class Host<TAddress> where TAddress : notnull
     {
         public required Fighter Fighter { get; init; }
         public required ulong Ticket { get; init; }
+        public required Guid Account { get; init; }
         public TAddress Address = default!;
         public uint Key, LastPacket;
         public double HeardAt;
@@ -56,7 +60,7 @@ public sealed class Host<TAddress> where TAddress : notnull
         var fine = false;
         var read = Packets.Read(packet, (kind, r) => fine = kind switch
         {
-            PacketKind.Hello => r.ReadByte() == Packets.Format && (r.ReadUInt64(), r.ReadString(), r.ReadString()) is var (ticket, name, race) && Greet(from, who?.Soul ?? ticket, who?.Name ?? name, race, at),
+            PacketKind.Hello => r.ReadByte() == Packets.Format && (r.ReadUInt64(), r.ReadString(), r.ReadString()) is var (ticket, name, race) && Greet(from, who?.Soul ?? ticket, who?.Name ?? name, race, at, who?.Account ?? default),
             PacketKind.Play => Known(from, r.ReadUInt32(), who) is { } g && Hear(g, Packets.ReadPlay(r), at),
             PacketKind.Bye => Known(from, r.ReadUInt32(), who) is { } g && Lose(g),
             _ => false,
@@ -71,14 +75,14 @@ public sealed class Host<TAddress> where TAddress : notnull
         if (_guests.Find(g => g.Key == key && g.Ticket == who.Soul) is not { } guest) return null; guest.Address = from; return guest;
     }
 
-    private bool Greet(TAddress from, ulong ticket, string name, string race, double at)
+    private bool Greet(TAddress from, ulong ticket, string name, string race, double at, Guid account)
     {
         var guest = _guests.Find(g => g.Ticket == ticket);
         if (guest is not null && guest.Address.Equals(from) && !guest.Fighter.Adrift) { Send(guest, Packets.Welcome(guest.Key, (byte)guest.Fighter.Number)); return true; }   // the first answer got lost
         if (guest is null)
         {
             if (_guests.Count >= MostPlayers || name.Length is 0 or > MostName || !_region.Content.Config.Assumed.Slice.Races.Contains(race)) return false;
-            _guests.Add(guest = new Guest { Ticket = ticket, Fighter = _region.Join(name, _born(race)) });
+            _guests.Add(guest = new Guest { Ticket = ticket, Account = account, Fighter = _region.Join(name, _born(race)) });
         }
         // Whoever brings the same ticket takes over the same body, hurt as it is. Their game starts empty, so it hears everything again from the beginning.
         guest.Address = from; guest.Key = (uint)_keys.NextInt64(1, uint.MaxValue); guest.LastPacket = 0; guest.HeardAt = at; guest.LastEvent = 0; guest.Waiting.Clear(); guest.Fighter.Hold(anew: true);
@@ -117,6 +121,9 @@ public sealed class Host<TAddress> where TAddress : notnull
             foreach (var i in sent) { var at = g.Waiting.FindIndex(e => e.Number == due[i].Number); g.Waiting[at] = g.Waiting[at] with { SentIn = _region.Steps }; }
         }
     }
+
+    /// <summary>Who is here and where, of those who signed in and whose connection holds.</summary>
+    public (Guid Account, float X, float Z)[] Places() => [.. _guests.Where(g => g.Account != default && !g.Fighter.Adrift).Select(g => (g.Account, g.Fighter.At.X, g.Fighter.At.Y))];
 
     private uint Fighting(Fighter f) { var mask = 0u; foreach (var b in _region.Beasts) if (f.Fight.Foes.Contains(b.Foe)) mask |= 1u << b.Number; return mask; }
     private void Send(Guest g, byte[] packet) { SentBytes += packet.Length + Packets.HeaderBytes; _send(g.Address, packet); }

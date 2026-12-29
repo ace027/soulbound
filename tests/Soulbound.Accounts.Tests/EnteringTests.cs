@@ -16,7 +16,7 @@ public class EnteringTests
     private sealed class World : IAsyncDisposable
     {
         public readonly PassingAccounts Accounts = new(); public readonly PlayedRegion Region = new(Content, Map.Load(), 1); public readonly UdpServer Server; public readonly Gate Gate; private readonly X509Certificate2 _paper = Certificate.Passing(); private readonly Thread _runs; private volatile bool _stop;
-        public World() { Server = new(Region, 0, Accounts.Look); Gate = new(Accounts, new([], []), PasswordTests.Quick, _paper, $"127.0.0.1:{Server.Port}", 0); _runs = new(() => Server.Run(() => !_stop)); _runs.Start(); }
+        public World() { Server = new(Region, 0, Accounts.Look); Gate = new(Accounts, new([], []), PasswordTests.Quick, new([]), _paper, $"127.0.0.1:{Server.Port}", 0); _runs = new(() => Server.Run(() => !_stop)); _runs.Start(); }
         public async Task<Entry> Enter(string signIn, string? name) { var l = await GateLine.Open("127.0.0.1", Gate.Port, X509CertificateLoader.LoadCertificate(_paper.RawData)); if (name is null) await l.SignIn(signIn, "green kettle by the sea"); else { await l.Join(signIn, "green kettle by the sea"); await l.Call(name); } return await l.Enter(); }
         public async ValueTask DisposeAsync() { await Gate.DisposeAsync(); _stop = true; _runs.Join(); Server.Dispose(); }
     }

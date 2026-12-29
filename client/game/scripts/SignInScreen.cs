@@ -19,6 +19,7 @@ public partial class SignInScreen : CanvasLayer
     private Label _wrong = null!;
     private Button _go = null!;
     private string _signIn = "";
+    private Why? _why;
 
     /// <summary>What the player asks for: the sign-in name and password, or the soul's name alone.</summary>
     public event Action<string, string>? Signs, Joins;
@@ -31,9 +32,10 @@ public partial class SignInScreen : CanvasLayer
     internal string Wrong => _wrong.Text;
     internal bool Busy { get; private set; }
 
-    public void Setup(ContentSet content, Page first = Page.SignIn)
+    /// <param name="why">For the last page: why the player is signed out, if it wasn't somebody else who signed in.</param>
+    public void Setup(ContentSet content, Page first = Page.SignIn, Why? why = null)
     {
-        _content = content; Layer = 5; _back = Ui.Fill(this, new ColorRect { Material = _sky = Look.Of("drift") }); var room = Ui.Fill(this, new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore });
+        _content = content; _why = why; Layer = 5; _back = Ui.Fill(this, new ColorRect { Material = _sky = Look.Of("drift") }); var room = Ui.Fill(this, new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore });
         _all = Hud.Stack<VBoxContainer>(14); _all.Alignment = BoxContainer.AlignmentMode.Center; room.AddChild(_all); Show(first);
     }
 
@@ -52,7 +54,7 @@ public partial class SignInScreen : CanvasLayer
         }
         if (page is Page.SignIn or Page.New) { Field("sign_in", false, 32, page == Page.New ? "new_hint" : null, _signIn); Field("password", true, 128, page == Page.New ? "password_hint" : null); if (page == Page.New) Field("repeat", true, 128); }
         if (page == Page.Name) Field("name", false, SoulNames.Most, "name_hint");
-        if (page == Page.Taken) form.AddChild(Ui.Para(Say("taken"), size: 16)); else { var card = Ui.Panel(form); card.MouseFilter = Control.MouseFilterEnum.Pass; card.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _all.AddChild(card); }
+        if (page == Page.Taken) form.AddChild(Ui.Para(_why is { } why ? ChatBox.Words(_content, why, 0) : Say("taken"), size: 16)); else { var card = Ui.Panel(form); card.MouseFilter = Control.MouseFilterEnum.Pass; card.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _all.AddChild(card); }
         if (page == Page.Taken) { form.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _all.AddChild(form); }
         _wrong = Line("", 16, new Color("ffb4a0")); _wrong.CustomMinimumSize = new Vector2(560, 44); _all.AddChild(_wrong);
 
@@ -84,7 +86,7 @@ public partial class SignInScreen : CanvasLayer
     public void Refuse(Why why, int seconds = 0)
     {
         if (Busy) { Busy = false; foreach (var b in Buttons.Values) b.Disabled = false; foreach (var f in Fields.Values) f.Editable = true; _go.Text = Say(Now switch { Page.New => "join", Page.Name => "enter", _ => "go" }); }
-        _wrong.Text = Say($"why.{why.ToString().ToLowerInvariant()}", seconds >= 120 ? Say("minutes", (seconds + 59) / 60) : Say("seconds", seconds));
+        _wrong.Text = ChatBox.Words(_content, why, seconds);
         if (why == Why.WrongPair) { Fields["password"].Text = ""; Fields["password"].GrabFocus(); }
     }
 
