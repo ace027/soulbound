@@ -99,10 +99,22 @@ The rules are in `Exertion.cs`, `Stealth.cs`, `LiveMoving.cs` and `LiveStealth.c
 - **Sneaking** halves the speed and shortens the distance at which a creature notices you: by half in front of it, by half again behind it, and more in the dark. A creature that hears something stops, turns and shows a "?" with a caption. After a second it knows. Sprinting, dodging, a fall and a fight end the sneaking.
 - **Dim light** is night outside and the space between the lamps in the dungeon. Lamps and shrines make their own light.
 - **A blow out of hiding** is critical: 1.5 times as hard. The player has to sneak (or be melded), and the creature must suspect nothing when the blow begins. An arrow at a calm creature from afar is none, if the archer stands upright.
-- **Critical hits.** One of the player's blows in twenty hits 1.5 times as hard, and all blows that roll are divided by 1.025, so the average stays. Blows that are always critical (from hiding, Backstab from behind) keep their full worth. The dice are a stream of their own (`Criticals.cs`, `spec.critical`), so a fight falls the same with and without them..
+- **Critical hits.** One of the player's blows in twenty hits 1.5 times as hard, and all blows that roll are divided by 1.025, so the average stays. Blows that are always critical (from hiding, Backstab from behind) keep their full worth. The dice are a stream of their own (`Criticals.cs`, `spec.critical`), so a fight falls the same with and without them.
 - **Shadow Meld** (8 motes, 20 s) works in dim light and in peace. It is earned by ten minutes unseen near foes, at most one minute a day for each creature.
 - **Ambushers**, such as the Mimic, can't land a blow in the first second after they show themselves; with Danger Sense in the first two.
-- **What isn't there yet:** swimming, hazards, sounds, skills that end a fight by hiding, and skills that reveal the hidden.
+- **What isn't there yet:** swimming, sounds, skills that end a fight by hiding, and skills that reveal the hidden.
+
+## The dangers of the land
+
+The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards` and `spec.environmentalDangers`. The Sunfields have two: lightning, which strikes a spot, and heat, which creeps in. At danger tier 1 one comes about every fifty hours of play outdoors, so use `--dangers` to see them.
+
+- **Lightning** marks the ground where you stand, and a caption counts three seconds. Whoever has left the circle by then is not hurt. The circle reaches 3 m from where you stood (`assumed.liveDangers.spotMeters`), because the spec gives no size.
+- **Heat** takes thirty seconds and can't be sidestepped. The body flushes more and more often. The town or the wayshrine stops it in time.
+- **A fight** holds back a hazard that hasn't begun, and stops the heat where it is. The caption then says that it waits.
+- **What it costs:** a tenth of full health, past guard and armor, and the same again after each twenty minutes of play. Nobody rests until the town or the ground around the old wayshrine ends it; a revival or an evolution does too. It can end a life, and then no killer is named.
+- **Indoors and underground** nothing comes.
+- **The dice** are their own and are saved, so a fight falls the same with and without them.
+- **What isn't there yet:** preparing for it (the Cooling Draught comes with crafting), campfires, sounds, lightning only in bad weather, and other regions, which first must say which of the twelve kinds of land they are.
 
 ## Things to carry
 
@@ -244,6 +256,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--meet=knight` (or another creature's id) with `--play`: starts beside that creature, already angry.
 - `--items`: chooses a first weapon, fights with every kind, and finds, wears, lays down, buys, sells, repairs and breaks things. `--item-shots=FOLDER` saves pictures of the pages and weapons; add `--fixed-fps 60` before the `--`, and `--only=stall,bow` for some of them.
 - `--moving`: sprints in a fight, falls from heights, sneaks up on a boar by day and night and strikes from hiding, and prints what worked. `--moving-shots=FOLDER` saves pictures.
+- `--dangers`: lets lightning and heat come, steps aside, stands in it, runs to the town, and prints what worked. `--dangers-shots=FOLDER` saves pictures.
 - `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
 - Without a graphics card, pictures of pages and of the HUD are much faster with `--rendering-method gl_compatibility --rendering-driver opengl3` before the `--`. The ground isn't drawn there.
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.

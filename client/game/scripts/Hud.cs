@@ -19,7 +19,7 @@ public partial class Hud : CanvasLayer
     private Bar _hp = null!, _core = null!, _will = null!, _foeHp = null!, _stamina = null!;
     private Label _tired = null!;
     private Label _name = null!, _hpText = null!, _foeName = null!, _foeTeaches = null!, _unlockName = null!, _unlockHow = null!, _unlockWhat = null!, _notice = null!;
-    private Label _touched = null!;
+    private Label _touched = null!, _land = null!;
     private PanelContainer _guardSlot = null!;
     private HBoxContainer _row = null!;
     private PanelContainer[] _basics = [];
@@ -67,6 +67,7 @@ public partial class Hud : CanvasLayer
         _veil = Game.Ui.Fill(_root, new ColorRect { Color = new Color("05070d") with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore });
         _touched = Text(Strong, 12, new Color("b9a4ff")); Pin(_touched, 0, 0, new Vector2(114, 112), new Vector2(340, 20));
         _state = Text(Strong, 13, Gold); Pin(_state, 0, 0, new Vector2(24, 134), new Vector2(430, 22));
+        _land = Text(Strong, 13, new Color("ffc48a")); Pin(_land, 0, 0, new Vector2(24, 156), new Vector2(430, 40));
         _ails = Stack<VBoxContainer>(2); Pin(_ails, 0, 0, new Vector2(24, 198), new Vector2(430, 90));
     }
 
@@ -98,7 +99,7 @@ public partial class Hud : CanvasLayer
         var knows = life.Skills.ContainsKey("parry");
         _guardLabel.Text = knows ? _content.Name("skill", "parry") : Ui("guard"); _guardLabel.Modulate = knows ? Gold : Dim;
 
-        ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
+        _land.Text = Danger(fight); ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
 
         if (_unlockAge > 9 && _told.TryDequeue(out var told)) { (_unlockHead.Text, _unlockName.Text, _unlockHow.Text, _unlockWhat.Text) = told; _unlockHow.Visible = told.How != ""; _unlockAge = 0; }
         _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);
@@ -112,6 +113,14 @@ public partial class Hud : CanvasLayer
         var full = body.Stamina >= body.MostStamina; _stamina.Set(body.Stamina / body.MostStamina, dt); _stamina.Modulate = new Color(1, 1, 1, Mathf.MoveToward(_stamina.Modulate.A, full ? 0 : body.Exhausted ? 0.6f : 1, dt * 3));
         _tired.Text = body.Exhausted ? Ui("exhausted") : "";
     }
+    /// <summary>What the land is about to do to the player, or goes on doing. A hazard that a fight holds back says that it waits.</summary>
+    private string Danger(LiveCombat fight)
+    {
+        if (fight.Dangers is { Coming: { } coming } land) { var name = _content.Name("hazard", coming.Id); return land.Waiting ? Ui("land.waiting", name) : Ui(coming.Sudden ? "land.sudden" : "land.creeping", name, $"{Math.Ceiling(land.SecondsLeft):0}"); }
+        return fight.Lingers ? Ui("land.lingers", FallenScreen.Clock(fight.LingersNextIn)) : "";
+    }
+    /// <summary>Those words, for the tests.</summary>
+    internal string Land => _land.Text;
     /// <summary>What is said about being out of breath, for the tests.</summary>
     internal string Tired => _tired.Text;
 

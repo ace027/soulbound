@@ -151,6 +151,19 @@ python3 tools/batch.py first --race human=<dir>/human --race wolf=<dir>/wolf ...
 
 Reports: `reports/world-run30.md` (the current code, with critical hits by chance), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
+### Trial: hazards that are dodged (on top of run 30; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+In the game a player can step out of a sudden hazard's marked spot. Half of all hazards are sudden, and the other half creeps in and can't be sidestepped. Nobody knows yet how often people get away, so both ends are measured. Reports: `reports/world-run30-dodged.md`, `reports/world-compare-hazards-dodged.md`. The switch is `assumed.trials.suddenHazardsDodged`, and it is off.
+
+| | None dodged (run 30) | Every sudden one dodged | Difference |
+|---|---|---|---|
+| Lives ended by a hazard | 4.3% [4.1 to 4.5] | 2.3% [2.2 to 2.4] | -2.0 points [-2.3 to -1.8] |
+| Deaths caused by a Griefer (target 15%) | 14.9% [13.6 to 15.6] | 16.7% [15.5 to 18.3] | +2.0 points [+0.7 to +3.4] |
+| Peaceful lives ended by a hazard | 1.0% [0.6 to 1.6] | 0.5% [0.3 to 0.7] | no clear effect |
+
+- **Griefers don't kill more often.** Their kills per hour show no clear effect. Their share grows because fewer others die, so with every sudden hazard dodged the target is missed.
+- **Not in the simulator:** campfires, resistances and Weatherborn, because its regions don't say yet which of the twelve kinds of land they are.
+
 ### Run 28 (Wyrmling, Drake, Wyvern and Dragonblood; 20 seeds, 1,000 bots; medians with 90% ranges)
 
 The Dragonkin join, so all 29 races have their rules data. Later lives are drawn from 28 of them: the Dragonblood waits for its deed. Reports: `reports/first-lives-dragonkin.md`, `reports/batch-compare-run27-run28.md`, `reports/batch-compare-run22-run28.md` (all six groups together), `reports/dragonkin-affinity-trial.md`, `reports/race-parity-12h.md`, `reports/world-compare-run22-run28.md`.
