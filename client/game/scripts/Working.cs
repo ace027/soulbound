@@ -12,7 +12,7 @@ public partial class Main
     private Growing _growing = null!;
     private Stations _stations = null!;
     private CraftScreen? _craft;
-    private Growing.Spot? _spot;
+    private Growing.Spot? _growth;
     private Stations.Station? _station;
     private Vector3 _workAt;
     private string _offered = "";
@@ -25,10 +25,10 @@ public partial class Main
 
     private void BeginWork()
     {
-        _spot = null; _station = null;
+        _growth = null; _station = null;
         _fight.Gathered += (id, find, left, sum) =>
         {
-            if (_spot is { } spot) { _growing.Take(spot); _effects.Sparks(spot.At + Vector3.Up * 0.4f, Vector3.Up, new Color("dff5c0"), 12, 3); } _spot = null;
+            if (_growth is { } spot) { _growing.Take(spot); _effects.Sparks(spot.At + Vector3.Up * 0.4f, Vector3.Up, new Color("dff5c0"), 12, 3); } _growth = null;
             _hud.Found(Things.Lines(_content, find)); if (!left.Empty) { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, left))]); _piles.Lay(left, AtFeet()); } OnGained(sum);
         };
         _fight.Made += done => { _made++; _hud.Found([Told(done)]); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.2f, done.Quality is null ? new Color("9aa4bf") : Hud.Gold, 0.4f, 0); OnGained(done.Summary); _craft?.Tell(Told(done)); };
@@ -49,7 +49,7 @@ public partial class Main
     private void Pick(Growing.Spot spot)
     {
         var came = _fight.Gather(spot.Material); if (came == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); if (came != ItemUse.Done) return;
-        _spot = spot; _workAt = _player.Position; var to = spot.At - _player.Position; if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z)); _workAt = _player.Position;
+        _growth = spot; _workAt = _player.Position; var to = spot.At - _player.Position; if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z)); _workAt = _player.Position;
     }
 
     private (string Word, Action Use)? OfferStation()
@@ -70,7 +70,7 @@ public partial class Main
     /// <summary>The player walked off, or a fight began: what was being done stops. Called before each step of the fight.</summary>
     private void WatchWork(Intent want)
     {
-        if (_fight.Gathering is not null && (want.Move.LengthSquared() > 0.01f || _player.Position.DistanceTo(_workAt) > 0.6f || _player.Attacking || _player.Down)) { _fight.StopGathering(); _spot = null; }
+        if (_fight.Gathering is not null && (want.Move.LengthSquared() > 0.01f || _player.Position.DistanceTo(_workAt) > 0.6f || _player.Attacking || _player.Down)) { _fight.StopGathering(); _growth = null; }
         if (_fight.Work is not null && (_station is null || _stations.Near(_player.Position)?.Id != _station.Id)) { _fight.StopWork(); _hud.Found([Ui.Word(_content, "craft.left")]); }
         if (_craft is not null && (!_fight.AtPeace || _player.Down || _creatures.Exists(c => c.Angry))) CloseCraft();
     }
@@ -82,5 +82,5 @@ public partial class Main
     }
 
     /// <summary>Work that goes on after loading is still at the station the player stands at.</summary>
-    private void FindStation() { _station = _stations.Near(_player.Position); _workAt = _player.Position; _spot = _fight.Gathering is { } id ? _growing.All.Where(s => s.Material == id).MinBy(s => Growing.Gap(s, _player.Position)) : null; }
+    private void FindStation() { _station = _stations.Near(_player.Position); _workAt = _player.Position; _growth = _fight.Gathering is { } id ? _growing.All.Where(s => s.Material == id).MinBy(s => Growing.Gap(s, _player.Position)) : null; }
 }
