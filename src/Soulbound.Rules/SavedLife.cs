@@ -60,7 +60,7 @@ public static class SavedLife
         void Texts(ICollection<string> into) { for (var n = r.ReadInt32(); n > 0; n--) into.Add(r.ReadString()); } void Counts(Dictionary<string, int> into) { for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); into[id] = r.ReadInt32(); } }
         for (var held = r.ReadInt32(); held > 0; held--)
         {
-            var q = new HeldQuest { Id = r.ReadString(), Promised = r.ReadBoolean(), For = format >= 11 ? Text(r) : null, Step = r.ReadInt32(), Since = r.ReadDouble(), Health = r.ReadDouble() };
+            var q = new HeldQuest { Id = r.ReadString(), Promised = r.ReadBoolean(), For = format >= 12 ? Text(r) : null, Step = r.ReadInt32(), Since = r.ReadDouble(), Health = r.ReadDouble() };
             Texts(q.Parts); Texts(q.Ways); Counts(q.Tried); book.Held.Add(q);
         }
         Counts(book.Done); Counts(book.Paid); book.BoardDay = r.ReadInt32(); Texts(book.Board); Texts(book.Emptied);
