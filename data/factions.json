@@ -20,7 +20,16 @@
     "legacyShare": 0.25,
     "legacyFade": 0.25,
     "lessonCoin": 50, "lessonDays": 1, "lessonCounts": 1.25,
-    "amends": { "coinPerPoint": 10, "times": 2, "returns": 0.5, "outsideDays": 1 }
+    "amends": { "coinPerPoint": 10, "times": 2, "returns": 0.5, "outsideDays": 1 },
+    "attacks": {
+      "fighters": { "townsperson": 0, "townsperson_able": 10, "townsperson_master": 15 },
+      "fightsFromLevel": 10, "guardsMeters": 40, "loseMeters": 60, "shrineMeters": 10, "dyingSeconds": 60, "newcomerDays": 3, "nextMorning": ["innkeeper", "healer", "gate_trader"], "outsideDays": 1
+    },
+    "patrols": {
+      "factions": ["the_crown", "temple_of_the_dawn", "merchant_league", "slayers_lodge"], "soldier": "bounty_soldier", "leader": "bounty_leader",
+      "sizes": [{ "from": -60, "soldiers": 2 }, { "from": -70, "soldiers": 3 }, { "from": -80, "soldiers": 4 }, { "from": -90, "soldiers": 3, "led": true }],
+      "hours": [8, 20], "fromDay": 5, "townMeters": 150, "fromMeters": 60, "giveUpSeconds": 90, "settled": -59, "guardMeters": 15, "neutralMeters": 6
+    }
   },
   "factions": [
     { "id": "the_crown", "allies": ["temple_of_the_dawn", "dwarf_holds"], "feuds": ["goblin_warbands", "bone_court"] },

@@ -343,8 +343,20 @@ public class SavedGameTests
         var g = New(life, new Random(1)); g.Watched = () => true; g.GuardSees = _ => true; var threat = Content.People.Manners.Single(m => m.Kind == "threat"); PersonDef Who(string id) => Content.People.ById[id];
         Assert.Equal(TalkUse.Done, g.Ask(Who("posy_millard"), Content.People.Requests[0], threat).Use); g.PayFine(); life.ClockMinutes += 40; g.WorkFor(life.Wrongs[0], 1); g.Ask(Who("cob_penny"), Content.People.Requests[0], threat); g.Dies(Who("hollis_furrow"), false, []); g.HearLastWords(Who("hollis_furrow"));
         old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
-        var back = SavedGame.Read(Content, File.ReadAllBytes(file)).Life!; Assert.Equivalent(life.Wrongs, back.Wrongs, strict: true); Assert.Equivalent(life.Dead, back.Dead, strict: true); Assert.Equivalent(life.Quests, back.Quests, strict: true); Assert.Equivalent(life.Standings, back.Standings, strict: true);
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)).Life!; Assert.Equivalent(life.Wrongs, back.Wrongs, strict: true); var dead = Assert.Single(back.Dead).Value; Assert.Equal((life.ClockMinutes, false, LastWords.Heard, life.ClockMinutes + 120), (dead.Minute, dead.Mine, dead.Words, dead.Followed)); Assert.Equivalent(life.Quests, back.Quests, strict: true); Assert.Equivalent(life.Standings, back.Standings, strict: true);
         var f = New(back, new Random(1)); Assert.Equal(30, f.Fine); Assert.Equal("hollis_furrow", f.CarriesWordsFor(Who("greta_furrow"))); f.RefuseFine(); Assert.False(Reputation.TownOpen(back)); Assert.Equal("posy_millard", back.Quests.Held.Single().For);
+    }
+
+    /// <summary>The first version with attacks on people, newcomers and patrols (game format 12, life format 13, play format 13). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithPatrolsStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-12.sav"); var old = WithThings(); old.Soul.Mercy = 1; old.Soul.Cruelty = 2; var life = old.Life!; PersonDef Who(string id) => Content.People.ById[id];
+        life.Belongings!.Main = null; var g = New(life, new Random(1)); g.Watched = () => true; life.Hp = LifeEngine.Derive(life).MaxHp; g.Dies(Who("hollis_furrow"), true, ["greta_furrow"]); life.Dead["hollis_furrow"].Knew = new Acquaintance { GiftDay = 3 }; life.LastPatrol = 9; life.Quests.HuntedDay = 8; life.Patrol = new Patrol { Faction = "the_crown", Day = 9, Soldiers = 3, Led = true };
+        var hake = g.Attack(Who("hake_dunmore"), false)!; for (var i = 0; !g.Alarmed && i < 200; i++) { g.Advance(0.2); if (g.StartSwing() is not null) g.SwingLands(hake); } Assert.True(g.Alarmed && hake.Alive, $"{g.Alarmed} {hake.Hp} of {hake.MaxHp}, {g.Time}, down {g.Fallen}");
+        old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var saved = SavedGame.Read(Content, File.ReadAllBytes(file)); var back = saved.Life!; Assert.Equivalent(life.Dead, back.Dead, strict: true); Assert.Equivalent(life.Patrol, back.Patrol, strict: true); Assert.Equal((9, 8), (back.LastPatrol, back.Quests.HuntedDay));
+        var f = New(back, new Random(1)); Keeper.Load(Content, saved.Parts["fight"], 13, f.Keep); Assert.True(f.Alarmed); Assert.Equal(("hake_dunmore", hake.Hp), (f.Foes[0].Person, f.Foes[0].Hp));
     }
 
     /// <summary>Until then both tallies added up affinity, which nearly every life earns.</summary>

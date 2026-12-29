@@ -106,7 +106,7 @@ public partial class Main
         if (l.Belongings is { } own) { h.Add(own.Coin); foreach (var (id, n) in own.Goods) { h.Add(id); h.Add(n); } foreach (var g in own.All) h.Add(g); h.Add(own.Main); h.Add(own.Off); h.Add(own.Suit); foreach (var g in own.All) h.Add(g.Broken); }
         foreach (var (_, what) in _piles.All) { h.Add(what.Gear.Count); foreach (var (id, n) in what.Goods) { h.Add(id); h.Add(n); } }
         foreach (var (id, known) in l.People) { h.Add(id); h.Add(known.Memories.Count); h.Add(known.Told.Count); h.Add(known.Asked.Count); h.Add(known.GiftDay); }
-        h.Add(l.Quests.Held.Count); foreach (var q in l.Quests.Held) { h.Add(q.Id); h.Add(q.Step); h.Add(q.Parts.Count); h.Add(q.Tried.Count); } foreach (var (id, n) in l.Quests.Done) { h.Add(id); h.Add(n); } h.Add(l.Lesson); h.Add(l.Quests.Raid is null);
+        h.Add(l.Quests.Held.Count); foreach (var q in l.Quests.Held) { h.Add(q.Id); h.Add(q.Step); h.Add(q.Parts.Count); h.Add(q.Tried.Count); } foreach (var (id, n) in l.Quests.Done) { h.Add(id); h.Add(n); } h.Add(l.Lesson); h.Add(l.Quests.Raid is null); h.Add(l.Dead.Count); h.Add(l.Wrongs.Count); h.Add(l.Patrol is null);
         h.Add(_fight.Pack.Friends); foreach (var b in _fight.Pack.All) { h.Add(b.Who); h.Add(b.FedToday); h.Add(b.FellAt); }
         h.Add(_dungeon.State.ChestOpen); h.Add(_dungeon.State.Dark); h.Add(_fight.Fallen); h.Add(_fight.LifeOver);
         return h.ToHashCode();
@@ -121,8 +121,8 @@ public partial class Main
     /// </summary>
     private void Keep(Keeper k)
     {
-        var same = k.Text(Here) == Here; var luck = (SavedLuck)_chance; luck.State = k.It(luck.State); _world.Age = k.It(_world.Age);
-        _fight.Keep(k); if (k.Loading) GatherBeasts(); if (k.Since(2)) _piles.Keep(k); if (k.Since(10)) _growing.Keep(k); if (!same) { _piles.Gather(_player.Position); _moved = k.Loading; k.Enough = true; return; }
+        if (k.Since(13)) KeepTurned(k); var same = k.Text(Here) == Here; var luck = (SavedLuck)_chance; luck.State = k.It(luck.State); _world.Age = k.It(_world.Age);
+        _fight.Keep(k); if (k.Loading) GatherBeasts(); if (k.Since(2)) _piles.Keep(k); if (k.Since(10)) _growing.Keep(k); if (!same) { if (k.Loading) foreach (var c in Turned.ToList()) TurnBack(c); _piles.Gather(_player.Position); _moved = k.Loading; k.Enough = true; return; }
         foreach (var c in _creatures) c.Keep(k);
         if (k.Since(12)) { _fight.Pack.Named = k.It(_fight.Pack.Named); foreach (var b in _beasts) b.Keep(k); }
         _dungeon.Keep(k); _player.Keep(k); _bolts.Keep(k); _gifts.Keep(k);
@@ -131,6 +131,7 @@ public partial class Main
         _fallen?.Keep(k); _idle = k.It(_idle);
         if (k.Since(6)) { _spotAt = k.It(_spotAt); if (k.Loading && _fight.Dangers?.Coming is { Sudden: true }) LaySpot(); }
         if (k.Since(11)) KeepQuests(k);
+        if (k.Since(13)) KeepPatrol(k);
     }
 
     private void KeepLooks(Keeper k) { if (k.Text(Here) != Here) { k.Enough = true; return; } _player.KeepLook(k); foreach (var c in _creatures) c.KeepLook(k); }
@@ -194,7 +195,7 @@ public partial class Main
     {
         if (game.Life is null || !game.Parts.TryGetValue("play", out var play)) return null;
         var fight = new LiveCombat(_content, game.Life, _content.Regions[game.Life.CurrentRegion], _chance);
-        try { Keeper.Load(_content, play, SavedGame.PlayFormat, k => { k.Text(""); k.It(0UL); k.It(0.0); fight.Keep(k); k.Enough = true; }); } catch (Exception e) when (e is InvalidDataException or UnknownContentException or EndOfStreamException) { return null; }
+        try { Keeper.Load(_content, play, SavedGame.PlayFormat, k => { if (k.Since(13)) k.All(new List<string>()); k.Text(""); k.It(0UL); k.It(0.0); fight.Keep(k); k.Enough = true; }); } catch (Exception e) when (e is InvalidDataException or UnknownContentException or EndOfStreamException) { return null; }
         fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds);
         return fight;
     }
