@@ -130,6 +130,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     {
         var race = bot.ForceFirstRace is { } forced && bot.Soul.Lives == 0 ? _c.Races[forced] : SoulEngine.DrawRace(_c, bot.Soul, bot.Rng, _world?.On.Karma == true);
         bot.Life = LifeEngine.Create(_c, race, bot.Clock, bot.Soul);
+        if (race.Elements.Length > 0) LifeEngine.ChooseElement(bot.Life, race.Elements[bot.Rng.Next(race.Elements.Length)]);   // in the game the player chooses
         bot.Region = "sunfields"; bot.RevivedThisLife = 0; bot.XpAtHours.Clear(); bot.PressOnUntil = 0;
         bot.Life.CurrentRegion = bot.Region; bot.Life.VisitedRegions.Add(bot.Region);
         PickGoal(bot);
@@ -237,7 +238,10 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (bot.GoalActions.Count > 0 && rng.NextDouble() < P.SteeringStrength)
         {
             if (P.RoamWhenSteered > 0 && rng.NextDouble() < P.RoamWhenSteered) return Travel(bot);
-            return Do(bot, bot.GoalActions[rng.Next(bot.GoalActions.Count)], st, region, steered: true);
+            var action = bot.GoalActions[rng.Next(bot.GoalActions.Count)];
+            if (action != Stay) return Do(bot, action, st, region, steered: true);
+            if (!RightPlace(l, region) && WayTo(bot.Region, r => RightPlace(l, r)) is { } way) return TravelTo(bot, way);
+            // already where the goal wants it to live: it plays its usual mix there
         }
         var r = rng.NextDouble();
         if ((r -= P.ExploreWeight) < 0) return Explore(bot, steered: false);
@@ -278,6 +282,13 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         "scout" => Scout(bot),
         _ => throw new InvalidOperationException($"unknown bot action '{action}'"),
     };
+
+    /// <summary>A goal of living somewhere for a while. It suits everyone, because a bot does what it likes best there.</summary>
+    private const string Stay = "stay";
+    private static double Liking(PersonalityConfig p, string action) => action == Stay ? p.BranchAffinity.Values.Max() : p.BranchAffinity.GetValueOrDefault(action);
+
+    /// <summary>Whether time here counts toward a deed of living somewhere that this life's race has.</summary>
+    private static bool RightPlace(LifeState l, RegionDef region) => l.Element is { } e ? region.Aether.GetValueOrDefault(e, 1) > 1 : region.Terrain == "tundra";
 
     /// <summary>A Griefer looks for a player here. The world resolves the meeting right after this step.</summary>
     private double Stalk(BotAgent bot)
@@ -345,7 +356,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (found >= _cfg.Assumed.World.DiscoverySitesPerRegion && steered) return Travel(bot);   // nothing left to find here: a bot after discoveries moves on
         if (found < _cfg.Assumed.World.DiscoverySitesPerRegion)
         {
-            LifeEngine.CountDiscovery(l, _c.Regions[bot.Region]);
+            LifeEngine.CountDiscovery(l, _c.Regions[bot.Region], night: !IsDaytime(bot));
             Event(bot, TagsOf("explore"), "discovery", 1, Formulas.Context("discover", $"site{found}", bot.Region), s.Outcome.Success, tier);
         }
         if (rng.NextDouble() < _cfg.Assumed.World.TrailChance) l.Bump(Counters.TrailsFollowed);
@@ -359,14 +370,17 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         bot.Life.Race.Forms.FirstOrDefault(f => f.Id == bot.GoalFormId)?.Rule?.Any(c => c.Counter == Counters.CavesExplored && bot.Life.Counter(Counters.CavesExplored) < c.Gte) == true;
 
     /// <summary>The neighbour to walk to for the nearest region with caves this life has not found, or null when none is left.</summary>
-    private string? WayToCaves(LifeState l, string from)
+    private string? WayToCaves(LifeState l, string from) => WayTo(from, r => l.SitesFound.GetValueOrDefault(r.Id) < r.Caves);
+
+    /// <summary>The neighbour to walk to for the nearest other region of a kind, or null when there is none.</summary>
+    private string? WayTo(string from, Func<RegionDef, bool> wanted)
     {
         var first = new Dictionary<string, string>(); var queue = new Queue<string>([from]);
         while (queue.TryDequeue(out var at))
             foreach (var next in _c.Regions[at].Neighbors)
             {
                 if (next == from || !first.TryAdd(next, at == from ? next : first[at])) continue;
-                if (l.SitesFound.GetValueOrDefault(next) < _c.Regions[next].Caves) return first[next];
+                if (wanted(_c.Regions[next])) return first[next];
                 queue.Enqueue(next);
             }
         return null;
@@ -392,6 +406,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (pool.Count == 0) return Travel(bot);
         var target = pool[bot.Rng.Next(pool.Count)];
         l.Bump(Counters.Spares);
+        if (!IsDaytime(bot)) l.Bump(Counters.NightSpares);
         Event(bot, TagsOf("spare"), "spare", WordsRisk(bot), Formulas.Context("spare", target.Id, bot.Region), s.Outcome.Success, CreatureTier(target));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
@@ -489,7 +504,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     {
         var l = bot.Life;
         var clauses = l.Race.Forms.FirstOrDefault(f => f.Id == bot.GoalFormId)?.Rule?.SelectMany(c => c.AnyOf ?? [c]).ToList() ?? [];
-        var newKinds = clauses.Any(c => c.Distinct == "materials"); var rare = clauses.Any(c => c.Counter == Counters.RareMaterials); var ore = clauses.Any(c => c.Counter == Counters.OreAbsorbs);
+        var newKinds = clauses.Any(c => c.Distinct == "materials"); var rare = clauses.Any(c => c.Counter == Counters.RareMaterials); var ore = clauses.Any(c => c.Counter is Counters.OreAbsorbs or Counters.MetalAbsorbed);
         if (!newKinds && !rare && !ore) return null;
         var absorbed = l.DistinctItems("materials");
         return Enumerable.Range(0, _cfg.Assumed.Bots.ResourcesPerRegion)
@@ -577,7 +592,8 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     private List<string> ActionsProducing(string tag, RaceDef race)
     {
         var found = _cfg.Assumed.Bots.ActionTags.Where(kv => kv.Value.Contains(tag)).Select(kv => kv.Key).ToList();
-        var hunts = _c.SimulatedCreatures.Any(c => c.Tags.Contains(tag)) || (tag == "absorb" && race.Kind == "slime") || (tag == "decay" && race.Id == "mycelium") || tag == "magic";
+        var hunts = _c.SimulatedCreatures.Any(c => c.Tags.Contains(tag)) || (tag == "absorb" && race.Kind == "slime") || (tag == "decay" && race.Id == "mycelium") || tag == "magic" || race.NaturalAttackTags.Contains(tag)
+            || tag is RaceElement.Own or RaceElement.Another && race.Elements.Length > 0;
         if (hunts && !found.Contains("hunt")) found.Add("hunt");
         return found;
     }
@@ -600,7 +616,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     {
         if (c.AnyOf is { } alternatives)
             return alternatives.Select(a => ClauseActions(a, race, p)).OfType<List<string>>().Where(a => a.Count > 0)
-                .OrderByDescending(a => a.Max(x => p.BranchAffinity.GetValueOrDefault(x))).FirstOrDefault();
+                .OrderByDescending(a => a.Max(x => Liking(p, x))).ThenByDescending(a => a.Contains(Stay)).FirstOrDefault();   // living somewhere wins a tie: the bot keeps doing what it likes there
         var bots = _cfg.Assumed.Bots;
         var acts = new List<string>();
         if (c.TopAffinityAny is { } any) foreach (var t in any) acts.AddRange(ActionsProducing(t, race));
@@ -620,7 +636,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         foreach (var c in f.Rule!)
         {
             var one = new FormDef { Id = f.Id, Stage = f.Stage, From = f.From, Rule = [c] };
-            if (FormActions(one, race, p) is { Count: > 0 } acts) fits.Add(acts.Max(a => p.BranchAffinity.GetValueOrDefault(a)));
+            if (FormActions(one, race, p) is { Count: > 0 } acts) fits.Add(acts.Max(a => Liking(p, a)));
         }
         return fits.Count == 0 ? 0 : fits.Average();
     }
@@ -661,6 +677,11 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
     private int PartyFor(CreatureDef def) =>
         _cfg.Assumed.Party.GroupUpTiers.Contains(def.Tier) ? Math.Max(1, _cfg.Spec.Combat.TtkPartySize.GetValueOrDefault(def.Tier, 1)) : 1;
 
+    /// <summary>The kind of creature a bot's goal wants killed, or null when its goal is no such hunt or is done.</summary>
+    private CreatureDef? Quarry(BotAgent bot) =>
+        bot.Life.DistinctItems(Counters.KillerSet) is { } killer && bot.Life.Race.Forms.Find(f => f.Id == bot.GoalFormId)?.Rule?.SelectMany(c => c.AnyOf ?? [c]).Any(c => c.Counter == Counters.KillerKindKills && bot.Life.Counter(Counters.KillerKindKills) < c.Gte) == true
+            ? _c.Creatures[killer.First()] : null;
+
     private double Hunt(BotAgent bot, Stats st, RegionDef region)
     {
         bot.LastAction = "hunt";
@@ -671,6 +692,11 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var level = stretch ? baseLevel + rng.Next(1, Math.Max(1, P.LevelsAboveMax) + 1) : baseLevel;
         var minHp = stretch ? Math.Min(P.MinHpFractionAfterFight, asm.Bots.StretchMinHpFraction) : P.MinHpFractionAfterFight;
         var candidates = CreaturesIn(region.Id);
+        if (Quarry(bot) is { } quarry)   // ASSUMED: a bot after its last life's killer goes where that kind lives, and leaves the rest alone
+        {
+            if (candidates.Find(c => c.Id == quarry.Id) is { } found) candidates = [found];
+            else if (WayTo(bot.Region, r => quarry.Regions.Contains(r.Id)) is { } way) return TravelTo(bot, way);
+        }
 
         // Judge each option; keep the ones the bot is willing to take.
         var weighted = new List<(CreatureDef Def, int Pack, int Party, double Weight)>();

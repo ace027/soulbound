@@ -175,7 +175,7 @@ public static class Outfit
     // ---- who can carry and wear what ---------------------------------------------------
 
     /// <summary>Whether this body can hold gear. A form can take that limit away.</summary>
-    public static bool CanHold(LifeState l) => !l.Race.NoGear || l.Race.Forms.Exists(f => f.HoldsGear && l.FormsTaken.Contains(f.Id));
+    public static bool CanHold(LifeState l) => l.Race is { NoGear: false, NoHands: false } || l.Race.Forms.Exists(f => f.HoldsGear && l.FormsTaken.Contains(f.Id));
 
     public static double Load(LifeState l)
     {

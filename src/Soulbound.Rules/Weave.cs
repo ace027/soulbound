@@ -27,6 +27,8 @@ public sealed class Weave
     { ["fire"] = 2, ["water"] = 2, ["earth"] = 4, ["wind"] = 1, ["light"] = 3, ["dark"] = 3, ["life"] = 3, ["null"] = 0 };
 
     private static readonly (string, string)[] Opposites = [("fire", "water"), ("earth", "wind"), ("light", "dark"), ("life", "null")];
+    /// <summary>The aspect that opposes one, or null if it isn't an aspect.</summary>
+    public static string? OppositeOf(string aspect) { foreach (var (a, b) in Opposites) { if (a == aspect) return b; if (b == aspect) return a; } return null; }
 
     /// <summary>Every mote in the weave: core, anchors and modifiers.</summary>
     public int Cost => Core.Sum(p => p.Count) + Anchors[Shape].Sum(a => a.Count) + Modifiers.Sum(m => m.Motes);

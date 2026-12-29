@@ -214,21 +214,23 @@ public class SavedGameTests
     }
 
     /// <summary>A save from the first version, kept as it was written. If this fails, players' souls no longer load: read the old layout too instead of changing this text.</summary>
-    [Fact]
-    public void ASaveFromTheFirstVersionStillLoads()
+    [Theory]
+    [InlineData("soul-1.sav", null)]
+    [InlineData("soul-2.sav", "dire_boar")]   // what ended the last life was new in the second version
+    public void ASaveFromBeforeThereWereThingsStillLoads(string name, string? killer)
     {
-        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-1.sav");
-        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var old = Old();
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", name);
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var old = Old(); old.Soul.LastKiller = killer;
         Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equal(old.Life!.Skills.Keys, back.Life!.Skills.Keys); Assert.Equal(("human", 6, 31.5), (back.Life.Race.Id, back.Life.LifeLevel, back.Life.Hp));
         var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); Assert.Equal(12.5, f.Time); Assert.True(f.InFight); Assert.Equal("dire_boar", f.Foes[0].Def.Id);
         Assert.Null(back.Life.Belongings);   // the game asks such a life for its weapon
     }
 
-    /// <summary>The same from the first version with things in it (life format 6, play format 2). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    /// <summary>The same from the first version with things in it (game format 3, life format 6, play format 2). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
     [Fact]
     public void ASaveFromTheFirstVersionWithThingsStillLoads()
     {
-        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-2.sav"); var old = WithThings();
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-3.sav"); var old = WithThings();
         if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equivalent(old.Life!.Belongings, back.Life!.Belongings, strict: true);
         var f = New(back.Life, new Random(1)); Find? lies = null; Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, k => { f.Keep(k); lies = LiveCombat.Keep(k, (Find?)null); }); Assert.True(f.InFight); Assert.True(f.CurrentSwing is { Shot: true }); Assert.Equal(3, lies!.Goods["oak"]);

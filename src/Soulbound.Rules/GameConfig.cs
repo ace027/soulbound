@@ -514,6 +514,8 @@ public sealed class TrialsAssumed
     /// <summary>Chance that a bot that is hurt enough to rest presses on instead, for <see cref="PressOnMinutes"/> of play. The rules stay as written; only the bot's caution changes.</summary>
     public double PressOnChance { get; set; }
     public double PressOnMinutes { get; set; }
+    /// <summary>A race that gains affinity slower (Dragonkin) still gets the full XP of each affinity event.</summary>
+    public bool SlowAffinityKeepsXp { get; set; }
 }
 
 public sealed class BotsAssumed

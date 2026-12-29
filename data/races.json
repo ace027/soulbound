@@ -904,6 +904,751 @@
       ]
     },
     {
+      "id": "wolf",
+      "number": 5,
+      "category": "beast",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "stealth",
+        "night",
+        "beast"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "lockedSkill": {
+        "id": "pack_howl",
+        "number": 205
+      },
+      "forms": [
+        {
+          "id": "dire_wolf",
+          "stage": 2,
+          "from": [
+            "wolf"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "shadow_wolf",
+          "stage": 2,
+          "from": [
+            "wolf"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "stealth",
+                "night",
+                "dark",
+                "sense",
+                "mercy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "grey_hunter",
+          "stage": 3,
+          "from": [
+            "dire_wolf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dusk_stalker",
+          "stage": 3,
+          "from": [
+            "shadow_wolf"
+          ],
+          "rule": [
+            {
+              "counter": "night_discoveries",
+              "gte": 20
+            }
+          ]
+        },
+        {
+          "id": "alpha_wolf",
+          "stage": 4,
+          "from": [
+            "grey_hunter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "warg",
+          "stage": 4,
+          "from": [
+            "grey_hunter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moon_wolf",
+          "stage": 4,
+          "from": [
+            "dusk_stalker"
+          ],
+          "rule": [
+            {
+              "counter": "night_spares",
+              "gte": 20
+            }
+          ]
+        },
+        {
+          "id": "phantom_wolf",
+          "stage": 4,
+          "from": [
+            "dusk_stalker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "packmaster",
+          "stage": 5,
+          "from": [
+            "alpha_wolf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "war_warg",
+          "stage": 5,
+          "from": [
+            "warg"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moonsinger",
+          "stage": 5,
+          "from": [
+            "moon_wolf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wraith_wolf",
+          "stage": 5,
+          "from": [
+            "phantom_wolf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wolf_king",
+          "stage": 6,
+          "from": [
+            "packmaster",
+            "war_warg"
+          ],
+          "rule": null
+        },
+        {
+          "id": "eclipse_wolf",
+          "stage": 6,
+          "from": [
+            "moonsinger",
+            "wraith_wolf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wolf_sovereign",
+          "stage": 7,
+          "from": [
+            "wolf_king"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moonfang_spirit",
+          "stage": 7,
+          "from": [
+            "eclipse_wolf"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "hawk",
+      "number": 6,
+      "category": "beast",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "wind",
+        "sense"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "naturalAttackTags": [
+        "wind"
+      ],
+      "lockedSkill": {
+        "id": "sky_sight",
+        "number": 206
+      },
+      "forms": [
+        {
+          "id": "storm_hawk",
+          "stage": 2,
+          "from": [
+            "hawk"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "wind",
+                "lightning"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dusk_owl",
+          "stage": 2,
+          "from": [
+            "hawk"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "night",
+                "sense",
+                "mercy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tempest_hawk",
+          "stage": 3,
+          "from": [
+            "storm_hawk"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moon_owl",
+          "stage": 3,
+          "from": [
+            "dusk_owl"
+          ],
+          "rule": [
+            {
+              "counter": "night_discoveries",
+              "gte": 20
+            }
+          ]
+        },
+        {
+          "id": "thunderbird",
+          "stage": 4,
+          "from": [
+            "tempest_hawk"
+          ],
+          "rule": null
+        },
+        {
+          "id": "roc",
+          "stage": 4,
+          "from": [
+            "tempest_hawk"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sage_owl",
+          "stage": 4,
+          "from": [
+            "moon_owl"
+          ],
+          "rule": null
+        },
+        {
+          "id": "shrike",
+          "stage": 4,
+          "from": [
+            "moon_owl"
+          ],
+          "rule": null
+        },
+        {
+          "id": "storm_herald",
+          "stage": 5,
+          "from": [
+            "thunderbird"
+          ],
+          "rule": null
+        },
+        {
+          "id": "great_roc",
+          "stage": 5,
+          "from": [
+            "roc"
+          ],
+          "rule": null
+        },
+        {
+          "id": "archive_owl",
+          "stage": 5,
+          "from": [
+            "sage_owl"
+          ],
+          "rule": null
+        },
+        {
+          "id": "butcher_shrike",
+          "stage": 5,
+          "from": [
+            "shrike"
+          ],
+          "rule": null
+        },
+        {
+          "id": "firestorm_hawk",
+          "stage": 6,
+          "from": [
+            "storm_herald",
+            "great_roc"
+          ],
+          "rule": null
+        },
+        {
+          "id": "roc_king",
+          "stage": 6,
+          "from": [
+            "great_roc"
+          ],
+          "rule": null
+        },
+        {
+          "id": "star_owl",
+          "stage": 6,
+          "from": [
+            "archive_owl"
+          ],
+          "rule": null
+        },
+        {
+          "id": "phoenix",
+          "stage": 7,
+          "from": [
+            "firestorm_hawk",
+            "roc_king"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sky_monarch",
+          "stage": 7,
+          "from": [
+            "roc_king"
+          ],
+          "rule": null
+        },
+        {
+          "id": "oracle_owl",
+          "stage": 7,
+          "from": [
+            "star_owl"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "serpent",
+      "number": 7,
+      "category": "beast",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "poison",
+        "stealth"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "lockedSkill": {
+        "id": "venom_fang",
+        "number": 207
+      },
+      "forms": [
+        {
+          "id": "viper",
+          "stage": 2,
+          "from": [
+            "serpent"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "poison",
+                "sense"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "constrictor",
+          "stage": 2,
+          "from": [
+            "serpent"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "grapple",
+                "melee",
+                "mercy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pit_viper",
+          "stage": 3,
+          "from": [
+            "viper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "great_constrictor",
+          "stage": 3,
+          "from": [
+            "constrictor"
+          ],
+          "rule": null
+        },
+        {
+          "id": "basilisk",
+          "stage": 4,
+          "from": [
+            "pit_viper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sea_serpent",
+          "stage": 4,
+          "from": [
+            "pit_viper",
+            "great_constrictor"
+          ],
+          "rule": null
+        },
+        {
+          "id": "naga",
+          "stage": 4,
+          "from": [
+            "great_constrictor"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elder_basilisk",
+          "stage": 5,
+          "from": [
+            "basilisk"
+          ],
+          "rule": null
+        },
+        {
+          "id": "deep_serpent",
+          "stage": 5,
+          "from": [
+            "sea_serpent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "naga_oracle",
+          "stage": 5,
+          "from": [
+            "naga"
+          ],
+          "rule": null
+        },
+        {
+          "id": "twinhead_serpent",
+          "stage": 6,
+          "from": [
+            "elder_basilisk"
+          ],
+          "rule": null
+        },
+        {
+          "id": "abyssal_serpent",
+          "stage": 6,
+          "from": [
+            "deep_serpent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "naga_highborn",
+          "stage": 6,
+          "from": [
+            "naga_oracle"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hydra",
+          "stage": 7,
+          "from": [
+            "twinhead_serpent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "leviathan",
+          "stage": 7,
+          "from": [
+            "abyssal_serpent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "naga_sovereign",
+          "stage": 7,
+          "from": [
+            "naga_highborn"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lesser_wyrm",
+          "stage": 7,
+          "from": [
+            "twinhead_serpent",
+            "abyssal_serpent",
+            "naga_highborn"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "bear",
+      "number": 8,
+      "category": "beast",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "earth",
+        "melee"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "lockedSkill": {
+        "id": "hibernate",
+        "number": 208
+      },
+      "forms": [
+        {
+          "id": "cave_bear",
+          "stage": 2,
+          "from": [
+            "bear"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "earth",
+                "defense"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "frost_bear",
+          "stage": 2,
+          "from": [
+            "bear"
+          ],
+          "rule": [
+            {
+              "anyOf": [
+                {
+                  "topAffinityAny": [
+                    "cold",
+                    "ice"
+                  ]
+                },
+                {
+                  "counter": "minutes_in_tundra",
+                  "gte": 80
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "old_cave_bear",
+          "stage": 3,
+          "from": [
+            "cave_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tundra_bear",
+          "stage": 3,
+          "from": [
+            "frost_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ironhide_bear",
+          "stage": 4,
+          "from": [
+            "old_cave_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blood_bear",
+          "stage": 4,
+          "from": [
+            "old_cave_bear",
+            "tundra_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "spirit_bear",
+          "stage": 4,
+          "from": [
+            "old_cave_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "glacier_bear",
+          "stage": 4,
+          "from": [
+            "tundra_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bulwark_bear",
+          "stage": 5,
+          "from": [
+            "ironhide_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "berserker_bear",
+          "stage": 5,
+          "from": [
+            "blood_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grove_bear",
+          "stage": 5,
+          "from": [
+            "spirit_bear"
+          ],
+          "rule": [
+            {
+              "counter": "heals",
+              "gte": 30
+            }
+          ]
+        },
+        {
+          "id": "rime_bear",
+          "stage": 5,
+          "from": [
+            "glacier_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mountain_bear",
+          "stage": 6,
+          "from": [
+            "bulwark_bear",
+            "berserker_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "frostking_bear",
+          "stage": 6,
+          "from": [
+            "rime_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ancestor_bear",
+          "stage": 6,
+          "from": [
+            "grove_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "titan_bear",
+          "stage": 7,
+          "from": [
+            "mountain_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "winter_colossus",
+          "stage": 7,
+          "from": [
+            "frostking_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "great_spirit_bear",
+          "stage": 7,
+          "from": [
+            "ancestor_bear"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
       "id": "slime",
       "number": 9,
       "category": "monster",
@@ -1377,6 +2122,1160 @@
       ]
     },
     {
+      "id": "lamia",
+      "number": 11,
+      "category": "monster",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "water",
+        "charm"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "hostileInTowns": true,
+      "naturalAttackTags": [
+        "water"
+      ],
+      "lockedSkill": {
+        "id": "coil_bind",
+        "number": 211
+      },
+      "forms": [
+        {
+          "id": "siren_lamia",
+          "stage": 2,
+          "from": [
+            "lamia"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "charm",
+                "performance"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "marsh_lamia",
+          "stage": 2,
+          "from": [
+            "lamia"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "water",
+                "poison",
+                "exploration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "silver_siren",
+          "stage": 3,
+          "from": [
+            "siren_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bog_lamia",
+          "stage": 3,
+          "from": [
+            "marsh_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "enchantress",
+          "stage": 4,
+          "from": [
+            "silver_siren"
+          ],
+          "rule": null
+        },
+        {
+          "id": "songweaver",
+          "stage": 4,
+          "from": [
+            "silver_siren"
+          ],
+          "rule": null
+        },
+        {
+          "id": "gorgon",
+          "stage": 4,
+          "from": [
+            "bog_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "brood_mother",
+          "stage": 4,
+          "from": [
+            "bog_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "heartbinder",
+          "stage": 5,
+          "from": [
+            "enchantress"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chorus_lamia",
+          "stage": 5,
+          "from": [
+            "songweaver"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elder_gorgon",
+          "stage": 5,
+          "from": [
+            "gorgon"
+          ],
+          "rule": null
+        },
+        {
+          "id": "brood_matron",
+          "stage": 5,
+          "from": [
+            "brood_mother"
+          ],
+          "rule": null
+        },
+        {
+          "id": "court_lamia",
+          "stage": 6,
+          "from": [
+            "heartbinder",
+            "chorus_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "medusa",
+          "stage": 6,
+          "from": [
+            "elder_gorgon",
+            "brood_matron"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lamia_empress",
+          "stage": 7,
+          "from": [
+            "court_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "gorgon_queen",
+          "stage": 7,
+          "from": [
+            "medusa"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "ogre",
+      "number": 12,
+      "category": "monster",
+      "kind": "body",
+      "startClass": "strong",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "melee",
+        "earth"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "hostileInTowns": true,
+      "lockedSkill": {
+        "id": "brute_force",
+        "number": 212
+      },
+      "forms": [
+        {
+          "id": "ogre_brute",
+          "stage": 2,
+          "from": [
+            "ogre"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ogre_seer",
+          "stage": 2,
+          "from": [
+            "ogre"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "magic",
+                "scholarship",
+                "social",
+                "crafting"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ogre_bruiser",
+          "stage": 3,
+          "from": [
+            "ogre_brute"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_mystic",
+          "stage": 3,
+          "from": [
+            "ogre_seer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_warlord",
+          "stage": 4,
+          "from": [
+            "ogre_bruiser"
+          ],
+          "rule": [
+            {
+              "counter": "champion_kills",
+              "gte": 5
+            }
+          ]
+        },
+        {
+          "id": "mountain_ogre",
+          "stage": 4,
+          "from": [
+            "ogre_bruiser"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_sage",
+          "stage": 4,
+          "from": [
+            "ogre_mystic"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blood_ogre",
+          "stage": 4,
+          "from": [
+            "ogre_mystic"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_warchief",
+          "stage": 5,
+          "from": [
+            "ogre_warlord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "stone_ogre",
+          "stage": 5,
+          "from": [
+            "mountain_ogre"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_hermit",
+          "stage": 5,
+          "from": [
+            "ogre_sage"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blood_shaman",
+          "stage": 5,
+          "from": [
+            "blood_ogre"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_tyrant",
+          "stage": 6,
+          "from": [
+            "ogre_warchief"
+          ],
+          "rule": null
+        },
+        {
+          "id": "titanborn_ogre",
+          "stage": 6,
+          "from": [
+            "stone_ogre"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lightbearer_ogre",
+          "stage": 6,
+          "from": [
+            "ogre_hermit"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_khan",
+          "stage": 7,
+          "from": [
+            "ogre_tyrant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "giant",
+          "stage": 7,
+          "from": [
+            "titanborn_ogre"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ascended",
+          "stage": 7,
+          "from": [
+            "lightbearer_ogre"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "wisp",
+      "number": 13,
+      "category": "spirit",
+      "kind": "spirit",
+      "startClass": "weakest",
+      "rarity": "common",
+      "baseArmor": 0,
+      "affinityBonusTags": [
+        "light",
+        "magic"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "possess_object",
+        "number": 213
+      },
+      "forms": [
+        {
+          "id": "lantern_wisp",
+          "stage": 2,
+          "from": [
+            "wisp"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "light",
+                "mercy",
+                "exploration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ember_wisp",
+          "stage": 2,
+          "from": [
+            "wisp"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "fire",
+                "crafting"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "shade_wisp",
+          "stage": 2,
+          "from": [
+            "wisp"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "dark",
+                "stealth"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "beacon_wisp",
+          "stage": 3,
+          "from": [
+            "lantern_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "cinder_wisp",
+          "stage": 3,
+          "from": [
+            "ember_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "murk_wisp",
+          "stage": 3,
+          "from": [
+            "shade_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lightkeeper",
+          "stage": 4,
+          "from": [
+            "beacon_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hearth_spirit",
+          "stage": 4,
+          "from": [
+            "cinder_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "poltergeist",
+          "stage": 4,
+          "from": [
+            "murk_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "body_thief",
+          "stage": 4,
+          "from": [
+            "murk_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lighthouse_spirit",
+          "stage": 5,
+          "from": [
+            "lightkeeper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "home_guardian",
+          "stage": 5,
+          "from": [
+            "hearth_spirit"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tempest_poltergeist",
+          "stage": 5,
+          "from": [
+            "poltergeist"
+          ],
+          "rule": null
+        },
+        {
+          "id": "skinwalker",
+          "stage": 5,
+          "from": [
+            "body_thief"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dawn_warden",
+          "stage": 6,
+          "from": [
+            "lighthouse_spirit"
+          ],
+          "rule": null
+        },
+        {
+          "id": "kindred_flame",
+          "stage": 6,
+          "from": [
+            "home_guardian",
+            "lighthouse_spirit"
+          ],
+          "rule": null
+        },
+        {
+          "id": "phantom_host",
+          "stage": 6,
+          "from": [
+            "tempest_poltergeist",
+            "skinwalker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "guardian_light",
+          "stage": 7,
+          "from": [
+            "dawn_warden"
+          ],
+          "rule": null
+        },
+        {
+          "id": "phantom_lord",
+          "stage": 7,
+          "from": [
+            "phantom_host"
+          ],
+          "rule": null
+        },
+        {
+          "id": "incarnate",
+          "stage": 7,
+          "from": [
+            "kindred_flame"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "dryad",
+      "number": 14,
+      "category": "spirit",
+      "kind": "spirit",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 0,
+      "affinityBonusTags": [
+        "earth",
+        "mercy"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "root_bond",
+        "number": 214
+      },
+      "forms": [
+        {
+          "id": "bloom_dryad",
+          "stage": 2,
+          "from": [
+            "dryad"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "mercy",
+                "healing",
+                "growth",
+                "social"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "thorn_dryad",
+          "stage": 2,
+          "from": [
+            "dryad"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "seedwalker",
+          "stage": 2,
+          "from": [
+            "dryad"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "exploration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "petal_dryad",
+          "stage": 3,
+          "from": [
+            "bloom_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bramble_dryad",
+          "stage": 3,
+          "from": [
+            "thorn_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "far_rooted_dryad",
+          "stage": 3,
+          "from": [
+            "seedwalker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grove_tender",
+          "stage": 4,
+          "from": [
+            "petal_dryad",
+            "far_rooted_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "verdant_healer",
+          "stage": 4,
+          "from": [
+            "petal_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "barkskin",
+          "stage": 4,
+          "from": [
+            "bramble_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blight_dryad",
+          "stage": 4,
+          "from": [
+            "bramble_dryad"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "cruelty"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "grove_warden",
+          "stage": 5,
+          "from": [
+            "grove_tender"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sapsinger",
+          "stage": 5,
+          "from": [
+            "verdant_healer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ironbark",
+          "stage": 5,
+          "from": [
+            "barkskin"
+          ],
+          "rule": null
+        },
+        {
+          "id": "rotroot",
+          "stage": 5,
+          "from": [
+            "blight_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "verdant_elder",
+          "stage": 6,
+          "from": [
+            "grove_warden",
+            "sapsinger"
+          ],
+          "rule": null
+        },
+        {
+          "id": "old_guard",
+          "stage": 6,
+          "from": [
+            "ironbark"
+          ],
+          "rule": null
+        },
+        {
+          "id": "canker_queen",
+          "stage": 6,
+          "from": [
+            "rotroot"
+          ],
+          "rule": null
+        },
+        {
+          "id": "world_tree_avatar",
+          "stage": 7,
+          "from": [
+            "verdant_elder"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elder_treant",
+          "stage": 7,
+          "from": [
+            "old_guard"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blightheart",
+          "stage": 7,
+          "from": [
+            "canker_queen"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "elemental",
+      "number": 15,
+      "category": "spirit",
+      "kind": "spirit",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 0,
+      "affinityBonusTags": [
+        "own_element"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "elements": [
+        "fire",
+        "water",
+        "earth",
+        "wind"
+      ],
+      "naturalAttackTags": [
+        "own_element"
+      ],
+      "damageTaken": {
+        "own_element": 0,
+        "opposite_element": 2
+      },
+      "lockedSkill": {
+        "id": "elemental_core",
+        "number": 215
+      },
+      "forms": [
+        {
+          "id": "greater_elemental",
+          "stage": 2,
+          "from": [
+            "elemental"
+          ],
+          "rule": [
+            {
+              "anyOf": [
+                {
+                  "affinity": "own_element",
+                  "lifetimeGte": 500
+                },
+                {
+                  "counter": "minutes_in_element",
+                  "gte": 80
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "twin_elemental",
+          "stage": 2,
+          "from": [
+            "elemental"
+          ],
+          "rule": [
+            {
+              "affinity": "another_element",
+              "lifetimeGte": 300
+            }
+          ]
+        },
+        {
+          "id": "surging_elemental",
+          "stage": 3,
+          "from": [
+            "greater_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "twinned_elemental",
+          "stage": 3,
+          "from": [
+            "twin_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elemental_knight",
+          "stage": 4,
+          "from": [
+            "surging_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elemental_lord",
+          "stage": 4,
+          "from": [
+            "surging_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "compound_elemental",
+          "stage": 4,
+          "from": [
+            "twinned_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elemental_warden",
+          "stage": 5,
+          "from": [
+            "elemental_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "rift_lord",
+          "stage": 5,
+          "from": [
+            "elemental_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "confluence",
+          "stage": 5,
+          "from": [
+            "compound_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sealed_spirit",
+          "stage": 6,
+          "from": [
+            "elemental_warden"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plane_herald",
+          "stage": 6,
+          "from": [
+            "rift_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elemental_nexus",
+          "stage": 6,
+          "from": [
+            "confluence"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elemental_monarch",
+          "stage": 7,
+          "from": [
+            "plane_herald"
+          ],
+          "rule": null
+        },
+        {
+          "id": "primordial",
+          "stage": 7,
+          "from": [
+            "elemental_nexus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "djinn",
+          "stage": 7,
+          "from": [
+            "sealed_spirit"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "fae",
+      "number": 16,
+      "category": "spirit",
+      "kind": "spirit",
+      "startClass": "average",
+      "rarity": "rare",
+      "baseArmor": 0,
+      "affinityBonusTags": [
+        "trickery",
+        "magic"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "glamour",
+        "number": 216
+      },
+      "forms": [
+        {
+          "id": "pixie",
+          "stage": 2,
+          "from": [
+            "fae"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "trickery",
+                "exploration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "court_fae",
+          "stage": 2,
+          "from": [
+            "fae"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "social",
+                "trade",
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sprite",
+          "stage": 3,
+          "from": [
+            "pixie"
+          ],
+          "rule": null
+        },
+        {
+          "id": "courtier",
+          "stage": 3,
+          "from": [
+            "court_fae"
+          ],
+          "rule": null
+        },
+        {
+          "id": "trickster",
+          "stage": 4,
+          "from": [
+            "sprite"
+          ],
+          "rule": null
+        },
+        {
+          "id": "changeling",
+          "stage": 4,
+          "from": [
+            "sprite",
+            "courtier"
+          ],
+          "rule": null
+        },
+        {
+          "id": "summer_knight",
+          "stage": 4,
+          "from": [
+            "courtier"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "mercy",
+                "light"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "winter_knight",
+          "stage": 4,
+          "from": [
+            "courtier"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "cruelty",
+                "cold",
+                "ice"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "puck",
+          "stage": 5,
+          "from": [
+            "trickster"
+          ],
+          "rule": null
+        },
+        {
+          "id": "fetch",
+          "stage": 5,
+          "from": [
+            "changeling"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sun_sworn",
+          "stage": 5,
+          "from": [
+            "summer_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "frost_sworn",
+          "stage": 5,
+          "from": [
+            "winter_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "seasonal_herald",
+          "stage": 6,
+          "from": [
+            "sun_sworn",
+            "frost_sworn"
+          ],
+          "rule": null
+        },
+        {
+          "id": "huntsman_of_the_hollow",
+          "stage": 6,
+          "from": [
+            "frost_sworn",
+            "puck"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mortal_mask",
+          "stage": 6,
+          "from": [
+            "fetch"
+          ],
+          "rule": null
+        },
+        {
+          "id": "fae_monarch",
+          "stage": 7,
+          "from": [
+            "seasonal_herald"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wild_hunt_master",
+          "stage": 7,
+          "from": [
+            "huntsman_of_the_hollow"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mortal_born",
+          "stage": 7,
+          "from": [
+            "mortal_mask"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
       "id": "mycelium",
       "number": 17,
       "category": "spirit",
@@ -1645,7 +3544,2151 @@
           ]
         }
       ],
-      "fireMultiplier": 2.0
+      "damageTaken": {
+        "fire": 2
+      }
+    },
+    {
+      "id": "clay_golem",
+      "number": 18,
+      "category": "construct",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "earth",
+        "defense"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "reshape",
+        "number": 217
+      },
+      "forms": [
+        {
+          "id": "stone_golem",
+          "stage": 2,
+          "from": [
+            "clay_golem"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "earth",
+                "defense"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "iron_golem",
+          "stage": 2,
+          "from": [
+            "clay_golem"
+          ],
+          "rule": [
+            {
+              "counter": "metal_absorbed",
+              "gte": 200
+            }
+          ],
+          "note": "Each piece of ore counts as one metal. Metal items will count too, once there are any."
+        },
+        {
+          "id": "bedrock_golem",
+          "stage": 3,
+          "from": [
+            "stone_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "steel_golem",
+          "stage": 3,
+          "from": [
+            "iron_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "fortress_golem",
+          "stage": 4,
+          "from": [
+            "bedrock_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "rune_golem",
+          "stage": 4,
+          "from": [
+            "steel_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "awakened_golem",
+          "stage": 4,
+          "from": [
+            "bedrock_golem",
+            "steel_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "citadel_golem",
+          "stage": 5,
+          "from": [
+            "fortress_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "glyphwork_golem",
+          "stage": 5,
+          "from": [
+            "rune_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "golem_scholar",
+          "stage": 5,
+          "from": [
+            "awakened_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mountain_golem",
+          "stage": 6,
+          "from": [
+            "citadel_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "arcane_colossus",
+          "stage": 6,
+          "from": [
+            "glyphwork_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "clay_heart",
+          "stage": 6,
+          "from": [
+            "golem_scholar"
+          ],
+          "rule": null
+        },
+        {
+          "id": "titan_golem",
+          "stage": 7,
+          "from": [
+            "mountain_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "arcane_engine",
+          "stage": 7,
+          "from": [
+            "arcane_colossus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "made_flesh",
+          "stage": 7,
+          "from": [
+            "clay_heart"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "clockwork",
+      "number": 19,
+      "category": "construct",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "crafting",
+        "scholarship"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "overclock",
+        "number": 218
+      },
+      "forms": [
+        {
+          "id": "gearwright",
+          "stage": 2,
+          "from": [
+            "clockwork"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "crafting",
+                "scholarship",
+                "social"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "clockwork_soldier",
+          "stage": 2,
+          "from": [
+            "clockwork"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fine_mechanism",
+          "stage": 3,
+          "from": [
+            "gearwright"
+          ],
+          "rule": null
+        },
+        {
+          "id": "clockwork_sentry",
+          "stage": 3,
+          "from": [
+            "clockwork_soldier"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chronometer",
+          "stage": 4,
+          "from": [
+            "fine_mechanism"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tinker_engine",
+          "stage": 4,
+          "from": [
+            "fine_mechanism"
+          ],
+          "rule": null
+        },
+        {
+          "id": "war_automaton",
+          "stage": 4,
+          "from": [
+            "clockwork_sentry"
+          ],
+          "rule": [
+            {
+              "counter": "form_kills",
+              "gte": 100
+            }
+          ]
+        },
+        {
+          "id": "orrery",
+          "stage": 5,
+          "from": [
+            "chronometer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "artificer_engine",
+          "stage": 5,
+          "from": [
+            "tinker_engine"
+          ],
+          "rule": null
+        },
+        {
+          "id": "siege_engine",
+          "stage": 5,
+          "from": [
+            "war_automaton"
+          ],
+          "rule": null
+        },
+        {
+          "id": "difference_engine",
+          "stage": 6,
+          "from": [
+            "orrery"
+          ],
+          "rule": null
+        },
+        {
+          "id": "self_winding_engine",
+          "stage": 6,
+          "from": [
+            "artificer_engine"
+          ],
+          "rule": null
+        },
+        {
+          "id": "warforged_captain",
+          "stage": 6,
+          "from": [
+            "siege_engine"
+          ],
+          "rule": null
+        },
+        {
+          "id": "clockwork_mind",
+          "stage": 7,
+          "from": [
+            "difference_engine"
+          ],
+          "rule": null
+        },
+        {
+          "id": "perpetual_engine",
+          "stage": 7,
+          "from": [
+            "self_winding_engine"
+          ],
+          "rule": null
+        },
+        {
+          "id": "iron_legion",
+          "stage": 7,
+          "from": [
+            "warforged_captain"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "living_armor",
+      "number": 20,
+      "category": "construct",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "melee",
+        "defense"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "hollow_shell",
+        "number": 219
+      },
+      "forms": [
+        {
+          "id": "haunted_plate",
+          "stage": 2,
+          "from": [
+            "living_armor"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "dark",
+                "fear"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "knights_shell",
+          "stage": 2,
+          "from": [
+            "living_armor"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "honesty",
+                "defense"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dread_plate",
+          "stage": 3,
+          "from": [
+            "haunted_plate"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sentinel_shell",
+          "stage": 3,
+          "from": [
+            "knights_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "black_knight",
+          "stage": 4,
+          "from": [
+            "dread_plate"
+          ],
+          "rule": null
+        },
+        {
+          "id": "holy_shell",
+          "stage": 4,
+          "from": [
+            "sentinel_shell"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "mercy",
+                "light"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "animated_arsenal",
+          "stage": 4,
+          "from": [
+            "dread_plate",
+            "sentinel_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "terror_knight",
+          "stage": 5,
+          "from": [
+            "black_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "templar_shell",
+          "stage": 5,
+          "from": [
+            "holy_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "armory",
+          "stage": 5,
+          "from": [
+            "animated_arsenal"
+          ],
+          "rule": null
+        },
+        {
+          "id": "siegebreaker",
+          "stage": 6,
+          "from": [
+            "terror_knight",
+            "armory"
+          ],
+          "rule": null
+        },
+        {
+          "id": "paladins_shell",
+          "stage": 6,
+          "from": [
+            "templar_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "heirloom_armor",
+          "stage": 6,
+          "from": [
+            "templar_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "juggernaut",
+          "stage": 7,
+          "from": [
+            "siegebreaker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "holy_guardian",
+          "stage": 7,
+          "from": [
+            "paladins_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bonded_armor",
+          "stage": 7,
+          "from": [
+            "heirloom_armor"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "homunculus",
+      "number": 21,
+      "category": "construct",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "magic",
+        "crafting"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "alchemical_body",
+        "number": 220
+      },
+      "forms": [
+        {
+          "id": "alembic_homunculus",
+          "stage": 2,
+          "from": [
+            "homunculus"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "poison",
+                "acid"
+              ]
+            }
+          ],
+          "note": "Poison and acid, which brewing feeds, stand in for alchemy until brewing has recipes. A tag of its own would raise the Soul Essence of every race. Look at it again then."
+        },
+        {
+          "id": "familiar",
+          "stage": 2,
+          "from": [
+            "homunculus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "distilled_homunculus",
+          "stage": 3,
+          "from": [
+            "alembic_homunculus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bound_familiar",
+          "stage": 3,
+          "from": [
+            "familiar"
+          ],
+          "rule": null
+        },
+        {
+          "id": "transmuter",
+          "stage": 4,
+          "from": [
+            "distilled_homunculus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chimera",
+          "stage": 4,
+          "from": [
+            "distilled_homunculus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "apprentice",
+          "stage": 4,
+          "from": [
+            "bound_familiar"
+          ],
+          "rule": null
+        },
+        {
+          "id": "adept",
+          "stage": 5,
+          "from": [
+            "transmuter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hybrid",
+          "stage": 5,
+          "from": [
+            "chimera"
+          ],
+          "rule": null
+        },
+        {
+          "id": "journeyman",
+          "stage": 5,
+          "from": [
+            "apprentice"
+          ],
+          "rule": null
+        },
+        {
+          "id": "stone_seeker",
+          "stage": 6,
+          "from": [
+            "adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grand_chimera",
+          "stage": 6,
+          "from": [
+            "hybrid"
+          ],
+          "rule": null
+        },
+        {
+          "id": "keeper_of_tomes",
+          "stage": 6,
+          "from": [
+            "journeyman"
+          ],
+          "rule": null
+        },
+        {
+          "id": "philosophers_heart",
+          "stage": 7,
+          "from": [
+            "stone_seeker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chimera_lord",
+          "stage": 7,
+          "from": [
+            "grand_chimera"
+          ],
+          "rule": null
+        },
+        {
+          "id": "archivist",
+          "stage": 7,
+          "from": [
+            "keeper_of_tomes"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "skeleton",
+      "number": 22,
+      "category": "undead",
+      "kind": "body",
+      "startClass": "weakest",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "dark",
+        "melee"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "damageTaken": {
+        "light": 3
+      },
+      "lockedSkill": {
+        "id": "reassemble",
+        "number": 221
+      },
+      "forms": [
+        {
+          "id": "skeleton_warrior",
+          "stage": 2,
+          "from": [
+            "skeleton"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "skeleton_mage",
+          "stage": 2,
+          "from": [
+            "skeleton"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "magic",
+                "scholarship"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "gravekeeper",
+          "stage": 2,
+          "from": [
+            "skeleton"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "crafting",
+                "social",
+                "mercy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "bone_veteran",
+          "stage": 3,
+          "from": [
+            "skeleton_warrior"
+          ],
+          "rule": [
+            {
+              "counter": "fights_won",
+              "gte": 30
+            }
+          ]
+        },
+        {
+          "id": "grave_adept",
+          "stage": 3,
+          "from": [
+            "skeleton_mage"
+          ],
+          "rule": null
+        },
+        {
+          "id": "barrow_tender",
+          "stage": 3,
+          "from": [
+            "gravekeeper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "death_knight",
+          "stage": 4,
+          "from": [
+            "bone_veteran"
+          ],
+          "rule": [
+            {
+              "counter": "champion_kills",
+              "gte": 3
+            }
+          ]
+        },
+        {
+          "id": "bone_golem",
+          "stage": 4,
+          "from": [
+            "bone_veteran"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bone_sorcerer",
+          "stage": 4,
+          "from": [
+            "grave_adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wight",
+          "stage": 4,
+          "from": [
+            "grave_adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "cairnwright",
+          "stage": 4,
+          "from": [
+            "barrow_tender"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dread_knight",
+          "stage": 5,
+          "from": [
+            "death_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bone_colossus",
+          "stage": 5,
+          "from": [
+            "bone_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "necromancer",
+          "stage": 5,
+          "from": [
+            "bone_sorcerer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "pale_wight",
+          "stage": 5,
+          "from": [
+            "wight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "barrow_saint",
+          "stage": 5,
+          "from": [
+            "cairnwright"
+          ],
+          "rule": null
+        },
+        {
+          "id": "death_lord",
+          "stage": 6,
+          "from": [
+            "dread_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bone_behemoth",
+          "stage": 6,
+          "from": [
+            "bone_colossus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lich_aspirant",
+          "stage": 6,
+          "from": [
+            "necromancer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hallowed_wight",
+          "stage": 6,
+          "from": [
+            "pale_wight",
+            "barrow_saint"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bone_lord",
+          "stage": 7,
+          "from": [
+            "death_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lich",
+          "stage": 7,
+          "from": [
+            "lich_aspirant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ossuary_titan",
+          "stage": 7,
+          "from": [
+            "bone_behemoth"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hallowed_bones",
+          "stage": 7,
+          "from": [
+            "hallowed_wight"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "ghoul",
+      "number": 23,
+      "category": "undead",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "dark",
+        "absorb"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "damageTaken": {
+        "light": 2
+      },
+      "lockedSkill": {
+        "id": "corpse_feast",
+        "number": 222
+      },
+      "forms": [
+        {
+          "id": "ghast",
+          "stage": 2,
+          "from": [
+            "ghoul"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee",
+                "cruelty"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "memory_eater",
+          "stage": 2,
+          "from": [
+            "ghoul"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ravener",
+          "stage": 3,
+          "from": [
+            "ghast"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hollow_scholar",
+          "stage": 3,
+          "from": [
+            "memory_eater"
+          ],
+          "rule": null
+        },
+        {
+          "id": "carrion_lord",
+          "stage": 4,
+          "from": [
+            "ravener"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grave_stalker",
+          "stage": 4,
+          "from": [
+            "ravener"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mind_ghoul",
+          "stage": 4,
+          "from": [
+            "hollow_scholar"
+          ],
+          "rule": null
+        },
+        {
+          "id": "charnel_lord",
+          "stage": 5,
+          "from": [
+            "carrion_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "night_gaunt",
+          "stage": 5,
+          "from": [
+            "grave_stalker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "thought_thief",
+          "stage": 5,
+          "from": [
+            "mind_ghoul"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plague_herald",
+          "stage": 6,
+          "from": [
+            "charnel_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "nightblood",
+          "stage": 6,
+          "from": [
+            "night_gaunt",
+            "thought_thief"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lore_hoarder",
+          "stage": 6,
+          "from": [
+            "thought_thief"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plague_king",
+          "stage": 7,
+          "from": [
+            "plague_herald"
+          ],
+          "rule": null
+        },
+        {
+          "id": "vampire",
+          "stage": 7,
+          "from": [
+            "nightblood"
+          ],
+          "rule": null
+        },
+        {
+          "id": "archive_ghoul",
+          "stage": 7,
+          "from": [
+            "lore_hoarder"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "revenant",
+      "number": 24,
+      "category": "undead",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "dark",
+        "vengeance"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "damageTaken": {
+        "light": 2
+      },
+      "lockedSkill": {
+        "id": "grudge",
+        "number": 223
+      },
+      "forms": [
+        {
+          "id": "vengeful_revenant",
+          "stage": 2,
+          "from": [
+            "revenant"
+          ],
+          "rule": [
+            {
+              "anyOf": [
+                {
+                  "topAffinityAny": [
+                    "cruelty"
+                  ]
+                },
+                {
+                  "counter": "killer_kind_kills",
+                  "gte": 10
+                }
+              ]
+            }
+          ],
+          "note": "The design gives no amount for hunting the last life's killer: 10 kills of its kind is a test value, for this form only."
+        },
+        {
+          "id": "oathbound_revenant",
+          "stage": 2,
+          "from": [
+            "revenant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hound_of_vengeance",
+          "stage": 3,
+          "from": [
+            "vengeful_revenant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sworn_shade",
+          "stage": 3,
+          "from": [
+            "oathbound_revenant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dread_revenant",
+          "stage": 4,
+          "from": [
+            "hound_of_vengeance"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grudge_wraith",
+          "stage": 4,
+          "from": [
+            "hound_of_vengeance"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grave_warden",
+          "stage": 4,
+          "from": [
+            "sworn_shade"
+          ],
+          "rule": null
+        },
+        {
+          "id": "penitent",
+          "stage": 4,
+          "from": [
+            "sworn_shade"
+          ],
+          "rule": null
+        },
+        {
+          "id": "executioner",
+          "stage": 5,
+          "from": [
+            "dread_revenant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wrathful_wraith",
+          "stage": 5,
+          "from": [
+            "grudge_wraith"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grave_sentinel",
+          "stage": 5,
+          "from": [
+            "grave_warden"
+          ],
+          "rule": null
+        },
+        {
+          "id": "redeemed",
+          "stage": 5,
+          "from": [
+            "penitent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wrath_incarnate",
+          "stage": 6,
+          "from": [
+            "executioner",
+            "wrathful_wraith"
+          ],
+          "rule": null
+        },
+        {
+          "id": "vigil_keeper",
+          "stage": 6,
+          "from": [
+            "grave_sentinel"
+          ],
+          "rule": null
+        },
+        {
+          "id": "absolved",
+          "stage": 6,
+          "from": [
+            "redeemed"
+          ],
+          "rule": null
+        },
+        {
+          "id": "avenger",
+          "stage": 7,
+          "from": [
+            "wrath_incarnate"
+          ],
+          "rule": null
+        },
+        {
+          "id": "eternal_warden",
+          "stage": 7,
+          "from": [
+            "vigil_keeper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "restored",
+          "stage": 7,
+          "from": [
+            "absolved"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "banshee",
+      "number": 25,
+      "category": "undead",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "spirit",
+        "sound"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "damageTaken": {
+        "light": 2
+      },
+      "lockedSkill": {
+        "id": "wail",
+        "number": 224
+      },
+      "forms": [
+        {
+          "id": "keening_banshee",
+          "stage": 2,
+          "from": [
+            "banshee"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "sound",
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "veiled_banshee",
+          "stage": 2,
+          "from": [
+            "banshee"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "stealth",
+                "sense"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "howling_banshee",
+          "stage": 3,
+          "from": [
+            "keening_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "shrouded_banshee",
+          "stage": 3,
+          "from": [
+            "veiled_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dirge_singer",
+          "stage": 4,
+          "from": [
+            "howling_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "storm_wailer",
+          "stage": 4,
+          "from": [
+            "howling_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "omen_speaker",
+          "stage": 4,
+          "from": [
+            "shrouded_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mourner",
+          "stage": 4,
+          "from": [
+            "shrouded_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "requiem_voice",
+          "stage": 5,
+          "from": [
+            "dirge_singer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tempest_wraith",
+          "stage": 5,
+          "from": [
+            "storm_wailer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "fate_reader",
+          "stage": 5,
+          "from": [
+            "omen_speaker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "soulkeeper",
+          "stage": 5,
+          "from": [
+            "mourner"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sorrows_voice",
+          "stage": 6,
+          "from": [
+            "requiem_voice",
+            "tempest_wraith"
+          ],
+          "rule": null
+        },
+        {
+          "id": "doom_seer",
+          "stage": 6,
+          "from": [
+            "fate_reader"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ferryman",
+          "stage": 6,
+          "from": [
+            "soulkeeper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "queen_of_sorrows",
+          "stage": 7,
+          "from": [
+            "sorrows_voice"
+          ],
+          "rule": null
+        },
+        {
+          "id": "deaths_herald",
+          "stage": 7,
+          "from": [
+            "doom_seer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "psychopomp",
+          "stage": 7,
+          "from": [
+            "ferryman"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "wyrmling",
+      "number": 26,
+      "category": "dragonkin",
+      "kind": "body",
+      "startClass": "strong",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "own_element"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "elements": [
+        "fire",
+        "water",
+        "earth",
+        "wind"
+      ],
+      "affinityGain": 0.7,
+      "coreMultiplier": 2,
+      "lockedSkill": {
+        "id": "breath",
+        "number": 225
+      },
+      "forms": [
+        {
+          "id": "young_dragon",
+          "stage": 2,
+          "from": [
+            "wyrmling"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "wise_wyrmling",
+          "stage": 2,
+          "from": [
+            "wyrmling"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "scholarship",
+                "magic",
+                "mercy",
+                "crafting"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fledgling_dragon",
+          "stage": 3,
+          "from": [
+            "young_dragon"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lorebound_wyrmling",
+          "stage": 3,
+          "from": [
+            "wise_wyrmling"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hoard_dragon",
+          "stage": 4,
+          "from": [
+            "fledgling_dragon",
+            "lorebound_wyrmling"
+          ],
+          "rule": null
+        },
+        {
+          "id": "warwyrm",
+          "stage": 4,
+          "from": [
+            "fledgling_dragon"
+          ],
+          "rule": [
+            {
+              "counter": "form_kills",
+              "gte": 100
+            }
+          ]
+        },
+        {
+          "id": "dragon_sage",
+          "stage": 4,
+          "from": [
+            "lorebound_wyrmling"
+          ],
+          "rule": null
+        },
+        {
+          "id": "treasure_wyrm",
+          "stage": 5,
+          "from": [
+            "hoard_dragon"
+          ],
+          "rule": null
+        },
+        {
+          "id": "battle_wyrm",
+          "stage": 5,
+          "from": [
+            "warwyrm"
+          ],
+          "rule": null
+        },
+        {
+          "id": "archon_wyrm",
+          "stage": 5,
+          "from": [
+            "dragon_sage"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elder_dragon",
+          "stage": 6,
+          "from": [
+            "treasure_wyrm",
+            "battle_wyrm"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chromatic_wyrm",
+          "stage": 6,
+          "from": [
+            "battle_wyrm"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sage_wyrm",
+          "stage": 6,
+          "from": [
+            "archon_wyrm"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ancient_dragon",
+          "stage": 7,
+          "from": [
+            "elder_dragon"
+          ],
+          "rule": null
+        },
+        {
+          "id": "primal_dragon",
+          "stage": 7,
+          "from": [
+            "chromatic_wyrm"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_in_guise",
+          "stage": 7,
+          "from": [
+            "sage_wyrm"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "drake",
+      "number": 27,
+      "category": "dragonkin",
+      "kind": "body",
+      "startClass": "strong",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "melee",
+        "earth"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "affinityGain": 0.7,
+      "coreMultiplier": 2,
+      "lockedSkill": {
+        "id": "scale_armor",
+        "number": 226
+      },
+      "forms": [
+        {
+          "id": "war_drake",
+          "stage": 2,
+          "from": [
+            "drake"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cave_drake",
+          "stage": 2,
+          "from": [
+            "drake"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "earth",
+                "exploration",
+                "crafting",
+                "meditation"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "battle_drake",
+          "stage": 3,
+          "from": [
+            "war_drake"
+          ],
+          "rule": [
+            {
+              "counter": "melee_fights_won",
+              "gte": 20
+            }
+          ]
+        },
+        {
+          "id": "deep_drake",
+          "stage": 3,
+          "from": [
+            "cave_drake"
+          ],
+          "rule": [
+            {
+              "counter": "caves_explored",
+              "gte": 10
+            }
+          ]
+        },
+        {
+          "id": "bastion_drake",
+          "stage": 4,
+          "from": [
+            "battle_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sky_drake",
+          "stage": 4,
+          "from": [
+            "battle_drake",
+            "deep_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "magma_drake",
+          "stage": 4,
+          "from": [
+            "deep_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "fortress_drake",
+          "stage": 5,
+          "from": [
+            "bastion_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "cloud_drake",
+          "stage": 5,
+          "from": [
+            "sky_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "forge_drake",
+          "stage": 5,
+          "from": [
+            "magma_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "titan_drake",
+          "stage": 6,
+          "from": [
+            "fortress_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "thunder_drake",
+          "stage": 6,
+          "from": [
+            "cloud_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hearthfire_drake",
+          "stage": 6,
+          "from": [
+            "forge_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "drake_ascendant",
+          "stage": 7,
+          "from": [
+            "thunder_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "behemoth",
+          "stage": 7,
+          "from": [
+            "titan_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "caldera_drake",
+          "stage": 7,
+          "from": [
+            "hearthfire_drake"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "wyvern",
+      "number": 28,
+      "category": "dragonkin",
+      "kind": "body",
+      "startClass": "strong",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "wind",
+        "poison"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "naturalAttackTags": [
+        "wind",
+        "poison"
+      ],
+      "affinityGain": 0.7,
+      "coreMultiplier": 2,
+      "lockedSkill": {
+        "id": "sky_strike",
+        "number": 227
+      },
+      "forms": [
+        {
+          "id": "venom_wyvern",
+          "stage": 2,
+          "from": [
+            "wyvern"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "poison"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "storm_wyvern",
+          "stage": 2,
+          "from": [
+            "wyvern"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "wind",
+                "exploration",
+                "social"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "barbed_wyvern",
+          "stage": 3,
+          "from": [
+            "venom_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "gale_wyvern",
+          "stage": 3,
+          "from": [
+            "storm_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plague_wyvern",
+          "stage": 4,
+          "from": [
+            "barbed_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sky_hunter",
+          "stage": 4,
+          "from": [
+            "gale_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bonded_wyvern",
+          "stage": 4,
+          "from": [
+            "barbed_wyvern",
+            "gale_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blight_wyvern",
+          "stage": 5,
+          "from": [
+            "plague_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "storm_hunter",
+          "stage": 5,
+          "from": [
+            "sky_hunter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "warmount",
+          "stage": 5,
+          "from": [
+            "bonded_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "rotwing",
+          "stage": 6,
+          "from": [
+            "blight_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tempest_wyvern",
+          "stage": 6,
+          "from": [
+            "storm_hunter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "oathwing",
+          "stage": 6,
+          "from": [
+            "warmount"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sky_tyrant",
+          "stage": 7,
+          "from": [
+            "tempest_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plaguewing",
+          "stage": 7,
+          "from": [
+            "rotwing"
+          ],
+          "rule": null
+        },
+        {
+          "id": "skyborne_pact",
+          "stage": 7,
+          "from": [
+            "oathwing"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "dragonblood",
+      "number": 29,
+      "category": "dragonkin",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "deed",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "fire",
+        "magic"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "affinityGain": 0.7,
+      "coreMultiplier": 2,
+      "lockedSkill": {
+        "id": "dragon_heart",
+        "number": 228
+      },
+      "forms": [
+        {
+          "id": "scaled",
+          "stage": 2,
+          "from": [
+            "dragonblood"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dragon_mage",
+          "stage": 2,
+          "from": [
+            "dragonblood"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "magic",
+                "scholarship",
+                "social",
+                "crafting"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "scalebound",
+          "stage": 3,
+          "from": [
+            "scaled"
+          ],
+          "rule": [
+            {
+              "counter": "blocks_made",
+              "gte": 500
+            }
+          ]
+        },
+        {
+          "id": "flame_adept",
+          "stage": 3,
+          "from": [
+            "dragon_mage"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_knight",
+          "stage": 4,
+          "from": [
+            "scalebound"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wyrm_speaker",
+          "stage": 4,
+          "from": [
+            "flame_adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "awakened_blood",
+          "stage": 4,
+          "from": [
+            "scalebound",
+            "flame_adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wyrmguard_knight",
+          "stage": 5,
+          "from": [
+            "dragon_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_herald",
+          "stage": 5,
+          "from": [
+            "wyrm_speaker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "winged_heir",
+          "stage": 5,
+          "from": [
+            "awakened_blood"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_regent",
+          "stage": 6,
+          "from": [
+            "wyrmguard_knight",
+            "dragon_herald"
+          ],
+          "rule": null
+        },
+        {
+          "id": "half_dragon",
+          "stage": 6,
+          "from": [
+            "winged_heir"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_emperor",
+          "stage": 7,
+          "from": [
+            "dragon_regent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_reborn",
+          "stage": 7,
+          "from": [
+            "half_dragon"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_soul",
+          "stage": 7,
+          "from": [
+            "dragon_regent",
+            "half_dragon"
+          ],
+          "rule": null
+        }
+      ]
     }
   ]
 }

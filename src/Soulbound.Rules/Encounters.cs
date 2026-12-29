@@ -30,6 +30,8 @@ public static class Encounters
         yield return (Counters.TerrorFoesFaced, res.TerrorFaced);
         if (res.MinHpFraction < spec.Affinity.Risk.LowHpThreshold) yield return (Counters.NearDeathFights, 1);
         if (pack.Count >= 2) yield return (Counters.FightsOutnumbered, 1);
+        if (res.Won) yield return (Counters.FightsWon, 1);
+        if (res is { Won: true, UsedMagic: false, RangedHits: 0 }) yield return (Counters.MeleeFightsWon, 1);
         if (o.Ambush || pack.Any(f => f.Def.Behavior == "ambusher")) yield return (Counters.Ambushes, 1);
     }
 
@@ -43,6 +45,7 @@ public static class Encounters
         if (tier >= 3 && defeat) yield return Counters.ChampionKills;
         if (tier >= 2 && pack.Count == 1 && o.PartySize == 1) yield return Counters.DuelsWon;
         if (l.Race.Kind == "slime") yield return Counters.Absorbs;
+        if (l.HasMet(Counters.KillerSet, foe.Def.Id)) yield return Counters.KillerKindKills;
     }
 
     /// <summary>Numbers tab, 'Defeat': any win in a party of 3 or fewer where the player dealt at least 20% of the damage.</summary>
@@ -103,6 +106,7 @@ public static class Encounters
 
             var tags = new List<string>(foe.Def.Tags) { "combat", res.UsedMagic ? "magic" : res.Ranged ? "ranged" : "melee" };
             tags.AddRange(usedTags);
+            if (!res.UsedMagic) foreach (var natural in l.Race.NaturalAttackTags) tags.Add(natural == RaceElement.Own ? l.Element ?? "combat" : natural);
             if (l.Race.Kind == "slime") tags.Add("absorb");
             if (l.Race.Id == "mycelium" && foe.Def.Tags.Contains("undead")) tags.Add("decay");   // breaking down the dead
             var risk = Formulas.Risk(spec.Affinity.Risk, startHpFraction, pack.Count - 1, Math.Max(0, foe.Level - l.LifeLevel));

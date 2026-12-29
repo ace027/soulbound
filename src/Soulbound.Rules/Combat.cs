@@ -103,7 +103,8 @@ public static class Combat
             var ts = ac.CreatureTiers[f.Def.Tier];
             var dmg = Formulas.Damage(spec.Combat, ts.Power, f.Lf, playerMit) * Variance(rng, ac.DamageVariance);
             if (st.Spirit && f.Def.Power == "will") dmg *= band!.PhysicalTaken;
-            if (f.Def.Tags.Contains("fire")) { dmg *= l.Race.FireMultiplier; if (LifeEngine.IsActive(l, "fire_resistance")) dmg *= 1 - fx.FireResistanceReduction; res.FireDamage += dmg; }
+            dmg *= l.DamageTakenFrom(f.Def.Tags);
+            if (f.Def.Tags.Contains("fire")) { if (LifeEngine.IsActive(l, "fire_resistance")) dmg *= 1 - fx.FireResistanceReduction; res.FireDamage += dmg; }
             if (f.Def.Tags.Contains("ice")) { if (LifeEngine.IsActive(l, "cold_resistance")) dmg *= 1 - fx.ColdResistanceReduction; res.ColdDamage += dmg; }
             if (LifeEngine.IsActive(l, "pain_tolerance")) dmg *= 1 - fx.PainToleranceReduction;
             hp -= dmg; res.DamageTaken += dmg; res.HitBy.Add(f.Def.Id);
@@ -122,7 +123,7 @@ public static class Combat
             return d;
         }
 
-        if (o.RangedOpener && l.Race.Kind == "body")
+        if (o.RangedOpener && l.Race is { Kind: "body", NoHands: false })
         {
             var shots = 3;
             for (var i = 0; i < shots; i++) { var tgt = foes.FirstOrDefault(f => f.Alive); if (tgt is null) break; var shot = PlayerDamage(tgt, ac.BasicAttackPower, true); tgt.Hp -= shot; res.PlayerDamage += shot; res.TotalDamage += shot; res.RangedHits++; }
@@ -214,7 +215,7 @@ public static class Combat
         var ts = ac.CreatureTiers[def.Tier];
         var taken = Formulas.Damage(spec.Combat, ts.Power, foe.Lf, Formulas.Mitigation(spec.Combat, st.Armor, st.LevelFactor));
         if (band is not null && def.Power == "will") taken *= band.PhysicalTaken;
-        if (def.Tags.Contains("fire")) taken *= l.Race.FireMultiplier;
+        taken *= l.DamageTakenFrom(def.Tags);
         var foeDps = taken / ac.CreatureAttackIntervalSeconds * (1 - ac.BlockChance);
         var total = (foeDps * tts * pack * (pack + 1) / 2.0 + (ambush ? taken * ac.AmbushFreeAttacks * pack : 0)) / party;
         return l.Hp / st.MaxHp - total / st.MaxHp;

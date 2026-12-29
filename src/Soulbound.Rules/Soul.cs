@@ -28,6 +28,8 @@ public sealed class SoulRecord
     public string? PendingTitle { get; set; }
     /// <summary>How many lives have earned each title. Three with the same one is a soul quest (Bloodline), which isn't built.</summary>
     public Dictionary<string, int> LivesWithTitle { get; } = new();
+    /// <summary>The kind of creature that ended the last life, or null if none did. A Revenant hunts it.</summary>
+    public string? LastKiller { get; set; }
     /// <summary>How often each kind of damage has ended a life.</summary>
     public Dictionary<string, int> DeathsByType { get; } = new();
 }
@@ -88,6 +90,7 @@ public static class SoulEngine
         foreach (var id in life.Skills.Keys) soul.Codex.Add(id);
         soul.Mercy += life.Lifetime.GetValueOrDefault("mercy"); soul.Cruelty += life.Lifetime.GetValueOrDefault("cruelty");
         SoulLight.Keep(c, soul, life);
+        soul.LastKiller = killedBy is not null && c.Creatures.ContainsKey(killedBy) ? killedBy : null;
         soul.PendingEchoes.Clear(); soul.AffinityMemory.Clear(); soul.RaceInfluenceCategory = null;
         soul.LastBirthright = life.Birthright?.Id; soul.PendingBirthright = null; soul.PendingTitle = null;
         foreach (var title in life.TitlesEarned) soul.LivesWithTitle[title] = soul.LivesWithTitle.GetValueOrDefault(title) + 1;
@@ -120,11 +123,15 @@ public static class SoulEngine
         return $"{tag} affinity (died to a player)";
     }
 
+    /// <summary>The rarity of a race that is never drawn: a deed unlocks it (Races tab, the Dragonblood). Nothing counts that deed yet.</summary>
+    public const string DeedRarity = "deed";
+    private static List<RaceDef> Drawable(IEnumerable<RaceDef> pool) => pool.Where(r => r.Rarity != DeedRarity).OrderBy(r => r.Number).ToList();
+
     /// <summary>Weighted draw at rebirth: rarity weights 50/30/20 across the classes present, even within a class; race influence doubles a category. A new soul's first life is Humanoid. With <paramref name="karma"/> on, mercy and cruelty tilt it too.</summary>
     /// <param name="pool">The races that can be drawn, or null for all of them.</param>
     public static RaceDef DrawRace(ContentSet c, SoulRecord soul, Random rng, bool karma = false, IEnumerable<RaceDef>? pool = null)
     {
-        var races = (pool ?? c.Races.Values).OrderBy(r => r.Number).ToList();
+        var races = Drawable(pool ?? c.Races.Values);
         if (soul.Lives == 0) { var humanoids = races.Where(r => r.Category == "humanoid").ToList(); return humanoids[rng.Next(humanoids.Count)]; }
         double Weight(RaceDef r) => RaceWeight(c, races, r, soul, soul.RaceInfluenceCategory, karma);
         var total = races.Sum(Weight);
@@ -136,7 +143,7 @@ public static class SoulEngine
     /// <summary>The chance of each race in the draw <see cref="DrawRace"/> would make, if the soul bought this influence.</summary>
     public static List<(RaceDef Race, double Chance)> RaceOdds(ContentSet c, SoulRecord soul, IEnumerable<RaceDef> pool, string? influence, bool karma)
     {
-        var races = pool.OrderBy(r => r.Number).ToList();
+        var races = Drawable(pool);
         var weights = races.Select(r => RaceWeight(c, races, r, soul, influence, karma)).ToList(); var total = weights.Sum();
         return races.Zip(weights, (r, w) => (r, w / total)).ToList();
     }

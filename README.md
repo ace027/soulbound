@@ -25,7 +25,7 @@ Writes `out/report.md` and `out/report.json` (about 10 s). Same seed, same repor
 
 ## What the run does
 
-100 bots (31 Fighter, 19 Explorer, 19 Crafter, 12 Peaceful, 19 Casual: the spec's 25/15/15/10/15 shares renormalised) play 90 simulated days, plus top-up bots so every race has at least 30 lives (the first life is always Humanoid, so Slime, Goblin and Mycelium need them). Each bot gets a play schedule (casual 1 h/day, regular 2.5, hardcore 6) separate from its personality. At birth a bot picks a target branch in its race's tree, weighted by personality, and steers toward its conditions. Bots pick actions (hunt, explore, meditate, spare, heal, persuade, craft, trade, tend, brew, travel, rest); the Rules library resolves them. Every affinity event also grants XP (weight x 10 x tier multiplier; the x10 is assumed). Race evolution reads the Form tally (affinity since the last evolution). Falls follow the spec: a one-hour revival window, ally revival, or letting go; then distillation, imprints and a weighted rebirth. A turning closing is a peaceful passing (World tab), so every life still alive on day 90 is distilled too, with no death imprint.
+100 bots (31 Fighter, 19 Explorer, 19 Crafter, 12 Peaceful, 19 Casual: the spec's 25/15/15/10/15 shares renormalised) play 90 simulated days, plus top-up bots so every race has at least 30 lives (the first life is always Humanoid, so all the others need them). Each bot gets a play schedule (casual 1 h/day, regular 2.5, hardcore 6) separate from its personality. At birth a bot picks a target branch in its race's tree, weighted by personality, and steers toward its conditions. Bots pick actions (hunt, explore, meditate, spare, heal, persuade, craft, trade, tend, brew, travel, rest); the Rules library resolves them. Every affinity event also grants XP (weight x 10 x tier multiplier; the x10 is assumed). Race evolution reads the Form tally (affinity since the last evolution). Falls follow the spec: a one-hour revival window, ally revival, or letting go; then distillation, imprints and a weighted rebirth. A turning closing is a peaceful passing (World tab), so every life still alive on day 90 is distilled too, with no death imprint.
 
 ## Where each spec number lives
 
@@ -68,6 +68,16 @@ Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoe
   - Nothing earns `honesty` or `cruelty` yet. An active block earns `defense` (weight 1, Numbers tab), but a kill earns `combat` at weight 5, so `defense` rarely becomes a top affinity and Shieldbearer still opens mainly on mercy.
   - ASSUMED, as for the first three races: a race's affinity bonus is 25% (the Races tab gives only the tags), and base armor follows the body kind (20).
   - Hard limits and starting race skills are names only. A Goblin is not yet turned away from towns, and a Dwarf crosses water like anyone else.
+- The 22 other races, copied from the Races tab (380 forms), so all 29 races and 528 forms are in. **The game doesn't offer them yet:** it draws only from `assumed.slice.races`, and a test keeps it that way. 60 of their forms are open. The others are locked, because nothing counts their deeds yet. The readings behind this were approved on 2026-12-29 **for the simulator only**:
+  - Alembic Homunculus asks for `poison` or `acid`, which brewing feeds, until brewing has recipes. An `alchemy` tag of its own was tried and left out: it raises every race's Soul Essence, because Essence counts all lifetime affinity.
+  - Conditions that say cold accept `cold` or `ice`, because only `ice` is fed. Nothing feeds `fear` or `vengeance` yet.
+  - An Elemental or Wyrmling is born with fire, water, earth or wind. Bots draw it evenly; in the game the player will choose.
+  - Dragonkin gain 30% less affinity, and less of the XP that comes with it. `assumed.trials.slowAffinityKeepsXp` runs the other reading, where XP stays whole.
+  - Light hurts the Undead twice as much (a Skeleton three times), and the opposite element an Elemental twice. **Not built: Undead healed by dark damage,** so they look weaker here than they will be.
+  - The four beasts, the Wyrmling, Drake, Wyvern and Banshee have no hands and never open a fight with a ranged weapon. Bots still craft and talk as races that can't, so **results for those playstyles are too good.**
+  - A site found at night counts as a hidden thing found at night. Metal is each piece of ore. Two days in a place are 80 played minutes. Tundra is Frostreach, Rimehold, Glacier Gate and Whiteout Expanse.
+  - A Revenant can hunt 10 creatures of the kind that ended its last life. A soul's first life, or one after a peaceful or accidental end, has nothing to hunt and waits for vows.
+  - The Dragonblood has the rarity `deed`: it is never drawn, and only the race comparison plays it.
 - 21 skills with their real catalog numbers (17 Basic, Devourer, and Ember Touch's three Advanced evolutions).
 - 23 creatures in 5 families (beasts, monsters, undead, elementals, spirits and fae) from the Bestiary, including three lightning creatures (Storm Hawk, Spark Elemental, Thunderhorn Stag), across 40 regions: the 6 starter regions from the World tab plus 34 more (`tools/grow_map.py` generates them).
 - Names live in `strings.en.json`; every file has a `schemaVersion`; `data/schemas/` holds JSON Schemas that the tests validate every data file against.
@@ -136,9 +146,68 @@ To compare races, start the same bots once as each race and stop each after its 
 ```
 python3 tools/batch.py run --dll <Soulbound.Sim.dll> --data <data dir> --out <dir>/<race> --first-race <race> --first-life-hours 25
 python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... --out reports/race-parity-12h
+python3 tools/batch.py first --race human=<dir>/human --race wolf=<dir>/wolf ... --out reports/first-lives
 ```
 
-Reports: `reports/batch-run22.md` and `reports/world-run22.md` (the current code), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/batch-run28.md` and `reports/world-run28.md` (the current code), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 28 (Wyrmling, Drake, Wyvern and Dragonblood; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The Dragonkin join, so all 29 races have their rules data. Later lives are drawn from 28 of them: the Dragonblood waits for its deed. Reports: `reports/first-lives-dragonkin.md`, `reports/batch-compare-run27-run28.md`, `reports/batch-compare-run22-run28.md` (all six groups together), `reports/dragonkin-affinity-trial.md`, `reports/race-parity-12h.md`, `reports/world-compare-run22-run28.md`.
+
+- **First lives.** Stage 2 within 25 hours: Wyrmling 99.9%, Drake 99.8%, Wyvern 99.8%, Dragonblood 99.6%. 99.5% of Drakes reach Stage 3, by caves or by winning 20 fights without spells.
+- **30% less affinity also means less XP here,** because an affinity event grants XP by its weight. With the affinity alone lowered, Dragonkin earn 20.6% to 23.1% more XP per hour over 12 h and reach Stage 2 0.6 to 0.7 h sooner. None of them misses the 25% race target either way. Even with the lower XP they reach Stage 2 after 3.1 to 3.7 h, hardly later than the old races (2.3 to 3.5 h), though the design wants their evolutions late.
+- **The seven old races are unchanged.** Played from birth with the same seeds and all 29 races in the data, each of 140,000 first lives is identical to run 22. In the mixed runs their reach of Stages 2 to 4 shows no clear effect, except 1.5 points more Elves at Stage 2 [0.5 to 2.5], from who is reborn as one.
+- **All six groups together.** Lives ending in Stages 3 to 5: 48.8% to 20.1%, still a fail, because most of the new forms past Stage 2 wait for items, people and parties. Lives that end in a death: 20.2% to 13.0%. Median life: 17.6 h to 17.4 h, still over 12 h.
+- **Race parity over 12 h, now for 29 races:** Clay Golem (-27.9%) and Homunculus (-31.7%) are behind. The Drake leads (+32.9%).
+- **In the shared world, one target slips from pass to not clear.** Griefers cause 9.8% [9.1% to 10.6%] of deaths before and 15.1% [13.1% to 16.0%] after, against the design's 15%. Mostly because creatures kill fewer of the sturdier new mix: all deaths fall by 25%, Griefer kills rise by 14%, and no playstyle is killed by players clearly more often per hour. Lives ending in Stages 3 to 5: 50.5% (not clear) to 21.8% (fail). Prices don't move.
+
+### Run 27 (Clay Golem, Clockwork, Living Armor and Homunculus; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The four Constructs join. Reports: `reports/first-lives-constructs.md`, `reports/batch-compare-run26-run27.md`.
+
+- **First lives.** Stage 2 within 25 hours: Clockwork 99.8%, Homunculus 92.8%, **Clay Golem 11.1%, Living Armor 1.6%.** Nothing past Stage 2 can be counted yet, except two forms behind locked ones.
+- **Clay Golems rarely leave Stage 1.** Those that do take 14.1 h in the median, against the 3 to 4 h the Numbers tab gives for Stage 2, nearly all by Iron Golem's 200 metal at one metal for each piece of ore. Most bots end the life first. Stone Golem asks for earth or defense, which ordinary play seldom puts on top. Metal items and Reshape will help; the number is the design's and was not changed.
+- **Living Armors wait for sources.** Nothing feeds fear or honesty, dark comes only from the creatures one fights, and armor pieces wait for items.
+- **Alembic Homunculus comes from brewing alone.** Poison or acid stands in for alchemy (see Content). In all 18,590 cases of a separate count over 20 seeds, everything those two tags held came from brewing, because no creature carries either tag. Look at it again when one does, and when brewing has recipes.
+- **Fewer bots reach Stage 2,** in every playstyle: Crafters 94.0% to 88.0%, the others by 4 to 6 points. Lives ending in Stages 3 to 5: 19.3% to 17.6%, still a fail. Lives that end in a death: 14.6% to 13.5%.
+
+### Run 26 (Wisp, Dryad, Elemental and Fae; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The four other Spirits join the Mycelium. Reports: `reports/first-lives-spirits.md`, `reports/batch-compare-run25-run26.md`.
+
+- **First lives.** Stage 2 within 25 hours: Fae 98.4%, Dryad 98.0%, Wisp 92.9%, Elemental 78.8%. Nothing past Stage 2 can be counted yet, except three forms behind locked ones.
+- **Spirits die more.** 14.1% to 16.4% of their first lives end in a death within 25 hours, against 3.0% to 8.9% for the races of runs 23 to 25. Over all lives, deaths rise from 10.9% to 14.6%.
+- **Twin Elemental never happens.** It needs 300 in a second element, and none of 20,000 Elementals got there. Greater Elemental opens by living two days where the element is strong.
+- **An Elemental can't be hurt by its own element.** The design says immune, so nothing was changed. 3.9% of Fighter Elementals use it: born with fire, they kill Magma Titans, a champion, at no risk.
+- **Fewer lives end in Stages 3 to 5:** 22.0% to 19.3%, still a fail.
+
+### Run 25 (Skeleton, Ghoul, Revenant and Banshee; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The four Undead join. Reports: `reports/first-lives-undead.md`, `reports/batch-compare-run24-run25.md`. **They look weaker than they will be:** "healed by dark damage" isn't built.
+
+- **First lives.** Stage 2 within 25 hours: Skeleton 99.8%, Banshee 99.7%, Ghoul 65.4%, Revenant 0.0%. A quarter of Skeletons (26.5%) become Bone Veterans.
+- **Peaceful Ghouls stay Ghouls,** and most exploring ones do. Ghast asks for melee or cruelty, and the other branch, 20 humanoid corpses, waits for people.
+- **Revenants need a killer.** Later lives: 6.1% [5.1% to 7.1%] reach Stage 2. A soul's first life, and one after a peaceful or accidental end, has no killer to hunt, and nothing gives cruelty or vows yet. Of the 7.5% whose last life ended by a creature, 84.0% [75.5% to 89.7%] do reach it.
+- **Fewer bots reach Stage 2,** in every playstyle: Peaceful 96.8% to 88.5%, Explorers 93.4% to 86.1%. Lives ending in Stages 3 to 5: 24.8% to 22.0%, still a fail.
+
+### Run 24 (Lamia and Ogre; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The two last Monsters join. The Lamia is the first Rare race, so the Rare share of the draw (20 of 100) now goes to it alone. Reports: `reports/first-lives-monsters.md`, `reports/batch-compare-run23-run24.md`.
+
+- **First lives.** Stage 2 within 25 hours: Ogre 100.0%, Lamia 97.4%. Nothing past Stage 2 can be counted yet, except the Ogre Warlord behind a locked form.
+- **Fewer lives end in Stages 3 to 5:** 32.1% to 24.8%, still a fail. Deaths: 12.9% to 11.1%. Both come from the new mix of races.
+- **Not covered:** towns that turn on Lamias and Ogres. Only the played game has guards who do.
+
+### Run 23 (Wolf, Hawk, Serpent and Bear; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+No rule changed for the old races. The first of six groups of races that the game doesn't offer yet joins the data, so later lives are drawn from 11 races instead of seven. Results before and after are therefore about different mixes of races. Reports: `reports/first-lives-beasts.md`, `reports/batch-compare-run22-run23.md`.
+
+- **First lives.** Stage 2 within 25 hours: Hawk 98.4%, Serpent 93.9%, Wolf 91.5%, Bear 73.4%. Wolves (34.7%) and Hawks (49.0%) also reach Stage 3, by finding hidden things at night. Nothing past Stage 2 can be counted yet for the Serpent, or for the Bear before Stage 5.
+- **A fighting Bear has no branch of its own.** 54.2% of Fighter Bears reach Stage 2, nearly all by living in the tundra for two days. Cave Bear asks for earth or defense, and only 10 of 20,000 Bears became one.
+- **Fewer lives end in Stages 3 to 5:** 48.8% to 32.1%, still a fail. The Mycelium was the only Uncommon race and took every Uncommon draw. It now shares them with three races that have few forms open.
+- **Fewer deaths.** Lives that end in a death: 20.2% to 12.9%, for the same reason: the Mycelium dies most.
+- **Too good:** bots craft, brew and talk as beasts, which the design says they can't.
 
 ### Run 22 (caves for the Deep Delver; 20 seeds, 1,000 bots; medians with 90% ranges)
 
@@ -247,13 +316,13 @@ Full tables: `reports/world-run16.md`. Each rule was also tested on its own agai
 
 ### Race parity (the spec's measure since 2026-12-26)
 
-`reports/race-parity-12h.md`, 20 seeds x 1,000 bots, with the run 22 code. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison. The checks marked (run 10) were made before run 17 changed how bots play:
+`reports/race-parity-12h.md`, 20 seeds x 1,000 bots, with the run 28 code. This replaces life levels per play hour over all lives, which the older reports below still show. That was not a fair comparison. The checks marked (run 10) were made before run 17 changed how bots play:
 
 - **The old measure rewards short lives (run 10).** Levels come fast early and slowly later. Cutting the same Human lives down to Slime life lengths, with nothing else changed, raises the Human score by 133% [121% to 152%]. The new measure moves by -2.5% [-4.2% to -1.2%].
 - **It compares different players (run 10).** About 95% of Slime play hours and 93% of Mycelium hours belong to Fighters, against 39% of Human hours.
-- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. Human -16.5% [-17.7% to -16.0%], Elf +1.7% [+0.6% to +2.8%], Dwarf +10.1% [+8.8% to +12.3%], Beastfolk +10.3% [+9.6% to +11.9%], Slime -6.0% [-7.5% to -5.1%], Goblin +2.3% [+0.6% to +3.2%], Mycelium -1.5% [-3.0% to +0.4%]: all within 25%. The average is now over seven races, so these don't compare directly with earlier runs.
-- **Deaths are shown on their own.** 58.4% of Mycelium Fighter lives get to 12 h without dying, against 90.4% to 94.9% for the other races.
-- **By playstyle,** Human Explorers are behind (see run 22). Peaceful Slimes are not clear.
+- **The new measure** is XP earned per hour played over the first 12 hours of a life, with the same bots starting as each race. 27 of 29 races are within 25% of the average. **Clay Golem (-27.9% [-29.8% to -27.2%]) and Homunculus (-31.7% [-33.7% to -30.7%]) are behind.** Of the playable races, Human is lowest (-12.1% [-13.3% to -11.0%]) and Beastfolk highest (+16.7% [+15.3% to +18.4%]). The average is now over 29 races, so these don't compare directly with earlier runs, although each old race's own lives are unchanged. The Dragonblood counts here although it is never drawn.
+- **Deaths are shown on their own.** 58.4% of Mycelium Fighter lives get to 12 h without dying, and 62.9% to 70.3% of the four other Spirits, against 90.4% to 94.9% for the playable races.
+- **By playstyle,** no playable race is behind; Human Explorers are not clear. Behind are Fighter Wisps and Elementals, Serpent Explorers and Casuals, Clay Golems of every playstyle but Crafter, and Homunculus Fighters, Explorers and Casuals. Peaceful Ghouls, Living Armors and Revenants (-49.7%) have no branch to work toward.
 - **It reads a known handicap (run 10).** Giving Humans 25% less XP lowers their score by 29.5% [27.6% to 30.8%]. Levels by 12 h would show only 13.2%.
 - **Locked forms still move it (run 10).** Locking every Human Stage 3 form raises the Human score by 25.5% [22.9% to 27.4%], probably because bots with no goal go back to their usual mix of actions. Rerun it as more forms are unlocked.
 
