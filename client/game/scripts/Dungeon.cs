@@ -108,6 +108,15 @@ public sealed partial class Dungeon : Node3D
 
     private LiveCreaturesAssumed Numbers { get; set; } = new();
 
+    public void Keep(Keeper k)
+    {
+        State.Keep(k); _power = k.It(_power); _lift = k.It(_lift); if (!k.Loading) return;
+        _glow.SetShaderParameter("power", _power); _gem.Visible = !State.Dark; LayRing(); _lid.Rotation = new Vector3(-1.75f * Mathf.SmoothStep(0, 1, _lift), 0, 0);
+    }
+
+    /// <summary>The ring floats while the core lives, and sinks to where it fell.</summary>
+    private void LayRing() => _ring.Position = new Vector3(0, Mathf.Lerp(-1.36f, 0, Mathf.SmoothStep(0, 1, _power)), 0);
+
     // ---- finding the way -----------------------------------------------------------------
 
     /// <summary>The room a point is in, or the nearer end of the hall it is in.</summary>
@@ -194,7 +203,7 @@ public sealed partial class Dungeon : Node3D
         _coreLight.LightEnergy = _power * (1.05f + 0.10f * Mathf.Sin(_time * 1.8f)) + _shake * 2;
         _gem.Visible = !State.Dark; var core = new Vector3(0, Mathf.Sin(_time * 1.1f) * 0.10f, 0); _gem.Position = core; _gem.Rotation = new Vector3(0, _time * 0.4f, 0);
         // The ring turns while the core lives. After that it lies where it fell.
-        if (_power > 0) { _ring.Rotation = new Vector3(Mathf.Lerp(0.05f, 0.42f, _power) + Mathf.Sin(_time * 0.7f) * 0.14f * _power, _ring.Rotation.Y + dt * 0.5f * _power, 0); _ring.Position = new Vector3(0, Mathf.Lerp(-1.36f, 0, Mathf.SmoothStep(0, 1, _power)), 0); }
+        if (_power > 0) { _ring.Rotation = new Vector3(Mathf.Lerp(0.05f, 0.42f, _power) + Mathf.Sin(_time * 0.7f) * 0.14f * _power, _ring.Rotation.Y + dt * 0.5f * _power, 0); LayRing(); }
         _lift = Mathf.MoveToward(_lift, State.ChestOpen ? 1 : 0, dt * 1.6f); _lid.Rotation = new Vector3(-1.75f * Mathf.SmoothStep(0, 1, _lift), 0, 0);
     }
 

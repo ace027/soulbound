@@ -11,6 +11,8 @@ public sealed class WildDungeon(LiveCreaturesAssumed numbers, double dayMinutes)
     /// <summary>Aether crystals of the dungeon's grade found so far.</summary>
     public int Crystals { get; private set; }
 
+    public void Keep(Keeper k) { k.All(_cleared, k.It, k.It); Dark = k.It(Dark); ChestOpen = k.It(ChestOpen); Crystals = k.It(Crystals); }
+
     private long Day(double age) => (long)Math.Floor(age / (dayMinutes * 60));
 
     /// <summary>Remember the day a room was emptied.</summary>

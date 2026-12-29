@@ -2,6 +2,8 @@
 
 The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, eleven fighting skills to earn and use, three bolts and two other spells to learn, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
+The soul is kept when the game closes, and goes on where it was.
+
 ## Play it
 
 You need the .NET 10 SDK and Godot 4.8 (.NET version).
@@ -156,6 +158,27 @@ On trial: it only shows with `--soul-light`. Around each played body runs a thin
 - **VRoid terms** (vroid.com/en/studio/guidelines, read 2026-12-27): exported models may be edited and used in commercial games unless an item shows its own terms. We used only built-in items: the masculine base, one face set, one shaggy mullet hair set, and the outfit "Long Coat (Stand-up Collar)" with its trousers and boots. Checked in VRoid Studio 2.18.1 on 2026-12-27: it shows no terms of its own on any of these items or on the export screens. The Elf uses the same base and face, the long straight hair set with bangs, the caped coat "Dress (Long Sleeve)", "Pants (No Crease)" and brown lace-up long boots, all built in. Checked the same way on 2026-12-27 for the hair, coat, trousers and boots: no terms shown. Check again if VRoid Studio or an item changes. An in-game character creator that changes or combines VRoid parts needs a separate license from pixiv.
 - All words come from `data/strings.en.json`, under `ui.`.
 
+## Your soul is kept
+
+The game saves by itself: every 4 seconds, whenever something is finished (a level, a skill, a form, a title, a fall), before a draw is shown, and when it closes. Start it again and it offers to continue.
+
+- **In a fight**, everything waits exactly as it was: health, cooldowns, burns, bolts in the air, a blow already swung. After coming back it all stands still for 4 seconds, or until you act.
+- **While fallen**, the revival hour is a real one and runs on. Closing says so first, with the time left. If it runs out, it was a normal death.
+- **In the Drift**, the race and birthrights are saved before the wheel shows them, so closing the game never draws again.
+- **A crash or a power cut** undoes at most 5 seconds, and never something finished.
+- **A new soul** asks twice. The old one is moved to `earlier`, and the game never deletes it.
+- **A damaged save, or one from a newer version**, is told and left alone. The good copy from before it is offered.
+
+The files are in the game's own folder (`%APPDATA%\Godot\app_userdata\The Soulbound Chronicles\soul` on Windows): `soul.sav`, `soul.before.sav` and `earlier`. To bring an old soul back, close the game and copy its file over `soul.sav`.
+
+For whoever adds something that must be kept:
+
+- **Part of a life** goes in `SavedLife` (raise `Format`, read it only `if (format >= N)`), **part of the soul** in `SavedSoul`. A server will keep the same bytes.
+- **Part of the running play** (the fight, creatures, the dungeon, the camera) goes in that class's own `Keep`. Raise `SavedGame.PlayFormat` and read it only `if (k.Since(N))`.
+- Older saves must still load: `tests/Soulbound.Rules.Tests/saves` holds one from each format. A test also fails when a class of the rules gets a field that nobody saves. The game's own classes have no such test, so there `run-save-test.py` has to notice.
+- Anything rolled and then shown must be saved before it is shown.
+- Then run `python3 client/game/run-save-test.py`.
+
 ## Tests that play the game
 
 Put these after `--` on the Godot command line. The ones that take pictures need a window; the others also run with `--headless --fixed-fps 60`.
@@ -177,6 +200,8 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--birth-shots=FOLDER`: pictures of the first birth and of birthrights in play. Add `--fixed-fps 30` before the `--`, and `--only=keen_nose` for one of the later ones. `--only=longest` shows both birth screens with the longest texts they can hold.
 - `--studio=FOLDER`: pictures of the Slime, the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.
 - `--model=FOLDER`: saves the Human (or another race, with `--race=elf`) from all sides, near and far, plus a sheet of every move, in the game's own light, and at night, at sunset and in rain.
+- `run-save-test.py` (beside this file) plays with the game closed, killed and opened again in the middle, and checks that nothing differs from playing in one go. `--only fight,fallen` for some of it. It takes about ten minutes on four cores.
+- `--save=FOLDER`: keeps the soul in that folder. Without it, the tests and test starts save nothing and never touch your own soul. `--continue` skips the start screen, `--leave=S` closes after S seconds of play, `--crash=S` stops dead, `--away=S` pretends S seconds passed while closed, and `--saving=STEP` plays one sitting of the test above (`--saving-shots=FOLDER` takes its pictures, with `--fixed-fps 60`).
 - `--trained`: a test start whose first life knows Parry, Power Strike and Battle Cry. Works with the others, for example `--delve`.
 - `--spells`: `--trained`, and the life also knows the three bolts. Works with the others, for example `--delve`.
 - `--knows=feint,counterblow`: the first life also starts with these skills. Works with the others, for example `--trained --delve`.
@@ -240,7 +265,9 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
 - The Battle Will tab lists Power Strike at 10 Will. The Numbers tab's formula gives 11.6, and the game and the simulator use that.
 - Crystals are only counted on screen until there are items.
 - System fonts stand in for Marcellus and Figtree.
-- No saving, sound or other players yet. Closing the game forgets the soul, and nobody can answer a call for help.
+- No sound or other players yet, so nobody can answer a call for help.
+- There is one soul on a computer. Old souls that were set aside can only be brought back by hand (see "Your soul is kept").
+- The world waits while the game is closed. That is a rule for playing alone, and ends when worlds run on a server.
 - A birthright gains mastery with use, but awakening isn't built, because the spec doesn't say which deeds awaken one. Cooldowns and the price of a Birthright echo are test values.
 - Choosing a turning isn't built. Neither is passing into the Drift at a shrine.
 - Some numbers here are feel, not rules: movement speeds, reach, each creature's warning time and reach. Fight timings that affect the rules are in `data/config.json` under `assumed.liveCombat`.

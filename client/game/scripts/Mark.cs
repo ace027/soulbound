@@ -25,6 +25,9 @@ public sealed partial class Mark : MeshInstance3D
         _look.SetShaderParameter("tint", tint); _look.SetShaderParameter("star", star);
     }
 
+    /// <summary>Where it lies. Its owner lays it down again after loading, from its own move.</summary>
+    public (Vector3 At, float Yaw) Lies => (_at, _yaw);
+
     public void Fill(float share, float fade = 1) { _look.SetShaderParameter("fill", share); _look.SetShaderParameter("fade", fade); }
 
     /// <summary>Whether someone standing at a point is inside, with a little give for the width of a body.</summary>

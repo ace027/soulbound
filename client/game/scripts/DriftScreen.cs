@@ -37,8 +37,11 @@ public partial class DriftScreen : CanvasLayer
     public bool CanWake => _draw >= DrawSeconds && (_soul.Deal is null || _birthrights?.Choice is not null);
     internal BirthrightCards? Birthrights => _birthrights;
     public event Action<LifeState>? Woken;
+    /// <summary>The next body is about to be drawn. Whoever saves the game does it now, before anyone sees it.</summary>
+    public event Action<SoulInTheDrift>? Drawing;
     internal int Chosen => _soul.Offers.Count(o => o.Chosen);
     internal Button FirstCard => _cards[0];
+    internal SoulInTheDrift Soul => _soul;
 
     public void Setup(ContentSet content, SoulInTheDrift soul, Random chance, Func<DayPart> outside, bool light = false)
     {
@@ -107,7 +110,15 @@ public partial class DriftScreen : CanvasLayer
     public void BeReborn()
     {
         if (Reborn is not null) return;
-        Reborn = _soul.BeReborn(_chance, _soul.Life.ClockMinutes); _draw = 0;
+        Drawing?.Invoke(_soul); Born(_soul.BeReborn(_chance, _soul.Life.ClockMinutes));
+    }
+
+    /// <summary>Back to the body that was drawn before the game closed. It is the same one, so the wheel doesn't turn again.</summary>
+    public void Again(byte[] drawn) { Born(SavedDraw.Again(_content, drawn, _soul, (SavedLuck)_chance, _soul.Life.ClockMinutes)); _draw = DrawSeconds - 0.01f; }
+
+    private void Born(LifeState next)
+    {
+        Reborn = next; _draw = 0;
         _board.ProcessMode = ProcessModeEnum.Disabled; _born.Visible = true; FillBirth(Reborn);
     }
 

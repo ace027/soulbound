@@ -36,6 +36,18 @@ public sealed partial class Bolts : Node3D
         _effects.Ring(from, 0.9f, tint, 0.25f);
     }
 
+    public void Keep(Keeper k)
+    {
+        var n = k.It(_flying.Count);
+        for (var i = 0; i < n; i++)
+        {
+            var f = k.Loading ? null : _flying[i];
+            var bolt = LiveCombat.Keep(k, f?.Bolt); var at = k.It(f?.Orb.GlobalPosition ?? default); var way = k.It(f?.Way ?? default); var to = k.One(_creatures, f?.To); var left = k.It(f?.Left ?? 0); var trail = k.It(f?.Trail ?? 0);
+            if (!k.Loading) continue;
+            Throw(bolt, at, way, to); f = _flying[^1]; f.Way = way; f.Left = left; f.Trail = trail;
+        }
+    }
+
     public void Step(float dt)
     {
         var speed = (float)_fight.Life.Content.Config.Assumed.LiveCombat.BoltMetersPerSecond;

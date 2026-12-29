@@ -22,9 +22,12 @@ public partial class FirstBirthScreen : CanvasLayer
     private int _at;
 
     public event Action<LifeState>? Born;
+    /// <summary>The birthrights are about to be dealt, for this race. Whoever saves the game does it now, before anyone sees them.</summary>
+    public event Action<FirstBirth, string>? Dealing;
     /// <summary>The buttons that choose something on this page, in order.</summary>
     internal IReadOnlyList<Button> Choices { get; private set; } = [];
     internal Button? Begin => _begin;
+    internal BirthrightDeal? Dealt => _birth.Deal;
     internal int Page => _at;
 
     public void Setup(ContentSet content, SoulRecord soul, Random chance)
@@ -35,6 +38,9 @@ public partial class FirstBirthScreen : CanvasLayer
         _veil = Ui.Fill(this, new ColorRect { Color = new Color("05070d"), MouseFilter = Control.MouseFilterEnum.Ignore });
         Turn(0); Step(0);
     }
+
+    /// <summary>Back to the cards that were dealt before the game closed. They are the same ones.</summary>
+    public void Again(byte[] dealt) { SavedDraw.Again(_content, dealt, _birth, (SavedLuck)_chance); Turn(_birth.Questions.Count + 1); }
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"birth.{key}", with);
 
@@ -81,7 +87,7 @@ public partial class FirstBirthScreen : CanvasLayer
         Lay(all, _birth.Races.Select(r =>
         {
             var (traits, notes) = Body.Tell(_content, r);
-            return (_content.Name("race", r.Id), traits, notes, (Action)(() => { _birth.ChooseRace(r.Id, _chance); Turn(_at + 1); }));
+            return (_content.Name("race", r.Id), traits, notes, (Action)(() => { Dealing?.Invoke(_birth, r.Id); _birth.ChooseRace(r.Id, _chance); Turn(_at + 1); }));
         }), 196);
     }
 

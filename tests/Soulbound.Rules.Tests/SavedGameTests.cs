@@ -1,0 +1,302 @@
+using System.Collections;
+using System.Reflection;
+using System.Text;
+using static Soulbound.Rules.Tests.TestData;
+
+namespace Soulbound.Rules.Tests;
+
+/// <summary>The soul, the running fight, the draws and the whole save come back as they were.</summary>
+public class SavedGameTests
+{
+    private const BindingFlags Inside = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    private int _next;
+
+    /// <summary>Some value of a type that is never the one it starts with, built from the inside, so a field added later is covered without touching this test.</summary>
+    private object Some(Type t)
+    {
+        _next++; t = Nullable.GetUnderlyingType(t) ?? t;
+        if (t == typeof(int)) return _next; if (t == typeof(long)) return (long)_next; if (t == typeof(double)) return _next + 0.1; if (t == typeof(bool)) return true; if (t == typeof(string)) return "text " + _next;
+        if (t == typeof(Foe)) return new Foe { Def = Content.Creatures[_next % 2 == 0 ? "dire_boar" : "forest_wolf"], Level = _next, Lf = _next + 0.2, MaxHp = _next + 0.3, Armor = _next + 0.4, Hp = _next + 0.5, NextAttack = _next + 0.6, Manifestation = _next + 0.7 };
+        if (t == typeof(FightResult)) { var r = new FightResult(); Fill(r); return r; }
+        if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
+        if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3 };
+        if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
+        if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
+        throw new NotSupportedException($"say here what some {t} is");
+    }
+
+    private void Fill(object o, params string[] but)
+    {
+        foreach (var f in o.GetType().GetFields(Inside).Where(f => !but.Contains(Name(f)) && !typeof(Delegate).IsAssignableFrom(f.FieldType)))
+            if (f.GetValue(o) is IEnumerable and not string and var items)
+            {
+                var many = items.GetType().GetInterfaces().First(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICollection<>)); var item = many.GetGenericArguments()[0];
+                for (var n = 0; n < 2; n++) many.GetMethod("Add")!.Invoke(items, [Some(item)]);
+            }
+            else f.SetValue(o, Some(f.FieldType));
+    }
+
+    private static string Name(FieldInfo f) => f.Name.StartsWith('<') ? f.Name[1..f.Name.IndexOf('>')] : f.Name;
+
+    /// <summary>Everything inside an object as text, with each creature as a number, so two that point to the same ones read the same.</summary>
+    private static string Told(object? o, string[]? but = null, List<Foe>? met = null)
+    {
+        met ??= [];
+        switch (o)
+        {
+            case null: return "nothing"; case string or ValueType and not IEnumerable when o is string or IConvertible: return Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture)!;
+            case CreatureDef d: return d.Id;
+            case Foe foe when met.Contains(foe): return "#" + met.IndexOf(foe);
+            case Foe foe: met.Add(foe); break;
+            case IEnumerable items: return "[" + string.Join(", ", items.Cast<object>().Select(i => Told(i, null, met))) + "]";
+        }
+        var told = new StringBuilder("{");
+        foreach (var f in o.GetType().GetFields(Inside).Where(f => but?.Contains(Name(f)) != true && !typeof(Delegate).IsAssignableFrom(f.FieldType))) told.Append(Name(f)).Append('=').Append(Told(f.GetValue(o), null, met)).Append("\n ");
+        return told.Append('}').ToString();
+    }
+
+    private static byte[] Bytes(LiveCombat f) => Keeper.Save(Content, SavedGame.PlayFormat, f.Keep);
+    private static LiveCombat New(LifeState life, Random luck) => new(Content, life, Content.Regions["sunfields"], luck);
+    private static LifeState Again(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); room.Position = 0; return SavedLife.Read(Content, new BinaryReader(room)); }
+
+    // ---- the soul -----------------------------------------------------------------
+
+    [Fact]
+    public void EveryPartOfASoulComesBack()
+    {
+        var soul = new SoulRecord(); Fill(soul); var saved = SavedSoul.Write(Content, soul); var back = SavedSoul.Read(Content, saved);
+        Assert.Equal(Told(soul), Told(back)); Assert.NotEmpty(back.Ways); Assert.Equal(saved, SavedSoul.Write(Content, back));
+    }
+
+    [Fact]
+    public void ASoulFromANewerVersionIsRefused() { var saved = SavedSoul.Write(Content, new SoulRecord()); saved[0]++; Assert.Throws<NewerSaveException>(() => SavedSoul.Read(Content, saved)); }
+
+    // ---- the fight ------------------------------------------------------------------
+
+    /// <summary>What a fight is given again when it is made anew. Everything else must be in the save.</summary>
+    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region"];
+
+    [Fact]
+    public void EveryRunningPartOfAFightComesBack()
+    {
+        var f = New(NewLife(), new Random(1)); Fill(f, GivenAgain); var back = New(NewLife(), new Random(1));
+        Assert.NotEqual(Told(f, GivenAgain), Told(back, GivenAgain));
+        Keeper.Load(Content, Bytes(f), SavedGame.PlayFormat, back.Keep);
+        Assert.Equal(Told(f, GivenAgain), Told(back, GivenAgain)); Assert.Equal(Bytes(f), Bytes(back));
+    }
+
+    /// <summary>Someone presses everything at random while two creatures strike. Whether the game was closed and opened along the way, or not, must make no difference.</summary>
+    [Theory]
+    [InlineData("human", "read_the_blade", 5)]
+    [InlineData("elf", "lucky_break", 6)]
+    [InlineData("goblin", "momentum", 7)]
+    [InlineData("slime", "borrowed_time", 8)]
+    [InlineData("human", "rewind", 9)]
+    [InlineData("dwarf", "grudgebearer", 10)]
+    public void AFightThatIsLeftAndReturnedToEndsTheSame(string race, string birthright, int seed)
+    {
+        string[] skills = ["power_strike", "ember_touch", "ember_bolt", "mana_shield", "second_wind", "berserker", "adrenaline", "counterblow", "parry", "battle_cry", "tactical_retreat", "gust_step", "backstab"];
+        (string, int, int, int) Play(int every)
+        {
+            var life = NewLife(race); foreach (var id in skills) life.Skills[id] = new SkillState { Id = id }; life.Birthright = new BirthrightState { Id = birthright }; life.LifeLevel = 9; life.Hp = LifeEngine.Derive(life).MaxHp;
+            var luck = new SavedLuck((ulong)seed); var f = New(life, luck); var hands = new Random(seed); int saves = 0, fights = 0, falls = 0;
+            string[] kinds = ["dire_boar", "forest_wolf"]; List<Foe> foes = [.. kinds.Select(id => Combat.MakeFoe(Content, Content.Creatures[id], 6))]; Bolt? bolt = null;
+            for (var i = 1; i <= 9000; i++)
+            {
+                switch (hands.Next(40))
+                {
+                    case 0 or 1 or 2: f.StartSwing(); break; case 3: f.RaiseGuard(); break; case 4: f.LowerGuard(); break; case 5: f.StartDodge(); break;
+                    case 6 or 7: f.StartSkill(skills[hands.Next(skills.Length)], foes); break; case 8: f.UseGift(foes[0]); break; case 9: f.FillWill(); break;
+                    case 10 or 11: f.SwingLands(foes[hands.Next(2)], hands.Next(180)); break; case 12: f.TechniqueLands(foes[hands.Next(2)], hands.Next(180)); break;
+                    case 13 or 14: foreach (var foe in foes) f.FoeStrikes(foe, hands.Next(4) > 0); break;
+                    case 15 or 16: if (bolt is not null) f.BoltLands(bolt, foes[hands.Next(2)]); bolt = null; break;
+                }
+                bolt ??= f.Release(); if (f.Advance(1 / 60.0) is not null) fights++;
+                if (f.Fallen && !f.InFight && hands.Next(200) == 0) { falls++; f.Revive(); }
+                for (var n = 0; n < 2; n++) if (!foes[n].Alive && !f.InFight && !f.Fallen) foes[n] = Combat.MakeFoe(Content, Content.Creatures[kinds[n]], 6);
+                if (every == 0 || i % every != 0) continue;
+                saves++; void Rest(Keeper k) { luck.State = k.It(luck.State); k.All(foes, k.Who); bolt = k.Maybe(bolt, b => LiveCombat.Keep(k, b)); }
+                var saved = Keeper.Save(Content, 1, k => { f.Keep(k); Rest(k); }); luck = new SavedLuck(0); f = New(Again(f.Life), luck);
+                Keeper.Load(Content, saved, 1, k => { f.Keep(k); Rest(k); });
+            }
+            return (Told(f, GivenAgain) + Convert.ToHexString(new SavedGame { Soul = new SoulRecord(), Life = f.Life }.Write(Content)) + luck.State, saves, fights, falls);
+        }
+        var whole = Play(0); var parted = Play(97); var often = Play(1);
+        Assert.Equal((92, 9000), (parted.Item2, often.Item2)); Assert.True(whole.Item3 > 3, "too few fights to tell"); Assert.True(whole.Item4 > 0, "nobody fell");
+        Assert.Equal(whole.Item1, parted.Item1); Assert.Equal(whole.Item1, often.Item1);
+    }
+
+    [Fact]
+    public void OnlyTheHourOfTheFallenRunsWhileTheGameIsClosed()
+    {
+        var f = New(NewLife(), new Random(1)); var hour = Spec.Time.RevivalWindowRealMinutes * 60;
+        f.PassedWhileAway(9999); Assert.Equal(0, f.Time);
+        var boar = Combat.MakeFoe(Content, Content.Creatures["dire_boar"], 9); f.Engage(boar); while (!f.Fallen) { f.Advance(0.1); f.FoeStrikes(boar, true); }
+        f.Advance(0.1); var left = f.RevivalSecondsLeft; var clock = f.Life.ClockMinutes;
+        f.PassedWhileAway(-500); Assert.Equal(left, f.RevivalSecondsLeft);   // a clock set back gives nothing
+        f.PassedWhileAway(600); Assert.Equal(left - 600, f.RevivalSecondsLeft, 6); Assert.Equal(clock, f.Life.ClockMinutes); Assert.False(f.LifeOver);
+        f.PassedWhileAway(hour); Assert.True(f.LifeOver); Assert.False(f.Revive()); Assert.Equal("dire_boar", f.KilledBy);
+    }
+
+    // ---- draws ----------------------------------------------------------------------
+
+    [Fact]
+    public void ADrawIsNeverRolledTwice()
+    {
+        var races = new HashSet<string>(); var deals = new HashSet<string>();
+        for (var seed = 0; seed < 40; seed++)
+        {
+            LifeState Dead() { var l = NewLife(); l.CurrentRegion = "sunfields"; l.LifeLevel = 9; l.Lifetime["fire"] = 50; l.Lifetime["melee"] = 40; l.Skills["parry"] = new SkillState { Id = "parry" }; return l; }
+            SoulRecord Soul() => new() { Lives = 2, EssenceBank = 5000 };
+            var luck = new SavedLuck((ulong)seed); luck.Next(); var drift = new SoulInTheDrift(Content, Soul(), Dead(), "dire_boar");
+            Assert.True(drift.Toggle(new(ImprintKind.AffinityMemory, "melee"))); Assert.True(drift.Toggle(new(ImprintKind.RaceInfluence, "humanoid"))); Assert.True(drift.Toggle(new(ImprintKind.AffinityMemory, "fire")));
+            var saved = SavedDraw.Rebirth(Content, drift, luck); var born = drift.BeReborn(luck, 77);
+
+            var other = new SavedLuck(999); var again = new SoulInTheDrift(Content, Soul(), Dead(), "dire_boar"); var back = SavedDraw.Again(Content, saved, again, other, 77);
+            Assert.Equal(born.Race.Id, back.Race.Id); Assert.Equal(drift.Deal!.Options.Select(o => o.Birthright.Id), again.Deal!.Options.Select(o => o.Birthright.Id)); Assert.Equal(Told(drift.Soul), Told(again.Soul)); Assert.Equal(luck.State, other.State);
+            races.Add(born.Race.Id); deals.Add(string.Join(",", drift.Deal.Options.Select(o => o.Birthright.Id)));
+        }
+        Assert.True(races.Count > 2); Assert.True(deals.Count > 10);
+    }
+
+    [Fact]
+    public void TheFirstDealIsNeverRolledTwice()
+    {
+        SoulRecord one = new(), two = new(); var luck = new SavedLuck(4); var birth = new FirstBirth(Content, one); foreach (var q in birth.Questions) birth.Answer(q.Id, q.Answers[1].Id);
+        var saved = SavedDraw.First(Content, birth, "elf", luck); var deal = birth.ChooseRace("elf", luck);
+        var other = new SavedLuck(0); var again = new FirstBirth(Content, two); var same = SavedDraw.Again(Content, saved, again, other);
+        Assert.Equal(deal.Options.Select(o => o.Birthright.Id), same.Options.Select(o => o.Birthright.Id)); Assert.Equal(Told(one), Told(two)); Assert.Equal("elf", again.Race!.Id); Assert.Equal(luck.State, other.State);
+    }
+
+    [Fact]
+    public void SavedLuckIsFairAndGoesOnFromWhereItWas()
+    {
+        var a = new SavedLuck(3); var sum = 0.0; var faces = new int[6];
+        for (var i = 0; i < 60000; i++) { sum += a.NextDouble(); faces[a.Next(6)]++; Assert.InRange(a.NextSingle(), 0f, 0.99999997f); Assert.InRange(a.Next(3, 5), 3, 4); }
+        Assert.InRange(sum / 60000, 0.49, 0.51); Assert.All(faces, n => Assert.InRange(n, 9500, 10500)); Assert.Equal(0, a.Next(1)); Assert.Equal(7, a.Next(7, 7));
+        var b = new SavedLuck(a.State); Assert.Equal(a.NextDouble(), b.NextDouble());
+    }
+
+    // ---- the whole save ----------------------------------------------------------------
+
+    private static byte[] Game() { var life = NewLife("elf"); life.CurrentRegion = "sunfields"; return new SavedGame { SavedAtUtc = new DateTime(2026, 12, 29, 1, 2, 3, DateTimeKind.Utc), Soul = new SoulRecord { Lives = 3 }, Life = life, Parts = { ["b"] = [1, 2], ["a"] = [] } }.Write(Content); }
+
+    [Fact]
+    public void AWholeSaveComesBack()
+    {
+        var saved = Game(); var back = SavedGame.Read(Content, saved);
+        Assert.Equal((3, "elf", 2026, DateTimeKind.Utc), (back.Soul.Lives, back.Life!.Race.Id, back.SavedAtUtc.Year, back.SavedAtUtc.Kind)); Assert.Equal([1, 2], back.Parts["b"]); Assert.Equal(saved, back.Write(Content));
+    }
+
+    [Fact]
+    public void AnyDamageIsNoticed()
+    {
+        var saved = Game();
+        for (var i = 0; i < saved.Length; i++) { var bad = (byte[])saved.Clone(); bad[i] ^= 4; Assert.Throws<InvalidDataException>(() => SavedGame.Read(Content, bad)); }
+        for (var n = 0; n < saved.Length; n += 7) Assert.Throws<InvalidDataException>(() => SavedGame.Read(Content, saved[..n]));
+        Assert.Throws<InvalidDataException>(() => SavedGame.Read(Content, new byte[4096]));
+    }
+
+    private static byte[] Sealed(byte[] saved, Action<byte[]> change) { var body = saved[..^32]; change(body); return [.. body, .. System.Security.Cryptography.SHA256.HashData(body)]; }
+
+    [Fact]
+    public void ANewerPartIsRefusedBeforeAnyoneContinues() { var game = SavedGame.Read(Content, Game()); game.Parts["play"] = [SavedGame.PlayFormat + 1, 0]; Assert.Throws<NewerSaveException>(() => SavedGame.Read(Content, game.Write(Content))); }
+
+    [Fact]
+    public void ANewerSaveIsToldApartFromADamagedOne() => Assert.Throws<NewerSaveException>(() => SavedGame.Read(Content, Sealed(Game(), b => b["SOULBOUND".Length]++)));
+
+    [Fact]
+    public void ASaveThatNamesSomethingTheGameLostIsRefusedByName()
+    {
+        void Refused(Action<LifeState> with, string id) { var life = NewLife(); life.CurrentRegion = "sunfields"; with(life); Assert.Contains(id, Assert.Throws<UnknownContentException>(() => SavedGame.Read(Content, new SavedGame { Soul = new SoulRecord(), Life = life }.Write(Content))).Message); }
+        Refused(l => l.Skills["gone_skill"] = new SkillState { Id = "gone_skill" }, "gone_skill"); Refused(l => l.FormId = "gone_form", "gone_form"); Refused(l => l.Birthright = new BirthrightState { Id = "gone_gift" }, "gone_gift");
+        Refused(l => l.Titles.Add("gone_title"), "gone_title"); Refused(l => l.CurrentRegion = "gone_region", "gone_region");
+    }
+
+    /// <summary>A save from the first version, kept as it was written. If this fails, players' souls no longer load: read the old layout too instead of changing this text.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-1.sav");
+        if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, Old().Write(Content));
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var old = Old();
+        Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equal(old.Life!.Skills.Keys, back.Life!.Skills.Keys); Assert.Equal(("human", 6, 31.5), (back.Life.Race.Id, back.Life.LifeLevel, back.Life.Hp));
+        var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); Assert.Equal(12.5, f.Time); Assert.True(f.InFight); Assert.Equal("dire_boar", f.Foes[0].Def.Id);
+    }
+
+    private static SavedGame Old()
+    {
+        var soul = new SoulRecord { Lives = 2, Depth = 1, EssenceBank = 40, LifetimeEssence = 90, Mercy = 1, Cruelty = 2, LastBirthright = "blink" }; soul.Ways["might"] = 3; soul.Codex.Add("parry"); soul.BirthrightsHeld.Add("blink"); soul.FirstWords["why"] = "home"; soul.DeathsByType["body"] = 2;
+        var life = LifeEngine.Create(Content, Content.Races["human"], 100); life.CurrentRegion = "sunfields"; life.LifeLevel = 6; life.Hp = 31.5; life.Skills["parry"] = new SkillState { Id = "parry", Points = 4, Level = 2 };
+        var f = New(life, new Random(1)); f.Advance(12.5); life.Hp = 31.5; f.Engage(new Foe { Def = Content.Creatures["dire_boar"], Level = 1, Lf = 1, Hp = 10, MaxHp = 20, Armor = 1 });
+        return new SavedGame { SavedAtUtc = new DateTime(2026, 12, 29, 0, 0, 0, DateTimeKind.Utc), Soul = soul, Life = life, Parts = { ["fight"] = Bytes(f) } };
+    }
+}
+
+/// <summary>The files: nothing good is ever overwritten by something worse, and nothing is deleted.</summary>
+public sealed class SoulStoreTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("soul").FullName;
+    public void Dispose() => Directory.Delete(_folder, true);
+
+    private string Now => Path.Combine(_folder, "soul.sav");
+    private string Before => Path.Combine(_folder, "soul.before.sav");
+    private string[] Aside => Directory.Exists(Path.Combine(_folder, "earlier")) ? Directory.GetFiles(Path.Combine(_folder, "earlier")) : [];
+    private static byte[] Soul(int lives) => new SavedGame { Soul = new SoulRecord { Lives = lives } }.Write(Content);
+    private static int Lives(string path) => SavedGame.Read(Content, File.ReadAllBytes(path)).Soul.Lives;
+    private SoulStore Open() { var s = new SoulStore(Content, _folder); Assert.True(s.Open()); return s; }
+
+    [Fact]
+    public void TheCopyBeforeIsKept()
+    {
+        using (var s = Open()) { Assert.Equal(SaveState.None, s.Now.State); for (var n = 1; n <= 3; n++) Assert.True(s.SaveNow(Soul(n))); Assert.Equal(3, s.Written); }
+        Assert.Equal((3, 2), (Lives(Now), Lives(Before)));
+        using var again = Open(); Assert.Equal((SaveState.Good, 3), (again.Now.State, again.Now.Game!.Soul.Lives)); Assert.Equal((SaveState.Good, 2), (again.Before.State, again.Before.Game!.Soul.Lives)); Assert.Empty(Aside);
+    }
+
+    [Theory]
+    [InlineData(false, SaveState.Damaged)]
+    [InlineData(true, SaveState.Newer)]
+    public void ASaveThatCannotBeReadIsMovedAsideAndNeverOverwritten(bool newer, SaveState state)
+    {
+        using (var s = Open()) { s.SaveNow(Soul(1)); s.SaveNow(Soul(2)); }
+        var bad = File.ReadAllBytes(Now); if (newer) { bad = bad[..^32]; bad["SOULBOUND".Length]++; bad = [.. bad, .. System.Security.Cryptography.SHA256.HashData(bad)]; } else bad[30] ^= 1;
+        File.WriteAllBytes(Now, bad);
+        using (var s = Open()) { Assert.Equal((state, SaveState.Good), (s.Now.State, s.Before.State)); Assert.Equal(1, s.Before.Game!.Soul.Lives); Assert.Equal(bad, File.ReadAllBytes(Now)); Assert.True(s.SaveNow(Soul(1))); Assert.True(s.SaveNow(Soul(5))); }
+        Assert.Equal(bad, File.ReadAllBytes(Assert.Single(Aside))); Assert.Equal((5, 1), (Lives(Now), Lives(Before)));
+    }
+
+    [Fact]
+    public void ANewSoulSetsTheOldOneAsideOnlyWhenItIsFirstSaved()
+    {
+        using (var s = Open()) { s.SaveNow(Soul(7)); s.SaveNow(Soul(8)); }
+        using (var s = Open()) s.BeginAnew();   // closed again before the new soul was born
+        Assert.Equal(8, Lives(Now)); Assert.Empty(Aside);
+        for (var n = 0; n < 3; n++) using (var s = Open()) { s.BeginAnew(); s.SaveNow(Soul(0)); s.SaveNow(Soul(0)); }
+        Assert.Equal(0, Lives(Now)); Assert.Equal([0, 0, 0, 0, 7, 8], Aside.Select(Lives).Order());
+    }
+
+    [Fact]
+    public void StoppedInTheMiddleOfASaveAGoodOneIsLeft()
+    {
+        using (var s = Open()) { s.SaveNow(Soul(1)); s.SaveNow(Soul(2)); }
+        File.WriteAllBytes(Path.Combine(_folder, "soul.new"), Soul(3)[..50]);                     // stopped while writing
+        using (var s = Open()) Assert.Equal(2, s.Now.Game!.Soul.Lives);
+        File.Delete(Before); File.Move(Now, Before);                                               // stopped between the two steps of the swap
+        using (var s = Open()) { Assert.Equal((SaveState.Good, 2), (s.Now.State, s.Now.Game!.Soul.Lives)); Assert.True(s.SaveNow(Soul(4))); }
+        Assert.Equal((4, 2), (Lives(Now), Lives(Before))); Assert.Empty(Aside);
+    }
+
+    [Fact]
+    public void TwoGamesNeverShareASoul() { using var one = Open(); using var two = new SoulStore(Content, _folder); Assert.False(two.Open()); Assert.False(two.SaveNow(Soul(9))); Assert.False(File.Exists(Now)); }
+
+    [Fact]
+    public void AFailedSaveIsTold()
+    {
+        using var s = Open(); s.SaveNow(Soul(1)); Directory.CreateDirectory(Path.Combine(_folder, "soul.new"));   // nothing can be written there now
+        Assert.False(s.SaveNow(Soul(2))); Assert.NotNull(s.Trouble); Assert.Equal(1, Lives(Now)); Directory.Delete(Path.Combine(_folder, "soul.new")); Assert.True(s.SaveNow(Soul(3))); Assert.Null(s.Trouble);
+    }
+
+    [Fact]
+    public void InAHurryOnlyTheLatestSaveCounts() { using (var s = Open()) { for (var n = 1; n <= 200; n++) s.Save(Soul(n)); s.Finish(); Assert.InRange(s.Written, 1, 200); } Assert.Equal(200, Lives(Now)); }
+}

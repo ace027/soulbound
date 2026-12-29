@@ -1,0 +1,79 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Soulbound.Rules;
+
+/// <summary>
+/// Everything one save holds: the soul (<see cref="SavedSoul"/>), the life it is living (<see cref="SavedLife"/>, the same bytes a region server keeps), and named parts the game adds about the place, the fight and the dice.
+/// A server that takes over a save needs only the first two; the parts belong to a world played alone.
+/// </summary>
+public sealed class SavedGame
+{
+    /// <summary>Raise this with any change an older version of the game must not touch, a new part included, because it would write the save again without it.</summary>
+    public const ushort Format = 1;
+    /// <summary>The version of the running play: the fight, the dungeon, and where everyone in the game's world is. They point to the same creatures, so they are saved as one part. Raise it when any of them saves something new, and read that only <c>if (k.Since(...))</c>.</summary>
+    public const byte PlayFormat = 1;
+    private const int HashBytes = 32;
+    private static readonly byte[] Magic = "SOULBOUND"u8.ToArray();
+
+    public DateTime SavedAtUtc { get; set; }
+    public required SoulRecord Soul { get; init; }
+    /// <summary>The life being lived, or the one that has just ended while its soul is in the Drift. Null before the first birth.</summary>
+    public LifeState? Life { get; init; }
+    public Dictionary<string, byte[]> Parts { get; init; } = [];
+
+    public byte[] Write(ContentSet c)
+    {
+        using var room = new MemoryStream(); using var w = new BinaryWriter(room);
+        w.Write(Magic); w.Write(Format); w.Write(SavedAtUtc.Ticks);
+        Part(w, SavedSoul.Write(c, Soul)); w.Write(Life is not null); if (Life is not null) Part(w, LifeBytes(Life));
+        w.Write(Parts.Count); foreach (var (name, bytes) in Parts.OrderBy(p => p.Key, StringComparer.Ordinal)) { w.Write(name); Part(w, bytes); }
+        w.Flush(); w.Write(SHA256.HashData(room.GetBuffer().AsSpan(0, (int)room.Length))); w.Flush();
+        return room.ToArray();
+    }
+
+    /// <summary>Read a save. Throws <see cref="InvalidDataException"/> if it is damaged, <see cref="NewerSaveException"/> if a newer game made it, and <see cref="UnknownContentException"/> if the game's data has lost something it names.</summary>
+    public static SavedGame Read(ContentSet c, byte[] saved)
+    {
+        // Whole first, then what made it: a damaged version number must not pass for a newer one.
+        if (saved.Length < Magic.Length + 2 + HashBytes || !saved.AsSpan(0, Magic.Length).SequenceEqual(Magic)) throw new InvalidDataException("this is no saved soul");
+        if (!SHA256.HashData(saved.AsSpan(0, saved.Length - HashBytes)).AsSpan().SequenceEqual(saved.AsSpan(saved.Length - HashBytes))) throw new InvalidDataException("the saved soul is damaged");
+        using var room = new MemoryStream(saved, 0, saved.Length - HashBytes); using var r = new BinaryReader(room); room.Position = Magic.Length;
+        if (r.ReadUInt16() > Format) throw new NewerSaveException();
+        try
+        {
+            var at = new DateTime(r.ReadInt64(), DateTimeKind.Utc); var soul = SavedSoul.Read(c, Part(r)); var life = r.ReadBoolean() ? LifeFrom(c, Part(r)) : null;
+            var parts = new Dictionary<string, byte[]>(); for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); parts[name] = Part(r); if (parts[name] is [var made, ..] && made > Newest(name)) throw new NewerSaveException(); }
+            Known(c, soul, life);
+            return new SavedGame { SavedAtUtc = at, Soul = soul, Life = life, Parts = parts };
+        }
+        catch (Exception e) when (e is EndOfStreamException or ArgumentException or FormatException or DecoderFallbackException) { throw new InvalidDataException("the saved soul makes no sense", e); }
+    }
+
+    private static byte[] LifeBytes(LifeState l) { using var room = new MemoryStream(); using var w = new BinaryWriter(room); SavedLife.Write(l, w); w.Flush(); return room.ToArray(); }
+    private static LifeState LifeFrom(ContentSet c, byte[] bytes)
+    {
+        if (bytes[0] > SavedLife.Format) throw new NewerSaveException();
+        using var r = new BinaryReader(new MemoryStream(bytes)); r.ReadByte(); if (r.ReadString() is var race && !c.Races.ContainsKey(race)) throw new UnknownContentException(race);
+        r.BaseStream.Position = 0; return SavedLife.Read(c, r);
+    }
+
+    /// <summary>A soul that names things the game no longer has would fail later, in the middle of play. Better to say so now.</summary>
+    private static void Known(ContentSet c, SoulRecord soul, LifeState? life)
+    {
+        void Has(bool known, string id) { if (!known) throw new UnknownContentException(id); }
+        foreach (var id in soul.PendingEchoes) Has(c.Skills.ContainsKey(id), id);
+        if (soul.PendingBirthright is { } echo) Has(c.Birthrights.ContainsKey(echo), echo); if (soul.PendingTitle is { } title) Has(c.Titles.ContainsKey(title), title);
+        if (life is null) return;
+        Has(c.Regions.ContainsKey(life.CurrentRegion), life.CurrentRegion);
+        foreach (var form in life.FormsTaken.Append(life.FormId)) Has(form == life.Race.Id || life.Race.Forms.Exists(f => f.Id == form), form);
+        foreach (var id in life.Skills.Keys) Has(c.Skills.ContainsKey(id), id); if (life.Learning is { } spell) Has(c.Skills.ContainsKey(spell), spell);
+        if (life.Birthright is { } born) Has(c.Birthrights.ContainsKey(born.Id), born.Id); foreach (var id in life.Titles.Concat(life.TitlesEarned)) Has(c.Titles.ContainsKey(id), id);
+    }
+
+    /// <summary>Every part begins with its version. The two draws have their own.</summary>
+    private static byte Newest(string part) => part is "draw" or "first" ? SavedDraw.Format : PlayFormat;
+
+    private static void Part(BinaryWriter w, byte[] bytes) { w.Write(bytes.Length); w.Write(bytes); }
+    private static byte[] Part(BinaryReader r) { var n = r.ReadInt32(); var bytes = n >= 0 ? r.ReadBytes(n) : []; return bytes.Length == n ? bytes : throw new InvalidDataException("the saved soul is cut short"); }
+}

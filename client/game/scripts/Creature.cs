@@ -72,6 +72,19 @@ public sealed partial class Creature : Actor
         Settle(0); Calm(); Ghost(0); Thaw();
     }
 
+    /// <summary>Everything about it that moves, so it goes on from the middle of whatever it was doing.</summary>
+    public void Keep(Keeper k)
+    {
+        Foe = k.Who(Foe); _rng.State = k.It(_rng.State); _mood = k.Pick(_mood); Position = k.It(Position); Yaw = k.It(Yaw); _home = k.It(_home); _goal = k.It(_goal); _homeYaw = k.It(_homeYaw); _timer = k.It(_timer);
+        _shove = k.It(_shove); _shoveWay = k.It(_shoveWay); _speed = k.It(_speed); _impact = k.It(_impact); _bob = k.It(_bob); _dead = k.It(_dead); _sink = k.It(_sink); _struck = k.It(_struck); _hidden = k.It(_hidden); _angered = k.It(_angered); Visible = k.It(Visible);
+        // A bolt's flight stretches its move, so the seconds are kept apart from which move it is.
+        var move = k.It(Array.FindIndex(Kind.Moves, m => m with { Seconds = _move.Seconds } == _move)); var seconds = k.It(_move.Seconds); var marked = k.It(_mark.Visible); var (at, yaw) = marked && !k.Loading ? _mark.Lies : default; at = k.It(at); yaw = k.It(yaw);
+        if (!k.Loading) return;
+        _move = Kind.Moves[move]; if (_move.Seconds != seconds) _move = _move with { Seconds = seconds };
+        _mark.Visible = marked; if (marked) Lay(at, yaw);
+        Model.Position = new Vector3(0, -_sink, 0); Thaw(); Settle(0); Ghost(0);
+    }
+
     private bool Spirit => Foe.Def.Tags.Contains("spirit");
     private LiveCreaturesAssumed Numbers => _fight.Life.Content.Config.Assumed.LiveCreatures;
 
@@ -246,9 +259,10 @@ public sealed partial class Creature : Actor
 
     private void Lay()
     {
-        var at = _move.Under ? _player.Position : Position; var floor = Position.Y;
-        _mark.Lay(_move.Shape, at, Yaw, _move.Length, _move.Width, _move.Tint, _move.Star, _den is null ? World.Height : (_, _) => floor);
+        Lay(_move.Under ? _player.Position : Position, Yaw);
     }
+
+    private void Lay(Vector3 at, float yaw) { var floor = Position.Y; _mark.Lay(_move.Shape, at, yaw, _move.Length, _move.Width, _move.Tint, _move.Star, _den is null ? World.Height : (_, _) => floor); }
 
     private void StartStrike()
     {

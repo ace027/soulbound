@@ -84,6 +84,9 @@ public partial class FallenScreen : CanvasLayer
         if (_sure > 0 && (_sure -= dt) <= 0) _let.Text = Ui.Word(_content, "fallen.let_go");
     }
 
+    /// <summary>Go on from the same moment: the screen doesn't fade in a second time, and a call stays called.</summary>
+    public void Keep(Keeper k) { _age = k.It(_age); _answer = k.It(_answer); _dark = k.It(_dark); }
+
     public static string Clock(double seconds) { var s = (int)Math.Ceiling(seconds); return $"{s / 60:00}:{s % 60:00}"; }
 
     /// <summary>Nobody else is in the world yet, so a call goes unanswered unless a test answers it.</summary>
@@ -105,7 +108,9 @@ public partial class FallenScreen : CanvasLayer
     }
 
     /// <summary>Go dark. True once nothing can be seen.</summary>
-    public bool FadeOut(float dt) { Watch(false); _dark += dt / 1.6f; _veil.Color = _veil.Color with { A = Mathf.Clamp(_dark, 0, 1) }; return _dark >= 1.1f; }
+    public bool FadeOut(float dt) { Watch(false); _dark += dt / 1.6f; _veil.Color = _veil.Color with { A = Mathf.Clamp(_dark, 0, 1) }; return Dark; }
+    public bool Dark => _dark >= 1.1f;
+    internal Button HelpButton => _call;
 
     /// <summary>The hour, as a ring that empties.</summary>
     private sealed partial class Dial : Control

@@ -166,6 +166,8 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
     public IReadOnlyList<SoulQuestion> Questions => content.SoulQuestions;
     /// <summary>The Humanoids that have rules data.</summary>
     public IReadOnlyList<RaceDef> Races { get; } = content.Config.Assumed.Slice.Races.Where(content.Races.ContainsKey).Select(id => content.Races[id]).Where(r => r.Category == "humanoid").ToList();
+    /// <summary>The answers given so far, by question.</summary>
+    public IReadOnlyDictionary<string, string> Answers => _answers.ToDictionary(a => a.Key, a => a.Value.Id);
     public RaceDef? Race { get; private set; }
     public BirthrightDeal? Deal { get; private set; }
 

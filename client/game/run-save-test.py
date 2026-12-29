@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Closes the game and opens it again at every awkward moment, and checks that nothing is lost, gained or rolled twice.
+
+    python3 client/game/run-save-test.py [--godot PATH] [--only NAME] [--keep FOLDER]
+
+Build the project and import it once first (see README.md). It takes about ten minutes on four cores, needs no window, and never touches the player's own soul: every run gets a folder of its own.
+"""
+import argparse
+import concurrent.futures
+import hashlib
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+class Failed(Exception):
+    pass
+
+
+class Test:
+    """One player's folder, and the sittings played in it."""
+
+    def __init__(self, name, room, godot):
+        self.name, self.godot, self.folder, self.log = name, godot, os.path.join(room, name), []
+
+    def game(self, *options, killed=False, wait=True, folder=None):
+        begun = time.time()
+        command = [self.godot, "--headless", "--fixed-fps", "60", "--path", HERE, "--", f"--save={folder or self.folder}", *options]
+        run = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+        if not wait:
+            return run
+        try:
+            out, _ = run.communicate(timeout=150)
+        except subprocess.TimeoutExpired:
+            run.kill()
+            raise Failed(f"{options} never ended")
+        lines = [l for l in out.splitlines() if l and not l.startswith(("Godot Engine", "Bodies not final", "Frames:"))]
+        self.log += [f"  > {' '.join(options)}   ({time.time() - begun:.0f} s)"] + [f"    {l}" for l in lines]
+        wrong = [l for l in lines if l.startswith("FAIL") or "Exception" in l or l.startswith(("ERROR", "SCRIPT ERROR"))]
+        if wrong or not killed and run.returncode != 0:
+            raise Failed(f"{options} ended with {run.returncode}: {wrong}")
+        return lines
+
+    def must(self, true, what):
+        self.log.append(f"    {'ok  ' if true else 'FAIL'} {what}")
+        if not true:
+            raise Failed(what)
+
+    def same(self, a, b, start, what):
+        one, two = (next((l for l in lines if l.startswith(start)), None) for lines in (a, b))
+        self.must(one is not None and one == two, f"{what}: {one}" if one == two else f"{what}: {one} | {two}")
+
+    def path(self, name="soul.sav"):
+        return os.path.join(self.folder, name)
+
+    def aside(self):
+        folder = self.path("earlier")
+        return [os.path.join(folder, f) for f in sorted(os.listdir(folder))] if os.path.isdir(folder) else []
+
+
+def told(lines, start):
+    return next(l[len(start):].strip() for l in lines if l.startswith(start))
+
+
+def whole(name, seconds, leaves, *options):
+    """A run with saves in the middle ends the same as one without, down to the last bit."""
+    def test(t):
+        one = t.game(f"--play={seconds}", *options, folder=t.folder + "-whole")
+        for n, leave in enumerate(leaves):
+            t.game(f"--play={seconds}", f"--leave={leave}", *options, *(["--continue", "--away=0"] if n else []))
+        two = t.game(f"--play={seconds}", "--continue", "--away=0", *options)
+        t.same(one, two, "Played", "in parts it reports the same")
+        t.same(one, two, "All of it", "and the soul, the life, the fight, every creature and the dice are the same")
+    return name, test
+
+
+def born(t):
+    """Begin with the life the first test left behind."""
+    shutil.copytree(os.path.join(os.path.dirname(t.folder), "birth"), t.folder)
+
+
+def birth(t):
+    a = t.game("--saving=deal-crash", killed=True)
+    b = t.game("--saving=deal-again")
+    t.same(a, b, "Dealt", "killed while the first birthrights were on the screen, the same ones are back")
+    t.must(told(t.game("--saving=back", "--away=0"), "Back with") == told(b, "Left with"), "the first life goes on where it was")
+
+
+def fight(t):
+    born(t)
+    a = t.game("--saving=fight")
+    before = open(t.path(), "rb").read()
+    b = t.game("--saving=fight-again")
+    t.must(told(a, "Left with") == told(b, "Back with"), "closed in a fight, everything is exactly as it was")
+    t.same(a, b, "In the fight", "the fight waited")
+    open(t.path(), "wb").write(before)
+    t.game("--saving=fight-waits")
+
+
+def fallen(t):
+    born(t)
+    left = int(told(t.game("--saving=fall"), "Hour left:"))
+    after = int(told(t.game("--saving=fallen-again", "--away=600"), "Hour left:"))
+    t.must(595 <= left - after <= 602, f"ten minutes away take ten minutes of the hour: {left} s, then {after} s")
+    look = t.game("--saving=look", "--away=0"); t.must(any("Fallen," in l and "left" in l for l in look), "the start screen tells how much is left")
+    look = t.game("--saving=look", "--away=8000"); t.must(any("run out" in l for l in look), "and that the hour ran out")
+    a = t.game("--saving=drift", "--away=8000")
+    b = t.game("--saving=draw", "--away=8000", killed=True)
+    t.same(a, b, "In the Drift", "closed in the Drift, the same life ends again, and is counted once")
+    c = t.game("--saving=draw-again")
+    t.same(b, c, "Drawn", "killed while the wheel turned, the same race and the same birthrights are back")
+    d = t.game("--saving=wake")
+    t.same(b, d, "Drawn", "and once more")
+    t.must(told(t.game("--saving=back", "--away=0"), "Back with") == told(d, "Left with"), "the next life goes on where it was")
+
+
+def crash(t):
+    undone = []
+    for at in (7, 23.3, 41, 55.5):
+        t.game("--play=100", f"--crash={at}", *(["--continue", "--away=0"] if undone else []), killed=True)
+        lines = t.game("--play=0", "--continue", "--away=0")
+        undone.append(at - float(re.search(r"Played ([\d.]+) s", next(l for l in lines if l.startswith("Played")))[1]))
+    t.must(max(undone) <= 5.6, f"killed four times, it undid at most five seconds: {[round(u, 1) for u in undone]} (rounded to whole seconds played)")
+
+
+def seal(body):
+    return body + hashlib.sha256(body).digest()
+
+
+class Files:
+    """The two files of a soul, as they were and with something wrong."""
+
+    def __init__(self, t):
+        born(t); self.t = t; self.good, self.before = (open(t.path(n), "rb").read() for n in ("soul.sav", "soul.before.sav"))
+        self.damaged = self.good[:300] + bytes([self.good[300] ^ 1]) + self.good[301:]
+        self.newer = seal(self.good[:9] + struct.pack("<H", struct.unpack("<H", self.good[9:11])[0] + 1) + self.good[11:-32])
+
+    def put(self, now, then):
+        shutil.rmtree(self.t.path("earlier"), ignore_errors=True)
+        for name, content in (("soul.sav", now), ("soul.before.sav", then)):
+            with open(self.t.path(name), "wb") as f: f.write(content)
+
+    def aside(self):
+        return sorted(open(f, "rb").read() for f in self.t.aside())
+
+
+def unreadable(t):
+    f = Files(t)
+    for bad, word in ((f.damaged, "damaged"), (f.newer, "newer version")):
+        f.put(bad, f.before)
+        look = t.game("--saving=look"); t.must(any(word in l for l in look) and any("good copy" in l for l in look), f"a save that is {word} is told, and the copy before it offered")
+        t.must(open(t.path(), "rb").read() == bad and not t.aside(), "only looking changes nothing")
+        t.game("--saving=back"); t.must(f.aside() == [bad], "after going on from the copy, the bad file is kept as it was")
+    f.put(f.damaged, f.newer); look = t.game("--saving=look"); t.must("Buttons: new close" in look, "with both files unreadable, only a new soul is offered")
+    t.game("--saving=new-deal"); t.must(f.aside() == sorted([f.damaged, f.newer]), "and both are kept")
+
+
+def anew(t):
+    f = Files(t)
+    t.game("--saving=new"); t.must(open(t.path(), "rb").read() == f.good and not t.aside(), "a new soul that was never born replaces nothing")
+    t.game("--saving=new-deal"); t.must(f.aside() == sorted([f.good, f.before]), "one that was sets the old soul aside")
+    f.put(f.good, f.before); t.game("--saving=full")
+
+
+def windows(t):
+    born(t); other = t.game("--play=1000000", "--continue", wait=False)
+    try:
+        for line in other.stdout:
+            if line.startswith("Back as"): break
+        look = t.game("--saving=look"); t.must("Buttons: again close" in look, "a second window won't touch the soul while the first is open")
+    finally:
+        other.kill(); other.wait()
+    t.game("--saving=again")
+
+
+TESTS = [
+    whole("fights", 100, [13.5, 33, 61.2, 80]), whole("skills", 80, [7.7, 20, 31, 44.4, 60], "--spells"), whole("rebirths", 100, [24, 27.5, 29, 50, 66, 85, 86], "--careless"),
+    whole("rescues", 90, [10, 21, 40, 55], "--careless", "--rescue"), whole("rewind", 50, [6, 21, 33], "--gift=rewind", "--race=elf", "--spells"), whole("slime", 50, [9, 25, 38], "--gift=borrowed_time", "--race=slime", "--careless"),
+    ("fight", fight), ("fallen", fallen), ("crash", crash), ("unreadable", unreadable), ("anew", anew), ("windows", windows),
+]
+
+
+def main():
+    ask = argparse.ArgumentParser(); ask.add_argument("--godot", default=os.environ.get("GODOT", "godot")); ask.add_argument("--only"); ask.add_argument("--keep"); ask.add_argument("--quiet", action="store_true"); asked = ask.parse_args()
+    room = asked.keep or tempfile.mkdtemp(prefix="soulbound-saves-"); os.makedirs(room, exist_ok=True); begun = time.time(); failed = []
+
+    def play(item):
+        t = Test(item[0], room, asked.godot)
+        try:
+            item[1](t); return t, None
+        except Exception as e:
+            return t, f"{type(e).__name__}: {e}"
+
+    with concurrent.futures.ThreadPoolExecutor(max(2, min(6, os.cpu_count() or 2))) as pool:
+        # The other hand-played tests begin with the life this one leaves.
+        first = pool.submit(play, ("birth", birth)); rest = [i for i in TESTS if asked.only is None or i[0] in asked.only.split(",")]
+        bots = [pool.submit(play, i) for i in rest if i[1].__name__ == "test" or i[0] == "crash"]; first.result(); hands = [pool.submit(play, i) for i in rest if i[1].__name__ != "test" and i[0] != "crash"]
+        for t, wrong in (done.result() for done in [first, *bots, *hands]):
+            print(f"{'FAIL' if wrong else 'ok  '} {t.name}{': ' + wrong if wrong else ''}")
+            if wrong or not asked.quiet: print("\n".join(t.log))
+            if wrong: failed.append(t.name)
+    if not asked.keep: shutil.rmtree(room, ignore_errors=True)
+    print(f"{'Failed: ' + ', '.join(failed) if failed else 'Everything came back.'} {time.time() - begun:.0f} s"); return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -102,6 +102,17 @@ public partial class Player : Actor
         Settle(0); Thaw();
     }
 
+    /// <summary>Everything about the body that moves, so it goes on from the middle of a step, a swing or a leap.</summary>
+    public void Keep(Keeper k)
+    {
+        Position = k.It(Position); Yaw = k.It(Yaw); _velocity = k.It(_velocity); _floor = k.It(_floor); _air = k.It(_air); _busy = k.It(_busy); _swingAge = k.It(_swingAge); _wantSwing = k.It(_wantSwing); _shove = k.It(_shove); _drawn = k.It(_drawn);
+        _dodgeWay = k.It(_dodgeWay); _shoveWay = k.It(_shoveWay); _dodge = k.It(_dodge); _jumps = k.It(_jumps); _leap = k.It(_leap); _leapSpeed = k.It(_leapSpeed); _leapWay = k.It(_leapWay); _grounded = k.It(_grounded); _swingDone = k.It(_swingDone); _guardShown = k.It(_guardShown);
+        _swing = _fight.Shown(k, _swing); _strike = _fight.Shown(k, _strike); _cast = _fight.Shown(k, _cast); _target = k.One(Creatures, _target); _strikeAge = k.It(_strikeAge); _wantSkill = k.It(_wantSkill); _castAge = k.It(_castAge); _slot = k.It(_slot); Down = k.It(Down);
+        if (!k.Loading) return;
+        if (_strike is { } strike) { _look = StrikeLook.Of(strike.Id); _glow = _fight.IsSpell(strike.Id) ? Aspects.Tint(_fight.Life.Content.Skills[strike.Id].Aspect) : Gold; }
+        Settle(0); Thaw();
+    }
+
     public void Step(float dt, Intent want)
     {
         _aim = want.Aim; Aura.Step(dt);
