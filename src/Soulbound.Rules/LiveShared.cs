@@ -126,7 +126,7 @@ public sealed partial class LiveCombat
     public void Replace(LiveCombat before)
     {
         SkillStirred = before.SkillStirred; GiftStirred = before.GiftStirred; Struck = before.Struck; Harmed = before.Harmed; Healed = before.Healed; Shielded = before.Shielded; Fizzled = before.Fizzled; Learned = before.Learned; EarnedInPeace = before.EarnedInPeace;
-        Took = before.Took; Flared = before.Flared; Broke = before.Broke;
+        Took = before.Took; Flared = before.Flared; Broke = before.Broke; Drowns = before.Drowns; LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
     }
 
     /// <summary>Another player's Battle Cry gives this one heart as well. Two never add up.</summary>

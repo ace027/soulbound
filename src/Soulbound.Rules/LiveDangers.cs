@@ -32,6 +32,7 @@ public sealed partial class LiveCombat
     {
         var before = Life.Hp;
         LifeEngine.Advance(Life, seconds / 60, playing: !Fallen);   // the hour spent fallen isn't time lived
+        if (Mirrors) { Dangers?.Show(seconds, InFight); Life.LingeringSeconds += Lingers ? seconds : 0; return; }   // the region says what the land does
         if (before > 0)
         {
             if (Sheltered && Lingers) { Life.LingeringDamage = 0; Treated?.Invoke(); }
@@ -43,8 +44,26 @@ public sealed partial class LiveCombat
     /// <summary>Harm that no creature does and no guard, armor or shield stops.</summary>
     private void Suffers(double damage, string? cause)
     {
+        if (Mirrors) { Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - damage); StopCasting(); return; }   // a good guess, but only the region ends a life
         var most = LifeEngine.Derive(Life).MaxHp; Life.Hp = Math.Max(GiftKeepsStanding(null, damage, cause) ? 1 : 0, Life.Hp - damage); StepOut(); Wake(); StopCasting(); StopTaking(); ThrownOff();
         if (InFight) { _result.DamageTaken += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / most); }
         if (Fallen) Falls(null, cause);
+    }
+
+    /// <summary>Show what a region says of the dangers of the land.</summary>
+    /// <param name="amount">Seconds until it comes, or the health it took.</param>
+    public void Show(Omen what, string id, double amount)
+    {
+        if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
+        if (what == Omen.Hurts) LandHurt?.Invoke(amount); else if (what == Omen.Ends) { Life.LingeringDamage = 0; Treated?.Invoke(); }
+        else Dangers?.Show(what, id, _c.Config.Spec.Hazards.Regions.Values.Any(r => r.Sudden == id), Outside.DangerTier, amount);
+    }
+
+    /// <summary>Tell a region everything the land does.</summary>
+    /// <param name="told">What, which one, and seconds until it comes or the health it took.</param>
+    public void Listen(Action<Omen, string, double> told)
+    {
+        LandHurt += damage => told(Omen.Hurts, "", damage); Treated += () => told(Omen.Ends, "", 0); if (Dangers is not { } land) return;
+        land.Announced += what => told(Omen.Comes, what.Id, land.SecondsLeft); land.Struck += what => told(Omen.Strikes, what.Id, 0); land.Avoided += what => told(Omen.Misses, what.Id, 0); land.Ignored += what => told(Omen.Nothing, what.Id, 0);
     }
 }

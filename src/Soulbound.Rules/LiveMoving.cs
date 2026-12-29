@@ -18,7 +18,7 @@ public sealed partial class LiveCombat
     {
         if (Fallen) return 0;
         var most = LifeEngine.Derive(Life).MaxHp; var damage = Soulbound.Rules.Falls.Share(Life, meters, water) * most;
-        if (Soulbound.Rules.Falls.Softens(Life, meters, water)) { PracticeGift(); GiftStirred?.Invoke("cats_fall"); }
+        if (!Mirrors && Soulbound.Rules.Falls.Softens(Life, meters, water)) { PracticeGift(); GiftStirred?.Invoke("cats_fall"); }
         if (damage <= 0) return 0;
         Suffers(damage, DeathCause.Fall); return damage;
     }
