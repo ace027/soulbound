@@ -186,7 +186,7 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 
 ## Race skills (rules only)
 
-What the skills of the races and forms do, for the races that can't be played yet. So far the Undead, the Constructs, Lamia and Ogre, the four beasts and the four dragonkin. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
+What the skills of the races and forms do, for the races that can't be played yet. All 23 are in: 427 skills, of which 87 wait for something the game lacks. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
 
 - `RaceSkills.cs` holds the data's shape and the validator. `Of(life)` lists the skills a life has: a form's skill stays for the whole life. `BodyOf(life)` says what its body can and can't do, where the newest form's number counts. `Plan` says what one use does and costs.
 - `RacePowers.cs`: one `RacePowers` for a life answers what the fight asks: `Struck` and `Reflects`, `Deals`, `Blow`, `Rise`, `Meal`, `Sun`, `Consecrated`, `Mends` and so on. It changes only its `RaceRecord`. The caller owns health, Will, motes and the clock.
@@ -200,6 +200,7 @@ What the skills of the races and forms do, for the races that can't be played ye
 - **Breath:** a skill with `breath` is a spell of the body, and `own_element` among its tags becomes the element of that life. `RacePowers.Spells` counts for breath too, `BreathElements` says what it can be, and `KillReadies` whether a kill ends its rest. The caller counts the rest, `Tomes` and the worth of the `Hoard`.
 - **Two bodies** (`shifts`): the caller sets `RaceRecord.Shifted` when `Shifts` seconds are over, keeps the share of health, and lets the gear wait. `Hunted` says from how near guards strike on sight, and the way to the trader at the gate stays open. `WyrmHuntersCome` leaves whoever keeps the Peaceful Vow alone, unless there is a bounty on them.
 - **A Mythic skill for a Dragonblood:** ask `RacePowers.Earns` beside `LifeEngine.RuleHolds`. `soulKeeps` names a skill that belongs to the soul from then on: whoever connects souls gives it to every later life.
+- **Spirits** (`Spirits.cs`, `spirit` in the data): one `SpiritBody` for every life whose category is Spirit by now, so also for a Phoenix. `Tick` moves its Manifestation, takes and gives Resonance and lets a Dryad fade; `Struck`, `Pays`, `Echo`, `Wind`, `Contest` and `Reform` are the rest. Save `SpiritRecord` with the life. The caller knows where echoes, woods and storms are, what is made of iron, and where the Anchor stands. `Strength` counts for everything a Dryad does and heals.
 - **Bonuses of one kind don't add up**, whichever skills they come from: the best of those that work now counts. A skill with `needs` sleeps in a body of another category.
 
 ## The calendar and the rifts (rules only)
