@@ -50,7 +50,7 @@ public sealed class SpiritRecord
     public double Faded { get; set; }
     /// <summary>Minutes for which it doesn't fade, wherever it goes.</summary>
     public double RootedFor { get; set; }
-    /// <summary>The share of its health that the Anchor has left, and the minute of the life's clock at which it last lost some.</summary>
+    /// <summary>The share of its health that the Anchor has left, and the minute at which it last lost some, without those that passed for the body alone (<see cref="RaceRecord.Skipped"/>).</summary>
     public double Anchor { get; set; } = 1;
     public double AnchorHurtAt { get; set; } = double.NegativeInfinity;
 }
@@ -142,17 +142,19 @@ public sealed class SpiritBody(LifeState life, RacePowers powers, SpiritRecord r
     public bool Pays(double cost) { if (record.Resonance <= cost || !Touches) return false; record.Resonance -= cost; return true; }
     public void Give(double resonance) => record.Resonance = Math.Clamp(record.Resonance + resonance, 0, Most);
 
+    private double Now => life.ClockMinutes - powers.Record.Skipped;
     /// <summary>What is left of the Anchor, mended if nothing took any of it for long enough.</summary>
-    public double Anchor => life.ClockMinutes - record.AnchorHurtAt >= Rules.AnchorMendsDays * _c.Config.Spec.Time.InGameDayRealMinutes && record.Anchor > 0 ? 1 : record.Anchor;
+    public double Anchor => Now - record.AnchorHurtAt >= Rules.AnchorMendsDays * _c.Config.Spec.Time.InGameDayRealMinutes && record.Anchor > 0 ? 1 : record.Anchor;
     /// <summary>A foe strikes at the Anchor. False if that was the last of it: a spirit that is dispersed then is dead, and any other has to find a new one.</summary>
-    public bool AnchorStruck(double damage) { record.Anchor = Math.Max(0, Anchor - damage / Rules.AnchorHealth); record.AnchorHurtAt = life.ClockMinutes; return record.Anchor > 0; }
+    public bool AnchorStruck(double damage) { record.Anchor = Math.Max(0, Anchor - damage / Rules.AnchorHealth); record.AnchorHurtAt = Now; return record.Anchor > 0; }
     /// <summary>
     /// It has dispersed. True if it comes back at its Anchor, false if that took the last of the Anchor and the life is over.
     /// The caller lets one in-game day pass at once, on the body's clock only: age and lessons, but no deadline, and never the world's clock.
     /// </summary>
     public bool Reform()
     {
-        record.Anchor = Math.Max(0, Anchor - Rules.AnchorLosesEachTime); record.AnchorHurtAt = life.ClockMinutes; if (record.Anchor <= 1e-9) return false;
+        record.Anchor = Math.Max(0, Anchor - Rules.AnchorLosesEachTime); record.AnchorHurtAt = Now; if (record.Anchor <= 1e-9) return false;
+        powers.Record.Skipped += _c.Config.Spec.Time.InGameDayRealMinutes;
         record.Resonance = Most * Rules.ReformsWith; record.Manifestation = record.Target = 0; record.Scattered = 0; return true;
     }
 

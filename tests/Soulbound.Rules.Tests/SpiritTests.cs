@@ -111,7 +111,8 @@ public class SpiritTests
     [Fact]
     public void TheAnchorWearsOut()
     {
-        var day = C.Config.Spec.Time.InGameDayRealMinutes; var (l, _, body) = Born("wisp"); Assert.True(body.Reform()); Assert.Equal(0.5, body.Anchor); l.ClockMinutes += 2 * day; Assert.Equal(0.5, body.Anchor); l.ClockMinutes += day; Assert.Equal(1, body.Anchor); Assert.True(body.Reform()); l.ClockMinutes += day; Assert.False(body.Reform());
+        var day = C.Config.Spec.Time.InGameDayRealMinutes; var (l, _, body) = Born("wisp"); Assert.True(body.Reform()); l.ClockMinutes += day;   // the day that it was gone passed for it alone, so it mends nothing
+        Assert.Equal(0.5, body.Anchor); l.ClockMinutes += 2 * day; Assert.Equal(0.5, body.Anchor); l.ClockMinutes += day; Assert.Equal(1, body.Anchor); Assert.True(body.Reform()); l.ClockMinutes += 3 * day; Assert.False(body.Reform());
         var (own, _, struck) = Born("wisp"); Assert.True(struck.AnchorStruck(80)); Assert.Equal(0.6, struck.Anchor, 9); Assert.True(struck.Reform()); Assert.False(struck.AnchorStruck(20)); own.ClockMinutes += 9 * day; Assert.Equal(0, struck.Anchor);
     }
 
