@@ -149,12 +149,12 @@ public sealed class SpiritBody(LifeState life, RacePowers powers, SpiritRecord r
     public bool AnchorStruck(double damage) { record.Anchor = Math.Max(0, Anchor - damage / Rules.AnchorHealth); record.AnchorHurtAt = Now; return record.Anchor > 0; }
     /// <summary>
     /// It has dispersed. True if it comes back at its Anchor, false if that took the last of the Anchor and the life is over.
-    /// The caller lets one in-game day pass at once, on the body's clock only: age and lessons, but no deadline, and never the world's clock.
+    /// The in-game day that it was gone has passed when this returns, for the body alone (<see cref="RacePowers.PassAlone"/>): age and lessons, but no deadline, and never the world's clock.
     /// </summary>
     public bool Reform()
     {
         record.Anchor = Math.Max(0, Anchor - Rules.AnchorLosesEachTime); record.AnchorHurtAt = Now; if (record.Anchor <= 1e-9) return false;
-        powers.Record.Skipped += _c.Config.Spec.Time.InGameDayRealMinutes;
+        powers.PassAlone(1);
         record.Resonance = Most * Rules.ReformsWith; record.Manifestation = record.Target = 0; record.Scattered = 0; return true;
     }
 
