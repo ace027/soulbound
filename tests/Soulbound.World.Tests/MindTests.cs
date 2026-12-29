@@ -35,6 +35,34 @@ public class MindTests
         land.Pass(20, () => boar.Mood == Mood.Strike); p.At += Space.Facing(boar.MarkYaw + MathF.PI / 2) * 5; var hp = p.Fight.Life.Hp; var n = body.Blows.Count; land.Pass(0.5); Assert.True(p.Fight.Life.Hp >= hp); Assert.True(body.Blows.Count == n || body.Blows[^1].Damage == 0);
     }
 
+    /// <summary>From the moment the mark shows until the blow is due, for the first blows of a fight.</summary>
+    private static (float First, float Second, Paper Body) Signs(string kind, Action<LiveCombat>? with = null)
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); with?.Invoke(p.Fight); var (one, body) = land.Put(kind, 0, 3); one.Wake(p); if (!one.Angry) one.Provoke(p); List<float> signs = [];
+        for (var i = 0; i < 60 * 60 && signs.Count < 2; i++) { var was = one.Mood; land.Pass(Meadow.Dt); p.Fight.Life.Hp = LifeEngine.Derive(p.Fight.Life).MaxHp; if (one.Mood == Mood.WindUp && was != Mood.WindUp) signs.Add(one.BlowIn!.Value); }
+        Assert.Equal(2, signs.Count); return (signs[0], signs[1], body);
+    }
+
+    [Fact]
+    public void EveryAmbusherGivesTheFullSignBeforeItsFirstBlowAndOnlyThen()
+    {
+        var land = new Meadow(); var kinds = land.Content.Creatures.Values.Where(d => d.Behavior == "ambusher" && Kind.Wild.Concat(Kind.All).Any(k => k.Id == d.Id)).ToList(); Assert.Contains(kinds, d => d.Id == "mimic"); Assert.True(kinds.Count > 3);
+        foreach (var d in kinds)
+        {
+            var usual = Kind.Of(d.Id)!.Moves.Max(m => m.WindUp + m.Impact); var plain = Signs(d.Id); Assert.True(plain.First > 0.97f, $"{d.Id}: {plain.First}"); Assert.True(plain.Second <= usual + 0.02f, $"{d.Id}: {plain.Second}");
+            var warned = Signs(d.Id, f => f.Life.Skills["danger_sense"] = new SkillState { Id = "danger_sense" }); Assert.True(warned.First > 1.97f, $"{d.Id}: {warned.First}"); Assert.True(warned.Second <= usual + 0.02f); Assert.Equal(1, warned.Body.Sprung);
+        }
+        Assert.Equal(0, Signs("dire_boar").Body.Sprung);
+    }
+
+    [Fact]
+    public void ItSaysWhenItStandsOpen()
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); var (one, _) = land.Put("death_knight", 0, 6); one.Provoke(p); var open = 0;
+        for (var i = 0; i < 60 * 30; i++) { land.Pass(Meadow.Dt); p.Fight.Life.Hp = LifeEngine.Derive(p.Fight.Life).MaxHp; Assert.Equal(one.Mood == Mood.Open, one.Foe.Open); if (one.Foe.Open) open++; }
+        Assert.True(open > 0);
+    }
+
     [Fact]
     public void ItGivesUpTheChaseGoesHomeAndHeals()
     {

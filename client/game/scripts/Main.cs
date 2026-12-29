@@ -206,7 +206,7 @@ public partial class Main : Node3D
 
     private Creature Spawn(Kind kind, Vector3 at, float yaw = 0, int room = -1, WorldGroup? of = null, int nth = 0)
     {
-        var c = new Creature { Attacked = OnAttacked, Others = _creatures, Beasts = _beasts, Mauled = OnMauled, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)), Wondered = w => _hud.Notice("wary", _content.Name("creature", w.Kind.Id)), Betrayed = OnBetrayed }; AddChild(c);
+        var c = new Creature { Attacked = OnAttacked, Others = _creatures, Beasts = _beasts, Mauled = OnMauled, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)), Wondered = w => _hud.Notice("wary", _content.Name("creature", w.Kind.Id)), Betrayed = OnBetrayed, Sprung = OnSprung }; AddChild(c);
         c.Setup(kind, _world, _fight, _effects, _player, at, yaw, of is null ? (ulong)(_creatures.Count + 1 + _soul.Lives * 100) : (ulong)of.Number * 8 + (ulong)nth + 100000, room < 0 ? null : _dungeon, room, of?.Level ?? 1, of?.Number ?? -1); _creatures.Add(c);
         return c;
     }
@@ -315,7 +315,7 @@ public partial class Main : Node3D
 
     // ---- what happens in a fight -------------------------------------------------
 
-    private void OnStruck(Creature by, double damage, int step) => OnStruck(by, damage, step, _fight.CurrentSwing is { Staggers: true }, _fight.CurrentSwing is { Counter: true }, _player);
+    private void OnStruck(Creature by, double damage, int step) => OnStruck(by, damage, step, _fight.SwingThrew, _fight.CurrentSwing is { Counter: true }, _player);
 
     /// <param name="striker">Whose picture stops with the creature's. Null when a server says so a moment later: the swing has gone on by then.</param>
     private void OnStruck(Creature by, double damage, int step, bool staggers, bool counter, Player? striker)
@@ -326,6 +326,7 @@ public partial class Main : Node3D
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", heavy ? new Color("ffd56b") : Colors.White, heavy ? 1.15f : 0.9f); Critical(by); _effects.Shake = Math.Max(_effects.Shake, heavy ? 0.75f : 0.4f);
         Freeze(heavy ? Freezes.Heavy : Freezes.Light, by, striker);
         if (staggers && by.Foe.Alive) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
+        else if (striker is not null && _fight.SwingWithstood && by.Foe.Alive) _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.withstood"), Colors.LightGray, 0.45f);
         if (counter) Countered(by);
     }
 

@@ -38,6 +38,13 @@ public partial class Main
     /// <summary>Anything but at peace: in a fight or chasing, held or asleep, on the way home, lying there, or waiting for the player's word.</summary>
     private bool Busy(int number) { foreach (var c in _creatures) if (c.Mind.Herd == number && c.Mind.Mood is not (Mood.Rest or Mood.Roam)) return true; return false; }
 
+    /// <summary>Danger Sense tells which side an ambush comes from, as seen by the camera.</summary>
+    private void OnSprung(Creature by)
+    {
+        var to = by.Position - _player.Position; var off = Mathf.Wrap(Mathf.Atan2(to.X, to.Z) - _camera.Yaw, -Mathf.Pi, Mathf.Pi); var side = Math.Abs(off) < Mathf.Pi / 4 ? "ahead" : Math.Abs(off) > Mathf.Pi * 3 / 4 ? "behind" : off > 0 ? "left" : "right";
+        _hud.Notice("sense.ambush", Ui.Word(_content, $"sense.{side}"));
+    }
+
     /// <summary>They stand a few steps apart around the middle of their ground.</summary>
     private void PutHerd(WorldGroup g, int many)
     {

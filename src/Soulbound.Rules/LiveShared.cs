@@ -46,7 +46,7 @@ public sealed partial class LiveCombat
     {
         var fallen = Fallen; var level = Life.LifeLevel;
         var result = new FightResult { PlayerDamage = own, TotalDamage = own + others, FinalHp = LifeEngine.Derive(Life).MaxHp }; result.Killed.Add(foe);
-        var summary = Encounters.Apply(_c, Life, result, [foe], new FightOptions { Region = Region, Daytime = AtNight?.Invoke() != true, PartySize = players }, 1, _rng);
+        var summary = Encounters.Apply(_c, Life, result, [foe], new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = players }, 1, _rng);
         summary.NewTitles.AddRange(Titles.AfterFight(Life, result.Killed, level)); summary.Loot.Add(part); summary.TooHeavy = Take(part);
         if (fallen) Life.Hp = 0;
         return summary;

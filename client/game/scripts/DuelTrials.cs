@@ -7,7 +7,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--duels" or "--duels=storm_hawk,ogre": the test player in its first form against one creature of each kind at its own level, with a sword and nothing else: it strikes, guards and dodges, and uses no skills. It measures; nothing here is right or wrong.</summary>
+/// <summary>"--duels" or "--duels=storm_hawk,ogre": the test player in its first form against one creature of each kind at its own level, with a sword (or "--weapon=warhammer") and nothing else: it strikes, guards and dodges, and uses no skills. It measures; nothing here is right or wrong.</summary>
 public partial class Main
 {
     private string? _duels;

@@ -43,6 +43,8 @@ public sealed partial class LiveCombat
     private double _fallenAt;
     private bool _letGo;
     private bool _guardCanBeTimed, _instinctUsed;
+    /// <summary>An ambusher's blow was aimed at the player in this fight, whether or not it hit. After loading, whoever fights one counts as ambushed.</summary>
+    private bool _ambushed;
 
     /// <param name="criticalDice">What critical hits fall by, apart from all other luck. They are saved with the fight. Without them no blow rolls for one.</param>
     /// <param name="hazardDice">The same for the dangers of the land. Without them none ever comes.</param>
@@ -104,6 +106,17 @@ public sealed partial class LiveCombat
         return Fallen || !foe.Alive || CurrentSwing is not { Shot: false } swing || Time > _busyUntil ? 0 : Lands(swing, foe, offFace);
     }
 
+    /// <summary>Whether the swing that landed last staggered its foe, and whether that foe stood firm against one that would have.</summary>
+    public bool SwingThrew { get; private set; }
+    public bool SwingWithstood { get; private set; }
+
+    /// <summary>Bruisers are hard to stagger: only every second or third finishing blow does it. One that stands open after its own blow has nothing to hold on to.</summary>
+    private bool Throws(Foe foe)
+    {
+        if (foe.Def.Behavior != "bruiser" || !_c.Config.Assumed.LiveCreatures.BruiserStaggersEvery.TryGetValue(foe.Def.Tier, out var every) || foe.Open || foe.Withstood + 1 >= every) { foe.Withstood = 0; return true; }
+        foe.Withstood++; return false;
+    }
+
     private double Lands(Swing swing, Foe foe, double offFace)
     {
         if (!swing.Landed.Add(foe)) return 0;
@@ -114,7 +127,8 @@ public sealed partial class LiveCombat
         // Power and Will follow the length of the swing, so a sword's chain deals exactly what the simulator's one attack per interval does.
         var damage = Deal(foe, swing.Power - bleeds, swing.Counter ? 0 : swing.Share, blow: !swing.Counter, offFace: offFace); SwingLanded(swing, foe);
         if (bleeds > 0) Inflict(foe, "bleed", bleeds);
-        if (swing.Staggers) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
+        SwingThrew = swing.Staggers && Throws(foe); SwingWithstood = swing.Staggers && !SwingThrew;
+        if (SwingThrew) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
         if (swing.Landed.Count == 1) WearWeapon(swing.Seconds);
         if (swing.Step == Live.SwingSeconds.Length - 1 && foe.Person is null) CountHeavy(foe);
         return damage;
@@ -187,6 +201,7 @@ public sealed partial class LiveCombat
         if (!foe.Fights || Fallen || (meant ? !Sees(foe) : Blinded(foe))) return null;
         ComesForMe(foe); Join(foe, attacks: true); _caught = null;
         if (Time < foe.NextAttack || HelplessFor(foe) > 0) return null;
+        if (meant && foe.Def.Behavior == "ambusher") _ambushed = true;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe);
         if (Untouchable) return new Blow(BlowOutcome.Missed, 0, false);
         if (!reaches) { if (meant) Baited(melee); return new Blow(BlowOutcome.Missed, 0, false); }
@@ -291,7 +306,7 @@ public sealed partial class LiveCombat
         _result.Fled = !Fallen && !_result.Won;
         CountEscape();
         var level = Life.LifeLevel;
-        var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1 }, _startHpFraction, _rng);
+        var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1 }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
         LearnFromTraps(summary); CountFight(); Spoils(summary); Settle(); BeastsAfterFight();
@@ -309,7 +324,7 @@ public sealed partial class LiveCombat
         if (_foes.Count == 0)
         {
             var hp = Life.Hp / LifeEngine.Derive(Life).MaxHp;
-            _result = new FightResult { MinHpFraction = hp }; _startHpFraction = hp; _fightStart = Time; _instinctUsed = false;
+            _result = new FightResult { MinHpFraction = hp }; _startHpFraction = hp; _fightStart = Time; _instinctUsed = false; _ambushed = false;
         }
         foe.NextAttack = Time + 0.75 + 0.3 * _foes.Count;   // as in Combat.Fight
         if (foe.Def.Behavior == "ambusher") foe.NextAttack = Math.Max(foe.NextAttack, Time + Stealth.AmbushSignSeconds(Life));
