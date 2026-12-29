@@ -39,6 +39,9 @@ public sealed class SpecConfig
     public PowerBudgetsConfig PowerBudgets { get; set; } = new();
     public SoulConfig Soul { get; set; } = new();
     public EnvironmentalDangersConfig EnvironmentalDangers { get; set; } = new();
+    public HazardsSpec Hazards { get; set; } = new();
+    public MovingSpec Moving { get; set; } = new();
+    public StealthSpec Stealth { get; set; } = new();
     public DefeatConditionConfig DefeatCondition { get; set; } = new();
     public Dictionary<string, double> RarityDrawWeights { get; set; } = new();
     public EconomySpec Economy { get; set; } = new();
