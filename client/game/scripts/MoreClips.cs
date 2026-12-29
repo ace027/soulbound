@@ -232,7 +232,7 @@ public partial class Main
     {
         Live("human", false); Light(18.2, Weather.Storm); var boar = Alone(Kind.Boar); var field = boar.Position; _creatures.Remove(boar); boar.QueueFree(); Stand(field with { Y = _world.Height(field.X, field.Z) }, 0.4f); await Prepare(0.4f);
         var t = 0f; var called = -1f; var eye = Over(field.X - 5.5f, 2.3f, field.Z - 7); _hud.Visible = false;
-        await Film(seconds, k => _camera.Look(eye.Lerp(eye + new Vector3(1.6f, 0.4f, 1.6f), k), field.Lerp(_player.Position, 0.45f) + new Vector3(0, 1.6f + k * 0.6f, 0), Lens(48)), () =>
+        await Film(seconds, k => _camera.Look(eye.Lerp(eye + new Vector3(1.6f, 0.4f, 1.6f), k), field.Lerp(_player.Position, 0.22f) + new Vector3(0, 1.6f + k * 0.6f, 0), Lens(48)), () =>
         {
             t += Step(); var ahead = new Vector3(Mathf.Sin(0.4f), 0, Mathf.Cos(0.4f)); if (called < 0 && t > 1.5f) { called = t; CallLightning(); }
             return called < 0 ? new Intent { Move = ahead * 0.55f } : t < called + 1 ? new Intent() : t < called + 2.2f ? new Intent { Move = ahead.Rotated(Vector3.Up, 1.3f), Sprint = true } : new Intent();
