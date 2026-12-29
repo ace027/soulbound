@@ -53,6 +53,6 @@
     {"id": "quick_cast", "number": 108, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "castsFaster": 0.2, "weavesMoving": true},
     {"id": "mana_well", "number": 109, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "coreMore": 0.2},
     {"id": "minds_eye", "number": 114, "tier": "advanced", "kind": "sense", "catalogTags": ["magic"], "unveils": {"meters": 15, "upTo": "advanced"}, "readsSpells": true},
-    {"id": "elemental_affinity", "number": 135, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "deed": "use_4_elements_50_times_each", "combo": {"seconds": 10, "motes": 1, "reactions": 0.2}}
+    {"id": "elemental_affinity", "number": 135, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "deed": "use_4_elements_50_times_each", "combo": {"seconds": 10, "motes": 1, "reactions": 0.2, "mostOfHit": 0.6}}
   ]
 }

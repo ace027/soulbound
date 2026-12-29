@@ -128,8 +128,13 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
         if (cost <= 0) return 0; var combo = last is null || aspects.Count == 0 || aspects[0] == last ? 0 : Sum(s => s.Combo is { } x && since <= x.Seconds ? x.Motes : 0);
         return _c.GeneralSkills.Caps.Price(cost, (race.MotesFor(cost, aspects) - combo) / cost);
     }
-    /// <summary>What the reactions that it sets off deal, against anyone's.</summary>
-    public double Reactions => 1 + Sum(s => s.Combo?.Reactions ?? 0);
+    /// <summary>A reaction that it has set off with a hit of this power. It deals more, but damage and status effects together stay under a limit.</summary>
+    public Reaction Reacts(Reaction what, double hit)
+    {
+        var harm = what.Damage + what.Statuses.Sum(s => s.Power); if (harm <= 0 || Skills.FirstOrDefault(s => s.Combo is not null)?.Combo is not { } x) return what;
+        var held = what.Statuses.Sum(s => _c.Magic.PriceOf(s.Status, s.Seconds)); var times = Math.Max(1, Math.Min(1 + x.Reactions, (x.MostOfHit * hit - held) / harm));
+        return what with { Damage = what.Damage * times, Statuses = [.. what.Statuses.Select(s => s with { Power = s.Power * times })] };
+    }
     /// <summary>How fast its motes come back, and how many it holds, against a body without these skills.</summary>
     public double Flow => 1 + Sum(s => s.MotesFaster);
     public double Core => 1 + Sum(s => s.CoreMore);

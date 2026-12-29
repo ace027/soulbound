@@ -33,7 +33,7 @@ public sealed class GeneralSkillDef : RaceSkillDef
     public Weave? Weave { get; set; }
     /// <summary>Its price in motes, for magic without a weave: it moves its bearer and has no power.</summary>
     public double Costs { get; set; }
-    /// <summary>A spell reaches everyone this near to where it lands. With no distance of its own, that is its caster.</summary>
+    /// <summary>A spell reaches everyone this near to where it lands, as <see cref="AreaReach"/> says. With no distance of its own, that is its caster.</summary>
     public double AreaMeters { get; set; }
     /// <summary>It goes on through its first foe, and whoever stands behind takes the share of an area.</summary>
     public bool Through { get; set; }
@@ -86,11 +86,11 @@ public sealed class GeneralSkillDef : RaceSkillDef
     public bool Daily { get; set; }
     /// <summary>How much less time a spell takes, from the bar or woven by hand.</summary>
     public double CastsFaster { get; set; }
-    /// <summary>It weaves by hand while it walks and runs.</summary>
+    /// <summary>It weaves by hand while it walks and runs, but not while it dodges or jumps.</summary>
     public bool WeavesMoving { get; set; }
     public double MotesFaster { get; set; }
     public double CoreMore { get; set; }
-    /// <summary>How much faster health and motes come back while it rests out of a fight. The most of its tier is for what works in one.</summary>
+    /// <summary>How much faster health and motes come back while it rests out of a fight. The most of its tier doesn't count for what never works in a fight and gives no coin, items or experience.</summary>
     public double RestsFaster { get; set; }
     public GeneralCombo? Combo { get; set; }
     /// <summary>It sees how dense each aspect is where it stands.</summary>
@@ -143,8 +143,8 @@ public sealed class GeneralTrail { public double Seconds { get; set; } }
 /// <summary>A dash, in the air too, but there only once until its bearer lands. It then glides for so long. It isn't flying.</summary>
 public sealed class GeneralDash { public double Meters { get; set; } public double GlideSeconds { get; set; } public RaceGlide Glides { get; set; } = new(); }
 public sealed class GeneralStep { public double Meters { get; set; } }
-/// <summary>A spell of another aspect than the last one, soon enough after it, costs fewer motes. Reactions: how much more those deal that its bearer sets off.</summary>
-public sealed class GeneralCombo { public double Seconds { get; set; } public double Motes { get; set; } public double Reactions { get; set; } }
+/// <summary>A spell of another aspect than the last one, soon enough after it, costs fewer motes. Reactions: how much more those deal that its bearer sets off, and MostOfHit what one may then be worth of its hit.</summary>
+public sealed class GeneralCombo { public double Seconds { get; set; } public double Motes { get; set; } public double Reactions { get; set; } public double MostOfHit { get; set; } }
 /// <summary>It sees what a skill of this tier or a lower one hides. Of a higher one it sees a shimmer.</summary>
 public sealed class GeneralUnveils { public double Meters { get; set; } public string UpTo { get; set; } = ""; }
 public enum Glimpse { Nothing, Shimmer, Seen }
@@ -227,6 +227,7 @@ public static class GeneralSkills
                 if (w.Power != s.Power) Bad($"its weave has power {w.Power}, not {s.Power}"); if (w.Cost < range[0] || w.Cost > range[1]) Bad($"a weave of {w.Cost} motes is outside {range[0]} to {range[1]}");
                 if (Spell(c, s) is { Hit.AtOnce: < -1e-9 }) Bad("its effects cost more than its power");
             }
+            if (s.Combo is { } co && co.MostOfHit < c.Magic.Reactions.MostOfHit) Bad("its reactions would be worth less than anyone's");
             if (s.Unveils is { } u && !Tiers.Contains(u.UpTo)) Bad($"unknown tier '{u.UpTo}'");
             if (s.Holding is not (null or "shield" or "ranged")) Bad($"nobody holds '{s.Holding}'");
             foreach (var e in s.Effects) SkillPlans.Check(c, what, e, errs);

@@ -244,9 +244,29 @@ public class GeneralSkillTests
     [Fact]
     public void AnotherAspectThanTheLastCostsLess()
     {
-        var one = With("elemental_affinity").Now; Assert.Equal((5, 5, 4, 5), (one.Motes(6, ["fire"], "fire", 1) - 1, one.Motes(5, ["fire"]), one.Motes(5, ["fire", "wind"], "wind", 10), one.Motes(5, ["fire"], "wind", 11))); Assert.Equal(1.2, one.Reactions);
+        var one = With("elemental_affinity").Now; Assert.Equal((5, 5, 4, 5), (one.Motes(6, ["fire"], "fire", 1) - 1, one.Motes(5, ["fire"]), one.Motes(5, ["fire", "wind"], "wind", 10), one.Motes(5, ["fire"], "wind", 11)));
         Assert.Equal((1, 0), (one.Motes(1, ["fire"], "wind", 1), one.Motes(0, ["fire"], "wind", 1)));
         var adept = Born("dragonblood", ["flame_adept"], "elemental_affinity").Now; Assert.Equal(3, adept.Motes(5, ["fire"], "water", 1), 9); Assert.Equal(1.5, adept.Motes(3, ["fire"], "water", 1), 9);   // the hard cap: never under half
+    }
+
+    [Fact]
+    public void ReactionsDealMoreUpToALimit()
+    {
+        var (one, plain) = (With("elemental_affinity").Now, With().Now); double Worth(Reaction r) => r.Damage + r.Statuses.Sum(s => s.Power + C.Magic.PriceOf(s.Status, s.Seconds));
+        foreach (var id in C.Magic.Reactions.Kinds.Keys)
+        {
+            var r = Marks.Plan(C, id, 10); Assert.Equal(r, plain.Reacts(r, 10)); var more = one.Reacts(r, 10); Assert.InRange(Worth(more), Worth(r), Math.Max(Worth(r), 6 + 1e-9));
+            if (r.Damage > 0) Assert.Equal(r.Damage * 1.2, more.Damage, 9); Assert.Equal(r.Statuses.Select(s => s.Seconds), more.Statuses.Select(s => s.Seconds));
+        }
+        Assert.Equal(6, one.Reacts(Marks.Plan(C, "fracture_burst", 10), 10).Damage, 9);
+    }
+
+    [Fact]
+    public void WhomAnAreaReaches()
+    {
+        bool Of(Foe foe, bool hit = false, bool fights = false, bool hostile = false, bool vow = false) => AreaReach.Of(foe, hit, fights, hostile, vow);
+        Assert.True(Of(Someone(), hit: true)); Assert.True(Of(Someone(), fights: true, vow: true)); Assert.True(Of(Someone(), hostile: true));
+        Assert.False(Of(Someone())); Assert.False(Of(Someone(), hostile: true, vow: true)); Assert.False(Of(Someone(gaveUp: true), hit: true, fights: true)); Assert.False(Of(Someone(person: "somebody"), hostile: true));
     }
 
     [Fact]
