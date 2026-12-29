@@ -3,14 +3,14 @@ using Soulbound.Rules;
 namespace Soulbound.Sim;
 
 /// <summary>Which Phase 2 systems are running. Turning one off gives the "before" side of a paired test.</summary>
-public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true, bool Gear = true)
+public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true, bool Gear = true, bool People = true)
 {
-    public static readonly string[] Names = ["economy", "pvp", "karma", "vow", "gear"];
+    public static readonly string[] Names = ["economy", "pvp", "karma", "vow", "gear", "people"];
     public static WorldSwitches Without(IEnumerable<string> off)
     {
         var set = off.ToHashSet();
         if (set.FirstOrDefault(n => !Names.Contains(n)) is { } bad) throw new ArgumentException($"unknown system '{bad}'");
-        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"), !set.Contains("gear"));
+        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"), !set.Contains("gear"), !set.Contains("people"));
     }
 }
 
@@ -20,8 +20,11 @@ public sealed class WorldState
     /// <summary>A second random stream, so that switching a world system on never changes what the bot's own stream rolls.</summary>
     public Random Rng { get; set; } = new(0);
     public Wallet Wallet { get; set; } = new();
-    /// <summary>For the trial of quests as written: what this life has finished, and in which region.</summary>
+    /// <summary>What this life has finished, and in which region.</summary>
     public (LifeState? Life, HashSet<string> Done) QuestsDone { get; set; } = (null, []);
+    /// <summary>The last day this life saved a town.</summary>
+    public (LifeState? Life, int Day) Defended { get; set; }
+    public int Lessons { get; set; }
     public bool Online { get; set; }
     public string? ListedIn { get; set; }
     public double DownUntil { get; set; } = -1;
@@ -29,6 +32,17 @@ public sealed class WorldState
     public bool VowTaken { get; set; }
     public double[] CoinEarnedByStage { get; } = new double[8];
     public double[] PlayMinutesByStage { get; } = new double[8];
+    /// <summary>Where the coin of each stage came from, where its time went, and which tiers it beat, over the whole run.</summary>
+    public Dictionary<string, double[]> CoinSources { get; } = [];
+    public Dictionary<string, double[]> MinutesByAction { get; } = [];
+    public Dictionary<string, double[]> KillsByTier { get; } = [];
+    public Dictionary<string, double[]> FightsByTier { get; } = [];
+    public Dictionary<string, double[]> FightMinutesByTier { get; } = [];
+    public static void Add(Dictionary<string, double[]> to, string what, int stage, double amount)
+    {
+        if (!to.TryGetValue(what, out var row)) to[what] = row = new double[8];
+        row[stage] += amount;
+    }
     public GearState Gear { get; set; } = new();
     /// <summary>Coin made from things found, over the whole run, by what was sold.</summary>
     public Dictionary<string, double> CoinFrom { get; } = [];
@@ -39,9 +53,9 @@ public sealed class WorldState
 /// <summary>One finished life, in the same order as the bot's life records.</summary>
 public sealed record WorldLife(int BotId, string Personality, string RaceId, int Stage, double PlayHours, bool Vow, bool Oathbreaker, int PlayerKills, double CoinAtEnd, double MercyPull, double CrueltyPull, bool First);
 
-/// <summary>One attack by a player on a player, and how it ended.</summary>
+/// <summary>One attack by a player on a player, where, what the victim was last doing, and how it ended.</summary>
 public sealed record AttackRecord(double Day, string Attacker, string Victim, string AttackerRace, string VictimRace, int AttackerStage, int VictimStage, int AttackerLevel, int VictimLevel, double PowerRatio,
-    bool VictimVow, bool VictimFirstLife, bool MuchWeaker, bool Bountied, string Zone, string Outcome, double Seconds);
+    bool VictimVow, bool VictimFirstLife, bool MuchWeaker, bool Bountied, string Zone, string Outcome, double Seconds, int RegionTier, bool Town, bool Shrine, bool Stalked, string VictimDoing, double VictimHp);
 
 /// <summary>One turning that every bot shares. Steps run in clock order, one at a time, so a seed always replays the same world.</summary>
 public sealed partial class SharedWorld
@@ -68,7 +82,7 @@ public sealed partial class SharedWorld
 
     public SharedWorld(ContentSet c, int days, WorldSwitches? on = null)
     {
-        _c = c; _days = days; On = on ?? new WorldSwitches(); On = On with { Gear = On.Gear && On.Economy };   // no coin, no trade in gear
+        _c = c; _days = days; On = on ?? new WorldSwitches(); On = On with { Gear = On.Gear && On.Economy, People = On.People && On.Economy };   // no coin, no trade in gear and no pay for quests
         Market = new Market(c.Config);
         _here = c.Regions.Keys.ToDictionary(r => r, _ => new List<BotAgent>());
         _sim = new Simulator(c, days, this);
@@ -108,7 +122,7 @@ public sealed partial class SharedWorld
             Arrive(bot);
             var life = bot.Life; var stage = life.Stage;
             var seconds = _sim.PlayStep(bot);
-            bot.World.PlayMinutesByStage[stage] += seconds / 60;
+            bot.World.PlayMinutesByStage[stage] += seconds / 60; WorldState.Add(bot.World.MinutesByAction, bot.LastAction ?? "other", stage, seconds / 60);
             if (ReferenceEquals(life, bot.Life)) AfterStep(bot, stage, seconds);
             Arrive(bot);   // it may have moved
             queue.Enqueue((bot, day), (bot.Clock, bot.Id));
@@ -147,6 +161,7 @@ public sealed partial class SharedWorld
             if (!On.Gear && bot.LastAction == "hunt") w.Wallet.WeaponCondition = Math.Max(0, w.Wallet.WeaponCondition - seconds / 3600 / Eco.WeaponLifeHuntHours);
             if (_c.Regions[bot.Region].HasTown) VisitMarket(bot);
         }
+        if (On.People) Lessons.Pass(bot.Life);
         var stalking = w.Stalking; w.Stalking = false;
         if (On.Pvp) MeetSomeone(bot, seconds, stalking);
     }
@@ -174,19 +189,22 @@ public sealed partial class SharedWorld
 
     // ------------------------------------------------------------- economy
 
-    private void Earn(BotAgent bot, double coin, string source)
+    private void Earn(BotAgent bot, double coin, string source, string? of = null)
     {
         Market.Mint(bot.World.Wallet, coin, source);
-        bot.World.CoinEarnedByStage[bot.Life.Stage] += coin;
+        Earned(bot, bot.Life.Stage, coin, of ?? source);
     }
+
+    private static void Earned(BotAgent bot, int stage, double coin, string from) { bot.World.CoinEarnedByStage[stage] += coin; WorldState.Add(bot.World.CoinSources, from, stage, coin); }
 
     public void OnKills(BotAgent bot, List<Foe> killed, int party)
     {
         if (!On.Economy) return;
+        SmallDeeds(bot, killed);
         var w = bot.World;
         foreach (var foe in killed)
         {
-            Earn(bot, Economy.CreatureCoin(_c.Config.Spec.Economy, foe.Def.Tier, party), "creature drops");
+            Earn(bot, Economy.CreatureCoin(_c.Config.Spec.Economy, foe.Def.Tier, party), "creature drops", $"{foe.Def.Tier} creatures"); WorldState.Add(w.KillsByTier, foe.Def.Tier, bot.Life.Stage, 1);
             if (On.Gear) { Leave(bot, foe.Def, party); continue; }
             if (w.Rng.NextDouble() < Eco.MaterialDropChance) w.Wallet[Good.Material]++;
             if (foe.Def.Tier is "lesser" or "common" && w.Rng.NextDouble() < Eco.ShardDropChance) w.Wallet[Good.Shard]++;
@@ -196,7 +214,7 @@ public sealed partial class SharedWorld
     /// <summary>Those who surrender hand over half their coin, and nothing else. A beast that runs leaves nothing.</summary>
     public void OnSpared(BotAgent bot, List<Foe> spared, int party)
     {
-        if (On.Economy) foreach (var foe in spared) if (foe.Def.Surrenders) Earn(bot, Economy.CreatureCoin(_c.Config.Spec.Economy, foe.Def.Tier, party) * _c.Config.Spec.Sparing.CoinShare, "creature drops");
+        SmallDeeds(bot, spared); if (On.Economy) foreach (var foe in spared) if (foe.Def.Surrenders) Earn(bot, Economy.CreatureCoin(_c.Config.Spec.Economy, foe.Def.Tier, party) * _c.Config.Spec.Sparing.CoinShare, "creature drops", "those who gave up");
     }
 
     public void OnGather(BotAgent bot, int node, bool ore)
@@ -241,7 +259,7 @@ public sealed partial class SharedWorld
     private void VisitMarket(BotAgent bot)
     {
         var w = bot.World; var purse = w.Wallet; var spec = _c.Config.Spec.Economy;
-        if (_c.Config.Assumed.Trials.QuestsAsWritten) DoQuests(bot);
+        if (On.People) DoQuests(bot);
         else if (purse.PlayMinutesSinceQuest >= Eco.QuestPlayMinutes)
         {
             purse.PlayMinutesSinceQuest = 0;
@@ -266,12 +284,13 @@ public sealed partial class SharedWorld
             while (purse[Good.Material] < Eco.CrafterMaterialStock && Market.Buy(purse, Good.Material, bot)) { }
             while (purse[Good.Shard] < Eco.CrafterShardStock && Market.Buy(purse, Good.Shard, bot)) { }
         }
+        if (On.People) TakeLesson(bot);
         SellExtra(bot, Good.Weapon, 0); SellExtra(bot, Good.Potion, potionStock);
         SellExtra(bot, Good.Material, crafts ? Eco.CrafterMaterialStock : 0); SellExtra(bot, Good.Shard, crafts ? Eco.CrafterShardStock : 0);
     }
 
     /// <summary>
-    /// For the trial: one quest for every hour played, and a small task for every quarter of an hour while nobody trusts the bot with more. ASSUMED: every town offers the list written for Dawnwick at its own danger,
+    /// Quests as written: one quest for every hour played, and a small task for every quarter of an hour while nobody trusts the bot with more. ASSUMED: every town offers the list written for Dawnwick at its own danger,
     /// a small task is a quarter of a quest's work, and which way is gone and how it ends are drawn evenly, except that a vow-keeper only goes ways without a fight. Raids and materials are left out.
     /// </summary>
     private void DoQuests(BotAgent bot)
@@ -293,6 +312,30 @@ public sealed partial class SharedWorld
         }
     }
 
+    /// <summary>A dangerous creature gone near a town is a small deed for those who run it. ASSUMED: every fight in a town's region is near enough. The daily limit holds anyway.</summary>
+    private void SmallDeeds(BotAgent bot, List<Foe> gone)
+    {
+        if (!On.People || !_c.Regions[bot.Region].HasTown) return;
+        foreach (var foe in gone) if (foe.Def.Faction is null && foe.Def.AttacksFirst(bot.Life)) Reputation.SmallDeed(bot.Life, Reputation.TownRuler);
+    }
+
+    /// <summary>A town was saved from a pack. ASSUMED: it counts for its rulers as often as raids come, whatever the number of packs, because the simulator has no raids of its own.</summary>
+    public void OnTownDefended(BotAgent bot)
+    {
+        var w = bot.World; var day = People.DayOf(bot.Life); if (!On.People || w.Defended.Life == bot.Life && day - w.Defended.Day < _c.Quests.Rules.Raids.EveryDays) return;
+        w.Defended = (bot.Life, day); Reputation.Deed(bot.Life, Reputation.TownRuler, _c.Factions.Rules.Deeds["town_defended"]);
+    }
+
+    /// <summary>Pay a teacher for a skill the bot doesn't have. ASSUMED: every town has Dawnwick's teachers, and a bot goes when it holds twice what a lesson costs.</summary>
+    private void TakeLesson(BotAgent bot)
+    {
+        var l = bot.Life; var purse = bot.World.Wallet; var cost = _c.Factions.Rules.LessonCoin;
+        if (l.Lesson is not null || purse.Coin < 2 * cost || !Reputation.TownOpen(l)) return;
+        var open = _c.People.People.Where(p => Reputation.TierOf(l, p.Faction) >= Tier.Trusted).SelectMany(p => p.Teaches).Where(id => !l.Skills.ContainsKey(id) && _c.Skills[id].Unlock is not null).ToList();
+        if (open.Count == 0) return;
+        Market.Burn(purse, cost, "lessons"); Lessons.Begin(l, _c.Skills[open[bot.World.Rng.Next(open.Count)]]); bot.World.Lessons++;
+    }
+
     private void SellExtra(BotAgent bot, Good g, int keep)
     {
         var purse = bot.World.Wallet; var extra = purse[g] - keep;
@@ -301,9 +344,9 @@ public sealed partial class SharedWorld
         Market.Sell(purse, g, extra, bot, coin =>
         {
             if (!ReferenceEquals(life, bot.Life)) { Market.NoteRemoved(coin, "unclaimed sales"); return; }   // the seller died first
-            purse.Coin += coin; bot.World.CoinEarnedByStage[life.Stage] += coin;
+            purse.Coin += coin; Earned(bot, life.Stage, coin, $"{g.ToString().ToLowerInvariant()}s sold");
         });
-        bot.World.CoinEarnedByStage[life.Stage] += purse.Coin - before;
+        Earned(bot, life.Stage, purse.Coin - before, $"{g.ToString().ToLowerInvariant()}s sold");
     }
 
     // ------------------------------------------------------------- players meeting players
@@ -330,7 +373,7 @@ public sealed partial class SharedWorld
         // The weaker player's first tool is seeing trouble coming.
         var spot = P.SpotChance + (LifeEngine.IsActive(target.Life, "danger_sense") ? P.DangerSenseSpotBonus : 0);
         if (Pvp.Power(target.Life) < Pvp.Power(bot.Life) && rng.NextDouble() < spot) { Spotted++; return; }
-        Attack(bot, target, bountied, region);
+        Attack(bot, target, bountied, region, stalking);
     }
 
     private bool WantsToAttack(BotAgent bot, BotAgent target, bool bountied)
@@ -343,9 +386,9 @@ public sealed partial class SharedWorld
         return !target.Life.VowKeeper && Math.Abs(ratio - 1) <= P.ChallengePowerBand && bot.World.Rng.NextDouble() < P.ChallengeChance;
     }
 
-    private void Attack(BotAgent a, BotAgent v, bool bountied, RegionDef region)
+    private void Attack(BotAgent a, BotAgent v, bool bountied, RegionDef region, bool stalked)
     {
-        var rng = a.World.Rng; var al = a.Life; var vl = v.Life;
+        var doing = v.LastAction ?? "other"; var hurt = v.Life.Hp / LifeEngine.Derive(v.Life).MaxHp; var rng = a.World.Rng; var al = a.Life; var vl = v.Life;
         var zone = Pvp.ZoneOf(_c.Config, region, _now / 1440, _days);
         var weaker = Pvp.IsMuchWeaker(_c.Config, al, vl); var ratio = Pvp.Power(vl) / Pvp.Power(al);
         var tool = On.Economy && v.World.Wallet[Good.Potion] > 0 && ratio < 1;
@@ -354,7 +397,7 @@ public sealed partial class SharedWorld
         var fight = Pvp.Fight(_c,
             new DuelSide { Life = al, WeaponMultiplier = WeaponMultiplier(a), FleeBelowHp = P.AttackerFleeBelowHp },
             new DuelSide { Life = vl, WeaponMultiplier = WeaponMultiplier(v), FleeBelowHp = vow || ratio < 1 - P.ChallengePowerBand ? 1 : v.P.FleeBelowHp, EscapeTool = tool, WillNotHarm = vow }, rng, a.CriticalDice);
-        AttackRecord Log(string outcome) => new(_now / 1440, a.Personality, v.Personality, al.Race.Id, vl.Race.Id, al.Stage, vl.Stage, al.LifeLevel, vl.LifeLevel, ratio, vow, firstLife, weaker, bountied, zone.ToString(), outcome, fight.Seconds);
+        AttackRecord Log(string outcome) => new(_now / 1440, a.Personality, v.Personality, al.Race.Id, vl.Race.Id, al.Stage, vl.Stage, al.LifeLevel, vl.LifeLevel, ratio, vow, firstLife, weaker, bountied, zone.ToString(), outcome, fight.Seconds, region.DangerTier, region.HasTown, region.HasShrine, stalked, doing, hurt);
         var row = Log("attacker backed off");
 
         if (fight.DefenderDied)
@@ -378,7 +421,7 @@ public sealed partial class SharedWorld
                 {
                     if (loot > 0)
                     {
-                        a.World.Wallet.Coin += lootCoin * loot; a.World.CoinEarnedByStage[al.Stage] += lootCoin * loot; Looted += lootCoin * loot;
+                        a.World.Wallet.Coin += lootCoin * loot; Earned(a, al.Stage, lootCoin * loot, "taken from players"); Looted += lootCoin * loot;
                         Market.NoteRemoved(-lootCoin * loot, "lost at death");   // taken, not lost
                         for (var i = 0; i < goods.Length; i++) a.World.Wallet.Goods[i] += (int)(goods[i] * loot);
                         foreach (var g in gear) if (rng.NextDouble() < loot) Take(a, g);

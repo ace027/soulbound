@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Soulbound.Rules\Soulbound.Rules.csproj" />
+    <ProjectReference Include="..\accounts\Soulbound.Accounts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

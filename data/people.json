@@ -3,7 +3,7 @@
   "_comment": "The people of Dawnwick and its farms, and how they judge a player (Numbers tab, People values: first values, not yet played). What each manner of asking fits and offends, their levels and where they stand are test values the spec leaves open. What they say is in strings.en.json.",
   "rules": {
     "memoriesKept": 8,
-    "memories": {"talk": 1, "gift": 1, "task": 3, "quest": 5, "promise": 5, "saved": 10, "lie": -3, "threat": -10, "kin": -30, "forgave": 0, "last_words": 5},
+    "memories": {"talk": 1, "gift": 1, "task": 3, "quest": 5, "promise": 5, "saved": 10, "lie": -3, "threat": -10, "struck": -10, "kin": -30, "forgave": 0, "last_words": 5},
     "private": ["talk"],
     "friend": 5,
     "closeFriend": 20,
@@ -15,7 +15,8 @@
     "mourningDays": 3,
     "giftWorth": 20,
     "request": {"start": 50, "size": {"small": 0, "real": 20, "great": 40}, "friend": 15, "closeFriend": 25, "fits": 15, "lie": 10, "lieToSuspicious": 15, "threatPerLevel": 3, "threatMost": 40, "lowest": 5, "highest": 95},
-    "traits": [["kind", "hard"], ["honest", "sly"], ["brave", "timid"], ["generous", "greedy"], ["patient", "hasty"], ["trusting", "suspicious"], ["proud", "humble"], ["devout", "doubting"]]
+    "traits": [["kind", "hard"], ["honest", "sly"], ["brave", "timid"], ["generous", "greedy"], ["patient", "hasty"], ["trusting", "suspicious"], ["proud", "humble"], ["devout", "doubting"]],
+    "newcomers": { "firstNames": 20, "lastNames": 20, "voices": [["honest", "patient", "humble"], ["brave", "hasty", "generous"], ["suspicious", "hard", "doubting"], ["kind", "timid", "trusting"], ["proud", "sly", "patient"], ["devout", "kind", "honest"], ["greedy", "trusting", "hasty"], ["brave", "humble", "doubting"]] }
   },
   "manners": [
     {"id": "plain"},

@@ -9,7 +9,7 @@
     "living": {"haven": ["lesser"], "works": ["lesser", "common"], "wilds": ["lesser", "common", "elite", "champion"], "boss": ["elite"]},
     "wanderer": {"creature": "young_dragon", "fromTier": 3},
     "sleeper": {"creature": "old_dragon", "land": "ashlands", "outpost": "dragon_nest", "paysAgainAfterDays": 36},
-    "elsewhere": ["slayer"],
+    "elsewhere": ["slayer", "townsperson", "townsperson_able", "townsperson_master", "bounty_soldier", "bounty_leader"],
     "fill": {
       "groupSquare": 160, "heldAtHaven": 0.4, "held": 0.7, "weights": {"lesser": 1, "common": 1, "elite": 0.5, "champion": 0.1}, "swarm": [3, 4], "pack": [1, 2],
       "fromWay": 25, "strongFromWay": 60, "fromWalls": 150, "returnMinutes": {"lesser": 10, "common": 10, "elite": 20, "champion": 40}, "returnsUnseen": 60,

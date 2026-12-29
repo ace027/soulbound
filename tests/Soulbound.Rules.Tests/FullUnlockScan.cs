@@ -1,6 +1,6 @@
 namespace Soulbound.Rules.Tests;
 
-/// <summary>The skill check as it was before rules were indexed: every rule of every skill, every time. Kept whole, rule evaluation included, as the answer the indexed check must match.</summary>
+/// <summary>The skill check as it was before rules were indexed: every rule of every skill, every time. Kept whole, rule evaluation included, as the answer the indexed check must match. Lessons came later and were added here, because the bots take them.</summary>
 internal static class FullUnlockScan
 {
     public static List<string> Check(LifeState l)
@@ -30,10 +30,10 @@ internal static class FullUnlockScan
         if (c.Affinity is { } tag)
         {
             var speed = forSkill is { Tier: "basic" } ? 1 - l.Race.BasicUnlockSpeedup : 1;
-            if (c.CurrentGte is { } cg && l.Current.GetValueOrDefault(tag) < cg * speed) return false;
+            if (c.CurrentGte is { } cg && l.Current.GetValueOrDefault(tag) + Lessons.MoreAffinity(l, forSkill, tag) < cg * speed) return false;
             if (c.LifetimeGte is { } lg && l.Lifetime.GetValueOrDefault(tag) < lg) return false;
         }
-        if (c.Counter is { } ct && l.Counter(ct) < (c.Gte ?? 0)) return false;
+        if (c.Counter is { } ct && l.Counter(ct) + Lessons.More(l, forSkill, ct) < (c.Gte ?? 0)) return false;
         if (c.Distinct is { } ds && l.DistinctCount(ds) < (c.DistinctGte ?? 0)) return false;
         if (c.Owns is { } o && !l.Skills.ContainsKey(o)) return false;
         if (c.Race is { } r && l.Race.Id != r) return false;

@@ -158,10 +158,12 @@ public sealed class QuestBook
     /// <summary>The raid that is under way, and the day of the last one this life has seen the end of.</summary>
     public Raid? Raid { get; internal set; }
     public int LastRaid { get; internal set; } = -1;
+    /// <summary>The day this life last took a small job while its giver's faction hunted it.</summary>
+    public int HuntedDay { get; internal set; } = -1;
 }
 
 /// <summary>Why a quest can't be taken or a way can't be gone now, or that it can.</summary>
-public enum QuestUse { Done, Full, Held, NotOffered, Standing, Mourning, NotNow, OnlyAtNight, NoCoin, NotEnough, TooLate, TriedToday, NotHere }
+public enum QuestUse { Done, Full, Held, NotOffered, Standing, Mourning, NotNow, OnlyAtNight, NoCoin, NotEnough, TooLate, TriedToday, NotHere, OneADay }
 
 public enum QuestEnding { Finished, Failed, Broken, Impossible }
 
@@ -186,6 +188,7 @@ public static class Quests
     public static int TierOf(LifeState l, QuestDef q) => Math.Clamp(Math.Min(l.Content.Regions[q.Region].DangerTier, l.Stage + 1), 1, 5);
 
     public static PersonDef Giver(ContentSet c, QuestDef q) => c.People.ById[q.Giver];
+    public static PersonDef Giver(LifeState l, QuestDef q) => People.Now(l, q.Giver);
     /// <summary>The person a way or an ending is with: somebody of the town, or a voice of the quest.</summary>
     public static PersonDef Voice(ContentSet c, string id) => c.People.ById.GetValueOrDefault(id) ?? c.Quests.Voices.Find(v => v.Id == id) ?? throw new KeyNotFoundException(id);
     public static string EndsWith(QuestDef q, EndingDef e) => e.With ?? q.Giver;
@@ -232,9 +235,10 @@ public static class Quests
     {
         if (Holds(l, q.Id) is not null) return QuestUse.Held;
         if (!l.Quests.Board.Contains(q.Id)) return QuestUse.NotOffered;
-        if (Losses.Mourns(l, Giver(l.Content, q))) return QuestUse.Mourning;
+        if (Losses.Mourns(l, Giver(l, q))) return QuestUse.Mourning;
         var tier = Reputation.TierOf(l, Giver(l.Content, q).Faction);
-        if (q.Small ? !Reputation.TownOpen(l) && !Outside(l.Content, q) || tier <= Tier.Hunted : tier < Tier.Trusted) return QuestUse.Standing;
+        if (q.Small ? !Reputation.TownOpen(l) && !Outside(l.Content, q) || tier <= Tier.Hunted && !Outside(l.Content, q) : tier < Tier.Trusted) return QuestUse.Standing;
+        if (tier <= Tier.Hunted && l.Quests.HuntedDay == People.DayOf(l)) return QuestUse.OneADay;   // the trader at the gate risks no more than that
         return l.Quests.Held.Count >= l.Content.Quests.Rules.Held ? QuestUse.Full : QuestUse.Done;
     }
 
@@ -253,7 +257,7 @@ public static class Quests
     /// <summary>What a finished quest comes to: experience, affinity, the deeds it counts as, and standing. The coin is in the result, for whoever keeps the purse.</summary>
     public static (QuestResult End, List<(string Faction, double By)> Standing) Settle(LifeState l, QuestDef def, IReadOnlyCollection<string> done, EndingDef? ending, bool promised, bool owed = false)
     {
-        var c = l.Content; var r = c.Quests.Rules; var giver = Giver(c, def); var ways = def.Steps.SelectMany(s => s.Ways).Where(w => done.Contains(w.Id)).ToList(); var book = l.Quests; var success = c.Config.Spec.Affinity.Outcome.Success;
+        var c = l.Content; var r = c.Quests.Rules; var giver = Giver(l, def); var ways = def.Steps.SelectMany(s => s.Ways).Where(w => done.Contains(w.Id)).ToList(); var book = l.Quests; var success = c.Config.Spec.Affinity.Outcome.Success;
         var pays = !owed && Pays(l, def); var coin = pays ? CoinFor(l, def) : 0; var worth = owed ? 0 : StandingFor(l, def, promised, ways.Select(w => w.Style).Append(ending?.Style));
         book.Done[def.Id] = book.Done.GetValueOrDefault(def.Id) + 1; book.Board.Remove(def.Id);   // done is done for today. A small job can be drawn again on another day
         if (!def.Small && pays) book.Paid[giver.Faction] = People.DayOf(l);

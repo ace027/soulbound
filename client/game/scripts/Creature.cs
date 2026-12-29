@@ -41,19 +41,32 @@ public sealed partial class Creature : Actor
     /// <summary>Thrown off balance, for the tests.</summary>
     internal bool Dazed => _mood == Mood.Stagger;
     /// <summary>Whether it goes for this player without being struck first. Raiders never go for someone who keeps the vow of peace.</summary>
-    public bool Hostile => !Foe.GaveUp && (_angered || !_waits && Foe.Def.AttacksFirst(_fight.Life) && !_fight.LeavesAlone(Foe) && !(Foe.Raids && _fight.Life.VowKeeper));
+    public bool Hostile => !Foe.GaveUp && (_angered || Foe.Patrol || !_waits && Foe.Def.AttacksFirst(_fight.Life) && !_fight.LeavesAlone(Foe) && !(Foe.Raids && _fight.Life.VowKeeper));
     /// <summary>It stands here for a quest or came with a raid, and never comes back.</summary>
-    public bool Once => Foe.ForQuest is not null || Foe.Raids;
+    public bool Once => Foe.ForQuest is not null || Foe.Raids || Foe.Patrol || Foe.Person is not null;
     /// <summary>It gave up the chase and walks back.</summary>
     public bool Heading => _mood == Mood.Home;
     /// <summary>Where it goes while nothing else is on its mind: to a guard, or to somebody the player brings along.</summary>
     public Vector3? Orders { get; set; }
+    /// <summary>The person this is, by name.</summary>
+    public string? Named { get; private set; }
+    /// <summary>How long the body lies there before it is gone.</summary>
+    public float Lingers { get; set; }
+    /// <summary>Nothing is left to see.</summary>
+    public bool Buried => _mood == Mood.Dead && _dead > 4 + Lingers;
+    /// <summary>Where nobody who walks the town strikes the player.</summary>
+    public Func<Vector3, bool>? Haven { get; set; }
+    private bool _bare;
     private Action<Foe>? _serves;
     private bool _waits;
     private float _swinging;
 
     /// <summary>What marks it for its quest or raid, now and whenever it is made anew. One that waits minds its own business until someone strikes it.</summary>
     public void Serve(Action<Foe> mark, bool waits) { _serves = mark; _waits = waits; mark(Foe); }
+    /// <summary>It stands in for a person of the town, and looks like them.</summary>
+    public void StandsFor(Person who, Foe foe) { Foe = foe; Named = who.Called; _bare = !Person.Armed(who.Def); who.Lend(Parts, Model); Arm(true); }
+    /// <summary>One plain color all over.</summary>
+    public void Wears(Color color) => PaintPlain(color);
     /// <summary>It is gone already, and nobody saw it go.</summary>
     public void Vanish() { Leave(); _dead = LeavesFor; Visible = false; }
     /// <summary>It goes away, without a fight.</summary>
@@ -168,6 +181,8 @@ public sealed partial class Creature : Actor
 
         if (_fight.HelplessFor(Foe) is > 0 and var held && Solid) { StepHelpless(dt, (float)held, to); return; }
 
+        if (_runs is not null) { StepRun(dt); return; }
+
         var want = 0f; var way = Way(to);
         switch (_mood)
         {
@@ -185,6 +200,7 @@ public sealed partial class Creature : Actor
                 if (there.Length() < 0.6f || _timer <= 0) { Calm(); break; }
                 TurnToward(YawTo(there), 2.2f, dt); want = Kind.Walk; Show(WalkClip, 0.25f, Kind.FourLegs ? 1.1f : 0.85f);
                 break;
+            case Mood.Home when Foe.Patrol: _mood = Mood.Rest; break;   // it came for the player and has nowhere else to go
             case Mood.Home:   // it gave up: walk back and heal, so the edge of safe ground can't be used to wear it down
                 var back = Flat(_home - Position); Foe.Hp = Math.Min(Foe.MaxHp, Foe.Hp + Foe.MaxHp * 0.2 * dt);
                 if (back.Length() < (Kind.Roams > 0 ? 1.5f : 0.35f) || _timer <= 0) { Foe.Hp = Foe.MaxHp; if (Kind.Roams == 0) { Position = _home; Yaw = _homeYaw; } Calm(); break; }
@@ -237,6 +253,40 @@ public sealed partial class Creature : Actor
         Hang(dt);
     }
 
+    private Game.Way? _around;
+    private float _aroundAt;
+    private double _aroundAgain;
+    /// <summary>Which way to go to the player when houses or walls stand between.</summary>
+    private Vector3 Around(Vector3 to)
+    {
+        if (_mood != Mood.Chase || to.Length() < 2.5f) { _around = null; return to; }
+        if (_fight.Time >= _aroundAgain) { _aroundAgain = _fight.Time + 1; _aroundAt = 0; _around = Sees() ? null : Game.Way.ThroughGate(World, Ground(Position), Ground(Prey)); }
+        return _around is { } way ? Along(way, ref _aroundAt, 1.2f) : to;
+    }
+
+    private static Vector2 Ground(Vector3 p) => new(p.X, p.Z);
+
+    /// <summary>Toward the next point of a way that isn't reached yet.</summary>
+    private Vector3 Along(Game.Way way, ref float at, float near) { while (at < way.Length && way.After(at).At.DistanceTo(Ground(Position)) < near) at += 0.3f; var (p, _) = way.After(at); return new Vector3(p.X - Position.X, 0, p.Y - Position.Z); }
+
+    // ---- running for help ------------------------------------------------------------
+
+    private Game.Way? _runs;
+    private float _ran, _stalled;
+    /// <summary>Somebody who doesn't fight runs this way, until they are there.</summary>
+    public void RunAlong(Game.Way way) { _runs = way; _ran = _stalled = 0; if (!Angry) _mood = Mood.Chase; }
+    public bool Runs => _runs is not null;
+    public bool RanThere => _runs is { } way && _ran >= way.Length;
+    /// <summary>Something is in the way, so they have to look for another.</summary>
+    public bool Stuck => _stalled > 3;
+
+    private void StepRun(float dt)
+    {
+        var held = _mood is Mood.Hurt or Mood.Stagger && _timer > 0; if (!held) _mood = Mood.Chase;
+        var before = _ran; var on = Along(_runs!, ref _ran, 1.4f); _stalled = _ran > before || held ? 0 : _stalled + dt; if (!held) { TurnToward(YawTo(on), Kind.Turn * 1.5f, dt); Show(Kind.RunClip, 0.15f, Kind.Run / Kind.RunPace); }
+        _speed = Mathf.Lerp(_speed, held || RanThere ? 0 : Kind.Run * (float)_fight.Moves(Foe), 1 - Mathf.Exp(-8 * dt)); Walk((Facing * _speed + _shoveWay * _shove) * dt); Settle(dt);
+    }
+
     /// <summary>On the way to somebody other than the player, or at them. Returns how fast.</summary>
     private float GoFor(Vector3 aim, float dt)
     {
@@ -246,11 +296,11 @@ public sealed partial class Creature : Actor
     }
 
     private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
-    private Vector3 Way(Vector3 to) => _den is null ? to : Flat(_den.Way(Position, Prey) - Position);
+    private Vector3 Way(Vector3 to) => _den is null ? Kind.Anywhere ? Around(to) : to : Flat(_den.Way(Position, Prey) - Position);
     /// <summary>Whether it could strike back at the player where they stand. A spell does nothing to one that couldn't, so nobody can wear it down from safe ground, from outside the room it keeps, or from a perch it can't come near.</summary>
     public bool CanAnswer => !OutOfReach() && Flat(_player.Position - _home).Length() <= Kind.GiveUp * 1.6f && (_feet is not null || Flat(World.Clear(_player.Position, Bulk * 0.82f) - _player.Position).Length() < Longest);
     private float Longest { get { var far = 0f; foreach (var m in Kind.Moves) far = Math.Max(far, m.From); return far; } }
-    private bool OutOfReach() => _player.Down || Kind.KeepsRoom && _den!.Room(_player.Position) != Room || (Kind.Townsfolk ? !World.InTown(_player.Position) : _den is null && World.Safe(_player.Position));
+    private bool OutOfReach() => _player.Down || Kind.Anywhere ? _player.Down || Haven?.Invoke(_player.Position) == true : Kind.KeepsRoom && _den!.Room(_player.Position) != Room || (Kind.Townsfolk ? !World.InTown(_player.Position) : _den is null && World.Safe(_player.Position));
 
     private float Chase(float gap, Vector3 to, float dt)
     {
@@ -269,10 +319,10 @@ public sealed partial class Creature : Actor
         return speed;
     }
 
-    /// <summary>Under a roof, walls hide the player.</summary>
+    /// <summary>Under a roof, walls hide the player. So do houses from those who live among them.</summary>
     private bool Sees()
     {
-        if (_den is null) return true;
+        if (_den is null && !Kind.Anywhere) return true;
         var ray = PhysicsRayQueryParameters3D.Create(Position + Vector3.Up, Prey + Vector3.Up, Feet.Ground);
         return GetWorld3D().DirectSpaceState.IntersectRay(ray).Count == 0;
     }
@@ -466,15 +516,15 @@ public sealed partial class Creature : Actor
     }
 
     /// <summary>With its blade in hand, or without it.</summary>
-    private void Arm(bool armed) { if (Part("sword") is { } blade) blade.Visible = armed; }
+    private void Arm(bool armed) { if (Part("sword") is { } blade) blade.Visible = armed && !_bare; }
 
     private void StepDead(float dt)
     {
         _dead += dt; _shove = Mathf.MoveToward(_shove, 0, dt * 6);
         if (_dead < 1) Walk(_shoveWay * _shove * dt);
         if (Spirit) { Foe.Manifestation = Math.Max(0, Foe.Manifestation - dt * 90); Ghost(dt); if (_dead > 0.9f) Visible = false; }
-        if (_dead > 1.8f) { _sink += dt * 0.35f; Model.Position = new Vector3(0, -_sink, 0); }
-        if (_dead > 4) Visible = false;
+        if (_dead > 1.8f + Lingers) { _sink += dt * 0.35f; Model.Position = new Vector3(0, -_sink, 0); }
+        if (_dead > 4 + Lingers) Visible = false;
         if (_den is null && !Once && _dead > 4 + Kind.Returns) Reset();   // rooms refill on the dungeon's own terms
         else { Settle(dt); Hang(dt); }
     }

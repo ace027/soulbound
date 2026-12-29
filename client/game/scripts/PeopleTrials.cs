@@ -84,7 +84,7 @@ public partial class Main
         Hour(20); Stand(_world.On(Land.Town.X + 2, Land.Town.Y - 11), Mathf.Pi * 0.78f); await Run(0.5f); await Save("evening"); Hour(2); await Run(0.3f); Check($"{_folk.All.Count(p => p.Visible)} of the town are up at night", _folk.All.Count(p => p.Visible) is > 0 and < 7);
 
         // A Goblin isn't talked to in the town, but there is somebody at the gate.
-        _race = "goblin"; BeginLife(Holding(null)); await Frame(); await Run(0.2f); Calm(); Hour(12); await Beside(posy); await Once(new Intent { Use = true }); Check($"a Goblin hears: {_talk?.Says}", _talk is { Choices.Count: 1 } && _fight.Life.People.Count == 0); await Run(0.4f); await Save("refused"); _talk?.Close();
+        _race = "goblin"; BeginLife(Holding(null)); await Frame(); await Run(0.2f); Calm(); Hour(12); await Beside(posy); await Once(new Intent { Use = true }); Check($"a Goblin hears: {_talk?.Says}", _talk is { Choices.Count: 2 } && _talk.Choices.ContainsKey("attack") && _fight.Life.People.Count == 0); await Run(0.4f); await Save("refused"); _talk?.Close();
         await Beside(Who("nan_sedge")); await Once(new Intent { Use = true }); Check($"and at the gate: {_talk?.Says}", _talk is { Choices.Count: > 3 }); await Run(0.4f); await Save("gate");
 
         // She trades with those the town keeps out, for a tenth more. The stalls don't.
