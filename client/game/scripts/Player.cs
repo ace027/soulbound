@@ -14,6 +14,8 @@ public struct Intent
     public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift, Evolve, Weave, Arrange, Bag;
     /// <summary>Open the page for the player's beasts, or call the mount and get off again.</summary>
     public bool Beasts, Ride;
+    /// <summary>The use key is held down.</summary>
+    public bool Using;
     /// <summary>The use key with nothing to use looks after the beasts.</summary>
     public bool TendElse;
     /// <summary>Begin or stop sneaking.</summary>

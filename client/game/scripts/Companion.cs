@@ -6,8 +6,9 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>A tamed beast at its tamer's side. It follows, goes for what fights the player, and lies where it fell. <see cref="LiveCombat"/> and <see cref="Pack"/> decide what it can do.</summary>
-public sealed partial class Companion : Actor
+public sealed partial class Companion : Actor, Soulbound.World.IPet
 {
+    System.Numerics.Vector3 Soulbound.World.IPet.At => Position.Plain();
     private const float Lost = 32, Helps = 15, Wades = 0.8f;
     private LiveCombat _fight = null!;
     private Player _player = null!;

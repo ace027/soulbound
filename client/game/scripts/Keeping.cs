@@ -17,3 +17,10 @@ internal static class Keeping
         at = k.It(at); return at < 0 ? null : at < all.Count ? all[at] : throw new System.IO.InvalidDataException("a creature is missing");
     }
 }
+
+/// <summary>Points in space as the engine has them, and as everything outside of it does.</summary>
+internal static class Points
+{
+    public static System.Numerics.Vector3 Plain(this Vector3 v) => new(v.X, v.Y, v.Z);
+    public static Vector3 Seen(this System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
+}

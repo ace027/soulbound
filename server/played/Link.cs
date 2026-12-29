@@ -84,7 +84,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         Sight = sight; Own = own; _unheard.RemoveAll(p => p.Number <= own.LastInput);
         foreach (var v in sight.Beasts)
         {
-            while (Beasts.Count <= v.Number) { var kind = map.Kind(map.Creatures[Beasts.Count].Kind); Beasts.Add(new Seen(kind, Combat.MakeFoe(content, content.Creatures[kind.Id], 1))); }
+            while (Beasts.Count <= v.Number) { var kind = Kind.Of(map.Creatures[Beasts.Count].Kind); Beasts.Add(new Seen(kind, Combat.MakeFoe(content, content.Creatures[kind.Id], 1))); }
             var b = Beasts[v.Number]; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Hp = v.Health;
         }
         // Will that was just spent here is only gone there once the server has heard of it.

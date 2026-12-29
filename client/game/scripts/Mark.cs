@@ -1,9 +1,8 @@
 using System;
 using Godot;
+using Soulbound.World;
 
 namespace Soulbound.Game;
-
-public enum Shape { Lane, Cone, Circle }
 
 /// <summary>The warning on the ground where a blow is about to land. It is both what the player sees and what decides whether the blow reaches them, so the two can't disagree.</summary>
 public sealed partial class Mark : MeshInstance3D
@@ -34,16 +33,7 @@ public sealed partial class Mark : MeshInstance3D
     public void Fill(float share, float fade = 1) { _look.SetShaderParameter(Names.Of("fill"), share); _look.SetShaderParameter(Names.Of("fade"), fade); }
 
     /// <summary>Whether someone standing at a point is inside, with a little give for the width of a body.</summary>
-    public bool Reaches(Vector3 p)
-    {
-        const float body = 0.25f; var q = (p - _at).Rotated(Vector3.Up, -_yaw); var r = new Vector2(q.X, q.Z).Length();
-        return _shape switch
-        {
-            Shape.Lane => Math.Abs(q.X) < _width / 2 + body && q.Z > -0.3f && q.Z < _length + body,
-            Shape.Cone => r < _length + body && (r < 0.6f || Math.Abs(Mathf.RadToDeg(MathF.Atan2(q.X, q.Z))) < _width + Mathf.RadToDeg(body / r)),
-            _ => r < _length + body,
-        };
-    }
+    public bool Reaches(Vector3 p) => Move.Reaches(_shape, _length, _width, _at.Plain(), _yaw, p.Plain());
 
     /// <summary>A sheet that follows the ground. UV is meters: across, and away from the creature.</summary>
     private ArrayMesh Sheet(float half, float near, float far, Func<float, float, float> ground, bool curtain)

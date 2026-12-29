@@ -47,6 +47,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Soulbound.GateServer", "ser
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Soulbound.Accounts.Tests", "tests\Soulbound.Accounts.Tests\Soulbound.Accounts.Tests.csproj", "{426A9ACD-2683-50FA-BED1-286D00C699A9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Soulbound.World", "src\Soulbound.World\Soulbound.World.csproj", "{A2C1BE43-B0FB-5112-BDD2-BD006BBB8AD7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Soulbound.World.Tests", "tests\Soulbound.World.Tests\Soulbound.World.Tests.csproj", "{B4FD7884-DEC2-50E2-A22A-CF6639ED8616}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -125,6 +129,14 @@ Global
 		{426A9ACD-2683-50FA-BED1-286D00C699A9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{426A9ACD-2683-50FA-BED1-286D00C699A9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{426A9ACD-2683-50FA-BED1-286D00C699A9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A2C1BE43-B0FB-5112-BDD2-BD006BBB8AD7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A2C1BE43-B0FB-5112-BDD2-BD006BBB8AD7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A2C1BE43-B0FB-5112-BDD2-BD006BBB8AD7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A2C1BE43-B0FB-5112-BDD2-BD006BBB8AD7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4FD7884-DEC2-50E2-A22A-CF6639ED8616}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4FD7884-DEC2-50E2-A22A-CF6639ED8616}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4FD7884-DEC2-50E2-A22A-CF6639ED8616}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4FD7884-DEC2-50E2-A22A-CF6639ED8616}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -148,5 +160,7 @@ Global
 		{F4F51699-965C-56A1-B71F-CF294877B1DF} = {0C9B6F0E-3D5A-4E0F-8B52-7A1D94E6C230}
 		{604EC093-7DB9-5DF3-A758-B5342C2C3B06} = {0C9B6F0E-3D5A-4E0F-8B52-7A1D94E6C230}
 		{426A9ACD-2683-50FA-BED1-286D00C699A9} = {9E657D6E-F432-4962-9C54-123F1512BD19}
+		{A2C1BE43-B0FB-5112-BDD2-BD006BBB8AD7} = {FAEF7286-EE1B-4C25-B92F-FC73468A2A25}
+		{B4FD7884-DEC2-50E2-A22A-CF6639ED8616} = {9E657D6E-F432-4962-9C54-123F1512BD19}
 	EndGlobalSection
 EndGlobal

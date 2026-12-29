@@ -28,7 +28,8 @@ public sealed partial class LiveCombat
         k.All(_bonusUsed); _frenzyUntil = k.It(_frenzyUntil);
 
         // magic
-        if (k.Since(3)) k.All(_ailing, k.Who, a => Keep(k, a)); else Burns(k); _lastAspect = k.It(_lastAspect);
+        if (k.Since(3)) k.All(_ailing, k.Who, a => Keep(k, a)); else Burns(k); if (k.Loading) foreach (var (foe, a) in _ailing) { foe.Ailing = a; foreach (var it in a.Running.Values) it.Whose = _me; }
+        _lastAspect = k.It(_lastAspect);
 
         // status effects on the player, healing and the belt
         if (k.Since(3))
@@ -81,6 +82,12 @@ public sealed partial class LiveCombat
         if (k.Since(8)) { k.All(_gaveUp, k.Who, k.It); k.All(_result.Spared, k.Who); }
         // whether the guards are after the player
         if (k.Since(13)) Alarmed = k.It(Alarmed);
+        // a hand in something that isn't theirs
+        if (k.Since(15))
+        {
+            _robbing = k.It(_robbing?.Id) is { } place ? Theft.Place(_c, place) : null; _pocket = k.It(_pocket);
+            _purse = k.It(_purse); _robbedAt = k.It(_robbedAt); _robbedIn = k.It(_robbedIn);
+        }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)

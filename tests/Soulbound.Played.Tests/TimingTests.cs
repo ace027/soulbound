@@ -96,4 +96,31 @@ public class TimingTests
         for (var i = 0; i < 200 && b.Target != players[1]; i++) { foreach (var f in players) { f.Life.Hp = f.Most(); f.Stands(region.Now); } region.Step(); }
         Assert.Equal(players[1], b.Target);
     }
+
+    [Fact]
+    public void ACreatureThatSleepsStrikesNobodyUntilSomebodyWakesIt()
+    {
+        var (region, b, players) = Given.Around(Given.Knight, 2); var (one, two) = (players[0], players[1]); foreach (var f in players) f.Do(() => f.Fight.Engage(b.Foe));
+        void Pass(int steps) { for (var i = 0; i < steps; i++) { foreach (var f in players) f.Stands(region.Now); region.Step(); } }
+        // A blade on its way comes to nothing once it sleeps, for the one who didn't do it too. One that had landed before still counts.
+        Pass(4); var late = new Falling { By = b, Move = b.Kind.Moves[0], At = region.Now + 0.1, From = two.At - Flat.Facing(0), Yaw = 0, Aimed = two }; var before = new Falling { By = b, Move = b.Kind.Moves[0], At = one.Known - 0.01, From = late.From, Yaw = 0, Aimed = two }; region.Launch(late); region.Launch(before);
+        one.Do(() => Assert.True(one.Fight.Inflict(b.Foe, "sleep"))); Assert.True(late.Stopped); Assert.False(before.Stopped); Pass(100); Assert.Equal(Mood.Stagger, b.Mood); Assert.True(region.Journal.Lines.Count(l => l.What == What.Blow) <= 1); Assert.True(two.Fight.Sleeps(b.Foe));
+        two.Do(() => { two.Fight.StartSwing(); two.Fight.SwingLands(b.Foe); }); Assert.Empty(one.Fight.Ails(b.Foe)); Pass(120); Assert.NotEqual(Mood.Stagger, b.Mood);
+    }
+
+    [Fact]
+    public void WhoeverBurnsACreatureIsPaidForWhatBurned()
+    {
+        var (region, b, players) = Given.Around(Given.Boar, 2); foreach (var f in players) f.Do(() => f.Fight.Engage(b.Foe)); players[0].Do(() => players[0].Fight.Inflict(b.Foe, "burn", 6));
+        for (var i = 0; i < 100; i++) { foreach (var f in players) { f.Life.Hp = f.Most(); f.Stands(region.Now); } region.Step(); }
+        var burns = region.Journal.Lines.Where(l => l.What == What.Hurt).ToList(); Assert.Equal(4, burns.Count); Assert.All(burns, l => Assert.Equal(0, l.Player));
+    }
+
+    [Fact]
+    public void WhoeverPutsAQuietCreatureToSleepIsTheOneItGoesFor()
+    {
+        var (region, b, players) = Given.Around(Given.Boar, 2); var (near, far) = (players[0], players[1]); near.Hear(0, new Spot(0, near.At, 0), 0, []);
+        Assert.Null(b.Target); far.Do(() => far.Fight.Inflict(b.Foe, "stun"));
+        for (var i = 0; i < 40; i++) { foreach (var f in players) f.Stands(region.Now); region.Step(); if (b.Target is { } t) Assert.Same(far, t); } Assert.Same(far, b.Target);
+    }
 }

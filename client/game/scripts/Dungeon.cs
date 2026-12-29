@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Soulbound.Rules;
+using V3 = System.Numerics.Vector3;
 
 namespace Soulbound.Game;
 
@@ -10,8 +11,14 @@ namespace Soulbound.Game;
 /// The wild dungeon under the old ruin: five rooms around a living Radiance core. It lies far below the land in the same world, and the ruin's sealed door leads in.
 /// <see cref="WildDungeon"/> decides what refills, what the chest holds and what shattering the core does. The rooms' shape comes from art/town.py.
 /// </summary>
-public sealed partial class Dungeon : Node3D
+public sealed partial class Dungeon : Node3D, Soulbound.World.IDen
 {
+    // The same for minds, which don't know the engine's points.
+    int Soulbound.World.IDen.Room(V3 at) => Room(at.Seen());
+    V3 Soulbound.World.IDen.Inside(int room, V3 at, float margin) => Inside(room, at.Seen(), margin).Plain();
+    V3 Soulbound.World.IDen.Way(V3 from, V3 to) => Way(from.Seen(), to.Seen()).Plain();
+    V3 Soulbound.World.IDen.Landing => Landing.Plain();
+
     /// <summary>Everything deeper than this is underground.</summary>
     public const float Deep = -40;
     private const float Depth = -70;

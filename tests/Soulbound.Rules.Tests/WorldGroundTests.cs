@@ -28,7 +28,7 @@ public class WorldGroundTests
         var text = new StringBuilder(); var (_, _, g, life) = Make(1);
         for (var z = 0.0; z < g.Depth; z += 97) for (var x = 0.0; x < g.Width; x += 97) text.Append((long)Math.Round(g.Height(x, z) * 100)).Append(g.Water(x, z) is null ? ' ' : '~');
         foreach (var b in life.Groups) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
-        Assert.Equal("F60101D8A149E264", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]);
+        Assert.Equal("28A66C2FD1CDEB63", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]);
     }
 
     [Fact]

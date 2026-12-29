@@ -19,7 +19,7 @@ public sealed partial class LiveCombat
     private void NearlyBeaten(Foe foe)
     {
         if (!foe.Fights || foe.Def.GivesUp is null || foe.Hp >= Sparing.BelowHp * foe.MaxHp) return;
-        foe.GaveUp = true; _gaveUp[foe] = Time; _ailing.Remove(foe); GaveUp?.Invoke(foe);   // nothing goes on hurting it
+        foe.GaveUp = true; _gaveUp[foe] = Time; _ailing.Remove(foe); foe.ShakesOff(); GaveUp?.Invoke(foe);   // nothing goes on hurting it
     }
 
     /// <summary>Whether this foe has surrendered and waits for the player's word.</summary>
@@ -29,7 +29,7 @@ public sealed partial class LiveCombat
     public int? Spare(Foe foe)
     {
         if (!Surrendered(foe)) return null;
-        LetsGo(foe); if (Life.Belongings is not { } own || foe.Empty) return 0;
+        LetsGo(foe); if (Life.Belongings is not { } own || foe.Empty || foe.Robbed) return 0;
         var coin = (int)(Spec.Economy.CreatureCoin[foe.Def.Tier] * Sparing.CoinShare); own.Coin += coin; return coin;
     }
 

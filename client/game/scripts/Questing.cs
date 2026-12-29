@@ -141,16 +141,16 @@ public partial class Main
         var here = SpotAt(at); _effects.Ring(here + Vector3.Up * 0.6f, 1.4f, new Color("ffe08a"), 0.6f); if (Playing) Save(Now(), wait: true);
     }
 
-    private void OpenCard(Action<TalkScreen> lay, bool always = false)
+    private void OpenCard(Action<TalkScreen> lay, bool always = false, Vector3? speaker = null)
     {
         if (_talk is not null) return; if (!always && !MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        Pause(true); AddChild(_talk = new TalkScreen { World = _world.Seed }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.QuestTouched += QuestTouched; lay(_talk); if (_bot is null) Hold(false);
+        Pause(true); if (speaker is { } chest) LookAtSpeaker(chest); AddChild(_talk = new TalkScreen { World = _world.Seed }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.QuestTouched += QuestTouched; lay(_talk); if (_bot is null) Hold(false);
     }
 
     private void OpenBand(HeldQuest q, WayDef w)
     {
-        var who = FoesOf(q.Id, w.Foes).Where(c => c.Solid).MinBy(c => c.Position.DistanceTo(_player.Position)); if (who is null) return; var to = who.Position - _player.Position; if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z));
-        OpenCard(t => t.SetupBand(_content, _fight, q, w));
+        var who = FoesOf(q.Id, w.Foes).Where(c => c.Solid).MinBy(c => c.Position.DistanceTo(_player.Position)); if (who is null) return; var to = who.Position - _player.Position; if ((to with { Y = 0 }).Length() > 0.1f) { _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z)); who.Yaw = Mathf.Atan2(-to.X, -to.Z); who.Rotation = new Vector3(0, who.Yaw, 0); }
+        OpenCard(t => t.SetupBand(_content, _fight, q, w), speaker: who.Middle);
     }
 
     private void Decide(HeldQuest q, string at) => OpenCard(t => t.SetupPlace(_content, _fight, q, at));
