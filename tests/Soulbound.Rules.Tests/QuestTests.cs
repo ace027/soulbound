@@ -50,7 +50,7 @@ public class QuestTests
     {
         var goblin = new Played("goblin", -30); goblin.Life.Quests.Board.AddRange(Set.Quests.Select(q => q.Id)); var may = Set.Quests.Where(q => Quests.MayTake(goblin.Life, q) == QuestUse.Done).ToList();
         Assert.NotEmpty(may); Assert.All(may, q => Assert.True(q.Small && Quests.Outside(Content, q))); Assert.Contains(may, q => q.Id == "two_boars"); Assert.DoesNotContain(may, q => q.Id == "reports");
-        foreach (var f in goblin.Life.Standings.Values) f.Now = -70; Assert.All(Set.Quests, q => Assert.Equal(QuestUse.Standing, Quests.MayTake(goblin.Life, q)));
+        foreach (var f in goblin.Life.Standings.Values) f.Now = -70; Assert.All(Set.Quests, q => Assert.Equal(q.Small && Quests.Outside(Content, q) ? QuestUse.Done : QuestUse.Standing, Quests.MayTake(goblin.Life, q)));
     }
 
     [Fact]

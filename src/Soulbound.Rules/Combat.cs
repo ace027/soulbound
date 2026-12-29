@@ -19,8 +19,15 @@ public sealed class Foe
     public string? ForQuest { get; set; }
     /// <summary>It came with a raid on the town.</summary>
     public bool Raids { get; set; }
-    /// <summary>It has given all it had once already, so there is nothing more to gain from it.</summary>
+    /// <summary>It has given all it had once already, so there is nothing more to gain from it. The same goes for everybody who meant no harm.</summary>
     public bool Empty { get; set; }
+    /// <summary>The named person it is, or null.</summary>
+    public string? Person { get; set; }
+    /// <summary>It came for the bounty on the player.</summary>
+    public bool Patrol { get; set; }
+    /// <summary>The faction it serves, where its kind doesn't say so.</summary>
+    public string? Side { get; set; }
+    public string? Faction => Side ?? Def.Faction;
     /// <summary>Still there to be struck.</summary>
     public bool Alive => Hp > 0 && !Spared;
     /// <summary>Still there, and still fighting.</summary>

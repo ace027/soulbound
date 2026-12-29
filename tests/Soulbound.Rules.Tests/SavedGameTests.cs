@@ -326,7 +326,7 @@ public class SavedGameTests
         var g = New(life, new Random(1)); g.Watched = () => true; g.GuardSees = _ => true; var threat = Content.People.Manners.Single(m => m.Kind == "threat"); PersonDef Who(string id) => Content.People.ById[id];
         Assert.Equal(TalkUse.Done, g.Ask(Who("posy_millard"), Content.People.Requests[0], threat).Use); g.PayFine(); life.ClockMinutes += 40; g.WorkFor(life.Wrongs[0], 1); g.Ask(Who("cob_penny"), Content.People.Requests[0], threat); g.Dies(Who("hollis_furrow"), false, []); g.HearLastWords(Who("hollis_furrow"));
         old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
-        var back = SavedGame.Read(Content, File.ReadAllBytes(file)).Life!; Assert.Equivalent(life.Wrongs, back.Wrongs, strict: true); Assert.Equivalent(life.Dead, back.Dead, strict: true); Assert.Equivalent(life.Quests, back.Quests, strict: true); Assert.Equivalent(life.Standings, back.Standings, strict: true);
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)).Life!; Assert.Equivalent(life.Wrongs, back.Wrongs, strict: true); var dead = Assert.Single(back.Dead).Value; Assert.Equal((life.ClockMinutes, false, LastWords.Heard, life.ClockMinutes + 120), (dead.Minute, dead.Mine, dead.Words, dead.Followed)); Assert.Equivalent(life.Quests, back.Quests, strict: true); Assert.Equivalent(life.Standings, back.Standings, strict: true);
         var f = New(back, new Random(1)); Assert.Equal(30, f.Fine); Assert.Equal("hollis_furrow", f.CarriesWordsFor(Who("greta_furrow"))); f.RefuseFine(); Assert.False(Reputation.TownOpen(back)); Assert.Equal("posy_millard", back.Quests.Held.Single().For);
     }
 

@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 11;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 the wrongs it hasn't made right and the people it has lost
+    public const byte Format = 12;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 the wrongs it hasn't made right and the people it has lost
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -36,8 +36,9 @@ public static class SavedLife
         Write(w, l.LessonsLearned);
         w.Write(l.OutsideUntil); w.Write(l.Wrongs.Count);
         foreach (var x in l.Wrongs) { w.Write(x.Person); w.Write(x.Kind); w.Write(x.Minute); w.Write(x.Returned); w.Write(x.Caught); w.Write(x.Job ?? ""); w.Write(x.Cost.Count); foreach (var c in x.Cost) { w.Write(c.Faction); w.Write(c.By); w.Write(c.From); } }
-        w.Write(l.Dead.Count); foreach (var (id, d) in l.Dead) { w.Write(id); w.Write(d.Minute); w.Write(d.Mine); w.Write((byte)d.Words); Write(w, d.Saw); }
+        w.Write(l.Dead.Count); foreach (var (id, d) in l.Dead) { w.Write(id); w.Write(d.Minute); w.Write(d.Mine); w.Write((byte)d.Words); Write(w, d.Saw); w.Write(d.Followed); w.Write(d.Follower); w.Write(d.Knew is not null); if (d.Knew is { } knew) Write(w, knew); }
         var held = l.Standings.Where(s => s.Value.Hurt || s.Value.Grudge).ToList(); w.Write(held.Count); foreach (var (id, s) in held) { w.Write(id); w.Write(s.Hurt); w.Write(s.Grudge); }
+        w.Write(l.Quests.HuntedDay); w.Write(l.LastPatrol); w.Write(l.Patrol is not null); if (l.Patrol is { } patrol) { w.Write(patrol.Faction); w.Write(patrol.Day); w.Write(patrol.Soldiers); w.Write(patrol.Led); }
     }
 
     private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
@@ -121,9 +122,13 @@ public static class SavedLife
         }
         for (var n = r.ReadInt32(); n > 0; n--)
         {
-            var id = r.ReadString(); var d = new Death { Minute = r.ReadDouble(), Mine = r.ReadBoolean(), Words = (LastWords)r.ReadByte() }; l.Dead[id] = d; for (var m = r.ReadInt32(); m > 0; m--) d.Saw.Add(r.ReadString());
+            var id = r.ReadString(); var minute = r.ReadDouble(); var mine = r.ReadBoolean(); var words = (LastWords)r.ReadByte(); var saw = new List<string>(); for (var m = r.ReadInt32(); m > 0; m--) saw.Add(r.ReadString());
+            var after = format >= 12 ? (r.ReadDouble(), r.ReadInt32()) : (minute + c.Factions.Rules.Attacks.NewcomerDays * c.Config.Spec.Time.InGameDayRealMinutes, l.Dead.Count);
+            var d = new Death { Minute = minute, Mine = mine, Words = words, Followed = after.Item1, Follower = after.Item2 }; d.Saw.UnionWith(saw); l.Dead[id] = d; if (format >= 12) d.Knew = r.ReadBoolean() ? ReadAcquaintance(r) : null; else if (l.People.Remove(id, out var knew)) d.Knew = knew;
         }
         for (var n = r.ReadInt32(); n > 0; n--) { var s = l.Standings[r.ReadString()]; s.Hurt = r.ReadBoolean(); s.Grudge = r.ReadBoolean(); }
+        if (format < 12) return l;
+        l.Quests.HuntedDay = r.ReadInt32(); l.LastPatrol = r.ReadInt32(); if (r.ReadBoolean()) l.Patrol = new Patrol { Faction = r.ReadString(), Day = r.ReadInt32(), Soldiers = r.ReadInt32(), Led = r.ReadBoolean() };
         return l;
     }
 

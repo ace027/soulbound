@@ -17,7 +17,7 @@ public class SparingTests
     public void ThinkingFoesSurrenderBeastsRunAndTheRestNeverGiveUp()
     {
         string[] With(string? how) => [.. Content.Creatures.Values.Where(c => c.GivesUp == how).Select(c => c.Id).Order()];
-        Assert.Equal(["bandit", "banshee", "death_knight", "fae_trickster", "goblin_raider", "hobgoblin_captain", "knight", "slayer", "wight", "winter_fae_knight"], With("surrenders"));
+        Assert.Equal(["bandit", "banshee", "bounty_leader", "bounty_soldier", "death_knight", "fae_trickster", "goblin_raider", "hobgoblin_captain", "knight", "slayer", "townsperson", "townsperson_able", "townsperson_master", "wight", "winter_fae_knight"], With("surrenders"));
         Assert.Equal(Content.Creatures.Values.Where(c => c.Tags.Contains("beast")).Select(c => c.Id).Order(), With("flees"));
         foreach (var c in With(null).Select(id => Content.Creatures[id])) Assert.True(c.GuardsTown || c.Tags.Intersect(["undead", "fire", "ice", "earth", "lightning", "spirit", "absorb", "trickery"]).Any(), c.Id);
     }

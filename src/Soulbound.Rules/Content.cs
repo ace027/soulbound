@@ -466,6 +466,12 @@ public static class ContentValidator
         }
         foreach (var p in set.People) foreach (var id in p.Teaches) if (!c.Skills.TryGetValue(id, out var taught) || taught.Unlock is null) errs.Add($"person {p.Id}: can't teach '{id}'");
         foreach (var p in set.People) foreach (var id in p.Close) if (id == p.Id || !set.ById.TryGetValue(id, out var other) || !other.Close.Contains(p.Id)) errs.Add($"person {p.Id}: '{id}' isn't close to them too");
+        var news = set.Rules.Newcomers; for (var n = 1; n <= news.FirstNames; n++) Text($"newcomer.first.{n}"); for (var n = 1; n <= news.LastNames; n++) Text($"newcomer.last.{n}"); if (news.All == 0 || news.Voices.Length == 0) errs.Add("people: nobody can follow the dead");
+        foreach (var (voice, n) in news.Voices.Select((v, i) => (v, i + 1)))
+        {
+            if (voice.Distinct().Count() != 3 || voice.Any(t => !traits.Contains(t)) || set.Rules.Traits.Any(pair => pair.All(voice.Contains))) errs.Add($"newcomer {n}: needs three different traits that go together");
+            foreach (var line in set.Requests.Select(r => r.Id).Concat(["hello", "friend"])) Text($"newcomer.voice.{n}.{line}");
+        }
         foreach (var r in set.Requests) { if (!set.Rules.Request.Size.ContainsKey(r.Size)) errs.Add($"request {r.Id}: unknown size '{r.Size}'"); Text($"ui.talk.ask.{r.Id}"); Text($"ui.talk.ask.{r.Id}.again"); }
         foreach (var m in set.Manners)
         {
@@ -491,6 +497,8 @@ public static class ContentValidator
         }
         foreach (var r in c.Races.Values) if (!set.Starts.ContainsKey(r.Id) && !set.Starts.ContainsKey(r.Category)) errs.Add($"race {r.Id}: no faction regards it in any way");
         foreach (var p in c.People.People) if (!known.Contains(p.Faction)) errs.Add($"person {p.Id}: unknown faction '{p.Faction}'");
+        var hunt = set.Rules.Patrols; foreach (var id in set.Rules.Attacks.Fighters.Keys.Concat([hunt.Soldier, hunt.Leader])) if (!c.Creatures.ContainsKey(id)) errs.Add($"factions: unknown creature '{id}'"); foreach (var id in hunt.Factions) if (!known.Contains(id)) errs.Add($"patrols: unknown faction '{id}'");
+        if (hunt.Sizes.Length == 0 || hunt.Sizes.Max(s => s.From) != set.Rules.Hunted || set.Rules.Attacks.Fighters.Values.DefaultIfEmpty(1).Min() != 0) errs.Add("factions: patrols begin where a life is Hunted, and every level needs a fighter");
         foreach (var cr in c.Creatures.Values) if (cr.Faction is { } side && !known.Contains(side)) errs.Add($"creature {cr.Id}: unknown faction '{side}'");
     }
 

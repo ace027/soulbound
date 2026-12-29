@@ -90,6 +90,9 @@ public sealed class LifeState
     public double OutsideUntil { get; set; }
     /// <summary>The named people who have died, by id. They stay dead in this world. See <see cref="Losses"/>.</summary>
     public Dictionary<string, Death> Dead { get; } = [];
+    /// <summary>Those who are out for the bounty on this life, and the day of the world the last of them came.</summary>
+    public Patrol? Patrol { get; set; }
+    public int LastPatrol { get; set; } = -1;
     /// <summary>The quests this life holds and has done. See <see cref="Rules.Quests"/>.</summary>
     public QuestBook Quests { get; } = new();
     /// <summary>The lesson this life is taking, and what earlier ones added to deeds, "skill:counter". See <see cref="Lessons"/>.</summary>

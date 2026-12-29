@@ -70,6 +70,8 @@ public sealed partial class LiveCombat
         if (k.Since(8)) { k.All(_cameForMe, k.Who); k.All(_wronged, k.Who, k.It); }
         // who gave up when, and who of them was let go
         if (k.Since(8)) { k.All(_gaveUp, k.Who, k.It); k.All(_result.Spared, k.Who); }
+        // whether the guards are after the player
+        if (k.Since(12)) Alarmed = k.It(Alarmed);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
