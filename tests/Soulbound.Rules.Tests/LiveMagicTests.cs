@@ -41,7 +41,7 @@ public class LiveMagicTests
     [Fact]
     public void EveryBoltIsStableCostsFiveMotesAndStaysInsideTheBasicBudget()
     {
-        Assert.Equal([.. Bolts, "mend"], Start().Weavable.Select(s => s.Id));
+        Assert.Equal(Bolts, Start().Weavable.Select(s => s.Id));   // Mend is built, but not offered yet
         foreach (var s in Start().Weavable) { Assert.True(s.Weave!.Stable, s.Id); Assert.Equal(5, s.Weave.Cost); Assert.InRange(s.Power!.Value + s.Weave.Burn, 1, TestData.Spec.PowerBudgets.ForTier("basic")); }
         Assert.Empty(ContentValidator.Validate(Content));
     }

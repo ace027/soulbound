@@ -123,7 +123,8 @@
           }
         ],
         "shape": "self"
-      }
+      },
+      "offered": false
     },
     {
       "id": "gust_step",

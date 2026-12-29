@@ -38,6 +38,8 @@ public sealed class SkillDef
     public string Source { get; set; } = "designer";
     /// <summary>The recipe of a spell. Null where the spec gives none.</summary>
     public Weave? Weave { get; set; }
+    /// <summary>A beginner can take this spell up on the Weaving page. False for one that is built, but waits.</summary>
+    public bool Offered { get; set; } = true;
     /// <summary>A status effect it puts on whoever it hits. Only the played game reads this.</summary>
     public Inflicts? Inflicts { get; set; }
     /// <summary>Only the played game has this skill so far. The simulator can't earn it, so its results don't change.</summary>

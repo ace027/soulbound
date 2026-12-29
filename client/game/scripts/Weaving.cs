@@ -48,5 +48,5 @@ public partial class Main
     }
 
     /// <summary>"--spells": the test start also knows the spells a beginner can weave.</summary>
-    private void TrainSpells(LifeState life) { foreach (var spell in _content.Skills.Values.Where(s => s is { GameOnly: true, System: "magic", Weave: not null })) if (!life.Skills.ContainsKey(spell.Id)) life.Skills[spell.Id] = new SkillState { Id = spell.Id, LastUsedMinute = life.ClockMinutes }; }
+    private void TrainSpells(LifeState life) { foreach (var spell in _content.Skills.Values.Where(s => s is { GameOnly: true, Offered: true, System: "magic", Weave: not null })) if (!life.Skills.ContainsKey(spell.Id)) life.Skills[spell.Id] = new SkillState { Id = spell.Id, LastUsedMinute = life.ClockMinutes }; }
 }

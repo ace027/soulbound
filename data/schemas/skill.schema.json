@@ -115,6 +115,7 @@
               }
             }
           },
+          "offered": { "type": "boolean" },
           "weave": {
             "type": "object",
             "additionalProperties": false,

@@ -36,8 +36,8 @@ public sealed partial class LiveCombat
     public bool CanPay(string id) => (IsSpell(id) ? Life.Motes : Will) >= Price(id);
     private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; } else Will -= WillCost(id); }
 
-    /// <summary>The spells anyone can weave by hand: pure, stable weaves of magic rank 1.</summary>
-    public IReadOnlyList<SkillDef> Weavable => [.. _c.Skills.Values.Where(s => s.GameOnly && IsWoven(s.Id))];
+    /// <summary>The spells anyone can weave by hand: pure, stable weaves of magic rank 1. One that isn't offered yet is left out.</summary>
+    public IReadOnlyList<SkillDef> Weavable => [.. _c.Skills.Values.Where(s => s is { GameOnly: true, Offered: true } && IsWoven(s.Id))];
     public double CastsOf(string id) => Life.Counter(LiveCounters.Casts(id));
 
     /// <summary>Take up a spell to learn. One at a time, and only in peace; the casts of one laid aside are kept.</summary>

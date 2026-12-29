@@ -190,8 +190,10 @@ def windows(t):
     t.game("--saving=again")
 
 
+# No run leaves in the Drift: it begins anew on coming back, on purpose, so the bot's times would differ. When a change to fights moves the falls,
+# "rebirths" may need new moments: some while fallen (now 17 to 25 s) and none in the Drift after it (now 26 to 30 s). SavingTrials leaves in the Drift itself.
 TESTS = [
-    whole("fights", 100, [13.5, 33, 61.2, 80]), whole("skills", 80, [7.7, 20, 31, 44.4, 60], "--spells"), whole("rebirths", 100, [24, 27.5, 29, 50, 66, 85, 86], "--careless"),
+    whole("fights", 100, [13.5, 33, 61.2, 80]), whole("skills", 80, [7.7, 20, 31, 44.4, 60], "--spells"), whole("rebirths", 100, [14, 18, 24, 31.5, 50, 66, 85, 86], "--careless"),
     whole("rescues", 90, [10, 21, 40, 55], "--careless", "--rescue"), whole("rewind", 50, [6, 21, 33], "--gift=rewind", "--race=elf", "--spells"), whole("slime", 50, [9, 25, 38], "--gift=borrowed_time", "--race=slime", "--careless"),
     whole("bow", 60, [8.3, 20, 37.7], "--weapon=bow"), ("before_things", before_things),
     ("fight", fight), ("fallen", fallen), ("crash", crash), ("unreadable", unreadable), ("anew", anew), ("windows", windows),

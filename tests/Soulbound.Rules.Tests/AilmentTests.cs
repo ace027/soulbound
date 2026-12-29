@@ -232,7 +232,10 @@ public class AilmentTests
     [Fact]
     public void MendIsLearnedByHandAndHealsOnlyItsCaster()
     {
-        var f = Start(); f.Engage(Endless()); f.Life.Hp = 10; f.Advance(0.01); Assert.False(f.Weave("mend")); f = Start(); Assert.True(f.Weave("mend")); Assert.Equal(16, f.HealingOf(8), 6); Assert.Equal(5, f.MoteCost("mend")); f.Life.Hp = 10; double got = 0; f.Healed += d => got += d;
+        Assert.False(Start().Weave("mend"));   // built, but not offered until the dungeon is hard enough for it
+        var open = ContentSet.Load(TestData.DataDir); open.Skills["mend"].Offered = true;
+        LiveCombat Offering() => new(open, LifeEngine.Create(open, open.Races["human"], 0), open.Regions["sunfields"], new Even());
+        var f = Offering(); f.Engage(Endless()); f.Life.Hp = 10; f.Advance(0.01); Assert.False(f.Weave("mend")); f = Offering(); Assert.True(f.Weave("mend")); Assert.Equal(16, f.HealingOf(8), 6); Assert.Equal(5, f.MoteCost("mend")); f.Life.Hp = 10; double got = 0; f.Healed += d => got += d;
         void Cast() { Assert.Equal(SkillUse.Started, f.StartSkill("mend", [])); Assert.True(f.Casting); for (var i = 0; i < 60 && f.Casting; i++) { f.Advance(0.05); Assert.Null(f.Release()); } Assert.False(f.Casting); }
         Cast(); Assert.Equal(16, got, 6); Assert.Equal(1, f.CastsOf("mend"));
         for (var i = 0; i < 4; i++) { Wait(f, 5); Cast(); } Assert.True(f.Life.Skills.ContainsKey("mend"));

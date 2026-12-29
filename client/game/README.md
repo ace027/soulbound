@@ -110,12 +110,12 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
 - **On screen** each effect has a sign and its name, over the foe's health and under the player's, so color is never the only clue.
 - **The belt** goes through the draughts and bandages in the bag, one at a time. A draught takes a second at a slow walk and gives 30% at once. A dodge breaks it off and costs nothing. Then no potion works for 30 seconds. A bandage gives 10% over 10 seconds and ends bleeding, but only out of a fight. Stalls sell both.
 - **Rest** begins 8 seconds after the last blow, given or taken. A burn or a bleed on a foe counts as a blow.
-- **Mend** is a fourth woven spell. It heals only its caster and counts as no deed of mercy.
+- **Mend** is a fourth woven spell that heals only its caster. It is built but not offered (`offered` in `data/skills.magic.game.json`), because it made the dungeon clearly easier. `--knows=mend` starts a life with it.
 - `Ailments.cs` holds the effects themselves, `LiveAilments.cs` what they do in a fight and `LiveHealing.cs` healing and the belt. In the client, `Mending` shows them.
 
 ## Magic
 
-- **A first spell** is woven by hand. The Weaving page (C, only in peace) shows three bolts and Mend, what goes into each and what it costs. Pick one and cast it: by hand it takes 1.5 seconds, and after 5 finished casts it is a skill that takes 0.35. A blow or a dodge breaks a cast off, which costs nothing and doesn't count. The cast needn't hit anything. Changing to another spell keeps the casts already made.
+- **A first spell** is woven by hand. The Weaving page (C, only in peace) shows three bolts, what goes into each and what it costs. Pick one and cast it: by hand it takes 1.5 seconds, and after 5 finished casts it is a skill that takes 0.35. A blow or a dodge breaks a cast off, which costs nothing and doesn't count. The cast needn't hit anything. Changing to another spell keeps the casts already made.
 - **The bolts** cost 5 motes each, the number of motes in their weave: **Ember** (6 at once and 2 more as a burn over 4 seconds), **Tide** (6, and pushes about 2 m) and **Radiant** (8).
 - **Motes** are the blue bar. They flow back at 1.5 a second times how dense the aether is for the aspect cast last. Radiance and Vita are dense in the Sunfields, so a Radiant Bolt is paid back faster.
 - **Aiming.** A bolt goes to the foe nearest to where the view points, within 18 m and in sight, or straight ahead. It bends a little, and stops at the first body or wall.
@@ -289,7 +289,7 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
 - The town is empty and its doors don't open. Townspeople need the finished Human. Once they live there, new souls should start there instead of at the wayshrine, as the spec says.
 - Time and weather only change the look. The aether shifts in the spec aren't built yet.
 - Guarding spells isn't in the spec. For now a guard works on them, but only melee hits count toward Parry.
-- Magic is three bolts and Mend. Compounds, bursts, weaves of your own and Mana Sense come later. Casting borrows the guard and swing moves until there is one of its own.
+- Magic is three bolts. Compounds, bursts, weaves of your own and Mana Sense come later. Casting borrows the guard and swing moves until there is one of its own.
 - The spec doesn't say how a first spell is earned, what stability loss does in numbers, or whether dense aether lowers the cost (Magic tab) or speeds the refill (Numbers tab). The game does the second.
 - Taking a skill off the bar entirely isn't possible, only changing which eight are on it.
 - The leaps have only been tried by scripts and test bots. The bots never use Gust Step.
