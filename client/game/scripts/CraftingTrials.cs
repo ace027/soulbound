@@ -88,6 +88,8 @@ public partial class Main
 
         if (shots is not null && Wanted("outside")) { Quiet(); var there = _stations.All.Where(s => s.Id == Crafting.Workbench).MaxBy(s => s.At.DistanceTo(_world.On(Land.Town.X, Land.Town.Y)))!.At; var from = _world.On(there.X - 2, there.Z - 8); Stand(from, Mathf.Atan2(there.X - from.X, there.Z - from.Z)); await Run(3); await Save("outside"); }
 
+        if (shots is not null && (Wanted("deep-forge") || Wanted("deep-forge-bag"))) { var was = _race; _race = "dwarf"; BeginLife(Holding(null)); foreach (var c in _creatures) c.Forget(); _fight.Life.Belongings!.Goods["iron"] = 6; Stand(_world.On(60, 40), 0); await Run(0.3f); await Once(new Intent { Bag = true }, 0.4f); await Save("deep-forge-bag"); _bag!.Forge!.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.4f); await Save("deep-forge"); CloseCraft(); _race = was; BeginLife(Holding(null)); life = _fight.Life; own = life.Belongings!; await Run(0.2f); }
+
         // Every station, by its key.
         foreach (var (id, goods, make) in new[] { (Crafting.Forge, "iron", "sword:iron"), (Crafting.Workbench, "oak", "oak_spoon"), (Crafting.BrewingTable, "sunwort", "healing_draught"), (Crafting.CookingFire, "boar_meat", "dish+boar_meat+apple") })
         {

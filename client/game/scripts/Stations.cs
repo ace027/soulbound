@@ -34,5 +34,6 @@ public sealed partial class Stations : Node3D
 
     public void Step(bool below) => Visible = !below;
     public Station? Near(Vector3 at) => Dungeon.Under(at) ? null : _all.Where(s => Gap(s, at) < Reach).MinBy(s => Gap(s, at));
+    public static bool Beside(Station s, Vector3 at) => Gap(s, at) < Reach;
     private static float Gap(Station s, Vector3 at) => ((at - s.At) with { Y = 0 }).Length();
 }

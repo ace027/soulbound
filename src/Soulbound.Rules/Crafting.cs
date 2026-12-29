@@ -233,6 +233,9 @@ public static class Crafting
     public static IEnumerable<(string Id, int Count)> Scrap(ContentSet c, Recipe r) => r.Takes.Where(t => c.Materials[t.Id].Kind != "crystal").Select(t => (t.Id, (int)Math.Floor(t.Count * c.Config.Spec.Items.RuinedScrapFraction + 1e-9))).Where(t => t.Item2 > 0);
 
     /// <summary>What taking a piece apart gives back.</summary>
+    /// <summary>Whether this life can work at a station that isn't there: a Dwarf's Deep Forge stands wherever they do.</summary>
+    public static bool Anywhere(LifeState l, string station) => station == Forge && l.Race.LockedSkill.Id == "deep_forge" && l.Belongings is not null;
+
     public static int Salvage(LifeState l, Gear g) { var s = l.Content.Config.Spec.Crafting; return (int)Math.Floor(l.Content.Gear[g.Kind].Units * s.SalvageByRace.GetValueOrDefault(l.Race.Id, s.Salvage) + 1e-9); }
 
     /// <summary>The kit that mends a piece: one of the grade of its material.</summary>

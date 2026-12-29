@@ -29,6 +29,7 @@ public partial class CraftScreen : CanvasLayer
     internal Dictionary<string, Button> Actions { get; } = [];
     internal Button Back { get; private set; } = null!;
     internal string Told => _answer.Text;
+    internal string Intro { get; private set; } = "";
     internal string Ways => string.Join(" | ", _ways.GetChildren().OfType<Label>().Select(l => l.Text));
     internal string Parts => string.Join(" | ", _parts.GetChildren().OfType<Label>().Select(l => l.Text));
     internal string Rank => _rank.Text;
@@ -36,12 +37,12 @@ public partial class CraftScreen : CanvasLayer
     private Belongings Own => Life.Belongings!;
     private string Say(string key, params object[] with) => Ui.Word(_content, $"craft.{key}", with);
 
-    public void Setup(ContentSet content, LiveCombat fight, string station)
+    public void Setup(ContentSet content, LiveCombat fight, string station, bool anywhere = false)
     {
         _content = content; _fight = fight; _station = station; Layer = 4;
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.86f } }); _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = content.Text("station", station, "name"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(500, 44));
-        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = content.Text("station", station, "now"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
+        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Intro = anywhere ? Say("anywhere") : content.Text("station", station, "now"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
         _rank = Hud.Text(Hud.Strong, 13, Hud.Gold); _rank.HorizontalAlignment = HorizontalAlignment.Right; Ui.Pin(_all, _rank, 1, 0, new Vector2(-628, 26), new Vector2(600, 50));
         _list = Hud.Stack<VBoxContainer>(8); _list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; var room = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; foreach (var side in new[] { "left", "right", "top", "bottom" }) room.AddThemeConstantOverride($"margin_{side}", 5); room.AddChild(_list);
         var scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; scroll.AddChild(room); Ui.Fill(_all, scroll); scroll.OffsetLeft = 23; scroll.OffsetTop = 100; scroll.OffsetBottom = -84; scroll.AnchorRight = 0.5f; scroll.OffsetRight = -10;

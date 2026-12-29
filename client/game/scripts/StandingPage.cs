@@ -15,7 +15,7 @@ public partial class BagScreen
 
     private void LayStanding()
     {
-        _standing = true; _picked = null; _card.Visible = false; _middle.OffsetBottom = -82; Beside(true); _title.Text = Say("standing"); _intro.Text = Say("standing.intro"); Standing!.Text = Say("heading"); Open.Clear(); Actions.Clear(); Rows.Clear();
+        _standing = true; _picked = null; _card.Visible = false; if (Forge is not null) Forge.Visible = false; _middle.OffsetBottom = -82; Beside(true); _title.Text = Say("standing"); _intro.Text = Say("standing.intro"); Standing!.Text = Say("heading"); Open.Clear(); Actions.Clear(); Rows.Clear();
         foreach (var old in _columns.GetChildren()) { _columns.RemoveChild(old); old.QueueFree(); }
         var set = _content.Factions; string Names(string[] ids) => string.Join(", ", ids.Select(id => _content.Name("faction", id)));
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill }; var rows = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -34,5 +34,5 @@ public partial class BagScreen
     /// <summary>The page of factions needs the height, so its button moves beside the other one.</summary>
     private void Beside(bool on) { Quests!.Visible = !on; (Standing!.OffsetLeft, Standing.OffsetRight, Standing.OffsetTop, Standing.OffsetBottom) = on ? (252, 462, -66, -24) : (28, 238, -118, -76); }
 
-    private void LeaveStanding() { _standing = false; _card.Visible = true; _middle.OffsetBottom = -196; Beside(false); _title.Text = Say("heading"); _intro.Text = Intro; Standing!.Text = Say("standing"); Lay(null); }
+    private void LeaveStanding() { _standing = false; _card.Visible = true; if (Forge is not null) Forge.Visible = true; _middle.OffsetBottom = Low; Beside(false); _title.Text = Say("heading"); _intro.Text = Intro; Standing!.Text = Say("standing"); Lay(null); }
 }

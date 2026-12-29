@@ -58,10 +58,21 @@ public partial class Main
         _offered = _content.Text("station", s.Id, "key"); return ("station.key", () => OpenCraft(s));
     }
 
+    /// <summary>From the page of things: a Dwarf works at a forge that isn't there, or at a real one if it is beside them.</summary>
+    private void OpenForge()
+    {
+        if (!Crafting.Anywhere(_fight.Life, Crafting.Forge)) return; CloseBag(); OpenCraft(StationHere(Crafting.Forge));
+    }
+    /// <summary>The station of this kind beside the player, or the place where they stand.</summary>
+    private Stations.Station StationHere(string id) => _stations.Near(_player.Position) is { } s && s.Id == id ? s : new(id, _player.Position, null!);
+
+    /// <summary>Whether the player still stands where the work goes on.</summary>
+    private bool AtWork(Stations.Station s) => _stations.Near(_player.Position)?.Id == s.Id || Crafting.Anywhere(_fight.Life, s.Id) && Stations.Beside(s, _player.Position);
+
     private void OpenCraft(Stations.Station station)
     {
         if (_craft is not null || _bag is not null) return; if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        _station = station; AddChild(_craft = new CraftScreen()); _craft.Setup(_content, _fight, station.Id); _craft.Closed += CloseCraft; _hud.Visible = false;
+        _station = station; AddChild(_craft = new CraftScreen()); _craft.Setup(_content, _fight, station.Id, anywhere: !_stations.All.Contains(station)); _craft.Closed += CloseCraft; _hud.Visible = false;
         if (_bot is null) Hold(false);
     }
 
@@ -71,7 +82,7 @@ public partial class Main
     private void WatchWork(Intent want)
     {
         if (_fight.Gathering is not null && (want.Move.LengthSquared() > 0.01f || _player.Position.DistanceTo(_workAt) > 0.6f || _player.Attacking || _player.Down)) { _fight.StopGathering(); _growth = null; }
-        if (_fight.Work is not null && (_station is null || _stations.Near(_player.Position)?.Id != _station.Id)) { _fight.StopWork(); _hud.Found([Ui.Word(_content, "craft.left")]); }
+        if (_fight.Work is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _hud.Found([Ui.Word(_content, "craft.left")]); }
         if (_craft is not null && (!_fight.AtPeace || _player.Down || _creatures.Exists(c => c.Angry))) CloseCraft();
     }
 
@@ -81,6 +92,6 @@ public partial class Main
         if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) _craft!.Close();
     }
 
-    /// <summary>Work that goes on after loading is still at the station the player stands at.</summary>
-    private void FindStation() { _station = _stations.Near(_player.Position); _workAt = _player.Position; _growth = _fight.Gathering is { } id ? _growing.All.Where(s => s.Material == id).MinBy(s => Growing.Gap(s, _player.Position)) : null; }
+    /// <summary>Work that goes on after loading is still at the station the player stands at, or where a Dwarf stands.</summary>
+    private void FindStation() { _station = _fight.Work is { } work && Crafting.Anywhere(_fight.Life, work.Station) ? StationHere(work.Station) : _stations.Near(_player.Position); _workAt = _player.Position; _growth = _fight.Gathering is { } id ? _growing.All.Where(s => s.Material == id).MinBy(s => Growing.Gap(s, _player.Position)) : null; }
 }
