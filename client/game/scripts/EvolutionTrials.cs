@@ -108,7 +108,7 @@ public partial class Main
 
         if (Wants("frenzy"))
         {
-            _race = "beastfolk"; await Again(gift: "fleetfoot"); await Become("wildblood"); void Kill() { _fight.Advance(60); foreach (var c in _creatures) c.Forget(); var foe = new Foe { Def = _content.Creatures["dire_boar"], Level = 1, Lf = 1, Hp = 1, MaxHp = 1 }; _fight.Engage(foe); _fight.StartSwing(); _fight.SwingLands(foe); }
+            _race = "beastfolk"; await Again(gift: "fleetfoot"); await Become("wildblood"); void Kill() { _fight.Advance(60); foreach (var c in _creatures) c.Forget(); var foe = new Foe { Def = _content.Creatures["dire_boar"], Level = 1, Lf = 1, Hp = 1, MaxHp = 1 }; _fight.Engage(foe); _fight.StartSwing(); _fight.SwingLands(foe); _fight.Life.Belongings!.Goods.Clear(); }   // hundreds of hides would be too heavy to sprint
             Intent Dash() => new() { Move = Vector3.Back, Sprint = true };
             Stand(_world.On(60, 40), 0); await Run(1, Dash); var usual = _player.Speed; Stand(_world.On(60, 40), 0); Kill(); await Run(1, Dash); var quick = _player.Speed; await Run(5, Dash); var after = _player.Speed; Check($"sprints at {usual:0.0} with Fleetfoot, {quick:0.0} after a kill and {after:0.0} six seconds later", quick > usual * 1.2f && quick < usual * 1.3f && Math.Abs(after - usual) < 0.3f);
 

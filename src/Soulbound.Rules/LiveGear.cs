@@ -29,6 +29,9 @@ public sealed partial class LiveCombat
         return (longer, dual ? w.Power * s.DualWieldDamage : w.Power, longer * w.Will);
     }
 
+    /// <summary>How many times faster than a sword what is in the hands strikes, or 1. The step toward a foe keeps up with it, so a quick weapon doesn't reach less far.</summary>
+    public double Quicker => Math.Max(1, 1 / Hands().Longer);
+
     private double PiercesArmor => Life.Belongings is null ? 0 : Weapon.IgnoresArmor;
 
     /// <summary>An arrow meets a foe. Returns the damage. It flies on by itself, so it lands even if the hand that let it go has moved on.</summary>

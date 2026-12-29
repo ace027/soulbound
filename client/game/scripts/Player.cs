@@ -230,7 +230,7 @@ public partial class Player : Actor
         // Close the gap before the blade arrives, but never push into the foe.
         if (_swingAge > hit) return Vector3.Zero;
         var foe = Nearest(5.5f); var room = foe is null ? 1.1f : Mathf.Clamp(foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall - (float)_fight.Reach, 0, 2.4f);
-        return Facing * Mathf.Min(room / Mathf.Max(hit - _swingAge, 0.05f), 11);
+        return Facing * Mathf.Min(room / Mathf.Max(hit - _swingAge, 0.05f), 11 * (float)_fight.Quicker);
     }
 
     // ---- skills --------------------------------------------------------------
