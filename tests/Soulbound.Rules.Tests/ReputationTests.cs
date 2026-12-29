@@ -38,6 +38,13 @@ public class ReputationTests
     }
 
     [Fact]
+    public void APaidBountyLeavesTheLegacyAsItWas()
+    {
+        double Kept(bool paid) { var l = NewLife(); Reputation.Deed(l, Crown, -90); if (paid) { Reputation.PayBounty(l, Crown); Assert.Equal(-59, With(l, Crown)); } var soul = new SoulRecord(); SoulEngine.EndLife(Content, soul, l, "dire_boar"); return soul.Legacy[Crown]; }
+        Assert.True(Kept(false) < -20); Assert.Equal(Kept(false), Kept(true), 9);
+    }
+
+    [Fact]
     public void KarmaAndLegacyMoveAStart()
     {
         var soul = new SoulRecord { Mercy = 50, Cruelty = 50 }; soul.Legacy[Crown] = 8; var human = Content.Races["human"];   // half of the full pull

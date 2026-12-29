@@ -16,13 +16,14 @@ public class SavedGameTests
     {
         _next++; t = Nullable.GetUnderlyingType(t) ?? t;
         if (t == typeof(int)) return _next; if (t == typeof(long)) return (long)_next; if (t == typeof(double)) return _next + 0.1; if (t == typeof(bool)) return true; if (t == typeof(string)) return "text " + _next;
-        if (t == typeof(Foe)) return new Foe { Def = Content.Creatures[_next % 2 == 0 ? "dire_boar" : "forest_wolf"], Level = _next, Lf = _next + 0.2, MaxHp = _next + 0.3, Armor = _next + 0.4, Hp = _next + 0.5, NextAttack = _next + 0.6, Manifestation = _next + 0.7 };
+        if (t == typeof(Foe)) return new Foe { Def = Content.Creatures[_next % 2 == 0 ? "dire_boar" : "forest_wolf"], Level = _next, Lf = _next + 0.2, MaxHp = _next + 0.3, Armor = _next + 0.4, Hp = _next + 0.5, NextAttack = _next + 0.6, Manifestation = _next + 0.7, Robbed = true };
         if (t == typeof(FightResult)) { var r = new FightResult(); Fill(r); return r; }
         if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true, Shot = true, Staggers = true, Bleeds = _next + 0.5, Power = _next + 0.4 }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
         if (t == typeof(Ailing)) { var a = new Ailing { Controls = _next, ControlEnds = _next + 0.1 }; foreach (var id in new[] { "burn", "slow" }) a.Running[id] = new Ailment { Until = ++_next + 0.2, Next = _next + 0.3, Left = _next, Power = _next + 0.4, Stacks = _next + 1, By = (Foe)Some(typeof(Foe)) }; return a; }
         if (t.IsEnum) return Enum.GetValues(t).GetValue(1)!; if (t == typeof(Watch)) { var w = new Watch(); Fill(w); return w; } if (t == typeof(UnseenTime)) { var u = new UnseenTime(); Fill(u); return u; } if (t == typeof(Exertion)) { var e = new Exertion(NewLife()); Fill(e, "_life"); return e; }
         if (t == typeof(ComingHazard)) return new ComingHazard("text " + _next, true, _next, _next + 0.1);
-        if (t == typeof(LaidTrap)) return new LaidTrap(_next % 2 == 0 ? "snare" : "spike_trap", _next + 0.1, _next + 0.2, _next + 0.3);
+        if (t == typeof(TheftPlace)) return Theft.Place(Content, "mill");
+            if (t == typeof(LaidTrap)) return new LaidTrap(_next % 2 == 0 ? "snare" : "spike_trap", _next + 0.1, _next + 0.2, _next + 0.3);
         if (t == typeof(SavedLuck)) return new SavedLuck((ulong)_next);
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3 };
         if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
@@ -358,6 +359,18 @@ public class SavedGameTests
         old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
         var saved = SavedGame.Read(Content, File.ReadAllBytes(file)); var back = saved.Life!; Assert.Equivalent(life.Dead, back.Dead, strict: true); Assert.Equivalent(life.Patrol, back.Patrol, strict: true); Assert.Equal((9, 8), (back.LastPatrol, back.Quests.HuntedDay));
         var f = New(back, new Random(1)); Keeper.Load(Content, saved.Parts["fight"], 13, f.Keep); Assert.True(f.Alarmed); Assert.Equal(("hake_dunmore", hake.Hp), (f.Foes[0].Person, f.Foes[0].Hp));
+    }
+
+    /// <summary>The first version with theft (game format 13, life format 14, play format 15). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithTheftStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-13.sav"); var old = WithThings(); var life = old.Life!; var g = New(life, new Random(1)); string[] saw = []; g.Onlookers = () => saw; g.WorldSeed = () => 7; TheftPlace At(string id) => Theft.Place(Content, id);
+        void Take(string id) { Assert.Equal(TheftUse.Done, g.Steal(At(id))); for (var i = 0; i < 100 && g.Stealing; i++) g.Advance(0.1); }
+        Take("mill"); saw = ["agna_grist"]; Take("mill_box"); saw = []; g.Steal(At("bandit_box")); g.Advance(2.5); Assert.True(g.Stealing);
+        old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var saved = SavedGame.Read(Content, File.ReadAllBytes(file)); var back = saved.Life!; Assert.Equal(life.Thefts.Keys.Order(), back.Thefts.Keys.Order()); Assert.Equal("agna_grist", back.Thefts["mill"].Missed); Assert.Null(back.Thefts["mill_box"].Missed); Assert.Equal((1.0, 1.0), (back.Counter(Counters.TheftsUnseen), back.Counter(LiveCounters.LocksOpened)));
+        var wrong = Assert.Single(back.Wrongs, w => w.Kind == Theft.Robbed); Assert.Equal(("agna_grist", true), (wrong.Person, wrong.Worth > 0)); var f = New(back, new Random(1)); Keeper.Load(Content, saved.Parts["fight"], 15, f.Keep); Assert.Equal("bandit_box", f.StealingFrom?.Id); f.Advance(6); Assert.False(f.Stealing); Assert.Contains("bandit_box", back.Thefts.Keys);
     }
 
     /// <summary>Until then both tallies added up affinity, which nearly every life earns.</summary>

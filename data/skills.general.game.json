@@ -298,6 +298,45 @@
       "unlock": null,
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "lockpicking",
+      "number": 59,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "stealth"
+      ],
+      "unlock": [
+        {
+          "counter": "locks_opened",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "phantom_thief",
+      "number": 133,
+      "tier": "advanced",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "stealth"
+      ],
+      "unlock": [
+        {
+          "owns": "lockpicking"
+        },
+        {
+          "counter": "thefts_unseen",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
     }
   ]
 }

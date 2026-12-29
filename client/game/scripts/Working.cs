@@ -20,7 +20,7 @@ public partial class Main
     /// <summary>They belong to the world, not to a life.</summary>
     private void BeginGround()
     {
-        AddChild(_stations = new Stations()); _stations.Setup(_world); AddChild(_growing = new Growing()); _growing.Setup(_world, _dungeon, _content);
+        AddChild(_stations = new Stations()); _stations.Setup(_world); AddChild(_growing = new Growing()); _growing.Setup(_world, _dungeon, _content); AddChild(_wares = new Wares()); _wares.Setup(_world, _content);
     }
 
     private void BeginWork()
