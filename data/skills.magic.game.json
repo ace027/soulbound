@@ -97,6 +97,36 @@
       }
     },
     {
+      "id": "mend",
+      "tier": "basic",
+      "category": "active",
+      "system": "magic",
+      "tags": [
+        "life"
+      ],
+      "power": 8,
+      "aspect": "life",
+      "unlock": [
+        {
+          "counter": "casts_mend",
+          "gte": 5
+        }
+      ],
+      "source": "designer",
+      "target": "single",
+      "weave": {
+        "core": [
+          {
+            "aspect": "life",
+            "count": 4,
+            "energy": 2
+          }
+        ],
+        "shape": "self"
+      },
+      "offered": false
+    },
+    {
       "id": "gust_step",
       "number": 5,
       "tier": "basic",

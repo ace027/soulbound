@@ -51,6 +51,7 @@ public sealed class ItemsSpec
     public Dictionary<string, double> WeightLimits { get; set; } = new();
     public double MaterialWeight { get; set; }
     public double CrystalWeight { get; set; }
+    public double PotionWeight { get; set; }
     /// <summary>How many times the limit someone can carry at all, and how fast they move above the limit.</summary>
     public double OverloadMost { get; set; } = 1;
     public double OverloadSpeed { get; set; } = 1;
@@ -63,13 +64,15 @@ public sealed class MaterialDef
 {
     public string Id { get; set; } = "";
     public string Grade { get; set; } = "common";
-    public string Kind { get; set; } = "metal";       // metal | leather | wood | cloth | stone | dust | crystal
+    public string Kind { get; set; } = "metal";       // metal | leather | wood | cloth | stone | dust | crystal | potion | bandage
     /// <summary>Merchants keep it in stock.</summary>
     public bool Sold { get; set; }
     /// <summary>Skysteel: gear made of it weighs nothing, and plate disturbs magic no more than mail.</summary>
     public bool Weightless { get; set; }
     /// <summary>Moonwood: a weapon made of it takes a mote off the spells of these aspects.</summary>
     public string[] MotesOff { get; set; } = [];
+    /// <summary>What it does for whoever takes it. Null for everything that is only made into something else.</summary>
+    public UseDef? Use { get; set; }
 }
 
 /// <summary>A kind of gear. One material of the right kind and a quality make it a piece.</summary>
@@ -90,6 +93,8 @@ public sealed class GearDef
     public double Will { get; set; } = 1;
     public double IgnoresArmor { get; set; }
     public bool LastBlowStaggers { get; set; }
+    /// <summary>How much power of the last blow in a chain bleeds out over time.</summary>
+    public double LastBlowBleeds { get; set; }
     /// <summary>Made for the spells of one aspect.</summary>
     public bool Focus { get; set; }
     public double Armor { get; set; }
@@ -168,7 +173,7 @@ public static class Outfit
         return (s.PriceOverMaterials * def.Units * Price(c, material) + def.Shards * s.GradePrices["shard"]) * Math.Pow(off < 0 ? s.PriceOneLower : s.PriceOneHigher, Math.Abs(off));
     }
 
-    public static double Weight(ContentSet c, MaterialDef m) => m.Kind == "crystal" ? c.Config.Spec.Items.CrystalWeight : c.Config.Spec.Items.MaterialWeight;
+    public static double Weight(ContentSet c, MaterialDef m) => m.Kind switch { "crystal" => c.Config.Spec.Items.CrystalWeight, "potion" or "bandage" => c.Config.Spec.Items.PotionWeight, _ => c.Config.Spec.Items.MaterialWeight };
     public static double Weight(ContentSet c, Gear g) => c.Materials[g.Material].Weightless ? 0 : c.Gear[g.Kind].Weight;
     public static double Weight(ContentSet c, Find f) => f.Goods.Sum(kv => kv.Value * Weight(c, c.Materials[kv.Key])) + f.Gear.Sum(g => Weight(c, g));
 
@@ -249,6 +254,9 @@ public static class Outfit
     /// <summary>What armor and load do to the way a body moves.</summary>
     public static double Speed(LifeState l) => l.Belongings is null ? 1 : (l.Belongings.Suit is { } suit ? l.Content.Gear[suit.Kind].Speed : 1) * (Overloaded(l) ? Spec(l).OverloadSpeed : 1);
 
+    /// <summary>How well potions and bandages work on this body: 1 for most, 0 for those they do nothing for.</summary>
+    public static double Helps(LifeState l) { var on = l.Content.Config.Spec.Healing.WorksOn; return on.TryGetValue(l.Race.Id, out var race) ? race : on.GetValueOrDefault(l.Race.Category, 1); }
+
     // ---- a new life ----------------------------------------------------------------------------
 
     /// <summary>The weapons a life can begin with: one of each family that is held, and a focus for each aspect a beginner can cast.</summary>
@@ -269,7 +277,8 @@ public static class Outfit
     public static void Begin(LifeState l, Gear? weapon)
     {
         if (l.Belongings is not null) return;
-        l.Belongings = new Belongings(); if (!CanHold(l)) return;
+        l.Belongings = new Belongings(); if (Helps(l) > 0) foreach (var (id, count) in l.Content.Config.Spec.Healing.FirstThings) l.Belongings.Goods[id] = count;
+        if (!CanHold(l)) return;
         Gear New(string kind, string material, string? aspect) => new() { Kind = kind, Material = material, Aspect = aspect, Starting = true };
         var first = weapon ?? FirstWeapons(l.Content)[0]; var suit = Common(l.Content).First(g => g.Kind == "jerkin");
         l.Belongings.Main = New(first.Kind, first.Material, first.Aspect); l.Belongings.Suit = New(suit.Kind, suit.Material, null);
@@ -311,7 +320,7 @@ public static class Loot
 }
 
 /// <summary>Why something can't be done with an item.</summary>
-public enum ItemUse { Done, NotNow, NotHere, TooPoor, TooHeavy, NotForSale, NoNeed, CantHold }
+public enum ItemUse { Done, NotNow, NotHere, TooPoor, TooHeavy, NotForSale, NoNeed, CantHold, NoHelp, NotYet }
 
 /// <summary>A town merchant: Common materials, Standard gear and shards, at the listed price. They pay two fifths of it.</summary>
 public static class Merchant

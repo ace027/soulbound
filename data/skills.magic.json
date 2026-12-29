@@ -39,6 +39,7 @@
       ],
       "source": "designer",
       "target": "single",
+      "inflicts": { "status": "burn", "share": 0.25 },
       "weave": { "core": [ { "aspect": "fire", "count": 3, "energy": 2 } ], "shape": "imbue" }
     },
     {
@@ -60,7 +61,8 @@
         }
       ],
       "source": "designer",
-      "target": "single"
+      "target": "single",
+      "inflicts": { "status": "slow" }
     },
     {
       "id": "static_palm",
@@ -101,7 +103,8 @@
         }
       ],
       "source": "designer",
-      "target": "single"
+      "target": "single",
+      "inflicts": { "status": "blind" }
     },
     {
       "id": "flame_burst",

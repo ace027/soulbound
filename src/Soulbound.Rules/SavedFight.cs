@@ -28,7 +28,14 @@ public sealed partial class LiveCombat
         k.All(_bonusUsed); _frenzyUntil = k.It(_frenzyUntil);
 
         // magic
-        k.All(_burning, k.Who, b => (k.It(b.Next), k.It(b.Left), k.It(b.Power))); _lastAspect = k.It(_lastAspect);
+        if (k.Since(3)) k.All(_ailing, k.Who, a => Keep(k, a)); else Burns(k); _lastAspect = k.It(_lastAspect);
+
+        // status effects on the player, healing and the belt
+        if (k.Since(3))
+        {
+            Keep(k, _own); _wardLeft = k.It(_wardLeft); _wardUntil = k.It(_wardUntil); _taking = k.It(_taking); _takenAt = k.It(_takenAt); _potionReadyAt = k.It(_potionReadyAt);
+            _mendUntil = k.It(_mendUntil); _mendPerSecond = k.It(_mendPerSecond); _mendInPeace = k.It(_mendInPeace); _atHand = k.It(_atHand);
+        }
 
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
@@ -36,12 +43,30 @@ public sealed partial class LiveCombat
         _secondWindUsed = k.It(_secondWindUsed); _borrowedFall = k.It(_borrowedFall); _borrowedFrom = k.It(_borrowedFrom); _lastStriker = k.It(_lastStriker); _duel = k.It(_duel); Marked = k.It(Marked);
     }
 
+    private static Ailing Keep(Keeper k, Ailing? a)
+    {
+        a ??= new Ailing(); a.Controls = k.It(a.Controls); a.ControlEnds = k.It(a.ControlEnds);
+        k.All(a.Running, id => k.Text(id) is var e && k.Loading && !k.Content.Config.Spec.Status.Effects.ContainsKey(e) ? throw new UnknownContentException(e) : e, i =>
+        {
+            i ??= new Ailment(); i.Until = k.It(i.Until); i.Next = k.It(i.Next); i.Left = k.It(i.Left); i.Power = k.It(i.Power); i.Stacks = k.It(i.Stacks); i.By = k.It(i.By);
+            return i;
+        });
+        return a;
+    }
+
+    /// <summary>Before there were other effects, a fight kept only what burned.</summary>
+    private void Burns(Keeper k)
+    {
+        var burns = new Dictionary<Foe, (double Next, int Left, double Power)>(); k.All(burns, k.Who, b => (k.It(b.Next), k.It(b.Left), k.It(b.Power)));
+        _ailing.Clear(); foreach (var (foe, b) in burns) { var a = _ailing[foe] = new Ailing(); a.Running["burn"] = new Ailment { Next = b.Next, Left = b.Left, Power = b.Power, Until = b.Next + b.Left - 1 }; }
+    }
+
     /// <summary>A swing, or the arrow it let go, for whoever flies it.</summary>
     public static Swing Keep(Keeper k, Swing? s)
     {
         var step = k.It(s?.Step ?? 0); var seconds = k.It(s?.Seconds ?? 0); var share = k.It(s?.Share ?? 0); var counter = k.It(s?.Counter ?? false);
-        var power = s?.Power ?? share * k.Content.Config.Assumed.Combat.BasicAttackPower; var shot = s?.Shot ?? false; var staggers = s?.Staggers ?? false; if (k.Since(2)) { power = k.It(power); shot = k.It(shot); staggers = k.It(staggers); }
-        s ??= new Swing(step, seconds, share) { Counter = counter, Power = power, Shot = shot, Staggers = staggers }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
+        var power = s?.Power ?? share * k.Content.Config.Assumed.Combat.BasicAttackPower; var shot = s?.Shot ?? false; var staggers = s?.Staggers ?? false; if (k.Since(2)) { power = k.It(power); shot = k.It(shot); staggers = k.It(staggers); } var bleeds = s?.Bleeds ?? 0; if (k.Since(3)) bleeds = k.It(bleeds);
+        s ??= new Swing(step, seconds, share) { Counter = counter, Power = power, Shot = shot, Staggers = staggers, Bleeds = bleeds }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
         return s;
     }
 

@@ -17,10 +17,13 @@
     {"id": "guardian_stone", "grade": "rare", "kind": "stone"},
     {"id": "shard", "grade": "shard", "kind": "crystal", "sold": true},
     {"id": "crystal", "grade": "crystal", "kind": "crystal"},
-    {"id": "heart", "grade": "heart", "kind": "crystal"}
+    {"id": "heart", "grade": "heart", "kind": "crystal"},
+    { "id": "healing_draught", "grade": "potion", "kind": "potion", "sold": true, "use": { "health": 0.3, "seconds": 1, "potion": true } },
+    { "id": "mana_draught", "grade": "potion", "kind": "potion", "sold": true, "use": { "motes": 0.3, "seconds": 1, "potion": true } },
+    { "id": "bandage", "grade": "bandage", "kind": "bandage", "sold": true, "use": { "health": 0.1, "over": 10, "onlyInPeace": true, "ends": ["bleed"] } }
   ],
   "items": [
-    {"id": "sword", "slot": "weapon", "family": "blades", "hands": 1, "seconds": 1.0, "power": 3, "units": 4, "weight": 3, "madeOf": ["metal"]},
+    {"id": "sword", "slot": "weapon", "family": "blades", "hands": 1, "seconds": 1.0, "power": 3, "units": 4, "weight": 3, "madeOf": ["metal"], "lastBlowBleeds": 1},
     {"id": "warhammer", "slot": "weapon", "family": "heavy", "hands": 2, "seconds": 1.6, "power": 4.8, "units": 4, "weight": 6, "madeOf": ["metal"], "ignoresArmor": 0.25, "lastBlowStaggers": true},
     {"id": "spear", "slot": "weapon", "family": "polearms", "hands": 2, "seconds": 1.2, "power": 3.6, "units": 4, "weight": 6, "madeOf": ["metal"], "reach": 1},
     {"id": "bow", "slot": "weapon", "family": "ranged", "hands": 2, "seconds": 1.0, "power": 2.6, "units": 4, "weight": 6, "madeOf": ["wood"], "range": 25, "will": 0.75},

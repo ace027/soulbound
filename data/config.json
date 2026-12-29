@@ -233,6 +233,42 @@
         "mythic": 0.45
       }
     },
+    "status": {
+      "_comment": "Numbers tab, Status effects. Only the played game reads this. A shield is no effect on this list: it only takes damage.",
+      "effects": {
+        "burn": { "seconds": 4, "harms": true },
+        "bleed": { "seconds": 6, "harms": true, "physical": true },
+        "poison": { "seconds": 10, "harms": true },
+        "rot": { "seconds": 4, "harms": true, "stopsHealing": true },
+        "slow": { "seconds": 4, "moves": 0.7 },
+        "chill": { "seconds": 4, "acts": 0.8 },
+        "weaken": { "seconds": 8, "deals": 0.8 },
+        "heavy_slow": { "seconds": 3, "moves": 0.4, "control": true },
+        "bind": { "seconds": 2, "moves": 0, "control": true, "notOn": ["calamity"] },
+        "blind": { "seconds": 2, "misses": 0.4, "control": true },
+        "sleep": { "seconds": 6, "moves": 0, "helpless": true, "endsWhenHurt": true, "control": true, "notOn": ["calamity"] },
+        "fear": { "seconds": 2, "helpless": true, "flees": true, "control": true },
+        "stun": { "seconds": 1, "moves": 0, "helpless": true, "control": true }
+      },
+      "controlShares": [1, 0.5, 0.25],
+      "controlClearsSeconds": 15,
+      "controlOnTier": { "champion": 0.5, "calamity": 0.25 },
+      "shieldPerPower": 2.5,
+      "shieldSeconds": 8
+    },
+    "healing": {
+      "_comment": "Numbers tab, Healing, potions and food. Only the played game reads this. What potions and bandages give is in items.json.",
+      "perPower": 2,
+      "overTimeMore": 1.25,
+      "overTimeSeconds": 8,
+      "potionWaitSeconds": 30,
+      "restAfterSeconds": 8,
+      "skillsBetweenPlayers": 0.25,
+      "potionsBetweenPlayers": 0.5,
+      "betweenPlayersSeconds": 15,
+      "worksOn": { "construct": 0, "undead": 0, "homunculus": 2 },
+      "firstThings": { "healing_draught": 2 }
+    },
     "items": {
       "quality": {
         "crude": 0.8,
@@ -243,7 +279,10 @@
       },
       "ruinedScrapFraction": 0.5,
       "priceOverMaterials": 2.5,
-      "gradePrices": { "common": 10, "fine": 25, "rare": 100, "epic": 250, "legendary": 600, "shard": 15, "crystal": 60, "heart": 1000 },
+      "gradePrices": { "common": 10, "fine": 25, "rare": 100, "epic": 250, "legendary": 600, "shard": 15, "crystal": 60, "heart": 1000,
+        "potion": 10,
+        "bandage": 4
+      },
       "gradeAims": { "common": "standard", "fine": "fine", "rare": "masterwork", "epic": "masterwork", "legendary": "legendary" },
       "priceOneLower": 0.5,
       "priceOneHigher": 1.25,
@@ -258,6 +297,7 @@
       "weightLimits": { "weakest": 40, "fragile": 50, "weak": 50, "average": 60, "strong": 90 },
       "materialWeight": 1,
       "crystalWeight": 0.2,
+      "potionWeight": 0.5,
       "overloadMost": 1.5,
       "overloadSpeed": 0.7,
       "loot": {
@@ -1150,6 +1190,7 @@
       "driftTouchedWillMultiplier": 0.8,
       "battleCrySeconds": 0.6,
       "battleCryMeters": 10,
+      "lightFlareMeters": 5,
       "battleCryLastsSeconds": 8,
       "battleCryFoeDamage": 0.8,
       "battleCryOwnDamage": 1.1,
@@ -1158,7 +1199,6 @@
       "boltMeters": 18,
       "boltMetersPerSecond": 30,
       "arrowMetersPerSecond": 40,
-      "burnSeconds": 4,
       "pushMeters": 2
     },
     "liveTechniques": {
@@ -1247,7 +1287,8 @@
       "guardianLevel": 10,
       "blowPower": {
         "rune_guardian": 2
-      }
+      },
+      "inflicts": { "rune_guardian": { "status": "slow", "costs": 0.25, "onlySpells": true } }
     },
     "liveWorld": {
       "_comment": "Time of day and weather in the client. The simulator reads none of this. The 40 minute day is from the World tab; the rest are first guesses, to be judged by playing.",
@@ -1352,6 +1393,7 @@
       "First magic in played fights (no existing value changed, the simulator reads none of it): added assumed.liveCombat.castSeconds 0.35, handWovenCastSeconds 1.5, boltMeters 18, boltMetersPerSecond 30, burnSeconds 4 and pushMeters 2, because the spec gives none of them. All are test values, not tuned. The three bolts are in skills.magic.game.json, which only the game uses. They cost the motes in their weave, 5 each (Magic tab), while the simulator keeps moteCostFormula, which would make them 6 to 8. Added fire and water to assumed.slice.deeds.affinities, because casting them now feeds those tags.",
       "Health after a revival, approved by the review thread on 2026-12-29 with the item numbers: assumed.revival.revivedHpFraction from 0.5 to 0.25, for the played game and the simulator. Measured alone on 20 paired seeds of 1,000 bots with all 29 races (run 29 against run 28): no clear effect on anything reported. Lives that died 18.7% [18.1 to 19.3] before and 18.8% [18.3 to 19.2] after, difference +0.1 points [-0.6 to +0.9]; median life 16.9 h before and after, difference [-0.1 to +0.1] h. The same with the seven old races, before the others joined.",
       "Items in played fights (the simulator reads none of it, and its reports are byte-identical apart from the revival change above): the approved numbers are in spec.items and items.json. assumed.liveCreatures.chestCrystals and coreCrystals gave way to coreGrade 'shard', because the Numbers tab says what each grade of core holds. Added assumed.liveCombat.arrowMetersPerSecond 40, a test value, because the spec gives no speed for arrows. Added ranged and ranged_hits to assumed.slice.deeds, because a bow now earns both.",
+      "Healing and status effects in played fights (the simulator reads none of it, and its reports are byte-identical): the approved numbers are in spec.status, spec.healing and items.json. assumed.liveCombat.burnSeconds 4 moved to spec.status with the same value, because the Numbers tab gives it. Added assumed.liveCombat.lightFlareMeters 5, approved by the review thread as a first value. Nothing was tuned; Mend made the dungeon clearly easier, so it is not offered instead of being weakened.",
       "People in the played game (the simulator reads none of it): added social to assumed.slice.deeds, because requests to people now earn it, by the simulator's own weight for persuade. It opens the Human's Noble form in the game. The values for people are in people.json: the approved ones from the Numbers tab, and test values for which way of asking fits which trait, for levels and for where people stand."
     ],
     "party": {

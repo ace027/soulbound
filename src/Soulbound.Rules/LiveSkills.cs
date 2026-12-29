@@ -19,7 +19,7 @@ public sealed record Technique(string Id, double Seconds)
 public sealed partial class LiveCombat
 {
     public const int SkillSlots = 8;   // two sets of four
-    private const string BattleCry = "battle_cry";
+    private const string BattleCry = "battle_cry", LightFlare = "light_flare";
     private readonly Dictionary<Foe, double> _shaken = [];
     private double _cryUntil;
 
@@ -48,7 +48,7 @@ public sealed partial class LiveCombat
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
     public bool Shaken(Foe foe) => _shaken.GetValueOrDefault(foe) > Time;
 
-    private bool WorksHere(string id) => IsStrike(id) || IsBolt(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield;
+    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || id is BattleCry or LightFlare or TacticalRetreat or GustStep or ManaShield;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
     private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee"));
     public double WillCost(string id) => Formulas.WillCost(Spec.Will, _c.Skills[id].Power ?? 0);
@@ -57,24 +57,25 @@ public sealed partial class LiveCombat
     public SkillUse StartSkill(string id, IReadOnlyCollection<Foe> reached)
     {
         if (!Life.Skills.ContainsKey(id) && id != Learning || !WorksHere(id)) return SkillUse.NotKnown;
-        if (IsBolt(id)) return StartBolt(id);
+        if (IsWoven(id)) return StartWeave(id);
         if (id == TacticalRetreat) return Retreat();
         if (id == GustStep) return Gust();
         if (id == ManaShield) return RaiseShield();
-        if (Fallen || Time < _busyUntil || Dodging) return SkillUse.Busy;
+        if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
         // A cry shakes those already fighting. It never wakes anyone.
         var foes = reached.Where(f => f.Alive && (id != BattleCry || _foes.Contains(f))).ToList();
         if (foes.Count == 0) return SkillUse.NoTarget;
         if (!CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
         LowerGuard(); Pay(id); CurrentSwing = null; if (ComesApart(id)) return SkillUse.CameApart;
-        var seconds = id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id);
+        var seconds = (id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id)) / _own.Acts(Status);
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
         {
             _cryUntil = Time + Live.BattleCryLastsSeconds; foreach (var f in foes) _shaken[f] = _cryUntil;   // again renews it, and never adds up
             CountUse(id);
         }
+        else if (id == LightFlare) Flare(foes);
         else CurrentTechnique = new Technique(id, seconds);
         return SkillUse.Started;
     }
@@ -82,13 +83,25 @@ public sealed partial class LiveCombat
     /// <summary>The strike reaches its foe. Returns the damage. If it <see cref="Staggers"/>, the foe can't strike for a moment, and the caller stops the blow it was making. <paramref name="offFace"/> is as in <see cref="SwingLands"/>.</summary>
     public double TechniqueLands(Foe foe, double offFace = 0)
     {
-        if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsBolt(strike.Id) || Time > _busyUntil) return 0;
-        strike.Landed = true; Join(foe); var spell = IsSpell(strike.Id); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
-        var damage = Deal(foe, _c.Skills[strike.Id].Power!.Value * critical * (spell ? Outfit.FocusPower(Life, _c.Skills[strike.Id].Aspect) : 1), 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace);
-        CountUse(strike.Id); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
+        if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsWoven(strike.Id) || Time > _busyUntil) return 0;
+        strike.Landed = true; Join(foe); if (GoesWide(_own)) return 0;
+        var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? Outfit.FocusPower(Life, skill.Aspect) : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
+        var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace);
+        CountUse(strike.Id); Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
         if (spell) _result.UsedMagic = true; if (Staggers(strike.Id)) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
         return damage;
     }
+
+    /// <summary>Light bursts from the player over everyone near.</summary>
+    private void Flare(IReadOnlyList<Foe> foes)
+    {
+        var skill = _c.Skills[LightFlare]; var power = skill.Power!.Value * Outfit.FocusPower(Life, skill.Aspect); CountUse(LightFlare);
+        foreach (var foe in foes) { Join(foe); _result.UsedMagic = true; if (GoesWide(_own)) continue; Flared?.Invoke(foe, Deal(foe, power, foe == foes[0] ? 1 : 0, physical: false)); Inflict(foe, skill, power); }
+    }
+    /// <summary>A flare hurt a foe.</summary>
+    public event Action<Foe, double>? Flared;
+    /// <summary>How far from the player a flare or a cry reaches.</summary>
+    public double ReachOf(string id) => id switch { BattleCry => Live.BattleCryMeters, LightFlare => Live.LightFlareMeters, _ => 0 };
 
     /// <summary>All the Will the meter holds, for the tests.</summary>
     public void FillWill() => Will = MaxWill;

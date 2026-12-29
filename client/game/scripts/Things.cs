@@ -27,7 +27,7 @@ internal static class Things
     public static (string What, string Facts) Tell(LifeState life, Gear g)
     {
         var c = life.Content; var def = c.Gear[g.Kind]; var by = c.Config.Spec.Items.Quality[g.Quality]; List<string> facts = [], more = [];
-        if (def.Slot == "weapon") facts.Add(Say(c, "damage", Round(g.Broken ? c.Config.Spec.Items.BrokenWeaponDamage : by))); else facts.Add(Say(c, "armor", Round(g.Broken ? 0 : def.Armor * by)));
+        if (def.Slot == "weapon") { facts.Add(Say(c, "strikes", Round(def.Power * (g.Broken ? c.Config.Spec.Items.BrokenWeaponDamage : by)), Round(def.Seconds))); facts.Add(Say(c, "damage", Round(g.Broken ? c.Config.Spec.Items.BrokenWeaponDamage : by))); } else facts.Add(Say(c, "armor", Round(g.Broken ? 0 : def.Armor * by)));
         facts.Add(g.Broken ? Say(c, def.Slot == "weapon" ? "is_broken" : "is_broken_armor") : Whole(c, g)); facts.Add(Say(c, "weight", Round(Outfit.Weight(c, g))));
         if (def.Focus && by > 1) more.Add(Say(c, "focus_strong", Round(by)));
         if (life.Race.MetalDrains && def.MetalDrain > 0 && c.Materials[g.Material].Kind == "metal") more.Add(Say(c, "elf", Round(def.MetalDrain)));
@@ -38,7 +38,7 @@ internal static class Things
 
     public static (string What, string Facts) Tell(ContentSet c, string material)
     {
-        var m = c.Materials[material]; return (c.Strings.GetValueOrDefault($"material.{material}.now", ""), $"{c.Name("grade", m.Grade)}   ·   {Say(c, "weight", Round(Outfit.Weight(c, m)))}");
+        var m = c.Materials[material]; return (string.Format(c.Strings.GetValueOrDefault($"material.{material}.now", ""), Round(100 * (m.Use is { } u ? u.Health + u.Motes : 0)), Round(m.Use?.Over ?? 0), Round(c.Config.Spec.Healing.PotionWaitSeconds)), $"{c.Name("grade", m.Grade)}   ·   {Say(c, "weight", Round(Outfit.Weight(c, m)))}");
     }
 
     /// <summary>Everything in a find, one line for each.</summary>

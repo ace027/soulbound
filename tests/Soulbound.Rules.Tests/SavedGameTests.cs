@@ -18,7 +18,8 @@ public class SavedGameTests
         if (t == typeof(int)) return _next; if (t == typeof(long)) return (long)_next; if (t == typeof(double)) return _next + 0.1; if (t == typeof(bool)) return true; if (t == typeof(string)) return "text " + _next;
         if (t == typeof(Foe)) return new Foe { Def = Content.Creatures[_next % 2 == 0 ? "dire_boar" : "forest_wolf"], Level = _next, Lf = _next + 0.2, MaxHp = _next + 0.3, Armor = _next + 0.4, Hp = _next + 0.5, NextAttack = _next + 0.6, Manifestation = _next + 0.7 };
         if (t == typeof(FightResult)) { var r = new FightResult(); Fill(r); return r; }
-        if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true, Shot = true, Staggers = true, Power = _next + 0.4 }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
+        if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true, Shot = true, Staggers = true, Bleeds = _next + 0.5, Power = _next + 0.4 }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
+        if (t == typeof(Ailing)) { var a = new Ailing { Controls = _next, ControlEnds = _next + 0.1 }; foreach (var id in new[] { "burn", "slow" }) a.Running[id] = new Ailment { Until = ++_next + 0.2, Next = _next + 0.3, Left = _next, Power = _next + 0.4, Stacks = _next + 1, By = (Foe)Some(typeof(Foe)) }; return a; }
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3 };
         if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
@@ -226,15 +227,48 @@ public class SavedGameTests
         Assert.Null(back.Life.Belongings);   // the game asks such a life for its weapon
     }
 
-    /// <summary>The same from the first version with things in it (game format 3, life format 6, play format 2). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    /// <summary>The same from the first version with things in it (game format 3, life format 6, play format 2). </summary>
     [Fact]
     public void ASaveFromTheFirstVersionWithThingsStillLoads()
     {
         var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-3.sav"); var old = WithThings();
-        if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equivalent(old.Life!.Belongings, back.Life!.Belongings, strict: true);
         var f = New(back.Life, new Random(1)); Find? lies = null; Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, k => { f.Keep(k); lies = LiveCombat.Keep(k, (Find?)null); }); Assert.True(f.InFight); Assert.True(f.CurrentSwing is { Shot: true }); Assert.Equal(3, lies!.Goods["oak"]);
     }
+
+    /// <summary>A boar that burned when the game was closed, saved before there were other status effects (dev 488bdc8), burns out exactly as it did in that version.</summary>
+    [Fact]
+    public void AFoeThatBurnedInAnOldSaveBurnsOutTheSame()
+    {
+        var back = SavedGame.Read(Content, File.ReadAllBytes(Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-3-burning.sav")));
+        var f = New(back.Life!, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); var boar = f.Foes[0]; Assert.True(f.Burning(boar)); Assert.Empty(f.OwnAils); Assert.Null(f.Taking);
+        var burns = 0; var left = boar.Hp; f.Harmed += (foe, effect, _) => { Assert.Same(boar, foe); Assert.Equal("burn", effect); burns++; }; for (var i = 0; i < 100; i++) f.Advance(0.05);
+        Assert.Equal(3, burns); Assert.False(f.Burning(boar)); Assert.Equal(864.8726881372905, boar.Hp, (left - 864.8726881372905) * 0.4);   // the dice may fall otherwise, but no harder
+    }
+
+    /// <summary>The first version with status effects and drinks (game format 4, play format 3).</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithEffectsStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-4.sav"); var old = WithThings(); old.Life!.Belongings!.Goods["healing_draught"] = 2; old.Life.Hp = 20;
+        var g = New(old.Life, new Random(1)); var boar = new Foe { Def = Content.Creatures["dire_boar"], Level = 1, Lf = 1, Hp = 10, MaxHp = 20, Armor = 1 }; g.Engage(boar); g.Inflict(boar, "bleed", 1); g.Suffer("slow", by: boar); g.Use("healing_draught"); g.Advance(0.25);
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var f = New(back.Life!, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep);
+        Assert.Equal(["bleed"], f.Ails(f.Foes[0])); Assert.Equal("slow", f.OwnAils[0].Effect); Assert.Equal(3.75, f.OwnAils[0].Seconds, 6); Assert.Equal("healing_draught", f.Taking); Assert.Equal(2, f.Life.Belongings!.Goods["healing_draught"]);
+    }
+
+    /// <summary>The first version with people in it (game format 5, life format 7). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithPeopleStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-5.sav"); var old = WithThings(); var posy = Content.People.ById["posy_millard"]; People.Remember(old.Life!, posy, "gift"); People.Remember(old.Life!, posy, "threat");
+        var known = old.Life!.People[posy.Id]; (known.Day, known.Lines, known.GiftDay) = (2, 3, 1); known.Asked["news"] = 2; known.Told.Add("self"); known.Seen.Add("hasty"); People.Remember(old.Life, Content.People.ById["cob_penny"], "talk");
+        if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)).Life!; Assert.Equivalent(old.Life.People, back.People, strict: true); Assert.Equal(Feeling.Stranger, People.Feels(back, posy)); Assert.Equal(-9, People.Regard(back, posy)); Assert.Equal(old.Life.ClockMinutes, back.ClockMinutes);
+    }
+
+    [Theory]
+    [InlineData("soul-1.sav")] [InlineData("soul-2.sav")] [InlineData("soul-3.sav")] [InlineData("soul-4.sav")]
+    public void ALifeFromBeforeThereWerePeopleHasMetNobody(string name) => Assert.Empty(SavedGame.Read(Content, File.ReadAllBytes(Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", name))).Life!.People);
 
     private static SavedGame WithThings()
     {

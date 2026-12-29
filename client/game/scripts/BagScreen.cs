@@ -96,7 +96,7 @@ public partial class BagScreen : CanvasLayer
         else
         {
             Group(mine, Say("worn"), Worn().Select(t => On(t, 380))); if (!Outfit.CanHold(Life)) mine.AddChild(Ui.Para(Say("cant_hold"), Hud.Gold, 14));
-            Group(mine, Say("gear"), Own.Bag.Select(g => On(new Thing(Lies.Bag, g, null), 280)), Say(Own.Goods.Count == 0 ? "empty" : "none")); Group(mine, Say("goods"), Goods().Select(t => On(t, 184)), Say("none"));
+            Group(mine, Say("gear"), Own.Bag.Select(g => On(new Thing(Lies.Bag, g, null), 280)), Say(Own.Goods.Count == 0 ? "empty" : "none")); Group(mine, Say("goods"), Goods().Select(t => On(t, 220)), Say("none"));
         }
         if (_picked is not null) _picked = buttons.Find(b => Same(b.Thing, _picked)).Thing;   // there may be fewer of it now, or none
         Offer(); if (_picked is not null && Actions.Count > 0) return;
@@ -150,7 +150,7 @@ public partial class BagScreen : CanvasLayer
                 if (gear!.Condition < 1) Add("repair", Shop("repair", Merchant.RepairCost(_content, gear)), () => _fight.Repair(gear));
             }
         }
-        else if (t.Material is { } id) { Add("drop", Say("drop"), () => Down(_fight.LayDown(id, 1))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Down(_fight.LayDown(id, t.Count))); }
+        else if (t.Material is { } id) { if (_content.Materials[id].Use is not null) Add("use", Say("use"), () => _fight.Use(id)); Add("drop", Say("drop"), () => Down(_fight.LayDown(id, 1))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Down(_fight.LayDown(id, t.Count))); }
         else if (t.Where == Lies.Bag)
         {
             var def = _content.Gear[gear!.Kind]; if (Outfit.CanHold(Life)) Add("wear", Say("wear"), () => _fight.Wear(gear));
@@ -167,7 +167,7 @@ public partial class BagScreen : CanvasLayer
         var t = _picked!; if (use == ItemUse.Done) { Lay(t); return; }
         _answer.Text = use switch
         {
-            ItemUse.TooPoor => Shop("poor", (t.Where == Lies.Stock ? Price(t) : Merchant.RepairCost(_content, t.Gear!)) - Own.Coin), ItemUse.TooHeavy => Shop("too_heavy"), ItemUse.NoNeed => Shop("whole"), ItemUse.CantHold => Say("cant_hold"), _ => Say("not_now"),
+            ItemUse.TooPoor => Shop("poor", (t.Where == Lies.Stock ? Price(t) : Merchant.RepairCost(_content, t.Gear!)) - Own.Coin), ItemUse.TooHeavy => Shop("too_heavy"), ItemUse.NoNeed => Shop("whole"), ItemUse.CantHold => Say("cant_hold"), _ when Actions.ContainsKey("use") => Main.Refusal(_content, _fight, t.Material!, use), _ => Say("not_now"),
         };
     }
 }

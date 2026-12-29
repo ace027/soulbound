@@ -29,6 +29,8 @@ The first time, run `godot --headless --path client/game --import` before playin
 | Weaving page | C | D-pad left |
 | Use an active birthright | F | LB and RB together |
 | Show the next title | T | D-pad up |
+| Use what is on the belt (drink, bandage) | X | RB on its own |
+| Next thing on the belt | Z | Press right stick |
 | Belongings (peace only) | I | Back (View) |
 | Evolution page (skip the sequence) | R (Space) | D-pad down (A) |
 | Zoom, free the mouse | Wheel, Esc | |
@@ -96,9 +98,20 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
 - **Finds.** Every defeated creature leaves coin. Beasts and monsters may leave a material, people may leave worn gear, and magic ones a crystal. Chests and the core hold more.
 - **Weight.** Over the limit there is no sprint and no dodge. What would go past one and a half times the limit stays on the ground, and so does what the player lays down. It can be picked up for one day of the world, by when the creatures there have returned. Coin always comes along.
 - **Belongings** (I, or Back on a gamepad) is the page for all of it. **Market stalls** in Dawnwick sell common gear and materials, buy at two fifths of the price, and repair.
-- **Not yet:** potions and the belt, recipes, crafting, salvage and repair kits. Light and heavy armor's extra Will waits until techniques carry intents.
+- **A weapon's card** says how hard it strikes and how often, in the bag and at the stall.
+- **Not yet:** other potions, food and hunger, recipes, crafting, salvage and repair kits. Light and heavy armor's extra Will waits until techniques carry intents.
 - `src/Soulbound.Rules/Items.cs` knows what things are, cost and do (`Outfit`, `Loot`, `Merchant`), and `LiveGear.cs` is what a player does with them. The numbers are in `spec.items` in `data/config.json`. In the client, `Carrying` ties it together, `BagScreen` is the page and the stall, `ArmScreen` the first weapon, `Piles` what lies on the ground and `Held` what is seen in the hand. Weapons other than the sword are a few plain shapes for now.
 - **A life without things** (`Belongings` is null) fights exactly as before there were any. The simulator still uses that.
+
+## Status effects and healing
+
+- **Fifteen effects** are in `spec.status` in `data/config.json`, for creatures and players alike. A skill or a creature names the one it causes with `inflicts` in its data, and pays for it out of its power. Control effects (heavy slow, bind, blind, sleep, fear, stun) last 100%, 50%, 25% and then not at all, until 15 seconds pass without one. A Champion shakes them off in half the time.
+- **Who causes one now:** Ember Bolt and Ember Touch burn, a sword's third blow bleeds a foe that isn't bleeding yet, Frost Grip slows, Light Flare blinds foes within 5 m, and the Rune Guardian slows whoever it hits. The other effects work in the rules and wait for the skills and creatures that cause them.
+- **On screen** each effect has a sign and its name, over the foe's health and under the player's, so color is never the only clue.
+- **The belt** goes through the draughts and bandages in the bag, one at a time. A draught takes a second at a slow walk and gives 30% at once. A dodge breaks it off and costs nothing. Then no potion works for 30 seconds. A bandage gives 10% over 10 seconds and ends bleeding, but only out of a fight. Stalls sell both.
+- **Rest** begins 8 seconds after the last blow, given or taken. A burn or a bleed on a foe counts as a blow.
+- **Mend** is a fourth woven spell that heals only its caster. It is built but not offered (`offered` in `data/skills.magic.game.json`), because it made the dungeon clearly easier. `--knows=mend` starts a life with it.
+- `Ailments.cs` holds the effects themselves, `LiveAilments.cs` what they do in a fight and `LiveHealing.cs` healing and the belt. In the client, `Mending` shows them.
 
 ## People
 
@@ -119,7 +132,7 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
 - **Motes** are the blue bar. They flow back at 1.5 a second times how dense the aether is for the aspect cast last. Radiance and Vita are dense in the Sunfields, so a Radiant Bolt is paid back faster.
 - **Aiming.** A bolt goes to the foe nearest to where the view points, within 18 m and in sight, or straight ahead. It bends a little, and stops at the first body or wall.
 - **No safe place to shoot from.** A bolt does nothing to a creature that couldn't answer: from safe ground, from outside the town at a Battlemage, from outside the room the guardian keeps, or from a spot the creature can't come near (`Creature.CanAnswer`).
-- **Ember Touch, Frost Grip and Static Palm** are used as one blow by hand for motes. What else the catalog says they do isn't built, and their cards say so.
+- **Ember Touch, Frost Grip and Static Palm** are used as one blow by hand for motes, and **Light Flare** as a burst around the player. Static Palm's arc to other foes isn't built, and its card says so.
 - `src/Soulbound.Rules/Weave.cs` counts a weave's cost, power and stability, and `LiveMagic.cs` decides the rest. The bolts are in `data/skills.magic.game.json`, which the simulator doesn't read. In the client, `Weaving` ties it together, `WeavingScreen` is the page, `Bolts` flies them and `Aspects` holds each aspect's color and sign. Cast times, range, speed, burn time and push are test values under `assumed.liveCombat`.
 
 ## Birthrights and titles
@@ -215,6 +228,8 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--controls`: presses every key and button and prints what each did, including the first birth, an evolution, one fall, the Drift and the next life. It works with `--headless` or in a window, and ends with an error code if a click in the Drift misses.
 - `--meet=knight` (or another creature's id) with `--play`: starts beside that creature, already angry.
 - `--items`: chooses a first weapon, fights with every kind, and finds, wears, lays down, buys, sells, repairs and breaks things. `--item-shots=FOLDER` saves pictures of the pages and weapons; add `--fixed-fps 60` before the `--`, and `--only=stall,bow` for some of them.
+- `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
+- Without a graphics card, pictures of pages and of the HUD are much faster with `--rendering-method gl_compatibility --rendering-driver opengl3` before the `--`. The ground isn't drawn there.
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
