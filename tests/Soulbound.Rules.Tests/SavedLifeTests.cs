@@ -11,7 +11,7 @@ public class SavedLifeTests
     /// <summary>Sets every property that can be set to something it doesn't start with, so a property added later is covered without touching this test.</summary>
     private static void Fill(object o, ref int next)
     {
-        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright" or "Belongings" or "Lesson" or "Meal")))
+        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright" or "Belongings" or "Lesson" or "Meal" or "Patrol")))
         {
             next++;
             if (p.PropertyType == typeof(int)) p.SetValue(o, next); else if (p.PropertyType == typeof(double)) p.SetValue(o, next + 0.1); else if (p.PropertyType == typeof(bool)) p.SetValue(o, true);
@@ -38,7 +38,7 @@ public class SavedLifeTests
         l.Quests.Raid = new Raid { Day = ++next, ByAChampion = true, ByGuards = ++next, ByPlayer = ++next, Missed = true, Killed = true, Guards = [0.5, 1] }; l.Quests.Raid.Foes.AddRange(["skeleton", "death_knight"]);
         l.Lesson = new Lesson { Skill = "parry", Until = ++next }; l.Lesson.From["blocks_made"] = ++next; l.LessonsLearned["danger_sense:ambushes"] = ++next;
         var wrong = new Wrong { Person = "agna_grist", Kind = "lie", Minute = ++next, Returned = true, Caught = true, Job = "letter" }; wrong.Cost.Add(new WrongCost { Faction = "the_crown", By = -5, From = ++next }); l.Wrongs.AddRange([wrong, new Wrong { Person = "cob_penny", Kind = "threat", Minute = ++next }]);
-        var dead = new Death { Minute = ++next, Mine = true, Words = LastWords.Heard }; dead.Saw.UnionWith(["jory_latch", "posy_millard"]); l.Dead["hollis_furrow"] = dead; l.Dead["cob_penny"] = new Death { Minute = ++next, Mine = false }; l.Standings["the_crown"].Hurt = true; l.Standings["bone_court"].Grudge = true;
+        var dead = new Death { Minute = ++next, Mine = true, Words = LastWords.Heard, Followed = ++next, Follower = ++next, Knew = new Acquaintance { GiftDay = ++next } }; dead.Knew.Memories.Add(new Memory("struck", ++next)); dead.Saw.UnionWith(["jory_latch", "posy_millard"]); l.Dead["hollis_furrow"] = dead; l.Dead["cob_penny"] = new Death { Minute = ++next, Mine = false, Followed = ++next, Follower = ++next }; l.Dead["cob_penny~1"] = new Death { Minute = ++next, Mine = true, Followed = ++next, Follower = ++next }; l.Quests.HuntedDay = ++next; l.VowUnderHunt = true; l.LastPatrol = ++next; l.Patrol = new Patrol { Faction = "the_crown", Day = ++next, Soldiers = 3, Led = true }; l.Standings["the_crown"].Hurt = true; l.Standings["bone_court"].Grudge = true;
 
         new SavedGameTests().FillPack(l.Pack);
 
@@ -51,7 +51,7 @@ public class SavedLifeTests
             else if (p.Name == "People") Assert.Equivalent(l.People, back.People, strict: true);
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
             else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
-            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
+            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));
         Assert.Equal(l.Skills.Keys, back.Skills.Keys); Assert.Equal(l.Counters.Keys, back.Counters.Keys);   // in the same order

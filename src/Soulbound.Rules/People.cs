@@ -27,6 +27,19 @@ public sealed class PersonDef
     public string Work { get; set; } = "";
     public string Evening { get; set; } = "";
     public string Night { get; set; } = "";
+    /// <summary>For somebody who came after another: how many held the post before them, and which of the written newcomers they are, counted from 0.</summary>
+    [JsonIgnore] public int Came { get; internal init; }
+    [JsonIgnore] public int Written { get; internal init; }
+}
+
+/// <summary>Who can come to a town when somebody in it has died: names, and how they talk.</summary>
+public sealed class NewcomerRules
+{
+    public int FirstNames { get; set; }
+    public int LastNames { get; set; }
+    /// <summary>The traits of each written voice.</summary>
+    public string[][] Voices { get; set; } = [];
+    [JsonIgnore] public int All => FirstNames * LastNames;
 }
 
 public sealed class RequestRules
@@ -83,6 +96,7 @@ public sealed class PeopleRules
     public double MourningDays { get; set; }
     public double GiftWorth { get; set; }
     public RequestRules Request { get; set; } = new();
+    public NewcomerRules Newcomers { get; set; } = new();
     /// <summary>Traits come in pairs, and nobody has both of one.</summary>
     public string[][] Traits { get; set; } = [];
 }
@@ -130,7 +144,42 @@ public static class People
     public static int DayAt(LifeState l, double minute) => (int)Math.Floor(minute / l.Content.Config.Spec.Time.InGameDayRealMinutes);
 
     /// <summary>The name of a person. Of those who could hold a post, the world's seed picks one, and the same world always has the same.</summary>
-    public static string Name(ContentSet c, PersonDef p, ulong world) => c.Text("person", p.Id, p.OneOf == 0 ? "name" : $"name.{Pick(p, world)}");
+    public static string Name(ContentSet c, PersonDef p, ulong world)
+    {
+        if (p.OneOf > 0) return c.Text("person", p.Id, $"name.{(Pick(p, world) - 1 + p.Came) % p.OneOf + 1}");   // one of the others follows
+        var r = c.People.Rules.Newcomers; return p.Came == 0 ? c.Text("person", p.Id, "name") : $"{c.Text("newcomer", "first", $"{p.Written % r.FirstNames + 1}")} {c.Text("newcomer", "last", $"{p.Written / r.FirstNames + 1}")}";
+    }
+
+    /// <summary>What a person says. Newcomers have voices of their own, and those who can hold a written post have its words.</summary>
+    public static string Words(ContentSet c, PersonDef p, string what) => p.Came == 0 || p.OneOf > 0 ? c.Text("person", p.Id, what) : c.Text("newcomer", $"voice.{VoiceOf(c, p.Written) + 1}", what);
+    private static int VoiceOf(ContentSet c, int written) { var r = c.People.Rules.Newcomers; return (written * 5 + written / r.FirstNames) % r.Voices.Length; }
+
+    /// <summary>Who holds a post in this life: whoever always did, or the newcomer. Between the two it is the one who died last.</summary>
+    public static PersonDef Now(LifeState l, string post)
+    {
+        var (many, last) = Losses.Gone(l, post); if (last is null) return l.Content.People.ById[post];
+        return l.ClockMinutes >= last.Followed ? After(l, post, many, last) : many == 1 ? l.Content.People.ById[post] : After(l, post, many - 1, l.Dead[Losses.Key(post, many - 2)]);
+    }
+
+    /// <summary>One of the dead, as they were.</summary>
+    public static PersonDef Was(LifeState l, string dead)
+    {
+        var post = Losses.Post(dead); if (post == dead) return l.Content.People.ById[post];
+        var n = int.Parse(dead[(post.Length + 1)..], System.Globalization.CultureInfo.InvariantCulture); return After(l, post, n, l.Dead[Losses.Key(post, n - 1)]);
+    }
+
+    private static PersonDef After(LifeState l, string post, int came, Death before)
+    {
+        if (before.Next is { } made) return made; var p = l.Content.People.ById[post]; var c = l.Content;
+        return before.Next = new PersonDef { Id = p.Id, Role = p.Role, Faction = p.Faction, Level = p.Level, Home = p.Home, Outside = p.Outside, OneOf = p.OneOf, Teaches = p.Teaches, Work = p.Work, Evening = p.Evening, Night = p.Night, Traits = p.OneOf > 0 ? p.Traits : c.People.Rules.Newcomers.Voices[VoiceOf(c, before.Follower)], Came = came, Written = before.Follower };
+    }
+
+    /// <summary>Which of the written newcomers comes after somebody. The world's seed picks, and nobody comes twice while others are left.</summary>
+    internal static int Follower(LifeState l, PersonDef p, ulong world, int many)
+    {
+        var all = l.Content.People.Rules.Newcomers.All; var z = world ^ (ulong)(many + 1) * 0x9E3779B97F4A7C15UL; foreach (var letter in p.Id) z = (z ^ letter) * 0x100000001B3UL;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL; var at = (int)((z ^ (z >> 27)) % (ulong)all); for (var i = 0; i < all && l.Dead.Values.Any(d => d.Follower == at); i++) at = (at + 1) % all; return at;
+    }
 
     private static int Pick(PersonDef p, ulong world)
     {
@@ -158,10 +207,11 @@ public static class People
         foreach (var (id, other) in l.People)
         {
             if (id == p.Id || !l.Content.People.ById.TryGetValue(id, out var from)) continue;
-            var days = NewsDays(l.Content, from, p); var until = l.Dead.TryGetValue(id, out var dead) ? dead.Minute : l.ClockMinutes;   // the dead tell nothing more
-            foreach (var m in other.Memories) if (until - m.Minute >= days * day && !rules.Private.Contains(m.Kind)) sum += Worth(l.Content, m.Kind);
+            Tells(from, other, l.ClockMinutes);
         }
-        foreach (var (id, d) in l.Dead) if (!Losses.Close(l.Content, p.Id, id) && Losses.KnownTo(l, id, d, p)) sum += Worth(l.Content, "kin");
+        void Tells(PersonDef from, Acquaintance about, double until) { var days = NewsDays(l.Content, from, p); foreach (var m in about.Memories) if (until - m.Minute >= days * day && !rules.Private.Contains(m.Kind)) sum += Worth(l.Content, m.Kind); }
+        foreach (var (id, d) in l.Dead) if (d.Knew is { } knew) Tells(l.Content.People.ById[Losses.Post(id)], knew, d.Minute);   // the dead tell nothing more
+        foreach (var (id, d) in l.Dead) if (!p.Close.Contains(id) && Losses.KnownTo(l, id, d, p)) sum += Worth(l.Content, "kin");
         return sum;
     }
 

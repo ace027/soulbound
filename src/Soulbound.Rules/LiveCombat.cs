@@ -109,7 +109,7 @@ public sealed partial class LiveCombat
         if (bleeds > 0) Inflict(foe, "bleed", bleeds);
         if (swing.Staggers) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
         if (swing.Landed.Count == 1) WearWeapon(swing.Seconds);
-        if (swing.Step == Live.SwingSeconds.Length - 1) CountHeavy(foe);
+        if (swing.Step == Live.SwingSeconds.Length - 1 && foe.Person is null) CountHeavy(foe);
         return damage;
     }
 
@@ -128,10 +128,10 @@ public sealed partial class LiveCombat
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); }
         NearlyBeaten(foe);
-        Wrong(foe);
+        Wrong(foe, lingers);
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
         if (blow) GiftAfterHit(foe);
-        CountBlow(foe, physical && !lingers, offFace);
+        if (foe.Person is null) CountBlow(foe, physical && !lingers, offFace);
         _lastBlow = Time;
         return damage;
     }
@@ -239,7 +239,7 @@ public sealed partial class LiveCombat
     /// <summary>What a creature's blow does to a body like the player's, before anything they can do about it.</summary>
     private double BlowOf(Foe foe, Stats stats, double drunk = 0) => Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power * _c.Config.Assumed.LiveCreatures.BlowPower.GetValueOrDefault(foe.Def.Id, 1), foe.Lf, Formulas.Mitigation(Spec.Combat, stats.Armor + drunk * stats.AttackScalar, stats.LevelFactor)) * Variance();
 
-    private void Falls(Foe? by, string? cause = null) { _result.KilledBy ??= by?.Def.Id; KilledBy = by?.Def.Id; _endedBy = cause; _fallenAt = Time; Guarding = false; _shieldUntil = _wardUntil = 0; StopTaking(); }
+    private void Falls(Foe? by, string? cause = null) { _result.KilledBy ??= by?.Def.Id; KilledBy = by?.Def.Id; _endedBy = cause; _fallenAt = Time; Guarding = false; _shieldUntil = _wardUntil = 0; StopTaking(); BountyTaken(); }
 
     /// <summary>Move a spirit's Manifestation toward a target, at the pace the spec gives every spirit.</summary>
     public void Manifest(Foe foe, double percent, double seconds)
@@ -255,6 +255,7 @@ public sealed partial class LiveCombat
     /// <summary>Move time forward. Returns what the fight came to on the step that ends it: everyone defeated, the player fallen, or no blow for a while.</summary>
     public EncounterSummary? Advance(double seconds)
     {
+        HuntOver();
         if (seconds <= 0) return null;
         Time += seconds;
         AdvanceLand(seconds);
@@ -274,7 +275,8 @@ public sealed partial class LiveCombat
 
     private EncounterSummary EndFight()
     {
-        var pack = _foes.ToList();
+        // People who meant no harm count for no deed, no mastery and no skill.
+        var pack = _foes.Where(f => f.Person is null).ToList(); foreach (var some in (List<Foe>[])[_result.Killed, _result.Spared]) some.RemoveAll(f => f.Person is not null); _result.HitBy.RemoveWhere(AttackValues.Fighters.ContainsKey);
         _result.Seconds = Time - _fightStart;
         _result.FinalHp = Life.Hp;
         _result.Died = Fallen;
@@ -282,7 +284,7 @@ public sealed partial class LiveCombat
         _result.Fled = !Fallen && !_result.Won;
         CountEscape();
         var level = Life.LifeLevel;
-        var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1 }, _startHpFraction, _rng);
+        var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1 }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
         CountFight(); Spoils(summary); Settle(); BeastsAfterFight();

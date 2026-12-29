@@ -103,7 +103,7 @@ public partial class Hud : CanvasLayer
         if (foe is not null)
         {
             var def = foe.Foe.Def;
-            _foeName.Text = Ui("foe", _content.Name("creature", def.Id), Ui($"tier.{def.Tier}"), foe.Foe.Level);
+            _foeName.Text = Ui("foe", foe.Named ?? _content.Name("creature", def.Id), Ui($"tier.{def.Tier}"), foe.Foe.Level);
             _foeTeaches.Text = def.Teaches is { } t ? Ui("teaches", _content.Name("skill", t)) : "";
             _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt); Fill(_foeAils, fight.Ails(foe.Foe).Select(id => (id, $"{Marks.Sign(id)} {_content.Name("effect", id)}")));
         }
