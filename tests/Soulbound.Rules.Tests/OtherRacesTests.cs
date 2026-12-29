@@ -33,6 +33,10 @@ public class OtherRacesTests
     [InlineData("bear", 8, "beast", "average", "uncommon", "hibernate", 208, "earth,melee", 18)]
     [InlineData("lamia", 11, "monster", "average", "rare", "coil_bind", 211, "charm,water", 16)]
     [InlineData("ogre", 12, "monster", "strong", "uncommon", "brute_force", 212, "earth,melee", 18)]
+    [InlineData("skeleton", 22, "undead", "weakest", "common", "reassemble", 221, "dark,melee", 24)]
+    [InlineData("ghoul", 23, "undead", "weak", "common", "corpse_feast", 222, "absorb,dark", 16)]
+    [InlineData("revenant", 24, "undead", "average", "uncommon", "grudge", 223, "dark,vengeance", 18)]
+    [InlineData("banshee", 25, "undead", "average", "rare", "wail", 224, "sound,spirit", 18)]
     public void EachRaceMatchesItsRosterRow(string id, int number, string category, string start, string rarity, string skill, int skillNumber, string bonusTags, int forms)
     {
         var r = Content.Races[id];
@@ -49,6 +53,8 @@ public class OtherRacesTests
     [InlineData("wolf", 80, 25, 90)]
     [InlineData("bear", 100, 30, 100)]
     [InlineData("ogre", 140, 40, 120)]
+    [InlineData("skeleton", 60, 20, 80)]
+    [InlineData("banshee", 100, 30, 100)]
     public void ABodyStartsWithItsNumbersTabStats(string id, double hp, double core, double resolve)
     {
         var s = LifeEngine.Derive(NewLife(id));
@@ -68,6 +74,13 @@ public class OtherRacesTests
     [InlineData("marsh_lamia", "exploration,poison,water")]
     [InlineData("ogre_brute", "melee")]
     [InlineData("ogre_seer", "crafting,magic,scholarship,social")]
+    [InlineData("skeleton_warrior", "melee")]
+    [InlineData("skeleton_mage", "magic,scholarship")]
+    [InlineData("gravekeeper", "crafting,mercy,social")]
+    [InlineData("ghast", "cruelty,melee")]
+    [InlineData("vengeful_revenant", "cruelty")]
+    [InlineData("keening_banshee", "combat,sound")]
+    [InlineData("veiled_banshee", "sense,stealth")]
     public void ABranchOpensOnExactlyItsAffinities(string form, string tags)
     {
         foreach (var tag in Content.Tags)
@@ -84,6 +97,9 @@ public class OtherRacesTests
     [InlineData("frost_bear", Counters.MinutesInTundra, 80)]
     [InlineData("grove_bear", Counters.Heals, 30)]
     [InlineData("ogre_warlord", Counters.ChampionKills, 5)]
+    [InlineData("bone_veteran", Counters.FightsWon, 30)]
+    [InlineData("death_knight", Counters.ChampionKills, 3)]
+    [InlineData("vengeful_revenant", Counters.KillerKindKills, 10)]
     public void ADeedOpensItsFormOnlyWhenDone(string form, string counter, int needed)
     {
         var l = NewLife(RaceOf(form));
@@ -97,6 +113,7 @@ public class OtherRacesTests
         string[] open = [
             "dire_wolf", "shadow_wolf", "dusk_stalker", "moon_wolf", "storm_hawk", "dusk_owl", "moon_owl", "viper", "constrictor", "cave_bear", "frost_bear", "grove_bear",
             "siren_lamia", "marsh_lamia", "ogre_brute", "ogre_seer", "ogre_warlord",
+            "skeleton_warrior", "skeleton_mage", "gravekeeper", "bone_veteran", "death_knight", "ghast", "vengeful_revenant", "keening_banshee", "veiled_banshee",
         ];
         Assert.Equal(open.Order(), Others.SelectMany(r => r.Forms).Where(f => f.Rule is not null).Select(f => f.Id).Order());
     }
@@ -150,5 +167,37 @@ public class OtherRacesTests
         var l = NewLife("wolf"); var here = Content.Regions["sunfields"];
         LifeEngine.CountDiscovery(l, here); LifeEngine.CountDiscovery(l, here, night: true);
         Assert.Equal((2, 1), (l.Counter(Counters.Discoveries), l.Counter(Counters.NightDiscoveries)));
+    }
+
+    [Theory]
+    [InlineData("skeleton", 3)]
+    [InlineData("ghoul", 2)]
+    [InlineData("revenant", 2)]
+    [InlineData("banshee", 2)]
+    public void LightHurtsTheUndead(string race, double times)
+    {
+        Assert.Equal(times, NewLife(race).DamageTakenFrom(["combat", "light"]));
+        Assert.Equal(1, NewLife(race).DamageTakenFrom(["combat", "fire"]));
+        Assert.Equal(2, NewLife("mycelium").DamageTakenFrom(["fire"])); Assert.Equal(1, NewLife().DamageTakenFrom(["light"]));
+    }
+
+    [Fact]
+    public void ARevenantHuntsTheKindThatEndedItsLastLife()
+    {
+        var soul = new SoulRecord();
+        SoulEngine.Distill(Content, soul, NewLife(), "dire_boar");
+        var l = LifeEngine.Create(Content, Content.Races["revenant"], 0, soul);
+        Fight(l, "dire_boar", new FightResult()); Fight(l, "battlemage", new FightResult());
+        Assert.Equal(1, l.Counter(Counters.KillerKindKills));
+        Assert.False(LifeEngine.Create(Content, Content.Races["ghoul"], 0, soul).HasMet(Counters.KillerSet, "dire_boar"));
+    }
+
+    [Fact]
+    public void ALifeThatNoCreatureEndedLeavesNothingToHunt()
+    {
+        var soul = new SoulRecord { LastKiller = "dire_boar" };
+        SoulEngine.Distill(Content, soul, NewLife());
+        var l = Fight(LifeEngine.Create(Content, Content.Races["revenant"], 0, soul), "dire_boar", new FightResult());
+        Assert.Null(soul.LastKiller); Assert.Equal(0, l.Counter(Counters.KillerKindKills));
     }
 }

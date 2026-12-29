@@ -2745,6 +2745,786 @@
       "damageTaken": {
         "fire": 2
       }
+    },
+    {
+      "id": "skeleton",
+      "number": 22,
+      "category": "undead",
+      "kind": "body",
+      "startClass": "weakest",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "dark",
+        "melee"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "damageTaken": {
+        "light": 3
+      },
+      "lockedSkill": {
+        "id": "reassemble",
+        "number": 221
+      },
+      "forms": [
+        {
+          "id": "skeleton_warrior",
+          "stage": 2,
+          "from": [
+            "skeleton"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "skeleton_mage",
+          "stage": 2,
+          "from": [
+            "skeleton"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "magic",
+                "scholarship"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "gravekeeper",
+          "stage": 2,
+          "from": [
+            "skeleton"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "crafting",
+                "social",
+                "mercy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "bone_veteran",
+          "stage": 3,
+          "from": [
+            "skeleton_warrior"
+          ],
+          "rule": [
+            {
+              "counter": "fights_won",
+              "gte": 30
+            }
+          ]
+        },
+        {
+          "id": "grave_adept",
+          "stage": 3,
+          "from": [
+            "skeleton_mage"
+          ],
+          "rule": null
+        },
+        {
+          "id": "barrow_tender",
+          "stage": 3,
+          "from": [
+            "gravekeeper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "death_knight",
+          "stage": 4,
+          "from": [
+            "bone_veteran"
+          ],
+          "rule": [
+            {
+              "counter": "champion_kills",
+              "gte": 3
+            }
+          ]
+        },
+        {
+          "id": "bone_golem",
+          "stage": 4,
+          "from": [
+            "bone_veteran"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bone_sorcerer",
+          "stage": 4,
+          "from": [
+            "grave_adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wight",
+          "stage": 4,
+          "from": [
+            "grave_adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "cairnwright",
+          "stage": 4,
+          "from": [
+            "barrow_tender"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dread_knight",
+          "stage": 5,
+          "from": [
+            "death_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bone_colossus",
+          "stage": 5,
+          "from": [
+            "bone_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "necromancer",
+          "stage": 5,
+          "from": [
+            "bone_sorcerer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "pale_wight",
+          "stage": 5,
+          "from": [
+            "wight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "barrow_saint",
+          "stage": 5,
+          "from": [
+            "cairnwright"
+          ],
+          "rule": null
+        },
+        {
+          "id": "death_lord",
+          "stage": 6,
+          "from": [
+            "dread_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bone_behemoth",
+          "stage": 6,
+          "from": [
+            "bone_colossus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lich_aspirant",
+          "stage": 6,
+          "from": [
+            "necromancer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hallowed_wight",
+          "stage": 6,
+          "from": [
+            "pale_wight",
+            "barrow_saint"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bone_lord",
+          "stage": 7,
+          "from": [
+            "death_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lich",
+          "stage": 7,
+          "from": [
+            "lich_aspirant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ossuary_titan",
+          "stage": 7,
+          "from": [
+            "bone_behemoth"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hallowed_bones",
+          "stage": 7,
+          "from": [
+            "hallowed_wight"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "ghoul",
+      "number": 23,
+      "category": "undead",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "dark",
+        "absorb"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "damageTaken": {
+        "light": 2
+      },
+      "lockedSkill": {
+        "id": "corpse_feast",
+        "number": 222
+      },
+      "forms": [
+        {
+          "id": "ghast",
+          "stage": 2,
+          "from": [
+            "ghoul"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee",
+                "cruelty"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "memory_eater",
+          "stage": 2,
+          "from": [
+            "ghoul"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ravener",
+          "stage": 3,
+          "from": [
+            "ghast"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hollow_scholar",
+          "stage": 3,
+          "from": [
+            "memory_eater"
+          ],
+          "rule": null
+        },
+        {
+          "id": "carrion_lord",
+          "stage": 4,
+          "from": [
+            "ravener"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grave_stalker",
+          "stage": 4,
+          "from": [
+            "ravener"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mind_ghoul",
+          "stage": 4,
+          "from": [
+            "hollow_scholar"
+          ],
+          "rule": null
+        },
+        {
+          "id": "charnel_lord",
+          "stage": 5,
+          "from": [
+            "carrion_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "night_gaunt",
+          "stage": 5,
+          "from": [
+            "grave_stalker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "thought_thief",
+          "stage": 5,
+          "from": [
+            "mind_ghoul"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plague_herald",
+          "stage": 6,
+          "from": [
+            "charnel_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "nightblood",
+          "stage": 6,
+          "from": [
+            "night_gaunt",
+            "thought_thief"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lore_hoarder",
+          "stage": 6,
+          "from": [
+            "thought_thief"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plague_king",
+          "stage": 7,
+          "from": [
+            "plague_herald"
+          ],
+          "rule": null
+        },
+        {
+          "id": "vampire",
+          "stage": 7,
+          "from": [
+            "nightblood"
+          ],
+          "rule": null
+        },
+        {
+          "id": "archive_ghoul",
+          "stage": 7,
+          "from": [
+            "lore_hoarder"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "revenant",
+      "number": 24,
+      "category": "undead",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "dark",
+        "vengeance"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "damageTaken": {
+        "light": 2
+      },
+      "lockedSkill": {
+        "id": "grudge",
+        "number": 223
+      },
+      "forms": [
+        {
+          "id": "vengeful_revenant",
+          "stage": 2,
+          "from": [
+            "revenant"
+          ],
+          "rule": [
+            {
+              "anyOf": [
+                {
+                  "topAffinityAny": [
+                    "cruelty"
+                  ]
+                },
+                {
+                  "counter": "killer_kind_kills",
+                  "gte": 10
+                }
+              ]
+            }
+          ],
+          "note": "The design gives no amount for hunting the last life's killer: 10 kills of its kind is a test value, for this form only."
+        },
+        {
+          "id": "oathbound_revenant",
+          "stage": 2,
+          "from": [
+            "revenant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hound_of_vengeance",
+          "stage": 3,
+          "from": [
+            "vengeful_revenant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sworn_shade",
+          "stage": 3,
+          "from": [
+            "oathbound_revenant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dread_revenant",
+          "stage": 4,
+          "from": [
+            "hound_of_vengeance"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grudge_wraith",
+          "stage": 4,
+          "from": [
+            "hound_of_vengeance"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grave_warden",
+          "stage": 4,
+          "from": [
+            "sworn_shade"
+          ],
+          "rule": null
+        },
+        {
+          "id": "penitent",
+          "stage": 4,
+          "from": [
+            "sworn_shade"
+          ],
+          "rule": null
+        },
+        {
+          "id": "executioner",
+          "stage": 5,
+          "from": [
+            "dread_revenant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wrathful_wraith",
+          "stage": 5,
+          "from": [
+            "grudge_wraith"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grave_sentinel",
+          "stage": 5,
+          "from": [
+            "grave_warden"
+          ],
+          "rule": null
+        },
+        {
+          "id": "redeemed",
+          "stage": 5,
+          "from": [
+            "penitent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wrath_incarnate",
+          "stage": 6,
+          "from": [
+            "executioner",
+            "wrathful_wraith"
+          ],
+          "rule": null
+        },
+        {
+          "id": "vigil_keeper",
+          "stage": 6,
+          "from": [
+            "grave_sentinel"
+          ],
+          "rule": null
+        },
+        {
+          "id": "absolved",
+          "stage": 6,
+          "from": [
+            "redeemed"
+          ],
+          "rule": null
+        },
+        {
+          "id": "avenger",
+          "stage": 7,
+          "from": [
+            "wrath_incarnate"
+          ],
+          "rule": null
+        },
+        {
+          "id": "eternal_warden",
+          "stage": 7,
+          "from": [
+            "vigil_keeper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "restored",
+          "stage": 7,
+          "from": [
+            "absolved"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "banshee",
+      "number": 25,
+      "category": "undead",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "spirit",
+        "sound"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "damageTaken": {
+        "light": 2
+      },
+      "lockedSkill": {
+        "id": "wail",
+        "number": 224
+      },
+      "forms": [
+        {
+          "id": "keening_banshee",
+          "stage": 2,
+          "from": [
+            "banshee"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "sound",
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "veiled_banshee",
+          "stage": 2,
+          "from": [
+            "banshee"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "stealth",
+                "sense"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "howling_banshee",
+          "stage": 3,
+          "from": [
+            "keening_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "shrouded_banshee",
+          "stage": 3,
+          "from": [
+            "veiled_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dirge_singer",
+          "stage": 4,
+          "from": [
+            "howling_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "storm_wailer",
+          "stage": 4,
+          "from": [
+            "howling_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "omen_speaker",
+          "stage": 4,
+          "from": [
+            "shrouded_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mourner",
+          "stage": 4,
+          "from": [
+            "shrouded_banshee"
+          ],
+          "rule": null
+        },
+        {
+          "id": "requiem_voice",
+          "stage": 5,
+          "from": [
+            "dirge_singer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tempest_wraith",
+          "stage": 5,
+          "from": [
+            "storm_wailer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "fate_reader",
+          "stage": 5,
+          "from": [
+            "omen_speaker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "soulkeeper",
+          "stage": 5,
+          "from": [
+            "mourner"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sorrows_voice",
+          "stage": 6,
+          "from": [
+            "requiem_voice",
+            "tempest_wraith"
+          ],
+          "rule": null
+        },
+        {
+          "id": "doom_seer",
+          "stage": 6,
+          "from": [
+            "fate_reader"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ferryman",
+          "stage": 6,
+          "from": [
+            "soulkeeper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "queen_of_sorrows",
+          "stage": 7,
+          "from": [
+            "sorrows_voice"
+          ],
+          "rule": null
+        },
+        {
+          "id": "deaths_herald",
+          "stage": 7,
+          "from": [
+            "doom_seer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "psychopomp",
+          "stage": 7,
+          "from": [
+            "ferryman"
+          ],
+          "rule": null
+        }
+      ]
     }
   ]
 }

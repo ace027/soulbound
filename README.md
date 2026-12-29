@@ -140,6 +140,15 @@ python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... 
 
 Reports: `reports/batch-run22.md` and `reports/world-run22.md` (the current code), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
+### Run 25 (Skeleton, Ghoul, Revenant and Banshee; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The four Undead join. Reports: `reports/first-lives-undead.md`, `reports/batch-compare-run24-run25.md`. **They look weaker than they will be:** "healed by dark damage" isn't built.
+
+- **First lives.** Stage 2 within 25 hours: Skeleton 99.8%, Banshee 99.7%, Ghoul 65.4%, Revenant 0.0%. A quarter of Skeletons (26.5%) become Bone Veterans.
+- **Peaceful Ghouls stay Ghouls,** and most exploring ones do. Ghast asks for melee or cruelty, and the other branch, 20 humanoid corpses, waits for people.
+- **Revenants need a killer.** Later lives: 6.1% [5.1% to 7.1%] reach Stage 2. A soul's first life, and one after a peaceful or accidental end, has no killer to hunt, and nothing gives cruelty or vows yet. Of the 7.5% whose last life ended by a creature, 84.0% [75.5% to 89.7%] do reach it.
+- **Fewer bots reach Stage 2,** in every playstyle: Peaceful 96.8% to 88.5%, Explorers 93.4% to 86.1%. Lives ending in Stages 3 to 5: 24.8% to 22.0%, still a fail.
+
 ### Run 24 (Lamia and Ogre; 20 seeds, 1,000 bots; medians with 90% ranges)
 
 The two last Monsters join. The Lamia is the first Rare race, so the Rare share of the draw (20 of 100) now goes to it alone. Reports: `reports/first-lives-monsters.md`, `reports/batch-compare-run23-run24.md`.
