@@ -22,7 +22,7 @@ public class TrialTests
     public void ShippedConfigHasEveryTrialOff()
     {
         var t = TestData.Config.Assumed.Trials;
-        Assert.False(t.WorkTierCoversWords); Assert.Equal(0, t.LethalHazardShare); Assert.Equal(0, t.PressOnChance); Assert.Equal(0, t.SuddenHazardsDodged); Assert.Equal(20, t.EliteReturnMinutes); Assert.Equal(40, t.ChampionReturnMinutes);
+        Assert.False(t.WorkTierCoversWords); Assert.Equal(0, t.LethalHazardShare); Assert.Equal(0, t.PressOnChance); Assert.Equal(0, t.SuddenHazardsDodged); Assert.Equal(20, t.EliteReturnMinutes); Assert.Equal(40, t.ChampionReturnMinutes); Assert.False(t.SpiritsCastFree);
         Assert.True(TestData.Spec.Affinity.PeacefulTierByWork);
     }
 

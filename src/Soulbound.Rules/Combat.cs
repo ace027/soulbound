@@ -106,6 +106,16 @@ public static class Combat
         return new Foe { Def = def, Level = level, Lf = lf, Hp = t.Hp * lf, MaxHp = t.Hp * lf, Armor = t.Armor * lf };
     }
 
+    /// <summary>What a spirit pays for a spell of this power: as much Resonance as anyone else pays motes.</summary>
+    public static double SpiritCost(ContentSet c, double power) => c.Config.Assumed.Trials.SpiritsCastFree ? 0 : Formulas.MoteCost(c.Config.Spec, c.Config.Assumed, power);
+
+    /// <summary>
+    /// Whether a spirit pays for this spell. Resonance is its life too, so the last of it can't be spent.
+    /// ASSUMED: a bot doesn't cast itself down to where it would run (<paramref name="fleeBelow"/>). One who only wants to get away has no such line.
+    /// </summary>
+    public static bool SpiritPays(ContentSet c, double power, double resonance, double most, double fleeBelow)
+    { var cost = SpiritCost(c, power); return cost <= 0 || resonance - cost > (fleeBelow < 1 ? fleeBelow : 0) * most; }
+
     private static double Variance(Random rng, double v) => 1 + (rng.NextDouble() * 2 - 1) * v;
 
     /// <summary>Resolve one fight by formula, with no movement or physics. Bots choose; the math decides.</summary>
@@ -222,7 +232,7 @@ public static class Combat
                 foreach (var d in actives)
                 {
                     if (d.System == "will" && will >= Formulas.WillCost(spec.Will, d.Power!.Value)) { skill = d; break; }
-                    if (d.System == "magic" && (st.Spirit || motes >= Formulas.MoteCost(spec, asm, d.Power!.Value))) { skill = d; break; }
+                    if (d.System == "magic" && (st.Spirit ? SpiritPays(c, d.Power!.Value, hp, st.MaxHp, o.FleeBelowHp) : motes >= Formulas.MoteCost(spec, asm, d.Power!.Value))) { skill = d; break; }
                 }
                 var power = skill?.Power ?? ac.BasicAttackPower;
                 var physical = skill is null || skill.System == "will";
@@ -237,7 +247,7 @@ public static class Combat
                 if (skill is not null)
                 {
                     if (skill.System == "will") will -= Formulas.WillCost(spec.Will, power);
-                    else { res.UsedMagic = true; if (!st.Spirit) motes -= Formulas.MoteCost(spec, asm, power); }
+                    else { res.UsedMagic = true; if (st.Spirit) hp -= SpiritCost(c, power); else motes -= Formulas.MoteCost(spec, asm, power); }
                     res.SkillUses[skill.Id] = res.SkillUses.GetValueOrDefault(skill.Id) + 1;
                     var s = l.Skills[skill.Id];
                     if (alive > 1) s.UsesGroup++; else if (hp / st.MaxHp < ac.FleeingUsageHpFraction) s.UsesFleeing++; else s.UsesSingle++;
@@ -272,13 +282,14 @@ public static class Combat
         return res;
     }
 
-    /// <summary>A bot's judgement before a fight: expected fraction of max HP left after fighting the whole pack. Deterministic, ignores resource limits, so real fights can disagree.</summary>
+    /// <summary>A bot's judgement before a fight: expected fraction of max HP left after fighting the whole pack. Deterministic, ignores resource limits, so real fights can disagree. A spirit counts what its spells take from its Resonance.</summary>
     public static double PredictHpFraction(ContentSet c, LifeState l, CreatureDef def, int level, int pack, bool ambush = false, int party = 1, Pack? beasts = null)
     {
         var spec = c.Config.Spec; var ac = c.Config.Assumed.Combat;
         var st = LifeEngine.Derive(l);
         var foe = MakeFoe(c, def, level);
-        var best = l.Skills.Keys.Select(id => c.Skills[id]).Where(d => d is { Category: "active", Power: > 0 } && d.System is "magic" or "will").Select(d => d.Power!.Value).DefaultIfEmpty(ac.BasicAttackPower).Max();
+        var strongest = l.Skills.Keys.Select(id => c.Skills[id]).Where(d => d is { Category: "active", Power: > 0 } && d.System is "magic" or "will").MaxBy(d => d.Power!.Value);
+        var best = strongest?.Power ?? ac.BasicAttackPower;
         var w = ac.PredictionBestPowerWeight;
         var power = w * best + (1 - w) * ac.BasicAttackPower;
         var dealt = Formulas.Damage(spec.Combat, power, st.AttackScalar, Formulas.Mitigation(spec.Combat, foe.Armor, foe.Lf));
@@ -293,6 +304,7 @@ public static class Combat
         taken *= l.DamageTakenFrom(def.Tags);
         var foeDps = taken / ac.CreatureAttackIntervalSeconds * (1 - ac.BlockChance);
         var total = (foeDps * tts * pack * (pack + 1) / 2.0 + (ambush ? taken * ac.AmbushFreeAttacks * pack : 0)) / party / (1 + beside);
+        if (st.Spirit && strongest?.System == "magic") total += w * SpiritCost(c, best) * tts * pack / ac.PlayerAttackIntervalSeconds;
         return l.Hp / st.MaxHp - total / st.MaxHp;
     }
 
