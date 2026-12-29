@@ -715,7 +715,11 @@ public partial class Main : Node3D
         _fight.Life.Hp = 1; _player.Place(_dungeon.All.First(d => d.Kind == Kind.Boar).Position + new Vector3(2.4f, 0, 0), 0); await Until(() => _fallen is not null); await Wait(3); GD.Print($"Fell to {_fight.KilledBy}, {FallenScreen.Clock(_fight.RevivalSecondsLeft)} left");
         await Push(_fallen!, "fallen.help"); GD.Print($"Help called {_fallen!.CalledFor >= 0}");
         await Push(_fallen, "fallen.watch"); var watching = _fallen.Watching; Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.1); GD.Print($"Watching {watching}, after Esc {_fallen.Watching}");
-        await Push(_fallen, "fallen.let_go"); var once = _fight.LifeOver; await Push(_fallen, "fallen.sure"); GD.Print($"Let go once ends the life {once}, twice {_fight.LifeOver}");
+        // Letting go works by keys and by gamepad too, from the first choice, which has the focus by itself.
+        var let = _fallen.LetGoButton; async System.Threading.Tasks.Task Strike(Key key) { Press(key, true); await Wait(0.05); Press(key, false); await Wait(0.15); }
+        Must(_fallen.HelpButton.HasFocus(), "the first choice has the focus"); await Strike(Key.Right); await Strike(Key.Right); var there = let.HasFocus(); await Strike(Key.Enter); Must(there && let.Text == Ui.Word(_content, "fallen.sure") && !_fight.LifeOver, "right twice and Enter reach \"Let go\", which asks first");
+        await Until(() => let.Text == Ui.Word(_content, "fallen.let_go")); Ask(() => Ui.Word(_content, "close.hour", "59:00"), "close.close"); await Wait(0.2); var asked = _asking is not null; await Strike(Key.Enter); Must(asked && _asking is null && _fallen.HelpButton.HasFocus(), "after staying, the choices have the focus again");
+        await Thumb(JoyButton.DpadRight); await Thumb(JoyButton.DpadRight); there = let.HasFocus(); await Thumb(JoyButton.A); var once = _fight.LifeOver; await Thumb(JoyButton.A); Must(there && !once && _fight.LifeOver, "a gamepad reaches it too, and the second press ends the life");
         await Until(() => _drift is not null); await Wait(1);
         var telling = _drift!.Telling; Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(0.2); Must(telling && !_drift.Telling, "a click skips the story");
         var left = _drift.Chosen; await Hit(_drift.FirstCard); Must(_drift.Chosen == left + 1, "a click picks an imprint");
