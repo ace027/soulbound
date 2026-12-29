@@ -41,6 +41,21 @@ public class TimingTests
     }
 
     [Fact]
+    public void ANewLifeDoesntBreakAChainOfSwings()
+    {
+        var region = new PlayedRegion(Given.Content, Given.Map, 1); var fight = Link.Renew(Given.Content, region.NewLife("human"), null); var first = fight.StartSwing()!; Assert.Equal(0, first.Step); fight.Advance(first.Seconds + 0.01);
+        fight = Link.Renew(Given.Content, region.NewLife("human"), fight); var second = fight.StartSwing()!; Assert.Equal(1, second.Step); Assert.Null(fight.StartSwing());
+    }
+
+    [Fact]
+    public void TheGameItselfKnowsAtOnceThatABlockAllowsACounter()
+    {
+        var life = new PlayedRegion(Given.Content, Given.Map, 1).NewLife("human"); life.Skills["counterblow"] = new SkillState { Id = "counterblow", LastUsedMinute = life.ClockMinutes }; var fight = Link.Renew(Given.Content, life, null);
+        fight.MeetsGuard(); Assert.False(fight.StartSwing()!.Counter); fight.Advance(2);   // no guard, no counter
+        fight.RaiseGuard(); fight.MeetsGuard(); Assert.True(fight.StartSwing()!.Counter);
+    }
+
+    [Fact]
     public void AHitDoesntWaitForALostPartOfALife()
     {
         var link = new Link(Given.Content, Given.Map, 1, "One", "human"); link.Receive(Packets.Welcome(5, 0), 0); var hit = Packets.Bytes(2, new Event(EventKind.Hit, 3, 12)); var paid = Packets.Bytes(3, new Event(EventKind.Paid, 1));

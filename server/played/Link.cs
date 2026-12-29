@@ -113,11 +113,21 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         if (_newLife is { } life && (Fight is null || Fight is { CurrentSwing: null, CurrentTechnique: null, Guarding: false, Dodging: false }))
         {
             // What was earned comes with the next quiet moment, so it never cuts a swing short.
-            Fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(0)) { Shared = new SharedFight { Mirror = true } }; _newLife = null;
+            Fight = Renew(content, life, Fight); _newLife = null;
             if (Sight is not null) Look(Sight, Own);
         }
         if (dt > 0) Fight?.Advance(dt);
+        // The same question the server asks when the blow lands there, see Fighter.Meet.
+        if (Fight is { Guarding: true } guard && Beasts.Exists(b => b.View is { Marked: true } v && v.BlowAt <= Time && v.BlowAt > Time - dt && b.Move.Melee && b.Move.Reaches(v.MarkAt, v.MarkYaw, _spot.Place))) guard.MeetsGuard();
         return dt;
+    }
+
+    /// <summary>A mirror around a new life that goes on where the one before was: in the middle of a chain of swings, out of breath, sneaking. Without that it would show another swing than the server counts.</summary>
+    public static LiveCombat Renew(ContentSet content, LifeState life, LiveCombat? before)
+    {
+        var fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(0)) { Shared = new SharedFight { Mirror = true } };
+        if (before is not null) Keeper.Load(content, Keeper.Save(content, SavedGame.PlayFormat, before.Keep), SavedGame.PlayFormat, fight.Keep);
+        return fight;
     }
 
     /// <summary>The player began something, right now.</summary>

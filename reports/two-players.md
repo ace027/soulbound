@@ -4,13 +4,13 @@
 
 | Row | Question | Result | |
 |---|---|---|---|
-| 1 | Do both see the same world? | 0 of 5957141 pictures of the world differed from the server's | pass |
+| 1 | Do both see the same world? | 0 of 5957122 pictures of the world differed from the server's | pass |
 | 3 | Does 40 ms of delay take away timed guards and dodges? | 2.4 [-1.5 to 5.6] points against no network | pass |
 | 4 | Is a shared kill paid once and by the rule? | 0 of 3477 won fights and their lives didn't add up | pass |
 | 6 | Can someone drop out in a fight and come back? | 240 of 240 times nothing was lost, nobody was healed, and the other's fight went on | pass |
 | 7 | Does a cheating game get far? | 7 of 7 tries got nothing | pass |
 
-Row 5 is in two-players-server.md, because it needs the real network. Row 2 is about the game itself and comes with it.
+Row 5 is in two-players-server.md, because it needs the real network. Row 2 is about the game itself: see server/played/README.md.
 
 ## Timed guards and dodges
 
@@ -18,12 +18,12 @@ The share of blows that met a guard or a dodge at the right moment, two players,
 
 | Test player | Delay | Timed | Against no network | Presses refused | Steps refused |
 |---|---|---|---|---|---|
-| usual | 0 ms | 62.6 [60.2 to 66.8]% |  | 16 of 68379 | 6 |
-| usual | 40 ms | 64.4 [62.2 to 71.7]% | 2.4 [-1.5 to 5.6] points | 12 of 69714 | 1 |
-| usual | 80 ms | 62.4 [58.8 to 68.3]% | -0.6 [-5.2 to 4.2] points | 38 of 71502 | 5 |
-| usual | 120 ms | 69.7 [65.9 to 73.7]% | 7.2 [2.7 to 9.9] points | 64 of 69669 | 23 |
-| good | 0 ms | 80.0 [77.3 to 82.6]% |  | 17 of 67534 | 3 |
-| good | 40 ms | 85.3 [83.2 to 87.9]% | 5.3 [3.4 to 9.4] points | 22 of 67050 | 2 |
+| usual | 0 ms | 62.6 [60.2 to 66.8]% |  | 12 of 68376 | 6 |
+| usual | 40 ms | 64.5 [62.2 to 71.7]% | 2.4 [-1.5 to 5.6] points | 11 of 69714 | 1 |
+| usual | 80 ms | 62.4 [58.8 to 68.3]% | -0.6 [-5.2 to 4.2] points | 37 of 71500 | 5 |
+| usual | 120 ms | 69.7 [65.9 to 73.7]% | 7.2 [2.7 to 9.9] points | 61 of 69667 | 23 |
+| good | 0 ms | 80.0 [77.3 to 82.6]% |  | 2 of 67521 | 3 |
+| good | 40 ms | 85.3 [83.2 to 87.9]% | 5.3 [3.4 to 9.4] points | 19 of 67047 | 2 |
 
 In a fight the rhythm of the test player's own swings also decides which guards come too late, and a different delay shifts that rhythm. So here is the same test player for two minutes at a time, only guarding and dodging the Knight:
 
@@ -43,7 +43,7 @@ The same creatures, at 40 ms. Reported only, nothing was tuned. Nobody gives up 
 | Dire Boar | 1 | 100 of 100 | 0 | 9.3 [8.9 to 10.0] | 96 [95 to 100]% | 1283.0 [1199.0 to 1387.3] | 30.8 [29.6 to 32.9] |
 | Dire Boar | 2 | 100 of 100 | 0 | 6.3 [5.9 to 6.8] | 95 [87 to 96]% | 1875.0 [1724.4 to 1947.7] | 23.1 [22.2 to 24.8] |
 | 3 Goblin Raiders | 1 | 100 of 100 | 0 | 6.1 [5.7 to 6.7] | 84 [78 to 89]% | 2268.1 [2121.8 to 2441.8] | 58.2 [53.4 to 62.5] |
-| 3 Goblin Raiders | 2 | 100 of 100 | 0 | 4.3 [3.9 to 5.3] | 87 [85 to 90]% | 3016.0 [2696.3 to 3235.6] | 40.8 [36.1 to 44.5] |
+| 3 Goblin Raiders | 2 | 100 of 100 | 0 | 4.3 [3.9 to 5.3] | 87 [85 to 90]% | 3016.0 [2693.7 to 3235.6] | 40.9 [36.1 to 44.5] |
 | 2 Bandits | 1 | 100 of 100 | 0 | 5.5 [4.8 to 5.6] | 92 [88 to 94]% | 1873.1 [1758.3 to 1959.4] | 45.2 [42.8 to 48.2] |
 | 2 Bandits | 2 | 100 of 100 | 0 | 4.1 [3.7 to 4.4] | 92 [91 to 94]% | 2310.5 [2159.6 to 2501.1] | 30.0 [28.4 to 32.5] |
 | Knight | 1 | 100 of 100 | 0 | 32.9 [31.8 to 34.5] | 86 [80 to 90]% | 910.7 [867.7 to 953.0] | 36.2 [34.5 to 38.2] |

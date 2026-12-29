@@ -68,7 +68,14 @@ With `--join` the game shows what the server says, and only the player's own bod
 - `--together-shots=FOLDER` with `--at=fight`, `--at=fall` or `--at=40` saves one picture and ends. Both games choose the same moment, so their pictures can be compared.
 - The server's `--weaken 20` leaves the first player 1 health in the first fight after 20 s, to see a fall.
 
-@@ROW2@@
+**Does the own body answer at once (row 2)?** Two pairs of games for five minutes each, played by the bot at 40 ms with 1% lost:
+
+| | Result | Limit | |
+|---|---|---|---|
+| Moves and swings that began in the picture they were asked for | 14,224 of 14,224 | all | pass |
+| Damage shown within 200 ms of the blade's arrival | 844 of 850 (99.3%) | 99% | pass |
+
+Half of the damage shows within 133 ms. The first long run missed the limit with 98.8%. The limit stayed, and four mistakes behind it were found and fixed: too few quick messages when a blade arrives, hits that waited behind a lost part of a life, a chain of swings that began anew after every kill, and Counterblow, which the game itself didn't know of. The six late hits that are left came up to 365 ms late. Some are lost messages, others are the next point in the list for step 5.
 
 ## Limits
 
@@ -81,7 +88,7 @@ With `--join` the game shows what the server says, and only the player's own bod
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving and potions.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: pages, people, quests, the dungeon, spells, taming, hazards, and creatures that sleep or bleed for both players alike.
+- Left out: pages, people, quests, the dungeon, spells, companions and mounts, traps, hazards, and creatures that sleep or bleed for both players alike.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player
@@ -91,11 +98,13 @@ For step 5, in the order found:
 - **Time:** each `LiveCombat` has a clock of its own that starts at 0. The world's hour and day belong to one life and stand still while the game is closed, and every page stops the world.
 - **Creatures in the rules:** `Join` sets a creature's next blow for whoever it meets, so a second player held it up. `FoeStrikes` allows one target for each blow. Sleep, bleeding, burning and Battle Cry are remembered by the player's fight and not by the creature.
 - **Creatures in the game:** their minds, marks, reach and targets live in Godot, and `Creature` knows one player.
+- **Companions** belong to one player's fight. Creatures in the game now go for the nearest of the player and their companions, which the server's creatures don't know, and what a creature remembers of being hurt or fed is kept by that one fight.
 - **Pay:** a fight counted only its own damage, never passed on the size of the group, and rolled loot for each player anew. A creature that bled to death ended the fight before anyone else could be paid. Quest foes, raids and what factions think of a kill still follow one player's fight.
 - **Giving up:** the choice to spare belongs to one player's fight.
 - **The game's one screen:** `Main` builds the world, the player, people, the dungeon, quests and saving in one place, and all of it reads the one `LiveCombat`. `--join` had to go around it instead of through it. Before step 5, what the world does has to be parted from what one player sees.
 - **Blows in the game** are worked out where they are shown: `Player` and `Creature` ask the fight themselves the moment a blade arrives. Alone and joined now differ in one line each, but bows, spells, thrown things and skills other than the strike and the cry aren't parted yet.
 - **A blow in the game counts the picture in which it was begun,** so a blade arrives up to one picture early there. Harmless alone, but it cost 50 ms for every hit until the game told the server with the next two pictures as well.
+- **Which swing it is** both sides work out for themselves, from chains, blocks, health and skills. They rarely disagree (fewer than 1 in 100 swings), and then the body shows one swing and the server counts another. For step 5 a press should say which swing it is, and the server should only check that it was allowed.
 - **The short stop when a blow lands** holds only the picture of the two who fight, not time. It has to stay that way: anything that slows real time would tear the players' clocks apart.
 - **A new life arrives whole,** as it would be saved, after every fight. That is simple and never wrong, but 1 to 2 kB each time, and it grows with every skill and thing.
 - **The load test's server** has no way back in for a player who lost the connection.

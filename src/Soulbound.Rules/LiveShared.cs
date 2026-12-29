@@ -48,6 +48,13 @@ public sealed partial class LiveCombat
         return summary;
     }
 
+    /// <summary>A blow meets the player's guard on their own screen right now. The region works out what comes of it a moment later, but a blow struck back can't wait for that: with Counterblow it is another swing.</summary>
+    public void MeetsGuard()
+    {
+        if (Shared is not { Mirror: true }) throw new InvalidOperationException("only a mirror guesses");
+        if (Guarding) Stopped();
+    }
+
     /// <summary>Show what the region says: whom this player is fighting, and their health and Will.</summary>
     public void Show(IEnumerable<Foe> fighting, double hp, double will)
     {
