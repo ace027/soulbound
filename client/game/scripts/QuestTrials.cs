@@ -8,7 +8,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--quests": goes every way of every quest in the real world, once with each ending, and stands at the gate for three raids. "--quest-shots=FOLDER" saves pictures as well; "--only=ID,ID" for some quests, "raids" for the raids, "work" and "hiding" for raids beside the crafting places and with potions, or "pages" for the board and the bag.</summary>
+/// <summary>"--quests": goes every way of every quest in the real world, once with each ending, and stands at the gate for three raids. "--quest-shots=FOLDER" saves pictures as well; "--only=ID,ID" for some quests, "raids" for the raids, "work" and "hiding" for raids beside the crafting places and with potions, "beasts" for a raid and a road with a tamed companion, or "pages" for the board and the bag.</summary>
 public partial class Main
 {
     private bool _tryQuests;
@@ -183,6 +183,7 @@ public partial class Main
         if (only is null || only.Contains("raids") || only.Contains("champion")) await RaidsAtTheGate();
         if (only is null || only.Contains("work")) await AtWork();
         if (only is null || only.Contains("hiding")) await Hiding();
+        if (only is null || only.Contains("beasts")) await WithABeast();
         GD.Print($"Quests: {bad} failed."); return bad == 0 ? 0 : 1;
 
         async Task Pages()
@@ -246,6 +247,28 @@ public partial class Main
             await Fresh(); Listen(); Offer("whole_road"); await Talk("osric_vane"); Press("take.whole_road"); Press("accept"); Press("quest.whole_road"); CloseAll(); var q = Quests.Holds(_fight.Life, "whole_road")!; var led = Who("osric_vane"); var spot = QuestSpots["west_road"]; By(spot, 4); led.Led = _world.On(spot.X + 1.5f, spot.Y + 1.5f); foreach (var c in FoesOf("whole_road")) c.Provoke(); await Run(0.3f);
             var us = _fight.Life; us.Belongings!.Goods.Clear(); us.Belongings.Goods["unseen"] = 1; us.Hp = LifeEngine.Derive(us).MaxHp; await Once(new Intent { Take = true }); await Run(2, () => { us.Hp = LifeEngine.Derive(us).MaxHp; return new Intent(); }, () => _fight.Unseen); var whole = q.Health; var mine = us.Hp; Check("Unseen on the road", _fight.Unseen); await Run(5, null, () => q.Health < whole);
             Check($"the raiders go on against Osric: {whole:0} to {q.Health:0} health, and leave the player alone", q.Health < whole && us.Hp >= mine - 0.01);
+        }
+
+        // A tamed companion counts as one of those who walk with the player: foes go for whoever is nearest, and what it does is the player's part.
+        async Task WithABeast()
+        {
+            _withBeasts = 1; double Full() => LifeEngine.Derive(_fight.Life).MaxHp; Intent Well() { _fight.Life.Hp = Full(); foreach (var b in _beasts) b.Beast.Health = Math.Max(b.Beast.Health, 0.5); return new Intent(); }
+            await Bell(false); var life = _fight.Life; await Run(60, null, () => Raiders.Any(c => c.Solid && Guard(1).Position.DistanceTo(c.Position) < 4)); var foe = Raiders.Where(c => c.Solid).MinBy(c => Guard(1).Position.DistanceTo(c.Position))!; foe.Foe.Hp = 5000;
+            By(Flat(foe.Position), 2.2f); await Run(0.2f); var mine = _beasts[0]; Check("a companion is at the gate", mine.Stands); foe.Provoke(); var hurt = 0; var bites = 0; void Mauled(Creature _, Companion who, double harm) { if (who == mine && harm > 0) hurt++; }
+            foreach (var c in Raiders) c.Mauled += Mauled; mine.Bit += (_, _, _) => bites++;
+            await Run(20, Well, () => hurt > 0 && bites > 1); Check($"it bites a raider {bites} times and is struck {hurt} times", hurt > 0 && bites > 1);
+            life.Belongings!.Goods.Clear(); life.Belongings.Goods["unseen"] = 1; mine.Beast.Health = 1; await Once(new Intent { Take = true }); await Run(2, Well, () => _fight.Unseen); hurt = 0; var hp = life.Hp = Full(); var guards = life.Quests.Raid!.Guards.Sum(); await Run(8, null, () => hurt > 0 || life.Quests.Raid.Guards.Sum() < guards);
+            Check($"with the player Unseen the raiders go for the companion or the guards: {hurt} blows on it, guards {guards:0.00} to {life.Quests.Raid.Guards.Sum():0.00}, and the player keeps {life.Hp:0} of {hp:0}", (hurt > 0 || life.Quests.Raid.Guards.Sum() < guards) && life.Hp >= hp - 0.01);
+            foreach (var c in Raiders) if (c.Foe.Hp > c.Foe.MaxHp) c.Foe.Hp = c.Foe.MaxHp * 0.3; await Run(400, Well, () => _raidOver == WorldDay); Check($"the raid ends, and the town counts it as the player's defense: {life.Counter(Counters.TownsDefended)}", _raidOver == WorldDay && life.Counter(Counters.TownsDefended) == 1);
+
+            // On the road with Osric. The raiders have two to choose from besides the player.
+            await Fresh(); Listen(); Offer("whole_road"); await Talk("osric_vane"); Press("take.whole_road"); Press("accept"); Press("quest.whole_road"); CloseAll(); var q = Quests.Holds(_fight.Life, "whole_road")!; var led = Who("osric_vane"); var spot = QuestSpots["west_road"]; By(spot, 4); led.Led = _world.On(spot.X + 1.5f, spot.Y + 1.5f); await Run(0.2f); mine = _beasts[0]; hurt = 0;
+            foreach (var c in FoesOf("whole_road")) { c.Mauled += Mauled; c.Foe.Hp = 5000; c.Provoke(); } var us = _fight.Life; us.Belongings!.Goods.Clear(); us.Belongings.Goods["unseen"] = 1; us.Hp = Full(); await Once(new Intent { Take = true }); await Run(2, Well, () => _fight.Unseen); hurt = 0; var whole = q.Health; us.Hp = Full(); await Run(8);
+            Check($"with the player Unseen the raiders go for Osric ({whole:0} to {q.Health:0} health) or the companion ({hurt} blows), and leave the player alone", _fight.Life.Hp >= Full() - 0.01 && (hurt > 0 || q.Health < whole)); await Run(6, Well);
+            // Asleep, with the companion and Osric beside it.
+            us.Belongings.Goods["sleep_pollen"] = 1; await Run(30, Well); var one = FoesOf("whole_road").Where(c => c.Solid).MinBy(c => c.Position.DistanceTo(_player.Position))!; if (!one.Angry) one.Provoke(); By(Flat(one.Position), 2.2f); foreach (var c in FoesOf("whole_road").Where(c => c != one).ToList()) c.MoveTo(_world.On(Land.Town.X, Land.Town.Y + 420));
+            await Once(new Intent { Take = true }); await Run(2, Well, () => _fight.Sleeps(one.Foe)); hurt = 0; var whom = q.Health; var health = one.Foe.Hp; var slept = 0f; await Run(5, () => { if (_fight.Sleeps(one.Foe)) slept += beat; return Well(); });
+            Check($"a sleeper harms neither of them for {slept:0.0} s, and the companion lets it sleep", slept > 4.5f && hurt == 0 && q.Health == whom && one.Foe.Hp == health); _withBeasts = 0;
         }
 
         async Task RaidsAtTheGate()

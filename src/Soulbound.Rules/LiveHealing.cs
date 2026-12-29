@@ -19,7 +19,7 @@ public sealed partial class LiveCombat
     // ---- the belt ----------------------------------------------------------------------
 
     /// <summary>What can be used in a moment: the first few kinds of usable things the player carries.</summary>
-    public IReadOnlyList<string> Belt => Life.Belongings is not { } own ? [] : [.. _belt.Concat(_c.Materials.Values.Select(m => m.Id)).Where(id => own.Goods.ContainsKey(id) && _c.Materials[id].Use is { Meal: null } use && (use.Only is null || Works(use) > 0)).Distinct().Take(BeltPlaces)];
+    public IReadOnlyList<string> Belt => Life.Belongings is not { } own ? [] : [.. _belt.Concat(_c.Materials.Values.Select(m => m.Id)).Where(id => own.Goods.ContainsKey(id) && _c.Materials[id].Use is { Meal: null, Revives: 0 } use && (use.Only is null || Works(use) > 0)).Distinct().Take(BeltPlaces)];
     private readonly List<string> _belt = [];
     /// <summary>Give something a place on the belt, before everything that was put there earlier.</summary>
     public void PutOnBelt(string id) { _belt.Remove(id); _belt.Insert(0, id); if (_belt.Count > BeltPlaces) _belt.RemoveAt(BeltPlaces); }

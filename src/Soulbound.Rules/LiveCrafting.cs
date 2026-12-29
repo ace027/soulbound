@@ -167,7 +167,9 @@ public sealed partial class LiveCombat
     /// <summary>No creature sees the player, until this wears off or the player does harm.</summary>
     public bool Unseen => Boost == "unseen";
     /// <summary>Whether a creature still sees the player. One that doesn't neither strikes nor follows, but its fight isn't over.</summary>
-    public bool Sees(Foe foe) => !Unseen && !(_lost.TryGetValue(foe, out var until) && Time < until);
+    public bool Sees(Foe foe) => !Unseen && !Blinded(foe);
+    /// <summary>Smoke hides everybody from it, companions too.</summary>
+    public bool Blinded(Foe foe) => _lost.TryGetValue(foe, out var until) && Time < until;
     private void DoesHarm() { if (Unseen) _boostUntil = Time; }
 
     /// <summary>What a potion's effect needs around the player, or nothing.</summary>

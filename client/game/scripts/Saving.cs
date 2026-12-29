@@ -107,6 +107,7 @@ public partial class Main
         foreach (var (_, what) in _piles.All) { h.Add(what.Gear.Count); foreach (var (id, n) in what.Goods) { h.Add(id); h.Add(n); } }
         foreach (var (id, known) in l.People) { h.Add(id); h.Add(known.Memories.Count); h.Add(known.Told.Count); h.Add(known.Asked.Count); h.Add(known.GiftDay); }
         h.Add(l.Quests.Held.Count); foreach (var q in l.Quests.Held) { h.Add(q.Id); h.Add(q.Step); h.Add(q.Parts.Count); h.Add(q.Tried.Count); } foreach (var (id, n) in l.Quests.Done) { h.Add(id); h.Add(n); } h.Add(l.Lesson); h.Add(l.Quests.Raid is null);
+        h.Add(_fight.Pack.Friends); foreach (var b in _fight.Pack.All) { h.Add(b.Who); h.Add(b.FedToday); h.Add(b.FellAt); }
         h.Add(_dungeon.State.ChestOpen); h.Add(_dungeon.State.Dark); h.Add(_fight.Fallen); h.Add(_fight.LifeOver);
         return h.ToHashCode();
     }
@@ -121,8 +122,9 @@ public partial class Main
     private void Keep(Keeper k)
     {
         var same = k.Text(Here) == Here; var luck = (SavedLuck)_chance; luck.State = k.It(luck.State); _world.Age = k.It(_world.Age);
-        _fight.Keep(k); if (k.Since(2)) _piles.Keep(k); if (k.Since(10)) _growing.Keep(k); if (!same) { _piles.Gather(_player.Position); _moved = k.Loading; k.Enough = true; return; }
+        _fight.Keep(k); if (k.Loading) GatherBeasts(); if (k.Since(2)) _piles.Keep(k); if (k.Since(10)) _growing.Keep(k); if (!same) { _piles.Gather(_player.Position); _moved = k.Loading; k.Enough = true; return; }
         foreach (var c in _creatures) c.Keep(k);
+        if (k.Since(12)) { _fight.Pack.Named = k.It(_fight.Pack.Named); foreach (var b in _beasts) b.Keep(k); }
         _dungeon.Keep(k); _player.Keep(k); _bolts.Keep(k); _gifts.Keep(k);
         _camera.Yaw = k.It(_camera.Yaw); _camera.Pitch = k.It(_camera.Pitch); _camera.Distance = k.It(_camera.Distance); _travel = k.It(_travel); _toldStage = k.It(_toldStage); _inTown = k.It(_inTown);
         if (k.It(_fallen is not null) && k.Loading) Fall();
@@ -250,7 +252,7 @@ public partial class Main
         Hold(false); stay.GrabFocus();
     }
 
-    private void Stay() { _asking?.QueueFree(); _asking = null; if (_fallen is not null) { _fallen.ProcessMode = ProcessModeEnum.Inherit; _fallen.Focus(); } else if (Playing && _tree is null && _weaving is null && _skills is null && _bag is null && _talk is null && _craft is null) Hold(true); }
+    private void Stay() { _asking?.QueueFree(); _asking = null; if (_fallen is not null) { _fallen.ProcessMode = ProcessModeEnum.Inherit; _fallen.Focus(); } else if (Playing && _tree is null && _weaving is null && _skills is null && _bag is null && _talk is null && _tending is null && _quests is null && _craft is null) Hold(true); }
 
     /// <summary>What was asked stays on the screen until it is answered. Escape and B mean to stay.</summary>
     private void AskInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) Stay(); }

@@ -43,7 +43,7 @@ public sealed partial class LiveCombat
     /// <summary>Harm that no creature does and no guard, armor or shield stops.</summary>
     private void Suffers(double damage, string? cause)
     {
-        var most = LifeEngine.Derive(Life).MaxHp; Life.Hp = Math.Max(GiftKeepsStanding(null, damage, cause) ? 1 : 0, Life.Hp - damage); StepOut(); Wake(); StopCasting(); StopTaking();
+        var most = LifeEngine.Derive(Life).MaxHp; Life.Hp = Math.Max(GiftKeepsStanding(null, damage, cause) ? 1 : 0, Life.Hp - damage); StepOut(); Wake(); StopCasting(); StopTaking(); ThrownOff();
         if (InFight) { _result.DamageTaken += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / most); }
         if (Fallen) Falls(null, cause);
     }
