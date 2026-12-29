@@ -193,11 +193,11 @@ public static class Reputation
         var r = l.Content.Factions.Rules; var now = Of(l, faction); return now > r.Hunted ? 0 : r.Bounties[Math.Min(r.Bounties.Length - 1, (int)((r.Hunted - now) / r.BountyStep + 1e-9))];
     }
 
-    /// <summary>The bounty on this life was paid, so it isn't Hunted any more.</summary>
+    /// <summary>The bounty on this life was paid, so it isn't Hunted any more. No deed did that, so it doesn't count for what the next lives inherit.</summary>
     internal static List<(string Faction, double By)> PayBounty(LifeState l, string faction)
     {
         if (!l.Standings.TryGetValue(faction, out var s)) return [];
-        var by = Move(s, Math.Max(0, l.Content.Factions.Rules.Patrols.Settled - s.Now), 100); return by == 0 ? [] : [(faction, by)];
+        var by = Move(s, Math.Max(0, l.Content.Factions.Rules.Patrols.Settled - s.Now), 100); s.Changed -= by; return by == 0 ? [] : [(faction, by)];
     }
 
     /// <summary>What the factions keep of a life that has ended. Their memory of the soul fades first where this life gave them no reason, and then a share of what changed is added.</summary>

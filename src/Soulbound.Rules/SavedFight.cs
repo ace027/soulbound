@@ -68,6 +68,8 @@ public sealed partial class LiveCombat
             _mountAt = k.It(_mountAt); Riding = k.It(Riding); _sawCruelty = k.It(_sawCruelty);
         }
 
+        if (k.Since(14)) KeepTraps(k);
+
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
         _giftReadyAt = k.It(_giftReadyAt); _duelUntil = k.It(_duelUntil); _anchorUntil = k.It(_anchorUntil); _borrowedUntil = k.It(_borrowedUntil); _unpractised = k.It(_unpractised); _momentum = k.It(_momentum);
@@ -80,7 +82,7 @@ public sealed partial class LiveCombat
         // whether the guards are after the player
         if (k.Since(13)) Alarmed = k.It(Alarmed);
         // a hand in something that isn't theirs
-        if (k.Since(14))
+        if (k.Since(15))
         {
             _robbing = k.It(_robbing?.Id) is { } place ? Theft.Place(_c, place) : null; _pocket = k.It(_pocket);
             _purse = k.It(_purse); _robbedAt = k.It(_robbedAt); _robbedIn = k.It(_robbedIn);

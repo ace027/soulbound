@@ -16,7 +16,7 @@ public sealed partial class Wares : Node3D
     private static readonly Dictionary<string, Vector2> Spots = new()
     {
         ["market_stall"] = In(16.2f, -3.2f), ["gate_stall"] = In(9.2f, -69), ["bakery"] = In(-5.6f, -27), ["smithy"] = In(5.8f, -35.2f), ["tailor_shop"] = In(56.6f, -5), ["inn_table"] = In(20.8f, -10), ["herb_garden"] = In(-14.2f, 28.4f), ["cart"] = In(-39.6f, 5.4f),
-        ["west_farm"] = Land.Farm + new Vector2(-6.6f, -11.4f), ["east_farm"] = Land.EastFarm + new Vector2(6.6f, 11.4f), ["mill"] = Land.Mill + new Vector2(-5.5f, -3.5f),
+        ["west_farm"] = Land.Farm + new Vector2(-6.6f, -11.4f), ["east_farm"] = Land.EastFarm + new Vector2(6.6f, 11.4f), ["meadow"] = new(72, 182), ["mill"] = Land.Mill + new Vector2(-5.5f, -3.5f),
         ["inn_box"] = In(27.6f, -26.6f), ["smithy_box"] = In(15.8f, -26), ["hall_box"] = In(-26, -25.6f), ["temple_box"] = In(11.8f, 47), ["mill_box"] = Land.Mill + new Vector2(-1, 6.4f),
         ["bandit_box"] = new(113.6f, 43.4f), ["spear_box"] = new(-196.6f, 119.4f), ["ruin_box"] = Land.Ruins + new Vector2(4, -5),
     };

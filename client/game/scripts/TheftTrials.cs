@@ -10,7 +10,7 @@ namespace Soulbound.Game;
 
 /// <summary>
 /// "--thefts": steals from every place, opens every box, empties pockets and dodges past people in the real world, seen and unseen, and answers for it. "--theft-shots=FOLDER" saves pictures of it too; "--only=NAME,NAME" for some parts: places, seen, boxes, pockets, foes, dash, saving.
-/// "--steal-hours=4": a thief who walks from place to place for that many hours of play and takes what nobody sees them take, and prints what came of it. "--race=goblin" is kept out of the town, "--with=lockpicking,phantom_thief" for the skills, "--dash" for a Goblin Sneak who also goes for raiders and bandits.
+/// "--steal-hours=4": a thief who walks from place to place for that many hours of play and takes what nobody sees them take, and prints what came of it. "--race=goblin" is kept out of the town, "--with=lockpicking,phantom_thief" for the skills, "--from-hour=20" to begin at another time of day, "--dash" for a Goblin Sneak who also goes for raiders and bandits.
 /// </summary>
 public partial class Main
 {
@@ -129,12 +129,14 @@ public partial class Main
         const float beat = 1 / 60f, low = 8, again = 180; for (var i = 0; i < 4; i++) await Frame(); _world.SetProcess(false); var outside = Asked("--race") == "goblin"; var dashes = OS.GetCmdlineUserArgs().Contains("--dash"); if (outside) { _race = "goblin"; BeginLife(Holding(null)); await Frame(); }
         var life = _fight.Life; var own = life.Belongings!; if (Asked("--with") is { } skills) foreach (var id in skills.Split(',')) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = 0 };
         if (dashes) life.FormsTaken.Add("goblin_sneak"); if (outside) { var gate = Land.Town + new Vector2(0, 74); Stand(_world.On(gate.X, gate.Y), 0); }
-        var begun = _world.Age; double Now() => _world.Age - begun; double value = 0, walked = 0, waited = 0; var steps = 0; int took = 0, unseen = 0, stuck = 0, said = 1, seenBy = 0; double thirty = -1, twenty = -1; var from = new Dictionary<string, int>(); var tries = new Dictionary<string, double>(); var foes = 0;
+        if (Asked("--from-hour") is { } at) _world.Age = WorldClock.AgeAt(_world.Days, double.Parse(at)); var begun = _world.Age; double Now() => _world.Age - begun; double value = 0, walked = 0, waited = 0; var steps = 0; int took = 0, unseen = 0, stuck = 0, said = 1, seenBy = 0; double thirty = -1, twenty = -1; var from = new Dictionary<string, int>(); var tries = new Dictionary<string, double>(); var foes = 0;
         var purses = _creatures.Where(c => c.Room < 0 && Theft.HasPurse(c.Foe)).ToList(); foreach (var c in _creatures.Except(purses)) c.QueueFree(); _creatures.Clear(); if (dashes) _creatures.AddRange(purses);
         GD.Print($"{purses.Count} foes with a purse outdoors: {string.Join(", ", purses.GroupBy(c => c.Foe.Def.Id).Select(g => $"{g.Key} {g.Count()}"))}");
         _fight.Stole += t => { took++; if (t.Unseen) unseen++; if (t.SeenBy.Count > 0) seenBy++; if (unseen == 20 && twenty < 0) twenty = Now() / 60; if (unseen == 30 && thirty < 0) thirty = Now() / 60; from[t.From] = from.GetValueOrDefault(t.From) + 1; value += t.Got.Coin + t.Got.Goods.Sum(g => Merchant.Pays(_content, _content.Materials[g.Key]) * g.Value); own.Goods.Clear(); };
         string Report() => $"{took} thefts ({unseen} unseen, {seenBy} seen, {foes} from foes), {value:0} coin, {value / Math.Max(1, Now()) * 3600:0} an hour, {walked / 60:0} minutes on the way, {waited / 60:0} waiting; affinity an hour: {string.Join(", ", new[] { "stealth", "trickery" }.Select(a => $"{a} {life.Lifetime.GetValueOrDefault(a) / Math.Max(1, Now()) * 3600:0.#}"))}; level {life.LifeLevel}";
         async Task Step(Intent want) { WatchTheft(want); _fight.Dim = _world.Dim(_player.Position); _player.Step(beat, want); _fight.Advance(beat); _world.Age += beat; _folk.Step(beat, _player.Position, false, _fight.Sneaking); if (++steps % 240 == 0) await Frame(); if (Now() >= said * 1800) GD.Print($"after {said++ * 30} minutes: {Report()}"); }
+        // Waiting for things to come back goes in bigger steps.
+        async Task Rest() { _fight.Advance(0.25); _world.Age += 0.25; _folk.Step(0.25f, _player.Position, false, _fight.Sneaking); if (++steps % 240 == 0) await Frame(); }
         bool Allowed(Vector3 at) => !outside || new Vector2(at.X, at.Z).DistanceTo(Land.Town) > Land.TownRadius + 1;
         double Later(string key) => Math.Max(life.Thefts.TryGetValue(key, out var t) ? (t.Back - life.ClockMinutes) * 60 : 0, tries.GetValueOrDefault(key) - Now());
         float Far(Vector3 at) => ((at - _player.Position) with { Y = 0 }).Length();
@@ -161,7 +163,7 @@ public partial class Main
             }
             if (misses > 40) { stuck++; GD.Print($"stuck on the way to {next.Key} at {_player.Position}"); Face(next.At()); }
             if (!next.There()) { if (Now() < hours * 3600) { stuck++; GD.Print($"could not get to {next.Key}, {Far(next.At()):0.0} m away"); } tries[next.Key] = Now() + 600; continue; }
-            _fight.Sneak(true); await Step(new Intent()); var patience = 20f; while (Later(next.Key) > 0 && Now() < hours * 3600) { await Step(new Intent()); waited += beat; }
+            _fight.Sneak(true); await Step(new Intent()); var patience = 20f; while (Later(next.Key) > 0 && Now() < hours * 3600) { await Rest(); waited += 0.25f; }
             while (Onlookers().Any() && patience > 0) { await Step(new Intent()); waited += beat; patience -= beat; }
             if (patience > 0) { next.Take(); for (var i = 0; i < 600 && _fight.Stealing; i++) await Step(new Intent { Using = true }); if (dashes) for (var i = 0; i < 40; i++) await Step(new Intent()); }
             if (took == before) tries[next.Key] = Now() + again;

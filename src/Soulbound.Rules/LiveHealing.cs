@@ -44,6 +44,7 @@ public sealed partial class LiveCombat
     public ItemUse Use(string id, Func<double, IReadOnlyList<Foe>>? near = null)
     {
         if (Life.Belongings?.Goods.GetValueOrDefault(id) is not > 0 || _c.Materials[id].Use is not { } use) return ItemUse.NotHere;
+        if (use.Trap) return ItemUse.NotNow;   // it goes into the ground: see LayTrap
         if (Works(use) <= 0) return ItemUse.NoHelp;
         if (Stuck || Time < _busyUntil || Dodging || use.OnlyInPeace && !AtPeace) return ItemUse.NotNow;
         if (use.Potion && PotionReadyIn > 0) return ItemUse.NotYet;

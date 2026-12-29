@@ -84,7 +84,7 @@ public sealed class Keeper
         if (Since(11)) { foe.ForQuest = It(foe.ForQuest); foe.Raids = It(foe.Raids); foe.Empty = It(foe.Empty); }
         if (Since(12)) foe.Who = It(foe.Who);
         if (Since(13)) { foe.Person = It(foe.Person); foe.Side = It(foe.Side); foe.Patrol = It(foe.Patrol); }
-        if (Since(14)) foe.Robbed = It(foe.Robbed);
+        if (Since(15)) foe.Robbed = It(foe.Robbed);
         return foe;
     }
     /// <summary>A creature that must be there.</summary>

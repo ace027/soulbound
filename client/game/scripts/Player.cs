@@ -105,6 +105,9 @@ public partial class Player : Actor
     public event Action<string>? Mended;
     /// <summary>What was asked of the belt, and what came of it.</summary>
     public event Action<string, ItemUse>? Reached;
+    /// <summary>Lays a trap in front of the player. The game knows the ground.</summary>
+    public Func<string, ItemUse>? Lays { get; set; }
+    public bool Grounded => _grounded;
     /// <summary>A skill carries the player across the ground.</summary>
     public event Action<string>? Leapt;
     /// <summary>A fall ended, and hurt this much.</summary>
@@ -197,7 +200,7 @@ public partial class Player : Actor
             if (want.Other) _fight.NextAtHand();
             if (want.Sneak) { if (_fight.Sneak(!_fight.Sneaking)) Tell(_fight.Sneaking ? Press.Sneak : Press.Stand); else if (_fight.InFight) Refused?.Invoke(SkillUse.InFight); }
             if (want.Attack && _fight.WeaponUseless) Refused?.Invoke(SkillUse.InWater);
-            if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Use(thing, Near); if (came == ItemUse.Done) { _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
+            if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Life.Content.Materials[thing].Use is { Trap: true } && Lays is not null ? Lays(thing) : _fight.Use(thing, Near); if (came == ItemUse.Done) { _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
             if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
             if (want.Skill > 0) { _wantSkill = 0.28f; _slot = want.Skill; }
             if (want.Dodge && _grounded && _fight.StartDodge()) { BreakOff(); StartDodge(move); Tell(Press.Dodge); }

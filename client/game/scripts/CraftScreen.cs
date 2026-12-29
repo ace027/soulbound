@@ -92,7 +92,8 @@ public partial class CraftScreen : CanvasLayer
             foreach (var r in group) { var b = Piece(r); Open.Add((r, b)); flow.AddChild(b); }
         }
         if (Open.Count == 0) _list.AddChild(Ui.Para(Say(_station == Crafting.CookingFire ? "no_food" : "nothing"), Hud.Dim, 15));
-        var unknown = _content.Recipes.Values.Where(r => r.Station == _station && !r.Waits && !r.Daring && !Crafting.Knows(Life, r)).Select(r => r.Learn).Distinct().Count(); if (unknown > 0) _list.AddChild(Ui.Para(Say("more", unknown), Hud.Dim, 14));
+        var unknown = _content.Recipes.Values.Where(r => r.Station == _station && !r.Waits && !r.Daring && r.Learn is not null && !Crafting.Knows(Life, r)).Select(r => r.Learn).Distinct().Count(); if (unknown > 0) _list.AddChild(Ui.Para(Say("more", unknown), Hud.Dim, 14));
+        foreach (var group in _content.Recipes.Values.Where(r => r.Station == _station && r.OnlyWithSkill && !Life.Skills.ContainsKey(r.Craft!)).GroupBy(r => r.Craft!)) _list.AddChild(Ui.Para(Say("needs", _content.Name("skill", group.Key), string.Join(", ", group.Select(r => _content.Name("material", r.Makes)))), Hud.Dim, 14));
         var points = Crafting.RankPoints(Life); _rank.Text = string.Join("\n", _content.Recipes.Values.Where(r => r.Station == _station && r.Craft is not null).Select(r => r.Craft!).Distinct().Select(Practice).Append(Say("rank", Crafting.Rank(Life), points)));
         if (_picked is { } was && Open.All(o => o.What.Id != was.Id)) _picked = _fight.Work;
         Show(_picked ?? focus ?? Open.FirstOrDefault().What); Offer(act);

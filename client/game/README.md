@@ -132,6 +132,20 @@ The rules are in `Taming.cs` and `LiveTaming.cs`, the numbers in `spec.taming`. 
 - **Saved:** companions, the mount and friends belong to the life, so they survive a damaged place. Where they stand and what they were doing is saved with the place.
 - **What isn't there yet:** a riding pose, sounds, more tameable beasts, skills for companions, Calming Incense, and what Gentle Hands, Second Chance and Loaded Dice do for taming.
 
+## Traps
+
+The rules are in `LiveTraps.cs`, the numbers in `spec.traps`, and what each trap does is with it in `items.json`. The client (`Traps.cs`) knows where they lie and says who stepped on one.
+
+- **The Snare** needs no skill: one oak and one linen make three at a workbench, and the stalls sell it. It holds the first foe that steps on it for 2 s, with the same bind that skills use, and does no damage. A foe that is held can still strike.
+- **The Spike Trap** needs Trap Making, which comes with 15 creatures caught. One iron and one oak make three. It strikes with power 6 as well, and its quality changes that. The weapon in your hand, your techniques and your luck don't.
+- **Laying:** use it from the belt (X), or from the bag with "Lay it here". It takes 3 s, never in a fight, and moving stops it without losing the trap. Three lie at once. A fourth is laid too, and the oldest falls apart. E takes one up again in 2 s.
+- **Who sets one off:** any creature that can fight, also one that minds its own business. A friend, a companion, a spirit, townspeople and the town's guards never do, not even in a fight with you. Those who come for a bounty do: they run to where they last saw you, so a trap on the way is a good play. A foe is caught once in a fight, and control wears off as with any other: half as long the second time, half as long on a champion.
+- **What it counts as:** a blow of yours, so it starts the fight, and whoever it hits remembers. Each creature teaches once, and only if the trap really held it.
+- **The raiders' snares:** three around their camp in the west, two in the dungeon's first room, with a rag on a stick. They are seen from 8 m. Whoever steps in is held for 2 s, unhurt, and the raiders come. Leap over them, walk around, or take them (E) while nobody fights you. They are back when a raider is, but one that you took only after a day of the world, because three snares a minute would be worth more than any craft.
+- **Being held** is said four ways: a caption, the word over you, the line with the seconds, and the rope around your feet for as long as it holds.
+- **Saved** with the place. If the land has changed, your traps are back in your bag.
+- **What isn't there yet:** Trap Master, whose trap holds a weave (step 8), traps in a dungeon of your own and against other players (step 9), Danger Sense warning of traps, the server for two players, and sounds.
+
 ## The dangers of the land
 
 The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards` and `spec.environmentalDangers`. The Sunfields have two: lightning, which strikes a spot, and heat, which creeps in. At danger tier 1 one comes about every fifty hours of play outdoors, so use `--dangers` to see them, or start the game with `--danger=lightning` or `--danger=heat`: then one comes every few seconds, and nothing is saved.
@@ -227,13 +241,25 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Somebody new** has the post after three days, or the next morning for the innkeeper, the healer and the gate trader, whose stall goes on in between. The world's seed picks one of 400 names, with 8 ways to talk. They know nobody. `People.Now` says who has a post, `People.Was` who had it.
 - **In a raid** there is nobody at a dead guard's post. With no guard left, the raiders go after 45 seconds, and no town is lost.
 
+## Stealing
+
+`Theft.cs` holds the rules, `Thieving.cs` puts them in the world, and `theft` in `data/factions.json` lists the twelve places and eight locked boxes. First values, not yet played.
+
+- **Hold the key** at a basket, a box or a pocket: 2 seconds for goods, 8 for a lock (3 with Lockpicking), 1 for a pocket. Letting go, moving, a blow or an alarm stops it, and then nothing was done. The words over it always say how many people see you.
+- **What is there** depends on the world's seed and is back after two in-game days, a pocket after six. A box also holds 3 coin.
+- **Seen** by anybody with a name, it costs 5 with their faction and a point more for every 20 coin of worth, and the one robbed remembers it. If a guard sees it, they take it back and ask for the fine. The fine can't be paid with what was stolen. Afterwards it can be made right for twice the worth.
+- **Unseen** it costs nothing. The owner only says the next day that something is missing. "Unseen" means that no witness and not the one robbed saw it, so nothing taken from your own fight counts.
+- **The camps' boxes** belong to nobody. They count for Lockpicking (20 locks), but not as unseen thefts.
+- **Pockets** of people who are awake need Phantom Thief (Lockpicking and 20 unseen thefts), from behind or beside. In town they are only offered while you sneak, so a talk never turns into a theft. Whoever is approached that way doesn't look up. Raiders, bandits and the like have a pocket too, and once it is empty they leave no coin.
+- **Goblins:** a Goblin Sneak's dodge close past somebody takes their coin (from people of the town only if it began sneaking), and a Goblin Scrounger (30 unseen thefts) empties a foe's pocket in the middle of a fight.
+
 ## Being hunted
 
 `Patrols.cs` holds the rules, `Hunting.cs` puts them in the world. First values, not yet played.
 
 - **Once a day**, at an hour the world's seed picks between 8 and 20, the faction that thinks worst of a Hunted player sends people for the bounty: two soldiers from −60, three from −70, four from −80, and a leader with three from −90. Only in the open, more than 150 m from the town, never in a fight, a raid or a dungeon, never against a vow-keeper (a vow taken while Hunted or during an alarm gives no shelter until that is over; `LiveCombat.TakeVow`, which nothing in the game calls yet), and not in the first five days of a life.
 - **They come** from 60 m away with a word about how many and from where, go to where the player was last seen, and look around there. After 90 seconds without a sight of the player they give up for that day. Running away worked in 119 of 120 tries, but these soldiers are level 1: this is to be measured again once patrols get their levels from the regions. The town, the gate stall and a dungeon end it too.
-- **Falling to them** pays the bounty: the faction's opinion goes to −59, also if somebody helps the player up. Beating them costs nothing more and pays like other foes of their kind.
+- **Falling to them** pays the bounty: the faction's opinion goes to −59, also if somebody helps the player up. That jump doesn't count for the legacy. Beating them costs nothing more and pays like other foes of their kind.
 - **Guards** go for whoever the Crown hunts within 15 m. Within 6 m of the trader outside the south gate nobody does, so there is a way back: she has one small job a day for the Hunted, and nothing else.
 
 ## Quests, promises and lessons
@@ -372,6 +398,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--dangers`: lets lightning and heat come, steps aside, stands in it, runs to the town, and prints what worked. It also closes and opens the game while each is on its way. `--dangers-shots=FOLDER` saves pictures; add `--only=lightning-marked` for one of them.
 - `--water`: swims, dives, nearly drowns, drowns, falls into the river and walks its bottom as a Dwarf, and prints what worked. `--water-shots=FOLDER` saves pictures.
 - `--taming`: sneaks up to a boar, befriends and tames it, fights beside it, looks after it, rides, closes and opens the game, and prints what worked. `--taming-shots=FOLDER` saves pictures; add `--only=riding,two` for some of them.
+- `--traps`: lays, takes up and saves traps, catches boars, earns Trap Making, makes a Spike Trap, and steps into the raiders' snares, leaps over one and takes one. `--trap-shots=FOLDER` saves pictures; without a graphics card use lavapipe (`--rendering-driver vulkan`), because the ground has to be seen. `--no-snares` with `--delve` leaves the raiders' out, to compare.
 - `--companions=1` (or 2): starts with companions that follow, to try them at once. With `--delve --unaided --trained` it measures the dungeon with them, and `--plain` makes a bot that only strikes, guards and dodges, and `--tended` makes companions whole after every fight.
 - `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
 - `--crafting`: takes something at every spot, works at every station, eats, takes apart, mends, and uses the new potions. `--crafting-shots=FOLDER` saves pictures of the spots (by material), the stations and their pages, for example `--only=forge,forge-page`.
@@ -387,6 +414,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
 - `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives, trades at the gate, reads the standing page, and lets foes go or doesn't. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
 - `--amends`: threatens and lies, pays a guard, goes outside for a day, makes it right in coin and by a job, and loses somebody. `--amend-shots=FOLDER` saves pictures of it.
+- `--thefts`: steals from every place, box and pocket, seen and unseen, answers for it, and dodges past people. `--only=places,seen,boxes,pockets,foes,dash,saving` for some parts, `--theft-shots=FOLDER` for pictures. `--steal-hours=4` lets a thief walk from place to place for four hours and prints what came of it, with `--with=lockpicking,phantom_thief`, `--race=goblin --dash` and `--from-hour=20`.
 - `--attacks`: attacks people, is fined and chased, hears last words, meets newcomers, survives raids with dead guards, walks to the gate trader while Hunted, and meets every kind of patrol. `--only=talk,runs,fine,alarm,death,saving,raid,gate,patrol,beast,away` for some parts (`away` runs from patrols of three, of four and with a leader; `--tries=20`, and `--late` to run only once they come for you), `--attack-shots=FOLDER` for pictures.
 - `--quests`: goes every way of every quest with both endings, learns a lesson, saves in the middle of a quest and stands at the gate for raids. About 10 minutes. `--only=fence,saving,pages,raids,champion,hot` for some of it, `work` and `hiding` for raids beside the crafting places and with potions, `beasts` for a raid and a road with a companion, `--quest-shots=FOLDER` for pictures.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
@@ -399,7 +427,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--studio=FOLDER`: pictures of the Slime, the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.
 - `--model=FOLDER`: saves the Human (or another race, with `--race=elf`) from all sides, near and far, plus a sheet of every move, in the game's own light, and at night, at sunset and in rain.
 - `run-save-test.py` (beside this file) plays with the game closed, killed and opened again in the middle, and checks that nothing differs from playing in one go. `--only fight,fallen` for some of it. It takes about ten minutes on four cores.
-- `--save=FOLDER`: keeps the soul in that folder. Without it, the tests and test starts save nothing and never touch your own soul. `--continue` skips the start screen, `--leave=S` closes after S seconds of play, `--crash=S` stops dead, `--away=S` pretends S seconds passed while closed, and `--saving=STEP` plays one sitting of the test above (`--saving-shots=FOLDER` takes its pictures, with `--fixed-fps 60`).
+- `--save=FOLDER`: keeps the soul in that folder. Without it, the tests and test starts save nothing and never touch your own soul: any option that isn't listed as harmless in `Saving.cs` counts as a test start. `--continue` skips the start screen, `--leave=S` closes after S seconds of play, `--crash=S` stops dead, `--away=S` pretends S seconds passed while closed, and `--saving=STEP` plays one sitting of the test above (`--saving-shots=FOLDER` takes its pictures, with `--fixed-fps 60`).
 - `--trained`: a test start whose first life knows Parry, Power Strike and Battle Cry. Works with the others, for example `--delve`.
 - `--spells`: `--trained`, and the life also knows the three bolts. Works with the others, for example `--delve`.
 - `--knows=feint,counterblow`: the first life also starts with these skills. Works with the others, for example `--trained --delve`.

@@ -33,7 +33,7 @@ public class TheftTests
     [Fact]
     public void ElevenPlacesAndEightBoxesHoldAThingWorthFiveToTwentyCoin()
     {
-        Assert.Equal(11, Rules.Places.Count(p => !p.Locked)); Assert.Equal(8, Rules.Places.Count(p => p.Locked)); Assert.Equal(3, Rules.Places.Count(p => p.Owner is null)); Assert.All(Rules.Places, p => Assert.True(p.Owner is not null || p.Locked));
+        Assert.Equal(12, Rules.Places.Count(p => !p.Locked)); Assert.Equal(8, Rules.Places.Count(p => p.Locked)); Assert.Equal(3, Rules.Places.Count(p => p.Owner is null)); Assert.All(Rules.Places, p => Assert.True(p.Owner is not null || p.Locked));
         foreach (var p in Rules.Places) foreach (var g in p.Holds) { var find = new Find(); find.Add(g.Id, g.Count); Assert.InRange(Theft.Worth(Content, find), 5, 20); }
     }
 
@@ -72,7 +72,7 @@ public class TheftTests
     [Fact]
     public void AGuardTakesItBackAndAsksForTheFine()
     {
-        var p = new Played { Looks = ["maud_kersey", "cob_penny"] }; p.Life.Belongings!.Goods["leather"] = 5; var got = p.Steal("inn_box"); Assert.Equal(10, got.Got.Coin); Assert.Equal(110, p.Life.Belongings.Coin); var points = -p.With(Crown); Assert.Equal((int)(10 * points), p.Fight.Fine);
+        var p = new Played { Looks = ["maud_kersey", "cob_penny"] }; p.Life.Belongings!.Goods["leather"] = 5; var got = p.Steal("inn_box"); Assert.Equal(Rules.BoxCoin, got.Got.Coin); Assert.Equal(100 + Rules.BoxCoin, p.Life.Belongings.Coin); var points = -p.With(Crown); Assert.Equal((int)(10 * points), p.Fight.Fine);
         Assert.True(p.Fight.CanPayFine); Assert.True(p.Fight.PayFine()); Assert.Equal(100 - (int)(10 * points), p.Life.Belongings.Coin); Assert.Equal(new Dictionary<string, int> { ["leather"] = 5 }, p.Life.Belongings.Goods); Assert.Equal(-points / 2, p.With(Crown)); Assert.False(p.Fight.PayFine());
         // whoever refuses loses it as well, and what was sold or eaten since is gone
         var q = new Played(coin: 0) { Looks = ["maud_kersey"] }; q.Steal("bakery"); Assert.False(q.Fight.CanPayFine); var id = q.Life.Belongings!.Goods.Keys.Single(); q.Life.Belongings.Goods[id] = 1; q.Fight.RefuseFine(); Assert.Empty(q.Life.Belongings.Goods); Assert.False(Reputation.TownOpen(q.Life)); Assert.Equal(-5, q.With(Crown));
@@ -81,7 +81,7 @@ public class TheftTests
     [Fact]
     public void TheFineNeedsItsOwnCoinNotTheStolen()
     {
-        var p = new Played(coin: 45) { Looks = ["maud_kersey"] }; p.Steal("inn_box"); Assert.Equal(55, p.Life.Belongings!.Coin); Assert.True(p.Fight.Fine >= 50); Assert.False(p.Fight.CanPayFine); Assert.False(p.Fight.PayFine()); Assert.Equal(55, p.Life.Belongings.Coin); Assert.NotEmpty(p.Life.Belongings.Goods);
+        var p = new Played(coin: 49) { Looks = ["maud_kersey"] }; p.Steal("inn_box"); Assert.Equal(49 + Rules.BoxCoin, p.Life.Belongings!.Coin); Assert.True(p.Fight.Fine >= 50); Assert.False(p.Fight.CanPayFine); Assert.False(p.Fight.PayFine()); Assert.Equal(49 + Rules.BoxCoin, p.Life.Belongings.Coin); Assert.NotEmpty(p.Life.Belongings.Goods);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class TheftTests
     [Fact]
     public void BoxesInTheCampsCountAsLocksOnly()
     {
-        var p = new Played { Looks = ["maud_kersey"] }; var got = p.Steal("bandit_box"); Assert.False(got.Unseen); Assert.Null(got.Owner); Assert.Equal(10, got.Got.Coin); Assert.Equal(1, p.Life.Counter(LiveCounters.LocksOpened)); Assert.Equal(0, p.Life.Counter(Counters.TheftsUnseen)); Assert.Equal(0, p.With(Crown)); Assert.Empty(p.Life.Wrongs);
+        var p = new Played { Looks = ["maud_kersey"] }; var got = p.Steal("bandit_box"); Assert.False(got.Unseen); Assert.Null(got.Owner); Assert.Equal(Rules.BoxCoin, got.Got.Coin); Assert.Equal(1, p.Life.Counter(LiveCounters.LocksOpened)); Assert.Equal(0, p.Life.Counter(Counters.TheftsUnseen)); Assert.Equal(0, p.With(Crown)); Assert.Empty(p.Life.Wrongs);
     }
 
     [Fact]

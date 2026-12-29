@@ -123,7 +123,7 @@ public sealed partial class LiveCombat
         {
             if (r.Craft == Crafting.Alchemy) Life.Bump(LiveCounters.PotionsBrewed, r.Count);
             else if (r.Craft == Crafting.Cooking) Life.AddDistinct(Crafting.Dishes, Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id));
-            else if (r.Craft is { } craft) Life.Bump(craft switch { Crafting.Smithing => LiveCounters.ItemsForged, Crafting.Tailoring => LiveCounters.GarmentsMade, _ => LiveCounters.WoodenMade });
+            else if (r.Craft is { } craft and not Crafting.Trapping) Life.Bump(craft switch { Crafting.Smithing => LiveCounters.ItemsForged, Crafting.Tailoring => LiveCounters.GarmentsMade, _ => LiveCounters.WoodenMade });
         }
         var skill = r.Craft is { } its && Life.Skills.ContainsKey(its) ? its : null; var weight = r.Craft == Crafting.Alchemy ? Spec.Affinity.Base["brew"] : Spec.Affinity.Base["craft"];
         Teach(sum, r.Craft == Crafting.Alchemy ? "brew" : "craft", r.Id, weight * (r.Minutes <= 1 ? s.ShortWork : 1), TierOf(r.Grade), quality is not null, skill);
