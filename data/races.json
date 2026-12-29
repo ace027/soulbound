@@ -1656,6 +1656,7 @@
       "startClass": "weakest",
       "rarity": "common",
       "noGear": true,
+      "ownBlows": { "seconds": 1.0, "power": 3 },
       "baseArmor": 0,
       "affinityBonusTags": [
         "absorb",

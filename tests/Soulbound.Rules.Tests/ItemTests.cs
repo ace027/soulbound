@@ -49,13 +49,14 @@ public class ItemTests
         return FormattableString.Invariant($"{landed} {dodged} {dealt:F6} {taken:F6} {will:F6} {motes:F6} {life.Hp:F6} {f.MoveMultiplier:F6} {luck.State}");
     }
 
-    /// <summary>These lines were written down by the game as it was before there was any gear (dev 2663fd2). A Standard sword and Standard light armor must never change them.</summary>
+    /// <summary>These lines were written down by the game as it was before there was any gear (dev 2663fd2). A Standard sword and Standard light armor must never change them, nor may a Slime's own blows.</summary>
     [Theory]
     [InlineData("human", "338 29 2818.327818 672.272753 498175.212206 272010.000000 205.167247 1.000000 17882216588444012852")]
     [InlineData("elf", "337 29 2812.753897 678.824670 687745.043361 272010.000000 61.975330 1.000000 6481501769120814367")]
     [InlineData("dwarf", "337 29 2812.753897 678.824670 687745.043361 272010.000000 61.975330 1.000000 6481501769120814367")]
     [InlineData("beastfolk", "337 29 2812.753897 678.824670 687745.043361 272010.000000 61.975330 1.000000 6481501769120814367")]
     [InlineData("goblin", "340 28 2835.661070 690.751380 625458.046907 236010.000000 21.888620 1.100000 3790158079671306590")]
+    [InlineData("slime", "338 29 3087.401065 806.727304 564030.706081 200010.000000 77.752696 1.000000 17882216588444012852")]   // with its own body, because it holds nothing
     public void AFightInStandardLightArmorIsExactlyWhatItWasBeforeGear(string race, string before)
     {
         Assert.Equal(before, Told(NewLife(race), 11, kit: false));
@@ -349,6 +350,14 @@ public class ItemTests
         var first = Outfit.FirstWeapons(Content); Assert.Equal(["sword", "warhammer", "spear", "bow", "wraps", "staff", "wand"], first.Select(g => g.Kind).Distinct()); Assert.All(first, g => Assert.Equal("standard", g.Quality));
         foreach (var g in first) { var l = NewLife("elf"); Outfit.Begin(l, g); Assert.Equal((g.Kind, g.Aspect, "jerkin", 0), (l.Belongings!.Main!.Kind, l.Belongings.Main.Aspect, l.Belongings.Suit!.Kind, l.Belongings.Coin)); Assert.True(l.Belongings.All.All(x => x.Starting)); Assert.False(Outfit.Overloaded(l)); }
         var slime = NewLife("slime"); Outfit.Begin(slime, first[0]); Assert.Empty(slime.Belongings!.All);
+    }
+
+    /// <summary>The table's quick bare hands made a Slime with a sloppy guard fall in every test run, so it strikes at the sword's pace until it can hold gear.</summary>
+    [Fact]
+    public void ASlimeStrikesAtASwordsPaceUntilItCanHoldGear()
+    {
+        var sword = Chain(With(Sword), Endless(armor: 0)); var slime = With(null, race: "slime"); var own = Chain(slime, Endless(armor: 0)); Assert.Equal(sword.Seconds, own.Seconds, 6); Assert.Equal(sword.Will, own.Will, 6); Assert.True(slime.Unarmed);
+        slime.Life.FormsTaken.Add("greater_slime"); Assert.Equal(0.8, Chain(slime, Endless(armor: 0)).Seconds / sword.Seconds, 6); Assert.Equal(0.8, Chain(With(null), Endless(armor: 0)).Seconds / sword.Seconds, 6);
     }
 
     [Fact]

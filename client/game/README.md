@@ -89,7 +89,7 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
 
 ## Things to carry
 
-- **A life begins** with a Standard weapon of the player's choice (sword, warhammer, spear, bow, wraps, or a staff or wand of Flame, Tide or Radiance), a leather jerkin and no coin. A Slime holds nothing until a later form. Everything stays behind when the life ends.
+- **A life begins** with a Standard weapon of the player's choice (sword, warhammer, spear, bow, wraps, or a staff or wand of Flame, Tide or Radiance), a leather jerkin and no coin. A Slime holds nothing until a later form, and strikes at a sword's pace until then (`ownBlows` in `data/races.json`). Everything stays behind when the life ends.
 - **Weapons** differ in pace, power, reach and Will (`data/items.json`). A bow shoots 25 m, and there are always arrows. A quarter of the armor counts for nothing against a warhammer, whose third blow in a row throws the foe off balance. A staff or wand makes the bolts of its aspect 1 mote cheaper. Two one-handed weapons strike faster and a little lighter. The skill bar and the guard work with every weapon.
 - **Armor:** light, mail and plate, and robes. Mail and plate slow the wearer, and some spells come apart in them. A shield goes in the second hand.
 - **Quality** multiplies blows, techniques and armor, never spells. **Wear:** a weapon lasts 9,000 seconds of blows that land, and armor 200 times the wearer's health. A broken weapon still strikes at 80%; broken armor protects nothing.

@@ -67,6 +67,13 @@ public static class RaceElement
     public static bool Covers(string[] tags, string tag, string? element) => tags.Contains(tag) || element == tag && tags.Contains(Own);
 }
 
+/// <summary>The pace and power of a body's own blows.</summary>
+public sealed class OwnBlows
+{
+    public double Seconds { get; set; }
+    public double Power { get; set; }
+}
+
 public sealed class RaceDef
 {
     public string Id { get; set; } = "";
@@ -96,6 +103,8 @@ public sealed class RaceDef
     public bool HostileInTowns { get; set; }
     /// <summary>A body that can't hold or wear gear. Its own claws and hide get better by stage.</summary>
     public bool NoGear { get; set; }
+    /// <summary>How this body strikes until it can hold gear, if not as bare hands do.</summary>
+    public OwnBlows? OwnBlows { get; set; }
     /// <summary>Metal armor drains this race's motes.</summary>
     public bool MetalDrains { get; set; }
     public List<FormDef> Forms { get; set; } = [];

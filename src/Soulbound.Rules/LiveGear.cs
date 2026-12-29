@@ -25,6 +25,7 @@ public sealed partial class LiveCombat
     private (double Longer, double Power, double Will) Hands()
     {
         if (Life.Belongings is null) return (1, Assumed.BasicAttackPower, 1);
+        if (Life.Race.OwnBlows is { } own && !Outfit.CanHold(Life)) return (own.Seconds, own.Power, own.Seconds);
         var w = Weapon; var s = Spec.Items; var dual = Outfit.Dual(Life); var longer = dual ? w.Seconds / s.DualWieldFaster : w.Seconds;
         return (longer, dual ? w.Power * s.DualWieldDamage : w.Power, longer * w.Will);
     }
