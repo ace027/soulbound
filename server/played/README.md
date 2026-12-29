@@ -8,7 +8,14 @@ dotnet run -c Release --project server/played-server -- --port 7777 --seconds 30
 dotnet run -c Release --project server/played-bots -- play --server 127.0.0.1:7777 --seconds 300 --players 2
 ```
 
-The first plays thousands of fights over a made-up network in about half a minute, and the same seeds always give the same report. The other two belong together: the server in real time, and two test players on it. Results: [two-players.md](../../reports/two-players.md) and [two-players-server.md](../../reports/two-players-server.md).
+To play it, start the server and then two games. Each is a window of its own:
+
+```
+godot --path client/game -- --join=127.0.0.1:7777 --name=Ada --race=human
+godot --path client/game -- --join=127.0.0.1:7777 --name=Brom --race=elf
+```
+
+The first plays thousands of fights over a made-up network in about half a minute, and the same seeds always give the same report. The next two belong together: the server in real time, and two test players on it. Results: [two-players.md](../../reports/two-players.md) and [two-players-server.md](../../reports/two-players-server.md).
 
 **It listens on 127.0.0.1 only.** Nobody outside this machine can join. Letting anyone else in needs Dyllan's yes, and accounts and encryption that this test doesn't have. Nothing is ever saved: every soul here is made up on joining and gone when the server stops.
 
@@ -38,7 +45,7 @@ Whoever did at least 20% of all damage to a creature gets its whole experience a
 
 After a second of silence the body is nobody's. It stays and can be hit until its fight is over, for a minute at most, then it is gone until its player returns. Whoever comes back gets the same body, hurt as it was. A fallen body keeps its real hour. A game that crashed knows nothing, so it hears its whole life again.
 
-Someone who has fallen can be helped up by the other one: stand within 2 m for a second. Everybody gets one Revival potion for this, only in this test.
+Someone who has fallen can be helped up by the other one: stand within 2 m for a second. It takes a Revival potion, and everybody begins with one here.
 
 ## The map
 
@@ -50,6 +57,26 @@ godot --headless --path client/game -- --map=$PWD/server/played/sunfields.json
 
 The creatures' minds in `Beast.cs` are written after `client/game/scripts/Creature.cs`, for the open ground only. **A change there has to be made here too** until the two are one.
 
+A part of the game's closing test, `server_map`, writes the map again and fails when the two differ: `python3 client/game/run-save-test.py --only server_map`.
+
+## In the game
+
+With `--join` the game shows what the server says, and only the player's own body answers at once. `Together.cs` runs it, `CreatureSeen.cs` lets creatures stand, strike and die as told, and `Partner.cs` is the other player, with name, race, level and health over their head. Nothing of it runs without `--join`, and the saved soul is never opened.
+
+- `--delay=40` plays as if the server were 40 ms away, give or take 10, with 1% of packets lost.
+- `--play=60` lets the game's own bot play and prints what it measured. `--careless`, `--good` and `--seed=2` work as they do alone.
+- `--together-shots=FOLDER` with `--at=fight`, `--at=fall` or `--at=40` saves one picture and ends. Both games choose the same moment, so their pictures can be compared.
+- The server's `--weaken 20` leaves the first player 1 health in the first fight after 20 s, to see a fall.
+
+**Does the own body answer at once (row 2)?** Two pairs of games for five minutes each, played by the bot at 40 ms with 1% lost:
+
+| | Result | Limit | |
+|---|---|---|---|
+| Moves and swings that began in the picture they were asked for | 14,224 of 14,224 | all | pass |
+| Damage shown within 200 ms of the blade's arrival | 844 of 850 (99.3%) | 99% | pass |
+
+Half of the damage shows within 133 ms. The first long run missed the limit with 98.8%. The limit stayed, and four mistakes behind it were found and fixed: too few quick messages when a blade arrives, hits that waited behind a lost part of a life, a chain of swings that began anew after every kill, and Counterblow, which the game itself didn't know of. The six late hits that are left took up to 365 ms. Some are lost messages, others are the next point in the list for step 5.
+
 ## Limits
 
 - **Two of everything that moves:** the creatures' minds and the test player's body exist here and in the game.
@@ -57,7 +84,11 @@ The creatures' minds in `Beast.cs` are written after `client/game/scripts/Creatu
 - **A cheat can still gain** up to 0.2 s of reaction time by keeping quiet until a blow has landed, and a meter or so from each dodge.
 - **At 120 ms each way** some messages come later than 0.2 s. Presses then count later than they were made, which makes early guards look timed. It helps more than it hurts.
 - Nobody gives up here, also not when one player is measured alone, because whose word counts is open. Players can't hurt each other.
-- Left out: pages, people, quests, the dungeon, spells, taming, hazards, and creatures that sleep or bleed for both players alike.
+- **Players can stand inside each other.** Nothing pushes them apart.
+- Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
+- The help on the screen and the belt still show keys that do nothing here, such as weaving and potions.
+- A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
+- Left out: pages, people, quests, the dungeon, spells, companions and mounts, traps, hazards, and creatures that sleep or bleed for both players alike.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player
@@ -67,6 +98,13 @@ For step 5, in the order found:
 - **Time:** each `LiveCombat` has a clock of its own that starts at 0. The world's hour and day belong to one life and stand still while the game is closed, and every page stops the world.
 - **Creatures in the rules:** `Join` sets a creature's next blow for whoever it meets, so a second player held it up. `FoeStrikes` allows one target for each blow. Sleep, bleeding, burning and Battle Cry are remembered by the player's fight and not by the creature.
 - **Creatures in the game:** their minds, marks, reach and targets live in Godot, and `Creature` knows one player.
+- **Companions** belong to one player's fight. Creatures in the game now go for the nearest of the player and their companions, which the server's creatures don't know, and what a creature remembers of being hurt or fed is kept by that one fight.
 - **Pay:** a fight counted only its own damage, never passed on the size of the group, and rolled loot for each player anew. A creature that bled to death ended the fight before anyone else could be paid. Quest foes, raids and what factions think of a kill still follow one player's fight.
 - **Giving up:** the choice to spare belongs to one player's fight.
+- **The game's one screen:** `Main` builds the world, the player, people, the dungeon, quests and saving in one place, and all of it reads the one `LiveCombat`. `--join` had to go around it instead of through it. Before step 5, what the world does has to be parted from what one player sees.
+- **Blows in the game** are worked out where they are shown: `Player` and `Creature` ask the fight themselves the moment a blade arrives. Alone and joined now differ in one line each, but bows, spells, thrown things and skills other than the strike and the cry aren't parted yet.
+- **A blow in the game counts the picture in which it was begun,** so a blade arrives up to one picture early there. Harmless alone, but it cost 50 ms for every hit until the game told the server with the next two pictures as well.
+- **Which swing it is** both sides work out for themselves, from chains, blocks, health and skills. They rarely disagree (fewer than 1 in 100 swings), and then the body shows one swing and the server counts another. For step 5 a press should say which swing it is, and the server should only check that it was allowed.
+- **The short stop when a blow lands** holds only the picture of the two who fight, not time. It has to stay that way: anything that slows real time would tear the players' clocks apart.
+- **A new life arrives whole,** as it would be saved, after every fight. That is simple and never wrong, but 1 to 2 kB each time, and it grows with every skill and thing.
 - **The load test's server** has no way back in for a player who lost the connection.

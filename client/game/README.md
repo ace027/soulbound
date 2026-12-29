@@ -232,7 +232,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 `Patrols.cs` holds the rules, `Hunting.cs` puts them in the world. First values, not yet played.
 
 - **Once a day**, at an hour the world's seed picks between 8 and 20, the faction that thinks worst of a Hunted player sends people for the bounty: two soldiers from −60, three from −70, four from −80, and a leader with three from −90. Only in the open, more than 150 m from the town, never in a fight, a raid or a dungeon, never against a vow-keeper (a vow taken while Hunted or during an alarm gives no shelter until that is over; `LiveCombat.TakeVow`, which nothing in the game calls yet), and not in the first five days of a life.
-- **They come** from 60 m away with a word about how many and from where, go to where the player was last seen, and look around there. After 90 seconds without a sight of the player they give up for that day. The town, the gate stall and a dungeon end it too.
+- **They come** from 60 m away with a word about how many and from where, go to where the player was last seen, and look around there. After 90 seconds without a sight of the player they give up for that day. Running away worked in 119 of 120 tries, but these soldiers are level 1: this is to be measured again once patrols get their levels from the regions. The town, the gate stall and a dungeon end it too.
 - **Falling to them** pays the bounty: the faction's opinion goes to −59, also if somebody helps the player up. Beating them costs nothing more and pays like other foes of their kind.
 - **Guards** go for whoever the Crown hunts within 15 m. Within 6 m of the trader outside the south gate nobody does, so there is a way back: she has one small job a day for the Hunted, and nothing else.
 
@@ -380,6 +380,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays. With `--sneaks` it creeps up behind whatever is calm and strikes from hiding.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
+- `--join=127.0.0.1:7777`: plays the Sunfields with one other player on the server of the [two-player test](../../server/played/README.md), which explains `--name=`, `--delay=`, `--together-shots=` and `--at=` too. Nothing is saved.
 - `--map=FILE`: writes down what a server has to know of the Sunfields, for the [two-player test](../../server/played/README.md), and ends.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.

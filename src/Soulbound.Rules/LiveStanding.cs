@@ -36,7 +36,8 @@ public sealed partial class LiveCombat
     /// <summary>The fight is over: whoever lived through it unseen tells of it now, and a town thanks whoever keeps its fields safe.</summary>
     private void Settle()
     {
-        foreach (var (foe, known) in _wronged) if (!known && foe.Hp > 0) if (foe.Person is { } id) Reported(People.Now(Life, id), _cameForMe.Contains(foe)); else Deed(foe.Faction!, "struck", foe.Patrol || _cameForMe.Contains(foe));
+        // Someone of the town who gave up still tells; a raider or a soldier who was let go doesn't.
+        foreach (var (foe, known) in _wronged) if (!known) if (foe.Person is { } id) { if (foe.Hp > 0) Reported(People.Now(Life, id), _cameForMe.Contains(foe)); } else if (foe.Alive) Deed(foe.Faction!, "struck", foe.Patrol || _cameForMe.Contains(foe));
         if (!Fallen && NearTown?.Invoke() == true) foreach (var foe in _result.Killed.Concat(_result.Spared)) if (foe.Faction is null && foe.Def.AttacksFirst(Life)) Tell(Reputation.SmallDeed(Life, Reputation.TownRuler));
         _wronged.Clear(); _cameForMe.Clear();
     }

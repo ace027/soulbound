@@ -84,24 +84,51 @@ public sealed class UdpServer : IDisposable
     public void Dispose() { _closed = true; _socket.Dispose(); }
 }
 
-/// <summary>A player's end of the real network. Call <see cref="Talk"/> once a frame.</summary>
+/// <summary>A player's end of the real network. Call <see cref="Hear"/> and <see cref="Talk"/> once a frame.</summary>
 public sealed class UdpLine : IDisposable
 {
-    private readonly Socket _socket = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { Blocking = false };
-    private readonly byte[] _room = new byte[2048];
     private readonly Link _link;
+    private readonly Socket _socket = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+    private readonly byte[] _room = new byte[2048];
+    private readonly double _delay, _jitter, _loss;
+    private readonly PriorityQueue<byte[], double> _air = new();
+    private volatile bool _closed;
 
-    public UdpLine(Link link, IPEndPoint server) { _link = link; UdpServer.Quiet(_socket); _socket.Connect(server); }
+    /// <param name="delay">Seconds every packet is under way, each way, give or take <paramref name="jitter"/>, to play as if the server were far away. For tests.</param>
+    /// <param name="loss">The share of packets that never arrive, for tests.</param>
+    public UdpLine(Link link, IPEndPoint server, double delay = 0, double jitter = 0, double loss = 0)
+    {
+        _link = link; _delay = delay; _jitter = jitter; _loss = loss; UdpServer.Quiet(_socket); _socket.Connect(server); if (Far) new Thread(Fly) { IsBackground = true, Name = "far away" }.Start(); else _socket.Blocking = false;
+    }
 
     /// <summary>This machine's own clock, in seconds.</summary>
     public static double Here => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
+    private bool Far => _delay > 0;
+    private double Way => Math.Max(0, _delay + (Random.Shared.NextDouble() * 2 - 1) * _jitter);
+    private bool Lost => _loss > 0 && Random.Shared.NextDouble() < _loss;
+
+    /// <summary>The far server's packets come in on their own thread, so that waiting for the next picture isn't counted as part of the way.</summary>
+    private void Fly()
+    {
+        var room = new byte[2048];
+        while (!_closed)
+            try { var n = _socket.Receive(room); if (!Lost) lock (_air) _air.Enqueue(room[..n], Here + Way); }
+            catch (SocketException) when (!_closed) { }
+            catch (Exception) when (_closed) { return; }
+    }
+
     /// <summary>Hand over everything that has come.</summary>
-    public void Hear() { while (true) try { if (_socket.Available == 0) return; var n = _socket.Receive(_room); _link.Receive(_room.AsMemory(0, n), Here); } catch (SocketException) { return; } }
+    public void Hear()
+    {
+        if (Far) { lock (_air) while (_air.TryPeek(out var packet, out var at) && at <= Here) { _air.Dequeue(); _link.Receive(packet, at); } return; }
+        while (true) try { if (_socket.Available == 0) return; var n = _socket.Receive(_room); _link.Receive(_room.AsMemory(0, n), Here); } catch (SocketException) { return; }
+    }
 
     /// <summary>Send the next message, if it is time.</summary>
     public void Talk() { if (_link.Send(Here) is { } packet) Send(packet); }
-    public void Send(byte[] packet) { try { _socket.Send(packet); } catch (SocketException) { } }   // nobody there: like a lost packet
+    public void Send(byte[] packet) { if (Far) { if (!Lost) Task.Delay(TimeSpan.FromSeconds(Way)).ContinueWith(_ => Go(packet)); } else Go(packet); }
+    private void Go(byte[] packet) { if (!_closed) try { _socket.Send(packet); } catch (Exception e) when (e is SocketException or ObjectDisposedException) { } }   // nobody there: like a lost packet
 
-    public void Dispose() => _socket.Dispose();
+    public void Dispose() { _closed = true; _socket.Dispose(); }
 }

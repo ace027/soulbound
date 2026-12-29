@@ -142,7 +142,7 @@
     {"id": "cloudbreaker", "number": 38, "family": "beast", "tier": "calamity", "behavior": "skirmisher", "power": "will", "tags": ["beast", "wind"], "drops": "cloudbreaker_hide", "regions": ["spire_peaks"], "teaches": null, "terror": false, "humanoid": false},
     {"id": "storm_elemental", "number": 39, "family": "elemental", "tier": "elite", "behavior": "caster", "power": "magic", "tags": ["lightning"], "drops": "skysteel", "regions": ["stormcrown"], "teaches": "static_palm", "terror": false, "humanoid": false},
     {"id": "fire_drake", "number": 40, "family": "dragonkin", "tier": "elite", "behavior": "bruiser", "givesUp": "flees", "power": "magic", "tags": ["fire"], "drops": "drake_scale", "regions": ["ashlands"], "teaches": "fire_resistance", "terror": false, "humanoid": false},
-    {"id": "lamia", "number": 41, "family": "monster", "tier": "elite", "behavior": "controller", "givesUp": "surrenders", "power": "magic", "tags": ["water", "mind"], "wears": ["wand", "robes"], "regions": ["saltmarch"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "lamia", "number": 41, "family": "monster", "tier": "elite", "behavior": "controller", "givesUp": "surrenders", "power": "magic", "tags": ["water", "mind"], "wears": ["wand", "robes"], "regions": ["saltmarch", "gloamfen"], "teaches": null, "terror": false, "humanoid": false},
     {"id": "reef_crab", "number": 42, "family": "beast", "tier": "lesser", "behavior": "swarm", "givesUp": "flees", "power": "will", "tags": ["beast", "defense"], "drops": "linen", "meat": "crab_meat", "regions": ["saltmarch"], "teaches": null, "terror": false, "humanoid": false},
     {"id": "slagback", "number": 43, "family": "beast", "tier": "common", "behavior": "bruiser", "givesUp": "flees", "power": "will", "tags": ["beast", "defense"], "drops": "beast_hide", "meat": "slagback_meat", "regions": ["ashlands"], "teaches": null, "terror": false, "humanoid": false},
     {"id": "sea_serpent", "number": 44, "family": "beast", "tier": "champion", "behavior": "ambusher", "givesUp": "flees", "power": "will", "tags": ["beast", "water"], "drops": "serpent_hide", "meat": "serpent_meat", "regions": ["saltmarch"], "teaches": null, "terror": false, "humanoid": false},
@@ -151,7 +151,22 @@
     {"id": "wild_hunt", "number": 47, "family": "spirit_fae", "tier": "calamity", "behavior": "skirmisher", "power": "will", "tags": ["spirit", "trickery"], "drops": "huntsmans_cloak", "regions": ["frostreach"], "teaches": null, "terror": false, "humanoid": false},
     {"id": "storm_king", "number": 48, "family": "elemental", "tier": "calamity", "behavior": "caster", "power": "magic", "tags": ["lightning"], "drops": "kingsteel", "regions": ["stormcrown"], "teaches": null, "terror": false, "humanoid": false},
     {"id": "ashen_wyrm", "number": 49, "family": "dragonkin", "tier": "calamity", "behavior": "skirmisher", "power": "magic", "tags": ["fire", "combat"], "drops": "wyrm_scale", "regions": ["ashlands"], "teaches": null, "terror": false, "humanoid": false},
-    {"id": "drowned_leviathan", "number": 50, "family": "beast", "tier": "calamity", "behavior": "controller", "power": "magic", "tags": ["beast", "water", "lightning"], "drops": "leviathan_bone", "regions": ["saltmarch"], "teaches": null, "terror": false, "humanoid": false}
+    {"id": "drowned_leviathan", "number": 50, "family": "beast", "tier": "calamity", "behavior": "controller", "power": "magic", "tags": ["beast", "water", "lightning"], "drops": "leviathan_bone", "regions": ["saltmarch"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "living_armor_knight", "number": 51, "family": "construct", "tier": "elite", "behavior": "bruiser", "power": "will", "tags": ["construct", "defense"], "drops": "skysteel", "regions": ["hollow_barrows"], "teaches": "counterblow", "terror": false, "humanoid": false},
+    {"id": "cultist", "number": 52, "family": "people", "tier": "common", "behavior": "caster", "givesUp": "surrenders", "power": "magic", "tags": ["humanoid", "dark", "undead"], "wears": ["staff", "robes"], "regions": ["hollow_barrows", "gloamfen"], "teaches": null, "terror": false, "humanoid": true},
+    {"id": "dune_jackal", "number": 53, "family": "beast", "tier": "lesser", "behavior": "swarm", "givesUp": "flees", "power": "will", "tags": ["beast"], "drops": "leather", "meat": "jackal_meat", "regions": ["shardwastes"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "glass_scorpion", "number": 54, "family": "beast", "tier": "common", "behavior": "ambusher", "givesUp": "flees", "power": "will", "tags": ["beast", "poison"], "drops": "beast_hide", "meat": "scorpion_meat", "regions": ["shardwastes"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "prism_elemental", "number": 55, "family": "elemental", "tier": "elite", "behavior": "caster", "power": "magic", "tags": ["light"], "drops": "skysteel", "regions": ["shardwastes"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "sand_wyrm", "number": 56, "family": "dragonkin", "tier": "champion", "behavior": "ambusher", "givesUp": "flees", "power": "will", "tags": ["earth"], "drops": "dragonbone", "regions": ["shardwastes"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "void_mite", "number": 57, "family": "void", "tier": "lesser", "behavior": "swarm", "power": "magic", "tags": ["null"], "drops": "iron", "regions": ["riftlands"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "void_husk", "number": 58, "family": "void", "tier": "common", "behavior": "bruiser", "power": "will", "tags": ["null"], "drops": "steel", "regions": ["riftlands"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "rift_stalker", "number": 59, "family": "void", "tier": "elite", "behavior": "ambusher", "power": "magic", "tags": ["null", "stealth"], "drops": "greathide", "regions": ["riftlands"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "null_maw", "number": 60, "family": "void", "tier": "champion", "behavior": "bruiser", "power": "will", "tags": ["null"], "drops": "void_glass", "regions": ["riftlands"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "bone_regent", "number": 61, "family": "undead", "tier": "calamity", "behavior": "controller", "power": "magic", "tags": ["undead", "dark"], "drops": "regents_bone", "regions": ["hollow_barrows"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "lamplighter", "number": 62, "family": "spirit_fae", "tier": "calamity", "behavior": "controller", "power": "astral", "tags": ["spirit", "mind", "water"], "drops": "lamplighters_shroud", "regions": ["gloamfen"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "glass_wyrm", "number": 63, "family": "dragonkin", "tier": "calamity", "behavior": "ambusher", "power": "will", "tags": ["fire", "light"], "drops": "wyrmglass", "regions": ["shardwastes"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "riftborn", "number": 64, "family": "void", "tier": "calamity", "behavior": "caster", "power": "magic", "tags": ["null"], "drops": "rift_veil", "regions": ["riftlands"], "teaches": null, "terror": false, "humanoid": false},
+    {"id": "warlord_of_ten_banners", "number": 65, "family": "people", "tier": "calamity", "behavior": "controller", "power": "will", "tags": ["humanoid", "combat"], "drops": "tenth_banner", "regions": ["sunfields"], "teaches": null, "terror": false, "humanoid": true}
   ],
   "bodies": {
     "forest_wolf": {"drops": "leather"},
@@ -168,6 +183,11 @@
     "winter_fae_knight": {"wears": ["sword", "mail"]},
     "ember_sprite": {"drops": "iron"},
     "magma_titan": {"drops": "heartsteel"},
-    "spark_elemental": {"drops": "silver"}
+    "spark_elemental": {"drops": "silver"},
+    "skeleton": {"drops": "linen"},
+    "ghoul": {"drops": "bone"},
+    "poltergeist": {"drops": "highland_wool"},
+    "wight": {"drops": "spider_silk"},
+    "death_knight": {"wears": ["sword", "shield", "plate"]}
   }
 }

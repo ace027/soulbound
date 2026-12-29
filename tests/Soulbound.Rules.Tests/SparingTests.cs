@@ -17,9 +17,9 @@ public class SparingTests
     public void ThinkingFoesSurrenderBeastsRunAndTheRestNeverGiveUp()
     {
         string[] With(string? how) => [.. Content.Creatures.Values.Where(c => c.GivesUp == how).Select(c => c.Id).Order()];
-        Assert.Equal(["bandit", "banshee", "bounty_leader", "bounty_soldier", "death_knight", "fae_trickster", "goblin_raider", "hobgoblin_captain", "knight", "lamia", "ogre", "slayer", "townsperson", "townsperson_able", "townsperson_master", "wight", "winter_fae_knight", "young_dragon"], With("surrenders"));
+        Assert.Equal(["bandit", "banshee", "bounty_leader", "bounty_soldier", "cultist", "death_knight", "fae_trickster", "goblin_raider", "hobgoblin_captain", "knight", "lamia", "ogre", "slayer", "townsperson", "townsperson_able", "townsperson_master", "wight", "winter_fae_knight", "young_dragon"], With("surrenders"));
         Assert.Equal(Content.Creatures.Values.Where(c => c.Tier != "calamity" && (c.Tags.Contains("beast") || c.Family == "dragonkin")).Select(c => c.Id).Order(), With("flees").Append("young_dragon").Order());
-        foreach (var c in With(null).Select(id => Content.Creatures[id])) Assert.True(c.GuardsTown || c.Tier == "calamity" || c.Tags.Intersect(["construct", "undead", "fire", "ice", "earth", "lightning", "spirit", "absorb", "trickery"]).Any(), c.Id);
+        foreach (var c in With(null).Select(id => Content.Creatures[id])) Assert.True(c.GuardsTown || c.Tier == "calamity" || c.Tags.Intersect(["construct", "undead", "null", "light", "fire", "ice", "earth", "lightning", "spirit", "absorb", "trickery"]).Any(), c.Id);
     }
 
     // ---- in the game ---------------------------------------------------------------------
@@ -54,6 +54,13 @@ public class SparingTests
     {
         var f = Play(); var bandit = Nearly("bandit"); f.Engage(bandit); Hit(f, bandit); f.Spare(bandit); Peace(f);
         Assert.DoesNotContain(f.Life.Counters, c => c.Key.Contains("kill") && c.Value > 0); Assert.Null(f.Life.DistinctItems("species")); Assert.Empty(f.Life.Titles);
+    }
+
+    [Fact]
+    public void ARaiderWhoWasLetGoTellsNobodyWhoStruckThem()
+    {
+        double Told(bool spare) { var f = Play(); f.Watched = () => false; var raider = spare ? Nearly("goblin_raider") : Some("goblin_raider", 500); var side = raider.Side = "the_crown"; f.Engage(raider); var before = Reputation.Of(f.Life, side); Assert.True(Hit(f, raider) > 0); if (spare) Assert.NotNull(f.Spare(raider)); Peace(f); return Reputation.Of(f.Life, side) - before; }
+        Assert.Equal(0, Told(spare: true)); Assert.True(Told(spare: false) < 0);
     }
 
     [Theory]

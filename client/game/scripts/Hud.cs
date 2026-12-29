@@ -265,7 +265,7 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>Say all the time that this is a test start, not the game as it is meant to begin.</summary>
-    public void TestStart() { var l = Text(Strong, 11, Gold); l.Text = Ui("test_start"); l.HorizontalAlignment = HorizontalAlignment.Right; Pin(l, 1, 0, new Vector2(-264, 44), new Vector2(240, 16)); }
+    public void TestStart(string words = "test_start") { var l = Text(Strong, 11, Gold); l.Text = Ui(words); l.HorizontalAlignment = HorizontalAlignment.Right; Pin(l, 1, 0, new Vector2(-264, 44), new Vector2(240, 16)); }
 
     /// <summary>For an upright film: the foe's bar goes below the player's, because there is no room beside them.</summary>
     public void MakeUpright() { _foeBox.OffsetTop += 128; _foeBox.OffsetBottom += 128; }

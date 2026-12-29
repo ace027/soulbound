@@ -133,7 +133,6 @@ public sealed class LandDef
     /// <summary>The five areas, in the order of <see cref="AreaKind"/>, and the danger tier of each.</summary>
     public string[] Areas { get; set; } = [];
     public int[] Tiers { get; set; } = [];
-    /// <summary>Nothing for the two lands that still need a boss of their own.</summary>
     public string? Boss { get; set; }
 }
 
