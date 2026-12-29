@@ -32,6 +32,7 @@ python3 server/run-save-test.py world-crash --seeds 1-4 --out reports/joined-wor
 | `bots` | The bots, and the delay and packet loss between them and the server |
 | `common` | Small helpers shared with `stats-test` |
 | `stats-test` | Step 1: [stat changes alone](stats-test/README.md) |
+| `played`, `played-server`, `played-bots` | Not part of the load test: [two players in the Sunfields](played/README.md), with the real fights |
 
 ## Results
 
