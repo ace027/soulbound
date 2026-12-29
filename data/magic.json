@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Magic tab (compounds, stability, ranks), Skill Interactions tab (reactions) and the main tab (conflicts). First values, approved 2026-12-29, not yet played. Only the rules in Compounds.cs, SkillPlan.cs, Reactions.cs and SkillGrowth.cs read them.",
+  "stability": { "perHotMote": 0.06, "perOpenBond": 0.05, "perOpposedPair": 0.10, "hotAbove": 3, "opens": { "chain": 1 } },
+  "goingWrong": { "fizzle": 0.5, "backfire": 0.25, "overload": 0.25, "backfireShare": 0.5, "overloadTimes": 1.5, "overloadShare": 0.25, "immune": ["construct"] },
+  "ranks": {
+    "compound": 2, "fracture": 3, "tertiary": 4, "hottest": 4, "hottestEnergy": 5,
+    "shapes": { "bolt": 1, "burst": 1, "self": 1, "imbue": 1, "lance": 2, "cone": 2, "ward": 2, "aura": 2, "field": 3, "construct": 3 },
+    "tiers": { "basic": 1, "advanced": 2, "unique": 3, "mythic": 5 }
+  },
+  "parentShare": 0.5,
+  "statusPricePerSecond": { "slow": 0.5, "chill": 0.5, "weaken": 0.5, "rot": 0.5, "sleep": 0.5, "heavy_slow": 1, "bind": 1, "blind": 1, "fear": 1.5, "stun": 2 },
+  "compounds": {
+    "lightning": { "recipe": ["fire", "wind"], "tags": ["lightning"], "effects": [{ "does": "chain", "share": 0.5, "meters": 5 }] },
+    "magma": { "recipe": ["fire", "earth"], "tags": ["fire", "earth"], "effects": [{ "does": "status", "status": "burn", "share": 0.5 }] },
+    "steam": { "recipe": ["fire", "water"], "tags": ["fire", "water"], "effects": [{ "does": "status", "status": "blind", "free": true }] },
+    "ice": { "recipe": ["water", "null"], "tags": ["ice", "water"], "effects": [{ "does": "status", "status": "slow" }], "advanced": [{ "does": "status", "status": "stun", "seconds": 2 }] },
+    "mire": { "recipe": ["water", "earth"], "tags": ["water", "earth"], "effects": [{ "does": "status", "status": "heavy_slow" }] },
+    "storm": { "recipe": ["water", "wind"], "tags": ["water", "wind"], "effects": [{ "does": "push" }] },
+    "dust": { "recipe": ["earth", "wind"], "tags": ["earth", "wind"], "effects": [{ "does": "status", "status": "blind", "free": true }] },
+    "growth": { "recipe": ["life", "earth"], "tags": ["growth"], "effects": [{ "does": "status", "status": "bind" }] },
+    "holy": { "recipe": ["light", "life"], "tags": ["light"], "effects": [{ "does": "heal" }, { "does": "smite", "tag": "undead", "times": 1.5 }] },
+    "necrotic": { "recipe": ["dark", "life"], "tags": ["dark", "undead"], "effects": [{ "does": "drain", "share": 0.25, "priceShare": 0.25 }] },
+    "poison": { "recipe": ["water", "dark"], "tags": ["poison"], "effects": [{ "does": "status", "status": "poison", "share": 0.5 }] },
+    "mind": { "recipe": ["light", "wind"], "tags": ["mind"], "effects": [{ "does": "status", "status": "weaken" }] },
+    "illusion": { "recipe": ["light", "dark"], "tags": ["trickery"], "effects": [{ "does": "status", "status": "blind", "free": true }] },
+    "void": { "recipe": ["dark", "null"], "tags": ["void"], "effects": [{ "does": "erase", "price": 2 }] }
+  },
+  "reactions": {
+    "markSeconds": 3, "waitSeconds": 2, "mostOfHit": 0.5,
+    "kinds": {
+      "steam": { "between": ["fire", "water"], "cloudMeters": 3, "cloudSeconds": 4, "ends": ["burn"] },
+      "wildfire": { "between": ["fire", "wind"], "meters": 5, "status": "burn", "share": 0.25 },
+      "magma": { "between": ["fire", "earth"], "meters": 3, "groundSeconds": 4, "status": "burn", "share": 0.25, "also": "slow" },
+      "mire": { "between": ["water", "earth"], "also": "heavy_slow" },
+      "chill": { "between": ["water", "wind"], "also": "chill" },
+      "sandstorm": { "between": ["earth", "wind"], "also": "blind" },
+      "fracture_burst": { "between": ["light", "dark"], "meters": 3, "damage": 0.5 },
+      "overgrowth": { "between": ["life", "earth"], "also": "bind" },
+      "rot": { "between": ["life", "dark"], "status": "rot", "share": 0.25 },
+      "unravel": { "between": ["null", "any"], "erases": true }
+    }
+  },
+  "conflicts": [{ "system": "magic", "between": ["light", "dark"], "share": 0.5, "liftedBy": "twilight_fracture", "liftedAfterWinDuring": ["eclipse", "aurora"] }]
+}
