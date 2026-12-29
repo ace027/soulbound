@@ -95,6 +95,16 @@ Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoe
 - Open for the step that builds the lairs: the Drowned Leviathan lives in open water by the harbor and must be reachable without owning a ship.
 - Not built yet: anything that plays on this map. The game still has its one patch of the Sunfields.
 
+## Areas of a land (rules only)
+
+`data/areas.json` says who lives in the five areas of a land and what grows there. `Areas.cs` answers for one area: `Living` (kinds and levels), `Growing`, `HazardsOf`, `Around` (what `Hazards` needs to know) and `CoreOf` (the core of its dungeon). Every area knows its land, so a land's own hazards come there. Nothing in the played game uses this yet.
+
+- **Built so far:** Verdant Deep, Spire Peaks and Underdeep. The Sunfields are still the hand-made patch of the game. To add a land: its entry in `areas.json`, its new creatures and boss in `creatures.game.json`, its materials in `items.json`, names in `strings.en.json`, and its id in `AreaTests.TheseLandsAreBuilt`. The validator and `AreaTests` check the rest.
+- **The simulator stays as it is.** A creature that it meets too gets its body for the played game under `bodies` in `creatures.game.json`, not in `creatures.json`.
+- **For the step that places creatures:** a Storm Hawk must land or dive low for each attack, so that somebody with a sword can reach it. The one Common creature on the land around a haven stands far from the gate and always alone.
+- **Not built:** how the three bosses fight, and what Silver does to spirits and the undead. The Bestiary names skills that some new creatures teach; those skills aren't in the data yet, so `teaches` is empty there.
+- **Hidden places** (`Secrets.cs`) are read from `data/private/secrets.json`, which git ignores. This repository is public, so never commit that file or say in code, tests, commits or pull requests what is in it. Everything runs without it, and a test fails if git ever tracks it.
+
 ## The validation gauntlet
 
 The Main tab says hand-written catalog entries pass the same ten checks as generated ones (Generated Content tab). `ContentValidator` enforces what can be checked in plain code today and says so for the rest:
