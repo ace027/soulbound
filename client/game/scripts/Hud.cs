@@ -279,6 +279,7 @@ public partial class Hud : CanvasLayer
     /// <summary>The words beside the arrow, for the tests.</summary>
     internal string Way => _wayText.Text;
 
+    internal string Noticed => _notice.Text;
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
     /// <summary>A reminder that a form can be taken.</summary>
     public void CanEvolve(bool can) => _readyBox.Visible = can;

@@ -735,6 +735,14 @@ public partial class Main : Node3D
         if (Outfit.CanHold(_fight.Life)) { Must(_arming is not null, "the next life is asked for a weapon too"); if (_arming is not null) { await Hit(_arming.Choices[3]); await Hit(_arming.Take); await Until(() => _arming is null); await Wait(0.5); } Must(_fight.Life.Belongings?.Main?.Kind == Outfit.FirstWeapons(_content)[3].Kind, $"two clicks begin it with a {_fight.Life.Belongings?.Main?.Kind}"); }
         w = await Walk(Key.W);
         GD.Print($"Woke as {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id} with {_fight.Life.Hp:0} HP, life {_soul.Lives + 1}, W {w.Length():0.0}, in the open {!Dungeon.Under(_player.Position) && _world.Below is null}, core whole again {!_dungeon.State.Dark}");
+
+        // A Dwarf's Deep Forge, far from any forge: with a gamepad, then with keys and a mouse.
+        _race = "dwarf"; BeginLife(Holding(null)); await Wait(0.3); if (_arming is not null) { await Hit(_arming.Take); await Until(() => _arming is null); } foreach (var c in _creatures) c.Forget(); own = _fight.Life.Belongings!; own.Goods["iron"] = 6; Stand(_world.On(60, 40), 0); await Wait(0.5);
+        await Thumb(JoyButton.Back); Must(_bag?.Forge is not null, "a Dwarf's things have a button for the Deep Forge"); if (_bag?.Forge is null) { Closing.Quit(GetTree(), 1); return; }
+        for (var i = 0; i < 12 && !_bag.Forge.HasFocus(); i++) await Thumb(i % 3 == 2 ? JoyButton.DpadLeft : JoyButton.DpadDown); Must(_bag.Forge.HasFocus(), "the pad's cross reaches it"); await Thumb(JoyButton.A); await Wait(0.2); Must(_craft is not null && _bag is null && !_held, "A opens the forge's page");
+        if (_craft is null) { Closing.Quit(GetTree(), 1); return; }
+        await Thumb(JoyButton.A); await Thumb(JoyButton.A); await Wait(0.2); var forged = _fight.Work; for (var i = 0; i < 2 && _craft is not null; i++) await Thumb(JoyButton.B); Must(forged?.Station == Crafting.Forge && _craft is null && _fight.Work == forged, $"A picks and A begins {forged?.Id}, and it goes on without the page"); await Walk(Key.S); await Walk(Key.S); await Walk(Key.S); Must(_fight.Work is null, "walking off stops it");
+        Press(Key.I, true); Press(Key.I, false); await Wait(0.4); if (_bag?.Forge is { } to) await Hit(to); await Wait(0.2); Must(_craft is not null && _bag is null, "I and a click open it too"); for (var i = 0; i < 2 && _craft is not null; i++) { Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.3); } Must(_craft is null && _held, "Escape leaves");
         Closing.Quit(GetTree(), missed == 0 ? 0 : 1);
     }
 
