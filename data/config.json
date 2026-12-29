@@ -429,6 +429,40 @@
       "dangerSenseSignSeconds": 2,
       "unseenSecondsPerCreaturePerDay": 60
     },
+    "taming": {
+      "_comment": "Numbers tab, Fight and travel values: befriending, taming, companions and mounts. First values, not yet played. Shares are of the tamer's own maximum HP.",
+      "withinMeters": 3,
+      "calmAfterHurtSeconds": 300,
+      "gentleHandsSeconds": 0.5,
+      "chancePerLevel": 0.02,
+      "leastChance": 0.1,
+      "mostChance": 0.95,
+      "tiers": {
+        "lesser": { "seconds": 30, "chance": 0.8, "large": false },
+        "common": { "seconds": 60, "chance": 0.6, "large": false },
+        "elite": { "seconds": 120, "chance": 0.4, "large": true },
+        "champion": { "seconds": 120, "chance": 0, "large": true }
+      },
+      "beasts": {
+        "forest_wolf": { "eats": ["meat"], "mount": false },
+        "dire_boar": { "eats": ["meat", "plants"], "mount": true },
+        "cave_bear": { "eats": ["meat", "fish", "plants"], "mount": true },
+        "shadow_panther": { "eats": ["meat", "fish"], "mount": false }
+      },
+      "bonds": {
+        "animal_taming": { "companions": 1, "large": false, "power": 0.8, "powerAsPair": 0.8, "health": 0.5 },
+        "beast_master": { "companions": 2, "large": true, "power": 1.6, "powerAsPair": 0.8, "health": 1 }
+      },
+      "biteSeconds": 1.5,
+      "loyaltyAtFirst": 50,
+      "loyaltyFed": 5,
+      "loyaltyHungry": -10,
+      "loyaltyHurtCalmBeast": -20,
+      "loyaltyToFight": 20,
+      "revivalMinutes": 60,
+      "mountMetersPerSecond": 10.4,
+      "mountCallSeconds": 3
+    },
     "defeatCondition": {
       "_comment": "Numbers tab, 'Defeat' in conditions: any win in a party of 3 or fewer where the player dealt at least 20% of the damage. Gates the Defeat-style counters (elite_kills, champion_kills). duels_won stays solo by definition.",
       "maxPartySize": 3,
