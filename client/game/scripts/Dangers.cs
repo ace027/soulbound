@@ -7,10 +7,13 @@ namespace Soulbound.Game;
 /// <summary>What is seen of the land's dangers: the marked spot of a sudden one, and the signs of one that creeps in. <see cref="Hazards"/> decides when they come and what they cost.</summary>
 public partial class Main
 {
-    private static readonly Color Storm = new("cfe4ff"), Swelter = new("ff9a4a");
+    private static readonly Color Storm = new("cfe4ff"), Swelter = new("ff9a4a"), StormEdge = new("4a35e8");
     private Mark _spot = null!;
     private Vector3 _spotAt;
     private float _sweat;
+    private string? _bring;
+    private float _bringIn = BringEvery;
+    private const float BringEvery = 12;
 
     private void BeginDangers()
     {
@@ -27,7 +30,7 @@ public partial class Main
         _fight.Treated += () => { _hud.Notice("land.treated"); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.6f, Mint, 0.5f, 0); };
     }
 
-    private void LaySpot() { _spot.Lay(Shape.Circle, _spotAt, 0, (float)_content.Config.Assumed.LiveDangers.SpotMeters, 0, Storm, true, (x, z) => _world.Floor(new Vector3(x, _spotAt.Y + 1, z))); _spot.Fill(0); _spot.Visible = true; }
+    private void LaySpot() { _spot.Lay(Shape.Circle, _spotAt, 0, (float)_content.Config.Assumed.LiveDangers.SpotMeters, 0, Storm, true, (x, z) => _world.Floor(new Vector3(x, _spotAt.Y + 1, z)), StormEdge); _spot.Fill(0); _spot.Visible = true; }
 
     /// <summary>Lightning comes down, on whoever still stands there or on nobody.</summary>
     private void Strike(Vector3 at)
@@ -43,8 +46,16 @@ public partial class Main
         _fight.Outside = new Surroundings(_fight.Region.Id, _fight.Region.DangerTier, Safe: _fight.Sheltered || _world.Below is not null, Aside: !_spot.Visible || !_spot.Reaches(_player.Position));
     }
 
+    /// <summary>"--danger=lightning" or "--danger=heat": a test start, not part of the game. This one comes every few seconds instead of every fifty hours, and the player is in control.</summary>
+    private void Bring(float dt)
+    {
+        if (_bring is null || _fight.Dangers is not { Coming: null } land || _fight.Outside.Safe || _fight.InFight || _fight.Fallen || (_bringIn -= dt) > 0) return;
+        _bringIn = BringEvery; for (var i = 0; i < 500 && land.Coming?.Id.StartsWith(_bring) != true; i++) { land.Clear(); land.Advance(1e7, _fight.Outside); }
+    }
+
     private void StepDangers(float dt)
     {
+        Bring(dt);
         if (_fight.Dangers?.Coming is not { } coming) { _spot.Visible = false; return; }
         if (coming.Sudden) { _spot.Fill(1 - (float)(_fight.Dangers.SecondsLeft / coming.Warning)); return; }
         // The body shows it too, more and more often.

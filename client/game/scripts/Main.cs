@@ -84,6 +84,7 @@ public partial class Main : Node3D
             if (arg == "--races") _tryGifts = _tryRaces = true;
             if (arg == "--water") _tryGifts = _tryWater = true;
             if (arg.StartsWith("--water-shots=")) { _waterShots = arg[14..]; _tryGifts = _tryWater = true; }
+            if (arg.StartsWith("--danger=")) _bring = arg[9..];
             if (arg == "--dangers") _tryGifts = _tryDangers = true;
             if (arg.StartsWith("--dangers-shots=")) { _dangerShots = arg[16..]; _tryGifts = _tryDangers = true; }
             if (arg == "--moving") _tryGifts = _tryMoving = true;
@@ -118,7 +119,7 @@ public partial class Main : Node3D
         // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
         var played = _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts && _birthShots is null;
         // Only the real game, without a test start, reads or writes the player's soul.
-        if (Asked("--save") is not null || played && !_tryControls && !_trained && _knows.Length == 0 && hour is null) BeginSaved(gift);
+        if (Asked("--save") is not null || played && !_tryControls && !_trained && _knows.Length == 0 && hour is null && _bring is null) BeginSaved(gift);
         else if (_birthShots is not null || played) EnterFirstBirth();
         else { BeginLife(Holding(gift)); if (ready) MakeReady(); }
         if (meet is not null) Meet(meet);
