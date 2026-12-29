@@ -75,7 +75,7 @@ With `--join` the game shows what the server says, and only the player's own bod
 | Moves and swings that began in the picture they were asked for | 14,224 of 14,224 | all | pass |
 | Damage shown within 200 ms of the blade's arrival | 844 of 850 (99.3%) | 99% | pass |
 
-Half of the damage shows within 133 ms. The first long run missed the limit with 98.8%. The limit stayed, and four mistakes behind it were found and fixed: too few quick messages when a blade arrives, hits that waited behind a lost part of a life, a chain of swings that began anew after every kill, and Counterblow, which the game itself didn't know of. The six late hits that are left came up to 365 ms late. Some are lost messages, others are the next point in the list for step 5.
+Half of the damage shows within 133 ms. The first long run missed the limit with 98.8%. The limit stayed, and four mistakes behind it were found and fixed: too few quick messages when a blade arrives, hits that waited behind a lost part of a life, a chain of swings that began anew after every kill, and Counterblow, which the game itself didn't know of. The six late hits that are left took up to 365 ms. Some are lost messages, others are the next point in the list for step 5.
 
 ## Limits
 
