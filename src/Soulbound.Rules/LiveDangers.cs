@@ -19,6 +19,9 @@ public sealed partial class LiveCombat
     /// <summary>Seconds of play until it hurts again.</summary>
     public double LingersNextIn => Math.Max(0, _c.Config.Spec.EnvironmentalDangers.UnpreparedRepeatMinutes * 60 - Life.LingeringSeconds);
 
+    /// <summary>Minutes of play for which something that was drunk still counts as prepared in this region.</summary>
+    public double PreparedFor => _c.Config.Spec.Hazards.Regions.TryGetValue(Outside.Region, out var land) && Life.Prepared.TryGetValue(land.PreparedBy, out var until) ? Math.Max(0, until - Life.PlayMinutes) : 0;
+
     /// <summary>The land took this much health: a hazard, or one from before that goes on.</summary>
     public event Action<double>? LandHurt;
     /// <summary>A town or Sanctuary ended what went on hurting.</summary>
@@ -32,7 +35,7 @@ public sealed partial class LiveCombat
         if (before > 0)
         {
             if (Sheltered && Lingers) { Life.LingeringDamage = 0; Treated?.Invoke(); }
-            LifeEngine.PassHazardTime(Life, seconds); if (Fallen) Dangers?.Clear(); else Dangers?.Advance(seconds, Outside with { InFight = InFight });
+            LifeEngine.PassHazardTime(Life, seconds); if (Fallen) Dangers?.Clear(); else Dangers?.Advance(seconds, Outside with { InFight = InFight, Prepared = Outside.Prepared || PreparedFor > 0 });
         }
         if (before > Life.Hp) { var damage = before - Life.Hp; Life.Hp = before; Suffers(damage, _lastHazard); LandHurt?.Invoke(damage); }
     }

@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 8;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma
+    public const byte Format = 9;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -28,6 +28,9 @@ public static class SavedLife
         w.Write(l.People.Count); foreach (var (id, known) in l.People) { w.Write(id); Write(w, known); }
         w.Write(l.Standings.Count); foreach (var (id, s) in l.Standings) { w.Write(id); w.Write(s.Now); w.Write(s.Changed); w.Write(s.Known); w.Write(s.SmallDay); w.Write(s.SmallToday); }
         w.Write(l.Mercy); w.Write(l.Cruelty); w.Write(l.KindDay); w.Write(l.HeartlessDay);
+        w.Write(l.AteAtMinute); w.Write(l.Meal is not null); if (l.Meal is { } meal) { w.Write(meal.What); w.Write(meal.Share); w.Write(meal.UntilMinute); }
+        w.Write(l.Begun.Count); foreach (var (recipe, seconds) in l.Begun) { w.Write(recipe); w.Write(seconds); }
+        w.Write(l.Prepared.Count); foreach (var (by, until) in l.Prepared) { w.Write(by); w.Write(until); }
     }
 
     private static void Write(BinaryWriter w, Belongings own)
@@ -41,7 +44,7 @@ public static class SavedLife
         var format = r.ReadByte(); if (format is < 1 or > Format) throw new InvalidDataException($"a saved life has format {format}; this version reads 1 to {Format}");
         var l = new LifeState { Content = c, Race = c.Races[r.ReadString()] }; l.FormId = r.ReadString(); l.CurrentRegion = r.ReadString();
         l.Stage = r.ReadInt32(); l.FormLevel = r.ReadInt32(); l.LifeLevel = r.ReadInt32(); l.Evolutions = r.ReadInt32(); l.SkillsUnlocked = r.ReadInt32(); l.RaceSkills = r.ReadInt32(); l.PlayerKills = r.ReadInt32();
-        l.FormXp = r.ReadDouble(); l.XpEarned = r.ReadDouble(); l.ClockMinutes = r.ReadDouble(); l.PlayMinutes = r.ReadDouble(); l.BornClockMinutes = r.ReadDouble(); l.Hp = r.ReadDouble(); l.Motes = r.ReadDouble();
+        l.FormXp = r.ReadDouble(); l.XpEarned = r.ReadDouble(); l.ClockMinutes = r.ReadDouble(); l.PlayMinutes = r.ReadDouble(); l.BornClockMinutes = r.ReadDouble(); l.Hp = r.ReadDouble(); l.Motes = r.ReadDouble(); l.AteAtMinute = l.PlayMinutes;   // nobody comes back hungry from before there was food
         l.LingeringDamage = r.ReadDouble(); l.LingeringSeconds = r.ReadDouble(); l.DriftTouchedUntilMinute = r.ReadDouble(); l.DepthMultiplier = r.ReadDouble(); l.DeedBonus = r.ReadDouble();
         l.VowKeeper = r.ReadBoolean(); l.Oathbreaker = r.ReadBoolean(); l.AttackedAPlayer = r.ReadBoolean();
         foreach (var tally in (Tally[])[l.Current, l.Lifetime, l.Form, l.Counters]) for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); tally[name] = r.ReadDouble(); }
@@ -66,6 +69,10 @@ public static class SavedLife
         if (format < 8) { Reputation.Begin(l, null); return l; }   // a life from before there were factions starts where its race does
         for (var n = r.ReadInt32(); n > 0; n--) l.Standings[r.ReadString()] = new Standing { Now = r.ReadDouble(), Changed = r.ReadDouble(), Known = r.ReadBoolean(), SmallDay = r.ReadInt32(), SmallToday = r.ReadDouble() };
         l.Mercy = r.ReadDouble(); l.Cruelty = r.ReadDouble(); l.KindDay = r.ReadInt32(); l.HeartlessDay = r.ReadInt32();
+        if (format < 9) return l;
+        l.AteAtMinute = r.ReadDouble(); if (r.ReadBoolean()) l.Meal = new Meal(r.ReadString(), r.ReadDouble(), r.ReadDouble());
+        for (var n = r.ReadInt32(); n > 0; n--) { var recipe = r.ReadString(); l.Begun[recipe] = r.ReadDouble(); }
+        for (var n = r.ReadInt32(); n > 0; n--) { var by = r.ReadString(); l.Prepared[by] = r.ReadDouble(); }
         return l;
     }
 

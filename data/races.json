@@ -3887,6 +3887,7 @@
       "startClass": "average",
       "rarity": "uncommon",
       "baseArmor": 20,
+      "ownArmor": true,
       "affinityBonusTags": [
         "melee",
         "defense"

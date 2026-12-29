@@ -11,7 +11,7 @@ public class SavedLifeTests
     /// <summary>Sets every property that can be set to something it doesn't start with, so a property added later is covered without touching this test.</summary>
     private static void Fill(object o, ref int next)
     {
-        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright" or "Belongings")))
+        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright" or "Belongings" or "Meal")))
         {
             next++;
             if (p.PropertyType == typeof(int)) p.SetValue(o, next); else if (p.PropertyType == typeof(double)) p.SetValue(o, next + 0.1); else if (p.PropertyType == typeof(bool)) p.SetValue(o, true);
@@ -30,7 +30,7 @@ public class SavedLifeTests
         var born = new BirthrightState { Id = "blink", Echo = true }; Fill(born, ref next); l.Birthright = born; l.Titles.AddRange(["giant_slayer", "wanted"]); l.TitlesEarned.Add("wanted");
         Gear Some(string kind) { var g = new Gear(); Fill(g, ref next); g.Kind = kind; return g; }
         l.Belongings = new Belongings { Coin = ++next, Main = Some("sword"), Suit = Some("plate") }; l.Belongings.Goods["steel"] = ++next; l.Belongings.Goods["iron"] = ++next; l.Belongings.Bag.AddRange([Some("bow"), new Gear { Kind = "wand" }]);
-        l.StageLog.Add(new StageReach(3, 1.5, 2.5, 9));
+        l.StageLog.Add(new StageReach(3, 1.5, 2.5, 9)); l.Meal = new Meal("core", ++next + 0.2, ++next + 0.5); l.Begun["sword:iron"] = ++next + 0.7;
         var known = new Acquaintance(); Fill(known, ref next); known.Memories.AddRange([new Memory("gift", 1.5), new Memory("talk", 2.5)]); known.Asked["news"] = ++next; known.Told.Add("self"); known.Seen.Add("kind"); l.People["posy_millard"] = known; l.People["cob_penny"] = new Acquaintance();
         foreach (var s in l.Standings.Values) Fill(s, ref next);
 

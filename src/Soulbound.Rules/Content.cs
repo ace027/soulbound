@@ -105,6 +105,8 @@ public sealed class RaceDef
     public RaceSkill LockedSkill { get; set; } = new();
     /// <summary>A body that can't hold or wear gear. Its own claws and hide get better by stage.</summary>
     public bool NoGear { get; set; }
+    /// <summary>It is armor itself, so it wears none. It can hold weapons.</summary>
+    public bool OwnArmor { get; set; }
     /// <summary>How this body strikes until it can hold gear, if not as bare hands do.</summary>
     public OwnBlows? OwnBlows { get; set; }
     /// <summary>Metal armor drains this race's motes.</summary>
@@ -144,6 +146,8 @@ public sealed class CreatureDef
     [JsonIgnore] public bool Surrenders => GivesUp == "surrenders";
     /// <summary>The material in its body. Null for creatures the played game hasn't got yet.</summary>
     public string? Drops { get; set; }
+    /// <summary>The meat a beast always leaves.</summary>
+    public string? Meat { get; set; }
     /// <summary>What a person may be wearing. People leave this instead of a material.</summary>
     public string[] Wears { get; set; } = [];
 
@@ -189,6 +193,10 @@ public sealed class ContentSet
     public required Dictionary<string, TitleDef> Titles { get; init; }
     public required Dictionary<string, MaterialDef> Materials { get; init; }
     public required Dictionary<string, GearDef> Gear { get; init; }
+    internal List<RecipeDef> RecipeDefs { get; init; } = [];
+    private Dictionary<string, Recipe>? _recipes;
+    /// <summary>Everything that can be made, by id. Worked out from the materials, the gear and the recipes in items.json.</summary>
+    public IReadOnlyDictionary<string, Recipe> Recipes => _recipes ??= Crafting.All(this);
     /// <summary>The named people of the played world, and how they judge a soul. The simulator has none.</summary>
     public required PeopleSet People { get; init; }
     /// <summary>The powers of the world, and what deeds are worth to them.</summary>
@@ -237,11 +245,12 @@ public sealed class ContentSet
         var birthrights = Read<BirthrightsFile>("birthrights.json", f => f.SchemaVersion);
         var titles = Read<TitlesFile>("titles.json", f => f.SchemaVersion);
         var items = Read<ItemsFile>("items.json", f => f.SchemaVersion);
+        foreach (var (def, name, now) in Crafting.Follow(config, [.. items.Materials], items.Recipes, strings.Strings).ToList()) { items.Materials.Add(def); strings.Strings[$"material.{def.Id}.name"] = name; if (now is not null) strings.Strings[$"material.{def.Id}.now"] = now; }
         var people = Read<PeopleSet>("people.json", f => f.SchemaVersion);
         var factions = Read<FactionSet>("factions.json", f => f.SchemaVersion);
         return new ContentSet
         {
-            Config = config,
+            Config = config, RecipeDefs = items.Recipes,
             Races = races.Races.ToDictionary(r => r.Id),
             Skills = skillFiles.SelectMany(f => f.Item2.Skills).ToDictionary(s => s.Id),
             Creatures = creatures.Creatures.Concat(gameOnly.Creatures).ToDictionary(c => c.Id),
@@ -264,7 +273,7 @@ public sealed class ContentSet
     private sealed class RegionsFile { public int SchemaVersion { get; set; } public List<RegionDef> Regions { get; set; } = []; }
     private sealed class BirthrightsFile { public int SchemaVersion { get; set; } public List<SoulQuestion> Questions { get; set; } = []; public List<BirthrightDef> Birthrights { get; set; } = []; }
     private sealed class TitlesFile { public int SchemaVersion { get; set; } public List<TitleDef> Titles { get; set; } = []; }
-    private sealed class ItemsFile { public int SchemaVersion { get; set; } public List<MaterialDef> Materials { get; set; } = []; public List<GearDef> Items { get; set; } = []; }
+    private sealed class ItemsFile { public int SchemaVersion { get; set; } public List<MaterialDef> Materials { get; set; } = []; public List<GearDef> Items { get; set; } = []; public List<RecipeDef> Recipes { get; set; } = []; }
     private sealed class StringsFile { public int SchemaVersion { get; set; } public Dictionary<string, string> Strings { get; set; } = new(); }
     private sealed class TagsFile { public int SchemaVersion { get; set; } public Dictionary<string, string[]> Families { get; set; } = new(); }
 }
@@ -331,6 +340,7 @@ public static class ContentValidator
         CheckBirthrightsAndTitles(c, errs);
         CheckHazards(c, errs);
         CheckItems(c, errs);
+        CheckRecipes(c, errs);
         CheckPeople(c, errs);
         CheckFactions(c, errs);
         return new ValidationResult(errs, warns);
@@ -552,7 +562,7 @@ public static class ContentValidator
 
     private static void CheckItems(ContentSet c, List<string> errs)
     {
-        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage"]; var effects = c.Config.Spec.Status.Effects;
+        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice"]; var effects = c.Config.Spec.Status.Effects;
         foreach (var sk in c.Skills.Values) if (sk.Inflicts is { } i && !effects.ContainsKey(i.Status)) errs.Add($"skill {sk.Id}: unknown effect '{i.Status}'");
         foreach (var (who, i) in c.Config.Assumed.LiveCreatures.Inflicts) if (!c.Creatures.ContainsKey(who) || !effects.ContainsKey(i.Status)) errs.Add($"creature {who}: unknown, or inflicts an unknown effect '{i.Status}'");
         foreach (var id in c.Config.Spec.Healing.FirstThings.Keys) if (c.Materials.GetValueOrDefault(id)?.Use is null) errs.Add($"a new life begins with '{id}', which can't be used");
@@ -561,6 +571,7 @@ public static class ContentValidator
             if (!c.Strings.ContainsKey($"material.{m.Id}.name")) errs.Add($"material {m.Id}: no name in strings.en.json");
             if (!s.GradePrices.ContainsKey(m.Grade)) errs.Add($"material {m.Id}: unknown grade '{m.Grade}'"); if (!kinds.Contains(m.Kind)) errs.Add($"material {m.Id}: unknown kind '{m.Kind}'");
             foreach (var e in m.Use?.Ends ?? []) if (!effects.ContainsKey(e)) errs.Add($"material {m.Id}: ends an unknown effect '{e}'");
+            if (m.Gather is { } way && way is not ("plant" or "ore" or "fish" or "wood")) errs.Add($"material {m.Id}: unknown way to gather it '{way}'");
             foreach (var aspect in m.MotesOff) if (!AspectTags.ContainsKey(aspect)) errs.Add($"material {m.Id}: unknown aspect '{aspect}'");
         }
         foreach (var g in c.Gear.Values)
@@ -573,8 +584,23 @@ public static class ContentValidator
         foreach (var cr in c.Creatures.Values)
         {
             if (cr.Drops is { } drop && (!c.Materials.TryGetValue(drop, out var m) || m.Grade != s.Loot[cr.Tier].MaterialGrade)) errs.Add($"creature {cr.Id}: '{drop}' is no {s.Loot[cr.Tier].MaterialGrade} material");
+            if (cr.Meat is { } meat && c.Materials.GetValueOrDefault(meat)?.Kind != "meat") errs.Add($"creature {cr.Id}: '{meat}' is no meat");
             foreach (var worn in cr.Wears) if (!c.Gear.TryGetValue(worn, out var g) || g.Natural) errs.Add($"creature {cr.Id}: wears unknown gear '{worn}'");
         }
+    }
+
+    /// <summary>Everything a recipe names exists, and a consumable costs 1.2 times what goes into it, to the coin.</summary>
+    private static void CheckRecipes(ContentSet c, List<string> errs)
+    {
+        foreach (var r in c.RecipeDefs)
+        {
+            if (!c.Materials.ContainsKey(r.Makes)) errs.Add($"recipe: makes unknown '{r.Makes}'");
+            if (!Crafting.Stations.Contains(r.Station)) errs.Add($"recipe {r.Makes}: unknown station '{r.Station}'"); if (r.Craft is { } craft && !Crafting.Crafts.Contains(craft)) errs.Add($"recipe {r.Makes}: unknown craft '{craft}'");
+            foreach (var id in r.Takes.Keys) if (!c.Materials.ContainsKey(id)) errs.Add($"recipe {r.Makes}: takes unknown '{id}'");
+            if (r.Takes.Count == 0 == (r.AnyOf is null) || r.Count < 1 || r.Minutes <= 0) errs.Add($"recipe {r.Makes}: takes nothing, makes nothing or needs no time");
+        }
+        foreach (var (kind, skill) in c.Config.Spec.Gathering.Skills) if (!c.Skills.ContainsKey(skill)) errs.Add($"gathering {kind}: unknown skill '{skill}'");
+        foreach (var craft in Crafting.Crafts) if (c.Skills.GetValueOrDefault(craft)?.Category != "craft") errs.Add($"craft {craft}: no such craft skill");
     }
 
     private static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c, bool choice = false, SkillDef? gameOnly = null, bool elements = false)
@@ -589,7 +615,7 @@ public static class ContentValidator
             }
             // What only a played fight counts may be one way among several, never the only one: the simulator couldn't earn it. A game-only skill is free of that.
             if (cl.Counter is { } ct && !Counters.All.Contains(ct) && !((choice || gameOnly is not null) && LiveCounters.All.Contains(ct)) && !(gameOnly is not null && ct == LiveCounters.Casts(gameOnly.Id))) errs.Add($"{owner}: rule uses counter '{ct}', which the simulator does not emit");
-            if (cl.Distinct is { } d && !Counters.DistinctSets.Contains(d) && !((choice || gameOnly is not null) && d == LiveCounters.HeavyTargets)) errs.Add($"{owner}: rule uses unknown distinct set '{d}'");
+            if (cl.Distinct is { } d && !Counters.DistinctSets.Contains(d) && !((choice || gameOnly is not null) && LiveCounters.Sets.Contains(d))) errs.Add($"{owner}: rule uses unknown distinct set '{d}'");
             if (cl.Affinity is { } a && !c.Tags.Contains(a) && !(a is RaceElement.Own or RaceElement.Another && elements && cl.CurrentGte is null)) errs.Add($"{owner}: rule uses unknown tag '{a}'");
             if (cl.TopAffinityAny is { } ta) foreach (var t in ta) if (!c.Tags.Contains(t)) errs.Add($"{owner}: rule uses unknown tag '{t}'");
             if (cl.Owns is { } o && !c.Skills.ContainsKey(o)) errs.Add($"{owner}: rule needs unknown skill '{o}'");

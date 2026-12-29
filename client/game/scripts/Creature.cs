@@ -138,7 +138,11 @@ public sealed partial class Creature : Actor
             case Mood.Warn:
                 TurnToward(YawTo(to), 4, dt); Show(Kind.Stand, 0.2f);
                 if (gap > Kind.Notice * 1.25f || OutOfReach()) { Calm(); break; }
+                if (!_fight.Sees(Foe)) { Calm(); break; }
                 if (_timer <= 0) { _fight.Engage(Foe); Hunt(); }
+                break;
+            case Mood.Chase when !_fight.Sees(Foe):   // it lost the player: it stands and looks about, but its fight isn't over
+                _timer = Math.Max(_timer, 2); TurnToward(Yaw + Mathf.Sin((float)_fight.Time * 1.6f), 2.5f, dt); Show(Kind.Stand, 0.2f);
                 break;
             case Mood.Chase:
                 if (OutOfReach() || gap > Kind.GiveUp || Flat(_player.Position - _home).Length() > Kind.GiveUp * 1.6f || (!_fight.InFight && _timer <= 0)) { GoHome(); break; }
@@ -146,6 +150,7 @@ public sealed partial class Creature : Actor
                 want = Chase(gap, to, dt);
                 break;
             case Mood.WindUp:
+                if (!_fight.Sees(Foe)) { Hunt(); break; }
                 // For the first half it still turns with the player. After that the mark is a promise.
                 if (_timer > _move.WindUp * 0.45f) { TurnToward(YawTo(to), 4, dt); Lay(); }
                 _mark.Fill(1 - (_timer + _impact) / (_move.WindUp + _impact));
@@ -227,7 +232,7 @@ public sealed partial class Creature : Actor
     private bool Watch(float gap, Vector3 to, float dt)
     {
         if (gap > Kind.Notice * 1.25f && !Hostile) _fight.Forgets(Foe);   // it minds its own business again
-        var near = gap < Kind.Notice && !OutOfReach(); var now = _fight.Watches(Foe, dt, gap, Kind.Notice, OffFace(_player.Position), _player.Speed < 0.3f, Hostile, !OutOfReach() && (!near || Sees()));
+        var near = gap < Kind.Notice && !OutOfReach(); var now = _fight.Watches(Foe, dt, gap, Kind.Notice, OffFace(_player.Position), _player.Speed < 0.3f, Hostile, !OutOfReach() && _fight.Sees(Foe) && (!near || Sees()));
         if (now == Awareness.Wary)
         {
             if (!Wary) { Wary = true; if (!_player.Attacking) { _effects.Wonder(this); if (Hostile) Wondered?.Invoke(this); } }

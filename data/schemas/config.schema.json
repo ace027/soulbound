@@ -32,7 +32,10 @@
         "karma",
         "items",
         "status",
-        "healing"
+        "healing",
+        "crafting",
+        "gathering",
+        "food"
       ],
       "properties": {
         "formMultipliers": {
@@ -123,55 +126,179 @@
         "status": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["effects", "controlShares", "controlClearsSeconds", "controlOnTier", "shieldPerPower", "shieldSeconds"],
+          "required": [
+            "effects",
+            "controlShares",
+            "controlClearsSeconds",
+            "controlOnTier",
+            "shieldPerPower",
+            "shieldSeconds"
+          ],
           "properties": {
-            "_comment": { "type": "string" },
+            "_comment": {
+              "type": "string"
+            },
             "effects": {
               "type": "object",
               "additionalProperties": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["seconds"],
+                "required": [
+                  "seconds"
+                ],
                 "properties": {
-                  "seconds": { "type": "number", "exclusiveMinimum": 0 },
-                  "harms": { "type": "boolean" },
-                  "physical": { "type": "boolean" },
-                  "stopsHealing": { "type": "boolean" },
-                  "moves": { "type": "number", "minimum": 0, "maximum": 1 },
-                  "acts": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
-                  "deals": { "type": "number", "minimum": 0, "maximum": 1 },
-                  "misses": { "type": "number", "minimum": 0, "maximum": 1 },
-                  "helpless": { "type": "boolean" },
-                  "flees": { "type": "boolean" },
-                  "endsWhenHurt": { "type": "boolean" },
-                  "control": { "type": "boolean" },
-                  "notOn": { "type": "array", "items": { "type": "string" } }
+                  "seconds": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "harms": {
+                    "type": "boolean"
+                  },
+                  "physical": {
+                    "type": "boolean"
+                  },
+                  "stopsHealing": {
+                    "type": "boolean"
+                  },
+                  "moves": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "acts": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1
+                  },
+                  "deals": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "misses": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "helpless": {
+                    "type": "boolean"
+                  },
+                  "flees": {
+                    "type": "boolean"
+                  },
+                  "endsWhenHurt": {
+                    "type": "boolean"
+                  },
+                  "control": {
+                    "type": "boolean"
+                  },
+                  "notOn": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             },
-            "controlShares": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0, "maximum": 1 } },
-            "controlClearsSeconds": { "type": "number", "minimum": 0 },
-            "controlOnTier": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 } },
-            "shieldPerPower": { "type": "number", "exclusiveMinimum": 0 },
-            "shieldSeconds": { "type": "number", "exclusiveMinimum": 0 }
+            "controlShares": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "controlClearsSeconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "controlOnTier": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "shieldPerPower": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "shieldSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
           }
         },
         "healing": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["perPower", "overTimeMore", "overTimeSeconds", "potionWaitSeconds", "restAfterSeconds", "skillsBetweenPlayers", "potionsBetweenPlayers", "betweenPlayersSeconds", "worksOn", "firstThings"],
+          "required": [
+            "perPower",
+            "overTimeMore",
+            "overTimeSeconds",
+            "potionWaitSeconds",
+            "restAfterSeconds",
+            "skillsBetweenPlayers",
+            "potionsBetweenPlayers",
+            "betweenPlayersSeconds",
+            "worksOn",
+            "firstThings"
+          ],
           "properties": {
-            "_comment": { "type": "string" },
-            "perPower": { "type": "number", "exclusiveMinimum": 0 },
-            "overTimeMore": { "type": "number", "minimum": 1 },
-            "overTimeSeconds": { "type": "number", "exclusiveMinimum": 0 },
-            "potionWaitSeconds": { "type": "number", "minimum": 0 },
-            "restAfterSeconds": { "type": "number", "minimum": 0 },
-            "skillsBetweenPlayers": { "type": "number", "minimum": 0, "maximum": 1 },
-            "potionsBetweenPlayers": { "type": "number", "minimum": 0, "maximum": 1 },
-            "betweenPlayersSeconds": { "type": "number", "minimum": 0 },
-            "worksOn": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
-            "firstThings": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } }
+            "_comment": {
+              "type": "string"
+            },
+            "perPower": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "overTimeMore": {
+              "type": "number",
+              "minimum": 1
+            },
+            "overTimeSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "potionWaitSeconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "restAfterSeconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "skillsBetweenPlayers": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "potionsBetweenPlayers": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "betweenPlayersSeconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "worksOn": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "firstThings": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
           }
         },
         "sparing": {
@@ -310,6 +437,269 @@
                 "additionalProperties": {
                   "type": "string"
                 }
+              }
+            }
+          }
+        },
+        "crafting": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rankAims",
+            "skillAims",
+            "gradeRanks",
+            "neverMisses",
+            "safe",
+            "risky",
+            "minutesPerUnit",
+            "shortWork",
+            "salvage",
+            "salvageByRace",
+            "repairMinutes",
+            "recipeInChest"
+          ],
+          "properties": {
+            "_comment": {
+              "type": "string"
+            },
+            "rankAims": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "skillAims": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "gradeRanks": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              }
+            },
+            "neverMisses": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "safe": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ruined": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "twoLower": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "oneLower": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "asAimed": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "oneHigher": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "risky": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ruined": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "twoLower": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "oneLower": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "asAimed": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "oneHigher": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "minutesPerUnit": {
+              "type": "number",
+              "minimum": 0
+            },
+            "shortWork": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "salvage": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "salvageByRace": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "repairMinutes": {
+              "type": "number",
+              "minimum": 0
+            },
+            "recipeInChest": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "gathering": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seconds",
+            "growsBackDays",
+            "shardChance",
+            "secondUnitChance",
+            "shardChanceWithSkill",
+            "skills"
+          ],
+          "properties": {
+            "_comment": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "growsBackDays": {
+              "type": "number",
+              "minimum": 0
+            },
+            "shardChance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "secondUnitChance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "shardChanceWithSkill": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "skills": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "food": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dishPrice",
+            "cookMinutes",
+            "share",
+            "shareWithSkill",
+            "lastsDays",
+            "hungryAfterDays",
+            "hungryRest",
+            "neverHungry",
+            "helps"
+          ],
+          "properties": {
+            "_comment": {
+              "type": "string"
+            },
+            "dishPrice": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cookMinutes": {
+              "type": "number",
+              "minimum": 0
+            },
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "shareWithSkill": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "lastsDays": {
+              "type": "number",
+              "minimum": 0
+            },
+            "hungryAfterDays": {
+              "type": "number",
+              "minimum": 0
+            },
+            "hungryRest": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "neverHungry": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "helps": {
+              "type": "object",
+              "additionalProperties": {
+                "enum": [
+                  "health",
+                  "core",
+                  "rest"
+                ]
               }
             }
           }

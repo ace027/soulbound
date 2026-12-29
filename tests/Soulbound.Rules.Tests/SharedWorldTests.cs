@@ -209,4 +209,32 @@ public class SharedWorldTests
         Assert.All(bots.SelectMany(b => b.World.Lives).Where(l => l.Vow), l => { Assert.Equal(0, l.PlayerKills); Assert.False(l.Oathbreaker); });
         Assert.All(bots, b => Assert.Equal(b.Lives.Count, b.World.Lives.Count));
     }
+
+    // ---- gear
+
+    [Fact]
+    public void GearIsFoundWornMadeAndSold()
+    {
+        var (_, bots) = Play(3, 60, 20); var lives = bots.SelectMany(b => b.World.GearLives).ToList(); Assert.Equal(bots.Sum(b => b.Lives.Count), lives.Count);
+        double From(string what) => bots.Sum(b => b.World.CoinFrom.GetValueOrDefault(what)); Assert.All(new[] { "gear found", "gear made", "materials and crystals", "meat" }, what => Assert.True(From(what) > 0, what)); Assert.True(From("repairs of found gear") < 0);
+        Assert.Contains(lives, l => l.FineAt >= 0); Assert.All(lives, l => Assert.True(l.FineAt <= l.PlayHours && l.FightsBroken <= l.Fights));
+        // Whoever has no hands, or claws of their own, never got a sword.
+        Assert.All(bots.Where(b => !Outfit.CanHold(b.Life)), b => Assert.Null(b.Life.Belongings!.Main));
+    }
+
+    [Fact]
+    public void WhoeverIsSparedLeavesOnlyCoin()
+    {
+        var (world, bots) = Play(3, 1, 1); var bot = bots[0]; var own = bot.Life.Belongings!; var w = bot.World; Foe Some(string id) => new() { Def = Content.Creatures[id], Level = 1, Lf = 1, Hp = 1, MaxHp = 100 };
+        (int, int, int, int, int, double) Things() => (w.Wallet[Good.Material], w.Wallet[Good.Shard], w.Gear.Units.Values.Sum(), own.Bag.Count, own.Goods.Values.Sum(), w.CoinFrom.Values.Sum()); double Earned() => w.CoinEarnedByStage.Sum();
+        var before = Things(); var coin = Earned(); for (var i = 0; i < 50; i++) world.OnSpared(bot, [Some("bandit"), Some("dire_boar")], 1); Assert.Equal(before, Things()); Assert.Equal(50 * Spec.Economy.CreatureCoin["lesser"] / 2.0, Earned() - coin, 6);
+        world.OnKills(bot, [.. Enumerable.Repeat(Some("dire_boar"), 50)], 1); Assert.NotEqual(before, Things());
+    }
+
+    [Fact]
+    public void WithoutGearTheWorldIsWhatItWas()
+    {
+        var (_, bots) = Play(3, 20, 5, new WorldSwitches(Gear: false)); Assert.All(bots, b => { Assert.Null(b.Life.Belongings); Assert.Empty(b.World.CoinFrom); Assert.Empty(b.World.GearLives); });
+        Assert.False(new SharedWorld(Content, 1, new WorldSwitches(Economy: false)).On.Gear);   // no coin, no trade in gear
+    }
 }

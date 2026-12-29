@@ -111,6 +111,17 @@ def talk(t):
     t.same(a, b, "Posy", "killed as soon as somebody answered, the answer stands")
 
 
+def work(t):
+    born(t)
+    a = t.game("--saving=work")
+    b = t.game("--saving=work-again")
+    t.same(a, b, "At the bench", "closed in the middle of work, it goes on where it was")
+    a = t.game("--saving=pick")
+    b = t.game("--saving=pick-again")
+    t.same(a, b, "By the herb", "so does picking an herb")
+    t.game("--saving=picked")
+
+
 def fallen(t):
     born(t)
     left = int(told(t.game("--saving=fall"), "Hour left:"))
@@ -203,7 +214,7 @@ TESTS = [
     whole("fights", 100, [13.5, 33, 61.2, 80]), whole("skills", 80, [7.7, 20, 31, 44.4, 60], "--spells"), whole("rebirths", 100, [14, 18, 24, 38, 50, 66, 80, 94], "--careless"),
     whole("rescues", 90, [10, 21, 40, 55], "--careless", "--rescue"), whole("rewind", 50, [6, 21, 33], "--gift=rewind", "--race=elf", "--spells"), whole("slime", 50, [9, 25, 38], "--gift=borrowed_time", "--race=slime", "--careless"),
     whole("bow", 60, [8.3, 20, 37.7], "--weapon=bow"), ("before_things", before_things),
-    ("fight", fight), ("talk", talk), ("fallen", fallen), ("crash", crash), ("unreadable", unreadable), ("anew", anew), ("windows", windows),
+    ("fight", fight), ("talk", talk), ("work", work), ("fallen", fallen), ("crash", crash), ("unreadable", unreadable), ("anew", anew), ("windows", windows),
 ]
 
 

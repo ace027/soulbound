@@ -11,13 +11,16 @@ namespace Soulbound.Game;
 public partial class World : Node3D
 {
     /// <summary>Raise this when the land, a building or a floor moves. Saved lives then wake at the wayshrine, instead of inside a wall.</summary>
-    public const int Layout = 1;
+    public const int Layout = 2;   // 2 came with the places to work at, in the town and outside its gate
 
     private readonly List<(Vector2 At, float Radius)> _solid = [];
     /// <summary>The same, by the squares of the land each one reaches into. Finding the ways of thirty people asks a million times what stands somewhere.</summary>
     private readonly Dictionary<Vector2I, List<(Vector2 At, float Radius)>> _near = [];
     private const float Square = 4;
     private readonly List<Node3D> _souls = [], _shrines = [];
+    /// <summary>Where the trees and the rocks stand, and how thick they are.</summary>
+    internal List<(Vector2 At, float Radius)> Trees { get; } = [];
+    internal List<(Vector2 At, float Radius)> Rocks { get; } = [];
     private readonly RandomNumberGenerator _rng = new() { Seed = 20261227 };
     private Flora _flora = null!;
     private Town _town = null!;
@@ -246,6 +249,7 @@ public partial class World : Node3D
             list.Add(new Transform3D(new Basis(Vector3.Up, _rng.RandfRange(0, Mathf.Tau)).Scaled(Vector3.One * scale), On(at.X, at.Y) - new Vector3(0, sink, 0)));
             if (solid <= 0 || at.DistanceTo(Land.Middle) > Land.PlayRadius + 5) return;
             Block(at, solid * scale);
+            if (model.StartsWith("rock")) Rocks.Add((at, solid * scale)); else if (model != "poplar") Trees.Add((at, solid * scale));
             var cell = new Vector2I(Mathf.FloorToInt(at.X / 64), Mathf.FloorToInt(at.Y / 64)); if (!trunks.TryGetValue(cell, out var body)) trunks[cell] = body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 };
             var rock = model.StartsWith("rock"); body.AddChild(new CollisionShape3D { Shape = rock ? new SphereShape3D { Radius = solid * scale } : new CylinderShape3D { Radius = solid * scale, Height = 6 }, Position = On(at.X, at.Y) + Vector3.Up * (rock ? 0 : 2.5f) });
         }
