@@ -165,11 +165,11 @@ public partial class Main : Node3D
     private void BeginLife(LifeState life, bool again = false)
     {
         if (_soul.Lives == 0 && !again) { if (_trained) Train(life); if (_spells) TrainSpells(life); Teach(life, _knows); }
-        if (!again || _world.Wide is null) life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); foreach (var b in _beasts) b.QueueFree(); _beasts.Clear(); _steed?.QueueFree(); _steed = null; _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
         // Critical hits and the land's dangers have dice of their own, begun from the first ones without throwing them.
         var from = Luck; SettleIn(life);
+        if (!again || _world.Wide is null || life.World!.Moved) life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");   // only now is it known which world this is
         _fight = new LiveCombat(_content, life, Areas.Region(_content, life.CurrentRegion), _even ?? _chance, _even is null ? new SavedLuck(from * 31 + 7) : null, new SavedLuck(from * 37 + 11));
         var body = Body.Of(_content, life.Race);
         AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => _tried ?? SoulLight.Of(_content, _soul, life)); _player.Aura.Shown = SquareLook.Wide; _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + StartAt, 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
