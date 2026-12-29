@@ -2474,6 +2474,802 @@
       ]
     },
     {
+      "id": "wisp",
+      "number": 13,
+      "category": "spirit",
+      "kind": "spirit",
+      "startClass": "weakest",
+      "rarity": "common",
+      "baseArmor": 0,
+      "affinityBonusTags": [
+        "light",
+        "magic"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "possess_object",
+        "number": 213
+      },
+      "forms": [
+        {
+          "id": "lantern_wisp",
+          "stage": 2,
+          "from": [
+            "wisp"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "light",
+                "mercy",
+                "exploration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ember_wisp",
+          "stage": 2,
+          "from": [
+            "wisp"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "fire",
+                "crafting"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "shade_wisp",
+          "stage": 2,
+          "from": [
+            "wisp"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "dark",
+                "stealth"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "beacon_wisp",
+          "stage": 3,
+          "from": [
+            "lantern_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "cinder_wisp",
+          "stage": 3,
+          "from": [
+            "ember_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "murk_wisp",
+          "stage": 3,
+          "from": [
+            "shade_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lightkeeper",
+          "stage": 4,
+          "from": [
+            "beacon_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hearth_spirit",
+          "stage": 4,
+          "from": [
+            "cinder_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "poltergeist",
+          "stage": 4,
+          "from": [
+            "murk_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "body_thief",
+          "stage": 4,
+          "from": [
+            "murk_wisp"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lighthouse_spirit",
+          "stage": 5,
+          "from": [
+            "lightkeeper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "home_guardian",
+          "stage": 5,
+          "from": [
+            "hearth_spirit"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tempest_poltergeist",
+          "stage": 5,
+          "from": [
+            "poltergeist"
+          ],
+          "rule": null
+        },
+        {
+          "id": "skinwalker",
+          "stage": 5,
+          "from": [
+            "body_thief"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dawn_warden",
+          "stage": 6,
+          "from": [
+            "lighthouse_spirit"
+          ],
+          "rule": null
+        },
+        {
+          "id": "kindred_flame",
+          "stage": 6,
+          "from": [
+            "home_guardian",
+            "lighthouse_spirit"
+          ],
+          "rule": null
+        },
+        {
+          "id": "phantom_host",
+          "stage": 6,
+          "from": [
+            "tempest_poltergeist",
+            "skinwalker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "guardian_light",
+          "stage": 7,
+          "from": [
+            "dawn_warden"
+          ],
+          "rule": null
+        },
+        {
+          "id": "phantom_lord",
+          "stage": 7,
+          "from": [
+            "phantom_host"
+          ],
+          "rule": null
+        },
+        {
+          "id": "incarnate",
+          "stage": 7,
+          "from": [
+            "kindred_flame"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "dryad",
+      "number": 14,
+      "category": "spirit",
+      "kind": "spirit",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 0,
+      "affinityBonusTags": [
+        "earth",
+        "mercy"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "root_bond",
+        "number": 214
+      },
+      "forms": [
+        {
+          "id": "bloom_dryad",
+          "stage": 2,
+          "from": [
+            "dryad"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "mercy",
+                "healing",
+                "growth",
+                "social"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "thorn_dryad",
+          "stage": 2,
+          "from": [
+            "dryad"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "seedwalker",
+          "stage": 2,
+          "from": [
+            "dryad"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "exploration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "petal_dryad",
+          "stage": 3,
+          "from": [
+            "bloom_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bramble_dryad",
+          "stage": 3,
+          "from": [
+            "thorn_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "far_rooted_dryad",
+          "stage": 3,
+          "from": [
+            "seedwalker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grove_tender",
+          "stage": 4,
+          "from": [
+            "petal_dryad",
+            "far_rooted_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "verdant_healer",
+          "stage": 4,
+          "from": [
+            "petal_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "barkskin",
+          "stage": 4,
+          "from": [
+            "bramble_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blight_dryad",
+          "stage": 4,
+          "from": [
+            "bramble_dryad"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "cruelty"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "grove_warden",
+          "stage": 5,
+          "from": [
+            "grove_tender"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sapsinger",
+          "stage": 5,
+          "from": [
+            "verdant_healer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ironbark",
+          "stage": 5,
+          "from": [
+            "barkskin"
+          ],
+          "rule": null
+        },
+        {
+          "id": "rotroot",
+          "stage": 5,
+          "from": [
+            "blight_dryad"
+          ],
+          "rule": null
+        },
+        {
+          "id": "verdant_elder",
+          "stage": 6,
+          "from": [
+            "grove_warden",
+            "sapsinger"
+          ],
+          "rule": null
+        },
+        {
+          "id": "old_guard",
+          "stage": 6,
+          "from": [
+            "ironbark"
+          ],
+          "rule": null
+        },
+        {
+          "id": "canker_queen",
+          "stage": 6,
+          "from": [
+            "rotroot"
+          ],
+          "rule": null
+        },
+        {
+          "id": "world_tree_avatar",
+          "stage": 7,
+          "from": [
+            "verdant_elder"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elder_treant",
+          "stage": 7,
+          "from": [
+            "old_guard"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blightheart",
+          "stage": 7,
+          "from": [
+            "canker_queen"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "elemental",
+      "number": 15,
+      "category": "spirit",
+      "kind": "spirit",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 0,
+      "affinityBonusTags": [
+        "own_element"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "elements": [
+        "fire",
+        "water",
+        "earth",
+        "wind"
+      ],
+      "naturalAttackTags": [
+        "own_element"
+      ],
+      "damageTaken": {
+        "own_element": 0,
+        "opposite_element": 2
+      },
+      "lockedSkill": {
+        "id": "elemental_core",
+        "number": 215
+      },
+      "forms": [
+        {
+          "id": "greater_elemental",
+          "stage": 2,
+          "from": [
+            "elemental"
+          ],
+          "rule": [
+            {
+              "anyOf": [
+                {
+                  "affinity": "own_element",
+                  "lifetimeGte": 500
+                },
+                {
+                  "counter": "minutes_in_element",
+                  "gte": 80
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "twin_elemental",
+          "stage": 2,
+          "from": [
+            "elemental"
+          ],
+          "rule": [
+            {
+              "affinity": "another_element",
+              "lifetimeGte": 300
+            }
+          ]
+        },
+        {
+          "id": "surging_elemental",
+          "stage": 3,
+          "from": [
+            "greater_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "twinned_elemental",
+          "stage": 3,
+          "from": [
+            "twin_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elemental_knight",
+          "stage": 4,
+          "from": [
+            "surging_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elemental_lord",
+          "stage": 4,
+          "from": [
+            "surging_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "compound_elemental",
+          "stage": 4,
+          "from": [
+            "twinned_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elemental_warden",
+          "stage": 5,
+          "from": [
+            "elemental_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "rift_lord",
+          "stage": 5,
+          "from": [
+            "elemental_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "confluence",
+          "stage": 5,
+          "from": [
+            "compound_elemental"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sealed_spirit",
+          "stage": 6,
+          "from": [
+            "elemental_warden"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plane_herald",
+          "stage": 6,
+          "from": [
+            "rift_lord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elemental_nexus",
+          "stage": 6,
+          "from": [
+            "confluence"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elemental_monarch",
+          "stage": 7,
+          "from": [
+            "plane_herald"
+          ],
+          "rule": null
+        },
+        {
+          "id": "primordial",
+          "stage": 7,
+          "from": [
+            "elemental_nexus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "djinn",
+          "stage": 7,
+          "from": [
+            "sealed_spirit"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "fae",
+      "number": 16,
+      "category": "spirit",
+      "kind": "spirit",
+      "startClass": "average",
+      "rarity": "rare",
+      "baseArmor": 0,
+      "affinityBonusTags": [
+        "trickery",
+        "magic"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "glamour",
+        "number": 216
+      },
+      "forms": [
+        {
+          "id": "pixie",
+          "stage": 2,
+          "from": [
+            "fae"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "trickery",
+                "exploration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "court_fae",
+          "stage": 2,
+          "from": [
+            "fae"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "social",
+                "trade",
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sprite",
+          "stage": 3,
+          "from": [
+            "pixie"
+          ],
+          "rule": null
+        },
+        {
+          "id": "courtier",
+          "stage": 3,
+          "from": [
+            "court_fae"
+          ],
+          "rule": null
+        },
+        {
+          "id": "trickster",
+          "stage": 4,
+          "from": [
+            "sprite"
+          ],
+          "rule": null
+        },
+        {
+          "id": "changeling",
+          "stage": 4,
+          "from": [
+            "sprite",
+            "courtier"
+          ],
+          "rule": null
+        },
+        {
+          "id": "summer_knight",
+          "stage": 4,
+          "from": [
+            "courtier"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "mercy",
+                "light"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "winter_knight",
+          "stage": 4,
+          "from": [
+            "courtier"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "cruelty",
+                "cold",
+                "ice"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "puck",
+          "stage": 5,
+          "from": [
+            "trickster"
+          ],
+          "rule": null
+        },
+        {
+          "id": "fetch",
+          "stage": 5,
+          "from": [
+            "changeling"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sun_sworn",
+          "stage": 5,
+          "from": [
+            "summer_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "frost_sworn",
+          "stage": 5,
+          "from": [
+            "winter_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "seasonal_herald",
+          "stage": 6,
+          "from": [
+            "sun_sworn",
+            "frost_sworn"
+          ],
+          "rule": null
+        },
+        {
+          "id": "huntsman_of_the_hollow",
+          "stage": 6,
+          "from": [
+            "frost_sworn",
+            "puck"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mortal_mask",
+          "stage": 6,
+          "from": [
+            "fetch"
+          ],
+          "rule": null
+        },
+        {
+          "id": "fae_monarch",
+          "stage": 7,
+          "from": [
+            "seasonal_herald"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wild_hunt_master",
+          "stage": 7,
+          "from": [
+            "huntsman_of_the_hollow"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mortal_born",
+          "stage": 7,
+          "from": [
+            "mortal_mask"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
       "id": "mycelium",
       "number": 17,
       "category": "spirit",

@@ -140,6 +140,16 @@ python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... 
 
 Reports: `reports/batch-run22.md` and `reports/world-run22.md` (the current code), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
+### Run 26 (Wisp, Dryad, Elemental and Fae; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The four other Spirits join the Mycelium. Reports: `reports/first-lives-spirits.md`, `reports/batch-compare-run25-run26.md`.
+
+- **First lives.** Stage 2 within 25 hours: Fae 98.4%, Dryad 98.0%, Wisp 92.9%, Elemental 78.8%. Nothing past Stage 2 can be counted yet, except three forms behind locked ones.
+- **Spirits die more.** 14.1% to 16.4% of their first lives end in a death within 25 hours, against 3.0% to 8.9% for the races of runs 23 to 25. Over all lives, deaths rise from 10.9% to 14.6%.
+- **Twin Elemental never happens.** It needs 300 in a second element, and none of 20,000 Elementals got there. Greater Elemental opens by living two days where the element is strong.
+- **An Elemental can't be hurt by its own element.** The design says immune, so nothing was changed. 3.9% of Fighter Elementals use it: born with fire, they kill Magma Titans, a champion, at no risk.
+- **Fewer lives end in Stages 3 to 5:** 22.0% to 19.3%, still a fail.
+
 ### Run 25 (Skeleton, Ghoul, Revenant and Banshee; 20 seeds, 1,000 bots; medians with 90% ranges)
 
 The four Undead join. Reports: `reports/first-lives-undead.md`, `reports/batch-compare-run24-run25.md`. **They look weaker than they will be:** "healed by dark damage" isn't built.

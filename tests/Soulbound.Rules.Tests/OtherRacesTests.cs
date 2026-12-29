@@ -37,6 +37,10 @@ public class OtherRacesTests
     [InlineData("ghoul", 23, "undead", "weak", "common", "corpse_feast", 222, "absorb,dark", 16)]
     [InlineData("revenant", 24, "undead", "average", "uncommon", "grudge", 223, "dark,vengeance", 18)]
     [InlineData("banshee", 25, "undead", "average", "rare", "wail", 224, "sound,spirit", 18)]
+    [InlineData("wisp", 13, "spirit", "weakest", "common", "possess_object", 213, "light,magic", 20)]
+    [InlineData("dryad", 14, "spirit", "average", "uncommon", "root_bond", 214, "earth,mercy", 20)]
+    [InlineData("elemental", 15, "spirit", "average", "uncommon", "elemental_core", 215, "own_element", 16)]
+    [InlineData("fae", 16, "spirit", "average", "rare", "glamour", 216, "magic,trickery", 18)]
     public void EachRaceMatchesItsRosterRow(string id, int number, string category, string start, string rarity, string skill, int skillNumber, string bonusTags, int forms)
     {
         var r = Content.Races[id];
@@ -62,6 +66,17 @@ public class OtherRacesTests
     }
 
     [Theory]
+    [InlineData("wisp")]
+    [InlineData("dryad")]
+    [InlineData("elemental")]
+    [InlineData("fae")]
+    public void ASpiritStartsWithTheResonanceOfASpirit(string id)
+    {
+        var s = LifeEngine.Derive(NewLife(id));
+        Assert.True(s.Spirit); Assert.Equal(90, s.MaxHp);   // Resonance stands in for HP
+    }
+
+    [Theory]
     [InlineData("dire_wolf", "melee")]
     [InlineData("shadow_wolf", "dark,mercy,night,sense,stealth")]
     [InlineData("storm_hawk", "lightning,wind")]
@@ -81,6 +96,17 @@ public class OtherRacesTests
     [InlineData("vengeful_revenant", "cruelty")]
     [InlineData("keening_banshee", "combat,sound")]
     [InlineData("veiled_banshee", "sense,stealth")]
+    [InlineData("lantern_wisp", "exploration,light,mercy")]
+    [InlineData("ember_wisp", "crafting,fire")]
+    [InlineData("shade_wisp", "dark,stealth")]
+    [InlineData("bloom_dryad", "growth,healing,mercy,social")]
+    [InlineData("thorn_dryad", "combat")]
+    [InlineData("seedwalker", "exploration")]
+    [InlineData("blight_dryad", "cruelty")]
+    [InlineData("pixie", "exploration,trickery")]
+    [InlineData("court_fae", "combat,social,trade")]
+    [InlineData("summer_knight", "light,mercy")]
+    [InlineData("winter_knight", "cold,cruelty,ice")]
     public void ABranchOpensOnExactlyItsAffinities(string form, string tags)
     {
         foreach (var tag in Content.Tags)
@@ -100,6 +126,7 @@ public class OtherRacesTests
     [InlineData("bone_veteran", Counters.FightsWon, 30)]
     [InlineData("death_knight", Counters.ChampionKills, 3)]
     [InlineData("vengeful_revenant", Counters.KillerKindKills, 10)]
+    [InlineData("greater_elemental", Counters.MinutesInElement, 80)]
     public void ADeedOpensItsFormOnlyWhenDone(string form, string counter, int needed)
     {
         var l = NewLife(RaceOf(form));
@@ -114,6 +141,7 @@ public class OtherRacesTests
             "dire_wolf", "shadow_wolf", "dusk_stalker", "moon_wolf", "storm_hawk", "dusk_owl", "moon_owl", "viper", "constrictor", "cave_bear", "frost_bear", "grove_bear",
             "siren_lamia", "marsh_lamia", "ogre_brute", "ogre_seer", "ogre_warlord",
             "skeleton_warrior", "skeleton_mage", "gravekeeper", "bone_veteran", "death_knight", "ghast", "vengeful_revenant", "keening_banshee", "veiled_banshee",
+            "lantern_wisp", "ember_wisp", "shade_wisp", "bloom_dryad", "thorn_dryad", "seedwalker", "blight_dryad", "greater_elemental", "twin_elemental", "pixie", "court_fae", "summer_knight", "winter_knight",
         ];
         Assert.Equal(open.Order(), Others.SelectMany(r => r.Forms).Where(f => f.Rule is not null).Select(f => f.Id).Order());
     }
@@ -199,5 +227,65 @@ public class OtherRacesTests
         SoulEngine.Distill(Content, soul, NewLife());
         var l = Fight(LifeEngine.Create(Content, Content.Races["revenant"], 0, soul), "dire_boar", new FightResult());
         Assert.Null(soul.LastKiller); Assert.Equal(0, l.Counter(Counters.KillerKindKills));
+    }
+
+    private static LifeState Born(string race, string element) { var l = NewLife(race); LifeEngine.ChooseElement(l, element); return l; }
+
+    [Fact]
+    public void AnElementalTakesNothingFromItsElementAndDoubleFromTheOpposite()
+    {
+        var l = Born("elemental", "fire");
+        Assert.Equal((0, 2, 1), (l.DamageTakenFrom(["fire"]), l.DamageTakenFrom(["water"]), l.DamageTakenFrom(["earth"])));
+        Assert.Equal((2, 0), (Born("elemental", "earth").DamageTakenFrom(["wind"]), Born("elemental", "wind").DamageTakenFrom(["wind"])));
+    }
+
+    [Fact]
+    public void AnElementIsChosenOnceAndOnlyFromTheRacesOwn()
+    {
+        Assert.Equal(["earth", "fire", "water", "wind"], Content.Races["elemental"].Elements.Order());
+        Assert.Throws<ArgumentException>(() => LifeEngine.ChooseElement(Born("elemental", "fire"), "water"));
+        Assert.Throws<ArgumentException>(() => Born("elemental", "light"));
+        Assert.Throws<ArgumentException>(() => Born("human", "fire"));
+    }
+
+    [Fact]
+    public void ItsOwnElementGrowsFasterAndOpensGreaterElementalAt500()
+    {
+        var l = Born("elemental", "wind"); LifeEngine.AddEvent(l, ["wind", "fire"], 1, 1, "x", 1, 1);
+        Assert.Equal(1.25, l.Lifetime["wind"] / l.Lifetime["fire"], 9);
+        l = Born("elemental", "wind"); l.Lifetime["fire"] = 500; l.Lifetime["wind"] = 499; Assert.False(LifeEngine.RuleHolds(l, Form("greater_elemental").Rule));
+        l.Lifetime["wind"] = 500; Assert.True(LifeEngine.RuleHolds(l, Form("greater_elemental").Rule));
+    }
+
+    [Fact]
+    public void ATwinElementalNeeds300InAnElementThatIsNotItsOwn()
+    {
+        var l = Born("elemental", "wind"); l.Lifetime["wind"] = 900; l.Lifetime["light"] = 900; l.Lifetime["fire"] = 299;
+        Assert.False(LifeEngine.RuleHolds(l, Form("twin_elemental").Rule));
+        l.Lifetime["fire"] = 300; Assert.True(LifeEngine.RuleHolds(l, Form("twin_elemental").Rule));
+    }
+
+    [Fact]
+    public void TimeWhereItsElementIsStrongCounts()
+    {
+        var strong = Content.Regions.Values.First(r => r.Aether.GetValueOrDefault("fire", 1) > 1); var weak = Content.Regions.Values.First(r => r.Aether.GetValueOrDefault("fire", 1) <= 1);
+        var l = Born("elemental", "fire"); l.CurrentRegion = strong.Id; LifeEngine.Advance(l, 30, playing: true); l.CurrentRegion = weak.Id; LifeEngine.Advance(l, 30, playing: true);
+        Assert.Equal(30, l.Counters[Counters.MinutesInElement]);
+    }
+
+    [Fact]
+    public void ASavedLifeKeepsItsElement()
+    {
+        var room = new MemoryStream(); SavedLife.Write(Born("elemental", "earth"), new BinaryWriter(room)); room.Position = 0;
+        var l = SavedLife.Read(Content, new BinaryReader(room));
+        Assert.Equal(("earth", 2), (l.Element, l.DamageTakenFrom(["wind"])));
+    }
+
+    [Fact]
+    public void TheValidatorRefusesAnElementWordForARaceWithoutElements()
+    {
+        var c = ContentSet.Load(DataDir); c.Races["human"].AffinityBonusTags = ["own_element"]; c.Races["elemental"].Elements = ["fire", "lightning"];
+        var errors = ContentValidator.Validate(c);
+        Assert.Contains(errors, e => e.Contains("race human") && e.Contains("own_element")); Assert.Contains(errors, e => e.Contains("race elemental") && e.Contains("lightning"));
     }
 }
