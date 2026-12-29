@@ -181,6 +181,16 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 - `WillArts.cs`: one `WillArts` for a life. It answers for Proficiency, Discipline, Drive, `Surge`, `Imbue`, `CutsSpell`, `Presses` and `Clash`, and for magic and Will together (`Divided`, `Carry`, `StabilityOf`). The caller owns the meter and the clock.
 - **For whoever connects this:** save `WillRecord` with the life. Call `BeginFight` when a fight begins, `Learn` with the affinity earned by each weapon family, and `Landed` when a built technique hits. Use `Cut`, not `CutsSpell`, on a creature, because a cut counts as control. A technique that carries a weave leaves one mark and sets off one reaction. Before connecting, measure Drive for Beasts and Dragonkin alone, on 20 paired seeds. Only a technique's first hit builds Will. `discipline.speechForms` is empty: which forms give a beast speech isn't decided. The skills Spellblade and Unison need their entries first; Humans may earn Spellblade at rank 2 in both.
 
+## Race skills (rules only)
+
+What the skills of the races and forms do, for the races that can't be played yet. So far the Undead: Skeleton, Ghoul, Revenant and Banshee. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
+
+- `RaceSkills.cs` holds the data's shape and the validator. `Of(life)` lists the skills a life has: a form's skill stays for the whole life. `BodyOf(life)` says what its body can and can't do, where the newest form's number counts. `Plan` says what one use does and costs.
+- `RacePowers.cs`: one `RacePowers` for a life answers what the fight asks: `Struck` and `Reflects`, `Deals`, `Blow`, `Rise`, `Meal`, `Sun`, `Consecrated`, `Mends` and so on. It changes only its `RaceRecord`. The caller owns health, Will, motes and the clock.
+- **A skill is data only** while it uses blocks that exist. A race is in the file with every skill of its tree or not at all, and the validator holds each skill to the budget of its stage.
+- **A skill that needs something the game lacks** names it in `waits`. A test lists all of these: take a skill off the list when you build it.
+- **For whoever connects this:** save `RaceRecord` with the life. `Struck` wants the damage after armor, because it counts `damageTaken` itself: don't use `LifeState.DamageTakenFrom` as well. Only one death save fires in a fight, or in 60 seconds outside one, so tell `Rise` whether one has. Reflected damage sets off nothing and builds no Will. A corpse can be used once.
+
 ## The calendar and the rifts (rules only)
 
 `Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.
