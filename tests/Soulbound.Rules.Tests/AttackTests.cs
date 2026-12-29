@@ -78,6 +78,14 @@ public class AttackTests
         foe = p.Fight.Attack(Who("posy_millard"), false)!; p.Strike(foe); p.Fight.TellsAGuard(foe); Assert.Equal((crown - 10, 50), (p.With(Crown), p.Fight.Fine)); p.Rest(); Assert.Equal(crown - 10, p.With(Crown)); Assert.False(p.Fight.InFight);
     }
 
+    [Fact]
+    public void AGuardHearsOfItAlsoWhenTheFightIsLongOver()
+    {
+        var p = new Played { Seen = false }; var foe = p.Fight.Attack(Who("posy_millard"), false)!; Assert.False(p.Fight.TellsAGuard(foe)); p.Rest();   // no blow had landed
+        foe = p.Fight.Attack(Who("posy_millard"), false)!; p.Strike(foe); p.Rest(); Assert.Equal((false, 0), (p.Fight.InFight, p.Fight.Fine)); Assert.True(p.Fight.TellsAGuard(foe)); Assert.Equal(50, p.Fight.Fine); Assert.True(p.Fight.PayFine()); Assert.False(p.Fight.TellsAGuard(foe));
+        var both = new Played(); foe = both.Fight.Attack(Who("posy_millard"), false)!; both.Strike(foe); both.Fight.Leaves(foe); both.Rest(); Assert.True(foe.Spared); Assert.False(both.Fight.InFight); Assert.Equal(0, both.Life.Mercy);
+    }
+
     // ---- what a death costs --------------------------------------------------------------------
 
     [Fact]
@@ -114,7 +122,7 @@ public class AttackTests
     [Fact]
     public void TheKillerHearsTheLastWordsButTheyAreNoDeed()
     {
-        var p = new Played(); p.Kill("posy_millard"); p.Rest(); p.Fight.CalmDown(); p.Fight.HearLastWords(Who("posy_millard")); Assert.Equal("posy_millard", p.Fight.CarriesWordsFor(Who("tibb_millard"))); Assert.True(p.Fight.TellLastWords(Who("tibb_millard"), "posy_millard")); Assert.Equal(0, p.Life.Counter(Counters.LastWordsTold));
+        var p = new Played(); Assert.Null(Losses.Unheard(p.Life, "posy_millard")); p.Kill("posy_millard"); Assert.Equal("posy_millard", Losses.Unheard(p.Life, "posy_millard")); p.Rest(); p.Fight.CalmDown(); p.Fight.HearLastWords(Who("posy_millard")); Assert.Null(Losses.Unheard(p.Life, "posy_millard")); p.Fight.HearLastWords(Who("posy_millard")); Assert.Equal("posy_millard", p.Fight.CarriesWordsFor(Who("tibb_millard"))); Assert.True(p.Fight.TellLastWords(Who("tibb_millard"), "posy_millard")); Assert.Equal(0, p.Life.Counter(Counters.LastWordsTold));
     }
 
     // ---- who comes after -----------------------------------------------------------------------

@@ -175,7 +175,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Regard.** A person keeps their 8 strongest memories of a life. From 5 they are a friend, from 20 a close friend, and at -10 or less they are an enemy, who answers a request only to a threat. Small talk and gifts can mend that. News goes round Dawnwick in a day and reaches the same faction's people elsewhere in three. What someone only heard counts 2 at most, and plain talks aren't news. The next life starts as a stranger.
 - **Who isn't welcome in Dawnwick** (Goblins, until they are Hobgoblins) is turned away by everyone inside. The trader at the gate and the people on the farms talk to anyone.
 - **What it teaches:** every request counts as social, a lie also as deceit and a threat as cruelty. That is what makes the Human's Noble form possible.
-- **Not yet:** amends, guards who help you in a fight of your own, and hurting people. Blows pass by them.
+- **Not yet:** guards who help you in a fight of your own. Blows pass by people unless you choose to attack them (see below).
 - `data/people.json` says who they are and holds every number; what they say is in `data/strings.en.json` under `person.`, `trait.` and `ui.talk.`. `src/Soulbound.Rules/People.cs` decides everything (`People` for opinions and chances, `LiveCombat` for talks and gifts). In the client, `Folk` places them and finds their ways, `Talking` ties it together and `TalkScreen` is the page. They wear the Human's body in the color of their faction until they get their own.
 - **Some lines state a rule of the game** (what a stall pays, how a broken blade cuts). The test `WhatPeopleSayAboutTheRulesIsTrue` names each line, and fails when the rule changes.
 
@@ -197,7 +197,27 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **A fine.** If a guard within 15 m sees a threat that cost standing, he comes when the talk is over: 10 coin for each point lost, or a day outside the gate. Paying gives half of the standing back. The person still has to be asked. Races the town keeps out anyway lose nothing by refusing.
 - **Forgiven by a faction.** Whoever cost themselves standing, was Hostile and becomes Trusted again. Three counters wait for races that come later: `people_made_right`, `factions_forgave` and `last_words_told`.
 - **Losing somebody.** `close` in `people.json` says who is family or a close friend of whom, always both ways. When one dies, the others mourn for three days and give no work, and promises to them wait. Whoever knows that the player did it takes 30 off their regard: those who saw it at once, the others when the news reaches them. If nobody saw it, nobody is blamed. Last words go to somebody who was close, or to the gravekeeper if nobody is left. A killer gets no thanks for them, and it counts for no deed.
-- Nobody can die in play yet. That comes with attacks on townspeople, and `LiveCombat.Dies` is what they will call.
+
+## Attacking people
+
+`Attacks.cs` holds the rules, `Attacking.cs` puts them in the world. First values, not yet played.
+
+- **It always takes a choice.** "Attack them" is the last thing that can be said in a talk. It lists what it costs and asks once more, with No selected. It isn't there for children, in the temple and its garden, within 10 m of a shrine, during a raid, or while the Peaceful Vow is kept.
+- **How they fight** follows from their own level: like a lesser creature, from 10 like a common one, from 15 like an elite one. The brave and those from level 10 fight back, the others run for a guard. A `Creature` stands in for them while it lasts (`Main.TurnInto`), and they walk back to their day afterwards.
+- **What it costs.** The first blow somebody sees is a wrong like any other, 5 with their faction, and a guard asks for the fine in the middle of it. Strike on, or strike again, and the guards within 40 m come until the player is 60 m away or falls, and the gate is shut for a day. Burning and bleeding are no second blow. A blow nobody saw is told by the one who was struck, once they are out of the fight. A death costs 20 more, 10 for a guard, and 5 points of cruelty unless they came at the player first.
+- **What it gives:** nothing. No experience, coin, loot, skill, mastery, kill or mercy.
+- **The dying** lie there for a minute and have a word for somebody they loved.
+- **Somebody new** has the post after three days, or the next morning for the innkeeper, the healer and the gate trader, whose stall goes on in between. The world's seed picks one of 400 names, with 8 ways to talk. They know nobody. `People.Now` says who has a post, `People.Was` who had it.
+- **In a raid** there is nobody at a dead guard's post. With no guard left, the raiders go after 45 seconds, and no town is lost.
+
+## Being hunted
+
+`Patrols.cs` holds the rules, `Hunting.cs` puts them in the world. First values, not yet played.
+
+- **Once a day**, at an hour the world's seed picks between 8 and 20, the faction that thinks worst of a Hunted player sends people for the bounty: two soldiers from −60, three from −70, four from −80, and a leader with three from −90. Only in the open, more than 150 m from the town, never in a fight, a raid or a dungeon, never against a vow-keeper, and not in the first five days of a life.
+- **They come** from 60 m away with a word about the direction, go to where the player was last seen, and look around there. After 90 seconds without a sight of the player they give up for that day. The town, the gate stall and a dungeon end it too.
+- **Falling to them** pays the bounty: the faction's opinion goes to −59, also if somebody helps the player up. Beating them costs nothing more and pays like other foes of their kind.
+- **Guards** go for whoever the Crown hunts within 15 m. Within 6 m of the trader outside the south gate nobody does, so there is a way back: she has one small job a day for the Hunted, and nothing else.
 
 ## Quests, promises and lessons
 
@@ -345,6 +365,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
 - `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives, trades at the gate, reads the standing page, and lets foes go or doesn't. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
 - `--amends`: threatens and lies, pays a guard, goes outside for a day, makes it right in coin and by a job, and loses somebody. `--amend-shots=FOLDER` saves pictures of it.
+- `--attacks`: attacks people, is fined and chased, hears last words, meets newcomers, survives raids with dead guards, walks to the gate trader while Hunted, and meets every kind of patrol. `--only=talk,runs,fine,alarm,death,saving,raid,gate,patrol` for some parts, `--attack-shots=FOLDER` for pictures.
 - `--quests`: goes every way of every quest with both endings, learns a lesson, saves in the middle of a quest and stands at the gate for raids. About 10 minutes. `--only=fence,saving,pages,raids,champion,hot` for some of it, `work` and `hiding` for raids beside the crafting places and with potions, `--quest-shots=FOLDER` for pictures.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.

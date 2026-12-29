@@ -42,6 +42,9 @@ public static class Losses
     /// <summary>Whether the one the town began with is still alive.</summary>
     public static bool First(LifeState l, string person) => !l.Dead.ContainsKey(person);
 
+    /// <summary>The last of a post's dead, while nobody has heard their last words. Null if they were heard, or nobody died.</summary>
+    public static string? Unheard(LifeState l, string post) => Gone(l, post) is { Many: > 0 and var n, Last.Words: LastWords.Lost } ? Key(post, n - 1) : null;
+
     /// <summary>They lost somebody close to them a short while ago, and have no work to give.</summary>
     public static bool Mourns(LifeState l, PersonDef p) => p.Close.Any(id => l.Dead.TryGetValue(id, out var d) && l.ClockMinutes - d.Minute < MourningMinutes(l));
     public static double MourningMinutes(LifeState l) => l.Content.People.Rules.MourningDays * l.Content.Config.Spec.Time.InGameDayRealMinutes;

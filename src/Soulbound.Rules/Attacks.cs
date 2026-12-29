@@ -95,14 +95,20 @@ public sealed partial class LiveCombat
 
     private void ShutOut() => Life.OutsideUntil = Math.Max(Life.OutsideUntil, Life.ClockMinutes + AttackValues.OutsideDays * Spec.Time.InGameDayRealMinutes);
 
-    /// <summary>Somebody who ran has reached a guard, who has now heard of it.</summary>
-    public void TellsAGuard(Foe foe)
+    /// <summary>Somebody who ran has reached a guard, who has now heard of it. False if there was nothing to tell. It counts just as well when the fight ended on the way there.</summary>
+    public bool TellsAGuard(Foe foe)
     {
-        if (foe is not { Person: { } id, Alive: true } || !_foes.Contains(foe)) return;
-        var p = People.Now(Life, id); if (_wronged.TryGetValue(foe, out var known)) { if (!known) Reported(p, _cameForMe.Contains(foe)); _wronged[foe] = true; if (!Alarmed && Life.Wrongs.FindLast(w => w.Person == id && w.Kind == "struck") is { } w) w.Caught = Amends.Fine(_c, w) > 0; }
-        LetsGo(foe);
+        if (foe is not { Person: { } id, Alive: true }) return false;
+        var p = People.Now(Life, id); if (_foes.Contains(foe) && !_wronged.ContainsKey(foe)) { LetsGo(foe); return false; }   // no blow has landed
+        if (_wronged.TryGetValue(foe, out var known)) { if (!known) Reported(p, _cameForMe.Contains(foe)); _wronged[foe] = true; }
+        var w = Life.Wrongs.FindLast(w => w.Person == id && w.Kind == "struck" && !w.Returned && Life.ClockMinutes - w.Minute < ToldWithinMinutes); if (w is not null && !Alarmed) w.Caught = Amends.Fine(_c, w) > 0;
+        Leaves(foe); return w is not null;
     }
+    private const double ToldWithinMinutes = 5;
+
+    /// <summary>This person has no more part in the fight: they got away, or were called off.</summary>
+    public void Leaves(Foe foe) { if (foe is { Person: not null, Alive: true, Spared: false } && _foes.Contains(foe)) LetsGo(foe); }
 
     /// <summary>The fight with these people is over, whoever stands where: the fine is paid, the player is led out, or they got away.</summary>
-    public void StandDown() { foreach (var foe in _foes) if (foe is { Person: not null, Alive: true }) LetsGo(foe); }
+    public void StandDown() { foreach (var foe in _foes) Leaves(foe); }
 }

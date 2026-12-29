@@ -16,14 +16,18 @@ public partial class TalkScreen
     /// <summary>The seed that says which of the written people holds a post, and which job makes up for a wrong.</summary>
     public ulong World { get; init; }
 
-    private string Named(string person) => People.Name(_content, _content.People.ById[person], World);
+    private string Named(string dead) => People.Name(_content, People.Was(Life, dead), World);
+    private string Holder(string post) => People.Name(_content, People.Now(Life, post), World);
 
     /// <summary>A guard has seen it. There is no walking away from this one, only the two answers.</summary>
-    public void SetupFine(ContentSet content, LiveCombat fight, PersonDef guard, string called)
+    /// <param name="fighting">The one who was struck is still there, and the player could go on.</param>
+    public void SetupFine(ContentSet content, LiveCombat fight, PersonDef guard, string called, bool fighting)
     {
         _fined = true; Lay(content, fight, guard, called); Refresh(); var fine = fight.Fine; var coin = Life.Belongings?.Coin ?? 0; Tell(Say($"fine.{Turn(2)}")); _head.Text = Say("fine.means");
-        Offer(("pay", Say("fine.pay", fine), coin < fine ? Say("quest.nocoin") : Say("fine.pay.means"), coin >= fine, () => { if (_fight.PayFine()) { Decided?.Invoke(); Closed?.Invoke(); } }),
-            ("outside", Say("fine.outside"), Say("fine.outside.means"), true, () => { _fight.RefuseFine(); Leaves?.Invoke(); }));
+        List<(string, string, string?, bool, Action)> may = [("pay", Say("fine.pay", fine), coin < fine ? Say("quest.nocoin") : Say("fine.pay.means"), coin >= fine, () => { if (_fight.PayFine()) { _fight.StandDown(); Decided?.Invoke(); Closed?.Invoke(); } }),
+            ("outside", Say("fine.outside"), Say("fine.outside.means"), true, () => { _fight.RefuseFine(); _fight.StandDown(); Leaves?.Invoke(); })];
+        if (fighting) may.Add(("on", Say("fine.on"), Say("fine.on.means"), true, () => { _fight.RaiseAlarm(); Closed?.Invoke(); }));
+        Offer([.. may]);
         Step(0);
     }
 
@@ -40,7 +44,7 @@ public partial class TalkScreen
         _backTo = Start; var price = Amends.Price(_content, w); var pay = _fight.MayPay(w); var work = _fight.MayWorkFor(w, World); var job = Amends.Job(Life, World, w);
         Tell(Say($"amends.{w.Kind}")); _head.Text = Say(w.Returned ? "amends.means.settled" : w.Cost.Count == 0 ? "amends.means.unseen" : "amends.means");
         Offer(("pay", Say("amends.pay", price), pay == AmendUse.Done ? null : Say($"amends.{pay.ToString().ToLowerInvariant()}"), pay == AmendUse.Done, () => Settle(w)),
-            ("work", job is null ? Say("amends.work.none") : Say("amends.work", Named(job.Giver)), work == AmendUse.Done ? Quest(job!.Id, "name") : Say($"amends.{work.ToString().ToLowerInvariant()}"), work == AmendUse.Done, () => Work(w, job!)),
+            ("work", job is null ? Say("amends.work.none") : Say("amends.work", Holder(job.Giver)), work == AmendUse.Done ? Quest(job!.Id, "name") : Say($"amends.{work.ToString().ToLowerInvariant()}"), work == AmendUse.Done, () => Work(w, job!)),
             ("back", Say("back"), null, true, Start));
     }
 
@@ -53,7 +57,7 @@ public partial class TalkScreen
     private void Work(Wrong w, QuestDef job)
     {
         if (_fight.WorkFor(w, World) != AmendUse.Done) { Start(); return; }
-        Decided?.Invoke(); Tell(Quest(job.Id, "ask")); QuestTouched?.Invoke(); Start(); _head.Text = Say("amends.asks", Named(job.Giver)); _note.Text = Say("quest.where", Quest(job.Id, "name"));
+        Decided?.Invoke(); Tell(Quest(job.Id, "ask")); QuestTouched?.Invoke(); Start(); _head.Text = Say("amends.asks", Holder(job.Giver)); _note.Text = Say("quest.where", Quest(job.Id, "name"));
     }
 
     private void Words(string dead)
@@ -68,7 +72,7 @@ public partial class TalkScreen
     private void Start()
     {
         if (People.Speaks(Life, _who)) { Main(); return; }
-        _backTo = null; _head.Text = ""; Refresh(); Offer([.. DebtLines(), ("leave", Say("leave"), null, true, () => Closed?.Invoke())]);
+        _backTo = null; _head.Text = ""; Refresh(); Offer([.. DebtLines(), ("leave", Say("leave"), null, true, () => Closed?.Invoke()), .. AttackLines()]);
     }
 
     /// <summary>What weighs on them comes before any other hello.</summary>
@@ -83,22 +87,23 @@ public partial class TalkScreen
 public partial class Main
 {
     private static readonly Vector2 OutsideGate = Land.Town + new Vector2(2.4f, -74);
-    private static bool Guards(PersonDef p) => p.Role is "guard" or "guard_captain";
+    private static bool Guards(PersonDef p) => Attacks.IsGuard(p);
 
     private void BeginAmends()
     {
         _folk.Dead = id => !Losses.Lives(_fight.Life, id);
-        _fight.GuardSees = _ => _folk.All.Any(p => p.Visible && Guards(p.Def) && p.Position.DistanceTo(_player.Position) < _content.Factions.Rules.WitnessMeters);
+        _fight.GuardSees = who => _folk.All.Any(p => p.Visible && p.Def != who && Guards(p.Def) && p.Position.DistanceTo(_player.Position) < _content.Factions.Rules.WitnessMeters);
         _fight.Forgiven += p => { if (_talk is null) _hud.Found([TalkScreen.Forgives(_content, People.Name(_content, p, _world.Seed))]); GD.Print($"{p.Id} forgives."); };
     }
 
     /// <summary>A guard who has seen something comes as soon as the talk is over. Who closed the game before answering is asked again.</summary>
     private void StepFine()
     {
-        if (_talk is not null || _bot is not null || _fight.Fallen || !_fight.AtPeace || !MayEvolve || _fight.Fine == 0) return;
+        if (_talk is not null || _bot is not null || _fight.Fallen || _fight.Fine == 0) return;
+        var fighting = _fight.InFight && !_fight.Alarmed && !_player.Attacking && Turned.Any(c => c.Foe is { Alive: true, Spared: false }); if (!fighting && !MayEvolve) return;
         if (_folk.All.Where(p => Guards(p.Def) && p.Visible).MinBy(p => p.Position.DistanceTo(_player.Position)) is not { } guard || guard.Position.DistanceTo(_player.Position) > 2 * _content.Factions.Rules.WitnessMeters) return;
         var to = guard.Position - _player.Position; guard.Face(_player.Position); if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z));
-        OpenCard(t => t.SetupFine(_content, _fight, guard.Def, guard.Called)); _talk!.Leaves += Banish;
+        OpenCard(t => t.SetupFine(_content, _fight, guard.Def, guard.Called, fighting), always: fighting); _talk!.Leaves += Banish;
     }
 
     /// <summary>Out of the south gate, which stays shut for a day. The trader beside it still deals with everyone.</summary>
