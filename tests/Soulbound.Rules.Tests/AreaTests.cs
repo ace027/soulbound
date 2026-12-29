@@ -14,7 +14,7 @@ public class AreaTests
     private static IEnumerable<string> Who(string land, AreaKind kind) => Areas.Living(Content, Area(land, kind)).Select(d => d.Creature.Id);
 
     /// <summary>Add a land here when its data is in. Until all twelve are, the game can't build a whole world.</summary>
-    [Fact] public void TheseLandsAreBuilt() => Assert.Equal(["spire_peaks", "underdeep", "verdant_deep"], Content.Areas.Lands.Select(l => l.Id).Order());
+    [Fact] public void TheseLandsAreBuilt() => Assert.Equal(["ashlands", "frostreach", "saltmarch", "spire_peaks", "stormcrown", "underdeep", "verdant_deep"], Content.Areas.Lands.Select(l => l.Id).Order());
 
     [Fact]
     public void EveryAreaKnowsItsLandAndSoItsHazards()
@@ -33,6 +33,10 @@ public class AreaTests
     [InlineData("whisperwood", "falling_tree", "poison_spores")]
     [InlineData("roc_ledges", "avalanche", "cold")]
     [InlineData("gloamcaverns", "rockfall", "darkness")]
+    [InlineData("whiteout_expanse", "breaking_ice", "cold")]
+    [InlineData("voltaic_steppe", "lightning_strike", "freezing_wind")]
+    [InlineData("cinderwaste", "falling_embers", "heat")]
+    [InlineData("wreckers_shore", "great_wave", "soaked_and_cold")]
     public void OnlyTheHazardsOfTheLandCome(string area, string sudden, string creeping)
     {
         var land = new Hazards(NewLife(), new Random(4)); var came = new Dictionary<string, int>(); land.Announced += h => came[h.Id] = came.GetValueOrDefault(h.Id) + 1; var here = Areas.Around(Content, Areas.Of(Content, area));
@@ -75,12 +79,12 @@ public class AreaTests
         Assert.DoesNotContain("fae_trickster", Who("verdant_deep", AreaKind.Dungeon));       // a Shard core
         Assert.Contains("thunderhorn_stag", Who("spire_peaks", AreaKind.Dungeon)); Assert.DoesNotContain("roc", Who("spire_peaks", AreaKind.Dungeon));   // a Crystal core
         Assert.Contains("iron_golem", Who("underdeep", AreaKind.Dungeon));                   // a Heart core
-        foreach (var a in Built) Assert.Equal(a.Kind == AreaKind.Boss ? [a.Land.Boss!] : [], Areas.Living(Content, a).Where(d => d.Creature.Tier == "calamity").Select(d => d.Creature.Id));
+        foreach (var a in Built) Assert.Equal(a.Kind == AreaKind.Boss ? [a.Land.Boss!] : [], Areas.Living(Content, a).Where(d => d.Creature.IsBoss).Select(d => d.Creature.Id));
         foreach (var a in Built.Where(a => a.Kind == AreaKind.Boss)) Assert.Contains(Areas.Living(Content, a), d => d.Creature.Tier == "elite");
-        foreach (var l in Content.Areas.Lands) Assert.Equal(l.Creatures.Order(), Who(l.Id, AreaKind.Wilds).Order());
+        foreach (var l in Content.Areas.Lands) Assert.Equal(l.Creatures.Order(), Who(l.Id, AreaKind.Wilds).Where(id => id != "old_dragon").Order());
     }
 
-    /// <summary>Tier 1 has Common finds, tier 2 Fine ones as well, and from tier 3 on there is one spot of something Rare. Only the works of the two mountain lands have a Rare vein earlier.</summary>
+    /// <summary>Tier 1 has Common finds, tier 2 Fine ones as well, and from tier 3 on there is one spot of something Rare. Only the works of the two mountain lands have a Rare vein earlier, and only the Ashlands and the Riftlands an Epic one, from tier 4 on.</summary>
     [Fact]
     public void WhatGrowsFitsTheDangerTier()
     {
@@ -88,7 +92,7 @@ public class AreaTests
         {
             var here = Areas.Growing(Content, a).ToList(); Assert.NotEmpty(here); Assert.Equal(here.Count, here.Select(x => x.What.Id).Distinct().Count());
             Assert.All(here.Where(x => !x.OneSpot), x => Assert.True(Array.IndexOf(Grades, x.What.Grade) <= Math.Min(a.Tier, 2), $"{x.What.Id} in {a.Id}"));
-            var single = here.Where(x => x.OneSpot).ToList(); Assert.True(single.Count <= 1); Assert.All(single, x => Assert.Equal("rare", x.What.Grade)); if (single.Count > 0 && a.Tier < 3) Assert.True(a is { Kind: AreaKind.Works, Land.Id: "spire_peaks" or "underdeep" });
+            var single = here.Where(x => x.OneSpot).ToList(); Assert.True(single.Count <= 1); Assert.All(single, x => Assert.Equal(a is { Tier: >= 4, Land.Id: "ashlands" or "riftlands" } ? "epic" : "rare", x.What.Grade)); if (single.Count > 0 && a.Tier < 3) Assert.True(a is { Kind: AreaKind.Works, Land.Id: "spire_peaks" or "underdeep" });
         }
     }
 
@@ -107,6 +111,45 @@ public class AreaTests
     {
         var nest = Content.Lands.Outposts.Single(o => o.Id == "wyvern_nest"); var here = Areas.Living(Content, nest); Assert.Contains(here, d => d.Creature.Id == "wyvern"); Assert.DoesNotContain(here, d => d.Creature.Tier == "calamity"); Assert.All(here, d => Assert.Equal((19, 27), (d.Lowest, d.Highest)));
     }
+
+    /// <summary>The way of trust stays open for everyone: the old dragon isn't the Ashen Wyrm, never strikes first and has a nest in every world.</summary>
+    [Fact]
+    public void TheOldDragonSleepsInEveryWorldAndIsNoBoss()
+    {
+        var old = Content.Creatures["old_dragon"]; Assert.Equal("calamity", old.Tier); Assert.False(old.IsBoss); Assert.False(old.AttacksFirst(NewLife())); Assert.All(Content.Lands.Lands.Select(l => l.Boss).OfType<string>().Where(Content.Creatures.ContainsKey), b => Assert.True(Content.Creatures[b].IsBoss));
+        foreach (var set in Content.Lands.AllSets())
+        {
+            var nests = Built.Where(a => set.Contains(a.Land.Id)).Select(a => Areas.Living(Content, a)).Concat(Content.Lands.OutpostsOf(set).Select(o => Areas.Living(Content, o))).Count(here => here.Any(d => d.Creature == old)); Assert.Equal(1, nests);
+        }
+        // it comes back sooner than a boss, so it pays each player only as often as a boss would
+        Assert.Equal(Content.Lands.Rules.BossReturnsAfterDays, Content.Areas.Rules.Sleeper.PaysAgainAfterDays); Assert.True(Content.Lands.Outposts.Single(o => o.Id == "dragon_nest").ReturnsAfterDays < Content.Areas.Rules.Sleeper.PaysAgainAfterDays);
+    }
+
+    [Fact]
+    public void EveryWorldHasOneYoungDragonInDangerousWilds()
+    {
+        var homes = new HashSet<string>();
+        for (var seed = 0UL; seed < 600; seed++)
+        {
+            var world = Content.Lands.Facts(seed); var home = Areas.WandererLand(Content, world); Assert.True(world.Has(home.Id)); Assert.True(home.Tiers[(int)AreaKind.Wilds] >= 3); Assert.Same(home, Areas.WandererLand(Content, world)); homes.Add(home.Id);
+            var it = Areas.Wanderer(Content, world); Assert.Equal("young_dragon", it.Creature.Id); Assert.True(it.Creature.Surrenders); Assert.Equal(home.Tiers[(int)AreaKind.Wilds] == 3 ? (19, 27) : (28, 46), (it.Lowest, it.Highest));
+        }
+        Assert.Equal(Content.Creatures["young_dragon"].Regions.Order(), homes.Order());
+    }
+
+    /// <summary>Beast Tongue asks for 6 befriended kinds. The lands that aren't built yet can only add to these.</summary>
+    [Fact]
+    public void EverySetOfLandsHasSixKindsOfBeastToBefriend()
+    {
+        foreach (var set in Content.Lands.AllSets())
+        {
+            var kinds = Built.Where(a => set.Contains(a.Land.Id)).SelectMany(a => Areas.Living(Content, a)).Concat(Content.Lands.OutpostsOf(set).SelectMany(o => Areas.Living(Content, o))).Select(d => d.Creature).Where(b => Taming.ToBefriend(Content, b) == TamingBar.None).Select(b => b.Id).Distinct().ToList();
+            Assert.True(kinds.Count >= 6, $"{string.Join(' ', set)}: {string.Join(' ', kinds)}");
+        }
+    }
+
+    [Fact]
+    public void ASeaBeastLivesInTheSaltmarchBesidesTheLeviathan() => Assert.Equal(["sea_serpent"], Areas.Living(Content, Area("saltmarch", AreaKind.Wilds)).Where(d => d.Creature.Tier == "champion").Select(d => d.Creature.Id));
 
     [Fact]
     public void EveryCreatureOfABuiltLandLeavesSomething()
