@@ -2,6 +2,10 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
+/// <summary>Somebody who signed in at the gate.</summary>
+/// <param name="Soul">The same number every time this soul comes.</param>
+public sealed record Visitor(ulong Soul, string Name);
+
 /// <summary>
 /// The server's side of the talking: who is connected, what each player still has to hear of, and one packet for everyone after every update. The caller brings packets and sends them, over a real network or a pretended one.
 /// </summary>
@@ -45,21 +49,27 @@ public sealed class Host<TAddress> where TAddress : notnull
     }
 
     /// <param name="at">When it arrived, in the region's time.</param>
-    public void Receive(TAddress from, ReadOnlyMemory<byte> packet, double at)
+    /// <param name="who">Whose it is, if the player signed in. What the packet itself says about that then counts for nothing.</param>
+    public void Receive(TAddress from, ReadOnlyMemory<byte> packet, double at, Visitor? who = null)
     {
         HeardBytes += packet.Length + Packets.HeaderBytes;
         var fine = false;
         var read = Packets.Read(packet, (kind, r) => fine = kind switch
         {
-            PacketKind.Hello => r.ReadByte() == Packets.Format && Greet(from, r.ReadUInt64(), r.ReadString(), r.ReadString(), at),
-            PacketKind.Play => Known(from, r.ReadUInt32()) is { } g && Hear(g, Packets.ReadPlay(r), at),
-            PacketKind.Bye => Known(from, r.ReadUInt32()) is { } g && Lose(g),
+            PacketKind.Hello => r.ReadByte() == Packets.Format && (r.ReadUInt64(), r.ReadString(), r.ReadString()) is var (ticket, name, race) && Greet(from, who?.Soul ?? ticket, who?.Name ?? name, race, at),
+            PacketKind.Play => Known(from, r.ReadUInt32(), who) is { } g && Hear(g, Packets.ReadPlay(r), at),
+            PacketKind.Bye => Known(from, r.ReadUInt32(), who) is { } g && Lose(g),
             _ => false,
         });
         if (!read || !fine) BadPackets++;
     }
 
-    private Guest? Known(TAddress from, uint key) => _guests.Find(g => g.Key == key && g.Address.Equals(from));
+    private Guest? Known(TAddress from, uint key, Visitor? who)
+    {
+        if (who is null) return _guests.Find(g => g.Key == key && g.Address.Equals(from));
+        // Encryption has shown who it is, so they may come from another address than before, as happens when their router starts anew.
+        if (_guests.Find(g => g.Key == key && g.Ticket == who.Soul) is not { } guest) return null; guest.Address = from; return guest;
+    }
 
     private bool Greet(TAddress from, ulong ticket, string name, string race, double at)
     {

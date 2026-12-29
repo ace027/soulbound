@@ -1,0 +1,85 @@
+using Soulbound.Accounts;
+
+namespace Soulbound.Gates;
+
+/// <summary>An account as the database has it.</summary>
+/// <param name="Name">What the soul is called, or null if it has no name yet or has to take a new one.</param>
+public sealed record Account(Guid Id, byte[] Password, string? Name);
+
+/// <summary>A soul and its present life, as bytes only the game rules can read.</summary>
+public sealed record KeptSoul(byte[] Soul, byte[] Life);
+
+public enum Called { Done, Taken, Refused, HasName, NoAccount }
+
+/// <summary>
+/// The accounts and their souls. Each account has exactly one soul. Nothing here says who anybody is: no email, no real name, no address.
+/// </summary>
+public interface IAccounts
+{
+    /// <summary>A new account with a soul that has no name yet, or null if the sign-in name is taken.</summary>
+    Task<Account?> Make(string signIn, byte[] password);
+    Task<Account?> Find(string signIn);
+    /// <summary>Name the soul, once.</summary>
+    /// <param name="key">What all names that look like this one have in common, see <see cref="SoulNames.Key"/>.</param>
+    Task<Called> Call(Guid account, string name, string key);
+    /// <summary>A new right to enter. The one before is worth nothing from now on. Null if the soul has no name, or the account is gone.</summary>
+    Task<Entered?> Enter(Guid account);
+    /// <summary>Take the right to enter away.</summary>
+    Task Leave(Guid account);
+    /// <summary>Whose entry this is, or null if it isn't good (any more).</summary>
+    Task<Entered?> Look(ulong entry);
+    /// <summary>Keep a soul as it is now. False if somebody with a newer entry has already kept it, or the account is gone.</summary>
+    Task<bool> Keep(Entered who, KeptSoul soul);
+    /// <summary>The soul as it was last kept, or null if it hasn't lived yet.</summary>
+    Task<KeptSoul?> Kept(Guid account);
+
+    /// <summary>For a moderator: take a name away from the soul that has it. The soul has to choose another before it can enter again, and nobody can have this one any more. False if no soul has it.</summary>
+    Task<bool> Unname(string key);
+    /// <summary>For an owner who wants it: delete the account, its soul and everything else that is known of it. False if there is no such account.</summary>
+    Task<bool> Delete(string signIn);
+}
+
+public static class SignIns
+{
+    public const int Least = 3, Most = 32;
+    /// <summary>The sign-in name as the database knows it, or null if nobody can have it. It is never shown to other players, so plain letters are enough, and large or small makes no difference.</summary>
+    public static string? Key(string name) => name.Length is >= Least and <= Most && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-') ? name.ToLowerInvariant() : null;
+}
+
+/// <summary>Accounts that are gone when the program ends, for tests.</summary>
+public sealed class PassingAccounts(TimeSpan? entryLasts = null) : IAccounts
+{
+    private sealed class Row { public required Guid Id; public required string SignIn; public required byte[] Password; public string? Name, Key; public Entered? Entry; public DateTime At; public KeptSoul? Kept; public long KeptBy; }
+
+    private readonly Lock _one = new();
+    private readonly List<Row> _rows = [];
+    private readonly HashSet<string> _never = [];
+    private long _made;
+
+    private Row? By(Guid id) => _rows.Find(r => r.Id == id);
+    private Task<T> Do<T>(Func<T> what) { lock (_one) return Task.FromResult(what()); }
+
+    public Task<Account?> Make(string signIn, byte[] password) => Do(() => { if (_rows.Exists(r => r.SignIn == signIn)) return null; var r = new Row { Id = Guid.NewGuid(), SignIn = signIn, Password = password }; _rows.Add(r); return new Account(r.Id, password, null); });
+    public Task<Account?> Find(string signIn) => Do(() => _rows.Find(r => r.SignIn == signIn) is { } r ? new Account(r.Id, r.Password, r.Name) : null);
+
+    public Task<Called> Call(Guid account, string name, string key) => Do(() =>
+    {
+        if (By(account) is not { } r) return Called.NoAccount; if (r.Name is not null) return Called.HasName; if (_never.Contains(key)) return Called.Refused; if (_rows.Exists(o => o.Key == key)) return Called.Taken;
+        r.Name = name; r.Key = key; return Called.Done;
+    });
+
+    public Task<Entered?> Enter(Guid account) => Do(() => { if (By(account) is not { Name: { } name } r) return null; r.At = DateTime.UtcNow; return r.Entry = Entries.New(account, name, ++_made); });
+    public Task Leave(Guid account) => Do(() => { if (By(account) is { } r) r.Entry = null; return 0; });
+    public Task<Entered?> Look(ulong entry) => Do(() => _rows.Find(r => r.Entry?.Id == entry) is { } r && DateTime.UtcNow - r.At < (entryLasts ?? Entries.Last) ? r.Entry : null);
+    public Task<bool> Keep(Entered who, KeptSoul soul) => Do(() => { if (By(who.Account) is not { } r || r.KeptBy > who.Made) return false; r.Kept = soul; r.KeptBy = who.Made; return true; });
+    public Task<KeptSoul?> Kept(Guid account) => Do(() => By(account)?.Kept);
+    public Task<bool> Unname(string key) => Do(() => { if (_rows.Find(r => r.Key == key) is not { } r) return false; _never.Add(key); r.Name = r.Key = null; r.Entry = null; return true; });
+    public Task<bool> Delete(string signIn) => Do(() => _rows.RemoveAll(r => r.SignIn == signIn) > 0);
+}
+
+public static class Entries
+{
+    /// <summary>An entry that was never used, or a key that leaked, isn't good forever.</summary>
+    public static readonly TimeSpan Last = TimeSpan.FromHours(24);
+    public static Entered New(Guid account, string name, long made) => new(BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)), account, name, System.Security.Cryptography.RandomNumberGenerator.GetBytes(32), made);
+}

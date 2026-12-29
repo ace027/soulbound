@@ -359,6 +359,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays. With `--sneaks` it creeps up behind whatever is calm and strikes from hiding.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
+- `--gate=127.0.0.1:7700`: signs in to an account first, and then plays on that gate's server. See [accounts](../../server/accounts/README.md). `--sign-in-trial=NAME` lets the game type for itself, and `--sign-in-shots=FOLDER` saves a picture of every page.
 - `--join=127.0.0.1:7777`: plays the Sunfields with one other player on the server of the [two-player test](../../server/played/README.md), which explains `--name=`, `--delay=`, `--together-shots=` and `--at=` too. Nothing is saved.
 - `--map=FILE`: writes down what a server has to know of the Sunfields, for the [two-player test](../../server/played/README.md), and ends.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.

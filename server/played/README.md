@@ -17,11 +17,11 @@ godot --path client/game -- --join=127.0.0.1:7777 --name=Brom --race=elf
 
 The first plays thousands of fights over a made-up network in about half a minute, and the same seeds always give the same report. The next two belong together: the server in real time, and two test players on it. Results: [two-players.md](../../reports/two-players.md) and [two-players-server.md](../../reports/two-players-server.md).
 
-**It listens on 127.0.0.1 only.** Nobody outside this machine can join. Letting anyone else in needs Dyllan's yes, and accounts and encryption that this test doesn't have. Nothing is ever saved: every soul here is made up on joining and gone when the server stops.
+**It listens on 127.0.0.1 only.** Nobody outside this machine can join. Letting anyone else in needs Dyllan's yes. With `--gate 7700` players sign in first and everything is encrypted, see [accounts](../accounts/README.md). Nothing is ever saved: every soul here is made up on joining and gone when the server stops.
 
 | Folder | What is in it |
 |---|---|
-| `played` | The region, the creatures' minds, the messages, and a player's end of the line. It uses only `Soulbound.Rules` |
+| `played` | The region, the creatures' minds, the messages, and a player's end of the line. It uses `Soulbound.Rules`, and `Soulbound.Accounts` for encryption |
 | `played-server` | The server program |
 | `played-bots` | Test players, the made-up network, and the trials |
 
