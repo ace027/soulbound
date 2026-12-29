@@ -83,6 +83,8 @@ public partial class Main : Node3D
             if (arg.StartsWith("--race-shots=")) { _raceShots = arg[13..]; _tryGifts = true; }
             if (arg == "--races") _tryGifts = _tryRaces = true;
             if (arg == "--items") _tryGifts = _tryItems = true;
+            if (arg == "--people") _tryGifts = _tryPeople = true;
+            if (arg.StartsWith("--people-shots=")) { _peopleShots = arg[15..]; _tryGifts = _tryPeople = true; }
             if (arg.StartsWith("--item-shots=")) { _itemShots = arg[13..]; _tryGifts = _tryItems = true; }
             if (arg == "--magic") _tryGifts = _tryMagic = true;
             if (arg.StartsWith("--spell-shots=")) { _spellShots = arg[14..]; _tryGifts = _trained = _spells = true; }
@@ -121,7 +123,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryPeople) TryPeople(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -147,7 +149,7 @@ public partial class Main : Node3D
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
         BeginMagic(); BeginTechniques(); BeginThings(life);
-        AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects);
+        AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk();
         if (life.Birthright is { } born && !again) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
     }
@@ -220,6 +222,7 @@ public partial class Main : Node3D
         if (want.Arrange) { OpenSkills(); if (_skills is not null) return; }
         if (_bag is not null) { _bag.Step(dt); return; }
         if (want.Bag) { OpenBag(); if (_bag is not null) return; }
+        if (_talk is not null) { _talk.Step(dt); return; }
         if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
         if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
@@ -233,9 +236,9 @@ public partial class Main : Node3D
         if (_travel >= 0) StepTravel(dt);
         _dungeon.Step(dt, _world.Age, _player.Position); if (_world.Below is not null) _world.Below = _dungeon.Power;
         _hud.Place(Dungeon.Under(_player.Position) ? "place.sunfields_dungeon" : null);   // follows where the player really is, however they got there
-        var offer = _travel >= 0 || _player.Down ? null : OfferPile(fits: true) ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferPlace() ?? OfferStall() ?? OfferPile(fits: false);
-        _places.Step(dt, _world.Below is not null); TellReady();
-        if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else _hud.Offer(offer?.Word); if (want.Use) offer?.Use(); if (_bag is not null) return;
+        var offer = _travel >= 0 || _player.Down ? null : OfferPile(fits: true) ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferPlace() ?? OfferTalk() ?? OfferStall() ?? OfferPile(fits: false);
+        _places.Step(dt, _world.Below is not null); _folk.Step(dt, _player.Position, _world.Below is not null); TellReady();
+        if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else _hud.Offer(offer?.Word); if (want.Use) offer?.Use(); if (_bag is not null || _talk is not null) return;
         var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
         _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
@@ -439,6 +442,7 @@ public partial class Main : Node3D
         if (_weaving is not null) { WeavingInput(e); return; }
         if (_skills is not null) { SkillsInput(e); return; }
         if (_bag is not null) { BagInput(e); return; }
+        if (_talk is not null) { TalkInput(e); return; }
         switch (e)
         {
             case InputEventMouseMotion m when _held: _camera.Turn(m.Relative * 0.0026f); break;
@@ -615,6 +619,13 @@ public partial class Main : Node3D
         await Thumb(JoyButton.A); await Thumb(JoyButton.A); Must(own.Goods.Values.Sum() == 1 && own.Coin == 15, $"A picks and A buys: {string.Join(", ", own.Goods.Keys)} for 10"); var bought = Things.Name(_content, own.Goods.Keys.First(), 1); await Thumb(JoyButton.B); if (_bag is not null) await Thumb(JoyButton.B); Must(_bag is null, "B leaves the stall");
         Press(Key.E, true); Press(Key.E, false); await Wait(0.4); Must(_bag is not null, "so does E"); if (_bag is null) { Closing.Quit(GetTree(), 1); return; }
         await Hit(_bag.Open.Last(o => o.Name == bought).On); await Wait(0.1); await Hit(_bag.Actions["sell"]); await Wait(0.1); Must(own.Goods.Count == 0 && own.Coin == 19, "two clicks sell it for 4"); Press(Key.I, true); Press(Key.I, false); await Wait(0.3); if (_bag is not null) { Press(Key.I, true); Press(Key.I, false); await Wait(0.3); } Must(_bag is null && _held, "I closes it");
+
+        // A talk, first with a gamepad and then with keys and a mouse.
+        _world.Age = WorldClock.AgeAt(_world.Days, 12); await Wait(0.3); var posy = _folk.All.First(p => p.Def.Id == "posy_millard"); Stand(posy.Position + new Vector3(1.3f, 0, 0), -Mathf.Pi / 2); await Wait(0.3);
+        await Thumb(JoyButton.Y); await Wait(0.2); Must(_talk?.Who == posy.Def && !_held, "Y beside a person talks, and frees the mouse"); if (_talk is null) { Closing.Quit(GetTree(), 1); return; }
+        await Thumb(JoyButton.A); Must(_fight.Life.People[posy.Def.Id].Lines == 1, $"A passes the time of day: {_talk.Says}"); await Thumb(JoyButton.DpadRight); await Thumb(JoyButton.A); Must(_talk.Choices.ContainsKey("warm"), "the pad moves to a question, and A opens the ways to ask it"); await Thumb(JoyButton.B); Must(_talk is not null && _talk.Choices.ContainsKey("chat"), "B goes one step back"); await Thumb(JoyButton.B); Must(_talk is null && !_fight.Dodging, "and then leaves without a dodge");
+        Press(Key.E, true); Press(Key.E, false); await Wait(0.4); Must(_talk is not null, "so does E"); if (_talk is null) { Closing.Quit(GetTree(), 1); return; }
+        await Hit(_talk.Choices["ask.news"]); await Wait(0.1); await Hit(_talk.Choices["warm"]); await Wait(0.1); Must(_fight.Life.People[posy.Def.Id].Asked.ContainsKey("news"), $"two clicks ask: {_talk.Says}"); Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.3); Must(_talk is null && _held, "Esc leaves");
 
         Titles.Earn(_fight.Life, "giant_slayer"); Titles.Earn(_fight.Life, "monster_hunter"); var worn = Titles.Shown(_fight.Life); Press(Key.T, true); Press(Key.T, false); await Wait(0.1); GD.Print($"T changes the title from {worn} to {Titles.Shown(_fight.Life)}");
 

@@ -1074,7 +1074,7 @@
       "huntFrenzySpeed": 1.25,
       "huntFrenzySeconds": 5,
       "deeds": {
-        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged"],
+        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social"],
         "counters": ["kills", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits"],
         "distinct": { "species": 8 }
       }

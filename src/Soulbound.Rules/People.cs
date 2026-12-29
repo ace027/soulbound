@@ -1,0 +1,261 @@
+using System.Text.Json.Serialization;
+
+namespace Soulbound.Rules;
+
+// Numbers tab, "People values", and the NPCs section of the Factions tab. Who lives where and every number is in people.json; what they say is in strings.en.json.
+
+/// <summary>A named person: who they are, never what has happened to them.</summary>
+public sealed class PersonDef
+{
+    public string Id { get; set; } = "";
+    public string Role { get; set; } = "";
+    public string Faction { get; set; } = "";
+    public string[] Traits { get; set; } = [];
+    public int Level { get; set; } = 1;
+    /// <summary>The place they belong to: news spreads through it first.</summary>
+    public string Home { get; set; } = "";
+    /// <summary>They stand outside the gate, and talk to those the town keeps out.</summary>
+    public bool Outside { get; set; }
+    public bool Child { get; set; }
+    /// <summary>How many written people could hold this post. The world's seed picks one. 0 for everybody else.</summary>
+    public int OneOf { get; set; }
+    /// <summary>Where they are by day, in the evening and at night. The client knows where these places lie.</summary>
+    public string Work { get; set; } = "";
+    public string Evening { get; set; } = "";
+    public string Night { get; set; } = "";
+}
+
+public sealed class RequestRules
+{
+    public int Start { get; set; }
+    /// <summary>Points off for each size of request.</summary>
+    public Dictionary<string, int> Size { get; set; } = new();
+    public int Friend { get; set; }
+    public int CloseFriend { get; set; }
+    /// <summary>For words that fit one of their traits. The same comes off for words that offend one.</summary>
+    public int Fits { get; set; }
+    public int Lie { get; set; }
+    public int LieToSuspicious { get; set; }
+    public int ThreatPerLevel { get; set; }
+    public int ThreatMost { get; set; }
+    public int Lowest { get; set; }
+    public int Highest { get; set; }
+}
+
+/// <summary>A way of putting a request, and the traits it sits well or badly with.</summary>
+public sealed class MannerDef
+{
+    public string Id { get; set; } = "";
+    public string[] Fits { get; set; } = [];
+    public string[] Offends { get; set; } = [];
+    /// <summary>"lie", "threat", or null for an honest word.</summary>
+    public string? Kind { get; set; }
+    /// <summary>What asking like this teaches, besides being social.</summary>
+    public string[] Tags { get; set; } = [];
+}
+
+/// <summary>Something to ask a person for.</summary>
+public sealed class RequestDef
+{
+    public string Id { get; set; } = "";
+    public string Size { get; set; } = "";
+}
+
+public sealed class PeopleRules
+{
+    public int MemoriesKept { get; set; }
+    /// <summary>What each kind of memory is worth.</summary>
+    public Dictionary<string, int> Memories { get; set; } = new();
+    /// <summary>Memories nobody passes on.</summary>
+    public string[] Private { get; set; } = [];
+    public int Friend { get; set; }
+    public int CloseFriend { get; set; }
+    public int Enemy { get; set; }
+    public double GossipHomeDays { get; set; }
+    public double GossipFactionDays { get; set; }
+    public int Hearsay { get; set; }
+    public int LinesInATalk { get; set; }
+    public double GiftWorth { get; set; }
+    public RequestRules Request { get; set; } = new();
+    /// <summary>Traits come in pairs, and nobody has both of one.</summary>
+    public string[][] Traits { get; set; } = [];
+}
+
+public sealed class PeopleSet
+{
+    public int SchemaVersion { get; set; }
+    public PeopleRules Rules { get; set; } = new();
+    public List<MannerDef> Manners { get; set; } = [];
+    public List<RequestDef> Requests { get; set; } = [];
+    public List<PersonDef> People { get; set; } = [];
+
+    private Dictionary<string, PersonDef>? _byId;
+    [JsonIgnore] public IReadOnlyDictionary<string, PersonDef> ById => _byId ??= People.ToDictionary(p => p.Id);
+}
+
+/// <summary>One thing a person remembers about a soul, and the minute of the soul's life it happened.</summary>
+public readonly record struct Memory(string Kind, double Minute);
+
+/// <summary>What has passed between this life and one person.</summary>
+public sealed class Acquaintance
+{
+    public List<Memory> Memories { get; } = [];
+    /// <summary>The day of the last word, and how many lines were said on it.</summary>
+    public int Day { get; set; } = -1;
+    public int Lines { get; set; }
+    public int GiftDay { get; set; } = -1;
+    /// <summary>The day each request was last tried.</summary>
+    public Dictionary<string, int> Asked { get; } = [];
+    /// <summary>What they have told, once and for all.</summary>
+    public HashSet<string> Told { get; } = [];
+    /// <summary>Traits that have shown themselves.</summary>
+    public HashSet<string> Seen { get; } = [];
+}
+
+public enum Feeling { Enemy, Stranger, Friend, CloseFriend }
+
+/// <summary>Why a person won't have it, or that they will.</summary>
+public enum TalkUse { Done, NotNow, Refused, AskedToday, ToldAlready, NotForThem, NotHere, GivenToday, TooLittle }
+
+/// <summary>What people think of a life, and what a request comes to. Nothing here rolls or changes anything but <see cref="Remember"/>.</summary>
+public static class People
+{
+    public static int DayOf(LifeState l) => (int)Math.Floor(l.ClockMinutes / l.Content.Config.Spec.Time.InGameDayRealMinutes);
+
+    /// <summary>The name of a person. Of those who could hold a post, the world's seed picks one, and the same world always has the same.</summary>
+    public static string Name(ContentSet c, PersonDef p, ulong world) => c.Text("person", p.Id, p.OneOf == 0 ? "name" : $"name.{Pick(p, world)}");
+
+    private static int Pick(PersonDef p, ulong world)
+    {
+        var z = world; foreach (var letter in p.Id) z = (z ^ letter) * 0x100000001B3UL;   // each post is picked for itself
+        z ^= z >> 31; return (int)(z % (ulong)p.OneOf) + 1;
+    }
+
+    /// <summary>What this person makes of the soul in front of them: their own memories, and a little of what others say.</summary>
+    public static int Regard(LifeState l, PersonDef p)
+    {
+        var own = l.People.TryGetValue(p.Id, out var known) ? known.Memories.Sum(m => Worth(l.Content, m.Kind)) : 0;
+        return own + Math.Sign(Heard(l, p)) * l.Content.People.Rules.Hearsay;
+    }
+
+    public static Feeling Feels(LifeState l, PersonDef p)
+    {
+        var r = l.Content.People.Rules; var regard = Regard(l, p);
+        return regard >= r.CloseFriend ? Feeling.CloseFriend : regard >= r.Friend ? Feeling.Friend : regard <= r.Enemy ? Feeling.Enemy : Feeling.Stranger;
+    }
+
+    /// <summary>What has reached them by now, good and bad together. News takes a day to go round a place, and three to reach a faction's people elsewhere.</summary>
+    private static int Heard(LifeState l, PersonDef p)
+    {
+        var rules = l.Content.People.Rules; var day = l.Content.Config.Spec.Time.InGameDayRealMinutes; var sum = 0;
+        foreach (var (id, other) in l.People)
+        {
+            if (id == p.Id || !l.Content.People.ById.TryGetValue(id, out var from)) continue;
+            var days = from.Home == p.Home ? rules.GossipHomeDays : from.Faction == p.Faction ? rules.GossipFactionDays : double.PositiveInfinity;
+            foreach (var m in other.Memories) if (l.ClockMinutes - m.Minute >= days * day && !rules.Private.Contains(m.Kind)) sum += Worth(l.Content, m.Kind);
+        }
+        return sum;
+    }
+
+    private static int Worth(ContentSet c, string memory) => c.People.Rules.Memories.GetValueOrDefault(memory);
+
+    public static Acquaintance Known(LifeState l, PersonDef p) { if (!l.People.TryGetValue(p.Id, out var known)) l.People[p.Id] = known = new Acquaintance(); return known; }
+
+    /// <summary>They will remember this. Only the strongest memories stay; of equally strong ones, the newer.</summary>
+    public static void Remember(LifeState l, PersonDef p, string kind)
+    {
+        var kept = Known(l, p).Memories; kept.Add(new Memory(kind, l.ClockMinutes)); if (kept.Count <= l.Content.People.Rules.MemoriesKept) return;
+        kept.Remove(kept.MinBy(m => Math.Abs(Worth(l.Content, m.Kind))));   // the first of the weakest, and so the oldest
+    }
+
+    /// <summary>The chance in a hundred that a request works, put like this. The player sees it before they choose.</summary>
+    public static int Chance(LifeState l, PersonDef p, RequestDef request, MannerDef manner)
+    {
+        var r = l.Content.People.Rules.Request; var chance = r.Start - r.Size[request.Size] + r.Fits * Math.Sign(p.Traits.Count(manner.Fits.Contains) - p.Traits.Count(manner.Offends.Contains));
+        if (manner.Kind == "threat") chance += Math.Clamp((l.LifeLevel - p.Level) * r.ThreatPerLevel, 0, r.ThreatMost);
+        else chance += Feels(l, p) switch { Feeling.CloseFriend => r.CloseFriend, Feeling.Friend => r.Friend, _ => 0 };
+        if (manner.Kind == "lie") chance -= r.Lie + (p.Traits.Contains("suspicious") ? r.LieToSuspicious : 0);
+        return Math.Clamp(chance, r.Lowest, r.Highest);
+    }
+
+    /// <summary>Whether this person speaks to this life at all. Inside a town that is closed to it, nobody does.</summary>
+    public static bool Speaks(LifeState l, PersonDef p) => p.Outside || p.Home != TownHome || Evolution.WelcomeInTowns(l);
+    public const string TownHome = "dawnwick";
+
+    /// <summary>The ways a request can be put to this person. Nobody threatens a child.</summary>
+    public static IEnumerable<MannerDef> Manners(ContentSet c, PersonDef p) => c.People.Manners.Where(m => m.Kind != "threat" || !p.Child);
+}
+
+/// <summary>What came of a request.</summary>
+public sealed record Answer(TalkUse Use, bool Works = false, EncounterSummary? Earned = null);
+
+/// <summary>Talking, in a played life. The caller knows who stands close enough. Whatever a request came to is decided here at once, so the caller can save it before showing it.</summary>
+public sealed partial class LiveCombat
+{
+    private TalkUse MayTalk(PersonDef p) => !AtPeace ? TalkUse.NotNow : !People.Speaks(Life, p) ? TalkUse.Refused : TalkUse.Done;
+
+    /// <summary>One more line of a talk. The third of a day is what makes it a talk they remember.</summary>
+    private void Line(PersonDef p)
+    {
+        var known = People.Known(Life, p); var today = People.DayOf(Life); if (known.Day != today) { known.Day = today; known.Lines = 0; }
+        if (++known.Lines == _c.People.Rules.LinesInATalk) People.Remember(Life, p, "talk");
+    }
+
+    /// <summary>Pass the time of day. Returns the trait that shows in what they say, or null if they won't talk.</summary>
+    public string? Chat(PersonDef p)
+    {
+        if (MayTalk(p) != TalkUse.Done) return null;
+        var known = People.Known(Life, p); var trait = p.Traits.FirstOrDefault(t => !known.Seen.Contains(t)) ?? p.Traits[(People.DayOf(Life) + (known.Day == People.DayOf(Life) ? known.Lines : 0)) % p.Traits.Length];
+        Line(p); known.Seen.Add(trait);
+        return trait;
+    }
+
+    /// <summary>Whether a request can be tried now, without trying it.</summary>
+    public TalkUse MayAsk(PersonDef p, RequestDef request)
+    {
+        if (MayTalk(p) is not TalkUse.Done and var why) return why;
+        if (!Life.People.TryGetValue(p.Id, out var known)) return TalkUse.Done;
+        return known.Told.Contains(request.Id) ? TalkUse.ToldAlready : known.Asked.GetValueOrDefault(request.Id, -1) == People.DayOf(Life) ? TalkUse.AskedToday : TalkUse.Done;
+    }
+
+    /// <summary>Ask for something. One try a day for each request and person.</summary>
+    public Answer Ask(PersonDef p, RequestDef request, MannerDef manner)
+    {
+        if (MayAsk(p, request) is not TalkUse.Done and var why) return new Answer(why);
+        if (manner.Kind == "threat" && p.Child) return new Answer(TalkUse.NotForThem);
+        var works = _rng.NextDouble() * 100 < People.Chance(Life, p, request, manner); var known = People.Known(Life, p);
+        known.Asked[request.Id] = People.DayOf(Life); if (works) known.Told.Add(request.Id);
+        Line(p); if (manner.Kind == "threat") People.Remember(Life, p, "threat"); else if (manner.Kind == "lie" && !works) People.Remember(Life, p, "lie");
+        var outcome = works ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure;
+        var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["persuade"].Concat(manner.Tags), Spec.Affinity.Base["persuade"], 1, Formulas.Context("persuade", p.Id, Region.Id), outcome, Region.DangerTier);
+        var earned = new EncounterSummary { Xp = ev.Xp, LevelsGained = LifeEngine.GainXp(Life, ev.Xp) }; earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
+        return new Answer(TalkUse.Done, works, earned);
+    }
+
+    /// <summary>What a gift is worth to them: its price when new, and less if it is worn.</summary>
+    public double GiftWorth(string material, int count) => Outfit.Price(_c, _c.Materials[material]) * count;
+    public double GiftWorth(Gear g) => Outfit.Price(_c, g) * g.Condition;
+
+    /// <summary>Give some of a material. They take one gift a day.</summary>
+    public TalkUse Give(PersonDef p, string material, int count)
+    {
+        if (count < 1 || Life.Belongings is not { } own || own.Goods.GetValueOrDefault(material) < count) return TalkUse.NotHere;
+        if (MayGive(p, GiftWorth(material, count)) is not TalkUse.Done and var why) return why;
+        Spend(own, material, count); Given(p);
+        return TalkUse.Done;
+    }
+
+    /// <summary>Give a piece from the bag. What a life was born with can't be given away, as it can't be sold.</summary>
+    public TalkUse Give(PersonDef p, Gear g)
+    {
+        if (Life.Belongings is not { } own || !own.Bag.Contains(g) || g.Starting) return TalkUse.NotHere;
+        if (MayGive(p, GiftWorth(g)) is not TalkUse.Done and var why) return why;
+        own.Bag.Remove(g); Given(p);
+        return TalkUse.Done;
+    }
+
+    private TalkUse MayGive(PersonDef p, double worth) =>
+        MayTalk(p) is not TalkUse.Done and var why ? why : People.Known(Life, p).GiftDay == People.DayOf(Life) ? TalkUse.GivenToday : worth < _c.People.Rules.GiftWorth ? TalkUse.TooLittle : TalkUse.Done;
+
+    private void Given(PersonDef p) { People.Known(Life, p).GiftDay = People.DayOf(Life); Line(p); People.Remember(Life, p, "gift"); }
+}

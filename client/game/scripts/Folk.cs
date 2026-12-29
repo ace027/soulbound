@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>
+/// The named people of the Sunfields. They work by day, meet in the evening and go home at night. Where someone is follows from the world's hour alone, so nothing about it has to be saved, and everyone on a server would see the same.
+/// <see cref="PersonDef"/> says who they are and <see cref="LiveCombat"/> what comes of talking to them.
+/// </summary>
+public sealed partial class Folk : Node3D
+{
+    private const float Reach = 2.0f;
+    private readonly List<Person> _all = [];
+    private World _world = null!;
+    private bool _set;
+    public IReadOnlyList<Person> All => _all;
+
+    /// <summary>The places data/people.json names, and which way someone there looks, in degrees: 0 is north, toward the temple. Those in the town are counted from its middle.</summary>
+    private static readonly Dictionary<string, (Vector2 At, float Facing)> Spots = new()
+    {
+        ["hall"] = In(-13.4f, -13.4f, 45), ["temple"] = In(0, 27.6f, 180), ["temple_steps"] = In(3.6f, 27, 200), ["temple_garden"] = In(12.5f, 26.5f, 210), ["herb_garden"] = In(-11.5f, 25.5f, 150),
+        ["south_gate"] = In(1.9f, -54.5f, 200), ["south_gate_post"] = In(-3.3f, -59, 180), ["east_gate_post"] = In(59, 3, 90), ["west_gate_post"] = In(-59, -3, 270), ["gate_stall"] = In(4.4f, -71.5f, 200),
+        ["healer"] = In(4, -38.6f, 270), ["inn"] = In(14.6f, -13.8f, 315), ["inn_table"] = In(18.4f, -11.4f, 250), ["smith"] = In(4.2f, -32.4f, 270), ["bakery"] = In(-4.3f, -32.4f, 90), ["shop_east"] = In(51, -3.4f, 0),
+        ["market"] = In(8.4f, -12, 340), ["board"] = In(-4.4f, -14.6f, 20), ["square"] = In(1.5f, 11.5f, 180), ["square_corner"] = In(-7.4f, 7.6f, 135), ["bench"] = In(6.3f, 5.6f, 225), ["shrine"] = In(-4.6f, 0, 90), ["fountain"] = In(-9.4f, -6, 120), ["cart"] = In(-35, 3, 200),
+        ["west_farm"] = (Land.Farm + new Vector2(5, 4), 60), ["west_field"] = (Land.Farm + new Vector2(-1, 11), 0), ["east_farm"] = (Land.EastFarm + new Vector2(-1.5f, -1), 250), ["mill_hill"] = (new(-121, 248), 200), ["meadow"] = (new(66, 188), 160), ["bridge"] = (new(15.4f, 143), 160),
+    };
+    private static (Vector2, float) In(float x, float z, float facing) => (Land.Town + new Vector2(x, z), facing);
+
+    /// <summary>Doors people live behind, a step in front of each.</summary>
+    private static readonly Vector2[] Doors = [.. new Vector2[] { new(-4.2f, -40.8f), new(-3.8f, -50.6f), new(4.2f, -50.6f), new(-31, -3.4f), new(-41.2f, -2.8f), new(-51.4f, -3.6f), new(-31, 3.4f), new(-41.2f, 3.6f), new(-51.4f, 3.6f), new(31, -3.4f), new(41.2f, -3.6f), new(31, 3.6f), new(41.2f, 2.8f), new(51.4f, 3.6f), new(-15.2f, -15.2f), new(-16.2f, 16.2f) }.Select(d => Land.Town + d)];
+    private static readonly Dictionary<string, Vector2> OwnDoors = new() { ["hollis_furrow"] = Land.Farm + new Vector2(5.5f, -1.5f), ["greta_furrow"] = Land.Farm + new Vector2(5.5f, -1.5f), ["percival_stook"] = Land.EastFarm + new Vector2(-5.5f, 1.5f), ["agna_grist"] = new(-122.5f, 249.5f) };
+
+    public void Setup(World world, ContentSet content)
+    {
+        _world = world; var taken = new Dictionary<string, List<Vector2>>(); var door = 0;
+        // The closest free ground to where they mean to stand, a little apart from whoever is there at the same time.
+        Vector2 Near(Vector2 at, params string[] when)
+        {
+            foreach (var w in when) taken.TryAdd(w, []); var others = when.SelectMany(w => taken[w]).ToList();
+            for (var i = 0; i < 900; i++) { var p = at + Vector2.FromAngle(i * 2.4f) * 0.22f * Mathf.Sqrt(i); if (world.Free(p, Way.Gap) && others.TrueForAll(o => o.DistanceTo(p) > 1.5f)) { foreach (var w in when) taken[w].Add(p); return p; } }
+            throw new InvalidOperationException($"Nobody can stand near {at}.");
+        }
+        foreach (var def in content.People.People)
+        {
+            var home = OwnDoors.TryGetValue(def.Id, out var own) ? own : def.Home == People.TownHome ? Doors[door++ % Doors.Length] : Spots[def.Night == "home" ? def.Evening : def.Night].At;
+            (Vector2, float) Place(string id, params string[] when) => id == "home" ? (Near(home, "door"), 0) : (Near(Spots[id].At, when), Spots[id].Facing);
+            var day = Place(def.Work, def.Evening != def.Work ? ["day"] : def.Night != def.Evening ? ["day", "evening"] : ["day", "evening", "night"]); var evening = def.Evening == def.Work ? day : Place(def.Evening, "evening"); var night = def.Night == def.Evening ? evening : Place(def.Night, "night");
+            var p = new Person(); AddChild(p); p.Setup(world, def, People.Name(content, def, world.Seed), day, evening, night, _all.Count); _all.Add(p);
+        }
+    }
+
+    public void Step(float dt, Vector3 player, bool below)
+    {
+        Visible = !below; if (below) return;
+        // The physics engine only knows the paving after its first steps.
+        if (!_set) { if (Engine.GetPhysicsFrames() <= 2) return; _set = true; }
+        var hour = _world.Sky.Hour; foreach (var p in _all) p.Step(dt, hour, player);
+    }
+
+    /// <summary>Who the player could talk to from here.</summary>
+    public Person? Near(Vector3 at) => Dungeon.Under(at) ? null : _all.Where(p => p.Visible && p.Position.DistanceTo(at) < Reach).MinBy(p => p.Position.DistanceTo(at));
+}
+
+/// <summary>One person of the town or the farms. Nothing strikes them yet, and they walk through nobody's fight.</summary>
+public sealed partial class Person : Actor
+{
+    /// <summary>How far off they are drawn, and how far their hair and face are.</summary>
+    private const float Seen = 60, Fine = 26, Stride = 1.35f;
+    /// <summary>When people leave for work, for the evening and for bed, in hours. Each is up to an hour later, so the street never empties at once.</summary>
+    private const double Rises = 6, Rests = 17.8, Sleeps = 21.6;
+    private (Vector2 At, float Facing) _day, _evening, _night;
+    private (double Leaves, Way By)[] _walks = [];
+    private double _late, _secondsPerHour;
+    private float _still;
+
+    public PersonDef Def { get; private set; } = null!;
+    public string Called { get; private set; } = "";
+    public float Tall { get; private set; } = 1;
+    public Vector3 Head => Position + Vector3.Up * 1.55f * Tall;
+
+    /// <summary>The Human's body in the color of their faction, until people get bodies of their own.</summary>
+    private static Color Tint(PersonDef d) => d.Faction switch { "the_crown" => new("6f87c9"), "temple_of_the_dawn" => new("e6c878"), "merchant_league" => new("6fa58c"), _ => new("a86a5a") };
+
+    public void Setup(World world, PersonDef def, string called, (Vector2, float) day, (Vector2, float) evening, (Vector2, float) night, int turn)
+    {
+        Def = def; Called = called; Name = def.Id; (_day, _evening, _night) = (day, evening, night); _late = turn * 0.37 % 1 * 0.9; _secondsPerHour = world.Days.DayMinutes * 60 / WorldClock.Hours;
+        _walks = [(Rises + _late, Way.Between(world, _night.At, _day.At)), (Rests + _late, Way.Between(world, _day.At, _evening.At)), (Sleeps + _late, Way.Between(world, _evening.At, _night.At))];
+        Load(world, "human", "idle", "walk"); Tall = def.Child ? 0.68f : 0.94f + turn * 7 % 10 * 0.012f; Model.Scale = Vector3.One * Tall;
+        var tint = Tint(def).Lightened(turn * 3 % 5 * 0.05f); Material main = Look.Plain(tint), dark = Look.Plain(tint.Darkened(0.35f)), pale = Look.Plain(new Color("f0d9c8"));
+        foreach (var part in Parts)
+        {
+            var name = part.Name.ToString(); if (name.StartsWith("sword") && def.Role is not ("guard" or "guard_captain" or "road_warden")) { part.Visible = false; continue; }
+            if (name.StartsWith("sword")) continue;
+            if (name.StartsWith("hair") || name.StartsWith("face")) part.VisibilityRangeEnd = Fine;
+            if (name.StartsWith("face")) continue;
+            for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++) { var made = part.Mesh.SurfaceGetMaterial(i).ResourceName; part.SetSurfaceOverrideMaterial(i, name.StartsWith("hair") ? dark : made.EndsWith("skin") ? pale : made.EndsWith("trousers") || made.EndsWith("boots") ? dark : main); }
+        }
+        Show("idle"); Visible = false;
+    }
+
+    /// <summary>Where they are at an hour, which way they look, whether they are walking there, and whether they are indoors.</summary>
+    public (Vector2 At, float Yaw, bool Walks, bool Indoors) At(double hour)
+    {
+        var at = _night; var inside = Def.Night == "home";
+        for (var i = _walks.Length - 1; i >= 0; i--)
+        {
+            var (leaves, by) = _walks[i]; if (hour < leaves) continue;
+            var gone = (float)((hour - leaves) * _secondsPerHour) * Stride; at = i switch { 0 => _day, 1 => _evening, _ => _night };
+            if (gone < by.Length) { var (p, way) = by.After(gone); return (p, Mathf.Atan2(way.X, way.Y), true, false); }
+            inside = i == 2 && Def.Night == "home"; break;
+        }
+        return (at.At, Mathf.DegToRad(at.Facing), false, inside);
+    }
+
+    public void Step(float dt, double hour, Vector3 player)
+    {
+        var (at, yaw, walks, indoors) = At(hour); var gap = at.DistanceTo(new Vector2(player.X, player.Z));
+        if (indoors || gap > Seen) { Visible = false; Position = World.On(at.X, at.Y); return; }
+        var fresh = !Visible; Visible = true; var land = World.On(at.X, at.Y); Position = land with { Y = World.Floor(land + Vector3.Up * 0.5f) };
+        // Whoever stands still looks up when someone comes close.
+        if (!walks && gap < 3.5f) { yaw = YawTo(player - Position); _still = 1; } else _still = Mathf.MoveToward(_still, 0, dt);
+        if (fresh) Yaw = yaw; else TurnToward(yaw, 4, dt);
+        Show(walks ? "walk" : "idle", 0.25f, walks ? Stride / 1.3f / Tall : 1); Settle(dt);
+    }
+
+    /// <summary>Look at whoever is talking, at once.</summary>
+    public void Face(Vector3 player) { Yaw = YawTo(player - Position); Show("idle", 0.2f); Settle(0); }
+}
+
+/// <summary>A way on foot around everything that was built, found once when the world is made.</summary>
+public sealed class Way
+{
+    public const float Gap = 0.45f;
+    private const float Cell = 0.75f;
+    private static (World World, AStarGrid2D Grid)? _town;
+    private readonly Vector2[] _points;
+    public float Length { get; }
+    /// <summary>False if there was no way around, and it goes straight.</summary>
+    public bool Found { get; private init; } = true;
+    public IReadOnlyList<Vector2> Points => _points;
+
+    private Way(IEnumerable<Vector2> points) { _points = [.. points]; for (var i = 1; i < _points.Length; i++) Length += _points[i - 1].DistanceTo(_points[i]); }
+
+    public static Way Between(World world, Vector2 a, Vector2 b)
+    {
+        if (a.DistanceTo(b) < 0.1f) return new Way([a]);
+        const float inside = Land.TownRadius - 3; AStarGrid2D grid;
+        if (a.DistanceTo(Land.Town) < inside && b.DistanceTo(Land.Town) < inside)
+        {
+            if (_town?.World != world) _town = (world, Lay(world, new Rect2(Land.Town - Vector2.One * inside, Vector2.One * inside * 2)));
+            grid = _town.Value.Grid;
+        }
+        else grid = Lay(world, new Rect2(a, Vector2.Zero).Expand(b).Grow(16));
+        Vector2I In(Vector2 p) { var c = (Vector2I)(p / Cell).Round(); for (var r = 0; r < 4; r++) for (var x = -r; x <= r; x++) for (var y = -r; y <= r; y++) if (c + new Vector2I(x, y) is var n && grid.IsInBoundsv(n) && !grid.IsPointSolid(n)) return n; return c; }
+        var found = grid.GetPointPath(In(a), In(b)); if (found.Length == 0) return new Way([a, b]) { Found = false };
+        // Straighten it: from each point, go on to the last one that can be reached in a line.
+        List<Vector2> all = [a, .. found, b], way = [a]; var at = 0;
+        while (at < all.Count - 1) { var next = at + 1; for (var j = all.Count - 1; j > next; j--) if (Clear(world, all[at], all[j])) { next = j; break; } way.Add(all[next]); at = next; }
+        return new Way(way);
+    }
+
+    private static AStarGrid2D Lay(World world, Rect2 over)
+    {
+        var from = (Vector2I)(over.Position / Cell).Floor(); var size = (Vector2I)(over.Size / Cell).Ceil() + Vector2I.One;
+        var grid = new AStarGrid2D { Region = new Rect2I(from, size), CellSize = Vector2.One * Cell, DiagonalMode = AStarGrid2D.DiagonalModeEnum.OnlyIfNoObstacles }; grid.Update();
+        for (var x = 0; x < size.X; x++) for (var y = 0; y < size.Y; y++) { var c = from + new Vector2I(x, y); if (!world.Free((Vector2)c * Cell, Gap)) grid.SetPointSolid(c); }
+        return grid;
+    }
+
+    private static bool Clear(World world, Vector2 a, Vector2 b) { var n = Mathf.CeilToInt(a.DistanceTo(b) / 0.3f); for (var i = 1; i < n; i++) if (!world.Free(a.Lerp(b, i / (float)n), Gap)) return false; return true; }
+
+    /// <summary>Where someone is after so many meters, and which way they go.</summary>
+    public (Vector2 At, Vector2 Way) After(float meters)
+    {
+        for (var i = 1; i < _points.Length; i++) { var part = _points[i - 1].DistanceTo(_points[i]); if (meters <= part && part > 1e-4f) return (_points[i - 1].Lerp(_points[i], meters / part), _points[i] - _points[i - 1]); meters -= part; }
+        return (_points[^1], Vector2.Down);
+    }
+}

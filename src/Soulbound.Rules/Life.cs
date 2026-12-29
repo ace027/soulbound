@@ -73,6 +73,8 @@ public sealed class LifeState
     public string? ChosenTitle { get; set; }
     /// <summary>What this life carries and wears. Null for lives without items, such as the simulator's and those begun before there were any.</summary>
     public Belongings? Belongings { get; set; }
+    /// <summary>What has passed between this life and the people it has met. They know the life, not the soul: the next one starts as a stranger.</summary>
+    public Dictionary<string, Acquaintance> People { get; } = [];
 
     /// <summary>All XP this life has earned, whatever it was spent on (a diagnostic; levels spend it).</summary>
     public double XpEarned { get; set; }
