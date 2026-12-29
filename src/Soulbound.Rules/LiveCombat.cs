@@ -12,6 +12,12 @@ public sealed record Swing(int Step, double Seconds, double Share)
 {
     /// <summary>Counterblow's answer to a block. It costs nothing, earns no Will and sets off no other skill.</summary>
     public bool Counter { get; init; }
+    /// <summary>The power of its blow.</summary>
+    public double Power { get; init; }
+    /// <summary>It lets an arrow go instead of striking.</summary>
+    public bool Shot { get; init; }
+    /// <summary>It throws what it hits off balance.</summary>
+    public bool Staggers { get; init; }
     /// <summary>It comes right after a block, and hasn't landed yet.</summary>
     internal bool Answers { get; set; }
     internal HashSet<Foe> Landed { get; } = [];
@@ -70,20 +76,28 @@ public sealed partial class LiveCombat
         if (Fallen || Time < _busyUntil || Dodging) return null;
         if (Counter() is { } counter) return counter;
         var step = Time - _lastSwingEnd <= Live.ChainResetSeconds ? _nextStep : 0;
-        var seconds = Live.SwingSeconds[step] / Pace; var share = Live.SwingSeconds[step] / Assumed.PlayerAttackIntervalSeconds;
+        var (longer, power, will) = Hands(); var part = Live.SwingSeconds[step] / Assumed.PlayerAttackIntervalSeconds;
+        var seconds = Live.SwingSeconds[step] * longer / Pace; var share = part * will;
         LowerGuard();
         _busyUntil = _lastSwingEnd = Time + seconds;
         _nextStep = (step + 1) % Live.SwingSeconds.Length;
-        return CurrentSwing = new Swing(step, seconds, share) { Answers = TakeAnswer() };
+        return CurrentSwing = new Swing(step, seconds, share) { Power = power * part, Shot = Range > 0, Staggers = Life.Belongings is not null && Weapon.LastBlowStaggers && step == Live.SwingSeconds.Length - 1, Answers = TakeAnswer() };
     }
 
     /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once. <paramref name="offFace"/> is how many degrees from the way it faces the blow comes: 0 is from the front, 180 from behind.</summary>
     public double SwingLands(Foe foe, double offFace = 0)
     {
-        if (Fallen || !foe.Alive || CurrentSwing is not { } swing || Time > _busyUntil || !swing.Landed.Add(foe)) return 0;
-        Join(foe);
-        // Power and Will follow the length of the swing, so a chain deals exactly what the simulator's one attack per interval does.
-        var damage = Deal(foe, Assumed.BasicAttackPower * swing.Share, swing.Counter ? 0 : swing.Share, blow: !swing.Counter, offFace: offFace); SwingLanded(swing, foe);
+        return Fallen || !foe.Alive || CurrentSwing is not { Shot: false } swing || Time > _busyUntil ? 0 : Lands(swing, foe, offFace);
+    }
+
+    private double Lands(Swing swing, Foe foe, double offFace)
+    {
+        if (!swing.Landed.Add(foe)) return 0;
+        Join(foe); _result.Ranged = swing.Shot; if (swing.Shot) _result.RangedHits++;
+        // Power and Will follow the length of the swing, so a sword's chain deals exactly what the simulator's one attack per interval does.
+        var damage = Deal(foe, swing.Power, swing.Counter ? 0 : swing.Share, blow: !swing.Counter, offFace: offFace); SwingLanded(swing, foe);
+        if (swing.Staggers) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
+        if (swing.Landed.Count == 1) WearWeapon(swing.Seconds);
         if (swing.Step == Live.SwingSeconds.Length - 1) CountHeavy(foe);
         return damage;
     }
@@ -91,7 +105,8 @@ public sealed partial class LiveCombat
     /// <summary>Hurt a creature with a blow of this power. <paramref name="share"/> is how much of a full hit's Will it earns. Only what is <paramref name="physical"/> passes through a half-present spirit. Burning is no <paramref name="blow"/>.</summary>
     private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true, bool ignoresArmor = false, double offFace = 0)
     {
-        var damage = Formulas.Damage(Spec.Combat, power, LifeEngine.Derive(Life).AttackScalar, ignoresArmor ? 0 : Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance();
+        var damage = Formulas.Damage(Spec.Combat, power, LifeEngine.Derive(Life).AttackScalar, ignoresArmor ? 0 : Formulas.Mitigation(Spec.Combat, foe.Armor * (physical ? 1 - PiercesArmor : 1), foe.Lf)) * Variance();
+        if (physical) damage *= Outfit.Edge(Life);
         if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * (physical ? SkillDamage() : 1);
@@ -120,7 +135,7 @@ public sealed partial class LiveCombat
 
     public bool StartDodge()
     {
-        if (Fallen || Time < _busyUntil && !Casting || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
+        if (Fallen || Overloaded || Time < _busyUntil && !Casting || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
         StopCasting(); LowerGuard(); _dodgeSince = Time;
         return true;
     }
@@ -187,7 +202,7 @@ public sealed partial class LiveCombat
         if (foe.Def.Tags.Contains("fire")) damage *= Life.Race.FireMultiplier * (LifeEngine.IsActive(Life, "fire_resistance") ? 1 - fx.FireResistanceReduction : 1);
         if (foe.Def.Tags.Contains("ice") && LifeEngine.IsActive(Life, "cold_resistance")) damage *= 1 - fx.ColdResistanceReduction;
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
-        if (Guarding) damage *= Live.GuardDamageTaken;
+        if (Guarding) damage *= Outfit.Shield(Life)?.GuardTaken ?? Live.GuardDamageTaken;
         damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe);
         if (!melee && damage > 0) Life.Bump(LiveCounters.SpellsTaken);
         damage -= ShieldTakes(damage, stats.MaxHp);
@@ -195,6 +210,7 @@ public sealed partial class LiveCombat
         if (foe.Def.Tags.Contains("ice")) _result.ColdDamage += damage;
         var least = GiftKeepsStanding(foe, damage) ? 1 : 0;
         Life.Hp = Math.Max(least, Life.Hp - damage);
+        WearArmor(damage, stats.MaxHp);
         _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id);
         _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);
@@ -248,7 +264,7 @@ public sealed partial class LiveCombat
         var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
-        CountFight();
+        CountFight(); Spoils(summary);
         _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _burning.Clear();
         return summary;
     }

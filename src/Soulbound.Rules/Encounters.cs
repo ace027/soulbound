@@ -9,6 +9,9 @@ public sealed class EncounterSummary
     public List<string> EvolvedSkills { get; } = [];
     /// <summary>Titles earned, in played fights only.</summary>
     public List<string> NewTitles { get; } = [];
+    /// <summary>What the defeated left, and the part of it that was too heavy to take. Played fights only.</summary>
+    public Find Loot { get; set; } = new();
+    public Find TooHeavy { get; set; } = new();
 }
 
 public static class Encounters
@@ -98,7 +101,7 @@ public static class Encounters
                 { l.Skills[teach] = new SkillState { Id = teach, LastUsedMinute = l.ClockMinutes }; l.SkillsUnlocked++; l.EarnedThisLife.Add(teach); sum.NewSkills.Add(teach); }
             }
 
-            var tags = new List<string>(foe.Def.Tags) { "combat", res.UsedMagic ? "magic" : "melee" };
+            var tags = new List<string>(foe.Def.Tags) { "combat", res.UsedMagic ? "magic" : res.Ranged ? "ranged" : "melee" };
             tags.AddRange(usedTags);
             if (l.Race.Kind == "slime") tags.Add("absorb");
             if (l.Race.Id == "mycelium" && foe.Def.Tags.Contains("undead")) tags.Add("decay");   // breaking down the dead

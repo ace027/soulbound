@@ -52,7 +52,7 @@ public sealed partial class LiveCombat
         if (!RightAfterABlock || Time < _counterReadyAt || !Stirs(Counterblow)) return null;
         LowerGuard(); var seconds = Number(Counterblow, "swingSeconds"); _stoppedAt = double.NegativeInfinity; _counterReadyAt = Time + Number(Counterblow, "gapSeconds");
         _busyUntil = _lastSwingEnd = Time + seconds;
-        return CurrentSwing = new Swing(0, seconds, 1) { Counter = true };
+        return CurrentSwing = new Swing(0, seconds, 1) { Counter = true, Power = Life.Belongings is null ? Assumed.BasicAttackPower : Weapon.Power / Weapon.Seconds * Assumed.PlayerAttackIntervalSeconds };
     }
 
     /// <summary>Whether a swing starting now answers a block. Each block is answered once.</summary>
@@ -115,8 +115,8 @@ public sealed partial class LiveCombat
     /// <summary>Whether a passive that lifts every blow does so now. It counts as used once in a fight.</summary>
     private bool Bonus(string id) { if (!Stirs(id)) return false; if (_bonusUsed.Add(id)) CountUse(id); return true; }
 
-    /// <summary>A body that fights without a weapon. In the slice that is only the Slime.</summary>
-    public bool Unarmed => Life.Race.Kind == "slime";
+    /// <summary>A body that fights without a weapon. Wraps are no weapon.</summary>
+    public bool Unarmed => Outfit.Unarmed(Life);
 
     // ---- Backstab ------------------------------------------------------------------
 
@@ -173,7 +173,7 @@ public sealed partial class LiveCombat
         if (Fallen || Dodging || Time < _busyUntil) return SkillUse.Busy;
         if (Resting(GustStep)) return SkillUse.NotReady;
         if (!CanPay(GustStep)) return SkillUse.NotEnoughMotes;
-        LowerGuard(); Pay(GustStep); CurrentSwing = null; CountUse(GustStep);
+        LowerGuard(); Pay(GustStep); CurrentSwing = null; if (ComesApart(GustStep)) return SkillUse.CameApart; CountUse(GustStep);
         _busyUntil = Time + Number(GustStep, "seconds"); _gustReadyAt = Time + Live.DodgeCooldownSeconds;   // no oftener than a dodge
         return SkillUse.Started;
     }
@@ -188,7 +188,7 @@ public sealed partial class LiveCombat
     {
         if (Fallen || Dodging || Time < _busyUntil) return SkillUse.Busy;
         if (!CanPay(ManaShield)) return SkillUse.NotEnoughMotes;
-        LowerGuard(); Pay(ManaShield); CurrentSwing = null; CountUse(ManaShield);
+        LowerGuard(); Pay(ManaShield); CurrentSwing = null; if (ComesApart(ManaShield)) return SkillUse.CameApart; CountUse(ManaShield);
         _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Number(ManaShield, "lastsSeconds");   // again renews it, and never adds up
         return SkillUse.Started;
     }

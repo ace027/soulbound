@@ -52,7 +52,7 @@ public sealed partial class Town : Node3D
         // The plaza: the shrine in the middle, the fountain and the market around it.
         _world.PlaceShrine(Land.Town, 1.5f);
         Put("fountain", Land.Town + new Vector2(-10.8f, -1), 0);
-        Put("stall_a", Land.Town + new Vector2(11, -9.5f), -50); Put("stall_b", Land.Town + new Vector2(13.6f, -4.6f), -78); Put("stall_a", Land.Town + new Vector2(13.4f, 7.5f), -112); Put("stall_b", Land.Town + new Vector2(-9.5f, 12.5f), 142);
+        for (var i = 0; i < Stalls.Length; i++) Put(i % 2 == 0 ? "stall_a" : "stall_b", Stalls[i], StallTurns[i]);
         Put("board", Land.Town + new Vector2(-6.4f, -15.5f), 20); Put("crates", Land.Town + new Vector2(16.4f, -8.6f), 30); Put("crates", Land.Town + new Vector2(-13.5f, 10.5f), 100); Put("cart", Land.Town + new Vector2(6.8f, 15.2f), 70);
         Put("crates", Land.Town + new Vector2(5.4f, -45), 0); Put("cart", Land.Town + new Vector2(-37, 5), 95); Put("crates", Land.Town + new Vector2(41, -5), 200);
         for (var i = 0; i < 8; i++) { var d = Vector2.FromAngle((i + 0.5f) * Mathf.Tau / 8); Put("planter", Land.Town + d * 5.6f, 0); if (i % 2 == 0) Put("bench", Land.Town + d.Rotated(Mathf.Tau / 16) * 6.4f, 90 - Mathf.RadToDeg(d.Rotated(Mathf.Tau / 16).Angle()) + 180); }
@@ -116,6 +116,10 @@ public sealed partial class Town : Node3D
     }
 
     // ---- putting one thing down ------------------------------------------------------
+
+    /// <summary>Where the market's stalls stand, and which way they face.</summary>
+    public static readonly Vector2[] Stalls = [Land.Town + new Vector2(11, -9.5f), Land.Town + new Vector2(13.6f, -4.6f), Land.Town + new Vector2(13.4f, 7.5f), Land.Town + new Vector2(-9.5f, 12.5f)];
+    public static readonly float[] StallTurns = [-50, -78, -112, 142];
 
     private Node3D Put(string model, Vector2 at, float turn, float? height = null)
     {

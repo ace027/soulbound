@@ -288,6 +288,7 @@
       "kind": "body",
       "startClass": "average",
       "rarity": "common",
+      "metalDrains": true,
       "baseArmor": 20,
       "affinityBonusTags": [
         "wind",
@@ -460,6 +461,7 @@
         },
         {
           "id": "star_touched",
+          "wearsLightMetal": true,
           "stage": 6,
           "from": [
             "magister",
@@ -469,6 +471,7 @@
         },
         {
           "id": "sylvan_elder",
+          "wearsLightMetal": true,
           "stage": 6,
           "from": [
             "grove_keeper",
@@ -478,6 +481,7 @@
         },
         {
           "id": "night_regent",
+          "wearsLightMetal": true,
           "stage": 6,
           "from": [
             "shadow_dancer"
@@ -906,6 +910,7 @@
       "kind": "slime",
       "startClass": "weakest",
       "rarity": "common",
+      "noGear": true,
       "baseArmor": 0,
       "affinityBonusTags": [
         "absorb",
@@ -921,6 +926,7 @@
       "forms": [
         {
           "id": "greater_slime",
+          "holdsGear": true,
           "stage": 2,
           "from": [
             "slime"

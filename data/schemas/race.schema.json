@@ -120,9 +120,21 @@
                     "designer",
                     "assumed"
                   ]
+                },
+                "holdsGear": {
+                  "type": "boolean"
+                },
+                "wearsLightMetal": {
+                  "type": "boolean"
                 }
               }
             }
+          },
+          "noGear": {
+            "type": "boolean"
+          },
+          "metalDrains": {
+            "type": "boolean"
           }
         }
       }

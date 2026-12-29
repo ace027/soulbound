@@ -49,6 +49,8 @@ public sealed class FightResult
     public int Blocks => Blocked.Count;
     public int RangedHits { get; set; }
     public bool UsedMagic { get; set; }
+    /// <summary>The last blow by hand was an arrow, so the kills count as shot and not as struck. Played fights only.</summary>
+    public bool Ranged { get; set; }
     public int TerrorFaced { get; set; }
     public Dictionary<string, int> SkillUses { get; } = new();
     public HashSet<string> HitBy { get; } = new();

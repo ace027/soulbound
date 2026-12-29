@@ -69,7 +69,7 @@ public partial class Main
             var last = SoulAura.ColorsOf(Now()).First; _fight.Life.Hp = 1; var boar = _creatures[2]; Stand(boar.Position + new Vector3(0, 0, -2), 0); boar.Provoke(); await Run(60, () => { _fight.Life.Hp = Math.Min(_fight.Life.Hp, 1); return new Intent(); }, () => _fallen is not null);
             Check("it falls", _fallen is not null); await Wait(3.5f); await Save("6-fallen"); _fight.LetGo(); await Wait(6, () => _drift is not null); Check("it reaches the Drift", _drift is not null); await Wait(14); await Save("7-drift");
             Check($"dying didn't change the color: #{last.ToHtml(false)}, #{SoulAura.ColorsOf(SoulLight.Of(_content, _soul, null)).First.ToHtml(false)}", Apart(last, SoulAura.ColorsOf(SoulLight.Of(_content, _soul, null)).First) < 0.03f);
-            _drift!.BeReborn(); await Wait(6); _drift.PickBirthright(); _drift.Wake(); await Wait(3, () => _drift is null); Check($"the next life, a {_fight.Life.Race.Id}, wears it: #{_player.Aura.Tint.ToHtml(false)}", _drift is null && _player.Aura.Shown && Apart(_player.Aura.Tint, last) < 0.03f); await Run(0.5f); await Save("8-next-life");
+            _drift!.BeReborn(); await Wait(6); _drift.PickBirthright(); _drift.Wake(); await Wait(3, () => _drift is null); TakeAny(); await Wait(0.2f); Check($"the next life, a {_fight.Life.Race.Id}, wears it: #{_player.Aura.Tint.ToHtml(false)}", _drift is null && _player.Aura.Shown && Apart(_player.Aura.Tint, last) < 0.03f); await Run(0.5f); await Save("8-next-life");
         }
     }
 }

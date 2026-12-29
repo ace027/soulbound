@@ -51,6 +51,10 @@ public sealed class FormDef
     public string[] From { get; set; } = [];
     public List<Clause>? Rule { get; set; }         // null = needs a system Phase 1 does not simulate; the branch stays locked
     public string? Source { get; set; }
+    /// <summary>It takes a race's limit away: this form holds and wears gear.</summary>
+    public bool HoldsGear { get; set; }
+    /// <summary>Light metal armor no longer drains this Elf.</summary>
+    public bool WearsLightMetal { get; set; }
 }
 
 public sealed class RaceDef
@@ -70,6 +74,10 @@ public sealed class RaceDef
     public RaceSkill LockedSkill { get; set; } = new();
     /// <summary>The race's hard limit: most towns turn on it. Only the played game has guards who act on this.</summary>
     public bool HostileInTowns { get; set; }
+    /// <summary>A body that can't hold or wear gear. Its own claws and hide get better by stage.</summary>
+    public bool NoGear { get; set; }
+    /// <summary>Metal armor drains this race's motes.</summary>
+    public bool MetalDrains { get; set; }
     public List<FormDef> Forms { get; set; } = [];
 }
 
@@ -94,6 +102,10 @@ public sealed class CreatureDef
     public string[] Hunts { get; set; } = [];
     /// <summary>It guards a town, so it turns on races that towns are hostile to.</summary>
     public bool GuardsTown { get; set; }
+    /// <summary>The material in its body. Null for creatures the played game hasn't got yet.</summary>
+    public string? Drops { get; set; }
+    /// <summary>What a person may be wearing. People leave this instead of a material.</summary>
+    public string[] Wears { get; set; } = [];
 
     public bool AttacksFirst(RaceDef race) => AttacksFirst(race, !race.HostileInTowns);
     /// <summary>Whether it goes for this life unprovoked. A form can win a race's welcome in towns.</summary>
@@ -135,6 +147,8 @@ public sealed class ContentSet
     public required Dictionary<string, BirthrightDef> Birthrights { get; init; }
     public required List<SoulQuestion> SoulQuestions { get; init; }
     public required Dictionary<string, TitleDef> Titles { get; init; }
+    public required Dictionary<string, MaterialDef> Materials { get; init; }
+    public required Dictionary<string, GearDef> Gear { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -178,6 +192,7 @@ public sealed class ContentSet
         var tags = Read<TagsFile>("tags.json", f => f.SchemaVersion);
         var birthrights = Read<BirthrightsFile>("birthrights.json", f => f.SchemaVersion);
         var titles = Read<TitlesFile>("titles.json", f => f.SchemaVersion);
+        var items = Read<ItemsFile>("items.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config,
@@ -190,6 +205,8 @@ public sealed class ContentSet
             Birthrights = birthrights.Birthrights.ToDictionary(b => b.Id),
             SoulQuestions = birthrights.Questions,
             Titles = titles.Titles.ToDictionary(t => t.Id),
+            Materials = items.Materials.ToDictionary(m => m.Id),
+            Gear = items.Items.ToDictionary(g => g.Id),
         };
     }
 
@@ -199,6 +216,7 @@ public sealed class ContentSet
     private sealed class RegionsFile { public int SchemaVersion { get; set; } public List<RegionDef> Regions { get; set; } = []; }
     private sealed class BirthrightsFile { public int SchemaVersion { get; set; } public List<SoulQuestion> Questions { get; set; } = []; public List<BirthrightDef> Birthrights { get; set; } = []; }
     private sealed class TitlesFile { public int SchemaVersion { get; set; } public List<TitleDef> Titles { get; set; } = []; }
+    private sealed class ItemsFile { public int SchemaVersion { get; set; } public List<MaterialDef> Materials { get; set; } = []; public List<GearDef> Items { get; set; } = []; }
     private sealed class StringsFile { public int SchemaVersion { get; set; } public Dictionary<string, string> Strings { get; set; } = new(); }
     private sealed class TagsFile { public int SchemaVersion { get; set; } public Dictionary<string, string[]> Families { get; set; } = new(); }
 }
@@ -259,6 +277,7 @@ public static class ContentValidator
         CheckRaces(c, errs);
         CheckCreaturesAndRegions(c, errs);
         CheckBirthrightsAndTitles(c, errs);
+        CheckItems(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -420,6 +439,29 @@ public static class ContentValidator
             Words($"title {t.Id}", "title", t.Id, "name", "earned", "bonus");
             if (t.Negative && t.Bonus is not null) errs.Add($"title {t.Id}: a negative title has no bonus");
             foreach (var tag in new[] { t.EarnedBy?.Tag, t.Bonus?.Against }.OfType<string>()) if (tag != "higher_level" && !c.Tags.Contains(tag)) errs.Add($"title {t.Id}: unknown tag '{tag}'");
+        }
+    }
+
+    private static void CheckItems(ContentSet c, List<string> errs)
+    {
+        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal"];
+        foreach (var m in c.Materials.Values)
+        {
+            if (!c.Strings.ContainsKey($"material.{m.Id}.name")) errs.Add($"material {m.Id}: no name in strings.en.json");
+            if (!s.GradePrices.ContainsKey(m.Grade)) errs.Add($"material {m.Id}: unknown grade '{m.Grade}'"); if (!kinds.Contains(m.Kind)) errs.Add($"material {m.Id}: unknown kind '{m.Kind}'");
+            foreach (var aspect in m.MotesOff) if (!AspectTags.ContainsKey(aspect)) errs.Add($"material {m.Id}: unknown aspect '{aspect}'");
+        }
+        foreach (var g in c.Gear.Values)
+        {
+            if (!c.Strings.ContainsKey($"gear.{g.Id}.name")) errs.Add($"gear {g.Id}: no name in strings.en.json");
+            if (g.Slot is not ("weapon" or "shield" or "armor")) errs.Add($"gear {g.Id}: unknown slot '{g.Slot}'");
+            // The first kind it can be made of is what merchants sell and new lives begin with; every grade that worn gear is found in needs a material too.
+            if (!g.Natural && !c.Materials.Values.Any(m => m.Grade == "common" && m.Kind == g.MadeOf.FirstOrDefault())) errs.Add($"gear {g.Id}: no Common material to make it of");
+        }
+        foreach (var cr in c.Creatures.Values)
+        {
+            if (cr.Drops is { } drop && (!c.Materials.TryGetValue(drop, out var m) || m.Grade != s.Loot[cr.Tier].MaterialGrade)) errs.Add($"creature {cr.Id}: '{drop}' is no {s.Loot[cr.Tier].MaterialGrade} material");
+            foreach (var worn in cr.Wears) if (!c.Gear.TryGetValue(worn, out var g) || g.Natural) errs.Add($"creature {cr.Id}: wears unknown gear '{worn}'");
         }
     }
 

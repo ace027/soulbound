@@ -18,7 +18,7 @@ public class SavedGameTests
         if (t == typeof(int)) return _next; if (t == typeof(long)) return (long)_next; if (t == typeof(double)) return _next + 0.1; if (t == typeof(bool)) return true; if (t == typeof(string)) return "text " + _next;
         if (t == typeof(Foe)) return new Foe { Def = Content.Creatures[_next % 2 == 0 ? "dire_boar" : "forest_wolf"], Level = _next, Lf = _next + 0.2, MaxHp = _next + 0.3, Armor = _next + 0.4, Hp = _next + 0.5, NextAttack = _next + 0.6, Manifestation = _next + 0.7 };
         if (t == typeof(FightResult)) { var r = new FightResult(); Fill(r); return r; }
-        if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
+        if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true, Shot = true, Staggers = true, Power = _next + 0.4 }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3 };
         if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
@@ -116,8 +116,8 @@ public class SavedGameTests
                 for (var n = 0; n < 2; n++) if (!foes[n].Alive && !f.InFight && !f.Fallen) foes[n] = Combat.MakeFoe(Content, Content.Creatures[kinds[n]], 6);
                 if (every == 0 || i % every != 0) continue;
                 saves++; void Rest(Keeper k) { luck.State = k.It(luck.State); k.All(foes, k.Who); bolt = k.Maybe(bolt, b => LiveCombat.Keep(k, b)); }
-                var saved = Keeper.Save(Content, 1, k => { f.Keep(k); Rest(k); }); luck = new SavedLuck(0); f = New(Again(f.Life), luck);
-                Keeper.Load(Content, saved, 1, k => { f.Keep(k); Rest(k); });
+                var saved = Keeper.Save(Content, SavedGame.PlayFormat, k => { f.Keep(k); Rest(k); }); luck = new SavedLuck(0); f = New(Again(f.Life), luck);
+                Keeper.Load(Content, saved, SavedGame.PlayFormat, k => { f.Keep(k); Rest(k); });
             }
             return (Told(f, GivenAgain) + Convert.ToHexString(new SavedGame { Soul = new SoulRecord(), Life = f.Life }.Write(Content)) + luck.State, saves, fights, falls);
         }
@@ -218,10 +218,27 @@ public class SavedGameTests
     public void ASaveFromTheFirstVersionStillLoads()
     {
         var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-1.sav");
-        if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, Old().Write(Content));
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var old = Old();
         Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equal(old.Life!.Skills.Keys, back.Life!.Skills.Keys); Assert.Equal(("human", 6, 31.5), (back.Life.Race.Id, back.Life.LifeLevel, back.Life.Hp));
         var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); Assert.Equal(12.5, f.Time); Assert.True(f.InFight); Assert.Equal("dire_boar", f.Foes[0].Def.Id);
+        Assert.Null(back.Life.Belongings);   // the game asks such a life for its weapon
+    }
+
+    /// <summary>The same from the first version with things in it (life format 6, play format 2). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithThingsStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-2.sav"); var old = WithThings();
+        if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equivalent(old.Life!.Belongings, back.Life!.Belongings, strict: true);
+        var f = New(back.Life, new Random(1)); Find? lies = null; Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, k => { f.Keep(k); lies = LiveCombat.Keep(k, (Find?)null); }); Assert.True(f.InFight); Assert.True(f.CurrentSwing is { Shot: true }); Assert.Equal(3, lies!.Goods["oak"]);
+    }
+
+    private static SavedGame WithThings()
+    {
+        var game = Old(); var own = game.Life!.Belongings = new Belongings { Coin = 41, Main = new Gear { Kind = "bow", Material = "oak", Starting = true }, Suit = new Gear { Kind = "jerkin", Material = "leather", Condition = 0.5, Starting = true } }; own.Goods["iron"] = 2; own.Bag.Add(new Gear { Kind = "wand", Material = "ironwood", Quality = "fine", Aspect = "fire", Condition = 0 });
+        var f = New(game.Life, new Random(1)); f.Advance(12.5); f.Engage(new Foe { Def = Content.Creatures["dire_boar"], Level = 1, Lf = 1, Hp = 10, MaxHp = 20, Armor = 1 }); f.StartSwing(); var lies = new Find(); lies.Add("oak", 3);
+        game.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, k => { f.Keep(k); LiveCombat.Keep(k, lies); }); return game;
     }
 
     private static SavedGame Old()

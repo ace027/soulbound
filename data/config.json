@@ -241,7 +241,38 @@
         "masterwork": 1.3,
         "legendary": 1.5
       },
-      "ruinedScrapFraction": 0.5
+      "ruinedScrapFraction": 0.5,
+      "priceOverMaterials": 2.5,
+      "gradePrices": { "common": 10, "fine": 25, "rare": 100, "epic": 250, "legendary": 600, "shard": 15, "crystal": 60, "heart": 1000 },
+      "gradeAims": { "common": "standard", "fine": "fine", "rare": "masterwork", "epic": "masterwork", "legendary": "legendary" },
+      "priceOneLower": 0.5,
+      "priceOneHigher": 1.25,
+      "brokenRepairFraction": 0.25,
+      "brokenWeaponDamage": 0.8,
+      "weaponSecondsPerPercent": 90,
+      "armorHealthPerPercent": 2,
+      "dualWieldFaster": 1.1,
+      "dualWieldDamage": 0.9,
+      "focusMotes": 1,
+      "naturalQualityByStage": ["standard", "standard", "fine", "fine", "masterwork", "masterwork", "legendary"],
+      "weightLimits": { "weakest": 40, "fragile": 50, "weak": 50, "average": 60, "strong": 90 },
+      "materialWeight": 1,
+      "crystalWeight": 0.2,
+      "overloadMost": 1.5,
+      "overloadSpeed": 0.7,
+      "loot": {
+        "lesser": { "materialChance": 0.25, "materialGrade": "common", "crystalChance": 0.1, "crystal": "shard", "gearChance": 0.05, "gearQuality": "standard" },
+        "common": { "materialChance": 0.25, "materialGrade": "fine", "crystalChance": 0.2, "crystal": "shard", "gearChance": 0.1, "gearQuality": "standard" },
+        "elite": { "materialChance": 0.2, "materialGrade": "rare", "crystalChance": 0.1, "crystal": "crystal", "gearChance": 0.25, "gearQuality": "fine" },
+        "champion": { "materialChance": 0.3, "materialGrade": "epic", "crystalChance": 0.4, "crystal": "crystal", "gearChance": 0.25, "gearQuality": "masterwork" },
+        "calamity": { "materialChance": 1, "materialGrade": "legendary", "crystalChance": 0.25, "crystal": "heart", "gearChance": 0, "gearQuality": "legendary" }
+      },
+      "droppedCondition": [0.3, 0.6],
+      "dungeonLoot": {
+        "shard": { "coin": 30, "materials": 2, "grades": ["common", "fine"], "chestCrystal": "shard", "chestCrystals": 1, "coreCrystal": "shard", "coreCrystals": 3 },
+        "crystal": { "coin": 150, "materials": 2, "grades": ["rare"], "chestCrystal": "crystal", "chestCrystals": 1, "coreCrystal": "crystal", "coreCrystals": 2 },
+        "heart": { "coin": 500, "materials": 2, "grades": ["epic"], "chestCrystal": "crystal", "chestCrystals": 1, "coreCrystal": "heart", "coreCrystals": 1 }
+      }
     },
     "soul": {
       "essencePerLifeLevel": 7,
@@ -454,7 +485,7 @@
       "letGoImmediatelyChance": 0.4,
       "driftTouchedHpMultiplier": 0.8,
       "driftTouchedInGameDays": 1,
-      "revivedHpFraction": 0.5
+      "revivedHpFraction": 0.25
     },
     "essence": {
       "deedBonuses": {
@@ -980,6 +1011,7 @@
       "handWovenCastSeconds": 1.5,
       "boltMeters": 18,
       "boltMetersPerSecond": 30,
+      "arrowMetersPerSecond": 40,
       "burnSeconds": 4,
       "pushMeters": 2
     },
@@ -1033,8 +1065,8 @@
       "huntFrenzySpeed": 1.25,
       "huntFrenzySeconds": 5,
       "deeds": {
-        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water"],
-        "counters": ["kills", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries"],
+        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged"],
+        "counters": ["kills", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits"],
         "distinct": { "species": 8 }
       }
     },
@@ -1055,11 +1087,10 @@
       }
     },
     "liveCreatures": {
-      "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, the crystals, the dungeon's levels and how hard its guardian hits are first guesses.",
+      "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, the grade of the dungeon's core, its levels and how hard its guardian hits are first guesses.",
       "spiritDriftPercent": 30,
       "spiritStrikePercent": 60,
-      "chestCrystals": 1,
-      "coreCrystals": 1,
+      "coreGrade": "shard",
       "roomLevels": [
         5,
         6,
@@ -1171,7 +1202,9 @@
       "Vertical slice step 5 (no existing value changed, the simulator reads none of it): added assumed.slice.bodies, how big each race looks against the Human. Elf 1.04 tall and 0.98 wide, Dwarf 0.76 and 0.95, Beastfolk 1.06 and 1.06, Goblin 0.66 and 0.66 (as the Goblin Raider). Test values, because the spec gives no sizes. Speed, reach and jump are the same for every race.",
       "The Slime's own body (no existing value changed, the simulator reads none of it): added assumed.slice.bodies.slime, 0.37 tall and 1 wide, which is the real size of its model, about 0.63 m. The owner approved the look; the size is a test value like the others. Speed, reach and jump stay the same.",
       "The first dungeon made harder (no existing value changed, the simulator reads none of it): the owner found it too easy at a level 6 test start, with every foe at level 1. Added assumed.liveCreatures.roomLevels 5 to 9, guardianLevel 10, and blowPower, which makes the Rune Guardian hit twice as hard as its tier in played fights only. Elite power 0.8 was set for simulated fights, where every blow lands. Test values, approved for the slice only and not tuned to a target.",
-      "First magic in played fights (no existing value changed, the simulator reads none of it): added assumed.liveCombat.castSeconds 0.35, handWovenCastSeconds 1.5, boltMeters 18, boltMetersPerSecond 30, burnSeconds 4 and pushMeters 2, because the spec gives none of them. All are test values, not tuned. The three bolts are in skills.magic.game.json, which only the game uses. They cost the motes in their weave, 5 each (Magic tab), while the simulator keeps moteCostFormula, which would make them 6 to 8. Added fire and water to assumed.slice.deeds.affinities, because casting them now feeds those tags."
+      "First magic in played fights (no existing value changed, the simulator reads none of it): added assumed.liveCombat.castSeconds 0.35, handWovenCastSeconds 1.5, boltMeters 18, boltMetersPerSecond 30, burnSeconds 4 and pushMeters 2, because the spec gives none of them. All are test values, not tuned. The three bolts are in skills.magic.game.json, which only the game uses. They cost the motes in their weave, 5 each (Magic tab), while the simulator keeps moteCostFormula, which would make them 6 to 8. Added fire and water to assumed.slice.deeds.affinities, because casting them now feeds those tags.",
+      "Health after a revival, approved by the review thread on 2026-12-29 with the item numbers: assumed.revival.revivedHpFraction from 0.5 to 0.25, for the played game and the simulator. Measured alone on 20 paired seeds of 1,000 bots: no clear effect on anything reported. Lives that died 20.2% [19.9 to 20.8] before and 20.4% [19.7 to 20.8] after, difference +0.0 points [-0.5 to +0.6]; a fighter's median life 15.7 h before and after, difference [-0.1 to +0.1] h.",
+      "Items in played fights (the simulator reads none of it, and its reports are byte-identical apart from the revival change above): the approved numbers are in spec.items and items.json. assumed.liveCreatures.chestCrystals and coreCrystals gave way to coreGrade 'shard', because the Numbers tab says what each grade of core holds. Added assumed.liveCombat.arrowMetersPerSecond 40, a test value, because the spec gives no speed for arrows. Added ranged and ranged_hits to assumed.slice.deeds, because a bow now earns both."
     ],
     "party": {
       "_comment": "ASSUMED simple party model: bots group up against these creature tiers, using the Numbers tab's time-to-kill party size for the tier. Allies deal allyDamageRatio of the player's damage each; foes pick their target at random among the party.",

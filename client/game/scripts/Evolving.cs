@@ -12,7 +12,7 @@ public partial class Main
 
     private void OpenTree()
     {
-        if (_tree is not null || _change is not null || _player.Down) return;
+        if (_tree is not null || _bag is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("evolve.not_now"); return; }
         Pause(true);
         AddChild(_tree = new EvolutionScreen()); _tree.Setup(_content, _fight.Life, _fight.CanEvolve);

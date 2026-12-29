@@ -1,15 +1,15 @@
 namespace Soulbound.Rules;
 
-/// <summary>What has happened in a wild dungeon this turning: which rooms refill, whether its chest was opened and whether its core still lives. No engine types; the caller says how old the world is.</summary>
-public sealed class WildDungeon(LiveCreaturesAssumed numbers, double dayMinutes)
+/// <summary>What has happened in a wild dungeon this turning: which rooms refill, whether its chest was opened and whether its core still lives. What it holds is in <see cref="Loot"/>. No engine types; the caller says how old the world is.</summary>
+public sealed class WildDungeon(double dayMinutes)
 {
     private readonly Dictionary<int, long> _cleared = [];
 
     /// <summary>A shattered core keeps the dungeon dark for the rest of the turning.</summary>
     public bool Dark { get; private set; }
     public bool ChestOpen { get; private set; }
-    /// <summary>Aether crystals of the dungeon's grade found so far.</summary>
-    public int Crystals { get; private set; }
+    /// <summary>Crystals found before there were bags to put them in. A save from then hands them over.</summary>
+    public int Crystals { get; set; }
 
     public void Keep(Keeper k) { k.All(_cleared, k.It, k.It); Dark = k.It(Dark); ChestOpen = k.It(ChestOpen); Crystals = k.It(Crystals); }
 
@@ -27,21 +27,19 @@ public sealed class WildDungeon(LiveCreaturesAssumed numbers, double dayMinutes)
     }
 
     /// <summary>Open the chest. It holds something only once.</summary>
-    public int OpenChest()
+    public bool OpenChest()
     {
-        if (ChestOpen) return 0;
-        ChestOpen = true; Crystals += numbers.ChestCrystals;
-        return numbers.ChestCrystals;
+        if (ChestOpen) return false;
+        return ChestOpen = true;
     }
 
     /// <summary>Whether the core can be reached: not twice, and never past a guardian still on its feet.</summary>
     public bool CanShatter(bool guarded) => !Dark && !guarded;
 
-    /// <summary>Break the core. It leaves a crystal of its grade.</summary>
-    public int Shatter(bool guarded = false)
+    /// <summary>Break the core.</summary>
+    public bool Shatter(bool guarded = false)
     {
-        if (!CanShatter(guarded)) return 0;
-        Dark = true; Crystals += numbers.CoreCrystals;
-        return numbers.CoreCrystals;
+        if (!CanShatter(guarded)) return false;
+        return Dark = true;
     }
 }

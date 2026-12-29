@@ -12,6 +12,7 @@
         "humanoid",
         "trickery"
       ],
+      "wears": ["sword", "jerkin", "bow"],
       "regions": [
         "sunfields"
       ],
@@ -30,6 +31,7 @@
         "humanoid",
         "defense"
       ],
+      "wears": ["sword", "shield", "mail", "plate"],
       "regions": [
         "sunfields"
       ],
@@ -48,6 +50,7 @@
         "humanoid",
         "magic"
       ],
+      "wears": ["staff", "wand", "robes"],
       "regions": [
         "sunfields"
       ],
@@ -68,6 +71,7 @@
         "humanoid",
         "stealth"
       ],
+      "wears": ["sword", "bow", "spear", "jerkin"],
       "regions": [
         "sunfields"
       ],
@@ -91,6 +95,7 @@
       "tags": [
         "trickery"
       ],
+      "drops": "ironwood",
       "regions": [
         "sunfields"
       ],
@@ -109,6 +114,7 @@
         "earth",
         "magic"
       ],
+      "drops": "guardian_stone",
       "regions": [
         "sunfields"
       ],

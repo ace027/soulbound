@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, eleven fighting skills to earn and use, three bolts and two other spells to learn, a birthright for every life, titles, evolution, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, eleven fighting skills to earn and use, three bolts and two other spells to learn, a birthright for every life, titles, evolution, things to carry, wear and trade, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 The soul is kept when the game closes, and goes on where it was.
 
@@ -23,12 +23,13 @@ The first time, run `godot --headless --path client/game --import` before playin
 | Guard | Hold right click | LB |
 | Dodge | Q or Ctrl | B |
 | Jump | Space | A |
-| Use (doors, chests, the core) | E | Y |
+| Use (doors, chests, the core, stalls, things on the ground) | E | Y |
 | Use a skill | 1 to 8 | Hold LT (the first four) or RT (the rest), then X, Y, B or A |
 | Skills page (peace only) | B | D-pad right |
 | Weaving page | C | D-pad left |
 | Use an active birthright | F | LB and RB together |
 | Show the next title | T | D-pad up |
+| Belongings (peace only) | I | Back (View) |
 | Evolution page (skip the sequence) | R (Space) | D-pad down (A) |
 | Zoom, free the mouse | Wheel, Esc | |
 
@@ -47,8 +48,8 @@ Human, Elf, Dwarf, Beastfolk, Goblin and Slime can all be played. A first life p
 - **Bodies.** The Human, the Elf and the Slime have bodies of their own. For the Beastfolk, the Dwarf and the Goblin a temporary body stands in where its file is present (see "Stand-in bodies"), and otherwise the Human at that race's size (`assumed.slice.bodies` in `data/config.json`, test values). Size never changes speed, reach or damage. Add `models/dwarf.glb` and the game uses it for Dwarves, unstretched. It needs the Human's skeleton and clips, and materials named like his (`dwarf_face`, `dwarf_hair`). `Body` decides this.
 - **The Slime** is made by `art/slime.py` and drawn by `shaders/jelly.gdshader`. It has the Human's clips but no sword: it strikes by stretching the part of its skin that hangs on the bone `hand_R`.
 - **What works here:** Versatility's faster skills, a Slime's healing from what it defeats, and Feral Instinct. A Beastfolk slips the first unguarded blow of a fight from an ambusher, such as the Mimic. That earns no Will and teaches nothing.
-- **Goblins** are not welcome in Dawnwick, and Wayfinder doesn't lead them there.
-- **What does nothing yet:** Sylvan Step, Deep Forge, Scavenger, and the limits of the Elf, Dwarf and Beastfolk. Nothing here tracks, crafts, swims or trades. The cards say so (`race.*.now` in the strings).
+- **Goblins** are not welcome in Dawnwick, and Wayfinder doesn't lead them there. Its stalls refuse them and say why, until they are Hobgoblins.
+- **What does nothing yet:** Sylvan Step, Deep Forge, Scavenger, and the limits of the Elf, Dwarf and Beastfolk. Nothing here tracks, crafts or swims. The cards say so (`race.*.now` in the strings).
 
 ## Stand-in bodies
 
@@ -74,7 +75,7 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
 - **Adrenaline** (passive): land 50 hits under a quarter of your health. While you are that low, you move and swing 10% faster.
 - **Tactical Retreat:** escape 10 losing fights: a foe has hurt you, you are under 35% health, and you get away. It costs 6 Will: a leap of 7 m back from the foe, also out of a swing, and nothing can hit you for 0.6 seconds. Only in a fight, and at most every 3 seconds.
 - **Backstab:** 10 kills from behind (the rear 120 degrees). It costs 9.5 Will: a quick strike of power 5, worth one and a half times as much from behind. The spec has no general critical hits, so this is only for Backstab. It doesn't stagger.
-- **Unarmed Mastery** (passive): 30 unarmed kills. Blows without a weapon deal 10% more. In the slice only a Slime fights that way.
+- **Unarmed Mastery** (passive): 30 unarmed kills. Blows without a weapon deal 10% more. A Slime fights that way, and so does anyone with wraps or empty hands.
 - **Berserker** (passive): 30 kills under a quarter of your health. Below half health, blows by hand grow stronger, up to 20% more.
 - **Gust Step:** dodge 30 attacks. It costs 4 motes: a dash of 6 m in a quarter of a second, the way you are moving. It isn't a dodge, so a blow on the way still lands. It can be used as often as a dodge.
 - **Mana Shield:** take 30 spell hits, or learn it from the Rune Guardian. It costs 4 motes. For 8 seconds, motes take half of what is left of a blow after armor, guard and Battle Cry. One mote stops 1% of your full health, and the shield breaks at zero.
@@ -85,6 +86,19 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
   - A creature whose own blow lands within 0.3 seconds isn't stopped, so its timing can still be read. A caster or thrower far away isn't stopped by its own hit.
   - The lengths are in `Freezes.cs`, and `Actor.Freeze` does the rest.
 - **To judge fights with the skills at hand**, start with `--trained`: a normal first birth, but the life already knows all three and is level 6. The screen says "Test start". Nothing is saved, so nothing carries over.
+
+## Things to carry
+
+- **A life begins** with a Standard weapon of the player's choice (sword, warhammer, spear, bow, wraps, or a staff or wand of Flame, Tide or Radiance), a leather jerkin and no coin. A Slime holds nothing until a later form. Everything stays behind when the life ends.
+- **Weapons** differ in pace, power, reach and Will (`data/items.json`). A bow shoots 25 m, and there are always arrows. A quarter of the armor counts for nothing against a warhammer, whose third blow in a row throws the foe off balance. A staff or wand makes the bolts of its aspect 1 mote cheaper. Two one-handed weapons strike faster and a little lighter. The skill bar and the guard work with every weapon.
+- **Armor:** light, mail and plate, and robes. Mail and plate slow the wearer, and some spells come apart in them. A shield goes in the second hand.
+- **Quality** multiplies blows, techniques and armor, never spells. **Wear:** a weapon lasts 9,000 seconds of blows that land, and armor 200 times the wearer's health. A broken weapon still strikes at 80%; broken armor protects nothing.
+- **Finds.** Every defeated creature leaves coin. Beasts and monsters may leave a material, people may leave worn gear, and magic ones a crystal. Chests and the core hold more.
+- **Weight.** Over the limit there is no sprint and no dodge. What would go past one and a half times the limit stays on the ground, and so does what the player lays down. It can be picked up for one day of the world, by when the creatures there have returned. Coin always comes along.
+- **Belongings** (I, or Back on a gamepad) is the page for all of it. **Market stalls** in Dawnwick sell common gear and materials, buy at two fifths of the price, and repair.
+- **Not yet:** potions and the belt, recipes, crafting, salvage and repair kits. Light and heavy armor's extra Will waits until techniques carry intents.
+- `src/Soulbound.Rules/Items.cs` knows what things are, cost and do (`Outfit`, `Loot`, `Merchant`), and `LiveGear.cs` is what a player does with them. The numbers are in `spec.items` in `data/config.json`. In the client, `Carrying` ties it together, `BagScreen` is the page and the stall, `ArmScreen` the first weapon, `Piles` what lies on the ground and `Held` what is seen in the hand. Weapons other than the sword are a few plain shapes for now.
+- **A life without things** (`Belongings` is null) fights exactly as before there were any. The simulator still uses that.
 
 ## Magic
 
@@ -162,6 +176,7 @@ On trial: it only shows with `--soul-light`. Around each played body runs a thin
 
 The game saves by itself: every 4 seconds, whenever something is finished (a level, a skill, a form, a title, a fall), before a draw is shown, and when it closes. Start it again and it offers to continue.
 
+- **Things** are saved whenever something is found, bought, sold, worn or laid down. A life from before there were things is asked for its weapon first, and then goes on with its health, skills and place, also in a fight.
 - **In a fight**, everything waits exactly as it was: health, cooldowns, burns, bolts in the air, a blow already swung. After coming back it all stands still for 4 seconds, or until you act.
 - **While fallen**, the revival hour is a real one and runs on. Closing says so first, with the time left. If it runs out, it was a normal death.
 - **In the Drift**, the race and birthrights are saved before the wheel shows them, so closing the game never draws again.
@@ -187,6 +202,8 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--play=100`: a bot plays for 100 seconds, then prints fights, blocks and frame times. Add `--careless` for a bot that never guards: it falls, lets go and is reborn, over and over. Add `--rescue` as well and its calls for help are answered, to test being revived.
 - `--controls`: presses every key and button and prints what each did, including the first birth, an evolution, one fall, the Drift and the next life. It works with `--headless` or in a window, and ends with an error code if a click in the Drift misses.
 - `--meet=knight` (or another creature's id) with `--play`: starts beside that creature, already angry.
+- `--items`: chooses a first weapon, fights with every kind, and finds, wears, lays down, buys, sells, repairs and breaks things. `--item-shots=FOLDER` saves pictures of the pages and weapons; add `--fixed-fps 60` before the `--`, and `--only=stall,bow` for some of them.
+- `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.

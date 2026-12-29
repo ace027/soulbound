@@ -169,6 +169,16 @@ def anew(t):
     f.put(f.good, f.before); t.game("--saving=full")
 
 
+def before_things(t):
+    """A soul saved in the middle of a fight by the game as it was before a life carried anything (dev 2663fd2)."""
+    os.makedirs(t.folder); shutil.copy(os.path.join(HERE, "../../tests/Soulbound.Rules.Tests/saves/played-before-things.sav"), t.path()); old = open(t.path(), "rb").read()
+    t.game("--saving=old-asked", "--away=0"); t.must(open(t.path(), "rb").read() == old, "closed without an answer, nothing has changed")
+    a = t.game("--saving=old-armed", "--away=0")
+    t.must(any(l.startswith("Kept: human, 60.000 HP, skills ember_bolt power_strike tactical_retreat, at ") for l in a), "and it has the health and skills it had")
+    t.must(told(a, "Holds a") == "warhammer", "with the weapon it picked")
+    t.must(told(t.game("--saving=back", "--away=0"), "Back with") == told(a, "Left with"), "it isn't asked again")
+
+
 def windows(t):
     born(t); other = t.game("--play=1000000", "--continue", wait=False)
     try:
@@ -183,6 +193,7 @@ def windows(t):
 TESTS = [
     whole("fights", 100, [13.5, 33, 61.2, 80]), whole("skills", 80, [7.7, 20, 31, 44.4, 60], "--spells"), whole("rebirths", 100, [24, 27.5, 29, 50, 66, 85, 86], "--careless"),
     whole("rescues", 90, [10, 21, 40, 55], "--careless", "--rescue"), whole("rewind", 50, [6, 21, 33], "--gift=rewind", "--race=elf", "--spells"), whole("slime", 50, [9, 25, 38], "--gift=borrowed_time", "--race=slime", "--careless"),
+    whole("bow", 60, [8.3, 20, 37.7], "--weapon=bow"), ("before_things", before_things),
     ("fight", fight), ("fallen", fallen), ("crash", crash), ("unreadable", unreadable), ("anew", anew), ("windows", windows),
 ]
 

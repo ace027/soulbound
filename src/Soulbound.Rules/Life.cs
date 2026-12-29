@@ -71,6 +71,8 @@ public sealed class LifeState
     public List<string> Titles { get; } = [];
     public List<string> TitlesEarned { get; } = [];
     public string? ChosenTitle { get; set; }
+    /// <summary>What this life carries and wears. Null for lives without items, such as the simulator's and those begun before there were any.</summary>
+    public Belongings? Belongings { get; set; }
 
     /// <summary>All XP this life has earned, whatever it was spent on (a diagnostic; levels spend it).</summary>
     public double XpEarned { get; set; }
@@ -167,7 +169,7 @@ public static class LifeEngine
         }
         if (IsActive(l, "endurance")) maxHp *= 1 + asm.SkillEffects.EnduranceHpBonus;
         if (IsDriftTouched(l)) maxHp *= asm.Revival.DriftTouchedHpMultiplier;
-        var armor = l.Race.BaseArmor * lf * fm * (IsActive(l, "stone_skin") ? 1 + asm.SkillEffects.StoneSkinArmorBonus : 1);
+        var armor = Outfit.Armor(l) * lf * fm * (IsActive(l, "stone_skin") ? 1 + asm.SkillEffects.StoneSkinArmorBonus : 1);
         return new Stats(maxHp, core, resolve, lf * fm, armor, lf, spirit);
     }
 

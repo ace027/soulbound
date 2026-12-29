@@ -36,10 +36,12 @@ public sealed partial class LiveCombat
         _secondWindUsed = k.It(_secondWindUsed); _borrowedFall = k.It(_borrowedFall); _borrowedFrom = k.It(_borrowedFrom); _lastStriker = k.It(_lastStriker); _duel = k.It(_duel); Marked = k.It(Marked);
     }
 
-    private static Swing Keep(Keeper k, Swing? s)
+    /// <summary>A swing, or the arrow it let go, for whoever flies it.</summary>
+    public static Swing Keep(Keeper k, Swing? s)
     {
         var step = k.It(s?.Step ?? 0); var seconds = k.It(s?.Seconds ?? 0); var share = k.It(s?.Share ?? 0); var counter = k.It(s?.Counter ?? false);
-        s ??= new Swing(step, seconds, share) { Counter = counter }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
+        var power = s?.Power ?? share * k.Content.Config.Assumed.Combat.BasicAttackPower; var shot = s?.Shot ?? false; var staggers = s?.Staggers ?? false; if (k.Since(2)) { power = k.It(power); shot = k.It(shot); staggers = k.It(staggers); }
+        s ??= new Swing(step, seconds, share) { Counter = counter, Power = power, Shot = shot, Staggers = staggers }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
         return s;
     }
 
@@ -59,7 +61,7 @@ public sealed partial class LiveCombat
         r.Won = k.It(r.Won); r.Fled = k.It(r.Fled); r.Died = k.It(r.Died); r.Seconds = k.It(r.Seconds); r.FinalHp = k.It(r.FinalHp); r.MinHpFraction = k.It(r.MinHpFraction);
         r.DamageTaken = k.It(r.DamageTaken); r.PlayerDamage = k.It(r.PlayerDamage); r.TotalDamage = k.It(r.TotalDamage); r.FireDamage = k.It(r.FireDamage); r.ColdDamage = k.It(r.ColdDamage);
         r.RangedHits = k.It(r.RangedHits); r.UsedMagic = k.It(r.UsedMagic); r.TerrorFaced = k.It(r.TerrorFaced); r.KilledBy = k.It(r.KilledBy);
-        k.All(r.Blocked, k.Who); k.All(r.SkillUses, k.Text, k.It); k.All(r.HitBy); k.All(r.Killed, k.Who);
+        k.All(r.Blocked, k.Who); k.All(r.SkillUses, k.Text, k.It); k.All(r.HitBy); k.All(r.Killed, k.Who); if (k.Since(2)) r.Ranged = k.It(r.Ranged);
     }
 
     /// <summary>A spell on its way, for whoever flies it.</summary>
@@ -68,6 +70,19 @@ public sealed partial class LiveCombat
         var id = k.Text(bolt?.Spell.Id!);
         bolt ??= new Bolt(k.Content.Skills.GetValueOrDefault(id) ?? throw new UnknownContentException(id)); bolt.Landed = k.It(bolt.Landed);
         return bolt;
+    }
+
+    /// <summary>Things that lie on the ground, for whoever remembers where.</summary>
+    public static Find Keep(Keeper k, Find? find)
+    {
+        var c = k.Content; string Known(string id, bool known) => known || !k.Loading ? id : throw new UnknownContentException(id);
+        find ??= new Find(); find.Coin = k.It(find.Coin); k.All(find.Goods, id => k.Text(id) is var m ? Known(m, c.Materials.ContainsKey(m)) : m, k.It);
+        k.All(find.Gear, g =>
+        {
+            var kind = k.Text(g?.Kind!); var material = k.Text(g?.Material!); var quality = k.Text(g?.Quality!); var aspect = k.It(g?.Aspect); var condition = k.It(g?.Condition ?? 0); var starting = k.It(g?.Starting ?? false);
+            return g ?? new Gear { Kind = Known(kind, c.Gear.ContainsKey(kind)), Material = Known(material, c.Materials.ContainsKey(material)), Quality = Known(quality, c.Config.Spec.Items.Quality.ContainsKey(quality)), Aspect = aspect, Condition = condition, Starting = starting };
+        });
+        return find;
     }
 
     /// <summary>Time went by outside the game while the player lay fallen. The hour in which they can be brought back is a real one, so it kept running. Nothing else did.</summary>

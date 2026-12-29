@@ -33,7 +33,7 @@ public partial class Main
 
     private void OpenSkills()
     {
-        if (_skills is not null || _weaving is not null || _tree is not null || _change is not null || _player.Down) return;
+        if (_skills is not null || _bag is not null || _weaving is not null || _tree is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("skills.not_now"); return; }
         Pause(true); AddChild(_skills = new SkillsScreen()); _skills.Setup(_content, _fight, _soulLight ? SoulLight.Of(_content, _soul, _fight.Life) : null); _skills.Closed += CloseSkills;
         if (_bot is null) Hold(false);

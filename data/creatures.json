@@ -44,6 +44,7 @@
       "tags": [
         "beast"
       ],
+      "drops": "beast_hide",
       "regions": [
         "sunfields",
         "verdant_deep",
@@ -148,6 +149,7 @@
       "tags": [
         "trickery"
       ],
+      "drops": "iron",
       "regions": [
         "underdeep",
         "sunfields",
@@ -409,6 +411,7 @@
         "spirit",
         "light"
       ],
+      "drops": "wisp_dust",
       "regions": [
         "verdant_deep",
         "goldmeadow",

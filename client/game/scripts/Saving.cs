@@ -63,7 +63,7 @@ public partial class Main
     // ---- saving -------------------------------------------------------------------------
 
     /// <summary>A life is being played, and not just being put back.</summary>
-    private bool Playing => _store is not null && _start is null && _first is null && _drift is null && _resuming is null;
+    private bool Playing => _store is not null && _start is null && _first is null && _drift is null && _arming is null && _resuming is null;
 
     /// <summary>Everything as it is now. The soul and the life are the parts a server will keep; the rest belongs to a world played alone.</summary>
     private SavedGame Now()
@@ -89,11 +89,13 @@ public partial class Main
         _toldTrouble = !_toldTrouble; _hud.Notice(_toldTrouble ? "save.failed" : "save.again"); if (_toldTrouble) GD.PrintErr($"The soul could not be saved: {_store.Trouble}");
     }
 
-    /// <summary>A number that changes whenever something is finished for good: a level, a skill, a title, a form, a place, a core, a fall.</summary>
+    /// <summary>A number that changes whenever something is finished for good: a level, a skill, a title, a form, a place, a core, a fall, a thing found, bought or laid down.</summary>
     private int Milestones()
     {
         var l = _fight.Life; var h = new HashCode(); h.Add(l); h.Add(l.LifeLevel); h.Add(l.FormLevel); h.Add(l.FormId); h.Add(l.Titles.Count); h.Add(l.TitlesEarned.Count); h.Add(l.ChosenTitle); h.Add(l.Learning); h.Add(l.Birthright?.Level); h.Add(l.Birthright?.Spent);
         foreach (var s in l.Skills.Values) { h.Add(s.Id); h.Add(s.Level); } foreach (var id in l.BarOrder) h.Add(id); foreach (var (region, sites) in l.SitesFound) { h.Add(region); h.Add(sites); }
+        if (l.Belongings is { } own) { h.Add(own.Coin); foreach (var (id, n) in own.Goods) { h.Add(id); h.Add(n); } foreach (var g in own.All) h.Add(g); h.Add(own.Main); h.Add(own.Off); h.Add(own.Suit); foreach (var g in own.All) h.Add(g.Broken); }
+        foreach (var (_, what) in _piles.All) { h.Add(what.Gear.Count); foreach (var (id, n) in what.Goods) { h.Add(id); h.Add(n); } }
         h.Add(_dungeon.State.ChestOpen); h.Add(_dungeon.State.Dark); h.Add(_fight.Fallen); h.Add(_fight.LifeOver);
         return h.ToHashCode();
     }
@@ -108,7 +110,7 @@ public partial class Main
     private void Keep(Keeper k)
     {
         var same = k.Text(Here) == Here; var luck = (SavedLuck)_chance; luck.State = k.It(luck.State); _world.Age = k.It(_world.Age);
-        _fight.Keep(k); if (!same) { k.Enough = true; return; }
+        _fight.Keep(k); if (k.Since(2)) _piles.Keep(k); if (!same) { _piles.Gather(_player.Position); k.Enough = true; return; }
         foreach (var c in _creatures) c.Keep(k);
         _dungeon.Keep(k); _player.Keep(k); _bolts.Keep(k); _gifts.Keep(k);
         _camera.Yaw = k.It(_camera.Yaw); _camera.Pitch = k.It(_camera.Pitch); _camera.Distance = k.It(_camera.Distance); _travel = k.It(_travel); _toldStage = k.It(_toldStage); _inTown = k.It(_inTown);
@@ -134,7 +136,14 @@ public partial class Main
     {
         _soul = game.Soul;
         if (game.Life is null) { EnterFirstBirth(); if (game.Parts.GetValueOrDefault("first") is { } dealt) _first!.Again(dealt); Hold(false); return; }
-        BeginLife(game.Life, again: true); _resuming = game; _resumeAt = Engine.GetPhysicsFrames() + 3; if (_bot is null) Hold(true);   // the physics engine only knows about floors and walls after its first steps
+        // A life from before there were things to carry is asked for its weapon first, never in the middle of a fight that waits. One that is over needs none.
+        if (Peek(game) is not { LifeOver: true }) { Arm(game.Life, old: true, () => PickUpFrom(game)); return; }
+        PickUpFrom(game);
+    }
+
+    private void PickUpFrom(SavedGame game)
+    {
+        BeginLife(game.Life!, again: true); _resuming = game; _resumeAt = Engine.GetPhysicsFrames() + 3; if (_bot is null) Hold(true);   // the physics engine only knows about floors and walls after its first steps
     }
 
     private void PutBack(SavedGame game)
@@ -152,11 +161,14 @@ public partial class Main
         }
         if (Asked("--save") is not null) GD.Print($"Back with {Told()}");
         _fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds); _milestones = Milestones(); _sinceSaved = 0;
-        var under = Dungeon.Under(_player.Position); _dungeon.Visible = under; _world.Below = under ? _dungeon.Power : null; _hud.Crystals(_dungeon.State.Crystals); _camera.Snap(_player.Position); _hud.Refresh(0, _fight, Focus());
+        var under = Dungeon.Under(_player.Position); _dungeon.Visible = under; _world.Below = under ? _dungeon.Power : null; HandOverCrystals(); _camera.Snap(_player.Position); _hud.Refresh(0, _fight, Focus());
         GD.Print($"Back as {Evolution.Name(_fight.Life)}, life {_soul.Lives + 1}, level {_fight.Life.LifeLevel}, {_fight.Life.Hp:0.0} HP, {_fight.Will:0} Will, at {_player.Position}, in a fight {_fight.InFight}, fallen {_fight.Fallen}");
         if (_fight.LifeOver && _fallen is not { Dark: false }) EnterDrift(game.Parts.GetValueOrDefault("draw"));
         else if (_bot is null && !_fight.Fallen && (_fight.InFight || _creatures.Exists(c => c.Angry))) StandStill();
     }
+
+    /// <summary>Crystals from before there were bags become the shards they always were.</summary>
+    private void HandOverCrystals() { if (_dungeon.State.Crystals <= 0 || _fight.Life.Belongings is not { } own) return; own.Goods["shard"] = own.Goods.GetValueOrDefault("shard") + _dungeon.State.Crystals; _dungeon.State.Crystals = 0; }
 
     /// <summary>The fight a save holds, for the start screen. Null if there is none or it can't be read.</summary>
     private LiveCombat? Peek(SavedGame game)
@@ -221,7 +233,7 @@ public partial class Main
         Hold(false); stay.GrabFocus();
     }
 
-    private void Stay() { _asking?.QueueFree(); _asking = null; if (_fallen is not null) _fallen.ProcessMode = ProcessModeEnum.Inherit; else if (Playing && _tree is null && _weaving is null && _skills is null) Hold(true); }
+    private void Stay() { _asking?.QueueFree(); _asking = null; if (_fallen is not null) _fallen.ProcessMode = ProcessModeEnum.Inherit; else if (Playing && _tree is null && _weaving is null && _skills is null && _bag is null) Hold(true); }
 
     /// <summary>What was asked stays on the screen until it is answered. Escape and B mean to stay.</summary>
     private void AskInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) Stay(); }

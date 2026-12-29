@@ -75,31 +75,31 @@ public class GameCreatureTests
     [Fact]
     public void ADungeonRefillsOnceADayUntilItsCoreIsShattered()
     {
-        var d = new WildDungeon(new LiveCreaturesAssumed { ChestCrystals = 1, CoreCrystals = 1 }, dayMinutes: 40);
+        var d = new WildDungeon(dayMinutes: 40);
         d.Cleared(1, 100);
         Assert.False(d.Refills(1, 2399, occupied: false));
         Assert.False(d.Refills(1, 2401, occupied: true));    // never around someone
         Assert.True(d.Refills(1, 2401, occupied: false));
         Assert.False(d.Refills(1, 2402, occupied: false));   // once
         d.Cleared(2, 2500);
-        Assert.Equal(1, d.Shatter()); Assert.Equal(0, d.Shatter());
+        Assert.True(d.Shatter()); Assert.False(d.Shatter());
         Assert.True(d.Dark);
         Assert.False(d.Refills(2, 1e6, occupied: false));
     }
 
     [Fact]
-    public void TheChestGivesItsCrystalOnce()
+    public void TheChestOpensOnce()
     {
-        var d = new WildDungeon(new LiveCreaturesAssumed { ChestCrystals = 1 }, 40);
-        Assert.Equal(1, d.OpenChest()); Assert.Equal(0, d.OpenChest()); Assert.Equal(1, d.Crystals);
+        var d = new WildDungeon(40);
+        Assert.True(d.OpenChest()); Assert.False(d.OpenChest()); Assert.True(d.ChestOpen);
     }
 
     [Fact]
     public void TheCoreWaitsForItsGuardian()
     {
-        var d = new WildDungeon(new LiveCreaturesAssumed { CoreCrystals = 1 }, 40);
-        Assert.Equal(0, d.Shatter(guarded: true)); Assert.False(d.Dark);
-        Assert.Equal(1, d.Shatter(guarded: false)); Assert.False(d.CanShatter(guarded: false));
+        var d = new WildDungeon(40);
+        Assert.False(d.Shatter(guarded: true)); Assert.False(d.Dark);
+        Assert.True(d.Shatter(guarded: false)); Assert.False(d.CanShatter(guarded: false));
     }
 
     /// <summary>The guardian hits twice as hard as an Elite, and nobody else does. No single blow of it fells a level 6 life at full health.</summary>

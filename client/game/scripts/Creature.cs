@@ -36,6 +36,8 @@ public sealed partial class Creature : Actor
     public bool Angry => _mood is Mood.Warn or Mood.Chase or Mood.WindUp or Mood.Strike or Mood.Open or Mood.Hurt or Mood.Stagger;
     /// <summary>A mimic nobody has touched yet.</summary>
     public bool Hidden => _hidden;
+    /// <summary>Thrown off balance, for the tests.</summary>
+    internal bool Dazed => _mood == Mood.Stagger;
     /// <summary>Whether it goes for this player without being struck first.</summary>
     public bool Hostile => _angered || Foe.Def.AttacksFirst(_fight.Life) && !_fight.LeavesAlone(Foe);
     /// <summary>Seconds until the blow lands, or null when none is coming. The test bot reads this the way a person reads the mark.</summary>

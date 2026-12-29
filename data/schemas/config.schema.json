@@ -114,6 +114,120 @@
               "maximum": 1
             }
           }
+        },
+        "items": {
+          "type": "object",
+          "required": [
+            "quality",
+            "ruinedScrapFraction",
+            "priceOverMaterials",
+            "gradePrices",
+            "gradeAims",
+            "priceOneLower",
+            "priceOneHigher",
+            "brokenRepairFraction",
+            "brokenWeaponDamage",
+            "weaponSecondsPerPercent",
+            "armorHealthPerPercent",
+            "dualWieldFaster",
+            "dualWieldDamage",
+            "focusMotes",
+            "naturalQualityByStage",
+            "weightLimits",
+            "materialWeight",
+            "crystalWeight",
+            "overloadMost",
+            "overloadSpeed",
+            "loot",
+            "droppedCondition",
+            "dungeonLoot"
+          ],
+          "properties": {
+            "quality": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "gradePrices": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "gradeAims": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "weightLimits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "brokenRepairFraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "brokenWeaponDamage": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "overloadSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "weaponSecondsPerPercent": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "armorHealthPerPercent": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "loot": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "materialChance",
+                  "materialGrade",
+                  "crystalChance",
+                  "crystal",
+                  "gearChance",
+                  "gearQuality"
+                ],
+                "properties": {
+                  "materialChance": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "crystalChance": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "gearChance": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          }
         }
       }
     },
