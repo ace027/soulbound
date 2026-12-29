@@ -121,7 +121,7 @@ public sealed partial class LiveCombat
     // ---- Backstab ------------------------------------------------------------------
 
     private bool Behind(double offFace) => offFace >= 180 - Number(Backstab, "behindDegrees") / 2;
-    /// <summary>From behind, a Backstab is always a critical hit. The spec has no critical hits yet, so this is no general rule.</summary>
+    /// <summary>From behind, a Backstab is always a critical hit.</summary>
     private double CriticalFrom(string id, double offFace) => id == Backstab && Behind(offFace) ? Number(Backstab, "critical") : 1;
 
     // ---- Adrenaline ----------------------------------------------------------------

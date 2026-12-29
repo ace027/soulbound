@@ -84,8 +84,8 @@ public static class Pvp
     private static List<SkillDef> ActivesOf(ContentSet c, LifeState l) =>
         l.Skills.Keys.Select(id => c.Skills[id]).Where(d => d.Category == "active" && d.Power > 0 && d.System is "magic" or "will").OrderByDescending(d => d.Power!.Value).ThenBy(d => d.Id, StringComparer.Ordinal).ToList();
 
-    /// <summary>Resolve a fight between two players with the same formulas as any other fight: damage, mitigation, Will, motes, blocks and retreat checks. The attacker strikes first.</summary>
-    public static DuelResult Fight(ContentSet c, DuelSide attacker, DuelSide defender, Random rng)
+    /// <summary>Resolve a fight between two players with the same formulas as any other fight: damage, mitigation, Will, motes, blocks and retreat checks. The attacker strikes first. Without <paramref name="criticalDice"/> no blow rolls for a critical hit.</summary>
+    public static DuelResult Fight(ContentSet c, DuelSide attacker, DuelSide defender, Random rng, Random? criticalDice = null)
     {
         var spec = c.Config.Spec; var asm = c.Config.Assumed; var ac = asm.Combat;
         Fighter Make(DuelSide s)
@@ -115,7 +115,7 @@ public static class Pvp
             if (skill?.System == "will") me.Will -= Formulas.WillCost(spec.Will, power);
             else if (skill is not null) { me.UsedMagic = true; if (!me.St.Spirit) me.Motes -= Formulas.MoteCost(spec, asm, power); }
             if (rng.NextDouble() < (foe.Parry ? ac.ParryBlockChance : ac.BlockChance)) { foe.Will = Math.Min(foe.MaxWill, foe.Will + spec.Will.PerfectParryOrDodge); return; }
-            var dmg = Formulas.Damage(spec.Combat, power, me.St.AttackScalar, foe.Mit) * me.Side.WeaponMultiplier * c.Config.Spec.Pvp.DamageBetweenPlayers * (1 + (rng.NextDouble() * 2 - 1) * ac.DamageVariance);
+            var dmg = Formulas.Damage(spec.Combat, power, me.St.AttackScalar, foe.Mit) * me.Side.WeaponMultiplier * c.Config.Spec.Pvp.DamageBetweenPlayers * (1 + (rng.NextDouble() * 2 - 1) * ac.DamageVariance) * Criticals.Roll(c.Config, criticalDice, out _);
             var physical = skill is null || skill.System == "will";
             if (physical && me.Band is { } mb) dmg *= mb.PhysicalDealt;
             if (physical && foe.Band is { } fb) dmg *= fb.PhysicalTaken;

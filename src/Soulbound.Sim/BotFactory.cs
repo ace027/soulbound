@@ -23,7 +23,7 @@ public static class BotFactory
                 var id = bots.Count;
                 var rng = new Random(unchecked(seed * 7919 + id * 104729 + 17));
                 var sched = PickSchedule(cfg.ScheduleByPersonality[name], rng);
-                bots.Add(new BotAgent { Id = id, Personality = name, Schedule = sched, HoursPerDay = cfg.Schedules[sched], Rng = rng, P = cfg.Personalities[name], ForceFirstRace = firstRace });
+                bots.Add(new BotAgent { Id = id, Personality = name, Schedule = sched, HoursPerDay = cfg.Schedules[sched], Rng = rng, CriticalDice = CriticalDice(seed, id), P = cfg.Personalities[name], ForceFirstRace = firstRace });
             }
         return bots;
     }
@@ -41,10 +41,12 @@ public static class BotFactory
             var roll = rng.NextDouble() * mix.Values.Sum(); var name = mix.Keys.Last();
             foreach (var (k, w) in mix) { roll -= w; if (roll <= 0) { name = k; break; } }
             var sched = PickSchedule(cfg.ScheduleByPersonality[name], rng);
-            bots.Add(new BotAgent { Id = id, Personality = name, Schedule = sched, HoursPerDay = cfg.Schedules[sched], Rng = rng, P = cfg.Personalities[name], TopUp = true, ForceFirstRace = raceId });
+            bots.Add(new BotAgent { Id = id, Personality = name, Schedule = sched, HoursPerDay = cfg.Schedules[sched], Rng = rng, CriticalDice = CriticalDice(seed, id), P = cfg.Personalities[name], TopUp = true, ForceFirstRace = raceId });
         }
         return bots;
     }
+
+    private static Random CriticalDice(int seed, int id) => new(unchecked(seed * 49979687 + id * 86028121 + 307));
 
     private static string PickSchedule(Dictionary<string, double> weights, Random rng)
     {

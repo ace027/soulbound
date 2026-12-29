@@ -15,7 +15,8 @@ public sealed class Delve(bool unaided = false)
     private int _step;
     private float _left = unaided ? 150 : 120;
     private double _last;
-    private int _healed;
+    private int _healed, _fromHiding;
+    private bool _hid;
     public bool Done { get; private set; }
     public bool Stuck { get; private set; }
 
@@ -36,15 +37,16 @@ public sealed class Delve(bool unaided = false)
         var full = LifeEngine.Derive(fight.Life).MaxHp; if (fight.Life.Hp < _hp) { _lost += (_hp - fight.Life.Hp) / full; _low = Math.Min(_low, fight.Life.Hp / full); } _hp = fight.Life.Hp;
         if (unaided && fight.Fallen) { Done = true; GD.Print($"RESULT fell, {fight.Time:0} s, lost {_all + _lost:0.00}, before: {tasks[_step].Name}, to {fight.KilledBy}"); return new Intent(); }
         if (!unaided && fight.Life.Hp < full * 0.6) { fight.Life.Hp = _hp = full; _healed++; }
+        if (_hid && fight.InFight && fight.CriticalBlow) _fromHiding++; _hid = fight.Sneaking && !fight.InFight;
         bot.Den = Dungeon.Under(me.Position) ? den : null;
         var task = tasks[_step];
-        if (task.Finished()) { GD.Print($"ok   {task.Name}, {(unaided ? 150 : 120) - _left:0} s, carrying {string.Join(" ", fight.Life.Belongings!.Goods.Select(g => $"{g.Key}:{g.Value}"))} and {fight.Life.Belongings.Coin} coin, healed {_healed} times"); _parts.Add($"{task.Name} {_lost:0.00}"); _all += _lost; _lost = 0; _left = unaided ? 150 : 120; if (++_step == tasks.Length) { Done = true; GD.Print(unaided ? $"RESULT cleared, {fight.Time:0} s, lost {_all:0.00}, lowest {_low:0.00}, level {fight.Life.LifeLevel}, {string.Join(", ", _parts)}, used {string.Join(" ", fight.Life.Skills.Values.Select(k => (k.Id, Times: k.UsesGroup + k.UsesSingle + k.UsesFleeing)).Where(k => k.Times > 0).Select(k => $"{k.Id}:{k.Times}"))}" : "The whole dungeon works."); } return new Intent(); }
+        if (task.Finished()) { GD.Print($"ok   {task.Name}, {(unaided ? 150 : 120) - _left:0} s, carrying {string.Join(" ", fight.Life.Belongings!.Goods.Select(g => $"{g.Key}:{g.Value}"))} and {fight.Life.Belongings.Coin} coin, healed {_healed} times"); _parts.Add($"{task.Name} {_lost:0.00}"); _all += _lost; _lost = 0; _left = unaided ? 150 : 120; if (++_step == tasks.Length) { Done = true; GD.Print(unaided ? $"RESULT cleared, {fight.Time:0} s, lost {_all:0.00}, lowest {_low:0.00}, {_fromHiding} opened from hiding, level {fight.Life.LifeLevel}, {string.Join(", ", _parts)}, used {string.Join(" ", fight.Life.Skills.Values.Select(k => (k.Id, Times: k.UsesGroup + k.UsesSingle + k.UsesFleeing)).Where(k => k.Times > 0).Select(k => $"{k.Id}:{k.Times}"))}" : "The whole dungeon works."); } return new Intent(); }
         if (_left < 0) { Stuck = true; GD.Print($"FAIL {task.Name}: stuck at {me.Position - den.GlobalPosition}, HP {fight.Life.Hp:0} of {full:0}, left {string.Join("; ", den.All.Where(d => d.Foe.Alive).Select(d => $"{d.Kind.Id} {d.Position - den.GlobalPosition}"))}, angry {string.Join("; ", all.Where(c => c.Angry).Select(c => $"{c.Kind.Id} {c.Position - den.GlobalPosition} {c.Foe.Hp:0}"))}"); return new Intent(); }
         if (all.Any(c => c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 25)) return bot.Think(me, all, fight);
         if (all.FirstOrDefault(c => c.Yields && c.Position.DistanceTo(me.Position) < 25) is { } kneels) { var there = bot.Go(me, kneels.Position); there.Use = me.Position.DistanceTo(kneels.Position) < 3; return there; }
         var foe = task.Use ? null : den.All.FirstOrDefault(d => d.Foe.Alive && !d.Hidden && d.Room == den.Room(me.Position) && d.Position.DistanceTo(me.Position) < 14);
         if (foe is not null) return bot.Think(me, all, fight);
         var want = bot.Go(me, task.At()); want.Use = task.Use && me.Position.DistanceTo(task.At()) < 1.2f;
-        return want;
+        return bot.Quietly(fight, want);
     }
 }

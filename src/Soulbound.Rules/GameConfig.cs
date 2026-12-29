@@ -41,6 +41,7 @@ public sealed class SpecConfig
     public EnvironmentalDangersConfig EnvironmentalDangers { get; set; } = new();
     public HazardsSpec Hazards { get; set; } = new();
     public MovingSpec Moving { get; set; } = new();
+    public CriticalSpec Critical { get; set; } = new();
     public StealthSpec Stealth { get; set; } = new();
     public TamingSpec Taming { get; set; } = new();
     public SparingSpec Sparing { get; set; } = new();

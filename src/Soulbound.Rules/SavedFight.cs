@@ -43,6 +43,7 @@ public sealed partial class LiveCombat
             Effort.Keep(k); Sneaking = k.It(Sneaking); Dim = k.It(Dim); _meldedUntil = k.It(_meldedUntil); CriticalBlow = k.It(CriticalBlow); _caught = k.It(_caught);
             k.All(_watches, k.Who, w => { w ??= new Watch(); w.Keep(k); return w; }); k.All(_unwarned, k.Who); _unseen.Keep(k); _unseenNow = k.It(_unseenNow); _unseenSince = k.It(_unseenSince);
         }
+        if (k.Since(5)) { var dice = k.It(_criticalDice?.State ?? 0); if (_criticalDice is not null) _criticalDice.State = dice; }
 
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
@@ -50,9 +51,9 @@ public sealed partial class LiveCombat
         _secondWindUsed = k.It(_secondWindUsed); _borrowedFall = k.It(_borrowedFall); _borrowedFrom = k.It(_borrowedFrom); _lastStriker = k.It(_lastStriker); _duel = k.It(_duel); Marked = k.It(Marked);
 
         // whom the player has wronged
-        if (k.Since(5)) { k.All(_cameForMe, k.Who); k.All(_wronged, k.Who, k.It); }
+        if (k.Since(6)) { k.All(_cameForMe, k.Who); k.All(_wronged, k.Who, k.It); }
         // who gave up when, and who of them was let go
-        if (k.Since(5)) { k.All(_gaveUp, k.Who, k.It); k.All(_result.Spared, k.Who); }
+        if (k.Since(6)) { k.All(_gaveUp, k.Who, k.It); k.All(_result.Spared, k.Who); }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
