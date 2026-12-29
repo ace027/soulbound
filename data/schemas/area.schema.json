@@ -22,7 +22,8 @@
         "living",
         "lonelyLevels",
         "wanderer",
-        "sleeper"
+        "sleeper",
+        "fill"
       ],
       "additionalProperties": false,
       "properties": {
@@ -203,6 +204,146 @@
             "pattern": "^[a-z][a-z0-9_]*$"
           },
           "uniqueItems": true
+        },
+        "fill": {
+          "type": "object",
+          "required": [
+            "groupSquare",
+            "heldAtHaven",
+            "held",
+            "weights",
+            "swarm",
+            "pack",
+            "fromWay",
+            "strongFromWay",
+            "fromWalls",
+            "returnMinutes",
+            "returnsUnseen",
+            "findSquare",
+            "peacefulFind",
+            "seaFish"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "groupSquare": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heldAtHaven": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "held": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "weights": {
+              "type": "object",
+              "required": [
+                "lesser",
+                "common",
+                "elite",
+                "champion"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "lesser": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "common": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "elite": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "champion": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "swarm": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "pack": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "fromWay": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "strongFromWay": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "fromWalls": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "returnMinutes": {
+              "type": "object",
+              "required": [
+                "lesser",
+                "common",
+                "elite",
+                "champion"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "lesser": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "common": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "elite": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "champion": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "returnsUnseen": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "findSquare": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "peacefulFind": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "seaFish": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
