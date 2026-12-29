@@ -16,6 +16,10 @@ public sealed class Land
     public const float TownRadius = 66, RiverWidth = 8.5f;
     public static readonly Vector2 Middle = new(0, 140), Town = new(20, 262), Bridge = new(20, 160.5f), Ruins = new(-222, 62), Farm = new(-108, 96), EastFarm = new(188, 268), Mill = new(-128, 246), Mill2 = new(-172, 286), Mill3 = new(212, 88);
 
+    /// <summary>The middle of the one deep stretch of the river, upstream of the bridge. Elsewhere it is knee-deep.</summary>
+    public static readonly Vector2 Deep = new(-150, 171);
+    private const float DeepReach = 48, DeepBy = 2.4f;
+
     /// <summary>A piece of worked ground: a middle, half sizes and a turn.</summary>
     public readonly record struct Field(Vector2 At, Vector2 Size, float Turn, Crop Crop)
     {
@@ -136,7 +140,8 @@ public sealed class Land
         h += Mathf.SmoothStep(320, 610, r) * 112 * Math.Max(0.10f, ridge) * Mathf.SmoothStep(20, 150, river);
         // The river cuts through everything.
         var bank = level + 0.95f; h = Mathf.Lerp(bank, h, Mathf.SmoothStep(RiverWidth + 3, RiverWidth + 34, river));
-        return Mathf.Lerp(level - 0.85f, h, Mathf.SmoothStep(RiverWidth - 3.5f, RiverWidth + 3, river));
+        var bed = level - 0.85f - DeepBy * (1 - Mathf.SmoothStep(26, DeepReach, p.DistanceTo(Deep))) * (1 - Mathf.SmoothStep(0, 5.5f, river));
+        return Mathf.Lerp(bed, h, Mathf.SmoothStep(RiverWidth - 3.5f, RiverWidth + 3, river));
     }
 
     private void WearRoad(Vector2 a, Vector2 b)

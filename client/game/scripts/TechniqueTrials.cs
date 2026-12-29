@@ -41,6 +41,7 @@ public partial class Main
             ["counterblow"] = (EarnCounterblow, UseCounterblow), ["second_wind"] = (EarnSecondWind, UseSecondWind), ["feint"] = (EarnFeint, UseFeint),
             ["adrenaline"] = (EarnAdrenaline, UseAdrenaline), ["tactical_retreat"] = (EarnRetreat, UseRetreat), ["backstab"] = (EarnBackstab, UseBackstab), ["unarmed_mastery"] = (EarnUnarmed, UseUnarmed), ["berserker"] = (EarnBerserker, UseBerserker),
             ["gust_step"] = (EarnGust, UseGust), ["mana_shield"] = (EarnShield, UseShield), ["shadow_meld"] = (EarnMeld, UseMeld),
+            ["swimming"] = (EarnSwimming, UseSwimming), ["water_breathing"] = (EarnBreath, UseBreath),
         };
         private bool Filming => game._techniqueShots is not null;
 
@@ -323,6 +324,36 @@ public partial class Main
             Night(true); await Run(0.3f); var motes = Life.Motes; await Run(0.5f, () => Fight.Melded ? new Intent() : Use("shadow_meld")); Check($"at night it lasts {Fight.MeldSecondsLeft:0.0} s and costs {motes - Life.Motes:0.0} motes", Fight.MeldSecondsLeft > 19 && motes - Life.Motes > 6.5); await Picture("melded", 0.1f);
             game.Stand(foe.Position + foe.Facing * 2.6f, foe.Yaw + Mathf.Pi); await Run(4); Check($"a {foe.Kind.Id} looks right past them at {foe.Position.DistanceTo(Me.Position):0.0} m", !foe.Angry && !foe.Wary && !Fight.InFight);
             await Run(1.5f, () => new Intent { Move = Me.Facing }, () => foe.Angry); Check("walking upright gives them away", foe.Angry); Night(false); await Run(0.2f); Check("daylight ends it", !Fight.Melded);
+        }
+
+        // ---- Swimming and Water Breathing ----------------------------------------------
+
+        /// <summary>Into the middle of the deep stretch, and the way along it.</summary>
+        private async Task<Vector3> Deep()
+        {
+            await Rest(); var line = game._world.Land.River; var at = Enumerable.Range(1, line.Count - 2).MinBy(i => line[i].DistanceTo(Land.Deep)); var way = (line[at + 1] - line[at - 1]).Normalized();
+            game.Stand(game._world.On(line[at].X, line[at].Y), 0); await Run(3, until: () => Fight.Afloat && !Fight.Under); return new Vector3(way.X, 0, way.Y);
+        }
+
+        private async Task EarnSwimming()
+        {
+            var way = await Deep(); Life.Bump(LiveCounters.MetersSwum, 4990); await Run(2); Check("floating teaches nothing", !Knows); var from = Deeds(LiveCounters.MetersSwum);
+            await Run(8, () => new Intent { Move = way }, () => Knows); Check($"earned after the last {Deeds(LiveCounters.MetersSwum) - from:0} m of 5 km", Knows);
+        }
+
+        private async Task UseSwimming()
+        {
+            var way = await Deep(); await Run(1.5f, () => new Intent { Move = way }); var with = Me.Speed; Life.Skills.Remove("swimming"); Life.Counters[LiveCounters.MetersSwum] = 0; await Run(1.5f, () => new Intent { Move = -way }); Check($"{with:0.00} m/s with it, {Me.Speed:0.00} without", Math.Abs(with / Me.Speed - 1.2f) < 0.03f); await Picture("swims", 0.1f);
+        }
+
+        private async Task EarnBreath()
+        {
+            await Deep(); Life.Bump(LiveCounters.NearlyDrowned, 2); await Run(60, () => new Intent { Dive = true }, () => Life.Hp < Full * 0.73); Check("not while still under water", !Knows); await Run(4, until: () => Knows); Check($"earned by coming up alive with {Life.Hp / Full:P0} health", Knows);
+        }
+
+        private async Task UseBreath()
+        {
+            await Deep(); await Run(40, () => new Intent { Dive = true }); Check($"40 s under water: {Fight.Effort.Breath:0} s of breath, {Life.Hp / Full:P0} health", Fight.Under && Fight.Effort.Breath >= 30 && Life.Hp >= Full - 0.01); await Picture("breathes", 0.1f);
         }
 
         private static readonly string[] Plenty = ["power_strike", "battle_cry", "tactical_retreat", "backstab", "feint", "gust_step", "mana_shield", "radiant_bolt", "ember_bolt", "tide_bolt", "parry", "counterblow", "second_wind", "adrenaline", "berserker"];

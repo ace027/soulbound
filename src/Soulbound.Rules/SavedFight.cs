@@ -50,6 +50,8 @@ public sealed partial class LiveCombat
             var land = Dangers ?? new Hazards(Life, new SavedLuck(0)); land.Keep(k);
         }
 
+        if (k.Since(7)) { Deep = k.It(Deep); Under = k.It(Under); _swamSince = k.It(_swamSince); _nearlyDrownedOn = k.It(_nearlyDrownedOn); }
+
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
         _giftReadyAt = k.It(_giftReadyAt); _duelUntil = k.It(_duelUntil); _anchorUntil = k.It(_anchorUntil); _borrowedUntil = k.It(_borrowedUntil); _sprintUnpractised = k.It(_sprintUnpractised); _momentum = k.It(_momentum);
