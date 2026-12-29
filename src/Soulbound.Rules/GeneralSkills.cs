@@ -1,0 +1,173 @@
+namespace Soulbound.Rules;
+
+// Skill Catalog, the general skills that the game doesn't have yet. Every number is in general-skills.json. Nothing in the played game or the simulator uses this yet.
+
+public sealed class GeneralSkillSet
+{
+    public int SchemaVersion { get; set; }
+    /// <summary>What no bonuses together can pass (Skill Interactions, hard caps). That of armor stands with the rules of a fight.</summary>
+    public GeneralCaps Caps { get; set; } = new();
+    public List<GeneralSkillDef> Skills { get; set; } = [];
+
+    private Dictionary<string, GeneralSkillDef>? _byId;
+    public IReadOnlyDictionary<string, GeneralSkillDef> ById => _byId ??= Skills.ToDictionary(s => s.Id);
+}
+
+/// <summary>
+/// One skill of the catalog. It is made of the same blocks as a race skill, and of the few below that no race has.
+/// <see cref="RaceSkillDef.Kind"/> is its category, and <see cref="RaceSkillDef.Tags"/> are those of its hit. The catalog's own are <see cref="CatalogTags"/>.
+/// </summary>
+public sealed class GeneralSkillDef : RaceSkillDef
+{
+    public string Tier { get; set; } = "";
+    public string[] CatalogTags { get; set; } = [];
+    /// <summary>What earns it, as far as the game can count it.</summary>
+    public List<Clause>? Unlock { get; set; }
+    /// <summary>What earns it, for a deed that nothing counts yet. Until something does, nobody can earn the skill.</summary>
+    public string? Deed { get; set; }
+
+    // ---- using it ----------------------------------------------------------------------------------------------
+    /// <summary>What it is as a technique. Then its price and its hits follow the rules of those.</summary>
+    public WillTechnique? Technique { get; set; }
+    /// <summary>It reaches all around its bearer, whatever its form says.</summary>
+    public bool Around { get; set; }
+    /// <summary>How many hits its power lands in. Only the first builds Will or sets something off.</summary>
+    public int Hits { get; set; } = 1;
+    /// <summary>What has to be in hand: "shield" or "ranged".</summary>
+    public string? Holding { get; set; }
+    /// <summary>It throws a thing out of the bag. The thing lies where it lands. Food and potions break, and do nothing else.</summary>
+    public bool Throws { get; set; }
+    /// <summary>Out of hiding it ends a weak foe at once (Numbers tab, Stealth, "Weak foe").</summary>
+    public GeneralEnds? Ends { get; set; }
+    /// <summary>A parry in time sends the whole blow back, up to what a hit with this one's power would do.</summary>
+    public bool Returns { get; set; }
+    /// <summary>Foes that hear it suffer this, and deal less for as long as its friends deal more.</summary>
+    public RaceClang? Frightens { get; set; }
+    public double FoesDealLess { get; set; }
+    /// <summary>It can't move while this lasts.</summary>
+    public bool Immovable { get; set; }
+
+    // ---- always there --------------------------------------------------------------------------------------------
+    /// <summary>The first ranged blow of a fight is critical.</summary>
+    public bool FirstShotCrits { get; set; }
+    /// <summary>Ranged blows have this much more critical chance after standing still for a while.</summary>
+    public GeneralAim? Aims { get; set; }
+    /// <summary>Two one-handed weapons lose nothing.</summary>
+    public bool BothHands { get; set; }
+    /// <summary>What it takes of hits with one of these tags. A body that is weak to one stays weak, but less.</summary>
+    public GeneralResists? Resists { get; set; }
+    /// <summary>How long a status effect lasts on it, or everything that comes with a hit of this tag. 0: it never begins.</summary>
+    public Dictionary<string, double> Shortens { get; set; } = [];
+    public double CarriesMore { get; set; }
+    /// <summary>How much faster heavy weapons swing.</summary>
+    public double HeavyFaster { get; set; }
+    public double RangedMeters { get; set; }
+    public bool Zooms { get; set; }
+    /// <summary>The share of armor that its unarmed blows ignore.</summary>
+    public double UnarmedIgnoresArmor { get; set; }
+    /// <summary>Small hits with a tag heal it instead.</summary>
+    public GeneralDrinks? SmallHeals { get; set; }
+    /// <summary>What a hit with a tag wakes in it for a while.</summary>
+    public GeneralAfter? After { get; set; }
+    /// <summary><see cref="RaceSkillDef.Holds"/> works once per in-game day.</summary>
+    public bool Daily { get; set; }
+
+    /// <summary>
+    /// Where its bonuses stand (Skill Interactions, stacking): "skill", or "battle_state" for a cry or a song, of which everybody has only the strongest, with those of the races. Bonuses in one bucket add together, and buckets multiply. Race skills are a bucket of their own.
+    /// </summary>
+    public string Bucket { get; set; } = "skill";
+
+    /// <summary>The biggest of its bonuses, for the validator. More armor counts for the damage it takes off.</summary>
+    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
+}
+
+/// <summary>The most that all bonuses together may reach, whatever their buckets come to.</summary>
+public sealed class GeneralCaps
+{
+    public double CriticalChance { get; set; }
+    /// <summary>What skills, gear, birthrights and potions add to how fast anyone moves. Mounts, and forms that move as mounts do, set their own speed.</summary>
+    public double Speed { get; set; }
+    public double Cooldown { get; set; }
+    public double Cost { get; set; }
+    /// <summary>What anyone heals from the damage they deal, as a share of it.</summary>
+    public double OwnDamageHeals { get; set; }
+    /// <summary>The chance that a hit misses, glances off or is dodged by itself.</summary>
+    public double Avoids { get; set; }
+
+    public double Moves(double times) => Math.Min(times, 1 + Speed);
+    public double Rests(double seconds, double times) => seconds * Math.Max(times, 1 - Cooldown);
+    /// <summary>What is left of a price. Never under 1, unless it was less to begin with.</summary>
+    public double Price(double full, double times) => Math.Max(Math.Min(1, full), full * Math.Max(times, 1 - Cost));
+    public double Heals(double damage, double share) => damage * Math.Min(share, OwnDamageHeals);
+    /// <summary>All chances to avoid one hit, taken together.</summary>
+    public double Avoid(params double[] chances) => Math.Min(Avoids, 1 - chances.Aggregate(1.0, (x, c) => x * (1 - c)));
+}
+public sealed class GeneralEnds { public string[] Tiers { get; set; } = []; }
+public sealed class GeneralAim { public double AfterSeconds { get; set; } public double Chance { get; set; } }
+/// <summary>Tiers: whose hits it covers completely. For everyone else <see cref="Otherwise"/> counts.</summary>
+public sealed class GeneralResists { public string[] Tags { get; set; } = []; public double Takes { get; set; } public string[]? Tiers { get; set; } public double Otherwise { get; set; } = 1;
+    public double Now(string? tier) => Tiers is null || tier is not null && Tiers.Contains(tier) ? Takes : Otherwise; }
+/// <summary>UpTo: the largest hit, its lasting harm included, as a share of the bearer's health. PerSecond: the most it can heal.</summary>
+public sealed class GeneralDrinks { public string Tag { get; set; } = ""; public double UpTo { get; set; } public double PerSecond { get; set; } }
+public sealed class GeneralAfter { public string Tag { get; set; } = ""; public double Seconds { get; set; } public double Deals { get; set; } public double Moves { get; set; } }
+
+public static class GeneralSkills
+{
+    /// <summary>
+    /// The general skills that work for this life now: those that are awake, and the passive ones that they grew out of. A skill to use is replaced by what it grew into.
+    /// </summary>
+    public static IEnumerable<GeneralSkillDef> Awake(LifeState l, GrowthRecord record)
+    {
+        var growth = new SkillGrowth(l, record); var all = l.Content.GeneralSkills.ById;
+        return l.Skills.Keys.Concat(record.UsedUp.Keys.Where(id => all.TryGetValue(id, out var s) && s.Kind != "active")).Distinct().Where(id => all.ContainsKey(id) && growth.Works(id)).Select(id => all[id]).OrderBy(s => s.Number);
+    }
+
+    /// <summary>What one use of a technique from the catalog does and costs with this kind of weapon. Null for a skill that is none.</summary>
+    public static TechniquePlan? Technique(ContentSet c, GeneralSkillDef s, string family)
+    {
+        if (s.Technique is not { } t) return null; var plan = c.Will.Plan(c.Config.Spec.Will, t, family, s.Power); plan = plan with { Will = Math.Ceiling(plan.Will - 1e-9) };
+        if (!s.Around) return plan;
+        // All around, everyone takes the share that any area gives, unless its form has taken it off already.
+        var less = plan.Everyone ? 1 : c.RaceSkills.AreaShare;
+        return plan with { Everyone = true, Degrees = 360, Meters = s.Meters, Power = plan.Power * less, PerHit = plan.PerHit * less, Bleeds = plan.Bleeds * less };
+    }
+
+    /// <summary>The damage that more armor takes off, at the wearer's own level in the best suit of the tier: heavy armor of the quality that its last stage has.</summary>
+    public static double LessTaken(ContentSet c, string tier, double more)
+    {
+        if (more <= 0) return 0; var items = c.Config.Spec.Items; var stage = c.RaceSkills.TierOfStage.Where(x => x.Value == tier).Select(x => x.Key).DefaultIfEmpty(1).Max();
+        var suit = c.Gear.Values.Where(g => g.Slot == "armor").Max(g => g.Armor) * items.Quality[items.NaturalQualityByStage[stage - 1]]; double Taken(double armor) => 1 - Formulas.Mitigation(c.Config.Spec.Combat, armor, 1);
+        return 1 - Taken(suit * (1 + more)) / Taken(suit);
+    }
+
+    /// <summary>Whether a taunt or a war cry does anything to it: one that fights, of these tiers. Never a boss, a person, a calm animal, or somebody who has given up.</summary>
+    public static bool Hears(Foe foe, string[] tiers, bool hostile) => hostile && foe is { Fights: true, Person: null } && !foe.Def.IsBoss && tiers.Contains(foe.Def.Tier);
+
+    internal static void Check(ContentSet c, List<string> errs)
+    {
+        var spec = c.Config.Spec; string[] tiers = [.. spec.Items.Loot.Keys]; string[] kinds = ["active", "passive", "resistance", "sense", "craft", "social", "transformation"];
+        foreach (var twice in c.GeneralSkills.Skills.GroupBy(s => s.Id).Where(g => g.Count() > 1)) errs.Add($"general skills: '{twice.Key}' is there twice"); if (errs.Count > 0) return;
+        var caps = c.GeneralSkills.Caps; if (new[] { caps.CriticalChance, caps.Speed, caps.Cooldown, caps.Cost, caps.OwnDamageHeals, caps.Avoids }.Any(x => x is <= 0 or > 1)) errs.Add("general skills: a hard cap is missing");
+        if (LessTaken(c, "basic", c.Config.Assumed.SkillEffects.StoneSkinArmorBonus) > spec.PowerBudgets.PassiveBonusCap["basic"]) errs.Add("general skills: Stone Skin takes off more than its tier may");
+        foreach (var s in c.GeneralSkills.Skills)
+        {
+            var what = $"general skill {s.Id}"; void Bad(string why) => errs.Add($"{what}: {why}");
+            if (!c.Growth.ById.TryGetValue(s.Id, out var entry) || entry.Number != s.Number || entry.Tier != s.Tier) { Bad("the catalog doesn't have it with this number and tier"); continue; }
+            if (!kinds.Contains(s.Kind)) Bad($"unknown category '{s.Kind}'"); if (s.Race.Length > 0 || s.Form is not null) Bad("it belongs to no race");
+            foreach (var x in new[] { "name", "effect", "unlock" }.Where(x => !c.Strings.ContainsKey($"skill.{s.Id}.{x}"))) Bad($"no text for its {x}");
+            var grown = c.Skills.ContainsKey(s.Id) || c.Growth.Evolutions.Exists(e => e.To == s.Id) || c.Growth.Fusions.Exists(f => f.To == s.Id);
+            if (new[] { s.Unlock is not null, s.Deed is not null, grown }.Count(x => x) != 1) Bad("it needs one way to be earned: a rule, a deed that nothing counts yet, or another skill");
+            ContentValidator.CheckRule(errs, what, s.Unlock, c, gameOnly: new SkillDef { Id = s.Id });
+            if (s.Power > spec.PowerBudgets.ForTier(s.Tier)) Bad($"power {s.Power} is above the most of its tier");
+            if (s.Most(c) > spec.PowerBudgets.PassiveBonusCap[s.Tier] + 1e-9) Bad($"a bonus of {s.Most(c):P0} is above the most of its tier"); if (s.Bucket is not ("skill" or "battle_state")) Bad($"unknown bucket '{s.Bucket}'");
+            if (s.Pays is not (null or "will" or "motes")) Bad($"nothing pays with '{s.Pays}'"); if (s.Technique is null && s.Pays is null != s.Power <= 0) Bad("what is used needs a power and something that pays for it");
+            if (s.Technique is { } t && (!c.Will.Fits(t) || s.Pays is not null)) Bad("it is no technique, or has two prices");
+            if (s.Holding is not (null or "shield" or "ranged")) Bad($"nobody holds '{s.Holding}'");
+            foreach (var e in s.Effects) SkillPlans.Check(c, what, e, errs);
+            foreach (var x in s.Tags.Concat(s.CatalogTags).Concat(s.Resists?.Tags ?? []).Concat(new[] { s.After?.Tag, s.SmallHeals?.Tag, s.Deals?.As }.OfType<string>()).Where(x => !c.Tags.Contains(x))) Bad($"unknown tag '{x}'");
+            foreach (var x in s.Shortens.Keys.Append(s.Frightens?.Status).OfType<string>().Where(x => !spec.Status.Effects.ContainsKey(x) && !c.Tags.Contains(x))) Bad($"unknown status or tag '{x}'");
+            foreach (var x in new[] { s.Ends?.Tiers, s.Resists?.Tiers, s.Frightens?.Tiers, s.Taunts?.Tiers }.OfType<string[]>().SelectMany(x => x).Where(x => !tiers.Contains(x))) Bad($"unknown tier '{x}'");
+            foreach (var h in s.FreeOf.Where(h => !spec.Hazards.Kinds.ContainsKey(h))) Bad($"unknown hazard '{h}'");
+        }
+    }
+}
