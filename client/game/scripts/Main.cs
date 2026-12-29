@@ -144,7 +144,7 @@ public partial class Main : Node3D
         if (Asked("--save") is not null || OwnSoul) BeginSaved(gift);
         else if (_birthShots is not null || played) EnterFirstBirth();
         else { BeginLife(Holding(gift)); if (ready) MakeReady(); }
-        if (Asked("--map") is { } map) { WriteMap(map); SetProcess(false); Closing.Quit(GetTree(), 0); return; }
+        if (Asked("--map") is { } map) { SetProcess(false); WriteMap(map); return; }
         if (meet is not null) Meet(meet);
         else if (_delve is not null) Stand(_dungeon.Door + new Vector3(0, 0, 4).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw + Mathf.Pi);
         if (_tryControls) { _held = true; TryControls(); }

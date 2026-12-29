@@ -66,7 +66,7 @@ public partial class Main
                 }
             GD.Print(bad == 0 ? "Every bridge carries." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1); return;
         }
-        foreach (var road in land.Join(Land.Roads, 432, _world.Land.Shape).Where(r => r.Length == 13)) await Try($"from Dawnwick's own road out at {road[0]}", [.. road.Reverse()]);
+        foreach (var road in land.Shape.Join(Soulbound.World.Patch.Roads, 432, _world.Land.Shape.Shape).Where(r => r.Length == 13).Select(r => Array.ConvertAll(r, p => p.Seen()))) await Try($"from Dawnwick's own road out at {road[0]}", [.. road.Reverse()]);
         var all = Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--every-way"); var trails = earth.Ways.Where(w => !w.Road).GroupBy(w => w.From).Select(g => g.MaxBy(w => w.Line.Count)!).Take(5).ToList(); var longest = earth.Ways.Where(w => w.Road).MaxBy(w => w.Line.Zip(w.Line.Skip(1), (a, b) => Math.Abs(a.X - b.X) + Math.Abs(a.Z - b.Z)).Sum())!;
         if (Array.Exists(OS.GetCmdlineUserArgs(), a => a == "--only-joins")) { Closing.Quit(GetTree(), bad == 0 ? 0 : 1); return; }
         foreach (var way in all ? earth.Ways : [longest, .. trails]) await Try($"{(way.Road ? "road" : "trail")} from {way.From} to {way.To}", Line(way), way.Road ? 50 : 60);

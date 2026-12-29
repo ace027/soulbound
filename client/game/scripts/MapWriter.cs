@@ -13,7 +13,7 @@ namespace Soulbound.Game;
 /// </summary>
 public partial class Main
 {
-    private void WriteMap(string file)
+    private async void WriteMap(string file)
     {
         static string N(float v) => MathF.Round(v, 3).ToString("0.###", CultureInfo.InvariantCulture);
         static string At(Vector2 p) => $"[{N(p.X)}, {N(p.Y)}]";
@@ -26,9 +26,10 @@ public partial class Main
         Line("deep", $"[{string.Join(", ", _world.DeepWater.Select(At))}]"); Line("deepRadius", N(World.DeepRadius));
         var strikes = string.Join(", ", StrikeLook.Lengths.Select(s => $"\"{s.Skill}\": [{N(s.Look.Wind)}, {N(s.Look.Fall)}]"));
         Line("player", $"{{ \"run\": {N(Player.Run)}, \"sprint\": {N(Player.Sprint)}, \"gravity\": {N(Player.Gravity)}, \"jumpSpeed\": {N(Player.JumpSpeed)}, \"swingReach\": {N(Player.SwingReach)}, \"swingHalfAngle\": {N(Player.SwingHalfAngle)}, \"strikeFrom\": {N(Player.StrikeFrom)}, \"shuffle\": {N(Player.Shuffle)}, \"dodgeFast\": {N(Player.DodgeFast)}, \"dodgeSlow\": {N(Player.DodgeSlow)}, \"hitAt\": [{string.Join(", ", Player.HitAt.Select(N))}], \"strikes\": {{ {strikes} }}, \"trainedLevel\": {TrainedLevel} }}");
+        List("lamps", [.. _world.Lamps.Select(l => $"[{N(l.At.X)}, {N(l.At.Y)}, {N(l.At.Z)}, {N(l.Reach)}]")]);
         List("creatures", [.. _creatures.Where(c => c.Room < 0 && !c.Kind.Townsfolk).Select(c => $"{{ \"kind\": {Text(c.Kind.Id)}, \"at\": {At(new Vector2(c.Position.X, c.Position.Z))} }}")]);
         // One long list, but one to a line, so that a change to the land is easy to read.
         List("solid", [.. _world.Solid.Where(o => o.At.DistanceTo(Land.Middle) < Land.PlayRadius + 8).Select(o => $"[{N(o.At.X)}, {N(o.At.Y)}, {N(o.Radius)}]")], last: true);
-        File.WriteAllText(file, s.Append("}\n").ToString()); GD.Print($"The map is in {file}.");
+        File.WriteAllText(file, s.Append("}\n").ToString()); var solid = SolidThings(); var walls = Path.ChangeExtension(file, ".solid"); using (var to = File.Create(walls)) solid.Write(to); GD.Print($"The map is in {file}, and what is solid in {walls}: {solid.Houses.Count} things of {solid.Hulls.Count} shapes, {solid.Trunks.Count} trunks and {solid.Rocks.Count} rocks."); Closing.Quit(GetTree(), await SameGround(walls) ? 0 : 1);
     }
 }
