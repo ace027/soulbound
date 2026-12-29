@@ -77,10 +77,11 @@ public sealed class LifeState
     public Dictionary<string, Acquaintance> People { get; } = [];
     /// <summary>Where this life stands with each faction. See <see cref="Reputation"/>.</summary>
     public Dictionary<string, Standing> Standings { get; } = [];
-    /// <summary>The merciful and cruel deeds of this life, and the day of the last everyday mercy. They join the soul's own tallies when the life ends: see <see cref="Karma"/>.</summary>
+    /// <summary>The merciful and cruel deeds of this life, and the days of the last everyday mercy and of the last killing of someone who had surrendered. They join the soul's own tallies when the life ends: see <see cref="Karma"/>.</summary>
     public double Mercy { get; set; }
     public double Cruelty { get; set; }
     public int KindDay { get; set; } = -1;
+    public int HeartlessDay { get; set; } = -1;
 
     /// <summary>All XP this life has earned, whatever it was spent on (a diagnostic; levels spend it).</summary>
     public double XpEarned { get; set; }

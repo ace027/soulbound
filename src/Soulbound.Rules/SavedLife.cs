@@ -27,7 +27,7 @@ public static class SavedLife
         w.Write(l.Belongings is not null); if (l.Belongings is { } own) Write(w, own);
         w.Write(l.People.Count); foreach (var (id, known) in l.People) { w.Write(id); Write(w, known); }
         w.Write(l.Standings.Count); foreach (var (id, s) in l.Standings) { w.Write(id); w.Write(s.Now); w.Write(s.Changed); w.Write(s.Known); w.Write(s.SmallDay); w.Write(s.SmallToday); }
-        w.Write(l.Mercy); w.Write(l.Cruelty); w.Write(l.KindDay);
+        w.Write(l.Mercy); w.Write(l.Cruelty); w.Write(l.KindDay); w.Write(l.HeartlessDay);
     }
 
     private static void Write(BinaryWriter w, Belongings own)
@@ -65,7 +65,7 @@ public static class SavedLife
         if (format >= 7) for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); l.People[id] = ReadAcquaintance(r); }
         if (format < 8) { Reputation.Begin(l, null); return l; }   // a life from before there were factions starts where its race does
         for (var n = r.ReadInt32(); n > 0; n--) l.Standings[r.ReadString()] = new Standing { Now = r.ReadDouble(), Changed = r.ReadDouble(), Known = r.ReadBoolean(), SmallDay = r.ReadInt32(), SmallToday = r.ReadDouble() };
-        l.Mercy = r.ReadDouble(); l.Cruelty = r.ReadDouble(); l.KindDay = r.ReadInt32();
+        l.Mercy = r.ReadDouble(); l.Cruelty = r.ReadDouble(); l.KindDay = r.ReadInt32(); l.HeartlessDay = r.ReadInt32();
         return l;
     }
 

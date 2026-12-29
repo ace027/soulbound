@@ -192,5 +192,13 @@ public static class Karma
         l.KindDay = today; l.Mercy += l.Content.Config.Spec.Karma.Kindness; return true;
     }
 
+    /// <summary>Killing someone who had surrendered. Like the everyday mercies, it counts once in an in-game day, or every fighter's soul would end up looking the same.</summary>
+    public static bool Heartless(LifeState l)
+    {
+        var today = People.DayOf(l); if (l.HeartlessDay == today) return false;
+        l.HeartlessDay = today; Cruel(l, l.Content.Config.Spec.Karma.SurrenderedKill); return true;
+    }
+
+    /// <summary>Any other cruel deed. These have no daily limit.</summary>
     public static void Cruel(LifeState l, double points) => l.Cruelty += points;
 }

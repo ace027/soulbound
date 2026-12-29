@@ -153,7 +153,7 @@ The rules are in `Exertion.cs`, `Stealth.cs`, `LiveMoving.cs` and `LiveStealth.c
 - **Under a fifth of its health** a foe that can think kneels, drops its weapon and waits. One press of E lets it go: it leaves half its coin and runs. A beast runs at once, and has got away after 24 m. Wisps, constructs, mindless undead, guards at their post and leaders never give up.
 - **Letting it go** counts as sparing it, gives the same experience as beating it, and no loot. It stays away for one day of the world. One that gets no answer until the fight ends slips away with its coin, and was spared too.
 - **Striking it down** is cruel. For the first second after it gives up, blows that were already on their way do nothing, and a swing that also reaches a foe who still fights spares it.
-- **Karma counts deeds:** one mercy a day for sparing a thinking foe, cruelty for killing one that had surrendered. The soul light shows both.
+- **Karma counts deeds:** one mercy a day for sparing a thinking foe, and once a day two points of cruelty for killing one that had surrendered. The soul light shows both.
 - `LiveSurrender.cs` holds the rules, `spec.sparing` and `spec.karma` in `data/config.json` the values, `Mercy.cs` and `Creature` show it.
 
 ## Magic

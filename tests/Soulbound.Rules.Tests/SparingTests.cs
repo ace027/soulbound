@@ -43,6 +43,20 @@ public class SparingTests
     }
 
     [Fact]
+    public void StrikingDownTheSurrenderedCountsOnceADayWhileOtherCrueltyAlwaysCounts()
+    {
+        var l = Play().Life; Assert.True(Karma.Heartless(l)); Assert.False(Karma.Heartless(l)); Assert.Equal(2, l.Cruelty);
+        Karma.Cruel(l, 5); Karma.Cruel(l, 5); Assert.Equal(12, l.Cruelty); l.ClockMinutes += Spec.Time.InGameDayRealMinutes; Assert.True(Karma.Heartless(l)); Assert.Equal(14, l.Cruelty); Assert.Equal(0, l.Mercy);
+    }
+
+    [Fact]
+    public void WhoeverIsLetGoIsNoKillForAnything()
+    {
+        var f = Play(); var bandit = Nearly("bandit"); f.Engage(bandit); Hit(f, bandit); f.Spare(bandit); Peace(f);
+        Assert.DoesNotContain(f.Life.Counters, c => c.Key.Contains("kill") && c.Value > 0); Assert.Null(f.Life.DistinctItems("species")); Assert.Empty(f.Life.Titles);
+    }
+
+    [Fact]
     public void NothingAlreadyOnItsWayHurtsWhoeverHasJustGivenUp()
     {
         var f = Play(); var bandit = Nearly("bandit"); f.Engage(bandit); f.Inflict(bandit, "burn", 50); for (var i = 0; i < 100 && f.CurrentSwing is null && f.StartSwing() is null; i++) f.Advance(0.1);

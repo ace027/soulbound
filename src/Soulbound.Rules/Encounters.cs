@@ -115,7 +115,7 @@ public static class Encounters
             var outcome = res.FinalHp / st.MaxHp < spec.Affinity.Risk.LowHpThreshold ? spec.Affinity.Outcome.NarrowEscape : spec.Affinity.Outcome.Success;
             var ev = LifeEngine.AddEvent(l, tags, spec.Affinity.Base["kill"], risk, Formulas.Context("defeat", foe.Def.Id, o.Region.Id), outcome, tierIdx + 1);
 
-            if (foe.GaveUp && foe.Def.Surrenders) Karma.Cruel(l, spec.Karma.SurrenderedKill);
+            if (foe.GaveUp && foe.Def.Surrenders) Karma.Heartless(l);
             sum.Xp += CreatureXp(foe) + ev.Xp;   // enemy XP, plus the event's own XP from every affinity event (Numbers tab)
         }
         // --- those who gave up and were let go: a fight won without a death (Numbers tab, Sparing and promises)
