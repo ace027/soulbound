@@ -84,17 +84,18 @@ public sealed class Fighter : IRival
     private LiveCombatAssumed Live => Life.Content.Config.Assumed.LiveCombat;
 
     /// <summary>
-    /// Call into this player's fight. Creatures are shared, but each fight thinks they are its own: it sets when they may strike next, and wounds them. So the creatures' own waits are lent to it and put back, and what it did to them is written down.
+    /// Call into this player's fight. Creatures are shared, but each fight thinks they are its own: it sets when they may strike next, and wounds them. So the creatures' own waits are lent to it and put back, and what it did to them is written down. What they suffer from is their own, by the region's time.
     /// </summary>
     internal void Do(Action what)
     {
-        Span<double> health = stackalloc double[_region.Beasts.Count]; Span<bool> fought = stackalloc bool[_region.Beasts.Count]; var toOwn = Fight.Time - Known;
+        Span<double> health = stackalloc double[_region.Beasts.Count]; Span<bool> fought = stackalloc bool[_region.Beasts.Count]; var toOwn = Fight.Shared!.Ahead = Fight.Time - Known;
         foreach (var b in _region.Beasts) { health[b.Number] = b.Foe.Hp; fought[b.Number] = b.Fought; b.Foe.NextAttack = b.NextAttack + toOwn; }
         what();
         foreach (var b in _region.Beasts)
         {
             // The first to fight it gives it the usual moment before its first blow. Nobody who joins later does.
             if (!fought[b.Number] && b.Foe.NextAttack != b.NextAttack + toOwn) b.NextAttack = b.Foe.NextAttack - toOwn;
+            b.Held(Known);
             if (b.Foe.Hp < health[b.Number]) _region.Wounded(b, this, health[b.Number] - Math.Max(0, b.Foe.Hp));
         }
     }

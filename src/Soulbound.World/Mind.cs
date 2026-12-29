@@ -101,13 +101,16 @@ public sealed partial class Mind
     private string WalkClip => Kind.Floats ? "drift" : "walk";
     private static Vector3 Flat(Vector3 v) => Space.Flat(v);
 
-    // ---- what players' fights know of it -------------------------------------------
+    // ---- what it suffers from ----------------------------------------------------------
 
+    private StatusSpec Status => _around.Content.Config.Spec.Status;
     /// <summary>For how many seconds it can't act.</summary>
-    private double Held { get { var most = 0.0; foreach (var r in _around.Rivals) most = Math.Max(most, r.Fight.HelplessFor(Foe)); return most; } }
+    private double Held => Foe.Ailing?.HelplessFor(Status, _around.Time) ?? 0;
     /// <summary>How fast it still moves, against 1.</summary>
-    private float Moves { get { var share = 1.0; foreach (var r in _around.Rivals) share *= r.Fight.Moves(Foe); return (float)share; } }
-    private bool Runs { get { foreach (var r in _around.Rivals) if (r.Fight.Flees(Foe)) return true; return false; } }
+    private float Moves => (float)(Foe.Ailing?.Moves(Status) ?? 1);
+    private bool Runs => Foe.Ailing?.Flees(Status) == true;
+    /// <summary>Who did it to it, if anybody here did.</summary>
+    private IRival? Doer { get { if (Foe.Ailing is { } a) foreach (var it in a.Running.Values) foreach (var r in _around.Rivals) if (r.Fight.Did(it)) return r; return null; } }
 
     // ---- beginning and ending ------------------------------------------------------------
 

@@ -5,6 +5,8 @@ public sealed class SharedFight
 {
     /// <summary>It only shows what a region decides elsewhere: it says what the player may start right now, but no creature falls, no fight ends and nothing is earned here.</summary>
     public bool Mirror { get; init; }
+    /// <summary>By how many seconds this fight's own time is ahead of the time by which its creatures suffer. The region sets it, because every fight began at another moment.</summary>
+    public double Ahead { get; set; }
     /// <summary>The most players who hurt one of the creatures beaten in this fight.</summary>
     internal int Players { get; set; } = 1;
     /// <summary>This player's part of what each beaten creature left.</summary>

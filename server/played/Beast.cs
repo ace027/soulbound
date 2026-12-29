@@ -79,7 +79,7 @@ public sealed class Beast : IBody
 
     internal void Step(double now, float dt)
     {
-        var was = At; Mind.Step(dt); Velocity = (At - was) / dt;
+        var was = At; Foe.Ailing?.Fade(_region.Content.Config.Spec.Status, now); Mind.Step(dt); Velocity = (At - was) / dt;
         _trailed = (_trailed + 1) % _trail.Length; _trail[_trailed] = (now, At);
     }
 
@@ -87,7 +87,7 @@ public sealed class Beast : IBody
     internal void LetGo()
     {
         if (BlowAt < NextAttack - 1e-6) return;
-        NextAttack = BlowAt + _region.Content.Config.Assumed.Combat.CreatureAttackIntervalSeconds;
+        var spec = _region.Content.Config; NextAttack = BlowAt + spec.Assumed.Combat.CreatureAttackIntervalSeconds / (Foe.Ailing?.Acts(spec.Spec.Status) ?? 1);
         _region.Launch(new Falling { By = this, Move = Mind.Move, At = BlowAt, From = MarkAt, Yaw = MarkYaw, Aimed = Target });
     }
 
@@ -101,6 +101,13 @@ public sealed class Beast : IBody
 
     /// <summary>Knocked off balance at a moment: whatever it was about to do then doesn't happen.</summary>
     internal void Thrown(double at) { NextAttack = Math.Max(NextAttack, at + _region.Content.Config.Assumed.LiveCombat.StaggerSeconds); Stagger(at); }
+
+    /// <summary>A player's fight may have put it to sleep: a blade that would have landed after that doesn't, and it can't strike before it wakes.</summary>
+    internal void Held(double at)
+    {
+        var left = Foe.Ailing?.HelplessFor(_region.Content.Config.Spec.Status, at) ?? 0; if (left <= 0) return;
+        _region.Stop(this, at); NextAttack = Math.Max(NextAttack, at + left);
+    }
 
     private void Stagger(double at) { if (!Foe.Alive) return; _region.Stop(this, at); Mind.Stagger((float)(_region.Now - at)); }
 }

@@ -241,4 +241,50 @@ public class AilmentTests
         for (var i = 0; i < 4; i++) { Wait(f, 5); Cast(); } Assert.True(f.Life.Skills.ContainsKey("mend"));
         Assert.Empty(f.Life.Lifetime); Assert.DoesNotContain(f.Life.Counters.Keys, k => k.Contains("heal") || k.Contains("wound"));   // no kind deed, whatever it closes
     }
+
+    // ---- several players around one creature ---------------------------------------------------
+
+    /// <summary>Two players of one region. The second one's own time is 7 s behind the first one's.</summary>
+    private static (LiveCombat A, LiveCombat B, Foe Foe) Two()
+    {
+        LiveCombat One() => new(Content, NewLife(), Content.Regions["sunfields"], new Even()) { Shared = new SharedFight() };
+        var (a, b) = (One(), One()); a.Advance(7); a.Shared!.Ahead = 7; return (a, b, Endless());
+    }
+
+    [Fact]
+    public void WhatACreatureSuffersIsTheSameForEverybodyWhoFightsIt()
+    {
+        var (a, b, foe) = Two(); a.Engage(foe); b.Engage(foe); Assert.True(a.Inflict(foe, "sleep"));
+        Assert.Equal(6, a.HelplessFor(foe), 6); Assert.Equal(6, b.HelplessFor(foe), 6); Assert.True(b.Sleeps(foe)); Assert.Equal(0, b.Moves(foe)); Assert.Equal(["sleep"], b.Ails(foe)); foe.NextAttack = 0; Assert.Null(b.FoeStrikes(foe, true));
+        Hits(b, foe); Assert.Equal(0, a.HelplessFor(foe)); Assert.Empty(a.Ails(foe));   // the other one woke it
+    }
+
+    [Fact]
+    public void ControlHoldsOneCreatureAsShortlyForTwoAsForOne()
+    {
+        var (a, b, foe) = Two(); Assert.True(a.Inflict(foe, "stun")); Assert.Equal(1, a.HelplessFor(foe), 6); a.Advance(1.01); b.Advance(1.01);
+        Assert.True(b.Inflict(foe, "stun")); Assert.Equal(Status.ControlShares[1], b.HelplessFor(foe), 6);
+    }
+
+    [Fact]
+    public void WhatBurnsIsTheDoingOfWhoeverLitIt()
+    {
+        var (a, b, foe) = Two(); a.Engage(foe); b.Engage(foe); int byA = 0, byB = 0; a.Harmed += (_, _, _) => byA++; b.Harmed += (_, _, _) => byB++;
+        a.Inflict(foe, "burn", 8); for (var i = 0; i < 100; i++) { a.Advance(0.05); b.Advance(0.05); } Assert.Equal((4, 0), (byA, byB)); Assert.Empty(b.Ails(foe));
+        a.Inflict(foe, "burn", 8); b.Inflict(foe, "burn", 4); Assert.True(a.Did(foe.Ailing!.Running["burn"]));   // the stronger one stays
+        b.Inflict(foe, "burn", 12); Assert.True(b.Did(foe.Ailing.Running["burn"]));
+    }
+
+    [Fact]
+    public void WhoeverFallsTakesTheirFireWithThemButNotTheSleep()
+    {
+        var (a, b, foe) = Two(); a.Engage(foe); b.Engage(foe); a.Inflict(foe, "burn", 8); a.Inflict(foe, "bind"); b.Inflict(foe, "poison", 5); a.Life.Hp = 0; a.Advance(0.05); Assert.False(a.InFight);
+        Assert.Equal(["bind", "poison"], b.Ails(foe).Order()); Wait(b, 2.1); Assert.Equal(["poison"], b.Ails(foe));
+    }
+
+    [Fact]
+    public void AFightOfOnesOwnLeavesNothingBehind()
+    {
+        var f = Start(); var foe = Endless(); f.Inflict(foe, "bind"); Assert.NotNull(foe.Ailing); f.Life.Hp = 0; f.Advance(0.05); Assert.False(f.InFight); Assert.Null(foe.Ailing);
+    }
 }

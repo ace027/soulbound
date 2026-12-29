@@ -17,7 +17,7 @@ public sealed partial class Mind
     /// <summary>It goes along with a player. Out in the open another takes its place, as after a kill.</summary>
     public void Follow() { foreach (var r in _around.Rivals) r.Fight.Forgets(Foe); Foe.Hp = 0; Mood = Mood.Dead; _dead = 4.1f; Marked = false; _body.Shown = false; }
     /// <summary>The player it fought is gone: it is whole again and at peace.</summary>
-    public void Forget() { if (!Solid) return; Foe.Hp = Foe.MaxHp; Foe.GaveUp = false; _body.Arm(true); if (_body.Feels) At = _home; Calm(); }
+    public void Forget() { if (!Solid) return; Foe.Hp = Foe.MaxHp; Foe.GaveUp = false; Foe.ShakesOff(); _body.Arm(true); if (_body.Feels) At = _home; Calm(); }
 
     /// <summary>A blow at somebody other than the player.</summary>
     public void Swing(Vector3 at) { Yaw = Space.YawTo(at - At); _swinging = 0.55f; _body.Show(Kind.Moves[0].StrikeClip ?? Kind.Moves[0].WindClip, 0.05f); }
@@ -87,7 +87,7 @@ public sealed partial class Mind
     private void StepHelpless(float dt, float held, Vector3 to)
     {
         if (Mood == Mood.Strike && !_struck && !_move.Melee) { if (_move.Seconds - _timer >= _impact) { _struck = true; _around.Lands(this, _move.Seconds - _timer - _impact); } }
-        if (Mood != Mood.Stagger) { Marked = false; if (Mood != Mood.Strike || _struck || _move.Melee) { if (!Angry) _angered = true; Mood = Mood.Stagger; _body.Show(Kind.Daze, 0.05f, 0.5f); } }
+        if (Mood != Mood.Stagger) { Marked = false; if (Mood != Mood.Strike || _struck || _move.Melee) { if (!Angry) { _angered = true; Target ??= Doer; } Mood = Mood.Stagger; _body.Show(Kind.Daze, 0.05f, 0.5f); } }
         if (Mood == Mood.Stagger) _timer = held;
         var flees = Runs; if (flees) { TurnToward(-to, Kind.Turn, dt); _body.Show(Kind.RunClip, 0.15f); }
         _speed = Space.Ease(_speed, flees ? Kind.Run * Moves : 0, 10, dt); Walk((Facing * _speed + _shoveWay * _shove) * dt); Ghost(dt); _body.Settle(dt);
