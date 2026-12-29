@@ -633,7 +633,7 @@
       "killsForBounty": 3,
       "killsPerBountyTier": 3,
       "maxKarmaTilt": 1.0,
-      "maxGrieferDeathShare": 0.15,
+      "maxGrieferDeathShare": 0.25,
       "mercyRaceCategories": [
         "spirit",
         "humanoid"
@@ -1261,7 +1261,7 @@
       "suddenHazardsDodged": 0,
       "pressOnChance": 0,
       "pressOnMinutes": 0,
-      "slowAffinityKeepsXp": false, "eliteReturnMinutes": 20, "championReturnMinutes": 40, "spiritsCastFree": false, "driveOfRaces": false
+      "slowAffinityKeepsXp": false, "eliteReturnMinutes": 20, "championReturnMinutes": 40, "spiritsCastFree": false, "driveOfRaces": false, "spiritsHaveNoAnchor": false
     },
     "evolution": {
       "choiceByPersonality": true
@@ -1517,7 +1517,9 @@
       "Creature coin and return times (approved 2026-12-29 by the review thread as first values, by a rule it fixed before the runs): spec.economy.creatureCoin is halved, from 2, 5, 20, 80 and 500 to 1, 2.5, 10, 40 and 250, and the bots wait for strong creatures to come back: elites 20 minutes, champions and stronger 40 (assumed.trials.eliteReturnMinutes and championReturnMinutes, instead of strongFoesReturnMinutes; they hold in Phase 1 too). Quest pay, materials and gear drops stay. The game takes the return times over when the seeded world gets its creatures.",
       "Companions and hazards by region in the simulator (run 35), on by default (--off companions, --off hazard-kinds). Rules from the spec, nothing tuned. ASSUMED for companions: every beast is met for the first time, calm and of the bot's level; a bot with a taming skill looks for a companion as soon as it has room; a foe goes for the player as often as for each companion; mounts, bandages for beasts and revival potions are left out. ASSUMED for hazards: assumed.hazard.lands says which land of regions.json each region of the simulator's own map stands for; the kind of hazard decides only which skill makes it milder, not how often it strikes.",
       "Spirits pay for their spells (run 36). A fault mended, not a value tuned: the simulator's spirits cast for free, while the design gives them Resonance in place of Core. A spell now costs a spirit as much Resonance as it costs anyone else motes, in fights with creatures and with players. ASSUMED: a bot spirit doesn't cast itself down to the health at which it would run, and it counts the cost when it judges a fight beforehand. assumed.trials.spiritsCastFree (--set spirits-free=1) brings the fault back for the before side.",
-      "Creatures of all lands in the client (no existing value changed, the simulator reads none of it): added assumed.liveCreatures.tooStrongLevels 8, how many levels above the player a creature gives the warning that it is too strong. A first value, approved by the review."
+      "Creatures of all lands in the client (no existing value changed, the simulator reads none of it): added assumed.liveCreatures.tooStrongLevels 8, how many levels above the player a creature gives the warning that it is too strong. A first value, approved by the review.",
+      "The Anchor in the simulator (run 37), on by default (--set anchor=0 leaves it out). A rule of the spec, nothing tuned: a spirit without Resonance disperses and is back at its Anchor with half its Resonance, a day has passed for its body alone, each time costs the Anchor half its health, and 3 days without make it whole. ASSUMED: the Anchor stands where the life began, the bot never moves it, nobody finds it, and what the spirit carries stays with it. No ally revives a spirit, and one that comes back was no kill.",
+      "The limit for Griefers' share of deaths (Dyllan, 2026-12-29): spec.pvp.maxGrieferDeathShare 0.25, was 0.15. A target of the design, not a rule: nothing in the simulated world reads it, reports only say whether it is met. Run 37 has 32.0%, so it is still missed."
     ],
     "party": {
       "_comment": "ASSUMED simple party model: bots group up against these creature tiers, using the Numbers tab's time-to-kill party size for the tier. Allies deal allyDamageRatio of the player's damage each; foes pick their target at random among the party.",
