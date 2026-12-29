@@ -125,11 +125,11 @@ The rules are in `Taming.cs` and `LiveTaming.cs`, the numbers in `spec.taming`. 
 - **Taming:** ten friends teach Animal Taming. From then on, the beast may also follow at the end of the wait. One that doesn't is still a friend, and can be asked again the next day. Animal Taming grows into Beast Master, for two companions and large beasts.
 - **A companion** follows, bites what fights you, and draws blows to itself: a foe goes for whoever is nearest. A blow hurts it as it would hurt you, armor included, but it can't guard. It never swims, and catches up when it falls behind.
 - **Looking after them** (G, or Y on a gamepad with nothing else to use): food once a day keeps them loyal, bandages heal, a Revival Potion brings a fallen one back within an hour. A hungry one stops fighting, and leaves in the end. Letting one go asks twice; it stays a friend.
-- **In a dungeon** only one comes along (`spec.taming.companionsInDungeons`). On the page the player picks who. The other waits at the door, where nothing happens to it.
+- **In a dungeon** only one comes along (`spec.taming.companionsInDungeons`). On the page the player picks who. The other waits at the door, where nothing happens to it. Inside, every companion fights as one of two would, with half its strength and half its health (`powerAsPair` in `spec.taming`), so nobody gains by keeping only one.
 - **Nothing to farm:** the same beast teaches once as a friend and once when it is first asked to follow. Companions leave alone whoever gave up or ran, and what they do to somebody's soldier counts as the player's deed.
 - **With everything else:** companions let a sleeping foe sleep. Smoke hides them too, but Unseen and an Iron-skin Tonic work only for whoever drinks them. Beasts of a quest or a raid can't be befriended. What a companion does in a quest's fight or a raid counts as the player's part.
 - **Riding:** let a companion carry you, and H calls it. It comes in 3 seconds and runs at twice the usual pace, on dry ground under the open sky. A blow of your own gets you off, any harm throws you off, and nobody can call it in a fight.
-- **Saved:** the beasts, their moods, where they stand and what they were doing.
+- **Saved:** companions, the mount and friends belong to the life, so they survive a damaged place. Where they stand and what they were doing is saved with the place.
 - **What isn't there yet:** a riding pose, sounds, more tameable beasts, skills for companions, Calming Incense, and what Gentle Hands, Second Chance and Loaded Dice do for taming.
 
 ## The dangers of the land
