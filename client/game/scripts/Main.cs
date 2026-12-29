@@ -87,6 +87,9 @@ public partial class Main : Node3D
             if (arg == "--water") _tryGifts = _tryWater = true;
             if (arg.StartsWith("--water-shots=")) { _waterShots = arg[14..]; _tryGifts = _tryWater = true; }
             if (arg.StartsWith("--danger=")) _bring = arg[9..];
+            if (arg == "--taming") _tryGifts = _tryTaming = true;
+            if (arg.StartsWith("--taming-shots=")) { _tamingShots = arg[15..]; _tryGifts = _tryTaming = true; }
+            if (arg.StartsWith("--companions=")) _withBeasts = int.Parse(arg[13..]);
             if (arg == "--dangers") _tryGifts = _tryDangers = true;
             if (arg.StartsWith("--dangers-shots=")) { _dangerShots = arg[16..]; _tryGifts = _tryDangers = true; }
             if (arg == "--moving") _tryGifts = _tryMoving = true;
@@ -115,7 +118,7 @@ public partial class Main : Node3D
             if (arg.StartsWith("--evolution-shots=")) { _evolutionShots = arg[18..]; _tryGifts = true; }
             if (arg.StartsWith("--birth-shots=")) _birthShots = arg[14..];
             if (arg.StartsWith("--clip=")) { clip = arg[7..]; _filming = _tryGifts = _trained = true; }
-            if (arg == "--delve") { var said = OS.GetCmdlineUserArgs(); _seed = int.Parse(said.FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"); _delve = new Delve(said.Contains("--unaided")); _bot = new Bot((ulong)_seed, said.Contains("--careless"), said.Contains("--good"), said.Contains("--sneaks")); _playFor = 1500; }
+            if (arg == "--delve") { var said = OS.GetCmdlineUserArgs(); _seed = int.Parse(said.FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"); _delve = new Delve(said.Contains("--unaided"), said.Contains("--tended")); _bot = new Bot((ulong)_seed, said.Contains("--careless"), said.Contains("--good"), said.Contains("--sneaks"), said.Contains("--plain")); _playFor = 1500; }
             if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
         }
         _content = ContentSet.Load(DataFolder()); Body.Report(_content);
@@ -140,7 +143,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -152,7 +155,7 @@ public partial class Main : Node3D
         if (_soul.Lives == 0 && !again) { if (_trained) Train(life); if (_spells) TrainSpells(life); Teach(life, _knows); }
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
-        _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
+        _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); foreach (var b in _beasts) b.QueueFree(); _beasts.Clear(); _steed?.QueueFree(); _steed = null; _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
         // Critical hits and the land's dangers have dice of their own, begun from the first ones without throwing them.
         var from = _chance is SavedLuck saved ? saved.State : (ulong)(_seed + _soul.Lives);
         _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _even ?? _chance, _even is null ? new SavedLuck(from * 31 + 7) : null, new SavedLuck(from * 37 + 11));
@@ -167,7 +170,7 @@ public partial class Main : Node3D
         _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position, _world);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
-        BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginDangers(); BeginWater(); BeginThings(life); BeginWork();
+        BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginDangers(); BeginWater(); BeginThings(life); BeginWork(); BeginBeasts(again);
         AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk(); BeginStanding(life); BeginMercy(); BeginQuests();
         if (life.Birthright is { } born && !again) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
@@ -191,7 +194,7 @@ public partial class Main : Node3D
 
     private Creature Spawn(Kind kind, Vector3 at, float yaw = 0, int room = -1)
     {
-        var c = new Creature { Attacked = OnAttacked, Others = _creatures, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)), Wondered = w => _hud.Notice("wary", _content.Name("creature", w.Kind.Id)), Betrayed = OnBetrayed }; AddChild(c);
+        var c = new Creature { Attacked = OnAttacked, Others = _creatures, Beasts = _beasts, Mauled = OnMauled, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)), Wondered = w => _hud.Notice("wary", _content.Name("creature", w.Kind.Id)), Betrayed = OnBetrayed }; AddChild(c);
         c.Setup(kind, _world, _fight, _effects, _player, at, yaw, (ulong)(_creatures.Count + 1 + _soul.Lives * 100), room < 0 ? null : _dungeon, room); _creatures.Add(c);
         return c;
     }
@@ -244,6 +247,9 @@ public partial class Main : Node3D
         if (want.Bag) { OpenBag(); if (_bag is not null) return; }
         if (_talk is not null) { _talk.Step(dt); return; }
         if (_quests is not null) return;
+        if (_tending is not null) { _tending.Step(dt); return; }
+        if (want.Beasts) { OpenBeasts(); if (_tending is not null) return; }
+        if (want.Ride) CallMount();
         if (_craft is not null) { _craft.Step(dt); want = new Intent { Aim = want.Aim }; }   // the world goes on, but the keys belong to the page
         if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
@@ -252,7 +258,7 @@ public partial class Main : Node3D
         _fight.Dim = _world.Below is not null ? _dungeon.Dim(_player.Position) : _world.Dim(_player.Position);
         _player.Step(dt, want);
         foreach (var b in _creatures) b.Step(dt);
-        _bolts.Step(dt); _piles.Step(dt);
+        StepBeasts(dt); _bolts.Step(dt); _piles.Step(dt);
         LookAround(); if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
         if (_fight.Fallen && _fallen is null) Fall();   // a borrowed minute can run out when no one is fighting
         _gifts.Step(dt); StepDangers(dt); StepWater(dt);
@@ -260,9 +266,10 @@ public partial class Main : Node3D
         if (_travel >= 0) StepTravel(dt);
         _dungeon.Step(dt, _world.Age, _player.Position); if (_world.Below is not null) _world.Below = _dungeon.Power;
         _hud.Place(Dungeon.Under(_player.Position) ? "place.sunfields_dungeon" : null);   // follows where the player really is, however they got there
-        var offer = _travel >= 0 || _player.Down ? null : OfferMercy() ?? OfferPile(fits: true) ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferDressing() ?? OfferQuest() ?? OfferPlace() ?? OfferBoard() ?? OfferGround() ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferPile(fits: false);
+        var offer = _travel >= 0 || _player.Down ? null : OfferMercy() ?? OfferPile(fits: true) ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferDressing() ?? OfferQuest() ?? OfferPlace() ?? OfferBoard() ?? OfferGround() ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferPile(fits: false) ?? OfferFood() ?? OfferBeast();
         _places.Step(dt, _world.Below is not null); StepQuests(dt); _growing.Step(dt, Dungeon.Under(_player.Position)); _stations.Step(_world.Below is not null); _folk.Step(dt, _player.Position, _world.Below is not null); TellReady();
-        if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else if (offer is { Word: "spare.key" }) _hud.Offer("spare.key", _content.Name("creature", _kneeling!.Kind.Id)); else if (offer is { Word: "quest.key" }) _hud.Offer("quest.key", _questOffer); else if (offer is { Word: var word } && (word.StartsWith("gather.") || word == "station.key")) _hud.Offer(word, _offered); else _hud.Offer(offer?.Word); if (want.Use) offer?.Use(); if (_bag is not null || _talk is not null || _quests is not null) return;
+        if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else if (offer is { Word: "spare.key" }) _hud.Offer("spare.key", _content.Name("creature", _kneeling!.Kind.Id)); else if (offer is { Word: "beast.feed_wild" or "beast.no_food" or "beast.was_hurt" }) _hud.Offer(offer.Value.Word, _offering); else if (offer is { Word: "quest.key" }) _hud.Offer("quest.key", _questOffer); else if (offer is { Word: var word } && (word.StartsWith("gather.") || word == "station.key")) _hud.Offer(word, _offered); else _hud.Offer(offer?.Word);
+        if (want.Use) { if (_fight.Riding) _fight.GetOff(); if (offer is { } does) does.Use(); else if (want.TendElse && _fight.Pack.All.Any()) OpenBeasts(); } if (_bag is not null || _talk is not null || _tending is not null || _quests is not null) return;
         var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
         _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
@@ -431,7 +438,7 @@ public partial class Main : Node3D
 
     // ---- controls ------------------------------------------------------------------
 
-    private bool _attack, _dodge, _jump, _use, _gift, _evolve, _weave, _arrange, _carry, _take, _other, _paired, _sneak;
+    private bool _attack, _dodge, _jump, _use, _gift, _evolve, _weave, _arrange, _carry, _take, _other, _paired, _sneak, _tend, _tendElse, _ride;
     private ulong _stickAt;
     private int _skill;
 
@@ -444,10 +451,10 @@ public partial class Main : Node3D
         var look = new Vector2(Stick(JoyAxis.RightX), Stick(JoyAxis.RightY)); if (look != Vector2.Zero) _camera.Turn(look * 0.045f);
         var want = new Intent
         {
-            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Evolve = _evolve, Weave = _weave, Arrange = _arrange, Bag = _carry, Take = _take, Other = _other, Sneak = _sneak, Dive = Input.IsKeyPressed(Key.V) || Input.IsJoyButtonPressed(0, JoyButton.B), Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
+            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Evolve = _evolve, Weave = _weave, Arrange = _arrange, Bag = _carry, Take = _take, Other = _other, Beasts = _tend, TendElse = _tendElse, Ride = _ride, Sneak = _sneak, Dive = Input.IsKeyPressed(Key.V) || Input.IsJoyButtonPressed(0, JoyButton.B), Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
             Guard = _held && Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder),
         };
-        _attack = _dodge = _jump = _use = _gift = _evolve = _weave = _arrange = _carry = _take = _other = _sneak = false; _skill = 0;
+        _attack = _dodge = _jump = _use = _gift = _evolve = _weave = _arrange = _carry = _take = _other = _sneak = _tend = _tendElse = _ride = false; _skill = 0;
         return want;
     }
 
@@ -469,6 +476,7 @@ public partial class Main : Node3D
         if (_skills is not null) { SkillsInput(e); return; }
         if (_bag is not null) { BagInput(e); return; }
         if (_talk is not null) { TalkInput(e); return; }
+        if (_tending is not null) { BeastsInput(e); return; }
         if (_quests is not null) { QuestInput(e); return; }
         if (_craft is not null) { CraftInput(e); return; }
         switch (e)
@@ -494,6 +502,8 @@ public partial class Main : Node3D
                 if (k.PhysicalKeycode == Key.X) _take = true;
                 if (k.PhysicalKeycode == Key.Z) _other = true;
                 if (k.PhysicalKeycode == Key.V) _sneak = true;
+                if (k.PhysicalKeycode == Key.G) _tend = true;
+                if (k.PhysicalKeycode == Key.H) _ride = true;
                 if (k.PhysicalKeycode == Key.L && _soulLight) _player.Aura.Shown = SquareLook.Wide = !SquareLook.Wide;
                 if (k.PhysicalKeycode == Key.K && _soulLight) TryNextSoul();
                 if (k.PhysicalKeycode == Key.Escape) Hold(!_held);
@@ -507,7 +517,7 @@ public partial class Main : Node3D
                 if (j.ButtonIndex == JoyButton.X) _attack = true;
                 if (j.ButtonIndex == JoyButton.A) _jump = true;
                 if (j.ButtonIndex == JoyButton.B) _dodge = true;
-                if (j.ButtonIndex == JoyButton.Y) _use = true;
+                if (j.ButtonIndex == JoyButton.Y) _use = _tendElse = true;   // a gamepad has no button left for the beasts
                 if (j.ButtonIndex == JoyButton.DpadUp) NextTitle();
                 if (j.ButtonIndex == JoyButton.DpadDown) _evolve = true;
                 if (j.ButtonIndex == JoyButton.DpadLeft) _weave = true;

@@ -45,7 +45,7 @@ Whoever did at least 20% of all damage to a creature gets its whole experience a
 
 After a second of silence the body is nobody's. It stays and can be hit until its fight is over, for a minute at most, then it is gone until its player returns. Whoever comes back gets the same body, hurt as it was. A fallen body keeps its real hour. A game that crashed knows nothing, so it hears its whole life again.
 
-Someone who has fallen can be helped up by the other one: stand within 2 m for a second. Everybody gets one Revival potion for this, only in this test.
+Someone who has fallen can be helped up by the other one: stand within 2 m for a second. It takes a Revival potion, and everybody begins with one here.
 
 ## The map
 

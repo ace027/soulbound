@@ -82,6 +82,7 @@ public sealed class Keeper
         foe ??= new Foe { Def = Content.Creatures.GetValueOrDefault(def) ?? throw new UnknownContentException(def), Level = level, Lf = lf, MaxHp = maxHp, Armor = armor }; _foes.Add(foe);
         foe.Hp = It(foe.Hp); foe.NextAttack = It(foe.NextAttack); foe.Manifestation = It(foe.Manifestation); if (Since(8)) { foe.GaveUp = It(foe.GaveUp); foe.Spared = It(foe.Spared); }
         if (Since(11)) { foe.ForQuest = It(foe.ForQuest); foe.Raids = It(foe.Raids); foe.Empty = It(foe.Empty); }
+        if (Since(12)) foe.Who = It(foe.Who);
         return foe;
     }
     /// <summary>A creature that must be there.</summary>

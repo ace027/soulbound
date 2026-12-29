@@ -12,6 +12,10 @@ public struct Intent
 {
     public Vector3 Move;
     public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift, Evolve, Weave, Arrange, Bag;
+    /// <summary>Open the page for the player's beasts, or call the mount and get off again.</summary>
+    public bool Beasts, Ride;
+    /// <summary>The use key with nothing to use looks after the beasts.</summary>
+    public bool TendElse;
     /// <summary>Begin or stop sneaking.</summary>
     public bool Sneak;
     /// <summary>Go under water, for as long as it is held.</summary>
@@ -123,6 +127,8 @@ public partial class Player : Actor
     public SoulAura Aura { get; private set; } = null!;
     private Color? Trail => Aura.Shown ? Aura.Tint.Lightened(0.15f) : null;
 
+    /// <summary>How high the mount carries the player.</summary>
+    public float Saddle { get; set; }
     /// <summary>How tall it is against the Human.</summary>
     public float Tall => _body.Tall;
 
@@ -185,6 +191,7 @@ public partial class Player : Actor
         if (_fight.Helpless && !Down) { LetGo(); want = default; move = Flight(); }   // stunned, asleep or afraid: the body does what it does
         if (!Down)
         {
+            if ((_fight.Riding || _fight.MountIn > 0) && (want.Attack || want.Skill > 0 || want.Guard || want.Dodge || want.Take || want.Sneak)) _fight.GetOff();   // hands and feet of its own again
             if (want.Other) _fight.NextAtHand();
             if (want.Sneak) { if (_fight.Sneak(!_fight.Sneaking)) Tell(_fight.Sneaking ? Press.Sneak : Press.Stand); else if (_fight.InFight) Refused?.Invoke(SkillUse.InFight); }
             if (want.Attack && _fight.WeaponUseless) Refused?.Invoke(SkillUse.InWater);
@@ -212,6 +219,7 @@ public partial class Player : Actor
         else if (_cast is not null) speed = StepCast(dt, move);
         else if (_fight.Taking is not null) { speed = move * Shuffle; if (move.LengthSquared() > 0.01f) TurnToward(YawTo(move), 13, dt); }   // drinking: a slow walk
         else if (_fight.Guarding) { speed = move * Shuffle; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
+        else if (_fight.Riding && move.LengthSquared() > 0.01f) { speed = move * (float)_fight.RideSpeed; TurnToward(YawTo(move), 5, dt); }
         else if (_fight.Deep && move.LengthSquared() > 0.01f) { speed = move * Run * (float)(_fight.WaterSpeed(want.Sprint && _fight.SwimFast(dt)) * _fight.MoveMultiplier); TurnToward(YawTo(move), 8, dt); }
         else if (move.LengthSquared() > 0.01f) { want.Sprint = want.Sprint && _fight.Sprint(dt); speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : _fight.Sneaking ? Run * (float)_fight.SneakSpeed : Run) * (float)_fight.MoveMultiplier; TurnToward(YawTo(move), 13, dt); }
 
@@ -237,7 +245,7 @@ public partial class Player : Actor
                 _grounded = true; _jumps = 0; _effects.Dust(at, 6); if (_air < -5 && Speed < 1.5f && !Down) { Show("land", 0.04f); _busy = 0.24f; } _air = 0;
             }
         }
-        Position = at;
+        Position = at; Model.Position = Vector3.Up * Mathf.MoveToward(Model.Position.Y, _fight.Riding ? Saddle : 0, dt * 8);
         Pose(move);
         Blink(dt);
         Settle(dt); Hang(dt);
@@ -247,6 +255,7 @@ public partial class Player : Actor
     {
         if (Down) return;
         if (Attacking || _dodge > 0 || _leap > 0 || _busy > 0) return;
+        if (_fight.Riding) { _guardShown = false; Show("idle", 0.25f); return; }   // there is no clip for riding yet
         if (_fight.Afloat) { _guardShown = false; if (Speed > 0.35f) Show("walk", 0.2f, 0.8f); else Show("idle", 0.3f); return; }
         if (!_grounded) { if (_air < 1.5f) Show("fall", 0.2f); return; }
         if (_fight.Taking is not null) { if (!_guardShown) Show("guard", 0.12f, 0.6f); _guardShown = true; return; }
