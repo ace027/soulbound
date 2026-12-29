@@ -3496,6 +3496,7 @@
     "ui.raid.turns_back": "The {0} turns back",
     "ui.save.again": "Your soul is being saved again",
     "ui.save.failed": "Your soul can't be saved right now",
+    "ui.save.moved": "The land has changed. You wake at the wayshrine.",
     "ui.save.still": "You are back where you left. Everything goes on in {0}, or as soon as you act.",
     "ui.shop.buy": "FOR SALE",
     "ui.shop.buy_one": "Buy for {0}",

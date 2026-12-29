@@ -121,7 +121,7 @@ public partial class Main
     private void Keep(Keeper k)
     {
         var same = k.Text(Here) == Here; var luck = (SavedLuck)_chance; luck.State = k.It(luck.State); _world.Age = k.It(_world.Age);
-        _fight.Keep(k); if (k.Since(2)) _piles.Keep(k); if (k.Since(10)) _growing.Keep(k); if (!same) { _piles.Gather(_player.Position); k.Enough = true; return; }
+        _fight.Keep(k); if (k.Since(2)) _piles.Keep(k); if (k.Since(10)) _growing.Keep(k); if (!same) { _piles.Gather(_player.Position); _moved = k.Loading; k.Enough = true; return; }
         foreach (var c in _creatures) c.Keep(k);
         _dungeon.Keep(k); _player.Keep(k); _bolts.Keep(k); _gifts.Keep(k);
         _camera.Yaw = k.It(_camera.Yaw); _camera.Pitch = k.It(_camera.Pitch); _camera.Distance = k.It(_camera.Distance); _travel = k.It(_travel); _toldStage = k.It(_toldStage); _inTown = k.It(_inTown);
@@ -159,9 +159,12 @@ public partial class Main
         BeginLife(game.Life!, again: true); _resuming = game; _resumeAt = Engine.GetPhysicsFrames() + 3; if (_bot is null) Hold(true);   // the physics engine only knows about floors and walls after its first steps
     }
 
+    /// <summary>The place this life was left in is no longer there, so it woke at the wayshrine, away from any fight it was in.</summary>
+    private bool _moved;
+
     private void PutBack(SavedGame game)
     {
-        _resuming = null; var life = game.Life!; Uncover();
+        _moved = false; _resuming = null; var life = game.Life!; Uncover();
         try
         {
             Keeper.Load(_content, game.Parts["play"], SavedGame.PlayFormat, Keep); Keeper.Load(_content, game.Parts["looks"], SavedGame.PlayFormat, KeepLooks);
@@ -170,13 +173,14 @@ public partial class Main
         catch (Exception e) when (e is InvalidDataException or UnknownContentException or EndOfStreamException or KeyNotFoundException or IndexOutOfRangeException)
         {
             // The soul and the life are sound, or the save would not have been offered. Only where they were is lost.
-            GD.PrintErr($"The place could not be put back, so this life wakes at the wayshrine: {e.Message}"); CloseFallen(); BeginLife(life, again: true);
+            GD.PrintErr($"The place could not be put back, so this life wakes at the wayshrine: {e.Message}"); CloseFallen(); BeginLife(life, again: true); _moved = true;
         }
         if (Asked("--save") is not null) GD.Print($"Back with {Told()}");
         _fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds); _milestones = Milestones(); _sinceSaved = 0;
         var under = Dungeon.Under(_player.Position); _dungeon.Visible = under; _world.Below = under ? _dungeon.Power : null; HandOverCrystals(); FindStation(); _camera.Snap(_player.Position, _world); _hud.Refresh(0, _fight, Focus());
         GD.Print($"Back as {Evolution.Name(_fight.Life)}, life {_soul.Lives + 1}, level {_fight.Life.LifeLevel}, {_fight.Life.Hp:0.0} HP, {_fight.Will:0} Will, at {_player.Position}, in a fight {_fight.InFight}, fallen {_fight.Fallen}");
         if (_fight.LifeOver && _fallen is not { Dark: false }) EnterDrift(game.Parts.GetValueOrDefault("draw"));
+        else if (_moved) { if (!_fight.Fallen) _hud.Notice("save.moved"); }   // nothing here to look around for, and nobody has a pose to stand still in yet
         else if (_bot is null && !_fight.Fallen && (_fight.InFight || _creatures.Exists(c => c.Angry))) StandStill();
     }
 
