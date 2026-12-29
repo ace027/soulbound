@@ -1,0 +1,97 @@
+using System.Numerics;
+using Soulbound.Rules;
+using Soulbound.World;
+
+namespace Soulbound.World.Tests;
+
+public class MindTests
+{
+    private static string Story(ulong seed)
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); var (boar, _) = land.Put("dire_boar", 0, 12, seed); boar.Provoke(p); var told = "";
+        for (var i = 0; i < 40; i++) { p.At = new(MathF.Sin(i) * 4, 0, 0); land.Pass(0.25); told += $"{boar.Mood} {boar.At} {boar.Yaw} {boar.Luck.State} {p.Fight.Life.Hp}\n"; }
+        return told;
+    }
+
+    [Fact]
+    public void TheSameSeedGivesTheSameFight() { Assert.Equal(Story(7), Story(7)); Assert.NotEqual(Story(7), Story(8)); }
+
+    [Fact]
+    public void FarAwayItRestsAndIsntSeen()
+    {
+        var land = new Meadow(); land.Join(0, 0); var (boar, body) = land.Put("dire_boar", 0, 200); var luck = boar.Luck.State; land.Pass(20); Assert.Equal(Mood.Rest, boar.Mood); Assert.Equal(luck, boar.Luck.State); Assert.False(body.Shown);
+    }
+
+    [Fact]
+    public void WithNobodyThereNothingHappens() { var land = new Meadow(); var (boar, _) = land.Put("dire_boar", 0, 5); land.Pass(20); Assert.Equal(Mood.Rest, boar.Mood); }
+
+    [Fact]
+    public void ItMarksItsBlowAndStrikesWhereTheMarkLies()
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); var (boar, body) = land.Put("dire_boar", 0, 6); boar.Provoke(p);
+        land.Pass(20, () => boar.Mood == Mood.Strike); Assert.True(boar.Marked); Assert.True(boar.Move.Reaches(boar.MarkAt, boar.MarkYaw, p.At)); Assert.NotNull(boar.BlowIn); land.Pass(1, () => body.Blows.Count > 0);
+        Assert.Single(body.Blows); Assert.True(p.Fight.Life.Hp < LifeEngine.Derive(p.Fight.Life).MaxHp); Assert.Null(boar.BlowIn);
+        // The mark is a promise: whoever leaves it in time isn't hit.
+        land.Pass(20, () => boar.Mood == Mood.Strike); p.At += Space.Facing(boar.MarkYaw + MathF.PI / 2) * 5; var hp = p.Fight.Life.Hp; var n = body.Blows.Count; land.Pass(0.5); Assert.True(p.Fight.Life.Hp >= hp); Assert.True(body.Blows.Count == n || body.Blows[^1].Damage == 0);
+    }
+
+    [Fact]
+    public void ItGivesUpTheChaseGoesHomeAndHeals()
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); var (boar, _) = land.Put("dire_boar", 0, 8); boar.Provoke(p); land.Pass(2); boar.Foe.Hp /= 2; p.At = new(0, 0, -60);
+        land.Pass(20, () => boar.Mood == Mood.Home); Assert.Equal(Mood.Home, boar.Mood); land.Pass(30, () => !boar.Angry && boar.Mood != Mood.Home); Assert.Equal(boar.Foe.MaxHp, boar.Foe.Hp); Assert.True(Space.Distance(boar.At, new(0, 0, 8)) < 2);
+    }
+
+    [Fact]
+    public void ItDoesntFollowOntoSafeGround()
+    {
+        var land = new Meadow { SafeRadius = 5 }; var p = land.Join(0, 10); var (boar, _) = land.Put("dire_boar", 0, 16); boar.Provoke(p); land.Pass(0.5); Assert.True(boar.CanAnswer(p)); p.At = Vector3.Zero; Assert.False(boar.CanAnswer(p)); land.Pass(3, () => boar.Mood == Mood.Home); Assert.Equal(Mood.Home, boar.Mood);
+    }
+
+    [Fact]
+    public void OneThatThinksKneelsAndABeastRuns()
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); var (bandit, body) = land.Put("bandit", 0, 5); var (boar, _) = land.Put("dire_boar", 5, 0);
+        foreach (var m in new[] { bandit, boar }) { m.Provoke(p); m.Foe.Hp = 1; m.Foe.GaveUp = true; m.GiveUp(); }
+        Assert.Equal(Mood.Yield, bandit.Mood); Assert.False(body.Armed); Assert.True(bandit.Yields); Assert.Equal(Mood.Flee, boar.Mood); var from = Space.Length(boar.At); land.Pass(2); Assert.True(Space.Length(boar.At) > from + 5); Assert.Equal(Mood.Yield, bandit.Mood);
+        bandit.Foe.Spared = true; land.Pass(0.1); Assert.Equal(Mood.Gone, bandit.Mood); Assert.False(bandit.Solid);
+    }
+
+    [Fact]
+    public void AnotherTakesThePlaceOfTheDead()
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); var (boar, body) = land.Put("dire_boar", 0, 6); var first = boar.Foe; first.Hp = 0; boar.Hurt(p, p.At, 0); Assert.Equal(Mood.Dead, boar.Mood); Assert.False(boar.Solid);
+        land.Pass(4.2); Assert.True(boar.Buried); Assert.False(body.Shown); land.Pass(Kind.Boar.Returns); Assert.NotSame(first, boar.Foe); Assert.Equal(boar.Foe.MaxHp, boar.Foe.Hp); Assert.True(boar.Solid);
+    }
+
+    [Fact]
+    public void WhatWasSavedGoesOnFromTheMiddleOfABlow()
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); var (boar, body) = land.Put("dire_boar", 0, 6); boar.Provoke(p); land.Pass(20, () => boar.Mood == Mood.WindUp); land.Pass(0.4);
+        var saved = Keeper.Save(land.Content, 12, boar.Keep); var again = new Paper(); var other = new Mind(boar.Kind, land, again, Vector3.Zero, 0, 99); other.Reset(); Keeper.Load(land.Content, saved, 12, other.Keep);
+        Assert.Equal(saved, Keeper.Save(land.Content, 12, other.Keep)); Assert.Equal((boar.Mood, boar.At, boar.Timer, boar.Luck.State, boar.MarkAt, boar.BlowIn), (other.Mood, other.At, other.Timer, other.Luck.State, other.MarkAt, other.BlowIn));
+    }
+
+    // ---- several players ------------------------------------------------------------------
+
+    [Fact]
+    public void AfterItsBlowItGoesForWhoeverHurtItMost()
+    {
+        var land = new Meadow(); var a = land.Join(0, 0); var b = land.Join(3, 6); var (boar, body) = land.Put("dire_boar", 0, 6); boar.Provoke(a); boar.Dealt(a, 5); boar.Dealt(b, 20); land.Pass(20, () => boar.Mood == Mood.WindUp); Assert.Same(a, boar.Target);
+        land.Pass(3, () => boar.Target == b); Assert.Same(b, boar.Target); Assert.NotEmpty(body.Blows); Assert.Contains(boar.Foe, b.Fight.Foes);
+    }
+
+    [Fact]
+    public void WhenOneFallsItGoesForAnotherWhoHurtIt()
+    {
+        var land = new Meadow(); var a = land.Join(0, 0); var b = land.Join(2, 0); var c = land.Join(-1, 0); var (boar, _) = land.Put("dire_boar", 0, 8); boar.Provoke(a); boar.Dealt(b, 1); land.Pass(0.5); a.Down = true; land.Pass(0.1); Assert.Same(b, boar.Target);
+        b.Down = true; land.Pass(0.1); Assert.Equal(Mood.Home, boar.Mood); Assert.DoesNotContain(boar.Foe, c.Fight.Foes);   // never for someone who did nothing to it
+    }
+
+    [Fact]
+    public void ItNoticesWhoeverIsNearestAndItsPackComesToo()
+    {
+        var land = new Meadow(); var far = land.Join(0, 0); var near = land.Join(0, 4); var (one, _) = land.Put("goblin_raider", 0, 7); var (two, _) = land.Put("goblin_raider", 6, 8);
+        land.Pass(6, () => one.Mood == Mood.Chase); Assert.Same(near, one.Target); Assert.Same(near, two.Target); Assert.Equal(Mood.Chase, two.Mood); Assert.NotSame(far, one.Target);
+    }
+}

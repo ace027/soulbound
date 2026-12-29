@@ -184,8 +184,9 @@ public sealed partial class Person : Actor
 }
 
 /// <summary>A way on foot around everything that was built, found once when the world is made.</summary>
-public sealed class Way
+public sealed class Way : Soulbound.World.IWay
 {
+    System.Numerics.Vector2 Soulbound.World.IWay.After(float meters) { var at = After(meters).At; return new(at.X, at.Y); }
     public const float Gap = 0.45f;
     private const float Cell = 0.75f;
     private static (World World, AStarGrid2D Grid)? _town;
