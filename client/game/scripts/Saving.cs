@@ -235,7 +235,7 @@ public partial class Main
         Hold(false); stay.GrabFocus();
     }
 
-    private void Stay() { _asking?.QueueFree(); _asking = null; if (_fallen is not null) _fallen.ProcessMode = ProcessModeEnum.Inherit; else if (Playing && _tree is null && _weaving is null && _skills is null && _bag is null && _talk is null && _craft is null) Hold(true); }
+    private void Stay() { _asking?.QueueFree(); _asking = null; if (_fallen is not null) { _fallen.ProcessMode = ProcessModeEnum.Inherit; _fallen.Focus(); } else if (Playing && _tree is null && _weaving is null && _skills is null && _bag is null && _talk is null && _craft is null) Hold(true); }
 
     /// <summary>What was asked stays on the screen until it is answered. Escape and B mean to stay.</summary>
     private void AskInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) Stay(); }
