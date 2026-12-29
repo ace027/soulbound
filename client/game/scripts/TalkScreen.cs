@@ -51,7 +51,7 @@ public partial class TalkScreen : CanvasLayer
         var name = Hud.Text(Hud.Title, 28, Hud.Ink); name.Text = called; var role = Hud.Text(Hud.Strong, 13, Hud.Gold); role.Text = Say("heading_role", content.Name("role", who.Role), content.Name("faction", who.Faction)); _role = role; role.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         _feels = Hud.Text(Hud.Body, 14, new Color("dde3f0")); _traits = Hud.Text(Hud.Body, 14, Hud.Dim); _says = Ui.Para("", Hud.Ink, 19); _says.CustomMinimumSize = new Vector2(1000, 54); _note = Hud.Text(Hud.Strong, 13, Hud.Gold); _note.CustomMinimumSize = new Vector2(0, 18); _head = Hud.Text(Hud.Strong, 13, Hud.Dim);
         _choices = new GridContainer { Columns = 4, MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 108) }; _choices.AddThemeConstantOverride("h_separation", 10); _choices.AddThemeConstantOverride("v_separation", 8);
-        var card = Ui.Panel(Hud.Stack<HBoxContainer>(18, name, role), Hud.Stack<HBoxContainer>(22, _feels, _traits), _says, Hud.Stack<HBoxContainer>(18, _head, _note), _choices); _card = card; Ui.Pin(_all, card, 0.5f, 1, new Vector2(-542, -296), new Vector2(1084, 276));
+        var card = Ui.Panel(Hud.Stack<HBoxContainer>(18, name, role), Hud.Stack<HBoxContainer>(22, _feels, _traits), _says, Hud.Stack<HBoxContainer>(18, _head, _note), _choices); _card = card; card.GrowVertical = Control.GrowDirection.Begin; Ui.Pin(_all, card, 0.5f, 1, new Vector2(-542, -296), new Vector2(1084, 276));
     }
 
     /// <summary>For an upright picture 620 wide: two choices in a row, and lines that fit.</summary>
@@ -156,7 +156,7 @@ public partial class TalkScreen : CanvasLayer
         Choices.Clear(); Button? first = null;
         foreach (var (id, words, under, may, then) in all)
         {
-            var line = Hud.Text(Hud.Title, 16, may ? Hud.Ink : Hud.Dim); line.Text = words; line.ClipText = true; line.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; var rows = Hud.Stack<VBoxContainer>(0, line); rows.Alignment = BoxContainer.AlignmentMode.Center;
+            var line = Hud.Text(Hud.Title, 16, may ? Hud.Ink : Hud.Dim); line.Text = words; line.AutowrapMode = TextServer.AutowrapMode.WordSmart; line.CustomMinimumSize = new Vector2(232, 0); var rows = Hud.Stack<VBoxContainer>(0, line); rows.Alignment = BoxContainer.AlignmentMode.Center;
             if (under is not null) { var sub = Hud.Text(Hud.Strong, 12, may ? Hud.Gold : Hud.Dim); sub.Text = under; sub.AutowrapMode = TextServer.AutowrapMode.WordSmart; sub.CustomMinimumSize = new Vector2(232, 0); rows.AddChild(sub); }
             var b = new Button { CustomMinimumSize = new Vector2(256, 50), Disabled = !may, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = may ? Control.FocusModeEnum.All : Control.FocusModeEnum.None };
             foreach (var (state, fill, edge) in new[] { ("normal", Panel, Edge), ("hover", Panel.Lightened(0.08f), Hud.Gold), ("pressed", Panel, Hud.Gold), ("disabled", Panel.Darkened(0.3f), Edge) }) b.AddThemeStyleboxOverride(state, Ui.Box(fill, edge, 10, 12, 6));

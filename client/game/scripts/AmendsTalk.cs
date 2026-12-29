@@ -34,7 +34,7 @@ public partial class TalkScreen
     /// <summary>What comes before everything else that can be said. Even those who say nothing else to the player listen to this.</summary>
     private IEnumerable<(string, string, string?, bool, Action)> DebtLines()
     {
-        if (_fight.CarriesWordsFor(_who) is { } dead) yield return ("words", Say("words", Named(dead)), null, true, () => Words(dead));
+        if (_fight.CarriesWordsFor(_who) is { } dead) yield return ("words", Say("words", Named(dead)), Say("words.means"), true, () => Words(dead));
         if (Amends.Owed(Life, _who) is not { } w) yield break;
         var use = _fight.MayAmend(w); yield return ("amends", Say("amends"), use switch { AmendUse.Done => null, AmendUse.AtIt => Say("amends.atit", Quest(w.Job!, "name")), _ => Say($"amends.{use.ToString().ToLowerInvariant()}") }, use == AmendUse.Done, () => MakeRight(w));
     }
@@ -57,7 +57,7 @@ public partial class TalkScreen
     private void Work(Wrong w, QuestDef job)
     {
         if (_fight.WorkFor(w, World) != AmendUse.Done) { Start(); return; }
-        Decided?.Invoke(); Tell(Quest(job.Id, "ask")); QuestTouched?.Invoke(); Start(); _head.Text = Say("amends.asks", Holder(job.Giver)); _note.Text = Say("quest.where", Quest(job.Id, "name"));
+        Decided?.Invoke(); Tell(People.Now(Life, job.Giver).Id == _who.Id ? Quest(job.Id, "ask") : Say("amends.sends", Holder(job.Giver))); QuestTouched?.Invoke(); Start(); _head.Text = Say("amends.asks", Holder(job.Giver)); _note.Text = Say("quest.where", Quest(job.Id, "name"));
     }
 
     private void Words(string dead)

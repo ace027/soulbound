@@ -110,11 +110,11 @@ public partial class CraftScreen : CanvasLayer
 
     private Button Piece(Recipe r)
     {
-        var picked = _picked?.Id == r.Id; var can = _fight.CanMake(r); var name = Hud.Text(Hud.Title, 17, can is WorkUse.Ready ? Hud.Ink : Hud.Dim); name.Text = Named(r); name.ClipText = true; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        var picked = _picked?.Id == r.Id; var can = _fight.CanMake(r); var name = Hud.Text(Hud.Title, 17, can is WorkUse.Ready ? Hud.Ink : Hud.Dim); name.Text = Named(r); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; name.CustomMinimumSize = new Vector2(230, 0);
         var sub = Hud.Text(Hud.Strong, 12, can is WorkUse.Ready ? Hud.Gold : Hud.Dim); sub.Text = _fight.Work?.Id == r.Id ? Say("working") : Life.Begun.ContainsKey(r.Id) ? Say("left_off") : can is WorkUse.Ready ? Say(New(r) ? "ready_new" : "ready", Most(r)) : Say(can is WorkUse.TooHard ? "short.too_hard" : "short.lacking");
         var words = Hud.Stack<VBoxContainer>(0, name, sub); words.Alignment = BoxContainer.AlignmentMode.Center; var b = new Button { CustomMinimumSize = new Vector2(258, 52), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         b.AddThemeStyleboxOverride("normal", Ui.Box(picked ? new Color("2c2612") : Panel, picked ? Hud.Gold : Edge, 10, 14, 6, picked ? 2 : 1)); b.AddThemeStyleboxOverride("hover", Ui.Box(Panel.Lightened(0.08f), Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Panel, Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
-        Ui.Fill(b, words, 8); b.FocusEntered += () => { if (_picked is null) Show(r); }; b.MouseEntered += () => { if (_picked is null) Show(r); }; b.Pressed += () => { _picked = r; _answer.Text = ""; Lay(r); };
+        Ui.Fill(b, words, 8); Ui.Grow(b, words, 12); b.FocusEntered += () => { if (_picked is null) Show(r); }; b.MouseEntered += () => { if (_picked is null) Show(r); }; b.Pressed += () => { _picked = r; _answer.Text = ""; Lay(r); };
         return b;
     }
 
