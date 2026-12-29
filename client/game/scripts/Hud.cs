@@ -263,7 +263,8 @@ public partial class Hud : CanvasLayer
         var live = content.Config.Assumed.LiveCombat; var ails = content.Config.Spec.Status.Effects; var def = content.Skills[skill]; string Percent(double by) => $"{Math.Abs(by - 1) * 100:0}";
         var price = def.System == "magic" ? def.Weave?.Cost ?? Formulas.MoteCost(content.Config.Spec, content.Config.Assumed, def.Power ?? 0) : Formulas.WillCost(content.Config.Spec.Will, def.Power ?? 0);
         return string.Format(now, Percent(live.BattleCryFoeDamage), Percent(live.BattleCryOwnDamage), live.BattleCryLastsSeconds, $"{Math.Ceiling(price):0}", ails["burn"].Seconds, live.PushMeters,
-            $"{(def.Power ?? 0) * content.Config.Spec.Healing.PerPower:0}", Percent(ails["slow"].Moves), ails["slow"].Seconds, ails["blind"].Seconds, $"{ails["blind"].Misses * 100:0}", live.LightFlareMeters);
+            $"{(def.Power ?? 0) * content.Config.Spec.Healing.PerPower:0}", Percent(ails["slow"].Moves), ails["slow"].Seconds, ails["blind"].Seconds, $"{ails["blind"].Misses * 100:0}", live.LightFlareMeters,
+            Percent(ails["heavy_slow"].Moves), ails["heavy_slow"].Seconds, ails["bind"].Seconds, Percent(ails["weaken"].Deals), ails["weaken"].Seconds);
     }
 
     /// <summary>Say all the time that this is a test start, not the game as it is meant to begin.</summary>

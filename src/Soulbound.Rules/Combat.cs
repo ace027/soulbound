@@ -11,6 +11,8 @@ public sealed class Foe
     public double NextAttack { get; set; }
     /// <summary>What it suffers from. It belongs to the creature and not to one player's fight, so everybody who fights it finds it asleep, slowed or burning. Null while nothing ails it.</summary>
     public Ailing? Ailing { get; internal set; }
+    /// <summary>The aspect that a spell left on it. It is the creature's own as well, so spells of two players react with each other. The clock is that of <see cref="Ailing"/>.</summary>
+    public Marks? Marks { get; internal set; }
     /// <summary>Nothing ails it any more.</summary>
     internal void ShakesOff() => Ailing = null;
     /// <summary>It lost its nerve to a Battle Cry and hits everybody softer until then, by the same clock as <see cref="Ailing"/>.</summary>
@@ -130,7 +132,7 @@ public static class Combat
         var st = LifeEngine.Derive(l);
         var res = new FightResult();
         double hp = Math.Min(l.Hp, st.MaxHp), motes = Math.Min(l.Motes, st.MaxMotes), will = 0, t = 0;
-        var maxWill = st.Resolve * spec.Will.MeterAtResolve100 / 100.0;
+        var maxWill = st.Resolve * spec.Will.MeterAtResolve100 / 100.0; var drive = asm.Trials.DriveOfRaces ? c.Will.Races.Drive.GetValueOrDefault(l.Race.Category, 1) : 1;
         SpiritBand? band = null; double drain = 0;
         if (st.Spirit)
         {
@@ -161,7 +163,7 @@ public static class Combat
                 return;
             }
             if (rng.NextDouble() < (parry ? ac.ParryBlockChance : ac.BlockChance))
-            { res.Blocked.Add(f); will = Math.Min(maxWill, will + spec.Will.PerfectParryOrDodge); return; }
+            { res.Blocked.Add(f); will = Math.Min(maxWill, will + spec.Will.PerfectParryOrDodge * drive); return; }
             var ts = ac.CreatureTiers[f.Def.Tier];
             var dmg = Formulas.Damage(spec.Combat, ts.Power, f.Lf, playerMit) * Variance(rng, ac.DamageVariance);
             if (st.Spirit && f.Def.Power == "will") dmg *= band!.PhysicalTaken;
@@ -171,7 +173,7 @@ public static class Combat
             if (LifeEngine.IsActive(l, "pain_tolerance")) dmg *= 1 - fx.PainToleranceReduction;
             hp -= dmg; res.DamageTaken += dmg; res.HitBy.Add(f.Def.Id);
             var low = hp / st.MaxHp < spec.Will.LowHpThreshold ? spec.Will.LowHpMultiplier : 1;
-            will = Math.Min(maxWill, will + dmg / st.MaxHp / 0.05 * spec.Will.DamagePerFivePercentMaxHp * low);
+            will = Math.Min(maxWill, will + dmg / st.MaxHp / 0.05 * spec.Will.DamagePerFivePercentMaxHp * low * drive);
             minHp = Math.Min(minHp, hp);
             if (hp <= 0) res.KilledBy ??= f.Def.Id;
         }
@@ -228,7 +230,7 @@ public static class Combat
             if (!st.Spirit) motes = Math.Min(st.MaxMotes, motes + spec.Mana.FlowMotesPerSecond * density * dt);
             if (st.Spirit) hp -= drain * dt;
             var alive = foes.Count(f => f.Fights);
-            if (alive > 1) will = Math.Min(maxWill, will + Math.Min(alive - 1, spec.Will.ExtraFoeCap) * spec.Will.ExtraFoePerSecond * dt);
+            if (alive > 1) will = Math.Min(maxWill, will + Math.Min(alive - 1, spec.Will.ExtraFoeCap) * spec.Will.ExtraFoePerSecond * dt * drive);
 
             if (bites) CompanionsBite();
             else if (nextPlayer <= nextFoe.NextAttack)
@@ -258,7 +260,7 @@ public static class Combat
                     if (alive > 1) s.UsesGroup++; else if (hp / st.MaxHp < ac.FleeingUsageHpFraction) s.UsesFleeing++; else s.UsesSingle++;
                 }
                 var lowMult = hp / st.MaxHp < spec.Will.LowHpThreshold ? spec.Will.LowHpMultiplier : 1;
-                will = Math.Min(maxWill, will + spec.Will.Hit * lowMult);
+                will = Math.Min(maxWill, will + spec.Will.Hit * lowMult * drive);
                 foreach (var f in foes.Where(f => f.Hp <= 0 && !res.Killed.Contains(f))) res.Killed.Add(f);
                 GiveUp();
                 nextPlayer += ac.PlayerAttackIntervalSeconds;

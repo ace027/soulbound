@@ -88,6 +88,17 @@ public sealed partial class LiveCombat
             _robbing = k.It(_robbing?.Id) is { } place ? Theft.Place(_c, place) : null; _pocket = k.It(_pocket);
             _purse = k.It(_purse); _robbedAt = k.It(_robbedAt); _robbedIn = k.It(_robbedIn);
         }
+        // the marks of spells, and ground that reactions set alight
+        if (k.Since(16))
+        {
+            foreach (var (foe, a) in _ailing) foe.Marks = k.Maybe(foe.Marks, m => { m ??= new Marks(); m.Keep(k, a); return m; });
+            _myMarks.Keep(k, _own);
+            k.All(_patches, p =>
+            {
+                var id = k.Text(p?.Reaction!); if (k.Loading && !k.Content.Magic.Reactions.Kinds.ContainsKey(id)) throw new UnknownContentException(id);
+                var x = k.It(p?.X ?? 0); var y = k.It(p?.Y ?? 0); var z = k.It(p?.Z ?? 0); var until = k.It(p?.Until ?? 0); var power = k.It(p?.Power ?? 0); p ??= new Patch(id, x, y, z, until, power); k.All(p.Met, k.Who); return p;
+            });
+        }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -120,7 +131,7 @@ public sealed partial class LiveCombat
     private static Technique Keep(Keeper k, Technique? t)
     {
         var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0);
-        t ??= new Technique(id, seconds) { ReadyAt = ready }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical);
+        t ??= new Technique(id, seconds) { ReadyAt = ready }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times);
         return t;
     }
 
@@ -140,7 +151,7 @@ public sealed partial class LiveCombat
     public static Bolt Keep(Keeper k, Bolt? bolt)
     {
         var id = k.Text(bolt?.Spell.Id!);
-        bolt ??= new Bolt(k.Content.Skills.GetValueOrDefault(id) ?? throw new UnknownContentException(id)); bolt.Landed = k.It(bolt.Landed);
+        bolt ??= new Bolt(k.Content.Skills.GetValueOrDefault(id) ?? throw new UnknownContentException(id)); bolt.Landed = k.It(bolt.Landed); if (k.Since(16)) bolt.Times = k.It(bolt.Times);
         return bolt;
     }
 

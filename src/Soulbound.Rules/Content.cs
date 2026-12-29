@@ -452,7 +452,7 @@ public static class ContentValidator
             if (s.Aspect is { } aspect)
             {
                 if (!AspectTags.TryGetValue(aspect, out var allowed)) errs.Add($"skill {s.Id}: unknown aspect '{aspect}'");
-                else if (!s.Tags.Intersect(allowed).Any()) errs.Add($"skill {s.Id}: tags [{string.Join(", ", s.Tags)}] do not derive from aspect '{aspect}'");
+                else if (!s.Tags.Intersect(allowed).Any() && !(s.Weave is { } woven && Weave.Anchors.ContainsKey(woven.Shape) && s.Tags.All(c.Magic.Feeds(woven).ContainsKey))) errs.Add($"skill {s.Id}: tags [{string.Join(", ", s.Tags)}] do not derive from aspect '{aspect}'");
             }
 
             // 4 Pricing
@@ -512,8 +512,7 @@ public static class ContentValidator
         if (!Weave.Anchors.ContainsKey(w.Shape)) { errs.Add($"skill {s.Id}: unknown shape '{w.Shape}'"); return; }
         foreach (var part in w.Core.Where(p => !Weave.Valence.ContainsKey(p.Aspect))) { errs.Add($"skill {s.Id}: unknown aspect '{part.Aspect}' in its weave"); return; }
         if (s.Aspect is not { } aspect || w.Core.All(p => p.Aspect != aspect)) errs.Add($"skill {s.Id}: its aspect isn't in its weave");
-        var priced = SkillPlans.EffectsOf(c, s).Sum(e => SkillPlans.PriceOf(c, e, w.Power));
-        if (Math.Abs(w.Power - ((s.Power ?? 0) + w.Burn + priced)) > 1e-9) errs.Add($"skill {s.Id}: its weave has power {w.Power}, but it deals {(s.Power ?? 0) + w.Burn} and its effects cost {priced}");
+        if (SkillPlans.Of(c, s) is { } plan && Math.Abs(plan.AtOnce - (s.Power ?? 0) * (1 - (s.Inflicts?.Share ?? 0))) > 1e-9) errs.Add($"skill {s.Id}: its weave has power {w.Power}, but it deals {s.Power} at once, and {plan.Statuses.Sum(x => x.Power)} over time, and its effects cost {plan.Total - plan.AtOnce - plan.Statuses.Sum(x => x.Power)}");
         if (w.Power > c.Config.Spec.PowerBudgets.ForTier(s.Tier)) errs.Add($"skill {s.Id}: power {w.Power} exceeds the {s.Tier} budget");
         if (w.Cost < range[0] || w.Cost > range[1]) errs.Add($"skill {s.Id}: a weave of {w.Cost} motes is outside {range[0]} to {range[1]}");
         if (s.Tier == "basic" && c.Magic.StabilityOf(w) < 1) errs.Add($"skill {s.Id}: a Basic weave has to be stable");

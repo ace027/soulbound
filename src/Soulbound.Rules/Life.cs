@@ -276,7 +276,7 @@ public static class LifeEngine
     public readonly record struct EventResult(double Weight, double Xp);
 
     /// <summary>Log one affinity event. The weight feeds the three tallies once per tag; the XP is per event, not per tag, and the caller grants it.</summary>
-    public static EventResult AddEvent(LifeState l, IEnumerable<string> tags, double baseWeight, double risk, string contextKey, double outcome, int tier)
+    public static EventResult AddEvent(LifeState l, IEnumerable<string> tags, double baseWeight, double risk, string contextKey, double outcome, int tier, IEnumerable<string>? partly = null)
     {
         var race = l.Race; var cfg = l.Content.Config;
         l.ContextsSeen.TryGetValue(contextKey, out var seen);
@@ -285,9 +285,10 @@ public static class LifeEngine
         var weight = Formulas.EventWeight(baseWeight, risk, novelty, outcome) * race.AffinityGain;   // so a Dragonkin's XP from the event is lower too
         var gained = weight * l.DepthMultiplier;
         var element = l.Element;
-        foreach (var tag in tags.Distinct())
+        var whole = tags.Distinct().ToList();
+        foreach (var (tag, share) in whole.Select(t => (t, 1.0)).Concat((partly ?? []).Except(whole).Select(t => (t, l.Content.Magic.ParentShare))))
         {
-            var w = RaceElement.Covers(race.AffinityBonusTags, tag, element) ? gained * (1 + race.AffinityBonus) : gained;
+            var w = (RaceElement.Covers(race.AffinityBonusTags, tag, element) ? gained * (1 + race.AffinityBonus) : gained) * share;
             l.Current[tag] = l.Current.GetValueOrDefault(tag) + w;
             l.Lifetime[tag] = l.Lifetime.GetValueOrDefault(tag) + w;
             l.Form[tag] = l.Form.GetValueOrDefault(tag) + w;

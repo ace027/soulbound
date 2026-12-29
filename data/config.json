@@ -1261,7 +1261,7 @@
       "suddenHazardsDodged": 0,
       "pressOnChance": 0,
       "pressOnMinutes": 0,
-      "slowAffinityKeepsXp": false, "eliteReturnMinutes": 20, "championReturnMinutes": 40, "spiritsCastFree": false
+      "slowAffinityKeepsXp": false, "eliteReturnMinutes": 20, "championReturnMinutes": 40, "spiritsCastFree": false, "driveOfRaces": false
     },
     "evolution": {
       "choiceByPersonality": true

@@ -25,8 +25,10 @@ public class SavedGameTests
         if (t == typeof(ComingHazard)) return new ComingHazard("text " + _next, true, _next, _next + 0.1);
         if (t == typeof(TheftPlace)) return Theft.Place(Content, "mill");
             if (t == typeof(LaidTrap)) return new LaidTrap(_next % 2 == 0 ? "snare" : "spike_trap", _next + 0.1, _next + 0.2, _next + 0.3);
+        if (t == typeof(Patch)) { var p = new Patch("magma", _next, _next + 0.1, _next + 0.2, _next + 0.3, _next + 0.4); p.Met.Add((Foe)Some(typeof(Foe))); return p; }
+        if (t == typeof(Marks)) { var m = new Marks(); Fill(m, "_spent", "_lasting"); return m; }
         if (t == typeof(SavedLuck)) return new SavedLuck((ulong)_next);
-        if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3 };
+        if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4 };
         if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         throw new NotSupportedException($"say here what some {t} is");
@@ -89,13 +91,13 @@ public class SavedGameTests
     // ---- the fight ------------------------------------------------------------------
 
     /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair is saved by its place among the player's things: see CraftingTests.</summary>
-    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "Shared", "_me"];   // a fight shared with others belongs to a region, not to a save
+    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "Shared", "_me", "Ground"];   // a fight shared with others belongs to a region, not to a save
 
     [Fact]
     public void EveryRunningPartOfAFightComesBack()
     {
         var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 }); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
-        foreach (var (foe, ails) in (Dictionary<Foe, Ailing>)typeof(LiveCombat).GetField("_ailing", Inside)!.GetValue(f)!) { typeof(Foe).GetProperty("Ailing")!.SetValue(foe, ails); foreach (var it in ails.Running.Values) typeof(Ailment).GetProperty("Whose", Inside)!.SetValue(it, typeof(LiveCombat).GetField("_me", Inside)!.GetValue(f)); }   // a creature knows itself what it suffers from
+        foreach (var (foe, ails) in (Dictionary<Foe, Ailing>)typeof(LiveCombat).GetField("_ailing", Inside)!.GetValue(f)!) { typeof(Foe).GetProperty("Ailing")!.SetValue(foe, ails); foe.Marks = (Marks)Some(typeof(Marks)); foe.Marks.Lit(ails, null); foe.Marks.Keep(ails); foreach (var it in ails.Running.Values) typeof(Ailment).GetProperty("Whose", Inside)!.SetValue(it, typeof(LiveCombat).GetField("_me", Inside)!.GetValue(f)); }   // a creature knows itself what it suffers from
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_shaken", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("ShakenUntil")!.SetValue(foe, until);
         var back = New(NewLife(), new Random(1));
         Assert.NotEqual(Told(f, GivenAgain), Told(back, GivenAgain));
@@ -113,7 +115,7 @@ public class SavedGameTests
     [InlineData("dwarf", "grudgebearer", 10)]
     public void AFightThatIsLeftAndReturnedToEndsTheSame(string race, string birthright, int seed)
     {
-        string[] skills = ["power_strike", "ember_touch", "ember_bolt", "mana_shield", "second_wind", "berserker", "adrenaline", "counterblow", "parry", "battle_cry", "tactical_retreat", "gust_step", "backstab"];
+        string[] skills = ["power_strike", "ember_touch", "frost_grip", "ember_bolt", "mana_shield", "second_wind", "berserker", "adrenaline", "counterblow", "parry", "battle_cry", "tactical_retreat", "gust_step", "backstab"];
         (string, int, int, int) Play(int every)
         {
             var life = NewLife(race); foreach (var id in skills) life.Skills[id] = new SkillState { Id = id }; life.Birthright = new BirthrightState { Id = birthright }; life.LifeLevel = 9; life.Hp = LifeEngine.Derive(life).MaxHp;

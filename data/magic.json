@@ -27,7 +27,8 @@
     "void": { "recipe": ["dark", "null"], "tags": ["void"], "effects": [{ "does": "erase", "price": 2 }] }
   },
   "reactions": {
-    "markSeconds": 3, "waitSeconds": 2, "mostOfHit": 0.5,
+    "markSeconds": 3, "waitSeconds": 2, "mostOfHit": 0.5, "wholeCloudPower": 8,
+    "creatureMarks": { "fire": "fire", "water": "water", "ice": "water", "earth": "earth", "wind": "wind", "lightning": "wind", "light": "light", "dark": "dark", "life": "life", "null": "null" },
     "kinds": {
       "steam": { "between": ["fire", "water"], "cloudMeters": 3, "cloudSeconds": 4, "ends": ["burn"] },
       "wildfire": { "between": ["fire", "wind"], "meters": 5, "status": "burn", "share": 0.25 },

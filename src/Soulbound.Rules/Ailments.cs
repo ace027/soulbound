@@ -157,12 +157,7 @@ public sealed class Ailing
     public double Begin(StatusSpec s, string id, double now, double power = 0, int stacks = 1, double lasts = 1, Foe? by = null, double? length = null, object? whose = null)
     {
         var def = s.Effects[id]; var seconds = length ?? def.Seconds;
-        if (def.Control)
-        {
-            if (now >= ControlEnds + s.ControlClearsSeconds) Controls = 0;
-            if (Controls >= s.ControlShares.Length) return 0;
-            seconds *= s.ControlShares[Controls++] * lasts;
-        }
+        if (def.Control && (seconds = Control(s, seconds, now, lasts)) <= 0) return 0;
         var had = Running.GetValueOrDefault(id); var it = new Ailment { Until = Math.Max(now + seconds, had?.Until ?? 0), Since = had?.Since ?? double.NegativeInfinity, By = by, Whose = whose };
         if (def.Harms)
         {
@@ -171,6 +166,15 @@ public sealed class Ailing
         }
         if (def.Control) ControlEnds = Math.Max(ControlEnds, it.Until);
         Running[id] = it;
+        return seconds;
+    }
+
+    /// <summary>Hold this body for a while. Returns for how long that works: less each time in a row, and after the last not at all.</summary>
+    public double Control(StatusSpec s, double seconds, double now, double lasts = 1)
+    {
+        if (now >= ControlEnds + s.ControlClearsSeconds) Controls = 0;
+        if (Controls >= s.ControlShares.Length) return 0;
+        seconds *= s.ControlShares[Controls++] * lasts; ControlEnds = Math.Max(ControlEnds, now + seconds);
         return seconds;
     }
 
