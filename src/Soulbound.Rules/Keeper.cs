@@ -65,7 +65,7 @@ public sealed class Keeper
         items.Clear(); for (; n > 0; n--) items.Add(each(default!));
     }
     public void All(ICollection<string> items) => All(items, Text!);
-    public void All<TKey, T>(Dictionary<TKey, T> map, Func<TKey, TKey> key, Func<T, T> value) where TKey : notnull =>
+    public void All<TKey, T>(IDictionary<TKey, T> map, Func<TKey, TKey> key, Func<T, T> value) where TKey : notnull =>
         All((ICollection<KeyValuePair<TKey, T>>)map, i => { var k = key(i.Key); return new(k, value(i.Value)); });
 
     /// <summary>Something that may not be there. <paramref name="part"/> gets it, or a null to fill in when loading.</summary>

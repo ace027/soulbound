@@ -7,7 +7,8 @@ namespace Soulbound.Rules;
 public sealed partial class LiveCombat
 {
     private const string ShadowMeld = "shadow_meld";
-    private readonly Dictionary<Foe, Watch> _watches = [];
+    /// <summary>In order, whoever is forgotten in between, so a game that was closed goes on exactly like one that wasn't.</summary>
+    private readonly OrderedDictionary<Foe, Watch> _watches = [];
     private readonly UnseenTime _unseen = new();
     /// <summary>Who suspected nothing when the blow now being struck began. The step that carries it home can make them listen up, but not in time.</summary>
     private readonly HashSet<Foe> _unwarned = [];

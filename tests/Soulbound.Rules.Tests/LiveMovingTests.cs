@@ -182,4 +182,16 @@ public class LiveMovingTests
         f = Melded(); Assert.Equal(Awareness.Noticed, Near(f, Endless(), 0.1, meters: 2)); f = Melded(); f.Sneak(true); Assert.Equal(Awareness.Calm, Near(f, Endless(), 3, meters: 2));
         f = Melded(); f.Land(6); Assert.False(f.Melded); f = Melded(); f.Advance(20); Assert.False(f.Melded);
     }
+
+    // ---- closing the game -------------------------------------------------------------------
+
+    /// <summary>Whoever was forgotten before the game closed leaves no gap behind that later creatures fill in another order.</summary>
+    [Fact]
+    public void AClosedGameGoesOnWatchedByTheSameEyes()
+    {
+        var foes = Enumerable.Range(0, 4).Select(_ => Endless()).ToList(); var f = Start(); f.Sneak(true); foreach (var foe in foes.Take(3)) f.Watches(foe, 0.1, 5, 7.5, 0, false, true); f.Forgets(foes[0]);
+        byte[] Saved(LiveCombat x, List<Foe> all) => Keeper.Save(Content, SavedGame.PlayFormat, k => { x.Keep(k); k.All(all, k.Who); });
+        var g = new LiveCombat(Content, f.Life, f.Region, new Even()); var again = new List<Foe>(); Keeper.Load(Content, Saved(f, foes), SavedGame.PlayFormat, k => { g.Keep(k); k.All(again, k.Who); });
+        f.Watches(foes[3], 0.1, 5, 7.5, 0, false, true); g.Watches(again[3], 0.1, 5, 7.5, 0, false, true); Assert.Equal(Saved(f, foes), Saved(g, again));
+    }
 }
