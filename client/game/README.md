@@ -230,7 +230,7 @@ On trial: it only shows with `--soul-light`. Around each played body runs a thin
 
 ## Your soul is kept
 
-The game saves by itself: every 4 seconds, whenever something is finished (a level, a skill, a form, a title, a fall), before a draw is shown, and when it closes. Start it again and it offers to continue.
+The game saves by itself: every 4 seconds, whenever something is finished (a level, a skill, a form, a title, a fall), before a draw is shown, and when it closes. Start it again and it offers to continue. The button says "Loading" until the world is there.
 
 - **Things** are saved whenever something is found, bought, sold, worn or laid down. A life from before there were things is asked for its weapon first, and then goes on with its health, skills and place, also in a fight.
 - **In a fight**, everything waits exactly as it was: health, cooldowns, burns, bolts in the air, a blow already swung. After coming back it all stands still for 4 seconds, or until you act.

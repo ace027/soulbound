@@ -3032,6 +3032,7 @@
     "ui.start.fallen_over": "Fallen, and the hour has run out",
     "ui.start.kept": "The file is kept in {0}. Nothing here is deleted.",
     "ui.start.life": "Life {0} · {1}",
+    "ui.start.loading": "Loading…",
     "ui.start.lost": "Your last save names something this version of the game doesn't have, so it can't be read.",
     "ui.start.new": "Begin a new soul",
     "ui.start.new_sure": "Press again to set this soul aside",

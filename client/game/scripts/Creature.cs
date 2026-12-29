@@ -34,7 +34,7 @@ public sealed partial class Creature : Actor
     /// <summary>How many degrees from the way it faces a point lies: 0 is right in front, 180 right behind.</summary>
     public float OffFace(Vector3 at) => Flat(at - Position) is var way && way.LengthSquared() < 1e-6f ? 0 : Mathf.RadToDeg(Facing.AngleTo(way));
     public Vector3 Middle => Position + Vector3.Up * Kind.Middle;
-    public bool Solid => _mood is not (Mood.Dead or Mood.Gone);
+    public bool Solid => _mood is not (Mood.Dead or Mood.Gone) && !Foe.Spared;
     public bool Angry => _mood is Mood.Warn or Mood.Chase or Mood.WindUp or Mood.Strike or Mood.Open or Mood.Hurt or Mood.Stagger;
     /// <summary>A mimic nobody has touched yet.</summary>
     public bool Hidden => _hidden;

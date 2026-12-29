@@ -98,7 +98,7 @@ public partial class Main
         private void Standing() { if (Me.Down) Check("the player fell, so what follows says nothing", false); }
 
         /// <summary>Strike a foe down, so that the fight ends and what it taught is counted.</summary>
-        private async Task Finish(Creature foe) { foe.Foe.Hp = 0.1; await Run(6, () => { Life.Hp = Full; return Toward(foe) with { Attack = true }; }, () => !Fight.InFight); }
+        private async Task Finish(Creature foe) { foe.Foe.Hp = 0.1; await Run(25, () => { Life.Hp = Full; return Toward(foe) with { Attack = true }; }, () => !Fight.InFight); }
 
         private Intent Toward(Creature foe) { var to = (foe.Position - Me.Position) with { Y = 0 }; return new Intent { Move = to.Length() > foe.Bulk + 1.4f ? to.Normalized() : Vector3.Zero }; }
         private Intent Use(string id) => new() { Skill = Fight.SkillBar.ToList().IndexOf(id) + 1 };

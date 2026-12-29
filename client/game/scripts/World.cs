@@ -14,6 +14,9 @@ public partial class World : Node3D
     public const int Layout = 1;
 
     private readonly List<(Vector2 At, float Radius)> _solid = [];
+    /// <summary>The same, by the squares of the land each one reaches into. Finding the ways of thirty people asks a million times what stands somewhere.</summary>
+    private readonly Dictionary<Vector2I, List<(Vector2 At, float Radius)>> _near = [];
+    private const float Square = 4;
     private readonly List<Node3D> _souls = [], _shrines = [];
     private readonly RandomNumberGenerator _rng = new() { Seed = 20261227 };
     private Flora _flora = null!;
@@ -112,17 +115,27 @@ public partial class World : Node3D
         return Within(new Vector3(at.X, p.Y, at.Y));
     }
 
-    public void Block(Vector2 at, float radius) => _solid.Add((at, radius));
+    public void Block(Vector2 at, float radius)
+    {
+        _solid.Add((at, radius)); var (from, to) = Squares(at, radius);
+        for (var x = from.X; x <= to.X; x++) for (var y = from.Y; y <= to.Y; y++) { if (!_near.TryGetValue(new(x, y), out var here)) _near[new(x, y)] = here = []; here.Add((at, radius)); }
+    }
+
+    private static (Vector2I From, Vector2I To) Squares(Vector2 at, float within) => ((Vector2I)((at - Vector2.One * within) / Square).Floor(), (Vector2I)((at + Vector2.One * within) / Square).Floor());
 
     /// <summary>Whether nothing solid stands here.</summary>
-    public bool Free(Vector2 at, float gap) { foreach (var (c, r) in _solid) if (c.DistanceSquaredTo(at) < (r + gap) * (r + gap)) return false; return true; }
+    public bool Free(Vector2 at, float gap)
+    {
+        var (from, to) = Squares(at, gap);
+        for (var x = from.X; x <= to.X; x++) for (var y = from.Y; y <= to.Y; y++) if (_near.TryGetValue(new(x, y), out var here)) foreach (var (c, r) in here) if (c.DistanceSquaredTo(at) < (r + gap) * (r + gap)) return false;
+        return true;
+    }
 
     /// <summary>Whether nothing stands, grows in rows or runs through here.</summary>
     public bool Open(Vector2 at, float gap, bool solids = true)
     {
         if (at.Length() < 9 + gap || Land.RoadGap(at) < 2.2f + gap || Land.InField(at) > -gap || at.DistanceTo(Land.Town) < Land.TownRadius + 3 + gap || Land.NearRiver(at).Gap < Land.RiverWidth + 2.5f + gap) return false;
-        if (solids) foreach (var (c, r) in _solid) if (c.DistanceSquaredTo(at) < (r + gap) * (r + gap)) return false;
-        return true;
+        return !solids || Free(at, gap);
     }
 
     // ---- ground and water ----------------------------------------------------------

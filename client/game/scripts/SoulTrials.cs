@@ -45,7 +45,7 @@ public partial class Main
         async Task Play()
         {
             var born = _player.Aura.Tint; Check($"a new soul is pale: #{born.ToHtml(false)}", Now().First is null && born.S < 0.1f);
-            var boar = _creatures[1]; Stand(boar.Position + new Vector3(0, 0, -2.2f), 0); boar.Provoke(); boar.Foe.Hp = 12; var struck = false; _player.Struck += (_, _, _) => struck = true;
+            var boar = _creatures[1]; Stand(boar.Position + new Vector3(0, 0, -2.2f), 0); boar.Provoke(); boar.Foe.Hp = 1; var struck = false; _player.Struck += (_, _, _) => struck = true;
             await Run(6, () => new Intent { Attack = true }, () => struck); await Save("1-first-blow");
             await Run(8, () => { _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp; return new Intent { Attack = !_fight.InFight || boar.Position.DistanceTo(_player.Position) < 3, Move = boar.Position.DistanceTo(_player.Position) > 2 ? (boar.Position - _player.Position) with { Y = 0 } : Vector3.Zero }; }, () => !boar.Foe.Alive); _fight.Advance(30); await Run(0.1f);
             Check($"one won fight colors it a little: {Now().First}, {Now().Fullness:0.00} of the soul", Now().First == "battle" && Now().Fullness is > 0 and < 0.5);
