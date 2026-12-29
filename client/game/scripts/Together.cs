@@ -131,7 +131,7 @@ public partial class Main
     private double? Moment(Sight s) => Asked("--at") switch
     {
         "fall" => Array.Exists(s.Fighters, f => f.Health <= 0) ? s.At + 1.5 : null,
-        "fight" => s.Beasts.Where(b => b.Mood == Soulbound.Played.Mood.WindUp && b.BlowAt - s.At > 0.4 && Array.TrueForAll(s.Fighters, f => System.Numerics.Vector2.Distance(f.At, b.At) < 5)).Select(b => (double?)b.BlowAt - 0.15).FirstOrDefault(),
+        "fight" => s.Beasts.Where(b => b.Mood == Mood.WindUp && b.BlowAt - s.At > 0.4 && Array.TrueForAll(s.Fighters, f => System.Numerics.Vector2.Distance(f.At, b.At) < 5)).Select(b => (double?)b.BlowAt - 0.15).FirstOrDefault(),
         { } at => double.Parse(at, CultureInfo.InvariantCulture), null => 40,
     };
 

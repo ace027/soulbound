@@ -21,7 +21,7 @@ The first plays thousands of fights over a made-up network in about half a minut
 
 | Folder | What is in it |
 |---|---|
-| `played` | The region, the creatures' minds, the messages, and a player's end of the line. It uses `Soulbound.Rules`, and `Soulbound.Accounts` for encryption |
+| `played` | The region, the messages, and a player's end of the line. It uses `Soulbound.Rules`, `Soulbound.World` for what creatures do, and `Soulbound.Accounts` for encryption |
 | `played-server` | The server program |
 | `played-bots` | Test players, the made-up network, and the trials |
 
@@ -49,13 +49,13 @@ Someone who has fallen can be helped up by the other one: stand within 2 m for a
 
 ## The map
 
-`sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, the river's deep stretch, where creatures live, and the numbers of bodies and blows. The game writes it, so that nothing is copied by hand. After a change to the land, to a creature or to `Player.cs`:
+`sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:
 
 ```
 godot --headless --path client/game -- --map=$PWD/server/played/sunfields.json
 ```
 
-The creatures' minds in `Beast.cs` are written after `client/game/scripts/Creature.cs`, for the open ground only. **A change there has to be made here too** until the two are one.
+What creatures think and do is one library for the game and for servers, [`Soulbound.World`](../../src/Soulbound.World/README.md). `Beast.cs` gives a mind what a region adds: a body on flat ground, where it stood a moment ago, and blows that wait for what each player was doing. The map doesn't need the creatures' numbers any more, because both read the same `Kinds.cs`.
 
 A part of the game's closing test, `server_map`, writes the map again and fails when the two differ: `python3 client/game/run-save-test.py --only server_map`.
 

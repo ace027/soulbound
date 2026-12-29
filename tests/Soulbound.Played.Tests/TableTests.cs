@@ -84,7 +84,7 @@ public class TableTests
     [Fact]
     public void TheMapPutsEverybodyOnOpenGround()
     {
-        var map = Given.Map; Assert.Equal(map.Start, map.Around(map.Start, 0.32f)); foreach (var c in map.Creatures) { Assert.True(Vector2.Distance(c.At, map.Around(c.At, map.Kind(c.Kind).Bulk)) < 0.5f, $"{c.Kind} at {c.At} stands in something"); Assert.True(Given.Content.Creatures.ContainsKey(c.Kind)); Assert.NotEmpty(map.Kind(c.Kind).Moves); }
+        var map = Given.Map; Assert.Equal(map.Start, map.Around(map.Start, 0.32f)); foreach (var c in map.Creatures) { Assert.True(Vector2.Distance(c.At, map.Around(c.At, Kind.Of(c.Kind).Bulk)) < 0.5f, $"{c.Kind} at {c.At} stands in something"); Assert.True(Given.Content.Creatures.ContainsKey(c.Kind)); Assert.NotEmpty(Kind.Of(c.Kind).Moves); }
     }
 
     [Fact]

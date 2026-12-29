@@ -19,7 +19,7 @@ public enum Doing : byte { Nothing, Guard, Dodge, Swing, Strike, Cry, Jump, Help
 /// One player in the region. Their own game moves their body and says when each press was made; everything that counts is decided here, with the rules the game played alone uses.
 /// Each player lives a little behind the server, by as much as their messages need. Their presses, the blows of creatures and their own blows are settled in the order of the player's own time, so a guard raised in time counts even if the message was on its way when the blow landed.
 /// </summary>
-public sealed class Fighter
+public sealed class Fighter : IRival
 {
     /// <summary>The longest the server waits for a player's side of things. A press that arrives later counts from this long before it arrived.</summary>
     public const double Patience = 0.2;
@@ -70,6 +70,16 @@ public sealed class Fighter
     {
         _region = region; Number = number; Name = name; Fight = fight; At = at; Known = _lastPress = _heardUntil = _began = region.Now; _been.Add(new(Known, at, 0));
     }
+
+    // ---- what creatures see of them ----
+
+    Vector3 IRival.At => At.Up();
+    bool IRival.Down => Fight.Fallen;
+    bool IRival.Attacking => Doing is Doing.Swing or Doing.Strike or Doing.Cry;
+    float IRival.Lift => Lift(Known);
+    bool IRival.Fights(Foe foe) => Fight.Foes.Contains(foe);
+    void IRival.Engage(Foe foe) => Do(() => Fight.Engage(foe));
+    void IRival.Provoked(Foe foe) => Do(() => Fight.Engage(foe));
 
     private LiveCombatAssumed Live => Life.Content.Config.Assumed.LiveCombat;
 

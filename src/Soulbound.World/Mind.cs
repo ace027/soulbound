@@ -44,6 +44,8 @@ public sealed partial class Mind
     public Luck Luck { get; }
     /// <summary>The dungeon room it belongs to, or -1 out in the open.</summary>
     public int Room { get; }
+    /// <summary>Where it lives, and goes back to.</summary>
+    public Vector3 Home => _home;
     public Mood Mood { get; private set; }
     /// <summary>The player it goes for, once it goes for one.</summary>
     public IRival? Target { get; private set; }
@@ -82,6 +84,8 @@ public sealed partial class Mind
     public float? BlowIn => Mood == Mood.WindUp ? _timer + _impact : Mood == Mood.Strike && !_struck ? _timer - (_move.Seconds - _impact) : null;
     /// <summary>The blow it is making, or made last.</summary>
     public Move Move => _move;
+    /// <summary>Its place in the list of its kind. A bolt's flight stretches its move, so only the seconds may differ.</summary>
+    public int MoveIndex => Array.FindIndex(Kind.Moves, m => m with { Seconds = _move.Seconds } == _move);
     /// <summary>Whether the warning lies on the ground, and where.</summary>
     public bool Marked { get => _marked; private set { _marked = value; _body.Mark(value); } }
     public Vector3 MarkAt { get; private set; }
@@ -130,7 +134,7 @@ public sealed partial class Mind
         Foe = k.Who(Foe); Luck.State = k.It(Luck.State); Mood = k.Pick(Mood); At = It(k, At); Yaw = k.It(Yaw); _home = It(k, _home); _goal = It(k, _goal); _homeYaw = k.It(_homeYaw); _timer = k.It(_timer);
         _shove = k.It(_shove); _shoveWay = It(k, _shoveWay); _speed = k.It(_speed); _impact = k.It(_impact); _bob = k.It(_bob); _dead = k.It(_dead); _sink = k.It(_sink); _struck = k.It(_struck); _hidden = k.It(_hidden); _angered = k.It(_angered); _body.Shown = k.It(_body.Shown);
         // A bolt's flight stretches its move, so the seconds are kept apart from which move it is.
-        var move = k.It(Array.FindIndex(Kind.Moves, m => m with { Seconds = _move.Seconds } == _move)); var seconds = k.It(_move.Seconds); var marked = k.It(Marked); var (at, yaw) = marked && !k.Loading ? (MarkAt, MarkYaw) : default; at = It(k, at); yaw = k.It(yaw);
+        var move = k.It(MoveIndex); var seconds = k.It(_move.Seconds); var marked = k.It(Marked); var (at, yaw) = marked && !k.Loading ? (MarkAt, MarkYaw) : default; at = It(k, at); yaw = k.It(yaw);
         if (k.Since(12)) { var prey = -1; for (var i = 0; i < Pets.Count && prey < 0; i++) if (Pets[i] == _prey) prey = i; prey = k.It(prey); if (k.Loading) _prey = prey < 0 ? null : Pets[prey]; }
         if (!k.Loading) return;
         _move = Kind.Moves[move]; if (_move.Seconds != seconds) _move = _move with { Seconds = seconds };
@@ -238,7 +242,7 @@ public sealed partial class Mind
     /// <summary>Whom it has to do with: the player it goes for, or else the nearest one.</summary>
     private IRival? Closest()
     {
-        if (Target is { Here: true }) return Target;
+        if (Target is not null) return Target;
         IRival? one = null; var near = float.MaxValue; foreach (var r in _around.Rivals) if (r.Here && (one is null || Space.LengthSquared(r.At - At) < near)) { near = Space.LengthSquared(r.At - At); one = r; }
         return one;
     }

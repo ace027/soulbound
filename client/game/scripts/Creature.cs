@@ -52,7 +52,7 @@ public sealed partial class Creature : Actor, IBody
     /// <summary>Where nobody who walks the town strikes the player.</summary>
     public Func<Vector3, bool>? Haven { set => Mind.Haven = value is null ? null : at => value(at.Seen()); }
     /// <summary>Its hands are free for somebody other than the player.</summary>
-    public bool Free => Mind.Free;
+    public new bool Free => Mind.Free;
     /// <summary>It has surrendered and waits for the player's word.</summary>
     public bool Yields => Mind.Yields;
     /// <summary>It was let go, and is on its way or already away.</summary>

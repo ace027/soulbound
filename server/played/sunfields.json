@@ -25,29 +25,6 @@
     { "kind": "knight", "at": [150, 244] },
     { "kind": "slayer", "at": [-95, 420] }
   ],
-  "kinds": [
-    { "id": "dire_boar", "scale": 1, "bulk": 0.85, "walk": 1.3, "run": 7, "turn": 5.5, "notice": 7.5, "giveUp": 24, "warns": 0, "returns": 7, "roams": 7, "fourLegs": true, "moves": [
-      { "shape": "Lane", "length": 3.6, "width": 1.7, "windUp": 0.7, "impact": 0.11, "seconds": 0.6, "from": 2.9, "tooNear": 0, "lunge": 5.5, "open": 0, "melee": true }
-    ] },
-    { "id": "goblin_raider", "scale": 0.66, "bulk": 0.35, "walk": 1.3, "run": 6.2, "turn": 6, "notice": 8.5, "giveUp": 24, "warns": 0, "returns": 40, "roams": 6, "fourLegs": false, "moves": [
-      { "shape": "Lane", "length": 2.7, "width": 1.2, "windUp": 0.6, "impact": 0.13, "seconds": 0.5, "from": 2.4, "tooNear": 0, "lunge": 6, "open": 0, "melee": true },
-      { "shape": "Cone", "length": 1.9, "width": 55, "windUp": 0.5, "impact": 0.09, "seconds": 0.36, "from": 1.7, "tooNear": 0, "lunge": 0, "open": 0, "melee": true }
-    ] },
-    { "id": "bandit", "scale": 1, "bulk": 0.45, "walk": 1.3, "run": 5.6, "turn": 6, "notice": 9, "giveUp": 24, "warns": 0, "returns": 40, "roams": 6, "fourLegs": false, "moves": [
-      { "shape": "Cone", "length": 2.4, "width": 60, "windUp": 0.6, "impact": 0.09, "seconds": 0.36, "from": 2.1, "tooNear": 0, "lunge": 0, "open": 0, "melee": true },
-      { "shape": "Lane", "length": 4.4, "width": 1, "windUp": 0.72, "impact": 0.09, "seconds": 0.36, "from": 4.2, "tooNear": 2.1, "lunge": 12, "open": 0, "melee": true }
-    ] },
-    { "id": "knight", "scale": 1.14, "bulk": 0.55, "walk": 1.3, "run": 4.6, "turn": 4, "notice": 15, "giveUp": 22, "warns": 1.8, "returns": 300, "roams": 3, "fourLegs": false, "moves": [
-      { "shape": "Cone", "length": 3, "width": 80, "windUp": 0.85, "impact": 0.09, "seconds": 0.36, "from": 2.7, "tooNear": 0, "lunge": 0, "open": 0.3, "melee": true },
-      { "shape": "Lane", "length": 5, "width": 1.5, "windUp": 1.05, "impact": 0.13, "seconds": 0.5, "from": 4.4, "tooNear": 0, "lunge": 5, "open": 0.5, "melee": true },
-      { "shape": "Lane", "length": 2.2, "width": 1.3, "windUp": 0.5, "impact": 0.09, "seconds": 0.36, "from": 1.9, "tooNear": 0, "lunge": 4, "open": 0, "melee": true }
-    ] },
-    { "id": "slayer", "scale": 1.06, "bulk": 0.5, "walk": 1.3, "run": 5.6, "turn": 6, "notice": 20, "giveUp": 28, "warns": 2.6, "returns": 300, "roams": 4, "fourLegs": false, "moves": [
-      { "shape": "Lane", "length": 7, "width": 1.3, "windUp": 0.95, "impact": 0.13, "seconds": 0.5, "from": 6.4, "tooNear": 2.6, "lunge": 17, "open": 0.5, "melee": true },
-      { "shape": "Cone", "length": 3.2, "width": 70, "windUp": 0.7, "impact": 0.09, "seconds": 0.36, "from": 2.8, "tooNear": 0, "lunge": 0, "open": 0, "melee": true },
-      { "shape": "Circle", "length": 3, "width": 0, "windUp": 0.9, "impact": 0.09, "seconds": 0.36, "from": 2.6, "tooNear": 0, "lunge": 0, "open": 0.4, "melee": true }
-    ] }
-  ],
   "solid": [
     [0, 0, 2.4],
     [10.4, 231, 4.226],

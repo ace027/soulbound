@@ -19,11 +19,11 @@ public sealed partial class Creature
     /// <summary>The server spoke of the player's life again.</summary>
     internal void Take(LiveCombat fight) => _fight = fight;
 
-    /// <summary>Stand and look as this player's end of the line says. Moods have the same places in both lists.</summary>
+    /// <summary>Stand and look as this player's end of the line says.</summary>
     /// <param name="time">The time on this player's screen.</param>
     internal void Follow(Seen seen, double time, float dt)
     {
-        var v = seen.View; var fresh = v.Turn != _turnTold; var mood = (Mood)(int)v.Mood; _move ??= Kind.Moves[0]; var after = (float)(time - v.BlowAt); Mind.Mirror(seen.Foe, mood, seen.Angry, Array.IndexOf(Kind.Moves, _move), mood == Mood.Strike ? _move.Seconds - _move.Impact - after : -after - _move.Impact, after >= 0);
+        var v = seen.View; var fresh = v.Turn != _turnTold; var mood = v.Mood; _move ??= Kind.Moves[0]; var after = (float)(time - v.BlowAt); Mind.Mirror(seen.Foe, mood, seen.Angry, Array.IndexOf(Kind.Moves, _move), mood == Mood.Strike ? _move.Seconds - _move.Impact - after : -after - _move.Impact, after >= 0);
         var at = World.On(seen.At.X, seen.At.Y); var off = Flat(at - Position).Length();
         if (fresh) { _turnTold = v.Turn; _hpTold = v.Health; _told = Mood.Rest; _deadFor = 0; Model.Position = Vector3.Zero; _mark.Visible = false; Thaw(); Show(Kind.Rests[0], 0); }
         var gap = Flat(_player.Position - at).Length(); Visible = gap <= Mind.SeenFrom || Angry;
