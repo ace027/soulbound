@@ -7,6 +7,7 @@
   },
   "runes": {
     "skill": "runecraft", "forms": ["runesmith"], "crystal": "crystal", "minutes": 3,
+    "practice": { "crystal": "shard", "kinds": ["stone", "wood"], "grade": "common" },
     "slots": { "crude": 0, "standard": 0, "fine": 1, "masterwork": 2, "legendary": 3 },
     "kinds": {
       "rune_of_embers": { "aspect": "fire", "stat": "blows", "adds": 0.05 },
