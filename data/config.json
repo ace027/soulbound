@@ -535,7 +535,13 @@
         "forest_wolf": { "eats": ["meat"], "mount": false },
         "dire_boar": { "eats": ["meat", "plant"], "mount": true },
         "cave_bear": { "eats": ["meat", "fish", "plant"], "mount": true },
-        "shadow_panther": { "eats": ["meat", "fish"], "mount": false }
+        "shadow_panther": { "eats": ["meat", "fish"], "mount": false },
+        "storm_hawk": { "eats": ["meat", "fish"], "mount": false },
+        "thunderhorn_stag": { "eats": ["plant"], "mount": false },
+        "roc": { "eats": ["meat"], "mount": false },
+        "slagback": { "eats": ["plant"], "mount": false },
+        "reef_crab": { "eats": ["meat", "fish"], "mount": false },
+        "sea_serpent": { "eats": ["meat", "fish"], "mount": false }
       },
       "bonds": {
         "animal_taming": { "companions": 1, "large": false, "power": 0.8, "powerAsPair": 0.8, "health": 0.5 },
