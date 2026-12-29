@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Soulbound.Rules;
 
@@ -62,6 +63,8 @@ public partial class Player : Actor
     private Held _held = null!;
 
     public IReadOnlyList<Creature> Creatures { get; set; } = [];
+    /// <summary>The foes a thrown thing would reach, the nearest first.</summary>
+    private List<Foe> Near(double meters) => [.. Creatures.Where(c => c.Solid && _fight.Foes.Contains(c.Foe) && Mathf.Abs(c.Position.Y - Position.Y) < 3 && c.Position.DistanceTo(Position) - c.Bulk <= meters).OrderBy(c => c.Position.DistanceTo(Position)).Select(c => c.Foe)];
     public bool Down { get; private set; }
     /// <summary>How far above the floor the feet are.</summary>
     public float Lift => Position.Y - _floor;
@@ -137,7 +140,7 @@ public partial class Player : Actor
         if (!Down)
         {
             if (want.Other) _fight.NextAtHand();
-            if (want.Take && _grounded && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Use(thing); if (came == ItemUse.Done) { _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
+            if (want.Take && _grounded && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Use(thing, Near); if (came == ItemUse.Done) { _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
             if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
             if (want.Skill > 0) { _wantSkill = 0.28f; _slot = want.Skill; }
             if (want.Dodge && _grounded && _fight.StartDodge()) { BreakOff(); StartDodge(move); }

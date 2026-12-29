@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>
+/// What grows, swims and can be mined in the Sunfields, each in its own spot. Whatever is taken grows back after a day of the world, and that is saved with the play under the spot's own name, so spots can be added or moved.
+/// <see cref="LiveCombat.Gather"/> decides what comes of it.
+/// </summary>
+public sealed partial class Growing : Node3D
+{
+    /// <summary>Where to look for the ground a thing needs, near the place that was asked for.</summary>
+    private enum On { Open, Tree, Rock, Bank, Water, Road, Edge, Below }
+
+    /// <param name="Id">The material, and a number where there is more than one.</param>
+    private sealed record Place(string Id, On On, float X, float Z);
+
+    // The better herbs and the one flower stand where strong creatures live: the Knight in the east and the Slayer in the south. The Veilcap grows in the dungeon's den.
+    private static readonly Place[] Places =
+    [
+        new("sunwort", On.Open, 34, 44), new("bluecap", On.Bank, -96, 150), new("frostmint", On.Bank, 118, 190), new("bitterroot", On.Tree, 78, -64), new("puffball", On.Tree, -158, 186), new("emberleaf", On.Open, -156, 300), new("swiftgrass", On.Road, -78, 100),
+        new("stonecress", On.Rock, 168, 236), new("dreambell", On.Tree, -72, 402), new("wheelflower", On.Open, -100, 430), new("veilcap", On.Below, -29.5f, 22.6f),
+        new("iron.1", On.Rock, -70, -62), new("iron.2", On.Rock, 178, 46), new("oak.1", On.Tree, -104, 28), new("oak.2", On.Tree, 140, -40), new("linen.1", On.Open, -26, 186), new("linen.2", On.Open, 92, 28),
+        new("river_trout", On.Water, 66, 158), new("silver_perch", On.Water, -170, 172), new("crayfish", On.Water, 236, 206),
+        new("wheat", On.Edge, 104, 112), new("carrot", On.Edge, 164, 226), new("wild_onion", On.Edge, -84, 126), new("apple", On.Tree, 212, 330),
+    ];
+
+    /// <summary>One spot, and what stands there.</summary>
+    public sealed class Spot(string key, string material, Vector3 at, Node3D look, Node3D light, Node3D? moves)
+    {
+        public readonly string Key = key, Material = material;
+        public readonly Vector3 At = at;
+        internal readonly Node3D Look = look, Light = light;
+        internal readonly Node3D? Moves = moves;
+        /// <summary>The world's age when it has grown back.</summary>
+        public double Back;
+        public float Reach => Swims ? 3.4f : 2.1f;
+        internal bool Swims => Moves is not null;
+    }
+
+    private const float Seen = 95;
+    private readonly List<Spot> _all = [];
+    private World _world = null!;
+    private double _growsBack;
+    private float _time;
+    public IReadOnlyList<Spot> All => _all;
+
+    public void Setup(World world, Dungeon dungeon, ContentSet content)
+    {
+        _world = world; _growsBack = content.Config.Spec.Gathering.GrowsBackDays * world.Days.DayMinutes * 60;
+        foreach (var p in Places)
+        {
+            var material = p.Id.Split('.')[0]; if (content.Materials[material].Gather is null) throw new ArgumentException($"{material} can't be gathered.");
+            var at = p.On == On.Below ? dungeon.GlobalPosition + new Vector3(p.X, 0, p.Z) : Ground(p);
+            var look = new Node3D { Name = p.Id.Replace('.', '_') }; AddChild(look); look.GlobalPosition = at; look.Rotation = new Vector3(0, _all.Count * 1.9f, 0);
+            var moves = Shapes.Grow(look, material); foreach (var part in look.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) part.VisibilityRangeEnd = Seen;
+            var light = new MeshInstance3D { Mesh = Meshes.Diamond(0.055f, Look.Of("toon", ("base_color", new Color("dff5c0")), ("glow", 1.6f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 45 }; look.AddChild(light);
+            _all.Add(new Spot(p.Id, material, at, look, light, moves));
+        }
+    }
+
+    /// <summary>The nearest ground of the right kind. Found the same way every time, because the land is always the same.</summary>
+    private Vector3 Ground(Place p)
+    {
+        var wish = new Vector2(p.X, p.Z);
+        Vector2 Around(Vector2 from, float least, Func<Vector2, bool> good) { for (var i = 0; i < 4000; i++) { var at = from + Vector2.FromAngle(i * 2.4f) * (least + 0.25f * Mathf.Sqrt(i)); if (good(at)) return at; } throw new InvalidOperationException($"No ground for {p.Id}."); }
+        Vector2 Beside(IEnumerable<(Vector2 At, float Radius)> things) { var (at, radius) = things.Where(t => t.At.DistanceTo(Land.Middle) < Land.PlayRadius - 8).MinBy(t => t.At.DistanceTo(wish)); return Around(at, radius + 0.75f, q => _world.Free(q, 0.3f)); }
+        Vector2 River(float gap) => Around(wish, 0, q => Mathf.Abs(_world.Land.NearRiver(q).Gap - gap) < 0.5f && _world.Free(q, 0.4f));
+        var found = p.On switch
+        {
+            On.Tree => Beside(_world.Trees), On.Rock => Beside(_world.Rocks), On.Bank => River(Land.RiverWidth + 2.6f), On.Water => River(Land.RiverWidth - 1.4f),
+            On.Road => Around(wish, 0, q => _world.Land.RoadGap(q) is > 2.6f and < 3.6f && _world.Free(q, 0.4f)), On.Edge => Around(wish, 0, q => Land.InField(q) is > -1.6f and < -0.5f && _world.Land.RoadGap(q) > 2 && _world.Free(q, 0.4f)),
+            _ => Around(wish, 0, q => _world.Open(q, 1)),
+        };
+        return p.On == On.Water ? new Vector3(found.X, _world.Land.NearRiver(found).Level + 0.02f, found.Y) : _world.On(found.X, found.Y);
+    }
+
+    public bool Here(Spot s) => _world.Age >= s.Back;
+
+    /// <summary>The nearest one in reach that is there to be taken.</summary>
+    public Spot? Near(Vector3 at) => _all.Where(s => Here(s) && Gap(s, at) < s.Reach).MinBy(s => Gap(s, at));
+    public static float Gap(Spot s, Vector3 at) => Mathf.Abs(s.At.Y - at.Y) > 4 ? 999 : ((at - s.At) with { Y = 0 }).Length();
+
+    /// <summary>It has been taken, and begins to grow back.</summary>
+    public void Take(Spot s) => s.Back = _world.Age + _growsBack;
+
+    public void Keep(Keeper k)
+    {
+        var gone = _all.Where(s => !Here(s)).ToList(); var n = k.It(gone.Count);
+        if (k.Loading) foreach (var s in _all) s.Back = 0;
+        for (var i = 0; i < n; i++) { var key = k.Text(k.Loading ? "" : gone[i].Key); var back = k.It(k.Loading ? 0 : gone[i].Back); if (k.Loading && _all.Find(s => s.Key == key) is { } spot) spot.Back = back; }
+    }
+
+    public void Step(float dt, bool below)
+    {
+        _time += dt;
+        for (var i = 0; i < _all.Count; i++)
+        {
+            var s = _all[i]; s.Look.Visible = Here(s) && Dungeon.Under(s.At) == below; if (!s.Look.Visible) continue;
+            s.Light.Position = new Vector3(0, 1.15f + Mathf.Sin(_time * 1.7f + i) * 0.05f, 0); s.Light.Rotation = new Vector3(0, _time * 1.2f + i, 0);
+            if (s.Moves is { } swims) { var t = _time * 0.5f + i; swims.Position = new Vector3(Mathf.Cos(t) * 0.5f, Mathf.Max(-0.25f, Mathf.Sin(t * 3) * 0.25f - 0.12f), Mathf.Sin(t) * 0.5f); swims.Rotation = new Vector3(Mathf.Cos(t * 3) * 0.4f, -t, 0); }
+        }
+    }
+}
+
+/// <summary>Simple stand-in shapes for what grows and for the places to work at, until they get models. Every kind has a shape of its own, so none is told by its color alone.</summary>
+internal static class Shapes
+{
+    private static readonly Color Leaf = new("5f9a45"), Dark = new("3f7a4a"), Bark = new("7a5a3c"), Stone = new("8f93a6");
+
+    private static MeshInstance3D Add(Node3D on, Mesh mesh, Color color, Vector3 at, Vector3? turn = null, Vector3? size = null)
+    {
+        var part = new MeshInstance3D { Mesh = mesh, MaterialOverride = Look.Plain(color), Position = at, RotationDegrees = turn ?? Vector3.Zero, Scale = size ?? Vector3.One }; on.AddChild(part); return part;
+    }
+    private static MeshInstance3D Ball(Node3D on, Color color, float r, Vector3 at, Vector3? size = null, Vector3? turn = null) => Add(on, new SphereMesh { Radius = r, Height = r * 2, RadialSegments = 12, Rings = 6 }, color, at, turn, size);
+    private static MeshInstance3D Post(Node3D on, Color color, float top, float foot, float high, Vector3 at, Vector3? turn = null, int sides = 10) => Add(on, new CylinderMesh { TopRadius = top, BottomRadius = foot, Height = high, RadialSegments = sides, Rings = 1 }, color, at, turn);
+    private static MeshInstance3D Box(Node3D on, Color color, Vector3 size, Vector3 at, Vector3? turn = null) => Add(on, new BoxMesh { Size = size }, color, at, turn);
+    private static Vector3 Round(float angle, float far, float high = 0) => new(Mathf.Cos(angle) * far, high, Mathf.Sin(angle) * far);
+
+    /// <summary>Build one plant, vein, catch or pile of wood. Returns the part that swims, if one does.</summary>
+    public static Node3D? Grow(Node3D on, string material)
+    {
+        void Each(int many, Action<int, float> one) { for (var i = 0; i < many; i++) one(i, i * Mathf.Tau / many); }
+        void Leaves(int many, Color color, float far, float high, float size) => Each(many, (_, a) => Ball(on, color, size, Round(a, far, high), new Vector3(1.5f, 0.22f, 0.75f), new Vector3(0, -Mathf.RadToDeg(a), 24)));
+        void Straws(int many, Color color, float high, float lean) => Each(many, (i, a) => Post(on, color, 0.004f, 0.02f, high * (0.8f + i % 3 * 0.12f), Round(a, 0.10f, high * 0.42f), new Vector3(Mathf.Sin(a) * lean, 0, -Mathf.Cos(a) * lean), 5));
+        void Cap(Color color, Vector3 at, float r, float high, float flat) { Post(on, new Color("efe4d2"), r * 0.22f, r * 0.3f, high, at + Vector3.Up * high / 2, sides: 8); Ball(on, color, r, at + Vector3.Up * high, new Vector3(1, flat, 1)); }
+        switch (material)
+        {
+            case "sunwort": Each(3, (i, a) => { var at = Round(a, 0.16f); Post(on, Dark, 0.012f, 0.018f, 0.5f + i * 0.08f, at + Vector3.Up * 0.25f, sides: 6); Ball(on, new Color("ffc93c"), 0.13f, at + Vector3.Up * (0.52f + i * 0.08f), new Vector3(1, 0.25f, 1)); Ball(on, new Color("b8622c"), 0.06f, at + Vector3.Up * (0.55f + i * 0.08f), new Vector3(1, 0.4f, 1)); }); Leaves(4, Leaf, 0.2f, 0.08f, 0.12f); break;
+            case "bluecap": Cap(new Color("4f7fd9"), Vector3.Zero, 0.17f, 0.3f, 0.62f); Cap(new Color("6f9ae6"), new Vector3(0.22f, 0, 0.08f), 0.11f, 0.18f, 0.62f); Cap(new Color("5c8ae0"), new Vector3(-0.12f, 0, 0.2f), 0.09f, 0.13f, 0.62f); break;
+            case "veilcap": Cap(new Color("6d5a9c"), Vector3.Zero, 0.13f, 0.52f, 0.9f); Post(on, new Color("cfc4e8"), 0.05f, 0.19f, 0.26f, new Vector3(0, 0.36f, 0)); Cap(new Color("7f6bb0"), new Vector3(0.2f, 0, 0.1f), 0.08f, 0.28f, 0.9f); break;
+            case "puffball": Ball(on, new Color("f3efe6"), 0.2f, new Vector3(0, 0.15f, 0), new Vector3(1, 0.85f, 1)); Ball(on, new Color("e9e2d3"), 0.13f, new Vector3(0.26f, 0.09f, 0.06f)); Ball(on, new Color("ded5c4"), 0.09f, new Vector3(-0.06f, 0.06f, 0.26f)); break;
+            case "bitterroot": Post(on, new Color("8a5a3a"), 0.13f, 0.03f, 0.24f, new Vector3(0, 0.08f, 0)); Leaves(5, Dark, 0.2f, 0.24f, 0.15f); break;
+            case "emberleaf": Leaves(6, new Color("d9542e"), 0.17f, 0.16f, 0.14f); Leaves(4, new Color("f08a3c"), 0.09f, 0.32f, 0.10f); break;
+            case "frostmint": Each(3, (i, a) => { var at = Round(a, 0.12f); Post(on, new Color("7fb7a6"), 0.012f, 0.016f, 0.44f, at + Vector3.Up * 0.22f, sides: 6); for (var k = 1; k < 4; k++) Ball(on, new Color("bfe8e0"), 0.075f, at + Vector3.Up * 0.12f * k, new Vector3(1.7f, 0.25f, 0.8f), new Vector3(0, k * 90 + i * 40, 0)); }); break;
+            case "swiftgrass": Straws(11, new Color("b9d94a"), 0.85f, 24); break;
+            case "stonecress": Ball(on, Stone, 0.28f, new Vector3(0, 0.1f, 0), new Vector3(1.2f, 0.6f, 1)); Each(6, (i, a) => Ball(on, i % 2 == 0 ? Leaf : Dark, 0.09f, Round(a, 0.2f, 0.22f), new Vector3(1, 0.7f, 1))); break;
+            case "dreambell": Each(3, (i, a) => { var at = Round(a, 0.13f); var high = 0.6f - i * 0.09f; Post(on, Dark, 0.012f, 0.018f, high, at + Vector3.Up * high / 2, sides: 6); Post(on, new Color("a88be0"), 0.03f, 0.10f, 0.17f, at + Round(a, 0.08f, high - 0.09f)); }); Leaves(3, Leaf, 0.16f, 0.06f, 0.12f); break;
+            case "wheelflower": Post(on, Dark, 0.016f, 0.022f, 0.6f, new Vector3(0, 0.3f, 0), sides: 6); Add(on, new TorusMesh { InnerRadius = 0.17f, OuterRadius = 0.22f, Rings = 20, RingSegments = 6 }, new Color("ffe9a8"), new Vector3(0, 0.62f, 0), new Vector3(62, 0, 0)); Each(6, (_, a) => { var spoke = new Vector3(Mathf.Cos(a), Mathf.Sin(a) * 0.47f, Mathf.Sin(a) * 0.88f) * 0.1f; Ball(on, new Color("fff7e0"), 0.045f, new Vector3(0, 0.62f, 0) + spoke); }); Ball(on, new Color("e8a63c"), 0.05f, new Vector3(0, 0.62f, 0)); break;
+            case "linen": Each(7, (i, a) => { var at = Round(a, 0.14f + i % 2 * 0.08f); Post(on, new Color("8fae6a"), 0.008f, 0.012f, 0.7f, at + Vector3.Up * 0.35f, sides: 5); Ball(on, new Color("8aa6ea"), 0.045f, at + Vector3.Up * 0.71f, new Vector3(1, 0.5f, 1)); }); break;
+            case "wheat": Each(9, (i, a) => { var at = Round(a, 0.08f + i % 3 * 0.05f); Post(on, new Color("d9b45a"), 0.008f, 0.012f, 0.72f, at + Vector3.Up * 0.36f, sides: 5); Ball(on, new Color("e9c25c"), 0.035f, at + Vector3.Up * 0.78f, new Vector3(1, 2.6f, 1)); }); Post(on, new Color("b8863c"), 0.17f, 0.17f, 0.06f, new Vector3(0, 0.34f, 0)); break;
+            case "carrot": Each(3, (_, a) => { var at = Round(a, 0.14f); Post(on, new Color("f0843c"), 0.055f, 0.02f, 0.16f, at + Vector3.Up * 0.06f); for (var k = 0; k < 4; k++) Post(on, Leaf, 0.004f, 0.012f, 0.3f, at + new Vector3(0, 0.27f, 0), new Vector3(k * 14 - 20, k * 90, 14), 5); }); break;
+            case "wild_onion": Each(3, (_, a) => Ball(on, new Color("f2e6da"), 0.07f, Round(a, 0.11f, 0.05f))); Straws(8, new Color("6fae58"), 0.5f, 12); break;
+            case "apple": Post(on, Bark, 0.24f, 0.18f, 0.2f, new Vector3(0, 0.1f, 0)); Each(5, (i, a) => Ball(on, i % 2 == 0 ? new Color("d8433a") : new Color("e8a23c"), 0.08f, Round(a, 0.12f, 0.24f))); Ball(on, new Color("d8433a"), 0.08f, new Vector3(0, 0.3f, 0)); break;
+            case "iron": Ball(on, Stone, 0.5f, new Vector3(0, 0.2f, 0), new Vector3(1.1f, 0.75f, 0.9f)); Ball(on, Stone.Darkened(0.12f), 0.32f, new Vector3(0.42f, 0.1f, 0.2f)); foreach (var (x, y, z) in new[] { (0.1f, 0.5f, 0.24f), (-0.34f, 0.34f, 0.2f), (0.28f, 0.42f, -0.18f), (-0.1f, 0.48f, -0.22f), (0.5f, 0.32f, 0.36f) }) on.AddChild(new MeshInstance3D { Mesh = Meshes.Diamond(0.085f, Look.For("metal_steel", new Color("c98a5e"))), Position = new Vector3(x, y, z), RotationDegrees = new Vector3(x * 200, 0, z * 160) }); break;
+            case "oak": foreach (var (x, y) in new[] { (-0.2f, 0.14f), (0.12f, 0.14f), (-0.04f, 0.4f) }) { Post(on, Bark, 0.15f, 0.15f, 1.15f, new Vector3(x, y, 0), new Vector3(90, 0, 0)); foreach (var end in new[] { -0.58f, 0.58f }) Post(on, new Color("d9b98a"), 0.11f, 0.11f, 0.02f, new Vector3(x, y, end), new Vector3(90, 0, 0)); } break;
+            default:   // a catch: rings on the water, and something that shows its back now and then
+                foreach (var (r, k) in new[] { (0.45f, 0.02f), (0.8f, 0.014f) }) Add(on, new TorusMesh { InnerRadius = r, OuterRadius = r + 0.035f, Rings = 28, RingSegments = 4 }, new Color("e6f6ff"), new Vector3(0, k, 0), size: new Vector3(1, 0.25f, 1));
+                var body = new Node3D(); on.AddChild(body); var tint = material switch { "river_trout" => new Color("b98a5c"), "silver_perch" => new Color("c8d4e2"), _ => new Color("c0563c") };
+                if (material == "crayfish") { Ball(body, tint, 0.09f, Vector3.Zero, new Vector3(0.8f, 0.6f, 1.8f)); foreach (var x in new[] { -0.1f, 0.1f }) Ball(body, tint, 0.05f, new Vector3(x, 0.02f, -0.2f), new Vector3(0.8f, 0.6f, 1.5f)); }
+                else { Ball(body, tint, 0.1f, Vector3.Zero, new Vector3(0.5f, 0.9f, material == "silver_perch" ? 1.5f : 2.3f)); Post(body, tint.Darkened(0.15f), 0.0f, 0.09f, 0.12f, new Vector3(0, 0, 0.24f), new Vector3(-90, 0, 0), 4); }
+                return body;
+        }
+        return null;
+    }
+
+    /// <summary>A place to work at.</summary>
+    public static void Station(Node3D on, string station)
+    {
+        var wood = new Color("9a7048"); void Table(float wide) { Box(on, wood, new Vector3(wide, 0.09f, 0.72f), new Vector3(0, 0.86f, 0)); foreach (var x in new[] { -1, 1 }) foreach (var z in new[] { -1, 1 }) Box(on, wood.Darkened(0.2f), new Vector3(0.09f, 0.84f, 0.09f), new Vector3(x * (wide / 2 - 0.1f), 0.42f, z * 0.27f)); }
+        void Glow(Color color, Vector3 at, float reach) => on.AddChild(new OmniLight3D { Position = at, LightColor = color, LightEnergy = 0.7f, OmniRange = reach, DistanceFadeEnabled = true, DistanceFadeBegin = 40, DistanceFadeLength = 15 });
+        switch (station)
+        {
+            case Crafting.Forge:
+                Box(on, Stone, new Vector3(0.95f, 0.8f, 0.85f), new Vector3(-0.5f, 0.4f, 0)); Box(on, new Color("3a3236"), new Vector3(0.75f, 0.1f, 0.62f), new Vector3(-0.5f, 0.8f, 0)); foreach (var (x, z) in new[] { (-0.64f, 0.1f), (-0.4f, -0.08f), (-0.52f, 0.16f), (-0.34f, 0.14f) }) on.AddChild(new MeshInstance3D { Mesh = Meshes.Diamond(0.09f, Look.Of("toon", ("base_color", new Color("ff8a3c")), ("glow", 2.2f))), Position = new Vector3(x, 0.88f, z) });
+                Post(on, wood.Darkened(0.25f), 0.2f, 0.24f, 0.5f, new Vector3(0.5f, 0.25f, 0)); Box(on, new Color("5c6274"), new Vector3(0.62f, 0.2f, 0.24f), new Vector3(0.5f, 0.62f, 0)); Post(on, new Color("5c6274"), 0.01f, 0.1f, 0.28f, new Vector3(0.92f, 0.65f, 0), new Vector3(0, 0, -90)); Box(on, wood, new Vector3(0.4f, 0.04f, 0.05f), new Vector3(0.46f, 0.76f, 0.02f), new Vector3(0, 25, 0)); Box(on, new Color("4a4f60"), new Vector3(0.1f, 0.1f, 0.2f), new Vector3(0.62f, 0.78f, -0.06f), new Vector3(0, 25, 0)); Glow(new Color("ff9a4c"), new Vector3(-0.5f, 1.2f, 0), 4); break;
+            case Crafting.Workbench:
+                Table(1.7f); Box(on, new Color("c9a06a"), new Vector3(0.7f, 0.05f, 0.18f), new Vector3(-0.35f, 0.93f, 0.1f), new Vector3(0, 12, 0)); Box(on, wood.Darkened(0.3f), new Vector3(0.26f, 0.1f, 0.1f), new Vector3(-0.2f, 1, 0.1f), new Vector3(0, 12, 0)); Post(on, new Color("d9d2e6"), 0.1f, 0.1f, 0.46f, new Vector3(0.5f, 1.0f, 0), new Vector3(90, 20, 0)); Box(on, new Color("a8a0c8"), new Vector3(0.34f, 0.02f, 0.4f), new Vector3(0.3f, 0.92f, 0.02f), new Vector3(0, 20, 0)); break;
+            case Crafting.BrewingTable:
+                Table(1.5f); foreach (var (x, z, color, r) in new[] { (-0.45f, 0.05f, new Color("7fe0a8"), 0.13f), (0.02f, -0.1f, new Color("7fb0ff"), 0.11f), (0.42f, 0.08f, new Color("e8c27a"), 0.12f) }) { Ball(on, color, r, new Vector3(x, 0.9f + r, z)); Post(on, new Color("e6f0f6"), 0.035f, 0.045f, 0.18f, new Vector3(x, 0.98f + r * 2, z), sides: 8); Post(on, Bark, 0.04f, 0.035f, 0.05f, new Vector3(x, 1.08f + r * 2, z), sides: 8); }
+                Post(on, Stone, 0.1f, 0.07f, 0.1f, new Vector3(0.18f, 0.95f, 0.22f)); Post(on, wood, 0.02f, 0.03f, 0.2f, new Vector3(0.2f, 1.04f, 0.22f), new Vector3(0, 0, 24), 6); break;
+            default:
+                for (var i = 0; i < 8; i++) Ball(on, i % 2 == 0 ? Stone : Stone.Darkened(0.15f), 0.13f, Round(i * Mathf.Tau / 8, 0.5f, 0.06f), new Vector3(1, 0.7f, 1)); for (var i = 0; i < 3; i++) Post(on, Bark, 0.05f, 0.06f, 0.75f, new Vector3(0, 0.09f, 0), new Vector3(90, i * 60, 0), 8);
+                foreach (var (x, high, z) in new[] { (0f, 0.26f, 0f), (0.13f, 0.18f, 0.06f), (-0.1f, 0.2f, -0.08f) }) on.AddChild(new MeshInstance3D { Mesh = Meshes.Diamond(high * 0.6f, Look.Of("toon", ("base_color", new Color("ffa24a")), ("glow", 2.4f))), Position = new Vector3(x, high, z), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+                foreach (var a in new[] { 0.4f, 0.4f + Mathf.Pi }) Post(on, Bark, 0.025f, 0.03f, 1.1f, Round(a, 0.56f, 0.55f), sides: 6); Post(on, Bark, 0.02f, 0.02f, 1.2f, new Vector3(0, 1.05f, 0), new Vector3(90, 90 - Mathf.RadToDeg(0.4f), 0), 6); Post(on, new Color("454a5a"), 0.2f, 0.15f, 0.24f, new Vector3(0, 0.72f, 0)); Post(on, new Color("454a5a"), 0.008f, 0.008f, 0.24f, new Vector3(0, 0.94f, 0), sides: 4); Glow(new Color("ffb05a"), new Vector3(0, 0.7f, 0), 5); break;
+        }
+    }
+}

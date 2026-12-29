@@ -108,7 +108,7 @@ public partial class Main : Node3D
         _content = ContentSet.Load(DataFolder()); Body.Report(_content);
         _chance = new Random(_bot is null && _shots is null && _tour is null && !_tryGifts && _birthShots is null ? System.Environment.TickCount : _seed);
         AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
-        AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects);
+        AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects); BeginGround();
         // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
         var played = _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts && _birthShots is null;
         // Only the real game, without a test start, reads or writes the player's soul.
@@ -150,7 +150,7 @@ public partial class Main : Node3D
         _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
-        BeginMagic(); BeginTechniques(); BeginMending(); BeginThings(life);
+        BeginMagic(); BeginTechniques(); BeginMending(); BeginThings(life); BeginWork();
         AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk();
         if (life.Birthright is { } born && !again) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
@@ -225,10 +225,11 @@ public partial class Main : Node3D
         if (_bag is not null) { _bag.Step(dt); return; }
         if (want.Bag) { OpenBag(); if (_bag is not null) return; }
         if (_talk is not null) { _talk.Step(dt); return; }
+        if (_craft is not null) { _craft.Step(dt); want = new Intent { Aim = want.Aim }; }   // the world goes on, but the keys belong to the page
         if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
         if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
-        _player.Step(dt, want);
+        WatchWork(want); _player.Step(dt, want);
         foreach (var b in _creatures) b.Step(dt);
         _bolts.Step(dt); _piles.Step(dt);
         if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
@@ -238,9 +239,9 @@ public partial class Main : Node3D
         if (_travel >= 0) StepTravel(dt);
         _dungeon.Step(dt, _world.Age, _player.Position); if (_world.Below is not null) _world.Below = _dungeon.Power;
         _hud.Place(Dungeon.Under(_player.Position) ? "place.sunfields_dungeon" : null);   // follows where the player really is, however they got there
-        var offer = _travel >= 0 || _player.Down ? null : OfferPile(fits: true) ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferPlace() ?? OfferTalk() ?? OfferStall() ?? OfferPile(fits: false);
-        _places.Step(dt, _world.Below is not null); _folk.Step(dt, _player.Position, _world.Below is not null); TellReady();
-        if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else _hud.Offer(offer?.Word); if (want.Use) offer?.Use(); if (_bag is not null || _talk is not null) return;
+        var offer = _travel >= 0 || _player.Down ? null : OfferPile(fits: true) ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferPlace() ?? OfferGround() ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferPile(fits: false);
+        _places.Step(dt, _world.Below is not null); _growing.Step(dt, Dungeon.Under(_player.Position)); _stations.Step(_world.Below is not null); _folk.Step(dt, _player.Position, _world.Below is not null); TellReady();
+        if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else if (offer is { Word: var word } && (word.StartsWith("gather.") || word == "station.key")) _hud.Offer(word, _offered); else _hud.Offer(offer?.Word); if (want.Use) offer?.Use(); if (_bag is not null || _talk is not null) return;
         var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
         _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
@@ -446,6 +447,7 @@ public partial class Main : Node3D
         if (_skills is not null) { SkillsInput(e); return; }
         if (_bag is not null) { BagInput(e); return; }
         if (_talk is not null) { TalkInput(e); return; }
+        if (_craft is not null) { CraftInput(e); return; }
         switch (e)
         {
             case InputEventMouseMotion m when _held: _camera.Turn(m.Relative * 0.0026f); break;

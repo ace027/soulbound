@@ -29,7 +29,7 @@ public partial class Main
     {
         _fight.Struck += OnEffect; _fight.Harmed += OnHarmed;
         _fight.Healed += got => { if (got >= 1) _effects.Number(Over(), Ui.Word(_content, "effect.healed", $"{got:0}"), Mint, 0.9f); };
-        _fight.Took += id => { _drunk++; var tint = id == "mana_draught" ? Mana : Mint; _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.5f, tint, 0.45f, 0); _player.Flash(tint, 0.4f); };
+        _fight.Took += id => { _drunk++; var tint = id.StartsWith("mana_draught") ? Mana : _content.Materials[id].Use?.Boost switch { "speed" => new Color("d8f07a"), "armor" => new Color("b9c4d8"), "unseen" or "sleep" => new Color("b9a4ff"), "smoke" => new Color("c8ccd8"), _ => Mint }; if (_content.Materials[id].Use is { Boost: "smoke" or "sleep" } thrown) { _effects.Wave(_player.Position, (float)thrown.Meters, tint, 0.8f); _effects.Dust(_player.Position, 40); } _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.5f, tint, 0.45f, 0); _player.Flash(tint, 0.4f); };
         _player.Mended += id => { _cast++; _skillsUsed++; var tint = Aspects.Tint(_content.Skills[id].Aspect); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.9f, tint, 0.55f, 0); _effects.Wave(_player.Position, 1.6f, tint, 0.5f); _player.Flash(tint, 0.45f); };
         _player.Flared += OnFlared; _player.Reached += OnReached;
         _flared.Clear(); _fight.Flared += (foe, damage) => _flared.Add((foe, damage));
@@ -50,8 +50,8 @@ public partial class Main
     private void OnEffect(Foe? foe, string effect)
     {
         var words = $"{Marks.Sign(effect)} {_content.Name("effect", effect)}"; var tint = Marks.Tint(effect);
-        if (foe is null) { _effects.Number(Over() + Vector3.Up * 0.3f, words, tint, 0.55f); _player.Flash(tint, 0.4f); return; }
-        if (_creatures.Find(c => c.Foe == foe) is { } by) _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.6f), words, tint, 0.45f);
+        if (foe is null) { _effects.Word(_player.Position + Vector3.Up * 1.25f * _player.Tall + _camera.Right * 1.15f, words, tint, 0.5f); _player.Flash(tint, 0.4f); return; }
+        if (_creatures.Find(c => c.Foe == foe) is { } by) _effects.Word(by.Middle + Vector3.Up * (by.Bulk + 0.6f), words, tint, 0.45f);
     }
 
     /// <summary>Fire, bleeding and the like go on hurting after the hit, and can finish a foe by themselves.</summary>

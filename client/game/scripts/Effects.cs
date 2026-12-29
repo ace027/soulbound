@@ -96,16 +96,25 @@ public partial class Effects : Node3D
 
     private static readonly SphereMesh Puff = new() { Radius = 0.13f, Height = 0.26f, RadialSegments = 10, Rings = 6, Material = Look.Of("toon", ("base_color", new Color("f2e2bd")), ("shade_color", new Color("d8c4d8")), ("rim", 0f)) };
 
-    public void Number(Vector3 at, string text, Color color, float size = 1)
+    public void Number(Vector3 at, string text, Color color, float size = 1, float scatter = 0.3f)
     {
         var label = new Label3D { Text = text, Font = Numbers, FontSize = (int)(64 * size), OutlineSize = 16, Modulate = color, OutlineModulate = color.Darkened(0.75f), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, PixelSize = 0.0048f, RenderPriority = 10, OutlineRenderPriority = 9 };
-        var start = at + new Vector3((float)GD.RandRange(-0.3, 0.3), 0, (float)GD.RandRange(-0.3, 0.3));
+        var start = at + new Vector3((float)GD.RandRange(-scatter, scatter), 0, (float)GD.RandRange(-scatter, scatter));
         Add(label, start, 0.95f, t =>
         {
             label.GlobalPosition = start + Vector3.Up * (0.75f * (1 - Mathf.Pow(1 - t, 3)));
             label.Scale = Vector3.One * (t < 0.12f ? Mathf.Lerp(1.7f, 1, t / 0.12f) : 1);
             var a = Mathf.Clamp((1 - t) * 3.5f, 0, 1); label.Modulate = color with { A = a }; label.OutlineModulate = color.Darkened(0.75f) with { A = a };
         });
+    }
+
+    private readonly List<(Vector3 At, ulong When)> _words = [];
+    /// <summary>A name that has to be read. Those said at the same moment stand under each other, never over each other.</summary>
+    public void Word(Vector3 at, string text, Color color, float size)
+    {
+        var now = Time.GetTicksMsec(); _words.RemoveAll(w => now - w.When > 700); var row = 0.62f * size;
+        while (_words.Exists(w => new Vector2(w.At.X - at.X, w.At.Z - at.Z).Length() < 2 && Mathf.Abs(w.At.Y - at.Y) < row * 0.9f)) at.Y -= row;
+        _words.Add((at, now)); Number(at, text, color, size, scatter: 0);
     }
 
     public void Notice(Node3D over) => Number(over.GlobalPosition + Vector3.Up * 1.9f, "!", new Color("ffcf4a"), 1.8f);

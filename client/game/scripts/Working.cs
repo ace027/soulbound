@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>Gathering, and work at the stations. The page lies over a world that goes on: work takes its time, and a fight or walking away ends it. <see cref="LiveCombat"/> decides what comes of everything.</summary>
+public partial class Main
+{
+    private Growing _growing = null!;
+    private Stations _stations = null!;
+    private CraftScreen? _craft;
+    private Growing.Spot? _spot;
+    private Stations.Station? _station;
+    private Vector3 _workAt;
+    private string _offered = "";
+
+    /// <summary>They belong to the world, not to a life.</summary>
+    private void BeginGround()
+    {
+        AddChild(_stations = new Stations()); _stations.Setup(_world); AddChild(_growing = new Growing()); _growing.Setup(_world, _dungeon, _content);
+    }
+
+    private void BeginWork()
+    {
+        _spot = null; _station = null;
+        _fight.Gathered += (id, find, left, sum) =>
+        {
+            if (_spot is { } spot) { _growing.Take(spot); _effects.Sparks(spot.At + Vector3.Up * 0.4f, Vector3.Up, new Color("dff5c0"), 12, 3); } _spot = null;
+            _hud.Found(Things.Lines(_content, find)); if (!left.Empty) { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, left))]); _piles.Lay(left, AtFeet()); } OnGained(sum);
+        };
+        _fight.Made += done => { _made++; _hud.Found([Told(done)]); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.2f, done.Quality is null ? new Color("9aa4bf") : Hud.Gold, 0.4f, 0); OnGained(done.Summary); _craft?.Tell(Told(done)); };
+        _fight.WorkStopped += (recipe, why) => { _craft?.Stopped(why); if (_craft is null && why is not WorkUse.NotNow) _hud.Found([why is WorkUse.Ready ? Ui.Word(_content, "craft.done") : Ui.Word(_content, "craft.lacking")]); };
+        _fight.Repaired += g => _hud.Found([Ui.Word(_content, "craft.repaired", Things.Name(_content, g))]);
+    }
+    private int _made;
+
+    /// <summary>What a piece of work came to, in words.</summary>
+    private string Told(Finished done) => done.Quality is null ? done.Got.Empty ? Ui.Word(_content, "craft.ruined") : Ui.Word(_content, "craft.ruined_left", Things.Listed(_content, done.Got)) : Ui.Word(_content, "craft.made", Things.Listed(_content, done.Got));
+
+    private (string Word, Action Use)? OfferGround()
+    {
+        if (!_fight.AtPeace || _fight.Life.Belongings is null || _fight.Gathering is not null || _growing.Near(_player.Position) is not { } spot) return null;
+        _offered = _content.Strings.GetValueOrDefault($"material.{spot.Material}.spot", _content.Name("material", spot.Material)); return ($"gather.{_content.Materials[spot.Material].Gather}", () => Pick(spot));
+    }
+
+    private void Pick(Growing.Spot spot)
+    {
+        var came = _fight.Gather(spot.Material); if (came == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); if (came != ItemUse.Done) return;
+        _spot = spot; _workAt = _player.Position; var to = spot.At - _player.Position; if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z)); _workAt = _player.Position;
+    }
+
+    private (string Word, Action Use)? OfferStation()
+    {
+        if (!_fight.AtPeace || _fight.Life.Belongings is null || _stations.Near(_player.Position) is not { } s) return null;
+        _offered = _content.Text("station", s.Id, "name"); return ("station.key", () => OpenCraft(s));
+    }
+
+    private void OpenCraft(Stations.Station station)
+    {
+        if (_craft is not null || _bag is not null) return; if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
+        _station = station; AddChild(_craft = new CraftScreen()); _craft.Setup(_content, _fight, station.Id); _craft.Closed += CloseCraft; _hud.Visible = false;
+        if (_bot is null) Hold(false);
+    }
+
+    private void CloseCraft() { if (_craft is null) return; _craft.QueueFree(); _craft = null; _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
+
+    /// <summary>The player walked off, or a fight began: what was being done stops. Called before each step of the fight.</summary>
+    private void WatchWork(Intent want)
+    {
+        if (_fight.Gathering is not null && (want.Move.LengthSquared() > 0.01f || _player.Position.DistanceTo(_workAt) > 0.6f || _player.Attacking || _player.Down)) { _fight.StopGathering(); _spot = null; }
+        if (_fight.Work is not null && (_station is null || _stations.Near(_player.Position)?.Id != _station.Id)) { _fight.StopWork(); _hud.Found([Ui.Word(_content, "craft.left")]); }
+        if (_craft is not null && (!_fight.AtPeace || _player.Down || _creatures.Exists(c => c.Angry))) CloseCraft();
+    }
+
+    /// <summary>The page takes its own keys, so nothing pressed there reaches the game.</summary>
+    private void CraftInput(InputEvent e)
+    {
+        if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) _craft!.Close();
+    }
+
+    /// <summary>Work that goes on after loading is still at the station the player stands at.</summary>
+    private void FindStation() { _station = _stations.Near(_player.Position); _workAt = _player.Position; _spot = _fight.Gathering is { } id ? _growing.All.Where(s => s.Material == id).MinBy(s => Growing.Gap(s, _player.Position)) : null; }
+}
