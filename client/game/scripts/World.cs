@@ -114,6 +114,9 @@ public partial class World : Node3D
 
     public void Block(Vector2 at, float radius) => _solid.Add((at, radius));
 
+    /// <summary>Whether nothing solid stands here.</summary>
+    public bool Free(Vector2 at, float gap) { foreach (var (c, r) in _solid) if (c.DistanceSquaredTo(at) < (r + gap) * (r + gap)) return false; return true; }
+
     /// <summary>Whether nothing stands, grows in rows or runs through here.</summary>
     public bool Open(Vector2 at, float gap, bool solids = true)
     {

@@ -188,6 +188,8 @@ public sealed class ContentSet
     public required Dictionary<string, TitleDef> Titles { get; init; }
     public required Dictionary<string, MaterialDef> Materials { get; init; }
     public required Dictionary<string, GearDef> Gear { get; init; }
+    /// <summary>The named people of the played world, and how they judge a soul. The simulator has none.</summary>
+    public required PeopleSet People { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -232,6 +234,7 @@ public sealed class ContentSet
         var birthrights = Read<BirthrightsFile>("birthrights.json", f => f.SchemaVersion);
         var titles = Read<TitlesFile>("titles.json", f => f.SchemaVersion);
         var items = Read<ItemsFile>("items.json", f => f.SchemaVersion);
+        var people = Read<PeopleSet>("people.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config,
@@ -246,6 +249,7 @@ public sealed class ContentSet
             Titles = titles.Titles.ToDictionary(t => t.Id),
             Materials = items.Materials.ToDictionary(m => m.Id),
             Gear = items.Items.ToDictionary(g => g.Id),
+            People = people,
         };
     }
 
@@ -322,6 +326,7 @@ public static class ContentValidator
         CheckBirthrightsAndTitles(c, errs);
         CheckHazards(c, errs);
         CheckItems(c, errs);
+        CheckPeople(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -418,6 +423,29 @@ public static class ContentValidator
         if (w.Power > c.Config.Spec.PowerBudgets.ForTier(s.Tier)) errs.Add($"skill {s.Id}: power {w.Power} exceeds the {s.Tier} budget");
         if (w.Cost < range[0] || w.Cost > range[1]) errs.Add($"skill {s.Id}: a weave of {w.Cost} motes is outside {range[0]} to {range[1]}");
         if (!w.Stable) errs.Add($"skill {s.Id}: its weave isn't stable");
+    }
+
+    private static void CheckPeople(ContentSet c, List<string> errs)
+    {
+        var set = c.People; var traits = set.Rules.Traits.SelectMany(t => t).ToHashSet(); void Text(string key) { if (!c.Strings.ContainsKey(key)) errs.Add($"people: no text for {key}"); }
+        foreach (var twice in set.People.GroupBy(p => p.Id).Where(g => g.Count() > 1)) errs.Add($"two people are called {twice.Key}");
+        foreach (var t in traits) { Text($"trait.{t}.name"); Text($"trait.{t}.1"); Text($"trait.{t}.2"); }
+        foreach (var p in set.People)
+        {
+            foreach (var t in p.Traits) if (!traits.Contains(t)) errs.Add($"person {p.Id}: unknown trait '{t}'");
+            if (p.Traits.Length != 3 || p.Traits.Distinct().Count() != 3) errs.Add($"person {p.Id}: needs three different traits");
+            if (set.Rules.Traits.Any(pair => pair.All(p.Traits.Contains))) errs.Add($"person {p.Id}: has both traits of a pair");
+            foreach (var place in (string[])[p.Home, p.Work, p.Evening, p.Night]) if (place == "") errs.Add($"person {p.Id}: has nowhere to be");
+            Text($"role.{p.Role}.name"); Text($"faction.{p.Faction}.name"); if (p.OneOf == 0) Text($"person.{p.Id}.name"); for (var n = 1; n <= p.OneOf; n++) Text($"person.{p.Id}.name.{n}");
+            foreach (var line in set.Requests.Select(r => r.Id).Concat(["hello", "friend"])) Text($"person.{p.Id}.{line}");
+        }
+        foreach (var r in set.Requests) { if (!set.Rules.Request.Size.ContainsKey(r.Size)) errs.Add($"request {r.Id}: unknown size '{r.Size}'"); Text($"ui.talk.ask.{r.Id}"); Text($"ui.talk.ask.{r.Id}.again"); }
+        foreach (var m in set.Manners)
+        {
+            foreach (var t in m.Fits.Concat(m.Offends)) if (!traits.Contains(t)) errs.Add($"manner {m.Id}: unknown trait '{t}'");
+            foreach (var t in m.Tags) if (!c.Tags.Contains(t)) errs.Add($"manner {m.Id}: unknown tag '{t}'");
+            Text($"ui.talk.manner.{m.Id}"); Text($"ui.talk.no.{m.Id}.1"); Text($"ui.talk.no.{m.Id}.2");
+        }
     }
 
     private static void CheckRaces(ContentSet c, List<string> errs)

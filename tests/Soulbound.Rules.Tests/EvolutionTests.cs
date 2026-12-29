@@ -72,7 +72,8 @@ public class EvolutionTests
         }
         bool Can(string race, string form) => Evolution.CanBeReached(Content, Content.Races[race], Content.Races[race].Forms.Single(f => f.Id == form));
         Assert.True(Can("human", "enlightened")); Assert.True(Can("dwarf", "shieldbearer")); Assert.True(Can("slime", "greater_slime"));
-        Assert.False(Can("human", "hero")); Assert.False(Can("human", "noble")); Assert.False(Can("dwarf", "deep_delver")); Assert.False(Can("slime", "acid_slime"));
+        Assert.True(Can("human", "noble"));   // by talking
+        Assert.False(Can("human", "hero")); Assert.False(Can("dwarf", "deep_delver")); Assert.False(Can("slime", "acid_slime"));
     }
 
     // ---- places ---------------------------------------------------------------
