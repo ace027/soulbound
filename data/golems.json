@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Numbers tab, Golems. First values, not yet played. Only the rules in Golems.cs read them. Power and health are what each of one, two or three companions has, beasts and golems counted together: power for one blow every 1.5 seconds, health as a share of its maker's. The two taming skills repeat spec.taming.bonds of config.json, and the validator holds them together.",
+  "skills": ["golem_craft", "golem_lord"],
+  "bonds": {
+    "animal_taming": { "power": [0.8], "health": [0.5] },
+    "golem_craft": { "power": [1.6], "health": [1] },
+    "beast_master": { "power": [1.6, 0.8], "health": [1, 0.5] },
+    "golem_lord": { "power": [2.4, 1.2, 0.8], "health": [1, 0.5, 0.5] }
+  },
+  "inDungeons": { "power": 0.8, "health": 0.5 },
+  "bodies": {
+    "wood": { "speed": 1.1, "health": 0.9 },
+    "stone": { "speed": 0.9, "health": 1.1 },
+    "metal": { "armor": 10 }
+  },
+  "units": 8,
+  "crystal": "crystal",
+  "minutes": 8,
+  "fuel": "shard",
+  "fuelDays": 1,
+  "kitHealth": 0.25,
+  "darkAfterMinutes": 60,
+  "mountOf": ["metal"],
+  "immune": ["poison", "bleed", "fear", "sleep"]
+}

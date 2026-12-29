@@ -452,8 +452,9 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
   - Evolution: `place` (finding one), `tree` (the page), `evolve`, and `evolve-slime` or another race. The sequence has its own length.
   - Death: `fall`, `fallen` (the hour of the soul), `drift` (the story of the life), `reborn` (the draw, made to land on Slime).
   - Gameplay, with the game's own camera and the display on: `play-walk`, `play-boar`, `play-raiders`, `play-slime`, `play-door` (the ruin's door and its level warning), `play-dungeon` (the first room), `play-boars` (the boar den), `play-guardian` (the core room). The test bot plays, and nobody heals it.
+  - What came next, in `MoreClips.cs`. With the display on: `play-sneak`, `play-backstab`, `play-mercy` (a bandit gives up and is let go), `play-lightning` (out of the circle), `play-struck` (not out of it), `play-fall`, `play-dive`, `play-talk`, `play-stall`, `play-loot`, `play-potion`, `play-bandage`, `play-return` (closing the game in a fight and coming back), `play-by-hand` (slow casts, and one broken off), `play-learned` (the fifth cast, then the skill), `play-bolts`, `play-magic-dungeon`, `play-feint`, `play-gust`. Pages: `talk-ways`, `talk-lie`, `talk-friend`, `standing`, `weaving-page`, `skills-page`, `first-weapon`. Without it: `sneak`, `fight-far`, `judged` and `kneeling` (a foe who gave up), `lightning`, `storm`, `bolts`, `swim`, and the town as `people`, `people-none`, `people-evening`, `people-home` and `people-close` (by the tavern in the evening, for an upright picture).
   - `+hud` after any other name keeps the display on for that shot, such as `fight+hud:8`.
-- **Staged, not played:** in every shot but the `play-` ones, a filmed fighter never runs out of health, and counts and draws are set up beforehand.
+- **Staged, not played:** in every shot but the `play-` ones, a filmed fighter never runs out of health, and counts and draws are set up beforehand. The shots in `MoreClips.cs` are all staged, the `play-` ones too: their moves, the foe's health and what a person remembers are set so that the moment happens.
 - **What comes out:** 1080p at 60 frames a second, or upright for Shorts. `--size`, `--fps` and `--hud` change that. Each shot is also kept on its own in a folder beside the video. There is no sound yet.
 - **The first playable version** (PR 48) can be filmed too, in a second copy of the repository. Build and import that copy as above, then add `--game ../soulbound-first/client/game` and use the shots `first-shrine`, `first-fight`, `first-parry`, `first-edge` and `first-human`:
   ```
@@ -462,6 +463,7 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
   ```
 - The frame rate of the video is always even, however slowly the computer draws. A slow one only takes longer. The same shot can be filmed again after a change, for a before and after.
 - While it films, `client/game/override.cfg` sets the picture's size, because Godot ignores `--resolution` for movies. It is removed at the end. If the tool was stopped by force, delete it, or the game keeps that window size.
+- Where drawing is slow, `--every 12 --fps 12` draws one picture a second. That is enough to check how a shot is staged.
 - One shot can be about three minutes long at most, because Godot's movie file stops at 4 GB.
 
 ## Known limits

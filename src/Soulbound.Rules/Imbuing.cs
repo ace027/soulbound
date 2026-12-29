@@ -39,7 +39,11 @@ public sealed class RuneRules
     /// <summary>How many runes an item of each quality takes.</summary>
     public Dictionary<string, int> Slots { get; set; } = [];
     public Dictionary<string, RuneDef> Kinds { get; set; } = [];
+    public PracticeRune Practice { get; set; } = new();
 }
+
+/// <summary>What a rune that does nothing is carved with, and into what.</summary>
+public sealed class PracticeRune { public string Crystal { get; set; } = ""; public string[] Kinds { get; set; } = []; public string Grade { get; set; } = ""; }
 
 public sealed class RuneDef
 {
@@ -76,6 +80,9 @@ public sealed class ImbuedItems
     /// <summary>The item is gone, or went to somebody else.</summary>
     public Imbued? Remove(Gear g) => _by.Remove(g, out var on) ? on : null;
     public void Add(Gear g, Imbued on) => _by[g] = on;
+    /// <summary>The runes this life has carved into items, and those for practice. Together they are the deed "carve 20 runes". Runes on a golem's own body are counted elsewhere.</summary>
+    public int Carved { get; set; }
+    public int Practiced { get; set; }
 }
 
 /// <summary>What keeps a life from working on an item or using it.</summary>
@@ -200,7 +207,21 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     public ImbueUse Carve(Gear g, string rune, string? instead = null)
     {
         if (CanCarve(g, rune, instead) is not ImbueUse.Ready and var why) return why;
-        Spend(Runes.Crystal); var on = items.For(g).Runes; if (instead is not null) on.Remove(instead); on.Add(rune);
+        Spend(Runes.Crystal); var on = items.For(g).Runes; if (instead is not null) on.Remove(instead); on.Add(rune); items.Carved++;
+        return ImbueUse.Ready;
+    }
+
+    public ImbueUse CanPractice(string material)
+    {
+        var p = Runes.Practice; if (!_c.Materials.TryGetValue(material, out var m) || !p.Kinds.Contains(m.Kind) || m.Grade != p.Grade) return ImbueUse.WrongItem;
+        return !Carves ? ImbueUse.NeedsSkill : Has(p.Crystal) && Has(material) ? ImbueUse.Ready : ImbueUse.Lacking;
+    }
+
+    /// <summary>Carve a rune that does nothing into a plain piece of stone or wood, at its material's station and in the time of any rune. It counts for the deed and is worth nothing. It teaches what a practice piece of the other crafts does: <see cref="CraftingSpec.ShortWork"/> of a craft event.</summary>
+    public ImbueUse Practice(string material)
+    {
+        if (CanPractice(material) is not ImbueUse.Ready and var why) return why;
+        Spend(Runes.Practice.Crystal); Spend(material); items.Practiced++;
         return ImbueUse.Ready;
     }
 
@@ -234,7 +255,7 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     {
         var e = c.Imbuing.Enchanting; var r = c.Imbuing.Runes; var qualities = c.Config.Spec.Items.Quality.Keys;
         foreach (var id in new[] { e.Skill, r.Skill }.Where(id => !c.Growth.ById.ContainsKey(id))) errs.Add($"imbuing: unknown skill '{id}'");
-        foreach (var id in e.Holds.Keys.Concat(e.Untaught).Append(r.Crystal).Where(id => !c.Materials.TryGetValue(id, out var m) || m.Kind != "crystal" || !c.Config.Spec.Crafting.GradeRanks.ContainsKey(id))) errs.Add($"imbuing: '{id}' is no crystal");
+        foreach (var id in e.Holds.Keys.Concat(e.Untaught).Append(r.Crystal).Append(r.Practice.Crystal).Where(id => !c.Materials.TryGetValue(id, out var m) || m.Kind != "crystal" || !c.Config.Spec.Crafting.GradeRanks.ContainsKey(id))) errs.Add($"imbuing: '{id}' is no crystal");
         foreach (var id in r.Forms.Where(id => !c.Races.Values.Any(x => x.Forms.Exists(f => f.Id == id)))) errs.Add($"imbuing: unknown form '{id}'");
         foreach (var shape in e.NeverShapes.Where(s => !Weave.Anchors.ContainsKey(s))) errs.Add($"imbuing: unknown shape '{shape}'");
         if (!qualities.ToHashSet().SetEquals(r.Slots.Keys)) errs.Add("imbuing: every quality needs its number of rune slots");
@@ -245,6 +266,7 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
             if (!c.Strings.ContainsKey($"rune.{id}.name") || !c.Strings.ContainsKey($"rune.{id}.now")) errs.Add($"rune {id}: no name or text in strings.en.json");
         }
         if (!Weave.Valence.Keys.ToHashSet().SetEquals(r.Kinds.Values.Select(x => x.Aspect)) || r.Kinds.Count != Weave.Valence.Count) errs.Add("imbuing: needs one rune for every aspect");
+        if (!c.Materials.Values.Any(m => r.Practice.Kinds.Contains(m.Kind) && m.Grade == r.Practice.Grade)) errs.Add("imbuing: nothing to practice runes on");
         if (r.Kinds.Values.Select(x => x.Stat).Distinct().Count() != r.Kinds.Count) errs.Add("imbuing: two runes change the same stat");
     }
 }
