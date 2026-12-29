@@ -344,8 +344,11 @@ public partial class Main : Node3D
     {
         var meters = (float)_content.Config.Assumed.LiveCombat.BattleCryMeters; _skillsUsed++;
         _effects.Wave(_player.Position, meters, Roar, 0.7f); _effects.Wave(_player.Position, meters * 0.6f, Gilt, 0.55f); _effects.Ring(_player.Position + Vector3.Up * 1.4f * _player.Tall, 2.2f, Roar, 0.5f, 0); _player.Flash(Roar, 0.6f); _effects.Shake = 0.8f;
-        foreach (var c in heard) { c.Flash(new Color("8fa6d8"), 0.6f); _effects.Number(c.Middle + Vector3.Up * (c.Bulk + 0.7f), _hud.Word("skill.shaken"), new Color("a9c4ff"), 0.45f); }
+        foreach (var c in heard) { if (_link is not null) NewOn(_creatures.IndexOf(c), "shaken"); Lost(c); }
     }
+
+    /// <summary>It lost its nerve.</summary>
+    private void Lost(Creature c) { c.Flash(new Color("8fa6d8"), 0.6f); _effects.Number(c.Middle + Vector3.Up * (c.Bulk + 0.7f), _hud.Word("skill.shaken"), new Color("a9c4ff"), 0.45f); }
 
     private void OnRefused(SkillUse why)
     {

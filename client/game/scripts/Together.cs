@@ -66,7 +66,7 @@ public partial class Main
         if (link.Fight != _knownFight) { _fight = _knownFight = link.Fight!; _player.Take(_fight); foreach (var c in _creatures) c.Take(_fight); _gifts.Take(_fight); _bolts.Setup(_fight, _effects, _creatures); }
         while (link.Happened.TryDequeue(out var e)) Happen(e);
         var me = link.Me; if (me is { } mine) { if (mine.Health <= 0 && !_player.Down) _player.Collapse(); else if (mine.Health > 0 && _player.Down && _toldFallen) { _player.Rise(); _toldFallen = false; } }
-        for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt);
+        for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); SeeEffects();
         var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You); if (other.Name is null) { _partner?.QueueFree(); _partner = null; }
         else { if (_partner is null) { AddChild(_partner = new Partner()); _partner.Setup(_world, _content, other); _hud.Notice("together.joined", other.Name); } _partner.Follow(other, link.Sight.At, link.Time, _content, dt); }
 
@@ -121,6 +121,7 @@ public partial class Main
                 else if (spell.Id == "light_flare") { _effects.Number(by.Middle + Vector3.Up * 0.5f, $"{Math.Max(1, e.A):0}", Aspects.Tint("light"), 0.9f); Critical(by); }
                 else OnStruckHard(by, e.A, spell.Id, null);
                 break;
+            case EventKind.Said when (Said)(int)e.B == Said.Effect && e.Who >= 0 && !NewOn(e.Who, e.Text): break;   // its sign was quicker
             case EventKind.Said: _fight.Say((Said)(int)e.B, e.Text, e.A, e.Who >= 0 && e.Who < _link!.Beasts.Count ? _link.Beasts[e.Who].Foe : null); break;
             case EventKind.Wasted when e.Who < _creatures.Count: OnWasted(_creatures[e.Who], _creatures[e.Who].Middle); break;
             case EventKind.Loosed when _partner is not null: OnLoosed(e); break;
@@ -130,6 +131,24 @@ public partial class Main
                 if (e.Who > 0) _hud.Found([Ui.Word(_content, "together.paid", e.Who, $"{e.A:0}", $"{e.B:0}")]);
                 break;
             case EventKind.Raised: _raised++; _hud.Notice(e.Who == _link!.You ? "together.raised" : "together.raised_them", _partner?.Called ?? ""); break;
+        }
+    }
+
+    private readonly Dictionary<(int Creature, string Effect), double> _saidOf = [];
+    private readonly Dictionary<int, ushort> _suffers = [];
+    private int _effectsSeen;
+
+    /// <summary>Whether this effect wasn't spoken of on this creature a moment ago.</summary>
+    private bool NewOn(int creature, string effect) { var before = _saidOf.GetValueOrDefault((creature, effect), -9); _saidOf[(creature, effect)] = _link!.Time; return _link.Time - before > 1; }
+
+    /// <summary>What another player did to a creature shows here too: that it burns, bleeds, sleeps or has lost its nerve.</summary>
+    private void SeeEffects()
+    {
+        for (var i = 0; i < _creatures.Count; i++)
+        {
+            var now = _link!.Beasts[i].View.Ails; var before = _suffers.GetValueOrDefault(i); _suffers[i] = now; var (ails, shaken) = Suffering.Read(_content, (ushort)(now & ~before)); var c = _creatures[i]; if (!c.Visible) continue;
+            foreach (var id in ails) if (NewOn(i, id)) { _effectsSeen++; OnEffect(c.Foe, id); }
+            if (shaken && NewOn(i, "shaken")) { _effectsSeen++; Lost(c); }
         }
     }
 
@@ -162,6 +181,7 @@ public partial class Main
         SetProcess(false); _line!.Send(_link!.Bye()); var waits = _hitWaits.Order().ToList(); double At(double share) => waits.Count == 0 ? 0 : waits[(int)Math.Min(waits.Count - 1, Math.Ceiling(share * waits.Count) - 1)] * 1000;
         var life = _link.Fight!.Life; string Blows() => string.Join(", ", _blows.Select(b => $"{b.Key} {b.Value}")); var slow = _frames.Order().ToList();
         GD.Print($"TOGETHER {_link.Me?.Name}: {_kills} kills, {_falls} falls, {_raised} helped up, level {life.LifeLevel}, {life.Belongings!.Coin} coin, put back {_putBack} times, {_link.BadPackets} bad packets, a life is {_link.Life?.Length} bytes. Blows: {Blows()}");
+        GD.Print($"  Skills and spells of its own that landed: {_skillsUsed}, spells let go: {_cast}. Of what the other player did to creatures it showed {_effectsSeen}: {string.Join(", ", _saidOf.Keys.Select(k => k.Effect).Distinct())}");
         GD.Print($"  Own body: {_answered} of {_asked} moves and swings began in the frame they were asked for");
         GD.Print($"  Damage shown after the blade arrived: {waits.Count} hits, median {At(0.5):0} ms, 99% within {At(0.99):0} ms, slowest {At(1):0} ms; {waits.Count(w => w <= 0.2)} within 200 ms");
         GD.Print($"  Frames: median {slow[slow.Count / 2] * 1000:0.0} ms, 99% within {slow[(int)(slow.Count * 0.99)] * 1000:0.0} ms");
