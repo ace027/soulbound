@@ -25,6 +25,8 @@ public sealed class Foe
     public bool Alive => Hp > 0 && !Spared;
     /// <summary>Still there, and still fighting.</summary>
     public bool Fights => Alive && !GaveUp;
+    /// <summary>Names this very creature in the played world, so a beast that became a friend is known again. Null in the simulator.</summary>
+    public string? Who { get; set; }
 }
 
 public sealed class FightOptions

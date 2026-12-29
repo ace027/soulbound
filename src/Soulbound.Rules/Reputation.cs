@@ -56,6 +56,7 @@ public sealed class FactionRules
     public int LessonCoin { get; set; }
     public double LessonDays { get; set; }
     public double LessonCounts { get; set; }
+    public AmendsRules Amends { get; set; } = new();
 }
 
 public sealed class FactionSet
@@ -83,6 +84,9 @@ public sealed class Standing
     /// <summary>The day of the last small deed, and what small deeds earned on it.</summary>
     public int SmallDay { get; set; } = -1;
     public double SmallToday { get; set; }
+    /// <summary>A deed of this life has cost it something here. If it is also Hostile or worse at some time, they hold it against this life until it is Trusted.</summary>
+    public bool Hurt { get; set; }
+    public bool Grudge { get; set; }
 }
 
 /// <summary>Where a life stands with the factions of its world.</summary>
@@ -127,8 +131,8 @@ public static class Reputation
     public static Tier TierOf(LifeState l, string faction) => TierAt(l.Content.Factions.Rules, Of(l, faction));
     public static Tier TierAt(FactionRules r, double v) => v <= r.Hunted ? Tier.Hunted : v <= r.Hostile ? Tier.Hostile : v < r.Trusted ? Tier.Wary : v < r.Honored ? Tier.Trusted : v < r.Sworn ? Tier.Honored : Tier.Sworn;
 
-    /// <summary>Whether the town lets this life in. It keeps out whoever is Hostile or worse with those who run it, whatever their race.</summary>
-    public static bool TownOpen(LifeState l) => TierOf(l, TownRuler) > Tier.Hostile;
+    /// <summary>Whether the town lets this life in. It keeps out whoever is Hostile or worse with those who run it, whatever their race, and for a day whoever wouldn't pay a fine.</summary>
+    public static bool TownOpen(LifeState l) => TierOf(l, TownRuler) > Tier.Hostile && l.ClockMinutes >= l.OutsideUntil;
 
     /// <summary>A deed for or against a faction. Its friends share half, and its foes take the opposite half, one step and no further.</summary>
     /// <param name="held">The deed can't carry this life past the limit by itself: it was only fighting back.</param>
@@ -136,7 +140,7 @@ public static class Reputation
     public static List<(string Faction, double By)> Deed(LifeState l, string faction, double by, bool held = false)
     {
         var set = l.Content.Factions; var r = set.Rules; var all = new List<(string, double)>(); if (!l.Standings.TryGetValue(faction, out var first) || by == 0) return all;
-        first.Known = true; var moved = Move(first, by, held ? r.SpillLimit : 100); if (moved == 0) return all;
+        first.Known = true; if (by < 0) first.Hurt = true; var moved = Move(first, by, held ? r.SpillLimit : 100); if (moved == 0) return all;
         all.Add((faction, moved)); var from = set.ById[faction];
         foreach (var other in set.Factions)
         {
@@ -144,7 +148,25 @@ public static class Reputation
             var way = from.AgainstAll ? -1 : from.Allies.Contains(other.Id) ? 1 : from.Feuds.Contains(other.Id) ? -1 : 0;
             if (way != 0 && Move(l.Standings[other.Id], way * moved * r.SpillShare, r.SpillLimit) is not 0 and var spilled) all.Add((other.Id, spilled));
         }
-        return all;
+        Weigh(l, all); return all;
+    }
+
+    /// <summary>A wrong is made right. A share of what was lost comes back, and what others gained by it is gone again. That takes nobody lower than they were before, or than anything that spills over would.</summary>
+    internal static List<(string Faction, double By)> Undo(LifeState l, IEnumerable<WrongCost> cost, double share)
+    {
+        var r = l.Content.Factions.Rules; var all = new List<(string, double)>();
+        foreach (var c in cost) if (l.Standings.TryGetValue(c.Faction, out var s) && (c.By < 0 ? Move(s, -c.By * share, 100) : Move(s, -c.By, Math.Max(r.SpillLimit, -c.From))) is not 0 and var moved) all.Add((c.Faction, moved));
+        Weigh(l, all); return all;
+    }
+
+    /// <summary>A faction that was wronged holds a grudge once this life is Hostile to it, and forgives when it is Trusted again.</summary>
+    private static void Weigh(LifeState l, List<(string Faction, double By)> changed)
+    {
+        foreach (var (id, _) in changed)
+        {
+            var s = l.Standings[id]; var tier = TierOf(l, id); if (s.Hurt && tier <= Tier.Hostile) s.Grudge = true;
+            if (s.Grudge && tier >= Tier.Trusted) { s.Grudge = s.Hurt = false; l.Bump(Counters.FactionsForgave); }
+        }
     }
 
     /// <summary>A small deed counts only a few times a day, and takes nobody far.</summary>

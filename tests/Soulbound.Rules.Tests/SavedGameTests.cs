@@ -40,6 +40,13 @@ public class SavedGameTests
             else f.SetValue(o, Some(f.FieldType));
     }
 
+    /// <summary>A pack only holds beasts that can be tamed, so it is filled by hand.</summary>
+    internal void FillPack(Pack pack)
+    {
+        foreach (var kind in new[] { "forest_wolf", "dire_boar" }) { var b = new TamedBeast { Who = "text " + ++_next, Kind = kind }; Fill(b, "Who", "Kind"); ((List<TamedBeast>)pack.Companions).Add(b); }
+        var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount");
+    }
+
     private static string Name(FieldInfo f) => f.Name.StartsWith('<') ? f.Name[1..f.Name.IndexOf('>')] : f.Name;
 
     /// <summary>Everything inside an object as text, with each creature as a number, so two that point to the same ones read the same.</summary>
@@ -84,7 +91,7 @@ public class SavedGameTests
     [Fact]
     public void EveryRunningPartOfAFightComesBack()
     {
-        var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice"]); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
+        var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 }); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
         var back = New(NewLife(), new Random(1));
         Assert.NotEqual(Told(f, GivenAgain), Told(back, GivenAgain));
         Keeper.Load(Content, Bytes(f), SavedGame.PlayFormat, back.Keep);
@@ -316,6 +323,28 @@ public class SavedGameTests
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equivalent(life.Quests, back.Life!.Quests, strict: true); Assert.True(Quests.Holds(back.Life, "fence")!.Promised);
         Assert.Equal("parry", back.Life.Lesson!.Skill); Assert.Equal(500, back.Life.Lesson.Until); Assert.Equal(40, back.Life.LessonsLearned["power_strike"]);
         var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); Assert.Equal("third", f.Foes[0].ForQuest);
+    }
+
+    /// <summary>The first version with beasts (game format 10, life format 11), written by it, with two quests and a companion. Quests got a new field in the version after it.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithBeastsStillLoads()
+    {
+        var saved = SavedGame.Read(Content, File.ReadAllBytes(Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-10.sav"))); var back = saved.Life!;
+        Assert.Equal([("letter", false, 12.0, 0), ("iron", true, 14.5, 1)], back.Quests.Held.Select(q => (q.Id, q.Promised, q.Since, q.Parts.Count))); Assert.All(back.Quests.Held, q => Assert.Null(q.For));
+        Assert.Equal("dire_boar", back.Pack.Companions.Single().Kind); Assert.Equal(41, back.Belongings!.Coin); Assert.Empty(back.Wrongs); Assert.Empty(back.Dead); Assert.True(Reputation.TownOpen(back));
+        var f = New(back, new Random(1)); Keeper.Load(Content, saved.Parts["fight"], 12, f.Keep); var again = SavedLifeTests.Again(SavedLifeTests.Bytes(back)); Assert.Equivalent(back.Quests, again.Quests, strict: true); Assert.Single(again.Pack.Companions);
+    }
+
+    /// <summary>The first version with amends and losses (game format 11, life format 12). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithAmendsStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-11.sav"); var old = WithThings(); old.Soul.Mercy = 1; old.Soul.Cruelty = 2; var life = old.Life!; life.Belongings!.Coin = 500;
+        var g = New(life, new Random(1)); g.Watched = () => true; g.GuardSees = _ => true; var threat = Content.People.Manners.Single(m => m.Kind == "threat"); PersonDef Who(string id) => Content.People.ById[id];
+        Assert.Equal(TalkUse.Done, g.Ask(Who("posy_millard"), Content.People.Requests[0], threat).Use); g.PayFine(); life.ClockMinutes += 40; g.WorkFor(life.Wrongs[0], 1); g.Ask(Who("cob_penny"), Content.People.Requests[0], threat); g.Dies(Who("hollis_furrow"), false, []); g.HearLastWords(Who("hollis_furrow"));
+        old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)).Life!; Assert.Equivalent(life.Wrongs, back.Wrongs, strict: true); Assert.Equivalent(life.Dead, back.Dead, strict: true); Assert.Equivalent(life.Quests, back.Quests, strict: true); Assert.Equivalent(life.Standings, back.Standings, strict: true);
+        var f = New(back, new Random(1)); Assert.Equal(30, f.Fine); Assert.Equal("hollis_furrow", f.CarriesWordsFor(Who("greta_furrow"))); f.RefuseFine(); Assert.False(Reputation.TownOpen(back)); Assert.Equal("posy_millard", back.Quests.Held.Single().For);
     }
 
     /// <summary>Until then both tallies added up affinity, which nearly every life earns.</summary>

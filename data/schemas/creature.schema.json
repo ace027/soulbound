@@ -89,6 +89,9 @@
           "provoked": {
             "type": "boolean"
           },
+          "noBoss": {
+            "type": "boolean"
+          },
           "hunts": {
             "type": "array",
             "items": {
@@ -96,7 +99,10 @@
             }
           },
           "givesUp": {
-            "enum": [ "surrenders", "flees" ]
+            "enum": [
+              "surrenders",
+              "flees"
+            ]
           },
           "drops": {
             "type": "string",
@@ -115,6 +121,35 @@
             "minItems": 1
           }
         }
+      }
+    },
+    "bodies": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "drops": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "meat": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "wears": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "minItems": 1
+          }
+        },
+        "minProperties": 1
       }
     }
   },

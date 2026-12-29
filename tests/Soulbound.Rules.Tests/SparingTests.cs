@@ -17,9 +17,9 @@ public class SparingTests
     public void ThinkingFoesSurrenderBeastsRunAndTheRestNeverGiveUp()
     {
         string[] With(string? how) => [.. Content.Creatures.Values.Where(c => c.GivesUp == how).Select(c => c.Id).Order()];
-        Assert.Equal(["bandit", "banshee", "death_knight", "fae_trickster", "goblin_raider", "hobgoblin_captain", "knight", "slayer", "wight", "winter_fae_knight"], With("surrenders"));
-        Assert.Equal(Content.Creatures.Values.Where(c => c.Tags.Contains("beast")).Select(c => c.Id).Order(), With("flees"));
-        foreach (var c in With(null).Select(id => Content.Creatures[id])) Assert.True(c.GuardsTown || c.Tags.Intersect(["undead", "fire", "ice", "earth", "lightning", "spirit", "absorb", "trickery"]).Any(), c.Id);
+        Assert.Equal(["bandit", "banshee", "death_knight", "fae_trickster", "goblin_raider", "hobgoblin_captain", "knight", "lamia", "ogre", "slayer", "wight", "winter_fae_knight", "young_dragon"], With("surrenders"));
+        Assert.Equal(Content.Creatures.Values.Where(c => c.Tier != "calamity" && (c.Tags.Contains("beast") || c.Family == "dragonkin")).Select(c => c.Id).Order(), With("flees").Append("young_dragon").Order());
+        foreach (var c in With(null).Select(id => Content.Creatures[id])) Assert.True(c.GuardsTown || c.Tier == "calamity" || c.Tags.Intersect(["construct", "undead", "fire", "ice", "earth", "lightning", "spirit", "absorb", "trickery"]).Any(), c.Id);
     }
 
     // ---- in the game ---------------------------------------------------------------------

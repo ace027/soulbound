@@ -30,7 +30,7 @@ public sealed partial class LiveCombat
     {
         if (deep && !Deep) { Sneaking = false; if (!Sinks) Stirs(Swimming); }
         if (under && !Under) Stirs(WaterBreathing);
-        Deep = deep; Under = under; if (Deep) LowerGuard();
+        Deep = deep; Under = under; if (Deep) { LowerGuard(); GetOff(); }
     }
 
     /// <summary>Swim fast for this long. False when the body can't: it is exhausted, held, or walks on the bottom.</summary>

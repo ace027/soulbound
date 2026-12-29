@@ -39,7 +39,7 @@ public partial class TalkScreen : CanvasLayer
     public void Setup(ContentSet content, LiveCombat fight, PersonDef who, string called)
     {
         Lay(content, fight, who, called);
-        if (!People.Speaks(Life, who)) { _says.Text = Say($"refused.{Turn(2)}"); Refresh(); _choices.CustomMinimumSize = Vector2.Zero; Offer(("leave", Say("leave"), null, true, () => Closed?.Invoke())); }
+        if (!People.Speaks(Life, who)) { _says.Text = Say($"refused.{Turn(2)}"); _choices.CustomMinimumSize = Vector2.Zero; Start(); }
         else { Hello(); Main(); }
         Step(0);
     }
@@ -67,9 +67,9 @@ public partial class TalkScreen : CanvasLayer
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
 
     /// <summary>One step back: first to the other things to say, then out of the talk.</summary>
-    public void Close() { if (_asking is not null || _giving || _backTo is not null) Main(); else Closed?.Invoke(); }
+    public void Close() { if (_fined) return; if (_backTo is { } to && !_onlyQuest) to(); else if (_asking is not null || _giving || _backTo is not null) Main(); else Closed?.Invoke(); }
 
-    private void Hello() => _says.Text = People.Feels(Life, _who) switch
+    private void Hello() => _says.Text = Sorrow() ?? People.Feels(Life, _who) switch
     {
         Feeling.Enemy => Life.People.TryGetValue(_who.Id, out var known) && known.Memories.Exists(m => m.Kind == "threat") ? Say("hello.threatened") : Say($"hello.enemy.{Turn(2)}"),
         Feeling.Stranger => _content.Text("person", _who.Id, "hello"), _ => _content.Text("person", _who.Id, "friend"),
@@ -87,7 +87,7 @@ public partial class TalkScreen : CanvasLayer
 
     private void Main()
     {
-        _asking = null; _giving = false; _backTo = null; _head.Text = ""; Refresh(); var may = QuestLines().ToList(); may.Add(("chat", Say("chat"), null, true, Chat));
+        _asking = null; _giving = false; _backTo = null; _head.Text = ""; Refresh(); var may = DebtLines().Concat(QuestLines()).ToList(); may.Add(("chat", Say("chat"), null, true, Chat));
         foreach (var r in _content.People.Requests)
         {
             var use = _fight.MayAsk(_who, r); if (use == TalkUse.ToldAlready) may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}.again"), null, true, () => { Tell(_content.Text("person", _who.Id, r.Id)); Main(); }));

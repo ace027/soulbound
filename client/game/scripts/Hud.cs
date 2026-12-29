@@ -70,7 +70,7 @@ public partial class Hud : CanvasLayer
         _state = Text(Strong, 13, Gold); Pin(_state, 0, 0, new Vector2(24, 134), new Vector2(430, 22));
         _land = Text(Strong, 13, new Color("ffc48a")); Pin(_land, 0, 0, new Vector2(24, 156), new Vector2(430, 40));
         _ails = Stack<VBoxContainer>(2); Pin(_ails, 0, 0, new Vector2(24, 198), new Vector2(430, 90));
-        _track = Stack<VBoxContainer>(1); Pin(_track, 0, 0, new Vector2(24, 276), new Vector2(330, 160));
+        var side = Stack<VBoxContainer>(6); Pin(side, 0, 0, new Vector2(24, 280), new Vector2(430, 200)); side.AddChild(_pack = Stack<VBoxContainer>(2)); side.AddChild(_track = Stack<VBoxContainer>(1));
     }
 
     private string Ui(string key) => _content.Strings.TryGetValue($"ui.{key}", out var s) ? s : key;
@@ -115,7 +115,7 @@ public partial class Hud : CanvasLayer
         var knows = life.Skills.ContainsKey("parry");
         _guardLabel.Text = knows ? _content.Name("skill", "parry") : Ui("guard"); _guardLabel.Modulate = knows ? Gold : Dim;
 
-        _land.Text = Danger(fight); ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
+        Fill(_pack, fight.Pack.All.Select(b => (b.FellAt is null ? "" : "fear", BeastScreen.State(_content, fight, b, brief: true)))); _land.Text = Danger(fight); ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
 
         if (Visible && _unlockAge > 9 && _told.TryDequeue(out var told)) { (_unlockHead.Text, _unlockName.Text, _unlockHow.Text, _unlockWhat.Text) = told; _unlockHow.Visible = told.How != ""; _unlockAge = 0; }
         if (Visible) _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);
@@ -147,6 +147,9 @@ public partial class Hud : CanvasLayer
     }
     /// <summary>Those words, for the tests.</summary>
     internal string Land => _land.Text;
+    private VBoxContainer _pack = null!;
+    /// <summary>What is said about the player's beasts, for the tests.</summary>
+    internal string Pack => Said(_pack);
     /// <summary>What is said about being out of breath, for the tests.</summary>
     internal string Tired => _tired.Text;
 
@@ -207,6 +210,8 @@ public partial class Hud : CanvasLayer
     /// <summary>How far along a spell in the hand is. Only the slow, hand-woven ones take long enough to need it.</summary>
     private void ShowCast(LiveCombat fight)
     {
+        if (fight.Courting is { } beast) { _castBox.Visible = true; _castName.Text = Ui("beast.stay", _content.Name("creature", beast.Def.Id)); _castName.Modulate = Gold; _castBar.Set(fight.CourtShare, 9); return; }
+        if (fight.MountIn > 0) { _castBox.Visible = true; _castName.Text = Ui("beast.coming"); _castName.Modulate = Gold; _castBar.Set(1 - fight.MountIn / _content.Config.Spec.Taming.MountCallSeconds, 9); return; }
         if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
         if (fight.Work is { } work) { Doing(Ui("craft.at_work", work.Gear is { } g ? Things.Name(_content, g) : _content.Name("material", work.Makes)), fight.WorkShare(work)); return; }

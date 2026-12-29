@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Who lives in each area of a land and what grows there (World tab, Bestiary, and Numbers tab, World values; first values, not yet played). Which areas a land has, and how dangerous they are, is in lands.json; which hazards come there is in config.json under spec.hazards. Lands that aren't listed here are not built yet.",
+  "rules": {
+    "levels": [[1, 9], [10, 18], [19, 27], [28, 46], [47, 65]],
+    "cores": {"2": "shard", "3": "crystal", "4": "heart"},
+    "inside": {"shard": ["lesser", "common"], "crystal": ["lesser", "common", "elite"], "heart": ["lesser", "common", "elite", "champion"]},
+    "lonelyLevels": [5, 9],
+    "living": {"haven": ["lesser"], "works": ["lesser", "common"], "wilds": ["lesser", "common", "elite", "champion"], "boss": ["elite"]},
+    "wanderer": {"creature": "young_dragon", "fromTier": 3},
+    "sleeper": {"creature": "old_dragon", "land": "ashlands", "outpost": "dragon_nest", "paysAgainAfterDays": 36}
+  },
+  "lands": [
+    {
+      "id": "verdant_deep",
+      "creatures": ["forest_wolf", "dire_boar", "wisp_swarm", "fae_trickster"],
+      "lonely": "dire_boar",
+      "grows": {
+        "haven": ["oak", "sunwort", "bitterroot", "apple", "wild_onion"],
+        "works": ["oak", "ironwood", "bluecap", "puffball", "bitterroot", "river_trout", "crayfish"],
+        "wilds": ["ironwood", "dreambell", "puffball"],
+        "dungeon": ["veilcap"],
+        "boss": ["ironwood", "dreambell"]
+      },
+      "single": {"boss": ["moonwood"]}
+    },
+    {
+      "id": "spire_peaks",
+      "creatures": ["storm_hawk", "cave_bear", "stone_sentinel", "thunderhorn_stag", "roc", "ogre", "wyvern"],
+      "lonely": "cave_bear",
+      "grows": {
+        "haven": ["iron", "emberleaf", "sunwort", "bluecap", "carrot"],
+        "works": ["iron", "silver", "stonecress", "emberleaf", "river_trout"],
+        "wilds": ["silver", "stonecress"],
+        "dungeon": ["veilcap", "silver"],
+        "boss": ["silver", "stonecress"]
+      },
+      "single": {"works": ["skysteel"], "wilds": ["wheelflower"], "boss": ["skysteel"]}
+    },
+    {
+      "id": "underdeep",
+      "creatures": ["slime", "goblin_raider", "cave_bear", "stone_sentinel", "clockwork_sentry", "shadow_panther", "hobgoblin_captain", "cave_drake", "iron_golem"],
+      "lonely": "cave_bear",
+      "grows": {
+        "haven": ["iron", "bluecap", "crayfish"],
+        "works": ["iron", "silver", "puffball", "bluecap", "crayfish"],
+        "wilds": ["silver", "veilcap", "puffball"],
+        "dungeon": ["veilcap"],
+        "boss": ["silver"]
+      },
+      "single": {"works": ["skysteel"], "wilds": ["skysteel"], "dungeon": ["skysteel"], "boss": ["skysteel"]}
+    },
+    {
+      "id": "frostreach",
+      "creatures": ["forest_wolf", "tide_elemental", "banshee", "winter_fae_knight"],
+      "lonely": "tide_elemental",
+      "grows": {
+        "haven": ["emberleaf", "sunwort", "bluecap", "herring"],
+        "works": ["iron", "oak", "emberleaf", "herring", "sea_bass"],
+        "wilds": ["silver", "stonecress"],
+        "dungeon": ["veilcap", "silver"],
+        "boss": ["silver", "stonecress"]
+      },
+      "single": {"wilds": ["wheelflower"], "boss": ["skysteel"]}
+    },
+    {
+      "id": "stormcrown",
+      "creatures": ["storm_hawk", "spark_elemental", "thunderhorn_stag", "storm_elemental", "wyvern"],
+      "lonely": "spark_elemental",
+      "grows": {
+        "haven": ["iron", "emberleaf", "sunwort", "bluecap"],
+        "works": ["iron", "silver", "swiftgrass", "stonecress"],
+        "wilds": ["silver", "stonecress"],
+        "dungeon": ["veilcap"],
+        "boss": ["silver"]
+      },
+      "single": {"wilds": ["skysteel"], "dungeon": ["skysteel"], "boss": ["skysteel"]}
+    },
+    {
+      "id": "ashlands",
+      "creatures": ["ember_sprite", "slagback", "fire_drake", "magma_titan"],
+      "lonely": "slagback",
+      "grows": {
+        "haven": ["iron", "frostmint", "sunwort", "bluecap"],
+        "works": ["iron", "silver", "frostmint", "emberleaf"],
+        "wilds": ["silver", "stonecress"],
+        "dungeon": ["veilcap", "silver"],
+        "boss": ["silver"]
+      },
+      "single": {"wilds": ["wheelflower"], "dungeon": ["heartsteel"], "boss": ["heartsteel"]}
+    },
+    {
+      "id": "saltmarch",
+      "creatures": ["reef_crab", "tide_elemental", "lamia", "sea_serpent"],
+      "lonely": "tide_elemental",
+      "grows": {
+        "haven": ["emberleaf", "sunwort", "bluecap", "herring"],
+        "works": ["oak", "emberleaf", "herring", "sea_bass", "crayfish"],
+        "wilds": ["ironwood", "dreambell", "sea_bass"],
+        "dungeon": ["veilcap"],
+        "boss": ["sea_bass"]
+      },
+      "single": {"dungeon": ["moonwood"], "boss": ["moonwood"]}
+    }
+  ]
+}

@@ -33,6 +33,8 @@ public sealed class CraftingSpec
     public double RepairMinutes { get; set; }
     /// <summary>The chance that a dungeon's chest teaches a recipe, by the grade of its core.</summary>
     public Dictionary<string, double> RecipeInChest { get; set; } = new();
+    /// <summary>What the recipes in a chest are for, by the grade of the dungeon's core.</summary>
+    public Dictionary<string, string[]> RecipeGrades { get; set; } = new();
 }
 
 public sealed class GatheringSpec

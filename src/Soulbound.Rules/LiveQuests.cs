@@ -58,7 +58,7 @@ public sealed partial class LiveCombat
         var p = Quests.Voice(_c, w.With!); var named = _c.People.ById.ContainsKey(p.Id); if (named && !People.Listens(Life, p, manner) || !Manners(w).Contains(manner)) return (QuestUse.NotHere, false, null);
         q.Tried[w.Id] = People.DayOf(Life); var works = _rng.NextDouble() * 100 < People.Chance(Life, p, Request(q, w), manner);
         // A lie or a threat costs what it always does, with those who have a faction to tell. A band on the road has none.
-        if (named) { if (manner.Kind == "threat") { People.Remember(Life, p, "threat"); if (Watched?.Invoke() == true) Deed(p.Faction, "threat"); } else if (manner.Kind == "lie" && !works) { People.Remember(Life, p, "lie"); Deed(p.Faction, "lie"); } }
+        if (named) { if (manner.Kind == "threat") Wronged(p, "threat", Watched?.Invoke() == true); else if (manner.Kind == "lie" && !works) Wronged(p, "lie", true); }
         var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["persuade"].Concat(manner.Tags), Spec.Affinity.Base["persuade"], 1, Formulas.Context("persuade", p.Id, Region.Id), works ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, Region.DangerTier);
         var earned = new EncounterSummary { Xp = ev.Xp, LevelsGained = LifeEngine.GainXp(Life, ev.Xp) }; earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
         if (works) Finish(q, w);
@@ -142,21 +142,22 @@ public sealed partial class LiveCombat
 
     private QuestResult Over(HeldQuest q, EndingDef? ending)
     {
-        Life.Quests.Held.Remove(q); var (end, standing) = Quests.Settle(Life, Quests.Def(Life, q), q.Ways, ending, q.Promised);
-        if (Life.Belongings is { } own) own.Coin += end.Coin; else end = end with { Coin = 0 }; Tell(standing); return Told(end);
+        Life.Quests.Held.Remove(q); var (end, standing) = Quests.Settle(Life, Quests.Def(Life, q), q.Ways, ending, q.Promised, q.For is not null);
+        if (Life.Belongings is { } own) own.Coin += end.Coin; else end = end with { Coin = 0 }; Tell(standing); if (MadeUpBy(q) is { } wrong) MadeRight(wrong); return Told(end with { For = q.For });
     }
 
     /// <summary>Give a quest up. A promise that is broken costs more, and its giver takes it for a lie.</summary>
     public QuestResult? GiveUp(HeldQuest q) => Life.Quests.Held.Contains(q) ? Lose(q) : null;
 
     /// <summary>It can't be done any more, and that is nobody's fault.</summary>
-    public QuestResult? NoLongerPossible(HeldQuest q) => Life.Quests.Held.Remove(q) ? Told(new QuestResult(Quests.Def(Life, q), QuestEnding.Impossible)) : null;
+    public QuestResult? NoLongerPossible(HeldQuest q) { if (!Life.Quests.Held.Remove(q)) return null; if (MadeUpBy(q) is { } wrong) wrong.Job = null; return Told(new QuestResult(Quests.Def(Life, q), QuestEnding.Impossible) { For = q.For }); }
 
     private QuestResult Lose(HeldQuest q)
     {
         var def = Quests.Def(Life, q); var giver = Quests.Giver(_c, def); Life.Quests.Held.Remove(q); q.Health = 0;
-        if (q.Promised) People.Remember(Life, giver, "lie");
-        Tell(Reputation.Deed(Life, giver.Faction, q.Promised ? QuestValues.Broken : QuestValues.Failed));
+        // Work that was to make up for something only leaves that as it was.
+        if (q.For is not null) { if (MadeUpBy(q) is { } wrong) wrong.Job = null; return Told(new QuestResult(def, QuestEnding.Failed) { For = q.For }); }
+        if (q.Promised) Wronged(giver, "promise", true, QuestValues.Broken); else Tell(Reputation.Deed(Life, giver.Faction, QuestValues.Failed));
         return Told(new QuestResult(def, q.Promised ? QuestEnding.Broken : QuestEnding.Failed));
     }
 

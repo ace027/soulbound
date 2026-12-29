@@ -81,7 +81,31 @@ Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoe
   - The Dragonblood has the rarity `deed`: it is never drawn, and only the race comparison plays it.
 - 21 skills with their real catalog numbers (17 Basic, Devourer, and Ember Touch's three Advanced evolutions).
 - 23 creatures in 5 families (beasts, monsters, undead, elementals, spirits and fae) from the Bestiary, including three lightning creatures (Storm Hawk, Spark Elemental, Thunderhorn Stag), across 40 regions: the 6 starter regions from the World tab plus 34 more (`tools/grow_map.py` generates them).
+- `lands.json` holds the twelve lands that worlds are made of, the rules every world map keeps to, the outposts of missing lands and the anomalies. The simulator doesn't read it: its 40 small regions stay in `regions.json`.
 - Names live in `strings.en.json`; every file has a `schemaVersion`; `data/schemas/` holds JSON Schemas that the tests validate every data file against.
+
+## Worlds from a seed
+
+`WorldGenerator.Build(content.Lands, seed)` builds a whole world: The Great Range, one continent with its lands, areas, towns, roads, ferries, rivers, leylines, dungeon sites, bosses, caves, outposts and factions. `content.Lands.Facts(seed)` gives only the seed, the lands and the anomaly, which is all that the calendar needs, and `Awakening.Draw` says which general skills can be learned there.
+
+- **The same seed always gives the same world.** Every draw goes through `SeedDraw`, each kind of thing has a stream of its own, and the generator uses no function that may differ between machines (sine, exponent, power, `System.Random`). `WorldMapSeedTests` pins three worlds; if one of those numbers changes, every world changes.
+- **A layout that breaks a rule is thrown away** and the seed draws the next one. A world takes about 0.4 seconds.
+- `dotnet test` builds 90 of the 630 possible sets of lands and checks each map from the outside. `SOULBOUND_ALL_WORLDS=1 dotnet test --filter WorldMapPart` builds all 630 in about 2 minutes. Run it after every change to the generator or to `lands.json`.
+- First values, not yet played: how far the seed moves the aether (15%), equal odds for every anomaly, ten cave systems. Test values: how strongly rich aspects draw skills, and the size and terrain of each land.
+- Open for the step that builds the lairs: the Drowned Leviathan lives in open water by the harbor and must be reachable without owning a ship.
+- Not built yet: anything that plays on this map. The game still has its one patch of the Sunfields.
+
+## Areas of a land (rules only)
+
+`data/areas.json` says who lives in the five areas of a land and what grows there. `Areas.cs` answers for one area: `Living` (kinds and levels), `Growing`, `HazardsOf`, `Around` (what `Hazards` needs to know) and `CoreOf` (the core of its dungeon). Every area knows its land, so a land's own hazards come there. Nothing in the played game uses this yet.
+
+- **Built so far:** Verdant Deep, Spire Peaks, Underdeep, Frostreach, Stormcrown, Ashlands and Saltmarch. The Sunfields are still the hand-made patch of the game. To add a land: its entry in `areas.json`, its new creatures and boss in `creatures.game.json`, its materials in `items.json`, names in `strings.en.json`, and its id in `AreaTests.TheseLandsAreBuilt`. The validator and `AreaTests` check the rest.
+- **The simulator stays as it is.** A creature that it meets too gets its body for the played game under `bodies` in `creatures.game.json`, not in `creatures.json`.
+- **For the step that places creatures:** a Storm Hawk must land or dive low for each attack, so that somebody with a sword can reach it. The one Common creature on the land around a haven stands far from the gate and always alone.
+- **The two dragons that are no region's boss.** `WandererLand` picks the land of the world's one Young Dragon. The old dragon (`sleeper` in `areas.json`) has its nest in the wilds of the Ashlands, or in its outpost. It is as strong as a boss but `IsBoss` is false, so no deed about bosses may count it. It never attacks first, and it pays the same player only once in 36 in-game days, although another one settles there after 6.
+- **For the step that builds the Saltmarch:** the Drowned Leviathan's lair is a ring of wrecks and rocks with ground to stand on. A boat takes anyone there and back for a ferry's fee, from a jetty outside Gullhaven's gate, also those the town keeps out. Whoever has no coin is still brought back. The Sunken Temple can be entered and finished without swimming, because Dwarves can't.
+- **Not built:** how the seven bosses and the old dragon fight, and what Silver does to spirits and the undead. The Bestiary names skills that some new creatures teach; those skills aren't in the data yet, so `teaches` is empty there.
+- **Hidden places** (`Secrets.cs`) are read from `data/private/secrets.json`, which git ignores. This repository is public, so never commit that file or say in code, tests, commits or pull requests what is in it. Everything runs without it, and a test fails if git ever tracks it.
 
 ## The validation gauntlet
 
@@ -100,6 +124,24 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 | 9 | Lore and naming | partly: names exist and are unique; lore and tone need a human |
 | 10 | Interactions | not yet: the Skill Interactions tab is a later phase |
 
+## Compounds, reactions and skill growth (rules only)
+
+Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/magic.json`; the skill links are in `data/growth.json`.
+
+- `Compounds.cs`: what a weave's core is (`Mix`), how well it holds (`StabilityOf`), the tags it feeds, the rank it takes, and what happens when a cast goes wrong (`EndOf`, `Lands`, `Backlash`). The game throws the dice, and only for a weave below 100%.
+- `SkillPlan.cs`: `SkillPlans.Of(content, skill)` turns a skill's data into everything its hit does. **A new spell is data only:** give it a `weave`, and it does what its compound does. Give it `effects` to do something else. Its `power` is what is left after the effects are paid for, and the validator checks the sum.
+- `Reactions.cs`: one `Marks` for each body. Call `Hit` for every hit with an aspect, and `Suffer` on each body the reaction reaches. Pass `triggered: true` for whatever a trigger did.
+- `SkillGrowth.cs`: `Next` and `Evolve`, `Fusions` and `Fuse`, `Sleep` and `Wake`, `Clashes` and `Strength`. A link works as soon as both skills are in a skills file.
+- **For whoever connects this:** `GrowthRecord` has to be saved with the life. Unlock rules, crafts and passive bonuses have to ask `Knows` and `Works` instead of looking at the list of skills, and a skill that was used up must not be earned again. `LifeEngine.EvolveSkills` still grows Ember Touch in the simulator, without the rank rules, until those have been measured.
+
+## Enchanting and runes (rules only)
+
+Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/imbuing.json`.
+
+- `Imbuing.cs`: one `Imbuing` for a life. `CanEnchant` and `Enchant` set a spell into an item, `CanTrigger` and `Trigger` use a charge, `Rest` and `Refill` fill it again, `CanCarve` and `Carve` put runes in. `Bucket` and `ArmorValue` add worn runes to what gear does.
+- A new rune is a line in `imbuing.json` and two texts. A new spell needs nothing: whatever has a `weave` can be set.
+- **For whoever connects this:** what is in an item stands in `ImbuedItems`, beside `Gear`, and has to be saved with it and handed on when it changes owner. `Price` replaces `Outfit.Price` for such items. The caller counts the work's minutes, takes the motes of a refill, calls `Interrupt` when a blow breaks the cast, and must not count a triggered charge for affinity, mastery or any deed but a plain kill. The skills Enchanting and Runecraft still need their entries in a skills file.
+
 ## The calendar and the rifts (rules only)
 
 `Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.
@@ -107,7 +149,7 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 - `new WorldCalendar(content.Calendar, content.Config.Assumed.LiveWorld, new WorldFacts(seed, lands, anomaly))` answers for any moment of the world's age in seconds, like `WorldClock`. `Moon`, `Season`, `Sky(age, place)`, `Now` (what is going on) and `Ahead` (what the calendar shows). Everything follows from the seed, so a server doesn't send any of it.
 - `new RiftSchedule(content.Calendar, calendar, log)` says which rifts are announced or open, in which land, and where on the map as a share from 0 to 1. The `RiftLog` is the only thing that has to be saved: who closed a rift, and each defeat of the Riftborn. `Opened` is the world's record.
 - Each kind of thing has its own stream in `SeedDraw`. Changing a stream's name, or a gap in `calendar.json`, moves everything that comes later in every world.
-- **What the spec leaves open**, as test values in `calendar.json`: an eclipse lasts 5 real minutes around noon; how far a season shifts the odds of the weather; which lands a blizzard or an earthquake fits; an aurora fills one night every 8 to 16 in-game days, never a full one.
+- **Test values, not yet played:** an eclipse lasts 5 real minutes around noon; how far a season shifts the odds of the weather; which lands a blizzard or an earthquake fits; an aurora fills one night every 8 to 16 in-game days, never a full one.
 - **Storms count by the stretch.** A deed that asks for ten storms counts 7-minute stretches (`Stretch`), so a long storm is worth more than one.
 
 ## The skill check
