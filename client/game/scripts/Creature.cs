@@ -8,8 +8,10 @@ namespace Soulbound.Game;
 /// <summary>Any creature. It rests until someone comes too close, marks where it will strike, and strikes there. <see cref="Kind"/> says what makes each one different.</summary>
 public sealed partial class Creature : Actor
 {
-    private enum Mood { Rest, Roam, Home, Warn, Chase, WindUp, Strike, Open, Hurt, Stagger, Dead }
+    private enum Mood { Rest, Roam, Home, Warn, Chase, WindUp, Strike, Open, Hurt, Stagger, Dead, Yield, Flee, Gone }   // saved by its place in this list, so new ones go to the end
     private const float Asleep = 90, Slowing = 12;
+    /// <summary>How far into the falling clip a kneeling figure stops, and how long one that was let go is still seen.</summary>
+    private const float KneelAt = 0.42f, LeavesFor = 7;
 
     private readonly RandomNumberGenerator _rng = new();
     private LiveCombat _fight = null!;
@@ -32,14 +34,18 @@ public sealed partial class Creature : Actor
     /// <summary>How many degrees from the way it faces a point lies: 0 is right in front, 180 right behind.</summary>
     public float OffFace(Vector3 at) => Flat(at - Position) is var way && way.LengthSquared() < 1e-6f ? 0 : Mathf.RadToDeg(Facing.AngleTo(way));
     public Vector3 Middle => Position + Vector3.Up * Kind.Middle;
-    public bool Solid => _mood != Mood.Dead;
+    public bool Solid => _mood is not (Mood.Dead or Mood.Gone) && !Foe.Spared;
     public bool Angry => _mood is Mood.Warn or Mood.Chase or Mood.WindUp or Mood.Strike or Mood.Open or Mood.Hurt or Mood.Stagger;
     /// <summary>A mimic nobody has touched yet.</summary>
     public bool Hidden => _hidden;
     /// <summary>Thrown off balance, for the tests.</summary>
     internal bool Dazed => _mood == Mood.Stagger;
     /// <summary>Whether it goes for this player without being struck first.</summary>
-    public bool Hostile => _angered || Foe.Def.AttacksFirst(_fight.Life) && !_fight.LeavesAlone(Foe);
+    public bool Hostile => !Foe.GaveUp && (_angered || Foe.Def.AttacksFirst(_fight.Life) && !_fight.LeavesAlone(Foe));
+    /// <summary>It has surrendered and waits for the player's word.</summary>
+    public bool Yields => _mood == Mood.Yield && _fight.Surrendered(Foe);
+    /// <summary>It was let go, and is on its way or already away.</summary>
+    public bool Left => _mood == Mood.Gone;
     /// <summary>Seconds until the blow lands, or null when none is coming. The test bot reads this the way a person reads the mark.</summary>
     public float? BlowIn => _mood == Mood.WindUp ? _timer + _impact : _mood == Mood.Strike && !_struck ? _timer - (_move.Seconds - _impact) : null;
     public float Reach => _move?.Length ?? 0;
@@ -53,6 +59,8 @@ public sealed partial class Creature : Actor
     public Action<Creature>? Wondered;
     /// <summary>Someone sneaks near it and it isn't sure yet, for the tests.</summary>
     internal bool Wary { get; private set; }
+    /// <summary>It was struck down after it had surrendered.</summary>
+    public Action<Creature>? Betrayed;
     /// <summary>It has seen the player and gives them time to leave.</summary>
     public Action<Creature>? Warned;
 
@@ -75,7 +83,7 @@ public sealed partial class Creature : Actor
         if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent;
         Position = _feet is null ? World.On(_home.X, _home.Z) : _home; Yaw = Kind.Roams > 0 && _den is null ? _rng.RandfRange(0, Mathf.Tau) : _homeYaw;
         _sink = 0; _dead = 0; Model.Position = Vector3.Zero; Visible = true;
-        Settle(0); Calm(); Ghost(0); Thaw();
+        Arm(true); Settle(0); Calm(); Ghost(0); Thaw();
     }
 
     /// <summary>Everything about it that moves, so it goes on from the middle of whatever it was doing.</summary>
@@ -88,7 +96,7 @@ public sealed partial class Creature : Actor
         if (!k.Loading) return;
         _move = Kind.Moves[move]; if (_move.Seconds != seconds) _move = _move with { Seconds = seconds };
         _mark.Visible = marked; if (marked) Lay(at, yaw);
-        Model.Position = new Vector3(0, -_sink, 0); Thaw(); Settle(0); Ghost(0);
+        Model.Position = new Vector3(0, -_sink, 0); Arm(!(Foe.GaveUp && Foe.Def.Surrenders)); Thaw(); Settle(0); Ghost(0);
     }
 
     private bool Spirit => Foe.Def.Tags.Contains("spirit");
@@ -101,6 +109,9 @@ public sealed partial class Creature : Actor
         var to = _player.Position - Position; var level = Mathf.Abs(to.Y) < 12; to.Y = 0; var gap = level ? to.Length() : 999;
         _timer -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * Slowing);
         if (_mood == Mood.Dead) { StepDead(dt); return; }
+        if (_mood == Mood.Gone) { StepGone(dt, to, gap); return; }
+        if (Foe.Spared) { Leave(); return; }   // the player let it go, or the fight ended without an answer
+        if (_mood is Mood.Yield or Mood.Flee) { if (Foe.GaveUp) StepGivenUp(dt, to, gap); else { Arm(true); GoHome(); } return; }
         // Far away and at peace: nothing to see, nothing to work out.
         if (!Angry && _mood != Mood.Home && gap > Asleep) { Visible = false; return; }
         Visible = true;
@@ -243,7 +254,7 @@ public sealed partial class Creature : Actor
     private void Hunt() { _mood = Mood.Chase; _timer = 6; _mark.Visible = false; }
     /// <summary>For filming: the same creature with more health. Call it before the fight starts.</summary>
     public void Toughen(double times) => Foe = new Foe { Def = Foe.Def, Level = Foe.Level, Lf = Foe.Lf, Armor = Foe.Armor, Hp = Foe.MaxHp * times, MaxHp = Foe.MaxHp * times };
-    public void Forget() { if (Solid) { Foe.Hp = Foe.MaxHp; Position = _feet is null ? Position : _home; Calm(); } }
+    public void Forget() { if (Solid) { Foe.Hp = Foe.MaxHp; Foe.GaveUp = false; Arm(true); Position = _feet is null ? Position : _home; Calm(); } }
 
     /// <summary>Someone reached for the chest.</summary>
     public void Wake()
@@ -330,7 +341,7 @@ public sealed partial class Creature : Actor
     /// <summary>Knocked off balance: whatever it was about to do doesn't happen. A spell already in the air still arrives.</summary>
     public void Stagger()
     {
-        if (!Solid || _mood == Mood.Strike && !_struck && !_move.Melee) return;
+        if (!Solid || Foe.GaveUp || _mood == Mood.Strike && !_struck && !_move.Melee) return;
         _mood = Mood.Stagger; _timer = (float)_fight.Life.Content.Config.Assumed.LiveCombat.StaggerSeconds; _mark.Visible = false; Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer);
     }
 
@@ -338,12 +349,50 @@ public sealed partial class Creature : Actor
     public void Hurt(Vector3 from, int step, float push = 0)
     {
         Flash(Colors.White, 0.45f); _shoveWay = Flat(Position - from).Normalized(); _shove = push > 0 ? Mathf.Sqrt(2 * Slowing * push) : (step == 2 ? 4.5f : 1.8f) * (Bulk < 0.5f ? 1.2f : 1);
-        if (!Foe.Alive) { _mood = Mood.Dead; _timer = 0; _mark.Visible = false; Show("down", 0.06f); return; }
+        if (!Foe.Alive) { _mood = Mood.Dead; _timer = 0; _mark.Visible = false; if (Clip != "down") Show("down", 0.06f); else Pace(1); if (Foe.GaveUp && Foe.Def.Surrenders) Betrayed?.Invoke(this); return; }
+        if (Foe.GaveUp) return;   // it only flinches
         if (!Angry || _mood == Mood.Warn) { _hidden = false; _angered = true; Hunt(); }
         // It only flinches between attacks: a swing never cancels a blow that is already marked.
         if (_mood is Mood.WindUp or Mood.Strike or Mood.Stagger) return;
         _mood = Mood.Hurt; _timer = push > 0 ? _shove / Slowing : 0.28f; Show("hurt", 0.03f);
     }
+
+    // ---- giving up -----------------------------------------------------------------
+
+    /// <summary>Nearly beaten. A thinking foe drops its blade, kneels and waits for the player's word. A beast runs.</summary>
+    public void GiveUp()
+    {
+        _mark.Visible = false; _angered = false; Wary = false;
+        if (!Foe.Def.Surrenders) { _mood = Mood.Flee; _timer = 0; return; }
+        _mood = Mood.Yield; _timer = KneelAt; Arm(false); Show("down", 0.1f);
+    }
+
+    private void StepGivenUp(float dt, Vector3 to, float gap)
+    {
+        Visible = true;
+        if (_mood == Mood.Yield) { if (_timer <= 0) Pace(0); _speed = 0; TurnToward(YawTo(to), 3, dt); Walk(_shoveWay * _shove * dt); }
+        else { Run(-to, dt); if (gap > Kind.GiveUp) _fight.GotAway(Foe); }
+        Settle(dt); Hang(dt);
+    }
+
+    private void Leave() { _mood = Mood.Gone; _dead = 0; _mark.Visible = false; }
+
+    /// <summary>It runs, out of the ruin or away from the player, is lost from sight, and stays away for a while. In the dungeon it comes back when its room fills again.</summary>
+    private void StepGone(float dt, Vector3 to, float gap)
+    {
+        _dead += dt; Visible = _dead < LeavesFor && gap < Asleep;
+        if (Visible) { Run(_den is null ? -to : Flat(_den.Way(Position, _den.Landing) - Position), dt); Settle(dt); Hang(dt); }
+        if (_den is null && _dead > _fight.Life.Content.Config.Spec.Sparing.StaysAwayDays * World.Days.DayMinutes * 60) Reset();
+    }
+
+    private void Run(Vector3 way, float dt)
+    {
+        if (way.LengthSquared() > 0.04f) TurnToward(YawTo(way), Kind.Turn, dt);
+        Show(Kind.RunClip, 0.2f, Kind.Floats ? 1 : Kind.Run / Kind.RunPace); _speed = Mathf.Lerp(_speed, Kind.Run, 1 - Mathf.Exp(-6 * dt)); Walk((Facing * _speed + _shoveWay * _shove) * dt);
+    }
+
+    /// <summary>With its blade in hand, or without it.</summary>
+    private void Arm(bool armed) { if (Part("sword") is { } blade) blade.Visible = armed; }
 
     private void StepDead(float dt)
     {

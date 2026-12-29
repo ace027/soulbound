@@ -160,7 +160,7 @@ public class PeopleTests
     public void ATownClosedToAGoblinStillHasSomebodyOutside()
     {
         var f = Play("goblin"); var posy = Who("posy_millard"); Assert.Null(f.Chat(posy)); Assert.Equal(TalkUse.Refused, f.Ask(posy, For("news"), By("plain")).Use); Assert.Empty(f.Life.People);
-        Assert.NotNull(f.Chat(Who("nan_sedge"))); Assert.NotNull(f.Chat(Who("osric_vane"))); f.Life.FormsTaken.Add("hobgoblin"); Assert.NotNull(f.Chat(posy));
+        Assert.NotNull(f.Chat(Who("nan_sedge"))); Assert.NotNull(f.Chat(Who("osric_vane"))); f.Life.FormsTaken.Add("hobgoblin"); Reputation.Begin(f.Life, null); Assert.NotNull(f.Chat(posy));
     }
 
     [Fact]

@@ -276,11 +276,11 @@ public class ItemTests
     [Fact]
     public void AMerchantPaysTwoFifthsAndAsksTheListedPrice()
     {
-        var f = With(Sword, suit: Jerkin); var own = f.Life.Belongings!; own.Coin = 120; var iron = Content.Materials["iron"];
+        var f = With(Sword, suit: Jerkin); f.Life.Standings["the_crown"].Now = 20; var own = f.Life.Belongings!; own.Coin = 120; var iron = Content.Materials["iron"];
         Assert.Equal(ItemUse.Done, f.Buy(iron)); Assert.Equal((110, 1), (own.Coin, own.Goods["iron"])); Assert.Equal(ItemUse.Done, f.Sell("iron", 1)); Assert.Equal(114, own.Coin); Assert.Empty(own.Goods); Assert.Equal(ItemUse.NotHere, f.Sell("iron", 1));
         var bow = Merchant.Gear(Content).Find(g => g.Kind == "bow")!; Assert.Equal(ItemUse.Done, f.Buy(bow)); Assert.Equal(14, own.Coin); Assert.Equal(ItemUse.TooPoor, f.Buy(bow)); Assert.Equal(ItemUse.NotForSale, f.Buy(Piece("bow", "moonwood", "masterwork"))); Assert.Equal(ItemUse.NotForSale, f.Buy(Content.Materials["steel"]));
-        var mine = own.Bag[0]; mine.Condition = 0.5; Assert.Equal(20, Merchant.Pays(Content, mine)); Assert.Equal(5, Merchant.RepairCost(Content, mine)); Assert.Equal(ItemUse.Done, f.Repair(mine)); Assert.Equal((9, 1.0), (own.Coin, mine.Condition)); Assert.Equal(ItemUse.NoNeed, f.Repair(mine));
-        mine.Condition = 0; Assert.Equal(25, Merchant.RepairCost(Content, mine)); Assert.Equal(ItemUse.TooPoor, f.Repair(mine)); mine.Condition = 1; Assert.Equal(ItemUse.Done, f.Sell(mine)); Assert.Equal(49, own.Coin);
+        var mine = own.Bag[0]; mine.Condition = 0.5; Assert.Equal(20, Merchant.Pays(Content, mine)); Assert.Equal(5, Merchant.RepairCost(f.Life, mine)); Assert.Equal(ItemUse.Done, f.Repair(mine)); Assert.Equal((9, 1.0), (own.Coin, mine.Condition)); Assert.Equal(ItemUse.NoNeed, f.Repair(mine));
+        mine.Condition = 0; Assert.Equal(25, Merchant.RepairCost(f.Life, mine)); Assert.Equal(ItemUse.TooPoor, f.Repair(mine)); mine.Condition = 1; Assert.Equal(ItemUse.Done, f.Sell(mine)); Assert.Equal(49, own.Coin);
         own.Bag.Add(new Gear { Kind = "sword", Material = "iron", Starting = true }); Assert.Equal(ItemUse.NotForSale, f.Sell(own.Bag[0]));
         f.Engage(Endless()); Assert.Equal(ItemUse.NotNow, f.Buy(iron));
     }
@@ -293,9 +293,12 @@ public class ItemTests
     }
 
     [Fact]
-    public void ATownThatTurnsOnAGoblinDoesNotTradeUntilItIsAHobgoblin()
+    public void ATownThatTurnsOnAGoblinTradesOnlyAtItsGateUntilItIsAHobgoblin()
     {
-        var f = With(Sword, race: "goblin"); f.Life.Belongings!.Coin = 100; Assert.Equal(ItemUse.NotHere, f.Buy(Content.Materials["iron"])); f.Life.FormsTaken.Add("hobgoblin"); Assert.Equal(ItemUse.Done, f.Buy(Content.Materials["iron"]));
+        var f = With(Sword, race: "goblin"); f.Life.Belongings!.Coin = 100; Assert.False(Merchant.Serves(f.Life, outside: false)); Assert.True(Merchant.Serves(f.Life, outside: true));   // the trader at the gate still does
+        Assert.Equal(ItemUse.Done, f.Buy(Content.Materials["iron"])); Assert.Equal(89, f.Life.Belongings.Coin);   // a tenth more
+        f.Life.FormsTaken.Add("hobgoblin"); Reputation.Begin(f.Life, null); Assert.True(Merchant.Serves(f.Life, outside: false));
+        f.Life.Standings["the_crown"].Now = -60; Assert.False(Merchant.Serves(f.Life, outside: true)); Assert.Equal(ItemUse.NotHere, f.Buy(Content.Materials["iron"]));
     }
 
     // ---- loot ---------------------------------------------------------------------------------------

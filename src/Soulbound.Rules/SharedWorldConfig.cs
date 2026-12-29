@@ -48,7 +48,6 @@ public sealed class SharedWorldAssumed
     public EconomyAssumed Economy { get; set; } = new();
     public GearAssumed Gear { get; set; } = new();
     public PvpAssumed Pvp { get; set; } = new();
-    public KarmaAssumed Karma { get; set; } = new();
     public VowAssumed Vow { get; set; } = new();
 }
 
@@ -104,8 +103,21 @@ public sealed class PvpAssumed
     public int ContestedInDuskMinTier { get; set; }
 }
 
-public sealed class KarmaAssumed
+/// <summary>Numbers tab, Sparing and promises.</summary>
+public sealed class SparingSpec
 {
+    /// <summary>Whoever can give up does so below this share of their health.</summary>
+    public double BelowHp { get; set; }
+    /// <summary>What part of their coin those who surrender hand over.</summary>
+    public double CoinShare { get; set; }
+    public double StaysAwayDays { get; set; }
+}
+
+/// <summary>Numbers tab, Karma values.</summary>
+public sealed class KarmaSpec
+{
+    public double Kindness { get; set; }
+    public double SurrenderedKill { get; set; }
     public double MuchWeakerKill { get; set; }
     public double VowKill { get; set; }
     public double ContestedVowMultiplier { get; set; }

@@ -22,6 +22,8 @@ public partial class BagScreen : CanvasLayer
     private Thing? _picked;
     private float _age;
     private bool _shop;
+    private Label _title = null!, _intro = null!;
+    private Control _card = null!, _middle = null!;
 
     public event Action? Closed;
     /// <summary>Something was laid on the ground.</summary>
@@ -35,21 +37,22 @@ public partial class BagScreen : CanvasLayer
     private LifeState Life => _fight.Life;
     private Belongings Own => Life.Belongings!;
 
-    public void Setup(ContentSet content, LiveCombat fight, bool shop)
+    public void Setup(ContentSet content, LiveCombat fight, bool shop, bool outside = false)
     {
-        _content = content; _fight = fight; _shop = shop; Layer = 4; var serves = !shop || Merchant.Serves(Life);
+        _content = content; _fight = fight; _shop = shop; Layer = 4; var serves = !shop || Merchant.Serves(Life, outside);
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
-        var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = shop ? Shop("heading") : Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
-        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = !serves ? "" : shop ? Shop("intro") : string.Join("   ·   ", new[] { Fed(), Ready() }.Where(t => t is not null)) is { Length: > 0 } now ? now : Say("intro"); Intro = intro.Text; Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
+        var title = _title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = shop ? Shop(outside ? "heading.outside" : "heading") : Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
+        var intro = _intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = !serves ? "" : shop ? Shop(Reputation.TierOf(Life, Reputation.TownRuler) >= Tier.Trusted ? "intro.trusted" : "intro") : string.Join("   ·   ", new[] { Fed(), Ready() }.Where(t => t is not null)) is { Length: > 0 } now ? now : Say("intro"); Intro = intro.Text; Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
         _coin = Hud.Text(Hud.Title, 22, Hud.Gold); _weight = Hud.Text(Hud.Strong, 13, Hud.Ink); foreach (var l in new[] { _coin, _weight }) l.HorizontalAlignment = HorizontalAlignment.Right;
         Ui.Pin(_all, _coin, 1, 0, new Vector2(-428, 20), new Vector2(400, 30)); Ui.Pin(_all, _weight, 1, 0, new Vector2(-628, 54), new Vector2(600, 20));
-        _columns = Hud.Stack<HBoxContainer>(24); var middle = Ui.Fill(_all, new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore }); middle.OffsetTop = 100; middle.OffsetBottom = -196; middle.OffsetLeft = 28; middle.OffsetRight = -28; middle.AddChild(_columns);
+        _columns = Hud.Stack<HBoxContainer>(24); var middle = _middle = Ui.Fill(_all, new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore }); middle.OffsetTop = 100; middle.OffsetBottom = -196; middle.OffsetLeft = 28; middle.OffsetRight = -28; middle.AddChild(_columns);
         _name = Hud.Text(Hud.Title, 22, Hud.Ink); _what = Ui.Para("", new Color("dde3f0"), 15); _facts = Hud.Text(Hud.Strong, 13, Hud.Gold); _answer = Hud.Text(Hud.Strong, 13, new Color("ffb36b")); _actions = Hud.Stack<HBoxContainer>(10); _actions.CustomMinimumSize = new Vector2(0, 42);
-        var card = Ui.Panel(Hud.Stack<HBoxContainer>(18, _name, _facts), _what, Hud.Stack<HBoxContainer>(18, _actions, _answer)); _facts.SizeFlagsVertical = _answer.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; Ui.Pin(_all, card, 1, 1, new Vector2(-988, -176), new Vector2(960, 150));
+        var card = _card = Ui.Panel(Hud.Stack<HBoxContainer>(18, _name, _facts), _what, Hud.Stack<HBoxContainer>(18, _actions, _answer)); _facts.SizeFlagsVertical = _answer.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; Ui.Pin(_all, card, 1, 1, new Vector2(-988, -176), new Vector2(960, 150));
         Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
+        if (!shop) { Standing = Ui.Button(Say("standing"), false, () => { if (_standing) LeaveStanding(); else LayStanding(); }); Ui.Pin(_all, Standing, 0, 1, new Vector2(28, -118), new Vector2(210, 42)); }
         if (serves) Lay(null);
-        else { var no = Ui.Centered(Hud.Title, 26, Hud.Gold); no.Text = Shop("refused", _content.Name("form", Evolution.TownForm)); no.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; _columns.AddChild(no); card.Visible = false; Count(); Refused = no.Text; Back.GrabFocus(); }
+        else { var no = Ui.Centered(Hud.Title, 26, Hud.Gold); no.Text = Shop(outside ? "refused.outside" : "refused"); no.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; _columns.AddChild(no); card.Visible = false; Count(); Refused = no.Text; Back.GrabFocus(); }
         Step(0);
     }
 
@@ -67,7 +70,7 @@ public partial class BagScreen : CanvasLayer
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
 
     /// <summary>One step back: first from the thing that was pressed, then out of the page.</summary>
-    public void Close() { if (_picked is { } thing) { _picked = null; Lay(thing); } else Closed?.Invoke(); }
+    public void Close() { if (_standing) LeaveStanding(); else if (_picked is { } thing) { _picked = null; Lay(thing); } else Closed?.Invoke(); }
 
     // ---- what lies on the page ----------------------------------------------------------
 
@@ -113,7 +116,7 @@ public partial class BagScreen : CanvasLayer
     private static bool Same(Thing a, Thing? b) => b is not null && (a.Gear is not null && b.Gear is not null && a.Where != Lies.Stock && b.Where != Lies.Stock ? ReferenceEquals(a.Gear, b.Gear) : a.Where == b.Where && a.Material == b.Material && (a.Gear?.Kind, a.Gear?.Aspect) == (b.Gear?.Kind, b.Gear?.Aspect));
     private string Named(Thing t) => t.Gear is { } g ? Things.Name(_content, g) : t.Material is { } m ? _content.Name("material", m) : Say(t.Where switch { Lies.Suit => "none", Lies.Main => Outfit.CanHold(Life) ? "bare" : "own", _ => "none" });
     private string Slot(Lies where) => Say(where switch { Lies.Main => "main", Lies.Off => "off", _ => "suit" });
-    private int Price(Thing t) => t.Where == Lies.Stock ? t.Gear is { } g ? Merchant.Asks(_content, g) : Merchant.Asks(_content, _content.Materials[t.Material!]) : t.Gear is { } mine ? Merchant.Pays(_content, mine) : Merchant.Pays(_content, _content.Materials[t.Material!]);
+    private int Price(Thing t) => t.Where == Lies.Stock ? t.Gear is { } g ? Merchant.Asks(Life, g) : Merchant.Asks(Life, _content.Materials[t.Material!]) : t.Gear is { } mine ? Merchant.Pays(_content, mine) : Merchant.Pays(_content, _content.Materials[t.Material!]);
 
     private Button Piece(Thing t, float wide)
     {
@@ -153,7 +156,7 @@ public partial class BagScreen : CanvasLayer
             else
             {
                 if (t.Where == Lies.Bag && !gear!.Starting) Add("sell", Shop("sell_one", Price(t)), () => _fight.Sell(gear));
-                if (gear!.Condition < 1) Add("repair", Shop("repair", Merchant.RepairCost(_content, gear)), () => _fight.Repair(gear));
+                if (gear!.Condition < 1) Add("repair", Shop("repair", Merchant.RepairCost(Life, gear)), () => _fight.Repair(gear));
             }
         }
         else if (t.Material is { } id) { if (_content.Materials[id].Use is { } use && _content.Materials[id].Kind != "kit") Add("use", Say(use.Meal is null ? "use" : "eat"), () => _fight.Use(id)); Add("drop", Say("drop"), () => Down(_fight.LayDown(id, 1))); if (t.Count > 1) Add("drop_all", Say("drop_all"), () => Down(_fight.LayDown(id, t.Count))); }
@@ -175,7 +178,7 @@ public partial class BagScreen : CanvasLayer
         if (!IsInsideTree() || IsQueuedForDeletion()) return; var t = _picked!; if (use == ItemUse.Done) { Lay(t); return; }
         _answer.Text = use switch
         {
-            ItemUse.TooPoor => Shop("poor", (t.Where == Lies.Stock ? Price(t) : Merchant.RepairCost(_content, t.Gear!)) - Own.Coin), ItemUse.TooHeavy => Shop("too_heavy"), ItemUse.NoNeed => Shop("whole"), ItemUse.CantHold => Say("cant_hold"), _ when Actions.ContainsKey("use") => Main.Refusal(_content, _fight, t.Material!, use), _ => Say("not_now"),
+            ItemUse.TooPoor => Shop("poor", (t.Where == Lies.Stock ? Price(t) : Merchant.RepairCost(Life, t.Gear!)) - Own.Coin), ItemUse.TooHeavy => Shop("too_heavy"), ItemUse.NoNeed => Shop("whole"), ItemUse.CantHold => Say("cant_hold"), _ when Actions.ContainsKey("use") => Main.Refusal(_content, _fight, t.Material!, use), _ => Say("not_now"),
         };
     }
 }

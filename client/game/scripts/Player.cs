@@ -281,14 +281,14 @@ public partial class Player : Actor
         if (!_swingDone && _swingAge >= hit - 0.05f && _swingAge - dt < hit - 0.05f) _effects.Slash(this, _swing.Step, Tall, Trail);
         if (!_swingDone && _swingAge >= hit)
         {
-            _swingDone = true;
+            _swingDone = true; var reached = new List<Creature>();
             foreach (var b in Creatures)
             {
                 var to = b.Position - Position; if (Mathf.Abs(to.Y) > 3) continue; to.Y = 0; var gap = to.Length() - b.Bulk;
-                if (!b.Solid || gap > SwingReach + (float)_fight.Reach - 0.6f || Mathf.RadToDeg(Facing.AngleTo(to)) > SwingHalfAngle) continue;
-                var damage = _fight.SwingLands(b.Foe, b.OffFace(Position));
-                if (damage > 0) Struck?.Invoke(b, damage, _swing.Step);
+                if (b.Solid && gap <= SwingReach + (float)_fight.Reach - 0.6f && Mathf.RadToDeg(Facing.AngleTo(to)) <= SwingHalfAngle) reached.Add(b);
             }
+            if (reached.Exists(b => !b.Yields)) reached.RemoveAll(b => b.Yields);   // a swing meant for someone else spares who kneels beside them
+            foreach (var b in reached) if (_fight.SwingLands(b.Foe, b.OffFace(Position)) is > 0 and var damage) Struck?.Invoke(b, damage, _swing.Step);
         }
         if (_swingAge >= length) { _swing = null; return Vector3.Zero; }
         // Close the gap before the blade arrives, but never push into the foe.

@@ -98,9 +98,9 @@ public sealed partial class SharedWorld
     /// <summary>In a town: mend what is worn, then sell what is carried. Merchants turn away whoever isn't welcome; they mend their own gear with a kit made from one unit.</summary>
     private void LookAfterGear(BotAgent bot)
     {
-        var l = bot.Life; var w = bot.World; var own = l.Belongings!; var purse = w.Wallet; var served = Merchant.Serves(l);
+        var l = bot.Life; var w = bot.World; var own = l.Belongings!; var purse = w.Wallet; var served = Merchant.Serves(l, outside: true);
         foreach (var g in own.Worn.Where(g => g.Condition < Eco.RepairBelowCondition))
-            if (served) { if (Merchant.RepairCost(_c, g) is var cost && purse.Coin >= cost) { Market.Burn(purse, cost, "repairs"); g.Condition = 1; } }
+            if (served) { if (Merchant.RepairCost(bot.Life, g) is var cost && purse.Coin >= cost) { Market.Burn(purse, cost, "repairs"); g.Condition = 1; } }
             else if (_c.Materials[g.Material].Grade is var grade && (grade == "common" ? purse[Good.Material] : w.Gear.Units.GetValueOrDefault(grade)) > 0)
             {
                 if (grade == "common") purse[Good.Material]--; else w.Gear.Units[grade]--;
@@ -111,7 +111,7 @@ public sealed partial class SharedWorld
         {
             if (g.Starting) continue;   // nobody buys what a life began with
             var made = g.Condition >= 1; var whole = new Gear { Kind = g.Kind, Material = g.Material, Quality = g.Quality, Aspect = g.Aspect };
-            if (GearRules.RepairFound && !made && Merchant.RepairCost(_c, g) is var cost && purse.Coin >= cost && Merchant.Pays(_c, whole) - cost > Merchant.Pays(_c, g)) { Market.Burn(purse, cost, "repairs"); w.CoinFrom["repairs of found gear"] = w.CoinFrom.GetValueOrDefault("repairs of found gear") - cost; g.Condition = 1; }
+            if (GearRules.RepairFound && !made && Merchant.RepairCost(bot.Life, g) is var cost && purse.Coin >= cost && Merchant.Pays(_c, whole) - cost > Merchant.Pays(_c, g)) { Market.Burn(purse, cost, "repairs"); w.CoinFrom["repairs of found gear"] = w.CoinFrom.GetValueOrDefault("repairs of found gear") - cost; g.Condition = 1; }
             EarnFrom(bot, Merchant.Pays(_c, g), made ? "gear made" : "gear found");
         }
         own.Bag.Clear();

@@ -7,7 +7,7 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// What grows, swims and can be mined in the Sunfields, each in its own spot. Whatever is taken grows back after a day of the world, and that is saved with the play under the spot's own name, so spots can be added or moved.
+/// What grows, swims and can be mined in the Sunfields, each in its own spot. Whatever is taken grows back after two days of the world, and that is saved with the play under the spot's own name, so spots can be added or moved.
 /// <see cref="LiveCombat.Gather"/> decides what comes of it.
 /// </summary>
 public sealed partial class Growing : Node3D

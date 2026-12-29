@@ -184,7 +184,7 @@ public sealed partial class LiveCombat
     {
         foreach (var foe in _lost.Where(l => Time >= l.Value || !l.Key.Alive).Select(l => l.Key).ToList()) _lost.Remove(foe);
         // Hiding ends no fight: the time in which no foe sees the player doesn't count as time without a blow.
-        if (InFight && _foes.Exists(f => f.Alive) && _foes.TrueForAll(f => !f.Alive || !Sees(f))) _lastBlow = Math.Max(_lastBlow, _fightStart) + seconds;
+        if (InFight && _foes.Exists(f => f.Fights) && _foes.TrueForAll(f => !f.Fights || !Sees(f))) _lastBlow = Math.Max(_lastBlow, _fightStart) + seconds;
         if (Life.Meal is { } meal && Life.PlayMinutes >= meal.UntilMinute) { Life.Meal = null; WithinLimits(); }
         foreach (var by in Life.Prepared.Where(p => Life.PlayMinutes >= p.Value).Select(p => p.Key).ToList()) Life.Prepared.Remove(by);
     }

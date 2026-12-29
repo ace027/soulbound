@@ -47,7 +47,7 @@ public sealed partial class LiveCombat
         if (Works(use) <= 0) return ItemUse.NoHelp;
         if (Stuck || Time < _busyUntil || Dodging || use.OnlyInPeace && !AtPeace) return ItemUse.NotNow;
         if (use.Potion && PotionReadyIn > 0) return ItemUse.NotYet;
-        IReadOnlyList<Foe> around = OnFoes(use) && near is not null ? [.. near(use.Meters).Where(f => f.Alive)] : [];
+        IReadOnlyList<Foe> around = OnFoes(use) && near is not null ? [.. near(use.Meters).Where(f => f.Fights)] : [];
         if (OnFoes(use) ? around.Count == 0 : !Needs(use)) return ItemUse.NoNeed;
         StopGathering(); LowerGuard(); CurrentSwing = null;
         if (use.Seconds <= 0) { Take(id, use, around); return ItemUse.Done; }

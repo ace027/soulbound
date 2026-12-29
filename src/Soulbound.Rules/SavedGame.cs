@@ -10,9 +10,9 @@ namespace Soulbound.Rules;
 public sealed class SavedGame
 {
     /// <summary>Raise this with any change an older version of the game must not touch, a new part included, because it would write the save again without it.</summary>
-    public const ushort Format = 8;   // 2 came with the last killer in the soul, 3 with things to carry, 4 with status effects and drinks, 5 with the people a life has met, 6 with stamina and hiding, 7 with reputation, legacy and karma (pull request 97), 8 with gathering, crafting and food
+    public const ushort Format = 8;   // 2 came with the last killer in the soul, 3 with things to carry, 4 with status effects and drinks, 5 with the people a life has met, 6 with stamina and hiding, 7 with reputation, legacy and karma from deeds, 8 with gathering, crafting and food
     /// <summary>The version of the running play: the fight, the dungeon, and where everyone in the game's world is. They point to the same creatures, so they are saved as one part. Raise it when any of them saves something new, and read that only <c>if (k.Since(...))</c>.</summary>
-    public const byte PlayFormat = 9;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt, 4 stamina, breath and sneaking, 5 the dice critical hits fall by, 6 the dangers of the land, 7 deep water, 8 who in the fight serves a faction (pull request 97), 9 gathering, work and potion effects
+    public const byte PlayFormat = 9;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt, 4 stamina, breath and sneaking, 5 the dice critical hits fall by, 6 the dangers of the land, 7 deep water, 8 who in the fight serves a faction, was struck or gave up, 9 gathering, work and potion effects
     private const int HashBytes = 32;
     private static readonly byte[] Magic = "SOULBOUND"u8.ToArray();
 
@@ -72,6 +72,7 @@ public sealed class SavedGame
         foreach (var id in life.Belongings?.Goods.Keys ?? Enumerable.Empty<string>()) Has(c.Materials.ContainsKey(id), id);
         foreach (var id in life.Begun.Keys) Has(c.Recipes.ContainsKey(id), id);
         foreach (var id in life.People.Keys) Has(c.People.ById.ContainsKey(id), id);
+        foreach (var id in life.Standings.Keys) Has(c.Factions.ById.ContainsKey(id), id);
         if (life.Birthright is { } born) Has(c.Birthrights.ContainsKey(born.Id), born.Id); foreach (var id in life.Titles.Concat(life.TitlesEarned)) Has(c.Titles.ContainsKey(id), id);
     }
 

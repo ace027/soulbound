@@ -1931,7 +1931,6 @@
       "affinityBonus": 0.25,
       "noveltyBonus": 0,
       "basicUnlockSpeedup": 0,
-      "hostileInTowns": true,
       "lockedSkill": {
         "id": "scavenger",
         "number": 210
@@ -2137,7 +2136,6 @@
       "affinityBonus": 0.25,
       "noveltyBonus": 0,
       "basicUnlockSpeedup": 0,
-      "hostileInTowns": true,
       "naturalAttackTags": [
         "water"
       ],
@@ -2308,7 +2306,6 @@
       "affinityBonus": 0.25,
       "noveltyBonus": 0,
       "basicUnlockSpeedup": 0,
-      "hostileInTowns": true,
       "lockedSkill": {
         "id": "brute_force",
         "number": 212

@@ -1,0 +1,42 @@
+namespace Soulbound.Rules;
+
+/// <summary>What a played life does to its name with the factions. <see cref="Reputation"/> knows what each deed is worth; this knows when one was done, and whether anyone saw it.</summary>
+public sealed partial class LiveCombat
+{
+    private readonly HashSet<Foe> _cameForMe = [];
+    /// <summary>Those of a faction the player has struck in this fight, and whether word of it is out.</summary>
+    private readonly Dictionary<Foe, bool> _wronged = [];
+
+    /// <summary>What a deed changed, by faction, the one it was done to first.</summary>
+    public event Action<IReadOnlyList<(string Faction, double By)>>? StandingChanged;
+    /// <summary>Whether somebody is watching who could tell of it. The caller knows who stands where.</summary>
+    public Func<bool>? Watched { get; set; }
+    /// <summary>Whether the player is so near a town that a creature defeated here is one less at its gates.</summary>
+    public Func<bool>? NearTown { get; set; }
+
+    private FactionRules Factions => _c.Factions.Rules;
+
+    private void Tell(List<(string Faction, double By)> changed) { if (changed.Count > 0) StandingChanged?.Invoke(changed); }
+    private void Deed(string faction, string deed, bool held = false) => Tell(Reputation.Deed(Life, faction, Factions.Deeds[deed], held));
+
+    /// <summary>It turned on the player, not the player on it. Striking back still costs, but alone it makes nobody Hunted.</summary>
+    private void ComesForMe(Foe foe) { if (!_foes.Contains(foe)) _cameForMe.Add(foe); }
+
+    /// <summary>A blow landed on someone who serves a faction. If nobody saw it, only they can tell, and only if they live.</summary>
+    private void Wrong(Foe foe)
+    {
+        if (foe.Def.Faction is not { } side) return;
+        var seen = Watched?.Invoke() == true; var held = _cameForMe.Contains(foe); var known = _wronged.GetValueOrDefault(foe);
+        if (seen && !known) Deed(side, "struck", held);
+        _wronged[foe] = known || seen;
+        if (seen && !foe.Alive) Deed(side, foe.Def.GuardsTown ? "guard_killed" : "member_killed", held);
+    }
+
+    /// <summary>The fight is over: whoever lived through it unseen tells of it now, and a town thanks whoever keeps its fields safe.</summary>
+    private void Settle()
+    {
+        foreach (var (foe, known) in _wronged) if (!known && foe.Alive) Deed(foe.Def.Faction!, "struck", _cameForMe.Contains(foe));
+        if (!Fallen && NearTown?.Invoke() == true) foreach (var foe in _result.Killed.Concat(_result.Spared)) if (foe.Def.Faction is null && foe.Def.AttacksFirst(Life)) Tell(Reputation.SmallDeed(Life, Reputation.TownRuler));
+        _wronged.Clear(); _cameForMe.Clear();
+    }
+}

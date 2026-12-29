@@ -340,22 +340,31 @@ public static class Loot
 /// <summary>Why something can't be done with an item.</summary>
 public enum ItemUse { Done, NotNow, NotHere, TooPoor, TooHeavy, NotForSale, NoNeed, CantHold, NoHelp, NotYet }
 
-/// <summary>A town merchant: Common materials, Standard gear and shards, at the listed price. They pay two fifths of it.</summary>
+/// <summary>A town merchant: Common materials, Standard gear and shards, at the listed price, and a tenth more for those the town doesn't trust. They pay everyone two fifths of the listed price.</summary>
 public static class Merchant
 {
-    /// <summary>Most towns turn some races away, until a form is welcome there.</summary>
-    public static bool Serves(LifeState l) => Evolution.WelcomeInTowns(l);
+    /// <summary>The stalls trade with whoever the town lets in, and the trader outside its gate with everybody who isn't Hunted.</summary>
+    public static bool Serves(LifeState l, bool outside) => outside ? Reputation.TierOf(l, Reputation.TownRuler) > Tier.Hunted : Reputation.TownOpen(l);
+    /// <summary>What is asked of this life, against the listed price.</summary>
+    private static double Markup(LifeState l) => Reputation.TierOf(l, Reputation.TownRuler) >= Tier.Trusted ? 1 : 1 + l.Content.Factions.Rules.Wary;
 
     public static List<MaterialDef> Materials(ContentSet c) => [.. c.Materials.Values.Where(m => m.Sold)];
     public static List<Gear> Gear(ContentSet c) => [.. Outfit.Common(c)];
 
     private static int Up(double coin) => Math.Max(1, (int)Math.Ceiling(coin - 1e-9));
     private static int Down(double coin) => Math.Max(1, (int)Math.Floor(coin + 1e-9));
+    /// <summary>The listed price, which those the town trusts pay.</summary>
     public static int Asks(ContentSet c, MaterialDef m) => Up(Outfit.Price(c, m));
     public static int Asks(ContentSet c, Gear g) => Up(Outfit.Price(c, g));
+    public static int Asks(LifeState l, MaterialDef m) => Up(Outfit.Price(l.Content, m) * Markup(l));
+    public static int Asks(LifeState l, Gear g) => Up(Outfit.Price(l.Content, g) * Markup(l));
     public static int Pays(ContentSet c, MaterialDef m) => Down(Outfit.Price(c, m) * c.Config.Spec.Economy.SellToNpcFraction);
     /// <summary>What they give for a piece as it is now: worn gear is worth less.</summary>
     public static int Pays(ContentSet c, Gear g) => Down(Outfit.Price(c, g) * c.Config.Spec.Economy.SellToNpcFraction * g.Condition);
     /// <summary>A full repair costs a tenth of the price, a partial one less. Something broken costs a quarter.</summary>
-    public static int RepairCost(ContentSet c, Gear g) => Up(g.Broken ? Outfit.Price(c, g) * c.Config.Spec.Items.BrokenRepairFraction : Economy.RepairCost(c.Config.Spec.Economy, Outfit.Price(c, g), g.Condition));
+    public static int RepairCost(LifeState l, Gear g)
+    {
+        var spec = l.Content.Config.Spec; var price = Outfit.Price(l.Content, g);
+        return Up((g.Broken ? price * spec.Items.BrokenRepairFraction : Economy.RepairCost(spec.Economy, price, g.Condition)) * Markup(l));
+    }
 }

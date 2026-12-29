@@ -167,7 +167,7 @@ public sealed partial class SharedWorld
         if (!turningEnded && w.Wallet.Coin > 0) Market.Burn(w.Wallet, w.Wallet.Coin, "lost at death");
         if (On.Gear) w.GearLives.Add(new GearLife(bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.Gear.WornAt.GetValueOrDefault("fine", -1), w.Gear.WornAt.GetValueOrDefault("masterwork", -1), w.Gear.WornAt.GetValueOrDefault("legendary", -1), w.Gear.Fights, w.Gear.FightsBroken, w.Gear.Kits));
         w.Lives.Add(new WorldLife(bot.Id, bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.VowTaken, l.Oathbreaker, l.PlayerKills, w.Wallet.Coin,
-            Pvp.KarmaPull(_c.Config.Assumed.SharedWorld.Karma, bot.Soul.Mercy), Pvp.KarmaPull(_c.Config.Assumed.SharedWorld.Karma, bot.Soul.Cruelty), bot.Soul.Lives <= 1));
+            Karma.Pull(_c.Config.Spec.Karma, bot.Soul.Mercy), Karma.Pull(_c.Config.Spec.Karma, bot.Soul.Cruelty), bot.Soul.Lives <= 1));
     }
 
     // ------------------------------------------------------------- economy
@@ -189,6 +189,12 @@ public sealed partial class SharedWorld
             if (w.Rng.NextDouble() < Eco.MaterialDropChance) w.Wallet[Good.Material]++;
             if (foe.Def.Tier is "lesser" or "common" && w.Rng.NextDouble() < Eco.ShardDropChance) w.Wallet[Good.Shard]++;
         }
+    }
+
+    /// <summary>Those who surrender hand over half their coin, and nothing else. A beast that runs leaves nothing.</summary>
+    public void OnSpared(BotAgent bot, List<Foe> spared, int party)
+    {
+        if (On.Economy) foreach (var foe in spared) if (foe.Def.Surrenders) Earn(bot, Economy.CreatureCoin(_c.Config.Spec.Economy, foe.Def.Tier, party) * _c.Config.Spec.Sparing.CoinShare, "creature drops");
     }
 
     public void OnGather(BotAgent bot, int node, bool ore)
@@ -334,7 +340,7 @@ public sealed partial class SharedWorld
             {
                 row = Log("killed");
                 al.PlayerKills += bountied ? 0 : 1;
-                if (On.Karma) a.Soul.Cruelty += Pvp.CrueltyFor(_c.Config, weaker, vow, bountied, zone);
+                if (On.Karma) Karma.Cruel(al, Pvp.CrueltyFor(_c.Config, weaker, vow, bountied, zone));
                 if (Pvp.EarnsRewards(weaker, vow, bountied))
                 {
                     var spec = _c.Config.Spec.Affinity;

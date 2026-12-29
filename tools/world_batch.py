@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from batch import MIN_LIVES, has_died, parse_seeds, spread
 
 PEOPLE = ['fighter', 'explorer', 'crafter', 'peaceful', 'casual', 'griefer']
+KINDS = {'a Humanoid': ('human', 'elf', 'dwarf', 'beastfolk'), 'a Spirit': ('wisp', 'dryad', 'elemental', 'fae', 'mycelium'), 'a Monster': ('slime', 'goblin', 'lamia', 'ogre'), 'an Undead': ('skeleton', 'ghoul', 'revenant', 'banshee')}
 
 def metrics(rep):
     """name -> [value, unit, sample size]. None means not defined in this seed."""
@@ -66,6 +67,17 @@ def metrics(rep):
         for key, label in (('MercyPull', 'mercy'), ('CrueltyPull', 'cruelty')):   # reports from before run 13 hold one net number instead
             if ws and key in ws[0]: put(f'{label} pull at the end of a life, {name} (0 to 1)', st.median([x[key] for x in ws]), 'rate', len(ws))
         put(f'reborn as a Monster, {name}', ratio(sum(x['RaceId'] in ('slime', 'goblin', 'lamia', 'ogre') for x in re), len(re)), 'share', len(re))
+    # How different souls have become after ten lives, and what karma does to the draw.
+    ended = {}
+    for x in W: ended.setdefault(x['BotId'], []).append(x)
+    old = [ls[9] for ls in ended.values() if len(ls) >= 10]
+    if W and 'MercyPull' in W[0]:
+        for key, label in (('MercyPull', 'mercy'), ('CrueltyPull', 'cruelty')):
+            v = sorted(x[key] for x in old)
+            for q, name in ((.1, 'the lowest tenth of souls'), (.5, 'the middle soul'), (.9, 'the highest tenth of souls')): put(f'{label} pull after ten lives, {name}', v[min(len(v) - 1, int(q * len(v)))] if v else None, 'rate', len(v))
+            for p in PEOPLE: ps = [x[key] for x in old if x['Personality'] == p]; put(f'{label} pull after ten lives, {p}', st.median(ps) if ps else None, 'rate', len(ps))
+    again = [x for x in W if not x['First']]
+    for name, races in KINDS.items(): put(f'reborn as {name}', ratio(sum(x['RaceId'] in races for x in again), len(again)), 'share', len(again))
     n = len(W); mint = sum(w['minted'].values())
     put('prices at the end, start = 1', w['index'][-1], 'rate', n)
     put('fastest price rise, per in-game week', w['worstWeeklyInflation'], 'share', n)

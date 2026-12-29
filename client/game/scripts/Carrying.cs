@@ -74,11 +74,12 @@ public partial class Main
     private const float StallReach = 3.4f;
     private (string Word, Action Use)? OfferStall() => _fight.InFight || Dungeon.Under(_player.Position) || !Town.Stalls.Any(s => s.DistanceTo(new Vector2(_player.Position.X, _player.Position.Z)) < StallReach) ? null : ("trade", () => OpenBag(shop: true));
 
-    private void OpenBag(bool shop = false)
+    /// <param name="outside">The trader is the one outside the gate, who serves almost anyone.</param>
+    private void OpenBag(bool shop = false, bool outside = false)
     {
         if (_bag is not null || _skills is not null || _weaving is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        Pause(true); AddChild(_bag = new BagScreen()); _bag.Setup(_content, _fight, shop); _bag.Closed += CloseBag; _bag.Laid += find => _piles.Lay(find, AtFeet());
+        Pause(true); AddChild(_bag = new BagScreen()); _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.Laid += find => _piles.Lay(find, AtFeet());
         if (_bot is null) Hold(false);
     }
 

@@ -103,8 +103,6 @@ public sealed class RaceDef
     public double NoveltyBonus { get; set; }
     public double BasicUnlockSpeedup { get; set; }
     public RaceSkill LockedSkill { get; set; } = new();
-    /// <summary>The race's hard limit: most towns turn on it. Only the played game has guards who act on this.</summary>
-    public bool HostileInTowns { get; set; }
     /// <summary>A body that can't hold or wear gear. Its own claws and hide get better by stage.</summary>
     public bool NoGear { get; set; }
     /// <summary>It is armor itself, so it wears none. It can hold weapons.</summary>
@@ -139,8 +137,13 @@ public sealed class CreatureDef
     public bool Provoked { get; set; }
     /// <summary>Race categories it hunts on sight.</summary>
     public string[] Hunts { get; set; } = [];
-    /// <summary>It guards a town, so it turns on races that towns are hostile to.</summary>
+    /// <summary>It guards a town, so it turns on those the town keeps out.</summary>
     public bool GuardsTown { get; set; }
+    /// <summary>The faction it serves, whose people take it amiss when it is hurt. Null for all who serve nobody, such as raiders and bandits.</summary>
+    public string? Faction { get; set; }
+    /// <summary>What it does when it is nearly beaten: a thinking foe "surrenders" and a beast "flees". Null for what never gives up: constructs, elementals, mindless undead, leaders, the brave, and guards at their post.</summary>
+    public string? GivesUp { get; set; }
+    [JsonIgnore] public bool Surrenders => GivesUp == "surrenders";
     /// <summary>The material in its body. Null for creatures the played game hasn't got yet.</summary>
     public string? Drops { get; set; }
     /// <summary>The meat a beast always leaves.</summary>
@@ -148,10 +151,8 @@ public sealed class CreatureDef
     /// <summary>What a person may be wearing. People leave this instead of a material.</summary>
     public string[] Wears { get; set; } = [];
 
-    public bool AttacksFirst(RaceDef race) => AttacksFirst(race, !race.HostileInTowns);
-    /// <summary>Whether it goes for this life unprovoked. A form can win a race's welcome in towns.</summary>
-    public bool AttacksFirst(LifeState life) => AttacksFirst(life.Race, Evolution.WelcomeInTowns(life));
-    private bool AttacksFirst(RaceDef race, bool welcome) => !Provoked || Hunts.Contains(race.Category) || GuardsTown && !welcome;
+    /// <summary>Whether it goes for this life unprovoked.</summary>
+    public bool AttacksFirst(LifeState life) => !Provoked || Hunts.Contains(life.Race.Category) || GuardsTown && !Reputation.TownOpen(life);
 }
 
 public sealed class RegionDef
@@ -198,6 +199,8 @@ public sealed class ContentSet
     public IReadOnlyDictionary<string, Recipe> Recipes => _recipes ??= Crafting.All(this);
     /// <summary>The named people of the played world, and how they judge a soul. The simulator has none.</summary>
     public required PeopleSet People { get; init; }
+    /// <summary>The powers of the world, and what deeds are worth to them.</summary>
+    public required FactionSet Factions { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -244,6 +247,7 @@ public sealed class ContentSet
         var items = Read<ItemsFile>("items.json", f => f.SchemaVersion);
         foreach (var (def, name, now) in Crafting.Follow(config, [.. items.Materials], items.Recipes, strings.Strings).ToList()) { items.Materials.Add(def); strings.Strings[$"material.{def.Id}.name"] = name; if (now is not null) strings.Strings[$"material.{def.Id}.now"] = now; }
         var people = Read<PeopleSet>("people.json", f => f.SchemaVersion);
+        var factions = Read<FactionSet>("factions.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -259,6 +263,7 @@ public sealed class ContentSet
             Materials = items.Materials.ToDictionary(m => m.Id),
             Gear = items.Items.ToDictionary(g => g.Id),
             People = people,
+            Factions = factions,
         };
     }
 
@@ -337,6 +342,7 @@ public static class ContentValidator
         CheckItems(c, errs);
         CheckRecipes(c, errs);
         CheckPeople(c, errs);
+        CheckFactions(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -456,6 +462,25 @@ public static class ContentValidator
             foreach (var t in m.Tags) if (!c.Tags.Contains(t)) errs.Add($"manner {m.Id}: unknown tag '{t}'");
             Text($"ui.talk.manner.{m.Id}"); Text($"ui.talk.no.{m.Id}.1"); Text($"ui.talk.no.{m.Id}.2");
         }
+    }
+
+    private static void CheckFactions(ContentSet c, List<string> errs)
+    {
+        var set = c.Factions; var known = set.Factions.Select(f => f.Id).ToHashSet(); if (known.Count != set.Factions.Count) errs.Add("two factions share an id");
+        foreach (var f in set.Factions)
+        {
+            if (!c.Strings.ContainsKey($"faction.{f.Id}.name")) errs.Add($"faction {f.Id}: no name in strings.en.json");
+            foreach (var (others, mine) in new[] { (f.Allies, (Func<FactionDef, string[]>)(o => o.Allies)), (f.Feuds, o => o.Feuds) })
+                foreach (var id in others) if (set.Factions.Find(o => o.Id == id) is not { } other) errs.Add($"faction {f.Id}: unknown faction '{id}'"); else if (!mine(other).Contains(f.Id)) errs.Add($"faction {f.Id}: '{id}' doesn't feel the same");
+        }
+        foreach (var (who, by) in set.Starts)
+        {
+            if (!c.Races.ContainsKey(who) && c.Races.Values.All(r => r.Category != who)) errs.Add($"faction starts: unknown race or category '{who}'");
+            foreach (var (id, v) in by) if (!known.Contains(id) || Math.Abs(v) > set.Rules.StartLimit) errs.Add($"faction starts of {who}: '{id}' is unknown or out of range");
+        }
+        foreach (var r in c.Races.Values) if (!set.Starts.ContainsKey(r.Id) && !set.Starts.ContainsKey(r.Category)) errs.Add($"race {r.Id}: no faction regards it in any way");
+        foreach (var p in c.People.People) if (!known.Contains(p.Faction)) errs.Add($"person {p.Id}: unknown faction '{p.Faction}'");
+        foreach (var cr in c.Creatures.Values) if (cr.Faction is { } side && !known.Contains(side)) errs.Add($"creature {cr.Id}: unknown faction '{side}'");
     }
 
     private static void CheckRaces(ContentSet c, List<string> errs)
