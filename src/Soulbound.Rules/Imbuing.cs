@@ -32,7 +32,7 @@ public sealed class EnchantingRules
 public sealed class RuneRules
 {
     public string Skill { get; set; } = "";
-    /// <summary>Forms that carve as if they knew the skill.</summary>
+    /// <summary>Forms that carve as if they knew the skill and had the craft rank for it.</summary>
     public string[] Forms { get; set; } = [];
     public string Crystal { get; set; } = "";
     public double Minutes { get; set; }
@@ -79,9 +79,12 @@ public sealed class ImbuedItems
 }
 
 /// <summary>What keeps a life from working on an item or using it.</summary>
-public enum ImbueUse { Ready, NotHere, WrongItem, NotYours, TooStrong, NeedsSkill, TooHard, Lacking, NoSlot, AlreadyOn, Broken, Empty, Wait, NotNow, Full }
+public enum ImbueUse { Ready, NotHere, WrongItem, NotYours, TooStrong, NeedsSkill, TooHard, Lacking, Asleep, NoSlot, AlreadyOn, Broken, Empty, Wait, NotNow, Full }
 
-/// <summary>A charge that was used: the spell, how the cast ended, how much of its power lands, and what it takes from the wielder.</summary>
+/// <summary>
+/// A charge that was used: the spell, how the cast ended, how much of its power lands, and what it takes from the wielder.
+/// A kill with it, or with a reaction it set off, is a kill. It counts for no deed about spells, casts, or hits and kills with an element, and feeds no affinity, or a bought wand would earn skills.
+/// </summary>
 public sealed record Discharge(SkillDef Spell, HitPlan? Plan, CastEnd End, double Lands, double Backlash);
 
 /// <summary>Enchanting and runes for one life: the work, the charges, and what worn runes add.</summary>
@@ -111,13 +114,14 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     {
         if (!Mine(g)) return ImbueUse.NotHere;
         if (_c.Gear[g.Kind] is not { Natural: false } def || !Rules.Slots.Contains(def.Slot)) return ImbueUse.WrongItem;
-        if (!life.Skills.ContainsKey(spell) || _c.Skills[spell].Weave is not { } weave || Rules.NeverShapes.Contains(weave.Shape)) return ImbueUse.NotYours;
+        if (!life.Skills.ContainsKey(spell) || _c.Skills[spell].Weave is not { } weave || Rules.NeverShapes.Contains(weave.Shape) || growth.Record.UsedUp.ContainsKey(spell)) return ImbueUse.NotYours;
+        if (!growth.Works(spell)) return ImbueUse.Asleep;
         if (!Rules.Holds.TryGetValue(crystal, out var most) || weave.Power > most) return ImbueUse.TooStrong;
         if (!growth.Knows(Rules.Skill) && !Rules.Untaught.Contains(crystal)) return ImbueUse.NeedsSkill;
         return TooHard(crystal) ? ImbueUse.TooHard : Has(crystal) ? ImbueUse.Ready : ImbueUse.Lacking;
     }
 
-    /// <summary>Set the weave. The crystal is spent, and a weave that was there is lost with its own.</summary>
+    /// <summary>Set the weave. The crystal is spent, and a weave that was there is lost with its own. Every time counts as one item infused.</summary>
     public ImbueUse Enchant(Gear g, string spell, string crystal)
     {
         if (CanEnchant(g, spell, crystal) is not ImbueUse.Ready and var why) return why;
@@ -137,8 +141,11 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
         return g.Broken ? ImbueUse.Broken : set.Charges < 1 - 1e-9 ? ImbueUse.Empty : now < _nextAt ? ImbueUse.Wait : ImbueUse.Ready;
     }
 
+    /// <summary>The cast from an item was interrupted, as any spell can be. The charge is kept, but the wait begins.</summary>
+    public void Interrupt(double now) => _nextAt = now + Rules.WaitSeconds;
+
     /// <summary>
-    /// Use a charge at a moment in seconds. Null if it can't be used. The spell has its own power, whatever the wielder's gear, runes and spell skills are, and it teaches no magic.
+    /// Use a charge at a moment in seconds, when its cast is done: it takes as long as the spell's own. Null if it can't be used. The spell has its own power, whatever the wielder's gear, runes and spell skills are, and it teaches no magic.
     /// The dice are only thrown for a weave that doesn't hold completely; what the wielder wears changes nothing about that.
     /// </summary>
     public Discharge? Trigger(Gear g, double now, Func<double> dice)
@@ -174,7 +181,9 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
     // ---- runes ------------------------------------------------------------------------------
 
     public int Slots(Gear g) => _c.Gear[g.Kind].Natural ? 0 : Runes.Slots[g.Quality];
-    private bool Carves => growth.Knows(Runes.Skill) || Runes.Forms.Any(life.FormsTaken.Contains);
+    private bool Carves => growth.Knows(Runes.Skill) || Smith;
+    /// <summary>A form that carves as if it knew the skill and had the rank for it.</summary>
+    private bool Smith => Runes.Forms.Any(life.FormsTaken.Contains);
 
     /// <summary>Whether this life can carve a rune. In a full item it takes the place of <paramref name="instead"/>.</summary>
     public ImbueUse CanCarve(Gear g, string rune, string? instead = null)
@@ -184,7 +193,7 @@ public sealed class Imbuing(LifeState life, SkillGrowth growth, ImbuedItems item
         var on = items.Of(g)?.Runes ?? [];
         if (on.Contains(rune)) return ImbueUse.AlreadyOn;
         if (instead is null ? on.Count >= Slots(g) : !on.Contains(instead)) return ImbueUse.NoSlot;
-        return !Carves ? ImbueUse.NeedsSkill : TooHard(Runes.Crystal) ? ImbueUse.TooHard : Has(Runes.Crystal) ? ImbueUse.Ready : ImbueUse.Lacking;
+        return !Carves ? ImbueUse.NeedsSkill : !Smith && TooHard(Runes.Crystal) ? ImbueUse.TooHard : Has(Runes.Crystal) ? ImbueUse.Ready : ImbueUse.Lacking;
     }
 
     /// <summary>Carve it for good. A rune whose place it takes is lost with its crystal.</summary>

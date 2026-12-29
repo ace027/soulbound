@@ -75,6 +75,22 @@ public class ImbuingTests
     }
 
     [Fact]
+    public void AnInterruptedCastKeepsItsChargeButTheWaitBegins()
+    {
+        var (_, w, g) = Start("wand", "standard", "human", 0, "enchanting", "ember_bolt"); w.Enchant(g, "ember_bolt", "shard");
+        w.Interrupt(10); Assert.Equal(6, w.Items.Of(g)!.Weave!.Charges); Assert.Equal(ImbueUse.Wait, w.CanTrigger(g, 39.9)); Assert.Equal(ImbueUse.Ready, w.CanTrigger(g, 40));
+    }
+
+    [Fact]
+    public void OnlyASkillThatIsAwakeAndNotUsedUpGivesItsWeave()
+    {
+        var (l, _, g) = Start("sword", "standard", "human", 0, "enchanting", "ember_bolt"); var record = new GrowthRecord(); var w = new Imbuing(l, new SkillGrowth(l, record), new ImbuedItems());
+        Assert.Equal(ImbueUse.Ready, w.CanEnchant(g, "ember_bolt", "shard")); record.Asleep.Add("ember_bolt"); Assert.Equal(ImbueUse.Asleep, w.CanEnchant(g, "ember_bolt", "shard")); record.Asleep.Clear();
+        l.ClockMinutes += 1e6; Assert.Equal(ImbueUse.Asleep, w.CanEnchant(g, "ember_bolt", "shard")); LifeEngine.Touch(l, "ember_bolt"); Assert.Equal(ImbueUse.Ready, w.Enchant(g, "ember_bolt", "shard"));
+        record.UsedUp["ember_bolt"] = new(10, "tide_bolt"); Assert.Equal(ImbueUse.NotYours, w.CanEnchant(g, "ember_bolt", "shard")); Assert.NotNull(w.Trigger(g, 0, NoDice));   // what is set already stays
+    }
+
+    [Fact]
     public void ALeylineFillsWhatIsHeldInAHundredSecondsAndACasterOneChargeForTheWeavesMotes()
     {
         var (l, w, g) = Start("sword", "standard", "human", 0, "enchanting", "ember_bolt"); w.Enchant(g, "ember_bolt", "shard"); var set = w.Items.Of(g)!.Weave!; var cost = l.Content.Skills["ember_bolt"].Weave!.Cost;
@@ -132,7 +148,7 @@ public class ImbuingTests
     [Fact]
     public void OnlyThoseWhoKnowRunecraftOrTheRunesmithCarve()
     {
-        var (l, w, g) = Start("sword", "fine", "dwarf", 20); Assert.Equal(ImbueUse.NeedsSkill, w.Carve(g, "rune_of_stone")); l.FormsTaken.Add("runesmith"); Assert.Equal(ImbueUse.Ready, w.Carve(g, "rune_of_stone"));
+        var (l, w, g) = Start("sword", "fine", "dwarf"); Assert.Equal(ImbueUse.NeedsSkill, w.Carve(g, "rune_of_stone")); l.FormsTaken.Add("runesmith"); Assert.Equal(ImbueUse.Ready, w.Carve(g, "rune_of_stone"));
         var (_, novice, item) = Start("sword", "fine", "human", 0, "runecraft"); Assert.Equal(ImbueUse.TooHard, novice.Carve(item, "rune_of_stone"));
         var growth = new GrowthRecord(); growth.UsedUp["runecraft"] = new(10, "golem_lord"); var (other, _, sword) = Start("sword", "fine", "human", 20); Assert.Equal(ImbueUse.Ready, new Imbuing(other, new SkillGrowth(other, growth), new ImbuedItems()).CanCarve(sword, "rune_of_stone"));   // used up still counts as known
     }
