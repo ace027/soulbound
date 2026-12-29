@@ -36,6 +36,11 @@ public partial class BagScreen : CanvasLayer
     /// <summary>What can be done with the thing that was pressed, by the ids below.</summary>
     internal Dictionary<string, Button> Actions { get; } = [];
     internal Button Back { get; private set; } = null!;
+    /// <summary>Opens the forge's page, for a race that needs no forge.</summary>
+    internal Button? Forge { get; private set; }
+    /// <summary>Where the rows end: above the buttons, of which a Dwarf has one more.</summary>
+    private float Low => Forge is null ? -196 : -234;
+    public event Action? ToForge;
     internal string Told => _answer.Text;
     private LifeState Life => _fight.Life;
     private Belongings Own => Life.Belongings!;
@@ -46,7 +51,7 @@ public partial class BagScreen : CanvasLayer
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = _title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = shop ? Shop(outside ? "heading.outside" : "heading") : Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
-        var intro = _intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = !serves ? "" : shop ? Shop(Reputation.TierOf(Life, Reputation.TownRuler) >= Tier.Trusted ? "intro.trusted" : "intro") : string.Join("   ·   ", new[] { Fed(), Ready() }.Where(t => t is not null)) is { Length: > 0 } now ? now : Say("intro"); Intro = intro.Text; Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
+        var intro = _intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = !serves ? "" : shop ? Shop(Reputation.TierOf(Life, Reputation.TownRuler) >= Tier.Trusted ? "intro.trusted" : "intro") : string.Join("   ·   ", new[] { Fed(), Prepared() }.Where(t => t is not null)) is { Length: > 0 } now ? now : Say("intro"); Intro = intro.Text; Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
         _coin = Hud.Text(Hud.Title, 22, Hud.Gold); _weight = Hud.Text(Hud.Strong, 13, Hud.Ink); foreach (var l in new[] { _coin, _weight }) l.HorizontalAlignment = HorizontalAlignment.Right;
         Ui.Pin(_all, _coin, 1, 0, new Vector2(-428, 20), new Vector2(400, 30)); Ui.Pin(_all, _weight, 1, 0, new Vector2(-628, 54), new Vector2(600, 20));
         _columns = Hud.Stack<HBoxContainer>(24); var middle = _middle = Ui.Fill(_all, new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore }); middle.OffsetTop = 100; middle.OffsetBottom = -196; middle.OffsetLeft = 28; middle.OffsetRight = -28; middle.AddChild(_columns);
@@ -54,6 +59,7 @@ public partial class BagScreen : CanvasLayer
         var card = _card = Ui.Panel(Hud.Stack<HBoxContainer>(18, _name, _facts), _what, Hud.Stack<HBoxContainer>(18, _actions, _answer)); _facts.SizeFlagsVertical = _answer.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; Ui.Pin(_all, card, 1, 1, new Vector2(-988, -176), new Vector2(960, 150));
         Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
         if (!shop) { Standing = Ui.Button(Say("standing"), false, () => { if (_standing) LeaveStanding(); else LayStanding(); }); Ui.Pin(_all, Standing, 0, 1, new Vector2(28, -118), new Vector2(210, 42)); Quests = Ui.Button(Say("quests"), false, () => AsksQuests?.Invoke()); Ui.Pin(_all, Quests, 0, 1, new Vector2(28, -170), new Vector2(210, 42)); }
+        if (!shop && Crafting.Anywhere(Life, Crafting.Forge)) { Forge = Ui.Button(content.Name("skill", Life.Race.LockedSkill.Id), false, () => ToForge?.Invoke()); Ui.Pin(_all, Forge, 0, 1, new Vector2(28, -222), new Vector2(210, 42)); _middle.OffsetBottom = Low; }
         if (serves) Lay(null);
         else { var no = Ui.Centered(Hud.Title, 26, Hud.Gold); no.Text = Shop(outside ? "refused.outside" : "refused"); no.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; _columns.AddChild(no); card.Visible = false; Count(); Refused = no.Text; Back.GrabFocus(); }
         Step(0);
@@ -67,7 +73,7 @@ public partial class BagScreen : CanvasLayer
     /// <summary>What the last meal still does, or when hunger comes.</summary>
     private string? Fed() => Life.Meal is { } m && Life.PlayMinutes < m.UntilMinute ? Say($"meal.{m.What}", Short(m.Share * 100), $"{Math.Ceiling(m.UntilMinute - Life.PlayMinutes):0}") : !Food.GetsHungry(Life) ? null : Food.Hungry(Life) ? Ui.Word(_content, "food.hungry") : Say("hungry_in", $"{Math.Ceiling(Food.HungryIn(Life)):0}");
     /// <summary>What was drunk against the dangers of this land.</summary>
-    private string? Ready() => _fight.PreparedFor is > 0 and var left ? Say("prepared", $"{Math.Ceiling(left):0}") : null;
+    private string? Prepared() => _fight.PreparedFor is > 0 and var left ? Say("prepared", $"{Math.Ceiling(left):0}") : null;
     private string Shop(string key, params object[] with) => Ui.Word(_content, $"shop.{key}", with);
     private static string Short(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
