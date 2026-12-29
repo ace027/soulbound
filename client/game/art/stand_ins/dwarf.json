@@ -1,0 +1,52 @@
+{
+ "name": "Dwarf stand-in",
+ "body": "Male",
+ "build": "Sculpt",
+ "sculpt": {
+  "preset": "Heavyweight"
+ },
+ "shading": {
+  "preset": "Anime"
+ },
+ "hair": "Light Brown",
+ "browColor": "hair",
+ "eyeColor": "#a8642a",
+ "iris": "Rimor",
+ "tone": 17,
+ "facialHair": "full",
+ "values": {
+  "jaw": 40,
+  "nose": 60,
+  "browHeight": -20,
+  "eyeSize": -25
+ },
+ "locks": {
+  "AllHair": "AllHair-ronin"
+ },
+ "wear": {
+  "InnerBottom": "InnerBottom-Default",
+  "InnerTop": "InnerTop-003",
+  "Tops": "Tops-Rolled",
+  "Bottoms": "Bottoms-Cargo",
+  "Shoes": "Shoes-ACU",
+  "AccessoryArm": "AccessoryArm-Combat",
+  "AccessoryWaist": "AccessoryWaist-Duty"
+ },
+ "tints": {
+  "Tops-Rolled.0.primary": "#c08a3a",
+  "Tops-Rolled.0.secondary": "#8a4f2c",
+  "Tops-Rolled.0.tertiary": "#4a332b",
+  "Bottoms-Cargo.0.primary": "#5b4638",
+  "Bottoms-Cargo.0.secondary": "#3f3029",
+  "Bottoms-Cargo.0.tertiary": "#c9a24a",
+  "Shoes-ACU.0.primary": "#6a452c",
+  "Shoes-ACU.0.secondary": "#4a2f20",
+  "Shoes-ACU.0.tertiary": "#2c2320",
+  "AccessoryArm-Combat.0.primary": "#7a4d2e",
+  "AccessoryArm-Combat.0.secondary": "#4a2f20",
+  "AccessoryArm-Combat.0.tertiary": "#c9a24a",
+  "AccessoryWaist-Duty.0.primary": "#5a3823",
+  "AccessoryWaist-Duty.0.secondary": "#3b2519",
+  "AccessoryWaist-Duty.0.tertiary": "#d0a445"
+ }
+}

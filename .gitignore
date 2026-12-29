@@ -6,3 +6,8 @@ client/game/override.cfg
 .vs/
 
 __pycache__/
+
+# Temporary bodies and what they are made from. This repository is public and these must never be in it, not even once: client/game/README.md, "Stand-in bodies".
+client/game/models/stand_ins/
+*.vrm
+*.vroid
