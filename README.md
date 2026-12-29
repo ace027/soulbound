@@ -80,7 +80,18 @@ Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoe
   - The Dragonblood has the rarity `deed`: it is never drawn, and only the race comparison plays it.
 - 21 skills with their real catalog numbers (17 Basic, Devourer, and Ember Touch's three Advanced evolutions).
 - 23 creatures in 5 families (beasts, monsters, undead, elementals, spirits and fae) from the Bestiary, including three lightning creatures (Storm Hawk, Spark Elemental, Thunderhorn Stag), across 40 regions: the 6 starter regions from the World tab plus 34 more (`tools/grow_map.py` generates them).
+- `lands.json` holds the twelve lands that worlds are made of, the rules every world map keeps to, the outposts of missing lands and the anomalies. The simulator doesn't read it: its 40 small regions stay in `regions.json`.
 - Names live in `strings.en.json`; every file has a `schemaVersion`; `data/schemas/` holds JSON Schemas that the tests validate every data file against.
+
+## Worlds from a seed
+
+`WorldGenerator.Build(content.Lands, seed)` builds a whole world: The Great Range, one continent with its lands, areas, towns, roads, ferries, rivers, leylines, dungeon sites, bosses, caves, outposts and factions. `content.Lands.Facts(seed)` gives only the seed, the lands and the anomaly, which is all that the calendar needs, and `Awakening.Draw` says which general skills can be learned there.
+
+- **The same seed always gives the same world.** Every draw goes through `SeedDraw`, each kind of thing has a stream of its own, and the generator uses no function that may differ between machines (sine, exponent, power, `System.Random`). `WorldMapSeedTests` pins three worlds; if one of those numbers changes, every world changes.
+- **A layout that breaks a rule is thrown away** and the seed draws the next one. A world takes about 0.4 seconds.
+- `dotnet test` builds 90 of the 630 possible sets of lands and checks each map from the outside. `SOULBOUND_ALL_WORLDS=1 dotnet test --filter WorldMapPart` builds all 630 in about 2 minutes. Run it after every change to the generator or to `lands.json`.
+- Test values, because the spec gives none: how far the seed moves the aether (15%), equal odds for every anomaly, how strongly rich aspects draw skills, the size and terrain of each land, and ten cave systems instead of five.
+- Not built yet: anything that plays on this map. The game still has its one patch of the Sunfields.
 
 ## The validation gauntlet
 
