@@ -237,4 +237,39 @@ public class SharedWorldTests
         var (_, bots) = Play(3, 20, 5, new WorldSwitches(Gear: false)); Assert.All(bots, b => { Assert.Null(b.Life.Belongings); Assert.Empty(b.World.CoinFrom); Assert.Empty(b.World.GearLives); });
         Assert.False(new SharedWorld(Content, 1, new WorldSwitches(Economy: false)).On.Gear);   // no coin, no trade in gear
     }
+
+    // ---- people
+
+    [Fact]
+    public void BotsDoQuestsStandWellWithTheTownAndPayForLessons()
+    {
+        var (world, bots) = Play(3, 60, 20);
+        Assert.Contains(bots, b => b.Life.Quests.Done.Keys.Any(id => _quests.Contains(id))); Assert.Contains(bots, b => Reputation.Of(b.Life, Reputation.TownRuler) >= Content.Factions.Rules.Trusted);
+        Assert.Equal(bots.Sum(b => b.World.Lessons) * (double)Content.Factions.Rules.LessonCoin, world.Market.Removed["lessons"], 6); Assert.True(bots.Sum(b => b.World.Lessons) > 0);
+    }
+    private static readonly HashSet<string> _quests = [.. Content.Quests.Quests.Where(q => !q.Small).Select(q => q.Id)];
+
+    [Fact]
+    public void WithoutPeopleNobodyIsKnownOrTaught()
+    {
+        var (world, bots) = Play(3, 20, 5, new WorldSwitches(People: false)); Assert.False(world.Market.Removed.ContainsKey("lessons")); Assert.True(world.Market.Minted["quests"] > 0);
+        Assert.All(bots, b => { Assert.Empty(b.Life.Quests.Done); Assert.All(b.Life.Standings.Values, s => Assert.Equal(0, s.Changed)); });
+        Assert.False(new SharedWorld(Content, 1, new WorldSwitches(Economy: false)).On.People);
+    }
+
+    [Fact]
+    public void ATownIsOnlySavedAsOftenAsRaidsCome()
+    {
+        var (world, bots) = Play(3, 1, 1); var l = bots[0].Life; var ruler = l.Standings[Reputation.TownRuler]; ruler.Now = 0; l.ClockMinutes += 1000;
+        world.OnTownDefended(bots[0]); world.OnTownDefended(bots[0]); Assert.Equal(15, ruler.Now);
+        l.ClockMinutes += Content.Quests.Rules.Raids.EveryDays * Spec.Time.InGameDayRealMinutes; world.OnTownDefended(bots[0]); Assert.Equal(30, ruler.Now);
+    }
+
+    [Fact]
+    public void EveryCoinAndMinuteHasAPlaceInTheTables()
+    {
+        var (_, bots) = Play(3, 60, 20);
+        foreach (var w in bots.Select(b => b.World))
+            for (var s = 0; s < 8; s++) { Assert.Equal(w.CoinEarnedByStage[s], w.CoinSources.Values.Sum(r => r[s]), 4); Assert.Equal(w.PlayMinutesByStage[s], w.MinutesByAction.Values.Sum(r => r[s]), 4); }
+    }
 }

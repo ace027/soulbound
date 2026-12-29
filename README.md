@@ -54,12 +54,16 @@ dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 
 
 Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
 
-- `--off economy,pvp,karma,vow,gear` switches parts off for a paired test.
+- `--off economy,pvp,karma,vow,gear,people` switches parts off for a paired test. Without `people`, bots are paid one flat amount for a quest now and then, and nobody knows or teaches them.
 - `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare.
 
 Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy`, `spec.pvp`, `spec.karma` and `spec.sparing`. Karma counts deeds, not affinity: one mercy a day at most, and two points of cruelty for killing whoever surrendered, also once a day at most. Everything the spec leaves open is in `assumed.sharedWorld`: how fast prices move within their limits, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
 
-Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoes, leylines, regional prices, mail and plate, dishes, potions other than healing ones, and craft ranks above the first. Leaving out parties and Slayers makes griefing look worse than it would be. About 100 bots are online at once against the spec's 300 to 400, which makes players meet less often.
+With `people` on, bots do the quests and small jobs of `data/quests.json` (one quest per 60 minutes of play and one job per 15 at most, assumed), earn standing with them, with small deeds near towns and by saving a town, and pay for lessons. Every town offers Dawnwick's list and teachers at its own danger (assumed).
+
+The full report says for every stage where the coin came from, where the time went and what was beaten (`byStage`), and for every attack on a player what the victim was doing and how hurt they were (`attacks`). `tools/world_batch.py` turns both into rows.
+
+Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and bounties of factions, raids, talking, amends, grudge echoes, leylines, regional prices, mail and plate, weight, hunger, dishes, potions other than healing ones, craft ranks above the first, status effects, sneaking, stamina, falls and swimming, companions, and which kinds of hazards a region has. Leaving out parties and Slayers makes griefing look worse than it would be. About 100 bots are online at once against the spec's 300 to 400, which makes players meet less often.
 
 ## Content
 
@@ -172,7 +176,37 @@ python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... 
 python3 tools/batch.py first --race human=<dir>/human --race wolf=<dir>/wolf ... --out reports/first-lives
 ```
 
-Reports: `reports/world-run32.md` (the current code, with gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/world-run34.md` (the current code, with quests, gear, small deeds and lessons), `reports/world-run32.md` (gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 34, the baseline before regions (quests, gear, small deeds and lessons; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The first run with everything of build steps 1 to 4 that the simulator can use. No value changed. Reports: `reports/world-run34.md`, `reports/world-compare-run34-people.md` (what small deeds and lessons add), `reports/world-compare-run34-stalk.md` (no Griefer goes looking for victims), `reports/world-compare-run34-halfcoin.md` (a trial of lower income).
+
+- **Small deeds and lessons** change nothing but purses: lessons take 10.7% of all coin made, and players hold about 330 coin less (1,586 on day 90).
+- **Coin per hour:** peaceful 99 [98 to 101], casual 128, explorers 139, crafters 222, fighters 474. The design asks for at least 100 for everyone.
+
+**Deaths by a Griefer: 22.8% [21.5 to 25.4], target under 15%.**
+
+- The share rose because everything else kills less. Per 100 hours of play a Griefer killed 0.15 people in run 22 and 0.17 [0.16 to 0.20] now; all other causes fell from 1.40 to 0.59.
+- A Griefer ends 2.9% [2.7 to 3.4] of all lives. 94% of their attacks fail to kill. Peaceful players die to one 0.02 times per 100 hours, fighters 0.22 times.
+- 86% of their kills start with a Griefer who goes looking for a victim. How often they do is our assumption (`stalkChance`). Without it the share is 7.6% [6.1 to 8.1], so real players decide this number, not the rules.
+- Half of the victims were hunting creatures, and the middle victim who died had 60% health left when attacked.
+- The bounty starts at three kills in one life, and only 1.5% of Griefer lives get there.
+
+**Coin per hour by stage, target 100 to 400:**
+
+| Stage | The design's line | All players, by hours played | The design's mix of playstyles |
+|---|---|---|---|
+| 1 | 100 | 211 [207 to 213] | 184 [181 to 186] |
+| 2 | 150 | 316 [314 to 319] | 263 [262 to 265] |
+| 3 | 200 | 373 [366 to 382] | 304 [301 to 307] |
+| 4 | 250 | 236 [220 to 245] | 302 [291 to 310] |
+| 5 | 300 | 674 [633 to 707] | 493 [462 to 563] |
+
+- Stage 5 looks worst because fighters play 71% of its hours. The last column removes that.
+- At Stage 5, elite creatures give 276 coin an hour, materials and crystals 106, common creatures 88, quests 53, found gear 49 and lesser creatures 40.
+- Two numbers of the design pull against each other: 20 coin for an elite and 30 to 45 seconds for that fight make more than 1,000 coin per hour of pure hunting. How soon the next foe comes is an assumption, because the design has no rule for how fast wild creatures return.
+- Hardly anything takes coin yet except death (83%) and lessons.
 
 ### Run 32 (gear, loot and crafting; 20 seeds, 1,000 bots; medians with 90% ranges)
 
@@ -187,7 +221,7 @@ Both sides are the same code, with foes who give up, with and without `--off gea
 
 ### Trial: the written quests (run 33, without gear; 20 seeds, 1,000 bots; medians with 90% ranges)
 
-Both sides are the same code, from before gear, loot and crafting were in the simulator, so the coin here is lower than in run 32. By default the bots' quest income is one flat amount. With `--set quests=1` they do the quests and small jobs of `data/quests.json` instead: one quest per 60 minutes of play and one job per 15 at most (assumed), and every town offers Dawnwick's list at its own danger. Raids and quests that ask for material are left out. Reports: `reports/world-run33.md`, `reports/world-run33-quests.md`, `reports/world-compare-quests.md`.
+Both sides are the same code, from before gear, loot and crafting were in the simulator, so the coin here is lower than in run 32. Until then the bots' quest income was one flat amount, which `--off people` still gives. Now they do the quests and small jobs of `data/quests.json` instead: one quest per 60 minutes of play and one job per 15 at most (assumed), and every town offers Dawnwick's list at its own danger. Raids and quests that ask for material are left out. Reports: `reports/world-run33.md`, `reports/world-run33-quests.md`, `reports/world-compare-quests.md`.
 
 | | Flat quest income | Quests as written | Difference |
 |---|---|---|---|

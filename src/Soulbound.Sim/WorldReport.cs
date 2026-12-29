@@ -61,8 +61,17 @@ public static class WorldReport
             minted = m.Minted, removed = m.Removed, index = m.Index, prices = m.PriceHistory, coinHeld = w.CoinHeld, worstWeeklyInflation = m.WorstWeeklyInflation(),
             playerSales = m.PlayerSales, npcBought = m.NpcBought, npcSold = m.NpcSold,
             coinByStage = bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => new { coin = Enumerable.Range(0, 8).Select(s => g.Sum(b => b.World.CoinEarnedByStage[s])).ToArray(), hours = Enumerable.Range(0, 8).Select(s => g.Sum(b => b.World.PlayMinutesByStage[s]) / 60).ToArray() }),
+            byStage = bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => new { coin = Summed(g, b => b.World.CoinSources), minutes = Summed(g, b => b.World.MinutesByAction), kills = Summed(g, b => b.World.KillsByTier), fights = Summed(g, b => b.World.FightsByTier), fightMinutes = Summed(g, b => b.World.FightMinutesByTier) }),
             lives = lives.Select(x => x.Second).ToList(), attacks = w.Attacks, gear = w.On.Gear ? GearReport.Json(bots) : null,
         };
         return (sb.ToString(), json);
+    }
+
+    /// <summary>Totals over a group of bots: name to one number per stage, sorted by name.</summary>
+    private static SortedDictionary<string, double[]> Summed(IEnumerable<BotAgent> bots, Func<BotAgent, Dictionary<string, double[]>> of)
+    {
+        var all = new SortedDictionary<string, double[]>(StringComparer.Ordinal);
+        foreach (var (name, row) in bots.SelectMany(of)) { if (!all.TryGetValue(name, out var sum)) all[name] = sum = new double[8]; for (var s = 0; s < 8; s++) sum[s] += row[s]; }
+        return all;
     }
 }

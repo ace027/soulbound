@@ -738,7 +738,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);
         Encounters.Apply(_c, l, res, foes, opts, startFrac, rng);
-        _world?.OnFight(bot, res, st);
+        _world?.OnFight(bot, res, st, def2, l.Stage);
         _world?.OnKills(bot, res.Killed, chosen.Party); _world?.OnSpared(bot, res.Spared, chosen.Party);
         if (chosen.Party > 1)
         {
@@ -749,7 +749,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
 
         if (res.Won && region.HasTown && packSize >= 2 && rng.NextDouble() < asm.World.Towns.DefendChancePerPackFightInTown)
         {
-            l.Bump(Counters.TownsDefended);
+            l.Bump(Counters.TownsDefended); _world?.OnTownDefended(bot);
             l.Bump(Counters.PeopleProtected, rng.Next(asm.World.Towns.PeopleProtectedPerDefense[0], asm.World.Towns.PeopleProtectedPerDefense[1] + 1));
             Event(bot, ["combat", "mercy"], "kill", 1, Formulas.Context("defend", "town", region.Id), _cfg.Spec.Affinity.Outcome.Success, RegionTier(region.Id));
         }

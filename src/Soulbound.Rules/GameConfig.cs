@@ -542,8 +542,6 @@ public sealed class TrialsAssumed
     public double PressOnMinutes { get; set; }
     /// <summary>A race that gains affinity slower (Dragonkin) still gets the full XP of each affinity event.</summary>
     public bool SlowAffinityKeepsXp { get; set; }
-    /// <summary>Bots in the shared world do the quests and small tasks of quests.json, with their experience, standing and pay, instead of only being paid for one now and then.</summary>
-    public bool QuestsAsWritten { get; set; }
 }
 
 public sealed class BotsAssumed
