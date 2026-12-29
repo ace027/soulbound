@@ -54,7 +54,7 @@ public static class Trials
             if (began is null && region.Beasts.Exists(b => b.Angry)) began = region.Now;
             return region.Beasts.TrueForAll(b => !b.Solid) || region.Fighters.TrueForAll(f => f.Fight.Fallen);
         });
-        var ended = region.Now; tally.Bytes = table.Host.SentBytes; tally.NetworkSeconds = ended * players; table.Run(1);   // the last messages arrive
+        var ended = region.Now; tally.Bytes = table.Host.SentBytes; tally.NetworkSeconds = ended * players; table.Settle();
         if (region.Beasts.TrueForAll(b => !b.Solid)) { tally.Won = 1; tally.Seconds.Add(ended - began!.Value); tally.Lowest.Add(lowest * 100); }
         tally.Fell = region.Fighters.Count(f => f.Fight.Fallen); tally.Minutes = (ended - (began ?? ended)) / 60 * players; tally.Compared = table.Compared; tally.Different = table.Different; tally.RefusedPresses = region.RefusedPresses.Values.Sum(); tally.RefusedSteps = region.RefusedSteps;
         tally.Presses = region.Fighters.Sum(f => f.LastInput);
@@ -121,7 +121,7 @@ public static class Trials
         s.Append($"| 4 | Is a shared kill paid once and by the rule? | {every.Wrong.Count} of {every.Won} won fights and their lives didn't add up | {Mark(every.Wrong.Count == 0)} |\n");
         var drops = new Dropped[seeds.Count * Dropouts.Kinds]; Parallel.For(0, drops.Length, i => drops[i] = Dropouts.Play(content, map, i % Dropouts.Kinds, (ulong)seeds[i / Dropouts.Kinds])); var bad = drops.Where(d => d.Wrong.Count > 0).ToList();
         s.Append($"| 6 | Can someone drop out in a fight and come back? | {drops.Length - bad.Count} of {drops.Length} times nothing was lost, nobody was healed, and the other's fight went on | {Mark(bad.Count == 0)} |\n");
-        var tried = Cheats.All(content, map, seeds); s.Append($"| 7 | Does a cheating game get far? | {tried.Count(t => t.Fine == true)} of {tried.Count(t => t.Fine is not null)} tries got nothing | {Mark(tried.TrueForAll(t => t.Fine != false))} |\n\nRow 5 is in two-players-server.md, because it needs the real network. Row 2 is about the game itself and comes with it.\n\n");
+        var tried = Cheats.All(content, map, seeds); s.Append($"| 7 | Does a cheating game get far? | {tried.Count(t => t.Fine == true)} of {tried.Count(t => t.Fine is not null)} tries got nothing | {Mark(tried.TrueForAll(t => t.Fine != false))} |\n\nRow 5 is in two-players-server.md, because it needs the real network. Row 2 is about the game itself: see server/played/README.md.\n\n");
         foreach (var d in bad.Take(10)) s.Append($"- {d.Name}: {string.Join("; ", d.Wrong.Distinct())}\n");
         foreach (var w in every.Wrong.Take(10)) s.Append($"- {w}\n");
         s.Append("## Timed guards and dodges\n\nThe share of blows that met a guard or a dodge at the right moment, two players, all fights of a seed together.\n\n| Test player | Delay | Timed | Against no network | Presses refused | Steps refused |\n|---|---|---|---|---|---|\n");
