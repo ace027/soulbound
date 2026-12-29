@@ -22,6 +22,7 @@ public partial class Main
         };
         land.Struck += what => { _spot.Visible = false; if (what.Sudden) Strike(_spotAt); };
         land.Avoided += what => { _spot.Visible = false; if (what.Sudden) Strike(_spotAt); _hud.Notice(what.Sudden ? "land.missed" : "land.stopped", _content.Name("hazard", what.Id)); };
+        land.Ignored += what => { if (what.Sudden) Strike(_player.Position); _hud.Notice("land.ignored", _content.Name("hazard", what.Id)); };
         _fight.LandHurt += damage => { _effects.Number(Over(), $"-{Math.Max(1, damage):0}", new Color("ff5a4a"), 1); _player.Flash(new Color("ff5a4a"), 0.4f); };
         _fight.Treated += () => { _hud.Notice("land.treated"); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.6f, Mint, 0.5f, 0); };
     }

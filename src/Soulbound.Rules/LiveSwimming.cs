@@ -46,9 +46,9 @@ public sealed partial class LiveCombat
 
     private void AdvanceWater(double seconds)
     {
-        if (Fallen) return;
+        if (Fallen) return; if (Under && Holds("deep_lungs") && Water.Breathes(Life)) Practises(seconds);
         var share = Effort.Advance(seconds, Under); if (share <= 0) return;
-        var damage = share * LifeEngine.Derive(Life).MaxHp; Suffers(damage); if (Fallen) Life.Bump(LiveCounters.Drowned); Drowns?.Invoke(damage);
+        var damage = share * LifeEngine.Derive(Life).MaxHp; Suffers(damage, DeathCause.Drowning); Drowns?.Invoke(damage);
     }
 
     /// <summary>Came up alive after losing a quarter to drowning. Once a day is enough, so nobody learns it by ducking in and out.</summary>

@@ -142,6 +142,9 @@
                 "livedUnderMinutes": {
                   "type": "number"
                 },
+                "diedOf": {
+                  "enum": ["fall", "drowning", "weather"]
+                },
                 "sameDeathTimes": {
                   "type": "integer",
                   "minimum": 1

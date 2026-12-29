@@ -17,7 +17,9 @@ public sealed partial class LiveCombat
     public double Land(double meters, double water = 0)
     {
         if (Fallen) return 0;
-        var most = LifeEngine.Derive(Life).MaxHp; var damage = Soulbound.Rules.Falls.Share(Life, meters, water) * most; if (damage <= 0) return 0;
-        Suffers(damage); return damage;
+        var most = LifeEngine.Derive(Life).MaxHp; var damage = Soulbound.Rules.Falls.Share(Life, meters, water) * most;
+        if (Soulbound.Rules.Falls.Softens(Life, meters, water)) { PracticeGift(); GiftStirred?.Invoke("cats_fall"); }
+        if (damage <= 0) return 0;
+        Suffers(damage, DeathCause.Fall); return damage;
     }
 }

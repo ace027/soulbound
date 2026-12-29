@@ -78,7 +78,7 @@ public class LiveSwimmingTests
     [Fact]
     public void DrowningEndsALifeAndNobodyIsNamed()
     {
-        var f = Start(); f.Wade(true, true); Wait(f, 49.5); Assert.False(f.Fallen); Wait(f, 1); Assert.True(f.Fallen); Assert.Null(f.KilledBy); Assert.Equal(1, f.Life.Counter(LiveCounters.Drowned)); Assert.Equal(0, f.Life.Counter(LiveCounters.NearlyDrowned));
+        var f = Start(); f.Wade(true, true); Wait(f, 49.5); Assert.False(f.Fallen); Wait(f, 1); Assert.True(f.Fallen); Assert.Null(f.KilledBy); Assert.Equal(DeathCause.Drowning, f.EndedBy); Assert.Equal(0, f.Life.Counter(LiveCounters.NearlyDrowned));
         Assert.True(f.Revive()); Assert.True(f.Effort.Breath > 29);
     }
 

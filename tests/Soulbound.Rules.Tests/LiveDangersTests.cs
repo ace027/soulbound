@@ -94,4 +94,36 @@ public class LiveDangersTests
         Assert.Equal(f.Dangers!.Coming, back.Dangers!.Coming); Assert.Equal(f.Dangers.SecondsLeft, back.Dangers.SecondsLeft);
         foreach (var one in new[] { f, back }) { one.Dangers!.Clear(); one.Dangers.Advance(1e7, Field); } Assert.Equal(f.Dangers.Coming, back.Dangers.Coming);
     }
+
+    [Fact]
+    public void WhatEndedALifeIsRemembered()
+    {
+        var f = Start(); f.Land(30); Assert.Equal((null, DeathCause.Fall), (f.KilledBy, f.EndedBy)); Assert.True(f.Revive()); Assert.Null(f.EndedBy);
+        Comes(f, true); f.Life.Hp = 1; Wait(f, 4); Assert.True(f.Fallen); Assert.Equal((null, "lightning_strike"), (f.KilledBy, f.EndedBy)); f.Revive(); Assert.False(f.Lingers);
+        Comes(f, false); Wait(f, 31); Assert.True(f.Lingers); f.Life.Hp = 1; Wait(f, 1201); Assert.True(f.Fallen); Assert.Equal("heat", f.EndedBy);   // what goes on hurting is still the heat
+        f.Revive(); var boar = Endless(); f.Engage(boar); f.Life.Hp = 1; Wait(f, 5); f.FoeStrikes(boar, true); Assert.Equal(("dire_boar", null), (f.KilledBy, f.EndedBy));
+    }
+
+    [Fact]
+    public void ABorrowedMinuteEndsAsItBegan()
+    {
+        var f = Start("borrowed_time"); f.Land(30); Assert.True(f.Borrowing); Assert.Null(f.EndedBy); Wait(f, 61); Assert.True(f.Fallen); Assert.Equal((null, DeathCause.Fall), (f.KilledBy, f.EndedBy));
+        f = Start("borrowed_time"); var boar = Endless(); f.Engage(boar); f.Life.Hp = 1; Wait(f, 5); f.FoeStrikes(boar, true); Assert.True(f.Borrowing); f.Land(30); Wait(f, 61); Assert.Equal(("dire_boar", null), (f.KilledBy, f.EndedBy));
+    }
+
+    [Fact]
+    public void TheWeatherbornSeeItComeToNothing()
+    {
+        var f = Start("weatherborn"); var stirred = 0; f.GiftStirred += id => { Assert.Equal("weatherborn", id); stirred++; }; List<string> kinds = []; f.Dangers!.Ignored += h => kinds.Add(h.Id);
+        for (var i = 0; i < 40; i++) { f.Dangers.Advance(1e7, Field); Assert.Null(f.Dangers.Coming); }
+        Assert.Equal(Full(f), f.Life.Hp); Assert.False(f.Lingers); Assert.Equal(kinds.Count, stirred); Assert.Equal(["heat", "lightning_strike"], kinds.Distinct().Order()); Assert.True(f.Life.Birthright!.Points > 0);
+    }
+
+    [Fact]
+    public void CatsFallAndDeepLungsGrowWithUse()
+    {
+        var f = Start("cats_fall"); var stirred = 0; f.GiftStirred += _ => stirred++; Assert.Equal(0, f.Land(5)); Assert.Equal(0, stirred); Assert.Equal(0, f.Land(15)); Assert.Equal(1, stirred); Assert.Equal(0, f.Land(15, water: 3)); Assert.Equal(1, stirred);
+        Assert.Equal(Full(f) * 0.5, f.Land(20), 6); Assert.Equal(2, stirred); Assert.True(f.Life.Birthright!.Points > 0);
+        f = Start("deep_lungs"); f.Wade(true, true); Wait(f, 29); Assert.Equal(0, f.Life.Birthright!.Points); Wait(f, 2); Assert.True(f.Life.Birthright.Points > 0);
+    }
 }

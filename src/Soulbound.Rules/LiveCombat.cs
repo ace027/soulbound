@@ -46,7 +46,7 @@ public sealed partial class LiveCombat
 
     /// <param name="criticalDice">What critical hits fall by, apart from all other luck. They are saved with the fight. Without them no blow rolls for one.</param>
     /// <param name="hazardDice">The same for the dangers of the land. Without them none ever comes.</param>
-    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); Effort.NearlyDrowned += CameUp; _hazardDice = hazardDice; if (hazardDice is not null) Dangers = new Hazards(life, hazardDice); }
+    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); Effort.NearlyDrowned += CameUp; _hazardDice = hazardDice; if (hazardDice is null) return; Dangers = new Hazards(life, hazardDice); Dangers.Struck += what => _lastHazard = what.Id; Dangers.Ignored += _ => { PracticeGift(); GiftStirred?.Invoke("weatherborn"); }; }
 
     public LifeState Life { get; }
     public RegionDef Region { get; }
@@ -59,6 +59,8 @@ public sealed partial class LiveCombat
     public bool Fallen => Life.Hp <= 0;
     /// <summary>The creature that struck the last blow, once the player has fallen.</summary>
     public string? KilledBy { get; private set; }
+    /// <summary>What ended the life when it was no creature: <see cref="DeathCause.Fall"/>, <see cref="DeathCause.Drowning"/>, or the hazard's id. A deadly fall or water still names no killer.</summary>
+    public string? EndedBy => Fallen ? _endedBy : null;
     /// <summary>How long a fallen player can still be brought back. An hour of real time unless a birthright changes it, whatever happens around them.</summary>
     public double RevivalSecondsLeft => Fallen ? Math.Max(0, _fallenAt + RevivalWindowSeconds - Time) : 0;
     /// <summary>The fallen soul has let go, or its hour ran out. Nothing can bring this life back.</summary>
@@ -162,7 +164,7 @@ public sealed partial class LiveCombat
     public bool Revive()
     {
         if (!Fallen || LifeOver || InFight) return false;
-        LifeEngine.Revive(Life); KilledBy = null; Will = 0; _borrowedFall = false; Effort.Recover(); Dangers?.Clear();
+        LifeEngine.Revive(Life); KilledBy = null; _endedBy = null; Will = 0; _borrowedFall = false; Effort.Recover(); Dangers?.Clear();
         return true;
     }
 
@@ -233,7 +235,7 @@ public sealed partial class LiveCombat
         return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
     }
 
-    private void Falls(Foe? by) { _result.KilledBy ??= by?.Def.Id; KilledBy = by?.Def.Id; _fallenAt = Time; Guarding = false; _shieldUntil = _wardUntil = 0; StopTaking(); }
+    private void Falls(Foe? by, string? cause = null) { _result.KilledBy ??= by?.Def.Id; KilledBy = by?.Def.Id; _endedBy = cause; _fallenAt = Time; Guarding = false; _shieldUntil = _wardUntil = 0; StopTaking(); }
 
     /// <summary>Move a spirit's Manifestation toward a target, at the pace the spec gives every spirit.</summary>
     public void Manifest(Foe foe, double percent, double seconds)

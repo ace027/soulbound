@@ -152,6 +152,9 @@ public static class Falls
     /// <summary>Creatures fall by the same rule, but a cliff is no shortcut past a big one.</summary>
     public static double Share(ContentSet c, CreatureDef creature, double meters, double onto = 0) { var s = c.Config.Spec.Moving.Falls; return Share(s, meters, Soft(s, onto)) * s.CreatureShare[creature.Tier]; }
 
+    /// <summary>Cat's Fall, and nothing else, takes harm off this fall.</summary>
+    public static bool Softens(LifeState l, double meters, double onto = 0) => l.Birthright?.Id == "cats_fall" && !l.FormsTaken.Contains("elder_slime") && !Soft(l.Content.Config.Spec.Moving.Falls, onto) && meters > l.Content.Config.Spec.Moving.Falls.SafeMeters;
+
     private static bool Soft(FallsSpec s, double water) => water >= s.SoftWaterMeters;
     private static double Share(FallsSpec s, double meters, bool softened) => Math.Clamp((meters - s.SafeMeters * (softened ? s.CatsFallMultiplier : 1)) * s.PerMeterBeyond, 0, 1);
 }

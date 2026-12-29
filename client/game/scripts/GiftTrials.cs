@@ -54,6 +54,14 @@ public partial class Main
                 case "borrowed_time":
                     await Beside(Kind.Boar, 3); _fight.Life.Hp = 1; await Run(20, until: () => _fight.Borrowing); var up = !_fight.Fallen && _fallen is null; await Open(40, -60, 0); await Run(65, until: () => _fallen is not null);
                     Check($"stands through the blow {up}; falls a minute later, away from any fight, with {FallenScreen.Clock(_fight.RevivalSecondsLeft)} left", up && _fallen is not null && _player.Down && _fight.RevivalSecondsLeft is > 1790 and <= 1800); break;
+                case "cats_fall":
+                    await Open(60, 40, 0); _player.Carry(_player.Position + Vector3.Up * 14.5f); await Run(4, until: () => stirred != ""); Check($"lands from 14.5 m with {_fight.Life.Hp / Full():P0} of its health", stirred == def.Id && _fight.Life.Hp >= Full() && !_fight.Fallen);
+                    _player.Carry(_player.Position + Vector3.Up * 20); await Run(4, until: () => _fight.Life.Hp < Full()); Check($"from 20 m it keeps {_fight.Life.Hp / Full():P0}", _fight.Life.Hp / Full() is > 0.4 and < 0.6); break;
+                case "deep_lungs":
+                    Stand(_world.On(Land.Deep.X, Land.Deep.Y), 0); foreach (var c in _creatures) c.Forget(); await Run(60, () => new Intent { Dive = true }); Check($"a minute under water: {_hud.Gasp}, and {_fight.WaterSpeed(false) * 5.2:0.0} m/s", _fight.Under && _fight.Life.Hp >= Full() && _fight.Effort.Breath is > 85 and < 100 && _fight.WaterSpeed(false) > 0.64); break;
+                case "weatherborn":
+                    await Open(60, 40, 0); var ignored = new HashSet<string>(); _fight.Dangers!.Ignored += h => ignored.Add(h.Id);
+                    for (var i = 0; i < 60 && ignored.Count < 2; i++) { _fight.Dangers.Advance(1e7, new Surroundings("sunfields", 1)); await Run(0.2f); } Check($"{string.Join(" and ", ignored)} come to nothing", stirred == def.Id && ignored.Count == 2 && _fight.Life.Hp >= Full() && _fight.Dangers.Coming is null && !_fight.Lingers); break;
                 case "keen_nose": await Open(0, 12, 0); await Run(40); Check($"{_gifts.Scent} marks of passing creatures nearby after 40 s", _gifts.Scent > 3); break;
                 case "fleetfoot":
                     await Open(60, 40, 0); Intent Dash() => new() { Move = Vector3.Back, Sprint = true }; await Run(1, Dash); var a = _player.Speed; Check($"sprints at {a:0.0} m a second, against 8.0", a is > 9.0f and < 9.4f); break;
