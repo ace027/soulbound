@@ -119,7 +119,7 @@ The rules are in `Exertion.cs`, `Stealth.cs`, `LiveMoving.cs` and `LiveStealth.c
 
 ## Gathering and crafting
 
-- **24 spots** in the Sunfields and one dungeon room give herbs, iron, oak, flax, fish and food. Taking one takes 3 seconds beside it. Moving or a blow breaks it off and nothing is lost. It grows back after a day in the world (40 minutes). 10% also give a shard. Herbalism, Mining and Fishing give a second unit 20% of the time, and Mining raises the shard chance to 15%. `Growing.cs` has the places.
+- **24 spots** in the Sunfields and one dungeon room give herbs, iron, oak, flax, fish and food. Taking one takes 3 seconds beside it. Moving or a blow breaks it off and nothing is lost. It grows back after two days in the world (80 minutes). 10% also give a shard. Herbalism, Mining and Fishing give a second unit 20% of the time, and Mining raises the shard chance to 15%. `Growing.cs` has the places.
 - **Stations** stand in Dawnwick: a forge (metal), a workbench (wood, leather, cloth), a brewing table and a cooking fire. A second fire burns by the wayshrine. `Stations.cs` has the places.
 - **Work** takes a minute per unit of material and goes on while the player stands there, with the page open or closed. The world doesn't wait: potions wear off and hunger comes. Walking away or a fight stops it. What is done is kept, and the next time it goes on from there. The materials are spent when a piece begins.
 - **How good it gets:** without the craft's skill everything is Crude. With it, a piece comes out as its material aims for (75%) or one lower. The best a craft rank can aim for goes up with the rank, which is the total mastery of all craft skills. One unit of a better material in a Common piece is a gamble: 55% one better, 10% ruined. The page shows the odds and what each result would do before anything is spent.
@@ -330,7 +330,7 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
 
 ## Known limits
 
-- Someone who only gathers gets about 45 units an hour here, twice the design's 20 (3 minutes each). Without anybody in the way, and with 24 spots that are back after 40 minutes.
+- Mining asks for 200 ore, and the Sunfields have two iron veins, so one life can't earn it here. It waits for more regions, like the deeds that count ore, gems, metal or kinds of plants for the Slime.
 - Fishing's deed asks for ten kinds of fish, and the Sunfields have three. It waits for more regions.
 - The town's doors don't open, so people go in only by vanishing at their door. The player walks through people. New souls should start in the town instead of at the wayshrine, as the spec says.
 - Time and weather only change the look. The aether shifts in the spec aren't built yet.

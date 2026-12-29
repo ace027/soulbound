@@ -41,7 +41,7 @@ public partial class Main
             }
             while (!_growing.Here(next) && Now() < hours * 3600) { await Step(new Intent()); waited += Beat; }
             if (Now() >= hours * 3600) break;
-            Pick(next); for (var i = 0; i < 400 && _fight.Gathering is not null; i++) await Step(new Intent()); if (_growing.Here(next)) { GD.Print($"could not pick {next.Key} from {_player.Position}, {Far(next):0.0} m away"); next.Back = _world.Age + 2400; stuck++; }
+            Pick(next); for (var i = 0; i < 400 && _fight.Gathering is not null; i++) await Step(new Intent()); if (_growing.Here(next)) { GD.Print($"could not pick {next.Key} from {_player.Position}, {Far(next):0.0} m away"); next.Back = _world.Age + 4800; stuck++; }
         }
         GD.Print($"GATHERED in {hours} hours: {picks} times, {got.Values.Sum()} units ({hours * 60 / Math.Max(1, got.Values.Sum()):0.00} minutes each), worth {value / hours:0} coin an hour at a stall; {walked / 60:0} minutes walking, {waited / 60:0} waiting; {string.Join(", ", got.OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Value}"))}");
         return stuck;
@@ -53,7 +53,7 @@ public partial class Main
         async Task Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null) { for (var t = 0f; t < seconds - 1e-4f; t += Beat) { Tick(Beat, want?.Invoke() ?? new Intent()); if (until?.Invoke() == true) break; if (shots is null || seconds - t < 0.3f || ++skipped % 12 == 0) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); } }
         async Task Once(Intent what, float seconds, Func<bool>? until = null) { var first = true; await Run(seconds, () => { var want = first ? what : new Intent(); first = false; return want; }, until); }
         void Check(string what, bool good) { if (!good) bad++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
-        bool Wanted(string name) => shots is null || only is null || only.Contains(name);
+        bool Wanted(string name) => shots is null || only is null || only.Contains(name) || name.EndsWith("-far") && only.Contains(name[..^4]);
         async Task Save(string name)
         {
             if (shots is null || !Wanted(name)) return;
@@ -73,7 +73,7 @@ public partial class Main
             var side = Enumerable.Range(0, 16).Select(i => spot.At + Vector3.Right.Rotated(Vector3.Up, i * Mathf.Tau / 16) * (spot.Reach - 0.7f)).FirstOrDefault(p => Dungeon.Under(p) || _world.Free(new Vector2(p.X, p.Z), 0.35f) && (spot.Moves is null || _world.Land.NearRiver(new Vector2(p.X, p.Z)).Gap > Land.RiverWidth)); if (side == default) { Check($"{spot.Key} at {spot.At} can be reached", false); continue; }
             Quiet(); foreach (var c in _creatures) if (c.Position.DistanceTo(spot.At) < 45) c.MoveTo(Dungeon.Under(spot.At) ? _dungeon.Middle(0) : c.Position + new Vector3(0, 0, 60)); own.Goods.Clear();
             if (Dungeon.Under(spot.At)) { _dungeon.Visible = true; _world.Below = 1; } else { _dungeon.Visible = false; _world.Below = null; }
-            Stand(side, Mathf.Atan2(spot.At.X - side.X, spot.At.Z - side.Z)); await Run(0.1f); var word = _hud.Offered; if (shots is not null) { await Run(0.4f); await Save(spot.Material); continue; }
+            Stand(side, Mathf.Atan2(spot.At.X - side.X, spot.At.Z - side.Z)); await Run(0.1f); var word = _hud.Offered; if (shots is not null) { await Run(0.4f); await Save(spot.Material); var off = side - spot.At; var from = _world.On(spot.At.X + off.X * 2.5f, spot.At.Z + off.Z * 2.5f); if (!Dungeon.Under(spot.At)) { Stand(from, Mathf.Atan2(spot.At.X - from.X, spot.At.Z - from.Z) + 0.5f); await Run(0.4f); await Save(spot.Material + "-far"); } continue; }
             Pick(spot); await Run(0.5f); var doing = _hud.Doing; await Run((float)tick, until: () => own.Goods.Count > 0); await Run(0.1f);
             if (word is null || !word.Contains(_offered) || own.Goods.GetValueOrDefault(spot.Material) != 1 || _growing.Here(spot) || spot.Look.Visible) Check($"{spot.Key} at {spot.At}: \"{word}\", {doing}, got {string.Join(", ", own.Goods)}, gone {!_growing.Here(spot)}, in peace {_fight.AtPeace}", false); else names.Add($"{word} ({spot.At.X:0}, {spot.At.Z:0})");
         }
@@ -81,7 +81,7 @@ public partial class Main
         var wort = _growing.All.First(s => s.Material == "sunwort"); Vector3 By(Growing.Spot s) => s.At + new Vector3(1.2f, 0, 0);
         if (shots is null)
         {
-            Quiet(); Stand(By(wort), 0); await Run(0.2f); Check($"what was taken isn't offered: {_hud.Offered ?? "nothing"}", _hud.Offered is null); var age = _world.Age; _world.Age += _world.Days.DayMinutes * 60 - 300; await Run(0.1f); Check("not before a day has passed", !_growing.Here(wort)); _world.Age += 400; await Run(0.1f); Check("a day later it is back", _growing.Here(wort) && wort.Look.Visible);
+            Quiet(); Stand(By(wort), 0); await Run(0.2f); Check($"what was taken isn't offered: {_hud.Offered ?? "nothing"}", _hud.Offered is null); var age = _world.Age; _world.Age += _content.Config.Spec.Gathering.GrowsBackDays * _world.Days.DayMinutes * 60 - 300; await Run(0.1f); Check("not before its time", !_growing.Here(wort)); _world.Age += 400; await Run(0.1f); Check("then it is back", _growing.Here(wort) && wort.Look.Visible);
             own.Goods.Clear(); await Once(new Intent { Use = true }, 0.1f); await Run(1); await Run(0.3f, () => new Intent { Move = Vector3.Right }); await Run(3); Check("walking off breaks it off, and the spot stays", own.Goods.Count == 0 && _growing.Here(wort) && _fight.Gathering is null);
             Stand(By(wort), 0); var boar = _creatures.First(c => c.Kind == Kind.Boar && c.Room < 0); await Run(0.1f); await Once(new Intent { Use = true }, 0.1f); _fight.Engage(boar.Foe); await Run(1.2f); _fight.FoeStrikes(boar.Foe, true); await Run(3); Check($"a blow breaks it off ({life.Hp:0} of {Full():0} health)", life.Hp < Full() && own.Goods.Count == 0 && _growing.Here(wort)); Check($"nothing is picked in a fight: {_hud.Offered ?? "nothing"}", _hud.Offered is null); Quiet();
         }
