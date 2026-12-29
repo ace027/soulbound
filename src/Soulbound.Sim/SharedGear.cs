@@ -31,7 +31,7 @@ public sealed partial class SharedWorld
     private GearAssumed GearRules => _c.Config.Assumed.SharedWorld.Gear;
     private ItemsSpec ItemRules => _c.Config.Spec.Items;
 
-    private void EarnFrom(BotAgent bot, double coin, string what) { Earn(bot, coin, "sold to NPCs"); bot.World.CoinFrom[what] = bot.World.CoinFrom.GetValueOrDefault(what) + coin; }
+    private void EarnFrom(BotAgent bot, double coin, string what) { Earn(bot, coin, "sold to NPCs", what); bot.World.CoinFrom[what] = bot.World.CoinFrom.GetValueOrDefault(what) + coin; }
 
     /// <summary>What one creature leaves for one member of the party: everyone is as likely to get a thing.</summary>
     private void Leave(BotAgent bot, CreatureDef def, int party)
@@ -58,8 +58,9 @@ public sealed partial class SharedWorld
     }
 
     /// <summary>Wear from one fight with creatures.</summary>
-    public void OnFight(BotAgent bot, FightResult fight, Stats st)
+    public void OnFight(BotAgent bot, FightResult fight, Stats st, CreatureDef foe, int stage)
     {
+        WorldState.Add(bot.World.FightsByTier, foe.Tier, stage, 1); WorldState.Add(bot.World.FightMinutesByTier, foe.Tier, stage, fight.Seconds / 60);
         if (!On.Gear) return;
         var own = bot.Life.Belongings!; var g = bot.World.Gear; g.Fights++; if (own.Worn.Any(p => p.Broken)) g.FightsBroken++;
         if (own.Main is { } main) main.Condition = Math.Max(0, main.Condition - fight.Seconds * GearRules.BlowsThatLand / (100 * ItemRules.WeaponSecondsPerPercent));

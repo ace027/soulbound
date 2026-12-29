@@ -28,7 +28,8 @@ public static class Lessons
 
     private static double Share(LifeState l) => l.Content.Factions.Rules.LessonCounts - 1;
 
-    internal static void Begin(LifeState l, SkillDef skill)
+    /// <summary>The lesson starts now. Whoever calls this has taken the coin.</summary>
+    public static void Begin(LifeState l, SkillDef skill)
     {
         var lesson = new Lesson { Skill = skill.Id, Until = l.ClockMinutes + l.Content.Factions.Rules.LessonDays * l.Content.Config.Spec.Time.InGameDayRealMinutes };
         void Note(Clause c) { if (c.Counter is { } n) lesson.From[n] = l.Counter(n); if (c is { Affinity: { } tag, CurrentGte: not null }) lesson.From["+" + tag] = l.Current.GetValueOrDefault(tag); foreach (var part in c.AnyOf ?? []) Note(part); }
@@ -37,7 +38,7 @@ public static class Lessons
     }
 
     /// <summary>End it when its day is over. What it added to deeds stays.</summary>
-    internal static void Pass(LifeState l)
+    public static void Pass(LifeState l)
     {
         if (l.Lesson is not { } now || l.ClockMinutes < now.Until && !l.Skills.ContainsKey(now.Skill)) return;
         if (!l.Skills.ContainsKey(now.Skill)) { var skill = l.Content.Skills[now.Skill]; foreach (var name in now.From.Keys) if (name[0] != '+' && More(l, skill, name) is > 0 and var more) l.LessonsLearned[$"{skill.Id}:{name}"] = more; }
