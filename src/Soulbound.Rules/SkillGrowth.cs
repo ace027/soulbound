@@ -56,8 +56,8 @@ public sealed class GrowthRecord
     public HashSet<string> RankDeeds { get; } = [];
 }
 
-/// <summary>What still keeps a skill from growing.</summary>
-public enum Waits { Nothing, NotBuilt, UsedUp, Mastery, Usage, Deed, Rank }
+/// <summary>What still keeps a skill from growing. Known: this life has the skill it would become, or used it up, so nothing is spent for it.</summary>
+public enum Waits { Nothing, NotBuilt, UsedUp, Known, Mastery, Usage, Deed, Rank }
 
 public sealed record NextStep(string From, string To, Waits Waits, int RankNeeded);
 
@@ -103,7 +103,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
         if (record.UsedUp.ContainsKey(id)) return new(id, record.UsedUp[id].Into, Waits.UsedUp, 0);
         if (!life.Skills.TryGetValue(id, out var s)) return null;
         var link = built.MaxBy(e => Uses(s, e.Usage))!; var need = RankNeeded(_c.Skills[link.To]);
-        var waits = s.Level < link.AtMastery ? Waits.Mastery : link.Usage is not null && Uses(s, link.Usage) == 0 ? Waits.Usage : link.Deed is not null ? Waits.Deed : need > Rank(_c.Skills[link.To].System) ? Waits.Rank : Waits.Nothing;
+        var waits = Knows(link.To) ? Waits.Known : s.Level < link.AtMastery ? Waits.Mastery : link.Usage is not null && Uses(s, link.Usage) == 0 ? Waits.Usage : link.Deed is not null ? Waits.Deed : need > Rank(_c.Skills[link.To].System) ? Waits.Rank : Waits.Nothing;
         return new(id, link.To, waits, need);
     }
 
