@@ -212,7 +212,7 @@ Reports: `reports/world-run34.md` (the current code, with quests, gear, small de
 
 ### Run 34, the baseline before regions (quests, gear, small deeds and lessons; 20 seeds, 1,000 bots; medians with 90% ranges)
 
-The first run with everything of build steps 1 to 4 that the simulator can use. No value changed. Reports: `reports/world-run34.md`, `reports/world-compare-run34-people.md` (what small deeds and lessons add), `reports/world-compare-run34-stalk.md` (no Griefer goes looking for victims), `reports/world-compare-run34-halfcoin.md` (a trial of lower income).
+The first run with everything of build steps 1 to 4 that the simulator can use. No value changed. Reports: `reports/world-run34.md`, `reports/world-compare-run34-people.md` (what small deeds and lessons add), `reports/world-compare-run34-stalk.md` (no Griefer goes looking for victims), `reports/world-compare-run34-halfcoin.md`, `-return5.md` and `-return15.md` (trials of lower income).
 
 - **Small deeds and lessons** change nothing but purses: lessons take 10.7% of all coin made, and players hold about 330 coin less (1,586 on day 90).
 - **Coin per hour:** peaceful 99 [98 to 101], casual 128, explorers 139, crafters 222, fighters 474. The design asks for 100 to 400, depending on the stage.
@@ -239,6 +239,21 @@ The first run with everything of build steps 1 to 4 that the simulator can use. 
 - At Stage 5, elite creatures give 276 coin an hour, materials and crystals 106, common creatures 88, quests 53, found gear 49 and lesser creatures 40.
 - Two numbers of the design pull against each other: 20 coin for an elite and 30 to 45 seconds for that fight make more than 1,000 coin per hour of pure hunting. How soon the next foe comes is an assumption, because the design has no rule for how fast wild creatures return.
 - Hardly anything takes coin yet except death (83%) and lessons.
+
+**Trials of lower income**, each against run 34 on the same seeds, coin per hour with the design's mix of playstyles. None is part of the game.
+
+| Stage | The design's line | Run 34 | Creature coin, material and gear drops halved | Strong creatures back after 5 minutes | After 15 minutes |
+|---|---|---|---|---|---|
+| 1 | 100 | 184 | 125 [124 to 126] | 176 [174 to 177] | 171 [169 to 173] |
+| 2 | 150 | 263 | 185 [184 to 186] | 241 [239 to 241] | 230 [228 to 230] |
+| 3 | 200 | 304 | 203 [201 to 204] | 268 [265 to 272] | 252 [250 to 255] |
+| 4 | 250 | 302 | 203 [196 to 209] | 266 [258 to 276] | 252 [246 to 258] |
+| 5 | 300 | 493 | 295 [284 to 312] | 407 [385 to 444] | 378 [362 to 405] |
+
+- Every one of these falls is real. By hours played, Stage 5 goes from 674 to 373, 539 and 485.
+- None of the three changes how soon or how often anyone reaches Stage 2, or the Griefers' share.
+- "Strong" means elite and above. The played game already brings them back after 5 minutes. Going from 5 to 15 minutes takes little more, because bots hunt common creatures instead.
+- Fighters earn 4.8 times what peaceful players do in run 34, and 2.7, 4.1 and 3.9 times in the trials. Peaceful players and crafters lose almost nothing in any of them.
 
 ### Run 32 (gear, loot and crafting; 20 seeds, 1,000 bots; medians with 90% ranges)
 
