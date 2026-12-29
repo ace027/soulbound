@@ -18,7 +18,7 @@ The same 20 seeds on both sides. The difference is taken seed by seed; it is rea
 | deaths by a Griefer, among those who are not Griefers | 22.4% [20.1% to 23.7%] | 30.0% [28.2% to 31.2%] | +7.5 pts [+5.8 pts to +10.1 pts] | real increase |
 | Griefer lives with a bounty (3 kills or more) | 1.6% [1.0% to 2.0%] | 1.2% [0.8% to 1.7%] | -0.4 pts [-0.6 pts to +0.3 pts] | no clear effect |
 | Griefer kills per Griefer play hour | 0.02 [0.02 to 0.02] | 0.02 [0.02 to 0.02] | -0.00 [-0.00 to -0.00] | real decrease |
-| Griefer kills per play hour that would just meet the 15% target | 0.01 [0.01 to 0.01] | 0.01 [0.01 to 0.01] | -0.00 [-0.01 to -0.00] | real decrease |
+| Griefer kills per play hour that would just meet the 25% target | 0.02 [0.02 to 0.02] | 0.01 [0.01 to 0.01] | -0.01 [-0.01 to -0.01] | real decrease |
 | Griefer attacks that kill | 4.0% [3.8% to 4.4%] | 3.5% [3.2% to 3.7%] | -0.5 pts [-1.1 pts to -0.2 pts] | real decrease |
 | Griefer kills: looked for a victim, not met by chance | 87.1% [85.4% to 88.5%] | 87.0% [82.8% to 89.9%] | +0.4 pts [-4.7 pts to +2.6 pts] | no clear effect |
 | Griefer kills: the victim was hunting creatures | 44.7% [40.7% to 50.3%] | 42.8% [39.8% to 45.2%] | -2.5 pts [-9.0 pts to +3.0 pts] | no clear effect |

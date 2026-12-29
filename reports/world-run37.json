@@ -121,10 +121,10 @@
    "seeds": 20,
    "sample": 7495
   },
-  "Griefer kills per play hour that would just meet the 15% target": {
-   "median": 0.006838585690644558,
-   "p5": 0.00645932557780255,
-   "p95": 0.0070828654172041166,
+  "Griefer kills per play hour that would just meet the 25% target": {
+   "median": 0.012917328526773051,
+   "p5": 0.012200948313627037,
+   "p95": 0.01337874578805222,
    "seeds": 20,
    "sample": 23460
   },

@@ -6,7 +6,7 @@
 
 | Measure | Median [90% range] | Target |
 |---|---|---|
-| deaths: by a Griefer | 32.0% [30.2% to 33.5%] | under 15%: missed |
+| deaths: by a Griefer | 32.0% [30.2% to 33.5%] | under 25%: missed |
 | lives ended by a Griefer | 2.7% [2.5% to 2.8%] | none |
 | fighter: killed by a Griefer, per 100 h | 0.19 [0.18 to 0.22] | none |
 | explorer: killed by a Griefer, per 100 h | 0.11 [0.10 to 0.13] | none |
@@ -47,7 +47,7 @@ The target counts for a typical player, so it is judged with the design's mix. A
 | deaths by a Griefer, among those who are not Griefers | 30.0% [28.2% to 31.2%] | 19,493 |
 | Griefer lives with a bounty (3 kills or more) | 1.2% [0.8% to 1.7%] | 25,244 |
 | Griefer kills per Griefer play hour | 0.02 [0.02 to 0.02] | 7,495 |
-| Griefer kills per play hour that would just meet the 15% target | 0.01 [0.01 to 0.01] | 23,460 |
+| Griefer kills per play hour that would just meet the 25% target | 0.01 [0.01 to 0.01] | 23,460 |
 | Griefer attacks that kill | 3.5% [3.2% to 3.7%] | 207,401 |
 | Griefer kills: looked for a victim, not met by chance | 87.0% [82.8% to 89.9%] | 7,253 |
 | Griefer kills: the victim was hunting creatures | 42.8% [39.8% to 45.2%] | 7,253 |

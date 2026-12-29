@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from batch import MIN_LIVES, has_died, parse_seeds, spread
 
+GRIEFER_TARGET = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'config.json'), encoding='utf-8'))['spec']['pvp']['maxGrieferDeathShare']
 PEOPLE = ['fighter', 'explorer', 'crafter', 'peaceful', 'casual', 'griefer']
 KINDS = {'a Humanoid': ('human', 'elf', 'dwarf', 'beastfolk'), 'a Spirit': ('wisp', 'dryad', 'elemental', 'fae', 'mycelium'), 'a Monster': ('slime', 'goblin', 'lamia', 'ogre'), 'an Undead': ('skeleton', 'ghoul', 'revenant', 'banshee')}
 
@@ -34,7 +35,7 @@ def metrics(rep):
     victims = [l for l in died if l['Personality'] != 'griefer']; put('deaths by a Griefer, among those who are not Griefers', ratio(sum(l['End'] == 'died to player:griefer' for l in victims), len(victims)), 'share', len(victims))
     mine = [x['PlayerKills'] for x in W if x['Personality'] == 'griefer']; put('Griefer lives with a bounty (3 kills or more)', ratio(sum(k >= 3 for k in mine), len(mine)), 'share', len(mine))
     put('Griefer kills per Griefer play hour', ratio(len(byg), ghours), 'rate', len(byg))
-    put('Griefer kills per play hour that would just meet the 15% target', ratio(0.15 / 0.85 * (len(died) - len(byg)), ghours), 'rate', len(died))
+    put(f'Griefer kills per play hour that would just meet the {GRIEFER_TARGET:.0%} target', ratio(GRIEFER_TARGET / (1 - GRIEFER_TARGET) * (len(died) - len(byg)), ghours), 'rate', len(died))
     G = [a for a in A if a['Attacker'] == 'griefer']; K = [a for a in G if a['Outcome'] == 'killed']
     put('Griefer attacks that kill', ratio(len(K), len(G)), 'share', len(G))
     if G and 'Stalked' in G[0]:   # reports from before run 34 don't hold these
@@ -167,7 +168,6 @@ def cell(v, unit): md, lo, hi, _ = spread(v); return f'{fmt(md, unit)} [{fmt(lo,
 
 def total(runs, k): return sum(r[k][2] for r in runs.values())
 
-GRIEFER_TARGET = 0.15
 GRIEFER_NOTE = 'The share of deaths rises when other dangers get milder, even if Griefers kill no more people. It also rests on how often Griefers go looking for a victim, which is assumed (`stalkChance`): in run 34 the share was 22.8%, and 7.6% when none of them did.'
 
 def griefers(R):

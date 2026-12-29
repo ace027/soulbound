@@ -122,10 +122,10 @@
    "pairs": 20,
    "verdict": "real decrease"
   },
-  "Griefer kills per play hour that would just meet the 15% target": {
-   "median": -0.004777263590503063,
-   "p5": -0.005243772208463166,
-   "p95": -0.004216233721592893,
+  "Griefer kills per play hour that would just meet the 25% target": {
+   "median": -0.009023720115394672,
+   "p5": -0.009904903060430428,
+   "p95": -0.007963997029675466,
    "pairs": 20,
    "verdict": "real decrease"
   },
