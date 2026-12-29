@@ -153,7 +153,7 @@ public sealed partial class LiveCombat
             _past.Add((Time, Life.Hp));
             while (_past.Count > 1 && _past[1].Time <= Time - Value("seconds")) _past.RemoveAt(0);
         }
-        if (!Borrowing || Time < _borrowedUntil) return;
+        if (!Borrowing || Time < _borrowedUntil || Mirrors) return;
         KilledBy = _borrowedFrom is "" ? null : _borrowedFrom; if (InFight) _result.KilledBy ??= KilledBy; BountyTaken();   // the minute is up
         _borrowedFrom = null; _borrowedFall = true; Life.Hp = 0; _fallenAt = Time; Guarding = false;
     }

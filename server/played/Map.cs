@@ -5,9 +5,10 @@ using System.Text.Json.Serialization;
 namespace Soulbound.Played;
 
 /// <summary>How a player's body moves, and how far their blows reach.</summary>
-public sealed record BodyNumbers(float Run, float Sprint, float Gravity, float JumpSpeed, float SwingReach, float SwingHalfAngle, float StrikeFrom, float Shuffle, float DodgeFast, float DodgeSlow, float[] HitAt, float StrikeWind, float StrikeFall, int TrainedLevel)
+public sealed record BodyNumbers(float Run, float Sprint, float Gravity, float JumpSpeed, float SwingReach, float SwingHalfAngle, float StrikeFrom, float Shuffle, float DodgeFast, float DodgeSlow, float[] HitAt, Dictionary<string, float[]> Strikes, int TrainedLevel)
 {
-    [JsonIgnore] public float StrikeAt => StrikeWind + StrikeFall;
+    /// <summary>For how long the blade of a skill's strike is raised, and when it lands. Most strikes are alike, and stand under "other".</summary>
+    public (float Wind, float At) Strike(string skill) { var s = Strikes.GetValueOrDefault(skill) ?? Strikes["other"]; return (s[0], s[0] + s[1]); }
 }
 
 public sealed record Home(string Kind, Vector2 At);

@@ -8,6 +8,7 @@ public sealed record Technique(string Id, double Seconds)
 {
     internal bool Landed { get; set; }
     internal double ReadyAt { get; init; }
+    internal double Began { get; init; }
     /// <summary>It landed as a critical hit.</summary>
     public bool Critical { get; internal set; }
 }
@@ -20,6 +21,7 @@ public sealed partial class LiveCombat
 {
     public const int SkillSlots = 8;   // two sets of four
     private const string BattleCry = "battle_cry", LightFlare = "light_flare";
+    /// <summary>The creatures this player shook, and until when by the player's own time.</summary>
     private readonly Dictionary<Foe, double> _shaken = [];
     private double _cryUntil;
 
@@ -46,7 +48,7 @@ public sealed partial class LiveCombat
     /// <summary>How long the last Battle Cry still lifts the player.</summary>
     public double CrySecondsLeft => Math.Max(0, _cryUntil - Time);
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
-    public bool Shaken(Foe foe) => _shaken.GetValueOrDefault(foe) > Time;
+    public bool Shaken(Foe foe) => foe.ShakenUntil > FoesTime;
 
     private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || id is BattleCry or LightFlare or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
@@ -74,7 +76,7 @@ public sealed partial class LiveCombat
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
         {
-            _cryUntil = Time + Live.BattleCryLastsSeconds; foreach (var f in foes) _shaken[f] = _cryUntil;   // again renews it, and never adds up
+            _cryUntil = Time + Live.BattleCryLastsSeconds; foreach (var f in foes) { _shaken[f] = _cryUntil; f.ShakenUntil = Math.Max(f.ShakenUntil, FoesTime + Live.BattleCryLastsSeconds); }   // again renews it, and never adds up
             CountUse(id);
         }
         else if (id == LightFlare) Flare(foes);
@@ -97,7 +99,7 @@ public sealed partial class LiveCombat
     /// <summary>Light bursts from the player over everyone near.</summary>
     private void Flare(IReadOnlyList<Foe> foes)
     {
-        var skill = _c.Skills[LightFlare]; var power = skill.Power!.Value * Outfit.FocusPower(Life, skill.Aspect); CountUse(LightFlare);
+        var skill = _c.Skills[LightFlare]; var power = skill.Power!.Value * Outfit.FocusPower(Life, skill.Aspect); CountUse(LightFlare); if (Mirrors) return;
         foreach (var foe in foes) { Join(foe); _result.UsedMagic = true; if (GoesWide(_own)) continue; Flared?.Invoke(foe, Deal(foe, power, foe == foes[0] ? 1 : 0, physical: false)); Inflict(foe, skill, power); }
     }
     /// <summary>A flare hurt a foe.</summary>

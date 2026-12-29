@@ -24,8 +24,8 @@ public partial class Main
         Line("layout", $"{World.Layout}"); Line("middle", At(Land.Middle)); Line("playRadius", N(Land.PlayRadius)); Line("town", At(Land.Town)); Line("townRadius", N(Land.TownRadius)); Line("shrineRadius", N(World.ShrineRadius));
         Line("start", At(new Vector2(StartAt.X, StartAt.Z)));
         Line("deep", $"[{string.Join(", ", _world.DeepWater.Select(At))}]"); Line("deepRadius", N(World.DeepRadius));
-        var strike = StrikeLook.Of("power_strike");
-        Line("player", $"{{ \"run\": {N(Player.Run)}, \"sprint\": {N(Player.Sprint)}, \"gravity\": {N(Player.Gravity)}, \"jumpSpeed\": {N(Player.JumpSpeed)}, \"swingReach\": {N(Player.SwingReach)}, \"swingHalfAngle\": {N(Player.SwingHalfAngle)}, \"strikeFrom\": {N(Player.StrikeFrom)}, \"shuffle\": {N(Player.Shuffle)}, \"dodgeFast\": {N(Player.DodgeFast)}, \"dodgeSlow\": {N(Player.DodgeSlow)}, \"hitAt\": [{string.Join(", ", Player.HitAt.Select(N))}], \"strikeWind\": {N(strike.Wind)}, \"strikeFall\": {N(strike.Fall)}, \"trainedLevel\": {TrainedLevel} }}");
+        var strikes = string.Join(", ", StrikeLook.Lengths.Select(s => $"\"{s.Skill}\": [{N(s.Look.Wind)}, {N(s.Look.Fall)}]"));
+        Line("player", $"{{ \"run\": {N(Player.Run)}, \"sprint\": {N(Player.Sprint)}, \"gravity\": {N(Player.Gravity)}, \"jumpSpeed\": {N(Player.JumpSpeed)}, \"swingReach\": {N(Player.SwingReach)}, \"swingHalfAngle\": {N(Player.SwingHalfAngle)}, \"strikeFrom\": {N(Player.StrikeFrom)}, \"shuffle\": {N(Player.Shuffle)}, \"dodgeFast\": {N(Player.DodgeFast)}, \"dodgeSlow\": {N(Player.DodgeSlow)}, \"hitAt\": [{string.Join(", ", Player.HitAt.Select(N))}], \"strikes\": {{ {strikes} }}, \"trainedLevel\": {TrainedLevel} }}");
         List("creatures", [.. _creatures.Where(c => c.Room < 0 && !c.Kind.Townsfolk).Select(c => $"{{ \"kind\": {Text(c.Kind.Id)}, \"at\": {At(new Vector2(c.Position.X, c.Position.Z))} }}")]);
         // One long list, but one to a line, so that a change to the land is easy to read.
         List("solid", [.. _world.Solid.Where(o => o.At.DistanceTo(Land.Middle) < Land.PlayRadius + 8).Select(o => $"[{N(o.At.X)}, {N(o.At.Y)}, {N(o.Radius)}]")], last: true);

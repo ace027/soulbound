@@ -43,7 +43,7 @@ public class TableTests
     [InlineData(2ul)]
     [InlineData(3ul)]
     [InlineData(4ul)]
-    public void WhoeverDropsOutLosesNothingAndComesBackAsTheyWere(ulong seed) { for (var kind = 0; kind < Dropouts.Kinds; kind++) Assert.Empty(Dropouts.Play(Given.Content, Given.Map, kind, seed).Wrong); }
+    public void WhoeverDropsOutLosesNothingAndComesBackAsTheyWere(ulong seed) { for (var kind = 0; kind < Dropouts.Kinds; kind++) { var wrong = Dropouts.Play(Given.Content, Given.Map, kind, seed).Wrong; Assert.True(wrong.Count == 0, string.Join("; ", wrong)); }; }
 
     [Fact]
     public void ABodyNobodyHoldsStaysForAMinuteAtMost()

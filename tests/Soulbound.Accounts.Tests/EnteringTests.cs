@@ -52,9 +52,10 @@ public class EnteringTests
     public async Task NobodyOnTheWayCanReadWhatIsSaid()
     {
         // Somebody in the middle, who passes everything on and looks at it.
-        await using var w = new World(); var e = await w.Enter("ada", "Ada"); using var middle = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp); middle.Bind(new IPEndPoint(IPAddress.Loopback, 0)); middle.ReceiveTimeout = 200; var region = IPEndPoint.Parse(e.Region); var seen = new List<byte[]>(); var stop = false; EndPoint? game = null;
+        await using var w = new World(); var e = await w.Enter("wilhelmina", "Wilhelmina"); using var middle = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp); middle.Bind(new IPEndPoint(IPAddress.Loopback, 0)); middle.ReceiveTimeout = 200; var region = IPEndPoint.Parse(e.Region); var seen = new List<byte[]>(); var stop = false; EndPoint? game = null;
         var spy = new Thread(() => { var room = new byte[2048]; while (!Volatile.Read(ref stop)) try { EndPoint from = new IPEndPoint(IPAddress.Loopback, 0); var n = middle.ReceiveFrom(room, ref from); seen.Add(room[..n]); if (from.Equals(region)) middle.SendTo(room.AsSpan(0, n), game!); else { game = from; middle.SendTo(room.AsSpan(0, n), region); } } catch (SocketException) { } }); spy.Start();
-        var link = New(); using (var line = new UdpLine(link, (IPEndPoint)middle.LocalEndPoint!, entry: e)) Assert.True(Play(link, line, () => link.Ready && link.Sight!.Update > 40)); stop = true; spy.Join();
-        Assert.True(seen.Count > 20); Assert.DoesNotContain(seen, p => p.AsSpan().IndexOf("Ada"u8) >= 0 || p.AsSpan().IndexOf("human"u8) >= 0 || p.AsSpan().IndexOf(e.Key.AsSpan(0, 8)) >= 0); Assert.True(seen.Max(p => p.Length) <= Packets.MostBytes + GameSeal.Bytes);
+        var link = New(); long? first = null;   // the region has been running for longer than the player
+        using (var line = new UdpLine(link, (IPEndPoint)middle.LocalEndPoint!, entry: e)) { var met = Play(link, line, () => link.Ready && link.Sight!.Update > (first ??= link.Sight.Update) + 40); stop = true; spy.Join(); Assert.True(met); }
+        Assert.True(seen.Count > 20); Assert.DoesNotContain(seen, p => p.AsSpan().IndexOf("Wilhelmina"u8) >= 0 || p.AsSpan().IndexOf("human"u8) >= 0 || p.AsSpan().IndexOf(e.Key.AsSpan(0, 8)) >= 0); Assert.True(seen.Max(p => p.Length) <= Packets.MostBytes + GameSeal.Bytes);
     }
 }

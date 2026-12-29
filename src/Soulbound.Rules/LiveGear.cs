@@ -65,7 +65,7 @@ public sealed partial class LiveCombat
     /// <summary>Whether a spell comes apart now. The dice are only thrown where they could fall badly.</summary>
     private bool ComesApart(string id)
     {
-        if (!IsSpell(id) || Outfit.Fizzle(Life) is not (> 0 and var chance) || _rng.NextDouble() >= chance) return false;
+        if (Mirrors || !IsSpell(id) || Outfit.Fizzle(Life) is not (> 0 and var chance) || _rng.NextDouble() >= chance) return false;
         Fizzled?.Invoke();
         return true;
     }

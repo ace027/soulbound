@@ -83,7 +83,7 @@ public sealed partial class LiveCombat
     /// <summary>Give the player health back. Returns how much of it there was room for.</summary>
     private double Heal(double amount)
     {
-        if (Fallen || amount <= 0 || _own.StopsHealing(Status)) return 0;
+        if (Mirrors || Fallen || amount <= 0 || _own.StopsHealing(Status)) return 0;
         var room = Math.Min(amount, LifeEngine.Derive(Life).MaxHp - Life.Hp); if (room <= 0) return 0;
         Life.Hp += room; Healed?.Invoke(room);
         return room;
@@ -103,6 +103,6 @@ public sealed partial class LiveCombat
     private void MendSelf(SkillDef spell)
     {
         var amount = HealingOf(spell.Power!.Value * Outfit.FocusPower(Life, spell.Aspect)); CountUse(spell.Id);
-        if (Life.Race.Category == "undead") Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - amount); else Heal(amount);
+        if (Mirrors) return; if (Life.Race.Category == "undead") Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - amount); else Heal(amount);
     }
 }

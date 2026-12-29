@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Soulbound.Rules;
+using Input = Soulbound.Played.Input;
 using Press = Soulbound.Played.Press;
 
 namespace Soulbound.Game;
@@ -41,6 +42,8 @@ public sealed record StrikeLook(string Clip, float TopOfClip, float Wind, float 
         ["backstab"] = new("swing2", 0.09f, 0.24f, 0.08f, 1, 1.0f),
         ["feint"] = new("swing2", 0.09f, 0.46f, 0.08f, 1, 1.15f) { False = ("swing1", 0.22f, 0) },
     };
+    /// <summary>All of them, for a server that has to know when a blade arrives.</summary>
+    internal static IEnumerable<(string Skill, StrikeLook Look)> Lengths => Own.Select(o => (o.Key, o.Value)).Prepend(("other", Heavy));
     /// <summary>A strike that isn't listed is a heavy blow from above.</summary>
     public static StrikeLook Of(string skill) => Own.GetValueOrDefault(skill, Heavy);
 }
@@ -80,7 +83,11 @@ public partial class Player : Actor
     internal Soulbound.Played.Link? Line { get; set; }
     /// <summary>A swing or strike of this body arrives right now.</summary>
     internal bool Arrives { get; private set; }
-    private void Tell(Press what, Creature? to = null, string skill = "") => Line?.Press(what, to is null ? 0 : Creatures.ToList().IndexOf(to), skill);
+    /// <summary>What the server knows the spell or arrow by that just left the hand. Null when playing alone.</summary>
+    internal int? Told { get; private set; }
+    private int? Tell(Press what, Creature? to = null, string skill = "", Vector3 way = default) => Line?.Press(what, to is null ? Input.Nobody : Creatures.ToList().IndexOf(to), skill, new(way.X, way.Z));
+    /// <summary>A spell or an arrow leaves the hand, unless a wall is right before it.</summary>
+    private void LetFly(Vector3 way, bool clear) { Told = Tell(Press.Loose, _target, way: way); if (!clear && Told is { } number) Line!.Press(Press.Spent, to: new(number, 0)); }
     /// <summary>The server spoke of this life again.</summary>
     internal void Take(LiveCombat fight) => _fight = fight;
 
@@ -200,19 +207,19 @@ public partial class Player : Actor
             if (want.Other) _fight.NextAtHand();
             if (want.Sneak) { if (_fight.Sneak(!_fight.Sneaking)) Tell(_fight.Sneaking ? Press.Sneak : Press.Stand); else if (_fight.InFight) Refused?.Invoke(SkillUse.InFight); }
             if (want.Attack && _fight.WeaponUseless) Refused?.Invoke(SkillUse.InWater);
-            if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Life.Content.Materials[thing].Use is { Trap: true } && Lays is not null ? Lays(thing) : _fight.Use(thing, Near); if (came == ItemUse.Done) { _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
+            if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Life.Content.Materials[thing].Use is { Trap: true } && Lays is not null ? Lays(thing) : _fight.Use(thing, Near); if (came == ItemUse.Done) { Tell(Press.Take, skill: thing); _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
             if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
             if (want.Skill > 0) { _wantSkill = 0.28f; _slot = want.Skill; }
             if (want.Dodge && _grounded && _fight.StartDodge()) { BreakOff(); StartDodge(move); Tell(Press.Dodge); }
             else if (_wantSkill > 0 && firm && _dodge <= 0 && _leap <= 0 && UseSkill(move)) { }
-            else if (_wantSwing > 0 && firm && _dodge <= 0 && _fight.StartSwing() is { } swing) { StartSwing(swing, move); Tell(Press.Swing); }
+            else if (_wantSwing > 0 && firm && _dodge <= 0 && _fight.StartSwing() is { } swing) { StartSwing(swing, move); Line?.Press(Press.Swing, Input.Of(swing)); }
             var guarded = _fight.Guarding;
             if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
             if (_fight.Guarding != guarded) Tell(guarded ? Press.GuardDown : Press.GuardUp);
             if (want.Jump && _grounded && !_fight.Deep && !Attacking && _dodge <= 0 && _leap <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; _jumps = 1; Show("jump", 0.06f, 1.4f); Tell(Press.Jump); }
             else if (want.Jump && !_grounded && !_fight.Deep && !Attacking && _dodge <= 0 && Math.Max(_jumps, 1) < _fight.Jumps)   // stepping off a ledge uses up the first one
             {
-                _jumps = Math.Max(_jumps, 1) + 1; _air = JumpSpeed; Show("jump", 0.04f, 1.4f); _fight.PracticeGift(); _effects.Ring(Position + Vector3.Up * 0.1f, 0.9f, new Color("9fe6ff"), 0.3f);
+                _jumps = Math.Max(_jumps, 1) + 1; _air = JumpSpeed; Show("jump", 0.04f, 1.4f); Tell(Press.Jump); _fight.PracticeGift(); _effects.Ring(Position + Vector3.Up * 0.1f, 0.9f, new Color("9fe6ff"), 0.3f);
             }
         }
 
@@ -293,7 +300,7 @@ public partial class Player : Actor
         if (!_swingDone && _swingAge >= HitAt[_swing.Step] * length)
         {
             _swingDone = true; _guardShown = false; Show("swing2", 0.03f, 1.5f); var from = Position + Vector3.Up * 1.35f * Tall + Facing * 0.45f; var to = _target?.Middle ?? Ahead();
-            if (Clear(from)) Loosed?.Invoke(_swing, from, to - from, _target);   // never through a wall one stands against
+            var clear = Clear(from); LetFly(to - from, clear); if (clear) Loosed?.Invoke(_swing, from, to - from, _target);   // never through a wall one stands against
         }
         if (_swingAge >= length) _swing = null;
         return move * Shuffle;
@@ -391,7 +398,7 @@ public partial class Player : Actor
         if (mends)
         {
             var ready = _fight.CastShare >= 1 - 1e-6; if (move.LengthSquared() > 0.01f) TurnToward(YawTo(move), 8, dt); _fight.Release();
-            if (ready && !_fight.Casting) { var done = _cast.Id; _cast = null; _busy = 0.2f; _guardShown = false; Mended?.Invoke(done); return Vector3.Zero; }
+            if (ready && !_fight.Casting) { Tell(Press.Loose); var done = _cast.Id; _cast = null; _busy = 0.2f; _guardShown = false; Mended?.Invoke(done); return Vector3.Zero; }
         }
         if (_target is { } t && (!IsInstanceValid(t) || !t.Solid)) _target = Aimed(BoltMeters);
         var way = _target is { } foe ? foe.Position - Position : _aim != Vector3.Zero ? _aim : Facing; if (!mends) TurnToward(YawTo(way), 12, dt);
@@ -400,7 +407,7 @@ public partial class Player : Actor
             var from = Position + Vector3.Up * 1.2f * Tall + Facing * 0.45f; var to = _target?.Middle ?? Ahead();
             _cast = null; _busy = 0.32f; _guardShown = false; Show("swing2", 0.03f, 1.5f);
             // Someone standing against a wall must not throw through it.
-            if (Clear(from)) Cast?.Invoke(bolt, from, to - from, _target); else _effects.Ring(from, 0.9f, tint, 0.3f);
+            var clear = Clear(from); LetFly(to - from, clear); if (clear) Cast?.Invoke(bolt, from, to - from, _target); else _effects.Ring(from, 0.9f, tint, 0.3f);
             return Vector3.Zero;
         }
         if (!_fight.Casting) { BreakOff(); return Vector3.Zero; }

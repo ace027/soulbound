@@ -23,7 +23,7 @@ public sealed partial class LiveCombat
         _fallenAt = k.It(_fallenAt); _letGo = k.It(_letGo); KilledBy = k.It(KilledBy);
 
         // skills
-        k.All(_shaken, k.Who, k.It); _cryUntil = k.It(_cryUntil); _stoppedAt = k.It(_stoppedAt); _counterReadyAt = k.It(_counterReadyAt); _untouchableUntil = k.It(_untouchableUntil);
+        k.All(_shaken, k.Who, k.It); if (k.Loading) foreach (var (foe, until) in _shaken) foe.ShakenUntil = until; _cryUntil = k.It(_cryUntil); _stoppedAt = k.It(_stoppedAt); _counterReadyAt = k.It(_counterReadyAt); _untouchableUntil = k.It(_untouchableUntil);
         _retreatReadyAt = k.It(_retreatReadyAt); _gustReadyAt = k.It(_gustReadyAt); _shieldUntil = k.It(_shieldUntil); _gasping = k.It(_gasping); _windSpent = k.It(_windSpent); _low = k.It(_low); _rushing = k.It(_rushing);
         k.All(_bonusUsed); _frenzyUntil = k.It(_frenzyUntil);
 

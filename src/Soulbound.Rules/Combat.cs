@@ -13,6 +13,8 @@ public sealed class Foe
     public Ailing? Ailing { get; internal set; }
     /// <summary>Nothing ails it any more.</summary>
     internal void ShakesOff() => Ailing = null;
+    /// <summary>It lost its nerve to a Battle Cry and hits everybody softer until then, by the same clock as <see cref="Ailing"/>.</summary>
+    public double ShakenUntil { get; internal set; }
     /// <summary>How much of a spirit is in the material world, 0 to 100. It decides what share of a physical blow lands. Bodies are always whole. The simulator leaves it at 100.</summary>
     public double Manifestation { get; set; } = 100;
     /// <summary>It was nearly beaten and strikes no more. What happens to it is up to the player.</summary>

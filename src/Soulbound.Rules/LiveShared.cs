@@ -59,10 +59,87 @@ public sealed partial class LiveCombat
         if (Guarding) Stopped();
     }
 
-    /// <summary>Show what the region says: whom this player is fighting, and their health and Will.</summary>
-    public void Show(IEnumerable<Foe> fighting, double hp, double will)
+    private bool Mirrors => Shared is { Mirror: true };
+    /// <summary>By how many seconds a chain of swings may have run out here while the player's own game still had it.</summary>
+    private const double ChainLeeway = 0.1;
+
+    /// <summary>What this fight has to tell the player's own game many times a second.</summary>
+    public Within Within => new(Life.Hp, Will, Life.Motes, CrySecondsLeft, ShieldSecondsLeft, WardLeft, BorrowedSecondsLeft, _momentum, _lastStriker, [.. OwnAils.Select(a => (a.Effect, a.Seconds, _own.Running[a.Effect].By))]);
+
+    /// <summary>Show what the region says: whom this player is fighting, and how they are.</summary>
+    /// <param name="paid">The region has heard of everything that was pressed here. Until then what a press cost here isn't gone there yet, and what it began hasn't begun.</param>
+    public void Show(IEnumerable<Foe> fighting, Within w, bool paid = true)
     {
-        if (Shared is not { Mirror: true }) throw new InvalidOperationException("only a mirror shows another fight");
-        _foes.Clear(); _foes.AddRange(fighting); Life.Hp = hp; Will = will; if (hp <= 0) Guarding = false;
+        if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
+        _foes.Clear(); _foes.AddRange(fighting); Life.Hp = w.Hp; if (w.Hp <= 0) Guarding = false; _momentum = w.Momentum; _lastStriker = w.Striker;
+        _borrowedFrom = w.Borrowed > 0 ? "" : null; _borrowedUntil = Time + w.Borrowed; _wardLeft = w.Ward; _wardUntil = w.Ward > 0 ? double.PositiveInfinity : 0;
+        if (paid) { Will = w.Will; Life.Motes = w.Motes; _cryUntil = Time + w.Cry; _shieldUntil = Time + w.Shield; }
+        var could = !Helpless; _own.Running.Clear();
+        foreach (var (effect, seconds, by) in w.Ails) _own.Running[effect] = new Ailment { Until = Time + seconds, Next = Time + seconds + 1, By = by };   // it only lasts here, and hurts there
+        if (could && Helpless) LoseHold();
     }
+
+    /// <summary>Show what a creature suffers from, as the region says.</summary>
+    public static void Show(Foe foe, IReadOnlyCollection<string> ails, bool shaken)
+    {
+        foe.ShakenUntil = shaken ? double.PositiveInfinity : 0; if (ails.Count == 0) { foe.ShakesOff(); return; }
+        foe.Ailing = new Ailing(); foreach (var id in ails) foe.Ailing.Running[id] = new Ailment { Until = double.PositiveInfinity };
+    }
+
+    /// <summary>A creature's blow has met the player there. What it interrupts stops here too.</summary>
+    /// <param name="ago">Seconds since it landed. A spell begun after that goes on.</param>
+    public void ShowBlow(Blow blow, double ago)
+    {
+        if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
+        if (blow.Outcome is BlowOutcome.Hit or BlowOutcome.Blocked) { StopGathering(); if (CurrentTechnique is not { } cast || cast.Began <= Time - ago) StopCasting(); }
+    }
+
+    /// <summary>A blow of the player landed there, a critical one or not.</summary>
+    public void ShowHit(bool critical) => CriticalBlow = critical;
+
+    /// <summary>Something the region's fight said happened. Whoever listens to this one hears it too.</summary>
+    public void Say(Said what, string id, double amount, Foe? foe)
+    {
+        switch (what)
+        {
+            case Said.Skill: SkillStirred?.Invoke(id); break;
+            case Said.Gift: GiftStirred?.Invoke(id); break;
+            case Said.Effect: Struck?.Invoke(foe, id); break;
+            case Said.Harm: Harmed?.Invoke(foe, id, amount); break;
+            case Said.Healed: Healed?.Invoke(amount); break;
+            case Said.Shield: Shielded?.Invoke(Math.Abs(amount), amount >= 0); break;
+            case Said.CameApart: Fizzled?.Invoke(); break;
+            case Said.Learned: Learned?.Invoke([id]); break;
+            case Said.Earned: EarnedInPeace?.Invoke([id]); break;
+        }
+    }
+
+    /// <summary>Tell a region everything of that kind, so that it can pass it on.</summary>
+    public void Listen(Action<Said, string, double, Foe?> told)
+    {
+        SkillStirred += id => told(Said.Skill, id, 0, null); GiftStirred += id => told(Said.Gift, id, 0, null); Struck += (foe, id) => told(Said.Effect, id, 0, foe); Harmed += (foe, id, damage) => told(Said.Harm, id, damage, foe);
+        Healed += got => told(Said.Healed, "", got, null); Shielded += (saved, holds) => told(Said.Shield, "", holds ? saved : -saved, null); Fizzled += () => told(Said.CameApart, "", 0, null);
+        Learned += skills => { foreach (var id in skills) told(Said.Learned, id, 0, null); }; EarnedInPeace += skills => { foreach (var id in skills) told(Said.Earned, id, 0, null); };
+    }
+
+    /// <summary>A mirror takes the place of the one before it: whoever listened to that one listens to this one from now on.</summary>
+    public void Replace(LiveCombat before)
+    {
+        SkillStirred = before.SkillStirred; GiftStirred = before.GiftStirred; Struck = before.Struck; Harmed = before.Harmed; Healed = before.Healed; Shielded = before.Shielded; Fizzled = before.Fizzled; Learned = before.Learned; EarnedInPeace = before.EarnedInPeace;
+        Took = before.Took; Flared = before.Flared; Broke = before.Broke;
+    }
+
+    /// <summary>Another player's Battle Cry gives this one heart as well. Two never add up.</summary>
+    public void Heartened() { if (!Fallen) _cryUntil = Math.Max(_cryUntil, Time + Live.BattleCryLastsSeconds); }
 }
+
+/// <summary>How a player is, as far as their own game has to know at once.</summary>
+/// <param name="Cry">Seconds a Battle Cry still lifts them.</param>
+/// <param name="Shield">Seconds a Mana Shield still stands.</param>
+/// <param name="Ward">What a shield of magic still takes.</param>
+/// <param name="Borrowed">Seconds left on Borrowed Time.</param>
+/// <param name="Striker">Who struck them last.</param>
+public readonly record struct Within(double Hp, double Will, double Motes, double Cry, double Shield, double Ward, double Borrowed, int Momentum, Foe? Striker, IReadOnlyList<(string Effect, double Seconds, Foe? By)> Ails);
+
+/// <summary>What a fight tells whoever shows it.</summary>
+public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned }

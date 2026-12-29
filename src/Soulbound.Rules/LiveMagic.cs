@@ -58,7 +58,7 @@ public sealed partial class LiveCombat
         if (!CanPay(id)) return SkillUse.NotEnoughMotes;
         // A known spell takes as long as any other attack in all, so it hits no more often. What a hand-woven one takes longer comes on top.
         if (IsBolt(id)) DoesHarm(); LowerGuard(); CurrentSwing = null; var cast = SecondsToCast(id); var seconds = (Assumed.PlayerAttackIntervalSeconds + cast - Live.CastSeconds) / _own.Acts(Status); cast /= _own.Acts(Status);
-        _busyUntil = Time + seconds; CurrentTechnique = new Technique(id, seconds) { ReadyAt = Time + cast };
+        _busyUntil = Time + seconds; CurrentTechnique = new Technique(id, seconds) { ReadyAt = Time + cast, Began = Time };
         return SkillUse.Started;
     }
 
@@ -70,7 +70,7 @@ public sealed partial class LiveCombat
     {
         if (Fallen || !Casting || Time + 1e-9 < CurrentTechnique!.ReadyAt) return null;
         var id = CurrentTechnique.Id; CurrentTechnique.Landed = true; Pay(id); if (ComesApart(id)) return null; Life.Bump(LiveCounters.Casts(id));
-        if (LifeEngine.CheckUnlocks(Life) is { Count: > 0 } learned) { if (Learning is { } was && Life.Skills.ContainsKey(was)) Learning = null; Learned?.Invoke(learned); }
+        if (!Mirrors && LifeEngine.CheckUnlocks(Life) is { Count: > 0 } learned) { if (Learning is { } was && Life.Skills.ContainsKey(was)) Learning = null; Learned?.Invoke(learned); }
         if (Mends(id)) { MendSelf(_c.Skills[id]); return null; }
         return new Bolt(_c.Skills[id]);
     }

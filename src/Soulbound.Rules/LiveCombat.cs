@@ -78,11 +78,13 @@ public sealed partial class LiveCombat
     // ---- the player ----------------------------------------------------------
 
     /// <summary>Start the next swing of the chain, or null while the last one or a dodge is still going.</summary>
-    public Swing? StartSwing()
+    /// <param name="asked">In a shared fight, which swing of the chain the player's own game began. It is this one unless that was never allowed; the two clocks may differ by a hair.</param>
+    /// <param name="counters">And whether that was an answer to a block.</param>
+    public Swing? StartSwing(int? asked = null, bool? counters = null)
     {
         if (Stuck || Time < _busyUntil || Dodging || WeaponUseless) return null;
-        DoesHarm(); if (Counter() is { } counter) return counter;
-        var step = Time - _lastSwingEnd <= Live.ChainResetSeconds ? _nextStep : 0;
+        DoesHarm(); if (counters != false && Counter() is { } counter) return counter;
+        var step = asked is 0 || Time - _lastSwingEnd > Live.ChainResetSeconds + (asked == _nextStep ? ChainLeeway : 0) ? 0 : _nextStep;
         var (longer, power, will) = Hands(); var part = Live.SwingSeconds[step] / Assumed.PlayerAttackIntervalSeconds;
         var seconds = Live.SwingSeconds[step] * longer / Pace; var share = part * will;
         LowerGuard(); var last = Life.Belongings is not null && step == Live.SwingSeconds.Length - 1;
@@ -290,7 +292,7 @@ public sealed partial class LiveCombat
         LearnFromTraps(summary); CountFight(); Spoils(summary); Settle(); BeastsAfterFight();
         if (Life.Quests.Raid is { } raid && _result.Killed.Exists(f => f.Raids)) raid.Killed = true;
         foreach (var foe in _result.Killed) QuestFoeGone(foe, false); foreach (var foe in _result.Spared) QuestFoeGone(foe, true);
-        _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); AilmentsAfterFight(); _gaveUp.Clear(); _lost.Clear(); Shared?.Clear();
+        _foes.Clear(); if (Shared is null) foreach (var foe in _shaken.Keys) foe.ShakenUntil = 0; _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); AilmentsAfterFight(); _gaveUp.Clear(); _lost.Clear(); Shared?.Clear();
         return summary;
     }
 

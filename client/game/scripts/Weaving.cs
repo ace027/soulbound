@@ -14,11 +14,13 @@ public partial class Main
     private void BeginMagic()
     {
         _bolts?.QueueFree(); AddChild(_bolts = new Bolts()); _bolts.Setup(_fight, _effects, _creatures);
-        _bolts.Hit += OnBolt; _bolts.Wasted += (_, at) => _effects.Number(at + Vector3.Up * 0.4f, _hud.Word("skill.out_of_reach"), new Color("d5def2"), 0.45f);
-        _player.Cast += (bolt, from, way, to) => { _cast++; _bolts.Throw(bolt, from, way, to); };
+        _bolts.Hit += OnBolt; _bolts.Wasted += OnWasted;
+        _player.Cast += (bolt, from, way, to) => { _cast++; _bolts.Throw(bolt, from, way, to, _player.Told); };
         _player.BrokeOff += () => { if (_fight.Time > _fizzledAt) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word("skill.broken"), new Color("d5def2"), 0.45f); };
         _fight.Learned += skills => { foreach (var id in skills) { _hud.Earned(id); GD.Print($"Learned {id} after {_cast + 1} casts, {_fight.Time:0} seconds."); } _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 2.0f, Aspects.Tint(_content.Skills[skills[0]].Aspect), 0.7f, 0); };
     }
+
+    private void OnWasted(Creature by, Vector3 at) => _effects.Number(at + Vector3.Up * 0.4f, _hud.Word("skill.out_of_reach"), new Color("d5def2"), 0.45f);
 
     private void OnBolt(Creature by, SkillDef spell, double damage, Vector3 at)
     {

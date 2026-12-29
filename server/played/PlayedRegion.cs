@@ -3,12 +3,21 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
+/// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing.</param>
 /// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are.</param>
-public readonly record struct Event(EventKind Kind, int Who, float A = 0, float B = 0, float C = 0, string Text = "", ReadOnlyMemory<byte> Bytes = default);
+public readonly record struct Event(EventKind Kind, int Who, float A = 0, float B = 0, float C = 0, string Text = "", ReadOnlyMemory<byte> Bytes = default)
+{
+    /// <summary>A number this small keeps its thousandths of a second.</summary>
+    private const double Round = 1024;
+    private const int Thrown = 16;
+    public static Event Of(int creature, Blow came, double at) => new(EventKind.Blow, creature, (float)came.Damage, (int)came.Outcome + (came.Staggers ? Thrown : 0), (float)(at % Round));
+    /// <summary>What a creature's blow did, and how long ago by <paramref name="now"/> it landed.</summary>
+    public (Blow Came, double Ago) Blow(double now) { var ago = (now - C) % Round; return (new((BlowOutcome)((int)B % Thrown), A, B >= Thrown), ago > Round / 2 ? ago - Round : ago); }
+}
 
 /// <summary>
 /// A few creatures of the open Sunfields and the players who fight them together, 20 updates a second. It has no network and no clock: <see cref="Step"/> moves its time, and whoever runs it brings what players sent with <see cref="Fighter.Hear"/>.
@@ -19,6 +28,8 @@ public sealed class PlayedRegion
     public const double Seconds = 0.05;
     /// <summary>How long a body stays in a fight after its player's connection is lost.</summary>
     public const double AdriftSeconds = 60;
+    /// <summary>The seed the game gives its world.</summary>
+    public const ulong WorldSeed = 1;
     private readonly RegionDef _place;
     private readonly ulong _seed;
     private readonly SavedLuck _loot;
@@ -29,6 +40,11 @@ public sealed class PlayedRegion
     public ContentSet Content { get; }
     public Map Map { get; }
     internal Ground Ground { get; }
+    private readonly WorldClock _clock;
+    /// <summary>The same hour the players' games show.</summary>
+    public bool Night => _clock.At(Now).Night;
+    /// <summary>Whether it is dark there. The server knows the shrine's light, but not the lamps of the town.</summary>
+    internal bool Dim(Vector2 at) => Night && at.Length() >= 4;
     public double Now => _steps * Seconds;
     public int Steps => _steps;
     public List<Beast> Beasts { get; } = [];
@@ -43,7 +59,7 @@ public sealed class PlayedRegion
     public PlayedRegion(ContentSet content, Map map, ulong seed)
     {
         Content = content; Map = map; _seed = seed; _place = content.Regions["sunfields"]; _loot = new SavedLuck(seed * 41 + 5);
-        Ground = new Ground(this);
+        Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         Mind[] minds = [.. Beasts.Select(b => b.Mind)]; foreach (var m in minds) { m.Others = minds; m.Reset(); }
     }
@@ -53,12 +69,20 @@ public sealed class PlayedRegion
 
     /// <summary>A new life like the one the game's "--trained" start gives: Parry, Power Strike, Battle Cry and the level that takes, and one Revival potion, so that two can help each other up.</summary>
     public const string Revival = "revival_potion";
+    /// <summary>What a new life of this test also has: skills, one birthright, things to use, or a first weapon, by their ids.</summary>
+    public IReadOnlyList<string> Also { get; init; } = [];
     public LifeState NewLife(string race)
     {
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
         foreach (var id in new[] { "parry", "power_strike", "battle_cry" }) if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes };
         LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, Map.Player.TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields"); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1;
+        foreach (var id in Also)
+            if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
+            else if (Content.Birthrights.TryGetValue(id, out var born) && born.Playable) life.Birthright = new BirthrightState { Id = id };
+            else if (Content.Materials.TryGetValue(id, out var thing) && thing.Use is not null) life.Belongings.Goods[id] = 5;
+            else if (Outfit.FirstWeapons(Content).Find(g => g.Kind == id) is { } weapon) life.Belongings.Main = weapon;
+            else throw new ArgumentException($"{id} is no skill, birthright, thing to use or first weapon");
         return life;
     }
 
@@ -86,7 +110,7 @@ public sealed class PlayedRegion
 
     internal void Struck(Fighter f, Falling blow, Blow came)
     {
-        Tell(f, new Event(EventKind.Blow, blow.By.Number, (float)came.Damage, (float)came.Outcome, came.Staggers ? 1 : 0));
+        Tell(f, Event.Of(blow.By.Number, came, blow.At));
         Journal.Add(new(Now, What.Blow, blow.By.Number, blow.By.Turn, f.Number, came.Damage, (int)came.Outcome));
     }
 
@@ -141,6 +165,20 @@ public sealed class PlayedRegion
         Journal.Add(new(Now, What.Raised, -1, 0, f.Number, by.Number));
         foreach (var each in new[] { f, by }) Tell(each, new Event(EventKind.Raised, f.Number, by.Number));
     }
+
+    /// <summary>Something a player's own fight says of itself. Their game shows it.</summary>
+    internal void Said(Fighter f, Said what, string id, double amount, Foe? foe)
+    {
+        Tell(f, new Event(EventKind.Said, foe is null ? -1 : Beasts.FindIndex(b => b.Foe == foe), (float)amount, (float)what, 0, id));
+        if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned) Tell(f, new Event(EventKind.Life, 0));
+    }
+
+    /// <summary>A spell or an arrow left somebody's hand. Whoever is near enough sees it fly.</summary>
+    internal void Shows(Fighter by, string skill, Vector2 from, float yaw, Beast? to, float meters)
+    {
+        foreach (var f in Fighters) if (f != by && f.Here && !f.Adrift && Vector2.Distance(f.At, from) < SeenMeters) Tell(f, new Event(EventKind.Loosed, by.Number | (to?.Number + 1 ?? 0) << 8, from.X, from.Y, yaw, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{skill} {meters:0}")));
+    }
+    private const float SeenMeters = 70;
 
     // ---- what players hear ---------------------------------------------------------------------
 

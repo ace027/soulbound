@@ -25,6 +25,7 @@ public sealed class Beast : IBody
     private readonly (double At, Vector2 Place)[] _trail = new (double, Vector2)[16];
     private int _trailed;
 
+    internal PlayedRegion Region => _region;
     internal Mind Mind { get; }
     public int Number { get; }
     public Kind Kind => Mind.Kind;
@@ -94,7 +95,7 @@ public sealed class Beast : IBody
     // ---- what is done to it ------------------------------------------------------------------
 
     /// <summary>A blow landed on it.</summary>
-    internal void Hurt(Fighter by, Vector2 from, int step) => Mind.Hurt(by, from.Up(), step);
+    internal void Hurt(Fighter by, Vector2 from, int step, float push = 0) => Mind.Hurt(by, from.Up(), step, push);
 
     /// <summary>A guard at the right moment throws its blade back.</summary>
     internal void Parried(bool staggers, double at) { Mind.ThrownBack(staggers); if (staggers) { NextAttack += _region.Content.Config.Assumed.LiveCombat.StaggerSeconds; Stagger(at); } }

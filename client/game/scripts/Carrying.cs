@@ -18,9 +18,14 @@ public partial class Main
     {
         Outfit.Begin(life, Given());   // only for a life that was never asked: the test bot, the test starts, and bodies that can't hold anything
         _piles?.QueueFree(); AddChild(_piles = new Piles()); _piles.Setup(_world, _fight);
+        BeginBreaking();
+        _player.Loosed += (shot, from, way, to) => _bolts.Shoot(shot, from, way, to, _player.Told); _bolts.Struck += (by, shot, damage, at) => OnArrow(by, shot.Step, shot.Counter, damage, at);
+    }
+
+    private void BeginBreaking()
+    {
         _fight.Broke += g => { _hud.Notice("broke", Things.Name(_content, g)); GD.Print($"The {g.Kind} broke after {_fight.Time:0} seconds."); };
         _fight.Fizzled += () => { _fizzledAt = _fight.Time; _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word("skill.came_apart"), new Color("d5def2"), 0.45f); };
-        _player.Loosed += (shot, from, way, to) => _bolts.Shoot(shot, from, way, to); _bolts.Struck += OnArrow;
     }
 
     // ---- the first weapon ----------------------------------------------------------------
@@ -62,11 +67,11 @@ public partial class Main
 
     // ---- arrows -------------------------------------------------------------------------------
 
-    private void OnArrow(Creature by, Swing shot, double damage, Vector3 at)
+    private void OnArrow(Creature by, int step, bool counter, double damage, Vector3 at)
     {
-        var heavy = shot.Step == 2; by.Hurt(_player.Position, shot.Step); _effects.Sparks(at, (by.Position - _player.Position).Normalized(), heavy ? new Color("ffd98a") : new Color("e9dcc0"), heavy ? 16 : 9, heavy ? 7 : 5); _effects.Ring(at, heavy ? 0.9f : 0.5f, heavy ? new Color("ffcf6a") : new Color("e9dcc0"), 0.22f);
+        var heavy = step == 2; by.Hurt(_player.Position, step); _effects.Sparks(at, (by.Position - _player.Position).Normalized(), heavy ? new Color("ffd98a") : new Color("e9dcc0"), heavy ? 16 : 9, heavy ? 7 : 5); _effects.Ring(at, heavy ? 0.9f : 0.5f, heavy ? new Color("ffcf6a") : new Color("e9dcc0"), 0.22f);
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", heavy ? new Color("ffd56b") : Colors.White, heavy ? 1.15f : 0.9f); Critical(by); Freeze(heavy ? Freezes.Heavy : Freezes.Light, by, null);
-        if (shot.Counter) Countered(by);
+        if (counter) Countered(by);
     }
 
     // ---- the page and the stalls -----------------------------------------------------------------
