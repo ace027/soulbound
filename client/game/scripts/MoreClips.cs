@@ -41,12 +41,13 @@ public partial class Main
     /// <summary>Too close from the side: it hears something, and calms down again. Then from behind, and a blow out of hiding.</summary>
     private async Task Sneaking(float seconds)
     {
-        Live("human", true); Light(20.6); var foe = Alone(Kind.Raider); foe.Toughen(2); Stand(_world.On(foe.Position.X - 7.5f, foe.Position.Z - 5), 0); foe.Yaw = 0; _player.Yaw = YawOf(Toward(foe.Position));
+        Live("human", true); Light(20.6); var foe = Alone(Kind.Raider); foe.Toughen(4); Stand(_world.On(foe.Position.X - 7.5f, foe.Position.Z - 5), 0); foe.Yaw = 0; _player.Yaw = YawOf(Toward(foe.Position));
         _camera.Distance = 4.2f; _camera.Pitch = -0.22f; _camera.Yaw = YawOf(Toward(foe.Position)) + 0.3f; var t = 0f; var heard = -1f; var calm = -1f; var began = false; var bot = new Bot(7); var struck = false; foe.Foe.Hp = foe.Foe.MaxHp;
         Intent Go()
         {
             t += Step(); if (!began) { began = true; return new Intent { Sneak = true }; }
             if (!foe.Foe.Alive) return new Intent();
+            if (struck && foe.Foe.Hp < foe.Foe.MaxHp * 0.6) foe.Foe.Hp = foe.Foe.MaxHp * 0.6;   // so that it doesn't give up before the shot ends
             if (foe.Angry || struck && !_player.Attacking) { struck = true; return bot.Think(_player, _creatures, _fight); }
             if (heard < 0 && foe.Wary) heard = t;
             if (heard >= 0 && t < heard + 0.45f) return new Intent();
