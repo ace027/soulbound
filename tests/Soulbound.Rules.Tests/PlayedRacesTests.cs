@@ -61,10 +61,10 @@ public class PlayedRacesTests
     public void NoOneElseSlipsAndNothingElseIsSlipped(string race, string foe) => Assert.Equal(BlowOutcome.Hit, Strike(Start(race), Endless(foe)).Outcome);
 
     [Fact]
-    public void ATownGuardTurnsOnGoblinsOnly()
+    public void ATownGuardTurnsOnTheMonstersThatTownsRefuse()
     {
         var mage = Content.Creatures["battlemage"];
-        Assert.Equal(["goblin"], Content.Races.Values.Where(mage.AttacksFirst).Select(r => r.Id));
+        Assert.Equal(["goblin", "lamia", "ogre"], Content.Races.Values.Where(mage.AttacksFirst).Select(r => r.Id).Order());
         Assert.Equal(["battlemage"], Content.Creatures.Values.Where(c => c.GuardsTown).Select(c => c.Id));
     }
 

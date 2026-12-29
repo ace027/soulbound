@@ -10,7 +10,7 @@ public class DataTests
     [Fact]
     public void TheStarterDatasetHasTheRequestedShape()
     {
-        Assert.Equal(["beastfolk", "dwarf", "elf", "goblin", "human", "mycelium", "slime"], Content.Races.Keys.OrderBy(k => k));
+        Assert.Equal(["banshee", "bear", "beastfolk", "clay_golem", "clockwork", "dragonblood", "drake", "dryad", "dwarf", "elemental", "elf", "fae", "ghoul", "goblin", "hawk", "homunculus", "human", "lamia", "living_armor", "mycelium", "ogre", "revenant", "serpent", "skeleton", "slime", "wisp", "wolf", "wyrmling", "wyvern"], Content.Races.Keys.OrderBy(k => k, StringComparer.Ordinal));
         Assert.InRange(Content.SimulatedSkills.Count(), 18, 24);                                  // "about 20 skills"
         Assert.Equal(5, Content.SimulatedCreatures.Select(c => c.Family).Distinct().Count());
         Assert.Equal(40, Content.Regions.Count);                                       // Simulation tab: grow the starter map toward 40 regions

@@ -335,18 +335,21 @@ public class LifeTests
     {
         var rng = new Random(7); var soul = new SoulRecord { Lives = 3 };
         var counts = Enumerable.Range(0, 40000).Select(_ => SoulEngine.DrawRace(Content, soul, rng).Id).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count() / 40000.0);
-        // Common 50 split across the six Common races, Uncommon 30 to Mycelium, renormalised over the classes present
-        var common = Content.Races.Values.Where(r => r.Rarity == "common").ToList(); Assert.Equal(6, common.Count);
-        Assert.All(common, r => Assert.InRange(counts[r.Id], 50.0 / 6 / 80 - 0.012, 50.0 / 6 / 80 + 0.012));
-        Assert.InRange(counts["mycelium"], 30.0 / 80 - 0.012, 30.0 / 80 + 0.012);
+        // The Races tab's weights, 50, 30 and 20, renormalised over the classes present and split evenly within a class
+        var weights = Spec.RarityDrawWeights; var races = Content.Races.Values.Where(r => weights.ContainsKey(r.Rarity)).ToList();
+        var total = races.Select(r => r.Rarity).Distinct().Sum(c => weights[c]);
+        Assert.Equal((50, 30, 20), (weights["common"], weights["uncommon"], weights["rare"]));
+        Assert.All(races, r => Assert.Equal(weights[r.Rarity] / races.Count(o => o.Rarity == r.Rarity) / total, counts[r.Id], 0.012));
     }
 
     [Fact]
     public void RaceInfluenceDoublesACategory()
     {
         var rng = new Random(9); var soul = new SoulRecord { Lives = 3, RaceInfluenceCategory = "spirit" };
-        var myc = Enumerable.Range(0, 40000).Count(_ => SoulEngine.DrawRace(Content, soul, rng).Id == "mycelium") / 40000.0;
-        Assert.InRange(myc, 60.0 / 110 - 0.012, 60.0 / 110 + 0.012);
+        var drawn = Enumerable.Range(0, 40000).Count(_ => SoulEngine.DrawRace(Content, soul, rng).Category == "spirit") / 40000.0;
+        var weights = Spec.RarityDrawWeights; var races = Content.Races.Values.Where(r => weights.ContainsKey(r.Rarity)).ToList();
+        double Share(bool spirits) => races.Where(r => r.Category == "spirit" == spirits).Sum(r => weights[r.Rarity] / races.Count(o => o.Rarity == r.Rarity));
+        Assert.Equal(2 * Share(true) / (2 * Share(true) + Share(false)), drawn, 0.012);
     }
 
     [Theory]

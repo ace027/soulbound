@@ -1,0 +1,1762 @@
+{
+ "label": "run 28",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20
+ ],
+ "lives": {
+  "share_stage2_by5h": 281024,
+  "share_stage2_by10h": 281024,
+  "share_stage2_by20h": 281024,
+  "share_stage2_by40h": 281024,
+  "share_stage3_by5h": 281024,
+  "share_stage3_by10h": 281024,
+  "share_stage3_by20h": 281024,
+  "share_stage3_by40h": 281024,
+  "share_stage4_by5h": 281024,
+  "share_stage4_by10h": 281024,
+  "share_stage4_by20h": 281024,
+  "share_stage4_by40h": 281024,
+  "share_stage5_by5h": 281024,
+  "share_stage5_by10h": 281024,
+  "share_stage5_by20h": 281024,
+  "share_stage5_by40h": 281024,
+  "fighter: reached Stage 2": 142896,
+  "fighter: median h to Stage 2": 114795,
+  "fighter: Stage 2 by 5 h": 142896,
+  "fighter: Stage 2 by 10 h": 142896,
+  "fighter: Stage 2 by 20 h": 142896,
+  "fighter: Stage 2 by 40 h": 142896,
+  "fighter: share of lives that died": 142896,
+  "fighter: median life h": 142896,
+  "fighter: median life h (died)": 32884,
+  "explorer: reached Stage 2": 59984,
+  "explorer: median h to Stage 2": 50180,
+  "explorer: Stage 2 median vs Fighter": 50180,
+  "explorer: Stage 2 by 5 h": 59984,
+  "explorer: Stage 2 by 10 h": 59984,
+  "explorer: Stage 2 by 20 h": 59984,
+  "explorer: Stage 2 by 40 h": 59984,
+  "explorer: share of lives that died": 59984,
+  "explorer: median life h": 59984,
+  "explorer: median life h (died)": 2684,
+  "crafter: reached Stage 2": 37776,
+  "crafter: median h to Stage 2": 33265,
+  "crafter: Stage 2 median vs Fighter": 33265,
+  "crafter: Stage 2 by 5 h": 37776,
+  "crafter: Stage 2 by 10 h": 37776,
+  "crafter: Stage 2 by 20 h": 37776,
+  "crafter: Stage 2 by 40 h": 37776,
+  "crafter: share of lives that died": 37776,
+  "crafter: median life h": 37776,
+  "crafter: median life h (died)": 646,
+  "peaceful: reached Stage 2": 21324,
+  "peaceful: median h to Stage 2": 18136,
+  "peaceful: Stage 2 median vs Fighter": 18136,
+  "peaceful: Stage 2 by 5 h": 21324,
+  "peaceful: Stage 2 by 10 h": 21324,
+  "peaceful: Stage 2 by 20 h": 21324,
+  "peaceful: Stage 2 by 40 h": 21324,
+  "peaceful: share of lives that died": 21324,
+  "peaceful: median life h": 21324,
+  "peaceful: median life h (died)": 187,
+  "casual: reached Stage 2": 19044,
+  "casual: median h to Stage 2": 15870,
+  "casual: Stage 2 median vs Fighter": 15870,
+  "casual: Stage 2 by 5 h": 19044,
+  "casual: Stage 2 by 10 h": 19044,
+  "casual: Stage 2 by 20 h": 19044,
+  "casual: Stage 2 by 40 h": 19044,
+  "casual: share of lives that died": 19044,
+  "casual: median life h": 19044,
+  "casual: median life h (died)": 125,
+  "human: reached Stage 2": 17307,
+  "human: reached Stage 3": 17307,
+  "human: reached Stage 4": 17307,
+  "human: median h to Stage 2": 16672,
+  "elf: reached Stage 2": 17519,
+  "elf: reached Stage 3": 17519,
+  "elf: reached Stage 4": 17519,
+  "elf: median h to Stage 2": 16113,
+  "dwarf: reached Stage 2": 17288,
+  "dwarf: reached Stage 3": 17288,
+  "dwarf: reached Stage 4": 17288,
+  "dwarf: median h to Stage 2": 16733,
+  "beastfolk: reached Stage 2": 17307,
+  "beastfolk: reached Stage 3": 17307,
+  "beastfolk: reached Stage 4": 17307,
+  "beastfolk: median h to Stage 2": 17067,
+  "wolf: reached Stage 2": 11812,
+  "wolf: reached Stage 3": 11812,
+  "wolf: reached Stage 4": 11812,
+  "wolf: median h to Stage 2": 10059,
+  "hawk: reached Stage 2": 7958,
+  "hawk: reached Stage 3": 7958,
+  "hawk: reached Stage 4": 7958,
+  "hawk: median h to Stage 2": 7200,
+  "serpent: reached Stage 2": 7863,
+  "serpent: reached Stage 3": 7863,
+  "serpent: reached Stage 4": 7863,
+  "serpent: median h to Stage 2": 6824,
+  "bear: reached Stage 2": 7749,
+  "bear: reached Stage 3": 7749,
+  "bear: reached Stage 4": 7749,
+  "bear: median h to Stage 2": 5402,
+  "slime: reached Stage 2": 12001,
+  "slime: reached Stage 3": 12001,
+  "slime: reached Stage 4": 12001,
+  "slime: median h to Stage 2": 10175,
+  "goblin: reached Stage 2": 11871,
+  "goblin: reached Stage 3": 11871,
+  "goblin: reached Stage 4": 11871,
+  "goblin: median h to Stage 2": 11188,
+  "lamia: reached Stage 2": 7496,
+  "lamia: reached Stage 3": 7496,
+  "lamia: reached Stage 4": 7496,
+  "lamia: median h to Stage 2": 7207,
+  "ogre: reached Stage 2": 7839,
+  "ogre: reached Stage 3": 7839,
+  "ogre: reached Stage 4": 7839,
+  "ogre: median h to Stage 2": 7727,
+  "wisp: reached Stage 2": 11750,
+  "wisp: reached Stage 3": 11750,
+  "wisp: reached Stage 4": 11750,
+  "wisp: median h to Stage 2": 9970,
+  "dryad: reached Stage 2": 7716,
+  "dryad: reached Stage 3": 7716,
+  "dryad: reached Stage 4": 7716,
+  "dryad: median h to Stage 2": 7146,
+  "elemental: reached Stage 2": 7737,
+  "elemental: reached Stage 3": 7737,
+  "elemental: reached Stage 4": 7737,
+  "elemental: median h to Stage 2": 5559,
+  "fae: reached Stage 2": 7293,
+  "fae: reached Stage 3": 7293,
+  "fae: reached Stage 4": 7293,
+  "fae: median h to Stage 2": 6795,
+  "mycelium: reached Stage 2": 7725,
+  "mycelium: reached Stage 3": 7725,
+  "mycelium: reached Stage 4": 7725,
+  "mycelium: median h to Stage 2": 5976,
+  "clay_golem: reached Stage 2": 11355,
+  "clay_golem: reached Stage 3": 11355,
+  "clay_golem: reached Stage 4": 11355,
+  "clay_golem: median h to Stage 2": 1260,
+  "clockwork: reached Stage 2": 7822,
+  "clockwork: reached Stage 3": 7822,
+  "clockwork: reached Stage 4": 7822,
+  "clockwork: median h to Stage 2": 7693,
+  "living_armor: reached Stage 2": 7521,
+  "living_armor: reached Stage 3": 7521,
+  "living_armor: reached Stage 4": 7521,
+  "living_armor: median h to Stage 2": 168,
+  "homunculus: reached Stage 2": 7308,
+  "homunculus: reached Stage 3": 7308,
+  "homunculus: reached Stage 4": 7308,
+  "homunculus: median h to Stage 2": 6619,
+  "skeleton: reached Stage 2": 11683,
+  "skeleton: reached Stage 3": 11683,
+  "skeleton: reached Stage 4": 11683,
+  "skeleton: median h to Stage 2": 11081,
+  "ghoul: reached Stage 2": 11809,
+  "ghoul: reached Stage 3": 11809,
+  "ghoul: reached Stage 4": 11809,
+  "ghoul: median h to Stage 2": 7937,
+  "revenant: reached Stage 2": 7639,
+  "revenant: reached Stage 3": 7639,
+  "revenant: reached Stage 4": 7639,
+  "revenant: median h to Stage 2": 609,
+  "banshee: reached Stage 2": 7214,
+  "banshee: reached Stage 3": 7214,
+  "banshee: reached Stage 4": 7214,
+  "banshee: median h to Stage 2": 7066,
+  "wyrmling: reached Stage 2": 7497,
+  "wyrmling: reached Stage 3": 7497,
+  "wyrmling: reached Stage 4": 7497,
+  "wyrmling: median h to Stage 2": 7366,
+  "drake: reached Stage 2": 7451,
+  "drake: reached Stage 3": 7451,
+  "drake: reached Stage 4": 7451,
+  "drake: median h to Stage 2": 7290,
+  "wyvern: reached Stage 2": 7494,
+  "wyvern: reached Stage 3": 7494,
+  "wyvern: reached Stage 4": 7494,
+  "wyvern: median h to Stage 2": 7344,
+  "dragonblood: reached Stage 2": 0,
+  "dragonblood: reached Stage 3": 0,
+  "dragonblood: reached Stage 4": 0,
+  "dragonblood: median h to Stage 2": 0,
+  "human: progression vs race average": 17307,
+  "elf: progression vs race average": 17519,
+  "dwarf: progression vs race average": 17288,
+  "beastfolk: progression vs race average": 17307,
+  "wolf: progression vs race average": 11812,
+  "hawk: progression vs race average": 7958,
+  "serpent: progression vs race average": 7863,
+  "bear: progression vs race average": 7749,
+  "slime: progression vs race average": 12001,
+  "goblin: progression vs race average": 11871,
+  "lamia: progression vs race average": 7496,
+  "ogre: progression vs race average": 7839,
+  "wisp: progression vs race average": 11750,
+  "dryad: progression vs race average": 7716,
+  "elemental: progression vs race average": 7737,
+  "fae: progression vs race average": 7293,
+  "mycelium: progression vs race average": 7725,
+  "clay_golem: progression vs race average": 11355,
+  "clockwork: progression vs race average": 7822,
+  "living_armor: progression vs race average": 7521,
+  "homunculus: progression vs race average": 7308,
+  "skeleton: progression vs race average": 11683,
+  "ghoul: progression vs race average": 11809,
+  "revenant: progression vs race average": 7639,
+  "banshee: progression vs race average": 7214,
+  "wyrmling: progression vs race average": 7497,
+  "drake: progression vs race average": 7451,
+  "wyvern: progression vs race average": 7494,
+  "dragonblood: progression vs race average": 0,
+  "life: median h, all lives": 281024,
+  "life: median h, lives that died": 36526,
+  "life: share between 6 and 25 h": 281024,
+  "life: share that died": 281024,
+  "life: share that passed at a shrine": 281024,
+  "deaths: share of lives, combat": 281024,
+  "deaths: share of lives, hazard": 281024,
+  "where lives end: share in Stages 3 to 5": 281024,
+  "skills per life (median)": 281024,
+  "imprints per life (median)": 281024,
+  "lives per seed": 281024
+ },
+ "metrics": {
+  "share_stage2_by5h": {
+   "median": 0.7128093934160904,
+   "p5": 0.7069458806083203,
+   "p95": 0.718547649344122,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage2_by10h": {
+   "median": 0.8084758763038984,
+   "p5": 0.8043816018330232,
+   "p95": 0.8119498900608799,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage2_by20h": {
+   "median": 0.8269622965841987,
+   "p5": 0.8214815034735757,
+   "p95": 0.8300289902942866,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage2_by40h": {
+   "median": 0.8269622965841987,
+   "p5": 0.8214850541055881,
+   "p95": 0.8300289902942866,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage3_by5h": {
+   "median": 0.09801121114084403,
+   "p5": 0.09414932568468551,
+   "p95": 0.10315464173688985,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage3_by10h": {
+   "median": 0.17720217741819,
+   "p5": 0.17308507223130223,
+   "p95": 0.18185762736270694,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage3_by20h": {
+   "median": 0.20036912335110613,
+   "p5": 0.19733482644647043,
+   "p95": 0.20556367357531383,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage3_by40h": {
+   "median": 0.20061776610097282,
+   "p5": 0.19777949135634587,
+   "p95": 0.20608843678442776,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage4_by5h": {
+   "median": 0.0021347114697633464,
+   "p5": 0.001561236405064294,
+   "p95": 0.002428424533452049,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage4_by10h": {
+   "median": 0.011717291326220545,
+   "p5": 0.010293526735817295,
+   "p95": 0.01286788522373317,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage4_by20h": {
+   "median": 0.028489178646007546,
+   "p5": 0.02728866278130503,
+   "p95": 0.031249593177709742,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage4_by40h": {
+   "median": 0.031270205646801386,
+   "p5": 0.030070034451283544,
+   "p95": 0.033326257181401225,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage5_by5h": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage5_by10h": {
+   "median": 0.002520769722360292,
+   "p5": 0.0018421872156247198,
+   "p95": 0.0029493438275912075,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage5_by20h": {
+   "median": 0.005915684057230411,
+   "p5": 0.005445394560132478,
+   "p95": 0.00724505209088455,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "share_stage5_by40h": {
+   "median": 0.006532980057820997,
+   "p5": 0.0060324765955697135,
+   "p95": 0.008033526647015397,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "fighter: reached Stage 2": {
+   "median": 0.8033681709178316,
+   "p5": 0.7977633029766829,
+   "p95": 0.8089212934026182,
+   "seeds": 20,
+   "lives": 142896
+  },
+  "fighter: median h to Stage 2": {
+   "median": 2.1942432175072257,
+   "p5": 2.1641774663822346,
+   "p95": 2.2331504744392867,
+   "seeds": 20,
+   "lives": 114795
+  },
+  "fighter: Stage 2 by 5 h": {
+   "median": 0.7357977002652182,
+   "p5": 0.730433082070066,
+   "p95": 0.7417852509671765,
+   "seeds": 20,
+   "lives": 142896
+  },
+  "fighter: Stage 2 by 10 h": {
+   "median": 0.7916464160227286,
+   "p5": 0.7858937310352359,
+   "p95": 0.7962267773525111,
+   "seeds": 20,
+   "lives": 142896
+  },
+  "fighter: Stage 2 by 20 h": {
+   "median": 0.8032984164535459,
+   "p5": 0.7977633029766829,
+   "p95": 0.8089212934026182,
+   "seeds": 20,
+   "lives": 142896
+  },
+  "fighter: Stage 2 by 40 h": {
+   "median": 0.8033681709178316,
+   "p5": 0.7977633029766829,
+   "p95": 0.8089212934026182,
+   "seeds": 20,
+   "lives": 142896
+  },
+  "fighter: share of lives that died": {
+   "median": 0.2309337229249718,
+   "p5": 0.22197160678790037,
+   "p95": 0.23549011081187182,
+   "seeds": 20,
+   "lives": 142896
+  },
+  "fighter: median life h": {
+   "median": 16.2585080484771,
+   "p5": 16.18168758279341,
+   "p95": 16.393172246870755,
+   "seeds": 20,
+   "lives": 142896
+  },
+  "fighter: median life h (died)": {
+   "median": 4.932530507837649,
+   "p5": 4.592922745317646,
+   "p95": 5.198268658043185,
+   "seeds": 20,
+   "lives": 32884
+  },
+  "explorer: reached Stage 2": {
+   "median": 0.8365024886219425,
+   "p5": 0.8268222173517064,
+   "p95": 0.8443310971523671,
+   "seeds": 20,
+   "lives": 59984
+  },
+  "explorer: median h to Stage 2": {
+   "median": 2.5807374590637218,
+   "p5": 2.5374959394301952,
+   "p95": 2.6235651920541834,
+   "seeds": 20,
+   "lives": 50180
+  },
+  "explorer: Stage 2 median vs Fighter": {
+   "median": 1.1791045443370443,
+   "p5": 1.1624723380117576,
+   "p95": 1.2045595119292163,
+   "seeds": 20,
+   "lives": 50180
+  },
+  "explorer: Stage 2 by 5 h": {
+   "median": 0.6922677990644555,
+   "p5": 0.6788556421340339,
+   "p95": 0.6992554156548723,
+   "seeds": 20,
+   "lives": 59984
+  },
+  "explorer: Stage 2 by 10 h": {
+   "median": 0.8048659384309831,
+   "p5": 0.7955044649946861,
+   "p95": 0.8148581469194811,
+   "seeds": 20,
+   "lives": 59984
+  },
+  "explorer: Stage 2 by 20 h": {
+   "median": 0.8365024886219425,
+   "p5": 0.8268222173517064,
+   "p95": 0.8443310971523671,
+   "seeds": 20,
+   "lives": 59984
+  },
+  "explorer: Stage 2 by 40 h": {
+   "median": 0.8365024886219425,
+   "p5": 0.8268222173517064,
+   "p95": 0.8443310971523671,
+   "seeds": 20,
+   "lives": 59984
+  },
+  "explorer: share of lives that died": {
+   "median": 0.04510446708768016,
+   "p5": 0.039997276533216795,
+   "p95": 0.049274409407230255,
+   "seeds": 20,
+   "lives": 59984
+  },
+  "explorer: median life h": {
+   "median": 18.086495701244118,
+   "p5": 18.001379452955277,
+   "p95": 18.28171112838356,
+   "seeds": 20,
+   "lives": 59984
+  },
+  "explorer: median life h (died)": {
+   "median": 8.949604450923442,
+   "p5": 7.581067711588983,
+   "p95": 10.242236932900896,
+   "seeds": 20,
+   "lives": 2684
+  },
+  "crafter: reached Stage 2": {
+   "median": 0.8804206322192212,
+   "p5": 0.8701161502216188,
+   "p95": 0.8897435897435897,
+   "seeds": 20,
+   "lives": 37776
+  },
+  "crafter: median h to Stage 2": {
+   "median": 3.096338258097662,
+   "p5": 3.0330373331512153,
+   "p95": 3.169290964517915,
+   "seeds": 20,
+   "lives": 33265
+  },
+  "crafter: Stage 2 median vs Fighter": {
+   "median": 1.4139657811979398,
+   "p5": 1.3707122073948748,
+   "p95": 1.4438351639079405,
+   "seeds": 20,
+   "lives": 33265
+  },
+  "crafter: Stage 2 by 5 h": {
+   "median": 0.7456558053481346,
+   "p5": 0.7291700580320606,
+   "p95": 0.7552707214749638,
+   "seeds": 20,
+   "lives": 37776
+  },
+  "crafter: Stage 2 by 10 h": {
+   "median": 0.8703807159806598,
+   "p5": 0.8626224560422739,
+   "p95": 0.8798498494689129,
+   "seeds": 20,
+   "lives": 37776
+  },
+  "crafter: Stage 2 by 20 h": {
+   "median": 0.8804206322192212,
+   "p5": 0.8701161502216188,
+   "p95": 0.8897435897435897,
+   "seeds": 20,
+   "lives": 37776
+  },
+  "crafter: Stage 2 by 40 h": {
+   "median": 0.8804206322192212,
+   "p5": 0.8701161502216188,
+   "p95": 0.8897435897435897,
+   "seeds": 20,
+   "lives": 37776
+  },
+  "crafter: share of lives that died": {
+   "median": 0.016942829359551544,
+   "p5": 0.012275532926178168,
+   "p95": 0.0225870067616304,
+   "seeds": 20,
+   "lives": 37776
+  },
+  "crafter: median life h": {
+   "median": 18.725713607446146,
+   "p5": 18.534173336837743,
+   "p95": 18.949014131746367,
+   "seeds": 20,
+   "lives": 37776
+  },
+  "crafter: median life h (died)": {
+   "median": 7.667138741021131,
+   "p5": 5.4229878366338875,
+   "p95": 10.572390369106069,
+   "seeds": 20,
+   "lives": 646
+  },
+  "peaceful: reached Stage 2": {
+   "median": 0.8478260869565217,
+   "p5": 0.8391651031894934,
+   "p95": 0.8674016944018814,
+   "seeds": 20,
+   "lives": 21324
+  },
+  "peaceful: median h to Stage 2": {
+   "median": 3.225,
+   "p5": 3.0812500000000003,
+   "p95": 3.310746527777778,
+   "seeds": 20,
+   "lives": 18136
+  },
+  "peaceful: Stage 2 median vs Fighter": {
+   "median": 1.4689177060888152,
+   "p5": 1.4186499730063957,
+   "p95": 1.5087122667454234,
+   "seeds": 20,
+   "lives": 18136
+  },
+  "peaceful: Stage 2 by 5 h": {
+   "median": 0.6688617121354656,
+   "p5": 0.6503068776334154,
+   "p95": 0.7003289473684211,
+   "seeds": 20,
+   "lives": 21324
+  },
+  "peaceful: Stage 2 by 10 h": {
+   "median": 0.8370838245244456,
+   "p5": 0.8218284858214453,
+   "p95": 0.8559607079967576,
+   "seeds": 20,
+   "lives": 21324
+  },
+  "peaceful: Stage 2 by 20 h": {
+   "median": 0.8478260869565217,
+   "p5": 0.8391651031894934,
+   "p95": 0.8674016944018814,
+   "seeds": 20,
+   "lives": 21324
+  },
+  "peaceful: Stage 2 by 40 h": {
+   "median": 0.8478260869565217,
+   "p5": 0.8391651031894934,
+   "p95": 0.8674016944018814,
+   "seeds": 20,
+   "lives": 21324
+  },
+  "peaceful: share of lives that died": {
+   "median": 0.00891224299230078,
+   "p5": 0.003779123844214562,
+   "p95": 0.013264478439387035,
+   "seeds": 20,
+   "lives": 21324
+  },
+  "peaceful: median life h": {
+   "median": 18.683333333333334,
+   "p5": 18.334479595336077,
+   "p95": 18.93189461107371,
+   "seeds": 20,
+   "lives": 21324
+  },
+  "peaceful: median life h (died)": {
+   "median": 13.075,
+   "p5": 8.968840500104625,
+   "p95": 16.40166666666667,
+   "seeds": 20,
+   "lives": 187
+  },
+  "casual: reached Stage 2": {
+   "median": 0.8342200311561565,
+   "p5": 0.813961510530138,
+   "p95": 0.8526446882189993,
+   "seeds": 20,
+   "lives": 19044
+  },
+  "casual: median h to Stage 2": {
+   "median": 3.4847759703961416,
+   "p5": 3.402791044508163,
+   "p95": 3.577937046666644,
+   "seeds": 20,
+   "lives": 15870
+  },
+  "casual: Stage 2 median vs Fighter": {
+   "median": 1.5826884794805491,
+   "p5": 1.5374427919146494,
+   "p95": 1.6366036048475918,
+   "seeds": 20,
+   "lives": 15870
+  },
+  "casual: Stage 2 by 5 h": {
+   "median": 0.5932022219665125,
+   "p5": 0.571792544178165,
+   "p95": 0.6064212523015436,
+   "seeds": 20,
+   "lives": 19044
+  },
+  "casual: Stage 2 by 10 h": {
+   "median": 0.7896457704771482,
+   "p5": 0.7661928283698309,
+   "p95": 0.8134732994601673,
+   "seeds": 20,
+   "lives": 19044
+  },
+  "casual: Stage 2 by 20 h": {
+   "median": 0.8342200311561565,
+   "p5": 0.813961510530138,
+   "p95": 0.8526446882189993,
+   "seeds": 20,
+   "lives": 19044
+  },
+  "casual: Stage 2 by 40 h": {
+   "median": 0.8342200311561565,
+   "p5": 0.813961510530138,
+   "p95": 0.8526446882189993,
+   "seeds": 20,
+   "lives": 19044
+  },
+  "casual: share of lives that died": {
+   "median": 0.0062992143342121745,
+   "p5": 0.004071971155221076,
+   "p95": 0.010323132368212083,
+   "seeds": 20,
+   "lives": 19044
+  },
+  "casual: median life h": {
+   "median": 18.448097069088476,
+   "p5": 18.21724578675815,
+   "p95": 18.75323284419443,
+   "seeds": 20,
+   "lives": 19044
+  },
+  "casual: median life h (died)": {
+   "median": 9.584469171830047,
+   "p5": 5.485043930176781,
+   "p95": 12.97911787458804,
+   "seeds": 20,
+   "lives": 125
+  },
+  "human: reached Stage 2": {
+   "median": 0.9645518143184046,
+   "p5": 0.9544341034819395,
+   "p95": 0.9742683508486112,
+   "seeds": 20,
+   "lives": 17307
+  },
+  "human: reached Stage 3": {
+   "median": 0.5294472179552825,
+   "p5": 0.4975377630315201,
+   "p95": 0.5460445815154706,
+   "seeds": 20,
+   "lives": 17307
+  },
+  "human: reached Stage 4": {
+   "median": 0.275744068073965,
+   "p5": 0.2530765581852373,
+   "p95": 0.298191946168146,
+   "seeds": 20,
+   "lives": 17307
+  },
+  "human: median h to Stage 2": {
+   "median": 2.4328163935904343,
+   "p5": 2.33500934640174,
+   "p95": 2.5403534416530587,
+   "seeds": 20,
+   "lives": 16672
+  },
+  "elf: reached Stage 2": {
+   "median": 0.9180174858881416,
+   "p5": 0.9088654107023807,
+   "p95": 0.9306381253266919,
+   "seeds": 20,
+   "lives": 17519
+  },
+  "elf: reached Stage 3": {
+   "median": 0.5604864281114122,
+   "p5": 0.5411145617667357,
+   "p95": 0.5884468287617894,
+   "seeds": 20,
+   "lives": 17519
+  },
+  "elf: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 17519
+  },
+  "elf: median h to Stage 2": {
+   "median": 2.6574628027184373,
+   "p5": 2.5587985552445534,
+   "p95": 2.6800853870150227,
+   "seeds": 20,
+   "lives": 16113
+  },
+  "dwarf: reached Stage 2": {
+   "median": 0.9672501307214549,
+   "p5": 0.958914063255634,
+   "p95": 0.9754358516188979,
+   "seeds": 20,
+   "lives": 17288
+  },
+  "dwarf: reached Stage 3": {
+   "median": 0.04369552699128432,
+   "p5": 0.029481554722127514,
+   "p95": 0.050223658379989385,
+   "seeds": 20,
+   "lives": 17288
+  },
+  "dwarf: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 17288
+  },
+  "dwarf: median h to Stage 2": {
+   "median": 3.537898110325153,
+   "p5": 3.3121444204177806,
+   "p95": 3.7136494310593586,
+   "seeds": 20,
+   "lives": 16733
+  },
+  "beastfolk: reached Stage 2": {
+   "median": 0.985817129247773,
+   "p5": 0.9807907840394351,
+   "p95": 0.9915656537955244,
+   "seeds": 20,
+   "lives": 17307
+  },
+  "beastfolk: reached Stage 3": {
+   "median": 0.6521711839683209,
+   "p5": 0.6265849245298581,
+   "p95": 0.6744253701480591,
+   "seeds": 20,
+   "lives": 17307
+  },
+  "beastfolk: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 17307
+  },
+  "beastfolk: median h to Stage 2": {
+   "median": 2.6024338127331426,
+   "p5": 2.488045322540119,
+   "p95": 2.7219890720869384,
+   "seeds": 20,
+   "lives": 17067
+  },
+  "wolf: reached Stage 2": {
+   "median": 0.8532281671816555,
+   "p5": 0.8306649391957663,
+   "p95": 0.8676114145091693,
+   "seeds": 20,
+   "lives": 11812
+  },
+  "wolf: reached Stage 3": {
+   "median": 0.2416929001231327,
+   "p5": 0.22272067849570362,
+   "p95": 0.27292059278275327,
+   "seeds": 20,
+   "lives": 11812
+  },
+  "wolf: reached Stage 4": {
+   "median": 0.23500208701419742,
+   "p5": 0.2175641669456534,
+   "p95": 0.2600374865077744,
+   "seeds": 20,
+   "lives": 11812
+  },
+  "wolf: median h to Stage 2": {
+   "median": 2.9270816287584855,
+   "p5": 2.6062064458496645,
+   "p95": 3.1096298212825135,
+   "seeds": 20,
+   "lives": 10059
+  },
+  "hawk: reached Stage 2": {
+   "median": 0.9056244514284096,
+   "p5": 0.8802892074722274,
+   "p95": 0.9316090034731499,
+   "seeds": 20,
+   "lives": 7958
+  },
+  "hawk: reached Stage 3": {
+   "median": 0.36989697759573015,
+   "p5": 0.3385741935483871,
+   "p95": 0.3990511394751253,
+   "seeds": 20,
+   "lives": 7958
+  },
+  "hawk: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7958
+  },
+  "hawk: median h to Stage 2": {
+   "median": 2.3701966624882402,
+   "p5": 2.1444487998284583,
+   "p95": 2.673911086079678,
+   "seeds": 20,
+   "lives": 7200
+  },
+  "serpent: reached Stage 2": {
+   "median": 0.8658333333333333,
+   "p5": 0.8405886057897989,
+   "p95": 0.8951478837327894,
+   "seeds": 20,
+   "lives": 7863
+  },
+  "serpent: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7863
+  },
+  "serpent: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7863
+  },
+  "serpent: median h to Stage 2": {
+   "median": 3.2452330748137856,
+   "p5": 3.1851655288137266,
+   "p95": 3.340553576751411,
+   "seeds": 20,
+   "lives": 6824
+  },
+  "bear: reached Stage 2": {
+   "median": 0.702901599506728,
+   "p5": 0.655028348359513,
+   "p95": 0.7309391986389261,
+   "seeds": 20,
+   "lives": 7749
+  },
+  "bear: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7749
+  },
+  "bear: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7749
+  },
+  "bear: median h to Stage 2": {
+   "median": 1.5778362988565806,
+   "p5": 1.5428671113008936,
+   "p95": 1.6462435860820273,
+   "seeds": 20,
+   "lives": 5402
+  },
+  "slime: reached Stage 2": {
+   "median": 0.8495689902643472,
+   "p5": 0.8255127551742688,
+   "p95": 0.8675253886642595,
+   "seeds": 20,
+   "lives": 12001
+  },
+  "slime: reached Stage 3": {
+   "median": 0.33167652411282983,
+   "p5": 0.30195803044849817,
+   "p95": 0.3690415012175592,
+   "seeds": 20,
+   "lives": 12001
+  },
+  "slime: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 8.389261744966562e-05,
+   "seeds": 20,
+   "lives": 12001
+  },
+  "slime: median h to Stage 2": {
+   "median": 1.9979415163467866,
+   "p5": 1.9429727222542548,
+   "p95": 2.1756248853217333,
+   "seeds": 20,
+   "lives": 10175
+  },
+  "goblin: reached Stage 2": {
+   "median": 0.9439820447203927,
+   "p5": 0.9305895023738351,
+   "p95": 0.9503713326716996,
+   "seeds": 20,
+   "lives": 11871
+  },
+  "goblin: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 11871
+  },
+  "goblin: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 11871
+  },
+  "goblin: median h to Stage 2": {
+   "median": 2.2585135603937205,
+   "p5": 2.121023885588388,
+   "p95": 2.3422123172304756,
+   "seeds": 20,
+   "lives": 11188
+  },
+  "lamia: reached Stage 2": {
+   "median": 0.9646205456322758,
+   "p5": 0.9457317073170732,
+   "p95": 0.972726566033469,
+   "seeds": 20,
+   "lives": 7496
+  },
+  "lamia: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7496
+  },
+  "lamia: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7496
+  },
+  "lamia: median h to Stage 2": {
+   "median": 2.024148711041953,
+   "p5": 1.923893740796774,
+   "p95": 2.120365284524354,
+   "seeds": 20,
+   "lives": 7207
+  },
+  "ogre: reached Stage 2": {
+   "median": 0.9850159007295629,
+   "p5": 0.9783121923513821,
+   "p95": 0.9971456582633053,
+   "seeds": 20,
+   "lives": 7839
+  },
+  "ogre: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7839
+  },
+  "ogre: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7839
+  },
+  "ogre: median h to Stage 2": {
+   "median": 2.5710579487080873,
+   "p5": 2.4336630379437354,
+   "p95": 2.6805534020849557,
+   "seeds": 20,
+   "lives": 7727
+  },
+  "wisp: reached Stage 2": {
+   "median": 0.850450915791825,
+   "p5": 0.8224973238026175,
+   "p95": 0.8759731549482652,
+   "seeds": 20,
+   "lives": 11750
+  },
+  "wisp: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 11750
+  },
+  "wisp: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 11750
+  },
+  "wisp: median h to Stage 2": {
+   "median": 2.8807347754183166,
+   "p5": 2.812745971095166,
+   "p95": 3.0574165583297677,
+   "seeds": 20,
+   "lives": 9970
+  },
+  "dryad: reached Stage 2": {
+   "median": 0.9241975403634313,
+   "p5": 0.9151486994547584,
+   "p95": 0.94950849300576,
+   "seeds": 20,
+   "lives": 7716
+  },
+  "dryad: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7716
+  },
+  "dryad: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7716
+  },
+  "dryad: median h to Stage 2": {
+   "median": 2.486995908522213,
+   "p5": 2.3429615216491135,
+   "p95": 2.622319447412733,
+   "seeds": 20,
+   "lives": 7146
+  },
+  "elemental: reached Stage 2": {
+   "median": 0.721061971061971,
+   "p5": 0.6848676117392068,
+   "p95": 0.7475718828225425,
+   "seeds": 20,
+   "lives": 7737
+  },
+  "elemental: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7737
+  },
+  "elemental: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7737
+  },
+  "elemental: median h to Stage 2": {
+   "median": 2.8250272021209373,
+   "p5": 2.49340795614362,
+   "p95": 2.9770815654189127,
+   "seeds": 20,
+   "lives": 5559
+  },
+  "fae: reached Stage 2": {
+   "median": 0.9340968801313629,
+   "p5": 0.9097053609998064,
+   "p95": 0.9532603988603988,
+   "seeds": 20,
+   "lives": 7293
+  },
+  "fae: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7293
+  },
+  "fae: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7293
+  },
+  "fae: median h to Stage 2": {
+   "median": 2.599591693609173,
+   "p5": 2.4722688137298334,
+   "p95": 2.806973637025104,
+   "seeds": 20,
+   "lives": 6795
+  },
+  "mycelium: reached Stage 2": {
+   "median": 0.7753502139382217,
+   "p5": 0.7451573849878935,
+   "p95": 0.7967021591245194,
+   "seeds": 20,
+   "lives": 7725
+  },
+  "mycelium: reached Stage 3": {
+   "median": 0.7402808077417911,
+   "p5": 0.7016747376916869,
+   "p95": 0.7685032483758121,
+   "seeds": 20,
+   "lives": 7725
+  },
+  "mycelium: reached Stage 4": {
+   "median": 0.1634998513232233,
+   "p5": 0.14520240930102254,
+   "p95": 0.18228976519716936,
+   "seeds": 20,
+   "lives": 7725
+  },
+  "mycelium: median h to Stage 2": {
+   "median": 2.1124175749683127,
+   "p5": 1.9608344927914614,
+   "p95": 2.1981479482255497,
+   "seeds": 20,
+   "lives": 5976
+  },
+  "clay_golem: reached Stage 2": {
+   "median": 0.11080954730800197,
+   "p5": 0.08896622192407076,
+   "p95": 0.12935053363100954,
+   "seeds": 20,
+   "lives": 11355
+  },
+  "clay_golem: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 11355
+  },
+  "clay_golem: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 11355
+  },
+  "clay_golem: median h to Stage 2": {
+   "median": 13.664477745850087,
+   "p5": 13.330758521830532,
+   "p95": 14.024201954982054,
+   "seeds": 20,
+   "lives": 1260
+  },
+  "clockwork: reached Stage 2": {
+   "median": 0.9820282117197284,
+   "p5": 0.9743367346938776,
+   "p95": 0.992763449600946,
+   "seeds": 20,
+   "lives": 7822
+  },
+  "clockwork: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7822
+  },
+  "clockwork: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7822
+  },
+  "clockwork: median h to Stage 2": {
+   "median": 2.6132634392946836,
+   "p5": 2.4854681088598634,
+   "p95": 2.697679802221113,
+   "seeds": 20,
+   "lives": 7693
+  },
+  "living_armor: reached Stage 2": {
+   "median": 0.021131782945736435,
+   "p5": 0.01314977458903733,
+   "p95": 0.03235456299972429,
+   "seeds": 20,
+   "lives": 7521
+  },
+  "living_armor: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7521
+  },
+  "living_armor: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7521
+  },
+  "living_armor: median h to Stage 2": {
+   "median": 6.373274438934031,
+   "p5": 4.3024198717012725,
+   "p95": 9.432172889418501,
+   "seeds": 20,
+   "lives": 168
+  },
+  "homunculus: reached Stage 2": {
+   "median": 0.9116869400807983,
+   "p5": 0.8790339472733839,
+   "p95": 0.9251092449909782,
+   "seeds": 20,
+   "lives": 7308
+  },
+  "homunculus: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7308
+  },
+  "homunculus: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7308
+  },
+  "homunculus: median h to Stage 2": {
+   "median": 5.948580028517723,
+   "p5": 5.782043057613496,
+   "p95": 6.111989844429053,
+   "seeds": 20,
+   "lives": 6619
+  },
+  "skeleton: reached Stage 2": {
+   "median": 0.9508467092618565,
+   "p5": 0.9321727878968846,
+   "p95": 0.9582051282051282,
+   "seeds": 20,
+   "lives": 11683
+  },
+  "skeleton: reached Stage 3": {
+   "median": 0.26116915591796247,
+   "p5": 0.2282492137001907,
+   "p95": 0.27659158438928194,
+   "seeds": 20,
+   "lives": 11683
+  },
+  "skeleton: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 11683
+  },
+  "skeleton: median h to Stage 2": {
+   "median": 2.2629418743325385,
+   "p5": 2.177187661846197,
+   "p95": 2.316156428535829,
+   "seeds": 20,
+   "lives": 11081
+  },
+  "ghoul: reached Stage 2": {
+   "median": 0.6690893878872936,
+   "p5": 0.6525509491903965,
+   "p95": 0.6934063378940173,
+   "seeds": 20,
+   "lives": 11809
+  },
+  "ghoul: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 11809
+  },
+  "ghoul: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 11809
+  },
+  "ghoul: median h to Stage 2": {
+   "median": 1.8974883590821263,
+   "p5": 1.8585392098755165,
+   "p95": 1.9350314444924936,
+   "seeds": 20,
+   "lives": 7937
+  },
+  "revenant: reached Stage 2": {
+   "median": 0.07786472138638553,
+   "p5": 0.06292735258992369,
+   "p95": 0.0958500227113185,
+   "seeds": 20,
+   "lives": 7639
+  },
+  "revenant: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7639
+  },
+  "revenant: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7639
+  },
+  "revenant: median h to Stage 2": {
+   "median": 1.7098761163982747,
+   "p5": 1.5077245729838806,
+   "p95": 1.7886314993063848,
+   "seeds": 20,
+   "lives": 609
+  },
+  "banshee: reached Stage 2": {
+   "median": 0.9787166121145998,
+   "p5": 0.9687715910018225,
+   "p95": 0.9889239363987967,
+   "seeds": 20,
+   "lives": 7214
+  },
+  "banshee: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7214
+  },
+  "banshee: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7214
+  },
+  "banshee: median h to Stage 2": {
+   "median": 3.0466065869968126,
+   "p5": 2.9774061643129675,
+   "p95": 3.180571967738269,
+   "seeds": 20,
+   "lives": 7066
+  },
+  "wyrmling: reached Stage 2": {
+   "median": 0.9817609508836604,
+   "p5": 0.9753538749692949,
+   "p95": 0.9896818379577,
+   "seeds": 20,
+   "lives": 7497
+  },
+  "wyrmling: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7497
+  },
+  "wyrmling: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7497
+  },
+  "wyrmling: median h to Stage 2": {
+   "median": 3.17799921832518,
+   "p5": 2.996334287042591,
+   "p95": 3.3301968280332757,
+   "seeds": 20,
+   "lives": 7366
+  },
+  "drake: reached Stage 2": {
+   "median": 0.9777890438738319,
+   "p5": 0.9660774124617552,
+   "p95": 0.9898244596901472,
+   "seeds": 20,
+   "lives": 7451
+  },
+  "drake: reached Stage 3": {
+   "median": 0.9650234252643324,
+   "p5": 0.9539347861774604,
+   "p95": 0.974813003452244,
+   "seeds": 20,
+   "lives": 7451
+  },
+  "drake: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7451
+  },
+  "drake: median h to Stage 2": {
+   "median": 2.377747079819918,
+   "p5": 2.170837576185477,
+   "p95": 2.59101036504596,
+   "seeds": 20,
+   "lives": 7290
+  },
+  "wyvern: reached Stage 2": {
+   "median": 0.9798508325624422,
+   "p5": 0.9691136276334841,
+   "p95": 0.9872052457709176,
+   "seeds": 20,
+   "lives": 7494
+  },
+  "wyvern: reached Stage 3": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7494
+  },
+  "wyvern: reached Stage 4": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "lives": 7494
+  },
+  "wyvern: median h to Stage 2": {
+   "median": 3.0081659750857774,
+   "p5": 2.8329365775970197,
+   "p95": 3.1617524374463337,
+   "seeds": 20,
+   "lives": 7344
+  },
+  "human: progression vs race average": {
+   "median": 0.07387840032328208,
+   "p5": 0.05301178587834615,
+   "p95": 0.11769938629619166,
+   "seeds": 20,
+   "lives": 17307
+  },
+  "elf: progression vs race average": {
+   "median": 0.04974731394839704,
+   "p5": 0.036112981394534074,
+   "p95": 0.06260185366205567,
+   "seeds": 20,
+   "lives": 17519
+  },
+  "dwarf: progression vs race average": {
+   "median": 0.00578993561157326,
+   "p5": -0.008759364094359106,
+   "p95": 0.022294654495420663,
+   "seeds": 20,
+   "lives": 17288
+  },
+  "beastfolk: progression vs race average": {
+   "median": 0.10832661866977356,
+   "p5": 0.08814639612902267,
+   "p95": 0.12882524254095593,
+   "seeds": 20,
+   "lives": 17307
+  },
+  "wolf: progression vs race average": {
+   "median": 0.027722395193711002,
+   "p5": 0.01764094036464654,
+   "p95": 0.044478526862682465,
+   "seeds": 20,
+   "lives": 11812
+  },
+  "hawk: progression vs race average": {
+   "median": 0.03141325952228757,
+   "p5": 0.00010403524605116527,
+   "p95": 0.052395428213911896,
+   "seeds": 20,
+   "lives": 7958
+  },
+  "serpent: progression vs race average": {
+   "median": -0.08853388881205343,
+   "p5": -0.11075003297075739,
+   "p95": -0.07242653361678732,
+   "seeds": 20,
+   "lives": 7863
+  },
+  "bear: progression vs race average": {
+   "median": 0.021341961169881518,
+   "p5": -0.0019077061069351139,
+   "p95": 0.044051127001668015,
+   "seeds": 20,
+   "lives": 7749
+  },
+  "slime: progression vs race average": {
+   "median": 0.030170859820228046,
+   "p5": -0.00834275815611767,
+   "p95": 0.04562998568448906,
+   "seeds": 20,
+   "lives": 12001
+  },
+  "goblin: progression vs race average": {
+   "median": 0.018415831223631995,
+   "p5": -0.0016280040238056733,
+   "p95": 0.04239553927276302,
+   "seeds": 20,
+   "lives": 11871
+  },
+  "lamia: progression vs race average": {
+   "median": 0.030316220228205237,
+   "p5": 0.01887328518037984,
+   "p95": 0.05707818640111992,
+   "seeds": 20,
+   "lives": 7496
+  },
+  "ogre: progression vs race average": {
+   "median": 0.04615346756838168,
+   "p5": 0.026015072693096653,
+   "p95": 0.07604006155985348,
+   "seeds": 20,
+   "lives": 7839
+  },
+  "wisp: progression vs race average": {
+   "median": -0.032848137493277474,
+   "p5": -0.05277999130603599,
+   "p95": -0.01967282092904678,
+   "seeds": 20,
+   "lives": 11750
+  },
+  "dryad: progression vs race average": {
+   "median": 0.004936569474852548,
+   "p5": -0.01358697581884466,
+   "p95": 0.03568200755324263,
+   "seeds": 20,
+   "lives": 7716
+  },
+  "elemental: progression vs race average": {
+   "median": -0.04302272081876418,
+   "p5": -0.0729618318403448,
+   "p95": -0.017203195981342952,
+   "seeds": 20,
+   "lives": 7737
+  },
+  "fae: progression vs race average": {
+   "median": 0.029462463317173948,
+   "p5": -0.001575736259663607,
+   "p95": 0.0623933790389435,
+   "seeds": 20,
+   "lives": 7293
+  },
+  "mycelium: progression vs race average": {
+   "median": 0.2570210284433102,
+   "p5": 0.23270561525767242,
+   "p95": 0.2845769347118707,
+   "seeds": 20,
+   "lives": 7725
+  },
+  "clay_golem: progression vs race average": {
+   "median": -0.2750660704550747,
+   "p5": -0.2928626040756653,
+   "p95": -0.26123388815184484,
+   "seeds": 20,
+   "lives": 11355
+  },
+  "clockwork: progression vs race average": {
+   "median": 0.006676467721916213,
+   "p5": -0.0008994059004948539,
+   "p95": 0.027363495969744477,
+   "seeds": 20,
+   "lives": 7822
+  },
+  "living_armor: progression vs race average": {
+   "median": -0.17187548654779422,
+   "p5": -0.19693381220777867,
+   "p95": -0.15173023608575606,
+   "seeds": 20,
+   "lives": 7521
+  },
+  "homunculus: progression vs race average": {
+   "median": -0.1742525784016386,
+   "p5": -0.19147941184285142,
+   "p95": -0.15625958832047762,
+   "seeds": 20,
+   "lives": 7308
+  },
+  "skeleton: progression vs race average": {
+   "median": 0.04697552899188073,
+   "p5": 0.026066900301774644,
+   "p95": 0.0726347335013365,
+   "seeds": 20,
+   "lives": 11683
+  },
+  "ghoul: progression vs race average": {
+   "median": -0.033280215429840054,
+   "p5": -0.04446327265243487,
+   "p95": -0.007118243448098905,
+   "seeds": 20,
+   "lives": 11809
+  },
+  "revenant: progression vs race average": {
+   "median": -0.1663408174707401,
+   "p5": -0.17717854018239432,
+   "p95": -0.1547193350731054,
+   "seeds": 20,
+   "lives": 7639
+  },
+  "banshee: progression vs race average": {
+   "median": -0.01985844130697373,
+   "p5": -0.04351504604481474,
+   "p95": -0.001920573779594174,
+   "seeds": 20,
+   "lives": 7214
+  },
+  "wyrmling: progression vs race average": {
+   "median": -0.03386372736204907,
+   "p5": -0.05330757201098281,
+   "p95": -0.010863168773376095,
+   "seeds": 20,
+   "lives": 7497
+  },
+  "drake: progression vs race average": {
+   "median": 0.25539194022541156,
+   "p5": 0.22815461155924077,
+   "p95": 0.2934321010378556,
+   "seeds": 20,
+   "lives": 7451
+  },
+  "wyvern: progression vs race average": {
+   "median": -0.005985199899652016,
+   "p5": -0.03299194673870584,
+   "p95": 0.009330313576716842,
+   "seeds": 20,
+   "lives": 7494
+  },
+  "life: median h, all lives": {
+   "median": 17.359654347356624,
+   "p5": 17.31605121419786,
+   "p95": 17.478725982783622,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "life: median h, lives that died": {
+   "median": 5.400515911491132,
+   "p5": 5.069601599351618,
+   "p95": 5.624184040547409,
+   "seeds": 20,
+   "lives": 36526
+  },
+  "life: share between 6 and 25 h": {
+   "median": 0.8392885961279343,
+   "p5": 0.8351787076465533,
+   "p95": 0.8426952005155314,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "life: share that died": {
+   "median": 0.12970020312422462,
+   "p5": 0.12606593475371822,
+   "p95": 0.1332452708641886,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "life: share that passed at a shrine": {
+   "median": 0.7990163272453586,
+   "p5": 0.795841774133343,
+   "p95": 0.8025511216802775,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "deaths: share of lives, combat": {
+   "median": 0.0879952653818024,
+   "p5": 0.08483500165728353,
+   "p95": 0.0917147632349853,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "deaths: share of lives, hazard": {
+   "median": 0.04173391896666499,
+   "p5": 0.03974716646597322,
+   "p95": 0.044356273425221145,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "where lives end: share in Stages 3 to 5": {
+   "median": 0.20061776610097282,
+   "p5": 0.19777949135634587,
+   "p95": 0.20602097956650545,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "skills per life (median)": {
+   "median": 7.0,
+   "p5": 7.0,
+   "p95": 7.0,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "imprints per life (median)": {
+   "median": 3.0,
+   "p5": 3.0,
+   "p95": 3.0,
+   "seeds": 20,
+   "lives": 281024
+  },
+  "lives per seed": {
+   "median": 14043.0,
+   "p5": 13993.9,
+   "p95": 14136.25,
+   "seeds": 20,
+   "lives": 281024
+  }
+ }
+}

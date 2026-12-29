@@ -63,8 +63,46 @@
             "enum": [
               "common",
               "uncommon",
-              "rare"
+              "rare",
+              "deed"
             ]
+          },
+          "damageTaken": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "fire",
+                "water",
+                "earth",
+                "wind"
+              ]
+            },
+            "uniqueItems": true
+          },
+          "naturalAttackTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "noHands": {
+            "type": "boolean"
+          },
+          "affinityGain": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "coreMultiplier": {
+            "type": "number",
+            "exclusiveMinimum": 0
           },
           "lockedSkill": {
             "type": "object",
@@ -114,6 +152,9 @@
                 },
                 "rule": {
                   "$ref": "#/$defs/rule"
+                },
+                "note": {
+                  "type": "string"
                 },
                 "source": {
                   "enum": [
