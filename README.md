@@ -134,6 +134,14 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 - `SkillGrowth.cs`: `Next` and `Evolve`, `Fusions` and `Fuse`, `Sleep` and `Wake`, `Clashes` and `Strength`. A link works as soon as both skills are in a skills file.
 - **For whoever connects this:** `GrowthRecord` has to be saved with the life. Unlock rules, crafts and passive bonuses have to ask `Knows` and `Works` instead of looking at the list of skills, and a skill that was used up must not be earned again. `LifeEngine.EvolveSkills` still grows Ember Touch in the simulator, without the rank rules, until those have been measured.
 
+## Enchanting and runes (rules only)
+
+Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/imbuing.json`.
+
+- `Imbuing.cs`: one `Imbuing` for a life. `CanEnchant` and `Enchant` set a spell into an item, `CanTrigger` and `Trigger` use a charge, `Rest` and `Refill` fill it again, `CanCarve` and `Carve` put runes in. `Bucket` and `ArmorValue` add worn runes to what gear does.
+- A new rune is a line in `imbuing.json` and two texts. A new spell needs nothing: whatever has a `weave` can be set.
+- **For whoever connects this:** what is in an item stands in `ImbuedItems`, beside `Gear`, and has to be saved with it and handed on when it changes owner. `Price` replaces `Outfit.Price` for such items. The caller counts the work's minutes, takes the motes of a refill, calls `Interrupt` when a blow breaks the cast, and must not count a triggered charge for affinity, mastery or any deed but a plain kill. The skills Enchanting and Runecraft still need their entries in a skills file.
+
 ## The calendar and the rifts (rules only)
 
 `Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.

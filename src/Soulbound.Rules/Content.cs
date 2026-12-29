@@ -224,6 +224,8 @@ public sealed class ContentSet
     public required MagicSet Magic { get; init; }
     /// <summary>How the general skills grow into each other.</summary>
     public required GrowthSet Growth { get; init; }
+    /// <summary>Enchanting and runes.</summary>
+    public required ImbuingSet Imbuing { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -282,6 +284,7 @@ public sealed class ContentSet
         var calendar = Read<CalendarSet>("calendar.json", f => f.SchemaVersion);
         var magic = Read<MagicSet>("magic.json", f => f.SchemaVersion);
         var growth = Read<GrowthSet>("growth.json", f => f.SchemaVersion);
+        var imbuing = Read<ImbuingSet>("imbuing.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -305,6 +308,7 @@ public sealed class ContentSet
             Calendar = calendar,
             Magic = magic,
             Growth = growth,
+            Imbuing = imbuing,
         };
     }
 
@@ -396,6 +400,7 @@ public static class ContentValidator
         CheckCalendar(c, errs);
         CheckMagic(c, errs);
         SkillGrowth.Check(c, errs);
+        Soulbound.Rules.Imbuing.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
 
