@@ -3179,6 +3179,7 @@
     "ui.beasts.take_along": "Take it into dungeons",
     "ui.beasts.too_far": "It lies too far away",
     "ui.beasts.waits": "Waits at the door",
+    "ui.beasts.weaker_inside": "A dungeon has little room to charge. In there it has half its strength and half its health, as if it were one of two.",
     "ui.beasts.wont_carry": "Won't carry you until it trusts you again",
     "ui.beasts.wont_fight": "Won't fight until it trusts you again",
     "ui.belt.busy": "Not right now",

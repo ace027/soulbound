@@ -125,6 +125,7 @@ public sealed class Pack
     private readonly Dictionary<string, int> _wins = [];
     private long _day;
     private bool _inside;
+    private long _named;
     private string? _prefers;
     /// <summary>Those who came along into the dungeon the player is in.</summary>
     private readonly List<string> _came = [];
@@ -143,7 +144,12 @@ public sealed class Pack
     public int Friends => _friends.Count;
     public int FriendKinds => _friendKinds.Count;
     /// <summary>It had enough, or nobody revived it.</summary>
-    public event Action<TamedBeast>? Left;
+    public Action<TamedBeast>? Left { get; set; }
+
+    /// <summary>A name for a beast that has just come into the world. No two in a life ever share one, wherever they stand.</summary>
+    public string NameFor(string kind) => $"{kind} {++_named}";
+    /// <summary>How many names were given. Kept with the creatures as well, because everyone gets one anew before a saved play puts them back.</summary>
+    public long Named { get => _named; set => _named = value; }
 
     public bool IsFriend(string who) => _friends.Contains(who);
     public bool TriedToday(string who) => _tried.TryGetValue(who, out var day) && day == Today;
@@ -229,14 +235,19 @@ public sealed class Pack
     public bool Fights(TamedBeast beast) => Bond is not null && _companions.Contains(beast) && !Waits(beast) && beast.FellAt is null && beast.Loyalty >= Spec.LoyaltyToFight;
     public bool Carries => Mount is { FellAt: null } m && m.Loyalty >= Spec.LoyaltyToFight;
 
+    /// <summary>It fights as one of two: beside another, or in a dungeon, where nobody should gain by having sent the other away.</summary>
+    private bool OneOfMore => _inside || _companions.Count > 1;
+    /// <summary>The one companion of someone who could have two is weaker in a dungeon than outside.</summary>
+    public bool WeakerInside => Bond is { Companions: > 1 } && _companions.Count == 1;
+
     /// <summary>What one bite is worth. A fallen one still counts as half of the pair, so the other doesn't grow stronger by its fall.</summary>
-    public double Power => Bond is not { } bond ? 0 : _companions.Count > 1 ? bond.PowerAsPair : bond.Power;
+    public double Power => Bond is not { } bond ? 0 : OneOfMore ? bond.PowerAsPair : bond.Power;
     public double Bite(double armor, double levelFactor)
     {
         var c = _life.Content.Config.Spec.Combat; return Formulas.Damage(c, Power, LifeEngine.Derive(_life).AttackScalar, Formulas.Mitigation(c, armor, levelFactor));
     }
     /// <summary>The most HP one of them has.</summary>
-    public double MaxHp => Bond is not { } bond ? 0 : LifeEngine.Derive(_life).MaxHp * bond.Health / Math.Max(1, _companions.Count);
+    public double MaxHp => Bond is not { } bond ? 0 : LifeEngine.Derive(_life).MaxHp * bond.Health / (_inside ? bond.Companions : Math.Max(1, _companions.Count));
 
     /// <summary>It takes damage, and falls at zero.</summary>
     public void Hurt(TamedBeast beast, double damage)
@@ -254,15 +265,26 @@ public sealed class Pack
 
     // ---- saving ----------------------------------------------------------------------
 
+    /// <summary>What lasts as long as the life: it is saved with it, so nobody loses a beast when only the place of the play is lost.</summary>
     public void Keep(Keeper k)
     {
         TamedBeast One(TamedBeast? b)
         {
             var who = k.Text(b?.Who ?? ""); var kind = k.Text(b?.Kind ?? ""); if (!Spec.Beasts.ContainsKey(kind)) throw new UnknownContentException(kind);
             b ??= new TamedBeast { Who = who, Kind = kind }; b.Loyalty = k.It(b.Loyalty); b.FedToday = k.It(b.FedToday); b.Health = k.It(b.Health);
-            b.FellAt = k.It(b.FellAt is not null) ? k.It(b.FellAt ?? 0) : null; b.NextBite = k.It(b.NextBite); b.MendsFor = k.It(b.MendsFor); b.Mends = k.It(b.Mends); return b;
+            b.FellAt = k.It(b.FellAt is not null) ? k.It(b.FellAt ?? 0) : null; return b;
         }
         k.All(_companions, b => One(b)); Mount = k.Maybe(Mount, One); k.All(_tried, k.Text, k.It); k.All(_friends); k.All(_friendKinds); k.All(_wins, k.Text, k.It); _day = k.It(_day);
-        k.All(_taught); _prefers = k.It(_prefers); _inside = k.It(_inside); k.All(_came, k.Text);
+        k.All(_taught); _prefers = k.It(_prefers); _named = k.It(_named);
     }
+
+    /// <summary>What belongs to the running play. The life has to be loaded first.</summary>
+    public void KeepRunning(Keeper k)
+    {
+        foreach (var b in All) { b.NextBite = k.It(b.NextBite); b.MendsFor = k.It(b.MendsFor); b.Mends = k.It(b.Mends); }
+        _inside = k.It(_inside); k.All(_came, k.Text);
+    }
+
+    /// <summary>The play begins anew somewhere: nobody is in a dungeon, bites or wears a bandage.</summary>
+    internal void Begin(Action<TamedBeast> left) { Left = left; _inside = false; _came.Clear(); foreach (var b in All) b.NextBite = b.MendsFor = b.Mends = 0; }
 }

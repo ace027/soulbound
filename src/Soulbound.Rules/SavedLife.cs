@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 10;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons
+    public const byte Format = 11;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -34,6 +34,7 @@ public static class SavedLife
         Write(w, l.Quests);
         w.Write(l.Lesson is not null); if (l.Lesson is { } lesson) { w.Write(lesson.Skill); w.Write(lesson.Until); Write(w, lesson.From); }
         Write(w, l.LessonsLearned);
+        var beasts = Keeper.Save(l.Content, Format, l.Pack.Keep); w.Write(beasts.Length); w.Write(beasts);
     }
 
     private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
@@ -106,6 +107,8 @@ public static class SavedLife
         ReadQuests(r, l.Quests);
         if (r.ReadBoolean()) { l.Lesson = new Lesson { Skill = r.ReadString(), Until = r.ReadDouble() }; ReadInto(r, l.Lesson.From); }
         ReadInto(r, l.LessonsLearned);
+        if (format < 11) return l;
+        Keeper.Load(c, r.ReadBytes(r.ReadInt32()), Format, l.Pack.Keep);
         return l;
     }
 

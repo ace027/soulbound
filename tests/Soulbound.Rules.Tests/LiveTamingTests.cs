@@ -123,10 +123,24 @@ public class LiveTamingTests
     }
 
     [Fact]
+    public void WhenThePlayIsLostTheBeastsStay()
+    {
+        var f = Master(); var a = Tame(f, "a"); Tame(f, "b"); Tame(f, "c"); f.Pack.Prefer(f.Pack.Companions[1]); f.Pack.Hurt(a, f.Pack.MaxHp / 4); a.MendsFor = 5; f.Pack.Within(true); var names = Enumerable.Range(0, 5).Select(_ => f.Pack.NameFor("dire_boar")).ToList(); f.Pack.Befriend(names[4], Content.Creatures["dire_boar"]);
+        var game = SavedGame.Read(Content, new SavedGame { Soul = new SoulRecord(), Life = f.Life, Parts = { ["play"] = [SavedGame.PlayFormat, 1, 2, 3] } }.Write(Content)); var life = game.Life!;
+        Assert.ThrowsAny<Exception>(() => { var broken = new LiveCombat(Content, life, Content.Regions["sunfields"], new Random(1)); Keeper.Load(Content, game.Parts["play"], SavedGame.PlayFormat, broken.Keep); });
+        // The game then begins again at the wayshrine with the same life, and new beasts in every place.
+        var again = new LiveCombat(Content, life, Content.Regions["sunfields"], new Random(1)); (string, string, double, bool, double)[] Of(Pack p) => [.. p.All.Select(b => (b.Who, b.Kind, b.Loyalty, b.FedToday, b.Health))];
+        Assert.Equal(Of(f.Pack), Of(again.Pack)); Assert.Equal(3, again.Pack.All.Count()); Assert.Equal("c", again.Pack.Mount!.Who); Assert.Equal((f.Pack.Friends, f.Pack.FriendKinds), (again.Pack.Friends, again.Pack.FriendKinds)); Assert.False(again.Pack.Teaches("a"));
+        Assert.All(again.Pack.All, b => Assert.False(again.Pack.Waits(b))); Assert.Equal(0, again.Pack.Companions[0].MendsFor); Assert.True(again.Pack.ComesAlong(again.Pack.Companions[1]));
+        Assert.True(again.Pack.IsFriend(names[4])); for (var i = 0; i < 50; i++) Assert.False(again.Pack.IsFriend(again.Pack.NameFor("dire_boar")));   // and none of them carries an old friend's name
+        TamedBeast? left = null; again.BeastLeft += b => left = b; again.Life.PlayMinutes += 100 * Spec.Time.InGameDayRealMinutes; again.Pack.Advance(); Assert.NotNull(left);
+    }
+
+    [Fact]
     public void WhoCameAlongIsSaved()
     {
-        var f = Master(); var a = Tame(f, "a"); Tame(f, "b"); f.Pack.Prefer(f.Pack.Companions[1]); f.Pack.Within(true); var saved = Keeper.Save(Content, SavedGame.PlayFormat, f.Pack.Keep);
-        var back = new Pack(f.Life); Keeper.Load(Content, saved, SavedGame.PlayFormat, back.Keep); Assert.True(back.Waits(back.Companions[0])); Assert.False(back.Waits(back.Companions[1])); Assert.False(back.Within(true)); back.Within(false); Assert.True(back.ComesAlong(back.Companions[1])); Assert.False(back.Teaches("a"));
+        var f = Master(); var a = Tame(f, "a"); Tame(f, "b"); f.Pack.Prefer(f.Pack.Companions[1]); f.Pack.Within(true); f.Pack.Companions[1].MendsFor = 3; f.Pack.Companions[0].NextBite = 7; var lasting = Keeper.Save(Content, SavedLife.Format, f.Pack.Keep); var running = Keeper.Save(Content, SavedGame.PlayFormat, f.Pack.KeepRunning);
+        var back = new Pack(f.Life); Keeper.Load(Content, lasting, SavedLife.Format, back.Keep); Assert.False(back.Waits(back.Companions[0])); Keeper.Load(Content, running, SavedGame.PlayFormat, back.KeepRunning); Assert.Equal(running, Keeper.Save(Content, SavedGame.PlayFormat, back.KeepRunning)); Assert.Equal(3, back.Companions[1].MendsFor); Assert.True(back.Waits(back.Companions[0])); Assert.False(back.Waits(back.Companions[1])); Assert.False(back.Within(true)); back.Within(false); Assert.True(back.ComesAlong(back.Companions[1])); Assert.False(back.Teaches("a"));
     }
 
     [Fact]

@@ -190,7 +190,7 @@ public partial class Main : Node3D
 
     private Creature Spawn(Kind kind, Vector3 at, float yaw = 0, int room = -1)
     {
-        var c = new Creature { Attacked = OnAttacked, Others = _creatures, Beasts = _beasts, Mauled = OnMauled, Place = _creatures.Count, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)), Wondered = w => _hud.Notice("wary", _content.Name("creature", w.Kind.Id)), Betrayed = OnBetrayed }; AddChild(c);
+        var c = new Creature { Attacked = OnAttacked, Others = _creatures, Beasts = _beasts, Mauled = OnMauled, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)), Wondered = w => _hud.Notice("wary", _content.Name("creature", w.Kind.Id)), Betrayed = OnBetrayed }; AddChild(c);
         c.Setup(kind, _world, _fight, _effects, _player, at, yaw, (ulong)(_creatures.Count + 1 + _soul.Lives * 100), room < 0 ? null : _dungeon, room); _creatures.Add(c);
         return c;
     }

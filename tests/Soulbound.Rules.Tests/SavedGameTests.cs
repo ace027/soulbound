@@ -41,7 +41,7 @@ public class SavedGameTests
     }
 
     /// <summary>A pack only holds beasts that can be tamed, so it is filled by hand.</summary>
-    private void FillPack(Pack pack)
+    internal void FillPack(Pack pack)
     {
         foreach (var kind in new[] { "forest_wolf", "dire_boar" }) { var b = new TamedBeast { Who = "text " + ++_next, Kind = kind }; Fill(b, "Who", "Kind"); ((List<TamedBeast>)pack.Companions).Add(b); }
         var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount");
@@ -91,7 +91,7 @@ public class SavedGameTests
     [Fact]
     public void EveryRunningPartOfAFightComesBack()
     {
-        var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "Pack", "_courting"]); FillPack(f.Pack); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 }); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
+        var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 }); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
         var back = New(NewLife(), new Random(1));
         Assert.NotEqual(Told(f, GivenAgain), Told(back, GivenAgain));
         Keeper.Load(Content, Bytes(f), SavedGame.PlayFormat, back.Keep);

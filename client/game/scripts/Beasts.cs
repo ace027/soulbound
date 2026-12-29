@@ -21,7 +21,7 @@ public partial class Main
 
     private void BeginBeasts(bool again)
     {
-        _fight.CourtEnded += OnCourted; _fight.Pack.Left += b => { _hud.Notice("beast.left", Named(b.Kind)); GD.Print($"{b.Kind} left."); };
+        _fight.CourtEnded += OnCourted; _fight.BeastLeft += b => { _hud.Notice("beast.left", Named(b.Kind)); GD.Print($"{b.Kind} left."); };
         _fight.BeastFell += b => _hud.Notice("beast.fell", Named(b.Kind)); _fight.Thrown += () => { _hud.Notice("beast.thrown"); _effects.Dust(_player.Position, 12); };
         if (_withBeasts > 0 && !again) StartWith(_withBeasts);
     }
@@ -206,6 +206,6 @@ public partial class BeastScreen : CanvasLayer
             else if (stands && _content.Config.Spec.Taming.Beasts[b.Kind].Mount) Add("saddle", Say("saddle"), true, () => { _fight.Saddle(b); Changed?.Invoke(); });
             Add("release", Say("release"), true, () => _leaving = b);
         }
-        return Ui.Panel(name, state, row);
+        return !mount && b.FellAt is null && _fight.Pack.WeakerInside ? Ui.Panel(name, state, Ui.Para(Say("weaker_inside"), new Color("aab4c8")), row) : Ui.Panel(name, state, row);
     }
 }

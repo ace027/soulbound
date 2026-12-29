@@ -124,7 +124,7 @@ public partial class Main
         var same = k.Text(Here) == Here; var luck = (SavedLuck)_chance; luck.State = k.It(luck.State); _world.Age = k.It(_world.Age);
         _fight.Keep(k); if (k.Loading) GatherBeasts(); if (k.Since(2)) _piles.Keep(k); if (k.Since(10)) _growing.Keep(k); if (!same) { _piles.Gather(_player.Position); _moved = k.Loading; k.Enough = true; return; }
         foreach (var c in _creatures) c.Keep(k);
-        if (k.Since(12)) foreach (var b in _beasts) b.Keep(k);
+        if (k.Since(12)) { _fight.Pack.Named = k.It(_fight.Pack.Named); foreach (var b in _beasts) b.Keep(k); }
         _dungeon.Keep(k); _player.Keep(k); _bolts.Keep(k); _gifts.Keep(k);
         _camera.Yaw = k.It(_camera.Yaw); _camera.Pitch = k.It(_camera.Pitch); _camera.Distance = k.It(_camera.Distance); _travel = k.It(_travel); _toldStage = k.It(_toldStage); _inTown = k.It(_inTown);
         if (k.It(_fallen is not null) && k.Loading) Fall();

@@ -112,6 +112,19 @@ public class TamingTests
     }
 
     [Fact]
+    public void InADungeonEveryCompanionIsAsStrongAsOneOfAPair()
+    {
+        // Otherwise someone with two would gain by sending one away before going in.
+        var many = new List<(double, double)>(); foreach (var (master, beasts) in new[] { (false, 1), (true, 1), (true, 2) })
+        {
+            var l = master ? Master() : Tamer(); var pack = new Pack(l); for (var i = 0; i < beasts; i++) pack.Tame($"w{i}", Wolf, 1, Yes); var outside = (pack.Power, pack.MaxHp); Assert.Equal(master && beasts == 1, pack.WeakerInside);
+            pack.Within(true); many.Add((pack.Power, pack.MaxHp)); Assert.Equal(0.8, pack.Power); Assert.Equal(0.5, pack.MaxHp / LifeEngine.Derive(l).MaxHp, 9); if (pack.WeakerInside) Assert.Equal((outside.Power / 2, outside.MaxHp / 2), many[^1]);   // "half", says the page
+            pack.Within(false); Assert.Equal(outside, (pack.Power, pack.MaxHp));
+        }
+        Assert.Single(many.Distinct());
+    }
+
+    [Fact]
     public void AFallenOneWaitsAnHourAndTheOtherGrowsNoStronger()
     {
         var l = Master(); var pack = new Pack(l); var a = pack.Tame("w1", Wolf, 1, Yes)!; var b = pack.Tame("p1", Panther, 1, Yes)!; var (power, most) = (pack.Power, pack.MaxHp);

@@ -21,7 +21,9 @@ public sealed partial class LiveCombat
     private Foe? _courted;
 
     /// <summary>The beasts that follow this life, and its friends.</summary>
-    public Pack Pack { get; }
+    public Pack Pack => Life.Pack;
+    /// <summary>A companion had enough, or nobody revived it.</summary>
+    public event Action<TamedBeast>? BeastLeft;
     private TamingSpec Tames => Spec.Taming;
 
     // ---- making friends --------------------------------------------------------------------

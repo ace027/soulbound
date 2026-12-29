@@ -78,9 +78,6 @@ public sealed partial class Creature : Actor
     public IReadOnlyList<Companion> Beasts { get; set; } = [];
     /// <summary>A blow of its reached one of them.</summary>
     public Action<Creature, Companion, double>? Mauled;
-    /// <summary>Its place among all the creatures. With how often another took that place, it names this very beast.</summary>
-    public int Place { get; init; }
-    private int _returned;
     private Companion? _prey;
     private Vector3 Prey => _prey?.Position ?? _player.Position;
     /// <summary>It sees nobody it could go for.</summary>
@@ -118,7 +115,7 @@ public sealed partial class Creature : Actor
     {
         Foe = Combat.MakeFoe(_fight.Life.Content, _fight.Life.Content.Creatures[Kind.Id], Room < 0 ? 1 : Kind.KeepsRoom ? Numbers.GuardianLevel : Numbers.RoomLevels[Room]);
         if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent; _serves?.Invoke(Foe);
-        _prey = null; if (_fight.Life.Content.Config.Spec.Taming.Beasts.ContainsKey(Kind.Id)) Foe.Who = $"{Kind.Id} {Place}.{_returned++}";
+        _prey = null; if (_fight.Life.Content.Config.Spec.Taming.Beasts.ContainsKey(Kind.Id)) Foe.Who = _fight.Pack.NameFor(Kind.Id);
         Position = _feet is null ? World.On(_home.X, _home.Z) : _home; Yaw = Kind.Roams > 0 && _den is null ? _rng.RandfRange(0, Mathf.Tau) : _homeYaw;
         _sink = 0; _dead = 0; Model.Position = Vector3.Zero; Visible = true;
         Arm(true); Settle(0); Calm(); Ghost(0); Thaw();
@@ -131,7 +128,7 @@ public sealed partial class Creature : Actor
         _shove = k.It(_shove); _shoveWay = k.It(_shoveWay); _speed = k.It(_speed); _impact = k.It(_impact); _bob = k.It(_bob); _dead = k.It(_dead); _sink = k.It(_sink); _struck = k.It(_struck); _hidden = k.It(_hidden); _angered = k.It(_angered); Visible = k.It(Visible);
         // A bolt's flight stretches its move, so the seconds are kept apart from which move it is.
         var move = k.It(Array.FindIndex(Kind.Moves, m => m with { Seconds = _move.Seconds } == _move)); var seconds = k.It(_move.Seconds); var marked = k.It(_mark.Visible); var (at, yaw) = marked && !k.Loading ? _mark.Lies : default; at = k.It(at); yaw = k.It(yaw);
-        if (k.Since(12)) { _returned = k.It(_returned); var prey = k.It(_prey is null ? -1 : Index(Beasts, _prey)); if (k.Loading) _prey = prey < 0 ? null : Beasts[prey]; }
+        if (k.Since(12)) { var prey = k.It(_prey is null ? -1 : Index(Beasts, _prey)); if (k.Loading) _prey = prey < 0 ? null : Beasts[prey]; }
         if (!k.Loading) return;
         _move = Kind.Moves[move]; if (_move.Seconds != seconds) _move = _move with { Seconds = seconds };
         _mark.Visible = marked; if (marked) Lay(at, yaw);

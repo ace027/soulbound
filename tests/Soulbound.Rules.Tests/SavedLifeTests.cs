@@ -38,6 +38,8 @@ public class SavedLifeTests
         l.Quests.Raid = new Raid { Day = ++next, ByAChampion = true, ByGuards = ++next, ByPlayer = ++next, Missed = true, Killed = true, Guards = [0.5, 1] }; l.Quests.Raid.Foes.AddRange(["skeleton", "death_knight"]);
         l.Lesson = new Lesson { Skill = "parry", Until = ++next }; l.Lesson.From["blocks_made"] = ++next; l.LessonsLearned["danger_sense:ambushes"] = ++next;
 
+        new SavedGameTests().FillPack(l.Pack);
+
         var back = Again(Bytes(l));
 
         foreach (var p in typeof(LifeState).GetProperties(BindingFlags.Public | BindingFlags.Instance))
@@ -46,6 +48,7 @@ public class SavedLifeTests
             else if (p.Name == "Belongings") Assert.Equivalent(l.Belongings, back.Belongings, strict: true);
             else if (p.Name == "People") Assert.Equivalent(l.People, back.People, strict: true);
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
+            else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
             else if (p.Name is "Quests" or "Lesson") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));
