@@ -11,6 +11,7 @@ namespace Soulbound.Game;
 public partial class Main
 {
     private bool _tryPlaces;
+    private string? _mapShots;
     private async void TryPlaces() { try { await PlayPlaces(); } catch (Exception e) { GD.PrintErr(e); Closing.Quit(GetTree(), 1); } }
 
     private async Task PlayPlaces()
@@ -26,6 +27,12 @@ public partial class Main
         var moves = finds.Select(f => { var (a, b) = _world.Footing!.Level(f.X, f.Z, _content.Materials[f.Material].Gather == "fish"); return Math.Sqrt((a - f.X) * (a - f.X) + (b - f.Z) * (b - f.Z)); }).Order().ToList(); GD.Print($"     moved to gentle ground: {moves.Count(m => m > 0)} of {moves.Count}, {moves[^1]:0.0} m at most"); GD.Print($"     {finds.Count} spots in {string.Join(", ", earth.World.Lands.Select(l => l.Id))}");
         Check($"a life begins in {_fight.Region.Id}, tier {_fight.Region.DangerTier}, and the screen says {_hud.PlaceName}", _fight.Region.Id == "sunfields" && _fight.Region.DangerTier == 1 && _hud.PlaceName == "Sunfields");
 
+        // The map of a new life: its own land, the town it was born beside, and what people there say about the next ones.
+        for (var i = 0; i < 1200 && !_chart!.IsCompleted; i++) await Frame(); var chart = await _chart!; GD.Print($"     the map was worked out in {chart.Took:0} ms beside the game, {chart.Wide} by {chart.High}, {chart.Scale:0.0} m to a pixel");
+        async Task<MapScreen> Map() { Quiet(); OpenMap(); for (var i = 0; i < 60 && _map!.Names.Count == 0; i++) await Frame(); return _map!; } double Seen() { var picture = chart.Picture(_fight.Life); var n = 0; for (var y = 0; y < chart.High; y += 4) for (var x = 0; x < chart.Wide; x += 4) if (picture.GetPixel(x, y).A > 0) n++; return n * 16.0 / chart.Wide / chart.High; }
+        async Task Shoot(string name) { if (_mapShots is null) return; System.IO.Directory.CreateDirectory(_mapShots); for (var i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_mapShots, name + ".png")); GD.Print($"Saved {name}"); }
+        var signs = chart.Map.Signs(_fight.Life).ToList(); await Shoot("compass"); var map = await Map(); await Shoot("first"); Check($"the first map: {string.Join(", ", map.Names)}; {map.Side}", map.Names.Contains("Dawnwick") && signs.Count > 0 && signs.All(s => map.Side.Contains(Areas.PlaceName(_content, s.To))) && chart.Map.Marks(_fight.Life).Single().Id == "dawnwick"); var seen = Seen(); Check($"it shows {seen:P0} of the paper", seen is > 0.02 and < 0.4); CloseMap(); await Frame();
+
         // Every land counts as itself.
         var life = _fight.Life; 
         foreach (var l in earth.World.Lands.Where(l => !l.Below && l.Id != "sunfields"))
@@ -36,6 +43,10 @@ public partial class Main
         }
         Check($"{life.VisitedRegions.Count} lands were visited, {life.Counters.GetValueOrDefault(Counters.RegionsVisited)} of them for the first time", life.VisitedRegions.Count == earth.World.Lands.Count(l => !l.Below) && life.Counters.GetValueOrDefault(Counters.RegionsVisited) == life.VisitedRegions.Count - 1);
         var here = _hud.PlaceName; var region = _fight.Region; var count = life.Counters.GetValueOrDefault(Counters.Discoveries); var saved = Copy(); await Back(saved); await Run(0.6f); life = _fight.Life; Check($"a save knows where it was: {_hud.PlaceName}, {_fight.Life.CurrentRegion}", _hud.PlaceName == here && _fight.Life.CurrentRegion == region.Id && _fight.Region.DangerTier == region.DangerTier && _fight.Life.Counters.GetValueOrDefault(Counters.Discoveries) == count);
+
+        map = await Map(); await Shoot("later"); map.Paper.Zoom(0.1f, map.Paper.Size / 2); await Frame(); await Frame(); await Shoot("whole"); var more = Seen(); var bosses = earth.Places.Where(p => p.Kind == PlaceKind.Boss).Select(p => Areas.PlaceName(_content, p.Id)).ToList();
+        Check($"after a long walk it shows {more:P0}: {string.Join(", ", map.Names)}", more > seen * 2 && !map.Names.Any(bosses.Contains) && earth.World.Lands.Where(l => !l.Below).All(l => chart.Map.Knows(_fight.Life, l.Id))); CloseMap(); await Frame();
+        _camera.Yaw = 0; await Run(0.1f); var south = _hud.Compass.Ahead; _camera.Yaw = Mathf.Pi / 2; await Run(0.1f); Check($"the compass: along +Z is {south}, along +X is {_hud.Compass.Ahead}", south == "s" && _hud.Compass.Ahead == "e");
 
         // A town, a dungeon and an outpost from a little way off; and in a fight only the name shows.
         foreach (var kind in new[] { PlaceKind.Haven, PlaceKind.Dungeon, PlaceKind.Outpost }) foreach (var p in earth.Places.Where(p => p.Kind == kind && p.Land != "sunfields").Take(1))

@@ -385,8 +385,12 @@ public partial class Hud : CanvasLayer
         _foeAils = Stack<HBoxContainer>(14); _foeAils.Alignment = BoxContainer.AlignmentMode.Center; _foeBox = Stack<VBoxContainer>(4, _foeName, _foeHp, _foeAils, _foeTeaches); Pin(_foeBox, 0.5f, 0, new Vector2(-230, 22), new Vector2(460, 70));
     }
 
+    /// <summary>Which way the camera looks.</summary>
+    internal Compass Compass { get; private set; } = null!;
+
     private void BuildPlace(LifeState life)
     {
+        Compass = new Compass().Setup(_content); Pin(Compass, 0.5f, 0, new Vector2(-130, 2), new Vector2(260, 20));
         var place = _place = Text(Title, 20, Ink); place.Text = _content.Name("region", "sunfields"); place.HorizontalAlignment = HorizontalAlignment.Right;
         Pin(place, 1, 0, new Vector2(-264, 20), new Vector2(240, 28));
         _coin = Text(Strong, 13, Gold); _coin.HorizontalAlignment = HorizontalAlignment.Right; Pin(_coin, 1, 0, new Vector2(-264, 170), new Vector2(240, 22));
@@ -451,6 +455,9 @@ public partial class Hud : CanvasLayer
         _arrow = new Polygon2D { Polygon = [new(0, -11), new(8, 9), new(0, 4), new(-8, 9)], Color = Gold, Position = new Vector2(12, 13), Antialiased = true }; var dial = new Control { CustomMinimumSize = new Vector2(26, 26), MouseFilter = Control.MouseFilterEnum.Ignore }; dial.AddChild(_arrow);
         _wayText = Text(Strong, 13, Ink); var row = Stack<HBoxContainer>(6, dial, _wayText); row.Alignment = BoxContainer.AlignmentMode.Center; _way = row; row.Visible = false; Pin(row, 0.5f, 1, new Vector2(-200, -112), new Vector2(400, 28));
     }
+
+    /// <summary>There is a map in this world, so the keys say so.</summary>
+    internal void WithMap() { ((Label)_keys).Text = Ui("controls.map", Ui("controls")); }
 
     private void BuildKeys()
     {

@@ -7,7 +7,7 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// Raids on Dawnwick, in the played game. The bell rings first, then they come up the south road, and four guards meet them outside the gate. The guards win without help, so the player may join, dress wounds, or stay away.
+/// Raids on Dawnwick, in the played game. The bell rings first, then they come down the north road, and four guards meet them outside the gate. The guards win without help, so the player may join, dress wounds, or stay away.
 /// <see cref="LiveCombat"/> decides what every blow does and who defended the town.
 /// </summary>
 public partial class Main

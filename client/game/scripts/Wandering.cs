@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using Soulbound.Rules;
 
@@ -14,7 +15,22 @@ public partial class Main
     /// <summary>Whose names have been shown. A place shows its name at once, but counts as found only when the fighting is over.</summary>
     private readonly HashSet<string> _named = [];
 
-    private void BeginWhere() { _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; _whereIn = 0; _inATown = false; _named.Clear(); }
+    private MapScreen? _map;
+    private Task<Chart>? _chart;
+    private WideLand? _charted;
+
+    private void BeginWhere() { _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; if (_charted != _world.Wide) { _charted = _world.Wide; _chart = _charted is null ? null : Chart.Draw(_content, _charted); } _whereIn = 0; _inATown = false; _named.Clear(); if (_where is not null) _hud.WithMap(); }
+
+    // ---- the map ----------------------------------------------------------------
+
+    private void OpenMap()
+    {
+        if (_world.Wide is not { } land || _chart is null || _map is not null) return; if (!MayEvolve || Dungeon.Under(_player.Position)) { _hud.Notice("bag.not_now"); return; } if (!_chart.IsCompletedSuccessfully) { _hud.Notice("map.wait"); return; }
+        Pause(true); AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName); if (_bot is null) Hold(false);
+    }
+
+    private void CloseMap() { _map?.QueueFree(); _map = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
+    private void MapInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape or Key.M } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B or JoyButton.Start }) { GetViewport().SetInputAsHandled(); CloseMap(); } }
 
     private void StepWhere(float dt)
     {

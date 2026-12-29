@@ -245,9 +245,8 @@ public partial class Main
         }
     }
 
-    private static readonly string[] Points = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
-    /// <summary>North is where the temple lies from the square, more z, and the sun rises in the east, more x.</summary>
-    private static string Compass(Vector3 to) => Points[Mathf.PosMod(Mathf.RoundToInt(Mathf.Atan2(to.X, to.Z) / (Mathf.Tau / 8)), 8)];
+    /// <summary>As on the map: the sun rises in the east, more x, and the temple lies south of the square, more z.</summary>
+    private static string Compass(Vector3 to) => LifeMap.Compass(to.X, to.Z);
 
     /// <summary>What quests add to the running play: where those stand who were brought along.</summary>
     private void KeepQuests(Keeper k)

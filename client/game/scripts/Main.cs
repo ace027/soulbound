@@ -87,7 +87,7 @@ public partial class Main : Node3D
             if (arg == "--water") _tryGifts = _tryWater = true;
             if (arg.StartsWith("--water-shots=")) { _waterShots = arg[14..]; _tryGifts = _tryWater = true; }
             if (arg.StartsWith("--danger=")) _bring = arg[9..];
-            if (arg == "--worlds") _worlds = true; if (arg == "--lives") _tryGifts = _tryLives = _worlds = true; if (arg == "--places") _tryGifts = _tryPlaces = _worlds = true; if (arg == "--wild") _tryGifts = _tryWild = _worlds = true; if (arg == "--duels" || arg.StartsWith("--duels=")) { _tryGifts = true; _duels = arg.Length > 8 ? arg[8..] : ""; }
+            if (arg == "--worlds") _worlds = true; if (arg == "--lives") _tryGifts = _tryLives = _worlds = true; if (arg == "--places") _tryGifts = _tryPlaces = _worlds = true; if (arg.StartsWith("--map-shots=")) { _mapShots = arg[12..]; _tryGifts = _tryPlaces = _worlds = true; } if (arg == "--wild") _tryGifts = _tryWild = _worlds = true; if (arg == "--duels" || arg.StartsWith("--duels=")) { _tryGifts = true; _duels = arg.Length > 8 ? arg[8..] : ""; }
             if (arg is "--wide" || arg.StartsWith("--wide-shots=")) _tryGifts = _tryWide = true;
             if (arg == "--taming") _tryGifts = _tryTaming = true;
             if (arg.StartsWith("--taming-shots=")) { _tamingShots = arg[15..]; _tryGifts = _tryTaming = true; }
@@ -260,7 +260,7 @@ public partial class Main : Node3D
         if (_bag is not null) { _bag.Step(dt); return; }
         if (want.Bag) { OpenBag(); if (_bag is not null) return; }
         if (_talk is not null) { _talk.Step(dt); return; }
-        if (_quests is not null) return;
+        if (_quests is not null || _map is not null) return;
         if (_tending is not null) { _tending.Step(dt); return; }
         if (want.Beasts) { OpenBeasts(); if (_tending is not null) return; }
         if (want.Ride) CallMount();
@@ -289,7 +289,7 @@ public partial class Main : Node3D
         _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
         if (_bot is not null && _fallen is null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
         RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position);
-        _hud.Stealing = _fight.Stealing ? StealingWords : null; _hud.Refresh(dt, _fight, foe); _hud.Track(dt, QuestNotes);
+        _hud.Compass.Look(_camera.Forward); _hud.Stealing = _fight.Stealing ? StealingWords : null; _hud.Refresh(dt, _fight, foe); _hud.Track(dt, QuestNotes);
     }
 
     // ---- the dungeon ---------------------------------------------------------------
@@ -501,6 +501,7 @@ public partial class Main : Node3D
         if (_talk is not null) { TalkInput(e); return; }
         if (_tending is not null) { BeastsInput(e); return; }
         if (_quests is not null) { QuestInput(e); return; }
+        if (_map is not null) { MapInput(e); return; }
         if (_craft is not null) { CraftInput(e); return; }
         if (_chat is not null && ChatInput(e)) return;
         switch (e)
@@ -523,6 +524,7 @@ public partial class Main : Node3D
                 if (k.PhysicalKeycode == Key.C) _weave = true;
                 if (k.PhysicalKeycode == Key.B) _arrange = true;
                 if (k.PhysicalKeycode == Key.I) _carry = true;
+                if (k.PhysicalKeycode == Key.M) OpenMap();
                 if (k.PhysicalKeycode == Key.X) _take = true;
                 if (k.PhysicalKeycode == Key.Z) _other = true;
                 if (k.PhysicalKeycode == Key.V) _sneak = true;
@@ -547,6 +549,7 @@ public partial class Main : Node3D
                 if (j.ButtonIndex == JoyButton.DpadLeft) _weave = true;
                 if (j.ButtonIndex == JoyButton.DpadRight) _arrange = true;
                 if (j.ButtonIndex == JoyButton.Back) _carry = true;
+                if (j.ButtonIndex == JoyButton.Start) OpenMap();
                 if (j.ButtonIndex == JoyButton.RightStick) _other = true;
                 // Both bumpers together: the left one alone guards, and the right one alone uses the belt once it is let go.
                 if (j.ButtonIndex == JoyButton.RightShoulder) _paired = false;

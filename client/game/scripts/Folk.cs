@@ -20,11 +20,11 @@ public sealed partial class Folk : Node3D
     /// <summary>Who has died in this world. Nobody sees them again.</summary>
     public Func<string, bool> Dead { get; set; } = _ => false;
 
-    /// <summary>The places data/people.json names, and which way someone there looks, in degrees: 0 is north, toward the temple. Those in the town are counted from its middle.</summary>
+    /// <summary>The places data/people.json names, and which way someone there looks, in degrees: 0 is south, toward the temple. Those in the town are counted from its middle.</summary>
     private static readonly Dictionary<string, (Vector2 At, float Facing)> Spots = new()
     {
         ["hall"] = In(-13.4f, -13.4f, 45), ["temple"] = In(0, 27.6f, 180), ["temple_steps"] = In(3.6f, 27, 200), ["temple_garden"] = In(12.5f, 26.5f, 210), ["herb_garden"] = In(-11.5f, 25.5f, 150),
-        ["south_gate"] = In(1.9f, -54.5f, 200), ["south_gate_post"] = In(-3.3f, -59, 180), ["east_gate_post"] = In(59, 3, 90), ["west_gate_post"] = In(-59, -3, 270), ["gate_stall"] = In(4.4f, -71.5f, 200),
+        ["north_gate"] = In(1.9f, -54.5f, 200), ["north_gate_post"] = In(-3.3f, -59, 180), ["east_gate_post"] = In(59, 3, 90), ["west_gate_post"] = In(-59, -3, 270), ["gate_stall"] = In(4.4f, -71.5f, 200),
         ["healer"] = In(4, -38.6f, 270), ["inn"] = In(14.6f, -13.8f, 315), ["inn_table"] = In(18.4f, -11.4f, 250), ["smith"] = In(4.2f, -32.4f, 270), ["bakery"] = In(-4.3f, -32.4f, 90), ["shop_east"] = In(51, -3.4f, 0),
         ["market"] = In(8.4f, -12, 340), ["board"] = In(-4.4f, -14.6f, 20), ["square"] = In(1.5f, 11.5f, 180), ["square_corner"] = In(-7.4f, 7.6f, 135), ["bench"] = In(6.3f, 5.6f, 225), ["shrine"] = In(-4.6f, 0, 90), ["fountain"] = In(-9.4f, -6, 120), ["cart"] = In(-35, 3, 200),
         ["west_farm"] = (Land.Farm + new Vector2(5, 4), 60), ["west_field"] = (Land.Farm + new Vector2(-1, 11), 0), ["east_farm"] = (Land.EastFarm + new Vector2(-1.5f, -1), 250), ["mill_hill"] = (new(-121, 248), 200), ["meadow"] = (new(66, 188), 160), ["bridge"] = (new(15.4f, 143), 160),
@@ -218,7 +218,7 @@ public sealed class Way : Soulbound.World.IWay
         return new Way(way);
     }
 
-    /// <summary>From a place in the town to one outside its walls, or back: through the south gate. The walls themselves are not on the map the ways are found with.</summary>
+    /// <summary>From a place in the town to one outside its walls, or back: through the north gate. The walls themselves are not on the map the ways are found with.</summary>
     public static Way ThroughGate(World world, Vector2 a, Vector2 b)
     {
         Vector2 inside = Land.Town + new Vector2(0, -58), outside = Land.Town + new Vector2(0, -71); bool In(Vector2 p) => p.DistanceTo(Land.Town) < Land.TownRadius;
