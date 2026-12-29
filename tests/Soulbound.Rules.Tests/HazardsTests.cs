@@ -78,13 +78,14 @@ public class HazardsTests
         h.Advance(2.9, Cold); Assert.NotNull(h.Coming); h.Advance(0.2, Cold with { Aside = true }); Assert.Null(h.Coming); Assert.NotNull(missed); Assert.Equal(0, Lost(life), 9);
 
         h = Until(life, sudden: true); h.Advance(3, Cold with { InFight = true }); Assert.Null(h.Coming); Assert.Equal(0.25, Lost(life), 9); Assert.Equal(0.25, life.LingeringDamage);
+        var fresh = With(); h = Until(fresh, sudden: true); h.Advance(3, Cold with { Safe = true }); Assert.Null(h.Coming); Assert.Equal(0, Lost(fresh), 9);
         Assert.Equal(6, Until(With(skills: "weather_sense"), sudden: true).SecondsLeft);
     }
 
     [Fact]
     public void ACreepingOneIsStoppedByAFireButNotByAStepAside()
     {
-        var life = With(); var h = Until(life, sudden: false); Assert.Equal(30, h.SecondsLeft); h.Advance(29, Cold); h.Advance(100, Cold with { InFight = true }); Assert.NotNull(h.Coming);
+        var life = With(); var h = Until(life, sudden: false); Assert.Equal(30, h.SecondsLeft); h.Advance(29, Cold); h.Advance(100, Cold with { InFight = true }); Assert.NotNull(h.Coming); Assert.True(h.Waiting);
         h.Advance(0.1, Cold with { Campfire = true }); Assert.Null(h.Coming); Assert.Equal(0, Lost(life), 9);
         h = Until(life, sudden: false); h.Advance(30, Cold with { Aside = true, Prepared = true }); Assert.Equal(0.25, Lost(life), 9); Assert.Equal(0, life.LingeringDamage);
     }
@@ -106,6 +107,14 @@ public class HazardsTests
         var h = new Hazards(With(), new SavedLuck(1)); Assert.Equal(0, h.Freeze(10, true, false)); Assert.Equal(0.1, h.Freeze(5, true, false), 9);
         h.Freeze(2, false, false); Assert.Equal(0.02, h.Freeze(3, true, false), 9);
         Assert.Equal(0, h.Freeze(60, true, prepared: true)); Assert.Equal(0, new Hazards(With("beastfolk", form: "tundra_bear"), new SavedLuck(1)).Freeze(60, true, false));
+    }
+
+    [Fact]
+    public void TheMatchingResistanceHelpsInLavaAndIce()
+    {
+        double Lava(params string[] skills) => new Hazards(With(skills: skills), new SavedLuck(1)).Scorch(1);
+        Assert.Equal(0.2, Lava(), 9); Assert.Equal(0.2, Lava("cold_resistance"), 9); Assert.Equal(0.15, Lava("fire_resistance"), 9);
+        Assert.Equal(0.075, new Hazards(With(skills: "cold_resistance"), new SavedLuck(1)).Freeze(15, true, false), 9);
     }
 
     // ---- saving ----------------------------------------------------------------------
