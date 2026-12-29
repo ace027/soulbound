@@ -75,6 +75,8 @@ public sealed class LifeState
     public Belongings? Belongings { get; set; }
     /// <summary>What the last dish still does, and the minute of play this life last ate in. See <see cref="Food"/>.</summary>
     public Meal? Meal { get; set; }
+    /// <summary>What was drunk against the dangers of the land, and until which played minute it helps.</summary>
+    public Dictionary<string, double> Prepared { get; } = [];
     public double AteAtMinute { get; set; }
     /// <summary>Work that was begun and not finished, by recipe, with the seconds put into it. Its materials are spent.</summary>
     public Dictionary<string, double> Begun { get; } = [];

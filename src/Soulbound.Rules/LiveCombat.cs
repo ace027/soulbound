@@ -45,7 +45,8 @@ public sealed partial class LiveCombat
     private bool _guardCanBeTimed, _instinctUsed;
 
     /// <param name="criticalDice">What critical hits fall by, apart from all other luck. They are saved with the fight. Without them no blow rolls for one.</param>
-    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); }
+    /// <param name="hazardDice">The same for the dangers of the land. Without them none ever comes.</param>
+    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); _hazardDice = hazardDice; if (hazardDice is not null) Dangers = new Hazards(life, hazardDice); }
 
     public LifeState Life { get; }
     public RegionDef Region { get; }
@@ -159,7 +160,7 @@ public sealed partial class LiveCombat
     public bool Revive()
     {
         if (!Fallen || LifeOver || InFight) return false;
-        LifeEngine.Revive(Life); KilledBy = null; Will = 0; _borrowedFall = false; Effort.Recover();
+        LifeEngine.Revive(Life); KilledBy = null; Will = 0; _borrowedFall = false; Effort.Recover(); Dangers?.Clear();
         return true;
     }
 
@@ -248,7 +249,7 @@ public sealed partial class LiveCombat
     {
         if (seconds <= 0) return null;
         Time += seconds;
-        LifeEngine.Advance(Life, seconds / 60, playing: !Fallen);   // the hour spent fallen isn't time lived
+        AdvanceLand(seconds);
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
         AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWork(seconds); AdvanceBoosts(seconds); if (!Fallen) Effort.Advance(seconds); AdvanceStealth(); CatchBreath(); FeelAdrenaline();
 

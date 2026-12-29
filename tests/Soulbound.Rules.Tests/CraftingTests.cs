@@ -231,6 +231,21 @@ public class CraftingTests
         var both = Drank("swiftness"); Has(both, ("unseen", 1)); Wait(both, 30); both.Use("unseen"); Wait(both, 1.05, 0.05); Assert.Equal("unseen", both.Boost); Assert.Equal(1, both.MoveMultiplier, 9);
     }
 
+    /// <summary>A Cooling Draught counts as prepared for one day in this world, in hot lands, beside any other potion.</summary>
+    [Fact]
+    public void ACoolingDraughtPreparesForHotLandsForADay()
+    {
+        var land = new Surroundings("sunfields", 1); LiveCombat Out(params (string, int)[] has) { var f = new LiveCombat(Content, Start().Life, Content.Regions["sunfields"], new SavedLuck(1), null, new SavedLuck(5)) { Outside = land }; return Has(f, has); }
+        var f = Out(("cooling_draught", 1), ("swiftness", 1)); Assert.Equal(0, f.PreparedFor); Assert.Equal(ItemUse.Done, f.Use("cooling_draught")); Wait(f, 1.05, 0.05); Assert.Equal(40, f.PreparedFor, 0.01); Assert.False(f.Life.Belongings!.Goods.ContainsKey("cooling_draught"));
+        Wait(f, 31); f.Use("swiftness"); Wait(f, 1.05, 0.05); Assert.Equal("speed", f.Boost); Assert.True(f.PreparedFor > 39); f.Outside = land with { Region = "frostreach" }; Assert.Equal(0, f.PreparedFor);
+        f.Outside = land with { Safe = true }; f.Advance(39 * 60); Assert.InRange(f.PreparedFor, 0.1, 1); f.Advance(60); Assert.Equal(0, f.PreparedFor); Assert.Empty(f.Life.Prepared);
+        var crude = Out(("cooling_draught~crude", 1)); crude.Use("cooling_draught~crude"); Wait(crude, 1.05, 0.05); Assert.Equal(32, crude.PreparedFor, 0.01);
+        int Hits(bool drinks) { var n = 0; for (ulong dice = 0; dice < 300; dice++) { var g = new LiveCombat(Content, Start().Life, Content.Regions["sunfields"], new SavedLuck(1), null, new SavedLuck(dice * 7919)) { Outside = land }; if (drinks) g.Life.Prepared["cooling_draught"] = 1e9; g.Dangers!.Advance(36000, land with { Prepared = g.PreparedFor > 0 }); if (g.Dangers.Coming is not null) n++; } return n; }
+        Assert.InRange(Hits(true) / (double)Hits(false), 0.35, 0.7);
+        double After(bool drinks) { var g = Out(); if (drinks) g.Life.Prepared["cooling_draught"] = 1e9; for (var i = 0; i < 200 && g.Dangers!.Coming?.Sudden != true; i++) { g.Dangers!.Clear(); g.Dangers.Advance(1e7, land); } Wait(g, 4); return g.Life.LingeringDamage; }
+        Assert.True(After(false) > 0); Assert.Equal(0, After(true));
+    }
+
     [Fact]
     public void NobodyIsEverMoreThanHalfAgainAsFast()
     {

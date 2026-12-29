@@ -41,7 +41,7 @@ public partial class BagScreen : CanvasLayer
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = shop ? Shop("heading") : Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
-        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = !serves ? "" : shop ? Shop("intro") : Fed() ?? Say("intro"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
+        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = !serves ? "" : shop ? Shop("intro") : string.Join("   ·   ", new[] { Fed(), Ready() }.Where(t => t is not null)) is { Length: > 0 } now ? now : Say("intro"); Intro = intro.Text; Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
         _coin = Hud.Text(Hud.Title, 22, Hud.Gold); _weight = Hud.Text(Hud.Strong, 13, Hud.Ink); foreach (var l in new[] { _coin, _weight }) l.HorizontalAlignment = HorizontalAlignment.Right;
         Ui.Pin(_all, _coin, 1, 0, new Vector2(-428, 20), new Vector2(400, 30)); Ui.Pin(_all, _weight, 1, 0, new Vector2(-628, 54), new Vector2(600, 20));
         _columns = Hud.Stack<HBoxContainer>(24); var middle = Ui.Fill(_all, new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore }); middle.OffsetTop = 100; middle.OffsetBottom = -196; middle.OffsetLeft = 28; middle.OffsetRight = -28; middle.AddChild(_columns);
@@ -55,9 +55,13 @@ public partial class BagScreen : CanvasLayer
 
     /// <summary>Why this merchant doesn't trade, if they don't.</summary>
     internal string? Refused { get; private set; }
+    /// <summary>The line under the heading.</summary>
+    internal string Intro { get; private set; } = "";
     private string Say(string key, params object[] with) => Ui.Word(_content, $"bag.{key}", with);
     /// <summary>What the last meal still does, or when hunger comes.</summary>
     private string? Fed() => Life.Meal is { } m && Life.PlayMinutes < m.UntilMinute ? Say($"meal.{m.What}", Short(m.Share * 100), $"{Math.Ceiling(m.UntilMinute - Life.PlayMinutes):0}") : !Food.GetsHungry(Life) ? null : Food.Hungry(Life) ? Ui.Word(_content, "food.hungry") : Say("hungry_in", $"{Math.Ceiling(Food.HungryIn(Life)):0}");
+    /// <summary>What was drunk against the dangers of this land.</summary>
+    private string? Ready() => _fight.PreparedFor is > 0 and var left ? Say("prepared", $"{Math.Ceiling(left):0}") : null;
     private string Shop(string key, params object[] with) => Ui.Word(_content, $"shop.{key}", with);
     private static string Short(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }

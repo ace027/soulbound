@@ -82,6 +82,8 @@ public partial class Main : Node3D
             if (arg == "--spells") _trained = _spells = true;
             if (arg.StartsWith("--race-shots=")) { _raceShots = arg[13..]; _tryGifts = true; }
             if (arg == "--races") _tryGifts = _tryRaces = true;
+            if (arg == "--dangers") _tryGifts = _tryDangers = true;
+            if (arg.StartsWith("--dangers-shots=")) { _dangerShots = arg[16..]; _tryGifts = _tryDangers = true; }
             if (arg == "--moving") _tryGifts = _tryMoving = true;
             if (arg.StartsWith("--moving-shots=")) { _movingShots = arg[15..]; _tryGifts = _tryMoving = true; }
             if (arg == "--mending") _tryGifts = _tryMending = true;
@@ -129,7 +131,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryMoving) TryMoving(); else if (_tryCrafting) TryCrafting(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryCrafting) TryCrafting(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -142,7 +144,9 @@ public partial class Main : Node3D
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
-        _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _even ?? _chance, _even is null ? new SavedLuck((_chance is SavedLuck saved ? saved.State : (ulong)(_seed + _soul.Lives)) * 31 + 7) : null);
+        // Critical hits and the land's dangers have dice of their own, begun from the first ones without throwing them.
+        var from = _chance is SavedLuck saved ? saved.State : (ulong)(_seed + _soul.Lives);
+        _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _even ?? _chance, _even is null ? new SavedLuck(from * 31 + 7) : null, new SavedLuck(from * 37 + 11));
         var body = Body.Of(_content, life.Race);
         AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => _tried ?? SoulLight.Of(_content, _soul, life)); _player.Aura.Shown = SquareLook.Wide; _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
         Vector3 Stray(Vector3 home) => _soul.Lives == 0 ? home : home + new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
@@ -154,7 +158,7 @@ public partial class Main : Node3D
         _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
-        BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginThings(life); BeginWork();
+        BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginDangers(); BeginThings(life); BeginWork();
         AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk();
         if (life.Birthright is { } born && !again) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
@@ -238,9 +242,9 @@ public partial class Main : Node3D
         _player.Step(dt, want);
         foreach (var b in _creatures) b.Step(dt);
         _bolts.Step(dt); _piles.Step(dt);
-        if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
+        LookAround(); if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
         if (_fight.Fallen && _fallen is null) Fall();   // a borrowed minute can run out when no one is fighting
-        _gifts.Step(dt);
+        _gifts.Step(dt); StepDangers(dt);
         if (_fallen is not null) StepFall(dt);
         if (_travel >= 0) StepTravel(dt);
         _dungeon.Step(dt, _world.Age, _player.Position); if (_world.Below is not null) _world.Below = _dungeon.Power;

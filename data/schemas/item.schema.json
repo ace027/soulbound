@@ -115,6 +115,10 @@
                 "type": "number",
                 "exclusiveMinimum": 0
               },
+              "days": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
               "meters": {
                 "type": "number",
                 "exclusiveMinimum": 0

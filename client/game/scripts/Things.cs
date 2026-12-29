@@ -39,7 +39,7 @@ internal static class Things
 
     public static (string What, string Facts) Tell(ContentSet c, string material)
     {
-        var m = c.Materials[material]; return (string.Format(c.Strings.GetValueOrDefault($"material.{material}.now", ""), Round(100 * (m.Use is { } u ? u.Health + u.Motes : 0)), Round(m.Use?.Over ?? 0), Round(c.Config.Spec.Healing.PotionWaitSeconds), Whole(100 * (m.Use?.Strength ?? 0)), Whole(m.Use?.Lasts ?? 0), Round(m.Use?.Meters ?? 0), Whole(m.Use?.Strength ?? 0)), $"{c.Name("grade", m.Grade)}   ·   {Say(c, "weight", Round(Outfit.Weight(c, m)))}");
+        var m = c.Materials[material]; return (string.Format(c.Strings.GetValueOrDefault($"material.{material}.now", ""), Round(100 * (m.Use is { } u ? u.Health + u.Motes : 0)), Round(m.Use?.Over ?? 0), Round(c.Config.Spec.Healing.PotionWaitSeconds), Whole(100 * (m.Use?.Strength ?? 0)), Whole(m.Use?.Lasts ?? 0), Round(m.Use?.Meters ?? 0), Whole(m.Use?.Strength ?? 0), Whole((m.Use?.Days ?? 0) * c.Config.Spec.Time.InGameDayRealMinutes)), $"{c.Name("grade", m.Grade)}   ·   {Say(c, "weight", Round(Outfit.Weight(c, m)))}");
     }
 
     /// <summary>Everything in a find, one line for each.</summary>

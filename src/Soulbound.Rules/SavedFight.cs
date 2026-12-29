@@ -44,9 +44,14 @@ public sealed partial class LiveCombat
             k.All(_watches, k.Who, w => { w ??= new Watch(); w.Keep(k); return w; }); k.All(_unwarned, k.Who); _unseen.Keep(k); _unseenNow = k.It(_unseenNow); _unseenSince = k.It(_unseenSince);
         }
         if (k.Since(5)) { var dice = k.It(_criticalDice?.State ?? 0); if (_criticalDice is not null) _criticalDice.State = dice; }
+        if (k.Since(6))
+        {
+            var dice = k.It(_hazardDice?.State ?? 0); if (_hazardDice is not null) _hazardDice.State = dice;
+            var land = Dangers ?? new Hazards(Life, new SavedLuck(0)); land.Keep(k);
+        }
 
         // gathering, work, and what potions do
-        if (k.Since(7))
+        if (k.Since(8))
         {
             _gathering = k.It(_gathering); _gatheredAt = k.It(_gatheredAt); _work = k.It(_work); _workLeft = k.It(_workLeft); _repairedAt = k.It(_repairedAt); k.All(_belt); k.All(_lost, k.Who, k.It);
             var at = k.It(_repairing is { } g && Life.Belongings is { } has ? has.All.ToList().IndexOf(g) : -1); if (k.Loading) _repairing = at < 0 ? null : Life.Belongings?.All.ElementAtOrDefault(at);

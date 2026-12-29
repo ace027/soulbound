@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 9;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where it stands with the factions (pull request 97), 9 the last meal and work begun
+    public const byte Format = 9;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where it stands with the factions (pull request 97), 9 the last meal, work begun and what was drunk against the land's dangers
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -28,6 +28,7 @@ public static class SavedLife
         w.Write(l.People.Count); foreach (var (id, known) in l.People) { w.Write(id); Write(w, known); }
         w.Write(l.AteAtMinute); w.Write(l.Meal is not null); if (l.Meal is { } meal) { w.Write(meal.What); w.Write(meal.Share); w.Write(meal.UntilMinute); }
         w.Write(l.Begun.Count); foreach (var (recipe, seconds) in l.Begun) { w.Write(recipe); w.Write(seconds); }
+        w.Write(l.Prepared.Count); foreach (var (by, until) in l.Prepared) { w.Write(by); w.Write(until); }
     }
 
     private static void Write(BinaryWriter w, Belongings own)
@@ -66,6 +67,7 @@ public static class SavedLife
         if (format < 9) { l.AteAtMinute = l.PlayMinutes; return l; }   // nobody comes back hungry from before there was food
         l.AteAtMinute = r.ReadDouble(); if (r.ReadBoolean()) l.Meal = new Meal(r.ReadString(), r.ReadDouble(), r.ReadDouble());
         for (var n = r.ReadInt32(); n > 0; n--) { var recipe = r.ReadString(); l.Begun[recipe] = r.ReadDouble(); }
+        for (var n = r.ReadInt32(); n > 0; n--) { var by = r.ReadString(); l.Prepared[by] = r.ReadDouble(); }
         return l;
     }
 

@@ -74,6 +74,13 @@ public partial class Effects : Node3D
         Add(sheet, at + Vector3.Up * 0.25f, seconds, t => { sheet.Scale = Vector3.One * meters * (1 - Mathf.Pow(1 - t, 2.5f)); look.SetShaderParameter("age", t); });
     }
 
+    /// <summary>A shaft of light from the sky to a point, gone in a moment.</summary>
+    public void Pillar(Vector3 at, Color tint)
+    {
+        var look = Look.Of("toon", ("base_color", tint), ("glow", 3f)); var shaft = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.35f, BottomRadius = 0.12f, Height = 40, RadialSegments = 6, Rings = 0 }, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        Add(shaft, at + Vector3.Up * 20, 0.35f, t => shaft.Scale = new Vector3(1 - t, 1, 1 - t)); Ring(at + Vector3.Up * 0.8f, 3.4f, tint, 0.4f);
+    }
+
     public void Sparks(Vector3 at, Vector3 way, Color tint, int count, float speed)
     {
         var p = new GpuParticles3D

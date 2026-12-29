@@ -186,6 +186,7 @@ public sealed partial class LiveCombat
         // Hiding ends no fight: the time in which no foe sees the player doesn't count as time without a blow.
         if (InFight && _foes.Exists(f => f.Alive) && _foes.TrueForAll(f => !f.Alive || !Sees(f))) _lastBlow = Math.Max(_lastBlow, _fightStart) + seconds;
         if (Life.Meal is { } meal && Life.PlayMinutes >= meal.UntilMinute) { Life.Meal = null; WithinLimits(); }
+        foreach (var by in Life.Prepared.Where(p => Life.PlayMinutes >= p.Value).Select(p => p.Key).ToList()) Life.Prepared.Remove(by);
     }
     private void WithinLimits() { var stats = LifeEngine.Derive(Life); Life.Hp = Math.Min(Life.Hp, stats.MaxHp); Life.Motes = Math.Min(Life.Motes, stats.MaxMotes); }
 }

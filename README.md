@@ -162,6 +162,19 @@ Both sides are the code before critical hits by chance (4a2916a), with and witho
 - **Meat** gives fighters +16 coin an hour [+8 to +19], 3.6%. **Repairing found gear before selling** gives them +13 [+10 to +18].
 - **Better gear:** 25.6% of lives wear a Fine piece at some point (after 8.4 h), 0.8% a Masterwork one (after 9.5 h), none a Legendary one.
 
+### Trial: hazards that are dodged (on top of run 30; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+In the game a player can step out of a sudden hazard's marked spot. Half of all hazards are sudden, and the other half creeps in and can't be sidestepped. Nobody knows yet how often people get away, so both ends are measured. Reports: `reports/world-run30-dodged.md`, `reports/world-compare-hazards-dodged.md`. The switch is `assumed.trials.suddenHazardsDodged`, and it is off.
+
+| | None dodged (run 30) | Every sudden one dodged | Difference |
+|---|---|---|---|
+| Lives ended by a hazard | 4.3% [4.1 to 4.5] | 2.3% [2.2 to 2.4] | -2.0 points [-2.3 to -1.8] |
+| Deaths caused by a Griefer (target 15%) | 14.9% [13.6 to 15.6] | 16.7% [15.5 to 18.3] | +2.0 points [+0.7 to +3.4] |
+| Peaceful lives ended by a hazard | 1.0% [0.6 to 1.6] | 0.5% [0.3 to 0.7] | no clear effect |
+
+- **Griefers don't kill more often.** Their kills per hour show no clear effect. Their share grows because fewer others die, so with every sudden hazard dodged the target is missed.
+- **Not in the simulator:** campfires, resistances and Weatherborn, because its regions don't say yet which of the twelve kinds of land they are.
+
 ### Run 28 (Wyrmling, Drake, Wyvern and Dragonblood; 20 seeds, 1,000 bots; medians with 90% ranges)
 
 The Dragonkin join, so all 29 races have their rules data. Later lives are drawn from 28 of them: the Dragonblood waits for its deed. Reports: `reports/first-lives-dragonkin.md`, `reports/batch-compare-run27-run28.md`, `reports/batch-compare-run22-run28.md` (all six groups together), `reports/dragonkin-affinity-trial.md`, `reports/race-parity-12h.md`, `reports/world-compare-run22-run28.md`.

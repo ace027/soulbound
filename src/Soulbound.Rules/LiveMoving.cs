@@ -18,9 +18,6 @@ public sealed partial class LiveCombat
     {
         if (Fallen) return 0;
         var most = LifeEngine.Derive(Life).MaxHp; var damage = Soulbound.Rules.Falls.Share(Life, meters, water) * most; if (damage <= 0) return 0;
-        Life.Hp = Math.Max(GiftKeepsStanding(null, damage) ? 1 : 0, Life.Hp - damage); StepOut(); Wake(); StopCasting(); StopTaking();
-        if (InFight) { _result.DamageTaken += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / most); }
-        if (Fallen) Falls(null);
-        return damage;
+        Suffers(damage); return damage;
     }
 }
