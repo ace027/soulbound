@@ -579,7 +579,7 @@ public partial class Main : Node3D
     private void Report()
     {
         _frames.Sort(); double At(double share) => _frames.Count == 0 ? 0 : _frames[(int)Math.Min(_frames.Count - 1, _frames.Count * share)] * 1000;
-        GD.Print($"Played {_played:0} s: {_fights} fights, {_won} won, {_falls} falls, now a {_fight.Life.Race.Id}, level {_fight.Life.LifeLevel}, blocks {_fight.Life.Counter(Counters.BlocksMade):0}, skills [{string.Join(", ", _fight.Life.Skills.Keys)}], used {_skillsUsed} times");
+        GD.Print($"Played {_played:0} s: {_fights} fights, {_won} won, {_falls} falls, now a {_fight.Life.Race.Id}, level {_fight.Life.LifeLevel}, affinity over {_fight.Time:0} s of this life [{string.Join(", ", _fight.Life.Lifetime.OrderByDescending(a => a.Value).Take(6).Select(a => $"{a.Key} {a.Value:0.#}"))}], blocks {_fight.Life.Counter(Counters.BlocksMade):0}, skills [{string.Join(", ", _fight.Life.Skills.Keys)}], used {_skillsUsed} times");
         GD.Print("Blows: " + string.Join(", ", _blows.Select(b => $"{b.Key} {b.Value}")));
         GD.Print($"Frames: {_frames.Count / Math.Max(_frames.Sum(), 1e-9):0} a second on average, median {At(0.5):0.0} ms, slowest 1% {At(0.99):0.0} ms, worst {At(1):0.0} ms, at {GetViewport().GetVisibleRect().Size}, window {DisplayServer.WindowGetSize()}");
     }

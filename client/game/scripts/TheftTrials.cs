@@ -137,23 +137,30 @@ public partial class Main
         async Task Step(Intent want) { WatchTheft(want); _fight.Dim = _world.Dim(_player.Position); _player.Step(beat, want); _fight.Advance(beat); _world.Age += beat; _folk.Step(beat, _player.Position, false, _fight.Sneaking); if (++steps % 240 == 0) await Frame(); if (Now() >= said * 1800) GD.Print($"after {said++ * 30} minutes: {Report()}"); }
         bool Allowed(Vector3 at) => !outside || new Vector2(at.X, at.Z).DistanceTo(Land.Town) > Land.TownRadius + 1;
         double Later(string key) => Math.Max(life.Thefts.TryGetValue(key, out var t) ? (t.Back - life.ClockMinutes) * 60 : 0, tries.GetValueOrDefault(key) - Now());
+        float Far(Vector3 at) => ((at - _player.Position) with { Y = 0 }).Length();
+        // Behind them, or beside them where a wall is behind.
+        Vector3 Beside(Person p) => new[] { 180f, 150, -150, 120, -120, 95, -95 }.Select(a => p.Position + p.Facing.Rotated(Vector3.Up, Mathf.DegToRad(a)) * 1.2f).Append(p.Position - p.Facing * 1.2f).First(v => _world.Free(new Vector2(v.X, v.Z), 0.45f) || v == p.Position - p.Facing * 1.2f);
+        void Face(Vector3 at) { for (var i = 0; i < 16; i++) { var p = new Vector2(at.X, at.Z) + Vector2.FromAngle(i * Mathf.Tau / 16) * 1.3f; if (_world.Free(p, 0.45f)) { _player.Place(_world.On(p.X, p.Y), 0); return; } } }
         while (Now() < hours * 3600)
         {
-            List<(string Key, Func<Vector3> At, float Reach, Action Take, double Wait)> open = [.. _wares.All.Where(w => Allowed(w.At)).Select(w => (w.Place.Id, (Func<Vector3>)(() => w.At), 1.6f, (Action)(() => Begin(_fight.Steal(w.Place), w.At, () => _robbed = w)), Later(w.Place.Id)))];
-            if (Theft.Knows(life, Theft.PhantomThief) || dashes) foreach (var p in _folk.All) if (!p.Def.Child && !p.At(_world.Sky.Hour).Indoors && Allowed(p.Position)) open.Add(($"pocket:{p.Def.Id}", () => p.Position - p.Facing * 1.1f, 0.6f, () => { if (dashes) { _fight.Dash(p.Def, OffFace(p), true); return; } Begin(_fight.Rob(p.Def, OffFace(p)), p.Position, () => _purse = p); }, Later($"pocket:{p.Def.Id}")));
-            if (dashes) foreach (var c in purses) if (Theft.HasPurse(c.Foe)) open.Add(($"foe:{c.GetInstanceId()}", () => c.Position - c.Facing * (0.9f + c.Bulk), 0.6f, () => { if (_fight.Dash(c.Foe, 180)) foes++; }, tries.GetValueOrDefault($"foe:{c.GetInstanceId()}") - Now()));
-            float Far(Vector3 at) => ((at - _player.Position) with { Y = 0 }).Length(); var next = open.MinBy(o => Math.Max(Far(o.At()) / 5.2, o.Wait)); var before = took;
+            List<(string Key, Func<Vector3> At, Func<bool> There, Action Take, double Wait)> open = [.. _wares.All.Where(w => Allowed(w.At)).Select(w => (w.Place.Id, (Func<Vector3>)(() => w.At), (Func<bool>)(() => Far(w.At) < 1.6f), (Action)(() => Begin(_fight.Steal(w.Place), w.At, () => _robbed = w)), Later(w.Place.Id)))];
+            if (Theft.Knows(life, Theft.PhantomThief) || dashes) foreach (var p in _folk.All) if (!p.Def.Child && !p.At(_world.Sky.Hour).Indoors && Allowed(p.Position)) open.Add(($"pocket:{p.Def.Id}", () => Beside(p), () => Far(p.Position) < 1.6f && OffFace(p) > 80, () => { if (dashes) { _fight.Dash(p.Def, OffFace(p), true); return; } Begin(_fight.Rob(p.Def, OffFace(p)), p.Position, () => _purse = p); }, Later($"pocket:{p.Def.Id}")));
+            if (dashes) foreach (var c in purses) if (Theft.HasPurse(c.Foe)) open.Add(($"foe:{c.GetInstanceId()}", () => c.Position - c.Facing * (0.9f + c.Bulk), () => Far(c.Position) < 1.6f + c.Bulk && c.OffFace(_player.Position) > 85, () => { if (_fight.Dash(c.Foe, 180)) foes++; }, tries.GetValueOrDefault($"foe:{c.GetInstanceId()}") - Now()));
+            var next = open.MinBy(o => Math.Max(Far(o.At()) / 5.2, o.Wait)); var before = took;
             // There by the way around houses, bent low for the last stretch.
-            for (var part = 0; part < 6 && Far(next.At()) > next.Reach && Now() < hours * 3600; part++)
+            var misses = 0; var turn = 0f;
+            for (var part = 0; part < 12 && !next.There() && Now() < hours * 3600 && misses <= 40; part++)
             {
                 var way = Way.ThroughGate(_world, new Vector2(_player.Position.X, _player.Position.Z), new Vector2(next.At().X, next.At().Z)); var last = _player.Position; var since = 0f; var i = 1;
-                while (i < way.Points.Count && Far(next.At()) > next.Reach && Now() < hours * 3600)
+                while (i < way.Points.Count && !next.There() && Now() < hours * 3600 && misses <= 40)
                 {
-                    var to = way.Points[i] - new Vector2(_player.Position.X, _player.Position.Z); if (to.Length() < 0.35f) { i++; continue; }
-                    _fight.Sneak(Far(next.At()) < low); await Step(new Intent { Move = new Vector3(to.X, 0, to.Y).Normalized() }); walked += beat; since += beat; if (since > 1.5f) { since = 0; if (_player.Position.DistanceTo(last) < 0.5f) break; last = _player.Position; }
+                    var to = way.Points[i] - new Vector2(_player.Position.X, _player.Position.Z); if (to.Length() < 0.5f) { i++; continue; }
+                    _fight.Sneak(Far(next.At()) < low); await Step(new Intent { Move = new Vector3(to.X, 0, to.Y).Normalized().Rotated(Vector3.Up, turn) }); walked += beat; since += beat;
+                    if (since > 0.7f) { since = 0; if (_player.Position.DistanceTo(last) < 0.6f) { misses++; turn = (misses % 2 == 0 ? 1 : -1) * Math.Min(2.6f, 0.7f + misses * 0.25f); } else turn = 0; last = _player.Position; }
                 }
             }
-            if (Far(next.At()) > next.Reach + 0.4f) { if (Now() < hours * 3600) { stuck++; GD.Print($"could not get to {next.Key}, {Far(next.At()):0.0} m away"); } tries[next.Key] = Now() + 600; continue; }
+            if (misses > 40) { stuck++; GD.Print($"stuck on the way to {next.Key} at {_player.Position}"); Face(next.At()); }
+            if (!next.There()) { if (Now() < hours * 3600) { stuck++; GD.Print($"could not get to {next.Key}, {Far(next.At()):0.0} m away"); } tries[next.Key] = Now() + 600; continue; }
             _fight.Sneak(true); await Step(new Intent()); var patience = 20f; while (Later(next.Key) > 0 && Now() < hours * 3600) { await Step(new Intent()); waited += beat; }
             while (Onlookers().Any() && patience > 0) { await Step(new Intent()); waited += beat; patience -= beat; }
             if (patience > 0) { next.Take(); for (var i = 0; i < 600 && _fight.Stealing; i++) await Step(new Intent { Using = true }); if (dashes) for (var i = 0; i < 40; i++) await Step(new Intent()); }

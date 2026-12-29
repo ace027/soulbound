@@ -31,7 +31,7 @@
       "hours": [8, 20], "fromDay": 5, "townMeters": 150, "fromMeters": 60, "giveUpSeconds": 90, "settled": -59, "guardMeters": 15, "neutralMeters": 6
     },
     "theft": {
-      "seconds": 2, "lockSeconds": 8, "lockSecondsWithSkill": 3, "pocketSeconds": 1, "placeDays": 2, "pocketDays": 6, "boxCoin": 10, "pocketCoin": 5,
+      "seconds": 2, "lockSeconds": 8, "lockSecondsWithSkill": 3, "pocketSeconds": 1, "placeDays": 2, "pocketDays": 6, "boxCoin": 4, "pocketCoin": 5,
       "costs": 5, "coinPerPoint": 20, "costsMost": 15, "besideDegrees": 75, "pocketMeters": 1.8, "weight": 2, "tags": ["stealth", "trickery"],
       "places": [
         {"id": "market_stall", "owner": "selwick_marsh", "holds": [{"id": "linen"}, {"id": "oak"}, {"id": "bandage", "count": 3}]},
