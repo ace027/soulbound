@@ -195,8 +195,8 @@ public class RaceSkillTests
     [Fact]
     public void ABearSleepsAndHolds()
     {
-        var (l, now) = Born("bear"); Assert.Null(now.Sleep(true)); Assert.Equal((1, 1), now.Sleep(false) is { } s ? (s.Minutes, s.Days) : default); var day = C.Config.Spec.Time.InGameDayRealMinutes; l.ClockMinutes += day; Assert.Null(now.Sleep(false));   // the day it slept away was no day of the world, so it can't sleep twice in a row
-        l.ClockMinutes += day; Assert.NotNull(now.Sleep(false)); l.ClockMinutes += day; Assert.Null(now.Sleep(false));
+        var (l, now) = Born("bear"); Assert.Null(now.Sleep(true)); var (day, born) = (C.Config.Spec.Time.InGameDayRealMinutes, l.ClockMinutes); Assert.Equal((1, 1), now.Sleep(false) is { } s ? (s.Minutes, s.Days) : default); Assert.Equal((born + day, day), (l.ClockMinutes, now.Record.Skipped)); Assert.Null(now.Sleep(false));   // the day it slept away was no day of the world, so it can't sleep twice in a row
+        l.ClockMinutes += day; Assert.NotNull(now.Sleep(false)); Assert.Null(now.Sleep(false));
         string[] rage = ["frost_bear", "tundra_bear", "blood_bear", "berserker_bear", "mountain_bear", "titan_bear"]; var (_, blood) = Born("bear", rage[..4]); Assert.Equal((0.25, 0), (blood.Frenzied(0.2), blood.Frenzied(0.4))); Assert.Equal((5, null), (blood.Holds(false), blood.Holds(true))); Assert.Equal("slow", blood.BlowAdds.Single().Status); Assert.True(blood.FreeOf("breaking_ice"));
         var (_, titan) = Born("bear", rage); Assert.Equal((5, 10), (titan.Struck(10, [], false, false, area: true).Damage, titan.Struck(10, [], false, false).Damage)); Assert.Equal(1.45, titan.Health, 9);
         var (_, wall) = Born("bear", "cave_bear", "old_cave_bear", "ironhide_bear", "bulwark_bear"); Assert.Equal((0, 1, 1), (wall.AlliesTake(3, true, true), wall.AlliesTake(3, false, true), wall.AlliesTake(3, true, false))); Assert.False(wall.Suffers("bleed")); Assert.Equal(1.2, wall.Armor);

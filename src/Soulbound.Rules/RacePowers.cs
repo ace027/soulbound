@@ -37,7 +37,7 @@ public readonly record struct RaceMoment(bool AtPost = false, bool Promised = fa
 /// <summary>What a spell or a blow comes to for this body. One of the two is 0.</summary>
 public readonly record struct RaceHit(double Damage, double Heals);
 
-/// <summary>One life's race skills at work. It changes nothing but its record: health, Will and motes are the caller's.</summary>
+/// <summary>One life's race skills at work. It changes nothing but its record, and the body's clock when days pass for it alone: health, Will and motes are the caller's.</summary>
 public sealed class RacePowers(LifeState life, RaceRecord record)
 {
     private readonly ContentSet _c = life.Content;
@@ -214,11 +214,17 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
 
     /// <summary>It would fall now. The seconds for which it keeps the last of its health instead, or null. The caller asks once a fight, and only if no other death save has fired.</summary>
     public double? Holds(bool saved) => saved ? null : All(s => s.Holds).LastOrDefault()?.Seconds;
-    /// <summary>A sleep that heals it fully, or null if it can't sleep yet. The caller moves the body's clock by the days of the sleep, and only that clock.</summary>
+    /// <summary>Days pass for this body and for nobody else. Its clock and <see cref="RaceRecord.Skipped"/> move in one step, so nothing that works once a day looks ready in between.</summary>
+    public void PassAlone(double days)
+    {
+        var minutes = days * _c.Config.Spec.Time.InGameDayRealMinutes; LifeEngine.Advance(life, minutes, playing: false); record.Skipped += minutes;
+    }
+
+    /// <summary>A sleep that heals it fully, or null if it can't sleep yet. The days of the sleep have passed when this returns (<see cref="PassAlone"/>).</summary>
     public RaceSleeps? Sleep(bool inFight)
     {
         if (inFight || Skills.FirstOrDefault(s => s.Sleeps is not null) is not { } s || record.UsedOn.GetValueOrDefault(s.Id, -1) == Today) return null;
-        record.UsedOn[s.Id] = Today; record.Skipped += s.Sleeps!.Days * _c.Config.Spec.Time.InGameDayRealMinutes; return s.Sleeps;
+        record.UsedOn[s.Id] = Today; PassAlone(s.Sleeps!.Days); return s.Sleeps;
     }
 
     /// <summary>What it still takes after shedding its scales, and for how long, as its health falls to this. Null: not now. The caller asks until it has, once a fight.</summary>
