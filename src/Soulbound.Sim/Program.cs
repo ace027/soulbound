@@ -4,7 +4,7 @@ using Soulbound.Rules;
 using Soulbound.Sim;
 
 // usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out] [--first-race slime] [--personality social] [--first-life-hours 25]
-//        [--phase 2 [--off economy,pvp,karma,vow,gear,people] [--set stalk=0.4,pvp-damage=0.3,lets-go=1]]
+//        [--phase 2 [--off economy,pvp,karma,vow,gear,people,companions,hazard-kinds] [--set stalk=0.4,pvp-damage=0.3,lets-go=1]]
 var opts = ParseArgs(args);
 var seed = int.Parse(opts.GetValueOrDefault("seed", "42"));
 var botCount = int.Parse(opts.GetValueOrDefault("bots", "100"));
@@ -91,7 +91,9 @@ static void ApplySettings(GameConfig c, string? text)
             case "pvp-damage": c.Spec.Pvp.DamageBetweenPlayers = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "repair-found": a.Gear.RepairFound = value != "0"; break;
             case "meat": a.Gear.Meat = value != "0"; break;
-            case "strong-return": c.Assumed.Trials.StrongFoesReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "elite-return": c.Assumed.Trials.EliteReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "champion-return": c.Assumed.Trials.ChampionReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "creature-coin": foreach (var tier in c.Spec.Economy.CreatureCoin.Keys.ToList()) c.Spec.Economy.CreatureCoin[tier] *= double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "lets-go": c.Assumed.Bots.LetsGoChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             default: throw new ArgumentException($"unknown setting '{part}'");
         }

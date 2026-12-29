@@ -55,8 +55,8 @@ dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 
 
 Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
 
-- `--off economy,pvp,karma,vow,gear,people` switches parts off for a paired test. Without `people`, bots are paid one flat amount for a quest now and then, and nobody knows or teaches them.
-- `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare. `strong-return=5` keeps an elite creature away for 5 minutes after a bot beat or spared it (`assumed.trials.strongFoesReturnMinutes`, off, because the design has no rule for it).
+- `--off economy,pvp,karma,vow,gear,people,companions,hazard-kinds` switches parts off for a paired test. Without `people`, bots are paid one flat amount for a quest now and then, and nobody knows or teaches them. Without `companions`, nobody befriends beasts. Without `hazard-kinds`, every hazard is just a hazard, whatever the land.
+- `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare. An elite is back 20 minutes after a bot beat or spared it, a champion after 40; `elite-return=0,champion-return=0` brings them back at once, as before run 35. `creature-coin=2` doubles what creatures carry, which is what they carried before run 35.
 
 Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy`, `spec.pvp`, `spec.karma` and `spec.sparing`. Karma counts deeds, not affinity: one mercy a day at most, and two points of cruelty for killing whoever surrendered, also once a day at most. Everything the spec leaves open is in `assumed.sharedWorld`: how fast prices move within their limits, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
 
@@ -66,7 +66,7 @@ The full report says for every stage where the coin came from, where the time we
 
 Every report shows three measures of griefing: the share of deaths (target under 15%), the share of lives a Griefer ends, and kills by Griefers per 100 hours of play for each playstyle. Only the first has a target, and it rises when other dangers get milder.
 
-Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and bounties of factions, raids, talking, amends, grudge echoes, leylines, regional prices, mail and plate, weight, hunger, dishes, potions other than healing ones, craft ranks above the first, status effects, sneaking, stamina, falls and swimming, companions, and which kinds of hazards a region has. Leaving out parties and Slayers makes griefing look worse than it would be. About 100 bots are online at once against the spec's 300 to 400, which makes players meet less often.
+Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and bounties of factions, raids, talking, amends, grudge echoes, leylines, regional prices, mail and plate, weight, hunger, dishes, potions other than healing ones, craft ranks above the first, status effects, sneaking, stamina, falls and swimming, mounts, bandages for beasts, and potions that revive them. Leaving out parties and Slayers makes griefing look worse than it would be. About 100 bots are online at once against the spec's 300 to 400, which makes players meet less often.
 
 ## Content
 
@@ -241,7 +241,43 @@ python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... 
 python3 tools/batch.py first --race human=<dir>/human --race wolf=<dir>/wolf ... --out reports/first-lives
 ```
 
-Reports: `reports/world-run34.md` (the current code, with quests, gear, small deeds and lessons), `reports/world-run32.md` (gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/world-compare-run35-return20.md`, `-return20-halfcoin.md` and `-return5-halfcoin.md` (paired against run 34: how soon strong creatures return, and half the creature coin), `-companions.md` and `-hazards.md` (what companions, and then hazards by region, add), `reports/world-run35.md` (all of it together), `reports/world-run34.md` (quests, gear, small deeds and lessons, before the coin change), `reports/world-run32.md` (gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 35, what creatures carry and how soon strong ones return (20 seeds, 1,000 bots; medians)
+
+Run 34 paid too much. The review thread approved return times for the seeded world (Lesser and Common groups 10 minutes, elites 20, champions 40) and fixed a rule before the runs: if the return times alone bring every stage from 1 to 5 within 25% of the design's line, coin stays; if not, the version closer to the line on average wins, as long as no stage falls under 75% of it.
+
+Coin per hour with the design's mix of playstyles, and how far that is from the line. Paired against run 34 on the same seeds:
+
+| Stage | The design's line | Run 34 | (a) Elites back after 20 minutes, champions after 40 | (b) The same, and half the creature coin | Strong creatures back after 5 minutes, and half the coin |
+|---|---|---|---|---|---|
+| 1 | 100 | 184 | 170 (+70%) | 129 (+29%) | 132 (+32%) |
+| 2 | 150 | 263 | 227 (+51%) | 182 (+22%) | 191 (+27%) |
+| 3 | 200 | 304 | 248 (+24%) | 196 (-2%) | 208 (+4%) |
+| 4 | 250 | 302 | 251 (0%) | 198 (-21%) | 208 (-17%) |
+| 5 | 300 | 493 | 369 (+23%) | 287 (-4%) | 303 (+1%) |
+| Average distance | | 59% | 34% | 15% | 16% |
+
+- **(b) wins by the rule, so creature coin is halved:** 1, 2.5, 10, 40 and 250. Quest pay, materials and gear drops stay. The last column was run for information only.
+- All players by hours played, Stages 1 to 5: 211, 316, 373, 236, 674 in run 34; 192, 264, 293, 212, 476 in (a); 141, 204, 223, 173, 350 in (b).
+- Fighters earn 2.7 times what peaceful players do, 4.8 times before. Peaceful players lose nothing.
+- Fewer lives ever wear a Masterwork piece: 0.4%, 0.9% before, because elites are met less often. Fine pieces: 24.4%, 26.0% before.
+- No clear effect on the Griefers' share of deaths, or on how many reach Stage 2.
+- Half coins exist only in this table. In the played game 2.5 coin is paid as 2 or 3, by luck.
+
+**Beside a companion** (same coin and return times, companions off and on; `reports/world-compare-run35-companions.md`):
+
+- 46% of lives have one at some time, and 15% of all hours are played beside one: fighters 70% of lives, peaceful players 58%, crafters none. For every ten tamed, about six fall in a fight at some time.
+- **No clear effect** on the Griefers' share of deaths (24.3% and 24.2%), on any cause of death, on life length, on reaching Stage 2, or on coin per hour of any stage from 1 to 5.
+- More lives ever wear a Masterwork piece: 0.8%, 0.4% without (+0.2 to +0.6 points). A pair of hands more beats an elite more often.
+- 13 of 217 rows show a real difference, most of them under 1 coin an hour. With a 90% range about that many show one by chance, so nothing should be read into the small ones.
+
+**Hazards by region** (the land decides whether it is cold, heat, a storm and so on, and so which skill makes it milder; `reports/world-compare-run35-hazards.md`):
+
+- A skill makes 17% of all hazards milder. Hazards end 3.5% of lives, 3.7% before (-0.4 to -0.0 points), and kill 0.21 times per 100 hours, 0.22 before.
+- **No clear effect** on anything else: Griefers, life length, stages or coin.
+
+**All of run 35 together** is in `reports/world-run35.md`, the baseline for later runs: Griefers 23.9% of deaths, coin per hour with the design's mix 130, 182, 197, 198 and 285 for Stages 1 to 5.
 
 ### Run 34, the baseline before regions (quests, gear, small deeds and lessons; 20 seeds, 1,000 bots; medians with 90% ranges)
 
@@ -275,7 +311,7 @@ The first run with everything of build steps 1 to 4 that the simulator can use. 
 
 **Trials of lower income**, each against run 34 on the same seeds, coin per hour with the design's mix of playstyles. None is part of the game.
 
-| Stage | The design's line | Run 34 | Creature coin, material and gear drops halved | Strong creatures back after 5 minutes | After 15 minutes |
+| Stage | The design's line | Run 34 | Creature coin, material and gear drops halved | Strong creatures (elite and above) back after 5 minutes | After 15 minutes |
 |---|---|---|---|---|---|
 | 1 | 100 | 184 | 125 [124 to 126] | 176 [174 to 177] | 171 [169 to 173] |
 | 2 | 150 | 263 | 185 [184 to 186] | 241 [239 to 241] | 230 [228 to 230] |

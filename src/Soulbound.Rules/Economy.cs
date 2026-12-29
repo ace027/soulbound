@@ -20,6 +20,8 @@ public static class Economy
 
     /// <summary>Coin one party member gets for a kill (Items tab: creature drops, split among the party).</summary>
     public static double CreatureCoin(EconomySpec s, string tier, int partySize) => s.CreatureCoin[tier] / Math.Max(1, partySize);
+    /// <summary>Coin that somebody is handed is whole: 2.5 is 2 or 3, by luck, so that it comes to 2.5 over time. A whole amount throws no dice.</summary>
+    public static int Whole(double coin, Random rng) { var whole = (int)Math.Floor(coin + 1e-9); var rest = coin - whole; return rest > 1e-9 && rng.NextDouble() < rest ? whole + 1 : whole; }
 
     /// <summary>50 to 300 by tier. ASSUMED: evenly spaced over tiers 1 to 5.</summary>
     public static double QuestCoin(EconomySpec s, int tier) =>

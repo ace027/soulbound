@@ -135,17 +135,17 @@ public class TheftTests
     [Fact]
     public void ARobbedFoeLeavesNoCoinWhenItFallsOrIsLetGo()
     {
-        var p = new Played(skills: "phantom_thief"); var foe = NewFoe(Raider); Assert.Equal(TheftUse.Done, p.Fight.Rob(foe, 180)); p.Fight.Advance(1.1); Assert.True(p.Took[0].Unseen); Assert.Equal((5, true), (p.Took[0].Got.Coin, foe.Robbed)); Assert.Equal(1, p.Life.Counter(Counters.TheftsUnseen)); Assert.Equal(TheftUse.Bare, p.Fight.Rob(foe, 180));
+        var p = new Played(skills: "phantom_thief"); var foe = NewFoe(Raider); Assert.Equal(TheftUse.Done, p.Fight.Rob(foe, 180)); p.Fight.Advance(1.1); Assert.True(p.Took[0].Unseen); Assert.InRange(p.Took[0].Got.Coin, 2, 3); Assert.True(foe.Robbed); Assert.Equal(1, p.Life.Counter(Counters.TheftsUnseen)); Assert.Equal(TheftUse.Bare, p.Fight.Rob(foe, 180));
         var beast = NewFoe(Content.Creatures.Values.First(c => !c.Surrenders).Id); Assert.Equal(TheftUse.Bare, p.Fight.Rob(beast, 180)); Assert.Equal(TheftUse.Bare, p.Fight.Rob(new Foe { Def = foe.Def, Hp = 1, MaxHp = 1, ForQuest = "x" }, 180));
         int Coin(bool robbed) { var f = new Played(coin: 0); var weak = new Foe { Def = Content.Creatures[Raider], Level = 1, Lf = 1, Hp = 1, MaxHp = 1, Robbed = robbed }; f.Life.Belongings!.Main = null; while (weak.Alive) { f.Fight.Advance(0.2); if (f.Fight.StartSwing() is not null) f.Fight.SwingLands(weak); } f.Fight.Advance(20); return f.Life.Belongings.Coin; }
-        Assert.Equal((5, 0), (Coin(false), Coin(true)));
+        Assert.InRange(Coin(false), 2, 3); Assert.Equal(0, Coin(true));
     }
 
     [Fact]
     public void LightFingersWorkInTheMiddleOfAFightButNeverCountAsUnseen()
     {
         var p = new Played("goblin", form: "goblin_sneak"); var foe = p.Meet(Raider); Assert.Equal(TheftUse.NeedsSkill, p.Fight.Rob(foe, 180)); p.Life.FormsTaken.Add("goblin_scrounger"); Assert.Equal(TheftUse.Done, p.Fight.Rob(foe, 0)); p.Fight.Advance(1.1);
-        Assert.Equal((105, true), (p.Life.Belongings!.Coin, foe.Robbed)); Assert.False(p.Took[0].Unseen); Assert.Equal(0, p.Life.Counter(Counters.TheftsUnseen));
+        Assert.InRange(p.Life.Belongings!.Coin, 102, 103); Assert.True(foe.Robbed); Assert.False(p.Took[0].Unseen); Assert.Equal(0, p.Life.Counter(Counters.TheftsUnseen));
     }
 
     [Fact]

@@ -113,6 +113,14 @@ def metrics(rep):
     if C.get('fighter') and C.get('peaceful'): put('coin per hour, fighters over peaceful players', ratio(ratio(sum(C['fighter']['coin']), sum(C['fighter']['hours'])), ratio(sum(C['peaceful']['coin']), sum(C['peaceful']['hours']))), 'rate', sum(x['Personality'] == 'peaceful' for x in W))
     for race in ('clay_golem', 'living_armor', 'goblin'):
         ls = [l for l in L if l['RaceId'] == race]; put(f'{race}: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), len(ls)), 'share', len(ls))
+    if w.get('hazards'):   # reports from before hazards had kinds leave this row out
+        struck = sum(v for k, v in w['hazards'].items() if k != 'resisted'); put('hazards that a skill made milder', ratio(w['hazards'].get('resisted', 0), struck), 'share', int(struck))
+    if w.get('beasts'):   # reports from before companions leave these rows out
+        Z = w['beasts']; get = lambda p, k: Z.get(p, {}).get(k, 0)
+        for who, some in [('all', PEOPLE)] + [(p, [p]) for p in PEOPLE]:
+            n = sum(l['Personality'] in some for l in L); hours = sum(l['PlayHours'] for l in L if l['Personality'] in some)
+            put(f'{who}: lives with a companion', ratio(sum(get(p, 'lives with a companion') for p in some), n), 'share', n); put(f'{who}: share of the hours beside a companion', ratio(sum(get(p, 'minutes beside') for p in some) / 60, hours), 'share', n)
+        tamed = sum(get(p, 'tamed') for p in PEOPLE); put('companions that fell, for each one tamed', ratio(sum(get(p, 'fell') for p in PEOPLE), tamed), 'rate', int(tamed))
     if w.get('gear'):   # reports without gear leave these rows out
         gear = w['gear']; GL = gear['lives']
         for p in PEOPLE:
@@ -162,9 +170,21 @@ def griefers(R):
         if all(k in r for r in R.values()): lines.append(f'| {k} | {cell([r[k][0] for r in R.values()], R[min(R)][k][1]) if total(R, k) >= MIN_LIVES else "too few"} | {target} |')
     return lines + ['', GRIEFER_NOTE, '']
 
+COIN_LINE = {s: 100 + 300 * (s - 1) / 6 for s in range(1, 6)}   # Items tab: 100 coin an hour at Stage 1 to 400 at the last one
+
+def coin(R):
+    """Income against the design's line. The review thread's reading: the design's "typical player" is its own mix of playstyles."""
+    mix = lambda s: f"coin per hour, Stage {s}, playstyles as in the design's mix"
+    if not all(mix(s) in r for r in R.values() for s in COIN_LINE): return []
+    lines = ['## Coin per hour', '', "| Stage | The design's line | With the design's mix of playstyles | Against the line | All hours played |", '|---|---|---|---|---|']; off = []
+    for s, line in COIN_LINE.items():
+        v = [r[mix(s)][0] for r in R.values()]; md = spread(v)[0]; off.append(md / line - 1)
+        lines.append(f"| {s} | {line:.0f} | {cell(v, 'num')} | {off[-1]:+.0%} | {cell([r[f'coin per hour, Stage {s}'][0] for r in R.values()], 'num')} |")
+    return lines + ['', f"The target counts for a typical player, so it is judged with the design's mix. Average distance from the line: {sum(map(abs, off)) / len(off):.0%}.", '']
+
 def report(a):
     R = load(a.dir); names = list(next(iter(R.values()))); out = {}
-    lines = [f'# Shared world batch: {a.label}', '', f'{len(R)} seeds, median across seeds with the 90% range (5th to 95th percentile). "Sample" is the number of lives, attacks or deaths behind the row across the batch; fewer than {MIN_LIVES} is marked too few.', '', *griefers(R), '## Everything measured', '', '| Metric | Median [90% range] | Sample |', '|---|---|---|']
+    lines = [f'# Shared world batch: {a.label}', '', f'{len(R)} seeds, median across seeds with the 90% range (5th to 95th percentile). "Sample" is the number of lives, attacks or deaths behind the row across the batch; fewer than {MIN_LIVES} is marked too few.', '', *griefers(R), *coin(R), '## Everything measured', '', '| Metric | Median [90% range] | Sample |', '|---|---|---|']
     for k in names:
         u = R[min(R)][k][1]; v = [r[k][0] for r in R.values()]; n = total(R, k)
         lines.append(f'| {k} | {cell(v, u) if n >= MIN_LIVES else "too few"} | {n:,} |'); out[k] = dict(zip(('median', 'p5', 'p95', 'seeds'), spread(v)), sample=n)
