@@ -9,5 +9,7 @@
   <ItemGroup>
     <!-- Godot's build configurations have names the library doesn't know. Without this it would be built without optimization. -->
     <ProjectReference Include="../../src/Soulbound.Rules/Soulbound.Rules.csproj" SetConfiguration="Configuration=Release" />
+    <!-- Only for the join option: the player's end of the line to the two-player test. -->
+    <ProjectReference Include="../../server/played/Soulbound.Played.csproj" SetConfiguration="Configuration=Release" />
   </ItemGroup>
 </Project>

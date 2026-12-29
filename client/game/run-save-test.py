@@ -32,7 +32,7 @@ class Test:
 
     def game(self, *options, killed=False, wait=True, folder=None):
         begun = time.time()
-        command = [self.godot, "--headless", "--fixed-fps", "60", "--path", HERE, "--", f"--save={folder or self.folder}", *options]
+        command = [self.godot, "--headless", "--fixed-fps", "60", "--path", HERE, "--", *([] if folder == "none" else [f"--save={folder or self.folder}"]), *options]
         run = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
         if not wait:
             return run
@@ -208,9 +208,17 @@ def windows(t):
     t.game("--saving=again")
 
 
+def server_map(t):
+    """The two-player server only has a copy of the land, the creatures and the player's numbers. It must be the one this game would write."""
+    os.makedirs(t.folder, exist_ok=True); now = t.path("sunfields.json"); t.game(f"--map={now}", folder="none")   # with a soul the land stays empty until the birth
+    kept = os.path.join(HERE, "..", "..", "server", "played", "sunfields.json")
+    with open(now, encoding="utf-8") as a, open(kept, encoding="utf-8") as b: t.must(a.read().replace("\r\n", "\n") == b.read().replace("\r\n", "\n"), "server/played/sunfields.json is what this game would write (if not, write it again with --map=FILE)")
+
+
 # No run leaves in the Drift: it begins anew on coming back, on purpose, so the bot's times would differ. When a change to fights moves the falls,
 # "rebirths" may need new moments: some while fallen (now 24 s) and none in the Drift after it (now about 27 to 34 s and 84 to 89 s). A part that prints no "Left with" ended in the Drift. SavingTrials leaves in the Drift itself.
 TESTS = [
+    ("server_map", server_map),
     whole("fights", 100, [13.5, 33, 61.2, 80]), whole("skills", 80, [7.7, 20, 31, 44.4, 60], "--spells"), whole("rebirths", 100, [14, 18, 24, 38, 50, 66, 80, 94], "--careless"),
     whole("rescues", 90, [10, 21, 40, 55], "--careless", "--rescue"), whole("rewind", 50, [6, 21, 33], "--gift=rewind", "--race=elf", "--spells"), whole("slime", 50, [9, 25, 38], "--gift=borrowed_time", "--race=slime", "--careless"),
     whole("bow", 60, [8.3, 20, 37.7], "--weapon=bow"), ("before_things", before_things),

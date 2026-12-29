@@ -33,7 +33,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private uint _key, _packets;
     private int _lastEvent, _lastPress, _moved;
     private double _here, _sentAt = double.NegativeInfinity;
-    private bool _hurry, _first = true;
+    private bool _hurry, _hurryAgain, _first = true;
     private Spot _spot;
     private byte[]?[] _life = [];
     private LifeState? _newLife;
@@ -120,8 +120,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public int Press(Press what, int other = 0, string skill = "") { _unheard.Add(new Input(++_lastPress, what, Time, (byte)other, skill)); _hurry = true; return _lastPress; }
 
     /// <summary>Where the player's body stands now.</summary>
-    /// <param name="hurry">Something is being decided right now, such as a swing that lands, so tell the server at once.</param>
-    public void Stand(Vector2 at, float yaw, bool hurry = false) { _spot = new Spot(Time, at, yaw); _hurry |= hurry; }
+    /// <param name="hurry">Something is being decided right now, such as a swing that lands, so tell the server at once. And once more with the next frame: the game counts the frame of the press as part of the swing, so its blade is up to a frame ahead of the server's.</param>
+    public void Stand(Vector2 at, float yaw, bool hurry = false) { _spot = new Spot(Time, at, yaw); _hurry |= hurry || _hurryAgain; _hurryAgain = hurry; }
 
     /// <summary>Where the server put this player's body, when it did.</summary>
     public Vector2 Placed => _spot.Place;

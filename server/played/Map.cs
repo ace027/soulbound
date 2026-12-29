@@ -71,7 +71,7 @@ public sealed record Map
     public Kind Kind(string id) => Array.Find(Kinds, k => k.Id == id) ?? throw new ArgumentException($"no {id} lives here");
 
     public static Map Load(string file) => Read(File.ReadAllText(file));
-    public static Map Load() => Load(Path.Combine(AppContext.BaseDirectory, "sunfields.json"));
+    public static Map Load() { using var r = new StreamReader(typeof(Map).Assembly.GetManifestResourceStream("sunfields.json")!); return Read(r.ReadToEnd()); }
 
     public static Map Read(string json)
     {

@@ -10,8 +10,8 @@ public sealed class Host<TAddress> where TAddress : notnull
 {
     /// <summary>Someone who hasn't been heard for this long has lost the connection.</summary>
     public const double SilentSeconds = 1;
-    /// <summary>Send an event again after this many updates without an answer.</summary>
-    private const int Patience = 4;
+    /// <summary>A large event, such as a part of a life, is sent again after this many updates without an answer. Small ones go with every update until the answer comes, so that a lost packet costs a blow only one update.</summary>
+    private const int Patience = 4, Large = 100;
     public const int MostPlayers = 2, MostName = 24;
 
     private sealed class Guest
@@ -102,7 +102,7 @@ public sealed class Host<TAddress> where TAddress : notnull
         foreach (var g in _guests)
         {
             if (g.Fighter.Adrift) continue;
-            var due = g.Waiting.Where(e => e.SentIn < 0 || _region.Steps - e.SentIn >= Patience).ToList(); var own = new Own(g.Fighter.LastInput, (float)g.Fighter.Fight.Will, (byte)g.Fighter.Potions, Fighting(g.Fighter));
+            var due = g.Waiting.Where(e => e.SentIn < 0 || _region.Steps - e.SentIn >= (e.Bytes.Length > Large ? Patience : 1)).ToList(); var own = new Own(g.Fighter.LastInput, (float)g.Fighter.Fight.Will, (byte)g.Fighter.Potions, Fighting(g.Fighter));
             Send(g, Packets.State(g.Key, Last, own, due.Select(e => e.Bytes), out var sent));
             for (var i = 0; i < sent; i++) { var at = g.Waiting.FindIndex(e => e.Number == due[i].Number); g.Waiting[at] = g.Waiting[at] with { SentIn = _region.Steps }; }
         }

@@ -33,6 +33,14 @@ public class TimingTests
     public void APressCantChangeWhatTheLastMessageAlreadyCovered() => Assert.Equal(BlowOutcome.Hit, Guard(Blow + 0.13, talksUntil: 99).Came);
 
     [Fact]
+    public void ABladeThatArrivesIsToldAtOnceAndWithTheNextPicture()
+    {
+        // The game's blade is up to one picture ahead of the server's, so one message alone could come a hair too early and cost 50 ms.
+        var link = new Link(Given.Content, Given.Map, 1, "One", "human"); link.Receive(Packets.Welcome(5, 0), 0); link.Stand(default, 0); Assert.NotNull(link.Send(0));
+        link.Stand(default, 0); Assert.Null(link.Send(0.016)); link.Stand(default, 0, hurry: true); Assert.NotNull(link.Send(0.032)); link.Stand(default, 0); Assert.NotNull(link.Send(0.048)); link.Stand(default, 0); Assert.Null(link.Send(0.064));
+    }
+
+    [Fact]
     public void WhoeverIsThrownOffBalanceDoesntStrike()
     {
         var (region, b, players) = Given.Around(Given.Knight, 2); var blow = new Falling { By = b, Move = b.Kind.Moves[0], At = 0.3, From = players[0].At - Flat.Facing(0), Yaw = 0, Aimed = players[0] };
