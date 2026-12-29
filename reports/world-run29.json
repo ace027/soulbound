@@ -1,0 +1,636 @@
+{
+ "label": "run 29, 25% health after a revival",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20
+ ],
+ "metrics": {
+  "all: lives ended by a hazard": {
+   "median": 0.04416108638312915,
+   "p5": 0.04168226172971528,
+   "p95": 0.04568704463812353,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "Peaceful: lives ended by a hazard": {
+   "median": 0.011145810234804248,
+   "p5": 0.004940920827261805,
+   "p95": 0.015175953079178886,
+   "seeds": 20,
+   "sample": 20044
+  },
+  "deaths: by a Griefer": {
+   "median": 0.14909676704347552,
+   "p5": 0.13469589846164814,
+   "p95": 0.16356112329200825,
+   "seeds": 20,
+   "sample": 56407
+  },
+  "deaths: by any player": {
+   "median": 0.20824884933231896,
+   "p5": 0.19292068776410676,
+   "p95": 0.21934900140771263,
+   "seeds": 20,
+   "sample": 56407
+  },
+  "deaths: in a fight with a creature": {
+   "median": 0.5605728759192614,
+   "p5": 0.5455855602828787,
+   "p95": 0.5690604779646812,
+   "seeds": 20,
+   "sample": 56407
+  },
+  "Griefer kills per Griefer play hour": {
+   "median": 0.020427049451121684,
+   "p5": 0.018558296915941738,
+   "p95": 0.022360107883420785,
+   "seeds": 20,
+   "sample": 8383
+  },
+  "Griefer kills per play hour that would just meet the 15% target": {
+   "median": 0.020703400708254063,
+   "p5": 0.019885434082591975,
+   "p95": 0.02141233460523682,
+   "seeds": 20,
+   "sample": 56407
+  },
+  "Griefer attacks that kill": {
+   "median": 0.03678439528082265,
+   "p5": 0.03386563796217371,
+   "p95": 0.04010461323227596,
+   "seeds": 20,
+   "sample": 219638
+  },
+  "Griefer attacks the victim gets away from": {
+   "median": 0.9474653233720334,
+   "p5": 0.9441620113641882,
+   "p95": 0.9509905424015562,
+   "seeds": 20,
+   "sample": 219638
+  },
+  "attacks avoided by seeing them coming": {
+   "median": 0.46382663759335685,
+   "p5": 0.46091224483171833,
+   "p95": 0.4686057452637437,
+   "seeds": 20,
+   "sample": 554420
+  },
+  "Griefer kills: median level gap": {
+   "median": 7.0,
+   "p5": 6.0,
+   "p95": 7.050000000000001,
+   "seeds": 20,
+   "sample": 8122
+  },
+  "Griefer kills that count as much weaker: 2+ stages below": {
+   "median": 0.08519404004610853,
+   "p5": 0.06507671948209878,
+   "p95": 0.11091096091683808,
+   "seeds": 20,
+   "sample": 8122
+  },
+  "Griefer kills that count as much weaker: 1+ stage below": {
+   "median": 0.4072267609641101,
+   "p5": 0.37528142248074825,
+   "p95": 0.43781857584292705,
+   "seeds": 20,
+   "sample": 8122
+  },
+  "Griefer kills that count as much weaker: 10+ levels below (the rule)": {
+   "median": 0.32751675961917637,
+   "p5": 0.29496942856198566,
+   "p95": 0.36505955276046553,
+   "seeds": 20,
+   "sample": 8122
+  },
+  "Griefer kills: victim below level 10 (reborn souls)": {
+   "median": 0.05517050563740748,
+   "p5": 0.03728448162815705,
+   "p95": 0.06864603012174644,
+   "seeds": 20,
+   "sample": 8122
+  },
+  "even player fight to the death: median seconds": {
+   "median": 15.0,
+   "p5": 14.0,
+   "p95": 16.0,
+   "seeds": 20,
+   "sample": 7770
+  },
+  "player bounties paid": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 1.0,
+   "seeds": 20,
+   "sample": 11660
+  },
+  "fighter: median life h": {
+   "median": 15.581955836062278,
+   "p5": 15.496256171956054,
+   "p95": 15.652134624667223,
+   "seeds": 20,
+   "sample": 141507
+  },
+  "fighter: killed by a player, per 100 h": {
+   "median": 0.36942043290346627,
+   "p5": 0.3383590745313961,
+   "p95": 0.3916377137663554,
+   "seeds": 20,
+   "sample": 141507
+  },
+  "fighter: reached Stage 2": {
+   "median": 0.7654383364778066,
+   "p5": 0.7590612165261229,
+   "p95": 0.7717941894876515,
+   "seeds": 20,
+   "sample": 141507
+  },
+  "fighter: median h to Stage 2": {
+   "median": 2.183752470206082,
+   "p5": 2.142702529642137,
+   "p95": 2.215493746619659,
+   "seeds": 20,
+   "sample": 108352
+  },
+  "explorer: median life h": {
+   "median": 17.80694540965265,
+   "p5": 17.686655617796433,
+   "p95": 17.990428143944733,
+   "seeds": 20,
+   "sample": 57152
+  },
+  "explorer: killed by a player, per 100 h": {
+   "median": 0.12025536641896578,
+   "p5": 0.10036936512123158,
+   "p95": 0.14390145030611973,
+   "seeds": 20,
+   "sample": 57152
+  },
+  "explorer: reached Stage 2": {
+   "median": 0.8375323598729778,
+   "p5": 0.8286921230520197,
+   "p95": 0.8504504504504504,
+   "seeds": 20,
+   "sample": 57152
+  },
+  "explorer: median h to Stage 2": {
+   "median": 2.421246455037046,
+   "p5": 2.3971806853779705,
+   "p95": 2.4556530879843885,
+   "seeds": 20,
+   "sample": 47929
+  },
+  "crafter: median life h": {
+   "median": 18.82568008204613,
+   "p5": 18.679491340584974,
+   "p95": 18.963799811855107,
+   "seeds": 20,
+   "sample": 35083
+  },
+  "crafter: killed by a player, per 100 h": {
+   "median": 0.07273573568477118,
+   "p5": 0.05979205259042436,
+   "p95": 0.1059204088713305,
+   "seeds": 20,
+   "sample": 35083
+  },
+  "crafter: reached Stage 2": {
+   "median": 0.900946182877765,
+   "p5": 0.8881505828981004,
+   "p95": 0.9132382798501385,
+   "seeds": 20,
+   "sample": 35083
+  },
+  "crafter: median h to Stage 2": {
+   "median": 3.165693657165531,
+   "p5": 3.094168292347421,
+   "p95": 3.2495799925937927,
+   "seeds": 20,
+   "sample": 31608
+  },
+  "peaceful: median life h": {
+   "median": 18.80894724266762,
+   "p5": 18.39634135802469,
+   "p95": 19.018221083612616,
+   "seeds": 20,
+   "sample": 20044
+  },
+  "peaceful: killed by a player, per 100 h": {
+   "median": 0.018585085619941537,
+   "p5": 0.0050478992618479025,
+   "p95": 0.03196040574779195,
+   "seeds": 20,
+   "sample": 20044
+  },
+  "peaceful: reached Stage 2": {
+   "median": 0.8622843876008432,
+   "p5": 0.8442173479561316,
+   "p95": 0.8801515151515152,
+   "seeds": 20,
+   "sample": 20044
+  },
+  "peaceful: median h to Stage 2": {
+   "median": 3.220833333333333,
+   "p5": 3.0775,
+   "p95": 3.3175000000000003,
+   "seeds": 20,
+   "sample": 17313
+  },
+  "casual: median life h": {
+   "median": 18.338065878582753,
+   "p5": 18.13506594647575,
+   "p95": 18.757561879448392,
+   "seeds": 20,
+   "sample": 17994
+  },
+  "casual: killed by a player, per 100 h": {
+   "median": 0.04315229183581598,
+   "p5": 0.024353603945828466,
+   "p95": 0.05056322158476073,
+   "seeds": 20,
+   "sample": 17994
+  },
+  "casual: reached Stage 2": {
+   "median": 0.8148019604131171,
+   "p5": 0.7982878929485868,
+   "p95": 0.8401496797716423,
+   "seeds": 20,
+   "sample": 17994
+  },
+  "casual: median h to Stage 2": {
+   "median": 3.4396704485885268,
+   "p5": 3.3146916499270453,
+   "p95": 3.504923769350644,
+   "seeds": 20,
+   "sample": 14691
+  },
+  "griefer: median life h": {
+   "median": 15.80443677869643,
+   "p5": 15.471672176429147,
+   "p95": 16.12829347464302,
+   "seeds": 20,
+   "sample": 28038
+  },
+  "griefer: killed by a player, per 100 h": {
+   "median": 0.5395901746864886,
+   "p5": 0.44574935522252773,
+   "p95": 0.6286874834743184,
+   "seeds": 20,
+   "sample": 28038
+  },
+  "griefer: reached Stage 2": {
+   "median": 0.7453823840353682,
+   "p5": 0.7364011965145012,
+   "p95": 0.7613086968602389,
+   "seeds": 20,
+   "sample": 28038
+  },
+  "griefer: median h to Stage 2": {
+   "median": 2.5981396887186765,
+   "p5": 2.539687420658724,
+   "p95": 2.651778879802253,
+   "seeds": 20,
+   "sample": 20897
+  },
+  "life: median h, all lives": {
+   "median": 16.882460917788258,
+   "p5": 16.821225031862614,
+   "p95": 16.91492327935042,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "life: share between 6 and 25 h": {
+   "median": 0.8114554019691947,
+   "p5": 0.8085205380032225,
+   "p95": 0.8163295654832571,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "where lives end: share in Stages 3 to 5": {
+   "median": 0.21857598212726853,
+   "p5": 0.21390529756833837,
+   "p95": 0.22319132637853764,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "crafters and casuals with the vow: killed by a player, per 100 h": {
+   "median": 0.008098554192713756,
+   "p5": 0.0,
+   "p95": 0.016247938457214228,
+   "seeds": 20,
+   "sample": 13342
+  },
+  "crafters and casuals without the vow: killed by a player, per 100 h": {
+   "median": 0.08142904519024596,
+   "p5": 0.06627976221513335,
+   "p95": 0.10457379414776902,
+   "seeds": 20,
+   "sample": 39735
+  },
+  "the vow, with minus without": {
+   "median": -0.07329795354276895,
+   "p5": -0.09355255829870703,
+   "p95": -0.06007358951653849,
+   "seeds": 20,
+   "sample": 33386
+  },
+  "vow-keepers killed": {
+   "median": 4.0,
+   "p5": 0.9500000000000001,
+   "p95": 8.0,
+   "seeds": 20,
+   "sample": 85
+  },
+  "mercy pull at the end of a life, Griefers (0 to 1)": {
+   "median": 0.8824911961936175,
+   "p5": 0.8786212017546934,
+   "p95": 0.8869008856029666,
+   "seeds": 20,
+   "sample": 28038
+  },
+  "cruelty pull at the end of a life, Griefers (0 to 1)": {
+   "median": 0.09090909090909091,
+   "p5": 0.09090909090909091,
+   "p95": 0.09090909090909091,
+   "seeds": 20,
+   "sample": 28038
+  },
+  "reborn as a Monster, Griefers": {
+   "median": 0.12581538635791012,
+   "p5": 0.10611131489396995,
+   "p95": 0.1440024430420604,
+   "seeds": 20,
+   "sample": 26858
+  },
+  "mercy pull at the end of a life, everyone else (0 to 1)": {
+   "median": 0.9255480767783497,
+   "p5": 0.9249194549336266,
+   "p95": 0.9265429535761264,
+   "seeds": 20,
+   "sample": 271780
+  },
+  "cruelty pull at the end of a life, everyone else (0 to 1)": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 0.0,
+   "seeds": 20,
+   "sample": 271780
+  },
+  "reborn as a Monster, everyone else": {
+   "median": 0.11363548917911162,
+   "p5": 0.11122377196915678,
+   "p95": 0.11742917684006043,
+   "seeds": 20,
+   "sample": 252960
+  },
+  "prices at the end, start = 1": {
+   "median": 0.6826753957028997,
+   "p5": 0.6714712210933512,
+   "p95": 0.6899468226097334,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "fastest price rise, per in-game week": {
+   "median": 0.0007525082625935431,
+   "p5": 0.0005713372494133506,
+   "p95": 0.0009682105724024393,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "weapon: end price": {
+   "median": 54.172541419514175,
+   "p5": 53.41196821716548,
+   "p95": 55.2466048148235,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "potion: end price": {
+   "median": 13.035537281207171,
+   "p5": 12.49653833584713,
+   "p95": 13.547984251670126,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "shard: end price": {
+   "median": 8.026274272578242,
+   "p5": 7.846552510300604,
+   "p95": 8.253964353749977,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "material: end price": {
+   "median": 5.7286684545462485,
+   "p5": 5.513402266814504,
+   "p95": 5.926574553764678,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin made: creature drops": {
+   "median": 0.6870486959791875,
+   "p5": 0.6838586134154601,
+   "p95": 0.6891926423603324,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin made: quests": {
+   "median": 0.20089844648863012,
+   "p5": 0.19946303708424973,
+   "p95": 0.20285926871309967,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin made: sold to NPCs": {
+   "median": 0.1118913620272676,
+   "p5": 0.11068034275545158,
+   "p95": 0.11279334182461512,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin made: player bounties": {
+   "median": 0.0,
+   "p5": 0.0,
+   "p95": 9.585649188701845e-07,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin removed, as a share of coin made: repairs": {
+   "median": 0.0002166742092667517,
+   "p5": 0.0002132591689457999,
+   "p95": 0.00021904047235521139,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin removed, as a share of coin made: market tax": {
+   "median": 0.0023132939371260835,
+   "p5": 0.0022778174652511953,
+   "p95": 0.0023431865557121535,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin removed, as a share of coin made: bought from NPCs": {
+   "median": 0.05645965887474262,
+   "p5": 0.05524515199788604,
+   "p95": 0.057489062705136325,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin removed, as a share of coin made: lost at death": {
+   "median": 0.9086729257027979,
+   "p5": 0.9070924271213463,
+   "p95": 0.9112471119873072,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin held per player, day 30": {
+   "median": 1499.1998691457388,
+   "p5": 1428.5419981380749,
+   "p95": 1570.5875507861572,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin held per player, day 60": {
+   "median": 1509.4019744615482,
+   "p5": 1433.706072349476,
+   "p95": 1563.0966531804,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin held per player, day 90": {
+   "median": 1505.5316852522087,
+   "p5": 1434.5515694409844,
+   "p95": 1590.5205630996873,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin per hour, Stage 1": {
+   "median": 168.23555382506112,
+   "p5": 165.49630124047695,
+   "p95": 170.35324469476583,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "coin per hour, Stage 2": {
+   "median": 236.4405982933293,
+   "p5": 234.48313336894802,
+   "p95": 238.4587004763363,
+   "seeds": 20,
+   "sample": 240790
+  },
+  "coin per hour, Stage 3": {
+   "median": 269.77567835682646,
+   "p5": 265.5832363199693,
+   "p95": 271.76747077283096,
+   "seeds": 20,
+   "sample": 65452
+  },
+  "coin per hour, Stage 4": {
+   "median": 212.0286777614234,
+   "p5": 203.91594547247468,
+   "p95": 219.19112165393133,
+   "seeds": 20,
+   "sample": 9841
+  },
+  "coin per hour, Stage 5": {
+   "median": 564.7701908292677,
+   "p5": 536.4425864663926,
+   "p95": 586.7185462412109,
+   "seeds": 20,
+   "sample": 2596
+  },
+  "coin per hour, Stage 6": {
+   "median": null,
+   "p5": null,
+   "p95": null,
+   "seeds": 0,
+   "sample": 1
+  },
+  "coin per hour, fighter": {
+   "median": 353.28828873138747,
+   "p5": 352.0244280584275,
+   "p95": 355.53544219834566,
+   "seeds": 20,
+   "sample": 141507
+  },
+  "coin per hour, explorer": {
+   "median": 105.21031893698294,
+   "p5": 103.99227477903493,
+   "p95": 107.57038492488196,
+   "seeds": 20,
+   "sample": 57152
+  },
+  "coin per hour, crafter": {
+   "median": 157.06011269069654,
+   "p5": 155.84798365394246,
+   "p95": 158.08451283632684,
+   "seeds": 20,
+   "sample": 35083
+  },
+  "coin per hour, peaceful": {
+   "median": 74.07793476431436,
+   "p5": 71.95681425023768,
+   "p95": 76.18249667452619,
+   "seeds": 20,
+   "sample": 20044
+  },
+  "coin per hour, casual": {
+   "median": 121.75497333071789,
+   "p5": 117.89178024108615,
+   "p95": 124.32852809036585,
+   "seeds": 20,
+   "sample": 17994
+  },
+  "coin per hour, griefer": {
+   "median": 192.4520451182796,
+   "p5": 190.81157343029255,
+   "p95": 196.50895579743334,
+   "seeds": 20,
+   "sample": 28038
+  },
+  "lives that died": {
+   "median": 0.18778519846974176,
+   "p5": 0.18303705328687178,
+   "p95": 0.19157572953958563,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "lives that died in a fight with a creature": {
+   "median": 0.1057455163464017,
+   "p5": 0.10163177393979754,
+   "p95": 0.108083978666856,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "median life, h": {
+   "median": 16.882460917788258,
+   "p5": 16.821225031862614,
+   "p95": 16.91492327935042,
+   "seeds": 20,
+   "sample": 299818
+  },
+  "median life of those that died, h": {
+   "median": 5.766087101109738,
+   "p5": 5.595861495867997,
+   "p95": 5.9890107913903,
+   "seeds": 20,
+   "sample": 56407
+  }
+ }
+}
