@@ -42,6 +42,7 @@ public partial class Main
             ["adrenaline"] = (EarnAdrenaline, UseAdrenaline), ["tactical_retreat"] = (EarnRetreat, UseRetreat), ["backstab"] = (EarnBackstab, UseBackstab), ["unarmed_mastery"] = (EarnUnarmed, UseUnarmed), ["berserker"] = (EarnBerserker, UseBerserker),
             ["gust_step"] = (EarnGust, UseGust), ["mana_shield"] = (EarnShield, UseShield), ["shadow_meld"] = (EarnMeld, UseMeld),
             ["swimming"] = (EarnSwimming, UseSwimming), ["water_breathing"] = (EarnBreath, UseBreath),
+            ["animal_taming"] = (EarnTaming, UseTaming), ["beast_master"] = (EarnMaster, UseMaster),
         };
         private bool Filming => game._techniqueShots is not null;
 
@@ -334,6 +335,19 @@ public partial class Main
             await Rest(); var line = game._world.Land.River; var at = Enumerable.Range(1, line.Count - 2).MinBy(i => line[i].DistanceTo(Land.Deep)); var way = (line[at + 1] - line[at - 1]).Normalized();
             game.Stand(game._world.On(line[at].X, line[at].Y), 0); await Run(3, until: () => Fight.Afloat && !Fight.Under); return new Vector3(way.X, 0, way.Y);
         }
+
+        /// <summary>Come up behind a calm boar, offer it meat, and wait until it is over.</summary>
+        private async Task Court()
+        {
+            await Rest(); var boar = game._creatures.First(c => c.Kind == Kind.Boar && c.Room < 0); Life.Belongings!.Goods["boar_meat"] = 5; Fight.Sneak(true);
+            game.Stand(boar.Position - boar.Facing * 20, 0); boar.Reset(); Fight.Sneak(true); game.Stand(game._world.On(boar.Position.X - boar.Facing.X * 2.4f, boar.Position.Z - boar.Facing.Z * 2.4f), boar.Yaw);
+            await Run(Beat, () => new Intent { Use = true }); await Run(65, until: () => Fight.Courting is null);
+        }
+
+        private async Task EarnTaming() { Life.Bump(LiveCounters.BeastsBefriended, 8); await Court(); Check("nine friends aren't enough", !Knows && Deeds(LiveCounters.BeastsBefriended) == 9 && !Fight.Pack.All.Any()); await Court(); Check("earned with the tenth", Knows); }
+        private async Task UseTaming() { await Court(); await Run(0.5f); Check($"{Fight.Pack.Companions.Count} follows, and that taught the skill something: {Life.Skills[_id].Points:0.0}", Fight.Pack.Companions.Count == 1 && game._beasts.Count == 1 && Life.Skills[_id].Points > 0); await Picture("follows", 0.1f); }
+        private async Task EarnMaster() { Teach(Life, "animal_taming"); var had = Life.Skills["animal_taming"]; had.Points = 1e6; had.Level = 10; await Court(); Check("Animal Taming grows into it with the next try", Knows && !Life.Skills.ContainsKey("animal_taming")); }
+        private async Task UseMaster() { while (Fight.Pack.Companions.Count < 2 && Deeds(LiveCounters.BeastsBefriended) < 6) await Court(); await Run(0.5f); Check($"{game._beasts.Count} follow", Fight.Pack.Companions.Count == 2 && game._beasts.Count == 2); await Picture("follow", 0.1f); }
 
         private async Task EarnSwimming()
         {
