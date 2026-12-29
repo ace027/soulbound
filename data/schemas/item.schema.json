@@ -35,7 +35,8 @@
               "crystal",
               "heart",
               "potion",
-              "bandage"
+              "bandage",
+              "food"
             ]
           },
           "kind": {
@@ -48,7 +49,13 @@
               "dust",
               "crystal",
               "potion",
-              "bandage"
+              "bandage",
+              "herb",
+              "meat",
+              "fish",
+              "plant",
+              "kit",
+              "practice"
             ]
           },
           "sold": {
@@ -61,13 +68,60 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "health": { "type": "number", "minimum": 0, "maximum": 1 },
-              "motes": { "type": "number", "minimum": 0, "maximum": 1 },
-              "seconds": { "type": "number", "minimum": 0 },
-              "over": { "type": "number", "minimum": 0 },
-              "potion": { "type": "boolean" },
-              "onlyInPeace": { "type": "boolean" },
-              "ends": { "type": "array", "items": { "type": "string" } }
+              "health": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "motes": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "seconds": {
+                "type": "number",
+                "minimum": 0
+              },
+              "over": {
+                "type": "number",
+                "minimum": 0
+              },
+              "potion": {
+                "type": "boolean"
+              },
+              "onlyInPeace": {
+                "type": "boolean"
+              },
+              "ends": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "boost": {
+                "enum": [
+                  "speed",
+                  "armor",
+                  "unseen",
+                  "smoke",
+                  "sleep"
+                ]
+              },
+              "strength": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "lasts": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "meters": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "only": {
+                "type": "string"
+              }
             }
           },
           "motesOff": {
@@ -75,6 +129,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "gather": {
+            "enum": [
+              "plant",
+              "ore",
+              "fish",
+              "wood"
+            ]
+          },
+          "price": {
+            "type": "number",
+            "exclusiveMinimum": 0
           }
         }
       }
@@ -209,6 +275,74 @@
                 "dust"
               ]
             }
+          }
+        }
+      }
+    },
+    "recipes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "makes",
+          "station",
+          "minutes"
+        ],
+        "properties": {
+          "makes": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "craft": {
+            "enum": [
+              "smithing",
+              "tailoring",
+              "carpentry",
+              "alchemy",
+              "cooking"
+            ]
+          },
+          "station": {
+            "enum": [
+              "forge",
+              "workbench",
+              "brewing_table",
+              "cooking_fire"
+            ]
+          },
+          "takes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          },
+          "anyOf": {
+            "enum": [
+              "common",
+              "fine",
+              "rare",
+              "epic",
+              "legendary"
+            ]
+          },
+          "minutes": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "luck": {
+            "type": "boolean"
+          },
+          "waits": {
+            "type": "boolean"
           }
         }
       }

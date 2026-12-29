@@ -202,10 +202,14 @@ public static class LiveCounters
 {
     public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left", HeavyHits = "heavy_hits",
         BlocksAnswered = "blocks_answered", Recoveries = "recoveries", BlowsBaited = "blows_baited",
-        HitsNearDeath = "hits_near_death", KillsNearDeath = "kills_near_death", KillsFromBehind = "kills_from_behind", UnarmedKills = "unarmed_kills", LosingFightsEscaped = "losing_fights_escaped", AttacksDodged = "attacks_dodged", SpellsTaken = "spells_taken";
-    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken];
+        HitsNearDeath = "hits_near_death", KillsNearDeath = "kills_near_death", KillsFromBehind = "kills_from_behind", UnarmedKills = "unarmed_kills", LosingFightsEscaped = "losing_fights_escaped", AttacksDodged = "attacks_dodged", SpellsTaken = "spells_taken",
+        ItemsForged = "items_forged", GarmentsMade = "garments_made", WoodenMade = "wooden_made", PotionsBrewed = "potions_brewed", PlantsPicked = "plants_picked", OreMined = "ore_mined";
+    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined];
     /// <summary>Finished casts of a spell.</summary>
     public static string Casts(string spell) => $"casts_{spell}";
     /// <summary>The kinds of foes a heavy swing has landed on.</summary>
     public const string HeavyTargets = "heavy_targets";
+    /// <summary>The kinds of plants and fish gathered.</summary>
+    public const string Plants = "plants", Fish = "fish";
+    public static readonly HashSet<string> Sets = [HeavyTargets, Crafting.Dishes, Plants, Fish];
 }

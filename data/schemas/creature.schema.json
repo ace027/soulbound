@@ -99,6 +99,10 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*$"
           },
+          "meat": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
           "wears": {
             "type": "array",
             "items": {

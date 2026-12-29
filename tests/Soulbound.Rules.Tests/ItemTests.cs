@@ -297,7 +297,7 @@ public class ItemTests
             var row = Items.Loot[cr.Tier]; int material = 0, crystal = 0, gear = 0;
             for (var i = 0; i < rolls; i++)
             {
-                var find = Loot.From(Content, cr, luck); Assert.Equal(Spec.Economy.CreatureCoin[cr.Tier], find.Coin); foreach (var (id, n) in find.Goods) if (Content.Materials[id].Kind == "crystal") crystal += n; else material += n;
+                var find = Loot.From(Content, cr, luck); Assert.Equal(Spec.Economy.CreatureCoin[cr.Tier], find.Coin); foreach (var (id, n) in find.Goods) if (Content.Materials[id].Kind == "crystal") crystal += n; else if (Content.Materials[id].Kind != "meat") material += n;
                 foreach (var g in find.Gear) { gear++; Assert.Contains(g.Kind, cr.Wears); Assert.Equal(row.GearQuality, g.Quality); Assert.InRange(g.Condition, 0.3, 0.6); Assert.False(g.Starting); Assert.Equal(Content.Gear[g.Kind].Focus, g.Aspect is not null); Assert.Equal(row.GearQuality, Items.GradeAims[Content.Materials[g.Material].Grade]); }
             }
             Assert.Equal(cr.Drops is null ? 0 : row.MaterialChance, material / (double)rolls, 0.01); Assert.Equal(cr.Power == "magic" ? row.CrystalChance : 0, crystal / (double)rolls, 0.01); Assert.Equal(cr.Wears.Length == 0 ? 0 : row.GearChance, gear / (double)rolls, 0.01);

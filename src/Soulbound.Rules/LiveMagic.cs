@@ -55,7 +55,7 @@ public sealed partial class LiveCombat
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
         if (!CanPay(id)) return SkillUse.NotEnoughMotes;
         // A known spell takes as long as any other attack in all, so it hits no more often. What a hand-woven one takes longer comes on top.
-        LowerGuard(); CurrentSwing = null; var cast = SecondsToCast(id); var seconds = (Assumed.PlayerAttackIntervalSeconds + cast - Live.CastSeconds) / _own.Acts(Status); cast /= _own.Acts(Status);
+        if (IsBolt(id)) DoesHarm(); LowerGuard(); CurrentSwing = null; var cast = SecondsToCast(id); var seconds = (Assumed.PlayerAttackIntervalSeconds + cast - Live.CastSeconds) / _own.Acts(Status); cast /= _own.Acts(Status);
         _busyUntil = Time + seconds; CurrentTechnique = new Technique(id, seconds) { ReadyAt = Time + cast };
         return SkillUse.Started;
     }

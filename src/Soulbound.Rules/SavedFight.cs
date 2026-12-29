@@ -37,6 +37,14 @@ public sealed partial class LiveCombat
             _mendUntil = k.It(_mendUntil); _mendPerSecond = k.It(_mendPerSecond); _mendInPeace = k.It(_mendInPeace); _atHand = k.It(_atHand);
         }
 
+        // gathering, work, and what potions do
+        if (k.Since(5))
+        {
+            _gathering = k.It(_gathering); _gatheredAt = k.It(_gatheredAt); _work = k.It(_work); _workLeft = k.It(_workLeft); _repairedAt = k.It(_repairedAt); k.All(_belt); k.All(_lost, k.Who, k.It);
+            var at = k.It(_repairing is { } g && Life.Belongings is { } has ? has.All.ToList().IndexOf(g) : -1); if (k.Loading) _repairing = at < 0 ? null : Life.Belongings?.All.ElementAtOrDefault(at);
+            _boost = k.It(_boost); _boostUntil = k.It(_boostUntil); _boostBy = k.It(_boostBy);
+        }
+
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
         _giftReadyAt = k.It(_giftReadyAt); _duelUntil = k.It(_duelUntil); _anchorUntil = k.It(_anchorUntil); _borrowedUntil = k.It(_borrowedUntil); _sprintUnpractised = k.It(_sprintUnpractised); _momentum = k.It(_momentum);

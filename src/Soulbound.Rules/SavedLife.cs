@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 6;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears
+    public const byte Format = 8;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 8 the last meal and work begun
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -27,6 +27,8 @@ public static class SavedLife
         w.Write(l.Belongings is not null); if (l.Belongings is not { } own) return;
         w.Write(own.Coin); Write(w, own.Goods); w.Write(own.Bag.Count); foreach (var g in own.Bag) Write(w, g);
         foreach (var worn in (Gear?[])[own.Main, own.Off, own.Suit]) { w.Write(worn is not null); if (worn is not null) Write(w, worn); }
+        w.Write(l.AteAtMinute); w.Write(l.Meal is not null); if (l.Meal is { } meal) { w.Write(meal.What); w.Write(meal.Share); w.Write(meal.UntilMinute); }
+        w.Write(l.Begun.Count); foreach (var (recipe, seconds) in l.Begun) { w.Write(recipe); w.Write(seconds); }
     }
 
     public static LifeState Read(ContentSet c, BinaryReader r)
@@ -58,6 +60,9 @@ public static class SavedLife
         var own = l.Belongings = new Belongings { Coin = r.ReadInt32() }; for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); own.Goods[id] = r.ReadInt32(); }
         for (var n = r.ReadInt32(); n > 0; n--) own.Bag.Add(ReadGear(r));
         Gear? Worn() => r.ReadBoolean() ? ReadGear(r) : null; own.Main = Worn(); own.Off = Worn(); own.Suit = Worn();
+        if (format < 8) { l.AteAtMinute = l.PlayMinutes; return l; }   // nobody comes back hungry from before there was food
+        l.AteAtMinute = r.ReadDouble(); if (r.ReadBoolean()) l.Meal = new Meal(r.ReadString(), r.ReadDouble(), r.ReadDouble());
+        for (var n = r.ReadInt32(); n > 0; n--) { var recipe = r.ReadString(); l.Begun[recipe] = r.ReadDouble(); }
         return l;
     }
 

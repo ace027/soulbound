@@ -269,6 +269,42 @@
       "worksOn": { "construct": 0, "undead": 0, "homunculus": 2 },
       "firstThings": { "healing_draught": 2 }
     },
+    "crafting": {
+      "_comment": "Numbers tab, Crafting. Only the played game reads this. What goes into what is in items.json. skillAims: a Basic skill brings out Fine at best, the skills it evolves into more.",
+      "rankAims": ["standard", "fine", "masterwork", "legendary", "legendary"],
+      "skillAims": { "basic": "fine", "advanced": "masterwork", "unique": "legendary", "mythic": "legendary" },
+      "gradeRanks": { "food": 1, "common": 1, "shard": 1, "fine": 2, "crystal": 2, "rare": 3, "heart": 3, "epic": 3, "legendary": 4 },
+      "neverMisses": ["epic"],
+      "safe": { "oneLower": 0.25, "asAimed": 0.75 },
+      "risky": { "ruined": 0.1, "twoLower": 0.05, "oneLower": 0.3, "oneHigher": 0.55 },
+      "minutesPerUnit": 1,
+      "shortWork": 0.3333333333333333,
+      "salvage": 0.5,
+      "salvageByRace": { "goblin": 0.75 },
+      "repairMinutes": 1,
+      "recipeInChest": { "shard": 0.1 }
+    },
+    "gathering": {
+      "_comment": "Numbers tab, Loot and gathering. Only the played game reads this.",
+      "seconds": 3,
+      "growsBackDays": 1,
+      "shardChance": 0.1,
+      "secondUnitChance": 0.2,
+      "shardChanceWithSkill": { "ore": 0.15 },
+      "skills": { "plant": "herbalism", "ore": "mining", "fish": "fishing" }
+    },
+    "food": {
+      "_comment": "Numbers tab, Healing, potions and food. Only the played game reads this.",
+      "dishPrice": 5,
+      "cookMinutes": 1,
+      "share": 0.05,
+      "shareWithSkill": 0.1,
+      "lastsDays": 1,
+      "hungryAfterDays": 3,
+      "hungryRest": 0.5,
+      "neverHungry": ["construct", "spirit", "undead"],
+      "helps": { "meat": "health", "fish": "core", "plant": "rest" }
+    },
     "items": {
       "quality": {
         "crude": 0.8,
@@ -281,7 +317,8 @@
       "priceOverMaterials": 2.5,
       "gradePrices": { "common": 10, "fine": 25, "rare": 100, "epic": 250, "legendary": 600, "shard": 15, "crystal": 60, "heart": 1000,
         "potion": 10,
-        "bandage": 4
+        "bandage": 4,
+        "food": 2
       },
       "gradeAims": { "common": "standard", "fine": "fine", "rare": "masterwork", "epic": "masterwork", "legendary": "legendary" },
       "priceOneLower": 0.5,
@@ -1251,8 +1288,8 @@
       "huntFrenzySpeed": 1.25,
       "huntFrenzySeconds": 5,
       "deeds": {
-        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged"],
-        "counters": ["kills", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits"],
+        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "crafting"],
+        "counters": ["kills", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits", "rare_materials", "ore_absorbs"],
         "distinct": { "species": 8 }
       }
     },

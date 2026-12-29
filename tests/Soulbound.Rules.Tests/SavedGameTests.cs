@@ -74,8 +74,8 @@ public class SavedGameTests
 
     // ---- the fight ------------------------------------------------------------------
 
-    /// <summary>What a fight is given again when it is made anew. Everything else must be in the save.</summary>
-    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region"];
+    /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair is saved by its place among the player's things: see CraftingTests.</summary>
+    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "_repairing"];
 
     [Fact]
     public void EveryRunningPartOfAFightComesBack()

@@ -76,7 +76,7 @@ public sealed partial class LiveCombat
     public Swing? StartSwing()
     {
         if (Stuck || Time < _busyUntil || Dodging) return null;
-        if (Counter() is { } counter) return counter;
+        DoesHarm(); if (Counter() is { } counter) return counter;
         var step = Time - _lastSwingEnd <= Live.ChainResetSeconds ? _nextStep : 0;
         var (longer, power, will) = Hands(); var part = Live.SwingSeconds[step] / Assumed.PlayerAttackIntervalSeconds;
         var seconds = Live.SwingSeconds[step] * longer / Pace; var share = part * will;
@@ -116,6 +116,7 @@ public sealed partial class LiveCombat
         if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * _own.Deals(Status) * (physical ? SkillDamage() : 1);
+        if (!lingers) DoesHarm();
         foe.Hp -= damage; if (_ailing.TryGetValue(foe, out var ails)) Wake(ails);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); }
@@ -167,7 +168,7 @@ public sealed partial class LiveCombat
     /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing. A guard works against spells and spirits as well, but only melee blows teach Parry or can be answered with it.</summary>
     public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true)
     {
-        if (!foe.Alive || Fallen) return null;
+        if (!foe.Alive || Fallen || !Sees(foe)) return null;
         Join(foe);
         if (Time < foe.NextAttack || HelplessFor(foe) > 0) return null;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe);
@@ -204,7 +205,7 @@ public sealed partial class LiveCombat
         }
 
         var stats = LifeEngine.Derive(Life); var fx = _c.Config.Assumed.SkillEffects;
-        var damage = Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power * _c.Config.Assumed.LiveCreatures.BlowPower.GetValueOrDefault(foe.Def.Id, 1), foe.Lf, Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor)) * Variance();
+        var damage = Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power * _c.Config.Assumed.LiveCreatures.BlowPower.GetValueOrDefault(foe.Def.Id, 1), foe.Lf, Formulas.Mitigation(Spec.Combat, stats.Armor + BoostOf("armor") * stats.AttackScalar, stats.LevelFactor)) * Variance();
         damage *= Life.DamageTakenFrom(foe.Def.Tags);
         if (foe.Def.Tags.Contains("fire") && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - fx.FireResistanceReduction;
         if (foe.Def.Tags.Contains("ice") && LifeEngine.IsActive(Life, "cold_resistance")) damage *= 1 - fx.ColdResistanceReduction;
@@ -222,7 +223,7 @@ public sealed partial class LiveCombat
         _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);
         if (Fallen) Falls(foe); else { AfterBlow(foe, stats); if (!Guarding) SufferFrom(foe, melee); }
-        StopCasting();   // a guard can't be up while weaving, so this blow came through
+        StopGathering(); StopCasting();   // a guard can't be up while weaving, so this blow came through
         return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
     }
 
@@ -246,7 +247,7 @@ public sealed partial class LiveCombat
         Time += seconds;
         LifeEngine.Advance(Life, seconds / 60, playing: !Fallen);   // the hour spent fallen isn't time lived
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); CatchBreath(); FeelAdrenaline();
+        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWork(seconds); AdvanceBoosts(seconds); CatchBreath(); FeelAdrenaline();
 
         var standing = _foes.Count(f => f.Alive);
         if (standing > 1) GainWill(Math.Min(standing - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
@@ -255,7 +256,7 @@ public sealed partial class LiveCombat
 
         if (Time - _lastBlow > Spec.Will.OutOfCombatDrainDelaySeconds) Will = Math.Max(0, Will - Spec.Will.OutOfCombatDrainPerSecond * seconds);
         var maxHp = LifeEngine.Derive(Life).MaxHp;
-        if (Life.LingeringDamage <= 0 && !Hurting && (Life.Belongings is null || Time - _lastBlow >= Spec.Healing.RestAfterSeconds)) Life.Hp = Math.Min(maxHp, Life.Hp + _c.Config.Assumed.Pacing.RestHpRegenPerSecond * maxHp * seconds);
+        if (Life.LingeringDamage <= 0 && !Hurting && (Life.Belongings is null || Time - _lastBlow >= Spec.Healing.RestAfterSeconds)) Life.Hp = Math.Min(maxHp, Life.Hp + _c.Config.Assumed.Pacing.RestHpRegenPerSecond * Food.Rest(Life) * maxHp * seconds);
         return null;
     }
 
@@ -273,7 +274,7 @@ public sealed partial class LiveCombat
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
         CountFight(); Spoils(summary);
-        _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _ailing.Clear();
+        _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _ailing.Clear(); _lost.Clear();
         return summary;
     }
 

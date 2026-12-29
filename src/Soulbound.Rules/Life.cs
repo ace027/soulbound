@@ -73,6 +73,11 @@ public sealed class LifeState
     public string? ChosenTitle { get; set; }
     /// <summary>What this life carries and wears. Null for lives without items, such as the simulator's and those begun before there were any.</summary>
     public Belongings? Belongings { get; set; }
+    /// <summary>What the last dish still does, and the minute of play this life last ate in. See <see cref="Food"/>.</summary>
+    public Meal? Meal { get; set; }
+    public double AteAtMinute { get; set; }
+    /// <summary>Work that was begun and not finished, by recipe, with the seconds put into it. Its materials are spent.</summary>
+    public Dictionary<string, double> Begun { get; } = [];
 
     /// <summary>All XP this life has earned, whatever it was spent on (a diagnostic; levels spend it).</summary>
     public double XpEarned { get; set; }
@@ -191,6 +196,7 @@ public static class LifeEngine
             core = Formulas.CoreAt(spec.Levels, s.Core * fm, l.LifeLevel) * l.Race.CoreMultiplier;
             resolve = Formulas.ResolveAt(spec.Levels, s.Resolve * fm, l.LifeLevel);
         }
+        if (l.Meal is not null) { maxHp *= 1 + Food.Adds(l, "health"); core *= 1 + Food.Adds(l, "core"); }
         if (IsActive(l, "endurance")) maxHp *= 1 + asm.SkillEffects.EnduranceHpBonus;
         if (IsDriftTouched(l)) maxHp *= asm.Revival.DriftTouchedHpMultiplier;
         var armor = Outfit.Armor(l) * lf * fm * (IsActive(l, "stone_skin") ? 1 + asm.SkillEffects.StoneSkinArmorBonus : 1);

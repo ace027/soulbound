@@ -97,7 +97,8 @@ public sealed partial class LiveCombat
     /// <summary>What a dungeon's chest, or its core once it is shattered, gives.</summary>
     public (Find Found, Find TooHeavy) Plunder(bool core)
     {
-        var grade = _c.Config.Assumed.LiveCreatures.CoreGrade; var found = Life.Belongings is null ? new Find() : core ? Loot.Core(_c, grade) : Loot.Chest(_c, grade, _rng);
+        var grade = _c.Config.Assumed.LiveCreatures.CoreGrade; var found = Life.Belongings is null ? new Find() : core ? Loot.Core(_c, grade) : Loot.Chest(_c, grade, _rng, Life);
+        if (found.Lesson is { } lesson) Life.AddDistinct(Crafting.Learned, lesson);
         return (found, Take(found));
     }
 

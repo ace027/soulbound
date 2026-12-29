@@ -19,7 +19,12 @@ public sealed partial class LiveCombat
     // ---- the belt ----------------------------------------------------------------------
 
     /// <summary>What can be used in a moment: the first few kinds of usable things the player carries.</summary>
-    public IReadOnlyList<string> Belt => Life.Belongings is not { } own ? [] : [.. _c.Materials.Values.Where(m => m.Use is not null && own.Goods.ContainsKey(m.Id)).Select(m => m.Id).Take(BeltPlaces)];
+    public IReadOnlyList<string> Belt => Life.Belongings is not { } own ? [] : [.. _belt.Concat(_c.Materials.Values.Select(m => m.Id)).Where(id => own.Goods.ContainsKey(id) && _c.Materials[id].Use is { Meal: null } use && (use.Only is null || Works(use) > 0)).Distinct().Take(BeltPlaces)];
+    private readonly List<string> _belt = [];
+    /// <summary>Give something a place on the belt, before everything that was put there earlier.</summary>
+    public void PutOnBelt(string id) { _belt.Remove(id); _belt.Insert(0, id); if (_belt.Count > BeltPlaces) _belt.RemoveAt(BeltPlaces); }
+    /// <summary>How well something works on this body, or 0.</summary>
+    private double Works(UseDef use) => use.Only is { } only ? Life.Race.Category == only && Outfit.Helps(Life) <= 0 ? 1 : 0 : Outfit.Helps(Life);
     /// <summary>The one at hand.</summary>
     public string? AtHand { get => Belt is { Count: > 0 } belt ? belt.Contains(_atHand) ? _atHand : belt[0] : null; set => _atHand = value; }
     private string? _atHand;
@@ -35,35 +40,39 @@ public sealed partial class LiveCombat
     public bool Mending => Time < _mendUntil;
     public double MendingFor => Math.Max(0, _mendUntil - Time);
 
-    /// <summary>Use something that is carried. It is gone once it has worked, not before.</summary>
-    public ItemUse Use(string id)
+    /// <summary>Use something that is carried. It is gone once it has worked, not before. <paramref name="near"/> gives the creatures within so many meters, the nearest first, for what is thrown.</summary>
+    public ItemUse Use(string id, Func<double, IReadOnlyList<Foe>>? near = null)
     {
         if (Life.Belongings?.Goods.GetValueOrDefault(id) is not > 0 || _c.Materials[id].Use is not { } use) return ItemUse.NotHere;
-        if (Outfit.Helps(Life) <= 0) return ItemUse.NoHelp;
+        if (Works(use) <= 0) return ItemUse.NoHelp;
         if (Stuck || Time < _busyUntil || Dodging || use.OnlyInPeace && !AtPeace) return ItemUse.NotNow;
         if (use.Potion && PotionReadyIn > 0) return ItemUse.NotYet;
-        if (!Needs(use)) return ItemUse.NoNeed;
-        LowerGuard(); CurrentSwing = null;
-        if (use.Seconds <= 0) { Take(id, use); return ItemUse.Done; }
+        IReadOnlyList<Foe> around = OnFoes(use) && near is not null ? [.. near(use.Meters).Where(f => f.Alive)] : [];
+        if (OnFoes(use) ? around.Count == 0 : !Needs(use)) return ItemUse.NoNeed;
+        StopGathering(); LowerGuard(); CurrentSwing = null;
+        if (use.Seconds <= 0) { Take(id, use, around); return ItemUse.Done; }
         _taking = id; _takenAt = _busyUntil = Time + use.Seconds;
         return ItemUse.Done;
     }
 
     private bool Needs(UseDef use)
     {
+        if (use.Meal is not null || use.Boost is not null) return true;
         var stats = LifeEngine.Derive(Life);
         return use.Health > 0 && Life.Hp < stats.MaxHp - 1e-9 && !_own.StopsHealing(Status) && !(use.Over > 0 && Mending) || use.Motes > 0 && Life.Motes < stats.MaxMotes - 1e-9 || use.Ends.Any(_own.Has);
     }
 
-    private void Take(string id, UseDef use)
+    private void Take(string id, UseDef use, IReadOnlyList<Foe>? near = null)
     {
         Spend(Life.Belongings!, id, 1); if (use.Potion) _potionReadyAt = Time + Spec.Healing.PotionWaitSeconds;
-        var stats = LifeEngine.Derive(Life); var helps = Outfit.Helps(Life); Cure(use.Ends);
+        var stats = LifeEngine.Derive(Life); var helps = Works(use); Cure(use.Ends);
+        if (use.Meal is { } meal) { Food.Eat(Life, meal, use.Strength); WithinLimits(); } else if (use.Boost is not null) Begin(use, helps, near ?? []);
+        if (use.Health <= 0 && use.Motes <= 0) { Took?.Invoke(id); return; }
         if (use.Over > 0) MendOver(use.Health * helps * stats.MaxHp, use.Over, use.OnlyInPeace); else Heal(use.Health * helps * stats.MaxHp);
         Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes); Took?.Invoke(id);
     }
 
-    private void StopTaking() { if (_taking is null) return; _taking = null; _busyUntil = Time; }
+    private void StopTaking() { StopGathering(); if (_taking is null) return; _taking = null; _busyUntil = Time; }
 
     // ---- health ----------------------------------------------------------------------------
 
