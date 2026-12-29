@@ -195,7 +195,9 @@ public sealed class HybridRules
     public double AboveWill { get; set; }
     public string[] NeverDivided { get; set; } = [];
     public string CarrySkill { get; set; } = "";
+    /// <summary>The most power of a technique that carries a weave, and of a Unison Art.</summary>
     public double CarryMost { get; set; }
+    public double ArtMost { get; set; }
     public string UnisonSkill { get; set; } = "";
     public double UnisonTimes { get; set; } = 1;
     public int UnisonControl { get; set; }

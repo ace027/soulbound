@@ -111,6 +111,8 @@ public sealed class WillArts(LifeState life, SkillGrowth growth, WillRecord reco
     /// <summary>Whether a technique that hits a caster ends the spell. Its motes are gone then.</summary>
     public bool CutsSpell(TechniquePlan plan, int needs, double meters, double now) =>
         plan.CutsSpells && Imbued(now) && Discipline(now) >= needs && (plan.Technique.Form != "projection" || Rank >= Rules.Imbuing.AlwaysRank && meters <= Rules.Imbuing.CutsFarMeters);
+    /// <summary>Cut the spell of this foe. It counts as control on it, so nobody can be kept from casting for good.</summary>
+    public bool Cut(TechniquePlan plan, int needs, double meters, Ailing foe, double now) => CutsSpell(plan, needs, meters, now) && foe.Interrupt(_c.Config.Spec.Status, now);
     /// <summary>The Discipline it takes: the energy of the hottest mote.</summary>
     public static int NeedsFor(Weave w) => w.Core.Max(p => p.Energy);
     public int NeedsFor(CreatureDef caster) => Rules.Discipline.ByTier[caster.Tier];
@@ -123,9 +125,9 @@ public sealed class WillArts(LifeState life, SkillGrowth growth, WillRecord reco
     /// <summary>Whether Will is now high enough to be felt around. True once in a fight.</summary>
     public bool Presses(double willShare) { if (_pressed || willShare <= Rules.Pressure.FromShare) return false; return _pressed = true; }
     public double PressureMeters => Rank >= Rules.Pressure.FarRank ? Rules.Pressure.MetersFar : Rules.Pressure.Meters;
-    /// <summary>What it does to one foe.</summary>
-    public Pressed On(string tier, int level, double healthShare, double meters) =>
-        meters > PressureMeters || !Rules.Pressure.Tiers.Contains(tier) || level > life.LifeLevel ? Pressed.Nothing : healthShare < Rules.Pressure.FleeBelowHealth ? Pressed.Flees : Pressed.Hesitates;
+    /// <summary>What it does to one creature. Only one that is <paramref name="fighting"/> this life feels it: never townspeople, calm animals or companions. One that runs comes back when the time is over, and was neither spared nor beaten.</summary>
+    public Pressed On(string tier, int level, double healthShare, double meters, bool fighting) =>
+        !fighting || meters > PressureMeters || !Rules.Pressure.Tiers.Contains(tier) || level > life.LifeLevel ? Pressed.Nothing : healthShare < Rules.Pressure.FleeBelowHealth ? Pressed.Flees : Pressed.Hesitates;
 
     /// <summary>Two pressures meet, once in a fight. True if this one wins, false if the other does, null if neither does.</summary>
     public bool? Clash(WillArts other, double will, double maxWill, double otherWill, double otherMax, double meters)
@@ -157,12 +159,14 @@ public sealed class WillArts(LifeState life, SkillGrowth growth, WillRecord reco
         return _c.Magic.StabilityOf(w, more);
     }
 
-    /// <summary>A technique with a known weave on it. Null without the skill for it, or if the life doesn't hold the spell. In Unison they multiply instead of adding up.</summary>
+    /// <summary>A technique with a known weave on it. Null without the skill for it, or if the life doesn't hold the spell. In Unison they are worth half as much again. Only a <see cref="UnisonArt"/> goes above the Mythic budget. The hit leaves one mark and can set off one reaction.</summary>
     public Carried? Carry(TechniquePlan plan, string spell, double now)
     {
         var h = Rules.Hybrid; if (!Unison && !growth.Works(h.CarrySkill) || !HasBody || plan.Power <= 0 || !growth.Works(spell) || !life.Skills.ContainsKey(spell) || _c.Skills[spell].Weave is not { } w) return null;
-        return new(Math.Min(h.CarryMost, plan.Power + w.Power) * (Unison ? h.UnisonTimes : 1), PriceOf(plan, now), w.Cost, w.Aspects[0]);
+        return new(Math.Min(UnisonArt(w, now) ? h.ArtMost : h.CarryMost, (plan.Power + w.Power) * (Unison ? h.UnisonTimes : 1)), PriceOf(plan, now), w.Cost, w.Aspects[0]);
     }
-    /// <summary>In Unison a Surge fills the Core as well.</summary>
-    public bool SurgeFillsCore => Unison;
+    /// <summary>A Unison Art: a weave of three aspects on a technique during a Surge that spent a full meter.</summary>
+    public bool UnisonArt(Weave w, double now) => Unison && Surging(now) && !_half && _c.Magic.Mix(w).Mixing == Mixing.Tertiary;
+    /// <summary>The share of the Core that a Surge fills in Unison: all of it from a full meter, half from half a meter.</summary>
+    public double SurgeFillsCore(bool half) => !Unison ? 0 : half ? 0.5 : 1;
 }

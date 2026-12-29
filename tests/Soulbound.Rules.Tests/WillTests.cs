@@ -175,8 +175,8 @@ public class WillTests
     public void PressureIsFeltOnceInAFight()
     {
         var (l, arts) = Start(3); l.LifeLevel = 10; Assert.False(arts.Presses(0.75)); Assert.True(arts.Presses(0.76)); Assert.False(arts.Presses(1)); arts.BeginFight(); Assert.True(arts.Presses(1));
-        Assert.Equal((Pressed.Hesitates, Pressed.Flees), (arts.On("common", 10, 1, 5), arts.On("lesser", 1, 0.29, 5)));
-        Assert.Equal((Pressed.Nothing, Pressed.Nothing, Pressed.Nothing), (arts.On("elite", 1, 0.1, 1), arts.On("common", 11, 0.1, 1), arts.On("common", 1, 0.1, 5.1)));
+        Assert.Equal((Pressed.Hesitates, Pressed.Flees), (arts.On("common", 10, 1, 5, true), arts.On("lesser", 1, 0.29, 5, true)));
+        Assert.Equal((Pressed.Nothing, Pressed.Nothing, Pressed.Nothing), (arts.On("elite", 1, 0.1, 1, true), arts.On("common", 11, 0.1, 1, true), arts.On("common", 1, 0.1, 5.1, true))); Assert.Equal(Pressed.Nothing, arts.On("common", 1, 0.1, 1, false));
         Assert.Equal((5.0, 15.0), (arts.PressureMeters, Start(4).Arts.PressureMeters));
         Assert.False(arts.Fearless(1)); var four = Start(4).Arts; Assert.True(four.Fearless(0.51)); Assert.False(four.Fearless(0.5));
     }
@@ -187,6 +187,16 @@ public class WillTests
         var a = Start(3).Arts; var b = Start(3).Arts;
         Assert.Null(a.Clash(b, 90, 100, 85, 100, 3)); Assert.Null(a.Clash(b, 90, 100, 70, 100, 3)); Assert.Null(a.Clash(b, 95, 100, 80, 100, 6));
         Assert.True(a.Clash(b, 90, 100, 80, 100, 3)); Assert.Null(b.Clash(a, 100, 100, 80, 100, 3)); a.BeginFight(); b.BeginFight(); Assert.False(a.Clash(b, 80, 100, 90, 100, 3));
+    }
+
+    [Fact]
+    public void CuttingSpellsFollowsTheRulesForControl()
+    {
+        var (l, arts) = Start(5); var cut = Plan(T("strike", "sever")); var s = l.Content.Config.Spec.Status; var foe = new Ailing();
+        Assert.False(arts.Cut(cut, 6, 1, foe, 0)); Assert.Equal(0, foe.Controls);   // a cut that fails costs the foe nothing
+        Assert.Equal([true, true, true, false], Enumerable.Range(0, 4).Select(i => arts.Cut(cut, 3, 1, foe, i))); Assert.False(arts.Cut(cut, 3, 1, foe, 16.9)); Assert.True(arts.Cut(cut, 3, 1, foe, 17));
+        Assert.Equal(1, foe.Begin(s, "stun", 18) / s.Effects["stun"].Seconds / s.ControlShares[1], 6);   // one timer for both
+        Assert.True(arts.Cut(cut, 3, 1, new Ailing(), 3));
     }
 
     // ---- both magic and Will ---------------------------------------------------------------------------------
@@ -214,7 +224,11 @@ public class WillTests
     public void InUnisonTheTwoAmplifyEachOther()
     {
         var (l, arts) = Start(5, 5, "human", "unison"); var strike = Plan(T("strike", "sever")); Assert.Equal((8 + l.Content.Skills["ember_bolt"].Weave!.Power) * 1.5, arts.Carry(strike, "ember_bolt", 0)!.Power, 6);
-        Assert.Equal(54, arts.Carry(strike with { Power = 40 }, "ember_bolt", 0)!.Power); Assert.True(arts.SurgeFillsCore); Assert.False(Start(5, 5).Arts.SurgeFillsCore);
+        Assert.Equal(36, arts.Carry(strike with { Power = 40 }, "ember_bolt", 0)!.Power); Assert.Equal((1.0, 0.5, 0.0), (arts.SurgeFillsCore(false), arts.SurgeFillsCore(true), Start(5, 5).Arts.SurgeFillsCore(false)));
+        var three = new Weave { Core = [new() { Aspect = "fire", Count = 2, Energy = 3 }, new() { Aspect = "wind", Count = 2, Energy = 3 }, new() { Aspect = "earth", Count = 2, Energy = 3 }], Shape = "bolt" };
+        l.Content.Skills["three"] = new SkillDef { Id = "three", Tier = "mythic", Category = "active", System = "magic", Power = three.Power, Weave = three }; l.Skills["three"] = new SkillState { Id = "three" }; var big = strike with { Power = 40 };
+        Assert.Equal(36, arts.Carry(big, "three", 0)!.Power); arts.Surge(false, 100, 100, 0); Assert.Equal(54, arts.Carry(big, "three", 1)!.Power); Assert.Equal(36, arts.Carry(big, "ember_bolt", 1)!.Power);
+        arts.Surge(true, 100, 100, 20); Assert.Equal(36, arts.Carry(big, "three", 21)!.Power);   // half a meter is no full Surge
         var hot = new Weave { Core = [new() { Aspect = "fire", Count = 3, Energy = 4 }], Shape = "bolt" }; var plain = l.Content.Magic.StabilityOf(hot);
         Assert.True(plain < 1); Assert.Equal(plain, arts.StabilityOf(hot, 0.5), 6); Assert.Equal(plain + 0.18, arts.StabilityOf(hot, 0.6), 6);
         var hotter = new Weave { Core = [new() { Aspect = "fire", Count = 3, Energy = 5 }], Shape = "bolt" }; Assert.Equal(l.Content.Magic.StabilityOf(hotter), arts.StabilityOf(hotter, 0.6), 6);
