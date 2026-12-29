@@ -40,7 +40,7 @@ On every page a gamepad moves with the D-pad, presses with A and goes back with 
 
 ## Creatures and the dungeon
 
-- **In the open:** Dire Boars around the wayshrine, Goblin Raiders on the road to the ruin, Bandits by the eastern wheat. A hostile Knight walks the east road and a Slayer the northern woods. Both are far too strong for a new soul: they stand far from the start, warn before they come and give up a chase. The Slayer only hunts those born as monsters, undead or dragonkin. A Battlemage guards Dawnwick. It fights only if struck, or if a Goblin stays after its warning, and never leaves the town.
+- **In the open:** Dire Boars around the wayshrine, Goblin Raiders on the road to the ruin, Bandits by the eastern wheat. A hostile Knight walks the east road and a Slayer the northern woods. Both are far too strong for a new soul: they stand far from the start, warn before they come and give up a chase. The Slayer only hunts those born as monsters, undead or dragonkin. A Battlemage guards Dawnwick. It fights only if struck, or if someone the town is closed to stays after its warning, and never leaves the town.
 - **Under the old ruin** in the west (use its door): raiders, bandits, a boar den, a treasury with one chest and one Mimic, and Wisp Swarms around a Radiance core, with a Rune Guardian that must fall before the core can be shattered. Its foes are level 5 to 10, so it isn't meant for a new life; the door says so. The guardian never leaves its room, and heals once the player does. Emptied rooms fill again once a day while the player is elsewhere. Shattering the core gives a crystal and leaves the dungeon dark until the next life, which is a new turning.
 - The Goblin Raider, Bandit, Knight, Battlemage, Slayer and Rune Guardian are **plain stand-ins**: the Human's body in one color, until they get bodies of their own.
 
@@ -135,9 +135,26 @@ The rules are in `Exertion.cs`, `Stealth.cs`, `LiveMoving.cs` and `LiveStealth.c
 - **Regard.** A person keeps their 8 strongest memories of a life. From 5 they are a friend, from 20 a close friend, and at -10 or less they are an enemy, who answers a request only to a threat. Small talk and gifts can mend that. News goes round Dawnwick in a day and reaches the same faction's people elsewhere in three. What someone only heard counts 2 at most, and plain talks aren't news. The next life starts as a stranger.
 - **Who isn't welcome in Dawnwick** (Goblins, until they are Hobgoblins) is turned away by everyone inside. The trader at the gate and the people on the farms talk to anyone.
 - **What it teaches:** every request counts as social, a lie also as deceit and a threat as cruelty. That is what makes the Human's Noble form possible.
-- **Not yet:** standing with factions and prices by it, trade at the gate, guards who act, quests, promises, lessons, and hurting people. Blows pass by them. Small tasks, quests, saved lives and lost family already have their worth as memories, but nothing makes one yet.
+- **Not yet:** quests, promises, lessons, amends, guards who help, and hurting people. Blows pass by them. Small tasks, quests, saved lives and lost family already have their worth as memories, but nothing makes one yet.
 - `data/people.json` says who they are and holds every number; what they say is in `data/strings.en.json` under `person.`, `trait.` and `ui.talk.`. `src/Soulbound.Rules/People.cs` decides everything (`People` for opinions and chances, `LiveCombat` for talks and gifts). In the client, `Folk` places them and finds their ways, `Talking` ties it together and `TalkScreen` is the page. They wear the Human's body in the color of their faction until they get their own.
 - **Some lines state a rule of the game** (what a stall pays, how a broken blade cuts). The test `WhatPeopleSayAboutTheRulesIsTrue` names each line, and fails when the rule changes.
+
+## Standing with the factions
+
+- **Twelve factions** each think something of a life, from −100 to 100, in six steps: Hunted, Hostile, Wary, Trusted, Honored and Sworn. The page "Where you stand" in the bag shows all of them, with their friends, their feuds and any price on your head.
+- **At birth** it follows the race, plus what the soul's earlier lives left behind. A quarter of what a life's deeds changed is passed on, up to 50, and a quarter of the older rest fades first. No life starts below −59, so being Hunted always takes deeds of this life.
+- **What changes it now:** defeating or sparing a creature that attacks first within 150 m of the town (+1, three times a day, up to +30), a gift (+1), a lie that is caught (−5), a threat somebody else sees (−3), striking a member of a faction (−5 once a fight), killing a guard (−10) or another member (−20). Half of it, turned around for feuds, goes to the faction's friends and foes, one step far. People within 15 m see it. The dead tell nobody. Fighting back against someone who came for you never makes you Hunted by itself.
+- **The town** is closed to anyone the Crown is Hostile to, whatever their race. The Battlemage attacks them if they stay, the stalls refuse them, and the trader outside the south gate still buys, sells and repairs. She only turns away the Hunted.
+- **Prices:** a tenth more for goods and repairs while the Crown is only Wary, the listed price from Trusted on. Selling always pays two fifths.
+- `src/Soulbound.Rules/Reputation.cs` holds the rules, `LiveStanding.cs` what a fight does to them, and `data/factions.json` the values. In the client, `Standings` watches and tells, and `StandingPage` is the page.
+
+## Foes who give up
+
+- **Under a fifth of its health** a foe that can think kneels, drops its weapon and waits. One press of E lets it go: it leaves half its coin and runs. A beast runs at once, and has got away after 24 m. Wisps, constructs, mindless undead, guards at their post and leaders never give up.
+- **Letting it go** counts as sparing it, gives the same experience as beating it, and no loot. It stays away for one day of the world. One that gets no answer until the fight ends slips away with its coin, and was spared too.
+- **Striking it down** is cruel. For the first second after it gives up, blows that were already on their way do nothing, and a swing that also reaches a foe who still fights spares it.
+- **Karma counts deeds:** one mercy a day for sparing a thinking foe, cruelty for killing one that had surrendered. The soul light shows both.
+- `LiveSurrender.cs` holds the rules, `spec.sparing` and `spec.karma` in `data/config.json` the values, `Mercy.cs` and `Creature` show it.
 
 ## Magic
 
@@ -250,7 +267,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
-- `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
+- `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives, trades at the gate, reads the standing page, and lets foes go or doesn't. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
 - `--ready`: skips the first birth and starts at the gate, with what the branches within reach ask for. Works with `--race=dwarf`.

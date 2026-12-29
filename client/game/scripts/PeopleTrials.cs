@@ -20,7 +20,7 @@ public partial class Main
     {
         const float beat = 1 / 60f; var bad = 0; var shots = _peopleShots; var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
         async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-        async Task Run(float seconds, Func<Intent>? want = null) { for (var t = 0f; t < seconds - 1e-4f; t += beat) { Tick(beat, want?.Invoke() ?? new Intent()); await Frame(); } }
+        async Task Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null) { for (var t = 0f; t < seconds - 1e-4f && until?.Invoke() != true; t += beat) { Tick(beat, want?.Invoke() ?? new Intent()); await Frame(); } }
         async Task Once(Intent want) { var first = true; await Run(beat * 3, () => { var now = first ? want : new Intent(); first = false; return now; }); }
         void Check(string what, bool good) { if (!good) bad++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
         async Task Save(string name)
@@ -103,6 +103,20 @@ public partial class Main
         Hour(12); await Beside(Who("jory_latch")); var mage = _creatures.First(c => c.Kind == Kind.Battlemage); mage.MoveTo(_player.Position + new Vector3(0, 0, -2)); _fight.Inflict(mage.Foe, "bleed", 1); _fight.Advance(1.5); await Run(0.1f); Check($"a guard hurt before somebody's eyes: {Crown() - stood:+0.#;-0.#;0}", Crown() - stood == -5); await Save("struck-guard");
         _fight.Life.Standings["the_crown"].Now = -70; Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); foreach (var c in _creatures) c.Forget(); for (var i = 0; i < 60 && _fight.InFight; i++) _fight.Advance(1); await Run(0.2f); OpenBag(); _bag!.Standing!.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.4f); Check($"a price on the head: {_bag.Rows[0]}", _bag.Rows[0].Contains("100")); await Save("standing-hunted"); CloseBag();
         await Beside(Who("nan_sedge")); await Once(new Intent { Use = true }); Check("she doesn't trade with the Hunted", _talk is not null && !_talk.Choices.ContainsKey("trade")); _talk?.Close();
+
+        // Whoever is nearly beaten gives up: a thinking foe kneels and waits, a beast runs.
+        async Task<Creature> Beaten(Kind kind)
+        {
+            _race = "human"; BeginLife(Holding(null)); await Frame(); Hour(12); await Run(0.2f); var c = _creatures.First(o => o.Kind == kind && o.Room < 0);
+            foreach (var o in _creatures) if (o != c && o.Position.DistanceTo(c.Position) < 40) o.MoveTo(o.Position + new Vector3(60, 0, 60)); Stand(_world.On(c.Position.X, c.Position.Z - 2.2f), 0); await Run(0.1f); c.Provoke(); await Run(0.3f); c.Foe.Hp = c.Foe.MaxHp * 0.201; _fight.Inflict(c.Foe, "bleed", 1); await Run(2, null, () => c.Foe.GaveUp); return c;
+        }
+        var bandit = await Beaten(Kind.Bandit); var purse = _fight.Life.Belongings!.Coin; var health = _fight.Life.Hp; await Run(1); await Save("kneels"); await Run(2);
+        Check($"a bandit at {bandit.Foe.Hp / bandit.Foe.MaxHp:P0} kneels and does no more harm, and the key says \"{_hud.Offered}\"", bandit is { Yields: true, Angry: false, Hostile: false } && _fight.Life.Hp >= health && _hud.Offered == _hud.Word("spare.key").Replace("{0}", _content.Name("creature", "bandit")));
+        await Once(new Intent { Use = true }); await Run(1); await Save("leaves"); Check($"let go, it runs, and leaves {_fight.Life.Belongings.Coin - purse} coin", bandit is { Left: true, Solid: false, Visible: true } && _fight.Life.Belongings.Coin > purse && !_fight.InFight && _fight.Life.Mercy == 1);
+        await Run(8); var gone = !bandit.Visible; bandit.Step(2300); var still = !bandit.Visible; bandit.Step(200); await Run(0.1f); Check("it is gone for a day of the world, then it is back in full health", gone && still && bandit is { Solid: true, Yields: false } && bandit.Foe.Hp >= bandit.Foe.MaxHp && !bandit.Foe.GaveUp);
+        bandit = await Beaten(Kind.Bandit); await Run(1.2f); await Run(4, () => { _player.Yaw = Mathf.Atan2(bandit.Position.X - _player.Position.X, bandit.Position.Z - _player.Position.Z); return new Intent { Attack = true }; }, () => !bandit.Foe.Alive); for (var i = 0; i < 40 && _fight.InFight; i++) _fight.Advance(0.5); await Save("betrayed"); Check($"striking it down all the same is cruel: {_fight.Life.Cruelty}", !bandit.Foe.Alive && _fight.Life is { Cruelty: 2, Mercy: 0 });
+        var runner = await Beaten(Kind.Boar); var from = runner.Position; await Run(1); await Save("runs"); var near = runner.Position.DistanceTo(_player.Position); await Run(12, null, () => runner.Left); Check($"a boar runs, {near:0} m after a second, and gets away {runner.Position.DistanceTo(from):0} m from there", near > 4 && runner.Left && runner.Foe.Spared); await Run(0.2f); Check("which counts as sparing it", !_fight.InFight && _fight.Life.Counter("spares") == 1);
+        bandit = await Beaten(Kind.Bandit); for (var i = 0; i < 60 && _fight.InFight; i++) await Run(0.5f); await Run(0.1f); Check("one that gets no answer slips away with its coin", bandit.Left && bandit.Foe.Spared);
         GD.Print(bad == 0 ? "All of the people work." : $"{bad} things went wrong."); return bad == 0 ? 0 : 1;
     }
 }
