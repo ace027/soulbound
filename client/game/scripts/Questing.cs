@@ -71,7 +71,7 @@ public partial class Main
     {
         var name = _content.Text("quest", end.Quest.Id, "name"); GD.Print($"Quest {end.Quest.Id}: {end.How}, {end.Ending ?? "no choice"}, {end.Coin} coin.");
         if (end.How != QuestEnding.Finished) { _hud.Notice($"quest.over.{end.How.ToString().ToLowerInvariant()}", name); return; }
-        var lines = new List<string> { Ui.Word(_content, "quest.over.finished", name) }; if (end.Coin > 0) lines.Add(Ui.Word(_content, "quest.coin", end.Coin)); if (end.Quest.Small) lines.Add(_content.Text("quest", end.Quest.Id, "thanks")); _hud.Found(lines);
+        var lines = new List<string> { Ui.Word(_content, "quest.over.finished", name) }; if (end.Coin > 0) lines.Add(Ui.Word(_content, "quest.coin", end.Coin)); if (end.For is null && end.Quest.Small) lines.Add(_content.Text("quest", end.Quest.Id, "thanks")); _hud.Found(lines);
     }
 
     private void TellQuest(HeldQuest q) { if (QuestScreen.Lines(_content, _fight.Life, q).FirstOrDefault() is { } line) _hud.Found([$"{_content.Text("quest", q.Id, "name")}: {line}"]); }
@@ -144,7 +144,7 @@ public partial class Main
     private void OpenCard(Action<TalkScreen> lay)
     {
         if (_talk is not null) return; if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        Pause(true); AddChild(_talk = new TalkScreen()); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.QuestTouched += QuestTouched; lay(_talk); if (_bot is null) Hold(false);
+        Pause(true); AddChild(_talk = new TalkScreen { World = _world.Seed }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.QuestTouched += QuestTouched; lay(_talk); if (_bot is null) Hold(false);
     }
 
     private void OpenBand(HeldQuest q, WayDef w)

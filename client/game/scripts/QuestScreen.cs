@@ -58,6 +58,7 @@ public partial class QuestScreen : CanvasLayer
         Card(_content.Quests.ById[_picked!]);
     }
 
+    private string? Owed(HeldQuest? held) => held?.For is { } to ? Say("owed", People.Name(_content, _content.People.ById[to], World)) : null;
     private string Giver(QuestDef def) => People.Name(_content, Quests.Giver(_content, def), World);
     /// <summary>The seed that says which of the written people holds a post.</summary>
     public ulong World { get; init; }
@@ -68,13 +69,13 @@ public partial class QuestScreen : CanvasLayer
         _card.AddChild(Ui.Header(Say(held is null ? "ways" : Quests.Choosing(Life, held) ? "ending" : "now"), Hud.Gold));
         if (held is null) foreach (var w in def.Steps[0].Ways) _card.AddChild(Ui.Para("·  " + Of(def.Id, $"way.{w.Id}"), new Color("dde3f0"), 15));
         else foreach (var line in Lines(_content, Life, held)) _card.AddChild(Ui.Para("·  " + line, new Color("dde3f0"), 15));
-        var pay = Hud.Text(Hud.Strong, 14, Hud.Gold); pay.Text = TalkScreen.Pay(_content, Life, def); pay.AutowrapMode = TextServer.AutowrapMode.WordSmart; pay.CustomMinimumSize = new Vector2(560, 0); _card.AddChild(pay);
+        var pay = Hud.Text(Hud.Strong, 14, Hud.Gold); pay.Text = Owed(held) ?? TalkScreen.Pay(_content, Life, def); pay.AutowrapMode = TextServer.AutowrapMode.WordSmart; pay.CustomMinimumSize = new Vector2(560, 0); _card.AddChild(pay);
         var row = Hud.Stack<HBoxContainer>(12); _card.AddChild(row); void Add(string id, string words, bool gold, Action then) { var b = Ui.Button(words, gold, then); row.AddChild(b); Choices[id] = b; }
         if (held is not null)
         {
             if (held.Promised) _card.AddChild(Ui.Para(Say("promised"), Hud.Dim)); if (_shows != Shows.Held) return;
             if (!_sure) Add("give_up", Say("give_up"), false, () => { _sure = true; Lay(); Choices["keep"].GrabFocus(); });
-            else { _card.AddChild(Ui.Para(Say(held.Promised ? "sure.promised" : "sure"), Hud.Ink)); Add("keep", Say("keep"), true, () => { _sure = false; Lay(); }); Add("really", Say("give_up"), false, () => { _sure = false; _fight.GiveUp(held); Changed?.Invoke(); Lay(); }); }
+            else { _card.AddChild(Ui.Para(Say(held.For is not null ? "sure.owed" : held.Promised ? "sure.promised" : "sure"), Hud.Ink)); Add("keep", Say("keep"), true, () => { _sure = false; Lay(); }); Add("really", Say("give_up"), false, () => { _sure = false; _fight.GiveUp(held); Changed?.Invoke(); Lay(); }); }
             return;
         }
         var may = Quests.MayTake(Life, def); if (may != QuestUse.Done) { _card.AddChild(Ui.Para(Say($"why.{TalkScreen.Word(may)}", _content.Name("faction", Quests.Giver(_content, def).Faction)), Hud.Dim, 15)); return; }

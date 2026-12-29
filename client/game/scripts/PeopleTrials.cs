@@ -70,7 +70,8 @@ public partial class Main
 
         // A child can't be threatened, and whoever is won't forget it.
         await Beside(Who("tibb_millard")); await Once(new Intent { Use = true }); Press("ask.news"); Check("nobody threatens a child", _talk is not null && !_talk.Choices.ContainsKey("threaten")); _talk?.Close(); _talk?.Close();
-        var jory = Who("jory_latch"); await Beside(jory); await Once(new Intent { Use = true }); Press("ask.self"); Press("threaten"); Check($"a threat is remembered: {_talk?.Says} ({_talk?.Note})", People.Feels(life, jory.Def) == Feeling.Enemy && life.Lifetime.GetValueOrDefault("cruelty") > 0); _talk?.Close();
+        var jory = Who("jory_latch"); await Beside(jory); await Once(new Intent { Use = true }); Press("ask.self"); Press("threaten"); Check($"a threat is remembered: {_talk?.Says} ({_talk?.Note})", People.Feels(life, jory.Def) == Feeling.Enemy && life.Lifetime.GetValueOrDefault("cruelty") > 0); life.Belongings!.Coin += _fight.Fine; _fight.PayFine();   // another guard may have seen it: "--amends" goes through that
+        _talk?.Close();
         await Once(new Intent { Use = true }); Check($"and the next hello is: {_talk?.Says}", _talk?.Says == _content.Text("ui", "talk", "hello.threatened")); await Run(0.4f); await Save("enemy");
         Press("ask.news"); Check($"an enemy only listens to a threat: {string.Join(", ", _talk?.Choices.Where(c => !c.Value.Disabled).Select(c => c.Key) ?? [])}", _talk is not null && _talk.Choices.Where(c => !c.Value.Disabled).Select(c => c.Key).SequenceEqual(["threaten", "back"]) && _talk.Choices["back"].HasFocus()); await Run(0.1f); await Save("wont-listen"); _talk?.Close(); _talk?.Close();
 

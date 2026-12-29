@@ -147,11 +147,12 @@ public sealed class Ailing
 
     /// <summary>
     /// An effect begins, or begins again: its time starts over and the stronger one stays. <paramref name="power"/> is what one that harms deals in all. <paramref name="lasts"/> is how much of its time control holds this body.
+    /// <paramref name="length"/> is for a skill or a reaction that names its own seconds.
     /// Returns for how many seconds, or 0 if it does nothing.
     /// </summary>
-    public double Begin(StatusSpec s, string id, double now, double power = 0, int stacks = 1, double lasts = 1, Foe? by = null)
+    public double Begin(StatusSpec s, string id, double now, double power = 0, int stacks = 1, double lasts = 1, Foe? by = null, double? length = null)
     {
-        var def = s.Effects[id]; var seconds = def.Seconds;
+        var def = s.Effects[id]; var seconds = length ?? def.Seconds;
         if (def.Control)
         {
             if (now >= ControlEnds + s.ControlClearsSeconds) Controls = 0;

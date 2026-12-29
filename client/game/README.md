@@ -218,6 +218,17 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Prices:** a tenth more for goods and repairs while the Crown is only Wary, the listed price from Trusted on. Selling always pays two fifths.
 - `src/Soulbound.Rules/Reputation.cs` holds the rules, `LiveStanding.cs` what a fight does to them, and `data/factions.json` the values. In the client, `Standings` watches and tells, and `StandingPage` is the page.
 
+## Amends, fines and losing somebody
+
+`Amends.cs` and `Losses.cs` hold the rules, `AmendsTalk.cs` adds them to the talks. First values, not yet played.
+
+- **A wrong** is a lie that was caught, a threat or a broken promise. Each is kept on the life with what it really cost with each faction (`LifeState.Wrongs`).
+- **Making it right.** From the next in-game day on, the person can be asked how. They want twice what the damage was worth, at 10 coin a point: 100 coin for a lie, 60 for a threat, 200 for a broken promise. Or they want a small job without a fight, which the world's seed picks and which pays nothing else. Then the memory weighs nothing any more, and half of the lost standing is back with every faction that lost some. Factions that gained by the wrong lose that again, so nobody can climb by lying and paying for it. People listen to this even in a town that is closed to the player, but not while their faction hunts them.
+- **A fine.** If a guard within 15 m sees a threat that cost standing, he comes when the talk is over: 10 coin for each point lost, or a day outside the gate. Paying gives half of the standing back. The person still has to be asked. Races the town keeps out anyway lose nothing by refusing.
+- **Forgiven by a faction.** Whoever cost themselves standing, was Hostile and becomes Trusted again. Three counters wait for races that come later: `people_made_right`, `factions_forgave` and `last_words_told`.
+- **Losing somebody.** `close` in `people.json` says who is family or a close friend of whom, always both ways. When one dies, the others mourn for three days and give no work, and promises to them wait. Whoever knows that the player did it takes 30 off their regard: those who saw it at once, the others when the news reaches them. If nobody saw it, nobody is blamed. Last words go to somebody who was close, or to the gravekeeper if nobody is left. A killer gets no thanks for them, and it counts for no deed.
+- Nobody can die in play yet. That comes with attacks on townspeople, and `LiveCombat.Dies` is what they will call.
+
 ## Quests, promises and lessons
 
 - **Where they come from.** The board in the square offers up to 4 quests and 4 small jobs a day, picked by the world and the day. The gate trader has small jobs for those the town keeps out, and the giver tells you more. A gold mark stands over a giver, a blue light over a place. You hold 3 at most (the bag has a page for them). What a quest is worth follows the danger of the place, at most one tier above your stage.
@@ -367,6 +378,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
 - `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives, trades at the gate, reads the standing page, and lets foes go or doesn't. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
+- `--amends`: threatens and lies, pays a guard, goes outside for a day, makes it right in coin and by a job, and loses somebody. `--amend-shots=FOLDER` saves pictures of it.
 - `--quests`: goes every way of every quest with both endings, learns a lesson, saves in the middle of a quest and stands at the gate for raids. About 10 minutes. `--only=fence,saving,pages,raids,champion,hot` for some of it, `work` and `hiding` for raids beside the crafting places and with potions, `beasts` for a raid and a road with a companion, `--quest-shots=FOLDER` for pictures.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
