@@ -6,21 +6,26 @@ using Soulbound.Server;
 
 // The played region of the two-player test, for this machine only.
 // dotnet run -c Release --project server/played-server -- --port 7777 --seed 1
-// "--gate 7700" opens a gate on that port, so that players have to sign in, see server/accounts/README.md. Its accounts are gone at the end, unless "--database" says where to keep them. With "--database" alone, a gate that runs by itself lets them in.
+// "--gate 7700" opens a gate on that port, so that players have to sign in, see server/accounts/README.md. Its accounts are gone at the end, unless "--database" says where to keep them. With "--database" alone, a gate that runs by itself lets them in, and "--gate-at 7700" tells it who stands where, for the chat.
 // "--weaken 20" leaves the first player 1 health at 20 s, to see a fall.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var region = new PlayedRegion(PlayedRegion.Rules(Machine.DataDir()), Map.Load(), ulong.Parse(opts.GetValueOrDefault("seed", "1")));
 var data = Machine.DataDir(); var signIn = opts.ContainsKey("gate") || opts.ContainsKey("database");
-IAccounts? accounts = !signIn ? null : opts.GetValueOrDefault("database") is { } where ? await PostgresAccounts.Open(where) : new PassingAccounts();
+IKept? accounts = !signIn ? null : opts.GetValueOrDefault("database") is { } where ? await PostgresAccounts.Open(where) : new PassingAccounts();
 using var server = new UdpServer(region, int.Parse(opts.GetValueOrDefault("port", "7777")), accounts is null ? null : accounts.Look); var stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
 Console.WriteLine($"The Sunfields for two, on 127.0.0.1:{server.Port}. Nobody outside this machine can join. Ctrl+C ends it, and {(accounts is PostgresAccounts ? "only accounts are saved" : "nothing is saved")}.");
+Action<(Guid, float, float)[]>? stand = null; var state = opts.GetValueOrDefault("state") ?? GateLine.Folder;
 if (accounts is not null && opts.GetValueOrDefault("gate") is { } door)
 {
-    var gate = new Gate(accounts, Lists.Names(data), Lists.Passwords(data), Certificate.In(opts.GetValueOrDefault("state") ?? GateLine.Folder), $"127.0.0.1:{server.Port}", int.Parse(door), told: Console.WriteLine); Console.WriteLine($"Players sign in on 127.0.0.1:{gate.Port}.");
+    foreach (var missing in Lists.Missing(data)) Console.WriteLine($"data/{missing} is missing, so only the built-in rules apply.");
+    var gate = new Gate(accounts, Lists.Names(data), Lists.Passwords(data), Lists.Filter(data), Certificate.In(state), $"127.0.0.1:{server.Port}", int.Parse(door), told: Console.WriteLine); Console.WriteLine($"Players sign in on 127.0.0.1:{gate.Port}.");
+    stand = places => gate.Chat.Stand("sunfields", places);
 }
+else if (accounts is not null && opts.GetValueOrDefault("gate-at") is { } at) stand = new RegionLine("127.0.0.1", int.Parse(at), Certificate.In(state), Certificate.Pass(state), "sunfields").Stand;
 var known = 0; var adrift = 0; var weaken = double.Parse(opts.GetValueOrDefault("weaken", "0"));
 var t = server.Run(() => !stop && (seconds <= 0 || region.Now < seconds), () =>
 {
+    if (stand is not null && region.Steps % 20 == 0) stand(server.Host.Places());
     if (weaken > 0 && region.Now >= weaken && region.Fighters is [{ Fight.InFight: true } first, ..]) { first.Life.Hp = 1; weaken = 0; }
     if (region.Fighters.Count > known) Console.WriteLine($"{region.Now:0.0} s: {region.Fighters[known++].Name} joined");
     var now = region.Fighters.Count(f => f.Adrift); if (now != adrift) Console.WriteLine($"{region.Now:0.0} s: {(now > adrift ? "somebody lost the connection" : "somebody is back")}"); adrift = now;

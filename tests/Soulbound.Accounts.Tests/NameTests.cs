@@ -38,7 +38,7 @@ public class NameTests
     {
         static string Git(params string[] args) { using var p = Process.Start(new ProcessStartInfo("git", args) { WorkingDirectory = Repository, RedirectStandardOutput = true })!; var said = p.StandardOutput.ReadToEnd().Trim(); p.WaitForExit(); return said; }
         var all = Git("ls-files").Split('\n'); Assert.Contains("README.md", all);
-        Assert.Empty(all.Where(f => Path.GetFileName(f) is "words.txt" or "passwords.txt" or Certificate.Private or Certificate.Public || f.EndsWith(".pfx") || f.EndsWith(".pem") || f.EndsWith(".key")));
-        foreach (var file in new[] { Lists.Words, Lists.Common, Certificate.Private, Certificate.Public }) { var path = file.Contains('/') ? "data/" + file : file; Assert.Equal(path, Git("check-ignore", "--no-index", path)); }
+        Assert.Empty(all.Where(f => Path.GetFileName(f) is "words.txt" or "chat-words.txt" or "passwords.txt" or Certificate.Private or Certificate.Public or Certificate.RegionPass || f.EndsWith(".pfx") || f.EndsWith(".pem") || f.EndsWith(".key")));
+        foreach (var file in new[] { Lists.Words, Lists.Common, Lists.Chat, Certificate.RegionPass, Certificate.Private, Certificate.Public }) { var path = file.Contains('/') ? "data/" + file : file; Assert.Equal(path, Git("check-ignore", "--no-index", path)); }
     }
 }

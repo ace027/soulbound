@@ -35,6 +35,10 @@ public sealed class Tally(int most, TimeSpan within, Func<double> now)
         }
     }
 
+    /// <summary>Whether there have been as many as there may be.</summary>
+    public bool Full(string who) { lock (_one) return _did.TryGetValue(who, out var times) && times.Count(t => t > now() - within.TotalSeconds) >= most; }
+    public void Forget(string who) { lock (_one) _did.Remove(who); }
+
     /// <summary>The last try was fine after all.</summary>
     public void Undo(string who) { lock (_one) { if (!_did.TryGetValue(who, out var times)) return; var left = times.SkipLast(1).ToList(); if (left.Count == 0) _did.Remove(who); else _did[who] = new(left); } }
 }

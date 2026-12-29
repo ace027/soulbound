@@ -473,6 +473,8 @@ public partial class Main : Node3D
     {
         if (_asking is not null) { AskInput(e); return; }
         if (_bot is not null || _shots is not null || _tour is not null || _drift is not null || _first is not null || _arming is not null || _start is not null || _door is not null || _resuming is not null || _tryGifts) return;
+        // Whoever has fallen can still write, to ask for help.
+        if (_chat is not null && (_chat.Open || _fallen is not null) && ChatInput(e)) return;
         if (_fallen is { } fallen)
         {
             if (fallen.Watching && e is InputEventMouseMotion look) _camera.Turn(look.Relative * 0.0026f);
@@ -487,6 +489,7 @@ public partial class Main : Node3D
         if (_tending is not null) { BeastsInput(e); return; }
         if (_quests is not null) { QuestInput(e); return; }
         if (_craft is not null) { CraftInput(e); return; }
+        if (_chat is not null && ChatInput(e)) return;
         switch (e)
         {
             case InputEventMouseMotion m when _held: _camera.Turn(m.Relative * 0.0026f); break;

@@ -11,13 +11,14 @@ public class GateTests
     private const string Good = "green kettle by the sea";
     private static readonly X509Certificate2 Paper = Certificate.Passing();
     private static readonly X509Certificate2 Public = X509CertificateLoader.LoadCertificate(Paper.RawData);
+    private static readonly byte[] Pass = new byte[64];
     private static readonly SoulNames Names = new(["Agna Grist"], ["turnip"]);
 
     /// <summary>A gate that can be told what time it is, and everything it said.</summary>
     private sealed class Given : IAsyncDisposable
     {
-        public readonly IAccounts Accounts; public readonly Gate Gate; public readonly List<string> Told = []; public double Now;
-        public Given(GateRules? rules = null, IAccounts? accounts = null) { Accounts = accounts ?? new PassingAccounts(); Gate = new(Accounts, Names, PasswordTests.Quick, Paper, "127.0.0.1:7777", 0, rules, s => { lock (Told) Told.Add(s); }, () => Now); }
+        public readonly IKept Accounts; public readonly Gate Gate; public readonly List<string> Told = []; public double Now;
+        public Given(GateRules? rules = null, IKept? accounts = null) { Accounts = accounts ?? new PassingAccounts(); Gate = new(Accounts, Names, PasswordTests.Quick, new(["turnip*", "!beetroot"]), Paper, "127.0.0.1:7777", 0, rules, s => { lock (Told) Told.Add(s); }, () => Now, Pass); }
         public Task<GateLine> Line() => GateLine.Open("127.0.0.1", Gate.Port, Public);
         public async Task<GateLine> Joined(string signIn = "ada", string? name = "Ada") { var l = await Line(); await l.Join(signIn, Good); if (name is not null) await l.Call(name); return l; }
         public ValueTask DisposeAsync() => Gate.DisposeAsync();
@@ -118,19 +119,48 @@ public class GateTests
         await one.DisposeAsync(); for (var i = 0; ; i++) { try { await using var l = await g.Line(); await l.Join("eve", Good); break; } catch (RefusedException) when (i < 100) { await Task.Delay(20); } }
     }
 
+    [Fact]
+    public async Task PlayersTalkOverTheGate()
+    {
+        await using var g = new Given(); await using var ada = await g.Joined(); await using var eve = await g.Joined("eve", "Eve"); await using var nobody = await g.Line(); await Refused(Why.NotSignedIn, () => nobody.Say(Channel.World, "hello"));
+        async Task<ChatLine> Next(GateLine l) { ChatLine? got = null; await Until(() => l.Heard.TryDequeue(out got), "a line"); return got!; }
+        await ada.Say(Channel.World, "Hello, turnips!"); var heard = await Next(eve); Assert.Equal((Channel.World, "Ada", "", "Hello, *******!"), (heard.Channel, heard.From, heard.To, heard.Text)); Assert.Equal(heard.Text, (await Next(ada)).Text);
+        await eve.Say(Channel.Whisper, "psst", "ada"); Assert.Equal(("Eve", "", "psst"), (await Next(ada)) is var a ? (a.From, a.To, a.Text) : default); Assert.Equal("Ada", (await Next(eve)).To);
+        await Refused(Why.ChatWord, () => eve.Say(Channel.Whisper, "b e e t r o o t", "Ada")); Assert.True((await Refused(Why.ChatFast, () => ada.Say(Channel.World, "again"))).Seconds > 50); await Refused(Why.ChatNowhere, () => ada.Say(Channel.Region, "anybody?"));
+        await ada.Wish(new(Whispers.None, true)); Assert.Equal(new(Whispers.None, true), ada.Wishes); await ada.Block("eve"); Assert.Equal(["Eve"], ada.Blocked); await ada.Report(Reason.Insult, 0, "Eve"); Assert.Equal("Eve", (await g.Accounts.Next())!.Name);
+        await using var again = await g.Line(); await again.SignIn("ada", Good); Assert.Equal(new(Whispers.None, true), again.Wishes); Assert.Equal(["Eve"], again.Blocked); await again.Block("Eve", false); Assert.Empty(again.Blocked);
+    }
+
+    [Fact]
+    public async Task OnlyARegionMaySayWhoStandsWhere()
+    {
+        await using var g = new Given(); await using var ada = await g.Joined(); await using var eve = await g.Joined("eve", "Eve"); var ids = new[] { (await g.Accounts.Named("ada"))!.Value.Id, (await g.Accounts.Named("eve"))!.Value.Id };
+        using (var liar = new RegionLine("127.0.0.1", g.Gate.Port, Public, [.. Pass.Select(b => (byte)1)], "sunfields")) { liar.Stand([(ids[0], 0, 0), (ids[1], 0, 0)]); await Task.Delay(300); Assert.False(liar.Heard); } await Refused(Why.ChatNowhere, () => ada.Say(Channel.Say, "hello"));
+        using var region = new RegionLine("127.0.0.1", g.Gate.Port, Public, Pass, "sunfields"); region.Stand([(ids[0], 0, 0), (ids[1], 10, 0)]); await Until(() => region.Heard, "the region"); await Task.Delay(1200); await ada.Say(Channel.Say, "hello"); ChatLine? got = null; await Until(() => eve.Heard.TryDequeue(out got), "a line"); Assert.Equal("hello", got!.Text);
+    }
+
+    [Fact]
+    public async Task ABannedPlayerCantComeBack()
+    {
+        await using var g = new Given(); await using (var ada = await g.Joined()) { await ada.Enter(); var id = (await g.Accounts.Named("ada"))!.Value.Id; await g.Accounts.Penalize(id, Penalty.World, null); await Refused(Why.WorldBan, ada.Enter); await Refused(Why.WorldBan, () => ada.Say(Channel.World, "hey")); await g.Accounts.Penalize(id, Penalty.Account, null); }
+        await using var again = await g.Line(); await Refused(Why.AccountBan, () => again.SignIn("ada", Good)); await Refused(Why.WrongPair, () => again.SignIn("ada", "green kettle by the lake"));
+    }
+
     /// <summary>A database that breaks, with a player's name in its complaint.</summary>
-    private sealed class Broken : IAccounts
+    private sealed class Broken : IKept
     {
         private static Task<T> No<T>() => Task.FromException<T>(new Npgsql.NpgsqlException("ada green kettle by the sea"));
         public Task<Account?> Make(string signIn, byte[] password) => No<Account?>(); public Task<Account?> Find(string signIn) => No<Account?>(); public Task<Called> Call(Guid account, string name, string key) => No<Called>(); public Task<Entered?> Enter(Guid account) => No<Entered?>(); public Task Leave(Guid account) => No<int>(); public Task<Entered?> Look(ulong entry) => No<Entered?>();
         public Task<bool> Keep(Entered who, KeptSoul soul) => No<bool>(); public Task<KeptSoul?> Kept(Guid account) => No<KeptSoul?>(); public Task<bool> Unname(string key) => No<bool>(); public Task<bool> Delete(string signIn) => No<bool>();
+        public Task<(ChatWishes, IReadOnlyList<(Guid, string)>)> Wishes(Guid account) => No<(ChatWishes, IReadOnlyList<(Guid, string)>)>(); public Task Wish(Guid account, ChatWishes wishes) => No<int>(); public Task<(Guid Id, string Name)?> Named(string key) => No<(Guid, string)?>(); public Task Block(Guid account, Guid other, bool on) => No<int>();
+        public Task<IReadOnlyList<Penalized>?> Penalties(Guid account) => No<IReadOnlyList<Penalized>?>(); public Task Lift(Guid account) => No<int>(); public Task Penalize(Guid account, Penalty what, TimeSpan? time) => No<int>(); public Task<long> Report(Guid by, Guid about, Reason why, IReadOnlyList<KeptLine> lines) => No<long>(); public Task Add(long report, KeptLine line) => No<int>(); public Task<Report?> Next(long after = 0) => No<Report?>(); public Task Settle(long report) => No<int>(); public Task<int> Sweep(DateTime now) => No<int>();
     }
 
     [Fact]
     public async Task ABrokenDatabaseIsTroubleButTellsNobodysNameAndCountsAgainstNobody()
     {
         await using var g = new Given(new GateRules(WrongForAccount: 2), new Broken()); await using var l = await g.Line(); for (var i = 0; i < 4; i++) await Refused(Why.Trouble, () => l.SignIn("ada", Good)); await Refused(Why.Trouble, () => l.Join("ada", Good));
-        Assert.Equal(5, g.Told.Count); Assert.DoesNotContain(g.Told, t => t.Contains("ada") || t.Contains("kettle"));
+        Assert.Equal(6, g.Told.Count); Assert.DoesNotContain(g.Told, t => t.Contains("ada") || t.Contains("kettle"));
     }
 
     [Fact]
