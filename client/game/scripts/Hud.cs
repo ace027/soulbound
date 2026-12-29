@@ -29,6 +29,10 @@ public partial class Hud : CanvasLayer
     private Bar _castBar = null!;
     private Polygon2D _arrow = null!;
     private readonly Queue<(string Head, string Name, string How, string What)> _told = [];
+    private VBoxContainer _ails = null!;
+    private HBoxContainer _foeAils = null!;
+    private PanelContainer _belt = null!;
+    private Label _beltName = null!, _beltKey = null!;
     private Label _place = null!, _coin = null!, _broken = null!, _offer = null!;
     private PanelContainer _offerBox = null!, _readyBox = null!;
     private ColorRect _veil = null!;
@@ -62,6 +66,7 @@ public partial class Hud : CanvasLayer
         _veil = Game.Ui.Fill(_root, new ColorRect { Color = new Color("05070d") with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore });
         _touched = Text(Strong, 12, new Color("b9a4ff")); Pin(_touched, 0, 0, new Vector2(114, 100), new Vector2(340, 20));
         _state = Text(Strong, 13, Gold); Pin(_state, 0, 0, new Vector2(24, 122), new Vector2(430, 22));
+        _ails = Stack<VBoxContainer>(2); Pin(_ails, 0, 0, new Vector2(24, 186), new Vector2(430, 90));
     }
 
     private string Ui(string key) => _content.Strings.TryGetValue($"ui.{key}", out var s) ? s : key;
@@ -82,8 +87,9 @@ public partial class Hud : CanvasLayer
             var def = foe.Foe.Def;
             _foeName.Text = Ui("foe", _content.Name("creature", def.Id), Ui($"tier.{def.Tier}"), foe.Foe.Level);
             _foeTeaches.Text = def.Teaches is { } t ? Ui("teaches", _content.Name("skill", t)) : "";
-            _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt);
+            _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt); Fill(_foeAils, fight.Ails(foe.Foe).Select(id => (id, $"{Marks.Sign(id)} {_content.Name("effect", id)}")));
         }
+        Fill(_ails, fight.OwnAils.Select(a => (a.Effect, Ui("effect.left", $"{Marks.Sign(a.Effect)} {_content.Name("effect", a.Effect)}", _content.Text("effect", a.Effect, "now"), $"{Math.Ceiling(a.Seconds):0}"))));
         ShowHint(dt, fight); StepFound(dt); _coin.Visible = life.Belongings is not null; if (life.Belongings is { } own) { _coin.Text = Ui("coin", own.Coin); _broken.Text = string.Join("\n", new[] { own.Main, own.Off, own.Suit }.OfType<Gear>().Where(g => g.Broken).Select(g => Ui("broken_now", Things.Name(_content, g)))); }
         _touched.Visible = LifeEngine.IsDriftTouched(life);
         if (_touched.Visible) _touched.Text = Ui("touched", FallenScreen.Clock((life.DriftTouchedUntilMinute - life.ClockMinutes) * 60));
@@ -91,12 +97,34 @@ public partial class Hud : CanvasLayer
         var knows = life.Skills.ContainsKey("parry");
         _guardLabel.Text = knows ? _content.Name("skill", "parry") : Ui("guard"); _guardLabel.Modulate = knows ? Gold : Dim;
 
-        ShowGift(fight); ShowSkills(fight); ShowCast(fight);
+        ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
 
         if (_unlockAge > 9 && _told.TryDequeue(out var told)) { (_unlockHead.Text, _unlockName.Text, _unlockHow.Text, _unlockWhat.Text) = told; _unlockHow.Visible = told.How != ""; _unlockAge = 0; }
         _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);
         _noticeAge += dt; _notice.Modulate = new Color(1, 1, 1, Mathf.Clamp(Mathf.Min(_noticeAge * 5, (2.6f - _noticeAge) * 2), 0, 1));
         _keysAge += dt; _keys.Modulate = new Color(1, 1, 1, Mathf.Clamp(22 - _keysAge, 0, 1));
+    }
+
+    /// <summary>One line for each effect: its sign, its name and, on the player, what it does and for how long. Never by color alone.</summary>
+    private static void Fill(BoxContainer on, IEnumerable<(string Effect, string Words)> lines)
+    {
+        var n = 0;
+        foreach (var (effect, words) in lines) { if (n == on.GetChildCount()) on.AddChild(Text(Strong, 13, Colors.White)); var l = (Label)on.GetChild(n++); l.Text = words; l.Modulate = Marks.Tint(effect).Lightened(0.15f); l.Visible = true; }
+        for (; n < on.GetChildCount(); n++) ((Label)on.GetChild(n)).Visible = false;
+    }
+    private static string Said(BoxContainer on) => string.Join("; ", on.GetChildren().OfType<Label>().Where(l => l.Visible).Select(l => l.Text));
+    /// <summary>What the player and the foe are said to suffer from, and what the belt says, for the tests.</summary>
+    internal string Ails => Said(_ails);
+    internal string FoeAils => _foeBox.Visible ? Said(_foeAils) : "";
+    internal string Belt => _belt.Visible ? $"{_beltName.Text} | {_beltKey.Text}" : "";
+
+    /// <summary>The belt: what the use key takes, how many are left, and how long until the next potion.</summary>
+    private void ShowBelt(LiveCombat fight)
+    {
+        var at = fight.AtHand; _belt.Visible = at is not null; if (at is null) return;
+        var use = _content.Materials[at].Use!; var wait = use.Potion ? fight.PotionReadyIn : 0; var ready = wait <= 0 && !(use.OnlyInPeace && fight.InFight) && fight.Taking is null;
+        _beltName.Text = Ui("item.count", _content.Name("material", at), fight.Life.Belongings!.Goods[at]); _beltName.Modulate = ready ? Gold : Dim; _belt.Modulate = new Color(1, 1, 1, ready ? 1 : 0.75f);
+        var key = wait > 0 ? Ui("belt.wait", Ui("belt.key"), $"{Math.Ceiling(wait):0}") : use.OnlyInPeace && fight.InFight ? Ui("belt.not_in_fight", Ui("belt.key")) : Ui("belt.key"); _beltKey.Text = fight.Belt.Count > 1 ? Ui("belt.more", key, Ui("belt.next_key")) : key;
     }
 
     private void ShowGift(LiveCombat fight)
@@ -108,7 +136,7 @@ public partial class Hud : CanvasLayer
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
         var lasting = fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
-        var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; _state.Text = lasting != "" && shield != "" ? $"{lasting}     {shield}" : lasting + shield;
+        var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; _state.Text = string.Join("     ", new[] { lasting, shield, mending }.Where(s => s != ""));
     }
 
     /// <summary>A skill is lit while there is enough to pay for it: gold for Will, the aspect's own color for motes. The second four places only show once they hold something.</summary>
@@ -134,6 +162,7 @@ public partial class Hud : CanvasLayer
     /// <summary>How far along a spell in the hand is. Only the slow, hand-woven ones take long enough to need it.</summary>
     private void ShowCast(LiveCombat fight)
     {
+        if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         _castBox.Visible = fight.Casting && fight.CurrentTechnique!.Id == fight.Learning; if (!_castBox.Visible) return;
         _castName.Text = _content.Name("skill", fight.Learning!); _castName.Modulate = Aspects.Tint(_content.Skills[fight.Learning!].Aspect); _castBar.Set(fight.CastShare, 9);
     }
@@ -175,9 +204,10 @@ public partial class Hud : CanvasLayer
     {
         if (TechniqueCards.Text(content, skill) is { } filled) return filled;
         if (!content.Strings.TryGetValue($"skill.{skill}.now", out var now)) return content.Text("skill", skill, "effect");
-        var live = content.Config.Assumed.LiveCombat; var def = content.Skills[skill]; string Percent(double by) => $"{Math.Abs(by - 1) * 100:0}";
+        var live = content.Config.Assumed.LiveCombat; var ails = content.Config.Spec.Status.Effects; var def = content.Skills[skill]; string Percent(double by) => $"{Math.Abs(by - 1) * 100:0}";
         var price = def.System == "magic" ? def.Weave?.Cost ?? Formulas.MoteCost(content.Config.Spec, content.Config.Assumed, def.Power ?? 0) : Formulas.WillCost(content.Config.Spec.Will, def.Power ?? 0);
-        return string.Format(now, Percent(live.BattleCryFoeDamage), Percent(live.BattleCryOwnDamage), live.BattleCryLastsSeconds, $"{Math.Ceiling(price):0}", live.BurnSeconds, live.PushMeters);
+        return string.Format(now, Percent(live.BattleCryFoeDamage), Percent(live.BattleCryOwnDamage), live.BattleCryLastsSeconds, $"{Math.Ceiling(price):0}", ails["burn"].Seconds, live.PushMeters,
+            $"{(def.Power ?? 0) * content.Config.Spec.Healing.PerPower:0}", Percent(ails["slow"].Moves), ails["slow"].Seconds, ails["blind"].Seconds, $"{ails["blind"].Misses * 100:0}", live.LightFlareMeters);
     }
 
     /// <summary>Say all the time that this is a test start, not the game as it is meant to begin.</summary>
@@ -288,7 +318,7 @@ public partial class Hud : CanvasLayer
     {
         _foeName = Text(Title, 19, Ink); _foeTeaches = Text(Body, 13, Gold); _foeHp = new Bar(new Vector2(420, 10), Foe) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
         _foeName.HorizontalAlignment = _foeTeaches.HorizontalAlignment = HorizontalAlignment.Center;
-        _foeBox = Stack<VBoxContainer>(4, _foeName, _foeHp, _foeTeaches); Pin(_foeBox, 0.5f, 0, new Vector2(-230, 22), new Vector2(460, 70));
+        _foeAils = Stack<HBoxContainer>(14); _foeAils.Alignment = BoxContainer.AlignmentMode.Center; _foeBox = Stack<VBoxContainer>(4, _foeName, _foeHp, _foeAils, _foeTeaches); Pin(_foeBox, 0.5f, 0, new Vector2(-230, 22), new Vector2(460, 70));
     }
 
     private void BuildPlace(LifeState life)
@@ -337,6 +367,7 @@ public partial class Hud : CanvasLayer
             var name = Name("attack"); var slot = Slot("", name); slot.CustomMinimumSize = new Vector2(92, 46); row.AddChild(slot);
             var words = (VBoxContainer)slot.GetChild(0); var key = (Label)words.GetChild(1); var sign = new Glyph(null, 13); words.RemoveChild(name); var top = Stack<HBoxContainer>(5, sign, name); top.Alignment = BoxContainer.AlignmentMode.Center; words.AddChild(top); words.MoveChild(top, 0); _slots.Add((slot, name, key, sign));
         }
+        _beltName = Name("belt.key"); _belt = Slot("", _beltName); _belt.Visible = false; row.AddChild(_belt); _beltKey = (Label)_belt.GetChild(0).GetChild(1);
         if (life.Birthright is { } born)
         {
             _giftName = Name("birth.key"); _giftName.Text = _content.Name("birthright", born.Id); var slot = Slot("", _giftName); row.AddChild(slot);
@@ -359,7 +390,7 @@ public partial class Hud : CanvasLayer
 
     private void BuildKeys()
     {
-        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -170), new Vector2(400, 80));
+        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -218), new Vector2(400, 140));
     }
 }
 

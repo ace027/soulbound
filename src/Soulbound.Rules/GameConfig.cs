@@ -47,6 +47,8 @@ public sealed class SpecConfig
     public Dictionary<string, double> RarityDrawWeights { get; set; } = new();
     public EconomySpec Economy { get; set; } = new();
     public ItemsSpec Items { get; set; } = new();
+    public StatusSpec Status { get; set; } = new();
+    public HealingSpec Healing { get; set; } = new();
     public PvpSpec Pvp { get; set; } = new();
     public BirthrightsSpec Birthrights { get; set; } = new();
 }
@@ -274,17 +276,17 @@ public sealed class LiveCombatAssumed
     /// <summary>Battle Cry: how long it takes, how far it carries, how long it lasts, and what it does to the damage foes deal and the player deals.</summary>
     public double BattleCrySeconds { get; set; }
     public double BattleCryMeters { get; set; }
+    public double LightFlareMeters { get; set; }
     public double BattleCryLastsSeconds { get; set; }
     public double BattleCryFoeDamage { get; set; } = 1;
     public double BattleCryOwnDamage { get; set; } = 1;
-    /// <summary>Spells: how long a known one and one woven by hand take to leave the hand, how far a bolt flies and how fast, how long Flame burns, and how far a push carries.</summary>
+    /// <summary>Spells: how long a known one and one woven by hand take to leave the hand, how far a bolt flies and how fast, and how far a push carries.</summary>
     public double CastSeconds { get; set; }
     public double HandWovenCastSeconds { get; set; }
     public double BoltMeters { get; set; }
     public double BoltMetersPerSecond { get; set; } = 1;
     /// <summary>How fast an arrow flies. How far is up to the bow.</summary>
     public double ArrowMetersPerSecond { get; set; } = 1;
-    public double BurnSeconds { get; set; } = 1;
     public double PushMeters { get; set; }
 }
 
@@ -369,6 +371,8 @@ public sealed class LiveCreaturesAssumed
     public int GuardianLevel { get; set; } = 1;
     /// <summary>How much harder a creature hits in a played fight than its tier says, by its id. Tiers were set for simulated fights, where every blow lands.</summary>
     public Dictionary<string, double> BlowPower { get; set; } = new();
+    /// <summary>The status effect some creatures' blows leave behind, by their id. The spec says that controllers slow, but not how much.</summary>
+    public Dictionary<string, CreatureInflicts> Inflicts { get; set; } = new();
 }
 
 /// <summary>Time of day and weather in the played world. The simulator reads none of this.</summary>

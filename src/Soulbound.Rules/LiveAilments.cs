@@ -1,0 +1,129 @@
+namespace Soulbound.Rules;
+
+/// <summary>
+/// Status effects in a played fight, on creatures and on the player alike. <see cref="Ailing"/> knows how they begin and end, spec.status what each does.
+/// A creature's body belongs to the caller, so it asks here how fast it may move, whether it can act, and whether it runs.
+/// </summary>
+public sealed partial class LiveCombat
+{
+    private readonly Dictionary<Foe, Ailing> _ailing = [];
+    private readonly Ailing _own = new();
+    private double _wardLeft, _wardUntil;
+
+    /// <summary>An effect has begun on a foe, or on the player when the foe is null.</summary>
+    public event Action<Foe?, string>? Struck;
+    /// <summary>An effect hurt a foe again, or the player when the foe is null.</summary>
+    public event Action<Foe?, string, double>? Harmed;
+
+    private StatusSpec Status => Spec.Status;
+
+    // ---- creatures --------------------------------------------------------------------
+
+    /// <summary>The effects on a foe, by when they began.</summary>
+    public IReadOnlyCollection<string> Ails(Foe foe) => _ailing.TryGetValue(foe, out var a) ? a.Running.Keys : [];
+    public bool Burning(Foe foe) => Ails(foe).Contains("burn");
+    /// <summary>How fast a foe still moves, and how fast it still attacks, against 1.</summary>
+    public double Moves(Foe foe) => _ailing.TryGetValue(foe, out var a) ? a.Moves(Status) : 1;
+    public double Acts(Foe foe) => _ailing.TryGetValue(foe, out var a) ? a.Acts(Status) : 1;
+    /// <summary>For how many seconds a foe can't act.</summary>
+    public double HelplessFor(Foe foe) => _ailing.TryGetValue(foe, out var a) ? a.HelplessFor(Status, Time) : 0;
+    public bool Flees(Foe foe) => _ailing.TryGetValue(foe, out var a) && a.Flees(Status);
+
+    /// <summary>Put an effect on a foe. False if it does nothing to this one, or not again so soon.</summary>
+    public bool Inflict(Foe foe, string effect, double power = 0, int stacks = 1)
+    {
+        var def = Status.Effects[effect]; if (!foe.Alive || Fallen || def.NotOn.Contains(foe.Def.Tier)) return false;
+        Join(foe); if (!_ailing.TryGetValue(foe, out var a)) _ailing[foe] = a = new Ailing();
+        if (a.Begin(Status, effect, Time, power, stacks, def.Control ? Status.ControlOnTier.GetValueOrDefault(foe.Def.Tier, 1) : 1) <= 0) return false;
+        if (def.Helpless) foe.NextAttack = Math.Max(foe.NextAttack, a.Running[effect].Until);
+        Struck?.Invoke(foe, effect);
+        return true;
+    }
+
+    /// <summary>What a skill does to a foe besides hurting it. <paramref name="power"/> is that of the whole hit.</summary>
+    private void Inflict(Foe foe, SkillDef skill, double power) { if (skill.Inflicts is { } i && foe.Alive) Inflict(foe, i.Status, power * i.Share, i.Stacks); }
+    /// <summary>How much of a skill's power lands at once.</summary>
+    private static double AtOnce(SkillDef skill) => 1 - (skill.Inflicts?.Share ?? 0);
+
+    // ---- the player -------------------------------------------------------------------------
+
+    /// <summary>The effects on the player, with the seconds each still lasts.</summary>
+    public IReadOnlyList<(string Effect, double Seconds)> OwnAils => [.. _own.Running.Select(r => (r.Key, Math.Max(0, Status.Effects[r.Key].Harms ? r.Value.Next + r.Value.Left - 1 - Time : r.Value.Until - Time)))];
+    /// <summary>The player can't act.</summary>
+    public bool Helpless => _own.HelplessFor(Status, Time) > 0;
+    /// <summary>The player can't leave the spot.</summary>
+    public bool Rooted => _own.Moves(Status) <= 0;
+    /// <summary>Fear moves the player away from this creature.</summary>
+    public Foe? RunsFrom => _own.Running.Where(r => Status.Effects[r.Key].Flees).Select(r => r.Value.By).FirstOrDefault();
+    /// <summary>How fast effects let the player move, whatever else they are doing.</summary>
+    public double Freedom => _own.Moves(Status);
+    private bool Stuck => Fallen || Helpless;
+
+    /// <summary>Put an effect on the player.</summary>
+    public bool Suffer(string effect, double power = 0, int stacks = 1, Foe? by = null)
+    {
+        if (Fallen || Untouchable || _own.Begin(Status, effect, Time, power, stacks, by: by) <= 0) return false;
+        if (Status.Effects[effect].Helpless) { StopCasting(); StopTaking(); LowerGuard(); CurrentSwing = null; CurrentTechnique = null; }
+        Struck?.Invoke(null, effect);
+        return true;
+    }
+
+    /// <summary>End effects on the player, such as a bleed under a bandage.</summary>
+    private void Cure(IEnumerable<string> effects) { foreach (var id in effects) _own.Running.Remove(id); }
+
+    /// <summary>What a creature's blow leaves behind once it has come through. A guard keeps it off.</summary>
+    private void SufferFrom(Foe foe, bool melee) { if (Leaves(foe, melee) is { } i) Suffer(i.Status, by: foe); }
+    private CreatureInflicts? Leaves(Foe foe, bool melee) => _c.Config.Assumed.LiveCreatures.Inflicts.GetValueOrDefault(foe.Def.Id) is { } i && !(melee && i.OnlySpells) ? i : null;
+
+    /// <summary>A shield of this power takes what comes, for a while. A new one replaces the old if it holds more.</summary>
+    public void RaiseWard(double power) { var holds = power * Status.ShieldPerPower * LifeEngine.Derive(Life).AttackScalar; if (holds >= WardLeft) { _wardLeft = holds; _wardUntil = Time + Status.ShieldSeconds; } }
+    public double WardLeft => Time < _wardUntil ? _wardLeft : 0;
+    private double WardTakes(double damage) { var taken = Math.Min(damage, WardLeft); if (taken > 0) _wardLeft -= taken; return taken; }
+
+    /// <summary>Whether a blow goes wide because its striker can't see. The dice are only thrown when it can't.</summary>
+    private bool GoesWide(Ailing? a) => a is not null && a.Misses(Status) is > 0 and var chance && _rng.NextDouble() < chance;
+
+    // ---- time -----------------------------------------------------------------------------------
+
+    /// <summary>Something still eats at the player, so the fight isn't over.</summary>
+    private bool Hurting => _own.Running.Keys.Any(id => Status.Effects[id].Harms);
+
+    private void AdvanceAilments()
+    {
+        foreach (var (foe, a) in _ailing.ToList())
+        {
+            a.Fade(Status, Time);
+            foreach (var id in a.Running.Keys.ToList())
+                while (foe.Alive && !Fallen && a.Running.GetValueOrDefault(id) is { Left: > 0 } it && Time >= it.Next)
+                {
+                    if (it.Left <= 1) a.Running.Remove(id); else { it.Left--; it.Next++; }
+                    var damage = Deal(foe, it.Power * it.Stacks, 0, physical: Status.Effects[id].Physical, blow: false, lingers: true); Harmed?.Invoke(foe, id, damage);
+                }
+            if (!foe.Alive || a.Forgettable(Status, Time)) _ailing.Remove(foe);
+        }
+        _own.Fade(Status, Time);
+        foreach (var id in _own.Running.Keys.ToList())
+            while (!Fallen && _own.Running.GetValueOrDefault(id) is { Left: > 0 } it && Time >= it.Next)
+            {
+                if (it.Left <= 1) _own.Running.Remove(id); else { it.Left--; it.Next++; }
+                Linger(id, it);
+            }
+        if (Fallen) _own.Running.Clear();
+    }
+
+    /// <summary>An effect hurts the player again. It can kill, but only in a fight.</summary>
+    private void Linger(string id, Ailment it)
+    {
+        var stats = LifeEngine.Derive(Life); var damage = Formulas.Damage(Spec.Combat, it.Power * it.Stacks, it.By?.Lf ?? 1, Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor)) * Variance();
+        if (id == "burn" && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - _c.Config.Assumed.SkillEffects.FireResistanceReduction;
+        damage -= WardTakes(damage); Wake();
+        Life.Hp = Math.Max(!InFight || it.By is { } by && GiftKeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); Harmed?.Invoke(null, id, damage);
+        if (!InFight) return;
+        _lastBlow = Time; _result.DamageTaken += damage; if (id == "burn") _result.FireDamage += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
+        if (Fallen) Falls(it.By);
+    }
+
+    /// <summary>Damage wakes the player.</summary>
+    private void Wake() => Wake(_own);
+    private void Wake(Ailing a) { foreach (var id in a.Running.Keys.Where(id => Status.Effects[id].EndsWhenHurt).ToList()) { a.Running.Remove(id); a.ControlEnds = Math.Min(a.ControlEnds, Time); } }
+}

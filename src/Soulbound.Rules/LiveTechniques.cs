@@ -73,7 +73,7 @@ public sealed partial class LiveCombat
         GiftAfterBlow(foe, stats);
         // The birthright of the same name is the stronger of the two, and two effects of one name never stack.
         if (_windSpent || Life.Hp >= Number(SecondWind, "belowHp") * stats.MaxHp || Borrowing || Holds(SecondWind) || !Stirs(SecondWind)) return;
-        _windSpent = true; Life.Hp += Number(SecondWind, "heal") * stats.MaxHp; CountUse(SecondWind); SkillStirred?.Invoke(SecondWind);
+        _windSpent = true; Heal(Number(SecondWind, "heal") * stats.MaxHp); CountUse(SecondWind); SkillStirred?.Invoke(SecondWind);
     }
 
     /// <summary>Back from the brink: a foe's blow left almost nothing, and the player is well again without having fallen.</summary>
@@ -153,7 +153,7 @@ public sealed partial class LiveCombat
     /// <summary>Leave the fight's reach at once, even in the middle of a swing. The caller moves the player.</summary>
     private SkillUse Retreat()
     {
-        if (Fallen || Dodging || Time < _busyUntil && CurrentSwing is null) return SkillUse.Busy;
+        if (Stuck || Rooted || Dodging || Time < _busyUntil && CurrentSwing is null) return SkillUse.Busy;
         if (!InFight) return SkillUse.NoTarget;
         if (RetreatReadyIn > 0) return SkillUse.NotReady;
         if (!CanPay(TacticalRetreat)) return SkillUse.NotEnoughWill;
@@ -170,7 +170,7 @@ public sealed partial class LiveCombat
     /// <summary>A dash on a gust of wind. It is no dodge: a blow that reaches the player still lands. The caller moves the player.</summary>
     private SkillUse Gust()
     {
-        if (Fallen || Dodging || Time < _busyUntil) return SkillUse.Busy;
+        if (Stuck || Rooted || Dodging || Time < _busyUntil) return SkillUse.Busy;
         if (Resting(GustStep)) return SkillUse.NotReady;
         if (!CanPay(GustStep)) return SkillUse.NotEnoughMotes;
         LowerGuard(); Pay(GustStep); CurrentSwing = null; if (ComesApart(GustStep)) return SkillUse.CameApart; CountUse(GustStep);
@@ -186,7 +186,7 @@ public sealed partial class LiveCombat
 
     private SkillUse RaiseShield()
     {
-        if (Fallen || Dodging || Time < _busyUntil) return SkillUse.Busy;
+        if (Stuck || Dodging || Time < _busyUntil) return SkillUse.Busy;
         if (!CanPay(ManaShield)) return SkillUse.NotEnoughMotes;
         LowerGuard(); Pay(ManaShield); CurrentSwing = null; if (ComesApart(ManaShield)) return SkillUse.CameApart; CountUse(ManaShield);
         _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Number(ManaShield, "lastsSeconds");   // again renews it, and never adds up

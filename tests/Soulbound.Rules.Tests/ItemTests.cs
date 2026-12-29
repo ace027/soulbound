@@ -9,32 +9,42 @@ public class ItemTests
     private static Gear Piece(string kind, string material, string quality = "standard", string? aspect = null, double condition = 1) => new() { Kind = kind, Material = material, Quality = quality, Aspect = aspect, Condition = condition };
 
     /// <summary>A life with these things in hand and on its body.</summary>
-    private static LiveCombat With(Gear? main, Gear? off = null, Gear? suit = null, string race = "human", int seed = 1, params string[] skills)
+    private static LiveCombat With(Gear? main, Gear? off = null, Gear? suit = null, string race = "human", int seed = 1, bool even = true, params string[] skills)
     {
         var life = NewLife(race); foreach (var id in skills) life.Skills[id] = new SkillState { Id = id };
-        life.CurrentRegion = "sunfields"; life.Belongings = new Belongings { Main = main, Off = off, Suit = suit }; return new LiveCombat(Content, life, Content.Regions["sunfields"], new SavedLuck((ulong)seed));
+        life.CurrentRegion = "sunfields"; life.Belongings = new Belongings { Main = main, Off = off, Suit = suit }; return new LiveCombat(Content, life, Content.Regions["sunfields"], even ? new Even() : new SavedLuck((ulong)seed));
     }
     private static Foe Endless(string id = "dire_boar", double armor = 10) => new() { Def = Content.Creatures[id], Level = 1, Lf = 1, Hp = 1e9, MaxHp = 1e9, Armor = armor };
     private static Gear Sword => Piece("sword", "iron");
     private static Gear Jerkin => Piece("jerkin", "leather");
 
-    /// <summary>One whole chain on a foe: its damage, how long it took and the Will it earned.</summary>
+    /// <summary>Luck that is always the same, so two blows of the same power hurt the same.</summary>
+    private sealed class Even : Random { public override double NextDouble() => 0.5; protected override double Sample() => 0.5; }
+
+    /// <summary>One whole chain on a foe: its damage with what bleeds out later, how long it took and the Will it earned.</summary>
     private static (double Damage, double Seconds, double Will) Chain(LiveCombat f, Foe? foe = null)
     {
-        foe ??= Endless(); double damage = 0, seconds = 0, will = f.Will;
+        foe ??= Endless(); double damage = 0, seconds = 0, will = f.Will; f.Harmed += (_, _, d) => damage += d;
         for (var i = 0; i < 3; i++) { var swing = f.StartSwing()!; damage += swing.Shot ? f.ArrowLands(swing, foe) : f.SwingLands(foe); seconds += swing.Seconds; f.Advance(swing.Seconds + 1e-9); }
-        return (damage, seconds, f.Will - will);
+        will = f.Will - will; f.Advance(6); return (damage, seconds, will);
     }
 
     // ---- as today --------------------------------------------------------------------
+
+    /// <summary>The game's content as it was before there were status effects in play, but for those that were there from the start.</summary>
+    private static readonly Lazy<ContentSet> Quiet = new(() =>
+    {
+        var c = ContentSet.Load(DataDir); c.Gear["sword"].LastBlowBleeds = 0; c.Config.Spec.Healing.RestAfterSeconds = 0; c.Config.Assumed.LiveCreatures.Inflicts.Clear();
+        foreach (var s in c.Skills.Values) s.Inflicts = null; return c;
+    });
 
     /// <summary>Two minutes of a fight with everything a hand can do, told to the last digit.</summary>
     private static string Told(LifeState life, ulong seed, bool kit)
     {
         string[] skills = ["power_strike", "ember_touch", "ember_bolt", "tide_bolt", "gust_step", "mana_shield", "second_wind", "berserker", "adrenaline", "counterblow", "parry", "battle_cry", "tactical_retreat", "backstab", "feint", "unarmed_mastery"];
-        foreach (var id in skills) life.Skills[id] = new SkillState { Id = id }; life.LifeLevel = 9; if (kit) Outfit.Begin(life, Outfit.FirstWeapons(TestData.Content).First(g => g.Kind == "sword")); life.Hp = LifeEngine.Derive(life).MaxHp; life.Motes = LifeEngine.Derive(life).MaxMotes;
-        var luck = new SavedLuck(seed); var hands = new Random((int)seed); var f = new LiveCombat(TestData.Content, life, TestData.Content.Regions["sunfields"], luck); Bolt? bolt = null; double dealt = 0, taken = 0, will = 0, motes = 0; int landed = 0, dodged = 0;
-        var foes = new[] { "dire_boar", "bandit", "rune_guardian" }.Select(id => { var m = Combat.MakeFoe(TestData.Content, TestData.Content.Creatures[id], 7); return new Foe { Def = m.Def, Level = 7, Lf = m.Lf, Armor = m.Armor, MaxHp = 1e9, Hp = 1e9 }; }).ToList();
+        foreach (var id in skills) life.Skills[id] = new SkillState { Id = id }; life.LifeLevel = 9; if (kit) Outfit.Begin(life, Outfit.FirstWeapons(life.Content).First(g => g.Kind == "sword")); life.Hp = LifeEngine.Derive(life).MaxHp; life.Motes = LifeEngine.Derive(life).MaxMotes;
+        var luck = new SavedLuck(seed); var hands = new Random((int)seed); var f = new LiveCombat(life.Content, life, life.Content.Regions["sunfields"], luck); Bolt? bolt = null; double dealt = 0, taken = 0, will = 0, motes = 0; int landed = 0, dodged = 0;
+        var foes = new[] { "dire_boar", "bandit", "rune_guardian" }.Select(id => { var m = Combat.MakeFoe(life.Content, life.Content.Creatures[id], 7); return new Foe { Def = m.Def, Level = 7, Lf = m.Lf, Armor = m.Armor, MaxHp = 1e9, Hp = 1e9 }; }).ToList();
         for (var i = 0; i < 7200; i++)
         {
             switch (hands.Next(24))
@@ -49,7 +59,7 @@ public class ItemTests
         return FormattableString.Invariant($"{landed} {dodged} {dealt:F6} {taken:F6} {will:F6} {motes:F6} {life.Hp:F6} {f.MoveMultiplier:F6} {luck.State}");
     }
 
-    /// <summary>These lines were written down by the game as it was before there was any gear (dev 2663fd2). A Standard sword and Standard light armor must never change them, nor may a Slime's own blows.</summary>
+    /// <summary>These lines were written down by the game as it was before there was any gear (dev 2663fd2). A Standard sword and Standard light armor must never change them, nor may a Slime's own blows, once bleeding, burning touches and the wait before resting are taken away.</summary>
     [Theory]
     [InlineData("human", "338 29 2818.327818 672.272753 498175.212206 272010.000000 205.167247 1.000000 17882216588444012852")]
     [InlineData("elf", "337 29 2812.753897 678.824670 687745.043361 272010.000000 61.975330 1.000000 6481501769120814367")]
@@ -59,8 +69,9 @@ public class ItemTests
     [InlineData("slime", "338 29 3087.401065 806.727304 564030.706081 200010.000000 77.752696 1.000000 17882216588444012852")]   // with its own body, because it holds nothing
     public void AFightInStandardLightArmorIsExactlyWhatItWasBeforeGear(string race, string before)
     {
-        Assert.Equal(before, Told(NewLife(race), 11, kit: false));
-        Assert.Equal(before, Told(NewLife(race), 11, kit: true));
+        LifeState Life() => LifeEngine.Create(Quiet.Value, Quiet.Value.Races[race], 0);
+        Assert.Equal(before, Told(Life(), 11, kit: false));
+        Assert.Equal(before, Told(Life(), 11, kit: true));
     }
 
     [Fact]
@@ -170,7 +181,7 @@ public class ItemTests
         Assert.Equal((1.0, 1.0, 0.97, 0.92), (Speed("robes", "linen"), Speed("jerkin", "leather"), Speed("mail", "iron"), Speed("plate", "iron")));
         (int Lost, double Motes) Cast(Gear suit)
         {
-            var f = With(Sword, suit: suit, seed: 5, skills: ["ember_bolt"]); var lost = 0; f.Fizzled += () => lost++; var spent = 0.0; var gone = 0;
+            var f = With(Sword, suit: suit, seed: 5, even: false, skills: ["ember_bolt"]); var lost = 0; f.Fizzled += () => lost++; var spent = 0.0; var gone = 0;
             for (var i = 0; i < 4000; i++) { f.Life.Motes = f.MaxMotes; Assert.Equal(SkillUse.Started, f.StartSkill("ember_bolt", [])); f.Advance(0.36); var before = f.Life.Motes; if (f.Release() is null) gone++; spent += before - f.Life.Motes; f.Advance(1); }
             Assert.Equal(gone, lost); return (lost, spent / 4000);
         }
@@ -211,7 +222,7 @@ public class ItemTests
     /// </summary>
     private static (double Armed, double Clad, double Hours) OnLootAlone(int seed)
     {
-        var f = With(Sword, suit: Jerkin, race: "goblin", seed: seed); var own = f.Life.Belongings!; double swung = 0, armed = 0, clad = 0; var fights = 0;
+        var f = With(Sword, suit: Jerkin, race: "goblin", seed: seed, even: false); var own = f.Life.Belongings!; double swung = 0, armed = 0, clad = 0; var fights = 0;
         string[] round = ["dire_boar", "dire_boar", "goblin_raider", "bandit", "dire_boar", "dire_boar", "goblin_raider", "bandit", "dire_boar", "dire_boar", "goblin_raider", "dire_boar"];
         for (; fights < 60 * 150; fights++)   // the test bot has about 150 fights in an hour
         {

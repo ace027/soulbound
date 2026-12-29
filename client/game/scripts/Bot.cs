@@ -24,16 +24,19 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false)
     private static int Skill(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight, Creature foe, float gap)
     {
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && (bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i] switch
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i] switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
             "mana_shield" => fight.ShieldSecondsLeft < 0.5 && gap < 8,
+            "light_flare" => gap < 4,
             "backstab" => gap < 4 && foe.OffFace(me.Position) > 130,
             _ => gap < 5,
         })) return i + 1;
         return 0;
     }
+
+    private static bool Hurt(LiveCombat fight, double below) => fight.Life.Hp < below * LifeEngine.Derive(fight.Life).MaxHp;
 
     /// <summary>Badly hurt, and a blow is about to land: leap back, if the bar has that.</summary>
     private static int Retreat(LiveCombat fight, float blow) => blow < 0.3f && fight.Life.Hp < 0.3 * LifeEngine.Derive(fight.Life).MaxHp && fight.CanPay("tactical_retreat") && !fight.Resting("tactical_retreat") ? System.Linq.Enumerable.ToList(fight.SkillBar).IndexOf("tactical_retreat") + 1 : 0;
@@ -44,7 +47,13 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false)
         foreach (var b in creatures) { if (!b.Solid || !b.Visible || b.Hidden || !b.Angry && !b.Hostile || Mathf.Abs(b.Position.Y - me.Position.Y) > 6) continue; var d = b.Position.DistanceTo(me.Position) - (b.Angry ? 50 : 0); if (d < best) { best = d; foe = b; } }
         if (foe is null || me.Down) return want;
         var life = fight.Life;
-        if (!careless && !fight.InFight && life.Hp < LifeEngine.Derive(life).MaxHp * 0.8) return want;   // catch a breath first
+        if (!careless && !fight.InFight && Hurt(fight, 0.8))   // catch a breath first, and mend if it can
+        {
+            for (var i = 0; i < fight.SkillBar.Count; i++) if (fight.Mends(fight.SkillBar[i]) && fight.CanPay(fight.SkillBar[i])) want.Skill = i + 1;
+            return want;
+        }
+        // Nearly down: drink, unless a blow is about to land.
+        if (!careless && Hurt(fight, 0.35) && fight.AtHand == "healing_draught" && fight.PotionReadyIn <= 0 && fight.Taking is null && foe.BlowIn is not < 0.6f) want.Take = true;
         var to = foe.Position - me.Position; to.Y = 0; var gap = to.Length();
         if (!careless && foe.BlowIn is { } blow && gap < Mathf.Max(5, foe.Reach + 1))
         {
