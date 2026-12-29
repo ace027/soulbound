@@ -547,6 +547,8 @@ public sealed class TrialsAssumed
     public double EliteReturnMinutes { get; set; }
     /// <summary>The same for champions, and for anything stronger.</summary>
     public double ChampionReturnMinutes { get; set; }
+    /// <summary>The old fault, for the "before" side of run 36: a spirit's spells cost it nothing.</summary>
+    public bool SpiritsCastFree { get; set; }
 }
 
 public sealed class BotsAssumed
