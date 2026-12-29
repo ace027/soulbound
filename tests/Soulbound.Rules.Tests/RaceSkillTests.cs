@@ -313,7 +313,8 @@ public class RaceSkillTests
     public void SomeHaveTwoBodies()
     {
         var (_, guise) = Born("wyrmling", "wise_wyrmling", "lorebound_wyrmling", "dragon_sage", "archon_wyrm", "sage_wyrm", "dragon_in_guise"); Assert.Equal(("dragonkin", true, false), (guise.Body.Category, guise.Body.NoHands, guise.WelcomeInTowns)); Assert.Null(guise.Shifts(true)); Assert.Equal(3, guise.Shifts(false));
-        guise.Record.Shifted = true; Assert.Equal(("humanoid", false, false, true, true), (guise.Body.Category, guise.Body.NoHands, guise.Body.NoGear, guise.WelcomeInTowns, guise.Speaks)); guise.Record.Shifted = false; Assert.False(guise.WelcomeInTowns);
+        guise.Record.Shifted = true; Assert.Equal(("humanoid", false, false, true, true), (guise.Body.Category, guise.Body.NoHands, guise.Body.NoGear, guise.WelcomeInTowns, guise.Speaks)); Assert.Null(guise.Move("breath")); guise.Record.Shifted = false; Assert.False(guise.WelcomeInTowns); Assert.NotNull(guise.Move("breath"));
+        var (_, winged) = Born("wyrmling", "young_dragon", "sage_wyrm", "dragon_in_guise"); Assert.NotNull(winged.Flies); winged.Record.Shifted = true; Assert.Null(winged.Flies);
         var (_, reborn) = Born("dragonblood", "scaled", "scalebound", "awakened_blood", "winged_heir", "half_dragon", "dragon_reborn"); Assert.Null(reborn.Body.NoGear); reborn.Record.Shifted = true; Assert.Equal((true, true, true), (reborn.Body.NoGear, reborn.Big, reborn.Speaks)); Assert.Null(Born("drake").Now.Shifts(false));
     }
 

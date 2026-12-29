@@ -48,7 +48,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     public RaceRecord Record => record;
     public IReadOnlyList<RaceSkillDef> Skills { get { Read(); return _skills!; } }
     public RaceBodyDef Body { get { Read(); return _body!; } }
-    private void Read() { if (_forms == life.FormsTaken.Count && _shifted == record.Shifted) return; _forms = life.FormsTaken.Count; _shifted = record.Shifted; _skills = RaceSkills.Awake(life); _body = RaceSkills.BodyOf(life, _shifted); }
+    private void Read() { if (_forms == life.FormsTaken.Count && _shifted == record.Shifted) return; _forms = life.FormsTaken.Count; _shifted = record.Shifted; _skills = RaceSkills.Awake(life, _shifted); _body = RaceSkills.BodyOf(life, _shifted); }
     private IEnumerable<T> All<T>(Func<RaceSkillDef, T?> of) where T : class => Skills.Select(of).OfType<T>();
     /// <summary>Bonuses of one kind don't add up, whichever skills they come from: the best of those that work now counts. That is the newest, because a tree's later numbers are higher.</summary>
     private static double Best(IEnumerable<double> of) => of.DefaultIfEmpty(0).Max();

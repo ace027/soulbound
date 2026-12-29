@@ -77,6 +77,8 @@ public sealed class RaceBodyDef
     public RaceEats? Eats { get; set; }
     public RaceFlight? Flies { get; set; }
     public RaceGlide? Glides { get; set; }
+    /// <summary>This body has no wings, whatever its forms gave it.</summary>
+    public bool? NoWings { get; set; }
     /// <summary>What it takes of anything that hits everyone in an area.</summary>
     public double? AreaTaken { get; set; }
     public bool? Drowns { get; set; }
@@ -491,7 +493,7 @@ public static class RaceSkills
     public static List<RaceSkillDef> Of(LifeState l) => [.. l.FormsTaken.Prepend(l.Race.Id).Select(id => l.Content.RaceSkills.ByForm.GetValueOrDefault(id)).OfType<RaceSkillDef>()];
 
     /// <summary>Those that this body can use now.</summary>
-    public static List<RaceSkillDef> Awake(LifeState l) { var all = Of(l); return all.Exists(s => s.Needs is not null) && BodyOf(l).Category is var now ? [.. all.Where(s => s.Needs is null || s.Needs == now)] : all; }
+    public static List<RaceSkillDef> Awake(LifeState l, bool shifted = false) { var all = Of(l); return all.Exists(s => s.Needs is not null) && BodyOf(l, shifted).Category is var now ? [.. all.Where(s => s.Needs is null || s.Needs == now)] : all; }
 
     /// <summary>What this life's body can and can't do now: its category, its race, and what each form changed, the newest last. Shifted: it wears its other body.</summary>
     public static RaceBodyDef BodyOf(LifeState l, bool shifted = false)
@@ -505,8 +507,9 @@ public static class RaceSkills
             now.Immune = [.. now.Immune.Union(by.Immune)]; now.Carries = [.. now.Carries.Union(by.Carries)]; now.TradesWith = [.. now.TradesWith.Union(by.TradesWith)]; now.NoConflict = [.. now.NoConflict.Union(by.NoConflict)]; now.Wears = [.. now.Wears.Union(by.Wears)];
             now.PhysicalTaken = by.PhysicalTaken ?? now.PhysicalTaken; now.PhysicalDealt = by.PhysicalDealt ?? now.PhysicalDealt; now.ConsecratedPerSecond = by.ConsecratedPerSecond ?? now.ConsecratedPerSecond;
             now.SunPerSecond = by.SunPerSecond ?? now.SunPerSecond; now.SunLeaves = by.SunLeaves ?? now.SunLeaves; now.Sun = by.Sun ?? now.Sun; now.NoItems = by.NoItems ?? now.NoItems; now.TownAtNight = by.TownAtNight ?? now.TownAtNight;
-            now.Towns = by.Towns ?? now.Towns; now.Big = by.Big ?? now.Big; now.SuitShare = by.SuitShare ?? now.SuitShare; now.Speed = by.Speed ?? now.Speed; now.Speaks = by.Speaks ?? now.Speaks; now.HealingItems = by.HealingItems ?? now.HealingItems; now.PotionsHealFully = by.PotionsHealFully ?? now.PotionsHealFully; now.BodyRunes = by.BodyRunes ?? now.BodyRunes; now.NoGear = by.NoGear ?? now.NoGear; now.NoHands = by.NoHands ?? now.NoHands; now.CarryShare = by.CarryShare ?? now.CarryShare; now.Eats = by.Eats ?? now.Eats; now.Flies = by.Flies ?? now.Flies; now.Glides = by.Glides ?? now.Glides; now.AreaTaken = by.AreaTaken ?? now.AreaTaken; now.Drowns = by.Drowns ?? now.Drowns; now.HuntedMeters = by.HuntedMeters ?? now.HuntedMeters; now.WyrmHunters = by.WyrmHunters ?? now.WyrmHunters; now.WindingDays = by.WindingDays ?? now.WindingDays; now.Unwound = by.Unwound ?? now.Unwound; now.MouthWeight = by.MouthWeight ?? now.MouthWeight; now.BodyRunesAtLeast = by.BodyRunesAtLeast ?? now.BodyRunesAtLeast;
+            now.Towns = by.Towns ?? now.Towns; now.Big = by.Big ?? now.Big; now.SuitShare = by.SuitShare ?? now.SuitShare; now.Speed = by.Speed ?? now.Speed; now.Speaks = by.Speaks ?? now.Speaks; now.HealingItems = by.HealingItems ?? now.HealingItems; now.PotionsHealFully = by.PotionsHealFully ?? now.PotionsHealFully; now.BodyRunes = by.BodyRunes ?? now.BodyRunes; now.NoGear = by.NoGear ?? now.NoGear; now.NoHands = by.NoHands ?? now.NoHands; now.CarryShare = by.CarryShare ?? now.CarryShare; now.Eats = by.Eats ?? now.Eats; now.Flies = by.Flies ?? now.Flies; now.Glides = by.Glides ?? now.Glides; now.AreaTaken = by.AreaTaken ?? now.AreaTaken; now.Drowns = by.Drowns ?? now.Drowns; now.NoWings = by.NoWings ?? now.NoWings; now.HuntedMeters = by.HuntedMeters ?? now.HuntedMeters; now.WyrmHunters = by.WyrmHunters ?? now.WyrmHunters; now.WindingDays = by.WindingDays ?? now.WindingDays; now.Unwound = by.Unwound ?? now.Unwound; now.MouthWeight = by.MouthWeight ?? now.MouthWeight; now.BodyRunesAtLeast = by.BodyRunesAtLeast ?? now.BodyRunesAtLeast;
         }
+        if (now.NoWings == true) { now.Flies = null; now.Glides = null; }
         return now;
     }
 
