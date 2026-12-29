@@ -27,6 +27,8 @@ public sealed partial class Folk : Node3D
         ["market"] = In(8.4f, -12, 340), ["board"] = In(-4.4f, -14.6f, 20), ["square"] = In(1.5f, 11.5f, 180), ["square_corner"] = In(-7.4f, 7.6f, 135), ["bench"] = In(6.3f, 5.6f, 225), ["shrine"] = In(-4.6f, 0, 90), ["fountain"] = In(-9.4f, -6, 120), ["cart"] = In(-35, 3, 200),
         ["west_farm"] = (Land.Farm + new Vector2(5, 4), 60), ["west_field"] = (Land.Farm + new Vector2(-1, 11), 0), ["east_farm"] = (Land.EastFarm + new Vector2(-1.5f, -1), 250), ["mill_hill"] = (new(-121, 248), 200), ["meadow"] = (new(66, 188), 160), ["bridge"] = (new(15.4f, 143), 160),
     };
+    /// <summary>Where guests of the inn stand in threes and fours in the evening, between its door and the main street.</summary>
+    private static readonly Vector2[] Tables = [.. new Vector2[] { new(10.8f, -17.6f), new(6.2f, -21.8f), new(10.6f, -23) }.Select(t => Land.Town + t)];
     private static (Vector2, float) In(float x, float z, float facing) => (Land.Town + new Vector2(x, z), facing);
 
     /// <summary>Doors people live behind, a step in front of each.</summary>
@@ -35,7 +37,7 @@ public sealed partial class Folk : Node3D
 
     public void Setup(World world, ContentSet content)
     {
-        _world = world; var taken = new Dictionary<string, List<Vector2>>(); var door = 0;
+        _world = world; var taken = new Dictionary<string, List<Vector2>>(); var door = 0; var guests = 0;
         // The closest free ground to where they mean to stand, a little apart from whoever is there at the same time.
         Vector2 Near(Vector2 at, params string[] when)
         {
@@ -46,8 +48,9 @@ public sealed partial class Folk : Node3D
         foreach (var def in content.People.People)
         {
             var home = OwnDoors.TryGetValue(def.Id, out var own) ? own : def.Home == People.TownHome ? Doors[door++ % Doors.Length] : Spots[def.Night == "home" ? def.Evening : def.Night].At;
+            (Vector2, float) Guest() { var n = guests++; var table = Tables[n % Tables.Length]; var at = Near(table + Vector2.FromAngle(n / Tables.Length * Mathf.Tau / 4 + n % Tables.Length) * 1.2f, "evening"); var to = table - at; return (at, Mathf.RadToDeg(Mathf.Atan2(to.X, to.Y))); }
             (Vector2, float) Place(string id, params string[] when) => id == "home" ? (Near(home, "door"), 0) : (Near(Spots[id].At, when), Spots[id].Facing);
-            var day = Place(def.Work, def.Evening != def.Work ? ["day"] : def.Night != def.Evening ? ["day", "evening"] : ["day", "evening", "night"]); var evening = def.Evening == def.Work ? day : Place(def.Evening, "evening"); var night = def.Night == def.Evening ? evening : Place(def.Night, "night");
+            var day = Place(def.Work, def.Evening != def.Work ? ["day"] : def.Night != def.Evening ? ["day", "evening"] : ["day", "evening", "night"]); var evening = def.Evening == def.Work ? day : def.Evening == "inn" ? Guest() : Place(def.Evening, "evening"); var night = def.Night == def.Evening ? evening : Place(def.Night, "night");
             var p = new Person(); AddChild(p); p.Setup(world, def, People.Name(content, def, world.Seed), day, evening, night, _all.Count); _all.Add(p);
         }
     }

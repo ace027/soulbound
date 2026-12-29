@@ -3013,6 +3013,7 @@
     "ui.talk.talked": "{0} will remember this talk",
     "ui.talk.traits": "Seems {0}",
     "ui.talk.traits.none": "You don't know much about them yet",
+    "ui.talk.wont_listen": "They won't listen",
     "ui.talk.yes.lie": "The guard? Oh. Well, if they're asking.",
     "ui.talk.yes.threaten": "All right! All right. Just step back.",
     "ui.teaches": "Teaches: {0}",

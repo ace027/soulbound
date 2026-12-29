@@ -130,6 +130,15 @@ public class PeopleTests
     }
 
     [Fact]
+    public void AnEnemyListensOnlyToAThreatUntilItIsMended()
+    {
+        var f = Play(); var p = Who("jory_latch"); People.Remember(f.Life, p, "threat"); Assert.Equal(Feeling.Enemy, People.Feels(f.Life, p));
+        foreach (var m in Content.People.Manners.Where(m => m.Kind != "threat")) Assert.Equal(TalkUse.WontListen, f.Ask(p, For("news"), m).Use);
+        Assert.Equal(TalkUse.Done, f.MayAsk(p, For("news"))); Assert.Equal(TalkUse.Done, f.Ask(p, For("news"), By("threaten")).Use);   // being ignored didn't use up the day
+        f = Play(); People.Remember(f.Life, p, "threat"); for (var i = 0; i < 3; i++) f.Chat(p); Assert.Equal(-9, People.Regard(f.Life, p)); Assert.Equal(TalkUse.Done, f.Ask(p, For("news"), By("plain")).Use);
+    }
+
+    [Fact]
     public void NobodyThreatensAChild()
     {
         var f = Play(); var tibb = Who("tibb_millard"); Assert.DoesNotContain(People.Manners(Content, tibb), m => m.Kind == "threat"); Assert.Contains(People.Manners(Content, Who("jory_latch")), m => m.Kind == "threat");

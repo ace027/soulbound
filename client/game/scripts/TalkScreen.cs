@@ -85,7 +85,7 @@ public partial class TalkScreen : CanvasLayer
     private void Ask(RequestDef r)
     {
         _asking = r; _note.Text = ""; _head.Text = Say("manner");
-        Offer([.. People.Manners(_content, _who).Select(m => (m.Id, Say($"manner.{m.Id}"), (string?)(Say("chance", People.Chance(Life, _who, r, m)) + (m.Kind is null ? "" : "  ·  " + Say(m.Kind == "lie" ? "costs.lie" : "costs.threaten"))), true, (Action)(() => Put(r, m)))), ("back", Say("back"), null, true, Main)]);
+        Offer([.. People.Manners(_content, _who).Select(m => (m.Id, Say($"manner.{m.Id}"), (string?)(!People.Listens(Life, _who, m) ? Say("wont_listen") : Say("chance", People.Chance(Life, _who, r, m)) + (m.Kind is null ? "" : "  ·  " + Say(m.Kind == "lie" ? "costs.lie" : "costs.threaten"))), People.Listens(Life, _who, m), (Action)(() => Put(r, m)))), ("back", Say("back"), null, true, Main)]);
     }
 
     private void Gifts()
@@ -141,7 +141,7 @@ public partial class TalkScreen : CanvasLayer
             if (under is not null) { var sub = Hud.Text(Hud.Strong, 12, may ? Hud.Gold : Hud.Dim); sub.Text = under; sub.AutowrapMode = TextServer.AutowrapMode.WordSmart; sub.CustomMinimumSize = new Vector2(232, 0); rows.AddChild(sub); }
             var b = new Button { CustomMinimumSize = new Vector2(256, 50), Disabled = !may, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = may ? Control.FocusModeEnum.All : Control.FocusModeEnum.None };
             foreach (var (state, fill, edge) in new[] { ("normal", Panel, Edge), ("hover", Panel.Lightened(0.08f), Hud.Gold), ("pressed", Panel, Hud.Gold), ("disabled", Panel.Darkened(0.3f), Edge) }) b.AddThemeStyleboxOverride(state, Ui.Box(fill, edge, 10, 12, 6));
-            b.AddThemeStyleboxOverride("focus", Ui.Ring(10)); Ui.Fill(b, rows, 8); Ui.Grow(b, rows, 14); b.Pressed += then; Choices[id] = b; _choices.AddChild(b); if (may) first ??= b;
+            b.AddThemeStyleboxOverride("focus", Ui.Ring(10)); Ui.Fill(b, rows, 8); Ui.Grow(b, rows, 14); b.Pressed += then; Choices[id] = b; _choices.AddChild(b); if (may && id != "threaten") first ??= b;   // nobody should threaten by pressing once too often
         }
         first?.GrabFocus();
     }

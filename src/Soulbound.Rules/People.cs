@@ -115,7 +115,7 @@ public sealed class Acquaintance
 public enum Feeling { Enemy, Stranger, Friend, CloseFriend }
 
 /// <summary>Why a person won't have it, or that they will.</summary>
-public enum TalkUse { Done, NotNow, Refused, AskedToday, ToldAlready, NotForThem, NotHere, GivenToday, TooLittle }
+public enum TalkUse { Done, NotNow, Refused, AskedToday, ToldAlready, NotForThem, WontListen, NotHere, GivenToday, TooLittle }
 
 /// <summary>What people think of a life, and what a request comes to. Nothing here rolls or changes anything but <see cref="Remember"/>.</summary>
 public static class People
@@ -182,6 +182,9 @@ public static class People
     public static bool Speaks(LifeState l, PersonDef p) => p.Outside || p.Home != TownHome || Evolution.WelcomeInTowns(l);
     public const string TownHome = "dawnwick";
 
+    /// <summary>An enemy gives in to a threat, and answers nothing else. Small talk and gifts can still mend it.</summary>
+    public static bool Listens(LifeState l, PersonDef p, MannerDef manner) => manner.Kind == "threat" || Feels(l, p) != Feeling.Enemy;
+
     /// <summary>The ways a request can be put to this person. Nobody threatens a child.</summary>
     public static IEnumerable<MannerDef> Manners(ContentSet c, PersonDef p) => c.People.Manners.Where(m => m.Kind != "threat" || !p.Child);
 }
@@ -223,6 +226,7 @@ public sealed partial class LiveCombat
     {
         if (MayAsk(p, request) is not TalkUse.Done and var why) return new Answer(why);
         if (manner.Kind == "threat" && p.Child) return new Answer(TalkUse.NotForThem);
+        if (!People.Listens(Life, p, manner)) return new Answer(TalkUse.WontListen);   // and so it isn't the day's try
         var works = _rng.NextDouble() * 100 < People.Chance(Life, p, request, manner); var known = People.Known(Life, p);
         known.Asked[request.Id] = People.DayOf(Life); if (works) known.Told.Add(request.Id);
         Line(p); if (manner.Kind == "threat") People.Remember(Life, p, "threat"); else if (manner.Kind == "lie" && !works) People.Remember(Life, p, "lie");
