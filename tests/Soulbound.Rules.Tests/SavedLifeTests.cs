@@ -5,8 +5,8 @@ namespace Soulbound.Rules.Tests;
 
 public class SavedLifeTests
 {
-    private static byte[] Bytes(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); return room.ToArray(); }
-    private static LifeState Again(byte[] saved) => SavedLife.Read(Content, new BinaryReader(new MemoryStream(saved)));
+    internal static byte[] Bytes(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); return room.ToArray(); }
+    internal static LifeState Again(byte[] saved) => SavedLife.Read(Content, new BinaryReader(new MemoryStream(saved)));
 
     /// <summary>Sets every property that can be set to something it doesn't start with, so a property added later is covered without touching this test.</summary>
     private static void Fill(object o, ref int next)
