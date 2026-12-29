@@ -152,6 +152,13 @@ public class ExertionTests
     [InlineData("slayer", 0.25)]
     public void ACliffIsNoShortcutPastABigCreature(string creature, double share) => Assert.Equal(share, Falls.Share(Content, Content.Creatures[creature], 30), 9);
 
+    [Fact]
+    public void ElasticBodyLandsSoftlyAndWaterBreathingNeedsNoAir()
+    {
+        var slime = With("slime"); Assert.Equal(1, Falls.Share(slime, 30)); slime.FormsTaken.Add("elder_slime"); Assert.Equal(0, Falls.Share(slime, 30));
+        var e = new Exertion(With(skills: "water_breathing")); Assert.Equal(0, e.Advance(600, under: true)); Assert.Equal(30, e.Breath);
+    }
+
     // ---- saving ----------------------------------------------------------------------
 
     [Fact]
