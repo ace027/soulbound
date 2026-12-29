@@ -1,0 +1,192 @@
+namespace Soulbound.Rules;
+
+/// <summary>One piece of work is done. Quality is null when it was ruined, and what is left of the materials is in <paramref name="Got"/>.</summary>
+public sealed record Finished(Recipe Recipe, string? Quality, Find Got, EncounterSummary Summary);
+
+/// <summary>
+/// Gathering, work at a station, repair kits, taking gear apart, and what potions do for a while. <see cref="Crafting"/> knows what can be made and how well.
+/// The caller knows where things grow and where stations stand, and stops the work when the player walks away.
+/// </summary>
+public sealed partial class LiveCombat
+{
+    private static readonly string[] MaterialGrades = ["common", "fine", "rare", "epic", "legendary"];
+    private string? _gathering, _work;
+    private double _gatheredAt, _repairedAt;
+    private int _workLeft;
+    private Gear? _repairing;
+
+    /// <summary>Something was gathered: what came of it, and what was too heavy to take.</summary>
+    public event Action<string, Find, Find, EncounterSummary>? Gathered;
+    public event Action<Finished>? Made;
+    /// <summary>The work has stopped: it is all done, the materials have run out, or a fight has begun.</summary>
+    public event Action<Recipe, WorkUse>? WorkStopped;
+    /// <summary>A kit has made a piece whole again.</summary>
+    public event Action<Gear>? Repaired;
+
+    private static int TierOf(string grade) => Math.Max(0, Array.IndexOf(MaterialGrades, grade)) + 1;
+
+    // ---- gathering -------------------------------------------------------------------
+
+    public string? Gathering => _gathering;
+    public double GatheringShare => _gathering is null ? 0 : Math.Clamp(1 - (_gatheredAt - Time) / Spec.Gathering.Seconds, 0, 1);
+
+    /// <summary>Begin to pick or mine what grows here. The caller clears the spot when <see cref="Gathered"/> comes.</summary>
+    public ItemUse Gather(string material)
+    {
+        if (Life.Belongings is null || _c.Materials[material].Gather is null) return ItemUse.NotHere;
+        if (!AtPeace || Stuck || Deep || Time < _busyUntil || Dodging) return ItemUse.NotNow;
+        if (!Outfit.Fits(Life, Outfit.Weight(_c, _c.Materials[material]))) return ItemUse.TooHeavy;
+        LowerGuard(); CurrentSwing = null; _gathering = material; _gatheredAt = _busyUntil = Time + Spec.Gathering.Seconds;
+        return ItemUse.Done;
+    }
+    /// <summary>The player moved away, or a blow came through.</summary>
+    public void StopGathering() { if (_gathering is null) return; _gathering = null; _busyUntil = Time; }
+
+    private void AdvanceGathering()
+    {
+        if (_gathering is not { } id || Time < _gatheredAt || !_c.Materials.ContainsKey(id)) return;
+        _gathering = null; var s = Spec.Gathering; var m = _c.Materials[id]; var way = m.Gather!; var tier = TierOf(m.Grade);
+        var skill = s.Skills.GetValueOrDefault(way) is { } known && Life.Skills.ContainsKey(known) ? known : null; var find = new Find();
+        find.Add(id, skill is not null && _rng.NextDouble() < s.SecondUnitChance ? 2 : 1);
+        if (_rng.NextDouble() < (skill is null ? s.ShardChance : s.ShardChanceWithSkill.GetValueOrDefault(way, s.ShardChance))) find.Add("shard", 1);
+        if (way == "plant") { Life.Bump(LiveCounters.PlantsPicked); Life.AddDistinct(LiveCounters.Plants, id); } else if (way == "ore") Life.Bump(LiveCounters.OreMined, find.Goods[id]); else if (way == "fish") Life.AddDistinct(LiveCounters.Fish, id);
+        LifeEngine.AbsorbMaterial(Life, id, tier, way == "ore");
+        var sum = new EncounterSummary(); Teach(sum, "gather", id, Spec.Affinity.Base["gather"], tier, true, skill); var left = Take(find); Gathered?.Invoke(id, find, left, sum);
+    }
+
+    /// <summary>One piece of peaceful work: the same event as in the simulator, and practice for the skill it belongs to, weighted as the affinity is.</summary>
+    private void Teach(EncounterSummary sum, string action, string what, double weight, int tier, bool well, string? skill)
+    {
+        var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags[action == "gather" ? "gather" : "craft"], weight, Formulas.WorkRisk(Spec.Affinity.Risk, Region.DangerTier, Life.Stage), Formulas.Context(action, what, Region.Id), well ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, tier);
+        if (skill is not null) LifeEngine.Practice(Life, skill, ev.Weight);
+        sum.Xp = ev.Xp; sum.LevelsGained = LifeEngine.GainXp(Life, ev.Xp); sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
+    }
+
+    // ---- at a station ------------------------------------------------------------------------
+
+    public Recipe? Work => _work is { } id ? _c.Recipes.GetValueOrDefault(id) : null;
+    /// <summary>How many are still to be made, the one in hand included.</summary>
+    public int WorkLeft => _work is null ? 0 : _workLeft;
+    /// <summary>How much of a piece is done, whether it is being worked on or was left.</summary>
+    public double WorkShare(Recipe r) => Life.Begun.GetValueOrDefault(r.Id) / (r.Minutes * 60);
+    public bool HasMaterials(Recipe r) => Life.Belongings is { } own && r.Takes.All(t => own.Goods.GetValueOrDefault(t.Id) >= t.Count);
+
+    /// <summary>What keeps this life from that work, station aside.</summary>
+    public WorkUse CanMake(Recipe r) => Life.Belongings is null ? WorkUse.NotHere : !Crafting.Knows(Life, r) ? WorkUse.Unknown : Life.Begun.ContainsKey(r.Id) ? WorkUse.Ready : Crafting.TooHard(Life, r) ? WorkUse.TooHard : HasMaterials(r) ? WorkUse.Ready : WorkUse.Lacking;
+
+    /// <summary>Begin to make something, or take up what was left. It goes on by itself, one after the other, until <paramref name="count"/> are made or the materials run out.</summary>
+    public WorkUse StartWork(string id, int count = 1)
+    {
+        if (!AtPeace || Stuck) return WorkUse.NotNow; if (count < 1 || !_c.Recipes.TryGetValue(id, out var r)) return WorkUse.NotHere;
+        if (CanMake(r) is not WorkUse.Ready and var why) return why;
+        StopGathering(); _repairing = null; _work = id; _workLeft = count;
+        return WorkUse.Ready;
+    }
+    /// <summary>The player walked away. What is done stays done.</summary>
+    public void StopWork() { _work = null; _workLeft = 0; _repairing = null; }
+
+    private void AdvanceWork(double seconds)
+    {
+        if (_repairing is not null && !AtPeace) _repairing = null;
+        if (_repairing is { } g && Time >= _repairedAt)
+        {
+            _repairing = null; var own = Life.Belongings!;
+            if (own.All.Contains(g) && Crafting.Kit(_c, g) is { } kit && own.Goods.ContainsKey(kit.Id)) { Spend(own, kit.Id, 1); g.Condition = 1; Repaired?.Invoke(g); }
+        }
+        if (Work is not { } r) return;
+        if (!AtPeace || Helpless) { StopWork(); WorkStopped?.Invoke(r, WorkUse.NotNow); return; }
+        for (var needs = r.Minutes * 60; seconds > 0 || _workLeft <= 0;)
+        {
+            if (_workLeft <= 0) { StopWork(); WorkStopped?.Invoke(r, WorkUse.Ready); return; }
+            if (!Life.Begun.ContainsKey(r.Id))
+            {
+                if (CanMake(r) is not WorkUse.Ready and var why) { StopWork(); WorkStopped?.Invoke(r, why); return; }
+                foreach (var (id, count) in r.Takes) Spend(Life.Belongings!, id, count); Life.Begun[r.Id] = 0;
+            }
+            var step = Math.Min(seconds, needs - Life.Begun[r.Id]); seconds -= step;
+            if ((Life.Begun[r.Id] += step) < needs - 1e-9) return;
+            Life.Begun.Remove(r.Id); _workLeft--; Finish(r); if (_work is null) return;
+        }
+    }
+
+    private void Finish(Recipe r)
+    {
+        var quality = Crafting.Roll(Life, r, _rng); var got = new Find(); var sum = new EncounterSummary(); var s = Spec.Crafting;
+        if (quality is null) foreach (var (id, count) in Crafting.Scrap(_c, r)) got.Add(id, count);
+        else if (r.Gear is { } like) got.Gear.Add(new Gear { Kind = like.Kind, Material = like.Material, Aspect = like.Aspect, Quality = quality });
+        else got.Add(Crafting.Variant(_c.Materials[r.Makes], quality), r.Count);
+        // It was made of what the player carried, so it is never too heavy.
+        var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear);
+
+        Life.Bump(Counters.Crafts);
+        if (quality is not null)
+        {
+            if (r.Craft == Crafting.Alchemy) Life.Bump(LiveCounters.PotionsBrewed, r.Count);
+            else if (r.Craft == Crafting.Cooking) Life.AddDistinct(Crafting.Dishes, Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id));
+            else if (r.Craft is { } craft) Life.Bump(craft switch { Crafting.Smithing => LiveCounters.ItemsForged, Crafting.Tailoring => LiveCounters.GarmentsMade, _ => LiveCounters.WoodenMade });
+        }
+        var skill = r.Craft is { } its && Life.Skills.ContainsKey(its) ? its : null; var weight = r.Craft == Crafting.Alchemy ? Spec.Affinity.Base["brew"] : Spec.Affinity.Base["craft"];
+        Teach(sum, r.Craft == Crafting.Alchemy ? "brew" : "craft", r.Id, weight * (r.Minutes <= 1 ? s.ShortWork : 1), TierOf(r.Grade), quality is not null, skill);
+        Made?.Invoke(new Finished(r, quality, got, sum));
+    }
+
+    // ---- gear ------------------------------------------------------------------------------------
+
+    /// <summary>The piece a kit is being used on, and how far along that is.</summary>
+    public Gear? Repairing => _repairing;
+    public double RepairShare => _repairing is null ? 0 : Math.Clamp(1 - (_repairedAt - Time) / (Spec.Crafting.RepairMinutes * 60), 0, 1);
+
+    /// <summary>Use a repair kit on a piece, anywhere in peace. The kit is spent when it is done, not before.</summary>
+    public ItemUse RepairWithKit(Gear g)
+    {
+        if (!AtPeace || Stuck) return ItemUse.NotNow; if (Life.Belongings is not { } own || !own.All.Contains(g)) return ItemUse.NotHere;
+        if (g.Condition >= 1) return ItemUse.NoNeed; if (Crafting.Kit(_c, g) is not { } kit || !own.Goods.ContainsKey(kit.Id)) return ItemUse.NotForSale;
+        StopGathering(); StopWork(); _repairing = g; _repairedAt = Time + Spec.Crafting.RepairMinutes * 60;
+        return ItemUse.Done;
+    }
+
+    /// <summary>Take a piece from the bag apart, for part of its main materials.</summary>
+    public ItemUse Salvage(Gear g)
+    {
+        if (!AtPeace) return ItemUse.NotNow; if (Life.Belongings is not { } own || !own.Bag.Contains(g)) return ItemUse.NotHere; if (g.Starting) return ItemUse.NotForSale;
+        if (_repairing == g) _repairing = null; own.Bag.Remove(g); if (Crafting.Salvage(Life, g) is > 0 and var n) own.Goods[g.Material] = own.Goods.GetValueOrDefault(g.Material) + n;
+        return ItemUse.Done;
+    }
+
+    // ---- what a potion does for a while --------------------------------------------------------------
+
+    private string? _boost;
+    private double _boostUntil, _boostBy;
+    private readonly Dictionary<Foe, double> _lost = [];
+
+    /// <summary>The potion effect at work: "speed", "armor" or "unseen". Never more than one.</summary>
+    public string? Boost => Time < _boostUntil ? _boost : null;
+    public double BoostFor => Math.Max(0, _boostUntil - Time);
+    private double BoostOf(string what) => Boost == what ? _boostBy : 0;
+
+    /// <summary>No creature sees the player, until this wears off or the player does harm.</summary>
+    public bool Unseen => Boost == "unseen";
+    /// <summary>Whether a creature still sees the player. One that doesn't neither strikes nor follows, but its fight isn't over.</summary>
+    public bool Sees(Foe foe) => !Unseen && !(_lost.TryGetValue(foe, out var until) && Time < until);
+    private void DoesHarm() { if (Unseen) _boostUntil = Time; }
+
+    /// <summary>What a potion's effect needs around the player, or nothing.</summary>
+    private static bool OnFoes(UseDef use) => use.Boost is "smoke" or "sleep";
+
+    private void Begin(UseDef use, double helps, IReadOnlyList<Foe> near)
+    {
+        if (use.Boost == "smoke") foreach (var foe in near) { _lost[foe] = Time + use.Lasts; foe.NextAttack = Math.Max(foe.NextAttack, Time + use.Lasts); }
+        else if (use.Boost == "sleep") { DoesHarm(); if (near.Count > 0) Inflict(near[0], "sleep", longer: use.Lasts / Status.Effects["sleep"].Seconds); }
+        else { _boost = use.Boost; _boostBy = use.Strength * helps; _boostUntil = Time + use.Lasts; }
+    }
+
+    private void AdvanceBoosts(double seconds)
+    {
+        foreach (var foe in _lost.Where(l => Time >= l.Value || !l.Key.Alive).Select(l => l.Key).ToList()) _lost.Remove(foe);
+        // Hiding ends no fight: the time in which no foe sees the player doesn't count as time without a blow.
+        if (InFight && _foes.Exists(f => f.Fights) && _foes.TrueForAll(f => !f.Fights || !Sees(f))) _lastBlow = Math.Max(_lastBlow, _fightStart) + seconds;
+        if (Life.Meal is { } meal && Life.PlayMinutes >= meal.UntilMinute) { Life.Meal = null; WithinLimits(); }
+        foreach (var by in Life.Prepared.Where(p => Life.PlayMinutes >= p.Value).Select(p => p.Key).ToList()) Life.Prepared.Remove(by);
+    }
+    private void WithinLimits() { var stats = LifeEngine.Derive(Life); Life.Hp = Math.Min(Life.Hp, stats.MaxHp); Life.Motes = Math.Min(Life.Motes, stats.MaxMotes); }
+}

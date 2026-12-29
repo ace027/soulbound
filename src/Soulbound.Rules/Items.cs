@@ -64,13 +64,20 @@ public sealed class MaterialDef
 {
     public string Id { get; set; } = "";
     public string Grade { get; set; } = "common";
-    public string Kind { get; set; } = "metal";       // metal | leather | wood | cloth | stone | dust | crystal | potion | bandage
+    public string Kind { get; set; } = "metal";       // metal | leather | wood | cloth | stone | dust | crystal | potion | bandage | herb | meat | fish | plant | dish | kit | practice
     /// <summary>Merchants keep it in stock.</summary>
     public bool Sold { get; set; }
     /// <summary>Skysteel: gear made of it weighs nothing, and plate disturbs magic no more than mail.</summary>
     public bool Weightless { get; set; }
     /// <summary>Moonwood: a weapon made of it takes a mote off the spells of these aspects.</summary>
     public string[] MotesOff { get; set; } = [];
+    /// <summary>How it is gathered: plant, ore, fish or wood. Null for what is not.</summary>
+    public string? Gather { get; set; }
+    /// <summary>Its price, where that isn't the price of its grade.</summary>
+    public double? Price { get; set; }
+    /// <summary>How well it was made, for things that can be made better or worse, and the id of the one as good as its materials aim for. See <see cref="Crafting.Variant"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string? Quality { get; internal set; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? Plain { get; internal set; }
     /// <summary>What it does for whoever takes it. Null for everything that is only made into something else.</summary>
     public UseDef? Use { get; set; }
 }
@@ -151,9 +158,11 @@ public sealed class Find
     public int Coin { get; set; }
     public Dictionary<string, int> Goods { get; } = [];
     public List<Gear> Gear { get; } = [];
-    public bool Empty => Coin == 0 && Goods.Count == 0 && Gear.Count == 0;
+    /// <summary>A recipe, which is learned at once. See <see cref="Crafting.Lessons"/>.</summary>
+    public string? Lesson { get; set; }
+    public bool Empty => Coin == 0 && Goods.Count == 0 && Gear.Count == 0 && Lesson is null;
     public void Add(string material, int count) { if (count > 0) Goods[material] = Goods.GetValueOrDefault(material) + count; }
-    public void Add(Find more) { Coin += more.Coin; foreach (var (id, n) in more.Goods) Add(id, n); Gear.AddRange(more.Gear); }
+    public void Add(Find more) { Coin += more.Coin; foreach (var (id, n) in more.Goods) Add(id, n); Gear.AddRange(more.Gear); Lesson ??= more.Lesson; }
 }
 
 /// <summary>What items are worth, weigh and do. A life without <see cref="LifeState.Belongings"/>, such as the simulator's, fights with a Standard sword in Standard light armor, or with its own body.</summary>
@@ -163,7 +172,7 @@ public static class Outfit
 
     // ---- what an item is worth -------------------------------------------------------
 
-    public static double Price(ContentSet c, MaterialDef m) => c.Config.Spec.Items.GradePrices[m.Grade];
+    public static double Price(ContentSet c, MaterialDef m) => m.Price ?? c.Config.Spec.Items.GradePrices[m.Grade];
 
     /// <summary>The price of a piece as new: its materials, by how well the work came out against what they aim for.</summary>
     public static double Price(ContentSet c, Gear g)
@@ -173,7 +182,7 @@ public static class Outfit
         return (s.PriceOverMaterials * def.Units * Price(c, material) + def.Shards * s.GradePrices["shard"]) * Math.Pow(off < 0 ? s.PriceOneLower : s.PriceOneHigher, Math.Abs(off));
     }
 
-    public static double Weight(ContentSet c, MaterialDef m) => m.Kind switch { "crystal" => c.Config.Spec.Items.CrystalWeight, "potion" or "bandage" => c.Config.Spec.Items.PotionWeight, _ => c.Config.Spec.Items.MaterialWeight };
+    public static double Weight(ContentSet c, MaterialDef m) => m.Kind switch { "crystal" => c.Config.Spec.Items.CrystalWeight, "potion" or "bandage" or "dish" or "kit" => c.Config.Spec.Items.PotionWeight, _ => c.Config.Spec.Items.MaterialWeight };
     public static double Weight(ContentSet c, Gear g) => c.Materials[g.Material].Weightless ? 0 : c.Gear[g.Kind].Weight;
     public static double Weight(ContentSet c, Find f) => f.Goods.Sum(kv => kv.Value * Weight(c, c.Materials[kv.Key])) + f.Gear.Sum(g => Weight(c, g));
 
@@ -181,6 +190,8 @@ public static class Outfit
 
     /// <summary>Whether this body can hold gear. A form can take that limit away.</summary>
     public static bool CanHold(LifeState l) => l.Race is { NoGear: false, NoHands: false } || l.Race.Forms.Exists(f => f.HoldsGear && l.FormsTaken.Contains(f.Id));
+
+    public static bool CanWear(LifeState l) => CanHold(l) && !l.Race.OwnArmor;
 
     public static double Load(LifeState l)
     {
@@ -199,8 +210,10 @@ public static class Outfit
     public static GearDef? Def(LifeState l, Gear? g) => g is null ? null : l.Content.Gear[g.Kind];
     private static ItemsSpec Spec(LifeState l) => l.Content.Config.Spec.Items;
 
+    /// <summary>A body that fights with its own claws and hide, whether nothing fits it or it has no hands.</summary>
+    private static bool OwnBody(LifeState l) => l.Race.NoGear || l.Race.NoHands;
     /// <summary>How good the claws and hide of a body without gear are at this stage. Fists of those who can hold a weapon stay Standard.</summary>
-    private static double Natural(LifeState l) => l.Race.NoGear ? Spec(l).Quality[Spec(l).NaturalQualityByStage[l.Stage - 1]] : 1;
+    private static double Natural(LifeState l) => OwnBody(l) || l.Race.OwnArmor ? Spec(l).Quality[Spec(l).NaturalQualityByStage[l.Stage - 1]] : 1;
 
     /// <summary>The weapon a life strikes with. Bare hands if it holds none.</summary>
     public static GearDef Weapon(LifeState l) => Def(l, l.Belongings?.Main) ?? l.Content.Gear[Fists];
@@ -212,10 +225,10 @@ public static class Outfit
     public static double Edge(LifeState l)
     {
         if (l.Belongings is not { } own) return 1;
-        if (own.Main is not { } main) return Natural(l);
+        if (own.Main is not { } main) return OwnBody(l) ? Natural(l) : 1;
         double Of(Gear g) => g.Broken ? Spec(l).BrokenWeaponDamage : Spec(l).Quality[g.Quality];
         var edge = Dual(l) ? (Of(main) + Of(own.Off!)) / 2 : Of(main);
-        return l.Race.NoGear ? Math.Max(edge, Natural(l)) : edge;
+        return OwnBody(l) ? Math.Max(edge, Natural(l)) : edge;
     }
 
     private static IEnumerable<Gear> Held(LifeState l) => l.Belongings is { } own ? new[] { own.Main, own.Off }.OfType<Gear>().Where(g => !g.Broken) : [];
@@ -237,7 +250,7 @@ public static class Outfit
         if (l.Belongings is not { } own) return l.Race.BaseArmor;
         double Of(Gear? g) => g is { Broken: false } ? l.Content.Gear[g.Kind].Armor * Spec(l).Quality[g.Quality] : 0;
         var worn = Of(own.Suit) + Of(own.Off);
-        return l.Race.NoGear ? Math.Max(worn, l.Race.BaseArmor * Natural(l)) : worn;
+        return OwnBody(l) || l.Race.OwnArmor ? Math.Max(worn, l.Race.BaseArmor * Natural(l)) : worn;
     }
 
     /// <summary>The chance that a spell comes apart. A weave's own stability changes nothing yet.</summary>
@@ -281,7 +294,7 @@ public static class Outfit
         if (!CanHold(l)) return;
         Gear New(string kind, string material, string? aspect) => new() { Kind = kind, Material = material, Aspect = aspect, Starting = true };
         var first = weapon ?? FirstWeapons(l.Content)[0]; var suit = Common(l.Content).First(g => g.Kind == "jerkin");
-        l.Belongings.Main = New(first.Kind, first.Material, first.Aspect); l.Belongings.Suit = New(suit.Kind, suit.Material, null);
+        l.Belongings.Main = New(first.Kind, first.Material, first.Aspect); if (CanWear(l)) l.Belongings.Suit = New(suit.Kind, suit.Material, null);
     }
 }
 
@@ -294,24 +307,29 @@ public static class Loot
         var row = c.Config.Spec.Items.Loot[creature.Tier]; var find = new Find { Coin = (int)c.Config.Spec.Economy.CreatureCoin[creature.Tier] };
         if (creature.Wears.Length > 0) { if (rng.NextDouble() < row.GearChance) find.Gear.Add(Worn(c, creature, row.GearQuality, rng)); }
         else if (creature.Drops is { } material && rng.NextDouble() < row.MaterialChance) find.Add(material, 1);
+        if (creature.Meat is { } meat) find.Add(meat, 1);   // always, so it needs no dice
         if (creature.Power == "magic" && rng.NextDouble() < row.CrystalChance) find.Add(row.Crystal, 1);
         return find;
     }
 
-    private static Gear Worn(ContentSet c, CreatureDef by, string quality, Random rng)
+    private static Gear Worn(ContentSet c, CreatureDef by, string quality, Random rng) => Worn(c, by.Wears, quality, rng);
+
+    /// <summary>One piece of these kinds, as worn as what people leave.</summary>
+    public static Gear Worn(ContentSet c, string[] kinds, string quality, Random rng)
     {
-        var s = c.Config.Spec.Items; var def = c.Gear[by.Wears[rng.Next(by.Wears.Length)]]; var grade = s.GradeAims.First(g => g.Value == quality).Key;
+        var s = c.Config.Spec.Items; var def = c.Gear[kinds[rng.Next(kinds.Length)]]; var grade = s.GradeAims.First(g => g.Value == quality).Key;
         var made = def.MadeOf.Select(kind => c.Materials.Values.FirstOrDefault(m => m.Grade == grade && m.Kind == kind)).OfType<MaterialDef>().First();
         var aspects = c.Skills.Values.Where(k => k is { GameOnly: true, Weave.Shape: "bolt" }).Select(k => k.Aspect).Distinct().ToList();
         return new Gear { Kind = def.Id, Material = made.Id, Quality = quality, Aspect = def.Focus ? aspects[rng.Next(aspects.Count)] : null, Condition = s.DroppedCondition[0] + rng.NextDouble() * (s.DroppedCondition[1] - s.DroppedCondition[0]) };
     }
 
-    /// <summary>What the chest at a dungeon's core holds.</summary>
-    public static Find Chest(ContentSet c, string grade, Random rng)
+    /// <summary>What the chest at a dungeon's core holds. With <paramref name="life"/>, sometimes a recipe this life doesn't know.</summary>
+    public static Find Chest(ContentSet c, string grade, Random rng, LifeState? life = null)
     {
         var row = c.Config.Spec.Items.DungeonLoot[grade]; var find = new Find { Coin = row.Coin };
-        var kinds = c.Materials.Values.Where(m => row.Grades.Contains(m.Grade)).ToList(); for (var n = 0; n < row.Materials; n++) find.Add(kinds[rng.Next(kinds.Count)].Id, 1);
+        var kinds = c.Materials.Values.Where(m => row.Grades.Contains(m.Grade) && Crafting.IsMaterial(m)).ToList(); for (var n = 0; n < row.Materials; n++) find.Add(kinds[rng.Next(kinds.Count)].Id, 1);
         find.Add(row.ChestCrystal, row.ChestCrystals);
+        if (life is not null && c.Config.Spec.Crafting.RecipeInChest.GetValueOrDefault(grade) is > 0 and var chance && Crafting.Lessons(life, "fine") is { Count: > 0 } lessons && rng.NextDouble() < chance) find.Lesson = lessons[rng.Next(lessons.Count)];
         return find;
     }
 
