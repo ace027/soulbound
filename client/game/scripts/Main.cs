@@ -10,13 +10,15 @@ namespace Soulbound.Game;
 /// <summary>
 /// The vertical slice so far: six races, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
 /// The soul is kept between sessions: see Saving.cs.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--magic" learns and throws every spell. "--items" tries things, and "--weapon=KIND" gives a test start another weapon: see ItemTrials.cs. "--trained" starts the first life with the skills the slice teaches, and "--spells" with the three bolts as well. "--soul-light" turns on the soul light and the look that comes with it, which are on trial; L puts them away to compare, and K tries on other lights. "--soul-trial=FOLDER" checks it, and "--souls=FOLDER" saves pictures of it. "--no-freeze" leaves out the short stop when a blow lands, to compare, and "--freezes" tries it with every kind of blow. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--magic" learns and throws every spell. "--items" tries things, and "--weapon=KIND" gives a test start another weapon: see ItemTrials.cs. "--trained" starts the first life with the skills the slice teaches, and "--spells" with the three bolts as well. "--soul-light" turns on the soul light and the look that comes with it, which are on trial; L puts them away to compare, and K tries on other lights. "--soul-trial=FOLDER" checks it, and "--souls=FOLDER" saves pictures of it. "--no-freeze" leaves out the short stop when a blow lands, to compare, and "--freezes" tries it with every kind of blow. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--map=FILE" writes down what a server has to know: see MapWriter.cs. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
     private static readonly Vector3[] Herd = [new(-15, 0, 25), new(13, 0, 31), new(27, 0, 11), new(-31, 0, 6), new(2, 0, 53), new(-24, 0, -30), new(22, 0, -34)];
     /// <summary>Who else lives in the open. The Knight and the Slayer are far beyond a new soul, so they stand far from the wayshrine.</summary>
     private static readonly (Kind Kind, float X, float Z)[] Wilds = [(Kind.Raider, -150, 80), (Kind.Raider, -153, 84), (Kind.Raider, -147, 85), (Kind.Bandit, 128, 154), (Kind.Bandit, 132, 151), (Kind.Knight, 150, 244), (Kind.Slayer, -95, 420)];
+    /// <summary>Where a new life stands, beside the wayshrine at (0, 0).</summary>
+    private static readonly Vector3 StartAt = new(1, 0, 8.6f);
     private static readonly Vector3 MageAt = new(9, 0, 282);
     private readonly List<Creature> _creatures = [];
     private Dungeon _dungeon = null!;
@@ -121,11 +123,12 @@ public partial class Main : Node3D
         AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects); BeginGround();
         // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
-        var played = _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts && _birthShots is null;
+        var played = _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts && _birthShots is null && Asked("--map") is null;
         // Only the real game, without a test start, reads or writes the player's soul.
         if (Asked("--save") is not null || played && !_tryControls && !_trained && _knows.Length == 0 && hour is null && _bring is null) BeginSaved(gift);
         else if (_birthShots is not null || played) EnterFirstBirth();
         else { BeginLife(Holding(gift)); if (ready) MakeReady(); }
+        if (Asked("--map") is { } map) { WriteMap(map); SetProcess(false); Closing.Quit(GetTree(), 0); return; }
         if (meet is not null) Meet(meet);
         else if (_delve is not null) Stand(_dungeon.Door + new Vector3(0, 0, 4).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw + Mathf.Pi);
         if (_tryControls) { _held = true; TryControls(); }
@@ -153,7 +156,7 @@ public partial class Main : Node3D
         var from = _chance is SavedLuck saved ? saved.State : (ulong)(_seed + _soul.Lives);
         _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _even ?? _chance, _even is null ? new SavedLuck(from * 31 + 7) : null, new SavedLuck(from * 37 + 11));
         var body = Body.Of(_content, life.Race);
-        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => _tried ?? SoulLight.Of(_content, _soul, life)); _player.Aura.Shown = SquareLook.Wide; _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
+        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => _tried ?? SoulLight.Of(_content, _soul, life)); _player.Aura.Shown = SquareLook.Wide; _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + StartAt, 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
         Vector3 Stray(Vector3 home) => _soul.Lives == 0 ? home : home + new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
         foreach (var at in Herd) Spawn(Kind.Boar, _world.Clear(Stray(at), 1.2f));
         foreach (var (kind, x, z) in Wilds) Spawn(kind, _world.Clear(Stray(new Vector3(x, 0, z)), 1));
@@ -620,7 +623,7 @@ public partial class Main : Node3D
         Trigger(0); await Ready();
 
         // Magic: a page of its own, and a second set of four on the other trigger.
-        boar.Forget(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); await Wait(0.3); void Fill() => _fight.Life.Motes = _fight.MaxMotes;
+        boar.Forget(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + StartAt, 0); await Wait(0.3); void Fill() => _fight.Life.Motes = _fight.MaxMotes;
         // The page for the bar, first with a gamepad and then with a mouse.
         var laid = _fight.SkillBar.ToList(); await Thumb(JoyButton.DpadRight); Must(_skills is not null, "D-pad right opens the page for the bar"); if (_skills is null) { Closing.Quit(GetTree(), 1); return; }
         await Thumb(JoyButton.A); var up = _skills.Picked; await Thumb(JoyButton.DpadRight); await Thumb(JoyButton.A); Must(up == laid[0] && _fight.SkillBar[0] == laid[1] && _fight.SkillBar[1] == laid[0], $"A picks up {laid[0]}, D-pad right and A change it with {laid[1]}");
@@ -642,7 +645,7 @@ public partial class Main : Node3D
         _fight.Life.Counters[Counters.DamageTaken] = 0; boar.Forget(); await Wait(0.2);
 
         // Belongings and a market stall, first with a gamepad and then with keys and a mouse.
-        foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); await Wait(0.3); var own = _fight.Life.Belongings!; var sword = own.Main; own.Goods.Clear(); own.Coin = 25;
+        foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + StartAt, 0); await Wait(0.3); var own = _fight.Life.Belongings!; var sword = own.Main; own.Goods.Clear(); own.Coin = 25;
         await Thumb(JoyButton.Back); Must(_bag is not null, "the pad's Back opens the belongings"); if (_bag is null) { Closing.Quit(GetTree(), 1); return; }
         await Thumb(JoyButton.A); await Thumb(JoyButton.A); Must(own.Main is null && own.Bag.Contains(sword!), "A picks the sword, and A again puts it into the bag"); await Thumb(JoyButton.B); if (_bag is not null) await Thumb(JoyButton.B); Must(_bag is null && !_fight.Dodging && _player.Lift < 0.05f, "B closes the page without a dodge");
         Press(Key.I, true); Press(Key.I, false); await Wait(0.4); Must(_bag is not null && !_held, "I opens it and frees the mouse"); if (_bag is null) { Closing.Quit(GetTree(), 1); return; }
@@ -677,7 +680,7 @@ public partial class Main : Node3D
         Titles.Earn(_fight.Life, "giant_slayer"); Titles.Earn(_fight.Life, "monster_hunter"); var worn = Titles.Shown(_fight.Life); Press(Key.T, true); Press(Key.T, false); await Wait(0.1); GD.Print($"T changes the title from {worn} to {Titles.Shown(_fight.Life)}");
 
         // Evolve: the pad opens the page and closes it, R opens it, the mouse chooses twice, and Space skips the rest.
-        MakeReady(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); await Wait(0.3);
+        MakeReady(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + StartAt, 0); await Wait(0.3);
         void Tap(JoyButton button) { Pad(button, true); Pad(button, false); }
         var bar = _fight.SkillBar; Tap(JoyButton.DpadDown); await Wait(0.3); var opened = _tree is not null; Tap(JoyButton.B); await Wait(0.3); Must(opened && _tree is null && !_fight.Dodging, "D-pad down opens the evolution page, and B closes it without a dodge");
         Press(Key.R, true); Press(Key.R, false); await Wait(0.3); Must(_tree is not null && !_held, "R opens the page and frees the mouse");
