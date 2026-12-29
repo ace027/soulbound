@@ -33,6 +33,15 @@ public partial class Main
                 "play-door" => PlayDoor(seconds ?? 8), "play-dungeon" => PlayRoom(seconds ?? 14, 0), "play-boars" => PlayRoom(seconds ?? 14, 2), "play-guardian" => PlayRoom(seconds ?? 16, 4),
                 "place" => FindPlace(seconds ?? 6), "tree" => PageOfForms(seconds ?? 6),
                 "fall" => LastBlow(seconds ?? 5), "fallen" => HourOfTheSoul(seconds ?? 7), "drift" => InTheDrift(seconds ?? 12), "reborn" => RebornAs("slime", seconds ?? 8),
+                "play-sneak" => Sneaking(seconds ?? 26), "sneak" => Behind(seconds ?? 9), "fight-far" => FarFight(seconds ?? 10), "play-mercy" => Mercy(seconds ?? 18), "judged" => Judged(seconds ?? 8), "kneeling" => Close(seconds ?? 8), "standing" => Standing12(seconds ?? 16),
+                "play-lightning" => Lightning(seconds ?? 12), "play-struck" => Struck(seconds ?? 10), "lightning" => FarStrike(seconds ?? 10), "storm" => StormyNight(seconds ?? 14),
+                "play-talk" => Talk(seconds ?? 16, "posy_millard"), "talk-ways" => Talking(seconds ?? 14, "posy_millard", null, (2, "ask.news")), "talk-lie" => Talking(seconds ?? 14, "posy_millard", null, (1.5f, "ask.self"), (4.5f, "lie"), (10.5f, "leave"), (11.2f, "again")),
+                "talk-friend" => Talking(seconds ?? 14, "posy_millard", (l, p) => { for (var i = 0; i < 4; i++) People.Remember(l, p, "talk"); l.Belongings!.Goods["steel"] = 5; }, (2, "chat"), (4.5f, "gift"), (6.5f, "give.steel")),
+                "people" => Townsfolk(seconds ?? 14, 12, 12), "people-none" => Townsfolk(seconds ?? 14, 12, 12, empty: true), "people-evening" => Townsfolk(seconds ?? 14, 19.6, 19.6), "people-home" => Townsfolk(seconds ?? 14, 20.8, 21.6),
+                "play-stall" => AtTheStall(seconds ?? 13), "play-loot" => Loot(seconds ?? 13), "first-weapon" => FirstWeapon(seconds ?? 14), "play-potion" => Drinking(seconds ?? 12), "play-bandage" => Bandaged(seconds ?? 8),
+                "swim" => Swim(seconds ?? 10, false), "dive" => Swim(seconds ?? 12, true), "play-return" => Returning(seconds ?? 26),
+                "weaving-page" => WeavingPage(seconds ?? 16), "play-by-hand" => ByHand(seconds ?? 14), "play-learned" => Learned(seconds ?? 14), "play-bolts" => Bolts3(seconds ?? 18, show: true), "bolts" => Bolts3(seconds ?? 16, show: false), "play-magic-dungeon" => MagicBelow(seconds ?? 18),
+                "play-feint" => Newer("feint", seconds ?? 10), "play-backstab" => Newer("backstab", seconds ?? 10), "play-gust" => Newer("gust_step", seconds ?? 10), "skills-page" => SkillsPage(seconds ?? 14),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             Closing.Quit(GetTree());
@@ -46,7 +55,7 @@ public partial class Main
     private async Task Prepare(float seconds, Func<Intent>? want = null)
     {
         RenderingServer.RenderLoopEnabled = false;
-        for (var t = 0f; t < seconds; t += Beat) { Tick(Beat, want?.Invoke() ?? new Intent()); await Frame(); }
+        var beat = Math.Max(Beat, Step()); for (var t = 0f; t < seconds; t += beat) { Tick(beat, want?.Invoke() ?? new Intent()); await Frame(); }
         RenderingServer.RenderLoopEnabled = true;
     }
 
@@ -55,13 +64,14 @@ public partial class Main
     {
         var hud = show || _clipHud || OS.GetCmdlineUserArgs().Contains("--hud"); var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); ulong first = 0;
         if (hud) { Enlarge(1060); if (GetWindow().Size.X < GetWindow().Size.Y) _hud.MakeUpright(); }
+        var every = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--clip-every=")) is { } n ? int.Parse(n[13..]) : 1;   // a rough film draws only some of its pictures
         const int settle = 4;   // the first pictures after a cut still show the old place
         for (var i = -settle; i < frames && until?.Invoke() != true; i++)
         {
             if (i == 0) first = Engine.GetProcessFrames();
             if (heal) { Heal(); if ((frames - i) * dt > 1.5f) foreach (var c in _creatures) if (c.Angry && c.Foe.Alive) c.Foe.Hp = Math.Max(c.Foe.Hp, c.Foe.MaxHp * 0.7); }   // a staged fight lasts until just before the cut
             if (i >= 0) Tick(dt, want?.Invoke() ?? new Intent());
-            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); await Frame();
+            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _skills is null && _arming is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); if (every > 1) RenderingServer.RenderLoopEnabled = i <= 0 || i % every == 0; await Frame();
         }
         GD.Print($"CLIP {first} {Engine.GetProcessFrames() - 1}");
     }

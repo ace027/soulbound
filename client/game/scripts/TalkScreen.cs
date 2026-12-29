@@ -14,7 +14,7 @@ public partial class TalkScreen : CanvasLayer
     private LiveCombat _fight = null!;
     private PersonDef _who = null!;
     private string _called = "";
-    private Control _all = null!;
+    private Control _all = null!, _card = null!;
     private GridContainer _choices = null!;
     private Label _feels = null!, _traits = null!, _role = null!, _says = null!, _note = null!, _head = null!;
     private RequestDef? _asking;
@@ -43,11 +43,18 @@ public partial class TalkScreen : CanvasLayer
         var name = Hud.Text(Hud.Title, 28, Hud.Ink); name.Text = called; var role = Hud.Text(Hud.Strong, 13, Hud.Gold); role.Text = Say("heading_role", content.Name("role", who.Role), content.Name("faction", who.Faction)); _role = role; role.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         _feels = Hud.Text(Hud.Body, 14, new Color("dde3f0")); _traits = Hud.Text(Hud.Body, 14, Hud.Dim); _says = Ui.Para("", Hud.Ink, 19); _says.CustomMinimumSize = new Vector2(1000, 54); _note = Hud.Text(Hud.Strong, 13, Hud.Gold); _note.CustomMinimumSize = new Vector2(0, 18); _head = Hud.Text(Hud.Strong, 13, Hud.Dim);
         _choices = new GridContainer { Columns = 4, MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 108) }; _choices.AddThemeConstantOverride("h_separation", 10); _choices.AddThemeConstantOverride("v_separation", 8);
-        var card = Ui.Panel(Hud.Stack<HBoxContainer>(18, name, role), Hud.Stack<HBoxContainer>(22, _feels, _traits), _says, Hud.Stack<HBoxContainer>(18, _head, _note), _choices); Ui.Pin(_all, card, 0.5f, 1, new Vector2(-542, -296), new Vector2(1084, 276));
+        var card = Ui.Panel(Hud.Stack<HBoxContainer>(18, name, role), Hud.Stack<HBoxContainer>(22, _feels, _traits), _says, Hud.Stack<HBoxContainer>(18, _head, _note), _choices); _card = card; Ui.Pin(_all, card, 0.5f, 1, new Vector2(-542, -296), new Vector2(1084, 276));
         if (!People.Speaks(Life, who)) { _says.Text = Say($"refused.{Turn(2)}"); Refresh(); _choices.CustomMinimumSize = Vector2.Zero; Offer(("leave", Say("leave"), null, true, () => Closed?.Invoke())); }
         else { Hello(); Main(); }
         Step(0);
     }
+
+    /// <summary>For an upright picture 620 wide: two choices in a row, and lines that fit.</summary>
+    internal void MakeUpright()
+    {
+        Upright = true; _choices.Columns = 2; _says.CustomMinimumSize = new Vector2(540, 80); _card.GetParent().RemoveChild(_card); Ui.Pin(_all, _card, 0.5f, 1, new Vector2(-292, -540), new Vector2(584, 500));
+    }
+    internal bool Upright { get; private set; }
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"talk.{key}", with);
     /// <summary>Another of the written lines each time, the same ones in the same order.</summary>
