@@ -86,7 +86,7 @@
     {"id": "fates_thread", "number": 751, "race": "banshee", "form": "fate_reader", "kind": "sense", "waits": "people who choose (step 11)"},
     {"id": "soul_lantern", "number": 752, "race": "banshee", "form": "soulkeeper", "kind": "active", "raises": {"count": 1, "power": 0.8, "health": 0.5}, "pays": "will", "power": 22},
     {"id": "echoing_lament", "number": 753, "race": "banshee", "form": "sorrows_voice", "kind": "passive", "changes": "banshee", "twice": true, "body": {"carries": ["small_item"]}},
-    {"id": "doomsight", "number": 754, "race": "banshee", "form": "doom_seer", "kind": "sense", "sees": {"what": "breaking", "meters": 30, "below": 0.35}, "body": {"carries": ["charm"]}},
+    {"id": "doomsight", "number": 754, "race": "banshee", "form": "doom_seer", "kind": "sense", "sees": {"what": "breaking", "meters": 30, "below": 0.3}, "body": {"carries": ["charm"]}},
     {"id": "gentle_passage", "number": 755, "race": "banshee", "form": "ferryman", "kind": "passive", "body": {"carries": ["lantern"]}, "waits": "spirits that come back"},
     {"id": "sorrows_crown", "number": 335, "race": "banshee", "form": "queen_of_sorrows", "kind": "active", "pays": "will", "power": 36, "tags": ["sound"], "meters": 15, "everyone": true, "effects": [{"does": "status", "status": "fear", "seconds": 4}]},
     {"id": "death_mark", "number": 336, "race": "banshee", "form": "deaths_herald", "kind": "active", "pays": "will", "power": 36, "meters": 20, "dooms": {"below": 0.2, "seconds": 30, "notOn": ["champion", "calamity"]}},
