@@ -139,15 +139,26 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 | # | Check | Status |
 |---|---|---|
 | 1 | Schema | enforced: known tiers, systems, tags, counters, skills, races, creatures, regions; every name has a string |
-| 2 | Laws | partly: spirits cannot be given Will techniques; rank gates and declared conflicts wait for fields the data does not carry yet |
+| 2 | Laws | partly: spirits cannot be given Will techniques; a recipe that takes a rank too high for its tier is a warning |
 | 3 | Tags | enforced: a magic skill's tags must contain its aspect or a compound of it |
 | 4 | Pricing | enforced: power inside the tier budget; passives carry no power |
 | 5 | Uniqueness | enforced: no two skills differ in fewer than 2 recipe parts |
 | 6 | Unlock rule | enforced: rules name real tags and counters; a tag nothing can produce is a warning |
 | 7 | Graph fit | enforced: one tier up per evolution, no cycles; skills with no link are a warning |
-| 8 | Simulation | not in the validator: the report's time-to-kill table and the bot run play that role |
+| 8 | Simulation | only told, never enforced: see below |
 | 9 | Lore and naming | partly: names exist and are unique; lore and tone need a human |
-| 10 | Interactions | not yet: the Skill Interactions tab is a later phase |
+| 10 | Interactions | only told, never enforced: see below |
+
+### New skills that nobody wrote (rules only)
+
+Nothing in the played game or the simulator uses this yet, and nothing calls an AI. `Gauntlet.Check` takes a proposal and the deeds that inspired it, and runs all ten checks in order. A proposal is a recipe out of known parts: a weave, a technique or a passive. Everything else is worked out: tags, tier, rank, price, power, thresholds, families. The same proposal always gets the same answer, and each entry keeps the version of the checks that let it in. The numbers are first values that nobody has played, in `data/gauntlet.json`.
+
+- `SkillTraits.cs` says what every skill is made of: its families, its stacking bucket, and what it does in a fight. A new block of a race skill has to be added to `Traits.BlockFamilies` or `Traits.NoFamily`, and a hand-written skill without a recipe to `Traits.Coded`. Tests fail until it is.
+- `Sparring.cs` is a few fights without dice, a quarter of a second at a time, with the real rules for damage, status effects, reactions and prices. It compares a skill with what the budget of its tier buys anyone.
+- `Interactions.cs` tries a skill beside others: loops, free use, endless control, users who can't be killed, and the band.
+- **Hand-written skills are never changed.** `dotnet run --project src/Soulbound.Sim -c Release -- --skill-report` lists what the checks find in them, alone and in pairs.
+- While `bandPlayed` is false, a skill outside its power band gets a warning. Loops, free use, endless control and users who can't be killed are refused all the same.
+- **Not built:** comparing skills by meaning, the look at lore and tone (a person has to read each name and text first), Unison Arts, weaves on oneself without Vita, constructs, death saves and conversions in new passives, craft and social skills, evolutions and fusions proposed by themselves, creatures and item recipes.
 
 ## Compounds, reactions and skill growth (rules only)
 
