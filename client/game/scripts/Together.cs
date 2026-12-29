@@ -69,7 +69,7 @@ public partial class Main
         var want = _bot is null ? Read() : Together(_bot.Think(_player, _creatures, _fight), other); OnlyWhatWorks(ref want); var near = CanHelp(other); _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
         if (_helping >= 0) { if (link.Time > _helpUntil || !near || want.Attack || want.Dodge || want.Jump || want.Guard || want.Skill > 0 || want.Move.LengthSquared() > 0.01f && _bot is null) _helping = -1; else want = new Intent { Aim = want.Aim }; }
         else if (near && want.Use) { link.Press(Press.Help, other.Number); _helping = other.Number; _helpUntil = link.Time + Fighter.HelpSeconds + 0.5; want = new Intent { Aim = want.Aim }; }
-        var free = !_player.Attacking && !_player.Down && !_fight.Guarding && !_fight.Dodging && _fight.CurrentSwing is null; var may = free && (want.Attack && !want.Dodge && want.Skill == 0 || want.Move.LengthSquared() > 0.25f && !want.Attack && !want.Guard && want.Skill == 0); var was = _player.Position;
+        var free = !_player.Attacking && !_player.Down && !_fight.Guarding && !_fight.Dodging && _fight.CurrentSwing is null && _fight.CurrentTechnique is null; var may = free && (want.Attack && !want.Dodge && want.Skill == 0 || want.Move.LengthSquared() > 0.25f && !want.Attack && !want.Guard && want.Skill == 0); var was = _player.Position;
         if (dt > 0)
         {
             _fight.Dim = _world.Dim(_player.Position); _player.Step(dt, want); if (may) { _asked++; if (want.Attack ? _player.Attacking : _player.Speed > 0) _answered++; else GD.Print($"Not at once at {link.Time:0.00} s: {(want.Attack ? "a swing" : "a step")}, {(_player.Position - was).Length():0.00} m, will {_fight.Will:0}, server says {link.Me?.Doing}"); }

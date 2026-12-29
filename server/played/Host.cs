@@ -104,7 +104,7 @@ public sealed class Host<TAddress> where TAddress : notnull
             if (g.Fighter.Adrift) continue;
             var due = g.Waiting.Where(e => e.SentIn < 0 || _region.Steps - e.SentIn >= (e.Bytes.Length > Large ? Patience : 1)).ToList(); var own = new Own(g.Fighter.LastInput, (float)g.Fighter.Fight.Will, (byte)g.Fighter.Potions, Fighting(g.Fighter));
             Send(g, Packets.State(g.Key, Last, own, due.Select(e => e.Bytes), out var sent));
-            for (var i = 0; i < sent; i++) { var at = g.Waiting.FindIndex(e => e.Number == due[i].Number); g.Waiting[at] = g.Waiting[at] with { SentIn = _region.Steps }; }
+            foreach (var i in sent) { var at = g.Waiting.FindIndex(e => e.Number == due[i].Number); g.Waiting[at] = g.Waiting[at] with { SentIn = _region.Steps }; }
         }
     }
 

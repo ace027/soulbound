@@ -33,11 +33,21 @@ public class TimingTests
     public void APressCantChangeWhatTheLastMessageAlreadyCovered() => Assert.Equal(BlowOutcome.Hit, Guard(Blow + 0.13, talksUntil: 99).Came);
 
     [Fact]
-    public void ABladeThatArrivesIsToldAtOnceAndWithTheNextPicture()
+    public void ABladeThatArrivesIsToldAtOnceAndWithTheNextTwoPictures()
     {
         // The game's blade is up to one picture ahead of the server's, so one message alone could come a hair too early and cost 50 ms.
         var link = new Link(Given.Content, Given.Map, 1, "One", "human"); link.Receive(Packets.Welcome(5, 0), 0); link.Stand(default, 0); Assert.NotNull(link.Send(0));
-        link.Stand(default, 0); Assert.Null(link.Send(0.016)); link.Stand(default, 0, hurry: true); Assert.NotNull(link.Send(0.032)); link.Stand(default, 0); Assert.NotNull(link.Send(0.048)); link.Stand(default, 0); Assert.Null(link.Send(0.064));
+        link.Stand(default, 0); Assert.Null(link.Send(0.016)); link.Stand(default, 0, hurry: true); Assert.NotNull(link.Send(0.032)); link.Stand(default, 0); Assert.NotNull(link.Send(0.048)); link.Stand(default, 0); Assert.NotNull(link.Send(0.064)); link.Stand(default, 0); Assert.Null(link.Send(0.080));
+    }
+
+    [Fact]
+    public void AHitDoesntWaitForALostPartOfALife()
+    {
+        var link = new Link(Given.Content, Given.Map, 1, "One", "human"); link.Receive(Packets.Welcome(5, 0), 0); var hit = Packets.Bytes(2, new Event(EventKind.Hit, 3, 12)); var paid = Packets.Bytes(3, new Event(EventKind.Paid, 1));
+        void Hears(int update, params byte[][] events) => link.Receive(Packets.State(5, new Sight(update, [], []), default, events, out _), update * 0.05);
+        Hears(1, hit, paid); Assert.Equal(EventKind.Hit, Assert.Single(link.Happened).Kind);
+        Hears(2, hit, paid); Assert.Single(link.Happened);
+        Hears(3, Packets.Bytes(1, new Event(EventKind.Raised, 0)), hit, paid); Assert.Equal([EventKind.Hit, EventKind.Raised, EventKind.Paid], link.Happened.Select(e => e.Kind));
     }
 
     [Fact]

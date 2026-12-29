@@ -4,9 +4,9 @@
 
 | Row | Question | Result | |
 |---|---|---|---|
-| 1 | Do both see the same world? | 0 of 5799168 pictures of the world differed from the server's | pass |
-| 3 | Does 40 ms of delay take away timed guards and dodges? | 2.0 [-0.7 to 6.1] points against no network | pass |
-| 4 | Is a shared kill paid once and by the rule? | 0 of 3475 won fights and their lives didn't add up | pass |
+| 1 | Do both see the same world? | 0 of 5821397 pictures of the world differed from the server's | pass |
+| 3 | Does 40 ms of delay take away timed guards and dodges? | 2.4 [-1.5 to 5.6] points against no network | pass |
+| 4 | Is a shared kill paid once and by the rule? | 0 of 3477 won fights and their lives didn't add up | pass |
 | 6 | Can someone drop out in a fight and come back? | 240 of 240 times nothing was lost, nobody was healed, and the other's fight went on | pass |
 | 7 | Does a cheating game get far? | 7 of 7 tries got nothing | pass |
 
@@ -18,12 +18,12 @@ The share of blows that met a guard or a dodge at the right moment, two players,
 
 | Test player | Delay | Timed | Against no network | Presses refused | Steps refused |
 |---|---|---|---|---|---|
-| usual | 0 ms | 63.5 [59.1 to 66.1]% |  | 14 of 69073 | 9 |
-| usual | 40 ms | 65.2 [62.4 to 69.9]% | 2.0 [-0.7 to 6.1] points | 20 of 69690 | 1 |
-| usual | 80 ms | 59.9 [56.9 to 65.4]% | -2.3 [-8.1 to 1.6] points | 22 of 70386 | 2 |
-| usual | 120 ms | 68.5 [66.2 to 72.6]% | 6.8 [2.1 to 11.2] points | 69 of 71006 | 18 |
-| good | 0 ms | 80.4 [78.1 to 82.4]% |  | 18 of 68304 | 2 |
-| good | 40 ms | 85.0 [82.6 to 87.3]% | 4.4 [2.2 to 7.2] points | 17 of 66499 | 2 |
+| usual | 0 ms | 62.6 [60.2 to 66.8]% |  | 16 of 68378 | 6 |
+| usual | 40 ms | 64.4 [62.2 to 71.7]% | 2.4 [-1.5 to 5.6] points | 12 of 69714 | 1 |
+| usual | 80 ms | 62.4 [58.8 to 68.3]% | -0.6 [-5.2 to 4.2] points | 38 of 71502 | 5 |
+| usual | 120 ms | 69.7 [65.9 to 73.7]% | 7.2 [2.7 to 9.9] points | 64 of 69669 | 23 |
+| good | 0 ms | 80.0 [77.3 to 82.6]% |  | 17 of 67534 | 3 |
+| good | 40 ms | 85.3 [83.2 to 87.9]% | 5.3 [3.4 to 9.4] points | 22 of 67050 | 2 |
 
 In a fight the rhythm of the test player's own swings also decides which guards come too late, and a different delay shifts that rhythm. So here is the same test player for two minutes at a time, only guarding and dodging the Knight:
 
@@ -40,22 +40,22 @@ The same creatures, at 40 ms. Reported only, nothing was tuned. Nobody gives up 
 
 | Fight | Players | Won | Falls | Seconds to win | Lowest health | Experience | Coin |
 |---|---|---|---|---|---|---|---|
-| Dire Boar | 1 | 100 of 100 | 0 | 9.2 [8.9 to 9.7] | 96 [95 to 100]% | 1290.3 [1210.3 to 1386.8] | 30.8 [29.8 to 33.1] |
-| Dire Boar | 2 | 100 of 100 | 0 | 6.3 [5.9 to 6.7] | 95 [87 to 96]% | 1861.8 [1763.9 to 1968.5] | 23.2 [22.4 to 25.2] |
-| 3 Goblin Raiders | 1 | 100 of 100 | 0 | 6.1 [5.7 to 6.9] | 84 [81 to 89]% | 2229.2 [2085.8 to 2417.8] | 57.1 [54.1 to 63.5] |
-| 3 Goblin Raiders | 2 | 100 of 100 | 0 | 4.3 [4.0 to 5.0] | 88 [84 to 90]% | 3001.6 [2694.7 to 3249.4] | 40.7 [37.5 to 45.0] |
-| 2 Bandits | 1 | 100 of 100 | 0 | 5.5 [4.7 to 5.8] | 92 [88 to 94]% | 1824.1 [1744.3 to 2011.0] | 44.6 [42.9 to 49.0] |
-| 2 Bandits | 2 | 100 of 100 | 0 | 4.1 [3.7 to 4.5] | 92 [91 to 94]% | 2288.6 [2175.7 to 2522.5] | 29.7 [28.0 to 32.5] |
-| Knight | 1 | 100 of 100 | 0 | 33.1 [31.8 to 34.0] | 85 [79 to 92]% | 912.7 [879.9 to 943.7] | 36.4 [35.2 to 37.5] |
-| Knight | 2 | 100 of 100 | 0 | 18.4 [17.7 to 19.8] | 93 [90 to 96]% | 1501.9 [1440.0 to 1565.6] | 32.3 [30.8 to 33.5] |
-| Slayer | 1 | 75 of 100 | 19 | 282.7 [231.4 to 336.2] | 21 [10 to 49]% | 233.2 [155.5 to 318.6] | 11.2 [6.3 to 17.1] |
-| Slayer | 2 | 100 of 100 | 1 | 156.7 [150.0 to 180.9] | 48 [38 to 59]% | 485.8 [415.9 to 505.3] | 14.7 [12.7 to 15.3] |
+| Dire Boar | 1 | 100 of 100 | 0 | 9.3 [8.9 to 10.0] | 96 [95 to 100]% | 1283.0 [1199.0 to 1387.3] | 30.8 [29.6 to 32.9] |
+| Dire Boar | 2 | 100 of 100 | 0 | 6.3 [5.9 to 6.8] | 95 [87 to 96]% | 1875.0 [1724.4 to 1947.7] | 23.1 [22.2 to 24.8] |
+| 3 Goblin Raiders | 1 | 100 of 100 | 0 | 6.1 [5.7 to 6.7] | 84 [78 to 89]% | 2268.1 [2121.8 to 2441.8] | 58.2 [53.4 to 62.5] |
+| 3 Goblin Raiders | 2 | 100 of 100 | 0 | 4.3 [3.9 to 5.3] | 87 [85 to 90]% | 3016.0 [2696.3 to 3235.6] | 40.8 [36.1 to 44.5] |
+| 2 Bandits | 1 | 100 of 100 | 0 | 5.5 [4.8 to 5.6] | 92 [88 to 94]% | 1873.1 [1758.3 to 1959.4] | 45.2 [42.8 to 48.2] |
+| 2 Bandits | 2 | 100 of 100 | 0 | 4.1 [3.7 to 4.4] | 92 [91 to 94]% | 2310.5 [2159.6 to 2501.1] | 30.0 [28.4 to 32.5] |
+| Knight | 1 | 100 of 100 | 0 | 32.9 [31.8 to 34.5] | 86 [80 to 90]% | 910.7 [867.7 to 953.0] | 36.2 [34.5 to 38.2] |
+| Knight | 2 | 100 of 100 | 0 | 18.6 [18.2 to 19.0] | 92 [90 to 96]% | 1489.7 [1461.0 to 1548.4] | 32.0 [31.3 to 33.2] |
+| Slayer | 1 | 78 of 100 | 14 | 297.7 [253.6 to 367.8] | 22 [12 to 39]% | 223.5 [122.7 to 320.3] | 11.4 [5.0 to 16.3] |
+| Slayer | 2 | 100 of 100 | 0 | 162.2 [148.9 to 188.7] | 46 [35 to 58]% | 470.7 [421.2 to 505.7] | 14.4 [12.9 to 15.4] |
 
 The server sent 4.3 kB a second to each player.
 
 ## Dropping out
 
-One of the two crashes, says goodbye or loses the line within three seconds of the fight's start, and is back after 2 to 20 seconds. With every second seed they have 5% health left when it happens. 208 times their body had left the world before they were back, because its fight was over. 75 times they fell while nobody was there.
+One of the two crashes, says goodbye or loses the line within three seconds of the fight's start, and is back after 2 to 20 seconds. With every second seed they have 5% health left when it happens. 208 times their body had left the world before they were back, because its fight was over. 78 times they fell while nobody was there.
 
 ## Cheating
 
@@ -73,4 +73,4 @@ The worst of all seeds, or all seeds together.
 | The same 0.05 s after it, keeping quiet meanwhile | 419 of 423. This is what waiting 0.2 s costs | reported |
 | Ask for 32 swings in every message, for 10 s | 19 swings, and 19 when asking once | pass |
 | Date them 10 s ahead | 19 swings | pass |
-| Noise and damaged messages from 21 other places | 105454 of 106848 refused, and 20 of 20 honest fights went on and were won | pass |
+| Noise and damaged messages from 21 other places | 108086 of 109473 refused, and 20 of 20 honest fights went on and were won | pass |

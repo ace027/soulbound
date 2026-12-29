@@ -95,7 +95,7 @@ For step 5, in the order found:
 - **Giving up:** the choice to spare belongs to one player's fight.
 - **The game's one screen:** `Main` builds the world, the player, people, the dungeon, quests and saving in one place, and all of it reads the one `LiveCombat`. `--join` had to go around it instead of through it. Before step 5, what the world does has to be parted from what one player sees.
 - **Blows in the game** are worked out where they are shown: `Player` and `Creature` ask the fight themselves the moment a blade arrives. Alone and joined now differ in one line each, but bows, spells, thrown things and skills other than the strike and the cry aren't parted yet.
-- **A blow in the game counts the picture in which it was begun,** so a blade arrives up to one picture early there. Harmless alone, but it cost 50 ms for every hit until the game told the server twice.
+- **A blow in the game counts the picture in which it was begun,** so a blade arrives up to one picture early there. Harmless alone, but it cost 50 ms for every hit until the game told the server with the next two pictures as well.
 - **The short stop when a blow lands** holds only the picture of the two who fight, not time. It has to stay that way: anything that slows real time would tear the players' clocks apart.
-- **A new life arrives whole,** as it would be saved, after every fight. That is simple and never wrong, but about 2 kB each time, and it grows with every skill and thing.
+- **A new life arrives whole,** as it would be saved, after every fight. That is simple and never wrong, but 1 to 2 kB each time, and it grows with every skill and thing.
 - **The load test's server** has no way back in for a player who lost the connection.
