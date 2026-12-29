@@ -97,7 +97,7 @@ public class CalendarTests
         foreach (var lands in EverySet())
         {
             var c = Of(3, lands); var some = c.GreatEvents(kind).Take(12).ToList(); Assert.Equal(12, some.Count); var fits = Rules.GreatEvents.Kinds[kind].Fits;
-            foreach (var e in some) { Assert.Equal(minutes * 60, e.Ends - e.Starts, 3); Assert.Equal(kind == "aether_tide" ? 3 : 1, e.Places.Distinct().Count()); Assert.All(e.Places, p => Assert.True(c.Places.Contains(p) && (fits.Length == 0 ? lands.Contains(p) : fits.Contains(p)))); }
+            foreach (var e in some) { Assert.Equal(minutes * 60, e.Ends - e.Starts, 3); Assert.Equal(kind == "aether_tide" ? 3 : e.Places[0] == "high_range" ? 2 : 1, e.Places.Distinct().Count()); Assert.All(e.Places.Where(p => p != "sea"), p => Assert.True(c.Places.Contains(p) && (fits.Length == 0 ? lands.Contains(p) : fits.Contains(p)))); }
             Assert.All(some.Zip(some.Skip(1)), g => Assert.InRange((g.Second.Starts - g.First.Starts) / Day, 8 - 1e-9, 16 + 1e-9));
         }
     }
@@ -110,6 +110,30 @@ public class CalendarTests
         {
             var lands = all.Where((_, i) => (bits >> i & 1) == 1).ToArray();
             if (lands.Length is >= 6 and <= 9 && lands.Contains("sunfields") && lands.Contains("verdant_deep") && (lands.Contains("spire_peaks") || lands.Contains("underdeep"))) yield return lands;
+        }
+    }
+
+    /// <summary>The Abyssal Serpent's deed needs a storm at sea. Every land that gets great storms has a coast, except the high range.</summary>
+    [Fact]
+    public void AGreatStormOnTheHighRangeAlsoCoversTheSea()
+    {
+        var c = Of(5, Stormless); foreach (var e in c.GreatEvents("great_storm").Take(5)) { Assert.Equal(["high_range", "sea"], e.Places); Assert.Equal(Weather.Storm, c.Sky(e.Starts + 60, "sea").Now); }
+        Assert.DoesNotContain("sea", Of(5).Places);
+    }
+
+    [Fact]
+    public void AnAuroraFillsAWholeNightThatIsNotAFullOne()
+    {
+        foreach (var seed in Enumerable.Range(1, 40).Select(s => (ulong)s))
+        {
+            var c = Of(seed, Stormless); var nights = new List<int> { 0 };
+            for (var day = 0; day < 200; day++)
+            {
+                if (c.Now(At(day, 23)).Find(e => e.Kind == "aurora") is not { } e) continue;
+                nights.Add(day); Assert.False(c.Moon(At(day, 23)).Full); Assert.True(e.On(At(day, 18.6)) && e.On(At(day + 1, 5.4)) && !e.On(At(day, 18.4)) && !e.On(At(day + 1, 5.6))); Assert.Equal(c.Places.Where(p => p != "underdeep"), e.Places);
+                Assert.Contains(c.Ahead(e.Starts - Day + 1), a => a.Kind == "aurora" && a.Number == e.Number); Assert.DoesNotContain(c.Ahead(e.Starts - Day - 1), a => a.Kind == "aurora" && a.Number == e.Number);
+            }
+            Assert.All(nights.Zip(nights.Skip(1)), g => Assert.InRange(g.Second - g.First, 8, 16)); Assert.True(nights.Count >= 12);
         }
     }
 

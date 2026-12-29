@@ -10,6 +10,7 @@ public sealed class CalendarSet
     public int SchemaVersion { get; set; }
     public MoonRules Moon { get; set; } = new();
     public EclipseRules Eclipse { get; set; } = new();
+    public AuroraRules Aurora { get; set; } = new();
     public SeasonRules Seasons { get; set; } = new();
     /// <summary>Places that take over when a world has none of these lands.</summary>
     public Dictionary<string, string[]> StandIns { get; set; } = [];
@@ -26,6 +27,9 @@ public sealed class MoonRules
 }
 
 public sealed class EclipseRules { public int[] GapDays { get; set; } = [1, 1]; public double Minutes { get; set; } public double AnnouncedDays { get; set; } }
+
+/// <summary>One whole night, never a full one, over every land under the open sky.</summary>
+public sealed class AuroraRules { public int[] GapDays { get; set; } = [1, 1]; public double AnnouncedDays { get; set; } }
 
 public sealed class SeasonRules
 {
@@ -52,6 +56,8 @@ public sealed class GreatEventDef
     public double Minutes { get; set; }
     /// <summary>Where it can come. Empty means any land.</summary>
     public string[] Fits { get; set; } = [];
+    /// <summary>What else it reaches from there: a great storm on the high range also covers the sea around the land.</summary>
+    public Dictionary<string, string[]> AlsoOver { get; set; } = [];
     /// <summary>How many lands it comes to at once.</summary>
     public int Lands { get; set; } = 1;
     /// <summary>The weather it brings while it lasts.</summary>
@@ -64,7 +70,7 @@ public readonly record struct MoonNow(double Phase, bool Full, bool Blood);
 /// <summary>The time of the year. Days and years count from 1.</summary>
 public readonly record struct SeasonNow(Season Season, int Day, int Year, bool Midsummer);
 
-/// <summary>Something that comes and goes, in seconds of the world's age. Kind is a name of calendar.json, or full_moon, blood_moon, eclipse, midsummer or a season.</summary>
+/// <summary>Something that comes and goes, in seconds of the world's age. Kind is a name of calendar.json, or full_moon, blood_moon, eclipse, aurora, midsummer or a season.</summary>
 public sealed record WorldEvent(string Kind, int Number, double Starts, double Ends, IReadOnlyList<string> Places)
 {
     public bool On(double worldSeconds) => worldSeconds >= Starts && worldSeconds < Ends;
@@ -77,11 +83,32 @@ public sealed class WorldCalendar
     private readonly CalendarSet _rules;
     private readonly LiveWorldAssumed _days;
     private readonly WorldFacts _world;
+    private readonly List<(Drawn Events, double Announced)> _drawn;
 
     public WorldCalendar(CalendarSet rules, LiveWorldAssumed days, WorldFacts world)
     {
         (_rules, _days, _world) = (rules, days, world);
         Places = [.. world.Lands, .. rules.StandIns.Where(s => !s.Value.Any(world.Lands.Contains)).Select(s => s.Key).Order(StringComparer.Ordinal)];
+        _drawn = [(new Drawn(Eclipses()), rules.Eclipse.AnnouncedDays), (new Drawn(Auroras()), rules.Aurora.AnnouncedDays), .. rules.GreatEvents.Kinds.Select(k => (new Drawn(GreatEvents(k.Key), k.Value.Sky), rules.GreatEvents.AnnouncedDays))];
+    }
+
+    /// <summary>One kind of event, drawn as far as somebody has asked, so that an old world is as quick to look up as a new one. Two of a kind never overlap.</summary>
+    private sealed class Drawn(IEnumerable<WorldEvent> all, string? sky = null)
+    {
+        private readonly List<WorldEvent> _known = [];
+        private readonly IEnumerator<WorldEvent> _more = all.GetEnumerator();
+        public Weather? Sky { get; } = sky is null ? null : Enum.Parse<Weather>(sky, true);
+
+        /// <summary>The last one that has begun, and the one after it.</summary>
+        public (WorldEvent? Last, WorldEvent? Next) At(double worldSeconds)
+        {
+            lock (_known)
+            {
+                while ((_known.Count == 0 || _known[^1].Starts <= worldSeconds) && _more.MoveNext()) _known.Add(_more.Current);
+                int low = 0, high = _known.Count; while (low < high) { var mid = (low + high) / 2; if (_known[mid].Starts <= worldSeconds) low = mid + 1; else high = mid; }
+                return (low > 0 ? _known[low - 1] : null, low < _known.Count ? _known[low] : null);
+            }
+        }
     }
 
     /// <summary>The lands of this world, and the places that stand in for one it lacks.</summary>
@@ -139,6 +166,17 @@ public sealed class WorldCalendar
         }
     }
 
+    /// <summary>Every aurora, in order, without end. Clouds don't hide it, as with the moon.</summary>
+    private IEnumerable<WorldEvent> Auroras()
+    {
+        var gap = _rules.Aurora.GapDays; var day = 0; var seen = Places.Where(p => !_rules.Storms.Underground.Contains(p)).ToList();
+        for (var n = 0; ; n++)
+        {
+            var open = Enumerable.Range(day + gap[0], gap[1] - gap[0] + 1).Where(d => !FullOn(d)).ToList();
+            day = open[(int)(SeedDraw.Share(_world.Seed, "aurora", n) * open.Count)]; yield return new("aurora", n, Age(day + Nightfall), Age(day + 1 + Daybreak), seen);
+        }
+    }
+
     /// <summary>Every great event of one kind, in order, without end. None at all if it fits nowhere in this world.</summary>
     public IEnumerable<WorldEvent> GreatEvents(string kind)
     {
@@ -147,7 +185,7 @@ public sealed class WorldCalendar
         for (var n = 0; ; n++)
         {
             starts += gap[0] + (gap[1] - gap[0]) * SeedDraw.Share(_world.Seed, kind, n);
-            yield return new(kind, n, Age(starts), Age(starts + def.Minutes / _days.DayMinutes), Pick(fits, def.Lands, $"{kind}/where", n));
+            yield return new(kind, n, Age(starts), Age(starts + def.Minutes / _days.DayMinutes), [.. Pick(fits, def.Lands, $"{kind}/where", n).SelectMany(p => def.AlsoOver.GetValueOrDefault(p, []).Prepend(p))]);
         }
     }
 
@@ -159,11 +197,8 @@ public sealed class WorldCalendar
         return picked;
     }
 
-    private IEnumerable<(IEnumerable<WorldEvent> All, double Announced)> Drawn() =>
-        _rules.GreatEvents.Kinds.Keys.Select(k => (GreatEvents(k), _rules.GreatEvents.AnnouncedDays)).Prepend((Eclipses(), _rules.Eclipse.AnnouncedDays));
-
-    /// <summary>The eclipse and the great events that are going on.</summary>
-    public List<WorldEvent> Now(double worldSeconds) => [.. Drawn().SelectMany(d => d.All.TakeWhile(e => e.Starts <= worldSeconds).Where(e => e.On(worldSeconds)))];
+    /// <summary>The eclipse, the aurora and the great events that are going on. A celestial event, in a deed, is one of the first two.</summary>
+    public List<WorldEvent> Now(double worldSeconds) => [.. _drawn.Select(d => d.Events.At(worldSeconds).Last).OfType<WorldEvent>().Where(e => e.On(worldSeconds))];
 
     /// <summary>What the calendar shows: the next full moon, blood moon, season and midsummer, and whatever has been announced. Soonest first.</summary>
     public List<WorldEvent> Ahead(double worldSeconds)
@@ -171,7 +206,7 @@ public sealed class WorldCalendar
         WorldEvent Next(Func<int, WorldEvent> at, int from) { while (at(from).Starts <= worldSeconds) from++; return at(from); }
         var day = Math.Max(0, Day(worldSeconds)); var moon = Next(FullMoon, Math.Max(1, day / _rules.Moon.FullEveryDays)); var blood = moon; while (blood.Kind != "blood_moon") blood = FullMoon(blood.Number + 1);
         List<WorldEvent> all = [moon, Next(SeasonNumber, day / _rules.Seasons.Days), Next(Midsummer, day / (_rules.Seasons.Days * 4))]; if (blood != moon) all.Add(blood);
-        foreach (var (events, announced) in Drawn()) all.AddRange(events.TakeWhile(e => e.Starts <= worldSeconds + announced * DaySeconds).Where(e => e.Starts > worldSeconds));
+        foreach (var (events, announced) in _drawn) if (events.At(worldSeconds).Next is { } next && next.Starts <= worldSeconds + announced * DaySeconds) all.Add(next);
         return [.. all.OrderBy(e => e.Starts)];
     }
 
@@ -187,9 +222,9 @@ public sealed class WorldCalendar
         var t = Days(worldSeconds); var at = Stretch(worldSeconds); var into = worldSeconds - at * _days.WeatherSeconds;
         var hour = (t - Math.Floor(t)) * WorldClock.Hours; double Turned(double since) => Math.Clamp(since / _days.WeatherChangeSeconds, 0, 1);
         // A great storm or a blizzard comes and goes on its own time, whatever the sky was doing.
-        foreach (var (kind, def) in _rules.GreatEvents.Kinds)
-            if (def.Sky is { } sky && GreatEvents(kind).TakeWhile(e => e.Starts <= worldSeconds).LastOrDefault(e => e.Places.Contains(place)) is { } e && worldSeconds < e.Ends + _days.WeatherChangeSeconds)
-            { var brought = Enum.Parse<Weather>(sky, true); return e.On(worldSeconds) ? new SkyNow(hour, In(at, place), brought, Turned(worldSeconds - e.Starts)) : new SkyNow(hour, brought, In(at, place), Turned(worldSeconds - e.Ends)); }
+        foreach (var (events, _) in _drawn)
+            if (events.Sky is { } brought && events.At(worldSeconds).Last is { } e && e.Places.Contains(place) && worldSeconds < e.Ends + _days.WeatherChangeSeconds)
+                return e.On(worldSeconds) ? new SkyNow(hour, In(at, place), brought, Turned(worldSeconds - e.Starts)) : new SkyNow(hour, brought, In(at, place), Turned(worldSeconds - e.Ends));
         return new SkyNow(hour, In(at - 1, place), In(at, place), Turned(into));
     }
 

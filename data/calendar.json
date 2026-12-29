@@ -3,6 +3,7 @@
   "_comment": "Numbers tab, World values: moon and seasons, storms and great events, rifts. First values, worked out on paper, not yet played. Times are in in-game days unless the name says minutes. The spec leaves open, so these are test values: how long an eclipse lasts, how far a season shifts the odds of the weather, where great events fit, and the share of storms in all other lands, which is what the Sunfields have today. A new period must not divide evenly into a real day, or it always falls at the same clock times.",
   "moon": { "fullEveryDays": 5, "bloodEvery": 3 },
   "eclipse": { "gapDays": [25, 45], "minutes": 5, "announcedDays": 1 },
+  "aurora": { "gapDays": [8, 16], "announcedDays": 1 },
   "seasons": {
     "days": 7, "midsummerDays": 3,
     "weather": {
@@ -14,6 +15,7 @@
   },
   "standIns": {
     "high_range": ["stormcrown", "spire_peaks", "saltmarch"],
+    "sea": ["stormcrown", "spire_peaks", "saltmarch"],
     "snowfield": ["frostreach"]
   },
   "storms": {
@@ -24,7 +26,7 @@
   "greatEvents": {
     "gapDays": [8, 16], "announcedDays": 1,
     "kinds": {
-      "great_storm": { "minutes": 20, "fits": ["stormcrown", "spire_peaks", "saltmarch", "high_range"], "sky": "storm" },
+      "great_storm": { "minutes": 20, "fits": ["stormcrown", "spire_peaks", "saltmarch", "high_range"], "alsoOver": { "high_range": ["sea"] }, "sky": "storm" },
       "blizzard": { "minutes": 20, "fits": ["frostreach", "spire_peaks", "snowfield"], "sky": "rain" },
       "earthquake": { "minutes": 20, "fits": ["underdeep", "spire_peaks", "ashlands"] },
       "aether_tide": { "minutes": 60, "lands": 3 }

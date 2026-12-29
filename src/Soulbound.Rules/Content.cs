@@ -509,11 +509,11 @@ public static class ContentValidator
         if (Math.Abs(set.Seasons.Weather.Values.Sum(o => o.GetValueOrDefault("storm")) - 4) > 1e-9) errs.Add("calendar: the seasons change how often it storms over a whole year");
         foreach (var (id, e) in set.GreatEvents.Kinds)
         {
-            Known(id, e.Fits); if (e.Sky is { } sky && !weathers.Contains(sky)) errs.Add($"calendar, {id}: unknown weather '{sky}'");
+            Known(id, e.Fits.Concat(e.AlsoOver.Keys).Concat(e.AlsoOver.Values.SelectMany(x => x))); if (e.Sky is { } sky && !weathers.Contains(sky)) errs.Add($"calendar, {id}: unknown weather '{sky}'");
             if (e.Minutes / minutes >= set.GreatEvents.GapDays[0]) errs.Add($"calendar, {id}: lasts into the next one");
         }
         if (!set.GreatEvents.Kinds.ContainsKey(set.Rifts.ElementalWith)) errs.Add($"calendar: unknown great event '{set.Rifts.ElementalWith}'");
-        foreach (var id in set.GreatEvents.Kinds.Keys.Concat(["full_moon", "blood_moon", "eclipse", "midsummer", "rift", "elemental_rift", "spring", "summer", "autumn", "winter"])) if (!c.Strings.ContainsKey($"calendar.{id}.name")) errs.Add($"calendar.{id}.name is missing");
+        foreach (var id in set.GreatEvents.Kinds.Keys.Concat(["full_moon", "blood_moon", "eclipse", "aurora", "midsummer", "rift", "elemental_rift", "spring", "summer", "autumn", "winter"])) if (!c.Strings.ContainsKey($"calendar.{id}.name")) errs.Add($"calendar.{id}.name is missing");
     }
 
     private static void CheckQuests(ContentSet c, List<string> errs)

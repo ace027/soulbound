@@ -106,7 +106,8 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 - `new WorldCalendar(content.Calendar, content.Config.Assumed.LiveWorld, new WorldFacts(seed, lands, anomaly))` answers for any moment of the world's age in seconds, like `WorldClock`. `Moon`, `Season`, `Sky(age, place)`, `Now` (what is going on) and `Ahead` (what the calendar shows). Everything follows from the seed, so a server doesn't send any of it.
 - `new RiftSchedule(content.Calendar, calendar, log)` says which rifts are announced or open, in which land, and where on the map as a share from 0 to 1. The `RiftLog` is the only thing that has to be saved: who closed a rift, and each defeat of the Riftborn. `Opened` is the world's record.
 - Each kind of thing has its own stream in `SeedDraw`. Changing a stream's name, or a gap in `calendar.json`, moves everything that comes later in every world.
-- **What the spec leaves open**, as test values in `calendar.json`: an eclipse lasts 5 real minutes around noon; how far a season shifts the odds of the weather; which lands a blizzard or an earthquake fits. An aurora has no rule yet, so it never comes.
+- **What the spec leaves open**, as test values in `calendar.json`: an eclipse lasts 5 real minutes around noon; how far a season shifts the odds of the weather; which lands a blizzard or an earthquake fits; an aurora fills one night every 8 to 16 in-game days, never a full one.
+- **Storms count by the stretch.** A deed that asks for ten storms counts 7-minute stretches (`Stretch`), so a long storm is worth more than one.
 
 ## The skill check
 
