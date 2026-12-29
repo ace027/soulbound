@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Battle Will tab (techniques, Surge, pressure, imbuing, ranks, races, the path to Unison) and Items and Crafting tab (favored intents). What a technique costs and what builds Will stand in spec.will of config.json. First values, not yet played. Only the rules in Techniques.cs and WillArts.cs read them.",
+  "forms": {
+    "strike": {},
+    "flurry": { "hits": 3 },
+    "sweep": { "share": 0.6, "everyone": true, "degrees": 180 },
+    "lunge": { "powerLess": 2, "meters": 5 },
+    "counter": { "times": 1.25, "withinSeconds": 0.6 },
+    "stance": { "willPerSecond": 5, "willPerIntent": 5 },
+    "projection": { "share": 0.6, "everyone": true, "meters": 10, "rank": 3 }
+  },
+  "intents": {
+    "sever": { "bleeds": 0.25, "cuts": true },
+    "crush": { "staggers": true, "breaksGuard": true },
+    "pierce": { "ignoresArmor": 0.5, "reach": 1 },
+    "ward": { "wards": 0.5 },
+    "swift": { "sooner": 0.3 },
+    "steel": { "steadySeconds": 2 }
+  },
+  "powerByIntents": [8, 14, 22],
+  "rankByIntents": [1, 2, 4],
+  "savedAfter": 5,
+  "favored": { "blades": ["sever", "swift"], "heavy": ["crush", "steel"], "polearms": ["pierce", "ward"], "ranged": ["pierce", "swift"], "unarmed": ["crush", "swift"], "shields": ["ward", "steel"], "foci": [] },
+  "favoredLess": 5,
+  "mostOff": 0.5,
+  "skills": {
+    "power_strike": { "form": "strike", "intents": ["crush"] },
+    "parry": { "form": "counter", "intents": ["ward"] },
+    "counterblow": { "form": "counter", "intents": ["crush"] },
+    "backstab": { "form": "strike", "intents": ["pierce"] },
+    "feint": { "form": "strike", "intents": ["pierce"] },
+    "tactical_retreat": { "form": "lunge", "intents": ["swift"] }
+  },
+  "proficiency": { "affinityPerPoint": 10, "powerAtMost": 0.10 },
+  "discipline": { "surge": 1, "most": { "beast": 3 }, "speechForms": [], "byTier": { "lesser": 2, "common": 2, "elite": 3, "champion": 4, "calamity": 5 } },
+  "gains": { "guardedAlly": 5, "strongerFoePerSecond": 1, "strongerFoeLevels": 5, "strongerFoeTiers": ["elite", "champion", "calamity"], "frightened": -20,
+    "armor": { "jerkin": { "intents": ["swift"], "will": 2 }, "plate": { "intents": ["steel", "ward"], "will": 2 } } },
+  "races": {
+    "drive": { "beast": 1.25, "dragonkin": 0.75 },
+    "willPerKill": { "monster": 10 },
+    "fearless": ["monster", "construct"],
+    "neverFades": ["undead"],
+    "startsWith": { "revenant": 0.5 },
+    "noBody": ["spirit"]
+  },
+  "surge": { "rank": 3, "seconds": 6, "damage": 0.25, "speed": 0.15, "halfRank": 4, "inRow": { "4": 2, "5": 3 }, "restSeconds": 10 },
+  "pressure": { "fromShare": 0.75, "meters": 5, "metersFar": 15, "farRank": 4, "tiers": ["lesser", "common"], "hesitateSeconds": 1, "fleeSeconds": 2, "fleeBelowHealth": 0.3, "clashLead": 10, "fearlessRank": 4, "fearlessAbove": 0.5 },
+  "imbuing": { "rank": 2, "will": 10, "seconds": 10, "alwaysRank": 5, "cutsFarMeters": 15 },
+  "hybrid": {
+    "dividedFromRank": 2, "undividedRank": 3, "driveLost": 0.2, "stabilityLost": 0.10, "aboveWill": 0.5, "neverDivided": ["human"],
+    "carrySkill": "spellblade", "carryMost": 36, "unisonSkill": "unison", "unisonTimes": 1.5, "unisonControl": 1
+  }
+}

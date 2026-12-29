@@ -142,6 +142,14 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 - A new rune is a line in `imbuing.json` and two texts. A new spell needs nothing: whatever has a `weave` can be set.
 - **For whoever connects this:** what is in an item stands in `ImbuedItems`, beside `Gear`, and has to be saved with it and handed on when it changes owner. `Price` replaces `Outfit.Price` for such items. The caller counts the work's minutes, takes the motes of a refill, calls `Interrupt` when a blow breaks the cast, and must not count a triggered charge for affinity, mastery or any deed but a plain kill. The skills Enchanting and Runecraft still need their entries in a skills file.
 
+## Battle Will: techniques, Surge, pressure (rules only)
+
+Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/will.json`; what a technique costs and what builds Will stay in `spec.will` of `config.json`.
+
+- `Techniques.cs`: `content.Will.Plan` turns a form and its intents into all that one use does and costs. `RankFor` and `Fits` say who can build what. A new form or intent is data only while it uses effects that exist.
+- `WillArts.cs`: one `WillArts` for a life. It answers for Proficiency, Discipline, Drive, `Surge`, `Imbue`, `CutsSpell`, `Presses` and `Clash`, and for magic and Will together (`Divided`, `Carry`, `StabilityOf`). The caller owns the meter and the clock.
+- **For whoever connects this:** save `WillRecord` with the life. Call `BeginFight` when a fight begins, `Learn` with the affinity earned by each weapon family, and `Landed` when a built technique hits. Only a technique's first hit builds Will. `discipline.speechForms` is empty: which forms give a beast speech isn't decided. The skills Spellblade and Unison need their entries first; Humans may earn Spellblade at rank 2 in both.
+
 ## The calendar and the rifts (rules only)
 
 `Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.
