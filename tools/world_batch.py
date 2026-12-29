@@ -79,6 +79,18 @@ def metrics(rep):
         h = sum(c['hours'][s] for c in C.values()); put(f'coin per hour, Stage {s}', sum(c['coin'][s] for c in C.values()) / h if h >= 50 else None, 'num', sum(1 for l in L if l['MaxStage'] >= s))
     for p in PEOPLE:
         if p in C: put(f'coin per hour, {p}', ratio(sum(C[p]['coin']), sum(C[p]['hours'])), 'num', sum(1 for x in W if x['Personality'] == p))
+    if C.get('fighter') and C.get('peaceful'): put('coin per hour, fighters over peaceful players', ratio(ratio(sum(C['fighter']['coin']), sum(C['fighter']['hours'])), ratio(sum(C['peaceful']['coin']), sum(C['peaceful']['hours']))), 'rate', sum(x['Personality'] == 'peaceful' for x in W))
+    for race in ('clay_golem', 'living_armor', 'goblin'):
+        ls = [l for l in L if l['RaceId'] == race]; put(f'{race}: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), len(ls)), 'share', len(ls))
+    if w.get('gear'):   # reports without gear leave these rows out
+        gear = w['gear']; GL = gear['lives']
+        for p in PEOPLE:
+            if p in C:
+                h = sum(C[p]['hours'])
+                for k, v in gear['coinFrom'][p].items(): put(f'coin per hour from {k}, {p}', ratio(v, h), 'num', sum(1 for x in W if x['Personality'] == p))
+        for name, key in (('Fine', 'FineAt'), ('Masterwork', 'MasterworkAt'), ('Legendary', 'LegendaryAt')):
+            had = [x[key] for x in GL if x[key] >= 0]; put(f'lives that ever wore a {name} piece', ratio(len(had), len(GL)), 'share', len(GL)); put(f'median h until the first {name} piece', st.median(had) if had else None, 'num', len(had))
+        for name, ls in (('all', GL), ('goblin', [x for x in GL if x['RaceId'] == 'goblin'])): put(f'fights with something worn broken, {name}', ratio(sum(x['FightsBroken'] for x in ls), sum(x['Fights'] for x in ls)), 'share', len(ls))
     return m
 
 def run_one(a, seed):

@@ -308,9 +308,12 @@ public static class Loot
         return find;
     }
 
-    private static Gear Worn(ContentSet c, CreatureDef by, string quality, Random rng)
+    private static Gear Worn(ContentSet c, CreatureDef by, string quality, Random rng) => Worn(c, by.Wears, quality, rng);
+
+    /// <summary>One piece of these kinds, as worn as what people leave.</summary>
+    public static Gear Worn(ContentSet c, string[] kinds, string quality, Random rng)
     {
-        var s = c.Config.Spec.Items; var def = c.Gear[by.Wears[rng.Next(by.Wears.Length)]]; var grade = s.GradeAims.First(g => g.Value == quality).Key;
+        var s = c.Config.Spec.Items; var def = c.Gear[kinds[rng.Next(kinds.Length)]]; var grade = s.GradeAims.First(g => g.Value == quality).Key;
         var made = def.MadeOf.Select(kind => c.Materials.Values.FirstOrDefault(m => m.Grade == grade && m.Kind == kind)).OfType<MaterialDef>().First();
         var aspects = c.Skills.Values.Where(k => k is { GameOnly: true, Weave.Shape: "bolt" }).Select(k => k.Aspect).Distinct().ToList();
         return new Gear { Kind = def.Id, Material = made.Id, Quality = quality, Aspect = def.Focus ? aspects[rng.Next(aspects.Count)] : null, Condition = s.DroppedCondition[0] + rng.NextDouble() * (s.DroppedCondition[1] - s.DroppedCondition[0]) };

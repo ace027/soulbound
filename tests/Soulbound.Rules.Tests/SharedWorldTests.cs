@@ -209,4 +209,23 @@ public class SharedWorldTests
         Assert.All(bots.SelectMany(b => b.World.Lives).Where(l => l.Vow), l => { Assert.Equal(0, l.PlayerKills); Assert.False(l.Oathbreaker); });
         Assert.All(bots, b => Assert.Equal(b.Lives.Count, b.World.Lives.Count));
     }
+
+    // ---- gear
+
+    [Fact]
+    public void GearIsFoundWornMadeAndSold()
+    {
+        var (_, bots) = Play(3, 60, 20); var lives = bots.SelectMany(b => b.World.GearLives).ToList(); Assert.Equal(bots.Sum(b => b.Lives.Count), lives.Count);
+        double From(string what) => bots.Sum(b => b.World.CoinFrom.GetValueOrDefault(what)); Assert.All(new[] { "gear found", "gear made", "materials and crystals", "meat" }, what => Assert.True(From(what) > 0, what)); Assert.True(From("repairs of found gear") < 0);
+        Assert.Contains(lives, l => l.FineAt >= 0); Assert.All(lives, l => Assert.True(l.FineAt <= l.PlayHours && l.FightsBroken <= l.Fights));
+        // Whoever has no hands, or claws of their own, never got a sword.
+        Assert.All(bots.Where(b => !Outfit.CanHold(b.Life)), b => Assert.Null(b.Life.Belongings!.Main));
+    }
+
+    [Fact]
+    public void WithoutGearTheWorldIsWhatItWas()
+    {
+        var (_, bots) = Play(3, 20, 5, new WorldSwitches(Gear: false)); Assert.All(bots, b => { Assert.Null(b.Life.Belongings); Assert.Empty(b.World.CoinFrom); Assert.Empty(b.World.GearLives); });
+        Assert.False(new SharedWorld(Content, 1, new WorldSwitches(Economy: false)).On.Gear);   // no coin, no trade in gear
+    }
 }

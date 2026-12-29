@@ -112,6 +112,9 @@ public class CraftingTests
         }
         Assert.True(tried > 500);
         foreach (var race in new[] { "human", "goblin" }) foreach (var g in Merchant.Gear(Content)) Assert.True(Crafting.Salvage(NewLife(race), g) * Paid(g.Material) < Merchant.Asks(Content, g));
+        // Someone honored may buy a Fine piece at its price, and take it apart or sell it.
+        foreach (var race in new[] { "human", "goblin" }) foreach (var def in Content.Gear.Values.Where(d => !d.Natural)) foreach (var m in Content.Materials.Values.Where(m => m.Grade == "fine" && def.MadeOf.Contains(m.Kind)))
+        { var g = new Gear { Kind = def.Id, Material = m.Id, Quality = "fine" }; Assert.True(Math.Max(Merchant.Pays(Content, g), Crafting.Salvage(NewLife(race), g) * Paid(m.Id)) < Merchant.Asks(Content, g), g.Kind); }
         // Nothing bought gets better by a kit either: new gear needs none, and found gear isn't bought.
         Assert.All(Content.Materials.Values.Where(m => m.Sold), m => Assert.True(Paid(m.Id) < Merchant.Asks(Content, m)));
     }

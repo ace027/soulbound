@@ -3,14 +3,14 @@ using Soulbound.Rules;
 namespace Soulbound.Sim;
 
 /// <summary>Which Phase 2 systems are running. Turning one off gives the "before" side of a paired test.</summary>
-public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true)
+public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true, bool Gear = true)
 {
-    public static readonly string[] Names = ["economy", "pvp", "karma", "vow"];
+    public static readonly string[] Names = ["economy", "pvp", "karma", "vow", "gear"];
     public static WorldSwitches Without(IEnumerable<string> off)
     {
         var set = off.ToHashSet();
         if (set.FirstOrDefault(n => !Names.Contains(n)) is { } bad) throw new ArgumentException($"unknown system '{bad}'");
-        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"));
+        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"), !set.Contains("gear"));
     }
 }
 
@@ -27,6 +27,10 @@ public sealed class WorldState
     public bool VowTaken { get; set; }
     public double[] CoinEarnedByStage { get; } = new double[8];
     public double[] PlayMinutesByStage { get; } = new double[8];
+    public GearState Gear { get; set; } = new();
+    /// <summary>Coin made from things found, over the whole run, by what was sold.</summary>
+    public Dictionary<string, double> CoinFrom { get; } = [];
+    public List<GearLife> GearLives { get; } = [];
     public List<WorldLife> Lives { get; } = [];
 }
 
@@ -38,7 +42,7 @@ public sealed record AttackRecord(double Day, string Attacker, string Victim, st
     bool VictimVow, bool VictimFirstLife, bool MuchWeaker, bool Bountied, string Zone, string Outcome, double Seconds);
 
 /// <summary>One turning that every bot shares. Steps run in clock order, one at a time, so a seed always replays the same world.</summary>
-public sealed class SharedWorld
+public sealed partial class SharedWorld
 {
     private readonly ContentSet _c;
     private readonly int _days;
@@ -62,7 +66,7 @@ public sealed class SharedWorld
 
     public SharedWorld(ContentSet c, int days, WorldSwitches? on = null)
     {
-        _c = c; _days = days; On = on ?? new WorldSwitches();
+        _c = c; _days = days; On = on ?? new WorldSwitches(); On = On with { Gear = On.Gear && On.Economy };   // no coin, no trade in gear
         Market = new Market(c.Config);
         _here = c.Regions.Keys.ToDictionary(r => r, _ => new List<BotAgent>());
         _sim = new Simulator(c, days, this);
@@ -138,7 +142,7 @@ public sealed class SharedWorld
         if (On.Economy)
         {
             w.Wallet.PlayMinutesSinceQuest += seconds / 60;
-            if (bot.LastAction == "hunt") w.Wallet.WeaponCondition = Math.Max(0, w.Wallet.WeaponCondition - seconds / 3600 / Eco.WeaponLifeHuntHours);
+            if (!On.Gear && bot.LastAction == "hunt") w.Wallet.WeaponCondition = Math.Max(0, w.Wallet.WeaponCondition - seconds / 3600 / Eco.WeaponLifeHuntHours);
             if (_c.Regions[bot.Region].HasTown) VisitMarket(bot);
         }
         var stalking = w.Stalking; w.Stalking = false;
@@ -154,12 +158,14 @@ public sealed class SharedWorld
         var roll = w.Rng.NextDouble();
         w.VowTaken = On.Vow && roll < cfg.Vow.TakeChance.GetValueOrDefault(bot.Personality);
         bot.Life.VowKeeper = w.VowTaken;
+        if (On.Gear) { w.Gear = new GearState(); Outfit.Begin(bot.Life, null); }
     }
 
     public void OnLifeEnd(BotAgent bot, bool turningEnded)
     {
         var l = bot.Life; var w = bot.World;
         if (!turningEnded && w.Wallet.Coin > 0) Market.Burn(w.Wallet, w.Wallet.Coin, "lost at death");
+        if (On.Gear) w.GearLives.Add(new GearLife(bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.Gear.WornAt.GetValueOrDefault("fine", -1), w.Gear.WornAt.GetValueOrDefault("masterwork", -1), w.Gear.WornAt.GetValueOrDefault("legendary", -1), w.Gear.Fights, w.Gear.FightsBroken, w.Gear.Kits));
         w.Lives.Add(new WorldLife(bot.Id, bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.VowTaken, l.Oathbreaker, l.PlayerKills, w.Wallet.Coin,
             Pvp.KarmaPull(_c.Config.Assumed.SharedWorld.Karma, bot.Soul.Mercy), Pvp.KarmaPull(_c.Config.Assumed.SharedWorld.Karma, bot.Soul.Cruelty), bot.Soul.Lives <= 1));
     }
@@ -179,14 +185,16 @@ public sealed class SharedWorld
         foreach (var foe in killed)
         {
             Earn(bot, Economy.CreatureCoin(_c.Config.Spec.Economy, foe.Def.Tier, party), "creature drops");
+            if (On.Gear) { Leave(bot, foe.Def, party); continue; }
             if (w.Rng.NextDouble() < Eco.MaterialDropChance) w.Wallet[Good.Material]++;
             if (foe.Def.Tier is "lesser" or "common" && w.Rng.NextDouble() < Eco.ShardDropChance) w.Wallet[Good.Shard]++;
         }
     }
 
-    public void OnGather(BotAgent bot)
+    public void OnGather(BotAgent bot, int node, bool ore)
     {
         if (!On.Economy) return;
+        if (On.Gear) { Pick(bot, node, ore); return; }
         bot.World.Wallet[Good.Material]++;
         if (bot.World.Rng.NextDouble() < Eco.GatherShardChance) bot.World.Wallet[Good.Shard]++;
     }
@@ -197,6 +205,7 @@ public sealed class SharedWorld
         if (!On.Economy) return true;
         var w = bot.World.Wallet;
         if (w[Good.Material] < 1) return false;
+        if (On.Gear) { Forge(bot); return true; }
         w[Good.Material]--;
         if (++w.WeaponSteps >= Eco.WeaponSteps) { w.WeaponSteps = 0; w[Good.Weapon]++; }
         return true;
@@ -211,7 +220,7 @@ public sealed class SharedWorld
         return true;
     }
 
-    public double WeaponMultiplier(BotAgent bot) => On.Economy && bot.World.Wallet.WeaponCondition <= 0 ? Eco.BrokenWeaponMultiplier : 1;
+    public double WeaponMultiplier(BotAgent bot) => On.Gear ? Outfit.Edge(bot.Life) : On.Economy && bot.World.Wallet.WeaponCondition <= 0 ? Eco.BrokenWeaponMultiplier : 1;
 
     public void DrinkPotion(BotAgent bot, Stats st)
     {
@@ -230,7 +239,8 @@ public sealed class SharedWorld
             Earn(bot, Economy.QuestCoin(spec, bot.Life.Stage), "quests");
         }
         var weaponPrice = Market.Price[(int)Good.Weapon];
-        if (purse.WeaponCondition <= 0)
+        if (On.Gear) LookAfterGear(bot);
+        else if (purse.WeaponCondition <= 0)
         {
             if (purse[Good.Weapon] > 0 || Market.Buy(purse, Good.Weapon, bot)) { purse[Good.Weapon]--; purse.WeaponCondition = 1; }
         }
@@ -319,7 +329,7 @@ public sealed class SharedWorld
         {
             var purse = v.World.Wallet;
             var lootCoin = purse.Coin; var loot = Pvp.LootFraction(_c.Config, zone, weaker, bountied);
-            var goods = purse.Goods.ToArray();
+            var goods = purse.Goods.ToArray(); var gear = On.Gear ? vl.Belongings!.All.Where(g => !g.Starting).ToList() : [];
             if (Down(v, a, al))
             {
                 row = Log("killed");
@@ -339,6 +349,7 @@ public sealed class SharedWorld
                         a.World.Wallet.Coin += lootCoin * loot; a.World.CoinEarnedByStage[al.Stage] += lootCoin * loot; Looted += lootCoin * loot;
                         Market.NoteRemoved(-lootCoin * loot, "lost at death");   // taken, not lost
                         for (var i = 0; i < goods.Length; i++) a.World.Wallet.Goods[i] += (int)(goods[i] * loot);
+                        foreach (var g in gear) if (rng.NextDouble() < loot) Take(a, g);
                     }
                     if (bountied && !vow) { Earn(a, Economy.QuestCoin(_c.Config.Spec.Economy, Pvp.BountyTier(_c.Config, vl.PlayerKills)), "player bounties"); BountiesPaid++; }
                 }

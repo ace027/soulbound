@@ -46,6 +46,7 @@ public sealed class SharedWorldAssumed
 {
     public Dictionary<string, double> MixSpecShares { get; set; } = new();
     public EconomyAssumed Economy { get; set; } = new();
+    public GearAssumed Gear { get; set; } = new();
     public PvpAssumed Pvp { get; set; } = new();
     public KarmaAssumed Karma { get; set; } = new();
     public VowAssumed Vow { get; set; } = new();
@@ -73,6 +74,19 @@ public sealed class EconomyAssumed
     public double DrinkPotionBelowHp { get; set; }
     public int CrafterMaterialStock { get; set; }
     public int CrafterShardStock { get; set; }
+}
+
+/// <summary>What the simulator has to assume about finding, wearing and making gear. The values of the items themselves are in spec.items, spec.crafting and spec.gathering.</summary>
+public sealed class GearAssumed
+{
+    /// <summary>Simulated creatures that carry gear, because no people live in the simulated regions yet, and what they carry. Kinds are weapons that count as a sword, and light armor.</summary>
+    public string[] Wearers { get; set; } = [];
+    public string[] Wears { get; set; } = [];
+    /// <summary>The share of a fight's seconds in which the weapon wears.</summary>
+    public double BlowsThatLand { get; set; }
+    /// <summary>Whether found gear is repaired before it is sold, and whether creatures leave meat. Off only for paired tests.</summary>
+    public bool RepairFound { get; set; } = true;
+    public bool Meat { get; set; } = true;
 }
 
 public sealed class PvpAssumed

@@ -1471,6 +1471,14 @@
         "crafterMaterialStock": 8,
         "crafterShardStock": 2
       },
+      "gear": {
+        "_comment": "Set once before the first batch and not tuned. No people live in the simulated regions, so the creatures that carry arms by their name stand in for them. Weapons count as a sword, and only light armor is worn, because these fights don't know what mail and plate cost in speed.",
+        "wearers": ["skeleton", "hobgoblin_captain", "death_knight", "winter_fae_knight"],
+        "wears": ["sword", "jerkin"],
+        "blowsThatLand": 1,
+        "repairFound": true,
+        "meat": true
+      },
       "pvp": {
         "meetingsPerHourPerPlayer": 0.5,
         "spotChance": 0.5,

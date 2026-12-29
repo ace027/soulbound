@@ -256,15 +256,30 @@ public class SavedGameTests
         Assert.Equal(["bleed"], f.Ails(f.Foes[0])); Assert.Equal("slow", f.OwnAils[0].Effect); Assert.Equal(3.75, f.OwnAils[0].Seconds, 6); Assert.Equal("healing_draught", f.Taking); Assert.Equal(2, f.Life.Belongings!.Goods["healing_draught"]);
     }
 
-    /// <summary>The first version with people in it (game format 5, life format 7). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    /// <summary>The first version with people in it (game format 5, life format 7).</summary>
     [Fact]
     public void ASaveFromTheFirstVersionWithPeopleStillLoads()
     {
         var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-5.sav"); var old = WithThings(); var posy = Content.People.ById["posy_millard"]; People.Remember(old.Life!, posy, "gift"); People.Remember(old.Life!, posy, "threat");
         var known = old.Life!.People[posy.Id]; (known.Day, known.Lines, known.GiftDay) = (2, 3, 1); known.Asked["news"] = 2; known.Told.Add("self"); known.Seen.Add("hasty"); People.Remember(old.Life, Content.People.ById["cob_penny"], "talk");
-        if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)).Life!; Assert.Equivalent(old.Life.People, back.People, strict: true); Assert.Equal(Feeling.Stranger, People.Feels(back, posy)); Assert.Equal(-9, People.Regard(back, posy)); Assert.Equal(old.Life.ClockMinutes, back.ClockMinutes);
     }
+
+    /// <summary>The first version with gathering, crafting and food (game format 6, life format 8, play format 5). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithCraftingStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-6.sav"); var old = Old(); var life = old.Life!; var own = life.Belongings = new Belongings(); own.Goods["linen"] = 1; own.Goods["swiftness~crude"] = 1; own.Goods[Crafting.DishId("boar_meat", "apple")] = 2; life.AddDistinct(Crafting.Learned, "sword.fine");
+        var g = New(life, new Random(1)); g.Use(Crafting.DishId("boar_meat", "apple")); g.Use("swiftness~crude"); g.Advance(1.2); Assert.Equal("speed", g.Boost); Assert.Equal(WorkUse.Ready, g.StartWork("bandage")); g.Advance(5); old.Parts["fight"] = Bytes(g);
+        if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var f = New(back.Life!, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep);
+        Assert.Equal("speed", f.Boost); Assert.Equal("bandage", f.Work?.Id); Assert.Equal(5, back.Life!.Begun["bandage"], 6); Assert.Equal(("health", 0.1), (back.Life.Meal!.What, back.Life.Meal.Share)); Assert.True(back.Life.HasMet(Crafting.Learned, "sword.fine")); Assert.Equal(1, back.Life.Belongings!.Goods[Crafting.DishId("boar_meat", "apple")]);
+        f.Advance(56); Assert.Equal(3, back.Life.Belongings.Goods["bandage"]);
+    }
+
+    [Theory]
+    [InlineData("soul-3.sav")] [InlineData("soul-4.sav")] [InlineData("soul-5.sav")]
+    public void ALifeFromBeforeThereWasFoodIsNotHungryAtOnce(string name) { var life = SavedGame.Read(Content, File.ReadAllBytes(Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", name))).Life!; Assert.False(Food.Hungry(life)); Assert.Null(life.Meal); Assert.Empty(life.Begun); }
 
     [Theory]
     [InlineData("soul-1.sav")] [InlineData("soul-2.sav")] [InlineData("soul-3.sav")] [InlineData("soul-4.sav")]
