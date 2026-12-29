@@ -46,7 +46,7 @@ public sealed partial class LiveCombat
 
     /// <param name="criticalDice">What critical hits fall by, apart from all other luck. They are saved with the fight. Without them no blow rolls for one.</param>
     /// <param name="hazardDice">The same for the dangers of the land. Without them none ever comes.</param>
-    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); Effort.NearlyDrowned += CameUp; _hazardDice = hazardDice; if (hazardDice is null) return; Dangers = new Hazards(life, hazardDice); Dangers.Struck += what => _lastHazard = what.Id; Dangers.Ignored += _ => { PracticeGift(); GiftStirred?.Invoke("weatherborn"); }; }
+    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); Effort.NearlyDrowned += CameUp; life.Pack.Begin(b => BeastLeft?.Invoke(b)); _hazardDice = hazardDice; if (hazardDice is null) return; Dangers = new Hazards(life, hazardDice); Dangers.Struck += what => _lastHazard = what.Id; Dangers.Ignored += _ => { PracticeGift(); GiftStirred?.Invoke("weatherborn"); }; }
 
     public LifeState Life { get; }
     public RegionDef Region { get; }
@@ -124,7 +124,7 @@ public sealed partial class LiveCombat
         if (JustGaveUp(foe)) return 0;
         if (!lingers) damage *= Critical(foe, critical);
         if (!lingers) DoesHarm();
-        foe.Hp -= damage; if (_ailing.TryGetValue(foe, out var ails)) Wake(ails);
+        foe.Hp -= damage; Remembers(foe); if (_ailing.TryGetValue(foe, out var ails)) Wake(ails);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); }
         NearlyBeaten(foe);
@@ -172,17 +172,17 @@ public sealed partial class LiveCombat
     // ---- the creatures -------------------------------------------------------
 
     /// <summary>A creature turns on the player. It can't land a blow for a moment, the same moment as in the simulator.</summary>
-    public void Engage(Foe foe) { if (!foe.Alive || Fallen) return; ComesForMe(foe); Join(foe); _caught = null; }
+    public void Engage(Foe foe) { if (!foe.Alive || Fallen) return; ComesForMe(foe); Join(foe, attacks: true); _caught = null; }
 
     /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing. A guard works against spells and spirits as well, but only melee blows teach Parry or can be answered with it.</summary>
-    public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true)
+    public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true, bool meant = true)
     {
-        if (!foe.Fights || Fallen || !Sees(foe)) return null;
-        ComesForMe(foe); Join(foe); _caught = null;
+        if (!foe.Fights || Fallen || (meant ? !Sees(foe) : Blinded(foe))) return null;
+        ComesForMe(foe); Join(foe, attacks: true); _caught = null;
         if (Time < foe.NextAttack || HelplessFor(foe) > 0) return null;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe);
         if (Untouchable) return new Blow(BlowOutcome.Missed, 0, false);
-        if (!reaches) { Baited(melee); return new Blow(BlowOutcome.Missed, 0, false); }
+        if (!reaches) { if (meant) Baited(melee); return new Blow(BlowOutcome.Missed, 0, false); }
         _lastBlow = Time; if (_ailing.TryGetValue(foe, out var ails) && GoesWide(ails)) return new Blow(BlowOutcome.Missed, 0, false);
 
         if (Dodging)
@@ -214,7 +214,7 @@ public sealed partial class LiveCombat
         }
 
         var stats = LifeEngine.Derive(Life); var fx = _c.Config.Assumed.SkillEffects;
-        var damage = Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power * _c.Config.Assumed.LiveCreatures.BlowPower.GetValueOrDefault(foe.Def.Id, 1), foe.Lf, Formulas.Mitigation(Spec.Combat, stats.Armor + BoostOf("armor") * stats.AttackScalar, stats.LevelFactor)) * Variance();
+        var damage = BlowOf(foe, stats, BoostOf("armor"));
         damage *= Life.DamageTakenFrom(foe.Def.Tags);
         if (foe.Def.Tags.Contains("fire") && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - fx.FireResistanceReduction;
         if (foe.Def.Tags.Contains("ice") && LifeEngine.IsActive(Life, "cold_resistance")) damage *= 1 - fx.ColdResistanceReduction;
@@ -226,7 +226,7 @@ public sealed partial class LiveCombat
         if (foe.Def.Tags.Contains("fire")) _result.FireDamage += damage;
         if (foe.Def.Tags.Contains("ice")) _result.ColdDamage += damage;
         var least = GiftKeepsStanding(foe, damage) ? 1 : 0;
-        Life.Hp = Math.Max(least, Life.Hp - damage);
+        Life.Hp = Math.Max(least, Life.Hp - damage); if (damage > 0) ThrownOff();
         WearArmor(damage, stats.MaxHp);
         _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id);
         _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
@@ -235,6 +235,9 @@ public sealed partial class LiveCombat
         StopGathering(); StopCasting();   // a guard can't be up while weaving, so this blow came through
         return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
     }
+
+    /// <summary>What a creature's blow does to a body like the player's, before anything they can do about it.</summary>
+    private double BlowOf(Foe foe, Stats stats, double drunk = 0) => Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power * _c.Config.Assumed.LiveCreatures.BlowPower.GetValueOrDefault(foe.Def.Id, 1), foe.Lf, Formulas.Mitigation(Spec.Combat, stats.Armor + drunk * stats.AttackScalar, stats.LevelFactor)) * Variance();
 
     private void Falls(Foe? by, string? cause = null) { _result.KilledBy ??= by?.Def.Id; KilledBy = by?.Def.Id; _endedBy = cause; _fallenAt = Time; Guarding = false; _shieldUntil = _wardUntil = 0; StopTaking(); }
 
@@ -256,11 +259,11 @@ public sealed partial class LiveCombat
         Time += seconds;
         AdvanceLand(seconds);
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWork(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
+        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWork(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
 
         var standing = _foes.Count(f => f.Alive);
         var fighting = _foes.Count(f => f.Fights); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
-        if (InFight && (standing == 0 && !Hurting || Fallen || Time - Math.Max(_lastBlow, _fightStart) >= Live.LeaveFightSeconds)) return EndFight();
+        if (InFight && Shared?.Waits(_foes) != true && (standing == 0 && !Hurting || Fallen || Time - Math.Max(_lastBlow, _fightStart) >= Live.LeaveFightSeconds)) return EndFight();
         if (InFight || Fallen || Borrowing) return null;
 
         if (Time - _lastBlow > Spec.Will.OutOfCombatDrainDelaySeconds) Will = Math.Max(0, Will - Spec.Will.OutOfCombatDrainPerSecond * seconds);
@@ -279,19 +282,21 @@ public sealed partial class LiveCombat
         _result.Fled = !Fallen && !_result.Won;
         CountEscape();
         var level = Life.LifeLevel;
-        var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Daytime = AtNight?.Invoke() != true }, _startHpFraction, _rng);
+        var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1 }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
-        CountFight(); Spoils(summary); Settle();
+        CountFight(); Spoils(summary); Settle(); BeastsAfterFight();
         if (Life.Quests.Raid is { } raid && _result.Killed.Exists(f => f.Raids)) raid.Killed = true;
         foreach (var foe in _result.Killed) QuestFoeGone(foe, false); foreach (var foe in _result.Spared) QuestFoeGone(foe, true);
-        _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _ailing.Clear(); _gaveUp.Clear(); _lost.Clear();
+        _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _ailing.Clear(); _gaveUp.Clear(); _lost.Clear(); Shared?.Clear();
         return summary;
     }
 
-    private void Join(Foe foe)
+    /// <param name="attacks">The creature began it, not the player.</param>
+    private void Join(Foe foe, bool attacks = false)
     {
         if (_foes.Contains(foe)) return;
+        if (!attacks) Betrays(foe);
         if (_foes.Count == 0)
         {
             var hp = Life.Hp / LifeEngine.Derive(Life).MaxHp;

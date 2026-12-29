@@ -40,6 +40,8 @@ public class SavedLifeTests
         var wrong = new Wrong { Person = "agna_grist", Kind = "lie", Minute = ++next, Returned = true, Caught = true, Job = "letter" }; wrong.Cost.Add(new WrongCost { Faction = "the_crown", By = -5, From = ++next }); l.Wrongs.AddRange([wrong, new Wrong { Person = "cob_penny", Kind = "threat", Minute = ++next }]);
         var dead = new Death { Minute = ++next, Mine = true, Words = LastWords.Heard }; dead.Saw.UnionWith(["jory_latch", "posy_millard"]); l.Dead["hollis_furrow"] = dead; l.Dead["cob_penny"] = new Death { Minute = ++next, Mine = false }; l.Standings["the_crown"].Hurt = true; l.Standings["bone_court"].Grudge = true;
 
+        new SavedGameTests().FillPack(l.Pack);
+
         var back = Again(Bytes(l));
 
         foreach (var p in typeof(LifeState).GetProperties(BindingFlags.Public | BindingFlags.Instance))
@@ -48,6 +50,7 @@ public class SavedLifeTests
             else if (p.Name == "Belongings") Assert.Equivalent(l.Belongings, back.Belongings, strict: true);
             else if (p.Name == "People") Assert.Equivalent(l.People, back.People, strict: true);
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
+            else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
             else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));

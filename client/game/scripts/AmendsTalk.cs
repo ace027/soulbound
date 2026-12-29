@@ -98,6 +98,7 @@ public partial class Main
         if (_talk is not null || _bot is not null || _fight.Fallen || !_fight.AtPeace || !MayEvolve || _fight.Fine == 0) return;
         if (_folk.All.Where(p => Guards(p.Def) && p.Visible).MinBy(p => p.Position.DistanceTo(_player.Position)) is not { } guard || guard.Position.DistanceTo(_player.Position) > 2 * _content.Factions.Rules.WitnessMeters) return;
         var to = guard.Position - _player.Position; guard.Face(_player.Position); if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z));
+        if (_fight.Riding) _fight.GetOff();
         OpenCard(t => t.SetupFine(_content, _fight, guard.Def, guard.Called)); _talk!.Leaves += Banish;
     }
 

@@ -117,6 +117,21 @@ The rules are in `Exertion.cs` and `LiveSwimming.cs`, the numbers in `spec.movin
 - **Creatures** don't enter the deep stretch.
 - **What isn't there yet:** swimming moves, sounds, freezing water, and creatures that live in water.
 
+## Beasts
+
+The rules are in `Taming.cs` and `LiveTaming.cs`, the numbers in `spec.taming`. The Sunfields have one beast that can be tamed, the Dire Boar.
+
+- **Befriending** needs no skill: come within 3 m of a calm beast, offer food it eats (E), and stay beside it for a minute. The food is gone either way. A wild boar attacks at sight, so sneak up from behind, or hold Beast Friend. A beast you hurt in the last five minutes won't have it. A friend never attacks again in this life, and every new beast in its place is another one.
+- **Taming:** ten friends teach Animal Taming. From then on, the beast may also follow at the end of the wait. One that doesn't is still a friend, and can be asked again the next day. Animal Taming grows into Beast Master, for two companions and large beasts.
+- **A companion** follows, bites what fights you, and draws blows to itself: a foe goes for whoever is nearest. A blow hurts it as it would hurt you, armor included, but it can't guard. It never swims, and catches up when it falls behind.
+- **Looking after them** (G, or Y on a gamepad with nothing else to use): food once a day keeps them loyal, bandages heal, a Revival Potion brings a fallen one back within an hour. A hungry one stops fighting, and leaves in the end. Letting one go asks twice; it stays a friend.
+- **In a dungeon** only one comes along (`spec.taming.companionsInDungeons`). On the page the player picks who. The other waits at the door, where nothing happens to it. Inside, every companion fights as one of two would, with half its strength and half its health (`powerAsPair` in `spec.taming`), so nobody gains by keeping only one.
+- **Nothing to farm:** the same beast teaches once as a friend and once when it is first asked to follow. Companions leave alone whoever gave up or ran, and what they do to somebody's soldier counts as the player's deed.
+- **With everything else:** companions let a sleeping foe sleep. Smoke hides them too, but Unseen and an Iron-skin Tonic work only for whoever drinks them. Beasts of a quest or a raid can't be befriended. What a companion does in a quest's fight or a raid counts as the player's part.
+- **Riding:** let a companion carry you, and H calls it. It comes in 3 seconds and runs at twice the usual pace, on dry ground under the open sky. A blow of your own gets you off, any harm throws you off, and nobody can call it in a fight.
+- **Saved:** companions, the mount and friends belong to the life, so they survive a damaged place. Where they stand and what they were doing is saved with the place.
+- **What isn't there yet:** a riding pose, sounds, more tameable beasts, skills for companions, Calming Incense, and what Gentle Hands, Second Chance and Loaded Dice do for taming.
+
 ## The dangers of the land
 
 The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards` and `spec.environmentalDangers`. The Sunfields have two: lightning, which strikes a spot, and heat, which creeps in. At danger tier 1 one comes about every fifty hours of play outdoors, so use `--dangers` to see them, or start the game with `--danger=lightning` or `--danger=heat`: then one comes every few seconds, and nothing is saved.
@@ -153,7 +168,8 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Potions:** besides the draughts, Swiftness (speed), Iron-skin Tonic (armor), Smoke Bomb (foes within 5 m lose the player for 4 s), Unseen (10 s, or until anything that harms) Sleep Pollen (the nearest foe within 5 m for 6 s) and the Cooling Draught (heat and lightning come half as often in the Sunfields for 40 minutes, and a hit doesn't go on hurting). All share the 30 second wait. Hiding never ends or wins a fight. A better potion is stronger, or lasts longer if it has no strength.
 - **Food:** any two different ingredients make a dish. The first one decides what it helps for a day: meat health, fish motes, plants rest. Only one meal counts at a time. After three days of play without food, someone is hungry and rests half as fast, and nothing worse. Constructs, spirits and the undead never are.
 - **In the bag:** eat, take a piece of gear apart for half of its material (a Goblin gets three quarters), and mend a piece with a repair kit of its grade in a minute.
-- **Waiting for what they need:** The Warming Draught, Antidote, Calming Incense and the Revival potion can't be made yet, because nothing they do is in the game.
+- **The Revival Potion** (a wheelflower and a crystal) needs a Rare recipe, and the one dungeon so far only teaches Fine ones. It works on companions. Every quality of it does the same.
+- **Waiting for what they need:** The Warming Draught, Antidote and Calming Incense can't be made yet, because nothing they do is in the game.
 - `Crafting.cs` in the rules holds recipes, odds and food, `LiveCrafting.cs` what a player does. The numbers are `spec.crafting`, `spec.gathering` and `spec.food` in `data/config.json`, and the recipes in `data/items.json`. In the client, `Working` ties it together and `CraftScreen` is the page. The plants and stations are plain shapes for now.
 - **The simulator** finds, wears, repairs, crafts and sells gear in its shared world (`--phase 2`; `--off gear` leaves it out, `--set meat=0` or `repair-found=0` turn off one part). `SharedGear.cs` lists what it leaves out.
 
@@ -334,6 +350,8 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--moving`: sprints in a fight, falls from heights, sneaks up on a boar by day and night and strikes from hiding, and prints what worked. `--moving-shots=FOLDER` saves pictures.
 - `--dangers`: lets lightning and heat come, steps aside, stands in it, runs to the town, and prints what worked. It also closes and opens the game while each is on its way. `--dangers-shots=FOLDER` saves pictures; add `--only=lightning-marked` for one of them.
 - `--water`: swims, dives, nearly drowns, drowns, falls into the river and walks its bottom as a Dwarf, and prints what worked. `--water-shots=FOLDER` saves pictures.
+- `--taming`: sneaks up to a boar, befriends and tames it, fights beside it, looks after it, rides, closes and opens the game, and prints what worked. `--taming-shots=FOLDER` saves pictures; add `--only=riding,two` for some of them.
+- `--companions=1` (or 2): starts with companions that follow, to try them at once. With `--delve --unaided --trained` it measures the dungeon with them, and `--plain` makes a bot that only strikes, guards and dodges, and `--tended` makes companions whole after every fight.
 - `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
 - `--crafting`: takes something at every spot, works at every station, eats, takes apart, mends, and uses the new potions. `--crafting-shots=FOLDER` saves pictures of the spots (by material), the stations and their pages, for example `--only=forge,forge-page`.
 - `--gather-hours=3`: someone who only gathers, for that many hours, with nobody in the way. Prints units, walking and waiting. `--sprint`, or `--with=herbalism,mining` for the skills.
@@ -341,11 +359,12 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays. With `--sneaks` it creeps up behind whatever is calm and strikes from hiding.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
+- `--map=FILE`: writes down what a server has to know of the Sunfields, for the [two-player test](../../server/played/README.md), and ends.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
 - `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives, trades at the gate, reads the standing page, and lets foes go or doesn't. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
 - `--amends`: threatens and lies, pays a guard, goes outside for a day, makes it right in coin and by a job, and loses somebody. `--amend-shots=FOLDER` saves pictures of it.
-- `--quests`: goes every way of every quest with both endings, learns a lesson, saves in the middle of a quest and stands at the gate for raids. About 10 minutes. `--only=fence,saving,pages,raids,champion,hot` for some of it, `work` and `hiding` for raids beside the crafting places and with potions, `--quest-shots=FOLDER` for pictures.
+- `--quests`: goes every way of every quest with both endings, learns a lesson, saves in the middle of a quest and stands at the gate for raids. About 10 minutes. `--only=fence,saving,pages,raids,champion,hot` for some of it, `work` and `hiding` for raids beside the crafting places and with potions, `beasts` for a raid and a road with a companion, `--quest-shots=FOLDER` for pictures.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
 - `--ready`: skips the first birth and starts at the gate, with what the branches within reach ask for. Works with `--race=dwarf`.

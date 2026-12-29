@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 11;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 the wrongs it hasn't made right and the people it has lost
+    public const byte Format = 12;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -34,6 +34,7 @@ public static class SavedLife
         Write(w, l.Quests);
         w.Write(l.Lesson is not null); if (l.Lesson is { } lesson) { w.Write(lesson.Skill); w.Write(lesson.Until); Write(w, lesson.From); }
         Write(w, l.LessonsLearned);
+        var beasts = Keeper.Save(l.Content, Format, l.Pack.Keep); w.Write(beasts.Length); w.Write(beasts);
         w.Write(l.OutsideUntil); w.Write(l.Wrongs.Count);
         foreach (var x in l.Wrongs) { w.Write(x.Person); w.Write(x.Kind); w.Write(x.Minute); w.Write(x.Returned); w.Write(x.Caught); w.Write(x.Job ?? ""); w.Write(x.Cost.Count); foreach (var c in x.Cost) { w.Write(c.Faction); w.Write(c.By); w.Write(c.From); } }
         w.Write(l.Dead.Count); foreach (var (id, d) in l.Dead) { w.Write(id); w.Write(d.Minute); w.Write(d.Mine); w.Write((byte)d.Words); Write(w, d.Saw); }
@@ -113,6 +114,8 @@ public static class SavedLife
         if (r.ReadBoolean()) { l.Lesson = new Lesson { Skill = r.ReadString(), Until = r.ReadDouble() }; ReadInto(r, l.Lesson.From); }
         ReadInto(r, l.LessonsLearned);
         if (format < 11) return l;
+        Keeper.Load(c, r.ReadBytes(r.ReadInt32()), format, l.Pack.Keep);
+        if (format < 12) return l;
         l.OutsideUntil = r.ReadDouble();
         for (var n = r.ReadInt32(); n > 0; n--)
         {
