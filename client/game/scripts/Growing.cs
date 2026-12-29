@@ -38,7 +38,7 @@ public sealed partial class Growing : Node3D
         /// <summary>The world's age when it has grown back.</summary>
         public double Back;
         public float Reach => Swims ? 3.4f : 2.1f;
-        internal bool Swims => Moves is not null;
+        public bool Swims => Moves is not null;
     }
 
     private const float Seen = 95;

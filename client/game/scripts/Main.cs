@@ -86,6 +86,8 @@ public partial class Main : Node3D
             if (arg.StartsWith("--mending-shots=")) { _mendingShots = arg[16..]; _tryGifts = _tryMending = true; }
             if (arg == "--items") _tryGifts = _tryItems = true;
             if (arg == "--people") _tryGifts = _tryPeople = true;
+            if (arg == "--crafting" || arg.StartsWith("--gather-hours=")) _tryGifts = _tryCrafting = true;
+            if (arg.StartsWith("--crafting-shots=")) { _craftingShots = arg[17..]; _tryGifts = _tryCrafting = true; }
             if (arg.StartsWith("--people-shots=")) { _peopleShots = arg[15..]; _tryGifts = _tryPeople = true; }
             if (arg.StartsWith("--item-shots=")) { _itemShots = arg[13..]; _tryGifts = _tryItems = true; }
             if (arg == "--magic") _tryGifts = _tryMagic = true;
@@ -125,7 +127,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryCrafting) TryCrafting(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -634,6 +636,15 @@ public partial class Main : Node3D
         await Thumb(JoyButton.A); await Thumb(JoyButton.A); Must(own.Goods.Values.Sum() == 1 && own.Coin == 15, $"A picks and A buys: {string.Join(", ", own.Goods.Keys)} for 10"); var bought = Things.Name(_content, own.Goods.Keys.First(), 1); await Thumb(JoyButton.B); if (_bag is not null) await Thumb(JoyButton.B); Must(_bag is null, "B leaves the stall");
         Press(Key.E, true); Press(Key.E, false); await Wait(0.4); Must(_bag is not null, "so does E"); if (_bag is null) { Closing.Quit(GetTree(), 1); return; }
         await Hit(_bag.Open.Last(o => o.Name == bought).On); await Wait(0.1); await Hit(_bag.Actions["sell"]); await Wait(0.1); Must(own.Goods.Count == 0 && own.Coin == 19, "two clicks sell it for 4"); Press(Key.I, true); Press(Key.I, false); await Wait(0.3); if (_bag is not null) { Press(Key.I, true); Press(Key.I, false); await Wait(0.3); } Must(_bag is null && _held, "I closes it");
+
+        // Work at a station and an herb to pick, first with a gamepad and then with keys and a mouse.
+        var bench = _stations.All.First(s => s.Id == Crafting.Workbench); var beside = bench.At + bench.Look.GlobalBasis.Z.Normalized() * 1.6f; own.Goods["linen"] = 3; own.Goods["oak"] = 2; Stand(beside with { Y = _world.Floor(beside + Vector3.Up) }, 0); await Wait(0.4);
+        await Thumb(JoyButton.Y); await Wait(0.2); Must(_craft is not null && !_held, "Y at the workbench opens the work, and frees the mouse"); if (_craft is null) { Closing.Quit(GetTree(), 1); return; }
+        await Thumb(JoyButton.A); await Thumb(JoyButton.A); await Wait(0.2); var began = _fight.Work?.Id; await Thumb(JoyButton.B); if (_craft is not null) await Thumb(JoyButton.B); Must(began is not null && _craft is null && _fight.Work?.Id == began && !_fight.Dodging, $"A picks and A begins {began}, and B leaves the page while the work goes on");
+        await Walk(Key.S); await Walk(Key.S); await Walk(Key.S); Must(_fight.Work is null, "walking off stops it"); own.Goods["linen"] = 3; Stand(beside with { Y = _world.Floor(beside + Vector3.Up) }, 0); await Wait(0.3);
+        Press(Key.E, true); Press(Key.E, false); await Wait(0.4); Must(_craft is not null, "so does E"); if (_craft is null) { Closing.Quit(GetTree(), 1); return; }
+        await Hit(_craft.Open.Find(o => o.What.Id == "bandage").On); await Wait(0.1); await Hit(_craft.Actions["one"]); await Wait(0.2); Must(_fight.Work?.Id == "bandage", "two clicks begin bandages"); await Hit(_craft.Actions["stop"]); await Wait(0.1); Must(_fight.Work is null, "and one stops them"); Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.3); Must(_craft is null && _held, "Escape leaves");
+        var herb = _growing.All.First(s => s.Material == "sunwort"); Stand(herb.At + new Vector3(1.2f, 0, 0), -Mathf.Pi / 2); await Wait(0.3); await Thumb(JoyButton.Y); await Wait(0.2); Must(_fight.Gathering == "sunwort", "Y picks an herb"); await Walk(Key.D); Must(_fight.Gathering is null && _growing.Here(herb), "moving breaks it off"); own.Goods.Clear();
 
         // A talk, first with a gamepad and then with keys and a mouse.
         _world.Age = WorldClock.AgeAt(_world.Days, 12); await Wait(0.3); var posy = _folk.All.First(p => p.Def.Id == "posy_millard"); Stand(posy.Position + new Vector3(1.3f, 0, 0), -Mathf.Pi / 2); await Wait(0.3);

@@ -55,7 +55,7 @@ public partial class Main
     private (string Word, Action Use)? OfferStation()
     {
         if (!_fight.AtPeace || _fight.Life.Belongings is null || _stations.Near(_player.Position) is not { } s) return null;
-        _offered = _content.Text("station", s.Id, "name"); return ("station.key", () => OpenCraft(s));
+        _offered = _content.Text("station", s.Id, "key"); return ("station.key", () => OpenCraft(s));
     }
 
     private void OpenCraft(Stations.Station station)
