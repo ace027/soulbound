@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Quests and small tasks of Dawnwick (Numbers tab, Quests and raids: first values, not yet played). A quest has steps; any one way finishes a step; then the player picks one of two endings. Places are named here and laid out by the client. What people say is in strings.en.json. Test values the spec leaves open: a companion's 100 health per tier, the bread's 5 minutes, and that buying something back costs what a proper gift is worth.",
+  "rules": {
+    "held": 3, "quests": 4, "tasks": 4,
+    "coin": [50, 110, 175, 240, 300], "standing": [6, 8, 10, 12, 15],
+    "taskCoin": 15, "taskStanding": 3,
+    "liked": 1.5, "punished": 0.5, "promise": 1.25,
+    "failed": -3, "broken": -10,
+    "weight": 15, "taskWeight": 5, "promiseWeight": 5,
+    "companionHealth": 100,
+    "raids": {"everyDays": 2, "championDays": 10, "count": [6, 10], "raider": "goblin_raider", "leader": "hobgoblin_captain", "leaderFromStage": 3, "championRaider": "skeleton", "champion": "death_knight", "bellMinutes": 5, "hours": [10, 17], "share": 0.5, "guardTier": "elite", "guards": ["wenna_straik", "jory_latch", "maud_kersey", "ansel_tuck"]}
+  },
+  "voices": [
+    {"id": "road_raiders", "role": "raider", "traits": ["hasty", "sly", "brave"], "level": 3},
+    {"id": "camp_raiders", "role": "raider", "traits": ["timid", "trusting", "greedy"], "level": 3},
+    {"id": "bridge_bandits", "role": "bandit", "traits": ["honest", "timid", "proud"], "level": 4}
+  ],
+  "quests": [
+    {"id": "fence", "kind": "hunt", "giver": "hollis_furrow",
+      "foes": [{"id": "boar", "creature": "dire_boar", "count": 1, "at": "far_meadow", "waits": true}],
+      "steps": [{"ways": [
+        {"id": "beat", "does": "beat", "foes": "boar", "tags": ["combat", "beast"]},
+        {"id": "wear", "does": "spare", "foes": "boar", "count": 1, "tags": ["mercy", "beast"]},
+        {"id": "turnips", "does": "use", "at": ["far_meadow_edge"], "tags": ["taming", "beast"]}]}],
+      "endings": [{"id": "tell", "tags": ["honesty"]}, {"id": "hide", "tags": ["mercy", "deceit"]}]},
+    {"id": "third", "kind": "hunt", "giver": "lysbet_crow",
+      "foes": [{"id": "raiders", "creature": "goblin_raider", "count": 3, "at": "ruin_road", "waits": true}],
+      "steps": [{"ways": [
+        {"id": "beat", "does": "beat", "foes": "raiders", "tags": ["combat", "humanoid"]},
+        {"id": "last", "does": "spare", "foes": "raiders", "count": 1, "tags": ["mercy", "humanoid"]},
+        {"id": "home", "does": "talk", "with": "road_raiders", "size": "real", "foes": "raiders", "tags": ["social", "mercy"]}]}],
+      "endings": [{"id": "name", "tags": ["honesty"]}, {"id": "lose", "tags": ["mercy", "deceit"]}]},
+    {"id": "whole_road", "kind": "escort", "giver": "osric_vane",
+      "foes": [{"id": "raiders", "creature": "goblin_raider", "count": 2, "at": "west_road"}],
+      "steps": [{"ways": [
+        {"id": "road", "does": "bring", "with": "osric_vane", "at": ["west_road_end"], "foes": "raiders", "tags": ["defense", "combat"]},
+        {"id": "mill", "does": "bring", "with": "osric_vane", "at": ["west_road_end"], "via": "mill_path", "tags": ["exploration", "movement"]}]}],
+      "endings": [{"id": "on", "at": "west_road_end", "tags": ["exploration"]}, {"id": "back", "at": "west_road_end", "tags": ["social", "mercy"]}]},
+    {"id": "before_sun", "kind": "escort", "giver": "marrable_quince",
+      "foes": [{"id": "bandits", "creature": "bandit", "count": 2, "at": "east_road"}],
+      "steps": [{"ways": [
+        {"id": "road", "does": "bring", "with": "marrable_quince", "at": ["east_farm_door"], "foes": "bandits", "tags": ["defense", "combat"]},
+        {"id": "bridge", "does": "bring", "with": "marrable_quince", "at": ["east_farm_door"], "via": "river_path", "tags": ["exploration", "night"]}]}],
+      "endings": [{"id": "stop", "at": "east_farm_door", "style": "liked", "tags": ["healing", "mercy"]}, {"id": "promise", "at": "east_farm_door", "tags": ["honesty"]}]},
+    {"id": "kettle", "kind": "retrieve", "giver": "aldous_finch",
+      "foes": [{"id": "bandits", "creature": "bandit", "count": 2, "at": "bandit_camp", "waits": true}],
+      "steps": [{"ways": [
+        {"id": "beat", "does": "beat", "foes": "bandits", "tags": ["combat", "humanoid"]},
+        {"id": "spare", "does": "spare", "foes": "bandits", "count": 1, "style": "liked", "tags": ["mercy", "humanoid"]},
+        {"id": "buy", "does": "use", "at": ["camp_fire"], "coin": 20, "tags": ["trade"]},
+        {"id": "sneak", "does": "use", "at": ["camp_kettle"], "night": true, "tags": ["stealth", "trickery"]}]}],
+      "endings": [{"id": "return", "returns": true, "tags": ["honesty"]}, {"id": "brother", "at": "camp_bed", "style": "liked", "tags": ["mercy", "healing"]}]},
+    {"id": "half_horse", "kind": "retrieve", "giver": "cob_penny",
+      "steps": [{"ways": [
+        {"id": "take", "does": "use", "at": ["barn_saddle"], "night": true, "style": "punished", "tags": ["stealth", "trickery"]},
+        {"id": "ask", "does": "talk", "with": "percival_stook", "size": "real", "tags": ["social"]},
+        {"id": "trade", "does": "hand", "with": "percival_stook", "coin": 20, "tags": ["trade"]}]}],
+      "endings": [{"id": "cob", "tags": ["social"]}, {"id": "percival", "with": "percival_stook", "returns": true, "tags": ["honesty"]}]},
+    {"id": "rent", "kind": "investigate", "giver": "greta_furrow",
+      "steps": [{"ways": [
+        {"id": "search", "does": "use", "at": ["stook_wheat", "stook_barn", "stook_well"], "tags": ["exploration", "scholarship"]},
+        {"id": "ask", "does": "ask", "who": ["hollis_furrow", "agna_grist", "rill_tansy"], "tags": ["social", "scholarship"]}]}],
+      "endings": [{"id": "name", "tags": ["honesty"]}, {"id": "week", "with": "percival_stook", "tags": ["social", "mercy"]}]},
+    {"id": "four_hundred", "kind": "investigate", "giver": "edmund_loam",
+      "steps": [{"ways": [
+        {"id": "search", "does": "use", "at": ["fresh_grave", "gate_book", "shrine_step"], "tags": ["exploration", "spirit"]},
+        {"id": "ask", "does": "ask", "who": ["jory_latch", "maud_kersey", "dorrit_hobb"], "tags": ["social", "spirit"]}]}],
+      "endings": [{"id": "say", "tags": ["honesty", "spirit"]}, {"id": "friend", "tags": ["mercy", "spirit"]}]},
+    {"id": "bell", "kind": "defend", "giver": "wenna_straik", "raid": true,
+      "steps": [{"ways": [
+        {"id": "fight", "does": "raid", "style": "liked", "tags": ["defense", "combat"]},
+        {"id": "ready", "does": "use", "at": ["farm_bell", "gate_planks", "healer_crate"], "style": "liked", "tags": ["defense", "crafting", "healing"]}]}],
+      "endings": [{"id": "chase", "tags": ["vengeance"]}, {"id": "let_run", "tags": ["mercy"]}]},
+    {"id": "mill", "kind": "defend", "giver": "agna_grist",
+      "foes": [{"id": "raiders", "creature": "goblin_raider", "count": 3, "at": "mill_foot", "waits": true}],
+      "steps": [{"ways": [
+        {"id": "hold", "does": "beat", "foes": "raiders", "tags": ["defense", "combat"]},
+        {"id": "let_go", "does": "spare", "foes": "raiders", "count": 1, "tags": ["defense", "mercy"]},
+        {"id": "hide", "does": "use", "at": ["mill_flour", "mill_sails"], "foes": "raiders", "tags": ["defense", "trickery"]}]}],
+      "endings": [{"id": "proof", "tags": ["honesty"]}, {"id": "bread", "at": "mill_foot", "tags": ["mercy", "social"]}]},
+    {"id": "hot", "kind": "deliver", "giver": "posy_millard",
+      "steps": [
+        {"ways": [
+          {"id": "run", "does": "hand", "with": "osric_vane", "minutes": 5, "ends": true, "tags": ["movement", "physical"]},
+          {"id": "swap", "does": "ask", "who": ["hollis_furrow"], "tags": ["trade"]}]},
+        {"ways": [{"id": "hand", "does": "hand", "with": "osric_vane", "tags": ["social"]}]}],
+      "endings": [{"id": "open", "at": "road_child", "tags": ["mercy", "social"]}, {"id": "keep", "at": "road_child", "tags": ["honesty"]}]},
+    {"id": "sealed", "kind": "deliver", "giver": "selwick_marsh",
+      "steps": [{"ways": [
+        {"id": "south", "does": "hand", "with": "nan_sedge", "tags": ["trade"]},
+        {"id": "east", "does": "hand", "with": "nan_sedge", "via": "east_gate", "tags": ["trade", "stealth"]}]}],
+      "endings": [{"id": "keep", "with": "nan_sedge", "tags": ["honesty"]}, {"id": "open", "with": "nan_sedge", "style": "punished", "tags": ["scholarship"]}]},
+    {"id": "her_name", "kind": "rescue", "giver": "rill_tansy",
+      "foes": [{"id": "raiders", "creature": "goblin_raider", "count": 2, "at": "ruin_yard", "waits": true}],
+      "steps": [{"ways": [
+        {"id": "fight", "does": "beat", "foes": "raiders", "tags": ["combat", "humanoid"]},
+        {"id": "spare", "does": "spare", "foes": "raiders", "count": 1, "tags": ["mercy", "humanoid"]},
+        {"id": "pay", "does": "use", "at": ["ruin_fire"], "coin": 20, "foes": "raiders", "tags": ["trade", "social"]},
+        {"id": "sneak", "does": "use", "at": ["ruin_pen"], "night": true, "tags": ["stealth"]}]}],
+      "endings": [{"id": "both", "at": "ruin_pen", "tags": ["mercy"]}, {"id": "leave", "at": "ruin_pen", "tags": ["movement"]}]},
+    {"id": "wrong_cart", "kind": "rescue", "giver": "dorrit_hobb",
+      "foes": [{"id": "bandits", "creature": "bandit", "count": 3, "at": "cart_hollow", "waits": true}],
+      "steps": [{"ways": [
+        {"id": "beat", "does": "beat", "foes": "bandits", "tags": ["combat", "humanoid"]},
+        {"id": "spare", "does": "spare", "foes": "bandits", "count": 1, "tags": ["mercy", "humanoid"]},
+        {"id": "barrel", "does": "use", "at": ["cart_barrel"], "foes": "bandits", "tags": ["trade", "social"]}]}],
+      "endings": [{"id": "cart", "at": "cart_wheel", "tags": ["physical"]}, {"id": "singer", "at": "cart_wheel", "tags": ["movement"]}]},
+    {"id": "dull_edges", "kind": "sabotage", "giver": "hake_dunmore",
+      "foes": [{"id": "raiders", "creature": "goblin_raider", "count": 3, "at": "spear_camp", "waits": true}],
+      "steps": [{"ways": [
+        {"id": "break", "does": "use", "at": ["rack_near", "rack_far"], "rouses": "raiders", "tags": ["physical", "combat"]},
+        {"id": "cursed", "does": "talk", "with": "camp_raiders", "size": "small", "manner": "lie", "foes": "raiders", "tags": ["deceit", "trickery"]}]}],
+      "endings": [{"id": "wake", "at": "cook_tent", "tags": ["mercy"]}, {"id": "quiet", "at": "cook_tent", "tags": ["stealth"]}]},
+    {"id": "no_bridge", "kind": "sabotage", "giver": "osric_vane",
+      "foes": [{"id": "bandits", "creature": "bandit", "count": 2, "at": "rope_far", "waits": true}],
+      "steps": [{"ways": [
+        {"id": "cut", "does": "use", "at": ["rope_post"], "tags": ["trickery", "physical"]},
+        {"id": "warn", "does": "talk", "with": "bridge_bandits", "size": "real", "foes": "bandits", "tags": ["social", "honesty"]}]}],
+      "endings": [{"id": "drop", "at": "rope_post", "tags": ["cruelty"]}, {"id": "call", "at": "rope_post", "tags": ["mercy"]}]},
+
+    {"id": "iron", "small": true, "kind": "deliver", "giver": "bertram_oake",
+      "steps": [{"ways": [{"id": "bring", "does": "hand", "with": "bertram_oake", "material": "iron", "count": 3, "tags": ["crafting", "trade"]}]}]},
+    {"id": "letter", "small": true, "kind": "deliver", "giver": "florian_dell",
+      "steps": [{"ways": [{"id": "bring", "does": "hand", "with": "greta_furrow", "tags": ["social"]}]}]},
+    {"id": "two_boars", "small": true, "kind": "hunt", "giver": "greta_furrow",
+      "foes": [{"id": "boars", "creature": "dire_boar", "count": 2, "at": "west_field_edge", "waits": true}],
+      "steps": [{"ways": [
+        {"id": "beat", "does": "beat", "foes": "boars", "tags": ["combat", "beast"]},
+        {"id": "wear", "does": "spare", "foes": "boars", "count": 1, "tags": ["mercy", "beast"]},
+        {"id": "clang", "does": "use", "at": ["field_pan"], "foes": "boars", "tags": ["sound", "beast"]}]}]},
+    {"id": "lights", "small": true, "kind": "investigate", "giver": "tibb_millard",
+      "steps": [{"ways": [{"id": "look", "does": "use", "at": ["mill_lookout"], "night": true, "tags": ["exploration", "night"]}]}]},
+    {"id": "glove", "small": true, "kind": "retrieve", "giver": "linnet_sparrowe",
+      "steps": [{"ways": [{"id": "find", "does": "hand", "with": "ansel_tuck", "returns": true, "tags": ["social", "honesty"]}]}]},
+    {"id": "reports", "small": true, "kind": "investigate", "giver": "wenna_straik",
+      "steps": [{"ways": [{"id": "ask", "does": "ask", "who": ["jory_latch", "maud_kersey", "ansel_tuck"], "tags": ["social"]}]}]},
+    {"id": "bandage", "small": true, "kind": "deliver", "giver": "marrable_quince",
+      "steps": [{"ways": [{"id": "bring", "does": "hand", "with": "edmund_loam", "material": "bandage", "count": 1, "tags": ["healing"]}]}]},
+    {"id": "sunwort", "small": true, "kind": "deliver", "giver": "wren_addick",
+      "steps": [{"ways": [{"id": "bring", "does": "hand", "with": "wren_addick", "material": "sunwort", "count": 5, "tags": ["exploration", "healing"]}]}]}
+  ]
+}

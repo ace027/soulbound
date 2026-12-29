@@ -93,7 +93,7 @@ public static class Encounters
         var usedTags = res.SkillUses.Keys.SelectMany(id => c.Skills[id].Tags).ToList();
         foreach (var foe in res.Killed)
         {
-            sum.Kills++;
+            sum.Kills++; if (foe.Empty) continue;
             foreach (var counter in KillCounts(l, res, foe, pack, o, spec)) l.Bump(counter);
             l.AddDistinct("species", foe.Def.Id);
             var tierIdx = TierOf(foe) - 1;
@@ -121,7 +121,8 @@ public static class Encounters
         // --- those who gave up and were let go: a fight won without a death (Numbers tab, Sparing and promises)
         foreach (var foe in res.Spared)
         {
-            sum.Spared++; l.Bump(Counters.Spares); if (!o.Daytime) l.Bump(Counters.NightSpares);
+            sum.Spared++; if (foe.Empty) continue;
+            l.Bump(Counters.Spares); if (!o.Daytime) l.Bump(Counters.NightSpares);
             if (foe.Def.Surrenders) Karma.Kindness(l);
             var risk = Formulas.Risk(spec.Affinity.Risk, startHpFraction, pack.Count - 1, Math.Max(0, foe.Level - l.LifeLevel));
             sum.Xp += CreatureXp(foe) + LifeEngine.AddEvent(l, ["mercy"], spec.Affinity.Base["spare"], risk, Formulas.Context("spare", foe.Def.Id, o.Region.Id), spec.Affinity.Outcome.Success, TierOf(foe)).Xp;
