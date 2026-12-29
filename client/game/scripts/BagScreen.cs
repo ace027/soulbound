@@ -49,7 +49,7 @@ public partial class BagScreen : CanvasLayer
         var card = Ui.Panel(Hud.Stack<HBoxContainer>(18, _name, _facts), _what, Hud.Stack<HBoxContainer>(18, _actions, _answer)); _facts.SizeFlagsVertical = _answer.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; Ui.Pin(_all, card, 1, 1, new Vector2(-988, -176), new Vector2(960, 150));
         Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
         if (serves) Lay(null);
-        else { var no = Ui.Centered(Hud.Title, 26, Hud.Gold); no.Text = Shop("refused"); no.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; _columns.AddChild(no); card.Visible = false; Count(); Refused = no.Text; Back.GrabFocus(); }
+        else { var no = Ui.Centered(Hud.Title, 26, Hud.Gold); no.Text = Shop("refused", _content.Name("form", Evolution.TownForm)); no.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; _columns.AddChild(no); card.Visible = false; Count(); Refused = no.Text; Back.GrabFocus(); }
         Step(0);
     }
 

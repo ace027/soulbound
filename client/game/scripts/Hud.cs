@@ -29,7 +29,7 @@ public partial class Hud : CanvasLayer
     private Bar _castBar = null!;
     private Polygon2D _arrow = null!;
     private readonly Queue<(string Head, string Name, string How, string What)> _told = [];
-    private Label _place = null!, _coin = null!, _offer = null!;
+    private Label _place = null!, _coin = null!, _broken = null!, _offer = null!;
     private PanelContainer _offerBox = null!, _readyBox = null!;
     private ColorRect _veil = null!;
     private readonly List<(PanelContainer Slot, Label Name, Label Key, Glyph Sign)> _slots = [];
@@ -84,7 +84,7 @@ public partial class Hud : CanvasLayer
             _foeTeaches.Text = def.Teaches is { } t ? Ui("teaches", _content.Name("skill", t)) : "";
             _foeHp.Set(foe.Foe.Hp / foe.Foe.MaxHp, dt);
         }
-        ShowHint(dt, fight); StepFound(dt); _coin.Visible = life.Belongings is not null; if (life.Belongings is { } own) _coin.Text = Ui("coin", own.Coin);
+        ShowHint(dt, fight); StepFound(dt); _coin.Visible = life.Belongings is not null; if (life.Belongings is { } own) { _coin.Text = Ui("coin", own.Coin); _broken.Text = string.Join("\n", new[] { own.Main, own.Off, own.Suit }.OfType<Gear>().Where(g => g.Broken).Select(g => Ui("broken_now", Things.Name(_content, g)))); }
         _touched.Visible = LifeEngine.IsDriftTouched(life);
         if (_touched.Visible) _touched.Text = Ui("touched", FallenScreen.Clock((life.DriftTouchedUntilMinute - life.ClockMinutes) * 60));
 
@@ -156,7 +156,7 @@ public partial class Hud : CanvasLayer
             row.Count.Text = $"{Math.Floor(have):0} / {need:0}"; row.Bar.Set(have / need, dt);
         }
         _hint.Visible = near.Count > 0; if (shown != near.Count) _hint.ResetSize();   // the card is only as tall as it needs to be
-        _coin.Position = _coin.Position with { Y = Mathf.Max(170, _hint.Visible ? _hint.Position.Y + _hint.Size.Y + 8 : 0) };
+        _coin.Position = _coin.Position with { Y = Mathf.Max(170, _hint.Visible ? _hint.Position.Y + _hint.Size.Y + 8 : 0) }; _broken.Position = _broken.Position with { Y = _coin.Position.Y + 22 };
     }
 
     /// <summary>The nearly earned skills and how far they are, for the tests.</summary>
@@ -231,6 +231,8 @@ public partial class Hud : CanvasLayer
         _foundAge += dt; foreach (var (line, until) in _finds) line.Modulate = new Color(1, 1, 1, Mathf.Clamp(until - _foundAge, 0, 1));
         while (_finds.TryPeek(out var first) && first.Until <= _foundAge) { _finds.Dequeue(); first.Line.QueueFree(); }
     }
+    /// <summary>What is worn and broken, as long as it is, for the tests.</summary>
+    internal string Broken => _broken.Text;
     /// <summary>The lines that show right now, for the tests.</summary>
     internal IReadOnlyList<string> Finds => [.. _finds.Select(f => f.Line.Text)];
     /// <summary>Darken the screen for a moment without a word.</summary>
@@ -294,6 +296,7 @@ public partial class Hud : CanvasLayer
         var place = _place = Text(Title, 20, Ink); place.Text = _content.Name("region", "sunfields"); place.HorizontalAlignment = HorizontalAlignment.Right;
         Pin(place, 1, 0, new Vector2(-264, 20), new Vector2(240, 28));
         _coin = Text(Strong, 13, Gold); _coin.HorizontalAlignment = HorizontalAlignment.Right; Pin(_coin, 1, 0, new Vector2(-264, 170), new Vector2(240, 22));
+        _broken = Text(Strong, 13, new Color("ff9d7a")); _broken.HorizontalAlignment = HorizontalAlignment.Right; Pin(_broken, 1, 0, new Vector2(-364, 192), new Vector2(340, 66));
         _found = Stack<VBoxContainer>(2); Pin(_found, 1, 0.42f, new Vector2(-384, 0), new Vector2(360, 200));
         _offer = Text(Body, 16, Ink); _offerBox = Card(Gold with { A = 0.5f }, 14); _offerBox.AddChild(_offer); _offerBox.Visible = false; Pin(_offerBox, 0.5f, 0.66f, new Vector2(-60, 0), new Vector2(120, 36));
         var ready = Text(Strong, 13, Gold); ready.Text = Ui("evolve.offer", Ui("evolve.key")); _readyBox = Card(Gold with { A = 0.6f }, 11); _readyBox.AddChild(ready); _readyBox.Visible = false; Pin(_readyBox, 0, 0, new Vector2(24, 150), new Vector2(90, 30));

@@ -101,7 +101,7 @@ public partial class Main
 
         // A blade gives out, but can still be used.
         if (Wanted("broken")) {
-        Fresh(2.4f); Take(Piece("sword")); Own().Main!.Condition = 0.0001; var broke = false; _fight.Broke += _ => broke = true; await Run(2, () => new Intent { Attack = true }, () => broke); var was = boar.Foe.Hp; await Run(3, () => new Intent { Attack = true }, () => { Heal(); return boar.Foe.Hp < was; }); Check("a worn blade breaks, says so and still cuts", broke && boar.Foe.Hp < was); await Save("broken");
+        Fresh(2.4f); Take(Piece("sword")); Own().Main!.Condition = 0.0001; var broke = false; _fight.Broke += _ => broke = true; await Run(2, () => new Intent { Attack = true }, () => broke); var was = boar.Foe.Hp; await Run(3, () => new Intent { Attack = true }, () => { Heal(); return boar.Foe.Hp < was; }); Own().Suit = Piece("jerkin", "leather"); Own().Suit!.Condition = 0; await Run(0.1f); Check($"a worn blade breaks and still cuts, and what is broken stays on the screen: {_hud.Broken.Replace('\n', ';')}", broke && boar.Foe.Hp < was && _hud.Broken.Contains("Iron Sword") && _hud.Broken.Split('\n').Length == 2); await Save("broken");
         }
 
         // Spells come apart in plate.

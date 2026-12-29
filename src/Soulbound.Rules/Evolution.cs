@@ -17,7 +17,9 @@ public static class Evolution
     public static string Name(LifeState l) => l.FormId == l.Race.Id ? l.Content.Name("race", l.Race.Id) : l.Content.Name("form", l.FormId);
 
     /// <summary>Common Tongue belongs to the Hobgoblin and what grows from it. Other Goblins stay unwelcome.</summary>
-    public static bool WelcomeInTowns(LifeState l) => !l.Race.HostileInTowns || l.FormsTaken.Contains("hobgoblin");
+    public static bool WelcomeInTowns(LifeState l) => !l.Race.HostileInTowns || l.FormsTaken.Contains(TownForm);
+    /// <summary>The form that opens the towns to a race they turn on.</summary>
+    public const string TownForm = "hobgoblin";
 
     /// <summary>Stand Fast: a guarding Shieldbearer isn't pushed. The damage is the same.</summary>
     public static bool StandsFast(LifeState l) => l.FormsTaken.Contains("shieldbearer");

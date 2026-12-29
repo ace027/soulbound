@@ -28,7 +28,7 @@ internal static class Things
     {
         var c = life.Content; var def = c.Gear[g.Kind]; var by = c.Config.Spec.Items.Quality[g.Quality]; List<string> facts = [], more = [];
         if (def.Slot == "weapon") facts.Add(Say(c, "damage", Round(g.Broken ? c.Config.Spec.Items.BrokenWeaponDamage : by))); else facts.Add(Say(c, "armor", Round(g.Broken ? 0 : def.Armor * by)));
-        facts.Add(g.Broken ? Say(c, "is_broken") : Whole(c, g)); facts.Add(Say(c, "weight", Round(Outfit.Weight(c, g))));
+        facts.Add(g.Broken ? Say(c, def.Slot == "weapon" ? "is_broken" : "is_broken_armor") : Whole(c, g)); facts.Add(Say(c, "weight", Round(Outfit.Weight(c, g))));
         if (def.Focus && by > 1) more.Add(Say(c, "focus_strong", Round(by)));
         if (life.Race.MetalDrains && def.MetalDrain > 0 && c.Materials[g.Material].Kind == "metal") more.Add(Say(c, "elf", Round(def.MetalDrain)));
         if (c.Strings.TryGetValue($"material.{g.Material}.now", out var made)) more.Add(made);
