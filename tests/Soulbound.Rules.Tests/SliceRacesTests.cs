@@ -70,7 +70,7 @@ public class SliceRacesTests
     [Fact]
     public void FormsWhoseDeedNothingCountsYetStayLocked()
     {
-        string[] open = ["high_elf", "wood_elf", "dark_elf", "ranger", "runesmith", "shieldbearer", "deep_delver", "ironwall", "wildblood", "totem_speaker", "fang_warrior", "hobgoblin", "goblin_shaman", "goblin_sneak"];
+        string[] open = ["high_elf", "wood_elf", "dark_elf", "ranger", "runesmith", "shieldbearer", "deep_delver", "ironwall", "wildblood", "totem_speaker", "fang_warrior", "hobgoblin", "goblin_shaman", "goblin_sneak", "goblin_scrounger"];
         var forms = new[] { "elf", "dwarf", "beastfolk", "goblin" }.SelectMany(r => Content.Races[r].Forms);
         Assert.Equal(open.Order(), forms.Where(f => f.Rule is not null).Select(f => f.Id).Order());
     }

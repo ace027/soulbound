@@ -29,6 +29,8 @@ public sealed class Foe
     public string? Person { get; set; }
     /// <summary>It came for the bounty on the player.</summary>
     public bool Patrol { get; set; }
+    /// <summary>Its coin was taken already, so it leaves none.</summary>
+    public bool Robbed { get; set; }
     /// <summary>The faction it serves, where its kind doesn't say so.</summary>
     public string? Side { get; set; }
     public string? Faction => Side ?? Def.Faction;

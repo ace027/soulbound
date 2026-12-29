@@ -40,7 +40,7 @@ public sealed partial class LiveCombat
         return ItemUse.Done;
     }
     /// <summary>The player moved away, or a blow came through.</summary>
-    public void StopGathering() { if (_gathering is null) return; _gathering = null; _busyUntil = Time; }
+    public void StopGathering() { StopStealing(); if (_gathering is null) return; _gathering = null; _busyUntil = Time; }
 
     private void AdvanceGathering()
     {

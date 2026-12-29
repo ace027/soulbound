@@ -241,13 +241,25 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Somebody new** has the post after three days, or the next morning for the innkeeper, the healer and the gate trader, whose stall goes on in between. The world's seed picks one of 400 names, with 8 ways to talk. They know nobody. `People.Now` says who has a post, `People.Was` who had it.
 - **In a raid** there is nobody at a dead guard's post. With no guard left, the raiders go after 45 seconds, and no town is lost.
 
+## Stealing
+
+`Theft.cs` holds the rules, `Thieving.cs` puts them in the world, and `theft` in `data/factions.json` lists the twelve places and eight locked boxes. First values, not yet played.
+
+- **Hold the key** at a basket, a box or a pocket: 2 seconds for goods, 8 for a lock (3 with Lockpicking), 1 for a pocket. Letting go, moving, a blow or an alarm stops it, and then nothing was done. The words over it always say how many people see you.
+- **What is there** depends on the world's seed and is back after two in-game days, a pocket after six. A box also holds 3 coin.
+- **Seen** by anybody with a name, it costs 5 with their faction and a point more for every 20 coin of worth, and the one robbed remembers it. If a guard sees it, they take it back and ask for the fine. The fine can't be paid with what was stolen. Afterwards it can be made right for twice the worth.
+- **Unseen** it costs nothing. The owner only says the next day that something is missing. "Unseen" means that no witness and not the one robbed saw it, so nothing taken from your own fight counts.
+- **The camps' boxes** belong to nobody. They count for Lockpicking (20 locks), but not as unseen thefts.
+- **Pockets** of people who are awake need Phantom Thief (Lockpicking and 20 unseen thefts), from behind or beside. In town they are only offered while you sneak, so a talk never turns into a theft. Whoever is approached that way doesn't look up. Raiders, bandits and the like have a pocket too, and once it is empty they leave no coin.
+- **Goblins:** a Goblin Sneak's dodge close past somebody takes their coin (from people of the town only if it began sneaking), and a Goblin Scrounger (30 unseen thefts) empties a foe's pocket in the middle of a fight.
+
 ## Being hunted
 
 `Patrols.cs` holds the rules, `Hunting.cs` puts them in the world. First values, not yet played.
 
 - **Once a day**, at an hour the world's seed picks between 8 and 20, the faction that thinks worst of a Hunted player sends people for the bounty: two soldiers from −60, three from −70, four from −80, and a leader with three from −90. Only in the open, more than 150 m from the town, never in a fight, a raid or a dungeon, never against a vow-keeper (a vow taken while Hunted or during an alarm gives no shelter until that is over; `LiveCombat.TakeVow`, which nothing in the game calls yet), and not in the first five days of a life.
 - **They come** from 60 m away with a word about how many and from where, go to where the player was last seen, and look around there. After 90 seconds without a sight of the player they give up for that day. Running away worked in 119 of 120 tries, but these soldiers are level 1: this is to be measured again once patrols get their levels from the regions. The town, the gate stall and a dungeon end it too.
-- **Falling to them** pays the bounty: the faction's opinion goes to −59, also if somebody helps the player up. Beating them costs nothing more and pays like other foes of their kind.
+- **Falling to them** pays the bounty: the faction's opinion goes to −59, also if somebody helps the player up. That jump doesn't count for the legacy. Beating them costs nothing more and pays like other foes of their kind.
 - **Guards** go for whoever the Crown hunts within 15 m. Within 6 m of the trader outside the south gate nobody does, so there is a way back: she has one small job a day for the Hunted, and nothing else.
 
 ## Quests, promises and lessons
@@ -402,6 +414,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
 - `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives, trades at the gate, reads the standing page, and lets foes go or doesn't. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
 - `--amends`: threatens and lies, pays a guard, goes outside for a day, makes it right in coin and by a job, and loses somebody. `--amend-shots=FOLDER` saves pictures of it.
+- `--thefts`: steals from every place, box and pocket, seen and unseen, answers for it, and dodges past people. `--only=places,seen,boxes,pockets,foes,dash,saving` for some parts, `--theft-shots=FOLDER` for pictures. `--steal-hours=4` lets a thief walk from place to place for four hours and prints what came of it, with `--with=lockpicking,phantom_thief`, `--race=goblin --dash` and `--from-hour=20`.
 - `--attacks`: attacks people, is fined and chased, hears last words, meets newcomers, survives raids with dead guards, walks to the gate trader while Hunted, and meets every kind of patrol. `--only=talk,runs,fine,alarm,death,saving,raid,gate,patrol,beast,away` for some parts (`away` runs from patrols of three, of four and with a leader; `--tries=20`, and `--late` to run only once they come for you), `--attack-shots=FOLDER` for pictures.
 - `--quests`: goes every way of every quest with both endings, learns a lesson, saves in the middle of a quest and stands at the gate for raids. About 10 minutes. `--only=fence,saving,pages,raids,champion,hot` for some of it, `work` and `hiding` for raids beside the crafting places and with potions, `beasts` for a raid and a road with a companion, `--quest-shots=FOLDER` for pictures.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.

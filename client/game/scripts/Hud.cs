@@ -214,6 +214,7 @@ public partial class Hud : CanvasLayer
         if (fight.MountIn > 0) { _castBox.Visible = true; _castName.Text = Ui("beast.coming"); _castName.Modulate = Gold; _castBar.Set(1 - fight.MountIn / _content.Config.Spec.Taming.MountCallSeconds, 9); return; }
         if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
+        if (Stealing is { } theft) { Doing(theft, fight.StealingShare); return; }
         if (fight.Handling is { } trap) { Doing(Ui(fight.Lifting ? "trap.lifting" : "trap.laying", _content.Name("material", trap.Material)), fight.HandlingShare); return; }
         if (fight.Work is { } work) { Doing(Ui("craft.at_work", work.Gear is { } g ? Things.Name(_content, g) : _content.Name("material", work.Makes)), fight.WorkShare(work)); return; }
         if (fight.Repairing is { } mended) { Doing(Ui("craft.repairing", Things.Name(_content, mended)), fight.RepairShare); return; }
@@ -292,6 +293,10 @@ public partial class Hud : CanvasLayer
     public string Word(string key) => Ui(key);
     /// <summary>What the use key would do here, or nothing.</summary>
     public void Offer(string? key, params object[] with) { _offerBox.Visible = key is not null; Offered = key is null ? null : Ui(key, with); if (key is not null) _offer.Text = Ui("interact", Ui("key.interact"), Ui(key, with)); }
+    /// <summary>An offer whose words are ready.</summary>
+    public void Say(string words) { _offerBox.Visible = true; Offered = words; _offer.Text = Ui("interact", Ui("key.interact"), words); }
+    /// <summary>What the player has a hand in, and who sees it. Null when they steal nothing.</summary>
+    public string? Stealing { get; set; }
     /// <summary>The words of that offer, for the tests.</summary>
     internal string? Offered { get; private set; }
     /// <summary>The name in the corner: a place of its own, or the region.</summary>

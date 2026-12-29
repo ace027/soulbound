@@ -26,7 +26,7 @@ public sealed class WrongCost
 public sealed class Wrong
 {
     public required string Person { get; init; }
-    /// <summary>"lie", "threat", "promise" or "struck".</summary>
+    /// <summary>"lie", "threat", "promise", "struck" or "robbed".</summary>
     public required string Kind { get; init; }
     /// <summary>When it was done. The memory of it has the same minute.</summary>
     public required double Minute { get; init; }
@@ -37,6 +37,10 @@ public sealed class Wrong
     public bool Caught { get; internal set; }
     /// <summary>The small job that makes up for it, once it was taken on.</summary>
     public string? Job { get; internal set; }
+    /// <summary>What a theft took: its worth at the listed price, and the coin and goods a guard can still take back.</summary>
+    public double Worth { get; internal set; }
+    public int Coin { get; internal set; }
+    public Dictionary<string, int> Goods { get; } = [];
 }
 
 /// <summary>Why a wrong can't be made right now, or that it can.</summary>
@@ -51,7 +55,7 @@ public static class Amends
     public static double Points(ContentSet c, string kind) => Math.Abs(kind == "promise" ? c.Quests.Rules.Broken : c.Factions.Rules.Deeds[kind]);
 
     /// <summary>What the person asks for it in coin.</summary>
-    public static int Price(ContentSet c, Wrong w) => (int)Math.Round(Points(c, w.Kind) * c.Factions.Rules.Amends.CoinPerPoint * c.Factions.Rules.Amends.Times);
+    public static int Price(ContentSet c, Wrong w) => (int)Math.Round((w.Kind == Theft.Robbed ? w.Worth : Points(c, w.Kind) * c.Factions.Rules.Amends.CoinPerPoint) * c.Factions.Rules.Amends.Times);
 
     /// <summary>What a guard asks for it: by the points that were really lost.</summary>
     public static int Fine(ContentSet c, Wrong w) => w.Cost.Count == 0 ? 0 : (int)Math.Ceiling(Math.Abs(w.Cost[0].By) * c.Factions.Rules.Amends.CoinPerPoint - 1e-9);
@@ -95,10 +99,10 @@ public sealed partial class LiveCombat
     private AmendsRules AmendValues => Factions.Amends;
 
     /// <summary>A person was wronged. They remember it, and if it is told, their faction hears of it.</summary>
-    private void Wronged(PersonDef p, string kind, bool told, double? by = null, bool held = false)
+    private Wrong Wronged(PersonDef p, string kind, bool told, double? by = null, bool held = false)
     {
-        People.Remember(Life, p, kind == "promise" ? "lie" : kind); var w = new Wrong { Person = p.Id, Kind = kind, Minute = Life.ClockMinutes }; Life.Wrongs.Add(w); if (!told) return;
-        var changed = Cost(w, p.Faction, by ?? Factions.Deeds[kind], held); w.Caught = kind is "threat" or "struck" && !held && !Alarmed && Amends.Fine(_c, w) > 0 && GuardSees?.Invoke(p) == true; Tell(changed);
+        People.Remember(Life, p, kind == "promise" ? "lie" : kind); var w = new Wrong { Person = p.Id, Kind = kind, Minute = Life.ClockMinutes }; Life.Wrongs.Add(w); if (!told) return w;
+        var changed = Cost(w, p.Faction, by ?? Factions.Deeds[kind], held); w.Caught = kind is "threat" or "struck" && !held && !Alarmed && Amends.Fine(_c, w) > 0 && GuardSees?.Invoke(p) == true; Tell(changed); return w;
     }
 
     /// <summary>What it costs once it is told, kept with the wrong.</summary>
@@ -142,11 +146,13 @@ public sealed partial class LiveCombat
 
     /// <summary>What the guard who saw it asks for, or 0.</summary>
     public int Fine => Amends.Caught(Life).Sum(w => Amends.Fine(_c, w));
+    /// <summary>Whether the coin is enough for the fine once stolen coin has gone back.</summary>
+    public bool CanPayFine => Fine > 0 && (Life.Belongings?.Coin ?? 0) >= Fine + Amends.Caught(Life).Sum(w => w.Coin);
 
     /// <summary>Pay the fine. The town is content, and the wronged person has still to be asked.</summary>
     public bool PayFine()
     {
-        var fine = Fine; if (fine == 0 || Life.Belongings is not { } own || own.Coin < fine) return false;
+        if (!CanPayFine || Life.Belongings is not { } own) return false; var fine = Fine; foreach (var w in Amends.Caught(Life)) TakesBack(w);
         own.Coin -= fine; Tell([.. Amends.Caught(Life).ToList().SelectMany(w => Amends.GiveBack(Life, w)).GroupBy(b => b.Faction).Select(b => (b.Key, b.Sum(x => x.By)))]); return true;
     }
 
@@ -154,6 +160,6 @@ public sealed partial class LiveCombat
     public void RefuseFine()
     {
         if (Fine == 0) return;
-        foreach (var w in Amends.Caught(Life).ToList()) w.Caught = false; Life.OutsideUntil = Life.ClockMinutes + AmendValues.OutsideDays * Spec.Time.InGameDayRealMinutes;
+        foreach (var w in Amends.Caught(Life).ToList()) { TakesBack(w); w.Caught = false; } Life.OutsideUntil = Life.ClockMinutes + AmendValues.OutsideDays * Spec.Time.InGameDayRealMinutes;
     }
 }

@@ -88,6 +88,8 @@ public sealed class LifeState
     public Dictionary<string, Standing> Standings { get; } = [];
     /// <summary>What this life has done to people and not made right, the oldest first. See <see cref="Amends"/>.</summary>
     public List<Wrong> Wrongs { get; } = [];
+    /// <summary>The places and pockets that were emptied, by their id.</summary>
+    public Dictionary<string, Taken> Thefts { get; } = [];
     /// <summary>The town's gate is shut for this life until this minute, because it wouldn't pay a fine.</summary>
     public double OutsideUntil { get; set; }
     /// <summary>The named people who have died, by id. They stay dead in this world. See <see cref="Losses"/>.</summary>

@@ -23,8 +23,8 @@ public partial class TalkScreen
     /// <param name="fighting">The one who was struck is still there, and the player could go on.</param>
     public void SetupFine(ContentSet content, LiveCombat fight, PersonDef guard, string called, bool fighting)
     {
-        _fined = true; Lay(content, fight, guard, called); Refresh(); var fine = fight.Fine; var coin = Life.Belongings?.Coin ?? 0; Tell(Say($"fine.{Turn(2)}")); _head.Text = Say("fine.means");
-        List<(string, string, string?, bool, Action)> may = [("pay", Say("fine.pay", fine), coin < fine ? Say("quest.nocoin") : Say("fine.pay.means"), coin >= fine, () => { if (_fight.PayFine()) { _fight.StandDown(); Decided?.Invoke(); Closed?.Invoke(); } }),
+        _fined = true; Lay(content, fight, guard, called); Refresh(); var fine = fight.Fine; Tell(Say(Amends.Caught(Life).Any(w => w.Kind == Theft.Robbed) ? "fine.robbed" : $"fine.{Turn(2)}")); _head.Text = Say("fine.means");
+        List<(string, string, string?, bool, Action)> may = [("pay", Say("fine.pay", fine), fight.CanPayFine ? Say("fine.pay.means") : Say("quest.nocoin"), fight.CanPayFine, () => { if (_fight.PayFine()) { _fight.StandDown(); Decided?.Invoke(); Closed?.Invoke(); } }),
             ("outside", Say("fine.outside"), Say("fine.outside.means"), true, () => { _fight.RefuseFine(); _fight.StandDown(); Leaves?.Invoke(); })];
         if (fighting) may.Add(("on", Say("fine.on"), Say("fine.on.means"), true, () => { _fight.RaiseAlarm(); Closed?.Invoke(); }));
         Offer([.. may]);
