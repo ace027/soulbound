@@ -48,13 +48,14 @@ public sealed class PlayedRegion
     /// <summary>The game's rules, but nobody gives up. With two players it isn't settled whose word counts then, so this test leaves it out.</summary>
     public static ContentSet Rules(string dataFolder) { var c = ContentSet.Load(dataFolder); foreach (var d in c.Creatures.Values) d.GivesUp = null; return c; }
 
-    /// <summary>A new life like the one the game's "--trained" start gives: Parry, Power Strike, Battle Cry and the level that takes.</summary>
+    /// <summary>A new life like the one the game's "--trained" start gives: Parry, Power Strike, Battle Cry and the level that takes, and one Revival potion, so that two can help each other up.</summary>
+    public const string Revival = "revival_potion";
     public LifeState NewLife(string race)
     {
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
         foreach (var id in new[] { "parry", "power_strike", "battle_cry" }) if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes };
         LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, Map.Player.TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
-        life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields"); Outfit.Begin(life, null);
+        life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields"); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1;
         return life;
     }
 

@@ -58,8 +58,8 @@ public sealed class Fighter
     /// <summary>How often the server put the body back. Steps from before the player heard of it are ignored.</summary>
     public int Moved { get; private set; }
     public int LastInput { get; private set; }
-    /// <summary>Revival potions, which only this test hands out.</summary>
-    public int Potions { get; internal set; } = 1;
+    /// <summary>Things that would bring somebody back.</summary>
+    public int Potions => Life.Belongings?.Goods.Where(g => Life.Content.Materials[g.Key].Use?.Revives > 0).Sum(g => g.Value) ?? 0;
     public Doing Doing { get; private set; }
     /// <summary>Which swing of the chain, while it swings.</summary>
     public int Step => _swing?.Swing.Step ?? 0;
@@ -234,7 +234,8 @@ public sealed class Fighter
     {
         var who = _helping!.Value.Who; _helping = null; Shows(Doing.Nothing); if (!Reaches(who)) return;
         var up = false; who.Do(() => up = who.Fight.Revive()); if (!up) return;
-        Potions--; who.Shows(Doing.Nothing); who._free = Slack; _region.Raised(who, this);
+        var bag = Life.Belongings!.Goods; var used = bag.Keys.First(id => Life.Content.Materials[id].Use?.Revives > 0); if (--bag[used] == 0) bag.Remove(used); _region.Tell(this, new Event(EventKind.Life, 0));
+        who.Shows(Doing.Nothing); who._free = Slack; _region.Raised(who, this);
     }
 
     // ---- blows ----------------------------------------------------------------------------------

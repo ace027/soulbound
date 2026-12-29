@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Soulbound.Rules\Soulbound.Rules.csproj" />
+    <ProjectReference Include="..\accounts\Soulbound.Accounts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -15,7 +16,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="sunfields.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Inside the library, so that it is there wherever the library is loaded from. -->
+    <EmbeddedResource Include="sunfields.json" LogicalName="sunfields.json" />
   </ItemGroup>
 
 </Project>

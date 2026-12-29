@@ -114,6 +114,9 @@ public sealed class Table
         _air.Enqueue((toServer, address, bytes), (Now + Math.Max(0, delay), _order++));
     }
 
+    /// <summary>Let the last messages arrive. Whoever still stands may first walk over and help the other one up, which uses a potion and so changes a life at the end.</summary>
+    public void Settle() { Run(1); Run(20, () => !Region.Fighters.Exists(f => f.Here && !f.Adrift && !f.Fight.Fallen && f.Potions > 0 && Region.Fighters.Exists(o => o.Here && o.Fight.Fallen))); Run(1); }
+
     /// <summary>Let time pass until something is so, or for so many seconds. Returns whether it came true.</summary>
     public bool Run(double seconds, Func<bool>? until = null)
     {

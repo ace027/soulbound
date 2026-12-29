@@ -8,6 +8,7 @@ src/Soulbound.Sim     console app: bots, simulated clock, report
 server/stats-test     timing of stat changes alone, the first step of the server load test
 server/               the region server and its bots, the second step (see server/README.md)
 server/played/         two players in the Sunfields, a test (see server/played/README.md)
+server/accounts/       signing in, one soul for each account, encryption (see server/accounts/README.md)
 tests/                xUnit: formulas vs the spec's worked examples, engine, data, determinism
 data/                 config.json, races, skills, creatures, regions, tags, strings, schemas/
 reports/              the 20-seed batch reports and one seed-42 debugging run
@@ -105,12 +106,14 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 
 `data/areas.json` says who lives in the five areas of a land and what grows there. `Areas.cs` answers for one area: `Living` (kinds and levels), `Growing`, `HazardsOf`, `Around` (what `Hazards` needs to know) and `CoreOf` (the core of its dungeon). Every area knows its land, so a land's own hazards come there. Nothing in the played game uses this yet.
 
-- **Built so far:** Verdant Deep, Spire Peaks, Underdeep, Frostreach, Stormcrown, Ashlands and Saltmarch. The Sunfields are still the hand-made patch of the game. To add a land: its entry in `areas.json`, its new creatures and boss in `creatures.game.json`, its materials in `items.json`, names in `strings.en.json`, and its id in `AreaTests.TheseLandsAreBuilt`. The validator and `AreaTests` check the rest.
+- **All twelve lands are in.** The Sunfields too, but the game doesn't read them from here: it still plays on its hand-made patch (`Growing.cs`, `Creatures.cs` and `World` in the client), which stays as it is until the step that builds the whole map. A new creature goes in `creatures.game.json`, its material in `items.json`, its name in `strings.en.json`, and its id in the list of its land. The validator and `AreaTests` check the rest.
+- **Where the rule by tiers doesn't fit:** `own` names who lives in one kind of area, and `levels` gives its levels. The Sunfields use both: the Old Ruin stays as it has been played, and Battlemages, not Knights, hold the Warlord's camp. `elsewhere` lists creatures that belong to no land, such as the Slayers.
 - **The simulator stays as it is.** A creature that it meets too gets its body for the played game under `bodies` in `creatures.game.json`, not in `creatures.json`.
 - **For the step that places creatures:** a Storm Hawk must land or dive low for each attack, so that somebody with a sword can reach it. The one Common creature on the land around a haven stands far from the gate and always alone.
 - **The two dragons that are no region's boss.** `WandererLand` picks the land of the world's one Young Dragon. The old dragon (`sleeper` in `areas.json`) has its nest in the wilds of the Ashlands, or in its outpost. It is as strong as a boss but `IsBoss` is false, so no deed about bosses may count it. It never attacks first, and it pays the same player only once in 36 in-game days, although another one settles there after 6.
 - **For the step that builds the Saltmarch:** the Drowned Leviathan's lair is a ring of wrecks and rocks with ground to stand on. A boat takes anyone there and back for a ferry's fee, from a jetty outside Gullhaven's gate, also those the town keeps out. Whoever has no coin is still brought back. The Sunken Temple can be entered and finished without swimming, because Dwarves can't.
-- **Not built:** how the seven bosses and the old dragon fight, and what Silver does to spirits and the undead. The Bestiary names skills that some new creatures teach; those skills aren't in the data yet, so `teaches` is empty there.
+- **For the step that builds the choice of a birthplace:** the Riftlands go from level 9 around the haven to level 19 in the next area. The game must say so there, and people in the haven should point to the nearest road.
+- **Not built:** how the bosses and the old dragon fight, and what Silver, Bone and Void Glass do. The Bestiary names skills that some new creatures teach; those skills aren't in the data yet, so `teaches` is empty there.
 - **Hidden places** (`Secrets.cs`) are read from `data/private/secrets.json`, which git ignores. This repository is public, so never commit that file or say in code, tests, commits or pull requests what is in it. Everything runs without it, and a test fails if git ever tracks it.
 
 ## The validation gauntlet
@@ -147,6 +150,23 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 - `Imbuing.cs`: one `Imbuing` for a life. `CanEnchant` and `Enchant` set a spell into an item, `CanTrigger` and `Trigger` use a charge, `Rest` and `Refill` fill it again, `CanCarve` and `Carve` put runes in. `Bucket` and `ArmorValue` add worn runes to what gear does.
 - A new rune is a line in `imbuing.json` and two texts. A new spell needs nothing: whatever has a `weave` can be set.
 - **For whoever connects this:** what is in an item stands in `ImbuedItems`, beside `Gear`, and has to be saved with it and handed on when it changes owner. `Price` replaces `Outfit.Price` for such items. The caller counts the work's minutes, takes the motes of a refill, calls `Interrupt` when a blow breaks the cast, and must not count a triggered charge for affinity, mastery or any deed but a plain kill. The skills Enchanting and Runecraft still need their entries in a skills file.
+
+## Golems (rules only)
+
+Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/golems.json`.
+
+- `Golems.cs`: one `Golems` for a life. `CanBuild` and `Build` make one, `Refuel`, `Mend` and `Relight` look after it, `Share`, `Blow`, `MaxHp` and `Defends` say what it does in a fight, `Within` says who comes along into a dungeon.
+- Beasts and golems share their places. The table in `golems.json` repeats the two taming skills of `spec.taming.bonds`, and the validator refuses it when they differ.
+- **For whoever connects this:** save `GolemRecord` with the life. `Pack` counts only beasts, so its room, power and health have to come from `Golems.Places` and `Golems.Share` for someone who has golems. A golem follows every other rule for companions. The skills Golem Craft and Golem Lord still need their entries, and their deed reads `GolemRecord.Built`. Measure golems in the dungeon first, as was done for beasts.
+- Practice runes are `Imbuing.Practice`. The deed "carve 20 runes" is `ImbuedItems.Carved` and `Practiced` together.
+
+## Battle Will: techniques, Surge, pressure (rules only)
+
+Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/will.json`; what a technique costs and what builds Will stay in `spec.will` of `config.json`.
+
+- `Techniques.cs`: `content.Will.Plan` turns a form and its intents into all that one use does and costs. `RankFor` and `Fits` say who can build what. A new form or intent is data only while it uses effects that exist.
+- `WillArts.cs`: one `WillArts` for a life. It answers for Proficiency, Discipline, Drive, `Surge`, `Imbue`, `CutsSpell`, `Presses` and `Clash`, and for magic and Will together (`Divided`, `Carry`, `StabilityOf`). The caller owns the meter and the clock.
+- **For whoever connects this:** save `WillRecord` with the life. Call `BeginFight` when a fight begins, `Learn` with the affinity earned by each weapon family, and `Landed` when a built technique hits. Use `Cut`, not `CutsSpell`, on a creature, because a cut counts as control. A technique that carries a weave leaves one mark and sets off one reaction. Before connecting, measure Drive for Beasts and Dragonkin alone, on 20 paired seeds. Only a technique's first hit builds Will. `discipline.speechForms` is empty: which forms give a beast speech isn't decided. The skills Spellblade and Unison need their entries first; Humans may earn Spellblade at rank 2 in both.
 
 ## The calendar and the rifts (rules only)
 
