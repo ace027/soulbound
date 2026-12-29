@@ -157,7 +157,7 @@ public partial class Main : Node3D
         // This one stands on the town's paving, which the physics engine only knows about after its first step.
         Spawn(Kind.Battlemage, MageAt with { Y = _world.Height(MageAt.X, MageAt.Z) + 0.1f }, Mathf.Pi);
         _dungeon.Fill((kind, at, yaw, room) => Spawn(kind, at, yaw, room)); _dungeon.Visible = false; _world.Below = null; _travel = -1;
-        _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
+        _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position, _world);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
         BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginDangers(); BeginWater(); BeginThings(life);
@@ -273,7 +273,7 @@ public partial class Main : Node3D
 
     private void Descend() { _dungeon.Visible = true; _world.Below = _dungeon.Power; Stand(_dungeon.Landing + new Vector3(0, 0, 1.2f), 0); _hud.Notice("place.sunfields_dungeon"); }
     private void Surface(Vector3 at, float yaw) { _dungeon.Visible = false; _world.Below = null; Stand(at, yaw); }
-    private void Stand(Vector3 at, float yaw) { _player.Place(at, yaw); _camera.Yaw = yaw; _camera.Snap(_player.Position); }
+    private void Stand(Vector3 at, float yaw) { _player.Place(at, yaw); _camera.Yaw = yaw; _camera.Snap(_player.Position, _world); }
 
     private Creature? Focus()
     {

@@ -49,12 +49,21 @@ public partial class Main
         if (mine && _continue && (_store.Now.Game ?? _store.Before.Game) is { } saved) { Resume(saved); return; }
         GetViewport().Disable3D = true; Hold(false);
         AddChild(_start = new StartScreen()); _start.Setup(_content, _store, mine, why, Peek);
-        _start.Continued += game => { CloseStart(); Resume(game); };
+        _start.Continued += Continue;
         _start.Anew += () => { CloseStart(); _store.BeginAnew(); BeginNew(); };
         _start.Retried += () => { CloseStart(); OpenStore(); };
         _start.Unsaved += () => { CloseStart(); _store.Dispose(); _store = null; BeginNew(); };
         _start.Closed += Leave;
     }
+
+    /// <summary>The first page stays up until everything is where it was, so nobody sees the life wake at the wayshrine for a moment first.</summary>
+    private StartScreen? _cover;
+    private void Continue(SavedGame game)
+    {
+        var page = _start!; _start = null; GetViewport().Disable3D = false; Resume(game);
+        if (_resuming is null) page.QueueFree(); else { _cover = page; page.Layer = 50; GetViewport().Disable3D = true; }
+    }
+    private void Uncover() { if (_cover is null) return; _cover.QueueFree(); _cover = null; GetViewport().Disable3D = false; }
 
     private void CloseStart() { _start!.QueueFree(); _start = null; GetViewport().Disable3D = false; }
 
@@ -152,7 +161,7 @@ public partial class Main
 
     private void PutBack(SavedGame game)
     {
-        _resuming = null; var life = game.Life!;
+        _resuming = null; var life = game.Life!; Uncover();
         try
         {
             Keeper.Load(_content, game.Parts["play"], SavedGame.PlayFormat, Keep); Keeper.Load(_content, game.Parts["looks"], SavedGame.PlayFormat, KeepLooks);
@@ -165,7 +174,7 @@ public partial class Main
         }
         if (Asked("--save") is not null) GD.Print($"Back with {Told()}");
         _fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds); _milestones = Milestones(); _sinceSaved = 0;
-        var under = Dungeon.Under(_player.Position); _dungeon.Visible = under; _world.Below = under ? _dungeon.Power : null; HandOverCrystals(); _camera.Snap(_player.Position); _hud.Refresh(0, _fight, Focus());
+        var under = Dungeon.Under(_player.Position); _dungeon.Visible = under; _world.Below = under ? _dungeon.Power : null; HandOverCrystals(); _camera.Snap(_player.Position, _world); _hud.Refresh(0, _fight, Focus());
         GD.Print($"Back as {Evolution.Name(_fight.Life)}, life {_soul.Lives + 1}, level {_fight.Life.LifeLevel}, {_fight.Life.Hp:0.0} HP, {_fight.Will:0} Will, at {_player.Position}, in a fight {_fight.InFight}, fallen {_fight.Fallen}");
         if (_fight.LifeOver && _fallen is not { Dark: false }) EnterDrift(game.Parts.GetValueOrDefault("draw"));
         else if (_bot is null && !_fight.Fallen && (_fight.InFight || _creatures.Exists(c => c.Angry))) StandStill();
