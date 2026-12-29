@@ -33,7 +33,7 @@
     "tactical_retreat": { "form": "lunge", "intents": ["swift"] }
   },
   "proficiency": { "affinityPerPoint": 10, "powerAtMost": 0.10 },
-  "discipline": { "surge": 1, "most": { "beast": 3 }, "speechForms": ["moon_wolf", "eclipse_wolf", "moonfang_spirit", "sage_owl", "firestorm_hawk", "roc_king", "naga", "twinhead_serpent", "ancestor_bear", "great_spirit_bear"], "byTier": { "lesser": 2, "common": 2, "elite": 3, "champion": 4, "calamity": 5 } },
+  "discipline": { "surge": 1, "most": { "beast": 3 }, "speechForms": ["moon_wolf", "eclipse_wolf", "moonfang_spirit", "sage_owl", "firestorm_hawk", "roc_king", "naga", "twinhead_serpent", "ancestor_bear", "great_spirit_bear", "wise_wyrmling", "titan_drake", "thunder_drake", "hearthfire_drake", "drake_ascendant"], "byTier": { "lesser": 2, "common": 2, "elite": 3, "champion": 4, "calamity": 5 } },
   "gains": { "guardedAlly": 5, "strongerFoePerSecond": 1, "strongerFoeLevels": 5, "strongerFoeTiers": ["elite", "champion", "calamity"], "frightened": -20,
     "armor": { "jerkin": { "intents": ["swift"], "will": 2 }, "plate": { "intents": ["steel", "ward"], "will": 2 } } },
   "races": {

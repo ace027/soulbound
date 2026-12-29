@@ -16,7 +16,7 @@ public class RaceSkillTests
         Assert.Empty(ContentValidator.Validate(C));
         foreach (var r in Undead.Select(id => C.Races[id])) Assert.All(r.Forms.Select(f => f.Id).Append(r.Id), id => Assert.True(C.RaceSkills.ByForm.ContainsKey(id), id));
         Assert.Equal(80, C.RaceSkills.Skills.Count(s => Undead.Contains(s.Race)));
-        foreach (var s in C.RaceSkills.Skills.Where(s => s.Form is not null && s.Body?.Category is null)) Assert.StartsWith(C.Text("race_skill", s.Id, "name") + ":", C.Text("form", s.Form!, "gains"));   // the others say what they become
+        foreach (var s in C.RaceSkills.Skills.Where(s => s.Form is not null && s.Body?.Category is null && s.Shifts is null)) Assert.StartsWith(C.Text("race_skill", s.Id, "name") + ":", C.Text("form", s.Form!, "gains"));   // the others say what they become
     }
 
     [Fact]
@@ -26,7 +26,8 @@ public class RaceSkillTests
         string[] waits = ["bone_charm", "cairn", "unholy_banner", "legion_of_bone", "echoes", "taste_of_lore", "stolen_craft", "memory_theft", "mind_palace", "pestilence", "library_of_the_dead", "endless_grudge", "undying_post", "foretell", "requiem", "fates_thread", "gentle_passage",
             "walking_keep", "battlements", "gear_banner", "calculated_future", "symbiosis", "masters_link", "shared_breath", "grafting", "borrowed_spells", "adaptive_graft", "spell_copy", "living_elixir", "twin_graft", "page_cast", "perfect_chimera", "mind_vault",
             "bond_charm", "battle_chorus", "silver_court", "court_of_whispers", "brute_force", "siege_breaker", "patient_mind", "crimson_pact", "tyrants_grip", "horde",
-            "moon_ward", "unfading_page", "eyrie", "sky_dominion", "prophecy", "highborn_command", "serpent_court", "forest_guardian"];
+            "moon_ward", "unfading_page", "eyrie", "sky_dominion", "prophecy", "highborn_command", "serpent_court", "forest_guardian",
+            "hoard_ward", "siege_body", "rider_bond", "blight_trail", "riders_armor", "riders_oath", "death_rain", "shared_soul", "heralds_voice", "regents_seal", "dragon_throne"];
         Assert.Equal(waits.Order(), C.RaceSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id).Order());
     }
 
@@ -158,7 +159,7 @@ public class RaceSkillTests
     }
 
     [Fact]
-    public void WhoeverGainsSpeechGainsMoreDiscipline() => Assert.Equal(C.RaceSkills.Skills.Where(s => s.Form is not null && s.Body?.Speaks == true && C.Races[s.Race].Category == "beast").Select(s => s.Form!).Order(), C.Will.Discipline.SpeechForms.Order());
+    public void WhoeverGainsSpeechGainsMoreDiscipline() => Assert.Equal(C.RaceSkills.Skills.Where(s => s.Form is not null && s.Body?.Speaks == true && C.Races[s.Race].Category is "beast" or "dragonkin").Select(s => s.Form!).Order(), C.Will.Discipline.SpeechForms.Order());
 
     [Fact]
     public void AWolfCallsItsPack()
@@ -194,12 +195,12 @@ public class RaceSkillTests
     [Fact]
     public void ABearSleepsAndHolds()
     {
-        var (l, now) = Born("bear"); Assert.Null(now.Sleep(true)); Assert.Equal((1, 1), now.Sleep(false) is { } s ? (s.Minutes, s.Days) : default); var day = C.Config.Spec.Time.InGameDayRealMinutes; l.ClockMinutes += day; Assert.Null(now.Sleep(false));   // the day it slept away was no day of the world, so it can't sleep twice in a row
-        l.ClockMinutes += day; Assert.NotNull(now.Sleep(false)); l.ClockMinutes += day; Assert.Null(now.Sleep(false));
+        var (l, now) = Born("bear"); Assert.Null(now.Sleep(true)); var (day, born) = (C.Config.Spec.Time.InGameDayRealMinutes, l.ClockMinutes); Assert.Equal((1, 1), now.Sleep(false) is { } s ? (s.Minutes, s.Days) : default); Assert.Equal((born + day, day), (l.ClockMinutes, now.Record.Skipped)); Assert.Null(now.Sleep(false));   // the day it slept away was no day of the world, so it can't sleep twice in a row
+        l.ClockMinutes += day; Assert.NotNull(now.Sleep(false)); Assert.Null(now.Sleep(false));
         string[] rage = ["frost_bear", "tundra_bear", "blood_bear", "berserker_bear", "mountain_bear", "titan_bear"]; var (_, blood) = Born("bear", rage[..4]); Assert.Equal((0.25, 0), (blood.Frenzied(0.2), blood.Frenzied(0.4))); Assert.Equal((5, null), (blood.Holds(false), blood.Holds(true))); Assert.Equal("slow", blood.BlowAdds.Single().Status); Assert.True(blood.FreeOf("breaking_ice"));
         var (_, titan) = Born("bear", rage); Assert.Equal((5, 10), (titan.Struck(10, [], false, false, area: true).Damage, titan.Struck(10, [], false, false).Damage)); Assert.Equal(1.45, titan.Health, 9);
         var (_, wall) = Born("bear", "cave_bear", "old_cave_bear", "ironhide_bear", "bulwark_bear"); Assert.Equal((0, 1, 1), (wall.AlliesTake(3, true, true), wall.AlliesTake(3, false, true), wall.AlliesTake(3, true, false))); Assert.False(wall.Suffers("bleed")); Assert.Equal(1.2, wall.Armor);
-        Assert.Equal(("chill", 4.0), Born("bear", "frost_bear", "tundra_bear", "glacier_bear", "rime_bear").Now.Answers(C.Creatures["forest_wolf"], 2)); Assert.True(Born("bear", "cave_bear", "old_cave_bear", "spirit_bear", "grove_bear").Now.AtPeaceWith(C.Creatures["cave_bear"], 5));
+        Assert.Equal(("chill", 4.0, 0.0), Born("bear", "frost_bear", "tundra_bear", "glacier_bear", "rime_bear").Now.Answers(C.Creatures["forest_wolf"], 2)); Assert.True(Born("bear", "cave_bear", "old_cave_bear", "spirit_bear", "grove_bear").Now.AtPeaceWith(C.Creatures["cave_bear"], 5));
     }
 
     [Fact]
@@ -287,5 +288,65 @@ public class RaceSkillTests
     public void ABeakHoldsOneSmallThing()
     {
         var (_, hawk) = Born("hawk"); Assert.True(hawk.Carries("small_item") && hawk.Carries("quest") && hawk.Carries("coin")); Assert.False(hawk.Carries("material")); Assert.Equal((1, 1, null), (hawk.Body.MouthWeight, Born("serpent").Now.Body.MouthWeight, Born("wolf").Now.Body.MouthWeight)); Assert.False(Born("wolf").Now.Carries("small_item"));
+    }
+
+    private static string[] Hatches(params string[] forms) => ["young_dragon", "fledgling_dragon", .. forms];
+
+    [Fact]
+    public void ABreathIsAnElementAndGrows()
+    {
+        var (l, now) = Born("wyrmling"); LifeEngine.ChooseElement(l, "water"); var first = Move("breath", now);
+        Assert.Equal((4.8, 60, 10, "motes", 0), (Math.Round(first.Each, 9), first.Degrees, first.Skill.RestSeconds, first.Pays, first.Second)); Assert.Equal(["water"], first.Tags); Assert.Equal(["water"], now.BreathElements); Assert.False(now.KillReadies("breath"));
+        l.FormsTaken.AddRange(Hatches("warwyrm", "battle_wyrm", "chromatic_wyrm")); var wide = Move("breath", now); Assert.Equal((13.2, 120, 0.5), (Math.Round(wide.Each, 9), wide.Degrees, wide.Second)); Assert.True(now.KillReadies("breath")); Assert.False(now.KillReadies("wing_buffet")); Assert.True(wide.Cost > first.Cost);
+        l.FormsTaken.Add("primal_dragon"); Assert.Equal(21.6, Move("breath", now).Each, 9); Assert.Equal(["fire", "water", "earth", "wind"], now.BreathElements); Assert.Empty(Born("drake").Now.BreathElements);
+        Assert.Equal(["fire"], Born("dragonblood", "scaled", "scalebound", "awakened_blood", "winged_heir", "half_dragon").Now.BreathElements);
+    }
+
+    [Fact]
+    public void AWyrmlingIsHuntedUntilItHides()
+    {
+        (bool, bool, bool?) Seen(params string[] forms) { var n = Born("wyrmling", forms).Now; return (n.Hunted(25), n.Hunted(9), n.Body.WyrmHunters); }
+        Assert.Equal((true, true, true), Seen()); Assert.Equal((false, false, true), Seen("elder_dragon")); Assert.Equal((false, true, true), Seen("sage_wyrm")); Assert.Equal((false, false, false), Seen("sage_wyrm", "dragon_in_guise")); Assert.False(Born("drake").Now.Hunted(1));
+        var (_, young) = Born("wyrmling"); Assert.False(young.Hunted(9, toTrade: true)); Assert.Equal((true, false, true), (young.WyrmHuntersCome(false, false), young.WyrmHuntersCome(true, false), young.WyrmHuntersCome(true, true))); Assert.False(Born("wyvern").Now.WyrmHuntersCome(false, true));
+    }
+
+    [Fact]
+    public void SomeHaveTwoBodies()
+    {
+        var (_, guise) = Born("wyrmling", "wise_wyrmling", "lorebound_wyrmling", "dragon_sage", "archon_wyrm", "sage_wyrm", "dragon_in_guise"); Assert.Equal(("dragonkin", true, false), (guise.Body.Category, guise.Body.NoHands, guise.WelcomeInTowns)); Assert.Null(guise.Shifts(true)); Assert.Equal(3, guise.Shifts(false));
+        guise.Record.Shifted = true; Assert.Equal(("humanoid", false, false, true, true), (guise.Body.Category, guise.Body.NoHands, guise.Body.NoGear, guise.WelcomeInTowns, guise.Speaks)); Assert.Null(guise.Move("breath")); guise.Record.Shifted = false; Assert.False(guise.WelcomeInTowns); Assert.NotNull(guise.Move("breath"));
+        var (_, winged) = Born("wyrmling", "young_dragon", "sage_wyrm", "dragon_in_guise"); Assert.NotNull(winged.Flies); winged.Record.Shifted = true; Assert.Null(winged.Flies);
+        var (_, reborn) = Born("dragonblood", "scaled", "scalebound", "awakened_blood", "winged_heir", "half_dragon", "dragon_reborn"); Assert.Null(reborn.Body.NoGear); reborn.Record.Shifted = true; Assert.Equal((true, true, true), (reborn.Body.NoGear, reborn.Big, reborn.Speaks)); Assert.Null(Born("drake").Now.Shifts(false));
+    }
+
+    [Fact]
+    public void WordsTomesAndGoldMakeSpellsStronger()
+    {
+        var (_, now) = Born("wyrmling", "wise_wyrmling", "lorebound_wyrmling", "hoard_dragon"); Assert.Equal((1, 0), now.Spells); now.Record.Tomes = 12; Assert.Equal(1.12, now.Spells.Times, 9); now.Record.Hoard = 1500; Assert.Equal(1.15, now.Spells.Times, 9); now.Record.Hoard = 1e6; now.Record.Tomes = 99; Assert.Equal(1.3, now.Spells.Times, 9);
+        Assert.Equal((1.3, 0.5), Born("wyrmling", "dragon_sage").Now.Spells); Assert.True(now.Senses("treasure", 40, false));
+        var (_, mage) = Born("dragonblood", "dragon_mage", "flame_adept"); Assert.Equal(("fire", 0.1), mage.SpellsAdd); Assert.Equal((3, 4, 1), (mage.MotesFor(4, ["fire"]), mage.MotesFor(4, ["water"]), mage.MotesFor(1, ["fire"]))); Assert.Equal((1, 0), mage.Spells);
+    }
+
+    [Fact]
+    public void ADrakeShedsBurnsAndGlides()
+    {
+        var (_, wall) = Born("drake", "war_drake", "battle_drake", "bastion_drake", "fortress_drake"); Assert.Equal((1.1, 0.5, 1), (wall.Armor, wall.AlliesTake(4, false, true), wall.AlliesTake(4, false, false))); Assert.Null(wall.Sheds(0.6)); Assert.Equal((0.7, 8), wall.Sheds(0.4));
+        var (_, hot) = Born("drake", "cave_drake", "deep_drake", "magma_drake", "forge_drake"); Assert.Equal(("burn", 4, 2), hot.Answers(C.Creatures["forest_wolf"], 2)); Assert.True(hot.FreeOf("lava") && hot.Anywhere("forge") && hot.Senses("moving", 30, false)); Assert.False(hot.Speaks);
+        var (_, sky) = Born("drake", "war_drake", "battle_drake", "sky_drake", "cloud_drake"); Assert.Equal((8, 2, 3), (sky.Body.Glides!.Forward, sky.Body.Glides.Down, sky.Body.Glides.Rises)); Assert.Null(sky.Flies); var top = Born("drake", "thunder_drake", "drake_ascendant").Now; Assert.True(top.Flies is not null && top.Speaks);
+    }
+
+    [Fact]
+    public void AWyvernStoresItsVenom()
+    {
+        var (_, now) = Born("wyvern", "venom_wyvern", "barbed_wyvern"); Assert.True(now.Speaks); Assert.False(now.UsesDose()); now.Hit("sky_strike"); Assert.False(now.UsesDose()); now.Hit("barbed_tail"); Assert.True(now.UsesDose()); Assert.False(now.UsesDose());
+        var (_, storm) = Born("wyvern", "storm_wyvern", "gale_wyvern", "sky_hunter", "storm_hunter", "tempest_wyvern", "sky_tyrant"); Assert.Equal(1.3 * 10.4, storm.FlightSpeed(true), 9); Assert.Equal((1.45, 1), (storm.Deals("roc", true, new(FoeFlies: true)), storm.Deals("roc", true))); Assert.False(storm.Body.NoHands);
+    }
+
+    [Fact]
+    public void ADragonsHeartLetsOneConditionGo()
+    {
+        Clause Fights(int n) => new() { Counter = Counters.Kills, Gte = n }; SkillDef Skill(params Clause[] rule) => new() { Id = "m", Tier = "mythic", Unlock = [.. rule] };
+        var (l, now) = Born("dragonblood"); var (_, other) = Born("human"); l.Bump(Counters.Kills, 5); var one = Skill(Fights(5), Fights(9)); Assert.True(now.Earns(one)); Assert.False(other.Earns(one)); Assert.False(now.Earns(Skill(Fights(9), Fights(10))));
+        Assert.False(now.Earns(Skill(Fights(5), new Clause { TopAffinityAny = ["water"] }))); Assert.Equal("dragon_heart", C.RaceSkills.ById["draconic_soul"].SoulKeeps); Assert.Equal((0.5, 1), (Born("dragonblood", "wyrmguard_knight").Now.AlliesTake(9, true, false, breath: true), Born("dragonblood", "wyrmguard_knight").Now.AlliesTake(9, true, false)));
     }
 }
