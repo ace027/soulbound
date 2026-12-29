@@ -50,15 +50,17 @@ public sealed partial class LiveCombat
             var land = Dangers ?? new Hazards(Life, new SavedLuck(0)); land.Keep(k);
         }
 
+        if (k.Since(7)) { Deep = k.It(Deep); Under = k.It(Under); _swamSince = k.It(_swamSince); _nearlyDrownedOn = k.It(_nearlyDrownedOn); }
+
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
         _giftReadyAt = k.It(_giftReadyAt); _duelUntil = k.It(_duelUntil); _anchorUntil = k.It(_anchorUntil); _borrowedUntil = k.It(_borrowedUntil); _sprintUnpractised = k.It(_sprintUnpractised); _momentum = k.It(_momentum);
         _secondWindUsed = k.It(_secondWindUsed); _borrowedFall = k.It(_borrowedFall); _borrowedFrom = k.It(_borrowedFrom); _lastStriker = k.It(_lastStriker); _duel = k.It(_duel); Marked = k.It(Marked);
 
         // whom the player has wronged
-        if (k.Since(7)) { k.All(_cameForMe, k.Who); k.All(_wronged, k.Who, k.It); }
+        if (k.Since(8)) { k.All(_cameForMe, k.Who); k.All(_wronged, k.Who, k.It); }
         // who gave up when, and who of them was let go
-        if (k.Since(7)) { k.All(_gaveUp, k.Who, k.It); k.All(_result.Spared, k.Who); }
+        if (k.Since(8)) { k.All(_gaveUp, k.Who, k.It); k.All(_result.Spared, k.Who); }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)

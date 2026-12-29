@@ -46,7 +46,7 @@ public sealed partial class LiveCombat
 
     /// <param name="criticalDice">What critical hits fall by, apart from all other luck. They are saved with the fight. Without them no blow rolls for one.</param>
     /// <param name="hazardDice">The same for the dangers of the land. Without them none ever comes.</param>
-    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); _hazardDice = hazardDice; if (hazardDice is not null) Dangers = new Hazards(life, hazardDice); }
+    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); Effort.NearlyDrowned += CameUp; _hazardDice = hazardDice; if (hazardDice is not null) Dangers = new Hazards(life, hazardDice); }
 
     public LifeState Life { get; }
     public RegionDef Region { get; }
@@ -78,7 +78,7 @@ public sealed partial class LiveCombat
     /// <summary>Start the next swing of the chain, or null while the last one or a dodge is still going.</summary>
     public Swing? StartSwing()
     {
-        if (Stuck || Time < _busyUntil || Dodging) return null;
+        if (Stuck || Time < _busyUntil || Dodging || WeaponUseless) return null;
         if (Counter() is { } counter) return counter;
         var step = Time - _lastSwingEnd <= Live.ChainResetSeconds ? _nextStep : 0;
         var (longer, power, will) = Hands(); var part = Live.SwingSeconds[step] / Assumed.PlayerAttackIntervalSeconds;
@@ -135,7 +135,7 @@ public sealed partial class LiveCombat
 
     public void RaiseGuard()
     {
-        if (Guarding || Stuck || Time < _busyUntil || Dodging) return;
+        if (Guarding || Deep || Stuck || Time < _busyUntil || Dodging) return;
         Guarding = true; _guardSince = Time;
         _guardCanBeTimed = Time - _guardEnd >= Live.GuardResetSeconds;   // tapping guard over and over must not beat timing it
     }
@@ -148,7 +148,7 @@ public sealed partial class LiveCombat
 
     public bool StartDodge()
     {
-        if (Stuck || Rooted || Overloaded || Time < _busyUntil && !Casting && _taking is null || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
+        if (Deep || Stuck || Rooted || Overloaded || Time < _busyUntil && !Casting && _taking is null || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
         StopCasting(); StopTaking(); LowerGuard(); Sneaking = false; _dodgeSince = Time;
         return true;
     }
@@ -253,7 +253,7 @@ public sealed partial class LiveCombat
         Time += seconds;
         AdvanceLand(seconds);
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); if (!Fallen) Effort.Advance(seconds); AdvanceStealth(); CatchBreath(); FeelAdrenaline();
+        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); AdvanceWater(seconds); AdvanceStealth(); CatchBreath(); FeelAdrenaline();
 
         var standing = _foes.Count(f => f.Alive);
         var fighting = _foes.Count(f => f.Fights); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
@@ -262,7 +262,7 @@ public sealed partial class LiveCombat
 
         if (Time - _lastBlow > Spec.Will.OutOfCombatDrainDelaySeconds) Will = Math.Max(0, Will - Spec.Will.OutOfCombatDrainPerSecond * seconds);
         var maxHp = LifeEngine.Derive(Life).MaxHp;
-        if (Life.LingeringDamage <= 0 && !Hurting && (Life.Belongings is null || Time - _lastBlow >= Spec.Healing.RestAfterSeconds)) Life.Hp = Math.Min(maxHp, Life.Hp + _c.Config.Assumed.Pacing.RestHpRegenPerSecond * maxHp * seconds);
+        if (Life.LingeringDamage <= 0 && !Hurting && !Drowning && (Life.Belongings is null || Time - _lastBlow >= Spec.Healing.RestAfterSeconds)) Life.Hp = Math.Min(maxHp, Life.Hp + _c.Config.Assumed.Pacing.RestHpRegenPerSecond * maxHp * seconds);
         return null;
     }
 

@@ -283,7 +283,7 @@ public class SavedGameTests
         Assert.True(f.Sneaking); Assert.Equal(tired, f.Effort.Stamina, 9); Assert.False(f.InFight);
     }
 
-    /// <summary>The first version with factions in it (game format 7, life format 8, soul format 3, play format 5). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    /// <summary>The first version with factions in it (game format 7, life format 8, soul format 3, play format 8). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
     [Fact]
     public void ASaveFromTheFirstVersionWithFactionsStillLoads()
     {
