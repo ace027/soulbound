@@ -400,7 +400,7 @@ public partial class Main : Node3D
         if (_store is not null && drawn is null) { _beforeDrift = SavedGame.Read(_content, Now().Write(_content)); Save(_beforeDrift, wait: true); }
         CloseFallen(); _idle = 0;
         GetViewport().Disable3D = true;   // the Drift covers everything
-        AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy), _chance, () => _world.Sky.Part, _soulLight);
+        AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy, _fight.EndedBy), _chance, () => _world.Sky.Part, _soulLight);
         if (_store is not null) _drift.Drawing += soul => { _beforeDrift!.SavedAtUtc = DateTime.UtcNow; _beforeDrift.Parts["draw"] = SavedDraw.Rebirth(_content, soul, (SavedLuck)_chance); Save(_beforeDrift, wait: true); };
         if (drawn is not null) _drift.Again(drawn);
         _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; Arm(life, old: false, () => Wake(life)); };

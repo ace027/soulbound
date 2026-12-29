@@ -13,7 +13,7 @@ public sealed partial class LiveCombat
     private readonly HashSet<Foe> _provoked = [];
     private readonly Dictionary<string, int> _hitsByType = [];
     private readonly List<(double Time, double Hp)> _past = [];
-    private double _giftReadyAt, _duelUntil, _anchorUntil, _borrowedUntil, _sprintUnpractised;
+    private double _giftReadyAt, _duelUntil, _anchorUntil, _borrowedUntil, _unpractised;
     private int _momentum;
     private bool _secondWindUsed, _borrowedFall;
     private string? _borrowedFrom;   // empty for a fall
@@ -91,9 +91,11 @@ public sealed partial class LiveCombat
     private void Sprinted(double seconds)
     {
         Life.Bump(LiveCounters.SprintSeconds, seconds);
-        if (!Holds("fleetfoot")) return;
-        for (_sprintUnpractised += seconds; _sprintUnpractised >= 30; _sprintUnpractised -= 30) PracticeGift();
+        if (Holds("fleetfoot")) Practises(seconds);
     }
+
+    /// <summary>A birthright that works all the time gains as much from every half minute of it as another from one use.</summary>
+    private void Practises(double seconds) { for (_unpractised += seconds; _unpractised >= 30; _unpractised -= 30) PracticeGift(); }
 
     // ---- inside a fight ----------------------------------------------------------
 
@@ -127,11 +129,11 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Whether Borrowed Time holds the player up through this blow. It is a death save: once in a life, so never twice in a fight.</summary>
-    private bool GiftKeepsStanding(Foe? foe, double damage)
+    private bool GiftKeepsStanding(Foe? foe, double damage, string? cause = null)
     {
         if (Borrowing) return true;
         if (!Holds("borrowed_time") || Life.Birthright!.Spent || Life.Hp > damage) return false;
-        Life.Birthright.Spent = true; _borrowedFrom = foe?.Def.Id ?? ""; _borrowedUntil = Time + Value("seconds");
+        Life.Birthright.Spent = true; _borrowedFrom = foe?.Def.Id ?? ""; _endedBy = cause; _borrowedUntil = Time + Value("seconds");
         PracticeGift(); GiftStirred?.Invoke("borrowed_time");
         return true;
     }
