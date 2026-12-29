@@ -265,6 +265,13 @@ Coin per hour with the design's mix of playstyles, and how far that is from the 
 - No clear effect on the Griefers' share of deaths, or on how many reach Stage 2.
 - Half coins exist only in this table. In the played game 2.5 coin is paid as 2 or 3, by luck.
 
+**Beside a companion** (same coin and return times, companions off and on; `reports/world-compare-run35-companions.md`):
+
+- 46% of lives have one at some time, and 15% of all hours are played beside one: fighters 70% of lives, peaceful players 58%, crafters none. For every ten tamed, about six fall in a fight at some time.
+- **No clear effect** on the Griefers' share of deaths (24.3% and 24.2%), on any cause of death, on life length, on reaching Stage 2, or on coin per hour of any stage from 1 to 5.
+- More lives ever wear a Masterwork piece: 0.8%, 0.4% without (+0.2 to +0.6 points). A pair of hands more beats an elite more often.
+- 13 of 217 rows show a real difference, most of them under 1 coin an hour. With a 90% range about that many show one by chance, so nothing should be read into the small ones.
+
 ### Run 34, the baseline before regions (quests, gear, small deeds and lessons; 20 seeds, 1,000 bots; medians with 90% ranges)
 
 The first run with everything of build steps 1 to 4 that the simulator can use. No value changed. Reports: `reports/world-run34.md`, `reports/world-compare-run34-people.md` (what small deeds and lessons add), `reports/world-compare-run34-stalk.md` (no Griefer goes looking for victims), `reports/world-compare-run34-halfcoin.md`, `-return5.md` and `-return15.md` (trials of lower income).
