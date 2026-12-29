@@ -57,10 +57,10 @@ public partial class Main
         InOrder();
     }
 
-    /// <summary>What always lives here first, then the foes of each quest, then a raid, those who came for a bounty, and last the people of the town who are in a fight.</summary>
+    /// <summary>What always lives here first, then the foes of each quest, then a raid, those who came for a bounty, the people of the town who are in a fight, and last the wild groups that are awake.</summary>
     private void InOrder()
     {
-        var held = _fight.Life.Quests.Held.ConvertAll(q => q.Id); int Rank(Creature c) => c.Foe.Person is not null ? 2000 : c.Foe.Patrol ? 1500 : c.Foe.Raids ? 1000 : c.Foe.ForQuest is { } mark ? 1 + held.IndexOf(mark[..mark.IndexOf(':')]) : 0;
+        var held = _fight.Life.Quests.Held.ConvertAll(q => q.Id); int Rank(Creature c) => c.Mind.Herd >= 0 ? 3000 + c.Mind.Herd : c.Foe.Person is not null ? 2000 : c.Foe.Patrol ? 1500 : c.Foe.Raids ? 1000 : c.Foe.ForQuest is { } mark ? 1 + held.IndexOf(mark[..mark.IndexOf(':')]) : 0;
         var all = _creatures.OrderBy(Rank).ToList(); _creatures.Clear(); _creatures.AddRange(all);
     }
 

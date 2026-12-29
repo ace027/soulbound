@@ -1,7 +1,7 @@
 namespace Soulbound.World;
 
 /// <summary>How a kind of creature looks, moves and attacks. What it can take and how hard it hits are rules, and live in the data.</summary>
-public sealed record Kind(string Id, string Model, Move[] Moves)
+public sealed partial record Kind(string Id, string Model, Move[] Moves)
 {
     public float Scale { get; init; } = 1;
     public float Bulk { get; init; } = 0.45f;
@@ -33,6 +33,14 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     public bool Anywhere { get; init; }
     /// <summary>Guards the room it stands in. It never leaves, and goes back to its place and heals once the player is out of it.</summary>
     public bool KeepsRoom { get; init; }
+    /// <summary>It casts, so it is in no hurry to come close.</summary>
+    public bool Unhurried { get; init; }
+    /// <summary>Seconds it runs off after each blow before it comes again.</summary>
+    public float DrawsBack { get; init; }
+    /// <summary>It lies low while it waits: from farther away than this it is hard to see. 0 for all others.</summary>
+    public float LiesLow { get; init; }
+    /// <summary>How many meters it rises while it draws back. It comes down for each blow, so a blade reaches it whenever it is near.</summary>
+    public float Rises { get; init; }
     /// <summary>One flat color for a plain figure, until the kind has a model of its own.</summary>
     public string? StandIn { get; init; }
 
@@ -66,7 +74,7 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
         Swing(1, Shape.Cone, 2.6f, 75, 0.70f) with { From = 2.4f },
         Swing(2, Shape.Lane, 15, 1.1f, 0.85f) with { From = 14, TooNear = 2.6f, Bolt = true, Melee = false, Slash = null, Tint = Arcane },
         Swing(3, Shape.Circle, 2.3f, 0, 1.15f) with { From = 12, TooNear = 2.6f, Under = true, Melee = false, Slash = null, Tint = Arcane })
-        with { Run = 3.8f, Notice = 14, Warns = 3, GiveUp = 19, Returns = 300, Roams = 0, Townsfolk = true };
+        with { Run = 3.8f, Notice = 14, Warns = 3, GiveUp = 19, Returns = 300, Roams = 0, Townsfolk = true, Unhurried = true };
 
     public static readonly Kind Slayer = Figure("slayer", "3f5f55", Swing(3, Shape.Lane, 7.0f, 1.3f, 0.95f) with { From = 6.4f, TooNear = 2.6f, Lunge = 17, Open = 0.5f }, Swing(1, Shape.Cone, 3.2f, 70, 0.70f) with { From = 2.8f }, Swing(2, Shape.Circle, 3.0f, 0, 0.90f) with { From = 2.6f, Open = 0.4f })
         with { Scale = 1.06f, Bulk = 0.5f, Middle = 1.1f, Run = 5.6f, Notice = 20, GiveUp = 28, Warns = 2.6f, Returns = 300, Roams = 4 };
@@ -110,7 +118,12 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     public static readonly Kind Leader = Figure("bounty_leader", "5a5f86", Swing(1, Shape.Cone, 2.9f, 80, 0.80f) with { From = 2.6f, Open = 0.3f }, Swing(3, Shape.Lane, 4.8f, 1.5f, 1.00f) with { From = 4.3f, Lunge = 5, Open = 0.5f })
         with { Scale = 1.1f, Bulk = 0.5f, Middle = 1.15f, Run = 5.2f, Turn = 5, Notice = 18, GiveUp = 45, Roams = 0 };
 
-    /// <summary>Everyone who always lives somewhere in the world.</summary>
+    /// <summary>Everyone who always lives in the Sunfields around Dawnwick.</summary>
     public static readonly IReadOnlyList<Kind> All = [Boar, Raider, Bandit, Knight, Battlemage, Slayer, Mimic, Wisps, Guardian];
-    public static Kind Of(string id) => All.Concat([Bones, Captain, Deathknight, Hunter, Leader]).Concat(People).First(k => k.Id == id);
+    /// <summary>Filled on first use, because the kinds come from two files and either could be read first.</summary>
+    private static class Book { public static readonly Dictionary<string, Kind> ById = All.Concat([Bones, Captain, Deathknight, Hunter, Leader]).Concat(People).Concat(Wild).ToDictionary(k => k.Id); public static readonly Kind[] Rovers = [Battlemage with { Townsfolk = false, Roams = 4 }, Guardian with { KeepsRoom = false }]; }
+    public static Kind Of(string id) => Book.ById[id];
+    /// <summary>The same creature out in the open lands. A battlemage guards Dawnwick and never leaves it, and a rune guardian keeps its room; elsewhere there is no town or room to keep.</summary>
+    public static Kind InTheWild(string id) => Book.Rovers.FirstOrDefault(k => k.Id == id) ?? Of(id);
+    public static bool Knows(string id) => Book.ById.ContainsKey(id);
 }

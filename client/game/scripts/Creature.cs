@@ -90,15 +90,15 @@ public sealed partial class Creature : Actor, IBody
     /// <summary>It has seen the player and gives them time to leave.</summary>
     public Action<Creature>? Warned;
 
-    public void Setup(Kind kind, World world, LiveCombat fight, Effects effects, Player player, Vector3 home, float yaw, ulong seed, Dungeon? den = null, int room = -1)
+    public void Setup(Kind kind, World world, LiveCombat fight, Effects effects, Player player, Vector3 home, float yaw, ulong seed, Dungeon? den = null, int room = -1, int level = 1, int herd = -1)
     {
         Kind = kind; _fight = fight; _effects = effects; _player = player; _den = den;
-        Load(world, kind.Model, kind.StandIn is not null ? ["idle", "ready", "walk", "run"] : [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, .. kind.Roams > 0 ? [kind.Floats ? "drift" : "walk"] : Array.Empty<string>()])]);
+        Load(world, kind.Model, kind.Stand == "ready" && !kind.Hides ? ["idle", "ready", "walk", "run"] : [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, .. kind.Roams > 0 || kind.FourLegs ? [kind.Floats ? "drift" : "walk"] : Array.Empty<string>()])]);
         Model.Scale = Vector3.One * kind.Scale;
         if (kind.StandIn is { } color) PaintPlain(new Color(color));
         if (den is not null || kind.Townsfolk) AddChild(_feet = new Feet().Setup(Math.Min(kind.Bulk * 0.75f, 0.55f), Math.Max(1.2f, 1.7f * kind.Scale)));
         AddChild(_mark = new Mark());
-        _me = new Me(this); Mind = new Mind(kind, new Here(this), this, home.Plain(), yaw, seed, den, room) { Others = new Minds(this), Pets = new Pets(this) };
+        _me = new Me(this); Mind = new Mind(kind, new Here(this), this, home.Plain(), yaw, seed, den, room) { Others = new Minds(this), Pets = new Pets(this), Level = level, Herd = herd };
         Reset();
     }
 
@@ -180,7 +180,16 @@ public sealed partial class Creature : Actor, IBody
     private void Arm(bool armed) { if (Part("sword") is { } blade) blade.Visible = armed && !_bare; }
     void IBody.Fresh(bool whole) { if (whole) Model.Position = Vector3.Zero; else Thaw(); }
     void IBody.Sink(float meters) => Model.Position = new Vector3(0, -meters, 0);
-    void IBody.Settle(float dt, bool slope) { Settle(dt); if (slope) LieAlong(); Hang(dt); }
+    void IBody.Settle(float dt, bool slope) { Settle(dt); if (slope) LieAlong(); if (Kind.Rises > 0 && Solid) Rise(dt); if (Kind.LiesLow > 0) LieLow(dt); Hang(dt); }
+    private float _aloft, _low = 1;
+    /// <summary>Up while it draws back, and down in time for its blow.</summary>
+    private void Rise(float dt) { _aloft = Mathf.MoveToward(_aloft, Mind.Aloft, dt * Kind.Rises * 2.5f); Model.Position = Vector3.Up * _aloft; }
+    /// <summary>One that lies in wait presses itself to the ground until the player is near.</summary>
+    private void LieLow(float dt)
+    {
+        var up = Mathf.MoveToward(_low, Mind.Low && Position.DistanceTo(_player.Position) > Kind.LiesLow ? 0.35f : 1, dt * 3); if (up == _low) return;
+        _low = up; Model.Scale = new Vector3(1, up, 1) * Kind.Scale;
+    }
     private void LieAlong() { var up = World.Normal(Position.X, Position.Z); var f = Facing; f = (f - up * f.Dot(up)).Normalized(); Basis = new Basis(up.Cross(f).Normalized(), up, f); }
     void IBody.Ghost(float dt)
     {
@@ -208,9 +217,9 @@ public sealed partial class Creature : Actor, IBody
 
     void IBody.Flinch(float strength) => Flash(Colors.White, strength);
     void IBody.Falls() { if (Clip != "down") Show("down", 0.06f); else Pace(1); }
-    void IBody.Notices() => _effects.Notice(this);
+    void IBody.Notices() { _effects.Notice(this); if (Kind.Warns <= 0 && Combat.TooStrong(_fight.Life, Foe)) Warned?.Invoke(this); }
     void IBody.Wonders(bool hostile) { _effects.Wonder(this); if (hostile) Wondered?.Invoke(this); }
-    void IBody.Warns() => Warned?.Invoke(this);
+    void IBody.Warns() { if (Mind.Herd < 0 || Kind.All.Contains(Kind) || Combat.TooStrong(_fight.Life, Foe)) Warned?.Invoke(this); }
     void IBody.Betrayed() => Betrayed?.Invoke(this);
     void IBody.Attacks(Blow blow) => Attacked?.Invoke(this, blow);
     void IBody.Mauls(IPet pet, double damage) { var b = (Companion)pet; b.Hurt(Position); Mauled?.Invoke(this, b, damage); }
