@@ -19,9 +19,9 @@ public readonly record struct BeastView(byte Number, byte Turn, Mood Mood, Vecto
 }
 
 /// <summary>A player as the other one sees them.</summary>
-public readonly record struct FighterView(byte Number, string Name, string Race, byte Stage, byte Level, Doing Doing, byte Step, double Since, Vector2 At, Vector2 Velocity, float Yaw, float Lift, float Health, float MostHealth, bool Sneaking, bool Adrift, string Skill = "", ushort Ails = 0)
+public readonly record struct FighterView(byte Number, string Name, string Race, byte Stage, byte Level, Doing Doing, byte Step, double Since, Vector2 At, Vector2 Velocity, float Yaw, float Height, float Health, float MostHealth, bool Sneaking, bool Adrift, string Skill = "", ushort Ails = 0)
 {
-    public static FighterView Of(Fighter f) => new((byte)f.Number, f.Name, f.Life.Race.Id, (byte)f.Life.Stage, (byte)f.Life.LifeLevel, f.Doing, (byte)f.Step, f.DoingSince, f.At, f.Velocity, f.Yaw, f.Lift(f.Known), (float)f.Life.Hp, (float)LifeEngine.Derive(f.Life).MaxHp, f.Fight.Sneaking, f.Adrift, f.Skill, Suffering.Of(f.Life.Content, f.Fight.OwnAils.Select(a => a.Effect), false));
+    public static FighterView Of(Fighter f) => new((byte)f.Number, f.Name, f.Life.Race.Id, (byte)f.Life.Stage, (byte)f.Life.LifeLevel, f.Doing, (byte)f.Step, f.DoingSince, f.At, f.Velocity, f.Yaw, f.Height, (float)f.Life.Hp, (float)LifeEngine.Derive(f.Life).MaxHp, f.Fight.Sneaking, f.Adrift, f.Skill, Suffering.Of(f.Life.Content, f.Fight.OwnAils.Select(a => a.Effect), false));
 }
 
 /// <summary>The world after an update, the same for everyone.</summary>
@@ -78,7 +78,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, uint 
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 2;
+    public const byte Format = 3;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
@@ -104,14 +104,14 @@ public static class Packets
 
     public static byte[] Play(uint key, uint number, int lastEvent, int moved, Spot now, IReadOnlyList<Input> presses) => Make(PacketKind.Play, w =>
     {
-        w.Write(key); w.Write(number); w.Write(lastEvent); w.Write(moved); w.Write(now.At); Put(w, now.Place); w.Write(now.Yaw); var n = Math.Min(MostPresses, presses.Count); w.Write((byte)n);
+        w.Write(key); w.Write(number); w.Write(lastEvent); w.Write(moved); w.Write(now.At); Put(w, now.Place); w.Write(now.Yaw); w.Write(now.Height); var n = Math.Min(MostPresses, presses.Count); w.Write((byte)n);
         for (var i = 0; i < n; i++) { var p = presses[i]; w.Write(p.Number); w.Write((byte)p.What); w.Write(p.At); w.Write(p.Other); if (Named(p.What)) w.Write(p.Skill); if (Placed(p.What)) Put(w, p.To); }
     });
     private static bool Named(Press what) => what is Press.Skill or Press.Take;
-    private static bool Placed(Press what) => what is Press.Loose or Press.Spent or Press.Gift;
+    private static bool Placed(Press what) => what is Press.Loose or Press.Gift;
     public static (uint Number, int LastEvent, int Moved, Spot Now, Input[] Presses) ReadPlay(BinaryReader r)
     {
-        var number = r.ReadUInt32(); var last = r.ReadInt32(); var moved = r.ReadInt32(); var now = new Spot(r.ReadDouble(), Pair(r), r.ReadSingle()); int n = r.ReadByte(); if (n > MostPresses) throw new FormatException();
+        var number = r.ReadUInt32(); var last = r.ReadInt32(); var moved = r.ReadInt32(); var now = new Spot(r.ReadDouble(), Pair(r), r.ReadSingle(), r.ReadSingle()); int n = r.ReadByte(); if (n > MostPresses) throw new FormatException();
         var presses = new Input[n];
         for (var i = 0; i < n; i++) { var p = new Input(r.ReadInt32(), (Press)r.ReadByte(), r.ReadDouble(), r.ReadByte()); if (Named(p.What)) p = p with { Skill = r.ReadString() }; presses[i] = Placed(p.What) ? p with { To = Pair(r) } : p; }
         return (number, last, moved, now, presses);
@@ -172,7 +172,7 @@ public static class Packets
 
     private static void Put(BinaryWriter w, FighterView f)
     {
-        w.Write(f.Number); w.Write(f.Name); w.Write(f.Race); w.Write(f.Stage); w.Write(f.Level); w.Write((byte)f.Doing); w.Write(f.Step); w.Write(f.Since); Put(w, f.At); Put(w, f.Velocity); w.Write(f.Yaw); w.Write(f.Lift); w.Write(f.Health); w.Write(f.MostHealth); w.Write((byte)((f.Sneaking ? 1 : 0) | (f.Adrift ? 2 : 0) | (f.Skill.Length > 0 ? 4 : 0))); if (f.Skill.Length > 0) w.Write(f.Skill); w.Write(f.Ails);
+        w.Write(f.Number); w.Write(f.Name); w.Write(f.Race); w.Write(f.Stage); w.Write(f.Level); w.Write((byte)f.Doing); w.Write(f.Step); w.Write(f.Since); Put(w, f.At); Put(w, f.Velocity); w.Write(f.Yaw); w.Write(f.Height); w.Write(f.Health); w.Write(f.MostHealth); w.Write((byte)((f.Sneaking ? 1 : 0) | (f.Adrift ? 2 : 0) | (f.Skill.Length > 0 ? 4 : 0))); if (f.Skill.Length > 0) w.Write(f.Skill); w.Write(f.Ails);
     }
     private static FighterView ReadFighter(BinaryReader r)
     {

@@ -30,10 +30,12 @@ The first plays thousands of fights over a made-up network in about half a minut
 - **The player's own game** moves their body and starts swings, guards, dodges and skills at once. `Link` keeps a copy of the player's fight that only says whether something may start.
 - **The server** decides damage, health, Will, who is hit, who is paid, and whether a step was possible. It has one `LiveCombat` for each player, around the same creatures. `LiveShared.cs` is the one addition to the rules for that.
 - **Whose moment counts:** every press carries the time on the player's own screen. The server settles each player's side of things in the order of that time. So a blow that lands waits up to 0.2 s for the player's messages, and a guard raised in time counts even if its message was still on the way. Damage is never taken back. A press that arrives later than that counts from 0.2 s before it arrived, and a message can't change what an earlier one already covered.
-- **Steps** are refused when they are faster than the body can go. The player is put back to where the server last had them. A strike, a leap and a birthright may carry the body as far as they say, once.
+- **Steps** are refused when they are faster than the body can go, lead through something solid, or hang in the air longer than a jump lasts. The player is put back to where the server last had them. A strike, a leap and a birthright may carry the body as far as they say, once.
 - **A swing says which one of the chain it is,** and whether it answers a block. The server checks that it was allowed, with a tenth of a second of leeway for a chain that ran out.
 - **Spells and arrows:** the player's game says when one leaves the hand, which way and toward whom. The server knows when it is ready, takes the motes, flies it (`Soulbound.World/Flight.cs`, the same sums as in the game) past creatures as that player saw them, and decides what it does. In the game it is only a picture.
 - **Birthrights that move the body:** the player's game knows the ground and says where the body went. The server checks how far that may be, that the anchor was there, or that the player really came through that place at that time.
+- **The ground:** the server builds the same land as the game from the same numbers (`Soulbound.World/Terrain.cs`) and knows every wall, tree, box and floor. It works out by itself how far somebody fell and what that costs, how deep they swim, and when their breath ends.
+- **Lightning, falling rock, heat and cold** come by the server's dice, for one player at a time. Only that player's game shows them.
 - **Battle Cry** shakes the creature, so it strikes everybody more softly. Every player near enough gains what the one who cried gains. Two cries never add up.
 - **Creatures** go for whoever they noticed first. After each of their blows they turn to whoever hurt them most in the last 10 seconds. They leave whoever fell, hid or got away, and never go for somebody who did nothing to them and whom they didn't notice.
 - **What a creature suffers from** is the same for everybody. Whoever strikes a sleeping one wakes it for all, and it bleeds once and not once for each player. What burns or bleeds is the doing of whoever did it, by the rule that the stronger one stays. If that player falls or leaves the fight, it stops hurting, but a sleep or a slow lasts its time.
@@ -54,7 +56,7 @@ Someone who has fallen can be helped up by the other one: stand within 2 m for a
 
 ## The map
 
-`sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:
+`sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, the lamps, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. `sunfields.solid` beside it holds the shapes of everything solid. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:
 
 ```
 godot --headless --path client/game -- --map=$PWD/server/played/sunfields.json
@@ -71,6 +73,7 @@ With `--join` the game shows what the server says, and only the player's own bod
 - `--delay=40` plays as if the server were 40 ms away, give or take 10, with 1% of packets lost.
 - `--play=60` lets the game's own bot play and prints what it measured. `--careless`, `--good` and `--seed=2` work as they do alone.
 - `--together-shots=FOLDER` with `--at=fight`, `--at=fall` or `--at=40` saves one picture and ends. Both games choose the same moment, so their pictures can be compared.
+- `--hike=1` with `--play=50` lets the bot wander over the whole land instead: it runs, jumps, swims, dives and goes over edges. The server's last lines say how often it put a body back and why. For somebody honest that should be never.
 - The server's `--also ember_bolt,gust_step,bow,blink` gives every new life these skills, things to use, a first weapon or a birthright, to try them.
 - The server's `--weaken 20` leaves the first player 1 health in the first fight after 20 s, to see a fall.
 
@@ -105,10 +108,36 @@ godot --path client/game -- --join=127.0.0.1:7777 --name=Ada --race=human --play
 godot --path client/game -- --join=127.0.0.1:7777 --name=Brom --race=elf --play=150 --seed=2 --delay=40
 ```
 
+## Heights, walls and water
+
+Two real games on one server walk over the whole land for 50 s each at 40 ms with 1% lost, with `--hike`. In the last four such pairs, 1.7 km and 141 jumps, nobody was put back. An update with the real ground, against what it may cost, with two servers and four games at once on the machine:
+
+| | Result | Limit | |
+|---|---|---|---|
+| 99% of updates | within 2.0 to 2.9 ms (the usual one 0.2) | 25 ms | pass |
+| The slowest update | 46 to 52 ms | 100 ms | pass |
+
+With the trials running beside them as well, the machine had more to do than it can, and the slowest update took 288 and 365 ms, which misses the limit. 99% stayed within 16 ms there.
+
+The trials also try to cheat: nobody got through a wall in 20 tries, and nobody stayed higher than 0.6 m above the ground.
+
+What real games walking over the whole land found, for whoever changes how a body moves:
+
+- **A jump and the step of the same moment** come in one message, and the jump goes first.
+- **The server hears of a fall later than it began,** so gravity counts from the first step in the air, or long falls look too fast.
+- **A slope that rises under a jump** lifts the body higher than the jump alone would.
+- **Running into deep water** the body still glides for a moment.
+- **After a slow picture** several steps come at once, and all their time counts.
+- **A body has some width.** It rests on a railing while its middle is already past it.
+- **A body that runs downhill is drawn a little above the slope,** and may jump from there.
+- **One refusal must not lead to the next.** The game puts the body back a moment later than the server does, and until then its steps still come from the old place.
+- **What is solid must be the same on both sides.** The game says so with `FAIL` if it isn't. The crafting stations had been missing in the joined game.
+
 ## Limits
 
 - **Two of everything that moves:** the creatures' minds and the test player's body exist here and in the game.
-- **The server doesn't know heights,** water or floors, and it doesn't stop a body from walking through a wall. It only checks speed and the edge of the land. That a spell met a wall it learns from the player's own game, and it flies as if the ground were flat. A birthright through a wall is stopped by the player's own game alone. It also doesn't know the lamps of the town, so Shadow Meld counts as in the dark there.
+- **The server's ground is a little kinder than the game's.** It allows for a late message, a steep slope and a slide into the water, so a cheat can hang in the air for about 0.3 s, or jump 0.6 m higher than the body can. Whoever is refused twice in one flight falls at once, and is hurt by the whole fall.
+- **Creatures still stand on flat ground** as far as reach is concerned: a blow doesn't ask how high somebody stands.
 - **A cheat can still gain** up to 0.2 s of reaction time by keeping quiet until a blow has landed, and a meter or so from each dodge.
 - **At 120 ms each way** some messages come later than 0.2 s. Presses then count later than they were made, which makes early guards look timed. It helps more than it hurts.
 - Nobody gives up here, also not when one player is measured alone, because whose word counts is open. Players can't hurt each other.
@@ -116,7 +145,7 @@ godot --path client/game -- --join=127.0.0.1:7777 --name=Brom --race=elf --play=
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell or laying a trap.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: pages, people, quests, the dungeon, companions and mounts, traps, thrown things and hazards.
+- Left out: pages, people, quests, the dungeon, companions and mounts, traps and thrown things.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player
