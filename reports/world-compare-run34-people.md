@@ -33,26 +33,32 @@ The same 20 seeds on both sides. The difference is taken seed by seed; it is rea
 | player bounties paid | 0.0 [0.0 to 2.0] | 0.0 [0.0 to 2.0] | +0.0 [-1.0 to +2.0] | no clear effect |
 | fighter: median life h | 16.3 [16.2 to 16.5] | 16.4 [16.3 to 16.5] | +0.0 [-0.2 to +0.2] | no clear effect |
 | fighter: killed by a player, per 100 h | 0.40 [0.36 to 0.42] | 0.38 [0.36 to 0.44] | -0.01 [-0.06 to +0.03] | no clear effect |
+| fighter: killed by a Griefer, per 100 h | 0.25 [0.23 to 0.27] | 0.23 [0.22 to 0.27] | -0.01 [-0.03 to +0.03] | no clear effect |
 | fighter: reached Stage 2 | 83.6% [82.9% to 84.0%] | 83.6% [83.1% to 84.4%] | +0.1 pts [-0.7 pts to +1.1 pts] | no clear effect |
 | fighter: median h to Stage 2 | 1.9 [1.9 to 1.9] | 1.9 [1.9 to 2.0] | +0.0 [-0.0 to +0.1] | no clear effect |
 | explorer: median life h | 17.7 [17.6 to 17.8] | 17.7 [17.5 to 17.8] | -0.0 [-0.2 to +0.2] | no clear effect |
 | explorer: killed by a player, per 100 h | 0.14 [0.12 to 0.18] | 0.14 [0.13 to 0.17] | -0.00 [-0.04 to +0.03] | no clear effect |
+| explorer: killed by a Griefer, per 100 h | 0.12 [0.10 to 0.14] | 0.12 [0.10 to 0.14] | -0.00 [-0.03 to +0.03] | no clear effect |
 | explorer: reached Stage 2 | 83.7% [82.5% to 84.5%] | 83.4% [82.4% to 84.3%] | -0.2 pts [-2.0 pts to +1.2 pts] | no clear effect |
 | explorer: median h to Stage 2 | 2.3 [2.2 to 2.4] | 2.3 [2.2 to 2.3] | -0.0 [-0.1 to +0.1] | no clear effect |
 | crafter: median life h | 18.5 [18.3 to 18.7] | 18.5 [18.2 to 18.7] | +0.0 [-0.3 to +0.3] | no clear effect |
 | crafter: killed by a player, per 100 h | 0.09 [0.06 to 0.12] | 0.09 [0.06 to 0.11] | -0.01 [-0.04 to +0.02] | no clear effect |
+| crafter: killed by a Griefer, per 100 h | 0.07 [0.05 to 0.10] | 0.07 [0.04 to 0.09] | -0.01 [-0.04 to +0.03] | no clear effect |
 | crafter: reached Stage 2 | 89.2% [88.6% to 91.0%] | 89.6% [89.0% to 90.9%] | +0.6 pts [-1.3 pts to +2.0 pts] | no clear effect |
 | crafter: median h to Stage 2 | 3.0 [3.0 to 3.1] | 3.0 [3.0 to 3.1] | +0.0 [-0.1 to +0.1] | no clear effect |
 | peaceful: median life h | 18.4 [18.3 to 18.6] | 18.5 [18.3 to 18.8] | -0.0 [-0.1 to +0.3] | no clear effect |
 | peaceful: killed by a player, per 100 h | 0.02 [0.01 to 0.04] | 0.01 [0.01 to 0.04] | -0.01 [-0.03 to +0.02] | no clear effect |
+| peaceful: killed by a Griefer, per 100 h | 0.02 [0.01 to 0.04] | 0.01 [0.01 to 0.04] | -0.01 [-0.03 to +0.02] | no clear effect |
 | peaceful: reached Stage 2 | 85.1% [84.1% to 86.4%] | 85.4% [83.3% to 86.7%] | +0.2 pts [-1.7 pts to +1.8 pts] | no clear effect |
 | peaceful: median h to Stage 2 | 3.0 [3.0 to 3.2] | 3.1 [2.9 to 3.1] | -0.0 [-0.1 to +0.1] | no clear effect |
 | casual: median life h | 18.1 [17.8 to 18.4] | 18.2 [18.0 to 18.4] | +0.0 [-0.3 to +0.5] | no clear effect |
 | casual: killed by a player, per 100 h | 0.04 [0.02 to 0.07] | 0.04 [0.03 to 0.07] | -0.00 [-0.03 to +0.03] | no clear effect |
+| casual: killed by a Griefer, per 100 h | 0.04 [0.02 to 0.06] | 0.04 [0.02 to 0.06] | +0.01 [-0.03 to +0.03] | no clear effect |
 | casual: reached Stage 2 | 83.8% [81.6% to 85.5%] | 84.1% [82.8% to 85.4%] | +0.6 pts [-1.6 pts to +2.9 pts] | no clear effect |
 | casual: median h to Stage 2 | 3.2 [3.1 to 3.3] | 3.1 [3.1 to 3.3] | -0.0 [-0.2 to +0.2] | no clear effect |
 | griefer: median life h | 16.3 [16.1 to 16.6] | 16.4 [16.1 to 16.6] | +0.0 [-0.2 to +0.5] | no clear effect |
 | griefer: killed by a player, per 100 h | 0.58 [0.50 to 0.62] | 0.54 [0.46 to 0.67] | -0.01 [-0.14 to +0.09] | no clear effect |
+| griefer: killed by a Griefer, per 100 h | 0.48 [0.41 to 0.52] | 0.45 [0.37 to 0.55] | -0.02 [-0.12 to +0.07] | no clear effect |
 | griefer: reached Stage 2 | 77.3% [76.3% to 78.4%] | 77.6% [75.8% to 79.6%] | +0.3 pts [-1.7 pts to +2.8 pts] | no clear effect |
 | griefer: median h to Stage 2 | 2.5 [2.4 to 2.5] | 2.5 [2.4 to 2.5] | +0.0 [-0.1 to +0.1] | no clear effect |
 | life: median h, all lives | 17.2 [17.1 to 17.2] | 17.2 [17.1 to 17.3] | +0.0 [-0.1 to +0.1] | no clear effect |

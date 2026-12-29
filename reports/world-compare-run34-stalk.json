@@ -241,6 +241,13 @@
    "pairs": 20,
    "verdict": "real decrease"
   },
+  "fighter: killed by a Griefer, per 100 h": {
+   "median": -0.15982235882414011,
+   "p5": -0.20155763520978592,
+   "p95": -0.13727593703573515,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
   "fighter: reached Stage 2": {
    "median": 0.0016567419957423946,
    "p5": -0.008180735071429473,
@@ -266,6 +273,13 @@
    "median": -0.08676383898991281,
    "p5": -0.11174231112227136,
    "p95": -0.0576746347373158,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "explorer: killed by a Griefer, per 100 h": {
+   "median": -0.08574969590153603,
+   "p5": -0.10967970228058593,
+   "p95": -0.059773479167237534,
    "pairs": 20,
    "verdict": "real decrease"
   },
@@ -297,6 +311,13 @@
    "pairs": 20,
    "verdict": "real decrease"
   },
+  "crafter: killed by a Griefer, per 100 h": {
+   "median": -0.05458343498255144,
+   "p5": -0.07583635215156269,
+   "p95": -0.01522949085912668,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
   "crafter: reached Stage 2": {
    "median": -0.001348308316621638,
    "p5": -0.015332780780998145,
@@ -319,6 +340,13 @@
    "verdict": "no clear effect"
   },
   "peaceful: killed by a player, per 100 h": {
+   "median": -0.007923869958224417,
+   "p5": -0.032185388928097414,
+   "p95": 2.684663989751396e-06,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "peaceful: killed by a Griefer, per 100 h": {
    "median": -0.007923869958224417,
    "p5": -0.032185388928097414,
    "p95": 2.684663989751396e-06,
@@ -353,6 +381,13 @@
    "pairs": 20,
    "verdict": "real decrease"
   },
+  "casual: killed by a Griefer, per 100 h": {
+   "median": -0.030839351707291737,
+   "p5": -0.04967058645011662,
+   "p95": -0.01232552193437181,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
   "casual: reached Stage 2": {
    "median": 0.002022821417782872,
    "p5": -0.012182908048769408,
@@ -378,6 +413,13 @@
    "median": -0.42097362258987214,
    "p5": -0.5277863168495224,
    "p95": -0.30668933084367156,
+   "pairs": 20,
+   "verdict": "real decrease"
+  },
+  "griefer: killed by a Griefer, per 100 h": {
+   "median": -0.3920868319368575,
+   "p5": -0.4807754029635051,
+   "p95": -0.32166471838357014,
    "pairs": 20,
    "verdict": "real decrease"
   },

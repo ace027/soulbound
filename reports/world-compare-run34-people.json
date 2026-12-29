@@ -227,6 +227,13 @@
    "pairs": 20,
    "verdict": "no clear effect"
   },
+  "fighter: killed by a Griefer, per 100 h": {
+   "median": -0.0077774360816143945,
+   "p5": -0.0346081852095755,
+   "p95": 0.025433560783919184,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
   "fighter: reached Stage 2": {
    "median": 0.0008045191892859793,
    "p5": -0.006863815212465768,
@@ -252,6 +259,13 @@
    "median": -0.0029721411699260847,
    "p5": -0.041932897462777174,
    "p95": 0.03158327356671455,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "explorer: killed by a Griefer, per 100 h": {
+   "median": -2.304144068457359e-05,
+   "p5": -0.029202808725174834,
+   "p95": 0.026323563872051783,
    "pairs": 20,
    "verdict": "no clear effect"
   },
@@ -283,6 +297,13 @@
    "pairs": 20,
    "verdict": "no clear effect"
   },
+  "crafter: killed by a Griefer, per 100 h": {
+   "median": -0.012107053584136555,
+   "p5": -0.03661923823629247,
+   "p95": 0.02542434559662514,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
   "crafter: reached Stage 2": {
    "median": 0.0058696655831614875,
    "p5": -0.012788355103155857,
@@ -305,6 +326,13 @@
    "verdict": "no clear effect"
   },
   "peaceful: killed by a player, per 100 h": {
+   "median": -0.005263560432838604,
+   "p5": -0.027392325201454352,
+   "p95": 0.016856131801473433,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "peaceful: killed by a Griefer, per 100 h": {
    "median": -0.005263560432838604,
    "p5": -0.027392325201454352,
    "p95": 0.016856131801473433,
@@ -339,6 +367,13 @@
    "pairs": 20,
    "verdict": "no clear effect"
   },
+  "casual: killed by a Griefer, per 100 h": {
+   "median": 0.006170337609841529,
+   "p5": -0.026216311789419026,
+   "p95": 0.025283673354447513,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
   "casual: reached Stage 2": {
    "median": 0.006117247143136384,
    "p5": -0.015511311446260922,
@@ -364,6 +399,13 @@
    "median": -0.012280948892011034,
    "p5": -0.14045515543928214,
    "p95": 0.08609814843980147,
+   "pairs": 20,
+   "verdict": "no clear effect"
+  },
+  "griefer: killed by a Griefer, per 100 h": {
+   "median": -0.022027762536586948,
+   "p5": -0.12471022885922865,
+   "p95": 0.06864011574674773,
    "pairs": 20,
    "verdict": "no clear effect"
   },

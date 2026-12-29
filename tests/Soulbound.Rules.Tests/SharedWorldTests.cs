@@ -272,4 +272,18 @@ public class SharedWorldTests
         foreach (var w in bots.Select(b => b.World))
             for (var s = 0; s < 8; s++) { Assert.Equal(w.CoinEarnedByStage[s], w.CoinSources.Values.Sum(r => r[s]), 4); Assert.Equal(w.PlayMinutesByStage[s], w.MinutesByAction.Values.Sum(r => r[s]), 4); }
     }
+
+    [Fact]
+    public void AStrongFoeThatIsGoneIsNotFoughtAgainUntilItIsBack()
+    {
+        double Strong(double minutes, out bool noted)
+        {
+            var content = ContentSet.Load(DataDir); content.Config.Assumed.Trials.StrongFoesReturnMinutes = minutes;   // a fresh copy, so no other test sees the change
+            var bots = BotFactory.Build(content, 3, 60, shares: Asm.MixSpecShares); new SharedWorld(content, 20).Run(bots, 3);
+            noted = bots.Any(b => b.BackAt.Count > 0);
+            return bots.Sum(b => b.World.FightsByTier.Where(f => f.Key is not ("lesser" or "common")).Sum(f => f.Value.Sum()));
+        }
+        var before = Strong(0, out var off); var after = Strong(30, out var on);
+        Assert.False(off); Assert.True(on); Assert.True(before > 0); Assert.True(after < before / 2, $"{after} strong foes fought, {before} without the trial");
+    }
 }

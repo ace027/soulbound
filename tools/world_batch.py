@@ -55,6 +55,7 @@ def metrics(rep):
         ls = [l for l in L if l['Personality'] == p]; d = [l for l in ls if has_died(l)]; h = sum(l['PlayHours'] for l in ls)
         put(f'{p}: median life h', st.median([l['PlayHours'] for l in ls]) if ls else None, 'num', len(ls))
         put(f'{p}: killed by a player, per 100 h', ratio(100 * sum(l['End'].startswith('died to player:') for l in ls), h), 'rate', len(ls))
+        put(f'{p}: killed by a Griefer, per 100 h', ratio(100 * sum(l['End'] == 'died to player:griefer' for l in ls), h), 'rate', len(ls))
         put(f'{p}: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), len(ls)), 'share', len(ls))
         s2 = [l['StageHours'][2] for l in ls if l['MaxStage'] >= 2]
         put(f'{p}: median h to Stage 2', st.median(s2) if s2 else None, 'num', len(s2))
@@ -148,9 +149,22 @@ def cell(v, unit): md, lo, hi, _ = spread(v); return f'{fmt(md, unit)} [{fmt(lo,
 
 def total(runs, k): return sum(r[k][2] for r in runs.values())
 
+GRIEFER_TARGET = 0.15
+GRIEFER_NOTE = 'The share of deaths rises when other dangers get milder, even if Griefers kill no more people. It also rests on how often Griefers go looking for a victim, which is assumed (`stalkChance`): in run 34 the share was 22.8%, and 7.6% when none of them did.'
+
+def griefers(R):
+    """The three measures the review thread asked for in every report. Only the first has a target."""
+    first = 'deaths: by a Griefer'; md = spread([r[first][0] for r in R.values()])[0]
+    rows = [(first, '–' if md is None else f'under {GRIEFER_TARGET:.0%}: ' + ('met' if md < GRIEFER_TARGET else 'missed')), ('lives ended by a Griefer', 'none')]
+    rows += [(f'{p}: killed by a Griefer, per 100 h', 'none') for p in PEOPLE]
+    lines = ['## Griefers', '', '| Measure | Median [90% range] | Target |', '|---|---|---|']
+    for k, target in rows:
+        if all(k in r for r in R.values()): lines.append(f'| {k} | {cell([r[k][0] for r in R.values()], R[min(R)][k][1]) if total(R, k) >= MIN_LIVES else "too few"} | {target} |')
+    return lines + ['', GRIEFER_NOTE, '']
+
 def report(a):
     R = load(a.dir); names = list(next(iter(R.values()))); out = {}
-    lines = [f'# Shared world batch: {a.label}', '', f'{len(R)} seeds, median across seeds with the 90% range (5th to 95th percentile). "Sample" is the number of lives, attacks or deaths behind the row across the batch; fewer than {MIN_LIVES} is marked too few.', '', '| Metric | Median [90% range] | Sample |', '|---|---|---|']
+    lines = [f'# Shared world batch: {a.label}', '', f'{len(R)} seeds, median across seeds with the 90% range (5th to 95th percentile). "Sample" is the number of lives, attacks or deaths behind the row across the batch; fewer than {MIN_LIVES} is marked too few.', '', *griefers(R), '## Everything measured', '', '| Metric | Median [90% range] | Sample |', '|---|---|---|']
     for k in names:
         u = R[min(R)][k][1]; v = [r[k][0] for r in R.values()]; n = total(R, k)
         lines.append(f'| {k} | {cell(v, u) if n >= MIN_LIVES else "too few"} | {n:,} |'); out[k] = dict(zip(('median', 'p5', 'p95', 'seeds'), spread(v)), sample=n)

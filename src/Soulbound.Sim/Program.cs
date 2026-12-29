@@ -91,6 +91,7 @@ static void ApplySettings(GameConfig c, string? text)
             case "pvp-damage": c.Spec.Pvp.DamageBetweenPlayers = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "repair-found": a.Gear.RepairFound = value != "0"; break;
             case "meat": a.Gear.Meat = value != "0"; break;
+            case "strong-return": c.Assumed.Trials.StrongFoesReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "lets-go": c.Assumed.Bots.LetsGoChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             default: throw new ArgumentException($"unknown setting '{part}'");
         }

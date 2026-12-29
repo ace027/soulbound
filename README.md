@@ -55,13 +55,15 @@ dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 
 Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
 
 - `--off economy,pvp,karma,vow,gear,people` switches parts off for a paired test. Without `people`, bots are paid one flat amount for a quest now and then, and nobody knows or teaches them.
-- `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare.
+- `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare. `strong-return=5` keeps an elite creature away for 5 minutes after a bot beat or spared it (`assumed.trials.strongFoesReturnMinutes`, off, because the design has no rule for it).
 
 Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy`, `spec.pvp`, `spec.karma` and `spec.sparing`. Karma counts deeds, not affinity: one mercy a day at most, and two points of cruelty for killing whoever surrendered, also once a day at most. Everything the spec leaves open is in `assumed.sharedWorld`: how fast prices move within their limits, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
 
 With `people` on, bots do the quests and small jobs of `data/quests.json` (one quest per 60 minutes of play and one job per 15 at most, assumed), earn standing with them, with small deeds near towns and by saving a town, and pay for lessons. Every town offers Dawnwick's list and teachers at its own danger (assumed).
 
 The full report says for every stage where the coin came from, where the time went and what was beaten (`byStage`), and for every attack on a player what the victim was doing and how hurt they were (`attacks`). `tools/world_batch.py` turns both into rows.
+
+Every report shows three measures of griefing: the share of deaths (target under 15%), the share of lives a Griefer ends, and kills by Griefers per 100 hours of play for each playstyle. Only the first has a target, and it rises when other dangers get milder.
 
 Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and bounties of factions, raids, talking, amends, grudge echoes, leylines, regional prices, mail and plate, weight, hunger, dishes, potions other than healing ones, craft ranks above the first, status effects, sneaking, stamina, falls and swimming, companions, and which kinds of hazards a region has. Leaving out parties and Slayers makes griefing look worse than it would be. About 100 bots are online at once against the spec's 300 to 400, which makes players meet less often.
 
@@ -218,7 +220,7 @@ The first run with everything of build steps 1 to 4 that the simulator can use. 
 **Deaths by a Griefer: 22.8% [21.5 to 25.4], target under 15%.**
 
 - The share rose because everything else kills less. Per 100 hours of play a Griefer killed 0.15 people in run 22 and 0.17 [0.16 to 0.20] now; all other causes fell from 1.40 to 0.59.
-- A Griefer ends 2.9% [2.7 to 3.4] of all lives. 94% of their attacks fail to kill. Peaceful players die to one 0.02 times per 100 hours, fighters 0.22 times.
+- A Griefer ends 2.9% [2.7 to 3.4] of all lives. 94% of their attacks fail to kill. Per 100 hours of play one kills a peaceful player 0.01 [0.01 to 0.04] times and a fighter 0.23 [0.22 to 0.27] times.
 - 86% of their kills start with a Griefer who goes looking for a victim. How often they do is our assumption (`stalkChance`). Without it the share is 7.6% [6.1 to 8.1], so the result says more about that assumption than about the rules.
 - Half of the victims were hunting creatures, and the middle victim who died had 60% health left when attacked.
 - The bounty starts at three kills in one life, and only 1.5% of Griefer lives get there.

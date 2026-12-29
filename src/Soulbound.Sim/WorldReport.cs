@@ -24,6 +24,8 @@ public static class WorldReport
         L();
         L($"Deaths: {died.Count}. By a player: {byPlayer.Count} ({Pc(byPlayer.Count, died.Count)}). By a Griefer: {byGriefer} ({Pc(byGriefer, died.Count)}; target under {spec.Pvp.MaxGrieferDeathShare:P0}).");
         L();
+        L($"Lives ended by a Griefer: {Pc(byGriefer, lives.Count)} of {lives.Count}. Killed by one per 100 hours of play: {string.Join(", ", lives.GroupBy(x => x.First.Personality).OrderBy(g => g.Key).Select(g => $"{g.Key} {Num.F(100 * g.Count(x => x.First.End == "died to player:griefer") / g.Sum(x => x.First.PlayHours), "0.00")}"))}. Neither has a target. The share of deaths also rises when other dangers get milder, and it rests on how often Griefers go looking for a victim, which is assumed.");
+        L();
         L("| Attacker | Attacks | Victim killed | Downed, revived | Escaped | Attacker died | Other |");
         L("|---|---|---|---|---|---|---|");
         foreach (var g in w.Attacks.GroupBy(a => a.Attacker).OrderBy(g => g.Key))

@@ -2,6 +2,23 @@
 
 20 seeds, median across seeds with the 90% range (5th to 95th percentile). "Sample" is the number of lives, attacks or deaths behind the row across the batch; fewer than 100 is marked too few.
 
+## Griefers
+
+| Measure | Median [90% range] | Target |
+|---|---|---|
+| deaths: by a Griefer | 22.8% [21.5% to 25.4%] | under 15%: missed |
+| lives ended by a Griefer | 2.9% [2.7% to 3.4%] | none |
+| fighter: killed by a Griefer, per 100 h | 0.23 [0.22 to 0.27] | none |
+| explorer: killed by a Griefer, per 100 h | 0.12 [0.10 to 0.14] | none |
+| crafter: killed by a Griefer, per 100 h | 0.07 [0.04 to 0.09] | none |
+| peaceful: killed by a Griefer, per 100 h | 0.01 [0.01 to 0.04] | none |
+| casual: killed by a Griefer, per 100 h | 0.04 [0.02 to 0.06] | none |
+| griefer: killed by a Griefer, per 100 h | 0.45 [0.37 to 0.55] | none |
+
+The share of deaths rises when other dangers get milder, even if Griefers kill no more people. It also rests on how often Griefers go looking for a victim, which is assumed (`stalkChance`): in run 34 the share was 22.8%, and 7.6% when none of them did.
+
+## Everything measured
+
 | Metric | Median [90% range] | Sample |
 |---|---|---|
 | all: lives ended by a hazard | 4.2% [3.9% to 4.4%] | 288,724 |
@@ -35,26 +52,32 @@
 | player bounties paid | 0.0 [0.0 to 2.0] | 12,531 |
 | fighter: median life h | 16.4 [16.3 to 16.5] | 130,280 |
 | fighter: killed by a player, per 100 h | 0.38 [0.36 to 0.44] | 130,280 |
+| fighter: killed by a Griefer, per 100 h | 0.23 [0.22 to 0.27] | 130,280 |
 | fighter: reached Stage 2 | 83.6% [83.1% to 84.4%] | 130,280 |
 | fighter: median h to Stage 2 | 1.9 [1.9 to 2.0] | 108,895 |
 | explorer: median life h | 17.7 [17.5 to 17.8] | 57,712 |
 | explorer: killed by a player, per 100 h | 0.14 [0.13 to 0.17] | 57,712 |
+| explorer: killed by a Griefer, per 100 h | 0.12 [0.10 to 0.14] | 57,712 |
 | explorer: reached Stage 2 | 83.4% [82.4% to 84.3%] | 57,712 |
 | explorer: median h to Stage 2 | 2.3 [2.2 to 2.3] | 48,100 |
 | crafter: median life h | 18.5 [18.2 to 18.7] | 35,694 |
 | crafter: killed by a player, per 100 h | 0.09 [0.06 to 0.11] | 35,694 |
+| crafter: killed by a Griefer, per 100 h | 0.07 [0.04 to 0.09] | 35,694 |
 | crafter: reached Stage 2 | 89.6% [89.0% to 90.9%] | 35,694 |
 | crafter: median h to Stage 2 | 3.0 [3.0 to 3.1] | 32,030 |
 | peaceful: median life h | 18.5 [18.3 to 18.8] | 20,289 |
 | peaceful: killed by a player, per 100 h | 0.01 [0.01 to 0.04] | 20,289 |
+| peaceful: killed by a Griefer, per 100 h | 0.01 [0.01 to 0.04] | 20,289 |
 | peaceful: reached Stage 2 | 85.4% [83.3% to 86.7%] | 20,289 |
 | peaceful: median h to Stage 2 | 3.1 [2.9 to 3.1] | 17,326 |
 | casual: median life h | 18.2 [18.0 to 18.4] | 18,196 |
 | casual: killed by a player, per 100 h | 0.04 [0.03 to 0.07] | 18,196 |
+| casual: killed by a Griefer, per 100 h | 0.04 [0.02 to 0.06] | 18,196 |
 | casual: reached Stage 2 | 84.1% [82.8% to 85.4%] | 18,196 |
 | casual: median h to Stage 2 | 3.1 [3.1 to 3.3] | 15,314 |
 | griefer: median life h | 16.4 [16.1 to 16.6] | 26,553 |
 | griefer: killed by a player, per 100 h | 0.54 [0.46 to 0.67] | 26,553 |
+| griefer: killed by a Griefer, per 100 h | 0.45 [0.37 to 0.55] | 26,553 |
 | griefer: reached Stage 2 | 77.6% [75.8% to 79.6%] | 26,553 |
 | griefer: median h to Stage 2 | 2.5 [2.4 to 2.5] | 20,611 |
 | life: median h, all lives | 17.2 [17.1 to 17.3] | 288,724 |
