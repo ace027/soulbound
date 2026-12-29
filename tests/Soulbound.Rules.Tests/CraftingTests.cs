@@ -121,6 +121,15 @@ public class CraftingTests
         Assert.All(Content.Materials.Values.Where(m => m.Sold), m => Assert.True(Paid(m.Id) < Best(m)));
     }
 
+    /// <summary>Deep Forge: the forge is wherever a Dwarf stands. Everything else about the work is the same, so nothing gets cheaper or better.</summary>
+    [Fact]
+    public void OnlyADwarfWorksAtAForgeThatIsNotThere()
+    {
+        foreach (var race in Content.Races.Keys) { var l = Start(race).Life; foreach (var station in Content.Recipes.Values.Select(r => r.Station).Distinct()) Assert.Equal(race == "dwarf" && station == Crafting.Forge, Crafting.Anywhere(l, station)); l.Belongings = null; Assert.False(Crafting.Anywhere(l, Crafting.Forge)); }
+        var dwarf = Start("dwarf"); var human = Start(); foreach (var r in Content.Recipes.Values.Where(r => r.Station == Crafting.Forge)) { Assert.Equal(Crafting.Chances(human.Life, r), Crafting.Chances(dwarf.Life, r)); Assert.Equal(Crafting.Knows(human.Life, r), Crafting.Knows(dwarf.Life, r)); }
+        Has(dwarf, ("iron", 9)); dwarf.Engage(Boar()); Assert.Equal(WorkUse.NotNow, dwarf.StartWork("sword:iron")); Assert.Equal(9, Of(dwarf, "iron"));
+    }
+
     // ---- at the station --------------------------------------------------------------------------
 
     [Fact]

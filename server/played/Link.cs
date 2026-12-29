@@ -1,0 +1,138 @@
+using System.Numerics;
+using Soulbound.Rules;
+
+namespace Soulbound.Played;
+
+/// <summary>A creature as this player's screen shows it: where it is by now, a moment after the server spoke of it.</summary>
+public sealed class Seen(Kind kind, Foe foe)
+{
+    public Kind Kind { get; } = kind;
+    /// <summary>A stand-in with the real one's health, for this player's own fight to look at.</summary>
+    public Foe Foe { get; internal set; } = foe;
+    public BeastView View { get; internal set; }
+    public Vector2 At { get; internal set; }
+    public Move Move => Kind.Moves[View.Move];
+    public bool Solid => View.Mood != Mood.Dead;
+    public bool Angry => View.Mood is not (Mood.Rest or Mood.Roam or Mood.Home or Mood.Dead);
+}
+
+/// <summary>
+/// The player's side of the talking. It keeps what the server said, says what the player pressed, and tells the time.
+/// The clock here is the server's as it was when the newest message left, so creatures are drawn as they were a moment ago, and a blow lands on the screen when its mark says so. Every press carries that time.
+/// <see cref="Fight"/> is this player's own fight as a mirror: it says at once whether a swing, a guard or a skill can start. What comes of them, the server says.
+/// </summary>
+public sealed class Link(ContentSet content, Map map, ulong ticket, string name, string race)
+{
+    /// <summary>At least this many packets a second.</summary>
+    private const double SendEvery = 0.05, HelloEvery = 0.2;
+    /// <summary>How much faster or slower the clock may run to come right. A larger error than Jump is put right at once.</summary>
+    private const double Drift = 0.05, Jump = 0.25;
+    private readonly List<Input> _unheard = [];
+    private readonly Queue<double> _offsets = new();
+    private readonly SortedDictionary<int, Event> _early = [];
+    private uint _key, _packets;
+    private int _lastEvent, _lastPress, _moved;
+    private double _here, _sentAt = double.NegativeInfinity;
+    private bool _hurry, _first = true;
+    private Spot _spot;
+    private byte[]?[] _life = [];
+    private LifeState? _newLife;
+
+    public bool Welcomed => _key != 0;
+    /// <summary>Which player this is.</summary>
+    public int You { get; private set; } = -1;
+    /// <summary>The time on this player's screen, in the region's time.</summary>
+    public double Time { get; private set; }
+    public LiveCombat? Fight { get; private set; }
+    public Sight? Sight { get; private set; }
+    public Own Own { get; private set; }
+    public List<Seen> Beasts { get; } = [];
+    public FighterView? Me => Sight is null ? null : Array.Find(Sight.Fighters, f => f.Number == You) is { Name: not null } me ? me : null;
+    /// <summary>Everything can be shown and played: the server has said where, who and what.</summary>
+    public bool Ready => Fight is not null && Me is not null;
+    /// <summary>What happened to this player since the last look, in order.</summary>
+    public Queue<Event> Happened { get; } = new();
+    /// <summary>The whole life as the server last told it.</summary>
+    public byte[]? Life { get; private set; }
+    /// <summary>The world the server spoke of last, for the tests.</summary>
+    public event Action<Sight>? Looked;
+    public long BadPackets { get; private set; }
+
+    // ---- what comes ---------------------------------------------------------------------
+
+    /// <param name="here">The time on this machine's own clock.</param>
+    public void Receive(ReadOnlyMemory<byte> packet, double here)
+    {
+        if (!Packets.Read(packet, (kind, r) =>
+        {
+            if (kind == PacketKind.Welcome) { var key = r.ReadUInt32(); You = r.ReadByte(); if (key != _key) { _key = key; _lastEvent = 0; _early.Clear(); } return; }
+            if (kind != PacketKind.State || r.ReadUInt32() != _key) return;
+            var (sight, own, events) = Packets.ReadState(r);
+            foreach (var (number, e) in events) if (number > _lastEvent) _early[number] = e;
+            while (_early.Remove(_lastEvent + 1, out var next)) { _lastEvent++; Happen(next); }
+            _offsets.Enqueue(sight.At - here); if (_offsets.Count > 40) _offsets.Dequeue();
+            if (Sight is null || sight.Update > Sight.Update) { Look(sight, own); Looked?.Invoke(sight); }
+        })) BadPackets++;
+    }
+
+    private void Look(Sight sight, Own own)
+    {
+        Sight = sight; Own = own; _unheard.RemoveAll(p => p.Number <= own.LastInput);
+        foreach (var v in sight.Beasts)
+        {
+            while (Beasts.Count <= v.Number) { var kind = map.Kind(map.Creatures[Beasts.Count].Kind); Beasts.Add(new Seen(kind, Combat.MakeFoe(content, content.Creatures[kind.Id], 1))); }
+            var b = Beasts[v.Number]; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Hp = v.Health;
+        }
+        // Will that was just spent here is only gone there once the server has heard of it.
+        if (Me is { } me && Fight is { } fight) fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), me.Health, own.LastInput >= _lastPress ? own.Will : fight.Will);
+    }
+
+    private void Happen(Event e)
+    {
+        if (e.Kind == EventKind.Moved) { _moved = e.Who; _spot = _spot with { Place = new(e.A, e.B) }; }
+        if (e.Kind != EventKind.Life) { Happened.Enqueue(e); return; }
+        if (e.A == 0) _life = new byte[(int)e.B][];
+        if (e.A < _life.Length) _life[(int)e.A] = e.Bytes.ToArray(); if (_life.Length == 0 || _life.Any(p => p is null)) return;
+        Life = [.. _life.SelectMany(p => p!)]; _life = []; using var r = new BinaryReader(new MemoryStream(Life)); _newLife = SavedLife.Read(content, r);
+    }
+
+    // ---- the player's own time ---------------------------------------------------------------
+
+    /// <summary>Time passes on this machine. Returns how much of it passed on the screen.</summary>
+    public double Pass(double here)
+    {
+        var dt = _first ? 0 : here - _here; _here = here; if (_offsets.Count == 0) return 0;
+        var right = here + _offsets.Order().ElementAt(_offsets.Count / 2); if (_first) { Time = right; _first = false; }
+        var off = right - (Time + dt); dt += Math.Abs(off) > Jump ? off : Math.Clamp(off, -dt * Drift, dt * Drift); if (dt < 0) dt = 0;
+        Time += dt;
+        if (Sight is { } s) foreach (var b in Beasts) b.At = b.View.At + b.View.Velocity * (float)Math.Clamp(Time - s.At, 0, 0.25);
+        if (_newLife is { } life && (Fight is null || Fight is { CurrentSwing: null, CurrentTechnique: null, Guarding: false, Dodging: false }))
+        {
+            // What was earned comes with the next quiet moment, so it never cuts a swing short.
+            Fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(0)) { Shared = new SharedFight { Mirror = true } }; _newLife = null;
+            if (Sight is not null) Look(Sight, Own);
+        }
+        if (dt > 0) Fight?.Advance(dt);
+        return dt;
+    }
+
+    /// <summary>The player began something, right now.</summary>
+    public int Press(Press what, int other = 0, string skill = "") { _unheard.Add(new Input(++_lastPress, what, Time, (byte)other, skill)); _hurry = true; return _lastPress; }
+
+    /// <summary>Where the player's body stands now.</summary>
+    /// <param name="hurry">Something is being decided right now, such as a swing that lands, so tell the server at once.</param>
+    public void Stand(Vector2 at, float yaw, bool hurry = false) { _spot = new Spot(Time, at, yaw); _hurry |= hurry; }
+
+    /// <summary>Where the server put this player's body, when it did.</summary>
+    public Vector2 Placed => _spot.Place;
+
+    /// <summary>The next packet for the server, or null when it isn't time yet.</summary>
+    public byte[]? Send(double here)
+    {
+        if (here - _sentAt < (Welcomed ? _hurry ? 0 : SendEvery - 1e-6 : HelloEvery)) return null;
+        _sentAt = here; _hurry = false;
+        return Welcomed ? Packets.Play(_key, ++_packets, _lastEvent, _moved, _spot with { At = Time }, _unheard) : Packets.Hello(ticket, name, race);
+    }
+
+    public byte[] Bye() => Packets.Bye(_key);
+}

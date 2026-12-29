@@ -79,7 +79,7 @@ public partial class Main
     {
         if (_bag is not null || _skills is not null || _weaving is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        Pause(true); AddChild(_bag = new BagScreen()); _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.AsksQuests += () => { CloseBag(); OpenQuests(QuestScreen.Shows.Held); }; _bag.Laid += find => _piles.Lay(find, AtFeet());
+        Pause(true); AddChild(_bag = new BagScreen()); _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.AsksQuests += () => { CloseBag(); OpenQuests(QuestScreen.Shows.Held); }; _bag.Laid += find => _piles.Lay(find, AtFeet());
         if (_bot is null) Hold(false);
     }
 
