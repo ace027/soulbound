@@ -126,6 +126,8 @@ public sealed class CreatureInflicts
 public sealed class Ailment
 {
     public double Until { get; set; }
+    /// <summary>When it began, where several players fight one creature: a blow from before that isn't touched by it. Alone it doesn't matter, because everything happens at one time.</summary>
+    public double Since { get; set; } = double.NegativeInfinity;
     /// <summary>For one that harms: when it hurts next, how many times it still will, and with what power each time.</summary>
     public double Next { get; set; }
     public int Left { get; set; }
@@ -133,6 +135,8 @@ public sealed class Ailment
     public int Stacks { get; set; } = 1;
     /// <summary>The creature that did it, when a player has it.</summary>
     public Foe? By { get; set; }
+    /// <summary>Which player did it, when a creature has it: <see cref="LiveCombat.Did"/> knows its own. What it harms is that player's doing.</summary>
+    internal object? Whose { get; set; }
 }
 
 /// <summary>Everything one body suffers from right now. The rules are the same for players and creatures.</summary>
@@ -150,7 +154,7 @@ public sealed class Ailing
     /// <paramref name="length"/> is for a skill or a reaction that names its own seconds.
     /// Returns for how many seconds, or 0 if it does nothing.
     /// </summary>
-    public double Begin(StatusSpec s, string id, double now, double power = 0, int stacks = 1, double lasts = 1, Foe? by = null, double? length = null)
+    public double Begin(StatusSpec s, string id, double now, double power = 0, int stacks = 1, double lasts = 1, Foe? by = null, double? length = null, object? whose = null)
     {
         var def = s.Effects[id]; var seconds = length ?? def.Seconds;
         if (def.Control)
@@ -159,10 +163,10 @@ public sealed class Ailing
             if (Controls >= s.ControlShares.Length) return 0;
             seconds *= s.ControlShares[Controls++] * lasts;
         }
-        var had = Running.GetValueOrDefault(id); var it = new Ailment { Until = Math.Max(now + seconds, had?.Until ?? 0), By = by };
+        var had = Running.GetValueOrDefault(id); var it = new Ailment { Until = Math.Max(now + seconds, had?.Until ?? 0), Since = had?.Since ?? double.NegativeInfinity, By = by, Whose = whose };
         if (def.Harms)
         {
-            it.Left = Math.Max(1, (int)Math.Round(seconds)); it.Next = now + 1; it.Power = Math.Max(power / it.Left, had?.Power ?? 0);
+            it.Left = Math.Max(1, (int)Math.Round(seconds)); it.Next = now + 1; it.Power = Math.Max(power / it.Left, had?.Power ?? 0); if (had is not null && had.Power > power / it.Left) it.Whose = had.Whose;
             if (had is not null) it.Stacks = Math.Max(had.Stacks, Math.Min(stacks, had.Stacks + 1));
         }
         if (def.Control) ControlEnds = Math.Max(ControlEnds, it.Until);
@@ -192,5 +196,5 @@ public sealed class Ailing
     public bool Flees(StatusSpec s) => Defs(s).Any(d => d.Flees);
     public bool StopsHealing(StatusSpec s) => Defs(s).Any(d => d.StopsHealing);
     /// <summary>For how long it still can't act.</summary>
-    public double HelplessFor(StatusSpec s, double now) => Running.Where(r => s.Effects[r.Key].Helpless).Select(r => r.Value.Until - now).Append(0).Max();
+    public double HelplessFor(StatusSpec s, double now) => Running.Where(r => s.Effects[r.Key].Helpless && now >= r.Value.Since).Select(r => r.Value.Until - now).Append(0).Max();
 }

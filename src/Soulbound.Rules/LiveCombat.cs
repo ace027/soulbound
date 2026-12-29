@@ -124,7 +124,7 @@ public sealed partial class LiveCombat
         if (JustGaveUp(foe)) return 0;
         if (!lingers) damage *= Critical(foe, critical);
         if (!lingers) DoesHarm();
-        foe.Hp -= damage; Remembers(foe); if (_ailing.TryGetValue(foe, out var ails)) Wake(ails);
+        foe.Hp -= damage; Remembers(foe); Wake(foe);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); }
         NearlyBeaten(foe);
@@ -183,7 +183,7 @@ public sealed partial class LiveCombat
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe);
         if (Untouchable) return new Blow(BlowOutcome.Missed, 0, false);
         if (!reaches) { if (meant) Baited(melee); return new Blow(BlowOutcome.Missed, 0, false); }
-        _lastBlow = Time; if (_ailing.TryGetValue(foe, out var ails) && GoesWide(ails)) return new Blow(BlowOutcome.Missed, 0, false);
+        _lastBlow = Time; var ails = foe.Ailing; if (GoesWide(ails)) return new Blow(BlowOutcome.Missed, 0, false);
 
         if (Dodging)
         {
@@ -290,7 +290,7 @@ public sealed partial class LiveCombat
         LearnFromTraps(summary); CountFight(); Spoils(summary); Settle(); BeastsAfterFight();
         if (Life.Quests.Raid is { } raid && _result.Killed.Exists(f => f.Raids)) raid.Killed = true;
         foreach (var foe in _result.Killed) QuestFoeGone(foe, false); foreach (var foe in _result.Spared) QuestFoeGone(foe, true);
-        _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _ailing.Clear(); _gaveUp.Clear(); _lost.Clear(); Shared?.Clear();
+        _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); AilmentsAfterFight(); _gaveUp.Clear(); _lost.Clear(); Shared?.Clear();
         return summary;
     }
 

@@ -6,8 +6,12 @@ namespace Soulbound.Rules;
 /// </summary>
 public sealed partial class LiveCombat
 {
+    /// <summary>The creatures this player did something to that still lasts. What it is belongs to each <see cref="Foe"/> itself.</summary>
     private readonly Dictionary<Foe, Ailing> _ailing = [];
     private readonly Ailing _own = new();
+    private readonly object _me = new();
+    /// <summary>Whether this player did it.</summary>
+    public bool Did(Ailment it) => it.Whose == _me;
     private double _wardLeft, _wardUntil;
 
     /// <summary>An effect has begun on a foe, or on the player when the foe is null.</summary>
@@ -16,26 +20,29 @@ public sealed partial class LiveCombat
     public event Action<Foe?, string, double>? Harmed;
 
     private StatusSpec Status => Spec.Status;
+    /// <summary>The time by which creatures suffer. Alone it is the player's own. Several players have one between them.</summary>
+    private double FoesTime => Time - (Shared?.Ahead ?? 0);
 
     // ---- creatures --------------------------------------------------------------------
 
     /// <summary>The effects on a foe, by when they began.</summary>
-    public IReadOnlyCollection<string> Ails(Foe foe) => _ailing.TryGetValue(foe, out var a) ? a.Running.Keys : [];
+    public IReadOnlyCollection<string> Ails(Foe foe) => foe.Ailing is { } a ? a.Running.Keys : [];
     public bool Burning(Foe foe) => Ails(foe).Contains("burn");
     /// <summary>How fast a foe still moves, and how fast it still attacks, against 1.</summary>
-    public double Moves(Foe foe) => _ailing.TryGetValue(foe, out var a) ? a.Moves(Status) : 1;
-    public double Acts(Foe foe) => _ailing.TryGetValue(foe, out var a) ? a.Acts(Status) : 1;
+    public double Moves(Foe foe) => foe.Ailing is { } a ? a.Moves(Status) : 1;
+    public double Acts(Foe foe) => foe.Ailing is { } a ? a.Acts(Status) : 1;
     /// <summary>For how many seconds a foe can't act.</summary>
-    public double HelplessFor(Foe foe) => _ailing.TryGetValue(foe, out var a) ? a.HelplessFor(Status, Time) : 0;
-    public bool Flees(Foe foe) => _ailing.TryGetValue(foe, out var a) && a.Flees(Status);
+    public double HelplessFor(Foe foe) => foe.Ailing is { } a ? a.HelplessFor(Status, FoesTime) : 0;
+    public bool Flees(Foe foe) => foe.Ailing is { } a && a.Flees(Status);
 
     /// <summary>Put an effect on a foe. False if it does nothing to this one, or not again so soon.</summary>
     public bool Inflict(Foe foe, string effect, double power = 0, int stacks = 1, double longer = 1)
     {
         var def = Status.Effects[effect]; if (!foe.Fights || Fallen || def.NotOn.Contains(foe.Def.Tier)) return false;
-        Join(foe); if (!_ailing.TryGetValue(foe, out var a)) _ailing[foe] = a = new Ailing();
-        if (a.Begin(Status, effect, Time, power, stacks, longer * (def.Control ? Status.ControlOnTier.GetValueOrDefault(foe.Def.Tier, 1) : 1)) <= 0) return false;
-        if (def.Helpless) foe.NextAttack = Math.Max(foe.NextAttack, a.Running[effect].Until);
+        Join(foe); var a = _ailing[foe] = foe.Ailing ??= new Ailing(); var anew = !a.Has(effect);
+        if (a.Begin(Status, effect, FoesTime, power, stacks, longer * (def.Control ? Status.ControlOnTier.GetValueOrDefault(foe.Def.Tier, 1) : 1), whose: _me) <= 0) return false;
+        if (Shared is not null && anew) a.Running[effect].Since = FoesTime;
+        if (def.Helpless) foe.NextAttack = Math.Max(foe.NextAttack, a.Running[effect].Until + (Shared?.Ahead ?? 0));
         Struck?.Invoke(foe, effect);
         return true;
     }
@@ -90,16 +97,17 @@ public sealed partial class LiveCombat
 
     private void AdvanceAilments()
     {
-        foreach (var (foe, a) in _ailing.ToList())
+        foreach (var foe in _ailing.Keys.ToList())
         {
-            a.Fade(Status, Time);
+            if (foe.Ailing is not { } a) { _ailing.Remove(foe); continue; }
+            a.Fade(Status, FoesTime);
             foreach (var id in a.Running.Keys.ToList())
-                while (foe.Alive && !Fallen && a.Running.GetValueOrDefault(id) is { Left: > 0 } it && Time >= it.Next)
+                while (foe.Alive && !Fallen && a.Running.GetValueOrDefault(id) is { Left: > 0 } it && Did(it) && FoesTime >= it.Next)
                 {
                     if (it.Left <= 1) a.Running.Remove(id); else { it.Left--; it.Next++; }
                     var damage = Deal(foe, it.Power * it.Stacks, 0, physical: Status.Effects[id].Physical, blow: false, lingers: true); Harmed?.Invoke(foe, id, damage);
                 }
-            if (!foe.Alive || a.Forgettable(Status, Time)) _ailing.Remove(foe);
+            if (!foe.Alive || a.Forgettable(Status, FoesTime)) { _ailing.Remove(foe); foe.ShakesOff(); }
         }
         _own.Fade(Status, Time);
         foreach (var id in _own.Running.Keys.ToList())
@@ -123,9 +131,16 @@ public sealed partial class LiveCombat
         if (Fallen) Falls(it.By);
     }
 
-    /// <summary>Damage wakes the player.</summary>
     /// <summary>Any harm would wake it.</summary>
-    public bool Sleeps(Foe foe) => _ailing.TryGetValue(foe, out var a) && a.Running.Keys.Any(id => Status.Effects[id].EndsWhenHurt);
-    private void Wake() => Wake(_own);
-    private void Wake(Ailing a) { foreach (var id in a.Running.Keys.Where(id => Status.Effects[id].EndsWhenHurt).ToList()) { a.Running.Remove(id); a.ControlEnds = Math.Min(a.ControlEnds, Time); } }
+    public bool Sleeps(Foe foe) => foe.Ailing is { } a && a.Running.Keys.Any(id => Status.Effects[id].EndsWhenHurt);
+    private void Wake() => Wake(Status, _own, Time);
+    private void Wake(Foe foe) { if (foe.Ailing is { } a) Wake(Status, a, FoesTime); }
+    private static void Wake(StatusSpec s, Ailing a, double now) { foreach (var id in a.Running.Keys.Where(id => s.Effects[id].EndsWhenHurt).ToList()) { a.Running.Remove(id); a.ControlEnds = Math.Min(a.ControlEnds, now); } }
+
+    /// <summary>This fight is over, and what it did goes with it. Others may still be fighting the same creature: sleep or a slow lasts its time for them, but nothing goes on hurting it in the name of a player who has left.</summary>
+    private void AilmentsAfterFight()
+    {
+        foreach (var foe in _ailing.Keys) if (Shared is null) foe.ShakesOff(); else if (foe.Ailing is { } a) foreach (var id in a.Running.Where(r => Did(r.Value) && Status.Effects[r.Key].Harms).Select(r => r.Key).ToList()) a.Running.Remove(id);
+        _ailing.Clear();
+    }
 }

@@ -1,29 +1,4 @@
-using System.Collections.Generic;
-using System.Linq;
-using Godot;
-
-namespace Soulbound.Game;
-
-/// <summary>One attack. The mark shows for WindUp seconds, then the blow lands Impact seconds into the strike.</summary>
-public sealed record Move(string WindClip, string? StrikeClip, Shape Shape, float Length, float Width, float WindUp, float Impact, float Seconds)
-{
-    /// <summary>How near the player must be to start it, and how near is too near.</summary>
-    public float From { get; init; } = 2.9f;
-    public float TooNear { get; init; }
-    public float WindSpeed { get; init; } = 1;
-    /// <summary>Meters a second it rushes forward while striking.</summary>
-    public float Lunge { get; init; }
-    /// <summary>Seconds it stands open afterwards.</summary>
-    public float Open { get; init; }
-    /// <summary>A blade or a body. Anything else can be guarded against, but not parried.</summary>
-    public bool Melee { get; init; } = true;
-    /// <summary>The mark lies under the player, not in front of the creature.</summary>
-    public bool Under { get; init; }
-    public bool Bolt { get; init; }
-    public bool Star { get; init; }
-    public int? Slash { get; init; }
-    public Color Tint { get; init; } = new("ff5c38");
-}
+namespace Soulbound.World;
 
 /// <summary>How a kind of creature looks, moves and attacks. What it can take and how hard it hits are rules, and live in the data.</summary>
 public sealed record Kind(string Id, string Model, Move[] Moves)
@@ -59,7 +34,7 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     /// <summary>Guards the room it stands in. It never leaves, and goes back to its place and heals once the player is out of it.</summary>
     public bool KeepsRoom { get; init; }
     /// <summary>One flat color for a plain figure, until the kind has a model of its own.</summary>
-    public Color? StandIn { get; init; }
+    public string? StandIn { get; init; }
 
     // The plain figure borrows the first Human's body and three swings. A swing is held at the top while the mark fills.
     private static Move Swing(int n, Shape shape, float length, float width, float wind) => n switch
@@ -69,31 +44,31 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
         _ => new("swing3", null, shape, length, width, wind, 0.13f, 0.50f) { WindSpeed = 0.21f / wind, Slash = 2 },
     };
 
-    private static Kind Figure(string id, Color color, params Move[] moves) => new(id, "human", moves) { StandIn = color, Daze = "hurt", DazeSeconds = 0.35f };
+    private static Kind Figure(string id, string color, params Move[] moves) => new(id, "human", moves) { StandIn = color, Daze = "hurt", DazeSeconds = 0.35f };
 
-    private static readonly Color Arcane = new("9a7bff"), Radiant = new("ffd45a"), Stone = new("e0a050");
+    private const string Arcane = "9a7bff", Radiant = "ffd45a", Stone = "e0a050";
 
     public static readonly Kind Boar = new("dire_boar", "dire_boar", [new("windup", "gore", Shape.Lane, 3.6f, 1.7f, 0.70f, 0.11f, 0.6f) { Lunge = 5.5f }])
     {
         Bulk = 0.85f, Middle = 0.95f, Run = 7, Turn = 5.5f, Rests = ["graze", "graze", "idle"], Stand = "idle", RunClip = "charge", RunPace = 7, Returns = 7, Roams = 7, FourLegs = true,
     };
 
-    public static readonly Kind Raider = Figure("goblin_raider", new("7fa04a"), Swing(3, Shape.Lane, 2.7f, 1.2f, 0.60f) with { From = 2.4f, Lunge = 6 }, Swing(1, Shape.Cone, 1.9f, 55, 0.50f) with { From = 1.7f })
+    public static readonly Kind Raider = Figure("goblin_raider", "7fa04a", Swing(3, Shape.Lane, 2.7f, 1.2f, 0.60f) with { From = 2.4f, Lunge = 6 }, Swing(1, Shape.Cone, 1.9f, 55, 0.50f) with { From = 1.7f })
         with { Scale = 0.66f, Bulk = 0.35f, Middle = 0.7f, Run = 6.2f, RunPace = 3.6f, Notice = 8.5f };
 
-    public static readonly Kind Bandit = Figure("bandit", new("a8574a"), Swing(1, Shape.Cone, 2.4f, 60, 0.60f) with { From = 2.1f }, Swing(2, Shape.Lane, 4.4f, 1.0f, 0.72f) with { From = 4.2f, TooNear = 2.1f, Lunge = 12 })
+    public static readonly Kind Bandit = Figure("bandit", "a8574a", Swing(1, Shape.Cone, 2.4f, 60, 0.60f) with { From = 2.1f }, Swing(2, Shape.Lane, 4.4f, 1.0f, 0.72f) with { From = 4.2f, TooNear = 2.1f, Lunge = 12 })
         with { Run = 5.6f, Notice = 9 };
 
-    public static readonly Kind Knight = Figure("knight", new("8d9cc4"), Swing(1, Shape.Cone, 3.0f, 80, 0.85f) with { From = 2.7f, Open = 0.3f }, Swing(3, Shape.Lane, 5.0f, 1.5f, 1.05f) with { From = 4.4f, Lunge = 5, Open = 0.5f }, Swing(2, Shape.Lane, 2.2f, 1.3f, 0.50f) with { From = 1.9f, Lunge = 4 })
+    public static readonly Kind Knight = Figure("knight", "8d9cc4", Swing(1, Shape.Cone, 3.0f, 80, 0.85f) with { From = 2.7f, Open = 0.3f }, Swing(3, Shape.Lane, 5.0f, 1.5f, 1.05f) with { From = 4.4f, Lunge = 5, Open = 0.5f }, Swing(2, Shape.Lane, 2.2f, 1.3f, 0.50f) with { From = 1.9f, Lunge = 4 })
         with { Scale = 1.14f, Bulk = 0.55f, Middle = 1.2f, Run = 4.6f, Turn = 4, Notice = 15, GiveUp = 22, Warns = 1.8f, Returns = 300, Roams = 3 };
 
-    public static readonly Kind Battlemage = Figure("battlemage", new("4f9aa8"),
+    public static readonly Kind Battlemage = Figure("battlemage", "4f9aa8",
         Swing(1, Shape.Cone, 2.6f, 75, 0.70f) with { From = 2.4f },
         Swing(2, Shape.Lane, 15, 1.1f, 0.85f) with { From = 14, TooNear = 2.6f, Bolt = true, Melee = false, Slash = null, Tint = Arcane },
         Swing(3, Shape.Circle, 2.3f, 0, 1.15f) with { From = 12, TooNear = 2.6f, Under = true, Melee = false, Slash = null, Tint = Arcane })
         with { Run = 3.8f, Notice = 14, Warns = 3, GiveUp = 19, Returns = 300, Roams = 0, Townsfolk = true };
 
-    public static readonly Kind Slayer = Figure("slayer", new("3f5f55"), Swing(3, Shape.Lane, 7.0f, 1.3f, 0.95f) with { From = 6.4f, TooNear = 2.6f, Lunge = 17, Open = 0.5f }, Swing(1, Shape.Cone, 3.2f, 70, 0.70f) with { From = 2.8f }, Swing(2, Shape.Circle, 3.0f, 0, 0.90f) with { From = 2.6f, Open = 0.4f })
+    public static readonly Kind Slayer = Figure("slayer", "3f5f55", Swing(3, Shape.Lane, 7.0f, 1.3f, 0.95f) with { From = 6.4f, TooNear = 2.6f, Lunge = 17, Open = 0.5f }, Swing(1, Shape.Cone, 3.2f, 70, 0.70f) with { From = 2.8f }, Swing(2, Shape.Circle, 3.0f, 0, 0.90f) with { From = 2.6f, Open = 0.4f })
         with { Scale = 1.06f, Bulk = 0.5f, Middle = 1.1f, Run = 5.6f, Notice = 20, GiveUp = 28, Warns = 2.6f, Returns = 300, Roams = 4 };
 
     public static readonly Kind Mimic = new("mimic", "mimic", [new("windup", "bite", Shape.Lane, 3.4f, 1.5f, 0.65f, 0.14f, 0.7f) { From = 3.0f, Lunge = 9 }, new("windup_lash", "lash", Shape.Lane, 5.6f, 0.9f, 0.80f, 0.16f, 0.75f) { From = 5.4f, TooNear = 2.6f, Open = 0.3f }])
@@ -103,24 +78,24 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     { Bulk = 0.5f, Middle = 1.15f, Walk = 0.8f, Run = 3.4f, Notice = 8, Floats = true, Daze = "hurt", DazeSeconds = 0.35f, Rests = ["drift"], Stand = "drift", RunClip = "drift", RunPace = 3.4f, Roams = 3 };
 
     // Slow and heavy. Up close it sweeps and slams; from afar a rune wakes under the player's feet, so there is no safe distance.
-    public static readonly Kind Guardian = Figure("rune_guardian", new("8a8478"),
+    public static readonly Kind Guardian = Figure("rune_guardian", "8a8478",
         Swing(1, Shape.Cone, 3.2f, 90, 0.85f) with { From = 2.9f, Open = 0.3f },
         Swing(3, Shape.Lane, 4.6f, 1.9f, 1.05f) with { From = 4.0f, Lunge = 4, Open = 0.6f },
         Swing(2, Shape.Circle, 2.4f, 0, 1.20f) with { From = 22, TooNear = 3.0f, Under = true, Melee = false, Slash = null, Tint = Stone })
         with { Scale = 1.3f, Bulk = 0.65f, Middle = 1.35f, Run = 3.8f, Turn = 3.6f, Notice = 15, GiveUp = 40, Warns = 1.8f, Roams = 0, KeepsRoom = true };
 
     // These only come with a raid.
-    public static readonly Kind Bones = Figure("skeleton", new("cfc8b0"), Swing(1, Shape.Cone, 2.2f, 55, 0.62f) with { From = 1.9f }, Swing(3, Shape.Lane, 2.9f, 1.1f, 0.70f) with { From = 2.6f, Lunge = 4 })
+    public static readonly Kind Bones = Figure("skeleton", "cfc8b0", Swing(1, Shape.Cone, 2.2f, 55, 0.62f) with { From = 1.9f }, Swing(3, Shape.Lane, 2.9f, 1.1f, 0.70f) with { From = 2.6f, Lunge = 4 })
         with { Scale = 0.96f, Bulk = 0.4f, Middle = 1, Run = 4.6f, Notice = 8 };
 
-    public static readonly Kind Captain = Figure("hobgoblin_captain", new("a0583a"), Swing(1, Shape.Cone, 2.7f, 75, 0.75f) with { From = 2.4f, Open = 0.3f }, Swing(3, Shape.Lane, 4.4f, 1.4f, 0.95f) with { From = 4.0f, Lunge = 5, Open = 0.4f })
+    public static readonly Kind Captain = Figure("hobgoblin_captain", "a0583a", Swing(1, Shape.Cone, 2.7f, 75, 0.75f) with { From = 2.4f, Open = 0.3f }, Swing(3, Shape.Lane, 4.4f, 1.4f, 0.95f) with { From = 4.0f, Lunge = 5, Open = 0.4f })
         with { Scale = 1.08f, Bulk = 0.5f, Middle = 1.1f, Run = 5, Notice = 9 };
 
-    public static readonly Kind Deathknight = Figure("death_knight", new("4a4468"), Swing(1, Shape.Cone, 3.1f, 80, 0.90f) with { From = 2.8f, Open = 0.4f }, Swing(3, Shape.Lane, 5.0f, 1.6f, 1.10f) with { From = 4.4f, Lunge = 5, Open = 0.6f })
+    public static readonly Kind Deathknight = Figure("death_knight", "4a4468", Swing(1, Shape.Cone, 3.1f, 80, 0.90f) with { From = 2.8f, Open = 0.4f }, Swing(3, Shape.Lane, 5.0f, 1.6f, 1.10f) with { From = 4.4f, Lunge = 5, Open = 0.6f })
         with { Scale = 1.24f, Bulk = 0.6f, Middle = 1.3f, Run = 4.2f, Turn = 4, Notice = 9 };
 
     // Named people who are attacked, or who come for the player: see Attacking.cs. They look like themselves.
-    private static Kind Townsperson(string id, params Move[] moves) => Figure(id, new("c8b8a4"), moves) with { Run = 5, Notice = 0, GiveUp = 60, Roams = 0, Townsfolk = true, Anywhere = true };
+    private static Kind Townsperson(string id, params Move[] moves) => Figure(id, "c8b8a4", moves) with { Run = 5, Notice = 0, GiveUp = 60, Roams = 0, Townsfolk = true, Anywhere = true };
     private static readonly Kind[] People =
     [
         Townsperson("townsperson", Swing(1, Shape.Cone, 1.9f, 55, 0.65f) with { From = 1.7f }, Swing(3, Shape.Lane, 2.5f, 1.1f, 0.80f) with { From = 2.2f, Lunge = 4 }),
@@ -129,10 +104,10 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     ];
 
     // These only come for a bounty.
-    public static readonly Kind Hunter = Figure("bounty_soldier", new("7c7f94"), Swing(1, Shape.Cone, 2.4f, 65, 0.65f) with { From = 2.1f }, Swing(2, Shape.Lane, 4.2f, 1.1f, 0.78f) with { From = 3.9f, TooNear = 2.1f, Lunge = 11 })
+    public static readonly Kind Hunter = Figure("bounty_soldier", "7c7f94", Swing(1, Shape.Cone, 2.4f, 65, 0.65f) with { From = 2.1f }, Swing(2, Shape.Lane, 4.2f, 1.1f, 0.78f) with { From = 3.9f, TooNear = 2.1f, Lunge = 11 })
         with { Run = 5.6f, Notice = 18, GiveUp = 45, Roams = 0 };
 
-    public static readonly Kind Leader = Figure("bounty_leader", new("5a5f86"), Swing(1, Shape.Cone, 2.9f, 80, 0.80f) with { From = 2.6f, Open = 0.3f }, Swing(3, Shape.Lane, 4.8f, 1.5f, 1.00f) with { From = 4.3f, Lunge = 5, Open = 0.5f })
+    public static readonly Kind Leader = Figure("bounty_leader", "5a5f86", Swing(1, Shape.Cone, 2.9f, 80, 0.80f) with { From = 2.6f, Open = 0.3f }, Swing(3, Shape.Lane, 4.8f, 1.5f, 1.00f) with { From = 4.3f, Lunge = 5, Open = 0.5f })
         with { Scale = 1.1f, Bulk = 0.5f, Middle = 1.15f, Run = 5.2f, Turn = 5, Notice = 18, GiveUp = 45, Roams = 0 };
 
     /// <summary>Everyone who always lives somewhere in the world.</summary>

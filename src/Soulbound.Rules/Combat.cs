@@ -9,6 +9,10 @@ public sealed class Foe
     public double MaxHp { get; init; }
     public double Armor { get; init; }
     public double NextAttack { get; set; }
+    /// <summary>What it suffers from. It belongs to the creature and not to one player's fight, so everybody who fights it finds it asleep, slowed or burning. Null while nothing ails it.</summary>
+    public Ailing? Ailing { get; internal set; }
+    /// <summary>Nothing ails it any more.</summary>
+    internal void ShakesOff() => Ailing = null;
     /// <summary>How much of a spirit is in the material world, 0 to 100. It decides what share of a physical blow lands. Bodies are always whole. The simulator leaves it at 100.</summary>
     public double Manifestation { get; set; } = 100;
     /// <summary>It was nearly beaten and strikes no more. What happens to it is up to the player.</summary>

@@ -28,6 +28,7 @@ public sealed class PlayedRegion
 
     public ContentSet Content { get; }
     public Map Map { get; }
+    internal Ground Ground { get; }
     public double Now => _steps * Seconds;
     public int Steps => _steps;
     public List<Beast> Beasts { get; } = [];
@@ -42,7 +43,9 @@ public sealed class PlayedRegion
     public PlayedRegion(ContentSet content, Map map, ulong seed)
     {
         Content = content; Map = map; _seed = seed; _place = content.Regions["sunfields"]; _loot = new SavedLuck(seed * 41 + 5);
-        foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, map.Kind(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
+        Ground = new Ground(this);
+        foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
+        Mind[] minds = [.. Beasts.Select(b => b.Mind)]; foreach (var m in minds) { m.Others = minds; m.Reset(); }
     }
 
     /// <summary>The game's rules, but nobody gives up. With two players it isn't settled whose word counts then, so this test leaves it out.</summary>
@@ -78,8 +81,8 @@ public sealed class PlayedRegion
 
     internal void Launch(Falling blow) { _falling.Add(blow); foreach (var f in Fighters) f.Await(blow); }
 
-    /// <summary>A creature was thrown off balance at a moment. A blow that would have landed later doesn't, for everyone who is still waiting for it.</summary>
-    internal void Stop(Beast b, double at) { foreach (var f in _falling) if (f.By == b && f.At > at) f.Stopped = true; }
+    /// <summary>A creature was thrown off balance at a moment. A blade that would have landed later doesn't, for everyone who is still waiting for it. A spell already in the air does.</summary>
+    internal void Stop(Beast b, double at) { foreach (var f in _falling) if (f.By == b && f.At > at && f.Move.Melee) f.Stopped = true; }
 
     internal void Struck(Fighter f, Falling blow, Blow came)
     {
@@ -93,9 +96,9 @@ public sealed class PlayedRegion
 
     internal void Wounded(Beast b, Fighter by, double damage)
     {
-        _wounds[(b, by)] = _wounds.GetValueOrDefault((b, by)) + damage; b.Dealt(by, damage, Now); Journal.Add(new(Now, What.Hurt, b.Number, b.Turn, by.Number, damage));
+        _wounds[(b, by)] = _wounds.GetValueOrDefault((b, by)) + damage; b.Mind.Dealt(by, damage); Journal.Add(new(Now, What.Hurt, b.Number, b.Turn, by.Number, damage));
         if (b.Foe.Alive || b.Mood == Mood.Dead) return;
-        b.Dies(); Pay(b);
+        b.Mind.Dies(); Pay(b);
     }
 
     /// <summary>

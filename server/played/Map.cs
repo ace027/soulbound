@@ -4,27 +4,6 @@ using System.Text.Json.Serialization;
 
 namespace Soulbound.Played;
 
-public enum Shape : byte { Lane, Cone, Circle }
-
-/// <summary>One attack of a kind of creature. What each number means is explained in the game: client/game/scripts/Kinds.cs.</summary>
-public sealed record Move(Shape Shape, float Length, float Width, float WindUp, float Impact, float Seconds, float From, float TooNear, float Lunge, float Open, bool Melee)
-{
-    /// <summary>Whether a blow from here, facing this way, reaches a body that stands there. The same shape as the mark the game draws (Mark.cs).</summary>
-    public bool Reaches(Vector2 from, float yaw, Vector2 body)
-    {
-        const float give = 0.25f; var to = body - from; var f = Flat.Facing(yaw); float x = to.X * f.Y - to.Y * f.X, z = Vector2.Dot(to, f), r = to.Length();
-        return Shape switch
-        {
-            Shape.Lane => MathF.Abs(x) < Width / 2 + give && z > -0.3f && z < Length + give,
-            Shape.Cone => r < Length + give && (r < 0.6f || MathF.Abs(MathF.Atan2(x, z)) * 180 / MathF.PI < Width + give / r * 180 / MathF.PI),
-            _ => r < Length + give,
-        };
-    }
-}
-
-/// <summary>How a kind of creature moves and attacks.</summary>
-public sealed record Kind(string Id, float Scale, float Bulk, float Walk, float Run, float Turn, float Notice, float GiveUp, float Warns, float Returns, float Roams, bool FourLegs, Move[] Moves);
-
 /// <summary>How a player's body moves, and how far their blows reach.</summary>
 public sealed record BodyNumbers(float Run, float Sprint, float Gravity, float JumpSpeed, float SwingReach, float SwingHalfAngle, float StrikeFrom, float Shuffle, float DodgeFast, float DodgeSlow, float[] HitAt, float StrikeWind, float StrikeFall, int TrainedLevel)
 {
@@ -36,6 +15,12 @@ public sealed record Home(string Kind, Vector2 At);
 /// <summary>Angles and directions on the ground, as the game has them: x and z, and a yaw of 0 looks along z.</summary>
 public static class Flat
 {
+    /// <summary>The same place in space, where creatures' minds think. The ground is flat here.</summary>
+    public static Vector3 Up(this Vector2 v) => new(v.X, 0, v.Y);
+    public static Vector2 Down(this Vector3 v) => new(v.X, v.Z);
+    /// <summary>Whether a blow from here, facing this way, reaches a body that stands there.</summary>
+    public static bool Reaches(this Move move, Vector2 from, float yaw, Vector2 body) => move.Reaches(from.Up(), yaw, body.Up());
+
     public static Vector2 Facing(float yaw) => new(MathF.Sin(yaw), MathF.Cos(yaw));
     public static float YawTo(Vector2 way) => MathF.Atan2(way.X, way.Y);
     /// <summary>The way from one angle to another, the short way around.</summary>
@@ -64,11 +49,8 @@ public sealed record Map
     public float DeepRadius { get; init; }
     public required BodyNumbers Player { get; init; }
     public Home[] Creatures { get; init; } = [];
-    public Kind[] Kinds { get; init; } = [];
     /// <summary>x, z and radius of everything solid.</summary>
     public Vector3[] Solid { get; init; } = [];
-
-    public Kind Kind(string id) => Array.Find(Kinds, k => k.Id == id) ?? throw new ArgumentException($"no {id} lives here");
 
     public static Map Load(string file) => Read(File.ReadAllText(file));
     public static Map Load() { using var r = new StreamReader(typeof(Map).Assembly.GetManifestResourceStream("sunfields.json")!); return Read(r.ReadToEnd()); }

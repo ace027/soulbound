@@ -1,0 +1,36 @@
+using System.Numerics;
+
+namespace Soulbound.World;
+
+/// <summary>
+/// Angles and directions as the game has them: y is up, and a yaw of 0 looks along z.
+/// Every sum is written out in one order, because the same seed must give the same play in the game and on a server, and the processor's own vector commands may add up in another.
+/// </summary>
+public static class Space
+{
+    public const float Tau = MathF.PI * 2;
+    public static Vector3 Up => Vector3.UnitY;
+
+    public static Vector3 Flat(Vector3 v) => v with { Y = 0 };
+    public static float LengthSquared(Vector3 v) => v.X * v.X + v.Y * v.Y + v.Z * v.Z;
+    public static float Length(Vector3 v) => MathF.Sqrt(LengthSquared(v));
+    public static float Distance(Vector3 a, Vector3 b) => Length(b - a);
+    /// <summary>One meter that way, or nothing if there is no way.</summary>
+    public static Vector3 Unit(Vector3 v) { var far = LengthSquared(v); if (far == 0) return Vector3.Zero; far = MathF.Sqrt(far); return new(v.X / far, v.Y / far, v.Z / far); }
+
+    public static Vector3 Facing(float yaw) => new(MathF.Sin(yaw), 0, MathF.Cos(yaw));
+    public static float YawTo(Vector3 way) => MathF.Atan2(way.X, way.Z);
+    /// <summary>The way from one angle to another, the short way around.</summary>
+    public static float Between(float from, float to) { var off = (to - from) % Tau; return 2 * off % Tau - off; }
+    public static float Turn(float yaw, float to, float rate, float dt) => yaw + Math.Clamp(Between(yaw, to), -rate * dt, rate * dt);
+    /// <summary>How many degrees off the way it faces something lies: 0 is right in front, 180 right behind.</summary>
+    public static float Off(float yaw, Vector3 way)
+    {
+        way = Flat(way); if (LengthSquared(way) < 1e-6f) return 0;
+        var f = Facing(yaw); return MathF.Atan2(MathF.Abs(f.Z * way.X - f.X * way.Z), f.X * way.X + f.Z * way.Z) * (180 / MathF.PI);
+    }
+
+    public static float Toward(float from, float to, float by) => MathF.Abs(to - from) <= by ? to : from + MathF.Sign(to - from) * by;
+    /// <summary>Come closer to something, quickly at first. <paramref name="rate"/> says how quickly.</summary>
+    public static float Ease(float from, float to, float rate, float dt) => from + (to - from) * (1 - MathF.Exp(-rate * dt));
+}

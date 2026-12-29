@@ -87,7 +87,7 @@ public sealed partial class LiveCombat
     {
         if (Life.Quests.Raid is not { } raid || !foe.Alive || raid.Guards[guard] <= 0) return 0;
         var harm = Math.Min(foe.Hp, Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[RaidValues.GuardTier].Power, GuardsLevel(guard), Formulas.Mitigation(Spec.Combat, foe.Armor, foe.Lf)) * Variance());
-        foe.Hp -= harm; raid.ByGuards += harm; if (_ailing.TryGetValue(foe, out var ails)) Wake(ails); return harm;
+        foe.Hp -= harm; raid.ByGuards += harm; Wake(foe); return harm;
     }
 
     /// <summary>A raider strikes a guard. Returns the harm. The last one standing never falls: the gate holds.</summary>

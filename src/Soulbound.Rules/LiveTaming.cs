@@ -164,7 +164,7 @@ public sealed partial class LiveCombat
     /// <summary>A creature's blow reaches a companion. It hurts like the same blow would hurt its tamer, who can't guard for it.</summary>
     public double Bitten(Foe foe, TamedBeast beast)
     {
-        if (!foe.Fights || HelplessFor(foe) > 0 || beast.FellAt is not null || Pack.MaxHp <= 0) return 0; _ailing.TryGetValue(foe, out var ails); if (ails is not null && GoesWide(ails)) return 0;
+        if (!foe.Fights || HelplessFor(foe) > 0 || beast.FellAt is not null || Pack.MaxHp <= 0) return 0; var ails = foe.Ailing; if (GoesWide(ails)) return 0;
         var damage = BlowOf(foe, LifeEngine.Derive(Life)) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1); _lastBlow = _beastHurtAt = Time; Pack.Hurt(beast, damage); if (beast.FellAt is not null) BeastFell?.Invoke(beast);
         return damage;
     }

@@ -21,7 +21,7 @@ The first plays thousands of fights over a made-up network in about half a minut
 
 | Folder | What is in it |
 |---|---|
-| `played` | The region, the creatures' minds, the messages, and a player's end of the line. It uses `Soulbound.Rules`, and `Soulbound.Accounts` for encryption |
+| `played` | The region, the messages, and a player's end of the line. It uses `Soulbound.Rules`, `Soulbound.World` for what creatures do, and `Soulbound.Accounts` for encryption |
 | `played-server` | The server program |
 | `played-bots` | Test players, the made-up network, and the trials |
 
@@ -32,6 +32,7 @@ The first plays thousands of fights over a made-up network in about half a minut
 - **Whose moment counts:** every press carries the time on the player's own screen. The server settles each player's side of things in the order of that time. So a blow that lands waits up to 0.2 s for the player's messages, and a guard raised in time counts even if its message was still on the way. Damage is never taken back. A press that arrives later than that counts from 0.2 s before it arrived, and a message can't change what an earlier one already covered.
 - **Steps** are refused when they are faster than the body can go. The player is put back to where the server last had them.
 - **Creatures** go for whoever they noticed first. After each of their blows they turn to whoever hurt them most in the last 10 seconds. They leave whoever fell, hid or got away, and never go for somebody who did nothing to them and whom they didn't notice.
+- **What a creature suffers from** is the same for everybody. Whoever strikes a sleeping one wakes it for all, and it bleeds once and not once for each player. What burns or bleeds is the doing of whoever did it, by the rule that the stronger one stays. If that player falls or leaves the fight, it stops hurting, but a sleep or a slow lasts its time.
 
 ## Who is paid
 
@@ -49,13 +50,13 @@ Someone who has fallen can be helped up by the other one: stand within 2 m for a
 
 ## The map
 
-`sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, the river's deep stretch, where creatures live, and the numbers of bodies and blows. The game writes it, so that nothing is copied by hand. After a change to the land, to a creature or to `Player.cs`:
+`sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:
 
 ```
 godot --headless --path client/game -- --map=$PWD/server/played/sunfields.json
 ```
 
-The creatures' minds in `Beast.cs` are written after `client/game/scripts/Creature.cs`, for the open ground only. **A change there has to be made here too** until the two are one.
+What creatures think and do is one library for the game and for servers, [`Soulbound.World`](../../src/Soulbound.World/README.md). `Beast.cs` gives a mind what a region adds: a body on flat ground, where it stood a moment ago, and blows that wait for what each player was doing. The map doesn't need the creatures' numbers any more, because both read the same `Kinds.cs`.
 
 A part of the game's closing test, `server_map`, writes the map again and fails when the two differ: `python3 client/game/run-save-test.py --only server_map`.
 
@@ -88,7 +89,7 @@ Half of the damage shows within 133 ms. The first long run missed the limit with
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving and potions.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: pages, people, quests, the dungeon, spells, companions and mounts, traps, hazards, and creatures that sleep or bleed for both players alike.
+- Left out: pages, people, quests, the dungeon, spells, companions and mounts, traps and hazards.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player
@@ -96,7 +97,7 @@ Half of the damage shows within 133 ms. The first long run missed the limit with
 For step 5, in the order found:
 
 - **Time:** each `LiveCombat` has a clock of its own that starts at 0. The world's hour and day belong to one life and stand still while the game is closed, and every page stops the world.
-- **Creatures in the rules:** `Join` sets a creature's next blow for whoever it meets, so a second player held it up. `FoeStrikes` allows one target for each blow. Sleep, bleeding, burning and Battle Cry are remembered by the player's fight and not by the creature.
+- **Creatures in the rules:** `Join` sets a creature's next blow for whoever it meets, so a second player held it up. `FoeStrikes` allows one target for each blow. Battle Cry is remembered by the player's fight and not by the creature. *Done since:* sleep, bleeding, burning and the like belong to the creature (`Foe.Ailing`).
 - **Creatures in the game:** their minds, marks, reach and targets live in Godot, and `Creature` knows one player.
 - **Companions** belong to one player's fight. Creatures in the game now go for the nearest of the player and their companions, which the server's creatures don't know, and what a creature remembers of being hurt or fed is kept by that one fight.
 - **Pay:** a fight counted only its own damage, never passed on the size of the group, and rolled loot for each player anew. A creature that bled to death ended the fight before anyone else could be paid. Quest foes, raids and what factions think of a kill still follow one player's fight.
