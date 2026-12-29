@@ -4,7 +4,7 @@
 
 | Row | Question | Result | |
 |---|---|---|---|
-| 1 | Do both see the same world? | 0 of 5821397 pictures of the world differed from the server's | pass |
+| 1 | Do both see the same world? | 0 of 5957141 pictures of the world differed from the server's | pass |
 | 3 | Does 40 ms of delay take away timed guards and dodges? | 2.4 [-1.5 to 5.6] points against no network | pass |
 | 4 | Is a shared kill paid once and by the rule? | 0 of 3477 won fights and their lives didn't add up | pass |
 | 6 | Can someone drop out in a fight and come back? | 240 of 240 times nothing was lost, nobody was healed, and the other's fight went on | pass |
@@ -18,7 +18,7 @@ The share of blows that met a guard or a dodge at the right moment, two players,
 
 | Test player | Delay | Timed | Against no network | Presses refused | Steps refused |
 |---|---|---|---|---|---|
-| usual | 0 ms | 62.6 [60.2 to 66.8]% |  | 16 of 68378 | 6 |
+| usual | 0 ms | 62.6 [60.2 to 66.8]% |  | 16 of 68379 | 6 |
 | usual | 40 ms | 64.4 [62.2 to 71.7]% | 2.4 [-1.5 to 5.6] points | 12 of 69714 | 1 |
 | usual | 80 ms | 62.4 [58.8 to 68.3]% | -0.6 [-5.2 to 4.2] points | 38 of 71502 | 5 |
 | usual | 120 ms | 69.7 [65.9 to 73.7]% | 7.2 [2.7 to 9.9] points | 64 of 69669 | 23 |

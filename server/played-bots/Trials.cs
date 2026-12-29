@@ -54,7 +54,7 @@ public static class Trials
             if (began is null && region.Beasts.Exists(b => b.Angry)) began = region.Now;
             return region.Beasts.TrueForAll(b => !b.Solid) || region.Fighters.TrueForAll(f => f.Fight.Fallen);
         });
-        var ended = region.Now; tally.Bytes = table.Host.SentBytes; tally.NetworkSeconds = ended * players; table.Run(1);   // the last messages arrive
+        var ended = region.Now; tally.Bytes = table.Host.SentBytes; tally.NetworkSeconds = ended * players; table.Settle();
         if (region.Beasts.TrueForAll(b => !b.Solid)) { tally.Won = 1; tally.Seconds.Add(ended - began!.Value); tally.Lowest.Add(lowest * 100); }
         tally.Fell = region.Fighters.Count(f => f.Fight.Fallen); tally.Minutes = (ended - (began ?? ended)) / 60 * players; tally.Compared = table.Compared; tally.Different = table.Different; tally.RefusedPresses = region.RefusedPresses.Values.Sum(); tally.RefusedSteps = region.RefusedSteps;
         tally.Presses = region.Fighters.Sum(f => f.LastInput);
