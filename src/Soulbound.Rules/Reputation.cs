@@ -40,7 +40,10 @@ public sealed class FactionRules
     public double SmallPerDay { get; set; }
     public double SmallUpTo { get; set; }
     public Dictionary<string, double> Deeds { get; set; } = [];
+    /// <summary>A dangerous creature that falls within this distance of a town's edge is one less at its gates.</summary>
     public double NearTownMeters { get; set; }
+    /// <summary>How far off people see a wrong being done.</summary>
+    public double WitnessMeters { get; set; }
     /// <summary>How much more merchants ask of those they don't trust.</summary>
     public double Wary { get; set; }
     public int[] Bounties { get; set; } = [];

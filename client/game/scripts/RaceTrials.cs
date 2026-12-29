@@ -71,17 +71,17 @@ public partial class Main
             await Run(30, until: () => { if (will < 0 && _blows.GetValueOrDefault(BlowOutcome.Slipped) > 0) will = _fight.Will - had; had = _fight.Will; return _blows.GetValueOrDefault(BlowOutcome.Hit) >= 2; }, heal: true); var slipped = _blows.GetValueOrDefault(BlowOutcome.Slipped);
             Check($"a Mimic's blows: {slipped} slipped, then {_blows.GetValueOrDefault(BlowOutcome.Hit)} hit" + (slipped > 0 ? $"; {will:0.0} Will from it" : ""), slipped == (race.Id == "beastfolk" ? 1 : 0) && will <= 0);
 
-            // Dawnwick: the Battlemage warns a Goblin, gives it time to leave, and never follows it out. It minds no one else.
+            // Dawnwick: the Battlemage warns a Goblin or a Slime, gives it time to leave, and never follows it out. It minds no one else.
             await Again(); var mage = First(Kind.Battlemage); Stand(mage.Position + new Vector3(0, 0, -11), 0); await Run(0.5f); var warned = mage.Angry && !_fight.InFight; await Run(2.4f, () => new Intent { Move = Vector3.Forward }); var left = await Run(4, until: () => !mage.Angry) && !_fight.InFight;
-            if (race.HostileInTowns) Check($"warned in Dawnwick {warned}, and left alone after walking away {left}", warned && left); else Check("walks past the Battlemage in peace", !warned && !_fight.InFight);
-            if (race.HostileInTowns)
+            var barred = !Reputation.TownOpen(_fight.Life); if (barred) Check($"warned in Dawnwick {warned}, and left alone after walking away {left}", warned && left); else Check("walks past the Battlemage in peace", !warned && !_fight.InFight);
+            if (barred)
             {
                 Stand(mage.Position + new Vector3(0, 0, -9), 0); var fought = await Run(5, until: () => _fight.InFight, heal: true); var furthest = 0f; var road = new List<Vector3> { new(22, 0, 275), new(32, 0, 268), new(29, 0, 252), new(20, 0, 244), new(20, 0, 165) };   // round the plaza's shrine and out of the north gate
                 await Run(35, () => new Intent { Move = To(road[0]) }, () => { if (road.Count > 1 && ((road[0] - _player.Position) with { Y = 0 }).Length() < 1.5f) road.RemoveAt(0); furthest = Math.Max(furthest, new Vector2(mage.Position.X, mage.Position.Z).DistanceTo(Land.Town)); return !mage.Angry && !World.InTown(_player.Position); }, heal: true);
                 Check($"attacked if it stays {fought}; the mage goes at most {furthest:0} m from the town's middle and gives up {!mage.Angry}, with the player at {_player.Position}", fought && !mage.Angry && furthest < Land.TownRadius - 3);
                 Stand(_world.On(1, 6), 0); await Run(10); Check($"the wayshrine stays safe: in a fight {_fight.InFight}", !_fight.InFight);
             }
-            await Again("wayfinder"); Stand(_world.On(20, 170), 0); await Run(0.2f); Check($"Wayfinder, just outside Dawnwick: {_hud.Way}", _hud.Way.Contains("wayshrine") == race.HostileInTowns);
+            await Again("wayfinder"); Stand(_world.On(20, 170), 0); await Run(0.2f); Check($"Wayfinder, just outside Dawnwick: {_hud.Way}", _hud.Way.Contains("wayshrine") == barred);
 
             // Heals from what it defeats, if it is a Slime.
             await Again(); var raider = First(Kind.Boar); Stand(raider.Position + new Vector3(0, 0, -2.4f), 0); raider.Provoke(); raider.Foe.Hp = 1; _fight.Life.Hp = Full() * 0.5; var before = 0.0;

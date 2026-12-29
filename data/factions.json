@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "_comment": "The twelve factions: who they start out liking, who their friends are, and what deeds are worth to them (Numbers tab, Reputation values, and the Factions tab: first values, not yet played). Raids, quests, theft and oaths bring their own deeds when they are built. How near a town a creature must fall is a test value.",
+  "_comment": "The twelve factions: who they start out liking, who their friends are, and what deeds are worth to them (Numbers tab, Reputation values, and the Factions tab: first values, not yet played). Raids, quests, theft and oaths bring their own deeds when they are built. How near a town a creature must fall, and how far people see a wrong done, are test values.",
   "rules": {
     "startLimit": 59,
     "hunted": -60, "hostile": -20, "trusted": 20, "honored": 60, "sworn": 90,
@@ -12,6 +12,7 @@
     "smallUpTo": 30,
     "deeds": { "small": 1, "struck": -5, "guard_killed": -10, "member_killed": -20, "lie": -5, "threat": -3 },
     "nearTownMeters": 150,
+    "witnessMeters": 15,
     "wary": 0.1,
     "bounties": [50, 100, 150, 200, 300],
     "bountyStep": 10,

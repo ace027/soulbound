@@ -84,7 +84,25 @@ public partial class Main
 
         // A Goblin isn't talked to in the town, but there is somebody at the gate.
         _race = "goblin"; BeginLife(Holding(null)); await Frame(); await Run(0.2f); Calm(); Hour(12); await Beside(posy); await Once(new Intent { Use = true }); Check($"a Goblin hears: {_talk?.Says}", _talk is { Choices.Count: 1 } && _fight.Life.People.Count == 0); await Run(0.4f); await Save("refused"); _talk?.Close();
-        await Beside(Who("nan_sedge")); await Once(new Intent { Use = true }); Check($"and at the gate: {_talk?.Says}", _talk is { Choices.Count: > 3 }); await Run(0.4f); await Save("gate"); _talk?.Close();
+        await Beside(Who("nan_sedge")); await Once(new Intent { Use = true }); Check($"and at the gate: {_talk?.Says}", _talk is { Choices.Count: > 3 }); await Run(0.4f); await Save("gate");
+
+        // She trades with those the town keeps out, for a tenth more. The stalls don't.
+        _fight.Life.Belongings!.Coin = 100; Press("trade"); await Run(0.4f); Check($"she sells to a Goblin: {_bag?.Refused ?? "yes"}, {string.Join(", ", _bag?.Open.Take(3).Select(o => o.Name) ?? [])}", _talk is null && _bag is { Refused: null, Open.Count: > 10 }); await Save("gate-trade");
+        if (_bag is not null) { var iron = _bag.Open.First(o => o.Name == _content.Name("material", "iron")); iron.On.EmitSignal(BaseButton.SignalName.Pressed); _bag.Actions["buy"].EmitSignal(BaseButton.SignalName.Pressed); Check($"iron for {100 - _fight.Life.Belongings.Coin} coin", _fight.Life.Belongings.Coin == 89 && _fight.Life.Belongings.Goods.GetValueOrDefault("iron") == 1); CloseBag(); }
+        OpenBag(shop: true); await Run(0.4f); Check($"a stall in the town says: {_bag?.Refused}", _bag?.Refused is { Length: > 10 }); await Save("stall-refused"); CloseBag();
+
+        // The page that says where this life stands.
+        OpenBag(); _bag!.Standing!.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.4f); Check($"twelve factions: {_bag.Rows[0]}", _bag.Rows.Count == 12 && _bag.Rows.All(r => !r.Contains("faction.") && !r.Contains("tier.")) && _bag.Rows[0].Contains("Hostile")); await Save("standing-goblin");
+        _bag.Close(); Check("one step back is the bag again", _bag is not null && _bag.Open.Count > 0); CloseBag();
+
+        // A creature that comes for people, defeated in sight of the town, is a small deed. A guard who is struck tells of it.
+        _race = "human"; BeginLife(Holding(null)); await Frame(); await Run(0.2f); Calm(); Hour(12); double Crown() => Reputation.Of(_fight.Life, "the_crown"); var stood = Crown();
+        void Defeat(Creature c) { c.MoveTo(_player.Position + new Vector3(0, 0, 2)); c.Provoke(); _fight.Advance(1); c.Foe.Hp = 0.01; _fight.Inflict(c.Foe, "bleed", 1); for (var i = 0; i < 40; i++) _fight.Advance(0.25); }
+        Stand(_world.On(Land.Town.X, Land.Town.Y - 90), 0); Defeat(_creatures.First(c => c.Kind == Kind.Boar && c.Room < 0 && c.Foe.Alive)); await Run(0.2f); Check($"near the town: {Crown() - stood:+0.#;-0.#;0}", Crown() - stood == 1); await Save("small-deed"); stood = Crown();
+        Stand(_world.On(20, 20), 0); Defeat(_creatures.First(c => c.Kind == Kind.Boar && c.Room < 0 && c.Foe.Alive)); Check($"far from it: {Crown() - stood:+0.#;-0.#;0}", Crown() == stood);
+        Hour(12); await Beside(Who("jory_latch")); var mage = _creatures.First(c => c.Kind == Kind.Battlemage); mage.MoveTo(_player.Position + new Vector3(0, 0, -2)); _fight.Inflict(mage.Foe, "bleed", 1); _fight.Advance(1.5); await Run(0.1f); Check($"a guard hurt before somebody's eyes: {Crown() - stood:+0.#;-0.#;0}", Crown() - stood == -5); await Save("struck-guard");
+        _fight.Life.Standings["the_crown"].Now = -70; Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); foreach (var c in _creatures) c.Forget(); for (var i = 0; i < 60 && _fight.InFight; i++) _fight.Advance(1); await Run(0.2f); OpenBag(); _bag!.Standing!.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.4f); Check($"a price on the head: {_bag.Rows[0]}", _bag.Rows[0].Contains("100")); await Save("standing-hunted"); CloseBag();
+        await Beside(Who("nan_sedge")); await Once(new Intent { Use = true }); Check("she doesn't trade with the Hunted", _talk is not null && !_talk.Choices.ContainsKey("trade")); _talk?.Close();
         GD.Print(bad == 0 ? "All of the people work." : $"{bad} things went wrong."); return bad == 0 ? 0 : 1;
     }
 }
