@@ -3,8 +3,12 @@ namespace Soulbound.Rules;
 /// <summary>What a life has to remember about its race skills. Whoever connects them to the game saves it with the life.</summary>
 public sealed class RaceRecord
 {
-    /// <summary>The in-game day on which a skill that works once a day last did.</summary>
+    /// <summary>The day of the world on which a skill that works once a day last did.</summary>
     public Dictionary<string, int> UsedOn { get; } = [];
+    /// <summary>Minutes that passed for this body alone, such as a day slept away. Its own clock (<see cref="LifeState.ClockMinutes"/>) runs ahead of the world's by this much, so nothing that comes back by the day is ready any sooner.</summary>
+    public double Skipped { get; set; }
+    /// <summary>Skills that work once in a life and have.</summary>
+    public HashSet<string> Spent { get; } = [];
     /// <summary>The share of health gained from the fallen since the last rest.</summary>
     public double Grown { get; set; }
     /// <summary>Souls kept for the next weaves.</summary>
@@ -30,7 +34,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
 {
     private readonly ContentSet _c = life.Content;
     private RaceSkillSet Rules => _c.RaceSkills;
-    private int Today => People.DayAt(life, life.ClockMinutes);
+    private int Today => People.DayAt(life, life.ClockMinutes - record.Skipped);
     private RaceBodyDef? _body; private List<RaceSkillDef>? _skills; private int _forms = -1;
 
     public RaceRecord Record => record;
@@ -49,11 +53,11 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
 
     /// <summary>A blow or a spell reaches this body. <paramref name="damage"/> is what anyone else would take of it, armor counted.</summary>
     /// <param name="mostHealed">For a spell of its own on itself: what a healing spell of the same cost would give. A dark spell never gives more.</param>
-    public RaceHit Struck(double damage, IReadOnlyCollection<string> tags, bool spell, bool physical, RaceMoment at = default, double mostHealed = double.PositiveInfinity)
+    public RaceHit Struck(double damage, IReadOnlyCollection<string> tags, bool spell, bool physical, RaceMoment at = default, bool area = false, double mostHealed = double.PositiveInfinity)
     {
         if (spell && tags.Where(Body.HealedBy.ContainsKey).Select(t => Body.HealedBy[t]).DefaultIfEmpty(0).Max() is > 0 and var share) return new(0, Math.Min(damage * share, mostHealed));
         foreach (var tag in tags) damage *= Body.DamageTaken.GetValueOrDefault(tag, 1);
-        if (physical) damage *= Body.PhysicalTaken ?? 1; damage *= 1 - Math.Max(at.AtPost ? Best(All(s => s.Post).Select(p => p.Takes)) : 0, at.Covered ? Best(All(s => s.Cover).Select(c => c.Takes)) : 0);
+        if (physical) damage *= Body.PhysicalTaken ?? 1; if (area) damage *= Body.AreaTaken ?? 1; damage *= 1 - Math.Max(at.AtPost ? Best(All(s => s.Post).Select(p => p.Takes)) : 0, at.Covered ? Best(All(s => s.Cover).Select(c => c.Takes)) : 0);
         return new(damage, 0);
     }
 
@@ -130,7 +134,7 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     public double Resolve(RaceMoment at) => 1 + Best(Skills.Where(s => Counts(s, at)).Select(s => s.ResolveMore));
     /// <summary>The share of its health that comes back by itself in this time.</summary>
     /// <param name="besideMeters">How far the nearest of the fallen lies.</param>
-    public double Mends(double seconds, double besideMeters = double.MaxValue, RaceMoment at = default) => Withers(at) ? 0 : seconds * Best(All(s => s.Mends).Where(m => m.BesideMeters <= 0 || besideMeters <= m.BesideMeters).Select(m => m.PerSecond));
+    public double Mends(double seconds, double besideMeters = double.MaxValue, RaceMoment at = default, string? place = null) => Withers(at) ? 0 : seconds * Best(All(s => s.Mends).Where(m => (m.BesideMeters <= 0 || besideMeters <= m.BesideMeters) && (m.In is null || m.In == place)).Select(m => m.PerSecond));
 
     /// <summary>A foe falls beside it.</summary>
     public void Fallen()
@@ -160,8 +164,8 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     /// <param name="saved">Another death save has fired in this fight, or a moment ago outside one. There is only one (Skill Interactions, priorities).</param>
     public RaceRise? Rise(IReadOnlyCollection<string> lastBlow, bool saved, RaceMoment at = default)
     {
-        if (saved) return null; var s = Skills.Where(s => s.Rise is { } r && Counts(s, at) && !r.NotAfter.Any(lastBlow.Contains) && (r.At is null || record.Has.Contains(r.At)) && record.UsedOn.GetValueOrDefault(s.Id, -1) != Today).MaxBy(s => s.Rise!.Health);
-        if (s is null) return null; record.UsedOn[s.Id] = Today; return s.Rise;
+        if (saved) return null; var s = Skills.Where(s => s.Rise is { } r && Counts(s, at) && !r.NotAfter.Any(lastBlow.Contains) && (r.At is null || record.Has.Contains(r.At)) && !(r.OncePerLife ? record.Spent.Contains(s.Id) : record.UsedOn.GetValueOrDefault(s.Id, -1) == Today)).MaxBy(s => s.Rise!.Health);
+        if (s is null) return null; if (s.Rise!.OncePerLife) record.Spent.Add(s.Id); else record.UsedOn[s.Id] = Today; return s.Rise;
     }
 
     /// <summary>What a skill that mends the body gives for <see cref="RaceRepairs.Seconds"/> of standing still, or null if it can't be used here.</summary>
@@ -171,6 +175,40 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
 
     /// <summary>The share of its health that a spell takes for the motes it lacks, or null if it can't pay that way. It never takes the last of it.</summary>
     public double? PaysWithHealth(double missing, double healthShare) => Skills.Sum(s => s.HealthPerMote) is > 0 and var each && each * missing < healthShare ? each * missing : null;
+
+    /// <summary>It would fall now. The seconds for which it keeps the last of its health instead, or null. The caller asks once a fight, and only if no other death save has fired.</summary>
+    public double? Holds(bool saved) => saved ? null : All(s => s.Holds).LastOrDefault()?.Seconds;
+    /// <summary>A sleep that heals it fully, or null if it can't sleep yet. The caller moves the body's clock by the days of the sleep, and only that clock.</summary>
+    public RaceSleeps? Sleep(bool inFight)
+    {
+        if (inFight || Skills.FirstOrDefault(s => s.Sleeps is not null) is not { } s || record.UsedOn.GetValueOrDefault(s.Id, -1) == Today) return null;
+        record.UsedOn[s.Id] = Today; record.Skipped += s.Sleeps!.Days * _c.Config.Spec.Time.InGameDayRealMinutes; return s.Sleeps;
+    }
+
+    /// <summary>Helpers that it can call: what its newest skill for that says.</summary>
+    public RaceRaises? Raises => All(s => s.Raises).LastOrDefault();
+
+    // ---- in the air ----------------------------------------------------------------------------------------------------
+
+    public RaceFlight? Flies => Body.Flies;
+    /// <summary>Whether a blow with a short weapon can reach it.</summary>
+    public bool InReach(double metersUp, double sinceDive = double.MaxValue) => metersUp <= Rules.Air.ReachMeters || sinceDive < Rules.Air.DiveSeconds;
+    public double FlightSpeed(bool storm) => Flies is { } f ? f.MetersPerSecond * (storm ? f.InStorm : 1) : 0;
+    /// <summary>What an allied body near it takes of a blow.</summary>
+    public double AlliesTake(double meters, bool ranged, bool behind) => 1 - Best(All(s => s.Shelters).Where(x => meters <= x.Meters && (x.Only is null || ranged) && (!x.Behind || behind)).Select(x => x.Takes));
+
+    // ---- its own claws and teeth ------------------------------------------------------------------------------------------
+
+    /// <summary>What every blow of its own body does besides, the newest of each status only.</summary>
+    public IReadOnlyList<HitEffect> BlowAdds => [.. Skills.SelectMany(s => s.BlowAdds).GroupBy(e => e.Status).Select(g => g.Last())];
+    public bool BlowsIgnoreArmor => Skills.Any(s => s.BlowsIgnoreArmor);
+    /// <summary>What the first blow out of hiding does, at least what it does for anyone.</summary>
+    public double Ambush(double forAnyone) => Math.Max(forAnyone, Best(Skills.Select(s => s.AmbushTimes)));
+    /// <summary>The share of a blow's damage that heals it.</summary>
+    public double Frenzied(double healthShare) => Best(All(s => s.Frenzy).Where(f => healthShare < f.Below).Select(f => f.Drains));
+    /// <summary>What a foe suffers for striking it.</summary>
+    public (string Status, double Seconds)? Answers(CreatureDef foe, double meters) => All(s => s.Answers).LastOrDefault(x => meters <= x.Meters && x.Tiers.Contains(foe.Tier)) is { } a ? (a.Status, a.Seconds) : null;
+    public bool Senses(string what, double meters, bool night) => All(s => s.Senses).Any(x => x.What == what && (x.Meters <= 0 || meters <= x.Meters) && (!x.OnlyAtNight || night));
 
     // ---- work -----------------------------------------------------------------------------------------------------------
 
