@@ -36,7 +36,7 @@ public class TamingTests
     public void EveryBeastEatsSomethingAndIsAtMostElite()
     {
         foreach (var (id, habits) in Spec.Taming.Beasts) { var c = Content.Creatures[id]; Assert.Contains("beast", c.Tags); Assert.NotEmpty(habits.Eats); Assert.Contains(c.Tier, Spec.Taming.Tiers.Keys); Assert.NotEqual("champion", c.Tier); }
-        Assert.True(Taming.Eats(Content, "dire_boar", "plants")); Assert.False(Taming.Eats(Content, "forest_wolf", "plants")); Assert.False(Taming.Eats(Content, "bandit", "meat"));
+        Assert.True(Taming.Eats(Content, "dire_boar", "plant")); Assert.False(Taming.Eats(Content, "forest_wolf", "plant")); Assert.False(Taming.Eats(Content, "bandit", "meat"));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public class TamingTests
         var l = Tamer(); var pack = new Pack(l); var wolf = pack.Tame("w1", Wolf, 1, Yes)!; TamedBeast? left = null; pack.Left += b => left = b; Assert.Equal(50, wolf.Loyalty);
         l.ClockMinutes += 1e6; pack.Advance(); Assert.Equal(50, wolf.Loyalty);                          // away for years
         Assert.False(pack.Feed(wolf, "meat")); Days(l, pack, 1); Assert.Equal(50, wolf.Loyalty);         // what it was tamed with was today's meal
-        Assert.False(pack.Feed(wolf, "plants")); Assert.True(pack.Feed(wolf, "meat")); Assert.False(pack.Feed(wolf, "meat")); Assert.Equal(55, wolf.Loyalty);
+        Assert.False(pack.Feed(wolf, "plant")); Assert.True(pack.Feed(wolf, "meat")); Assert.False(pack.Feed(wolf, "meat")); Assert.Equal(55, wolf.Loyalty);
         Days(l, pack, 4); Assert.Equal(25, wolf.Loyalty); Assert.True(pack.Fights(wolf)); Days(l, pack, 1); Assert.Equal(15, wolf.Loyalty); Assert.False(pack.Fights(wolf)); Assert.Null(left);
         pack.SawCruelty(); Assert.Same(wolf, left); Assert.Empty(pack.Companions); Assert.True(pack.IsFriend("w1"));
     }

@@ -5,7 +5,7 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>Plays the game through the same controls a person has, so the slice can be tested end to end. It guards with human-like timing: usually early, sometimes sharp, sometimes late. A careless one never guards, to test falling. A good one is never early. One that sneaks creeps up behind whatever is calm and strikes from hiding.</summary>
-public sealed class Bot(ulong seed, bool careless = false, bool good = false, bool sneaks = false)
+public sealed class Bot(ulong seed, bool careless = false, bool good = false, bool sneaks = false, bool plain = false)
 {
     private readonly RandomNumberGenerator _rng = new() { Seed = seed };
     private float _lead = 0.3f;
@@ -22,8 +22,9 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     public Intent Go(Player me, Vector3 to) { var way = (Den?.Way(me.Position, to) ?? to) - me.Position; way.Y = 0; return new Intent { Move = way.Length() < 0.3f ? Vector3.Zero : way.Normalized() }; }
 
     /// <summary>Use what the bar offers as soon as it can be paid for: a cry with two or more foes about, a strike on a foe in reach, a spell on one in sight, a retreat from a blow it might not live through.</summary>
-    private static int Skill(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight, Creature foe, float gap)
+    private int Skill(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight, Creature foe, float gap)
     {
+        if (plain) return 0;   // for comparing: a player who only strikes, guards and dodges
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i] switch
         {

@@ -59,7 +59,7 @@ public sealed partial class Creature : Actor
     /// <summary>It goes away, without a fight.</summary>
     public void SendOff() { if (_mood is Mood.Dead or Mood.Gone) return; Orders = null; Leave(); }
     /// <summary>Its hands are free for somebody other than the player: it can act, and either has no fight with the player or lost sight of them.</summary>
-    public bool Free => Foe.Fights && (!Angry || _mood == Mood.Chase && !_fight.Sees(Foe)) && _fight.HelplessFor(Foe) <= 0;
+    public bool Free => Foe.Fights && (!Angry || _mood == Mood.Chase && Lost) && _fight.HelplessFor(Foe) <= 0;
     /// <summary>A blow at somebody other than the player.</summary>
     public void Swing(Vector3 at) { Yaw = YawTo(at - Position); _swinging = 0.55f; Show(Kind.Moves[0].StrikeClip ?? Kind.Moves[0].WindClip, 0.05f); }
     /// <summary>Somebody other than the player struck it.</summary>
@@ -74,6 +74,21 @@ public sealed partial class Creature : Actor
     /// <summary>The blow it is making, or made last, is a blade or a body.</summary>
     public bool Melee => _move.Melee;
     public IReadOnlyList<Creature> Others { get; set; } = [];
+    /// <summary>The player's companions. It goes for whoever is nearest, them or the player.</summary>
+    public IReadOnlyList<Companion> Beasts { get; set; } = [];
+    /// <summary>A blow of its reached one of them.</summary>
+    public Action<Creature, Companion, double>? Mauled;
+    /// <summary>Its place among all the creatures. With how often another took that place, it names this very beast.</summary>
+    public int Place { get; init; }
+    private int _returned;
+    private Companion? _prey;
+    private Vector3 Prey => _prey?.Position ?? _player.Position;
+    /// <summary>It sees nobody it could go for.</summary>
+    private bool Lost => _prey is null ? !_fight.Sees(Foe) : _fight.Blinded(Foe);
+    /// <summary>It rests or roams, and isn't wary.</summary>
+    public bool Calmly => _mood is Mood.Rest or Mood.Roam && !Wary && !_hidden;
+    /// <summary>It guards its dungeon.</summary>
+    public bool Guards => Kind.KeepsRoom;
     public Action<Creature, Blow>? Attacked;
     /// <summary>A blow is so close that its picture must not stop: the player reads the moment from it.</summary>
     public bool AboutToStrike => BlowIn is < 0.3f;
@@ -103,6 +118,7 @@ public sealed partial class Creature : Actor
     {
         Foe = Combat.MakeFoe(_fight.Life.Content, _fight.Life.Content.Creatures[Kind.Id], Room < 0 ? 1 : Kind.KeepsRoom ? Numbers.GuardianLevel : Numbers.RoomLevels[Room]);
         if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent; _serves?.Invoke(Foe);
+        _prey = null; if (_fight.Life.Content.Config.Spec.Taming.Beasts.ContainsKey(Kind.Id)) Foe.Who = $"{Kind.Id} {Place}.{_returned++}";
         Position = _feet is null ? World.On(_home.X, _home.Z) : _home; Yaw = Kind.Roams > 0 && _den is null ? _rng.RandfRange(0, Mathf.Tau) : _homeYaw;
         _sink = 0; _dead = 0; Model.Position = Vector3.Zero; Visible = true;
         Arm(true); Settle(0); Calm(); Ghost(0); Thaw();
@@ -115,10 +131,24 @@ public sealed partial class Creature : Actor
         _shove = k.It(_shove); _shoveWay = k.It(_shoveWay); _speed = k.It(_speed); _impact = k.It(_impact); _bob = k.It(_bob); _dead = k.It(_dead); _sink = k.It(_sink); _struck = k.It(_struck); _hidden = k.It(_hidden); _angered = k.It(_angered); Visible = k.It(Visible);
         // A bolt's flight stretches its move, so the seconds are kept apart from which move it is.
         var move = k.It(Array.FindIndex(Kind.Moves, m => m with { Seconds = _move.Seconds } == _move)); var seconds = k.It(_move.Seconds); var marked = k.It(_mark.Visible); var (at, yaw) = marked && !k.Loading ? _mark.Lies : default; at = k.It(at); yaw = k.It(yaw);
+        if (k.Since(12)) { _returned = k.It(_returned); var prey = k.It(_prey is null ? -1 : Index(Beasts, _prey)); if (k.Loading) _prey = prey < 0 ? null : Beasts[prey]; }
         if (!k.Loading) return;
         _move = Kind.Moves[move]; if (_move.Seconds != seconds) _move = _move with { Seconds = seconds };
         _mark.Visible = marked; if (marked) Lay(at, yaw);
         Model.Position = new Vector3(0, -_sink, 0); Arm(!(Foe.GaveUp && Foe.Def.Surrenders)); Thaw(); Settle(0); Ghost(0);
+    }
+
+    private static int Index(IReadOnlyList<Companion> all, Companion one) { for (var i = 0; i < all.Count; i++) if (all[i] == one) return i; return -1; }
+
+    /// <summary>It goes along with the player. Out in the open another takes its place, as after a kill.</summary>
+    public void Follow() { _fight.Forgets(Foe); Foe.Hp = 0; _mood = Mood.Dead; _dead = 4.1f; _mark.Visible = false; Visible = false; }
+
+    /// <summary>Whom it goes for next: the nearest one it can get at.</summary>
+    private Companion? Nearest()
+    {
+        if (_fight.Blinded(Foe)) return null; Companion? best = null; var near = _fight.Unseen ? Orders is { } other ? Flat(other - Position).Length() : Kind.GiveUp : Flat(_player.Position - Position).Length() - 0.3f;
+        foreach (var b in Beasts) if (b.InTheWay && Mathf.Abs(b.Position.Y - Position.Y) < 3 && Flat(b.Position - Position).Length() - b.Bulk is var far && far < near) { near = far; best = b; }
+        return best;
     }
 
     private bool Spirit => Foe.Def.Tags.Contains("spirit");
@@ -128,7 +158,8 @@ public sealed partial class Creature : Actor
 
     public void Step(float dt)
     {
-        var to = _player.Position - Position; var level = Mathf.Abs(to.Y) < 12; to.Y = 0; var gap = level ? to.Length() : 999;
+        if (_mood == Mood.Chase) _prey = Nearest(); else if (!Angry || _prey is { InTheWay: false } && _mood is not (Mood.WindUp or Mood.Strike)) _prey = null;
+        var to = Prey - Position; var level = Mathf.Abs(to.Y) < 12; to.Y = 0; var gap = level ? to.Length() : 999;
         _timer -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * Slowing);
         if (_mood == Mood.Dead) { StepDead(dt); return; }
         if (_mood == Mood.Gone) { StepGone(dt, to, gap); return; }
@@ -143,6 +174,7 @@ public sealed partial class Creature : Actor
         var want = 0f; var way = Way(to);
         switch (_mood)
         {
+            case Mood.Rest or Mood.Roam when _fight.Courting == Foe: Wary = false; _timer = 3; TurnToward(YawTo(to), 3, dt); Show(Kind.Rests[0], 0.3f); break;   // it eats from the hand
             case Mood.Rest or Mood.Roam when Watch(gap, to, dt): break;   // it saw or heard something
             case Mood.Rest or Mood.Roam when Orders is { } aim:
                 _mood = Mood.Rest; want = GoFor(aim, dt);
@@ -167,19 +199,19 @@ public sealed partial class Creature : Actor
                 if (!_fight.Sees(Foe)) { Calm(); break; }
                 if (_timer <= 0) { _fight.Engage(Foe); Hunt(); }
                 break;
-            case Mood.Chase when !_fight.Sees(Foe) && Orders is { } aim:   // it lost the player, but it came for somebody else as well
+            case Mood.Chase when Lost && Orders is { } aim:   // it lost the player, but it came for somebody else as well
                 want = GoFor(aim, dt);
                 break;
-            case Mood.Chase when !_fight.Sees(Foe):   // it lost the player: it stands and looks about, but its fight isn't over
+            case Mood.Chase when Lost:   // it lost the player: it stands and looks about, but its fight isn't over
                 _timer = Math.Max(_timer, 2); TurnToward(Yaw + Mathf.Sin((float)_fight.Time * 1.6f), 2.5f, dt); Show(Kind.Stand, 0.2f);
                 break;
             case Mood.Chase:
-                if (OutOfReach() || gap > Kind.GiveUp || Flat(_player.Position - _home).Length() > Kind.GiveUp * 1.6f || (!_fight.InFight && _timer <= 0)) { GoHome(); break; }
+                if (OutOfReach() || Flat(_player.Position - Position).Length() > Kind.GiveUp || Flat(_player.Position - _home).Length() > Kind.GiveUp * 1.6f || (!_fight.InFight && _timer <= 0)) { GoHome(); break; }
                 TurnToward(YawTo(gap < 2.5f ? to : way), Kind.Turn, dt);
                 want = Chase(gap, to, dt);
                 break;
             case Mood.WindUp:
-                if (!_fight.Sees(Foe)) { Hunt(); break; }
+                if (Lost) { Hunt(); break; }
                 // For the first half it still turns with the player. After that the mark is a promise.
                 if (_timer > _move.WindUp * 0.45f) { TurnToward(YawTo(to), 4, dt); Lay(); }
                 _mark.Fill(1 - (_timer + _impact) / (_move.WindUp + _impact));
@@ -217,7 +249,7 @@ public sealed partial class Creature : Actor
     }
 
     private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
-    private Vector3 Way(Vector3 to) => _den is null ? to : Flat(_den.Way(Position, _player.Position) - Position);
+    private Vector3 Way(Vector3 to) => _den is null ? to : Flat(_den.Way(Position, Prey) - Position);
     /// <summary>Whether it could strike back at the player where they stand. A spell does nothing to one that couldn't, so nobody can wear it down from safe ground, from outside the room it keeps, or from a perch it can't come near.</summary>
     public bool CanAnswer => !OutOfReach() && Flat(_player.Position - _home).Length() <= Kind.GiveUp * 1.6f && (_feet is not null || Flat(World.Clear(_player.Position, Bulk * 0.82f) - _player.Position).Length() < Longest);
     private float Longest { get { var far = 0f; foreach (var m in Kind.Moves) far = Math.Max(far, m.From); return far; } }
@@ -244,7 +276,7 @@ public sealed partial class Creature : Actor
     private bool Sees()
     {
         if (_den is null) return true;
-        var ray = PhysicsRayQueryParameters3D.Create(Position + Vector3.Up, _player.Position + Vector3.Up, Feet.Ground);
+        var ray = PhysicsRayQueryParameters3D.Create(Position + Vector3.Up, Prey + Vector3.Up, Feet.Ground);
         return GetWorld3D().DirectSpaceState.IntersectRay(ray).Count == 0;
     }
 
@@ -257,6 +289,7 @@ public sealed partial class Creature : Actor
             var off = Flat(at - o.Position); var min = (Bulk + o.Bulk) * 0.95f;
             if (off.LengthSquared() < min * min && Mathf.Abs(o.Position.Y - at.Y) < 3) at += (off.LengthSquared() < 1e-4f ? Facing : off.Normalized()) * (min - off.Length()) * 0.25f;
         }
+        foreach (var b in Beasts) if (b.Stands && Solid) { var off = Flat(at - b.Position); var min = (Bulk + b.Bulk) * 0.95f; if (off.Length() < min && Mathf.Abs(b.Position.Y - at.Y) < 3) at += (off.LengthSquared() < 1e-4f ? -Facing : off.Normalized()) * (min - off.Length()) * 0.3f; }
         if (!_player.Down) { var off = Flat(at - _player.Position); var min = Bulk + 0.30f; if (off.Length() < min && Mathf.Abs(_player.Position.Y - at.Y) < 3) at = (_player.Position + (off.LengthSquared() < 1e-4f ? -Facing : off.Normalized()) * min) with { Y = at.Y }; }
         if (_feet is null) { at = World.Clear(at, Bulk * 0.82f); at.Y = World.Height(at.X, at.Z); }
         else if (Flat(at - Position).LengthSquared() > 1e-8f) { if (Kind.KeepsRoom) at = _den!.Inside(Room, at, Bulk); at = _feet.Walk(Position, at - Position, true); at.Y = _feet.Floor; }
@@ -290,7 +323,7 @@ public sealed partial class Creature : Actor
     private void GoHome() { _mood = Mood.Home; _timer = 20; _mark.Visible = false; }
     private void Hunt() { _mood = Mood.Chase; _timer = 6; _mark.Visible = false; }
     /// <summary>For filming: the same creature with more health. Call it before the fight starts.</summary>
-    public void Toughen(double times) => Foe = new Foe { Def = Foe.Def, Level = Foe.Level, Lf = Foe.Lf, Armor = Foe.Armor, Hp = Foe.MaxHp * times, MaxHp = Foe.MaxHp * times, ForQuest = Foe.ForQuest, Raids = Foe.Raids, Empty = Foe.Empty };
+    public void Toughen(double times) => Foe = new Foe { Def = Foe.Def, Level = Foe.Level, Lf = Foe.Lf, Armor = Foe.Armor, Hp = Foe.MaxHp * times, MaxHp = Foe.MaxHp * times, ForQuest = Foe.ForQuest, Raids = Foe.Raids, Empty = Foe.Empty, Who = Foe.Who };
     public void Forget() { if (Solid) { Foe.Hp = Foe.MaxHp; Foe.GaveUp = false; Arm(true); Position = _feet is null ? Position : _home; Calm(); } }
 
     /// <summary>Someone reached for the chest.</summary>
@@ -333,7 +366,7 @@ public sealed partial class Creature : Actor
 
     private void Lay()
     {
-        Lay(_move.Under ? _player.Position : Position, Yaw);
+        Lay(_move.Under ? Prey : Position, Yaw);
     }
 
     private void Lay(Vector3 at, float yaw) { var floor = Position.Y; _mark.Lay(_move.Shape, at, yaw, _move.Length, _move.Width, _move.Tint, _move.Star, _den is null ? World.Height : (_, _) => floor); }
@@ -345,18 +378,22 @@ public sealed partial class Creature : Actor
         if (_move.Slash is { } step) _effects.Slash(this, step, Kind.Scale);
         if (_move.Bolt)   // it arrives when it gets there
         {
-            var far = Math.Min(Flat(_player.Position - Position).Length(), _move.Length); _impact = 0.06f + far / 38; _timer = _move.Seconds + _impact; _move = _move with { Seconds = _timer };
+            var far = Math.Min(Flat(Prey - Position).Length(), _move.Length); _impact = 0.06f + far / 38; _timer = _move.Seconds + _impact; _move = _move with { Seconds = _timer };
             _effects.Bolt(Middle + Facing * 0.5f, Position + Facing * _move.Length + Vector3.Up * Kind.Middle, _move.Length / 38, _move.Tint);
         }
         else if (_move.Lunge > 0 && !Kind.Floats) _effects.Dust(Position - Facing * Bulk, 8);
-        if (_move.Under) _effects.Ring(_player.Position + Vector3.Up * 0.3f, _move.Length, _move.Tint, 0.4f);
+        if (_move.Under) _effects.Ring(Prey + Vector3.Up * 0.3f, _move.Length, _move.Tint, 0.4f);
         if (Kind.Floats) _effects.Ring(Middle, _move.Length, _move.Tint, 0.4f);
     }
 
     private void Land()
     {
         _struck = true;
-        if (_fight.FoeStrikes(Foe, _mark.Reaches(_player.Position) && _player.Lift < 1.1f, _move.Melee) is not { } blow) return;
+        var reaches = _mark.Reaches(_player.Position) && _player.Lift < 1.1f;
+        if (_fight.FoeStrikes(Foe, reaches, _move.Melee, meant: _prey is null) is not { } blow) return;
+        // The mark is the same promise for everyone who stands in it.
+        foreach (var b in Beasts) if (b.InTheWay && _mark.Reaches(b.Position) && _fight.Bitten(Foe, b.Beast) is > 0 and var hurt) { b.Hurt(Position); Mauled?.Invoke(this, b, hurt); }
+        if (!reaches && _prey is not null) return;
         if (blow.Outcome is BlowOutcome.Parried && _move.Melee)
         {
             _shove = blow.Staggers ? 6 : 3; _shoveWay = -Facing;

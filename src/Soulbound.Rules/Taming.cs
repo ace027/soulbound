@@ -23,6 +23,8 @@ public sealed class TamingSpec
     public double RevivalMinutes { get; set; }
     public double MountMetersPerSecond { get; set; }
     public double MountCallSeconds { get; set; }
+    /// <summary>How many companions come along into a dungeon. The others wait at the door.</summary>
+    public int CompanionsInDungeons { get; set; }
 }
 
 /// <summary>A chance of 0 means it can only be befriended.</summary>
@@ -43,6 +45,9 @@ public static class Taming
     public static BondSpec? Bond(LifeState l) => Spec(l.Content).Bonds.LastOrDefault(b => LifeEngine.IsActive(l, b.Key)).Value;
 
     public static bool Eats(ContentSet c, string beast, string food) => Spec(c).Beasts.TryGetValue(beast, out var habits) && habits.Eats.Contains(food);
+
+    /// <summary>What a beast takes something for: meat, fish or plant. Null for everything that isn't raw food; none of them eats a cooked dish.</summary>
+    public static string? Food(MaterialDef m) => m is { Grade: "food", Kind: "meat" or "fish" or "plant" } ? m.Kind : null;
 
     public static double Seconds(LifeState l, CreatureDef beast) => Spec(l.Content).Tiers[beast.Tier].Seconds * (l.Birthright?.Id == "gentle_hands" ? Spec(l.Content).GentleHandsSeconds : 1);
 
@@ -74,6 +79,8 @@ public sealed class Courtship(LifeState life, CreatureDef beast)
 {
     private readonly double _needs = Taming.Seconds(life, beast);
     private double _waited;
+    /// <summary>For saving. Only one that goes on is ever saved.</summary>
+    internal double Waited { get => _waited; set => _waited = value; }
 
     public Patience Now { get; private set; }
     /// <summary>From 0 to 1.</summary>
@@ -101,6 +108,11 @@ public sealed class TamedBeast
     public double Health { get; set; } = 1;
     /// <summary>The minute of the world's clock when it fell, or null while it stands.</summary>
     public double? FellAt { get; internal set; }
+    /// <summary>The fight's clock when it can bite again.</summary>
+    internal double NextBite { get; set; }
+    /// <summary>A bandage works for so much longer, and gives this share of its health a second.</summary>
+    public double MendsFor { get; internal set; }
+    internal double Mends { get; set; }
 }
 
 /// <summary>The beasts that follow one life. They go wild when it ends.</summary>
@@ -109,9 +121,13 @@ public sealed class Pack
     private readonly LifeState _life;
     private readonly List<TamedBeast> _companions = [];
     private readonly Dictionary<string, long> _tried = [];
-    private readonly HashSet<string> _friends = [], _friendKinds = [];
+    private readonly HashSet<string> _friends = [], _friendKinds = [], _taught = [];
     private readonly Dictionary<string, int> _wins = [];
     private long _day;
+    private bool _inside;
+    private string? _prefers;
+    /// <summary>Those who came along into the dungeon the player is in.</summary>
+    private readonly List<string> _came = [];
 
     public Pack(LifeState life) { _life = life; _day = Today; }
 
@@ -137,6 +153,9 @@ public sealed class Pack
     /// <summary>It is neutral to this life from now on. True the first time for each beast, which is when it counts for deeds.</summary>
     public bool Befriend(string who, CreatureDef beast) { _friendKinds.Add(beast.Id); return _friends.Add(who); }
 
+    /// <summary>Whether a try to tame this very beast still teaches anything. Each beast does so once, however often it is let go or asked again.</summary>
+    public bool Teaches(string who) => _taught.Add(who);
+
     /// <summary>The patience paid off: now it either follows or it doesn't. Ask <see cref="Taming.ToTame"/> first.</summary>
     /// <returns>The beast, or null when it would not. Then it can be tried again the next in-game day.</returns>
     public TamedBeast? Tame(string who, CreatureDef beast, int level, Random rng)
@@ -144,7 +163,7 @@ public sealed class Pack
         if (Taming.ToTame(_life, this, beast, who) is not TamingBar.None and var no) throw new InvalidOperationException($"{beast.Id} can't be tamed: {no}");
         if (rng.NextDouble() >= Taming.Chance(_life, beast, level)) { _tried[who] = Today; return null; }
         Befriend(who, beast); var tamed = new TamedBeast { Who = who, Kind = beast.Id, Loyalty = Spec.LoyaltyAtFirst, FedToday = true };
-        if (_companions.Count < Taming.Bond(_life)!.Companions) _companions.Add(tamed); else Mount = tamed;
+        if (_companions.Count < Taming.Bond(_life)!.Companions) { _companions.Add(tamed); if (_inside && _came.Count < Spec.CompanionsInDungeons) _came.Add(who); } else Mount = tamed;
         return tamed;
     }
 
@@ -159,6 +178,27 @@ public sealed class Pack
     /// <summary>Let it go. It stays a friend.</summary>
     public bool Release(TamedBeast beast) { if (Mount == beast) { Mount = null; return true; } return _companions.Remove(beast); }
 
+    // ---- dungeons --------------------------------------------------------------------
+
+    /// <summary>More follow than may come into a dungeon.</summary>
+    public bool MustChoose => _companions.Count > Spec.CompanionsInDungeons;
+    /// <summary>It would come along into the next dungeon, or came into this one. A fallen one can't, and then another goes.</summary>
+    public bool ComesAlong(TamedBeast beast) => _inside ? _came.Contains(beast.Who) : Chosen().Contains(beast);
+    /// <summary>It waits at the door of the dungeon the player is in. Nothing happens to it there, and it doesn't mind.</summary>
+    public bool Waits(TamedBeast beast) => _inside && beast != Mount && !_came.Contains(beast.Who);
+    /// <summary>The player's choice of who comes along.</summary>
+    public void Prefer(TamedBeast beast) => _prefers = beast.Who;
+    private IEnumerable<TamedBeast> Chosen() => _companions.Where(b => b.FellAt is null).OrderBy(b => b.Who == _prefers ? 0 : 1).Take(Spec.CompanionsInDungeons);
+
+    /// <summary>Say it whenever the player may have gone into a dungeon or come out of one. Who comes along is settled at the door.</summary>
+    /// <returns>True when that changed something.</returns>
+    public bool Within(bool dungeon)
+    {
+        if (dungeon == _inside) return false;
+        _came.Clear(); if (dungeon) _came.AddRange(Chosen().Select(b => b.Who));
+        _inside = dungeon; return true;
+    }
+
     // ---- loyalty ---------------------------------------------------------------------
 
     /// <summary>One meal a day. False when it doesn't eat this, or has eaten today.</summary>
@@ -169,7 +209,7 @@ public sealed class Pack
     }
 
     /// <summary>The tamer hurt a calm beast, and every one of theirs saw it.</summary>
-    public void SawCruelty() { foreach (var b in All.ToList()) Change(b, Spec.LoyaltyHurtCalmBeast); }
+    public void SawCruelty() { foreach (var b in All.Where(b => !Waits(b)).ToList()) Change(b, Spec.LoyaltyHurtCalmBeast); }
 
     private void Change(TamedBeast beast, double by) { beast.Loyalty = Math.Clamp(beast.Loyalty + by, 0, 100); if (beast.Loyalty <= 0) Leave(beast); }
     private void Leave(TamedBeast beast) { if (Release(beast)) Left?.Invoke(beast); }
@@ -178,7 +218,7 @@ public sealed class Pack
     public void Advance()
     {
         foreach (var b in All.Where(b => b.FellAt is { } at && _life.ClockMinutes - at >= Spec.RevivalMinutes).ToList()) Leave(b);
-        for (; _day < Today; _day++) foreach (var b in All.Where(b => b.FellAt is null).ToList()) { var hungry = !b.FedToday; b.FedToday = false; if (hungry) Change(b, Spec.LoyaltyHungry); }
+        for (; _day < Today; _day++) foreach (var b in All.Where(b => b.FellAt is null).ToList()) { var hungry = !b.FedToday; b.FedToday = false; if (hungry && !Waits(b)) Change(b, Spec.LoyaltyHungry); }
     }
 
     // ---- fighting --------------------------------------------------------------------
@@ -186,7 +226,7 @@ public sealed class Pack
     // A beast that follows keeps the skill in use, so the skill can't fall dormant while its owner is away.
     private BondSpec? Bond => Spec.Bonds.LastOrDefault(b => _life.Skills.ContainsKey(b.Key)).Value;
 
-    public bool Fights(TamedBeast beast) => Bond is not null && _companions.Contains(beast) && beast.FellAt is null && beast.Loyalty >= Spec.LoyaltyToFight;
+    public bool Fights(TamedBeast beast) => Bond is not null && _companions.Contains(beast) && !Waits(beast) && beast.FellAt is null && beast.Loyalty >= Spec.LoyaltyToFight;
     public bool Carries => Mount is { FellAt: null } m && m.Loyalty >= Spec.LoyaltyToFight;
 
     /// <summary>What one bite is worth. A fallen one still counts as half of the pair, so the other doesn't grow stronger by its fall.</summary>
@@ -202,7 +242,7 @@ public sealed class Pack
     public void Hurt(TamedBeast beast, double damage)
     {
         if (beast.FellAt is not null || MaxHp <= 0) return;
-        beast.Health = Math.Max(0, beast.Health - damage / MaxHp); if (beast.Health <= 0) beast.FellAt = _life.ClockMinutes;
+        beast.Health = Math.Max(0, beast.Health - damage / MaxHp); if (beast.Health <= 0) { beast.FellAt = _life.ClockMinutes; beast.MendsFor = 0; }
     }
 
     public void Revive(TamedBeast beast, double health) { if (beast.FellAt is null) return; beast.FellAt = null; beast.Health = health; }
@@ -220,8 +260,9 @@ public sealed class Pack
         {
             var who = k.Text(b?.Who ?? ""); var kind = k.Text(b?.Kind ?? ""); if (!Spec.Beasts.ContainsKey(kind)) throw new UnknownContentException(kind);
             b ??= new TamedBeast { Who = who, Kind = kind }; b.Loyalty = k.It(b.Loyalty); b.FedToday = k.It(b.FedToday); b.Health = k.It(b.Health);
-            b.FellAt = k.It(b.FellAt is not null) ? k.It(b.FellAt ?? 0) : null; return b;
+            b.FellAt = k.It(b.FellAt is not null) ? k.It(b.FellAt ?? 0) : null; b.NextBite = k.It(b.NextBite); b.MendsFor = k.It(b.MendsFor); b.Mends = k.It(b.Mends); return b;
         }
         k.All(_companions, b => One(b)); Mount = k.Maybe(Mount, One); k.All(_tried, k.Text, k.It); k.All(_friends); k.All(_friendKinds); k.All(_wins, k.Text, k.It); _day = k.It(_day);
+        k.All(_taught); _prefers = k.It(_prefers); _inside = k.It(_inside); k.All(_came, k.Text);
     }
 }

@@ -117,13 +117,15 @@ public sealed partial class LiveCombat
         var stats = LifeEngine.Derive(Life); var damage = Formulas.Damage(Spec.Combat, it.Power * it.Stacks, it.By?.Lf ?? 1, Formulas.Mitigation(Spec.Combat, stats.Armor + BoostOf("armor") * stats.AttackScalar, stats.LevelFactor)) * Variance();
         if (id == "burn" && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - _c.Config.Assumed.SkillEffects.FireResistanceReduction;
         damage -= WardTakes(damage); _meldedUntil = 0; Wake();
-        Life.Hp = Math.Max(!InFight || it.By is { } by && GiftKeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); Harmed?.Invoke(null, id, damage);
+        Life.Hp = Math.Max(!InFight || it.By is { } by && GiftKeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); ThrownOff(); Harmed?.Invoke(null, id, damage);
         if (!InFight) return;
         _lastBlow = Time; _result.DamageTaken += damage; if (id == "burn") _result.FireDamage += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         if (Fallen) Falls(it.By);
     }
 
     /// <summary>Damage wakes the player.</summary>
+    /// <summary>Any harm would wake it.</summary>
+    public bool Sleeps(Foe foe) => _ailing.TryGetValue(foe, out var a) && a.Running.Keys.Any(id => Status.Effects[id].EndsWhenHurt);
     private void Wake() => Wake(_own);
     private void Wake(Ailing a) { foreach (var id in a.Running.Keys.Where(id => Status.Effects[id].EndsWhenHurt).ToList()) { a.Running.Remove(id); a.ControlEnds = Math.Min(a.ControlEnds, Time); } }
 }
