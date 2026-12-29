@@ -28,6 +28,7 @@
         "rarityDrawWeights",
         "economy",
         "pvp",
+        "sparing",
         "karma",
         "items",
         "status",
@@ -171,6 +172,17 @@
             "betweenPlayersSeconds": { "type": "number", "minimum": 0 },
             "worksOn": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
             "firstThings": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } }
+          }
+        },
+        "sparing": {
+          "type": "object",
+          "required": [ "belowHp", "coinShare", "staysAwayDays" ],
+          "additionalProperties": false,
+          "properties": {
+            "_comment": { "type": "string" },
+            "belowHp": { "type": "number", "minimum": 0, "maximum": 1 },
+            "coinShare": { "type": "number", "minimum": 0, "maximum": 1 },
+            "staysAwayDays": { "type": "number", "minimum": 0 }
           }
         },
         "karma": {

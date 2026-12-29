@@ -95,6 +95,9 @@
               "type": "string"
             }
           },
+          "givesUp": {
+            "enum": [ "surrenders", "flees" ]
+          },
           "drops": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*$"

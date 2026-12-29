@@ -89,6 +89,16 @@ public sealed class PvpAssumed
     public int ContestedInDuskMinTier { get; set; }
 }
 
+/// <summary>Numbers tab, Sparing and promises.</summary>
+public sealed class SparingSpec
+{
+    /// <summary>Whoever can give up does so below this share of their health.</summary>
+    public double BelowHp { get; set; }
+    /// <summary>What part of their coin those who surrender hand over.</summary>
+    public double CoinShare { get; set; }
+    public double StaysAwayDays { get; set; }
+}
+
 /// <summary>Numbers tab, Karma values.</summary>
 public sealed class KarmaSpec
 {

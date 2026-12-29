@@ -35,7 +35,7 @@ public static class Evolution
     private static bool Possible(ContentSet c, RaceDef race, Clause cl)
     {
         var here = c.Config.Assumed.Slice.Deeds;
-        if (cl.PacifismGte is not null || cl.Owns is not null) return false;   // nothing can be spared here, and no form asks for a skill yet
+        if (cl.Owns is not null) return false;   // no form asks for a skill yet
         if (cl.TopAffinityAny is { } tags && !tags.Any(t => here.Affinities.Contains(t) || t == "absorb" && race.Kind == "slime")) return false;
         if (cl.Counter is { } counter && !(here.Counters.Contains(counter) || counter == Counters.Absorbs && race.Kind == "slime")) return false;
         if (cl.Distinct is { } set && here.Distinct.GetValueOrDefault(set) < cl.DistinctGte) return false;

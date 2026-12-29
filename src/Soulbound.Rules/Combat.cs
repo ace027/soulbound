@@ -11,7 +11,14 @@ public sealed class Foe
     public double NextAttack { get; set; }
     /// <summary>How much of a spirit is in the material world, 0 to 100. It decides what share of a physical blow lands. Bodies are always whole. The simulator leaves it at 100.</summary>
     public double Manifestation { get; set; } = 100;
-    public bool Alive => Hp > 0;
+    /// <summary>It was nearly beaten and strikes no more. What happens to it is up to the player.</summary>
+    public bool GaveUp { get; set; }
+    /// <summary>It gave up and was let go, so it is out of the fight alive.</summary>
+    public bool Spared { get; set; }
+    /// <summary>Still there to be struck.</summary>
+    public bool Alive => Hp > 0 && !Spared;
+    /// <summary>Still there, and still fighting.</summary>
+    public bool Fights => Alive && !GaveUp;
 }
 
 public sealed class FightOptions
@@ -20,6 +27,8 @@ public sealed class FightOptions
     public double FleeBelowHp { get; init; } = 0.2;
     /// <summary>Chance that a retreat check is skipped (the bot hesitates), so retreats are never perfect.</summary>
     public double RetreatMistakeChance { get; init; }
+    /// <summary>How likely the player lets a foe go that has given up.</summary>
+    public double LetsGoChance { get; init; }
     public bool Ambush { get; init; }
     public bool RangedOpener { get; init; }
     public bool Daytime { get; init; } = true;
@@ -55,6 +64,7 @@ public sealed class FightResult
     public Dictionary<string, int> SkillUses { get; } = new();
     public HashSet<string> HitBy { get; } = new();
     public List<Foe> Killed { get; } = [];
+    public List<Foe> Spared { get; } = [];
     public string? KilledBy { get; set; }
 }
 
@@ -123,16 +133,28 @@ public static class Combat
             return d;
         }
 
+        // Those who are nearly beaten stop fighting, and the player lets them go or doesn't.
+        void GiveUp()
+        {
+            foreach (var f in foes)
+            {
+                if (!f.Fights || f.Def.GivesUp is null || f.Hp >= spec.Sparing.BelowHp * f.MaxHp) continue;
+                f.GaveUp = true; f.NextAttack = double.PositiveInfinity;
+                if (rng.NextDouble() < o.LetsGoChance) { f.Spared = true; res.Spared.Add(f); }
+            }
+        }
+        Foe? Target() => foes.FirstOrDefault(f => f.Fights) ?? foes.FirstOrDefault(f => f.Alive);
+
         if (o.RangedOpener && l.Race is { Kind: "body", NoHands: false })
         {
             var shots = 3;
-            for (var i = 0; i < shots; i++) { var tgt = foes.FirstOrDefault(f => f.Alive); if (tgt is null) break; var shot = PlayerDamage(tgt, ac.BasicAttackPower, true); tgt.Hp -= shot; res.PlayerDamage += shot; res.TotalDamage += shot; res.RangedHits++; }
+            for (var i = 0; i < shots; i++) { var tgt = Target(); if (tgt is null) break; var shot = PlayerDamage(tgt, ac.BasicAttackPower, true); tgt.Hp -= shot; res.PlayerDamage += shot; res.TotalDamage += shot; res.RangedHits++; GiveUp(); }
             t = shots * ac.PlayerAttackIntervalSeconds; nextPlayer = t;
             foreach (var f in foes) f.NextAttack += t;
-            foreach (var f in foes.Where(f => !f.Alive && !res.Killed.Contains(f))) res.Killed.Add(f);
+            foreach (var f in foes.Where(f => f.Hp <= 0 && !res.Killed.Contains(f))) res.Killed.Add(f);
         }
         if (o.Ambush && !LifeEngine.IsActive(l, "danger_sense"))
-            for (var k = 0; k < ac.AmbushFreeAttacks; k++) foreach (var f in foes.Where(f => f.Alive)) FoeAttack(f);
+            for (var k = 0; k < ac.AmbushFreeAttacks; k++) foreach (var f in foes.Where(f => f.Fights)) FoeAttack(f);
 
         while (hp > 0 && foes.Any(f => f.Alive) && t < ac.MaxFightSeconds)
         {
@@ -141,7 +163,7 @@ public static class Combat
             var dt = Math.Max(0, next - t); t = next;
             if (!st.Spirit) motes = Math.Min(st.MaxMotes, motes + spec.Mana.FlowMotesPerSecond * density * dt);
             if (st.Spirit) hp -= drain * dt;
-            var alive = foes.Count(f => f.Alive);
+            var alive = foes.Count(f => f.Fights);
             if (alive > 1) will = Math.Min(maxWill, will + Math.Min(alive - 1, spec.Will.ExtraFoeCap) * spec.Will.ExtraFoePerSecond * dt);
 
             if (nextPlayer <= nextFoe.NextAttack)
@@ -154,11 +176,11 @@ public static class Combat
                 }
                 var power = skill?.Power ?? ac.BasicAttackPower;
                 var physical = skill is null || skill.System == "will";
-                var targets = skill is { Target: "area" } ? foes.Where(f => f.Alive).ToList() : [foes.First(f => f.Alive)];
+                var targets = skill is { Target: "area" } ? foes.Where(f => f.Alive).ToList() : [Target()!];
                 foreach (var tg in targets) { var dealt = PlayerDamage(tg, power, physical); tg.Hp -= dealt; res.PlayerDamage += dealt; res.TotalDamage += dealt; }
                 for (var a = 1; a < o.PartySize; a++)
                 {
-                    var tg = foes.FirstOrDefault(f => f.Alive);
+                    var tg = Target();
                     if (tg is null) break;
                     var ally = PlayerDamage(tg, power, physical) * asm.Party.AllyDamageRatio; tg.Hp -= ally; res.TotalDamage += ally;
                 }
@@ -172,7 +194,8 @@ public static class Combat
                 }
                 var lowMult = hp / st.MaxHp < spec.Will.LowHpThreshold ? spec.Will.LowHpMultiplier : 1;
                 will = Math.Min(maxWill, will + spec.Will.Hit * lowMult);
-                foreach (var f in foes.Where(f => !f.Alive && !res.Killed.Contains(f))) res.Killed.Add(f);
+                foreach (var f in foes.Where(f => f.Hp <= 0 && !res.Killed.Contains(f))) res.Killed.Add(f);
+                GiveUp();
                 nextPlayer += ac.PlayerAttackIntervalSeconds;
             }
             else
@@ -181,7 +204,7 @@ public static class Combat
                 nextFoe.NextAttack += ac.CreatureAttackIntervalSeconds;
             }
 
-            if (hp > 0 && hp / st.MaxHp < o.FleeBelowHp && t - lastFlee >= ac.FleeAttemptIntervalSeconds && foes.Any(f => f.Alive))
+            if (hp > 0 && hp / st.MaxHp < o.FleeBelowHp && t - lastFlee >= ac.FleeAttemptIntervalSeconds && foes.Any(f => f.Fights))
             {
                 lastFlee = t;
                 var hesitated = o.RetreatMistakeChance > 0 && rng.NextDouble() < o.RetreatMistakeChance;   // no attempt this time

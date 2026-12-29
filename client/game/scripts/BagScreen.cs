@@ -42,7 +42,7 @@ public partial class BagScreen : CanvasLayer
         _content = content; _fight = fight; _shop = shop; Layer = 4; var serves = !shop || Merchant.Serves(Life, outside);
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
-        var title = _title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = shop ? Shop("heading") : Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
+        var title = _title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = shop ? Shop(outside ? "heading.outside" : "heading") : Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
         var intro = _intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = !serves ? "" : shop ? Shop(Reputation.TierOf(Life, Reputation.TownRuler) >= Tier.Trusted ? "intro.trusted" : "intro") : Say("intro"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(900, 22));
         _coin = Hud.Text(Hud.Title, 22, Hud.Gold); _weight = Hud.Text(Hud.Strong, 13, Hud.Ink); foreach (var l in new[] { _coin, _weight }) l.HorizontalAlignment = HorizontalAlignment.Right;
         Ui.Pin(_all, _coin, 1, 0, new Vector2(-428, 20), new Vector2(400, 30)); Ui.Pin(_all, _weight, 1, 0, new Vector2(-628, 54), new Vector2(600, 20));

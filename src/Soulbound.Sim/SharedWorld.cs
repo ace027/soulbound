@@ -184,6 +184,12 @@ public sealed class SharedWorld
         }
     }
 
+    /// <summary>Those who surrender hand over half their coin, and nothing else. A beast that runs leaves nothing.</summary>
+    public void OnSpared(BotAgent bot, List<Foe> spared, int party)
+    {
+        if (On.Economy) foreach (var foe in spared) if (foe.Def.Surrenders) Earn(bot, Economy.CreatureCoin(_c.Config.Spec.Economy, foe.Def.Tier, party) * _c.Config.Spec.Sparing.CoinShare, "creature drops");
+    }
+
     public void OnGather(BotAgent bot)
     {
         if (!On.Economy) return;

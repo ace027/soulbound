@@ -540,6 +540,12 @@
         "shard": 15
       }
     },
+    "sparing": {
+      "_comment": "Numbers tab, Sparing and promises (first values, not yet played). Which creatures surrender and which flee is in the creature files.",
+      "belowHp": 0.2,
+      "coinShare": 0.5,
+      "staysAwayDays": 1
+    },
     "karma": {
       "_comment": "Numbers tab, Karma values (first values, not yet played). A pull is points / (points + softening). Kindness is one everyday mercy, once per in-game day.",
       "kindness": 1,
@@ -1196,6 +1202,7 @@
       "dodgeCooldownSeconds": 0.8,
       "staggerSeconds": 1.2,
       "leaveFightSeconds": 8,
+      "giveUpGraceSeconds": 1,
       "driftTouchedWillMultiplier": 0.8,
       "battleCrySeconds": 0.6,
       "battleCryMeters": 10,
@@ -1260,8 +1267,8 @@
       "huntFrenzySpeed": 1.25,
       "huntFrenzySeconds": 5,
       "deeds": {
-        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social"],
-        "counters": ["kills", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits"],
+        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social", "mercy"],
+        "counters": ["kills", "spares", "night_spares", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits"],
         "distinct": { "species": 8 }
       }
     },

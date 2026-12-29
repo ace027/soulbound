@@ -36,7 +36,7 @@ public sealed partial class LiveCombat
     private void Settle()
     {
         foreach (var (foe, known) in _wronged) if (!known && foe.Alive) Deed(foe.Def.Faction!, "struck", _cameForMe.Contains(foe));
-        if (!Fallen && NearTown?.Invoke() == true) foreach (var foe in _result.Killed) if (foe.Def.Faction is null && foe.Def.AttacksFirst(Life)) Tell(Reputation.SmallDeed(Life, Reputation.TownRuler));
+        if (!Fallen && NearTown?.Invoke() == true) foreach (var foe in _result.Killed.Concat(_result.Spared)) if (foe.Def.Faction is null && foe.Def.AttacksFirst(Life)) Tell(Reputation.SmallDeed(Life, Reputation.TownRuler));
         _wronged.Clear(); _cameForMe.Clear();
     }
 }

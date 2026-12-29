@@ -2942,6 +2942,7 @@
     "ui.shop.buy": "FOR SALE",
     "ui.shop.buy_one": "Buy for {0}",
     "ui.shop.heading": "Market stall",
+    "ui.shop.heading.outside": "The trader at the gate",
     "ui.shop.intro": "The Crown doesn't trust you yet, so everything here costs a tenth more than listed. Merchants pay two fifths.",
     "ui.shop.intro.trusted": "You pay the listed price, and get two fifths of it for what you sell. Worn things are worth less.",
     "ui.shop.poor": "You need {0} more coin",

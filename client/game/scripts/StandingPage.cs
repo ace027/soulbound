@@ -15,11 +15,11 @@ public partial class BagScreen
 
     private void LayStanding()
     {
-        _standing = true; _picked = null; _card.Visible = false; _middle.OffsetBottom = -140; _title.Text = Say("standing"); _intro.Text = Say("standing.intro"); Standing!.Text = Say("heading"); Open.Clear(); Actions.Clear(); Rows.Clear();
+        _standing = true; _picked = null; _card.Visible = false; _middle.OffsetBottom = -82; Beside(true); _title.Text = Say("standing"); _intro.Text = Say("standing.intro"); Standing!.Text = Say("heading"); Open.Clear(); Actions.Clear(); Rows.Clear();
         foreach (var old in _columns.GetChildren()) { _columns.RemoveChild(old); old.QueueFree(); }
         var set = _content.Factions; string Names(string[] ids) => string.Join(", ", ids.Select(id => _content.Name("faction", id)));
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill }; var rows = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
-        rows.AddThemeConstantOverride("h_separation", 14); rows.AddThemeConstantOverride("v_separation", 10); scroll.AddChild(rows); _columns.AddChild(scroll);
+        rows.AddThemeConstantOverride("h_separation", 14); rows.AddThemeConstantOverride("v_separation", 8); scroll.AddChild(rows); _columns.AddChild(scroll);
         foreach (var f in set.Factions)
         {
             var at = Reputation.Of(Life, f.Id); var tier = Reputation.TierOf(Life, f.Id); var name = Hud.Text(Hud.Title, 17, Hud.Ink); name.Text = _content.Name("faction", f.Id); name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -31,5 +31,8 @@ public partial class BagScreen
         Standing.GrabFocus();
     }
 
-    private void LeaveStanding() { _standing = false; _card.Visible = true; _middle.OffsetBottom = -196; _title.Text = Say("heading"); _intro.Text = Say("intro"); Standing!.Text = Say("standing"); Lay(null); }
+    /// <summary>The page of factions needs the height, so its button moves beside the other one.</summary>
+    private void Beside(bool on) => (Standing!.OffsetLeft, Standing.OffsetRight, Standing.OffsetTop, Standing.OffsetBottom) = on ? (252, 462, -66, -24) : (28, 238, -118, -76);
+
+    private void LeaveStanding() { _standing = false; _card.Visible = true; _middle.OffsetBottom = -196; Beside(false); _title.Text = Say("heading"); _intro.Text = Say("intro"); Standing!.Text = Say("standing"); Lay(null); }
 }

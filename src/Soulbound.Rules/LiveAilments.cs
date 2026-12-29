@@ -32,7 +32,7 @@ public sealed partial class LiveCombat
     /// <summary>Put an effect on a foe. False if it does nothing to this one, or not again so soon.</summary>
     public bool Inflict(Foe foe, string effect, double power = 0, int stacks = 1)
     {
-        var def = Status.Effects[effect]; if (!foe.Alive || Fallen || def.NotOn.Contains(foe.Def.Tier)) return false;
+        var def = Status.Effects[effect]; if (!foe.Fights || Fallen || def.NotOn.Contains(foe.Def.Tier)) return false;
         Join(foe); if (!_ailing.TryGetValue(foe, out var a)) _ailing[foe] = a = new Ailing();
         if (a.Begin(Status, effect, Time, power, stacks, def.Control ? Status.ControlOnTier.GetValueOrDefault(foe.Def.Tier, 1) : 1) <= 0) return false;
         if (def.Helpless) foe.NextAttack = Math.Max(foe.NextAttack, a.Running[effect].Until);
@@ -41,7 +41,7 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>What a skill does to a foe besides hurting it. <paramref name="power"/> is that of the whole hit.</summary>
-    private void Inflict(Foe foe, SkillDef skill, double power) { if (skill.Inflicts is { } i && foe.Alive) Inflict(foe, i.Status, power * i.Share, i.Stacks); }
+    private void Inflict(Foe foe, SkillDef skill, double power) { if (skill.Inflicts is { } i && foe.Fights) Inflict(foe, i.Status, power * i.Share, i.Stacks); }
     /// <summary>How much of a skill's power lands at once.</summary>
     private static double AtOnce(SkillDef skill) => 1 - (skill.Inflicts?.Share ?? 0);
 

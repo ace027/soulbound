@@ -44,6 +44,8 @@ public sealed partial class LiveCombat
 
         // whom the player has wronged
         if (k.Since(4)) { k.All(_cameForMe, k.Who); k.All(_wronged, k.Who, k.It); }
+        // who gave up when, and who of them was let go
+        if (k.Since(4)) { k.All(_gaveUp, k.Who, k.It); k.All(_result.Spared, k.Who); }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)

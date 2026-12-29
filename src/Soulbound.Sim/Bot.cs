@@ -407,6 +407,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var target = pool[bot.Rng.Next(pool.Count)];
         l.Bump(Counters.Spares);
         if (!IsDaytime(bot)) l.Bump(Counters.NightSpares);
+        if (target.Surrenders) Karma.Kindness(l);   // talked out of a fight
         Event(bot, TagsOf("spare"), "spare", WordsRisk(bot), Formulas.Context("spare", target.Id, bot.Region), s.Outcome.Success, CreatureTier(target));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
@@ -728,13 +729,13 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var foes = Enumerable.Range(0, packSize).Select(_ => Combat.MakeFoe(_c, def2, foeLevel)).ToList();
         var opts = new FightOptions
         {
-            Region = region, FleeBelowHp = P.FleeBelowHp, RetreatMistakeChance = P.RetreatMistakeChance, Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party, WeaponMultiplier = _world?.WeaponMultiplier(bot) ?? 1,
+            Region = region, FleeBelowHp = P.FleeBelowHp, RetreatMistakeChance = P.RetreatMistakeChance, LetsGoChance = _cfg.Assumed.Bots.LetsGoChance ?? P.BranchAffinity.GetValueOrDefault("spare"), Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party, WeaponMultiplier = _world?.WeaponMultiplier(bot) ?? 1,
             RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
         };
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);
         Encounters.Apply(_c, l, res, foes, opts, startFrac, rng);
-        _world?.OnKills(bot, res.Killed, chosen.Party);
+        _world?.OnKills(bot, res.Killed, chosen.Party); _world?.OnSpared(bot, res.Spared, chosen.Party);
         if (chosen.Party > 1)
         {
             bot.PartyFights++; bot.PartyWon += res.Won ? 1 : 0; bot.PartyFled += res.Fled ? 1 : 0; bot.PartyDied += res.Died ? 1 : 0; bot.PartyShareSum += res.PlayerShare;
