@@ -9,7 +9,7 @@ namespace Soulbound.Game;
 public struct Intent
 {
     public Vector3 Move;
-    public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift, Evolve, Weave, Arrange;
+    public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift, Evolve, Weave, Arrange, Bag;
     /// <summary>Where the view points, flat. A spell goes to the foe nearest to it. Zero means the foe nearest to the player.</summary>
     public Vector3 Aim;
     /// <summary>The place on the skill bar being used, from 1. 0 is none.</summary>
@@ -57,6 +57,7 @@ public partial class Player : Actor
     private Vector3 _aim;
     private int _slot;
     private MeshInstance3D? _sword, _face;
+    private Held _held = null!;
 
     public IReadOnlyList<Creature> Creatures { get; set; } = [];
     public bool Down { get; private set; }
@@ -76,6 +77,8 @@ public partial class Player : Actor
     public event Action<SkillUse>? Refused;
     /// <summary>A spell left the hand: from where, which way, and toward whom, if anyone.</summary>
     public event Action<Bolt, Vector3, Vector3, Creature?>? Cast;
+    /// <summary>An arrow left the bow: from where, which way, and toward whom, if anyone.</summary>
+    public event Action<Swing, Vector3, Vector3, Creature?>? Loosed;
     /// <summary>A spell was lost before it was done.</summary>
     public event Action? BrokeOff;
     public bool Attacking => _swing is not null || _strike is not null || _cast is not null;
@@ -92,7 +95,7 @@ public partial class Player : Actor
         _fight = fight; _effects = effects; _body = body;
         Load(world, body.Model, "idle", "ready", "walk", "run", "sprint", "fall", "guard");
         AddChild(_feet = new Feet().Setup(0.32f, Math.Max(1.1f, 1.7f * Tall))); Model.Scale = body.Stretch;
-        _sword = Part("sword"); _face = Part("face"); Aura = new SoulAura(Parts, soul);
+        _sword = Part("sword"); _face = Part("face"); _held = new Held(Bones, _sword); Aura = new SoulAura(Parts, soul);
         Show("idle", 0);
     }
 
@@ -118,7 +121,7 @@ public partial class Player : Actor
         _aim = want.Aim; Aura.Step(dt);
         _busy -= dt; _dodge -= dt; if (_leap <= 0 && _leapSpeed > 0) { _leapSpeed = 0; _velocity = Vector3.Zero; } _wantSwing -= dt; _wantSkill -= dt; _drawn -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * 14);
         var armed = _fight.InFight || _drawn > 0 || Attacking || _fight.Guarding;
-        if (_sword is not null && _sword.Visible != armed) { _sword.Visible = armed; if (armed) _effects.Glint(HandPosition()); }
+        if (_held.Show(_fight.Life, armed)) _effects.Glint(HandPosition());
         if (_fight.InFight) _drawn = 2.5f;
 
         var move = Down ? Vector3.Zero : want.Move.LimitLength(1);
@@ -140,11 +143,11 @@ public partial class Player : Actor
         var speed = Vector3.Zero;
         if (_leap > 0) { var step = Mathf.Min(_leap, _leapSpeed * dt); _leap -= step; speed = _leapWay * step / dt; _velocity = speed; }
         else if (_dodge > 0) speed = _dodgeWay * Mathf.Lerp(3.5f, 12.5f, Mathf.Clamp(_dodge / DodgeSeconds, 0, 1));
-        else if (_swing is not null) speed = StepSwing(dt);
+        else if (_swing is not null) speed = StepSwing(dt, move);
         else if (_strike is not null) speed = StepStrike(dt);
         else if (_cast is not null) speed = StepCast(dt, move);
         else if (_fight.Guarding) { speed = move * 1.7f; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
-        else if (move.LengthSquared() > 0.01f) { speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : Run) * (float)_fight.MoveMultiplier; if (want.Sprint) _fight.Sprinted(dt); TurnToward(YawTo(move), 13, dt); }
+        else if (move.LengthSquared() > 0.01f) { want.Sprint &= !_fight.Overloaded; speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : Run) * (float)_fight.MoveMultiplier; if (want.Sprint) _fight.Sprinted(dt); TurnToward(YawTo(move), 13, dt); }
 
         var ease = _dodge > 0 || Attacking ? 40 : _grounded ? 14 : 3.5f;
         _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
@@ -185,14 +188,30 @@ public partial class Player : Actor
     private void StartSwing(Swing swing, Vector3 move)
     {
         _swing = swing; _swingAge = 0; _swingDone = false; _wantSwing = 0; _drawn = 2.5f; _busy = 0;
+        if (swing.Shot) { _target = Aimed((float)_fight.Range); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero) Yaw = YawTo(_aim); Show("guard", 0.08f); return; }
         var foe = Nearest(5.5f);
         if (foe is not null && (move.LengthSquared() < 0.01f || move.Normalized().Dot((foe.Position - Position).Normalized()) > 0.1f)) Yaw = YawTo(foe.Position - Position);
         else if (move.LengthSquared() > 0.01f) Yaw = YawTo(move);
         Show($"swing{swing.Step + 1}", 0.05f, (float)(_fight.Life.Content.Config.Assumed.LiveCombat.SwingSeconds[swing.Step] / swing.Seconds));
     }
 
-    private Vector3 StepSwing(float dt)
+    /// <summary>A bow is drawn on the move, slowly, and lets go where a blade would land.</summary>
+    private Vector3 StepShot(float dt, Vector3 move)
     {
+        var length = (float)_swing!.Seconds; _swingAge += dt; if (_target is { } t && (!IsInstanceValid(t) || !t.Solid)) _target = Aimed((float)_fight.Range);
+        TurnToward(YawTo(_target is { } foe ? foe.Position - Position : _aim != Vector3.Zero ? _aim : Facing), 12, dt);
+        if (!_swingDone && _swingAge >= HitAt[_swing.Step] * length)
+        {
+            _swingDone = true; _guardShown = false; Show("swing2", 0.03f, 1.5f); var from = Position + Vector3.Up * 1.35f * Tall + Facing * 0.45f; var to = _target?.Middle ?? Ahead();
+            if (Clear(from)) Loosed?.Invoke(_swing, from, to - from, _target);   // never through a wall one stands against
+        }
+        if (_swingAge >= length) _swing = null;
+        return move * 1.7f;
+    }
+
+    private Vector3 StepSwing(float dt, Vector3 move)
+    {
+        if (_swing!.Shot) return StepShot(dt, move);
         var length = (float)_swing!.Seconds; var hit = HitAt[_swing.Step] * length;
         _swingAge += dt;
         if (!_swingDone && _swingAge >= hit - 0.05f && _swingAge - dt < hit - 0.05f) _effects.Slash(this, _swing.Step, Tall, Trail);
@@ -202,7 +221,7 @@ public partial class Player : Actor
             foreach (var b in Creatures)
             {
                 var to = b.Position - Position; if (Mathf.Abs(to.Y) > 3) continue; to.Y = 0; var gap = to.Length() - b.Bulk;
-                if (!b.Solid || gap > SwingReach - 0.6f || Mathf.RadToDeg(Facing.AngleTo(to)) > SwingHalfAngle) continue;
+                if (!b.Solid || gap > SwingReach + (float)_fight.Reach - 0.6f || Mathf.RadToDeg(Facing.AngleTo(to)) > SwingHalfAngle) continue;
                 var damage = _fight.SwingLands(b.Foe, b.OffFace(Position));
                 if (damage > 0) Struck?.Invoke(b, damage, _swing.Step);
             }
@@ -210,8 +229,8 @@ public partial class Player : Actor
         if (_swingAge >= length) { _swing = null; return Vector3.Zero; }
         // Close the gap before the blade arrives, but never push into the foe.
         if (_swingAge > hit) return Vector3.Zero;
-        var foe = Nearest(5.5f); var room = foe is null ? 1.1f : Mathf.Clamp(foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall, 0, 2.4f);
-        return Facing * Mathf.Min(room / Mathf.Max(hit - _swingAge, 0.05f), 11);
+        var foe = Nearest(5.5f); var room = foe is null ? 1.1f : Mathf.Clamp(foe.Position.DistanceTo(Position) - foe.Bulk - 0.75f * Tall - (float)_fight.Reach, 0, 2.4f);
+        return Facing * Mathf.Min(room / Mathf.Max(hit - _swingAge, 0.05f), 11 * (float)_fight.Quicker);
     }
 
     // ---- skills --------------------------------------------------------------
@@ -231,7 +250,7 @@ public partial class Player : Actor
         if (leaps) { Leap(id, move); return true; }
         if (id == "mana_shield") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.08f); Shielded?.Invoke(); return true; }
         if (cry) { _busy = (float)_fight.Life.Content.Config.Assumed.LiveCombat.BattleCrySeconds; Show("parry", 0.05f, 0.55f); Cried?.Invoke(reached); return true; }
-        if (bolt) { _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _target = Aimed(); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero) Yaw = YawTo(_aim); Show("guard", 0.12f); return true; }
+        if (bolt) { _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _target = Aimed(BoltMeters); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero) Yaw = YawTo(_aim); Show("guard", 0.12f); return true; }
         _strike = _fight.CurrentTechnique; _strikeAge = 0; _target = target; _busy = 0; Yaw = YawTo(target!.Position - Position);
         var tint = _fight.IsSpell(id) ? Aspects.Tint(_fight.Life.Content.Skills[id].Aspect) : Gold; _glow = tint;
         _look = StrikeLook.Of(id); if (_look.False is { } trick) Show(trick.Clip, 0.05f, 0.10f / trick.Seconds); else Show(_look.Clip, 0.06f, _look.TopOfClip / _look.Wind); Flash(tint, 0.45f);
@@ -264,7 +283,7 @@ public partial class Player : Actor
         if (before < hit && _strikeAge >= hit)
         {
             var to = gone ? Vector3.Zero : foe.Position - Position; var level = Mathf.Abs(to.Y) < 3; to.Y = 0;
-            if (!gone && level && to.Length() - foe.Bulk < SwingReach && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe, foe.OffFace(Position)) is > 0 and var damage) StruckHard?.Invoke(foe, damage, _strike!.Id);
+            if (!gone && level && to.Length() - foe.Bulk < SwingReach + (float)_fight.Reach && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe, foe.OffFace(Position)) is > 0 and var damage) StruckHard?.Invoke(foe, damage, _strike!.Id);
             _effects.Dust(Position + Facing * 1.3f, 14);
         }
         if (_strikeAge >= (float)_strike!.Seconds) { _strike = null; return Vector3.Zero; }
@@ -276,7 +295,7 @@ public partial class Player : Actor
     private Vector3 StepCast(float dt, Vector3 move)
     {
         var tint = Aspects.Tint(_fight.Life.Content.Skills[_cast!.Id].Aspect); var before = _castAge; _castAge += dt;
-        if (_target is { } t && (!IsInstanceValid(t) || !t.Solid)) _target = Aimed();
+        if (_target is { } t && (!IsInstanceValid(t) || !t.Solid)) _target = Aimed(BoltMeters);
         var way = _target is { } foe ? foe.Position - Position : _aim != Vector3.Zero ? _aim : Facing; TurnToward(YawTo(way), 12, dt);
         if (_fight.Release() is { } bolt)
         {
@@ -296,10 +315,12 @@ public partial class Player : Actor
 
     private void BreakOff() { if (_cast is null) return; _cast = null; _guardShown = false; BrokeOff?.Invoke(); }
 
-    /// <summary>Who a spell is meant for: the foe closest to where the view points, or simply the closest one.</summary>
-    private Creature? Aimed()
+    private float BoltMeters => (float)_fight.Life.Content.Config.Assumed.LiveCombat.BoltMeters;
+
+    /// <summary>Who a spell or an arrow is meant for: the foe closest to where the view points, or simply the closest one.</summary>
+    private Creature? Aimed(float meters)
     {
-        const float wide = 0.45f; var meters = (float)_fight.Life.Content.Config.Assumed.LiveCombat.BoltMeters; if (_aim == Vector3.Zero) return Nearest(meters, seen: true);
+        const float wide = 0.45f; if (_aim == Vector3.Zero) return Nearest(meters, seen: true);
         Creature? best = null; var least = float.MaxValue;
         foreach (var c in Creatures)
         {
@@ -379,7 +400,7 @@ public partial class Player : Actor
     // ---- evolving ------------------------------------------------------------------
 
     /// <summary>Hold the body in the air while it changes. Only the model rises; the player stands where they stood.</summary>
-    public void Float(float up, Color light, float amount) { Model.Position = Vector3.Up * up; Shine(light, amount); if (_sword is not null) _sword.Visible = false; }
+    public void Float(float up, Color light, float amount) { Model.Position = Vector3.Up * up; Shine(light, amount); _held.Show(_fight.Life, false); }
     public void FloatPose() { Thaw(); Show("fall", 0.5f, 0.45f); }
     public void Touch() { Show("land", 0.10f); _busy = 0.3f; }
     /// <summary>Back on the ground in its own colors, whatever the change was doing.</summary>

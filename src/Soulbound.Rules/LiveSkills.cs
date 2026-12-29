@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
 public sealed record Technique(string Id, double Seconds)
@@ -67,7 +67,7 @@ public sealed partial class LiveCombat
         if (foes.Count == 0) return SkillUse.NoTarget;
         if (!CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
-        LowerGuard(); Pay(id); CurrentSwing = null;
+        LowerGuard(); Pay(id); CurrentSwing = null; if (ComesApart(id)) return SkillUse.CameApart;
         var seconds = id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id);
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
@@ -84,8 +84,8 @@ public sealed partial class LiveCombat
     {
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsBolt(strike.Id) || Time > _busyUntil) return 0;
         strike.Landed = true; Join(foe); var spell = IsSpell(strike.Id); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
-        var damage = Deal(foe, _c.Skills[strike.Id].Power!.Value * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace);
-        CountUse(strike.Id);
+        var damage = Deal(foe, _c.Skills[strike.Id].Power!.Value * critical * (spell ? Outfit.FocusPower(Life, _c.Skills[strike.Id].Aspect) : 1), 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace);
+        CountUse(strike.Id); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
         if (spell) _result.UsedMagic = true; if (Staggers(strike.Id)) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
         return damage;
     }

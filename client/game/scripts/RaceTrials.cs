@@ -91,7 +91,7 @@ public partial class Main
             await Again(); boar = First(Kind.Boar); Stand(boar.Position + new Vector3(0, 0, -3), 0); boar.Provoke(); _fight.Life.Hp = 1; await Run(20, until: () => _fallen is not null); var fell = _fallen is not null; await Run(3, until: () => !_fight.InFight); var up = _fight.Revive(); if (up) Rescue(); await Run(2);
             Check($"falls {fell}, is revived {up} and stands {!_player.Down}", fell && up && !_player.Down);
             _fight.Life.Hp = 1; boar = First(Kind.Boar); Stand(boar.Position + new Vector3(0, 0, -3), 0); boar.Provoke(); await Run(20, until: () => _fallen is not null); _fight.LetGo(); await Run(6, until: () => _drift is not null); var drift = _drift is not null;
-            if (drift) { await Run(16); _drift!.BeReborn(); await Run(6); _drift.PickBirthright(); _drift.Wake(); await Run(3, until: () => _drift is null); }
+            if (drift) { await Run(16); _drift!.BeReborn(); await Run(6); _drift.PickBirthright(); _drift.Wake(); await Run(3, until: () => _drift is null || _arming is not null); TakeAny(); await Run(0.2f); }
             Check($"passes through the Drift {drift} and wakes as a {_fight.Life.Race.Id}", drift && _drift is null && _fight.Life.Birthright is not null);
         }
         var same = reaches.Values.Select(r => MathF.Round(r, 1)).Distinct().Count() <= 1; if (!same) bad++; GD.Print($"{(!same ? "FAIL" : "ok  ")} all reach the same: {string.Join(", ", reaches.Select(r => $"{r.Key} {r.Value:0.00} m"))}");

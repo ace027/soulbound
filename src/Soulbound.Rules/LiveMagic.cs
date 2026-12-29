@@ -22,7 +22,7 @@ public sealed partial class LiveCombat
 
     public double MaxMotes => LifeEngine.Derive(Life).MaxMotes;
     /// <summary>Motes drawn from the field each second. The density is that of the aspect cast last.</summary>
-    public double Flow => Spec.Mana.FlowMotesPerSecond * (_lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1);
+    public double Flow => Outfit.Flow(Life) * Spec.Mana.FlowMotesPerSecond * (_lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1);
     public bool Burning(Foe foe) => _burning.ContainsKey(foe);
     /// <summary>A spell is taking shape and hasn't left the hand. A blow or a dodge ends it.</summary>
     public bool Casting => CurrentTechnique is { Landed: false } t && IsBolt(t.Id);
@@ -31,7 +31,7 @@ public sealed partial class LiveCombat
     /// <summary>A spell that flies.</summary>
     public bool IsBolt(string id) => _c.Skills[id] is { Category: "active", System: "magic", Weave.Shape: "bolt" };
     /// <summary>What a spell costs: the motes in its weave. Where the spec gives no weave, the simulator's formula stands in.</summary>
-    public double MoteCost(string id) => _c.Skills[id].Weave?.Cost ?? Formulas.MoteCost(Spec, _c.Config.Assumed, _c.Skills[id].Power ?? 0);
+    public double MoteCost(string id) => Math.Max(1, (_c.Skills[id].Weave?.Cost ?? Formulas.MoteCost(Spec, _c.Config.Assumed, _c.Skills[id].Power ?? 0)) - Outfit.MotesOff(Life, _c.Skills[id].Aspect));
     /// <summary>What a skill costs, in motes for a spell and in Will for anything else.</summary>
     public double Price(string id) => IsSpell(id) ? MoteCost(id) : WillCost(id);
     public bool CanPay(string id) => (IsSpell(id) ? Life.Motes : Will) >= Price(id);
@@ -68,7 +68,7 @@ public sealed partial class LiveCombat
     public Bolt? Release()
     {
         if (Fallen || !Casting || Time + 1e-9 < CurrentTechnique!.ReadyAt) return null;
-        var id = CurrentTechnique.Id; CurrentTechnique.Landed = true; Pay(id); Life.Bump(LiveCounters.Casts(id));
+        var id = CurrentTechnique.Id; CurrentTechnique.Landed = true; Pay(id); if (ComesApart(id)) return null; Life.Bump(LiveCounters.Casts(id));
         if (LifeEngine.CheckUnlocks(Life) is { Count: > 0 } learned) { if (Learning is { } was && Life.Skills.ContainsKey(was)) Learning = null; Learned?.Invoke(learned); }
         return new Bolt(_c.Skills[id]);
     }
@@ -78,8 +78,8 @@ public sealed partial class LiveCombat
     {
         if (Fallen || !foe.Alive || bolt.Landed) return 0;
         bolt.Landed = true; Join(foe); var spell = bolt.Spell;
-        var damage = Deal(foe, spell.Power!.Value, 1, physical: false); _result.UsedMagic = true; CountUse(spell.Id);
-        if (spell.Weave!.Burn > 0 && foe.Alive) { var ticks = (int)Math.Round(Live.BurnSeconds / BurnTickSeconds); _burning[foe] = (Time + BurnTickSeconds, ticks, spell.Weave.Burn / ticks); }   // again renews it, and never adds up
+        var damage = Deal(foe, spell.Power!.Value * Outfit.FocusPower(Life, spell.Aspect), 1, physical: false); _result.UsedMagic = true; CountUse(spell.Id);
+        if (spell.Weave!.Burn > 0 && foe.Alive) { var ticks = (int)Math.Round(Live.BurnSeconds / BurnTickSeconds); _burning[foe] = (Time + BurnTickSeconds, ticks, spell.Weave.Burn * Outfit.FocusPower(Life, spell.Aspect) / ticks); }   // again renews it, and never adds up
         return damage;
     }
 
@@ -87,7 +87,7 @@ public sealed partial class LiveCombat
 
     private void AdvanceMagic(double seconds)
     {
-        if (!Fallen) Life.Motes = Math.Min(MaxMotes, Life.Motes + Flow * seconds);
+        if (!Fallen) Life.Motes = Math.Clamp(Life.Motes + (Flow - Outfit.Drain(Life)) * seconds, 0, MaxMotes);
         foreach (var foe in _burning.Keys.ToList())
         {
             while (foe.Alive && !Fallen && _burning.TryGetValue(foe, out var burn) && Time >= burn.Next)

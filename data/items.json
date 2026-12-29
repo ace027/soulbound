@@ -1,5 +1,37 @@
 {
   "schemaVersion": 1,
-  "materials": [],
-  "items": []
+  "materials": [
+    {"id": "iron", "grade": "common", "kind": "metal", "sold": true},
+    {"id": "leather", "grade": "common", "kind": "leather", "sold": true},
+    {"id": "oak", "grade": "common", "kind": "wood", "sold": true},
+    {"id": "linen", "grade": "common", "kind": "cloth", "sold": true},
+    {"id": "wisp_dust", "grade": "common", "kind": "dust"},
+    {"id": "steel", "grade": "fine", "kind": "metal"},
+    {"id": "beast_hide", "grade": "fine", "kind": "leather"},
+    {"id": "ironwood", "grade": "fine", "kind": "wood"},
+    {"id": "highland_wool", "grade": "fine", "kind": "cloth"},
+    {"id": "skysteel", "grade": "rare", "kind": "metal", "weightless": true},
+    {"id": "drake_scale", "grade": "rare", "kind": "leather"},
+    {"id": "moonwood", "grade": "rare", "kind": "wood", "motesOff": ["dark", "light"]},
+    {"id": "spider_silk", "grade": "rare", "kind": "cloth"},
+    {"id": "guardian_stone", "grade": "rare", "kind": "stone"},
+    {"id": "shard", "grade": "shard", "kind": "crystal", "sold": true},
+    {"id": "crystal", "grade": "crystal", "kind": "crystal"},
+    {"id": "heart", "grade": "heart", "kind": "crystal"}
+  ],
+  "items": [
+    {"id": "sword", "slot": "weapon", "family": "blades", "hands": 1, "seconds": 1.0, "power": 3, "units": 4, "weight": 3, "madeOf": ["metal"]},
+    {"id": "warhammer", "slot": "weapon", "family": "heavy", "hands": 2, "seconds": 1.6, "power": 4.8, "units": 4, "weight": 6, "madeOf": ["metal"], "ignoresArmor": 0.25, "lastBlowStaggers": true},
+    {"id": "spear", "slot": "weapon", "family": "polearms", "hands": 2, "seconds": 1.2, "power": 3.6, "units": 4, "weight": 6, "madeOf": ["metal"], "reach": 1},
+    {"id": "bow", "slot": "weapon", "family": "ranged", "hands": 2, "seconds": 1.0, "power": 2.6, "units": 4, "weight": 6, "madeOf": ["wood"], "range": 25, "will": 0.75},
+    {"id": "wraps", "slot": "weapon", "family": "unarmed", "hands": 2, "seconds": 0.8, "power": 2.4, "units": 4, "weight": 3, "madeOf": ["leather", "cloth"]},
+    {"id": "staff", "slot": "weapon", "family": "foci", "hands": 2, "seconds": 1.2, "power": 2.9, "units": 3, "weight": 3, "madeOf": ["wood"], "reach": 1, "shards": 1, "focus": true},
+    {"id": "wand", "slot": "weapon", "family": "foci", "hands": 1, "seconds": 1.0, "power": 2.4, "units": 3, "weight": 3, "madeOf": ["wood"], "shards": 1, "focus": true},
+    {"id": "shield", "slot": "shield", "family": "shields", "hands": 1, "armor": 15, "guardTaken": 0.3, "units": 3, "weight": 3, "madeOf": ["wood", "metal"]},
+    {"id": "robes", "slot": "armor", "armor": 12, "flow": 1.1, "units": 3, "weight": 3, "madeOf": ["cloth"]},
+    {"id": "jerkin", "slot": "armor", "armor": 20, "fizzle": 0, "metalDrain": 0.5, "units": 4, "weight": 6, "madeOf": ["leather", "metal"]},
+    {"id": "mail", "slot": "armor", "armor": 35, "speed": 0.97, "fizzle": 0.05, "metalDrain": 1.0, "units": 6, "weight": 12, "madeOf": ["metal"]},
+    {"id": "plate", "slot": "armor", "armor": 55, "speed": 0.92, "fizzle": 0.15, "metalDrain": 1.5, "units": 8, "weight": 20, "madeOf": ["metal"]},
+    {"id": "fists", "slot": "weapon", "family": "unarmed", "hands": 2, "seconds": 0.8, "power": 2.4, "units": 0, "weight": 0, "madeOf": [], "natural": true}
+  ]
 }

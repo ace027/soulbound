@@ -60,9 +60,9 @@ public sealed partial class Dungeon : Node3D
     private Vector3 At(float x, float z, float y = 0) => GlobalPosition + new Vector3(x, y, z);
     public Vector3 Middle(int room) { var c = Rooms[room].GetCenter(); return At(c.X, c.Y - (room == 4 ? 6 : 0)); }
 
-    public void Setup(World world, Effects effects, LiveCreaturesAssumed numbers)
+    public void Setup(World world, Effects effects)
     {
-        _world = world; _effects = effects; Numbers = numbers;
+        _world = world; _effects = effects;
         Position = new Vector3(Land.Ruins.X, Depth, Land.Ruins.Y);
         var turn = Mathf.DegToRad(Town.RuinTurn); DoorYaw = turn; var front = new Vector3(0, 0, -2.4f).Rotated(Vector3.Up, turn); Door = new Vector3(Land.Ruins.X, world.Height(Land.Ruins.X, Land.Ruins.Y) + 0.4f, Land.Ruins.Y) + front;
         _glow = (ShaderMaterial)Look.For("aether_core", new Color("ffd25a"));
@@ -103,10 +103,8 @@ public sealed partial class Dungeon : Node3D
 
     private void NewTurning()
     {
-        State = new WildDungeon(Numbers, _world.Days.DayMinutes); _power = 1; _ring.Position = Vector3.Zero; _lift = 0; _lid.Rotation = Vector3.Zero; _gem.Visible = true; _glow.SetShaderParameter("power", 1f);
+        State = new WildDungeon(_world.Days.DayMinutes); _power = 1; _ring.Position = Vector3.Zero; _lift = 0; _lid.Rotation = Vector3.Zero; _gem.Visible = true; _glow.SetShaderParameter("power", 1f);
     }
-
-    private LiveCreaturesAssumed Numbers { get; set; } = new();
 
     public void Keep(Keeper k)
     {
@@ -166,14 +164,14 @@ public sealed partial class Dungeon : Node3D
     // ---- what can be used --------------------------------------------------------------------
 
     /// <summary>What the player could use from where they stand, or null.</summary>
-    public (string Word, Action Use)? Offer(Vector3 p, bool fighting, Action through, Action<string, int> found)
+    public (string Word, Action Use)? Offer(Vector3 p, bool fighting, Action through, Action<string> found)
     {
         if (!Under(p)) return p.DistanceTo(Door) < 2.6f && !fighting ? ("enter", through) : null;
         if (p.DistanceTo(Landing) < 2.0f) return ("leave", through);   // running away is always allowed
         if (fighting) return null;
-        if (!State.ChestOpen && p.DistanceTo(Chest) < 1.9f) return ("open_chest", () => { found("chest", State.OpenChest()); _effects.Ring(Chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); });
+        if (!State.ChestOpen && p.DistanceTo(Chest) < 1.9f) return ("open_chest", () => { if (State.OpenChest()) found("chest"); _effects.Ring(Chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); });
         if (Mimic.Hidden && p.DistanceTo(Mimic.Position) < 1.9f) return ("open_chest", Mimic.Wake);
-        if (State.CanShatter(Guardian.Foe.Alive) && (p - Core with { Y = p.Y }).Length() < 3.4f) return ("core.shatter", () => { found("core", State.Shatter(Guardian.Foe.Alive)); Burst(); });
+        if (State.CanShatter(Guardian.Foe.Alive) && (p - Core with { Y = p.Y }).Length() < 3.4f) return ("core.shatter", () => { if (State.Shatter(Guardian.Foe.Alive)) found("core"); Burst(); });
         return null;
     }
 

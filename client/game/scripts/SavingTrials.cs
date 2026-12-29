@@ -23,6 +23,7 @@ public partial class Main
             await Until(on.CanProcess); await Wait(0.05); var at = GetWindow().GetFinalTransform() * on.GetGlobalRect().GetCenter(); Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Wait(0.05);
             foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }); await Wait(0.05); }
         }
+        async Task Weapon(int nth) { await Until(() => _arming is not null); if (_arming is null) return; await Wait(0.4); await Hit(_arming.Choices[nth]); await Hit(_arming.Take); await Until(() => _arming is null && _player is not null); GD.Print($"Holds a {_fight.Life.Belongings?.Main?.Kind}"); }
         void AskToClose() => GetTree().Root.PropagateNotification((int)NotificationWMCloseRequest);
         void Leaves() { if (_missed > 0) { Closing.Quit(GetTree(), 1); return; } AskToClose(); }
         string Cards(BirthrightDeal deal) => string.Join(" ", deal.Options.Select(o => o.Birthright.Id));
@@ -42,7 +43,7 @@ public partial class Main
                 Must(_start is null && _first is not null, "without a save the first birth begins at once"); for (var i = 0; i < 4; i++) { await Press(Key.Enter); await Wait(0.5); }
                 Must(_first!.Dealt is not null, "three birthrights are dealt"); GD.Print($"Dealt: {Cards(_first.Dealt!)}"); if (step == "deal-crash") OS.Kill(OS.GetProcessId()); break;
             case "deal-again":
-                await Continue(); await Wait(0.3); GD.Print($"Dealt: {Cards(_first!.Dealt!)}"); Must(_first.Choices.Count == 3 && _first.Page == 4, "the cards are back"); await Hit(_first.Choices[2]); await Hit(_first.Begin!); await Until(() => _first is null);
+                await Continue(); await Wait(0.3); GD.Print($"Dealt: {Cards(_first!.Dealt!)}"); Must(_first.Choices.Count == 3 && _first.Page == 4, "the cards are back"); await Hit(_first.Choices[2]); await Hit(_first.Begin!); await Until(() => _first is null); await Weapon(0);
                 Must(_soul.FirstWords.Count == 3 && _fight.Life.Birthright is not null, $"born holding {_fight.Life.Birthright?.Id}, and the answers are kept"); await Wait(1); await Snap("born"); break;
 
             // ---- a fight ----
@@ -74,11 +75,19 @@ public partial class Main
                 await Continue(); await Reborn(); break;
             case "wake":
                 await Continue(); await Reborn(); await Until(() => _drift!.Birthrights!.Cards[1].CanProcess()); await Hit(_drift!.Birthrights!.Cards[1]); await Wait(0.2); _drift.Wake(); await Until(() => _drift is null); await Wait(0.5);
+                if (_arming is not null) await Weapon(1); Must(_fight.Life.Belongings is not null, "and it has its things");
                 Must(_soul.Lives == 1 && _fight.Life.Birthright is not null, $"life {_soul.Lives + 1} as {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id}, counted once"); break;
 
             // ---- saves with something wrong, and a new soul ----
             case "look": await Until(() => _start is not null); await Wait(0.3); foreach (var line in _start!.Lines) GD.Print($"Start: {line}"); GD.Print($"Buttons: {string.Join(" ", _start.Buttons.Keys)}"); await Wait(0.7); await Snap("start"); break;
             case "back": await Back(); await Wait(0.5); break;
+
+            // ---- a soul saved before there were things to carry ----
+            case "old-asked":   // closed again without an answer
+                await Continue(); await Until(() => _arming is not null); await Wait(0.8); Must(_arming is not null, "a life from before there were things is asked for its weapon first"); await Snap("old-life"); break;
+            case "old-armed":
+                await Continue(); await Weapon(1); await Until(() => _resuming is null && _player is not null);
+                Must(_fight.InFight && _still > 0, "then the fight it was in waits for it"); GD.Print($"Kept: {_fight.Life.Race.Id}, {_fight.Life.Hp:0.000} HP, skills {string.Join(" ", _fight.Life.Skills.Keys.Order())}, at {_player.Position.X:0.00} {_player.Position.Z:0.00}"); break;
             case "again":
                 await Until(() => _start is not null); _store!.Dispose(); var other = new SoulStore(_content, _store.Folder); Must(other.Open(), "another window takes the soul"); CloseStart(); OpenStore(); await Wait(0.3); await Hit(_start!.Buttons["again"]); await Wait(0.3); Must(!_start!.Buttons.ContainsKey("continue"), "trying again changes nothing while it is open");
                 other.Dispose(); await Hit(_start.Buttons["again"]); await Wait(0.3); Must(_start!.Buttons.ContainsKey("continue"), "and finds the soul once it is closed"); break;

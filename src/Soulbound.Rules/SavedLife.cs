@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 5;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar
+    public const byte Format = 6;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -24,6 +24,9 @@ public static class SavedLife
         w.Write(l.StageLog.Count); foreach (var s in l.StageLog) { w.Write(s.Stage); w.Write(s.PlayMinutes); w.Write(s.ClockMinutes); w.Write(s.LifeLevel); }
         w.Write(l.Birthright is not null); if (l.Birthright is { } b) { w.Write(b.Id); w.Write(b.Points); w.Write(b.Level); w.Write(b.Echo); w.Write(b.Spent); }
         Write(w, l.Titles); Write(w, l.TitlesEarned); w.Write(l.ChosenTitle ?? ""); Write(w, l.FormsTaken); w.Write(l.Learning ?? ""); Write(w, l.BarOrder);
+        w.Write(l.Belongings is not null); if (l.Belongings is not { } own) return;
+        w.Write(own.Coin); Write(w, own.Goods); w.Write(own.Bag.Count); foreach (var g in own.Bag) Write(w, g);
+        foreach (var worn in (Gear?[])[own.Main, own.Off, own.Suit]) { w.Write(worn is not null); if (worn is not null) Write(w, worn); }
     }
 
     public static LifeState Read(ContentSet c, BinaryReader r)
@@ -51,6 +54,10 @@ public static class SavedLife
         if (format < 3) FillForms(l); else for (var n = r.ReadInt32(); n > 0; n--) l.FormsTaken.Add(r.ReadString());
         if (format >= 4) l.Learning = r.ReadString() is { Length: > 0 } spell ? spell : null;
         if (format >= 5) for (var n = r.ReadInt32(); n > 0; n--) l.BarOrder.Add(r.ReadString());
+        if (format < 6 || !r.ReadBoolean()) return l;
+        var own = l.Belongings = new Belongings { Coin = r.ReadInt32() }; for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); own.Goods[id] = r.ReadInt32(); }
+        for (var n = r.ReadInt32(); n > 0; n--) own.Bag.Add(ReadGear(r));
+        Gear? Worn() => r.ReadBoolean() ? ReadGear(r) : null; own.Main = Worn(); own.Off = Worn(); own.Suit = Worn();
         return l;
     }
 
@@ -59,6 +66,9 @@ public static class SavedLife
     {
         for (var form = l.Race.Forms.Find(f => f.Id == l.FormId); form is not null; form = l.Race.Forms.Find(f => form.From.Contains(f.Id))) l.FormsTaken.Insert(0, form.Id);
     }
+
+    private static void Write(BinaryWriter w, Gear g) { w.Write(g.Kind); w.Write(g.Material); w.Write(g.Quality); w.Write(g.Aspect ?? ""); w.Write(g.Condition); w.Write(g.Starting); }
+    private static Gear ReadGear(BinaryReader r) => new() { Kind = r.ReadString(), Material = r.ReadString(), Quality = r.ReadString(), Aspect = r.ReadString() is { Length: > 0 } aspect ? aspect : null, Condition = r.ReadDouble(), Starting = r.ReadBoolean() };
 
     private static void Write(BinaryWriter w, Tally t) { w.Write(t.Count); foreach (var (name, v) in t) { w.Write(name); w.Write(v); } }
     private static void Write(BinaryWriter w, Dictionary<string, int> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }

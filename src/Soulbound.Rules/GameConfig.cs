@@ -42,6 +42,7 @@ public sealed class SpecConfig
     public DefeatConditionConfig DefeatCondition { get; set; } = new();
     public Dictionary<string, double> RarityDrawWeights { get; set; } = new();
     public EconomySpec Economy { get; set; } = new();
+    public ItemsSpec Items { get; set; } = new();
     public PvpSpec Pvp { get; set; } = new();
     public BirthrightsSpec Birthrights { get; set; } = new();
 }
@@ -277,6 +278,8 @@ public sealed class LiveCombatAssumed
     public double HandWovenCastSeconds { get; set; }
     public double BoltMeters { get; set; }
     public double BoltMetersPerSecond { get; set; } = 1;
+    /// <summary>How fast an arrow flies. How far is up to the bow.</summary>
+    public double ArrowMetersPerSecond { get; set; } = 1;
     public double BurnSeconds { get; set; } = 1;
     public double PushMeters { get; set; }
 }
@@ -355,9 +358,8 @@ public sealed class LiveCreaturesAssumed
     /// <summary>Manifestation a spirit creature rests at while it drifts, and rises to before it strikes.</summary>
     public double SpiritDriftPercent { get; set; } = 100;
     public double SpiritStrikePercent { get; set; } = 100;
-    /// <summary>Aether crystals of the dungeon's grade in its chest and from its core.</summary>
-    public int ChestCrystals { get; set; }
-    public int CoreCrystals { get; set; }
+    /// <summary>The grade of the dungeon's core. It decides what its chest holds and what the core leaves: see spec.items.dungeonLoot.</summary>
+    public string CoreGrade { get; set; } = "shard";
     /// <summary>The level of the foes in each room of the dungeon, in the order of its rooms, and of the guardian at its core.</summary>
     public int[] RoomLevels { get; set; } = [];
     public int GuardianLevel { get; set; } = 1;

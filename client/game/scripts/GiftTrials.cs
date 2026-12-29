@@ -124,13 +124,14 @@ public partial class Main
         async System.Threading.Tasks.Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         async System.Threading.Tasks.Task Save(string name) { RenderingServer.RenderLoopEnabled = true; await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_birthShots!, name + ".png")); GD.Print($"Saved {name}"); RenderingServer.RenderLoopEnabled = false; }
         async System.Threading.Tasks.Task Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null) { for (var t = 0f; t < seconds && until?.Invoke() != true; t += 1 / 30f) { Tick(1 / 30f, want?.Invoke() ?? new Intent()); await Frames(1); } }
+        async System.Threading.Tasks.Task Armed() { await Run(1.2f); TakeAny(); await Run(0.1f); }
         RenderingServer.RenderLoopEnabled = false; await Frames(5);
         var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
         if (only is null)
         {
             await Run(2); await Save("1-question"); _first!.Choices[0].EmitSignal(BaseButton.SignalName.Pressed); await Run(1); _first.Choices[1].EmitSignal(BaseButton.SignalName.Pressed); await Run(1); await Save("2-last-question");
             _first.Choices[2].EmitSignal(BaseButton.SignalName.Pressed); await Run(1); await Save("3-race"); _first.Choices[0].EmitSignal(BaseButton.SignalName.Pressed); await Run(1); await Save("4-birthrights");
-            _first.Choices[1].EmitSignal(BaseButton.SignalName.Pressed); await Run(0.5f); await Save("5-picked"); _first.Begin!.EmitSignal(BaseButton.SignalName.Pressed); await Run(1.2f); await Run(1.5f); await Save("6-first-life");
+            _first.Choices[1].EmitSignal(BaseButton.SignalName.Pressed); await Run(0.5f); await Save("5-picked"); _first.Begin!.EmitSignal(BaseButton.SignalName.Pressed); await Armed(); await Run(1.5f); await Save("6-first-life");
         }
         else { _first!.QueueFree(); _first = null; GetViewport().Disable3D = false; }
         if (only is null || only.Contains("longest"))   // both birth screens with the longest texts they can hold
@@ -153,7 +154,7 @@ public partial class Main
         await Scene("momentum", "12-second-life", async () =>
         {
             Titles.Earn(_fight.Life, "monster_hunter"); Before(First(Kind.Boar), 3); First(Kind.Boar).Provoke(); _fight.Life.Hp = 1; await Run(20, until: () => _fallen is not null); _fight.LetGo(); EnterDrift();   // without the hour of waiting, which is slow to draw
-            await Run(14); await Save("12a-drift"); _drift!.BeReborn(); await Run(6); await Save("12b-dealt"); _drift.PickBirthright(); await Run(0.4f); await Save("12c-picked"); _drift.Wake(); await Run(2.5f);
+            await Run(14); await Save("12a-drift"); _drift!.BeReborn(); await Run(6); await Save("12b-dealt"); _drift.PickBirthright(); await Run(0.4f); await Save("12c-picked"); _drift.Wake(); await Armed(); await Run(2.5f);
         });
         Closing.Quit(GetTree());
     }

@@ -57,7 +57,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false)
             return want;
         }
         _seen = null; want.Skill = Skill(me, creatures, fight, foe, gap);
-        if (gap > 1.55f + foe.Bulk) { want.Move = Den is null ? to.Normalized() : Go(me, foe.Position).Move; want.Sprint = gap > 12; } else want.Attack = true;
+        if (gap > (fight.Range > 0 && me.Sees(foe) ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk) { want.Move = Den is null ? to.Normalized() : Go(me, foe.Position).Move; want.Sprint = gap > 12; } else want.Attack = true;
         return want;
     }
 }

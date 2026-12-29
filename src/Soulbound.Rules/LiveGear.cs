@@ -1,0 +1,185 @@
+namespace Soulbound.Rules;
+
+/// <summary>
+/// Gear in a played fight, and everything a player does with what they carry. <see cref="Outfit"/> knows what items are and do, <see cref="Loot"/> what is left behind.
+/// Items change hands only in peace. The caller knows where a merchant stands and where things lie on the ground.
+/// </summary>
+public sealed partial class LiveCombat
+{
+    /// <summary>A piece of gear has just broken. It stays, and can be repaired.</summary>
+    public event Action<Gear>? Broke;
+    /// <summary>A spell came apart in the caster's armor, and its motes are lost.</summary>
+    public event Action? Fizzled;
+
+    public GearDef Weapon => Outfit.Weapon(Life);
+    /// <summary>Too much on the back to sprint or dodge.</summary>
+    public bool Overloaded => Outfit.Overloaded(Life);
+    /// <summary>Meters this weapon reaches past a sword.</summary>
+    public double Reach => Life.Belongings is null ? 0 : Weapon.Reach;
+    /// <summary>Meters its arrows fly, or 0.</summary>
+    public double Range => Life.Belongings is null ? 0 : Weapon.Range;
+
+    // ---- blows ---------------------------------------------------------------------
+
+    /// <summary>What one swing of what is in the hands is worth: how much longer it takes than a sword's, its power and the Will it earns, against a full blow of the basic attack.</summary>
+    private (double Longer, double Power, double Will) Hands()
+    {
+        if (Life.Belongings is null) return (1, Assumed.BasicAttackPower, 1);
+        if (Life.Race.OwnBlows is { } own && !Outfit.CanHold(Life)) return (own.Seconds, own.Power, own.Seconds);
+        var w = Weapon; var s = Spec.Items; var dual = Outfit.Dual(Life); var longer = dual ? w.Seconds / s.DualWieldFaster : w.Seconds;
+        return (longer, dual ? w.Power * s.DualWieldDamage : w.Power, longer * w.Will);
+    }
+
+    /// <summary>How many times faster than a sword what is in the hands strikes, or 1. The step toward a foe keeps up with it, so a quick weapon doesn't reach less far.</summary>
+    public double Quicker => Math.Max(1, 1 / Hands().Longer);
+
+    private double PiercesArmor => Life.Belongings is null ? 0 : Weapon.IgnoresArmor;
+
+    /// <summary>An arrow meets a foe. Returns the damage. It flies on by itself, so it lands even if the hand that let it go has moved on.</summary>
+    public double ArrowLands(Swing shot, Foe foe, double offFace = 0) => Fallen || !foe.Alive || !shot.Shot || shot.Landed.Count > 0 ? 0 : Lands(shot, foe, offFace);
+
+    // ---- wear -----------------------------------------------------------------------
+
+    private void WearDown(Gear? g, double hundredths)
+    {
+        if (g is null || g.Broken) return;
+        g.Condition = Math.Max(0, g.Condition - hundredths / 100); if (g.Condition < 1e-9) { g.Condition = 0; Broke?.Invoke(g); }
+    }
+
+    /// <summary>A blow of this many seconds has landed.</summary>
+    private void WearWeapon(double seconds)
+    {
+        if (Life.Belongings is not { } own) return;
+        var wear = seconds / Spec.Items.WeaponSecondsPerPercent; WearDown(own.Main, wear); if (Outfit.Dual(Life)) WearDown(own.Off, wear);
+    }
+
+    /// <summary>A blow came through to the body.</summary>
+    private void WearArmor(double damage, double maxHp)
+    {
+        if (Life.Belongings is not { } own || damage <= 0) return;
+        var wear = damage / maxHp / Spec.Items.ArmorHealthPerPercent; WearDown(own.Suit, wear); if (Outfit.Shield(Life) is not null) WearDown(own.Off, wear);
+    }
+
+    // ---- spells ------------------------------------------------------------------------
+
+    /// <summary>Whether a spell comes apart now. The dice are only thrown where they could fall badly.</summary>
+    private bool ComesApart(string id)
+    {
+        if (!IsSpell(id) || Outfit.Fizzle(Life) is not (> 0 and var chance) || _rng.NextDouble() >= chance) return false;
+        Fizzled?.Invoke();
+        return true;
+    }
+
+    // ---- what is found ---------------------------------------------------------------------
+
+    /// <summary>Take up what lies there. Coin always comes along; what would be too heavy to carry at all is returned.</summary>
+    public Find Take(Find found)
+    {
+        var left = new Find(); if (Life.Belongings is not { } own) return found;
+        own.Coin += found.Coin;
+        foreach (var (id, count) in found.Goods)
+        {
+            var each = Outfit.Weight(_c, _c.Materials[id]); var n = 0; while (n < count && Outfit.Fits(Life, each)) { own.Goods[id] = own.Goods.GetValueOrDefault(id) + 1; n++; }
+            left.Add(id, count - n);
+        }
+        foreach (var g in found.Gear) if (Outfit.Fits(Life, Outfit.Weight(_c, g))) own.Bag.Add(g); else left.Gear.Add(g);
+        return left;
+    }
+
+    /// <summary>What the foes of this fight left. The roll and what came of it are saved together, so nothing is rolled twice.</summary>
+    private void Spoils(EncounterSummary summary)
+    {
+        if (Life.Belongings is null) return;
+        foreach (var foe in _result.Killed) summary.Loot.Add(Loot.From(_c, foe.Def, _rng));
+        summary.TooHeavy = Take(summary.Loot);
+    }
+
+    /// <summary>What a dungeon's chest, or its core once it is shattered, gives.</summary>
+    public (Find Found, Find TooHeavy) Plunder(bool core)
+    {
+        var grade = _c.Config.Assumed.LiveCreatures.CoreGrade; var found = Life.Belongings is null ? new Find() : core ? Loot.Core(_c, grade) : Loot.Chest(_c, grade, _rng);
+        return (found, Take(found));
+    }
+
+    // ---- what is worn --------------------------------------------------------------------------
+
+    /// <summary>Put on or take in hand something from the bag. What was there goes into the bag. <paramref name="second"/> asks for a one-handed weapon in the other hand.</summary>
+    public ItemUse Wear(Gear g, bool second = false)
+    {
+        if (!AtPeace) return ItemUse.NotNow;
+        if (Life.Belongings is not { } own || !own.Bag.Contains(g)) return ItemUse.NotHere;
+        if (!Outfit.CanHold(Life)) return ItemUse.CantHold;
+        var def = _c.Gear[g.Kind]; var oneHanded = own.Main is null || _c.Gear[own.Main.Kind].Hands == 1;
+        if (second && (def is not { Slot: "weapon", Hands: 1 } || own.Main is null || !oneHanded)) return ItemUse.NoNeed;
+        own.Bag.Remove(g); void Off(Gear? old) { if (old is not null) own.Bag.Add(old); }
+        if (def.Slot == "armor") { Off(own.Suit); own.Suit = g; }
+        else if (def.Slot == "shield" || second) { Off(own.Off); own.Off = g; if (!oneHanded) { Off(own.Main); own.Main = null; } }
+        else { Off(own.Main); own.Main = g; if (def.Hands > 1) { Off(own.Off); own.Off = null; } }
+        return ItemUse.Done;
+    }
+
+    /// <summary>Put something worn into the bag.</summary>
+    public ItemUse TakeOff(Gear g)
+    {
+        if (!AtPeace) return ItemUse.NotNow;
+        if (Life.Belongings is not { } own || !own.Worn.Contains(g)) return ItemUse.NotHere;
+        if (own.Main == g) { own.Main = null; if (own.Off is { } off && _c.Gear[off.Kind].Slot == "weapon") { own.Main = off; own.Off = null; } } else if (own.Off == g) own.Off = null; else own.Suit = null;   // the weapon of the other hand changes over
+        own.Bag.Add(g);
+        return ItemUse.Done;
+    }
+
+    /// <summary>Lay something from the bag on the ground. The caller remembers where.</summary>
+    public Find? LayDown(Gear g) { if (!AtPeace || Life.Belongings?.Bag.Remove(g) != true) return null; var down = new Find(); down.Gear.Add(g); return down; }
+    public Find? LayDown(string material, int count)
+    {
+        if (!AtPeace || count < 1 || Life.Belongings is not { } own || own.Goods.GetValueOrDefault(material) < count) return null;
+        Spend(own, material, count); var down = new Find(); down.Add(material, count); return down;
+    }
+
+    private static void Spend(Belongings own, string material, int count) { if ((own.Goods[material] -= count) <= 0) own.Goods.Remove(material); }
+
+    // ---- with a merchant ---------------------------------------------------------------------------
+
+    private ItemUse Trades(out Belongings own) { own = Life.Belongings!; return !AtPeace ? ItemUse.NotNow : own is null || !Merchant.Serves(Life) ? ItemUse.NotHere : ItemUse.Done; }
+
+    public ItemUse Buy(MaterialDef m) => Buy(m.Sold, Merchant.Asks(_c, m), Outfit.Weight(_c, m), own => own.Goods[m.Id] = own.Goods.GetValueOrDefault(m.Id) + 1);
+    /// <summary>Buy a new piece like the one in the merchant's stock.</summary>
+    public ItemUse Buy(Gear like)
+    {
+        var sold = Merchant.Gear(_c).Find(g => (g.Kind, g.Material, g.Quality, g.Aspect) == (like.Kind, like.Material, like.Quality, like.Aspect));
+        return Buy(sold is not null, sold is null ? 0 : Merchant.Asks(_c, sold), sold is null ? 0 : Outfit.Weight(_c, sold), own => own.Bag.Add(sold!));
+    }
+    private ItemUse Buy(bool sold, int price, double weight, Action<Belongings> give)
+    {
+        if (Trades(out var own) is not ItemUse.Done and var why) return why;
+        if (!sold) return ItemUse.NotForSale; if (own.Coin < price) return ItemUse.TooPoor; if (!Outfit.Fits(Life, weight)) return ItemUse.TooHeavy;
+        own.Coin -= price; give(own);
+        return ItemUse.Done;
+    }
+
+    public ItemUse Sell(string material, int count)
+    {
+        if (Trades(out var own) is not ItemUse.Done and var why) return why;
+        if (count < 1 || own.Goods.GetValueOrDefault(material) < count) return ItemUse.NotHere;
+        own.Coin += Merchant.Pays(_c, _c.Materials[material]) * count; Spend(own, material, count);
+        return ItemUse.Done;
+    }
+
+    /// <summary>Sell a piece from the bag.</summary>
+    public ItemUse Sell(Gear g)
+    {
+        if (Trades(out var own) is not ItemUse.Done and var why) return why;
+        if (!own.Bag.Contains(g)) return ItemUse.NotHere; if (g.Starting) return ItemUse.NotForSale;
+        own.Coin += Merchant.Pays(_c, g); own.Bag.Remove(g);
+        return ItemUse.Done;
+    }
+
+    public ItemUse Repair(Gear g)
+    {
+        if (Trades(out var own) is not ItemUse.Done and var why) return why;
+        if (!own.All.Contains(g)) return ItemUse.NotHere; if (g.Condition >= 1) return ItemUse.NoNeed;
+        var cost = Merchant.RepairCost(_c, g); if (own.Coin < cost) return ItemUse.TooPoor;
+        own.Coin -= cost; g.Condition = 1;
+        return ItemUse.Done;
+    }
+}

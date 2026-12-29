@@ -94,6 +94,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "drops": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "wears": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "minItems": 1
           }
         }
       }

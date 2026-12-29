@@ -40,7 +40,7 @@ public partial class Main
         if (Wants("nearly"))
         {
             foreach (var (deed, by) in new[] { (Counters.DamageTaken, 430), (Counters.NearDeathFights, 14), (Counters.Ambushes, 6) }) _fight.Life.Counters[deed] = by;
-            _hud.Crystals(2); await Face(boar, new Vector3(0, 0, -3.4f)); await Run(0.6f); await Save("nearly"); foreach (var deed in new[] { Counters.DamageTaken, Counters.NearDeathFights, Counters.Ambushes }) _fight.Life.Counters[deed] = 0;
+            await Face(boar, new Vector3(0, 0, -3.4f)); await Run(0.6f); await Save("nearly"); foreach (var deed in new[] { Counters.DamageTaken, Counters.NearDeathFights, Counters.Ambushes }) _fight.Life.Counters[deed] = 0;
         }
         if (Wants("5-cry", "6-shaken"))
         {

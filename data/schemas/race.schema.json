@@ -161,9 +161,36 @@
                     "designer",
                     "assumed"
                   ]
+                },
+                "holdsGear": {
+                  "type": "boolean"
+                },
+                "wearsLightMetal": {
+                  "type": "boolean"
                 }
               }
             }
+          },
+          "noGear": {
+            "type": "boolean"
+          },
+          "ownBlows": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seconds", "power"],
+            "properties": {
+              "seconds": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "power": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "metalDrains": {
+            "type": "boolean"
           }
         }
       }

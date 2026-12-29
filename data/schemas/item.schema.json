@@ -13,23 +13,51 @@
       "type": "array",
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "id",
-          "tags"
+          "grade",
+          "kind"
         ],
         "properties": {
           "id": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*$"
           },
-          "tags": {
+          "grade": {
+            "enum": [
+              "common",
+              "fine",
+              "rare",
+              "epic",
+              "legendary",
+              "shard",
+              "crystal",
+              "heart"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "metal",
+              "leather",
+              "wood",
+              "cloth",
+              "stone",
+              "dust",
+              "crystal"
+            ]
+          },
+          "sold": {
+            "type": "boolean"
+          },
+          "weightless": {
+            "type": "boolean"
+          },
+          "motesOff": {
             "type": "array",
             "items": {
               "type": "string"
             }
-          },
-          "common": {
-            "type": "boolean"
           }
         }
       }
@@ -38,9 +66,13 @@
       "type": "array",
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "id",
-          "slot"
+          "slot",
+          "units",
+          "weight",
+          "madeOf"
         ],
         "properties": {
           "id": {
@@ -50,26 +82,111 @@
           "slot": {
             "enum": [
               "weapon",
-              "armor",
-              "accessory",
-              "tool",
-              "consumable"
+              "shield",
+              "armor"
             ]
           },
-          "quality": {
+          "family": {
             "enum": [
-              "crude",
-              "standard",
-              "fine",
-              "masterwork",
-              "legendary"
+              "blades",
+              "heavy",
+              "polearms",
+              "ranged",
+              "unarmed",
+              "foci",
+              "shields"
             ]
           },
-          "materials": {
+          "hands": {
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "power": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "speed": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "flow": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "reach": {
+            "type": "number",
+            "minimum": 0
+          },
+          "range": {
+            "type": "number",
+            "minimum": 0
+          },
+          "armor": {
+            "type": "number",
+            "minimum": 0
+          },
+          "metalDrain": {
+            "type": "number",
+            "minimum": 0
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0
+          },
+          "will": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "ignoresArmor": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "guardTaken": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "fizzle": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "units": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "shards": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastBlowStaggers": {
+            "type": "boolean"
+          },
+          "focus": {
+            "type": "boolean"
+          },
+          "natural": {
+            "type": "boolean"
+          },
+          "madeOf": {
             "type": "array",
             "items": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_]*$"
+              "enum": [
+                "metal",
+                "leather",
+                "wood",
+                "cloth",
+                "stone",
+                "dust"
+              ]
             }
           }
         }
