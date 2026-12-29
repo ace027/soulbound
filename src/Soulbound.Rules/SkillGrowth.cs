@@ -208,6 +208,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
         foreach (var branches in g.Evolutions.GroupBy(e => e.From).Where(b => b.Count() > 1 && (b.Any(e => e.Usage is null) || b.Select(e => e.Usage).Distinct().Count() < b.Count()))) errs.Add($"growth: the branches of {branches.Key} need a usage each");
         foreach (var f in g.Fusions) if (f.From.Length < 2 || Step(f.To) <= f.From.Max(x => x.Max(Step))) errs.Add($"growth: {f.To} needs two skills or more, and a higher tier than each of them");
         foreach (var s in c.Skills.Values.Where(s => s.Number is >= 1 and <= 200)) if (!g.ById.TryGetValue(s.Id, out var entry) || entry.Number != s.Number || entry.Tier != s.Tier) errs.Add($"growth: {s.Id} is not what the catalog says");
-        foreach (var s in c.Skills.Values) foreach (var e in s.Evolves) if (!g.Evolutions.Any(x => x.From == s.Id && x.To == e.To && x.Usage == e.Usage && x.AtMastery == e.AtMastery)) errs.Add($"growth: {s.Id} evolves to {e.To} in its own file, but not here");
+        // The skill files name a usage even for a lone branch (Beast Master). Here such a branch has none.
+        foreach (var s in c.Skills.Values) foreach (var e in s.Evolves) if (!g.Evolutions.Any(x => x.From == s.Id && x.To == e.To && (x.Usage is null || x.Usage == e.Usage) && x.AtMastery == e.AtMastery)) errs.Add($"growth: {s.Id} evolves to {e.To} in its own file, but not here");
     }
 }
