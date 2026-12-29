@@ -20,6 +20,9 @@ public class RaceSkillTests
     }
 
     [Fact]
+    public void EveryRaceThatCantBePlayedYetIsThere() => Assert.Equal(["beastfolk", "dwarf", "elf", "goblin", "human", "slime"], C.Races.Keys.Where(id => !C.RaceSkills.ByForm.ContainsKey(id)).Order());
+
+    [Fact]
     public void WhatWaitsSaysForWhat()
     {
         // Whoever builds one of these takes it off the list. A skill that does nothing and doesn't wait would be forgotten.
@@ -27,7 +30,9 @@ public class RaceSkillTests
             "walking_keep", "battlements", "gear_banner", "calculated_future", "symbiosis", "masters_link", "shared_breath", "grafting", "borrowed_spells", "adaptive_graft", "spell_copy", "living_elixir", "twin_graft", "page_cast", "perfect_chimera", "mind_vault",
             "bond_charm", "battle_chorus", "silver_court", "court_of_whispers", "brute_force", "siege_breaker", "patient_mind", "crimson_pact", "tyrants_grip", "horde",
             "moon_ward", "unfading_page", "eyrie", "sky_dominion", "prophecy", "highborn_command", "serpent_court", "forest_guardian",
-            "hoard_ward", "siege_body", "rider_bond", "blight_trail", "riders_armor", "riders_oath", "death_rain", "shared_soul", "heralds_voice", "regents_seal", "dragon_throne"];
+            "hoard_ward", "siege_body", "rider_bond", "blight_trail", "riders_armor", "riders_oath", "death_rain", "shared_soul", "heralds_voice", "regents_seal", "dragon_throne",
+            "hearthward", "warm_welcome", "worn_shape", "waymark_tree", "grove", "seed_anchor", "canker_bloom", "root_of_the_world", "plane_step", "domain", "grant_wish", "fae_bargain", "true_name", "replace", "borrowed_hearth", "court_of_seasons",
+            "long_threads", "branch_sense", "grave_bloom", "root_pact", "whisper_web", "regrowth", "surface", "hive_sense", "living_ground"];
         Assert.Equal(waits.Order(), C.RaceSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id).Order());
     }
 
@@ -243,7 +248,7 @@ public class RaceSkillTests
     [Fact]
     public void ALivingArmorChargesAndGuards()
     {
-        string[] dark = ["haunted_plate", "dread_plate", "black_knight", "terror_knight", "siegebreaker", "juggernaut"]; var (_, plate) = Born("living_armor"); Assert.False(plate.CanBeCrit); Assert.True(Born("human").Now.CanBeCrit);
+        string[] dark = ["haunted_plate", "dread_plate", "black_knight", "terror_knight", "siegebreaker", "juggernaut"]; var (_, plate) = Born("living_armor"); Assert.False(plate.CanBeCrit()); Assert.True(Born("human").Now.CanBeCrit());
         var first = Move("dark_charge", Born("living_armor", dark[..3]).Now); Assert.Equal(13.2, first.Each, 9); Assert.Empty(first.Statuses); Assert.True(first.Skill.BreaksGuard);
         var (_, last) = Born("living_armor", dark); Assert.Equal(("fear", 2.0), Move("dark_charge", last).Statuses.Select(s => (s.Status, s.Seconds)).Single()); Assert.Equal((1.15, 1.3, 1), (last.Charged(5), last.Charged(50), plate.Charged(50))); Assert.True(last.Unstoppable);
         Assert.Equal(("fear", 1.0), last.Clang(C.Creatures["forest_wolf"], 4)); Assert.Null(last.Clang(C.Creatures["forest_wolf"], 6)); Assert.Null(last.Clang(C.Creatures.Values.First(x => x.IsBoss), 1));
