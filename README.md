@@ -140,6 +140,16 @@ python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... 
 
 Reports: `reports/batch-run22.md` and `reports/world-run22.md` (the current code), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
+### Run 27 (Clay Golem, Clockwork, Living Armor and Homunculus; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The four Constructs join. Reports: `reports/first-lives-constructs.md`, `reports/batch-compare-run26-run27.md`.
+
+- **First lives.** Stage 2 within 25 hours: Clockwork 99.8%, Homunculus 92.8%, **Clay Golem 11.1%, Living Armor 1.6%.** Nothing past Stage 2 can be counted yet, except two forms behind locked ones.
+- **Clay Golems rarely leave Stage 1.** Those that do take 14.1 h in the median, against the 3 to 4 h the Numbers tab gives for Stage 2, nearly all by Iron Golem's 200 metal at one metal for each piece of ore. Most bots end the life first. Stone Golem asks for earth or defense, which ordinary play seldom puts on top. Metal items and Reshape will help; the number is the design's and was not changed.
+- **Living Armors wait for sources.** Nothing feeds fear or honesty, dark comes only from the creatures one fights, and armor pieces wait for items.
+- **Alembic Homunculus comes from brewing alone.** Poison or acid stands in for alchemy (see Content). In all 18,590 cases of a separate count over 20 seeds, everything those two tags held came from brewing, because no creature carries either tag. Look at it again when one does, and when brewing has recipes.
+- **Fewer bots reach Stage 2,** in every playstyle: Crafters 94.0% to 88.0%, the others by 4 to 6 points. Lives ending in Stages 3 to 5: 19.3% to 17.6%, still a fail. Lives that end in a death: 14.6% to 13.5%.
+
 ### Run 26 (Wisp, Dryad, Elemental and Fae; 20 seeds, 1,000 bots; medians with 90% ranges)
 
 The four other Spirits join the Mycelium. Reports: `reports/first-lives-spirits.md`, `reports/batch-compare-run25-run26.md`.

@@ -41,6 +41,10 @@ public class OtherRacesTests
     [InlineData("dryad", 14, "spirit", "average", "uncommon", "root_bond", 214, "earth,mercy", 20)]
     [InlineData("elemental", 15, "spirit", "average", "uncommon", "elemental_core", 215, "own_element", 16)]
     [InlineData("fae", 16, "spirit", "average", "rare", "glamour", 216, "magic,trickery", 18)]
+    [InlineData("clay_golem", 18, "construct", "weak", "common", "reshape", 217, "defense,earth", 16)]
+    [InlineData("clockwork", 19, "construct", "average", "uncommon", "overclock", 218, "crafting,scholarship", 16)]
+    [InlineData("living_armor", 20, "construct", "average", "uncommon", "hollow_shell", 219, "defense,melee", 16)]
+    [InlineData("homunculus", 21, "construct", "weak", "rare", "alchemical_body", 220, "crafting,magic", 16)]
     public void EachRaceMatchesItsRosterRow(string id, int number, string category, string start, string rarity, string skill, int skillNumber, string bonusTags, int forms)
     {
         var r = Content.Races[id];
@@ -107,6 +111,13 @@ public class OtherRacesTests
     [InlineData("court_fae", "combat,social,trade")]
     [InlineData("summer_knight", "light,mercy")]
     [InlineData("winter_knight", "cold,cruelty,ice")]
+    [InlineData("stone_golem", "defense,earth")]
+    [InlineData("gearwright", "crafting,scholarship,social")]
+    [InlineData("clockwork_soldier", "combat")]
+    [InlineData("haunted_plate", "dark,fear")]
+    [InlineData("knights_shell", "defense,honesty")]
+    [InlineData("holy_shell", "light,mercy")]
+    [InlineData("alembic_homunculus", "acid,poison")]
     public void ABranchOpensOnExactlyItsAffinities(string form, string tags)
     {
         foreach (var tag in Content.Tags)
@@ -127,6 +138,8 @@ public class OtherRacesTests
     [InlineData("death_knight", Counters.ChampionKills, 3)]
     [InlineData("vengeful_revenant", Counters.KillerKindKills, 10)]
     [InlineData("greater_elemental", Counters.MinutesInElement, 80)]
+    [InlineData("iron_golem", Counters.MetalAbsorbed, 200)]
+    [InlineData("war_automaton", Counters.FormKills, 100)]
     public void ADeedOpensItsFormOnlyWhenDone(string form, string counter, int needed)
     {
         var l = NewLife(RaceOf(form));
@@ -142,6 +155,7 @@ public class OtherRacesTests
             "siren_lamia", "marsh_lamia", "ogre_brute", "ogre_seer", "ogre_warlord",
             "skeleton_warrior", "skeleton_mage", "gravekeeper", "bone_veteran", "death_knight", "ghast", "vengeful_revenant", "keening_banshee", "veiled_banshee",
             "lantern_wisp", "ember_wisp", "shade_wisp", "bloom_dryad", "thorn_dryad", "seedwalker", "blight_dryad", "greater_elemental", "twin_elemental", "pixie", "court_fae", "summer_knight", "winter_knight",
+            "stone_golem", "iron_golem", "gearwright", "clockwork_soldier", "war_automaton", "haunted_plate", "knights_shell", "holy_shell", "alembic_homunculus",
         ];
         Assert.Equal(open.Order(), Others.SelectMany(r => r.Forms).Where(f => f.Rule is not null).Select(f => f.Id).Order());
     }
@@ -287,5 +301,22 @@ public class OtherRacesTests
         var c = ContentSet.Load(DataDir); c.Races["human"].AffinityBonusTags = ["own_element"]; c.Races["elemental"].Elements = ["fire", "lightning"];
         var errors = ContentValidator.Validate(c);
         Assert.Contains(errors, e => e.Contains("race human") && e.Contains("own_element")); Assert.Contains(errors, e => e.Contains("race elemental") && e.Contains("lightning"));
+    }
+
+    [Fact]
+    public void OnlyAClayGolemTakesInTheOreItGathers()
+    {
+        var golem = NewLife("clay_golem"); var human = NewLife();
+        foreach (var l in new[] { golem, human }) { LifeEngine.AbsorbMaterial(l, "iron", 1, ore: true); LifeEngine.AbsorbMaterial(l, "moss", 1); }
+        Assert.Equal((1, 0), (golem.Counter(Counters.MetalAbsorbed), human.Counter(Counters.MetalAbsorbed)));
+        Assert.Equal((0, 0), (golem.Counter(Counters.OreAbsorbs), golem.DistinctCount("materials")));
+    }
+
+    /// <summary>There is no alchemy tag: what brewing feeds stands for it.</summary>
+    [Fact]
+    public void BrewingMakesAnAlembicHomunculus()
+    {
+        var l = NewLife("homunculus"); LifeEngine.AddEvent(l, Content.Config.Assumed.Bots.ActionTags["brew"], 1, 1, "x", 1, 1);
+        Assert.True(LifeEngine.RuleHolds(l, Form("alembic_homunculus").Rule));
     }
 }

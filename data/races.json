@@ -3543,6 +3543,670 @@
       }
     },
     {
+      "id": "clay_golem",
+      "number": 18,
+      "category": "construct",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "earth",
+        "defense"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "reshape",
+        "number": 217
+      },
+      "forms": [
+        {
+          "id": "stone_golem",
+          "stage": 2,
+          "from": [
+            "clay_golem"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "earth",
+                "defense"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "iron_golem",
+          "stage": 2,
+          "from": [
+            "clay_golem"
+          ],
+          "rule": [
+            {
+              "counter": "metal_absorbed",
+              "gte": 200
+            }
+          ],
+          "note": "Each piece of ore counts as one metal. Metal items will count too, once there are any."
+        },
+        {
+          "id": "bedrock_golem",
+          "stage": 3,
+          "from": [
+            "stone_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "steel_golem",
+          "stage": 3,
+          "from": [
+            "iron_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "fortress_golem",
+          "stage": 4,
+          "from": [
+            "bedrock_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "rune_golem",
+          "stage": 4,
+          "from": [
+            "steel_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "awakened_golem",
+          "stage": 4,
+          "from": [
+            "bedrock_golem",
+            "steel_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "citadel_golem",
+          "stage": 5,
+          "from": [
+            "fortress_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "glyphwork_golem",
+          "stage": 5,
+          "from": [
+            "rune_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "golem_scholar",
+          "stage": 5,
+          "from": [
+            "awakened_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mountain_golem",
+          "stage": 6,
+          "from": [
+            "citadel_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "arcane_colossus",
+          "stage": 6,
+          "from": [
+            "glyphwork_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "clay_heart",
+          "stage": 6,
+          "from": [
+            "golem_scholar"
+          ],
+          "rule": null
+        },
+        {
+          "id": "titan_golem",
+          "stage": 7,
+          "from": [
+            "mountain_golem"
+          ],
+          "rule": null
+        },
+        {
+          "id": "arcane_engine",
+          "stage": 7,
+          "from": [
+            "arcane_colossus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "made_flesh",
+          "stage": 7,
+          "from": [
+            "clay_heart"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "clockwork",
+      "number": 19,
+      "category": "construct",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "crafting",
+        "scholarship"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "overclock",
+        "number": 218
+      },
+      "forms": [
+        {
+          "id": "gearwright",
+          "stage": 2,
+          "from": [
+            "clockwork"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "crafting",
+                "scholarship",
+                "social"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "clockwork_soldier",
+          "stage": 2,
+          "from": [
+            "clockwork"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fine_mechanism",
+          "stage": 3,
+          "from": [
+            "gearwright"
+          ],
+          "rule": null
+        },
+        {
+          "id": "clockwork_sentry",
+          "stage": 3,
+          "from": [
+            "clockwork_soldier"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chronometer",
+          "stage": 4,
+          "from": [
+            "fine_mechanism"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tinker_engine",
+          "stage": 4,
+          "from": [
+            "fine_mechanism"
+          ],
+          "rule": null
+        },
+        {
+          "id": "war_automaton",
+          "stage": 4,
+          "from": [
+            "clockwork_sentry"
+          ],
+          "rule": [
+            {
+              "counter": "form_kills",
+              "gte": 100
+            }
+          ]
+        },
+        {
+          "id": "orrery",
+          "stage": 5,
+          "from": [
+            "chronometer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "artificer_engine",
+          "stage": 5,
+          "from": [
+            "tinker_engine"
+          ],
+          "rule": null
+        },
+        {
+          "id": "siege_engine",
+          "stage": 5,
+          "from": [
+            "war_automaton"
+          ],
+          "rule": null
+        },
+        {
+          "id": "difference_engine",
+          "stage": 6,
+          "from": [
+            "orrery"
+          ],
+          "rule": null
+        },
+        {
+          "id": "self_winding_engine",
+          "stage": 6,
+          "from": [
+            "artificer_engine"
+          ],
+          "rule": null
+        },
+        {
+          "id": "warforged_captain",
+          "stage": 6,
+          "from": [
+            "siege_engine"
+          ],
+          "rule": null
+        },
+        {
+          "id": "clockwork_mind",
+          "stage": 7,
+          "from": [
+            "difference_engine"
+          ],
+          "rule": null
+        },
+        {
+          "id": "perpetual_engine",
+          "stage": 7,
+          "from": [
+            "self_winding_engine"
+          ],
+          "rule": null
+        },
+        {
+          "id": "iron_legion",
+          "stage": 7,
+          "from": [
+            "warforged_captain"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "living_armor",
+      "number": 20,
+      "category": "construct",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "melee",
+        "defense"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "hollow_shell",
+        "number": 219
+      },
+      "forms": [
+        {
+          "id": "haunted_plate",
+          "stage": 2,
+          "from": [
+            "living_armor"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "dark",
+                "fear"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "knights_shell",
+          "stage": 2,
+          "from": [
+            "living_armor"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "honesty",
+                "defense"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dread_plate",
+          "stage": 3,
+          "from": [
+            "haunted_plate"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sentinel_shell",
+          "stage": 3,
+          "from": [
+            "knights_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "black_knight",
+          "stage": 4,
+          "from": [
+            "dread_plate"
+          ],
+          "rule": null
+        },
+        {
+          "id": "holy_shell",
+          "stage": 4,
+          "from": [
+            "sentinel_shell"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "mercy",
+                "light"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "animated_arsenal",
+          "stage": 4,
+          "from": [
+            "dread_plate",
+            "sentinel_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "terror_knight",
+          "stage": 5,
+          "from": [
+            "black_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "templar_shell",
+          "stage": 5,
+          "from": [
+            "holy_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "armory",
+          "stage": 5,
+          "from": [
+            "animated_arsenal"
+          ],
+          "rule": null
+        },
+        {
+          "id": "siegebreaker",
+          "stage": 6,
+          "from": [
+            "terror_knight",
+            "armory"
+          ],
+          "rule": null
+        },
+        {
+          "id": "paladins_shell",
+          "stage": 6,
+          "from": [
+            "templar_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "heirloom_armor",
+          "stage": 6,
+          "from": [
+            "templar_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "juggernaut",
+          "stage": 7,
+          "from": [
+            "siegebreaker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "holy_guardian",
+          "stage": 7,
+          "from": [
+            "paladins_shell"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bonded_armor",
+          "stage": 7,
+          "from": [
+            "heirloom_armor"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "homunculus",
+      "number": 21,
+      "category": "construct",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "magic",
+        "crafting"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "lockedSkill": {
+        "id": "alchemical_body",
+        "number": 220
+      },
+      "forms": [
+        {
+          "id": "alembic_homunculus",
+          "stage": 2,
+          "from": [
+            "homunculus"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "poison",
+                "acid"
+              ]
+            }
+          ],
+          "note": "Poison and acid, which brewing feeds, stand in for alchemy until brewing has recipes. A tag of its own would raise the Soul Essence of every race. Look at it again then."
+        },
+        {
+          "id": "familiar",
+          "stage": 2,
+          "from": [
+            "homunculus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "distilled_homunculus",
+          "stage": 3,
+          "from": [
+            "alembic_homunculus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bound_familiar",
+          "stage": 3,
+          "from": [
+            "familiar"
+          ],
+          "rule": null
+        },
+        {
+          "id": "transmuter",
+          "stage": 4,
+          "from": [
+            "distilled_homunculus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chimera",
+          "stage": 4,
+          "from": [
+            "distilled_homunculus"
+          ],
+          "rule": null
+        },
+        {
+          "id": "apprentice",
+          "stage": 4,
+          "from": [
+            "bound_familiar"
+          ],
+          "rule": null
+        },
+        {
+          "id": "adept",
+          "stage": 5,
+          "from": [
+            "transmuter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hybrid",
+          "stage": 5,
+          "from": [
+            "chimera"
+          ],
+          "rule": null
+        },
+        {
+          "id": "journeyman",
+          "stage": 5,
+          "from": [
+            "apprentice"
+          ],
+          "rule": null
+        },
+        {
+          "id": "stone_seeker",
+          "stage": 6,
+          "from": [
+            "adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grand_chimera",
+          "stage": 6,
+          "from": [
+            "hybrid"
+          ],
+          "rule": null
+        },
+        {
+          "id": "keeper_of_tomes",
+          "stage": 6,
+          "from": [
+            "journeyman"
+          ],
+          "rule": null
+        },
+        {
+          "id": "philosophers_heart",
+          "stage": 7,
+          "from": [
+            "stone_seeker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chimera_lord",
+          "stage": 7,
+          "from": [
+            "grand_chimera"
+          ],
+          "rule": null
+        },
+        {
+          "id": "archivist",
+          "stage": 7,
+          "from": [
+            "keeper_of_tomes"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
       "id": "skeleton",
       "number": 22,
       "category": "undead",
