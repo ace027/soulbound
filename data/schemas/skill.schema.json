@@ -142,7 +142,7 @@
                   "type": "object",
                   "additionalProperties": false,
                   "required": ["kind", "motes"],
-                  "properties": { "kind": { "enum": ["push"] }, "motes": { "type": "integer", "minimum": 1 } }
+                  "properties": { "kind": { "enum": ["push", "chain"] }, "motes": { "type": "integer", "minimum": 1 } }
                 }
               },
               "burn": { "type": "number", "minimum": 0 }
@@ -156,6 +156,28 @@
               "status": { "type": "string" },
               "share": { "type": "number", "minimum": 0, "maximum": 1 },
               "stacks": { "type": "integer", "minimum": 1 }
+            }
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["does"],
+              "properties": {
+                "does": { "enum": ["status", "chain", "push", "heal", "smite", "drain", "erase"] },
+                "status": { "type": "string" },
+                "seconds": { "type": "number", "exclusiveMinimum": 0 },
+                "share": { "type": "number", "minimum": 0, "maximum": 1 },
+                "stacks": { "type": "integer", "minimum": 1 },
+                "meters": { "type": "number", "minimum": 0 },
+                "times": { "type": "number", "minimum": 1 },
+                "tag": { "type": "string" },
+                "price": { "type": "number", "minimum": 0 },
+                "priceShare": { "type": "number", "minimum": 0, "maximum": 1 },
+                "free": { "type": "boolean" },
+                "lasting": { "type": "boolean" }
+              }
             }
           },
           "source": {
