@@ -17,6 +17,8 @@ public partial class World : Node3D
     /// <summary>The same, by the squares of the land each one reaches into. Finding the ways of thirty people asks a million times what stands somewhere.</summary>
     private readonly Dictionary<Vector2I, List<(Vector2 At, float Radius)>> _near = [];
     private const float Square = 4;
+    /// <summary>Everything solid, for whoever writes the map down.</summary>
+    internal IReadOnlyList<(Vector2 At, float Radius)> Solid => _solid;
     private readonly List<Node3D> _souls = [], _shrines = [];
     /// <summary>Where the trees and the rocks stand, and how thick they are.</summary>
     internal List<(Vector2 At, float Radius)> Trees { get; } = [];
@@ -94,10 +96,13 @@ public partial class World : Node3D
     }
 
     /// <summary>Ground wild creatures don't enter: the town, and a circle around each shrine.</summary>
-    public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < 8;
+    public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < ShrineRadius;
+    internal const float ShrineRadius = 8, DeepRadius = 5;
+    /// <summary>Points along the deep stretch of the river. No creature comes within <see cref="DeepRadius"/> of one: nothing here swims.</summary>
+    internal IEnumerable<Vector2> DeepWater { get { foreach (var p in Land.River) if (p.DistanceTo(Land.Deep) < 42) yield return p; } }
 
     /// <summary>The town, and the Sanctuary around the old wayshrine: no hazard comes here, and one that goes on hurting ends. Souls the town turns away have the shrine.</summary>
-    public static bool Shelter(Vector3 p) => InTown(p) || new Vector2(p.X, p.Z).Length() < 8;
+    public static bool Shelter(Vector3 p) => InTown(p) || new Vector2(p.X, p.Z).Length() < ShrineRadius;
     /// <summary>How high the water of the river stands here, whether or not the ground is above it. Far below everything where there is no river.</summary>
     public float Water(Vector3 p)
     {
@@ -122,8 +127,8 @@ public partial class World : Node3D
         var at = new Vector2(p.X, p.Z);
         void Out(Vector2 center, float min) { var away = at - center; if (away.LengthSquared() < min * min) at = center + (away.LengthSquared() < 1e-6f ? Vector2.Right : away.Normalized()) * min; }
         foreach (var (center, r) in _solid) Out(center, r + radius);
-        if (at.DistanceTo(Land.Deep) < 60) foreach (var p2 in Land.River) if (p2.DistanceTo(Land.Deep) < 42) Out(p2, 5 + radius);   // nothing here swims
-        Out(Land.Town, Land.TownRadius + 3 + radius); Out(Vector2.Zero, 8 + radius);
+        if (at.DistanceTo(Land.Deep) < 60) foreach (var p2 in DeepWater) Out(p2, DeepRadius + radius);
+        Out(Land.Town, Land.TownRadius + 3 + radius); Out(Vector2.Zero, ShrineRadius + radius);
         return Within(new Vector3(at.X, p.Y, at.Y));
     }
 

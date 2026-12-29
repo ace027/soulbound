@@ -43,6 +43,20 @@ public partial class Main
             }
             mage.MoveTo(post);
         }
+        async System.Threading.Tasks.Task DeepForge(RaceDef race)
+        {
+            var life = _fight.Life; var own = life.Belongings!; var sword = _content.Recipes["sword:iron"]; void Metal() { foreach (var t in sword.Takes) own.Goods[t.Id] = t.Count; }
+            void Calm() { foreach (var c in _creatures) c.Forget(); _fight.Advance(30); life.Hp = Full(); }
+            async System.Threading.Tasks.Task<bool> Page() { CloseCraft(); CloseBag(); await Run(0.1f, () => new Intent { Bag = _bag is null }); if (_bag?.Forge is not { } b) { CloseBag(); return false; } b.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.1f); return _craft is not null; }
+            async System.Threading.Tasks.Task<bool> Begin() { if (!await Page()) return false; _craft!.Open.Find(o => o.What.Id == sword.Id).On?.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.1f); _craft.Actions.GetValueOrDefault("one")?.EmitSignal(BaseButton.SignalName.Pressed); return _fight.Work?.Id == sword.Id; }
+            Metal(); Stand(_world.On(60, 40), 0); await Run(0.2f); var opened = await Page(); var why = _craft?.Intro; CloseCraft(); var wants = race.Id == "dwarf"; Check($"the forge's page far from any forge: {opened}", opened == wants); if (!opened) { own.Goods.Clear(); return; }
+            Check($"it says why: {why}", why == Ui.Word(_content, "craft.anywhere") && Ui.Spilling(this).Count == 0);
+            var bag = own.Bag.Count; var time = _fight.Time; var began = await Begin(); CloseCraft(); await Run(700, until: () => _fight.Work is null, heal: true); Check($"a sword after {_fight.Time - time:0} s of {sword.Minutes * 60:0}, bag {bag} to {own.Bag.Count}, iron left {own.Goods.GetValueOrDefault("iron")}", began && own.Bag.Count + own.Goods.Count > bag && Math.Abs(_fight.Time - time - sword.Minutes * 60) < 3);
+            own.Goods.Clear(); Metal(); Calm(); began = await Begin(); CloseCraft(); await Run(20); FindStation(); await Run(2); var on = _fight.Work is not null; await Run(1.5f, () => new Intent { Move = Vector3.Back }); var share = _fight.WorkShare(sword); Check($"goes on when taken up from a save {on}, and stops at {share:P0} when walking off", began && on && _fight.Work is null && share > 0.05);
+            Calm(); began = await Begin(); var boar = First(Kind.Boar); boar.MoveTo(_player.Position + new Vector3(0, 0, 3)); boar.Provoke(); await Run(0.3f); var shut = _craft is null; _fight.Engage(boar.Foe); await Run(1, heal: true); Check($"a fight shuts the page {shut} and stops the work, which stays at {_fight.WorkShare(sword):P0}", began && shut && _fight.Work is null && _fight.WorkShare(sword) >= share); var again = await Page(); Check("and it doesn't open in a fight", !again && _craft is null);
+            Calm(); Descend(); await Run(0.2f); Calm(); began = await Begin(); await Run(1); Check("it works in the dungeon too", began && _fight.Work is not null); CloseCraft(); _fight.StopWork();
+            Calm(); await Again(); own = _fight.Life.Belongings!; life = _fight.Life; Metal(); var real = _stations.All.First(s => s.Id == Crafting.Workbench); Stand(real.At + real.Look.GlobalBasis.Z.Normalized() * 1.6f, 0); await Run(0.2f); began = await Begin(); await Run(1); Check("and beside a workbench", began && _fight.Work is not null); CloseCraft(); _fight.StopWork(); own.Goods.Clear();
+        }
         await Frame(); await Frame();
 
         foreach (var race in _content.Config.Assumed.Slice.Races.Select(id => _content.Races[id]))
@@ -98,6 +112,9 @@ public partial class Main
                 await Again(); await WorkOutside();
             }
             await Again("wayfinder"); Stand(_world.On(20, 170), 0); await Run(0.2f); Check($"Wayfinder, just outside Dawnwick: {_hud.Way}", _hud.Way.Contains("wayshrine") == barred);
+
+            // Work at a forge that isn't there: a Dwarf only.
+            await Again(); foreach (var c in _creatures) c.Forget(); await DeepForge(race);
 
             // Heals from what it defeats, if it is a Slime.
             await Again(); var raider = First(Kind.Boar); Stand(raider.Position + new Vector3(0, 0, -2.4f), 0); raider.Provoke(); raider.Foe.Hp = 1; _fight.Life.Hp = Full() * 0.5; var before = 0.0;

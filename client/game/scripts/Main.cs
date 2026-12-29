@@ -10,13 +10,15 @@ namespace Soulbound.Game;
 /// <summary>
 /// The vertical slice so far: six races, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
 /// The soul is kept between sessions: see Saving.cs.
-/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--magic" learns and throws every spell. "--items" tries things, and "--weapon=KIND" gives a test start another weapon: see ItemTrials.cs. "--trained" starts the first life with the skills the slice teaches, and "--spells" with the three bolts as well. "--soul-light" turns on the soul light and the look that comes with it, which are on trial; L puts them away to compare, and K tries on other lights. "--soul-trial=FOLDER" checks it, and "--souls=FOLDER" saves pictures of it. "--no-freeze" leaves out the short stop when a blow lands, to compare, and "--freezes" tries it with every kind of blow. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
+/// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--magic" learns and throws every spell. "--items" tries things, and "--weapon=KIND" gives a test start another weapon: see ItemTrials.cs. "--trained" starts the first life with the skills the slice teaches, and "--spells" with the three bolts as well. "--soul-light" turns on the soul light and the look that comes with it, which are on trial; L puts them away to compare, and K tries on other lights. "--soul-trial=FOLDER" checks it, and "--souls=FOLDER" saves pictures of it. "--no-freeze" leaves out the short stop when a blow lands, to compare, and "--freezes" tries it with every kind of blow. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--map=FILE" writes down what a server has to know: see MapWriter.cs. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
 {
     private static readonly Vector3[] Herd = [new(-15, 0, 25), new(13, 0, 31), new(27, 0, 11), new(-31, 0, 6), new(2, 0, 53), new(-24, 0, -30), new(22, 0, -34)];
     /// <summary>Who else lives in the open. The Knight and the Slayer are far beyond a new soul, so they stand far from the wayshrine.</summary>
     private static readonly (Kind Kind, float X, float Z)[] Wilds = [(Kind.Raider, -150, 80), (Kind.Raider, -153, 84), (Kind.Raider, -147, 85), (Kind.Bandit, 128, 154), (Kind.Bandit, 132, 151), (Kind.Knight, 150, 244), (Kind.Slayer, -95, 420)];
+    /// <summary>Where a new life stands, beside the wayshrine at (0, 0).</summary>
+    private static readonly Vector3 StartAt = new(1, 0, 8.6f);
     private static readonly Vector3 MageAt = new(9, 0, 282);
     private readonly List<Creature> _creatures = [];
     private Dungeon _dungeon = null!;
@@ -93,6 +95,8 @@ public partial class Main : Node3D
             if (arg.StartsWith("--mending-shots=")) { _mendingShots = arg[16..]; _tryGifts = _tryMending = true; }
             if (arg == "--items") _tryGifts = _tryItems = true;
             if (arg == "--people") _tryGifts = _tryPeople = true;
+            if (arg == "--quests") _tryGifts = _tryQuests = true;
+            if (arg.StartsWith("--quest-shots=")) { _questShots = arg[14..]; _tryGifts = _tryQuests = true; }
             if (arg == "--crafting" || arg.StartsWith("--gather-hours=")) _tryGifts = _tryCrafting = true;
             if (arg.StartsWith("--crafting-shots=")) { _craftingShots = arg[17..]; _tryGifts = _tryCrafting = true; }
             if (arg.StartsWith("--people-shots=")) { _peopleShots = arg[15..]; _tryGifts = _tryPeople = true; }
@@ -119,11 +123,12 @@ public partial class Main : Node3D
         AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects); BeginGround();
         // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
-        var played = _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts && _birthShots is null;
+        var played = _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts && _birthShots is null && Asked("--map") is null;
         // Only the real game, without a test start, reads or writes the player's soul.
         if (Asked("--save") is not null || played && !_tryControls && !_trained && _knows.Length == 0 && hour is null && _bring is null) BeginSaved(gift);
         else if (_birthShots is not null || played) EnterFirstBirth();
         else { BeginLife(Holding(gift)); if (ready) MakeReady(); }
+        if (Asked("--map") is { } map) { WriteMap(map); SetProcess(false); Closing.Quit(GetTree(), 0); return; }
         if (meet is not null) Meet(meet);
         else if (_delve is not null) Stand(_dungeon.Door + new Vector3(0, 0, 4).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw + Mathf.Pi);
         if (_tryControls) { _held = true; TryControls(); }
@@ -134,7 +139,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -151,18 +156,18 @@ public partial class Main : Node3D
         var from = _chance is SavedLuck saved ? saved.State : (ulong)(_seed + _soul.Lives);
         _fight = new LiveCombat(_content, life, _content.Regions["sunfields"], _even ?? _chance, _even is null ? new SavedLuck(from * 31 + 7) : null, new SavedLuck(from * 37 + 11));
         var body = Body.Of(_content, life.Race);
-        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => _tried ?? SoulLight.Of(_content, _soul, life)); _player.Aura.Shown = SquareLook.Wide; _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
+        AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => _tried ?? SoulLight.Of(_content, _soul, life)); _player.Aura.Shown = SquareLook.Wide; _camera.Eye = 1.25f * body.Tall; _player.Place(_world.Shrines[0] + StartAt, 0.1f); _player.Creatures = _creatures; _player.Struck += OnStruck; _player.StruckHard += OnStruckHard; _player.Cried += OnCried; _player.Refused += OnRefused; _inTown = false;
         Vector3 Stray(Vector3 home) => _soul.Lives == 0 ? home : home + new Vector3(_chance.NextSingle() * 14 - 7, 0, _chance.NextSingle() * 14 - 7);   // a new turning is never quite the same
         foreach (var at in Herd) Spawn(Kind.Boar, _world.Clear(Stray(at), 1.2f));
         foreach (var (kind, x, z) in Wilds) Spawn(kind, _world.Clear(Stray(new Vector3(x, 0, z)), 1));
         // This one stands on the town's paving, which the physics engine only knows about after its first step.
         Spawn(Kind.Battlemage, MageAt with { Y = _world.Height(MageAt.X, MageAt.Z) + 0.1f }, Mathf.Pi);
         _dungeon.Fill((kind, at, yaw, room) => Spawn(kind, at, yaw, room)); _dungeon.Visible = false; _world.Below = null; _travel = -1;
-        _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
+        _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position, _world);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
         BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginDangers(); BeginWater(); BeginThings(life); BeginWork();
-        AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk(); BeginStanding(life); BeginMercy();
+        AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk(); BeginStanding(life); BeginMercy(); BeginQuests();
         if (life.Birthright is { } born && !again) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
     }
@@ -236,6 +241,7 @@ public partial class Main : Node3D
         if (_bag is not null) { _bag.Step(dt); return; }
         if (want.Bag) { OpenBag(); if (_bag is not null) return; }
         if (_talk is not null) { _talk.Step(dt); return; }
+        if (_quests is not null) return;
         if (_craft is not null) { _craft.Step(dt); want = new Intent { Aim = want.Aim }; }   // the world goes on, but the keys belong to the page
         if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
@@ -252,15 +258,15 @@ public partial class Main : Node3D
         if (_travel >= 0) StepTravel(dt);
         _dungeon.Step(dt, _world.Age, _player.Position); if (_world.Below is not null) _world.Below = _dungeon.Power;
         _hud.Place(Dungeon.Under(_player.Position) ? "place.sunfields_dungeon" : null);   // follows where the player really is, however they got there
-        var offer = _travel >= 0 || _player.Down ? null : OfferMercy() ?? OfferPile(fits: true) ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferPlace() ?? OfferGround() ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferPile(fits: false);
-        _places.Step(dt, _world.Below is not null); _growing.Step(dt, Dungeon.Under(_player.Position)); _stations.Step(_world.Below is not null); _folk.Step(dt, _player.Position, _world.Below is not null); TellReady();
-        if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else if (offer is { Word: "spare.key" }) _hud.Offer("spare.key", _content.Name("creature", _kneeling!.Kind.Id)); else if (offer is { Word: var word } && (word.StartsWith("gather.") || word == "station.key")) _hud.Offer(word, _offered); else _hud.Offer(offer?.Word); if (want.Use) offer?.Use(); if (_bag is not null || _talk is not null) return;
+        var offer = _travel >= 0 || _player.Down ? null : OfferMercy() ?? OfferPile(fits: true) ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferDressing() ?? OfferQuest() ?? OfferPlace() ?? OfferBoard() ?? OfferGround() ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferPile(fits: false);
+        _places.Step(dt, _world.Below is not null); StepQuests(dt); _growing.Step(dt, Dungeon.Under(_player.Position)); _stations.Step(_world.Below is not null); _folk.Step(dt, _player.Position, _world.Below is not null); TellReady();
+        if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else if (offer is { Word: "spare.key" }) _hud.Offer("spare.key", _content.Name("creature", _kneeling!.Kind.Id)); else if (offer is { Word: "quest.key" }) _hud.Offer("quest.key", _questOffer); else if (offer is { Word: var word } && (word.StartsWith("gather.") || word == "station.key")) _hud.Offer(word, _offered); else _hud.Offer(offer?.Word); if (want.Use) offer?.Use(); if (_bag is not null || _talk is not null || _quests is not null) return;
         var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
         _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
         if (_bot is not null && _fallen is null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
         RenderingServer.GlobalShaderParameterSet("walker", _player.Position);
-        _hud.Refresh(dt, _fight, foe);
+        _hud.Refresh(dt, _fight, foe); _hud.Track(dt, QuestNotes);
     }
 
     // ---- the dungeon ---------------------------------------------------------------
@@ -275,7 +281,7 @@ public partial class Main : Node3D
 
     private void Descend() { _dungeon.Visible = true; _world.Below = _dungeon.Power; Stand(_dungeon.Landing + new Vector3(0, 0, 1.2f), 0); _hud.Notice("place.sunfields_dungeon"); }
     private void Surface(Vector3 at, float yaw) { _dungeon.Visible = false; _world.Below = null; Stand(at, yaw); }
-    private void Stand(Vector3 at, float yaw) { _player.Place(at, yaw); _camera.Yaw = yaw; _camera.Snap(_player.Position); }
+    private void Stand(Vector3 at, float yaw) { _player.Place(at, yaw); _camera.Yaw = yaw; _camera.Snap(_player.Position, _world); }
 
     private Creature? Focus()
     {
@@ -461,6 +467,7 @@ public partial class Main : Node3D
         if (_skills is not null) { SkillsInput(e); return; }
         if (_bag is not null) { BagInput(e); return; }
         if (_talk is not null) { TalkInput(e); return; }
+        if (_quests is not null) { QuestInput(e); return; }
         if (_craft is not null) { CraftInput(e); return; }
         switch (e)
         {
@@ -616,7 +623,7 @@ public partial class Main : Node3D
         Trigger(0); await Ready();
 
         // Magic: a page of its own, and a second set of four on the other trigger.
-        boar.Forget(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); await Wait(0.3); void Fill() => _fight.Life.Motes = _fight.MaxMotes;
+        boar.Forget(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + StartAt, 0); await Wait(0.3); void Fill() => _fight.Life.Motes = _fight.MaxMotes;
         // The page for the bar, first with a gamepad and then with a mouse.
         var laid = _fight.SkillBar.ToList(); await Thumb(JoyButton.DpadRight); Must(_skills is not null, "D-pad right opens the page for the bar"); if (_skills is null) { Closing.Quit(GetTree(), 1); return; }
         await Thumb(JoyButton.A); var up = _skills.Picked; await Thumb(JoyButton.DpadRight); await Thumb(JoyButton.A); Must(up == laid[0] && _fight.SkillBar[0] == laid[1] && _fight.SkillBar[1] == laid[0], $"A picks up {laid[0]}, D-pad right and A change it with {laid[1]}");
@@ -638,7 +645,7 @@ public partial class Main : Node3D
         _fight.Life.Counters[Counters.DamageTaken] = 0; boar.Forget(); await Wait(0.2);
 
         // Belongings and a market stall, first with a gamepad and then with keys and a mouse.
-        foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); await Wait(0.3); var own = _fight.Life.Belongings!; var sword = own.Main; own.Goods.Clear(); own.Coin = 25;
+        foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + StartAt, 0); await Wait(0.3); var own = _fight.Life.Belongings!; var sword = own.Main; own.Goods.Clear(); own.Coin = 25;
         await Thumb(JoyButton.Back); Must(_bag is not null, "the pad's Back opens the belongings"); if (_bag is null) { Closing.Quit(GetTree(), 1); return; }
         await Thumb(JoyButton.A); await Thumb(JoyButton.A); Must(own.Main is null && own.Bag.Contains(sword!), "A picks the sword, and A again puts it into the bag"); await Thumb(JoyButton.B); if (_bag is not null) await Thumb(JoyButton.B); Must(_bag is null && !_fight.Dodging && _player.Lift < 0.05f, "B closes the page without a dodge");
         Press(Key.I, true); Press(Key.I, false); await Wait(0.4); Must(_bag is not null && !_held, "I opens it and frees the mouse"); if (_bag is null) { Closing.Quit(GetTree(), 1); return; }
@@ -673,7 +680,7 @@ public partial class Main : Node3D
         Titles.Earn(_fight.Life, "giant_slayer"); Titles.Earn(_fight.Life, "monster_hunter"); var worn = Titles.Shown(_fight.Life); Press(Key.T, true); Press(Key.T, false); await Wait(0.1); GD.Print($"T changes the title from {worn} to {Titles.Shown(_fight.Life)}");
 
         // Evolve: the pad opens the page and closes it, R opens it, the mouse chooses twice, and Space skips the rest.
-        MakeReady(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + new Vector3(1, 0, 8.6f), 0); await Wait(0.3);
+        MakeReady(); foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Stand(_world.Shrines[0] + StartAt, 0); await Wait(0.3);
         void Tap(JoyButton button) { Pad(button, true); Pad(button, false); }
         var bar = _fight.SkillBar; Tap(JoyButton.DpadDown); await Wait(0.3); var opened = _tree is not null; Tap(JoyButton.B); await Wait(0.3); Must(opened && _tree is null && !_fight.Dodging, "D-pad down opens the evolution page, and B closes it without a dodge");
         Press(Key.R, true); Press(Key.R, false); await Wait(0.3); Must(_tree is not null && !_held, "R opens the page and frees the mouse");
@@ -711,7 +718,11 @@ public partial class Main : Node3D
         _fight.Life.Hp = 1; _player.Place(_dungeon.All.First(d => d.Kind == Kind.Boar).Position + new Vector3(2.4f, 0, 0), 0); await Until(() => _fallen is not null); await Wait(3); GD.Print($"Fell to {_fight.KilledBy}, {FallenScreen.Clock(_fight.RevivalSecondsLeft)} left");
         await Push(_fallen!, "fallen.help"); GD.Print($"Help called {_fallen!.CalledFor >= 0}");
         await Push(_fallen, "fallen.watch"); var watching = _fallen.Watching; Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.1); GD.Print($"Watching {watching}, after Esc {_fallen.Watching}");
-        await Push(_fallen, "fallen.let_go"); var once = _fight.LifeOver; await Push(_fallen, "fallen.sure"); GD.Print($"Let go once ends the life {once}, twice {_fight.LifeOver}");
+        // Letting go works by keys and by gamepad too, from the first choice, which has the focus by itself.
+        var let = _fallen.LetGoButton; async System.Threading.Tasks.Task Strike(Key key) { Press(key, true); await Wait(0.05); Press(key, false); await Wait(0.15); }
+        Must(_fallen.HelpButton.HasFocus(), "the first choice has the focus"); await Strike(Key.Right); await Strike(Key.Right); var there = let.HasFocus(); await Strike(Key.Enter); Must(there && let.Text == Ui.Word(_content, "fallen.sure") && !_fight.LifeOver, "right twice and Enter reach \"Let go\", which asks first");
+        await Until(() => let.Text == Ui.Word(_content, "fallen.let_go")); Ask(() => Ui.Word(_content, "close.hour", "59:00"), "close.close"); await Wait(0.2); var asked = _asking is not null; await Strike(Key.Enter); Must(asked && _asking is null && _fallen.HelpButton.HasFocus(), "after staying, the choices have the focus again");
+        await Thumb(JoyButton.DpadRight); await Thumb(JoyButton.DpadRight); there = let.HasFocus(); await Thumb(JoyButton.A); var once = _fight.LifeOver; await Thumb(JoyButton.A); Must(there && !once && _fight.LifeOver, "a gamepad reaches it too, and the second press ends the life");
         await Until(() => _drift is not null); await Wait(1);
         var telling = _drift!.Telling; Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(0.2); Must(telling && !_drift.Telling, "a click skips the story");
         var left = _drift.Chosen; await Hit(_drift.FirstCard); Must(_drift.Chosen == left + 1, "a click picks an imprint");
@@ -722,6 +733,14 @@ public partial class Main : Node3D
         if (Outfit.CanHold(_fight.Life)) { Must(_arming is not null, "the next life is asked for a weapon too"); if (_arming is not null) { await Hit(_arming.Choices[3]); await Hit(_arming.Take); await Until(() => _arming is null); await Wait(0.5); } Must(_fight.Life.Belongings?.Main?.Kind == Outfit.FirstWeapons(_content)[3].Kind, $"two clicks begin it with a {_fight.Life.Belongings?.Main?.Kind}"); }
         w = await Walk(Key.W);
         GD.Print($"Woke as {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id} with {_fight.Life.Hp:0} HP, life {_soul.Lives + 1}, W {w.Length():0.0}, in the open {!Dungeon.Under(_player.Position) && _world.Below is null}, core whole again {!_dungeon.State.Dark}");
+
+        // A Dwarf's Deep Forge, far from any forge: with a gamepad, then with keys and a mouse.
+        _race = "dwarf"; BeginLife(Holding(null)); await Wait(0.3); if (_arming is not null) { await Hit(_arming.Take); await Until(() => _arming is null); } foreach (var c in _creatures) c.Forget(); own = _fight.Life.Belongings!; own.Goods["iron"] = 6; Stand(_world.On(60, 40), 0); await Wait(0.5);
+        await Thumb(JoyButton.Back); Must(_bag?.Forge is not null, "a Dwarf's things have a button for the Deep Forge"); if (_bag?.Forge is null) { Closing.Quit(GetTree(), 1); return; }
+        for (var i = 0; i < 12 && !_bag.Forge.HasFocus(); i++) await Thumb(i % 3 == 2 ? JoyButton.DpadLeft : JoyButton.DpadDown); Must(_bag.Forge.HasFocus(), "the pad's cross reaches it"); await Thumb(JoyButton.A); await Wait(0.2); Must(_craft is not null && _bag is null && !_held, "A opens the forge's page");
+        if (_craft is null) { Closing.Quit(GetTree(), 1); return; }
+        await Thumb(JoyButton.A); await Thumb(JoyButton.A); await Wait(0.2); var forged = _fight.Work; for (var i = 0; i < 2 && _craft is not null; i++) await Thumb(JoyButton.B); Must(forged?.Station == Crafting.Forge && _craft is null && _fight.Work == forged, $"A picks and A begins {forged?.Id}, and it goes on without the page"); await Walk(Key.S); await Walk(Key.S); await Walk(Key.S); Must(_fight.Work is null, "walking off stops it");
+        Press(Key.I, true); Press(Key.I, false); await Wait(0.4); if (_bag?.Forge is { } to) await Hit(to); await Wait(0.2); Must(_craft is not null && _bag is null, "I and a click open it too"); for (var i = 0; i < 2 && _craft is not null; i++) { Press(Key.Escape, true); Press(Key.Escape, false); await Wait(0.3); } Must(_craft is null && _held, "Escape leaves");
         Closing.Quit(GetTree(), missed == 0 ? 0 : 1);
     }
 

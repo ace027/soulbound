@@ -79,7 +79,7 @@ public class SavedGameTests
     // ---- the fight ------------------------------------------------------------------
 
     /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair is saved by its place among the player's things: see CraftingTests.</summary>
-    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing"];
+    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "Shared"];   // a fight shared with others belongs to a region, not to a save
 
     [Fact]
     public void EveryRunningPartOfAFightComesBack()
@@ -304,6 +304,20 @@ public class SavedGameTests
         Assert.False(f.InFight); Assert.Equal(crown - 5, Reputation.Of(f.Life, "the_crown"), 9);   // the guard who was struck before the game was closed still tells of it
     }
 
+    /// <summary>The first version with quests and lessons (game format 9, life format 10, play format 11). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithQuestsStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-9.sav"); var old = WithThings(); old.Soul.Mercy = 1; old.Soul.Cruelty = 2; var life = old.Life!;
+        var g = New(life, new Random(1)); life.Quests.Board.AddRange(["fence", "third"]); foreach (var s in life.Standings.Values) s.Now = 20;
+        Assert.Equal(QuestUse.Done, g.Take(Content.Quests.ById["fence"], true)); Assert.Equal(QuestUse.Done, g.Take(Content.Quests.ById["third"], false)); life.Lesson = new Lesson { Skill = "parry", Until = 500 }; life.LessonsLearned["power_strike"] = 40;
+        g.Engage(new Foe { Def = Content.Creatures["bandit"], Level = 1, Lf = 1, Hp = 90, MaxHp = 90, Armor = 1, ForQuest = "third" });
+        old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equivalent(life.Quests, back.Life!.Quests, strict: true); Assert.True(Quests.Holds(back.Life, "fence")!.Promised);
+        Assert.Equal("parry", back.Life.Lesson!.Skill); Assert.Equal(500, back.Life.Lesson.Until); Assert.Equal(40, back.Life.LessonsLearned["power_strike"]);
+        var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); Assert.Equal("third", f.Foes[0].ForQuest);
+    }
+
     /// <summary>Until then both tallies added up affinity, which nearly every life earns.</summary>
     [Theory]
     [InlineData("soul-1.sav")] [InlineData("soul-2.sav")] [InlineData("soul-3.sav")] [InlineData("soul-4.sav")] [InlineData("soul-5.sav")] [InlineData("soul-6.sav")]
@@ -321,8 +335,9 @@ public class SavedGameTests
         var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-8.sav"); var old = Old(); var life = old.Life!; var own = life.Belongings = new Belongings(); own.Goods["linen"] = 1; own.Goods["swiftness~crude"] = 1; own.Goods[Crafting.DishId("boar_meat", "apple")] = 2; life.AddDistinct(Crafting.Learned, "sword.fine"); life.Prepared["cooling_draught"] = 77.5;
         var g = New(life, new Random(1)); g.Use(Crafting.DishId("boar_meat", "apple")); g.Use("swiftness~crude"); g.Advance(1.2); Assert.Equal("speed", g.Boost); Assert.Equal(WorkUse.Ready, g.StartWork("bandage")); g.Advance(5); old.Parts["fight"] = Bytes(g);
         if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
-        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var f = New(back.Life!, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep);
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var f = New(back.Life!, new Random(1)); Keeper.Load(Content, back.Parts["fight"], 10, f.Keep);
         Assert.Equal("speed", f.Boost); Assert.Equal("bandage", f.Work?.Id); Assert.Equal(5, back.Life!.Begun["bandage"], 6); Assert.Equal(("health", 0.1), (back.Life.Meal!.What, back.Life.Meal.Share)); Assert.True(back.Life.HasMet(Crafting.Learned, "sword.fine")); Assert.Equal(1, back.Life.Belongings!.Goods[Crafting.DishId("boar_meat", "apple")]); Assert.Equal(77.5, back.Life.Prepared["cooling_draught"]);
+        Assert.Equivalent(new QuestBook(), back.Life.Quests, strict: true); Assert.Null(back.Life.Lesson); Assert.Empty(back.Life.LessonsLearned);   // it knew no quests yet
         f.Advance(56); Assert.Equal(3, back.Life.Belongings.Goods["bandage"]);
     }
 

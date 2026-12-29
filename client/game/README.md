@@ -146,7 +146,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 ## Gathering and crafting
 
 - **24 spots** in the Sunfields and one dungeon room give herbs, iron, oak, flax, fish and food. Taking one takes 3 seconds beside it. Moving or a blow breaks it off and nothing is lost. It grows back after two days in the world (80 minutes). 10% also give a shard. Herbalism, Mining and Fishing give a second unit 20% of the time, and Mining raises the shard chance to 15%. `Growing.cs` has the places.
-- **Stations** stand in Dawnwick: a forge (metal), a workbench (wood, leather, cloth), a brewing table and a cooking fire. A second fire burns by the wayshrine. Another forge, workbench and brewing table stand outside the south gate, past Nan Sedge's stall, for those whom the town keeps out. `Stations.cs` has the places.
+- **Stations** stand in Dawnwick: a forge (metal), a workbench (wood, leather, cloth), a brewing table and a cooking fire. A second fire burns by the wayshrine. Another forge, workbench and brewing table stand outside the south gate, past Nan Sedge's stall, for those whom the town keeps out. A Dwarf needs no forge (Deep Forge): their page of things has a button that opens the forge's page wherever they stand, with the same time, materials and odds. `Stations.cs` has the places.
 - **Work** takes a minute per unit of material and goes on while the player stands there, with the page open or closed. The world doesn't wait: potions wear off and hunger comes. Walking away or a fight stops it. What is done is kept, and the next time it goes on from there. The materials are spent when a piece begins.
 - **How good it gets:** without the craft's skill everything is Crude. With it, a piece comes out as its material aims for (75%) or one lower. The best a craft rank can aim for goes up with the rank, which is the total mastery of all craft skills. One unit of a better material in a Common piece is a gamble: 55% one better, 10% ruined. The page shows the odds and what each result would do before anything is spent.
 - **Recipes:** everyone knows the Common ones. Those for Fine and better are learned from a dungeon's chest (10%), at once. Teachers come later.
@@ -175,7 +175,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Regard.** A person keeps their 8 strongest memories of a life. From 5 they are a friend, from 20 a close friend, and at -10 or less they are an enemy, who answers a request only to a threat. Small talk and gifts can mend that. News goes round Dawnwick in a day and reaches the same faction's people elsewhere in three. What someone only heard counts 2 at most, and plain talks aren't news. The next life starts as a stranger.
 - **Who isn't welcome in Dawnwick** (Goblins, until they are Hobgoblins) is turned away by everyone inside. The trader at the gate and the people on the farms talk to anyone.
 - **What it teaches:** every request counts as social, a lie also as deceit and a threat as cruelty. That is what makes the Human's Noble form possible.
-- **Not yet:** quests, promises, lessons, amends, guards who help, and hurting people. Blows pass by them. Small tasks, quests, saved lives and lost family already have their worth as memories, but nothing makes one yet.
+- **Not yet:** amends, guards who help you in a fight of your own, and hurting people. Blows pass by them.
 - `data/people.json` says who they are and holds every number; what they say is in `data/strings.en.json` under `person.`, `trait.` and `ui.talk.`. `src/Soulbound.Rules/People.cs` decides everything (`People` for opinions and chances, `LiveCombat` for talks and gifts). In the client, `Folk` places them and finds their ways, `Talking` ties it together and `TalkScreen` is the page. They wear the Human's body in the color of their faction until they get their own.
 - **Some lines state a rule of the game** (what a stall pays, how a broken blade cuts). The test `WhatPeopleSayAboutTheRulesIsTrue` names each line, and fails when the rule changes.
 
@@ -187,6 +187,26 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **The town** is closed to anyone the Crown is Hostile to, whatever their race. The Battlemage attacks them if they stay, the stalls refuse them, and the trader outside the south gate still buys, sells and repairs. She only turns away the Hunted.
 - **Prices:** a tenth more for goods and repairs while the Crown is only Wary, the listed price from Trusted on. Selling always pays two fifths.
 - `src/Soulbound.Rules/Reputation.cs` holds the rules, `LiveStanding.cs` what a fight does to them, and `data/factions.json` the values. In the client, `Standings` watches and tells, and `StandingPage` is the page.
+
+## Quests, promises and lessons
+
+- **Where they come from.** The board in the square offers up to 4 quests and 4 small jobs a day, picked by the world and the day. The gate trader has small jobs for those the town keeps out, and the giver tells you more. A gold mark stands over a giver, a blue light over a place. You hold 3 at most (the bag has a page for them). What a quest is worth follows the danger of the place, at most one tier above your stage.
+- **Every step has more than one way**, and at least one is without a fight. A quest ends with a choice between two endings, which is saved before its result is shown.
+- **What a faction thinks** decides what it offers and how much you earn with it: 1.5 times for an ending the giver's faction likes, half for one it punishes. Only the first quest of a day pays coin for each faction. Small tasks always pay.
+- **A promise** makes the standing 1.25 times as much. Giving up a quest costs 3, breaking a promise 10, and the giver remembers it as a lie. If somebody else made it impossible, nothing is lost.
+- **People you bring** walk at your pace, wait while you fight or are more than 45 m away, and have 100 health per tier.
+- **Foes of a quest** wait where they are until you strike or speak. They give loot and experience once.
+- **Lessons:** a teacher of a faction that trusts you counts what you do toward one skill 1.25 times for a day of the world, for 50 coin. It never hands out the skill.
+- `Quests.cs`, `LiveQuests.cs` and `Lessons.cs` hold the rules, `data/quests.json` the quests. `Questing.cs` puts them in the world, `QuestTalk.cs` and `QuestScreen.cs` show them.
+
+## Raids on Dawnwick
+
+- **The bell** rings 5 minutes before goblins come up the south road, every second day between 10 and 17 o'clock. From Stage 3 a captain leads them, and every tenth day a Death Knight with skeletons.
+- **The guards win alone**, and no town is lost. Helping for at least half an even share, by blows, by guarding or by dressing wounds, counts as having defended the town: the Human's Hero needs it.
+- **Raiders stop at the gate** and never go after someone who keeps the Peaceful Vow. Once the host is beaten, its leader turns back after 20 seconds unless you fight him. If you are far away or under the ground, the guards hold without you.
+- **Someone at work** at the forge, the workbench or the brewing table outside the gate is out of the raiders' sight and can go on working.
+- **Hiding** from raiders with a Smoke Bomb or an Unseen Potion sends them back to the guards. The same goes for a quest's raiders and whoever walks with you. A raider asleep from Sleep Pollen harms nobody until a guard's blow wakes it.
+- `Raids.cs` holds the rules and `Raiding.cs` the bell, the posts and the fight.
 
 ## Foes who give up
 
@@ -274,7 +294,7 @@ On trial: it only shows with `--soul-light`. Around each played body runs a thin
 The game saves by itself: every 4 seconds, whenever something is finished (a level, a skill, a form, a title, a fall), before a draw is shown, and when it closes. Start it again and it offers to continue. The button says "Loading" until the world is there.
 
 - **Things** are saved whenever something is found, bought, sold, worn or laid down. A life from before there were things is asked for its weapon first, and then goes on with its health, skills and place, also in a fight.
-- **In a fight**, everything waits exactly as it was: health, cooldowns, burns, bolts in the air, a blow already swung. After coming back it all stands still for 4 seconds, or until you act.
+- **In a fight**, everything waits exactly as it was: health, cooldowns, burns, bolts in the air, a blow already swung. After coming back it all stands still for 4 seconds, or until you act. If a new version of the game has changed the land, the life wakes at the wayshrine instead, away from the fight, and is told so.
 - **While fallen**, the revival hour is a real one and runs on. Closing says so first, with the time left. If it runs out, it was a normal death.
 - **In the Drift**, the race and birthrights are saved before the wheel shows them, so closing the game never draws again.
 - **A crash or a power cut** undoes at most 5 seconds, and never something finished.
@@ -310,9 +330,11 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays. With `--sneaks` it creeps up behind whatever is calm and strikes from hiding.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
+- `--map=FILE`: writes down what a server has to know of the Sunfields, for the [two-player test](../../server/played/README.md), and ends.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
 - `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives, trades at the gate, reads the standing page, and lets foes go or doesn't. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
+- `--quests`: goes every way of every quest with both endings, learns a lesson, saves in the middle of a quest and stands at the gate for raids. About 10 minutes. `--only=fence,saving,pages,raids,champion,hot` for some of it, `work` and `hiding` for raids beside the crafting places and with potions, `--quest-shots=FOLDER` for pictures.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
 - `--ready`: skips the first birth and starts at the gate, with what the branches within reach ask for. Works with `--race=dwarf`.

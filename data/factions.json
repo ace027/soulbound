@@ -10,7 +10,7 @@
     "spillLimit": 59,
     "smallPerDay": 3,
     "smallUpTo": 30,
-    "deeds": { "small": 1, "struck": -5, "guard_killed": -10, "member_killed": -20, "lie": -5, "threat": -3 },
+    "deeds": { "small": 1, "struck": -5, "guard_killed": -10, "member_killed": -20, "lie": -5, "threat": -3, "town_defended": 15 },
     "nearTownMeters": 150,
     "witnessMeters": 15,
     "wary": 0.1,
@@ -18,7 +18,8 @@
     "bountyStep": 10,
     "requests": { "hostile": -30, "wary": 0, "trusted": 10, "honored": 20 },
     "legacyShare": 0.25,
-    "legacyFade": 0.25
+    "legacyFade": 0.25,
+    "lessonCoin": 50, "lessonDays": 1, "lessonCounts": 1.25
   },
   "factions": [
     { "id": "the_crown", "allies": ["temple_of_the_dawn", "dwarf_holds"], "feuds": ["goblin_warbands", "bone_court"] },

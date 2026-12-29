@@ -89,6 +89,7 @@ static void ApplySettings(GameConfig c, string? text)
         {
             case "stalk": a.Pvp.StalkChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "pvp-damage": c.Spec.Pvp.DamageBetweenPlayers = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "quests": c.Assumed.Trials.QuestsAsWritten = value != "0"; break;
             case "repair-found": a.Gear.RepairFound = value != "0"; break;
             case "meat": a.Gear.Meat = value != "0"; break;
             case "lets-go": c.Assumed.Bots.LetsGoChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;

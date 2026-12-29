@@ -19,6 +19,8 @@ public sealed class PersonDef
     public bool Child { get; set; }
     /// <summary>How many written people could hold this post. The world's seed picks one. 0 for everybody else.</summary>
     public int OneOf { get; set; }
+    /// <summary>The skills they give lessons in.</summary>
+    public string[] Teaches { get; set; } = [];
     /// <summary>Where they are by day, in the evening and at night. The client knows where these places lie.</summary>
     public string Work { get; set; } = "";
     public string Evening { get; set; } = "";

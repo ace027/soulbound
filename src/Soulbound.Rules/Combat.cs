@@ -15,6 +15,12 @@ public sealed class Foe
     public bool GaveUp { get; set; }
     /// <summary>It gave up and was let go, so it is out of the fight alive.</summary>
     public bool Spared { get; set; }
+    /// <summary>The place it has in a quest, "quest:foes:number", or null for everything that lives in the world anyway.</summary>
+    public string? ForQuest { get; set; }
+    /// <summary>It came with a raid on the town.</summary>
+    public bool Raids { get; set; }
+    /// <summary>It has given all it had once already, so there is nothing more to gain from it.</summary>
+    public bool Empty { get; set; }
     /// <summary>Still there to be struck.</summary>
     public bool Alive => Hp > 0 && !Spared;
     /// <summary>Still there, and still fighting.</summary>

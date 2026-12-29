@@ -28,7 +28,7 @@ public partial class Main
         void Leaves() { if (_missed > 0) { Closing.Quit(GetTree(), 1); return; } AskToClose(); }
         string Cards(BirthrightDeal deal) => string.Join(" ", deal.Options.Select(o => o.Birthright.Id));
         async Task Continue() { await Until(() => _start is not null); await Wait(0.3); foreach (var line in _start!.Lines) GD.Print($"Start: {line}"); await Hit(_start.Buttons["continue"]); await Until(() => _start is null); }
-        async Task Back() { await Continue(); await Until(() => _resuming is null && _player is not null); }
+        async Task Back() { await Continue(); await Until(() => _resuming is null && _player is not null); if (_drift is null) { _camera.Look(Vector3.Zero, Vector3.One); _camera.Snap(_player!.Position, _world); } Must(_cover is null && (_drift is not null || Dungeon.Under(_player!.Position) || _camera.Pose.From is var c && c.Y > _world.Height(c.X, c.Z) && c.DistanceTo(_player.Position) < 9), "the first picture is from behind the player, above the ground"); }
         async Task Reborn() { await Until(() => _drift is { Reborn: not null }); await Wait(0.2); GD.Print($"Drawn: {_drift!.Reborn!.Race.Id}, {Cards(_drift.Soul.Deal!)}, luck {((SavedLuck)_chance).State}"); }
         var shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--saving-shots="))?[15..];
         async Task Snap(string name) { if (shots is null) return; System.IO.Directory.CreateDirectory(shots); RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(shots, name + ".png")); RenderingServer.RenderLoopEnabled = false; }
@@ -104,7 +104,7 @@ public partial class Main
                 await Continue(); await Until(() => _arming is not null); await Wait(0.8); Must(_arming is not null, "a life from before there were things is asked for its weapon first"); await Snap("old-life"); break;
             case "old-armed":
                 await Continue(); await Weapon(1); await Until(() => _resuming is null && _player is not null);
-                Must(_fight.InFight && _still > 0, "then the fight it was in waits for it"); GD.Print($"Kept: {_fight.Life.Race.Id}, {_fight.Life.Hp:0.000} HP, skills {string.Join(" ", _fight.Life.Skills.Keys.Order())}, at {_player.Position.X:0.00} {_player.Position.Z:0.00}"); break;
+                Must(_still <= 0 && _hud.Noticed == Ui.Word(_content, "save.moved"), $"the land has changed since, so nothing stands still and it says: {_hud.Noticed}"); await Wait(0.3); await Snap("moved"); GD.Print($"Kept: {_fight.Life.Race.Id}, {_fight.Life.Hp:0.000} HP, skills {string.Join(" ", _fight.Life.Skills.Keys.Order())}, at {_player.Position.X:0.00} {_player.Position.Z:0.00}"); break;
             case "again":
                 await Until(() => _start is not null); _store!.Dispose(); var other = new SoulStore(_content, _store.Folder); Must(other.Open(), "another window takes the soul"); CloseStart(); OpenStore(); await Wait(0.3); await Hit(_start!.Buttons["again"]); await Wait(0.3); Must(!_start!.Buttons.ContainsKey("continue"), "trying again changes nothing while it is open");
                 other.Dispose(); await Hit(_start.Buttons["again"]); await Wait(0.3); Must(_start!.Buttons.ContainsKey("continue"), "and finds the soul once it is closed"); break;

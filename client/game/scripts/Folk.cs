@@ -79,6 +79,28 @@ public sealed partial class Person : Actor
     private double _late, _secondsPerHour;
     private float _still;
 
+    /// <summary>Where they are while something else than their day leads them: the player, or the bell. Null when they go about their day.</summary>
+    public Vector3? Led { get; set; }
+    public float LedYaw { get; set; }
+    public bool LedWalks { get; set; }
+    /// <summary>Meters a second while they walk along.</summary>
+    public float LedPace { get; set; } = Stride;
+    private Way? _march;
+    private float _gone, _pace, _swinging;
+    /// <summary>On the way to where they were sent.</summary>
+    public bool Marches => _march is not null;
+    /// <summary>On the way back to their day.</summary>
+    public bool Back { get; set; }
+    /// <summary>Hurt, and sitting it out.</summary>
+    public bool Lies { get; set; }
+    /// <summary>In the middle of a blow.</summary>
+    public bool Busy => _swinging > 0;
+
+    /// <summary>Go somewhere on foot, around whatever stands in the way.</summary>
+    public void March(Vector2 to, float pace) { var from = Led ?? Position; _march = Way.ThroughGate(World, new Vector2(from.X, from.Z), to); _gone = 0; _pace = pace; Led = from; Back = false; }
+    /// <summary>A blow at somebody.</summary>
+    public void Swing(Vector3 at) { LedYaw = YawTo(at - Position); Yaw = LedYaw; _swinging = 0.55f; Show("swing1", 0.05f); }
+
     public PersonDef Def { get; private set; } = null!;
     public string Called { get; private set; } = "";
     public float Tall { get; private set; } = 1;
@@ -91,7 +113,7 @@ public sealed partial class Person : Actor
     {
         Def = def; Called = called; Name = def.Id; (_day, _evening, _night) = (day, evening, night); _late = turn * 0.37 % 1 * 0.9; _secondsPerHour = world.Days.DayMinutes * 60 / WorldClock.Hours;
         _walks = [(Rises + _late, Way.Between(world, _night.At, _day.At)), (Rests + _late, Way.Between(world, _day.At, _evening.At)), (Sleeps + _late, Way.Between(world, _evening.At, _night.At))];
-        Load(world, "human", "idle", "walk"); Tall = def.Child ? 0.68f : 0.94f + turn * 7 % 10 * 0.012f; Model.Scale = Vector3.One * Tall;
+        Load(world, "human", "idle", "walk", "run"); Tall = def.Child ? 0.68f : 0.94f + turn * 7 % 10 * 0.012f; Model.Scale = Vector3.One * Tall;
         var tint = Tint(def).Lightened(turn * 3 % 5 * 0.05f); Material main = Look.Plain(tint), dark = Look.Plain(tint.Darkened(0.35f)), pale = Look.Plain(new Color("f0d9c8"));
         foreach (var part in Parts)
         {
@@ -120,13 +142,19 @@ public sealed partial class Person : Actor
 
     public void Step(float dt, double hour, Vector3 player)
     {
-        var (at, yaw, walks, indoors) = At(hour); var gap = at.DistanceTo(new Vector2(player.X, player.Z));
+        var (at, yaw, walks, indoors) = At(hour); var pace = Stride; _swinging = Math.Max(0, _swinging - dt);
+        if (_march is { } by)
+        {
+            _gone += _pace * dt; var (p, way) = by.After(_gone); Led = World.On(p.X, p.Y); LedYaw = Mathf.Atan2(way.X, way.Y); LedWalks = true; pace = _pace; if (_gone >= by.Length) { _march = null; LedWalks = false; }
+        }
+        if (Led is { } led) { (at, yaw, walks, indoors) = (new Vector2(led.X, led.Z), LedYaw, LedWalks, false); if (_march is null) pace = LedPace; }
+        var gap = at.DistanceTo(new Vector2(player.X, player.Z));
         if (indoors || gap > Seen) { Visible = false; Position = World.On(at.X, at.Y); return; }
         var fresh = !Visible; Visible = true; var land = World.On(at.X, at.Y); Position = land with { Y = World.Floor(land + Vector3.Up * 0.5f) };
         // Whoever stands still looks up when someone comes close.
-        if (!walks && gap < 3.5f) { yaw = YawTo(player - Position); _still = 1; } else _still = Mathf.MoveToward(_still, 0, dt);
+        if (!walks && !Busy && !Lies && gap < 3.5f) { yaw = YawTo(player - Position); _still = 1; } else _still = Mathf.MoveToward(_still, 0, dt);
         if (fresh) Yaw = yaw; else TurnToward(yaw, 4, dt);
-        Show(walks ? "walk" : "idle", 0.25f, walks ? Stride / 1.3f / Tall : 1); Settle(dt);
+        if (Lies) { if (Clip != "down") Show("down", 0.1f); } else if (!Busy) { var runs = walks && pace > 2.4f; Show(runs ? "run" : walks ? "walk" : "idle", 0.25f, runs ? pace / 5 / Tall : walks ? pace / 1.3f / Tall : 1); } Settle(dt);
     }
 
     /// <summary>Look at whoever is talking, at once.</summary>
@@ -163,6 +191,14 @@ public sealed class Way
         List<Vector2> all = [a, .. found, b], way = [a]; var at = 0;
         while (at < all.Count - 1) { var next = at + 1; for (var j = all.Count - 1; j > next; j--) if (Clear(world, all[at], all[j])) { next = j; break; } way.Add(all[next]); at = next; }
         return new Way(way);
+    }
+
+    /// <summary>From a place in the town to one outside its walls, or back: through the south gate. The walls themselves are not on the map the ways are found with.</summary>
+    public static Way ThroughGate(World world, Vector2 a, Vector2 b)
+    {
+        Vector2 inside = Land.Town + new Vector2(0, -58), outside = Land.Town + new Vector2(0, -71); bool In(Vector2 p) => p.DistanceTo(Land.Town) < Land.TownRadius;
+        if (In(a) == In(b)) return Between(world, a, b); var (first, then) = In(a) ? (inside, outside) : (outside, inside);
+        return new Way([.. Between(world, a, first)._points, .. Between(world, then, b)._points]);
     }
 
     private static AStarGrid2D Lay(World world, Rect2 over)

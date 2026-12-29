@@ -84,6 +84,11 @@ public sealed class LifeState
     public Dictionary<string, Acquaintance> People { get; } = [];
     /// <summary>Where this life stands with each faction. See <see cref="Reputation"/>.</summary>
     public Dictionary<string, Standing> Standings { get; } = [];
+    /// <summary>The quests this life holds and has done. See <see cref="Rules.Quests"/>.</summary>
+    public QuestBook Quests { get; } = new();
+    /// <summary>The lesson this life is taking, and what earlier ones added to deeds, "skill:counter". See <see cref="Lessons"/>.</summary>
+    public Lesson? Lesson { get; set; }
+    public Dictionary<string, double> LessonsLearned { get; } = [];
     /// <summary>The merciful and cruel deeds of this life, and the days of the last everyday mercy and of the last killing of someone who had surrendered. They join the soul's own tallies when the life ends: see <see cref="Karma"/>.</summary>
     public double Mercy { get; set; }
     public double Cruelty { get; set; }
@@ -325,10 +330,10 @@ public static class LifeEngine
         if (c.Affinity is { } tag)
         {
             var speed = forSkill is { Tier: "basic" } ? 1 - l.Race.BasicUnlockSpeedup : 1;
-            if (c.CurrentGte is { } cg && l.Current.GetValueOrDefault(tag) < cg * speed) return false;
+            if (c.CurrentGte is { } cg && l.Current.GetValueOrDefault(tag) + Lessons.MoreAffinity(l, forSkill, tag) < cg * speed) return false;
             if (c.LifetimeGte is { } lg && LifetimeOf(l, tag) < lg) return false;
         }
-        if (c.Counter is { } ct && l.Counter(ct) < (c.Gte ?? 0)) return false;
+        if (c.Counter is { } ct && l.Counter(ct) + Lessons.More(l, forSkill, ct) < (c.Gte ?? 0)) return false;
         if (c.Distinct is { } ds && l.DistinctCount(ds) < (c.DistinctGte ?? 0)) return false;
         if (c.Owns is { } o && !l.Skills.ContainsKey(o)) return false;
         if (c.Race is { } r && l.Race.Id != r) return false;
