@@ -1,0 +1,91 @@
+using Npgsql;
+using Soulbound.Accounts;
+
+namespace Soulbound.Gates;
+
+/// <summary>The accounts in PostgreSQL. Every call is one statement or one transaction, so nothing is ever half done.</summary>
+public sealed class PostgresAccounts : IAccounts, IAsyncDisposable
+{
+    // The account and its soul are two tables, because bans and chat rules will be about the soul. Deleting the account takes everything else with it.
+    // "refused_names" only says which names nobody may have, not who had them.
+    // The key of an entry lies here for as long as the entry is good: every region has to know it.
+    private const string Tables = """
+        CREATE TABLE IF NOT EXISTS accounts (id uuid PRIMARY KEY, sign_in text NOT NULL UNIQUE, password bytea NOT NULL, made_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS souls (account uuid PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, name text, name_key text UNIQUE, soul bytea, life bytea, kept_by bigint NOT NULL DEFAULT 0, CHECK ((name IS NULL) = (name_key IS NULL)));
+        CREATE TABLE IF NOT EXISTS entries (account uuid PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, id bigint NOT NULL UNIQUE, key bytea NOT NULL, made bigint NOT NULL, at timestamptz NOT NULL);
+        CREATE TABLE IF NOT EXISTS refused_names (name_key text PRIMARY KEY);
+        CREATE SEQUENCE IF NOT EXISTS entry_numbers;
+        """;
+
+    private readonly NpgsqlDataSource _db;
+    private readonly TimeSpan _lasts;
+
+    private PostgresAccounts(NpgsqlDataSource db, TimeSpan lasts) { _db = db; _lasts = lasts; }
+
+    public static async Task<PostgresAccounts> Open(string where, TimeSpan? entryLasts = null)
+    {
+        var db = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(where) { Timeout = 5, CommandTimeout = 10, MaxPoolSize = 8, IncludeErrorDetail = false });   // an error with details would name the player
+        await using var c = await db.OpenConnectionAsync(); await using var t = await c.BeginTransactionAsync();
+        await Do(c, "SELECT pg_advisory_xact_lock(7202)"); await Do(c, Tables); await t.CommitAsync();   // programs that start together make the tables one at a time
+        return new(db, entryLasts ?? Entries.Last);
+    }
+
+    private static NpgsqlCommand Command(NpgsqlConnection c, string sql, object?[] values) { var m = new NpgsqlCommand(sql, c); foreach (var v in values) m.Parameters.Add(new NpgsqlParameter { Value = v ?? DBNull.Value }); return m; }
+    private static async Task<int> Do(NpgsqlConnection c, string sql, params object?[] values) { await using var m = Command(c, sql, values); return await m.ExecuteNonQueryAsync(); }
+    private async Task<int> Do(string sql, params object?[] values) { await using var c = await _db.OpenConnectionAsync(); return await Do(c, sql, values); }
+    private async Task<T?> One<T>(string sql, Func<NpgsqlDataReader, T> read, params object?[] values) where T : class
+    {
+        await using var c = await _db.OpenConnectionAsync(); await using var m = Command(c, sql, values); await using var r = await m.ExecuteReaderAsync(); return await r.ReadAsync() ? read(r) : null;
+    }
+
+    public async Task<Account?> Make(string signIn, byte[] password)
+    {
+        var id = Guid.NewGuid();
+        // Both or neither: an account without a soul must not exist.
+        var made = await Do("WITH a AS (INSERT INTO accounts (id, sign_in, password) VALUES ($1, $2, $3) ON CONFLICT (sign_in) DO NOTHING RETURNING id) INSERT INTO souls (account) SELECT id FROM a", id, signIn, password);
+        return made == 1 ? new(id, password, null) : null;
+    }
+
+    public Task<Account?> Find(string signIn) => One("SELECT a.id, a.password, s.name FROM accounts a JOIN souls s ON s.account = a.id WHERE a.sign_in = $1", r => new Account(r.GetGuid(0), r.GetFieldValue<byte[]>(1), r.IsDBNull(2) ? null : r.GetString(2)), signIn);
+
+    public async Task<Called> Call(Guid account, string name, string key)
+    {
+        try
+        {
+            if (await Do("UPDATE souls SET name = $2, name_key = $3 WHERE account = $1 AND name IS NULL AND NOT EXISTS (SELECT 1 FROM refused_names WHERE name_key = $3)", account, name, key) == 1) return Called.Done;
+        }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation) { return Called.Taken; }
+        if (await One("SELECT 1 FROM refused_names WHERE name_key = $1", _ => "", key) is not null) return Called.Refused;
+        return await One("SELECT 1 FROM souls WHERE account = $1", _ => "", account) is null ? Called.NoAccount : Called.HasName;
+    }
+
+    public async Task<Entered?> Enter(Guid account)
+    {
+        var e = Entries.New(account, "", 0);
+        return await One("""
+            WITH s AS (SELECT account, name FROM souls WHERE account = $1 AND name IS NOT NULL),
+                 e AS (INSERT INTO entries SELECT account, $2, $3, nextval('entry_numbers'), now() FROM s
+                       ON CONFLICT (account) DO UPDATE SET id = excluded.id, key = excluded.key, made = excluded.made, at = excluded.at RETURNING made)
+            SELECT s.name, e.made FROM s, e
+            """, r => e with { Name = r.GetString(0), Made = r.GetInt64(1) }, account, unchecked((long)e.Id), e.Key);
+    }
+
+    public Task Leave(Guid account) => Do("DELETE FROM entries WHERE account = $1", account);
+
+    public Task<Entered?> Look(ulong entry) => One("SELECT e.account, s.name, e.key, e.made FROM entries e JOIN souls s ON s.account = e.account WHERE e.id = $1 AND s.name IS NOT NULL AND e.at > now() - $2",
+        r => new Entered(entry, r.GetGuid(0), r.GetString(1), r.GetFieldValue<byte[]>(2), r.GetInt64(3)), unchecked((long)entry), _lasts);
+
+    public async Task<bool> Keep(Entered who, KeptSoul soul) => await Do("UPDATE souls SET soul = $2, life = $3, kept_by = $4 WHERE account = $1 AND kept_by <= $4", who.Account, soul.Soul, soul.Life, who.Made) == 1;
+    public Task<KeptSoul?> Kept(Guid account) => One("SELECT soul, life FROM souls WHERE account = $1 AND soul IS NOT NULL", r => new KeptSoul(r.GetFieldValue<byte[]>(0), r.GetFieldValue<byte[]>(1)), account);
+
+    public async Task<bool> Unname(string key) => await One("""
+        WITH s AS (UPDATE souls SET name = NULL, name_key = NULL WHERE name_key = $1 RETURNING account),
+             n AS (INSERT INTO refused_names SELECT $1 FROM s ON CONFLICT DO NOTHING),
+             e AS (DELETE FROM entries USING s WHERE entries.account = s.account)
+        SELECT 1 FROM s
+        """, _ => "", key) is not null;
+
+    public async Task<bool> Delete(string signIn) => await Do("DELETE FROM accounts WHERE sign_in = $1", signIn) == 1;
+
+    public ValueTask DisposeAsync() => _db.DisposeAsync();
+}
