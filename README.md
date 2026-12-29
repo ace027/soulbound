@@ -95,6 +95,19 @@ Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoe
 - Open for the step that builds the lairs: the Drowned Leviathan lives in open water by the harbor and must be reachable without owning a ship.
 - Not built yet: anything that plays on this map. The game still has its one patch of the Sunfields.
 
+### The land in meters, and who stands where (rules only)
+
+`new WorldGround(content.Lands, world)` turns a world into ground to walk on, and `new WorldLife(content, ground)` puts creatures and things to gather on it. Both ask only for a world, so whoever builds one decides where the seed comes from. X runs east and Z south, in meters from the northwest corner. A world takes about a quarter of a second for each.
+
+- **What to ask:** `Height`, `Water` (how high it stands, or null), `Standable`, `LandAt`, `AreaAt`, `WayGap`, `RiverGap`, and the lists `Places`, `Ways`, `Rivers`, `Fords`. One question takes about a microsecond, and nothing is changed by asking, so threads may ask at the same time.
+- **Everything can be walked to.** A trail goes from each town to every area of its land. No road or trail is steeper than 20 degrees, and rivers are never deeper than 0.85 m, because Dwarves can't swim. `Fords` lists where a bridge belongs. Only the Leviathan's lair lies in the sea.
+- **The patch around Dawnwick** has 440 m of level ground in the middle of the Sunfields, with no river, way, place or creature of the seed. Its own river goes on from where it leaves the patch.
+- **The numbers** are under `ground` in `lands.json` and `fill` in `areas.json`. How the hills look is in the code.
+- **How long a beaten group stays away** is answered in one place, `WorldLife.ReturnsAfterMinutes`.
+- **A saved life names only its seed.** So after players have worlds, every change to this code or its numbers moves their land. `ASeedAlwaysGivesTheSameGround` fails then.
+- `dotnet test` tries 12 worlds. `SOULBOUND_ALL_WORLDS=1 dotnet test -c Release --filter WorldGround` tries 400, which takes some minutes.
+- Not in it yet: the Underdeep, which has its map but no ground, and trees, rocks and walls.
+
 ## Areas of a land (rules only)
 
 `data/areas.json` says who lives in the five areas of a land and what grows there. `Areas.cs` answers for one area: `Living` (kinds and levels), `Growing`, `HazardsOf`, `Around` (what `Hazards` needs to know) and `CoreOf` (the core of its dungeon). Every area knows its land, so a land's own hazards come there. Nothing in the played game uses this yet.
