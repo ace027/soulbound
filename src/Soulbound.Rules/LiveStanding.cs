@@ -23,11 +23,10 @@ public sealed partial class LiveCombat
     private void ComesForMe(Foe foe) { if (!_foes.Contains(foe)) _cameForMe.Add(foe); }
 
     /// <summary>A blow landed on someone who serves a faction. If nobody saw it, only they can tell, and only if they live.</summary>
-    private void Wrong(Foe foe, bool lingers)
+    private void Wrong(Foe foe)
     {
-        if (foe.Person is not null) { StruckPerson(foe, lingers); return; }
-        if (foe.Faction is not { } side) return;
-        var seen = Watched?.Invoke() == true; var held = foe.Patrol || _cameForMe.Contains(foe); var known = _wronged.GetValueOrDefault(foe);
+        if (foe.Def.Faction is not { } side) return;
+        var seen = Watched?.Invoke() == true; var held = _cameForMe.Contains(foe); var known = _wronged.GetValueOrDefault(foe);
         if (seen && !known) Deed(side, "struck", held);
         _wronged[foe] = known || seen;
         if (seen && !foe.Alive) Deed(side, foe.Def.GuardsTown ? "guard_killed" : "member_killed", held);
@@ -36,9 +35,8 @@ public sealed partial class LiveCombat
     /// <summary>The fight is over: whoever lived through it unseen tells of it now, and a town thanks whoever keeps its fields safe.</summary>
     private void Settle()
     {
-        // Someone of the town who gave up still tells; a raider or a soldier who was let go doesn't.
-        foreach (var (foe, known) in _wronged) if (!known) if (foe.Person is { } id) { if (foe.Hp > 0) Reported(People.Now(Life, id), _cameForMe.Contains(foe)); } else if (foe.Alive) Deed(foe.Faction!, "struck", foe.Patrol || _cameForMe.Contains(foe));
-        if (!Fallen && NearTown?.Invoke() == true) foreach (var foe in _result.Killed.Concat(_result.Spared)) if (foe.Faction is null && foe.Def.AttacksFirst(Life)) Tell(Reputation.SmallDeed(Life, Reputation.TownRuler));
+        foreach (var (foe, known) in _wronged) if (!known && foe.Alive) Deed(foe.Def.Faction!, "struck", _cameForMe.Contains(foe));
+        if (!Fallen && NearTown?.Invoke() == true) foreach (var foe in _result.Killed.Concat(_result.Spared)) if (foe.Def.Faction is null && foe.Def.AttacksFirst(Life)) Tell(Reputation.SmallDeed(Life, Reputation.TownRuler));
         _wronged.Clear(); _cameForMe.Clear();
     }
 }

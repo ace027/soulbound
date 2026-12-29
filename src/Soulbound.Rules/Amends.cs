@@ -26,7 +26,7 @@ public sealed class WrongCost
 public sealed class Wrong
 {
     public required string Person { get; init; }
-    /// <summary>"lie", "threat", "promise" or "struck".</summary>
+    /// <summary>"lie", "threat" or "promise".</summary>
     public required string Kind { get; init; }
     /// <summary>When it was done. The memory of it has the same minute.</summary>
     public required double Minute { get; init; }
@@ -95,17 +95,12 @@ public sealed partial class LiveCombat
     private AmendsRules AmendValues => Factions.Amends;
 
     /// <summary>A person was wronged. They remember it, and if it is told, their faction hears of it.</summary>
-    private void Wronged(PersonDef p, string kind, bool told, double? by = null, bool held = false)
+    private void Wronged(PersonDef p, string kind, bool told, double? by = null)
     {
         People.Remember(Life, p, kind == "promise" ? "lie" : kind); var w = new Wrong { Person = p.Id, Kind = kind, Minute = Life.ClockMinutes }; Life.Wrongs.Add(w); if (!told) return;
-        var changed = Cost(w, p.Faction, by ?? Factions.Deeds[kind], held); w.Caught = kind is "threat" or "struck" && !held && !Alarmed && Amends.Fine(_c, w) > 0 && GuardSees?.Invoke(p) == true; Tell(changed);
-    }
-
-    /// <summary>What it costs once it is told, kept with the wrong.</summary>
-    private List<(string Faction, double By)> Cost(Wrong w, string faction, double by, bool held)
-    {
-        var before = Life.Standings.ToDictionary(s => s.Key, s => s.Value.Now); var changed = Reputation.Deed(Life, faction, by, held);
-        foreach (var (who, moved) in changed) w.Cost.Add(new WrongCost { Faction = who, By = moved, From = before[who] }); return changed;
+        var before = Life.Standings.ToDictionary(s => s.Key, s => s.Value.Now); var changed = Reputation.Deed(Life, p.Faction, by ?? Factions.Deeds[kind]);
+        foreach (var (faction, moved) in changed) w.Cost.Add(new WrongCost { Faction = faction, By = moved, From = before[faction] });
+        w.Caught = kind == "threat" && Amends.Fine(_c, w) > 0 && GuardSees?.Invoke(p) == true; Tell(changed);
     }
 
     /// <summary>Whether this wrong can be talked about now. Even those who say nothing else to the player hear this.</summary>

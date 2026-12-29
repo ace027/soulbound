@@ -34,11 +34,11 @@ public partial class Main
     private void BeginQuests()
     {
         _strikesAt = _raidStrikesAt = _guardsStrikeAt = 0; _awayFor = _aloneFor = 0; _trail.Clear();   // a new life's fight counts its time from nothing
-        foreach (var c in _leaving) c.QueueFree(); _leaving.Clear(); foreach (var (light, _) in _marks.Values) light.QueueFree(); _marks.Clear(); foreach (var p in _folk.All) p.Settled();
+        foreach (var c in _leaving) c.QueueFree(); _leaving.Clear(); foreach (var (light, _) in _marks.Values) light.QueueFree(); _marks.Clear(); foreach (var p in _folk.All) p.Led = null;
         _fight.QuestMoved += q => { if (_talk is null) TellQuest(q); };
         _fight.QuestOver += OnQuestOver;
         _fight.QuestFoesLeave += (q, group, away) => { foreach (var c in FoesOf(q.Id, group)) if (away) c.SendOff(); else c.Provoke(); };
-        foreach (var q in _fight.Life.Quests.Held) PutFoes(q); if (_fight.Life.Quests.Raid is not null) PutRaiders(); BeginPatrols(); LookAtBoard();
+        foreach (var q in _fight.Life.Quests.Held) PutFoes(q); if (_fight.Life.Quests.Raid is not null) PutRaiders(); LookAtBoard();
     }
 
     private IEnumerable<Creature> FoesOf(string quest, string? group = null) => _creatures.Where(c => c.Foe.ForQuest is { } mark && mark.StartsWith(group is null ? $"{quest}:" : $"{quest}:{group}:"));
@@ -57,10 +57,10 @@ public partial class Main
         InOrder();
     }
 
-    /// <summary>What always lives here first, then the foes of each quest, then a raid, those who came for a bounty, and last the people of the town who are in a fight.</summary>
+    /// <summary>What always lives here first, then the foes of each quest, then a raid.</summary>
     private void InOrder()
     {
-        var held = _fight.Life.Quests.Held.ConvertAll(q => q.Id); int Rank(Creature c) => c.Foe.Person is not null ? 2000 : c.Foe.Patrol ? 1500 : c.Foe.Raids ? 1000 : c.Foe.ForQuest is { } mark ? 1 + held.IndexOf(mark[..mark.IndexOf(':')]) : 0;
+        var held = _fight.Life.Quests.Held.ConvertAll(q => q.Id); int Rank(Creature c) => c.Foe.Raids ? 1000 : c.Foe.ForQuest is { } mark ? 1 + held.IndexOf(mark[..mark.IndexOf(':')]) : 0;
         var all = _creatures.OrderBy(Rank).ToList(); _creatures.Clear(); _creatures.AddRange(all);
     }
 
@@ -141,9 +141,9 @@ public partial class Main
         var here = SpotAt(at); _effects.Ring(here + Vector3.Up * 0.6f, 1.4f, new Color("ffe08a"), 0.6f); if (Playing) Save(Now(), wait: true);
     }
 
-    private void OpenCard(Action<TalkScreen> lay, bool always = false)
+    private void OpenCard(Action<TalkScreen> lay)
     {
-        if (_talk is not null) return; if (!always && !MayEvolve) { _hud.Notice("bag.not_now"); return; }
+        if (_talk is not null) return; if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
         Pause(true); AddChild(_talk = new TalkScreen { World = _world.Seed }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.QuestTouched += QuestTouched; lay(_talk); if (_bot is null) Hold(false);
     }
 
@@ -170,7 +170,7 @@ public partial class Main
         foreach (var q in life.Quests.Held.ToList())
         {
             foreach (var via in Quests.Open(life, q).Select(w => w.Via).OfType<string>()) if (QuestSpots[via].DistanceTo(here) < ViaReach && _world.Below is null) _fight.CameBy(q, via);
-            if (Leads(q) is { Away: false } who) Walk(q, who, dt);
+            if (Leads(q) is { } who) Walk(q, who, dt);
             foreach (var group in Quests.Def(life, q).Foes) if (group.Waits && FoesOf(q.Id, group.Id).Any(c => c.Angry)) foreach (var c in FoesOf(q.Id, group.Id)) if (c.Solid && !c.Angry && !c.Foe.GaveUp && !c.Heading) c.Provoke();
         }
         StepMarks(dt); StepRaid(dt);
@@ -233,7 +233,7 @@ public partial class Main
     /// <summary>For the corner of the screen: each quest, what to do, and how far and which way the nearest place for it lies.</summary>
     private IEnumerable<(string Name, string What)> QuestNotes()
     {
-        var life = _fight.Life; var here = _player.Position; if (RaidNote() is { } raid) yield return raid; if (PatrolNote() is { } hunt) yield return hunt;
+        var life = _fight.Life; var here = _player.Position; if (RaidNote() is { } raid) yield return raid;
         foreach (var q in life.Quests.Held)
         {
             var at = new List<Vector3>(); at.AddRange(QuestPlaces().Where(p => p.Quest == q).Select(p => SpotAt(p.At))); at.AddRange(FoesOf(q.Id).Where(c => c.Solid && !Quests.Choosing(life, q)).Select(c => c.Position));
@@ -246,8 +246,8 @@ public partial class Main
     }
 
     private static readonly string[] Points = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
-    /// <summary>North is where the temple lies from the square, more z, and the sun rises in the east, more x.</summary>
-    private static string Compass(Vector3 to) => Points[Mathf.PosMod(Mathf.RoundToInt(Mathf.Atan2(to.X, to.Z) / (Mathf.Tau / 8)), 8)];
+    /// <summary>North is where the temple lies from the square: more z.</summary>
+    private static string Compass(Vector3 to) => Points[Mathf.PosMod(Mathf.RoundToInt(Mathf.Atan2(-to.X, to.Z) / (Mathf.Tau / 8)), 8)];
 
     /// <summary>What quests add to the running play: where those stand who were brought along.</summary>
     private void KeepQuests(Keeper k)

@@ -62,8 +62,6 @@ public sealed class LifeState
     public List<StageReach> StageLog { get; } = [];
     public string CurrentRegion { get; set; } = "";
     public bool VowKeeper { get; set; }
-    /// <summary>The Peaceful Vow was taken while somebody hunted this life. It gives no shelter from guards and patrols until that is over.</summary>
-    public bool VowUnderHunt { get; set; }
     public bool Oathbreaker { get; set; }
     public bool AttackedAPlayer { get; set; }
     public int PlayerKills { get; set; }
@@ -92,9 +90,6 @@ public sealed class LifeState
     public double OutsideUntil { get; set; }
     /// <summary>The named people who have died, by id. They stay dead in this world. See <see cref="Losses"/>.</summary>
     public Dictionary<string, Death> Dead { get; } = [];
-    /// <summary>Those who are out for the bounty on this life, and the day of the world the last of them came.</summary>
-    public Patrol? Patrol { get; set; }
-    public int LastPatrol { get; set; } = -1;
     /// <summary>The quests this life holds and has done. See <see cref="Rules.Quests"/>.</summary>
     public QuestBook Quests { get; } = new();
     /// <summary>The beasts that are friends of this life or follow it.</summary>

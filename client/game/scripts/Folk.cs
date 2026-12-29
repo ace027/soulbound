@@ -69,7 +69,7 @@ public sealed partial class Folk : Node3D
     public Person? Near(Vector3 at) => Dungeon.Under(at) ? null : _all.Where(p => p.Visible && p.Position.DistanceTo(at) < Reach).MinBy(p => p.Position.DistanceTo(at));
 }
 
-/// <summary>One person of the town or the farms. While they are in a fight, a <see cref="Creature"/> stands in for them.</summary>
+/// <summary>One person of the town or the farms. Nothing strikes them yet, and they walk through nobody's fight.</summary>
 public sealed partial class Person : Actor
 {
     /// <summary>How far off they are drawn, and how far their hair and face are.</summary>
@@ -95,17 +95,11 @@ public sealed partial class Person : Actor
     public bool Back { get; set; }
     /// <summary>Hurt, and sitting it out.</summary>
     public bool Lies { get; set; }
-    /// <summary>They are in a fight, where a creature takes their place, or haven't come back from it.</summary>
-    public bool Away { get; set; }
-    /// <summary>Where they sleep, or stand at night.</summary>
-    public Vector2 Bed => _night.At;
     /// <summary>In the middle of a blow.</summary>
     public bool Busy => _swinging > 0;
 
     /// <summary>Go somewhere on foot, around whatever stands in the way.</summary>
     public void March(Vector2 to, float pace) { var from = Led ?? Position; _march = Way.ThroughGate(World, new Vector2(from.X, from.Z), to); _gone = 0; _pace = pace; Led = from; Back = false; }
-    /// <summary>A new life begins: whatever they were on their way to is forgotten, and they are where the hour has them.</summary>
-    public void Settled() { _march = null; Led = null; LedWalks = Back = Lies = Away = false; }
     /// <summary>A blow at somebody.</summary>
     public void Swing(Vector3 at) { LedYaw = YawTo(at - Position); Yaw = LedYaw; _swinging = 0.55f; Show("swing1", 0.05f); }
 
@@ -114,37 +108,24 @@ public sealed partial class Person : Actor
     public float Tall { get; private set; } = 1;
     public Vector3 Head => Position + Vector3.Up * 1.55f * Tall;
 
-    private int _turn;
-    /// <summary>Somebody else has the post now, or the same person is back in a new life.</summary>
-    public void Becomes(PersonDef def, string called) { Def = def; Called = called; Clothe(); }
-
     /// <summary>The Human's body in the color of their faction, until people get bodies of their own.</summary>
-    internal static Color Tint(string faction) => faction switch { "the_crown" => new("6f87c9"), "temple_of_the_dawn" => new("e6c878"), "merchant_league" => new("6fa58c"), _ => new("a86a5a") };
+    private static Color Tint(PersonDef d) => d.Faction switch { "the_crown" => new("6f87c9"), "temple_of_the_dawn" => new("e6c878"), "merchant_league" => new("6fa58c"), _ => new("a86a5a") };
 
     public void Setup(World world, PersonDef def, string called, (Vector2, float) day, (Vector2, float) evening, (Vector2, float) night, int turn)
     {
-        Def = def; Called = called; Name = def.Id; _turn = turn; (_day, _evening, _night) = (day, evening, night); _late = turn * 0.37 % 1 * 0.9; _secondsPerHour = world.Days.DayMinutes * 60 / WorldClock.Hours;
+        Def = def; Called = called; Name = def.Id; (_day, _evening, _night) = (day, evening, night); _late = turn * 0.37 % 1 * 0.9; _secondsPerHour = world.Days.DayMinutes * 60 / WorldClock.Hours;
         _walks = [(Rises + _late, Way.Between(world, _night.At, _day.At)), (Rests + _late, Way.Between(world, _day.At, _evening.At)), (Sleeps + _late, Way.Between(world, _evening.At, _night.At))];
-        Load(world, "human", "idle", "walk", "run"); Clothe(); Show("idle"); Visible = false;
-    }
-
-    private void Clothe() { var turn = _turn + Def.Written * 3; Tall = Def.Child ? 0.68f : 0.94f + turn * 7 % 10 * 0.012f; Model.Scale = Vector3.One * Tall; Dress(Parts, Def, turn); }
-    /// <summary>The same clothes and size for whoever stands in for them.</summary>
-    internal void Lend(IReadOnlyList<MeshInstance3D> parts, Node3D model) { model.Scale = Vector3.One * Tall; Dress(parts, Def, _turn + Def.Written * 3); }
-    /// <summary>Whether they carry a blade: those whose work it is.</summary>
-    internal static bool Armed(PersonDef d) => d.Role is "guard" or "guard_captain" or "road_warden";
-
-    private static void Dress(IReadOnlyList<MeshInstance3D> parts, PersonDef def, int turn)
-    {
-        var tint = Tint(def.Faction).Lightened(turn * 3 % 5 * 0.05f); Material main = Look.Plain(tint), dark = Look.Plain(tint.Darkened(0.35f)), pale = Look.Plain(new Color("f0d9c8"));
-        foreach (var part in parts)
+        Load(world, "human", "idle", "walk", "run"); Tall = def.Child ? 0.68f : 0.94f + turn * 7 % 10 * 0.012f; Model.Scale = Vector3.One * Tall;
+        var tint = Tint(def).Lightened(turn * 3 % 5 * 0.05f); Material main = Look.Plain(tint), dark = Look.Plain(tint.Darkened(0.35f)), pale = Look.Plain(new Color("f0d9c8"));
+        foreach (var part in Parts)
         {
-            var name = part.Name.ToString(); if (name.StartsWith("sword") && !Armed(def)) { part.Visible = false; continue; }
+            var name = part.Name.ToString(); if (name.StartsWith("sword") && def.Role is not ("guard" or "guard_captain" or "road_warden")) { part.Visible = false; continue; }
             if (name.StartsWith("sword")) continue;
             if (name.StartsWith("hair") || name.StartsWith("face")) part.VisibilityRangeEnd = Fine;
-            if (name.StartsWith("face")) { part.Visible = true; continue; }
+            if (name.StartsWith("face")) continue;
             for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++) { var made = part.Mesh.SurfaceGetMaterial(i).ResourceName; part.SetSurfaceOverrideMaterial(i, name.StartsWith("hair") ? dark : made.EndsWith("skin") ? pale : made.EndsWith("trousers") || made.EndsWith("boots") ? dark : main); }
         }
+        Show("idle"); Visible = false;
     }
 
     /// <summary>Where they are at an hour, which way they look, whether they are walking there, and whether they are indoors.</summary>
@@ -163,7 +144,6 @@ public sealed partial class Person : Actor
 
     public void Step(float dt, double hour, Vector3 player)
     {
-        if (Away) { Visible = false; return; }
         var (at, yaw, walks, indoors) = At(hour); var pace = Stride; _swinging = Math.Max(0, _swinging - dt);
         if (_march is { } by)
         {

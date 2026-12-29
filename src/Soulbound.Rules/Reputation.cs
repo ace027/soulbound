@@ -57,8 +57,6 @@ public sealed class FactionRules
     public double LessonDays { get; set; }
     public double LessonCounts { get; set; }
     public AmendsRules Amends { get; set; } = new();
-    public AttackRules Attacks { get; set; } = new();
-    public PatrolRules Patrols { get; set; } = new();
 }
 
 public sealed class FactionSet
@@ -190,13 +188,6 @@ public static class Reputation
     public static int Bounty(LifeState l, string faction)
     {
         var r = l.Content.Factions.Rules; var now = Of(l, faction); return now > r.Hunted ? 0 : r.Bounties[Math.Min(r.Bounties.Length - 1, (int)((r.Hunted - now) / r.BountyStep + 1e-9))];
-    }
-
-    /// <summary>The bounty on this life was paid, so it isn't Hunted any more.</summary>
-    internal static List<(string Faction, double By)> PayBounty(LifeState l, string faction)
-    {
-        if (!l.Standings.TryGetValue(faction, out var s)) return [];
-        var by = Move(s, Math.Max(0, l.Content.Factions.Rules.Patrols.Settled - s.Now), 100); return by == 0 ? [] : [(faction, by)];
     }
 
     /// <summary>What the factions keep of a life that has ended. Their memory of the soul fades first where this life gave them no reason, and then a share of what changed is added.</summary>

@@ -54,8 +54,6 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     public bool Hides { get; init; }
     /// <summary>Lives among the town's walls, so it walks like the player does. It never follows anyone out of the town.</summary>
     public bool Townsfolk { get; init; }
-    /// <summary>One of the named people. They walk like townsfolk, but go wherever the player goes, around whatever stands in the way.</summary>
-    public bool Anywhere { get; init; }
     /// <summary>Guards the room it stands in. It never leaves, and goes back to its place and heals once the player is out of it.</summary>
     public bool KeepsRoom { get; init; }
     /// <summary>One flat color for a plain figure, until the kind has a model of its own.</summary>
@@ -119,23 +117,7 @@ public sealed record Kind(string Id, string Model, Move[] Moves)
     public static readonly Kind Deathknight = Figure("death_knight", new("4a4468"), Swing(1, Shape.Cone, 3.1f, 80, 0.90f) with { From = 2.8f, Open = 0.4f }, Swing(3, Shape.Lane, 5.0f, 1.6f, 1.10f) with { From = 4.4f, Lunge = 5, Open = 0.6f })
         with { Scale = 1.24f, Bulk = 0.6f, Middle = 1.3f, Run = 4.2f, Turn = 4, Notice = 9 };
 
-    // Named people who are attacked, or who come for the player: see Attacking.cs. They look like themselves.
-    private static Kind Townsperson(string id, params Move[] moves) => Figure(id, new("c8b8a4"), moves) with { Run = 5, Notice = 0, GiveUp = 60, Roams = 0, Townsfolk = true, Anywhere = true };
-    private static readonly Kind[] People =
-    [
-        Townsperson("townsperson", Swing(1, Shape.Cone, 1.9f, 55, 0.65f) with { From = 1.7f }, Swing(3, Shape.Lane, 2.5f, 1.1f, 0.80f) with { From = 2.2f, Lunge = 4 }),
-        Townsperson("townsperson_able", Swing(1, Shape.Cone, 2.4f, 65, 0.65f) with { From = 2.1f }, Swing(2, Shape.Lane, 4.0f, 1.1f, 0.80f) with { From = 3.7f, TooNear = 2.0f, Lunge = 10 }) with { Run = 5.6f },
-        Townsperson("townsperson_master", Swing(1, Shape.Cone, 2.8f, 75, 0.70f) with { From = 2.5f, Open = 0.3f }, Swing(3, Shape.Lane, 5.0f, 1.4f, 0.95f) with { From = 4.5f, TooNear = 2.4f, Lunge = 9, Open = 0.4f }) with { Run = 5.6f },
-    ];
-
-    // These only come for a bounty.
-    public static readonly Kind Hunter = Figure("bounty_soldier", new("7c7f94"), Swing(1, Shape.Cone, 2.4f, 65, 0.65f) with { From = 2.1f }, Swing(2, Shape.Lane, 4.2f, 1.1f, 0.78f) with { From = 3.9f, TooNear = 2.1f, Lunge = 11 })
-        with { Run = 5.6f, Notice = 18, GiveUp = 45, Roams = 0 };
-
-    public static readonly Kind Leader = Figure("bounty_leader", new("5a5f86"), Swing(1, Shape.Cone, 2.9f, 80, 0.80f) with { From = 2.6f, Open = 0.3f }, Swing(3, Shape.Lane, 4.8f, 1.5f, 1.00f) with { From = 4.3f, Lunge = 5, Open = 0.5f })
-        with { Scale = 1.1f, Bulk = 0.5f, Middle = 1.15f, Run = 5.2f, Turn = 5, Notice = 18, GiveUp = 45, Roams = 0 };
-
     /// <summary>Everyone who always lives somewhere in the world.</summary>
     public static readonly IReadOnlyList<Kind> All = [Boar, Raider, Bandit, Knight, Battlemage, Slayer, Mimic, Wisps, Guardian];
-    public static Kind Of(string id) => All.Concat([Bones, Captain, Deathknight, Hunter, Leader]).Concat(People).First(k => k.Id == id);
+    public static Kind Of(string id) => All.Concat([Bones, Captain, Deathknight]).First(k => k.Id == id);
 }

@@ -26,9 +26,7 @@ internal static class Ui
     }
 
     /// <summary>The buttons under a node whose words reach past their edges.</summary>
-    public static System.Collections.Generic.List<Button> Spilling(Node under) => under.FindChildren("*", "Button", true, false).Cast<Button>().Where(b => b.GetChildren().OfType<Container>().Any(w => !b.GetGlobalRect().Grow(0.5f).Encloses(w.GetGlobalRect())) || b.FindChildren("*", "Label", true, false).Cast<Label>().Any(Cut)).ToList();
-    /// <summary>A line that ends in dots, because its words are wider than the room they have.</summary>
-    private static bool Cut(Label l) => l.ClipText && l.GetThemeFont("font").GetStringSize(l.Text, fontSize: l.GetThemeFontSize("font_size")).X > l.Size.X + 1;
+    public static System.Collections.Generic.List<Button> Spilling(Node under) => under.FindChildren("*", "Button", true, false).Cast<Button>().Where(b => b.GetChildren().OfType<Container>().Any(w => !b.GetGlobalRect().Grow(0.5f).Encloses(w.GetGlobalRect()))).ToList();
 
     public static void Pin(Control parent, Control c, float ax, float ay, Vector2 offset, Vector2 size)
     {

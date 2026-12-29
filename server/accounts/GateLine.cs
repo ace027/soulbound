@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -29,13 +30,21 @@ public sealed class GateLine : IAsyncDisposable
     public string? Name { get; private set; }
     /// <summary>Somebody else signed in to this account, so this game has to stop.</summary>
     public bool Taken { get; private set; }
+    /// <summary>Why a moderator ended it, if one did. This game has to stop then.</summary>
+    public Why? Out { get; private set; }
+    /// <summary>What others wrote, and what this player wrote as the others see it, in order. The game takes it out once a frame.</summary>
+    public ConcurrentQueue<ChatLine> Heard { get; } = new();
+    /// <summary>What the gate last said about how this player wants to be written to.</summary>
+    public ChatWishes Wishes { get; private set; }
+    public IReadOnlyList<string> Blocked { get; private set; } = [];
     /// <summary>The connection is gone.</summary>
     public bool Lost { get; private set; }
 
     private GateLine(TcpClient tcp, SslStream line) { _tcp = tcp; _line = line; }
 
     /// <param name="trusted">The certificate of a gate on this machine, which no authority has signed. Null for a real one, which must have a proper certificate for its name.</param>
-    public static async Task<GateLine> Open(string host, int port, X509Certificate2? trusted = null)
+    /// <param name="quiet">For a region, which says something every second anyway.</param>
+    public static async Task<GateLine> Open(string host, int port, X509Certificate2? trusted = null, bool quiet = false)
     {
         var tcp = new TcpClient { NoDelay = true };
         try
@@ -43,7 +52,7 @@ public sealed class GateLine : IAsyncDisposable
             using var soon = new CancellationTokenSource(Patience); await tcp.ConnectAsync(host, port, soon.Token);
             var line = new SslStream(tcp.GetStream(), false, trusted is null ? null : (_, shown, _, _) => shown is not null && shown.GetRawCertData().AsSpan().SequenceEqual(trusted.RawData));
             await line.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = host }, soon.Token); await line.WriteAsync(new[] { Talk.Format }, soon.Token);
-            var gate = new GateLine(tcp, line); _ = gate.Listen(); _ = gate.Stay(); return gate;
+            var gate = new GateLine(tcp, line); _ = gate.Listen(); if (!quiet) _ = gate.Stay(); return gate;
         }
         catch (Exception e) when (e is SocketException or IOException or OperationCanceledException or System.Security.Authentication.AuthenticationException) { tcp.Dispose(); throw new RefusedException(Why.Unreachable); }
     }
@@ -51,13 +60,27 @@ public sealed class GateLine : IAsyncDisposable
     /// <summary>Make a new account, and sign in to it.</summary>
     public Task Join(string signIn, string password) => Come(Ask.Join, signIn, password);
     public Task SignIn(string signIn, string password) => Come(Ask.SignIn, signIn, password);
-    private async Task Come(Ask how, string signIn, string password) { var (_, r) = await Question(how, w => { w.Write(signIn); w.Write(password); }); Name = r.ReadString() is { Length: > 0 } name ? name : null; }
+    private async Task Come(Ask how, string signIn, string password) { var (_, r) = await Question(how, w => { w.Write(signIn); w.Write(password); }); Name = r.ReadString() is { Length: > 0 } name ? name : null; Wish(r); }
 
     /// <summary>Name the soul. This can be done once.</summary>
     public async Task Call(string name) { var (_, r) = await Question(Ask.Name, w => w.Write(name)); Name = r.ReadString(); }
 
     /// <summary>The right to enter the region the soul is in.</summary>
     public async Task<Entry> Enter() { var (_, r) = await Question(Ask.Enter, null); return new Entry(r.ReadUInt64(), r.ReadBytes(32), r.ReadString(), r.ReadString()); }
+
+    /// <summary>Write to others. Comes back in <see cref="Heard"/> once it is said.</summary>
+    /// <param name="to">Whom a whisper is for.</param>
+    public Task Say(Channel channel, string text, string to = "") => Question(Ask.Say, w => { w.Write((byte)channel); w.Write(to); w.Write(text); });
+    public async Task Wish(ChatWishes wishes) { var (_, r) = await Question(Ask.Set, w => { w.Write((byte)wishes.Whispers); w.Write(wishes.Strict); w.Write(wishes.Off); }); Wish(r); }
+    /// <summary>Hear nothing more from somebody, in any world, or hear them again.</summary>
+    public async Task Block(string name, bool on = true) { var (_, r) = await Question(Ask.Block, w => { w.Write(name); w.Write(on); }); Wish(r); }
+    /// <summary>Tell a moderator about a line, or about a player if <paramref name="line"/> is 0.</summary>
+    public Task Report(Reason why, long line, string name = "") => Question(Ask.Report, w => { w.Write((byte)why); w.Write(line); w.Write(name); });
+
+    internal Task Trust(byte[] pass) => Question(Ask.Region, w => w.Write(pass));
+    internal async Task Stand(string region, (Guid Account, float X, float Z)[] places) => await _line.WriteAsync(Talk.Frame((byte)Ask.Stand, w => { w.Write(region); w.Write((ushort)places.Length); foreach (var (id, x, z) in places) { w.Write(id.ToByteArray()); w.Write(x); w.Write(z); } }, Talk.MostRegionBytes), _stop.Token);
+
+    private void Wish(BinaryReader r) { Wishes = new((Whispers)r.ReadByte(), r.ReadBoolean(), r.ReadBoolean()); var names = new string[r.ReadByte()]; for (var i = 0; i < names.Length; i++) names[i] = r.ReadString(); Blocked = names; }
 
     private async Task<(Answer, BinaryReader)> Question(Ask kind, Action<BinaryWriter>? what)
     {
@@ -77,7 +100,10 @@ public sealed class GateLine : IAsyncDisposable
         try
         {
             while (await Talk.Read(_line, _stop.Token) is var (kind, rest))
-                if ((Answer)kind == Answer.Taken) { Taken = true; break; } else _asked?.TrySetResult(((Answer)kind, rest));
+                if ((Answer)kind == Answer.Taken) { Taken = true; break; }
+                else if ((Answer)kind == Answer.Out) { Out = (Why)rest.ReadByte(); break; }
+                else if ((Answer)kind == Answer.Line) Heard.Enqueue(new(rest.ReadInt64(), (Channel)rest.ReadByte(), rest.ReadString(), rest.ReadString(), rest.ReadString()));
+                else _asked?.TrySetResult(((Answer)kind, rest));
         }
         catch (Exception e) when (e is IOException or InvalidDataException or OperationCanceledException or ObjectDisposedException) { }
         Hang();

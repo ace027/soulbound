@@ -58,8 +58,8 @@ public partial class QuestScreen : CanvasLayer
         Card(_content.Quests.ById[_picked!]);
     }
 
-    private string? Owed(HeldQuest? held) => held?.For is { } to ? Say("owed", People.Name(_content, People.Now(Life, to), World)) : null;
-    private string Giver(QuestDef def) => People.Name(_content, Quests.Giver(Life, def), World);
+    private string? Owed(HeldQuest? held) => held?.For is { } to ? Say("owed", People.Name(_content, _content.People.ById[to], World)) : null;
+    private string Giver(QuestDef def) => People.Name(_content, Quests.Giver(_content, def), World);
     /// <summary>The seed that says which of the written people holds a post.</summary>
     public ulong World { get; init; }
 

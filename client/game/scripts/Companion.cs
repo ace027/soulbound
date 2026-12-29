@@ -87,7 +87,7 @@ public sealed partial class Companion : Actor
     private Creature? Pick()
     {
         if (_player.Down || !_fight.InFight || !_fight.Pack.Fights(Beast)) return null;
-        bool Fits(Creature c) => c.Solid && c.Angry && c.Foe.Fights && !_fight.Sleeps(c.Foe) && !_fight.HoldsBack(c.Foe) && c.Position.DistanceTo(_player.Position) < Helps && InFight(c.Foe);
+        bool Fits(Creature c) => c.Solid && c.Angry && c.Foe.Fights && !_fight.Sleeps(c.Foe) && c.Position.DistanceTo(_player.Position) < Helps && InFight(c.Foe);
         if (_foe is { } now && Fits(now)) return now; Creature? best = null; var near = Helps * 1.5f;
         foreach (var c in _creatures) if (Fits(c) && c.Position.DistanceTo(Position) is var far && far < near) { near = far; best = c; }
         return best;

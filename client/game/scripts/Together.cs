@@ -41,8 +41,8 @@ public partial class Main
         _link = new Link(_content, Map.Load(), (ulong)System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue) << 32 | (uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue), name.Length > 24 ? name[..24] : name, race);
         _line = new UdpLine(_link, IPEndPoint.Parse(to), far, far > 0 ? 0.010 : 0, far > 0 ? 0.01 : 0, entry);
         var over = new CanvasLayer(); AddChild(over); _waiting = Hud.Text(Hud.Title, 26, Hud.Gold); _waiting.SetAnchorsPreset(Control.LayoutPreset.Center); _waiting.GrowHorizontal = Control.GrowDirection.Both; _waiting.Text = Ui.Word(_content, "together.waiting", to); over.AddChild(_waiting);
-        if (Pictures) { RenderingServer.RenderLoopEnabled = false; GetViewport().Disable3D = true; }   // drawing takes many seconds without a graphics card, and the server would think the line is dead
-        if (_bot is not null || Pictures) { DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Engine.MaxFps = 60; } else Hold(true);
+        if (Pictures || Asked("--chat-shots") is not null) { RenderingServer.RenderLoopEnabled = false; GetViewport().Disable3D = true; }   // drawing takes many seconds without a graphics card, and the server would think the line is dead
+        if (_bot is not null || Pictures || Asked("--chat-shots") is not null) { DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Engine.MaxFps = 60; } else Hold(true);
     }
 
     private void Meet()
@@ -58,8 +58,8 @@ public partial class Main
     /// <summary>One frame of a game that a server decides.</summary>
     private void StepTogether(double delta)
     {
-        if (_gate is { Taken: true }) { BeSignedOut(); return; }
-        var link = _link!; _line!.Hear(); var dt = (float)Math.Min(link.Pass(UdpLine.Here), 0.25);
+        if (_gate is { Taken: true } or { Out: not null }) { BeSignedOut(); return; }
+        StepChat((float)delta); var link = _link!; _line!.Hear(); var dt = (float)Math.Min(link.Pass(UdpLine.Here), 0.25);
         if (link.Ready && _knownFight is null) { Meet(); return; }   // building everything takes a while, and a message sent after that would speak of a moment long gone
         if (_knownFight is null) { _line.Talk(); _played += delta; if (_bot is not null && _played > 20) { GD.Print("FAIL nobody answered"); Closing.Quit(GetTree(), 1); SetProcess(false); } return; }
         if (link.Fight != _knownFight) { _fight = _knownFight = link.Fight!; _player.Take(_fight); foreach (var c in _creatures) c.Take(_fight); }
@@ -69,7 +69,7 @@ public partial class Main
         var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You); if (other.Name is null) { _partner?.QueueFree(); _partner = null; }
         else { if (_partner is null) { AddChild(_partner = new Partner()); _partner.Setup(_world, _content, other); _hud.Notice("together.joined", other.Name); } _partner.Follow(other, link.Sight.At, link.Time, _content, dt); }
 
-        var want = _bot is null ? Read() : Together(_bot.Think(_player, _creatures, _fight), other); OnlyWhatWorks(ref want); var near = CanHelp(other); _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
+        var want = _bot is null ? Unless(Read()) : Together(_bot.Think(_player, _creatures, _fight), other); OnlyWhatWorks(ref want); var near = CanHelp(other); _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
         if (_helping >= 0) { if (link.Time > _helpUntil || !near || want.Attack || want.Dodge || want.Jump || want.Guard || want.Skill > 0 || want.Move.LengthSquared() > 0.01f && _bot is null) _helping = -1; else want = new Intent { Aim = want.Aim }; }
         else if (near && want.Use) { link.Press(Press.Help, other.Number); _helping = other.Number; _helpUntil = link.Time + Fighter.HelpSeconds + 0.5; want = new Intent { Aim = want.Aim }; }
         var free = !_player.Attacking && !_player.Down && !_fight.Guarding && !_fight.Dodging && _fight.CurrentSwing is null && _fight.CurrentTechnique is null; var may = free && (want.Attack && !want.Dodge && want.Skill == 0 || want.Move.LengthSquared() > 0.25f && !want.Attack && !want.Guard && want.Skill == 0); var was = _player.Position;

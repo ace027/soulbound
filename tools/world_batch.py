@@ -28,19 +28,10 @@ def metrics(rep):
     put('deaths: by any player', ratio(len(byp), len(died)), 'share', len(died))
     hazards = sum(l['End'] == 'died to hazard' for l in died)
     put('deaths: in a fight with a creature', ratio(len(died) - len(byp) - hazards, len(died)), 'share', len(died))
-    hours = sum(l['PlayHours'] for l in L)
-    for name, n in (('a Griefer', len(byg)), ('another player', len(byp) - len(byg)), ('a creature', len(died) - len(byp) - hazards), ('a hazard', hazards)): put(f'killed by {name}, per 100 h of play', ratio(100 * n, hours), 'rate', n)
-    put('lives ended by a Griefer', ratio(len(byg), len(L)), 'share', len(L)); put('lives that end in a death', ratio(len(died), len(L)), 'share', len(L))
-    victims = [l for l in died if l['Personality'] != 'griefer']; put('deaths by a Griefer, among those who are not Griefers', ratio(sum(l['End'] == 'died to player:griefer' for l in victims), len(victims)), 'share', len(victims))
-    mine = [x['PlayerKills'] for x in W if x['Personality'] == 'griefer']; put('Griefer lives with a bounty (3 kills or more)', ratio(sum(k >= 3 for k in mine), len(mine)), 'share', len(mine))
     put('Griefer kills per Griefer play hour', ratio(len(byg), ghours), 'rate', len(byg))
     put('Griefer kills per play hour that would just meet the 15% target', ratio(0.15 / 0.85 * (len(died) - len(byg)), ghours), 'rate', len(died))
     G = [a for a in A if a['Attacker'] == 'griefer']; K = [a for a in G if a['Outcome'] == 'killed']
     put('Griefer attacks that kill', ratio(len(K), len(G)), 'share', len(G))
-    if G and 'Stalked' in G[0]:   # reports from before run 34 don't hold these
-        put('Griefer kills: looked for a victim, not met by chance', ratio(sum(a['Stalked'] for a in K), len(K)), 'share', len(K))
-        put('Griefer kills: the victim was hunting creatures', ratio(sum(a['VictimDoing'] == 'hunt' for a in K), len(K)), 'share', len(K))
-        for name, some in (('killed', K), ('attacked', G)): put(f"victim's health when {name} by a Griefer", st.median([a['VictimHp'] for a in some]) if some else None, 'share', len(some))
     put('Griefer attacks the victim gets away from', ratio(sum(a['Outcome'].startswith('escaped') for a in G), len(G)), 'share', len(G))
     put('attacks avoided by seeing them coming', ratio(w['spotted'], w['spotted'] + len(A)), 'share', w['spotted'] + len(A))
     put('Griefer kills: median level gap', st.median([a['AttackerLevel'] - a['VictimLevel'] for a in K]) if K else None, 'num', len(K))
@@ -55,7 +46,6 @@ def metrics(rep):
         ls = [l for l in L if l['Personality'] == p]; d = [l for l in ls if has_died(l)]; h = sum(l['PlayHours'] for l in ls)
         put(f'{p}: median life h', st.median([l['PlayHours'] for l in ls]) if ls else None, 'num', len(ls))
         put(f'{p}: killed by a player, per 100 h', ratio(100 * sum(l['End'].startswith('died to player:') for l in ls), h), 'rate', len(ls))
-        put(f'{p}: killed by a Griefer, per 100 h', ratio(100 * sum(l['End'] == 'died to player:griefer' for l in ls), h), 'rate', len(ls))
         put(f'{p}: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), len(ls)), 'share', len(ls))
         s2 = [l['StageHours'][2] for l in ls if l['MaxStage'] >= 2]
         put(f'{p}: median h to Stage 2', st.median(s2) if s2 else None, 'num', len(s2))
@@ -93,21 +83,12 @@ def metrics(rep):
     put('fastest price rise, per in-game week', w['worstWeeklyInflation'], 'share', n)
     for i, g in enumerate(['weapon', 'potion', 'shard', 'material']): put(f'{g}: end price', w['prices'][-1][i], 'num', n)
     for k in ('creature drops', 'quests', 'sold to NPCs', 'player bounties'): put(f'coin made: {k}', ratio(w['minted'].get(k, 0), mint), 'share', n)
-    for k in ('repairs', 'market tax', 'bought from NPCs', 'lost at death', 'lessons'): put(f'coin removed, as a share of coin made: {k}', ratio(w['removed'].get(k, 0), mint), 'share', n)
+    for k in ('repairs', 'market tax', 'bought from NPCs', 'lost at death'): put(f'coin removed, as a share of coin made: {k}', ratio(w['removed'].get(k, 0), mint), 'share', n)
     bots = rep['summary']['Bots']
     for d in (30, 60, 90): put(f'coin held per player, day {d}', w['coinHeld'][min(d, len(w['coinHeld'])) - 1] / bots, 'num', n)
     C = w['coinByStage']
     for s in range(1, 7):
         h = sum(c['hours'][s] for c in C.values()); put(f'coin per hour, Stage {s}', sum(c['coin'][s] for c in C.values()) / h if h >= 50 else None, 'num', sum(1 for l in L if l['MaxStage'] >= s))
-    if 'byStage' in w:   # where each stage's coin comes from, and the same income if every playstyle were as common there as in the design's mix
-        B = w['byStage']; share = {'fighter': 25, 'explorer': 15, 'crafter': 15, 'peaceful': 10, 'casual': 15, 'griefer': 5}
-        for s in range(1, 6):
-            h = {p: sum(v[s] for v in x['minutes'].values()) / 60 for p, x in B.items()}; all_h = sum(h.values()); n = sum(1 for l in L if l['MaxStage'] >= s)
-            if all_h < 50: continue
-            here = [p for p in h if h[p] >= 10]; put(f"coin per hour, Stage {s}, playstyles as in the design's mix", sum(share[p] * sum(v[s] for v in B[p]['coin'].values()) / h[p] for p in here) / sum(share[p] for p in here), 'num', n)
-            put(f'share of the hours that fighters play, Stage {s}', h['fighter'] / all_h, 'share', n); put(f'share of the hours spent hunting, Stage {s}', sum(x['minutes'].get('hunt', [0] * 8)[s] for x in B.values()) / 60 / all_h, 'share', n)
-            if h['fighter'] >= 10: put(f'coin per hour, fighters in Stage {s}', sum(v[s] for v in B['fighter']['coin'].values()) / h['fighter'], 'num', n)
-            for what in ('elite creatures', 'common creatures', 'lesser creatures', 'materials and crystals', 'gear found', 'quests'): put(f'coin per hour from {what}, Stage {s}', sum(x['coin'].get(what, [0] * 8)[s] for x in B.values()) / all_h, 'num', n)
     for p in PEOPLE:
         if p in C: put(f'coin per hour, {p}', ratio(sum(C[p]['coin']), sum(C[p]['hours'])), 'num', sum(1 for x in W if x['Personality'] == p))
     if C.get('fighter') and C.get('peaceful'): put('coin per hour, fighters over peaceful players', ratio(ratio(sum(C['fighter']['coin']), sum(C['fighter']['hours'])), ratio(sum(C['peaceful']['coin']), sum(C['peaceful']['hours']))), 'rate', sum(x['Personality'] == 'peaceful' for x in W))
@@ -149,22 +130,9 @@ def cell(v, unit): md, lo, hi, _ = spread(v); return f'{fmt(md, unit)} [{fmt(lo,
 
 def total(runs, k): return sum(r[k][2] for r in runs.values())
 
-GRIEFER_TARGET = 0.15
-GRIEFER_NOTE = 'The share of deaths rises when other dangers get milder, even if Griefers kill no more people. It also rests on how often Griefers go looking for a victim, which is assumed (`stalkChance`): in run 34 the share was 22.8%, and 7.6% when none of them did.'
-
-def griefers(R):
-    """The three measures the review thread asked for in every report. Only the first has a target."""
-    first = 'deaths: by a Griefer'; md = spread([r[first][0] for r in R.values()])[0]
-    rows = [(first, '–' if md is None else f'under {GRIEFER_TARGET:.0%}: ' + ('met' if md < GRIEFER_TARGET else 'missed')), ('lives ended by a Griefer', 'none')]
-    rows += [(f'{p}: killed by a Griefer, per 100 h', 'none') for p in PEOPLE]
-    lines = ['## Griefers', '', '| Measure | Median [90% range] | Target |', '|---|---|---|']
-    for k, target in rows:
-        if all(k in r for r in R.values()): lines.append(f'| {k} | {cell([r[k][0] for r in R.values()], R[min(R)][k][1]) if total(R, k) >= MIN_LIVES else "too few"} | {target} |')
-    return lines + ['', GRIEFER_NOTE, '']
-
 def report(a):
     R = load(a.dir); names = list(next(iter(R.values()))); out = {}
-    lines = [f'# Shared world batch: {a.label}', '', f'{len(R)} seeds, median across seeds with the 90% range (5th to 95th percentile). "Sample" is the number of lives, attacks or deaths behind the row across the batch; fewer than {MIN_LIVES} is marked too few.', '', *griefers(R), '## Everything measured', '', '| Metric | Median [90% range] | Sample |', '|---|---|---|']
+    lines = [f'# Shared world batch: {a.label}', '', f'{len(R)} seeds, median across seeds with the 90% range (5th to 95th percentile). "Sample" is the number of lives, attacks or deaths behind the row across the batch; fewer than {MIN_LIVES} is marked too few.', '', '| Metric | Median [90% range] | Sample |', '|---|---|---|']
     for k in names:
         u = R[min(R)][k][1]; v = [r[k][0] for r in R.values()]; n = total(R, k)
         lines.append(f'| {k} | {cell(v, u) if n >= MIN_LIVES else "too few"} | {n:,} |'); out[k] = dict(zip(('median', 'p5', 'p95', 'seeds'), spread(v)), sample=n)

@@ -47,9 +47,9 @@ public static class SignIns
 }
 
 /// <summary>Accounts that are gone when the program ends, for tests.</summary>
-public sealed class PassingAccounts(TimeSpan? entryLasts = null) : IAccounts
+public sealed partial class PassingAccounts(TimeSpan? entryLasts = null) : IKept
 {
-    private sealed class Row { public required Guid Id; public required string SignIn; public required byte[] Password; public string? Name, Key; public Entered? Entry; public DateTime At; public KeptSoul? Kept; public long KeptBy; }
+    private sealed class Row { public required Guid Id; public required string SignIn; public required byte[] Password; public string? Name, Key; public ChatWishes Wishes; public readonly HashSet<Guid> Blocked = []; public Entered? Entry; public DateTime At; public KeptSoul? Kept; public long KeptBy; }
 
     private readonly Lock _one = new();
     private readonly List<Row> _rows = [];
@@ -74,7 +74,7 @@ public sealed class PassingAccounts(TimeSpan? entryLasts = null) : IAccounts
     public Task<bool> Keep(Entered who, KeptSoul soul) => Do(() => { if (By(who.Account) is not { } r || r.KeptBy > who.Made) return false; r.Kept = soul; r.KeptBy = who.Made; return true; });
     public Task<KeptSoul?> Kept(Guid account) => Do(() => By(account)?.Kept);
     public Task<bool> Unname(string key) => Do(() => { if (_rows.Find(r => r.Key == key) is not { } r) return false; _never.Add(key); r.Name = r.Key = null; r.Entry = null; return true; });
-    public Task<bool> Delete(string signIn) => Do(() => _rows.RemoveAll(r => r.SignIn == signIn) > 0);
+    public Task<bool> Delete(string signIn) => Do(() => { if (_rows.Find(r => r.SignIn == signIn) is not { } r) return false; _rows.Remove(r); Forget(r.Id); return true; });
 }
 
 public static class Entries

@@ -20,7 +20,7 @@ public sealed partial class LiveCombat
     {
         if (!AtPeace) return QuestUse.NotNow;
         if (Quests.MayTake(Life, q) is not QuestUse.Done and var why) return why;
-        Life.Quests.Held.Add(new HeldQuest { Id = q.Id, Promised = promise, Since = Life.PlayMinutes }); if (Reputation.TierOf(Life, Quests.Giver(_c, q).Faction) == Tier.Hunted) Life.Quests.HuntedDay = People.DayOf(Life);
+        Life.Quests.Held.Add(new HeldQuest { Id = q.Id, Promised = promise, Since = Life.PlayMinutes });
         return QuestUse.Done;
     }
 
@@ -55,7 +55,7 @@ public sealed partial class LiveCombat
     public (QuestUse Use, bool Works, EncounterSummary? Earned) Say(HeldQuest q, WayDef w, MannerDef manner)
     {
         if (MaySay(q, w) is not QuestUse.Done and var why) return (why, false, null);
-        var p = Quests.Voice(_c, w.With!); var named = _c.People.ById.ContainsKey(p.Id); if (named) p = People.Now(Life, p.Id); if (named && !People.Listens(Life, p, manner) || !Manners(w).Contains(manner)) return (QuestUse.NotHere, false, null);
+        var p = Quests.Voice(_c, w.With!); var named = _c.People.ById.ContainsKey(p.Id); if (named && !People.Listens(Life, p, manner) || !Manners(w).Contains(manner)) return (QuestUse.NotHere, false, null);
         q.Tried[w.Id] = People.DayOf(Life); var works = _rng.NextDouble() * 100 < People.Chance(Life, p, Request(q, w), manner);
         // A lie or a threat costs what it always does, with those who have a faction to tell. A band on the road has none.
         if (named) { if (manner.Kind == "threat") Wronged(p, "threat", Watched?.Invoke() == true); else if (manner.Kind == "lie" && !works) Wronged(p, "lie", true); }
@@ -154,7 +154,7 @@ public sealed partial class LiveCombat
 
     private QuestResult Lose(HeldQuest q)
     {
-        var def = Quests.Def(Life, q); var giver = Quests.Giver(Life, def); Life.Quests.Held.Remove(q); q.Health = 0;
+        var def = Quests.Def(Life, q); var giver = Quests.Giver(_c, def); Life.Quests.Held.Remove(q); q.Health = 0;
         // Work that was to make up for something only leaves that as it was.
         if (q.For is not null) { if (MadeUpBy(q) is { } wrong) wrong.Job = null; return Told(new QuestResult(def, QuestEnding.Failed) { For = q.For }); }
         if (q.Promised) Wronged(giver, "promise", true, QuestValues.Broken); else Tell(Reputation.Deed(Life, giver.Faction, QuestValues.Failed));

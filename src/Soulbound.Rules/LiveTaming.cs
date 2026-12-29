@@ -145,11 +145,8 @@ public sealed partial class LiveCombat
     /// <summary>One of them went down.</summary>
     public event Action<TamedBeast>? BeastFell;
 
-    /// <summary>A companion never goes for somebody of the town who didn't come at the player. That blow is the player's alone.</summary>
-    public bool HoldsBack(Foe foe) => foe.Person is not null && !_cameForMe.Contains(foe);
-
     /// <summary>It is ready to bite again. It leaves alone whoever gave up, because what happens to them is up to the player, and whoever a bite would wake.</summary>
-    public bool MayBite(TamedBeast beast, Foe foe) => !Fallen && foe.Fights && !Sleeps(foe) && !HoldsBack(foe) && Time >= beast.NextBite && _foes.Contains(foe) && Pack.Fights(beast);
+    public bool MayBite(TamedBeast beast, Foe foe) => !Fallen && foe.Fights && !Sleeps(foe) && Time >= beast.NextBite && _foes.Contains(foe) && Pack.Fights(beast);
 
     /// <summary>A companion reaches a foe in the fight, and this is what it does. Null when it can't bite yet. What it does counts as the player's act, but teaches the player nothing about striking. A vow-keeper's only holds a foe's eye.</summary>
     public double? Bites(TamedBeast beast, Foe foe)
@@ -157,7 +154,7 @@ public sealed partial class LiveCombat
         if (!MayBite(beast, foe)) return null;
         beast.NextBite = Time + Tames.BiteSeconds; _lastBlow = Time; if (BondSkill is { } id && _bonusUsed.Add(id)) CountUse(id); if (Life.VowKeeper) return 0;
         var damage = Pack.Bite(foe.Armor, foe.Lf) * Variance(); if (IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
-        foe.Hp -= damage; _result.TotalDamage += damage; Remembers(foe); if (!foe.Alive) _result.Killed.Add(foe); NearlyBeaten(foe); Wrong(foe, false);
+        foe.Hp -= damage; _result.TotalDamage += damage; Remembers(foe); if (!foe.Alive) _result.Killed.Add(foe); NearlyBeaten(foe); Wrong(foe);
         return damage;
     }
 
