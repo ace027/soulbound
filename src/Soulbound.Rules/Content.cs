@@ -226,6 +226,8 @@ public sealed class ContentSet
     public required GrowthSet Growth { get; init; }
     /// <summary>Enchanting and runes.</summary>
     public required ImbuingSet Imbuing { get; init; }
+    /// <summary>Techniques, Surge, pressure and the path to Unison.</summary>
+    public required WillSet Will { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -285,6 +287,7 @@ public sealed class ContentSet
         var magic = Read<MagicSet>("magic.json", f => f.SchemaVersion);
         var growth = Read<GrowthSet>("growth.json", f => f.SchemaVersion);
         var imbuing = Read<ImbuingSet>("imbuing.json", f => f.SchemaVersion);
+        var will = Read<WillSet>("will.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -309,6 +312,7 @@ public sealed class ContentSet
             Magic = magic,
             Growth = growth,
             Imbuing = imbuing,
+            Will = will,
         };
     }
 
@@ -401,6 +405,7 @@ public static class ContentValidator
         CheckMagic(c, errs);
         SkillGrowth.Check(c, errs);
         Soulbound.Rules.Imbuing.Check(c, errs);
+        WillSet.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
 

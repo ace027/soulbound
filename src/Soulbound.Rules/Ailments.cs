@@ -167,6 +167,15 @@ public sealed class Ailing
         return seconds;
     }
 
+    /// <summary>Something that breaks off what this body does, at once, such as cutting its spell. It counts as control, so it stops working on the same body as often and as long as control does.</summary>
+    public bool Interrupt(StatusSpec s, double now)
+    {
+        if (now >= ControlEnds + s.ControlClearsSeconds) Controls = 0;
+        if (Controls >= s.ControlShares.Length) return false;
+        Controls++; ControlEnds = Math.Max(ControlEnds, now);
+        return true;
+    }
+
     public bool Has(string id) => Running.ContainsKey(id);
     /// <summary>Drop what has run its time. One that harms ends with its last hurt instead.</summary>
     public void Fade(StatusSpec s, double now) { foreach (var id in Running.Keys.ToList()) if (!s.Effects[id].Harms && now >= Running[id].Until) Running.Remove(id); }
