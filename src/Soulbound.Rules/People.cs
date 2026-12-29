@@ -173,13 +173,17 @@ public static class People
     {
         var r = l.Content.People.Rules.Request; var chance = r.Start - r.Size[request.Size] + r.Fits * Math.Sign(p.Traits.Count(manner.Fits.Contains) - p.Traits.Count(manner.Offends.Contains));
         if (manner.Kind == "threat") chance += Math.Clamp((l.LifeLevel - p.Level) * r.ThreatPerLevel, 0, r.ThreatMost);
-        else chance += Feels(l, p) switch { Feeling.CloseFriend => r.CloseFriend, Feeling.Friend => r.Friend, _ => 0 };
+        else chance += Feels(l, p) switch { Feeling.CloseFriend => r.CloseFriend, Feeling.Friend => r.Friend, _ => 0 } + ByStanding(l, p);
         if (manner.Kind == "lie") chance -= r.Lie + (p.Traits.Contains("suspicious") ? r.LieToSuspicious : 0);
         return Math.Clamp(chance, r.Lowest, r.Highest);
     }
 
+    /// <summary>What standing with their faction does to a request. A threat rests on strength instead.</summary>
+    private static int ByStanding(LifeState l, PersonDef p) =>
+        l.Content.Factions.Rules.Requests[Reputation.TierOf(l, p.Faction) switch { <= Tier.Hostile => "hostile", Tier.Wary => "wary", Tier.Trusted => "trusted", _ => "honored" }];
+
     /// <summary>Whether this person speaks to this life at all. Inside a town that is closed to it, nobody does.</summary>
-    public static bool Speaks(LifeState l, PersonDef p) => p.Outside || p.Home != TownHome || Evolution.WelcomeInTowns(l);
+    public static bool Speaks(LifeState l, PersonDef p) => p.Outside || p.Home != TownHome || Reputation.TownOpen(l);
     public const string TownHome = "dawnwick";
 
     /// <summary>An enemy gives in to a threat, and answers nothing else. Small talk and gifts can still mend it.</summary>
@@ -229,7 +233,7 @@ public sealed partial class LiveCombat
         if (!People.Listens(Life, p, manner)) return new Answer(TalkUse.WontListen);   // and so it isn't the day's try
         var works = _rng.NextDouble() * 100 < People.Chance(Life, p, request, manner); var known = People.Known(Life, p);
         known.Asked[request.Id] = People.DayOf(Life); if (works) known.Told.Add(request.Id);
-        Line(p); if (manner.Kind == "threat") People.Remember(Life, p, "threat"); else if (manner.Kind == "lie" && !works) People.Remember(Life, p, "lie");
+        Line(p); if (manner.Kind == "threat") { People.Remember(Life, p, "threat"); if (Watched?.Invoke() == true) Deed(p.Faction, "threat"); } else if (manner.Kind == "lie" && !works) { People.Remember(Life, p, "lie"); Deed(p.Faction, "lie"); }
         var outcome = works ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure;
         var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["persuade"].Concat(manner.Tags), Spec.Affinity.Base["persuade"], 1, Formulas.Context("persuade", p.Id, Region.Id), outcome, Region.DangerTier);
         var earned = new EncounterSummary { Xp = ev.Xp, LevelsGained = LifeEngine.GainXp(Life, ev.Xp) }; earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
@@ -261,5 +265,5 @@ public sealed partial class LiveCombat
     private TalkUse MayGive(PersonDef p, double worth) =>
         MayTalk(p) is not TalkUse.Done and var why ? why : People.Known(Life, p).GiftDay == People.DayOf(Life) ? TalkUse.GivenToday : worth < _c.People.Rules.GiftWorth ? TalkUse.TooLittle : TalkUse.Done;
 
-    private void Given(PersonDef p) { People.Known(Life, p).GiftDay = People.DayOf(Life); Line(p); People.Remember(Life, p, "gift"); }
+    private void Given(PersonDef p) { People.Known(Life, p).GiftDay = People.DayOf(Life); Line(p); People.Remember(Life, p, "gift"); Tell(Reputation.SmallDeed(Life, p.Faction)); }
 }

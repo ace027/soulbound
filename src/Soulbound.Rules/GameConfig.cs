@@ -44,12 +44,14 @@ public sealed class SpecConfig
     public CriticalSpec Critical { get; set; } = new();
     public StealthSpec Stealth { get; set; } = new();
     public TamingSpec Taming { get; set; } = new();
+    public SparingSpec Sparing { get; set; } = new();
     public DefeatConditionConfig DefeatCondition { get; set; } = new();
     public Dictionary<string, double> RarityDrawWeights { get; set; } = new();
     public EconomySpec Economy { get; set; } = new();
     public ItemsSpec Items { get; set; } = new();
     public StatusSpec Status { get; set; } = new();
     public HealingSpec Healing { get; set; } = new();
+    public KarmaSpec Karma { get; set; } = new();
     public PvpSpec Pvp { get; set; } = new();
     public BirthrightsSpec Birthrights { get; set; } = new();
 }
@@ -280,6 +282,8 @@ public sealed class LiveCombatAssumed
     public double StaggerSeconds { get; set; }
     /// <summary>A fight with creatures still standing ends after this long without a blow.</summary>
     public double LeaveFightSeconds { get; set; }
+    /// <summary>How long nothing can harm a foe that has just given up. The blow that made it give up is often one of a chain.</summary>
+    public double GiveUpGraceSeconds { get; set; }
     /// <summary>How fast Will fills for a while after being revived.</summary>
     public double DriftTouchedWillMultiplier { get; set; } = 1;
     /// <summary>Battle Cry: how long it takes, how far it carries, how long it lasts, and what it does to the damage foes deal and the player deals.</summary>
@@ -544,6 +548,8 @@ public sealed class BotsAssumed
     public Dictionary<string, Dictionary<string, double>> ScheduleByPersonality { get; set; } = new();
     public Dictionary<string, PersonalityConfig> Personalities { get; set; } = new();
     public double RangedOpenerChance { get; set; }
+    /// <summary>How often a bot lets a foe go that has given up, for a trial. Null, as in the data, means as often as its personality likes to spare.</summary>
+    public double? LetsGoChance { get; set; }
     /// <summary>ASSUMED: a risk-appetite fight is accepted when the predicted HP left is at least this fraction (capped at the personality's usual floor).</summary>
     public double StretchMinHpFraction { get; set; } = 0.1;
     /// <summary>ASSUMED: a bot picks a harder-tier neighbour when travelling with chance riskAppetite x this.</summary>

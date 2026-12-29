@@ -7,6 +7,7 @@
       "family": "beast",
       "tier": "lesser",
       "behavior": "swarm",
+      "givesUp": "flees",
       "power": "will",
       "tags": [
         "beast"
@@ -40,6 +41,7 @@
       "family": "beast",
       "tier": "common",
       "behavior": "bruiser",
+      "givesUp": "flees",
       "power": "will",
       "tags": [
         "beast"
@@ -76,6 +78,7 @@
       "family": "beast",
       "tier": "common",
       "behavior": "bruiser",
+      "givesUp": "flees",
       "power": "will",
       "tags": [
         "beast"
@@ -97,6 +100,7 @@
       "family": "beast",
       "tier": "elite",
       "behavior": "ambusher",
+      "givesUp": "flees",
       "power": "will",
       "tags": [
         "beast",
@@ -145,6 +149,7 @@
       "family": "monster",
       "tier": "lesser",
       "behavior": "swarm",
+      "givesUp": "surrenders",
       "power": "will",
       "tags": [
         "trickery"
@@ -183,6 +188,7 @@
       "family": "monster",
       "tier": "elite",
       "behavior": "controller",
+      "givesUp": "surrenders",
       "power": "will",
       "tags": [
         "social",
@@ -247,6 +253,7 @@
       "family": "undead",
       "tier": "elite",
       "behavior": "caster",
+      "givesUp": "surrenders",
       "power": "magic",
       "tags": [
         "undead",
@@ -268,6 +275,7 @@
       "family": "undead",
       "tier": "elite",
       "behavior": "caster",
+      "givesUp": "surrenders",
       "power": "astral",
       "tags": [
         "undead",
@@ -294,6 +302,7 @@
       "family": "undead",
       "tier": "champion",
       "behavior": "bruiser",
+      "givesUp": "surrenders",
       "power": "will",
       "tags": [
         "undead",
@@ -457,6 +466,7 @@
       "family": "spirit_fae",
       "tier": "elite",
       "behavior": "controller",
+      "givesUp": "surrenders",
       "power": "magic",
       "tags": [
         "spirit",
@@ -481,6 +491,7 @@
       "family": "spirit_fae",
       "tier": "champion",
       "behavior": "skirmisher",
+      "givesUp": "surrenders",
       "power": "will",
       "tags": [
         "spirit",
@@ -500,6 +511,7 @@
       "family": "beast",
       "tier": "lesser",
       "behavior": "skirmisher",
+      "givesUp": "flees",
       "power": "will",
       "tags": [
         "beast",
@@ -540,6 +552,7 @@
       "family": "beast",
       "tier": "elite",
       "behavior": "bruiser",
+      "givesUp": "flees",
       "power": "will",
       "tags": [
         "beast",

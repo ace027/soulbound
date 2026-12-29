@@ -22,13 +22,13 @@ public sealed record SoulLight(IReadOnlyDictionary<string, double> Ways, IReadOn
     /// <param name="life">The life being lived, or null for a soul between lives.</param>
     public static SoulLight Of(ContentSet c, SoulRecord soul, LifeState? life)
     {
-        var a = c.Config.Assumed.SoulLight; var karma = c.Config.Assumed.SharedWorld.Karma;
+        var a = c.Config.Assumed.SoulLight;
         var ways = life is null ? new Dictionary<string, double>(soul.Ways) : Blend(a, soul.Ways, life);
         // Raised to a power, the strongest way stands out, and the light still glides when two ways trade places.
         var most = ways.Values.DefaultIfEmpty().Max();
         var strong = most > 0 ? ways.ToDictionary(kv => kv.Key, kv => Math.Pow(kv.Value / most, a.Sharpness)) : []; var all = strong.Values.Sum();
-        double Pull(double kept, string tag) => Pvp.KarmaPull(karma, kept + (life?.Lifetime.GetValueOrDefault(tag) ?? 0));
-        return new SoulLight(ways, strong.ToDictionary(kv => kv.Key, kv => kv.Value / all), Pull(soul.Mercy, "mercy"), Pull(soul.Cruelty, "cruelty"));
+        double Pull(double kept, double now) => Karma.Pull(c.Config.Spec.Karma, kept + now);   // the deeds of this life count already
+        return new SoulLight(ways, strong.ToDictionary(kv => kv.Key, kv => kv.Value / all), Pull(soul.Mercy, life?.Mercy ?? 0), Pull(soul.Cruelty, life?.Cruelty ?? 0));
     }
 
     /// <summary>What a soul keeps of a life that has ended. It is exactly the light the life ended with, so dying never makes it jump.</summary>

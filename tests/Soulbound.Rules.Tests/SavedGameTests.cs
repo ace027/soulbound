@@ -226,7 +226,7 @@ public class SavedGameTests
     public void ASaveFromBeforeThereWereThingsStillLoads(string name, string? killer)
     {
         var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", name);
-        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var old = Old(); old.Soul.LastKiller = killer;
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var old = BeforeDeeds(Old()); old.Soul.LastKiller = killer;
         Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equal(old.Life!.Skills.Keys, back.Life!.Skills.Keys); Assert.Equal(("human", 6, 31.5), (back.Life.Race.Id, back.Life.LifeLevel, back.Life.Hp));
         var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); Assert.Equal(12.5, f.Time); Assert.True(f.InFight); Assert.Equal("dire_boar", f.Foes[0].Def.Id);
         Assert.Null(back.Life.Belongings);   // the game asks such a life for its weapon
@@ -236,7 +236,7 @@ public class SavedGameTests
     [Fact]
     public void ASaveFromTheFirstVersionWithThingsStillLoads()
     {
-        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-3.sav"); var old = WithThings();
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-3.sav"); var old = BeforeDeeds(WithThings());
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equivalent(old.Life!.Belongings, back.Life!.Belongings, strict: true);
         var f = New(back.Life, new Random(1)); Find? lies = null; Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, k => { f.Keep(k); lies = LiveCombat.Keep(k, (Find?)null); }); Assert.True(f.InFight); Assert.True(f.CurrentSwing is { Shot: true }); Assert.Equal(3, lies!.Goods["oak"]);
     }
@@ -265,7 +265,7 @@ public class SavedGameTests
     [Fact]
     public void ASaveFromTheFirstVersionWithPeopleStillLoads()
     {
-        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-5.sav"); var old = WithThings(); var posy = Content.People.ById["posy_millard"]; People.Remember(old.Life!, posy, "gift"); People.Remember(old.Life!, posy, "threat");
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-5.sav"); var old = BeforeDeeds(WithThings()); var posy = Content.People.ById["posy_millard"]; People.Remember(old.Life!, posy, "gift"); People.Remember(old.Life!, posy, "threat");
         var known = old.Life!.People[posy.Id]; (known.Day, known.Lines, known.GiftDay) = (2, 3, 1); known.Asked["news"] = 2; known.Told.Add("self"); known.Seen.Add("hasty"); People.Remember(old.Life, Content.People.ById["cob_penny"], "talk");
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)).Life!; Assert.Equivalent(old.Life.People, back.People, strict: true); Assert.Equal(Feeling.Stranger, People.Feels(back, posy)); Assert.Equal(-9, People.Regard(back, posy)); Assert.Equal(old.Life.ClockMinutes, back.ClockMinutes);
     }
@@ -282,6 +282,28 @@ public class SavedGameTests
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var f = New(back.Life!, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep);
         Assert.True(f.Sneaking); Assert.Equal(tired, f.Effort.Stamina, 9); Assert.False(f.InFight);
     }
+
+    /// <summary>The first version with factions in it (game format 7, life format 8, soul format 3, play format 8). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithFactionsStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-7.sav"); var old = WithThings(); old.Soul.Legacy["bone_court"] = -12.5; old.Life!.Mercy = 3; old.Life.Cruelty = 4; Reputation.Deed(old.Life, "the_crown", 20); Reputation.SmallDeed(old.Life, "the_crown");
+        var g = New(old.Life, new Random(1)); var mage = new Foe { Def = Content.Creatures["battlemage"], Level = 1, Lf = 1, Hp = 500, MaxHp = 500, Armor = 1 }; g.Engage(mage); g.Inflict(mage, "bleed", 1); g.Advance(1.5); Assert.True(mage.Hp < 500);
+        old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equal((1, 2), (back.Soul.Mercy, back.Soul.Cruelty)); Assert.Equivalent(old.Life.Standings, back.Life!.Standings, strict: true); Assert.Equal((3, 4), (back.Life.Mercy, back.Life.Cruelty));
+        var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); var crown = Reputation.Of(f.Life, "the_crown"); for (var i = 0; i < 2000 && f.InFight; i++) f.Advance(0.1);
+        Assert.False(f.InFight); Assert.Equal(crown - 5, Reputation.Of(f.Life, "the_crown"), 9);   // the guard who was struck before the game was closed still tells of it
+    }
+
+    /// <summary>Until then both tallies added up affinity, which nearly every life earns.</summary>
+    [Theory]
+    [InlineData("soul-1.sav")] [InlineData("soul-2.sav")] [InlineData("soul-3.sav")] [InlineData("soul-4.sav")] [InlineData("soul-5.sav")] [InlineData("soul-6.sav")]
+    public void ASoulFromBeforeKarmaCountedDeedsBeginsAgainAtNothing(string name)
+    {
+        var back = SavedGame.Read(Content, File.ReadAllBytes(Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", name)));
+        Assert.Equal((0, 0), (back.Soul.Mercy, back.Soul.Cruelty)); Assert.Equal((0, 0), (back.Life!.Mercy, back.Life.Cruelty)); Assert.Empty(back.Soul.Legacy); Assert.Equal(10, Reputation.Of(back.Life, "the_crown")); Assert.Equal(12, back.Life.Standings.Count);
+    }
+    private static SavedGame BeforeDeeds(SavedGame g) { g.Soul.Mercy = g.Soul.Cruelty = 0; return g; }
 
     [Theory]
     [InlineData("soul-1.sav")] [InlineData("soul-2.sav")] [InlineData("soul-3.sav")] [InlineData("soul-4.sav")]

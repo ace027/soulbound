@@ -64,9 +64,9 @@ public class SoulLightTests
     [Fact]
     public void DyingNeverMakesItJump()
     {
-        var soul = After(Lived(("melee", 80), ("exploration", 30), ("mercy", 12))); var life = Lived(("magic", 60), ("melee", 25), ("cruelty", 9), ("mercy", 3));
+        var soul = After(Lived(("melee", 80), ("exploration", 30), ("mercy", 12))); var life = Lived(("magic", 60), ("melee", 25), ("cruelty", 9), ("mercy", 3)); life.Mercy = 7; life.Cruelty = 4; soul.Mercy = 20;
         var before = SoulLight.Of(Content, soul, life); SoulEngine.EndLife(Content, soul, life, "dire_boar");
-        Same(before, SoulLight.Of(Content, soul, null)); Same(before, SoulLight.Of(Content, soul, TestData.NewLife()));
+        Same(before, SoulLight.Of(Content, soul, null)); Same(before, SoulLight.Of(Content, soul, TestData.NewLife())); Assert.Equal((27, 4), (soul.Mercy, soul.Cruelty));   // deeds, not what the life leaned to
     }
 
     [Fact]

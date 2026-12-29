@@ -93,6 +93,7 @@ public partial class Main
 
         // A market stall.
         foreach (var c in _creatures) if (c.Kind == Kind.Battlemage) c.MoveTo(_world.On(Land.Town.X, Land.Town.Y + 40)); var spot = Town.Stalls[1]; var front = Vector2.FromAngle(Mathf.DegToRad(-Town.StallTurns[1] + 90)); Vector3 At(float far) { var p = spot + front * far; var land = _world.On(p.X, p.Y); return land with { Y = _world.Floor(land + Vector3.Up) }; }
+        _fight.Life.Standings["the_crown"].Now = 20;   // from Trusted on, the listed price
         Stand(At(2.6f), Mathf.Atan2(-front.X, -front.Y)); await Run(0.3f); Check($"a stall offers: {_hud.Offered}", _hud.Offered == _hud.Word("trade")); await Save("stall-in-town"); Own().Coin = 180; Own().Goods["beast_hide"] = 3; Own().Bag.Clear(); Own().Bag.Add(Piece("jerkin", "iron")); Own().Bag[0].Condition = 0.5; Own().Main!.Condition = 0;
         await Press(new Intent { Use = true }, () => _bag is not null); if (_bag is null) { Check("the stall opens", false); return 1; } await Run(0.4f); await Save("stall");
         Pick("Oak Bow"); await Save("stall-buying"); Do("buy"); Check($"a bow for 100: {Own().Coin} coin left", Own().Coin == 80 && Own().Bag.Exists(g => g.Kind == "bow")); Do("buy"); Check($"a second one can't be paid: {_bag.Told}", Own().Coin == 80 && _bag.Told.Contains("20")); _bag.Close();

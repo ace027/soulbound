@@ -64,7 +64,7 @@ public class PlayedRacesTests
     public void ATownGuardTurnsOnTheMonstersThatTownsRefuse()
     {
         var mage = Content.Creatures["battlemage"];
-        Assert.Equal(["goblin", "lamia", "ogre"], Content.Races.Values.Where(mage.AttacksFirst).Select(r => r.Id).Order());
+        Assert.Equal(["banshee", "drake", "ghoul", "goblin", "lamia", "ogre", "revenant", "skeleton", "slime", "wyrmling", "wyvern"], Content.Races.Keys.Where(r => mage.AttacksFirst(TestData.NewLife(r))).Order());
         Assert.Equal(["battlemage"], Content.Creatures.Values.Where(c => c.GuardsTown).Select(c => c.Id));
     }
 

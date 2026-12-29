@@ -14,6 +14,8 @@ public partial class StartScreen : CanvasLayer
     private VBoxContainer _all = null!;
     private Button? _anew;
     private float _age, _sure;
+    private SavedGame? _going;
+    private int _shownFor;
 
     public event Action<SavedGame>? Continued;
     public event Action? Anew, Retried, Unsaved, Closed;
@@ -42,7 +44,7 @@ public partial class StartScreen : CanvasLayer
             var game = store.Now.Game ?? store.Before.Game;
             if (store.Now.State == SaveState.Good) Line(Say("welcome"), 34, Hud.Ink);
             else { Line(Say(store.Now.State.ToString().ToLowerInvariant()), 24, Hud.Ink); if (game is not null) Line(Say("before"), 16, Hud.Gold); Line(Say("kept", store.Folder), 13, Hud.Dim); }
-            if (game is not null) { _all.AddChild(Card(game, peek)); Add("continue", true, () => Continued?.Invoke(game)); }
+            if (game is not null) { _all.AddChild(Card(game, peek)); Add("continue", true, () => Go(game)); }
             Add("new", false, AskAnew); _anew = Buttons["new"]; Add("close", false, () => Closed?.Invoke());
         }
         _all.AddChild(row); ((Button)row.GetChild(0)).GrabFocus();
@@ -77,8 +79,12 @@ public partial class StartScreen : CanvasLayer
         _sure = 4; _anew!.Text = Say("new_sure");
     }
 
+    /// <summary>The world takes a moment to fill, and nothing is drawn meanwhile. So the page says so first.</summary>
+    private void Go(SavedGame game) { if (_going is not null) return; _going = game; _shownFor = 0; Buttons["continue"].Text = Say("loading"); foreach (var b in Buttons.Values) b.Disabled = true; }
+
     public void Step(float dt)
     {
+        if (_going is { } game && ++_shownFor > 2) { Continued?.Invoke(game); return; }
         _age += dt; var size = _back.Size; _sky.SetShaderParameter("ratio", size.X / Math.Max(1, size.Y)); _sky.SetShaderParameter("glow", 0.12f); _veil.Color = _veil.Color with { A = Mathf.Clamp(1 - _age * 1.2f, 0, 1) };
         if (_sure > 0 && (_sure -= dt) <= 0) _anew!.Text = Say("new");
     }

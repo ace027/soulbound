@@ -116,7 +116,7 @@ public sealed partial class Gifts : Node3D
     private (string Key, Vector3 At) NearestSanctuary()
     {
         var town = new Vector3(Land.Town.X, 0, Land.Town.Y); var shrine = _world.Shrines[0]; float Gap(Vector3 p) => new Vector2(p.X - _player.Position.X, p.Z - _player.Position.Z).Length();
-        return !Evolution.WelcomeInTowns(_fight.Life) || Gap(shrine) <= Gap(town) - Land.TownRadius ? ("place.wayshrine", shrine) : ("place.sunfields_town", town);
+        return !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.TownRadius ? ("place.wayshrine", shrine) : ("place.sunfields_town", town);
     }
 
     private void Stirred(string id)
