@@ -9,6 +9,8 @@ public sealed class RaceRecord
     public double Grown { get; set; }
     /// <summary>Souls kept for the next weaves.</summary>
     public int Souls { get; set; }
+    /// <summary>The share of a winding that is left, for a body that runs down.</summary>
+    public double Wound { get; set; } = 1;
     /// <summary>The object that a skill lets it rise at, such as a phylactery, exists.</summary>
     public HashSet<string> Has { get; } = [];
 }
@@ -51,7 +53,13 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     }
 
     /// <summary>What goes back to whoever struck it. It is triggered damage: it sets off nothing, and builds no Will.</summary>
-    public double Reflects(double damage, double meters) => damage * All(s => s.Reflects).Where(r => r.Meters <= 0 || meters <= r.Meters).Sum(r => r.Share);
+    public double Reflects(double damage, double meters, IReadOnlyCollection<string>? by = null) => damage * All(s => s.Reflects).Where(r => (r.Meters <= 0 || meters <= r.Meters) && (r.Only is null || by?.Contains(r.Only) == true)).Sum(r => r.Share);
+    /// <summary>Whether a critical hit counts as one against it, and an ambush as an ambush.</summary>
+    public bool CanBeCrit => !Skills.Any(s => s.NoCrits);
+    public bool CanBeSurprised => !Skills.Any(s => s.Unsurprised);
+    public double Armor => 1 + Skills.Sum(s => s.ArmorMore);
+    /// <summary>What a foe suffers as this body first comes near it in a fight.</summary>
+    public (string Status, double Seconds)? Clang(CreatureDef foe, double meters) => All(s => s.Clang).FirstOrDefault(x => meters <= x.Meters && x.Tiers.Contains(foe.Tier)) is { } c ? (c.Status, c.Seconds) : null;
     public bool Suffers(string status) => !Body.Immune.Contains(status);
     public bool Steady(RaceMoment at) => at.AtPost && All(s => s.Post).Any(p => p.Steady);
     /// <summary>What any healing by a spell or a skill is worth to it. Potions and bandages have their own rule: see <see cref="HealingSpec.WorksOn"/>.</summary>
@@ -73,11 +81,36 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     public double Deals(string kind, bool physical, RaceMoment at = default)
     {
         var more = All(s => s.Deals).Where(d => d.Against == Counters.KillerSet && life.HasMet(Counters.KillerSet, kind)).Sum(d => d.More) + (at.AtPost ? All(s => s.Post).Sum(p => p.Deals) : 0);
+        if (physical) more += Skills.Sum(s => s.BlowsMore);
         return (1 + more) * (physical ? Body.PhysicalDealt ?? 1 : 1);
     }
 
     /// <summary>What blow number <paramref name="count"/> of a fight with its own claws leaves, or null.</summary>
     public (string Status, double Seconds)? Blow(int count) => All(s => s.EveryBlow).FirstOrDefault(e => count > 0 && count % e.Every == 0) is { } e ? (e.Status, e.Seconds) : null;
+
+    /// <summary>What a charge is worth after so many meters.</summary>
+    public double Charged(double meters) => 1 + All(s => s.Charges).Select(c => Math.Min(c.Most, c.PerMeter * meters)).DefaultIfEmpty(0).Max();
+    public bool Unstoppable => Skills.Any(s => s.Unstoppable);
+    public bool HeavyStaggers(CreatureDef foe) => Skills.Any(s => s.HeavyStaggers.Contains(foe.Tier));
+
+    // ---- a body that is wound up --------------------------------------------------------------------------------
+
+    /// <summary>Minutes of play that a full winding lasts. Infinite for a body that needs none.</summary>
+    public double WindingMinutes
+    {
+        get
+        {
+            var itself = Skills.Select(s => s.WindsItself).DefaultIfEmpty(0).Max(); if (Body.WindingDays is not { } days || itself >= 1) return double.PositiveInfinity;
+            return days * _c.Config.Spec.Time.InGameDayRealMinutes * Skills.Aggregate(1.0, (x, s) => x * s.WindingTimes) / (1 - itself);
+        }
+    }
+    /// <summary>It runs down while the life is played.</summary>
+    public void Runs(double minutes) => record.Wound = double.IsInfinity(WindingMinutes) ? 1 : Math.Max(0, record.Wound - minutes / WindingMinutes);
+    public void Wind() => record.Wound = 1;
+    public void Blocked() => record.Wound = Math.Min(1, record.Wound + Skills.Sum(s => s.WindsPerBlock));
+    /// <summary>How fast it still acts. One that has run down moves and acts slowly, and can't use what it was born with.</summary>
+    public double Acts => record.Wound > 0 ? 1 : Body.Unwound ?? 1;
+    public double Walks => (Body.Speed ?? 1) * Acts;
 
     // ---- health ----------------------------------------------------------------------------------------------------
 
@@ -117,6 +150,24 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
         if (s is null) return null; record.UsedOn[s.Id] = Today; return s.Rise;
     }
 
+    /// <summary>What a skill that mends the body gives for <see cref="RaceRepairs.Seconds"/> of standing still, or null if it can't be used here.</summary>
+    public RaceRepairs? Repair(string ground, bool inFight) => All(s => s.Repairs).Where(r => (r.On is null || r.On == ground) && !(r.OnlyInPeace && inFight)).MaxBy(r => r.Health / (r.Seconds + r.WaitSeconds));
+    /// <summary>What potions and bandages are worth to it.</summary>
+    public double HealingItems { get { var on = _c.Config.Spec.Healing.WorksOn; return Body.HealingItems ?? (on.TryGetValue(life.Race.Id, out var race) ? race : on.GetValueOrDefault(Body.Category!, 1)); } }
+
+    // ---- work -----------------------------------------------------------------------------------------------------------
+
+    /// <summary>Whether it can do the work of a station anywhere, in peace.</summary>
+    public bool Anywhere(string station) => Skills.Any(s => s.Stations.Contains(station));
+    /// <summary>Runes that fit on its own body now: as many as on gear of its hide's quality.</summary>
+    public int BodyRunes => Body.BodyRunes == true ? _c.Imbuing.Runes.Slots.GetValueOrDefault(_c.Config.Spec.Items.NaturalQualityByStage[life.Stage - 1]) : 0;
+    /// <summary>How many of one material it takes to make one of another, or null if it can't be done.</summary>
+    public int? Transmute(MaterialDef from, MaterialDef to)
+    {
+        if (All(s => s.Transmutes).LastOrDefault() is not { } t || from.Id == to.Id || from.Grade != to.Grade || !Crafting.IsMaterial(from) || !Crafting.IsMaterial(to) || t.Not.Contains(from.Kind) || t.Not.Contains(to.Kind)) return null;
+        return (int)Math.Ceiling(Outfit.Price(_c, to) * t.Worth / Outfit.Price(_c, from) - 1e-9);
+    }
+
     // ---- among others ------------------------------------------------------------------------------------------------
 
     /// <summary>Whether it can carry a thing: anything, unless its body holds nothing. Some forms name one kind.</summary>
@@ -126,5 +177,6 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     public bool AtPeaceWith(CreatureDef foe, double meters) => All(s => s.Calms).Any(x => x.Always && Calmed(x, foe, meters));
     /// <summary>It sees that this one is close to death, or close to breaking.</summary>
     public string? Sees(double healthShare, double meters) => All(s => s.Sees).Where(s => healthShare < s.Below && (s.Meters <= 0 || meters <= s.Meters)).OrderBy(s => s.Below).FirstOrDefault()?.What;
+    public bool Speaks => Body.Speaks ?? true;
     public bool FreeOf(string hazard) => Skills.Any(s => s.FreeOf.Contains(hazard));
 }

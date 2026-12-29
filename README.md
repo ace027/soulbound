@@ -183,7 +183,7 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 
 ## Race skills (rules only)
 
-What the skills of the races and forms do, for the races that can't be played yet. So far the Undead: Skeleton, Ghoul, Revenant and Banshee. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
+What the skills of the races and forms do, for the races that can't be played yet. So far the Undead and the Constructs: Skeleton, Ghoul, Revenant, Banshee, Clay Golem, Clockwork, Living Armor and Homunculus. Nothing in the played game or the simulator uses it, and no form can be reached that couldn't be before. The numbers are first values that nobody has played, in `data/race-skills.json`.
 
 - `RaceSkills.cs` holds the data's shape and the validator. `Of(life)` lists the skills a life has: a form's skill stays for the whole life. `BodyOf(life)` says what its body can and can't do, where the newest form's number counts. `Plan` says what one use does and costs.
 - `RacePowers.cs`: one `RacePowers` for a life answers what the fight asks: `Struck` and `Reflects`, `Deals`, `Blow`, `Rise`, `Meal`, `Sun`, `Consecrated`, `Mends` and so on. It changes only its `RaceRecord`. The caller owns health, Will, motes and the clock.

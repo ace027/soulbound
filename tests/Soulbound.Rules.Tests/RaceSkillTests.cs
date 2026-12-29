@@ -23,7 +23,8 @@ public class RaceSkillTests
     public void WhatWaitsSaysForWhat()
     {
         // Whoever builds one of these takes it off the list. A skill that does nothing and doesn't wait would be forgotten.
-        string[] waits = ["bone_charm", "cairn", "unholy_banner", "legion_of_bone", "echoes", "taste_of_lore", "stolen_craft", "memory_theft", "mind_palace", "pestilence", "library_of_the_dead", "endless_grudge", "undying_post", "foretell", "requiem", "fates_thread", "gentle_passage"];
+        string[] waits = ["bone_charm", "cairn", "unholy_banner", "legion_of_bone", "echoes", "taste_of_lore", "stolen_craft", "memory_theft", "mind_palace", "pestilence", "library_of_the_dead", "endless_grudge", "undying_post", "foretell", "requiem", "fates_thread", "gentle_passage",
+            "walking_keep", "battlements", "gear_banner", "calculated_future", "symbiosis", "masters_link", "shared_breath", "grafting", "borrowed_spells", "adaptive_graft", "spell_copy", "living_elixir", "twin_graft", "page_cast", "perfect_chimera", "mind_vault"];
         Assert.Equal(waits.Order(), C.RaceSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id).Order());
     }
 
@@ -105,6 +106,61 @@ public class RaceSkillTests
         var (_, golem) = Born("skeleton", "skeleton_warrior", "bone_veteran", "bone_golem"); for (var i = 0; i < 4; i++) golem.Fallen(); Assert.Equal(1.12, golem.Health, 9); for (var i = 0; i < 40; i++) golem.Fallen(); Assert.Equal(1.3, golem.Health, 9); golem.Rested(); Assert.Equal(1, golem.Health);
         var (_, titan) = Born("skeleton", "skeleton_warrior", "bone_veteran", "bone_golem", "bone_colossus", "bone_behemoth", "ossuary_titan"); Assert.Equal(1.45, titan.Health, 9); Assert.Equal((0.005, 0.015), (titan.Mends(1), Math.Round(titan.Mends(1, 2), 9))); Assert.Equal((1.5, 0), (titan.Reflects(10, 2), titan.Reflects(10, 9)));
         var (_, lich) = Born("skeleton", "skeleton_mage", "grave_adept", "bone_sorcerer", "necromancer", "lich_aspirant"); Assert.Equal(1, lich.NextWeave()); lich.Fallen(); lich.Fallen(); Assert.Equal((1.3, 1), (lich.NextWeave(), lich.NextWeave()));
+    }
+
+    [Fact]
+    public void EverySkillDoesSomethingOrWaits()
+    {
+        // A misspelled block in the file would load as nothing, so whatever has no number and doesn't wait is a mistake.
+        var empty = System.Text.Json.JsonSerializer.SerializeToNode(new RaceSkillDef())!.AsObject();
+        foreach (var s in C.RaceSkills.Skills.Where(s => s.Waits is null && s.Note is null))
+            Assert.Contains(System.Text.Json.JsonSerializer.SerializeToNode(s)!.AsObject(), kv => kv.Key is not ("Id" or "Number" or "Race" or "Form" or "Kind" or "Pays" or "Power") && kv.Value?.ToJsonString() != empty[kv.Key]?.ToJsonString());
+    }
+
+    [Fact]
+    public void EveryConstructIsThere()
+    {
+        foreach (var r in C.Races.Values.Where(r => r.Category == "construct")) { Assert.All(r.Forms.Select(f => f.Id).Append(r.Id), id => Assert.True(C.RaceSkills.ByForm.ContainsKey(id), id)); var (_, now) = Born(r.Id); Assert.False(now.Suffers("poison") || now.Suffers("bleed") || now.Suffers("fear") || now.Suffers("sleep")); Assert.True(now.Suffers("stun")); }
+        Assert.Equal((0, 0, 0, 2), (Born("clay_golem").Now.HealingItems, Born("clockwork").Now.HealingItems, Born("living_armor").Now.HealingItems, Born("homunculus").Now.HealingItems));
+    }
+
+    [Fact]
+    public void AClayGolemIsSlowUntilItWakes()
+    {
+        var (_, clay) = Born("clay_golem"); Assert.Equal(0.8, clay.Walks); Assert.Equal((4, 0.2, 30), clay.Repair("soil", true) is { } r ? (r.Seconds, r.Health, r.WaitSeconds) : default); Assert.Null(clay.Repair("stone_floor", false));
+        string[] mind = ["stone_golem", "bedrock_golem", "awakened_golem", "golem_scholar", "clay_heart", "made_flesh"]; var (_, awake) = Born("clay_golem", mind[..3]); Assert.Equal((1, 1.2), (awake.Walks, awake.Armor)); Assert.False(awake.Anywhere("workbench")); Assert.True(Born("clay_golem", mind[..4]).Now.Anywhere("workbench"));
+        Assert.Equal((0.5, 1), (Born("clay_golem", mind[..5]).Now.HealingItems, Born("clay_golem", mind).Now.HealingItems)); Assert.True(Born("clay_golem", mind).Now.Suffers("poison"));
+        var (_, rune) = Born("clay_golem", "iron_golem", "steel_golem", "rune_golem"); Assert.Equal(1.1, rune.Deals("forest_wolf", true), 9); Assert.Equal(1, rune.Deals("forest_wolf", false)); Assert.True(rune.HeavyStaggers(C.Creatures.Values.First(x => x.Tier == "elite"))); Assert.False(clay.HeavyStaggers(C.Creatures["forest_wolf"]));
+        var hide = new List<int>(); for (var stage = 1; stage <= 7; stage++) { var (l, now) = Born("clay_golem"); l.Stage = stage; hide.Add(now.BodyRunes); } Assert.Equal([0, 0, 1, 1, 2, 2, 3], hide); Assert.Equal(0, Born("clockwork").Now.BodyRunes);
+    }
+
+    [Fact]
+    public void AClockworkRunsDown()
+    {
+        var day = C.Config.Spec.Time.InGameDayRealMinutes; double Days(params string[] forms) => Math.Round(Born("clockwork", forms).Now.WindingMinutes / day, 6);
+        string[] free = ["gearwright", "fine_mechanism", "tinker_engine", "artificer_engine", "self_winding_engine", "perpetual_engine"]; Assert.Equal((3, 3, 6, 6, 24), (Days(), Days(free[..1]), Days(free[..2]), Days(free[..4]), Days(free[..5]))); Assert.True(double.IsInfinity(Days(free))); Assert.True(double.IsInfinity(Born("human").Now.WindingMinutes));
+        var (_, now) = Born("clockwork", "clockwork_soldier", "clockwork_sentry"); now.Runs(1.5 * day); Assert.Equal((0.5, 1), (now.Record.Wound, now.Walks)); now.Blocked(); Assert.Equal(0.51, now.Record.Wound, 9); now.Runs(9 * day); Assert.Equal((0, 0.5, 0.5), (now.Record.Wound, now.Walks, now.Acts)); now.Wind(); Assert.Equal(1, now.Acts);
+        var over = C.RaceSkills.ById["overclock"].Boost!; Assert.Equal((3, 1.5, 2), (over.Seconds, over.Moves, over.Acts));   // no body goes more than half again as fast (Skill Interactions, hard caps)
+        Assert.Null(Born("clockwork", free[..1]).Now.Repair("soil", true)); Assert.Equal(0.05, Born("clockwork", free[..1]).Now.Repair("stone_floor", false)!.Health);
+    }
+
+    [Fact]
+    public void ALivingArmorChargesAndGuards()
+    {
+        string[] dark = ["haunted_plate", "dread_plate", "black_knight", "terror_knight", "siegebreaker", "juggernaut"]; var (_, plate) = Born("living_armor"); Assert.False(plate.CanBeCrit); Assert.True(Born("human").Now.CanBeCrit);
+        var first = Move("dark_charge", Born("living_armor", dark[..3]).Now); Assert.Equal(13.2, first.Each, 9); Assert.Empty(first.Statuses); Assert.True(first.Skill.BreaksGuard);
+        var (_, last) = Born("living_armor", dark); Assert.Equal(("fear", 2.0), Move("dark_charge", last).Statuses.Select(s => (s.Status, s.Seconds)).Single()); Assert.Equal((1.15, 1.3, 1), (last.Charged(5), last.Charged(50), plate.Charged(50))); Assert.True(last.Unstoppable);
+        Assert.Equal(("fear", 1.0), last.Clang(C.Creatures["forest_wolf"], 4)); Assert.Null(last.Clang(C.Creatures["forest_wolf"], 6)); Assert.Null(last.Clang(C.Creatures.Values.First(x => x.IsBoss), 1));
+        var (_, holy) = Born("living_armor", "knights_shell", "sentinel_shell", "holy_shell", "templar_shell", "paladins_shell", "holy_guardian"); var oath = Move("oath_of_light", holy); Assert.Equal((22, 33, 33), (oath.Against(["beast"]), oath.Against(["undead"]), oath.Against(["undead", "dark"])));
+        Assert.Equal((3, 0), (holy.Reflects(10, 1, ["undead"]), holy.Reflects(10, 1, ["beast"]))); Assert.False(holy.CanBeSurprised); Assert.Equal(22, Move("lay_hands", holy).Gives); Assert.Equal((21.6, 0), (Math.Round(Move("aegis", holy).Gives, 9), Move("aegis", holy).Each));
+    }
+
+    [Fact]
+    public void AHomunculusTurnsOneMaterialIntoAnother()
+    {
+        var iron = C.Materials["iron"]; var oak = C.Materials["oak"]; var (_, wood) = Born("homunculus", "alembic_homunculus", "distilled_homunculus", "transmuter"); var (_, great) = Born("homunculus", "alembic_homunculus", "distilled_homunculus", "transmuter", "adept"); Assert.Null(wood.Transmute(oak, iron)); Assert.Null(great.Transmute(iron, iron)); Assert.Null(Born("homunculus").Now.Transmute(oak, iron));
+        foreach (var a in C.Materials.Values) foreach (var b in C.Materials.Values) if (great.Transmute(a, b) is { } n) Assert.True(n * Merchant.Pays(C, a) >= Merchant.Pays(C, b), $"{a.Id} to {b.Id}");   // nothing is earned by it
+        Assert.Equal(2, great.Transmute(iron, oak)); Assert.True(Born("homunculus", "alembic_homunculus", "distilled_homunculus", "transmuter", "adept", "stone_seeker", "philosophers_heart").Now.Body.PotionsHealFully);
     }
 
     [Fact]
