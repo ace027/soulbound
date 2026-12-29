@@ -27,6 +27,8 @@ public sealed class FightOptions
     public int PartySize { get; init; } = 1;
     /// <summary>Weapon quality or damage (Numbers tab, Items). 1 is a Standard weapon.</summary>
     public double WeaponMultiplier { get; init; } = 1;
+    /// <summary>The dice critical hits fall by. Null: no blow rolls for one.</summary>
+    public Random? CriticalDice { get; init; }
 }
 
 public sealed class FightResult
@@ -117,7 +119,7 @@ public static class Combat
         double PlayerDamage(Foe target, double power, bool physical)
         {
             var mit = Formulas.Mitigation(spec.Combat, target.Armor, target.Lf);
-            var d = Formulas.Damage(spec.Combat, power, st.AttackScalar, mit) * o.WeaponMultiplier * Variance(rng, ac.DamageVariance);
+            var d = Formulas.Damage(spec.Combat, power, st.AttackScalar, mit) * o.WeaponMultiplier * Variance(rng, ac.DamageVariance) * Criticals.Roll(c.Config, o.CriticalDice, out _);
             if (st.Spirit && physical) d *= band!.PhysicalDealt;
             if (target.Def.Terror && !fearRes) d *= ac.FearDamageMultiplier;
             return d;

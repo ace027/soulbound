@@ -452,6 +452,12 @@
         }
       }
     },
+    "critical": {
+      "_comment": "Numbers tab, Fight and travel values: critical hits by chance. The last number keeps average damage the same: 1 + 5% of the extra half. First values, not yet played.",
+      "chance": 0.05,
+      "multiplier": 1.5,
+      "rollingBlowsDividedBy": 1.025
+    },
     "stealth": {
       "_comment": "Numbers tab, Fight and travel values: how sneaking shortens a creature's own notice distance. First values, not yet played.",
       "sneakSpeed": 0.5,
@@ -1334,6 +1340,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Run 30 (critical hits by chance): new spec.critical, chance 0.05, multiplier 1.5, rolling blows divided by 1.025, all from the live spec. Their dice are a stream of their own for each bot. No assumed value changed, nothing tuned. Paired with run 29 over 20 seeds: no clear effect on any row.",
       "Stamina, falls, sneaking, blows from hiding and Shadow Meld in the played game (no simulator run: the simulator uses none of it and its reports are the same). New value spec.stealth.strikeFromHiding 1.5, from the live spec. ASSUMED: assumed.liveTechniques.skills.shadow_meld.seconds 0.35, the time it takes to use, the same as the quickest other skills. Nothing tuned to a target.",
       "Runs 23 to 28 (the 22 other races, no existing value changed, nothing tuned): added assumed.trials.slowAffinityKeepsXp false, which only a comparison run turns on, and eight counters in assumed.bots.counterActions, so bots know what to do for the new deeds. ASSUMED for the new races, as for the first ones: affinityBonus 0.25 and baseArmor 20 for bodies, 0 for spirits. ASSUMED readings, approved 2026-12-29 by the review thread for the simulator only: 2 days in a place is 80 played minutes, a piece of ore is one piece of metal, 'where your element is strong' is aether above 1, tundra is frostreach, rimehold, glacier_gate and whiteout_expanse, and 'hunting your last life's killer' is 10 kills of its kind.",
       "The soul light (ASSUMED, looks only): new block assumed.soulLight, which gives a soul's light its color from the way it lives. Nothing else reads it, no existing value changed and simulator reports stay the same.",

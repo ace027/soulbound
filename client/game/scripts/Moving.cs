@@ -16,9 +16,9 @@ public partial class Main
     }
 
     /// <summary>The blow that just landed was a critical one: a word and a burst beside the number, not only a color.</summary>
-    private void Critical(Creature by)
+    private void Critical(Creature by, bool known = false)
     {
-        if (!_fight.CriticalBlow) return;
+        if (!known && !_fight.CriticalBlow) return;
         _criticals++; _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.critical"), Roar, 0.7f); _effects.Wave(by.Position, 2.2f, Roar, 0.35f);
     }
 
