@@ -18,6 +18,7 @@ public partial class FallenScreen : CanvasLayer
     private MeshInstance3D _soul = null!;
     private Vector3 _body;
     private float _age, _sure, _dark, _answer = -1;
+    private bool _shown;
 
     public bool Watching { get; private set; }
     public event Action<bool>? WatchingChanged;
@@ -65,7 +66,7 @@ public partial class FallenScreen : CanvasLayer
     {
         _age += dt; if (_answer >= 0) _answer += dt;
         var seen = Mathf.Clamp((_age - 1.6f) * 1.2f, 0, 1);
-        if (seen > 0 && _panels.Modulate.A <= 0 && !Watching) _call.GrabFocus();
+        if (seen > 0 && !_shown) { _shown = true; Focus(); }
         _panels.Visible = !Watching; _panels.Modulate = new Color(1, 1, 1, Math.Max(seen, 0.001f)); _panels.ProcessMode = seen < 1 ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
         _drain.SetShaderParameter("amount", Mathf.Clamp(_age * 0.8f, 0, 1)); _drain.SetShaderParameter("dim", Watching ? 0 : seen);
         _soul.Position = _body + new Vector3(0, 0.35f + Mathf.SmoothStep(0.4f, 3.4f, _age) * 0.95f + Mathf.Sin(_age * 1.5f) * 0.06f, 0); _soul.Rotation = new Vector3(0, _age * 0.9f, 0); _soul.Scale = Vector3.One * Mathf.Clamp(_age - 0.3f, 0.001f, 1);
@@ -96,7 +97,7 @@ public partial class FallenScreen : CanvasLayer
     public void Watch(bool watching)
     {
         if (Watching == watching) return;
-        Watching = watching; _watching.Visible = watching; _panels.Visible = !watching; if (!watching) _call.GrabFocus();
+        Watching = watching; _watching.Visible = watching; _panels.Visible = !watching; Focus();
         WatchingChanged?.Invoke(watching);
     }
 
@@ -111,6 +112,9 @@ public partial class FallenScreen : CanvasLayer
     public bool FadeOut(float dt) { Watch(false); _dark += dt / 1.6f; _veil.Color = _veil.Color with { A = Mathf.Clamp(_dark, 0, 1) }; return Dark; }
     public bool Dark => _dark >= 1.1f;
     internal Button HelpButton => _call;
+    internal Button LetGoButton => _let;
+    /// <summary>Begin with the first choice, so that keys and gamepads have somewhere to go from.</summary>
+    public void Focus() { if (_shown && !Watching) _call.GrabFocus(); }
 
     /// <summary>The hour, as a ring that empties.</summary>
     private sealed partial class Dial : Control
