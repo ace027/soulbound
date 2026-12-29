@@ -17,7 +17,7 @@ public sealed partial class Mind
     /// <summary>It goes along with a player. Out in the open another takes its place, as after a kill.</summary>
     public void Follow() { foreach (var r in _around.Rivals) r.Fight.Forgets(Foe); Foe.Hp = 0; Mood = Mood.Dead; _dead = 4.1f; Marked = false; _body.Shown = false; }
     /// <summary>The player it fought is gone: it is whole again and at peace.</summary>
-    public void Forget() { if (!Solid) return; Foe.Hp = Foe.MaxHp; Foe.GaveUp = false; Foe.ShakesOff(); _body.Arm(true); if (_body.Feels) At = _home; Calm(); }
+    public void Forget() { if (!Solid) return; Foe.Hp = Foe.MaxHp; Foe.GaveUp = false; _body.Arm(true); if (_body.Feels) At = _home; Calm(); }
 
     /// <summary>A blow at somebody other than the player.</summary>
     public void Swing(Vector3 at) { Yaw = Space.YawTo(at - At); _swinging = 0.55f; _body.Show(Kind.Moves[0].StrikeClip ?? Kind.Moves[0].WindClip, 0.05f); }
