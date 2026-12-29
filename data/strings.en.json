@@ -2876,6 +2876,7 @@
     "ui.core.dark": "The dungeon falls dark",
     "ui.core.shatter": "Shatter the core",
     "ui.craft.all": "Make {0}",
+    "ui.craft.anywhere": "Deep Forge: a Dwarf needs no forge. Stay where you are while you work, or the work stops.",
     "ui.craft.at_work": "Making {0}",
     "ui.craft.back": "Leave",
     "ui.craft.begun": "{0}% done",
