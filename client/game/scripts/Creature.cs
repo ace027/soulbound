@@ -101,6 +101,8 @@ public sealed partial class Creature : Actor
         if (!Angry && _mood != Mood.Home && gap > Asleep) { Visible = false; return; }
         Visible = true;
 
+        if (_fight.HelplessFor(Foe) is > 0 and var held && Solid) { StepHelpless(dt, (float)held, to); return; }
+
         var want = 0f; var way = Way(to);
         switch (_mood)
         {
@@ -145,6 +147,7 @@ public sealed partial class Creature : Actor
                 if (_timer <= 0) Hunt();
                 break;
         }
+        if (_mood != Mood.Strike) want *= (float)_fight.Moves(Foe);   // a blow that has begun lands where its mark lies
         _speed = Mathf.Lerp(_speed, want, 1 - Mathf.Exp(-(_mood == Mood.Strike ? 30 : 10) * dt));
         Walk((Facing * _speed + _shoveWay * _shove) * dt);
         if (Spirit) { _fight.Manifest(Foe, _mood is Mood.WindUp or Mood.Strike or Mood.Open or Mood.Stagger ? Numbers.SpiritStrikePercent : Numbers.SpiritDriftPercent, dt); Ghost(dt); }
@@ -291,6 +294,16 @@ public sealed partial class Creature : Actor
             if (blow.Staggers) Stagger();
         }
         Attacked?.Invoke(this, blow);
+    }
+
+    /// <summary>Stunned, asleep or afraid: it does nothing, or runs from the player. The blow it was making doesn't come, but a spell already in the air still arrives.</summary>
+    private void StepHelpless(float dt, float held, Vector3 to)
+    {
+        if (_mood == Mood.Strike && !_struck && !_move.Melee) { if (_move.Seconds - _timer >= _impact) Land(); }
+        if (_mood != Mood.Stagger) { _mark.Visible = false; if (_mood != Mood.Strike || _struck || _move.Melee) { if (!Angry) _angered = true; _mood = Mood.Stagger; Show(Kind.Daze, 0.05f, 0.5f); } }
+        if (_mood == Mood.Stagger) _timer = held;
+        var flees = _fight.Flees(Foe); if (flees) { TurnToward(YawTo(-to), Kind.Turn, dt); Show(Kind.RunClip, 0.15f); }
+        _speed = Mathf.Lerp(_speed, flees ? Kind.Run * (float)_fight.Moves(Foe) : 0, 1 - Mathf.Exp(-10 * dt)); Walk((Facing * _speed + _shoveWay * _shove) * dt); if (Spirit) Ghost(dt); Settle(dt); Hang(dt);
     }
 
     /// <summary>Knocked off balance: whatever it was about to do doesn't happen. A spell already in the air still arrives.</summary>

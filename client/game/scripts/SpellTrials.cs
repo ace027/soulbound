@@ -34,7 +34,7 @@ public partial class Main
 
         // Learning, in peace and at nobody.
         Check("nothing to cast before a spell is chosen", _fight.SkillBar.Count == 0);
-        await Run(Beat, () => new Intent { Weave = true }); Check($"the page offers {_weaving?.Open.Count} spells", _weaving?.Open.Count == 3); var age = _world.Age; await Run(0.5f); Check("the world waits while it is open", _world.Age == age);
+        await Run(Beat, () => new Intent { Weave = true }); Check($"the page offers {_weaving?.Open.Count} spells", _weaving?.Open.Count == 4); var age = _world.Age; await Run(0.5f); Check("the world waits while it is open", _world.Age == age);
         _weaving!.Open["ember_bolt"].EmitSignal(BaseButton.SignalName.Pressed); Check("a press takes it up and closes the page", _weaving is null && _fight.Learning == "ember_bolt" && Slot("ember_bolt") == 1);
         Stand(_world.On(60, 40), 0); await Run(0.2f); Fill(); var motes = _fight.Life.Motes;
         await Run(0.8f, () => new Intent { Skill = _fight.Casting ? 0 : 1 }); var began = _fight.Casting; await Run(Beat, () => new Intent { Dodge = true, Move = Vector3.Back }); await Run(1.5f); Check("a dodge breaks it off: nothing counted, nothing paid", began && _fight.CastsOf("ember_bolt") == 0 && _cast == 0 && _fight.Life.Motes >= motes);
@@ -46,9 +46,9 @@ public partial class Main
         var boar = _creatures.First(c => c.Kind == Kind.Boar && c.Room < 0); var field = boar.Position;
         foreach (var id in new[] { "ember_bolt", "tide_bolt", "radiant_bolt" })
         {
-            Calm(); boar.MoveTo(field); boar.Foe.Hp = 400; Stand(field + new Vector3(0, 0, -11), 0); var burned = 0; void Count(Foe f, double d) => burned++; _fight.Burned += Count; var at = boar.Position; var far = 0f; var hp = 400.0;
+            Calm(); boar.MoveTo(field); boar.Foe.Hp = 400; Stand(field + new Vector3(0, 0, -11), 0); var burned = 0; void Count(Foe? f, string e, double d) => burned++; _fight.Harmed += Count; var at = boar.Position; var far = 0f; var hp = 400.0;
             var before = _cast; await Run(3, () => new Intent { Skill = _cast == before ? Slot(id) : 0 }, () => (hp = boar.Foe.Hp) < 400); at = boar.Position; var way = To(at); var angry = boar.Angry; await Run(0.6f, until: () => { far = Math.Max(far, (boar.Position - at).Dot(way)); return false; });
-            await Run(4.2f, until: () => { _fight.Life.Hp = 100; return false; }); _fight.Burned -= Count;
+            await Run(4.2f, until: () => { _fight.Life.Hp = 100; return false; }); _fight.Harmed -= Count;
             Check($"{id} hits for {400 - hp:0}, wakes it {angry}, moves it {far:0.0} m, burns {burned} times", hp < 400 && angry && (id == "tide_bolt" ? far > 1.6f : far < 1) && burned == (id == "ember_bolt" ? 4 : 0));
         }
         Calm(); boar.MoveTo(field); boar.Foe.Hp = 400; Stand(field + new Vector3(0, 0, -11), 0); await Run(2, () => new Intent { Skill = _bolts.Flying == 0 ? Slot("ember_bolt") : 0, Aim = To(boar.Position) }, () => boar.Foe.Hp < 400); boar.Foe.Hp = 0.1; await Run(2, until: () => !boar.Solid); Check("the burn alone can finish it, and it falls", !boar.Solid && !boar.Foe.Alive);

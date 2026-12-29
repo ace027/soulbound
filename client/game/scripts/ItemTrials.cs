@@ -24,11 +24,11 @@ public partial class Main
 
     private async Task<int> PlayItems()
     {
-        const float beat = 1 / 60f; var bad = 0; var shots = _itemShots; var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
+        const float beat = 1 / 60f; var bad = 0; var skipped = 0; var shots = _itemShots; var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
         async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         async Task<bool> Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null)
         {
-            for (var t = 0f; t < seconds - 1e-4f; t += beat) { Tick(beat, want?.Invoke() ?? new Intent()); if (until?.Invoke() == true) return true; await Frame(); }
+            for (var t = 0f; t < seconds - 1e-4f; t += beat) { Tick(beat, want?.Invoke() ?? new Intent()); if (until?.Invoke() == true) return true; if (shots is null || seconds - t < 0.3f || ++skipped % 12 == 0) await Frame(); }   // every frame is slow without a graphics card, so for pictures most steps share one
             return until is null;
         }
         void Check(string what, bool good) { if (!good) bad++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
@@ -40,7 +40,7 @@ public partial class Main
             for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Path.Combine(shots, name + ".png")); GD.Print($"Saved {name}"); RenderingServer.RenderLoopEnabled = false;
         }
         Belongings Own() => _fight.Life.Belongings!; void Heal() => _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp;
-        void Calm() { foreach (var c in _creatures) c.Forget(); _fight.Advance(30); Heal(); }
+        void Calm() { foreach (var c in _creatures) c.Forget(); _fight.Advance(10); _fight.Advance(30); Heal(); }   // twice: whatever still bled has stopped by then
         Gear Piece(string kind, string? material = null, string quality = "standard", string? aspect = null) => new() { Kind = kind, Material = material ?? Outfit.FirstWeapons(_content).Find(g => g.Kind == kind)?.Material ?? "iron", Quality = quality, Aspect = aspect };
         void Take(Gear g) { Own().Bag.Add(g); if (_fight.Wear(g) != ItemUse.Done) Check($"{g.Kind} can be used", false); }
         async Task Press(Intent once, Func<bool> until, float most = 1) { var first = true; await Run(most, () => { var want = first ? once : new Intent(); first = false; return want; }, until); }

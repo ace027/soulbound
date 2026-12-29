@@ -29,8 +29,11 @@ public sealed partial class LiveCombat
     public double PotionReadyIn => Math.Max(0, _potionReadyAt - Time);
     /// <summary>What the player is drinking right now.</summary>
     public string? Taking => _taking;
-    /// <summary>A bandage or a spell is still working.</summary>
+    /// <summary>How much of it is down, from 0 to 1.</summary>
+    public double TakingShare => _taking is { } id ? Math.Clamp(1 - (_takenAt - Time) / _c.Materials[id].Use!.Seconds, 0, 1) : 0;
+    /// <summary>A bandage is still working, and for how many seconds.</summary>
     public bool Mending => Time < _mendUntil;
+    public double MendingFor => Math.Max(0, _mendUntil - Time);
 
     /// <summary>Use something that is carried. It is gone once it has worked, not before.</summary>
     public ItemUse Use(string id)
