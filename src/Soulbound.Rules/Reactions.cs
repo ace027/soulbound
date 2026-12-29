@@ -54,6 +54,8 @@ public sealed class Marks
 
     /// <summary>The aspect that marks this body now.</summary>
     public string? Now(double now) => now < _until ? _aspect : null;
+    /// <summary>For how many seconds it still does.</summary>
+    public double Left(double now) => Math.Max(0, _until - now);
 
     /// <summary>
     /// A hit with an aspect lands. It leaves its mark, or sets off a reaction with the one that is there and clears it.

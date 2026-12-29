@@ -41,6 +41,8 @@ public sealed partial class LiveCombat
 
     /// <summary>The aspect that marks a creature now, or null. What else can be done with it: <see cref="ReactionRules.Between"/>.</summary>
     public string? MarkOn(Foe foe) => foe.Marks?.Now(FoesTime);
+    /// <summary>How much of that mark's time is left, from 1 down to 0.</summary>
+    public double MarkLeft(Foe foe) => Math.Clamp((foe.Marks?.Left(FoesTime) ?? 0) / _c.Magic.Reactions.MarkSeconds, 0, 1);
     public string? MarkOnMe => _myMarks.Now(Time);
 
     /// <summary>A spell's hit has landed: do what its data says besides the damage, then let its aspect meet the mark that is there.</summary>
