@@ -152,6 +152,10 @@ public sealed class CreatureDef
     public string? Meat { get; set; }
     /// <summary>The same for a beast that the simulator meets too. Its bots cook with what they find, so there it leaves none, and the reports stay as they are.</summary>
     [JsonIgnore] public string? PlayedMeat { get; internal set; }
+    /// <summary>As strong as a boss, but it counts for no deed that asks for one: the old dragon in its nest.</summary>
+    public bool NoBoss { get; set; }
+    /// <summary>What a deed means by a boss (Bestiary tab, Unlock terms).</summary>
+    [JsonIgnore] public bool IsBoss => Tier == "calamity" && !NoBoss;
     /// <summary>What a person may be wearing. People leave this instead of a material.</summary>
     public string[] Wears { get; set; } = [];
 
@@ -685,12 +689,15 @@ public static class ContentValidator
     {
         var r = c.Areas.Rules; if (r.Levels.Length != 5 || r.Levels.Any(l => l.Length != 2 || l[0] > l[1]) || r.Levels.Zip(r.Levels.Skip(1)).Any(p => p.Second[0] != p.First[1] + 1)) errs.Add("areas: every danger tier needs its own levels, one after the other");
         foreach (var t in r.Living.Values.Concat(r.Inside.Values).SelectMany(t => t)) if (!CreatureTiers.Contains(t)) errs.Add($"areas: unknown creature tier '{t}'"); foreach (var core in r.Cores.Values) if (!r.Inside.ContainsKey(core)) errs.Add($"areas: nobody lives in a dungeon with the core '{core}'");
+        if (c.Creatures.GetValueOrDefault(r.Wanderer.Creature) is not { } young) errs.Add($"areas: unknown wanderer '{r.Wanderer.Creature}'"); else if (!young.Regions.Order().SequenceEqual(c.Lands.Lands.Where(l => l.Tiers[(int)AreaKind.Wilds] >= r.Wanderer.FromTier).Select(l => l.Id).Order())) errs.Add($"creature {young.Id}: its regions aren't the lands with wilds of tier {r.Wanderer.FromTier} or higher");
+        if (c.Creatures.GetValueOrDefault(r.Sleeper.Creature) is not { Tier: "calamity", IsBoss: false, Provoked: true }) errs.Add($"areas: '{r.Sleeper.Creature}' must be as strong as a boss, count as none and never attack first");
+        if (!c.Lands.Outposts.Exists(o => o.Id == r.Sleeper.Outpost && o.Copies == r.Sleeper.Land)) errs.Add($"areas: the nest needs an outpost that copies {r.Sleeper.Land}");
         foreach (var l in c.Areas.Lands)
         {
             if (c.Lands.Lands.Find(x => x.Id == l.Id) is not { } def) { errs.Add($"areas: unknown land '{l.Id}'"); continue; }
-            if (def.Boss is not { } boss || c.Creatures.GetValueOrDefault(boss)?.Tier != "calamity") errs.Add($"areas of {l.Id}: its boss isn't among the creatures"); if (!r.Cores.ContainsKey(def.Tiers[(int)AreaKind.Dungeon])) errs.Add($"areas of {l.Id}: no core for its dungeon");
+            if (def.Boss is not { } boss || c.Creatures.GetValueOrDefault(boss)?.IsBoss != true) errs.Add($"areas of {l.Id}: its boss isn't among the creatures"); if (!r.Cores.ContainsKey(def.Tiers[(int)AreaKind.Dungeon])) errs.Add($"areas of {l.Id}: no core for its dungeon");
             foreach (var id in l.Creatures) if (!c.Creatures.TryGetValue(id, out var cr) || cr.Tier == "calamity") errs.Add($"areas of {l.Id}: unknown creature '{id}'"); if (c.Creatures.GetValueOrDefault(l.Lonely)?.Tier != "common" || !l.Creatures.Contains(l.Lonely)) errs.Add($"areas of {l.Id}: '{l.Lonely}' is no Common creature of this land");
-            foreach (var cr in c.Creatures.Values.Where(x => x.GameOnly && x.Tier != "calamity")) if (cr.Regions.Contains(l.Id) != l.Creatures.Contains(cr.Id)) errs.Add($"areas of {l.Id}: creature '{cr.Id}' lives there by one file and not by the other");
+            foreach (var cr in c.Creatures.Values.Where(x => x.GameOnly && x.Tier != "calamity" && x.Id != r.Wanderer.Creature)) if (cr.Regions.Contains(l.Id) != l.Creatures.Contains(cr.Id)) errs.Add($"areas of {l.Id}: creature '{cr.Id}' lives there by one file and not by the other");
             foreach (var (kind, ids) in l.Grows.Concat(l.Single)) { if (!Enum.TryParse<AreaKind>(kind, true, out _)) errs.Add($"areas of {l.Id}: unknown kind of area '{kind}'"); foreach (var id in ids) if (c.Materials.GetValueOrDefault(id)?.Gather is null) errs.Add($"areas of {l.Id}: '{id}' can't be gathered"); }
         }
         foreach (var s in c.Secrets.Secrets) if (s.Land != LandSet.Wellspring && !c.Lands.Lands.Exists(l => l.Id == s.Land)) errs.Add("secrets: one names an unknown land"); if (c.Secrets.Secrets.GroupBy(s => s.Land).Any(g => g.Count() > 1)) errs.Add("secrets: a land has only one");

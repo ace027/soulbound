@@ -89,6 +89,9 @@
           "provoked": {
             "type": "boolean"
           },
+          "noBoss": {
+            "type": "boolean"
+          },
           "hunts": {
             "type": "array",
             "items": {

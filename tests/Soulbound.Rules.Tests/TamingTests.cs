@@ -17,6 +17,7 @@ public class TamingTests
         var life = NewLife(); foreach (var id in skills) life.Skills[id] = new SkillState { Id = id };
         if (gift is not null) life.Birthright = new BirthrightState { Id = gift }; return life;
     }
+    private static TamingBar For(LifeState l, CreatureDef c, bool guards = false) => Taming.ToTame(l, new Pack(l), c, "one", guards);
     private static LifeState Tamer() => With(skills: "animal_taming");
     private static LifeState Master() => With(skills: ["animal_taming", "beast_master"]);
     private static void Days(LifeState life, Pack pack, int days) { life.PlayMinutes += days * DayMinutes; pack.Advance(); }
@@ -26,16 +27,16 @@ public class TamingTests
     [Fact]
     public void WhoCanBeTamedDependsOnTheSkillAndTheBeast()
     {
-        TamingBar For(LifeState l, CreatureDef c, bool guards = false) => Taming.ToTame(l, new Pack(l), c, "one", guards);
         Assert.Equal(TamingBar.NeedsAnimalTaming, For(With(), Wolf)); Assert.Equal(TamingBar.None, Taming.ToBefriend(Content, Wolf));
         Assert.Equal(TamingBar.None, For(Tamer(), Bear)); Assert.Equal(TamingBar.NeedsBeastMaster, For(Tamer(), Panther)); Assert.Equal(TamingBar.None, For(Master(), Panther));
         Assert.Equal(TamingBar.NotThisOne, For(Master(), Wolf, guards: true)); Assert.Equal(TamingBar.NotThisOne, For(Master(), Content.Creatures["rune_guardian"])); Assert.Equal(TamingBar.NotThisOne, For(Master(), Content.Creatures["bandit"]));
     }
 
     [Fact]
-    public void EveryBeastEatsSomethingAndIsAtMostElite()
+    public void EveryBeastEatsSomethingAndChampionsAreOnlyFriends()
     {
-        foreach (var (id, habits) in Spec.Taming.Beasts) { var c = Content.Creatures[id]; Assert.Contains("beast", c.Tags); Assert.NotEmpty(habits.Eats); Assert.Contains(c.Tier, Spec.Taming.Tiers.Keys); Assert.NotEqual("champion", c.Tier); }
+        foreach (var (id, habits) in Spec.Taming.Beasts) { var c = Content.Creatures[id]; Assert.Contains("beast", c.Tags); Assert.NotEmpty(habits.Eats); Assert.Contains(c.Tier, Spec.Taming.Tiers.Keys); Assert.Equal(c.Tier == "champion", For(Master(), c) == TamingBar.OnlyBefriend); }
+        Assert.All(Content.Creatures.Values.Where(c => c.Family == "beast" && !c.IsBoss), c => Assert.Contains(c.Id, Spec.Taming.Beasts.Keys)); Assert.Equal((TamingBar.None, TamingBar.NeedsBeastMaster), (For(Tamer(), Content.Creatures["slagback"]), For(Tamer(), Content.Creatures["thunderhorn_stag"])));
         Assert.True(Taming.Eats(Content, "dire_boar", "plant")); Assert.False(Taming.Eats(Content, "forest_wolf", "plant")); Assert.False(Taming.Eats(Content, "bandit", "meat"));
     }
 
