@@ -373,7 +373,7 @@ public class LiveTechniqueTests
         foreach (var field in new[] { "name", "effect", "unlock", "now" }) Assert.True(Content.Strings.ContainsKey($"skill.{id}.{field}"), $"{id} has no {field}");
         Assert.InRange(skill.Power ?? 0, 0, skill.Tier == "basic" ? 8 : 14); foreach (var bonus in new[] { "damage", "faster" }) Assert.InRange(TestData.Config.Assumed.LiveTechniques.Skills[id].GetValueOrDefault(bonus), 0, skill.Tier == "basic" ? 0.1 : 0.2);   // the tier's caps
         Assert.DoesNotContain('{', TechniqueCards.Text(Content, id)!);
-        if (skill.Unlock is null) return; var f = Start(); foreach (var c in skill.Unlock) f.Life.Counters[c.Counter!] = c.Gte!.Value - 1; Assert.Contains(f.NearlyEarned(99), n => n.Skill.Id == id);   // and it shows as nearly earned
+        if (skill.Unlock is null) return; var f = Start(); foreach (var c in skill.Unlock) if (c.Owns is { } first) f.Life.Skills[first] = new SkillState { Id = first, LastUsedMinute = f.Life.ClockMinutes }; else f.Life.Counters[c.Counter!] = c.Gte!.Value - 1; Assert.Contains(f.NearlyEarned(99), n => n.Skill.Id == id);   // and it shows as nearly earned
     }
 
     [Fact]

@@ -166,7 +166,7 @@ public sealed partial class LiveCombat
     {
         if (!Stealing) return; if (Fallen || Helpless || !Quiet || _robbing is not null && !AtPeace) { StopStealing(); return; }
         if (Time < _robbedAt) return; var (place, pocket, purse) = (_robbing, _pocket, _purse); _robbing = null; _pocket = null; _purse = null;
-        if (place is not null) Empties(place); else if (pocket is not null) Empties(People.Now(Life, pocket), FacingOf?.Invoke(pocket) ?? 180); else if (Theft.HasPurse(purse!)) Empties(purse!, 180);
+        if (place is not null) Empties(place); else if (pocket is not null) { if (_c.People.ById.ContainsKey(pocket)) Empties(People.Now(Life, pocket), FacingOf?.Invoke(pocket) ?? 180); } else if (Theft.HasPurse(purse!)) Empties(purse!, 180);
     }
     /// <summary>How far from the way a person looks the player stands, at the end of a theft as well as when it began.</summary>
     public Func<string, double>? FacingOf { get; set; }

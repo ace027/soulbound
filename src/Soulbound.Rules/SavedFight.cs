@@ -82,7 +82,7 @@ public sealed partial class LiveCombat
         // a hand in something that isn't theirs
         if (k.Since(14))
         {
-            _robbing = k.It(_robbing?.Id) is { } place ? Theft.Place(_c, place) : null; _pocket = k.It(_pocket); if (_pocket is not null && !_c.People.ById.ContainsKey(_pocket)) throw new UnknownContentException(_pocket);
+            _robbing = k.It(_robbing?.Id) is { } place ? Theft.Place(_c, place) : null; _pocket = k.It(_pocket);
             _purse = k.It(_purse); _robbedAt = k.It(_robbedAt); _robbedIn = k.It(_robbedIn);
         }
     }
