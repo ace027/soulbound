@@ -228,6 +228,8 @@ public sealed class ContentSet
     public required GrowthSet Growth { get; init; }
     /// <summary>Enchanting and runes.</summary>
     public required ImbuingSet Imbuing { get; init; }
+    /// <summary>Techniques, Surge, pressure and the path to Unison.</summary>
+    public required WillSet Will { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -287,6 +289,7 @@ public sealed class ContentSet
         var magic = Read<MagicSet>("magic.json", f => f.SchemaVersion);
         var growth = Read<GrowthSet>("growth.json", f => f.SchemaVersion);
         var imbuing = Read<ImbuingSet>("imbuing.json", f => f.SchemaVersion);
+        var will = Read<WillSet>("will.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -311,6 +314,7 @@ public sealed class ContentSet
             Magic = magic,
             Growth = growth,
             Imbuing = imbuing,
+            Will = will,
         };
     }
 
@@ -403,6 +407,7 @@ public static class ContentValidator
         CheckMagic(c, errs);
         SkillGrowth.Check(c, errs);
         Soulbound.Rules.Imbuing.Check(c, errs);
+        WillSet.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -705,7 +710,9 @@ public static class ContentValidator
             if (c.Lands.Lands.Find(x => x.Id == l.Id) is not { } def) { errs.Add($"areas: unknown land '{l.Id}'"); continue; }
             if (def.Boss is not { } boss || c.Creatures.GetValueOrDefault(boss)?.IsBoss != true) errs.Add($"areas of {l.Id}: its boss isn't among the creatures"); if (!r.Cores.ContainsKey(def.Tiers[(int)AreaKind.Dungeon])) errs.Add($"areas of {l.Id}: no core for its dungeon");
             foreach (var id in l.Creatures) if (!c.Creatures.TryGetValue(id, out var cr) || cr.Tier == "calamity") errs.Add($"areas of {l.Id}: unknown creature '{id}'"); if (c.Creatures.GetValueOrDefault(l.Lonely)?.Tier != "common" || !l.Creatures.Contains(l.Lonely)) errs.Add($"areas of {l.Id}: '{l.Lonely}' is no Common creature of this land");
-            foreach (var cr in c.Creatures.Values.Where(x => x.GameOnly && x.Tier != "calamity" && x.Id != r.Wanderer.Creature)) if (cr.Regions.Contains(l.Id) != l.Creatures.Contains(cr.Id)) errs.Add($"areas of {l.Id}: creature '{cr.Id}' lives there by one file and not by the other");
+            foreach (var cr in c.Creatures.Values.Where(x => x.GameOnly && x.Tier != "calamity" && x.Id != r.Wanderer.Creature && !r.Elsewhere.Contains(x.Id))) if (cr.Regions.Contains(l.Id) != (l.Creatures.Contains(cr.Id) || l.Own.Values.Any(o => o.Contains(cr.Id)))) errs.Add($"areas of {l.Id}: creature '{cr.Id}' lives there by one file and not by the other");
+            foreach (var (kind, ids) in l.Own) if (!Enum.TryParse<AreaKind>(kind, true, out _) || ids.Any(id => c.Creatures.GetValueOrDefault(id) is null or { Tier: "calamity" })) errs.Add($"areas of {l.Id}: unknown area or creature in own.{kind}");
+            foreach (var (kind, levels) in l.Levels) if (!Enum.TryParse<AreaKind>(kind, true, out _) || levels.Length != 2 || levels[0] > levels[1]) errs.Add($"areas of {l.Id}: bad levels for '{kind}'");
             foreach (var (kind, ids) in l.Grows.Concat(l.Single)) { if (!Enum.TryParse<AreaKind>(kind, true, out _)) errs.Add($"areas of {l.Id}: unknown kind of area '{kind}'"); foreach (var id in ids) if (c.Materials.GetValueOrDefault(id)?.Gather is null) errs.Add($"areas of {l.Id}: '{id}' can't be gathered"); }
         }
         foreach (var s in c.Secrets.Secrets) if (s.Land != LandSet.Wellspring && !c.Lands.Lands.Exists(l => l.Id == s.Land)) errs.Add("secrets: one names an unknown land"); if (c.Secrets.Secrets.GroupBy(s => s.Land).Any(g => g.Count() > 1)) errs.Add("secrets: a land has only one");

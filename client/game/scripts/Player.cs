@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Soulbound.Rules;
+using Press = Soulbound.Played.Press;
 
 namespace Soulbound.Game;
 
@@ -72,6 +73,15 @@ public partial class Player : Actor
     private Held _held = null!;
 
     public IReadOnlyList<Creature> Creatures { get; set; } = [];
+
+    /// <summary>With "--join": the line to the server, which decides what blows do. The body still answers at once. Null when playing alone.</summary>
+    internal Soulbound.Played.Link? Line { get; set; }
+    /// <summary>A swing or strike of this body arrives right now.</summary>
+    internal bool Arrives { get; private set; }
+    private void Tell(Press what, Creature? to = null, string skill = "") => Line?.Press(what, to is null ? 0 : Creatures.ToList().IndexOf(to), skill);
+    /// <summary>The server spoke of this life again.</summary>
+    internal void Take(LiveCombat fight) => _fight = fight;
+
     /// <summary>The foes a thrown thing would reach, the nearest first.</summary>
     private List<Foe> Near(double meters) => [.. Creatures.Where(c => c.Solid && _fight.Foes.Contains(c.Foe) && Mathf.Abs(c.Position.Y - Position.Y) < 3 && c.Position.DistanceTo(Position) - c.Bulk <= meters).OrderBy(c => c.Position.DistanceTo(Position)).Select(c => c.Foe)];
     public bool Down { get; private set; }
@@ -174,7 +184,7 @@ public partial class Player : Actor
 
     public void Step(float dt, Intent want)
     {
-        _aim = want.Aim; Aura.Step(dt);
+        _aim = want.Aim; Aura.Step(dt); Arrives = false;
         _busy -= dt; _dodge -= dt; if (_leap <= 0 && _leapSpeed > 0) { _leapSpeed = 0; _velocity = Vector3.Zero; } _wantSwing -= dt; _wantSkill -= dt; _drawn -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * 14);
         var armed = _fight.InFight || _drawn > 0 || Attacking || _fight.Guarding;
         if (_held.Show(_fight.Life, armed)) _effects.Glint(HandPosition());
@@ -186,16 +196,18 @@ public partial class Player : Actor
         {
             if ((_fight.Riding || _fight.MountIn > 0) && (want.Attack || want.Skill > 0 || want.Guard || want.Dodge || want.Take || want.Sneak)) _fight.GetOff();   // hands and feet of its own again
             if (want.Other) _fight.NextAtHand();
-            if (want.Sneak && !_fight.Sneak(!_fight.Sneaking) && _fight.InFight) Refused?.Invoke(SkillUse.InFight);
+            if (want.Sneak) { if (_fight.Sneak(!_fight.Sneaking)) Tell(_fight.Sneaking ? Press.Sneak : Press.Stand); else if (_fight.InFight) Refused?.Invoke(SkillUse.InFight); }
             if (want.Attack && _fight.WeaponUseless) Refused?.Invoke(SkillUse.InWater);
             if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Life.Content.Materials[thing].Use is { Trap: true } && Lays is not null ? Lays(thing) : _fight.Use(thing, Near); if (came == ItemUse.Done) { _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
             if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
             if (want.Skill > 0) { _wantSkill = 0.28f; _slot = want.Skill; }
-            if (want.Dodge && _grounded && _fight.StartDodge()) { BreakOff(); StartDodge(move); }
+            if (want.Dodge && _grounded && _fight.StartDodge()) { BreakOff(); StartDodge(move); Tell(Press.Dodge); }
             else if (_wantSkill > 0 && firm && _dodge <= 0 && _leap <= 0 && UseSkill(move)) { }
-            else if (_wantSwing > 0 && firm && _dodge <= 0 && _fight.StartSwing() is { } swing) StartSwing(swing, move);
+            else if (_wantSwing > 0 && firm && _dodge <= 0 && _fight.StartSwing() is { } swing) { StartSwing(swing, move); Tell(Press.Swing); }
+            var guarded = _fight.Guarding;
             if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
-            if (want.Jump && _grounded && !_fight.Deep && !Attacking && _dodge <= 0 && _leap <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; _jumps = 1; Show("jump", 0.06f, 1.4f); }
+            if (_fight.Guarding != guarded) Tell(guarded ? Press.GuardDown : Press.GuardUp);
+            if (want.Jump && _grounded && !_fight.Deep && !Attacking && _dodge <= 0 && _leap <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; _jumps = 1; Show("jump", 0.06f, 1.4f); Tell(Press.Jump); }
             else if (want.Jump && !_grounded && !_fight.Deep && !Attacking && _dodge <= 0 && Math.Max(_jumps, 1) < _fight.Jumps)   // stepping off a ledge uses up the first one
             {
                 _jumps = Math.Max(_jumps, 1) + 1; _air = JumpSpeed; Show("jump", 0.04f, 1.4f); _fight.PracticeGift(); _effects.Ring(Position + Vector3.Up * 0.1f, 0.9f, new Color("9fe6ff"), 0.3f);
@@ -293,14 +305,14 @@ public partial class Player : Actor
         if (!_swingDone && _swingAge >= hit - 0.05f && _swingAge - dt < hit - 0.05f) _effects.Slash(this, _swing.Step, Tall, Trail);
         if (!_swingDone && _swingAge >= hit)
         {
-            _swingDone = true; var reached = new List<Creature>();
+            _swingDone = Arrives = true; var reached = new List<Creature>();
             foreach (var b in Creatures)
             {
                 var to = b.Position - Position; if (Mathf.Abs(to.Y) > 3) continue; to.Y = 0; var gap = to.Length() - b.Bulk;
                 if (b.Solid && gap <= SwingReach + (float)_fight.Reach - 0.6f && Mathf.RadToDeg(Facing.AngleTo(to)) <= SwingHalfAngle) reached.Add(b);
             }
             if (reached.Exists(b => !b.Yields)) reached.RemoveAll(b => b.Yields);   // a swing meant for someone else spares who kneels beside them
-            foreach (var b in reached) if (_fight.SwingLands(b.Foe, b.OffFace(Position)) is > 0 and var damage) Struck?.Invoke(b, damage, _swing.Step);
+            foreach (var b in reached) if (Line is null && _fight.SwingLands(b.Foe, b.OffFace(Position)) is > 0 and var damage) Struck?.Invoke(b, damage, _swing.Step);
         }
         if (_swingAge >= length) { _swing = null; return Vector3.Zero; }
         // Close the gap before the blade arrives, but never push into the foe.
@@ -322,7 +334,7 @@ public partial class Player : Actor
         var woven = _fight.IsWoven(id); var leaps = _fight.LeapMeters(id) is > 0; var use = _fight.StartSkill(id, reached.ConvertAll(c => c.Foe));
         if (use == SkillUse.Busy) return false;   // a press just before the last swing ends still counts
         _wantSkill = 0; if (use != SkillUse.Started) { Refused?.Invoke(use); return false; }
-        _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _guardShown = false;
+        _wantSwing = 0; _drawn = 2.5f; _swing = null; _swingDone = true; _guardShown = false; Tell(Press.Skill, target, id);
         if (leaps) { Leap(id, move); return true; }
         if (id == "mana_shield") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.08f); Shielded?.Invoke(); return true; }
         if (id == "shadow_meld") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.12f); Vanished?.Invoke(); return true; }
@@ -360,8 +372,9 @@ public partial class Player : Actor
         else if (before < look.Wind) { Pace(1); _effects.Slash(this, look.Slash, look.Size * Tall, Trail); }
         if (before < hit && _strikeAge >= hit)
         {
+            Arrives = true;
             var to = gone ? Vector3.Zero : foe.Position - Position; var level = Mathf.Abs(to.Y) < 3; to.Y = 0;
-            if (!gone && level && to.Length() - foe.Bulk < SwingReach + (float)_fight.Reach && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe, foe.OffFace(Position)) is > 0 and var damage) StruckHard?.Invoke(foe, damage, _strike!.Id);
+            if (Line is null && !gone && level && to.Length() - foe.Bulk < SwingReach + (float)_fight.Reach && Mathf.RadToDeg(Facing.AngleTo(to)) < SwingHalfAngle && _fight.TechniqueLands(foe.Foe, foe.OffFace(Position)) is > 0 and var damage) StruckHard?.Invoke(foe, damage, _strike!.Id);
             _effects.Dust(Position + Facing * 1.3f, 14);
         }
         if (_strikeAge >= (float)_strike!.Seconds) { _strike = null; return Vector3.Zero; }

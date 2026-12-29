@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "_comment": "Who lives in each area of a land and what grows there (World tab, Bestiary, and Numbers tab, World values; first values, not yet played). Which areas a land has, and how dangerous they are, is in lands.json; which hazards come there is in config.json under spec.hazards. Lands that aren't listed here are not built yet.",
+  "_comment": "Who lives in each area of a land and what grows there (World tab, Bestiary, and Numbers tab, World values; first values, not yet played). Which areas a land has, and how dangerous they are, is in lands.json; which hazards come there is in config.json under spec.hazards. A list under own takes the place of the rule for that kind of area, and levels does the same for its levels.",
   "rules": {
     "levels": [[1, 9], [10, 18], [19, 27], [28, 46], [47, 65]],
     "cores": {"2": "shard", "3": "crystal", "4": "heart"},
@@ -8,7 +8,8 @@
     "lonelyLevels": [5, 9],
     "living": {"haven": ["lesser"], "works": ["lesser", "common"], "wilds": ["lesser", "common", "elite", "champion"], "boss": ["elite"]},
     "wanderer": {"creature": "young_dragon", "fromTier": 3},
-    "sleeper": {"creature": "old_dragon", "land": "ashlands", "outpost": "dragon_nest", "paysAgainAfterDays": 36}
+    "sleeper": {"creature": "old_dragon", "land": "ashlands", "outpost": "dragon_nest", "paysAgainAfterDays": 36},
+    "elsewhere": ["slayer"]
   },
   "lands": [
     {
@@ -101,6 +102,73 @@
         "boss": ["sea_bass"]
       },
       "single": {"dungeon": ["moonwood"], "boss": ["moonwood"]}
+    },
+    {
+      "id": "hollow_barrows",
+      "creatures": ["skeleton", "ghoul", "poltergeist", "cultist", "wight", "banshee", "living_armor_knight", "death_knight"],
+      "lonely": "ghoul",
+      "grows": {
+        "haven": ["iron", "sunwort", "bluecap", "wild_onion"],
+        "works": ["iron", "bone", "silver", "bluecap"],
+        "wilds": ["silver", "bone", "veilcap"],
+        "dungeon": ["veilcap", "bone"],
+        "boss": ["silver", "veilcap"]
+      },
+      "single": {"wilds": ["wheelflower"], "dungeon": ["moonwood"], "boss": ["moonwood"]}
+    },
+    {
+      "id": "gloamfen",
+      "creatures": ["slime", "ghoul", "cultist", "shadow_panther", "lamia"],
+      "lonely": "ghoul",
+      "grows": {
+        "haven": ["bitterroot", "sunwort", "bluecap", "crayfish"],
+        "works": ["ironwood", "bitterroot", "puffball", "silver_perch", "crayfish"],
+        "wilds": ["ironwood", "veilcap", "dreambell", "crayfish"],
+        "dungeon": ["veilcap"],
+        "boss": ["veilcap", "dreambell"]
+      },
+      "single": {"dungeon": ["moonwood"], "boss": ["moonwood"]}
+    },
+    {
+      "id": "shardwastes",
+      "creatures": ["dune_jackal", "glass_scorpion", "prism_elemental", "sand_wyrm"],
+      "lonely": "glass_scorpion",
+      "grows": {
+        "haven": ["iron", "frostmint", "sunwort", "bluecap"],
+        "works": ["iron", "silver", "frostmint", "swiftgrass", "shard"],
+        "wilds": ["silver", "stonecress"],
+        "dungeon": ["shard"],
+        "boss": ["silver"]
+      },
+      "single": {"wilds": ["wheelflower"], "dungeon": ["crystal"], "boss": ["skysteel"]}
+    },
+    {
+      "id": "riftlands",
+      "creatures": ["void_mite", "void_husk", "rift_stalker", "null_maw"],
+      "lonely": "void_husk",
+      "grows": {
+        "haven": ["iron", "sunwort", "bluecap"],
+        "works": ["iron", "silver", "veilcap"],
+        "wilds": ["silver", "veilcap"],
+        "dungeon": ["veilcap"],
+        "boss": ["silver"]
+      },
+      "single": {"works": ["void_glass"], "wilds": ["void_glass"], "dungeon": ["void_glass"], "boss": ["void_glass"]}
+    },
+    {
+      "id": "sunfields",
+      "creatures": ["goblin_raider", "bandit", "dire_boar", "knight"],
+      "lonely": "dire_boar",
+      "own": {"dungeon": ["goblin_raider", "mimic", "rune_guardian"], "boss": ["battlemage"]},
+      "levels": {"dungeon": [5, 10]},
+      "grows": {
+        "haven": ["sunwort", "bluecap", "carrot", "apple", "oak"],
+        "works": ["wheat", "linen", "carrot", "wild_onion", "swiftgrass", "frostmint", "river_trout"],
+        "wilds": ["oak", "iron", "sunwort", "bitterroot", "puffball", "emberleaf", "frostmint", "silver_perch", "crayfish"],
+        "dungeon": ["veilcap"],
+        "boss": ["ironwood", "stonecress", "dreambell"]
+      },
+      "single": {"boss": ["wheelflower"]}
     }
   ]
 }

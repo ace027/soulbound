@@ -195,6 +195,14 @@
               "exclusiveMinimum": 0
             }
           }
+        },
+        "elsewhere": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "uniqueItems": true
         }
       }
     },
@@ -327,6 +335,48 @@
                 "uniqueItems": true,
                 "minItems": 1
               }
+            }
+          },
+          "own": {
+            "type": "object",
+            "propertyNames": {
+              "enum": [
+                "haven",
+                "works",
+                "wilds",
+                "dungeon",
+                "boss"
+              ]
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "uniqueItems": true,
+              "minItems": 1
+            }
+          },
+          "levels": {
+            "type": "object",
+            "propertyNames": {
+              "enum": [
+                "haven",
+                "works",
+                "wilds",
+                "dungeon",
+                "boss"
+              ]
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
             }
           }
         }

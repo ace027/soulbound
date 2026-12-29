@@ -80,17 +80,17 @@ public static class Packets
     public static byte[] Welcome(uint key, byte you) => Make(PacketKind.Welcome, w => { w.Write(key); w.Write(you); });
 
     /// <param name="events">The events that wait, oldest first, already as bytes. As many as fit go along.</param>
-    public static byte[] State(uint key, Sight s, Own own, IEnumerable<byte[]> events, out int sent)
+    public static byte[] State(uint key, Sight s, Own own, IEnumerable<byte[]> events, out List<int> sent)
     {
-        var count = 0;
+        var put = new List<int>();
         var packet = Make(PacketKind.State, w =>
         {
             w.Write(key); w.Write(s.Update); w.Write(own.LastInput); w.Write(own.Will); w.Write(own.Potions); w.Write(own.Fighting);
             w.Write((byte)s.Fighters.Length); foreach (var f in s.Fighters) Put(w, f);
             w.Write((byte)s.Beasts.Length); foreach (var b in s.Beasts) Put(w, b);
-            foreach (var e in events) { if (w.BaseStream.Length + e.Length > MostBytes) break; w.Write(e); count++; }
+            var i = 0; foreach (var e in events) { if (w.BaseStream.Length + e.Length <= MostBytes) { w.Write(e); put.Add(i); } i++; }   // a blow still fits beside a part of a life
         });
-        sent = count; return packet;
+        sent = put; return packet;
     }
     public static (Sight Sight, Own Own, List<(int Number, Event Event)> Events) ReadState(BinaryReader r)
     {
