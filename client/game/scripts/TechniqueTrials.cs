@@ -42,7 +42,7 @@ public partial class Main
             ["adrenaline"] = (EarnAdrenaline, UseAdrenaline), ["tactical_retreat"] = (EarnRetreat, UseRetreat), ["backstab"] = (EarnBackstab, UseBackstab), ["unarmed_mastery"] = (EarnUnarmed, UseUnarmed), ["berserker"] = (EarnBerserker, UseBerserker),
             ["gust_step"] = (EarnGust, UseGust), ["mana_shield"] = (EarnShield, UseShield), ["shadow_meld"] = (EarnMeld, UseMeld),
             ["swimming"] = (EarnSwimming, UseSwimming), ["water_breathing"] = (EarnBreath, UseBreath),
-            ["animal_taming"] = (EarnTaming, UseTaming), ["beast_master"] = (EarnMaster, UseMaster),
+            ["animal_taming"] = (EarnTaming, UseTaming), ["beast_master"] = (EarnMaster, UseMaster), ["lockpicking"] = (EarnLocks, UseLocks), ["phantom_thief"] = (EarnPhantom, UsePhantom),
         };
         private bool Filming => game._techniqueShots is not null;
 
@@ -346,6 +346,20 @@ public partial class Main
 
         private async Task EarnTaming() { Life.Bump(LiveCounters.BeastsBefriended, 8); await Court(); Check("nine friends aren't enough", !Knows && Deeds(LiveCounters.BeastsBefriended) == 9 && !Fight.Pack.All.Any()); await Court(); Check("earned with the tenth", Knows); }
         private async Task UseTaming() { await Court(); await Run(0.5f); Check($"{Fight.Pack.Companions.Count} follows, and that taught the skill something: {Life.Skills[_id].Points:0.0}", Fight.Pack.Companions.Count == 1 && game._beasts.Count == 1 && Life.Skills[_id].Points > 0); await Picture("follows", 0.1f); }
+        /// <summary>Stand by something that isn't the player's and hold the key.</summary>
+        private async Task<double> Steals(string id)
+        {
+            var w = game._wares.All.First(x => x.Place.Id == id); Life.Thefts.Remove(id); game.Stand(game._world.On(w.At.X + 1.2f, w.At.Z), -Mathf.Pi / 2); Fight.Sneak(true); await Run(0.2f); var from = Fight.Time; game.Begin(Fight.Steal(w.Place), w.At, () => game._robbed = w); await Run(10, () => new Intent { Using = true }, () => !Fight.Stealing); return Fight.Time - from;
+        }
+        private async Task EarnLocks() { Life.Bump(LiveCounters.LocksOpened, 19); var took = await Steals("bandit_box"); Check($"earned with the twentieth lock, after {took:0.0} s", Knows && took > 7.9); }
+        private async Task UseLocks() { var took = await Steals("ruin_box"); Check($"a lock takes {took:0.0} s", took < 3.4); await Picture("lock", 0.1f); }
+        private async Task EarnPhantom() { Teach(Life, "lockpicking"); game._world.Age = WorldClock.AgeAt(game._world.Days, 23); Life.Bump(Counters.TheftsUnseen, 19); await Steals("meadow"); Check("earned with the twentieth theft that nobody saw", Knows); }
+        private async Task UsePhantom()
+        {
+            game._world.Age = WorldClock.AgeAt(game._world.Days, 12); var rill = game._folk.All.First(p => p.Def.Id == "rill_tansy"); game.Stand(rill.Position + new Vector3(8, 0, 0), 0); await Run(0.5f); game.Stand(rill.Position - rill.Facing * 1.2f, rill.Yaw); Fight.Sneak(true); await Run(0.1f);
+            var had = Life.Belongings!.Coin; game.Begin(Fight.Rob(rill.Def, game.OffFace(rill)), rill.Position, () => game._purse = rill); Check("a pocket from behind", Fight.PocketOf == rill.Def.Id); await Run(2, () => new Intent { Using = true }, () => !Fight.Stealing); Check($"+{Life.Belongings.Coin - had} coin", Life.Belongings.Coin > had); await Picture("pocket", 0.1f);
+        }
+
         private async Task EarnMaster() { Teach(Life, "animal_taming"); var had = Life.Skills["animal_taming"]; had.Points = 1e6; had.Level = 10; await Court(); Check("Animal Taming grows into it with the next try", Knows && !Life.Skills.ContainsKey("animal_taming")); }
         private async Task UseMaster() { while (Fight.Pack.Companions.Count < 2 && Deeds(LiveCounters.BeastsBefriended) < 6) await Court(); await Run(0.5f); Check($"{game._beasts.Count} follow", Fight.Pack.Companions.Count == 2 && game._beasts.Count == 2); await Picture("follow", 0.1f); }
 

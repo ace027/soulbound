@@ -2004,7 +2004,12 @@
           "from": [
             "goblin_sneak"
           ],
-          "rule": null
+          "rule": [
+            {
+              "counter": "thefts_unseen",
+              "gte": 30
+            }
+          ]
         },
         {
           "id": "goblin_lord",

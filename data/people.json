@@ -3,7 +3,7 @@
   "_comment": "The people of Dawnwick and its farms, and how they judge a player (Numbers tab, People values: first values, not yet played). What each manner of asking fits and offends, their levels and where they stand are test values the spec leaves open. What they say is in strings.en.json.",
   "rules": {
     "memoriesKept": 8,
-    "memories": {"talk": 1, "gift": 1, "task": 3, "quest": 5, "promise": 5, "saved": 10, "lie": -3, "threat": -10, "struck": -10, "kin": -30, "forgave": 0, "last_words": 5},
+    "memories": {"talk": 1, "gift": 1, "task": 3, "quest": 5, "promise": 5, "saved": 10, "lie": -3, "threat": -10, "struck": -10, "robbed": -10, "kin": -30, "forgave": 0, "last_words": 5},
     "private": ["talk"],
     "friend": 5,
     "closeFriend": 20,

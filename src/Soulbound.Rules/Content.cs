@@ -348,7 +348,8 @@ public static class Counters
         NightDiscoveries = "night_discoveries", NightSpares = "night_spares", FightsWon = "fights_won", MeleeFightsWon = "melee_fights_won", MetalAbsorbed = "metal_absorbed",
         KillerKindKills = "killer_kind_kills", MinutesInTundra = "minutes_in_tundra", MinutesInElement = "minutes_in_element",
         QuestsDone = "quests_done", PromisesKept = "promises_kept", LostThingsReturned = "lost_things_returned", PeopleGuided = "people_guided",
-        PeopleMadeRight = "people_made_right", FactionsForgave = "factions_forgave", LastWordsTold = "last_words_told";
+        PeopleMadeRight = "people_made_right", FactionsForgave = "factions_forgave", LastWordsTold = "last_words_told",
+        TheftsUnseen = "thefts_unseen";
 
     public static readonly HashSet<string> All = typeof(Counters).GetFields().Where(f => f.IsLiteral && !f.Name.EndsWith("Set")).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
     /// <summary>Two sets that hold one thing each and that no rule reads: the element a life was born with, and the kind of creature that ended the last one.</summary>
@@ -586,6 +587,12 @@ public static class ContentValidator
         foreach (var p in c.People.People) if (!known.Contains(p.Faction)) errs.Add($"person {p.Id}: unknown faction '{p.Faction}'");
         var hunt = set.Rules.Patrols; foreach (var id in set.Rules.Attacks.Fighters.Keys.Concat([hunt.Soldier, hunt.Leader])) if (!c.Creatures.ContainsKey(id)) errs.Add($"factions: unknown creature '{id}'"); foreach (var id in hunt.Factions) if (!known.Contains(id)) errs.Add($"patrols: unknown faction '{id}'");
         if (hunt.Sizes.Length == 0 || hunt.Sizes.Max(s => s.From) != set.Rules.Hunted || set.Rules.Attacks.Fighters.Values.DefaultIfEmpty(1).Min() != 0) errs.Add("factions: patrols begin where a life is Hunted, and every level needs a fighter");
+        var steal = set.Rules.Theft; if (steal.Places.Select(p => p.Id).Distinct().Count() != steal.Places.Count) errs.Add("theft: two places share an id"); if (steal.CoinPerPoint <= 0 || steal.Seconds <= 0 || steal.LockSecondsWithSkill <= 0 || steal.PocketSeconds <= 0) errs.Add("theft: a number that must be above zero is missing");
+        foreach (var p in steal.Places)
+        {
+            if (p.Owner is { } owner && (c.People.People.Find(x => x.Id == owner) is not { } who || who.Child)) errs.Add($"theft place {p.Id}: unknown owner '{owner}', or a child"); if (p.Holds.Length == 0) errs.Add($"theft place {p.Id}: nothing lies there");
+            foreach (var g in p.Holds) if (!c.Materials.ContainsKey(g.Id) || g.Count < 1) errs.Add($"theft place {p.Id}: unknown thing '{g.Id}'"); if (!c.Strings.ContainsKey($"theft.{p.Id}")) errs.Add($"theft place {p.Id}: no name in strings.en.json");
+        }
         foreach (var cr in c.Creatures.Values) if (cr.Faction is { } side && !known.Contains(side)) errs.Add($"creature {cr.Id}: unknown faction '{side}'");
     }
 
