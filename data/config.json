@@ -233,6 +233,42 @@
         "mythic": 0.45
       }
     },
+    "status": {
+      "_comment": "Numbers tab, Status effects. Only the played game reads this. A shield is no effect on this list: it only takes damage.",
+      "effects": {
+        "burn": { "seconds": 4, "harms": true },
+        "bleed": { "seconds": 6, "harms": true, "physical": true },
+        "poison": { "seconds": 10, "harms": true },
+        "rot": { "seconds": 4, "harms": true, "stopsHealing": true },
+        "slow": { "seconds": 4, "moves": 0.7 },
+        "chill": { "seconds": 4, "acts": 0.8 },
+        "weaken": { "seconds": 8, "deals": 0.8 },
+        "heavy_slow": { "seconds": 3, "moves": 0.4, "control": true },
+        "bind": { "seconds": 2, "moves": 0, "control": true, "notOn": ["calamity"] },
+        "blind": { "seconds": 2, "misses": 0.4, "control": true },
+        "sleep": { "seconds": 6, "moves": 0, "helpless": true, "endsWhenHurt": true, "control": true, "notOn": ["calamity"] },
+        "fear": { "seconds": 2, "helpless": true, "flees": true, "control": true },
+        "stun": { "seconds": 1, "moves": 0, "helpless": true, "control": true }
+      },
+      "controlShares": [1, 0.5, 0.25],
+      "controlClearsSeconds": 15,
+      "controlOnTier": { "champion": 0.5, "calamity": 0.25 },
+      "shieldPerPower": 2.5,
+      "shieldSeconds": 8
+    },
+    "healing": {
+      "_comment": "Numbers tab, Healing, potions and food. Only the played game reads this. What potions and bandages give is in items.json.",
+      "perPower": 2,
+      "overTimeMore": 1.25,
+      "overTimeSeconds": 8,
+      "potionWaitSeconds": 30,
+      "restAfterSeconds": 8,
+      "skillsBetweenPlayers": 0.25,
+      "potionsBetweenPlayers": 0.5,
+      "betweenPlayersSeconds": 15,
+      "worksOn": { "construct": 0, "undead": 0, "homunculus": 2 },
+      "firstThings": { "healing_draught": 2 }
+    },
     "items": {
       "quality": {
         "crude": 0.8,
@@ -243,7 +279,10 @@
       },
       "ruinedScrapFraction": 0.5,
       "priceOverMaterials": 2.5,
-      "gradePrices": { "common": 10, "fine": 25, "rare": 100, "epic": 250, "legendary": 600, "shard": 15, "crystal": 60, "heart": 1000 },
+      "gradePrices": { "common": 10, "fine": 25, "rare": 100, "epic": 250, "legendary": 600, "shard": 15, "crystal": 60, "heart": 1000,
+        "potion": 10,
+        "bandage": 4
+      },
       "gradeAims": { "common": "standard", "fine": "fine", "rare": "masterwork", "epic": "masterwork", "legendary": "legendary" },
       "priceOneLower": 0.5,
       "priceOneHigher": 1.25,
@@ -258,6 +297,7 @@
       "weightLimits": { "weakest": 40, "fragile": 50, "weak": 50, "average": 60, "strong": 90 },
       "materialWeight": 1,
       "crystalWeight": 0.2,
+      "potionWeight": 0.5,
       "overloadMost": 1.5,
       "overloadSpeed": 0.7,
       "loot": {
@@ -1013,6 +1053,7 @@
       "driftTouchedWillMultiplier": 0.8,
       "battleCrySeconds": 0.6,
       "battleCryMeters": 10,
+      "lightFlareMeters": 5,
       "battleCryLastsSeconds": 8,
       "battleCryFoeDamage": 0.8,
       "battleCryOwnDamage": 1.1,
@@ -1021,7 +1062,6 @@
       "boltMeters": 18,
       "boltMetersPerSecond": 30,
       "arrowMetersPerSecond": 40,
-      "burnSeconds": 4,
       "pushMeters": 2
     },
     "liveTechniques": {
@@ -1110,7 +1150,8 @@
       "guardianLevel": 10,
       "blowPower": {
         "rune_guardian": 2
-      }
+      },
+      "inflicts": { "rune_guardian": { "status": "slow", "costs": 0.25, "onlySpells": true } }
     },
     "liveWorld": {
       "_comment": "Time of day and weather in the client. The simulator reads none of this. The 40 minute day is from the World tab; the rest are first guesses, to be judged by playing.",

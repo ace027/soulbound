@@ -147,6 +147,16 @@
               "burn": { "type": "number", "minimum": 0 }
             }
           },
+          "inflicts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status"],
+            "properties": {
+              "status": { "type": "string" },
+              "share": { "type": "number", "minimum": 0, "maximum": 1 },
+              "stacks": { "type": "integer", "minimum": 1 }
+            }
+          },
           "source": {
             "enum": [
               "designer",

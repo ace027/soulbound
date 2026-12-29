@@ -38,6 +38,8 @@ public sealed class SkillDef
     public string Source { get; set; } = "designer";
     /// <summary>The recipe of a spell. Null where the spec gives none.</summary>
     public Weave? Weave { get; set; }
+    /// <summary>A status effect it puts on whoever it hits. Only the played game reads this.</summary>
+    public Inflicts? Inflicts { get; set; }
     /// <summary>Only the played game has this skill so far. The simulator can't earn it, so its results don't change.</summary>
     [JsonIgnore] public bool GameOnly { get; internal set; }
 }
@@ -486,11 +488,15 @@ public static class ContentValidator
 
     private static void CheckItems(ContentSet c, List<string> errs)
     {
-        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal"];
+        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage"]; var effects = c.Config.Spec.Status.Effects;
+        foreach (var sk in c.Skills.Values) if (sk.Inflicts is { } i && !effects.ContainsKey(i.Status)) errs.Add($"skill {sk.Id}: unknown effect '{i.Status}'");
+        foreach (var (who, i) in c.Config.Assumed.LiveCreatures.Inflicts) if (!c.Creatures.ContainsKey(who) || !effects.ContainsKey(i.Status)) errs.Add($"creature {who}: unknown, or inflicts an unknown effect '{i.Status}'");
+        foreach (var id in c.Config.Spec.Healing.FirstThings.Keys) if (c.Materials.GetValueOrDefault(id)?.Use is null) errs.Add($"a new life begins with '{id}', which can't be used");
         foreach (var m in c.Materials.Values)
         {
             if (!c.Strings.ContainsKey($"material.{m.Id}.name")) errs.Add($"material {m.Id}: no name in strings.en.json");
             if (!s.GradePrices.ContainsKey(m.Grade)) errs.Add($"material {m.Id}: unknown grade '{m.Grade}'"); if (!kinds.Contains(m.Kind)) errs.Add($"material {m.Id}: unknown kind '{m.Kind}'");
+            foreach (var e in m.Use?.Ends ?? []) if (!effects.ContainsKey(e)) errs.Add($"material {m.Id}: ends an unknown effect '{e}'");
             foreach (var aspect in m.MotesOff) if (!AspectTags.ContainsKey(aspect)) errs.Add($"material {m.Id}: unknown aspect '{aspect}'");
         }
         foreach (var g in c.Gear.Values)

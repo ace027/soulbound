@@ -10,9 +10,9 @@ namespace Soulbound.Rules;
 public sealed class SavedGame
 {
     /// <summary>Raise this with any change an older version of the game must not touch, a new part included, because it would write the save again without it.</summary>
-    public const ushort Format = 3;   // 2 came with the last killer in the soul, 3 with things to carry
+    public const ushort Format = 4;   // 2 came with the last killer in the soul, 3 with things to carry, 4 with status effects and drinks
     /// <summary>The version of the running play: the fight, the dungeon, and where everyone in the game's world is. They point to the same creatures, so they are saved as one part. Raise it when any of them saves something new, and read that only <c>if (k.Since(...))</c>.</summary>
-    public const byte PlayFormat = 2;   // 2 added arrows, what a swing is worth, and what lies on the ground
+    public const byte PlayFormat = 3;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt
     private const int HashBytes = 32;
     private static readonly byte[] Magic = "SOULBOUND"u8.ToArray();
 

@@ -33,7 +33,9 @@
               "legendary",
               "shard",
               "crystal",
-              "heart"
+              "heart",
+              "potion",
+              "bandage"
             ]
           },
           "kind": {
@@ -44,7 +46,9 @@
               "cloth",
               "stone",
               "dust",
-              "crystal"
+              "crystal",
+              "potion",
+              "bandage"
             ]
           },
           "sold": {
@@ -52,6 +56,19 @@
           },
           "weightless": {
             "type": "boolean"
+          },
+          "use": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "health": { "type": "number", "minimum": 0, "maximum": 1 },
+              "motes": { "type": "number", "minimum": 0, "maximum": 1 },
+              "seconds": { "type": "number", "minimum": 0 },
+              "over": { "type": "number", "minimum": 0 },
+              "potion": { "type": "boolean" },
+              "onlyInPeace": { "type": "boolean" },
+              "ends": { "type": "array", "items": { "type": "string" } }
+            }
           },
           "motesOff": {
             "type": "array",
@@ -169,6 +186,10 @@
           },
           "lastBlowStaggers": {
             "type": "boolean"
+          },
+          "lastBlowBleeds": {
+            "type": "number",
+            "minimum": 0
           },
           "focus": {
             "type": "boolean"

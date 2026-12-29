@@ -1,0 +1,95 @@
+namespace Soulbound.Rules;
+
+/// <summary>
+/// Healing in a played fight: spells, drinks and bandages. What each gives is in spec.healing and, for things from the belt, in items.json.
+/// </summary>
+public sealed partial class LiveCombat
+{
+    public const int BeltPlaces = 4;
+    private string? _taking;
+    private double _takenAt, _potionReadyAt = double.NegativeInfinity;
+    private double _mendUntil, _mendPerSecond;
+    private bool _mendInPeace;
+
+    /// <summary>The player got health back, and how much.</summary>
+    public event Action<double>? Healed;
+    /// <summary>Something from the belt was used up.</summary>
+    public event Action<string>? Took;
+
+    // ---- the belt ----------------------------------------------------------------------
+
+    /// <summary>What can be used in a moment: the first few kinds of usable things the player carries.</summary>
+    public IReadOnlyList<string> Belt => Life.Belongings is not { } own ? [] : [.. _c.Materials.Values.Where(m => m.Use is not null && own.Goods.ContainsKey(m.Id)).Select(m => m.Id).Take(BeltPlaces)];
+    /// <summary>The one at hand.</summary>
+    public string? AtHand { get => Belt is { Count: > 0 } belt ? belt.Contains(_atHand) ? _atHand : belt[0] : null; set => _atHand = value; }
+    private string? _atHand;
+    public void NextAtHand() { if (Belt is { Count: > 0 } belt && AtHand is { } now) _atHand = belt[(belt.ToList().IndexOf(now) + 1) % belt.Count]; }
+
+    /// <summary>Seconds until another potion can be drunk.</summary>
+    public double PotionReadyIn => Math.Max(0, _potionReadyAt - Time);
+    /// <summary>What the player is drinking right now.</summary>
+    public string? Taking => _taking;
+    /// <summary>A bandage or a spell is still working.</summary>
+    public bool Mending => Time < _mendUntil;
+
+    /// <summary>Use something that is carried. It is gone once it has worked, not before.</summary>
+    public ItemUse Use(string id)
+    {
+        if (Life.Belongings?.Goods.GetValueOrDefault(id) is not > 0 || _c.Materials[id].Use is not { } use) return ItemUse.NotHere;
+        if (Outfit.Helps(Life) <= 0) return ItemUse.NoHelp;
+        if (Stuck || Time < _busyUntil || Dodging || use.OnlyInPeace && !AtPeace) return ItemUse.NotNow;
+        if (use.Potion && PotionReadyIn > 0) return ItemUse.NotYet;
+        if (!Needs(use)) return ItemUse.NoNeed;
+        LowerGuard(); CurrentSwing = null;
+        if (use.Seconds <= 0) { Take(id, use); return ItemUse.Done; }
+        _taking = id; _takenAt = _busyUntil = Time + use.Seconds;
+        return ItemUse.Done;
+    }
+
+    private bool Needs(UseDef use)
+    {
+        var stats = LifeEngine.Derive(Life);
+        return use.Health > 0 && Life.Hp < stats.MaxHp - 1e-9 && !_own.StopsHealing(Status) && !(use.Over > 0 && Mending) || use.Motes > 0 && Life.Motes < stats.MaxMotes - 1e-9 || use.Ends.Any(_own.Has);
+    }
+
+    private void Take(string id, UseDef use)
+    {
+        Spend(Life.Belongings!, id, 1); if (use.Potion) _potionReadyAt = Time + Spec.Healing.PotionWaitSeconds;
+        var stats = LifeEngine.Derive(Life); var helps = Outfit.Helps(Life); Cure(use.Ends);
+        if (use.Over > 0) MendOver(use.Health * helps * stats.MaxHp, use.Over, use.OnlyInPeace); else Heal(use.Health * helps * stats.MaxHp);
+        Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes); Took?.Invoke(id);
+    }
+
+    private void StopTaking() { if (_taking is null) return; _taking = null; _busyUntil = Time; }
+
+    // ---- health ----------------------------------------------------------------------------
+
+    /// <summary>What healing magic of this power gives this body.</summary>
+    public double HealingOf(double power) => power * Spec.Healing.PerPower * LifeEngine.Derive(Life).AttackScalar;
+
+    /// <summary>Give the player health back. Returns how much of it there was room for.</summary>
+    private double Heal(double amount)
+    {
+        if (Fallen || amount <= 0 || _own.StopsHealing(Status)) return 0;
+        var room = Math.Min(amount, LifeEngine.Derive(Life).MaxHp - Life.Hp); if (room <= 0) return 0;
+        Life.Hp += room; Healed?.Invoke(room);
+        return room;
+    }
+
+    /// <summary>Heal bit by bit. A new one replaces the old.</summary>
+    private void MendOver(double amount, double seconds, bool onlyInPeace) { _mendUntil = Time + seconds; _mendPerSecond = amount / seconds; _mendInPeace = onlyInPeace; }
+
+    private void AdvanceHealing(double seconds)
+    {
+        if (_taking is { } id && Time >= _takenAt) { _taking = null; if (Life.Belongings?.Goods.ContainsKey(id) == true) Take(id, _c.Materials[id].Use!); }
+        if (Fallen || _mendInPeace && InFight) { _mendUntil = Math.Min(_mendUntil, Time); return; }
+        if (Time - seconds < _mendUntil && !_own.StopsHealing(Status)) Life.Hp = Math.Min(LifeEngine.Derive(Life).MaxHp, Life.Hp + _mendPerSecond * (Math.Min(Time, _mendUntil) - (Time - seconds)));
+    }
+
+    /// <summary>The spell that heals its own caster has left the hand. Healing magic burns the undead, though it never kills them.</summary>
+    private void MendSelf(SkillDef spell)
+    {
+        var amount = HealingOf(spell.Power!.Value * Outfit.FocusPower(Life, spell.Aspect)); CountUse(spell.Id);
+        if (Life.Race.Category == "undead") Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - amount); else Heal(amount);
+    }
+}

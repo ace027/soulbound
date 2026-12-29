@@ -97,7 +97,7 @@ public sealed partial class LiveCombat
 
     // ---- inside a fight ----------------------------------------------------------
 
-    private double Pace => (Holds("momentum") ? 1 + _momentum * Test.MomentumPerStack : 1) * SkillSpeed;
+    private double Pace => (Holds("momentum") ? 1 + _momentum * Test.MomentumPerStack : 1) * SkillSpeed * _own.Acts(Status);
     private double GiftGuardSeconds => Holds("read_the_blade") ? Test.ReadTheBladeGuardSeconds : 0;
     /// <summary>How long before a blow lands a guard raised now would still be a timed one.</summary>
     public double TimedGuardSeconds => (Life.Skills.ContainsKey("parry") ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds;
@@ -140,7 +140,7 @@ public sealed partial class LiveCombat
     {
         _lastStriker = foe; if (!Guarding) _momentum = 0;
         if (!Holds("second_wind") || _secondWindUsed || Life.Hp >= Value("belowHp") * stats.MaxHp) return;
-        _secondWindUsed = true; Life.Hp += Value("heal") * stats.MaxHp; Will = Math.Min(MaxWill, Will + Value("will"));
+        _secondWindUsed = true; Heal(Value("heal") * stats.MaxHp); Will = Math.Min(MaxWill, Will + Value("will"));
         PracticeGift(); GiftStirred?.Invoke("second_wind");
     }
 

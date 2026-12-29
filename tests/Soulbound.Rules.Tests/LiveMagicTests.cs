@@ -41,7 +41,7 @@ public class LiveMagicTests
     [Fact]
     public void EveryBoltIsStableCostsFiveMotesAndStaysInsideTheBasicBudget()
     {
-        Assert.Equal(Bolts, Start().Weavable.Select(s => s.Id));
+        Assert.Equal([.. Bolts, "mend"], Start().Weavable.Select(s => s.Id));
         foreach (var s in Start().Weavable) { Assert.True(s.Weave!.Stable, s.Id); Assert.Equal(5, s.Weave.Cost); Assert.InRange(s.Power!.Value + s.Weave.Burn, 1, TestData.Spec.PowerBudgets.ForTier("basic")); }
         Assert.Empty(ContentValidator.Validate(Content));
     }
@@ -126,7 +126,7 @@ public class LiveMagicTests
         double total = 0; const int casts = 300;
         for (var i = 0; i < casts; i++)
         {
-            var f = Start(i, id); var boar = Foe(); f.Engage(boar); f.Burned += (_, d) => total += d;
+            var f = Start(i, id); var boar = Foe(); f.Engage(boar); f.Harmed += (_, _, d) => total += d;
             var bolt = Cast(f, id); total += f.BoltLands(bolt, boar); Assert.Equal(0, f.BoltLands(bolt, boar)); Assert.Equal(id == "ember_bolt", f.Burning(boar)); Wait(f, 5); Assert.False(f.Burning(boar));
         }
         Assert.InRange(total / casts / Formulas.Damage(TestData.Spec.Combat, power, 1, Formulas.Mitigation(TestData.Spec.Combat, 10, 1)), 0.98, 1.02);
@@ -135,7 +135,7 @@ public class LiveMagicTests
     [Fact]
     public void ASecondEmberBoltRenewsTheBurnWithoutAddingUp()
     {
-        var f = Start("ember_bolt"); var boar = Foe(); var ticks = 0; f.Burned += (_, _) => ticks++;
+        var f = Start("ember_bolt"); var boar = Foe(); var ticks = 0; f.Harmed += (_, _, _) => ticks++;
         f.BoltLands(Cast(f, "ember_bolt"), boar); Wait(f, 0.8); f.BoltLands(Cast(f, "ember_bolt"), boar); Wait(f, 6); Assert.InRange(ticks, 4, 5);
     }
 
@@ -166,18 +166,18 @@ public class LiveMagicTests
     }
 
     [Theory]
-    [InlineData("ember_touch", 4)]
-    [InlineData("frost_grip", 6)]
-    [InlineData("static_palm", 6)]
-    public void ATouchIsOneBlowOfItsPowerPaidInMotes(string id, double cost)
+    [InlineData("ember_touch", 4, 4.5)]
+    [InlineData("frost_grip", 6, 6)]
+    [InlineData("static_palm", 6, 6)]
+    public void ATouchIsOneBlowOfItsPowerPaidInMotes(string id, double cost, double atOnce)
     {
         var f = Start(id); var boar = Foe(); f.Engage(boar); f.Advance(1); Assert.Equal([id], f.SkillBar); Assert.Equal(SkillUse.NoTarget, f.StartSkill(id, []));
         Assert.Equal(SkillUse.Started, f.StartSkill(id, [boar])); Assert.Equal(f.MaxMotes - cost, f.Life.Motes, 6); var next = boar.NextAttack;
-        Assert.InRange(f.TechniqueLands(boar) / Formulas.Damage(TestData.Spec.Combat, 6, 1, Formulas.Mitigation(TestData.Spec.Combat, 10, 1)), 0.84, 1.16); Assert.Equal(next, boar.NextAttack);
+        Assert.InRange(f.TechniqueLands(boar) / Formulas.Damage(TestData.Spec.Combat, atOnce, 1, Formulas.Mitigation(TestData.Spec.Combat, 10, 1)), 0.84, 1.16); Assert.Equal(next, boar.NextAttack);
     }
 
     [Fact]
-    public void LightFlareTakesNoPlaceOnTheBar() => Assert.Empty(Start("light_flare").SkillBar);
+    public void LightFlareHasAPlaceOnTheBar() => Assert.Equal(["light_flare"], Start("light_flare").SkillBar);
 
     [Fact]
     public void TheBarHasEightPlacesAndKeepsTheLastForTheSpellBeingLearned()
