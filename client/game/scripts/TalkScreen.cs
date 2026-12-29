@@ -16,7 +16,7 @@ public partial class TalkScreen : CanvasLayer
     private string _called = "";
     private Control _all = null!;
     private GridContainer _choices = null!;
-    private Label _feels = null!, _traits = null!, _says = null!, _note = null!, _head = null!;
+    private Label _feels = null!, _traits = null!, _role = null!, _says = null!, _note = null!, _head = null!;
     private RequestDef? _asking;
     private bool _giving;
     private float _age;
@@ -26,6 +26,8 @@ public partial class TalkScreen : CanvasLayer
     /// <summary>Something was decided by chance, or given away. It is saved before it is shown.</summary>
     public event Action? Decided;
     public event Action<EncounterSummary>? Gained;
+    /// <summary>The player wants to see what the trader at the gate has.</summary>
+    public event Action? Trade;
     /// <summary>What can be pressed now, by the ids below.</summary>
     internal Dictionary<string, Button> Choices { get; } = [];
     internal string Says => _says.Text;
@@ -38,7 +40,7 @@ public partial class TalkScreen : CanvasLayer
     {
         _content = content; _fight = fight; _who = who; _called = called; Layer = 4;
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
-        var name = Hud.Text(Hud.Title, 28, Hud.Ink); name.Text = called; var role = Hud.Text(Hud.Strong, 13, Hud.Gold); role.Text = Say("heading_role", content.Name("role", who.Role), content.Name("faction", who.Faction)); role.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        var name = Hud.Text(Hud.Title, 28, Hud.Ink); name.Text = called; var role = Hud.Text(Hud.Strong, 13, Hud.Gold); role.Text = Say("heading_role", content.Name("role", who.Role), content.Name("faction", who.Faction)); _role = role; role.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         _feels = Hud.Text(Hud.Body, 14, new Color("dde3f0")); _traits = Hud.Text(Hud.Body, 14, Hud.Dim); _says = Ui.Para("", Hud.Ink, 19); _says.CustomMinimumSize = new Vector2(1000, 54); _note = Hud.Text(Hud.Strong, 13, Hud.Gold); _note.CustomMinimumSize = new Vector2(0, 18); _head = Hud.Text(Hud.Strong, 13, Hud.Dim);
         _choices = new GridContainer { Columns = 4, MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 108) }; _choices.AddThemeConstantOverride("h_separation", 10); _choices.AddThemeConstantOverride("v_separation", 8);
         var card = Ui.Panel(Hud.Stack<HBoxContainer>(18, name, role), Hud.Stack<HBoxContainer>(22, _feels, _traits), _says, Hud.Stack<HBoxContainer>(18, _head, _note), _choices); Ui.Pin(_all, card, 0.5f, 1, new Vector2(-542, -296), new Vector2(1084, 276));
@@ -64,6 +66,7 @@ public partial class TalkScreen : CanvasLayer
     private void Refresh()
     {
         var feels = People.Feels(Life, _who); var regard = People.Regard(Life, _who); var own = Life.People.TryGetValue(_who.Id, out var known) && known.Memories.Count > 0;
+        _role.Text = Say("heading_role", _content.Name("role", _who.Role), _content.Name("faction", _who.Faction)) + "  ·  " + Soulbound.Game.Main.Standing.Tier(_content, Reputation.TierOf(Life, _who.Faction));
         _feels.Text = Say(feels == Feeling.Stranger && !own && regard != 0 ? regard > 0 ? "feeling.heard_good" : "feeling.heard_bad" : $"feeling.{feels.ToString().ToLowerInvariant()}");
         _traits.Text = known is { Seen.Count: > 0 } ? Say("traits", string.Join(", ", _who.Traits.Where(known.Seen.Contains).Select(t => _content.Name("trait", t).ToLowerInvariant()))) : Say("traits.none");
     }
@@ -78,6 +81,7 @@ public partial class TalkScreen : CanvasLayer
             var use = _fight.MayAsk(_who, r); if (use == TalkUse.ToldAlready) may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}.again"), null, true, () => { Tell(_content.Text("person", _who.Id, r.Id)); Main(); }));
             else may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}"), use == TalkUse.AskedToday ? Say("ask.today") : null, use == TalkUse.Done, () => Ask(r)));
         }
+        if (_who.Role == "gate_trader" && Life.Belongings is not null && Merchant.Serves(Life, outside: true)) may.Add(("trade", Say("trade"), null, true, () => Trade?.Invoke()));
         if (Life.Belongings is not null) may.Add(("gift", Say("gift"), Life.People.TryGetValue(_who.Id, out var known) && known.GiftDay == People.DayOf(Life) ? Say("gift.today") : null, known?.GiftDay != People.DayOf(Life), Gifts));
         may.Add(("leave", Say("leave"), null, true, () => Closed?.Invoke())); Offer([.. may]);
     }
@@ -122,13 +126,14 @@ public partial class TalkScreen : CanvasLayer
         Decided?.Invoke(); var own = (string[])["greedy", "suspicious", "humble"]; Tell(own.FirstOrDefault(_who.Traits.Contains) is { } t ? Say($"gift.thanks.{t}") : Say($"gift.thanks.{Turn(2)}")); After(before); Main();
     }
 
-    private (Feeling Feels, int Memories) Then() => (People.Feels(Life, _who), Life.People.TryGetValue(_who.Id, out var known) ? People.Regard(Life, _who) * 100 + known.Memories.Count : 0);
+    private (Feeling Feels, int Memories, double Standing) Then() => (People.Feels(Life, _who), Life.People.TryGetValue(_who.Id, out var known) ? People.Regard(Life, _who) * 100 + known.Memories.Count : 0, Reputation.Of(Life, _who.Faction));
 
     /// <summary>Say when something changed between them.</summary>
-    private void After((Feeling Feels, int Memories) before)
+    private void After((Feeling Feels, int Memories, double Standing) before)
     {
         var now = Then(); if (now.Feels != before.Feels) _note.Text = Say(now.Feels switch { Feeling.CloseFriend => "close_friend_now", Feeling.Friend => "friend_now", Feeling.Enemy => "enemy_now", _ => "remembers" }, _called);
         else if (now.Memories != before.Memories) _note.Text = Say(Life.People[_who.Id].Memories[^1].Kind == "talk" ? "talked" : "remembers", _called);
+        if (now.Standing - before.Standing is not 0 and var by) _note.Text += (_note.Text == "" ? "" : "  ·  ") + Soulbound.Game.Main.Standing.Changed(_content, _who.Faction, by);
     }
 
     private void Offer(params (string Id, string Words, string? Under, bool May, Action Then)[] all)

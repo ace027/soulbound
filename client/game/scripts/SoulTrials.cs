@@ -45,7 +45,7 @@ public partial class Main
         async Task Play()
         {
             var born = _player.Aura.Tint; Check($"a new soul is pale: #{born.ToHtml(false)}", Now().First is null && born.S < 0.1f);
-            var boar = _creatures[1]; Stand(boar.Position + new Vector3(0, 0, -2.2f), 0); boar.Provoke(); boar.Foe.Hp = 12; var struck = false; _player.Struck += (_, _, _) => struck = true;
+            var boar = _creatures[1]; Stand(boar.Position + new Vector3(0, 0, -2.2f), 0); boar.Provoke(); boar.Foe.Hp = 1; var struck = false; _player.Struck += (_, _, _) => struck = true;
             await Run(6, () => new Intent { Attack = true }, () => struck); await Save("1-first-blow");
             await Run(8, () => { _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp; return new Intent { Attack = !_fight.InFight || boar.Position.DistanceTo(_player.Position) < 3, Move = boar.Position.DistanceTo(_player.Position) > 2 ? (boar.Position - _player.Position) with { Y = 0 } : Vector3.Zero }; }, () => !boar.Foe.Alive); _fight.Advance(30); await Run(0.1f);
             Check($"one won fight colors it a little: {Now().First}, {Now().Fullness:0.00} of the soul", Now().First == "battle" && Now().Fullness is > 0 and < 0.5);
@@ -54,7 +54,7 @@ public partial class Main
             await Run(0.4f); Live("melee", 40); var before = _player.Aura.Tint; Glow(0.6f); var soon = Apart(_player.Aura.Tint, before); Glow(12); var fighter = _player.Aura.Tint;
             Check($"it eases into its new color: #{before.ToHtml(false)} moved {soon:0.00} in half a second and {Apart(fighter, before):0.00} in twelve", soon < 0.4f * Apart(fighter, before)); await Save("2-fighter");
             Live("magic", 60); Glow(12); Check($"more magic than fighting turns it: {Now().First}, touched with {Now().Second}, #{_player.Aura.Tint.ToHtml(false)}", Now().First == "weaving" && Apart(_player.Aura.Tint, fighter) > 0.3f);
-            Live("mercy", 12); Live("cruelty", 12); Glow(8); Check($"mercy {Now().Mercy:0.00} and cruelty {Now().Cruelty:0.00} both stay", Now() is { Mercy: > 0.2, Cruelty: > 0.2 }); await Save("3-weaver-mercy-cruelty");
+            _fight.Life.Mercy = _fight.Life.Cruelty = 20; Glow(8); Check($"mercy {Now().Mercy:0.00} and cruelty {Now().Cruelty:0.00} both stay", Now() is { Mercy: > 0.2, Cruelty: > 0.2 }); await Save("3-weaver-mercy-cruelty");
             OpenSkills(); if (_skills is not null) { await Run(0.5f); await Save("4-skills-page"); CloseSkills(); } Check("the skills page opened", _skills is null);
 
             _tryGifts = false;   // so that keys reach the game

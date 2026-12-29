@@ -121,10 +121,13 @@ public sealed partial class LiveCombat
         if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * _own.Deals(Status) * (physical ? SkillDamage() : 1);
+        if (JustGaveUp(foe)) return 0;
         if (!lingers) damage *= Critical(foe, critical);
         foe.Hp -= damage; if (_ailing.TryGetValue(foe, out var ails)) Wake(ails);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
         if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); }
+        NearlyBeaten(foe);
+        Wrong(foe);
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
         if (blow) GiftAfterHit(foe);
         CountBlow(foe, physical && !lingers, offFace);
@@ -168,13 +171,13 @@ public sealed partial class LiveCombat
     // ---- the creatures -------------------------------------------------------
 
     /// <summary>A creature turns on the player. It can't land a blow for a moment, the same moment as in the simulator.</summary>
-    public void Engage(Foe foe) { if (foe.Alive && !Fallen) { Join(foe); _caught = null; } }
+    public void Engage(Foe foe) { if (!foe.Alive || Fallen) return; ComesForMe(foe); Join(foe); _caught = null; }
 
     /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing. A guard works against spells and spirits as well, but only melee blows teach Parry or can be answered with it.</summary>
     public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true)
     {
-        if (!foe.Alive || Fallen) return null;
-        Join(foe); _caught = null;
+        if (!foe.Fights || Fallen) return null;
+        ComesForMe(foe); Join(foe); _caught = null;
         if (Time < foe.NextAttack || HelplessFor(foe) > 0) return null;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe);
         if (Untouchable) return new Blow(BlowOutcome.Missed, 0, false);
@@ -255,7 +258,7 @@ public sealed partial class LiveCombat
         AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); AdvanceWater(seconds); AdvanceStealth(); CatchBreath(); FeelAdrenaline();
 
         var standing = _foes.Count(f => f.Alive);
-        if (standing > 1) GainWill(Math.Min(standing - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
+        var fighting = _foes.Count(f => f.Fights); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
         if (InFight && (standing == 0 && !Hurting || Fallen || Time - Math.Max(_lastBlow, _fightStart) >= Live.LeaveFightSeconds)) return EndFight();
         if (InFight || Fallen || Borrowing) return null;
 
@@ -271,15 +274,15 @@ public sealed partial class LiveCombat
         _result.Seconds = Time - _fightStart;
         _result.FinalHp = Life.Hp;
         _result.Died = Fallen;
-        _result.Won = !Fallen && pack.All(f => !f.Alive);
+        LetTheRestGo(); _result.Won = !Fallen && pack.All(f => !f.Alive);
         _result.Fled = !Fallen && !_result.Won;
         CountEscape();
         var level = Life.LifeLevel;
-        var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region }, _startHpFraction, _rng);
+        var summary = Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Daytime = AtNight?.Invoke() != true }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
-        CountFight(); Spoils(summary);
-        _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _ailing.Clear();
+        CountFight(); Spoils(summary); Settle();
+        _foes.Clear(); _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); _ailing.Clear(); _gaveUp.Clear();
         return summary;
     }
 

@@ -7,6 +7,7 @@
       "family": "people",
       "tier": "lesser",
       "behavior": "swarm",
+      "givesUp": "surrenders",
       "power": "will",
       "tags": [
         "humanoid",
@@ -26,6 +27,7 @@
       "family": "people",
       "tier": "elite",
       "behavior": "bruiser",
+      "givesUp": "surrenders",
       "power": "will",
       "tags": [
         "humanoid",
@@ -50,6 +52,7 @@
         "humanoid",
         "magic"
       ],
+      "faction": "the_crown",
       "wears": ["staff", "wand", "robes"],
       "regions": [
         "sunfields"
@@ -66,6 +69,7 @@
       "family": "people",
       "tier": "champion",
       "behavior": "ambusher",
+      "givesUp": "surrenders",
       "power": "will",
       "tags": [
         "humanoid",

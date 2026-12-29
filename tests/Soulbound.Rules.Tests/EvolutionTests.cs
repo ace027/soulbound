@@ -153,8 +153,8 @@ public class EvolutionTests
     public void CommonTongueBelongsToTheHobgoblinOnly()
     {
         var mage = Content.Creatures["battlemage"]; var f = AtTheGate("goblin", "combat", "exploration"); Assert.True(mage.AttacksFirst(f.Life));
-        f.Evolve("hobgoblin"); Assert.True(Evolution.WelcomeInTowns(f.Life)); Assert.False(mage.AttacksFirst(f.Life));
-        f = AtTheGate("goblin", "combat", "exploration"); f.Evolve("goblin_sneak"); Assert.False(Evolution.WelcomeInTowns(f.Life)); Assert.True(mage.AttacksFirst(f.Life));
+        f.Evolve("hobgoblin"); Assert.True(Reputation.TownOpen(f.Life)); Assert.False(mage.AttacksFirst(f.Life));
+        f = AtTheGate("goblin", "combat", "exploration"); f.Evolve("goblin_sneak"); Assert.False(Reputation.TownOpen(f.Life)); Assert.True(mage.AttacksFirst(f.Life));
         Assert.False(mage.AttacksFirst(NewLife("human")));
     }
 
@@ -196,7 +196,7 @@ public class EvolutionTests
         var f = AtTheGate("goblin", "combat"); f.Evolve("hobgoblin"); var room = new MemoryStream(); SavedLife.Write(f.Life, new BinaryWriter(room)); var saved = room.ToArray();
         LifeState Read(byte[] b) => SavedLife.Read(Content, new BinaryReader(new MemoryStream(b)));
         Assert.Equal(["hobgoblin"], Read(saved).FormsTaken); Assert.Equal("Hobgoblin", Evolution.Name(Read(saved)));
-        var older = saved[..^(4 + 1 + "hobgoblin".Length + 1)]; older[0] = 2; Assert.Equal(["hobgoblin"], Read(older).FormsTaken); Assert.True(Evolution.WelcomeInTowns(Read(older)));
+        var older = saved[..^(4 + 1 + "hobgoblin".Length + 1)]; older[0] = 2; Assert.Equal(["hobgoblin"], Read(older).FormsTaken); Assert.True(Reputation.TownOpen(Read(older)));
     }
 
     [Fact]

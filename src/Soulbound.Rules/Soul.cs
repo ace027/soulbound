@@ -11,9 +11,11 @@ public sealed class SoulRecord
     public List<string> PendingEchoes { get; } = [];
     public string? RaceInfluenceCategory { get; set; }
     public HashSet<string> Codex { get; } = new();
-    /// <summary>Karma belongs to the soul and is built from the moral tags of every life (Factions tab).</summary>
+    /// <summary>Karma belongs to the soul and is built from the merciful and cruel deeds of every life: see <see cref="Karma"/>.</summary>
     public double Mercy { get; set; }
     public double Cruelty { get; set; }
+    /// <summary>What each faction remembers of this soul from its past lives, for good and for ill (Factions tab, Faction legacy).</summary>
+    public Dictionary<string, double> Legacy { get; } = new();
     /// <summary>How much of the soul each way of living has filled, over every life. It only colors its light: see <see cref="SoulLight"/>.</summary>
     public Dictionary<string, double> Ways { get; } = new();
 
@@ -88,7 +90,7 @@ public static class SoulEngine
         soul.LifetimeEssence += earned;
         soul.EssenceBank = (c.Config.Assumed.Essence.UnspentEssenceCarriesOver ? soul.EssenceBank : 0) + earned;
         foreach (var id in life.Skills.Keys) soul.Codex.Add(id);
-        soul.Mercy += life.Lifetime.GetValueOrDefault("mercy"); soul.Cruelty += life.Lifetime.GetValueOrDefault("cruelty");
+        soul.Mercy += life.Mercy; soul.Cruelty += life.Cruelty; Reputation.Remember(soul, life);
         SoulLight.Keep(c, soul, life);
         soul.LastKiller = killedBy is not null && c.Creatures.ContainsKey(killedBy) ? killedBy : null;
         soul.PendingEchoes.Clear(); soul.AffinityMemory.Clear(); soul.RaceInfluenceCategory = null;

@@ -16,11 +16,6 @@ public static class Evolution
     /// <summary>What this life is called: its form once it has evolved, its race before.</summary>
     public static string Name(LifeState l) => l.FormId == l.Race.Id ? l.Content.Name("race", l.Race.Id) : l.Content.Name("form", l.FormId);
 
-    /// <summary>Common Tongue belongs to the Hobgoblin and what grows from it. Other Goblins stay unwelcome.</summary>
-    public static bool WelcomeInTowns(LifeState l) => !l.Race.HostileInTowns || l.FormsTaken.Contains(TownForm);
-    /// <summary>The form that opens the towns to a race they turn on.</summary>
-    public const string TownForm = "hobgoblin";
-
     /// <summary>Stand Fast: a guarding Shieldbearer isn't pushed. The damage is the same.</summary>
     public static bool StandsFast(LifeState l) => l.FormsTaken.Contains("shieldbearer");
 
@@ -40,7 +35,7 @@ public static class Evolution
     private static bool Possible(ContentSet c, RaceDef race, Clause cl)
     {
         var here = c.Config.Assumed.Slice.Deeds;
-        if (cl.PacifismGte is not null || cl.Owns is not null) return false;   // nothing can be spared here, and no form asks for a skill yet
+        if (cl.Owns is not null) return false;   // no form asks for a skill yet
         if (cl.TopAffinityAny is { } tags && !tags.Any(t => here.Affinities.Contains(t) || t == "absorb" && race.Kind == "slime")) return false;
         if (cl.Counter is { } counter && !(here.Counters.Contains(counter) || counter == Counters.Absorbs && race.Kind == "slime")) return false;
         if (cl.Distinct is { } set && here.Distinct.GetValueOrDefault(set) < cl.DistinctGte) return false;

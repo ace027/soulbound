@@ -75,6 +75,13 @@ public sealed class LifeState
     public Belongings? Belongings { get; set; }
     /// <summary>What has passed between this life and the people it has met. They know the life, not the soul: the next one starts as a stranger.</summary>
     public Dictionary<string, Acquaintance> People { get; } = [];
+    /// <summary>Where this life stands with each faction. See <see cref="Reputation"/>.</summary>
+    public Dictionary<string, Standing> Standings { get; } = [];
+    /// <summary>The merciful and cruel deeds of this life, and the days of the last everyday mercy and of the last killing of someone who had surrendered. They join the soul's own tallies when the life ends: see <see cref="Karma"/>.</summary>
+    public double Mercy { get; set; }
+    public double Cruelty { get; set; }
+    public int KindDay { get; set; } = -1;
+    public int HeartlessDay { get; set; } = -1;
 
     /// <summary>All XP this life has earned, whatever it was spent on (a diagnostic; levels spend it).</summary>
     public double XpEarned { get; set; }
@@ -127,6 +134,7 @@ public static class LifeEngine
             if (race.LockedSkill.Id == "grudge" && soul.LastKiller is { } killer) life.AddDistinct(Counters.KillerSet, killer);
             if (soul.PendingTitle is { } title) { life.Titles.Add(title); life.ChosenTitle = title; }
         }
+        Reputation.Begin(life, soul);
         var st = Derive(life);
         life.Hp = st.MaxHp; life.Motes = st.MaxMotes;
         return life;
@@ -420,7 +428,7 @@ public static class LifeEngine
         var form = choose is null ? options[0] : choose(options);
         l.Stage = form.Stage; l.FormId = form.Id; l.FormLevel = 1; l.FormXp = 0; l.Form.Clear();
         l.Counters[Counters.FormKills] = 0;
-        l.Evolutions++; l.RaceSkills++; l.FormsTaken.Add(form.Id);
+        l.Evolutions++; l.RaceSkills++; l.FormsTaken.Add(form.Id); Reputation.Took(l, form.Id);
         l.DeedBonus += l.Content.Config.Assumed.Essence.DeedBonuses.GetValueOrDefault("evolution");
         l.StageLog.Add(new StageReach(form.Stage, l.PlayMinutes, l.ClockMinutes, l.LifeLevel));
         var st = Derive(l); l.Hp = st.MaxHp; l.LingeringDamage = 0; // evolving fully heals

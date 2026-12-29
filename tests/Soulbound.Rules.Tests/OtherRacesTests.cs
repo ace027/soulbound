@@ -54,7 +54,7 @@ public class OtherRacesTests
         var r = Content.Races[id];
         Assert.Equal((number, category, start, rarity, forms), (r.Number, r.Category, r.StartClass, r.Rarity, r.Forms.Count));
         Assert.Equal(category == "spirit" ? "spirit" : "body", r.Kind);
-        Assert.Equal(category == "monster", r.HostileInTowns);
+        Assert.Equal(category is "monster" or "undead" or "dragonkin" && id != "dragonblood", !Reputation.TownOpen(NewLife(id)));
         Assert.Equal((skill, skillNumber), (r.LockedSkill.Id, r.LockedSkill.Number!.Value));
         Assert.Equal((bonusTags, 0.25), (string.Join(",", r.AffinityBonusTags.Order()), r.AffinityBonus));
         foreach (var key in new[] { $"race.{id}.name", $"race.{id}.hardLimit", $"skill.{skill}.name", $"skill.{skill}.effect" }.Concat(r.Forms.SelectMany(f => new[] { $"form.{f.Id}.name", $"form.{f.Id}.condition", $"form.{f.Id}.gains" })))

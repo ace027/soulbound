@@ -140,14 +140,16 @@ public sealed partial class LiveCombat
 
     // ---- with a merchant ---------------------------------------------------------------------------
 
-    private ItemUse Trades(out Belongings own) { own = Life.Belongings!; return !AtPeace ? ItemUse.NotNow : own is null || !Merchant.Serves(Life) ? ItemUse.NotHere : ItemUse.Done; }
+    // The caller knows which merchant stands here, and asks Merchant.Serves before it opens a stall. This only makes sure that nobody at all sells to the Hunted.
 
-    public ItemUse Buy(MaterialDef m) => Buy(m.Sold, Merchant.Asks(_c, m), Outfit.Weight(_c, m), own => own.Goods[m.Id] = own.Goods.GetValueOrDefault(m.Id) + 1);
+    private ItemUse Trades(out Belongings own) { own = Life.Belongings!; return !AtPeace ? ItemUse.NotNow : own is null || !Merchant.Serves(Life, outside: true) ? ItemUse.NotHere : ItemUse.Done; }
+
+    public ItemUse Buy(MaterialDef m) => Buy(m.Sold, Merchant.Asks(Life, m), Outfit.Weight(_c, m), own => own.Goods[m.Id] = own.Goods.GetValueOrDefault(m.Id) + 1);
     /// <summary>Buy a new piece like the one in the merchant's stock.</summary>
     public ItemUse Buy(Gear like)
     {
         var sold = Merchant.Gear(_c).Find(g => (g.Kind, g.Material, g.Quality, g.Aspect) == (like.Kind, like.Material, like.Quality, like.Aspect));
-        return Buy(sold is not null, sold is null ? 0 : Merchant.Asks(_c, sold), sold is null ? 0 : Outfit.Weight(_c, sold), own => own.Bag.Add(sold!));
+        return Buy(sold is not null, sold is null ? 0 : Merchant.Asks(Life, sold), sold is null ? 0 : Outfit.Weight(_c, sold), own => own.Bag.Add(sold!));
     }
     private ItemUse Buy(bool sold, int price, double weight, Action<Belongings> give)
     {
@@ -178,7 +180,7 @@ public sealed partial class LiveCombat
     {
         if (Trades(out var own) is not ItemUse.Done and var why) return why;
         if (!own.All.Contains(g)) return ItemUse.NotHere; if (g.Condition >= 1) return ItemUse.NoNeed;
-        var cost = Merchant.RepairCost(_c, g); if (own.Coin < cost) return ItemUse.TooPoor;
+        var cost = Merchant.RepairCost(Life, g); if (own.Coin < cost) return ItemUse.TooPoor;
         own.Coin -= cost; g.Condition = 1;
         return ItemUse.Done;
     }

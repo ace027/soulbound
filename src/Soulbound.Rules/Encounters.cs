@@ -3,6 +3,8 @@ namespace Soulbound.Rules;
 public sealed class EncounterSummary
 {
     public int Kills { get; set; }
+    /// <summary>How many gave up and were let go.</summary>
+    public int Spared { get; set; }
     public double Xp { get; set; }
     public int LevelsGained { get; set; }
     public List<string> NewSkills { get; } = [];
@@ -113,10 +115,18 @@ public static class Encounters
             var outcome = res.FinalHp / st.MaxHp < spec.Affinity.Risk.LowHpThreshold ? spec.Affinity.Outcome.NarrowEscape : spec.Affinity.Outcome.Success;
             var ev = LifeEngine.AddEvent(l, tags, spec.Affinity.Base["kill"], risk, Formulas.Context("defeat", foe.Def.Id, o.Region.Id), outcome, tierIdx + 1);
 
-            var ts = asm.Combat.CreatureTiers[foe.Def.Tier];
-            var xp = ts.Xp * (1 + asm.Xp.PerEnemyLevel * (foe.Level - 1));
-            sum.Xp += xp + ev.Xp;   // enemy XP, plus the event's own XP from every affinity event (Numbers tab)
+            if (foe.GaveUp && foe.Def.Surrenders) Karma.Heartless(l);
+            sum.Xp += CreatureXp(foe) + ev.Xp;   // enemy XP, plus the event's own XP from every affinity event (Numbers tab)
         }
+        // --- those who gave up and were let go: a fight won without a death (Numbers tab, Sparing and promises)
+        foreach (var foe in res.Spared)
+        {
+            sum.Spared++; l.Bump(Counters.Spares); if (!o.Daytime) l.Bump(Counters.NightSpares);
+            if (foe.Def.Surrenders) Karma.Kindness(l);
+            var risk = Formulas.Risk(spec.Affinity.Risk, startHpFraction, pack.Count - 1, Math.Max(0, foe.Level - l.LifeLevel));
+            sum.Xp += CreatureXp(foe) + LifeEngine.AddEvent(l, ["mercy"], spec.Affinity.Base["spare"], risk, Formulas.Context("spare", foe.Def.Id, o.Region.Id), spec.Affinity.Outcome.Success, TierOf(foe)).Xp;
+        }
+        double CreatureXp(Foe foe) => asm.Combat.CreatureTiers[foe.Def.Tier].Xp * (1 + asm.Xp.PerEnemyLevel * (foe.Level - 1));
         if (res.Fled && pack.Count > 0)   // a failed delve still teaches a little
         {
             var fled = LifeEngine.AddEvent(l, new[] { "combat", pack[0].Def.Tags.FirstOrDefault() ?? "combat" }, spec.Affinity.Base["kill"], rank, Formulas.Context("flee", species, o.Region.Id), spec.Affinity.Outcome.Failure, TierOf(pack[0]));

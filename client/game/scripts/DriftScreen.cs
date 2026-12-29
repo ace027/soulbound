@@ -173,6 +173,9 @@ public partial class DriftScreen : CanvasLayer
         var left = Hud.Stack<VBoxContainer>(14,
             Ui.Panel(Ui.Header(Say("keeps"), Hud.Dim), Row(Say("depth"), $"{record.Depth}"), Row(Say("codex"), $"+{_soul.NewInCodex}"), Row(Say("lives"), $"{record.Lives}"), Row(Say("essence_earned"), $"+{_soul.Earned:0}")),
             Ui.Panel(Ui.Header(Say("left"), Hud.Dim), Ui.Para(Say("left_level", life.LifeLevel), new Color("c3cadb"), 13), Ui.Para(Say("left_skills", skills), new Color("c3cadb"), 13), Ui.Para(Say("left_gear"), new Color("c3cadb"), 13)));
+        // Where the soul itself is known by now, for good or ill, the strongest first.
+        if (record.Legacy.Where(l => Math.Abs(l.Value) >= 1).OrderByDescending(l => Math.Abs(l.Value)).ThenBy(l => l.Key, StringComparer.Ordinal).Take(3).ToList() is { Count: > 0 } known)
+            left.AddChild(Ui.Panel([Ui.Header(Say("known"), Hud.Dim), .. known.Select(l => Row(_content.Name("faction", l.Key), Main.Standing.Number(Math.Round(l.Value))))]));
         if (_light) left.AddChild(SoulAura.Panel(_content, SoulLight.Of(_content, record, null)));
         if (_soul.FirstDeath) left.AddChild(Ui.Panel(Ui.Para(Say("lesson"), new Color("cfe0ff"), 13)));
         var gone = left.GetChild(1).GetChild(0);
