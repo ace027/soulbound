@@ -220,7 +220,7 @@ public sealed class RaceSkillDef
     public RacePuppets? Puppets { get; set; }
     /// <summary>Status effects that it ends.</summary>
     public string[] Cures { get; set; } = [];
-    /// <summary>One of these at random instead of <see cref="Effects"/>.</summary>
+    /// <summary>One of these at random instead of <see cref="Effects"/>, never on an ally.</summary>
     public string[] OneOf { get; set; } = [];
     /// <summary>It makes its bearer's Anchor of this, at once: "shadow", or "object" for a thing that an ally can carry.</summary>
     public string? AnchorsIn { get; set; }
@@ -335,7 +335,7 @@ public sealed class RaceSkillDef
     public bool ChangesCompound { get; set; }
     /// <summary>Whoever it slows or chills can't be healed.</summary>
     public bool SlowedDontHeal { get; set; }
-    /// <summary>Whoever strikes a sleeper of its falls asleep too.</summary>
+    /// <summary>Whoever strikes a sleeper of its falls asleep too, but never an ally.</summary>
     public bool SleepSpreads { get; set; }
     /// <summary>It is born with every region's map, its herbs and ore, and the names of its people.</summary>
     public bool KnowsTheLands { get; set; }

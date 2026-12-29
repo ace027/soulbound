@@ -162,13 +162,16 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     /// <summary>The share of their health that allies this near get back each second.</summary>
     public double AlliesMend(double meters) => Best(All(s => s.AlliesMend).Where(m => meters <= m.Meters).Select(m => m.PerSecond));
     /// <summary>An ally this near would die. The share of health they keep instead, or null. Once per in-game day.</summary>
-    public double? Saves(double meters)
+    /// <param name="saved">Another death save has fired for that ally in this fight.</param>
+    public double? Saves(double meters, bool saved = false)
     {
-        if (Skills.FirstOrDefault(s => s.Saves is { } x && meters <= x.Meters) is not { } s || record.UsedOn.GetValueOrDefault(s.Id, -1) == Today) return null;
+        if (saved) return null; if (Skills.FirstOrDefault(s => s.Saves is { } x && meters <= x.Meters) is not { } s || record.UsedOn.GetValueOrDefault(s.Id, -1) == Today) return null;
         record.UsedOn[s.Id] = Today; return s.Saves!.Health;
     }
     public RaceObjects? Objects => All(s => s.Objects).LastOrDefault();
     public RacePuppets? Puppets => All(s => s.Puppets).LastOrDefault();
+    /// <summary>Whether its spores can lead this foe. The caller knows whether they have reached it.</summary>
+    public bool MayPuppet(Foe foe, bool asleep) => Puppets is { } p && SpiritBody.MayTake(foe, p.Tiers, p.Below, asleep);
     /// <summary>Whether iron hurts it now, after touching it for so long.</summary>
     public bool IronBurns(double seconds) => Body.IronTaken is > 1 && seconds >= (Body.IronAfterSeconds ?? 0);
 

@@ -11,13 +11,18 @@ public sealed class SpiritSpec
     public double EchoShare { get; set; }
     public double EchoSeconds { get; set; }
     public int EchoesAtAPlace { get; set; }
-    /// <summary>In-game days until a place has its echoes again, and the real minutes that the fear of a fight with a death in it stays.</summary>
+    /// <summary>In-game days until a place has its echoes again, and the real minutes that the fear of a fight with a death in it stays: one echo, however many died.</summary>
     public double EchoDays { get; set; }
     public double FightEchoMinutes { get; set; }
     /// <summary>What it has left when it is back at its Anchor.</summary>
     public double ReformsWith { get; set; }
     public double AnchorHealth { get; set; }
     public double AnchorMinutes { get; set; }
+    /// <summary>What each dispersal costs the Anchor, as a share of its health, at a shrine too, and the in-game days without one after which it is whole again. When the last of it goes, the life ends.</summary>
+    public double AnchorLosesEachTime { get; set; }
+    public double AnchorMendsDays { get; set; }
+    /// <summary>The kinds of echo, and the tags that eating one feeds.</summary>
+    public Dictionary<string, string[]> Echoes { get; set; } = [];
     /// <summary>From this Manifestation on it can take over things and creatures.</summary>
     public double PossessesFrom { get; set; }
     /// <summary>Wind scatters a body that it scatters down to this, and holds it there for so long.</summary>
@@ -45,6 +50,9 @@ public sealed class SpiritRecord
     public double Faded { get; set; }
     /// <summary>Minutes for which it doesn't fade, wherever it goes.</summary>
     public double RootedFor { get; set; }
+    /// <summary>The share of its health that the Anchor has left, and the minute of the life's clock at which it last lost some.</summary>
+    public double Anchor { get; set; } = 1;
+    public double AnchorHurtAt { get; set; } = double.NegativeInfinity;
 }
 
 /// <summary>Where a spirit is, as far as its body asks. The caller knows the world.</summary>
@@ -69,6 +77,8 @@ public sealed class SpiritBody(LifeState life, RacePowers powers, SpiritRecord r
     public bool Dispersed => record.Resonance <= 0;
     /// <summary>It can touch, carry and cast in the world.</summary>
     public bool Touches => record.Manifestation >= Known.DrainStartsAbovePercent;
+    /// <summary>The dangers of the land pass a spirit by while it is in the astral plane.</summary>
+    public bool InReachOfHazards => Touches;
     public bool CanPossess => record.Manifestation >= Rules.PossessesFrom;
     /// <summary>What it still does and heals, far from any wood.</summary>
     public double Strength => 1 - record.Faded;
@@ -107,6 +117,8 @@ public sealed class SpiritBody(LifeState life, RacePowers powers, SpiritRecord r
         record.Manifestation = Math.Min(record.Manifestation, Rules.ScattersTo); record.Scattered = Rules.ScatterSeconds;
     }
 
+    /// <summary>What eating an echo of this kind feeds, as any other deed would.</summary>
+    public string[] EchoFeeds(string kind) => Rules.Echoes[kind];
     /// <summary>One echo, taken in whole. A Lamplight's own light, for one, makes more of it.</summary>
     /// <param name="near">What the echo lies near: "light", or nothing.</param>
     /// <returns>The Resonance it gave.</returns>
@@ -130,15 +142,28 @@ public sealed class SpiritBody(LifeState life, RacePowers powers, SpiritRecord r
     public bool Pays(double cost) { if (record.Resonance <= cost || !Touches) return false; record.Resonance -= cost; return true; }
     public void Give(double resonance) => record.Resonance = Math.Clamp(record.Resonance + resonance, 0, Most);
 
-    /// <summary>It comes back at its Anchor. With that destroyed, the life is over, and this isn't called. The caller lets one in-game day pass on the body's clock at once.</summary>
-    public void Reform() { record.Resonance = Most * Rules.ReformsWith; record.Manifestation = record.Target = 0; record.Scattered = 0; }
+    /// <summary>What is left of the Anchor, mended if nothing took any of it for long enough.</summary>
+    public double Anchor => life.ClockMinutes - record.AnchorHurtAt >= Rules.AnchorMendsDays * _c.Config.Spec.Time.InGameDayRealMinutes && record.Anchor > 0 ? 1 : record.Anchor;
+    /// <summary>A foe strikes at the Anchor. False if that was the last of it: a spirit that is dispersed then is dead, and any other has to find a new one.</summary>
+    public bool AnchorStruck(double damage) { record.Anchor = Math.Max(0, Anchor - damage / Rules.AnchorHealth); record.AnchorHurtAt = life.ClockMinutes; return record.Anchor > 0; }
+    /// <summary>
+    /// It has dispersed. True if it comes back at its Anchor, false if that took the last of the Anchor and the life is over.
+    /// The caller lets one in-game day pass at once, on the body's clock only: age and lessons, but no deadline, and never the world's clock.
+    /// </summary>
+    public bool Reform()
+    {
+        record.Anchor = Math.Max(0, Anchor - Rules.AnchorLosesEachTime); record.AnchorHurtAt = life.ClockMinutes; if (record.Anchor <= 1e-9) return false;
+        record.Resonance = Most * Rules.ReformsWith; record.Manifestation = record.Target = 0; record.Scattered = 0; return true;
+    }
 
     /// <summary>The chance to take over a creature, or null if it can't be taken: it is too strong, too healthy and awake, somebody's body, a boss, or has given up.</summary>
     public double? Contest(Foe foe, bool asleep, double itsResolve)
     {
-        if (powers.Skills.Select(s => s.Possesses).OfType<RacePossesses>().FirstOrDefault() is not { } p || !CanPossess || !foe.Alive || foe.GaveUp || foe.Person is not null || foe.Def.IsBoss || !p.Tiers.Contains(foe.Def.Tier) || !asleep && foe.Hp >= p.Below * foe.MaxHp) return null;
+        if (powers.Skills.Select(s => s.Possesses).OfType<RacePossesses>().FirstOrDefault() is not { } p || !CanPossess || !MayTake(foe, p.Tiers, p.Below, asleep)) return null;
         var mine = LifeEngine.Derive(life).Resolve; return mine / (mine + itsResolve);
     }
+    /// <summary>Whose will can be taken at all. Never a player's or a townsperson's, a boss's, or that of somebody who has given up.</summary>
+    internal static bool MayTake(Foe foe, string[] tiers, double below, bool asleep) => foe is { Alive: true, GaveUp: false, Person: null } && !foe.Def.IsBoss && tiers.Contains(foe.Def.Tier) && (asleep || foe.Hp < below * foe.MaxHp);
     /// <summary>The spirit steps out of a body it had taken.</summary>
     public void StepsOut() { if (powers.Skills.Select(s => s.Possesses).OfType<RacePossesses>().FirstOrDefault() is { } p) record.Resonance *= 1 - p.Costs; }
 }
@@ -155,11 +180,11 @@ public sealed class RaceObjects { public int Count { get; set; } public double P
 public sealed class RacePossesses { public string[] Tiers { get; set; } = []; public double Below { get; set; } public double Seconds { get; set; } public double Costs { get; set; } }
 /// <summary>What shows for a while: "paths", "hidden" foes. No distance: the whole region.</summary>
 public sealed class RaceReveals { public string What { get; set; } = ""; public double Meters { get; set; } public double Seconds { get; set; } }
-/// <summary>It moves there at once, through what is in between. Swaps: with somebody or something it sees there.</summary>
+/// <summary>It moves there at once, through what is in between, but never into or out of a dungeon, past a sealed door or into a boss's arena. Swaps: with somebody or something it sees there.</summary>
 public sealed class RaceBlinks { public double Meters { get; set; } public bool Swaps { get; set; } }
 /// <summary>Allies this near mend by this share of their health each second.</summary>
 public sealed class RaceAlliesMend { public double PerSecond { get; set; } public double Meters { get; set; } }
-/// <summary>Once per in-game day, an ally this near who would die keeps this share of health instead. A death save.</summary>
+/// <summary>Once per in-game day, an ally this near who would die keeps this share of health instead. It is that ally's one death save of the fight.</summary>
 public sealed class RaceSaves { public double Meters { get; set; } public double Health { get; set; } }
 /// <summary>Its power heals over this time whoever stands on this ground.</summary>
 public sealed class RacePatch { public double Meters { get; set; } public double Seconds { get; set; } }
@@ -169,9 +194,9 @@ public sealed class RaceWall { public double Meters { get; set; } public double 
 public sealed class RaceBlade { public string Aspect { get; set; } = ""; public double Seconds { get; set; } public double Share { get; set; } }
 /// <summary>Images of itself. A foe strikes one of all at random, and a blow ends it.</summary>
 public sealed class RaceCopies { public int Count { get; set; } public double Seconds { get; set; } }
-/// <summary>A face that isn't its own. Guards from this level on see through it from near.</summary>
+/// <summary>A face that isn't its own. Guards from this level on see through it from near, and bounty patrols always do. An attack or a theft that somebody sees breaks it at once, and then costs standing as usual.</summary>
 public sealed class RaceGlamour { public double Minutes { get; set; } public int GuardsFromLevel { get; set; } public double GuardsMeters { get; set; } }
 /// <summary>Allies near it move so many times as fast, for a while.</summary>
 public sealed class RaceLifts { public double Meters { get; set; } public double Seconds { get; set; } public double Moves { get; set; } = 1; }
-/// <summary>Foes that its spores have reached do as it wants, for a while. It counts as control, so it gets shorter each time.</summary>
-public sealed class RacePuppets { public int Count { get; set; } public double Seconds { get; set; } public string[] Tiers { get; set; } = []; }
+/// <summary>Foes that its spores have reached do as it wants, for a while. Only below this share of health, or asleep, and never whom a spirit can't possess. It counts as control, so it gets shorter each time.</summary>
+public sealed class RacePuppets { public double Below { get; set; } public int Count { get; set; } public double Seconds { get; set; } public string[] Tiers { get; set; } = []; }

@@ -894,7 +894,7 @@
     "form.elemental_monarch.gains": "Domain: a region's weather and terrain shift to your element",
     "form.elemental_monarch.name": "Elemental Monarch",
     "form.elemental_nexus.condition": "Defeat an elemental of your opposite",
-    "form.elemental_nexus.gains": "Opposite Ward: your opposite deals 1.5× instead of double (limit eased)",
+    "form.elemental_nexus.gains": "Opposite Ward: your opposite deals 1.25× instead of double (limit eased)",
     "form.elemental_nexus.name": "Elemental Nexus",
     "form.elemental_warden.condition": "Win 10 duels in Element Armor",
     "form.elemental_warden.gains": "Element Lance: a charge that leaves a trail of your element",

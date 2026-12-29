@@ -19,7 +19,7 @@ public class SpiritTests
     {
         var (_, _, body) = Born("wisp"); Assert.Equal(90, body.Most, 9); body.Record.Target = 100; body.Tick(1, new(InFight: true)); Assert.Equal(20, body.Record.Manifestation, 9); Assert.Equal(90, body.Record.Resonance, 9);
         At(body, 100); var seconds = 0; while (!body.Dispersed) { body.Tick(1, new(InFight: true)); seconds++; } Assert.Equal(45, seconds); Assert.False(body.Pays(1));
-        body.Reform(); Assert.Equal((45, 0), (body.Record.Resonance, body.Record.Manifestation)); body.Tick(10, new()); Assert.Equal(55, body.Record.Resonance, 9); body.Tick(10, new(InFight: true)); Assert.Equal(55, body.Record.Resonance, 9);
+        Assert.True(body.Reform()); Assert.Equal((45, 0), (body.Record.Resonance, body.Record.Manifestation)); body.Tick(10, new()); Assert.Equal(55, body.Record.Resonance, 9); body.Tick(10, new(InFight: true)); Assert.Equal(55, body.Record.Resonance, 9);
         Assert.Equal(13.5, body.Echo(), 9); body.Give(1000); Assert.Equal(0, body.Echo(), 9);
     }
 
@@ -80,7 +80,7 @@ public class SpiritTests
     public void AnElementalIsItsElement()
     {
         (LifeState, RacePowers) Of(params string[] forms) { var (l, now, _) = Born("elemental", forms); LifeEngine.ChooseElement(l, "fire"); return (l, now); }
-        double Takes(string tag, params string[] forms) => Of(forms).Item2.Struck(10, [tag], true, false).Damage; Assert.Equal((0, 20, 10), (Takes("fire"), Takes("water"), Takes("earth"))); Assert.Equal((15, 15, 10), (Takes("water", "twin_elemental"), Takes("water", "elemental_nexus"), Takes("water", "elemental_nexus", "primordial")));
+        double Takes(string tag, params string[] forms) => Of(forms).Item2.Struck(10, [tag], true, false).Damage; Assert.Equal((0, 20, 10), (Takes("fire"), Takes("water"), Takes("earth"))); Assert.Equal((15, 12.5, 10), (Takes("water", "twin_elemental"), Takes("water", "twin_elemental", "elemental_nexus"), Takes("water", "elemental_nexus", "primordial")));
         var (_, now) = Of("greater_elemental", "surging_elemental", "elemental_knight", "elemental_warden"); Assert.Equal((1.2, 1), (now.SpellsOf(["fire"]).Times, now.SpellsOf(["wind"]).Times)); Assert.Equal("burn", Assert.Single(now.Aura(2)).Status); Assert.Equal(1.3, now.Armor); Assert.Contains("fire", now.Move("element_lance")!.Tags);
     }
 
@@ -95,7 +95,7 @@ public class SpiritTests
     [Fact]
     public void AGuardianSavesOneADay()
     {
-        var (_, now, _) = Born("wisp", "lantern_wisp", "beacon_wisp", "lightkeeper", "lighthouse_spirit", "dawn_warden", "guardian_light"); Assert.Null(now.Saves(25)); Assert.Equal(0.3, now.Saves(10)); Assert.Null(now.Saves(10)); Assert.Equal((0.01, 0), (now.AlliesMend(9), now.AlliesMend(11)));
+        var (_, now, _) = Born("wisp", "lantern_wisp", "beacon_wisp", "lightkeeper", "lighthouse_spirit", "dawn_warden", "guardian_light"); Assert.Null(now.Saves(25)); Assert.Null(now.Saves(10, saved: true)); Assert.Equal(0.3, now.Saves(10)); Assert.Null(now.Saves(10)); Assert.Equal((0.01, 0), (now.AlliesMend(9), now.AlliesMend(11)));
     }
 
     [Fact]
@@ -103,8 +103,21 @@ public class SpiritTests
     {
         var (_, now, body) = Born("mycelium"); At(body, 60); body.Tick(1, new(InSun: true, InFight: true)); Assert.Equal(58, body.Record.Manifestation, 9); Assert.Equal(20, now.Struck(10, ["fire"], true, false).Damage); Assert.Equal(0, body.BreaksDown()); Assert.True(now.Skills[0].KnowsTheLands);
         var (_, _, mold) = Born("mycelium", "rotweaver", "mold_mat"); mold.Record.Resonance = 10; Assert.Equal(13.5, mold.BreaksDown(), 9); Assert.Equal(20, mold.Record.Manifestation, 9);
-        var (_, lord, _) = Born("mycelium", "cordyceps", "cordyceps_lord"); Assert.Equal(2, lord.Puppets!.Count); Assert.Equal(1, lord.Deals("skeleton", true, undead: true)); Assert.Equal(1.3, Born("mycelium", "ossuary_bloom").Now.Deals("skeleton", true, undead: true), 9);
+        var (_, lord, _) = Born("mycelium", "cordyceps", "cordyceps_lord"); Assert.Equal(2, lord.Puppets!.Count); Assert.True(lord.MayPuppet(Wolf(0.4), false) && lord.MayPuppet(Wolf(), true)); var gone = Wolf(0.4); gone.GaveUp = true; Assert.False(lord.MayPuppet(Wolf(), false) || lord.MayPuppet(gone, true)); Assert.Equal(1, lord.Deals("skeleton", true, undead: true)); Assert.Equal(1.3, Born("mycelium", "ossuary_bloom").Now.Deals("skeleton", true, undead: true), 9);
         var (_, bark, root) = Born("mycelium", "deep_root"); Assert.Equal(10, bark.Struck(10, ["fire"], true, false).Damage); At(root, 100); root.Record.Resonance = 20; root.Tick(5, new(InFight: true)); Assert.Equal(20, root.Record.Resonance, 9); root.Record.Resonance = 30; root.Tick(1, new(InFight: true)); Assert.Equal(28, root.Record.Resonance, 9);
         var sleep = Born("mycelium", "dreamcap").Now.Move("sleep_spores")!; Assert.Equal(("sleep", 0.0), (Assert.Single(sleep.Statuses).Status, sleep.Each)); Assert.True(Born("mycelium", "myconid").Now.WelcomeInTowns);
+    }
+
+    [Fact]
+    public void TheAnchorWearsOut()
+    {
+        var day = C.Config.Spec.Time.InGameDayRealMinutes; var (l, _, body) = Born("wisp"); Assert.True(body.Reform()); Assert.Equal(0.5, body.Anchor); l.ClockMinutes += 2 * day; Assert.Equal(0.5, body.Anchor); l.ClockMinutes += day; Assert.Equal(1, body.Anchor); Assert.True(body.Reform()); l.ClockMinutes += day; Assert.False(body.Reform());
+        var (own, _, struck) = Born("wisp"); Assert.True(struck.AnchorStruck(80)); Assert.Equal(0.6, struck.Anchor, 9); Assert.True(struck.Reform()); Assert.False(struck.AnchorStruck(20)); own.ClockMinutes += 9 * day; Assert.Equal(0, struck.Anchor);
+    }
+
+    [Fact]
+    public void EveryEchoFeedsItsTags()
+    {
+        var (_, _, body) = Born("wisp"); Assert.Equal(["dark", "cruelty"], body.EchoFeeds("fear")); Assert.Equal(6, Spec.Echoes.Count); Assert.All(Spec.Echoes.Values.SelectMany(x => x), t => Assert.Contains(t, C.Tags)); Assert.False(body.InReachOfHazards); At(body, 30); Assert.True(body.InReachOfHazards);
     }
 }

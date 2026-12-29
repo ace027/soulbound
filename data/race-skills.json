@@ -6,8 +6,9 @@
   "foeWaitsSeconds": 8,
   "air": { "reachMeters": 3, "diveSeconds": 1, "fallShare": 0.5 },
   "spirit": {
-    "quietPerSecond": 1, "quietAtMost": 30, "echoShare": 0.15, "echoSeconds": 3, "echoesAtAPlace": 3, "echoDays": 1, "fightEchoMinutes": 60, "reformsWith": 0.5, "anchorHealth": 200, "anchorMinutes": 5,
+    "quietPerSecond": 1, "quietAtMost": 30, "echoShare": 0.15, "echoSeconds": 3, "echoesAtAPlace": 3, "echoDays": 1, "fightEchoMinutes": 60, "reformsWith": 0.5, "anchorHealth": 200, "anchorMinutes": 5, "anchorLosesEachTime": 0.5, "anchorMendsDays": 3,
     "possessesFrom": 70, "scattersTo": 30, "scatterSeconds": 3, "woodMeters": 100, "farPerMinute": 0.005, "farLeaves": 0.7, "nearSeconds": 10,
+    "echoes": { "fear": ["dark", "cruelty"], "grief": ["spirit", "sacrifice"], "joy": ["light", "social"], "devotion": ["light", "honesty"], "rage": ["fire", "cruelty"], "calm": ["mercy", "growth"] },
     "elementStatus": { "fire": "burn", "water": "chill", "earth": "heavy_slow", "wind": "slow" }
   },
   "categories": {
@@ -414,7 +415,7 @@
     {"id": "shifting_compound", "number": 863, "race": "elemental", "form": "confluence", "kind": "passive", "changesCompound": true},
     {"id": "vessel_anchor", "number": 864, "race": "elemental", "form": "sealed_spirit", "kind": "passive", "anchorsIn": "object"},
     {"id": "plane_step", "number": 865, "race": "elemental", "form": "plane_herald", "kind": "active", "waits": "planes behind the rifts (step 10)"},
-    {"id": "opposite_ward", "number": 866, "race": "elemental", "form": "elemental_nexus", "kind": "resistance", "oppositeTaken": 1.5},
+    {"id": "opposite_ward", "number": 866, "race": "elemental", "form": "elemental_nexus", "kind": "resistance", "oppositeTaken": 1.25},
     {"id": "domain", "number": 403, "race": "elemental", "form": "elemental_monarch", "kind": "active", "waits": "what lies on a whole region (step 9)"},
     {"id": "primal_chaos", "number": 404, "race": "elemental", "form": "primordial", "kind": "passive", "anyElement": true, "oppositeTaken": 1},
     {"id": "grant_wish", "number": 405, "race": "elemental", "form": "djinn", "kind": "social", "shifts": {"seconds": 3, "into": {"category": "humanoid", "towns": "open"}}, "waits": "wishes and the echoes they leave in the world (step 10)"},
@@ -446,13 +447,13 @@
     {"id": "branch_sense", "number": 1006, "race": "mycelium", "form": "deep_mat", "kind": "passive", "waits": "the threads of the Main Network"},
     {"id": "glow_spores", "number": 1007, "race": "mycelium", "form": "glowcap", "kind": "active", "pays": "resonance", "power": 22, "heals": true, "everyone": true, "meters": 8, "reveals": {"what": "hidden", "meters": 8, "seconds": 8}},
     {"id": "sleep_spores", "number": 1008, "race": "mycelium", "form": "dreamcap", "kind": "active", "pays": "resonance", "power": 22, "coversAll": true, "effects": [{"does": "status", "status": "sleep", "seconds": 4}], "everyone": true, "meters": 5},
-    {"id": "puppet_strand", "number": 1009, "race": "mycelium", "form": "cordyceps", "kind": "active", "pays": "resonance", "power": 22, "puppets": {"count": 1, "seconds": 4, "tiers": ["lesser", "common", "elite"]}, "meters": 15},
+    {"id": "puppet_strand", "number": 1009, "race": "mycelium", "form": "cordyceps", "kind": "active", "pays": "resonance", "power": 22, "puppets": {"below": 0.5, "count": 1, "seconds": 4, "tiers": ["lesser", "common", "elite"]}, "meters": 15},
     {"id": "grave_bloom", "number": 1010, "race": "mycelium", "form": "grave_moss", "kind": "passive", "waits": "foes that raise the dead"},
     {"id": "root_pact", "number": 1011, "race": "mycelium", "form": "mycorrhiza", "kind": "passive", "waits": "trees that a player bonds with (step 9)"},
     {"id": "whisper_web", "number": 1012, "race": "mycelium", "form": "webcap", "kind": "social", "waits": "the threads of the Main Network"},
     {"id": "lantern_ring", "number": 1013, "race": "mycelium", "form": "moonglow", "kind": "active", "pays": "resonance", "power": 22, "everyone": true, "patch": {"meters": 5, "seconds": 20}},
     {"id": "lullaby", "number": 1014, "race": "mycelium", "form": "slumbercap", "kind": "passive", "sleepSpreads": true},
-    {"id": "strings", "number": 1015, "race": "mycelium", "form": "cordyceps_lord", "kind": "active", "changes": "cordyceps", "puppets": {"count": 2, "seconds": 4, "tiers": ["lesser", "common", "elite"]}},
+    {"id": "strings", "number": 1015, "race": "mycelium", "form": "cordyceps_lord", "kind": "active", "changes": "cordyceps", "puppets": {"below": 0.5, "count": 2, "seconds": 4, "tiers": ["lesser", "common", "elite"]}},
     {"id": "final_rest", "number": 1016, "race": "mycelium", "form": "ossuary_bloom", "kind": "passive", "deals": {"against": "undead", "more": 0.3}},
     {"id": "regrowth", "number": 1017, "race": "mycelium", "form": "grovebond", "kind": "active", "waits": "land that can be healed (step 9)"},
     {"id": "surface", "number": 1018, "race": "mycelium", "form": "great_web", "kind": "active", "waits": "the threads of the Main Network"},
@@ -460,7 +461,7 @@
     {"id": "hive_sense", "number": 1020, "race": "mycelium", "form": "hive_mind", "kind": "passive", "body": {"damageTaken": {"fire": 1}}, "waits": "seeing through the eyes of others; fire is done"},
     {"id": "bark_skin", "number": 1021, "race": "mycelium", "form": "deep_root", "kind": "passive", "holdsBelow": 0.25, "body": {"damageTaken": {"fire": 1}}},
     {"id": "fungal_folk", "number": 1022, "race": "mycelium", "form": "myconid", "kind": "passive", "healsAll": true, "body": {"category": "humanoid", "towns": "open"}},
-    {"id": "the_many", "number": 1023, "race": "mycelium", "form": "cordyceps_sovereign", "kind": "active", "changes": "cordyceps", "puppets": {"count": 5, "seconds": 4, "tiers": ["lesser", "common", "elite"]}},
+    {"id": "the_many", "number": 1023, "race": "mycelium", "form": "cordyceps_sovereign", "kind": "active", "changes": "cordyceps", "puppets": {"below": 0.5, "count": 5, "seconds": 4, "tiers": ["lesser", "common", "elite"]}},
     {"id": "living_ground", "number": 1024, "race": "mycelium", "form": "heart_of_the_network", "kind": "active", "waits": "the threads of the Main Network"}
   ]
 }
