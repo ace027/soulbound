@@ -1,0 +1,224 @@
+using System.Text.Json;
+using Soulbound.Rules;
+
+namespace Soulbound.Rules.Tests;
+
+/// <summary>What the general skills do that the game doesn't have yet, how their bonuses add up with those of a race, and the hard caps over everything.</summary>
+public class GeneralSkillTests
+{
+    private static readonly ContentSet C = ContentSet.Load(TestData.DataDir);
+    private sealed record One(LifeState Life, GrowthRecord Growth, GeneralPowers Now) { public RacePowers Race { get; init; } = null!; }
+
+    private static One Born(string race, string[] forms, params string[] skills)
+    {
+        var l = LifeEngine.Create(C, C.Races[race], 0); l.FormsTaken.AddRange(forms); foreach (var id in skills) l.Skills[id] = new SkillState { Id = id, LastUsedMinute = 0 };
+        var growth = new GrowthRecord(); var body = new RacePowers(l, new RaceRecord()); return new(l, growth, new GeneralPowers(l, growth, body)) { Race = body };
+    }
+    private static One With(params string[] skills) => Born("human", [], skills);
+    /// <summary>One that has let a skill grow into another.</summary>
+    private static One Grown(string from, string into, string race = "human", params string[] forms) { var one = Born(race, forms, into); one.Growth.UsedUp[from] = new(10, into); return one; }
+    private static Foe Someone(string tier = "common", int level = 1, bool gaveUp = false, string? person = null) => new() { Def = C.Creatures.Values.First(x => x.Tier == tier && !x.IsBoss), Level = level, Lf = 1, Hp = 10, MaxHp = 10, GaveUp = gaveUp, Person = person };
+
+    // ---- the file ----------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void TheFileIsSound()
+    {
+        Assert.Empty(ContentValidator.Validate(C));
+        Assert.Equal([9, 10, 13, 15, 16, 18, 22, 23, 26, 29, 30, 31, 36, 37, 39, 86, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 112, 134], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
+        Assert.All(C.GeneralSkills.Skills, s => { Assert.NotEmpty(s.CatalogTags); Assert.Equal(s.Id, C.Text("skill", s.Id, "name").ToLowerInvariant().Replace(' ', '_')); });
+        foreach (var s in C.GeneralSkills.Skills.Where(s => C.Skills.ContainsKey(s.Id))) { var built = C.Skills[s.Id]; Assert.Equal((s.Tier, s.Kind), (built.Tier, built.Category)); Assert.Equal(s.CatalogTags, built.Tags); }
+    }
+
+    [Fact]
+    public void WhatWaitsAndWhatNobodyCanEarnYetIsListed()
+    {
+        // Whoever builds one of these takes it off the list.
+        Assert.Equal(["iron_stomach"], C.GeneralSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id));
+        string[] uncounted = ["quick_draw", "dual_wield", "throwing", "ambush", "shield_bash", "iron_stomach", "shock_resistance", "sleep_resistance", "disease_resistance", "clotting", "heavy_lifting", "pin_down", "taunt", "undead_bane", "iron_will"];
+        Assert.Equal(uncounted, C.GeneralSkills.Skills.Where(s => s.Deed is not null).Select(s => s.Id));
+    }
+
+    [Fact]
+    public void EverySkillDoesSomethingOrWaits()
+    {
+        // A misspelled block in the file would load as nothing, so whatever has no number and doesn't wait is a mistake.
+        string[] says = ["Id", "Number", "Tier", "Kind", "CatalogTags", "Unlock", "Deed", "Pays", "Power", "Tags", "Bucket"]; var empty = JsonSerializer.SerializeToNode(new GeneralSkillDef())!.AsObject();
+        foreach (var s in C.GeneralSkills.Skills.Where(s => s.Waits is null)) Assert.Contains(JsonSerializer.SerializeToNode(s)!.AsObject(), kv => !says.Contains(kv.Key) && kv.Value?.ToJsonString() != empty[kv.Key]?.ToJsonString());
+    }
+
+    [Fact]
+    public void MoreArmorIsJudgedByTheDamageItTakesOff()
+    {
+        Assert.Equal((0.081, 0.124), (Math.Round(GeneralSkills.LessTaken(C, "basic", C.Config.Assumed.SkillEffects.StoneSkinArmorBonus), 3), Math.Round(GeneralSkills.LessTaken(C, "advanced", 0.4), 3)));
+        Assert.True(GeneralSkills.LessTaken(C, "basic", 0.35) > C.Config.Spec.PowerBudgets.PassiveBonusCap["basic"]);
+    }
+
+    // ---- how bonuses add up --------------------------------------------------------------------------------------
+
+    [Fact]
+    public void BonusesOfDifferentSkillsAdd() => Assert.Equal(1.3, With("unshakable", "iron_will").Now.Resolve() / With().Now.Resolve(), 9);
+
+    [Fact]
+    public void ASkillAndWhatItGrewIntoDontAdd()
+    {
+        double Poison(One one, string? tier) => one.Now.Struck(100, ["poison"], false, true, tier).Damage;
+        Assert.Equal((75, 0, 75), (Poison(With("poison_resistance"), "common"), Poison(Grown("poison_resistance", "poison_immunity"), "elite"), Poison(Grown("poison_resistance", "poison_immunity"), "champion")));
+        Assert.Equal(75, Grown("shock_resistance", "storm_body").Now.Struck(100, ["lightning"], true, false).Damage);
+    }
+
+    [Fact]
+    public void ARaceSkillAndAGeneralSkillMultiply()
+    {
+        string[] awake = ["stone_golem", "bedrock_golem", "awakened_golem"]; var golem = Born("clay_golem", awake, "iron_body"); Assert.Equal(1.2, golem.Race.Armor, 9); Assert.Equal(1.2 * 1.4, golem.Now.Armor, 9);
+        var rune = Born("clay_golem", ["iron_golem", "steel_golem", "rune_golem"], "executioner"); Assert.Equal(1.1 * 1.2, rune.Now.Deals("forest_wolf", true, healthShare: 0.2), 9);
+    }
+
+    [Fact]
+    public void OfAllCriesOnlyTheStrongestCounts()
+    {
+        var one = With("executioner", "war_cry"); var cry = one.Now.Move("war_cry")!.Skill; Assert.Equal("battle_state", ((GeneralSkillDef)cry).Bucket);
+        Assert.Equal(1.2 * 1.15, one.Now.Deals("forest_wolf", true, healthShare: 0.1, cries: [0.1, cry.Rallies!.Deals, 0.15]), 9);
+    }
+
+    [Fact]
+    public void AgainstTheUndeadTheStrongestBonusCountsAndNothingMultiplies()
+    {
+        var one = With("undead_bane"); Assert.Equal((1, 1.2, 1.5), (one.Now.Deals("zombie", true), one.Now.Deals("zombie", true, undead: true), one.Now.Deals("zombie", true, undead: true, smite: 1.5))); Assert.Equal("light", one.Now.BaneAspect);
+        var hunter = C.RaceSkills.Skills.First(s => s.Deals?.Against == "undead" && s.Form is not null); var both = Born(hunter.Race, [hunter.Form!], "undead_bane"); var body = both.Race.Deals("zombie", true);
+        Assert.Equal(body * Math.Max(1.2, both.Race.Deals("zombie", true, undead: true) / body), both.Now.Deals("zombie", true, undead: true), 9);
+    }
+
+    // ---- the hard caps ---------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void CapMitigation() { var spec = C.Config.Spec.Combat; Assert.Equal(0.75, spec.MitigationCap); Assert.Equal(0.75, Formulas.Mitigation(spec, 55 * 1.5 * 10 * With("iron_body").Now.Armor, 1)); }
+    [Fact]
+    public void CapCriticalChance() { var aim = With("steady_aim").Now; Assert.Equal((0.05, 0.25, 0.05), (aim.CritChance(0.05, true), Math.Round(aim.CritChance(0.05, true, still: 1), 9), aim.CritChance(0.05, false, still: 5))); Assert.Equal(0.6, aim.CritChance(0.55, true, still: 1)); Assert.Equal(1, With("quick_draw").Now.CritChance(0.05, true, first: true)); Assert.Equal(0.05, With("quick_draw").Now.CritChance(0.05, false, first: true)); }
+    [Fact]
+    public void CapSpeed() { var storm = With("storm_body").Now; var woken = storm.Wakes(["lightning"], false).ToList(); Assert.Equal(1.2, storm.Moves(1, woken), 9); Assert.Equal(1.5, storm.Moves(1.4, woken), 9); Assert.Equal(0.8 * 1.5, Born("clay_golem", [], "storm_body").Now.Moves(1.4, woken), 9); }
+    [Fact]
+    public void CapCooldown() => Assert.Equal((7, 6), (C.GeneralSkills.Caps.Rests(10, 0.7), C.GeneralSkills.Caps.Rests(10, 0.2)));
+    [Fact]
+    public void CapCost() => Assert.Equal((8, 5, 1, 0), (C.GeneralSkills.Caps.Price(10, 0.8), C.GeneralSkills.Caps.Price(10, 0.1), C.GeneralSkills.Caps.Price(1.5, 0.1), C.GeneralSkills.Caps.Price(0, 0.1)));
+    [Fact]
+    public void CapHealingFromOwnDamage() => Assert.Equal((10, 25), (C.GeneralSkills.Caps.Heals(100, 0.1), C.GeneralSkills.Caps.Heals(100, 0.4)));
+    [Fact]
+    public void CapAvoidance() => Assert.Equal((0.28, 0.4), (Math.Round(C.GeneralSkills.Caps.Avoid(0.1, 0.2), 9), C.GeneralSkills.Caps.Avoid(0.3, 0.3)));
+
+    // ---- Basic -------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void WhatIsUsedHasItsPriceAndItsEffect()
+    {
+        var one = With("throwing", "shield_bash", "pin_down", "taunt", "quick_draw"); RaceMove Use(string id) => one.Now.Move(id)!;
+        Assert.Equal((12, 8, 15), (Use("throwing").Cost, Use("throwing").Each, Use("throwing").Meters)); Assert.True(((GeneralSkillDef)Use("throwing").Skill).Throws);
+        Assert.Equal((12, 6, "stun", 1), (Use("shield_bash").Cost, Use("shield_bash").Each, Use("shield_bash").Statuses.Single().Status, Use("shield_bash").Statuses[0].Seconds));
+        Assert.Equal((12, 6, "bind", 2, 25), (Use("pin_down").Cost, Use("pin_down").Each, Use("pin_down").Statuses.Single().Status, Use("pin_down").Statuses[0].Seconds, Use("pin_down").Meters));
+        Assert.Equal((12, 0), (Use("taunt").Cost, Use("taunt").Each)); Assert.Null(one.Now.Move("quick_draw")); Assert.Null(one.Now.Move("rapid_fire"));
+        var (bash, pin) = (C.GeneralSkills.ById["shield_bash"], C.GeneralSkills.ById["pin_down"]); Assert.True(GeneralPowers.Holds(bash, "blades", true)); Assert.False(GeneralPowers.Holds(bash, "blades", false)); Assert.True(GeneralPowers.Holds(pin, "ranged", false)); Assert.False(GeneralPowers.Holds(pin, "blades", true));
+    }
+
+    [Fact]
+    public void ATauntReachesOnlyWhoeverFights()
+    {
+        var tiers = C.GeneralSkills.ById["taunt"].Taunts!.Tiers; Assert.Equal(tiers, C.GeneralSkills.ById["war_cry"].Frightens!.Tiers); bool Hears(Foe foe, bool hostile = true) => GeneralSkills.Hears(foe, tiers, hostile);
+        Assert.True(Hears(Someone())); Assert.True(Hears(Someone("elite"))); Assert.False(Hears(Someone("champion"))); Assert.False(Hears(Someone(), false)); Assert.False(Hears(Someone(gaveUp: true))); Assert.False(Hears(Someone(person: "somebody")));
+    }
+
+    [Fact]
+    public void ResistancesShortenOrTakeLess()
+    {
+        Assert.Equal((0.5, 1, 0.5), (With("sleep_resistance").Now.Lasts("sleep", []), With("sleep_resistance").Now.Lasts("stun", []), With("clotting").Now.Lasts("bleed", [])));
+        var ill = With("disease_resistance", "poison_resistance").Now; Assert.Equal((75, 50, 100), (ill.Struck(100, ["disease"], false, false).Damage, ill.Struck(100, ["disease", "poison"], false, false).Damage, ill.Struck(100, ["fire"], true, false).Damage));
+        Assert.Equal((0, 0), (Born("clay_golem", [], "sleep_resistance").Now.Lasts("sleep", []), Born("clay_golem", [], "clotting").Now.Lasts("bleed", [])));   // what never begins stays that way
+        Assert.Equal(100 * Born("skeleton", []).Race.Struck(1, ["light"], true, false).Damage, Born("skeleton", [], "shock_resistance").Now.Struck(100, ["light"], true, false).Damage);
+    }
+
+    [Fact]
+    public void HandsWeightAndHiding()
+    {
+        Assert.Equal((0.9, 1), (With().Now.BothHands(0.9), With("dual_wield").Now.BothHands(0.9))); Assert.Equal((1.25, 1.1), (With("heavy_lifting").Now.WeightLimit, With("heavy_lifting").Now.HeavySwings));
+        Assert.Equal((1.5, 2), (With().Now.Ambush(1.5), With("ambush").Now.Ambush(1.5))); var lunge = C.RaceSkills.Skills.First(s => s.AmbushTimes == 3); Assert.Equal(3, Born(lunge.Race, [lunge.Form!], "ambush").Now.Ambush(1.5));
+    }
+
+    // ---- Advanced ----------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void TechniquesOfTheCatalog()
+    {
+        var one = With("earthshaker", "blade_dance", "fortress", "assassinate", "perfect_parry", "rapid_fire"); TechniquePlan Plan(string id, string family = "foci") => one.Now.Technique(id, family)!;
+        var slam = Plan("earthshaker"); Assert.Equal((16, 8.4, 5, 360, true, true), (slam.Will, Math.Round(slam.Power, 9), slam.Meters, slam.Degrees, slam.Everyone, slam.Staggers)); Assert.Equal(11, Plan("earthshaker", "heavy").Will);
+        var spin = Plan("blade_dance"); Assert.Equal((3, 8.4, 2.1, 2.1), (spin.Hits, Math.Round(spin.Power, 9), Math.Round(spin.PerHit, 9), Math.Round(spin.Bleeds, 9))); Assert.Equal((3, 360), (spin.Meters, spin.Degrees));
+        var stand = Plan("fortress"); Assert.Equal((0, 15, 0.5, 2), (stand.Will, stand.WillPerSecond, stand.Wards, stand.SteadySeconds)); Assert.True(C.GeneralSkills.ById["fortress"].Immovable);
+        Assert.Equal((16, 14), (Plan("assassinate").Will, Plan("assassinate").Power)); Assert.Null(one.Now.Technique("rapid_fire", "ranged")); Assert.Equal((16, 14, 5), (one.Now.Move("rapid_fire")!.Cost, one.Now.Move("rapid_fire")!.Each, C.GeneralSkills.ById["rapid_fire"].Hits));
+    }
+
+    [Fact]
+    public void AssassinateEndsOnlyTheWeakAndUnaware()
+    {
+        var s = C.GeneralSkills.ById["assassinate"]; bool Ends(Foe foe, bool unaware = true) => GeneralPowers.Ends(s, foe, 5, unaware);
+        Assert.True(Ends(Someone(level: 5))); Assert.False(Ends(Someone(level: 6))); Assert.False(Ends(Someone(level: 5), false)); Assert.False(Ends(Someone("elite"))); Assert.False(Ends(Someone(gaveUp: true))); Assert.False(Ends(Someone(person: "somebody")));
+        Assert.False(GeneralPowers.Ends(C.GeneralSkills.ById["ambush"], Someone(), 5, true));
+    }
+
+    [Fact]
+    public void APerfectParrySendsBackWhatAPlainOneCanStop()
+    {
+        var one = With("perfect_parry").Now; var most = Formulas.Damage(C.Config.Spec.Combat, 14, 2, 0); Assert.Equal((16, 20), one.Parries(20, true, "blades", 50, 2)!.Value); Assert.Equal((11, most), one.Parries(9999, true, "polearms", 50, 2)!.Value);
+        Assert.Null(one.Parries(20, false, "blades", 50, 2)); Assert.Null(one.Parries(20, true, "blades", 15, 2)); Assert.Null(With("dual_wield").Now.Parries(20, true, "blades", 50, 2));
+    }
+
+    [Fact]
+    public void BowsAndFists()
+    {
+        Assert.Equal((25, 40, false, true), (With().Now.RangedMeters(25), With("eagle_eye").Now.RangedMeters(25), With().Now.Zooms, With("eagle_eye").Now.Zooms)); Assert.Equal((0, 0.5), (With().Now.UnarmedIgnoresArmor, With("iron_fist").Now.UnarmedIgnoresArmor));
+        Assert.Equal((1, 1.2), (With("executioner").Now.Deals("forest_wolf", true, healthShare: 0.25), With("executioner").Now.Deals("forest_wolf", true, healthShare: 0.24)));
+        Assert.Equal((true, false), (With("iron_body").Now.SureFooted, With().Now.SureFooted));
+        Assert.Equal(0.25, Math.Round(Grown("steady_aim", "eagle_eye").Now.CritChance(0.05, true, still: 1), 9));   // what it grew out of still works
+    }
+
+    [Fact]
+    public void AWarCryFrightensAndLifts()
+    {
+        var cry = With("war_cry").Now.Move("war_cry")!; var s = (GeneralSkillDef)cry.Skill; Assert.Equal((16, 0), (cry.Cost, cry.Each)); Assert.Equal((10, 8, 0.15, 0.2), (s.Rallies!.Meters, s.Rallies.Seconds, s.Rallies.Deals, s.FoesDealLess)); Assert.Equal(("fear", 2, 10), (s.Frightens!.Status, s.Frightens.Seconds, s.Frightens.Meters));
+    }
+
+    [Fact]
+    public void UndyingWillSavesOnceADayAndOnlyOnceAFight()
+    {
+        var one = With("undying_will"); Assert.Null(one.Now.Holds(true)); Assert.Equal(1, one.Now.Holds(false)); Assert.Null(one.Now.Holds(false));
+        one.Life.ClockMinutes += C.Config.Spec.Time.InGameDayRealMinutes; Assert.Equal(1, one.Now.Holds(false));
+        one.Race.PassAlone(1); Assert.Null(one.Now.Holds(false));   // a day that passes for this body alone readies nothing
+        var bear = Born("bear", ["berserker_bear"], "undying_will"); Assert.Equal(1, bear.Now.Holds(false)); Assert.Equal(5, bear.Now.Holds(false)); Assert.Null(bear.Now.Holds(true));   // the race's own, in a later fight of the same day
+    }
+
+    [Fact]
+    public void ImmunitiesOfTheAdvancedTier()
+    {
+        var poison = With("poison_immunity").Now; Assert.Equal((0, 0, 1, 1), (poison.Lasts("poison", ["poison"], "elite"), poison.Struck(50, ["poison"], false, true, "lesser").Damage, poison.Lasts("poison", ["poison"], "champion"), poison.Lasts("bleed", ["melee"], "common"))); Assert.True(poison.FreeOf("bog_gas_burst") && poison.FreeOf("poison_and_fever")); Assert.False(poison.FreeOf("cold"));
+        var calm = With("unshakable").Now; Assert.Equal((0, 0.5, 1), (calm.Lasts("fear", []), calm.Lasts("anything", ["charm"]), calm.Lasts("stun", []))); Assert.Equal(0.5, With("unshakable", "iron_will").Now.Lasts("anything", ["charm", "mind"]));   // two halves don't make none
+    }
+
+    [Fact]
+    public void FlameWardDrinksSmallFires()
+    {
+        var one = With("flame_ward").Now; string[] fire = ["fire"]; double Heals(double hit, double healed) => Math.Round(one.HealsFrom(hit, fire, healed, false)!.Value, 9); Assert.Equal((0.004, 0.01, 0.002, 0), (Heals(0.004, 0), Heals(0.05, 0), Heals(0.05, 0.008), Heals(0.05, 0.01)));
+        Assert.Null(one.HealsFrom(0.051, fire, 0, false)); Assert.Null(one.HealsFrom(0.01, fire, 0, true)); Assert.Null(one.HealsFrom(0.01, ["ice"], 0, false)); Assert.Null(With().Now.HealsFrom(0.01, fire, 0, false)); Assert.Equal(75, one.Struck(100, fire, true, false).Damage);
+    }
+
+    [Fact]
+    public void ColdWakesTheFrostHeartAndLightningTheStormBody()
+    {
+        var frost = With("frost_heart").Now; Assert.Equal((0, 100), (frost.Struck(100, ["ice"], true, false).Damage, frost.Struck(100, ["water"], true, false).Damage)); Assert.Equal(0, frost.Lasts("chill", ["ice"])); Assert.True(frost.FreeOf("breaking_ice") && frost.FreeOf("soaked_and_cold"));
+        var woken = frost.Wakes(["ice"], false).ToList(); Assert.Equal(8, woken.Single().Seconds); Assert.Equal(1.2, frost.Deals("forest_wolf", true, woken: woken), 9); Assert.Empty(frost.Wakes(["ice"], true)); Assert.Empty(frost.Wakes(["water"], false)); Assert.Equal(1, frost.Moves(1, woken));
+        var both = With("frost_heart", "executioner").Now; Assert.Equal(1.4, both.Deals("forest_wolf", true, healthShare: 0.1, woken: woken), 9);
+    }
+
+    [Fact]
+    public void ASkillAsleepDoesNothing()
+    {
+        var one = With("iron_body", "fortress"); one.Growth.Asleep.Add("iron_body"); Assert.Equal(1, one.Now.Armor); Assert.Equal("fortress", one.Now.Skills.Single().Id);
+        one.Growth.UsedUp["taunt"] = new(10, "fortress"); one.Growth.UsedUp["shield_bash"] = new(10, "fortress"); Assert.Null(one.Now.Move("taunt")); Assert.Null(one.Now.Move("shield_bash"));   // a skill to use is replaced by what it became
+    }
+}
