@@ -117,6 +117,7 @@ public partial class Main
         _camera.Yaw = k.It(_camera.Yaw); _camera.Pitch = k.It(_camera.Pitch); _camera.Distance = k.It(_camera.Distance); _travel = k.It(_travel); _toldStage = k.It(_toldStage); _inTown = k.It(_inTown);
         if (k.It(_fallen is not null) && k.Loading) Fall();
         _fallen?.Keep(k); _idle = k.It(_idle);
+        if (k.Since(6)) { _spotAt = k.It(_spotAt); if (k.Loading && _fight.Dangers?.Coming is { Sudden: true }) LaySpot(); }
     }
 
     private void KeepLooks(Keeper k) { if (k.Text(Here) != Here) { k.Enough = true; return; } _player.KeepLook(k); foreach (var c in _creatures) c.KeepLook(k); }

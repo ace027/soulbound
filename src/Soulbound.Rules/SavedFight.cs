@@ -44,6 +44,11 @@ public sealed partial class LiveCombat
             k.All(_watches, k.Who, w => { w ??= new Watch(); w.Keep(k); return w; }); k.All(_unwarned, k.Who); _unseen.Keep(k); _unseenNow = k.It(_unseenNow); _unseenSince = k.It(_unseenSince);
         }
         if (k.Since(5)) { var dice = k.It(_criticalDice?.State ?? 0); if (_criticalDice is not null) _criticalDice.State = dice; }
+        if (k.Since(6))
+        {
+            var dice = k.It(_hazardDice?.State ?? 0); if (_hazardDice is not null) _hazardDice.State = dice;
+            var land = Dangers ?? new Hazards(Life, new SavedLuck(0)); land.Keep(k);
+        }
 
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
