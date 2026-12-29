@@ -91,7 +91,8 @@ Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoe
 - **The same seed always gives the same world.** Every draw goes through `SeedDraw`, each kind of thing has a stream of its own, and the generator uses no function that may differ between machines (sine, exponent, power, `System.Random`). `WorldMapSeedTests` pins three worlds; if one of those numbers changes, every world changes.
 - **A layout that breaks a rule is thrown away** and the seed draws the next one. A world takes about 0.4 seconds.
 - `dotnet test` builds 90 of the 630 possible sets of lands and checks each map from the outside. `SOULBOUND_ALL_WORLDS=1 dotnet test --filter WorldMapPart` builds all 630 in about 2 minutes. Run it after every change to the generator or to `lands.json`.
-- Test values, because the spec gives none: how far the seed moves the aether (15%), equal odds for every anomaly, how strongly rich aspects draw skills, the size and terrain of each land, and ten cave systems instead of five.
+- First values, not yet played: how far the seed moves the aether (15%), equal odds for every anomaly, ten cave systems. Test values: how strongly rich aspects draw skills, and the size and terrain of each land.
+- Open for the step that builds the lairs: the Drowned Leviathan lives in open water by the harbor and must be reachable without owning a ship.
 - Not built yet: anything that plays on this map. The game still has its one patch of the Sunfields.
 
 ## The validation gauntlet

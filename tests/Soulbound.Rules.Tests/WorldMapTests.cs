@@ -45,13 +45,13 @@ public class WorldFactsTests
     /// <summary>Words in a form's condition that only some lands can answer. Every other word (a town, a boss, a shrine, a cave, a storm, a blood moon) is met in every world.</summary>
     private static readonly Dictionary<string, string> Places = new()
     {
-        [@"blizzard|\bon ice\b"] = "blizzard", [@"\blava\b|volcano"] = "lava", ["Ancient Dragon"] = "old_dragon", ["underground (city|rival)"] = "town_below", ["griffin|wyvern|flying elite"] = "flying_beasts", ["titan-class"] = "titan",
+        [@"blizzard|\bon ice\b"] = "blizzard", [@"\blava\b|volcano"] = "lava", ["Ancient Dragon"] = "old_dragon", ["underground (city|rival)"] = "town_below", ["griffin|wyvern|flying elite"] = "flying_beasts", ["titan-class"] = "titan", [@"\bbarren\b"] = "barren",
     };
 
     [Fact]
     public void EveryFormHasAPossibleDeedInAll630SetsOfLands()
     {
-        var needs = new Dictionary<string, string>(); foreach (var o in Set.Outposts) foreach (var f in o.Forms) needs[f] = o.Offers; foreach (var f in Set.Titan.Forms) needs[f] = "titan";
+        var needs = new Dictionary<string, string>(); foreach (var o in Set.Outposts) foreach (var f in o.Forms) needs[f] = o.Offers; foreach (var f in Set.Titan.Forms) needs[f] = "titan"; foreach (var f in Set.Barren.Forms) needs[f] = "barren";
         // the list in lands.json must match what the conditions say, so a new form that needs such a place can't be forgotten
         foreach (var form in Content.Races.Values.SelectMany(r => r.Forms))
         {
@@ -62,9 +62,19 @@ public class WorldFactsTests
         foreach (var lands in All)
         {
             var offers = givenBy.Where(g => g.Value.Any(lands.Contains)).Select(g => g.Key).Concat(Set.OutpostsOf(lands).Select(o => o.Offers)).ToHashSet();
-            if (Set.Lands.Exists(l => lands.Contains(l.Id) && l.Boss == Set.TitanOf(lands))) offers.Add("titan");
+            if (Set.Lands.Exists(l => lands.Contains(l.Id) && l.Boss == Set.TitanOf(lands))) offers.Add("titan"); if (Set.BarrenOf(lands).Any()) offers.Add("barren");
             foreach (var (form, need) in needs) Assert.True(offers.Contains(need), $"{form} needs {need} in {string.Join(' ', lands)}");
         }
+    }
+
+    /// <summary>A renamed land or anomaly would otherwise silently switch something off, such as the Rift Bloom.</summary>
+    [Fact]
+    public void TheCalendarOnlyNamesLandsAndAnomaliesThatExist()
+    {
+        var c = Content.Calendar; var lands = Set.Lands.Select(l => l.Id).ToHashSet(); var places = lands.Concat(c.StandIns.Keys).ToHashSet(); var anomalies = Set.Anomalies.Select(a => a.Id).ToHashSet(); Assert.Contains("rift_bloom", c.Rifts.WithAnomaly.Keys);
+        Assert.All(c.Rifts.WithAnomaly.Keys, a => Assert.Contains(a, anomalies)); Assert.All([.. c.Rifts.WithLand.Keys, c.Rifts.OldRift, .. c.Storms.Underground, .. c.StandIns.Values.SelectMany(v => v)], l => Assert.Contains(l, lands));
+        Assert.All(c.Storms.Lands.Keys.Concat(c.GreatEvents.Kinds.Values.SelectMany(k => k.Fits)), p => Assert.Contains(p, places)); Assert.All(c.Storms.Underground, l => Assert.True(Set[l].Below));
+        var bloom = Enumerable.Range(0, 200).Select(s => Set.Facts((ulong)s)).First(w => w.Anomaly == "rift_bloom"); Assert.Equal(3, new RiftSchedule(c, new(c, Config.Assumed.LiveWorld, bloom), new()).EveryDays);
     }
 
     [Fact]
@@ -213,6 +223,19 @@ public class WorldMapSeedTests
     }
 
     [Fact] public void SeedsGiveDifferentWorldsEvenWithTheSameLands() { var lands = Content.Lands.AllSets().First(); Assert.NotEqual(Print(WorldGenerator.Build(Content.Lands, Content.Lands.Facts(5, lands))), Print(WorldGenerator.Build(Content.Lands, Content.Lands.Facts(6, lands)))); }
+
+    /// <summary>The calendar says when and in which land, the map says where. Both must mean the same places.</summary>
+    [Fact]
+    public void EveryRiftOfTheCalendarFindsAPlaceOnTheMap()
+    {
+        var set = Content.Lands; foreach (var id in Content.Calendar.StandIns.Keys.Except(["high_range", "sea"])) Assert.Contains(set.Outposts, o => o.Id == id);
+        foreach (var o in set.Outposts) if (Content.Calendar.StandIns.TryGetValue(o.Id, out var unless)) Assert.Equal(o.Unless, unless);
+        for (var seed = 30UL; seed < 34; seed++)
+        {
+            var map = WorldGenerator.Build(set, seed); var calendar = new WorldCalendar(Content.Calendar, Config.Assumed.LiveWorld, map.Facts); var rifts = new RiftSchedule(Content.Calendar, calendar, new()).Opened(90 * 86400.0); Assert.NotEmpty(rifts);
+            foreach (var rift in rifts) { var at = map.RiftSpot(rift.Land, rift.Spot); Assert.True(map[rift.Land].Below ? map.UnderdeepBelow(at) : map.LandAt(at) == rift.Land); Assert.NotEqual(AreaKind.Haven, map.AreaAt(rift.Land, at).Kind); }
+        }
+    }
 
     [Fact] public void LandsThatNoWorldMayHaveAreRefused() => Assert.Throws<ArgumentException>(() => WorldGenerator.Build(Content.Lands, new WorldFacts(1, ["sunfields", "ashlands"], "quiet_turning")));
 

@@ -7,6 +7,7 @@
     "factions",
     "outposts",
     "titan",
+    "barren",
     "anomalies"
   ],
   "additionalProperties": false,
@@ -437,6 +438,47 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*$"
           }
+        }
+      }
+    },
+    "barren": {
+      "type": "object",
+      "required": [
+        "poorIn",
+        "outposts",
+        "forms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "poorIn": {
+          "enum": [
+            "fire",
+            "water",
+            "earth",
+            "wind",
+            "light",
+            "dark",
+            "life",
+            "null"
+          ]
+        },
+        "outposts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "forms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "uniqueItems": true,
+          "minItems": 1
         }
       }
     }

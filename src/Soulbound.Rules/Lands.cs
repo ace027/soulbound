@@ -11,6 +11,7 @@ public sealed class LandSet
     public List<LandFaction> Factions { get; set; } = [];
     public List<OutpostDef> Outposts { get; set; } = [];
     public TitanDef Titan { get; set; } = new();
+    public BarrenDef Barren { get; set; } = new();
     public List<AnomalyDef> Anomalies { get; set; } = [];
 
     private Dictionary<string, LandDef>? _byId;
@@ -70,6 +71,9 @@ public sealed class LandSet
             if (homes.Count > 0 || f.Wanders) yield return new(f.Id, homes, outpost, (int)(SeedDraw.Share(world.Seed, "leader." + f.Id, 0) * 3));
         }
     }
+
+    /// <summary>Where a deed about barren land can be done in this world: the lands that count as barren, and the outposts that do.</summary>
+    public IEnumerable<string> BarrenOf(IReadOnlyCollection<string> lands) => Lands.Where(l => lands.Contains(l.Id) && l.Poor.Contains(Barren.PoorIn)).Select(l => l.Id).Concat(OutpostsOf(lands).Select(o => o.Id).Where(Barren.Outposts.Contains));
 
     /// <summary>The boss that counts as the titan-class foe of the Giant and the Behemoth in this world. The Drift shows it when it isn't the Hollow Titan.</summary>
     public string TitanOf(IReadOnlyCollection<string> lands)
@@ -182,6 +186,15 @@ public sealed class TitanDef
     public string Boss { get; set; } = "";
     /// <summary>In a world without that boss, the first of these that is there takes its place in the deeds of the forms below.</summary>
     public string[] ReplacedBy { get; set; } = [];
+    public string[] Forms { get; set; } = [];
+}
+
+public sealed class BarrenDef
+{
+    /// <summary>A land that is poor in this aspect is barren.</summary>
+    public string PoorIn { get; set; } = "";
+    /// <summary>These outposts count as barren too.</summary>
+    public string[] Outposts { get; set; } = [];
     public string[] Forms { get; set; } = [];
 }
 

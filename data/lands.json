@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "_comment": "The twelve lands a world is made of, and the rules its map follows (World tab, How the map is arranged, and Numbers tab, World values; first values). The simulator's 40 small regions are in regions.json and are not these. size, cold and terrain only say how the seed lays a land out: they are test values. aetherVariance and the equal weight of every anomaly are test values too, because the spec names no amount. Area names are drafts.",
+  "_comment": "The twelve lands a world is made of, and the rules its map follows (World tab, How the map is arranged, and Numbers tab, World values; first values). The simulator's 40 small regions are in regions.json and are not these. size, cold and terrain only say how the seed lays a land out: they are test values. aetherVariance and the equal weight of every anomaly are first values, not yet played. Area names are drafts.",
   "rules": {
     "fewest": 6, "most": 9, "always": ["sunfields", "verdant_deep"], "oneOf": ["spire_peaks", "underdeep"], "factions": 8,
     "apart": [["ashlands", "frostreach"], ["riftlands", "sunfields"], ["riftlands", "verdant_deep"]],
@@ -47,6 +47,7 @@
     {"id": "wyvern_nest", "copies": "spire_peaks", "unless": ["spire_peaks", "stormcrown"], "where": "cliff", "offers": "flying_beasts", "forms": ["roc_king", "storm_hunter", "tempest_wyvern"]}
   ],
   "titan": { "boss": "hollow_titan", "replacedBy": ["warlord_of_ten_banners"], "forms": ["giant", "behemoth"] },
+  "barren": { "poorIn": "life", "outposts": ["lava_lake"], "forms": ["grove_warden"] },
   "anomalies": [
     {"id": "endless_night", "weight": 1},
     {"id": "dead_magic", "weight": 1},
