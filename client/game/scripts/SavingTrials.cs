@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>"--saving=STEP": one sitting of a test that closes the game and opens it again. client/game/run-save-test.py plays the sittings one after the other and compares what they print.</summary>
+public partial class Main
+{
+    private int _missed;
+    private void Must(bool worked, string what) { if (!worked) _missed++; GD.Print($"{(worked ? "ok  " : "FAIL")} {what}"); }
+
+    private async void TrySaving(string step)
+    {
+        async Task Wait(double seconds) => await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        async Task Until(Func<bool> done, double most = 30) { for (var t = 0.0; t < most && !done(); t += 0.05) await Wait(0.05); if (!done()) Must(false, "waited too long"); }
+        async Task Press(Key key) { foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }); await Wait(0.05); } }
+        async Task Hit(Control on)
+        {
+            await Until(on.CanProcess); await Wait(0.05); var at = GetWindow().GetFinalTransform() * on.GetGlobalRect().GetCenter(); Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Wait(0.05);
+            foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }); await Wait(0.05); }
+        }
+        void AskToClose() => GetTree().Root.PropagateNotification((int)NotificationWMCloseRequest);
+        void Leaves() { if (_missed > 0) { Closing.Quit(GetTree(), 1); return; } AskToClose(); }
+        string Cards(BirthrightDeal deal) => string.Join(" ", deal.Options.Select(o => o.Birthright.Id));
+        async Task Continue() { await Until(() => _start is not null); await Wait(0.3); foreach (var line in _start!.Lines) GD.Print($"Start: {line}"); await Hit(_start.Buttons["continue"]); await Until(() => _start is null); }
+        async Task Back() { await Continue(); await Until(() => _resuming is null && _player is not null); }
+        async Task Reborn() { await Until(() => _drift is { Reborn: not null }); await Wait(0.2); GD.Print($"Drawn: {_drift!.Reborn!.Race.Id}, {Cards(_drift.Soul.Deal!)}, luck {((SavedLuck)_chance).State}"); }
+        var shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--saving-shots="))?[15..];
+        async Task Snap(string name) { if (shots is null) return; System.IO.Directory.CreateDirectory(shots); RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(shots, name + ".png")); RenderingServer.RenderLoopEnabled = false; }
+        var boar = 0; async Task Fight(float from) { Stand(_creatures[boar].Position + new Vector3(0, 0, -from), 0); _creatures[boar].Provoke(); await Until(() => _fight.InFight); }
+
+        await Wait(0.5);
+        if (shots is not null) RenderingServer.RenderLoopEnabled = false;   // only the pictures are drawn, which needs --fixed-fps
+        switch (step)
+        {
+            // ---- the first birth ----
+            case "deal": case "deal-crash":
+                Must(_start is null && _first is not null, "without a save the first birth begins at once"); for (var i = 0; i < 4; i++) { await Press(Key.Enter); await Wait(0.5); }
+                Must(_first!.Dealt is not null, "three birthrights are dealt"); GD.Print($"Dealt: {Cards(_first.Dealt!)}"); if (step == "deal-crash") OS.Kill(OS.GetProcessId()); break;
+            case "deal-again":
+                await Continue(); await Wait(0.3); GD.Print($"Dealt: {Cards(_first!.Dealt!)}"); Must(_first.Choices.Count == 3 && _first.Page == 4, "the cards are back"); await Hit(_first.Choices[2]); await Hit(_first.Begin!); await Until(() => _first is null);
+                Must(_soul.FirstWords.Count == 3 && _fight.Life.Birthright is not null, $"born holding {_fight.Life.Birthright?.Id}, and the answers are kept"); await Wait(1); await Snap("born"); break;
+
+            // ---- a fight ----
+            case "fight":
+                await Back(); Must(_still <= 0, "in peace nothing stands still"); foreach (var id in (string[])["ember_bolt", "tactical_retreat", "power_strike"]) _fight.Life.Skills[id] = new SkillState { Id = id, LastUsedMinute = _fight.Life.ClockMinutes };
+                _fight.Life.Hp = 60; await Fight(13); _fight.FillWill(); var foe = _creatures[boar]; foe.Foe.Hp = foe.Foe.MaxHp; await Press(Key.Key1); await Until(() => _fight.Burning(foe.Foe)); await Until(() => foe.BlowIn is not null); await Press(Key.Key2); await Until(() => _fight.RetreatReadyIn > 0); await Until(() => foe.BlowIn is not null);
+                GD.Print($"In the fight: boar {foe.Foe.Hp:0.000} HP, burning {_fight.Burning(foe.Foe)}, retreat again in {_fight.RetreatReadyIn:0.000}, me {_fight.Life.Hp:0.000} HP, {_fight.Will:0.000} Will, its blow in {foe.BlowIn:0.000}"); break;
+            case "fight-again":
+                await Back(); foe = _creatures[boar]; GD.Print($"In the fight: boar {foe.Foe.Hp:0.000} HP, burning {_fight.Burning(foe.Foe)}, retreat again in {_fight.RetreatReadyIn:0.000}, me {_fight.Life.Hp:0.000} HP, {_fight.Will:0.000} Will, its blow in {foe.BlowIn:0.000}");
+                Must(_still > 0 && _stillText.Text != "", $"it says: {_stillText.Text}"); var before = Told(); await Wait(1); await Snap("still"); await Wait(1); Must(_still > 0 && Told() == before, "for two seconds nothing at all changes, on either side");
+                Input.ParseInputEvent(new InputEventMouseMotion { Relative = new Vector2(50, 0) }); await Wait(0.2); Must(_still > 0, "looking around doesn't start it"); var at = _fight.Time; await Press(Key.Q); await Wait(0.2); Must(_still <= 0 && _fight.Time > at && _fight.InFight, "a dodge does"); break;
+            case "fight-waits":
+                await Back(); await Until(() => _still <= 0, 6); at = _fight.Time; await Wait(0.3); Must(_fight.Time > at, "without a key it goes on by itself"); break;
+
+            // ---- fallen ----
+            case "fall":
+                await Back(); await Fight(3); _fight.Life.Hp = 0.5; await Until(() => _fallen is not null); await Wait(3.5); var left = _fight.RevivalSecondsLeft; AskToClose(); await Wait(0.3);
+                Must(_asking is not null && _askText.Text.Contains(FallenScreen.Clock(_fight.RevivalSecondsLeft)), $"closing asks first: {_askText?.Text}"); await Snap("closing"); await Hit(AskButtons[1]); await Wait(0.3); Must(_asking is null && _fallen is { Watching: false } && _fight.RevivalSecondsLeft < left, "Stay goes back, and the hour ran on");
+                await Hit(_fallen!.HelpButton); Must(_fallen.CalledFor >= 0, "the screen works again"); AskToClose(); await Wait(0.2); GD.Print($"Hour left: {_fight.RevivalSecondsLeft:0}"); break;
+            case "fallen-again":
+                await Back(); await Wait(0.1); GD.Print($"Hour left: {_fight.RevivalSecondsLeft:0}"); Must(_fallen is not null && !_fight.LifeOver, "still fallen"); AskToClose(); await Wait(0.2); break;
+
+            // ---- the Drift ----
+            case "drift":   // the hour ran out while the game was closed
+                await Back(); await Until(() => _drift is not null); GD.Print($"In the Drift after {_fight.KilledBy}, life {_soul.Lives} ended, {_soul.EssenceBank:0.00} Essence"); await Wait(1); break;
+            case "draw":   // the picture is still turning when the power goes out
+                await Back(); await Until(() => _drift is not null); GD.Print($"In the Drift after {_fight.KilledBy}, life {_soul.Lives} ended, {_soul.EssenceBank:0.00} Essence"); await Wait(1); await Press(Key.Space); await Wait(1.5); _drift!.ChooseFirst(); _drift.BeReborn(); await Reborn(); OS.Kill(OS.GetProcessId()); break;
+            case "draw-again":
+                await Continue(); await Reborn(); break;
+            case "wake":
+                await Continue(); await Reborn(); await Until(() => _drift!.Birthrights!.Cards[1].CanProcess()); await Hit(_drift!.Birthrights!.Cards[1]); await Wait(0.2); _drift.Wake(); await Until(() => _drift is null); await Wait(0.5);
+                Must(_soul.Lives == 1 && _fight.Life.Birthright is not null, $"life {_soul.Lives + 1} as {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id}, counted once"); break;
+
+            // ---- saves with something wrong, and a new soul ----
+            case "look": await Until(() => _start is not null); await Wait(0.3); foreach (var line in _start!.Lines) GD.Print($"Start: {line}"); GD.Print($"Buttons: {string.Join(" ", _start.Buttons.Keys)}"); await Wait(0.7); await Snap("start"); break;
+            case "back": await Back(); await Wait(0.5); break;
+            case "again":
+                await Until(() => _start is not null); _store!.Dispose(); var other = new SoulStore(_content, _store.Folder); Must(other.Open(), "another window takes the soul"); CloseStart(); OpenStore(); await Wait(0.3); await Hit(_start!.Buttons["again"]); await Wait(0.3); Must(!_start!.Buttons.ContainsKey("continue"), "trying again changes nothing while it is open");
+                other.Dispose(); await Hit(_start.Buttons["again"]); await Wait(0.3); Must(_start!.Buttons.ContainsKey("continue"), "and finds the soul once it is closed"); break;
+            case "new": case "new-deal":
+                await Until(() => _start is not null); await Wait(0.3); await Hit(_start!.Buttons["new"]); await Wait(0.2); Must(_start is not null, "one press on a new soul only asks"); await Snap("anew"); await Hit(_start!.Buttons["new"]); await Until(() => _first is not null); Must(_soul.Lives == 0, "the second begins it");
+                if (step == "new") break; for (var i = 0; i < 4; i++) { await Press(Key.Enter); await Wait(0.5); } Must(_first!.Dealt is not null, "and it is dealt birthrights"); break;
+            case "full":   // the disk can't be written
+                await Back(); System.IO.Directory.CreateDirectory(System.IO.Path.Combine(_store!.Folder, "soul.new")); await Until(() => _toldTrouble, 8); Must(_toldTrouble, "a failed save is told"); AskToClose(); await Wait(0.3); Must(_asking is not null && _askText.Text != "", $"closing says: {_askText?.Text}"); await Snap("full"); await Press(Key.Escape); await Wait(0.2); Must(_asking is null, "Escape stays");
+                System.IO.Directory.Delete(System.IO.Path.Combine(_store.Folder, "soul.new")); await Until(() => !_toldTrouble, 8); Must(_store.Trouble is null, "and it saves again once it can"); break;
+            default: Must(false, $"no step called {step}"); break;
+        }
+        Leaves();
+    }
+}

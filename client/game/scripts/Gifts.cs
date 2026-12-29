@@ -48,6 +48,13 @@ public sealed partial class Gifts : Node3D
     /// <summary>Told apart from other flashes so a test can count them.</summary>
     internal int Warnings { get; private set; }
 
+    public void Keep(Keeper k)
+    {
+        _anchor = k.It(_anchor); _anchoredAt = k.It(_anchoredAt); k.All(_path, p => (k.It(p.Time), k.It(p.At)));
+        k.All(_smelled, c => k.One(_creatures, c)!, k.It); var trail = _trail.ToList(); k.All(trail, p => (k.It(p.Time), k.It(p.At))); if (!k.Loading) return;
+        _trail.Clear(); foreach (var mark in trail) _trail.Enqueue(mark);
+    }
+
     // ---- every frame -------------------------------------------------------------
 
     public void Step(float dt)

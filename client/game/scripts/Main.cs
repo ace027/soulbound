@@ -9,6 +9,7 @@ namespace Soulbound.Game;
 
 /// <summary>
 /// The vertical slice so far: six races, part of the Sunfields, eight kinds of creatures, a dungeon under the old ruin, Parry to earn, birthrights and titles, and death and rebirth.
+/// The soul is kept between sessions: see Saving.cs.
 /// Test modes, after "--" on the command line: "--play=SECONDS" lets the bot play and prints a report; "--shots=FOLDER" saves pictures; "--model=FOLDER" saves close pictures of the Human from all sides; "--controls" presses every key and button and says what happened. "--careless" makes the bot forget to guard. "--rescue" lets a call for help be answered. "--death-shots=FOLDER" saves pictures from a fall to the next life. "--hour=22.5" starts the world at another time of day. "--magic" learns and throws every spell. "--trained" starts the first life with the skills the slice teaches, and "--spells" with the three bolts as well. "--soul-light" turns on the soul light and the look that comes with it, which are on trial; L puts them away to compare, and K tries on other lights. "--soul-trial=FOLDER" checks it, and "--souls=FOLDER" saves pictures of it. "--no-freeze" leaves out the short stop when a blow lands, to compare, and "--freezes" tries it with every kind of blow. "--race=ID" starts as a race and "--races" tries every race. "--ready" starts at the gate to the next form, with what its branches ask for, "--evolutions" tries every evolution and "--evolution-shots=FOLDER" saves pictures of them. "--clip=NAME" plays a staged shot for a video. "--gift=ID" starts with a birthright, "--gifts" tries every birthright and "--birth-shots=FOLDER" saves pictures of the first birth. "--tour" and "--walk" are explained in <see cref="Tour"/>.
 /// </summary>
 public partial class Main : Node3D
@@ -29,7 +30,7 @@ public partial class Main : Node3D
     private ContentSet _content = null!;
     private readonly Dictionary<string, Texture2D> _portraits = [];
     private string _race = "human";
-    private readonly SoulRecord _soul = new();
+    private SoulRecord _soul = new();
     private Random _chance = null!;
     private FallenScreen? _fallen;
     private DriftScreen? _drift;
@@ -103,12 +104,16 @@ public partial class Main : Node3D
         AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects, _content.Config.Assumed.LiveCreatures);
         // Only a played game begins with the first birth. The other test modes start as a Human who holds what "--gift" says, or nothing.
-        if (_birthShots is not null || _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts) EnterFirstBirth();
+        var played = _bot is null && _shots is null && _tour is null && _fightShots is null && meet is null && gift is null && race is null && !ready && !_tryGifts && _birthShots is null;
+        // Only the real game, without a test start, reads or writes the player's soul.
+        if (Asked("--save") is not null || played && !_tryControls && !_trained && _knows.Length == 0 && hour is null) BeginSaved(gift);
+        else if (_birthShots is not null || played) EnterFirstBirth();
         else { BeginLife(Holding(gift)); if (ready) MakeReady(); }
         if (meet is not null) Meet(meet);
         else if (_delve is not null) Stand(_dungeon.Door + new Vector3(0, 0, 4).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw + Mathf.Pi);
         if (_tryControls) { _held = true; TryControls(); }
-        else if (_first is not null) Hold(false);
+        else if (Asked("--saving") is { } step) TrySaving(step);
+        else if (_first is not null || _start is not null) Hold(false);
         else if (_bot is null && _shots is null && _tour is null && _fightShots is null && !_tryGifts) Hold(true);
         else DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
@@ -120,9 +125,10 @@ public partial class Main : Node3D
     }
 
     /// <summary>Put a new life into the world at the wayshrine. The creatures are new, but the world itself goes on: its day and weather never start over.</summary>
-    private void BeginLife(LifeState life)
+    /// <param name="again">The life was saved, and goes on. <see cref="PutBack"/> then puts everything where it was.</param>
+    private void BeginLife(LifeState life, bool again = false)
     {
-        if (_trained && _soul.Lives == 0) Train(life); if (_spells && _soul.Lives == 0) TrainSpells(life); if (_soul.Lives == 0) Teach(life, _knows);
+        if (_soul.Lives == 0 && !again) { if (_trained) Train(life); if (_spells) TrainSpells(life); Teach(life, _knows); }
         life.CurrentRegion = "sunfields"; life.VisitedRegions.Add("sunfields");
         foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
@@ -140,7 +146,7 @@ public partial class Main : Node3D
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
         BeginMagic(); BeginTechniques();
         AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects);
-        if (life.Birthright is { } born) _hud.BornHolding(born.Id);
+        if (life.Birthright is { } born && !again) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
     }
 
@@ -177,26 +183,33 @@ public partial class Main : Node3D
         return File.Exists(Path.Combine(beside, "config.json")) ? beside : ProjectSettings.GlobalizePath("res://../../data");
     }
 
-    public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Closing.Quit(GetTree()); }
+    public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Callable.From(Leave).CallDeferred(); }   // Godot is still telling everyone, and what is asked can only be shown after that
 
     /// <summary>Clear up before the game closes. Otherwise the clean-up thread can still be freeing old meshes while Godot shuts C# down, which now and then crashes the closing game.</summary>
-    public override void _ExitTree() { GC.Collect(); GC.WaitForPendingFinalizers(); }
+    public override void _ExitTree() { _store?.Dispose(); GC.Collect(); GC.WaitForPendingFinalizers(); }
 
     public override void _Process(double delta)
     {
+        if (_resuming is { } saved) { if (Engine.GetPhysicsFrames() < _resumeAt) return; PutBack(saved); if (_drift is not null) _played += delta; return; }   // the Drift is entered in the middle of a step, so that step still counts
         if (_shots is null && _deathShots is null && _tour is null && _fightShots is null && !_tryGifts && _birthShots is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _delve is not null ? _delve.Think(_bot, _player, _creatures, _dungeon, _fight) : _bot.Think(_player, _creatures, _fight), delta);
         if (_delve is { Done: true } or { Stuck: true }) { Report(); Closing.Quit(GetTree(), _delve.Done ? 0 : 1); return; }
+        if (_bot is not null) _played += delta;
+        KeepUp(delta); if (_crashAt < _played) OS.Kill(OS.GetProcessId());
         if (_bot is null || _shots is not null || _deathShots is not null) return;
-        _played += delta; if (_played > 3) _frames.Add(delta);
-        if (_played >= _playFor) { Report(); Closing.Quit(GetTree()); }
+        if (_played > 3) _frames.Add(delta);
+        if (_played >= _playFor) { Report(); if (_store is not null) GD.Print($"All of it: {Told()}"); Leave(); }
+        else if (_played >= _leaveAt) { _leaveAt = double.PositiveInfinity; Leave(); }
     }
 
     /// <param name="real">Seconds that really passed. A slow frame may shorten a step of the fight, but never the hour a fallen soul has.</param>
     private void Tick(float dt, Intent want, double? real = null)
     {
+        if (_asking is not null) { _askText.Text = _askWords(); if (_fallen is null) return; }
+        if (_start is not null) { _start.Step(dt); return; }
         if (_first is not null) { _first.Step(dt); return; }
         if (_drift is not null) { _drift.Step(dt); if (_drift is not null && _bot is not null && _deathShots is null) DriftForTheBot(dt); return; }
         if (_tree is not null || _change is not null) { StepEvolution(dt); return; }
+        if (StandsStill(dt, want)) return;
         if (_bot is not null && _fight.CanEvolve) want.Evolve = MayEvolve;
         if (_weaving is not null) { _weaving.Step(dt); return; }
         if (want.Weave) { OpenWeaving(); if (_weaving is not null) return; }
@@ -356,15 +369,21 @@ public partial class Main : Node3D
     {
         GetViewport().Disable3D = true;
         AddChild(_first = new FirstBirthScreen()); _first.Setup(_content, _soul, _chance);
-        _first.Born += life => { _first!.QueueFree(); _first = null; GetViewport().Disable3D = false; BeginLife(life); GD.Print($"First life: {life.Race.Id}, born holding {life.Birthright!.Id}"); _hud.Notice("birth.first_life"); if (_bot is null) Hold(true); };
+        if (_store is not null) _first.Dealing += (birth, race) => Save(new SavedGame { SavedAtUtc = DateTime.UtcNow, Soul = _soul, Parts = { ["first"] = SavedDraw.First(_content, birth, race, (SavedLuck)_chance) } }, wait: true);
+        _first.Born += life => { _first!.QueueFree(); _first = null; GetViewport().Disable3D = false; BeginLife(life); if (_store is not null) Save(Now(), wait: true); GD.Print($"First life: {life.Race.Id}, born holding {life.Birthright!.Id}"); _hud.Notice("birth.first_life"); if (_bot is null) Hold(true); };
     }
 
-    private void EnterDrift()
+    /// <param name="drawn">The draw that was made before the game closed, if there was one.</param>
+    private void EnterDrift(byte[]? drawn = null)
     {
+        // The Drift counts the life that has ended, and that must happen once. So the save stays as it is just before, with the draw added to it before it is shown.
+        if (_store is not null && drawn is null) { _beforeDrift = SavedGame.Read(_content, Now().Write(_content)); Save(_beforeDrift, wait: true); }
         CloseFallen(); _idle = 0;
         GetViewport().Disable3D = true;   // the Drift covers everything
         AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy), _chance, () => _world.Sky.Part, _soulLight);
-        _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; BeginLife(life); _botGiftAt = 2; GD.Print($"Life {_soul.Lives + 1}: {life.Race.Id}, born holding {life.Birthright?.Id}, carrying [{string.Join(", ", life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left, {_world.Sky.Part} at {_world.Sky.Hour:0.0} h"); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); };
+        if (_store is not null) _drift.Drawing += soul => { _beforeDrift!.SavedAtUtc = DateTime.UtcNow; _beforeDrift.Parts["draw"] = SavedDraw.Rebirth(_content, soul, (SavedLuck)_chance); Save(_beforeDrift, wait: true); };
+        if (drawn is not null) _drift.Again(drawn);
+        _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; BeginLife(life); if (_store is not null) Save(Now(), wait: true); _botGiftAt = 2; GD.Print($"Life {_soul.Lives + 1}: {life.Race.Id}, born holding {life.Birthright?.Id}, carrying [{string.Join(", ", life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left, {_world.Sky.Part} at {_world.Sky.Hour:0.0} h"); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); };
         if (_bot is null) Hold(false);
     }
 
@@ -402,7 +421,8 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_bot is not null || _shots is not null || _tour is not null || _drift is not null || _first is not null || _tryGifts) return;
+        if (_asking is not null) { AskInput(e); return; }
+        if (_bot is not null || _shots is not null || _tour is not null || _drift is not null || _first is not null || _start is not null || _resuming is not null || _tryGifts) return;
         if (_fallen is { } fallen)
         {
             if (fallen.Watching && e is InputEventMouseMotion look) _camera.Turn(look.Relative * 0.0026f);

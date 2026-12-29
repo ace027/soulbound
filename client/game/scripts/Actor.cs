@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using Godot;
+using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
@@ -41,6 +43,13 @@ public abstract partial class Actor : Node3D
 
     /// <summary>Change how fast the current clip plays.</summary>
     protected void Pace(float speed) { _pace = speed; _clips.SpeedScale = speed * _rate; }
+
+    /// <summary>The move being shown and how far along it is. Looks only.</summary>
+    public void KeepLook(Keeper k)
+    {
+        var clip = k.It(Clip) ?? ""; var at = k.It(_clips.IsPlaying() ? _clips.CurrentAnimationPosition : 99); var pace = k.It(_pace); if (!k.Loading || !_clips.HasAnimation(clip)) return;
+        Clip = ""; Show(clip, 0, pace); _clips.Seek(Math.Min(at, _clips.CurrentAnimationLength), true);
+    }
 
     protected MeshInstance3D? Part(string name) => _parts.Find(p => p.Name.ToString().StartsWith(name));
 

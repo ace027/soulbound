@@ -15,6 +15,8 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false)
     /// <summary>Where to find a way through walls, when there are any.</summary>
     public Dungeon? Den { get; set; }
 
+    internal void Keep(Keeper k, IReadOnlyList<Creature> creatures) { _rng.State = k.It(_rng.State); _lead = k.It(_lead); _seen = k.One(creatures, _seen); _dodges = k.It(_dodges); }
+
     /// <summary>Go somewhere, or stand still once there.</summary>
     public Intent Go(Player me, Vector3 to) { var way = (Den?.Way(me.Position, to) ?? to) - me.Position; way.Y = 0; return new Intent { Move = way.Length() < 0.3f ? Vector3.Zero : way.Normalized() }; }
 

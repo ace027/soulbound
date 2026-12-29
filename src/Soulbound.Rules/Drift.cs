@@ -57,6 +57,9 @@ public sealed class SoulInTheDrift
     public List<(RaceDef Race, double Chance)> Odds => SoulEngine.RaceOdds(_c, Soul, Pool, Influence, karma: true);
     public IReadOnlyList<Offer> Offers => _offers.Select(i => new Offer(i, Cost(i), _chosen.Contains(i), i == Gift(_chosen), _chosen.Contains(i) ? Refusal.None : Check(i))).ToList();
 
+    /// <summary>What is chosen, in the order it was. Choosing it again in this order always works.</summary>
+    public IReadOnlyList<Imprint> Chosen => _chosen;
+
     /// <summary>Choose an imprint, or put a chosen one back. Returns whether anything changed.</summary>
     public bool Toggle(Imprint imprint)
     {

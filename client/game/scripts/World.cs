@@ -10,6 +10,9 @@ namespace Soulbound.Game;
 /// </summary>
 public partial class World : Node3D
 {
+    /// <summary>Raise this when the land, a building or a floor moves. Saved lives then wake at the wayshrine, instead of inside a wall.</summary>
+    public const int Layout = 1;
+
     private readonly List<(Vector2 At, float Radius)> _solid = [];
     private readonly List<Node3D> _souls = [], _shrines = [];
     private readonly RandomNumberGenerator _rng = new() { Seed = 20261227 };
