@@ -234,6 +234,8 @@ public sealed class ContentSet
     public required GolemSet Golems { get; init; }
     /// <summary>What the skills of races and their forms do.</summary>
     public required RaceSkillSet RaceSkills { get; init; }
+    /// <summary>What the general skills do that the game doesn't have yet.</summary>
+    public required GeneralSkillSet GeneralSkills { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -296,6 +298,7 @@ public sealed class ContentSet
         var will = Read<WillSet>("will.json", f => f.SchemaVersion);
         var golems = Read<GolemSet>("golems.json", f => f.SchemaVersion);
         var raceSkills = Read<RaceSkillSet>("race-skills.json", f => f.SchemaVersion);
+        var generalSkills = Read<GeneralSkillSet>("general-skills.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -323,6 +326,7 @@ public sealed class ContentSet
             Will = will,
             Golems = golems,
             RaceSkills = raceSkills,
+            GeneralSkills = generalSkills,
         };
     }
 
@@ -419,6 +423,7 @@ public static class ContentValidator
         WillSet.Check(c, errs);
         Soulbound.Rules.Golems.Check(c, errs);
         Soulbound.Rules.RaceSkills.Check(c, errs);
+        Soulbound.Rules.GeneralSkills.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -816,7 +821,7 @@ public static class ContentValidator
         foreach (var craft in Crafting.Crafts) if (c.Skills.GetValueOrDefault(craft)?.Category != "craft") errs.Add($"craft {craft}: no such craft skill");
     }
 
-    private static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c, bool choice = false, SkillDef? gameOnly = null, bool elements = false)
+    internal static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c, bool choice = false, SkillDef? gameOnly = null, bool elements = false)
     {
         if (rule is null) return;
         foreach (var cl in rule)
