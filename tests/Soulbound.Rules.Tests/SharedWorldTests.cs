@@ -26,8 +26,8 @@ public class SharedWorldTests
     public void CoinSourcesAndSinksMatchTheItemsTab()
     {
         var e = Spec.Economy;
-        Assert.Equal([2, 5, 20, 80, 500], Economy.CreatureTiers.Select(t => Economy.CreatureCoin(e, t, 1)));
-        Assert.Equal(80.0 / 3, Economy.CreatureCoin(e, "champion", 3), 9);           // split among the party
+        Assert.Equal([1, 2.5, 10, 40, 250], Economy.CreatureTiers.Select(t => Economy.CreatureCoin(e, t, 1)));
+        Assert.Equal(40.0 / 3, Economy.CreatureCoin(e, "champion", 3), 9);           // split among the party
         Assert.Equal([50.0, 300.0], new[] { Economy.QuestCoin(e, 1), Economy.QuestCoin(e, 5) });
         Assert.Equal(10, Economy.RepairCost(e, 100, 0), 9);                          // 10% of base price for a full repair
         Assert.Equal(5, Economy.RepairCost(e, 100, 0.5), 9);
@@ -193,7 +193,7 @@ public class SharedWorldTests
     [Fact]
     public void WithEverySystemOffTheSharedWorldPlaysExactlyLikePhaseOne()
     {
-        var (_, shared) = Play(6, 24, 8, new WorldSwitches(false, false, false, false));
+        var (_, shared) = Play(6, 24, 8, new WorldSwitches(false, false, false, false, false, false, false, false));
         var alone = BotFactory.Build(Content, 6, 24, shares: Asm.MixSpecShares); var sim = new Simulator(Content, 8);
         foreach (var b in alone) sim.Run(b);
         Assert.Equal(alone.SelectMany(b => b.Lives).Select(l => (l.BotId, l.RaceId, l.LifeLevel, l.Essence, l.PlayHours, l.End)), shared.SelectMany(b => b.Lives).Select(l => (l.BotId, l.RaceId, l.LifeLevel, l.Essence, l.PlayHours, l.End)));
@@ -276,14 +276,68 @@ public class SharedWorldTests
     [Fact]
     public void AStrongFoeThatIsGoneIsNotFoughtAgainUntilItIsBack()
     {
-        double Strong(double minutes, out bool noted)
+        Dictionary<string, double> Fights(double elite, double champion, out HashSet<string> noted)
         {
-            var content = ContentSet.Load(DataDir); content.Config.Assumed.Trials.StrongFoesReturnMinutes = minutes;   // a fresh copy, so no other test sees the change
+            var content = ContentSet.Load(DataDir); content.Config.Assumed.Trials.EliteReturnMinutes = elite; content.Config.Assumed.Trials.ChampionReturnMinutes = champion;   // a fresh copy, so no other test sees the change
             var bots = BotFactory.Build(content, 3, 60, shares: Asm.MixSpecShares); new SharedWorld(content, 20).Run(bots, 3);
-            noted = bots.Any(b => b.BackAt.Count > 0);
-            return bots.Sum(b => b.World.FightsByTier.Where(f => f.Key is not ("lesser" or "common")).Sum(f => f.Value.Sum()));
+            noted = bots.SelectMany(b => b.BackAt.Keys).Select(k => content.Creatures[k.Kind].Tier).ToHashSet();
+            return bots.SelectMany(b => b.World.FightsByTier).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.Sum(f => f.Value.Sum()));
         }
-        var before = Strong(0, out var off); var after = Strong(30, out var on);
-        Assert.False(off); Assert.True(on); Assert.True(before > 0); Assert.True(after < before / 2, $"{after} strong foes fought, {before} without the trial");
+        var before = Fights(0, 0, out var none); var after = Fights(30, 0, out var elites); Fights(0, 60, out var champions);
+        Assert.Empty(none); Assert.Equal(["elite"], elites); Assert.DoesNotContain("elite", champions);
+        Assert.True(before["elite"] > 0); Assert.True(after["elite"] < before["elite"] / 2, $"{after["elite"]} elites fought, {before["elite"]} without the trial");
+    }
+
+    // ---- companions
+
+    private static LifeState Tamer(int level, bool vow = false)
+    {
+        var l = Grown("human", 2, level); l.Skills["animal_taming"] = new SkillState { Id = "animal_taming" }; l.VowKeeper = vow;
+        var kind = Content.Creatures["dire_boar"]; var luck = new Random(1); for (var i = 0; l.Pack.Companions.Count == 0; i++) l.Pack.Tame($"boar {i}", kind, level, luck);
+        return l;
+    }
+
+    private static (FightResult Fight, CompanionTally Beside) Hunt(LifeState l, bool beside, int seed)
+    {
+        l.Hp = LifeEngine.Derive(l).MaxHp; foreach (var b in l.Pack.Companions) { l.Pack.Revive(b, 1); b.Health = 1; }
+        var foe = Combat.MakeFoe(Content, Content.Creatures["cave_bear"], l.LifeLevel);
+        var o = new FightOptions { Region = Content.Regions["underdeep"], Beasts = beside ? l.Pack : null };
+        return (Combat.Fight(Content, l, [foe], o, new Random(seed)), o.Beside);
+    }
+
+    [Fact]
+    public void ACompanionShortensFightsAndTakesSomeOfTheBlows()
+    {
+        var l = Tamer(20); var alone = Enumerable.Range(0, 40).Select(i => Hunt(l, false, i)).ToList(); var beside = Enumerable.Range(0, 40).Select(i => Hunt(l, true, i)).ToList();
+        Assert.All(alone, r => Assert.Equal(0, r.Beside.Damage)); Assert.All(beside, r => { Assert.True(r.Beside.Damage > 0); Assert.Contains("animal_taming", r.Fight.SkillUses.Keys); });
+        Assert.True(beside.Average(r => r.Fight.Seconds) < alone.Average(r => r.Fight.Seconds)); Assert.True(beside.Average(r => r.Fight.DamageTaken) < alone.Average(r => r.Fight.DamageTaken));
+        Assert.True(Combat.PredictHpFraction(Content, l, Content.Creatures["cave_bear"], 20, 1, beasts: l.Pack) > Combat.PredictHpFraction(Content, l, Content.Creatures["cave_bear"], 20, 1));
+    }
+
+    [Fact]
+    public void ACompanionOfAVowKeeperHurtsNobody() => Assert.Equal(0, Hunt(Tamer(20, vow: true), true, 1).Beside.Damage);
+
+    [Fact]
+    public void BotsFindCompanionsAndNobodyDoesWithoutThem()
+    {
+        var (_, with) = Play(3, 60, 20); var (_, without) = Play(3, 60, 20, new WorldSwitches(Companions: false));
+        double Sum(List<BotAgent> bots, string what) => bots.Sum(b => b.World.Beasts.GetValueOrDefault(what));
+        Assert.True(Sum(with, "tamed") > 0); Assert.True(Sum(with, "tamed") <= Sum(with, "asked to follow")); Assert.True(Sum(with, "asked to follow") <= Sum(with, "befriended"));
+        Assert.True(Sum(with, "fights beside") > 0); Assert.All(without, b => Assert.Empty(b.World.Beasts));
+    }
+
+    // ---- kinds of hazards
+
+    [Fact]
+    public void AHazardIsOneOfItsRegionsKindsAndASkillMakesItMilder()
+    {
+        var bots = BotFactory.Build(Content, 5, 1, shares: Asm.MixSpecShares); var world = new SharedWorld(Content, 1); var bot = bots[0]; world.Run(bots, 5);
+        var ash = Content.Regions["ashlands"]; var full = Spec.EnvironmentalDangers.DamageFractionOfMaxHp[ash.DangerTier - 1]; bot.World.Hazards.Clear();
+        foreach (var id in new[] { "fire_resistance" }) bot.Life.Skills.Remove(id);
+        for (var i = 0; i < 50; i++) Assert.Equal(full, world.HazardShare(bot, ash, ash.DangerTier));
+        Assert.Equal(["falling_embers", "heat"], bot.World.Hazards.Keys.Order());
+        bot.Life.Skills["fire_resistance"] = new SkillState { Id = "fire_resistance", LastUsedMinute = bot.Life.ClockMinutes };
+        Assert.Equal(full * Spec.Hazards.ResistanceMultiplier, world.HazardShare(bot, ash, ash.DangerTier)!.Value, 9); Assert.Equal(1, bot.World.Hazards["resisted"]);
+        Assert.Null(new SharedWorld(Content, 1, new WorldSwitches(HazardKinds: false)).HazardShare(bot, ash, ash.DangerTier));
     }
 }

@@ -577,11 +577,11 @@
     "economy": {
       "_comment": "Items tab, 'The economy', and the inflation target from the Items and Auto-Balance tabs. The creature tier the spec calls Standard is 'common' here.",
       "creatureCoin": {
-        "lesser": 2,
-        "common": 5,
-        "elite": 20,
-        "champion": 80,
-        "calamity": 500
+        "lesser": 1,
+        "common": 2.5,
+        "elite": 10,
+        "champion": 40,
+        "calamity": 250
       },
       "questCoinRange": [
         50,
@@ -734,7 +734,19 @@
         "tame",
         "tend"
       ],
-      "preparedChance": 0.5
+      "preparedChance": 0.5,
+      "_landsComment": "ASSUMED: which land of the design (spec.hazards.regions) each of the simulator's regions is most like, for the kinds of its hazards.",
+      "lands": {
+        "sunfields": ["sunfields", "goldmeadow", "larkspur_vale", "millbrook", "hayfen", "cloverdown", "bramblewick", "dewfall_glen"],
+        "verdant_deep": ["verdant_deep", "whisperwood", "mossglen", "thornwick", "elderbough", "fernhollow"],
+        "gloamfen": ["gloamfen", "mirewater", "reedhollow", "bogmoor"],
+        "saltmarch": ["saltmarsh"],
+        "stormcrown": ["galecrest", "stormspire", "thunderpeak", "voltaic_steppe"],
+        "hollow_barrows": ["hollow_barrows", "gravemoor", "boneyard_rise", "ossuary_deep"],
+        "ashlands": ["ashlands", "cinderwaste", "slagfield", "magma_rift"],
+        "frostreach": ["frostreach", "rimehold", "glacier_gate", "whiteout_expanse"],
+        "underdeep": ["underdeep", "gloamcaverns", "crystal_warren", "abyssal_hollow", "blackroot_depths"]
+      }
     },
     "revival": {
       "allyRevivalChance": 0.25,
@@ -1249,7 +1261,7 @@
       "suddenHazardsDodged": 0,
       "pressOnChance": 0,
       "pressOnMinutes": 0,
-      "slowAffinityKeepsXp": false, "strongFoesReturnMinutes": 0
+      "slowAffinityKeepsXp": false, "eliteReturnMinutes": 20, "championReturnMinutes": 40
     },
     "evolution": {
       "choiceByPersonality": true
@@ -1500,7 +1512,9 @@
       "Items in played fights (the simulator reads none of it, and its reports are byte-identical apart from the revival change above): the approved numbers are in spec.items and items.json. assumed.liveCreatures.chestCrystals and coreCrystals gave way to coreGrade 'shard', because the Numbers tab says what each grade of core holds. Added assumed.liveCombat.arrowMetersPerSecond 40, a test value, because the spec gives no speed for arrows. Added ranged and ranged_hits to assumed.slice.deeds, because a bow now earns both.",
       "Healing and status effects in played fights (the simulator reads none of it, and its reports are byte-identical): the approved numbers are in spec.status, spec.healing and items.json. assumed.liveCombat.burnSeconds 4 moved to spec.status with the same value, because the Numbers tab gives it. Added assumed.liveCombat.lightFlareMeters 5, approved by the review thread as a first value. Nothing was tuned; Mend made the dungeon clearly easier, so it is not offered instead of being weakened.",
       "People in the played game (the simulator reads none of it): added social to assumed.slice.deeds, because requests to people now earn it, by the simulator's own weight for persuade. It opens the Human's Noble form in the game. The values for people are in people.json: the approved ones from the Numbers tab, and test values for which way of asking fits which trait, for levels and for where people stand.",
-      "People in the simulator (run 34), on by default (--off people puts back the flat quest income): the bots do the quests and small jobs of data/quests.json, are known for small deeds near towns, are thanked for saving a town, and pay for lessons. It replaces the trial switch --set quests=1. ASSUMED for it, besides what the quest trial assumed: only dangerous creatures beaten or spared in a town's region count as small deeds, a town is saved at most once per raids.everyDays, a bot takes a lesson when it holds twice the price, and it picks any skill taught there that it can still learn. Also a trial that is off: assumed.trials.strongFoesReturnMinutes, minutes until an elite or stronger creature is back in its place, with one of each strong kind in a hunting ground for each bot (ASSUMED), because the design has no rule for how fast wild creatures return. No value changed, nothing tuned."
+      "People in the simulator (run 34), on by default (--off people puts back the flat quest income): the bots do the quests and small jobs of data/quests.json, are known for small deeds near towns, are thanked for saving a town, and pay for lessons. It replaces the trial switch --set quests=1. ASSUMED for it, besides what the quest trial assumed: only dangerous creatures beaten or spared in a town's region count as small deeds, a town is saved at most once per raids.everyDays, a bot takes a lesson when it holds twice the price, and it picks any skill taught there that it can still learn. Also a trial that is off: assumed.trials.strongFoesReturnMinutes, minutes until an elite or stronger creature is back in its place, with one of each strong kind in a hunting ground for each bot (ASSUMED), because the design has no rule for how fast wild creatures return. No value changed, nothing tuned.",
+      "Creature coin and return times (approved 2026-12-29 by the review thread as first values, by a rule it fixed before the runs): spec.economy.creatureCoin is halved, from 2, 5, 20, 80 and 500 to 1, 2.5, 10, 40 and 250, and the bots wait for strong creatures to come back: elites 20 minutes, champions and stronger 40 (assumed.trials.eliteReturnMinutes and championReturnMinutes, instead of strongFoesReturnMinutes; they hold in Phase 1 too). Quest pay, materials and gear drops stay. The game takes the return times over when the seeded world gets its creatures.",
+      "Companions and hazards by region in the simulator (run 35), on by default (--off companions, --off hazard-kinds). Rules from the spec, nothing tuned. ASSUMED for companions: every beast is met for the first time, calm and of the bot's level; a bot with a taming skill looks for a companion as soon as it has room; a foe goes for the player as often as for each companion; mounts, bandages for beasts and revival potions are left out. ASSUMED for hazards: assumed.hazard.lands says which land of regions.json each region of the simulator's own map stands for; the kind of hazard decides only which skill makes it milder, not how often it strikes."
     ],
     "party": {
       "_comment": "ASSUMED simple party model: bots group up against these creature tiers, using the Numbers tab's time-to-kill party size for the tier. Allies deal allyDamageRatio of the player's damage each; foes pick their target at random among the party.",

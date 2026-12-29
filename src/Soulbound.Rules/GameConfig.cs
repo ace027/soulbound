@@ -453,7 +453,7 @@ public sealed class PacingAssumed
     public double RestUntilHpFraction { get; set; }
 }
 
-public sealed class HazardAssumed { public string[] OutdoorActions { get; set; } = []; public double PreparedChance { get; set; } }
+public sealed class HazardAssumed { public string[] OutdoorActions { get; set; } = []; public double PreparedChance { get; set; } /* ASSUMED: the land of the design whose hazards each region of the simulator has. */ public Dictionary<string, string[]> Lands { get; set; } = new(); }
 
 /// <summary>Numbers tab, 'Defeat' in conditions.</summary>
 public sealed class DefeatConditionConfig { public int MaxPartySize { get; set; } = 3; public double MinDamageShare { get; set; } = 0.2; }
@@ -543,8 +543,10 @@ public sealed class TrialsAssumed
     public double PressOnMinutes { get; set; }
     /// <summary>A race that gains affinity slower (Dragonkin) still gets the full XP of each affinity event.</summary>
     public bool SlowAffinityKeepsXp { get; set; }
-    /// <summary>Minutes until a strong wild creature (elite or above) stands in its place again after a bot beat or spared it. 0: the next one is always a short search away. ASSUMED with it: a hunting ground holds one of each strong kind for each bot.</summary>
-    public double StrongFoesReturnMinutes { get; set; }
+    /// <summary>Minutes until an elite wild creature stands in its place again after a bot beat or spared it. 0: the next one is always a short search away. ASSUMED with it: a hunting ground holds one of each strong kind for each bot.</summary>
+    public double EliteReturnMinutes { get; set; }
+    /// <summary>The same for champions, and for anything stronger.</summary>
+    public double ChampionReturnMinutes { get; set; }
 }
 
 public sealed class BotsAssumed

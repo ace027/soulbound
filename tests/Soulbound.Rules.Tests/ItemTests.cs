@@ -309,13 +309,13 @@ public class ItemTests
         const int rolls = 40000; var luck = new SavedLuck(3);
         foreach (var cr in Content.Creatures.Values.Where(x => x.Drops is not null || x.Wears.Length > 0))
         {
-            var row = Items.Loot[cr.Tier]; int material = 0, crystal = 0, gear = 0;
+            var row = Items.Loot[cr.Tier]; int material = 0, crystal = 0, gear = 0, coins = 0;
             for (var i = 0; i < rolls; i++)
             {
-                var find = Loot.From(Content, cr, luck); Assert.Equal(Spec.Economy.CreatureCoin[cr.Tier], find.Coin); foreach (var (id, n) in find.Goods) if (Content.Materials[id].Kind == "crystal") crystal += n; else if (Content.Materials[id].Kind != "meat") material += n;
+                var find = Loot.From(Content, cr, luck); coins += find.Coin; foreach (var (id, n) in find.Goods) if (Content.Materials[id].Kind == "crystal") crystal += n; else if (Content.Materials[id].Kind != "meat") material += n;
                 foreach (var g in find.Gear) { gear++; Assert.Contains(g.Kind, cr.Wears); Assert.Equal(row.GearQuality, g.Quality); Assert.InRange(g.Condition, 0.3, 0.6); Assert.False(g.Starting); Assert.Equal(Content.Gear[g.Kind].Focus, g.Aspect is not null); Assert.Equal(row.GearQuality, Items.GradeAims[Content.Materials[g.Material].Grade]); }
             }
-            Assert.Equal(cr.Drops is null ? 0 : row.MaterialChance, material / (double)rolls, 0.01); Assert.Equal(cr.Power == "magic" ? row.CrystalChance : 0, crystal / (double)rolls, 0.01); Assert.Equal(cr.Wears.Length == 0 ? 0 : row.GearChance, gear / (double)rolls, 0.01);
+            Assert.Equal(Spec.Economy.CreatureCoin[cr.Tier], coins / (double)rolls, 0.01); Assert.Equal(cr.Drops is null ? 0 : row.MaterialChance, material / (double)rolls, 0.01); Assert.Equal(cr.Power == "magic" ? row.CrystalChance : 0, crystal / (double)rolls, 0.01); Assert.Equal(cr.Wears.Length == 0 ? 0 : row.GearChance, gear / (double)rolls, 0.01);
         }
     }
 
@@ -326,7 +326,8 @@ public class ItemTests
     public void AWonFightPaysAndALostOneStillCountsWhatFell()
     {
         var f = With(Sword, suit: Jerkin); var foe = Endless(); foe.Hp = 0.1; f.StartSwing(); f.SwingLands(foe); var end = f.Advance(0.01)!;
-        Assert.Equal(5, end.Loot.Coin); Assert.Equal(5, f.Life.Belongings!.Coin); Assert.True(end.TooHeavy.Empty);
+        Assert.InRange(end.Loot.Coin, 2, 3); Assert.Equal(end.Loot.Coin, f.Life.Belongings!.Coin);   // 2.5, paid by luck
+        Assert.True(end.TooHeavy.Empty);
         var bare = new LiveCombat(Content, NewLife(), Content.Regions["sunfields"], new Random(1)); foe = Endless(); foe.Hp = 0.1; bare.StartSwing(); bare.SwingLands(foe); Assert.True(bare.Advance(0.01)!.Loot.Empty); Assert.Null(bare.Life.Belongings);
     }
 

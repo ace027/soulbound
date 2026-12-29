@@ -74,7 +74,7 @@ public partial class Main
         Fresh(12); boar.Foe.Hp = boar.Foe.MaxHp; Take(Piece("bow", "oak")); boar.MoveTo(_world.On(0, 14)); Stand(_world.On(0, 5), 0); await Run(1.5f, () => new Intent { Attack = _bolts.Flying == 0, Aim = Vector3.Back }); await Run(1, until: () => _bolts.Flying == 0); Check("no arrow hurts a boar from the shrine", boar.Foe.Hp >= boar.Foe.MaxHp);
 
         // What a fight leaves.
-        Fresh(2.4f, 0.1); Take(Piece("sword")); Own().Goods.Clear(); Own().Bag.Clear(); var coin = Own().Coin; await Run(3, () => new Intent { Attack = boar.Solid }, () => Own().Coin > coin); Check($"a boar leaves {Own().Coin - coin} coin, and it is said: {string.Join("; ", _hud.Finds)}", Own().Coin == coin + (int)_content.Config.Spec.Economy.CreatureCoin["common"] && _hud.Finds.Count > 0); await Run(0.4f); await Save("loot");
+        Fresh(2.4f, 0.1); Take(Piece("sword")); Own().Goods.Clear(); Own().Bag.Clear(); var coin = Own().Coin; await Run(3, () => new Intent { Attack = boar.Solid }, () => Own().Coin > coin); Check($"a boar leaves {Own().Coin - coin} coin, and it is said: {string.Join("; ", _hud.Finds)}", Math.Abs(Own().Coin - coin - _content.Config.Spec.Economy.CreatureCoin["common"]) < 1 && _hud.Finds.Count > 0); await Run(0.4f); await Save("loot");
 
         // Too heavy: it stays, can be seen, waits a day of the world, and can be picked up.
         Calm(); Stand(_world.On(60, 40), 0); await Run(0.2f); Own().Goods["iron"] = 73; var heavy = new Find { Coin = 5 }; heavy.Add("oak", 3); heavy.Gear.Add(Piece("plate")); OnLoot(heavy, _fight.Take(heavy), AtFeet());

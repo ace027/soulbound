@@ -188,7 +188,7 @@ public sealed partial class LiveCombat
     {
         // Whoever is awake and fighting the player sees it, and so does the one robbed, unless they sleep or look elsewhere.
         var watched = _foes.Exists(f => f.Fights && HelplessFor(f) <= 0) || HelplessFor(foe) <= 0 && !_foes.Contains(foe) && offFace < TheftValues.BesideDegrees; var seen = (Onlookers?.Invoke() ?? []).ToList();
-        foe.Robbed = true; var find = new Find { Coin = (int)Spec.Economy.CreatureCoin[foe.Def.Tier] }; var unseen = !watched && seen.Count == 0; if (unseen) Life.Bump(Counters.TheftsUnseen);
+        foe.Robbed = true; var find = new Find { Coin = Economy.Whole(Spec.Economy.CreatureCoin[foe.Def.Tier], _rng) }; var unseen = !watched && seen.Count == 0; if (unseen) Life.Bump(Counters.TheftsUnseen);
         if (seen.Count > 0 && foe.Faction is { } side) Tell(Reputation.Deed(Life, side, Theft.Cost(_c, find.Coin), foe.Patrol || _cameForMe.Contains(foe)));
         var sum = Learns(foe.Def.Id, Theft.PhantomThief); Stole?.Invoke(new Theirs(foe.Def.Id, null, find, Take(find), seen, unseen, sum));
     }

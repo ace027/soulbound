@@ -47,14 +47,22 @@ public static class WorldReport
         var minted = m.Minted.Values.Sum(); var removed = m.Removed.Values.Sum();
         L($"Coin made: {Num.F(minted, "0")} ({string.Join(", ", m.Minted.OrderBy(k => k.Key).Select(k => $"{k.Key} {Pc(k.Value, minted)}"))}). Coin removed: {Num.F(removed, "0")} ({string.Join(", ", m.Removed.OrderBy(k => k.Key).Select(k => $"{k.Key} {Pc(k.Value, minted)} of coin made"))}). Still held at the end: {Num.F(w.CoinHeld[^1], "0")}.");
         L();
-        L("| Stage | Play hours | Coin earned per hour | Spec |");
-        L("|---|---|---|---|");
+        var mix = c.Config.Assumed.SharedWorld.MixSpecShares;
+        L("| Stage | Play hours | Coin earned per hour | The same with the design's mix of playstyles | Spec |");
+        L("|---|---|---|---|---|");
         for (var s = 1; s <= 7; s++)
         {
             var h = bots.Sum(b => b.World.PlayMinutesByStage[s]) / 60; if (h < 1) continue;
-            L($"| {s} | {Num.F(h, "0")} | {Num.F(bots.Sum(b => b.World.CoinEarnedByStage[s]) / h, "0")} | {Num.F(Economy.TargetCoinPerHour(spec.Economy, s), "0")} |");
+            L($"| {s} | {Num.F(h, "0")} | {Num.F(bots.Sum(b => b.World.CoinEarnedByStage[s]) / h, "0")} | {Num.F(ByMix(s), "0")} | {Num.F(Economy.TargetCoinPerHour(spec.Economy, s), "0")} |");
         }
         L();
+        L("The target counts for a typical player, so the design's mix is what it is judged by. Playstyles with less than ten hours in a stage are left out there.");
+        L();
+        double ByMix(int stage)
+        {
+            var here = bots.GroupBy(b => b.Personality).Select(g => (Share: mix.GetValueOrDefault(g.Key), Hours: g.Sum(b => b.World.PlayMinutesByStage[stage]) / 60, Coin: g.Sum(b => b.World.CoinEarnedByStage[stage]))).Where(g => g.Share > 0 && g.Hours >= 10).ToList();
+            return here.Count == 0 ? double.NaN : here.Sum(g => g.Share * g.Coin / g.Hours) / here.Sum(g => g.Share);
+        }
 
         if (w.On.Gear) GearReport.Write(L, bots);
         var json = new
@@ -65,6 +73,8 @@ public static class WorldReport
             coinByStage = bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => new { coin = Enumerable.Range(0, 8).Select(s => g.Sum(b => b.World.CoinEarnedByStage[s])).ToArray(), hours = Enumerable.Range(0, 8).Select(s => g.Sum(b => b.World.PlayMinutesByStage[s]) / 60).ToArray() }),
             byStage = bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => new { coin = Summed(g, b => b.World.CoinSources), minutes = Summed(g, b => b.World.MinutesByAction), kills = Summed(g, b => b.World.KillsByTier), fights = Summed(g, b => b.World.FightsByTier), fightMinutes = Summed(g, b => b.World.FightMinutesByTier) }),
             lives = lives.Select(x => x.Second).ToList(), attacks = w.Attacks, gear = w.On.Gear ? GearReport.Json(bots) : null,
+            hazards = w.On.HazardKinds ? bots.SelectMany(b => b.World.Hazards).GroupBy(x => x.Key).OrderBy(x => x.Key).ToDictionary(x => x.Key, x => x.Sum(y => y.Value)) : null,
+            beasts = w.On.Companions ? bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => g.SelectMany(b => b.World.Beasts).GroupBy(x => x.Key).OrderBy(x => x.Key).ToDictionary(x => x.Key, x => x.Sum(y => y.Value))) : null,
         };
         return (sb.ToString(), json);
     }

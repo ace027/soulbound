@@ -59,7 +59,13 @@ public sealed class FightOptions
     public double WeaponMultiplier { get; init; } = 1;
     /// <summary>The dice critical hits fall by. Null: no blow rolls for one.</summary>
     public Random? CriticalDice { get; init; }
+    /// <summary>The player's companions. Null: nobody fights beside the player.</summary>
+    public Pack? Beasts { get; init; }
+    /// <summary>What the companions did in this fight: their damage, and how many fell.</summary>
+    public CompanionTally Beside { get; } = new();
 }
+
+public sealed class CompanionTally { public double Damage { get; set; } public int Fell { get; set; } }
 
 public sealed class FightResult
 {
@@ -125,12 +131,20 @@ public static class Combat
         var playerMit = Formulas.Mitigation(spec.Combat, st.Armor, st.LevelFactor);
         var lastFlee = -99.0; var nextPlayer = 0.0; var minHp = hp;
 
+        List<TamedBeast> beside = o.Beasts is { } pack ? pack.Companions.Where(pack.Fights).ToList() : []; var nextBite = beside.Count > 0 ? spec.Taming.BiteSeconds : double.PositiveInfinity;
+
         for (var i = 0; i < foes.Count; i++) foes[i].NextAttack = 0.75 + 0.3 * i;
         foreach (var f in foes) if (f.Def.Terror) res.TerrorFaced++;
 
         void FoeAttack(Foe f)
         {
             if (o.PartySize > 1 && rng.NextDouble() >= 1.0 / o.PartySize) return;   // the blow lands on an ally
+            if (beside.Count > 0 && rng.NextDouble() >= 1.0 / (1 + beside.Count))   // ASSUMED: a foe goes for the player as often as for each companion. In the game it takes the nearest.
+            {
+                var hit = beside[rng.Next(beside.Count)]; o.Beasts!.Hurt(hit, Formulas.Damage(spec.Combat, ac.CreatureTiers[f.Def.Tier].Power, f.Lf, playerMit) * Variance(rng, ac.DamageVariance));
+                if (hit.FellAt is not null) { beside.Remove(hit); o.Beside.Fell++; if (beside.Count == 0) nextBite = double.PositiveInfinity; }
+                return;
+            }
             if (rng.NextDouble() < (parry ? ac.ParryBlockChance : ac.BlockChance))
             { res.Blocked.Add(f); will = Math.Min(maxWill, will + spec.Will.PerfectParryOrDodge); return; }
             var ts = ac.CreatureTiers[f.Def.Tier];
@@ -166,6 +180,17 @@ public static class Combat
                 if (rng.NextDouble() < o.LetsGoChance) { f.Spared = true; res.Spared.Add(f); }
             }
         }
+        void CompanionsBite()
+        {
+            foreach (var _ in beside)
+            {
+                if (foes.FirstOrDefault(f => f.Fights) is not { } tg) break;   // they leave alone whoever gave up
+                if (l.VowKeeper) continue;
+                var bite = o.Beasts!.Bite(tg.Armor, tg.Lf) * Variance(rng, ac.DamageVariance); tg.Hp -= bite; o.Beside.Damage += bite; res.PlayerDamage += bite; res.TotalDamage += bite;   // it counts as the player's act
+                if (!tg.Alive) res.Killed.Add(tg); GiveUp();
+            }
+            nextBite += spec.Taming.BiteSeconds;
+        }
         Foe? Target() => foes.FirstOrDefault(f => f.Fights) ?? foes.FirstOrDefault(f => f.Alive);
 
         if (o.RangedOpener && l.Race is { Kind: "body", NoHands: false })
@@ -182,14 +207,16 @@ public static class Combat
         while (hp > 0 && foes.Any(f => f.Alive) && t < ac.MaxFightSeconds)
         {
             var nextFoe = foes.Where(f => f.Alive).MinBy(f => f.NextAttack)!;
-            var next = Math.Min(nextPlayer, nextFoe.NextAttack);
+            var bites = nextBite < Math.Min(nextPlayer, nextFoe.NextAttack);
+            var next = bites ? nextBite : Math.Min(nextPlayer, nextFoe.NextAttack);
             var dt = Math.Max(0, next - t); t = next;
             if (!st.Spirit) motes = Math.Min(st.MaxMotes, motes + spec.Mana.FlowMotesPerSecond * density * dt);
             if (st.Spirit) hp -= drain * dt;
             var alive = foes.Count(f => f.Fights);
             if (alive > 1) will = Math.Min(maxWill, will + Math.Min(alive - 1, spec.Will.ExtraFoeCap) * spec.Will.ExtraFoePerSecond * dt);
 
-            if (nextPlayer <= nextFoe.NextAttack)
+            if (bites) CompanionsBite();
+            else if (nextPlayer <= nextFoe.NextAttack)
             {
                 SkillDef? skill = null;
                 foreach (var d in actives)
@@ -235,6 +262,7 @@ public static class Combat
             }
         }
 
+        if (o.Beside.Damage > 0 && spec.Taming.Bonds.Keys.LastOrDefault(l.Skills.ContainsKey) is { } bond) { res.SkillUses[bond] = 1; l.Skills[bond].UsesSingle++; }
         res.Seconds = t;
         res.Died = hp <= 0;
         res.Won = !res.Died && !res.Fled && foes.All(f => !f.Alive);
@@ -245,7 +273,7 @@ public static class Combat
     }
 
     /// <summary>A bot's judgement before a fight: expected fraction of max HP left after fighting the whole pack. Deterministic, ignores resource limits, so real fights can disagree.</summary>
-    public static double PredictHpFraction(ContentSet c, LifeState l, CreatureDef def, int level, int pack, bool ambush = false, int party = 1)
+    public static double PredictHpFraction(ContentSet c, LifeState l, CreatureDef def, int level, int pack, bool ambush = false, int party = 1, Pack? beasts = null)
     {
         var spec = c.Config.Spec; var ac = c.Config.Assumed.Combat;
         var st = LifeEngine.Derive(l);
@@ -257,13 +285,14 @@ public static class Combat
         var band = st.Spirit ? Formulas.SpiritBandFor(spec.Spirit, ac.SpiritFightManifestationPercent) : null;
         if (band is not null) dealt *= band.PhysicalDealt;
         var team = 1 + (party - 1) * c.Config.Assumed.Party.AllyDamageRatio;
-        var tts = foe.MaxHp / Math.Max(0.01, dealt * team) * ac.PlayerAttackIntervalSeconds;
+        var beside = beasts?.Companions.Count(beasts.Fights) ?? 0; var bitten = beside > 0 && !l.VowKeeper ? beside * beasts!.Bite(foe.Armor, foe.Lf) * ac.PlayerAttackIntervalSeconds / spec.Taming.BiteSeconds : 0;
+        var tts = foe.MaxHp / Math.Max(0.01, dealt * team + bitten) * ac.PlayerAttackIntervalSeconds;
         var ts = ac.CreatureTiers[def.Tier];
         var taken = Formulas.Damage(spec.Combat, ts.Power, foe.Lf, Formulas.Mitigation(spec.Combat, st.Armor, st.LevelFactor));
         if (band is not null && def.Power == "will") taken *= band.PhysicalTaken;
         taken *= l.DamageTakenFrom(def.Tags);
         var foeDps = taken / ac.CreatureAttackIntervalSeconds * (1 - ac.BlockChance);
-        var total = (foeDps * tts * pack * (pack + 1) / 2.0 + (ambush ? taken * ac.AmbushFreeAttacks * pack : 0)) / party;
+        var total = (foeDps * tts * pack * (pack + 1) / 2.0 + (ambush ? taken * ac.AmbushFreeAttacks * pack : 0)) / party / (1 + beside);
         return l.Hp / st.MaxHp - total / st.MaxHp;
     }
 

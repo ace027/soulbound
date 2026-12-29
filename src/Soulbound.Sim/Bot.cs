@@ -27,7 +27,7 @@ public sealed class BotAgent
     public LifeState Life { get; set; } = null!;
     public string Region { get; set; } = "sunfields";
     public double Clock { get; set; }          // real minutes since the turning opened
-    /// <summary>When each strong creature is back in its place, for the trial assumed.trials.strongFoesReturnMinutes.</summary>
+    /// <summary>When each strong creature is back in its place, for the trials assumed.trials.eliteReturnMinutes and championReturnMinutes.</summary>
     public Dictionary<(string Region, string Kind), double> BackAt { get; } = [];
     public double BudgetMinutes { get; set; }  // play time left today
     public List<LifeRecord> Lives { get; } = [];
@@ -193,7 +193,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (trials.SuddenHazardsDodged > 0 && rng.NextDouble() < _cfg.Spec.Hazards.SuddenShare * trials.SuddenHazardsDodged) return 0;
         bot.HazardHits++;
         var lethal = trials.LethalHazardShare > 0 && t + 1 >= trials.LethalHazardMinTier && rng.NextDouble() < trials.LethalHazardShare;
-        LifeEngine.HazardHits(l, d.DamageFractionOfMaxHp[t], prepared);
+        LifeEngine.HazardHits(l, _world?.HazardShare(bot, region, t + 1) ?? d.DamageFractionOfMaxHp[t], prepared);
         if (lethal) l.Hp = 0;
         return l.Hp <= 0 ? Fall(bot, "hazard") : 0;
     }
@@ -239,6 +239,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (bot.PassAfterIdleHours > 0 && l.PlayMinutes - l.StageLog[^1].PlayMinutes >= bot.PassAfterIdleHours * 60) return region.HasShrine ? PassIntoTheDrift(bot) : Travel(bot);
         if (l.Race.Id == "mycelium" && region.Sunlit && IsDaytime(bot)) return Travel(bot);   // open sun drains Manifestation
         if (_world?.WantsToStalk(bot) == true) return _world.CanStalk(bot) ? Stalk(bot) : Travel(bot);
+        if (_world?.BeastsWanted(bot, CreaturesIn(bot.Region)).Count > 0) return Tame(bot);
         // A bot with a goal does what that goal needs some of the time, and otherwise plays its usual mix.
         if (bot.GoalActions.Count > 0 && rng.NextDouble() < P.SteeringStrength)
         {
@@ -523,7 +524,9 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         bot.LastAction = "tame";
         var pool = CreaturesIn(bot.Region).Where(c => c.Family == "beast").ToList();
         if (pool.Count == 0) return Travel(bot);
+        if (_world?.BeastsWanted(bot, pool) is { Count: > 0 } wanted) pool = wanted;
         var target = pool[bot.Rng.Next(pool.Count)];
+        _world?.OnTame(bot, target);
         Event(bot, TagsOf("tame"), "tame", WorkRisk(bot), Formulas.Context("tame", target.Id, bot.Region), _cfg.Spec.Affinity.Outcome.Success, CreatureTier(target));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
@@ -698,9 +701,9 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var level = stretch ? baseLevel + rng.Next(1, Math.Max(1, P.LevelsAboveMax) + 1) : baseLevel;
         var minHp = stretch ? Math.Min(P.MinHpFractionAfterFight, asm.Bots.StretchMinHpFraction) : P.MinHpFractionAfterFight;
         var candidates = CreaturesIn(region.Id);
-        var away = asm.Trials.StrongFoesReturnMinutes;
-        bool Away(CreatureDef c) => away > 0 && bot.BackAt.TryGetValue((region.Id, c.Id), out var back) && bot.Clock < back;
-        if (away > 0) candidates = candidates.Where(c => !Away(c)).ToList();
+        double AwayFor(CreatureDef c) => Array.IndexOf(TierOrder, c.Tier) switch { 2 => asm.Trials.EliteReturnMinutes, > 2 => asm.Trials.ChampionReturnMinutes, _ => 0 };
+        bool Away(CreatureDef c) => AwayFor(c) > 0 && bot.BackAt.TryGetValue((region.Id, c.Id), out var back) && bot.Clock < back;
+        if (bot.BackAt.Count > 0) candidates = candidates.Where(c => !Away(c)).ToList();
         if (Quarry(bot) is { } quarry && !Away(quarry))   // ASSUMED: a bot after its last life's killer goes where that kind lives, and leaves the rest alone
         {
             if (candidates.Find(c => c.Id == quarry.Id) is { } found) candidates = [found];
@@ -713,7 +716,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         {
             var pack = def.Behavior == "swarm" ? rng.Next(asm.Combat.PackSizeBySwarm[0], asm.Combat.PackSizeBySwarm[1] + 1) : 1;
             var party = PartyFor(def);
-            var predicted = Combat.PredictHpFraction(_c, l, def, level, pack, def.Behavior == "ambusher", party);
+            var predicted = Combat.PredictHpFraction(_c, l, def, level, pack, def.Behavior == "ambusher", party, _world?.On.Companions == true ? l.Pack : null);
             if (predicted < minHp) continue;
             l.ContextsSeen.TryGetValue(Formulas.Context("defeat", def.Id, region.Id), out var seen);
             var novelty = Math.Pow(1.0 / (1 + seen), P.VarietyPreference);
@@ -738,13 +741,13 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var opts = new FightOptions
         {
             Region = region, FleeBelowHp = P.FleeBelowHp, RetreatMistakeChance = P.RetreatMistakeChance, LetsGoChance = _cfg.Assumed.Bots.LetsGoChance ?? P.BranchAffinity.GetValueOrDefault("spare"), Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party, WeaponMultiplier = _world?.WeaponMultiplier(bot) ?? 1,
-            CriticalDice = bot.CriticalDice, RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
+            Beasts = _world?.On.Companions == true ? l.Pack : null, CriticalDice = bot.CriticalDice, RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
         };
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);
         Encounters.Apply(_c, l, res, foes, opts, startFrac, rng);
-        if (away > 0 && Array.IndexOf(TierOrder, def2.Tier) >= 2 && res.Killed.Count + res.Spared.Count > 0) bot.BackAt[(region.Id, def2.Id)] = bot.Clock + (seek + res.Seconds) / 60 + away;
-        _world?.OnFight(bot, res, st, def2, l.Stage);
+        if (AwayFor(def2) is > 0 and var away && res.Killed.Count + res.Spared.Count > 0) bot.BackAt[(region.Id, def2.Id)] = bot.Clock + (seek + res.Seconds) / 60 + away;
+        _world?.OnFight(bot, res, opts.Beside, st, def2, l.Stage);
         _world?.OnKills(bot, res.Killed, chosen.Party); _world?.OnSpared(bot, res.Spared, chosen.Party);
         if (chosen.Party > 1)
         {
