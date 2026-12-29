@@ -76,10 +76,10 @@ public class StealthTests
     [Fact]
     public void OnlyAMinuteADayCountsBesideOneCreature()
     {
-        var l = With(); var u = new UnseenTime(); double Beside(string who, double seconds, double meters = 5, bool hidden = true) => u.Count(l, who, seconds, meters, 7.5, hidden);
-        Assert.Equal(40, Beside("boar 1", 40)); Assert.Equal(20, Beside("boar 1", 40)); Assert.Equal(0, Beside("boar 1", 600));
-        Assert.Equal(60, Beside("boar 2", 600)); Assert.Equal(0, Beside("boar 3", 60, meters: 8)); Assert.Equal(0, Beside("boar 3", 60, hidden: false));
-        var saved = Keeper.Save(Content, 1, u.Keep); u = new UnseenTime(); Keeper.Load(Content, saved, 1, u.Keep); Assert.Equal(0, Beside("boar 1", 60));
-        l.PlayMinutes += 40; Assert.Equal(60, Beside("boar 1", 600));
+        var l = With(); var u = new UnseenTime(); Foe one = new() { Def = Content.Creatures["dire_boar"] }, two = new() { Def = one.Def }, three = new() { Def = one.Def };
+        double Beside(Foe who, double seconds, double meters = 5, bool hidden = true) => u.Count(l, who, seconds, meters, 7.5, hidden);
+        Assert.Equal(40, Beside(one, 40)); Assert.Equal(20, Beside(one, 40)); Assert.Equal(0, Beside(one, 600));
+        Assert.Equal(60, Beside(two, 600)); Assert.Equal(0, Beside(three, 60, meters: 8)); Assert.Equal(0, Beside(three, 60, hidden: false));
+        l.PlayMinutes += 40; Assert.Equal(60, Beside(one, 600));
     }
 }

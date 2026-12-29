@@ -65,7 +65,7 @@ public sealed class Keeper
         items.Clear(); for (; n > 0; n--) items.Add(each(default!));
     }
     public void All(ICollection<string> items) => All(items, Text!);
-    public void All<TKey, T>(Dictionary<TKey, T> map, Func<TKey, TKey> key, Func<T, T> value) where TKey : notnull =>
+    public void All<TKey, T>(IDictionary<TKey, T> map, Func<TKey, TKey> key, Func<T, T> value) where TKey : notnull =>
         All((ICollection<KeyValuePair<TKey, T>>)map, i => { var k = key(i.Key); return new(k, value(i.Value)); });
 
     /// <summary>Something that may not be there. <paramref name="part"/> gets it, or a null to fill in when loading.</summary>
@@ -80,7 +80,7 @@ public sealed class Keeper
         if (at > _foes.Count) throw new InvalidDataException("a creature is missing");
         var def = Text(foe?.Def.Id!); var level = It(foe?.Level ?? 0); var lf = It(foe?.Lf ?? 0); var maxHp = It(foe?.MaxHp ?? 0); var armor = It(foe?.Armor ?? 0);
         foe ??= new Foe { Def = Content.Creatures.GetValueOrDefault(def) ?? throw new UnknownContentException(def), Level = level, Lf = lf, MaxHp = maxHp, Armor = armor }; _foes.Add(foe);
-        foe.Hp = It(foe.Hp); foe.NextAttack = It(foe.NextAttack); foe.Manifestation = It(foe.Manifestation); if (Since(4)) { foe.GaveUp = It(foe.GaveUp); foe.Spared = It(foe.Spared); }
+        foe.Hp = It(foe.Hp); foe.NextAttack = It(foe.NextAttack); foe.Manifestation = It(foe.Manifestation); if (Since(5)) { foe.GaveUp = It(foe.GaveUp); foe.Spared = It(foe.Spared); }
         return foe;
     }
     /// <summary>A creature that must be there.</summary>

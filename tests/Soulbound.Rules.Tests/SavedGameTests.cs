@@ -20,6 +20,7 @@ public class SavedGameTests
         if (t == typeof(FightResult)) { var r = new FightResult(); Fill(r); return r; }
         if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true, Shot = true, Staggers = true, Bleeds = _next + 0.5, Power = _next + 0.4 }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
         if (t == typeof(Ailing)) { var a = new Ailing { Controls = _next, ControlEnds = _next + 0.1 }; foreach (var id in new[] { "burn", "slow" }) a.Running[id] = new Ailment { Until = ++_next + 0.2, Next = _next + 0.3, Left = _next, Power = _next + 0.4, Stacks = _next + 1, By = (Foe)Some(typeof(Foe)) }; return a; }
+        if (t.IsEnum) return Enum.GetValues(t).GetValue(1)!; if (t == typeof(Watch)) { var w = new Watch(); Fill(w); return w; } if (t == typeof(UnseenTime)) { var u = new UnseenTime(); Fill(u); return u; } if (t == typeof(Exertion)) { var e = new Exertion(NewLife()); Fill(e, "_life"); return e; }
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3 };
         if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
@@ -46,7 +47,7 @@ public class SavedGameTests
         switch (o)
         {
             case null: return "nothing"; case string or ValueType and not IEnumerable when o is string or IConvertible: return Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture)!;
-            case CreatureDef d: return d.Id;
+            case CreatureDef d: return d.Id; case LifeState: return "a life";   // it is saved by itself
             case Foe foe when met.Contains(foe): return "#" + met.IndexOf(foe);
             case Foe foe: met.Add(foe); break;
             case IEnumerable items: return "[" + string.Join(", ", items.Cast<object>().Select(i => Told(i, null, met))) + "]";
@@ -265,11 +266,24 @@ public class SavedGameTests
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)).Life!; Assert.Equivalent(old.Life.People, back.People, strict: true); Assert.Equal(Feeling.Stranger, People.Feels(back, posy)); Assert.Equal(-9, People.Regard(back, posy)); Assert.Equal(old.Life.ClockMinutes, back.ClockMinutes);
     }
 
-    /// <summary>The first version with factions in it (game format 6, life format 8, soul format 3, play format 4). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    /// <summary>The first version with stamina and hiding (game format 6, play format 4). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithStaminaAndHidingStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-6.sav"); var old = WithThings(); var g = New(old.Life!, new Random(1));
+        Foe Boar() => new() { Def = Content.Creatures["dire_boar"], Level = 1, Lf = 1, Hp = 10, MaxHp = 20, Armor = 1 };
+        g.Engage(Boar()); for (var i = 0; i < 300 && g.InFight; i++) { g.Sprint(0.05); g.Advance(0.05); }
+        g.Dim = true; Assert.True(g.Sneak(true)); var tired = g.Effort.Stamina; Assert.InRange(tired, 5, 60); old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep);
+        if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); var f = New(back.Life!, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep);
+        Assert.True(f.Sneaking); Assert.Equal(tired, f.Effort.Stamina, 9); Assert.False(f.InFight);
+    }
+
+    /// <summary>The first version with factions in it (game format 7, life format 8, soul format 3, play format 5). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
     [Fact]
     public void ASaveFromTheFirstVersionWithFactionsStillLoads()
     {
-        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-6.sav"); var old = WithThings(); old.Soul.Legacy["bone_court"] = -12.5; old.Life!.Mercy = 3; old.Life.Cruelty = 4; Reputation.Deed(old.Life, "the_crown", 20); Reputation.SmallDeed(old.Life, "the_crown");
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-7.sav"); var old = WithThings(); old.Soul.Legacy["bone_court"] = -12.5; old.Life!.Mercy = 3; old.Life.Cruelty = 4; Reputation.Deed(old.Life, "the_crown", 20); Reputation.SmallDeed(old.Life, "the_crown");
         var g = New(old.Life, new Random(1)); var mage = new Foe { Def = Content.Creatures["battlemage"], Level = 1, Lf = 1, Hp = 500, MaxHp = 500, Armor = 1 }; g.Engage(mage); g.Inflict(mage, "bleed", 1); g.Advance(1.5); Assert.True(mage.Hp < 500);
         old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equal((1, 2), (back.Soul.Mercy, back.Soul.Cruelty)); Assert.Equivalent(old.Life.Standings, back.Life!.Standings, strict: true); Assert.Equal((3, 4), (back.Life.Mercy, back.Life.Cruelty));
@@ -279,7 +293,7 @@ public class SavedGameTests
 
     /// <summary>Until then both tallies added up affinity, which nearly every life earns.</summary>
     [Theory]
-    [InlineData("soul-1.sav")] [InlineData("soul-2.sav")] [InlineData("soul-3.sav")] [InlineData("soul-4.sav")] [InlineData("soul-5.sav")]
+    [InlineData("soul-1.sav")] [InlineData("soul-2.sav")] [InlineData("soul-3.sav")] [InlineData("soul-4.sav")] [InlineData("soul-5.sav")] [InlineData("soul-6.sav")]
     public void ASoulFromBeforeKarmaCountedDeedsBeginsAgainAtNothing(string name)
     {
         var back = SavedGame.Read(Content, File.ReadAllBytes(Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", name)));

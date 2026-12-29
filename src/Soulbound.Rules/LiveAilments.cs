@@ -116,7 +116,7 @@ public sealed partial class LiveCombat
     {
         var stats = LifeEngine.Derive(Life); var damage = Formulas.Damage(Spec.Combat, it.Power * it.Stacks, it.By?.Lf ?? 1, Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor)) * Variance();
         if (id == "burn" && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - _c.Config.Assumed.SkillEffects.FireResistanceReduction;
-        damage -= WardTakes(damage); Wake();
+        damage -= WardTakes(damage); _meldedUntil = 0; Wake();
         Life.Hp = Math.Max(!InFight || it.By is { } by && GiftKeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); Harmed?.Invoke(null, id, damage);
         if (!InFight) return;
         _lastBlow = Time; _result.DamageTaken += damage; if (id == "burn") _result.FireDamage += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);

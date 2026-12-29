@@ -82,6 +82,8 @@ public partial class Main : Node3D
             if (arg == "--spells") _trained = _spells = true;
             if (arg.StartsWith("--race-shots=")) { _raceShots = arg[13..]; _tryGifts = true; }
             if (arg == "--races") _tryGifts = _tryRaces = true;
+            if (arg == "--moving") _tryGifts = _tryMoving = true;
+            if (arg.StartsWith("--moving-shots=")) { _movingShots = arg[15..]; _tryGifts = _tryMoving = true; }
             if (arg == "--mending") _tryGifts = _tryMending = true;
             if (arg.StartsWith("--mending-shots=")) { _mendingShots = arg[16..]; _tryGifts = _tryMending = true; }
             if (arg == "--items") _tryGifts = _tryItems = true;
@@ -125,7 +127,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryMoving) TryMoving(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -150,7 +152,7 @@ public partial class Main : Node3D
         _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
-        BeginMagic(); BeginTechniques(); BeginMending(); BeginThings(life);
+        BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginThings(life);
         AddChild(_places = new Places()); _places.Setup(_world, _fight, _effects); BeginFolk(); BeginStanding(life);
         if (life.Birthright is { } born && !again) _hud.BornHolding(born.Id);
         if (_trained && !_filming) _hud.TestStart();
@@ -174,7 +176,7 @@ public partial class Main : Node3D
 
     private Creature Spawn(Kind kind, Vector3 at, float yaw = 0, int room = -1)
     {
-        var c = new Creature { Attacked = OnAttacked, Others = _creatures, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)) }; AddChild(c);
+        var c = new Creature { Attacked = OnAttacked, Others = _creatures, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)), Wondered = w => _hud.Notice("wary", _content.Name("creature", w.Kind.Id)) }; AddChild(c);
         c.Setup(kind, _world, _fight, _effects, _player, at, yaw, (ulong)(_creatures.Count + 1 + _soul.Lives * 100), room < 0 ? null : _dungeon, room); _creatures.Add(c);
         return c;
     }
@@ -228,6 +230,7 @@ public partial class Main : Node3D
         if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
         if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
+        _fight.Dim = _world.Below is not null ? _dungeon.Dim(_player.Position) : _world.Dim(_player.Position);
         _player.Step(dt, want);
         foreach (var b in _creatures) b.Step(dt);
         _bolts.Step(dt); _piles.Step(dt);
@@ -277,7 +280,7 @@ public partial class Main : Node3D
         var at = by.Middle - (by.Position - _player.Position).Normalized() * Math.Min(by.Bulk, 0.5f); var heavy = step == 2;
         by.Hurt(_player.Position, step);
         _effects.Sparks(at, _player.Facing, heavy ? new Color("ffd98a") : new Color("bdf0ff"), heavy ? 18 : 10, heavy ? 8 : 6); _effects.Ring(at, heavy ? 1.0f : 0.6f, heavy ? new Color("ffcf6a") : new Color("9fe6ff"), 0.22f);
-        _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", heavy ? new Color("ffd56b") : Colors.White, heavy ? 1.15f : 0.9f); _effects.Shake = Math.Max(_effects.Shake, heavy ? 0.75f : 0.4f);
+        _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", heavy ? new Color("ffd56b") : Colors.White, heavy ? 1.15f : 0.9f); Critical(by); _effects.Shake = Math.Max(_effects.Shake, heavy ? 0.75f : 0.4f);
         Freeze(heavy ? Freezes.Heavy : Freezes.Light, by, _player);
         if (_fight.CurrentSwing is { Staggers: true } && by.Foe.Alive) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
         if (_fight.CurrentSwing is { Counter: true }) Countered(by);
@@ -291,7 +294,7 @@ public partial class Main : Node3D
         var at = by.Middle - (by.Position - _player.Position).Normalized() * Math.Min(by.Bulk, 0.5f);
         by.Hurt(_player.Position, 2); if (by.Foe.Alive && _fight.Staggers(skill)) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
         if (skill == "ember_touch") _effects.Sparks(at, Vector3.Up, Aspects.Tint("fire"), 14, 4);
-        if (_fight.CurrentTechnique is { Critical: true }) _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.critical"), Roar, 0.5f);
+        Critical(by);
         _effects.Ring(at, 2.3f, Gilt, 0.4f); _effects.Wave(by.Position, 2.8f, Gilt, 0.45f); _effects.Sparks(at, _player.Facing, new Color("ffe9a8"), 34, 11);
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", Gilt, 1.7f); _effects.Shake = 1; _skillsUsed++;
         Freeze(Freezes.Strike, by, _player);
@@ -306,7 +309,7 @@ public partial class Main : Node3D
 
     private void OnRefused(SkillUse why)
     {
-        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes or SkillUse.NotReady) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NotEnoughMotes => "skill.no_motes", SkillUse.NotReady => "skill.not_ready", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
+        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes or SkillUse.NotReady or SkillUse.InFight or SkillUse.TooBright) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NotEnoughMotes => "skill.no_motes", SkillUse.NotReady => "skill.not_ready", SkillUse.InFight => "skill.in_fight", SkillUse.TooBright => "skill.too_bright", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
     }
 
     private void OnAttacked(Creature by, Blow blow)
@@ -409,7 +412,8 @@ public partial class Main : Node3D
 
     // ---- controls ------------------------------------------------------------------
 
-    private bool _attack, _dodge, _jump, _use, _gift, _evolve, _weave, _arrange, _carry, _take, _other, _paired;
+    private bool _attack, _dodge, _jump, _use, _gift, _evolve, _weave, _arrange, _carry, _take, _other, _paired, _sneak;
+    private ulong _stickAt;
     private int _skill;
 
     /// <summary>Take the mouse for looking around, or give it back. Taking pictures leaves it alone.</summary>
@@ -421,10 +425,10 @@ public partial class Main : Node3D
         var look = new Vector2(Stick(JoyAxis.RightX), Stick(JoyAxis.RightY)); if (look != Vector2.Zero) _camera.Turn(look * 0.045f);
         var want = new Intent
         {
-            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Evolve = _evolve, Weave = _weave, Arrange = _arrange, Bag = _carry, Take = _take, Other = _other, Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
+            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Gift = _gift, Evolve = _evolve, Weave = _weave, Arrange = _arrange, Bag = _carry, Take = _take, Other = _other, Sneak = _sneak, Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
             Guard = _held && Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder),
         };
-        _attack = _dodge = _jump = _use = _gift = _evolve = _weave = _arrange = _carry = _take = _other = false; _skill = 0;
+        _attack = _dodge = _jump = _use = _gift = _evolve = _weave = _arrange = _carry = _take = _other = _sneak = false; _skill = 0;
         return want;
     }
 
@@ -468,6 +472,7 @@ public partial class Main : Node3D
                 if (k.PhysicalKeycode == Key.I) _carry = true;
                 if (k.PhysicalKeycode == Key.X) _take = true;
                 if (k.PhysicalKeycode == Key.Z) _other = true;
+                if (k.PhysicalKeycode == Key.V) _sneak = true;
                 if (k.PhysicalKeycode == Key.L && _soulLight) _player.Aura.Shown = SquareLook.Wide = !SquareLook.Wide;
                 if (k.PhysicalKeycode == Key.K && _soulLight) TryNextSoul();
                 if (k.PhysicalKeycode == Key.Escape) Hold(!_held);
@@ -477,6 +482,7 @@ public partial class Main : Node3D
                 _skill = face.ButtonIndex switch { JoyButton.X => 1, JoyButton.Y => 2, JoyButton.B => 3, _ => 4 } + (Held(JoyAxis.TriggerLeft) ? 0 : 4);
                 break;
             case InputEventJoypadButton { Pressed: true } j:
+                if (j.ButtonIndex == JoyButton.LeftStick) _stickAt = Time.GetTicksMsec();
                 if (j.ButtonIndex == JoyButton.X) _attack = true;
                 if (j.ButtonIndex == JoyButton.A) _jump = true;
                 if (j.ButtonIndex == JoyButton.B) _dodge = true;
@@ -491,6 +497,8 @@ public partial class Main : Node3D
                 if (j.ButtonIndex == JoyButton.RightShoulder) _paired = false;
                 if (j.ButtonIndex == JoyButton.RightShoulder && Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder) || j.ButtonIndex == JoyButton.LeftShoulder && Input.IsJoyButtonPressed(0, JoyButton.RightShoulder)) _gift = _paired = true;
                 break;
+            // Held, the left stick sprints. A quick press begins or ends sneaking.
+            case InputEventJoypadButton { Pressed: false, ButtonIndex: JoyButton.LeftStick }: if (Time.GetTicksMsec() - _stickAt < 250) _sneak = true; break;
             case InputEventJoypadButton { Pressed: false, ButtonIndex: JoyButton.RightShoulder }: if (!_paired) _take = true; _paired = true; break;
         }
     }
@@ -580,6 +588,7 @@ public partial class Main : Node3D
         for (var i = 0; i < 3; i++) { Click(MouseButton.Left, true); Click(MouseButton.Left, false); await Wait(0.15); GD.Print($"Click {i + 1}: swing {_fight.CurrentSwing?.Step + 1}"); await Wait(0.32); }
         await Wait(1); Click(MouseButton.Right, true); await Wait(0.2); var guarding = _fight.Guarding; Click(MouseButton.Right, false); await Wait(0.2); GD.Print($"Right button guards {guarding}, let go {_fight.Guarding}");
         Press(Key.Q, true); Press(Key.Q, false); await Wait(0.1); GD.Print($"Q dodges {_fight.Dodging}"); await Wait(0.6);
+        await Until(() => !_fight.InFight); Press(Key.V, true); Press(Key.V, false); await Wait(0.1); var low = _fight.Sneaking; Pad(JoyButton.LeftStick, true); await Wait(0.05); Pad(JoyButton.LeftStick, false); await Wait(0.1); Must(low && !_fight.Sneaking, "V begins to sneak, and a quick press of the left stick ends it");
         _fight.Life.Birthright = new BirthrightState { Id = "anchor_point" }; Press(Key.F, true); Press(Key.F, false); await Wait(0.2); var set = _fight.AnchorSecondsLeft; var spot = _player.Position; await Walk(Key.W); var gone = _player.Position.DistanceTo(spot);
         foreach (var bumper in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder }) { Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = bumper, Pressed = true }); await Wait(0.05); } foreach (var bumper in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder }) Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = bumper, Pressed = false }); await Wait(0.2);
         GD.Print($"F sets an anchor for {set:0} s; {gone:0.0} m away, both bumpers return to {_player.Position.DistanceTo(spot):0.0} m from it");
