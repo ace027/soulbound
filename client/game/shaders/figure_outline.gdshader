@@ -8,7 +8,7 @@ instance uniform vec4 shine : source_color, instance_index(1) = vec4(1.0, 1.0, 1
 
 void vertex() {
 	float distance = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
-	VERTEX += NORMAL * width * clamp(distance, 0.8, 9.0);
+	VERTEX += NORMAL * width * COLOR.r * clamp(distance, 0.8, 9.0);   // sculpted hair thins its line toward each tip; everything else is white
 }
 
 void fragment() {

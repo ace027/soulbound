@@ -1,6 +1,6 @@
 ---
 name: character-model
-description: How to make or change a character's 3D body for The Soulbound Chronicles, from the look brief to a finished model in the game. Use it whenever the task is a playable race's look (Human, Elf, Beastfolk, Dwarf, Goblin), an evolved form, a person or humanoid creature that needs a body of its own, or a change to a character's hair, face, outfit, colors, ears, tail or size, even if nobody says "model". Also use it for work in VRoid Studio, with .vroid or .vrm files, or on art/figure.py, art/human.py and art/elf.py. Not for the player's in-game character creator, and not for creatures without a human shape, such as the Slime or a boar.
+description: How to make or change a character's 3D body for The Soulbound Chronicles, from the look brief to a finished model in the game. Use it whenever the task is a playable race's look (Human, Elf, Beastfolk, Dwarf, Goblin), an evolved form, a person or humanoid creature that needs a body of its own, or a change to a character's hair, face, outfit, colors, ears, tail or size, even if nobody says "model". Also use it for work in VRoid Studio, with .vroid or .vrm files, or on art/figure.py, art/human.py and art/elf.py. For a character sculpted from scratch from a drawing, use character-sculpt instead. Not for the player's in-game character creator, and not for creatures without a human shape, such as the Slime or a boar.
 ---
 
 # Make a character's body
@@ -12,11 +12,11 @@ Two things decide whether the work is accepted:
 - **The project owner's eye.** The owner sees front, side and back pictures and says yes before a new body goes into the game. No test replaces that.
 - **The outline.** Each race must be recognizable from its shape alone, and none may look like the Human in a costume. The style is anime, with Genshin Impact as the reference for quality and mood, and always our own design.
 
-## Never build a person from a script
+## Don't mix this route with sculpting
 
-The first Human was modeled entirely in Blender Python. It went through two rounds of polishing, and the owner rejected it. More polishing would not have saved it: faces, hands and hair need an artist's base, and VRoid Studio supplies one.
+The first Human was modeled entirely in Blender Python. It went through two rounds of polishing, and the owner rejected it. The owner has since asked for a way to sculpt characters from scratch, from drawings made for the game. That is a route of its own, with its own tools: the `character-sculpt` skill. It is on trial, and the Human and the Elf stay as they are.
 
-So bodies, faces, hands and hair come from VRoid. Scripts recolor them, reshape them a little, and add what VRoid can't make: animal ears, tails, horns, tusks, a pack.
+This skill is for bodies from VRoid. Here, bodies, faces, hands and hair come from VRoid. Scripts recolor them, reshape them a little, and add what VRoid can't make: animal ears, tails, horns, tusks, a pack.
 
 If a look is rejected, ask whether the base is wrong before improving details.
 
@@ -111,7 +111,7 @@ Then use what this round taught you to correct this skill, in the same pull requ
 
 | What happened | What to do |
 |---|---|
-| The script-built Human was rejected after two rounds | Start from VRoid |
+| The script-built Human was rejected after two rounds | Start from VRoid, or use `character-sculpt` with a drawing |
 | The permission pop-up timed out while the owner was away | Show it only once they say they are at the PC |
 | The Elf was first built as a Blender draft, then all over again for the game | Write `art/<race>.py` from the start and use the game's pictures |
 | `Ctrl+S` did nothing in VRoid Studio | Save through the menu, and check that the file's date changed |
