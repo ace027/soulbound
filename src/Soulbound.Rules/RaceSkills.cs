@@ -52,6 +52,7 @@ public sealed class RaceBodyDef
     public double? SuitShare { get; set; }
     /// <summary>How fast it walks, against any other body.</summary>
     public double? Speed { get; set; }
+    /// <summary>Without speech nobody can talk, promise or take lessons, but anyone can listen, give and be thanked, and trade by pointing. A person who speaks to such a life has held a conversation with it.</summary>
     public bool? Speaks { get; set; }
     /// <summary>What potions and bandages do for it, against 1 for others: a form's number wins over <see cref="HealingSpec.WorksOn"/>. A Healing Draught may heal it fully.</summary>
     public double? HealingItems { get; set; }
@@ -79,6 +80,8 @@ public sealed class RaceSkillDef
     public string? Form { get; set; }
     public string Kind { get; set; } = "";
     public string? Waits { get; set; }
+    /// <summary>It needs a body of this category. In a life that has another one by now it sleeps: it isn't lost, but does nothing.</summary>
+    public string? Needs { get; set; }
     /// <summary>For whoever edits the data: where its rule stands, if not here. Nothing reads it.</summary>
     public string? Note { get; set; }
 
@@ -228,15 +231,21 @@ public sealed class RaceSkillDef
 public sealed class RaceWard { public int Hits { get; set; } public double Seconds { get; set; } }
 /// <summary>Creatures of these kinds and tiers, near enough, leave everyone alone until something hurts them. No tags: every kind.</summary>
 public sealed class RaceCalm { public string[] Tags { get; set; } = []; public string[] Tiers { get; set; } = []; public double Meters { get; set; } public double Seconds { get; set; } public bool Always { get; set; } public double BanishesBelow { get; set; } }
-/// <summary>Helpers, up to a number. Power is what one blow of all together is worth, and health what all have together, as a share of the player's.</summary>
+/// <summary>Helpers, up to a number, and with a companion out no more than a pair together, as in the taming rules. Power is what one blow of all together is worth, and health what all have together, as a share of the player's.</summary>
 public sealed class RaceRaises { public int Count { get; set; } public double Power { get; set; } public double Health { get; set; } public bool AtHaunt { get; set; } }
 public sealed class RaceHaunt { public double Meters { get; set; } public double Days { get; set; } public int Most { get; set; } public string Status { get; set; } = ""; }
 /// <summary>A marked foe dies at this share of its health.</summary>
-public sealed class RaceDoom { public double Below { get; set; } public double Seconds { get; set; } public string[] NotOn { get; set; } = []; }
+public sealed class RaceDoom
+{
+    /// <summary>Not on a boss, whatever its tier is called, nor on somebody who has given up: sparing stays possible.</summary>
+    public bool Kills(Foe foe) => foe is { Alive: true, GaveUp: false } && !foe.Def.IsBoss && !NotOn.Contains(foe.Def.Tier) && foe.Hp < Below * foe.MaxHp;
+    public double Below { get; set; } public double Seconds { get; set; } public string[] NotOn { get; set; } = [];
+}
 /// <summary>Allies who fall keep fighting for a while, and fall then.</summary>
 public sealed class RaceDirge { public double Seconds { get; set; } public double Meters { get; set; } }
 /// <summary>Under the ground: nothing reaches it, and it reaches nothing.</summary>
 public sealed class RaceBurrow { public double Seconds { get; set; } }
+/// <summary>It rises again. That fall was no death: it leaves no legacy, no karma and no deed about dying, and whoever struck the blow has no kill until the body stays down.</summary>
 public sealed class RaceRise
 {
     public double AfterSeconds { get; set; }
@@ -318,6 +327,9 @@ public static class RaceSkills
     /// <summary>The skills this life has from its race and the forms it took, the oldest first. They stay for the whole life.</summary>
     public static List<RaceSkillDef> Of(LifeState l) => [.. l.FormsTaken.Prepend(l.Race.Id).Select(id => l.Content.RaceSkills.ByForm.GetValueOrDefault(id)).OfType<RaceSkillDef>()];
 
+    /// <summary>Those that this body can use now.</summary>
+    public static List<RaceSkillDef> Awake(LifeState l) { var all = Of(l); return all.Exists(s => s.Needs is not null) && BodyOf(l).Category is var now ? [.. all.Where(s => s.Needs is null || s.Needs == now)] : all; }
+
     /// <summary>What this life's body can and can't do now: its category, its race, and what each form changed, the newest last.</summary>
     public static RaceBodyDef BodyOf(LifeState l)
     {
@@ -377,6 +389,7 @@ public static class RaceSkills
             else if (c.Races.TryGetValue(s.Race, out var own) && (own.LockedSkill.Id != s.Id || own.LockedSkill.Number != s.Number)) Bad($"'{s.Race}' is born with '{own.LockedSkill.Id}'");
             var tier = set.TierOfStage[stage]; var most = spec.PowerBudgets.ForTier(tier);
             if (s.Power > most) Bad($"power {s.Power} is above {most}, the most of its stage"); if (s.Bonus > spec.PowerBudgets.PassiveBonusCap[tier] + 1e-9) Bad($"a bonus of {s.Bonus:P0} is above the most of its stage");
+            if (s.Needs is { } body && !categories.Contains(body)) Bad($"unknown category '{body}'");
             if (s.Pays is not (null or "will" or "motes" or "resonance") || s.Pays is null != s.Power <= 0) Bad("what is used needs a power and something that pays for it");
             foreach (var e in s.Effects.Concat(s.Adds).Concat(s.ChargeAdds)) SkillPlans.Check(c, what, e, errs); foreach (var t in s.Tags.Concat(s.AddsTags).Concat(s.Rise?.NotAfter ?? []).Concat(s.Calms?.Tags ?? []).Concat(s.Feeds?.NotFrom ?? []).Where(t => !c.Tags.Contains(t) && !c.Creatures.Values.Any(x => x.Tags.Contains(t) || x.Family == t))) Bad($"unknown tag '{t}'");
             foreach (var x in new[] { s.EveryBlow?.Status, s.Aura?.Status, s.Haunts?.Status, s.Clang?.Status, s.Ground?.Status }.OfType<string>().Where(x => !spec.Status.Effects.ContainsKey(x))) Bad($"unknown status '{x}'"); foreach (var x in (s.Calms?.Tiers ?? []).Concat(s.Dooms?.NotOn ?? []).Concat(s.Taunts?.Tiers ?? []).Concat(s.Lures?.Tiers ?? []).Concat(s.Enthralls?.Tiers ?? []).Concat(s.Clang?.Tiers ?? []).Concat(s.HeavyStaggers).Where(x => !spec.Items.Loot.ContainsKey(x))) Bad($"unknown tier '{x}'");

@@ -74,7 +74,7 @@ public class RaceSkillTests
         var soul = new SoulRecord { LastKiller = "forest_wolf" }; var l = LifeEngine.Create(C, C.Races["revenant"], 0, soul); var now = new RacePowers(l, new RaceRecord());
         Assert.Equal((1.1, 1.0), (now.Deals("forest_wolf", true), now.Deals("dire_boar", true)));
         Assert.Equal(0.02, now.Sun(10, 1), 9); Assert.Equal(0.05, now.Sun(1000, 0.15), 9); Assert.Equal(0, now.Sun(1000, 0.05));   // it never kills
-        l.FormsTaken.AddRange(["oathbound_revenant", "sworn_shade", "grave_warden"]); var post = new RaceMoment(AtPost: true); Assert.Equal((1.25, 1.15), (Math.Round(now.Deals("forest_wolf", true, post), 9), now.Deals("dire_boar", true, post))); Assert.Equal(8.5, now.Struck(10, [], false, true, post).Damage, 9);
+        l.FormsTaken.AddRange(["oathbound_revenant", "sworn_shade", "grave_warden"]); var post = new RaceMoment(AtPost: true); Assert.Equal((1.15, 1.15), (Math.Round(now.Deals("forest_wolf", true, post), 9), now.Deals("dire_boar", true, post))); Assert.Equal(8.5, now.Struck(10, [], false, true, post).Damage, 9);
         Assert.False(now.Steady(post)); Assert.True(now.Sun(10, 1, post) > 0); l.FormsTaken.AddRange(["grave_sentinel", "vigil_keeper"]); Assert.True(now.Steady(post)); Assert.False(now.Steady(default)); Assert.Equal(0, now.Sun(10, 1, post)); Assert.True(now.Sun(10, 1) > 0);
         Assert.Equal((1, 1.2), (now.Resolve(default), now.Resolve(new RaceMoment(Promised: true)))); Assert.Equal(0, Born("revenant", "oathbound_revenant", "sworn_shade", "penitent").Now.Sun(10, 1));
         Assert.Equal(0.01, Born("revenant", "vengeful_revenant", "hound_of_vengeance", "dread_revenant", "executioner", "wrath_incarnate").Now.Sun(10, 1), 9);
@@ -105,8 +105,41 @@ public class RaceSkillTests
     public void BonesGrowAndMend()
     {
         var (_, golem) = Born("skeleton", "skeleton_warrior", "bone_veteran", "bone_golem"); for (var i = 0; i < 4; i++) golem.Fallen(); Assert.Equal(1.12, golem.Health, 9); for (var i = 0; i < 40; i++) golem.Fallen(); Assert.Equal(1.3, golem.Health, 9); golem.Rested(); Assert.Equal(1, golem.Health);
-        var (_, titan) = Born("skeleton", "skeleton_warrior", "bone_veteran", "bone_golem", "bone_colossus", "bone_behemoth", "ossuary_titan"); Assert.Equal(1.45, titan.Health, 9); Assert.Equal((0.005, 0.015), (titan.Mends(1), Math.Round(titan.Mends(1, 2), 9))); Assert.Equal((1.5, 0), (titan.Reflects(10, 2), titan.Reflects(10, 9)));
+        var (_, titan) = Born("skeleton", "skeleton_warrior", "bone_veteran", "bone_golem", "bone_colossus", "bone_behemoth", "ossuary_titan"); Assert.Equal(1.45, titan.Health, 9); Assert.Equal((0.005, 0.01), (titan.Mends(1), Math.Round(titan.Mends(1, 2), 9))); Assert.Equal((1.5, 0), (titan.Reflects(10, 2), titan.Reflects(10, 9)));
         var (_, lich) = Born("skeleton", "skeleton_mage", "grave_adept", "bone_sorcerer", "necromancer", "lich_aspirant"); Assert.Equal(1, lich.NextWeave()); lich.Fallen(); lich.Fallen(); Assert.Equal((1.3, 1), (lich.NextWeave(), lich.NextWeave()));
+    }
+
+    [Fact]
+    public void BonusesOfOneKindDontAddUp()
+    {
+        // The newest replaces the older ones. RacePowers takes the best, so a tree's later numbers may not be lower. The regrowth beside the fallen is the one exception: it stays better there.
+        foreach (var race in C.Races.Values.Where(r => C.RaceSkills.ByForm.ContainsKey(r.Id))) foreach (var f in race.Forms) foreach (var before in f.From.Where(C.RaceSkills.ByForm.ContainsKey))
+        {
+            RaceSkillDef old = C.RaceSkills.ByForm[before], young = C.RaceSkills.ByForm[f.Id]; foreach (var of in new Func<RaceSkillDef, double>[] { x => x.HealthMore, x => x.ArmorMore, x => x.BlowsMore, x => x.ResolveMore, x => x.Post?.Deals ?? 0, x => x.Post?.Takes ?? 0, x => x.Reflects?.Share ?? 0 }) Assert.True(of(young) == 0 || of(young) >= of(old), f.Id);
+        }
+        var (_, titan) = Born("skeleton", "skeleton_warrior", "bone_veteran", "bone_golem", "bone_colossus", "bone_behemoth", "ossuary_titan"); for (var i = 0; i < 40; i++) titan.Fallen(); Assert.Equal(1.45, titan.Health, 9);
+    }
+
+    [Fact]
+    public void WhatNeedsTheOldBodySleepsInANewOne()
+    {
+        string[] mind = ["stone_golem", "bedrock_golem", "awakened_golem", "golem_scholar", "clay_heart"]; var (l, golem) = Born("clay_golem", mind); l.Stage = 6; Assert.Equal((1.2, 2, true), (golem.Armor, golem.BodyRunes, golem.Repair("soil", false) is not null));
+        l.FormsTaken.Add("made_flesh"); l.Stage = 7; Assert.Equal((1, 0, null), (golem.Armor, golem.BodyRunes, golem.Repair("soil", false))); Assert.True(golem.Anywhere("workbench")); Assert.Contains(RaceSkills.Of(l), s => s.Id == "reshape");
+        foreach (var s in C.RaceSkills.Skills.Where(s => s.Needs is not null)) Assert.Equal(C.Races[s.Race].Category, s.Needs);
+    }
+
+    [Fact]
+    public void TheReviewsNotesOnTheUndead()
+    {
+        var (_, ghoul) = Born("ghoul"); Assert.Equal(new RaceHit(0, 3), ghoul.Struck(10, ["dark"], true, false, mostHealed: 3));   // a dark spell on oneself heals no better than a healing spell
+        Foe Some(string id, string? person = null) => new() { Def = C.Creatures[id], Level = 5, Lf = 1, Hp = 10, MaxHp = 100, Person = person };
+        Assert.NotNull(ghoul.Meal(Some("bandit"), false)); Assert.Null(ghoul.Meal(Some("townsperson", "maud_kersey"), false));
+        var doom = C.RaceSkills.ById["death_mark"].Dooms!; var wolf = Some("forest_wolf"); Assert.True(doom.Kills(wolf)); wolf.GaveUp = true; Assert.False(doom.Kills(wolf)); Assert.All(C.Creatures.Values.Where(x => x.IsBoss), x => Assert.False(doom.Kills(Some(x.Id))));
+        var (_, banshee) = Born("banshee"); Assert.True(banshee.Carries("coin") && banshee.Carries("quest")); Assert.False(banshee.Carries("material"));
+        var (_, guard) = Born("skeleton", "skeleton_warrior", "bone_veteran", "bone_golem", "bone_colossus", "bone_behemoth", "ossuary_titan"); Assert.Equal(0, guard.Reflects(10, 2, triggered: true));   // two of them would otherwise kill each other with one blow
+        var (_, saint) = Born("skeleton", "gravekeeper", "barrow_tender", "cairnwright", "barrow_saint"); Assert.True(saint.AtPeaceWith(C.Creatures["forest_wolf"], 5)); Assert.False(saint.AtPeaceWith(C.Creatures["forest_wolf"], 5, fighting: true));
+        var soul = new SoulRecord { LastKiller = "forest_wolf" }; Assert.Equal(1, new RacePowers(LifeEngine.Create(C, C.Races["revenant"], 0, soul), new RaceRecord()).Deals("player", true));
+        Assert.False(Born("clay_golem").Now.Speaks); Assert.True(Born("clay_golem", "stone_golem", "bedrock_golem", "awakened_golem").Now.Speaks);
     }
 
     [Fact]
