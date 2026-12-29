@@ -124,6 +124,8 @@ public sealed class GroundRules
 {
     /// <summary>A minute on foot, at the player's normal pace.</summary>
     public double MetersPerMinute { get; set; }
+    /// <summary>Minutes on foot between the two towns farthest apart, at most. A world where it would be more is made smaller.</summary>
+    public double LongestWalk { get; set; }
     /// <summary>From the sea to where the map says 1, which is about the highest peak.</summary>
     public double PeakMeters { get; set; }
     /// <summary>The most a road or trail climbs, in meters for each meter. 0.364 is 20 degrees.</summary>

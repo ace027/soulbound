@@ -125,11 +125,11 @@ public sealed partial class Heavens : Node3D
         var level = light * (strength + flash * 0.4f); Daylight = new Color(Math.Min(level.R, 1), Math.Min(level.G, 1), Math.Min(level.B, 1)); Set("daylight", V(Daylight));
         Set("shade_tint", V(shade)); Set("sunlit", sunlit); Set("night", Night); Set("gust", _gust); Set("wet", Rain); Set("sun_way", way); Set("sky_low", V(horizon.Lerp(middle, 0.45f)));
         _air.FogLightColor = horizon.Lerp(middle, 0.55f).LinearToSrgb(); _air.FogDensity = 0.0010f + 0.0006f * cloud + 0.0008f * Rain;
-        void Paint(string name, Color c) => _sky.SetShaderParameter(name, V(c));
+        void Paint(string name, Color c) => _sky.SetShaderParameter(Names.Of(name), V(c));
         Paint("top", top); Paint("middle", middle); Paint("horizon", horizon); Paint("cloud_lit", lit); Paint("cloud_shade", under); Paint("far_hills", hills); Paint("glow_color", glow);
-        _sky.SetShaderParameter("to_sun", toSun); _sky.SetShaderParameter("to_moon", toMoon); _sky.SetShaderParameter("sun_up", Mathf.SmoothStep(-0.10f, 0.02f, toSun.Y)); _sky.SetShaderParameter("stars", stars); _sky.SetShaderParameter("overcast", cloud);
-        _sky.SetShaderParameter("drift", (float)_drift); _sky.SetShaderParameter("flash", flash); _sky.SetShaderParameter("bolt_at", (float)Hash(strike + 0.25));
-        _drops.Visible = _splashes.Visible = Rain > 0.02f; _rain.SetShaderParameter("amount", Rain); _rings.SetShaderParameter("amount", Rain);
+        _sky.SetShaderParameter(Names.Of("to_sun"), toSun); _sky.SetShaderParameter(Names.Of("to_moon"), toMoon); _sky.SetShaderParameter(Names.Of("sun_up"), Mathf.SmoothStep(-0.10f, 0.02f, toSun.Y)); _sky.SetShaderParameter(Names.Of("stars"), stars); _sky.SetShaderParameter(Names.Of("overcast"), cloud);
+        _sky.SetShaderParameter(Names.Of("drift"), (float)_drift); _sky.SetShaderParameter(Names.Of("flash"), flash); _sky.SetShaderParameter(Names.Of("bolt_at"), (float)Hash(strike + 0.25));
+        _drops.Visible = _splashes.Visible = Rain > 0.02f; _rain.SetShaderParameter(Names.Of("amount"), Rain); _rings.SetShaderParameter(Names.Of("amount"), Rain);
     }
 
     /// <summary>A path across the sky from east to west that leans to one side. Below the horizon outside its hours.</summary>
@@ -141,5 +141,5 @@ public sealed partial class Heavens : Node3D
     private static float Pulse(float at, float peak) => at < peak ? Mathf.SmoothStep(peak - 0.08f, peak, at) : 1 - Mathf.SmoothStep(peak, peak + 0.22f, at);
     private static double Hash(double n) { var x = Math.Sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.Floor(x); }
     private static Vector3 V(Color c) => new(c.R, c.G, c.B);
-    private static void Set(string name, Variant value) => RenderingServer.GlobalShaderParameterSet(name, value);
+    private static void Set(string name, Variant value) => RenderingServer.GlobalShaderParameterSet(Names.Of(name), value);
 }

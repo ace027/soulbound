@@ -58,7 +58,7 @@ public abstract partial class Actor : Node3D
     /// <summary>Turn the whole body toward one color, eyes and outline too, until told otherwise. 0 is its own look, 1 is all light.</summary>
     protected void Shine(Color color, float amount)
     {
-        _flash = 0; foreach (var p in _parts) { p.SetInstanceShaderParameter("flash", new Color(color, amount)); p.SetInstanceShaderParameter("shine", new Color(color, amount)); }
+        _flash = 0; foreach (var p in _parts) { p.SetInstanceShaderParameter(Names.Of("flash"), new Color(color, amount)); p.SetInstanceShaderParameter(Names.Of("shine"), new Color(color, amount)); }
     }
 
     protected void Settle(float dt)
@@ -66,7 +66,7 @@ public abstract partial class Actor : Node3D
         Rotation = new Vector3(0, Yaw, 0);
         if (_flash <= 0) return;
         _flash = Mathf.Max(0, _flash - dt * 5);
-        foreach (var p in _parts) p.SetInstanceShaderParameter("flash", new Color(_flashColor, _flash));
+        foreach (var p in _parts) p.SetInstanceShaderParameter(Names.Of("flash"), new Color(_flashColor, _flash));
     }
 
     // ---- the freeze when a blow lands --------------------------------------------

@@ -56,9 +56,18 @@ public class CalendarTests
     [Fact]
     public void AYearHasFourSeasonsOfSevenDaysWithMidsummerInTheMiddle()
     {
-        var c = Of(1); SeasonNow On(int day) => c.Season(At(day, 12));
-        Assert.Equal(new SeasonNow(Season.Spring, 1, 1, false), c.Season(0)); Assert.Equal(new SeasonNow(Season.Spring, 7, 1, false), On(6)); Assert.Equal(new SeasonNow(Season.Summer, 1, 1, false), On(7));
+        var c = Of(1); SeasonNow On(int day) => c.Season(At(day + 28 - c.FirstDay, 12)) is var now ? now with { Year = now.Year - 1 } : now;   // from the first whole year on
+        Assert.Equal(new SeasonNow(Season.Spring, 1, 1, false), On(0)); Assert.Equal(new SeasonNow(Season.Spring, 7, 1, false), On(6)); Assert.Equal(new SeasonNow(Season.Summer, 1, 1, false), On(7));
         Assert.Equal([9, 10, 11, 37, 38, 39], Enumerable.Range(0, 56).Where(d => On(d).Midsummer)); Assert.Equal(new SeasonNow(Season.Winter, 7, 1, false), On(27)); Assert.Equal(new SeasonNow(Season.Spring, 1, 2, false), On(28));
+    }
+
+    /// <summary>A new life begins on any day of the year, so not every life sees spring first.</summary>
+    [Fact]
+    public void TheSeedDrawsTheDayOfTheYearAWorldBeginsOn()
+    {
+        var begins = new int[28]; foreach (var seed in Enumerable.Range(1, 2800).Select(s => (ulong)s)) { var c = Of(seed); begins[c.FirstDay]++; var now = c.Season(0); Assert.Equal((c.FirstDay, 1), ((int)now.Season * 7 + now.Day - 1, now.Year)); }
+        Assert.All(begins, n => Assert.InRange(n, 60, 140));
+        foreach (var seed in Enumerable.Range(1, 28).Select(s => (ulong)s)) { var c = Of(seed); var next = c.Ahead(0).Find(e => Enum.TryParse<Season>(e.Kind, true, out _))!; Assert.NotEqual(c.Season(next.Starts - 60).Season, c.Season(next.Starts + 60).Season); Assert.Equal(1, c.Season(next.Starts + 60).Day); var summer = c.Ahead(0).Find(e => e.Kind == "midsummer")!; Assert.True(c.Season(summer.Starts + 60).Midsummer); Assert.False(c.Season(summer.Starts - 60).Midsummer); Assert.False(c.Season(summer.Ends + 60).Midsummer); }
     }
 
     /// <summary>What the spec promises somebody who plays two hours at the same time every day, whenever that is and whenever their world began.</summary>
@@ -149,7 +158,7 @@ public class CalendarTests
     [Fact]
     public void TheCalendarShowsTheNextMoonsAndSeasonsInOrder()
     {
-        var c = Of(2); var ahead = c.Ahead(0); Assert.Equal(["full_moon", "summer", "midsummer", "blood_moon"], ahead.Select(e => e.Kind)); Assert.Equal(ahead.OrderBy(e => e.Starts), ahead);
+        var c = Of(2); var ahead = c.Ahead((28 - c.FirstDay) * Day); Assert.Equal(["blood_moon", "full_moon", "midsummer", "summer"], ahead.Select(e => e.Kind).Order().Except(Rules.GreatEvents.Kinds.Keys.Append("aurora").Append("eclipse"))); Assert.Equal(ahead.OrderBy(e => e.Starts), ahead);
         for (var t = 0.0; t < 100 * Day; t += 1777)
         {
             var next = c.Ahead(t); Assert.All(next, e => Assert.True(e.Starts > t)); Assert.Single(next, e => e.Kind == "midsummer"); Assert.Contains(next, e => e.Kind == "blood_moon");

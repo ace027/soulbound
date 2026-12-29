@@ -40,13 +40,18 @@ public partial class World : Node3D
     public SkyNow Sky => Hold ?? _clock.At(Age);
     /// <summary>Holds the sky still, for pictures.</summary>
     public SkyNow? Hold { get; set; }
-    public Land Land { get; } = new();
+    /// <summary>The ground of the patch. It takes two seconds, so whoever has worked it out beforehand can hand it over with <see cref="Wide"/>.</summary>
+    public Land Land { get; set; } = null!;
+    /// <summary>The seed's world around the patch. Set before the world enters the scene, or leave it out for the patch alone.</summary>
+    public WideLand? Wide { get; set; }
+    /// <summary>What builds it around the player.</summary>
+    public WideWorld? Far { get; private set; }
     /// <summary>The shrines, the old wayshrine first. A new life begins beside it.</summary>
     public List<Vector3> Shrines { get; } = [];
 
     public override void _Ready()
     {
-        _clock = new WorldClock(Days, Seed);
+        Land ??= new Land(Wide); _clock = new WorldClock(Days, Seed);
         MakeMaps();
         AddChild(_heavens = new Heavens()); _heavens.Setup(Scenery.Paint, OnLand);
         BuildGround(); BuildRiver();
@@ -55,12 +60,14 @@ public partial class World : Node3D
         PlantTrees(); PlantSunblooms(); PlantRows();
         AddChild(_flora = new Flora()); _flora.Setup(Land, OnLand);
         AddChild(_square = new SquareLook()); _square.Setup(this, _town, _shrines);
+        if (Wide is not null) { AddChild(Far = new WideWorld()); Far.Setup(Wide, OnLand, Height); }
         ShowSky(0);
     }
 
     public override void _Process(double delta)
     {
         Age += delta; ShowSky((float)delta);
+        Tidy.Up();
         for (var i = 0; i < _souls.Count; i++) { var t = (float)Age + i * 2; _souls[i].Position = _souls[i].Position with { Y = 1.72f + MathF.Sin(t * 1.4f) * 0.07f }; _souls[i].Rotation = new Vector3(0, t * 0.7f, 0); }
     }
 
@@ -78,12 +85,12 @@ public partial class World : Node3D
     public void ShowSky(float dt)
     {
         _heavens.Show(Sky, dt); _town.Show(_heavens.Night, dt);
-        if (Below is null && GetViewport().GetCamera3D() is { } eye) { _flora.Around(eye.GlobalPosition); _square.Show(eye.GlobalPosition, _heavens.Air, _heavens.High, _heavens.Low, _heavens.Night, _heavens.Daylight, _heavens.Overcast); }
+        if (Below is null && GetViewport().GetCamera3D() is { } eye) { Far?.Around(eye.GlobalPosition, dt); _flora.Around(eye.GlobalPosition); _square.Show(eye.GlobalPosition, _heavens.Air, _heavens.High, _heavens.Low, _heavens.Night, _heavens.Daylight, _heavens.Overcast); }
     }
 
     // ---- asking about a place ---------------------------------------------------
 
-    public float Height(float x, float z) => Land.Height(x, z);
+    public float Height(float x, float z) => Wide is not null && !Land.Holds(x, z) ? Wide.Height(x, z) : Land.Height(x, z);
     public Vector3 On(float x, float z) => new(x, Height(x, z), z);
     public Vector3 Normal(float x, float z) => new Vector3(Height(x - 1, z) - Height(x + 1, z), 2, Height(x, z - 1) - Height(x, z + 1)).Normalized();
 
@@ -91,8 +98,7 @@ public partial class World : Node3D
     public float Floor(Vector3 p)
     {
         var from = new Vector3(p.X, (Dungeon.Under(p) ? p.Y : Math.Max(p.Y, Height(p.X, p.Z))) + 1.5f, p.Z);
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, from + Vector3.Down * 30, Feet.Ground));
-        return hit.Count == 0 ? Dungeon.Under(p) ? p.Y : Height(p.X, p.Z) : ((Vector3)hit["position"]).Y;
+        return Rays.Hit(this, from, from + Vector3.Down * 30, out var at, out _) ? at.Y : Dungeon.Under(p) ? p.Y : Height(p.X, p.Z);
     }
 
     /// <summary>Ground wild creatures don't enter: the town, and a circle around each shrine.</summary>
@@ -106,7 +112,7 @@ public partial class World : Node3D
     /// <summary>How high the water of the river stands here, whether or not the ground is above it. Far below everything where there is no river.</summary>
     public float Water(Vector3 p)
     {
-        if (Dungeon.Under(p)) return -999; var (gap, level) = Land.NearRiver(new Vector2(p.X, p.Z)); return gap < Land.RiverWidth + 6 ? level : -999;
+        if (Dungeon.Under(p)) return -999; if (Wide?.Water(p.X, p.Z) is { } wide) return wide; var (gap, level) = Land.NearRiver(new Vector2(p.X, p.Z)); return gap < Land.RiverWidth + 6 ? level : -999;
     }
 
     public static bool InTown(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius - 3;
@@ -120,6 +126,9 @@ public partial class World : Node3D
         var off = new Vector2(p.X, p.Z) - Land.Middle; if (off.Length() <= Land.PlayRadius) return p;
         off = Land.Middle + off.Normalized() * Land.PlayRadius; return new Vector3(off.X, p.Y, off.Y);
     }
+
+    /// <summary>The same with a world around the patch: its rim is the end of the map.</summary>
+    public Vector3 Inside(Vector3 p) => Wide?.Inside(p) ?? Within(p);
 
     /// <summary>Keep a creature out of trees, rocks, buildings, the river and safe ground.</summary>
     public Vector3 Clear(Vector3 p, float radius)
@@ -245,6 +254,9 @@ public partial class World : Node3D
         });
     }
 
+    /// <summary>Beyond this the seed's own trees and rocks stand.</summary>
+    private const float WideRim = 438;
+
     private void PlantTrees()
     {
         var kinds = new Dictionary<string, List<Transform3D>>(); var trunks = new Dictionary<Vector2I, StaticBody3D>();
@@ -252,7 +264,7 @@ public partial class World : Node3D
         {
             if (!kinds.TryGetValue(model, out var list)) kinds[model] = list = [];
             list.Add(new Transform3D(new Basis(Vector3.Up, _rng.RandfRange(0, Mathf.Tau)).Scaled(Vector3.One * scale), On(at.X, at.Y) - new Vector3(0, sink, 0)));
-            if (solid <= 0 || at.DistanceTo(Land.Middle) > Land.PlayRadius + 5) return;
+            if (solid <= 0 || at.DistanceTo(Land.Middle) > (Wide is null ? Land.PlayRadius + 5 : WideRim)) return;
             Block(at, solid * scale);
             if (model.StartsWith("rock")) Rocks.Add((at, solid * scale)); else if (model != "poplar") Trees.Add((at, solid * scale));
             var cell = new Vector2I(Mathf.FloorToInt(at.X / 64), Mathf.FloorToInt(at.Y / 64)); if (!trunks.TryGetValue(cell, out var body)) trunks[cell] = body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 };
@@ -272,8 +284,8 @@ public partial class World : Node3D
         for (var x = -560f; x < 560; x += 6.6f)
             for (var z = -560f; z < 560; z += 6.6f)
             {
-                var at = Land.Middle + new Vector2(x + _rng.RandfRange(-2.8f, 2.8f), z + _rng.RandfRange(-2.8f, 2.8f)); var r = at.DistanceTo(Land.Middle); var roll = _rng.Randf(); if (r > 545) continue;
-                var wild = Land.Noise(at * 0.012f + new Vector2(31, 7), 2) + Mathf.SmoothStep(210, 400, r) * 0.42f - 0.35f * Mathf.SmoothStep(60, 20, at.Length());
+                var at = Land.Middle + new Vector2(x + _rng.RandfRange(-2.8f, 2.8f), z + _rng.RandfRange(-2.8f, 2.8f)); var r = at.DistanceTo(Land.Middle); var roll = _rng.Randf(); if (r > (Wide is null ? 545 : WideRim)) continue;
+                var wild = Land.Noise(at * 0.012f + new Vector2(31, 7), 2) + (Wide is null ? Mathf.SmoothStep(210, 400, r) * 0.42f : 0) - 0.35f * Mathf.SmoothStep(60, 20, at.Length());
                 var thick = Mathf.SmoothStep(0.16f, 0.55f, wild) * 0.62f + 0.010f; if (r > Land.PlayRadius + 20) thick *= 0.62f;
                 if (roll < thick) { if (Open(at, 2.2f) && Normal(at.X, at.Y).Y > 0.78f) Put(Land.Noise(at * 0.02f, 1) > 0.22f || _rng.Randf() < 0.10f ? "tree_gold" : "tree_green", at, _rng.RandfRange(0.85f, 1.45f) * (r > Land.PlayRadius ? 1.25f : 1), 0.42f); }
                 else if (roll < thick * 1.35f + 0.012f && r < Land.PlayRadius) { if (Open(at, 1)) Put("bush", at, _rng.RandfRange(0.8f, 1.6f), 0); }

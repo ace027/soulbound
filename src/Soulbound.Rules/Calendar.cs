@@ -84,10 +84,13 @@ public sealed class WorldCalendar
     private readonly LiveWorldAssumed _days;
     private readonly WorldFacts _world;
     private readonly List<(Drawn Events, double Announced)> _drawn;
+    /// <summary>The day of the year on which the world begins, from 0. The seed draws it, so that lives see different seasons.</summary>
+    public int FirstDay { get; }
 
     public WorldCalendar(CalendarSet rules, LiveWorldAssumed days, WorldFacts world)
     {
         (_rules, _days, _world) = (rules, days, world);
+        FirstDay = (int)(SeedDraw.Share(world.Seed, "year", 0) * rules.Seasons.Days * 4);
         Places = [.. world.Lands, .. rules.StandIns.Where(s => !s.Value.Any(world.Lands.Contains)).Select(s => s.Key).Order(StringComparer.Ordinal)];
         _drawn = [(new Drawn(Eclipses()), rules.Eclipse.AnnouncedDays), (new Drawn(Auroras()), rules.Aurora.AnnouncedDays), .. rules.GreatEvents.Kinds.Select(k => (new Drawn(GreatEvents(k.Key), k.Value.Sky), rules.GreatEvents.AnnouncedDays))];
     }
@@ -146,12 +149,12 @@ public sealed class WorldCalendar
 
     private SeasonNow SeasonOn(int day)
     {
-        var r = _rules.Seasons; day = Math.Max(0, day); var of = day / r.Days; var season = (Season)(of % 4); var into = day % r.Days; var before = (r.Days - r.MidsummerDays) / 2;
+        var r = _rules.Seasons; day = Math.Max(0, day) + FirstDay; var of = day / r.Days; var season = (Season)(of % 4); var into = day % r.Days; var before = (r.Days - r.MidsummerDays) / 2;
         return new SeasonNow(season, into + 1, of / 4 + 1, season == Rules.Season.Summer && into >= before && into < before + r.MidsummerDays);
     }
 
-    private WorldEvent SeasonNumber(int n) => new(((Season)(n % 4)).ToString().ToLowerInvariant(), n, Age(n * _rules.Seasons.Days), Age((n + 1) * _rules.Seasons.Days), []);
-    private WorldEvent Midsummer(int year) { var r = _rules.Seasons; var from = (year * 4 + 1) * r.Days + (r.Days - r.MidsummerDays) / 2; return new("midsummer", year, Age(from), Age(from + r.MidsummerDays), []); }
+    private WorldEvent SeasonNumber(int n) => new(((Season)(n % 4)).ToString().ToLowerInvariant(), n, Age(n * _rules.Seasons.Days - FirstDay), Age((n + 1) * _rules.Seasons.Days - FirstDay), []);
+    private WorldEvent Midsummer(int year) { var r = _rules.Seasons; var from = (year * 4 + 1) * r.Days + (r.Days - r.MidsummerDays) / 2 - FirstDay; return new("midsummer", year, Age(from), Age(from + r.MidsummerDays), []); }
 
     // ---- what the seed draws ------------------------------------------------------------------
 
@@ -205,7 +208,7 @@ public sealed class WorldCalendar
     {
         WorldEvent Next(Func<int, WorldEvent> at, int from) { while (at(from).Starts <= worldSeconds) from++; return at(from); }
         var day = Math.Max(0, Day(worldSeconds)); var moon = Next(FullMoon, Math.Max(1, day / _rules.Moon.FullEveryDays)); var blood = moon; while (blood.Kind != "blood_moon") blood = FullMoon(blood.Number + 1);
-        List<WorldEvent> all = [moon, Next(SeasonNumber, day / _rules.Seasons.Days), Next(Midsummer, day / (_rules.Seasons.Days * 4))]; if (blood != moon) all.Add(blood);
+        List<WorldEvent> all = [moon, Next(SeasonNumber, (day + FirstDay) / _rules.Seasons.Days), Next(Midsummer, (day + FirstDay) / (_rules.Seasons.Days * 4))]; if (blood != moon) all.Add(blood);
         foreach (var (events, announced) in _drawn) if (events.At(worldSeconds).Next is { } next && next.Starts <= worldSeconds + announced * DaySeconds) all.Add(next);
         return [.. all.OrderBy(e => e.Starts)];
     }

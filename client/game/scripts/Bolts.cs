@@ -108,7 +108,7 @@ public sealed partial class Bolts : Node3D
 
     private Vector3? Met(Vector3 from, Vector3 to)
     {
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to, Feet.Ground)); return hit.Count == 0 ? null : (Vector3)hit["position"];
+        return Rays.Hit(this, from, to, out var at, out _) ? at : null;
     }
 
     /// <summary>The first body between two points: each is an upright pillar around its middle.</summary>

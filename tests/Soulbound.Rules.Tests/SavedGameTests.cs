@@ -21,6 +21,7 @@ public class SavedGameTests
         if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true, Shot = true, Staggers = true, Bleeds = _next + 0.5, Power = _next + 0.4 }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
         if (t == typeof(Ailing)) { var a = new Ailing { Controls = _next, ControlEnds = _next + 0.1 }; foreach (var id in new[] { "burn", "slow" }) a.Running[id] = new Ailment { Until = ++_next + 0.2, Next = _next + 0.3, Left = _next, Power = _next + 0.4, Stacks = _next + 1, By = (Foe)Some(typeof(Foe)) }; return a; }
         if (t.IsEnum) return Enum.GetValues(t).GetValue(1)!; if (t == typeof(Watch)) { var w = new Watch(); Fill(w); return w; } if (t == typeof(UnseenTime)) { var u = new UnseenTime(); Fill(u); return u; } if (t == typeof(Exertion)) { var e = new Exertion(NewLife()); Fill(e, "_life"); return e; }
+        if (t == typeof(LifeWorld)) return new LifeWorld((ulong)_next, _next + 1);
         if (t == typeof(ComingHazard)) return new ComingHazard("text " + _next, true, _next, _next + 0.1);
         if (t == typeof(TheftPlace)) return Theft.Place(Content, "mill");
             if (t == typeof(LaidTrap)) return new LaidTrap(_next % 2 == 0 ? "snare" : "spike_trap", _next + 0.1, _next + 0.2, _next + 0.3);
@@ -373,6 +374,16 @@ public class SavedGameTests
         old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
         var saved = SavedGame.Read(Content, File.ReadAllBytes(file)); var back = saved.Life!; Assert.Equal(life.Thefts.Keys.Order(), back.Thefts.Keys.Order()); Assert.Equal("agna_grist", back.Thefts["mill"].Missed); Assert.Null(back.Thefts["mill_box"].Missed); Assert.Equal((1.0, 1.0), (back.Counter(Counters.TheftsUnseen), back.Counter(LiveCounters.LocksOpened)));
         var wrong = Assert.Single(back.Wrongs, w => w.Kind == Theft.Robbed); Assert.Equal(("agna_grist", true), (wrong.Person, wrong.Worth > 0)); var f = New(back, new Random(1)); Keeper.Load(Content, saved.Parts["fight"], 15, f.Keep); Assert.Equal("bandit_box", f.StealingFrom?.Id); f.Advance(6); Assert.False(f.Stealing); Assert.Contains("bandit_box", back.Thefts.Keys);
+    }
+
+    /// <summary>The first version with a world for every life (game format 14, life format 15, soul format 4). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithWorldsStillLoads()
+    {
+        var saves = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves"); var file = Path.Combine(saves, "soul-14.sav"); var old = WithThings(); old.Soul.LastWorld = new(0xFEDCBA9876543210, 1); old.Life!.World = new(42, 1);
+        if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equal(new LifeWorld(42, 1), back.Life!.World); Assert.Equal(new LifeWorld(0xFEDCBA9876543210, 1), back.Soul.LastWorld);
+        var before = SavedGame.Read(Content, File.ReadAllBytes(Path.Combine(saves, "soul-13.sav"))); Assert.Null(before.Life!.World); Assert.Null(before.Soul.LastWorld);
     }
 
     /// <summary>Until then both tallies added up affinity, which nearly every life earns.</summary>

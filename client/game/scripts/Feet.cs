@@ -27,16 +27,17 @@ public sealed partial class Feet : CharacterBody3D
     {
         by.Y = 0; GlobalPosition = from + Vector3.Up * (_tall / 2 + Skin);
         var raised = 0f;
-        if (grounded) { var y = GlobalPosition.Y; MoveAndCollide(Vector3.Up * StepUp); raised = GlobalPosition.Y - y; }
+        if (grounded) { var y = GlobalPosition.Y; MoveAndCollide(Vector3.Up * StepUp)?.Dispose(); raised = GlobalPosition.Y - y; }
         for (var i = 0; i < 4 && by.LengthSquared() > 1e-8f; i++)
         {
-            var hit = MoveAndCollide(by); if (hit is null) break;
+            using var hit = MoveAndCollide(by); if (hit is null) break;
             var n = hit.GetNormal(); if (n.Y < Steepest) n = (n with { Y = 0 }).Normalized();   // too steep to climb is a wall
             by = hit.GetRemainder().Slide(n); if (n.Y < Steepest) by.Y = 0;
         }
-        var under = grounded ? MoveAndCollide(Vector3.Down * (raised + StepUp)) : null;
+        using var under = grounded ? MoveAndCollide(Vector3.Down * (raised + StepUp)) : null;
         var at = GlobalPosition - Vector3.Up * (_tall / 2 + Skin);
         Floor = Under(at, out var steep);
+        steep = steep && !(under?.GetNormal().Y >= Steepest);   // between two boards the look down can meet an upright end; the foot itself stands well
         // The edge of something too high to step onto, or a slope too steep to stand on: stay where we were.
         if (under is not null && under.GetPosition().Y > from.Y + StepUp + 0.04f || grounded && steep && Floor > from.Y + 0.005f) { at = from; Floor = Under(at, out _); }
         // On the lip of a step the round foot rests on the edge. Elsewhere what is right below counts, which hugs slopes better.
@@ -47,9 +48,6 @@ public sealed partial class Feet : CharacterBody3D
     /// <summary>The height of the first solid thing at or below a point, looking from knee height.</summary>
     private float Under(Vector3 at, out bool steep)
     {
-        var look = PhysicsRayQueryParameters3D.Create(at + Vector3.Up * 0.55f, at + Vector3.Down * 60, Ground);
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(look);
-        steep = hit.Count > 0 && ((Vector3)hit["normal"]).Y < Steepest;
-        return hit.Count == 0 ? at.Y : ((Vector3)hit["position"]).Y;
+        var hit = Rays.Hit(this, at + Vector3.Up * 0.55f, at + Vector3.Down * 60, out var spot, out var normal); steep = hit && normal.Y < Steepest; return hit ? spot.Y : at.Y;
     }
 }

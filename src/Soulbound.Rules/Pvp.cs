@@ -109,11 +109,11 @@ public static class Pvp
             SkillDef? skill = null;
             foreach (var s in me.Actives)
             {
-                if (s.System == "will" ? me.Will >= Formulas.WillCost(spec.Will, s.Power!.Value) : me.St.Spirit || me.Motes >= Formulas.MoteCost(spec, asm, s.Power!.Value)) { skill = s; break; }
+                if (s.System == "will" ? me.Will >= Formulas.WillCost(spec.Will, s.Power!.Value) : me.St.Spirit ? Combat.SpiritPays(c, s.Power!.Value, me.Hp, me.St.MaxHp, me.Side.FleeBelowHp) : me.Motes >= Formulas.MoteCost(spec, asm, s.Power!.Value)) { skill = s; break; }
             }
             var power = skill?.Power ?? ac.BasicAttackPower;
             if (skill?.System == "will") me.Will -= Formulas.WillCost(spec.Will, power);
-            else if (skill is not null) { me.UsedMagic = true; if (!me.St.Spirit) me.Motes -= Formulas.MoteCost(spec, asm, power); }
+            else if (skill is not null) { me.UsedMagic = true; if (me.St.Spirit) me.Hp -= Combat.SpiritCost(c, power); else me.Motes -= Formulas.MoteCost(spec, asm, power); }
             if (rng.NextDouble() < (foe.Parry ? ac.ParryBlockChance : ac.BlockChance)) { foe.Will = Math.Min(foe.MaxWill, foe.Will + spec.Will.PerfectParryOrDodge); return; }
             var dmg = Formulas.Damage(spec.Combat, power, me.St.AttackScalar, foe.Mit) * me.Side.WeaponMultiplier * c.Config.Spec.Pvp.DamageBetweenPlayers * (1 + (rng.NextDouble() * 2 - 1) * ac.DamageVariance) * Criticals.Roll(c.Config, criticalDice, out _);
             var physical = skill is null || skill.System == "will";

@@ -243,7 +243,7 @@ public partial class Player : Actor
         _velocity = _velocity.Lerp(speed, 1 - Mathf.Exp(-ease * dt));
         var by = (_velocity + _shoveWay * _shove) * dt; var at = Position + by;
         foreach (var b in Creatures) if (b.Solid) at = b.KeepOut(at, 0.32f);
-        at = _feet.Walk(Position, World.Within(at) - Position, _grounded);
+        at = _feet.Walk(Position, World.Inside(at) - Position, _grounded);
 
         var floor = _feet.Floor; at = InWater(at, floor, dive, dt);
         if (_fight.Afloat) { _fight.Swam(((at - Position) with { Y = 0 }).Length()); }
@@ -438,10 +438,10 @@ public partial class Player : Actor
     }
 
     /// <summary>Nothing solid lies between the chest and a point.</summary>
-    private bool Clear(Vector3 to) => GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(Position + Vector3.Up * 1.2f * Tall, to, Feet.Ground)).Count == 0;
+    private bool Clear(Vector3 to) => Rays.Clear(this, Position + Vector3.Up * 1.2f * Tall, to);
 
     /// <summary>Nothing solid stands between.</summary>
-    public bool Sees(Creature c) => GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(Position + Vector3.Up * 1.4f * Tall, c.Middle, Feet.Ground)).Count == 0;
+    public bool Sees(Creature c) => Rays.Clear(this, Position + Vector3.Up * 1.4f * Tall, c.Middle);
 
     private Creature? Nearest(float within, bool seen = false)
     {
@@ -509,7 +509,7 @@ public partial class Player : Actor
         const float step = 0.25f; var at = Position; var grounded = _grounded;
         for (var gone = 0f; gone < meters; gone += step)
         {
-            var next = _feet.Walk(at, World.Within(at + way * step) - at, grounded); if ((next - at).Dot(way) < step * 0.4f) break;
+            var next = _feet.Walk(at, World.Inside(at + way * step) - at, grounded); if ((next - at).Dot(way) < step * 0.4f) break;
             if (grounded && _feet.Floor < at.Y - 0.45f) grounded = false; else if (grounded) next.Y = _feet.Floor;
             at = next;
         }

@@ -6,6 +6,8 @@ namespace Soulbound.Game;
 public partial class CameraRig : Node3D
 {
     private readonly Camera3D _camera = new() { Fov = 52, Near = 0.08f, Far = 1500 };
+    /// <summary>How far one sees. A whole world needs more than the patch.</summary>
+    public float Sight { set => _camera.Far = value; }
     private Vector3 _focus;
     private readonly SphereShape3D _ball = new() { Radius = 0.22f };
     private float _back = 4.6f, _wide;
@@ -60,15 +62,16 @@ public partial class CameraRig : Node3D
         return want;
     }
 
+    private PhysicsShapeQueryParameters3D? _sweep;
+
     /// <summary>How far back from a point the camera can go before a hill, a wall or a roof is in the way.</summary>
     private float Room(World world, Vector3 focus, Vector3 way, float want, bool below)
     {
         var free = Hills(world, focus, way, want, below);
         // Walls and roofs push it closer too. A ball is swept back, not a line, so a pillar beside the line can't cover the picture. A ball that starts in a wall says nothing, and the line decides alone.
-        var sweep = GetWorld3D().DirectSpaceState.CastMotion(new PhysicsShapeQueryParameters3D { Shape = _ball, Transform = new Transform3D(Basis.Identity, focus), Motion = -way * free, CollisionMask = Feet.Ground });
+        _sweep ??= new PhysicsShapeQueryParameters3D { Shape = _ball, CollisionMask = Feet.Ground }; _sweep.Transform = new Transform3D(Basis.Identity, focus); _sweep.Motion = -way * free; var sweep = GetWorld3D().DirectSpaceState.CastMotion(_sweep);
         if (sweep[0] > 0) free = Mathf.Max(0.5f, free * sweep[0]);
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(focus, focus - way * (free + 0.25f), Feet.Ground));
-        return hit.Count > 0 ? Mathf.Clamp(((Vector3)hit["position"]).DistanceTo(focus) - 0.25f, 0.5f, free) : free;
+        return Rays.Hit(this, focus, focus - way * (free + 0.25f), out var wall, out _) ? Mathf.Clamp(wall.DistanceTo(focus) - 0.25f, 0.5f, free) : free;
     }
 
     /// <summary>Where the camera is, and what it follows.</summary>

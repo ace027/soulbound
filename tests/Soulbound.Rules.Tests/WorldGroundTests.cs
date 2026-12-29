@@ -11,7 +11,7 @@ public class WorldGroundTests
     private sealed record Made(ulong Seed, SeededWorld World, WorldGround Ground, WorldLife Life);
     private static readonly int Count = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is null ? 12 : 400;
     private static readonly Lazy<List<Made>> All = new(() => [.. Enumerable.Range(1, Count).AsParallel().AsOrdered().Select(s => Make((ulong)s))]);
-    private static Made Make(ulong seed) { var w = WorldGenerator.Build(Content.Lands, seed); var g = new WorldGround(Content.Lands, w); return new(seed, w, g, new(Content, g)); }
+    private static Made Make(ulong seed) { var w = WorldGenerator.Build(Content.Lands, seed); var g = WorldGround.Of(Content.Lands, w); return new(seed, w, g, new(Content, g)); }
     private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
     private static FillRules Fill => Content.Areas.Rules.Fill;
 
@@ -21,20 +21,49 @@ public class WorldGroundTests
         for (var i = 1; i < way.Line.Count; i++) { var (a, b) = (way.Line[i - 1], way.Line[i]); var n = (int)(Off(b.X - a.X, b.Z - a.Z) / 4) + 1; for (var k = 0; k < n; k++) yield return (a.X + (b.X - a.X) * k / n, a.Z + (b.Z - a.Z) * k / n); }
     }
 
-    /// <summary>A saved life names only its seed, so the ground, the creatures and the finds of a seed must stay as they are, on every machine. If this fails after a change on purpose, players' worlds change too: say so in the pull request and write the new value here.</summary>
+    /// <summary>A saved life names only its seed, so the ground, the creatures and the finds of a seed must stay as they are, on every machine. If this fails after a change on purpose, players' worlds change too: raise WorldGround.Version, say so in the pull request, and write both new values here.</summary>
     [Fact]
     public void ASeedAlwaysGivesTheSameGround()
     {
         var text = new StringBuilder(); var (_, _, g, life) = Make(1);
         for (var z = 0.0; z < g.Depth; z += 97) for (var x = 0.0; x < g.Width; x += 97) text.Append((long)Math.Round(g.Height(x, z) * 100)).Append(g.Water(x, z) is null ? ' ' : '~');
         foreach (var b in life.Groups) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
-        Assert.Equal("4352EA4D08B6B25C", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]);
+        Assert.Equal((1, "28A66C2FD1CDEB63"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
     }
 
     [Fact]
     public void AMinuteOfTheMapIsAMinuteOnFoot()
     {
-        foreach (var w in All.Value) { Assert.Equal(w.World.MinutesPerCell * 312, w.Ground.Cell, 6); Assert.InRange(w.Ground.Width, 5000, 13000); Assert.InRange(w.Ground.Depth, 7000, 16000); }
+        foreach (var w in All.Value) { var size = w.Ground.Cell / (w.World.MinutesPerCell * 312); Assert.InRange(size, .7, 1 + 1e-9); Assert.InRange(w.Ground.LongestWalk, 5, 50); if (size < 1) Assert.InRange(w.Ground.LongestWalk, 44, 50); Assert.InRange(w.Ground.Width, 5000, 13000); Assert.InRange(w.Ground.Depth, 7000, 16000); }
+    }
+
+    /// <summary>In world 31 the walk from Emberforge to Gravemoor would take 58 minutes, so that world is smaller.</summary>
+    [Fact]
+    public void AWorldWithTooLongAWalkIsSmaller()
+    {
+        var w = Make(31); Assert.InRange(w.Ground.LongestWalk, 45, 50); Assert.InRange(w.Ground.Cell / (w.World.MinutesPerCell * 312), .8, .9);
+    }
+
+    /// <summary>Trees, bushes and rocks: the same for a seed whoever asks first, never on a way, in water, inside a place or on the hand-made patch, and more trees in the woods than in the desert.</summary>
+    [Fact]
+    public void WhatGrowsKeepsOutOfTheWay()
+    {
+        foreach (var (seed, _, g, _) in All.Value.Take(4))
+        {
+            var trees = new Dictionary<string, int>(); var squares = new Dictionary<string, int>();
+            for (var row = -40; row <= 40; row += 3) for (var column = -40; column <= 40; column += 3)
+                {
+                    var things = WorldScenery.In(g, column, row); double x0 = g.Patch.X + column * WorldScenery.Square, z0 = g.Patch.Z + row * WorldScenery.Square;
+                    var land = g.LandAt(x0 + 64, z0 + 64); squares[land] = squares.GetValueOrDefault(land) + 1; trees[land] = trees.GetValueOrDefault(land) + things.Count(t => t.Kind is ThingKind.Tree or ThingKind.GoldTree);
+                    foreach (var t in things)
+                    {
+                        Assert.InRange(t.X, x0, x0 + WorldScenery.Square); Assert.InRange(t.Z, z0, z0 + WorldScenery.Square); Assert.Null(g.Water(t.X, t.Z)); Assert.True((g.WayGap(t.X, t.Z) ?? 99) >= 5, $"world {seed}: on a way at {t.X:0}, {t.Z:0}");
+                        Assert.True(Off(t.X - g.Patch.X, t.Z - g.Patch.Z) >= g.Patch.Radius); Assert.DoesNotContain(g.Places, p => Off(p.X - t.X, p.Z - t.Z) < p.Radius);
+                    }
+                    if (row == column) Assert.Equal(things, WorldScenery.In(g, column, row));
+                }
+            if (squares.GetValueOrDefault("shardwastes") > 5 && squares.GetValueOrDefault("verdant_deep") > 5) Assert.True(trees["verdant_deep"] / squares["verdant_deep"] > 5 + trees["shardwastes"] / squares["shardwastes"]);
+        }
     }
 
     /// <summary>Everyone can walk to every area of a land from its town, and a road goes where the map has one. Only the Leviathan's lair lies in the sea.</summary>

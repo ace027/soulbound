@@ -171,7 +171,7 @@ public sealed partial class Gifts : Node3D
         return best;
     }
 
-    private bool Clear(Vector3 a, Vector3 b) => a.DistanceSquaredTo(b) < 1e-6f || GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(a, b, Feet.Ground)).Count == 0;
+    private bool Clear(Vector3 a, Vector3 b) => a.DistanceSquaredTo(b) < 1e-6f || Rays.Clear(this, a, b);
 
     private bool Blink(Vector3 way) { way.Y = 0; return _player.Blink(way.LengthSquared() > 0.01f ? way.Normalized() : _player.Facing, (float)_fight.Value("metres"), ShortestBlink); }
 

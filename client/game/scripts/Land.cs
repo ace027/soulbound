@@ -49,6 +49,12 @@ public sealed class Land
         [new(-62, 262), new(-46, 304), new(-38, 336), new(-36, 385), new(-22, 470), new(-10, 600)],
     ];
 
+    /// <summary>The world of a seed around this patch, or null for the patch alone, with hills around it.</summary>
+    public WideLand? Wide { get; }
+    /// <summary>With a world around it the patch gives way to the seed's land between these distances from its middle.</summary>
+    private const float WideFrom = 300, WideFull = 432;
+    private readonly int _whole, _first;
+
     private static readonly Vector2[] Course = [new(-700, 262), new(-560, 250), new(-420, 215), new(-300, 196), new(-190, 176), new(-110, 166), new(-40, 164), new(20, 160.5f), new(80, 163), new(150, 192), new(230, 206), new(320, 178), new(430, 146), new(560, 118), new(720, 104)];
     /// <summary>The river as evenly spaced points on a smooth curve.</summary>
     public readonly List<Vector2> River = [];
@@ -61,12 +67,15 @@ public sealed class Land
     public byte[] Mask { get; } = new byte[MaskSide * MaskSide * 4];
     public float[] Heights => _heights;
 
-    public Land()
+    public Land(WideLand? wide = null)
     {
+        Wide = wide;
         for (var i = 1; i + 2 < Course.Length; i++) for (var k = 0; k < 20; k++) River.Add(Course[i].CubicInterpolate(Course[i + 1], Course[i - 1], Course[i + 2], k / 20f));
+        _whole = River.Count;
+        if (wide is not null) { River.RemoveRange(wide.RiverOut, River.Count - wide.RiverOut); _first = River.FindIndex(p => p.DistanceTo(Middle) < WideFull); River.RemoveRange(0, _first); }   // it springs at the rim, and leaves for the sea
         foreach (var (at, inner, outer) in new[] { (Vector2.Zero, 4f, 24f), (Farm, 18, 40), (EastFarm, 20, 42), (Ruins, 13, 32), (Mill, 6, 24), (Mill2, 6, 24), (Mill3, 6, 24) }) _level.Add((at, inner, outer, Wild(at)));
         Array.Fill(_road, 99f);
-        foreach (var road in Roads) for (var i = 0; i + 1 < road.Length; i++) WearRoad(road[i], road[i + 1]);
+        foreach (var road in wide is null ? Roads : wide.Join(Roads, WideFull, Shape)) for (var i = 0; i + 1 < road.Length; i++) WearRoad(road[i], road[i + 1]);
         Parallel.For(0, Side, j => { for (var i = 0; i < Side; i++) { var p = At(i, j); _heights[j * Side + i] = Shape(p) - Wear(p) * 0.10f; } });
         Parallel.For(0, MaskSide, j => { for (var i = 0; i < MaskSide; i++) Paint(i, j); });
     }
@@ -83,6 +92,12 @@ public sealed class Land
         float a = _heights[j * Side + i], b = _heights[j * Side + i + 1], c = _heights[(j + 1) * Side + i], d = _heights[(j + 1) * Side + i + 1];
         return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
     }
+
+    /// <summary>Whether a spot lies on the town's side of the river.</summary>
+    public static bool TownSide(Vector2 p) { for (var i = 1; i < Course.Length; i++) if (p.X < Course[i].X || i == Course.Length - 1) return p.Y > Mathf.Lerp(Course[i - 1].Y, Course[i].Y, Mathf.InverseLerp(Course[i - 1].X, Course[i].X, p.X)); return true; }
+
+    /// <summary>Whether a spot lies on the patch's own square of ground.</summary>
+    public static bool Holds(float x, float z) => Math.Abs(x - Middle.X) < Half && Math.Abs(z - Middle.Y) < Half;
 
     /// <summary>0 off the road, 1 on it.</summary>
     public float Wear(Vector2 p) => 1 - Mathf.SmoothStep(0.9f, 2.4f, RoadGap(p));
@@ -108,7 +123,7 @@ public sealed class Land
         return (Math.Max(0, gap + Noise(p * 0.045f, 2) * 3.2f * Mathf.SmoothStep(4, 8, gap) * Mathf.SmoothStep(14, 26, p.DistanceTo(Bridge))), Level(share));   // the banks wander, except at the bridge
     }
 
-    public float Level(float share) => 7f - share * (13f / (River.Count - 1));
+    public float Level(float share) => 7f - (share + _first) * (13f / (_whole - 1));
 
     public static float InField(Vector2 p, Crop? only = null)
     {
@@ -129,7 +144,7 @@ public sealed class Land
         return h;
     }
 
-    private float Shape(Vector2 p)
+    internal float Shape(Vector2 p)
     {
         var r = p.DistanceTo(Middle); var (river, level) = NearRiver(p); var h = Wild(p);
         // Gentle ground where people built.
@@ -137,7 +152,8 @@ public sealed class Land
         h = Mathf.Lerp(7.4f + (p.Y - Town.Y) * 0.045f, h, Mathf.SmoothStep(TownRadius - 8, TownRadius + 34, p.DistanceTo(Town)));
         // The hills that close the region in.
         var ridge = 0.62f + 0.95f * Noise(p * 0.0058f + new Vector2(50, 9), 4);
-        h += Mathf.SmoothStep(320, 610, r) * 112 * Math.Max(0.10f, ridge) * Mathf.SmoothStep(20, 150, river);
+        if (Wide is null) h += Mathf.SmoothStep(320, 610, r) * 112 * Math.Max(0.10f, ridge) * Mathf.SmoothStep(20, 150, river);
+        else if (r > WideFrom) h = Mathf.Lerp(h, Wide.Ground(p), Mathf.SmoothStep(WideFrom, WideFull, r));
         // The river cuts through everything.
         var bank = level + 0.95f; h = Mathf.Lerp(bank, h, Mathf.SmoothStep(RiverWidth + 3, RiverWidth + 34, river));
         var bed = level - 0.85f - DeepBy * (1 - Mathf.SmoothStep(26, DeepReach, p.DistanceTo(Deep))) * (1 - Mathf.SmoothStep(0, 5.5f, river));
