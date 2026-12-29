@@ -148,6 +148,25 @@ public class LiveTrapTests
         foreach (var c in Content.Creatures.Values.Where(c => c.Tags.Contains("spirit") || c.GuardsTown)) Assert.Null(f.StepsOn(trap, Some(c.Id))); Assert.Single(f.Traps); Assert.False(f.InFight);
     }
 
+    /// <summary>People of the town may stand in a fight like any creature, but they know where not to step.</summary>
+    [Fact]
+    public void TownspeopleNeverSetOneOffButBountyHuntersDo()
+    {
+        var f = Start(); foreach (var id in new[] { "cob_penny", "maud_kersey" }) { var foe = Attacks.Foe(Content, Content.People.ById[id]); var trap = Lay(f, x: 1); Assert.False(f.WouldCatch(foe)); Assert.Null(f.StepsOn(trap, foe)); f.TakeTrap(trap); Wait(f, 2.1); }
+        Assert.False(f.InFight); Assert.Empty(f.Life.Wrongs); foreach (var id in new[] { "bounty_soldier", "bounty_leader" }) { var trap = Lay(f, x: 2); var foe = Some(id); LiveCombat.Hunts(foe, new Patrol { Faction = "the_crown", Day = 1, Soldiers = 2 }); Assert.Equal(0, f.StepsOn(trap, foe)); Assert.Equal(0, f.Moves(foe)); Wait(f, 40); }
+        Assert.Equal(2, f.Life.Counter(LiveCounters.TargetsTrapped));
+    }
+
+    /// <summary>A catch is one blow of the player's, whichever trap it was, and somebody who serves a faction holds it against them once.</summary>
+    [Theory]
+    [InlineData("snare")]
+    [InlineData("spike_trap")]
+    public void ACatchIsHeldAgainstThePlayerOnce(string trap)
+    {
+        var f = Start(); f.Watched = () => true; var told = 0; f.StandingChanged += _ => told++; var raider = Some("goblin_raider"); raider.Side = "the_crown"; Assert.NotNull(raider.Faction); f.StepsOn(Lay(f, trap), raider); Assert.Equal(1, told); var hp = raider.Hp;
+        Wait(f, 2.5); Assert.Equal(1, told); Assert.Equal(hp, raider.Hp); Wait(f, 40); Assert.Equal(1, told);
+    }
+
     [Fact]
     public void SomebodyElsesSnareHoldsThePlayerUnhurt()
     {

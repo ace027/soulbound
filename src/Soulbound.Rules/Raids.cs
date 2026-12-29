@@ -41,7 +41,7 @@ public sealed class Raid
     public bool Missed { get; internal set; }
     /// <summary>The player killed one of them.</summary>
     public bool Killed { get; internal set; }
-    /// <summary>The share of health each guard has left. One who is down sits it out, and is fine in the end.</summary>
+    /// <summary>The share of health each guard has left. One who is down sits it out, and is fine in the end. Below 0 there is nobody at that post.</summary>
     public double[] Guards { get; init; } = [];
 }
 
@@ -63,7 +63,7 @@ public static class Raids
     public static Raid Of(LifeState l, ulong world, int day)
     {
         var r = l.Content.Quests.Rules.Raids; var mighty = ByAChampion(l.Content, day);
-        var raid = new Raid { Day = day, ByAChampion = mighty, Guards = [.. r.Guards.Select(_ => 1.0)] }; var n = r.Count[0] + (int)(Share(world, day, 0xB22) * (r.Count[1] - r.Count[0] + 1));
+        var raid = new Raid { Day = day, ByAChampion = mighty, Guards = [.. r.Guards.Select(id => Losses.Lives(l, id) ? 1.0 : -1)] }; var n = r.Count[0] + (int)(Share(world, day, 0xB22) * (r.Count[1] - r.Count[0] + 1));
         raid.Foes.AddRange(Enumerable.Repeat(mighty ? r.ChampionRaider : r.Raider, n)); if (mighty) raid.Foes.Add(r.Champion); else if (l.Stage >= r.LeaderFromStage) raid.Foes.Add(r.Leader);
         return raid;
     }
@@ -102,7 +102,7 @@ public sealed partial class LiveCombat
     public QuestUse DressWounds(int guard)
     {
         if (Life.Quests.Raid is not { } raid || Fallen) return QuestUse.NotNow;
-        var bandage = _c.Materials.Values.First(m => m.Kind == "bandage"); if (raid.Guards[guard] >= 1) return QuestUse.NotHere; if ((Life.Belongings?.Goods.GetValueOrDefault(bandage.Id) ?? 0) < 1) return QuestUse.NotEnough;
+        var bandage = _c.Materials.Values.First(m => m.Kind == "bandage"); if (raid.Guards[guard] is >= 1 or < 0) return QuestUse.NotHere; if ((Life.Belongings?.Goods.GetValueOrDefault(bandage.Id) ?? 0) < 1) return QuestUse.NotEnough;
         Spend(Life.Belongings!, bandage.Id, 1); var by = Math.Min(bandage.Use!.Health, 1 - raid.Guards[guard]); raid.Guards[guard] += by; raid.ByPlayer += by * GuardsHealth(guard); return QuestUse.Done;
     }
 
@@ -117,7 +117,7 @@ public sealed partial class LiveCombat
     {
         if (Life.Quests.Raid is not { } raid) return 0;
         var mine = raid.ByPlayer + Math.Max(0, foes.Sum(f => f.MaxHp - Math.Max(0, f.Hp)) - raid.ByGuards); var all = mine + raid.ByGuards;
-        return all <= 0 ? 0 : mine / all * (raid.Guards.Length + 1);
+        return all <= 0 ? 0 : mine / all * (raid.Guards.Count(g => g >= 0) + 1);
     }
 
     /// <summary>The last of them is gone. Whoever was there throughout and did at least half an even share has defended the town.</summary>

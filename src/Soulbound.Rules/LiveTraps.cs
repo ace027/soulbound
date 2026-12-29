@@ -80,8 +80,8 @@ public sealed partial class LiveCombat
         _traps.Add(trap); TrapLaid?.Invoke(trap, old);
     }
 
-    /// <summary>Whether a trap of the player's closes under this creature. Friends know where not to step, a spirit has no feet, and a foe that was caught once is careful for the rest of the fight.</summary>
-    public bool WouldCatch(Foe foe) => !Fallen && foe.Fights && !_snared.Contains(foe) && !LeavesAlone(foe) && !IsSpirit(foe) && !foe.Def.GuardsTown;
+    /// <summary>Whether a trap of the player's closes under this creature. Friends and people of the town know where not to step, a spirit has no feet, and a foe that was caught once is careful for the rest of the fight.</summary>
+    public bool WouldCatch(Foe foe) => !Fallen && foe.Fights && !_snared.Contains(foe) && !LeavesAlone(foe) && !IsSpirit(foe) && !foe.Def.GuardsTown && foe.Person is null;
 
     /// <summary>A creature steps on one of the player's traps. It is held, and the trap is gone. Returns the damage, or null if nothing happened. It counts as a blow of the player's: the fight begins with it.</summary>
     public double? StepsOn(LaidTrap trap, Foe foe)
@@ -92,7 +92,7 @@ public sealed partial class LiveCombat
         var held = Inflict(foe, "bind"); if (held && Life.Skills.ContainsKey(TrapMaking)) CountUse(TrapMaking);
         if (held && !_taughtByTrap.Contains(foe)) { _taughtByTrap.Add(foe); Life.Bump(LiveCounters.TargetsTrapped); _lessons.Add(foe); }
         // The trap strikes by itself, so the weapon in the player's hand, their techniques and their luck have no part in it.
-        var damage = 0.0; if (use.Power > 0) damage = Deal(foe, use.Power, 0, physical: false, blow: false, lingers: true); else Wrong(foe);
+        var damage = 0.0; if (use.Power > 0) damage = Deal(foe, use.Power, 0, physical: false, blow: false, lingers: true); else Wrong(foe, false);
         return damage;
     }
 

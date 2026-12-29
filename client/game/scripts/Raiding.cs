@@ -16,7 +16,7 @@ public partial class Main
     private const double GuardSwing = 1.5;
     private static readonly Vector2[] Posts = [.. new Vector2[] { new(-4.5f, -77), new(-1.6f, -78.5f), new(1.6f, -78.5f), new(4.5f, -77) }.Select(p => Land.Town + p)];
     private static readonly Vector2 RaidFrom = new(19, 112);
-    private double _raidStrikesAt, _guardsStrikeAt, _awayFor, _aloneFor;
+    private double _raidStrikesAt, _guardsStrikeAt, _awayFor, _aloneFor, _unmetFor;
     /// <summary>The day the bell last rang, and the day whose raid is over. Both belong to the world, not to a life.</summary>
     private int _bellRungOn = -1, _raidOver = -1;
 
@@ -48,7 +48,7 @@ public partial class Main
             }
             if (_bellRungOn != day) return;
             Man();
-            if (hour >= comes) { raid = _fight.BeginRaid(_world.Seed, day); _awayFor = _aloneFor = 0; PutRaiders(); _hud.Notice(raid.ByAChampion ? "raid.begins.champion" : "raid.begins"); GD.Print($"A raid: {string.Join(", ", raid.Foes)}."); if (Playing) Save(Now(), wait: false); }
+            if (hour >= comes && !_fight.Alarmed && !Turned.Any(c => c.Foe.Alive)) { raid = _fight.BeginRaid(_world.Seed, day); _awayFor = _aloneFor = 0; PutRaiders(); _hud.Notice(raid.ByAChampion ? "raid.begins.champion" : "raid.begins"); GD.Print($"A raid: {string.Join(", ", raid.Foes)}."); if (Playing) Save(Now(), wait: false); }
             return;
         }
         Man(); var foes = Raiders.ToList(); var here = _world.Below is null && !_player.Down && new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(Posts[1]) < FarFromRaid;
@@ -61,6 +61,8 @@ public partial class Main
         // A leader whose host is beaten turns back, unless the player has a fight with them. The guards alone would need half an hour for a champion.
         var lead = foes.Where(c => c.Solid).ToList(); if (lead is not [{ Angry: false, Foe.GaveUp: false } last] || last.Kind.Id != RaidRules.Leader && last.Kind.Id != RaidRules.Champion) _aloneFor = 0;
         else if ((_aloneFor += dt) >= AloneSeconds) { last.SendOff(); _hud.Notice("raid.turns_back", _content.Name("creature", last.Kind.Id)); GD.Print($"The {last.Kind.Id} turns back."); }
+        // With nobody left to stand in their way they take what they came for and go.
+        if (raid.Guards.All(g => g < 0) && !_fight.InFight && foes.Exists(c => c.Solid)) { if ((_unmetFor += dt) >= AwaySeconds) foreach (var c in foes) c.SendOff(); } else _unmetFor = 0;
         if (foes.TrueForAll(c => !c.Solid) && !_fight.InFight) EndRaid(foes);
     }
 
@@ -74,16 +76,16 @@ public partial class Main
     }
 
     /// <summary>The guards go to their places outside the gate, and stay there.</summary>
-    private void Man() { for (var i = 0; i < RaidRules.Guards.Length; i++) { var p = Guard(i); if (!p.Marches && (p.Led is not { } at || new Vector2(at.X, at.Z).DistanceTo(Posts[i]) > 0.6f) && !p.Busy) p.March(Posts[i], 3.6f); p.LedYaw = p.Marches ? p.LedYaw : Mathf.Pi; } }
+    private void Man() { for (var i = 0; i < RaidRules.Guards.Length; i++) { var p = Guard(i); if (p.Away || _fight.Life.Quests.Raid?.Guards[i] < 0) continue; if (!p.Marches && (p.Led is not { } at || new Vector2(at.X, at.Z).DistanceTo(Posts[i]) > 0.6f) && !p.Busy) p.March(Posts[i], 3.6f); p.LedYaw = p.Marches ? p.LedYaw : Mathf.Pi; } }
 
     /// <summary>After it they walk back to where they would be now, and go on with their day.</summary>
-    private void SendGuardsBack() { for (var i = 0; i < RaidRules.Guards.Length; i++) { var p = Guard(i); p.Lies = false; if (p.Led is not null && !p.Marches) if (p.Back) { p.Led = null; p.Back = false; } else { p.March(p.At(_world.Sky.Hour).At, 1.4f); p.Back = true; } } }
+    private void SendGuardsBack() { if (_fight.Alarmed) return; for (var i = 0; i < RaidRules.Guards.Length; i++) { var p = Guard(i); p.Lies = false; if (p.Away) continue; if (p.Led is not null && !p.Marches) if (p.Back) { p.Led = null; p.Back = false; } else { p.March(p.At(_world.Sky.Hour).At, 1.4f); p.Back = true; } } }
 
     private void March(List<Creature> foes, Raid raid)
     {
-        var standing = Enumerable.Range(0, RaidRules.Guards.Length).Where(i => raid.Guards[i] > 0).ToList(); for (var i = 0; i < RaidRules.Guards.Length; i++) Guard(i).Lies = raid.Guards[i] <= 0;
+        var standing = Enumerable.Range(0, RaidRules.Guards.Length).Where(i => raid.Guards[i] > 0).ToList(); for (var i = 0; i < RaidRules.Guards.Length; i++) Guard(i).Lies = raid.Guards[i] is <= 0 and >= 0;
         // Each goes for the guard next to it. Whoever the player keeps busy, or who comes near the player, minds the player.
-        foreach (var c in foes) c.Orders = c.Foe.Fights && standing.Count > 0 ? Guard(standing.MinBy(i => Guard(i).Position.DistanceTo(c.Position))).Position : null;
+        foreach (var c in foes) c.Orders = c.Foe.Fights && standing.Count > 0 ? Guard(standing.MinBy(i => Guard(i).Position.DistanceTo(c.Position))).Position : standing.Count == 0 && c.Foe.Fights ? _world.On(Posts[1].X, Posts[1].Y) : null;
         if (_raidStrikesAt <= _fight.Time)
         {
             _raidStrikesAt = _fight.Time + _content.Config.Assumed.Combat.CreatureAttackIntervalSeconds;
@@ -103,7 +105,7 @@ public partial class Main
         if (_fight.Life.Quests.Raid is not { } raid || _bot is not null) return null;
         for (var n = 0; n < RaidRules.Guards.Length; n++)
         {
-            var i = n; if (raid.Guards[i] > 0.75 || Guard(i).Position.DistanceTo(_player.Position) > 2) continue;
+            var i = n; if (raid.Guards[i] is > 0.75 or < 0 || Guard(i).Position.DistanceTo(_player.Position) > 2) continue;
             _questOffer = Ui.Word(_content, "raid.dress", Guard(i).Called, Math.Ceiling(raid.Guards[i] * 100));
             return ("quest.key", () => { if (_fight.DressWounds(i) is var use && use == QuestUse.Done) { _effects.Ring(Guard(i).Position + Vector3.Up, 1.4f, new Color("8ff0c8"), 0.5f, 0); _hud.Notice("raid.dressed", Guard(i).Called); } else _hud.Notice($"talk.quest.{TalkScreen.Word(use)}"); });
         }

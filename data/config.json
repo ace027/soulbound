@@ -618,6 +618,7 @@
       "surrenderedKill": 2,
       "townSavedWithoutKilling": 5,
       "muchWeakerKill": 5,
+      "peacefulKill": 5,
       "vowKill": 50,
       "contestedVowMultiplier": 0.5,
       "softening": 50

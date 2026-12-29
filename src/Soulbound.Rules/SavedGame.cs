@@ -10,9 +10,9 @@ namespace Soulbound.Rules;
 public sealed class SavedGame
 {
     /// <summary>Raise this with any change an older version of the game must not touch, a new part included, because it would write the save again without it.</summary>
-    public const ushort Format = 11;   // 2 came with the last killer in the soul, 3 with things to carry, 4 with status effects and drinks, 5 with the people a life has met, 6 with stamina and hiding, 7 with reputation, legacy and karma from deeds, 8 with gathering, crafting and food, 9 with quests, 10 with beasts, 11 with wrongs to make right and the dead
+    public const ushort Format = 12;   // 2 came with the last killer in the soul, 3 with things to carry, 4 with status effects and drinks, 5 with the people a life has met, 6 with stamina and hiding, 7 with reputation, legacy and karma from deeds, 8 with gathering, crafting and food, 9 with quests, 10 with beasts, 11 with wrongs to make right and the dead, 12 with those who take their places and bounty patrols
     /// <summary>The version of the running play: the fight, the dungeon, and where everyone in the game's world is. They point to the same creatures, so they are saved as one part. Raise it when any of them saves something new, and read that only <c>if (k.Since(...))</c>.</summary>
-    public const byte PlayFormat = 14;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt, 4 stamina and falls, 5 the dice critical hits fall by, 6 the dangers of the land, 7 deep water, 8 who in the fight serves a faction, was struck or gave up, 9 what ended a life when no creature did, 10 gathering, work and potion effects, 11 quests, those who come along, and raids, 12 what companions are doing, 13 people whose family was lost, 14 traps
+    public const byte PlayFormat = 14;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt, 4 stamina and falls, 5 the dice critical hits fall by, 6 the dangers of the land, 7 deep water, 8 who in the fight serves a faction, was struck or gave up, 9 what ended a life when no creature did, 10 gathering, work and potion effects, 11 quests, those who come along, and raids, 12 what companions are doing, 13 people of the town in a fight, and those who come for a bounty, 14 traps
     private const int HashBytes = 32;
     private static readonly byte[] Magic = "SOULBOUND"u8.ToArray();
 
@@ -71,10 +71,10 @@ public sealed class SavedGame
         foreach (var g in life.Belongings?.All ?? []) { Has(c.Gear.ContainsKey(g.Kind), g.Kind); Has(c.Materials.ContainsKey(g.Material), g.Material); Has(c.Config.Spec.Items.Quality.ContainsKey(g.Quality), g.Quality); }
         foreach (var id in life.Belongings?.Goods.Keys ?? Enumerable.Empty<string>()) Has(c.Materials.ContainsKey(id), id);
         foreach (var id in life.Begun.Keys) Has(c.Recipes.ContainsKey(id), id);
-        foreach (var id in life.People.Keys.Concat(life.Dead.Keys).Concat(life.Wrongs.Select(w => w.Person)).Concat(life.Quests.Held.Select(q => q.For).OfType<string>())) Has(c.People.ById.ContainsKey(id), id);
+        foreach (var id in life.People.Keys.Concat(life.Dead.Keys.Select(Losses.Post)).Concat(life.Wrongs.Select(w => w.Person)).Concat(life.Quests.Held.Select(q => q.For).OfType<string>())) Has(c.People.ById.ContainsKey(id), id);
         foreach (var id in life.Quests.Held.Select(q => q.Id).Concat(life.Quests.Board)) Has(c.Quests.ById.ContainsKey(id), id);
         if (life.Lesson is { } lesson) Has(c.Skills.ContainsKey(lesson.Skill), lesson.Skill); foreach (var id in life.Quests.Raid?.Foes ?? []) Has(c.Creatures.ContainsKey(id), id);
-        foreach (var id in life.Standings.Keys) Has(c.Factions.ById.ContainsKey(id), id);
+        foreach (var id in life.Standings.Keys.Concat(life.Patrol is { } hunt ? [hunt.Faction] : Array.Empty<string>())) Has(c.Factions.ById.ContainsKey(id), id);
         if (life.Birthright is { } born) Has(c.Birthrights.ContainsKey(born.Id), born.Id); foreach (var id in life.Titles.Concat(life.TitlesEarned)) Has(c.Titles.ContainsKey(id), id);
     }
 

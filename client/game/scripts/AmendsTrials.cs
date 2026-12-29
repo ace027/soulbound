@@ -55,7 +55,7 @@ public partial class Main
         var at = new Vector2(_player.Position.X, _player.Position.Z); Check($"outside, {at.DistanceTo(Land.Town):0} m from the square: {Reputation.TownOpen(_fight.Life)}", _talk is null && at.DistanceTo(Land.Town) > Land.TownRadius && !World.InTown(_player.Position) && !Reputation.TownOpen(_fight.Life)); await Save("outside"); maud.Led = null;
         OpenBag(); _bag!.Standing!.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.3f); Check($"the page says so: {_bag.Rows[0]}", _bag.Rows[0].Contains("shut")); await Save("standing-shut"); CloseBag();
         await Run(12); Check($"nobody attacks there, health {_fight.Life.Hp:0}", !_fight.InFight && !_fight.Fallen); await Talk(Who("nan_sedge")); Check($"the trader at the gate still deals: {Can()}", _talk!.Choices.ContainsKey("trade")); _talk.Close(); await Run(0.2f);
-        await Talk(posy); Check($"in the town they say: {_talk?.Says} ({Can()})", Can() == "leave"); _talk?.Close(); await Run(0.2f); await Talk(jory); Check($"and {jory.Called} would only hear one thing: {string.Join(", ", _talk!.Choices.Keys)}", string.Join(", ", _talk.Choices.Keys) == "amends, leave"); _talk.Close(); await Run(0.2f);
+        await Talk(posy); Check($"in the town they say: {_talk?.Says} ({Can()})", Can() == "leave, attack"); _talk?.Close(); await Run(0.2f); await Talk(jory); Check($"and {jory.Called} would only hear one thing: {string.Join(", ", _talk!.Choices.Keys)}", string.Join(", ", _talk.Choices.Keys) == "amends, leave, attack"); _talk.Close(); await Run(0.2f);
         NextDay(); await Talk(posy); Check($"a day later: {_talk?.Says}", _talk!.Choices.ContainsKey("chat")); _talk.Close(); await Run(0.2f);
 
         // A lie, and an honest job to make up for it.

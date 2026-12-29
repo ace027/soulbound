@@ -63,10 +63,12 @@ public partial class TalkScreen : CanvasLayer
     /// <summary>One step back: first to the other things to say, then out of the talk.</summary>
     public void Close() { if (_fined) return; if (_backTo is { } to && !_onlyQuest) to(); else if (_asking is not null || _giving || _backTo is not null) Main(); else Closed?.Invoke(); }
 
-    private void Hello() => _says.Text = Sorrow() ?? People.Feels(Life, _who) switch
+    /// <summary>What they have to say, in their own words or in those of whoever came after them.</summary>
+    private string Own(string what) => People.Words(_content, _who, what);
+    private void Hello() => _says.Text = Sorrow() ?? (Hunted ? Say("refused.hunted") : null) ?? People.Feels(Life, _who) switch
     {
-        Feeling.Enemy => Life.People.TryGetValue(_who.Id, out var known) && known.Memories.Exists(m => m.Kind == "threat") ? Say("hello.threatened") : Say($"hello.enemy.{Turn(2)}"),
-        Feeling.Stranger => _content.Text("person", _who.Id, "hello"), _ => _content.Text("person", _who.Id, "friend"),
+        Feeling.Enemy => Life.People.TryGetValue(_who.Id, out var known) && known.Memories.Exists(m => m.Kind is "threat" or "struck") ? Say(known.Memories.Exists(m => m.Kind == "struck") ? "hello.struck" : "hello.threatened") : Say($"hello.enemy.{Turn(2)}"),
+        Feeling.Stranger => Own("hello"), _ => Own("friend"),
     };
 
     private void Refresh()
@@ -84,12 +86,12 @@ public partial class TalkScreen : CanvasLayer
         _asking = null; _giving = false; _backTo = null; _head.Text = ""; Refresh(); var may = DebtLines().Concat(QuestLines()).ToList(); may.Add(("chat", Say("chat"), null, true, Chat));
         foreach (var r in _content.People.Requests)
         {
-            var use = _fight.MayAsk(_who, r); if (use == TalkUse.ToldAlready) may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}.again"), null, true, () => { Tell(_content.Text("person", _who.Id, r.Id)); Main(); }));
+            var use = _fight.MayAsk(_who, r); if (use == TalkUse.ToldAlready) may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}.again"), null, true, () => { Tell(Own(r.Id)); Main(); }));
             else may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}"), use == TalkUse.AskedToday ? Say("ask.today") : null, use == TalkUse.Done, () => Ask(r)));
         }
         if (_who.Role == "gate_trader" && Life.Belongings is not null && Merchant.Serves(Life, outside: true)) may.Add(("trade", Say("trade"), null, true, () => Trade?.Invoke()));
         if (Life.Belongings is not null) may.Add(("gift", Say("gift"), Life.People.TryGetValue(_who.Id, out var known) && known.GiftDay == People.DayOf(Life) ? Say("gift.today") : null, known?.GiftDay != People.DayOf(Life), Gifts));
-        may.Add(("leave", Say("leave"), null, true, () => Closed?.Invoke())); Offer([.. may]);
+        may.Add(("leave", Say("leave"), null, true, () => Closed?.Invoke())); may.AddRange(AttackLines()); Offer([.. may]);
     }
 
     private void Ask(RequestDef r)
@@ -121,7 +123,7 @@ public partial class TalkScreen : CanvasLayer
     private void Put(RequestDef r, MannerDef m)
     {
         var before = Then(); var answer = _fight.Ask(_who, r, m); if (answer.Use != TalkUse.Done) { Main(); return; }
-        Decided?.Invoke(); var told = _content.Text("person", _who.Id, r.Id);
+        Decided?.Invoke(); var told = Own(r.Id);
         Tell(!answer.Works ? Say($"no.{m.Id}.{Turn(2)}") : m.Kind is null ? told : $"{Say($"yes.{m.Id}")} {told}"); if (answer.Earned is { } earned) Gained?.Invoke(earned);
         After(before); Main();
     }
@@ -152,7 +154,7 @@ public partial class TalkScreen : CanvasLayer
             if (under is not null) { var sub = Hud.Text(Hud.Strong, 12, may ? Hud.Gold : Hud.Dim); sub.Text = under; sub.AutowrapMode = TextServer.AutowrapMode.WordSmart; sub.CustomMinimumSize = new Vector2(232, 0); rows.AddChild(sub); }
             var b = new Button { CustomMinimumSize = new Vector2(256, 50), Disabled = !may, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = may ? Control.FocusModeEnum.All : Control.FocusModeEnum.None };
             foreach (var (state, fill, edge) in new[] { ("normal", Panel, Edge), ("hover", Panel.Lightened(0.08f), Hud.Gold), ("pressed", Panel, Hud.Gold), ("disabled", Panel.Darkened(0.3f), Edge) }) b.AddThemeStyleboxOverride(state, Ui.Box(fill, edge, 10, 12, 6));
-            b.AddThemeStyleboxOverride("focus", Ui.Ring(10)); Ui.Fill(b, rows, 8); Ui.Grow(b, rows, 14); b.Pressed += then; Choices[id] = b; _choices.AddChild(b); if (may && id != "threaten") first ??= b;   // nobody should threaten by pressing once too often
+            b.AddThemeStyleboxOverride("focus", Ui.Ring(10)); Ui.Fill(b, rows, 8); Ui.Grow(b, rows, 14); b.Pressed += then; Choices[id] = b; _choices.AddChild(b); if (may && id is not ("threaten" or "attack" or "yes")) first ??= b;   // nobody should threaten or strike by pressing once too often
         }
         _card.OffsetTop = -296 - 58 * Math.Max(0, (all.Length + 3) / 4 - 2);   // a third row makes the card taller, upward
         first?.GrabFocus();
