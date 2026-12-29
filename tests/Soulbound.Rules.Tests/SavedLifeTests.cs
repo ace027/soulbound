@@ -11,7 +11,7 @@ public class SavedLifeTests
     /// <summary>Sets every property that can be set to something it doesn't start with, so a property added later is covered without touching this test.</summary>
     private static void Fill(object o, ref int next)
     {
-        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright" or "Belongings" or "Meal")))
+        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright" or "Belongings" or "Lesson" or "Meal")))
         {
             next++;
             if (p.PropertyType == typeof(int)) p.SetValue(o, next); else if (p.PropertyType == typeof(double)) p.SetValue(o, next + 0.1); else if (p.PropertyType == typeof(bool)) p.SetValue(o, true);
@@ -33,6 +33,10 @@ public class SavedLifeTests
         l.StageLog.Add(new StageReach(3, 1.5, 2.5, 9)); l.Meal = new Meal("core", ++next + 0.2, ++next + 0.5); l.Begun["sword:iron"] = ++next + 0.7;
         var known = new Acquaintance(); Fill(known, ref next); known.Memories.AddRange([new Memory("gift", 1.5), new Memory("talk", 2.5)]); known.Asked["news"] = ++next; known.Told.Add("self"); known.Seen.Add("kind"); l.People["posy_millard"] = known; l.People["cob_penny"] = new Acquaintance();
         foreach (var s in l.Standings.Values) Fill(s, ref next);
+        var held = new HeldQuest { Id = "rent", Promised = true, Step = ++next, Since = ++next, Health = ++next }; held.Parts.Add("ask:rill_tansy"); held.Ways.Add("ask"); held.Tried["ask"] = ++next; l.Quests.Held.AddRange([held, new HeldQuest { Id = "letter" }]);
+        l.Quests.Done["fence"] = ++next; l.Quests.Paid["the_crown"] = ++next; l.Quests.BoardDay = ++next; l.Quests.LastRaid = ++next; l.Quests.Board.AddRange(["mill", "iron"]); l.Quests.Emptied.Add("third:raiders:0");
+        l.Quests.Raid = new Raid { Day = ++next, ByAChampion = true, ByGuards = ++next, ByPlayer = ++next, Missed = true, Killed = true, Guards = [0.5, 1] }; l.Quests.Raid.Foes.AddRange(["skeleton", "death_knight"]);
+        l.Lesson = new Lesson { Skill = "parry", Until = ++next }; l.Lesson.From["blocks_made"] = ++next; l.LessonsLearned["danger_sense:ambushes"] = ++next;
 
         var back = Again(Bytes(l));
 
@@ -42,6 +46,7 @@ public class SavedLifeTests
             else if (p.Name == "Belongings") Assert.Equivalent(l.Belongings, back.Belongings, strict: true);
             else if (p.Name == "People") Assert.Equivalent(l.People, back.People, strict: true);
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
+            else if (p.Name is "Quests" or "Lesson") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));
         Assert.Equal(l.Skills.Keys, back.Skills.Keys); Assert.Equal(l.Counters.Keys, back.Counters.Keys);   // in the same order

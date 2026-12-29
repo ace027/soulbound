@@ -70,12 +70,27 @@ public partial class Hud : CanvasLayer
         _state = Text(Strong, 13, Gold); Pin(_state, 0, 0, new Vector2(24, 134), new Vector2(430, 22));
         _land = Text(Strong, 13, new Color("ffc48a")); Pin(_land, 0, 0, new Vector2(24, 156), new Vector2(430, 40));
         _ails = Stack<VBoxContainer>(2); Pin(_ails, 0, 0, new Vector2(24, 198), new Vector2(430, 90));
+        _track = Stack<VBoxContainer>(1); Pin(_track, 0, 0, new Vector2(24, 276), new Vector2(330, 160));
     }
 
     private string Ui(string key) => _content.Strings.TryGetValue($"ui.{key}", out var s) ? s : key;
     private string Ui(string key, params object[] with) => string.Format(Ui(key), with);
 
     // ---- every frame ---------------------------------------------------------
+
+    private VBoxContainer _track = null!;
+    private double _tracked;
+    /// <summary>The quests that are held, for the tests.</summary>
+    internal IReadOnlyList<string> Tracked => [.. _track.GetChildren().OfType<Label>().Where(l => l.Visible).Select(l => l.Text)];
+
+    /// <summary>What there is to do for each quest, and how far off. Four times a second is enough to walk by.</summary>
+    public void Track(float dt, Func<IEnumerable<(string Name, string What)>> notes)
+    {
+        _tracked -= dt; if (_tracked > 0) return; _tracked = 0.25; var n = 0;
+        void Line(string words, Color ink, Font font, int size) { if (n == _track.GetChildCount()) { var l = Text(font, size, Colors.White); l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(330, 0); _track.AddChild(l); } var on = (Label)_track.GetChild(n++); on.Text = words; on.Modulate = ink; on.Visible = true; }
+        foreach (var (name, what) in notes()) { Line(name, Gold, Title, 15); Line(what, Ink, Strong, 12); }
+        for (; n < _track.GetChildCount(); n++) ((Label)_track.GetChild(n)).Visible = false;
+    }
 
     public void Refresh(float dt, LiveCombat fight, Creature? foe)
     {

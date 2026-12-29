@@ -52,6 +52,10 @@ public sealed class FactionRules
     public Dictionary<string, int> Requests { get; set; } = [];
     public double LegacyShare { get; set; }
     public double LegacyFade { get; set; }
+    /// <summary>What a lesson costs, how many days it lasts, and how much more progress toward its skill counts meanwhile.</summary>
+    public int LessonCoin { get; set; }
+    public double LessonDays { get; set; }
+    public double LessonCounts { get; set; }
 }
 
 public sealed class FactionSet
@@ -198,6 +202,9 @@ public static class Karma
         var today = People.DayOf(l); if (l.HeartlessDay == today) return false;
         l.HeartlessDay = today; Cruel(l, l.Content.Config.Spec.Karma.SurrenderedKill); return true;
     }
+
+    /// <summary>A town saved from a raid led by a Champion, without killing anybody.</summary>
+    public static void SavedATown(LifeState l) => l.Mercy += l.Content.Config.Spec.Karma.TownSavedWithoutKilling;
 
     /// <summary>Any other cruel deed. These have no daily limit.</summary>
     public static void Cruel(LifeState l, double points) => l.Cruelty += points;

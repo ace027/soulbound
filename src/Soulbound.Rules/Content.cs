@@ -201,6 +201,8 @@ public sealed class ContentSet
     public required PeopleSet People { get; init; }
     /// <summary>The powers of the world, and what deeds are worth to them.</summary>
     public required FactionSet Factions { get; init; }
+    /// <summary>What people ask of a soul, and what it is worth.</summary>
+    public required QuestSet Quests { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -248,6 +250,7 @@ public sealed class ContentSet
         foreach (var (def, name, now) in Crafting.Follow(config, [.. items.Materials], items.Recipes, strings.Strings).ToList()) { items.Materials.Add(def); strings.Strings[$"material.{def.Id}.name"] = name; if (now is not null) strings.Strings[$"material.{def.Id}.now"] = now; }
         var people = Read<PeopleSet>("people.json", f => f.SchemaVersion);
         var factions = Read<FactionSet>("factions.json", f => f.SchemaVersion);
+        var quests = Read<QuestSet>("quests.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -264,6 +267,7 @@ public sealed class ContentSet
             Gear = items.Items.ToDictionary(g => g.Id),
             People = people,
             Factions = factions,
+            Quests = quests,
         };
     }
 
@@ -289,7 +293,8 @@ public static class Counters
         BlocksMade = "blocks_made", RangedHits = "ranged_hits", StealthKills = "stealth_kills", TerrorFoesFaced = "terror_foes_faced", TrailsFollowed = "trails_followed",
         RareMaterials = "rare_materials", OreAbsorbs = "ore_absorbs", CavesExplored = "caves_explored",
         NightDiscoveries = "night_discoveries", NightSpares = "night_spares", FightsWon = "fights_won", MeleeFightsWon = "melee_fights_won", MetalAbsorbed = "metal_absorbed",
-        KillerKindKills = "killer_kind_kills", MinutesInTundra = "minutes_in_tundra", MinutesInElement = "minutes_in_element";
+        KillerKindKills = "killer_kind_kills", MinutesInTundra = "minutes_in_tundra", MinutesInElement = "minutes_in_element",
+        QuestsDone = "quests_done", PromisesKept = "promises_kept", LostThingsReturned = "lost_things_returned", PeopleGuided = "people_guided";
 
     public static readonly HashSet<string> All = typeof(Counters).GetFields().Where(f => f.IsLiteral && !f.Name.EndsWith("Set")).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
     /// <summary>Two sets that hold one thing each and that no rule reads: the element a life was born with, and the kind of creature that ended the last one.</summary>
@@ -343,6 +348,7 @@ public static class ContentValidator
         CheckRecipes(c, errs);
         CheckPeople(c, errs);
         CheckFactions(c, errs);
+        CheckQuests(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -455,6 +461,7 @@ public static class ContentValidator
             Text($"role.{p.Role}.name"); Text($"faction.{p.Faction}.name"); if (p.OneOf == 0) Text($"person.{p.Id}.name"); for (var n = 1; n <= p.OneOf; n++) Text($"person.{p.Id}.name.{n}");
             foreach (var line in set.Requests.Select(r => r.Id).Concat(["hello", "friend"])) Text($"person.{p.Id}.{line}");
         }
+        foreach (var p in set.People) foreach (var id in p.Teaches) if (!c.Skills.TryGetValue(id, out var taught) || taught.Unlock is null) errs.Add($"person {p.Id}: can't teach '{id}'");
         foreach (var r in set.Requests) { if (!set.Rules.Request.Size.ContainsKey(r.Size)) errs.Add($"request {r.Id}: unknown size '{r.Size}'"); Text($"ui.talk.ask.{r.Id}"); Text($"ui.talk.ask.{r.Id}.again"); }
         foreach (var m in set.Manners)
         {
@@ -481,6 +488,35 @@ public static class ContentValidator
         foreach (var r in c.Races.Values) if (!set.Starts.ContainsKey(r.Id) && !set.Starts.ContainsKey(r.Category)) errs.Add($"race {r.Id}: no faction regards it in any way");
         foreach (var p in c.People.People) if (!known.Contains(p.Faction)) errs.Add($"person {p.Id}: unknown faction '{p.Faction}'");
         foreach (var cr in c.Creatures.Values) if (cr.Faction is { } side && !known.Contains(side)) errs.Add($"creature {cr.Id}: unknown faction '{side}'");
+    }
+
+    private static readonly string[] QuestKinds = ["hunt", "escort", "retrieve", "investigate", "defend", "deliver", "rescue", "sabotage"], QuestWays = ["beat", "spare", "use", "talk", "hand", "ask", "bring", "raid"];
+
+    private static void CheckQuests(ContentSet c, List<string> errs)
+    {
+        var set = c.Quests; var r = set.Rules; if (r.Coin.Length != 5 || r.Standing.Length != 5) errs.Add("quests: pay and standing need one value for each of the five tiers");
+        foreach (var id in (string[])[r.Raids.Raider, r.Raids.Leader, r.Raids.ChampionRaider, r.Raids.Champion]) if (!c.Creatures.ContainsKey(id)) errs.Add($"raids: unknown creature '{id}'"); foreach (var id in r.Raids.Guards) if (!c.People.ById.ContainsKey(id)) errs.Add($"raids: unknown guard '{id}'");
+        foreach (var twice in set.Quests.GroupBy(q => q.Id).Where(g => g.Count() > 1)) errs.Add($"two quests are called {twice.Key}");
+        foreach (var v in set.Voices) if (c.People.ById.ContainsKey(v.Id)) errs.Add($"voice {v.Id}: is a person already");
+        foreach (var q in set.Quests)
+        {
+            void Bad(string why) => errs.Add($"quest {q.Id}: {why}"); void Text(string key) { if (!c.Strings.ContainsKey($"quest.{q.Id}.{key}")) Bad($"no text for {key}"); }
+            bool Someone(string id) => c.People.ById.ContainsKey(id) || set.Voices.Exists(v => v.Id == id);
+            if (!QuestKinds.Contains(q.Kind)) Bad($"unknown kind '{q.Kind}'"); if (!c.People.ById.ContainsKey(q.Giver)) { Bad($"unknown giver '{q.Giver}'"); continue; } if (!c.Regions.ContainsKey(q.Region)) Bad($"unknown region '{q.Region}'");
+            if (q.Steps.Count == 0 || q.Steps.Exists(s => s.Ways.Count == 0)) Bad("a step without a way"); if (q.Endings.Count != (q.Small ? 0 : 2)) Bad(q.Small ? "a small task has no choice" : "needs a choice of two");
+            foreach (var f in q.Foes) if (!c.Creatures.ContainsKey(f.Creature) || f.Count < 1 || f.At == "") Bad($"its foes '{f.Id}' make no sense");
+            foreach (var w in q.Steps.SelectMany(s => s.Ways))
+            {
+                if (!QuestWays.Contains(w.Does)) Bad($"unknown way '{w.Does}'"); foreach (var id in (string?[])[w.Foes, w.Rouses]) if (id is not null && !q.Foes.Exists(f => f.Id == id)) Bad($"unknown foes '{id}'");
+                if (w.Tags.Length == 0) Bad($"way {w.Id} teaches nothing"); foreach (var t in w.Tags) if (!c.Tags.Contains(t)) Bad($"unknown tag '{t}'"); if (w.Style is not (null or "liked" or "punished")) Bad($"unknown style '{w.Style}'");
+                var whole = w.Does switch { "beat" => w.Foes is not null, "spare" => w.Foes is not null && w.Count > 0, "use" => w.At.Length > 0, "talk" => w.With is not null && w.Size is not null && c.People.Rules.Request.Size.ContainsKey(w.Size), "hand" => w.With is not null, "ask" => w.Who.Length > 0, "bring" => w.With is not null && w.At.Length == 1, _ => true };
+                if (!whole) Bad($"way {w.Id} lacks something"); foreach (var id in w.Who.Append(w.With)) if (id is not null && !Someone(id)) Bad($"nobody is called '{id}'"); if (w.Manner is { } m && c.People.Manners.All(x => x.Id != m)) Bad($"unknown manner '{m}'");
+                if (w.Material is { } stuff && (!c.Materials.ContainsKey(stuff) || w.Count < 1)) Bad($"unknown material '{stuff}'");
+                Text($"way.{w.Id}"); foreach (var at in w.At) if (w.Does == "use") Text($"at.{at}"); foreach (var who in w.Who) Text($"says.{who}"); if (w.Does == "talk") { Text($"talk.{w.Id}"); Text($"yes.{w.Id}"); Text($"no.{w.Id}"); } if (w.Does == "hand") { Text($"hand.{w.Id}"); Text($"says.{w.With}"); }
+            }
+            foreach (var e in q.Endings) { foreach (var t in e.Tags) if (!c.Tags.Contains(t)) Bad($"unknown tag '{t}'"); if (e.With is { } id && !Someone(id)) Bad($"nobody is called '{id}'"); Text($"ending.{e.Id}"); Text($"means.{e.Id}"); Text($"end.{e.Id}"); }
+            Text("name"); Text("ask"); if (q.Endings.Count > 0) Text("choice"); else Text("thanks");
+        }
     }
 
     private static void CheckRaces(ContentSet c, List<string> errs)

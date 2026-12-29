@@ -29,7 +29,7 @@ public sealed partial class LiveCombat
     public int? Spare(Foe foe)
     {
         if (!Surrendered(foe)) return null;
-        LetsGo(foe); if (Life.Belongings is not { } own) return 0;
+        LetsGo(foe); if (Life.Belongings is not { } own || foe.Empty) return 0;
         var coin = (int)(Spec.Economy.CreatureCoin[foe.Def.Tier] * Sparing.CoinShare); own.Coin += coin; return coin;
     }
 
