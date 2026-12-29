@@ -10,7 +10,7 @@ namespace Soulbound.Rules;
 public sealed class SavedGame
 {
     /// <summary>Raise this with any change an older version of the game must not touch, a new part included, because it would write the save again without it.</summary>
-    public const ushort Format = 1;
+    public const ushort Format = 2;
     /// <summary>The version of the running play: the fight, the dungeon, and where everyone in the game's world is. They point to the same creatures, so they are saved as one part. Raise it when any of them saves something new, and read that only <c>if (k.Since(...))</c>.</summary>
     public const byte PlayFormat = 1;
     private const int HashBytes = 32;

@@ -51,6 +51,16 @@ public sealed class FormDef
     public string[] From { get; set; } = [];
     public List<Clause>? Rule { get; set; }         // null = needs a system Phase 1 does not simulate; the branch stays locked
     public string? Source { get; set; }
+    /// <summary>For whoever edits the data: what stands in for what, and when to look again. Nothing reads it.</summary>
+    public string? Note { get; set; }
+}
+
+/// <summary>Words that stand for the element a life was born with, for races that are born with one. A form's rule can ask for affinity with its <see cref="Own"/> element or with <see cref="Another"/> of the race's elements.</summary>
+public static class RaceElement
+{
+    public const string Own = "own_element", Opposite = "opposite_element", Another = "another_element";
+    /// <summary>Whether a list of tags covers one, for a life with this element (or none).</summary>
+    public static bool Covers(string[] tags, string tag, string? element) => tags.Contains(tag) || element == tag && tags.Contains(Own);
 }
 
 public sealed class RaceDef
@@ -62,7 +72,17 @@ public sealed class RaceDef
     public string StartClass { get; set; } = "average";
     public string Rarity { get; set; } = "common";
     public double BaseArmor { get; set; }
-    public double FireMultiplier { get; set; } = 1;
+    /// <summary>How much harder a foe with a tag hits this race: 2 is double, 0 is immune. Tags not named here change nothing.</summary>
+    public Dictionary<string, double> DamageTaken { get; set; } = new();
+    /// <summary>The elements a life of this race can be born with, one each. Empty for most races. Lists of tags may then say <see cref="RaceElement.Own"/>, and <see cref="DamageTaken"/> also <see cref="RaceElement.Opposite"/>.</summary>
+    public string[] Elements { get; set; } = [];
+    /// <summary>What killing with claws, bites and dives feeds besides melee (Numbers tab, natural attacks).</summary>
+    public string[] NaturalAttackTags { get; set; } = [];
+    /// <summary>It can't hold a weapon, so it never opens a fight at range with one.</summary>
+    public bool NoHands { get; set; }
+    /// <summary>All affinity gained, times this (Races tab: Dragonkin gain 30% less).</summary>
+    public double AffinityGain { get; set; } = 1;
+    public double CoreMultiplier { get; set; } = 1;
     public string[] AffinityBonusTags { get; set; } = [];
     public double AffinityBonus { get; set; }
     public double NoveltyBonus { get; set; }
@@ -71,6 +91,10 @@ public sealed class RaceDef
     /// <summary>The race's hard limit: most towns turn on it. Only the played game has guards who act on this.</summary>
     public bool HostileInTowns { get; set; }
     public List<FormDef> Forms { get; set; } = [];
+
+    private bool? _countsTime;
+    /// <summary>Whether a form of this race asks for time spent somewhere, so that other lives needn't keep count.</summary>
+    [JsonIgnore] public bool CountsTimeInPlaces => _countsTime ??= Forms.SelectMany(f => f.Rule ?? []).SelectMany(cl => cl.AnyOf ?? [cl]).Any(cl => cl.Counter is Counters.MinutesInTundra or Counters.MinutesInElement);
 }
 
 public sealed class CreatureDef
@@ -110,6 +134,8 @@ public sealed class RegionDef
     public string[] Neighbors { get; set; } = [];
     /// <summary>How many of the region's discovery sites are caves. Marked by hand in regions.json, never worked out from names or aether.</summary>
     public int Caves { get; set; }
+    /// <summary>The kind of land, where a deed asks for one. Only the tundra is marked so far.</summary>
+    public string? Terrain { get; set; }
     public bool Sunlit { get; set; }
     public bool HasShrine { get; set; }
     public bool HasTown { get; set; }
@@ -212,9 +238,13 @@ public static class Counters
         PoisonDamageSurvived = "poison_damage_survived", Discoveries = "discoveries", RegionsVisited = "regions_visited", ShrinesMeditated = "shrines_meditated",
         Meditations = "meditations", Crafts = "crafts", TownsDefended = "towns_defended", PeopleProtected = "people_protected", DuelsWon = "duels_won",
         BlocksMade = "blocks_made", RangedHits = "ranged_hits", StealthKills = "stealth_kills", TerrorFoesFaced = "terror_foes_faced", TrailsFollowed = "trails_followed",
-        RareMaterials = "rare_materials", OreAbsorbs = "ore_absorbs", CavesExplored = "caves_explored";
+        RareMaterials = "rare_materials", OreAbsorbs = "ore_absorbs", CavesExplored = "caves_explored",
+        NightDiscoveries = "night_discoveries", NightSpares = "night_spares", FightsWon = "fights_won", MeleeFightsWon = "melee_fights_won", MetalAbsorbed = "metal_absorbed",
+        KillerKindKills = "killer_kind_kills", MinutesInTundra = "minutes_in_tundra", MinutesInElement = "minutes_in_element";
 
-    public static readonly HashSet<string> All = typeof(Counters).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
+    public static readonly HashSet<string> All = typeof(Counters).GetFields().Where(f => f.IsLiteral && !f.Name.EndsWith("Set")).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
+    /// <summary>Two sets that hold one thing each and that no rule reads: the element a life was born with, and the kind of creature that ended the last one.</summary>
+    public const string ElementSet = "element", KillerSet = "last_killer";
     public static readonly HashSet<string> DistinctSets = ["species", "damage_sources", "materials"];
 }
 
@@ -361,9 +391,12 @@ public static class ContentValidator
     {
         foreach (var r in c.Races.Values)
         {
-            if (!c.Config.Spec.RarityDrawWeights.ContainsKey(r.Rarity)) errs.Add($"race {r.Id}: unknown rarity '{r.Rarity}'");
+            if (r.Rarity != SoulEngine.DeedRarity && !c.Config.Spec.RarityDrawWeights.ContainsKey(r.Rarity)) errs.Add($"race {r.Id}: unknown rarity '{r.Rarity}'");
             if (r.Kind != "spirit") { try { c.Config.Spec.StartStats.ForClass(r.StartClass); } catch (ArgumentException e) { errs.Add($"race {r.Id}: {e.Message}"); } }
             if (!c.Strings.ContainsKey($"race.{r.Id}.name")) errs.Add($"race {r.Id}: no name in strings.en.json");
+            foreach (var e in r.Elements) if (Weave.OppositeOf(e) is null) errs.Add($"race {r.Id}: '{e}' is not an element");
+            foreach (var t in r.AffinityBonusTags.Concat(r.NaturalAttackTags).Concat(r.DamageTaken.Keys))
+                if (t is RaceElement.Own or RaceElement.Opposite ? r.Elements.Length == 0 : !c.Tags.Contains(t)) errs.Add($"race {r.Id}: unknown tag '{t}'");
             var byId = r.Forms.ToDictionary(f => f.Id);
             if (byId.Count != r.Forms.Count) errs.Add($"race {r.Id}: duplicate form ids");
             foreach (var f in r.Forms)
@@ -376,7 +409,7 @@ public static class ContentValidator
                     if (parentStage < 0) errs.Add($"form {f.Id}: unknown parent '{parent}'");
                     else if (parentStage != f.Stage - 1) errs.Add($"form {f.Id}: stage {f.Stage} but parent '{parent}' is stage {parentStage}");
                 }
-                CheckRule(errs, $"form {f.Id}", f.Rule, c);
+                CheckRule(errs, $"form {f.Id}", f.Rule, c, elements: r.Elements.Length > 0);
             }
         }
     }
@@ -423,7 +456,7 @@ public static class ContentValidator
         }
     }
 
-    private static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c, bool choice = false, SkillDef? gameOnly = null)
+    private static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c, bool choice = false, SkillDef? gameOnly = null, bool elements = false)
     {
         if (rule is null) return;
         foreach (var cl in rule)
@@ -431,12 +464,12 @@ public static class ContentValidator
             if (cl.AnyOf is { } alts)
             {
                 if (alts.Count < 2) errs.Add($"{owner}: anyOf needs at least two alternatives");
-                CheckRule(errs, owner, alts, c, choice: true, gameOnly);
+                CheckRule(errs, owner, alts, c, choice: true, gameOnly, elements);
             }
             // What only a played fight counts may be one way among several, never the only one: the simulator couldn't earn it. A game-only skill is free of that.
             if (cl.Counter is { } ct && !Counters.All.Contains(ct) && !((choice || gameOnly is not null) && LiveCounters.All.Contains(ct)) && !(gameOnly is not null && ct == LiveCounters.Casts(gameOnly.Id))) errs.Add($"{owner}: rule uses counter '{ct}', which the simulator does not emit");
             if (cl.Distinct is { } d && !Counters.DistinctSets.Contains(d) && !((choice || gameOnly is not null) && d == LiveCounters.HeavyTargets)) errs.Add($"{owner}: rule uses unknown distinct set '{d}'");
-            if (cl.Affinity is { } a && !c.Tags.Contains(a)) errs.Add($"{owner}: rule uses unknown tag '{a}'");
+            if (cl.Affinity is { } a && !c.Tags.Contains(a) && !(a is RaceElement.Own or RaceElement.Another && elements && cl.CurrentGte is null)) errs.Add($"{owner}: rule uses unknown tag '{a}'");
             if (cl.TopAffinityAny is { } ta) foreach (var t in ta) if (!c.Tags.Contains(t)) errs.Add($"{owner}: rule uses unknown tag '{t}'");
             if (cl.Owns is { } o && !c.Skills.ContainsKey(o)) errs.Add($"{owner}: rule needs unknown skill '{o}'");
             if (cl.Race is { } r && !c.Races.ContainsKey(r)) errs.Add($"{owner}: rule names unknown race '{r}'");

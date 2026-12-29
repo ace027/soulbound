@@ -36,6 +36,11 @@
             "minimum": 1,
             "maximum": 4
           },
+          "terrain": {
+            "enum": [
+              "tundra"
+            ]
+          },
           "caves": {
             "type": "integer",
             "minimum": 0

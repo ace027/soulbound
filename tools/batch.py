@@ -15,7 +15,8 @@ tests only and is not in the default seed list."""
 import argparse, json, os, subprocess, sys, math, statistics as st
 
 PERSONALITIES = ['fighter', 'explorer', 'crafter', 'peaceful', 'casual']
-RACES = ['human', 'elf', 'dwarf', 'beastfolk', 'slime', 'goblin', 'mycelium']
+RACES = ['human', 'elf', 'dwarf', 'beastfolk', 'wolf', 'hawk', 'serpent', 'bear', 'slime', 'goblin', 'lamia', 'ogre', 'wisp', 'dryad', 'elemental', 'fae', 'mycelium',
+         'clay_golem', 'clockwork', 'living_armor', 'homunculus', 'skeleton', 'ghoul', 'revenant', 'banshee', 'wyrmling', 'drake', 'wyvern', 'dragonblood']
 CUTOFFS = [5, 10, 20, 40]
 MIN_LIVES = 100
 PASSED = 'passed into the Drift'   # the player ended the life at a shrine: not a death
@@ -112,6 +113,11 @@ def collect(dirpath):
 def too_few(metric, totals):
     return metric not in ('lives per seed',) and totals.get(metric, 0) < MIN_LIVES
 
+def absent(metric, *totals):
+    """A race nobody played in any of these batches: its rows are left out."""
+    race = metric.split(':')[0]
+    return race in RACES and not any(t.get(f'{race}: reached Stage 2', 0) for t in totals)
+
 def fmt(x, metric):
     if x is None: return '–'
     if 'share' in metric or 'reached' in metric or ' by ' in metric and 'Stage' in metric: return f'{100 * x:.1f}%'
@@ -131,6 +137,7 @@ def report_md(per, tot, label, seeds):
     lines += [f'# Batch report: {label}', '', f'{len(seeds)} seeds ({seeds[0]} to {seeds[-1]}), each with the full bot count. Every metric is the median across seeds, with the 90% range (5th to 95th percentile) in brackets.' + ' Each statistic is computed from some number of lives (last column); a row computed from fewer than 100 lives across the batch is marked "too few lives" and not read.', '', '| Metric | Median across seeds | 90% range | Seeds with a value | Lives behind it (batch) |', '|---|---|---|---|---|']
     out = {}
     for mt in names:
+        if absent(mt, tot): continue
         if too_few(mt, tot): lines.append(f'| {mt} | too few lives | | | {tot.get(mt, 0)} |'); out[mt] = 'too few lives'; continue
         md, lo, hi, k = spread([per[s][mt] for s in per])
         lines.append(f'| {mt} | {fmt(md, mt)} | {fmt(lo, mt)} to {fmt(hi, mt)} | {k} of {len(per)} | {tot.get(mt, 0)} |'); out[mt] = {'median': md, 'p5': lo, 'p95': hi, 'seeds': k, 'lives': tot.get(mt, 0)}
@@ -156,6 +163,7 @@ def compare_md(po, to, pn, tn, ol, nl, seeds):
     lines = [f'# Paired comparison: {ol} to {nl}', '', f'The same {len(seeds)} seeds ({seeds[0]} to {seeds[-1]}) were run on both code versions. For each metric the difference ({nl} minus {ol}) is taken seed by seed, and shown as the median across seeds with its 90% range (5th to 95th percentile). An effect is called real only when that range does not cross zero; otherwise the verdict is "no clear effect". A seed where the metric is undefined in either version (for example no Explorer reached Stage 2) is left out of that metric\'s pairs, and the number of pairs is shown. A row computed from fewer than 100 lives across a batch, in either version, is marked "too few lives" and not read; the lives behind each statistic are shown.', '', f'| Metric | {ol} median [90% range] | {nl} median [90% range] | Difference, {nl} minus {ol} [90% range] | Pairs | Lives behind it ({ol} / {nl}) | Verdict |', '|---|---|---|---|---|---|---|']
     out = {}
     for mt in names:
+        if absent(mt, to, tn): continue
         if too_few(mt, to) or too_few(mt, tn): lines.append(f'| {mt} | too few lives | | | | {to.get(mt, 0)} / {tn.get(mt, 0)} | too few lives |'); out[mt] = 'too few lives'; continue
         a = spread([po[s][mt] for s in po]); b = spread([pn[s][mt] for s in pn])
         d = [pn[s][mt] - po[s][mt] for s in pn if s in po and pn[s][mt] is not None and po[s][mt] is not None]

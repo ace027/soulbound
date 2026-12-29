@@ -1639,7 +1639,9 @@
           ]
         }
       ],
-      "fireMultiplier": 2.0
+      "damageTaken": {
+        "fire": 2
+      }
     }
   ]
 }

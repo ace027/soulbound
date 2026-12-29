@@ -65,7 +65,7 @@ def metrics(rep):
         ws = [x for x in W if pick(x)]; re = [x for x in ws if not x['First']]
         for key, label in (('MercyPull', 'mercy'), ('CrueltyPull', 'cruelty')):   # reports from before run 13 hold one net number instead
             if ws and key in ws[0]: put(f'{label} pull at the end of a life, {name} (0 to 1)', st.median([x[key] for x in ws]), 'rate', len(ws))
-        put(f'reborn as a Monster (Slime or Goblin), {name}', ratio(sum(x['RaceId'] in ('slime', 'goblin') for x in re), len(re)), 'share', len(re))
+        put(f'reborn as a Monster, {name}', ratio(sum(x['RaceId'] in ('slime', 'goblin', 'lamia', 'ogre') for x in re), len(re)), 'share', len(re))
     n = len(W); mint = sum(w['minted'].values())
     put('prices at the end, start = 1', w['index'][-1], 'rate', n)
     put('fastest price rise, per in-game week', w['worstWeeklyInflation'], 'share', n)

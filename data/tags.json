@@ -46,7 +46,8 @@
       "cruelty",
       "honesty",
       "deceit",
-      "sacrifice"
+      "sacrifice",
+      "vengeance"
     ],
     "domain": [
       "crafting",
@@ -66,7 +67,8 @@
       "cold",
       "grapple",
       "performance",
-      "sound"
+      "sound",
+      "fear"
     ]
   }
 }

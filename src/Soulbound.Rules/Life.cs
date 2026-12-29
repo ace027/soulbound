@@ -85,6 +85,22 @@ public sealed class LifeState
         if (!_distinct.TryGetValue(set, out var s)) _distinct[set] = s = new HashSet<string>();
         if (s.Add(item)) DistinctChanged.Add(set);
     }
+    /// <summary>The element this life was born with, for races that have one. Kept among the sets of things met, so a saved life carries it.</summary>
+    public string? Element => Race.Elements.Length == 0 ? null : _distinct.GetValueOrDefault(Rules.Counters.ElementSet)?.FirstOrDefault();
+    /// <summary>How much harder than usual a blow with these tags hits this life.</summary>
+    public double DamageTakenFrom(string[] tags)
+    {
+        if (Race.DamageTaken.Count == 0) return 1;
+        var element = Element; var times = 1.0;
+        foreach (var tag in tags)
+        {
+            if (Race.DamageTaken.TryGetValue(tag, out var by)) times *= by;
+            if (element is null) continue;
+            if (tag == element && Race.DamageTaken.TryGetValue(RaceElement.Own, out by)) times *= by;
+            if (tag == Weave.OppositeOf(element) && Race.DamageTaken.TryGetValue(RaceElement.Opposite, out by)) times *= by;
+        }
+        return times;
+    }
     public double LifetimeAffinityTotal => Lifetime.Values.Sum();
 }
 
@@ -104,6 +120,7 @@ public static class LifeEngine
                 if (c.Skills.ContainsKey(skillId) && !life.Skills.ContainsKey(skillId))
                     life.Skills[skillId] = new SkillState { Id = skillId, Echo = true, LastUsedMinute = clockMinutes };
             if (soul.PendingBirthright is { } kept) life.Birthright = new BirthrightState { Id = kept, Echo = true };
+            if (race.LockedSkill.Id == "grudge" && soul.LastKiller is { } killer) life.AddDistinct(Counters.KillerSet, killer);
             if (soul.PendingTitle is { } title) { life.Titles.Add(title); life.ChosenTitle = title; }
         }
         var st = Derive(life);
@@ -146,6 +163,13 @@ public static class LifeEngine
         l.LingeringDamage = 0;
     }
 
+    /// <summary>Be born with an element (Elemental, Wyrmling). Once, and only one the race has.</summary>
+    public static void ChooseElement(LifeState l, string element)
+    {
+        if (l.Element is not null || !l.Race.Elements.Contains(element)) throw new ArgumentException($"a {l.Race.Id} can't be born with '{element}' now");
+        l.AddDistinct(Counters.ElementSet, element);
+    }
+
     public static bool IsDriftTouched(LifeState l) => l.ClockMinutes < l.DriftTouchedUntilMinute;
 
     // ---- derived stats ------------------------------------------------------
@@ -162,7 +186,7 @@ public static class LifeEngine
         {
             var s = spec.StartStats.ForClass(l.Race.StartClass);
             maxHp = s.Hp * fm * lf;
-            core = Formulas.CoreAt(spec.Levels, s.Core * fm, l.LifeLevel);
+            core = Formulas.CoreAt(spec.Levels, s.Core * fm, l.LifeLevel) * l.Race.CoreMultiplier;
             resolve = Formulas.ResolveAt(spec.Levels, s.Resolve * fm, l.LifeLevel);
         }
         if (IsActive(l, "endurance")) maxHp *= 1 + asm.SkillEffects.EnduranceHpBonus;
@@ -190,7 +214,17 @@ public static class LifeEngine
         var factor = Math.Pow(0.5, minutes / halfLife);
         l.Current.Decay(factor);
         l.ClockMinutes += minutes;
-        if (playing) l.PlayMinutes += minutes;
+        if (!playing) return;
+        l.PlayMinutes += minutes;
+        CountTimeHere(l, minutes);
+    }
+
+    /// <summary>Played time in a kind of land, for the races with a deed that asks for it (Numbers tab, days in deeds: "alongside").</summary>
+    private static void CountTimeHere(LifeState l, double minutes)
+    {
+        if (!l.Race.CountsTimeInPlaces || !l.Content.Regions.TryGetValue(l.CurrentRegion, out var here)) return;
+        if (here.Terrain == "tundra") l.Bump(Counters.MinutesInTundra, minutes);
+        if (l.Element is { } e && here.Aether.GetValueOrDefault(e, 1) > 1) l.Bump(Counters.MinutesInElement, minutes);
     }
 
     // ---- affinity -----------------------------------------------------------
@@ -205,16 +239,17 @@ public static class LifeEngine
         l.ContextsSeen.TryGetValue(contextKey, out var seen);
         l.ContextsSeen[contextKey] = seen + 1;
         var novelty = Formulas.Novelty(seen) * (1 + race.NoveltyBonus);
-        var weight = Formulas.EventWeight(baseWeight, risk, novelty, outcome);
+        var weight = Formulas.EventWeight(baseWeight, risk, novelty, outcome) * race.AffinityGain;   // so a Dragonkin's XP from the event is lower too
         var gained = weight * l.DepthMultiplier;
+        var element = l.Element;
         foreach (var tag in tags.Distinct())
         {
-            var w = race.AffinityBonusTags.Contains(tag) ? gained * (1 + race.AffinityBonus) : gained;
+            var w = RaceElement.Covers(race.AffinityBonusTags, tag, element) ? gained * (1 + race.AffinityBonus) : gained;
             l.Current[tag] = l.Current.GetValueOrDefault(tag) + w;
             l.Lifetime[tag] = l.Lifetime.GetValueOrDefault(tag) + w;
             l.Form[tag] = l.Form.GetValueOrDefault(tag) + w;
         }
-        return new EventResult(weight, Formulas.EventXp(cfg.Spec.Affinity, cfg.Assumed.Xp, weight, tier));
+        return new EventResult(weight, Formulas.EventXp(cfg.Spec.Affinity, cfg.Assumed.Xp, cfg.Assumed.Trials.SlowAffinityKeepsXp ? weight / race.AffinityGain : weight, tier));
     }
 
     /// <summary>The tags among the top N Form tallies (N = spec.affinity.branchTopN, 3), ties at the cut-off included. Empty before any affinity is earned in this form.</summary>
@@ -240,20 +275,23 @@ public static class LifeEngine
     // ---- discoveries --------------------------------------------------------
 
     /// <summary>One more site of a region found: what every discovery counts toward, whoever finds it. Each site is found once per life, so revisits never add up.</summary>
-    public static void CountDiscovery(LifeState l, RegionDef region)
+    /// <param name="night">Whether it was found at night.</param>
+    public static void CountDiscovery(LifeState l, RegionDef region, bool night = false)
     {
         var found = l.SitesFound.GetValueOrDefault(region.Id);
         l.SitesFound[region.Id] = found + 1;
         l.Bump(Counters.Discoveries);
+        if (night) l.Bump(Counters.NightDiscoveries);
         if (found < region.Caves) l.Bump(Counters.CavesExplored);
         l.DeedBonus += l.Content.Config.Assumed.Essence.DeedBonuses.GetValueOrDefault("discoveryPer10") / 10.0;
     }
 
     // ---- absorbing plants, ores and objects ----------------------------------
 
-    /// <summary>A Slime absorbs what it gathers: each new kind counts once, and every rare piece and every piece of ore or gem counts. Other races gain nothing from this.</summary>
+    /// <summary>A Slime absorbs what it gathers: each new kind counts once, and every rare piece and every piece of ore or gem counts. A Clay Golem takes in metal: ASSUMED, each piece of ore counts as one. Other races gain nothing from this.</summary>
     public static void AbsorbMaterial(LifeState l, string kind, int tier, bool ore = false)
     {
+        if (ore && l.Race.Id == "clay_golem") l.Bump(Counters.MetalAbsorbed);
         if (l.Race.Kind != "slime") return;
         l.AddDistinct("materials", kind);
         if (tier >= l.Content.Config.Assumed.World.RareMaterialMinTier) l.Bump(Counters.RareMaterials);
@@ -268,7 +306,7 @@ public static class LifeEngine
         {
             var speed = forSkill is { Tier: "basic" } ? 1 - l.Race.BasicUnlockSpeedup : 1;
             if (c.CurrentGte is { } cg && l.Current.GetValueOrDefault(tag) < cg * speed) return false;
-            if (c.LifetimeGte is { } lg && l.Lifetime.GetValueOrDefault(tag) < lg) return false;
+            if (c.LifetimeGte is { } lg && LifetimeOf(l, tag) < lg) return false;
         }
         if (c.Counter is { } ct && l.Counter(ct) < (c.Gte ?? 0)) return false;
         if (c.Distinct is { } ds && l.DistinctCount(ds) < (c.DistinctGte ?? 0)) return false;
@@ -281,6 +319,16 @@ public static class LifeEngine
             if (total <= 0 || spared / total < p) return false;
         }
         return c.AnyOf is not { } alternatives || AnyHolds(l, alternatives, forSkill);
+    }
+
+    /// <summary>Lifetime affinity for a tag, or for the element a word stands for: its own, or the strongest of the others the race knows.</summary>
+    private static double LifetimeOf(LifeState l, string tag)
+    {
+        if (tag == RaceElement.Own) return l.Element is { } own ? l.Lifetime.GetValueOrDefault(own) : 0;
+        if (tag != RaceElement.Another) return l.Lifetime.GetValueOrDefault(tag);
+        var most = 0.0; var mine = l.Element;
+        foreach (var e in l.Race.Elements) if (e != mine) most = Math.Max(most, l.Lifetime.GetValueOrDefault(e));
+        return most;
     }
 
     // Plain loops here and in RuleHolds: a lambda would allocate on every call, and the server makes thousands a second.
