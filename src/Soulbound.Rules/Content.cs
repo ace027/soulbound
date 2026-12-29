@@ -42,6 +42,8 @@ public sealed class SkillDef
     public bool Offered { get; set; } = true;
     /// <summary>A status effect it puts on whoever it hits. Only the played game reads this.</summary>
     public Inflicts? Inflicts { get; set; }
+    /// <summary>What its hit does besides hurting. Left out: what its compound does, if it is one. See <see cref="SkillPlans"/>.</summary>
+    public List<HitEffect>? Effects { get; set; }
     /// <summary>Only the played game has this skill so far. The simulator can't earn it, so its results don't change.</summary>
     [JsonIgnore] public bool GameOnly { get; internal set; }
 }
@@ -214,6 +216,11 @@ public sealed class ContentSet
     /// <summary>Moon, seasons, storms, great events and rifts.</summary>
     public required CalendarSet Calendar { get; init; }
 
+    /// <summary>Compounds, stability, reactions and conflicts.</summary>
+    public required MagicSet Magic { get; init; }
+    /// <summary>How the general skills grow into each other.</summary>
+    public required GrowthSet Growth { get; init; }
+
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
     public UnlockIndex UnlockIndex
@@ -269,6 +276,8 @@ public sealed class ContentSet
         var lands = Read<LandSet>("lands.json", f => f.SchemaVersion);
         var areas = Read<AreaSet>("areas.json", f => f.SchemaVersion);
         var calendar = Read<CalendarSet>("calendar.json", f => f.SchemaVersion);
+        var magic = Read<MagicSet>("magic.json", f => f.SchemaVersion);
+        var growth = Read<GrowthSet>("growth.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -290,6 +299,8 @@ public sealed class ContentSet
             Areas = areas,
             Secrets = SecretSet.Load(Path.Combine(dataDir, SecretSet.File)),
             Calendar = calendar,
+            Magic = magic,
+            Growth = growth,
         };
     }
 
@@ -376,6 +387,8 @@ public static class ContentValidator
         CheckLands(c, errs);
         CheckQuests(c, errs);
         CheckCalendar(c, errs);
+        CheckMagic(c, errs);
+        SkillGrowth.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -397,6 +410,7 @@ public static class ContentValidator
                 if (e.Usage is not ("group" or "single" or "fleeing")) errs.Add($"skill {s.Id}: unknown evolution usage '{e.Usage}'");
             }
             CheckRule(errs, $"skill {s.Id}", s.Unlock, c, gameOnly: s.GameOnly ? s : null);
+            SkillPlans.Check(c, s, errs);
             if (s.Weave is { } weave) CheckWeave(errs, s, weave, c);
             if (!c.Strings.ContainsKey($"skill.{s.Id}.name")) errs.Add($"skill {s.Id}: no name in strings.en.json");
 
@@ -468,10 +482,35 @@ public static class ContentValidator
         if (!Weave.Anchors.ContainsKey(w.Shape)) { errs.Add($"skill {s.Id}: unknown shape '{w.Shape}'"); return; }
         foreach (var part in w.Core.Where(p => !Weave.Valence.ContainsKey(p.Aspect))) { errs.Add($"skill {s.Id}: unknown aspect '{part.Aspect}' in its weave"); return; }
         if (s.Aspect is not { } aspect || w.Core.All(p => p.Aspect != aspect)) errs.Add($"skill {s.Id}: its aspect isn't in its weave");
-        if (w.Power != (s.Power ?? 0) + w.Burn) errs.Add($"skill {s.Id}: its weave has power {w.Power}, but it deals {(s.Power ?? 0) + w.Burn}");
+        var priced = SkillPlans.EffectsOf(c, s).Sum(e => SkillPlans.PriceOf(c, e, w.Power));
+        if (Math.Abs(w.Power - ((s.Power ?? 0) + w.Burn + priced)) > 1e-9) errs.Add($"skill {s.Id}: its weave has power {w.Power}, but it deals {(s.Power ?? 0) + w.Burn} and its effects cost {priced}");
         if (w.Power > c.Config.Spec.PowerBudgets.ForTier(s.Tier)) errs.Add($"skill {s.Id}: power {w.Power} exceeds the {s.Tier} budget");
         if (w.Cost < range[0] || w.Cost > range[1]) errs.Add($"skill {s.Id}: a weave of {w.Cost} motes is outside {range[0]} to {range[1]}");
-        if (!w.Stable) errs.Add($"skill {s.Id}: its weave isn't stable");
+        if (s.Tier == "basic" && c.Magic.StabilityOf(w) < 1) errs.Add($"skill {s.Id}: a Basic weave has to be stable");
+    }
+
+    private static void CheckMagic(ContentSet c, List<string> errs)
+    {
+        var m = c.Magic; var effects = c.Config.Spec.Status.Effects; bool Aspect(string a) => Weave.Valence.ContainsKey(a);
+        foreach (var id in m.StatusPricePerSecond.Keys.Where(id => !effects.ContainsKey(id))) errs.Add($"magic: a price for unknown status '{id}'");
+        foreach (var shape in Weave.Anchors.Keys.Where(s => !m.Ranks.Shapes.ContainsKey(s))) errs.Add($"magic: no rank for the shape '{shape}'");
+        if (Math.Abs(m.GoingWrong.Fizzle + m.GoingWrong.Backfire + m.GoingWrong.Overload - 1) > 1e-9) errs.Add("magic: the ways a cast goes wrong have to add up to 1");
+        foreach (var (id, x) in m.Compounds)
+        {
+            if (x.Recipe.Length != 2 || !x.Recipe.All(Aspect) || x.Recipe[0] == x.Recipe[1]) errs.Add($"compound {id}: its recipe needs two different aspects");
+            foreach (var t in x.Tags.Where(t => !c.Tags.Contains(t))) errs.Add($"compound {id}: unknown tag '{t}'");
+            foreach (var e in x.Effects.Concat(x.Advanced ?? [])) SkillPlans.Check(c, $"compound {id}", e, errs);
+            if (!c.Strings.ContainsKey($"compound.{id}.name")) errs.Add($"compound.{id}.name is missing");
+        }
+        foreach (var twice in m.Compounds.GroupBy(x => string.Join("+", x.Value.Recipe.Order())).Where(g => g.Count() > 1)) errs.Add($"compounds {string.Join(", ", twice.Select(x => x.Key))} have the same recipe");
+        foreach (var (id, x) in m.Reactions.Kinds)
+        {
+            if (x.Between.Length != 2 || !Aspect(x.Between[0]) || !(Aspect(x.Between[1]) || x.Between[1] == "any")) errs.Add($"reaction {id}: needs two aspects");
+            foreach (var s in new[] { x.Status, x.Also }.OfType<string>().Concat(x.Ends).Where(s => !effects.ContainsKey(s))) errs.Add($"reaction {id}: unknown status '{s}'");
+            if (x.Damage + x.Share > m.Reactions.MostOfHit) errs.Add($"reaction {id}: is worth more than {m.Reactions.MostOfHit:0.##} of its hit");
+            if (!c.Strings.ContainsKey($"reaction.{id}.name")) errs.Add($"reaction.{id}.name is missing");
+        }
+        foreach (var x in m.Conflicts) if (x.Between.Length != 2 || !x.Between.All(Aspect) || !c.Growth.ById.ContainsKey(x.LiftedBy)) errs.Add("magic: a conflict needs two aspects and the skill that lifts it");
     }
 
     private static void CheckPeople(ContentSet c, List<string> errs)

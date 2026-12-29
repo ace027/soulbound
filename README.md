@@ -122,6 +122,16 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 | 9 | Lore and naming | partly: names exist and are unique; lore and tone need a human |
 | 10 | Interactions | not yet: the Skill Interactions tab is a later phase |
 
+## Compounds, reactions and skill growth (rules only)
+
+Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/magic.json`; the skill links are in `data/growth.json`.
+
+- `Compounds.cs`: what a weave's core is (`Mix`), how well it holds (`StabilityOf`), the tags it feeds, the rank it takes, and what happens when a cast goes wrong (`EndOf`, `Lands`, `Backlash`). The game throws the dice, and only for a weave below 100%.
+- `SkillPlan.cs`: `SkillPlans.Of(content, skill)` turns a skill's data into everything its hit does. **A new spell is data only:** give it a `weave`, and it does what its compound does. Give it `effects` to do something else. Its `power` is what is left after the effects are paid for, and the validator checks the sum.
+- `Reactions.cs`: one `Marks` for each body. Call `Hit` for every hit with an aspect, and `Suffer` on each body the reaction reaches. Pass `triggered: true` for whatever a trigger did.
+- `SkillGrowth.cs`: `Next` and `Evolve`, `Fusions` and `Fuse`, `Sleep` and `Wake`, `Clashes` and `Strength`. A link works as soon as both skills are in a skills file.
+- **For whoever connects this:** `GrowthRecord` has to be saved with the life. Unlock rules, crafts and passive bonuses have to ask `Knows` and `Works` instead of looking at the list of skills, and a skill that was used up must not be earned again. `LifeEngine.EvolveSkills` still grows Ember Touch in the simulator, without the rank rules, until those have been measured.
+
 ## The calendar and the rifts (rules only)
 
 `Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.
