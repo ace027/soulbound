@@ -21,6 +21,21 @@ public sealed class AreaRules
     public Dictionary<string, string[]> Living { get; set; } = new();
     /// <summary>The levels of the one Common kind on the land around a haven. It stands far out and always alone.</summary>
     public int[] LonelyLevels { get; set; } = [];
+    public WandererRule Wanderer { get; set; } = new();
+    public SleeperRule Sleeper { get; set; } = new();
+}
+
+/// <summary>The Young Dragon: one in each world, in the wilds of a dangerous land that the seed picks.</summary>
+public sealed class WandererRule { public string Creature { get; set; } = ""; public int FromTier { get; set; } }
+
+/// <summary>The old dragon of the two dragon deeds. Its nest is in the wilds of one land, or in an outpost where a world lacks that land. How soon another settles there is in lands.json.</summary>
+public sealed class SleeperRule
+{
+    public string Creature { get; set; } = "";
+    public string Land { get; set; } = "";
+    public string Outpost { get; set; } = "";
+    /// <summary>In-game days until it gives the same player coin and what is in its body again. It returns sooner than a boss, so this keeps it from paying more.</summary>
+    public double PaysAgainAfterDays { get; set; }
 }
 
 /// <summary>What is alive in one land.</summary>
@@ -66,7 +81,7 @@ public static class Areas
     /// <summary>The core of the land's fixed dungeon.</summary>
     public static string CoreOf(ContentSet c, LandDef land) => c.Areas.Rules.Cores[land.Tiers[(int)AreaKind.Dungeon]];
 
-    /// <summary>Everyone who lives here, weakest kinds first. Nobody for lands that aren't built yet.</summary>
+    /// <summary>Everyone who lives here, weakest kinds first, and the old dragon where its nest is. Nobody for lands that aren't built yet. The Young Dragon depends on the world, see <see cref="WandererLand"/>.</summary>
     public static IReadOnlyList<Dweller> Living(ContentSet c, AreaDef area)
     {
         if (c.Areas[area.Land.Id] is not { } life) return []; var r = c.Areas.Rules; var levels = r.Levels[area.Tier - 1];
@@ -74,11 +89,25 @@ public static class Areas
         var found = life.Creatures.Select(id => c.Creatures[id]).Where(x => tiers.Contains(x.Tier)).OrderBy(x => Array.IndexOf(tiers, x.Tier)).Select(x => new Dweller(x, levels[0], levels[1])).ToList();
         if (area.Kind == AreaKind.Haven) found.Add(new(c.Creatures[life.Lonely], r.LonelyLevels[0], r.LonelyLevels[1]));
         if (area.Kind == AreaKind.Boss) found.Add(new(c.Creatures[area.Land.Boss!], levels[1], levels[1]));
+        if (area.Kind == AreaKind.Wilds && area.Land.Id == r.Sleeper.Land) found.Add(new(c.Creatures[r.Sleeper.Creature], levels[1], levels[1]));
         return found;
     }
 
-    /// <summary>Who lives in an outpost: the same as in the wilds of the land it copies.</summary>
-    public static IReadOnlyList<Dweller> Living(ContentSet c, OutpostDef outpost) => Living(c, Of(c, outpost.Copies, AreaKind.Wilds));
+    /// <summary>Who lives in an outpost: every kind of the wilds it copies. The old dragon is only in its own nest.</summary>
+    public static IReadOnlyList<Dweller> Living(ContentSet c, OutpostDef outpost) => [.. Living(c, Of(c, outpost.Copies, AreaKind.Wilds)).Where(d => d.Creature.Id != c.Areas.Rules.Sleeper.Creature || outpost.Id == c.Areas.Rules.Sleeper.Outpost)];
+
+    /// <summary>The land whose wilds are the home of this world's one Young Dragon.</summary>
+    public static LandDef WandererLand(ContentSet c, WorldFacts world)
+    {
+        var lands = c.Lands.Lands.Where(l => world.Has(l.Id) && l.Tiers[(int)AreaKind.Wilds] >= c.Areas.Rules.Wanderer.FromTier).ToList();
+        return lands[(int)(SeedDraw.Share(world.Seed, "wanderer", 0) * lands.Count)];
+    }
+
+    /// <summary>The Young Dragon as it stands in its land: always alone, at the level of the wilds.</summary>
+    public static Dweller Wanderer(ContentSet c, WorldFacts world)
+    {
+        var levels = c.Areas.Rules.Levels[WandererLand(c, world).Tiers[(int)AreaKind.Wilds] - 1]; return new(c.Creatures[c.Areas.Rules.Wanderer.Creature], levels[0], levels[1]);
+    }
 
     /// <summary>What can be gathered here, and whether there is only one spot of it.</summary>
     public static IEnumerable<(MaterialDef What, bool OneSpot)> Growing(ContentSet c, AreaDef area)
