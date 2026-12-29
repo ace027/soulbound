@@ -87,7 +87,7 @@ public class SliceRacesTests
     public void ALaterLifeCanBeAnyRace()
     {
         var rng = new Random(1); var soul = new SoulRecord { Lives = 1 };
-        var later = Enumerable.Range(0, 2000).Select(_ => SoulEngine.DrawRace(Content, soul, rng).Id).ToHashSet();
+        var later = Enumerable.Range(0, 5000).Select(_ => SoulEngine.DrawRace(Content, soul, rng).Id).ToHashSet();
         Assert.Equal(Content.Races.Keys.Order(), later.Order());
     }
 }

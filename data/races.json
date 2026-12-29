@@ -900,6 +900,751 @@
       ]
     },
     {
+      "id": "wolf",
+      "number": 5,
+      "category": "beast",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "common",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "stealth",
+        "night",
+        "beast"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "lockedSkill": {
+        "id": "pack_howl",
+        "number": 205
+      },
+      "forms": [
+        {
+          "id": "dire_wolf",
+          "stage": 2,
+          "from": [
+            "wolf"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "shadow_wolf",
+          "stage": 2,
+          "from": [
+            "wolf"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "stealth",
+                "night",
+                "dark",
+                "sense",
+                "mercy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "grey_hunter",
+          "stage": 3,
+          "from": [
+            "dire_wolf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dusk_stalker",
+          "stage": 3,
+          "from": [
+            "shadow_wolf"
+          ],
+          "rule": [
+            {
+              "counter": "night_discoveries",
+              "gte": 20
+            }
+          ]
+        },
+        {
+          "id": "alpha_wolf",
+          "stage": 4,
+          "from": [
+            "grey_hunter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "warg",
+          "stage": 4,
+          "from": [
+            "grey_hunter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moon_wolf",
+          "stage": 4,
+          "from": [
+            "dusk_stalker"
+          ],
+          "rule": [
+            {
+              "counter": "night_spares",
+              "gte": 20
+            }
+          ]
+        },
+        {
+          "id": "phantom_wolf",
+          "stage": 4,
+          "from": [
+            "dusk_stalker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "packmaster",
+          "stage": 5,
+          "from": [
+            "alpha_wolf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "war_warg",
+          "stage": 5,
+          "from": [
+            "warg"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moonsinger",
+          "stage": 5,
+          "from": [
+            "moon_wolf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wraith_wolf",
+          "stage": 5,
+          "from": [
+            "phantom_wolf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wolf_king",
+          "stage": 6,
+          "from": [
+            "packmaster",
+            "war_warg"
+          ],
+          "rule": null
+        },
+        {
+          "id": "eclipse_wolf",
+          "stage": 6,
+          "from": [
+            "moonsinger",
+            "wraith_wolf"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wolf_sovereign",
+          "stage": 7,
+          "from": [
+            "wolf_king"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moonfang_spirit",
+          "stage": 7,
+          "from": [
+            "eclipse_wolf"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "hawk",
+      "number": 6,
+      "category": "beast",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "wind",
+        "sense"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "naturalAttackTags": [
+        "wind"
+      ],
+      "lockedSkill": {
+        "id": "sky_sight",
+        "number": 206
+      },
+      "forms": [
+        {
+          "id": "storm_hawk",
+          "stage": 2,
+          "from": [
+            "hawk"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "wind",
+                "lightning"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dusk_owl",
+          "stage": 2,
+          "from": [
+            "hawk"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "night",
+                "sense",
+                "mercy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tempest_hawk",
+          "stage": 3,
+          "from": [
+            "storm_hawk"
+          ],
+          "rule": null
+        },
+        {
+          "id": "moon_owl",
+          "stage": 3,
+          "from": [
+            "dusk_owl"
+          ],
+          "rule": [
+            {
+              "counter": "night_discoveries",
+              "gte": 20
+            }
+          ]
+        },
+        {
+          "id": "thunderbird",
+          "stage": 4,
+          "from": [
+            "tempest_hawk"
+          ],
+          "rule": null
+        },
+        {
+          "id": "roc",
+          "stage": 4,
+          "from": [
+            "tempest_hawk"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sage_owl",
+          "stage": 4,
+          "from": [
+            "moon_owl"
+          ],
+          "rule": null
+        },
+        {
+          "id": "shrike",
+          "stage": 4,
+          "from": [
+            "moon_owl"
+          ],
+          "rule": null
+        },
+        {
+          "id": "storm_herald",
+          "stage": 5,
+          "from": [
+            "thunderbird"
+          ],
+          "rule": null
+        },
+        {
+          "id": "great_roc",
+          "stage": 5,
+          "from": [
+            "roc"
+          ],
+          "rule": null
+        },
+        {
+          "id": "archive_owl",
+          "stage": 5,
+          "from": [
+            "sage_owl"
+          ],
+          "rule": null
+        },
+        {
+          "id": "butcher_shrike",
+          "stage": 5,
+          "from": [
+            "shrike"
+          ],
+          "rule": null
+        },
+        {
+          "id": "firestorm_hawk",
+          "stage": 6,
+          "from": [
+            "storm_herald",
+            "great_roc"
+          ],
+          "rule": null
+        },
+        {
+          "id": "roc_king",
+          "stage": 6,
+          "from": [
+            "great_roc"
+          ],
+          "rule": null
+        },
+        {
+          "id": "star_owl",
+          "stage": 6,
+          "from": [
+            "archive_owl"
+          ],
+          "rule": null
+        },
+        {
+          "id": "phoenix",
+          "stage": 7,
+          "from": [
+            "firestorm_hawk",
+            "roc_king"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sky_monarch",
+          "stage": 7,
+          "from": [
+            "roc_king"
+          ],
+          "rule": null
+        },
+        {
+          "id": "oracle_owl",
+          "stage": 7,
+          "from": [
+            "star_owl"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "serpent",
+      "number": 7,
+      "category": "beast",
+      "kind": "body",
+      "startClass": "weak",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "poison",
+        "stealth"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "lockedSkill": {
+        "id": "venom_fang",
+        "number": 207
+      },
+      "forms": [
+        {
+          "id": "viper",
+          "stage": 2,
+          "from": [
+            "serpent"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "poison",
+                "sense"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "constrictor",
+          "stage": 2,
+          "from": [
+            "serpent"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "grapple",
+                "melee",
+                "mercy"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pit_viper",
+          "stage": 3,
+          "from": [
+            "viper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "great_constrictor",
+          "stage": 3,
+          "from": [
+            "constrictor"
+          ],
+          "rule": null
+        },
+        {
+          "id": "basilisk",
+          "stage": 4,
+          "from": [
+            "pit_viper"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sea_serpent",
+          "stage": 4,
+          "from": [
+            "pit_viper",
+            "great_constrictor"
+          ],
+          "rule": null
+        },
+        {
+          "id": "naga",
+          "stage": 4,
+          "from": [
+            "great_constrictor"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elder_basilisk",
+          "stage": 5,
+          "from": [
+            "basilisk"
+          ],
+          "rule": null
+        },
+        {
+          "id": "deep_serpent",
+          "stage": 5,
+          "from": [
+            "sea_serpent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "naga_oracle",
+          "stage": 5,
+          "from": [
+            "naga"
+          ],
+          "rule": null
+        },
+        {
+          "id": "twinhead_serpent",
+          "stage": 6,
+          "from": [
+            "elder_basilisk"
+          ],
+          "rule": null
+        },
+        {
+          "id": "abyssal_serpent",
+          "stage": 6,
+          "from": [
+            "deep_serpent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "naga_highborn",
+          "stage": 6,
+          "from": [
+            "naga_oracle"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hydra",
+          "stage": 7,
+          "from": [
+            "twinhead_serpent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "leviathan",
+          "stage": 7,
+          "from": [
+            "abyssal_serpent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "naga_sovereign",
+          "stage": 7,
+          "from": [
+            "naga_highborn"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lesser_wyrm",
+          "stage": 7,
+          "from": [
+            "twinhead_serpent",
+            "abyssal_serpent",
+            "naga_highborn"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "bear",
+      "number": 8,
+      "category": "beast",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "earth",
+        "melee"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "lockedSkill": {
+        "id": "hibernate",
+        "number": 208
+      },
+      "forms": [
+        {
+          "id": "cave_bear",
+          "stage": 2,
+          "from": [
+            "bear"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "earth",
+                "defense"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "frost_bear",
+          "stage": 2,
+          "from": [
+            "bear"
+          ],
+          "rule": [
+            {
+              "anyOf": [
+                {
+                  "topAffinityAny": [
+                    "cold",
+                    "ice"
+                  ]
+                },
+                {
+                  "counter": "minutes_in_tundra",
+                  "gte": 80
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "old_cave_bear",
+          "stage": 3,
+          "from": [
+            "cave_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tundra_bear",
+          "stage": 3,
+          "from": [
+            "frost_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ironhide_bear",
+          "stage": 4,
+          "from": [
+            "old_cave_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blood_bear",
+          "stage": 4,
+          "from": [
+            "old_cave_bear",
+            "tundra_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "spirit_bear",
+          "stage": 4,
+          "from": [
+            "old_cave_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "glacier_bear",
+          "stage": 4,
+          "from": [
+            "tundra_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bulwark_bear",
+          "stage": 5,
+          "from": [
+            "ironhide_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "berserker_bear",
+          "stage": 5,
+          "from": [
+            "blood_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "grove_bear",
+          "stage": 5,
+          "from": [
+            "spirit_bear"
+          ],
+          "rule": [
+            {
+              "counter": "heals",
+              "gte": 30
+            }
+          ]
+        },
+        {
+          "id": "rime_bear",
+          "stage": 5,
+          "from": [
+            "glacier_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "mountain_bear",
+          "stage": 6,
+          "from": [
+            "bulwark_bear",
+            "berserker_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "frostking_bear",
+          "stage": 6,
+          "from": [
+            "rime_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ancestor_bear",
+          "stage": 6,
+          "from": [
+            "grove_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "titan_bear",
+          "stage": 7,
+          "from": [
+            "mountain_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "winter_colossus",
+          "stage": 7,
+          "from": [
+            "frostking_bear"
+          ],
+          "rule": null
+        },
+        {
+          "id": "great_spirit_bear",
+          "stage": 7,
+          "from": [
+            "ancestor_bear"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
       "id": "slime",
       "number": 9,
       "category": "monster",
