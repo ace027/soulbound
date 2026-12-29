@@ -150,6 +150,8 @@ public sealed class CreatureDef
     public string? Drops { get; set; }
     /// <summary>The meat a beast always leaves.</summary>
     public string? Meat { get; set; }
+    /// <summary>The same for a beast that the simulator meets too. Its bots cook with what they find, so there it leaves none, and the reports stay as they are.</summary>
+    [JsonIgnore] public string? PlayedMeat { get; internal set; }
     /// <summary>What a person may be wearing. People leave this instead of a material.</summary>
     public string[] Wears { get; set; } = [];
 
@@ -207,6 +209,10 @@ public sealed class ContentSet
     public required QuestSet Quests { get; init; }
     /// <summary>The lands that worlds are made of, and what every world map keeps to. The simulator has its own small regions instead.</summary>
     public required LandSet Lands { get; init; }
+    /// <summary>Who lives in each area of a land, and what grows there.</summary>
+    public required AreaSet Areas { get; init; }
+    /// <summary>One hidden place for each land. Empty in the repository: see <see cref="SecretSet"/>.</summary>
+    public required SecretSet Secrets { get; init; }
     /// <summary>Moon, seasons, storms, great events and rifts.</summary>
     public required CalendarSet Calendar { get; init; }
 
@@ -253,6 +259,11 @@ public sealed class ContentSet
         var gameOnly = Read<CreaturesFile>("creatures.game.json", f => f.SchemaVersion);
         foreach (var creature in gameOnly.Creatures) creature.GameOnly = true;
         var regions = Read<RegionsFile>("regions.json", f => f.SchemaVersion);
+        foreach (var (id, body) in gameOnly.Bodies)
+        {
+            var one = creatures.Creatures.Find(x => x.Id == id) ?? throw new InvalidDataException($"creatures.game.json: bodies names '{id}', which isn't in creatures.json");
+            one.Drops ??= body.Drops; one.PlayedMeat = body.Meat; if (one.Wears.Length == 0) one.Wears = body.Wears;
+        }
         var strings = Read<StringsFile>("strings.en.json", f => f.SchemaVersion);
         var tags = Read<TagsFile>("tags.json", f => f.SchemaVersion);
         var birthrights = Read<BirthrightsFile>("birthrights.json", f => f.SchemaVersion);
@@ -263,6 +274,7 @@ public sealed class ContentSet
         var factions = Read<FactionSet>("factions.json", f => f.SchemaVersion);
         var quests = Read<QuestSet>("quests.json", f => f.SchemaVersion);
         var lands = Read<LandSet>("lands.json", f => f.SchemaVersion);
+        var areas = Read<AreaSet>("areas.json", f => f.SchemaVersion);
         var calendar = Read<CalendarSet>("calendar.json", f => f.SchemaVersion);
         var magic = Read<MagicSet>("magic.json", f => f.SchemaVersion);
         var growth = Read<GrowthSet>("growth.json", f => f.SchemaVersion);
@@ -284,6 +296,8 @@ public sealed class ContentSet
             Factions = factions,
             Quests = quests,
             Lands = lands,
+            Areas = areas,
+            Secrets = SecretSet.Load(Path.Combine(dataDir, SecretSet.File)),
             Calendar = calendar,
             Magic = magic,
             Growth = growth,
@@ -292,7 +306,9 @@ public sealed class ContentSet
 
     private sealed class RacesFile { public int SchemaVersion { get; set; } public List<RaceDef> Races { get; set; } = []; }
     private sealed class SkillsFile { public int SchemaVersion { get; set; } public string System { get; set; } = ""; public List<SkillDef> Skills { get; set; } = []; }
-    private sealed class CreaturesFile { public int SchemaVersion { get; set; } public List<CreatureDef> Creatures { get; set; } = []; }
+    private sealed class CreaturesFile { public int SchemaVersion { get; set; } public List<CreatureDef> Creatures { get; set; } = []; public Dictionary<string, BodyDef> Bodies { get; set; } = new(); }
+    /// <summary>What the played game finds in the body of a creature that the simulator meets too.</summary>
+    private sealed class BodyDef { public string? Drops { get; set; } public string? Meat { get; set; } public string[] Wears { get; set; } = []; }
     private sealed class RegionsFile { public int SchemaVersion { get; set; } public List<RegionDef> Regions { get; set; } = []; }
     private sealed class BirthrightsFile { public int SchemaVersion { get; set; } public List<SoulQuestion> Questions { get; set; } = []; public List<BirthrightDef> Birthrights { get; set; } = []; }
     private sealed class TitlesFile { public int SchemaVersion { get; set; } public List<TitleDef> Titles { get; set; } = []; }
@@ -361,6 +377,7 @@ public static class ContentValidator
         CheckSkills(c, errs, warns);
         CheckRaces(c, errs);
         CheckCreaturesAndRegions(c, errs);
+        CheckAreas(c, errs);
         CheckBirthrightsAndTitles(c, errs);
         CheckHazards(c, errs);
         CheckItems(c, errs);
@@ -548,7 +565,7 @@ public static class ContentValidator
         Name("land", LandSet.Wellspring); Land("map rules", [.. set.Rules.Always, .. set.Rules.OneOf, .. set.Rules.Apart.SelectMany(p => p)]); if (set.Rules.Apart.Any(p => p.Length != 2)) errs.Add("map rules: lands are kept apart in pairs");
         foreach (var l in set.Lands)
         {
-            Name("land", l.Id); foreach (var a in l.Areas) Name("area", a); if (l.Boss is { } boss) Name("boss", boss);
+            Name("land", l.Id); foreach (var a in l.Areas) Name("area", a); if (l.Boss is { } boss) Name("creature", boss);
             if (l.Areas.Length != 5 || l.Tiers.Length != 5) errs.Add($"land {l.Id}: needs five areas, each with a danger tier"); if (l.Tiers.Any(t => t is < 1 or > 5) || !l.Tiers.SequenceEqual(l.Tiers.Order())) errs.Add($"land {l.Id}: danger never falls on the way from the haven to the boss");
             foreach (var a in l.Rich.Concat(l.Poor)) if (!LandSet.Aspects.Contains(a)) errs.Add($"land {l.Id}: unknown aspect '{a}'"); if (l.Rich.Intersect(l.Poor).Any()) errs.Add($"land {l.Id}: rich and poor in the same aspect");
         }
@@ -642,7 +659,7 @@ public static class ContentValidator
         {
             if (!CreatureTiers.Contains(cr.Tier)) errs.Add($"creature {cr.Id}: unknown tier '{cr.Tier}'");
             if (!c.Config.Assumed.Combat.CreatureTiers.ContainsKey(cr.Tier)) errs.Add($"creature {cr.Id}: no stats for tier '{cr.Tier}'");
-            foreach (var rg in cr.Regions) if (!c.Regions.ContainsKey(rg)) errs.Add($"creature {cr.Id}: unknown region '{rg}'");
+            foreach (var rg in cr.Regions) if (!c.Regions.ContainsKey(rg) && !(cr.GameOnly && c.Lands.Lands.Exists(l => l.Id == rg))) errs.Add($"creature {cr.Id}: unknown region '{rg}'");
             if (cr.Teaches is { } t && !c.Skills.ContainsKey(t)) errs.Add($"creature {cr.Id}: teaches unknown skill '{t}'");
             foreach (var t2 in cr.Tags) if (!c.Tags.Contains(t2)) errs.Add($"creature {cr.Id}: unknown tag '{t2}'");
             if (!c.Strings.ContainsKey($"creature.{cr.Id}.name")) errs.Add($"creature {cr.Id}: no name in strings.en.json");
@@ -658,6 +675,21 @@ public static class ContentValidator
             }
             if (!c.SimulatedCreatures.Any(x => x.Regions.Contains(rg.Id))) errs.Add($"region {rg.Id}: no creature lives here");
         }
+    }
+
+    private static void CheckAreas(ContentSet c, List<string> errs)
+    {
+        var r = c.Areas.Rules; if (r.Levels.Length != 5 || r.Levels.Any(l => l.Length != 2 || l[0] > l[1]) || r.Levels.Zip(r.Levels.Skip(1)).Any(p => p.Second[0] != p.First[1] + 1)) errs.Add("areas: every danger tier needs its own levels, one after the other");
+        foreach (var t in r.Living.Values.Concat(r.Inside.Values).SelectMany(t => t)) if (!CreatureTiers.Contains(t)) errs.Add($"areas: unknown creature tier '{t}'"); foreach (var core in r.Cores.Values) if (!r.Inside.ContainsKey(core)) errs.Add($"areas: nobody lives in a dungeon with the core '{core}'");
+        foreach (var l in c.Areas.Lands)
+        {
+            if (c.Lands.Lands.Find(x => x.Id == l.Id) is not { } def) { errs.Add($"areas: unknown land '{l.Id}'"); continue; }
+            if (def.Boss is not { } boss || c.Creatures.GetValueOrDefault(boss)?.Tier != "calamity") errs.Add($"areas of {l.Id}: its boss isn't among the creatures"); if (!r.Cores.ContainsKey(def.Tiers[(int)AreaKind.Dungeon])) errs.Add($"areas of {l.Id}: no core for its dungeon");
+            foreach (var id in l.Creatures) if (!c.Creatures.TryGetValue(id, out var cr) || cr.Tier == "calamity") errs.Add($"areas of {l.Id}: unknown creature '{id}'"); if (c.Creatures.GetValueOrDefault(l.Lonely)?.Tier != "common" || !l.Creatures.Contains(l.Lonely)) errs.Add($"areas of {l.Id}: '{l.Lonely}' is no Common creature of this land");
+            foreach (var cr in c.Creatures.Values.Where(x => x.GameOnly && x.Tier != "calamity")) if (cr.Regions.Contains(l.Id) != l.Creatures.Contains(cr.Id)) errs.Add($"areas of {l.Id}: creature '{cr.Id}' lives there by one file and not by the other");
+            foreach (var (kind, ids) in l.Grows.Concat(l.Single)) { if (!Enum.TryParse<AreaKind>(kind, true, out _)) errs.Add($"areas of {l.Id}: unknown kind of area '{kind}'"); foreach (var id in ids) if (c.Materials.GetValueOrDefault(id)?.Gather is null) errs.Add($"areas of {l.Id}: '{id}' can't be gathered"); }
+        }
+        foreach (var s in c.Secrets.Secrets) if (s.Land != LandSet.Wellspring && !c.Lands.Lands.Exists(l => l.Id == s.Land)) errs.Add("secrets: one names an unknown land"); if (c.Secrets.Secrets.GroupBy(s => s.Land).Any(g => g.Count() > 1)) errs.Add("secrets: a land has only one");
     }
 
     private static void CheckBirthrightsAndTitles(ContentSet c, List<string> errs)
@@ -710,7 +742,7 @@ public static class ContentValidator
         foreach (var cr in c.Creatures.Values)
         {
             if (cr.Drops is { } drop && (!c.Materials.TryGetValue(drop, out var m) || m.Grade != s.Loot[cr.Tier].MaterialGrade)) errs.Add($"creature {cr.Id}: '{drop}' is no {s.Loot[cr.Tier].MaterialGrade} material");
-            if (cr.Meat is { } meat && c.Materials.GetValueOrDefault(meat)?.Kind != "meat") errs.Add($"creature {cr.Id}: '{meat}' is no meat");
+            if ((cr.Meat ?? cr.PlayedMeat) is { } meat && c.Materials.GetValueOrDefault(meat)?.Kind != "meat") errs.Add($"creature {cr.Id}: '{meat}' is no meat");
             foreach (var worn in cr.Wears) if (!c.Gear.TryGetValue(worn, out var g) || g.Natural) errs.Add($"creature {cr.Id}: wears unknown gear '{worn}'");
         }
     }
