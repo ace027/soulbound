@@ -43,6 +43,7 @@ public sealed partial class LiveCombat
             Effort.Keep(k); Sneaking = k.It(Sneaking); Dim = k.It(Dim); _meldedUntil = k.It(_meldedUntil); CriticalBlow = k.It(CriticalBlow); _caught = k.It(_caught);
             k.All(_watches, k.Who, w => { w ??= new Watch(); w.Keep(k); return w; }); k.All(_unwarned, k.Who); _unseen.Keep(k); _unseenNow = k.It(_unseenNow); _unseenSince = k.It(_unseenSince);
         }
+        if (k.Since(5)) { var dice = k.It(_criticalDice?.State ?? 0); if (_criticalDice is not null) _criticalDice.State = dice; }
 
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));

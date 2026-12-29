@@ -4,13 +4,14 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>Plays the game through the same controls a person has, so the slice can be tested end to end. It guards with human-like timing: usually early, sometimes sharp, sometimes late. A careless one never guards, to test falling. A good one is never early.</summary>
-public sealed class Bot(ulong seed, bool careless = false, bool good = false)
+/// <summary>Plays the game through the same controls a person has, so the slice can be tested end to end. It guards with human-like timing: usually early, sometimes sharp, sometimes late. A careless one never guards, to test falling. A good one is never early. One that sneaks creeps up behind whatever is calm and strikes from hiding.</summary>
+public sealed class Bot(ulong seed, bool careless = false, bool good = false, bool sneaks = false)
 {
     private readonly RandomNumberGenerator _rng = new() { Seed = seed };
     private float _lead = 0.3f;
     private Creature? _seen;
     private bool _dodges;
+    private float _round;
 
     /// <summary>Where to find a way through walls, when there are any.</summary>
     public Dungeon? Den { get; set; }
@@ -41,6 +42,19 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false)
     /// <summary>Badly hurt, and a blow is about to land: leap back, if the bar has that.</summary>
     private static int Retreat(LiveCombat fight, float blow) => blow < 0.3f && fight.Life.Hp < 0.3 * LifeEngine.Derive(fight.Life).MaxHp && fight.CanPay("tactical_retreat") && !fight.Resting("tactical_retreat") ? System.Linq.Enumerable.ToList(fight.SkillBar).IndexOf("tactical_retreat") + 1 : 0;
 
+    /// <summary>Between fights, go quietly.</summary>
+    public Intent Quietly(LiveCombat fight, Intent want) { want.Sneak = sneaks && !fight.InFight && !fight.Sneaking; return want; }
+
+    private Intent Creep(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight, Creature foe)
+    {
+        var want = new Intent { Sneak = !fight.Sneaking }; var to = foe.Position - me.Position; to.Y = 0; var gap = to.Length();
+        want.Skill = Skill(me, creatures, fight, foe, gap); if (gap <= (fight.Range > 0 && me.Sees(foe) ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk) { want.Attack = true; return want; }
+        want.Move = Den is null ? to.Normalized() : Go(me, foe.Position).Move; if (_seen != foe) { _seen = foe; _round = 0; }
+        // Around it first, at a distance, but not forever: there may be a wall.
+        if (gap < 6 && foe.OffFace(me.Position) < 130 && (_round += 1 / 60f) < 12) { var side = new Vector3(Mathf.Sin(foe.Yaw), 0, Mathf.Cos(foe.Yaw)).Cross(-to).Y >= 0 ? 1 : -1; want.Move = (-to).Normalized().Rotated(Vector3.Up, side * (gap < 4.5f ? 1.3f : 1.7f)); }
+        return want;
+    }
+
     public Intent Think(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight)
     {
         var want = new Intent(); Creature? foe = null; var best = 999f;
@@ -52,6 +66,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false)
             for (var i = 0; i < fight.SkillBar.Count; i++) if (fight.Mends(fight.SkillBar[i]) && fight.CanPay(fight.SkillBar[i])) want.Skill = i + 1;
             return want;
         }
+        if (sneaks && !fight.InFight && !foe.Angry) return Creep(me, creatures, fight, foe);
         // Nearly down: drink, unless a blow is about to land.
         if (!careless && Hurt(fight, 0.35) && fight.AtHand == "healing_draught" && fight.PotionReadyIn <= 0 && fight.Taking is null && foe.BlowIn is not < 0.6f) want.Take = true;
         var to = foe.Position - me.Position; to.Y = 0; var gap = to.Length();

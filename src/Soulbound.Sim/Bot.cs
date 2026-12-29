@@ -20,6 +20,8 @@ public sealed class BotAgent
     public required string Schedule { get; init; }
     public required double HoursPerDay { get; init; }
     public required Random Rng { get; init; }
+    /// <summary>A stream of its own, so critical hits never change what anything else rolls.</summary>
+    public Random? CriticalDice { get; init; }
     public required PersonalityConfig P { get; init; }
     public SoulRecord Soul { get; } = new();
     public LifeState Life { get; set; } = null!;
@@ -729,7 +731,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var opts = new FightOptions
         {
             Region = region, FleeBelowHp = P.FleeBelowHp, RetreatMistakeChance = P.RetreatMistakeChance, Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party, WeaponMultiplier = _world?.WeaponMultiplier(bot) ?? 1,
-            RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
+            CriticalDice = bot.CriticalDice, RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
         };
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);

@@ -311,7 +311,7 @@ public sealed class SharedWorld
         var vow = vl.VowKeeper; var firstLife = v.Soul.Lives == 0;
         var fight = Pvp.Fight(_c,
             new DuelSide { Life = al, WeaponMultiplier = WeaponMultiplier(a), FleeBelowHp = P.AttackerFleeBelowHp },
-            new DuelSide { Life = vl, WeaponMultiplier = WeaponMultiplier(v), FleeBelowHp = vow || ratio < 1 - P.ChallengePowerBand ? 1 : v.P.FleeBelowHp, EscapeTool = tool, WillNotHarm = vow }, rng);
+            new DuelSide { Life = vl, WeaponMultiplier = WeaponMultiplier(v), FleeBelowHp = vow || ratio < 1 - P.ChallengePowerBand ? 1 : v.P.FleeBelowHp, EscapeTool = tool, WillNotHarm = vow }, rng, a.CriticalDice);
         AttackRecord Log(string outcome) => new(_now / 1440, a.Personality, v.Personality, al.Race.Id, vl.Race.Id, al.Stage, vl.Stage, al.LifeLevel, vl.LifeLevel, ratio, vow, firstLife, weaker, bountied, zone.ToString(), outcome, fight.Seconds);
         var row = Log("attacker backed off");
 
