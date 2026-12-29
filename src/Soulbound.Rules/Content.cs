@@ -205,6 +205,8 @@ public sealed class ContentSet
     public required QuestSet Quests { get; init; }
     /// <summary>The lands that worlds are made of, and what every world map keeps to. The simulator has its own small regions instead.</summary>
     public required LandSet Lands { get; init; }
+    /// <summary>Moon, seasons, storms, great events and rifts.</summary>
+    public required CalendarSet Calendar { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -254,6 +256,7 @@ public sealed class ContentSet
         var factions = Read<FactionSet>("factions.json", f => f.SchemaVersion);
         var quests = Read<QuestSet>("quests.json", f => f.SchemaVersion);
         var lands = Read<LandSet>("lands.json", f => f.SchemaVersion);
+        var calendar = Read<CalendarSet>("calendar.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -272,6 +275,7 @@ public sealed class ContentSet
             Factions = factions,
             Quests = quests,
             Lands = lands,
+            Calendar = calendar,
         };
     }
 
@@ -354,6 +358,7 @@ public static class ContentValidator
         CheckFactions(c, errs);
         CheckLands(c, errs);
         CheckQuests(c, errs);
+        CheckCalendar(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -517,6 +522,25 @@ public static class ContentValidator
     }
 
     private static readonly string[] QuestKinds = ["hunt", "escort", "retrieve", "investigate", "defend", "deliver", "rescue", "sabotage"], QuestWays = ["beat", "spare", "use", "talk", "hand", "ask", "bring", "raid"];
+
+    private static void CheckCalendar(ContentSet c, List<string> errs)
+    {
+        var set = c.Calendar; var places = c.Config.Spec.Hazards.Regions.Keys.Concat(set.StandIns.Keys).ToHashSet(); var minutes = c.Config.Assumed.LiveWorld.DayMinutes; var weathers = Enum.GetNames<Weather>().Select(w => w.ToLowerInvariant()).ToArray();
+        void Known(string what, IEnumerable<string> ids) { foreach (var id in ids.Where(id => !places.Contains(id))) errs.Add($"calendar, {what}: unknown place '{id}'"); }
+        Known("stand-ins", set.StandIns.Values.SelectMany(x => x)); Known("storms", set.Storms.Lands.Keys.Concat(set.Storms.Underground)); Known("rifts", set.Rifts.WithLand.Keys.Append(set.Rifts.OldRift));
+        foreach (var (what, days) in new[] { ("the full moon", set.Moon.FullEveryDays), ("the blood moon", set.Moon.FullEveryDays * set.Moon.BloodEvery), ("a season", set.Seasons.Days), ("a year", set.Seasons.Days * 4) })
+            if (days < 1 || 1440 % (days * minutes) == 0) errs.Add($"calendar: {what} comes every {days} days, which divides evenly into a real day, so it always falls at the same clock times");
+        foreach (var season in Enum.GetNames<Season>().Select(s => s.ToLowerInvariant()))
+            if (!set.Seasons.Weather.TryGetValue(season, out var odds) || weathers.Any(w => !odds.ContainsKey(w))) errs.Add($"calendar: {season} needs a factor for every weather");
+        if (Math.Abs(set.Seasons.Weather.Values.Sum(o => o.GetValueOrDefault("storm")) - 4) > 1e-9) errs.Add("calendar: the seasons change how often it storms over a whole year");
+        foreach (var (id, e) in set.GreatEvents.Kinds)
+        {
+            Known(id, e.Fits.Concat(e.AlsoOver.Keys).Concat(e.AlsoOver.Values.SelectMany(x => x))); if (e.Sky is { } sky && !weathers.Contains(sky)) errs.Add($"calendar, {id}: unknown weather '{sky}'");
+            if (e.Minutes / minutes >= set.GreatEvents.GapDays[0]) errs.Add($"calendar, {id}: lasts into the next one");
+        }
+        if (!set.GreatEvents.Kinds.ContainsKey(set.Rifts.ElementalWith)) errs.Add($"calendar: unknown great event '{set.Rifts.ElementalWith}'");
+        foreach (var id in set.GreatEvents.Kinds.Keys.Concat(["full_moon", "blood_moon", "eclipse", "aurora", "midsummer", "rift", "elemental_rift", "spring", "summer", "autumn", "winter"])) if (!c.Strings.ContainsKey($"calendar.{id}.name")) errs.Add($"calendar.{id}.name is missing");
+    }
 
     private static void CheckQuests(ContentSet c, List<string> errs)
     {
