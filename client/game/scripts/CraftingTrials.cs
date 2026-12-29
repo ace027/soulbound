@@ -86,6 +86,8 @@ public partial class Main
             Stand(By(wort), 0); var boar = _creatures.First(c => c.Kind == Kind.Boar && c.Room < 0); await Run(0.1f); await Once(new Intent { Use = true }, 0.1f); _fight.Engage(boar.Foe); await Run(1.2f); _fight.FoeStrikes(boar.Foe, true); await Run(3); Check($"a blow breaks it off ({life.Hp:0} of {Full():0} health)", life.Hp < Full() && own.Goods.Count == 0 && _growing.Here(wort)); Check($"nothing is picked in a fight: {_hud.Offered ?? "nothing"}", _hud.Offered is null); Quiet();
         }
 
+        if (shots is not null && Wanted("outside")) { Quiet(); var there = _stations.All.Where(s => s.Id == Crafting.Workbench).MaxBy(s => s.At.DistanceTo(_world.On(Land.Town.X, Land.Town.Y)))!.At; var from = _world.On(there.X - 2, there.Z - 8); Stand(from, Mathf.Atan2(there.X - from.X, there.Z - from.Z)); await Run(3); await Save("outside"); }
+
         // Every station, by its key.
         foreach (var (id, goods, make) in new[] { (Crafting.Forge, "iron", "sword:iron"), (Crafting.Workbench, "oak", "oak_spoon"), (Crafting.BrewingTable, "sunwort", "healing_draught"), (Crafting.CookingFire, "boar_meat", "dish+boar_meat+apple") })
         {

@@ -11,7 +11,7 @@ namespace Soulbound.Game;
 public partial class World : Node3D
 {
     /// <summary>Raise this when the land, a building or a floor moves. Saved lives then wake at the wayshrine, instead of inside a wall.</summary>
-    public const int Layout = 2;   // 2 came with the places to work at
+    public const int Layout = 2;   // 2 came with the places to work at, in the town and outside its gate
 
     private readonly List<(Vector2 At, float Radius)> _solid = [];
     /// <summary>The same, by the squares of the land each one reaches into. Finding the ways of thirty people asks a million times what stands somewhere.</summary>

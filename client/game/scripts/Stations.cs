@@ -5,7 +5,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>The places to work at: a forge, a workbench, a brewing table and a cooking fire in Dawnwick, beside the people who use them, and one more fire near the old wayshrine. <see cref="Crafting"/> knows what can be made at each.</summary>
+/// <summary>The places to work at: a forge, a workbench, a brewing table and a cooking fire in Dawnwick, beside the people who use them, one more fire near the old wayshrine, and a second forge, workbench and brewing table outside the south gate for those whom the town keeps out. <see cref="Crafting"/> knows what can be made at each.</summary>
 public sealed partial class Stations : Node3D
 {
     private const float Reach = 2.4f;
@@ -15,6 +15,7 @@ public sealed partial class Stations : Node3D
     internal static readonly (string Id, Vector2 At, float Radius, float Turn)[] Places =
     [
         (Crafting.Forge, Land.Town + new Vector2(5.4f, -27.2f), 0.95f, -90), (Crafting.BrewingTable, Land.Town + new Vector2(5.0f, -42.6f), 0.8f, -90), (Crafting.Workbench, Land.Town + new Vector2(-5.0f, -36.0f), 0.85f, 90),
+        (Crafting.Forge, Land.Town + new Vector2(17, -75.5f), 0.95f, 180), (Crafting.Workbench, Land.Town + new Vector2(22.5f, -76.5f), 0.85f, 180), (Crafting.BrewingTable, Land.Town + new Vector2(28, -76), 0.8f, 180),   // past Nan Sedge's stall, between the wall and the river, clear of the road
         (Crafting.CookingFire, Land.Town + new Vector2(13.2f, -20.6f), 0.6f, 0), (Crafting.CookingFire, new Vector2(-5.4f, -3.6f), 0.6f, 0),
     ];
 

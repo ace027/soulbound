@@ -99,7 +99,9 @@ public class CraftingTests
     [Fact]
     public void NothingFromAStallCanBeTurnedIntoProfit()
     {
-        int Cost(Recipe r) => r.Takes.Sum(t => t.Count * Merchant.Asks(Content, Content.Materials[t.Id])); int Paid(string id) => Merchant.Pays(Content, Content.Materials[id]); var tried = 0; string[] all = [.. Crafting.Crafts];
+        // The best price any standing gives. The town pays everyone the same for what they sell.
+        var buyers = Enumerable.Range(-20, 41).Select(n => { var l = NewLife(); l.Standings[Reputation.TownRuler].Now = n * 5; return l; }).ToList(); Assert.Contains(buyers, l => Reputation.TierOf(l, Reputation.TownRuler) == Tier.Sworn);
+        int Best(MaterialDef m) => buyers.Min(l => Merchant.Asks(l, m)); int BestGear(Gear g) => buyers.Min(l => Merchant.Asks(l, g)); int Cost(Recipe r) => r.Takes.Sum(t => t.Count * Best(Content.Materials[t.Id])); int Paid(string id) => Merchant.Pays(Content, Content.Materials[id]); var tried = 0; string[] all = [.. Crafting.Crafts];
         foreach (var points in new[] { 0, 20, 60, 150 }) foreach (var skilled in new[] { false, true })
         {
             var life = Start().Life; if (skilled) { foreach (var id in all) life.Skills[id] = new SkillState { Id = id }; } var set = 0; foreach (var s in life.Skills.Values) { s.Level = Math.Max(1, points / 5); set++; }
@@ -111,12 +113,12 @@ public class CraftingTests
                 }
         }
         Assert.True(tried > 500);
-        foreach (var race in new[] { "human", "goblin" }) foreach (var g in Merchant.Gear(Content)) Assert.True(Crafting.Salvage(NewLife(race), g) * Paid(g.Material) < Merchant.Asks(Content, g));
+        foreach (var race in new[] { "human", "goblin" }) foreach (var g in Merchant.Gear(Content)) Assert.True(Crafting.Salvage(NewLife(race), g) * Paid(g.Material) < BestGear(g));
         // Someone honored may buy a Fine piece at its price, and take it apart or sell it.
         foreach (var race in new[] { "human", "goblin" }) foreach (var def in Content.Gear.Values.Where(d => !d.Natural)) foreach (var m in Content.Materials.Values.Where(m => m.Grade == "fine" && def.MadeOf.Contains(m.Kind)))
-        { var g = new Gear { Kind = def.Id, Material = m.Id, Quality = "fine" }; Assert.True(Math.Max(Merchant.Pays(Content, g), Crafting.Salvage(NewLife(race), g) * Paid(m.Id)) < Merchant.Asks(Content, g), g.Kind); }
+        { var g = new Gear { Kind = def.Id, Material = m.Id, Quality = "fine" }; Assert.True(Math.Max(Merchant.Pays(Content, g), Crafting.Salvage(NewLife(race), g) * Paid(m.Id)) < BestGear(g), g.Kind); }
         // Nothing bought gets better by a kit either: new gear needs none, and found gear isn't bought.
-        Assert.All(Content.Materials.Values.Where(m => m.Sold), m => Assert.True(Paid(m.Id) < Merchant.Asks(Content, m)));
+        Assert.All(Content.Materials.Values.Where(m => m.Sold), m => Assert.True(Paid(m.Id) < Best(m)));
     }
 
     // ---- at the station --------------------------------------------------------------------------
