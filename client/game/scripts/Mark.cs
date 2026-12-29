@@ -15,14 +15,17 @@ public sealed partial class Mark : MeshInstance3D
 
     public Mark() { MaterialOverride = _look; Visible = false; TopLevel = true; CastShadow = ShadowCastingSetting.Off; }
 
-    /// <summary>Lay the shape down. Width is meters across for a lane and degrees to each side for a cone. A circle lies around the point, the others run forward from it.</summary>
-    public void Lay(Shape shape, Vector3 at, float yaw, float length, float width, Color tint, bool star, Func<float, float, float> ground)
+    /// <summary>How high the edge stands, and what tells the shader that a point belongs to it.</summary>
+    private const float Curtain = 0.75f, Upright = 1000;
+
+    /// <summary>Lay the shape down. Width is meters across for a lane and degrees to each side for a cone. A circle lies around the point, the others run forward from it. A circle can have an edge in a color of its own, which stands up out of tall grass.</summary>
+    public void Lay(Shape shape, Vector3 at, float yaw, float length, float width, Color tint, bool star, Func<float, float, float> ground, Color? edge = null)
     {
         _shape = shape; _at = at; _yaw = yaw; _length = length; _width = width;
         var half = shape switch { Shape.Lane => width / 2, Shape.Cone => width >= 90 ? length : length * MathF.Sin(Mathf.DegToRad(width)), _ => length };
-        Mesh = Sheet(half, shape == Shape.Circle ? -length : 0, length, ground); GlobalTransform = Transform3D.Identity;
+        Mesh = Sheet(half, shape == Shape.Circle ? -length : 0, length, ground, shape == Shape.Circle && edge is not null); GlobalTransform = Transform3D.Identity;
         _look.SetShaderParameter("shape", (int)shape); _look.SetShaderParameter("size", new Vector2(shape == Shape.Cone ? Mathf.DegToRad(width) : half, length));
-        _look.SetShaderParameter("tint", tint); _look.SetShaderParameter("star", star);
+        _look.SetShaderParameter("tint", tint); _look.SetShaderParameter("star", star); _look.SetShaderParameter("edge_tint", edge ?? tint); _look.SetShaderParameter("bold", edge is null ? 0f : 1f);
     }
 
     /// <summary>Where it lies. Its owner lays it down again after loading, from its own move.</summary>
@@ -43,7 +46,7 @@ public sealed partial class Mark : MeshInstance3D
     }
 
     /// <summary>A sheet that follows the ground. UV is meters: across, and away from the creature.</summary>
-    private ArrayMesh Sheet(float half, float near, float far, Func<float, float, float> ground)
+    private ArrayMesh Sheet(float half, float near, float far, Func<float, float, float> ground, bool curtain)
     {
         int along = Math.Clamp((int)((far - near) / 0.45f), 4, 24), across = Math.Clamp((int)(half * 2 / 0.45f), 4, 24);
         var f = new Vector3(MathF.Sin(_yaw), 0, MathF.Cos(_yaw)); var s = new Vector3(f.Z, 0, -f.X);
@@ -56,6 +59,14 @@ public sealed partial class Mark : MeshInstance3D
             }
         for (var i = 0; i < along; i++)
             for (var j = 0; j < across; j++) { var k = i * (across + 1) + j; idx[t++] = k; idx[t++] = k + 1; idx[t++] = k + across + 1; idx[t++] = k + 1; idx[t++] = k + across + 2; idx[t++] = k + across + 1; }
-        return Meshes.Of(v, null, null, uv, idx);
+        if (!curtain) return Meshes.Of(v, null, null, uv, idx);
+        const int posts = 64; var at = v.Length; var v2 = new Vector3[at + (posts + 1) * 2]; var uv2 = new Vector2[v2.Length]; var idx2 = new int[idx.Length + posts * 6]; v.CopyTo(v2, 0); uv.CopyTo(uv2, 0); idx.CopyTo(idx2, 0);
+        for (var i = 0; i <= posts; i++)
+        {
+            var a = i * Mathf.Tau / posts; var p = _at + (s * MathF.Sin(a) + f * MathF.Cos(a)) * far; p.Y = ground(p.X, p.Z) + 0.05f;
+            v2[at + i * 2] = p; v2[at + i * 2 + 1] = p + Vector3.Up * Curtain; uv2[at + i * 2] = new Vector2(Upright, 1); uv2[at + i * 2 + 1] = new Vector2(Upright, 0);
+            if (i < posts) { var k = at + i * 2; idx2[t++] = k; idx2[t++] = k + 1; idx2[t++] = k + 2; idx2[t++] = k + 1; idx2[t++] = k + 3; idx2[t++] = k + 2; }
+        }
+        return Meshes.Of(v2, null, null, uv2, idx2);
     }
 }
