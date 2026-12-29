@@ -490,7 +490,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var wanted = steered ? WantedNodes(bot) : null;
         if (wanted is { Count: 0 }) return Travel(bot);   // nothing here helps the goal: move on, as a steered explorer does
         var node = wanted is null ? PickWork(bot, _cfg.Assumed.Bots.ResourcesPerRegion) : wanted[bot.Rng.Next(wanted.Count)];
-        _world?.OnGather(bot);
+        _world?.OnGather(bot, node, IsOre(node));
         LifeEngine.AbsorbMaterial(bot.Life, MaterialKind(bot.Region, node), WorkTier(bot.Region, node), IsOre(node));
         Event(bot, TagsOf("gather"), "gather", WorkRisk(bot), Formulas.Context("gather", $"resource{node}", bot.Region), _cfg.Spec.Affinity.Outcome.Success, WorkEventTier(bot.Region, node));
         AfterAction(bot);
@@ -738,6 +738,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);
         Encounters.Apply(_c, l, res, foes, opts, startFrac, rng);
+        _world?.OnFight(bot, res, st);
         _world?.OnKills(bot, res.Killed, chosen.Party); _world?.OnSpared(bot, res.Spared, chosen.Party);
         if (chosen.Party > 1)
         {

@@ -69,7 +69,7 @@ public sealed partial class LiveCombat
         if (foes.Count == 0) return SkillUse.NoTarget;
         if (!CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
-        LowerGuard(); Pay(id); CurrentSwing = null; BeginBlow(); if (ComesApart(id)) return SkillUse.CameApart;
+        DoesHarm(); LowerGuard(); Pay(id); CurrentSwing = null; BeginBlow(); if (ComesApart(id)) return SkillUse.CameApart;
         var seconds = (id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id)) / _own.Acts(Status);
         _busyUntil = Time + seconds;
         if (id == BattleCry) 

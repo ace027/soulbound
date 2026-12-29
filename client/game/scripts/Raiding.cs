@@ -87,7 +87,7 @@ public partial class Main
         if (_raidStrikesAt <= _fight.Time)
         {
             _raidStrikesAt = _fight.Time + _content.Config.Assumed.Combat.CreatureAttackIntervalSeconds;
-            foreach (var c in foes) if (c.Foe.Fights && !c.Angry) foreach (var i in standing) if (Guard(i).Position.DistanceTo(c.Position) < GuardReach) { c.Swing(Guard(i).Position); Told(Guard(i).Head, _fight.StrikesGuard(c.Foe, i), "ff9d7a"); break; }
+            foreach (var c in foes) if (c.Free) foreach (var i in standing) if (Guard(i).Position.DistanceTo(c.Position) < GuardReach) { c.Swing(Guard(i).Position); Told(Guard(i).Head, _fight.StrikesGuard(c.Foe, i), "ff9d7a"); break; }
         }
         if (_guardsStrikeAt <= _fight.Time)
         {

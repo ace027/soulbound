@@ -58,6 +58,8 @@ public sealed partial class Creature : Actor
     public void Vanish() { Leave(); _dead = LeavesFor; Visible = false; }
     /// <summary>It goes away, without a fight.</summary>
     public void SendOff() { if (_mood is Mood.Dead or Mood.Gone) return; Orders = null; Leave(); }
+    /// <summary>Its hands are free for somebody other than the player: it can act, and either has no fight with the player or lost sight of them.</summary>
+    public bool Free => Foe.Fights && (!Angry || _mood == Mood.Chase && !_fight.Sees(Foe)) && _fight.HelplessFor(Foe) <= 0;
     /// <summary>A blow at somebody other than the player.</summary>
     public void Swing(Vector3 at) { Yaw = YawTo(at - Position); _swinging = 0.55f; Show(Kind.Moves[0].StrikeClip ?? Kind.Moves[0].WindClip, 0.05f); }
     /// <summary>Somebody other than the player struck it.</summary>
@@ -143,8 +145,7 @@ public sealed partial class Creature : Actor
         {
             case Mood.Rest or Mood.Roam when Watch(gap, to, dt): break;   // it saw or heard something
             case Mood.Rest or Mood.Roam when Orders is { } aim:
-                _swinging -= dt; _home = Position; _timer = 3; var on = Flat(aim - Position); _mood = Mood.Rest; if (_swinging > 0) break;
-                TurnToward(YawTo(on), 6, dt); if (on.Length() > 1.7f) { want = Kind.Run * 0.8f; Show(Kind.RunClip, 0.2f, want / Kind.RunPace); } else Show(Kind.Stand, 0.2f);
+                _mood = Mood.Rest; want = GoFor(aim, dt);
                 break;
             case Mood.Rest when _waits: break;   // it stays where the quest needs it
             case Mood.Rest:
@@ -163,7 +164,14 @@ public sealed partial class Creature : Actor
             case Mood.Warn:
                 TurnToward(YawTo(to), 4, dt); Show(Kind.Stand, 0.2f);
                 if (gap > Kind.Notice * 1.25f || OutOfReach()) { Calm(); break; }
+                if (!_fight.Sees(Foe)) { Calm(); break; }
                 if (_timer <= 0) { _fight.Engage(Foe); Hunt(); }
+                break;
+            case Mood.Chase when !_fight.Sees(Foe) && Orders is { } aim:   // it lost the player, but it came for somebody else as well
+                want = GoFor(aim, dt);
+                break;
+            case Mood.Chase when !_fight.Sees(Foe):   // it lost the player: it stands and looks about, but its fight isn't over
+                _timer = Math.Max(_timer, 2); TurnToward(Yaw + Mathf.Sin((float)_fight.Time * 1.6f), 2.5f, dt); Show(Kind.Stand, 0.2f);
                 break;
             case Mood.Chase:
                 if (OutOfReach() || gap > Kind.GiveUp || Flat(_player.Position - _home).Length() > Kind.GiveUp * 1.6f || (!_fight.InFight && _timer <= 0)) { GoHome(); break; }
@@ -171,6 +179,7 @@ public sealed partial class Creature : Actor
                 want = Chase(gap, to, dt);
                 break;
             case Mood.WindUp:
+                if (!_fight.Sees(Foe)) { Hunt(); break; }
                 // For the first half it still turns with the player. After that the mark is a promise.
                 if (_timer > _move.WindUp * 0.45f) { TurnToward(YawTo(to), 4, dt); Lay(); }
                 _mark.Fill(1 - (_timer + _impact) / (_move.WindUp + _impact));
@@ -197,6 +206,14 @@ public sealed partial class Creature : Actor
             Basis = new Basis(up.Cross(f).Normalized(), up, f);
         }
         Hang(dt);
+    }
+
+    /// <summary>On the way to somebody other than the player, or at them. Returns how fast.</summary>
+    private float GoFor(Vector3 aim, float dt)
+    {
+        _swinging -= dt; _home = Position; _timer = 3; var on = Flat(aim - Position); if (_swinging > 0) return 0;
+        TurnToward(YawTo(on), 6, dt); if (on.Length() <= 1.7f) { Show(Kind.Stand, 0.2f); return 0; }
+        var fast = Kind.Run * 0.8f; Show(Kind.RunClip, 0.2f, fast / Kind.RunPace); return fast;
     }
 
     private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
@@ -252,7 +269,7 @@ public sealed partial class Creature : Actor
     private bool Watch(float gap, Vector3 to, float dt)
     {
         if (gap > Kind.Notice * 1.25f && !Hostile) _fight.Forgets(Foe);   // it minds its own business again
-        var near = gap < Kind.Notice && !OutOfReach(); var now = _fight.Watches(Foe, dt, gap, Kind.Notice, OffFace(_player.Position), _player.Speed < 0.3f, Hostile, !OutOfReach() && (!near || Sees()));
+        var near = gap < Kind.Notice && !OutOfReach(); var now = _fight.Watches(Foe, dt, gap, Kind.Notice, OffFace(_player.Position), _player.Speed < 0.3f, Hostile, !OutOfReach() && _fight.Sees(Foe) && (!near || Sees()));
         if (now == Awareness.Wary)
         {
             if (!Wary) { Wary = true; if (!_player.Attacking) { _effects.Wonder(this); if (Hostile) Wondered?.Invoke(this); } }

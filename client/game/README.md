@@ -24,13 +24,13 @@ The first time, run `godot --headless --path client/game --import` before playin
 | Guard | Hold right click | LB |
 | Dodge | Q or Ctrl | B |
 | Jump | Space | A |
-| Use (doors, chests, the core, stalls, people, things on the ground) | E | Y |
+| Use (doors, chests, the core, stalls, people, things on the ground, plants, ore, stations) | E | Y |
 | Use a skill | 1 to 8 | Hold LT (the first four) or RT (the rest), then X, Y, B or A |
 | Skills page (peace only) | B | D-pad right |
 | Weaving page | C | D-pad left |
 | Use an active birthright | F | LB and RB together |
 | Show the next title | T | D-pad up |
-| Use what is on the belt (drink, bandage) | X | RB on its own |
+| Use what is on the belt (drink, throw, bandage) | X | RB on its own |
 | Next thing on the belt | Z | Press right stick |
 | Belongings (peace only) | I | Back (View) |
 | Evolution page (skip the sequence) | R (Space) | D-pad down (A) |
@@ -139,9 +139,23 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Weight.** Over the limit there is no sprint and no dodge. What would go past one and a half times the limit stays on the ground, and so does what the player lays down. It can be picked up for one day of the world, by when the creatures there have returned. Coin always comes along.
 - **Belongings** (I, or Back on a gamepad) is the page for all of it. **Market stalls** in Dawnwick sell common gear and materials, buy at two fifths of the price, and repair.
 - **A weapon's card** says how hard it strikes and how often, in the bag and at the stall.
-- **Not yet:** other potions, food and hunger, recipes, crafting, salvage and repair kits. Light and heavy armor's extra Will waits until techniques carry intents.
+- **Not yet:** light and heavy armor's extra Will waits until techniques carry intents.
 - `src/Soulbound.Rules/Items.cs` knows what things are, cost and do (`Outfit`, `Loot`, `Merchant`), and `LiveGear.cs` is what a player does with them. The numbers are in `spec.items` in `data/config.json`. In the client, `Carrying` ties it together, `BagScreen` is the page and the stall, `ArmScreen` the first weapon, `Piles` what lies on the ground and `Held` what is seen in the hand. Weapons other than the sword are a few plain shapes for now.
-- **A life without things** (`Belongings` is null) fights exactly as before there were any. The simulator still uses that.
+- **A life without things** (`Belongings` is null) fights exactly as before there were any. The simulator uses that, except in its shared world (see "Gathering and crafting").
+
+## Gathering and crafting
+
+- **24 spots** in the Sunfields and one dungeon room give herbs, iron, oak, flax, fish and food. Taking one takes 3 seconds beside it. Moving or a blow breaks it off and nothing is lost. It grows back after two days in the world (80 minutes). 10% also give a shard. Herbalism, Mining and Fishing give a second unit 20% of the time, and Mining raises the shard chance to 15%. `Growing.cs` has the places.
+- **Stations** stand in Dawnwick: a forge (metal), a workbench (wood, leather, cloth), a brewing table and a cooking fire. A second fire burns by the wayshrine. Another forge, workbench and brewing table stand outside the south gate, past Nan Sedge's stall, for those whom the town keeps out. `Stations.cs` has the places.
+- **Work** takes a minute per unit of material and goes on while the player stands there, with the page open or closed. The world doesn't wait: potions wear off and hunger comes. Walking away or a fight stops it. What is done is kept, and the next time it goes on from there. The materials are spent when a piece begins.
+- **How good it gets:** without the craft's skill everything is Crude. With it, a piece comes out as its material aims for (75%) or one lower. The best a craft rank can aim for goes up with the rank, which is the total mastery of all craft skills. One unit of a better material in a Common piece is a gamble: 55% one better, 10% ruined. The page shows the odds and what each result would do before anything is spent.
+- **Recipes:** everyone knows the Common ones. Those for Fine and better are learned from a dungeon's chest (10%), at once. Teachers come later.
+- **Potions:** besides the draughts, Swiftness (speed), Iron-skin Tonic (armor), Smoke Bomb (foes within 5 m lose the player for 4 s), Unseen (10 s, or until anything that harms) Sleep Pollen (the nearest foe within 5 m for 6 s) and the Cooling Draught (heat and lightning come half as often in the Sunfields for 40 minutes, and a hit doesn't go on hurting). All share the 30 second wait. Hiding never ends or wins a fight. A better potion is stronger, or lasts longer if it has no strength.
+- **Food:** any two different ingredients make a dish. The first one decides what it helps for a day: meat health, fish motes, plants rest. Only one meal counts at a time. After three days of play without food, someone is hungry and rests half as fast, and nothing worse. Constructs, spirits and the undead never are.
+- **In the bag:** eat, take a piece of gear apart for half of its material (a Goblin gets three quarters), and mend a piece with a repair kit of its grade in a minute.
+- **Waiting for what they need:** The Warming Draught, Antidote, Calming Incense and the Revival potion can't be made yet, because nothing they do is in the game.
+- `Crafting.cs` in the rules holds recipes, odds and food, `LiveCrafting.cs` what a player does. The numbers are `spec.crafting`, `spec.gathering` and `spec.food` in `data/config.json`, and the recipes in `data/items.json`. In the client, `Working` ties it together and `CraftScreen` is the page. The plants and stations are plain shapes for now.
+- **The simulator** finds, wears, repairs, crafts and sells gear in its shared world (`--phase 2`; `--off gear` leaves it out, `--set meat=0` or `repair-found=0` turn off one part). `SharedGear.cs` lists what it leaves out.
 
 ## Status effects and healing
 
@@ -190,6 +204,8 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **The bell** rings 5 minutes before goblins come up the south road, every second day between 10 and 17 o'clock. From Stage 3 a captain leads them, and every tenth day a Death Knight with skeletons.
 - **The guards win alone**, and no town is lost. Helping for at least half an even share, by blows, by guarding or by dressing wounds, counts as having defended the town: the Human's Hero needs it.
 - **Raiders stop at the gate** and never go after someone who keeps the Peaceful Vow. Once the host is beaten, its leader turns back after 20 seconds unless you fight him. If you are far away or under the ground, the guards hold without you.
+- **Someone at work** at the forge, the workbench or the brewing table outside the gate is out of the raiders' sight and can go on working.
+- **Hiding** from raiders with a Smoke Bomb or an Unseen Potion sends them back to the guards. The same goes for a quest's raiders and whoever walks with you. A raider asleep from Sleep Pollen harms nobody until a guard's blow wakes it.
 - `Raids.cs` holds the rules and `Raiding.cs` the bell, the posts and the fight.
 
 ## Foes who give up
@@ -308,6 +324,8 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--dangers`: lets lightning and heat come, steps aside, stands in it, runs to the town, and prints what worked. It also closes and opens the game while each is on its way. `--dangers-shots=FOLDER` saves pictures; add `--only=lightning-marked` for one of them.
 - `--water`: swims, dives, nearly drowns, drowns, falls into the river and walks its bottom as a Dwarf, and prints what worked. `--water-shots=FOLDER` saves pictures.
 - `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
+- `--crafting`: takes something at every spot, works at every station, eats, takes apart, mends, and uses the new potions. `--crafting-shots=FOLDER` saves pictures of the spots (by material), the stations and their pages, for example `--only=forge,forge-page`.
+- `--gather-hours=3`: someone who only gathers, for that many hours, with nobody in the way. Prints units, walking and waiting. `--sprint`, or `--with=herbalism,mining` for the skills.
 - Without a graphics card, pictures of pages and of the HUD are much faster with `--rendering-method gl_compatibility --rendering-driver opengl3` before the `--`. The ground isn't drawn there.
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays. With `--sneaks` it creeps up behind whatever is calm and strikes from hiding.
@@ -315,7 +333,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
 - `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives, trades at the gate, reads the standing page, and lets foes go or doesn't. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
-- `--quests`: goes every way of every quest with both endings, learns a lesson, saves in the middle of a quest and stands at the gate for raids. About 10 minutes. `--only=fence,saving,pages,raids,champion,hot` for some of it, `--quest-shots=FOLDER` for pictures.
+- `--quests`: goes every way of every quest with both endings, learns a lesson, saves in the middle of a quest and stands at the gate for raids. About 10 minutes. `--only=fence,saving,pages,raids,champion,hot` for some of it, `work` and `hiding` for raids beside the crafting places and with potions, `--quest-shots=FOLDER` for pictures.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
 - `--ready`: skips the first birth and starts at the gate, with what the branches within reach ask for. Works with `--race=dwarf`.
@@ -379,6 +397,8 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
 
 ## Known limits
 
+- Mining asks for 200 ore, and the Sunfields have two iron veins, so one life can't earn it here. It waits for more regions, like the deeds that count ore, gems, metal or kinds of plants for the Slime.
+- Fishing's deed asks for ten kinds of fish, and the Sunfields have three. It waits for more regions.
 - The town's doors don't open, so people go in only by vanishing at their door. The player walks through people. New souls should start in the town instead of at the wayshrine, as the spec says.
 - Time and weather only change the look. The aether shifts in the spec aren't built yet.
 - Guarding spells isn't in the spec. For now a guard works on them, but only melee hits count toward Parry.

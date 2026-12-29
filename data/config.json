@@ -269,6 +269,42 @@
       "worksOn": { "construct": 0, "undead": 0, "homunculus": 2 },
       "firstThings": { "healing_draught": 2 }
     },
+    "crafting": {
+      "_comment": "Numbers tab, Crafting. Only the played game reads this. What goes into what is in items.json. skillAims: a Basic skill brings out Fine at best, the skills it evolves into more.",
+      "rankAims": ["standard", "fine", "masterwork", "legendary", "legendary"],
+      "skillAims": { "basic": "fine", "advanced": "masterwork", "unique": "legendary", "mythic": "legendary" },
+      "gradeRanks": { "food": 1, "common": 1, "shard": 1, "fine": 2, "crystal": 2, "rare": 3, "heart": 3, "epic": 3, "legendary": 4 },
+      "neverMisses": ["epic"],
+      "safe": { "oneLower": 0.25, "asAimed": 0.75 },
+      "risky": { "ruined": 0.1, "twoLower": 0.05, "oneLower": 0.3, "oneHigher": 0.55 },
+      "minutesPerUnit": 1,
+      "shortWork": 0.3333333333333333,
+      "salvage": 0.5,
+      "salvageByRace": { "goblin": 0.75 },
+      "repairMinutes": 1,
+      "recipeInChest": { "shard": 0.1 }
+    },
+    "gathering": {
+      "_comment": "Numbers tab, Loot and gathering. Only the played game reads this.",
+      "seconds": 3,
+      "growsBackDays": 2,
+      "shardChance": 0.1,
+      "secondUnitChance": 0.2,
+      "shardChanceWithSkill": { "ore": 0.15 },
+      "skills": { "plant": "herbalism", "ore": "mining", "fish": "fishing" }
+    },
+    "food": {
+      "_comment": "Numbers tab, Healing, potions and food. Only the played game reads this.",
+      "dishPrice": 5,
+      "cookMinutes": 1,
+      "share": 0.05,
+      "shareWithSkill": 0.1,
+      "lastsDays": 1,
+      "hungryAfterDays": 3,
+      "hungryRest": 0.5,
+      "neverHungry": ["construct", "spirit", "undead"],
+      "helps": { "meat": "health", "fish": "core", "plant": "rest" }
+    },
     "items": {
       "quality": {
         "crude": 0.8,
@@ -281,7 +317,8 @@
       "priceOverMaterials": 2.5,
       "gradePrices": { "common": 10, "fine": 25, "rare": 100, "epic": 250, "legendary": 600, "shard": 15, "crystal": 60, "heart": 1000,
         "potion": 10,
-        "bandage": 4
+        "bandage": 4,
+        "food": 2
       },
       "gradeAims": { "common": "standard", "fine": "fine", "rare": "masterwork", "epic": "masterwork", "legendary": "legendary" },
       "priceOneLower": 0.5,
@@ -1280,8 +1317,8 @@
       "huntFrenzySpeed": 1.25,
       "huntFrenzySeconds": 5,
       "deeds": {
-        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social", "mercy", "trade", "honesty", "cruelty"],
-        "counters": ["kills", "spares", "night_spares", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits", "towns_defended"],
+        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social", "mercy", "trade", "honesty", "cruelty", "crafting"],
+        "counters": ["kills", "spares", "night_spares", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits", "towns_defended", "rare_materials", "ore_absorbs"],
         "distinct": { "species": 8 }
       }
     },
@@ -1365,6 +1402,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Gathering, crafting, potions and food (approved by the review thread, first values, nothing tuned to a simulator target): new blocks spec.crafting, spec.gathering and spec.food, straight from the Numbers tab, which only the played game reads. One of them was changed after a measurement: spec.gathering.growsBackDays from 1 to 2, because the spec contradicted itself. It asked for one day until a spot is back and for 3 minutes per unit, and crafting prices rest on the 3 minutes. Measured with --gather-hours in the played game, one run each, one gatherer, no fights: 134 units in 3 hours (1.3 minutes each) with one day, 80 units in 4 hours (3.0 minutes each) with two. New block assumed.sharedWorld.gear for gear, loot and crafting in the simulator's shared world: ASSUMED which creatures carry arms, that found weapons count as a sword and only light armor is worn, and that every second of a fight wears the weapon. Set once before the first batch. Run 32, 20 paired seeds with and without gear: fighters +99 coin an hour [+95 to +102], stage 5 now 733 against a line of 400, deaths by a Griefer 24.3% against a target of 15% with no clear effect of gear (23.1% without it). The misses are reported, not tuned away.",
       "Quests in the simulator, a trial and off by default (assumed.trials.questsAsWritten, --set quests=1): the bots take the quests and small tasks of data/quests.json as the game pays them, instead of the flat quest income. ASSUMED for it: one quest per 60 minutes of play and one small task per 15, every town offers Dawnwick's list at its own danger tier, raids and quests that ask for material are left out, and vow-keepers only go the ways without a fight. Also assumed.slice.deeds names what quests and raids add to the deeds a form can ask for (trade, honesty, cruelty, towns_defended), which opens the Human's Hero and the Vengeful Revenant. Nothing tuned.",
       "Foes who give up (approved 2026-12-29 by the review thread): new block spec.sparing (below 20% health, half the coin, one in-game day away), from the live spec. ASSUMED: assumed.liveCombat.giveUpGraceSeconds 1, the moment in which blows already on their way do nothing (played game only), and in the simulator each bot lets a foe go as often as its spare affinity says, which --set lets-go=1 replaces. Nothing tuned to a target.",
       "Karma counts deeds (approved 2026-12-29 by the review thread): the karma values moved from assumed.sharedWorld.karma to spec.karma, because the Numbers tab holds them now. No value changed. New there: kindness 1 (one mercy per in-game day) and surrenderedKill 2, both from the spec, and both count at most once per in-game day (the second decided 2026-12-29 by the review thread, after 20 seeds showed nearly every soul at 0.97 cruelty after ten lives without that limit). The soul's tallies no longer add up mercy and cruelty affinity.",
@@ -1473,6 +1511,14 @@
         "drinkPotionBelowHp": 0.35,
         "crafterMaterialStock": 8,
         "crafterShardStock": 2
+      },
+      "gear": {
+        "_comment": "Set once before the first batch and not tuned. No people live in the simulated regions, so the creatures that carry arms by their name stand in for them. Weapons count as a sword, and only light armor is worn, because these fights don't know what mail and plate cost in speed.",
+        "wearers": ["skeleton", "hobgoblin_captain", "death_knight", "winter_fae_knight"],
+        "wears": ["sword", "jerkin"],
+        "blowsThatLand": 1,
+        "repairFound": true,
+        "meat": true
       },
       "pvp": {
         "meetingsPerHourPerPlayer": 0.5,

@@ -12,6 +12,7 @@
       "tags": [
         "beast"
       ],
+      "meat": "wolf_meat",
       "regions": [
         "verdant_deep",
         "frostreach",
@@ -47,6 +48,7 @@
         "beast"
       ],
       "drops": "beast_hide",
+      "meat": "boar_meat",
       "regions": [
         "sunfields",
         "verdant_deep",

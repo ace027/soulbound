@@ -28,6 +28,21 @@ public partial class Main
         Creature First(Kind kind) => _creatures.First(c => c.Kind == kind && c.Room < 0);
         Vector3 To(Vector3 there) => ((there - _player.Position) with { Y = 0 }).Normalized();
         async System.Threading.Tasks.Task Again(string? gift = null) { CloseFallen(); BeginLife(Holding(gift)); _blows.Clear(); await Run(0.2f); }
+        // Those whom the town keeps out: a newborn walks down the road to the trader outside the gate, and works at each of the places there, with the Battlemage standing in the gate.
+        async System.Threading.Tasks.Task WorkOutside()
+        {
+            var attacked = 0; var who = ""; var mage = First(Kind.Battlemage); var post = mage.Position; mage.MoveTo(_world.On(Land.Town.X + 1, Land.Town.Y - 61)); var from = _player.Position; var time = _fight.Time;
+            async System.Threading.Tasks.Task<bool> Walk(Vector3 there, float near) => await Run(80, () => new Intent { Move = To(there) }, () => { if (_fight.InFight) { attacked++; if (who == "") who = string.Join(", ", _creatures.Where(c => c.Angry).Select(c => $" {c.Kind.Id} at {c.Position} while the player was at {_player.Position}")); } return ((there - _player.Position) with { Y = 0 }).Length() < near; });
+            var came = true; foreach (var p in Land.Roads[0].Where(p => p.Y < 185).Append(new Vector2(20, 184))) came &= await Walk(_world.On(p.X, p.Y), 1.5f); Check($"walks from {from} to {_player.Position}, outside the gate, in {_fight.Time - time:0} s, {(who == "" ? "in peace" : "past" + who)}", came && !_player.Down && !_fight.InFight); attacked = 0;   // a wild boar may come at anyone on the road
+            foreach (var (id, make) in new[] { (Crafting.Forge, "sword:iron"), (Crafting.Workbench, "oak_spoon"), (Crafting.BrewingTable, "healing_draught") })
+            {
+                var at = _stations.All.Where(s => s.Id == id).MinBy(s => s.At.DistanceTo(_player.Position))!; var goods = _fight.Life.Belongings!.Goods; goods.Clear(); foreach (var t in _content.Recipes[make].Takes) goods[t.Id] = t.Count; var bag = _fight.Life.Belongings.Bag.Count;
+                var there = at.At + at.Look.GlobalBasis.Z.Normalized() * 1.6f; var reached = await Walk(there, 0.4f); await Run(0.2f); var word = _hud.Offered; await Run(0.1f, () => new Intent { Use = _craft is null }); var open = _craft is not null; if (open) { _craft!.Open.Find(o => o.What.Id == make).On?.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.1f); _craft.Actions.GetValueOrDefault("one")?.EmitSignal(BaseButton.SignalName.Pressed); CloseCraft(); }
+                await Run(0.2f); var began = _fight.Work?.Id == make; await Run(700, until: () => { if (_fight.InFight) attacked++; return _fight.Work is null; }); var made = _fight.Life.Belongings.Bag.Count > bag || goods.Keys.Any(g => _content.Recipes[make].Takes.All(t => t.Id != g));
+                Check($"works outside the gate: {word} at {at.At}, reached {reached} with the player at {_player.Position}, opened {open}, began {began}, made {made}; the Battlemage is {_player.Position.DistanceTo(mage.Position):0} m away and angry {mage.Angry}; moments in a fight: {attacked}", reached && open && began && made && !World.InTown(at.At) && !mage.Angry && attacked == 0);
+            }
+            mage.MoveTo(post);
+        }
         await Frame(); await Frame();
 
         foreach (var race in _content.Config.Assumed.Slice.Races.Select(id => _content.Races[id]))
@@ -80,6 +95,7 @@ public partial class Main
                 await Run(35, () => new Intent { Move = To(road[0]) }, () => { if (road.Count > 1 && ((road[0] - _player.Position) with { Y = 0 }).Length() < 1.5f) road.RemoveAt(0); furthest = Math.Max(furthest, new Vector2(mage.Position.X, mage.Position.Z).DistanceTo(Land.Town)); return !mage.Angry && !World.InTown(_player.Position); }, heal: true);
                 Check($"attacked if it stays {fought}; the mage goes at most {furthest:0} m from the town's middle and gives up {!mage.Angry}, with the player at {_player.Position}", fought && !mage.Angry && furthest < Land.TownRadius - 3);
                 Stand(_world.On(1, 6), 0); await Run(10); Check($"the wayshrine stays safe: in a fight {_fight.InFight}", !_fight.InFight);
+                await Again(); await WorkOutside();
             }
             await Again("wayfinder"); Stand(_world.On(20, 170), 0); await Run(0.2f); Check($"Wayfinder, just outside Dawnwick: {_hud.Way}", _hud.Way.Contains("wayshrine") == barred);
 

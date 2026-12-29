@@ -30,11 +30,11 @@ public sealed partial class LiveCombat
     public bool Flees(Foe foe) => _ailing.TryGetValue(foe, out var a) && a.Flees(Status);
 
     /// <summary>Put an effect on a foe. False if it does nothing to this one, or not again so soon.</summary>
-    public bool Inflict(Foe foe, string effect, double power = 0, int stacks = 1)
+    public bool Inflict(Foe foe, string effect, double power = 0, int stacks = 1, double longer = 1)
     {
         var def = Status.Effects[effect]; if (!foe.Fights || Fallen || def.NotOn.Contains(foe.Def.Tier)) return false;
         Join(foe); if (!_ailing.TryGetValue(foe, out var a)) _ailing[foe] = a = new Ailing();
-        if (a.Begin(Status, effect, Time, power, stacks, def.Control ? Status.ControlOnTier.GetValueOrDefault(foe.Def.Tier, 1) : 1) <= 0) return false;
+        if (a.Begin(Status, effect, Time, power, stacks, longer * (def.Control ? Status.ControlOnTier.GetValueOrDefault(foe.Def.Tier, 1) : 1)) <= 0) return false;
         if (def.Helpless) foe.NextAttack = Math.Max(foe.NextAttack, a.Running[effect].Until);
         Struck?.Invoke(foe, effect);
         return true;
@@ -114,7 +114,7 @@ public sealed partial class LiveCombat
     /// <summary>An effect hurts the player again. It can kill, but only in a fight.</summary>
     private void Linger(string id, Ailment it)
     {
-        var stats = LifeEngine.Derive(Life); var damage = Formulas.Damage(Spec.Combat, it.Power * it.Stacks, it.By?.Lf ?? 1, Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor)) * Variance();
+        var stats = LifeEngine.Derive(Life); var damage = Formulas.Damage(Spec.Combat, it.Power * it.Stacks, it.By?.Lf ?? 1, Formulas.Mitigation(Spec.Combat, stats.Armor + BoostOf("armor") * stats.AttackScalar, stats.LevelFactor)) * Variance();
         if (id == "burn" && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - _c.Config.Assumed.SkillEffects.FireResistanceReduction;
         damage -= WardTakes(damage); _meldedUntil = 0; Wake();
         Life.Hp = Math.Max(!InFight || it.By is { } by && GiftKeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); Harmed?.Invoke(null, id, damage);

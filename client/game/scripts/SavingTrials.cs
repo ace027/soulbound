@@ -65,6 +65,16 @@ public partial class Main
                 if (step == "talk-again") { var again = _talk!.Choices["ask.news"]; Must(again.Disabled || _fight.Life.People[posy.Def.Id].Told.Contains("news"), "the same can't be tried again today"); _talk.Close(); break; }
                 await Hit(_talk!.Choices["ask.news"]); await Wait(0.1); await Hit(_talk.Choices["threaten"]); Must(_fight.Life.People[posy.Def.Id].Asked.ContainsKey("news"), $"she answers: {_talk.Says}"); GD.Print(Knows()); OS.Kill(OS.GetProcessId()); break;
 
+            // ---- work at a station, and something being picked ----
+            case "work": case "work-again":
+                await Back(); var bag = _fight.Life.Belongings!; string Bench() => $"At the bench: {_fight.Work?.Id}, {_fight.WorkLeft} more, {string.Join(" ", bag.Goods.OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Value}"))}, {(_fight.Work is null ? 0 : _fight.Life.Begun[_fight.Work.Id]):0.0} s done";
+                if (step == "work-again") { GD.Print(Bench()); Must(_station?.Id == Crafting.Workbench, "still at the workbench"); await Until(() => _fight.Work is null, 60); Must(bag.Goods.GetValueOrDefault("bandage") == 3, $"and the work is finished: {Bench()}"); break; }
+                bag.Goods.Clear(); bag.Goods["linen"] = 1; _station = _stations.All.First(s => s.Id == Crafting.Workbench); Stand(_station.At + _station.Look.GlobalBasis.Z.Normalized() * 1.6f, 0); _workAt = _player.Position; Must(_fight.StartWork("bandage", 1) == WorkUse.Ready, "bandages are begun"); await Wait(20); GD.Print(Bench()); break;
+            case "pick": case "pick-again":
+                await Back(); var wort = _growing.All.First(s => s.Material == "sunwort"); bag = _fight.Life.Belongings!; string Picking() => $"By the herb: {_fight.Gathering}, {_fight.GatheringShare:0.0} done"; if (step == "pick-again") { GD.Print(Picking()); await Until(() => _fight.Gathering is null, 12); Must(bag.Goods.GetValueOrDefault("sunwort") == 1 && !_growing.Here(wort), "it is picked, and the spot is empty"); break; }
+                bag.Goods.Clear(); Stand(wort.At + new Vector3(1.2f, 0, 0), -Mathf.Pi / 2); await Wait(0.3); await Press(Key.E); await Wait(1); Must(_fight.Gathering == "sunwort", "it is being picked"); GD.Print(Picking()); break;
+            case "picked": await Back(); wort = _growing.All.First(s => s.Material == "sunwort"); Must(!_growing.Here(wort) && wort.Back > _world.Age, $"the spot is still empty, for {wort.Back - _world.Age:0} s"); break;
+
             // ---- fallen ----
             case "fall":
                 await Back(); await Fight(3); _fight.Life.Hp = 0.5; await Until(() => _fallen is not null); await Wait(3.5); var left = _fight.RevivalSecondsLeft; AskToClose(); await Wait(0.3);

@@ -117,8 +117,8 @@ public partial class Hud : CanvasLayer
 
         _land.Text = Danger(fight); ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
 
-        if (_unlockAge > 9 && _told.TryDequeue(out var told)) { (_unlockHead.Text, _unlockName.Text, _unlockHow.Text, _unlockWhat.Text) = told; _unlockHow.Visible = told.How != ""; _unlockAge = 0; }
-        _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);
+        if (Visible && _unlockAge > 9 && _told.TryDequeue(out var told)) { (_unlockHead.Text, _unlockName.Text, _unlockHow.Text, _unlockWhat.Text) = told; _unlockHow.Visible = told.How != ""; _unlockAge = 0; }
+        if (Visible) _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);
         _noticeAge += dt; _notice.Modulate = new Color(1, 1, 1, Mathf.Clamp(Mathf.Min(_noticeAge * 5, (2.6f - _noticeAge) * 2), 0, 1));
         _keysAge += dt; _keys.Modulate = new Color(1, 1, 1, Mathf.Clamp(22 - _keysAge, 0, 1));
     }
@@ -181,7 +181,7 @@ public partial class Hud : CanvasLayer
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
         var lasting = fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
-        var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var meld = fight.Melded ? Ui("skill.meld_left", $"{Math.Ceiling(fight.MeldSecondsLeft):0}") : ""; var low = fight.Sneaking ? Ui(fight.Dim ? "sneaking_dim" : "sneaking") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; _state.Text = string.Join("     ", new[] { low, lasting, shield, meld, mending }.Where(s => s != ""));
+        var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var meld = fight.Melded ? Ui("skill.meld_left", $"{Math.Ceiling(fight.MeldSecondsLeft):0}") : ""; var low = fight.Sneaking ? Ui(fight.Dim ? "sneaking_dim" : "sneaking") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; var potion = fight.Boost is { } boost ? Ui($"potion.{boost}", $"{Math.Ceiling(fight.BoostFor):0}") : ""; var hungry = Food.Hungry(fight.Life) ? Ui("food.hungry") : ""; _state.Text = string.Join("     ", new[] { low, lasting, shield, meld, mending, potion, hungry }.Where(s => s != ""));
     }
 
     /// <summary>A skill is lit while there is enough to pay for it: gold for Will, the aspect's own color for motes. The second four places only show once they hold something.</summary>
@@ -208,6 +208,10 @@ public partial class Hud : CanvasLayer
     private void ShowCast(LiveCombat fight)
     {
         if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
+        if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
+        if (fight.Work is { } work) { Doing(Ui("craft.at_work", work.Gear is { } g ? Things.Name(_content, g) : _content.Name("material", work.Makes)), fight.WorkShare(work)); return; }
+        if (fight.Repairing is { } mended) { Doing(Ui("craft.repairing", Things.Name(_content, mended)), fight.RepairShare); return; }
+        void Doing(string words, double share) { _castBox.Visible = true; _castName.Text = words; _castName.Modulate = Gold; _castBar.Set(share, 9); }
         _castBox.Visible = fight.Casting && fight.CurrentTechnique!.Id == fight.Learning; if (!_castBox.Visible) return;
         _castName.Text = _content.Name("skill", fight.Learning!); _castName.Modulate = Aspects.Tint(_content.Skills[fight.Learning!].Aspect); _castBar.Set(fight.CastShare, 9);
     }
@@ -306,6 +310,9 @@ public partial class Hud : CanvasLayer
         _foundAge += dt; foreach (var (line, until) in _finds) line.Modulate = new Color(1, 1, 1, Mathf.Clamp(until - _foundAge, 0, 1));
         while (_finds.TryPeek(out var first) && first.Until <= _foundAge) { _finds.Dequeue(); first.Line.QueueFree(); }
     }
+    /// <summary>The line under the bars: what lasts for a while, for the tests.</summary>
+    internal string State => _state.Text;
+    internal string Doing => _castBox.Visible ? _castName.Text : "";
     /// <summary>What is worn and broken, as long as it is, for the tests.</summary>
     internal string Broken => _broken.Text;
     /// <summary>The lines that show right now, for the tests.</summary>

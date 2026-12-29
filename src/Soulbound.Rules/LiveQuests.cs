@@ -108,7 +108,7 @@ public sealed partial class LiveCombat
     /// <summary>A foe strikes the one brought along. Returns the harm, or 0 if nobody is.</summary>
     public double StrikesCompanion(HeldQuest q, Foe foe)
     {
-        if (q.Health <= 0) return 0;
+        if (q.Health <= 0 || HelplessFor(foe) > 0) return 0;
         var harm = BlowOf(foe) * Variance();
         q.Parts.Add("attacked"); q.Health = Math.Max(0, q.Health - harm); if (q.Health <= 0) Lose(q);
         return harm;

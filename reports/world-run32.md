@@ -1,111 +1,153 @@
-# Shared world batch: run 32, the newest game (critical hits, foes who give up, karma from deeds)
+# Shared world batch: run 32, gear, loot and crafting (dev 347a168)
 
 20 seeds, median across seeds with the 90% range (5th to 95th percentile). "Sample" is the number of lives, attacks or deaths behind the row across the batch; fewer than 100 is marked too few.
 
 | Metric | Median [90% range] | Sample |
 |---|---|---|
-| all: lives ended by a hazard | 4.1% [3.8% to 4.3%] | 287,376 |
-| Peaceful: lives ended by a hazard | 1.1% [0.7% to 1.7%] | 20,086 |
-| deaths: by a Griefer | 23.6% [21.2% to 26.3%] | 36,160 |
-| deaths: by any player | 33.8% [31.3% to 36.3%] | 36,160 |
-| deaths: in a fight with a creature | 33.8% [32.6% to 35.4%] | 36,160 |
-| Griefer kills per Griefer play hour | 0.02 [0.02 to 0.02] | 8,631 |
-| Griefer kills per play hour that would just meet the 15% target | 0.01 [0.01 to 0.01] | 36,160 |
-| Griefer attacks that kill | 3.8% [3.5% to 4.1%] | 218,429 |
-| Griefer attacks the victim gets away from | 94.6% [94.3% to 94.9%] | 218,429 |
-| attacks avoided by seeing them coming | 46.1% [45.7% to 46.6%] | 559,638 |
-| Griefer kills: median level gap | 7.0 [6.0 to 7.0] | 8,329 |
-| Griefer kills that count as much weaker: 2+ stages below | 8.1% [5.1% to 10.3%] | 8,329 |
-| Griefer kills that count as much weaker: 1+ stage below | 38.6% [34.3% to 41.9%] | 8,329 |
-| Griefer kills that count as much weaker: 10+ levels below (the rule) | 31.5% [26.8% to 35.0%] | 8,329 |
-| Griefer kills: victim below level 10 (reborn souls) | 4.3% [3.1% to 5.6%] | 8,329 |
-| even player fight to the death: median seconds | 15.0 [14.5 to 15.0] | 8,423 |
-| player bounties paid | 0.0 [0.0 to 1.0] | 12,254 |
-| fighter: median life h | 16.4 [16.3 to 16.5] | 130,221 |
-| fighter: killed by a player, per 100 h | 0.38 [0.35 to 0.40] | 130,221 |
-| fighter: reached Stage 2 | 83.0% [82.5% to 83.8%] | 130,221 |
-| fighter: median h to Stage 2 | 1.9 [1.9 to 2.0] | 108,241 |
-| explorer: median life h | 17.7 [17.6 to 17.9] | 57,424 |
-| explorer: killed by a player, per 100 h | 0.13 [0.11 to 0.17] | 57,424 |
-| explorer: reached Stage 2 | 81.5% [80.7% to 82.6%] | 57,424 |
-| explorer: median h to Stage 2 | 2.3 [2.3 to 2.4] | 46,880 |
-| crafter: median life h | 18.7 [18.4 to 18.9] | 35,395 |
-| crafter: killed by a player, per 100 h | 0.09 [0.06 to 0.11] | 35,395 |
-| crafter: reached Stage 2 | 88.5% [87.6% to 89.5%] | 35,395 |
-| crafter: median h to Stage 2 | 3.2 [3.1 to 3.3] | 31,309 |
-| peaceful: median life h | 18.6 [18.4 to 18.9] | 20,086 |
-| peaceful: killed by a player, per 100 h | 0.01 [0.00 to 0.03] | 20,086 |
-| peaceful: reached Stage 2 | 84.6% [83.4% to 86.4%] | 20,086 |
-| peaceful: median h to Stage 2 | 3.2 [3.1 to 3.3] | 17,027 |
-| casual: median life h | 18.2 [18.0 to 18.5] | 18,108 |
-| casual: killed by a player, per 100 h | 0.03 [0.01 to 0.07] | 18,108 |
-| casual: reached Stage 2 | 82.0% [80.7% to 83.4%] | 18,108 |
-| casual: median h to Stage 2 | 3.3 [3.2 to 3.4] | 14,827 |
-| griefer: median life h | 16.5 [16.3 to 16.7] | 26,142 |
-| griefer: killed by a player, per 100 h | 0.56 [0.50 to 0.67] | 26,142 |
-| griefer: reached Stage 2 | 79.1% [77.6% to 80.6%] | 26,142 |
-| griefer: median h to Stage 2 | 2.5 [2.4 to 2.6] | 20,677 |
-| life: median h, all lives | 17.3 [17.2 to 17.3] | 287,376 |
-| life: share between 6 and 25 h | 85.4% [85.0% to 85.8%] | 287,376 |
-| where lives end: share in Stages 3 to 5 | 21.0% [20.4% to 21.6%] | 287,376 |
-| crafters and casuals with the vow: killed by a player, per 100 h | 0.01 [0.00 to 0.03] | 13,501 |
-| crafters and casuals without the vow: killed by a player, per 100 h | 0.09 [0.06 to 0.12] | 40,002 |
-| the vow, with minus without | -0.08 [-0.11 to -0.05] | 33,587 |
-| vow-keepers killed | too few | 74 |
-| mercy pull at the end of a life, Griefers (0 to 1) | 0.64 [0.63 to 0.65] | 26,142 |
-| cruelty pull at the end of a life, Griefers (0 to 1) | 0.90 [0.90 to 0.90] | 26,142 |
-| reborn as a Monster, Griefers | 19.2% [17.3% to 20.4%] | 24,962 |
-| mercy pull at the end of a life, everyone else (0 to 1) | 0.66 [0.66 to 0.67] | 261,234 |
-| cruelty pull at the end of a life, everyone else (0 to 1) | 0.84 [0.84 to 0.84] | 261,234 |
-| reborn as a Monster, everyone else | 18.1% [17.9% to 18.6%] | 242,414 |
-| mercy pull after ten lives, the lowest tenth of souls | 0.50 [0.50 to 0.51] | 14,220 |
-| mercy pull after ten lives, the middle soul | 0.70 [0.70 to 0.71] | 14,220 |
-| mercy pull after ten lives, the highest tenth of souls | 0.76 [0.76 to 0.76] | 14,220 |
-| mercy pull after ten lives, fighter | 0.74 [0.74 to 0.74] | 5,900 |
-| mercy pull after ten lives, explorer | 0.71 [0.70 to 0.71] | 3,518 |
-| mercy pull after ten lives, crafter | 0.50 [0.49 to 0.51] | 2,454 |
-| mercy pull after ten lives, peaceful | 0.67 [0.65 to 0.67] | 1,168 |
+| all: lives ended by a hazard | 4.1% [3.9% to 4.5%] | 287,964 |
+| Peaceful: lives ended by a hazard | 0.9% [0.6% to 1.4%] | 20,073 |
+| deaths: by a Griefer | 24.3% [21.4% to 26.2%] | 37,613 |
+| deaths: by any player | 34.8% [32.4% to 36.8%] | 37,613 |
+| deaths: in a fight with a creature | 33.6% [32.4% to 35.8%] | 37,613 |
+| Griefer kills per Griefer play hour | 0.02 [0.02 to 0.02] | 9,055 |
+| Griefer kills per play hour that would just meet the 15% target | 0.01 [0.01 to 0.01] | 37,613 |
+| Griefer attacks that kill | 4.1% [3.6% to 4.4%] | 215,351 |
+| Griefer attacks the victim gets away from | 94.3% [93.9% to 94.8%] | 215,351 |
+| attacks avoided by seeing them coming | 46.2% [45.8% to 46.8%] | 553,534 |
+| Griefer kills: median level gap | 7.0 [7.0 to 8.0] | 8,731 |
+| Griefer kills that count as much weaker: 2+ stages below | 9.7% [7.5% to 13.0%] | 8,731 |
+| Griefer kills that count as much weaker: 1+ stage below | 40.9% [37.1% to 44.2%] | 8,731 |
+| Griefer kills that count as much weaker: 10+ levels below (the rule) | 33.7% [31.2% to 37.5%] | 8,731 |
+| Griefer kills: victim below level 10 (reborn souls) | 3.8% [2.2% to 4.9%] | 8,731 |
+| even player fight to the death: median seconds | 14.0 [13.0 to 15.0] | 8,598 |
+| player bounties paid | 1.0 [0.0 to 1.1] | 12,994 |
+| fighter: median life h | 16.4 [16.3 to 16.5] | 130,627 |
+| fighter: killed by a player, per 100 h | 0.40 [0.37 to 0.43] | 130,627 |
+| fighter: reached Stage 2 | 82.3% [81.1% to 82.9%] | 130,627 |
+| fighter: median h to Stage 2 | 1.9 [1.9 to 2.0] | 107,287 |
+| explorer: median life h | 17.8 [17.6 to 17.9] | 57,387 |
+| explorer: killed by a player, per 100 h | 0.15 [0.12 to 0.18] | 57,387 |
+| explorer: reached Stage 2 | 82.0% [81.2% to 82.7%] | 57,387 |
+| explorer: median h to Stage 2 | 2.4 [2.3 to 2.4] | 47,041 |
+| crafter: median life h | 18.8 [18.5 to 19.0] | 35,147 |
+| crafter: killed by a player, per 100 h | 0.09 [0.07 to 0.11] | 35,147 |
+| crafter: reached Stage 2 | 89.5% [88.6% to 90.4%] | 35,147 |
+| crafter: median h to Stage 2 | 3.2 [3.1 to 3.3] | 31,457 |
+| peaceful: median life h | 18.8 [18.4 to 19.0] | 20,073 |
+| peaceful: killed by a player, per 100 h | 0.02 [0.01 to 0.04] | 20,073 |
+| peaceful: reached Stage 2 | 84.7% [84.0% to 86.9%] | 20,073 |
+| peaceful: median h to Stage 2 | 3.2 [3.1 to 3.4] | 17,062 |
+| casual: median life h | 18.2 [17.9 to 18.5] | 18,057 |
+| casual: killed by a player, per 100 h | 0.05 [0.03 to 0.07] | 18,057 |
+| casual: reached Stage 2 | 82.5% [81.0% to 84.5%] | 18,057 |
+| casual: median h to Stage 2 | 3.3 [3.2 to 3.4] | 14,891 |
+| griefer: median life h | 16.4 [16.2 to 16.6] | 26,673 |
+| griefer: killed by a player, per 100 h | 0.60 [0.43 to 0.66] | 26,673 |
+| griefer: reached Stage 2 | 76.8% [75.5% to 78.1%] | 26,673 |
+| griefer: median h to Stage 2 | 2.5 [2.4 to 2.5] | 20,472 |
+| life: median h, all lives | 17.2 [17.2 to 17.3] | 287,964 |
+| life: share between 6 and 25 h | 84.7% [84.5% to 85.0%] | 287,964 |
+| where lives end: share in Stages 3 to 5 | 21.3% [20.9% to 21.7%] | 287,964 |
+| crafters and casuals with the vow: killed by a player, per 100 h | 0.02 [0.00 to 0.04] | 13,381 |
+| crafters and casuals without the vow: killed by a player, per 100 h | 0.10 [0.08 to 0.13] | 39,823 |
+| the vow, with minus without | -0.08 [-0.12 to -0.05] | 33,454 |
+| vow-keepers killed | 6.0 [3.0 to 10.0] | 118 |
+| mercy pull at the end of a life, Griefers (0 to 1) | 0.64 [0.63 to 0.66] | 26,673 |
+| cruelty pull at the end of a life, Griefers (0 to 1) | 0.90 [0.90 to 0.90] | 26,673 |
+| reborn as a Monster, Griefers | 18.8% [17.7% to 20.9%] | 25,493 |
+| mercy pull at the end of a life, everyone else (0 to 1) | 0.67 [0.66 to 0.67] | 261,291 |
+| cruelty pull at the end of a life, everyone else (0 to 1) | 0.84 [0.84 to 0.84] | 261,291 |
+| reborn as a Monster, everyone else | 18.2% [17.8% to 18.7%] | 242,471 |
+| mercy pull after ten lives, the lowest tenth of souls | 0.50 [0.49 to 0.51] | 14,229 |
+| mercy pull after ten lives, the middle soul | 0.70 [0.70 to 0.71] | 14,229 |
+| mercy pull after ten lives, the highest tenth of souls | 0.76 [0.76 to 0.77] | 14,229 |
+| mercy pull after ten lives, fighter | 0.74 [0.73 to 0.74] | 5,900 |
+| mercy pull after ten lives, explorer | 0.71 [0.70 to 0.71] | 3,519 |
+| mercy pull after ten lives, crafter | 0.49 [0.49 to 0.50] | 2,450 |
+| mercy pull after ten lives, peaceful | 0.66 [0.66 to 0.67] | 1,180 |
 | mercy pull after ten lives, casual | too few | 0 |
 | mercy pull after ten lives, griefer | 0.61 [0.60 to 0.62] | 1,180 |
-| cruelty pull after ten lives, the lowest tenth of souls | 0.70 [0.69 to 0.71] | 14,220 |
-| cruelty pull after ten lives, the middle soul | 0.88 [0.88 to 0.88] | 14,220 |
-| cruelty pull after ten lives, the highest tenth of souls | 0.91 [0.91 to 0.91] | 14,220 |
+| cruelty pull after ten lives, the lowest tenth of souls | 0.70 [0.68 to 0.71] | 14,229 |
+| cruelty pull after ten lives, the middle soul | 0.88 [0.88 to 0.88] | 14,229 |
+| cruelty pull after ten lives, the highest tenth of souls | 0.91 [0.91 to 0.92] | 14,229 |
 | cruelty pull after ten lives, fighter | 0.91 [0.90 to 0.91] | 5,900 |
-| cruelty pull after ten lives, explorer | 0.86 [0.86 to 0.86] | 3,518 |
-| cruelty pull after ten lives, crafter | 0.76 [0.75 to 0.76] | 2,454 |
-| cruelty pull after ten lives, peaceful | 0.00 [0.00 to 0.00] | 1,168 |
+| cruelty pull after ten lives, explorer | 0.86 [0.86 to 0.87] | 3,519 |
+| cruelty pull after ten lives, crafter | 0.75 [0.75 to 0.76] | 2,450 |
+| cruelty pull after ten lives, peaceful | 0.00 [0.00 to 0.00] | 1,180 |
 | cruelty pull after ten lives, casual | too few | 0 |
 | cruelty pull after ten lives, griefer | 0.89 [0.88 to 0.89] | 1,180 |
-| reborn as a Humanoid | 21.2% [20.6% to 22.0%] | 267,376 |
-| reborn as a Spirit | 18.1% [17.5% to 18.9%] | 267,376 |
-| reborn as a Monster | 18.2% [18.0% to 18.8%] | 267,376 |
-| reborn as an Undead | 17.9% [17.4% to 18.3%] | 267,376 |
-| prices at the end, start = 1 | 0.67 [0.66 to 0.67] | 287,376 |
-| fastest price rise, per in-game week | 0.1% [0.1% to 0.1%] | 287,376 |
-| weapon: end price | 54.4 [53.7 to 55.8] | 287,376 |
-| potion: end price | 12.0 [11.5 to 12.3] | 287,376 |
-| shard: end price | 8.0 [7.8 to 8.2] | 287,376 |
-| material: end price | 5.7 [5.5 to 5.9] | 287,376 |
-| coin made: creature drops | 69.0% [68.8% to 69.2%] | 287,376 |
-| coin made: quests | 19.8% [19.6% to 20.0%] | 287,376 |
-| coin made: sold to NPCs | 11.2% [11.1% to 11.3%] | 287,376 |
-| coin made: player bounties | 0.0% [0.0% to 0.0%] | 287,376 |
-| coin removed, as a share of coin made: repairs | 0.0% [0.0% to 0.0%] | 287,376 |
-| coin removed, as a share of coin made: market tax | 0.2% [0.2% to 0.2%] | 287,376 |
-| coin removed, as a share of coin made: bought from NPCs | 3.0% [2.9% to 3.1%] | 287,376 |
-| coin removed, as a share of coin made: lost at death | 93.5% [93.3% to 93.7%] | 287,376 |
-| coin held per player, day 30 | 1,549.1 [1,469.3 to 1,631.5] | 287,376 |
-| coin held per player, day 60 | 1,565.0 [1,464.5 to 1,649.9] | 287,376 |
-| coin held per player, day 90 | 1,538.7 [1,466.4 to 1,625.0] | 287,376 |
-| coin per hour, Stage 1 | 167.4 [165.1 to 169.8] | 287,376 |
-| coin per hour, Stage 2 | 239.3 [237.6 to 241.3] | 238,961 |
-| coin per hour, Stage 3 | 276.4 [272.8 to 280.2] | 60,342 |
-| coin per hour, Stage 4 | 207.5 [201.6 to 217.1] | 9,062 |
-| coin per hour, Stage 5 | 577.6 [558.7 to 606.4] | 2,517 |
-| coin per hour, Stage 6 | too few | 3 |
-| coin per hour, fighter | 363.7 [362.6 to 366.3] | 130,221 |
-| coin per hour, explorer | 106.1 [104.4 to 107.9] | 57,424 |
-| coin per hour, crafter | 151.8 [150.5 to 153.5] | 35,395 |
-| coin per hour, peaceful | 73.1 [71.4 to 74.4] | 20,086 |
-| coin per hour, casual | 107.0 [105.3 to 110.3] | 18,108 |
-| coin per hour, griefer | 195.7 [192.7 to 198.0] | 26,142 |
+| reborn as a Humanoid | 21.3% [20.7% to 22.0%] | 267,964 |
+| reborn as a Spirit | 18.1% [17.6% to 18.5%] | 267,964 |
+| reborn as a Monster | 18.2% [18.0% to 18.8%] | 267,964 |
+| reborn as an Undead | 17.8% [17.2% to 18.5%] | 267,964 |
+| prices at the end, start = 1 | 0.79 [0.78 to 0.80] | 287,964 |
+| fastest price rise, per in-game week | 0.1% [0.1% to 0.1%] | 287,964 |
+| weapon: end price | 53.9 [52.3 to 57.0] | 287,964 |
+| potion: end price | 12.2 [11.7 to 12.6] | 287,964 |
+| shard: end price | 11.1 [10.6 to 11.7] | 287,964 |
+| material: end price | 7.9 [7.6 to 8.4] | 287,964 |
+| coin made: creature drops | 56.9% [56.8% to 57.2%] | 287,964 |
+| coin made: quests | 16.1% [16.0% to 16.3%] | 287,964 |
+| coin made: sold to NPCs | 26.9% [26.7% to 27.1%] | 287,964 |
+| coin made: player bounties | 0.0% [0.0% to 0.0%] | 287,964 |
+| coin removed, as a share of coin made: repairs | 0.9% [0.9% to 0.9%] | 287,964 |
+| coin removed, as a share of coin made: market tax | 0.3% [0.3% to 0.3%] | 287,964 |
+| coin removed, as a share of coin made: bought from NPCs | 2.5% [2.5% to 2.6%] | 287,964 |
+| coin removed, as a share of coin made: lost at death | 92.6% [92.5% to 92.8%] | 287,964 |
+| coin held per player, day 30 | 1,781.2 [1,683.5 to 1,904.7] | 287,964 |
+| coin held per player, day 60 | 1,804.7 [1,717.6 to 1,870.7] | 287,964 |
+| coin held per player, day 90 | 1,816.4 [1,715.5 to 1,897.7] | 287,964 |
+| coin per hour, Stage 1 | 196.7 [194.6 to 201.2] | 287,964 |
+| coin per hour, Stage 2 | 300.1 [297.7 to 303.3] | 238,210 |
+| coin per hour, Stage 3 | 366.7 [359.1 to 372.2] | 61,272 |
+| coin per hour, Stage 4 | 247.4 [232.3 to 257.7] | 9,060 |
+| coin per hour, Stage 5 | 733.1 [685.9 to 769.7] | 2,578 |
+| coin per hour, Stage 6 | too few | 2 |
+| coin per hour, fighter | 461.8 [459.3 to 466.3] | 130,627 |
+| coin per hour, explorer | 126.5 [124.3 to 129.5] | 57,387 |
+| coin per hour, crafter | 195.1 [193.6 to 196.9] | 35,147 |
+| coin per hour, peaceful | 78.4 [76.4 to 80.3] | 20,073 |
+| coin per hour, casual | 120.9 [117.6 to 123.4] | 18,057 |
+| coin per hour, griefer | 244.3 [238.5 to 249.8] | 26,673 |
+| coin per hour, fighters over peaceful players | 5.89 [5.74 to 6.09] | 20,073 |
+| clay_golem: reached Stage 2 | 14.0% [12.6% to 16.2%] | 8,198 |
+| living_armor: reached Stage 2 | 2.7% [1.5% to 4.0%] | 5,484 |
+| goblin: reached Stage 2 | 98.5% [97.6% to 99.1%] | 14,964 |
+| coin per hour from gear found, fighter | 22.4 [21.3 to 23.5] | 130,627 |
+| coin per hour from repairs of found gear, fighter | -3.5 [-3.7 to -3.3] | 130,627 |
+| coin per hour from gear made, fighter | 1.9 [1.8 to 1.9] | 130,627 |
+| coin per hour from materials and crystals, fighter | 63.9 [63.0 to 65.0] | 130,627 |
+| coin per hour from meat, fighter | 15.4 [15.1 to 15.6] | 130,627 |
+| coin per hour from gear found, explorer | 2.9 [2.7 to 3.1] | 57,387 |
+| coin per hour from repairs of found gear, explorer | -0.5 [-0.5 to -0.4] | 57,387 |
+| coin per hour from gear made, explorer | 3.0 [2.9 to 3.1] | 57,387 |
+| coin per hour from materials and crystals, explorer | 10.6 [10.1 to 10.9] | 57,387 |
+| coin per hour from meat, explorer | 3.5 [3.3 to 3.7] | 57,387 |
+| coin per hour from gear found, crafter | 1.0 [0.9 to 1.1] | 35,147 |
+| coin per hour from repairs of found gear, crafter | -0.2 [-0.2 to -0.1] | 35,147 |
+| coin per hour from gear made, crafter | 29.0 [28.8 to 29.3] | 35,147 |
+| coin per hour from materials and crystals, crafter | 2.5 [2.4 to 2.6] | 35,147 |
+| coin per hour from meat, crafter | 1.1 [1.0 to 1.1] | 35,147 |
+| coin per hour from gear found, peaceful | 0.0 [0.0 to 0.0] | 20,073 |
+| coin per hour from repairs of found gear, peaceful | 0.0 [0.0 to 0.0] | 20,073 |
+| coin per hour from gear made, peaceful | 1.5 [1.4 to 1.7] | 20,073 |
+| coin per hour from materials and crystals, peaceful | 0.0 [0.0 to 0.0] | 20,073 |
+| coin per hour from meat, peaceful | 0.0 [0.0 to 0.0] | 20,073 |
+| coin per hour from gear found, casual | 1.1 [1.0 to 1.5] | 18,057 |
+| coin per hour from repairs of found gear, casual | -0.2 [-0.2 to -0.2] | 18,057 |
+| coin per hour from gear made, casual | 4.8 [4.5 to 5.0] | 18,057 |
+| coin per hour from materials and crystals, casual | 3.7 [3.6 to 4.1] | 18,057 |
+| coin per hour from meat, casual | 3.2 [3.0 to 3.4] | 18,057 |
+| coin per hour from gear found, griefer | 13.9 [12.5 to 14.9] | 26,673 |
+| coin per hour from repairs of found gear, griefer | -2.2 [-2.3 to -1.9] | 26,673 |
+| coin per hour from gear made, griefer | 1.4 [1.3 to 1.5] | 26,673 |
+| coin per hour from materials and crystals, griefer | 28.9 [27.9 to 29.8] | 26,673 |
+| coin per hour from meat, griefer | 5.7 [5.4 to 6.1] | 26,673 |
+| lives that ever wore a Fine piece | 25.7% [25.1% to 26.2%] | 287,964 |
+| median h until the first Fine piece | 8.3 [8.2 to 8.4] | 74,071 |
+| lives that ever wore a Masterwork piece | 0.9% [0.7% to 0.9%] | 287,964 |
+| median h until the first Masterwork piece | 6.5 [5.8 to 8.1] | 2,431 |
+| lives that ever wore a Legendary piece | 0.0% [0.0% to 0.0%] | 287,964 |
+| median h until the first Legendary piece | too few | 0 |
+| fights with something worn broken, all | 3.4% [3.2% to 3.6%] | 287,964 |
+| fights with something worn broken, goblin | 2.5% [1.9% to 3.1%] | 14,964 |

@@ -81,6 +81,18 @@ public class ItemTests
         var human = NewLife(); Outfit.Begin(human, null); Assert.Equal(LifeEngine.Derive(NewLife()), LifeEngine.Derive(human));
     }
 
+    /// <summary>Whoever can't use gear fights with claws and hide that improve by stage. A Living Armor holds a weapon, and is its own armor.</summary>
+    [Fact]
+    public void ClawsAndHideOfBodiesWithoutGearImproveByStage()
+    {
+        foreach (var race in Content.Races.Values.Where(r => r.NoHands || r.NoGear || r.OwnArmor))
+            foreach (var (stage, by) in new[] { (1, 1.0), (2, 1.0), (3, 1.15), (5, 1.3), (7, 1.5) })
+            {
+                var l = NewLife(race.Id); l.Stage = stage; Outfit.Begin(l, null); Assert.Null(l.Belongings!.Suit); Assert.Equal(race.BaseArmor * by, Outfit.Armor(l), 9); Assert.Equal(race.OwnArmor, l.Belongings.Main is not null); Assert.Equal(race.OwnArmor ? 1 : by, Outfit.Edge(l), 9);
+            }
+        Assert.Equal(["living_armor"], Content.Races.Values.Where(r => r.OwnArmor).Select(r => r.Id)); var armor = With(null, race: "living_armor"); armor.Life.Belongings!.Bag.Add(new Gear { Kind = "plate", Material = "iron" }); Assert.Equal(ItemUse.CantHold, armor.Wear(armor.Life.Belongings.Bag[0]));
+    }
+
     // ---- weapons ------------------------------------------------------------------------
 
     /// <summary>Seconds, power and Will of a whole chain against a sword's, as the Numbers tab has them.</summary>
@@ -300,7 +312,7 @@ public class ItemTests
             var row = Items.Loot[cr.Tier]; int material = 0, crystal = 0, gear = 0;
             for (var i = 0; i < rolls; i++)
             {
-                var find = Loot.From(Content, cr, luck); Assert.Equal(Spec.Economy.CreatureCoin[cr.Tier], find.Coin); foreach (var (id, n) in find.Goods) if (Content.Materials[id].Kind == "crystal") crystal += n; else material += n;
+                var find = Loot.From(Content, cr, luck); Assert.Equal(Spec.Economy.CreatureCoin[cr.Tier], find.Coin); foreach (var (id, n) in find.Goods) if (Content.Materials[id].Kind == "crystal") crystal += n; else if (Content.Materials[id].Kind != "meat") material += n;
                 foreach (var g in find.Gear) { gear++; Assert.Contains(g.Kind, cr.Wears); Assert.Equal(row.GearQuality, g.Quality); Assert.InRange(g.Condition, 0.3, 0.6); Assert.False(g.Starting); Assert.Equal(Content.Gear[g.Kind].Focus, g.Aspect is not null); Assert.Equal(row.GearQuality, Items.GradeAims[Content.Materials[g.Material].Grade]); }
             }
             Assert.Equal(cr.Drops is null ? 0 : row.MaterialChance, material / (double)rolls, 0.01); Assert.Equal(cr.Power == "magic" ? row.CrystalChance : 0, crystal / (double)rolls, 0.01); Assert.Equal(cr.Wears.Length == 0 ? 0 : row.GearChance, gear / (double)rolls, 0.01);

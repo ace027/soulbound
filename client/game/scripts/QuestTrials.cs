@@ -8,7 +8,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--quests": goes every way of every quest in the real world, once with each ending, and stands at the gate for three raids. "--quest-shots=FOLDER" saves pictures as well; "--only=ID,ID" for some quests, "raids" for the raids, or "pages" for the board and the bag.</summary>
+/// <summary>"--quests": goes every way of every quest in the real world, once with each ending, and stands at the gate for three raids. "--quest-shots=FOLDER" saves pictures as well; "--only=ID,ID" for some quests, "raids" for the raids, "work" and "hiding" for raids beside the crafting places and with potions, or "pages" for the board and the bag.</summary>
 public partial class Main
 {
     private bool _tryQuests;
@@ -181,6 +181,8 @@ public partial class Main
 
         if (only is null || only.Contains("pages")) await Pages();
         if (only is null || only.Contains("raids") || only.Contains("champion")) await RaidsAtTheGate();
+        if (only is null || only.Contains("work")) await AtWork();
+        if (only is null || only.Contains("hiding")) await Hiding();
         GD.Print($"Quests: {bad} failed."); return bad == 0 ? 0 : 1;
 
         async Task Pages()
@@ -198,15 +200,56 @@ public partial class Main
             await Fresh(); await Talk("corwin_ashby"); var teach = _talk?.Choices.Keys.FirstOrDefault(k => k.StartsWith("learn.")); Check($"Corwin teaches {teach}", teach is not null); if (teach is not null) { Press(teach); Check($"{_talk!.Says}", _fight.Life.Lesson is not null && _fight.Life.Belongings!.Coin == 200 - _content.Factions.Rules.LessonCoin); await Run(0.3f); await Shot("lesson"); } CloseAll();
         }
 
-        async Task RaidsAtTheGate()
+        async Task Bell(bool champion, bool vow = false)
         {
-            async Task Bell(bool champion, bool vow = false)
-            {
+            var ball = new CapsuleShape3D { Radius = 0.2f, Height = 1 }; bool Inside(Person p) => GetWorld3D().DirectSpaceState.IntersectShape(new PhysicsShapeQueryParameters3D { Shape = ball, Transform = new Transform3D(Basis.Identity, p.Position + Vector3.Up * 1.05f), CollisionMask = Feet.Ground }, 1).Count > 0;
                 await Fresh(); _fight.Life.VowKeeper = vow; _bellRungOn = _raidOver = -1; var r = RaidRules; var day = (champion ? r.ChampionDays : r.EveryDays) - 1; var minute = _world.Days.DayMinutes * 60 / WorldClock.Hours; double At(double h) => WorldClock.AgeAt(_world.Days, 0) + (day - (int)Math.Floor((WorldClock.AgeAt(_world.Days, 0) / (_world.Days.DayMinutes * 60) * WorldClock.Hours + _world.Days.StartHour) / WorldClock.Hours)) * _world.Days.DayMinutes * 60 + h * minute;
                 By(Land.Town + new Vector2(8, -62), 1); _world.Age = At(Raids.BellHour(_content, _world.Seed, day)) + 1; await Run(0.5f); Check($"day {WorldDay}, {_world.Sky.Hour:0.0} h: the bell rings, {string.Join(" / ", _hud.Tracked)}", _bellRungOn == day && _hud.Tracked.Count >= 2); var inWall = 0; await Run(70, null, () => { for (var i = 0; i < 4; i++) if (Inside(Guard(i)) && inWall++ % 15 == 0) GD.Print($"    {Guard(i).Def.Id} at {Flat(Guard(i).Position) - Land.Town}, {Guard(i).Position.Y - _world.Height(Guard(i).Position.X, Guard(i).Position.Z):0.0} m up"); return Done(); }); Check($"the guards brush a stall or a wall for {inWall / 60.0:0.0} s of their way", inWall < 40); bool Done() => (Enumerable.Range(0, 4).All(i => !Guard(i).Marches && Flat(Guard(i).Position).DistanceTo(Posts[i]) < 1)); Check($"four guards at the gate, {string.Join(", ", Enumerable.Range(0, 4).Select(i => $"{Flat(Guard(i).Position).DistanceTo(Posts[i]):0.0} m off"))}", Enumerable.Range(0, 4).All(i => Flat(Guard(i).Position).DistanceTo(Posts[i]) < 1)); await Shot(champion ? "champion-bell" : "bell");
                 _world.Age = At(Raids.Hour(_content, _world.Seed, day)) + 0.5; await Run(0.3f); Check($"they come: {string.Join(", ", _fight.Life.Quests.Raid?.Foes ?? [])}", _fight.Life.Quests.Raid is not null && Raiders.Count() == _fight.Life.Quests.Raid.Foes.Count);
+        }
+
+        // Somebody at the forge, the workbench or the brewing table outside the gate goes on working while the guards hold the road.
+        async Task AtWork()
+        {
+            foreach (var champion in new[] { false, true })
+            {
+                await Bell(champion); var life = _fight.Life; life.Belongings!.Goods["linen"] = 40; var outside = _stations.All.Where(s => Flat(s.At).Y < Land.Town.Y - 70 && Flat(s.At).Y > Land.Town.Y - 80).ToList(); Check($"{outside.Count} places to work outside the gate", outside.Count == 3);
+                var turned = 0; var near = 99f; var stuck = 0; var made = 0; var goods = 0;
+                for (var turn = 0; turn < 60 && _raidOver != WorldDay; turn++)
+                {
+                    var at = outside[turn % 3]; var front = at.At + at.Look.GlobalBasis.Z.Normalized() * 1.6f; Stand(front with { Y = _world.Floor(front + Vector3.Up * 0.5f) }, Mathf.Atan2(at.At.X - front.X, at.At.Z - front.Z)); await Run(0.1f);
+                    if (at.Id == Crafting.Workbench) { _station = at; if (_fight.StartWork("bandage") == WorkUse.Ready) made++; }
+                    await Run(20, null, () => { foreach (var c in Raiders.Where(c => c.Solid)) { if (c.Angry) turned++; near = Math.Min(near, c.Position.DistanceTo(_player.Position)); if (_stations.All.Any(s => Flat(s.At).DistanceTo(Flat(c.Position)) < 0.6f)) stuck++; } goods = Math.Max(goods, life.Belongings.Goods.GetValueOrDefault("bandage")); return _raidOver == WorldDay; });
+                }
+                Check($"at work through a {(champion ? "champion's " : "")}raid: no raider turns on them, the nearest came to {near:0.0} m, none stood in a table, work begun {made} times", turned == 0 && stuck == 0 && made > 0 && !_fight.InFight && life.Hp >= LifeEngine.Derive(life).MaxHp * 0.99); Check("and the raid ended as always", _raidOver == WorldDay && life.Counter(Counters.TownsDefended) == 0);
             }
-            var ball = new CapsuleShape3D { Radius = 0.2f, Height = 1 }; bool Inside(Person p) => GetWorld3D().DirectSpaceState.IntersectShape(new PhysicsShapeQueryParameters3D { Shape = ball, Transform = new Transform3D(Basis.Identity, p.Position + Vector3.Up * 1.05f), CollisionMask = Feet.Ground }, 1).Count > 0;
+        }
+
+        // Whoever loses sight of the player minds the guards, or the one who came along. A sleeper harms nobody.
+        async Task Hiding()
+        {
+            foreach (var potion in new[] { "smoke_bomb", "unseen", "sleep_pollen" })
+            {
+                await Bell(false); var life = _fight.Life; await Run(60, null, () => Raiders.Any(c => c.Solid && Guard(1).Position.DistanceTo(c.Position) < 4)); var foe = Raiders.Where(c => c.Solid).MinBy(c => Guard(1).Position.DistanceTo(c.Position))!; foe.Foe.Hp = 5000;
+                By(Flat(foe.Position), 2.2f); foe.Provoke(); await Run(0.4f); Check($"{potion}: a raider has turned on the player", foe.Angry && !foe.Free); life.Belongings!.Goods.Clear(); life.Belongings.Goods[potion] = 1; life.Hp = LifeEngine.Derive(life).MaxHp;
+                await Once(new Intent { Take = true }); await Run(2, () => { life.Hp = LifeEngine.Derive(life).MaxHp; return new Intent(); }, () => !life.Belongings.Goods.ContainsKey(potion)); Check($"  it is used: {string.Join(", ", life.Belongings.Goods)}", life.Belongings.Goods.Count == 0);
+                if (potion == "sleep_pollen")
+                {
+                    Check($"  it sleeps, or a guard woke it already: {_fight.HelplessFor(foe.Foe):0.0} s", _fight.InFight); await Run(4, null, () => foe.Free || _fight.HelplessFor(foe.Foe) <= 0); Check("  and a guard's blow wakes it", _fight.HelplessFor(foe.Foe) <= 0); continue;
+                }
+                Check("  it doesn't see the player any more", !_fight.Sees(foe.Foe)); var hp = life.Hp; var guards = _fight.Life.Quests.Raid!.Guards.Sum(); var by = _fight.Life.Quests.Raid.ByGuards; var free = 0; await Run(3, null, () => { if (foe.Free) free++; return false; });
+                Check($"  it goes for the guards instead, {Enumerable.Range(0, 4).Min(i => Guard(i).Position.DistanceTo(foe.Position)):0.0} m from one, free for {free / 60.0:0.0} s; the guards went from {guards:0.00} to {_fight.Life.Quests.Raid.Guards.Sum():0.00} and dealt {_fight.Life.Quests.Raid.ByGuards - by:0}", free > 160 && Enumerable.Range(0, 4).Min(i => Guard(i).Position.DistanceTo(foe.Position)) < GuardReach && _fight.Life.Quests.Raid.ByGuards > by && _fight.Life.Quests.Raid.Guards.Sum() < guards);
+                Check($"  its fight with the player isn't over, and they lost {hp - life.Hp:0} health{(potion == "unseen" ? "" : ", to raiders who stood outside the smoke")}", _fight.InFight && (potion != "unseen" || life.Hp >= hp - 0.01));
+                await Run(potion == "unseen" ? 14 : 6, null, () => _fight.Sees(foe.Foe)); Check("  then it sees the player again", _fight.Sees(foe.Foe));
+            }
+            // A quest's raiders on the road, with Osric along.
+            await Fresh(); Listen(); Offer("whole_road"); await Talk("osric_vane"); Press("take.whole_road"); Press("accept"); Press("quest.whole_road"); CloseAll(); var q = Quests.Holds(_fight.Life, "whole_road")!; var led = Who("osric_vane"); var spot = QuestSpots["west_road"]; By(spot, 4); led.Led = _world.On(spot.X + 1.5f, spot.Y + 1.5f); foreach (var c in FoesOf("whole_road")) c.Provoke(); await Run(0.3f);
+            var us = _fight.Life; us.Belongings!.Goods.Clear(); us.Belongings.Goods["unseen"] = 1; us.Hp = LifeEngine.Derive(us).MaxHp; await Once(new Intent { Take = true }); await Run(2, () => { us.Hp = LifeEngine.Derive(us).MaxHp; return new Intent(); }, () => _fight.Unseen); var whole = q.Health; var mine = us.Hp; Check("Unseen on the road", _fight.Unseen); await Run(5, null, () => q.Health < whole);
+            Check($"the raiders go on against Osric: {whole:0} to {q.Health:0} health, and leave the player alone", q.Health < whole && us.Hp >= mine - 0.01);
+        }
+
+        async Task RaidsAtTheGate()
+        {
             var from = 0.0;
             if (only?.Contains("champion") != true)
             {

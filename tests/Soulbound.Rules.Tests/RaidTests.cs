@@ -56,6 +56,25 @@ public class RaidTests
         var end = f.EndRaid(foes)!; Assert.Equal(5.0 / foes.Count, end.Share, 6); Assert.True(end.Defended); Assert.Equal(1, l.Counter(Counters.TownsDefended)); Assert.Equal(25, Reputation.Of(l, Crown)); Assert.Equal(0, l.Mercy);
     }
 
+    /// <summary>What hides the player from a raider is about the player alone. The guards go on striking, and so do those who see them.</summary>
+    [Fact]
+    public void HidingFromRaidersDoesNotStopTheGuards()
+    {
+        foreach (var potion in new[] { "unseen", "smoke_bomb" })
+        {
+            var l = NewLife(); l.Belongings = new Belongings(); l.Belongings.Goods[potion] = 1; var f = Play(l); var raid = f.BeginRaid(1, 1); var foe = Raider("goblin_raider"); f.Engage(foe);
+            Assert.Equal(ItemUse.Done, f.Use(potion, _ => [foe])); f.Advance(1.2); Assert.False(f.Sees(foe)); Assert.True(f.InFight);
+            Assert.True(f.StrikesGuard(foe, 0) > 0); Assert.True(f.GuardStrikes(0, foe) > 0); Assert.Equal(0, raid.ByPlayer);
+        }
+    }
+
+    [Fact]
+    public void ASleepingRaiderHarmsNobodyUntilAGuardWakesIt()
+    {
+        var l = NewLife(); var f = Play(l); var raid = f.BeginRaid(1, 1); var foe = Raider("goblin_raider"); foe.Hp = 500; Assert.True(f.Inflict(foe, "sleep"));
+        Assert.Equal(0, f.StrikesGuard(foe, 0)); Assert.Equal(1, raid.Guards[0]); Assert.True(f.GuardStrikes(0, foe) > 0); Assert.Equal(0, f.HelplessFor(foe)); Assert.True(f.StrikesGuard(foe, 0) > 0);
+    }
+
     [Fact]
     public void WhoeverWasAwayHasNotDefendedIt()
     {

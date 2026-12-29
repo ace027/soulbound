@@ -1,4 +1,4 @@
-# Shared world batch: run 32, bots do the written quests (quests=1)
+# Shared world batch: run 33, without gear, bots do the written quests (quests=1)
 
 20 seeds, median across seeds with the 90% range (5th to 95th percentile). "Sample" is the number of lives, attacks or deaths behind the row across the batch; fewer than 100 is marked too few.
 

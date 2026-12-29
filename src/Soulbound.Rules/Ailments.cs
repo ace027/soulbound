@@ -78,6 +78,24 @@ public sealed class UseDef
     /// <summary>It can't be used in a fight, and stops working when one begins.</summary>
     public bool OnlyInPeace { get; set; }
     public string[] Ends { get; set; } = [];
+    /// <summary>Something it does for a while: "speed", "armor" or "unseen" for its taker, "smoke" or "sleep" to foes within <see cref="Meters"/>. One at a time: a second potion ends the first.</summary>
+    public string? Boost { get; set; }
+    public double Strength { get; set; }
+    public double Lasts { get; set; }
+    public double Meters { get; set; }
+    /// <summary>In-game days in which it counts as prepared where <see cref="RegionHazards.PreparedBy"/> names it. Beside any boost, because it is no effect in a fight.</summary>
+    public double Days { get; set; }
+    /// <summary>A meal helps "health", "core" or "rest", by <see cref="Strength"/>, until the next one.</summary>
+    public string? Meal { get; set; }
+    /// <summary>The only category of races it works on.</summary>
+    public string? Only { get; set; }
+
+    /// <summary>The same thing made better or worse: what it gives changes, or how long it lasts if it gives nothing that can be more or less.</summary>
+    internal UseDef Times(double by)
+    {
+        var it = (UseDef)MemberwiseClone(); it.Health *= by; it.Motes *= by; it.Strength *= by; it.Days *= by; if (Strength <= 0) it.Lasts *= by;
+        return it;
+    }
 }
 
 /// <summary>A status effect a skill puts on whoever it hits.</summary>

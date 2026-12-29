@@ -136,6 +136,8 @@
     {"id": "reports", "small": true, "kind": "investigate", "giver": "wenna_straik",
       "steps": [{"ways": [{"id": "ask", "does": "ask", "who": ["jory_latch", "maud_kersey", "ansel_tuck"], "tags": ["social"]}]}]},
     {"id": "bandage", "small": true, "kind": "deliver", "giver": "marrable_quince",
-      "steps": [{"ways": [{"id": "bring", "does": "hand", "with": "edmund_loam", "material": "bandage", "count": 1, "tags": ["healing"]}]}]}
+      "steps": [{"ways": [{"id": "bring", "does": "hand", "with": "edmund_loam", "material": "bandage", "count": 1, "tags": ["healing"]}]}]},
+    {"id": "sunwort", "small": true, "kind": "deliver", "giver": "wren_addick",
+      "steps": [{"ways": [{"id": "bring", "does": "hand", "with": "wren_addick", "material": "sunwort", "count": 5, "tags": ["exploration", "healing"]}]}]}
   ]
 }

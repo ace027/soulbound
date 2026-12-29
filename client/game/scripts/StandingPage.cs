@@ -34,5 +34,5 @@ public partial class BagScreen
     /// <summary>The page of factions needs the height, so its button moves beside the other one.</summary>
     private void Beside(bool on) { Quests!.Visible = !on; (Standing!.OffsetLeft, Standing.OffsetRight, Standing.OffsetTop, Standing.OffsetBottom) = on ? (252, 462, -66, -24) : (28, 238, -118, -76); }
 
-    private void LeaveStanding() { _standing = false; _card.Visible = true; _middle.OffsetBottom = -196; Beside(false); _title.Text = Say("heading"); _intro.Text = Say("intro"); Standing!.Text = Say("standing"); Lay(null); }
+    private void LeaveStanding() { _standing = false; _card.Visible = true; _middle.OffsetBottom = -196; Beside(false); _title.Text = Say("heading"); _intro.Text = Intro; Standing!.Text = Say("standing"); Lay(null); }
 }

@@ -57,6 +57,155 @@
       "target": "single"
     },
     {
+      "id": "cooking",
+      "number": 51,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "crafting"
+      ],
+      "unlock": [
+        {
+          "distinct": "dishes",
+          "distinctGte": 30
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "smithing",
+      "number": 52,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "crafting"
+      ],
+      "unlock": [
+        {
+          "counter": "items_forged",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "alchemy",
+      "number": 53,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "crafting"
+      ],
+      "unlock": [
+        {
+          "counter": "potions_brewed",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "herbalism",
+      "number": 54,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "crafting",
+        "exploration"
+      ],
+      "unlock": [
+        {
+          "counter": "plants_picked",
+          "gte": 50
+        },
+        {
+          "distinct": "plants",
+          "distinctGte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "tailoring",
+      "number": 55,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "crafting"
+      ],
+      "unlock": [
+        {
+          "counter": "garments_made",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "carpentry",
+      "number": 56,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "crafting"
+      ],
+      "unlock": [
+        {
+          "counter": "wooden_made",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "mining",
+      "number": 60,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "earth"
+      ],
+      "unlock": [
+        {
+          "counter": "ore_mined",
+          "gte": 200
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "fishing",
+      "number": 61,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "water"
+      ],
+      "unlock": [
+        {
+          "distinct": "fish",
+          "distinctGte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
       "id": "swimming",
       "number": 71,
       "tier": "basic",

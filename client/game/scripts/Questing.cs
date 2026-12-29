@@ -191,7 +191,7 @@ public partial class Main
         }
         who.Led = at; who.LedYaw = to.Length() > 0.5f ? Mathf.Atan2(to.X, to.Z) : who.LedYaw; who.LedWalks = goes;
         // Raiders go for whoever is weaker. A player who stands closer keeps them busy.
-        if (_strikesAt <= _fight.Time) foreach (var c in FoesOf(q.Id)) if (c.Foe.Fights && !c.Angry && c.Position.DistanceTo(at) < 2.4f) { _strikesAt = _fight.Time + _content.Config.Assumed.Combat.CreatureAttackIntervalSeconds; c.Swing(at); var harm = _fight.StrikesCompanion(q, c.Foe); _effects.Number(who.Head, $"-{Math.Max(1, harm):0}", new Color("ff9d7a"), 0.8f); if (q.Health <= 0) return; }
+        if (_strikesAt <= _fight.Time) foreach (var c in FoesOf(q.Id)) if (c.Free && c.Position.DistanceTo(at) < 2.4f) { _strikesAt = _fight.Time + _content.Config.Assumed.Combat.CreatureAttackIntervalSeconds; c.Swing(at); var harm = _fight.StrikesCompanion(q, c.Foe); _effects.Number(who.Head, $"-{Math.Max(1, harm):0}", new Color("ff9d7a"), 0.8f); if (q.Health <= 0) return; }
         foreach (var c in FoesOf(q.Id)) c.Orders = c.Foe.Fights && c.Position.DistanceTo(at) < 14 && !_world.Safe(at) ? at : null;
         if (Quests.Open(_fight.Life, q).First(w => w.Does == "bring") is var w && new Vector2(at.X, at.Z).DistanceTo(QuestSpots[w.At[0]]) < ArriveReach && _fight.AtPeace) { _fight.Arrive(q); if (Playing) Save(Now(), wait: true); }
     }

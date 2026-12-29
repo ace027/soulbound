@@ -54,13 +54,14 @@ public static class WorldReport
         }
         L();
 
+        if (w.On.Gear) GearReport.Write(L, bots);
         var json = new
         {
             on = w.On, spotted = w.Spotted, refused = w.MeetingsRefused, bountiesPaid = w.BountiesPaid, looted = w.Looted,
             minted = m.Minted, removed = m.Removed, index = m.Index, prices = m.PriceHistory, coinHeld = w.CoinHeld, worstWeeklyInflation = m.WorstWeeklyInflation(),
             playerSales = m.PlayerSales, npcBought = m.NpcBought, npcSold = m.NpcSold,
             coinByStage = bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => new { coin = Enumerable.Range(0, 8).Select(s => g.Sum(b => b.World.CoinEarnedByStage[s])).ToArray(), hours = Enumerable.Range(0, 8).Select(s => g.Sum(b => b.World.PlayMinutesByStage[s]) / 60).ToArray() }),
-            lives = lives.Select(x => x.Second).ToList(), attacks = w.Attacks,
+            lives = lives.Select(x => x.Second).ToList(), attacks = w.Attacks, gear = w.On.Gear ? GearReport.Json(bots) : null,
         };
         return (sb.ToString(), json);
     }
