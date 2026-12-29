@@ -204,6 +204,42 @@
       ],
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "swimming",
+      "number": 71,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "water"
+      ],
+      "unlock": [
+        {
+          "counter": "meters_swum",
+          "gte": 5000
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "water_breathing",
+      "number": 72,
+      "tier": "basic",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "water"
+      ],
+      "unlock": [
+        {
+          "counter": "nearly_drowned",
+          "gte": 3
+        }
+      ],
+      "source": "designer",
+      "target": "single"
     }
   ]
 }

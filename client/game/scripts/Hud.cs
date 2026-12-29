@@ -16,7 +16,7 @@ public partial class Hud : CanvasLayer
 
     private ContentSet _content = null!;
     private Control _root = null!, _foeBox = null!, _hint = null!, _unlock = null!, _keys = null!;
-    private Bar _hp = null!, _core = null!, _will = null!, _foeHp = null!, _stamina = null!;
+    private Bar _hp = null!, _core = null!, _will = null!, _foeHp = null!, _stamina = null!, _breath = null!;
     private Label _tired = null!;
     private Label _name = null!, _hpText = null!, _foeName = null!, _foeTeaches = null!, _unlockName = null!, _unlockHow = null!, _unlockWhat = null!, _notice = null!;
     private Label _touched = null!, _land = null!;
@@ -63,6 +63,7 @@ public partial class Hud : CanvasLayer
         _content = content;
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; _root.SetAnchorsPreset(Control.LayoutPreset.FullRect); AddChild(_root);
         BuildPlayer(portrait); BuildFoe(); BuildPlace(life); BuildHint(); BuildUnlock(); BuildSkills(life); BuildKeys(); BuildWay(); BuildCast();
+        _murk = Game.Ui.Fill(_root, new ColorRect { Color = new Color("0b3a5c") with { A = 0.45f }, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false }); _root.MoveChild(_murk, 0);
         _notice = Text(Title, 30, Gold); _notice.HorizontalAlignment = HorizontalAlignment.Center; Pin(_notice, 0.5f, 0.24f, new Vector2(-300, 0), new Vector2(600, 44));
         _veil = Game.Ui.Fill(_root, new ColorRect { Color = new Color("05070d") with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore });
         _touched = Text(Strong, 12, new Color("b9a4ff")); Pin(_touched, 0, 0, new Vector2(114, 112), new Vector2(340, 20));
@@ -93,7 +94,7 @@ public partial class Hud : CanvasLayer
         }
         Fill(_ails, fight.OwnAils.Select(a => (a.Effect, Ui("effect.left", $"{Marks.Sign(a.Effect)} {_content.Name("effect", a.Effect)}", _content.Text("effect", a.Effect, "now"), $"{Math.Ceiling(a.Seconds):0}"))));
         ShowHint(dt, fight); StepFound(dt); _coin.Visible = life.Belongings is not null; if (life.Belongings is { } own) { _coin.Text = Ui("coin", own.Coin); _broken.Text = string.Join("\n", new[] { own.Main, own.Off, own.Suit }.OfType<Gear>().Where(g => g.Broken).Select(g => Ui("broken_now", Things.Name(_content, g)))); }
-        _touched.Visible = LifeEngine.IsDriftTouched(life);
+        _touched.Visible = LifeEngine.IsDriftTouched(life) && !_breathing.Visible;   // breath takes its place
         if (_touched.Visible) _touched.Text = Ui("touched", FallenScreen.Clock((life.DriftTouchedUntilMinute - life.ClockMinutes) * 60));
 
         var knows = life.Skills.ContainsKey("parry");
@@ -112,7 +113,17 @@ public partial class Hud : CanvasLayer
     {
         var full = body.Stamina >= body.MostStamina; _stamina.Set(body.Stamina / body.MostStamina, dt); _stamina.Modulate = new Color(1, 1, 1, Mathf.MoveToward(_stamina.Modulate.A, full ? 0 : body.Exhausted ? 0.6f : 1, dt * 3));
         _tired.Text = body.Exhausted ? Ui("exhausted") : "";
+        _breathing.Visible = body.Breath < body.MostBreath; _breath.Set(body.Breath / body.MostBreath, dt); _gasp.Text = body.Breath <= 0 ? Ui("water.drowning") : Ui("water.breath", $"{Math.Ceiling(body.Breath):0}");
     }
+    private static readonly Color Water = new("7fc4ff");
+    private HBoxContainer _breathing = null!;
+    private Label _gasp = null!;
+    private ColorRect _murk = null!;
+    /// <summary>What is said about breath, for the tests.</summary>
+    internal string Gasp => _breathing.Visible ? _gasp.Text : "";
+    /// <summary>The view is under water.</summary>
+    public void Submerge(bool under) => _murk.Visible = under;
+
     /// <summary>What the land is about to do to the player, or goes on doing. A hazard that a fight holds back says that it waits.</summary>
     private string Danger(LiveCombat fight)
     {
@@ -336,8 +347,8 @@ public partial class Hud : CanvasLayer
         var rim = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore }; var ring = new StyleBoxFlat { DrawCenter = false, BorderColor = Gold }; ring.SetBorderWidthAll(2); ring.SetCornerRadiusAll(42); rim.AddThemeStyleboxOverride("panel", ring);
         Pin(rim, 0, 0, new Vector2(22, 18), new Vector2(80, 80));
         _name = Text(Title, 19, Ink); _hpText = Text(Strong, 12, Ink); _motes = Text(Strong, 11, Ink);
-        _hp = new Bar(new Vector2(240, 12), Health); _core = new Bar(new Vector2(200, 7), Core); _will = new Bar(new Vector2(200, 7), Gold); _stamina = new Bar(new Vector2(160, 5), Wind) { Modulate = new Color(1, 1, 1, 0) }; _tired = Text(Strong, 11, Ink);
-        Pin(Stack<VBoxContainer>(5, _name, Stack<HBoxContainer>(8, _hp, _hpText), Stack<HBoxContainer>(8, _core, _motes), _will, Stack<HBoxContainer>(8, _stamina, _tired)), 0, 0, new Vector2(114, 20), new Vector2(340, 80));
+        _hp = new Bar(new Vector2(240, 12), Health); _core = new Bar(new Vector2(200, 7), Core); _will = new Bar(new Vector2(200, 7), Gold); _breath = new Bar(new Vector2(160, 5), Water); _stamina = new Bar(new Vector2(160, 5), Wind) { Modulate = new Color(1, 1, 1, 0) }; _tired = Text(Strong, 11, Ink);
+        Pin(Stack<VBoxContainer>(5, _name, Stack<HBoxContainer>(8, _hp, _hpText), Stack<HBoxContainer>(8, _core, _motes), _will, Stack<HBoxContainer>(8, _stamina, _tired), _breathing = Stack<HBoxContainer>(8, _breath, _gasp = Text(Strong, 12, Water))), 0, 0, new Vector2(114, 20), new Vector2(340, 80));
     }
 
     private void BuildFoe()

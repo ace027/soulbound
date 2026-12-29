@@ -282,7 +282,7 @@ public class SavedGameTests
         Assert.True(f.Sneaking); Assert.Equal(tired, f.Effort.Stamina, 9); Assert.False(f.InFight);
     }
 
-    /// <summary>The first version with gathering, crafting and food (game format 8, life format 9, play format 8; the numbers between belong to reputation). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    /// <summary>The first version with gathering, crafting and food (game format 8, life format 9, play format 9; the numbers between belong to reputation). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
     [Fact]
     public void ASaveFromTheFirstVersionWithCraftingStillLoads()
     {

@@ -111,7 +111,7 @@ public partial class Main
     private void Keep(Keeper k)
     {
         var same = k.Text(Here) == Here; var luck = (SavedLuck)_chance; luck.State = k.It(luck.State); _world.Age = k.It(_world.Age);
-        _fight.Keep(k); if (k.Since(2)) _piles.Keep(k); if (k.Since(8)) _growing.Keep(k); if (!same) { _piles.Gather(_player.Position); k.Enough = true; return; }
+        _fight.Keep(k); if (k.Since(2)) _piles.Keep(k); if (k.Since(9)) _growing.Keep(k); if (!same) { _piles.Gather(_player.Position); k.Enough = true; return; }
         foreach (var c in _creatures) c.Keep(k);
         _dungeon.Keep(k); _player.Keep(k); _bolts.Keep(k); _gifts.Keep(k);
         _camera.Yaw = k.It(_camera.Yaw); _camera.Pitch = k.It(_camera.Pitch); _camera.Distance = k.It(_camera.Distance); _travel = k.It(_travel); _toldStage = k.It(_toldStage); _inTown = k.It(_inTown);

@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
 public sealed record Technique(string Id, double Seconds)
@@ -58,6 +58,7 @@ public sealed partial class LiveCombat
     {
         if (!Life.Skills.ContainsKey(id) && id != Learning || !WorksHere(id)) return SkillUse.NotKnown;
         if (IsWoven(id)) return StartWeave(id);
+        if (Deep && (LeapMeters(id) > 0 || WeaponUseless && _c.Skills[id].System == "will" && IsStrike(id))) return SkillUse.InWater;   // a leap needs ground under the feet
         if (id == TacticalRetreat) return Retreat();
         if (id == GustStep) return Gust();
         if (id == ManaShield) return RaiseShield();

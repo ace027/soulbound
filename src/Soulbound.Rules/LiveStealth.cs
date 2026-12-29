@@ -27,7 +27,7 @@ public sealed partial class LiveCombat
     public bool CriticalBlow { get; private set; }
 
     /// <summary>Begin or stop sneaking. Nobody can while something is fighting them.</summary>
-    public bool Sneak(bool low) => Sneaking = low && !InFight && !Stuck;
+    public bool Sneak(bool low) => Sneaking = low && !InFight && !Deep && !Stuck;
 
     /// <summary>Time passes near a creature at peace. Returns what it makes of the player. Call it every step for each one that rests or roams.</summary>
     /// <param name="usual">Its own notice distance.</param>

@@ -202,9 +202,9 @@ public static class LiveCounters
 {
     public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left", HeavyHits = "heavy_hits",
         BlocksAnswered = "blocks_answered", Recoveries = "recoveries", BlowsBaited = "blows_baited",
-        HitsNearDeath = "hits_near_death", KillsNearDeath = "kills_near_death", KillsFromBehind = "kills_from_behind", UnarmedKills = "unarmed_kills", LosingFightsEscaped = "losing_fights_escaped", AttacksDodged = "attacks_dodged", SpellsTaken = "spells_taken", UnseenMinutes = "unseen_minutes",
+        HitsNearDeath = "hits_near_death", KillsNearDeath = "kills_near_death", KillsFromBehind = "kills_from_behind", UnarmedKills = "unarmed_kills", LosingFightsEscaped = "losing_fights_escaped", AttacksDodged = "attacks_dodged", SpellsTaken = "spells_taken", UnseenMinutes = "unseen_minutes", MetersSwum = "meters_swum", NearlyDrowned = "nearly_drowned", Drowned = "drowned",
         ItemsForged = "items_forged", GarmentsMade = "garments_made", WoodenMade = "wooden_made", PotionsBrewed = "potions_brewed", PlantsPicked = "plants_picked", OreMined = "ore_mined";
-    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined];
+    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned, Drowned, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined];
     /// <summary>Finished casts of a spell.</summary>
     public static string Casts(string spell) => $"casts_{spell}";
     /// <summary>The kinds of foes a heavy swing has landed on.</summary>

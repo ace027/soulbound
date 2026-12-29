@@ -13,6 +13,8 @@ public struct Intent
     public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift, Evolve, Weave, Arrange, Bag;
     /// <summary>Begin or stop sneaking.</summary>
     public bool Sneak;
+    /// <summary>Go under water, for as long as it is held.</summary>
+    public bool Dive;
     /// <summary>Use what is at hand on the belt, or put the next thing there.</summary>
     public bool Take, Other;
     /// <summary>Where the view points, flat. A spell goes to the foe nearest to it. Zero means the foe nearest to the player.</summary>
@@ -39,6 +41,7 @@ public sealed record StrikeLook(string Clip, float TopOfClip, float Wind, float 
 /// <summary>The character under the player's control, of any race. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
 public partial class Player : Actor
 {
+    private const float DiveSpeed = 2, RiseSpeed = 1.5f;
     private const float Run = 5.2f, Sprint = 8.0f, Gravity = 22, JumpSpeed = 7.6f, SwingReach = 2.5f, SwingHalfAngle = 70, StrikeFrom = 6;
     private static readonly float[] HitAt = [0.40f, 0.38f, 0.48f];   // the share of each swing at which the blade arrives
 
@@ -90,6 +93,12 @@ public partial class Player : Actor
     public event Action<string>? Leapt;
     /// <summary>A fall ended, and hurt this much.</summary>
     public event Action<double>? Fell;
+    /// <summary>Went into deep water this fast, or came out of it.</summary>
+    public event Action<float>? Splashed;
+    /// <summary>How deep the water is where the player is, in meters. Below 0 on dry ground.</summary>
+    public float Depth { get; private set; }
+    /// <summary>How deep it must be to swim.</summary>
+    public float Shoulders => 1.4f * Tall;
     /// <summary>A skill was asked for and didn't start.</summary>
     public event Action<SkillUse>? Refused;
     /// <summary>A spell left the hand: from where, which way, and toward whom, if anyone.</summary>
@@ -133,6 +142,27 @@ public partial class Player : Actor
         Settle(0); Thaw();
     }
 
+    /// <summary>In deep water a body floats with its head out, and dives as long as it wants to. One that sinks walks on, with the water above it.</summary>
+    private Vector3 InWater(Vector3 at, float floor, bool dive, float dt)
+    {
+        var level = World.Water(at); var from = Position.Y; Depth = level - floor; var rest = level - Shoulders; var was = _fight.Deep;
+        var deep = Depth > Shoulders + (was ? -0.02f : 0.05f) && (was && from <= rest + 0.6f || (_fight.Sinks || _grounded ? at.Y : from + _air * dt) <= rest + 0.05f);
+        if (deep && !_fight.Sinks)
+        {
+            if (!was)
+            {
+                var hurt = Down || _grounded ? 0 : _fight.Land(_top - level, Depth); if (hurt > 0) { LetGo(); Fell?.Invoke(hurt); }
+                if (_grounded) _air = 0; _leap = 0; Splashed?.Invoke(_air);
+            }
+            _grounded = false; _jumps = 0; var way = dive && !Down ? -DiveSpeed : from < rest - 0.01f ? RiseSpeed : from > rest + 0.01f ? -RiseSpeed : 0;
+            _air = Mathf.MoveToward(_air, way, 30 * dt); at.Y = Mathf.Clamp(from + _air * dt, floor, Math.Max(floor, Math.Max(rest, _air > 0 ? rest : from))); if (at.Y <= floor || at.Y >= rest && _air > 0) _air = 0;
+            _floor = _top = at.Y;
+        }
+        else if (was && !_grounded && !_fight.Sinks) { _grounded = at.Y - floor < 0.45f; _floor = _top = at.Y; if (_grounded) at.Y = Math.Max(at.Y, floor); _air = 0; }
+        _fight.Wade(deep, Depth > 0 && level > at.Y + 1.55f * Tall);
+        return at;
+    }
+
     public void Step(float dt, Intent want)
     {
         _aim = want.Aim; Aura.Step(dt);
@@ -141,21 +171,22 @@ public partial class Player : Actor
         if (_held.Show(_fight.Life, armed)) _effects.Glint(HandPosition());
         if (_fight.InFight) _drawn = 2.5f;
 
-        var move = Down ? Vector3.Zero : want.Move.LimitLength(1);
+        var move = Down ? Vector3.Zero : want.Move.LimitLength(1); var dive = want.Dive; var firm = _grounded || _fight.Afloat;
         if (_fight.Helpless && !Down) { LetGo(); want = default; move = Flight(); }   // stunned, asleep or afraid: the body does what it does
         if (!Down)
         {
             if (want.Other) _fight.NextAtHand();
             if (want.Sneak && !_fight.Sneak(!_fight.Sneaking) && _fight.InFight) Refused?.Invoke(SkillUse.InFight);
-            if (want.Take && _grounded && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Use(thing, Near); if (came == ItemUse.Done) { _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
+            if (want.Attack && _fight.WeaponUseless) Refused?.Invoke(SkillUse.InWater);
+            if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Use(thing, Near); if (came == ItemUse.Done) { _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
             if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
             if (want.Skill > 0) { _wantSkill = 0.28f; _slot = want.Skill; }
             if (want.Dodge && _grounded && _fight.StartDodge()) { BreakOff(); StartDodge(move); }
-            else if (_wantSkill > 0 && _grounded && _dodge <= 0 && _leap <= 0 && UseSkill(move)) { }
-            else if (_wantSwing > 0 && _grounded && _dodge <= 0 && _fight.StartSwing() is { } swing) StartSwing(swing, move);
+            else if (_wantSkill > 0 && firm && _dodge <= 0 && _leap <= 0 && UseSkill(move)) { }
+            else if (_wantSwing > 0 && firm && _dodge <= 0 && _fight.StartSwing() is { } swing) StartSwing(swing, move);
             if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
-            if (want.Jump && _grounded && !Attacking && _dodge <= 0 && _leap <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; _jumps = 1; Show("jump", 0.06f, 1.4f); }
-            else if (want.Jump && !_grounded && !Attacking && _dodge <= 0 && Math.Max(_jumps, 1) < _fight.Jumps)   // stepping off a ledge uses up the first one
+            if (want.Jump && _grounded && !_fight.Deep && !Attacking && _dodge <= 0 && _leap <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; _jumps = 1; Show("jump", 0.06f, 1.4f); }
+            else if (want.Jump && !_grounded && !_fight.Deep && !Attacking && _dodge <= 0 && Math.Max(_jumps, 1) < _fight.Jumps)   // stepping off a ledge uses up the first one
             {
                 _jumps = Math.Max(_jumps, 1) + 1; _air = JumpSpeed; Show("jump", 0.04f, 1.4f); _fight.PracticeGift(); _effects.Ring(Position + Vector3.Up * 0.1f, 0.9f, new Color("9fe6ff"), 0.3f);
             }
@@ -169,6 +200,7 @@ public partial class Player : Actor
         else if (_cast is not null) speed = StepCast(dt, move);
         else if (_fight.Taking is not null) { speed = move * 1.7f; if (move.LengthSquared() > 0.01f) TurnToward(YawTo(move), 13, dt); }   // drinking: a slow walk
         else if (_fight.Guarding) { speed = move * 1.7f; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
+        else if (_fight.Deep && move.LengthSquared() > 0.01f) { speed = move * Run * (float)(_fight.WaterSpeed(want.Sprint && _fight.SwimFast(dt)) * _fight.MoveMultiplier); TurnToward(YawTo(move), 8, dt); }
         else if (move.LengthSquared() > 0.01f) { want.Sprint = want.Sprint && _fight.Sprint(dt); speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : _fight.Sneaking ? Run * (float)_fight.SneakSpeed : Run) * (float)_fight.MoveMultiplier; TurnToward(YawTo(move), 13, dt); }
 
         if (_leap <= 0 && _dodge <= 0 && (Attacking || _fight.Guarding || _fight.Taking is not null)) speed *= (float)_fight.Freedom;   // running counts it already
@@ -179,15 +211,17 @@ public partial class Player : Actor
         foreach (var b in Creatures) if (b.Solid) at = b.KeepOut(at, 0.32f);
         at = _feet.Walk(Position, World.Within(at) - Position, _grounded);
 
-        var floor = _feet.Floor;
-        if (_grounded && floor < _floor - 0.45f) _grounded = false;
-        if (_grounded) { _top = floor; _floor = Mathf.Lerp(_floor, floor, 1 - Mathf.Exp(-22 * dt)); at.Y = _floor; }
+        var floor = _feet.Floor; at = InWater(at, floor, dive, dt);
+        if (_fight.Afloat) { _fight.Swam(((at - Position) with { Y = 0 }).Length()); }
+        else if (_grounded && floor < _floor - 0.45f) _grounded = false;
+        if (_fight.Afloat) { }
+        else if (_grounded) { _top = floor; _floor = Mathf.Lerp(_floor, floor, 1 - Mathf.Exp(-22 * dt)); at.Y = _floor; }
         else
         {
             _air -= Gravity * dt; at.Y = Position.Y + _air * dt; _top = Mathf.Max(_top, at.Y);
             if (at.Y <= floor && _air < 0)
             {
-                at.Y = _floor = floor; var hurt = Down ? 0 : _fight.Land(_top - floor); if (hurt > 0) { LetGo(); Fell?.Invoke(hurt); }
+                at.Y = _floor = floor; var hurt = Down ? 0 : _fight.Land(_top - Math.Max(floor, World.Water(at)), Math.Max(0, Depth)); if (hurt > 0) { LetGo(); Fell?.Invoke(hurt); }
                 _grounded = true; _jumps = 0; _effects.Dust(at, 6); if (_air < -5 && Speed < 1.5f && !Down) { Show("land", 0.04f); _busy = 0.24f; } _air = 0;
             }
         }
@@ -201,6 +235,7 @@ public partial class Player : Actor
     {
         if (Down) return;
         if (Attacking || _dodge > 0 || _leap > 0 || _busy > 0) return;
+        if (_fight.Afloat) { _guardShown = false; if (Speed > 0.35f) Show("walk", 0.2f, 0.8f); else Show("idle", 0.3f); return; }
         if (!_grounded) { if (_air < 1.5f) Show("fall", 0.2f); return; }
         if (_fight.Taking is not null) { if (!_guardShown) Show("guard", 0.12f, 0.6f); _guardShown = true; return; }
         if (_fight.Guarding) { if (!_guardShown) Show("guard", 0.05f); _guardShown = true; return; }

@@ -34,7 +34,7 @@ public sealed partial class LiveCombat
     public ItemUse Gather(string material)
     {
         if (Life.Belongings is null || _c.Materials[material].Gather is null) return ItemUse.NotHere;
-        if (!AtPeace || Stuck || Time < _busyUntil || Dodging) return ItemUse.NotNow;
+        if (!AtPeace || Stuck || Deep || Time < _busyUntil || Dodging) return ItemUse.NotNow;
         if (!Outfit.Fits(Life, Outfit.Weight(_c, _c.Materials[material]))) return ItemUse.TooHeavy;
         LowerGuard(); CurrentSwing = null; _gathering = material; _gatheredAt = _busyUntil = Time + Spec.Gathering.Seconds;
         return ItemUse.Done;

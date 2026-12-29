@@ -102,7 +102,20 @@ The rules are in `Exertion.cs`, `Stealth.cs`, `LiveMoving.cs` and `LiveStealth.c
 - **Critical hits.** One of the player's blows in twenty hits 1.5 times as hard, and all blows that roll are divided by 1.025, so the average stays. Blows that are always critical (from hiding, Backstab from behind) keep their full worth. The dice are a stream of their own (`Criticals.cs`, `spec.critical`), so a fight falls the same with and without them.
 - **Shadow Meld** (8 motes, 20 s) works in dim light and in peace. It is earned by ten minutes unseen near foes, at most one minute a day for each creature.
 - **Ambushers**, such as the Mimic, can't land a blow in the first second after they show themselves; with Danger Sense in the first two.
-- **What isn't there yet:** swimming, sounds, skills that end a fight by hiding, and skills that reveal the hidden.
+- **What isn't there yet:** sounds, skills that end a fight by hiding, and skills that reveal the hidden.
+
+## Deep water
+
+The rules are in `Exertion.cs` and `LiveSwimming.cs`, the numbers in `spec.moving.swimming`. The river is knee-deep, except for one stretch of about 60 m upstream of the bridge that is up to 3 m deep (`Land.Deep`). No road leads through it, so nobody has to swim. Small bodies such as the Slime swim everywhere in the river.
+
+- **Swimming** begins where the water is deeper than the shoulders: 2.6 m/s, or 3.9 m/s while stamina lasts, also outside a fight. Holding V dives (B on a gamepad), and letting go comes up again.
+- **Breath** lasts 30 seconds under water and shows as a bar. Without it, 5% of full health is lost each second, and nobody rests meanwhile. No killer is named.
+- **What works:** light weapons and spells. Guarding, dodging, jumping, sneaking, leaps, warhammers and bows don't.
+- **Who sinks:** a Dwarf, and whoever wears plate or carries too much. They walk on the bottom at half speed, and a caption warns them first.
+- **A fall** into water at least 2 m deep is safe up to 15 m.
+- **Two skills:** Swimming for 5 km, and Water Breathing for nearly drowning on three different days.
+- **Creatures** don't enter the deep stretch.
+- **What isn't there yet:** swimming moves, sounds, freezing water, and creatures that live in water.
 
 ## The dangers of the land
 
@@ -112,7 +125,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Heat** takes thirty seconds and can't be sidestepped. The body flushes more and more often. The town or the wayshrine stops it in time.
 - **A fight** holds back a hazard that hasn't begun, and stops the heat where it is. The caption then says that it waits.
 - **What it costs:** a tenth of full health, past guard and armor, and the same again after each twenty minutes of play. Nobody rests until the town or the ground around the old wayshrine ends it; a revival or an evolution does too. It can end a life, and then no killer is named.
-- **Indoors and underground** nothing comes.
+- **Indoors** nothing comes, and a dungeon counts as indoors.
 - **The dice** are their own and are saved, so a fight falls the same with and without them.
 - **What isn't there yet:** preparing for it (the Cooling Draught comes with crafting), campfires, sounds, lightning only in bad weather, and other regions, which first must say which of the twelve kinds of land they are.
 
@@ -271,6 +284,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--items`: chooses a first weapon, fights with every kind, and finds, wears, lays down, buys, sells, repairs and breaks things. `--item-shots=FOLDER` saves pictures of the pages and weapons; add `--fixed-fps 60` before the `--`, and `--only=stall,bow` for some of them.
 - `--moving`: sprints in a fight, falls from heights, sneaks up on a boar by day and night and strikes from hiding, and prints what worked. `--moving-shots=FOLDER` saves pictures.
 - `--dangers`: lets lightning and heat come, steps aside, stands in it, runs to the town, and prints what worked. `--dangers-shots=FOLDER` saves pictures.
+- `--water`: swims, dives, nearly drowns, drowns, falls into the river and walks its bottom as a Dwarf, and prints what worked. `--water-shots=FOLDER` saves pictures.
 - `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
 - `--crafting`: takes something at every spot, works at every station, eats, takes apart, mends, and uses the new potions. `--crafting-shots=FOLDER` saves pictures of the spots (by material), the stations and their pages, for example `--only=forge,forge-page`.
 - `--gather-hours=3`: someone who only gathers, for that many hours, with nobody in the way. Prints units, walking and waiting. `--sprint`, or `--with=herbalism,mining` for the skills.

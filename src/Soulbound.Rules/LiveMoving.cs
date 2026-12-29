@@ -9,7 +9,7 @@ public sealed partial class LiveCombat
     /// <summary>Sprint for this long. False when the body can't, and then it only runs.</summary>
     public bool Sprint(double seconds)
     {
-        if (Overloaded || Stuck || Rooted || !Effort.Sprint(seconds, InFight)) return false;
+        if (Overloaded || Deep || Stuck || Rooted || !Effort.Sprint(seconds, InFight)) return false;
         Sneaking = false; Sprinted(seconds); return true;
     }
 

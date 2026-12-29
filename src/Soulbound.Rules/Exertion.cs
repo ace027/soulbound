@@ -34,6 +34,8 @@ public sealed class SwimmingSpec
     public double BreathBackSeconds { get; set; }
     public double DrowningPerSecond { get; set; }
     public double NearlyDrownedShare { get; set; }
+    /// <summary>Families of weapons nobody can use in deep water.</summary>
+    public string[] UselessWeapons { get; set; } = [];
 }
 
 public sealed class FallsSpec

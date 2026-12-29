@@ -50,8 +50,10 @@ public sealed partial class LiveCombat
             var land = Dangers ?? new Hazards(Life, new SavedLuck(0)); land.Keep(k);
         }
 
+        if (k.Since(7)) { Deep = k.It(Deep); Under = k.It(Under); _swamSince = k.It(_swamSince); _nearlyDrownedOn = k.It(_nearlyDrownedOn); }
+
         // gathering, work, and what potions do
-        if (k.Since(8))
+        if (k.Since(9))
         {
             _gathering = k.It(_gathering); _gatheredAt = k.It(_gatheredAt); _work = k.It(_work); _workLeft = k.It(_workLeft); _repairedAt = k.It(_repairedAt); k.All(_belt); k.All(_lost, k.Who, k.It);
             var at = k.It(_repairing is { } g && Life.Belongings is { } has ? has.All.ToList().IndexOf(g) : -1); if (k.Loading) _repairing = at < 0 ? null : Life.Belongings?.All.ElementAtOrDefault(at);
