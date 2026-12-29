@@ -89,6 +89,24 @@ public class QuestTests
         Assert.Equal(2, Quests.Board(l, 7, 1, true).Count(id => !Def(id).Small)); Assert.Contains(Enumerable.Range(2, 20), day => Quests.Board(l, 7, day, true).Contains("letter"));
     }
 
+    [Fact]
+    public void WhatIsDoneIsOffTheListForTheDay()
+    {
+        var p = new Played(); int day = Enumerable.Range(1, 50).First(d => Quests.Board(p.Life, 7, d, false).Contains("letter")); Assert.Equal(8, p.Life.Quests.Board.Count);
+        Assert.Equal(QuestUse.Done, p.Fight.Take(Def("letter"), false)); var q = Quests.Holds(p.Life, "letter")!; Assert.Equal(QuestUse.Done, p.Fight.Hand(q, p.Way(q, "bring"), "greta_furrow")); Assert.Equal(33, p.With(Crown)); Assert.Equal(115, p.Life.Belongings!.Coin);
+        Assert.DoesNotContain("letter", Quests.Board(p.Life, 7, day, false)); Assert.Equal(7, p.Life.Quests.Board.Count); Assert.Equal(QuestUse.NotOffered, p.Fight.Take(Def("letter"), false));
+        // Closing the game doesn't bring it back.
+        var room = new MemoryStream(); SavedLife.Write(p.Life, new BinaryWriter(room)); room.Position = 0; var back = SavedLife.Read(Content, new BinaryReader(room)); Assert.DoesNotContain("letter", Quests.Board(back, 7, day, false)); Assert.Equal(QuestUse.NotOffered, Quests.MayTake(back, Def("letter")));
+        // Another day it can be drawn again.
+        Assert.Contains(Enumerable.Range(day + 1, 20), d => Quests.Board(back, 7, d, false).Contains("letter")); Assert.Equal(QuestUse.Done, Quests.MayTake(back, Def("letter")));
+    }
+
+    [Fact]
+    public void AQuestCantBeDoneTwiceOnOneDayEither()
+    {
+        var p = new Played(); p.Life.Quests.Board.Add("fence"); p.Fight.Take(Def("fence"), false); var q = Quests.Holds(p.Life, "fence")!; p.Fight.Use(q, p.Way(q, "turnips"), "far_meadow_edge"); p.Choose(q, "hide"); Assert.Equal(QuestUse.NotOffered, p.Fight.Take(Def("fence"), false));
+    }
+
     [Theory]
     [InlineData(1, 1)] [InlineData(3, 1)] [InlineData(7, 1)]
     public void TheTierFollowsTheDangerOfThePlace(int stage, int tier) { var l = NewLife(); l.Stage = stage; Assert.All(Set.Quests, q => Assert.Equal(tier, Quests.TierOf(l, q))); }

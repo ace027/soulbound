@@ -248,7 +248,8 @@ public static class Quests
     {
         var c = l.Content; var r = c.Quests.Rules; var giver = Giver(c, def); var ways = def.Steps.SelectMany(s => s.Ways).Where(w => done.Contains(w.Id)).ToList(); var book = l.Quests; var success = c.Config.Spec.Affinity.Outcome.Success;
         var pays = Pays(l, def); var coin = pays ? CoinFor(l, def) : 0; var worth = StandingFor(l, def, promised, ways.Select(w => w.Style).Append(ending?.Style));
-        book.Done[def.Id] = book.Done.GetValueOrDefault(def.Id) + 1; if (!def.Small && pays) book.Paid[giver.Faction] = People.DayOf(l);
+        book.Done[def.Id] = book.Done.GetValueOrDefault(def.Id) + 1; book.Board.Remove(def.Id);   // done is done for today. A small job can be drawn again on another day
+        if (!def.Small && pays) book.Paid[giver.Faction] = People.DayOf(l);
         var tier = TierOf(l, def); var xp = LifeEngine.AddEvent(l, ways.SelectMany(w => w.Tags).Concat(ending?.Tags ?? []).ToList(), def.Small ? r.TaskWeight : r.Weight, 1, Formulas.Context("quest", def.Id, def.Region), success, tier).Xp;
         if (promised) { xp += LifeEngine.AddEvent(l, ["honesty", "social"], r.PromiseWeight, 1, Formulas.Context("promise", giver.Id, def.Region), success, tier).Xp; l.Bump(Counters.PromisesKept); }
         if (!def.Small) l.Bump(Counters.QuestsDone); if (ways.Exists(w => w.Returns) || ending?.Returns == true) l.Bump(Counters.LostThingsReturned);
