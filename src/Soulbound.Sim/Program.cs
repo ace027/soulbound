@@ -91,7 +91,9 @@ static void ApplySettings(GameConfig c, string? text)
             case "pvp-damage": c.Spec.Pvp.DamageBetweenPlayers = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "repair-found": a.Gear.RepairFound = value != "0"; break;
             case "meat": a.Gear.Meat = value != "0"; break;
-            case "strong-return": c.Assumed.Trials.StrongFoesReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "elite-return": c.Assumed.Trials.EliteReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "champion-return": c.Assumed.Trials.ChampionReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "creature-coin": foreach (var tier in c.Spec.Economy.CreatureCoin.Keys.ToList()) c.Spec.Economy.CreatureCoin[tier] *= double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "lets-go": c.Assumed.Bots.LetsGoChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             default: throw new ArgumentException($"unknown setting '{part}'");
         }

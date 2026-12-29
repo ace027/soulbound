@@ -276,14 +276,15 @@ public class SharedWorldTests
     [Fact]
     public void AStrongFoeThatIsGoneIsNotFoughtAgainUntilItIsBack()
     {
-        double Strong(double minutes, out bool noted)
+        Dictionary<string, double> Fights(double elite, double champion, out HashSet<string> noted)
         {
-            var content = ContentSet.Load(DataDir); content.Config.Assumed.Trials.StrongFoesReturnMinutes = minutes;   // a fresh copy, so no other test sees the change
+            var content = ContentSet.Load(DataDir); content.Config.Assumed.Trials.EliteReturnMinutes = elite; content.Config.Assumed.Trials.ChampionReturnMinutes = champion;   // a fresh copy, so no other test sees the change
             var bots = BotFactory.Build(content, 3, 60, shares: Asm.MixSpecShares); new SharedWorld(content, 20).Run(bots, 3);
-            noted = bots.Any(b => b.BackAt.Count > 0);
-            return bots.Sum(b => b.World.FightsByTier.Where(f => f.Key is not ("lesser" or "common")).Sum(f => f.Value.Sum()));
+            noted = bots.SelectMany(b => b.BackAt.Keys).Select(k => content.Creatures[k.Kind].Tier).ToHashSet();
+            return bots.SelectMany(b => b.World.FightsByTier).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.Sum(f => f.Value.Sum()));
         }
-        var before = Strong(0, out var off); var after = Strong(30, out var on);
-        Assert.False(off); Assert.True(on); Assert.True(before > 0); Assert.True(after < before / 2, $"{after} strong foes fought, {before} without the trial");
+        var before = Fights(0, 0, out var none); var after = Fights(30, 0, out var elites); Fights(0, 60, out var champions);
+        Assert.Empty(none); Assert.Equal(["elite"], elites); Assert.DoesNotContain("elite", champions);
+        Assert.True(before["elite"] > 0); Assert.True(after["elite"] < before["elite"] / 2, $"{after["elite"]} elites fought, {before["elite"]} without the trial");
     }
 }

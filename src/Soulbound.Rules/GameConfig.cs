@@ -542,8 +542,10 @@ public sealed class TrialsAssumed
     public double PressOnMinutes { get; set; }
     /// <summary>A race that gains affinity slower (Dragonkin) still gets the full XP of each affinity event.</summary>
     public bool SlowAffinityKeepsXp { get; set; }
-    /// <summary>Minutes until a strong wild creature (elite or above) stands in its place again after a bot beat or spared it. 0: the next one is always a short search away. ASSUMED with it: a hunting ground holds one of each strong kind for each bot.</summary>
-    public double StrongFoesReturnMinutes { get; set; }
+    /// <summary>Minutes until an elite wild creature stands in its place again after a bot beat or spared it. 0: the next one is always a short search away. ASSUMED with it: a hunting ground holds one of each strong kind for each bot.</summary>
+    public double EliteReturnMinutes { get; set; }
+    /// <summary>The same for champions, and for anything stronger.</summary>
+    public double ChampionReturnMinutes { get; set; }
 }
 
 public sealed class BotsAssumed

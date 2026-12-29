@@ -1240,7 +1240,7 @@
       "suddenHazardsDodged": 0,
       "pressOnChance": 0,
       "pressOnMinutes": 0,
-      "slowAffinityKeepsXp": false, "strongFoesReturnMinutes": 0
+      "slowAffinityKeepsXp": false, "eliteReturnMinutes": 0, "championReturnMinutes": 0
     },
     "evolution": {
       "choiceByPersonality": true

@@ -56,7 +56,7 @@ dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 
 Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
 
 - `--off economy,pvp,karma,vow,gear,people` switches parts off for a paired test. Without `people`, bots are paid one flat amount for a quest now and then, and nobody knows or teaches them.
-- `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare. `strong-return=5` keeps an elite creature away for 5 minutes after a bot beat or spared it (`assumed.trials.strongFoesReturnMinutes`, off, because the design has no rule for it).
+- `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare. `elite-return=20,champion-return=40` keeps an elite or champion away for so many minutes after a bot beat or spared it, and `creature-coin=0.5` halves what creatures carry (`assumed.trials.eliteReturnMinutes` and `championReturnMinutes`, off).
 
 Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy`, `spec.pvp`, `spec.karma` and `spec.sparing`. Karma counts deeds, not affinity: one mercy a day at most, and two points of cruelty for killing whoever surrendered, also once a day at most. Everything the spec leaves open is in `assumed.sharedWorld`: how fast prices move within their limits, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
 
@@ -262,7 +262,7 @@ The first run with everything of build steps 1 to 4 that the simulator can use. 
 
 **Trials of lower income**, each against run 34 on the same seeds, coin per hour with the design's mix of playstyles. None is part of the game.
 
-| Stage | The design's line | Run 34 | Creature coin, material and gear drops halved | Strong creatures back after 5 minutes | After 15 minutes |
+| Stage | The design's line | Run 34 | Creature coin, material and gear drops halved | Strong creatures (elite and above) back after 5 minutes | After 15 minutes |
 |---|---|---|---|---|---|
 | 1 | 100 | 184 | 125 [124 to 126] | 176 [174 to 177] | 171 [169 to 173] |
 | 2 | 150 | 263 | 185 [184 to 186] | 241 [239 to 241] | 230 [228 to 230] |
