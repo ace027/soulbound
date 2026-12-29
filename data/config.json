@@ -282,7 +282,8 @@
       "salvage": 0.5,
       "salvageByRace": { "goblin": 0.75 },
       "repairMinutes": 1,
-      "recipeInChest": { "shard": 0.1 }
+      "recipeInChest": { "shard": 0.1, "crystal": 0.1, "heart": 0.1 },
+      "recipeGrades": { "shard": ["fine"], "crystal": ["fine", "rare"], "heart": ["fine", "rare"] }
     },
     "gathering": {
       "_comment": "Numbers tab, Loot and gathering. Only the played game reads this.",
@@ -449,7 +450,8 @@
         "stormcrown": { "sudden": "lightning_strike", "creeping": "freezing_wind", "preparedBy": "warming_draught" },
         "riftlands": { "sudden": "rift_tear", "creeping": "void_sickness", "preparedBy": "light" }
       },
-      "anyRegion": "wellspring"
+      "anyRegion": "wellspring",
+      "underground": ["underdeep", "hollow_barrows"]
     },
     "moving": {
       "_comment": "Numbers tab, Fight and travel values: stamina, swimming and breath, falls. First values, not yet played. Shares are of maximum HP.",
