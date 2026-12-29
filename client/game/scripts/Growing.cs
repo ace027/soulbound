@@ -157,6 +157,19 @@ internal static class Shapes
         return null;
     }
 
+    /// <summary>Somebody's goods in a basket.</summary>
+    public static void Basket(Node3D on, Node3D goods)
+    {
+        var wood = new Color("a9794c"); Post(on, wood, 0.36f, 0.27f, 0.3f, new Vector3(0, 0.15f, 0)); Add(on, new TorusMesh { InnerRadius = 0.33f, OuterRadius = 0.4f, Rings = 20, RingSegments = 6 }, wood.Darkened(0.2f), new Vector3(0, 0.3f, 0));
+        for (var i = 0; i < 5; i++) Ball(goods, i % 2 == 0 ? new Color("e9d9b0") : new Color("c98f5a"), 0.12f, Round(i * Mathf.Tau / 5, 0.17f, 0.34f)); Ball(goods, new Color("d9b98a"), 0.13f, new Vector3(0, 0.42f, 0));
+    }
+    /// <summary>A box with a lock. The lid turns on its back edge.</summary>
+    public static void Chest(Node3D on, Node3D lid)
+    {
+        var wood = new Color("7c5533"); var iron = new Color("5c6274"); Box(on, wood, new Vector3(0.8f, 0.4f, 0.52f), new Vector3(0, 0.2f, 0)); foreach (var x in new[] { -0.3f, 0.3f }) Box(on, iron, new Vector3(0.07f, 0.42f, 0.55f), new Vector3(x, 0.2f, 0));
+        lid.Position = new Vector3(0, 0.4f, -0.26f); Box(lid, wood.Lightened(0.08f), new Vector3(0.84f, 0.14f, 0.56f), new Vector3(0, 0.07f, 0.27f)); foreach (var x in new[] { -0.3f, 0.3f }) Box(lid, iron, new Vector3(0.07f, 0.16f, 0.58f), new Vector3(x, 0.07f, 0.27f)); Box(lid, new Color("d8b04a"), new Vector3(0.14f, 0.18f, 0.06f), new Vector3(0, -0.02f, 0.56f));
+    }
+
     /// <summary>A place to work at.</summary>
     public static void Station(Node3D on, string station)
     {

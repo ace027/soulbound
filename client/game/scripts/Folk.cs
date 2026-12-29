@@ -57,12 +57,12 @@ public sealed partial class Folk : Node3D
         }
     }
 
-    public void Step(float dt, Vector3 player, bool below)
+    public void Step(float dt, Vector3 player, bool below, bool sneaks = false)
     {
         Visible = !below; if (below) return;
         // The physics engine only knows the paving after its first steps.
         if (!_set) { if (Engine.GetPhysicsFrames() <= 2) return; _set = true; }
-        var hour = _world.Sky.Hour; foreach (var p in _all) if (Dead(p.Def.Id)) p.Visible = false; else p.Step(dt, hour, player);
+        var hour = _world.Sky.Hour; foreach (var p in _all) if (Dead(p.Def.Id)) p.Visible = false; else p.Step(dt, hour, player, sneaks);
     }
 
     /// <summary>Who the player could talk to from here.</summary>
@@ -159,7 +159,7 @@ public sealed partial class Person : Actor
         return (at.At, Mathf.DegToRad(at.Facing), false, inside);
     }
 
-    public void Step(float dt, double hour, Vector3 player)
+    public void Step(float dt, double hour, Vector3 player, bool sneaks = false)
     {
         if (Away) { Visible = false; return; }
         var (at, yaw, walks, indoors) = At(hour); var pace = Stride; _swinging = Math.Max(0, _swinging - dt);
@@ -171,12 +171,14 @@ public sealed partial class Person : Actor
         var gap = at.DistanceTo(new Vector2(player.X, player.Z));
         if (indoors || gap > Seen) { Visible = false; Position = World.On(at.X, at.Y); return; }
         var fresh = !Visible; Visible = true; var land = World.On(at.X, at.Y); Position = land with { Y = World.Floor(land + Vector3.Up * 0.5f) };
-        // Whoever stands still looks up when someone comes close.
-        if (!walks && !Busy && !Lies && gap < 3.5f) { yaw = YawTo(player - Position); _still = 1; } else _still = Mathf.MoveToward(_still, 0, dt);
+        // Whoever stands still looks up when someone comes close, unless they sneak up from behind.
+        if (!walks && !Busy && !Lies && gap < 3.5f && !(sneaks && Mathf.RadToDeg(Facing.AngleTo((player - Position) with { Y = 0 })) >= Behind)) { yaw = YawTo(player - Position); _still = 1; } else _still = Mathf.MoveToward(_still, 0, dt);
         if (fresh) Yaw = yaw; else TurnToward(yaw, 4, dt);
         if (Lies) { if (Clip != "down") Show("down", 0.1f); } else if (!Busy) { var runs = walks && pace > 2.4f; Show(runs ? "run" : walks ? "walk" : "idle", 0.25f, runs ? pace / 5 / Tall : walks ? pace / 1.3f / Tall : 1); } Settle(dt);
     }
 
+    /// <summary>So far from the way they look, in degrees, nobody hears a sneaking player come.</summary>
+    private const float Behind = 75;
     /// <summary>Look at whoever is talking, at once.</summary>
     public void Face(Vector3 player) { Yaw = YawTo(player - Position); Show("idle", 0.2f); Settle(0); }
 }

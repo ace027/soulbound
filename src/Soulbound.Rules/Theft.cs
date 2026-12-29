@@ -78,7 +78,7 @@ public static class Theft
     internal static string Pocket(PersonDef p) => $"pocket:{p.Id}";
     public static bool HasPurse(LifeState l, PersonDef p) => !p.Child && Ready(l, Pocket(p));
     /// <summary>People carry coin. So do the raiders and soldiers among the creatures, until it is gone.</summary>
-    public static bool HasPurse(Foe foe) => foe.Def.Surrenders && foe is { Person: null, ForQuest: null, Raids: false, Empty: false, Robbed: false, Alive: true };
+    public static bool HasPurse(Foe foe) => foe.Def.Surrenders && foe.Def.Family != "dragonkin" && foe is { Person: null, ForQuest: null, Raids: false, Empty: false, Robbed: false, Alive: true };
 
     /// <summary>What lies in a place now. The same world always has the same, until somebody takes it.</summary>
     public static Find What(LifeState l, ulong world, TheftPlace p)

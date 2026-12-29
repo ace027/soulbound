@@ -67,7 +67,8 @@ public partial class TalkScreen : CanvasLayer
     private string Own(string what) => People.Words(_content, _who, what);
     private void Hello() => _says.Text = Sorrow() ?? (Hunted ? Say("refused.hunted") : null) ?? People.Feels(Life, _who) switch
     {
-        Feeling.Enemy => Life.People.TryGetValue(_who.Id, out var known) && known.Memories.Exists(m => m.Kind is "threat" or "struck") ? Say(known.Memories.Exists(m => m.Kind == "struck") ? "hello.struck" : "hello.threatened") : Say($"hello.enemy.{Turn(2)}"),
+        Feeling.Enemy => Life.People.TryGetValue(_who.Id, out var known) && known.Memories.Exists(m => m.Kind is "threat" or "struck" or "robbed") ? Say(known.Memories.Exists(m => m.Kind == "struck") ? "hello.struck" : known.Memories.Exists(m => m.Kind == "robbed") ? "hello.robbed" : "hello.threatened") : Say($"hello.enemy.{Turn(2)}"),
+        _ when Theft.Misses(Life, _who) => Say($"hello.missing.{Turn(2)}"),
         Feeling.Stranger => Own("hello"), _ => Own("friend"),
     };
 
