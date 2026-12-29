@@ -45,6 +45,10 @@ public class OtherRacesTests
     [InlineData("clockwork", 19, "construct", "average", "uncommon", "overclock", 218, "crafting,scholarship", 16)]
     [InlineData("living_armor", 20, "construct", "average", "uncommon", "hollow_shell", 219, "defense,melee", 16)]
     [InlineData("homunculus", 21, "construct", "weak", "rare", "alchemical_body", 220, "crafting,magic", 16)]
+    [InlineData("wyrmling", 26, "dragonkin", "strong", "rare", "breath", 225, "own_element", 16)]
+    [InlineData("drake", 27, "dragonkin", "strong", "rare", "scale_armor", 226, "earth,melee", 16)]
+    [InlineData("wyvern", 28, "dragonkin", "strong", "rare", "sky_strike", 227, "poison,wind", 16)]
+    [InlineData("dragonblood", 29, "dragonkin", "average", "deed", "dragon_heart", 228, "fire,magic", 15)]
     public void EachRaceMatchesItsRosterRow(string id, int number, string category, string start, string rarity, string skill, int skillNumber, string bonusTags, int forms)
     {
         var r = Content.Races[id];
@@ -63,6 +67,8 @@ public class OtherRacesTests
     [InlineData("ogre", 140, 40, 120)]
     [InlineData("skeleton", 60, 20, 80)]
     [InlineData("banshee", 100, 30, 100)]
+    [InlineData("wyrmling", 140, 80, 120)]
+    [InlineData("dragonblood", 100, 60, 100)]
     public void ABodyStartsWithItsNumbersTabStats(string id, double hp, double core, double resolve)
     {
         var s = LifeEngine.Derive(NewLife(id));
@@ -118,6 +124,14 @@ public class OtherRacesTests
     [InlineData("knights_shell", "defense,honesty")]
     [InlineData("holy_shell", "light,mercy")]
     [InlineData("alembic_homunculus", "acid,poison")]
+    [InlineData("young_dragon", "combat")]
+    [InlineData("wise_wyrmling", "crafting,magic,mercy,scholarship")]
+    [InlineData("war_drake", "melee")]
+    [InlineData("cave_drake", "crafting,earth,exploration,meditation")]
+    [InlineData("venom_wyvern", "poison")]
+    [InlineData("storm_wyvern", "exploration,social,wind")]
+    [InlineData("scaled", "combat")]
+    [InlineData("dragon_mage", "crafting,magic,scholarship,social")]
     public void ABranchOpensOnExactlyItsAffinities(string form, string tags)
     {
         foreach (var tag in Content.Tags)
@@ -140,6 +154,10 @@ public class OtherRacesTests
     [InlineData("greater_elemental", Counters.MinutesInElement, 80)]
     [InlineData("iron_golem", Counters.MetalAbsorbed, 200)]
     [InlineData("war_automaton", Counters.FormKills, 100)]
+    [InlineData("warwyrm", Counters.FormKills, 100)]
+    [InlineData("battle_drake", Counters.MeleeFightsWon, 20)]
+    [InlineData("deep_drake", Counters.CavesExplored, 10)]
+    [InlineData("scalebound", Counters.BlocksMade, 500)]
     public void ADeedOpensItsFormOnlyWhenDone(string form, string counter, int needed)
     {
         var l = NewLife(RaceOf(form));
@@ -156,6 +174,7 @@ public class OtherRacesTests
             "skeleton_warrior", "skeleton_mage", "gravekeeper", "bone_veteran", "death_knight", "ghast", "vengeful_revenant", "keening_banshee", "veiled_banshee",
             "lantern_wisp", "ember_wisp", "shade_wisp", "bloom_dryad", "thorn_dryad", "seedwalker", "blight_dryad", "greater_elemental", "twin_elemental", "pixie", "court_fae", "summer_knight", "winter_knight",
             "stone_golem", "iron_golem", "gearwright", "clockwork_soldier", "war_automaton", "haunted_plate", "knights_shell", "holy_shell", "alembic_homunculus",
+            "young_dragon", "wise_wyrmling", "warwyrm", "war_drake", "cave_drake", "battle_drake", "deep_drake", "venom_wyvern", "storm_wyvern", "scaled", "dragon_mage", "scalebound",
         ];
         Assert.Equal(open.Order(), Others.SelectMany(r => r.Forms).Where(f => f.Rule is not null).Select(f => f.Id).Order());
     }
@@ -318,5 +337,37 @@ public class OtherRacesTests
     {
         var l = NewLife("homunculus"); LifeEngine.AddEvent(l, Content.Config.Assumed.Bots.ActionTags["brew"], 1, 1, "x", 1, 1);
         Assert.True(LifeEngine.RuleHolds(l, Form("alembic_homunculus").Rule));
+    }
+
+    [Theory]
+    [InlineData("wyrmling")]
+    [InlineData("drake")]
+    [InlineData("wyvern")]
+    [InlineData("dragonblood")]
+    public void DragonkinGainAThirdLessAffinityAndTheXpWithIt(string race)
+    {
+        var c = ContentSet.Load(DataDir); LifeState Life(string id) => LifeEngine.Create(c, c.Races[id], 0);
+        var dragon = Life(race); var bear = Life("bear"); var d = LifeEngine.AddEvent(dragon, ["social"], 1, 1, "x", 1, 1); var b = LifeEngine.AddEvent(bear, ["social"], 1, 1, "x", 1, 1);
+        Assert.Equal((0.7, 0.7), (Math.Round(dragon.Lifetime["social"] / bear.Lifetime["social"], 9), Math.Round(d.Xp / b.Xp, 9)));
+        c.Config.Assumed.Trials.SlowAffinityKeepsXp = true;   // the other reading, for comparison
+        dragon = Life(race); d = LifeEngine.AddEvent(dragon, ["social"], 1, 1, "x", 1, 1);
+        Assert.Equal((0.7, 1.0), (Math.Round(dragon.Lifetime["social"] / bear.Lifetime["social"], 9), Math.Round(d.Xp / b.Xp, 9)));
+        Assert.False(Content.Config.Assumed.Trials.SlowAffinityKeepsXp);
+    }
+
+    [Fact]
+    public void ADragonbloodIsNeverDrawn()
+    {
+        var rng = new Random(1); var soul = new SoulRecord { Lives = 3, RaceInfluenceCategory = "dragonkin" };
+        Assert.DoesNotContain("dragonblood", Enumerable.Range(0, 20000).Select(_ => SoulEngine.DrawRace(Content, soul, rng).Id));
+        Assert.DoesNotContain(SoulEngine.RaceOdds(Content, soul, Content.Races.Values, null, false), o => o.Race.Id == "dragonblood");
+    }
+
+    [Fact]
+    public void AllTwentyNineRacesOfTheDesignHaveTheirTrees()
+    {
+        Assert.Equal(Enumerable.Range(1, 29), Content.Races.Values.Select(r => r.Number).Order());
+        Assert.Equal(528, Content.Races.Values.Sum(r => r.Forms.Count));
+        Assert.Equal(528, Content.Races.Values.SelectMany(r => r.Forms).Select(f => f.Id).Distinct().Count());
     }
 }

@@ -84,10 +84,10 @@ public class SliceRacesTests
     }
 
     [Fact]
-    public void ALaterLifeCanBeAnyRace()
+    public void ALaterLifeCanBeAnyRaceThatNoDeedUnlocks()
     {
         var rng = new Random(1); var soul = new SoulRecord { Lives = 1 };
         var later = Enumerable.Range(0, 5000).Select(_ => SoulEngine.DrawRace(Content, soul, rng).Id).ToHashSet();
-        Assert.Equal(Content.Races.Keys.Order(), later.Order());
+        Assert.Equal(Content.Races.Values.Where(r => r.Rarity != SoulEngine.DeedRarity).Select(r => r.Id).Order(), later.Order());
     }
 }

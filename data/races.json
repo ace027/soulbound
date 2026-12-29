@@ -4985,6 +4985,704 @@
           "rule": null
         }
       ]
+    },
+    {
+      "id": "wyrmling",
+      "number": 26,
+      "category": "dragonkin",
+      "kind": "body",
+      "startClass": "strong",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "own_element"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "elements": [
+        "fire",
+        "water",
+        "earth",
+        "wind"
+      ],
+      "affinityGain": 0.7,
+      "coreMultiplier": 2,
+      "lockedSkill": {
+        "id": "breath",
+        "number": 225
+      },
+      "forms": [
+        {
+          "id": "young_dragon",
+          "stage": 2,
+          "from": [
+            "wyrmling"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "wise_wyrmling",
+          "stage": 2,
+          "from": [
+            "wyrmling"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "scholarship",
+                "magic",
+                "mercy",
+                "crafting"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fledgling_dragon",
+          "stage": 3,
+          "from": [
+            "young_dragon"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lorebound_wyrmling",
+          "stage": 3,
+          "from": [
+            "wise_wyrmling"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hoard_dragon",
+          "stage": 4,
+          "from": [
+            "fledgling_dragon",
+            "lorebound_wyrmling"
+          ],
+          "rule": null
+        },
+        {
+          "id": "warwyrm",
+          "stage": 4,
+          "from": [
+            "fledgling_dragon"
+          ],
+          "rule": [
+            {
+              "counter": "form_kills",
+              "gte": 100
+            }
+          ]
+        },
+        {
+          "id": "dragon_sage",
+          "stage": 4,
+          "from": [
+            "lorebound_wyrmling"
+          ],
+          "rule": null
+        },
+        {
+          "id": "treasure_wyrm",
+          "stage": 5,
+          "from": [
+            "hoard_dragon"
+          ],
+          "rule": null
+        },
+        {
+          "id": "battle_wyrm",
+          "stage": 5,
+          "from": [
+            "warwyrm"
+          ],
+          "rule": null
+        },
+        {
+          "id": "archon_wyrm",
+          "stage": 5,
+          "from": [
+            "dragon_sage"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elder_dragon",
+          "stage": 6,
+          "from": [
+            "treasure_wyrm",
+            "battle_wyrm"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chromatic_wyrm",
+          "stage": 6,
+          "from": [
+            "battle_wyrm"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sage_wyrm",
+          "stage": 6,
+          "from": [
+            "archon_wyrm"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ancient_dragon",
+          "stage": 7,
+          "from": [
+            "elder_dragon"
+          ],
+          "rule": null
+        },
+        {
+          "id": "primal_dragon",
+          "stage": 7,
+          "from": [
+            "chromatic_wyrm"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_in_guise",
+          "stage": 7,
+          "from": [
+            "sage_wyrm"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "drake",
+      "number": 27,
+      "category": "dragonkin",
+      "kind": "body",
+      "startClass": "strong",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "melee",
+        "earth"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "affinityGain": 0.7,
+      "coreMultiplier": 2,
+      "lockedSkill": {
+        "id": "scale_armor",
+        "number": 226
+      },
+      "forms": [
+        {
+          "id": "war_drake",
+          "stage": 2,
+          "from": [
+            "drake"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cave_drake",
+          "stage": 2,
+          "from": [
+            "drake"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "earth",
+                "exploration",
+                "crafting",
+                "meditation"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "battle_drake",
+          "stage": 3,
+          "from": [
+            "war_drake"
+          ],
+          "rule": [
+            {
+              "counter": "melee_fights_won",
+              "gte": 20
+            }
+          ]
+        },
+        {
+          "id": "deep_drake",
+          "stage": 3,
+          "from": [
+            "cave_drake"
+          ],
+          "rule": [
+            {
+              "counter": "caves_explored",
+              "gte": 10
+            }
+          ]
+        },
+        {
+          "id": "bastion_drake",
+          "stage": 4,
+          "from": [
+            "battle_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sky_drake",
+          "stage": 4,
+          "from": [
+            "battle_drake",
+            "deep_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "magma_drake",
+          "stage": 4,
+          "from": [
+            "deep_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "fortress_drake",
+          "stage": 5,
+          "from": [
+            "bastion_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "cloud_drake",
+          "stage": 5,
+          "from": [
+            "sky_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "forge_drake",
+          "stage": 5,
+          "from": [
+            "magma_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "titan_drake",
+          "stage": 6,
+          "from": [
+            "fortress_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "thunder_drake",
+          "stage": 6,
+          "from": [
+            "cloud_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "hearthfire_drake",
+          "stage": 6,
+          "from": [
+            "forge_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "drake_ascendant",
+          "stage": 7,
+          "from": [
+            "thunder_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "behemoth",
+          "stage": 7,
+          "from": [
+            "titan_drake"
+          ],
+          "rule": null
+        },
+        {
+          "id": "caldera_drake",
+          "stage": 7,
+          "from": [
+            "hearthfire_drake"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "wyvern",
+      "number": 28,
+      "category": "dragonkin",
+      "kind": "body",
+      "startClass": "strong",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "wind",
+        "poison"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "noHands": true,
+      "naturalAttackTags": [
+        "wind",
+        "poison"
+      ],
+      "affinityGain": 0.7,
+      "coreMultiplier": 2,
+      "lockedSkill": {
+        "id": "sky_strike",
+        "number": 227
+      },
+      "forms": [
+        {
+          "id": "venom_wyvern",
+          "stage": 2,
+          "from": [
+            "wyvern"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "poison"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "storm_wyvern",
+          "stage": 2,
+          "from": [
+            "wyvern"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "wind",
+                "exploration",
+                "social"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "barbed_wyvern",
+          "stage": 3,
+          "from": [
+            "venom_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "gale_wyvern",
+          "stage": 3,
+          "from": [
+            "storm_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plague_wyvern",
+          "stage": 4,
+          "from": [
+            "barbed_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sky_hunter",
+          "stage": 4,
+          "from": [
+            "gale_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bonded_wyvern",
+          "stage": 4,
+          "from": [
+            "barbed_wyvern",
+            "gale_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blight_wyvern",
+          "stage": 5,
+          "from": [
+            "plague_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "storm_hunter",
+          "stage": 5,
+          "from": [
+            "sky_hunter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "warmount",
+          "stage": 5,
+          "from": [
+            "bonded_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "rotwing",
+          "stage": 6,
+          "from": [
+            "blight_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "tempest_wyvern",
+          "stage": 6,
+          "from": [
+            "storm_hunter"
+          ],
+          "rule": null
+        },
+        {
+          "id": "oathwing",
+          "stage": 6,
+          "from": [
+            "warmount"
+          ],
+          "rule": null
+        },
+        {
+          "id": "sky_tyrant",
+          "stage": 7,
+          "from": [
+            "tempest_wyvern"
+          ],
+          "rule": null
+        },
+        {
+          "id": "plaguewing",
+          "stage": 7,
+          "from": [
+            "rotwing"
+          ],
+          "rule": null
+        },
+        {
+          "id": "skyborne_pact",
+          "stage": 7,
+          "from": [
+            "oathwing"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "dragonblood",
+      "number": 29,
+      "category": "dragonkin",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "deed",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "fire",
+        "magic"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "affinityGain": 0.7,
+      "coreMultiplier": 2,
+      "lockedSkill": {
+        "id": "dragon_heart",
+        "number": 228
+      },
+      "forms": [
+        {
+          "id": "scaled",
+          "stage": 2,
+          "from": [
+            "dragonblood"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "combat"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dragon_mage",
+          "stage": 2,
+          "from": [
+            "dragonblood"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "magic",
+                "scholarship",
+                "social",
+                "crafting"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "scalebound",
+          "stage": 3,
+          "from": [
+            "scaled"
+          ],
+          "rule": [
+            {
+              "counter": "blocks_made",
+              "gte": 500
+            }
+          ]
+        },
+        {
+          "id": "flame_adept",
+          "stage": 3,
+          "from": [
+            "dragon_mage"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_knight",
+          "stage": 4,
+          "from": [
+            "scalebound"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wyrm_speaker",
+          "stage": 4,
+          "from": [
+            "flame_adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "awakened_blood",
+          "stage": 4,
+          "from": [
+            "scalebound",
+            "flame_adept"
+          ],
+          "rule": null
+        },
+        {
+          "id": "wyrmguard_knight",
+          "stage": 5,
+          "from": [
+            "dragon_knight"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_herald",
+          "stage": 5,
+          "from": [
+            "wyrm_speaker"
+          ],
+          "rule": null
+        },
+        {
+          "id": "winged_heir",
+          "stage": 5,
+          "from": [
+            "awakened_blood"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_regent",
+          "stage": 6,
+          "from": [
+            "wyrmguard_knight",
+            "dragon_herald"
+          ],
+          "rule": null
+        },
+        {
+          "id": "half_dragon",
+          "stage": 6,
+          "from": [
+            "winged_heir"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_emperor",
+          "stage": 7,
+          "from": [
+            "dragon_regent"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_reborn",
+          "stage": 7,
+          "from": [
+            "half_dragon"
+          ],
+          "rule": null
+        },
+        {
+          "id": "dragon_soul",
+          "stage": 7,
+          "from": [
+            "dragon_regent",
+            "half_dragon"
+          ],
+          "rule": null
+        }
+      ]
     }
   ]
 }
