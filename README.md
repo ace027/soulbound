@@ -8,6 +8,7 @@ src/Soulbound.Sim     console app: bots, simulated clock, report
 server/stats-test     timing of stat changes alone, the first step of the server load test
 server/               the region server and its bots, the second step (see server/README.md)
 server/played/         two players in the Sunfields, a test (see server/played/README.md)
+server/accounts/       signing in, one soul for each account, encryption (see server/accounts/README.md)
 tests/                xUnit: formulas vs the spec's worked examples, engine, data, determinism
 data/                 config.json, races, skills, creatures, regions, tags, strings, schemas/
 reports/              the 20-seed batch reports and one seed-42 debugging run
@@ -54,12 +55,18 @@ dotnet run -c Release --project src/Soulbound.Sim -- --phase 2 --seed 42 --bots 
 
 Without `--phase 2` nothing changes. With it, all bots of a run share one world: they trade on one market, meet and attack each other, earn karma, and can take the Peaceful Vow. The mix adds the spec's Griefers (5 of its 25/15/15/10/5/15 shares). Bots act in clock order in one queue, so the same seed still gives the same report.
 
-- `--off economy,pvp,karma,vow,gear` switches parts off for a paired test.
-- `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare.
+- `--off economy,pvp,karma,vow,gear,people` switches parts off for a paired test. Without `people`, bots are paid one flat amount for a quest now and then, and nobody knows or teaches them.
+- `--set stalk=0.05,pvp-damage=0.3` tries another reading of a rule the spec leaves open. `lets-go=1` makes every bot let go whoever gives up; without it, each does so as often as it likes to spare. `strong-return=5` keeps an elite creature away for 5 minutes after a bot beat or spared it (`assumed.trials.strongFoesReturnMinutes`, off, because the design has no rule for it).
 
 Rules are in `Economy.cs` and `Pvp.cs`, the scheduler in `SharedWorld.cs`. Spec numbers are in `spec.economy`, `spec.pvp`, `spec.karma` and `spec.sparing`. Karma counts deeds, not affinity: one mercy a day at most, and two points of cruelty for killing whoever surrendered, also once a day at most. Everything the spec leaves open is in `assumed.sharedWorld`: how fast prices move within their limits, how often players meet, how eager Griefers are, and who takes the vow. Read the results with these in mind.
 
-Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoes, leylines, regional prices, mail and plate, dishes, potions other than healing ones, and craft ranks above the first. Leaving out parties and Slayers makes griefing look worse than it would be. About 100 bots are online at once against the spec's 300 to 400, which makes players meet less often.
+With `people` on, bots do the quests and small jobs of `data/quests.json` (one quest per 60 minutes of play and one job per 15 at most, assumed), earn standing with them, with small deeds near towns and by saving a town, and pay for lessons. Every town offers Dawnwick's list and teachers at its own danger (assumed).
+
+The full report says for every stage where the coin came from, where the time went and what was beaten (`byStage`), and for every attack on a player what the victim was doing and how hurt they were (`attacks`). `tools/world_batch.py` turns both into rows.
+
+Every report shows three measures of griefing: the share of deaths (target under 15%), the share of lives a Griefer ends, and kills by Griefers per 100 hours of play for each playstyle. Only the first has a target, and it rises when other dangers get milder.
+
+Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and bounties of factions, raids, talking, amends, grudge echoes, leylines, regional prices, mail and plate, weight, hunger, dishes, potions other than healing ones, craft ranks above the first, status effects, sneaking, stamina, falls and swimming, companions, and which kinds of hazards a region has. Leaving out parties and Slayers makes griefing look worse than it would be. About 100 bots are online at once against the spec's 300 to 400, which makes players meet less often.
 
 ## Content
 
@@ -99,12 +106,14 @@ Not simulated: settlements, armies, factions, parties, NPC Slayers, grudge echoe
 
 `data/areas.json` says who lives in the five areas of a land and what grows there. `Areas.cs` answers for one area: `Living` (kinds and levels), `Growing`, `HazardsOf`, `Around` (what `Hazards` needs to know) and `CoreOf` (the core of its dungeon). Every area knows its land, so a land's own hazards come there. Nothing in the played game uses this yet.
 
-- **Built so far:** Verdant Deep, Spire Peaks, Underdeep, Frostreach, Stormcrown, Ashlands and Saltmarch. The Sunfields are still the hand-made patch of the game. To add a land: its entry in `areas.json`, its new creatures and boss in `creatures.game.json`, its materials in `items.json`, names in `strings.en.json`, and its id in `AreaTests.TheseLandsAreBuilt`. The validator and `AreaTests` check the rest.
+- **All twelve lands are in.** The Sunfields too, but the game doesn't read them from here: it still plays on its hand-made patch (`Growing.cs`, `Creatures.cs` and `World` in the client), which stays as it is until the step that builds the whole map. A new creature goes in `creatures.game.json`, its material in `items.json`, its name in `strings.en.json`, and its id in the list of its land. The validator and `AreaTests` check the rest.
+- **Where the rule by tiers doesn't fit:** `own` names who lives in one kind of area, and `levels` gives its levels. The Sunfields use both: the Old Ruin stays as it has been played, and Battlemages, not Knights, hold the Warlord's camp. `elsewhere` lists creatures that belong to no land, such as the Slayers.
 - **The simulator stays as it is.** A creature that it meets too gets its body for the played game under `bodies` in `creatures.game.json`, not in `creatures.json`.
 - **For the step that places creatures:** a Storm Hawk must land or dive low for each attack, so that somebody with a sword can reach it. The one Common creature on the land around a haven stands far from the gate and always alone.
 - **The two dragons that are no region's boss.** `WandererLand` picks the land of the world's one Young Dragon. The old dragon (`sleeper` in `areas.json`) has its nest in the wilds of the Ashlands, or in its outpost. It is as strong as a boss but `IsBoss` is false, so no deed about bosses may count it. It never attacks first, and it pays the same player only once in 36 in-game days, although another one settles there after 6.
 - **For the step that builds the Saltmarch:** the Drowned Leviathan's lair is a ring of wrecks and rocks with ground to stand on. A boat takes anyone there and back for a ferry's fee, from a jetty outside Gullhaven's gate, also those the town keeps out. Whoever has no coin is still brought back. The Sunken Temple can be entered and finished without swimming, because Dwarves can't.
-- **Not built:** how the seven bosses and the old dragon fight, and what Silver does to spirits and the undead. The Bestiary names skills that some new creatures teach; those skills aren't in the data yet, so `teaches` is empty there.
+- **For the step that builds the choice of a birthplace:** the Riftlands go from level 9 around the haven to level 19 in the next area. The game must say so there, and people in the haven should point to the nearest road.
+- **Not built:** how the bosses and the old dragon fight, and what Silver, Bone and Void Glass do. The Bestiary names skills that some new creatures teach; those skills aren't in the data yet, so `teaches` is empty there.
 - **Hidden places** (`Secrets.cs`) are read from `data/private/secrets.json`, which git ignores. This repository is public, so never commit that file or say in code, tests, commits or pull requests what is in it. Everything runs without it, and a test fails if git ever tracks it.
 
 ## The validation gauntlet
@@ -133,6 +142,31 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 - `Reactions.cs`: one `Marks` for each body. Call `Hit` for every hit with an aspect, and `Suffer` on each body the reaction reaches. Pass `triggered: true` for whatever a trigger did.
 - `SkillGrowth.cs`: `Next` and `Evolve`, `Fusions` and `Fuse`, `Sleep` and `Wake`, `Clashes` and `Strength`. A link works as soon as both skills are in a skills file.
 - **For whoever connects this:** `GrowthRecord` has to be saved with the life. Unlock rules, crafts and passive bonuses have to ask `Knows` and `Works` instead of looking at the list of skills, and a skill that was used up must not be earned again. `LifeEngine.EvolveSkills` still grows Ember Touch in the simulator, without the rank rules, until those have been measured.
+
+## Enchanting and runes (rules only)
+
+Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/imbuing.json`.
+
+- `Imbuing.cs`: one `Imbuing` for a life. `CanEnchant` and `Enchant` set a spell into an item, `CanTrigger` and `Trigger` use a charge, `Rest` and `Refill` fill it again, `CanCarve` and `Carve` put runes in. `Bucket` and `ArmorValue` add worn runes to what gear does.
+- A new rune is a line in `imbuing.json` and two texts. A new spell needs nothing: whatever has a `weave` can be set.
+- **For whoever connects this:** what is in an item stands in `ImbuedItems`, beside `Gear`, and has to be saved with it and handed on when it changes owner. `Price` replaces `Outfit.Price` for such items. The caller counts the work's minutes, takes the motes of a refill, calls `Interrupt` when a blow breaks the cast, and must not count a triggered charge for affinity, mastery or any deed but a plain kill. The skills Enchanting and Runecraft still need their entries in a skills file.
+
+## Golems (rules only)
+
+Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/golems.json`.
+
+- `Golems.cs`: one `Golems` for a life. `CanBuild` and `Build` make one, `Refuel`, `Mend` and `Relight` look after it, `Share`, `Blow`, `MaxHp` and `Defends` say what it does in a fight, `Within` says who comes along into a dungeon.
+- Beasts and golems share their places. The table in `golems.json` repeats the two taming skills of `spec.taming.bonds`, and the validator refuses it when they differ.
+- **For whoever connects this:** save `GolemRecord` with the life. `Pack` counts only beasts, so its room, power and health have to come from `Golems.Places` and `Golems.Share` for someone who has golems. A golem follows every other rule for companions. The skills Golem Craft and Golem Lord still need their entries, and their deed reads `GolemRecord.Built`. Measure golems in the dungeon first, as was done for beasts.
+- Practice runes are `Imbuing.Practice`. The deed "carve 20 runes" is `ImbuedItems.Carved` and `Practiced` together.
+
+## Battle Will: techniques, Surge, pressure (rules only)
+
+Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/will.json`; what a technique costs and what builds Will stay in `spec.will` of `config.json`.
+
+- `Techniques.cs`: `content.Will.Plan` turns a form and its intents into all that one use does and costs. `RankFor` and `Fits` say who can build what. A new form or intent is data only while it uses effects that exist.
+- `WillArts.cs`: one `WillArts` for a life. It answers for Proficiency, Discipline, Drive, `Surge`, `Imbue`, `CutsSpell`, `Presses` and `Clash`, and for magic and Will together (`Divided`, `Carry`, `StabilityOf`). The caller owns the meter and the clock.
+- **For whoever connects this:** save `WillRecord` with the life. Call `BeginFight` when a fight begins, `Learn` with the affinity earned by each weapon family, and `Landed` when a built technique hits. Use `Cut`, not `CutsSpell`, on a creature, because a cut counts as control. A technique that carries a weave leaves one mark and sets off one reaction. Before connecting, measure Drive for Beasts and Dragonkin alone, on 20 paired seeds. Only a technique's first hit builds Will. `discipline.speechForms` is empty: which forms give a beast speech isn't decided. The skills Spellblade and Unison need their entries first; Humans may earn Spellblade at rank 2 in both.
 
 ## The calendar and the rifts (rules only)
 
@@ -194,7 +228,52 @@ python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... 
 python3 tools/batch.py first --race human=<dir>/human --race wolf=<dir>/wolf ... --out reports/first-lives
 ```
 
-Reports: `reports/world-run32.md` (the current code, with gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/world-run34.md` (the current code, with quests, gear, small deeds and lessons), `reports/world-run32.md` (gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 34, the baseline before regions (quests, gear, small deeds and lessons; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The first run with everything of build steps 1 to 4 that the simulator can use. No value changed. Reports: `reports/world-run34.md`, `reports/world-compare-run34-people.md` (what small deeds and lessons add), `reports/world-compare-run34-stalk.md` (no Griefer goes looking for victims), `reports/world-compare-run34-halfcoin.md`, `-return5.md` and `-return15.md` (trials of lower income).
+
+- **Small deeds and lessons** change nothing but purses: lessons take 10.7% of all coin made, and players hold about 330 coin less (1,586 on day 90).
+- **Coin per hour:** peaceful 99 [98 to 101], casual 128, explorers 139, crafters 222, fighters 474. The design asks for 100 to 400, depending on the stage.
+
+**Deaths by a Griefer: 22.8% [21.5 to 25.4], target under 15%.**
+
+- The share rose because everything else kills less. Per 100 hours of play a Griefer killed 0.15 people in run 22 and 0.17 [0.16 to 0.20] now; all other causes fell from 1.40 to 0.59.
+- A Griefer ends 2.9% [2.7 to 3.4] of all lives. 94% of their attacks fail to kill. Per 100 hours of play one kills a peaceful player 0.01 [0.01 to 0.04] times and a fighter 0.23 [0.22 to 0.27] times.
+- 86% of their kills start with a Griefer who goes looking for a victim. How often they do is our assumption (`stalkChance`). Without it the share is 7.6% [6.1 to 8.1], so the result says more about that assumption than about the rules.
+- Half of the victims were hunting creatures, and the middle victim who died had 60% health left when attacked.
+- The bounty starts at three kills in one life, and only 1.5% of Griefer lives get there.
+
+**Coin per hour by stage, target 100 to 400:**
+
+| Stage | The design's line | All players, by hours played | The design's mix of playstyles |
+|---|---|---|---|
+| 1 | 100 | 211 [207 to 213] | 184 [181 to 186] |
+| 2 | 150 | 316 [314 to 319] | 263 [262 to 265] |
+| 3 | 200 | 373 [366 to 382] | 304 [301 to 307] |
+| 4 | 250 | 236 [220 to 245] | 302 [291 to 310] |
+| 5 | 300 | 674 [633 to 707] | 493 [462 to 563] |
+
+- Stage 5 looks worst because fighters play 71% of its hours. The last column removes that.
+- At Stage 5, elite creatures give 276 coin an hour, materials and crystals 106, common creatures 88, quests 53, found gear 49 and lesser creatures 40.
+- Two numbers of the design pull against each other: 20 coin for an elite and 30 to 45 seconds for that fight make more than 1,000 coin per hour of pure hunting. How soon the next foe comes is an assumption, because the design has no rule for how fast wild creatures return.
+- Hardly anything takes coin yet except death (83%) and lessons.
+
+**Trials of lower income**, each against run 34 on the same seeds, coin per hour with the design's mix of playstyles. None is part of the game.
+
+| Stage | The design's line | Run 34 | Creature coin, material and gear drops halved | Strong creatures back after 5 minutes | After 15 minutes |
+|---|---|---|---|---|---|
+| 1 | 100 | 184 | 125 [124 to 126] | 176 [174 to 177] | 171 [169 to 173] |
+| 2 | 150 | 263 | 185 [184 to 186] | 241 [239 to 241] | 230 [228 to 230] |
+| 3 | 200 | 304 | 203 [201 to 204] | 268 [265 to 272] | 252 [250 to 255] |
+| 4 | 250 | 302 | 203 [196 to 209] | 266 [258 to 276] | 252 [246 to 258] |
+| 5 | 300 | 493 | 295 [284 to 312] | 407 [385 to 444] | 378 [362 to 405] |
+
+- Every one of these falls is real. By hours played, Stage 5 goes from 674 to 373, 539 and 485.
+- None of the three changes how soon or how often anyone reaches Stage 2, or the Griefers' share.
+- "Strong" means elite and above. The played game already brings them back after 5 minutes. Going from 5 to 15 minutes takes little more, because bots hunt common creatures instead.
+- Fighters earn 4.8 times what peaceful players do in run 34, and 2.7, 4.1 and 3.9 times in the trials. Peaceful players and crafters lose almost nothing in any of them.
 
 ### Run 32 (gear, loot and crafting; 20 seeds, 1,000 bots; medians with 90% ranges)
 
@@ -209,7 +288,7 @@ Both sides are the same code, with foes who give up, with and without `--off gea
 
 ### Trial: the written quests (run 33, without gear; 20 seeds, 1,000 bots; medians with 90% ranges)
 
-Both sides are the same code, from before gear, loot and crafting were in the simulator, so the coin here is lower than in run 32. By default the bots' quest income is one flat amount. With `--set quests=1` they do the quests and small jobs of `data/quests.json` instead: one quest per 60 minutes of play and one job per 15 at most (assumed), and every town offers Dawnwick's list at its own danger. Raids and quests that ask for material are left out. Reports: `reports/world-run33.md`, `reports/world-run33-quests.md`, `reports/world-compare-quests.md`.
+Both sides are the same code, from before gear, loot and crafting were in the simulator, so the coin here is lower than in run 32. Until then the bots' quest income was one flat amount, which `--off people` still gives. Now they do the quests and small jobs of `data/quests.json` instead: one quest per 60 minutes of play and one job per 15 at most (assumed), and every town offers Dawnwick's list at its own danger. Raids and quests that ask for material are left out. Reports: `reports/world-run33.md`, `reports/world-run33-quests.md`, `reports/world-compare-quests.md`.
 
 | | Flat quest income | Quests as written | Difference |
 |---|---|---|---|

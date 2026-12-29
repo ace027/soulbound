@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\played\Soulbound.Played.csproj" />
+    <ProjectReference Include="..\gate\Soulbound.Gate.csproj" />
   </ItemGroup>
 
   <ItemGroup>

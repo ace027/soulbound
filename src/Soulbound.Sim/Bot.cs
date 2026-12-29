@@ -27,6 +27,8 @@ public sealed class BotAgent
     public LifeState Life { get; set; } = null!;
     public string Region { get; set; } = "sunfields";
     public double Clock { get; set; }          // real minutes since the turning opened
+    /// <summary>When each strong creature is back in its place, for the trial assumed.trials.strongFoesReturnMinutes.</summary>
+    public Dictionary<(string Region, string Kind), double> BackAt { get; } = [];
     public double BudgetMinutes { get; set; }  // play time left today
     public List<LifeRecord> Lives { get; } = [];
     /// <summary>XP this life had earned when it passed each of <see cref="Simulator.XpHourMarks"/>.</summary>
@@ -696,7 +698,10 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var level = stretch ? baseLevel + rng.Next(1, Math.Max(1, P.LevelsAboveMax) + 1) : baseLevel;
         var minHp = stretch ? Math.Min(P.MinHpFractionAfterFight, asm.Bots.StretchMinHpFraction) : P.MinHpFractionAfterFight;
         var candidates = CreaturesIn(region.Id);
-        if (Quarry(bot) is { } quarry)   // ASSUMED: a bot after its last life's killer goes where that kind lives, and leaves the rest alone
+        var away = asm.Trials.StrongFoesReturnMinutes;
+        bool Away(CreatureDef c) => away > 0 && bot.BackAt.TryGetValue((region.Id, c.Id), out var back) && bot.Clock < back;
+        if (away > 0) candidates = candidates.Where(c => !Away(c)).ToList();
+        if (Quarry(bot) is { } quarry && !Away(quarry))   // ASSUMED: a bot after its last life's killer goes where that kind lives, and leaves the rest alone
         {
             if (candidates.Find(c => c.Id == quarry.Id) is { } found) candidates = [found];
             else if (WayTo(bot.Region, r => quarry.Regions.Contains(r.Id)) is { } way) return TravelTo(bot, way);
@@ -738,7 +743,8 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);
         Encounters.Apply(_c, l, res, foes, opts, startFrac, rng);
-        _world?.OnFight(bot, res, st);
+        if (away > 0 && Array.IndexOf(TierOrder, def2.Tier) >= 2 && res.Killed.Count + res.Spared.Count > 0) bot.BackAt[(region.Id, def2.Id)] = bot.Clock + (seek + res.Seconds) / 60 + away;
+        _world?.OnFight(bot, res, st, def2, l.Stage);
         _world?.OnKills(bot, res.Killed, chosen.Party); _world?.OnSpared(bot, res.Spared, chosen.Party);
         if (chosen.Party > 1)
         {
@@ -749,7 +755,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
 
         if (res.Won && region.HasTown && packSize >= 2 && rng.NextDouble() < asm.World.Towns.DefendChancePerPackFightInTown)
         {
-            l.Bump(Counters.TownsDefended);
+            l.Bump(Counters.TownsDefended); _world?.OnTownDefended(bot);
             l.Bump(Counters.PeopleProtected, rng.Next(asm.World.Towns.PeopleProtectedPerDefense[0], asm.World.Towns.PeopleProtectedPerDefense[1] + 1));
             Event(bot, ["combat", "mercy"], "kill", 1, Formulas.Context("defend", "town", region.Id), _cfg.Spec.Affinity.Outcome.Success, RegionTier(region.Id));
         }

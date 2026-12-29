@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Numbers tab, Crafting (enchanting and runes), and Items and Crafting tab, Imbuing. First values, not yet played. Only the rules in Imbuing.cs read them. A rune adds to the wearer's gear bucket: it is never multiplied with an item's quality.",
+  "enchanting": {
+    "skill": "enchanting", "charges": 6, "chargesUntaught": 3, "untaught": ["shard"], "holds": { "shard": 8, "crystal": 22, "heart": 36 },
+    "slots": ["weapon", "shield"], "neverShapes": ["construct"], "minutes": 3, "waitSeconds": 30, "leylineSeconds": 100
+  },
+  "runes": {
+    "skill": "runecraft", "forms": ["runesmith"], "crystal": "crystal", "minutes": 3,
+    "practice": { "crystal": "shard", "kinds": ["stone", "wood"], "grade": "common" },
+    "slots": { "crude": 0, "standard": 0, "fine": 1, "masterwork": 2, "legendary": 3 },
+    "kinds": {
+      "rune_of_embers": { "aspect": "fire", "stat": "blows", "adds": 0.05 },
+      "rune_of_tides": { "aspect": "water", "stat": "flow", "adds": 0.05 },
+      "rune_of_stone": { "aspect": "earth", "stat": "armor", "adds": 0.05 },
+      "rune_of_winds": { "aspect": "wind", "stat": "speed", "adds": 0.05 },
+      "rune_of_dawn": { "aspect": "light", "stat": "spells", "adds": 0.05 },
+      "rune_of_dusk": { "aspect": "dark", "stat": "noticed", "adds": -0.05 },
+      "rune_of_life": { "aspect": "life", "stat": "health", "adds": 0.05 },
+      "rune_of_silence": { "aspect": "null", "stat": "spells_taken", "adds": -0.05 }
+    }
+  },
+  "priceTimes": 1.5
+}

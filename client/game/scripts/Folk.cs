@@ -104,6 +104,8 @@ public sealed partial class Person : Actor
 
     /// <summary>Go somewhere on foot, around whatever stands in the way.</summary>
     public void March(Vector2 to, float pace) { var from = Led ?? Position; _march = Way.ThroughGate(World, new Vector2(from.X, from.Z), to); _gone = 0; _pace = pace; Led = from; Back = false; }
+    /// <summary>A new life begins: whatever they were on their way to is forgotten, and they are where the hour has them.</summary>
+    public void Settled() { _march = null; Led = null; LedWalks = Back = Lies = Away = false; }
     /// <summary>A blow at somebody.</summary>
     public void Swing(Vector3 at) { LedYaw = YawTo(at - Position); Yaw = LedYaw; _swinging = 0.55f; Show("swing1", 0.05f); }
 

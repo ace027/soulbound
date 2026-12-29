@@ -33,6 +33,39 @@ public class TimingTests
     public void APressCantChangeWhatTheLastMessageAlreadyCovered() => Assert.Equal(BlowOutcome.Hit, Guard(Blow + 0.13, talksUntil: 99).Came);
 
     [Fact]
+    public void ABladeThatArrivesIsToldAtOnceAndWithTheNextTwoPictures()
+    {
+        // The game's blade is up to one picture ahead of the server's, so one message alone could come a hair too early and cost 50 ms.
+        var link = new Link(Given.Content, Given.Map, 1, "One", "human"); link.Receive(Packets.Welcome(5, 0), 0); link.Stand(default, 0); Assert.NotNull(link.Send(0));
+        link.Stand(default, 0); Assert.Null(link.Send(0.016)); link.Stand(default, 0, hurry: true); Assert.NotNull(link.Send(0.032)); link.Stand(default, 0); Assert.NotNull(link.Send(0.048)); link.Stand(default, 0); Assert.NotNull(link.Send(0.064)); link.Stand(default, 0); Assert.Null(link.Send(0.080));
+    }
+
+    [Fact]
+    public void ANewLifeDoesntBreakAChainOfSwings()
+    {
+        var region = new PlayedRegion(Given.Content, Given.Map, 1); var fight = Link.Renew(Given.Content, region.NewLife("human"), null); var first = fight.StartSwing()!; Assert.Equal(0, first.Step); fight.Advance(first.Seconds + 0.01);
+        fight = Link.Renew(Given.Content, region.NewLife("human"), fight); var second = fight.StartSwing()!; Assert.Equal(1, second.Step); Assert.Null(fight.StartSwing());
+    }
+
+    [Fact]
+    public void TheGameItselfKnowsAtOnceThatABlockAllowsACounter()
+    {
+        var life = new PlayedRegion(Given.Content, Given.Map, 1).NewLife("human"); life.Skills["counterblow"] = new SkillState { Id = "counterblow", LastUsedMinute = life.ClockMinutes }; var fight = Link.Renew(Given.Content, life, null);
+        fight.MeetsGuard(); Assert.False(fight.StartSwing()!.Counter); fight.Advance(2);   // no guard, no counter
+        fight.RaiseGuard(); fight.MeetsGuard(); Assert.True(fight.StartSwing()!.Counter);
+    }
+
+    [Fact]
+    public void AHitDoesntWaitForALostPartOfALife()
+    {
+        var link = new Link(Given.Content, Given.Map, 1, "One", "human"); link.Receive(Packets.Welcome(5, 0), 0); var hit = Packets.Bytes(2, new Event(EventKind.Hit, 3, 12)); var paid = Packets.Bytes(3, new Event(EventKind.Paid, 1));
+        void Hears(int update, params byte[][] events) => link.Receive(Packets.State(5, new Sight(update, [], []), default, events, out _), update * 0.05);
+        Hears(1, hit, paid); Assert.Equal(EventKind.Hit, Assert.Single(link.Happened).Kind);
+        Hears(2, hit, paid); Assert.Single(link.Happened);
+        Hears(3, Packets.Bytes(1, new Event(EventKind.Raised, 0)), hit, paid); Assert.Equal([EventKind.Hit, EventKind.Raised, EventKind.Paid], link.Happened.Select(e => e.Kind));
+    }
+
+    [Fact]
     public void WhoeverIsThrownOffBalanceDoesntStrike()
     {
         var (region, b, players) = Given.Around(Given.Knight, 2); var blow = new Falling { By = b, Move = b.Kind.Moves[0], At = 0.3, From = players[0].At - Flat.Facing(0), Yaw = 0, Aimed = players[0] };

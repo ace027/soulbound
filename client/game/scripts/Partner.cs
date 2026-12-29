@@ -1,0 +1,61 @@
+using System;
+using Godot;
+using Soulbound.Played;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>Another player, with a plate over their head. Their game moves them; this one shows what the server says of it, a moment later.</summary>
+public sealed partial class Partner : Actor
+{
+    private Label3D _plate = null!;
+    private MeshInstance3D? _sword;
+    private Body _body = null!;
+    private Doing _doing;
+    private double _since = -1;
+    private float _lift, _speed, _busy;
+    private bool _seen;
+
+    public string Called { get; private set; } = "";
+    public string Race { get; private set; } = "";
+    public bool Down => _doing == Doing.Down;
+    /// <summary>What the plate says, for the tests.</summary>
+    internal string Plate => _plate.Text;
+
+    public void Setup(World world, ContentSet content, FighterView v)
+    {
+        Called = v.Name; Race = v.Race; Name = $"player_{v.Number}"; _body = Body.Of(content, content.Races[v.Race]); Load(world, _body.Model, "idle", "ready", "walk", "run", "sprint", "guard", "fall"); Model.Scale = _body.Stretch; _sword = Part("sword");
+        AddChild(_plate = new Label3D { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0011f, FontSize = 30, OutlineSize = 10, Position = Vector3.Up * (2.05f * _body.Tall + 0.15f), Font = Hud.Strong, NoDepthTest = true });
+    }
+
+    public void Follow(FighterView v, double heard, double time, ContentSet content, float dt)
+    {
+        var late = (float)Math.Clamp(time - heard, 0, 0.25); var to = v.At + v.Velocity * late; var on = World.On(to.X, to.Y); on.Y = Math.Max(on.Y, World.Floor(on)); var off = ((on - Position) with { Y = 0 }).Length();
+        _lift = Mathf.Lerp(_lift, v.Lift, 1 - Mathf.Exp(-18 * dt)); var ease = 1 - Mathf.Exp(-16 * dt); var stand = Position - Vector3.Up * _lift;
+        Position = (!_seen || off > 4 ? on : stand.Lerp(on, ease)) + Vector3.Up * _lift; if (_seen) TurnToward(v.Yaw, 16, dt); else Yaw = v.Yaw; _seen = true;
+        _speed = Mathf.Lerp(_speed, v.Velocity.Length(), ease); _busy -= dt; Act(v);
+        if (_sword is not null) _sword.Visible = v.Doing is Doing.Guard or Doing.Swing or Doing.Strike || _armed > time; if (v.Doing is Doing.Guard or Doing.Swing or Doing.Strike or Doing.Dodge) _armed = time + 2.5;
+        _plate.Text = $"{v.Name}\n{Ui.Word(content, "together.plate", content.Name("race", v.Race), v.Level, $"{Math.Ceiling(v.Health):0}", $"{v.MostHealth:0}")}" + (v.Health <= 0 ? "\n" + Ui.Word(content, "together.down") : v.Adrift ? "\n" + Ui.Word(content, "together.adrift") : "");
+        _plate.Modulate = v.Health <= 0 ? Hud.Foe : v.Adrift ? Hud.Dim : Hud.Ink; Settle(dt); Hang(dt);
+    }
+    private double _armed;
+
+    private void Act(FighterView v)
+    {
+        var began = v.Doing != _doing || v.Since != _since; var rose = _doing == Doing.Down && v.Doing != Doing.Down; _doing = v.Doing; _since = v.Since;
+        if (rose) { Show("rise", 0); _busy = 1.6f; return; }
+        if (began)
+            switch (v.Doing)
+            {
+                case Doing.Swing: Show($"swing{v.Step + 1}", 0.05f); return;
+                case Doing.Strike: Show("swing3", 0.06f, 0.6f); return;
+                case Doing.Cry: Show("parry", 0.05f, 0.55f); return;
+                case Doing.Dodge: Show("dodge", 0.04f, 1.2f); return;
+                case Doing.Jump: Show("jump", 0.06f, 1.4f); return;
+                case Doing.Down: Show("down", 0.08f); return;
+            }
+        if (v.Doing is Doing.Guard or Doing.Help) { Show("guard", 0.05f); return; }
+        if (v.Doing != Doing.Nothing || _busy > 0) return;
+        if (_speed > 6.4f) Show("sprint", 0.15f, _speed / 8 / _body.Step); else if (_speed > 2.6f) Show("run", 0.12f, _speed / 5 / _body.Step); else if (_speed > 0.35f) Show("walk", 0.15f, _speed / 1.6f / _body.Step); else Show("idle", 0.22f);
+    }
+}

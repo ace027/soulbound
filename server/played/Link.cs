@@ -34,6 +34,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private int _lastEvent, _lastPress, _moved;
     private double _here, _sentAt = double.NegativeInfinity;
     private bool _hurry, _first = true;
+    private int _hurryOn;
     private Spot _spot;
     private byte[]?[] _life = [];
     private LifeState? _newLife;
@@ -68,12 +69,15 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
             if (kind == PacketKind.Welcome) { var key = r.ReadUInt32(); You = r.ReadByte(); if (key != _key) { _key = key; _lastEvent = 0; _early.Clear(); } return; }
             if (kind != PacketKind.State || r.ReadUInt32() != _key) return;
             var (sight, own, events) = Packets.ReadState(r);
-            foreach (var (number, e) in events) if (number > _lastEvent) _early[number] = e;
-            while (_early.Remove(_lastEvent + 1, out var next)) { _lastEvent++; Happen(next); }
+            foreach (var (number, e) in events) if (number > _lastEvent && _early.TryAdd(number, e) && Urgent(e)) Happened.Enqueue(e);
+            while (_early.Remove(_lastEvent + 1, out var next)) { _lastEvent++; if (!Urgent(next)) Happen(next); }
             _offsets.Enqueue(sight.At - here); if (_offsets.Count > 40) _offsets.Dequeue();
             if (Sight is null || sight.Update > Sight.Update) { Look(sight, own); Looked?.Invoke(sight); }
         })) BadPackets++;
     }
+
+    /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
+    private static bool Urgent(Event e) => e.Kind is EventKind.Hit or EventKind.Blow;
 
     private void Look(Sight sight, Own own)
     {
@@ -109,19 +113,29 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         if (_newLife is { } life && (Fight is null || Fight is { CurrentSwing: null, CurrentTechnique: null, Guarding: false, Dodging: false }))
         {
             // What was earned comes with the next quiet moment, so it never cuts a swing short.
-            Fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(0)) { Shared = new SharedFight { Mirror = true } }; _newLife = null;
+            Fight = Renew(content, life, Fight); _newLife = null;
             if (Sight is not null) Look(Sight, Own);
         }
         if (dt > 0) Fight?.Advance(dt);
+        // The same question the server asks when the blow lands there, see Fighter.Meet.
+        if (Fight is { Guarding: true } guard && Beasts.Exists(b => b.View is { Marked: true } v && v.BlowAt <= Time && v.BlowAt > Time - dt && b.Move.Melee && b.Move.Reaches(v.MarkAt, v.MarkYaw, _spot.Place))) guard.MeetsGuard();
         return dt;
+    }
+
+    /// <summary>A mirror around a new life that goes on where the one before was: in the middle of a chain of swings, out of breath, sneaking. Without that it would show another swing than the server counts.</summary>
+    public static LiveCombat Renew(ContentSet content, LifeState life, LiveCombat? before)
+    {
+        var fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(0)) { Shared = new SharedFight { Mirror = true } };
+        if (before is not null) Keeper.Load(content, Keeper.Save(content, SavedGame.PlayFormat, before.Keep), SavedGame.PlayFormat, fight.Keep);
+        return fight;
     }
 
     /// <summary>The player began something, right now.</summary>
     public int Press(Press what, int other = 0, string skill = "") { _unheard.Add(new Input(++_lastPress, what, Time, (byte)other, skill)); _hurry = true; return _lastPress; }
 
     /// <summary>Where the player's body stands now.</summary>
-    /// <param name="hurry">Something is being decided right now, such as a swing that lands, so tell the server at once.</param>
-    public void Stand(Vector2 at, float yaw, bool hurry = false) { _spot = new Spot(Time, at, yaw); _hurry |= hurry; }
+    /// <param name="hurry">Something is being decided right now, such as a swing that lands, so tell the server at once. And with the next two frames: the game counts the frame of the press as part of the swing, so its blade is up to a frame ahead of the server's, frames aren't all as long, and a message can get lost.</param>
+    public void Stand(Vector2 at, float yaw, bool hurry = false) { _spot = new Spot(Time, at, yaw); if (hurry) _hurryOn = 3; if (_hurryOn > 0) { _hurryOn--; _hurry = true; } }
 
     /// <summary>Where the server put this player's body, when it did.</summary>
     public Vector2 Placed => _spot.Place;

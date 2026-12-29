@@ -52,7 +52,7 @@ public static class Dropouts
             if (me.Life.XpEarned < had.XpEarned || me.Life.Belongings!.Coin < had.Coin || me.Life.Counter(Counters.Kills) < had.Kills) wrong.Add("something earned was lost");
         }
         if (!table.Run(600, () => region.Beasts.TrueForAll(b => !b.Solid) || region.Fighters.TrueForAll(f => f.Fight.Fallen))) wrong.Add("the fight never ended");
-        table.Run(1);
+        table.Settle();
         wrong.AddRange(Trials.Check(table, start)); if (table.Different > 0) wrong.Add($"{table.Different} pictures of the world differed");
         return new(name, time, fellAway, over, wrong);
     }

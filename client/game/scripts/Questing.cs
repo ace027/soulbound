@@ -34,7 +34,7 @@ public partial class Main
     private void BeginQuests()
     {
         _strikesAt = _raidStrikesAt = _guardsStrikeAt = 0; _awayFor = _aloneFor = 0; _trail.Clear();   // a new life's fight counts its time from nothing
-        foreach (var c in _leaving) c.QueueFree(); _leaving.Clear(); foreach (var (light, _) in _marks.Values) light.QueueFree(); _marks.Clear(); foreach (var p in _folk.All) p.Led = null;
+        foreach (var c in _leaving) c.QueueFree(); _leaving.Clear(); foreach (var (light, _) in _marks.Values) light.QueueFree(); _marks.Clear(); foreach (var p in _folk.All) p.Settled();
         _fight.QuestMoved += q => { if (_talk is null) TellQuest(q); };
         _fight.QuestOver += OnQuestOver;
         _fight.QuestFoesLeave += (q, group, away) => { foreach (var c in FoesOf(q.Id, group)) if (away) c.SendOff(); else c.Provoke(); };

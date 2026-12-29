@@ -232,7 +232,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 `Patrols.cs` holds the rules, `Hunting.cs` puts them in the world. First values, not yet played.
 
 - **Once a day**, at an hour the world's seed picks between 8 and 20, the faction that thinks worst of a Hunted player sends people for the bounty: two soldiers from −60, three from −70, four from −80, and a leader with three from −90. Only in the open, more than 150 m from the town, never in a fight, a raid or a dungeon, never against a vow-keeper (a vow taken while Hunted or during an alarm gives no shelter until that is over; `LiveCombat.TakeVow`, which nothing in the game calls yet), and not in the first five days of a life.
-- **They come** from 60 m away with a word about how many and from where, go to where the player was last seen, and look around there. After 90 seconds without a sight of the player they give up for that day. The town, the gate stall and a dungeon end it too.
+- **They come** from 60 m away with a word about how many and from where, go to where the player was last seen, and look around there. After 90 seconds without a sight of the player they give up for that day. Running away worked in 119 of 120 tries, but these soldiers are level 1: this is to be measured again once patrols get their levels from the regions. The town, the gate stall and a dungeon end it too.
 - **Falling to them** pays the bounty: the faction's opinion goes to −59, also if somebody helps the player up. Beating them costs nothing more and pays like other foes of their kind.
 - **Guards** go for whoever the Crown hunts within 15 m. Within 6 m of the trader outside the south gate nobody does, so there is a way back: she has one small job a day for the Hunted, and nothing else.
 
@@ -380,6 +380,8 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.
 - `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays. With `--sneaks` it creeps up behind whatever is calm and strikes from hiding.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
+- `--gate=127.0.0.1:7700`: signs in to an account first, and then plays on that gate's server. See [accounts](../../server/accounts/README.md). `--sign-in-trial=NAME` lets the game type for itself, and `--sign-in-shots=FOLDER` saves a picture of every page.
+- `--join=127.0.0.1:7777`: plays the Sunfields with one other player on the server of the [two-player test](../../server/played/README.md), which explains `--name=`, `--delay=`, `--together-shots=` and `--at=` too. Nothing is saved.
 - `--map=FILE`: writes down what a server has to know of the Sunfields, for the [two-player test](../../server/played/README.md), and ends.
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
@@ -436,8 +438,9 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
   - Evolution: `place` (finding one), `tree` (the page), `evolve`, and `evolve-slime` or another race. The sequence has its own length.
   - Death: `fall`, `fallen` (the hour of the soul), `drift` (the story of the life), `reborn` (the draw, made to land on Slime).
   - Gameplay, with the game's own camera and the display on: `play-walk`, `play-boar`, `play-raiders`, `play-slime`, `play-door` (the ruin's door and its level warning), `play-dungeon` (the first room), `play-boars` (the boar den), `play-guardian` (the core room). The test bot plays, and nobody heals it.
+  - What came next, in `MoreClips.cs`. With the display on: `play-sneak`, `play-backstab`, `play-mercy` (a bandit gives up and is let go), `play-lightning` (out of the circle), `play-struck` (not out of it), `play-fall`, `play-dive`, `play-talk`, `play-stall`, `play-loot`, `play-potion`, `play-bandage`, `play-return` (closing the game in a fight and coming back), `play-by-hand` (slow casts, and one broken off), `play-learned` (the fifth cast, then the skill), `play-bolts`, `play-magic-dungeon`, `play-feint`, `play-gust`. Pages: `talk-ways`, `talk-lie`, `talk-friend`, `standing`, `weaving-page`, `skills-page`, `first-weapon`. Without it: `sneak`, `fight-far`, `judged` and `kneeling` (a foe who gave up), `lightning`, `storm`, `bolts`, `swim`, and the town as `people`, `people-none`, `people-evening`, `people-home` and `people-close` (by the tavern in the evening, for an upright picture).
   - `+hud` after any other name keeps the display on for that shot, such as `fight+hud:8`.
-- **Staged, not played:** in every shot but the `play-` ones, a filmed fighter never runs out of health, and counts and draws are set up beforehand.
+- **Staged, not played:** in every shot but the `play-` ones, a filmed fighter never runs out of health, and counts and draws are set up beforehand. The shots in `MoreClips.cs` are all staged, the `play-` ones too: their moves, the foe's health and what a person remembers are set so that the moment happens.
 - **What comes out:** 1080p at 60 frames a second, or upright for Shorts. `--size`, `--fps` and `--hud` change that. Each shot is also kept on its own in a folder beside the video. There is no sound yet.
 - **The first playable version** (PR 48) can be filmed too, in a second copy of the repository. Build and import that copy as above, then add `--game ../soulbound-first/client/game` and use the shots `first-shrine`, `first-fight`, `first-parry`, `first-edge` and `first-human`:
   ```
@@ -446,6 +449,7 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
   ```
 - The frame rate of the video is always even, however slowly the computer draws. A slow one only takes longer. The same shot can be filmed again after a change, for a before and after.
 - While it films, `client/game/override.cfg` sets the picture's size, because Godot ignores `--resolution` for movies. It is removed at the end. If the tool was stopped by force, delete it, or the game keeps that window size.
+- Where drawing is slow, `--every 12 --fps 12` draws one picture a second. That is enough to check how a shot is staged.
 - One shot can be about three minutes long at most, because Godot's movie file stops at 4 GB.
 
 ## Known limits
