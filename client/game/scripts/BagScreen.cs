@@ -26,6 +26,9 @@ public partial class BagScreen : CanvasLayer
     private Control _card = null!, _middle = null!;
 
     public event Action? Closed;
+    /// <summary>The player wants to see the quests they hold.</summary>
+    public event Action? AsksQuests;
+    internal Button? Quests { get; private set; }
     /// <summary>Something was laid on the ground.</summary>
     public event Action<Find>? Laid;
     /// <summary>The buttons of the things on the page, in order, by their names.</summary>
@@ -50,7 +53,7 @@ public partial class BagScreen : CanvasLayer
         _name = Hud.Text(Hud.Title, 22, Hud.Ink); _what = Ui.Para("", new Color("dde3f0"), 15); _facts = Hud.Text(Hud.Strong, 13, Hud.Gold); _answer = Hud.Text(Hud.Strong, 13, new Color("ffb36b")); _actions = Hud.Stack<HBoxContainer>(10); _actions.CustomMinimumSize = new Vector2(0, 42);
         var card = _card = Ui.Panel(Hud.Stack<HBoxContainer>(18, _name, _facts), _what, Hud.Stack<HBoxContainer>(18, _actions, _answer)); _facts.SizeFlagsVertical = _answer.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; Ui.Pin(_all, card, 1, 1, new Vector2(-988, -176), new Vector2(960, 150));
         Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
-        if (!shop) { Standing = Ui.Button(Say("standing"), false, () => { if (_standing) LeaveStanding(); else LayStanding(); }); Ui.Pin(_all, Standing, 0, 1, new Vector2(28, -118), new Vector2(210, 42)); }
+        if (!shop) { Standing = Ui.Button(Say("standing"), false, () => { if (_standing) LeaveStanding(); else LayStanding(); }); Ui.Pin(_all, Standing, 0, 1, new Vector2(28, -118), new Vector2(210, 42)); Quests = Ui.Button(Say("quests"), false, () => AsksQuests?.Invoke()); Ui.Pin(_all, Quests, 0, 1, new Vector2(28, -170), new Vector2(210, 42)); }
         if (serves) Lay(null);
         else { var no = Ui.Centered(Hud.Title, 26, Hud.Gold); no.Text = Shop(outside ? "refused.outside" : "refused"); no.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; _columns.AddChild(no); card.Visible = false; Count(); Refused = no.Text; Back.GrabFocus(); }
         Step(0);

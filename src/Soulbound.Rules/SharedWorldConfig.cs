@@ -104,6 +104,8 @@ public sealed class KarmaSpec
 {
     public double Kindness { get; set; }
     public double SurrenderedKill { get; set; }
+    /// <summary>Mercy for saving a town from a raid led by a Champion, by somebody who killed none of them.</summary>
+    public double TownSavedWithoutKilling { get; set; }
     public double MuchWeakerKill { get; set; }
     public double VowKill { get; set; }
     public double ContestedVowMultiplier { get; set; }

@@ -16,6 +16,7 @@ public partial class TalkScreen : CanvasLayer
     private string _called = "";
     private Control _all = null!;
     private GridContainer _choices = null!;
+    private Control _card = null!;
     private Label _feels = null!, _traits = null!, _role = null!, _says = null!, _note = null!, _head = null!;
     private RequestDef? _asking;
     private bool _giving;
@@ -38,15 +39,20 @@ public partial class TalkScreen : CanvasLayer
 
     public void Setup(ContentSet content, LiveCombat fight, PersonDef who, string called)
     {
+        Lay(content, fight, who, called);
+        if (!People.Speaks(Life, who)) { _says.Text = Say($"refused.{Turn(2)}"); Refresh(); _choices.CustomMinimumSize = Vector2.Zero; Offer(("leave", Say("leave"), null, true, () => Closed?.Invoke())); }
+        else { Hello(); Main(); }
+        Step(0);
+    }
+
+    private void Lay(ContentSet content, LiveCombat fight, PersonDef who, string called)
+    {
         _content = content; _fight = fight; _who = who; _called = called; Layer = 4;
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var name = Hud.Text(Hud.Title, 28, Hud.Ink); name.Text = called; var role = Hud.Text(Hud.Strong, 13, Hud.Gold); role.Text = Say("heading_role", content.Name("role", who.Role), content.Name("faction", who.Faction)); _role = role; role.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         _feels = Hud.Text(Hud.Body, 14, new Color("dde3f0")); _traits = Hud.Text(Hud.Body, 14, Hud.Dim); _says = Ui.Para("", Hud.Ink, 19); _says.CustomMinimumSize = new Vector2(1000, 54); _note = Hud.Text(Hud.Strong, 13, Hud.Gold); _note.CustomMinimumSize = new Vector2(0, 18); _head = Hud.Text(Hud.Strong, 13, Hud.Dim);
         _choices = new GridContainer { Columns = 4, MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 108) }; _choices.AddThemeConstantOverride("h_separation", 10); _choices.AddThemeConstantOverride("v_separation", 8);
-        var card = Ui.Panel(Hud.Stack<HBoxContainer>(18, name, role), Hud.Stack<HBoxContainer>(22, _feels, _traits), _says, Hud.Stack<HBoxContainer>(18, _head, _note), _choices); Ui.Pin(_all, card, 0.5f, 1, new Vector2(-542, -296), new Vector2(1084, 276));
-        if (!People.Speaks(Life, who)) { _says.Text = Say($"refused.{Turn(2)}"); Refresh(); _choices.CustomMinimumSize = Vector2.Zero; Offer(("leave", Say("leave"), null, true, () => Closed?.Invoke())); }
-        else { Hello(); Main(); }
-        Step(0);
+        var card = Ui.Panel(Hud.Stack<HBoxContainer>(18, name, role), Hud.Stack<HBoxContainer>(22, _feels, _traits), _says, Hud.Stack<HBoxContainer>(18, _head, _note), _choices); _card = card; Ui.Pin(_all, card, 0.5f, 1, new Vector2(-542, -296), new Vector2(1084, 276));
     }
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"talk.{key}", with);
@@ -55,7 +61,7 @@ public partial class TalkScreen : CanvasLayer
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
 
     /// <summary>One step back: first to the other things to say, then out of the talk.</summary>
-    public void Close() { if (_asking is not null || _giving) Main(); else Closed?.Invoke(); }
+    public void Close() { if (_asking is not null || _giving || _backTo is not null) Main(); else Closed?.Invoke(); }
 
     private void Hello() => _says.Text = People.Feels(Life, _who) switch
     {
@@ -75,7 +81,7 @@ public partial class TalkScreen : CanvasLayer
 
     private void Main()
     {
-        _asking = null; _giving = false; _head.Text = ""; Refresh(); var may = new List<(string, string, string?, bool, Action)> { ("chat", Say("chat"), null, true, Chat) };
+        _asking = null; _giving = false; _backTo = null; _head.Text = ""; Refresh(); var may = QuestLines().ToList(); may.Add(("chat", Say("chat"), null, true, Chat));
         foreach (var r in _content.People.Requests)
         {
             var use = _fight.MayAsk(_who, r); if (use == TalkUse.ToldAlready) may.Add(($"ask.{r.Id}", Say($"ask.{r.Id}.again"), null, true, () => { Tell(_content.Text("person", _who.Id, r.Id)); Main(); }));
@@ -148,6 +154,7 @@ public partial class TalkScreen : CanvasLayer
             foreach (var (state, fill, edge) in new[] { ("normal", Panel, Edge), ("hover", Panel.Lightened(0.08f), Hud.Gold), ("pressed", Panel, Hud.Gold), ("disabled", Panel.Darkened(0.3f), Edge) }) b.AddThemeStyleboxOverride(state, Ui.Box(fill, edge, 10, 12, 6));
             b.AddThemeStyleboxOverride("focus", Ui.Ring(10)); Ui.Fill(b, rows, 8); Ui.Grow(b, rows, 14); b.Pressed += then; Choices[id] = b; _choices.AddChild(b); if (may && id != "threaten") first ??= b;   // nobody should threaten by pressing once too often
         }
+        _card.OffsetTop = -296 - 58 * Math.Max(0, (all.Length + 3) / 4 - 2);   // a third row makes the card taller, upward
         first?.GrabFocus();
     }
 }

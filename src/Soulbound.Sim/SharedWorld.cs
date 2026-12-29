@@ -20,6 +20,8 @@ public sealed class WorldState
     /// <summary>A second random stream, so that switching a world system on never changes what the bot's own stream rolls.</summary>
     public Random Rng { get; set; } = new(0);
     public Wallet Wallet { get; set; } = new();
+    /// <summary>For the trial of quests as written: what this life has finished, and in which region.</summary>
+    public (LifeState? Life, HashSet<string> Done) QuestsDone { get; set; } = (null, []);
     public bool Online { get; set; }
     public string? ListedIn { get; set; }
     public double DownUntil { get; set; } = -1;
@@ -230,7 +232,8 @@ public sealed class SharedWorld
     private void VisitMarket(BotAgent bot)
     {
         var w = bot.World; var purse = w.Wallet; var spec = _c.Config.Spec.Economy;
-        if (purse.PlayMinutesSinceQuest >= Eco.QuestPlayMinutes)
+        if (_c.Config.Assumed.Trials.QuestsAsWritten) DoQuests(bot);
+        else if (purse.PlayMinutesSinceQuest >= Eco.QuestPlayMinutes)
         {
             purse.PlayMinutesSinceQuest = 0;
             Earn(bot, Economy.QuestCoin(spec, bot.Life.Stage), "quests");
@@ -255,6 +258,29 @@ public sealed class SharedWorld
         }
         SellExtra(bot, Good.Weapon, 0); SellExtra(bot, Good.Potion, potionStock);
         SellExtra(bot, Good.Material, crafts ? Eco.CrafterMaterialStock : 0); SellExtra(bot, Good.Shard, crafts ? Eco.CrafterShardStock : 0);
+    }
+
+    /// <summary>
+    /// For the trial: one quest for every hour played, and a small task for every quarter of an hour while nobody trusts the bot with more. ASSUMED: every town offers the list written for Dawnwick at its own danger,
+    /// a small task is a quarter of a quest's work, and which way is gone and how it ends are drawn evenly, except that a vow-keeper only goes ways without a fight. Raids and materials are left out.
+    /// </summary>
+    private void DoQuests(BotAgent bot)
+    {
+        var l = bot.Life; var w = bot.World; var purse = w.Wallet; var known = w.QuestsDone; if (known.Life != l) { w.QuestsDone = known = (l, []); }
+        T Any<T>(IReadOnlyList<T> of) => of[w.Rng.Next(of.Count)];
+        while (purse.PlayMinutesSinceQuest >= Eco.QuestPlayMinutes / 4)
+        {
+            var shut = !Reputation.TownOpen(l);   // whom the town keeps out gets small tasks from the trader at its gate
+            bool May(QuestDef q, WayDef way) => way.Does != "raid" && way.Material is null && (way.Peaceful || !l.VowKeeper);
+            var open = _c.Quests.Quests.Where(q => !q.Small && !shut && !known.Done.Contains($"{bot.Region}:{q.Id}") && Reputation.TierOf(l, Quests.Giver(_c, q).Faction) >= Tier.Trusted && q.Steps[0].Ways.Exists(way => May(q, way))).ToList();
+            var small = open.Count == 0; if (small) open = [.. _c.Quests.Quests.Where(q => q.Small && (!shut || Quests.Outside(_c, q)) && Reputation.TierOf(l, Quests.Giver(_c, q).Faction) > Tier.Hunted && q.Steps[0].Ways.Exists(way => May(q, way)))];
+            if (open.Count == 0) return; if (!small && purse.PlayMinutesSinceQuest < Eco.QuestPlayMinutes) return;
+            // A quest whose faction still pays today comes first.
+            var paid = open.Where(q => Quests.Pays(l, q)).ToList(); var def = Any(paid.Count > 0 ? paid : open); purse.PlayMinutesSinceQuest -= small ? Eco.QuestPlayMinutes / 4 : Eco.QuestPlayMinutes; if (!small) known.Done.Add($"{bot.Region}:{def.Id}");
+            var here = new QuestDef { Id = def.Id, Kind = def.Kind, Giver = def.Giver, Region = bot.Region, Small = def.Small, Foes = def.Foes, Steps = def.Steps, Endings = def.Endings };
+            var ways = def.Steps.Select(s => Any(s.Ways.Where(way => May(def, way)).ToList()).Id).ToList(); var end = Quests.Settle(l, here, ways, def.Endings.Count > 0 ? Any(def.Endings) : null, promised: false).End;
+            if (end.Coin > 0) Earn(bot, end.Coin, "quests");
+        }
     }
 
     private void SellExtra(BotAgent bot, Good g, int keep)

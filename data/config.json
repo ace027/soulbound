@@ -558,6 +558,7 @@
       "_comment": "Numbers tab, Karma values (first values, not yet played). A pull is points / (points + softening). Kindness is one everyday mercy, once per in-game day.",
       "kindness": 1,
       "surrenderedKill": 2,
+      "townSavedWithoutKilling": 5,
       "muchWeakerKill": 5,
       "vowKill": 50,
       "contestedVowMultiplier": 0.5,
@@ -1279,8 +1280,8 @@
       "huntFrenzySpeed": 1.25,
       "huntFrenzySeconds": 5,
       "deeds": {
-        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social", "mercy"],
-        "counters": ["kills", "spares", "night_spares", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits"],
+        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social", "mercy", "trade", "honesty", "cruelty"],
+        "counters": ["kills", "spares", "night_spares", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits", "towns_defended"],
         "distinct": { "species": 8 }
       }
     },
@@ -1364,6 +1365,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Quests in the simulator, a trial and off by default (assumed.trials.questsAsWritten, --set quests=1): the bots take the quests and small tasks of data/quests.json as the game pays them, instead of the flat quest income. ASSUMED for it: one quest per 60 minutes of play and one small task per 15, every town offers Dawnwick's list at its own danger tier, raids and quests that ask for material are left out, and vow-keepers only go the ways without a fight. Also assumed.slice.deeds names what quests and raids add to the deeds a form can ask for (trade, honesty, cruelty, towns_defended), which opens the Human's Hero and the Vengeful Revenant. Nothing tuned.",
       "Foes who give up (approved 2026-12-29 by the review thread): new block spec.sparing (below 20% health, half the coin, one in-game day away), from the live spec. ASSUMED: assumed.liveCombat.giveUpGraceSeconds 1, the moment in which blows already on their way do nothing (played game only), and in the simulator each bot lets a foe go as often as its spare affinity says, which --set lets-go=1 replaces. Nothing tuned to a target.",
       "Karma counts deeds (approved 2026-12-29 by the review thread): the karma values moved from assumed.sharedWorld.karma to spec.karma, because the Numbers tab holds them now. No value changed. New there: kindness 1 (one mercy per in-game day) and surrenderedKill 2, both from the spec, and both count at most once per in-game day (the second decided 2026-12-29 by the review thread, after 20 seeds showed nearly every soul at 0.97 cruelty after ten lives without that limit). The soul's tallies no longer add up mercy and cruelty affinity.",
       "Deep water in the played game (the simulator uses none of it and its reports are the same): new spec.moving.swimming.uselessWeapons, heavy and ranged, from the live spec. The skills Swimming and Water Breathing are for the played game only. No assumed value added or changed.",

@@ -295,6 +295,20 @@ public class SavedGameTests
         Assert.False(f.InFight); Assert.Equal(crown - 5, Reputation.Of(f.Life, "the_crown"), 9);   // the guard who was struck before the game was closed still tells of it
     }
 
+    /// <summary>The first version with quests and lessons (game format 9, life format 10, play format 11). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    [Fact]
+    public void ASaveFromTheFirstVersionWithQuestsStillLoads()
+    {
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-9.sav"); var old = WithThings(); old.Soul.Mercy = 1; old.Soul.Cruelty = 2; var life = old.Life!;
+        var g = New(life, new Random(1)); life.Quests.Board.AddRange(["fence", "third"]); foreach (var s in life.Standings.Values) s.Now = 20;
+        Assert.Equal(QuestUse.Done, g.Take(Content.Quests.ById["fence"], true)); Assert.Equal(QuestUse.Done, g.Take(Content.Quests.ById["third"], false)); life.Lesson = new Lesson { Skill = "parry", Until = 500 }; life.LessonsLearned["power_strike"] = 40;
+        g.Engage(new Foe { Def = Content.Creatures["bandit"], Level = 1, Lf = 1, Hp = 90, MaxHp = 90, Armor = 1, ForQuest = "third" });
+        old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
+        var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equivalent(life.Quests, back.Life!.Quests, strict: true); Assert.True(Quests.Holds(back.Life, "fence")!.Promised);
+        Assert.Equal("parry", back.Life.Lesson!.Skill); Assert.Equal(500, back.Life.Lesson.Until); Assert.Equal(40, back.Life.LessonsLearned["power_strike"]);
+        var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); Assert.Equal("third", f.Foes[0].ForQuest);
+    }
+
     /// <summary>Until then both tallies added up affinity, which nearly every life earns.</summary>
     [Theory]
     [InlineData("soul-1.sav")] [InlineData("soul-2.sav")] [InlineData("soul-3.sav")] [InlineData("soul-4.sav")] [InlineData("soul-5.sav")] [InlineData("soul-6.sav")]

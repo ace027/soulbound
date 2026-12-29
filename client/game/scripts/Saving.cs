@@ -97,6 +97,7 @@ public partial class Main
         if (l.Belongings is { } own) { h.Add(own.Coin); foreach (var (id, n) in own.Goods) { h.Add(id); h.Add(n); } foreach (var g in own.All) h.Add(g); h.Add(own.Main); h.Add(own.Off); h.Add(own.Suit); foreach (var g in own.All) h.Add(g.Broken); }
         foreach (var (_, what) in _piles.All) { h.Add(what.Gear.Count); foreach (var (id, n) in what.Goods) { h.Add(id); h.Add(n); } }
         foreach (var (id, known) in l.People) { h.Add(id); h.Add(known.Memories.Count); h.Add(known.Told.Count); h.Add(known.Asked.Count); h.Add(known.GiftDay); }
+        h.Add(l.Quests.Held.Count); foreach (var q in l.Quests.Held) { h.Add(q.Id); h.Add(q.Step); h.Add(q.Parts.Count); h.Add(q.Tried.Count); } foreach (var (id, n) in l.Quests.Done) { h.Add(id); h.Add(n); } h.Add(l.Lesson); h.Add(l.Quests.Raid is null);
         h.Add(_dungeon.State.ChestOpen); h.Add(_dungeon.State.Dark); h.Add(_fight.Fallen); h.Add(_fight.LifeOver);
         return h.ToHashCode();
     }
@@ -118,6 +119,7 @@ public partial class Main
         if (k.It(_fallen is not null) && k.Loading) Fall();
         _fallen?.Keep(k); _idle = k.It(_idle);
         if (k.Since(6)) { _spotAt = k.It(_spotAt); if (k.Loading && _fight.Dangers?.Coming is { Sudden: true }) LaySpot(); }
+        if (k.Since(11)) KeepQuests(k);
     }
 
     private void KeepLooks(Keeper k) { if (k.Text(Here) != Here) { k.Enough = true; return; } _player.KeepLook(k); foreach (var c in _creatures) c.KeepLook(k); }

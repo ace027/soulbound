@@ -123,8 +123,11 @@ public sealed partial class LiveCombat
 
     /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done.</summary>
     public IReadOnlyList<(SkillDef Skill, double Have, double Need)> NearlyEarned(int most) =>
-        [.. _c.Skills.Values.Where(s => !Life.Skills.ContainsKey(s.Id) && s.Unlock?.Any(Counts) == true)   // meeting many kinds of foes is no deed to chase by itself
-            .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && n.Have / n.Need >= 0.1).OrderByDescending(n => n.Have / n.Need).Take(most)];
+        [.. _c.Skills.Values.Where(s => !Life.Skills.ContainsKey(s.Id) && (Learns(s) || s.Unlock?.Any(Counts) == true))   // meeting many kinds of foes is no deed to chase by itself
+            .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && (Learns(n.Skill) || n.Have / n.Need >= 0.1)).OrderByDescending(n => Learns(n.Skill) ? 2 : n.Have / n.Need).Take(most)];
+
+    /// <summary>Whether the player is taking a lesson in it. How far that skill is, is always shown.</summary>
+    public bool Learns(SkillDef s) => Life.Lesson?.Skill == s.Id;
 
     private static bool Counts(Clause c) => c.Counter is not null || c.AnyOf?.Any(Counts) == true;
 
@@ -134,17 +137,18 @@ public sealed partial class LiveCombat
         (double Have, double Need) worst = (0, 0);
         foreach (var clause in skill.Unlock ?? [])
         {
-            var part = Toward(clause);
+            var part = Toward(clause, skill);
             if (part.Need <= 0) { if (LifeEngine.Holds(Life, clause, skill)) continue; return (0, 0); }
             if (worst.Need <= 0 || part.Have / part.Need < worst.Have / worst.Need) worst = part;
         }
         return worst;
     }
 
-    private (double Have, double Need) Toward(Clause clause)
+    private (double Have, double Need) Toward(Clause clause, SkillDef skill)
     {
-        if (clause.AnyOf is { } ways) return ways.Select(Toward).MaxBy(p => p.Need <= 0 ? 0 : p.Have / p.Need);
-        if (clause is { Counter: { } counter, Gte: { } gte }) return (Math.Min(gte, Life.Counter(counter) + ThisFight(counter)), gte);
+        if (clause.AnyOf is { } ways) return ways.Select(w => Toward(w, skill)).MaxBy(p => p.Need <= 0 ? 0 : p.Have / p.Need);
+        if (clause is { Counter: { } counter, Gte: { } gte }) return (Math.Min(gte, Life.Counter(counter) + Lessons.More(Life, skill, counter) + ThisFight(counter)), gte);
+        if (Learns(skill) && clause is { Affinity: { } tag, CurrentGte: { } most }) { var need = most * (skill.Tier == "basic" ? 1 - Life.Race.BasicUnlockSpeedup : 1); return (Math.Min(need, Life.Current.GetValueOrDefault(tag) + Lessons.MoreAffinity(Life, skill, tag)), need); }
         return clause is { Distinct: { } set, DistinctGte: { } kinds } ? (Math.Min(kinds, Life.DistinctCount(set) + NewThisFight(set)), kinds) : (0, 0);
     }
 

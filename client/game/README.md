@@ -161,7 +161,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **Regard.** A person keeps their 8 strongest memories of a life. From 5 they are a friend, from 20 a close friend, and at -10 or less they are an enemy, who answers a request only to a threat. Small talk and gifts can mend that. News goes round Dawnwick in a day and reaches the same faction's people elsewhere in three. What someone only heard counts 2 at most, and plain talks aren't news. The next life starts as a stranger.
 - **Who isn't welcome in Dawnwick** (Goblins, until they are Hobgoblins) is turned away by everyone inside. The trader at the gate and the people on the farms talk to anyone.
 - **What it teaches:** every request counts as social, a lie also as deceit and a threat as cruelty. That is what makes the Human's Noble form possible.
-- **Not yet:** quests, promises, lessons, amends, guards who help, and hurting people. Blows pass by them. Small tasks, quests, saved lives and lost family already have their worth as memories, but nothing makes one yet.
+- **Not yet:** amends, guards who help you in a fight of your own, and hurting people. Blows pass by them.
 - `data/people.json` says who they are and holds every number; what they say is in `data/strings.en.json` under `person.`, `trait.` and `ui.talk.`. `src/Soulbound.Rules/People.cs` decides everything (`People` for opinions and chances, `LiveCombat` for talks and gifts). In the client, `Folk` places them and finds their ways, `Talking` ties it together and `TalkScreen` is the page. They wear the Human's body in the color of their faction until they get their own.
 - **Some lines state a rule of the game** (what a stall pays, how a broken blade cuts). The test `WhatPeopleSayAboutTheRulesIsTrue` names each line, and fails when the rule changes.
 
@@ -173,6 +173,24 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **The town** is closed to anyone the Crown is Hostile to, whatever their race. The Battlemage attacks them if they stay, the stalls refuse them, and the trader outside the south gate still buys, sells and repairs. She only turns away the Hunted.
 - **Prices:** a tenth more for goods and repairs while the Crown is only Wary, the listed price from Trusted on. Selling always pays two fifths.
 - `src/Soulbound.Rules/Reputation.cs` holds the rules, `LiveStanding.cs` what a fight does to them, and `data/factions.json` the values. In the client, `Standings` watches and tells, and `StandingPage` is the page.
+
+## Quests, promises and lessons
+
+- **Where they come from.** The board in the square offers up to 4 quests and 4 small jobs a day, picked by the world and the day. The gate trader has small jobs for those the town keeps out, and the giver tells you more. A gold mark stands over a giver, a blue light over a place. You hold 3 at most (the bag has a page for them). What a quest is worth follows the danger of the place, at most one tier above your stage.
+- **Every step has more than one way**, and at least one is without a fight. A quest ends with a choice between two endings, which is saved before its result is shown.
+- **What a faction thinks** decides what it offers and how much you earn with it: 1.5 times for an ending the giver's faction likes, half for one it punishes. Only the first quest of a day pays coin for each faction. Small tasks always pay.
+- **A promise** makes the standing 1.25 times as much. Giving up a quest costs 3, breaking a promise 10, and the giver remembers it as a lie. If somebody else made it impossible, nothing is lost.
+- **People you bring** walk at your pace, wait while you fight or are more than 45 m away, and have 100 health per tier.
+- **Foes of a quest** wait where they are until you strike or speak. They give loot and experience once.
+- **Lessons:** a teacher of a faction that trusts you counts what you do toward one skill 1.25 times for a day of the world, for 50 coin. It never hands out the skill.
+- `Quests.cs`, `LiveQuests.cs` and `Lessons.cs` hold the rules, `data/quests.json` the quests. `Questing.cs` puts them in the world, `QuestTalk.cs` and `QuestScreen.cs` show them.
+
+## Raids on Dawnwick
+
+- **The bell** rings 5 minutes before goblins come up the south road, every second day between 10 and 17 o'clock. From Stage 3 a captain leads them, and every tenth day a Death Knight with skeletons.
+- **The guards win alone**, and no town is lost. Helping for at least half an even share, by blows, by guarding or by dressing wounds, counts as having defended the town: the Human's Hero needs it.
+- **Raiders stop at the gate** and never go after someone who keeps the Peaceful Vow. Once the host is beaten, its leader turns back after 20 seconds unless you fight him. If you are far away or under the ground, the guards hold without you.
+- `Raids.cs` holds the rules and `Raiding.cs` the bell, the posts and the fight.
 
 ## Foes who give up
 
@@ -296,6 +314,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--gifts`: uses every birthright in the real world, with its walls, doors and creatures, and prints what worked. Add `--only=blink,swap` for some of them.
 - `--gift=blink`: skips the first birth and starts as a Human holding that birthright.
 - `--people`: checks a whole day of everyone's walks, and talks, asks, lies, threatens and gives, trades at the gate, reads the standing page, and lets foes go or doesn't. `--people-shots=FOLDER` saves pictures of it; add `--fixed-fps 60` before the `--`, and `--only=street,talk` for some of them.
+- `--quests`: goes every way of every quest with both endings, learns a lesson, saves in the middle of a quest and stands at the gate for raids. About 10 minutes. `--only=fence,saving,pages,raids,champion,hot` for some of it, `--quest-shots=FOLDER` for pictures.
 - `--race=goblin`: skips the first birth and starts as that race. Works with the others, for example `--play` or `--walk`.
 - `--races`: plays every race from birth to rebirth and tries what is special about each. `--only=goblin` for some of them. Each takes about 15 seconds.
 - `--ready`: skips the first birth and starts at the gate, with what the branches within reach ask for. Works with `--race=dwarf`.
