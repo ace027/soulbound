@@ -239,6 +239,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (bot.PassAfterIdleHours > 0 && l.PlayMinutes - l.StageLog[^1].PlayMinutes >= bot.PassAfterIdleHours * 60) return region.HasShrine ? PassIntoTheDrift(bot) : Travel(bot);
         if (l.Race.Id == "mycelium" && region.Sunlit && IsDaytime(bot)) return Travel(bot);   // open sun drains Manifestation
         if (_world?.WantsToStalk(bot) == true) return _world.CanStalk(bot) ? Stalk(bot) : Travel(bot);
+        if (_world?.BeastsWanted(bot, CreaturesIn(bot.Region)).Count > 0) return Tame(bot);
         // A bot with a goal does what that goal needs some of the time, and otherwise plays its usual mix.
         if (bot.GoalActions.Count > 0 && rng.NextDouble() < P.SteeringStrength)
         {
@@ -523,7 +524,9 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         bot.LastAction = "tame";
         var pool = CreaturesIn(bot.Region).Where(c => c.Family == "beast").ToList();
         if (pool.Count == 0) return Travel(bot);
+        if (_world?.BeastsWanted(bot, pool) is { Count: > 0 } wanted) pool = wanted;
         var target = pool[bot.Rng.Next(pool.Count)];
+        _world?.OnTame(bot, target);
         Event(bot, TagsOf("tame"), "tame", WorkRisk(bot), Formulas.Context("tame", target.Id, bot.Region), _cfg.Spec.Affinity.Outcome.Success, CreatureTier(target));
         AfterAction(bot);
         return _cfg.Assumed.Pacing.HelpSeconds;
@@ -713,7 +716,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         {
             var pack = def.Behavior == "swarm" ? rng.Next(asm.Combat.PackSizeBySwarm[0], asm.Combat.PackSizeBySwarm[1] + 1) : 1;
             var party = PartyFor(def);
-            var predicted = Combat.PredictHpFraction(_c, l, def, level, pack, def.Behavior == "ambusher", party);
+            var predicted = Combat.PredictHpFraction(_c, l, def, level, pack, def.Behavior == "ambusher", party, _world?.On.Companions == true ? l.Pack : null);
             if (predicted < minHp) continue;
             l.ContextsSeen.TryGetValue(Formulas.Context("defeat", def.Id, region.Id), out var seen);
             var novelty = Math.Pow(1.0 / (1 + seen), P.VarietyPreference);
@@ -738,7 +741,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var opts = new FightOptions
         {
             Region = region, FleeBelowHp = P.FleeBelowHp, RetreatMistakeChance = P.RetreatMistakeChance, LetsGoChance = _cfg.Assumed.Bots.LetsGoChance ?? P.BranchAffinity.GetValueOrDefault("spare"), Ambush = ambush, Daytime = IsDaytime(bot), PartySize = chosen.Party, WeaponMultiplier = _world?.WeaponMultiplier(bot) ?? 1,
-            CriticalDice = bot.CriticalDice, RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
+            Beasts = _world?.On.Companions == true ? l.Pack : null, CriticalDice = bot.CriticalDice, RangedOpener = bot.Personality != "fighter" && rng.NextDouble() < asm.Bots.RangedOpenerChance,
         };
         var startFrac = l.Hp / st.MaxHp;
         var res = Combat.Fight(_c, l, foes, opts, rng);

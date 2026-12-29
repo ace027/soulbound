@@ -113,6 +113,12 @@ def metrics(rep):
     if C.get('fighter') and C.get('peaceful'): put('coin per hour, fighters over peaceful players', ratio(ratio(sum(C['fighter']['coin']), sum(C['fighter']['hours'])), ratio(sum(C['peaceful']['coin']), sum(C['peaceful']['hours']))), 'rate', sum(x['Personality'] == 'peaceful' for x in W))
     for race in ('clay_golem', 'living_armor', 'goblin'):
         ls = [l for l in L if l['RaceId'] == race]; put(f'{race}: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), len(ls)), 'share', len(ls))
+    if w.get('beasts'):   # reports from before companions leave these rows out
+        Z = w['beasts']; get = lambda p, k: Z.get(p, {}).get(k, 0)
+        for who, some in [('all', PEOPLE)] + [(p, [p]) for p in PEOPLE]:
+            n = sum(l['Personality'] in some for l in L); hours = sum(l['PlayHours'] for l in L if l['Personality'] in some)
+            put(f'{who}: lives with a companion', ratio(sum(get(p, 'lives with a companion') for p in some), n), 'share', n); put(f'{who}: share of the hours beside a companion', ratio(sum(get(p, 'minutes beside') for p in some) / 60, hours), 'share', n)
+        tamed = sum(get(p, 'tamed') for p in PEOPLE); put('companions that fell, for each one tamed', ratio(sum(get(p, 'fell') for p in PEOPLE), tamed), 'rate', int(tamed))
     if w.get('gear'):   # reports without gear leave these rows out
         gear = w['gear']; GL = gear['lives']
         for p in PEOPLE:

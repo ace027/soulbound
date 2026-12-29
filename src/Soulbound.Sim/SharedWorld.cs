@@ -3,14 +3,14 @@ using Soulbound.Rules;
 namespace Soulbound.Sim;
 
 /// <summary>Which Phase 2 systems are running. Turning one off gives the "before" side of a paired test.</summary>
-public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true, bool Gear = true, bool People = true)
+public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true, bool Gear = true, bool People = true, bool Companions = true)
 {
-    public static readonly string[] Names = ["economy", "pvp", "karma", "vow", "gear", "people"];
+    public static readonly string[] Names = ["economy", "pvp", "karma", "vow", "gear", "people", "companions"];
     public static WorldSwitches Without(IEnumerable<string> off)
     {
         var set = off.ToHashSet();
         if (set.FirstOrDefault(n => !Names.Contains(n)) is { } bad) throw new ArgumentException($"unknown system '{bad}'");
-        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"), !set.Contains("gear"), !set.Contains("people"));
+        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"), !set.Contains("gear"), !set.Contains("people"), !set.Contains("companions"));
     }
 }
 
@@ -25,6 +25,11 @@ public sealed class WorldState
     /// <summary>The last day this life saved a town.</summary>
     public (LifeState? Life, int Day) Defended { get; set; }
     public int Lessons { get; set; }
+    /// <summary>What came of befriending and taming, over the whole run.</summary>
+    public Dictionary<string, double> Beasts { get; } = [];
+    /// <summary>The life last counted as having had a companion.</summary>
+    public LifeState? HadCompanion { get; set; }
+    public double FightSeconds { get; set; }
     public bool Online { get; set; }
     public string? ListedIn { get; set; }
     public double DownUntil { get; set; } = -1;
@@ -82,7 +87,7 @@ public sealed partial class SharedWorld
 
     public SharedWorld(ContentSet c, int days, WorldSwitches? on = null)
     {
-        _c = c; _days = days; On = on ?? new WorldSwitches(); On = On with { Gear = On.Gear && On.Economy, People = On.People && On.Economy };   // no coin, no trade in gear and no pay for quests
+        _c = c; _days = days; On = on ?? new WorldSwitches(); On = On with { Gear = On.Gear && On.Economy, People = On.People && On.Economy, Companions = On.Companions && On.Economy };   // no coin, no trade in gear, no pay for quests and no food for beasts
         Market = new Market(c.Config);
         _here = c.Regions.Keys.ToDictionary(r => r, _ => new List<BotAgent>());
         _sim = new Simulator(c, days, this);
@@ -162,6 +167,7 @@ public sealed partial class SharedWorld
             if (_c.Regions[bot.Region].HasTown) VisitMarket(bot);
         }
         if (On.People) Lessons.Pass(bot.Life);
+        TendCompanions(bot, seconds);
         var stalking = w.Stalking; w.Stalking = false;
         if (On.Pvp) MeetSomeone(bot, seconds, stalking);
     }

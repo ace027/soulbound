@@ -73,6 +73,7 @@ public static class WorldReport
             coinByStage = bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => new { coin = Enumerable.Range(0, 8).Select(s => g.Sum(b => b.World.CoinEarnedByStage[s])).ToArray(), hours = Enumerable.Range(0, 8).Select(s => g.Sum(b => b.World.PlayMinutesByStage[s]) / 60).ToArray() }),
             byStage = bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => new { coin = Summed(g, b => b.World.CoinSources), minutes = Summed(g, b => b.World.MinutesByAction), kills = Summed(g, b => b.World.KillsByTier), fights = Summed(g, b => b.World.FightsByTier), fightMinutes = Summed(g, b => b.World.FightMinutesByTier) }),
             lives = lives.Select(x => x.Second).ToList(), attacks = w.Attacks, gear = w.On.Gear ? GearReport.Json(bots) : null,
+            beasts = w.On.Companions ? bots.GroupBy(b => b.Personality).ToDictionary(g => g.Key, g => g.SelectMany(b => b.World.Beasts).GroupBy(x => x.Key).OrderBy(x => x.Key).ToDictionary(x => x.Key, x => x.Sum(y => y.Value))) : null,
         };
         return (sb.ToString(), json);
     }

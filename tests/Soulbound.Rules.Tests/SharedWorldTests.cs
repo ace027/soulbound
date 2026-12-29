@@ -287,4 +287,41 @@ public class SharedWorldTests
         Assert.Empty(none); Assert.Equal(["elite"], elites); Assert.DoesNotContain("elite", champions);
         Assert.True(before["elite"] > 0); Assert.True(after["elite"] < before["elite"] / 2, $"{after["elite"]} elites fought, {before["elite"]} without the trial");
     }
+
+    // ---- companions
+
+    private static LifeState Tamer(int level, bool vow = false)
+    {
+        var l = Grown("human", 2, level); l.Skills["animal_taming"] = new SkillState { Id = "animal_taming" }; l.VowKeeper = vow;
+        var kind = Content.Creatures["dire_boar"]; var luck = new Random(1); for (var i = 0; l.Pack.Companions.Count == 0; i++) l.Pack.Tame($"boar {i}", kind, level, luck);
+        return l;
+    }
+
+    private static FightResult Hunt(LifeState l, bool beside, int seed)
+    {
+        l.Hp = LifeEngine.Derive(l).MaxHp; foreach (var b in l.Pack.Companions) { l.Pack.Revive(b, 1); b.Health = 1; }
+        var foe = Combat.MakeFoe(Content, Content.Creatures["cave_bear"], l.LifeLevel);
+        return Combat.Fight(Content, l, [foe], new FightOptions { Region = Content.Regions["underdeep"], Beasts = beside ? l.Pack : null }, new Random(seed));
+    }
+
+    [Fact]
+    public void ACompanionShortensFightsAndTakesSomeOfTheBlows()
+    {
+        var l = Tamer(20); var alone = Enumerable.Range(0, 40).Select(i => Hunt(l, false, i)).ToList(); var beside = Enumerable.Range(0, 40).Select(i => Hunt(l, true, i)).ToList();
+        Assert.All(alone, r => Assert.Equal(0, r.CompanionDamage)); Assert.All(beside, r => { Assert.True(r.CompanionDamage > 0); Assert.Contains("animal_taming", r.SkillUses.Keys); });
+        Assert.True(beside.Average(r => r.Seconds) < alone.Average(r => r.Seconds)); Assert.True(beside.Average(r => r.DamageTaken) < alone.Average(r => r.DamageTaken));
+        Assert.True(Combat.PredictHpFraction(Content, l, Content.Creatures["cave_bear"], 20, 1, beasts: l.Pack) > Combat.PredictHpFraction(Content, l, Content.Creatures["cave_bear"], 20, 1));
+    }
+
+    [Fact]
+    public void ACompanionOfAVowKeeperHurtsNobody() => Assert.Equal(0, Hunt(Tamer(20, vow: true), true, 1).CompanionDamage);
+
+    [Fact]
+    public void BotsFindCompanionsAndNobodyDoesWithoutThem()
+    {
+        var (_, with) = Play(3, 60, 20); var (_, without) = Play(3, 60, 20, new WorldSwitches(Companions: false));
+        double Sum(List<BotAgent> bots, string what) => bots.Sum(b => b.World.Beasts.GetValueOrDefault(what));
+        Assert.True(Sum(with, "tamed") > 0); Assert.True(Sum(with, "tamed") <= Sum(with, "asked to follow")); Assert.True(Sum(with, "asked to follow") <= Sum(with, "befriended"));
+        Assert.True(Sum(with, "fights beside") > 0); Assert.All(without, b => Assert.Empty(b.World.Beasts));
+    }
 }
