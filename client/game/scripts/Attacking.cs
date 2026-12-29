@@ -160,5 +160,6 @@ public partial class Main
     {
         List<string> ids = k.Loading ? [] : [.. Turned.Select(c => c.Foe.Person!)]; k.All(ids); if (!k.Loading) return;
         foreach (var id in ids) { var who = _folk.All.First(p => p.Def.Id == id); TurnInto(who, Attacks.Foe(_content, who.Def)); }
+        if (_herds is not null) InOrder();
     }
 }

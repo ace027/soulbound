@@ -386,6 +386,8 @@ public sealed class LiveCreaturesAssumed
     /// <summary>The level of the foes in each room of the dungeon, in the order of its rooms, and of the guardian at its core.</summary>
     public int[] RoomLevels { get; set; } = [];
     public int GuardianLevel { get; set; } = 1;
+    /// <summary>A creature this many levels above the player gives a warning that it is too strong.</summary>
+    public int TooStrongLevels { get; set; } = 8;
     /// <summary>How much harder a creature hits in a played fight than its tier says, by its id. Tiers were set for simulated fights, where every blow lands.</summary>
     public Dictionary<string, double> BlowPower { get; set; } = new();
     /// <summary>The status effect some creatures' blows leave behind, by their id. The spec says that controllers slow, but not how much.</summary>

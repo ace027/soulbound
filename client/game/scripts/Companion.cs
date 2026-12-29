@@ -33,7 +33,7 @@ public sealed partial class Companion : Actor, Soulbound.World.IPet
     public Action<Companion, Creature, double>? Bit;
 
     /// <summary>How a tamed beast looks. The wild ones in the open are the only ones there are so far.</summary>
-    public static Kind Looks(string beast) { foreach (var k in Kind.All) if (k.Id == beast) return k; return Kind.Boar; }
+    public static Kind Looks(string beast) => Kind.Knows(beast) ? Kind.Of(beast) : Kind.Boar;
 
     public void Setup(TamedBeast beast, int place, World world, LiveCombat fight, Player player, Dungeon dungeon, IReadOnlyList<Creature> creatures, Vector3 at, float yaw)
     {

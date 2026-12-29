@@ -119,7 +119,7 @@ public sealed partial class Mind
     {
         _dead += dt; _body.Shown = _dead < LeavesFor && gap < Asleep;
         if (_body.Shown) { Run(_den is null ? -to : Flat(_den.Way(At, _den.Landing) - At), dt); _body.Settle(dt); }
-        if (_den is null && !Once && _dead > _around.Content.Config.Spec.Sparing.StaysAwayDays * _around.DayMinutes * 60) Reset();
+        if (_den is null && !Once && Herd < 0 && _dead > _around.Content.Config.Spec.Sparing.StaysAwayDays * _around.DayMinutes * 60) Reset();
     }
 
     private void Run(Vector3 way, float dt)
@@ -135,7 +135,7 @@ public sealed partial class Mind
         if (Spirit) { Foe.Manifestation = Math.Max(0, Foe.Manifestation - dt * 90); Ghost(dt); if (_dead > 0.9f) _body.Shown = false; }
         if (_dead > 1.8f + Lingers) { _sink += dt * 0.35f; _body.Sink(_sink); }
         if (_dead > 4 + Lingers) _body.Shown = false;
-        if (_den is null && !Once && _dead > 4 + Kind.Returns) Reset();   // rooms refill on the dungeon's own terms
+        if (_den is null && !Once && Herd < 0 && _dead > 4 + Kind.Returns) Reset();   // rooms refill on the dungeon's own terms
         else _body.Settle(dt);
     }
 }

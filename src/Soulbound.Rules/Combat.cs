@@ -116,6 +116,9 @@ public static class Combat
     public static bool SpiritPays(ContentSet c, double power, double resonance, double most, double fleeBelow)
     { var cost = SpiritCost(c, power); return cost <= 0 || resonance - cost > (fleeBelow < 1 ? fleeBelow : 0) * most; }
 
+    /// <summary>Whether to warn this life, on its own, before this foe comes for it. Elites and Champions are made for more than one player, so someone in their first form is warned of any at their own level.</summary>
+    public static bool TooStrong(LifeState l, Foe foe) => foe.Level >= l.LifeLevel + l.Content.Config.Assumed.LiveCreatures.TooStrongLevels || l.Stage == 1 && foe.Def.Tier is "elite" or "champion" or "calamity" && foe.Level >= l.LifeLevel;
+
     private static double Variance(Random rng, double v) => 1 + (rng.NextDouble() * 2 - 1) * v;
 
     /// <summary>Resolve one fight by formula, with no movement or physics. Bots choose; the math decides.</summary>

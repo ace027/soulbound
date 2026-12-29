@@ -82,8 +82,10 @@ public partial class Main
     /// <summary>Everything as it is now. The soul and the life are the parts a server will keep; the rest belongs to a world played alone.</summary>
     private SavedGame Now()
     {
+        if (_herds is not null) InOrder();   // coming back puts the wild groups in place before the people of the town
         var game = new SavedGame { SavedAtUtc = DateTime.UtcNow, Soul = _soul, Life = _fight.Life };
         game.Parts["play"] = Keeper.Save(_content, SavedGame.PlayFormat, Keep); game.Parts["looks"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepLooks);
+        if (_herds is not null) game.Parts["wild"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepWild);
         if (_bot is not null) game.Parts["test"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepTest);
         return game;
     }
@@ -176,6 +178,7 @@ public partial class Main
         _moved = false; _resuming = null; var life = game.Life!; Uncover();
         try
         {
+            if (_herds is not null && !life.World!.Moved && game.Parts.TryGetValue("wild", out var wild)) Keeper.Load(_content, wild, SavedGame.PlayFormat, KeepWild);   // before the rest, so that all of them are in their places
             Keeper.Load(_content, game.Parts["play"], SavedGame.PlayFormat, Keep); Keeper.Load(_content, game.Parts["looks"], SavedGame.PlayFormat, KeepLooks);
             if (_bot is not null && game.Parts.TryGetValue("test", out var test)) Keeper.Load(_content, test, SavedGame.PlayFormat, KeepTest);
         }

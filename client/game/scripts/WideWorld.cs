@@ -38,6 +38,7 @@ public sealed partial class WideWorld : Node3D
     private readonly Dictionary<Vector2I, List<Ford>> _bridges = [];
     private readonly List<Key> _old = []; private readonly Stopwatch _watch = new();
     private readonly ConcurrentBag<(Vector3[], Vector3[], Color[], float[])> _spare = [];
+    private readonly Dictionary<Key, Made> _rim = [];
     private int _running; private double _age;
     private static int[] _index = null!;
 
@@ -59,7 +60,7 @@ public sealed partial class WideWorld : Node3D
         AddChild(_sea = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(8000, 8000) }, MaterialOverride = Look.Of("sea", ("noise_map", Scenery.Paint)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(0, land.Sea, 0) });
         foreach (var river in land.Earth.Rivers) Pour(river);
         // The rim of the patch's square belongs to the seed: its trees, rocks and bridges stand there from the start.
-        for (var z = -5; z < 5; z++) for (var x = -5; x < 5; x++) { var k = new Key(0, x, z); var p = new Piece { Made = new Made(k, [], [], [], [], [], WorldScenery.In(land.Earth, x, z)) }; Solidify(p); Dress(k, p); }
+        for (var z = -5; z < 5; z++) for (var x = -5; x < 5; x++) { var k = new Key(0, x, z); var p = new Piece { Made = new Made(k, [], [], [], [], [], WorldScenery.In(land.Earth, x, z)) }; _rim[k] = p.Made; Solidify(p); Dress(k, p); }
     }
 
     private static Vector2I Of(Vector2 at) => new(Mathf.FloorToInt((at.X - Land.Middle.X) / Least), Mathf.FloorToInt((at.Y - Land.Middle.Y) / Least));
@@ -91,6 +92,9 @@ public sealed partial class WideWorld : Node3D
 
     /// <summary>Whether the ground here is solid by now.</summary>
     public bool Ready(Vector3 at) { var k = Of(new Vector2(at.X, at.Z)); var key = new Key(0, k.X, k.Y); return Handmade(key) || _pieces.TryGetValue(key, out var p) && p.Body is not null; }
+
+    /// <summary>What stands in one square, once that square is there.</summary>
+    public IReadOnlyList<WorldThing>? Things(int column, int row) { var k = new Key(0, column, row); return _rim.TryGetValue(k, out var rim) ? rim.Things : _pieces.TryGetValue(k, out var p) ? p.Made?.Things : null; }
 
     /// <summary>Nobody falls through the land, whatever comes late: somebody deep below it is put back on it.</summary>
     public void Catch(Player player) { var p = player.Position; if (!Dungeon.Under(p) && !Land.Holds(p.X, p.Z) && p.Y < _height(p.X, p.Z) - 1.5f) { Caught++; player.Place(new Vector3(p.X, _height(p.X, p.Z), p.Z), player.Rotation.Y); } }

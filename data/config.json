@@ -1393,6 +1393,7 @@
         9
       ],
       "guardianLevel": 10,
+      "tooStrongLevels": 8,
       "blowPower": {
         "rune_guardian": 2
       },

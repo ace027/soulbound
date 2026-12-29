@@ -4,7 +4,7 @@ using Soulbound.Rules;
 namespace Soulbound.World;
 
 /// <summary>What a creature is doing. A save and a server name these by their place in the list, so new ones go to the end.</summary>
-public enum Mood : byte { Rest, Roam, Home, Warn, Chase, WindUp, Strike, Open, Hurt, Stagger, Dead, Yield, Flee, Gone }
+public enum Mood : byte { Rest, Roam, Home, Warn, Chase, WindUp, Strike, Open, Hurt, Stagger, Dead, Yield, Flee, Gone, Back }
 
 /// <summary>
 /// The mind of one creature, for the game played alone and for a server with many players. It rests until someone comes too close, marks where it will strike, and strikes there. <see cref="Kind"/> says what makes each one different.
@@ -46,6 +46,10 @@ public sealed partial class Mind
     public Luck Luck { get; }
     /// <summary>The dungeon room it belongs to, or -1 out in the open.</summary>
     public int Room { get; }
+    /// <summary>Its level out in the open.</summary>
+    public int Level { get; init; } = 1;
+    /// <summary>The wild group it belongs to, or -1. Whoever runs the world says when such a group comes back, so none of it gets up again by itself.</summary>
+    public int Herd { get; init; } = -1;
     /// <summary>Where it lives, and goes back to.</summary>
     public Vector3 Home => _home;
     public Mood Mood { get; private set; }
@@ -67,15 +71,21 @@ public sealed partial class Mind
     public float Lingers { get; set; }
 
     public bool Solid => Mood is not (Mood.Dead or Mood.Gone) && !Foe.Spared;
-    public bool Angry => Mood is Mood.Warn or Mood.Chase or Mood.WindUp or Mood.Strike or Mood.Open or Mood.Hurt or Mood.Stagger;
+    public bool Angry => Mood is Mood.Warn or Mood.Chase or Mood.WindUp or Mood.Strike or Mood.Open or Mood.Hurt or Mood.Stagger or Mood.Back;
     /// <summary>A mimic nobody has touched yet.</summary>
     public bool Hidden => _hidden;
+    /// <summary>It lies in wait and hopes not to be seen.</summary>
+    public bool Low => Kind.LiesLow > 0 && Mood is Mood.Rest or Mood.Roam && !Wary;
+    /// <summary>How many meters it is off the ground. Only for the eye: everything counts as on the ground, and it comes down for each blow.</summary>
+    public float Aloft => Mood == Mood.Back ? Kind.Rises : 0;
     /// <summary>Someone sneaks near it and it isn't sure yet.</summary>
     public bool Wary { get; private set; }
     /// <summary>It stands here for a quest or came with a raid, and never comes back.</summary>
     public bool Once => Foe.ForQuest is not null || Foe.Raids || Foe.Patrol || Foe.Person is not null;
     /// <summary>Nothing is left to see.</summary>
     public bool Buried => Mood == Mood.Dead && _dead > 4 + Lingers;
+    /// <summary>It was let go or ran off, and is out of sight.</summary>
+    public bool Away => Mood == Mood.Gone && _dead > LeavesFor;
     /// <summary>It rests or roams, and isn't wary.</summary>
     public bool Calmly => Mood is Mood.Rest or Mood.Roam && !Wary && !_hidden;
     /// <summary>It has surrendered and waits for a player's word.</summary>
@@ -119,7 +129,7 @@ public sealed partial class Mind
     /// <summary>Stand up anew, at home and at peace.</summary>
     public void Reset()
     {
-        Foe = Combat.MakeFoe(_around.Content, _around.Content.Creatures[Kind.Id], Room < 0 ? 1 : Kind.KeepsRoom ? Numbers.GuardianLevel : Numbers.RoomLevels[Room]);
+        Foe = Combat.MakeFoe(_around.Content, _around.Content.Creatures[Kind.Id], Room < 0 ? Level : Kind.KeepsRoom ? Numbers.GuardianLevel : Numbers.RoomLevels[Room]);
         if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent; _serves?.Invoke(Foe);
         _prey = null; _around.Made(this);
         At = _body.Feels ? _home : new(_home.X, _around.Height(_home.X, _home.Z), _home.Z); Yaw = Kind.Roams > 0 && _den is null ? Luck.Between(0, Space.Tau) : _homeYaw;
@@ -160,14 +170,15 @@ public sealed partial class Mind
         if (Mood == Mood.Chase) _prey = Nearest(); else if (!Angry || _prey is { InTheWay: false } && Mood is not (Mood.WindUp or Mood.Strike)) _prey = null;
         _one = Closest(); if (_one is null) { if (Mood is not (Mood.Dead or Mood.Gone or Mood.Home)) { if (!Angry) return; GoHome(); } }
         var to = _one is null && _prey is null ? Vector3.Zero : Prey - At; var level = MathF.Abs(to.Y) < 12; to.Y = 0; var gap = level && _one is not null ? Space.Length(to) : 999;
+        var sight = Herd < 0 || _one is null ? gap : Space.Distance(_one.At, At);   // out in the wide land somebody can look down on it from a hill
         _timer -= dt; _shove = Space.Toward(_shove, 0, dt * Slowing);
         if (Mood == Mood.Dead) { StepDead(dt); return; }
         if (Mood == Mood.Gone) { StepGone(dt, to, gap); return; }
         if (Foe.Spared) { Leave(); return; }   // the player let it go, or the fight ended without an answer
         if (Mood is Mood.Yield or Mood.Flee) { if (Foe.GaveUp) StepGivenUp(dt, to, gap); else { _body.Arm(true); GoHome(); } return; }
         // Far away and at peace: nothing to see, nothing to work out.
-        if (!Angry && Mood != Mood.Home && Orders is null && gap > Asleep) { _body.Shown = false; return; }
-        _body.Shown = gap <= SeenFrom || Angry;
+        if (!Angry && Mood != Mood.Home && Orders is null && sight > Asleep) { _body.Shown = false; return; }
+        _body.Shown = sight <= SeenFrom || Angry;
 
         if (Held is > 0 and var held && Solid) { StepHelpless(dt, (float)held, to); return; }
         if (_held) { _held = false; if (Mood == Mood.Stagger) _timer = 0; }   // it woke, or it is over
@@ -227,10 +238,17 @@ public sealed partial class Mind
                 var age = _move.Seconds - _timer; if (age < _impact + 0.05f) want = _move.Lunge;
                 _body.Fill(1, _struck ? Math.Clamp(1 - (age - _impact) * 6, 0, 1) : 1);
                 if (!_struck && age >= _impact) { _struck = true; _around.Lands(this, age - _impact); }
-                if (_timer <= 0 && Mood == Mood.Strike) { Marked = false; Consider(); if (_move.Open > 0) { Mood = Mood.Open; _timer = _move.Open; _body.Show(Kind.Stand, 0.25f); } else Hunt(); }
+                if (_timer <= 0 && Mood == Mood.Strike) { Marked = false; Consider(); if (_move.Open > 0) { Mood = Mood.Open; _timer = _move.Open; _body.Show(Kind.Stand, 0.25f); } else GoesOn(); }
                 break;
-            case Mood.Open or Mood.Hurt or Mood.Stagger:
+            case Mood.Open:
+                if (_timer <= 0) GoesOn();
+                break;
+            case Mood.Hurt or Mood.Stagger:
                 if (_timer <= 0) Hunt();
+                break;
+            case Mood.Back:   // out of reach for a moment, and then again
+                if (_timer <= 0 || Lost || LostTo(_one!)) { Hunt(); break; }
+                TurnToward(-to, Kind.Turn * 1.6f, dt); want = Kind.Run; _body.Show(Kind.RunClip, 0.15f, Kind.Floats ? 1 : Kind.Run / Kind.RunPace);
                 break;
         }
         if (Mood != Mood.Strike) want *= Moves;   // a blow that has begun lands where its mark lies
@@ -385,6 +403,8 @@ public sealed partial class Mind
     private void Consider() { if (Worst() is { } worst && worst != Target) GoesFor(worst); }
 
     private void GoHome() { Mood = Mood.Home; _timer = 20; Marked = false; Target = null; }
+    /// <summary>After a blow of its own: some run off before they come again.</summary>
+    private void GoesOn() { if (Kind.DrawsBack <= 0) { Hunt(); return; } Mood = Mood.Back; _timer = Kind.DrawsBack; Marked = false; }
     private void Hunt() { Mood = Mood.Chase; _timer = 6; Marked = false; }
 
     private float Chase(float gap, Vector3 to)
@@ -399,7 +419,7 @@ public sealed partial class Mind
         }
         var near = Kind.Moves[0].From * 0.85f;
         if (gap <= near) { _body.Show(Kind.Stand, 0.2f); return 0; }
-        var fast = gap > near + 2 || !Kind.FourLegs; var speed = fast ? Kind.Run : 3.4f; if (Kind.Moves.Length > 2 && Kind.Townsfolk && gap < 8) speed = 1.6f;   // a caster is in no hurry
+        var fast = gap > near + 2 || !Kind.FourLegs; var speed = fast ? Kind.Run : 3.4f; if (Kind.Unhurried && gap < 8) speed = 1.6f;
         _body.Show(fast ? Kind.RunClip : "walk", 0.15f, Kind.Floats ? 1 : fast ? speed / Kind.RunPace : 2.1f);
         return speed;
     }

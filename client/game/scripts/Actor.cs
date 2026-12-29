@@ -24,10 +24,16 @@ public abstract partial class Actor : Node3D
     public float Yaw { get; set; }
     public Vector3 Facing => new(Mathf.Sin(Yaw), 0, Mathf.Cos(Yaw));   // models face +Z
 
+    private static readonly Dictionary<string, PackedScene> Scenes = [];
+    /// <summary>A model from the disk. It is kept, because reading the Human again takes 70 ms, and creatures come and go while the player walks.</summary>
+    internal static PackedScene Scene(string model) => Scenes.TryGetValue(model, out var known) ? known : Scenes[model] = GD.Load<PackedScene>($"res://models/{model}.glb");
+    /// <summary>Let go of them all, before the game closes.</summary>
+    internal static void ForgetScenes() => Scenes.Clear();
+
     protected void Load(World world, string model, params string[] loops)
     {
         World = world;
-        Model = GD.Load<PackedScene>($"res://models/{model}.glb").Instantiate<Node3D>(); AddChild(_stage); _stage.AddChild(Model);
+        Model = Scene(model).Instantiate<Node3D>(); AddChild(_stage); _stage.AddChild(Model);
         _parts = Look.Dress(Model);
         _clips = (AnimationPlayer)Model.FindChild("AnimationPlayer", true, false); Bones = (Skeleton3D)Model.FindChild("Skeleton3D", true, false);
         foreach (var loop in loops) { _loops.Add(loop); _clips.GetAnimation(loop).LoopMode = Animation.LoopModeEnum.Linear; }

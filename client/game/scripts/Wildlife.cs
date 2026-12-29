@@ -1,0 +1,54 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>The wild groups of the whole world, outside of the patch around Dawnwick. <see cref="Herds"/> knows where they live and which have lost someone; here the few near the player get bodies.</summary>
+public partial class Main
+{
+    /// <summary>How often to look who is near, in seconds. A running player gets 4 m farther in that time.</summary>
+    private const float LookEvery = 0.5f;
+    private Herds? _herds;
+    private float _lookIn;
+    /// <summary>How long waking each group held up the game, in milliseconds, for the test.</summary>
+    private readonly List<(string Who, int Many, double Took)> _wakes = [];
+    private readonly (double X, double Z)[] _whoIsNear = new (double, double)[1];
+
+    private IEnumerable<Creature> OfHerd(int number) => _creatures.Where(c => c.Mind.Herd == number);
+
+    private void BeginWild() { _herds = _world.Wide is { } land && !_tryWide ? new Herds(_content, land.Life) : null; _lookIn = 0; if (_herds is not null) foreach (var model in Kind.Wild.Select(k => k.Model).Distinct()) Actor.Scene(model); }
+
+    private void StepWild(float dt)
+    {
+        if (_herds is null) return;
+        for (var i = _creatures.Count - 1; i >= 0; i--)
+        {
+            var c = _creatures[i]; if (c.Mind.Herd < 0) continue; if (!c.Mind.Buried && !c.Mind.Away) continue;
+            _herds.Loses(c.Mind.Herd, _world.Age, c.Mind.Away ? _content.Config.Spec.Sparing.StaysAwayDays * _world.Days.DayMinutes * 60 : null); _creatures.RemoveAt(i); c.QueueFree();
+        }
+        if ((_lookIn -= dt) > 0 || _world.Below is not null) return; _lookIn = LookEvery;
+        var at = _world.Wide!.There(_player.Position.X, _player.Position.Z); _whoIsNear[0] = at; var woke = false;
+        _herds.Look(_world.Age, _whoIsNear, Busy, (g, left) => { var since = Time.GetTicksUsec(); PutHerd(g, left); var took = (Time.GetTicksUsec() - since) / 1000.0; if (_tryWild) _wakes.Add((g.Creature, left, took)); woke = true; }, g => { foreach (var c in OfHerd(g.Number).ToList()) { _creatures.Remove(c); c.QueueFree(); } });
+        if (woke) InOrder();
+    }
+
+    /// <summary>Anything but at peace: in a fight or chasing, held or asleep, on the way home, lying there, or waiting for the player's word.</summary>
+    private bool Busy(int number) { foreach (var c in _creatures) if (c.Mind.Herd == number && c.Mind.Mood is not (Mood.Rest or Mood.Roam)) return true; return false; }
+
+    /// <summary>They stand a few steps apart around the middle of their ground.</summary>
+    private void PutHerd(WorldGroup g, int many)
+    {
+        var middle = _world.Wide!.Here(g.X, g.Z); var kind = Kind.InTheWild(g.Creature);
+        for (var i = 0; i < many; i++) { var at = middle + (g.Count > 1 ? Vector2.FromAngle(g.Number * 0.7f + i * Mathf.Tau / g.Count) * (1.6f + kind.Bulk * 1.6f) : Vector2.Zero); Spawn(kind, _world.Clear(_world.On(at.X, at.Y), kind.Bulk), g.Number * 1.3f + i * 2, of: g, nth: i); }
+    }
+
+    /// <summary>Which groups are awake, how many of each are there, and who has losses. A part of the save of its own, read before the rest of the play.</summary>
+    private void KeepWild(Keeper k)
+    {
+        _herds!.Keep(k); foreach (var n in _herds.Awake) { var many = k.It(OfHerd(n).Count()); if (k.Loading) PutHerd(_herds[n], many); }
+        if (k.Loading) InOrder();
+    }
+}

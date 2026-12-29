@@ -46,6 +46,8 @@ public partial class World : Node3D
     public WideLand? Wide { get; set; }
     /// <summary>What builds it around the player.</summary>
     public WideWorld? Far { get; private set; }
+    /// <summary>Where wild creatures may walk outside of the patch.</summary>
+    public Footing? Footing { get; private set; }
     /// <summary>The shrines, the old wayshrine first. A new life begins beside it.</summary>
     public List<Vector3> Shrines { get; } = [];
 
@@ -60,7 +62,7 @@ public partial class World : Node3D
         PlantTrees(); PlantSunblooms(); PlantRows();
         AddChild(_flora = new Flora()); _flora.Setup(Land, OnLand);
         AddChild(_square = new SquareLook()); _square.Setup(this, _town, _shrines);
-        if (Wide is not null) { AddChild(Far = new WideWorld()); Far.Setup(Wide, OnLand, Height); }
+        if (Wide is not null) { AddChild(Far = new WideWorld()); Far.Setup(Wide, OnLand, Height); Footing = new Footing(Wide.Earth, Far.Things); }
         ShowSky(0);
     }
 
@@ -102,7 +104,7 @@ public partial class World : Node3D
     }
 
     /// <summary>Ground wild creatures don't enter: the town, and a circle around each shrine.</summary>
-    public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < ShrineRadius;
+    public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < ShrineRadius || Footing is not null && Wide!.There(p.X, p.Z) is var (x, z) && Footing.Safe(x, z);
     internal const float ShrineRadius = 8, DeepRadius = 5;
     /// <summary>Points along the deep stretch of the river. No creature comes within <see cref="DeepRadius"/> of one: nothing here swims.</summary>
     internal IEnumerable<Vector2> DeepWater { get { foreach (var p in Land.River) if (p.DistanceTo(Land.Deep) < 42) yield return p; } }
@@ -133,12 +135,12 @@ public partial class World : Node3D
     /// <summary>Keep a creature out of trees, rocks, buildings, the river and safe ground.</summary>
     public Vector3 Clear(Vector3 p, float radius)
     {
-        var at = new Vector2(p.X, p.Z);
+        var at = new Vector2(p.X, p.Z); if (Footing is not null && at.DistanceTo(Land.Middle) > Land.PlayRadius) { var (x, z) = Wide!.There(p.X, p.Z); (x, z) = Footing.Clear(x, z, radius); at = Wide.Here(x, z); return new Vector3(at.X, p.Y, at.Y); }
         void Out(Vector2 center, float min) { var away = at - center; if (away.LengthSquared() < min * min) at = center + (away.LengthSquared() < 1e-6f ? Vector2.Right : away.Normalized()) * min; }
         foreach (var (center, r) in _solid) Out(center, r + radius);
         if (at.DistanceTo(Land.Deep) < 60) foreach (var p2 in DeepWater) Out(p2, DeepRadius + radius);
         Out(Land.Town, Land.TownRadius + 3 + radius); Out(Vector2.Zero, ShrineRadius + radius);
-        return Within(new Vector3(at.X, p.Y, at.Y));
+        return Inside(new Vector3(at.X, p.Y, at.Y));
     }
 
     public void Block(Vector2 at, float radius)
