@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Soulbound.Rules;
@@ -20,7 +21,7 @@ public partial class Main
         async Task Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null) { for (var t = 0f; t < seconds - 1e-4f; t += Beat) { Tick(Beat, want?.Invoke() ?? new Intent()); if (until?.Invoke() == true) break; await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); } }
         async Task Save(string name)
         {
-            if (shots is null) return;
+            if (shots is null || OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',') is { } only && !only.Contains(name)) return;
             Directory.CreateDirectory(shots); RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SavePng(Path.Combine(shots, name + ".png")); GD.Print($"Saved {name}"); RenderingServer.RenderLoopEnabled = false;
         }
@@ -48,6 +49,20 @@ public partial class Main
         Comes("lightning_strike"); _fight.Life.Hp = Full() * 0.05; await Run(4, until: () => _fallen is not null); Check("a hazard can end a life", _fight.Fallen && _fallen is not null && _fight.KilledBy is null && _fight.EndedBy == "lightning_strike" && land.Coming is null); _fight.Revive(); Rescue(); await Run(0.2f); Check("a revival ends what lingers", !_fight.Lingers);
         _fight.Life.LingeringDamage = 1; Fresh(); _fight.Life.LingeringDamage = 1; await Run(0.2f); var field2 = _fight.Lingers; Stand(_world.Shrines[0] + new Vector3(1.5f, 0, 3), 0); await Run(0.2f); Check("the old wayshrine ends it too", field2 && !_fight.Lingers);
         await Run(0.2f); Descend(); await Run(1); land.Clear(); land.Advance(1e7, outside with { Safe = true }); await Run(3); Check("nothing comes underground", land.Coming is null);
+
+        // The test start that brings one soon.
+        Surface(_world.On(field.X, field.Z), 0); await Run(0.2f); foreach (var id in new[] { "lightning", "heat" }) { Fresh(); land.Clear(); _bring = id; await Run(BringEvery + 1, until: () => land.Coming is not null); Check($"--danger={id} brings {land.Coming?.Id}", land.Coming?.Id.StartsWith(id) == true); }
+        _bring = null; land.Clear();
+
+        // Closing the game while one is on its way, and coming back.
+        _chance = new SavedLuck(3); BeginLife(Holding(null)); land = _fight.Dangers!; await Run(0.3f); foreach (var c in _creatures) if (c.Room < 0 && c.Position.DistanceTo(field) < 60) c.MoveTo(c.Position + new Vector3(150, 0, 0));
+        foreach (var id in new[] { "lightning_strike", "heat" })
+        {
+            Comes(id); await Run(id == "heat" ? 10 : 1.5f); var (before, secs, age) = (Told(), land.SecondsLeft, _world.Age); var bytes = Now().Write(_content); _away = 0; PickUpFrom(SavedGame.Read(_content, bytes));
+            for (var i = 0; i < 30 && _resuming is not null; i++) { await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            land = _fight.Dangers!; _world.Age = age; Check($"closed and opened again, {id} is still {land.SecondsLeft:0.0} s away", _resuming is null && Told() == before && land.Coming?.Id == id && land.SecondsLeft == secs && _spot.Visible == (id != "heat") && (id == "heat" || _spot.Reaches(_player.Position))); if (id != "heat") await Save("lightning-again");
+            await Run((float)secs - 0.2f); var waits = land.Coming is not null && _fight.Life.Hp >= Full(); await Run(0.5f); took = 1 - _fight.Life.Hp / Full(); Check($"and it comes when it would have: {took:P0}", waits && Math.Abs(took - 0.1) < 0.005 && _fight.Lingers);
+        }
         GD.Print(bad == 0 ? "Everything worked." : $"{bad} failed."); return bad == 0 ? 0 : 1;
     }
 }
