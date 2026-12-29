@@ -11,19 +11,35 @@ public sealed class Bot(ulong seed, bool good = false)
     private float _lead = 0.3f;
     private Seen? _seen;
     private bool _dodges;
+    private double _giftAt;
 
     /// <summary>It stands and does nothing, for the tests.</summary>
     public bool Idle { get; set; }
     /// <summary>It guards and dodges, but never strikes, so nothing but its own timing decides what comes of a blow.</summary>
     public bool Patient { get; set; }
 
+    /// <summary>It drinks what heals when it is badly hurt. The trials leave that out, so that their results stay comparable.</summary>
+    public bool Drinks { get; set; }
+
     private float Between(float from, float to) => from + _luck.NextSingle() * (to - from);
 
     private static string? Skill(Link link, Body me, float gap)
     {
         var fight = me.Fight; var angry = link.Beasts.Count(c => c.Solid && c.Angry && Vector2.Distance(c.At, me.At) < 9);
-        foreach (var id in fight.SkillBar) if (fight.CanPay(id) && (id == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : id == "power_strike" && gap < 5)) return id;
+        foreach (var id in fight.SkillBar) if (fight.CanPay(id) && Useful(id)) return id;
         return null;
+        bool Useful(string id) => id switch
+        {
+            "battle_cry" => angry > 1 && fight.CrySecondsLeft <= 0,
+            "mana_shield" => angry > 0 && fight.ShieldSecondsLeft <= 0,
+            "shadow_meld" => false,
+            "tactical_retreat" => gap < 3 && fight.Life.Hp < 0.4 * LifeEngine.Derive(fight.Life).MaxHp,
+            "gust_step" => gap is > 8 and < 12,
+            _ when fight.Mends(id) => fight.Life.Hp < 0.6 * LifeEngine.Derive(fight.Life).MaxHp,
+            _ when fight.IsWoven(id) => gap < 20,
+            _ when fight.ReachOf(id) is > 0 and var reach => gap < reach,
+            _ => gap < 5,
+        };
     }
 
     public Want Think(Link link, Body me)
@@ -37,6 +53,7 @@ public sealed class Bot(ulong seed, bool good = false)
             var way = other.At - me.At; if (way.Length() < Fighter.HelpMeters - 0.7f) want.Help = other.Number; else want.Move = Flat.Unit(way);
             return want;
         }
+        want.Take = Drinks && me.Fight.Life.Hp < 0.5 * LifeEngine.Derive(me.Fight.Life).MaxHp; if (link.Time > _giftAt && me.Fight.InFight) { want.Gift = true; _giftAt = link.Time + 5; }
         if (foe is null) return want;
         var life = me.Fight.Life; if (!me.Fight.InFight && !link.Beasts.Exists(b => b.Angry) && life.Hp < 0.8 * LifeEngine.Derive(life).MaxHp) return want;   // catch a breath first
         var to = foe.At - me.At; var gap = to.Length();
@@ -51,7 +68,8 @@ public sealed class Bot(ulong seed, bool good = false)
         }
         _seen = null; if (Patient) { if (gap > 3 + foe.Kind.Bulk) want.Move = Flat.Unit(to); return want; }
         want.Skill = Skill(link, me, gap);
-        if (gap > 1.55f + (float)me.Fight.Reach + foe.Kind.Bulk) { want.Move = Flat.Unit(to); want.Sprint = gap > 12; } else want.Attack = true;
+        if (me.Fight.Range > 0) { if (gap > 18) want.Move = Flat.Unit(to); else want.Attack = true; }
+        else if (gap > 1.55f + (float)me.Fight.Reach + foe.Kind.Bulk) { want.Move = Flat.Unit(to); want.Sprint = gap > 12; } else want.Attack = true;
         return want;
     }
 }

@@ -70,10 +70,13 @@ public sealed partial class LiveCombat
     public bool Suffer(string effect, double power = 0, int stacks = 1, Foe? by = null)
     {
         if (Fallen || Untouchable || _own.Begin(Status, effect, Time, power, stacks, by: by) <= 0) return false;
-        if (Status.Effects[effect].Helpless) { StopCasting(); StopTaking(); LowerGuard(); CurrentSwing = null; CurrentTechnique = null; }
+        if (Status.Effects[effect].Helpless) LoseHold();
         Struck?.Invoke(null, effect);
         return true;
     }
+
+    /// <summary>Whatever the hands were doing is over.</summary>
+    private void LoseHold() { StopCasting(); StopTaking(); LowerGuard(); CurrentSwing = null; CurrentTechnique = null; }
 
     /// <summary>End effects on the player, such as a bleed under a bandage.</summary>
     private void Cure(IEnumerable<string> effects) { foreach (var id in effects) _own.Running.Remove(id); }

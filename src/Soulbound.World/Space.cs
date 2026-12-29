@@ -18,6 +18,17 @@ public static class Space
     /// <summary>One meter that way, or nothing if there is no way.</summary>
     public static Vector3 Unit(Vector3 v) { var far = LengthSquared(v); if (far == 0) return Vector3.Zero; far = MathF.Sqrt(far); return new(v.X / far, v.Y / far, v.Z / far); }
 
+    public static float Dot(Vector3 a, Vector3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+    public static Vector3 Cross(Vector3 a, Vector3 b) => new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+    /// <summary>The angle between two ways.</summary>
+    public static float Angle(Vector3 a, Vector3 b) => MathF.Atan2(Length(Cross(a, b)), Dot(a, b));
+    /// <summary>Part of the way from one direction to another, along the arc between them.</summary>
+    public static Vector3 Slerp(Vector3 a, Vector3 b, float share)
+    {
+        var axis = Cross(a, b); var far = Length(axis); if (far == 0) return a + (b - a) * share; axis = new(axis.X / far, axis.Y / far, axis.Z / far);
+        var angle = Angle(a, b) * share; var (sin, cos) = MathF.SinCos(angle); var side = Cross(axis, a); return new(a.X * cos + side.X * sin, a.Y * cos + side.Y * sin, a.Z * cos + side.Z * sin);
+    }
+
     public static Vector3 Facing(float yaw) => new(MathF.Sin(yaw), 0, MathF.Cos(yaw));
     public static float YawTo(Vector3 way) => MathF.Atan2(way.X, way.Z);
     /// <summary>The way from one angle to another, the short way around.</summary>

@@ -41,6 +41,10 @@ public sealed partial class Gifts : Node3D
         fight.GiftStirred += Stirred;
     }
 
+    /// <summary>The server spoke of this life again. What the birthright shows goes on.</summary>
+    internal void Take(LiveCombat fight) => _fight = fight;
+    private void Tell(Creature? to = null) => _player.Line?.Press(Soulbound.Played.Press.Gift, to is null ? Soulbound.Played.Input.Nobody : _creatures.ToList().IndexOf(to), to: new(_player.Position.X, _player.Position.Z));
+
     private static MeshInstance3D Gem(float size, Color tint) => new() { Mesh = Meshes.Diamond(size, Look.Of("toon", ("base_color", tint), ("glow", 1.0f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
 
     /// <summary>How many scent marks are on show.</summary>
@@ -141,13 +145,13 @@ public sealed partial class Gifts : Node3D
             case GiftUse.None: return use;
             case GiftUse.NotReady: Say("not_ready"); return use;
             case GiftUse.NoTarget: Say("no_target"); return use;
-            case GiftUse.Mark: _fight.UseGift(null); Say("grudgebearer", new Color("ff8a7a")); return use;
-            case GiftUse.Duel: _fight.UseGift(target!.Foe); if (!target.Angry) target.Provoke(); _hud.Notice("gift.duelists_call"); _effects.Ring(target.Middle, 1.6f, new Color("ffcf6a"), 0.5f, 0); return use;
-            case GiftUse.SetAnchor: _fight.UseGift(null); _anchor = from; _anchoredAt = _fight.Time; Say("anchor_set", new Color("9fe6ff")); _effects.Ring(from + Vector3.Up * 0.5f, 1.2f, new Color("9fe6ff"), 0.5f, 0); return use;
+            case GiftUse.Mark: Tell(); _fight.UseGift(null); Say("grudgebearer", new Color("ff8a7a")); return use;
+            case GiftUse.Duel: Tell(target); _fight.UseGift(target!.Foe); if (!target.Angry) target.Provoke(); _hud.Notice("gift.duelists_call"); _effects.Ring(target.Middle, 1.6f, new Color("ffcf6a"), 0.5f, 0); return use;
+            case GiftUse.SetAnchor: Tell(); _fight.UseGift(null); _anchor = from; _anchoredAt = _fight.Time; Say("anchor_set", new Color("9fe6ff")); _effects.Ring(from + Vector3.Up * 0.5f, 1.2f, new Color("9fe6ff"), 0.5f, 0); return use;
         }
         var moved = use switch { GiftUse.Blink => Blink(way), GiftUse.Swap => Swap(target!), GiftUse.ReturnToAnchor => GoBack(_anchor, _anchoredAt), _ => Rewind() };
         if (!moved) { Say("blocked"); return GiftUse.None; }
-        _fight.UseGift(target?.Foe); _path.Clear(); Remember();
+        Tell(target); if (use == GiftUse.Swap) _player.Line?.Put(_creatures.ToList().IndexOf(target!), new(from.X, from.Z)); _fight.UseGift(target?.Foe); _path.Clear(); Remember();
         foreach (var at in new[] { from, _player.Position }) { _effects.Ring(at + Vector3.Up, 1.3f, new Color("9fe6ff"), 0.35f); _effects.Sparks(at + Vector3.Up, Vector3.Up, new Color("bdf0ff"), 12, 4); }
         return use;
     }

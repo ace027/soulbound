@@ -41,6 +41,10 @@ public sealed class Seat
     public List<double> HitWaits { get; } = [];
     private readonly Queue<double> _swings = new();
     public int PlacedBack { get; set; }
+    /// <summary>Presses that began here but not on the server.</summary>
+    public int Refused { get; private set; }
+    /// <summary>How often each skill, arrow or swing landed.</summary>
+    public Dictionary<string, int> Hits { get; } = [];
     /// <summary>What a cheat sends instead of an honest message, or null for an honest player.</summary>
     public Func<Said, IEnumerable<byte[]>>? Cheat { get; set; }
     /// <summary>The line is cut: nothing gets through either way, but the game runs on.</summary>
@@ -52,8 +56,10 @@ public sealed class Seat
         while (Link.Happened.TryDequeue(out var e))
             switch (e.Kind)
             {
+                case EventKind.Hit: Hits[e.Text] = Hits.GetValueOrDefault(e.Text) + 1; break;
+                case EventKind.Refused: Refused++; break;
                 case EventKind.Moved: Body.Place(new(e.A, e.B)); PlacedBack++; break;
-                case EventKind.Blow: Blows[(BlowOutcome)(int)e.B] = Blows.GetValueOrDefault((BlowOutcome)(int)e.B) + 1; if (e.Who < Link.Beasts.Count) Body.Take((BlowOutcome)(int)e.B, Link.Beasts[e.Who].At); break;
+                case EventKind.Blow: var (came, ago) = e.Blow(Link.Time); Link.Fight!.ShowBlow(came, ago); Blows[came.Outcome] = Blows.GetValueOrDefault(came.Outcome) + 1; if (e.Who < Link.Beasts.Count) Body.Take(came.Outcome, Link.Beasts[e.Who].At); break;
             }
         if (dt > 0) Body.Step((float)dt, Bot.Think(Link, Body));
     }
@@ -84,9 +90,9 @@ public sealed class Table
     public int Different { get; private set; }
     public int Compared { get; private set; }
 
-    public Table(ContentSet content, Map map, Network network, ulong seed)
+    public Table(ContentSet content, Map map, Network network, ulong seed, params string[] also)
     {
-        _content = content; _map = map; _network = network; _way = new SavedLuck(seed * 31 + 9); Region = new PlayedRegion(content, map, seed);
+        _content = content; _map = map; _network = network; _way = new SavedLuck(seed * 31 + 9); Region = new PlayedRegion(content, map, seed) { Also = also };
         Host = new Host<int>(Region, (to, bytes) => Post(false, to, bytes), new SavedLuck(seed * 17 + 3));
     }
 

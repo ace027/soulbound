@@ -12,6 +12,8 @@ public sealed class Seen(Kind kind, Foe foe)
     public BeastView View { get; internal set; }
     public Vector2 At { get; internal set; }
     public Move Move => Kind.Moves[View.Move];
+    /// <summary>A birthright put it somewhere, and the server hasn't heard of that press yet.</summary>
+    internal (Vector2 At, int Press)? Put { get; set; }
     public bool Solid => View.Mood != Mood.Dead;
     public bool Angry => View.Mood is not (Mood.Rest or Mood.Roam or Mood.Home or Mood.Dead);
 }
@@ -85,16 +87,22 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         foreach (var v in sight.Beasts)
         {
             while (Beasts.Count <= v.Number) { var kind = Kind.Of(map.Creatures[Beasts.Count].Kind); Beasts.Add(new Seen(kind, Combat.MakeFoe(content, content.Creatures[kind.Id], 1))); }
-            var b = Beasts[v.Number]; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Hp = v.Health;
+            var b = Beasts[v.Number]; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Hp = v.Health; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
         }
         // Will that was just spent here is only gone there once the server has heard of it.
-        if (Me is { } me && Fight is { } fight) fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), me.Health, own.LastInput >= _lastPress ? own.Will : fight.Will);
+        if (Me is { } me && Fight is { } fight) fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), Now(me, own), own.LastInput >= _lastPress);
+    }
+
+    private Within Now(FighterView me, Own own)
+    {
+        Foe? Number(sbyte n) => n >= 0 && n < Beasts.Count ? Beasts[n].Foe : null;
+        return new(me.Health, own.Will, own.Motes, own.Cry, own.Shield, own.Ward, own.Borrowed, own.Momentum, Number(own.Striker), [.. (own.Ails ?? []).Select(a => (Suffering.Named(content, a.Effect)!, (double)a.Seconds, Number(a.By))).Where(a => a.Item1 is not null)]);
     }
 
     private void Happen(Event e)
     {
         if (e.Kind == EventKind.Moved) { _moved = e.Who; _spot = _spot with { Place = new(e.A, e.B) }; }
-        if (e.Kind != EventKind.Life) { Happened.Enqueue(e); return; }
+        if (e.Kind != EventKind.Life) { Happened.Enqueue(e); return; }   // what comes of these is for whoever shows the fight
         if (e.A == 0) _life = new byte[(int)e.B][];
         if (e.A < _life.Length) _life[(int)e.A] = e.Bytes.ToArray(); if (_life.Length == 0 || _life.Any(p => p is null)) return;
         Life = [.. _life.SelectMany(p => p!)]; _life = []; using var r = new BinaryReader(new MemoryStream(Life)); _newLife = SavedLife.Read(content, r);
@@ -109,7 +117,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         var right = here + _offsets.Order().ElementAt(_offsets.Count / 2); if (_first) { Time = right; _first = false; }
         var off = right - (Time + dt); dt += Math.Abs(off) > Jump ? off : Math.Clamp(off, -dt * Drift, dt * Drift); if (dt < 0) dt = 0;
         Time += dt;
-        if (Sight is { } s) foreach (var b in Beasts) b.At = b.View.At + b.View.Velocity * (float)Math.Clamp(Time - s.At, 0, 0.25);
+        if (Sight is { } s) foreach (var b in Beasts) { if (b.Put is { } put && Own.LastInput < put.Press) { b.At = put.At; continue; } b.Put = null; b.At = b.View.At + b.View.Velocity * (float)Math.Clamp(Time - s.At, 0, 0.25); }
         if (_newLife is { } life && (Fight is null || Fight is { CurrentSwing: null, CurrentTechnique: null, Guarding: false, Dodging: false }))
         {
             // What was earned comes with the next quiet moment, so it never cuts a swing short.
@@ -126,12 +134,15 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public static LiveCombat Renew(ContentSet content, LifeState life, LiveCombat? before)
     {
         var fight = new LiveCombat(content, life, content.Regions["sunfields"], new Random(0)) { Shared = new SharedFight { Mirror = true } };
-        if (before is not null) Keeper.Load(content, Keeper.Save(content, SavedGame.PlayFormat, before.Keep), SavedGame.PlayFormat, fight.Keep);
+        if (before is not null) Keeper.Load(content, Keeper.Save(content, SavedGame.PlayFormat, before.Keep), SavedGame.PlayFormat, fight.Keep); if (before is not null) fight.Replace(before);
         return fight;
     }
 
     /// <summary>The player began something, right now.</summary>
-    public int Press(Press what, int other = 0, string skill = "") { _unheard.Add(new Input(++_lastPress, what, Time, (byte)other, skill)); _hurry = true; return _lastPress; }
+    public int Press(Press what, int other = 0, string skill = "", Vector2 to = default) { _unheard.Add(new Input(++_lastPress, what, Time, (byte)other, skill, to)); _hurry = true; return _lastPress; }
+
+    /// <summary>The last press moved a creature. It stands there until the server says so too.</summary>
+    public void Put(int beast, Vector2 at) { var b = Beasts[beast]; b.Put = (at, _lastPress); b.At = at; }
 
     /// <summary>Where the player's body stands now.</summary>
     /// <param name="hurry">Something is being decided right now, such as a swing that lands, so tell the server at once. And with the next two frames: the game counts the frame of the press as part of the swing, so its blade is up to a frame ahead of the server's, frames aren't all as long, and a message can get lost.</param>

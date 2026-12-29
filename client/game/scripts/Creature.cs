@@ -126,17 +126,17 @@ public sealed partial class Creature : Actor, IBody
     /// <summary>Somebody other than the player struck it.</summary>
     public void StruckByAnother(Vector3 from) => Mind.StruckByAnother(from.Plain());
     /// <param name="push">Meters it is thrown back. 0 is only the jolt of the blow.</param>
-    public void Hurt(Vector3 from, int step, float push = 0) => Mind.Hurt(_me, from.Plain(), step, push);
+    public void Hurt(Vector3 from, int step, float push = 0) { if (!Told) Mind.Hurt(_me, from.Plain(), step, push); }
     /// <summary>Knocked off balance: whatever it was about to do doesn't happen. A spell already in the air still arrives.</summary>
-    public void Stagger() => Mind.Stagger();
+    public void Stagger() { if (!Told) Mind.Stagger(); }
     /// <summary>Nearly beaten. A thinking foe drops its blade, kneels and waits for the player's word. A beast runs.</summary>
     public void GiveUp() => Mind.GiveUp();
     /// <summary>Someone reached for the chest.</summary>
     public void Wake() => Mind.Wake(_me);
     /// <summary>Make it angry, as a blow would.</summary>
-    public void Provoke() => Mind.Provoke(_me);
+    public void Provoke() { if (!Told) Mind.Provoke(_me); }
     /// <summary>Swapped to another place by a birthright.</summary>
-    public void MoveTo(Vector3 at) => Mind.MoveTo(at.Plain());
+    public void MoveTo(Vector3 at) { if (Told) Position = at; else Mind.MoveTo(at.Plain()); }
     /// <summary>Let it live somewhere else, for a film.</summary>
     internal void Settle(Vector3 at) => Mind.Settle(at.Plain());
     /// <summary>Somebody who doesn't fight runs this way, until they are there.</summary>

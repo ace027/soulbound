@@ -8,7 +8,7 @@
   "start": [1, 8.6],
   "deep": [[-190, 176], [-185.311, 175.265], [-180.74, 174.559], [-176.279, 173.882], [-171.92, 173.232], [-167.656, 172.609], [-163.48, 172.013], [-159.384, 171.442], [-155.36, 170.896], [-151.401, 170.374], [-147.5, 169.875], [-143.649, 169.399], [-139.84, 168.944], [-136.066, 168.51], [-132.32, 168.097], [-128.594, 167.703], [-124.88, 167.328], [-121.171, 166.971], [-117.46, 166.631], [-113.739, 166.308], [-110, 166]],
   "deepRadius": 5,
-  "player": { "run": 5.2, "sprint": 8, "gravity": 22, "jumpSpeed": 7.6, "swingReach": 2.5, "swingHalfAngle": 70, "strikeFrom": 6, "shuffle": 1.7, "dodgeFast": 12.5, "dodgeSlow": 3.5, "hitAt": [0.4, 0.38, 0.48], "strikeWind": 0.45, "strikeFall": 0.13, "trainedLevel": 6 },
+  "player": { "run": 5.2, "sprint": 8, "gravity": 22, "jumpSpeed": 7.6, "swingReach": 2.5, "swingHalfAngle": 70, "strikeFrom": 6, "shuffle": 1.7, "dodgeFast": 12.5, "dodgeSlow": 3.5, "hitAt": [0.4, 0.38, 0.48], "strikes": { "other": [0.45, 0.13], "backstab": [0.24, 0.08], "feint": [0.46, 0.08] }, "trainedLevel": 6 },
   "creatures": [
     { "kind": "dire_boar", "at": [-15, 25] },
     { "kind": "dire_boar", "at": [13, 31] },

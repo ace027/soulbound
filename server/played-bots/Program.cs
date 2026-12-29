@@ -17,11 +17,11 @@ switch (mode)
         var to = System.Net.IPEndPoint.Parse(opts.GetValueOrDefault("server", "127.0.0.1:7777")); var until = double.Parse(opts.GetValueOrDefault("seconds", "60"));
         var hands = Enumerable.Range(0, int.Parse(opts.GetValueOrDefault("players", "2"))).Select(i => new Thread(() =>
         {
-            var link = new Link(content, map, (ulong)Random.Shared.NextInt64(1, long.MaxValue), $"Bot {i + 1}", opts.GetValueOrDefault("race", "goblin")); using var line = new UdpLine(link, to); var body = new Body(link, map); var bot = new Bot((ulong)(seeds[0] * 10 + i)); var next = UdpLine.Here; double hurt = 0, xp = 0; int kills = 0, falls = 0;
+            var link = new Link(content, map, (ulong)Random.Shared.NextInt64(1, long.MaxValue), $"Bot {i + 1}", opts.GetValueOrDefault("race", "goblin")); using var line = new UdpLine(link, to); var body = new Body(link, map); var bot = new Bot((ulong)(seeds[0] * 10 + i)) { Drinks = true }; var next = UdpLine.Here; double hurt = 0, xp = 0; int kills = 0, falls = 0;
             while (watch.Elapsed.TotalSeconds < until)
             {
                 line.Hear(); var dt = link.Pass(UdpLine.Here);
-                while (link.Happened.TryDequeue(out var e)) switch (e.Kind) { case EventKind.Moved: body.Place(new(e.A, e.B)); break; case EventKind.Hit: hurt += e.A; break; case EventKind.Blow: if (e.Who < link.Beasts.Count) body.Take((Soulbound.Rules.BlowOutcome)(int)e.B, link.Beasts[e.Who].At); break; case EventKind.Paid: kills += e.Who; xp += e.A; if (link.Me is { Health: <= 0 }) falls++; break; }
+                while (link.Happened.TryDequeue(out var e)) switch (e.Kind) { case EventKind.Moved: body.Place(new(e.A, e.B)); break; case EventKind.Hit: hurt += e.A; break; case EventKind.Blow: var (came, ago) = e.Blow(link.Time); link.Fight!.ShowBlow(came, ago); if (e.Who < link.Beasts.Count) body.Take(came.Outcome, link.Beasts[e.Who].At); break; case EventKind.Paid: kills += e.Who; xp += e.A; if (link.Me is { Health: <= 0 }) falls++; break; }
                 if (link.Ready && dt > 0) body.Step((float)dt, bot.Think(link, body));
                 line.Talk(); next += 1 / 60.0; var wait = next - UdpLine.Here; if (wait > 0) Thread.Sleep((int)(wait * 1000)); else next = UdpLine.Here;
             }

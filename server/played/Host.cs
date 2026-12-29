@@ -116,7 +116,7 @@ public sealed class Host<TAddress> where TAddress : notnull
         foreach (var g in _guests)
         {
             if (g.Fighter.Adrift) continue;
-            var due = g.Waiting.Where(e => e.SentIn < 0 || _region.Steps - e.SentIn >= (e.Bytes.Length > Large ? Patience : 1)).ToList(); var own = new Own(g.Fighter.LastInput, (float)g.Fighter.Fight.Will, (byte)g.Fighter.Potions, Fighting(g.Fighter));
+            var due = g.Waiting.Where(e => e.SentIn < 0 || _region.Steps - e.SentIn >= (e.Bytes.Length > Large ? Patience : 1)).ToList(); var own = Own.Of(_region, g.Fighter);
             Send(g, Packets.State(g.Key, Last, own, due.Select(e => e.Bytes), out var sent));
             foreach (var i in sent) { var at = g.Waiting.FindIndex(e => e.Number == due[i].Number); g.Waiting[at] = g.Waiting[at] with { SentIn = _region.Steps }; }
         }
@@ -125,7 +125,6 @@ public sealed class Host<TAddress> where TAddress : notnull
     /// <summary>Who is here and where, of those who signed in and whose connection holds.</summary>
     public (Guid Account, float X, float Z)[] Places() => [.. _guests.Where(g => g.Account != default && !g.Fighter.Adrift).Select(g => (g.Account, g.Fighter.At.X, g.Fighter.At.Y))];
 
-    private uint Fighting(Fighter f) { var mask = 0u; foreach (var b in _region.Beasts) if (f.Fight.Foes.Contains(b.Foe)) mask |= 1u << b.Number; return mask; }
     private void Send(Guest g, byte[] packet) { SentBytes += packet.Length + Packets.HeaderBytes; _send(g.Address, packet); }
 
     public static byte[] LifeBytes(LifeState l) { var room = new MemoryStream(); using var w = new BinaryWriter(room); SavedLife.Write(l, w); w.Flush(); return room.ToArray(); }

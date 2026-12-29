@@ -30,7 +30,11 @@ The first plays thousands of fights over a made-up network in about half a minut
 - **The player's own game** moves their body and starts swings, guards, dodges and skills at once. `Link` keeps a copy of the player's fight that only says whether something may start.
 - **The server** decides damage, health, Will, who is hit, who is paid, and whether a step was possible. It has one `LiveCombat` for each player, around the same creatures. `LiveShared.cs` is the one addition to the rules for that.
 - **Whose moment counts:** every press carries the time on the player's own screen. The server settles each player's side of things in the order of that time. So a blow that lands waits up to 0.2 s for the player's messages, and a guard raised in time counts even if its message was still on the way. Damage is never taken back. A press that arrives later than that counts from 0.2 s before it arrived, and a message can't change what an earlier one already covered.
-- **Steps** are refused when they are faster than the body can go. The player is put back to where the server last had them.
+- **Steps** are refused when they are faster than the body can go. The player is put back to where the server last had them. A strike, a leap and a birthright may carry the body as far as they say, once.
+- **A swing says which one of the chain it is,** and whether it answers a block. The server checks that it was allowed, with a tenth of a second of leeway for a chain that ran out.
+- **Spells and arrows:** the player's game says when one leaves the hand, which way and toward whom. The server knows when it is ready, takes the motes, flies it (`Soulbound.World/Flight.cs`, the same sums as in the game) past creatures as that player saw them, and decides what it does. In the game it is only a picture.
+- **Birthrights that move the body:** the player's game knows the ground and says where the body went. The server checks how far that may be, that the anchor was there, or that the player really came through that place at that time.
+- **Battle Cry** shakes the creature, so it strikes everybody more softly. Every player near enough gains what the one who cried gains. Two cries never add up.
 - **Creatures** go for whoever they noticed first. After each of their blows they turn to whoever hurt them most in the last 10 seconds. They leave whoever fell, hid or got away, and never go for somebody who did nothing to them and whom they didn't notice.
 - **What a creature suffers from** is the same for everybody. Whoever strikes a sleeping one wakes it for all, and it bleeds once and not once for each player. What burns or bleeds is the doing of whoever did it, by the rule that the stronger one stays. If that player falls or leaves the fight, it stops hurting, but a sleep or a slow lasts its time.
 
@@ -67,6 +71,7 @@ With `--join` the game shows what the server says, and only the player's own bod
 - `--delay=40` plays as if the server were 40 ms away, give or take 10, with 1% of packets lost.
 - `--play=60` lets the game's own bot play and prints what it measured. `--careless`, `--good` and `--seed=2` work as they do alone.
 - `--together-shots=FOLDER` with `--at=fight`, `--at=fall` or `--at=40` saves one picture and ends. Both games choose the same moment, so their pictures can be compared.
+- The server's `--also ember_bolt,gust_step,bow,blink` gives every new life these skills, things to use, a first weapon or a birthright, to try them.
 - The server's `--weaken 20` leaves the first player 1 health in the first fight after 20 s, to see a fall.
 
 **Does the own body answer at once (row 2)?** Two pairs of games for five minutes each, played by the bot at 40 ms with 1% lost:
@@ -78,18 +83,40 @@ With `--join` the game shows what the server says, and only the player's own bod
 
 Half of the damage shows within 133 ms. The first long run missed the limit with 98.8%. The limit stayed, and four mistakes behind it were found and fixed: too few quick messages when a blade arrives, hits that waited behind a lost part of a life, a chain of swings that began anew after every kill, and Counterblow, which the game itself didn't know of. The six late hits that are left took up to 365 ms. Some are lost messages, others are the next point in the list for step 5.
 
+## Skills, bows, spells and birthrights
+
+1,140 fights over a made-up network, 40 ms away with 1% lost: each of 18 skills, weapons and birthrights and one life without any, against three kinds of foe, with two test players and 20 seeds. Nobody was put back for using one. A press was refused 68 times beside 34,468 hits, nearly always because the creature had died by another blow a moment before.
+
+What that search found, for whoever adds a skill:
+
+- **A blow the player hears of late mustn't break what began after it.** The game broke off a new spell because of a blow from before it, and the server went on weaving the first one. A blow now says when it landed.
+- **A strike from six meters away carries the body farther than the server allowed.** It now allows as much as the distance to the creature.
+- **A birthright and the step of the same moment:** the step already stands where the birthright led, so the birthright goes first.
+- **A strike goes after a creature that somebody else pushes away.** The server allows that much, but only toward the creature.
+- **A long frame walks on after a birthright,** and all of it comes in one message. The way since the last step still counts.
+- **Being put back changes only the place.** The game also broke off the spell in the hand while the server went on casting, so one correction led to more of them.
+- **What a strike's moments are** is in `sunfields.json` for each skill, because not every strike takes as long as the heavy one.
+
+Two games on one machine, 150 s with test players who set creatures on fire, make them bleed and shake their nerve: each game shows what the other player did to a creature (between 4 and 17 times a run). With 40 ms of delay 99% of the damage shows within about 200 ms of the blade, and with 80 ms the usual is 217 ms. To repeat it, look for `ERROR` in the games' output too, because a game goes on after one:
+
+```
+dotnet run -c Release --project server/played-server -- --also ember_touch,ember_bolt,backstab,blink
+godot --path client/game -- --join=127.0.0.1:7777 --name=Ada --race=human --play=150 --seed=1 --delay=40
+godot --path client/game -- --join=127.0.0.1:7777 --name=Brom --race=elf --play=150 --seed=2 --delay=40
+```
+
 ## Limits
 
 - **Two of everything that moves:** the creatures' minds and the test player's body exist here and in the game.
-- **The server doesn't know heights,** water or floors, and it doesn't stop a body from walking through a wall. It only checks speed and the edge of the land.
+- **The server doesn't know heights,** water or floors, and it doesn't stop a body from walking through a wall. It only checks speed and the edge of the land. That a spell met a wall it learns from the player's own game, and it flies as if the ground were flat. A birthright through a wall is stopped by the player's own game alone. It also doesn't know the lamps of the town, so Shadow Meld counts as in the dark there.
 - **A cheat can still gain** up to 0.2 s of reaction time by keeping quiet until a blow has landed, and a meter or so from each dodge.
 - **At 120 ms each way** some messages come later than 0.2 s. Presses then count later than they were made, which makes early guards look timed. It helps more than it hurts.
 - Nobody gives up here, also not when one player is measured alone, because whose word counts is open. Players can't hurt each other.
 - **Players can stand inside each other.** Nothing pushes them apart.
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
-- The help on the screen and the belt still show keys that do nothing here, such as weaving and potions.
+- The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell or laying a trap.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: pages, people, quests, the dungeon, spells, companions and mounts, traps and hazards.
+- Left out: pages, people, quests, the dungeon, companions and mounts, traps, thrown things and hazards.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player
@@ -97,15 +124,15 @@ Half of the damage shows within 133 ms. The first long run missed the limit with
 For step 5, in the order found:
 
 - **Time:** each `LiveCombat` has a clock of its own that starts at 0. The world's hour and day belong to one life and stand still while the game is closed, and every page stops the world.
-- **Creatures in the rules:** `Join` sets a creature's next blow for whoever it meets, so a second player held it up. `FoeStrikes` allows one target for each blow. Battle Cry is remembered by the player's fight and not by the creature. *Done since:* sleep, bleeding, burning and the like belong to the creature (`Foe.Ailing`).
+- **Creatures in the rules:** `Join` sets a creature's next blow for whoever it meets, so a second player held it up. `FoeStrikes` allows one target for each blow. Battle Cry was remembered by the player's fight. *Done since:* sleep, bleeding, burning and the like belong to the creature (`Foe.Ailing`), and so does having lost its nerve (`Foe.ShakenUntil`).
 - **Creatures in the game:** their minds, marks, reach and targets live in Godot, and `Creature` knows one player.
 - **Companions** belong to one player's fight. Creatures in the game now go for the nearest of the player and their companions, which the server's creatures don't know, and what a creature remembers of being hurt or fed is kept by that one fight.
 - **Pay:** a fight counted only its own damage, never passed on the size of the group, and rolled loot for each player anew. A creature that bled to death ended the fight before anyone else could be paid. Quest foes, raids and what factions think of a kill still follow one player's fight.
 - **Giving up:** the choice to spare belongs to one player's fight.
 - **The game's one screen:** `Main` builds the world, the player, people, the dungeon, quests and saving in one place, and all of it reads the one `LiveCombat`. `--join` had to go around it instead of through it. Before step 5, what the world does has to be parted from what one player sees.
-- **Blows in the game** are worked out where they are shown: `Player` and `Creature` ask the fight themselves the moment a blade arrives. Alone and joined now differ in one line each, but bows, spells, thrown things and skills other than the strike and the cry aren't parted yet.
+- **Blows in the game** are worked out where they are shown: `Player` and `Creature` ask the fight themselves the moment a blade arrives. Alone and joined now differ in one line each. *Done since:* bows, spells and all skills. Thrown things aren't parted yet.
 - **A blow in the game counts the picture in which it was begun,** so a blade arrives up to one picture early there. Harmless alone, but it cost 50 ms for every hit until the game told the server with the next two pictures as well.
-- **Which swing it is** both sides work out for themselves, from chains, blocks, health and skills. They rarely disagree (fewer than 1 in 100 swings), and then the body shows one swing and the server counts another. For step 5 a press should say which swing it is, and the server should only check that it was allowed.
+- **Which swing it is** both sides work out for themselves, from chains, blocks, health and skills. They rarely disagree (fewer than 1 in 100 swings), and then the body shows one swing and the server counts another. *Done since:* a press says which swing it is, and the server only checks that it was allowed.
 - **The short stop when a blow lands** holds only the picture of the two who fight, not time. It has to stay that way: anything that slows real time would tear the players' clocks apart.
 - **A new life arrives whole,** as it would be saved, after every fight. That is simple and never wrong, but 1 to 2 kB each time, and it grows with every skill and thing.
 - **The load test's server** has no way back in for a player who lost the connection.

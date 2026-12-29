@@ -3420,7 +3420,7 @@
     "skill.backstab.unlock": "10 kills from behind",
     "skill.battle_cry.effect": "Allies gain morale, foes lose it",
     "skill.battle_cry.name": "Battle Cry",
-    "skill.battle_cry.now": "Foes near you deal {0}% less damage for {2} seconds. You deal {1}% more, because there are no allies yet. Costs {3} Will.",
+    "skill.battle_cry.now": "Foes near you deal {0}% less damage for {2} seconds. You deal {1}% more, and so do other players near you. Costs {3} Will.",
     "skill.battle_cry.unlock": "Fight outnumbered 10 times",
     "skill.beast_master.effect": "Tame large beasts; 2 companions",
     "skill.beast_master.name": "Beast Master",

@@ -1,0 +1,155 @@
+using System.Numerics;
+using Soulbound.PlayedBots;
+using Soulbound.Rules;
+
+namespace Soulbound.Played.Tests;
+
+/// <summary>Everything a player can strike with besides a blade, and the birthrights: over a made-up network, and press by press.</summary>
+public class SkillTests
+{
+    [Theory]
+    [InlineData("ember_bolt", "ember_bolt")]
+    [InlineData("tide_bolt", "tide_bolt")]
+    [InlineData("ember_touch", "ember_touch")]
+    [InlineData("light_flare", "light_flare")]
+    [InlineData("bow", "arrow")]
+    [InlineData("blink", "")]
+    [InlineData("swap", "")]
+    [InlineData("anchor_point", "")]
+    [InlineData("rewind", "")]
+    [InlineData("duelists_call", "")]
+    public void ItLandsAndNobodyIsPutBack(string also, string lands)
+    {
+        var table = new Table(Given.Content, Given.Boar.On(Given.Map), Network.Usual, 2, also); for (ulong i = 0; i < 2; i++) table.Sit($"Bot {i}", "human", 20 + i, false); table.Run(40);
+        Assert.Equal(0, table.Different); Assert.All(table.Seats, s => { Assert.True(s.Hits.GetValueOrDefault(lands) >= 5, $"{lands} landed {s.Hits.GetValueOrDefault(lands)} times"); Assert.Equal(1, s.PlacedBack); Assert.InRange(s.Refused, 0, 2); });   // everybody is placed once, at the start
+    }
+
+    /// <summary>Long enough for a known spell, and not so long that it is lost.</summary>
+    private static double Woven => Given.Content.Config.Assumed.LiveCombat.CastSeconds + 0.1;
+
+    /// <summary>One boar that rests, and players who are told what to press.</summary>
+    private sealed class Hands
+    {
+        public readonly PlayedRegion Region; public readonly Beast Boar; public readonly Fighter[] Who; private readonly int[] _presses;
+        public Hands(int players, float from, params string[] also)
+        {
+            Region = new PlayedRegion(Given.Content, Given.Boar.On(Given.Map), 1) { Also = also }; Boar = Region.Beasts[0]; _presses = new int[players];
+            Who = [.. Enumerable.Range(0, players).Select(i => Region.Join($"P{i}", Region.NewLife("human"), Boar.At + new Vector2(i * 1.5f, -from)))];
+        }
+        public Input Press(Press what, int who = 0, byte other = Input.Nobody, string skill = "", Vector2 to = default) { Region.Step(); var p = new Input(++_presses[who], what, Region.Now, other, skill, to); var f = Who[who]; f.Hear(Region.Now, new Spot(Region.Now, what == Soulbound.Played.Press.Gift && to != default ? to : f.At, f.Yaw), f.Moved, [p]); return p; }
+        /// <summary>Nobody moves, and the messages keep coming.</summary>
+        public void Pass(double seconds, Func<bool>? until = null) { for (var end = Region.Now + seconds; Region.Now < end && until?.Invoke() != true;) { Region.Step(); foreach (var f in Who) f.Stands(Region.Now); } }
+        public int Refused(Press what) => Region.RefusedPresses.GetValueOrDefault(what);
+        /// <summary>The body stands somewhere else a moment later.</summary>
+        public void Goes(Vector2 to, int who = 0) { Region.Step(); Who[who].Hear(Region.Now, new Spot(Region.Now, to, Who[who].Yaw), Who[who].Moved, []); Region.Step(); Who[who].Stands(Region.Now); }
+    }
+
+    [Fact]
+    public void ASpellOnlyLeavesTheHandWhenItIsWoven()
+    {
+        var h = new Hands(1, 15, "ember_bolt"); var whole = h.Boar.Foe.Hp; h.Pass(0.2); h.Press(Press.Skill, skill: "ember_bolt"); h.Pass(0.1); Assert.Equal(Doing.Cast, h.Who[0].Doing); Assert.Equal("ember_bolt", h.Who[0].Skill);
+        h.Press(Press.Loose, other: 0, to: new(0, 1)); h.Pass(0.2); Assert.Equal(1, h.Refused(Press.Loose)); Assert.True(h.Who[0].Fight.Casting); Assert.Equal(whole, h.Boar.Foe.Hp);
+        h.Pass(0.2); var motes = h.Who[0].Life.Motes; h.Press(Press.Loose, other: 0, to: new(0, 1)); h.Pass(0.1); Assert.True(h.Who[0].Life.Motes < motes); Assert.Equal(whole, h.Boar.Foe.Hp);   // it flies first
+        h.Pass(2); Assert.True(h.Boar.Foe.Hp < whole); Assert.Equal(1, h.Refused(Press.Loose)); var burning = h.Boar.Foe.Hp;
+        h.Press(Press.Loose, other: 0, to: new(0, 1)); h.Pass(0.2); Assert.Equal(2, h.Refused(Press.Loose)); Assert.True(burning > 0);   // one spell, one bolt
+    }
+
+    [Fact]
+    public void ABoltGoesTheWayItWasThrownAndEndsAtAWallThePlayerSaw()
+    {
+        foreach (var (way, wall, hits) in new[] { (new Vector2(0, 1), false, true), (new Vector2(0, -1), false, false), (new Vector2(0, 1), true, false) })
+        {
+            var h = new Hands(1, 15, "radiant_bolt"); var whole = h.Boar.Foe.Hp; h.Pass(0.2); h.Press(Press.Skill, skill: "radiant_bolt"); h.Pass(Woven); var loosed = h.Press(Press.Loose, other: 0, to: way); h.Pass(0.1);
+            if (wall) h.Press(Press.Spent, to: new(loosed.Number, 0)); h.Pass(2); Assert.Equal(hits, h.Boar.Foe.Hp < whole);
+        }
+    }
+
+    [Fact]
+    public void OneArrowForEachDrawOfTheBow()
+    {
+        var h = new Hands(1, 12, "bow"); var whole = h.Boar.Foe.Hp; h.Pass(0.2); h.Press(Press.Swing); h.Press(Press.Loose, other: 0, to: new(0, 1)); h.Pass(0.2); Assert.Equal(1, h.Refused(Press.Loose));
+        h.Press(Press.Swing); h.Pass(2); h.Press(Press.Loose, other: 0, to: new(0, 1)); h.Pass(1); Assert.Equal(whole, h.Boar.Foe.Hp);   // let the string go too late, and the draw was for nothing
+        h.Press(Press.Swing); h.Pass(0.35); for (var i = 0; i < 5; i++) h.Press(Press.Loose, other: 0, to: new(0, 1)); h.Pass(1.5); Assert.True(h.Boar.Foe.Hp < whole); var once = whole - h.Boar.Foe.Hp; Assert.InRange(once, 1, 40); Assert.True(h.Refused(Press.Loose) >= 6);
+    }
+
+    [Fact]
+    public void ABattleCryGivesHeartToWhoeverStandsNearAndIsSeenByEverybody()
+    {
+        var h = new Hands(3, 3); h.Goes(h.Boar.At + new Vector2(1.6f, -3), 1); var far = h.Region.Join("Far", h.Region.NewLife("human"), h.Boar.At + new Vector2(0, -60)); foreach (var f in h.Who) f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); h.Boar.Mind.Provoke(h.Who[0]); h.Pass(0.1);
+        h.Press(Press.Skill, skill: "battle_cry"); h.Pass(0.1); Assert.All(h.Who, f => Assert.True(f.Fight.CrySecondsLeft > 0)); Assert.Equal(0, far.Fight.CrySecondsLeft); Assert.True(h.Boar.Foe.ShakenUntil > h.Region.Now); Assert.True(Suffering.Read(Given.Content, Sight.Of(h.Region).Beasts[0].Ails).Shaken);
+        var own = Own.Of(h.Region, h.Who[1]); Assert.True(own.Cry > 0);
+        h.Pass(Given.Content.Config.Assumed.LiveCombat.BattleCryLastsSeconds); Assert.All(h.Who, f => Assert.Equal(0, f.Fight.CrySecondsLeft)); Assert.False(Suffering.Read(Given.Content, Sight.Of(h.Region).Beasts[0].Ails).Shaken);
+    }
+
+    [Theory]
+    [InlineData("gust_step")]
+    [InlineData("tactical_retreat")]
+    public void ALeapCarriesAsFarAsItSaysAndNotTwice(string leap)
+    {
+        var h = new Hands(1, 14, leap); var f = h.Who[0]; f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); h.Pass(0.2); var meters = (float)f.Fight.LeapMeters(leap); var from = f.At; var moved = f.Moved;
+        h.Press(Press.Skill, skill: leap); h.Goes(from + new Vector2(0, -meters)); Assert.Equal(from + new Vector2(0, -meters), f.At); Assert.Equal(moved, f.Moved); Assert.Equal(Doing.Leap, f.Doing);
+        h.Goes(f.At + new Vector2(0, -meters)); Assert.Equal(moved + 1, f.Moved);   // the same leap again
+        h.Pass(3); h.Goes(f.At + new Vector2(0, -meters)); Assert.Equal(moved + 2, f.Moved);
+    }
+
+    [Fact]
+    public void ABirthrightLeadsNoFartherThanItMay()
+    {
+        var h = new Hands(1, 17, "blink"); var f = h.Who[0]; h.Pass(0.2); var from = f.At; var may = (float)f.Fight.Value("metres");
+        h.Press(Press.Gift, to: from + new Vector2(0, -may * 2)); h.Pass(0.1); Assert.Equal(from, f.At); Assert.Equal(1, h.Refused(Press.Gift));
+        h.Press(Press.Gift, to: from + new Vector2(0, -may)); h.Pass(0.1); Assert.Equal(from + new Vector2(0, -may), f.At); h.Press(Press.Gift, to: from); h.Pass(0.1); Assert.Equal(2, h.Refused(Press.Gift));   // not twice in a row
+        var s = new Hands(1, 5, "swap"); var boar = s.Boar.At; var mine = s.Who[0].At; s.Pass(0.1); boar = s.Boar.Where(s.Region.Now); s.Press(Press.Gift, other: 0, to: boar); s.Pass(0.05); Assert.True(Vector2.Distance(s.Who[0].At, boar) < 0.01f); Assert.True(Vector2.Distance(s.Boar.At, mine) < 1);
+        var a = new Hands(1, 12, "anchor_point"); var start = a.Who[0].At; a.Pass(0.2); a.Press(Press.Gift); a.Pass(0.2); a.Goes(start + new Vector2(0, -0.4f)); a.Press(Press.Gift, to: start + new Vector2(5, 0)); a.Pass(0.1); Assert.Equal(1, a.Refused(Press.Gift)); a.Press(Press.Gift, to: start); a.Pass(0.1); Assert.Equal(start, a.Who[0].At);
+    }
+
+    /// <summary>A slow machine draws a long frame: the press and the ground walked after it come in one message.</summary>
+    [Theory]
+    [InlineData(2.0f, 0)]
+    [InlineData(6.0f, 1)]
+    public void AfterABirthrightALongFrameWalksOn(float on, int back)
+    {
+        var h = new Hands(1, 17, "blink"); var f = h.Who[0]; h.Pass(0.2); var to = f.At + new Vector2(0, -(float)f.Fight.Value("metres")); var moved = f.Moved; for (var i = 0; i < 4; i++) h.Region.Step();
+        f.Hear(h.Region.Now, new Spot(h.Region.Now, to + new Vector2(0, -on), 0), f.Moved, [new Input(1, Press.Gift, h.Region.Now, To: to)]); h.Region.Step(); Assert.Equal(back, f.Moved - moved); Assert.Equal(0, h.Refused(Press.Gift));
+    }
+
+    /// <summary>Somebody else pushes the creature away in the middle of a strike, and the body goes after it.</summary>
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(-1, 1)]
+    public void AStrikeGoesAfterACreatureThatIsPushedAway(int way, int back)
+    {
+        var h = new Hands(1, 5); var f = h.Who[0]; f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); h.Pass(0.2); var moved = f.Moved; h.Press(Press.Skill, other: 0, skill: "power_strike"); Assert.Equal(0, h.Refused(Press.Skill));
+        h.Boar.Mind.MoveTo((h.Boar.At + new Vector2(0, 3)).Up()); for (var i = 0; i < 6; i++) { h.Region.Step(); f.Hear(h.Region.Now, new Spot(h.Region.Now, f.At + new Vector2(0, 1.05f * way), 0), f.Moved, []); }
+        h.Region.Step(); if (back == 0) Assert.Equal(moved, f.Moved); else Assert.True(f.Moved > moved);
+    }
+
+    [Fact]
+    public void APotionIsDrunkOnTheServer()
+    {
+        var h = new Hands(1, 17, "healing_draught"); var f = h.Who[0]; h.Pass(0.2); f.Life.Hp = 5; var had = f.Life.Belongings!.Goods["healing_draught"]; h.Press(Press.Take, skill: "healing_draught"); h.Pass(3); Assert.Equal(had - 1, f.Life.Belongings.Goods["healing_draught"]); Assert.True(f.Life.Hp > 20);
+        h.Press(Press.Take, skill: "no_such_thing"); h.Pass(0.2); Assert.Equal(1, h.Refused(Press.Take));
+    }
+
+    [Fact]
+    public void WhatAPlayerDoesForThemselvesHappensOnTheServer()
+    {
+        var h = new Hands(1, 17, "mend", "mana_shield", "shadow_meld"); var f = h.Who[0]; h.Pass(0.2); f.Life.Hp = 5; h.Press(Press.Skill, skill: "mend"); h.Pass(Woven); Assert.Equal(5, f.Life.Hp, 0); h.Press(Press.Loose); h.Pass(0.1); Assert.True(f.Life.Hp > 8, $"{f.Life.Hp}");
+        f.Life.Motes = LifeEngine.Derive(f.Life).MaxMotes; f.Do(() => f.Fight.Engage(h.Boar.Foe)); f.Fight.FillWill(); h.Pass(1.5); h.Press(Press.Skill, skill: "mana_shield"); h.Pass(0.2); Assert.True(f.Fight.ShieldSecondsLeft > 0); Assert.Equal("mana_shield", f.Skill);
+        Assert.False(h.Region.Night); h.Press(Press.Skill, skill: "shadow_meld"); h.Pass(1.5); Assert.Equal(1, h.Refused(Press.Skill)); Assert.False(f.Fight.Unseen);   // it is day
+    }
+
+    [Fact]
+    public void WhatAPlayerSuffersTravelsWithThem()
+    {
+        var own = new Own(3, 1.5f, 1, 6, 12, 0, 2.5f, 0, 60, 3, 4, [(2, 1.25f, -1), (5, 3, 0)]); var region = new PlayedRegion(Given.Content, Given.Map, 1); region.Join("One", region.NewLife("human")); region.Step();
+        Assert.True(Packets.Read(Packets.State(5, Sight.Of(region), own, [], out _), (_, r) => { r.ReadUInt32(); var came = Packets.ReadState(r).Own; Assert.Equal(own.Ails!, came.Ails!); Assert.Equal(own with { Ails = null }, came with { Ails = null }); }));
+        var effects = Given.Content.Config.Spec.Status.Effects.Keys.ToList(); Assert.True(effects.Count < 16); var some = new[] { effects[0], effects[^1] }; var (ails, shaken) = Suffering.Read(Given.Content, Suffering.Of(Given.Content, some, true)); Assert.Equal(some, ails); Assert.True(shaken);
+    }
+
+    [Fact]
+    public void TheServerCountsTheSwingThePlayerSaw()
+    {
+        var h = new Hands(1, 17); h.Pass(0.2); h.Press(Press.Swing, other: 2); h.Pass(0.1); Assert.Equal(0, h.Who[0].Step);   // nobody begins with the last of a chain
+        h.Pass(3); h.Press(Press.Swing, other: 0); h.Pass(0.1); h.Pass(0.7, () => h.Who[0].Fight.CurrentSwing is null); h.Press(Press.Swing, other: 1); h.Pass(0.1); Assert.Equal(1, h.Who[0].Step);
+    }
+}

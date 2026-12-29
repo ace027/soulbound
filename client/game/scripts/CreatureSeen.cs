@@ -16,6 +16,9 @@ public sealed partial class Creature
     private Move _move = null!;
     private float _deadFor;
 
+    /// <summary>A server decides everything about it, so nothing that happens here changes it.</summary>
+    internal bool Told { get; init; }
+
     /// <summary>The server spoke of the player's life again.</summary>
     internal void Take(LiveCombat fight) => _fight = fight;
 

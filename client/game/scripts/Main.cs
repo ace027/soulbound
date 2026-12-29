@@ -315,21 +315,25 @@ public partial class Main : Node3D
 
     // ---- what happens in a fight -------------------------------------------------
 
-    private void OnStruck(Creature by, double damage, int step)
+    private void OnStruck(Creature by, double damage, int step) => OnStruck(by, damage, step, _fight.CurrentSwing is { Staggers: true }, _fight.CurrentSwing is { Counter: true }, _player);
+
+    /// <param name="striker">Whose picture stops with the creature's. Null when a server says so a moment later: the swing has gone on by then.</param>
+    private void OnStruck(Creature by, double damage, int step, bool staggers, bool counter, Player? striker)
     {
         var at = by.Middle - (by.Position - _player.Position).Normalized() * Math.Min(by.Bulk, 0.5f); var heavy = step == 2;
         by.Hurt(_player.Position, step);
         _effects.Sparks(at, _player.Facing, heavy ? new Color("ffd98a") : new Color("bdf0ff"), heavy ? 18 : 10, heavy ? 8 : 6); _effects.Ring(at, heavy ? 1.0f : 0.6f, heavy ? new Color("ffcf6a") : new Color("9fe6ff"), 0.22f);
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", heavy ? new Color("ffd56b") : Colors.White, heavy ? 1.15f : 0.9f); Critical(by); _effects.Shake = Math.Max(_effects.Shake, heavy ? 0.75f : 0.4f);
-        Freeze(heavy ? Freezes.Heavy : Freezes.Light, by, _player);
-        if (_fight.CurrentSwing is { Staggers: true } && by.Foe.Alive) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
-        if (_fight.CurrentSwing is { Counter: true }) Countered(by);
+        Freeze(heavy ? Freezes.Heavy : Freezes.Light, by, striker);
+        if (staggers && by.Foe.Alive) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
+        if (counter) Countered(by);
     }
 
     private static readonly Color Gilt = new("ffc24a"), Roar = new("ff9a5c");
 
     /// <summary>A skill's strike: the heaviest thing a hand can do, so it looks it.</summary>
-    private void OnStruckHard(Creature by, double damage, string skill)
+    private void OnStruckHard(Creature by, double damage, string skill) => OnStruckHard(by, damage, skill, _player);
+    private void OnStruckHard(Creature by, double damage, string skill, Player? striker)
     {
         var at = by.Middle - (by.Position - _player.Position).Normalized() * Math.Min(by.Bulk, 0.5f);
         by.Hurt(_player.Position, 2); if (by.Foe.Alive && _fight.Staggers(skill)) { by.Stagger(); _effects.Number(by.Middle + Vector3.Up * (by.Bulk + 0.9f), _hud.Word("skill.staggered"), Gilt, 0.45f); }
@@ -337,15 +341,18 @@ public partial class Main : Node3D
         Critical(by);
         _effects.Ring(at, 2.3f, Gilt, 0.4f); _effects.Wave(by.Position, 2.8f, Gilt, 0.45f); _effects.Sparks(at, _player.Facing, new Color("ffe9a8"), 34, 11);
         _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", Gilt, 1.7f); _effects.Shake = 1; _skillsUsed++;
-        Freeze(Freezes.Strike, by, _player);
+        Freeze(Freezes.Strike, by, striker);
     }
 
     private void OnCried(IReadOnlyList<Creature> heard)
     {
         var meters = (float)_content.Config.Assumed.LiveCombat.BattleCryMeters; _skillsUsed++;
         _effects.Wave(_player.Position, meters, Roar, 0.7f); _effects.Wave(_player.Position, meters * 0.6f, Gilt, 0.55f); _effects.Ring(_player.Position + Vector3.Up * 1.4f * _player.Tall, 2.2f, Roar, 0.5f, 0); _player.Flash(Roar, 0.6f); _effects.Shake = 0.8f;
-        foreach (var c in heard) { c.Flash(new Color("8fa6d8"), 0.6f); _effects.Number(c.Middle + Vector3.Up * (c.Bulk + 0.7f), _hud.Word("skill.shaken"), new Color("a9c4ff"), 0.45f); }
+        foreach (var c in heard) { if (_link is not null) NewOn(_creatures.IndexOf(c), "shaken"); Lost(c); }
     }
+
+    /// <summary>It lost its nerve.</summary>
+    private void Lost(Creature c) { c.Flash(new Color("8fa6d8"), 0.6f); _effects.Number(c.Middle + Vector3.Up * (c.Bulk + 0.7f), _hud.Word("skill.shaken"), new Color("a9c4ff"), 0.45f); }
 
     private void OnRefused(SkillUse why)
     {
