@@ -95,6 +95,9 @@ public sealed class LifeState
     public int LastPatrol { get; set; } = -1;
     /// <summary>The quests this life holds and has done. See <see cref="Rules.Quests"/>.</summary>
     public QuestBook Quests { get; } = new();
+    /// <summary>The beasts that are friends of this life or follow it.</summary>
+    public Pack Pack => _pack ??= new Pack(this);
+    private Pack? _pack;
     /// <summary>The lesson this life is taking, and what earlier ones added to deeds, "skill:counter". See <see cref="Lessons"/>.</summary>
     public Lesson? Lesson { get; set; }
     public Dictionary<string, double> LessonsLearned { get; } = [];

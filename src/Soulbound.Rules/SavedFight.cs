@@ -61,6 +61,13 @@ public sealed partial class LiveCombat
             _boost = k.It(_boost); _boostUntil = k.It(_boostUntil); _boostBy = k.It(_boostBy);
         }
 
+        // beasts
+        if (k.Since(12))
+        {
+            Pack.KeepRunning(k); k.All(_hurtAt, k.Who, k.It); _beastHurtAt = k.It(_beastHurtAt); _courted = k.It(_courted); _courting = k.Maybe(_courting, c => { c ??= new Courtship(Life, _courted!.Def); c.Waited = k.It(c.Waited); return c; });
+            _mountAt = k.It(_mountAt); Riding = k.It(Riding); _sawCruelty = k.It(_sawCruelty);
+        }
+
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
         _giftReadyAt = k.It(_giftReadyAt); _duelUntil = k.It(_duelUntil); _anchorUntil = k.It(_anchorUntil); _borrowedUntil = k.It(_borrowedUntil); _unpractised = k.It(_unpractised); _momentum = k.It(_momentum);
@@ -71,7 +78,7 @@ public sealed partial class LiveCombat
         // who gave up when, and who of them was let go
         if (k.Since(8)) { k.All(_gaveUp, k.Who, k.It); k.All(_result.Spared, k.Who); }
         // whether the guards are after the player
-        if (k.Since(12)) Alarmed = k.It(Alarmed);
+        if (k.Since(13)) Alarmed = k.It(Alarmed);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)

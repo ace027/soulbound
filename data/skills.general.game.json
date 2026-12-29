@@ -240,6 +240,45 @@
       ],
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "animal_taming",
+      "number": 68,
+      "tier": "basic",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "taming",
+        "beast"
+      ],
+      "unlock": [
+        {
+          "counter": "beasts_befriended",
+          "gte": 10
+        }
+      ],
+      "evolves": [
+        {
+          "to": "beast_master",
+          "atMastery": 10,
+          "usage": "single"
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "beast_master",
+      "number": 126,
+      "tier": "advanced",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "taming"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
     }
   ]
 }

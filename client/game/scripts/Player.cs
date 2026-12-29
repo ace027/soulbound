@@ -11,6 +11,10 @@ public struct Intent
 {
     public Vector3 Move;
     public bool Sprint, Jump, Attack, Guard, Dodge, Use, Gift, Evolve, Weave, Arrange, Bag;
+    /// <summary>Open the page for the player's beasts, or call the mount and get off again.</summary>
+    public bool Beasts, Ride;
+    /// <summary>The use key with nothing to use looks after the beasts.</summary>
+    public bool TendElse;
     /// <summary>Begin or stop sneaking.</summary>
     public bool Sneak;
     /// <summary>Go under water, for as long as it is held.</summary>
@@ -42,8 +46,8 @@ public sealed record StrikeLook(string Clip, float TopOfClip, float Wind, float 
 public partial class Player : Actor
 {
     private const float DiveSpeed = 2, RiseSpeed = 1.5f;
-    private const float Run = 5.2f, Sprint = 8.0f, Gravity = 22, JumpSpeed = 7.6f, SwingReach = 2.5f, SwingHalfAngle = 70, StrikeFrom = 6;
-    private static readonly float[] HitAt = [0.40f, 0.38f, 0.48f];   // the share of each swing at which the blade arrives
+    internal const float Run = 5.2f, Sprint = 8.0f, Gravity = 22, JumpSpeed = 7.6f, SwingReach = 2.5f, SwingHalfAngle = 70, StrikeFrom = 6, Shuffle = 1.7f, DodgeFast = 12.5f, DodgeSlow = 3.5f;
+    internal static readonly float[] HitAt = [0.40f, 0.38f, 0.48f];   // the share of each swing at which the blade arrives
 
     private LiveCombat _fight = null!;
     private Effects _effects = null!;
@@ -113,6 +117,8 @@ public partial class Player : Actor
     public SoulAura Aura { get; private set; } = null!;
     private Color? Trail => Aura.Shown ? Aura.Tint.Lightened(0.15f) : null;
 
+    /// <summary>How high the mount carries the player.</summary>
+    public float Saddle { get; set; }
     /// <summary>How tall it is against the Human.</summary>
     public float Tall => _body.Tall;
 
@@ -175,6 +181,7 @@ public partial class Player : Actor
         if (_fight.Helpless && !Down) { LetGo(); want = default; move = Flight(); }   // stunned, asleep or afraid: the body does what it does
         if (!Down)
         {
+            if ((_fight.Riding || _fight.MountIn > 0) && (want.Attack || want.Skill > 0 || want.Guard || want.Dodge || want.Take || want.Sneak)) _fight.GetOff();   // hands and feet of its own again
             if (want.Other) _fight.NextAtHand();
             if (want.Sneak && !_fight.Sneak(!_fight.Sneaking) && _fight.InFight) Refused?.Invoke(SkillUse.InFight);
             if (want.Attack && _fight.WeaponUseless) Refused?.Invoke(SkillUse.InWater);
@@ -194,12 +201,13 @@ public partial class Player : Actor
 
         var speed = Vector3.Zero;
         if (_leap > 0) { var step = Mathf.Min(_leap, _leapSpeed * dt); _leap -= step; speed = _leapWay * step / dt; _velocity = speed; }
-        else if (_dodge > 0) speed = _dodgeWay * Mathf.Lerp(3.5f, 12.5f, Mathf.Clamp(_dodge / DodgeSeconds, 0, 1));
+        else if (_dodge > 0) speed = _dodgeWay * Mathf.Lerp(DodgeSlow, DodgeFast, Mathf.Clamp(_dodge / DodgeSeconds, 0, 1));
         else if (_swing is not null) speed = StepSwing(dt, move);
         else if (_strike is not null) speed = StepStrike(dt);
         else if (_cast is not null) speed = StepCast(dt, move);
-        else if (_fight.Taking is not null) { speed = move * 1.7f; if (move.LengthSquared() > 0.01f) TurnToward(YawTo(move), 13, dt); }   // drinking: a slow walk
-        else if (_fight.Guarding) { speed = move * 1.7f; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
+        else if (_fight.Taking is not null) { speed = move * Shuffle; if (move.LengthSquared() > 0.01f) TurnToward(YawTo(move), 13, dt); }   // drinking: a slow walk
+        else if (_fight.Guarding) { speed = move * Shuffle; if (Nearest(7) is { } foe) TurnToward(YawTo(foe.Position - Position), 14, dt); }
+        else if (_fight.Riding && move.LengthSquared() > 0.01f) { speed = move * (float)_fight.RideSpeed; TurnToward(YawTo(move), 5, dt); }
         else if (_fight.Deep && move.LengthSquared() > 0.01f) { speed = move * Run * (float)(_fight.WaterSpeed(want.Sprint && _fight.SwimFast(dt)) * _fight.MoveMultiplier); TurnToward(YawTo(move), 8, dt); }
         else if (move.LengthSquared() > 0.01f) { want.Sprint = want.Sprint && _fight.Sprint(dt); speed = move * (want.Sprint ? Sprint * (float)_fight.SprintMultiplier : _fight.Sneaking ? Run * (float)_fight.SneakSpeed : Run) * (float)_fight.MoveMultiplier; TurnToward(YawTo(move), 13, dt); }
 
@@ -225,7 +233,7 @@ public partial class Player : Actor
                 _grounded = true; _jumps = 0; _effects.Dust(at, 6); if (_air < -5 && Speed < 1.5f && !Down) { Show("land", 0.04f); _busy = 0.24f; } _air = 0;
             }
         }
-        Position = at;
+        Position = at; Model.Position = Vector3.Up * Mathf.MoveToward(Model.Position.Y, _fight.Riding ? Saddle : 0, dt * 8);
         Pose(move);
         Blink(dt);
         Settle(dt); Hang(dt);
@@ -235,6 +243,7 @@ public partial class Player : Actor
     {
         if (Down) return;
         if (Attacking || _dodge > 0 || _leap > 0 || _busy > 0) return;
+        if (_fight.Riding) { _guardShown = false; Show("idle", 0.25f); return; }   // there is no clip for riding yet
         if (_fight.Afloat) { _guardShown = false; if (Speed > 0.35f) Show("walk", 0.2f, 0.8f); else Show("idle", 0.3f); return; }
         if (!_grounded) { if (_air < 1.5f) Show("fall", 0.2f); return; }
         if (_fight.Taking is not null) { if (!_guardShown) Show("guard", 0.12f, 0.6f); _guardShown = true; return; }
@@ -270,7 +279,7 @@ public partial class Player : Actor
             if (Clear(from)) Loosed?.Invoke(_swing, from, to - from, _target);   // never through a wall one stands against
         }
         if (_swingAge >= length) _swing = null;
-        return move * 1.7f;
+        return move * Shuffle;
     }
 
     private Vector3 StepSwing(float dt, Vector3 move)
@@ -378,7 +387,7 @@ public partial class Player : Actor
         }
         if (!_fight.Casting) { BreakOff(); return Vector3.Zero; }
         if ((int)(_castAge / 0.1f) != (int)(before / 0.1f) || before == 0) _effects.Gather(HandPosition(), (0.5f + 0.9f * (float)_fight.CastShare) * Tall, tint);
-        return move * 1.7f;
+        return move * Shuffle;
     }
 
     /// <summary>A point at chest height above the ground ahead, so a spell thrown at nobody follows the slope.</summary>

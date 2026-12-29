@@ -8,7 +8,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--attacks": attacks people of the town, is fined and chased for it, hears last words, meets who comes after, and is hunted for a bounty, in the open and at the gate. "--attack-shots=FOLDER" saves pictures of it too; "--only=NAME,NAME" for some parts: talk, runs, fine, alarm, death, saving, raid, gate, patrol.</summary>
+/// <summary>"--attacks": attacks people of the town, is fined and chased for it, hears last words, meets who comes after, and is hunted for a bounty, in the open and at the gate. "--attack-shots=FOLDER" saves pictures of it too; "--only=NAME,NAME" for some parts: talk, runs, fine, alarm, death, saving, raid, gate, patrol, beast.</summary>
 public partial class Main
 {
     private bool _tryAttacks;
@@ -154,6 +154,15 @@ public partial class Main
             // The town and its stall end it, and so does falling, which pays the bounty.
             await Hunted(-65, new(-60, 60)); Stand(_world.On(Land.Town.X, Land.Town.Y - 60), 0); await Run(0.2f); Check("nobody follows into the town", _fight.Life.Patrol is null); await Hunted(-85, new(-60, 60)); await Run(60, () => { _fight.Life.Hp = Math.Min(_fight.Life.Hp, 3); return new Intent(); }, () => _fight.Fallen); await Run(0.3f); Check($"fallen, and paid: {With():0.#}", _fight.Fallen && With() == -59 && _fight.Life.Patrol is null); await Shot("paid"); await Fresh();
             await Fresh(12, -65); Stand(_world.On(-60, 60), 0); await Run(2); Check("a young life is left alone", _fight.Life.Patrol is null);
+        }
+        if (Part("beast"))
+        {
+            // A companion leaves the one the player attacks alone, bites the guards who come for it, and is some help against a patrol.
+            await Fresh(); StartWith(1); var boar = _beasts.Single(); Stand(_world.On(Land.Town.X + 52, Land.Town.Y), 0); await Run(1); await Attack("florian_dell"); var florian = As("florian_dell")!; await Hit(florian, 1); await Run(0.6f, until: () => _talk is not null); if (_talk is not null) { Press("on"); await Run(0.2f); }
+            var had = florian.Foe.Hp; await Run(5, () => { Heal(); return new Intent(); }); Check($"the boar leaves the tailor alone: {had:0} and {florian.Foe.Hp:0} health", florian.Foe.Hp >= had - 0.5 && !_fight.Alarmed);
+            await Hit(florian, 1); await Run(15, () => { Heal(); return new Intent(); }, () => As("maud_kersey") is { Angry: true } m && m.Foe.Hp < m.Foe.MaxHp - 0.5); var maud = As("maud_kersey"); Check($"but not the guard: {maud?.Foe.Hp:0} of {maud?.Foe.MaxHp:0} health", _fight.Alarmed && maud is not null && maud.Foe.Hp < maud.Foe.MaxHp - 0.5);
+            await Hunted(-65, new(-60, 60)); StartWith(1); var two = Hunters.ToList(); var bitten = false; await Run(40, () => { Heal(); bitten |= two.Exists(c => c.Foe.Hp < c.Foe.MaxHp - 0.5); return new Intent(); }, () => bitten); Check("and it bites those who come for a bounty", bitten);
+            Stand(_world.On(Land.Town.X, Land.Town.Y - 60), 0); await Run(1); Check($"in the town they are gone, and it is still there: {_beasts.Count}", _fight.Life.Patrol is null && _beasts.Count == 1);
         }
         GD.Print(bad == 0 ? "All attacks work." : $"{bad} things went wrong."); return bad == 0 ? 0 : 1;
 

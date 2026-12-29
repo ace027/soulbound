@@ -40,6 +40,13 @@ public class SavedGameTests
             else f.SetValue(o, Some(f.FieldType));
     }
 
+    /// <summary>A pack only holds beasts that can be tamed, so it is filled by hand.</summary>
+    internal void FillPack(Pack pack)
+    {
+        foreach (var kind in new[] { "forest_wolf", "dire_boar" }) { var b = new TamedBeast { Who = "text " + ++_next, Kind = kind }; Fill(b, "Who", "Kind"); ((List<TamedBeast>)pack.Companions).Add(b); }
+        var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount");
+    }
+
     private static string Name(FieldInfo f) => f.Name.StartsWith('<') ? f.Name[1..f.Name.IndexOf('>')] : f.Name;
 
     /// <summary>Everything inside an object as text, with each creature as a number, so two that point to the same ones read the same.</summary>
@@ -79,12 +86,12 @@ public class SavedGameTests
     // ---- the fight ------------------------------------------------------------------
 
     /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair is saved by its place among the player's things: see CraftingTests.</summary>
-    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing"];
+    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "Shared"];   // a fight shared with others belongs to a region, not to a save
 
     [Fact]
     public void EveryRunningPartOfAFightComesBack()
     {
-        var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice"]); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
+        var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 }); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
         var back = New(NewLife(), new Random(1));
         Assert.NotEqual(Told(f, GivenAgain), Told(back, GivenAgain));
         Keeper.Load(Content, Bytes(f), SavedGame.PlayFormat, back.Keep);
@@ -318,11 +325,11 @@ public class SavedGameTests
         var f = New(back.Life, new Random(1)); Keeper.Load(Content, back.Parts["fight"], SavedGame.PlayFormat, f.Keep); Assert.Equal("third", f.Foes[0].ForQuest);
     }
 
-    /// <summary>The first version with amends and losses (game format 10, life format 11). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
+    /// <summary>The first version with amends and losses (game format 11, life format 12). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
     [Fact]
     public void ASaveFromTheFirstVersionWithAmendsStillLoads()
     {
-        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-10.sav"); var old = WithThings(); old.Soul.Mercy = 1; old.Soul.Cruelty = 2; var life = old.Life!; life.Belongings!.Coin = 500;
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-11.sav"); var old = WithThings(); old.Soul.Mercy = 1; old.Soul.Cruelty = 2; var life = old.Life!; life.Belongings!.Coin = 500;
         var g = New(life, new Random(1)); g.Watched = () => true; g.GuardSees = _ => true; var threat = Content.People.Manners.Single(m => m.Kind == "threat"); PersonDef Who(string id) => Content.People.ById[id];
         Assert.Equal(TalkUse.Done, g.Ask(Who("posy_millard"), Content.People.Requests[0], threat).Use); g.PayFine(); life.ClockMinutes += 40; g.WorkFor(life.Wrongs[0], 1); g.Ask(Who("cob_penny"), Content.People.Requests[0], threat); g.Dies(Who("hollis_furrow"), false, []); g.HearLastWords(Who("hollis_furrow"));
         old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));

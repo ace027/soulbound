@@ -36,7 +36,8 @@
               "heart",
               "potion",
               "bandage",
-              "food"
+              "food",
+              "revival"
             ]
           },
           "kind": {
@@ -122,6 +123,11 @@
               "meters": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "revives": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
               },
               "only": {
                 "type": "string"

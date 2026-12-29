@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Clean up memory beside the game, and don't keep one heap for each processor for two players. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\played\Soulbound.Played.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\common\Machine.cs" LinkBase="common" />
+  </ItemGroup>
+
+</Project>

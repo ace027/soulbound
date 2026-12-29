@@ -184,6 +184,7 @@ public class DataTests
     [InlineData("creatures.json", "creature.schema.json")]
     [InlineData("creatures.game.json", "creature.schema.json")]
     [InlineData("regions.json", "region.schema.json")]
+    [InlineData("lands.json", "land.schema.json")]
     [InlineData("strings.en.json", "strings.schema.json")]
     [InlineData("tags.json", "tags.schema.json")]
     public void EveryDataFileMatchesItsJsonSchema(string dataFile, string schemaFile)

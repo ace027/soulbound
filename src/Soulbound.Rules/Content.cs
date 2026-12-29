@@ -203,6 +203,10 @@ public sealed class ContentSet
     public required FactionSet Factions { get; init; }
     /// <summary>What people ask of a soul, and what it is worth.</summary>
     public required QuestSet Quests { get; init; }
+    /// <summary>The lands that worlds are made of, and what every world map keeps to. The simulator has its own small regions instead.</summary>
+    public required LandSet Lands { get; init; }
+    /// <summary>Moon, seasons, storms, great events and rifts.</summary>
+    public required CalendarSet Calendar { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -251,6 +255,8 @@ public sealed class ContentSet
         var people = Read<PeopleSet>("people.json", f => f.SchemaVersion);
         var factions = Read<FactionSet>("factions.json", f => f.SchemaVersion);
         var quests = Read<QuestSet>("quests.json", f => f.SchemaVersion);
+        var lands = Read<LandSet>("lands.json", f => f.SchemaVersion);
+        var calendar = Read<CalendarSet>("calendar.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -268,6 +274,8 @@ public sealed class ContentSet
             People = people,
             Factions = factions,
             Quests = quests,
+            Lands = lands,
+            Calendar = calendar,
         };
     }
 
@@ -315,7 +323,7 @@ public static class ContentValidator
 {
     private static readonly string[] Tiers = ["title", "basic", "advanced", "unique", "mythic", "soul", "unison"];
     private static readonly string[] CreatureTiers = ["lesser", "common", "elite", "champion", "calamity"];
-    private static readonly Dictionary<string, string[]> AspectTags = new()
+    internal static readonly Dictionary<string, string[]> AspectTags = new()
     {
         ["fire"] = ["fire"], ["water"] = ["water", "ice"], ["earth"] = ["earth"], ["wind"] = ["wind", "lightning"],
         ["light"] = ["light"], ["dark"] = ["dark"], ["life"] = ["life", "poison"], ["null"] = ["null", "void"],
@@ -351,7 +359,9 @@ public static class ContentValidator
         CheckRecipes(c, errs);
         CheckPeople(c, errs);
         CheckFactions(c, errs);
+        CheckLands(c, errs);
         CheckQuests(c, errs);
+        CheckCalendar(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -502,7 +512,48 @@ public static class ContentValidator
         foreach (var cr in c.Creatures.Values) if (cr.Faction is { } side && !known.Contains(side)) errs.Add($"creature {cr.Id}: unknown faction '{side}'");
     }
 
+    private static void CheckLands(ContentSet c, List<string> errs)
+    {
+        var set = c.Lands; var known = set.Lands.Select(l => l.Id).ToHashSet(); if (known.Count != set.Lands.Count) errs.Add("two lands share an id"); var bosses = set.Lands.Select(l => l.Boss).ToHashSet();
+        void Name(string kind, string id) { if (!c.Strings.ContainsKey($"{kind}.{id}.name")) errs.Add($"{kind} {id}: no name in strings.en.json"); }
+        void Land(string owner, IEnumerable<string> ids) { foreach (var id in ids) if (!known.Contains(id)) errs.Add($"{owner}: unknown land '{id}'"); }
+        void Forms(string owner, IEnumerable<string> ids) { foreach (var id in ids) if (!c.Races.Values.Any(r => r.Forms.Exists(f => f.Id == id))) errs.Add($"{owner}: unknown form '{id}'"); }
+        Name("land", LandSet.Wellspring); Land("map rules", [.. set.Rules.Always, .. set.Rules.OneOf, .. set.Rules.Apart.SelectMany(p => p)]); if (set.Rules.Apart.Any(p => p.Length != 2)) errs.Add("map rules: lands are kept apart in pairs");
+        foreach (var l in set.Lands)
+        {
+            Name("land", l.Id); foreach (var a in l.Areas) Name("area", a); if (l.Boss is { } boss) Name("boss", boss);
+            if (l.Areas.Length != 5 || l.Tiers.Length != 5) errs.Add($"land {l.Id}: needs five areas, each with a danger tier"); if (l.Tiers.Any(t => t is < 1 or > 5) || !l.Tiers.SequenceEqual(l.Tiers.Order())) errs.Add($"land {l.Id}: danger never falls on the way from the haven to the boss");
+            foreach (var a in l.Rich.Concat(l.Poor)) if (!LandSet.Aspects.Contains(a)) errs.Add($"land {l.Id}: unknown aspect '{a}'"); if (l.Rich.Intersect(l.Poor).Any()) errs.Add($"land {l.Id}: rich and poor in the same aspect");
+        }
+        if (set.Lands.SelectMany(l => l.Areas).GroupBy(a => a).Any(g => g.Count() > 1)) errs.Add("two areas share an id");
+        foreach (var id in set.Factions.Select(f => f.Id).Except(c.Factions.Factions.Select(f => f.Id))) errs.Add($"lands: unknown faction '{id}'"); foreach (var f in c.Factions.Factions) if (set.Factions.Count(x => x.Id == f.Id) != 1) errs.Add($"faction {f.Id}: needs one entry with its homes in lands.json");
+        foreach (var f in set.Factions) { Land($"homes of {f.Id}", f.Homes); if (f.Outpost is { } o) { Land($"homes of {f.Id}", [o]); if (!set.Rules.Always.Contains(o)) errs.Add($"homes of {f.Id}: '{o}' isn't in every world"); } }
+        foreach (var o in set.Outposts) { Name("outpost", o.Id); Land($"outpost {o.Id}", [o.Copies, .. o.Unless]); Forms($"outpost {o.Id}", o.Forms); if (o.Where is not ("peak" or "root" or "range" or "cave" or "cliff")) errs.Add($"outpost {o.Id}: unknown place '{o.Where}'"); }
+        Forms("barren land", set.Barren.Forms); if (!LandSet.Aspects.Contains(set.Barren.PoorIn)) errs.Add($"barren land: unknown aspect '{set.Barren.PoorIn}'"); foreach (var id in set.Barren.Outposts) if (!set.Outposts.Exists(o => o.Id == id)) errs.Add($"barren land: unknown outpost '{id}'");
+        Forms("titan", set.Titan.Forms); foreach (var b in set.Titan.ReplacedBy.Append(set.Titan.Boss)) if (!bosses.Contains(b)) errs.Add($"titan: unknown boss '{b}'");
+        foreach (var a in set.Anomalies) { Name("anomaly", a.Id); if (a.Needs is { } n) Land($"anomaly {a.Id}", [n]); if (a.Weight <= 0) errs.Add($"anomaly {a.Id}: can never come"); } if (set.Anomalies.All(a => a.Needs is not null)) errs.Add("a world could be left without an anomaly");
+    }
+
     private static readonly string[] QuestKinds = ["hunt", "escort", "retrieve", "investigate", "defend", "deliver", "rescue", "sabotage"], QuestWays = ["beat", "spare", "use", "talk", "hand", "ask", "bring", "raid"];
+
+    private static void CheckCalendar(ContentSet c, List<string> errs)
+    {
+        var set = c.Calendar; var places = c.Config.Spec.Hazards.Regions.Keys.Concat(set.StandIns.Keys).ToHashSet(); var minutes = c.Config.Assumed.LiveWorld.DayMinutes; var weathers = Enum.GetNames<Weather>().Select(w => w.ToLowerInvariant()).ToArray();
+        void Known(string what, IEnumerable<string> ids) { foreach (var id in ids.Where(id => !places.Contains(id))) errs.Add($"calendar, {what}: unknown place '{id}'"); }
+        Known("stand-ins", set.StandIns.Values.SelectMany(x => x)); Known("storms", set.Storms.Lands.Keys.Concat(set.Storms.Underground)); Known("rifts", set.Rifts.WithLand.Keys.Append(set.Rifts.OldRift));
+        foreach (var (what, days) in new[] { ("the full moon", set.Moon.FullEveryDays), ("the blood moon", set.Moon.FullEveryDays * set.Moon.BloodEvery), ("a season", set.Seasons.Days), ("a year", set.Seasons.Days * 4) })
+            if (days < 1 || 1440 % (days * minutes) == 0) errs.Add($"calendar: {what} comes every {days} days, which divides evenly into a real day, so it always falls at the same clock times");
+        foreach (var season in Enum.GetNames<Season>().Select(s => s.ToLowerInvariant()))
+            if (!set.Seasons.Weather.TryGetValue(season, out var odds) || weathers.Any(w => !odds.ContainsKey(w))) errs.Add($"calendar: {season} needs a factor for every weather");
+        if (Math.Abs(set.Seasons.Weather.Values.Sum(o => o.GetValueOrDefault("storm")) - 4) > 1e-9) errs.Add("calendar: the seasons change how often it storms over a whole year");
+        foreach (var (id, e) in set.GreatEvents.Kinds)
+        {
+            Known(id, e.Fits.Concat(e.AlsoOver.Keys).Concat(e.AlsoOver.Values.SelectMany(x => x))); if (e.Sky is { } sky && !weathers.Contains(sky)) errs.Add($"calendar, {id}: unknown weather '{sky}'");
+            if (e.Minutes / minutes >= set.GreatEvents.GapDays[0]) errs.Add($"calendar, {id}: lasts into the next one");
+        }
+        if (!set.GreatEvents.Kinds.ContainsKey(set.Rifts.ElementalWith)) errs.Add($"calendar: unknown great event '{set.Rifts.ElementalWith}'");
+        foreach (var id in set.GreatEvents.Kinds.Keys.Concat(["full_moon", "blood_moon", "eclipse", "aurora", "midsummer", "rift", "elemental_rift", "spring", "summer", "autumn", "winter"])) if (!c.Strings.ContainsKey($"calendar.{id}.name")) errs.Add($"calendar.{id}.name is missing");
+    }
 
     private static void CheckQuests(ContentSet c, List<string> errs)
     {

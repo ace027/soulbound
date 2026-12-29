@@ -47,6 +47,16 @@ public class AttackTests
         Assert.True(Attacks.FightsBack(Content, Who("cob_penny"))); Assert.False(Attacks.FightsBack(Content, Who("posy_millard")));
     }
 
+    /// <summary>A companion's bite counts as the player's own, so one at somebody peaceful would be the second blow that brings the guards.</summary>
+    [Fact]
+    public void ACompanionLeavesPeacefulPeopleAloneButNotGuards()
+    {
+        var p = new Played(standing: 0); p.Life.Skills["animal_taming"] = new SkillState { Id = "animal_taming", LastUsedMinute = p.Life.ClockMinutes }; for (var i = 0; p.Fight.Pack.Companions.Count == 0; i++) p.Fight.Pack.Tame($"boar {i}", Content.Creatures["dire_boar"], 1, new SavedLuck(1));
+        var boar = p.Fight.Pack.Companions[0]; var cob = p.Fight.Attack(Who("cob_penny"), false)!; p.Strike(cob); p.Fight.Advance(5); var hp = cob.Hp;
+        Assert.True(p.Fight.HoldsBack(cob)); Assert.Null(p.Fight.Bites(boar, cob)); Assert.Equal(hp, cob.Hp); Assert.Equal(0, p.Alarms);
+        p.Strike(cob); Assert.Equal(1, p.Alarms); var maud = p.Fight.GuardTurns(Who("maud_kersey")); p.Fight.Engage(maud); p.Fight.Advance(5); Assert.False(p.Fight.HoldsBack(maud)); Assert.True(p.Fight.Bites(boar, maud) > 0); Assert.True(maud.Hp < maud.MaxHp);
+    }
+
     // ---- what a blow costs ---------------------------------------------------------------------
 
     [Fact]

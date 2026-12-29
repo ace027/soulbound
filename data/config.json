@@ -318,7 +318,8 @@
       "gradePrices": { "common": 10, "fine": 25, "rare": 100, "epic": 250, "legendary": 600, "shard": 15, "crystal": 60, "heart": 1000,
         "potion": 10,
         "bandage": 4,
-        "food": 2
+        "food": 2,
+        "revival": 192
       },
       "gradeAims": { "common": "standard", "fine": "fine", "rare": "masterwork", "epic": "masterwork", "legendary": "legendary" },
       "priceOneLower": 0.5,
@@ -530,8 +531,8 @@
       },
       "beasts": {
         "forest_wolf": { "eats": ["meat"], "mount": false },
-        "dire_boar": { "eats": ["meat", "plants"], "mount": true },
-        "cave_bear": { "eats": ["meat", "fish", "plants"], "mount": true },
+        "dire_boar": { "eats": ["meat", "plant"], "mount": true },
+        "cave_bear": { "eats": ["meat", "fish", "plant"], "mount": true },
         "shadow_panther": { "eats": ["meat", "fish"], "mount": false }
       },
       "bonds": {
@@ -546,7 +547,8 @@
       "loyaltyToFight": 20,
       "revivalMinutes": 60,
       "mountMetersPerSecond": 10.4,
-      "mountCallSeconds": 3
+      "mountCallSeconds": 3,
+      "companionsInDungeons": 1
     },
     "defeatCondition": {
       "_comment": "Numbers tab, 'Defeat' in conditions: any win in a party of 3 or fewer where the player dealt at least 20% of the damage. Gates the Defeat-style counters (elite_kills, champion_kills). duels_won stays solo by definition.",
@@ -1280,7 +1282,9 @@
         "mana_shield": { "seconds": 0.35, "lastsSeconds": 8, "share": 0.5, "hpPerMote": 0.01 },
         "shadow_meld": { "seconds": 0.35 },
         "swimming": {},
-        "water_breathing": {}
+        "water_breathing": {},
+        "animal_taming": {},
+        "beast_master": {}
       }
     },
     "soulLight": {
