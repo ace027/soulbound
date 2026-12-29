@@ -242,6 +242,13 @@ public class AilmentTests
         Assert.Empty(f.Life.Lifetime); Assert.DoesNotContain(f.Life.Counters.Keys, k => k.Contains("heal") || k.Contains("wound"));   // no kind deed, whatever it closes
     }
 
+    [Fact]
+    public void WhoeverIsWokenByDamageActsAgainAtOnce()
+    {
+        var f = Start(); var foe = Endless(); f.Engage(foe); Wait(f, 2); f.Inflict(foe, "sleep"); Assert.Equal(f.Time + 6, foe.NextAttack, 6); Hits(f, foe); Assert.True(foe.NextAttack <= f.Time); Assert.NotNull(f.FoeStrikes(foe, true));
+        foe = Endless(); f.Inflict(foe, "sleep"); f.Inflict(foe, "stun"); Hits(f, foe); Assert.DoesNotContain("sleep", f.Ails(foe)); Assert.True(foe.NextAttack > f.Time);   // a stun isn't over because of a blow
+    }
+
     // ---- several players around one creature ---------------------------------------------------
 
     /// <summary>Two players of one region. The second one's own time is 7 s behind the first one's.</summary>

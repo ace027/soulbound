@@ -95,6 +95,7 @@ public sealed class Fighter : IRival
         {
             // The first to fight it gives it the usual moment before its first blow. Nobody who joins later does.
             if (!fought[b.Number] && b.Foe.NextAttack != b.NextAttack + toOwn) b.NextAttack = b.Foe.NextAttack - toOwn;
+            if (Fight.Shared.Woken.Remove(b.Foe)) b.NextAttack = Math.Min(b.NextAttack, Known);   // it acts again at once
             b.Held(Known);
             if (b.Foe.Hp < health[b.Number]) _region.Wounded(b, this, health[b.Number] - Math.Max(0, b.Foe.Hp));
         }

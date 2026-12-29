@@ -72,6 +72,23 @@ public class MindTests
         Assert.Equal(saved, Keeper.Save(land.Content, 12, other.Keep)); Assert.Equal((boar.Mood, boar.At, boar.Timer, boar.Luck.State, boar.MarkAt, boar.BlowIn), (other.Mood, other.At, other.Timer, other.Luck.State, other.MarkAt, other.BlowIn));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhoeverIsWokenByABlowActsAgain(bool byThePlayer)
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); var (boar, _) = land.Put("dire_boar", 0, 4); boar.Provoke(p); land.Pass(0.2); p.Fight.Inflict(boar.Foe, "sleep"); land.Pass(1); Assert.Equal(Mood.Stagger, boar.Mood);
+        p.Fight.StartSwing(); p.Fight.SwingLands(boar.Foe); if (byThePlayer) { boar.Hurt(p, p.At, 0); Assert.Equal(Mood.Hurt, boar.Mood); } else boar.StruckByAnother(p.At);
+        land.Pass(0.4); Assert.True(boar.Mood is Mood.Chase or Mood.WindUp); land.Pass(3, () => boar.Mood == Mood.Strike); Assert.Equal(Mood.Strike, boar.Mood);
+    }
+
+    [Fact]
+    public void ABlowThatThrowsItOffBalanceStillDoesWhenItWakes()
+    {
+        var land = new Meadow(); var p = land.Join(0, 0); var (boar, _) = land.Put("dire_boar", 0, 4); boar.Provoke(p); land.Pass(0.2); p.Fight.Inflict(boar.Foe, "sleep"); land.Pass(1);
+        p.Fight.StartSwing(); p.Fight.SwingLands(boar.Foe); boar.Hurt(p, p.At, 2); boar.Stagger(); var most = land.Content.Config.Assumed.LiveCombat.StaggerSeconds; land.Pass(most - 0.1); Assert.Equal(Mood.Stagger, boar.Mood); land.Pass(0.2); Assert.NotEqual(Mood.Stagger, boar.Mood);
+    }
+
     // ---- several players ------------------------------------------------------------------
 
     [Fact]

@@ -104,8 +104,8 @@ public class TimingTests
         void Pass(int steps) { for (var i = 0; i < steps; i++) { foreach (var f in players) f.Stands(region.Now); region.Step(); } }
         // A blade on its way comes to nothing once it sleeps, for the one who didn't do it too. One that had landed before still counts.
         Pass(4); var late = new Falling { By = b, Move = b.Kind.Moves[0], At = region.Now + 0.1, From = two.At - Flat.Facing(0), Yaw = 0, Aimed = two }; var before = new Falling { By = b, Move = b.Kind.Moves[0], At = one.Known - 0.01, From = late.From, Yaw = 0, Aimed = two }; region.Launch(late); region.Launch(before);
-        one.Do(() => Assert.True(one.Fight.Inflict(b.Foe, "sleep"))); Assert.True(late.Stopped); Assert.False(before.Stopped); Pass(100); Assert.Equal(Mood.Stagger, b.Mood); Assert.True(region.Journal.Lines.Count(l => l.What == What.Blow) <= 1); Assert.True(two.Fight.Sleeps(b.Foe));
-        two.Do(() => { two.Fight.StartSwing(); two.Fight.SwingLands(b.Foe); }); Assert.Empty(one.Fight.Ails(b.Foe)); Pass(120); Assert.NotEqual(Mood.Stagger, b.Mood);
+        one.Do(() => Assert.True(one.Fight.Inflict(b.Foe, "sleep"))); Assert.True(late.Stopped); Assert.False(before.Stopped); Pass(60); Assert.Equal(Mood.Stagger, b.Mood); Assert.True(region.Journal.Lines.Count(l => l.What == What.Blow) <= 1); Assert.True(two.Fight.Sleeps(b.Foe));
+        two.Do(() => { two.Fight.StartSwing(); two.Fight.SwingLands(b.Foe); }); Assert.Empty(one.Fight.Ails(b.Foe)); Assert.True(b.NextAttack <= two.Known); b.Hurt(two, two.At, 0); Pass(8); Assert.True(b.Mood is Mood.Chase or Mood.WindUp or Mood.Strike, b.Mood.ToString());
     }
 
     [Fact]

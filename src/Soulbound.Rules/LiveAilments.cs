@@ -134,8 +134,13 @@ public sealed partial class LiveCombat
     /// <summary>Any harm would wake it.</summary>
     public bool Sleeps(Foe foe) => foe.Ailing is { } a && a.Running.Keys.Any(id => Status.Effects[id].EndsWhenHurt);
     private void Wake() => Wake(Status, _own, Time);
-    private void Wake(Foe foe) { if (foe.Ailing is { } a) Wake(Status, a, FoesTime); }
-    private static void Wake(StatusSpec s, Ailing a, double now) { foreach (var id in a.Running.Keys.Where(id => s.Effects[id].EndsWhenHurt).ToList()) { a.Running.Remove(id); a.ControlEnds = Math.Min(a.ControlEnds, now); } }
+    /// <summary>Damage wakes a creature, and it acts again at once: its next blow no longer waits for the end of a sleep that is over.</summary>
+    private void Wake(Foe foe)
+    {
+        if (foe.Ailing is not { } a || !Wake(Status, a, FoesTime) || HelplessFor(foe) > 0) return;
+        foe.NextAttack = Math.Min(foe.NextAttack, Time); Shared?.Woken.Add(foe);
+    }
+    private static bool Wake(StatusSpec s, Ailing a, double now) { var woke = false; foreach (var id in a.Running.Keys.Where(id => s.Effects[id].EndsWhenHurt).ToList()) { a.Running.Remove(id); a.ControlEnds = Math.Min(a.ControlEnds, now); woke = true; } return woke; }
 
     /// <summary>This fight is over, and what it did goes with it. Others may still be fighting the same creature: sleep or a slow lasts its time for them, but nothing goes on hurting it in the name of a player who has left.</summary>
     private void AilmentsAfterFight()
