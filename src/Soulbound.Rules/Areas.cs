@@ -25,6 +25,7 @@ public sealed class AreaRules
     public SleeperRule Sleeper { get; set; } = new();
     /// <summary>Creatures that belong to no land's own list although the game has them, such as the Slayers, who go everywhere.</summary>
     public string[] Elsewhere { get; set; } = [];
+    public FillRules Fill { get; set; } = new();
 }
 
 /// <summary>The Young Dragon: one in each world, in the wilds of a dangerous land that the seed picks.</summary>

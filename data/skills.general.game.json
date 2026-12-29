@@ -170,6 +170,25 @@
       "target": "single"
     },
     {
+      "id": "trap_making",
+      "number": 58,
+      "tier": "basic",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "crafting",
+        "trickery"
+      ],
+      "unlock": [
+        {
+          "counter": "targets_trapped",
+          "gte": 15
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
       "id": "mining",
       "number": 60,
       "tier": "basic",

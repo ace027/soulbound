@@ -41,7 +41,8 @@
         "aetherVariance",
         "generalSkills",
         "awakeShare",
-        "bossReturnsAfterDays"
+        "bossReturnsAfterDays",
+        "ground"
       ],
       "additionalProperties": false,
       "properties": {
@@ -154,6 +155,76 @@
         "bossReturnsAfterDays": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "ground": {
+          "type": "object",
+          "required": [
+            "metersPerMinute",
+            "peakMeters",
+            "steepestWay",
+            "patch"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "metersPerMinute": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "peakMeters": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "steepestWay": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "patch": {
+              "type": "object",
+              "required": [
+                "land",
+                "radius",
+                "fades",
+                "leastHeight",
+                "riverOut",
+                "riverWidth",
+                "riverDrop"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "land": {
+                  "type": "string"
+                },
+                "radius": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "fades": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "leastHeight": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "riverOut": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "riverWidth": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "riverDrop": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            }
+          }
         }
       }
     },

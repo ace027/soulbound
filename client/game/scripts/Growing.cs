@@ -157,6 +157,37 @@ internal static class Shapes
         return null;
     }
 
+    /// <summary>A trap on the ground. The rope or the iron ring lies where it catches. A snare is a loop and a bent branch, a spike trap a ring of points. The raiders mark theirs with a rag on a stick.</summary>
+    public static void Trap(Node3D on, string material, float meters, bool theirs)
+    {
+        Color rope = new("c79a55"), iron = new("6a7186"); Mesh Loop(float r, float thick) => new TorusMesh { InnerRadius = r - thick, OuterRadius = r, Rings = 32, RingSegments = 6 };
+        if (material == "snare")
+        {
+            Add(on, Loop(meters * 0.55f, 0.05f), rope, new Vector3(0, 0.05f, 0)); Add(on, Loop(meters * 0.95f, 0.03f), rope.Darkened(0.25f), new Vector3(0, 0.03f, 0)); var foot = Round(0.4f, meters * 0.95f);
+            Post(on, Bark, 0.02f, 0.045f, 0.75f, foot + Vector3.Up * 0.34f, new Vector3(0, 0, 24), 6); Post(on, rope, 0.012f, 0.012f, meters * 0.75f, foot * 0.6f + Vector3.Up * 0.36f, new Vector3(0, -Mathf.RadToDeg(0.4f), 60), 5); Ball(on, rope.Darkened(0.2f), 0.06f, Round(0.4f, meters * 0.55f, 0.07f));
+        }
+        else
+        {
+            Add(on, Loop(meters * 0.9f, 0.07f), iron, new Vector3(0, 0.05f, 0)); Post(on, iron.Darkened(0.2f), meters * 0.22f, meters * 0.22f, 0.05f, new Vector3(0, 0.04f, 0), sides: 14);
+            for (var i = 0; i < 10; i++) { var a = i * Mathf.Tau / 10; Post(on, new Color("c9cfdd"), 0.0f, 0.05f, 0.3f, Round(a, meters * 0.84f, 0.18f), new Vector3(-Mathf.Sin(a) * 28, 0, Mathf.Cos(a) * 28), 6); }
+        }
+        // Both have to be seen over tall grass, so something stands up: a light over the player's own, and over the raiders' a rope from stake to stake and a rag.
+        if (!theirs) Add(on, Meshes.Diamond(0.07f, Look.Of("toon", ("base_color", new Color("ffe08a")), ("glow", 1.6f))), Colors.White, new Vector3(0, 0.85f, 0)).MaterialOverride = null;
+        else
+        {
+            for (var i = 0; i < 3; i++) { var a = 3.6f + i * Mathf.Tau / 3; var foot = Round(a, meters * 1.05f); Post(on, Bark, 0.022f, 0.035f, i == 0 ? 1.25f : 0.62f, foot + Vector3.Up * (i == 0 ? 0.62f : 0.31f), sides: 6); Post(on, rope, 0.014f, 0.014f, meters * 1.05f * Mathf.Sqrt(3), Round(a + Mathf.Pi / 3, meters * 0.525f, 0.5f), new Vector3(0, 90 - Mathf.RadToDeg(a + Mathf.Pi / 3) + 90, 90), 5); }
+            var at = Round(3.6f, meters * 1.05f); Box(on, new Color("a8322c"), new Vector3(0.38f, 0.24f, 0.02f), at + new Vector3(0.19f, 1.1f, 0), new Vector3(0, 0, -8)); Box(on, new Color("7f2622"), new Vector3(0.18f, 0.15f, 0.02f), at + new Vector3(0.44f, 1.0f, 0), new Vector3(0, 0, -28));
+        }
+        foreach (var part in on.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+    }
+
+    /// <summary>A rope pulled tight around somebody's feet, and the end that leads to the trap.</summary>
+    public static void Tie(Node3D on, float round, Vector3 to)
+    {
+        var rope = new Color("e0b266"); foreach (var (high, turn) in new[] { (0.10f, 6f), (0.19f, -9f), (0.28f, 5f) }) Add(on, new TorusMesh { InnerRadius = round - 0.035f, OuterRadius = round + 0.02f, Rings = 28, RingSegments = 6 }, rope, new Vector3(0, high, 0), new Vector3(turn, 0, turn));
+        for (var i = 0; i < 4; i++) { var a = i * Mathf.Tau / 4 + 0.5f; Post(on, Bark, 0.012f, 0.03f, 0.3f, Round(a, round + 0.45f, 0.13f), new Vector3(Mathf.Sin(a) * -20, 0, Mathf.Cos(a) * 20), 6); Post(on, rope, 0.012f, 0.012f, 0.5f, Round(a, round + 0.22f, 0.18f), new Vector3(Mathf.Sin(a) * 78, 0, -Mathf.Cos(a) * 78), 5); }
+    }
+
     /// <summary>A place to work at.</summary>
     public static void Station(Node3D on, string station)
     {

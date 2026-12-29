@@ -15,6 +15,7 @@ client/game/models/stand_ins/
 # What the lands hide, and where. This repository is public and these must never be in it: src/Soulbound.Rules/Secrets.cs.
 data/private/
 
-# The certificate of a gate on this machine, should anybody keep it here
+# The certificate and the pass of a gate on this machine, should anybody keep it here
 gate.pfx
 gate.cer
+region.pass

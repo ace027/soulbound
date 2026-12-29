@@ -6,7 +6,7 @@ namespace Soulbound.Accounts.Tests;
 /// <summary>What every keeper of accounts must do, whether it writes to a database or not.</summary>
 public abstract class StoreTests
 {
-    protected abstract Task<IAccounts> New(TimeSpan? entryLasts = null);
+    protected abstract Task<IKept> New(TimeSpan? entryLasts = null);
     private static readonly byte[] Password = [1, 2, 3];
     private static async Task<Guid> Named(IAccounts a, string signIn, string name) { var who = await a.Make(signIn, Password); Assert.Equal(Called.Done, await a.Call(who!.Id, name, SoulNames.Key(name))); return who.Id; }
 
@@ -51,11 +51,36 @@ public abstract class StoreTests
         var a = await New(); var id = await Named(a, "ada", "Ada"); var e = await a.Enter(id); await a.Keep(e!, new([1], [2])); Assert.True(await a.Delete("ada")); Assert.False(await a.Delete("ada"));
         Assert.Null(await a.Find("ada")); Assert.Null(await a.Look(e!.Id)); Assert.Null(await a.Kept(id)); Assert.False(await a.Keep(e, new([1], [2]))); await Named(a, "ada", "Ada");
     }
+
+    public virtual async Task WishesAndBlocksAreKept()
+    {
+        var a = await New(); var ada = await Named(a, "ada", "Ada"); var eve = await Named(a, "eve", "Eve"); var (wishes, blocked) = await a.Wishes(ada); Assert.Equal(default, wishes); Assert.Empty(blocked);
+        await a.Wish(ada, new(Whispers.Known, true)); await a.Wish(ada, new(Whispers.None, false, true)); await a.Block(ada, eve, true); await a.Block(ada, eve, true); await a.Block(ada, Guid.NewGuid(), true); (wishes, blocked) = await a.Wishes(ada); Assert.Equal(new(Whispers.None, false, true), wishes); Assert.Equal([(eve, "Eve")], blocked);
+        Assert.Equal((eve, "Eve"), await a.Named("eve")); Assert.Null(await a.Named("zed")); await a.Unname("eve"); Assert.Equal([(eve, "?")], (await a.Wishes(ada)).Blocked); await a.Block(ada, eve, false); Assert.Empty((await a.Wishes(ada)).Blocked); await a.Block(ada, eve, true); await a.Delete("eve"); Assert.Empty((await a.Wishes(ada)).Blocked);
+    }
+
+    public virtual async Task PenaltiesHoldForTheirTime()
+    {
+        var a = await New(); var ada = await Named(a, "ada", "Ada"); Assert.Empty((await a.Penalties(ada))!); Assert.Null(await a.Penalties(Guid.NewGuid())); var e = await a.Enter(ada); await a.Penalize(ada, Penalty.Mute, TimeSpan.FromMilliseconds(300)); Assert.NotNull(await a.Look(e!.Id));
+        var mute = Assert.Single((await a.Penalties(ada))!); Assert.Equal(Penalty.Mute, mute.What); await Task.Delay(500); Assert.Empty((await a.Penalties(ada))!); await a.Penalize(ada, Penalty.World, null); Assert.Null((await a.Penalties(ada))!.Single().Until); Assert.Null(await a.Look(e.Id));
+        // A mistake can be taken back, for this soul alone.
+        var eve = await Named(a, "eve", "Eve"); await a.Penalize(eve, Penalty.Account, null); await a.Lift(ada); Assert.Empty((await a.Penalties(ada))!); Assert.Single((await a.Penalties(eve))!); Assert.NotNull(await a.Enter(ada));
+    }
+
+    public virtual async Task AReportWaitsForAPersonAndIsThenForgotten()
+    {
+        var a = await New(); var ada = await Named(a, "ada", "Ada"); var eve = await Named(a, "eve", "Eve"); var bob = await Named(a, "bob", "Bob"); var t = DateTime.UtcNow; KeptLine Line(Guid who, string name, string text, int s, bool about = false) => new(t.AddSeconds(s), who, name, Channel.World, text, about);
+        Assert.Null(await a.Next()); var one = await a.Report(ada, eve, Reason.Insult, [Line(bob, "Bob", "before", 0), Line(eve, "Eve", "it", 1, true)]); await a.Add(one, Line(ada, "Ada", "after", 2)); var two = await a.Report(bob, eve, Reason.Name, []); await a.Penalize(eve, Penalty.Mute, TimeSpan.FromHours(1));
+        var r = (await a.Next())!; Assert.Equal((one, Reason.Insult, eve, "Eve", 2), (r.Id, r.Why, r.About, r.Name, r.Reports)); Assert.Equal([("Bob", "before", false), ("Eve", "it", true), ("Ada", "after", false)], r.Lines.Select(l => (l.Name, l.Text, l.About))); Assert.Equal(Penalty.Mute, Assert.Single(r.Before).What); Assert.Equal(two, (await a.Next(one))!.Id);
+        // Whoever has their account deleted is gone from other people's reports too.
+        await a.Delete("bob"); Assert.Null(await a.Next(one)); Assert.Equal(["it", "after"], (await a.Next())!.Lines.Select(l => l.Text)); await a.Settle(one); Assert.Null(await a.Next()); await a.Add(one, Line(ada, "Ada", "late", 3));
+        var three = await a.Report(ada, eve, Reason.Spam, [Line(eve, "Eve", "x", 5, true)]); Assert.Equal(0, await a.Sweep(DateTime.UtcNow.AddDays(89))); Assert.Equal(2, await a.Sweep(DateTime.UtcNow.AddDays(91))); Assert.Null(await a.Next()); Assert.True(three > one);
+    }
 }
 
 public class PassingStoreTests : StoreTests
 {
-    protected override Task<IAccounts> New(TimeSpan? entryLasts = null) => Task.FromResult<IAccounts>(new PassingAccounts(entryLasts));
+    protected override Task<IKept> New(TimeSpan? entryLasts = null) => Task.FromResult<IKept>(new PassingAccounts(entryLasts));
     [Fact] public override Task AnAccountHasOneSoulAndASignInNameIsThereOnce() => base.AnAccountHasOneSoulAndASignInNameIsThereOnce();
     [Fact] public override Task ANameIsGivenOnceAndNobodyElseCanHaveOneLikeIt() => base.ANameIsGivenOnceAndNobodyElseCanHaveOneLikeIt();
     [Fact] public override Task OnlyTheNewestEntryIsGood() => base.OnlyTheNewestEntryIsGood();
@@ -63,11 +88,14 @@ public class PassingStoreTests : StoreTests
     [Fact] public override Task ASoulIsKeptAndAnOlderEntryCantWriteOverIt() => base.ASoulIsKeptAndAnOlderEntryCantWriteOverIt();
     [Fact] public override Task AModeratorCanTakeANameAway() => base.AModeratorCanTakeANameAway();
     [Fact] public override Task AnOwnerCanHaveEverythingDeleted() => base.AnOwnerCanHaveEverythingDeleted();
+    [Fact] public override Task WishesAndBlocksAreKept() => base.WishesAndBlocksAreKept();
+    [Fact] public override Task PenaltiesHoldForTheirTime() => base.PenaltiesHoldForTheirTime();
+    [Fact] public override Task AReportWaitsForAPersonAndIsThenForgotten() => base.AReportWaitsForAPersonAndIsThenForgotten();
 }
 
 public class PostgresStoreTests(TestPostgres postgres) : StoreTests, IClassFixture<TestPostgres>
 {
-    protected override async Task<IAccounts> New(TimeSpan? entryLasts = null) => await PostgresAccounts.Open(postgres.New(), entryLasts);
+    protected override async Task<IKept> New(TimeSpan? entryLasts = null) => await PostgresAccounts.Open(postgres.New(), entryLasts);
     [PostgresFact] public override Task AnAccountHasOneSoulAndASignInNameIsThereOnce() => base.AnAccountHasOneSoulAndASignInNameIsThereOnce();
     [PostgresFact] public override Task ANameIsGivenOnceAndNobodyElseCanHaveOneLikeIt() => base.ANameIsGivenOnceAndNobodyElseCanHaveOneLikeIt();
     [PostgresFact] public override Task OnlyTheNewestEntryIsGood() => base.OnlyTheNewestEntryIsGood();
@@ -75,6 +103,9 @@ public class PostgresStoreTests(TestPostgres postgres) : StoreTests, IClassFixtu
     [PostgresFact] public override Task ASoulIsKeptAndAnOlderEntryCantWriteOverIt() => base.ASoulIsKeptAndAnOlderEntryCantWriteOverIt();
     [PostgresFact] public override Task AModeratorCanTakeANameAway() => base.AModeratorCanTakeANameAway();
     [PostgresFact] public override Task AnOwnerCanHaveEverythingDeleted() => base.AnOwnerCanHaveEverythingDeleted();
+    [PostgresFact] public override Task WishesAndBlocksAreKept() => base.WishesAndBlocksAreKept();
+    [PostgresFact] public override Task PenaltiesHoldForTheirTime() => base.PenaltiesHoldForTheirTime();
+    [PostgresFact] public override Task AReportWaitsForAPersonAndIsThenForgotten() => base.AReportWaitsForAPersonAndIsThenForgotten();
 
     [PostgresFact]
     public async Task AccountsOutliveAHardStopOfTheDatabase()

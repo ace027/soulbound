@@ -132,6 +132,20 @@ The rules are in `Taming.cs` and `LiveTaming.cs`, the numbers in `spec.taming`. 
 - **Saved:** companions, the mount and friends belong to the life, so they survive a damaged place. Where they stand and what they were doing is saved with the place.
 - **What isn't there yet:** a riding pose, sounds, more tameable beasts, skills for companions, Calming Incense, and what Gentle Hands, Second Chance and Loaded Dice do for taming.
 
+## Traps
+
+The rules are in `LiveTraps.cs`, the numbers in `spec.traps`, and what each trap does is with it in `items.json`. The client (`Traps.cs`) knows where they lie and says who stepped on one.
+
+- **The Snare** needs no skill: one oak and one linen make three at a workbench, and the stalls sell it. It holds the first foe that steps on it for 2 s, with the same bind that skills use, and does no damage. A foe that is held can still strike.
+- **The Spike Trap** needs Trap Making, which comes with 15 creatures caught. One iron and one oak make three. It strikes with power 6 as well, and its quality changes that. The weapon in your hand, your techniques and your luck don't.
+- **Laying:** use it from the belt (X), or from the bag with "Lay it here". It takes 3 s, never in a fight, and moving stops it without losing the trap. Three lie at once. A fourth is laid too, and the oldest falls apart. E takes one up again in 2 s.
+- **Who sets one off:** any creature that can fight, also one that minds its own business. A friend, a companion, a spirit, townspeople and the town's guards never do, not even in a fight with you. Those who come for a bounty do: they run to where they last saw you, so a trap on the way is a good play. A foe is caught once in a fight, and control wears off as with any other: half as long the second time, half as long on a champion.
+- **What it counts as:** a blow of yours, so it starts the fight, and whoever it hits remembers. Each creature teaches once, and only if the trap really held it.
+- **The raiders' snares:** three around their camp in the west, two in the dungeon's first room, with a rag on a stick. They are seen from 8 m. Whoever steps in is held for 2 s, unhurt, and the raiders come. Leap over them, walk around, or take them (E) while nobody fights you. They are back when a raider is, but one that you took only after a day of the world, because three snares a minute would be worth more than any craft.
+- **Being held** is said four ways: a caption, the word over you, the line with the seconds, and the rope around your feet for as long as it holds.
+- **Saved** with the place. If the land has changed, your traps are back in your bag.
+- **What isn't there yet:** Trap Master, whose trap holds a weave (step 8), traps in a dungeon of your own and against other players (step 9), Danger Sense warning of traps, the server for two players, and sounds.
+
 ## The dangers of the land
 
 The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards` and `spec.environmentalDangers`. The Sunfields have two: lightning, which strikes a spot, and heat, which creeps in. At danger tier 1 one comes about every fifty hours of play outdoors, so use `--dangers` to see them, or start the game with `--danger=lightning` or `--danger=heat`: then one comes every few seconds, and nothing is saved.
@@ -372,6 +386,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--dangers`: lets lightning and heat come, steps aside, stands in it, runs to the town, and prints what worked. It also closes and opens the game while each is on its way. `--dangers-shots=FOLDER` saves pictures; add `--only=lightning-marked` for one of them.
 - `--water`: swims, dives, nearly drowns, drowns, falls into the river and walks its bottom as a Dwarf, and prints what worked. `--water-shots=FOLDER` saves pictures.
 - `--taming`: sneaks up to a boar, befriends and tames it, fights beside it, looks after it, rides, closes and opens the game, and prints what worked. `--taming-shots=FOLDER` saves pictures; add `--only=riding,two` for some of them.
+- `--traps`: lays, takes up and saves traps, catches boars, earns Trap Making, makes a Spike Trap, and steps into the raiders' snares, leaps over one and takes one. `--trap-shots=FOLDER` saves pictures; without a graphics card use lavapipe (`--rendering-driver vulkan`), because the ground has to be seen. `--no-snares` with `--delve` leaves the raiders' out, to compare.
 - `--companions=1` (or 2): starts with companions that follow, to try them at once. With `--delve --unaided --trained` it measures the dungeon with them, and `--plain` makes a bot that only strikes, guards and dodges, and `--tended` makes companions whole after every fight.
 - `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
 - `--crafting`: takes something at every spot, works at every station, eats, takes apart, mends, and uses the new potions. `--crafting-shots=FOLDER` saves pictures of the spots (by material), the stations and their pages, for example `--only=forge,forge-page`.
@@ -399,7 +414,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--studio=FOLDER`: pictures of the Slime, the Mimic, the chest and the Wisp Swarm on a plain stage, without building the world.
 - `--model=FOLDER`: saves the Human (or another race, with `--race=elf`) from all sides, near and far, plus a sheet of every move, in the game's own light, and at night, at sunset and in rain.
 - `run-save-test.py` (beside this file) plays with the game closed, killed and opened again in the middle, and checks that nothing differs from playing in one go. `--only fight,fallen` for some of it. It takes about ten minutes on four cores.
-- `--save=FOLDER`: keeps the soul in that folder. Without it, the tests and test starts save nothing and never touch your own soul. `--continue` skips the start screen, `--leave=S` closes after S seconds of play, `--crash=S` stops dead, `--away=S` pretends S seconds passed while closed, and `--saving=STEP` plays one sitting of the test above (`--saving-shots=FOLDER` takes its pictures, with `--fixed-fps 60`).
+- `--save=FOLDER`: keeps the soul in that folder. Without it, the tests and test starts save nothing and never touch your own soul: any option that isn't listed as harmless in `Saving.cs` counts as a test start. `--continue` skips the start screen, `--leave=S` closes after S seconds of play, `--crash=S` stops dead, `--away=S` pretends S seconds passed while closed, and `--saving=STEP` plays one sitting of the test above (`--saving-shots=FOLDER` takes its pictures, with `--fixed-fps 60`).
 - `--trained`: a test start whose first life knows Parry, Power Strike and Battle Cry. Works with the others, for example `--delve`.
 - `--spells`: `--trained`, and the life also knows the three bolts. Works with the others, for example `--delve`.
 - `--knows=feint,counterblow`: the first life also starts with these skills. Works with the others, for example `--trained --delve`.

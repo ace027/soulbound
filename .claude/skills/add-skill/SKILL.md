@@ -154,3 +154,5 @@ If one of the skills is for something else than the others, such as a spell, als
 | The dungeon run said every bot was stuck | `GODOT` wasn't set. The script now stops |
 | A check of "10% more damage" failed now and then | Blows vary by 15% either way. The trials use `EvenLuck`, so compare one blow with one blow and check the exact ratio with `Times`. Never widen the limits |
 | Pictures took minutes | Draw only the frames that are saved, as `Picture` does |
+| Simulator tests failed with "unknown bot action" | `assumed.bots.actionTags` is also the list of what bots may choose to do. The tags of a deed that only the played game knows belong to its own block in `spec` |
+| A new thing pushed the potions off the belt | The belt shows the first four in the order of `items.json`, so new things go after the potions |
