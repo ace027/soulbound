@@ -82,7 +82,9 @@ public sealed class RaceBodyDef
     /// <summary>What it takes of anything that hits everyone in an area.</summary>
     public double? AreaTaken { get; set; }
     public bool? Drowns { get; set; }
-    /// <summary>Guards and soldiers strike it on sight from this near, and Wyrm Hunters look for it. Left out: neither.</summary>
+    /// <summary>
+    /// Guards and soldiers strike it on sight from this near, but nobody who comes to trade at the gate and leaves again. Wyrm Hunters look for it. Left out: neither.
+    /// </summary>
     public double? HuntedMeters { get; set; }
     public bool? WyrmHunters { get; set; }
     /// <summary>In-game days of play that one winding lasts, and how fast it still moves and acts when it has run down.</summary>
@@ -429,7 +431,7 @@ public sealed class RaceSnatches { public double Seconds { get; set; } public st
 /// <summary>Only in peace. The other body's limits count while it is worn, its gear waits meanwhile, and health keeps its share.</summary>
 public sealed class RaceShifts { public double Seconds { get; set; } public RaceBodyDef Into { get; set; } = new(); }
 public sealed class RaceSheds { public double Below { get; set; } public double Takes { get; set; } public double Seconds { get; set; } }
-/// <summary>More: always. PerTome and Most: for each tome read, up to that. AtCoin: the hoard at which it reaches Most, in even steps. Aspect: the more is dealt as this one, whatever the spell is.</summary>
+/// <summary>More: always. PerTome and Most: for each tome read, up to that. AtCoin: the worth of the hoard at which it reaches Most, in even steps. Aspect: the more is dealt as this one, whatever the spell is.</summary>
 public sealed class RaceSpells
 {
     public double More { get; set; } public double PerTome { get; set; } public double AtCoin { get; set; } public double Most { get; set; }

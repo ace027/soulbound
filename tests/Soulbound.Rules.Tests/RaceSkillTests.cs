@@ -307,6 +307,7 @@ public class RaceSkillTests
     {
         (bool, bool, bool?) Seen(params string[] forms) { var n = Born("wyrmling", forms).Now; return (n.Hunted(25), n.Hunted(9), n.Body.WyrmHunters); }
         Assert.Equal((true, true, true), Seen()); Assert.Equal((false, false, true), Seen("elder_dragon")); Assert.Equal((false, true, true), Seen("sage_wyrm")); Assert.Equal((false, false, false), Seen("sage_wyrm", "dragon_in_guise")); Assert.False(Born("drake").Now.Hunted(1));
+        var (_, young) = Born("wyrmling"); Assert.False(young.Hunted(9, toTrade: true)); Assert.Equal((true, false, true), (young.WyrmHuntersCome(false, false), young.WyrmHuntersCome(true, false), young.WyrmHuntersCome(true, true))); Assert.False(Born("wyvern").Now.WyrmHuntersCome(false, true));
     }
 
     [Fact]
@@ -321,7 +322,7 @@ public class RaceSkillTests
     [Fact]
     public void WordsTomesAndGoldMakeSpellsStronger()
     {
-        var (_, now) = Born("wyrmling", "wise_wyrmling", "lorebound_wyrmling", "hoard_dragon"); Assert.Equal((1, 0), now.Spells); now.Record.Tomes = 12; Assert.Equal(1.12, now.Spells.Times, 9); now.Record.Hoard = 5000; Assert.Equal(1.15, now.Spells.Times, 9); now.Record.Hoard = 1e6; now.Record.Tomes = 99; Assert.Equal(1.3, now.Spells.Times, 9);
+        var (_, now) = Born("wyrmling", "wise_wyrmling", "lorebound_wyrmling", "hoard_dragon"); Assert.Equal((1, 0), now.Spells); now.Record.Tomes = 12; Assert.Equal(1.12, now.Spells.Times, 9); now.Record.Hoard = 1500; Assert.Equal(1.15, now.Spells.Times, 9); now.Record.Hoard = 1e6; now.Record.Tomes = 99; Assert.Equal(1.3, now.Spells.Times, 9);
         Assert.Equal((1.3, 0.5), Born("wyrmling", "dragon_sage").Now.Spells); Assert.True(now.Senses("treasure", 40, false));
         var (_, mage) = Born("dragonblood", "dragon_mage", "flame_adept"); Assert.Equal(("fire", 0.1), mage.SpellsAdd); Assert.Equal((3, 4, 1), (mage.MotesFor(4, ["fire"]), mage.MotesFor(4, ["water"]), mage.MotesFor(1, ["fire"]))); Assert.Equal((1, 0), mage.Spells);
     }

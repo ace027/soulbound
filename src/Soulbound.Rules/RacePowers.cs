@@ -15,7 +15,7 @@ public sealed class RaceRecord
     public int Souls { get; set; }
     /// <summary>The share of a winding that is left, for a body that runs down.</summary>
     public double Wound { get; set; } = 1;
-    /// <summary>Tomes read in this life, and the coin that lies in the hoard.</summary>
+    /// <summary>Tomes read in this life, and what the hoard is worth: its coin, and materials and gear at the listed price. The hoard ends with the life.</summary>
     public int Tomes { get; set; }
     public double Hoard { get; set; }
     /// <summary>It wears its other body.</summary>
@@ -157,7 +157,11 @@ public sealed class RacePowers(LifeState life, RaceRecord record)
     /// <summary>The seconds that changing bodies takes, or null if it can't now. The caller changes <see cref="RaceRecord.Shifted"/> when they are over.</summary>
     public double? Shifts(bool inFight) => inFight ? null : All(s => s.Shifts).LastOrDefault()?.Seconds;
     /// <summary>Whether guards and soldiers strike it on sight from here.</summary>
-    public bool Hunted(double meters) => Body.HuntedMeters is { } near && meters <= near;
+    /// <param name="toTrade">It is on the way to the trader outside the gate, or back, as somebody who is Hunted may be.</param>
+    public bool Hunted(double meters, bool toTrade = false) => !toTrade && Body.HuntedMeters is { } near && meters <= near;
+    /// <summary>Whether Wyrm Hunters come for it. They announce themselves and can be escaped, like a bounty patrol.</summary>
+    /// <param name="bounty">It has a bounty of its own.</param>
+    public bool WyrmHuntersCome(bool peacefulVow, bool bounty) => Body.WyrmHunters == true && (!peacefulVow || bounty);
 
     // ---- health ----------------------------------------------------------------------------------------------------
 

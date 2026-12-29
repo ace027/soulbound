@@ -287,7 +287,7 @@
     {"id": "draconic_tongue", "number": 448, "race": "wyrmling", "form": "wise_wyrmling", "kind": "social", "body": {"speaks": true}},
     {"id": "wing_buffet", "number": 960, "race": "wyrmling", "form": "fledgling_dragon", "needs": "dragonkin", "kind": "active", "pays": "will", "power": 22, "tags": ["wind", "melee"], "meters": 8, "degrees": 90, "everyone": true, "staggers": true, "effects": [{"does": "push", "price": 0}]},
     {"id": "lore_hoard", "number": 961, "race": "wyrmling", "form": "lorebound_wyrmling", "kind": "passive", "spells": {"perTome": 0.01, "most": 0.3}},
-    {"id": "hoard_sense", "number": 449, "race": "wyrmling", "form": "hoard_dragon", "kind": "sense", "spells": {"atCoin": 10000, "most": 0.3}, "senses": {"what": "treasure", "meters": 50}},
+    {"id": "hoard_sense", "number": 449, "race": "wyrmling", "form": "hoard_dragon", "kind": "sense", "spells": {"atCoin": 3000, "most": 0.3}, "senses": {"what": "treasure", "meters": 50}},
     {"id": "draconic_fury", "number": 450, "race": "wyrmling", "form": "warwyrm", "needs": "dragonkin", "kind": "passive", "changes": "wyrmling", "killReadies": true},
     {"id": "word_of_power", "number": 451, "race": "wyrmling", "form": "dragon_sage", "kind": "passive", "spells": {"more": 0.3, "castsLonger": 0.5}},
     {"id": "hoard_ward", "number": 962, "race": "wyrmling", "form": "treasure_wyrm", "kind": "passive", "waits": "raids on a hoard (step 9)"},
