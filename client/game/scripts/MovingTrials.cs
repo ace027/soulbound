@@ -48,7 +48,7 @@ public partial class Main
             var took = 1 - _fight.Life.Hp / Full(); Check($"a fall of {meters:0} m takes {took:P0}", Math.Abs(took - share) < 0.02); if (share > 0.4) await Save("fell");
         }
         Fresh(0, -40); await Once(new Intent { Jump = true }, 1.5f); Check("a jump hurts nobody", _fight.Life.Hp >= Full());
-        Fresh(0, -40); _player.Carry(_player.Position + Vector3.Up * 16); await Run(4, until: () => _fallen is not null); Check("a fall of 16 m is the last one", _fight.Fallen && _fallen is not null && _fight.KilledBy is null); _fight.Revive(); Rescue(); await Run(2);
+        Fresh(0, -40); _player.Carry(_player.Position + Vector3.Up * 16); await Run(4, until: () => _fallen is not null); Check("a fall of 16 m is the last one", _fight.Fallen && _fallen is not null && _fight.KilledBy is null && _fight.EndedBy == DeathCause.Fall); _fight.Revive(); Rescue(); await Run(2);
 
         // Sneaking up.
         Fresh(0, 6); await Run(0.2f); Check("upright at 6 m it comes at once", boar.Angry);

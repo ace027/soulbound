@@ -184,7 +184,7 @@ public partial class DriftScreen : CanvasLayer
         var title = Ui.Centered(Hud.Title, 36, Hud.Ink); title.Text = Say("title", race, region);
         var line = Ui.Centered(Hud.Body, 13, Hud.Dim); line.Text = Ui.Word(_content, "life_line", race, life.LifeLevel, Eulogy.TimeLived(_content, life.PlayMinutes));
         var middle = Hud.Stack<VBoxContainer>(8, title, line, Gap(8)); middle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        foreach (var told in Eulogy.Tell(_content, life, _soul.KilledBy)) { var l = Ui.Centered(Hud.Title, 19, new Color("dde3f0")); l.Text = told; _eulogy.Add(l); middle.AddChild(l); }
+        foreach (var told in Eulogy.Tell(_content, life, _soul.KilledBy, _soul.EndedBy)) { var l = Ui.Centered(Hud.Title, 19, new Color("dde3f0")); l.Text = told; _eulogy.Add(l); middle.AddChild(l); }
         middle.AddChild(Gap(4)); middle.AddChild(Ui.Header(Ui.Word(_content, "chronicle"), Hud.Gold, 2)); middle.AddChild(Gap(8));
         middle.AddChild(_death = DeathCard());
 

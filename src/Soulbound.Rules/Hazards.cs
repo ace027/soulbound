@@ -70,6 +70,8 @@ public sealed class Hazards
     public event Action<ComingHazard>? Struck;
     /// <summary>Sidestepped, or stopped in time.</summary>
     public event Action<ComingHazard>? Avoided;
+    /// <summary>It came, and this life takes no harm from its kind.</summary>
+    public event Action<ComingHazard>? Ignored;
 
     private double NextDue() => -Math.Log(1 - _rng.NextDouble());
 
@@ -84,7 +86,7 @@ public sealed class Hazards
 
         _risk = 0; _dueAt = NextDue();
         var sudden = _rng.NextDouble() < Spec.SuddenShare; var region = here.Region == Spec.AnyRegion ? Spec.Regions.Values.ElementAt(_rng.Next(Spec.Regions.Count)) : Spec.Regions[here.Region];
-        var id = sudden ? region.Sudden : region.Creeping; if (Ignores(_life, id)) return;
+        var id = sudden ? region.Sudden : region.Creeping; if (Ignores(_life, id)) { Ignored?.Invoke(new ComingHazard(id, sudden, tier, 0)); return; }
         SecondsLeft = !sudden ? Spec.CreepingSeconds : LifeEngine.IsActive(_life, "weather_sense") ? Spec.WeatherSenseWarningSeconds : Spec.SuddenWarningSeconds;
         Coming = new ComingHazard(id, sudden, tier, SecondsLeft); Announced?.Invoke(Coming);
     }

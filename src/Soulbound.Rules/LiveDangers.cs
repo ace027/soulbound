@@ -4,6 +4,7 @@ namespace Soulbound.Rules;
 public sealed partial class LiveCombat
 {
     private readonly SavedLuck? _hazardDice;
+    private string? _endedBy, _lastHazard;
 
     /// <summary>What is on its way, and how long until it comes. Null when no dice were given, and then nothing ever comes.</summary>
     public Hazards? Dangers { get; }
@@ -33,14 +34,14 @@ public sealed partial class LiveCombat
             if (Sheltered && Lingers) { Life.LingeringDamage = 0; Treated?.Invoke(); }
             LifeEngine.PassHazardTime(Life, seconds); if (Fallen) Dangers?.Clear(); else Dangers?.Advance(seconds, Outside with { InFight = InFight });
         }
-        if (before > Life.Hp) { var damage = before - Life.Hp; Life.Hp = before; Suffers(damage); LandHurt?.Invoke(damage); }
+        if (before > Life.Hp) { var damage = before - Life.Hp; Life.Hp = before; Suffers(damage, _lastHazard); LandHurt?.Invoke(damage); }
     }
 
     /// <summary>Harm that no creature does and no guard, armor or shield stops.</summary>
-    private void Suffers(double damage)
+    private void Suffers(double damage, string? cause)
     {
-        var most = LifeEngine.Derive(Life).MaxHp; Life.Hp = Math.Max(GiftKeepsStanding(null, damage) ? 1 : 0, Life.Hp - damage); StepOut(); Wake(); StopCasting(); StopTaking();
+        var most = LifeEngine.Derive(Life).MaxHp; Life.Hp = Math.Max(GiftKeepsStanding(null, damage, cause) ? 1 : 0, Life.Hp - damage); StepOut(); Wake(); StopCasting(); StopTaking();
         if (InFight) { _result.DamageTaken += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / most); }
-        if (Fallen) Falls(null);
+        if (Fallen) Falls(null, cause);
     }
 }

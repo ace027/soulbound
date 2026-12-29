@@ -10,6 +10,7 @@ public sealed class Draw
     public double Gte { get; set; }
     public double? LivedAtLeastMinutes { get; set; } // and then died, as with the two below
     public double? LivedUnderMinutes { get; set; }
+    public string? DiedOf { get; set; }              // "fall", "drowning", or "weather" for heat, cold and storm
     public int? SameDeathTimes { get; set; }         // deaths to the damage type that ended this life, over the soul's whole past
 }
 
@@ -50,10 +51,14 @@ public sealed record BirthrightOption(BirthrightDef Birthright, bool NeverHeld, 
 /// <summary>The three birthrights dealt to a soul, and the odds behind them.</summary>
 public sealed record BirthrightDeal(IReadOnlyList<BirthrightOption> Options, IReadOnlyList<(string Group, double Chance)> GroupOdds);
 
+/// <summary>What can end a life besides a creature. The third kind is a hazard, under its own id.</summary>
+public static class DeathCause { public const string Fall = "fall", Drowning = "drowning"; }
+
 /// <summary>What the last life says about the next birthright.</summary>
 /// <param name="Life">The life that ended, or null before the first.</param>
 /// <param name="Answers">The groups a new soul's answers favor, one entry for each time.</param>
-public sealed record PastLife(LifeState? Life, string? KilledBy, IReadOnlyList<string> Answers);
+/// <param name="EndedBy">What ended it when no creature did: a <see cref="DeathCause"/> or a hazard's id.</param>
+public sealed record PastLife(LifeState? Life, string? KilledBy, IReadOnlyList<string> Answers, string? EndedBy = null);
 
 /// <summary>How a birthright is chosen (Birthrights tab): weigh, roll a rarity for each option, deal three from different groups, pick one.</summary>
 public static class Birthrights
@@ -99,7 +104,7 @@ public static class Birthrights
                 foreach (var d in b.DrawnBy)
                 {
                     var by = d.Karma is { } karma ? 1 + c.Config.Spec.Pvp.MaxKarmaTilt * Pvp.KarmaPull(c.Config.Assumed.SharedWorld.Karma, karma == "mercy" ? soul.Mercy : soul.Cruelty)
-                        : Fits(c, soul, life, past.KilledBy, d) ? asm.DrawnByMultiplier : 1;
+                        : Fits(c, soul, life, past, d) ? asm.DrawnByMultiplier : 1;
                     w *= by; drawn |= by > 1.1;   // a trace of karma is not worth telling
                 }
             if (!soul.BirthrightsHeld.Contains(b.Id)) w *= spec.UnknownMultiplier;
@@ -107,16 +112,17 @@ public static class Birthrights
         }
     }
 
-    private static bool Fits(ContentSet c, SoulRecord soul, LifeState life, string? killedBy, Draw d)
+    private static bool Fits(ContentSet c, SoulRecord soul, LifeState life, PastLife past, Draw d)
     {
-        var killer = killedBy is null ? null : c.Creatures.GetValueOrDefault(killedBy);
+        var killer = past.KilledBy is null ? null : c.Creatures.GetValueOrDefault(past.KilledBy);
         if (d.Affinity is { } tag) return life.Current.Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Take(c.Config.Assumed.Birthrights.TopAffinities).Any(kv => kv.Key == tag);
         if (d.KillerTag is { } kind) return killer?.Tags.Contains(kind) == true;
         if (d.Counter is { } counter) return life.Counter(counter) >= d.Gte;
-        if (killer is null) return false;   // the rest are about how a life was cut off
+        if (d.DiedOf is { } cause) return past.EndedBy == cause || cause == "weather" && past.EndedBy is { } hazard && c.Config.Spec.Hazards.Kinds.TryGetValue(hazard, out var h) && h.Weather;
+        if (killer is null && past.EndedBy is null) return false;   // the rest are about how a life was cut off
         if (d.LivedAtLeastMinutes is { } min) return life.PlayMinutes >= min;
         if (d.LivedUnderMinutes is { } max) return life.PlayMinutes < max;
-        return d.SameDeathTimes is { } times && soul.DeathsByType.GetValueOrDefault(DamageType(killer)) >= times;
+        return killer is not null && d.SameDeathTimes is { } times && soul.DeathsByType.GetValueOrDefault(DamageType(killer)) >= times;
     }
 
     private static double[] RarityChances(ContentSet c, RaceDef race, PastLife past)
@@ -202,8 +208,8 @@ public static class LiveCounters
 {
     public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left", HeavyHits = "heavy_hits",
         BlocksAnswered = "blocks_answered", Recoveries = "recoveries", BlowsBaited = "blows_baited",
-        HitsNearDeath = "hits_near_death", KillsNearDeath = "kills_near_death", KillsFromBehind = "kills_from_behind", UnarmedKills = "unarmed_kills", LosingFightsEscaped = "losing_fights_escaped", AttacksDodged = "attacks_dodged", SpellsTaken = "spells_taken", UnseenMinutes = "unseen_minutes", MetersSwum = "meters_swum", NearlyDrowned = "nearly_drowned", Drowned = "drowned";
-    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned, Drowned];
+        HitsNearDeath = "hits_near_death", KillsNearDeath = "kills_near_death", KillsFromBehind = "kills_from_behind", UnarmedKills = "unarmed_kills", LosingFightsEscaped = "losing_fights_escaped", AttacksDodged = "attacks_dodged", SpellsTaken = "spells_taken", UnseenMinutes = "unseen_minutes", MetersSwum = "meters_swum", NearlyDrowned = "nearly_drowned";
+    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned];
     /// <summary>Finished casts of a spell.</summary>
     public static string Casts(string spell) => $"casts_{spell}";
     /// <summary>The kinds of foes a heavy swing has landed on.</summary>

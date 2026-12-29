@@ -45,7 +45,7 @@ public partial class Main
         _player.Place(_world.On(Land.Town.X + 1.5f, Land.Town.Y + 11), 0); await Run(0.1f); Check("the town stops it in time", land.Coming is null && !_fight.Lingers && _fight.Life.Hp > Full() * 0.5);
         Comes("heat"); await Run(31, () => new Intent { Move = new Vector3(Mathf.Sin((float)_fight.Time), 0, Mathf.Cos((float)_fight.Time)) }, () => land.Coming is null); took = 1 - _fight.Life.Hp / Full(); Check($"nobody sidesteps the heat: {took:P0}", Math.Abs(took - 0.1) < 0.005);
 
-        Comes("lightning_strike"); _fight.Life.Hp = Full() * 0.05; await Run(4, until: () => _fallen is not null); Check("a hazard can end a life", _fight.Fallen && _fallen is not null && _fight.KilledBy is null && land.Coming is null); _fight.Revive(); Rescue(); await Run(0.2f); Check("a revival ends what lingers", !_fight.Lingers);
+        Comes("lightning_strike"); _fight.Life.Hp = Full() * 0.05; await Run(4, until: () => _fallen is not null); Check("a hazard can end a life", _fight.Fallen && _fallen is not null && _fight.KilledBy is null && _fight.EndedBy == "lightning_strike" && land.Coming is null); _fight.Revive(); Rescue(); await Run(0.2f); Check("a revival ends what lingers", !_fight.Lingers);
         _fight.Life.LingeringDamage = 1; Fresh(); _fight.Life.LingeringDamage = 1; await Run(0.2f); var field2 = _fight.Lingers; Stand(_world.Shrines[0] + new Vector3(1.5f, 0, 3), 0); await Run(0.2f); Check("the old wayshrine ends it too", field2 && !_fight.Lingers);
         await Run(0.2f); Descend(); await Run(1); land.Clear(); land.Advance(1e7, outside with { Safe = true }); await Run(3); Check("nothing comes underground", land.Coming is null);
         GD.Print(bad == 0 ? "Everything worked." : $"{bad} failed."); return bad == 0 ? 0 : 1;
