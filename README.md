@@ -140,6 +140,14 @@ python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... 
 
 Reports: `reports/batch-run22.md` and `reports/world-run22.md` (the current code), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
 
+### Run 24 (Lamia and Ogre; 20 seeds, 1,000 bots; medians with 90% ranges)
+
+The two last Monsters join. The Lamia is the first Rare race, so the Rare share of the draw (20 of 100) now goes to it alone. Reports: `reports/first-lives-monsters.md`, `reports/batch-compare-run23-run24.md`.
+
+- **First lives.** Stage 2 within 25 hours: Ogre 100.0%, Lamia 97.4%. Nothing past Stage 2 can be counted yet, except the Ogre Warlord behind a locked form.
+- **Fewer lives end in Stages 3 to 5:** 32.1% to 24.8%, still a fail. Deaths: 12.9% to 11.1%. Both come from the new mix of races.
+- **Not covered:** towns that turn on Lamias and Ogres. Only the played game has guards who do.
+
 ### Run 23 (Wolf, Hawk, Serpent and Bear; 20 seeds, 1,000 bots; medians with 90% ranges)
 
 No rule changed for the old races. The first of six groups of races that the game doesn't offer yet joins the data, so later lives are drawn from 11 races instead of seven. Results before and after are therefore about different mixes of races. Reports: `reports/first-lives-beasts.md`, `reports/batch-compare-run22-run23.md`.

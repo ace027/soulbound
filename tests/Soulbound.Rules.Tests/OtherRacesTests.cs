@@ -31,6 +31,8 @@ public class OtherRacesTests
     [InlineData("hawk", 6, "beast", "weak", "uncommon", "sky_sight", 206, "sense,wind", 18)]
     [InlineData("serpent", 7, "beast", "weak", "uncommon", "venom_fang", 207, "poison,stealth", 17)]
     [InlineData("bear", 8, "beast", "average", "uncommon", "hibernate", 208, "earth,melee", 18)]
+    [InlineData("lamia", 11, "monster", "average", "rare", "coil_bind", 211, "charm,water", 16)]
+    [InlineData("ogre", 12, "monster", "strong", "uncommon", "brute_force", 212, "earth,melee", 18)]
     public void EachRaceMatchesItsRosterRow(string id, int number, string category, string start, string rarity, string skill, int skillNumber, string bonusTags, int forms)
     {
         var r = Content.Races[id];
@@ -46,6 +48,7 @@ public class OtherRacesTests
     [Theory]
     [InlineData("wolf", 80, 25, 90)]
     [InlineData("bear", 100, 30, 100)]
+    [InlineData("ogre", 140, 40, 120)]
     public void ABodyStartsWithItsNumbersTabStats(string id, double hp, double core, double resolve)
     {
         var s = LifeEngine.Derive(NewLife(id));
@@ -61,6 +64,10 @@ public class OtherRacesTests
     [InlineData("constrictor", "grapple,melee,mercy")]
     [InlineData("cave_bear", "defense,earth")]
     [InlineData("frost_bear", "cold,ice")]
+    [InlineData("siren_lamia", "charm,performance")]
+    [InlineData("marsh_lamia", "exploration,poison,water")]
+    [InlineData("ogre_brute", "melee")]
+    [InlineData("ogre_seer", "crafting,magic,scholarship,social")]
     public void ABranchOpensOnExactlyItsAffinities(string form, string tags)
     {
         foreach (var tag in Content.Tags)
@@ -76,6 +83,7 @@ public class OtherRacesTests
     [InlineData("moon_owl", Counters.NightDiscoveries, 20)]
     [InlineData("frost_bear", Counters.MinutesInTundra, 80)]
     [InlineData("grove_bear", Counters.Heals, 30)]
+    [InlineData("ogre_warlord", Counters.ChampionKills, 5)]
     public void ADeedOpensItsFormOnlyWhenDone(string form, string counter, int needed)
     {
         var l = NewLife(RaceOf(form));
@@ -88,6 +96,7 @@ public class OtherRacesTests
     {
         string[] open = [
             "dire_wolf", "shadow_wolf", "dusk_stalker", "moon_wolf", "storm_hawk", "dusk_owl", "moon_owl", "viper", "constrictor", "cave_bear", "frost_bear", "grove_bear",
+            "siren_lamia", "marsh_lamia", "ogre_brute", "ogre_seer", "ogre_warlord",
         ];
         Assert.Equal(open.Order(), Others.SelectMany(r => r.Forms).Where(f => f.Rule is not null).Select(f => f.Id).Order());
     }

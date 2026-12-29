@@ -2116,6 +2116,364 @@
       ]
     },
     {
+      "id": "lamia",
+      "number": 11,
+      "category": "monster",
+      "kind": "body",
+      "startClass": "average",
+      "rarity": "rare",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "water",
+        "charm"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "hostileInTowns": true,
+      "naturalAttackTags": [
+        "water"
+      ],
+      "lockedSkill": {
+        "id": "coil_bind",
+        "number": 211
+      },
+      "forms": [
+        {
+          "id": "siren_lamia",
+          "stage": 2,
+          "from": [
+            "lamia"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "charm",
+                "performance"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "marsh_lamia",
+          "stage": 2,
+          "from": [
+            "lamia"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "water",
+                "poison",
+                "exploration"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "silver_siren",
+          "stage": 3,
+          "from": [
+            "siren_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "bog_lamia",
+          "stage": 3,
+          "from": [
+            "marsh_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "enchantress",
+          "stage": 4,
+          "from": [
+            "silver_siren"
+          ],
+          "rule": null
+        },
+        {
+          "id": "songweaver",
+          "stage": 4,
+          "from": [
+            "silver_siren"
+          ],
+          "rule": null
+        },
+        {
+          "id": "gorgon",
+          "stage": 4,
+          "from": [
+            "bog_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "brood_mother",
+          "stage": 4,
+          "from": [
+            "bog_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "heartbinder",
+          "stage": 5,
+          "from": [
+            "enchantress"
+          ],
+          "rule": null
+        },
+        {
+          "id": "chorus_lamia",
+          "stage": 5,
+          "from": [
+            "songweaver"
+          ],
+          "rule": null
+        },
+        {
+          "id": "elder_gorgon",
+          "stage": 5,
+          "from": [
+            "gorgon"
+          ],
+          "rule": null
+        },
+        {
+          "id": "brood_matron",
+          "stage": 5,
+          "from": [
+            "brood_mother"
+          ],
+          "rule": null
+        },
+        {
+          "id": "court_lamia",
+          "stage": 6,
+          "from": [
+            "heartbinder",
+            "chorus_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "medusa",
+          "stage": 6,
+          "from": [
+            "elder_gorgon",
+            "brood_matron"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lamia_empress",
+          "stage": 7,
+          "from": [
+            "court_lamia"
+          ],
+          "rule": null
+        },
+        {
+          "id": "gorgon_queen",
+          "stage": 7,
+          "from": [
+            "medusa"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
+      "id": "ogre",
+      "number": 12,
+      "category": "monster",
+      "kind": "body",
+      "startClass": "strong",
+      "rarity": "uncommon",
+      "baseArmor": 20,
+      "affinityBonusTags": [
+        "melee",
+        "earth"
+      ],
+      "affinityBonus": 0.25,
+      "noveltyBonus": 0,
+      "basicUnlockSpeedup": 0,
+      "hostileInTowns": true,
+      "lockedSkill": {
+        "id": "brute_force",
+        "number": 212
+      },
+      "forms": [
+        {
+          "id": "ogre_brute",
+          "stage": 2,
+          "from": [
+            "ogre"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "melee"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ogre_seer",
+          "stage": 2,
+          "from": [
+            "ogre"
+          ],
+          "rule": [
+            {
+              "topAffinityAny": [
+                "magic",
+                "scholarship",
+                "social",
+                "crafting"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ogre_bruiser",
+          "stage": 3,
+          "from": [
+            "ogre_brute"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_mystic",
+          "stage": 3,
+          "from": [
+            "ogre_seer"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_warlord",
+          "stage": 4,
+          "from": [
+            "ogre_bruiser"
+          ],
+          "rule": [
+            {
+              "counter": "champion_kills",
+              "gte": 5
+            }
+          ]
+        },
+        {
+          "id": "mountain_ogre",
+          "stage": 4,
+          "from": [
+            "ogre_bruiser"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_sage",
+          "stage": 4,
+          "from": [
+            "ogre_mystic"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blood_ogre",
+          "stage": 4,
+          "from": [
+            "ogre_mystic"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_warchief",
+          "stage": 5,
+          "from": [
+            "ogre_warlord"
+          ],
+          "rule": null
+        },
+        {
+          "id": "stone_ogre",
+          "stage": 5,
+          "from": [
+            "mountain_ogre"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_hermit",
+          "stage": 5,
+          "from": [
+            "ogre_sage"
+          ],
+          "rule": null
+        },
+        {
+          "id": "blood_shaman",
+          "stage": 5,
+          "from": [
+            "blood_ogre"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_tyrant",
+          "stage": 6,
+          "from": [
+            "ogre_warchief"
+          ],
+          "rule": null
+        },
+        {
+          "id": "titanborn_ogre",
+          "stage": 6,
+          "from": [
+            "stone_ogre"
+          ],
+          "rule": null
+        },
+        {
+          "id": "lightbearer_ogre",
+          "stage": 6,
+          "from": [
+            "ogre_hermit"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ogre_khan",
+          "stage": 7,
+          "from": [
+            "ogre_tyrant"
+          ],
+          "rule": null
+        },
+        {
+          "id": "giant",
+          "stage": 7,
+          "from": [
+            "titanborn_ogre"
+          ],
+          "rule": null
+        },
+        {
+          "id": "ascended",
+          "stage": 7,
+          "from": [
+            "lightbearer_ogre"
+          ],
+          "rule": null
+        }
+      ]
+    },
+    {
       "id": "mycelium",
       "number": 17,
       "category": "spirit",
