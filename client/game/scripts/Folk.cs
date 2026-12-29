@@ -17,6 +17,8 @@ public sealed partial class Folk : Node3D
     private World _world = null!;
     private bool _set;
     public IReadOnlyList<Person> All => _all;
+    /// <summary>Who has died in this world. Nobody sees them again.</summary>
+    public Func<string, bool> Dead { get; set; } = _ => false;
 
     /// <summary>The places data/people.json names, and which way someone there looks, in degrees: 0 is north, toward the temple. Those in the town are counted from its middle.</summary>
     private static readonly Dictionary<string, (Vector2 At, float Facing)> Spots = new()
@@ -60,7 +62,7 @@ public sealed partial class Folk : Node3D
         Visible = !below; if (below) return;
         // The physics engine only knows the paving after its first steps.
         if (!_set) { if (Engine.GetPhysicsFrames() <= 2) return; _set = true; }
-        var hour = _world.Sky.Hour; foreach (var p in _all) p.Step(dt, hour, player);
+        var hour = _world.Sky.Hour; foreach (var p in _all) if (Dead(p.Def.Id)) p.Visible = false; else p.Step(dt, hour, player);
     }
 
     /// <summary>Who the player could talk to from here.</summary>

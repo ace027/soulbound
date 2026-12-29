@@ -10,10 +10,12 @@ namespace Soulbound.Game;
 public partial class Main
 {
     private readonly Dictionary<string, Tier> _tiers = [];
+    private double _forgave;
 
     private void BeginStanding(LifeState life)
     {
         _tiers.Clear(); foreach (var f in _content.Factions.Factions) _tiers[f.Id] = Reputation.TierOf(life, f.Id);
+        _forgave = life.Counter(Counters.FactionsForgave);
         _fight.Watched = () => _folk.All.Any(p => p.Visible && p.Def != _talk?.Who && p.Position.DistanceTo(_player.Position) < _content.Factions.Rules.WitnessMeters);
         _fight.NearTown = () => !Dungeon.Under(_player.Position) && new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(Land.Town) < Land.TownRadius + _content.Factions.Rules.NearTownMeters;
         _fight.StandingChanged += OnStanding;
@@ -24,6 +26,7 @@ public partial class Main
     {
         var lines = new List<string>(); var (first, by) = changed[0]; if (_talk is null) lines.Add(Standing.Changed(_content, first, by));
         foreach (var (id, _) in changed) if (Reputation.TierOf(_fight.Life, id) is var now && now != _tiers[id]) { _tiers[id] = now; lines.Add(_hud.Word($"standing.now.{Standing.Id(now)}").Replace("{0}", _content.Name("faction", id))); }
+        if (_fight.Life.Counter(Counters.FactionsForgave) is var forgave && forgave > _forgave) { _forgave = forgave; lines.Add(_hud.Word("standing.forgives")); }
         _hud.Found(lines); GD.Print($"Standing: {string.Join(", ", changed.Select(c => $"{c.Faction} {c.By:+0.#;-0.#}"))}.");
     }
 

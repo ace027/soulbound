@@ -294,11 +294,14 @@ public static class Counters
         RareMaterials = "rare_materials", OreAbsorbs = "ore_absorbs", CavesExplored = "caves_explored",
         NightDiscoveries = "night_discoveries", NightSpares = "night_spares", FightsWon = "fights_won", MeleeFightsWon = "melee_fights_won", MetalAbsorbed = "metal_absorbed",
         KillerKindKills = "killer_kind_kills", MinutesInTundra = "minutes_in_tundra", MinutesInElement = "minutes_in_element",
-        QuestsDone = "quests_done", PromisesKept = "promises_kept", LostThingsReturned = "lost_things_returned", PeopleGuided = "people_guided";
+        QuestsDone = "quests_done", PromisesKept = "promises_kept", LostThingsReturned = "lost_things_returned", PeopleGuided = "people_guided",
+        PeopleMadeRight = "people_made_right", FactionsForgave = "factions_forgave", LastWordsTold = "last_words_told";
 
     public static readonly HashSet<string> All = typeof(Counters).GetFields().Where(f => f.IsLiteral && !f.Name.EndsWith("Set")).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
     /// <summary>Two sets that hold one thing each and that no rule reads: the element a life was born with, and the kind of creature that ended the last one.</summary>
     public const string ElementSet = "element", KillerSet = "last_killer";
+    /// <summary>The people who have forgiven this life, so that nobody counts twice.</summary>
+    public const string ForgaveSet = "forgave";
     public static readonly HashSet<string> DistinctSets = ["species", "damage_sources", "materials"];
 }
 
@@ -462,6 +465,7 @@ public static class ContentValidator
             foreach (var line in set.Requests.Select(r => r.Id).Concat(["hello", "friend"])) Text($"person.{p.Id}.{line}");
         }
         foreach (var p in set.People) foreach (var id in p.Teaches) if (!c.Skills.TryGetValue(id, out var taught) || taught.Unlock is null) errs.Add($"person {p.Id}: can't teach '{id}'");
+        foreach (var p in set.People) foreach (var id in p.Close) if (id == p.Id || !set.ById.TryGetValue(id, out var other) || !other.Close.Contains(p.Id)) errs.Add($"person {p.Id}: '{id}' isn't close to them too");
         foreach (var r in set.Requests) { if (!set.Rules.Request.Size.ContainsKey(r.Size)) errs.Add($"request {r.Id}: unknown size '{r.Size}'"); Text($"ui.talk.ask.{r.Id}"); Text($"ui.talk.ask.{r.Id}.again"); }
         foreach (var m in set.Manners)
         {
