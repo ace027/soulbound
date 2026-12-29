@@ -118,6 +118,10 @@ def metrics(rep):
         ls = [l for l in L if l['RaceId'] in races]; h = sum(l['PlayHours'] for l in ls); n = len(ls); foes = sum(has_died(l) and l['End'] != 'died to hazard' and not l['End'].startswith('died to player:') for l in ls)
         put(f'{name}, as a race: median life h', st.median([l['PlayHours'] for l in ls]) if ls else None, 'num', n); put(f'{name}, as a race: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), n), 'share', n); put(f'{name}, as a race: reached Stage 3', ratio(sum(l['MaxStage'] >= 3 for l in ls), n), 'share', n)
         put(f'{name}, as a race: killed by a creature, per 100 h', ratio(100 * foes, h), 'rate', n); put(f'{name}, as a race: killed by a player, per 100 h', ratio(100 * sum(l['End'].startswith('died to player:') for l in ls), h), 'rate', n)
+        for how, by in (('by a creature', lambda e: e.startswith('died to') and e != 'died to hazard' and not e.startswith('died to player:')), ('by a hazard', lambda e: e == 'died to hazard'), ('by a player', lambda e: e.startswith('died to player:')), ('by anything', lambda e: e.startswith('died to'))):
+            put(f'{name}, as a race: lives ended {how}', ratio(sum(by(l['End']) for l in ls), n), 'share', n)
+        if 'Dispersed' in W[0]:   # reports from before the Anchor leave these rows out
+            gone = [x['Dispersed'] for x in W if x['RaceId'] in races]; put(f'{name}, as a race: lost all Resonance, per 100 h', ratio(100 * sum(gone), h), 'rate', n); put(f'{name}, as a race: came back at the Anchor, of those times', ratio(sum(gone) - sum(has_died(l) for l, x in zip(L, W) if x['RaceId'] in races and x['Dispersed']), sum(gone)), 'share', sum(gone))
         put(f'{name}, as a race: levels gained per hour', ratio(sum(l['LifeLevel'] - 1 for l in ls), h), 'rate', n)
     if w.get('hazards'):   # reports from before hazards had kinds leave this row out
         struck = sum(v for k, v in w['hazards'].items() if k != 'resisted'); put('hazards that a skill made milder', ratio(w['hazards'].get('resisted', 0), struck), 'share', int(struck))
