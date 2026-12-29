@@ -25,8 +25,9 @@ public class GeneralSkillTests
     public void TheFileIsSound()
     {
         Assert.Empty(ContentValidator.Validate(C));
-        Assert.Equal([9, 10, 13, 15, 16, 18, 22, 23, 26, 29, 30, 31, 36, 37, 39, 86, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 112, 134], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
-        Assert.All(C.GeneralSkills.Skills, s => { Assert.NotEmpty(s.CatalogTags); Assert.Equal(s.Id, C.Text("skill", s.Id, "name").ToLowerInvariant().Replace(' ', '_')); });
+        int[] fight = [9, 10, 13, 15, 16, 18, 22, 23, 26, 29, 30, 31, 36, 37, 39, 86, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 112, 134], magic = [33, 34, 43, 78, 81, 82, 83, 84, 85, 87, 88, 89, 107, 108, 109, 114, 135];
+        Assert.Equal([.. fight, .. magic], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
+        Assert.All(C.GeneralSkills.Skills, s => { Assert.NotEmpty(s.CatalogTags); Assert.Equal(s.Id, C.Text("skill", s.Id, "name").ToLowerInvariant().Replace(' ', '_').Replace("'", "")); });
         foreach (var s in C.GeneralSkills.Skills.Where(s => C.Skills.ContainsKey(s.Id))) { var built = C.Skills[s.Id]; Assert.Equal((s.Tier, s.Kind), (built.Tier, built.Category)); Assert.Equal(s.CatalogTags, built.Tags); }
     }
 
@@ -35,7 +36,7 @@ public class GeneralSkillTests
     {
         // Whoever builds one of these takes it off the list.
         Assert.Equal(["iron_stomach"], C.GeneralSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id));
-        string[] uncounted = ["quick_draw", "dual_wield", "throwing", "ambush", "shield_bash", "iron_stomach", "shock_resistance", "sleep_resistance", "disease_resistance", "clotting", "heavy_lifting", "pin_down", "taunt", "undead_bane", "iron_will"];
+        string[] uncounted = ["quick_draw", "dual_wield", "throwing", "ambush", "shield_bash", "iron_stomach", "shock_resistance", "sleep_resistance", "disease_resistance", "clotting", "heavy_lifting", "pin_down", "taunt", "undead_bane", "iron_will", "spell_focus", "mana_recovery", "mana_sense", "elemental_affinity"];
         Assert.Equal(uncounted, C.GeneralSkills.Skills.Where(s => s.Deed is not null).Select(s => s.Id));
     }
 
@@ -43,7 +44,7 @@ public class GeneralSkillTests
     public void EverySkillDoesSomethingOrWaits()
     {
         // A misspelled block in the file would load as nothing, so whatever has no number and doesn't wait is a mistake.
-        string[] says = ["Id", "Number", "Tier", "Kind", "CatalogTags", "Unlock", "Deed", "Pays", "Power", "Tags", "Bucket"]; var empty = JsonSerializer.SerializeToNode(new GeneralSkillDef())!.AsObject();
+        string[] says = ["Id", "Number", "Tier", "Kind", "CatalogTags", "Unlock", "Deed", "Pays", "Costs", "Power", "Tags", "Bucket"]; var empty = JsonSerializer.SerializeToNode(new GeneralSkillDef())!.AsObject();
         foreach (var s in C.GeneralSkills.Skills.Where(s => s.Waits is null)) Assert.Contains(JsonSerializer.SerializeToNode(s)!.AsObject(), kv => !says.Contains(kv.Key) && kv.Value?.ToJsonString() != empty[kv.Key]?.ToJsonString());
     }
 
@@ -213,6 +214,52 @@ public class GeneralSkillTests
         var frost = With("frost_heart").Now; Assert.Equal((0, 100), (frost.Struck(100, ["ice"], true, false).Damage, frost.Struck(100, ["water"], true, false).Damage)); Assert.Equal(0, frost.Lasts("chill", ["ice"])); Assert.True(frost.FreeOf("breaking_ice") && frost.FreeOf("soaked_and_cold"));
         var woken = frost.Wakes(["ice"], false).ToList(); Assert.Equal(8, woken.Single().Seconds); Assert.Equal(1.2, frost.Deals("forest_wolf", true, woken: woken), 9); Assert.Empty(frost.Wakes(["ice"], true)); Assert.Empty(frost.Wakes(["water"], false)); Assert.Equal(1, frost.Moves(1, woken));
         var both = With("frost_heart", "executioner").Now; Assert.Equal(1.4, both.Deals("forest_wolf", true, healthShare: 0.1, woken: woken), 9);
+    }
+
+    // ---- magic -------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void SpellsOfTheCatalog()
+    {
+        var one = With("flame_burst", "searing_lance", "ember_trail", "glacial_prison", "chain_lightning", "radiant_burst", "mana_barrier", "wind_walker"); SpellPlan Plan(string id) => one.Now.Spell(id)!; double R(double x) => Math.Round(x, 9);
+        Assert.Equal([5, 6, 7, 8, 6, 5, 10], new[] { "flame_burst", "searing_lance", "ember_trail", "glacial_prison", "chain_lightning", "radiant_burst", "mana_barrier" }.Select(id => Plan(id).Motes)); Assert.Null(one.Now.Spell("wind_walker")); Assert.Null(one.Now.Spell("shadow_step"));
+        Assert.All(C.GeneralSkills.Skills.Where(s => s.Weave is not null && s.Id != "chain_lightning"), s => Assert.Equal(1, Plan(s.Id).Stability)); Assert.Equal(0.95, Plan("chain_lightning").Stability, 9);
+        var burst = Plan("flame_burst"); Assert.Equal((4.95, "burn", 1.65), (R(burst.Each), burst.Statuses.Single().Status, R(burst.Statuses[0].Power))); Assert.Equal((18, 4), (burst.Skill.Meters, burst.Skill.AreaMeters));
+        var lance = Plan("searing_lance"); Assert.Equal((9, 3, 0.6), (lance.Each, lance.Statuses.Single().Power, lance.Behind));
+        var trail = Plan("ember_trail"); Assert.Equal((0, 6, 4), (R(trail.Each), R(trail.Statuses.Single().Power), trail.Skill.Trail!.Seconds));
+        var ice = Plan("glacial_prison"); Assert.Equal((6, "stun", 2), (ice.Each, ice.Statuses.Single().Status, ice.Statuses[0].Seconds));
+        var bolt = Plan("chain_lightning"); Assert.Equal((12, 1, 0.5, 5), (bolt.Each, bolt.Hit.Jumps, bolt.Hit.JumpShare, bolt.Hit.JumpMeters));
+        var light = Plan("radiant_burst"); Assert.Equal((6, 6, 9, "blind", 2), (R(light.Each), R(light.Against(["beast"])), R(light.Against(["undead"])), light.Statuses.Single().Status, light.Statuses[0].Seconds));
+        var shield = Plan("mana_barrier"); Assert.Equal((0, 8.4, 21), (shield.Each, R(shield.Gives), R(shield.Gives * C.Config.Spec.Status.ShieldPerPower))); Assert.Empty(shield.Statuses);
+    }
+
+    [Fact]
+    public void SpellsAreFasterAndMotesComeBackFaster()
+    {
+        Assert.Equal((1, 0.9, 0.8), (With().Now.CastSeconds(1, ["fire"]), With("spell_focus").Now.CastSeconds(1, ["fire"]), Grown("spell_focus", "quick_cast").Now.CastSeconds(1, ["fire"]))); Assert.Equal((false, true), (With("spell_focus").Now.WeavesMoving, With("quick_cast").Now.WeavesMoving));
+        Assert.Equal(1.3, Born("wyrmling", ["dragon_sage"], "quick_cast").Now.CastSeconds(1, ["fire"]), 9);
+        var well = Grown("mana_recovery", "mana_well").Now; Assert.Equal((1.1, 1.2, 1), (well.Flow, well.Core, well.Rests)); Assert.Equal(1.5, With("meditation").Now.Rests);
+    }
+
+    [Fact]
+    public void AnotherAspectThanTheLastCostsLess()
+    {
+        var one = With("elemental_affinity").Now; Assert.Equal((5, 5, 4, 5), (one.Motes(6, ["fire"], "fire", 1) - 1, one.Motes(5, ["fire"]), one.Motes(5, ["fire", "wind"], "wind", 10), one.Motes(5, ["fire"], "wind", 11))); Assert.Equal(1.2, one.Reactions);
+        Assert.Equal((1, 0), (one.Motes(1, ["fire"], "wind", 1), one.Motes(0, ["fire"], "wind", 1)));
+        var adept = Born("dragonblood", ["flame_adept"], "elemental_affinity").Now; Assert.Equal(3, adept.Motes(5, ["fire"], "water", 1), 9); Assert.Equal(1.5, adept.Motes(3, ["fire"], "water", 1), 9);   // the hard cap: never under half
+    }
+
+    [Fact]
+    public void DashAndShadowStep()
+    {
+        var dash = C.GeneralSkills.ById["wind_walker"]; Assert.Equal((4, 6, 3, 8, 2), (dash.Costs, dash.Dash!.Meters, dash.Dash.GlideSeconds, dash.Dash.Glides.Forward, dash.Dash.Glides.Down)); var step = C.GeneralSkills.ById["shadow_step"]; Assert.Equal((C.Config.Spec.Stealth.MeldMotes, 10), (step.Costs, step.Steps!.Meters));
+    }
+
+    [Fact]
+    public void SensesOfMagic()
+    {
+        var sense = With("mana_sense").Now; Assert.Equal((true, false, true), (sense.SeesMagic(15), sense.SeesMagic(16), sense.SeesDensity)); Assert.True(Born("ogre", ["ogre_seer"], "mana_sense").Now.SeesMagic(30)); Assert.False(With().Now.SeesMagic(1));
+        var eye = With("minds_eye").Now; Assert.Equal((Glimpse.Seen, Glimpse.Seen, Glimpse.Seen, Glimpse.Shimmer, Glimpse.Nothing, Glimpse.Nothing), (eye.Unveils(null, 15), eye.Unveils("basic", 15), eye.Unveils("advanced", 15), eye.Unveils("unique", 15), eye.Unveils("basic", 16), sense.Unveils("basic", 1))); Assert.True(eye.ReadsSpells);
     }
 
     [Fact]
