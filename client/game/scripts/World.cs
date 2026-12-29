@@ -92,6 +92,12 @@ public partial class World : Node3D
 
     /// <summary>The town, and the Sanctuary around the old wayshrine: no hazard comes here, and one that goes on hurting ends. Souls the town turns away have the shrine.</summary>
     public static bool Shelter(Vector3 p) => InTown(p) || new Vector2(p.X, p.Z).Length() < 8;
+    /// <summary>How high the water of the river stands here, whether or not the ground is above it. Far below everything where there is no river.</summary>
+    public float Water(Vector3 p)
+    {
+        if (Dungeon.Under(p)) return -999; var (gap, level) = Land.NearRiver(new Vector2(p.X, p.Z)); return gap < Land.RiverWidth + 6 ? level : -999;
+    }
+
     public static bool InTown(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius - 3;
 
     /// <summary>Out of doors it is dim at night, away from lamps and shrines.</summary>
@@ -110,6 +116,7 @@ public partial class World : Node3D
         var at = new Vector2(p.X, p.Z);
         void Out(Vector2 center, float min) { var away = at - center; if (away.LengthSquared() < min * min) at = center + (away.LengthSquared() < 1e-6f ? Vector2.Right : away.Normalized()) * min; }
         foreach (var (center, r) in _solid) Out(center, r + radius);
+        if (at.DistanceTo(Land.Deep) < 60) foreach (var p2 in Land.River) if (p2.DistanceTo(Land.Deep) < 42) Out(p2, 5 + radius);   // nothing here swims
         Out(Land.Town, Land.TownRadius + 3 + radius); Out(Vector2.Zero, 8 + radius);
         return Within(new Vector3(at.X, p.Y, at.Y));
     }
