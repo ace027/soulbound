@@ -193,7 +193,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         if (trials.SuddenHazardsDodged > 0 && rng.NextDouble() < _cfg.Spec.Hazards.SuddenShare * trials.SuddenHazardsDodged) return 0;
         bot.HazardHits++;
         var lethal = trials.LethalHazardShare > 0 && t + 1 >= trials.LethalHazardMinTier && rng.NextDouble() < trials.LethalHazardShare;
-        LifeEngine.HazardHits(l, d.DamageFractionOfMaxHp[t], prepared);
+        LifeEngine.HazardHits(l, _world?.HazardShare(bot, region, t + 1) ?? d.DamageFractionOfMaxHp[t], prepared);
         if (lethal) l.Hp = 0;
         return l.Hp <= 0 ? Fall(bot, "hazard") : 0;
     }

@@ -4,7 +4,7 @@ using Soulbound.Rules;
 using Soulbound.Sim;
 
 // usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out] [--first-race slime] [--personality social] [--first-life-hours 25]
-//        [--phase 2 [--off economy,pvp,karma,vow,gear,people,companions] [--set stalk=0.4,pvp-damage=0.3,lets-go=1]]
+//        [--phase 2 [--off economy,pvp,karma,vow,gear,people,companions,hazard-kinds] [--set stalk=0.4,pvp-damage=0.3,lets-go=1]]
 var opts = ParseArgs(args);
 var seed = int.Parse(opts.GetValueOrDefault("seed", "42"));
 var botCount = int.Parse(opts.GetValueOrDefault("bots", "100"));

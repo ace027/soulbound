@@ -324,4 +324,19 @@ public class SharedWorldTests
         Assert.True(Sum(with, "tamed") > 0); Assert.True(Sum(with, "tamed") <= Sum(with, "asked to follow")); Assert.True(Sum(with, "asked to follow") <= Sum(with, "befriended"));
         Assert.True(Sum(with, "fights beside") > 0); Assert.All(without, b => Assert.Empty(b.World.Beasts));
     }
+
+    // ---- kinds of hazards
+
+    [Fact]
+    public void AHazardIsOneOfItsRegionsKindsAndASkillMakesItMilder()
+    {
+        var bots = BotFactory.Build(Content, 5, 1, shares: Asm.MixSpecShares); var world = new SharedWorld(Content, 1); var bot = bots[0]; world.Run(bots, 5);
+        var ash = Content.Regions["ashlands"]; var full = Spec.EnvironmentalDangers.DamageFractionOfMaxHp[ash.DangerTier - 1]; bot.World.Hazards.Clear();
+        foreach (var id in new[] { "fire_resistance" }) bot.Life.Skills.Remove(id);
+        for (var i = 0; i < 50; i++) Assert.Equal(full, world.HazardShare(bot, ash, ash.DangerTier));
+        Assert.Equal(["falling_embers", "heat"], bot.World.Hazards.Keys.Order());
+        bot.Life.Skills["fire_resistance"] = new SkillState { Id = "fire_resistance", LastUsedMinute = bot.Life.ClockMinutes };
+        Assert.Equal(full * Spec.Hazards.ResistanceMultiplier, world.HazardShare(bot, ash, ash.DangerTier)!.Value, 9); Assert.Equal(1, bot.World.Hazards["resisted"]);
+        Assert.Null(new SharedWorld(Content, 1, new WorldSwitches(HazardKinds: false)).HazardShare(bot, ash, ash.DangerTier));
+    }
 }

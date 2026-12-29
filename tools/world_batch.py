@@ -113,6 +113,8 @@ def metrics(rep):
     if C.get('fighter') and C.get('peaceful'): put('coin per hour, fighters over peaceful players', ratio(ratio(sum(C['fighter']['coin']), sum(C['fighter']['hours'])), ratio(sum(C['peaceful']['coin']), sum(C['peaceful']['hours']))), 'rate', sum(x['Personality'] == 'peaceful' for x in W))
     for race in ('clay_golem', 'living_armor', 'goblin'):
         ls = [l for l in L if l['RaceId'] == race]; put(f'{race}: reached Stage 2', ratio(sum(l['MaxStage'] >= 2 for l in ls), len(ls)), 'share', len(ls))
+    if w.get('hazards'):   # reports from before hazards had kinds leave this row out
+        struck = sum(v for k, v in w['hazards'].items() if k != 'resisted'); put('hazards that a skill made milder', ratio(w['hazards'].get('resisted', 0), struck), 'share', int(struck))
     if w.get('beasts'):   # reports from before companions leave these rows out
         Z = w['beasts']; get = lambda p, k: Z.get(p, {}).get(k, 0)
         for who, some in [('all', PEOPLE)] + [(p, [p]) for p in PEOPLE]:

@@ -751,6 +751,8 @@ public static class ContentValidator
     {
         var h = c.Config.Spec.Hazards;
         foreach (var id in h.Kinds.Keys) if (!c.Strings.ContainsKey($"hazard.{id}.name")) errs.Add($"hazard {id}: no name in strings.en.json");
+        var lands = c.Config.Assumed.Hazard.Lands; foreach (var land in lands.Keys) if (!h.Regions.ContainsKey(land)) errs.Add($"assumed.hazard.lands: unknown land '{land}'");
+        foreach (var region in c.Regions.Keys) if (lands.Values.Sum(l => l.Count(r => r == region)) != 1) errs.Add($"assumed.hazard.lands: region '{region}' must be like exactly one land");
         foreach (var (region, own) in h.Regions) foreach (var id in new[] { own.Sudden, own.Creeping }) if (!h.Kinds.ContainsKey(id)) errs.Add($"hazards of {region}: unknown hazard '{id}'");
     }
 

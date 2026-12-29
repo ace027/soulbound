@@ -725,7 +725,19 @@
         "tame",
         "tend"
       ],
-      "preparedChance": 0.5
+      "preparedChance": 0.5,
+      "_landsComment": "ASSUMED: which land of the design (spec.hazards.regions) each of the simulator's regions is most like, for the kinds of its hazards.",
+      "lands": {
+        "sunfields": ["sunfields", "goldmeadow", "larkspur_vale", "millbrook", "hayfen", "cloverdown", "bramblewick", "dewfall_glen"],
+        "verdant_deep": ["verdant_deep", "whisperwood", "mossglen", "thornwick", "elderbough", "fernhollow"],
+        "gloamfen": ["gloamfen", "mirewater", "reedhollow", "bogmoor"],
+        "saltmarch": ["saltmarsh"],
+        "stormcrown": ["galecrest", "stormspire", "thunderpeak", "voltaic_steppe"],
+        "hollow_barrows": ["hollow_barrows", "gravemoor", "boneyard_rise", "ossuary_deep"],
+        "ashlands": ["ashlands", "cinderwaste", "slagfield", "magma_rift"],
+        "frostreach": ["frostreach", "rimehold", "glacier_gate", "whiteout_expanse"],
+        "underdeep": ["underdeep", "gloamcaverns", "crystal_warren", "abyssal_hollow", "blackroot_depths"]
+      }
     },
     "revival": {
       "allyRevivalChance": 0.25,

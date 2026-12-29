@@ -3,14 +3,14 @@ using Soulbound.Rules;
 namespace Soulbound.Sim;
 
 /// <summary>Which Phase 2 systems are running. Turning one off gives the "before" side of a paired test.</summary>
-public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true, bool Gear = true, bool People = true, bool Companions = true)
+public sealed record WorldSwitches(bool Economy = true, bool Pvp = true, bool Karma = true, bool Vow = true, bool Gear = true, bool People = true, bool Companions = true, bool HazardKinds = true)
 {
-    public static readonly string[] Names = ["economy", "pvp", "karma", "vow", "gear", "people", "companions"];
+    public static readonly string[] Names = ["economy", "pvp", "karma", "vow", "gear", "people", "companions", "hazard-kinds"];
     public static WorldSwitches Without(IEnumerable<string> off)
     {
         var set = off.ToHashSet();
         if (set.FirstOrDefault(n => !Names.Contains(n)) is { } bad) throw new ArgumentException($"unknown system '{bad}'");
-        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"), !set.Contains("gear"), !set.Contains("people"), !set.Contains("companions"));
+        return new WorldSwitches(!set.Contains("economy"), !set.Contains("pvp"), !set.Contains("karma"), !set.Contains("vow"), !set.Contains("gear"), !set.Contains("people"), !set.Contains("companions"), !set.Contains("hazard-kinds"));
     }
 }
 
@@ -30,6 +30,10 @@ public sealed class WorldState
     /// <summary>The life last counted as having had a companion.</summary>
     public LifeState? HadCompanion { get; set; }
     public double FightSeconds { get; set; }
+    /// <summary>A stream of its own, so that naming the hazards changes no other roll.</summary>
+    public Random HazardRng { get; set; } = new(0);
+    /// <summary>How often each kind of hazard struck, and how often a skill made it milder.</summary>
+    public Dictionary<string, double> Hazards { get; } = [];
     public bool Online { get; set; }
     public string? ListedIn { get; set; }
     public double DownUntil { get; set; } = -1;
@@ -101,6 +105,7 @@ public sealed partial class SharedWorld
         foreach (var bot in bots)
         {
             bot.World.Rng = new Random(unchecked(seed * 15485863 + bot.Id * 32452843 + 101));
+            bot.World.HazardRng = new Random(unchecked(seed * 32452867 + bot.Id * 49979687 + 211));
             _sim.StartLife(bot);
             _sim.StartDay(bot, 0);
             queue.Enqueue((bot, 0), (bot.Clock, bot.Id));
@@ -170,6 +175,19 @@ public sealed partial class SharedWorld
         TendCompanions(bot, seconds);
         var stalking = w.Stalking; w.Stalking = false;
         if (On.Pvp) MeetSomeone(bot, seconds, stalking);
+    }
+
+    private Dictionary<string, RegionHazards>? _hazards;
+
+    /// <summary>What a hazard of this region costs, by its kind and by what the bot resists. Null when hazards have no kinds. How often they strike, and the bot's preparation, stay as they were.</summary>
+    public double? HazardShare(BotAgent bot, RegionDef region, int tier)
+    {
+        if (!On.HazardKinds) return null; var spec = _c.Config.Spec.Hazards; var w = bot.World;
+        _hazards ??= _c.Config.Assumed.Hazard.Lands.SelectMany(l => l.Value.Select(r => (Region: r, Own: spec.Regions[l.Key]))).ToDictionary(x => x.Region, x => x.Own);
+        var own = _hazards[region.Id]; var kind = w.HazardRng.NextDouble() < spec.SuddenShare ? own.Sudden : own.Creeping; w.Hazards[kind] = w.Hazards.GetValueOrDefault(kind) + 1;
+        if (Hazards.Ignores(bot.Life, kind)) return 0;
+        var share = Hazards.Share(bot.Life, kind, tier); if (share < _c.Config.Spec.EnvironmentalDangers.DamageFractionOfMaxHp[tier - 1]) w.Hazards["resisted"] = w.Hazards.GetValueOrDefault("resisted") + 1;
+        return share;
     }
 
     // ------------------------------------------------------------- births and ends
