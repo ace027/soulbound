@@ -149,13 +149,14 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 | 9 | Lore and naming | partly: names exist and are unique; lore and tone need a human |
 | 10 | Interactions | not yet: the Skill Interactions tab is a later phase |
 
-## Compounds, reactions and skill growth (rules only)
+## Compounds, reactions and skill growth
 
-Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/magic.json`; the skill links are in `data/growth.json`.
+Compounds and reactions work in the played game (`client/game/README.md`, "Marks and reactions"); the simulator uses neither, and skill growth is still rules only. The numbers are first values, in `data/magic.json`; the skill links are in `data/growth.json`.
 
 - `Compounds.cs`: what a weave's core is (`Mix`), how well it holds (`StabilityOf`), the tags it feeds, the rank it takes, and what happens when a cast goes wrong (`EndOf`, `Lands`, `Backlash`). The game throws the dice, and only for a weave below 100%.
 - `SkillPlan.cs`: `SkillPlans.Of(content, skill)` turns a skill's data into everything its hit does. **A new spell is data only:** give it a `weave`, and it does what its compound does. Give it `effects` to do something else. Its `power` is what is left after the effects are paid for, and the validator checks the sum.
 - `Reactions.cs`: one `Marks` for each body. Call `Hit` for every hit with an aspect, and `Suffer` on each body the reaction reaches. Pass `triggered: true` for whatever a trigger did.
+- `LiveReactions.cs`: marks and reactions in a played fight. The mark is on the creature (`Foe.Marks`), so two players can work together. The rules know no distances: the game answers through `IGround`, and without one a reaction reaches only the creature that was hit.
 - `SkillGrowth.cs`: `Next` and `Evolve`, `Fusions` and `Fuse`, `Sleep` and `Wake`, `Clashes` and `Strength`. A link works as soon as both skills are in a skills file.
 - **For whoever connects this:** `GrowthRecord` has to be saved with the life. Unlock rules, crafts and passive bonuses have to ask `Knows` and `Works` instead of looking at the list of skills, and a skill that was used up must not be earned again. `LifeEngine.EvolveSkills` still grows Ember Touch in the simulator, without the rank rules, until those have been measured.
 

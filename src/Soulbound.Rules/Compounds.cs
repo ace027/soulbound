@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-// Magic tab: "Bonding and compounds", the stability formula and "Magic ranks". Every number is in magic.json. Nothing in the played game uses this yet.
+// Magic tab: "Bonding and compounds", the stability formula and "Magic ranks". Every number is in magic.json.
 
 public sealed class MagicSet
 {

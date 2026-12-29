@@ -89,7 +89,7 @@ public sealed class PlayedRegion
     public Fighter Join(string name, LifeState life, Vector2? at = null)
     {
         var seed = _seed * 7919 + (ulong)Fighters.Count * 104729; var fight = new LiveCombat(Content, life, _place, new SavedLuck(seed + 1), new SavedLuck(seed + 2)) { Shared = new SharedFight() };
-        var f = new Fighter(this, Fighters.Count, name, fight, at ?? Map.Start + new Vector2(1.5f * Fighters.Count, 0)); Fighters.Add(f); return f;
+        var f = new Fighter(this, Fighters.Count, name, fight, at ?? Map.Start + new Vector2(1.5f * Fighters.Count, 0)); fight.Ground = new Nearby(this, f); Fighters.Add(f); return f;
     }
 
     public void Step()

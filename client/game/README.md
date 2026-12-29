@@ -1,6 +1,6 @@
 # The game client
 
-The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, eleven fighting skills to earn and use, three bolts and two other spells to learn, a birthright for every life, titles, evolution, things to carry, wear and trade, thirty people to talk to, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
+The vertical slice so far: six races in part of the Sunfields, about 800 m across, with farmland, a river and a walled town. There are nine kinds of creatures to fight, a small dungeon under the old ruin, eleven fighting skills to earn and use, twelve bolts and two other spells to learn, a birthright for every life, titles, evolution, things to carry, wear and trade, thirty people to talk to, places to find, and what comes after a fall: the revival hour, the Drift and the next life. Time and weather pass: a day lasts 40 minutes.
 
 The soul is kept when the game closes, and goes on where it was.
 
@@ -305,12 +305,17 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 
 ## Magic
 
-- **A first spell** is woven by hand. The Weaving page (C, only in peace) shows three bolts, what goes into each and what it costs. Pick one and cast it: by hand it takes 1.5 seconds, and after 5 finished casts it is a skill that takes 0.35. A blow or a dodge breaks a cast off, which costs nothing and doesn't count. The cast needn't hit anything. Changing to another spell keeps the casts already made.
+- **A first spell** is woven by hand. The Weaving page (C, only in peace) shows twelve bolts, what goes into each, what it costs and how well it holds. Five are open to anybody; the seven compounds take magic rank 2. Pick one and cast it: by hand it takes 1.5 seconds, and after 5 finished casts it is a skill that takes 0.35. A blow or a dodge breaks a cast off, which costs nothing and doesn't count. The cast needn't hit anything. Changing to another spell keeps the casts already made.
 - **The bolts** cost 5 motes each, the number of motes in their weave: **Ember** (6 at once and 2 more as a burn over 4 seconds), **Tide** (6, and pushes about 2 m) and **Radiant** (8).
 - **Motes** are the blue bar. They flow back at 1.5 a second times how dense the aether is for the aspect cast last. Radiance and Vita are dense in the Sunfields, so a Radiant Bolt is paid back faster.
 - **Aiming.** A bolt goes to the foe nearest to where the view points, within 18 m and in sight, or straight ahead. It bends a little, and stops at the first body or wall.
 - **No safe place to shoot from.** A bolt does nothing to a creature that couldn't answer: from safe ground, from outside the town at a Battlemage, from outside the room the guardian keeps, or from a spot the creature can't come near (`Creature.CanAnswer`).
 - **Ember Touch, Frost Grip and Static Palm** are used as one blow by hand for motes, and **Light Flare** as a burst around the player. Static Palm's arc to other foes isn't built, and its card says so.
+- **The other bolts:** Stone and Gale (8, nothing else), and seven compounds: Magma (half of it burns), Frost (slows), Mire (slows much), Storm (pushes), Thorn (holds in place), Dawn (more against the undead) and Doubt (the foe hits softer). What a compound does follows from its two aspects (`data/magic.json`), so a new one is data only.
+- **Marks and reactions.** A spell leaves the sign of its aspect on a foe for 3 seconds: it stands over the foe with a ring that runs down, and in the foe's box in words. A hit with another aspect sets off a reaction, says its name, and clears the sign. Then nothing new can start on that foe for 2 seconds. Flame and Tide make a cloud in which foes lose sight of you, Flame and Gale a fire that spreads 5 m, Flame and Stone burning ground, and so on. A burn counts as a mark of Flame, once. Creatures' spells mark you by the same rules.
+- **Who a reaction reaches:** foes that fight you or would attack you on sight, never calm animals, people or companions. Under the Peaceful Vow only those who fight you already. Such a kill is yours in everything, except for a skill's own deed.
+- **A cast can go wrong** when armor takes from its stability. The Weaving page and the armor's card say how often, and that half of those hurt you. Of those that go wrong, half come apart, a quarter strike back, and a quarter land half as hard again and hurt you a little.
+- The ring and the balls of mist are plain shapes for now (`Reacting.cs`).
 - `src/Soulbound.Rules/Weave.cs` counts a weave's cost, power and stability, and `LiveMagic.cs` decides the rest. The bolts are in `data/skills.magic.game.json`, which the simulator doesn't read. In the client, `Weaving` ties it together, `WeavingScreen` is the page, `Bolts` flies them and `Aspects` holds each aspect's color and sign. Cast times, range, speed, burn time and push are test values under `assumed.liveCombat`.
 
 ## Birthrights and titles
@@ -419,7 +424,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--gather-hours=3`: someone who only gathers, for that many hours, with nobody in the way. Prints units, walking and waiting. `--sprint`, or `--with=herbalism,mining` for the skills.
 - Without a graphics card, pictures of pages and of the HUD are much faster with `--rendering-method gl_compatibility --rendering-driver opengl3` before the `--`. The ground isn't drawn there.
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.
-- `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays. With `--sneaks` it creeps up behind whatever is calm and strikes from hiding.
+- `--delve`: the bot goes through the whole dungeon and uses everything in it. It is healed when low, so this checks the way through and not the balance. With `--unaided` nobody heals it, and it prints one `RESULT` line for comparing runs; add `--seed=3`, and `--good` or `--careless` for how it plays. With `--reacts` it mixes the elements of its spells on purpose. With `--sneaks` it creeps up behind whatever is calm and strikes from hiding.
 - `--fights=FOLDER`: a picture of each creature about to strike. Add `--fixed-fps 60` before the `--`, and `--only=mimic,knight` for some of them.
 - `--gate=127.0.0.1:7700`: signs in to an account first, and then plays on that gate's server. See [accounts](../../server/accounts/README.md). `--sign-in-trial=NAME` lets the game type for itself, and `--sign-in-shots=FOLDER` saves a picture of every page.
 - `--join=127.0.0.1:7777`: plays the Sunfields with one other player on the server of the [two-player test](../../server/played/README.md), which explains `--name=`, `--delay=`, `--together-shots=` and `--at=` too. Nothing is saved.
@@ -443,7 +448,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `run-save-test.py` (beside this file) plays with the game closed, killed and opened again in the middle, and checks that nothing differs from playing in one go. `--only fight,fallen` for some of it. It takes about ten minutes on four cores.
 - `--save=FOLDER`: keeps the soul in that folder. Without it, the tests and test starts save nothing and never touch your own soul: any option that isn't listed as harmless in `Saving.cs` counts as a test start. `--continue` skips the start screen, `--leave=S` closes after S seconds of play, `--crash=S` stops dead, `--away=S` pretends S seconds passed while closed, and `--saving=STEP` plays one sitting of the test above (`--saving-shots=FOLDER` takes its pictures, with `--fixed-fps 60`).
 - `--trained`: a test start whose first life knows Parry, Power Strike and Battle Cry. Works with the others, for example `--delve`.
-- `--spells`: `--trained`, and the life also knows the three bolts. Works with the others, for example `--delve`.
+- `--spells`: `--trained`, and the life also knows the five bolts of magic rank 1. Works with the others, for example `--delve`.
 - `--knows=feint,counterblow`: the first life also starts with these skills. Works with the others, for example `--trained --delve`.
 - `--techniques`: earns and uses each skill that `assumed.liveTechniques` lists, against real creatures, tries the Skills page, and prints what worked. `--only=feint` for some of them, `--only=bar` for the page.
 - `--technique-shots=FOLDER`: a picture of each of them. Add `--fixed-fps 60` before the `--`.
@@ -452,7 +457,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--soul-trial=FOLDER`: fights, lives, dies and is reborn with it, and prints whether the light followed. Add `--headless --fixed-fps 60` before the `--` for the checks alone (about 10 seconds), and `--only=play` or `--only=death` for half of it.
 - `--souls=FOLDER`: pictures of it on the Human, the Elf and the Slime at every hour. Add `--only=six,marks_night` for some of them; the list is in `SoulShots.cs`.
 - `--no-freeze`: leaves out the short stop when a blow lands, to compare. Works with the others. Played runs must print the same with and without it.
-- `--magic`: learns a spell and throws all three in the real world, against walls and from safe ground, and prints what worked.
+- `--magic`: learns a spell, throws bolts in the real world, against walls and from safe ground, and mixes elements on two boars, and prints what worked.
 - `--spell-shots=FOLDER`: pictures of the Weaving page and the spells. Add `--fixed-fps 60` before the `--`, and `--only=page` for some of them: each takes about a minute without a graphics card.
 - `--skill-shots=FOLDER`: pictures of the skills in use, the bar and the card. Add `--fixed-fps 60` before the `--`, and `--only=3-land,5-cry` for some of them.
 - `--clip=fight:8`: plays one staged shot for a video, then quits. Meant for `tools/record.py`.
@@ -501,7 +506,7 @@ python tools/record.py --godot PATH_TO_GODOT --shape upright fight:12 -o out/cli
 - The town's doors don't open, so people go in only by vanishing at their door. The player walks through people. New souls should start in the town instead of at the wayshrine, as the spec says.
 - Time and weather only change the look. The aether shifts in the spec aren't built yet.
 - Guarding spells isn't in the spec. For now a guard works on them, but only melee hits count toward Parry.
-- Magic is three bolts. Compounds, bursts, weaves of your own and Mana Sense come later. Casting borrows the guard and swing moves until there is one of its own.
+- Magic is twelve bolts. Bursts, unstable compounds, weaves of your own and Mana Sense come later. Casting borrows the guard and swing moves until there is one of its own.
 - The spec doesn't say how a first spell is earned, what stability loss does in numbers, or whether dense aether lowers the cost (Magic tab) or speeds the refill (Numbers tab). The game does the second.
 - Taking a skill off the bar entirely isn't possible, only changing which eight are on it.
 - The leaps have only been tried by scripts and test bots. The bots never use Gust Step.

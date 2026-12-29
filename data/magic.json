@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "_comment": "Magic tab (compounds, stability, ranks), Skill Interactions tab (reactions) and the main tab (conflicts). First values, approved 2026-12-29, not yet played. Only the rules in Compounds.cs, SkillPlan.cs, Reactions.cs and SkillGrowth.cs read them.",
+  "_comment": "Magic tab (compounds, stability, ranks), Skill Interactions tab (reactions) and the main tab (conflicts). First values, approved 2026-12-29. Only the rules in Compounds.cs, SkillPlan.cs, Reactions.cs, LiveReactions.cs and SkillGrowth.cs read them.",
   "stability": { "perHotMote": 0.06, "perOpenBond": 0.05, "perOpposedPair": 0.10, "hotAbove": 3, "opens": { "chain": 1 } },
   "goingWrong": { "fizzle": 0.5, "backfire": 0.25, "overload": 0.25, "backfireShare": 0.5, "overloadTimes": 1.5, "overloadShare": 0.25, "immune": ["construct"] },
   "ranks": {

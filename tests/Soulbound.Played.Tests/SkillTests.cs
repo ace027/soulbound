@@ -65,6 +65,16 @@ public class SkillTests
     }
 
     [Fact]
+    public void TheSpellsOfTwoPlayersReactWithEachOther()
+    {
+        var h = new Hands(2, 12, "ember_bolt", "tide_bolt"); h.Pass(0.2); var said = new List<(int Who, string What)>(); foreach (var (f, i) in h.Who.Select((f, i) => (f, i))) f.Fight.Reacted += (_, id) => said.Add((i, id));
+        void Throws(int who, string spell) { var to = h.Boar.At - h.Who[who].At; h.Press(Press.Skill, who, skill: spell); h.Pass(Woven); h.Press(Press.Loose, who, other: 0, to: to / to.Length()); }
+        Throws(0, "ember_bolt"); h.Pass(2, () => h.Boar.Foe.Marks?.Now(h.Region.Now) is not null); Assert.Equal("fire", h.Who[1].Fight.MarkOn(h.Boar.Foe)); Assert.Empty(said);   // the other one sees it as well
+        Throws(1, "tide_bolt"); h.Pass(2, () => said.Count > 0); Assert.Equal((1, "steam"), Assert.Single(said)); Assert.Null(h.Boar.Foe.Marks!.Now(h.Region.Now)); Assert.DoesNotContain("burn", h.Boar.Foe.Ailing!.Running.Keys);
+        Assert.Single(h.Who[1].Fight.Patches); h.Pass(5); Assert.Empty(h.Who[1].Fight.Patches);
+    }
+
+    [Fact]
     public void OneArrowForEachDrawOfTheBow()
     {
         var h = new Hands(1, 12, "bow"); var whole = h.Boar.Foe.Hp; h.Pass(0.2); h.Press(Press.Swing); h.Press(Press.Loose, other: 0, to: new(0, 1)); h.Pass(0.2); Assert.Equal(1, h.Refused(Press.Loose));
