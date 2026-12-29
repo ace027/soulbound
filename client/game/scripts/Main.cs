@@ -87,6 +87,7 @@ public partial class Main : Node3D
             if (arg == "--water") _tryGifts = _tryWater = true;
             if (arg.StartsWith("--water-shots=")) { _waterShots = arg[14..]; _tryGifts = _tryWater = true; }
             if (arg.StartsWith("--danger=")) _bring = arg[9..];
+            if (arg is "--wide" || arg.StartsWith("--wide-shots=")) _tryGifts = _tryWide = true;
             if (arg == "--taming") _tryGifts = _tryTaming = true;
             if (arg.StartsWith("--taming-shots=")) { _tamingShots = arg[15..]; _tryGifts = _tryTaming = true; }
             if (arg.StartsWith("--companions=")) _withBeasts = int.Parse(arg[13..]);
@@ -130,7 +131,8 @@ public partial class Main : Node3D
         }
         _content = ContentSet.Load(DataFolder()); Body.Report(_content);
         _chance = new Random(_bot is null && _shots is null && _tour is null && !_tryGifts && _birthShots is null ? System.Environment.TickCount : _seed);
-        AddChild(_world = new World { Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig());
+        var wide = Asked("--world") is { } seeded ? new WideLand(_content, ulong.Parse(seeded, System.Globalization.CultureInfo.InvariantCulture)) : null;
+        AddChild(_world = new World { Wide = wide, Days = _content.Config.Assumed.LiveWorld, Age = hour is { } h ? WorldClock.AgeAt(_content.Config.Assumed.LiveWorld, h) : 0 }); AddChild(_effects = new Effects()); AddChild(_camera = new CameraRig()); if (wide is not null) _camera.Sight = 3600;
         if (Asked("--gate") is { } gate) { BeginSigningIn(gate); return; }
         if (Asked("--join") is { } server) { BeginTogether(server); return; }
         AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects); BeginGround();
@@ -150,7 +152,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -245,6 +247,7 @@ public partial class Main : Node3D
         if (_arming is not null) { _arming.Step(dt); return; }
         if (_drift is not null) { _drift.Step(dt); if (_drift is not null && _bot is not null && _deathShots is null) DriftForTheBot(dt); return; }
         if (_tree is not null || _change is not null) { StepEvolution(dt); return; }
+        _world.Far?.Catch(_player);
         if (StandsStill(dt, want)) return;
         if (_bot is not null && _fight.CanEvolve) want.Evolve = MayEvolve;
         if (_weaving is not null) { _weaving.Step(dt); return; }
@@ -282,7 +285,7 @@ public partial class Main : Node3D
         var foe = Focus();
         _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
         if (_bot is not null && _fallen is null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
-        RenderingServer.GlobalShaderParameterSet("walker", _player.Position);
+        RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position);
         _hud.Refresh(dt, _fight, foe); _hud.Track(dt, QuestNotes);
     }
 

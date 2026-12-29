@@ -104,7 +104,7 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 
 ### The land in meters, and who stands where (rules only)
 
-`new WorldGround(content.Lands, world)` turns a world into ground to walk on, and `new WorldLife(content, ground)` puts creatures and things to gather on it. Both ask only for a world, so whoever builds one decides where the seed comes from. X runs east and Z south, in meters from the northwest corner. A world takes about a quarter of a second for each.
+`WorldGround.Of(content.Lands, world)` turns a world into ground to walk on, and `new WorldLife(content, ground)` puts creatures and things to gather on it. Both ask only for a world, so whoever builds one decides where the seed comes from. X runs east and Z south, in meters from the northwest corner. A world takes about a quarter of a second for each.
 
 - **What to ask:** `Height`, `Water` (how high it stands, or null), `Standable`, `LandAt`, `AreaAt`, `WayGap`, `RiverGap`, and the lists `Places`, `Ways`, `Rivers`, `Fords`. One question takes about a microsecond, and nothing is changed by asking, so threads may ask at the same time.
 - **Everything can be walked to.** A trail goes from each town to every area of its land. No road or trail is steeper than 20 degrees, and rivers are never deeper than 0.85 m, because Dwarves can't swim. `Fords` lists where a bridge belongs. Only the Leviathan's lair lies in the sea.
@@ -113,7 +113,10 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 - **How long a beaten group stays away** is answered in one place, `WorldLife.ReturnsAfterMinutes`.
 - **A saved life names only its seed.** So after players have worlds, every change to this code or its numbers moves their land. `ASeedAlwaysGivesTheSameGround` fails then.
 - `dotnet test` tries 12 worlds. `SOULBOUND_ALL_WORLDS=1 dotnet test -c Release --filter WorldGround` tries 400, which takes some minutes.
-- Not in it yet: the Underdeep, which has its map but no ground, and trees, rocks and walls.
+- **No walk between two towns takes over 50 minutes** (`longestWalk`). About one world in twenty would have one that does, so the whole map is smaller there, by a sixth at most. `LongestWalk` says how long it is.
+- **Trees, bushes and rocks:** `WorldScenery.In(ground, column, row)` lists them for one square of 128 m, always the same for a seed. They keep off ways, rivers and places. How many a land has is in the code, because it is only looks so far.
+- **Walk through it** with the client: `--world=SEED`, see [client/game/README.md](client/game/README.md).
+- Not in it yet: the Underdeep, which has its map but no ground, and the walls and houses of the other towns.
 
 ## Areas of a land (rules only)
 

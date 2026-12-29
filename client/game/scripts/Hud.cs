@@ -53,7 +53,7 @@ public partial class Hud : CanvasLayer
         public void Set(double value, float dt)
         {
             _value = (float)Math.Clamp(value, 0, 1); _ghost = _value > _ghost ? _value : Mathf.MoveToward(_ghost, _value, dt * 0.45f);
-            _look.SetShaderParameter("value", _value); _look.SetShaderParameter("ghost", _ghost);
+            _look.SetShaderParameter(Names.Of("value"), _value); _look.SetShaderParameter(Names.Of("ghost"), _ghost);
         }
         public void Fill() => _ghost = 0;
     }

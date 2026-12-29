@@ -68,6 +68,7 @@ public sealed partial class Flora : Node3D
     {
         var wheat = Land.InField(at, Land.Crop.Wheat); var reach = ring.Size * 0.72f;
         tile.Visible = (!ring.OnlyWheat || wheat > -reach) && (!ring.SkipWheat || wheat < reach);
+        tile.Visible &= Land.Holds(at.X - ring.Size, at.Y - ring.Size) && Land.Holds(at.X + ring.Size, at.Y + ring.Size);   // it grows from the patch's own maps
         if (!tile.Visible) return;
         float low = float.MaxValue, high = float.MinValue;
         for (var i = 0; i < 9; i++) { var h = _land.Height(at.X + (i % 3 - 1) * ring.Size / 2, at.Y + (i / 3 - 1) * ring.Size / 2); low = Math.Min(low, h); high = Math.Max(high, h); }

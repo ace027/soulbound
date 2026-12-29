@@ -54,7 +54,7 @@ public sealed partial class Dungeon : Node3D
     public Creature Guardian => _dwellers.First(d => d.Kind == Kind.Guardian);
     /// <summary>The weakest and the strongest foes in here, for those who ask at the door.</summary>
     public (int Least, int Most) Levels => (_dwellers.Min(d => d.Foe.Level), _dwellers.Max(d => d.Foe.Level));
-    public static bool Under(Vector3 p) => p.Y < Deep;
+    public static bool Under(Vector3 p) => p.Y < Deep && new Vector2(p.X, p.Z).DistanceTo(Land.Ruins) < 120;   // far away the land itself may lie that deep
 
     private static Rect2 Plan(float x0, float z0, float x1, float z1) => new(x0, z0, x1 - x0, z1 - z0);
     private Vector3 At(float x, float z, float y = 0) => GlobalPosition + new Vector3(x, y, z);
@@ -103,13 +103,13 @@ public sealed partial class Dungeon : Node3D
 
     private void NewTurning()
     {
-        State = new WildDungeon(_world.Days.DayMinutes); _power = 1; _ring.Position = Vector3.Zero; _lift = 0; _lid.Rotation = Vector3.Zero; _gem.Visible = true; _glow.SetShaderParameter("power", 1f);
+        State = new WildDungeon(_world.Days.DayMinutes); _power = 1; _ring.Position = Vector3.Zero; _lift = 0; _lid.Rotation = Vector3.Zero; _gem.Visible = true; _glow.SetShaderParameter(Names.Of("power"), 1f);
     }
 
     public void Keep(Keeper k)
     {
         State.Keep(k); _power = k.It(_power); _lift = k.It(_lift); if (!k.Loading) return;
-        _glow.SetShaderParameter("power", _power); _gem.Visible = !State.Dark; LayRing(); _lid.Rotation = new Vector3(-1.75f * Mathf.SmoothStep(0, 1, _lift), 0, 0);
+        _glow.SetShaderParameter(Names.Of("power"), _power); _gem.Visible = !State.Dark; LayRing(); _lid.Rotation = new Vector3(-1.75f * Mathf.SmoothStep(0, 1, _lift), 0, 0);
     }
 
     /// <summary>The ring floats while the core lives, and sinks to where it fell.</summary>
@@ -193,7 +193,7 @@ public sealed partial class Dungeon : Node3D
             if (State.Refills(room, age, here == room)) foreach (var d in mine) d.Reset();
         }
         if (here < 0) return;
-        _time += dt; _power = Mathf.MoveToward(_power, State.Dark ? 0 : 1, dt * 0.7f); _glow.SetShaderParameter("power", _power); _shake = Mathf.MoveToward(_shake, 0, dt);
+        _time += dt; _power = Mathf.MoveToward(_power, State.Dark ? 0 : 1, dt * 0.7f); _glow.SetShaderParameter(Names.Of("power"), _power); _shake = Mathf.MoveToward(_shake, 0, dt);
         for (var i = 0; i < _lights.Count; i++)
         {
             _lights[i].LightEnergy = Mathf.Lerp(0.34f, 0.80f, _power) * (1 + 0.05f * Mathf.Sin(_time * 7 + i * 2.1f) + 0.04f * Mathf.Sin(_time * 11.3f + i)); _lights[i].LightColor = new Color("8fa2e8").Lerp(new Color("ffc978"), _power);

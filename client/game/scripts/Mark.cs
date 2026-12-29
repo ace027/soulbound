@@ -24,14 +24,14 @@ public sealed partial class Mark : MeshInstance3D
         _shape = shape; _at = at; _yaw = yaw; _length = length; _width = width;
         var half = shape switch { Shape.Lane => width / 2, Shape.Cone => width >= 90 ? length : length * MathF.Sin(Mathf.DegToRad(width)), _ => length };
         Mesh = Sheet(half, shape == Shape.Circle ? -length : 0, length, ground, shape == Shape.Circle && edge is not null); GlobalTransform = Transform3D.Identity;
-        _look.SetShaderParameter("shape", (int)shape); _look.SetShaderParameter("size", new Vector2(shape == Shape.Cone ? Mathf.DegToRad(width) : half, length));
-        _look.SetShaderParameter("tint", tint); _look.SetShaderParameter("star", star); _look.SetShaderParameter("edge_tint", edge ?? tint); _look.SetShaderParameter("bold", edge is null ? 0f : 1f);
+        _look.SetShaderParameter(Names.Of("shape"), (int)shape); _look.SetShaderParameter(Names.Of("size"), new Vector2(shape == Shape.Cone ? Mathf.DegToRad(width) : half, length));
+        _look.SetShaderParameter(Names.Of("tint"), tint); _look.SetShaderParameter(Names.Of("star"), star); _look.SetShaderParameter(Names.Of("edge_tint"), edge ?? tint); _look.SetShaderParameter(Names.Of("bold"), edge is null ? 0f : 1f);
     }
 
     /// <summary>Where it lies. Its owner lays it down again after loading, from its own move.</summary>
     public (Vector3 At, float Yaw) Lies => (_at, _yaw);
 
-    public void Fill(float share, float fade = 1) { _look.SetShaderParameter("fill", share); _look.SetShaderParameter("fade", fade); }
+    public void Fill(float share, float fade = 1) { _look.SetShaderParameter(Names.Of("fill"), share); _look.SetShaderParameter(Names.Of("fade"), fade); }
 
     /// <summary>Whether someone standing at a point is inside, with a little give for the width of a body.</summary>
     public bool Reaches(Vector3 p)

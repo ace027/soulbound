@@ -75,7 +75,7 @@ public sealed class SoulAura
             // Cruelty takes the inner bands and leaves the light outside them, a little farther out, so it also shows at night.
             var dark = Mathf.Min(1, _cruelty * 2); var edge = i == 0 ? dark : i == 1 ? dark * dark : 0;
             lit = lit.Lerp(Char.SrgbToLinear(), edge); a = Mathf.Lerp(a, 0.92f, edge);
-            _bands[i].SetShaderParameter("tint", new Vector3(lit.R, lit.G, lit.B)); _bands[i].SetShaderParameter("strength", a); _bands[i].SetShaderParameter("width", Bands[i].Width * (1 + 0.6f * dark));
+            _bands[i].SetShaderParameter(Names.Of("tint"), new Vector3(lit.R, lit.G, lit.B)); _bands[i].SetShaderParameter(Names.Of("strength"), a); _bands[i].SetShaderParameter(Names.Of("width"), Bands[i].Width * (1 + 0.6f * dark));
         }
     }
 

@@ -32,6 +32,8 @@ public sealed class WorldGround
     private readonly double[] _base, _rough; private readonly bool[] _land; private readonly byte[] _nearest;
     private readonly Dictionary<int, double> _level = [], _wide = [];
     private readonly Dictionary<(int, int), List<Stretch>> _near = [];
+    // The same for good, once all lines are laid: two plain arrays, which are quicker to ask and nothing for the garbage collector to walk through.
+    private Stretch[]? _all; private int[] _first = []; private int _across, _down; private const int Rim = 4;
     private readonly Dictionary<int, (double X, double Z)> _stands = []; private readonly ulong _seed; private readonly List<int[]> _waters;
 
     private readonly record struct Stretch(double Ax, double Az, double Bx, double Bz, double Ha, double Hb, double Wa, double Wb, bool Water, bool Road);
@@ -48,10 +50,35 @@ public sealed class WorldGround
     /// <summary>The ground that was made by hand. The map keeps its rivers and ways out of it.</summary>
     public WorldPlace Patch { get; }
 
-    public WorldGround(LandSet set, SeededWorld world)
+    /// <summary>
+    /// A seed's map in meters. Where the walk between two towns would take longer than the rules allow, the whole world is a little smaller instead.
+    /// </summary>
+    public static WorldGround Of(LandSet set, SeededWorld world)
+    {
+        var most = set.Rules.Ground.LongestWalk; var size = 1.0; var g = new WorldGround(set, world, size);
+        for (var i = 0; i < 4 && g.LongestWalk > most; i++) g = new WorldGround(set, world, size *= .985 * most / g.LongestWalk);
+        return g;
+    }
+
+    /// <summary>Minutes on foot by road between the two towns that lie farthest apart. Towns that only a ferry joins don't count.</summary>
+    public double LongestWalk { get; }
+
+    private double Farthest()
+    {
+        var roads = Ways.Where(w => w.Road).Select(w => (w.From, w.To, Far: w.Line.Zip(w.Line.Skip(1), (a, b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z))).Sum())).ToList(); var most = 0.0;
+        foreach (var town in Places.Where(p => p.Kind == PlaceKind.Haven))
+        {
+            var far = new Dictionary<string, double> { [town.Id] = 0 };
+            for (var more = true; more;) { more = false; foreach (var (a, b, d) in roads) foreach (var (from, to) in new[] { (a, b), (b, a) }) if (far.TryGetValue(from, out var f) && (!far.TryGetValue(to, out var t) || f + d < t)) { far[to] = f + d; more = true; } }
+            foreach (var p in Places) if (p.Kind == PlaceKind.Haven && far.TryGetValue(p.Id, out var f)) most = Math.Max(most, f);
+        }
+        return most / _rules.MetersPerMinute;
+    }
+
+    private WorldGround(LandSet set, SeededWorld world, double size)
     {
         _world = world; _rules = set.Rules.Ground; _w = world.Width; _h = world.Height; _grid = new(_w, _h); _seed = SeedDraw.Bits(world.Facts.Seed, "ground", 0);
-        Cell = world.MinutesPerCell * _rules.MetersPerMinute;
+        Cell = world.MinutesPerCell * _rules.MetersPerMinute * size;
         _land = [.. world.LandOf.Select(l => l != SeededWorld.NoLand)]; var shore = _grid.Distance(i => _land[i]);
         _base = new double[_grid.Cells]; _rough = new double[_grid.Cells];
         for (var i = 0; i < _base.Length; i++)
@@ -75,7 +102,7 @@ public sealed class WorldGround
         for (var i = 0; i < world.Caves.Count; i++) if (!world.Outposts.Any(o => o.At == world.Caves[i].Mouth)) places.Add(Settle($"caves.{i + 1}", PlaceKind.Caves, world.Caves[i].Land, set[world.Caves[i].Land].Tiers[(int)AreaKind.Wilds], world.Caves[i].Mouth, 9));
         Places = places;
 
-        Ways = LayWays(); Fords = FindFords();
+        Ways = LayWays(); Settle(); Fords = FindFords(); LongestWalk = Farthest();
     }
 
     // ---- asking about a spot --------------------------------------------------
@@ -93,17 +120,22 @@ public sealed class WorldGround
         // the patch's own hills stand on this; it only has to meet the land around it
         if (Off(Patch.X - x, Patch.Z - z) is var gap && gap < _rules.Patch.Fades) h = Mix(Patch.Height + 3 * Bumps(x, z), h, Ease(Patch.Radius, _rules.Patch.Fades, gap));
         foreach (var p in Places) if (Off(p.X - x, p.Z - z) is var d && d < p.Radius * 2.4 + 30) h = Mix(p.Height, h, Ease(p.Radius, p.Radius * 2.4 + 30, d));
-        if (!_near.TryGetValue(Square(x, z), out var here)) return h;
-        double most = 0, sum = 0, weight = 0, river = double.MaxValue, level = 0, half = 0;   // land first, then the valley, the way through it, and last the water that cuts the way
+        var here = Near(Square(x, z)); if (here.Length == 0) return h;
+        double most = 0, sum = 0, weight = 0, river = double.MaxValue, level = 0, half = 0, banks = 0, near = 0;   // land first, then the valley, the way through it, and last the water that cuts the way
         foreach (var s in here)
         {
             var (d, t) = From(s, x, z);
-            if (s.Water) { if (d - (s.Wa + (s.Wb - s.Wa) * t) < river - half) { river = d; half = s.Wa + (s.Wb - s.Wa) * t; level = s.Ha + (s.Hb - s.Ha) * t; } continue; }
+            if (s.Water)
+            {
+                double wide = s.Wa + (s.Wb - s.Wa) * t, high = s.Ha + (s.Hb - s.Ha) * t, off = Math.Max(0, d - wide), much = Math.Max(0, 1 - off / Reach) / ((off + .5) * (off + .5) * (off + .5)); if (d - wide < river - half) (river, half, level) = (d, wide, high);
+                banks += much * high; near += much; continue;   // between two rivers the land goes over from one to the other
+            }
             var on = s.Road ? RoadHalf : TrailHalf; var share = 1 - Ease(on + 1, on + Shoulder, d); if (share <= 0) continue;
             var w = share / ((d + .5) * (d + .5)); sum += w * (s.Ha + (s.Hb - s.Ha) * t); weight += w; most = Math.Max(most, share);
         }
-        if (river < half + Valley) h = Mix(level + Bank, h, Ease(half + 3, half + Valley, river));
-        if (weight > 0) h = Mix(h, sum / weight, most); if (river < half + 14) h = Math.Max(h, level + Dry);
+        if (near > 0) banks /= near; if (river < half + Valley) h = Mix(banks + Bank, h, Ease(half + 3, half + Valley, river));
+        if (weight > 0) h = Mix(h, sum / weight, most); var beside = half + Valley + (11 - Valley) * most;   // no water runs above the land beside it; a way beside a waterfall keeps its own slope
+        if (river < beside && h < banks + Dry) h = Mix(banks + Dry, h, Ease(half + 3, beside, river));
         if (river < half + 2) h = Mix(level - Ankle, h, Ease(half - 2, half + 2, river));
         return h;
     }
@@ -112,7 +144,7 @@ public sealed class WorldGround
     public double? Water(double x, double z)
     {
         double? found = null; var best = 2.0;
-        if (_near.TryGetValue(Square(x, z), out var here)) foreach (var s in here) if (s.Water) { var (d, t) = From(s, x, z); d -= s.Wa + (s.Wb - s.Wa) * t; if (d < best) { best = d; found = s.Ha + (s.Hb - s.Ha) * t; } }
+        foreach (var s in Near(Square(x, z))) if (s.Water) { var (d, t) = From(s, x, z); d -= s.Wa + (s.Wb - s.Wa) * t; if (d < best) { best = d; found = s.Ha + (s.Hb - s.Ha) * t; } }
         var ground = Height(x, z); return found > ground ? found : ground < 0 ? 0 : null;
     }
 
@@ -130,7 +162,7 @@ public sealed class WorldGround
     {
         var best = Gap(x, z, false); if (within <= Reach) return best < within ? best : null;
         // a line is noted in every square from which it is less than one reach away, so looking around one reach further finds it up to two
-        foreach (var (dx, dz) in ((double, double)[])[(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)]) if (_near.TryGetValue(Square(x + dx * Reach, z + dz * Reach), out var here)) foreach (var s in here) if (!s.Water && From(s, x, z).Far is var d && !(d >= best)) best = d;
+        foreach (var (dx, dz) in ((double, double)[])[(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)]) foreach (var s in Near(Square(x + dx * Reach, z + dz * Reach))) if (!s.Water && From(s, x, z).Far is var d && !(d >= best)) best = d;
         return best < within ? best : null;
     }
     /// <summary>Meters to the bank of the nearest river, 0 in its water, or null when none is within about 48 m.</summary>
@@ -138,8 +170,8 @@ public sealed class WorldGround
 
     private double? Gap(double x, double z, bool water)
     {
-        double? best = null; if (!_near.TryGetValue(Square(x, z), out var here)) return null;
-        foreach (var s in here) if (s.Water == water) { var (d, t) = From(s, x, z); if (water) d = Math.Max(0, d - (s.Wa + (s.Wb - s.Wa) * t)); if (d < Reach && !(d >= best)) best = d; }
+        double? best = null;
+        foreach (var s in Near(Square(x, z))) if (s.Water == water) { var (d, t) = From(s, x, z); if (water) d = Math.Max(0, d - (s.Wa + (s.Wb - s.Wa) * t)); if (d < Reach && !(d >= best)) best = d; }
         return best;
     }
 
@@ -191,10 +223,17 @@ public sealed class WorldGround
         for (var i = -far; i <= far; i++) for (var j = -far; j <= far; j++)
             {
                 double px = x + i * 22, pz = z + j * 22, off = Off(px - x, pz - z), wet = 0; if (off >= least || Off(px - Patch.X, pz - Patch.Z) < clear || kind != PlaceKind.Boss && !_land[Index(SpotAt(px, pz))]) continue;
-                foreach (var (dx, dz) in ((double, double)[])[(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7), (.6, 0), (-.6, 0), (0, .6), (0, -.6), (.42, .42), (-.42, .42), (.42, -.42), (-.42, -.42), (.3, 0), (-.3, 0), (0, .3), (0, -.3)]) if (RiverGap(px + dx * radius, pz + dz * radius) is { } gap) wet = Math.Max(wet, 14 - gap);
+                foreach (var (dx, dz) in ((double, double)[])[(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7), (.6, 0), (-.6, 0), (0, .6), (0, -.6), (.42, .42), (-.42, .42), (.42, -.42), (-.42, -.42), (.3, 0), (-.3, 0), (0, .3), (0, -.3)]) wet = Math.Max(wet, Washed(px + dx * radius, pz + dz * radius, Smooth(_base, px, pz)));
                 if (off + 60 * wet < least) { least = off + 60 * wet; best = (px, pz); }
             }
         return new(id, kind, land, tier, best.X, best.Z, radius) { Height = _land[Index(at)] ? Math.Max(3, Smooth(_base, best.X, best.Z)) : 1.5 };
+    }
+
+    /// <summary>How many meters too close to a river a spot lies. The deeper the river runs below, the wider its valley.</summary>
+    private double Washed(double x, double z, double height)
+    {
+        var most = 0.0; foreach (var s in Near(Square(x, z))) if (s.Water) { var (d, t) = From(s, x, z); most = Math.Max(most, 14 + Math.Clamp((height - s.Ha - (s.Hb - s.Ha) * t - 12) * .5, 0, Valley - 14) - Math.Max(0, d - (s.Wa + (s.Wb - s.Wa) * t))); }
+        return most;
     }
 
     private int Index(MapSpot at) => at.Y * _w + at.X;
@@ -206,8 +245,10 @@ public sealed class WorldGround
         for (var i = 0; i < cost.Length; i++)
         {
             int x = i % _w, y = i / _w; double dx = ground[x < _w - 1 ? i + 1 : i] - ground[x > 0 ? i - 1 : i], dy = ground[y < _h - 1 ? i + _w : i] - ground[y > 0 ? i - _w : i], slope = Math.Sqrt(dx * dx + dy * dy) / 2;
-            cost[i] = _land[i] ? 1 + 34 * slope + 9 * Math.Max(0, ground[i] - .42) + (_level.ContainsKey(i) ? 8 : 0) : dry[i] < 2 ? 25 : 0;
+            cost[i] = _land[i] ? 1 + 34 * slope + 9 * Math.Max(0, ground[i] - .42) + (_level.ContainsKey(i) ? 14 : Beside(i) ? 2.5 : 0) : dry[i] < 2 ? 25 : 0;
         }
+        // a way that has to cross a river goes straight over, and doesn't wander along its bank
+        bool Beside(int i) { for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) if (i % _w + dx >= 0 && i % _w + dx < _w && _level.ContainsKey(i + dx + dy * _w)) return true; return false; }
         var plain = (double[])cost.Clone(); var routes = new List<(string From, string To, bool Road, int[] Cells)>(); var towns = Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Wellspring).ToDictionary(p => p.Land); int At(WorldPlace p) => Index(SpotAt(p.X, p.Z));
         foreach (var p in Places) _stands.TryAdd(At(p), (p.X, p.Z));
         void Route(WorldPlace a, WorldPlace b, bool road, IEnumerable<MapSpot>? along)
@@ -220,12 +261,40 @@ public sealed class WorldGround
 
         var heights = Grade(routes); foreach (var p in Places) if (heights.TryGetValue(At(p), out var h)) p.Height = h;
         var ends = Places.ToDictionary(p => p.Id); var ways = new List<WorldWay>();
+        var axes = new List<(double X, double Z, double Ax, double Az)>();
         foreach (var (from, to, road, cells) in routes)
         {
-            var line = Curve(cells, heights, null, road ? RoadHalf : TrailHalf); line[0] = line[0] with { X = ends[from].X, Z = ends[from].Z }; line[^1] = line[^1] with { X = ends[to].X, Z = ends[to].Z };
+            var line = Curve(cells, heights, null, road ? RoadHalf : TrailHalf); line[0] = line[0] with { X = ends[from].X, Z = ends[from].Z }; line[^1] = line[^1] with { X = ends[to].X, Z = ends[to].Z }; StraightOver(line, axes);
             foreach (var part in OutsideThePatch(line)) { Lay(part, false, road); ways.Add(new(from, to, road, part)); }
         }
         return ways;
+    }
+
+    /// <summary>A way goes straight over a river, for as long as a bridge is, and all ways that cross at one spot take the same line there. So one bridge carries them all.</summary>
+    private void StraightOver(WayPoint[] line, List<(double X, double Z, double Ax, double Az)> axes)
+    {
+        const double same = 16, straight = 12, fades = 34; var done = new HashSet<int>();
+        for (var i = 1; i < line.Length; i++)
+        {
+            if (Crossing(line[i - 1], line[i]) is not { } c) continue; var n = axes.FindIndex(a => Off(a.X - c.X, a.Z - c.Z) < same);
+            if (n < 0) { int a = i - 1, b = i; while (a > 0 && Off(line[a].X - c.X, line[a].Z - c.Z) < 8) a--; while (b < line.Length - 1 && Off(line[b].X - c.X, line[b].Z - c.Z) < 8) b++; double dx = line[b].X - line[a].X, dz = line[b].Z - line[a].Z, l = Off(dx, dz); n = axes.Count; axes.Add((c.X, c.Z, dx / l, dz / l)); }
+            if (!done.Add(n)) continue; var (x, z, ax, az) = axes[n];
+            int first = i - 1, last = i; while (first > 1 && Off(line[first].X - x, line[first].Z - z) < fades) first--; while (last < line.Length - 2 && Off(line[last].X - x, line[last].Z - z) < fades) last++;
+            for (var k = Math.Max(1, first); k <= Math.Min(line.Length - 2, last); k++)
+            {
+                double dx = line[k].X - x, dz = line[k].Z - z, aside = dx * az - dz * ax, share = 1 - Ease(straight, fades, Off(dx, dz)); line[k] = line[k] with { X = line[k].X - az * aside * share, Z = line[k].Z + ax * aside * share };
+            }
+        }
+    }
+
+    private (double X, double Z, double T, double Level, double Half)? Crossing(WayPoint a, WayPoint b)
+    {
+        foreach (var s in Near(Square((a.X + b.X) / 2, (a.Z + b.Z) / 2)))
+        {
+            if (!s.Water) continue; double rx = b.X - a.X, rz = b.Z - a.Z, sx = s.Bx - s.Ax, sz = s.Bz - s.Az, cross = rx * sz - rz * sx; if (Math.Abs(cross) < 1e-9) continue;
+            double t = ((s.Ax - a.X) * sz - (s.Az - a.Z) * sx) / cross, u = ((s.Ax - a.X) * rz - (s.Az - a.Z) * rx) / cross; if (t is >= 0 and <= 1 && u is >= 0 and <= 1) return (a.X + rx * t, a.Z + rz * t, t, s.Ha + (s.Hb - s.Ha) * u, s.Wa + (s.Wb - s.Wa) * u);
+        }
+        return null;
     }
 
     private IEnumerable<WayPoint[]> OutsideThePatch(WayPoint[] line)
@@ -243,6 +312,11 @@ public sealed class WorldGround
         var cells = routes.SelectMany(r => r.Cells).Distinct().Order().ToArray(); var number = cells.Select((c, i) => (c, i)).ToDictionary(x => x.c, x => x.i); var steep = _rules.SteepestWay * .6;   // some to spare, for what the curves and the river banks add
         var edges = cells.Select(_ => new List<(int To, double Rise)>()).ToArray();
         for (var i = 0; i < cells.Length; i++) foreach (var (dx, dy) in ((int, int)[])[(1, 0), (0, 1), (1, 1), (-1, 1)]) if (cells[i] % _w + dx is >= 0 and var x && x < _w && number.TryGetValue(cells[i] + dx + dy * _w, out var j)) { var (ax, az) = Middle(cells[i]); var (bx, bz) = Middle(cells[j]); var rise = steep * Off(bx - ax, bz - az); edges[i].Add((j, rise)); edges[j].Add((i, rise)); }
+        // two ways that cross from corner to corner have no cell in common, so all four are level
+        var steps = new HashSet<(int, int)>(); foreach (var r in routes) for (var i = 1; i < r.Cells.Length; i++) { steps.Add((r.Cells[i - 1], r.Cells[i])); steps.Add((r.Cells[i], r.Cells[i - 1])); }
+        foreach (var a in cells) if (steps.Contains((a, a + _w + 1)) && steps.Contains((a + 1, a + _w))) { var four = new[] { a, a + 1, a + _w, a + _w + 1 }; foreach (var i in four) foreach (var j in four) if (i != j) edges[number[i]].Add((number[j], 0)); }
+        // where ways part or cross each cuts the corner in its own way, so they rise less there and still meet
+        for (var i = 0; i < cells.Length; i++) if (edges[i].Count(e => steps.Contains((cells[i], cells[e.To]))) > 2) { for (var k = 0; k < edges[i].Count; k++) { var (to, rise) = edges[i][k]; edges[i][k] = (to, Math.Min(rise, steep * Cell * .4)); for (var b = 0; b < edges[to].Count; b++) if (edges[to][b].To == i) edges[to][b] = (i, Math.Min(edges[to][b].Rise, steep * Cell * .4)); } }
         double[] land = new double[cells.Length], fixedAt = new double[cells.Length]; Array.Fill(fixedAt, double.NaN);
         for (var i = 0; i < cells.Length; i++) { var (x, z) = Middle(cells[i]); land[i] = Math.Max(2.5, Smooth(_base, x, z)); if (_level.TryGetValue(cells[i], out var water)) fixedAt[i] = water + Bank; }
         foreach (var r in _waters) for (var k = 1; k < r.Length; k++)
@@ -250,9 +324,9 @@ public sealed class WorldGround
                 int a = r[k - 1], b = r[k], c = a / _w * _w + b % _w, d = b / _w * _w + a % _w; if (c == a || c == b) continue;   // a way may slip between two cells of a river that lie corner to corner
                 if (number.TryGetValue(c, out var i) && number.TryGetValue(d, out var j)) foreach (var q in (int[])[i, j]) if (double.IsNaN(fixedAt[q])) fixedAt[q] = _level[a] + Bank;
             }
-        foreach (var p in Places)
+        var lowLying = new List<int>(); foreach (var p in Places)
         {
-            if (!number.TryGetValue(Index(SpotAt(p.X, p.Z)), out var at)) continue; if (p.Kind == PlaceKind.Haven && p.Land == Patch.Land) land[at] = fixedAt[at] = Patch.Height;
+            if (!number.TryGetValue(Index(SpotAt(p.X, p.Z)), out var at)) continue; if (p.Kind == PlaceKind.Haven && p.Land == Patch.Land) land[at] = fixedAt[at] = Patch.Height; else if (((double, double)[])[(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] is var sides && sides.Any(s => RiverGap(p.X + s.Item1 * p.Radius, p.Z + s.Item2 * p.Radius) is not null)) lowLying.Add(at);
             var level = p.Kind == PlaceKind.Haven && p.Land == Patch.Land ? Patch.Radius + Cell : p.Radius + .7 * Cell;
             for (var i = 0; i < cells.Length; i++) { var (x, z) = Middle(cells[i]); if (i != at && Off(x - p.X, z - p.Z) < level) { land[i] = land[at]; edges[at].Add((i, 0)); edges[i].Add((at, 0)); } }
         }
@@ -262,7 +336,14 @@ public sealed class WorldGround
             while (open.TryDequeue(out var i, out var key)) { if (key.Item1 > sign * best[i]) continue; foreach (var (j, rise) in edges[i]) if (sign * (best[i] + sign * rise) < sign * best[j]) { best[j] = best[i] + sign * rise; open.Enqueue(j, (sign * best[j], j)); } }
             return best;
         }
-        double[] low = Spread(i => land[i], 1), high = Spread(i => land[i], -1), under = Spread(i => double.IsNaN(fixedAt[i]) ? double.PositiveInfinity : fixedAt[i], 1), over = Spread(i => double.IsNaN(fixedAt[i]) ? double.NegativeInfinity : fixedAt[i], -1);
+        // a way along a river lies hardly lower than its water
+        var dry = new double[cells.Length]; for (var i = 0; i < cells.Length; i++) { dry[i] = double.NegativeInfinity; var (x, z) = Middle(cells[i]); foreach (var s in Near(Square(x, z))) if (s.Water) { var (d, t) = From(s, x, z); dry[i] = Math.Max(dry[i], s.Ha + (s.Hb - s.Ha) * t + Bank - .2 * Math.Max(0, d - (s.Wa + (s.Wb - s.Wa) * t))); } }
+        // the hand-made patch comes first: the ways come down to a river near it only as far as they can
+        var patch = Index(SpotAt(Patch.X, Patch.Z)); if (number.TryGetValue(patch, out var home)) { var most = Spread(i => i == home ? Patch.Height : double.PositiveInfinity, 1); for (var i = 0; i < cells.Length; i++) { if (!double.IsNaN(fixedAt[i])) fixedAt[i] = Math.Clamp(fixedAt[i], 2 * Patch.Height - most[i], most[i]); dry[i] = Math.Min(dry[i], most[i]); } }
+        double[] Under() => Spread(i => double.IsNaN(fixedAt[i]) ? double.PositiveInfinity : fixedAt[i], 1); double[] Over() => Spread(i => Math.Max(dry[i], double.IsNaN(fixedAt[i]) ? double.NegativeInfinity : fixedAt[i]), -1);
+        double[] low = Spread(i => land[i], 1), high = Spread(i => land[i], -1), under = Under(), over = Over();
+        // a place beside a river stays down there with it, however high the land around, as far as the rivers and the patch allow
+        if (lowLying.Count > 0) { foreach (var at in lowLying) fixedAt[at] = Math.Max(over[at], Math.Min(under[at], land[at])); (under, over) = (Under(), Over()); }
         return Enumerable.Range(0, cells.Length).ToDictionary(i => cells[i], i => Math.Max(over[i], Math.Min(under[i], (low[i] + high[i]) / 2)));
     }
 
@@ -271,14 +352,8 @@ public sealed class WorldGround
         var found = new List<Ford>();
         foreach (var way in Ways) for (var i = 1; i < way.Line.Count; i++)
             {
-                var (a, b) = (way.Line[i - 1], way.Line[i]); if (!_near.TryGetValue(Square((a.X + b.X) / 2, (a.Z + b.Z) / 2), out var here)) continue;
-                foreach (var s in here)
-                {
-                    if (!s.Water) continue; double rx = b.X - a.X, rz = b.Z - a.Z, sx = s.Bx - s.Ax, sz = s.Bz - s.Az, cross = rx * sz - rz * sx; if (Math.Abs(cross) < 1e-9) continue;
-                    double t = ((s.Ax - a.X) * sz - (s.Az - a.Z) * sx) / cross, u = ((s.Ax - a.X) * rz - (s.Az - a.Z) * rx) / cross; if (t is < 0 or > 1 || u is < 0 or > 1) continue;
-                    double x = a.X + rx * t, z = a.Z + rz * t, length = Off(rx, rz); if (found.Exists(f => Off(f.X - x, f.Z - z) < 12)) continue;
-                    found.Add(new(x, z, rx / length, rz / length, s.Ha + (s.Hb - s.Ha) * u, Math.Max(a.Height + (b.Height - a.Height) * t, s.Ha + (s.Hb - s.Ha) * u + Dry), s.Wa + (s.Wb - s.Wa) * u, way.Road));
-                }
+                var (a, b) = (way.Line[i - 1], way.Line[i]); if (Crossing(a, b) is not { } c || found.Exists(f => Off(f.X - c.X, f.Z - c.Z) < 12)) continue;
+                var length = Off(b.X - a.X, b.Z - a.Z); found.Add(new(c.X, c.Z, (b.X - a.X) / length, (b.Z - a.Z) / length, c.Level, Math.Max(a.Height + (b.Height - a.Height) * c.T, c.Level + Dry), c.Half, way.Road));
             }
         return found;
     }
@@ -315,6 +390,20 @@ public sealed class WorldGround
         }
     }
 
+    private ReadOnlySpan<Stretch> Near((int X, int Z) square)
+    {
+        if (_all is null) return _near.TryGetValue(square, out var list) ? System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list) : [];
+        int x = square.X + Rim, z = square.Z + Rim; if (x < 0 || z < 0 || x >= _across || z >= _down) return []; var n = z * _across + x; return _all.AsSpan(_first[n], _first[n + 1] - _first[n]);
+    }
+
+    /// <summary>All lines are laid, so what each square feels is written down in one row.</summary>
+    private void Settle()
+    {
+        _across = (int)(Width / Reach) + 2 * Rim + 1; _down = (int)(Depth / Reach) + 2 * Rim + 1; var first = new int[_across * _down + 1]; var all = new List<Stretch>();
+        for (var n = 0; n < _across * _down; n++) { first[n] = all.Count; if (_near.TryGetValue((n % _across - Rim, n / _across - Rim), out var here)) all.AddRange(here); }
+        first[^1] = all.Count; _first = first; _all = [.. all]; _near.Clear(); _near.TrimExcess();
+    }
+
     private static (double Far, double Along) From(in Stretch s, double x, double z)
     {
         double lx = s.Bx - s.Ax, lz = s.Bz - s.Az, l = lx * lx + lz * lz, t = l == 0 ? 0 : Math.Clamp(((x - s.Ax) * lx + (z - s.Az) * lz) / l, 0, 1); return (Off(x - s.Ax - t * lx, z - s.Az - t * lz), t);
@@ -344,6 +433,9 @@ public sealed class WorldGround
 
     /// <summary>Hills and hollows from about -1 to 1, the widest 260 m apart and the finest 30.</summary>
     private double Bumps(double x, double z) => Bump(x / 260, z / 260, 1) + .5 * Bump(x / 120, z / 120, 2) + .22 * Bump(x / 55, z / 55, 3) + .08 * Bump(x / 26, z / 26, 4);
+
+    /// <summary>From about -1 to 1: where woods are thick and where they are thin.</summary>
+    internal double Clump(double x, double z) => Bump(x / 90, z / 90, 21) + .5 * Bump(x / 35, z / 35, 22);
 
     private double Bump(double x, double z, ulong layer)
     {

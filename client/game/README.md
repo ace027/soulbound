@@ -146,6 +146,16 @@ The rules are in `LiveTraps.cs`, the numbers in `spec.traps`, and what each trap
 - **Saved** with the place. If the land has changed, your traps are back in your bag.
 - **What isn't there yet:** Trap Master, whose trap holds a weave (step 8), traps in a dungeon of your own and against other players (step 9), Danger Sense warning of traps, the server for two players, and sounds.
 
+## The world of a seed
+
+`-- --world=4` starts the game in the whole world of seed 4 instead of on the patch around Dawnwick alone. It is a test start and never touches the player's own soul. The normal game doesn't use it yet.
+
+- **What is there:** land, sea, rivers, roads and trails, bridges, trees and rocks of all lands, with stand-in colors for each land. **What isn't yet:** creatures, things to gather, dangers, houses and people anywhere but on the patch, dungeons, ferries and the Underdeep.
+- **Where it comes from:** `WideLand.cs` puts the map of `WorldGround` (rules, no engine) around the patch, so that both share one set of coordinates. The patch keeps its ground and blends into the seed's between 300 and 432 m from its middle. Its roads get joined to the seed's.
+- **How it is built:** `WideWorld.cs` draws square pieces, fine ones nearby and coarse ones far off, out to 3.4 km. They are worked out beside the game, about 5 ms for each, and put into the scene for at most 2 ms in one frame. Ground within 150 m is solid. If the player ever is where it isn't yet, that piece is made at once, which takes about 8 ms and happens after a jump to another place. `Catch` puts somebody who fell through back on top.
+- **No pauses for memory:** the engine's C# side used to stop the picture for 0.1 to 0.2 seconds every few minutes to clear away small objects, also without a seed's world. `Tidy.cs` now does it often and in small helpings. Ask for rays through `Rays.cs` and set shader values that change every frame with `Names.Of`, so less is left behind.
+- **Test it:** `--headless --fixed-fps 60 -- --world=4 --wide` walks Dawnwick's exits, the longest road and five trails, and stands at every town and boss. `--every-way` walks all roads and trails, about 10 minutes. `--only-joins` stops after the exits. It fails if anyone gets stuck, has to swim, falls through or walks too long, and it prints the longest frame. `--wide-shots=FOLDER` takes pictures (`--only=patch_high,valley,rimehold,rimehold_foot,bridge1`).
+
 ## The dangers of the land
 
 The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards` and `spec.environmentalDangers`. The Sunfields have two: lightning, which strikes a spot, and heat, which creeps in. At danger tier 1 one comes about every fifty hours of play outdoors, so use `--dangers` to see them, or start the game with `--danger=lightning` or `--danger=heat`: then one comes every few seconds, and nothing is saved.

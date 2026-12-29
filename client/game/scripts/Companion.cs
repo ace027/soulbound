@@ -101,7 +101,7 @@ public sealed partial class Companion : Actor
         foreach (var c in _creatures) if (c.Solid && c.Position.DistanceTo(at) < 4) Off(c.Position, (Bulk + c.Bulk) * 0.95f);
         if (!_player.Down) Off(_player.Position, Bulk + 0.35f);
         if (Flat(at - Position).LengthSquared() < 1e-8f) return;
-        at = _feet.Walk(Position, World.Within(at) - Position, true); at.Y = _feet.Floor;
+        at = _feet.Walk(Position, World.Inside(at) - Position, true); at.Y = _feet.Floor;
         if (World.Water(at) - at.Y > Wades && World.Water(at) - at.Y > World.Water(Position) - Position.Y) { _speed = 0; return; }   // it doesn't swim, and waits on the bank until the player is across
         Position = at;
     }
