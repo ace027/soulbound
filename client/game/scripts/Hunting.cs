@@ -53,7 +53,7 @@ public partial class Main
             if (Hunters.Any()) Dismiss(Hunters);
             if (_world.Below is not null || FromTown(_player.Position) < PatrolRules.TownMeters || _world.Safe(_player.Position) || !MayEvolve || !Patrols.Due(_fight.Life, _world.Seed, WorldDay, _world.Sky.Hour)) return;
             if (WhereFrom() is not { } from || _fight.BeginPatrol(_world.Seed, WorldDay, _world.Sky.Hour) is not { } comes) return;
-            PutHunters(comes, from); _lastSeen = _player.Position; _unseenFor = _lookAgain = 0; _looks = 0; _hud.Notice("patrol.comes", _content.Name("faction", comes.Faction), Ui.Word(_content, $"way.{Compass(from - _player.Position)}")); GD.Print($"{comes.Faction} sends {comes.Soldiers} soldiers{(comes.Led ? " and a leader" : "")}."); if (Playing) Save(Now(), wait: true);
+            PutHunters(comes, from); _lastSeen = _player.Position; _unseenFor = _lookAgain = 0; _looks = 0; _hud.Notice("patrol.comes", _content.Name("faction", comes.Faction), Ui.Word(_content, $"way.{Compass(from - _player.Position)}"), comes.Soldiers + (comes.Led ? 1 : 0)); GD.Print($"{comes.Faction} sends {comes.Soldiers} soldiers{(comes.Led ? " and a leader" : "")}."); if (Playing) Save(Now(), wait: true);
             return;
         }
         var foes = Hunters.ToList(); if (_fight.Fallen) { Over(null); return; }

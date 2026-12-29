@@ -127,7 +127,7 @@ public partial class Main
     /// <summary>Guards at their posts go for whoever the Crown hunts.</summary>
     private void StepHunted()
     {
-        if (_fight.Alarmed || _fight.Fallen || _player.Down || _fight.Life.VowKeeper || _fight.Life.Quests.Raid is not null || _world.Below is not null || Haven(_player.Position) || Reputation.TierOf(_fight.Life, Reputation.TownRuler) != Tier.Hunted) return;
+        if (_fight.Alarmed || _fight.Fallen || _player.Down || Patrols.Sheltered(_fight.Life) || _fight.Life.Quests.Raid is not null || _world.Below is not null || Haven(_player.Position) || Reputation.TierOf(_fight.Life, Reputation.TownRuler) != Tier.Hunted) return;
         foreach (var p in _folk.All) if (Guards(p.Def) && p.Visible && !p.Away && FromPlayer(p.Position) < _content.Factions.Rules.Patrols.GuardMeters) { if (!_fight.InFight) _hud.Notice("guard.hunted"); Joins(p); }
     }
 

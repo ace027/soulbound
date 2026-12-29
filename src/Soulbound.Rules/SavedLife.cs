@@ -39,7 +39,7 @@ public static class SavedLife
         foreach (var x in l.Wrongs) { w.Write(x.Person); w.Write(x.Kind); w.Write(x.Minute); w.Write(x.Returned); w.Write(x.Caught); w.Write(x.Job ?? ""); w.Write(x.Cost.Count); foreach (var c in x.Cost) { w.Write(c.Faction); w.Write(c.By); w.Write(c.From); } }
         w.Write(l.Dead.Count); foreach (var (id, d) in l.Dead) { w.Write(id); w.Write(d.Minute); w.Write(d.Mine); w.Write((byte)d.Words); Write(w, d.Saw); w.Write(d.Followed); w.Write(d.Follower); w.Write(d.Knew is not null); if (d.Knew is { } knew) Write(w, knew); }
         var held = l.Standings.Where(s => s.Value.Hurt || s.Value.Grudge).ToList(); w.Write(held.Count); foreach (var (id, s) in held) { w.Write(id); w.Write(s.Hurt); w.Write(s.Grudge); }
-        w.Write(l.Quests.HuntedDay); w.Write(l.LastPatrol); w.Write(l.Patrol is not null); if (l.Patrol is { } patrol) { w.Write(patrol.Faction); w.Write(patrol.Day); w.Write(patrol.Soldiers); w.Write(patrol.Led); }
+        w.Write(l.VowUnderHunt); w.Write(l.Quests.HuntedDay); w.Write(l.LastPatrol); w.Write(l.Patrol is not null); if (l.Patrol is { } patrol) { w.Write(patrol.Faction); w.Write(patrol.Day); w.Write(patrol.Soldiers); w.Write(patrol.Led); }
     }
 
     private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
@@ -131,7 +131,7 @@ public static class SavedLife
         }
         for (var n = r.ReadInt32(); n > 0; n--) { var s = l.Standings[r.ReadString()]; s.Hurt = r.ReadBoolean(); s.Grudge = r.ReadBoolean(); }
         if (format < 13) return l;
-        l.Quests.HuntedDay = r.ReadInt32(); l.LastPatrol = r.ReadInt32(); if (r.ReadBoolean()) l.Patrol = new Patrol { Faction = r.ReadString(), Day = r.ReadInt32(), Soldiers = r.ReadInt32(), Led = r.ReadBoolean() };
+        l.VowUnderHunt = r.ReadBoolean(); l.Quests.HuntedDay = r.ReadInt32(); l.LastPatrol = r.ReadInt32(); if (r.ReadBoolean()) l.Patrol = new Patrol { Faction = r.ReadString(), Day = r.ReadInt32(), Soldiers = r.ReadInt32(), Led = r.ReadBoolean() };
         return l;
     }
 

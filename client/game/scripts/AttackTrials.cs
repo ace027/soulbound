@@ -8,7 +8,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--attacks": attacks people of the town, is fined and chased for it, hears last words, meets who comes after, and is hunted for a bounty, in the open and at the gate. "--attack-shots=FOLDER" saves pictures of it too; "--only=NAME,NAME" for some parts: talk, runs, fine, alarm, death, saving, raid, gate, patrol, beast.</summary>
+/// <summary>"--attacks": attacks people of the town, is fined and chased for it, hears last words, meets who comes after, and is hunted for a bounty, in the open and at the gate. "--attack-shots=FOLDER" saves pictures of it too; "--only=NAME,NAME" for some parts: talk, runs, fine, alarm, death, saving, raid, gate, patrol, beast, away.</summary>
 public partial class Main
 {
     private bool _tryAttacks;
@@ -164,9 +164,34 @@ public partial class Main
             await Hunted(-65, new(-60, 60)); StartWith(1); var two = Hunters.ToList(); var bitten = false; await Run(40, () => { Heal(); bitten |= two.Exists(c => c.Foe.Hp < c.Foe.MaxHp - 0.5); return new Intent(); }, () => bitten); Check("and it bites those who come for a bounty", bitten);
             Stand(_world.On(Land.Town.X, Land.Town.Y - 60), 0); await Run(1); Check($"in the town they are gone, and it is still there: {_beasts.Count}", _fight.Life.Patrol is null && _beasts.Count == 1);
         }
+        // Whoever turns and runs when the message comes: a new Human without a skill for it, from places all over the open land. "--tries=N" for more of them, "--from=N" to begin with another place, and "--late" for somebody who only runs once they come for them.
+        if (Part("away"))
+        {
+            int Of(string name, int usual) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(name)) is { } a ? int.Parse(a[name.Length..]) : usual; var tries = Of("--tries=", 6); var from = Of("--from=", 0); var late = OS.GetCmdlineUserArgs().Contains("--late");
+            foreach (var (standing, many) in new[] { (-72.0, "three"), (-85, "four"), (-95, "a leader and three") })
+            {
+                int away = 0, seen = 0, fell = 0; var most = 0.0;
+                for (var n = from; n < from + tries; n++)
+                {
+                    var luck = new Random(n * 7919 + 13); Vector2 at; do at = Land.Town + Vector2.FromAngle((float)luck.NextDouble() * Mathf.Tau) * (170 + 110 * (float)luck.NextDouble()); while (!_world.Free(at, 2) || _world.Water(_world.On(at.X, at.Y)) > -900 || World.Within(_world.On(at.X, at.Y)) != _world.On(at.X, at.Y));
+                    await Hunted(standing, at, quiet: true); if (_fight.Life.Patrol is null) { GD.Print($"    {n}: nobody came"); continue; } if (late) await Run(60, until: () => Hunters.Any(c => c.Angry));
+                    var sprints = true; var waysOff = 0f; var spotted = false; var took = 0f; var stuck = 0f; var last = _player.Position; var start = _world.Age;
+                    await Run(400, () =>
+                    {
+                        // Away from the middle of them, round what stands in the way; the breath decides when to sprint.
+                        var stamina = _fight.Effort.Stamina; if (stamina < 5) sprints = false; else if (stamina > 60) sprints = true; took += beat; var foes = Hunters.Where(c => c.Foe.Fights).ToList(); spotted |= foes.Exists(c => c.Angry); if (foes.Count == 0) return new Intent();
+                        stuck = _player.Position.DistanceTo(last) < beat * 2 ? stuck + beat : 0; last = _player.Position; if (stuck > 0.3f) { waysOff += 0.9f; stuck = 0; } else waysOff = Mathf.MoveToward(waysOff, 0, beat * 0.4f);
+                        var middle = foes.Aggregate(Vector3.Zero, (sum, c) => sum + c.Position) / foes.Count; var away = ((_player.Position - middle) with { Y = 0 }).Normalized(); var ahead = _player.Position + away * 8; if (World.Within(ahead) != ahead || _world.Water(_world.On(ahead.X, ahead.Z)) > -900) waysOff = Math.Max(waysOff, 1.2f);
+                        return new Intent { Move = away.Rotated(Vector3.Up, waysOff), Sprint = sprints };
+                    }, () => _fight.Life.Patrol is null || _fight.Fallen);
+                    if (_fight.Fallen) fell++; else if (_fight.Life.Patrol is null) away++; if (spotted) seen++; most = Math.Max(most, took); GD.Print($"    {n}: {(_fight.Fallen ? "fell" : _fight.Life.Patrol is null ? "got away" : "still hunted")} after {took:0} s, {(spotted ? "seen" : "never seen")}, {_fight.Life.Hp / LifeEngine.Derive(_fight.Life).MaxHp:P0} health left");
+                }
+                Check($"{many}: {away} of {tries} got away, {fell} fell, {seen} were seen, the longest took {most:0} s", away >= tries * 0.8);
+            }
+        }
         GD.Print(bad == 0 ? "All attacks work." : $"{bad} things went wrong."); return bad == 0 ? 0 : 1;
 
         // A life old enough, on a day and at an hour when they come, somewhere in the open.
-        async Task Hunted(double standing, Vector2 at) { await Fresh(20.5, standing); Days(6); Stand(_world.On(at.X, at.Y), 0); await Run(3, until: () => _fight.Life.Patrol is not null); Calm(); Check($"a patrol comes at {standing}", _fight.Life.Patrol is not null); }
+        async Task Hunted(double standing, Vector2 at, bool quiet = false) { await Fresh(20.5, standing); Days(6); Stand(_world.On(at.X, at.Y), 0); await Run(3, until: () => _fight.Life.Patrol is not null); Calm(); if (!quiet) Check($"a patrol comes at {standing}", _fight.Life.Patrol is not null); }
     }
 }

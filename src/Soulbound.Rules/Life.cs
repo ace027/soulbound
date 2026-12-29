@@ -62,6 +62,8 @@ public sealed class LifeState
     public List<StageReach> StageLog { get; } = [];
     public string CurrentRegion { get; set; } = "";
     public bool VowKeeper { get; set; }
+    /// <summary>The Peaceful Vow was taken while somebody hunted this life. It gives no shelter from guards and patrols until that is over.</summary>
+    public bool VowUnderHunt { get; set; }
     public bool Oathbreaker { get; set; }
     public bool AttackedAPlayer { get; set; }
     public int PlayerKills { get; set; }

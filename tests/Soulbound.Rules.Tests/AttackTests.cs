@@ -208,6 +208,16 @@ public class AttackTests
         p.Fight.BeginRaid(1, 1); Assert.Null(p.Fight.BeginPatrol(3, 9, 23)); p.Fight.EndRaid([]); p.Life.Standings[Crown].Now = -59; Assert.Null(p.Fight.BeginPatrol(3, 9, 23));
     }
 
+    /// <summary>Otherwise a murderer could swear peace at a shrine and be safe.</summary>
+    [Fact]
+    public void AVowTakenWhileHuntedSheltersNobodyUntilTheHuntIsOver()
+    {
+        var p = Hunted(-80); p.Fight.TakeVow(); Assert.True(p.Life.VowKeeper); Assert.False(Patrols.Sheltered(p.Life)); Assert.True(Patrols.Due(p.Life, 3, 9, 23)); p.Fight.Advance(1); Assert.False(Patrols.Sheltered(p.Life));
+        p.Life.Standings[Crown].Now = -59; p.Fight.Advance(1); Assert.True(Patrols.Sheltered(p.Life)); p.Life.Standings[Crown].Now = -80; p.Fight.Advance(1); Assert.True(Patrols.Sheltered(p.Life)); Assert.False(Patrols.Due(p.Life, 3, 9, 23));
+        var chased = new Played(standing: 0); chased.Fight.RaiseAlarm(); chased.Fight.TakeVow(); chased.Fight.Advance(1); Assert.False(Patrols.Sheltered(chased.Life)); chased.Fight.CalmDown(); chased.Fight.Advance(1); Assert.True(Patrols.Sheltered(chased.Life));
+        var calm = new Played(standing: 0); calm.Fight.TakeVow(); Assert.True(Patrols.Sheltered(calm.Life));
+    }
+
     private static Foe Soldier(Played p, string id = "bounty_soldier") { var foe = Combat.MakeFoe(Content, Content.Creatures[id], 1); LiveCombat.Hunts(foe, p.Life.Patrol!); return foe; }
 
     [Fact]

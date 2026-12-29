@@ -60,9 +60,12 @@ public static class Patrols
         var h = c.Factions.Rules.Patrols.Hours; return h[0] + (h[1] - h[0]) * (((z ^ (z >> 31)) >> 11) / (double)(1UL << 53));
     }
 
-    /// <summary>Whether one would come for this life now, if it is somewhere in the open. Those who keep the vow of peace are never hunted down, and neither is a life that has only just begun.</summary>
+    /// <summary>Whether the Peaceful Vow keeps guards and patrols away. One that was taken to get out of a hunt doesn't, until the hunt is over.</summary>
+    public static bool Sheltered(LifeState l) => l.VowKeeper && !l.VowUnderHunt;
+
+    /// <summary>Whether one would come for this life now, if it is somewhere in the open. Those the vow of peace shelters are never hunted down, and neither is a life that has only just begun.</summary>
     public static bool Due(LifeState l, ulong world, int day, double hour) =>
-        l.LastPatrol < day && l.Patrol is null && !l.VowKeeper && l.Quests.Raid is null && hour >= Hour(l.Content, world, day)
+        l.LastPatrol < day && l.Patrol is null && !Sheltered(l) && l.Quests.Raid is null && hour >= Hour(l.Content, world, day)
         && l.ClockMinutes - l.BornClockMinutes >= l.Content.Factions.Rules.Patrols.FromDay * l.Content.Config.Spec.Time.InGameDayRealMinutes && Hunter(l) is not null;
 }
 
@@ -73,6 +76,10 @@ public sealed partial class LiveCombat
     public event Action<string>? BountyPaid;
 
     private PatrolRules PatrolValues => Factions.Patrols;
+
+    /// <summary>The player takes the Peaceful Vow. It is no way out of a hunt that is on already.</summary>
+    public void TakeVow() { if (Life.VowKeeper) return; Life.VowKeeper = true; Life.VowUnderHunt = Alarmed || Patrols.Hunter(Life) is not null; }
+    private void HuntOver() { if (Life.VowUnderHunt && !Alarmed && Patrols.Hunter(Life) is null) Life.VowUnderHunt = false; }
 
     /// <summary>They set out. The caller puts them there, out of sight.</summary>
     public Patrol? BeginPatrol(ulong world, int day, double hour)

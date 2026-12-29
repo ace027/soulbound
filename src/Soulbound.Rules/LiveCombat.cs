@@ -255,6 +255,7 @@ public sealed partial class LiveCombat
     /// <summary>Move time forward. Returns what the fight came to on the step that ends it: everyone defeated, the player fallen, or no blow for a while.</summary>
     public EncounterSummary? Advance(double seconds)
     {
+        HuntOver();
         if (seconds <= 0) return null;
         Time += seconds;
         AdvanceLand(seconds);
