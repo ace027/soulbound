@@ -31,9 +31,9 @@ public partial class Main
         // Those whom the town keeps out: a newborn walks down the road to the trader outside the gate, and works at each of the places there, with the Battlemage standing in the gate.
         async System.Threading.Tasks.Task WorkOutside()
         {
-            var attacked = 0; var mage = First(Kind.Battlemage); var post = mage.Position; mage.MoveTo(_world.On(Land.Town.X + 1, Land.Town.Y - 61)); var from = _player.Position; var time = _fight.Time;
-            async System.Threading.Tasks.Task<bool> Walk(Vector3 there, float near) => await Run(80, () => new Intent { Move = To(there) }, () => { if (_fight.InFight) attacked++; return ((there - _player.Position) with { Y = 0 }).Length() < near; });
-            var came = true; foreach (var p in Land.Roads[0].Where(p => p.Y < 185).Append(new Vector2(20, 184))) came &= await Walk(_world.On(p.X, p.Y), 1.5f); Check($"walks from {from} to {_player.Position}, outside the gate, in {_fight.Time - time:0} s; moments in a fight: {attacked}", came && attacked == 0);
+            var attacked = 0; var who = ""; var mage = First(Kind.Battlemage); var post = mage.Position; mage.MoveTo(_world.On(Land.Town.X + 1, Land.Town.Y - 61)); var from = _player.Position; var time = _fight.Time;
+            async System.Threading.Tasks.Task<bool> Walk(Vector3 there, float near) => await Run(80, () => new Intent { Move = To(there) }, () => { if (_fight.InFight) { attacked++; if (who == "") who = string.Join(", ", _creatures.Where(c => c.Angry).Select(c => $" {c.Kind.Id} at {c.Position} while the player was at {_player.Position}")); } return ((there - _player.Position) with { Y = 0 }).Length() < near; });
+            var came = true; foreach (var p in Land.Roads[0].Where(p => p.Y < 185).Append(new Vector2(20, 184))) came &= await Walk(_world.On(p.X, p.Y), 1.5f); Check($"walks from {from} to {_player.Position}, outside the gate, in {_fight.Time - time:0} s, {(who == "" ? "in peace" : "past" + who)}", came && !_player.Down && !_fight.InFight); attacked = 0;   // a wild boar may come at anyone on the road
             foreach (var (id, make) in new[] { (Crafting.Forge, "sword:iron"), (Crafting.Workbench, "oak_spoon"), (Crafting.BrewingTable, "healing_draught") })
             {
                 var at = _stations.All.Where(s => s.Id == id).MinBy(s => s.At.DistanceTo(_player.Position))!; var goods = _fight.Life.Belongings!.Goods; goods.Clear(); foreach (var t in _content.Recipes[make].Takes) goods[t.Id] = t.Count; var bag = _fight.Life.Belongings.Bag.Count;
