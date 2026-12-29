@@ -17,6 +17,8 @@ public sealed class PersonDef
     /// <summary>They stand outside the gate, and talk to those the town keeps out.</summary>
     public bool Outside { get; set; }
     public bool Child { get; set; }
+    /// <summary>Family and close friends, who grieve for them. It goes both ways.</summary>
+    public string[] Close { get; set; } = [];
     /// <summary>How many written people could hold this post. The world's seed picks one. 0 for everybody else.</summary>
     public int OneOf { get; set; }
     /// <summary>The skills they give lessons in.</summary>
@@ -77,6 +79,8 @@ public sealed class PeopleRules
     public double GossipFactionDays { get; set; }
     public int Hearsay { get; set; }
     public int LinesInATalk { get; set; }
+    /// <summary>How long people mourn, and have no work to give.</summary>
+    public double MourningDays { get; set; }
     public double GiftWorth { get; set; }
     public RequestRules Request { get; set; } = new();
     /// <summary>Traits come in pairs, and nobody has both of one.</summary>
@@ -122,7 +126,8 @@ public enum TalkUse { Done, NotNow, Refused, AskedToday, ToldAlready, NotForThem
 /// <summary>What people think of a life, and what a request comes to. Nothing here rolls or changes anything but <see cref="Remember"/>.</summary>
 public static class People
 {
-    public static int DayOf(LifeState l) => (int)Math.Floor(l.ClockMinutes / l.Content.Config.Spec.Time.InGameDayRealMinutes);
+    public static int DayOf(LifeState l) => DayAt(l, l.ClockMinutes);
+    public static int DayAt(LifeState l, double minute) => (int)Math.Floor(minute / l.Content.Config.Spec.Time.InGameDayRealMinutes);
 
     /// <summary>The name of a person. Of those who could hold a post, the world's seed picks one, and the same world always has the same.</summary>
     public static string Name(ContentSet c, PersonDef p, ulong world) => c.Text("person", p.Id, p.OneOf == 0 ? "name" : $"name.{Pick(p, world)}");
@@ -137,7 +142,7 @@ public static class People
     public static int Regard(LifeState l, PersonDef p)
     {
         var own = l.People.TryGetValue(p.Id, out var known) ? known.Memories.Sum(m => Worth(l.Content, m.Kind)) : 0;
-        return own + Math.Sign(Heard(l, p)) * l.Content.People.Rules.Hearsay;
+        return own + Losses.Blamed(l, p) * Worth(l.Content, "kin") + Math.Sign(Heard(l, p)) * l.Content.People.Rules.Hearsay;
     }
 
     public static Feeling Feels(LifeState l, PersonDef p)
@@ -153,11 +158,15 @@ public static class People
         foreach (var (id, other) in l.People)
         {
             if (id == p.Id || !l.Content.People.ById.TryGetValue(id, out var from)) continue;
-            var days = from.Home == p.Home ? rules.GossipHomeDays : from.Faction == p.Faction ? rules.GossipFactionDays : double.PositiveInfinity;
-            foreach (var m in other.Memories) if (l.ClockMinutes - m.Minute >= days * day && !rules.Private.Contains(m.Kind)) sum += Worth(l.Content, m.Kind);
+            var days = NewsDays(l.Content, from, p); var until = l.Dead.TryGetValue(id, out var dead) ? dead.Minute : l.ClockMinutes;   // the dead tell nothing more
+            foreach (var m in other.Memories) if (until - m.Minute >= days * day && !rules.Private.Contains(m.Kind)) sum += Worth(l.Content, m.Kind);
         }
+        foreach (var (id, d) in l.Dead) if (!Losses.Close(l.Content, p.Id, id) && Losses.KnownTo(l, id, d, p)) sum += Worth(l.Content, "kin");
         return sum;
     }
+
+    /// <summary>How many days news from one person takes to reach another.</summary>
+    internal static double NewsDays(ContentSet c, PersonDef from, PersonDef to) => from.Home == to.Home ? c.People.Rules.GossipHomeDays : from.Faction == to.Faction ? c.People.Rules.GossipFactionDays : double.PositiveInfinity;
 
     private static int Worth(ContentSet c, string memory) => c.People.Rules.Memories.GetValueOrDefault(memory);
 
@@ -235,7 +244,7 @@ public sealed partial class LiveCombat
         if (!People.Listens(Life, p, manner)) return new Answer(TalkUse.WontListen);   // and so it isn't the day's try
         var works = _rng.NextDouble() * 100 < People.Chance(Life, p, request, manner); var known = People.Known(Life, p);
         known.Asked[request.Id] = People.DayOf(Life); if (works) known.Told.Add(request.Id);
-        Line(p); if (manner.Kind == "threat") { People.Remember(Life, p, "threat"); if (Watched?.Invoke() == true) Deed(p.Faction, "threat"); } else if (manner.Kind == "lie" && !works) { People.Remember(Life, p, "lie"); Deed(p.Faction, "lie"); }
+        Line(p); if (manner.Kind == "threat") Wronged(p, "threat", Watched?.Invoke() == true); else if (manner.Kind == "lie" && !works) Wronged(p, "lie", true);
         var outcome = works ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure;
         var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["persuade"].Concat(manner.Tags), Spec.Affinity.Base["persuade"], 1, Formulas.Context("persuade", p.Id, Region.Id), outcome, Region.DangerTier);
         var earned = new EncounterSummary { Xp = ev.Xp, LevelsGained = LifeEngine.GainXp(Life, ev.Xp) }; earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));

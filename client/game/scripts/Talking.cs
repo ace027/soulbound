@@ -27,7 +27,7 @@ public partial class Main
         Pause(true); var to = who.Position - _player.Position; who.Face(_player.Position); if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z));
         // Past the player's shoulder, with the person above the words.
         _camera.Shoot(_world, who.Head + Vector3.Down * 0.42f, _player.Yaw + 0.42f, -0.06f, 2.7f, 46);
-        AddChild(_talk = new TalkScreen()); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.Trade += () => { CloseTalk(); OpenBag(shop: true, outside: true); }; _talk.Tasks += () => { CloseTalk(); OpenQuests(QuestScreen.Shows.Gate); }; _talk.QuestTouched += QuestTouched; _talk.SetsOut += () => { CloseTalk(); SetOut(who); }; _talk.Setup(_content, _fight, who.Def, who.Called);
+        AddChild(_talk = new TalkScreen { World = _world.Seed }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.Trade += () => { CloseTalk(); OpenBag(shop: true, outside: true); }; _talk.Tasks += () => { CloseTalk(); OpenQuests(QuestScreen.Shows.Gate); }; _talk.QuestTouched += QuestTouched; _talk.SetsOut += () => { CloseTalk(); SetOut(who); }; _talk.Setup(_content, _fight, who.Def, who.Called);
         if (_bot is null) Hold(false);
     }
 

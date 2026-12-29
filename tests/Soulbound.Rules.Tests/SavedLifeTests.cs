@@ -5,8 +5,8 @@ namespace Soulbound.Rules.Tests;
 
 public class SavedLifeTests
 {
-    private static byte[] Bytes(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); return room.ToArray(); }
-    private static LifeState Again(byte[] saved) => SavedLife.Read(Content, new BinaryReader(new MemoryStream(saved)));
+    internal static byte[] Bytes(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); return room.ToArray(); }
+    internal static LifeState Again(byte[] saved) => SavedLife.Read(Content, new BinaryReader(new MemoryStream(saved)));
 
     /// <summary>Sets every property that can be set to something it doesn't start with, so a property added later is covered without touching this test.</summary>
     private static void Fill(object o, ref int next)
@@ -33,10 +33,12 @@ public class SavedLifeTests
         l.StageLog.Add(new StageReach(3, 1.5, 2.5, 9)); l.Meal = new Meal("core", ++next + 0.2, ++next + 0.5); l.Begun["sword:iron"] = ++next + 0.7;
         var known = new Acquaintance(); Fill(known, ref next); known.Memories.AddRange([new Memory("gift", 1.5), new Memory("talk", 2.5)]); known.Asked["news"] = ++next; known.Told.Add("self"); known.Seen.Add("kind"); l.People["posy_millard"] = known; l.People["cob_penny"] = new Acquaintance();
         foreach (var s in l.Standings.Values) Fill(s, ref next);
-        var held = new HeldQuest { Id = "rent", Promised = true, Step = ++next, Since = ++next, Health = ++next }; held.Parts.Add("ask:rill_tansy"); held.Ways.Add("ask"); held.Tried["ask"] = ++next; l.Quests.Held.AddRange([held, new HeldQuest { Id = "letter" }]);
+        var held = new HeldQuest { Id = "rent", Promised = true, Step = ++next, Since = ++next, Health = ++next }; held.Parts.Add("ask:rill_tansy"); held.Ways.Add("ask"); held.Tried["ask"] = ++next; l.Quests.Held.AddRange([held, new HeldQuest { Id = "letter", For = "agna_grist" }]);
         l.Quests.Done["fence"] = ++next; l.Quests.Paid["the_crown"] = ++next; l.Quests.BoardDay = ++next; l.Quests.LastRaid = ++next; l.Quests.Board.AddRange(["mill", "iron"]); l.Quests.Emptied.Add("third:raiders:0");
         l.Quests.Raid = new Raid { Day = ++next, ByAChampion = true, ByGuards = ++next, ByPlayer = ++next, Missed = true, Killed = true, Guards = [0.5, 1] }; l.Quests.Raid.Foes.AddRange(["skeleton", "death_knight"]);
         l.Lesson = new Lesson { Skill = "parry", Until = ++next }; l.Lesson.From["blocks_made"] = ++next; l.LessonsLearned["danger_sense:ambushes"] = ++next;
+        var wrong = new Wrong { Person = "agna_grist", Kind = "lie", Minute = ++next, Returned = true, Caught = true, Job = "letter" }; wrong.Cost.Add(new WrongCost { Faction = "the_crown", By = -5, From = ++next }); l.Wrongs.AddRange([wrong, new Wrong { Person = "cob_penny", Kind = "threat", Minute = ++next }]);
+        var dead = new Death { Minute = ++next, Mine = true, Words = LastWords.Heard }; dead.Saw.UnionWith(["jory_latch", "posy_millard"]); l.Dead["hollis_furrow"] = dead; l.Dead["cob_penny"] = new Death { Minute = ++next, Mine = false }; l.Standings["the_crown"].Hurt = true; l.Standings["bone_court"].Grudge = true;
 
         new SavedGameTests().FillPack(l.Pack);
 
@@ -49,7 +51,7 @@ public class SavedLifeTests
             else if (p.Name == "People") Assert.Equivalent(l.People, back.People, strict: true);
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
             else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
-            else if (p.Name is "Quests" or "Lesson") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
+            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));
         Assert.Equal(l.Skills.Keys, back.Skills.Keys); Assert.Equal(l.Counters.Keys, back.Counters.Keys);   // in the same order
