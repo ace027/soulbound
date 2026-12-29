@@ -29,6 +29,8 @@ public sealed partial class Mind
     private Vector3 _home, _goal, _shoveWay;
     private float _homeYaw, _timer, _shove, _speed, _sink, _impact, _bob, _dead, _swinging;
     private bool _struck, _hidden, _angered, _waits, _marked;
+    /// <summary>It is dazed because it can't act, and only for as long. Each step finds that out anew, so a save doesn't have it.</summary>
+    private bool _held;
     private Move _move;
     private IPet? _prey;
     private IRival? _one;
@@ -168,6 +170,7 @@ public sealed partial class Mind
         _body.Shown = gap <= SeenFrom || Angry;
 
         if (Held is > 0 and var held && Solid) { StepHelpless(dt, (float)held, to); return; }
+        if (_held) { _held = false; if (Mood == Mood.Stagger) _timer = 0; }   // it woke, or it is over
 
         if (_runs is not null) { StepRun(dt); return; }
 

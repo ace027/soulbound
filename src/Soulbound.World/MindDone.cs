@@ -58,7 +58,8 @@ public sealed partial class Mind
         if (Foe.GaveUp) return;   // it only flinches
         if (!Angry || Mood == Mood.Warn) { _hidden = false; _angered = true; Target = by; by.Provoked(Foe); Hunt(); }
         // It only flinches between attacks: a swing never cancels a blow that is already marked.
-        if (Mood is Mood.WindUp or Mood.Strike or Mood.Stagger) return;
+        if (_held && Held <= 0) _held = false;   // this blow woke it
+        else if (Mood is Mood.WindUp or Mood.Strike or Mood.Stagger) return;
         Mood = Mood.Hurt; _timer = push > 0 ? _shove / Slowing : 0.28f; _body.Show("hurt", 0.03f);
     }
 
@@ -80,7 +81,7 @@ public sealed partial class Mind
     public void Stagger(float ago = 0)
     {
         if (!Solid || Foe.GaveUp || Mood == Mood.Strike && !_struck && !_move.Melee) return;
-        Mood = Mood.Stagger; _timer = (float)_around.Content.Config.Assumed.LiveCombat.StaggerSeconds - ago; Marked = false; _body.Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer);
+        _held = false; Mood = Mood.Stagger; _timer = (float)_around.Content.Config.Assumed.LiveCombat.StaggerSeconds - ago; Marked = false; _body.Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer);
     }
 
     /// <summary>Stunned, asleep or afraid: it does nothing, or runs from the player. The blow it was making doesn't come, but a spell already in the air still arrives.</summary>
@@ -88,7 +89,7 @@ public sealed partial class Mind
     {
         if (Mood == Mood.Strike && !_struck && !_move.Melee) { if (_move.Seconds - _timer >= _impact) { _struck = true; _around.Lands(this, _move.Seconds - _timer - _impact); } }
         if (Mood != Mood.Stagger) { Marked = false; if (Mood != Mood.Strike || _struck || _move.Melee) { if (!Angry) { _angered = true; Target ??= Doer; } Mood = Mood.Stagger; _body.Show(Kind.Daze, 0.05f, 0.5f); } }
-        if (Mood == Mood.Stagger) _timer = held;
+        if (Mood == Mood.Stagger) { _timer = held; _held = true; }
         var flees = Runs; if (flees) { TurnToward(-to, Kind.Turn, dt); _body.Show(Kind.RunClip, 0.15f); }
         _speed = Space.Ease(_speed, flees ? Kind.Run * Moves : 0, 10, dt); Walk((Facing * _speed + _shoveWay * _shove) * dt); Ghost(dt); _body.Settle(dt);
     }

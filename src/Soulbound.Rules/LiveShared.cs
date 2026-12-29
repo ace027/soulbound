@@ -7,6 +7,8 @@ public sealed class SharedFight
     public bool Mirror { get; init; }
     /// <summary>By how many seconds this fight's own time is ahead of the time by which its creatures suffer. The region sets it, because every fight began at another moment.</summary>
     public double Ahead { get; set; }
+    /// <summary>Creatures this player has just woken. The region knows when each may strike again, so it takes them from here.</summary>
+    public HashSet<Foe> Woken { get; } = [];
     /// <summary>The most players who hurt one of the creatures beaten in this fight.</summary>
     internal int Players { get; set; } = 1;
     /// <summary>This player's part of what each beaten creature left.</summary>
