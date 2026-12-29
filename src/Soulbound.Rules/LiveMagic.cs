@@ -31,10 +31,12 @@ public sealed partial class LiveCombat
     public bool Mends(string id) => _c.Skills[id] is { Category: "active", System: "magic", Weave.Shape: "self", Aspect: "life" };
     /// <summary>What a spell costs: the motes in its weave. Where the spec gives no weave, the simulator's formula stands in.</summary>
     public double MoteCost(string id) => Math.Max(1, (_c.Skills[id].Weave?.Cost ?? Formulas.MoteCost(Spec, _c.Config.Assumed, _c.Skills[id].Power ?? 0)) - Outfit.MotesOff(Life, _c.Skills[id].Aspect));
-    /// <summary>What a skill costs, in motes for a spell and in Will for anything else.</summary>
-    public double Price(string id) => IsSpell(id) ? MoteCost(id) : WillCost(id);
-    public bool CanPay(string id) => (IsSpell(id) ? Life.Motes : Will) >= Price(id);
-    private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; } else Will -= WillCost(id); }
+    /// <summary>Paid for in motes: every spell, and Shadow Meld.</summary>
+    public bool TakesMotes(string id) => IsSpell(id) || id == ShadowMeld;
+    /// <summary>What a skill costs, in motes or in Will.</summary>
+    public double Price(string id) => IsSpell(id) ? MoteCost(id) : id == ShadowMeld ? Sneaky.MeldMotes : WillCost(id);
+    public bool CanPay(string id) => (TakesMotes(id) ? Life.Motes : Will) >= Price(id);
+    private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; } else if (TakesMotes(id)) Life.Motes -= Price(id); else Will -= WillCost(id); }
 
     /// <summary>The spells anyone can weave by hand: pure, stable weaves of magic rank 1. One that isn't offered yet is left out.</summary>
     public IReadOnlyList<SkillDef> Weavable => [.. _c.Skills.Values.Where(s => s is { GameOnly: true, Offered: true } && IsWoven(s.Id))];

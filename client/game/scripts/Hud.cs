@@ -9,14 +9,15 @@ namespace Soulbound.Game;
 /// <summary>The screen over the game, laid out as in the UI mockups. Every word comes from strings.en.json.</summary>
 public partial class Hud : CanvasLayer
 {
-    internal static readonly Color Ink = new("e9ecf5"), Dim = new("9aa4bf"), Panel = new Color("0b0f1a") with { A = 0.72f }, Line = new Color("ffffff") with { A = 0.10f }, Gold = new("e8c27a"), Health = new("4fc46b"), Core = new("6fa8ff"), Foe = new("e8604c");
+    internal static readonly Color Ink = new("e9ecf5"), Dim = new("9aa4bf"), Panel = new Color("0b0f1a") with { A = 0.72f }, Line = new Color("ffffff") with { A = 0.10f }, Gold = new("e8c27a"), Health = new("4fc46b"), Core = new("6fa8ff"), Foe = new("e8604c"), Wind = new("8fe0d0");
     // Marcellus and Figtree in the mockups. System fonts stand in until the font files are in the project.
     internal static readonly Font Title = new SystemFont { FontNames = ["Marcellus", "Palatino Linotype", "Georgia", "serif"] }, Body = new SystemFont { FontNames = ["Figtree", "Segoe UI", "Noto Sans", "sans-serif"] },
         Strong = new SystemFont { FontNames = ["Figtree", "Segoe UI", "Noto Sans", "sans-serif"], FontWeight = 700 };
 
     private ContentSet _content = null!;
     private Control _root = null!, _foeBox = null!, _hint = null!, _unlock = null!, _keys = null!;
-    private Bar _hp = null!, _core = null!, _will = null!, _foeHp = null!;
+    private Bar _hp = null!, _core = null!, _will = null!, _foeHp = null!, _stamina = null!;
+    private Label _tired = null!;
     private Label _name = null!, _hpText = null!, _foeName = null!, _foeTeaches = null!, _unlockName = null!, _unlockHow = null!, _unlockWhat = null!, _notice = null!;
     private Label _touched = null!;
     private PanelContainer _guardSlot = null!;
@@ -64,9 +65,9 @@ public partial class Hud : CanvasLayer
         BuildPlayer(portrait); BuildFoe(); BuildPlace(life); BuildHint(); BuildUnlock(); BuildSkills(life); BuildKeys(); BuildWay(); BuildCast();
         _notice = Text(Title, 30, Gold); _notice.HorizontalAlignment = HorizontalAlignment.Center; Pin(_notice, 0.5f, 0.24f, new Vector2(-300, 0), new Vector2(600, 44));
         _veil = Game.Ui.Fill(_root, new ColorRect { Color = new Color("05070d") with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore });
-        _touched = Text(Strong, 12, new Color("b9a4ff")); Pin(_touched, 0, 0, new Vector2(114, 100), new Vector2(340, 20));
-        _state = Text(Strong, 13, Gold); Pin(_state, 0, 0, new Vector2(24, 122), new Vector2(430, 22));
-        _ails = Stack<VBoxContainer>(2); Pin(_ails, 0, 0, new Vector2(24, 186), new Vector2(430, 90));
+        _touched = Text(Strong, 12, new Color("b9a4ff")); Pin(_touched, 0, 0, new Vector2(114, 112), new Vector2(340, 20));
+        _state = Text(Strong, 13, Gold); Pin(_state, 0, 0, new Vector2(24, 134), new Vector2(430, 22));
+        _ails = Stack<VBoxContainer>(2); Pin(_ails, 0, 0, new Vector2(24, 198), new Vector2(430, 90));
     }
 
     private string Ui(string key) => _content.Strings.TryGetValue($"ui.{key}", out var s) ? s : key;
@@ -78,7 +79,7 @@ public partial class Hud : CanvasLayer
     {
         var life = fight.Life; var stats = LifeEngine.Derive(life);
         var who = Ui("name_level", Evolution.Name(life), life.LifeLevel); _name.Text = Titles.Shown(life) is { } title ? Ui("title.name_level", who, _content.Name("title", title)) : who;
-        _hp.Set(life.Hp / stats.MaxHp, dt); _core.Set(life.Motes / stats.MaxMotes, dt); _motes.Text = Ui("motes", $"{Math.Floor(life.Motes + 1e-6):0}", $"{stats.MaxMotes:0}"); _will.Set(fight.Will / fight.MaxWill, dt);
+        _hp.Set(life.Hp / stats.MaxHp, dt); _core.Set(life.Motes / stats.MaxMotes, dt); _motes.Text = Ui("motes", $"{Math.Floor(life.Motes + 1e-6):0}", $"{stats.MaxMotes:0}"); _will.Set(fight.Will / fight.MaxWill, dt); ShowStamina(dt, fight.Effort);
         _hpText.Text = $"{Math.Ceiling(life.Hp):0} / {stats.MaxHp:0}";
 
         _foeBox.Visible = foe is not null;
@@ -104,6 +105,15 @@ public partial class Hud : CanvasLayer
         _noticeAge += dt; _notice.Modulate = new Color(1, 1, 1, Mathf.Clamp(Mathf.Min(_noticeAge * 5, (2.6f - _noticeAge) * 2), 0, 1));
         _keysAge += dt; _keys.Modulate = new Color(1, 1, 1, Mathf.Clamp(22 - _keysAge, 0, 1));
     }
+
+    /// <summary>Stamina only matters once some of it is gone, so a full bar hides. Exhaustion is said in words.</summary>
+    private void ShowStamina(float dt, Exertion body)
+    {
+        var full = body.Stamina >= body.MostStamina; _stamina.Set(body.Stamina / body.MostStamina, dt); _stamina.Modulate = new Color(1, 1, 1, Mathf.MoveToward(_stamina.Modulate.A, full ? 0 : body.Exhausted ? 0.6f : 1, dt * 3));
+        _tired.Text = body.Exhausted ? Ui("exhausted") : "";
+    }
+    /// <summary>What is said about being out of breath, for the tests.</summary>
+    internal string Tired => _tired.Text;
 
     /// <summary>One line for each effect: its sign, its name and, on the player, what it does and for how long. Never by color alone.</summary>
     private static void Fill(BoxContainer on, IEnumerable<(string Effect, string Words)> lines)
@@ -136,7 +146,7 @@ public partial class Hud : CanvasLayer
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
         var lasting = fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
-        var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; var potion = fight.Boost is { } boost ? Ui($"potion.{boost}", $"{Math.Ceiling(fight.BoostFor):0}") : ""; var hungry = Food.Hungry(fight.Life) ? Ui("food.hungry") : ""; _state.Text = string.Join("     ", new[] { lasting, shield, mending, potion, hungry }.Where(s => s != ""));
+        var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var meld = fight.Melded ? Ui("skill.meld_left", $"{Math.Ceiling(fight.MeldSecondsLeft):0}") : ""; var low = fight.Sneaking ? Ui(fight.Dim ? "sneaking_dim" : "sneaking") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; var potion = fight.Boost is { } boost ? Ui($"potion.{boost}", $"{Math.Ceiling(fight.BoostFor):0}") : ""; var hungry = Food.Hungry(fight.Life) ? Ui("food.hungry") : ""; _state.Text = string.Join("     ", new[] { low, lasting, shield, meld, mending, potion, hungry }.Where(s => s != ""));
     }
 
     /// <summary>A skill is lit while there is enough to pay for it: gold for Will, the aspect's own color for motes. The second four places only show once they hold something.</summary>
@@ -146,7 +156,7 @@ public partial class Hud : CanvasLayer
         for (var i = 0; i < _slots.Count; i++)
         {
             var (slot, name, key, sign) = _slots[i]; var here = i < bar.Count; slot.Visible = here || i < FirstSet; if (!slot.Visible) continue;
-            var spell = here && fight.IsSpell(bar[i]); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]); var aspect = spell ? _content.Skills[bar[i]].Aspect : null; sign.Aspect = aspect; sign.Visible = aspect is not null;
+            var spell = here && fight.TakesMotes(bar[i]); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]); var aspect = spell ? _content.Skills[bar[i]].Aspect : null; sign.Aspect = aspect; sign.Visible = aspect is not null;
             name.Text = here ? _content.Name("skill", bar[i]) : ""; name.Modulate = !ready ? Dim : spell ? Aspects.Tint(aspect) : Gold; var price = here ? $"{Math.Ceiling(fight.Price(bar[i])):0}" : "";
             key.Text = !here ? KeyOf(i + 1) : bar[i] == fight.Learning ? Ui("key.learning", KeyOf(i + 1), $"{fight.CastsOf(bar[i]):0}", $"{fight.Toward(_content.Skills[bar[i]]).Need:0}") : Ui(spell ? "key.spell" : "key.skill", KeyOf(i + 1), price);
             slot.Modulate = new Color(1, 1, 1, ready ? 1 : here ? 0.75f : 0.4f);
@@ -317,8 +327,8 @@ public partial class Hud : CanvasLayer
         var rim = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore }; var ring = new StyleBoxFlat { DrawCenter = false, BorderColor = Gold }; ring.SetBorderWidthAll(2); ring.SetCornerRadiusAll(42); rim.AddThemeStyleboxOverride("panel", ring);
         Pin(rim, 0, 0, new Vector2(22, 18), new Vector2(80, 80));
         _name = Text(Title, 19, Ink); _hpText = Text(Strong, 12, Ink); _motes = Text(Strong, 11, Ink);
-        _hp = new Bar(new Vector2(240, 12), Health); _core = new Bar(new Vector2(200, 7), Core); _will = new Bar(new Vector2(200, 7), Gold);
-        Pin(Stack<VBoxContainer>(5, _name, Stack<HBoxContainer>(8, _hp, _hpText), Stack<HBoxContainer>(8, _core, _motes), _will), 0, 0, new Vector2(114, 20), new Vector2(340, 80));
+        _hp = new Bar(new Vector2(240, 12), Health); _core = new Bar(new Vector2(200, 7), Core); _will = new Bar(new Vector2(200, 7), Gold); _stamina = new Bar(new Vector2(160, 5), Wind) { Modulate = new Color(1, 1, 1, 0) }; _tired = Text(Strong, 11, Ink);
+        Pin(Stack<VBoxContainer>(5, _name, Stack<HBoxContainer>(8, _hp, _hpText), Stack<HBoxContainer>(8, _core, _motes), _will, Stack<HBoxContainer>(8, _stamina, _tired)), 0, 0, new Vector2(114, 20), new Vector2(340, 80));
     }
 
     private void BuildFoe()

@@ -49,6 +49,10 @@ public sealed partial class Creature : Actor
     public Action<Creature, Blow>? Attacked;
     /// <summary>A blow is so close that its picture must not stop: the player reads the moment from it.</summary>
     public bool AboutToStrike => BlowIn is < 0.3f;
+    /// <summary>It heard something, and will find the player in a moment.</summary>
+    public Action<Creature>? Wondered;
+    /// <summary>Someone sneaks near it and it isn't sure yet, for the tests.</summary>
+    internal bool Wary { get; private set; }
     /// <summary>It has seen the player and gives them time to leave.</summary>
     public Action<Creature>? Warned;
 
@@ -90,7 +94,7 @@ public sealed partial class Creature : Actor
     private bool Spirit => Foe.Def.Tags.Contains("spirit");
     private LiveCreaturesAssumed Numbers => _fight.Life.Content.Config.Assumed.LiveCreatures;
 
-    private void Calm() { _mood = Mood.Rest; _angered = false; _hidden = Kind.Hides; _timer = _rng.RandfRange(3, 8); _mark.Visible = false; Show(Kind.Rests[_rng.RandiRange(0, Kind.Rests.Length - 1)], 0.3f); }
+    private void Calm() { _fight.Forgets(Foe); Wary = false; _mood = Mood.Rest; _angered = false; _hidden = Kind.Hides; _timer = _rng.RandfRange(3, 8); _mark.Visible = false; Show(Kind.Rests[_rng.RandiRange(0, Kind.Rests.Length - 1)], 0.3f); }
 
     public void Step(float dt)
     {
@@ -106,15 +110,14 @@ public sealed partial class Creature : Actor
         var want = 0f; var way = Way(to);
         switch (_mood)
         {
+            case Mood.Rest or Mood.Roam when Watch(gap, to, dt): break;   // it saw or heard something
             case Mood.Rest:
                 if (_timer <= 0 && Kind.Roams > 0) { _mood = Mood.Roam; _goal = _home + new Vector3(_rng.RandfRange(-1, 1), 0, _rng.RandfRange(-1, 1)) * Kind.Roams * (_den is null ? 1 : 0.4f); _timer = 8; }
-                Watch(gap);
                 break;
             case Mood.Roam:
                 var there = Flat(_goal - Position);
                 if (there.Length() < 0.6f || _timer <= 0) { Calm(); break; }
                 TurnToward(YawTo(there), 2.2f, dt); want = Kind.Walk; Show(WalkClip, 0.25f, Kind.FourLegs ? 1.1f : 0.85f);
-                Watch(gap);
                 break;
             case Mood.Home:   // it gave up: walk back and heal, so the edge of safe ground can't be used to wear it down
                 var back = Flat(_home - Position); Foe.Hp = Math.Min(Foe.MaxHp, Foe.Hp + Foe.MaxHp * 0.2 * dt);
@@ -214,9 +217,22 @@ public sealed partial class Creature : Actor
 
     // ---- noticing ------------------------------------------------------------------
 
-    private void Watch(float gap)
+    /// <summary>What it makes of the player. True if that takes all its attention.</summary>
+    private bool Watch(float gap, Vector3 to, float dt)
     {
-        if (gap >= Kind.Notice || !Hostile || OutOfReach() || !_fight.Sees(Foe) || !Sees()) return;
+        if (gap > Kind.Notice * 1.25f && !Hostile) _fight.Forgets(Foe);   // it minds its own business again
+        var near = gap < Kind.Notice && !OutOfReach(); var now = _fight.Watches(Foe, dt, gap, Kind.Notice, OffFace(_player.Position), _player.Speed < 0.3f, Hostile, !OutOfReach() && _fight.Sees(Foe) && (!near || Sees()));
+        if (now == Awareness.Wary)
+        {
+            if (!Wary) { Wary = true; if (!_player.Attacking) { _effects.Wonder(this); if (Hostile) Wondered?.Invoke(this); } }
+            _timer = Math.Max(_timer, 1.5f); Show(Kind.Stand, 0.2f); TurnToward(YawTo(to), 2.5f, dt); return true;
+        }
+        Wary = false; if (now == Awareness.Calm || !Hostile) return false;
+        Notices(); return true;
+    }
+
+    private void Notices()
+    {
         _effects.Notice(this);
         if (Kind.Warns > 0) { _mood = Mood.Warn; _timer = Kind.Warns; Warned?.Invoke(this); return; }
         _fight.Engage(Foe); Hunt();

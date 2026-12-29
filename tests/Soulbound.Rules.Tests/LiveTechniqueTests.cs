@@ -360,7 +360,7 @@ public class LiveTechniqueTests
 
     // ---- what all of them share ---------------------------------------------------
 
-    public static IEnumerable<object[]> Skills => TestData.Config.Assumed.LiveTechniques.Skills.Keys.Select(id => new object[] { id });
+    public static IEnumerable<object[]> Skills => TestData.Config.Assumed.LiveTechniques.Skills.Keys.Where(id => id != "shadow_meld").Select(id => new object[] { id });   // that one the simulator knows too, so LiveMovingTests looks at it
 
     /// <summary>Each skill has a deed only a played fight counts, so the simulator can never earn it, and a card that says what it does here.</summary>
     [Theory]

@@ -37,6 +37,13 @@ public sealed partial class LiveCombat
             _mendUntil = k.It(_mendUntil); _mendPerSecond = k.It(_mendPerSecond); _mendInPeace = k.It(_mendInPeace); _atHand = k.It(_atHand);
         }
 
+        // stamina, breath and sneaking
+        if (k.Since(4))
+        {
+            Effort.Keep(k); Sneaking = k.It(Sneaking); Dim = k.It(Dim); _meldedUntil = k.It(_meldedUntil); CriticalBlow = k.It(CriticalBlow); _caught = k.It(_caught);
+            k.All(_watches, k.Who, w => { w ??= new Watch(); w.Keep(k); return w; }); k.All(_unwarned, k.Who); _unseen.Keep(k); _unseenNow = k.It(_unseenNow); _unseenSince = k.It(_unseenSince);
+        }
+
         // gathering, work, and what potions do
         if (k.Since(5))
         {

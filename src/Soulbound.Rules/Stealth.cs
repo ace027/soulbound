@@ -12,6 +12,8 @@ public sealed class StealthSpec
     public double NoticeSeconds { get; set; }
     public double MeldMotes { get; set; }
     public double MeldSeconds { get; set; }
+    /// <summary>What a blow at a creature that is neither wary nor fighting is multiplied by.</summary>
+    public double StrikeFromHiding { get; set; } = 1;
     public double SearchSeconds { get; set; }
     public double AmbushSignSeconds { get; set; }
     public double DangerSenseSignSeconds { get; set; }
@@ -70,11 +72,11 @@ public sealed class Watch
 /// <summary>Time spent unseen near foes, which counts at most a minute per creature in an in-game day. So nobody can crouch beside one boar and walk away.</summary>
 public sealed class UnseenTime
 {
-    private readonly Dictionary<string, double> _today = [];
+    private readonly Dictionary<Foe, double> _today = [];
     private long _day;
 
-    /// <summary>Seconds that count toward deeds out of this long near a calm creature. <paramref name="creature"/> names that one creature, not its kind.</summary>
-    public double Count(LifeState l, string creature, double seconds, double meters, double usual, bool hidden)
+    /// <summary>Seconds that count toward deeds out of this long near a calm creature. <paramref name="creature"/> is that one creature, not its kind.</summary>
+    public double Count(LifeState l, Foe creature, double seconds, double meters, double usual, bool hidden)
     {
         var day = (long)(l.PlayMinutes / l.Content.Config.Spec.Time.InGameDayRealMinutes); if (day != _day) { _today.Clear(); _day = day; }
         if (!hidden || meters >= usual) return 0;
@@ -82,5 +84,5 @@ public sealed class UnseenTime
         _today[creature] = before + counted; return counted;
     }
 
-    public void Keep(Keeper k) { k.All(_today, k.Text, k.It); _day = k.It(_day); }
+    public void Keep(Keeper k) { k.All(_today, k.Who, k.It); _day = k.It(_day); }
 }

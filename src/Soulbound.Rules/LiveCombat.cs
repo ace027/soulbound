@@ -43,7 +43,7 @@ public sealed partial class LiveCombat
     private bool _letGo;
     private bool _guardCanBeTimed, _instinctUsed;
 
-    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng) { _c = content; Life = life; Region = region; _rng = rng; }
+    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng) { _c = content; Life = life; Region = region; _rng = rng; Effort = new Exertion(life); }
 
     public LifeState Life { get; }
     public RegionDef Region { get; }
@@ -83,7 +83,7 @@ public sealed partial class LiveCombat
         LowerGuard(); var last = Life.Belongings is not null && step == Live.SwingSeconds.Length - 1;
         _busyUntil = _lastSwingEnd = Time + seconds;
         _nextStep = (step + 1) % Live.SwingSeconds.Length;
-        return CurrentSwing = new Swing(step, seconds, share) { Power = power * part, Shot = Range > 0, Staggers = last && Weapon.LastBlowStaggers, Bleeds = last ? Weapon.LastBlowBleeds : 0, Answers = TakeAnswer() };
+        BeginBlow(); return CurrentSwing = new Swing(step, seconds, share) { Power = power * part, Shot = Range > 0, Staggers = last && Weapon.LastBlowStaggers, Bleeds = last ? Weapon.LastBlowBleeds : 0, Answers = TakeAnswer() };
     }
 
     /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once. <paramref name="offFace"/> is how many degrees from the way it faces the blow comes: 0 is from the front, 180 from behind.</summary>
@@ -109,13 +109,14 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Hurt a creature with a blow of this power. <paramref name="share"/> is how much of a full hit's Will it earns. Only what is <paramref name="physical"/> passes through a half-present spirit. Burning is no <paramref name="blow"/>, and what <paramref name="lingers"/> teaches nothing about striking.</summary>
-    private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true, bool ignoresArmor = false, double offFace = 0, bool lingers = false)
+    private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true, bool ignoresArmor = false, double offFace = 0, bool lingers = false, bool critical = false)
     {
         var damage = Formulas.Damage(Spec.Combat, power, LifeEngine.Derive(Life).AttackScalar, ignoresArmor ? 0 : Formulas.Mitigation(Spec.Combat, foe.Armor * (physical ? 1 - PiercesArmor : 1), foe.Lf)) * Variance();
         if (physical) damage *= Outfit.Edge(Life);
         if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * _own.Deals(Status) * (physical ? SkillDamage() : 1);
+        if (!lingers) damage *= Critical(foe, critical);
         if (!lingers) DoesHarm();
         foe.Hp -= damage; if (_ailing.TryGetValue(foe, out var ails)) Wake(ails);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
@@ -143,7 +144,7 @@ public sealed partial class LiveCombat
     public bool StartDodge()
     {
         if (Stuck || Rooted || Overloaded || Time < _busyUntil && !Casting && _taking is null || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
-        StopCasting(); StopTaking(); LowerGuard(); _dodgeSince = Time;
+        StopCasting(); StopTaking(); LowerGuard(); Sneaking = false; _dodgeSince = Time;
         return true;
     }
 
@@ -156,20 +157,20 @@ public sealed partial class LiveCombat
     public bool Revive()
     {
         if (!Fallen || LifeOver || InFight) return false;
-        LifeEngine.Revive(Life); KilledBy = null; Will = 0; _borrowedFall = false;
+        LifeEngine.Revive(Life); KilledBy = null; Will = 0; _borrowedFall = false; Effort.Recover();
         return true;
     }
 
     // ---- the creatures -------------------------------------------------------
 
     /// <summary>A creature turns on the player. It can't land a blow for a moment, the same moment as in the simulator.</summary>
-    public void Engage(Foe foe) { if (foe.Alive && !Fallen) Join(foe); }
+    public void Engage(Foe foe) { if (foe.Alive && !Fallen) { Join(foe); _caught = null; } }
 
     /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing. A guard works against spells and spirits as well, but only melee blows teach Parry or can be answered with it.</summary>
     public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true)
     {
         if (!foe.Alive || Fallen || !Sees(foe)) return null;
-        Join(foe);
+        Join(foe); _caught = null;
         if (Time < foe.NextAttack || HelplessFor(foe) > 0) return null;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe);
         if (Untouchable) return new Blow(BlowOutcome.Missed, 0, false);
@@ -247,7 +248,7 @@ public sealed partial class LiveCombat
         Time += seconds;
         LifeEngine.Advance(Life, seconds / 60, playing: !Fallen);   // the hour spent fallen isn't time lived
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWork(seconds); AdvanceBoosts(seconds); CatchBreath(); FeelAdrenaline();
+        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWork(seconds); AdvanceBoosts(seconds); if (!Fallen) Effort.Advance(seconds); AdvanceStealth(); CatchBreath(); FeelAdrenaline();
 
         var standing = _foes.Count(f => f.Alive);
         if (standing > 1) GainWill(Math.Min(standing - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
@@ -287,6 +288,8 @@ public sealed partial class LiveCombat
             _result = new FightResult { MinHpFraction = hp }; _startHpFraction = hp; _fightStart = Time; _instinctUsed = false;
         }
         foe.NextAttack = Time + 0.75 + 0.3 * _foes.Count;   // as in Combat.Fight
+        if (foe.Def.Behavior == "ambusher") foe.NextAttack = Math.Max(foe.NextAttack, Time + Stealth.AmbushSignSeconds(Life));
+        _caught = FromHiding(foe) ? foe : null; _watches.Remove(foe); StepOut();
         if (foe.Def.Terror) _result.TerrorFaced++;
         _foes.Add(foe);
     }

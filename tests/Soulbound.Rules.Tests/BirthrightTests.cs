@@ -276,7 +276,7 @@ public class BirthrightTests
     [Fact]
     public void TheMovementOnesSayHowFast()
     {
-        Assert.Equal(1.15, Fight("fleetfoot").SprintMultiplier); Assert.Equal(2, Fight("featherstep").Jumps); var f = Fight("fleetfoot"); f.Sprinted(65); Assert.Equal(65, f.Life.Counter(LiveCounters.SprintSeconds)); Assert.True(f.Life.Birthright!.Points > 0);
+        Assert.Equal(1.15, Fight("fleetfoot").SprintMultiplier); Assert.Equal(2, Fight("featherstep").Jumps); var f = Fight("fleetfoot"); Assert.True(f.Sprint(65)); Assert.Equal(65, f.Life.Counter(LiveCounters.SprintSeconds)); Assert.True(f.Life.Birthright!.Points > 0);
     }
 
     [Fact]

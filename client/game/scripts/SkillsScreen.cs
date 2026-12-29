@@ -75,7 +75,7 @@ public partial class SkillsScreen : CanvasLayer
     {
         var learning = id == _fight.Learning; var spell = _fight.IsSpell(id); var tint = spell ? Aspects.Tint(_content.Skills[id].Aspect) : Hud.Gold; var picked = Picked == id;
         var name = Hud.Text(Hud.Title, 18, place == -2 ? Hud.Ink : tint); name.Text = _content.Name("skill", id);
-        var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = place == -2 ? "" : learning ? Say("learning", place + 1) : (place >= 0 ? $"{place + 1}  ·  " : "") + Say(spell ? "motes" : "will", $"{Math.Ceiling(_fight.Price(id)):0}"); sub.Visible = sub.Text != "";
+        var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = place == -2 ? "" : learning ? Say("learning", place + 1) : (place >= 0 ? $"{place + 1}  ·  " : "") + Say(_fight.TakesMotes(id) ? "motes" : "will", $"{Math.Ceiling(_fight.Price(id)):0}"); sub.Visible = sub.Text != "";
         var words = Hud.Stack<VBoxContainer>(0, name, sub); words.Alignment = BoxContainer.AlignmentMode.Center;
         var b = new Button { CustomMinimumSize = new Vector2(place == -2 ? 196 : 298, place == -2 ? 40 : 58), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         b.AddThemeStyleboxOverride("normal", Ui.Box(picked ? new Color("2c2612") : Panel, picked ? Hud.Gold : Edge, 10, 14, 6, picked ? 2 : 1)); b.AddThemeStyleboxOverride("hover", Ui.Box(Panel.Lightened(0.08f), Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Panel, Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));

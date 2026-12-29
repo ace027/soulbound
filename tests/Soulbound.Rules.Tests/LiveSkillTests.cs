@@ -23,7 +23,7 @@ public class LiveSkillTests
     [Fact]
     public void TheBarHoldsUsableSkillsInTheOrderTheyWereEarned()
     {
-        Assert.Empty(Start("parry", "stone_skin", "shadow_meld").SkillBar);
+        Assert.Empty(Start("parry", "stone_skin", "endurance").SkillBar);
         Assert.Equal(["battle_cry", "power_strike"], Start("parry", "battle_cry", "power_strike").SkillBar);
         Assert.Equal(SkillUse.NotKnown, Start().StartSkill("power_strike", [Foe()]));
         Assert.Equal(SkillUse.NotKnown, Start("parry").StartSkill("parry", [Foe()]));
