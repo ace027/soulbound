@@ -18,7 +18,8 @@ The first time, run `godot --headless --path client/game --import` before playin
 | | Keyboard and mouse | Gamepad |
 |---|---|---|
 | Move, look | WASD, mouse | Sticks |
-| Sprint | Shift | Press left stick |
+| Sprint | Shift | Hold left stick pressed |
+| Sneak (again to stop) | V | Press left stick briefly |
 | Attack | Left click | X |
 | Guard | Hold right click | LB |
 | Dodge | Q or Ctrl | B |
@@ -88,6 +89,19 @@ The Beastfolk, the Dwarf and the Goblin have **temporary** bodies, so that they 
   - A creature whose own blow lands within 0.3 seconds isn't stopped, so its timing can still be read. A caster or thrower far away isn't stopped by its own hit.
   - The lengths are in `Freezes.cs`, and `Actor.Freeze` does the rest.
 - **To judge fights with the skills at hand**, start with `--trained`: a normal first birth, but the life already knows all three and is level 6. The screen says "Test start". Nothing is saved, so nothing carries over.
+
+## Moving, falling and sneaking
+
+The rules are in `Exertion.cs`, `Stealth.cs`, `LiveMoving.cs` and `LiveStealth.cs`, and the numbers in `spec.moving` and `spec.stealth`. All are first values nobody has played.
+
+- **Stamina.** Sprinting is free until something fights you. Then it lasts 10 seconds, and an exhausted body only runs until 30 of 100 stamina are back. The bar shows under the Will bar while it isn't full.
+- **Falls.** 5 m are safe, and each meter more takes a tenth of full health. What counts is the highest point since the feet left the ground, so a second jump in the air saves nobody. A birthright that moves the body (Blink, Swap, Anchor Point) starts the fall over.
+- **Sneaking** halves the speed and shortens the distance at which a creature notices you: by half in front of it, by half again behind it, and more in the dark. A creature that hears something stops, turns and shows a "?" with a caption. After a second it knows. Sprinting, dodging, a fall and a fight end the sneaking.
+- **Dim light** is night outside and the space between the lamps in the dungeon. Lamps and shrines make their own light.
+- **A blow out of hiding** is critical: 1.5 times as hard. The player has to sneak (or be melded), and the creature must suspect nothing when the blow begins. An arrow at a calm creature from afar is none, if the archer stands upright.
+- **Shadow Meld** (8 motes, 20 s) works in dim light and in peace. It is earned by ten minutes unseen near foes, at most one minute a day for each creature.
+- **Ambushers**, such as the Mimic, can't land a blow in the first second after they show themselves; with Danger Sense in the first two.
+- **What isn't there yet:** swimming, hazards, critical hits by chance, skills that end a fight by hiding, and skills that reveal the hidden.
 
 ## Things to carry
 
@@ -216,6 +230,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--controls`: presses every key and button and prints what each did, including the first birth, an evolution, one fall, the Drift and the next life. It works with `--headless` or in a window, and ends with an error code if a click in the Drift misses.
 - `--meet=knight` (or another creature's id) with `--play`: starts beside that creature, already angry.
 - `--items`: chooses a first weapon, fights with every kind, and finds, wears, lays down, buys, sells, repairs and breaks things. `--item-shots=FOLDER` saves pictures of the pages and weapons; add `--fixed-fps 60` before the `--`, and `--only=stall,bow` for some of them.
+- `--moving`: sprints in a fight, falls from heights, sneaks up on a boar by day and night and strikes from hiding, and prints what worked. `--moving-shots=FOLDER` saves pictures.
 - `--mending`: tries every effect on both sides, the four skills that cause one, the belt, draughts, bandages, rest and Mend. `--mending-shots=FOLDER` saves pictures.
 - Without a graphics card, pictures of pages and of the HUD are much faster with `--rendering-method gl_compatibility --rendering-driver opengl3` before the `--`. The ground isn't drawn there.
 - `--weapon=bow` with `--play`: the bot fights with that weapon. `--seed=3` gives it other luck, and `--good` better timing.

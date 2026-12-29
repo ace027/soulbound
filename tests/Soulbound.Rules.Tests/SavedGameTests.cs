@@ -20,6 +20,7 @@ public class SavedGameTests
         if (t == typeof(FightResult)) { var r = new FightResult(); Fill(r); return r; }
         if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true, Shot = true, Staggers = true, Bleeds = _next + 0.5, Power = _next + 0.4 }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
         if (t == typeof(Ailing)) { var a = new Ailing { Controls = _next, ControlEnds = _next + 0.1 }; foreach (var id in new[] { "burn", "slow" }) a.Running[id] = new Ailment { Until = ++_next + 0.2, Next = _next + 0.3, Left = _next, Power = _next + 0.4, Stacks = _next + 1, By = (Foe)Some(typeof(Foe)) }; return a; }
+        if (t.IsEnum) return Enum.GetValues(t).GetValue(1)!; if (t == typeof(Watch)) { var w = new Watch(); Fill(w); return w; } if (t == typeof(UnseenTime)) { var u = new UnseenTime(); Fill(u); return u; } if (t == typeof(Exertion)) { var e = new Exertion(NewLife()); Fill(e, "_life"); return e; }
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3 };
         if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
@@ -46,7 +47,7 @@ public class SavedGameTests
         switch (o)
         {
             case null: return "nothing"; case string or ValueType and not IEnumerable when o is string or IConvertible: return Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture)!;
-            case CreatureDef d: return d.Id;
+            case CreatureDef d: return d.Id; case LifeState: return "a life";   // it is saved by itself
             case Foe foe when met.Contains(foe): return "#" + met.IndexOf(foe);
             case Foe foe: met.Add(foe); break;
             case IEnumerable items: return "[" + string.Join(", ", items.Cast<object>().Select(i => Told(i, null, met))) + "]";

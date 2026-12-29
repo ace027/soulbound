@@ -464,6 +464,7 @@
       "noticeSeconds": 1,
       "meldMotes": 8,
       "meldSeconds": 20,
+      "strikeFromHiding": 1.5,
       "searchSeconds": 4,
       "ambushSignSeconds": 1,
       "dangerSenseSignSeconds": 2,
@@ -1213,7 +1214,8 @@
         "unarmed_mastery": { "damage": 0.1 },
         "berserker": { "killBelowHp": 0.25, "startsAtHp": 0.5, "damage": 0.2 },
         "gust_step": { "meters": 6, "seconds": 0.25 },
-        "mana_shield": { "seconds": 0.35, "lastsSeconds": 8, "share": 0.5, "hpPerMote": 0.01 }
+        "mana_shield": { "seconds": 0.35, "lastsSeconds": 8, "share": 0.5, "hpPerMote": 0.01 },
+        "shadow_meld": { "seconds": 0.35 }
       }
     },
     "soulLight": {

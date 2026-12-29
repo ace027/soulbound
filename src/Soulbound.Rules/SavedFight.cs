@@ -37,6 +37,13 @@ public sealed partial class LiveCombat
             _mendUntil = k.It(_mendUntil); _mendPerSecond = k.It(_mendPerSecond); _mendInPeace = k.It(_mendInPeace); _atHand = k.It(_atHand);
         }
 
+        // stamina, breath and sneaking
+        if (k.Since(4))
+        {
+            Effort.Keep(k); Sneaking = k.It(Sneaking); Dim = k.It(Dim); _meldedUntil = k.It(_meldedUntil); CriticalBlow = k.It(CriticalBlow); _caught = k.It(_caught);
+            k.All(_watches, k.Who, w => { w ??= new Watch(); w.Keep(k); return w; }); k.All(_unwarned, k.Who); _unseen.Keep(k); _unseenNow = k.It(_unseenNow); _unseenSince = k.It(_unseenSince);
+        }
+
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
         _giftReadyAt = k.It(_giftReadyAt); _duelUntil = k.It(_duelUntil); _anchorUntil = k.It(_anchorUntil); _borrowedUntil = k.It(_borrowedUntil); _sprintUnpractised = k.It(_sprintUnpractised); _momentum = k.It(_momentum);

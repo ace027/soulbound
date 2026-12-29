@@ -16,7 +16,7 @@ public sealed partial class LiveCombat
     private double _giftReadyAt, _duelUntil, _anchorUntil, _borrowedUntil, _sprintUnpractised;
     private int _momentum;
     private bool _secondWindUsed, _borrowedFall;
-    private string? _borrowedFrom;
+    private string? _borrowedFrom;   // empty for a fall
     private Foe? _lastStriker, _duel;
 
     /// <summary>A passive birthright has just done something worth showing.</summary>
@@ -88,7 +88,7 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>The player has been sprinting.</summary>
-    public void Sprinted(double seconds)
+    private void Sprinted(double seconds)
     {
         Life.Bump(LiveCounters.SprintSeconds, seconds);
         if (!Holds("fleetfoot")) return;
@@ -127,11 +127,11 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Whether Borrowed Time holds the player up through this blow. It is a death save: once in a life, so never twice in a fight.</summary>
-    private bool GiftKeepsStanding(Foe foe, double damage)
+    private bool GiftKeepsStanding(Foe? foe, double damage)
     {
         if (Borrowing) return true;
         if (!Holds("borrowed_time") || Life.Birthright!.Spent || Life.Hp > damage) return false;
-        Life.Birthright.Spent = true; _borrowedFrom = foe.Def.Id; _borrowedUntil = Time + Value("seconds");
+        Life.Birthright.Spent = true; _borrowedFrom = foe?.Def.Id ?? ""; _borrowedUntil = Time + Value("seconds");
         PracticeGift(); GiftStirred?.Invoke("borrowed_time");
         return true;
     }
@@ -152,7 +152,7 @@ public sealed partial class LiveCombat
             while (_past.Count > 1 && _past[1].Time <= Time - Value("seconds")) _past.RemoveAt(0);
         }
         if (!Borrowing || Time < _borrowedUntil) return;
-        KilledBy = _borrowedFrom; if (InFight) _result.KilledBy ??= _borrowedFrom;   // the minute is up
+        KilledBy = _borrowedFrom is "" ? null : _borrowedFrom; if (InFight) _result.KilledBy ??= KilledBy;   // the minute is up
         _borrowedFrom = null; _borrowedFall = true; Life.Hp = 0; _fallenAt = Time; Guarding = false;
     }
 

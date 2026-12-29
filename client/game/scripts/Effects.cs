@@ -108,5 +108,6 @@ public partial class Effects : Node3D
         });
     }
 
+    public void Wonder(Node3D over) => Number(over.GlobalPosition + Vector3.Up * 1.9f, "?", new Color("cfe0ff"), 1.6f);
     public void Notice(Node3D over) => Number(over.GlobalPosition + Vector3.Up * 1.9f, "!", new Color("ffcf4a"), 1.8f);
 }

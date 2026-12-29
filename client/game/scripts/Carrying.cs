@@ -65,7 +65,7 @@ public partial class Main
     private void OnArrow(Creature by, Swing shot, double damage, Vector3 at)
     {
         var heavy = shot.Step == 2; by.Hurt(_player.Position, shot.Step); _effects.Sparks(at, (by.Position - _player.Position).Normalized(), heavy ? new Color("ffd98a") : new Color("e9dcc0"), heavy ? 16 : 9, heavy ? 7 : 5); _effects.Ring(at, heavy ? 0.9f : 0.5f, heavy ? new Color("ffcf6a") : new Color("e9dcc0"), 0.22f);
-        _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", heavy ? new Color("ffd56b") : Colors.White, heavy ? 1.15f : 0.9f); Freeze(heavy ? Freezes.Heavy : Freezes.Light, by, null);
+        _effects.Number(at + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", heavy ? new Color("ffd56b") : Colors.White, heavy ? 1.15f : 0.9f); Critical(by); Freeze(heavy ? Freezes.Heavy : Freezes.Light, by, null);
         if (shot.Counter) Countered(by);
     }
 

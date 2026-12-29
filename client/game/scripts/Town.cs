@@ -115,6 +115,9 @@ public sealed partial class Town : Node3D
         post.AddChild(light); _lamps.Add((light, 0.8f));
     }
 
+    /// <summary>Whether a lamp burns near enough to stand in its light.</summary>
+    public bool Lit(Vector3 at) => _lamps.Exists(l => l.Light.Visible && l.Light.GlobalPosition.DistanceTo(at) < l.Light.OmniRange * 0.8f);
+
     // ---- putting one thing down ------------------------------------------------------
 
     /// <summary>Where the market's stalls stand, and which way they face.</summary>
