@@ -29,6 +29,31 @@
       "factions": ["the_crown", "temple_of_the_dawn", "merchant_league", "slayers_lodge"], "soldier": "bounty_soldier", "leader": "bounty_leader",
       "sizes": [{ "from": -60, "soldiers": 2 }, { "from": -70, "soldiers": 3 }, { "from": -80, "soldiers": 4 }, { "from": -90, "soldiers": 3, "led": true }],
       "hours": [8, 20], "fromDay": 5, "townMeters": 150, "fromMeters": 60, "giveUpSeconds": 90, "settled": -59, "guardMeters": 15, "neutralMeters": 6
+    },
+    "theft": {
+      "seconds": 2, "lockSeconds": 8, "lockSecondsWithSkill": 3, "pocketSeconds": 1, "placeDays": 2, "pocketDays": 6, "boxCoin": 10, "pocketCoin": 5,
+      "costs": 5, "coinPerPoint": 20, "costsMost": 15, "besideDegrees": 75, "pocketMeters": 1.8, "weight": 2, "tags": ["stealth", "trickery"],
+      "places": [
+        {"id": "market_stall", "owner": "selwick_marsh", "holds": [{"id": "linen"}, {"id": "oak"}, {"id": "bandage", "count": 3}]},
+        {"id": "gate_stall", "owner": "nan_sedge", "holds": [{"id": "bandage", "count": 2}, {"id": "apple", "count": 4}, {"id": "leather"}]},
+        {"id": "bakery", "owner": "posy_millard", "holds": [{"id": "apple", "count": 5}, {"id": "wheat", "count": 6}]},
+        {"id": "smithy", "owner": "bertram_oake", "holds": [{"id": "iron"}, {"id": "repair_kit"}]},
+        {"id": "tailor_shop", "owner": "florian_dell", "holds": [{"id": "linen"}, {"id": "leather"}]},
+        {"id": "inn_table", "owner": "dorrit_hobb", "holds": [{"id": "river_trout", "count": 3}, {"id": "venison", "count": 3}, {"id": "crayfish", "count": 4}]},
+        {"id": "herb_garden", "owner": "wren_addick", "holds": [{"id": "sunwort"}, {"id": "bluecap"}, {"id": "emberleaf"}]},
+        {"id": "cart", "owner": "cob_penny", "holds": [{"id": "leather"}, {"id": "carrot", "count": 6}]},
+        {"id": "west_farm", "owner": "greta_furrow", "holds": [{"id": "carrot", "count": 5}, {"id": "wild_onion", "count": 5}, {"id": "wheat", "count": 6}]},
+        {"id": "east_farm", "owner": "percival_stook", "holds": [{"id": "wheat", "count": 6}, {"id": "apple", "count": 5}]},
+        {"id": "mill", "owner": "agna_grist", "holds": [{"id": "wheat", "count": 8}, {"id": "oak"}]},
+        {"id": "inn_box", "owner": "dorrit_hobb", "locked": true, "holds": [{"id": "bandage", "count": 3}, {"id": "linen"}]},
+        {"id": "smithy_box", "owner": "bertram_oake", "locked": true, "holds": [{"id": "repair_kit"}, {"id": "iron"}]},
+        {"id": "hall_box", "owner": "isolde_marl", "locked": true, "holds": [{"id": "linen"}, {"id": "leather"}]},
+        {"id": "temple_box", "owner": "aldous_finch", "locked": true, "holds": [{"id": "bandage", "count": 4}, {"id": "sunwort"}]},
+        {"id": "mill_box", "owner": "agna_grist", "locked": true, "holds": [{"id": "oak"}, {"id": "bandage", "count": 2}]},
+        {"id": "bandit_box", "locked": true, "holds": [{"id": "leather"}, {"id": "bandage", "count": 2}]},
+        {"id": "spear_box", "locked": true, "holds": [{"id": "iron"}, {"id": "oak"}]},
+        {"id": "ruin_box", "locked": true, "holds": [{"id": "linen"}, {"id": "bandage", "count": 3}]}
+      ]
     }
   },
   "factions": [

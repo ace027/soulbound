@@ -1286,7 +1286,9 @@
         "swimming": {},
         "water_breathing": {},
         "animal_taming": {},
-        "beast_master": {}
+        "beast_master": {},
+        "lockpicking": {},
+        "phantom_thief": {}
       }
     },
     "soulLight": {
@@ -1325,7 +1327,7 @@
       "huntFrenzySeconds": 5,
       "deeds": {
         "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social", "mercy", "trade", "honesty", "cruelty", "crafting"],
-        "counters": ["kills", "spares", "night_spares", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits", "towns_defended", "rare_materials", "ore_absorbs"],
+        "counters": ["kills", "spares", "night_spares", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits", "towns_defended", "rare_materials", "ore_absorbs", "thefts_unseen"],
         "distinct": { "species": 8 }
       }
     },

@@ -59,6 +59,7 @@ public sealed class FactionRules
     public AmendsRules Amends { get; set; } = new();
     public AttackRules Attacks { get; set; } = new();
     public PatrolRules Patrols { get; set; } = new();
+    public TheftRules Theft { get; set; } = new();
 }
 
 public sealed class FactionSet

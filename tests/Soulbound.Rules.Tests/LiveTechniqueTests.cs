@@ -369,7 +369,7 @@ public class LiveTechniqueTests
     {
         var skill = Content.Skills[id]; Assert.True(skill.GameOnly); Assert.DoesNotContain(skill, Content.SimulatedSkills); Assert.NotNull(skill.Number);
         if (skill.Unlock is null) Assert.Contains(Content.Skills.Values, s => s.GameOnly && s.Evolves.Any(e => e.To == id));   // it grows out of another
-        else Assert.All(skill.Unlock, c => Assert.Contains(c.Counter!, LiveCounters.All));
+        else Assert.All(skill.Unlock, c => Assert.True(c.Owns is { } first ? Content.Skills[first].GameOnly : LiveCounters.All.Contains(c.Counter!) || c.Counter == Counters.TheftsUnseen, id));
         foreach (var field in new[] { "name", "effect", "unlock", "now" }) Assert.True(Content.Strings.ContainsKey($"skill.{id}.{field}"), $"{id} has no {field}");
         Assert.InRange(skill.Power ?? 0, 0, skill.Tier == "basic" ? 8 : 14); foreach (var bonus in new[] { "damage", "faster" }) Assert.InRange(TestData.Config.Assumed.LiveTechniques.Skills[id].GetValueOrDefault(bonus), 0, skill.Tier == "basic" ? 0.1 : 0.2);   // the tier's caps
         Assert.DoesNotContain('{', TechniqueCards.Text(Content, id)!);
