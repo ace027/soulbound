@@ -46,7 +46,7 @@ public static class Look
         var hairShade = new Color(name[..Math.Max(name.IndexOf('_'), 0)] switch { "elf" => "bdb4da", "beastfolk" => "a8a2c6", "dwarf" => "b0808c", "goblin" => "9c7f9a", _ => "b8749a" });
         name = name[(name.IndexOf('_') + 1)..];
         // A sculpted person says it in the name instead: "hair_b59aa6".
-        if (name.StartsWith("hair_") && Color.HtmlIsValid(name[5..])) hairShade = new Color(name[5..]);
+        if (name.StartsWith("hair_") && Color.HtmlIsValid(name.AsSpan(5))) hairShade = new Color(name[5..]);
         // The order the parts of an eye are painted in, each a step closer to the camera than the one before.
         var layer = name switch { "eye_white" => 1, "eye_iris" => 2, "eye_shine" => 3, "eye_line" => 4, "mouth" => 4, "brow" => 5, _ => 0 };
         if (layer > 0) { var eye = Of("figure_eye", ("picture", picture), ("lift", layer * 0.0006f)); eye.RenderPriority = layer; return eye; }

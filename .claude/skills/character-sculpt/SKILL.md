@@ -74,6 +74,7 @@ stage.finish(P, out, picture, what)
 
 What to keep in mind:
 
+- **The name in `Person("...")` must be the race's own**, the same as the `.glb` file's. The game keeps materials by name, so a body built as "human" and used for another race takes over the approved Human's pictures: holes in the trousers and orange eyes.
 - **Sculpt and dress at the base's size, then call `build` once, last.** The clothes are written for the base's heights. `tall` is the crown as a share of the Human's; for playable races it is `assumed.slice.bodies` in `data/config.json`. Those sizes are test values, and changing one goes through the review thread.
 - Tight cloth is the body grown by 4 to 6 mm. Loose cloth needs its own table, wider than the limb.
 - Work from big to small: outline, then proportions, then face, then hair, then cloth, then lines and colors. A detail can't save a wrong outline.
