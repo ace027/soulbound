@@ -22,7 +22,7 @@ public class TrialTests
     public void ShippedConfigHasEveryTrialOff()
     {
         var t = TestData.Config.Assumed.Trials;
-        Assert.False(t.WorkTierCoversWords); Assert.Equal(0, t.LethalHazardShare); Assert.Equal(0, t.PressOnChance);
+        Assert.False(t.WorkTierCoversWords); Assert.Equal(0, t.LethalHazardShare); Assert.Equal(0, t.PressOnChance); Assert.Equal(0, t.SuddenHazardsDodged);
         Assert.True(TestData.Spec.Affinity.PeacefulTierByWork);
     }
 
@@ -50,6 +50,13 @@ public class TrialTests
 
     [Fact]
     public void ALethalHazardShareStaysInsideItsDangerTiers() => Assert.DoesNotContain(Play("peaceful", 40, c => { HitOnce(c); c.Assumed.Trials.LethalHazardShare = 1; c.Assumed.Trials.LethalHazardMinTier = 6; }), l => l.End == "died to hazard");
+
+    [Fact]
+    public void ADodgedHazardHurtsNobodyAndOneThatCreepsInCannotBeDodged()
+    {
+        void Deadly(GameConfig c, double sudden) { c.Assumed.Trials.LethalHazardShare = 1; c.Assumed.Trials.LethalHazardMinTier = 1; c.Assumed.Trials.SuddenHazardsDodged = 1; c.Spec.Hazards.SuddenShare = sudden; }
+        Assert.DoesNotContain(Play("peaceful", 40, c => Deadly(c, 1)), l => l.End == "died to hazard"); Assert.Contains(Play("peaceful", 40, c => Deadly(c, 0)), l => l.End == "died to hazard");
+    }
 
     [Fact]
     public void LingeringHazardsCanEndAPeacefulLife() => Assert.Contains(Play("peaceful", 40, c => c.Spec.EnvironmentalDangers.UnpreparedRepeatMinutes = 5), l => l.End == "died to hazard");

@@ -188,6 +188,7 @@ public sealed class Simulator(ContentSet content, int days, SharedWorld? world =
         var prepared = rng.NextDouble() < _cfg.Assumed.Hazard.PreparedChance; var trials = _cfg.Assumed.Trials;
         var perHour = d.ChancePerHourOutdoors[t] * (prepared ? d.PreparationChanceMultiplier : 1);
         if (rng.NextDouble() >= 1 - Math.Pow(1 - perHour, seconds / 3600.0)) return 0;
+        if (trials.SuddenHazardsDodged > 0 && rng.NextDouble() < _cfg.Spec.Hazards.SuddenShare * trials.SuddenHazardsDodged) return 0;
         bot.HazardHits++;
         var lethal = trials.LethalHazardShare > 0 && t + 1 >= trials.LethalHazardMinTier && rng.NextDouble() < trials.LethalHazardShare;
         LifeEngine.HazardHits(l, d.DamageFractionOfMaxHp[t], prepared);

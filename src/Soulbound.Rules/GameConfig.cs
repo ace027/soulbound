@@ -216,6 +216,7 @@ public sealed class AssumedConfig
     public BirthrightsAssumed Birthrights { get; set; } = new();
     public LiveWorldAssumed LiveWorld { get; set; } = new();
     public LiveCreaturesAssumed LiveCreatures { get; set; } = new();
+    public LiveDangersAssumed LiveDangers { get; set; } = new();
     public XpAssumed Xp { get; set; } = new();
     public PacingAssumed Pacing { get; set; } = new();
     public HazardAssumed Hazard { get; set; } = new();
@@ -257,6 +258,13 @@ public sealed class CombatAssumed
 }
 
 /// <summary>Timing for fights played by hand. The simulator does not read it.</summary>
+/// <summary>The land's dangers in the client.</summary>
+public sealed class LiveDangersAssumed
+{
+    /// <summary>How far the marked spot of a sudden hazard reaches from its middle.</summary>
+    public double SpotMeters { get; set; }
+}
+
 public sealed class LiveCombatAssumed
 {
     /// <summary>Length of each swing in the basic attack chain.</summary>
@@ -522,6 +530,8 @@ public sealed class TrialsAssumed
     public bool WorkTierCoversWords { get; set; }
     /// <summary>Share of environmental hazards that bring a character down whatever their HP.</summary>
     public double LethalHazardShare { get; set; }
+    /// <summary>Share of the sudden hazards that bots step out of. Half of all hazards are sudden.</summary>
+    public double SuddenHazardsDodged { get; set; }
     /// <summary>The lowest region danger tier where <see cref="LethalHazardShare"/> applies.</summary>
     public int LethalHazardMinTier { get; set; } = 1;
     /// <summary>Chance that a bot that is hurt enough to rest presses on instead, for <see cref="PressOnMinutes"/> of play. The rules stay as written; only the bot's caution changes.</summary>

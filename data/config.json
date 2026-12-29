@@ -1185,6 +1185,7 @@
       "workTierCoversWords": false,
       "lethalHazardShare": 0,
       "lethalHazardMinTier": 1,
+      "suddenHazardsDodged": 0,
       "pressOnChance": 0,
       "pressOnMinutes": 0,
       "slowAffinityKeepsXp": false
@@ -1296,6 +1297,10 @@
         "duelists_call": 60
       }
     },
+    "liveDangers": {
+      "_comment": "The land's dangers in the client. The simulator reads none of this. The spec says a sudden hazard marks a spot, but not how large: 3 m is a first guess, a step of about half a second.",
+      "spotMeters": 3
+    },
     "liveCreatures": {
       "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, the grade of the dungeon's core, its levels and how hard its guardian hits are first guesses.",
       "spiritDriftPercent": 30,
@@ -1358,6 +1363,7 @@
     "_calibrationLog": [
       "Foes who give up (approved 2026-12-29 by the review thread): new block spec.sparing (below 20% health, half the coin, one in-game day away), from the live spec. ASSUMED: assumed.liveCombat.giveUpGraceSeconds 1, the moment in which blows already on their way do nothing (played game only), and in the simulator each bot lets a foe go as often as its spare affinity says, which --set lets-go=1 replaces. Nothing tuned to a target.",
       "Karma counts deeds (approved 2026-12-29 by the review thread): the karma values moved from assumed.sharedWorld.karma to spec.karma, because the Numbers tab holds them now. No value changed. New there: kindness 1 (one mercy per in-game day) and surrenderedKill 2, both from the spec, and both count at most once per in-game day (the second decided 2026-12-29 by the review thread, after 20 seeds showed nearly every soul at 0.97 cruelty after ten lives without that limit). The soul's tallies no longer add up mercy and cruelty affinity.",
+      "Hazards in the played game, and how many are dodged: new assumed.liveDangers.spotMeters 3 (the spec gives the marked spot no size; the simulator doesn't read it) and assumed.trials.suddenHazardsDodged 0, which only a trial turns on. With 0 the reports are byte for byte those of run 30. Trial over 20 paired seeds, none dodged against every sudden one dodged (half of all hazards): lives ended by a hazard 4.3% to 2.3%, Griefers' share of deaths 14.9% to 16.7% against a target of 15%, because fewer others die and not because they kill more. Both ends are reported and no share in between was picked. Nothing tuned.",
       "Run 30 (critical hits by chance): new spec.critical, chance 0.05, multiplier 1.5, rolling blows divided by 1.025, all from the live spec. Their dice are a stream of their own for each bot. No assumed value changed, nothing tuned. Paired with run 29 over 20 seeds: no clear effect on any row.",
       "Stamina, falls, sneaking, blows from hiding and Shadow Meld in the played game (no simulator run: the simulator uses none of it and its reports are the same). New value spec.stealth.strikeFromHiding 1.5, from the live spec. ASSUMED: assumed.liveTechniques.skills.shadow_meld.seconds 0.35, the time it takes to use, the same as the quickest other skills. Nothing tuned to a target.",
       "Runs 23 to 28 (the 22 other races, no existing value changed, nothing tuned): added assumed.trials.slowAffinityKeepsXp false, which only a comparison run turns on, and eight counters in assumed.bots.counterActions, so bots know what to do for the new deeds. ASSUMED for the new races, as for the first ones: affinityBonus 0.25 and baseArmor 20 for bodies, 0 for spirits. ASSUMED readings, approved 2026-12-29 by the review thread for the simulator only: 2 days in a place is 80 played minutes, a piece of ore is one piece of metal, 'where your element is strong' is aether above 1, tundra is frostreach, rimehold, glacier_gate and whiteout_expanse, and 'hunting your last life's killer' is 10 kills of its kind.",

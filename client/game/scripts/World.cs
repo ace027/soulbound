@@ -93,6 +93,8 @@ public partial class World : Node3D
     /// <summary>Ground wild creatures don't enter: the town, and a circle around each shrine.</summary>
     public bool Safe(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius + 3 || new Vector2(p.X, p.Z).Length() < 8;
 
+    /// <summary>The town, and the Sanctuary around the old wayshrine: no hazard comes here, and one that goes on hurting ends. Souls the town turns away have the shrine.</summary>
+    public static bool Shelter(Vector3 p) => InTown(p) || new Vector2(p.X, p.Z).Length() < 8;
     public static bool InTown(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius - 3;
 
     /// <summary>Out of doors it is dim at night, away from lamps and shrines.</summary>
