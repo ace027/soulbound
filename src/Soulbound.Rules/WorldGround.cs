@@ -25,6 +25,12 @@ public sealed record Ford(double X, double Z, double AlongX, double AlongZ, doub
 /// </summary>
 public sealed class WorldGround
 {
+    /// <summary>
+    /// Raise this with every change that moves any seed's land: the generator, the ground, or their numbers in lands.json. Lives keep it beside their seed, and one that was saved on other land wakes at the wayshrine.
+    /// <c>ASeedAlwaysGivesTheSameGround</c> fails when it is time.
+    /// </summary>
+    public const int Version = 1;
+
     // How the picture looks. What is a rule stands in data/lands.json, under ground.
     private const double RoadHalf = 2.4, TrailHalf = 1.4, Shoulder = 34, Bank = .95, Ankle = .85, Dry = .3, Valley = 34, Reach = 48;
 

@@ -111,7 +111,7 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 - **The patch around Dawnwick** has 440 m of level ground in the middle of the Sunfields, with no river, way, place or creature of the seed. Its own river goes on from where it leaves the patch.
 - **The numbers** are under `ground` in `lands.json` and `fill` in `areas.json`. How the hills look is in the code.
 - **How long a beaten group stays away** is answered in one place, `WorldLife.ReturnsAfterMinutes`.
-- **A saved life names only its seed.** So after players have worlds, every change to this code or its numbers moves their land. `ASeedAlwaysGivesTheSameGround` fails then.
+- **A saved life names only its seed.** So every change to this code or its numbers moves the land under players. `ASeedAlwaysGivesTheSameGround` fails then: raise `WorldGround.Version` and say so in the pull request. The life was saved with the old number (`LifeWorld`), and wakes at the wayshrine.
 - `dotnet test` tries 12 worlds. `SOULBOUND_ALL_WORLDS=1 dotnet test -c Release --filter WorldGround` tries 400, which takes some minutes.
 - **No walk between two towns takes over 50 minutes** (`longestWalk`). About one world in twenty would have one that does, so the whole map is smaller there, by a sixth at most. `LongestWalk` says how long it is.
 - **Trees, bushes and rocks:** `WorldScenery.In(ground, column, row)` lists them for one square of 128 m, always the same for a seed. They keep off ways, rivers and places. How many a land has is in the code, because it is only looks so far.
@@ -189,6 +189,7 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 `Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.
 
 - `new WorldCalendar(content.Calendar, content.Config.Assumed.LiveWorld, new WorldFacts(seed, lands, anomaly))` answers for any moment of the world's age in seconds, like `WorldClock`. `Moon`, `Season`, `Sky(age, place)`, `Now` (what is going on) and `Ahead` (what the calendar shows). Everything follows from the seed, so a server doesn't send any of it.
+- A world begins on a day of the year that its seed draws (`FirstDay`), so lives see different seasons.
 - `new RiftSchedule(content.Calendar, calendar, log)` says which rifts are announced or open, in which land, and where on the map as a share from 0 to 1. The `RiftLog` is the only thing that has to be saved: who closed a rift, and each defeat of the Riftborn. `Opened` is the world's record.
 - Each kind of thing has its own stream in `SeedDraw`. Changing a stream's name, or a gap in `calendar.json`, moves everything that comes later in every world.
 - **Test values, not yet played:** an eclipse lasts 5 real minutes around noon; how far a season shifts the odds of the weather; which lands a blizzard or an earthquake fits; an aurora fills one night every 8 to 16 in-game days, never a full one.

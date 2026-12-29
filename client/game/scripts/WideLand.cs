@@ -22,10 +22,12 @@ public sealed class WideLand
     public int RiverOut { get; }
     public float Sea => (float)_y;
 
+    public ulong Seed { get; }
+
     /// <param name="seed">Which world. Whoever asks decides where it comes from.</param>
     public WideLand(ContentSet content, ulong seed)
     {
-        World = WorldGenerator.Build(content.Lands, seed); Earth = WorldGround.Of(content.Lands, World); var patch = content.Lands.Rules.Ground.Patch;
+        Seed = seed; World = WorldGenerator.Build(content.Lands, seed); Earth = WorldGround.Of(content.Lands, World); var patch = content.Lands.Rules.Ground.Patch;
         _x = Earth.Patch.X - Land.Middle.X; _z = Earth.Patch.Z - Land.Middle.Y; _y = PatchLevel - Earth.Patch.Height; RiverOut = 233;
         if (Math.Abs(patch.Radius - 440) > 8) throw new InvalidOperationException("The patch's rim in Land.cs belongs to a radius of about 440.");
     }

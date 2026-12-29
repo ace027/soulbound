@@ -40,7 +40,8 @@ public partial class World : Node3D
     public SkyNow Sky => Hold ?? _clock.At(Age);
     /// <summary>Holds the sky still, for pictures.</summary>
     public SkyNow? Hold { get; set; }
-    public Land Land { get; private set; } = null!;
+    /// <summary>The ground of the patch. It takes two seconds, so whoever has worked it out beforehand can hand it over with <see cref="Wide"/>.</summary>
+    public Land Land { get; set; } = null!;
     /// <summary>The seed's world around the patch. Set before the world enters the scene, or leave it out for the patch alone.</summary>
     public WideLand? Wide { get; set; }
     /// <summary>What builds it around the player.</summary>
@@ -50,7 +51,7 @@ public partial class World : Node3D
 
     public override void _Ready()
     {
-        Land = new Land(Wide); _clock = new WorldClock(Days, Seed);
+        Land ??= new Land(Wide); _clock = new WorldClock(Days, Seed);
         MakeMaps();
         AddChild(_heavens = new Heavens()); _heavens.Setup(Scenery.Paint, OnLand);
         BuildGround(); BuildRiver();

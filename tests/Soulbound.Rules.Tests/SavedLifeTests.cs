@@ -11,7 +11,7 @@ public class SavedLifeTests
     /// <summary>Sets every property that can be set to something it doesn't start with, so a property added later is covered without touching this test.</summary>
     private static void Fill(object o, ref int next)
     {
-        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright" or "Belongings" or "Lesson" or "Meal" or "Patrol")))
+        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright" or "Belongings" or "Lesson" or "Meal" or "Patrol" or "World")))
         {
             next++;
             if (p.PropertyType == typeof(int)) p.SetValue(o, next); else if (p.PropertyType == typeof(double)) p.SetValue(o, next + 0.1); else if (p.PropertyType == typeof(bool)) p.SetValue(o, true);
@@ -40,7 +40,7 @@ public class SavedLifeTests
         var wrong = new Wrong { Person = "agna_grist", Kind = "lie", Minute = ++next, Returned = true, Caught = true, Job = "letter" }; wrong.Cost.Add(new WrongCost { Faction = "the_crown", By = -5, From = ++next }); l.Wrongs.AddRange([wrong, new Wrong { Person = "cob_penny", Kind = "threat", Minute = ++next }]);
         var dead = new Death { Minute = ++next, Mine = true, Words = LastWords.Heard, Followed = ++next, Follower = ++next, Knew = new Acquaintance { GiftDay = ++next } }; dead.Knew.Memories.Add(new Memory("struck", ++next)); dead.Saw.UnionWith(["jory_latch", "posy_millard"]); l.Dead["hollis_furrow"] = dead; l.Dead["cob_penny"] = new Death { Minute = ++next, Mine = false, Followed = ++next, Follower = ++next }; l.Dead["cob_penny~1"] = new Death { Minute = ++next, Mine = true, Followed = ++next, Follower = ++next }; l.Quests.HuntedDay = ++next; l.VowUnderHunt = true; l.LastPatrol = ++next; l.Patrol = new Patrol { Faction = "the_crown", Day = ++next, Soldiers = 3, Led = true }; l.Standings["the_crown"].Hurt = true; l.Standings["bone_court"].Grudge = true;
 
-        new SavedGameTests().FillPack(l.Pack);
+        new SavedGameTests().FillPack(l.Pack); l.World = new LifeWorld(ulong.MaxValue - 5, ++next);
 
         var back = Again(Bytes(l));
 
@@ -63,7 +63,7 @@ public class SavedLifeTests
     {
         var l = NewLife(); l.LifeLevel = 7; var saved = Bytes(l);
         const int added = 1 + 4 + 4 + 1 + 4 + 1 + 4 + 1 + 4;   // no birthright, no titles, none earned, none shown, no forms taken, no spell, no order, no belongings, nobody met
-        var old = saved[..^added]; old[0] = 1; var back = Again(old);
+        var old = saved[..^added]; old[0] = 1; var back = Again(old); Assert.Null(back.World);
         Assert.Equal(7, back.LifeLevel); Assert.Null(back.Birthright); Assert.Empty(back.Titles); Assert.Equal(saved, Bytes(back));
     }
 

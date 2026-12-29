@@ -69,11 +69,12 @@ public sealed partial class SquareLook : Node3D
         Set("square", new Vector4(Land.Town.X, Land.Town.Y, North, Radius));
         Set("square_shade_near", ShadeNear); Set("square_shade_far", ShadeFar); Set("square_edge", Edge); Set("square_bounce", Bounce); Set("square_contact_tint", Contact);
         Set("square_rim_sun", RimSun); Set("square_rim_sky", RimSky); var lawn = Lawn.SrgbToLinear(); Set("square_lawn", new Vector3(lawn.R, lawn.G, lawn.B)); Set("square_lawn_calm", LawnCalm);
-        Set("square_contact", Touching(world, [.. Standing(town), .. more]));
+        Set("square_contact", _touching ??= Touching(world, [.. Standing(town), .. more]));   // the town is the same in every world, and this takes a second
         _air = Look.Of("haze", ("start", AirStart), ("thickness", AirThickness), ("most", AirMost)); _air.RenderPriority = -100;
         AddChild(_sheet = new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(2, 2) }, MaterialOverride = _air, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-1e4f, -1e4f, -1e4f, 2e4f, 2e4f, 2e4f), IgnoreOcclusionCulling = true, Visible = false });
     }
 
+    private static Texture2D? _touching;
     private static void Set(string name, Variant value) => RenderingServer.GlobalShaderParameterSet(Names.Of(name), value);
 
     /// <summary>The air and the grade for an eye at this place. The colors of the air are the sky's own.</summary>

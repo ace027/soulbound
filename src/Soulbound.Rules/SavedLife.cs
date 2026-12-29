@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 14;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols
+    public const byte Format = 15;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -42,6 +42,7 @@ public static class SavedLife
         w.Write(l.VowUnderHunt); w.Write(l.Quests.HuntedDay); w.Write(l.LastPatrol); w.Write(l.Patrol is not null); if (l.Patrol is { } patrol) { w.Write(patrol.Faction); w.Write(patrol.Day); w.Write(patrol.Soldiers); w.Write(patrol.Led); }
         foreach (var x in l.Wrongs) { w.Write(x.Worth); w.Write(x.Coin); w.Write(x.Goods.Count); foreach (var (id, n) in x.Goods) { w.Write(id); w.Write(n); } }
         w.Write(l.Thefts.Count); foreach (var (from, t) in l.Thefts) { w.Write(from); w.Write(t.Minute); w.Write(t.Back); w.Write(t.Missed ?? ""); }
+        w.Write(l.World is not null); if (l.World is { } world) { w.Write(world.Seed); w.Write(world.Land); }
     }
 
     private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
@@ -137,6 +138,8 @@ public static class SavedLife
         if (format < 14) return l;
         foreach (var x in l.Wrongs) { x.Worth = r.ReadDouble(); x.Coin = r.ReadInt32(); for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); x.Goods[id] = r.ReadInt32(); } }
         for (var n = r.ReadInt32(); n > 0; n--) { var from = r.ReadString(); l.Thefts[from] = new Taken { Minute = r.ReadDouble(), Back = r.ReadDouble(), Missed = Text(r) }; }
+        if (format < 15) return l;   // whoever goes on playing gives it one: see LifeWorld.Next
+        if (r.ReadBoolean()) l.World = new LifeWorld(r.ReadUInt64(), r.ReadInt32());
         return l;
     }
 

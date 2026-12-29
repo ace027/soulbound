@@ -21,14 +21,14 @@ public class WorldGroundTests
         for (var i = 1; i < way.Line.Count; i++) { var (a, b) = (way.Line[i - 1], way.Line[i]); var n = (int)(Off(b.X - a.X, b.Z - a.Z) / 4) + 1; for (var k = 0; k < n; k++) yield return (a.X + (b.X - a.X) * k / n, a.Z + (b.Z - a.Z) * k / n); }
     }
 
-    /// <summary>A saved life names only its seed, so the ground, the creatures and the finds of a seed must stay as they are, on every machine. If this fails after a change on purpose, players' worlds change too: say so in the pull request and write the new value here.</summary>
+    /// <summary>A saved life names only its seed, so the ground, the creatures and the finds of a seed must stay as they are, on every machine. If this fails after a change on purpose, players' worlds change too: raise WorldGround.Version, say so in the pull request, and write both new values here.</summary>
     [Fact]
     public void ASeedAlwaysGivesTheSameGround()
     {
         var text = new StringBuilder(); var (_, _, g, life) = Make(1);
         for (var z = 0.0; z < g.Depth; z += 97) for (var x = 0.0; x < g.Width; x += 97) text.Append((long)Math.Round(g.Height(x, z) * 100)).Append(g.Water(x, z) is null ? ' ' : '~');
         foreach (var b in life.Groups) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
-        Assert.Equal("28A66C2FD1CDEB63", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]);
+        Assert.Equal((1, "28A66C2FD1CDEB63"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
     }
 
     [Fact]

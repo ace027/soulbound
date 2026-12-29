@@ -1,0 +1,36 @@
+using System;
+using System.Threading.Tasks;
+using Godot;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>
+/// "--worlds": every life has the whole world of its own seed around the patch, and the next life another one. Until towns and creatures stand in them the normal game stays on the patch; its lives already have their seed.
+/// </summary>
+public partial class Main
+{
+    private bool _worlds;
+    private bool _newlyPlaced;
+    /// <summary>The land of the life to come, worked out while the soul is in the Drift or tells its first words.</summary>
+    private Task<Land>? _landAhead;
+    /// <summary>How long the last change of worlds held up the game, and how much of that was waiting for the land, in seconds.</summary>
+    internal (double All, double Land) Moving { get; private set; }
+
+    private ulong Luck => _chance is SavedLuck saved ? saved.State : (ulong)(_seed + _soul.Lives);
+
+    /// <summary>Begin working out the next life's land.</summary>
+    private void LookAhead() { if (!_worlds) return; var seed = LifeWorld.Next(_soul, Luck).Seed; _landAhead = Task.Run(() => new Land(new WideLand(_content, seed))); }
+
+    /// <summary>A life without a world gets one: a new life, or one from before lives had worlds. Then the game puts that world around it.</summary>
+    private void SettleIn(LifeState life)
+    {
+        _newlyPlaced = life.World is null; life.World ??= _landAhead is { } ahead && _soul.LastWorld is null ? new LifeWorld(ahead.Result.Wide!.Seed, WorldGround.Version) : LifeWorld.Next(_soul, Luck);
+        if (!_worlds || _world.Wide?.Seed == life.World.Seed) return;
+        var begun = Time.GetTicksUsec(); var land = _landAhead is { } known && known.Result.Wide!.Seed == life.World.Seed ? known.Result : new Land(new WideLand(_content, life.World.Seed)); var waited = (Time.GetTicksUsec() - begun) / 1e6; _landAhead = null;
+        // The hour stays, but another world is on its own first day.
+        foreach (var old in (Node[])[_stations, _growing, _wares, _dungeon, _world]) { RemoveChild(old); old.QueueFree(); }
+        AddChild(_world = new World { Wide = land.Wide, Land = land, Seed = life.World.Seed, Days = _world.Days, Age = _world.Age % (_world.Days.DayMinutes * 60), Hold = _world.Hold }); _camera.Sight = 3600;
+        AddChild(_dungeon = new Dungeon()); _dungeon.Setup(_world, _effects); BeginGround(); Moving = ((Time.GetTicksUsec() - begun) / 1e6, waited);
+    }
+}
