@@ -51,7 +51,7 @@ public sealed partial class SharedWorld
         var l = bot.Life; var own = l.Belongings!; g.Starting = false; var weapon = _c.Gear[g.Kind].Slot == "weapon"; var worn = weapon ? own.Main : own.Suit;
         // A Clay Golem that wants to become iron takes metal in.
         if (l.Race.Id == "clay_golem" && l.Stage == 1 && bot.GoalFormId == "iron_golem" && _c.Materials[g.Material].Kind == "metal") { l.Bump(Counters.MetalAbsorbed, _c.Gear[g.Kind].Units); return; }
-        if (!Outfit.CanHold(l) || worn is not null && ItemRules.Quality[g.Quality] <= ItemRules.Quality[worn.Quality]) { own.Bag.Add(g); return; }
+        if (!(weapon ? Outfit.CanHold(l) : Outfit.CanWear(l)) || worn is not null && ItemRules.Quality[g.Quality] <= ItemRules.Quality[worn.Quality]) { own.Bag.Add(g); return; }
         if (weapon) own.Main = g; else own.Suit = g;
         if (worn is not null) own.Bag.Add(worn);
         bot.World.Gear.WornAt.TryAdd(g.Quality, l.PlayMinutes / 60);

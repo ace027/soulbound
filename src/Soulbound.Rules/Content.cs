@@ -107,6 +107,8 @@ public sealed class RaceDef
     public bool HostileInTowns { get; set; }
     /// <summary>A body that can't hold or wear gear. Its own claws and hide get better by stage.</summary>
     public bool NoGear { get; set; }
+    /// <summary>It is armor itself, so it wears none. It can hold weapons.</summary>
+    public bool OwnArmor { get; set; }
     /// <summary>How this body strikes until it can hold gear, if not as bare hands do.</summary>
     public OwnBlows? OwnBlows { get; set; }
     /// <summary>Metal armor drains this race's motes.</summary>

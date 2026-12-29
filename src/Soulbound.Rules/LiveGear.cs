@@ -109,7 +109,7 @@ public sealed partial class LiveCombat
     {
         if (!AtPeace) return ItemUse.NotNow;
         if (Life.Belongings is not { } own || !own.Bag.Contains(g)) return ItemUse.NotHere;
-        if (!Outfit.CanHold(Life)) return ItemUse.CantHold;
+        if (!Outfit.CanHold(Life)) return ItemUse.CantHold; if (Life.Race.OwnArmor && _c.Gear[g.Kind].Slot == "armor") return ItemUse.CantHold;
         var def = _c.Gear[g.Kind]; var oneHanded = own.Main is null || _c.Gear[own.Main.Kind].Hands == 1;
         if (second && (def is not { Slot: "weapon", Hands: 1 } || own.Main is null || !oneHanded)) return ItemUse.NoNeed;
         own.Bag.Remove(g); void Off(Gear? old) { if (old is not null) own.Bag.Add(old); }

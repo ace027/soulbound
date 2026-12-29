@@ -191,6 +191,8 @@ public static class Outfit
     /// <summary>Whether this body can hold gear. A form can take that limit away.</summary>
     public static bool CanHold(LifeState l) => l.Race is { NoGear: false, NoHands: false } || l.Race.Forms.Exists(f => f.HoldsGear && l.FormsTaken.Contains(f.Id));
 
+    public static bool CanWear(LifeState l) => CanHold(l) && !l.Race.OwnArmor;
+
     public static double Load(LifeState l)
     {
         if (l.Belongings is not { } own) return 0;
@@ -208,8 +210,10 @@ public static class Outfit
     public static GearDef? Def(LifeState l, Gear? g) => g is null ? null : l.Content.Gear[g.Kind];
     private static ItemsSpec Spec(LifeState l) => l.Content.Config.Spec.Items;
 
+    /// <summary>A body that fights with its own claws and hide, whether nothing fits it or it has no hands.</summary>
+    private static bool OwnBody(LifeState l) => l.Race.NoGear || l.Race.NoHands;
     /// <summary>How good the claws and hide of a body without gear are at this stage. Fists of those who can hold a weapon stay Standard.</summary>
-    private static double Natural(LifeState l) => l.Race.NoGear ? Spec(l).Quality[Spec(l).NaturalQualityByStage[l.Stage - 1]] : 1;
+    private static double Natural(LifeState l) => OwnBody(l) || l.Race.OwnArmor ? Spec(l).Quality[Spec(l).NaturalQualityByStage[l.Stage - 1]] : 1;
 
     /// <summary>The weapon a life strikes with. Bare hands if it holds none.</summary>
     public static GearDef Weapon(LifeState l) => Def(l, l.Belongings?.Main) ?? l.Content.Gear[Fists];
@@ -221,10 +225,10 @@ public static class Outfit
     public static double Edge(LifeState l)
     {
         if (l.Belongings is not { } own) return 1;
-        if (own.Main is not { } main) return Natural(l);
+        if (own.Main is not { } main) return OwnBody(l) ? Natural(l) : 1;
         double Of(Gear g) => g.Broken ? Spec(l).BrokenWeaponDamage : Spec(l).Quality[g.Quality];
         var edge = Dual(l) ? (Of(main) + Of(own.Off!)) / 2 : Of(main);
-        return l.Race.NoGear ? Math.Max(edge, Natural(l)) : edge;
+        return OwnBody(l) ? Math.Max(edge, Natural(l)) : edge;
     }
 
     private static IEnumerable<Gear> Held(LifeState l) => l.Belongings is { } own ? new[] { own.Main, own.Off }.OfType<Gear>().Where(g => !g.Broken) : [];
@@ -246,7 +250,7 @@ public static class Outfit
         if (l.Belongings is not { } own) return l.Race.BaseArmor;
         double Of(Gear? g) => g is { Broken: false } ? l.Content.Gear[g.Kind].Armor * Spec(l).Quality[g.Quality] : 0;
         var worn = Of(own.Suit) + Of(own.Off);
-        return l.Race.NoGear ? Math.Max(worn, l.Race.BaseArmor * Natural(l)) : worn;
+        return OwnBody(l) || l.Race.OwnArmor ? Math.Max(worn, l.Race.BaseArmor * Natural(l)) : worn;
     }
 
     /// <summary>The chance that a spell comes apart. A weave's own stability changes nothing yet.</summary>
@@ -290,7 +294,7 @@ public static class Outfit
         if (!CanHold(l)) return;
         Gear New(string kind, string material, string? aspect) => new() { Kind = kind, Material = material, Aspect = aspect, Starting = true };
         var first = weapon ?? FirstWeapons(l.Content)[0]; var suit = Common(l.Content).First(g => g.Kind == "jerkin");
-        l.Belongings.Main = New(first.Kind, first.Material, first.Aspect); l.Belongings.Suit = New(suit.Kind, suit.Material, null);
+        l.Belongings.Main = New(first.Kind, first.Material, first.Aspect); if (CanWear(l)) l.Belongings.Suit = New(suit.Kind, suit.Material, null);
     }
 }
 
