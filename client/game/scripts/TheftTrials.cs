@@ -19,6 +19,14 @@ public partial class Main
 
     private async void TryThefts() { try { Closing.Quit(GetTree(), Asked("--steal-hours") is { } hours ? await StealFor(double.Parse(hours, System.Globalization.CultureInfo.InvariantCulture)) : await PlayThefts()); } catch (Exception e) { GD.PrintErr(e); Closing.Quit(GetTree(), 1); } }
 
+    /// <summary>For the tests: whether whoever speaks can be seen, above the words and with no wall before them.</summary>
+    private bool InPicture(Vector3 head)
+    {
+        var eye = GetViewport().GetCamera3D(); if (eye.IsPositionBehind(head)) return false; var at = eye.UnprojectPosition(head) / GetViewport().GetVisibleRect().Size;
+        var wall = eye.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(eye.GlobalPosition, head, Feet.Ground)).Count > 0; GD.Print($"    in the picture at {at.X:0.00}, {at.Y:0.00}, {eye.GlobalPosition.DistanceTo(head):0.0} m away{(wall ? ", behind a wall" : "")}");
+        return !wall && at is { X: > 0.2f and < 0.8f, Y: > 0.05f and < 0.6f };
+    }
+
     private async Task<int> PlayThefts()
     {
         const float beat = 1 / 60f; var bad = 0; var shots = _theftShots; var only = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--only="))?[7..].Split(',');
@@ -74,7 +82,7 @@ public partial class Main
             Check($"it says so first: {_hud.Offered}", _hud.Offered?.Contains("sees you") == true || _hud.Offered?.Contains("see you") == true); await Shot("offer"); _heldFrom = _fight.Time; var had = Coin(); await Hold(1); Check($"in the middle of it: {_hud.Stealing}", _fight.Stealing && _hud.Stealing?.Contains("see") == true); await Shot("stealing");
             await Run(0.3f); Check("letting go stops it, and nothing was done", !_fight.Stealing && last is null && Crown() == 0 && Theft.Here(_fight.Life, w.Place));
             await Press2(3); Check($"seen by {string.Join(", ", last?.SeenBy ?? [])}: {Crown():0.#} with the Crown, regard {People.Regard(_fight.Life, posy.Def)}", last is { Unseen: false } && last.SeenBy.Contains("maud_kersey") && Crown() == -5 && Unseen() == 0); await Run(0.5f);
-            Check($"the guard wants it back: {_talk?.Says} ({Can()})", _talk?.Says.Contains("isn't yours") == true && Can() == "pay, outside"); await Run(0.3f); await Shot("fine"); Press("pay"); await Run(0.3f); Check($"{had - Coin()} coin, and the goods are gone: {_fight.Life.Belongings!.Goods.Count}", had - Coin() == 50 && last!.Got.Goods.Keys.All(g => !_fight.Life.Belongings.Goods.ContainsKey(g)) && Crown() == -2.5);
+            Check($"the guard wants it back: {_talk?.Says} ({Can()})", _talk?.Says.Contains("isn't yours") == true && Can() == "pay, outside"); await Run(0.3f); Check("and can be seen saying it", InPicture(maud.Head)); await Shot("fine"); Press("pay"); await Run(0.3f); Check($"{had - Coin()} coin, and the goods are gone: {_fight.Life.Belongings!.Goods.Count}", had - Coin() == 50 && last!.Got.Goods.Keys.All(g => !_fight.Life.Belongings.Goods.ContainsKey(g)) && Crown() == -2.5);
             maud.Led = null; await Run(0.2f); Days(1); By(posy.Position, 1.4f); await Run(0.2f); await Once(new Intent { Use = true }); Check($"she says: {_talk?.Says}", _talk?.Who == posy.Def && _talk.Says.Contains("Hands")); Press("amends"); await Run(0.2f); Check($"and then: {_talk!.Says} ({_talk.Choices["pay"].Text})", Can() == "pay, work, back" && Ui.Spilling(_talk).Count == 0); var pays = Coin(); Press("pay"); await Run(0.1f); Check($"made right for {pays - Coin()} coin", pays - Coin() == (int)Math.Round(2 * Theft.Worth(_content, last!.Got)) && _fight.Life.Wrongs.Count == 0); CloseTalk();
             // Nobody there: the owner only misses it.
             await Fresh(23); Listen(); By(w.At, 1.2f); Sneaks(true); await Run(0.1f); foreach (var p in _folk.All) if (p.Visible && p.Position.DistanceTo(_player.Position) < 16) p.Led = p.Position + new Vector3(0, 0, 60); await Run(0.1f); await Press2(3); Check($"at night nobody saw it: {Unseen()}", last is { Unseen: true } && Unseen() == 1 && Crown() == 0 && _fight.Life.Wrongs.Count == 0);

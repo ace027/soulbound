@@ -128,7 +128,7 @@ public partial class Main
                     for (var i = 0; i < 60 && !q.Ways.Contains(w.Id); i++)
                     {
                         q.Tried.Clear(); if (named) { await Talk(w.With!); Press($"quest.{def.Id}.{w.Id}"); } else { By(QuestSpots[def.Foes.First(f => f.Id == w.Foes).At], 4.5f); await Run(0.1f); if (i == 0) Check($"  offered: {_hud.Offered}", _hud.Offered is not null && _hud.Offered.Contains(_content.Text("quest", def.Id, $"talk.{w.Id}"))); await Once(new Intent { Use = true }); }
-                        if (_talk is null) { Check("  a talk opens", false); break; } if (i == 0) { await Run(0.3f); await Shot($"{def.Id}-{w.Id}"); Check($"  {string.Join(", ", _talk.Choices.Keys)}", Ui.Spilling(_talk).Count == 0); }
+                        if (_talk is null) { Check("  a talk opens", false); break; } if (i == 0) { await Run(0.3f); Check("  whoever speaks can be seen", InPicture(named ? Who(w.With!).Head : FoesOf(def.Id, w.Foes).MinBy(c => c.Position.DistanceTo(_player.Position))!.Middle)); await Shot($"{def.Id}-{w.Id}"); Check($"  {string.Join(", ", _talk.Choices.Keys)}", Ui.Spilling(_talk).Count == 0); }
                         var manner = _talk.Choices.First(c => !c.Value.Disabled && c.Key is not ("back" or "threaten")).Key; Press(manner); if (i == 0 || q.Ways.Contains(w.Id)) Check($"  {manner}: {_talk.Says}", _talk.Says.Length > 10); CloseAll();
                     }
                     Check($"  {w.With} is talked round", q.Ways.Contains(w.Id)); break;
