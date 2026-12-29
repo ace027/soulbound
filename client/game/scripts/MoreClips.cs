@@ -84,6 +84,7 @@ public partial class Main
             t += Step(); if (gave < 0 && foe.Yields) gave = t;
             // The blow that breaks it comes after a short fight, however hard the blows before it were.
             if (gave < 0) { if (t < 5 || _player.Attacking) foe.Foe.Hp = Math.Max(foe.Foe.Hp, foe.Foe.MaxHp * 0.6); else if (foe.Foe.Hp > foe.Foe.MaxHp * 0.21) { foe.Foe.Hp = foe.Foe.MaxHp * 0.201; _fight.Inflict(foe.Foe, "bleed", 1); } return t > 5 ? new Intent { Guard = true } : bot.Think(_player, _creatures, _fight); }
+            if (!gone && _player.Position.DistanceTo(foe.Position) > 1.5f) return t > gave + 0.8f ? new Intent { Move = Toward(foe.Position) * 0.4f } : new Intent();   // near enough to let it go
             if (!gone && t > gave + 2.6f) { gone = true; return new Intent { Use = true }; }
             return new Intent();
         }, show: true, heal: false);
