@@ -1,0 +1,289 @@
+{
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "rules",
+    "lands"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "_comment": {
+      "type": "string"
+    },
+    "rules": {
+      "type": "object",
+      "required": [
+        "levels",
+        "cores",
+        "inside",
+        "living",
+        "lonelyLevels"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 5,
+          "maxItems": 5
+        },
+        "cores": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[1-5]$"
+          },
+          "additionalProperties": {
+            "enum": [
+              "shard",
+              "crystal",
+              "heart"
+            ]
+          }
+        },
+        "inside": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "shard",
+              "crystal",
+              "heart"
+            ]
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "lesser",
+                "common",
+                "elite",
+                "champion"
+              ]
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          }
+        },
+        "living": {
+          "type": "object",
+          "required": [
+            "haven",
+            "works",
+            "wilds",
+            "boss"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "haven": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "lesser",
+                  "common",
+                  "elite",
+                  "champion"
+                ]
+              },
+              "uniqueItems": true,
+              "minItems": 1
+            },
+            "works": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "lesser",
+                  "common",
+                  "elite",
+                  "champion"
+                ]
+              },
+              "uniqueItems": true,
+              "minItems": 1
+            },
+            "wilds": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "lesser",
+                  "common",
+                  "elite",
+                  "champion"
+                ]
+              },
+              "uniqueItems": true,
+              "minItems": 1
+            },
+            "boss": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "lesser",
+                  "common",
+                  "elite",
+                  "champion"
+                ]
+              },
+              "uniqueItems": true,
+              "minItems": 1
+            }
+          }
+        },
+        "lonelyLevels": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "lands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "creatures",
+          "lonely",
+          "grows"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "creatures": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "lonely": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "grows": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "haven": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "works": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "wilds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "dungeon": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "boss": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              }
+            }
+          },
+          "single": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "haven": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "works": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "wilds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "dungeon": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "boss": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "uniqueItems": true,
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:soulbound:schema:area.schema.json"
+}

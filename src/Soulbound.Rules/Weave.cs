@@ -35,17 +35,33 @@ public sealed class Weave
     /// <summary>The energy of the core's motes together.</summary>
     public double Power => Core.Sum(p => p.Count * p.Energy);
 
+    /// <summary>The aspects in the core, the one with the most motes first. Of two alike, the one named first.</summary>
+    public List<string> Aspects => [.. Core.GroupBy(p => p.Aspect).OrderByDescending(g => g.Sum(p => p.Count)).Select(g => g.Key)];
+    private int MotesOf(string aspect) => Core.Where(p => p.Aspect == aspect).Sum(p => p.Count);
+    public int MotesAbove(int energy) => Core.Where(p => p.Energy > energy).Sum(p => p.Count);
+    /// <summary>Motes of opposite aspects in the core, two by two.</summary>
+    public int OpposedPairs => Opposites.Sum(o => Math.Min(MotesOf(o.Item1), MotesOf(o.Item2)));
+
     /// <summary>
-    /// Whether the weave holds together completely: no opposed pair, no mote above energy 3, and in the core no bond left open.
-    /// The spec doesn't say how much each fault takes away, so this only answers yes or no. An anchor holds the shape and asks for no bonds of its own, as in the spec's Searing Lance.
+    /// The bonds in the core that find no partner. Two motes bond once at most. A Null mote bonds with as many as need it.
+    /// An anchor holds the shape and asks for no bonds of its own, as in the spec's Searing Lance.
     /// </summary>
-    public bool Stable
+    public int OpenBonds
     {
         get
         {
-            var aspects = Core.Select(p => p.Aspect).ToHashSet(); var motes = Core.Sum(p => p.Count);
-            if (Opposites.Any(o => aspects.Contains(o.Item1) && aspects.Contains(o.Item2)) || Core.Any(p => p.Energy > 3)) return false;
-            return Core.All(p => Valence[p.Aspect] <= motes - 1);   // a mote bonds at most once with each of the others
+            var free = MotesOf("null"); var open = 0;
+            var wants = Core.Where(p => p.Aspect != "null").SelectMany(p => Enumerable.Repeat(Valence[p.Aspect], p.Count)).ToList();
+            while (wants.Count > 0)   // the neediest mote bonds with Null and then with the next neediest ones, which leaves the fewest open
+            {
+                wants.Sort((a, b) => b - a); var most = wants[0] - free; wants.RemoveAt(0);
+                for (var i = 0; i < wants.Count && most > 0 && wants[i] > 0; i++) { wants[i]--; most--; }
+                open += Math.Max(0, most);
+            }
+            return open;
         }
     }
+
+    /// <summary>Whether the core holds together completely: no opposed pair, no mote above energy 3 and no bond left open. How far a weave is from that: <see cref="MagicSet.StabilityOf"/>.</summary>
+    public bool Stable => OpposedPairs == 0 && MotesAbove(3) == 0 && OpenBonds == 0;
 }
