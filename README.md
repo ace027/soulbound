@@ -183,13 +183,13 @@ Reports: `reports/world-run34.md` (the current code, with quests, gear, small de
 The first run with everything of build steps 1 to 4 that the simulator can use. No value changed. Reports: `reports/world-run34.md`, `reports/world-compare-run34-people.md` (what small deeds and lessons add), `reports/world-compare-run34-stalk.md` (no Griefer goes looking for victims), `reports/world-compare-run34-halfcoin.md` (a trial of lower income).
 
 - **Small deeds and lessons** change nothing but purses: lessons take 10.7% of all coin made, and players hold about 330 coin less (1,586 on day 90).
-- **Coin per hour:** peaceful 99 [98 to 101], casual 128, explorers 139, crafters 222, fighters 474. The design asks for at least 100 for everyone.
+- **Coin per hour:** peaceful 99 [98 to 101], casual 128, explorers 139, crafters 222, fighters 474. The design asks for 100 to 400, depending on the stage.
 
 **Deaths by a Griefer: 22.8% [21.5 to 25.4], target under 15%.**
 
 - The share rose because everything else kills less. Per 100 hours of play a Griefer killed 0.15 people in run 22 and 0.17 [0.16 to 0.20] now; all other causes fell from 1.40 to 0.59.
 - A Griefer ends 2.9% [2.7 to 3.4] of all lives. 94% of their attacks fail to kill. Peaceful players die to one 0.02 times per 100 hours, fighters 0.22 times.
-- 86% of their kills start with a Griefer who goes looking for a victim. How often they do is our assumption (`stalkChance`). Without it the share is 7.6% [6.1 to 8.1], so real players decide this number, not the rules.
+- 86% of their kills start with a Griefer who goes looking for a victim. How often they do is our assumption (`stalkChance`). Without it the share is 7.6% [6.1 to 8.1], so the result says more about that assumption than about the rules.
 - Half of the victims were hunting creatures, and the middle victim who died had 60% health left when attacked.
 - The bounty starts at three kills in one life, and only 1.5% of Griefer lives get there.
 
