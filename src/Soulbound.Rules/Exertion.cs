@@ -122,8 +122,9 @@ public static class Water
 {
     private static SwimmingSpec Spec(LifeState l) => l.Content.Config.Spec.Moving.Swimming;
 
-    /// <summary>Constructs, Undead and Spirits need no air. The Homunculus is the one Construct that does.</summary>
-    public static bool Breathes(LifeState l) => l.Race.Category is not ("construct" or "undead" or "spirit") || l.Race.Id == "homunculus";
+    /// <summary>Constructs, Undead and Spirits need no air, and neither does anyone with Water Breathing. The Homunculus is the one Construct that does.</summary>
+    public static bool Breathes(LifeState l) => !LifeEngine.IsActive(l, "water_breathing") && NeedsAir(l);
+    private static bool NeedsAir(LifeState l) => l.Race.Category is not ("construct" or "undead" or "spirit") || l.Race.Id == "homunculus";
 
     /// <summary>Plate, unless it is made of something that weighs next to nothing.</summary>
     public static bool HeavyArmor(LifeState l) => l.Belongings?.Suit is { Kind: "plate" } suit && !l.Content.Materials[suit.Material].Weightless;
@@ -144,7 +145,7 @@ public static class Water
 public static class Falls
 {
     /// <param name="onto">Meters of water it ends in.</param>
-    public static double Share(LifeState l, double meters, double onto = 0) => Share(l.Content.Config.Spec.Moving.Falls, meters, l.Birthright?.Id == "cats_fall" || Soft(l.Content.Config.Spec.Moving.Falls, onto));
+    public static double Share(LifeState l, double meters, double onto = 0) => l.FormsTaken.Contains("elder_slime") ? 0 : Share(l.Content.Config.Spec.Moving.Falls, meters, l.Birthright?.Id == "cats_fall" || Soft(l.Content.Config.Spec.Moving.Falls, onto));
 
     /// <summary>Creatures fall by the same rule, but a cliff is no shortcut past a big one.</summary>
     public static double Share(ContentSet c, CreatureDef creature, double meters, double onto = 0) { var s = c.Config.Spec.Moving.Falls; return Share(s, meters, Soft(s, onto)) * s.CreatureShare[creature.Tier]; }
