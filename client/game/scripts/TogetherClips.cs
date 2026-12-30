@@ -179,6 +179,6 @@ public partial class Main
     private Staging SideBySide() => (r, t) => { _pair!.Cues[1] = _pair.Cues[2] = Pair.Cue.Walk; return r.Now > 5; };
     private void LookAtBoth(float share)
     {
-        var a = _player.Position; var b = _partner?.Position ?? a; var middle = (a + b) / 2 + Vector3.Up * 1.15f; var eye = middle + new Vector3(Mathf.Lerp(4.6f, 3.4f, share), Mathf.Lerp(0.2f, 0.5f, share), Mathf.Lerp(1.2f, 3.8f, share)); eye.Y = Math.Max(eye.Y, _world.Height(eye.X, eye.Z) + 0.7f); _camera.Look(eye, middle, Lens(40));
+        var a = _player.Position; var b = _partners.Values.FirstOrDefault()?.Position ?? a; var middle = (a + b) / 2 + Vector3.Up * 1.15f; var eye = middle + new Vector3(Mathf.Lerp(4.6f, 3.4f, share), Mathf.Lerp(0.2f, 0.5f, share), Mathf.Lerp(1.2f, 3.8f, share)); eye.Y = Math.Max(eye.Y, _world.Height(eye.X, eye.Z) + 0.7f); _camera.Look(eye, middle, Lens(40));
     }
 }

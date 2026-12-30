@@ -11,6 +11,8 @@ public sealed class Seen(Kind kind, Foe foe)
     public Foe Foe { get; internal set; } = foe;
     public BeastView View { get; internal set; }
     public Vector2 At { get; internal set; }
+    /// <summary>The server speaks of it now. If not, it is too far away to be seen, and this is what was last known of it.</summary>
+    public bool InSight { get; internal set; }
     public Move Move => Kind.Moves[View.Move];
     /// <summary>A birthright put it somewhere, and the server hasn't heard of that press yet.</summary>
     internal (Vector2 At, int Press)? Put { get; set; }
@@ -100,31 +102,47 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
             if (kind == PacketKind.Unborn) { var (fine, dealt) = Packets.ReadUnborn(r); if (Welcomed) return; Unborn = fine; Unreadable = !fine; Dealt = dealt ?? Dealt; return; }
             if (kind == PacketKind.Welcome) { Unborn = Unreadable = false; var key = r.ReadUInt32(); You = r.ReadByte(); var age = r.ReadDouble(); Age = double.IsFinite(age) ? Math.Max(0, age) : 0; if (key != _key) Begin(key); return; }
             if (kind == PacketKind.Unknown) { if (r.ReadUInt32() == _key) _key = 0; return; }   // say hello again
-            if (kind != PacketKind.State || r.ReadUInt32() != _key) return;
-            var (sight, own, events) = Packets.ReadState(r);
-            foreach (var (number, e) in events) if (number > _lastEvent && _early.TryAdd(number, e) && Urgent(e)) Happened.Enqueue(e);
-            while (_early.Remove(_lastEvent + 1, out var next)) { _lastEvent++; if (!Urgent(next)) Happen(next); }
+            if (kind is not (PacketKind.State or PacketKind.Told) || r.ReadUInt32() != _key) return;
+            if (kind == PacketKind.Told) { Hear(Packets.ReadTold(r)); return; }
+            var (sight, own, events) = Packets.ReadState(r); Hear(events);
             _offsets.Enqueue(sight.At - here); if (_offsets.Count > 40) _offsets.Dequeue();
-            if (Sight is null || _anew || sight.Update > Sight.Update) { _anew = false; Look(sight, own); Looked?.Invoke(sight); }
+            if (Sight is null || _anew || sight.Update > Sight.Update) { _anew = false; Looked?.Invoke(sight); Look(sight, own); }
         })) BadPackets++;
     }
+
+    private void Hear(List<(int Number, Event Event)> events)
+    {
+        foreach (var (number, e) in events)
+            if (number > _lastEvent && _early.TryAdd(number, e)) { if (e.Kind == EventKind.Met) { var (who, came, race, name) = Eyes.Read(e); _met[(who, came)] = (name, race); } else if (Urgent(e)) Happened.Enqueue(e); }
+        while (_early.Remove(_lastEvent + 1, out var next)) { _lastEvent++; if (!Urgent(next)) Happen(next); }
+    }
+
+    /// <summary>Everybody this game has been told of, by number and by when they came.</summary>
+    private readonly Dictionary<(byte Number, byte Came), (string Name, string Race)> _met = [];
+    /// <summary>The players in sight, without this one.</summary>
+    public IEnumerable<FighterView> Others => Sight is null ? [] : Sight.Fighters.Where(f => f.Number != You);
+    /// <summary>The name of whoever has this number, or nothing for somebody out of sight.</summary>
+    public string NameOf(int number) => Sight is null ? "" : Array.Find(Sight.Fighters, f => f.Number == number).Name ?? "";
 
     /// <summary>A connection begins. If there was one before, the server may have been started again since, and then its time and everything it counts begin anew.</summary>
     private void Begin(uint key)
     {
-        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
+        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
     }
 
     /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
-    private static bool Urgent(Event e) => e.Kind is EventKind.Hit or EventKind.Blow;
+    private static bool Urgent(Event e) => e.Kind is EventKind.Hit or EventKind.Blow or EventKind.Met;
 
     private void Look(Sight sight, Own own)
     {
-        Sight = sight; Own = own; _unheard.RemoveAll(p => p.Number <= own.LastInput);
+        Sight = sight = sight with { Fighters = [.. sight.Fighters.Where(f => _met.ContainsKey((f.Number, f.Came))).Select(f => _met[(f.Number, f.Came)] is var (name, race) ? f with { Name = name, Race = race } : f)] }; Own = own; _unheard.RemoveAll(p => p.Number <= own.LastInput);
+        // Whatever the server doesn't speak of rests where it lives, as far as this game knows.
+        while (Beasts.Count < map.Creatures.Length) { var home = map.Creatures[Beasts.Count]; var kind = Kind.Of(home.Kind); var foe = Combat.MakeFoe(content, content.Creatures[kind.Id], 1); Beasts.Add(new Seen(kind, foe) { View = new((byte)Beasts.Count, byte.MaxValue, Mood.Rest, home.At, default, 0, (float)foe.Hp, -1), At = home.At }); }
+        foreach (var b in Beasts) if (b.InSight && !Array.Exists(sight.Beasts, v => v.Number == b.View.Number)) { b.InSight = false; b.View = b.View with { Mood = b.Solid && !b.GaveUp ? Mood.Rest : b.View.Mood, Velocity = default, Target = -1, Ails = 0, Aspect = 0 }; LiveCombat.Show(b.Foe, [], false); }
         foreach (var v in sight.Beasts)
         {
-            while (Beasts.Count <= v.Number) { var kind = Kind.Of(map.Creatures[Beasts.Count].Kind); Beasts.Add(new Seen(kind, Combat.MakeFoe(content, content.Creatures[kind.Id], 1))); }
-            var b = Beasts[v.Number]; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Hp = v.Health; b.Foe.GaveUp = b.GaveUp; b.Foe.Spared = v.Mood == Mood.Gone; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
+            if (v.Number >= Beasts.Count) continue;
+            var b = Beasts[v.Number]; b.InSight = true; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Hp = v.Health; b.Foe.GaveUp = b.GaveUp; b.Foe.Spared = v.Mood == Mood.Gone; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
         }
         // Will that was just spent here is only gone there once the server has heard of it.
         if (Me is { } me && Fight is { } fight) { fight.Shared!.Answers.Clear(); foreach (var b in Beasts) if ((own.Answers >> b.View.Number & 1) != 0) fight.Shared.Answers.Add(b.Foe); fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), Now(me, own), own.LastInput >= _lastPress); }

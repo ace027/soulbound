@@ -38,7 +38,7 @@ public sealed record Stay(string Place, float X, float Z, float Height, float Ya
 }
 
 /// <summary>What a player is proud of. Once their game has shown it, it may never be lost, so when any of this changes, the life is written down before the player hears of it.</summary>
-internal readonly record struct Proud(int LifeLevel, int FormLevel, int Stage, string Form, int Skills, int SkillLevels, int Grown, int Birthright, int Titles, int Earned, int Fine)
+internal readonly record struct Proud(int LifeLevel, int FormLevel, int Stage, string Form, int Skills, int SkillLevels, int Grown, int Birthright, bool Awakened, int Titles, int Earned, int Fine)
 {
     private static readonly string[] Rare = ["rare", "epic", "legendary", "heart"], Masters = ["masterwork", "legendary"];
     
@@ -46,7 +46,7 @@ internal readonly record struct Proud(int LifeLevel, int FormLevel, int Stage, s
     {
         var c = l.Content; var own = l.Belongings; var fine = 0;
         if (own is not null) { foreach (var (id, count) in own.Goods) if (Rare.Contains(c.Materials[id].Grade)) fine += count; foreach (var g in own.All) if (Masters.Contains(g.Quality) || Rare.Contains(c.Materials[g.Material].Grade)) fine++; }
-        return new(l.LifeLevel, l.FormLevel, l.Stage, l.FormId, l.Skills.Count, l.Skills.Values.Sum(s => s.Level), l.Growth.UsedUp.Count, l.Birthright?.Level ?? 0, l.TitlesEarned.Count, l.EarnedThisLife.Count, fine);
+        return new(l.LifeLevel, l.FormLevel, l.Stage, l.FormId, l.Skills.Count, l.Skills.Values.Sum(s => s.Level), l.Growth.UsedUp.Count, l.Birthright?.Level ?? 0, l.GiftRecord.Awakened, l.TitlesEarned.Count, l.EarnedThisLife.Count, fine);
     }
 }
 

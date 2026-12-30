@@ -9,6 +9,8 @@ public struct Want
 {
     public Vector2 Move;
     public bool Sprint, Attack, Guard, Dodge, Gift;
+    /// <summary>Whom the birthright is meant for. Null for the nearest.</summary>
+    public Seen? GiftOn;
     /// <summary>Drink something that heals.</summary>
     public bool Take;
     public string? Skill;
@@ -69,7 +71,7 @@ public sealed class Body(Link link, Map map)
         else if (_wantSkill > 0 && _dodge <= 0 && Skill()) { }
         else if (_wantSwing > 0 && _dodge <= 0 && Fight.StartSwing() is { } swing) Begin(swing, move);
         if (want.Take && _dodge <= 0 && _swing is null && _strike is null && !Fight.Casting && Fight.Belt.FirstOrDefault(id => Fight.Life.Content.Materials[id].Use is { Health: > 0, Trap: false, Potion: true }) is { } drink && Fight.Use(drink) == ItemUse.Done) link.Press(Press.Take, 0, drink);
-        if (want.Gift) Gift(move);
+        if (want.Gift) Gift(move, want.GiftOn);
         if (want.Guard && _dodge <= 0) { if (!Fight.Guarding) { Fight.RaiseGuard(); if (Fight.Guarding) link.Press(Press.GuardUp); } }
         else if (Fight.Guarding) { Fight.LowerGuard(); link.Press(Press.GuardDown); }
 
@@ -88,9 +90,9 @@ public sealed class Body(Link link, Map map)
     }
 
     /// <summary>The birthright's button, as in client/game/scripts/Gifts.cs.</summary>
-    private void Gift(Vector2 way)
+    private void Gift(Vector2 way, Seen? on)
     {
-        var target = Nearest(15); var use = Fight.NextGift(target?.Foe); if (use is GiftUse.None or GiftUse.NotReady or GiftUse.NoTarget) return; var from = At; var ago = use == GiftUse.Rewind ? link.Time - Fight.Value("seconds") : 0;
+        var target = on ?? Nearest(15); var use = Fight.NextGift(target?.Foe); if (use is GiftUse.None or GiftUse.NotReady or GiftUse.NoTarget) return; var from = At; var ago = use == GiftUse.Rewind ? link.Time - Fight.Value("seconds") : 0;
         var to = use switch { GiftUse.Blink => At + (way.LengthSquared() > 0.01f ? Flat.Unit(way) : Flat.Facing(Yaw)) * (float)Fight.Value("metres"), GiftUse.Swap => target!.At, GiftUse.ReturnToAnchor => _anchor, GiftUse.Rewind => _path.FindLast(p => p.At <= ago) is { At: > 0 } then ? then.Place : _path[0].Place, _ => At };
         if (use is GiftUse.Blink) to = map.Around(to, 0.32f); if (use == GiftUse.Swap && map.Safe(from)) return; if (use == GiftUse.SetAnchor) _anchor = At;
         link.Press(Press.Gift, target?.View.Number ?? Input.Nobody, to: to); if (use == GiftUse.Swap) link.Put(target!.View.Number, from); Fight.UseGift(target?.Foe); if (to != At) { At = to; _swing = null; _strike = null; _dodge = _leap = 0; _path.Clear(); }
@@ -134,7 +136,7 @@ public sealed class Body(Link link, Map map)
         if (Nearest(_n.StrikeFrom) is not { } target) { _wantSkill = 0; return false; }
         var began = Fight.StartSkill(_skill, [target.Foe]); if (began == SkillUse.Busy) return false;
         _wantSkill = 0; if (began != SkillUse.Started) return false;
-        _swing = null; _wantSwing = 0; var lands = _n.Strike(_skill); _strike = (target, 0, (float)Fight.CurrentTechnique!.Seconds, lands.Wind, lands.At); Yaw = Flat.YawTo(target.At - At); link.Press(Press.Skill, target.View.Number, _skill);
+        _swing = null; _wantSwing = 0; var lands = _n.Strike(_skill); var by = (float)Fight.CurrentTechnique!.Sooner; _strike = (target, 0, (float)Fight.CurrentTechnique.Seconds, lands.Wind * by, lands.At * by); Yaw = Flat.YawTo(target.At - At); link.Press(Press.Skill, target.View.Number, _skill);
         return true;
     }
 
