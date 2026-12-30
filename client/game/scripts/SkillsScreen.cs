@@ -41,6 +41,8 @@ public partial class SkillsScreen : CanvasLayer
     internal string Told => $"{_what.Text} {_how.Text}";
     /// <summary>What it says about the birthright, for the tests.</summary>
     internal string Birth { get; private set; } = "";
+    /// <summary>What it says about the oaths, for the tests.</summary>
+    internal List<string> Oaths { get; private set; } = [];
     /// <summary>The skill that was pressed first, waiting for the one to change it with.</summary>
     internal string? Picked { get; private set; }
 
@@ -95,6 +97,7 @@ public partial class SkillsScreen : CanvasLayer
             var row = Hud.Stack<HBoxContainer>(10); _rows.AddChild(row);
             for (var i = set * _inRow; i < (set + 1) * _inRow; i++) row.AddChild(i < bar.Count ? Skill(bar[i], i) : Empty(i));
         }
+        Oaths = [.. _fight.Vows.Kept.Select(o => OathWords.Kept(_content, _fight.Vows, o))]; if (_fight.Life.Oathbreaker) Oaths.Add(Ui.Word(_content, "oath.oathbreaker")); if (Oaths.Count > 0) _rows.AddChild(Ui.Header(Ui.Word(_content, "oath.heading"), Hud.Gold)); foreach (var line in Oaths) { var kept = Ui.Para(line, new Color("dde3f0"), 14); kept.CustomMinimumSize = new Vector2(_inRow * 306, 0); _rows.AddChild(kept); }
         if (_fight.Life.Birthright is { } born) { _rows.AddChild(Ui.Header(Say("birthright"), Hud.Gold)); Birth = Birthright(born.Id, born.Level); var words = Ui.Para(Birth, new Color("dde3f0"), 14); words.CustomMinimumSize = new Vector2(_inRow * 306, 0); _rows.AddChild(words); }
         var off = usable.Skip(_fight.Places).ToList();
         if (off.Count > 0) { _rows.AddChild(Ui.Header(Say("off"), Hud.Gold)); _rows.AddChild(Flow(off.Select(id => Skill(id, -1)))); }
