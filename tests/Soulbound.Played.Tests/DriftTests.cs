@@ -22,7 +22,7 @@ public class DriftTests
     {
         var (t, s) = Set(); var ada = Enter(t, s); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; LifeEngine.GainXp(f.Life, 5000); f.Life.Belongings!.Coin = 77; f.Holds.Picked["meadow"] = 9999; Run(t, s, 6); var first = s.Life(Ada)!; Assert.Equal(0, s.Soul(Ada).Lives);
         Fall(f); Assert.True(Run(t, s, 3, () => ada.Link.Fight!.Fallen)); Run(t, s, 1); Assert.InRange(ada.Link.Fight!.RevivalSecondsLeft, 3597, 3600); Assert.False(f.Over);
-        ada.Bot.LetsGoAfter = 2; Assert.True(Run(t, s, 5, () => ada.Link.Over is not null)); Assert.True(f.Over); Assert.False(f.Here); Assert.Empty(t.Host.Last!.Fighters); Assert.Null(ada.Link.Fight);
+        ada.Bot.LetsGoAfter = 2; Assert.True(Run(t, s, 5, () => ada.Link.Over is not null)); Assert.True(f.Over); Assert.False(f.Here); Assert.Empty(Sight.Of(t.Region).Fighters); Assert.Null(ada.Link.Fight);
         // The page shows what the server knows.
         var drift = ada.Link.Over!.Enter(C); Assert.Equal((first.LifeLevel, true, 1), (drift.Life.LifeLevel, drift.FirstDeath, drift.Soul.Lives)); Assert.True(drift.Earned > 0);
         Assert.True(Run(t, s, 5, () => ada.Link.Ready)); var now = t.Region.Fighters.Single(x => x.Here); var soul = s.Soul(Ada); var (carried, drawn) = ada.Bot.LastDrift; Assert.NotSame(f, now); Assert.True(f.Gone); Assert.Null(s.All[Ada.Account].Kept.Draw);
@@ -37,7 +37,7 @@ public class DriftTests
     public void TheHourRunsOutWhilePlayingAndWhileAway()
     {
         var (t, s) = Set(); var ada = Enter(t, s); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; Fall(f); Run(t, s, 2); t.Leave(ada); Assert.True(Run(t, s, 13, () => f.Gone)); t.Time.Skipped += 3700;
-        var back = t.Sit("x", "human", 6, true, Ada); var stood = false; Assert.True(Run(t, s, 5, () => { stood |= t.Host.Last?.Fighters.Length > 0; return back.Link.Over is not null; })); Assert.False(stood); Assert.Equal(0, s.Soul(Ada).Lives);
+        var back = t.Sit("x", "human", 6, true, Ada); var stood = false; Assert.True(Run(t, s, 5, () => { stood |= t.Region.Fighters.Exists(x => x.Here); return back.Link.Over is not null; })); Assert.False(stood); Assert.Equal(0, s.Soul(Ada).Lives);
         Assert.True(Run(t, s, 5, () => back.Link.Ready)); Assert.Equal(1, s.Soul(Ada).Lives);
         var g = t.Region.Fighters.Single(x => x.Here); Fall(g); back.Bot.LetsGoAfter = null; Run(t, s, 2); typeof(LiveCombat).GetMethod("PassedWhileAway")!.Invoke(g.Fight, [3590.0]); Assert.True(Run(t, s, 12, () => back.Link.Over is not null));
     }
@@ -128,6 +128,18 @@ public class DriftTests
             ada.Bot.LetsGoAfter = null; Assert.True(Run(t, s, 8, () => { Watch(); return ada.Link.Ready; })); Run(t, s, 1); var last = s.Soul(Ada); Assert.True(last.Lives >= shown); Assert.InRange(last.Lives, ends - 1, ends); Assert.True(last.LifetimeEssence >= most); lives += last.Lives;
         }
         Assert.Equal(60, kills); Assert.True(lives > 20 && inDrift > 5 && drawnAt > 3, $"{lives} lives, killed {inDrift} times in the Drift and {drawnAt} times with something drawn");
+    }
+
+    /// <summary>A skill leaves the bar only when its player says so, and the server knows whether it may.</summary>
+    [Fact]
+    public void ASkillLeavesTheBarOnlyWithAYes()
+    {
+        var (t, s) = Set(Given.Boar); var ada = Enter(t, s); ada.Bot.Idle = true; Run(t, s, 1); var f = t.Region.Fighters[0]; f.Life.Skills["power_strike"] = new SkillState { Id = "power_strike", Points = 1e6, Level = 10 }; f.Life.Growth.Finishers["power_strike"] = 5;
+        var end = new EncounterSummary(); end.Offers.AddRange(f.Fight.Growth.NewOffers()); Assert.Single(end.Offers); var told = new List<Event>(); ada.Heard = told.Add; t.Region.Over(f, end); Run(t, s, 1); Assert.Contains(told, e => e.Kind == EventKind.Paid && e.Text == "power_strike?executioner"); Assert.Single(ada.Link.Fight!.Growth.Offers());
+        var refused = ada.Refused; foreach (var b in t.Region.Beasts) b.Mind.Provoke(f); Run(t, s, 0.3); ada.Link.Press(Press.Grow, skill: "power_strike"); Run(t, s, 0.5); Assert.True(f.Life.Skills.ContainsKey("power_strike")); Assert.Equal(refused + 1, ada.Refused);
+        (t, s) = Set(); ada = Enter(t, s); ada.Bot.Idle = true; ada.Heard = told.Add; Run(t, s, 1); f = t.Region.Fighters[0]; f.Life.Skills["power_strike"] = new SkillState { Id = "power_strike", Points = 1e6, Level = 10 }; f.Life.Growth.Finishers["power_strike"] = 5;
+        ada.Link.Press(Press.Grow, skill: "ember_bolt"); Run(t, s, 0.5); Assert.Equal(1, ada.Refused); ada.Link.Press(Press.Grow, skill: "power_strike"); Assert.True(Run(t, s, 3, () => ada.Link.Fight!.Life.Skills.ContainsKey("executioner")));
+        Assert.False(ada.Link.Fight!.Life.Skills.ContainsKey("power_strike")); Assert.True(s.Life(Ada)!.Skills.ContainsKey("executioner")); Assert.Contains(told, e => e.Kind == EventKind.Learned && e.Text == "power_strike>executioner");
     }
 
     [Fact]

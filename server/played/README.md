@@ -1,6 +1,6 @@
-# Two players in the Sunfields
+# Playing together in the Sunfields
 
-A test, not the shared server. Two players fight the same creatures with the rules of the played game, on a server that decides everything that counts. It is meant to show early what goes wrong when people play together. The game played alone doesn't use any of this.
+Up to eight players share one region with the rules of the played game, on a server that decides everything that counts. It began as a test with two. The game played alone doesn't use any of this.
 
 ```
 dotnet run -c Release --project server/played-bots -- trials --seeds 1-20 --times 5 --out reports/two-players
@@ -47,6 +47,22 @@ Whoever did at least 20% of all damage to a creature gets its whole experience a
 - Damage beyond the creature's last health isn't counted, and nothing is owed for wounds from before it went home and was whole again.
 - Who fell or got away before the end is paid when the creature dies: the kill, experience, coin and things, but no fight won and no "defeat" deed.
 - Every kill is written down, and the trials work out a second time from who hurt what how it should have been paid.
+
+## Who hears of what
+
+`Eyes.cs` decides what each player's game is told of. Nobody hears of everything, so a region can hold more players without a longer message for each.
+
+- **Players and creatures** are told of within 108 m, and until they are 10 m farther away. That is a little more than a creature can notice somebody from.
+- **At most 20 creatures** at once: first those after this player, then those in their fight, then the nearest. Whatever a game doesn't hear of rests at home on its screen.
+- **Names and races** come once, when somebody comes into sight.
+- **What doesn't fit** into the message of an update goes into a message of its own.
+- **`--players 4`** sets how many a region takes. Eight is the most so far. Whoever comes then waits outside until somebody has left.
+
+Eight test players for 75 s among 14 creatures: 99% of updates took less than 1.2 ms, and each player was sent about 10 kB a second (the limits are 25 ms and 60 kB). In the first runs one update took 105 to 119 ms, over the limit of 100. It was .NET clearing its memory for the first time, with everything in it that was loaded at the start. The server now does that before anybody joins, and in two runs since the slowest update took 2.5 ms.
+
+## Two clocks
+
+A life has two clocks. **Its body's time** only goes on while somebody plays it: lessons, skills that go dormant, hunger, how long it has lived. **The world's time** goes on anyway: `LifeState.WorldMinutes` is the body's time plus `AwayMinutes`, and the server sets that when somebody joins. What people remember, how long a wrong is held against somebody, who has taken a dead person's place, and what may happen once a day follow the world. In the game played alone both are the same.
 
 ## Losing the connection
 
@@ -108,6 +124,7 @@ What isn't right yet:
 What changes a whole life is asked for with a press, and the server answers. `Fighter.cs` has everything that needs a body, and `Drifting.cs` is a soul without one.
 
 - **Evolving** is allowed in peace, on one's own feet and with nothing after the player. The game asks first and starts the change on the screen when the server's life has the new form. The world goes on meanwhile. Nothing can touch the body for the few seconds it takes, unless its player does something.
+- **A skill that would leave the bar** waits for `Press.Grow` with its id. The server takes it in peace, as with evolving, if the skill is ready. The player is told after the fight that it is.
 - **Whoever has fallen** has an hour of real time in which others can raise them, also while their game is closed. They can call for help every 8 seconds, and everybody in the region is told where. They can let go. When the hour is up or they let go, the life is over.
 - **In the Drift** a soul has no body, and nothing in the world waits for it. It chooses what to carry, and each choice is a press. The server knows what the soul can afford.
 - **The dice of the Drift are thrown once.** What they gave (the race, the birthrights to choose from, the next life) is written down before the player sees it. Closing the game, losing the line and a server that is killed all lead back to the same draw.
@@ -145,7 +162,6 @@ python3 server/played-server/run-world-test.py --godot $GODOT
 
 What isn't right yet:
 
-- What may happen "once a day" to a life still follows the life's own clock, which stands still while its player is away. The world's own day for that comes with people and quests, in part 5.
 - Creatures come back one by one and even in sight. Whole groups that return unseen come with the large world, in part 7.
 
 ## The map
@@ -250,7 +266,7 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 
 - **A trap works for whoever laid it.** What it catches is their blow and their fight. Only they can take it up, and it never closes under another player.
 - **The game asks, the server lays.** The bar for laying runs at once. The trap is there when the server says so, up to twice the delay later.
-- **Others' traps** are seen from 8 m, like the raiders'.
+- **Others' traps** are seen from 8 m, like the raiders'. A game is told of a raiders' snare only when its player comes that near, so a changed game can't show the rest. Of another player's trap it hears within 60 m, because it has to know it in time.
 - **Whoever leaves** takes their traps along.
 - **The raiders' snares** hold whoever steps in, and the raiders within 25 m come for that player. A snare is back with the next raider who is, and one that was taken only after a day of the world. `sunfields.json` says where they lie.
 - **Two who take the same snare:** the first to finish has it.
@@ -265,7 +281,7 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - **At 120 ms each way** some messages come later than 0.2 s. Presses then count later than they were made, which makes early guards look timed. It helps more than it hurts: such players win 5.8 of 100 fights more than those near the server (90% range 2.9 to 11.7). Counting presses from when they arrive would take 17.8 from them and stop no cheat, so it stays. Look at it again before outsiders join.
 - Players can't hurt each other.
 - A trap that wouldn't fit into the bag stays where it lies.
-- **Everybody's game knows where every trap lies,** also those a player sees only from 8 m. A changed game could show them all.
+- **A game knows of other players' traps within 60 m,** though it only shows them from 8 m. A changed game could show them earlier.
 - **Players can stand inside each other.** Nothing pushes them apart.
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell.

@@ -4,11 +4,11 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
-/// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing. For <see cref="EventKind.Loosed"/>, that and how far it flies, how high it begins and how it rises. For <see cref="EventKind.Moved"/>, why no body can have gone where theirs did. For <see cref="EventKind.Land"/>, the danger of the land that <see cref="Omen"/> Who speaks of, where it was seen coming (A, B), and when it comes or what it took (C). For <see cref="EventKind.Paid"/>, what was learned, and "old>new" for a skill that grew.</param>
+/// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing. For <see cref="EventKind.Loosed"/>, that and how far it flies, how high it begins and how it rises. For <see cref="EventKind.Moved"/>, why no body can have gone where theirs did. For <see cref="EventKind.Land"/>, the danger of the land that <see cref="Omen"/> Who speaks of, where it was seen coming (A, B), and when it comes or what it took (C). For <see cref="EventKind.Paid"/>, what was learned, "old>new" for a skill that grew, and "old?new" for one that would, if the player says yes. <see cref="EventKind.Learned"/> says it the same way.</param>
 /// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are. For <see cref="EventKind.Pile"/> and <see cref="EventKind.Found"/>, things. For <see cref="EventKind.Soul"/>, the saved soul. For <see cref="EventKind.Over"/>, an <see cref="Ended"/> life, and for <see cref="EventKind.Drawn"/>, the next one, see <see cref="Played.Drawn"/>.</param>
 /// <param name="Part">Which part of many this is, when things need more than one event.</param>
 public readonly record struct Event(EventKind Kind, int Who, float A = 0, float B = 0, float C = 0, string Text = "", ReadOnlyMemory<byte> Bytes = default, byte Part = 0, byte Parts = 0)
@@ -65,6 +65,8 @@ public sealed class PlayedRegion
     public double Age { get; private set; }
     /// <summary>Beaten creatures stay away as long as the rules of the world say, and come back sooner where many fight. Without this they are soon back, for tests with one or two players.</summary>
     public bool RealReturns { get; init; }
+    /// <summary>How many players fit in. Nobody gets in on top, until a body has left.</summary>
+    public int Room { get; set; } = 8;
     /// <summary>Whoever hasn't pressed anything for so long is signed out.</summary>
     public double IdleSeconds { get; init; } = 60 * 60;
     /// <summary>Real minutes in a day of the world.</summary>
@@ -104,6 +106,8 @@ public sealed class PlayedRegion
 
     /// <summary>"held:ember_bolt" sets that spell into the weapon, on the first place of the skill bar.</summary>
     public const string Held = "held:";
+    /// <summary>"ready:power_strike" gives that skill at its full mastery and used, ready to become another one.</summary>
+    public const string Ripe = "ready:";
     public LifeState NewLife(string race)
     {
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
@@ -116,7 +120,8 @@ public sealed class PlayedRegion
             else if (Content.Materials.TryGetValue(id, out _)) life.Belongings.Goods[id] = 5;
             else if (Outfit.FirstWeapons(Content).Find(g => g.Kind == id) is { } weapon) life.Belongings.Main = weapon;
             else if (id.StartsWith(Held) && Content.WeaveOf(id[Held.Length..]) is not null) { Imbued.Give(life.Belongings.Main!, id[Held.Length..], "crystal", Content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
-            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon or \"held:\" with a spell");
+            else if (id.StartsWith(Ripe) && Content.Skills.ContainsKey(id[Ripe.Length..])) { life.Skills[id[Ripe.Length..]] = new SkillState { Id = id[Ripe.Length..], Level = 10, Points = 1e6, UsesGroup = 1, LastUsedMinute = life.ClockMinutes }; life.Growth.Finishers[id[Ripe.Length..]] = 2; }
+            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon, \"held:\" with a spell or \"ready:\" with a skill");
         return life;
     }
 
@@ -136,11 +141,12 @@ public sealed class PlayedRegion
         // Everybody here lives in one world, so they can learn the same skills. A life that comes back to it keeps the skills it was drawn with.
         if (Content.Lands.Rules.DrawCounts && life.World?.Seed != WorldSeed) life.World = LifeWorld.New(Content, WorldSeed);
         var seed = luck ?? _seed * 7919 + (ulong)_came * 104729; _came++; var dice = new SavedLuck(stay?.Luck ?? seed + 1);
+        life.AwayMinutes = (Age + Now) / 60 - life.ClockMinutes;   // the world went on without them, and for everybody in it it is as old
         var fight = new LiveCombat(Content, life, _place, dice, new SavedLuck(seed + 2), new SavedLuck(seed + 3)) { Shared = new SharedFight() };
         if (stay is not null) { Keeper.Load(Content, stay.Fight, SavedGame.PlayFormat, fight.Keep); fight.Alone(); fight.GatherTraps(); fight.PassedWhileAway((now - stay.At).TotalSeconds); }
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
-        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + new Vector2(1.5f * number, 0) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); fight.TellsApart = foe => (Beasts.Find(b => b.Foe == foe)?.Number ?? 0, f.Known); stay?.Hold(Content, f.Holds, Now, now);
+        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + 1.5f * new Vector2(number % 4, -(number / 4)) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0) { Came = (byte)_came }; fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); fight.TellsApart = foe => (Beasts.Find(b => b.Foe == foe)?.Number ?? 0, f.Known); stay?.Hold(Content, f.Holds, Now, now);
         if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Joined?.Invoke(f); return f;
     }
 
@@ -315,7 +321,7 @@ public sealed class PlayedRegion
     public void Over(Fighter f, EncounterSummary end)
     {
         Journal.Add(new(Now, What.Over, -1, 0, f.Number, end.Xp, end.Kills, end.Loot.Coin));
-        Tell(f, new Event(EventKind.Paid, end.Kills, (float)end.Xp, end.Loot.Coin, end.LevelsGained, string.Join(',', end.NewSkills.Concat(end.EvolvedSkills.Select(id => $"{f.Life.Growth.UsedUp.First(u => u.Value.Into == id).Key}>{id}"))))); var things = new Find(); things.Add(end.Loot); things.Coin = 0; Grounds.Found(f, Finding.Loot, "", things, end.TooHeavy);
+        Tell(f, new Event(EventKind.Paid, end.Kills, (float)end.Xp, end.Loot.Coin, end.LevelsGained, string.Join(',', end.NewSkills.Concat(end.EvolvedSkills.Select(id => $"{f.Life.Growth.UsedUp.First(u => u.Value.Into == id).Key}>{id}")).Concat(end.Offers.Select(o => $"{o.From}?{o.To}"))))); var things = new Find(); things.Add(end.Loot); things.Coin = 0; Grounds.Found(f, Finding.Loot, "", things, end.TooHeavy);
     }
 
     internal void Raised(Fighter f, Fighter by)
@@ -324,13 +330,16 @@ public sealed class PlayedRegion
         foreach (var each in new[] { f, by }) Tell(each, new Event(EventKind.Raised, f.Number, by.Number));
     }
 
+    /// <summary>A skill became another one, because its player said yes.</summary>
+    internal void Grew(Fighter f, string from, string to) { Tell(f, new Event(EventKind.Learned, 0, Text: $"{from}>{to}")); Tell(f, new Event(EventKind.Life, 0)); }
+
     /// <summary>A body has become something new. Others see it by themselves.</summary>
     internal void Evolved(Fighter f) => Tell(f, new Event(EventKind.Life, 0));
 
     /// <summary>Somebody who has fallen calls for help. Everybody in the region hears it, and the one who called hears how many that were.</summary>
     internal void Calls(Fighter f)
     {
-        var heard = Fighters.Where(o => o != f && o.Here && !o.Adrift && !o.Fight.Fallen).ToList(); foreach (var o in heard) Tell(o, new Event(EventKind.Calls, f.Number)); Tell(f, new Event(EventKind.Calls, f.Number, heard.Count));
+        var heard = Fighters.Where(o => o != f && o.Here && !o.Adrift && !o.Fight.Fallen).ToList(); foreach (var o in heard) Tell(o, new Event(EventKind.Calls, f.Number, 0, f.At.X, f.At.Y, f.Name)); Tell(f, new Event(EventKind.Calls, f.Number, heard.Count));
     }
 
     /// <summary>Something a player's own fight says of itself. Their game shows it.</summary>

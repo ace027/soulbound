@@ -80,9 +80,9 @@ public class SkillGrowthTests
     {
         var (l, g) = Life(With(("earthshaker", "will", null), ("executioner", "will", null), ("endless_maw", "none", null), ("iron_body", "none", null)), ("power_strike", 10), ("parry", 10), ("devourer", 10), ("stone_skin", 10));
         l.Skills["power_strike"].UsesSingle = 50; Assert.Equal(Waits.Usage, g.Next("power_strike")!.Waits);   // neither on groups nor as a finisher
-        l.Skills["power_strike"].UsesGroup = 3; g.Record.Finishers["power_strike"] = 4; Assert.Equal(("executioner", Waits.Nothing), (g.Next("power_strike")!.To, g.Next("power_strike")!.Waits));
+        l.Skills["power_strike"].UsesGroup = 3; g.Record.Finishers["power_strike"] = 4; Assert.Equal(("executioner", Waits.Choice), (g.Next("power_strike")!.To, g.Next("power_strike")!.Waits));
         Assert.Equal(Waits.NotBuilt, g.Next("parry")!.Waits); Assert.Equal(Waits.Deed, g.Next("devourer")!.Waits); Assert.Null(g.Next("pain_tolerance"));
-        Assert.Equal(0, g.Next("stone_skin")!.RankNeeded); Assert.Equal(["executioner", "iron_body"], g.Evolve().Order());   // a skill of no system has no gate
+        Assert.Equal(0, g.Next("stone_skin")!.RankNeeded); Assert.Equal(["iron_body"], g.Evolve()); Assert.Equal("executioner", g.Agree("power_strike", true));   // a skill of no system has no gate
     }
 
     [Fact]

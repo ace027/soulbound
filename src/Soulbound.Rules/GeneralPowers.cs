@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, RacePowers race)
 {
     private readonly ContentSet _c = life.Content;
-    private int Today => People.DayAt(life, life.ClockMinutes - race.Record.Skipped);
+    private int Today => People.DayAt(life, life.WorldMinutes - race.Record.Skipped);
 
     /// <summary>The skills that work now, by their number.</summary>
     public IReadOnlyList<GeneralSkillDef> Skills

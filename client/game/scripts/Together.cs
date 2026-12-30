@@ -21,7 +21,10 @@ public partial class Main
 {
     private Link? _link;
     private UdpLine? _line;
-    private Partner? _partner;
+    /// <summary>The other players in sight, by their numbers.</summary>
+    private readonly Dictionary<int, Partner> _partners = [];
+    /// <summary>Who has been here before. Only somebody new is announced.</summary>
+    private readonly HashSet<string> _metBefore = [];
     private Label? _waiting;
     private LiveCombat? _knownFight;
     private int _helping = -1;
@@ -76,13 +79,12 @@ public partial class Main
         if (link.Ready && _knownFight is null) { Meet(); return; }   // building everything takes a while, and a message sent after that would speak of a moment long gone
         if (_knownFight is null) { StepBirthTogether((float)delta); Talks(); _played += delta; if (_bot is not null && _played > 20) { GD.Print("FAIL nobody answered"); Closing.Quit(GetTree(), 1); SetProcess(false); } return; }
         if (_line is not null) { _silence = Math.Max(_silence, _line.Silent); _waiting!.Text = _line.Silent > 2 ? Ui.Word(_content, "together.silent") : ""; }
-        if (link.Fight != _knownFight) { _fight = _knownFight = link.Fight!; TellThemApart(); _player.Take(_fight); foreach (var c in _creatures) c.Take(_fight); _gifts.Take(_fight); _bolts.Setup(_fight, _effects, _creatures); _piles.Take(_fight); _bag?.Take(_fight); _craft?.Take(_fight); _enchant?.Take(_fight); _fallen?.Take(_fight); }
+        if (link.Fight != _knownFight) { _fight = _knownFight = link.Fight!; TellThemApart(); _player.Take(_fight); foreach (var c in _creatures) c.Take(_fight); _gifts.Take(_fight); _bolts.Setup(_fight, _effects, _creatures); _piles.Take(_fight); _bag?.Take(_fight); _craft?.Take(_fight); _enchant?.Take(_fight); _fallen?.Take(_fight); _skills?.Take(_fight); }
         while (link.Happened.TryDequeue(out var e)) Happen(e);
         LooseTies(); ShowTraps(); ShowGround(dt); StepWays();
         var me = link.Me; if (me is { } mine) { if (mine.Health <= 0 && !_player.Down) _player.Collapse(); else if (mine.Health > 0 && _player.Down && _toldFallen) { _toldFallen = false; RiseTogether(); } }
         for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); SeeEffects(); StepReactions();
-        var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You); if (other.Name is null || _partner is not null && (_partner.Called, _partner.Race) != (other.Name, other.Race)) { _partner?.QueueFree(); _partner = null; }
-        if (other.Name is not null) { if (_partner is null) { AddChild(_partner = new Partner()); _partner.Setup(_world, _content, other); _hud.Notice("together.joined", other.Name); } _partner.Follow(other, link.Sight.At, link.Time, _content, dt); }
+        ShowPartners(dt); var other = Nearest(fallen: true);
 
         var want = _errand is { } errand ? errand() : _bot is null ? Unless(Read()) : Hikes(dt) ?? Throws(Staged(Together(_bot.Think(_player, _creatures, _fight), other), other)); if (_bot is not null && _errand is null && _becoming is null && _fight.CanEvolve) want.Evolve = MayEvolve; OnlyWhatWorks(ref want); if (Asked("--only") is { } spell && want.Skill > 0) want.Skill = _fight.SkillBar.ToList().IndexOf(spell) + 1; var near = CanHelp(other); var mercy = near || _player.Down ? null : KneelsHere(); var words = near || mercy is not null || _player.Down ? null : OfferWords(); var trap = near || mercy is not null || words is not null || _player.Down ? null : (OfferPile(fits: true) ?? OfferTrap() ?? OfferGround() ?? OfferStation() ?? OfferStall() ?? OfferPile(fits: false)); if (_bag is not null) _bag.Step(dt); _craft?.Step(dt); if (_bag is null && want.Bag) OpenBag(); if (_bag is not null || _craft is not null || StepEvolutionTogether(dt)) want = new Intent { Aim = want.Aim }; if (mercy is not null) _hud.Offer("spare.key", NameOf(mercy)); else if (trap is { } lies) _hud.Offer(lies.Word, _offered); else if (!near && LooksForFood(dt, want)) _hud.Offer("gather.forage"); else _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
         if (_helping >= 0) { if (link.Time > _helpUntil || !near || want.Attack || want.Dodge || want.Jump || want.Guard || want.Skill > 0 || want.Move.LengthSquared() > 0.01f && _bot is null) _helping = -1; else want = new Intent { Aim = want.Aim }; }
@@ -102,18 +104,38 @@ public partial class Main
         Talks(); _world.Age = Math.Max(0, link.Age + link.Time);
         var foe = Focus(); if (_change is null) _camera.Follow((float)delta, _world, _player.Position, foe?.Position, _effects.Shake); if (_bot is not null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
         RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position); _hud.Refresh((float)delta, _fight, StepSenses((float)delta, foe));
-        if (_player.Down && !_toldFallen) { _toldFallen = true; FallTogether(); } if (_fallen is not null) StepFallTogether((float)delta, other); else TellReady();
+        if (_player.Down && !_toldFallen) { _toldFallen = true; FallTogether(); } if (_fallen is not null) StepFallTogether((float)delta, Nearest(fallen: false)); else TellReady();
         if (Pictures && other.Name is not null) { _shotAt ??= Moment(link.Sight); if (link.Time >= _shotAt) { TakeTogether(); return; } }
         _played += delta; if (_bot is not null) { _frames.Add(delta); if (_played >= _playFor && !Pictures) EndTogether(); }
     }
 
     private void Talks() { if (_pair is { } film) film.Talk(); else _line!.Talk(); }
 
-    /// <summary>What the server doesn't know yet: weaving, the skill bar and beasts.</summary>
+    /// <summary>What the server says was learned, what grew and what could.</summary>
+    private void SayLearned(string all)
+    {
+        foreach (var skill in all.Split(',', StringSplitOptions.RemoveEmptyEntries)) if (skill.Split('>') is [var old, var into]) _hud.Grew(old, into); else if (skill.Split('?') is [var from, var to]) _hud.MayGrow(from, to); else _hud.Earned(skill);
+        if (all != "") SayClash();
+    }
+
+    /// <summary>What the server doesn't know yet: weaving, the order of the skill bar and beasts.</summary>
     private void OnlyWhatWorks(ref Intent want)
     {
-        if (want.Evolve) OpenTree(); WatchWork(want); WatchTraps(want); want.Evolve = want.Weave = want.Arrange = want.Beasts = want.Ride = false;
+        if (want.Evolve) OpenTree(); if (want.Arrange) OpenSkills(); WatchWork(want); WatchTraps(want); want.Evolve = want.Weave = want.Arrange = want.Beasts = want.Ride = false;
     }
+
+    private void ShowPartners(float dt)
+    {
+        var seen = _link!.Others.ToList(); foreach (var (number, partner) in _partners.ToList()) if (!seen.Exists(f => f.Number == number && f.Came == partner.Came)) { partner.QueueFree(); _partners.Remove(number); }
+        foreach (var f in seen)
+        {
+            if (!_partners.TryGetValue(f.Number, out var partner)) { AddChild(partner = _partners[f.Number] = new Partner()); partner.Setup(_world, _content, f); if (_metBefore.Add(f.Name)) _hud.Notice("together.joined", f.Name); }
+            partner.Follow(f, _link.Sight!.At, _link.Time, _content, dt);
+        }
+    }
+
+    /// <summary>The nearest other player who has fallen, or who stands. If there is none like that, the nearest of the others. Without a name if nobody is in sight.</summary>
+    private FighterView Nearest(bool fallen) => _link!.Others.OrderBy(f => f.Health <= 0 != fallen).ThenBy(f => new Vector2(f.At.X - _player.Position.X, f.At.Y - _player.Position.Z).LengthSquared()).FirstOrDefault();
 
     private bool CanHelp(FighterView other) => other.Name is not null && other.Health <= 0 && !_player.Down && _link!.Own.Potions > 0 && new Vector2(other.At.X - _player.Position.X, other.At.Y - _player.Position.Z).Length() < Fighter.HelpMeters - 0.1f;
 
@@ -127,13 +149,13 @@ public partial class Main
     private void OnGaveUp(Creature who, int chooser, int seconds)
     {
         var said = who.Foe.Def.Surrenders ? "gives_up" : "runs"; _effects.Number(who.Middle + Vector3.Up * (who.Bulk + 0.9f), _hud.Word($"spare.{said}"), Pale, 0.5f); if (chooser < 0) return;
-        if (chooser != _link!.You) _hud.Notice("spare.theirs", NameOf(who), _partner?.Called ?? ""); else if (seconds > 0) _hud.Notice("spare.asks_soon", NameOf(who), seconds); else _hud.Notice("spare.asks", NameOf(who));
+        if (chooser != _link!.You) _hud.Notice("spare.theirs", NameOf(who), _link!.NameOf(chooser)); else if (seconds > 0) _hud.Notice("spare.asks_soon", NameOf(who), seconds); else _hud.Notice("spare.asks", NameOf(who));
     }
 
     private void OnLetGo(Creature who, int by, int coin)
     {
         if (!who.Foe.Def.Surrenders) return; _effects.Ring(who.Middle, 1.4f, Pale, 0.5f, 0); var name = NameOf(who);
-        if (by < 0) _hud.Notice("spare.slipped", name); else if (by != _link!.You) _hud.Notice("spare.done_by", name, _partner?.Called ?? ""); else { _mercies++; if (coin > 0) _hud.Notice("spare.coin", name, coin); else _hud.Notice("spare.done", name); }
+        if (by < 0) _hud.Notice("spare.slipped", name); else if (by != _link!.You) _hud.Notice("spare.done_by", name, _link!.NameOf(by)); else { _mercies++; if (coin > 0) _hud.Notice("spare.coin", name, coin); else _hud.Notice("spare.done", name); }
     }
 
     private double _throwsAt = 3, _standsUntil;
@@ -209,11 +231,10 @@ public partial class Main
             case EventKind.Said: _fight.Say((Said)(int)e.B, e.Text, e.A, e.Who >= 0 && e.Who < _link!.Beasts.Count ? _link.Beasts[e.Who].Foe : null); break;
             case EventKind.Wasted when e.Who < _creatures.Count: OnWasted(_creatures[e.Who], _creatures[e.Who].Middle); break;
             case EventKind.Land: var omen = (Omen)e.Who; _toldSpot = _world.On(e.A, e.B); _fight.Show(omen, e.Text, omen == Omen.Comes ? Event.Until(e.C, _link!.Time) : e.C); break;
-            case EventKind.Loosed when _partner is not null: OnLoosed(e); break;
+            case EventKind.Loosed: OnLoosed(e); break;
             case EventKind.Paid:
                 _fights++; _kills += e.Who; if (e.C > 0) { _hud.Notice("level_up", _fight.Life.LifeLevel); _effects.Ring(_player.Position + Vector3.Up, 2, new Color("ffd56b"), 0.8f, 0); }
-                foreach (var skill in e.Text.Split(',', StringSplitOptions.RemoveEmptyEntries)) if (skill.Split('>') is [var old, var into]) _hud.Grew(old, into); else _hud.Earned(skill);
-                if (e.Text != "") SayClash();
+                SayLearned(e.Text);
                 if (e.Who > 0) _hud.Found([Ui.Word(_content, "together.paid", e.Who, $"{e.A:0}", $"{e.B:0}")]);
                 else if (e.A > 0) _hud.Found([Ui.Word(_content, "together.paid_mercy", $"{e.A:0}", $"{e.B:0}")]);
                 break;
@@ -224,10 +245,10 @@ public partial class Main
             case EventKind.Answer: OnAnswer(e); break;
             case EventKind.Found: OnFoundTogether(e); break;
             case EventKind.Stopped: OnStopped(e); break;
-            case EventKind.Learned: var learned = new EncounterSummary { LevelsGained = e.Who }; learned.NewSkills.AddRange(e.Text.Split(',', StringSplitOptions.RemoveEmptyEntries)); OnGained(learned); break;
+            case EventKind.Learned: OnGained(new EncounterSummary { LevelsGained = e.Who }); SayLearned(e.Text); break;
             case EventKind.Calls: OnCalls(e); break;
             case EventKind.Refused: RefuseChange(e.Who); break;
-            case EventKind.Raised: _raised++; _hud.Notice(e.Who == _link!.You ? "together.raised" : "together.raised_them", _partner?.Called ?? ""); break;
+            case EventKind.Raised: _raised++; _hud.Notice(e.Who == _link!.You ? "together.raised" : "together.raised_them", _link!.NameOf(e.Who)); break;
         }
     }
 
@@ -244,7 +265,7 @@ public partial class Main
             case Sprung.FellApart: if (mine) _fellApart = trap; break;
             case Sprung.Caught when by < _creatures.Count: _caughtOnes++; Closes(_creatures[by], trap, e.C); break;
             case Sprung.CaughtPlayer when by == _link.You: Closes(trap); break;
-            case Sprung.CaughtPlayer when _partner is { } friend: Snaps(trap); Tie(friend, () => friend.Suffers("bind"), Spot(trap)); break;
+            case Sprung.CaughtPlayer when _partners.GetValueOrDefault(by) is { } friend: Snaps(trap); Tie(friend, () => friend.Suffers("bind"), Spot(trap)); break;
             case Sprung.Taken when by == _link.You: var got = new Find(); got.Add(trap.Material, 1); _hud.Found(Things.Lines(_content, got)); break;
         }
     }
