@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Godot;
+using Soulbound.Played;
 using Soulbound.World;
 
 namespace Soulbound.Game;
@@ -49,6 +50,24 @@ public partial class Main
         // A line that only just touches an edge can go either way.
         var good = off <= asked / 2000 && ways <= asked / 1000;
         GD.Print($"{(good ? "ok  " : "FAIL")} the server's ground is the game's: {off} of {asked} feet stand elsewhere (else within {worst * 1000:0} mm), and {ways} ways of which {met} are blocked end elsewhere"); return good;
+    }
+
+    private Terrain? _theirs;
+    private readonly Random _asks = new(4);
+    private int _askedGround, _offGround, _askedWays, _offWays;
+
+    /// <summary>In a whole world a bot asks both the engine and the server's own land about the ground, the trees, the rocks and the bridges around it, wherever it comes.</summary>
+    private void AsksGround()
+    {
+        if (_world.Wide is not { } wide || Dungeon.Under(_player.Position)) return; _theirs ??= Map.Load().In(wide.Shape).Land; var here = _player.Position;
+        for (var i = 0; i < 40; i++)
+        {
+            float Any(float reach) => ((float)_asks.NextDouble() * 2 - 1) * reach; var x = here.X + Any(40); var z = here.Z + Any(40); if (!_world.Far!.Solid(new(x, 0, z))) continue;
+            var from = new Vector3(x, _world.Height(x, z) + 0.6f + (float)_asks.NextDouble() * 7, z); var down = Rays.Hit(this, from, from + Vector3.Down * 60, out var at, out _) ? at.Y : float.NaN; var floor = _theirs.Floor(from.Plain(), out _); _askedGround++;
+            if (!(Mathf.Abs(down - floor) < 0.05f)) { if (_offGround++ < 5) GD.Print($"At {from} the ground is at {down} here, and at {floor} there"); continue; }
+            var to = from + new Vector3(Any(6), Any(1), Any(6)); var hit = Rays.Hit(this, from, to, out var stop, out _); var same = _theirs.Hit(from.Plain(), to.Plain(), out var stopped); _askedWays++;
+            if (hit != same || hit && stop.DistanceTo(stopped.Seen()) > 0.2f) if (_offWays++ < 5) GD.Print($"From {from} to {to}: {(hit ? stop : "free")} here, {(same ? stopped : "free")} there");
+        }
     }
 
     /// <summary>The same triangles, with each corner written once.</summary>
