@@ -161,6 +161,8 @@ public sealed class PlayedRegion
     public const string Held = "held:";
     /// <summary>"took:runesmith" lets that form lie behind it.</summary>
     public const string TookForm = "took:";
+    /// <summary>Before a number: enough mastered skills of Battle Will for that rank.</summary>
+    private const string WillRank = "will-rank:";
     /// <summary>"ready:power_strike" gives that skill at its full mastery and used, ready to become another one.</summary>
     public const string Ripe = "ready:";
     public LifeState NewLife(string race)
@@ -170,7 +172,9 @@ public sealed class PlayedRegion
         LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, Map.Player.TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
         Settle(life); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1; life.Belongings.Coin += Coin; if (Level > 1) { life.LifeLevel = Level; life.Hp = LifeEngine.Derive(life).MaxHp; }
         foreach (var id in Also)
-            if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
+            if (WillPlaces.All.Contains(id)) life.BarOrder.Add(id);
+            else if (id.StartsWith(WillRank)) WillArts.Train(life, int.Parse(id[WillRank.Length..]));
+            else if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
             else if (Content.Birthrights.TryGetValue(id, out var born) && born.Playable) life.Birthright = new BirthrightState { Id = id };
             else if (Content.Materials.TryGetValue(id, out _)) life.Belongings.Goods[id] = 5;
             else if (Content.Quests.ById.ContainsKey(id)) life.Quests.Held.Add(new HeldQuest { Id = id });

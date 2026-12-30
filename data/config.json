@@ -1275,7 +1275,7 @@
       "suddenHazardsDodged": 0,
       "pressOnChance": 0,
       "pressOnMinutes": 0,
-      "slowAffinityKeepsXp": false, "eliteReturnMinutes": 20, "championReturnMinutes": 40, "spiritsCastFree": false, "driveOfRaces": false, "growthNeedsRank": false, "growthKeepsRank": false, "masteryForgetsRegion": false, "spiritsHaveNoAnchor": false
+      "slowAffinityKeepsXp": false, "eliteReturnMinutes": 20, "championReturnMinutes": 40, "spiritsCastFree": false, "driveOfRaces": true, "growthNeedsRank": false, "growthKeepsRank": false, "masteryForgetsRegion": false, "spiritsHaveNoAnchor": false
     },
     "evolution": {
       "choiceByPersonality": true
@@ -1288,6 +1288,11 @@
         0.7
       ],
       "chainResetSeconds": 0.6,
+      "swingMeters": 2.5,
+      "strikeFromMeters": 6,
+      "waveLeavesAt": 0.4,
+      "waveSlack": 0.5,
+      "laterHitSlack": 1.5,
       "guardDamageTaken": 0.5,
       "perfectGuardSeconds": 0.2,
       "perfectGuardSecondsWithParry": 0.35,
@@ -1480,6 +1485,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Drive by race in the simulator (a rule of the spec, nothing tuned): Will builds 1.25 times as fast for Beast races and 0.75 times for Dragonkin, data/will.json, races.drive. Run 40, 20 paired seeds: lives of Beast races ended by a creature 0.2% (0.6% before), weak evidence because few end that way; no clear effect on Dragonkin or anything else. --set drive=0 leaves it out.",
       "Mastery counts the region (approved 2026-12-30 by the review thread, nothing tuned): the slower practice on one kind of creature is counted for each region by itself, as the Numbers tab has always said. No value changed. Run 39, 20 paired seeds: lives with a skill at mastery 10 6.9% (0.9% before), and it still takes 15.4 of a median 17.5 hours. --set mastery-region=0 leaves it out.",
       "Traps (approved 2026-12-29 by the review thread as first values, nothing tuned): new block spec.traps (3 s to lay, 2 s to take up, 1 m, three at once, seen from 8 m) and two traps in items.json (Snare, Spike Trap with power 6). Only the played game reads them, and no value in assumed changed. Dungeon, 20 paired seeds each: the two snares in the first room show no clear effect on the lowest health, sloppy +0.08 [-0.22 to 0.22], good -0.03 [-0.26 to 0.13], and nobody fell more often.",
       "Gathering, crafting, potions and food (approved by the review thread, first values, nothing tuned to a simulator target): new blocks spec.crafting, spec.gathering and spec.food, straight from the Numbers tab, which only the played game reads. One of them was changed after a measurement: spec.gathering.growsBackDays from 1 to 2, because the spec contradicted itself. It asked for one day until a spot is back and for 3 minutes per unit, and crafting prices rest on the 3 minutes. Measured with --gather-hours in the played game, one run each, one gatherer, no fights: 134 units in 3 hours (1.3 minutes each) with one day, 80 units in 4 hours (3.0 minutes each) with two. New block assumed.sharedWorld.gear for gear, loot and crafting in the simulator's shared world: ASSUMED which creatures carry arms, that found weapons count as a sword and only light armor is worn, and that every second of a fight wears the weapon. Set once before the first batch. Run 32, 20 paired seeds with and without gear: fighters +99 coin an hour [+95 to +102], stage 5 now 733 against a line of 400, deaths by a Griefer 24.3% against a target of 15% with no clear effect of gear (23.1% without it). The misses are reported, not tuned away.",
