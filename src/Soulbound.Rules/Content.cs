@@ -390,7 +390,7 @@ public static class Counters
         KillerKindKills = "killer_kind_kills", MinutesInTundra = "minutes_in_tundra", MinutesInElement = "minutes_in_element",
         QuestsDone = "quests_done", PromisesKept = "promises_kept", LostThingsReturned = "lost_things_returned", PeopleGuided = "people_guided",
         PeopleMadeRight = "people_made_right", FactionsForgave = "factions_forgave", LastWordsTold = "last_words_told",
-        TheftsUnseen = "thefts_unseen";
+        TheftsUnseen = "thefts_unseen", OathsFulfilled = "oaths_fulfilled";
 
     public static readonly HashSet<string> All = typeof(Counters).GetFields().Where(f => f.IsLiteral && !f.Name.EndsWith("Set")).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
     /// <summary>Two sets that hold one thing each and that no rule reads: the element a life was born with, and the kind of creature that ended the last one.</summary>
@@ -760,7 +760,7 @@ public static class ContentValidator
                     if (parentStage < 0) errs.Add($"form {f.Id}: unknown parent '{parent}'");
                     else if (parentStage != f.Stage - 1) errs.Add($"form {f.Id}: stage {f.Stage} but parent '{parent}' is stage {parentStage}");
                 }
-                CheckRule(errs, $"form {f.Id}", f.Rule, c, elements: r.Elements.Length > 0);
+                CheckRule(errs, $"form {f.Id}", f.Rule, c, elements: r.Elements.Length > 0, played: c.Config.Assumed.Slice.Races.Contains(r.Id));
             }
         }
     }
@@ -891,7 +891,7 @@ public static class ContentValidator
         foreach (var craft in Crafting.Crafts) if (c.Skills.GetValueOrDefault(craft)?.Category != "craft") errs.Add($"craft {craft}: no such craft skill");
     }
 
-    internal static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c, bool choice = false, SkillDef? gameOnly = null, bool elements = false)
+    internal static void CheckRule(List<string> errs, string owner, List<Clause>? rule, ContentSet c, bool choice = false, SkillDef? gameOnly = null, bool elements = false, bool played = false)
     {
         if (rule is null) return;
         foreach (var cl in rule)
@@ -899,11 +899,11 @@ public static class ContentValidator
             if (cl.AnyOf is { } alts)
             {
                 if (alts.Count < 2) errs.Add($"{owner}: anyOf needs at least two alternatives");
-                CheckRule(errs, owner, alts, c, choice: true, gameOnly, elements);
+                CheckRule(errs, owner, alts, c, choice: true, gameOnly, elements, played);
             }
             // What only a played fight counts may be one way among several, never the only one: the simulator couldn't earn it. A game-only skill is free of that.
-            if (cl.Counter is { } ct && !Counters.All.Contains(ct) && !((choice || gameOnly is not null) && LiveCounters.All.Contains(ct)) && !(gameOnly is not null && ct == LiveCounters.Casts(gameOnly.Id))) errs.Add($"{owner}: rule uses counter '{ct}', which the simulator does not emit");
-            if (cl.Distinct is { } d && !Counters.DistinctSets.Contains(d) && !((choice || gameOnly is not null) && LiveCounters.Sets.Contains(d))) errs.Add($"{owner}: rule uses unknown distinct set '{d}'");
+            if (cl.Counter is { } ct && !Counters.All.Contains(ct) && !(played && FormDeeds.Knows(ct)) && !((choice || gameOnly is not null) && LiveCounters.All.Contains(ct)) && !(gameOnly is not null && ct == LiveCounters.Casts(gameOnly.Id))) errs.Add($"{owner}: rule uses counter '{ct}', which the simulator does not emit");
+            if (cl.Distinct is { } d && !Counters.DistinctSets.Contains(d) && !(played && FormDeeds.Knows(d)) && !((choice || gameOnly is not null) && LiveCounters.Sets.Contains(d))) errs.Add($"{owner}: rule uses unknown distinct set '{d}'");
             if (cl.Affinity is { } a && !c.Tags.Contains(a) && !(a is RaceElement.Own or RaceElement.Another && elements && cl.CurrentGte is null)) errs.Add($"{owner}: rule uses unknown tag '{a}'");
             if (cl.TopAffinityAny is { } ta) foreach (var t in ta) if (!c.Tags.Contains(t)) errs.Add($"{owner}: rule uses unknown tag '{t}'");
             if (cl.Owns is { } o && !c.Skills.ContainsKey(o) && !c.GeneralSkills.ById.ContainsKey(o)) errs.Add($"{owner}: rule needs unknown skill '{o}'");

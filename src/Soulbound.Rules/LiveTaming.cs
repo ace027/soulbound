@@ -172,7 +172,7 @@ public sealed partial class LiveCombat
     public double? Bites(Follower beast, Foe foe)
     {
         if (!MayBite(beast, foe)) return null;
-        beast.NextBite = Time + Tames.BiteSeconds; _lastBlow = Time; if ((beast is Golem ? GolemSkill : BondSkill) is { } id && _bonusUsed.Add(id)) CountUse(id); if (Life.VowKeeper) return 0;
+        beast.NextBite = Time + Tames.BiteSeconds; _lastBlow = Time; Helps(beast.Who); if ((beast is Golem ? GolemSkill : BondSkill) is { } id && _bonusUsed.Add(id)) CountUse(id); if (Life.VowKeeper) return 0;
         var damage = Pack.Bite(foe.Armor, foe.Lf) * Variance(); if (IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         var before = foe.Hp; foe.Hp -= damage; _result.TotalDamage += damage; Remembers(foe); if (!foe.Alive) { _result.Killed.Add(foe); OathKills(foe, false); } NearlyBeaten(foe, before); Wrong(foe, false);
         return damage;
