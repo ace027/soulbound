@@ -150,7 +150,7 @@ public sealed partial class LiveCombat
 
     private static Technique Keep(Keeper k, Technique? t)
     {
-        var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null; var sooner = k.Since(21) ? k.It(t?.Sooner ?? 1) : 1; var stolen = k.Since(26) && k.It(t?.Stolen ?? false);
+        var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null; var sooner = k.Since(21) ? k.It(t?.Sooner ?? 1) : 1; var stolen = k.Since(28) && k.It(t?.Stolen ?? false);
         t ??= new Technique(id, seconds) { ReadyAt = ready, Charge = charge, Sooner = sooner, Stolen = stolen }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times); if (k.Since(23)) t.LandsIn = k.It(t.LandsIn ?? -1) is >= 0 and var soon ? soon : null;
         return t;
     }

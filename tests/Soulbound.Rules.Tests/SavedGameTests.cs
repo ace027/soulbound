@@ -79,8 +79,8 @@ public class SavedGameTests
     }
 
     private static byte[] Bytes(LiveCombat f) => Keeper.Save(Content, SavedGame.PlayFormat, f.Keep);
-    private static LiveCombat New(LifeState life, Random luck) => new(Content, life, Content.Regions["sunfields"], luck, new SavedLuck(77), new SavedLuck(78)) { Outside = new("sunfields", 5) };
-    private static LifeState Again(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); room.Position = 0; return SavedLife.Read(Content, new BinaryReader(room)); }
+    internal static LiveCombat New(LifeState life, Random luck) => new(Content, life, Content.Regions["sunfields"], luck, new SavedLuck(77), new SavedLuck(78)) { Outside = new("sunfields", 5) };
+    internal static LifeState Again(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); room.Position = 0; return SavedLife.Read(Content, new BinaryReader(room)); }
 
     // ---- the soul -----------------------------------------------------------------
 
