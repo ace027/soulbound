@@ -26,7 +26,7 @@ public sealed partial class LiveCombat
 
     private void NearlyBeaten(Foe foe)
     {
-        if (!foe.Fights || foe.Def.GivesUp is null || foe.Hp >= Sparing.BelowHp * foe.MaxHp) return;
+        if (!foe.Fights || foe.Def.GivesUp is null || foe.CalledBy is not null || foe.Hp >= Sparing.BelowHp * foe.MaxHp) return;
         foe.GaveUp = true; _gaveUp[foe] = Time; _ailing.Remove(foe); foe.ShakesOff(); foe.Marks = null; GaveUp?.Invoke(foe);   // nothing goes on hurting it
     }
 

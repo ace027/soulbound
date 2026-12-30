@@ -80,6 +80,8 @@ public sealed partial class Creature : Actor, IBody
     public bool Stuck => Mind.Stuck;
     /// <summary>Whether it could strike back at the player where they stand.</summary>
     public bool CanAnswer => Mind.CanAnswer(_me);
+    /// <summary>A thing in a lair that can be broken. Nobody is angry there, but one may aim at it.</summary>
+    public bool Breaks => Kind.Still;
 
     public IReadOnlyList<Creature> Others { get; set; } = [];
     /// <summary>The player's companions. It goes for whoever is nearest, them or the player.</summary>
@@ -104,9 +106,14 @@ public sealed partial class Creature : Actor, IBody
         if (kind.StandIn is { } color) PaintPlain(new Color(color));
         if (den is not null || kind.Townsfolk) AddChild(_feet = new Feet().Setup(Math.Min(kind.Bulk * 0.75f, 0.55f), Math.Max(1.2f, 1.7f * kind.Scale)));
         AddChild(_mark = new Mark());
-        _me = new Me(this); Mind = new Mind(kind, new Here(this), this, home.Plain(), yaw, seed, den, room) { Others = new Minds(this), Pets = new Pets(this), Level = level, Herd = herd };
+        _me = new Me(this); Nearby = new Here(this); Mind = new Mind(kind, Nearby, this, home.Plain(), yaw, seed, den, room) { Others = new Minds(this), Pets = new Pets(this), Level = level, Herd = herd };
         Reset();
     }
+
+    /// <summary>What its mind knows of the world around it.</summary>
+    internal Around Nearby { get; private set; } = null!;
+    /// <summary>It looks like this, and not like its model.</summary>
+    public void LooksLike(Node3D shape) { Model.Visible = false; AddChild(shape); }
 
     // ---- what happens to it: its mind decides what comes of that -------------------------
 
@@ -215,7 +222,7 @@ public sealed partial class Creature : Actor, IBody
     /// <summary>It springs an ambush, and the player feels where it comes from.</summary>
     public Action<Creature>? Sprung { get; init; }
     /// <summary>It let its blow go, whether that reaches anybody or not.</summary>
-    public Action<Creature, Move>? LetsGo { get; init; }
+    public Action<Creature, Move>? Released { get; init; }
     /// <summary>It is about to let a spell go.</summary>
     internal bool Weaves => Mind.Mood == Mood.WindUp && !(Told ? _move : Mind.Move).Melee && LiveCombat.Casts(Foe);
     /// <summary>It isn't standing still.</summary>
@@ -227,13 +234,29 @@ public sealed partial class Creature : Actor, IBody
     private void Begins(Move move) { Show(move.WindClip, 0.08f, move.WindSpeed); Flash(new Color(move.Tint), 0.35f); }
     void IBody.Strikes(Move move, V3 prey)
     {
-        LetsGo?.Invoke(this, move); if (move.StrikeClip is { } clip) Show(clip, 0.03f); else Pace(1);
+        Released?.Invoke(this, move); if (move.StrikeClip is { } clip) Show(clip, 0.03f); else Pace(1);
         if (move.Slash is { } step) _effects.Slash(this, step, Kind.Scale);
         if (move.Bolt) _effects.Bolt(Middle + Facing * 0.5f, Position + Facing * move.Length + Vector3.Up * Kind.Middle, move.Length / 38, new Color(move.Tint));
         else if (move.Lunge > 0 && !Kind.Floats) _effects.Dust(Position - Facing * Bulk, 8);
         if (move.Under) _effects.Ring(prey.Seen() + Vector3.Up * 0.3f, move.Length, new Color(move.Tint), 0.4f);
         if (Kind.Floats) _effects.Ring(Middle, move.Length, new Color(move.Tint), 0.4f);
     }
+
+    /// <summary>A boss makes a move. It borrows the clips of the plain bodies until it has its own.</summary>
+    void IBody.Does(string what)
+    {
+        var fast = (float)(_fight.Life.Content.Bosses.ById.GetValueOrDefault(Kind.Id)?.Run ?? Kind.Run) / Kind.RunPace;
+        switch (what)
+        {
+            case "run": Show(Kind.RunClip, 0.2f, Kind.Floats ? 1 : fast); break;
+            case "stand": Show(Kind.Stand, 0.25f); break;
+            case "open": Show(Kind.Daze, 0.1f, 0.5f); Flash(Colors.White, 1); break;
+            case "sign" or "fly" or "up" or "dive": Show(Kind.Stand, 0.2f); Flash(new Color(Kind.Moves[0].Tint), 1); break;
+            default: var wind = Kind.Moves[^1]; Show(wind.WindClip, 0.1f, wind.WindSpeed * 0.8f); Flash(new Color(wind.Tint), 0.35f); break;
+        }
+    }
+    /// <summary>What a boss marked comes down.</summary>
+    internal void LetsGo() { if (Kind.Moves[^1].StrikeClip is { } clip) Show(clip, 0.03f); else Pace(1); }
 
     void IBody.Flinch(float strength) => Flash(Colors.White, strength);
     void IBody.Falls() { if (Clip != "down") Show("down", 0.06f); else Pace(1); }
@@ -257,6 +280,9 @@ public sealed partial class Creature : Actor, IBody
         public bool Still => of._player.Speed < 0.3f;
         public bool Attacking => of._player.Attacking;
         public float Lift => of._player.Lift;
+        public void Thrown(V3 by) => of._player.Thrown(by.Seen());
+        public void Drawn(V3 by) => of._player.Drawn(by.Seen());
+        public void Put(V3 at) => of._player.Put(at.Seen());
     }
 
     private sealed class Here(Creature of) : Around
@@ -266,8 +292,9 @@ public sealed partial class Creature : Actor, IBody
         public override double Time => of._fight.Time;
         public override IReadOnlyList<IRival> Rivals => _rivals;
         public override double DayMinutes => of.World.Days.DayMinutes;
-        public override float Height(float x, float z) => of.World.Height(x, z);
-        public override V3 Clear(V3 at, float radius) => of.World.Clear(at.Seen(), radius).Plain();
+        /// <summary>One that swims lies half out of the water.</summary>
+        public override float Height(float x, float z) { var ground = of.World.Height(x, z); return of.Kind.Swims ? Math.Max(ground, of.World.Water(new Vector3(x, ground, z)) - of.Bulk * 0.35f) : ground; }
+        public override V3 Clear(V3 at, float radius) => of.Kind.Swims ? at : of.World.Clear(at.Seen(), radius).Plain();
         public override bool Safe(V3 at) => of.World.Safe(at.Seen());
         public override bool InTown(V3 at) => World.InTown(at.Seen());
         public override void Made(Mind mind) { if (Content.Config.Spec.Taming.Beasts.ContainsKey(mind.Kind.Id)) mind.Foe.Who = of._fight.Pack.NameFor(mind.Kind.Id); }

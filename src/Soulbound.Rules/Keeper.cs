@@ -60,13 +60,17 @@ public sealed class Keeper
     /// <summary>A list, set or map, each item in turn and in its order.</summary>
     public void All<T>(ICollection<T> items, Func<T, T> each)
     {
+        if (!Loading && items.Any(i => Passing(i))) items = [.. items.Where(i => !Passing(i))];
         var n = It(items.Count); if (n < 0) throw new InvalidDataException("a list has less than nothing in it");
         if (!Loading) { foreach (var i in items) each(i); return; }
         items.Clear(); for (; n > 0; n--) items.Add(each(default!));
     }
     public void All(ICollection<string> items) => All(items, Text!);
     public void All<TKey, T>(IDictionary<TKey, T> map, Func<TKey, TKey> key, Func<T, T> value) where TKey : notnull =>
-        All((ICollection<KeyValuePair<TKey, T>>)map, i => { var k = key(i.Key); return new(k, value(i.Value)); });
+        All(!Loading && map.Keys.Any(i => Passing(i)) ? [.. map.Where(i => !Passing(i.Key))] : (ICollection<KeyValuePair<TKey, T>>)map, i => { var k = key(i.Key); return new(k, value(i.Value)); });
+
+    /// <summary>What a boss called or made belongs to its fight only, and comes anew when that is picked up again. So no save has it, wherever it is spoken of.</summary>
+    private static bool Passing(object? it) => it is Foe { CalledBy: not null };
 
     /// <summary>Something that may not be there. <paramref name="part"/> gets it, or a null to fill in when loading.</summary>
     public T? Maybe<T>(T? v, Func<T?, T> part) where T : class => It(v is not null) ? part(v) : null;
@@ -74,6 +78,7 @@ public sealed class Keeper
     /// <summary>A creature. Everything that points to the same one still does after loading.</summary>
     public Foe? It(Foe? foe)
     {
+        if (!Loading && Passing(foe)) { It(-1); return foe; }   // the running play keeps it
         var at = It(foe is null ? -1 : _foes.IndexOf(foe) is >= 0 and var known ? known : _foes.Count);
         if (at < 0) return null;
         if (at < _foes.Count) return _foes[at];

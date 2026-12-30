@@ -139,6 +139,7 @@ public class AreaTests
         }
         // it comes back sooner than a boss, so it pays each player only as often as a boss would
         Assert.Equal(Content.Lands.Rules.BossReturnsAfterDays, Content.Areas.Rules.Sleeper.PaysAgainAfterDays); Assert.True(Content.Lands.Outposts.Single(o => o.Id == "dragon_nest").ReturnsAfterDays < Content.Areas.Rules.Sleeper.PaysAgainAfterDays);
+        Assert.True(WorldLife.PaysAgainAfterMinutes(Content, "old_dragon") > WorldLife.ReturnsAfterMinutes(Content, "old_dragon")); Assert.Equal(0, WorldLife.PaysAgainAfterMinutes(Content, "ashen_wyrm"));
     }
 
     [Fact]
