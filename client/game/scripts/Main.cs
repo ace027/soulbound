@@ -240,8 +240,8 @@ public partial class Main : Node3D
 
     public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Callable.From(Leave).CallDeferred(); }   // Godot is still telling everyone, and what is asked can only be shown after that
 
-    /// <summary>Clear up before the game closes. Otherwise the clean-up thread can still be freeing old meshes while Godot shuts C# down, which now and then crashes the closing game.</summary>
-    public override void _ExitTree() { _store?.Dispose(); Actor.ForgetScenes(); GC.Collect(); GC.WaitForPendingFinalizers(); }
+    /// <summary>Clear up before the game closes. Otherwise the clean-up thread can still be freeing old meshes while Godot shuts C# down, which now and then crashes the closing game. No other clean-up may begin after that one, because land is still being worked out beside the game.</summary>
+    public override void _ExitTree() { _store?.Dispose(); Actor.ForgetScenes(); GC.Collect(); GC.WaitForPendingFinalizers(); try { GC.TryStartNoGCRegion(128 << 20); } catch (Exception e) when (e is InvalidOperationException or ArgumentOutOfRangeException) { } }
 
     public override void _Process(double delta)
     {
