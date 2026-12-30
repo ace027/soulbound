@@ -24,7 +24,7 @@ public sealed partial class LiveCombat
     {
         if (Stuck || HeavyHeld || Time < _busyUntil || Dodging) return SkillUse.Busy;
         if (Deep) return SkillUse.InWater;
-        if (Effort.Exhausted) return SkillUse.OutOfBreath;
+        if (Effort.Exhausted) return SkillUse.OutOfBreath; if (OathStopsHeavy()) return SkillUse.Oath;
         LowerGuard(); _heavySince = Time; _nextStep = 0;
         CurrentSwing = new Swing(Live.SwingSeconds.Length - 1, 0, 0) { Heavy = true, Held = true, Shot = Range > 0 };
         return SkillUse.Started;
@@ -38,7 +38,7 @@ public sealed partial class LiveCombat
         var h = Live.Heavy; var charge = full && _heavySince + HeavyChargeSeconds - Time <= HeavyLeeway ? 1 : HeavyCharge;
         if (Stuck || Dodging || WeaponUseless || !Effort.Exert(h.Stamina)) { LowerHeavy(); return null; }
         var (_, power, will) = Hands(); var seconds = h.Seconds * Slower;
-        DoesHarm(); _busyUntil = _lastSwingEnd = Time + seconds; _nextStep = 0; BeginBlow();
+        OathStruck(); DoesHarm(); _busyUntil = _lastSwingEnd = Time + seconds; _nextStep = 0; BeginBlow();
         // Will follows the time it took, as with every swing. What a heavy attack deals beyond that earns none.
         return CurrentSwing = InStance(new Swing(Live.SwingSeconds.Length - 1, seconds, (h.Seconds + charge * h.ChargeSeconds) / Assumed.PlayerAttackIntervalSeconds * will)
         {

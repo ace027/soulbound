@@ -44,7 +44,7 @@ public sealed partial class LiveCombat
     private Bound Binds(string technique, double power)
     {
         if (CarriesNow(technique) is not { } spell) return Bound.Alone;
-        Pay(spell); var lands = CastEnds(spell, carried: true); if (lands <= 0) return Bound.Alone;
+        Pay(spell); var lands = CastEnds(spell, carried: true); if (lands <= 0) return Bound.Alone; OathWeaves(spell, true);
         var share = Together(power, spell); return new(share, spell, share * lands);
     }
 

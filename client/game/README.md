@@ -437,6 +437,15 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - Moving ones never pass a wall or a sealed door. Swap won't bring a creature onto safe ground. Anchor Point and Rewind go back the way the player came, so never through the dungeon's door.
 - **Titles** are earned by deeds and shown after the name; only the one on show gives its bonus. Of the 23, five work in the game: Giant Slayer, Monster Hunter, Wyrm Hunter (three dragonkin slain), Beloved (Honored by three factions at once) and Wanted, a mark that stays on show while a faction pays for you. Those for bosses follow with the bosses (`README.md`, Titles). Around Dawnwick only Wanted can be earned: the land there has too few kinds of beasts and no dragonkin, and every creature is level 1.
 
+
+## Oaths
+
+- **At a wayshrine**, "Swear an oath" on the map page opens the page of the oaths: what breaks each, what it gives and what it opens. It asks twice, because an oath holds until the life ends. Oaths that wait for something are shown with what they wait for.
+- **Before a birth** the page is under the birthrights. There an oath can be taken back until the life wakes. A soul's first life can only swear at a shrine.
+- **What would break an oath** is held back once: a line on the screen names the oath, and only doing it again breaks it. Night Oath and Shield Oath show a clock that runs. Whoever broke one is an Oathbreaker for the rest of the life, beside the name and for other players too.
+- **The Skills page** tells for each oath how long it has been kept, and the Drift which ones were kept to the end.
+- `--oaths` swears, is warned, breaks, saves, falls and is born again with an oath, and prints what worked. `--oath-shots=FOLDER` saves pictures. `run-errands-test.py --only oaths` does the same at a wayshrine of the server.
+
 ## Evolution and places to find
 
 - **The gate.** At form level 10 (6,686 XP) a life can take a Stage 2 form if it has done what the form asks. The game says so once, and a small "R Evolve" stays up. Nobody evolves by itself, in a fight, or with a creature after them.
