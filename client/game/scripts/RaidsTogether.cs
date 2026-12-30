@@ -19,7 +19,7 @@ public partial class Main
         for (var i = 0; i < _link!.Beasts.Count; i++)
         {
             var b = _link.Beasts[i]; if (b.Came is null || i < _creatures.Count && _guests.GetValueOrDefault(i) == b) continue; _guests[i] = b;
-            var c = new Creature { Others = _creatures, Told = true }; AddChild(c); c.Setup(b.Kind, _world, _fight, _effects, _player, _world.On(b.View.At.X, b.View.At.Y), b.View.Yaw, 1, level: b.Came.Level); if (b.Came.What == Errand.Patrol) c.Wears(Person.Tint(b.Came.Mark).Darkened(0.25f)); LooksLike(c, b);
+            var c = new Creature { Others = _creatures, Told = true }; AddChild(c); c.Setup(b.Kind, _world, _fight, _effects, _player, _world.On(b.View.At.X, b.View.At.Y), b.View.Yaw, 1, level: b.Came.Level, herd: b.Came.What == Errand.Wild ? i : -1); if (b.Came.What == Errand.Patrol) c.Wears(Person.Tint(b.Came.Mark).Darkened(0.25f)); LooksLike(c, b);
             if (i < _creatures.Count) { _creatures[i].QueueFree(); _creatures[i] = c; } else _creatures.Add(c); _suffers.Remove(i);
         }
         while (_creatures.Count > _link.Beasts.Count) { _creatures[^1].QueueFree(); _creatures.RemoveAt(_creatures.Count - 1); _guests.Remove(_creatures.Count); }   // the server began anew

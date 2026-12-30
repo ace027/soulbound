@@ -152,17 +152,17 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         {
             var n = Beasts.Count - map.Creatures.Length; var quest = n >= 0 && n < map.QuestFoes.Length ? map.QuestFoes[n] : null; var deep = n >= map.QuestFoes.Length ? Ruin.Dwellers[n - map.QuestFoes.Length] : default;
             var home = deep.Kind is { } dweller ? new(dweller.Id, Map.Ruin.At(deep.At.X, deep.At.Z).Down()) : quest is null ? map.Creatures[Beasts.Count] : new(quest.Kind, quest.At); var kind = Kind.Of(home.Kind); var foe = Combat.MakeFoe(content, content.Creatures[kind.Id], 1); foe.ForQuest = quest?.Mark;
-            Beasts.Add(new Seen(kind, foe) { Quest = quest, Room = deep.Kind is null ? -1 : deep.Room, View = new((byte)Beasts.Count, byte.MaxValue, quest is null ? Mood.Rest : Mood.Gone, home.At, default, deep.Yaw * MathF.PI / 180, (float)foe.Hp, -1), At = home.At });
+            Beasts.Add(new Seen(kind, foe) { Quest = quest, Room = deep.Kind is null ? -1 : deep.Room, View = new((ushort)Beasts.Count, byte.MaxValue, quest is null ? Mood.Rest : Mood.Gone, home.At, default, deep.Yaw * MathF.PI / 180, (float)foe.Hp, -1), At = home.At });
         }
     }
 
     /// <summary>Somebody comes who doesn't live here.</summary>
     private void Comes(Event e)
     {
-        var (turn, id, why) = Eyes.Guest(e); if (e.Who < Living || e.Who > byte.MaxValue || !content.Creatures.TryGetValue(id, out var def)) return; var kind = Kind.Of(id);
+        var (turn, id, why) = Eyes.Guest(e); if (e.Who < Living || e.Who >= PlayedRegion.MostBeasts || !content.Creatures.TryGetValue(id, out var def)) return; var kind = why.What == Errand.Wild ? Kind.InTheWild(id) : Kind.Of(id);
         if (Beasts.Count < Living) Fill(); while (Beasts.Count < e.Who) Beasts.Add(Guest(Beasts.Count));
         if (e.Who == Beasts.Count) Beasts.Add(Guest(e.Who)); else Beasts[e.Who] = Guest(e.Who);
-        Seen Guest(int number) { var foe = Combat.MakeFoe(content, def, why.Level); why.Put(foe); if (foe.Person is { } post) foe.Side = content.People.ById[post].Faction; return new Seen(kind, foe) { Came = why, Turn = turn, View = new((byte)number, turn, Mood.Gone, default, default, 0, (float)foe.Hp, -1) }; }
+        Seen Guest(int number) { var foe = Combat.MakeFoe(content, def, why.Level); why.Put(foe); if (foe.Person is { } post) foe.Side = content.People.ById[post].Faction; return new Seen(kind, foe) { Came = why, Turn = turn, View = new((ushort)number, turn, Mood.Gone, default, default, 0, (float)foe.Hp, -1) }; }
     }
 
     private void Look(Sight sight, Own own)
@@ -187,13 +187,13 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>What the server says of this player's own beasts.</summary>
     private void Beside(LiveCombat fight, Sight sight, Own own)
     {
-        if (own.LastInput >= _lastPress) { var (beast, share) = own.Courts ?? (-1, 0); fight.ShowBeasts(beast >= 0 && beast < Beasts.Count ? Beasts[beast].Foe : null, share, own.Mount == Own.Rides, own.Mount is > 0 and var soon ? soon : 0); }
+        if (own.LastInput >= _lastPress) { var (beast, share) = own.Courts ?? ((short)-1, 0); fight.ShowBeasts(beast >= 0 && beast < Beasts.Count ? Beasts[beast].Foe : null, share, own.Mount == Own.Rides, own.Mount is > 0 and var soon ? soon : 0); }
         foreach (var p in sight.Pets) if (p.Owner == You && p.Stands && p.Place < fight.Pack.Companions.Count) fight.ShowBeast(fight.Pack.Companions[p.Place], p.Health / 255.0, p.Mends);
     }
 
     private Within Now(FighterView me, Own own)
     {
-        Foe? Number(sbyte n) => n >= 0 && n < Beasts.Count ? Beasts[n].Foe : null;
+        Foe? Number(short n) => n >= 0 && n < Beasts.Count ? Beasts[n].Foe : null;
         return new(me.Health, own.Will, own.Motes, own.Cry, own.Shield, own.Ward, own.Borrowed, own.Momentum, Number(own.Striker), [.. (own.Ails ?? []).Select(a => (Suffering.Named(content, a.Effect)!, (double)a.Seconds, Number(a.By))).Where(a => a.Item1 is not null)], own.Surge, own.Imbued, own.Stance == "" ? null : own.Stance);
     }
 

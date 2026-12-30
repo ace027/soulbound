@@ -192,7 +192,7 @@ public sealed class Fighter : IRival
     internal bool Leaves()
     {
         if (!Here || !Adrift) return false; var gone = _region.Now - _adriftSince; if (gone >= PlayedRegion.AdriftSeconds) return true;
-        return (gone >= PlayedRegion.PeaceSeconds || _region.Map.Shelter(At)) && !Fight.InFight && _coming.Count == 0 && !_region.Beasts.Exists(b => b.Angry && b.Target == this);
+        return (gone >= PlayedRegion.PeaceSeconds || _region.Shelter(At)) && !Fight.InFight && _coming.Count == 0 && !_region.Beasts.Exists(b => b.Angry && b.Target == this);
     }
     /// <summary>When the player last pressed something, in the region's time.</summary>
     public double UsedAt { get; private set; }
@@ -250,7 +250,7 @@ public sealed class Fighter : IRival
     private void Pass(double to)
     {
         var dt = to - Known; if (dt <= 0) return;
-        EncounterSummary? end = null; var hp = Life.Hp; Fight.OnLeyline = At.Length() < Life.Content.Imbuing.Enchanting.LeylineMeters; Do(() => { end = Fight.Advance(dt); Known = to; }); if (Becomes && !Fight.Fallen) Life.Hp = Math.Max(Life.Hp, hp); if (end is not null) _region.Over(this, end);
+        EncounterSummary? end = null; var hp = Life.Hp; var leyline = Life.Content.Imbuing.Enchanting.LeylineMeters; Fight.OnLeyline = At.Length() < leyline || !Map.Under(At) && _region.Country?.OnLeyline(At, leyline) == true; Do(() => { end = Fight.Advance(dt); Known = to; }); if (Becomes && !Fight.Fallen) Life.Hp = Math.Max(Life.Hp, hp); if (end is not null) _region.Over(this, end);
     }
 
     private void Shows(Doing what, string skill = "", int step = 0) { Doing = what; DoingSince = Known; Skill = skill; Step = step; }
@@ -299,7 +299,7 @@ public sealed class Fighter : IRival
     /// <summary>What the land around the body means for its fight: a shelter, or the open country with its dangers.</summary>
     private void Around()
     {
-        var at = At; var map = _region.Map; Fight.Sheltered = map.Shelter(at); Fight.Outside = new Surroundings(Fight.Region.Id, Fight.Region.DangerTier, Safe: Fight.Sheltered || Map.Under(at), Aside: Vector2.Distance(at, _spot) > Life.Content.Config.Assumed.LiveDangers.SpotMeters);
+        var at = At; Fight.Sheltered = _region.Shelter(at); Fight.Outside = new Surroundings(Areas.HazardsAt(Life.Content, Fight.Region.Id), Fight.Region.DangerTier, Safe: Fight.Sheltered || Map.Under(at), Aside: Vector2.Distance(at, _spot) > Life.Content.Config.Assumed.LiveDangers.SpotMeters);
     }
 
     /// <summary>Something of the land comes for this player, or came.</summary>

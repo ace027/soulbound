@@ -17,14 +17,14 @@ public sealed class Falling
 }
 
 /// <summary>What brings somebody here for a while.</summary>
-public enum Errand : byte { Raid = 1, Patrol, Person }
+public enum Errand : byte { Raid = 1, Patrol, Person, Wild }
 
 /// <param name="Mark">Who it is, for those who are somebody, or the faction that sent them.</param>
 /// <param name="From">The faction somebody of the town belongs to. Their game knows that by itself.</param>
 public sealed record Visit(Errand What, int Level = 1, string Mark = "", string From = "")
 {
     /// <summary>What the rules have to know of it.</summary>
-    public void Put(Foe foe) { if (What == Errand.Raid) foe.Raids = true; else if (What == Errand.Patrol) (foe.Side, foe.Patrol) = (Mark, true); else (foe.Person, foe.Side, foe.Empty) = (Mark, From, true); }
+    public void Put(Foe foe) { if (What == Errand.Raid) foe.Raids = true; else if (What == Errand.Patrol) (foe.Side, foe.Patrol) = (Mark, true); else if (What == Errand.Person) (foe.Person, foe.Side, foe.Empty) = (Mark, From, true); }
 }
 
 /// <summary>
@@ -67,6 +67,10 @@ public sealed class Beast : IBody
     public Visit? Came { get; }
     /// <summary>It is only here for a quest that nobody needs it for now, or for a while, and nothing of it is left to see.</summary>
     public bool Absent => (ForQuest is not null || Came is not null) && (Mind.Away || Mind.Buried);
+    /// <summary>One of a wild group that has fallen or gone, and the group knows.</summary>
+    internal bool Missed { get; set; }
+    /// <summary>Nobody is near any more, so it stands there no longer. It is as well as ever.</summary>
+    internal void PutAway() { Missed = true; _region.Healed(this); Mind.Vanish(); }
     /// <summary>When it was last there to be seen.</summary>
     internal double LastThere { get; private set; }
 
@@ -86,10 +90,10 @@ public sealed class Beast : IBody
 
     /// <summary>One that comes for a while, into a place that nobody has now.</summary>
     /// <param name="turn">How many have had this place before.</param>
-    internal Beast(PlayedRegion region, int number, int turn, Kind kind, Vector2 at, float yaw, ulong seed, Visit came)
+    internal Beast(PlayedRegion region, int number, int turn, Kind kind, Vector2 at, float yaw, ulong seed, Visit came, int group = -1)
     {
-        Came = came; Turn = turn; LastThere = region.Now; var home = region.Map.Land.On(kind.Anywhere ? at : region.Map.Clear(at, 1)); if (kind.Anywhere) home.Y = region.Map.Land.Under(home);
-        _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, home, yaw, seed) { Level = came.Level };
+        Came = came; Turn = turn; LastThere = region.Now; var home = region.Map.Land.On(kind.Anywhere || kind.Swims ? at : region.Map.Clear(at, group < 0 ? 1 : kind.Bulk)); if (kind.Anywhere) home.Y = region.Map.Land.Under(home);
+        _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, home, yaw, seed) { Level = came.Level, Herd = group };
     }
 
     // ---- those who live in the town go through its gate and around its houses ----
@@ -121,7 +125,7 @@ public sealed class Beast : IBody
     public bool Taken { get; internal set; }
 
     /// <summary>It has stood up anew.</summary>
-    internal void Made() { Turn++; Taken = false; if (ForQuest is null && Came is null && _region.Content.Config.Spec.Taming.Beasts.ContainsKey(Kind.Id)) Foe.Who = _region.NameFor(Kind.Id); NextAttack = 0; Array.Fill(_trail, (_region.Now, Mind.Home.Down())); _region.Healed(this); }
+    internal void Made() { Turn++; Taken = false; if (ForQuest is null && Came is null or { What: Errand.Wild } && _region.Content.Config.Spec.Taming.Beasts.ContainsKey(Kind.Id)) Foe.Who = _region.NameFor(Kind.Id); NextAttack = 0; Array.Fill(_trail, (_region.Now, Mind.Home.Down())); _region.Healed(this); }
 
     /// <summary>Where it stood at a moment not long ago. Blows are judged by what the player saw.</summary>
     public Vector2 Where(double at)
@@ -141,7 +145,7 @@ public sealed class Beast : IBody
 
     internal void Step(double now, float dt)
     {
-        var was = At; Foe.Ailing?.Fade(_region.Content.Config.Spec.Status, now); Mind.Step(dt); Velocity = (At - was) / dt;
+        if (Came is not null && Absent) return; var was = At; Foe.Ailing?.Fade(_region.Content.Config.Spec.Status, now); Mind.Step(dt); Velocity = (At - was) / dt;
         if (!Absent) LastThere = now;
         _trailed = (_trailed + 1) % _trail.Length; _trail[_trailed] = (now, At);
     }
@@ -197,5 +201,5 @@ internal sealed class Ground(PlayedRegion region) : Around
     public override void GotAway(Mind mind) => region.Release(Of(mind), null);
     public override void Healed(Mind mind) => region.Healed(Of(mind));
     public override void Lands(Mind mind, float ago) => Of(mind).LetGo();
-    private Beast Of(Mind mind) => region.Beasts.Find(b => b.Mind == mind)!;
+    private Beast Of(Mind mind) => region.Whose(mind);
 }

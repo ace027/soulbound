@@ -6,7 +6,11 @@ namespace Soulbound.Played;
 
 /// <summary>A place where something grows, swims or can be mined.</summary>
 /// <param name="Reach">From how far hands get there.</param>
-public sealed record Growth(string Key, string Material, Vector3 At, float Reach);
+public sealed record Growth(string Key, string Material, Vector3 At, float Reach)
+{
+    /// <summary>What grows by itself in a whole world is known by its number there, after those that were placed by hand.</summary>
+    public const int Wild = 100_000_000;
+}
 /// <summary>A forge, a workbench, a brewing table or a cooking fire.</summary>
 public sealed record Workplace(string Id, Vector2 At);
 /// <summary>A market stall. The one outside the gate serves almost anyone.</summary>
@@ -51,19 +55,29 @@ public sealed class Grounds(PlayedRegion region)
 
     // ---- what grows ----------------------------------------------------------------------------
 
+    private readonly Dictionary<int, WorldFind> _wild = region.Wilds?.Life.Finds.ToDictionary(f => f.Number) ?? [];
+    private readonly Dictionary<int, Growth> _seen = [];
+    /// <summary>What grows in one place, by the number that games use for it.</summary>
+    private Growth? At(int place)
+    {
+        if (place < Growth.Wild) return region.Map.Growing.ElementAtOrDefault(place); if (!_wild.TryGetValue(place - Growth.Wild, out var f)) return null;
+        return _seen.TryGetValue(place, out var known) ? known : _seen[place] = region.Map.Grows(f, fish: Content.Materials[f.Material].Gather == "fish");
+    }
+    private int? Place(string key) => Array.FindIndex(region.Map.Growing, g => g.Key == key) is >= 0 and var place ? place : key.StartsWith('w') && int.TryParse(key.AsSpan(1), out var n) && _wild.ContainsKey(n) ? Growth.Wild + n : null;
+
     private bool Shared(Growth g) => Content.Materials[g.Material].Grade is not ("common" or "fine");
     /// <summary>The region's time when it is back, for this player.</summary>
     private double Back(Growth g, Fighter f) => Shared(g) ? _shared.GetValueOrDefault(g.Key) : f.Holds.Picked.GetValueOrDefault(g.Key);
 
     internal ItemUse Gather(Fighter f, int place)
     {
-        if (region.Map.Growing.ElementAtOrDefault(place) is not { } g || Gap(g.At.Down(), f) > g.Reach + Leeway || MathF.Abs(g.At.Y - f.Height) > 4.5f || Back(g, f) > region.Now) return ItemUse.NotHere;
+        if (At(place) is not { } g || Gap(g.At.Down(), f) > g.Reach + Leeway || MathF.Abs(g.At.Y - f.Height) > 4.5f || Back(g, f) > region.Now) return ItemUse.NotHere;
         var came = f.Fight.Gather(g.Material); if (came == ItemUse.Done) f.Holds.Picking = place; return came;
     }
 
     private void Gathered(Fighter f, Find found, Find left)
     {
-        if (f.Holds.Picking is not { } place) return; f.Holds.Picking = null; var g = region.Map.Growing[place]; var back = region.Now + Content.Config.Spec.Gathering.GrowsBackDays * Day;
+        if (f.Holds.Picking is not { } place) return; f.Holds.Picking = null; var g = At(place)!; var back = region.Now + Content.Config.Spec.Gathering.GrowsBackDays * Day;
         if (Shared(g)) { _shared[g.Key] = back; region.Takes(f, g.Key, back - region.Now); foreach (var o in region.Fighters) { if (o != f && o.Holds.Picking == place && o.Fight.Gathering is not null) { o.Holds.Picking = null; o.Fight.StopGathering(); region.Tell(o, new Event(EventKind.Stopped, 0)); } region.Tell(o, Grown(place, gone: true)); } }
         else { f.Holds.Picked[g.Key] = back; region.Tell(f, Grown(place, gone: true)); }
         Found(f, Finding.Gathered, "", found, left);
@@ -148,17 +162,17 @@ public sealed class Grounds(PlayedRegion region)
     internal void Tell(Fighter f)
     {
         foreach (var p in f.Holds.Piles) Tell(f, p); region.Depths.Tell(f);
-        for (var i = 0; i < region.Map.Growing.Length; i++) if (Back(region.Map.Growing[i], f) > region.Now) region.Tell(f, Grown(i, gone: true));
+        foreach (var (key, back) in _shared.Concat(f.Holds.Picked)) if (back > region.Now && Place(key) is { } place) region.Tell(f, Grown(place, gone: true));
     }
 
     internal void Step()
     {
-        for (var i = 0; i < region.Map.Growing.Length; i++) if (_shared.TryGetValue(region.Map.Growing[i].Key, out var back) && back <= region.Now) { _shared.Remove(region.Map.Growing[i].Key); foreach (var f in region.Fighters) region.Tell(f, Grown(i, gone: false)); }
+        if (_shared.Count > 0) foreach (var key in _shared.Where(k => k.Value <= region.Now).Select(k => k.Key).ToList()) if (Place(key) is { } place) { _shared.Remove(key); foreach (var f in region.Fighters) region.Tell(f, Grown(place, gone: false)); }
         foreach (var f in region.Fighters)
         {
             if (!f.Here) continue; var h = f.Holds;
             for (var i = h.Piles.Count - 1; i >= 0; i--) if (h.Piles[i] is var p && p.Until <= region.Now) { h.Piles.RemoveAt(i); p.What = new(); Tell(f, p); }
-            if (h.Picked.Count > 0) foreach (var key in h.Picked.Where(k => k.Value <= region.Now).Select(k => k.Key).ToList()) { h.Picked.Remove(key); if (Array.FindIndex(region.Map.Growing, g => g.Key == key) is >= 0 and var place) region.Tell(f, Grown(place, gone: false)); }
+            if (h.Picked.Count > 0) foreach (var key in h.Picked.Where(k => k.Value <= region.Now).Select(k => k.Key).ToList()) { h.Picked.Remove(key); if (Place(key) is { } place) region.Tell(f, Grown(place, gone: false)); }
         }
     }
 
