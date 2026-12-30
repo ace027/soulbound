@@ -16,13 +16,10 @@ public partial class Main
     private WideLand Wide => _world.Wide ?? throw new InvalidOperationException("This shot needs the world of a seed.");
     private Vector2 PlaceAt(WorldPlace p) => Wide.Here(p.X, p.Z);
 
-    private bool _labeled;
     /// <summary>A life in the world of that seed, with the land around the camera there in every picture.</summary>
     private void In(ulong seed)
     {
         _worlds = true; var life = Holding(null); life.World = new LifeWorld(seed, WorldGround.Version); BeginLife(life); _world.Far!.Patient = true;
-        if (_labeled) return; _labeled = true; var layer = Over(20); var words = Hud.Text(Hud.Strong, 22, Hud.Gold); words.Text = Ui.Word(_content, "film.test_mode"); words.HorizontalAlignment = HorizontalAlignment.Right;   // under the name of the region, where no part of the display is
-        Ui.Pin(Ui.Fill(layer, new Control { MouseFilter = Control.MouseFilterEnum.Ignore }), words, 1, 0, new Vector2(-324, 50), new Vector2(300, 30));
     }
 
     /// <summary>Stand somewhere far off, once the ground and the town there are solid.</summary>
@@ -82,7 +79,8 @@ public partial class Main
     /// <summary>Keeps to a line on the ground.</summary>
     private Func<Intent> Along(IReadOnlyList<Vector2> line, float pace = 1)
     {
-        var next = 1; return () => { var here = new Vector2(_player.Position.X, _player.Position.Z); while (next < line.Count && here.DistanceTo(line[next]) < 2) next++; if (next >= line.Count) return new Intent(); var way = (line[next] - here).Normalized(); return new Intent { Move = new Vector3(way.X, 0, way.Y) * pace }; };
+        var next = 1; var last = Vector2.Inf; var around = 0f; return () => { var here = new Vector2(_player.Position.X, _player.Position.Z); if (around <= 0 && here.DistanceTo(last) < Step() * 0.5f) around = 0.6f; last = here; around -= Step();   // a lamp post is in the way
+            while (next < line.Count && here.DistanceTo(line[next]) < 2) next++; if (next >= line.Count) return new Intent(); var way = (line[next] - here).Normalized().Rotated(around > 0 ? 1.1f : 0); return new Intent { Move = new Vector3(way.X, 0, way.Y) * pace }; };
     }
 
     /// <summary>A piece of the longest road, on foot. Nobody gets in the way.</summary>

@@ -7,7 +7,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>Staged shots of the dungeons, the caves and the land under a world of a seed. All of them say "Test mode". See <see cref="Film"/>.</summary>
+/// <summary>Staged shots of the dungeons, the caves and the land under a world of a seed. See <see cref="Film"/>.</summary>
 public partial class Main
 {
     private List<Doors.Door> DoorsTo(PlaceKind kind) => [.. _doors.All.Where(d => d.Place.Kind == kind && !IsFoot(d))];
