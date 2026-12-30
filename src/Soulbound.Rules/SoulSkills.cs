@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-// Skill Catalog tab, "Soul tier", with Twin Soul (#481). The only skills that cross over between lives. Nothing in the played game or the simulator uses this yet.
+// Skill Catalog tab, "Soul tier", with Twin Soul (#481). The only skills that cross over between lives. The played game uses it through SoulInTheDrift, FirstBirth and LifeState.SoulSkills; the simulator doesn't.
 
 /// <summary>
 /// One of the skills that belong to the soul. It takes no slot, has no mastery, is awake in every world, and can't be copied, taught, fused, sold or put to sleep. Exactly one thing below is set.
@@ -47,6 +47,8 @@ public enum GiftRefusal { None, NotOffered, TierTaken }
 public sealed class SoulSkills(ContentSet c, SoulStory story)
 {
     private readonly List<SoulSkillDef> _has = [.. c.Soul.Skills.Where(s => story.Skills.Contains(s.Id))];
+    /// <summary>The skills it has that give a free echo at a birth.</summary>
+    public IEnumerable<SoulSkillDef> Echoes => _has.Where(s => s.Echo is not null);
     private SoulSkillDef? The(Func<SoulSkillDef, bool> one) => _has.Find(s => one(s));
     public SoulStory Story => story;
 
@@ -89,9 +91,10 @@ public sealed class SoulSkills(ContentSet c, SoulStory story)
 
     // ---- a life begins ------------------------------------------------------------------------------
 
-    /// <summary>Right after <see cref="LifeEngine.Create"/>, before anything has happened. Free echoes were added to the soul's pending ones before that.</summary>
+    /// <summary>Right after <see cref="LifeEngine.Create"/>, before anything has happened. Free echoes were added to the soul's pending ones before that. From here on the life belongs to the soul.</summary>
     public void Begin(LifeState life, SoulRecord soul)
     {
+        life.BelongTo(soul);
         story.CarriedTitle = soul.PendingTitle; story.Touched.Clear(); story.Boons.Clear(); story.OathBoosts.Clear();
         // An oath's boost is carried into one life only, and never a second time.
         if (The(s => s.CarriesOaths) is not null) foreach (var oath in story.OathsCompleted) if (story.OathsCarried.Add(Oaths.IdOf(oath))) story.OathBoosts.Add(oath);

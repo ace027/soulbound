@@ -66,7 +66,12 @@ public sealed class LifeState
     public Dictionary<string, int> LearnedOn { get; } = [];
     private GeneralPowers? _powers;
     /// <summary>What its race's and general skills do for it.</summary>
-    public GeneralPowers Powers => _powers ??= new(this, Growth, new RacePowers(this, SkillRecord));
+    public GeneralPowers Powers => _powers ??= new(this, Growth, new RacePowers(this, SkillRecord) { FromTheSoul = SoulSkills?.Kept ?? [] });
+    /// <summary>The soul that lives this life, and what its own skills do for it. It isn't saved with the life: whoever reads both back joins them again with <see cref="BelongTo"/>. Null in the simulator.</summary>
+    public SoulRecord? Soul { get; private set; }
+    public SoulSkills? SoulSkills { get; private set; }
+    /// <summary>Join a life to its soul. Do it before anything asks for <see cref="Powers"/>, such as a fight.</summary>
+    public void BelongTo(SoulRecord soul) { Soul = soul; SoulSkills = new(Content, soul.Story); _powers = null; }
     /// <summary>It is played, so its skills grow by <see cref="SkillGrowth"/>. The simulator keeps its own simpler rule until the others are measured.</summary>
     public bool Played { get; internal set; }
     /// <summary>In the simulator: the minutes of play at which a skill first grew into another. Not saved.</summary>
@@ -450,7 +455,9 @@ public static class LifeEngine
     /// <summary>Whether a life has a skill, or one that it grew into. Whoever only asks whether something was learned asks this. Only a skill that is still held can be used.</summary>
     public static bool Knows(LifeState l, string id) => l.Skills.ContainsKey(id) || l.Growth.UsedUp.ContainsKey(id);
 
-    public static int Rank(LifeState l, string system) => Formulas.Rank(l.Content.Config.Spec.Ranks, RankPoints(l, system));
+    public static int Rank(LifeState l, string system) => OfSoul(l, system, Formulas.Rank(l.Content.Config.Spec.Ranks, RankPoints(l, system)));
+    /// <summary>What Twin Soul makes of a rank. A spirit has neither a Core nor Battle Will, so nothing opens for it.</summary>
+    internal static int OfSoul(LifeState l, string system, int rank) => l.SoulSkills?.Rank(system, rank, l.Race.Kind != "spirit") ?? rank;
 
     /// <summary>At max mastery a skill evolves along the branch its usage log matches.</summary>
     public static List<string> EvolveSkills(LifeState l)
@@ -469,7 +476,7 @@ public static class LifeEngine
             if (trials.GrowthKeepsRank) l.Growth.UsedUp[s.Id] = new(s.Level, best.To);
             l.Skills.Remove(s.Id);
             l.Skills[best.To] = new SkillState { Id = best.To, LastUsedMinute = l.ClockMinutes };
-            l.SkillsUnlocked++; l.EarnedThisLife.Add(best.To); made.Add(best.To); l.GrewAtMinutes ??= l.PlayMinutes;
+            l.SkillsUnlocked++; l.EarnedThisLife.Add(best.To); l.SoulSkills?.Learned(l, best.To); made.Add(best.To); l.GrewAtMinutes ??= l.PlayMinutes;
         }
         return made;
     }
