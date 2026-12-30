@@ -258,31 +258,15 @@ public sealed partial class WideWorld : Node3D
         }
     }
 
-    /// <summary>A plain deck of planks from bank to bank, with ramps down to the way at both ends.</summary>
+    /// <summary>A plain deck of planks from bank to bank, with ramps down to the way at both ends. Where it carries is worked out in <see cref="Soulbound.World.Bridge"/>, so that a server knows the same one.</summary>
     private void Bridge(Piece p, Ford f)
     {
-        var at = _land.Here(f.X, f.Z); var half = (f.Road ? 4.6f : 2.6f) / 2; var way = new Vector2((float)f.AlongX, (float)f.AlongZ); var least = _land.Up(f.Height) + 0.25f;
-        var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0, Position = new Vector3(at.X, least, at.Y), Rotation = new Vector3(0, Mathf.Atan2(way.X, way.Y), 0) }; var wood = Look.Plain(new Color("8a6242")); var rail = Look.Plain(new Color("6e4b33"));
-        var wet = (_land.Water(at.X, at.Y) ?? least - 1.2f) - least; float Up(float along, float aside = 0) => _height(at.X + way.X * along - way.Y * aside, at.Y + way.Y * along + way.X * aside) - least;   // the ground along the bridge, seen from its middle
+        var made = Soulbound.World.Bridge.Over(f, _land.Shape, (x, z) => _height(x, z)); var half = made.Half;
+        var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0, Position = made.At.Seen(), Rotation = new Vector3(0, made.Yaw, 0) }; var wood = Look.Plain(new Color("8a6242")); var rail = Look.Plain(new Color("6e4b33"));
         void Beam(float x, float wide, float thick, (float Z, float Y) a, (float Z, float Y) b, Material look) { var run = new Vector2(b.Z - a.Z, b.Y - a.Y); body.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(wide, thick, run.Length() + 0.1f) }, Position = new Vector3(x, (a.Y + b.Y - thick) / 2, (a.Z + b.Z) / 2), Rotation = new Vector3(-run.Angle(), 0, 0), MaterialOverride = look }); }
-        void Floor((float Z, float Y) a, (float Z, float Y) b)
-        {
-            Beam(0, half * 2, 0.3f, a, b, wood);
-            // What carries has upright ends and sides. Looking down onto a leaning one, a foot would take it for a slope too steep to climb.
-            var points = new List<Vector3>(); foreach (var x in new[] { -half, half }) foreach (var (z, y) in new[] { a, b }) { points.Add(new Vector3(x, y, z)); points.Add(new Vector3(x, y - 0.6f, z)); } body.AddChild(new CollisionShape3D { Shape = new ConvexPolygonShape3D { Points = [.. points] } });
-        }
-        (float Z, float Y) End(float side)
-        {
-            // It reaches out until the bank ends on both of its sides and is no longer steep, farther where the way crosses the river at a slant.
-            float[] sides = [-half - 0.2f, 0, half + 0.2f]; bool Bank(float far, float x) => _land.Earth.RiverGap(f.X + f.AlongX * side * far - f.AlongZ * x, f.Z + f.AlongZ * side * far + f.AlongX * x) < 2.6 || Up(side * (far + 1.5f), x) - Up(side * far, x) > 0.7f;
-            var far = 2f; while (far < 26 && sides.Any(x => Bank(far, x))) far += 0.5f; far += 0.5f;
-            // Where the bank is higher, so is this end, so that nobody stands before a step.
-            var y = wet + 0.5f; for (var k = -1f; k <= 4; k += 0.25f) y = Math.Max(y, sides.Max(x => Up(side * (far + k), x)) - 0.36f * Math.Max(0, k) + 0.12f);
-            // The ramp is as long as it takes to come down gently. Its end lies in the ground, or a foot would catch on the edge.
-            var length = 4f; while (length < 14 && y - Up(side * (far + length)) + 0.2f > 0.45f * length) length += 1;
-            var foot = (side * (far + length), Up(side * (far + length)) - 0.2f); if (side < 0) Floor(foot, (-far, y)); else Floor((far, y), foot); return (side * far, y);
-        }
-        var back = End(-1); var fore = End(1); Floor(back, fore); foreach (var x in new[] { 0.1f - half, half - 0.1f }) Beam(x, 0.14f, 0.14f, (back.Z, back.Y + 0.97f), (fore.Z, fore.Y + 0.97f), rail);
+        for (var i = 1; i < made.Line.Length; i++) Beam(0, half * 2, 0.3f, made.Line[i - 1], made.Line[i], wood);
+        foreach (var deck in made.Decks()) body.AddChild(new CollisionShape3D { Shape = new ConvexPolygonShape3D { Points = [.. deck.Points.Select(v => v.Seen())] } });
+        var (back, fore) = (made.Line[1], made.Line[2]); foreach (var x in new[] { 0.1f - half, half - 0.1f }) Beam(x, 0.14f, 0.14f, (back.Z, back.Y + 0.97f), (fore.Z, fore.Y + 0.97f), rail);
         AddChild(body); p.Things.Add(body);
     }
 

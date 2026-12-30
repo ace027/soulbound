@@ -17,6 +17,8 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? rui
     public Patch Patch => patch;
     public SeedLand? Wide => wide;
     public Solids Solid => solid;
+    /// <summary>What stands in the world beyond the hand-made ground.</summary>
+    public WideSolids? Beyond { get; } = wide is null ? null : new(wide);
 
     /// <summary>The height of the bare ground.</summary>
     public float Height(float x, float z) => ruin?.Spans(x, z) == true ? ruin.Floor : wide is not null && !Patch.Holds(x, z) ? wide.Height(x, z) : patch.Height(x, z);
@@ -29,12 +31,19 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? rui
         if (ruin?.Spans(x, z) == true) return -999; if (wide?.Water(x, z) is { } level) return level; var (gap, own) = patch.NearRiver(new(x, z)); return gap < Patch.RiverWidth + 6 ? own : -999;
     }
 
+    /// <summary>The first solid thing in the way, near Dawnwick or anywhere in the world. The ground isn't one.</summary>
+    private bool Meets(Vector3 from, Vector3 to, out float share, out Vector3 normal)
+    {
+        var any = solid.Hit(from, to, out share, out normal); if (Beyond is null || !Beyond.Hit(from, to, out var farther, out var other) || farther >= share) return any;
+        share = farther; normal = other; return true;
+    }
+
     /// <summary>The height of the first thing to stand on at or below a point: a floor, a bridge, a rock, or the ground.</summary>
     /// <param name="normal">Which way its face looks.</param>
     public float Floor(Vector3 from, out Vector3 normal)
     {
         var ground = Height(from.X, from.Z); var least = Math.Min(ground, from.Y - 0.01f);
-        if (solid.Hit(from, new(from.X, least, from.Z), out var share, out normal)) return from.Y + (least - from.Y) * share;
+        if (Meets(from, new(from.X, least, from.Z), out var share, out normal)) return from.Y + (least - from.Y) * share;
         normal = Normal(from.X, from.Z); return ground;
     }
 
@@ -44,7 +53,7 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? rui
     /// <summary>The first thing in the way from one point to another, the ground among them.</summary>
     public bool Hit(Vector3 from, Vector3 to, out Vector3 at)
     {
-        var any = solid.Hit(from, to, out var share, out _); at = from + (to - from) * share;
+        var any = Meets(from, to, out var share, out _); at = from + (to - from) * share;
         // The ground: step by step, and then ever closer.
         var way = at - from; var steps = (int)(Space.Length(Space.Flat(way)) / Stride) + 1; float free = 0;
         for (var i = 1; i <= steps; i++)
@@ -64,7 +73,7 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? rui
     public bool Passes(Vector3 from, Vector3 to, float tall)
     {
         const float knee = StepUp + 0.13f; var chest = 1.3f * tall;
-        bool Free(Vector3 a, Vector3 b) => solid.Clear(a with { Y = a.Y + knee }, b with { Y = b.Y + knee }) && solid.Clear(a with { Y = a.Y + chest }, b with { Y = b.Y + chest });
+        bool Free(Vector3 a, Vector3 b) => !Meets(a with { Y = a.Y + knee }, b with { Y = b.Y + knee }, out _, out _) && !Meets(a with { Y = a.Y + chest }, b with { Y = b.Y + chest }, out _, out _);
         if (Free(from, to)) return true;
         var way = Space.Flat(to - from); var far = Space.Length(way); if (far < 0.05f) return false; var side = new Vector3(way.Z, 0, -way.X) / far; var middle = (from + to) / 2;
         foreach (var off in (ReadOnlySpan<float>)[0.4f, -0.4f, 0.9f, -0.9f]) if (Free(from, middle + side * off) && Free(middle + side * off, to)) return true;
