@@ -104,4 +104,16 @@ public class TableTests
         var link = new Link(Given.Content, Given.Map, 77, "One", "human"); using (var line = new UdpLine(link, new IPEndPoint(IPAddress.Loopback, server.Port))) for (var i = 0; i < 600 && !link.Ready; i++) { line.Hear(); link.Pass(UdpLine.Here); line.Talk(); await Task.Delay(10); }
         Volatile.Write(ref stop, true); await running; Assert.True(link.Ready); Assert.Equal("One", link.Me!.Value.Name); Assert.True(IPAddress.IsLoopback(server.Address));
     }
+
+    [Fact]
+    public void AGameThatStuttersIsNeverPutBack()
+    {
+        // The body lunges at its target within one long frame, and has to stop in front of it.
+        var strikes = 0; for (ulong seed = 1; seed <= 8; seed++)
+        {
+            var t = new Table(Given.Content, new Bout("Boars", "dire_boar", 3).On(Given.Map), Network.Usual, seed, "power_strike") { Stutters = 0.1 }; var ada = t.Sit("Ada", "human", seed, true); t.Run(40, () => t.Region.Beasts.TrueForAll(b => !b.Foe.Alive));
+            strikes += ada.Hits.GetValueOrDefault("power_strike"); Assert.True(t.Region.RefusedSteps == 0, $"seed {seed}: {string.Join(", ", t.Region.RefusedWhy)}");
+        }
+        Assert.True(strikes > 10, $"{strikes}");
+    }
 }
