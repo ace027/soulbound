@@ -12,7 +12,7 @@ public sealed class SavedGame
     /// <summary>Raise this with any change an older version of the game must not touch, a new part included, because it would write the save again without it.</summary>
     public const ushort Format = 14;   // 2 came with the last killer in the soul, 3 with things to carry, 4 with status effects and drinks, 5 with the people a life has met, 6 with stamina and hiding, 7 with reputation, legacy and karma from deeds, 8 with gathering, crafting and food, 9 with quests, 10 with beasts, 11 with wrongs to make right and the dead, 12 with those who take their places and bounty patrols, 14 with a world for every life
     /// <summary>The version of the running play: the fight, the dungeon, and where everyone in the game's world is. They point to the same creatures, so they are saved as one part. Raise it when any of them saves something new, and read that only <c>if (k.Since(...))</c>.</summary>
-    public const byte PlayFormat = 21;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt, 4 stamina and falls, 5 the dice critical hits fall by, 6 the dangers of the land, 7 deep water, 8 who in the fight serves a faction, was struck or gave up, 9 what ended a life when no creature did, 10 gathering, work and potion effects, 11 quests, those who come along, and raids, 12 what companions are doing, 13 people of the town in a fight, and those who come for a bounty, 14 traps, 15 a hand in something that isn't theirs, 16 the marks of spells and what reactions leave on the ground, 17 a trail being laid, and spells that go through or burst, 18 what general skills are doing, 19 weaves in items and the work of setting them, 20 what the senses have counted, 21 how the birthright grows
+    public const byte PlayFormat = 22;   // 2 added arrows, what a swing is worth, and what lies on the ground, 3 status effects, healing and the belt, 4 stamina and falls, 5 the dice critical hits fall by, 6 the dangers of the land, 7 deep water, 8 who in the fight serves a faction, was struck or gave up, 9 what ended a life when no creature did, 10 gathering, work and potion effects, 11 quests, those who come along, and raids, 12 what companions are doing, 13 people of the town in a fight, and those who come for a bounty, 14 traps, 15 a hand in something that isn't theirs, 16 the marks of spells and what reactions leave on the ground, 17 a trail being laid, and spells that go through or burst, 18 what general skills are doing, 19 weaves in items and the work of setting them, 20 what the senses have counted, 21 how the birthright grows, 22 a rune being carved
     private const int HashBytes = 32;
     private static readonly byte[] Magic = "SOULBOUND"u8.ToArray();
 
@@ -49,7 +49,7 @@ public sealed class SavedGame
             var at = new DateTime(r.ReadInt64(), DateTimeKind.Utc); var soul = SavedSoul.Read(c, Part(r)); var life = r.ReadBoolean() ? LifeFrom(c, Part(r)) : null;
             var parts = new Dictionary<string, byte[]>(); for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); parts[name] = Part(r); if (parts[name] is [var made, ..] && made > Newest(name)) throw new NewerSaveException(); }
             if (life is not null && parts.TryGetValue(TownsPart, out var towns)) Keeper.Load(c, towns, PlayFormat, life.Towns.Keep);
-            Known(c, soul, life);
+            Known(c, soul, life); life?.BelongTo(soul);
             return new SavedGame { SavedAtUtc = at, Soul = soul, Life = life, Parts = parts };
         }
         catch (Exception e) when (e is EndOfStreamException or ArgumentException or FormatException or DecoderFallbackException) { throw new InvalidDataException("the saved soul makes no sense", e); }
@@ -69,7 +69,7 @@ public sealed class SavedGame
     {
         void Has(bool known, string id) { if (!known) throw new UnknownContentException(id); }
         foreach (var id in soul.PendingEchoes) Has(c.Skills.ContainsKey(id), id);
-        if (soul.PendingBirthright is { } echo) Has(c.Birthrights.ContainsKey(echo), echo); if (soul.PendingTitle is { } title) Has(c.Titles.ContainsKey(title), title);
+        if (soul.PendingBirthright is { } echo) Has(c.Birthrights.ContainsKey(echo), echo); if (soul.PendingTitle is { } title) Has(c.Titles.ContainsKey(title), title); foreach (var id in soul.Story.Kept) Has(c.RaceSkills.ById.ContainsKey(id), id);
         if (life is null) return;
         Has(Areas.Knows(c, life.CurrentRegion), life.CurrentRegion);
         foreach (var form in life.FormsTaken.Append(life.FormId)) Has(form == life.Race.Id || life.Race.Forms.Exists(f => f.Id == form), form);
