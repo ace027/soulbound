@@ -24,6 +24,9 @@ public sealed class RaceRecord
     public bool Dose { get; set; }
     /// <summary>The object that a skill lets it rise at, such as a phylactery, exists.</summary>
     public HashSet<string> Has { get; } = [];
+    /// <summary>Skills learned from the fallen, and copied ones that stay for the rest of the life.</summary>
+    public HashSet<string> Absorbed { get; } = [];
+    public HashSet<string> Copies { get; } = [];
 }
 
 /// <summary>Where a body is and what happens around it, as far as race skills ask. The caller knows the world.</summary>
