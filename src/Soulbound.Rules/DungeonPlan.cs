@@ -102,8 +102,8 @@ public sealed class DungeonPlan
     public double Length => _rooms[^1].Z + _rooms[^1].Deep / 2 + _rooms[0].Deep / 2;
 
     /// <summary>Whether somebody lives behind the door of a place.</summary>
-    public static bool Under(WorldPlace p) => p.Kind is PlaceKind.Dungeon or PlaceKind.Caves;
-    /// <summary>Whether there is a door at all: also the ways down to the Underdeep have one, at each end.</summary>
+    public static bool Under(WorldPlace p) => p.Kind is PlaceKind.Dungeon or PlaceKind.Knot or PlaceKind.Caves;
+    /// <summary>Whether there is a door at all, in a knot only once a core has grown there (<see cref="Cores.Stands"/>): also the ways down to the Underdeep have one, at each end.</summary>
     public static bool HasDoor(WorldPlace p) => Under(p) || p.Kind == PlaceKind.CaveMouth;
     /// <summary>The other end of a way down.</summary>
     public static WorldPlace OtherEnd(WorldGround g, WorldPlace p) { var up = p.Id.StartsWith(WorldGround.Foot, StringComparison.Ordinal); var id = up ? WorldGround.Mouth + p.Id[WorldGround.Foot.Length..] : WorldGround.Foot + p.Id[WorldGround.Mouth.Length..]; return g.Places.First(q => q.Id == id); }

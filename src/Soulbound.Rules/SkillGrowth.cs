@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 // Main tab, "Skill growth": usage-driven evolution, fusion, conflicts, dormancy. The links are in growth.json, the conflict in magic.json.
-// The played game grows, puts to sleep and weakens by these rules. Nothing uses fusion yet. The simulator keeps its own way (LifeEngine.EvolveSkills), with two trials for what is different here.
+// The played game grows, puts to sleep and weakens by these rules. It fuses only where a player says so. The simulator keeps its own way (LifeEngine.EvolveSkills), with two trials for what is different here.
 
 public sealed class GrowthSet
 {
