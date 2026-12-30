@@ -71,6 +71,20 @@ public partial class Main
                 "grow-flare" => Grown(seconds ?? 7, 3, 4, [(0.8f, "light_flare"), (4, "light_flare")]), "grow-radiant" => Grown(seconds ?? 8, 4, 4, [(0.8f, "radiant_burst"), (4.4f, "radiant_burst")]), "grow-bar" => Grown(seconds ?? 15, 3, 10, [(1, "flame_burst"), (4, "searing_lance"), (7.5f, "radiant_burst"), (11, "flame_burst")], hour: 18.3),
                 "dark-umbra" => Grown(seconds ?? 6, 1, 11, [(0.6f, "umbra_bolt"), (3, "umbra_bolt")]), "dark-poison" => Grown(seconds ?? 6, 1, 11, [(0.6f, "poison_bolt")]), "dark-necrotic" => Grown(seconds ?? 6, 1, 11, [(0.6f, "necrotic_bolt"), (3, "necrotic_bolt")], health: 0.4f),
                 "dark-both" => Opposed(seconds ?? 11, sleeps: false), "dark-asleep" => Opposed(seconds ?? 7, sleeps: true), "dark-page" => PutToSleep(seconds ?? 14), "card-grow" => Card(seconds ?? 21, "grow", 1), "card-killed" => Card(seconds ?? 12, "killed"), "card-steal" => Card(seconds ?? 16, "steal"), "card-fights" => Card(seconds ?? 22, "fights", 1), "card-cheat" => Card(seconds ?? 22, "cheat", 3),
+                "sword-spell" => SwordSpell(seconds ?? 5), "enchant-page" => EnchantPage(seconds ?? 11), "sword-charges" => SwordCharges(seconds ?? 7), "sword-shrine" => SwordFills(seconds ?? 6), "sword-ready" => SwordReady(seconds ?? 5),
+                "weak-light" => WeakLight(seconds ?? 7), "weak-crit" => WeakCrit(seconds ?? 7), "weak-moves" => WeakMoves(seconds ?? 5), "weak-page" => WeakPage(seconds ?? 7),
+                "gift-choice" => GiftChoice(seconds ?? 7, 0, "featherstep", "lucky_break", "cats_fall"), "gift-jump" => GiftJump(seconds ?? 5), "gift-card" => GiftCard(seconds ?? 11), "gift-glide" => GiftGlide(seconds ?? 5, wide: false), "gift-wall" => GiftWall(seconds ?? 8), "gift-land" => GiftGlide(seconds ?? 6, wide: true),
+                "road-fall" => RoadFall(seconds ?? 9), "road-human" => RoadBody("human", seconds ?? 3), "road-elf" => RoadBody("elf", seconds ?? 3), "road-slime" => RoadBody("slime", seconds ?? 3), "road-page" => RoadPage(seconds ?? 7),
+                "lair-storm" => LairView("storm_king", seconds ?? 5, 11), "lair-warlord" => LairView("warlord_of_ten_banners", seconds ?? 5, 10), "lair-regent" => LairView("bone_regent", seconds ?? 5, 8), "lair-dragon" => LairView("old_dragon", seconds ?? 5, 9), "lair-wyrm" => LairView("glass_wyrm", seconds ?? 5, 10), "lair-evening" => LairView("storm_king", seconds ?? 14, 17.5, 0.9f),
+                "boss-mark" => BossMarks(seconds ?? 21), "boss-storm" => BossStorm(seconds ?? 16), "boss-hunt" => BossHunt(seconds ?? 18), "boss-banner" => BossBanner(seconds ?? 13), "boss-grave" => BossGrave(seconds ?? 16), "boss-wyrm" => WyrmHunts(seconds ?? 15, stops: true), "boss-fall" => BossFalls(seconds ?? 16),
+                "dice-card" => GiftChoice(seconds ?? 8, 1, "featherstep", "loaded_dice", "cats_fall"), "dice-key" => DiceKey(seconds ?? 9), "dice-hit" => DiceHit(seconds ?? 4), "dice-find" => DiceFind(seconds ?? 8), "dice-end" => DiceEnd(seconds ?? 5),
+                "sense-sky" => SenseSky(seconds ?? 6), "sense-map" => SenseMap(seconds ?? 10), "sense-sign" => SenseSign(seconds ?? 7), "sense-food" => SenseFood(seconds ?? 7), "sense-view" => SenseView(seconds ?? 6),
+                "will-page" => WillPage(seconds ?? 7, 1, "strike", "swift", 3.4f), "will-form" => WillPage(seconds ?? 7, 1, "lunge", "swift", 0, (1.9f, "form:strike"), (3.1f, "form:flurry"), (4.4f, "form:sweep")), "will-intent" => WillPage(seconds ?? 7, 1, "sweep", "swift", 0, (1.7f, "intent:sever"), (3, "intent:pierce"), (4.4f, "intent:crush")),
+                "will-forms" => WillPage(seconds ?? 16, 4, "strike", "sever", 0, (6.2f, "form:strike"), (7.4f, "form:flurry"), (8.8f, "form:sweep"), (10.2f, "form:lunge"), (12, "form:counter"), (13.2f, "form:stance"), (14.4f, "form:projection")),
+                "will-intents" => WillPage(seconds ?? 15, 4, "sweep", "swift", 0, (4.4f, "intent:sever"), (5.2f, "intent:crush"), (6, "intent:pierce"), (6.8f, "intent:ward"), (7.6f, "intent:swift"), (8.6f, "intent:steel"), (10.8f, "+intent:sever"), (12.4f, "+intent:crush")),
+                "will-group" => WillSweep(seconds ?? 5, 0), "will-fifth" => WillSweep(seconds ?? 6, 4), "will-three" => WillThree(seconds ?? 15), "will-counter" => WillCounter(seconds ?? 17), "will-stance" => WillStance(seconds ?? 15), "will-cut" => WillCut(seconds ?? 13), "will-surge" => WillSurge(seconds ?? 12),
+                "will-dungeon" => WillDungeon(seconds ?? 16), "will-aura" => WillAura(seconds ?? 13), "will-evening" => WillEvening(seconds ?? 12), "card-will" => Card(seconds ?? 12, "will", 3),
+                "wyrm-run" => WyrmHunts(seconds ?? 9, stops: false), "wyrm-still" => WyrmLost(seconds ?? 6), "wyrm-hit" => WyrmOpen(seconds ?? 5), "wyrm-wait" => WyrmWait(seconds ?? 6), "card-bosses" => Card(seconds ?? 21, "bosses", 1),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             Closing.Quit(GetTree());
@@ -83,24 +97,27 @@ public partial class Main
     /// <summary>Stage something without drawing it.</summary>
     private async Task Prepare(float seconds, Func<Intent>? want = null)
     {
-        RenderingServer.RenderLoopEnabled = false;
+        RenderingServer.RenderLoopEnabled = false; if (Rough > 1) GetViewport().Disable3D = true;   // while it films, Godot draws even what nobody asked for
         var beat = Math.Max(Beat, Step()); for (var t = 0f; t < seconds; t += beat) { Tick(beat, want?.Invoke() ?? new Intent()); await Frame(); }
-        RenderingServer.RenderLoopEnabled = true;
+        RenderingServer.RenderLoopEnabled = true; GetViewport().Disable3D = false;
     }
+
+    /// <summary>A rough film draws only one picture out of so many: "--clip-every=30".</summary>
+    private static int Rough => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--clip-every=")) is { } n ? int.Parse(n[13..]) : 1;
 
     /// <param name="each">Called every frame after the world has moved, with how far through the shot it is, from 0 to 1.</param>
     private async Task Film(float seconds, Action<float> each, Func<Intent>? want = null, Func<bool>? until = null, bool show = false, bool heal = true)
     {
         var hud = show || _clipHud || OS.GetCmdlineUserArgs().Contains("--hud"); var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); ulong first = 0;
         if (hud) { Enlarge(1060); if (GetWindow().Size.X < GetWindow().Size.Y) { _hud.MakeUpright(); _camera.Lean = 0.08f; } }
-        var every = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--clip-every=")) is { } n ? int.Parse(n[13..]) : 1;   // a rough film draws only some of its pictures
+        var every = Rough;
         const int settle = 4;   // the first pictures after a cut still show the old place
         for (var i = -settle; i < frames && until?.Invoke() != true; i++)
         {
             if (i == 0) first = Engine.GetProcessFrames();
             if (heal) { Heal(); if ((frames - i) * dt > 1.5f) foreach (var c in _creatures) if (c.Angry && c.Foe.Alive) c.Foe.Hp = Math.Max(c.Foe.Hp, c.Foe.MaxHp * 0.7); }   // a staged fight lasts until just before the cut
             if (i >= 0) Tick(dt, want?.Invoke() ?? new Intent());
-            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _techniques is null && _skills is null && _arming is null && _quests is null && _craft is null && _tending is null && _map is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); Watch(i, i * dt); if (every > 1) RenderingServer.RenderLoopEnabled = i <= 0 || i % every == 0; await Frame();
+            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _skills is null && _arming is null && _quests is null && _craft is null && _enchant is null && _techniques is null && _tending is null && _map is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); Watch(i, i * dt); if (every > 1) { var drawn = i <= 0 || i % every == 0; RenderingServer.RenderLoopEnabled = drawn; GetViewport().Disable3D = i > 0 && i % every > 2 && i % every < every - 2; } await Frame();
         }
         GD.Print($"CLIP {first} {Engine.GetProcessFrames() - 1}");
     }
