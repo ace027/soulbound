@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-// Battle Will tab: Warrior stats, Surge, Pressure, Imbuing, Will ranks, Will across the races, Mastering both. Numbers are in will.json. Nothing in the played game or the simulator uses this yet.
+// Battle Will tab: Warrior stats, Surge, Pressure, Imbuing, Will ranks, Will across the races, Mastering both. Numbers are in will.json. The played game uses it through LiveWill.cs.
 
 /// <summary>What a life has to remember for this. Whoever connects it to the game saves it with the life.</summary>
 public sealed class WillRecord
@@ -9,6 +9,10 @@ public sealed class WillRecord
     public Dictionary<string, double> ByFamily { get; } = [];
     /// <summary>How often each built technique has landed, by its id.</summary>
     public Dictionary<string, int> Landed { get; } = [];
+    /// <summary>The technique being tried out. After it has landed often enough it is a skill.</summary>
+    public string? Trying { get; set; }
+    /// <summary>What this life has been told of once: that it can Surge or imbue, and that its soul pulls two ways.</summary>
+    public HashSet<string> Told { get; } = [];
 }
 
 /// <summary>Why something can't be done with Will.</summary>
@@ -29,9 +33,27 @@ public sealed class WillArts(LifeState life, SkillGrowth growth, WillRecord reco
     private int _inRow;
     private bool _half, _pressed, _clashed;
 
+    /// <summary>For test starts and measurements: bring a life to a Will rank without putting anything else on its skill bar. It masters the Will skills it knows, and what is missing counts as mastery of one that was used up.</summary>
+    public static void Train(LifeState life, int rank)
+    {
+        bool There() => LifeEngine.Rank(life, "will") >= rank;
+        foreach (var s in life.Skills.Values.Where(s => life.Content.Skills[s.Id].System == "will")) { s.Points = 1e6; while (s.Level < 10 && !There()) s.Level++; }
+        for (var more = 1; more <= 1000 && !There(); more++) life.Growth.UsedUp["tech:stance:ward"] = new(more, "power_strike");
+    }
+
     public WillRecord Record => record;
     public int Rank => growth.Rank("will");
     private bool HasBody => !Rules.Races.NoBody.Contains(Category);
+
+    /// <summary>What runs right now, saved with the fight.</summary>
+    internal void Keep(Keeper k) { _surgeUntil = k.It(_surgeUntil); _imbuedUntil = k.It(_imbuedUntil); _inRow = k.It(_inRow); _half = k.It(_half); _pressed = k.It(_pressed); _clashed = k.It(_clashed); }
+    /// <summary>Show what a region says: until when it surges, and the weapon is imbued.</summary>
+    internal void Show(double surge, double imbued) { _surgeUntil = surge; _imbuedUntil = imbued; }
+    internal double SurgeEnds => _surgeUntil;
+    public double SurgeSecondsLeft(double now) => Math.Max(0, _surgeUntil - now);
+    public double ImbuedSecondsLeft(double now) => Math.Max(0, _imbuedUntil - now);
+    /// <summary>Seconds until another Surge can begin, once this one is over.</summary>
+    public double SurgeRest(double now) => Math.Max(0, _surgeUntil + Rules.Surge.RestSeconds - now);
 
     // ---- the warrior's stats --------------------------------------------------------------
 
@@ -52,6 +74,7 @@ public sealed class WillArts(LifeState life, SkillGrowth growth, WillRecord reco
     public double WillForKill => Rules.Races.WillPerKill.GetValueOrDefault(Category) * Drive;
     public double WillForGuardingAnAlly => Rules.Gains.GuardedAlly * Drive;
     /// <summary>What the armor adds when a technique lands.</summary>
+    public double WillFromArmor(TechniquePlan landed) => WillFromArmor(landed.Technique);
     public double WillFromArmor(WillTechnique landed) => life.Belongings?.Suit is { } suit && Rules.Gains.Armor.TryGetValue(suit.Kind, out var gain) && landed.Intents.Any(gain.Intents.Contains) ? gain.Will * Drive : 0;
     /// <summary>Will a second while one of these foes fights: it is of a high tier, or far above this life's level.</summary>
     public double WillFrom(IEnumerable<(string Tier, int Level)> foes) => foes.Any(f => Rules.Gains.StrongerFoeTiers.Contains(f.Tier) || f.Level >= life.LifeLevel + Rules.Gains.StrongerFoeLevels) ? Rules.Gains.StrongerFoePerSecond * Drive : 0;
@@ -112,7 +135,7 @@ public sealed class WillArts(LifeState life, SkillGrowth growth, WillRecord reco
     public bool CutsSpell(TechniquePlan plan, int needs, double meters, double now) =>
         plan.CutsSpells && Imbued(now) && Discipline(now) >= needs && (plan.Technique.Form != "projection" || Rank >= Rules.Imbuing.AlwaysRank && meters <= Rules.Imbuing.CutsFarMeters);
     /// <summary>Cut the spell of this foe. It counts as control on it, so nobody can be kept from casting for good.</summary>
-    public bool Cut(TechniquePlan plan, int needs, double meters, Ailing foe, double now) => CutsSpell(plan, needs, meters, now) && foe.Interrupt(_c.Config.Spec.Status, now);
+    public bool Cut(TechniquePlan plan, int needs, double meters, Ailing foe, double now, double? foeNow = null) => CutsSpell(plan, needs, meters, now) && foe.Interrupt(_c.Config.Spec.Status, foeNow ?? now);
     /// <summary>The Discipline it takes: the energy of the hottest mote.</summary>
     public static int NeedsFor(Weave w) => w.Core.Max(p => p.Energy);
     public int NeedsFor(CreatureDef caster) => Rules.Discipline.ByTier[caster.Tier];

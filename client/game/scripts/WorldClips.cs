@@ -16,13 +16,10 @@ public partial class Main
     private WideLand Wide => _world.Wide ?? throw new InvalidOperationException("This shot needs the world of a seed.");
     private Vector2 PlaceAt(WorldPlace p) => Wide.Here(p.X, p.Z);
 
-    private bool _labeled;
     /// <summary>A life in the world of that seed, with the land around the camera there in every picture.</summary>
     private void In(ulong seed)
     {
         _worlds = true; var life = Holding(null); life.World = new LifeWorld(seed, WorldGround.Version); BeginLife(life); _world.Far!.Patient = true;
-        if (_labeled) return; _labeled = true; var layer = Over(20); var words = Hud.Text(Hud.Strong, 22, Hud.Gold); words.Text = Ui.Word(_content, "film.test_mode"); words.HorizontalAlignment = HorizontalAlignment.Center;
-        Ui.Pin(Ui.Fill(layer, new Control { MouseFilter = Control.MouseFilterEnum.Ignore }), words, 0.5f, 0, new Vector2(-150, 14), new Vector2(300, 30));
     }
 
     /// <summary>Stand somewhere far off, once the ground and the town there are solid.</summary>
@@ -82,7 +79,8 @@ public partial class Main
     /// <summary>Keeps to a line on the ground.</summary>
     private Func<Intent> Along(IReadOnlyList<Vector2> line, float pace = 1)
     {
-        var next = 1; return () => { var here = new Vector2(_player.Position.X, _player.Position.Z); while (next < line.Count && here.DistanceTo(line[next]) < 2) next++; if (next >= line.Count) return new Intent(); var way = (line[next] - here).Normalized(); return new Intent { Move = new Vector3(way.X, 0, way.Y) * pace }; };
+        var next = 1; var last = Vector2.Inf; var around = 0f; return () => { var here = new Vector2(_player.Position.X, _player.Position.Z); if (around <= 0 && here.DistanceTo(last) < Step() * 0.5f) around = 0.6f; last = here; around -= Step();   // a lamp post is in the way
+            while (next < line.Count && here.DistanceTo(line[next]) < 2) next++; if (next >= line.Count) return new Intent(); var way = (line[next] - here).Normalized().Rotated(around > 0 ? 1.1f : 0); return new Intent { Move = new Vector3(way.X, 0, way.Y) * pace }; };
     }
 
     /// <summary>A piece of the longest road, on foot. Nobody gets in the way.</summary>
@@ -99,7 +97,7 @@ public partial class Main
     {
         In(FirstWorld); Light(17); Quiet(); await Drawn(); foreach (var town in Wide.Towns.Where(x => x.Place.Kind == PlaceKind.Haven).Take(3)) _fight.Visit(town.Place.Id); _fight.Life.Motes = 60; Stand(_world.On(0, 9), Mathf.Pi); await Prepare(0.4f); _camera.Release(); _camera.Distance = 5; _camera.Pitch = -0.15f; _camera.Yaw = Mathf.Pi + 0.35f; _camera.Snap(_player.Position, _world);
         var opened = -1f; var gone = -1f; var t = 0f; var walked = 0f; var arrived = false; _fight.LeyTaken += _ => { arrived = true; };
-        await Film(seconds, _ => { t += Step(); if (_map is not null && gone < 0) { if (opened < 0) opened = t; if (t > opened + 3.6f) { gone = t; var to = _map.Ways.Keys.Last(); Follow(to); } } else if (_map is null) Follow(arrived ? _player.Yaw + 0.5f : Mathf.Pi + 0.35f, 0); }, () =>
+        await Film(seconds, _ => { t += Step(); if (_map is not null && gone < 0) { if (opened < 0) opened = t; if (t > opened + 1.8f) _map.Ways.Values.Last().GrabFocus(); if (t > opened + 3.6f) { gone = t; var to = _map.Ways.Keys.Last(); Follow(to); } } else if (_map is null) Follow(arrived ? _player.Yaw + 0.5f : Mathf.Pi + 0.35f, 0); }, () =>
         {
             if (arrived) { if (_arrived >= 0) return new Intent(); walked += Step(); return walked > 1.2f && walked < 6 ? new Intent { Move = _player.Facing * 0.6f } : new Intent(); }
             if (gone >= 0 || opened >= 0) return new Intent(); if (new Vector2(_player.Position.X, _player.Position.Z).Length() > 3.2f) return new Intent { Move = Vector3.Forward * 0.6f }; return new Intent { Use = t > 2.5f };
@@ -115,14 +113,6 @@ public partial class Main
         await Settle(middle + new Vector2(0, 38), Mathf.Pi); await Prepare(1.5f); var herd = OfHerd(group.Number).ToList(); if (herd.Count == 0) throw new InvalidOperationException($"No {creature} came.");
         var tall = herd[0].Kind.Bulk; var back = 3 + tall * 3.4f; var at = herd.Aggregate(Vector3.Zero, (a, c) => a + c.Position) / herd.Count + Vector3.Up * (0.6f + tall * 0.6f);
         await Film(seconds, k => { _player.Visible = false; var a = Mathf.Lerp(0.5f, 1.0f, k); var eye = at + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * back; eye.Y = Math.Max(at.Y + 0.5f, _world.Height(eye.X, eye.Z) + 1.1f); _camera.Look(eye, at, Lens(46)); });
-    }
-
-    /// <summary>Along the road and through the gate of a town where nobody lives yet, to its square.</summary>
-    private async Task EmptyTown(float seconds)
-    {
-        In(FirstWorld); Light(16); Quiet(); var town = Wide.Towns.First(x => x.Place.Kind == PlaceKind.Haven); var middle = PlaceAt(town.Place); var way = Wide.Earth.Ways.First(w => w.Road && (w.From == town.Place.Id || w.To == town.Place.Id)); var line = LineOf(way, town.Place).TakeWhile(p => p.DistanceTo(middle) < 76).Reverse().Where(p => p.DistanceTo(middle) > 7).ToList(); line.Add(middle + (line[^1] - middle).Normalized() * 8);
-        await Settle(line[0], YawOf(new Vector3(line[2].X - line[0].X, 0, line[2].Y - line[0].Y))); Quiet(); _camera.Release(); _camera.Distance = 5; _camera.Pitch = -0.08f; _camera.Yaw = _player.Yaw; _camera.Snap(_player.Position, _world);
-        await Film(seconds, k => { Follow(_player.Yaw + Mathf.Lerp(0.1f, 0.45f, k), 0); _camera.Fov = Lens(60); }, Along(line, 0.85f), show: true);
     }
 
     // ---- from one world to the next -------------------------------------------------------

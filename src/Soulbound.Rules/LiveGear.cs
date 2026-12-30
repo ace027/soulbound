@@ -62,8 +62,8 @@ public sealed partial class LiveCombat
 
     // ---- spells ------------------------------------------------------------------------
 
-    /// <summary>How well a spell holds together, from 0 to 1: its weave, less what armor takes. What isn't there is the chance that the cast goes wrong.</summary>
-    public double StabilityOf(string id) => _c.Skills[id].Weave is { } w ? _c.Magic.StabilityOf(w, -Outfit.Fizzle(Life)) : Grown(id) is { } grown ? _c.Magic.StabilityOf(grown.Skill.Weave!, -Outfit.Fizzle(Life)) : Math.Clamp(1 - Outfit.Fizzle(Life), 0, 1);
+    /// <summary>How well a spell holds together, from 0 to 1: its weave, less what armor takes, and less while magic and Will pull the soul two ways and there is much Will. What isn't there is the chance that the cast goes wrong.</summary>
+    public double StabilityOf(string id) => (_c.Skills[id].Weave ?? Grown(id)?.Skill.Weave) is { } w ? _arts.StabilityOf(w, Will / MaxWill, -Outfit.Fizzle(Life)) : Math.Clamp(1 - Outfit.Fizzle(Life), 0, 1);
 
     /// <summary>Whether a spell holds together now: what becomes of its power, and 0 if it came apart. One that goes wrong can hurt its caster. The dice are only thrown where they could fall badly.</summary>
     private double CastEnds(string id)

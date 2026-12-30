@@ -117,6 +117,11 @@ public sealed class Body(Link link, Map map)
 
     private bool Skill()
     {
+        if (WillPlaces.All.Contains(_skill) || Fight.IsStance(Fight.SkillOf(_skill)))   // no blow, so it breaks nothing off
+        {
+            var stood = Fight.StartSkill(_skill, []); if (stood == SkillUse.Busy) return false; _wantSkill = 0; if (stood != SkillUse.Started) return false;
+            link.Press(Press.Skill, Input.Nobody, _skill); return true;
+        }
         if (Fight.ReachOf(_skill) > 0)
         {
             var flare = Fight.IsFlare(_skill); var heard = link.Beasts.Where(b => b.Solid && (b.Angry || flare && b.Foe.Def.AttacksFirst(Fight.Life)) && Vector2.Distance(b.At, At) - (flare ? b.Kind.Bulk : 0) < Fight.ReachOf(_skill)).Select(b => b.Foe).ToList(); var use = Fight.StartSkill(_skill, heard); if (use == SkillUse.Busy) return false;
@@ -133,7 +138,7 @@ public sealed class Body(Link link, Map map)
             if (Fight.StartSkill(_skill, []) is var cast && cast == SkillUse.Busy) return false; _wantSkill = 0; if (cast != SkillUse.Started) return false;
             _swing = null; link.Press(Press.Skill, Input.Nobody, _skill); return true;
         }
-        if (Nearest(_n.StrikeFrom) is not { } target) { _wantSkill = 0; return false; }
+        if (Nearest(_n.StrikeFrom + (float)(Fight.StartsFarther(_skill) + (Fight.IsWave(_skill) ? Fight.ReachesFarther(_skill) : 0))) is not { } target) { _wantSkill = 0; return false; }
         var began = Fight.StartSkill(_skill, [target.Foe]); if (began == SkillUse.Busy) return false;
         _wantSkill = 0; if (began != SkillUse.Started) return false;
         _swing = null; _wantSwing = 0; var lands = _n.Strike(_skill); var by = (float)Fight.CurrentTechnique!.Sooner; _strike = (target, 0, (float)Fight.CurrentTechnique.Seconds, lands.Wind * by, lands.At * by); Yaw = Flat.YawTo(target.At - At); link.Press(Press.Skill, target.View.Number, _skill);
@@ -148,7 +153,7 @@ public sealed class Body(Link link, Map map)
     {
         var (foe, before, seconds, wind, hit) = strike; var age = before + dt; _strike = age >= seconds ? null : strike with { Age = age }; if (age >= hit && before < hit) hurry = true;
         if (age < wind && foe.Solid) Yaw = Flat.Turn(Yaw, Flat.YawTo(foe.At - At), 9, dt);
-        if (!foe.Solid || age < wind - 0.12f || age > hit) return Vector2.Zero;
+        if (!foe.Solid || age < wind - 0.12f || age > hit || Fight.CurrentTechnique is { } own && Fight.IsWave(own.Id)) return Vector2.Zero;
         return Flat.Facing(Yaw) * MathF.Min(MathF.Max(0, Vector2.Distance(foe.At, At) - foe.Kind.Bulk - 0.75f) / MathF.Max(hit - age, 0.03f), 22);
     }
 }
