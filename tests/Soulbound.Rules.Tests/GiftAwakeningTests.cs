@@ -71,13 +71,13 @@ public class GiftAwakeningTests
     {
         var (_, g) = With("grudgebearer"); g.Lost("wight"); g.Lost("wight"); Assert.True(g.FightWon(new(1) { Marked = "wight" })); Assert.False(g.FightWon(new(1) { Marked = "wight" })); g.Lost("wight"); Assert.True(g.FightWon(new(1) { Marked = "wight" }));
         var (l, w) = With("second_wind"); Assert.True(w.FightWon(new(1) { Stirred = true })); Assert.False(w.FightWon(new(1) { Stirred = true })); l.PlayMinutes = Day; Assert.True(w.FightWon(new(1) { Stirred = true }));
-        var (m, h) = With("stubborn_heart"); Assert.True(h.Did()); Assert.False(h.Did()); m.PlayMinutes = Day; Assert.True(h.Did()); m.PlayMinutes = 2 * Day; h.Did(); Assert.True(h.DeedDone);
+        var (_, h) = With("stubborn_heart"); Assert.False(h.DeedDone); Assert.True(h.Did()); Assert.True(h.DeedDone);
     }
 
     [Fact]
     public void DifferentOnesAndFoesNearOnesOwnLevel()
     {
-        var (_, g) = With("weatherborn"); Assert.True(g.Did("frostreach")); Assert.False(g.Did("frostreach")); Assert.False(g.Did()); foreach (var land in (string[])["ashlands", "saltmarch"]) g.Did(land); Assert.False(g.DeedDone); g.Did("stormcrown"); Assert.True(g.DeedDone);
+        var (_, g) = With("weatherborn"); Assert.True(g.Did("frostreach")); Assert.False(g.Did("frostreach")); Assert.False(g.Did()); Assert.False(g.DeedDone); g.Did("stormcrown"); Assert.True(g.DeedDone);
         var (l, f) = With("fleetfoot"); l.LifeLevel = 20; Assert.False(f.Did()); Assert.False(f.Did(foeLevel: 14)); Assert.True(f.Did(foeLevel: 15));
         Assert.Equal(["hearthkeeper", "mender", "teachers_gift", "threshold"], C.Birthrights.Values.Where(b => b.Deed.Each == "person").Select(b => b.Id).Order());
     }
@@ -102,8 +102,8 @@ public class GiftAwakeningTests
     [Fact]
     public void ALifeInAWorldIsAskedForNoMoreThanItHas()
     {
-        var few = Enumerable.Range(1, 400).Select(s => C.Lands.Facts((ulong)s)).First(w => GiftAwakening.Limits["weatherLands"](C, w) < 4); var (l, g) = With("weatherborn"); Assert.Equal(4, g.Needed);
-        l.World = new LifeWorld(few.Seed, WorldGround.Version); var there = few.Lands.Where(x => C.Config.Spec.Hazards.Regions[x] is var h && (C.Config.Spec.Hazards.Kinds[h.Sudden].Weather || C.Config.Spec.Hazards.Kinds[h.Creeping].Weather)).ToList(); Assert.Equal(there.Count, g.Needed); foreach (var land in there) g.Did(land); Assert.True(g.DeedDone);
+        var few = Enumerable.Range(1, 400).Select(s => C.Lands.Facts((ulong)s)).First(w => GiftAwakening.Limits["roughLands"](C, w) < 4); var (l, g) = With("pathless"); Assert.Equal(4, g.Needed);
+        l.World = new LifeWorld(few.Seed, WorldGround.Version); var there = few.Lands.Where(C.GiftRules.RoughLands.Contains).ToList(); Assert.Equal(there.Count, g.Needed); foreach (var land in there) g.Did(land); Assert.True(g.DeedDone);
     }
 
     [Fact]

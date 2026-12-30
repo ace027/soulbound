@@ -40,7 +40,7 @@ public sealed partial class LiveCombat
     public void Swam(double meters)
     {
         if (!Afloat || Fallen || meters <= 0) return;
-        Life.Bump(LiveCounters.MetersSwum, meters); _swamSince += meters; if (_swamSince < 5 || InFight) return;
+        Life.Bump(LiveCounters.MetersSwum, meters); if (Under) GiftDid("deep_lungs", much: meters); _swamSince += meters; if (_swamSince < 5 || InFight) return;
         _swamSince = 0; if (LifeEngine.CheckUnlocks(Life) is { Count: > 0 } earned) EarnedInPeace?.Invoke(earned);
     }
 

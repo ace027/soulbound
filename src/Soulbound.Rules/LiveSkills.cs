@@ -13,6 +13,8 @@ public sealed record Technique(string Id, double Seconds)
     public string? Charge { get; internal init; }
     /// <summary>What an overload makes of a spell's power.</summary>
     internal double Times { get; set; } = 1;
+    /// <summary>How much of its usual time it takes. The Swift intent makes it land sooner.</summary>
+    public double Sooner { get; init; } = 1;
     /// <summary>It landed as a critical hit.</summary>
     public bool Critical { get; internal set; }
 }
@@ -87,7 +89,8 @@ public sealed partial class LiveCombat
         if (charge is null && !CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
         DoesHarm(); LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; BeginBlow(); var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart;
-        var seconds = (id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id)) / _own.Acts(Status);
+        var strikes = id != BattleCry && !IsFlare(id); var sooner = charge is null && strikes && !IsSpell(id) && _way.FreeSwift() ? 1 - (_c.Will.Intents["swift"].Sooner) : 1; if (sooner < 1) GiftStirred?.Invoke("momentum");
+        var seconds = (id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id)) * sooner / _own.Acts(Status);
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
         {
@@ -95,7 +98,7 @@ public sealed partial class LiveCombat
             CountUse(id);
         }
         else if (IsFlare(id)) Flare(id, foes, times, charge is not null);
-        else CurrentTechnique = new Technique(id, seconds) { Times = times, Charge = charge };
+        else CurrentTechnique = new Technique(id, seconds) { Times = times, Charge = charge, Sooner = sooner };
         return SkillUse.Started;
     }
 

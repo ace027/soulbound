@@ -154,6 +154,9 @@ public sealed class Beast : IBody
     /// <summary>A guard at the right moment throws its blade back.</summary>
     internal void Parried(bool staggers, double at) { Mind.ThrownBack(staggers); if (staggers) { NextAttack += _region.Content.Config.Assumed.LiveCombat.StaggerSeconds; Stagger(at); } }
 
+    /// <summary>It hesitates before its next blow.</summary>
+    internal void Hesitates(double seconds) { if (seconds > 0) NextAttack += seconds; }
+
     /// <summary>Knocked off balance at a moment, for so many seconds: whatever it was about to do then doesn't happen.</summary>
     internal void Thrown(double at, double seconds) { NextAttack = Math.Max(NextAttack, at + seconds); Stagger(at, (float)seconds); }
 
