@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 22;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers, 20 the time it was away, 21 what it learned of Battle Will, 22 its four bars and the skills that were looked at
+    public const byte Format = 23;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers, 20 the time it was away, 21 what it learned of Battle Will, 22 the spells that techniques carry, 23 its four bars and the skills that were looked at
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -51,6 +51,7 @@ public static class SavedLife
         var story = Keeper.Save(l.Content, Format, k => SavedStory.Keep(k, l)); w.Write(story.Length); w.Write(story);
         w.Write(l.AwayMinutes);
         Write(w, l.Will.ByFamily); Write(w, l.Will.Landed); w.Write(l.Will.Trying ?? ""); Write(w, l.Will.Told);
+        w.Write(l.Will.Carries.Count); foreach (var (on, spell) in l.Will.Carries.OrderBy(c => c.Key, StringComparer.Ordinal)) { w.Write(on); w.Write(spell); }
         w.Write((byte)l.Bars.Now); foreach (var bar in l.Bars.Laid) Write(w, bar); Write(w, l.Bars.Looked);
     }
 
@@ -116,7 +117,7 @@ public static class SavedLife
             var s = new SkillState { Id = r.ReadString(), Points = r.ReadDouble(), Level = r.ReadInt32(), LastUsedMinute = r.ReadDouble(), UsesGroup = r.ReadInt32(), UsesSingle = r.ReadInt32(), UsesFleeing = r.ReadInt32(), Echo = r.ReadBoolean() };
             l.Skills[s.Id] = s;
         }
-        if (format < 22) l.Bars.Looked.UnionWith(l.Skills.Keys);   // nothing is new to somebody who had it before there were dots
+        if (format < 23) l.Bars.Looked.UnionWith(l.Skills.Keys);   // nothing is new to somebody who had it before there were dots
         for (var n = r.ReadInt32(); n > 0; n--) l.StageLog.Add(new StageReach(r.ReadInt32(), r.ReadDouble(), r.ReadDouble(), r.ReadInt32()));
         if (format < 2) { FillForms(l); Reputation.Begin(l, null); return l; }
         if (r.ReadBoolean()) l.Birthright = new BirthrightState { Id = r.ReadString(), Points = r.ReadDouble(), Level = r.ReadInt32(), Echo = r.ReadBoolean(), Spent = r.ReadBoolean() };
@@ -179,6 +180,8 @@ public static class SavedLife
         ReadInto(r, l.Will.ByFamily); for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); l.Will.Landed[id] = r.ReadInt32(); }
         l.Will.Trying = Text(r); for (var n = r.ReadInt32(); n > 0; n--) l.Will.Told.Add(r.ReadString());
         if (format < 22) return l;
+        for (var n = r.ReadInt32(); n > 0; n--) { var on = r.ReadString(); l.Will.Carries[on] = r.ReadString(); }
+        if (format < 23) return l;
         l.Bars.Now = Math.Min((int)r.ReadByte(), SavedBars.Most - 1); foreach (var bar in l.Bars.Laid) for (var n = r.ReadInt32(); n > 0; n--) bar.Add(r.ReadString()); Fill(l.Bars.Looked);
         return l;
     }

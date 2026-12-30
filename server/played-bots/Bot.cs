@@ -20,6 +20,17 @@ public sealed class Bot(ulong seed, bool good = false)
     /// <summary>It guards and dodges, but never strikes, so nothing but its own timing decides what comes of a blow.</summary>
     public bool Patient { get; set; }
 
+    /// <summary>It strikes with heavy attacks as long as its stamina lasts, half of them fully charged. The trials leave that out as well.</summary>
+    public bool Heavies { get; set; }
+    private bool _charges;
+    private int _past;
+    private Want Heavily(Want want, Body me)
+    {
+        if (me.Fight.HeavyHeld) { want.Attack = false; want.Skill = null; want.Heavy = _charges && (me.Fight.HeavyCharge < 1 || ++_past < 10); return want; }   // it sees the full charge before it lets go
+        if (!want.Attack || want.Guard || want.Dodge || me.Fight.Effort.Stamina <= me.Fight.Life.Content.Config.Assumed.LiveCombat.Heavy.Stamina) return want;
+        want.Attack = false; want.Heavy = true; _past = 0; if (me.Fight.CurrentSwing is null) _charges = _luck.Next(2) == 0; return want;
+    }
+
     /// <summary>It drinks what heals when it is badly hurt. The trials leave that out, so that their results stay comparable.</summary>
     public bool Drinks { get; set; }
 
@@ -98,7 +109,7 @@ public sealed class Bot(ulong seed, bool good = false)
         };
     }
 
-    public Want Think(Link link, Body me) { var want = Decide(link, me); if (Purposeful && !Idle && !me.Down && me.Fight.InFight) want = Uses(want, link, me); return want; }
+    public Want Think(Link link, Body me) { var want = Decide(link, me); if (Purposeful && !Idle && !me.Down && me.Fight.InFight) want = Uses(want, link, me); return Heavies && !me.Down ? Heavily(want, me) : want; }
 
     private Want Uses(Want want, Link link, Body me)
     {

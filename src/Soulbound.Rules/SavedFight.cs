@@ -76,6 +76,7 @@ public sealed partial class LiveCombat
 
         // techniques on their way, a stance, a Surge
         if (k.Since(23)) KeepWill(k);
+        if (k.Since(27)) _heavySince = k.It(_heavySince);
 
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
@@ -118,8 +119,8 @@ public sealed partial class LiveCombat
         if (k.Since(21)) KeepGifts(k);
         if (k.Since(24)) KeepWays(k);
         if (k.Since(25)) KeepMoreGifts(k);
-        if (k.Since(26)) KeepPeople(k);
-        if (k.Since(27)) KeepActives(k);
+        if (k.Since(29)) KeepPeople(k);
+        if (k.Since(30)) KeepActives(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -145,7 +146,8 @@ public sealed partial class LiveCombat
     {
         var step = k.It(s?.Step ?? 0); var seconds = k.It(s?.Seconds ?? 0); var share = k.It(s?.Share ?? 0); var counter = k.It(s?.Counter ?? false);
         var power = s?.Power ?? share * k.Content.Config.Assumed.Combat.BasicAttackPower; var shot = s?.Shot ?? false; var staggers = s?.Staggers ?? false; if (k.Since(2)) { power = k.It(power); shot = k.It(shot); staggers = k.It(staggers); } var bleeds = s?.Bleeds ?? 0; if (k.Since(3)) bleeds = k.It(bleeds); var pierces = s?.Pierces ?? 0; if (k.Since(25)) pierces = k.It(pierces);
-        s ??= new Swing(step, seconds, share) { Counter = counter, Power = power, Shot = shot, Staggers = staggers, Bleeds = bleeds, Pierces = pierces }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
+        var heavy = false; var held = false; double charge = 0, drawn = 0, lands = -1; if (k.Since(27)) { heavy = k.It(s?.Heavy ?? false); held = k.It(s?.Held ?? false); charge = k.It(s?.Charge ?? 0); drawn = k.It(s?.Drawn ?? 0); lands = k.It(s?.LandsAt ?? -1); }
+        s ??= new Swing(step, seconds, share) { Counter = counter, Power = power, Shot = shot, Staggers = staggers, Bleeds = bleeds, Heavy = heavy, Held = held, Charge = charge, Drawn = drawn, LandsAt = lands < 0 ? null : lands, Pierces = pierces }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
         return s;
     }
 

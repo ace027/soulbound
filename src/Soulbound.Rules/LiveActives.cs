@@ -9,7 +9,7 @@ public sealed partial class LiveCombat
     private const string WarCry = "war_cry", Taunt = "taunt", PerfectParry = "perfect_parry";
 
     /// <summary>An arrow of a skill. It leaves the bow, and then it lands.</summary>
-    private sealed class SkillArrow { public string Id = ""; public Foe Foe = null!; public double At; public bool First, Flies; public string? Thing; }
+    private sealed class SkillArrow { public string Id = ""; public Foe Foe = null!; public double At; public bool First, Flies; public string? Thing; public Bound With = Bound.Alone; }
     private readonly List<SkillArrow> _arrows = [];
     private double _warUntil = double.NegativeInfinity;
     private readonly Dictionary<Foe, double> _warShaken = [];
@@ -51,16 +51,17 @@ public sealed partial class LiveCombat
                 if (!plain && a.First) CurrentTechnique!.Landed = true;
                 if (meters is null || Helpless || !a.Foe.Alive || !Mirrors && Ground is { } g && !Near(g.Me, meters.Value + Live.LaterHitSlack).Contains(a.Foe)) { _arrows.RemoveAt(i--); if (a.First) { _arrows.Clear(); return; } continue; }
                 var thrown = plain || FormOf(a.Id)!.Throws; if (thrown && !LeavesHand(a)) { _arrows.RemoveAt(i--); continue; }
+                if (!plain && a.First && !Mirrors) { var with = Binds(a.Id, FormOf(a.Id)!.Plan.Power); if (Fallen) { _arrows.Clear(); return; } foreach (var one in _arrows.Where(o => o.Id == a.Id && !o.Flies)) one.With = with; }   // the spell is let go with the first, and rides on all of them
                 a.Flies = true; a.At = Time + far / (thrown ? Live.ThrownMetersPerSecond : Live.ArrowMetersPerSecond); if (!thrown) ArrowLeft?.Invoke(a.Id, a.Foe); if (Mirrors) _arrows.RemoveAt(i--); continue;
             }
             _arrows.RemoveAt(i--); if (a.Thing is not null) { ThingLands(a, a.Id == "" ? null : FormOf(a.Id)); continue; }
             if (Mirrors || !a.Foe.Fights || FormOf(a.Id) is not { } form) continue;
-            var damage = a.First ? Hit(form, a.Foe, true, 0, out var threw) : More(form, a.Foe, out threw); _result.Ranged = true; if (a.First) { LandedOnce(form, !a.Foe.Alive); WearWeapon(StrikeSeconds(a.Id)); }
+            var damage = a.First ? Hit(form, a.Foe, true, 0, out var threw, a.With) : More(form, a.Foe, a.With, out threw); _result.Ranged = true; if (a.First) { LandedOnce(form, a.Foe, !a.Foe.Alive); WearWeapon(StrikeSeconds(a.Id)); }
             if (damage > 0) AlsoHit?.Invoke(a.Foe, a.Id, damage, threw);
         }
     }
     /// <summary>An arrow after the first. It builds no Will and sets nothing off.</summary>
-    private double More(FormUse form, Foe foe, out double threw) { threw = 0; Join(foe); return GoesWide(_own) ? 0 : Deal(foe, form.Plan.PerHit, 0, blow: false, shot: true, skilled: Skilled); }
+    private double More(FormUse form, Foe foe, Bound with, out double threw) { threw = 0; Join(foe); return GoesWide(_own) ? 0 : Deal(foe, form.Plan.PerHit * with.Scale, 0, blow: false, shot: true, skilled: Skilled) + SpellLands(foe, with, form.Plan.PerHit / form.Plan.Power, false); }
 
     // ---- what else a technique does to whom it hits ------------------------------------------------------
 
@@ -109,10 +110,10 @@ public sealed partial class LiveCombat
     /// <summary>What a parry in time sends back of a blade, for the Will it costs. It sets nothing off and builds no Will.</summary>
     private void GoesBack(Foe foe, bool big)
     {
-        var whole = Formulas.Damage(Spec.Combat, PowerOf(foe), foe.Lf, 0) * (1 + foe.HitsMore);
+        var whole = Formulas.Damage(Spec.Combat, PowerOf(foe), foe.Lf, 0) * (1 + foe.HitsMore); var before = foe.Hp;
         if (Powers.Parries(whole, !big, WillFamily, Will, LifeEngine.Derive(Life).AttackScalar) is not { } back || JustGaveUp(foe) || OthersDecide(foe) || foe.OutOfReach) return;
         Will -= back.Will; foe.Hp -= back.Damage; Remembers(foe); Wake(foe); _result.PlayerDamage += back.Damage; _result.TotalDamage += back.Damage; if (!foe.Alive) { _result.Killed.Add(foe); CountUndead(foe); }
-        NearlyBeaten(foe); Wrong(foe, false); CountUse(PerfectParry, !foe.Alive); LifeEngine.Touch(Life, PerfectParry); AlsoHit?.Invoke(foe, PerfectParry, back.Damage, 0);
+        NearlyBeaten(foe, before); Wrong(foe, false); CountUse(PerfectParry, !foe.Alive); LifeEngine.Touch(Life, PerfectParry); AlsoHit?.Invoke(foe, PerfectParry, back.Damage, 0);
     }
 
     /// <summary>The stance that nothing moves, not even who stands in it.</summary>
@@ -144,7 +145,7 @@ public sealed partial class LiveCombat
     private void KeepActives(Keeper k)
     {
         _warUntil = k.It(_warUntil);  k.All(_warShaken, k.Who, k.It); if (k.Loading) foreach (var (foe, until) in _warShaken) foe.WarShakenUntil = until;
-        k.All(k.Loading ? _arrows : [.. _arrows.Where(a => a.Foe.CalledBy is null)], a => { a ??= new(); a.Id = k.Text(a.Id); a.Foe = k.Who(a.Foe); a.At = k.It(a.At); a.First = k.It(a.First); a.Flies = k.It(a.Flies); a.Thing = k.It(a.Thing); return a; });
+        k.All(k.Loading ? _arrows : [.. _arrows.Where(a => a.Foe.CalledBy is null)], a => { a ??= new(); a.Id = k.Text(a.Id); a.Foe = k.Who(a.Foe); a.At = k.It(a.At); a.First = k.It(a.First); a.Flies = k.It(a.Flies); a.Thing = k.It(a.Thing); a.With = Keep(k, a.With); return a; });
         _toThrow = k.It(_toThrow); _throwAgainAt = k.It(_throwAgainAt); k.All(_taunted, k.Who, k.It); if (k.Loading) foreach (var (foe, until) in _taunted) foe.TauntedUntil = until + Live.TauntAgainSeconds - Taunting.Seconds;
         k.All(_onAlly, k.Who, k.It); k.All(_struckAt, k.Who, k.It); k.All(_drawnOff, k.Who, k.It); k.All(_hitRunning, k.Who, k.It); k.All(_thrownAt, k.Who, k.It);
     }

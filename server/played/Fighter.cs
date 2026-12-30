@@ -3,10 +3,10 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
-/// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
+/// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; for <see cref="Press.HeavyGo"/>, 1 if the charge was full in the player's own game; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
 /// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid, or what a <see cref="Press.Chore"/> is done with, or what is to be made, or the form to become, or what an imprint is about, or the birthright to be born with, or the skill that may become what it is ready for, or the body chosen of several for <see cref="Press.Reborn"/>, or the title to show.</param>
 /// <param name="To">Which way a spell or an arrow leaves, or where a birthright takes the body, or where a trap is laid, or how many (X) of which piece (Y) for a chore and for work.</param>
 public readonly record struct Input(int Number, Press What, double At, byte Other = 0, string Skill = "", Vector2 To = default)
@@ -31,7 +31,7 @@ public readonly record struct Spot(double At, Vector2 Place, float Yaw, float He
     public Vector3 Feet => new(Place.X, Height, Place.Y);
 }
 
-public enum Doing : byte { Nothing, Guard, Dodge, Swing, Strike, Cry, Jump, Help, Down, Cast, Leap, Raise }
+public enum Doing : byte { Nothing, Guard, Dodge, Swing, Strike, Cry, Jump, Help, Down, Cast, Leap, Raise, Charge }
 
 /// <summary>
 /// One player in the region. Their own game moves their body and says when each press was made; everything that counts is decided here, with the rules the game played alone uses.
@@ -135,7 +135,7 @@ public sealed class Fighter : IRival
     bool IRival.Here => Here && !Becomes;
     Vector3 IRival.At => Feet;
     bool IRival.Down => Fight.Fallen;
-    bool IRival.Attacking => Doing is Doing.Swing or Doing.Strike or Doing.Cry or Doing.Cast;
+    bool IRival.Attacking => Doing is Doing.Swing or Doing.Strike or Doing.Cry or Doing.Cast or Doing.Charge;
     float IRival.Lift => _legs.Lift;
     bool IRival.Fights(Foe foe) => Fight.Foes.Contains(foe);
     void IRival.Engage(Foe foe) => Do(() => Fight.Engage(foe));
@@ -230,7 +230,8 @@ public sealed class Fighter : IRival
         Pass(to); Drops();
         foreach (var b in Reached) if (b.Solid && !b.Angry && Fight.Foes.Contains(b.Foe)) b.Mind.Provoke(this); Reached.Clear();   // whoever was drawn into the fight from beside the one that was hit
         if (_swing is { Swing.Shot: true } && Fight.CurrentSwing is null) _swing = null;
-        if (Doing is Doing.Dodge && !Fight.Dodging || Doing is Doing.Swing && _swing is null && Fight.CurrentSwing is null || Doing is Doing.Strike && Fight.CurrentTechnique is null || Doing is Doing.Cast && !Fight.Casting && _swing is null || Doing is Doing.Leap or Doing.Raise && Known > DoingSince + 0.5 || Doing is Doing.Cry && Known > DoingSince + Live.BattleCrySeconds || Doing is Doing.Guard && !Fight.Guarding || Doing is Doing.Jump && Known > DoingSince + 0.15 && !_legs.Aloft) Shows(Doing.Nothing);
+        if (Doing is Doing.Dodge && !Fight.Dodging || Doing is Doing.Swing && _swing is null && Fight.CurrentSwing is null || Doing is Doing.Strike && Fight.CurrentTechnique is null || Doing is Doing.Cast && !Fight.Casting && _swing is null || Doing is Doing.Leap or Doing.Raise && Known > DoingSince + 0.5 || Doing is Doing.Cry && Known > DoingSince + Live.BattleCrySeconds || Doing is Doing.Guard && !Fight.Guarding || Doing is Doing.Charge && !Fight.HeavyHeld || Doing is Doing.Jump && Known > DoingSince + 0.15 && !_legs.Aloft) Shows(Doing.Nothing);
+        if (Doing is Doing.Charge && Step == 0 && Fight.HeavyCharge >= 1) Step = 1;   // the others see that it is full
     }
 
     private (double, Action)? Next()
@@ -325,7 +326,7 @@ public sealed class Fighter : IRival
     {
         _becomesUntil = 0;
         if (p.What != Press.Stand) _helping = null;
-        if ((Fight.Riding || Fight.MountIn > 0) && p.What is not (Press.Stand or Press.GuardDown or Press.Tend or Press.Awake or Press.Arrange or Press.Sleep or Press.Weave or Press.Chore or Press.Rest)) Fight.GetOff();   // hands and feet of its own again
+        if ((Fight.Riding || Fight.MountIn > 0) && p.What is not (Press.Stand or Press.GuardDown or Press.HeavyDown or Press.Tend or Press.Awake or Press.Arrange or Press.Sleep or Press.Weave or Press.Chore or Press.Rest)) Fight.GetOff();   // hands and feet of its own again
         bool worked = true, busy = p.What is Press.Swing or Press.GuardUp or Press.Dodge or Press.Loose or Press.Take;
         switch (p.What)
         {
@@ -333,6 +334,12 @@ public sealed class Fighter : IRival
                 Swing? swing = null; Do(() => swing = Fight.StartSwing(p.Swing.Step, p.Swing.Counter)); if (swing is null) { worked = false; break; }
                 _swing = (swing, Known + _region.Map.Player.HitAt[swing.Step] * swing.Seconds); _strike = null; if (swing.Shot) { Loose(0.8f); Shows(Doing.Cast, Arrow); } else { Loose(2.4f); Shows(Doing.Swing, step: swing.Step); }
                 break;
+            case Press.HeavyUp: var draws = SkillUse.Busy; if (!_legs.Aloft) Do(() => draws = Fight.StartHeavy()); worked = draws == SkillUse.Started; busy = draws == SkillUse.Busy; if (worked) { _strike = null; Loose(0.8f); Shows(Doing.Charge); } break;
+            case Press.HeavyGo:   // how long it was held is counted here. What the player's game says only settles a hair between the two clocks
+                Swing? heavy = null; Do(() => heavy = Fight.LetHeavyGo(p.Other == 1)); if (heavy is null) { worked = false; break; }
+                _swing = (heavy, Known + heavy.LandsAt!.Value * heavy.Seconds); if (heavy.Shot) { Loose(0.8f); Shows(Doing.Cast, Arrow); } else { Loose(2.4f); Shows(Doing.Swing, step: heavy.Step); }
+                break;
+            case Press.HeavyDown: Do(Fight.LowerHeavy); break;
             case Press.GuardUp: Do(Fight.RaiseGuard); if (worked = Fight.Guarding) Shows(Doing.Guard); break;
             case Press.GuardDown: Do(Fight.LowerGuard); break;
             case Press.Dodge: Do(() => worked = Fight.StartDodge()); if (worked) { _swing = null; _strike = null; Loose(0.8f); Shows(Doing.Dodge); } break;
@@ -364,6 +371,7 @@ public sealed class Fighter : IRival
             case Press.Arrange: worked = Changes(Fight.Arrange(p.Skill, p.Other)); break;
             case Press.Sleep: worked = Changes(LiveCombat.IsCharge(p.Skill) || WillPlaces.All.Contains(p.Skill) ? Fight.TakeOff(p.Skill) : Fight.Sleep(p.Skill, p.Other != 0)); break;   // a weapon's spell, a Surge and Will in the weapon are taken off the bar
             case Press.Weave when p.Other == 1: var tries = WillTechnique.Of(p.Skill); worked = (p.Skill == "" || tries is not null) && Changes(Fight.Try(tries)); break;   // a technique to try out, or none
+            case Press.Weave when p.Other == 2: worked = p.Skill.Split(' ') is [var on, var carried] && Changes(Fight.Carry(on, carried == "" ? null : carried)); break;   // a spell for a technique to carry, or none
             case Press.Weave: worked = Life.Content.Skills.ContainsKey(p.Skill) && Changes(Fight.Weave(p.Skill)); break;
             case Press.Say: _region.Folk.Say(this, p); break;
             case Press.Offer: var offered = _region.Companions.Offer(this, p.Other); if (offered == FoodUse.Started) { _swing = null; _strike = null; } Says(p, (int)offered); break;
@@ -511,7 +519,7 @@ public sealed class Fighter : IRival
         if (use == GiftUse.Swap) target!.Mind.MoveTo(_region.Map.Land.On(from));
         // Whoever stands there moves the body out of its own. And a long frame walks on after the press, so the way since the last step still counts.
         var walked = _region.Map.Player.Sprint * (float)(Fight.SprintMultiplier * Fight.MoveMultiplier * Math.Clamp(Known - _been[^1].At, 0, Patience));
-        At = p.To; _legs.Stand(At, _region.Map.Land.Under(new(At.X, Height, At.Y))); _been.Add(Stands(At, Yaw)); _path.Clear(); _swing = null; _strike = null; Loose(1.2f + walked);
+        Fight.LowerHeavy(); At = p.To; _legs.Stand(At, _region.Map.Land.Under(new(At.X, Height, At.Y))); _been.Add(Stands(At, Yaw)); _path.Clear(); _swing = null; _strike = null; Loose(1.2f + walked);
         return true;
     }
 
@@ -554,7 +562,7 @@ public sealed class Fighter : IRival
         foreach (var b in reached)
         {
             var damage = 0.0; Do(() => damage = Fight.SwingLands(b.Foe, Flat.Around(b.Yaw, place - b.At))); if (damage <= 0) continue;
-            Struck(b, damage, swing.Step, "", place, Fight.SwingThrew ? _region.Content.Config.Assumed.LiveCombat.StaggerSeconds : 0, counter: swing.Counter);
+            Struck(b, damage, swing.Step, "", place, Fight.SwingThrewFor, counter: swing.Counter);
         }
     }
 

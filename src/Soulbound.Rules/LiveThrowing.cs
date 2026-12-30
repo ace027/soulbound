@@ -43,7 +43,7 @@ public sealed partial class LiveCombat
     private void ThingLands(SkillArrow a, FormUse? form)
     {
         var foe = a.Foe; var whole = _c.Materials[a.Thing!] is { Use: null } m && m.Grade != "food"; var damage = 0.0; var threw = 0.0;
-        if (foe.Fights) { damage = form is null ? Tossed(foe) : Hit(form, foe, true, 0, out threw); if (form is not null) LandedOnce(form, !foe.Alive); _result.Ranged = true; if (damage > 0) { CountThrow(foe); AlsoHit?.Invoke(foe, a.Id == "" ? Throwing : a.Id, damage, threw); } }
+        if (foe.Fights) { damage = form is null ? Tossed(foe) : Hit(form, foe, true, 0, out threw, a.With); if (form is not null) LandedOnce(form, foe, !foe.Alive); _result.Ranged = true; if (damage > 0) { CountThrow(foe); AlsoHit?.Invoke(foe, a.Id == "" ? Throwing : a.Id, damage, threw); } }
         if (whole) ThingLies?.Invoke(a.Thing!, foe);
     }
     private double Tossed(Foe foe) { Join(foe); return GoesWide(_own) ? 0 : Deal(foe, Live.TossPower, 1, blow: false, shot: true, plain: true); }
