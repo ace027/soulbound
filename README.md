@@ -281,7 +281,7 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **Everything awake can be reached.** A skill that only grows out of others waits until one of its ways is drawn. A test looks at 400 worlds.
 - **Always awake:** what a race tree needs, and the Soul skills, which count inside the 60%.
 - **On the server** everybody in a region lives in the world of that region, so they all know the same skills.
-- **Saved with a life** (format 18): the drawn set, what skills used up or absorbed (`SkillRecord`), and the last day on which each skill learned from being of use (`LearnedOn`).
+- **Saved with a life** (format 17): the drawn set, what skills used up or absorbed (`SkillRecord`), and the last day on which each skill learned from being of use (`LearnedOn`).
 
 ## Titles (rules only)
 
