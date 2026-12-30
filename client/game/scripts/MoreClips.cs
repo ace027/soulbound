@@ -113,8 +113,8 @@ public partial class Main
     /// <summary>In an upright picture the pages get larger letters, and a talk two choices in a row.</summary>
     private void Fit()
     {
-        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null || _quests is not null || _craft is not null || _bag is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
-        if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright(); if (_quests is { Upright: false }) _quests.MakeUpright(); if (_craft is { Upright: false }) _craft.MakeUpright(); if (_bag is { Upright: false }) _bag.MakeUpright();
+        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null || _quests is not null || _craft is not null || _enchant is not null || _techniques is not null || _bag is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
+        if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright(); if (_quests is { Upright: false }) _quests.MakeUpright(); if (_craft is { Upright: false }) _craft.MakeUpright(); if (_enchant is { Upright: false }) _enchant.MakeUpright(); if (_techniques is { Upright: false }) _techniques.MakeUpright(); if (_bag is { Upright: false }) _bag.MakeUpright();
     }
 
     /// <summary>Nobody hostile in the town.</summary>

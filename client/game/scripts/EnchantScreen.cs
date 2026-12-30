@@ -49,16 +49,27 @@ public partial class EnchantScreen : CanvasLayer
         _content = content; _fight = fight; _station = station; Layer = 5;
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.94f } }); _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(700, 44));
-        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Say("intro", _content.Imbuing.Enchanting.WaitSeconds); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(1200, 22));
+        var intro = _intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Say("intro", _content.Imbuing.Enchanting.WaitSeconds); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(1200, 22));
         _rows = Hud.Stack<VBoxContainer>(8); _rows.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; var room = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; foreach (var side in new[] { "left", "right", "top", "bottom" }) room.AddThemeConstantOverride($"margin_{side}", 5); room.AddChild(_rows);
-        var scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; scroll.AddChild(room); Ui.Fill(_all, scroll); scroll.OffsetLeft = 23; scroll.OffsetTop = 100; scroll.OffsetBottom = -190; scroll.OffsetRight = -23;
+        var scroll = _scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; scroll.AddChild(room); Ui.Fill(_all, scroll); scroll.OffsetLeft = 23; scroll.OffsetTop = 100; scroll.OffsetBottom = -190; scroll.OffsetRight = -23;
         _name = Hud.Text(Hud.Title, 22, Hud.Ink); _what = Ui.Para("", new Color("dde3f0"), 15); _why = Ui.Para("", Warn, 14); _doing = Hud.Text(Hud.Strong, 13, Hud.Gold);
         _bar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 9), MaxValue = 1, Step = 0.001, MouseFilter = Control.MouseFilterEnum.Ignore }; _bar.AddThemeStyleboxOverride("background", Ui.Box(new Color("1a2136"), Edge, 4, 0, 0)); _bar.AddThemeStyleboxOverride("fill", Ui.Box(Hud.Gold, Hud.Gold, 4, 0, 0));
-        Ui.Pin(_all, Ui.Panel(_name, _what, _why, _doing, _bar), 1, 1, new Vector2(-988, -176), new Vector2(960, 150));
+        Ui.Pin(_all, _told = Ui.Panel(_name, _what, _why, _doing, _bar), 1, 1, new Vector2(-988, -176), new Vector2(960, 150));
         Begin = Ui.Button(Say("begin"), true, Start); Ui.Pin(_all, Begin, 0, 1, new Vector2(28, -118), new Vector2(210, 42)); Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
         Item = _fight.Enchanting ?? Items(content, fight, station).FirstOrDefault(); Spell = _fight.EnchantingWith ?? Spells().FirstOrDefault(); Crystal = Crystals.FirstOrDefault(c => Have(c) > 0) ?? Crystals.First(); _worked = _fight.Enchanting;
         Lay(null); Step(0);
     }
+
+    /// <summary>For an upright picture 660 wide: two choices in a row, and the words about them above the two buttons.</summary>
+    internal void MakeUpright()
+    {
+        Upright = true; _intro.AutowrapMode = TextServer.AutowrapMode.WordSmart; _intro.CustomMinimumSize = Vector2.Zero; _intro.OffsetRight = 632; _intro.OffsetBottom = 134; _scroll.OffsetTop = 150; _scroll.OffsetBottom = -330;
+        _told.OffsetLeft = -632; _told.OffsetRight = -28; _told.OffsetTop = -310; _told.OffsetBottom = -96; Begin.OffsetTop = -66; Begin.OffsetBottom = -24; Back.OffsetLeft = 252; Back.OffsetRight = 462;
+    }
+    internal bool Upright { get; private set; }
+    private Label _intro = null!;
+    private ScrollContainer _scroll = null!;
+    private Control _told = null!;
 
     public void Step(float dt)
     {

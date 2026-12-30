@@ -18,6 +18,7 @@
       "required": [
         "levels",
         "cores",
+        "wildCores",
         "inside",
         "living",
         "lonelyLevels",
@@ -47,6 +48,20 @@
           "propertyNames": {
             "pattern": "^[1-5]$"
           },
+          "additionalProperties": {
+            "enum": [
+              "shard",
+              "crystal",
+              "heart"
+            ]
+          }
+        },
+        "wildCores": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[1-5]$"
+          },
+          "minProperties": 5,
           "additionalProperties": {
             "enum": [
               "shard",
