@@ -20,6 +20,8 @@ public static class Encounters
 {
     private static readonly string[] Tiers = ["lesser", "common", "elite", "champion", "calamity"];
     private static int TierOf(Foe foe) => Array.IndexOf(Tiers, foe.Def.Tier) + 1;
+    /// <summary>It has nothing for this life: a person who meant no harm, or one of a quest's foes that this life has had everything from before.</summary>
+    internal static bool Emptied(LifeState l, Foe foe) => foe.Empty || foe.ForQuest is { } mark && l.Quests.Emptied.Contains(mark);
 
     /// <summary>What a fight adds to the counters that skills and forms read, whoever was killed. A fight still going can ask too, so what the player is shown is what will be banked.</summary>
     internal static IEnumerable<(string Counter, double By)> FightCounts(FightResult res, IReadOnlyCollection<Foe> pack, FightOptions o, SpecConfig spec)
@@ -93,7 +95,7 @@ public static class Encounters
         var usedTags = res.SkillUses.Keys.SelectMany(id => c.Skills[id].Tags).ToList();
         foreach (var foe in res.Killed)
         {
-            sum.Kills++; if (foe.Empty) continue;
+            sum.Kills++; if (Emptied(l, foe)) continue;
             foreach (var counter in KillCounts(l, res, foe, pack, o, spec)) l.Bump(counter);
             l.AddDistinct("species", foe.Def.Id);
             var tierIdx = TierOf(foe) - 1;
@@ -121,7 +123,7 @@ public static class Encounters
         // --- those who gave up and were let go: a fight won without a death (Numbers tab, Sparing and promises)
         foreach (var foe in res.Spared)
         {
-            sum.Spared++; if (foe.Empty) continue; if (o.OthersWord.Contains(foe)) { sum.Xp += CreatureXp(foe); continue; }
+            sum.Spared++; if (Emptied(l, foe)) continue; if (o.OthersWord.Contains(foe)) { sum.Xp += CreatureXp(foe); continue; }
             l.Bump(Counters.Spares); if (!o.Daytime) l.Bump(Counters.NightSpares);
             if (foe.Def.Surrenders) Karma.Kindness(l);
             var risk = Formulas.Risk(spec.Affinity.Risk, startHpFraction, pack.Count - 1, Math.Max(0, foe.Level - l.LifeLevel));

@@ -7,6 +7,8 @@ namespace Soulbound.Played;
 public sealed class Seen(Kind kind, Foe foe)
 {
     public Kind Kind { get; } = kind;
+    /// <summary>The quest it stands there for. Such a one is only there while the server speaks of it.</summary>
+    public QuestFoe? Quest { get; init; }
     /// <summary>A stand-in with the real one's health, for this player's own fight to look at.</summary>
     public Foe Foe { get; internal set; } = foe;
     public BeastView View { get; internal set; }
@@ -137,12 +139,12 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     {
         Sight = sight = sight with { Fighters = [.. sight.Fighters.Where(f => _met.ContainsKey((f.Number, f.Came))).Select(f => _met[(f.Number, f.Came)] is var (name, race) ? f with { Name = name, Race = race } : f)] }; Own = own; _unheard.RemoveAll(p => p.Number <= own.LastInput);
         // Whatever the server doesn't speak of rests where it lives, as far as this game knows.
-        while (Beasts.Count < map.Creatures.Length) { var home = map.Creatures[Beasts.Count]; var kind = Kind.Of(home.Kind); var foe = Combat.MakeFoe(content, content.Creatures[kind.Id], 1); Beasts.Add(new Seen(kind, foe) { View = new((byte)Beasts.Count, byte.MaxValue, Mood.Rest, home.At, default, 0, (float)foe.Hp, -1), At = home.At }); }
-        foreach (var b in Beasts) if (b.InSight && !Array.Exists(sight.Beasts, v => v.Number == b.View.Number)) { b.InSight = false; b.View = b.View with { Mood = b.Solid && !b.GaveUp ? Mood.Rest : b.View.Mood, Velocity = default, Target = -1, Ails = 0, Aspect = 0 }; LiveCombat.Show(b.Foe, [], false); }
+        while (Beasts.Count < map.Creatures.Length + map.QuestFoes.Length) { var quest = Beasts.Count < map.Creatures.Length ? null : map.QuestFoes[Beasts.Count - map.Creatures.Length]; var home = quest is null ? map.Creatures[Beasts.Count] : new(quest.Kind, quest.At); var kind = Kind.Of(home.Kind); var foe = Combat.MakeFoe(content, content.Creatures[kind.Id], 1); foe.ForQuest = quest?.Mark; Beasts.Add(new Seen(kind, foe) { Quest = quest, View = new((byte)Beasts.Count, byte.MaxValue, quest is null ? Mood.Rest : Mood.Gone, home.At, default, 0, (float)foe.Hp, -1), At = home.At }); }
+        foreach (var b in Beasts) if (b.InSight && !Array.Exists(sight.Beasts, v => v.Number == b.View.Number)) { b.InSight = false; b.View = b.View with { Mood = b.Quest is not null ? Mood.Gone : b.Solid && !b.GaveUp ? Mood.Rest : b.View.Mood, Velocity = default, Target = -1, Ails = 0, Aspect = 0 }; LiveCombat.Show(b.Foe, [], false); }
         foreach (var v in sight.Beasts)
         {
             if (v.Number >= Beasts.Count) continue;
-            var b = Beasts[v.Number]; b.InSight = true; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Who = _names.TryGetValue(v.Number, out var known) && known.Turn == v.Turn ? known.Who : null; b.Foe.Hp = v.Health; b.Foe.GaveUp = b.GaveUp; b.Foe.Spared = v.Mood == Mood.Gone; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
+            var b = Beasts[v.Number]; b.InSight = true; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.ForQuest = b.Quest?.Mark; b.Foe.Who = _names.TryGetValue(v.Number, out var known) && known.Turn == v.Turn ? known.Who : null; b.Foe.Hp = v.Health; b.Foe.GaveUp = b.GaveUp; b.Foe.Spared = v.Mood == Mood.Gone; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
         }
         // Will that was just spent here is only gone there once the server has heard of it.
         if (Me is { } me && Fight is { } fight) { fight.Shared!.Answers.Clear(); foreach (var b in Beasts) if ((own.Answers >> b.View.Number & 1) != 0) fight.Shared.Answers.Add(b.Foe); fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), Now(me, own), own.LastInput >= _lastPress); Beside(fight, sight, own); }
@@ -236,6 +238,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>The player does something with their things. What comes of it, <see cref="EventKind.Answer"/> says, with the number of this press.</summary>
     public int Press(Chore c) => Press(Played.Press.Chore, (int)c.What, c.Id, new(c.Count, c.Place));
 
+    /// <summary>The player does something for a quest. <see cref="EventKind.QuestReply"/> tells what came of it.</summary>
+    public int Do(QuestAsk a) { var (what, words) = QuestGround.Put(a); return Press(Played.Press.Quest, what, words); }
     /// <summary>The player says something to somebody. <see cref="EventKind.Reply"/> tells what came of it.</summary>
     public int Press(Say s) { var (what, words, which) = Townsfolk.Put(s); return Press(Played.Press.Say, what, words, which); }
     /// <summary>The last press moved a creature. It stands there until the server says so too.</summary>

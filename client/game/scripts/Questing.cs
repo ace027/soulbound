@@ -83,21 +83,21 @@ public partial class Main
     private void LookAtBoard() => Quests.Board(_fight.Life, _world.Seed, WorldDay, Raids.On(_content, WorldDay) && _fight.Life.Quests.LastRaid < WorldDay);
 
     private static readonly Vector2 BoardAt = Land.Town + new Vector2(-7.0f, -13.6f);
-    private (string Word, Action Use)? OfferBoard() => _bot is null && _fight.AtPeace && _player.Position.DistanceTo(_world.On(BoardAt.X, BoardAt.Y)) < 4 && new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(BoardAt) is var gap && gap < SpotReach && !(_folk.Near(_player.Position) is { } who && who.Position.DistanceTo(_player.Position) < gap) ? ("quest.board", () => OpenQuests(QuestScreen.Shows.Board)) : null;
+    private (string Word, Action Use)? OfferBoard() => (_bot is null || _errand is not null) && _fight.AtPeace && _player.Position.DistanceTo(_world.On(BoardAt.X, BoardAt.Y)) < 4 && new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(BoardAt) is var gap && gap < SpotReach && !(_folk.Near(_player.Position) is { } who && who.Position.DistanceTo(_player.Position) < gap) ? ("quest.board", () => OpenQuests(QuestScreen.Shows.Board)) : null;
 
     private void OpenQuests(QuestScreen.Shows shows)
     {
         if (_quests is not null) return; if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        LookAtBoard(); Pause(true); AddChild(_quests = new QuestScreen { World = _world.Seed }); _quests.Closed += CloseQuests; _quests.Changed += QuestTouched; _quests.Setup(_content, _fight, shows); if (_bot is null) Hold(false);
+        if (_link is null) { LookAtBoard(); Pause(true); } else _hud.Visible = false; AddChild(_quests = new QuestScreen { World = _world.Seed, Elsewhere = _link is null ? null : AsksQuest }); _quests.Closed += CloseQuests; _quests.Changed += QuestTouched; _quests.Setup(_content, _fight, shows); if (_bot is null) Hold(false);
     }
 
-    private void CloseQuests() { _quests?.QueueFree(); _quests = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
+    private void CloseQuests() { _quests?.QueueFree(); _quests = null; if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
     private void QuestInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) _quests!.Close(); }
 
     /// <summary>Something was taken on or given up: its foes come, and it is saved.</summary>
     private void QuestTouched()
     {
-        foreach (var q in _fight.Life.Quests.Held) if (!FoesOf(q.Id).Any()) PutFoes(q); if (Playing) Save(Now(), wait: true);
+        if (_link is not null) return; foreach (var q in _fight.Life.Quests.Held) if (!FoesOf(q.Id).Any()) PutFoes(q); if (Playing) Save(Now(), wait: true);
     }
 
     // ---- places and bands ----------------------------------------------------------------------
@@ -120,7 +120,7 @@ public partial class Main
 
     private (string Word, Action Use)? OfferQuest()
     {
-        _questOffer = ""; if (_bot is not null || !_fight.AtPeace || Dungeon.Under(_player.Position)) return null;
+        _questOffer = ""; if (_bot is not null && _errand is null || !_fight.AtPeace || Dungeon.Under(_player.Position)) return null;
         foreach (var (at, q, w) in QuestPlaces())
         {
             if (w?.Does == "bring" || SpotAt(at).DistanceTo(_player.Position) > SpotReach) continue;
@@ -137,6 +137,7 @@ public partial class Main
 
     private void DoAt(HeldQuest q, WayDef w, string at)
     {
+        if (_link is not null) { _usedAt = at; AsksQuest(new(QuestAct.Use, q.Id, w.Id, at)); return; }
         if (_fight.Use(q, w, at) is not QuestUse.Done and var why) { _hud.Notice($"talk.quest.{TalkScreen.Word(why)}"); return; }
         var here = SpotAt(at); _effects.Ring(here + Vector3.Up * 0.6f, 1.4f, new Color("ffe08a"), 0.6f); if (Playing) Save(Now(), wait: true);
     }
@@ -144,7 +145,7 @@ public partial class Main
     private void OpenCard(Action<TalkScreen> lay, bool always = false, Vector3? speaker = null)
     {
         if (_talk is not null) return; if (!always && !MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        Pause(true); if (speaker is { } chest) LookAtSpeaker(chest); AddChild(_talk = new TalkScreen { World = _world.Seed }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.QuestTouched += QuestTouched; lay(_talk); if (_bot is null) Hold(false);
+        if (_link is null) Pause(true); else _hud.Visible = false; if (speaker is { } chest) LookAtSpeaker(chest); AddChild(_talk = new TalkScreen { World = _world.Seed, Elsewhere = _link is null ? null : SaysThere, QuestsElsewhere = _link is null ? null : AsksQuest }); _talk.Closed += CloseTalk; _talk.Decided += () => { if (Playing) Save(Now(), wait: true); }; _talk.Gained += OnGained; _talk.QuestTouched += QuestTouched; lay(_talk); if (_bot is null) Hold(false);
     }
 
     private void OpenBand(HeldQuest q, WayDef w)
@@ -199,6 +200,7 @@ public partial class Main
     /// <summary>Setting out begins with a word: the first time the player talks to them after taking the quest, or right away if they are beside them.</summary>
     private void SetOut(Person who)
     {
+        if (_link is not null) { foreach (var q in _fight.Life.Quests.Held) if (q.Health <= 0 && Quests.Open(_fight.Life, q).FirstOrDefault(w => w.Does == "bring" && w.With == who.Def.Id) is { } way) { AsksQuest(new(QuestAct.SetOut, q.Id, way.Id)); return; } return; }
         foreach (var q in _fight.Life.Quests.Held) if (q.Health <= 0 && Quests.Open(_fight.Life, q).Any(w => w.Does == "bring" && w.With == who.Def.Id)) { _fight.SetOut(q); who.Led = who.Position; _hud.Notice("quest.comes_along", who.Called); }
     }
 
@@ -236,7 +238,7 @@ public partial class Main
         var life = _fight.Life; var here = _player.Position; if (RaidNote() is { } raid) yield return raid; if (PatrolNote() is { } hunt) yield return hunt;
         foreach (var q in life.Quests.Held)
         {
-            var at = new List<Vector3>(); at.AddRange(QuestPlaces().Where(p => p.Quest == q).Select(p => SpotAt(p.At))); at.AddRange(FoesOf(q.Id).Where(c => c.Solid && !Quests.Choosing(life, q)).Select(c => c.Position));
+            var at = new List<Vector3>(); at.AddRange(QuestPlaces().Where(p => p.Quest == q).Select(p => SpotAt(p.At))); at.AddRange(FoesOf(q.Id).Where(c => c.Solid && !Quests.Choosing(life, q)).Select(c => c.Position)); if (_link is not null) at.AddRange(FoesFar(q));
             var people = (Quests.Choosing(life, q) ? Quests.Def(life, q).Endings.Where(e => e.At is null).Select(e => Quests.EndsWith(Quests.Def(life, q), e)) : Quests.Open(life, q).SelectMany(w => w.Who.Where(who => !q.Parts.Contains($"{w.Id}:{who}")).Append(w.Does == "bring" && q.Health > 0 ? null : w.With))).OfType<string>();
             foreach (var id in people) if (_folk.All.FirstOrDefault(p => p.Def.Id == id) is { } who && !who.At(_world.Sky.Hour).Indoors) at.Add(who.Position);
             var line = QuestScreen.Lines(_content, life, q).First(); if (q.Health > 0) line += "  " + Ui.Word(_content, "quest.health", Math.Ceiling(q.Health / (_content.Quests.Rules.CompanionHealth * Quests.TierOf(life, Quests.Def(life, q))) * 100));

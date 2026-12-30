@@ -195,6 +195,24 @@ What isn't right yet:
 - Riders stand on their mount, because there is no riding pose yet.
 - Two players' companions walk through each other's tamers.
 
+## Quests
+
+`Quests.cs` holds the groups of foes and the walking people that quests need, and the board. What a step does to a life is in the rules (`LiveQuestAsk.cs`), for the server and the game played alone. A quest belongs to one life. Only what stands in the world is shared.
+
+- **Every step is a press** (`Press.Quest`, with a `QuestAsk` in it). The life comes before the answer, as it does with talking.
+- **One group of foes is there for all who hold the quest.** Somebody who did 20% of the damage has beaten them. They stand there again for a holder who still needs them once no player is within 108 m.
+- **Talking to them, paying them or scaring them off** does the step for every holder within 25 m, in the same way. The price is paid by whoever did it. A way that failed counts only for whoever tried it.
+- **Mercy** counts for whoever let the last one go. For the other holders who fought it, it counts as beaten.
+- **A person who walks along** follows whoever set out first. On arrival it counts for every holder within 25 m. The person goes home when that player has been gone for 5 minutes.
+- **The board** shows the same draw to everybody, and leaves out what a life has already done.
+- **The ending, and the things a quest asks for,** are each player's own.
+
+`QuestTests.cs` tests each of these. The errands `board`, `band` and `road` in `run-errands-test.py` take a job and give it up, let two games pay raiders off together, and let two games walk somebody home. Each pair ends its quest in two ways.
+
+What isn't right yet:
+
+- The quest that belongs to a raid isn't offered, because there are no raids here yet.
+
 ## The map
 
 `sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, what grows where, the stations and the stalls, the lamps, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. `sunfields.solid` beside it holds the shapes of everything solid. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:

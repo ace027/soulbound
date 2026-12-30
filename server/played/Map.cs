@@ -15,6 +15,18 @@ public sealed record Home(string Kind, Vector2 At);
 /// <summary>Three places of one of the named people (x, z and which way they look, in degrees), and the ways between them.</summary>
 public sealed record Daily(string Id, Vector3 Day, Vector3 Evening, Vector3 Night, Vector2[][] Ways);
 
+/// <summary>One of the foes a quest needs, and where it stands while somebody needs it.</summary>
+/// <param name="Group">Which foes of the quest it belongs to, and which of them it is.</param>
+/// <param name="Waits">It minds its own business until it is struck.</param>
+public sealed record QuestFoe(string Quest, string Group, int Number, string Kind, Vector2 At, float Yaw, bool Waits)
+{
+    /// <summary>As <see cref="Rules.Foe.ForQuest"/> has it.</summary>
+    public string Mark => $"{Quest}:{Group}:{Number}";
+}
+
+/// <summary>A place that quests name, on free ground.</summary>
+public sealed record Spotted(string Id, Vector3 At);
+
 /// <summary>Angles and directions on the ground, as the game has them: x and z, and a yaw of 0 looks along z.</summary>
 public static class Flat
 {
@@ -52,6 +64,10 @@ public sealed record Map
     public float DeepRadius { get; init; }
     public required BodyNumbers Player { get; init; }
     public Home[] Creatures { get; init; } = [];
+    /// <summary>Those who only stand here for a quest. They come after all that live here.</summary>
+    public QuestFoe[] QuestFoes { get; init; } = [];
+    /// <summary>What quests are about, and the board they hang on.</summary>
+    public Spotted[] Spots { get; init; } = [];
     /// <summary>Where raiders lay snares.</summary>
     public Camp[] Camps { get; init; } = [];
     /// <summary>What can be gathered here, where people work and where they trade.</summary>

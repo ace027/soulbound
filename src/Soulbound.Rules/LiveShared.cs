@@ -68,7 +68,7 @@ public sealed partial class LiveCombat
         var summary = Encounters.Apply(_c, Life, result, [foe], new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = players, OthersWord = othersWord ? [foe] : new HashSet<Foe>() }, 1, _rng);
         Name(summary, Titles.AfterFight(Life, players > 1 ? [] : result.Killed, level)); Name(summary, Titles.Fought(Life, result.Killed)); summary.Loot.Add(part); summary.TooHeavy = Take(part);
         if (fallen) Life.Hp = 0;
-        return summary;
+        QuestFoeGone(foe, foe.Spared && !othersWord); return summary;
     }
 
     /// <summary>A blow meets the player's guard on their own screen right now. The region works out what comes of it a moment later, but a blow struck back can't wait for that: with Counterblow it is another swing.</summary>
