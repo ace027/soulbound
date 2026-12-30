@@ -142,8 +142,8 @@ public static class Titles
     // ---- what the title on show gives. Whoever connects one of these asks it where the number is worked out. -----------
 
     private static TitleBonus? Bonus(LifeState l) => Shown(l) is { } id ? l.Content.Titles[id].Bonus : null;
-    /// <summary>How much every bonus is. <paramref name="soul"/>, here and below, is what the soul's skills say, if they are connected: Bloodline Memory makes the title that was carried over stronger.</summary>
-    public static double Share(LifeState l, SoulSkills? soul = null) => l.Content.Config.Spec.PowerBudgets.PassiveBonusCap["title"] * (soul?.TitleTimes(Shown(l)) ?? 1);
+    /// <summary>How much every bonus is. <paramref name="soul"/>, here and below, is what the soul's skills say, or null for those of the soul that lives this life: Bloodline Memory makes the title that was carried over stronger.</summary>
+    public static double Share(LifeState l, SoulSkills? soul = null) => l.Content.Config.Spec.PowerBudgets.PassiveBonusCap["title"] * ((soul ?? l.SoulSkills)?.TitleTimes(Shown(l)) ?? 1);
     private static double More(LifeState l, SoulSkills? soul, Func<TitleBonus, bool> applies) => Bonus(l) is { } b && applies(b) ? 1 + Share(l, soul) : 1;
 
     /// <summary>What the title on show does to a blow against this foe.</summary>
