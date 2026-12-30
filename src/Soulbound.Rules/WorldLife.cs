@@ -92,13 +92,14 @@ public sealed class WorldLife
         foreach (var (id, kinds) in living.OrderBy(k => k.Key, StringComparer.Ordinal)) foreach (var who in kinds) if (!Handmade(id) && !_groups.Exists(g => g.Area == id && g.Creature == who.Creature.Id)) Add(who, id);
         bool Here(string land) => world.Lands.Any(l => l.Id == land && !l.Below);
         var wanderer = Areas.WandererLand(_c, world.Facts); if (Here(wanderer.Id)) Add(Areas.Wanderer(_c, world.Facts), wanderer.Areas[(int)AreaKind.Wilds]);
-        var nest = _c.Areas.Rules.Sleeper; if (Here(nest.Land)) { var wilds = Areas.Of(_c, nest.Land, AreaKind.Wilds); Add(Areas.Living(_c, wilds).First(d => d.Creature.Id == nest.Creature), wilds.Id); }
+        var nest = _c.Areas.Rules.Sleeper; if (Here(nest.Land)) { var wilds = Areas.Of(_c, nest.Land, AreaKind.Wilds); Add(Areas.Living(_c, wilds).First(d => d.Creature.Id == nest.Creature), wilds.Id, _c.Bosses.ById[nest.Creature].Lair); }
         foreach (var post in _g.Places.Where(p => p.Kind == PlaceKind.Outpost))
         {
             var kinds = Areas.Living(_c, _c.Lands.Outposts.First(o => o.Id == post.Id));
             for (var i = 0; i < kinds.Count; i++)
             {
-                var number = _extra++; var spots = Enumerable.Range(0, 250).Select(t => (Far: post.Radius + 12 + t, Turn: Lean(number, t))).Select(s => (X: post.X + s.Turn.X * s.Far, Z: post.Z + s.Turn.Z * s.Far));
+                var number = _extra++; if (_c.Bosses.ById.ContainsKey(kinds[i].Creature.Id)) { Stand(number, kinds[i], post.Id, post.Land, .5, post.X, post.Z); continue; }   // the old dragon lies in the middle of its nest
+                var spots = Enumerable.Range(0, 250).Select(t => (Far: post.Radius + 12 + t, Turn: Lean(number, t))).Select(s => (X: post.X + s.Turn.X * s.Far, Z: post.Z + s.Turn.Z * s.Far));
                 var at = spots.Cast<(double X, double Z)?>().FirstOrDefault(s => _g.Standable(s!.Value.X, s.Value.Z) && !(_g.WayGap(s.Value.X, s.Value.Z) < 12) && !_groups.Exists(g => g.Area == post.Id && Off(g.X - s.Value.X, g.Z - s.Value.Z) < 24)); if (at is not { } a) continue;
                 Stand(number, kinds[i], post.Id, post.Land, .5, a.X, a.Z);
             }
@@ -146,10 +147,23 @@ public sealed class WorldLife
         _groups.Add(new(number, who.Creature.Id, who.LevelAt(outside), alone ? 1 : HowMany(_c, who.Creature, Draw("group.many", number, 0)), land, area, x, z));
     }
 
-    private void Add(Dweller who, string area)
+    /// <param name="lair">Meters around it on which it fights. They are dry and as level as its area allows.</param>
+    private void Add(Dweller who, string area, double lair = 0)
     {
-        var number = _extra++; if (Somewhere(number, area, (x, z, a) => Room(x, z, who.Creature, a) && !_groups.Exists(g => Off(g.X - x, g.Z - z) < 50)) is var (x, z, a)) Stand(number, who, area, _g.LandAt(x, z), a.Id == area ? Out(a, x, z) : 1, x, z);
+        var number = _extra++; bool Good(double x, double z, MapArea a) => Room(x, z, who.Creature, a) && !_groups.Exists(g => Off(g.X - x, g.Z - z) < 50);
+        (double, double, MapArea)? at = null; if (lair > 0) foreach (var most in (double[])[7, 14, 28]) at ??= Somewhere(number, area, (x, z, a) => Good(x, z, a) && Level(x, z, lair, most));
+        if ((at ?? Somewhere(number, area, Good)) is var (x, z, a)) Stand(number, who, area, _g.LandAt(x, z), a.Id == area ? Out(a, x, z) : 1, x, z);
     }
+
+    /// <summary>Whether all the ground around a spot is dry, and none of it more than so many meters above other ground there.</summary>
+    private bool Level(double x, double z, double radius, double most)
+    {
+        if (_g.RiverGap(x, z) < radius + 2) return false; double low = _g.Height(x, z), high = low;
+        for (var far = radius / 3; far < radius * 1.1; far += radius / 3) for (var i = 0; i < 12; i++) { var (sin, cos) = Compass[i]; double px = x + cos * far, pz = z + sin * far, h = _g.Height(px, pz); (low, high) = (Math.Min(low, h), Math.Max(high, h)); if (h < .3 || high - low > most || _g.Water(px, pz) is not null) return false; }
+        return true;
+    }
+    /// <summary>Twelve ways, a twelfth of a turn apart. Written out, so that every machine has the same.</summary>
+    private static readonly (double, double)[] Compass = [(0, 1), (.5, .866), (.866, .5), (1, 0), (.866, -.5), (.5, -.866), (0, -1), (-.5, -.866), (-.866, -.5), (-1, 0), (-.866, .5), (-.5, .866)];
 
     /// <summary>The land nearest to an area's own place, for one that has hardly any land of its own, such as the Leviathan's lair or a small harbor.</summary>
     private List<MapSpot> Around(string area)

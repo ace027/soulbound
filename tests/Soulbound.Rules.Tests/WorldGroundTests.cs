@@ -59,7 +59,12 @@ public class WorldGroundTests
         {
             var lairs = g.Places.Where(p => p.Kind == PlaceKind.Boss).ToList(); var bosses = life.Groups.Where(b => Content.Bosses.ById.ContainsKey(b.Creature)).ToList(); Assert.True(lairs.Count >= 6, $"{seed}: {lairs.Count} lairs"); Assert.Equal(bosses.Count, bosses.DistinctBy(b => b.Creature).Count()); Assert.Equal(life.Groups.Count, life.Groups.DistinctBy(b => b.Number).Count());
             Assert.Equal(lairs.Select(p => (p.Id, p.X, p.Z)).Order(), bosses.Where(b => b.Creature != "old_dragon").Select(b => (b.Area, b.X, b.Z)).Order());
-            foreach (var b in bosses) { Assert.Equal(1, b.Count); Assert.DoesNotContain(life.Groups, o => o != b && b.Creature != "old_dragon" && Off(o.X - b.X, o.Z - b.Z) < Content.Bosses.ById[b.Creature].Lair + 10); Assert.Equal((b.Creature == "old_dragon" ? 6 : 36) * 40, WorldLife.ReturnsAfterMinutes(Content, b.Creature)); }
+            if (bosses.Find(b => b.Creature == "old_dragon") is { } nest)
+            {
+                var lair = Content.Bosses.ById["old_dragon"].Lair; var ground = Enumerable.Range(0, 36).Select(i => (X: nest.X + lair * Math.Cos(i * Math.PI / 18), Z: nest.Z + lair * Math.Sin(i * Math.PI / 18))).ToList();
+                Assert.All(ground, p => Assert.True(g.Water(p.X, p.Z) is null, $"{seed}: the nest is wet")); Assert.InRange(ground.Max(p => g.Height(p.X, p.Z)) - ground.Min(p => g.Height(p.X, p.Z)), 0, 15);
+            }
+            foreach (var b in bosses) { Assert.Equal(1, b.Count); Assert.DoesNotContain(life.Groups, o => o != b && Off(o.X - b.X, o.Z - b.Z) < Content.Bosses.ById[b.Creature].Lair + 10); Assert.Equal((b.Creature == "old_dragon" ? 6 : 36) * 40, WorldLife.ReturnsAfterMinutes(Content, b.Creature)); }
         }
     }
 
