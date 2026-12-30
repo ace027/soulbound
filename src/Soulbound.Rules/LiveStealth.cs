@@ -63,6 +63,7 @@ public sealed partial class LiveCombat
     private double Critical(Foe foe, bool always, bool shot = false, double? offFace = null)
     {
         var caught = _caught == foe; _caught = null; if (always || caught) { CriticalBlow = true; return !caught ? 1 : always ? Math.Max(1, OutOfHiding() / Number(Backstab, "critical")) : OutOfHiding(); }
+        if (ChosenHit()) { CriticalBlow = true; return _c.Config.Spec.Critical.Multiplier; }
         var times = Criticals.Roll(_c.Config, _criticalDice, out var critical, CritChance(shot, offFace is { } from && FindsWeakSpot(foe, from))); CriticalBlow = critical; return times;
     }
 
@@ -77,7 +78,7 @@ public sealed partial class LiveCombat
         if (!Dim) return SkillUse.TooBright;
         if (!CanPay(ShadowMeld)) return SkillUse.NotEnoughMotes;
         LowerGuard(); Pay(ShadowMeld); CurrentSwing = null; CountUse(ShadowMeld);
-        _busyUntil = Time + Number(ShadowMeld, "seconds"); _meldedUntil = Time + Sneaky.MeldSeconds;   // again renews it, and never adds up
+        _busyUntil = Time + Number(ShadowMeld, "seconds"); _meldedUntil = Time + Lasts(Sneaky.MeldSeconds);   // again renews it, and never adds up
         return SkillUse.Started;
     }
 

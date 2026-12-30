@@ -127,7 +127,7 @@ public sealed partial class LiveCombat
             _ailing[foe] = foe.Ailing; threw = Math.Max(threw, WillNumbers.Imbuing.CutSeconds); foe.Casting = false;
             foe.NextAttack = Math.Max(foe.NextAttack, Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe)); SpellCut?.Invoke(foe);
         }
-        return damage;
+        return damage <= 0 ? damage : damage + GiftRepeats(foe, plan.PerHit, plan.IgnoresArmor);
     }
 
     /// <summary>What Proficiency adds to a technique, in the Skill bucket.</summary>
@@ -171,7 +171,7 @@ public sealed partial class LiveCombat
     private Swing InStance(Swing s)
     {
         if (Stands is not { } t) return s; var all = t.Technique.Intents.Select(i => WillNumbers.Intents[i]); var last = s.Step == Live.SwingSeconds.Length - 1 && !s.Counter;
-        return s with { Bleeds = Math.Max(s.Bleeds, s.Power * all.Sum(i => i.Bleeds)), Staggers = s.Staggers || last && t.Staggers, Pierces = t.IgnoresArmor };
+        return s with { Bleeds = Math.Max(s.Bleeds, s.Power * all.Sum(i => i.Bleeds)), Staggers = s.Staggers || last && t.Staggers, Pierces = Math.Max(s.Pierces, t.IgnoresArmor) };
     }
 
     /// <summary>What a blow is multiplied by, for a stance or a counter that wards. A raised guard doesn't add to it: the better one counts.</summary>
@@ -277,7 +277,8 @@ public sealed partial class LiveCombat
         for (var i = 0; i < _later.Count; i++)
         {
             var h = _later[i]; if (Time < h.At) continue; _later.RemoveAt(i--); if (!h.Foe.Fights || Helpless || MetersTo(h.Foe) > Live.SwingMeters + Reach + Live.LaterHitSlack) continue;
-            if (Deal(h.Foe, h.Power, 0, blow: false, pierces: FormOf(h.Id)?.Plan.IgnoresArmor ?? 0, skilled: Skilled) is > 0 and var damage) AlsoHit?.Invoke(h.Foe, h.Id, damage, 0);
+            var pierces = FormOf(h.Id)?.Plan.IgnoresArmor ?? 0; var damage = Deal(h.Foe, h.Power, 0, blow: false, pierces: pierces, skilled: Skilled); if (damage <= 0) continue;
+            damage += GiftRepeats(h.Foe, h.Power, pierces); AlsoHit?.Invoke(h.Foe, h.Id, damage, 0);
         }
         if (_wave is not null) WaveFlies(_wave);
         Presses(); foreach (var (foe, until) in _cowed) if (Time >= until || !foe.Alive) Recovers(foe);

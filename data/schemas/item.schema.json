@@ -58,11 +58,16 @@
               "kit",
               "practice",
               "trap",
-              "light"
+              "light",
+              "forage"
             ]
           },
           "sold": {
             "type": "boolean"
+          },
+          "unsold": {
+            "type": "boolean",
+            "description": "Nobody buys it"
           },
           "weightless": {
             "type": "boolean"
@@ -136,6 +141,10 @@
               },
               "only": {
                 "type": "string"
+              },
+              "meal": {
+                "type": "string",
+                "description": "It stills hunger, and this is what it helps with besides"
               }
             }
           },
@@ -155,7 +164,7 @@
           },
           "price": {
             "type": "number",
-            "exclusiveMinimum": 0
+            "minimum": 0
           }
         }
       }
