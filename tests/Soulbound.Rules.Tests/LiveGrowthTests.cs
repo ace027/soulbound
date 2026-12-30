@@ -86,6 +86,34 @@ public class LiveGrowthTests
         Assert.Equal(["radiant_burst"], LifeEngine.EvolveSkills(l)); Assert.Equal("radiant_burst", f.SkillBar[0]); Assert.Equal(3, f.SkillBar.Count);
     }
 
+    /// <summary>Power Strike becomes Executioner, which is never pressed. That takes a skill off the bar, so it waits for a yes.</summary>
+    [Fact]
+    public void ASkillThatWouldLeaveTheBarAsksFirst()
+    {
+        var f = New("ember_bolt", "battle_cry"); var l = f.Life; Master(l, "power_strike"); l.Skills["battle_cry"].Level = 10; l.Growth.Finishers["power_strike"] = 5; l.BarOrder.AddRange(["power_strike", "battle_cry", "ember_bolt"]); var rank = LifeEngine.Rank(l, "will");
+        Assert.Equal(new NextStep("power_strike", "executioner", Waits.Choice, f.GrowsInto("power_strike")!.RankNeeded), f.GrowsInto("power_strike")); for (var i = 0; i < 3; i++) Assert.Empty(LifeEngine.EvolveSkills(l));
+        Assert.Equal("executioner", Assert.Single(f.Growth.NewOffers()).To); Assert.Empty(f.Growth.NewOffers()); Assert.Equal("power_strike", Assert.Single(f.Growth.Offers()).From);   // told once, open for good
+        using var room = new MemoryStream(); using (var w = new BinaryWriter(room, System.Text.Encoding.UTF8, true)) SavedLife.Write(l, w); var back = SavedGame.LifeFrom(Content, room.ToArray()); Assert.Empty(new SkillGrowth(back, back.Growth).NewOffers()); Assert.Single(new SkillGrowth(back, back.Growth).Offers());
+        var foe = Put(f, 1); f.Engage(foe); Assert.Null(f.Grow("power_strike")); Assert.Null(New("power_strike").Grow("power_strike")); foe.Hp = 0; f = new LiveCombat(Content, l, Content.Regions["sunfields"], new Random(3)) { Ground = new Line() };
+        Assert.Null(f.Grow("battle_cry")); Assert.Equal("executioner", f.Grow("power_strike")); Assert.Equal(["battle_cry", "ember_bolt"], f.SkillBar); Assert.True(LifeEngine.IsActive(l, "executioner")); Assert.True(LifeEngine.Knows(l, "power_strike")); Assert.True(LifeEngine.Rank(l, "will") >= rank);
+        Assert.Null(f.Grow("power_strike")); Assert.Empty(f.Growth.Offers()); Assert.DoesNotContain("power_strike", l.BarOrder);
+    }
+
+    /// <summary>The rule goes by what a skill is, not by its name. A skill that stays one to press grows by itself, and so does one that never was.</summary>
+    [Fact]
+    public void OnlyAStepOffTheBarNeedsAYes()
+    {
+        var g = New().Growth; var asks = Content.Growth.Evolutions.Where(e => Content.Skills.ContainsKey(e.From) && Content.Skills.ContainsKey(e.To) && g.NeedsYes(e.From, e.To)).Select(e => (e.From, e.To)).ToList(); Assert.Equal([("power_strike", "executioner")], asks);
+        Assert.False(g.NeedsYes("ember_touch", "flame_burst")); Assert.False(g.NeedsYes("stone_skin", "iron_body"));
+    }
+
+    /// <summary>A life from before this rule keeps what it has.</summary>
+    [Fact]
+    public void WhoeverHoldsExecutionerKeepsIt()
+    {
+        var f = New("executioner"); f.Life.Growth.UsedUp["power_strike"] = new(10, "executioner"); Assert.Empty(f.Growth.Offers()); Assert.Empty(LifeEngine.EvolveSkills(f.Life)); Assert.True(f.Life.Skills.ContainsKey("executioner"));
+    }
+
     [Fact]
     public void ALifeKeepsWhatItsSkillsGrewInto()
     {

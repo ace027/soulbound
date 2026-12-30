@@ -30,6 +30,8 @@ public static class Flat
     public static float Between(float from, float to) => MathF.IEEERemainder(to - from, MathF.Tau);
     public static float Turn(float yaw, float to, float rate, float dt) => yaw + Math.Clamp(Between(yaw, to), -rate * dt, rate * dt);
     /// <summary>How many degrees off the way it faces something lies.</summary>
+    /// <summary>How many degrees around from the way it faces something lies, as <see cref="Space.Around"/>.</summary>
+    public static double Around(float yaw, Vector2 way) => way.LengthSquared() < 1e-6f ? 0 : Between(yaw, YawTo(way)) * 180 / MathF.PI;
     public static double Off(float yaw, Vector2 way) => way.LengthSquared() < 1e-6f ? 0 : MathF.Abs(Between(yaw, YawTo(way))) * 180 / MathF.PI;
     public static Vector2 Unit(Vector2 v) => v.LengthSquared() < 1e-8f ? Vector2.Zero : Vector2.Normalize(v);
     public static float Toward(float from, float to, float by) => MathF.Abs(to - from) <= by ? to : from + MathF.Sign(to - from) * by;

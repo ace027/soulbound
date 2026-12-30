@@ -78,7 +78,7 @@ public sealed partial class LiveCombat
         var outcome = tries && tamed is null ? Spec.Affinity.Outcome.Failure : Spec.Affinity.Outcome.Success;
         var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["tame"], Spec.Affinity.Base["tame"], 1, Formulas.Context("tame", foe.Def.Id, Region.Id), outcome, Region.DangerTier);
         if (asked) Practise(foe.Def.Id);
-        var earned = new EncounterSummary { Xp = ev.Xp, LevelsGained = LifeEngine.GainXp(Life, ev.Xp) }; earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life)); earned.EvolvedSkills.AddRange(LifeEngine.EvolveSkills(Life));
+        var earned = new EncounterSummary { Xp = ev.Xp, LevelsGained = LifeEngine.GainXp(Life, ev.Xp) }; earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life)); earned.EvolvedSkills.AddRange(LifeEngine.EvolveSkills(Life)); earned.Offers.AddRange(Growth.NewOffers());
         CourtEnded?.Invoke(foe, tamed is not null ? Courted.Tamed : tries ? Courted.WouldNot : Courted.Befriended, earned);
     }
 

@@ -33,7 +33,7 @@ def errand(name, port, at, players, seconds, *options):
 
 tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--also", "iron,carrot,wild_onion", "--coin", "60"),
          ("field", args.port + 1, "-74,101", [("Brom", "elf", "field"), ("Cleo", "dwarf", "field")], 45),
-         ("forge", args.port + 12, "22.5,234.8", [("Uma", "human", "forge")], 215, "--also", "held:frost_bolt,ember_bolt,shard"),
+         ("forge", args.port + 12, "22.5,234.8", [("Uma", "human", "forge")], 215, "--also", "held:frost_bolt,ember_bolt,shard,ready:power_strike"),
          ("beasts", args.port + 2, "2,14", [("Dara", "human", "beasts"), ("Ewan", "elf", "watch")], 420, "--also", "beast_friend,animal_taming,beast_master,boar_meat,bandage"),
          ("talk", args.port + 5, "20,238", [("Dana", "human", "talk"), ("Egon", "elf", "talk")], 60, "--also", "ember_bolt,power_strike,iron")]
 threads = [threading.Thread(target=errand, args=t) for t in tasks if not args.only or t[0] in args.only.split(",")]
