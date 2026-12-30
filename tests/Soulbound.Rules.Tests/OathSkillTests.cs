@@ -123,6 +123,6 @@ public class OathSkillTests
     public void TheChecksKnowWhatTheyAre()
     {
         SkillTraits Of(string id) => Traits.Of(C, C.GeneralSkills.ById[id]); Assert.True(Of("guardians_vow").Is(Families.DeathSave)); Assert.True(Of("spellbreaker").Is(Families.Control)); Assert.Equal(12, Of("spellbreaker").Moves.Single().WaitSeconds);
-        Assert.Equal([("damage", 0.2), ("will", 0.3)], Of("lone_wolf").Parts.Select(p => (p.Stat!, p.Amount))); var part = Of("purity").Parts.Single(); Assert.Equal(("damage", "single_aspect"), (part.Stat, part.Against)); Assert.Equal(0.4, part.Amount, 9);   // Ember Trail gains the most
+        Assert.Equal([("damage", 0.2), ("will", 0.3)], Of("lone_wolf").Parts.Select(p => (p.Stat!, p.Amount))); var part = Of("purity").Parts.Single(); Assert.Equal(("damage", "single_aspect"), (part.Stat, part.Against)); Assert.Equal(0.25, part.Amount, 9);   // a quarter at most, or Ember Trail would gain 40%
     }
 }

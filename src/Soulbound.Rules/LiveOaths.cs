@@ -107,7 +107,7 @@ public sealed partial class LiveCombat
     private double Purer(SkillDef spell)
     {
         if (!Powers.Skills.Any(s => s.PureLevels > 0) || _c.WeaveOf(spell.Id) is not { } w) return 1;
-        if (!_purer.TryGetValue(spell.Id, out var times)) _purer[spell.Id] = times = (double)Powers.Woven(w, spell.Tier).Power / w.Power; return times;
+        if (!_purer.TryGetValue(spell.Id, out var times)) _purer[spell.Id] = times = Powers.PurerTimes(w, spell.Tier); return times;
     }
 
     // ---- Guardian's Vow -----------------------------------------------------------------------------

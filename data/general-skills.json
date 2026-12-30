@@ -150,6 +150,6 @@
     {"id": "pure_weaver", "number": 484, "tier": "unique", "kind": "passive", "catalogTags": ["magic"], "oath": "weavers_oath", "stabilityAtLeast": 0.9},
     {"id": "lone_wolf", "number": 485, "tier": "unique", "kind": "passive", "catalogTags": ["combat"], "oath": "lone_road", "alone": {"meters": 30, "deals": 0.2, "drive": 0.3}},
     {"id": "guardians_vow", "number": 486, "tier": "unique", "kind": "active", "catalogTags": ["defense"], "oath": "shield_oath", "standsIn": {"meters": 10}},
-    {"id": "purity", "number": 487, "tier": "unique", "kind": "passive", "catalogTags": ["magic"], "oath": "one_flame", "pureLevels": 1}
+    {"id": "purity", "number": 487, "tier": "unique", "kind": "passive", "catalogTags": ["magic"], "oath": "one_flame", "pureLevels": 1, "pureMost": 0.25}
   ]
 }

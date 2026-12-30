@@ -6448,7 +6448,7 @@
     "skill.guardians_vow.effect": "Once per fight, take a lethal blow meant for an ally and survive at 1 HP",
     "skill.guardians_vow.unlock": "Keep the Shield Oath + save 20 allies",
     "skill.purity.name": "Purity",
-    "skill.purity.effect": "Single-aspect weaves gain one free energy level",
+    "skill.purity.effect": "Single-aspect weaves gain one free energy level, a quarter more power at most",
     "skill.purity.unlock": "Keep the One Flame oath + 300 casts in that aspect",
     "soul_quest.every_death.name": "Every Death",
     "soul_quest.every_death.hint": "Death has eight faces.",

@@ -383,10 +383,10 @@ public static class GeneralSkills
 
     /// <summary>What one cast of a spell from the catalog does and costs, before anything its caster has. Null for a skill that is none.</summary>
     /// <param name="woven">What it does in the hands of this caster (<see cref="GeneralPowers.Woven"/>). Price and stability stay its own.</param>
-    public static SpellPlan? Spell(ContentSet c, GeneralSkillDef s, Weave? woven = null)
+    public static SpellPlan? Spell(ContentSet c, GeneralSkillDef s, Weave? woven = null, double most = 0)
     {
         if (s.Weave is not { } w) return null; var does = woven ?? w; var area = s.Everyone ? c.RaceSkills.AreaShare : 1;
-        var hit = SkillPlans.Of(c, new SkillDef { Id = s.Id, Tier = s.Tier, Power = s.Power + does.Power - w.Power, Weave = does, Effects = s.Effects.Count > 0 ? s.Effects : null })!;
+        var hit = SkillPlans.Of(c, new SkillDef { Id = s.Id, Tier = s.Tier, Power = s.Power + Math.Min(does.Power - w.Power, most * w.Power), Weave = does, Effects = s.Effects.Count > 0 ? s.Effects : null })!;
         // Whoever knows a Mythic spell has woven it so often that hot motes don't shake it any more. Open bonds and opposed pairs still do.
         return new(s, w.Cost, c.Magic.StabilityOf(w, s.Tier == "mythic" ? w.MotesAbove(c.Magic.Stability.HotAbove) * c.Magic.Stability.PerHotMote : 0), s.Shield || s.CoversAll ? 0 : hit.AtOnce * area, s.Shield || s.CoversAll ? [] : [.. hit.Statuses.Select(x => x with { Power = x.Power * area })], hit) { Behind = s.Through ? c.RaceSkills.AreaShare : 0, Gives = s.Shield ? hit.Total * area : 0, Heals = s.HealsFriends ? hit.Total * area : 0, Strikes = s.Falls?.Strikes ?? 1 };
     }

@@ -95,7 +95,7 @@ public class LiveOathTests
     {
         var (f, told) = Play(["open_hand"]); f.Vows.Kept.Single().Count = 99; var foe = Foe(); f.Engage(foe); Wait(f, 2); foe.Hp = 0.001; f.StartSwing(); f.SwingLands(foe); Assert.Equal(["empty_hand"], told.Learned); Assert.True(f.Life.Skills.ContainsKey("empty_hand")); Assert.True(f.Powers.FavorsAll("unarmed"));
         var (weaver, learned) = Play(["weavers_oath"], ["ember_bolt"]); weaver.Vows.Kept.Single().Count = 499; weaver.StartSkill("ember_bolt", []); Wait(weaver, 1); weaver.Release(); Assert.Equal(["pure_weaver"], learned.Learned); weaver.Life.Belongings!.Suit = new Gear { Kind = "plate", Material = "iron" }; Assert.True(weaver.StabilityOf("ember_bolt") >= 0.9);
-        var (flame, none) = Play(["one_flame"], ["ember_bolt"], "fire"); flame.Vows.Kept.Single().Count = 999; flame.StartSkill("ember_bolt", []); Wait(flame, 1); flame.Release(); Assert.Empty(none.Learned);   // not in the game yet
+        var (flame, none) = Play(["one_flame"], ["ember_bolt"], "fire"); flame.Vows.Kept.Single().Count = 999; flame.StartSkill("ember_bolt", []); Wait(flame, 1); flame.Release(); Assert.Equal(["purity"], none.Learned);
     }
 
     [Fact]
@@ -112,6 +112,13 @@ public class LiveOathTests
     {
         bool Earned(bool sworn) { var l = NewLife(); l.Counters["unseen_minutes"] = 5; LifeEngine.CheckUnlocks(l); Assert.False(l.Skills.ContainsKey("shadow_meld")); var f = new LiveCombat(Content, l, Content.Regions["sunfields"], new Random(1)); if (sworn) Assert.Equal(OathRefusal.None, f.Swear("night_oath")); else LifeEngine.CheckUnlocks(l); return l.Skills.ContainsKey("shadow_meld"); }
         Assert.True(Earned(true)); Assert.False(Earned(false));
+    }
+
+    [Fact]
+    public void PurityGivesASpellAQuarterMoreAtMost()
+    {
+        double Hit(string id, params string[] more) { var (f, _) = Play([], [id, .. more]); var foe = Foe(); f.Engage(foe); Assert.Equal(SkillUse.Started, f.StartSkill(id, [foe])); Wait(f, 0.5); return f.BoltLands(f.Release()!, foe); }
+        Assert.Equal(1.25, Hit("tide_bolt", "purity") / Hit("tide_bolt"), 6); Assert.Equal(1, Hit("ember_bolt", "purity") / Hit("ember_bolt"), 6);   // a third would be too much, and a Basic spell at its limit gains nothing
     }
 
     [Fact]
