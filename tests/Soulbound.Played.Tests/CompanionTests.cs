@@ -1,0 +1,137 @@
+using System.Numerics;
+using Soulbound.Accounts;
+using Soulbound.Played;
+using Soulbound.PlayedBots;
+using Soulbound.Rules;
+using Soulbound.World;
+
+namespace Soulbound.Played.Tests;
+
+/// <summary>Wild beasts that are fed, and tame ones that follow, through a server.</summary>
+public class CompanionTests
+{
+    /// <summary>Boars that leave people alone until they are struck, so that nobody has to sneak up to them.</summary>
+    private static readonly ContentSet C = Mild();
+    private static ContentSet Mild() { var c = ContentSet.Load(Given.Data); c.Creatures["dire_boar"].Provoked = true; return c; }
+    private const string Meat = "boar_meat";
+    private static readonly Entered Ada = new(1, new Guid(1, 0, 0, new byte[8]), "Ada", new byte[32], 1);
+    private static readonly double Waits = C.Config.Spec.Taming.Tiers[C.Creatures[Given.Boar.On(Given.Map).Creatures[0].Kind].Tier].Seconds;
+
+    /// <summary>A few tamers around one boar that rests.</summary>
+    private sealed class Field
+    {
+        public readonly PlayedRegion Region; public readonly Beast Boar; public readonly Fighter[] Who; public readonly List<(Fighter To, Event Heard)> Heard = []; private readonly int[] _presses = new int[2];
+        public Field(int players = 2, ulong seed = 1, float away = 2, ContentSet? content = null)
+        {
+            Region = new PlayedRegion(content ?? C, Given.Boar.On(Given.Map), seed) { RealReturns = true }; Region.Told += (f, e) => Heard.Add((f, e)); Boar = Region.Beasts[0];
+            Who = [.. Enumerable.Range(0, players).Select(i => { var f = Region.Join($"P{i}", Region.NewLife("human"), Boar.At + new Vector2(0, -away - i * 0.3f)); Able(f.Life); return f; })];
+        }
+        public void Pass(double seconds, Action? each = null) { for (var end = Region.Now + seconds - 1e-6; Region.Now < end;) { foreach (var f in Who) f.Stands(Region.Now); each?.Invoke(); Region.Step(); } }
+        /// <summary>Press, and hear the answer as it would arrive in the player's game.</summary>
+        public int Asks(int who, Press what, int which, string words = "")
+        {
+            var number = ++_presses[who]; Heard.Clear(); Who[who].Stands(Region.Now, new Input(number, what, Region.Now, (byte)which, words, default)); Pass(0.1);
+            var answer = Heard.Where(h => h.To == Who[who] && h.Heard.Kind == EventKind.Answer && h.Heard.Who == number).ToList(); Assert.True(answer.Count == 1, "every press is answered once"); return (int)answer[0].Heard.A;
+        }
+        public Sight Sees(Fighter f) => new Eyes(Region, f).Look(_ => { });
+        public FoodUse Feeds(int who = 0) => (FoodUse)Asks(who, Press.Offer, Boar.Number);
+        public int Tends(int who, TendKind what, string beast = "") => Asks(who, Press.Tend, (int)what, beast);
+        public TamedBeast Tames(int who = 0)
+        {
+            Assert.Equal(FoodUse.Started, Feeds(who)); Heard.Clear(); Pass(Waits + 1); var mine = Assert.Single(Who[who].Fight.Pack.All); Assert.Contains(Heard, h => h.To == Who[who] && h.Heard is { Kind: EventKind.Pack, Who: (int)PackNews.Courted, A: (int)Courted.Tamed }); return mine;
+        }
+    }
+    /// <summary>Somebody whom a boar hardly ever refuses.</summary>
+    private static void Able(LifeState l) { foreach (var id in new[] { "animal_taming", "beast_master" }) l.Skills[id] = new SkillState { Id = id }; l.LifeLevel = 60; l.Belongings!.Goods.Clear(); l.Belongings.Goods[Meat] = 9; l.Belongings.Goods["bandage"] = 3; l.Hp = LifeEngine.Derive(l).MaxHp; }
+    private static double Has(Fighter f, string id = Meat) => f.Life.Belongings!.Goods.GetValueOrDefault(id);
+
+    [Fact]
+    public void ATamedBeastFollowsOneAndIsGoneForEverybodyUntilAnotherComes()
+    {
+        var t = new Field(); var name = t.Boar.Foe.Who!; var turn = t.Boar.Turn; var mine = t.Tames(); Assert.Equal(name, mine.Who); Assert.False(t.Boar.Foe.Alive); Assert.Equal(8, Has(t.Who[0])); Assert.Empty(t.Who[1].Fight.Pack.All); Assert.Empty(t.Region.Beasts.Where(b => b.Solid));
+        var pet = Assert.Single(t.Region.Companions.All); Assert.Same(t.Who[0], pet.Tamer); Assert.True(t.Region.Now < 200);
+        foreach (var f in t.Who) { var sight = t.Sees(f); Assert.Equal(name[..name.IndexOf(' ')], Assert.Single(sight.Pets).Named(C)); }
+        t.Pass(700); Assert.True(t.Boar.Foe.Alive); Assert.NotEqual(turn, t.Boar.Turn); Assert.NotEqual(name, t.Boar.Foe.Who);
+    }
+
+    [Fact]
+    public void OnlyOneCanFeedABeastAtATime()
+    {
+        var t = new Field(); Assert.Equal(FoodUse.Started, t.Feeds(0)); Assert.Equal(FoodUse.NotCalm, t.Feeds(1)); Assert.Equal((8.0, 9.0), (Has(t.Who[0]), Has(t.Who[1]))); Assert.Equal(FoodUse.NotNow, t.Feeds(0)); Assert.Equal(8, Has(t.Who[0]));
+        t.Who[0].Leave(); t.Pass(1); Assert.Equal(FoodUse.Started, t.Feeds(1));
+    }
+
+    [Fact]
+    public void FoodIsOnlyOfferedToABeastThatIsThere()
+    {
+        var t = new Field(1); var f = t.Who[0]; Assert.Equal(FoodUse.TooFar, (FoodUse)t.Asks(0, Press.Offer, 200)); f.Life.Belongings!.Goods.Remove(Meat); Assert.Equal(FoodUse.NoFood, t.Feeds()); f.Life.Belongings.Goods[Meat] = 2;
+        t.Region.Hurts(f, t.Boar, 1000); var has = Has(f); Assert.Equal(FoodUse.TooFar, t.Feeds()); Assert.Equal(has, Has(f));
+        var far = new Field(1, away: 9); Assert.Equal(FoodUse.TooFar, far.Feeds()); Assert.Equal(9, Has(far.Who[0]));
+    }
+
+    [Fact]
+    public void NobodyLooksAfterABeastOfSomebodyElse()
+    {
+        var t = new Field(); var mine = t.Tames(); var food = Has(t.Who[1]); foreach (var what in Enum.GetValues<TendKind>()) if (what is not (TendKind.Call or TendKind.GetOff)) Assert.Equal(0, t.Tends(1, what, mine.Who));
+        Assert.Equal(food, Has(t.Who[1])); Assert.Same(mine, Assert.Single(t.Who[0].Fight.Pack.All)); Assert.Equal(0, t.Tends(0, (TendKind)99, mine.Who)); Assert.Equal(0, t.Tends(0, TendKind.Feed, "")); Assert.Equal((int)MountUse.NoMount, t.Tends(1, TendKind.Call));
+        mine.Health = 0.5; Assert.Equal(1, t.Tends(0, TendKind.Bandage, mine.Who)); Assert.Equal(0, t.Tends(0, TendKind.Bandage, mine.Who)); Assert.Equal(2, Has(t.Who[0], "bandage")); t.Pass(20); Assert.True(mine.Health > 0.5);
+        Assert.Equal(1, t.Tends(0, TendKind.Release, mine.Who)); t.Pass(0.2); Assert.Empty(t.Region.Companions.All); Assert.True(t.Who[0].Fight.Pack.IsFriend(mine.Who));
+    }
+
+    [Fact]
+    public void AMountCarriesItsTamerUntilTheyStrike()
+    {
+        var t = new Field(); var f = t.Who[0]; var mine = t.Tames(); if (t.Who[0].Fight.Pack.Mount is null) Assert.Equal(1, t.Tends(0, TendKind.Saddle, mine.Who)); t.Pass(20); Assert.Empty(t.Region.Companions.All);
+        Assert.Equal((int)MountUse.Started, t.Tends(0, TendKind.Call)); Assert.Equal((int)MountUse.NotNow, t.Tends(0, TendKind.Call)); t.Pass(C.Config.Spec.Taming.MountCallSeconds + 0.5); Assert.True(f.Fight.Riding);
+        Assert.Empty(t.Sees(f).Pets); var p = Assert.Single(t.Sees(t.Who[1]).Pets); Assert.Equal((PetView.Mount, (byte)f.Number), (p.Place, p.Owner));   // their own game shows it by itself
+        // It is as fast as the rules say, and no faster.
+        float Runs(double speed) { var from = f.At; var at = f.At; for (var i = 0; i < 40; i++) { at += new Vector2((float)(speed * PlayedRegion.Seconds), 0); f.Hear(t.Region.Now, new Spot(t.Region.Now, at, f.Yaw), f.Moved, []); t.Who[1].Stands(t.Region.Now); t.Region.Step(); } return Vector2.Distance(from, f.At); }
+        var ride = C.Config.Spec.Taming.MountMetersPerSecond; Assert.InRange(Runs(ride), ride * 1.8, ride * 2.05);
+        f.Stands(t.Region.Now, new Input(f.LastInput + 1, Press.Swing, t.Region.Now, 0, "", default)); t.Pass(0.1); Assert.False(f.Fight.Riding);
+    }
+
+    [Fact]
+    public void ACompanionFightsWhatItsTamerFights()
+    {
+        var c = Mild(); var t = new Field(1, content: c); var mine = t.Tames(); c.Creatures["dire_boar"].Provoked = false; var pet = t.Region.Companions.All[0]; var foe = t.Boar; for (var i = 0; i < 7000 && !foe.Foe.Alive; i++) t.Pass(0.1); Assert.True(foe.Foe.Alive); var f = t.Who[0];
+        foe.Foe.Hp = 1e6; t.Heard.Clear(); t.Pass(25, () => f.Life.Hp = f.Most());
+        Assert.True(pet.Bites > 3, $"{pet.Bites} bites, {foe.Mood} {foe.At} {pet.At} {f.At} {pet.Mind.Stands} fights {f.Fight.Pack.Fights(mine)} loyal {mine.Loyalty} {f.Fight.MayBite(mine, foe.Foe)} {f.Fight.Foes.Count}"); Assert.Equal(pet.Bites, t.Heard.Count(h => h.Heard is { Kind: EventKind.Pack, Who: (int)PackNews.Bit })); Assert.True(foe.Foe.Hp < 1e6 - 5);
+    }
+
+    /// <summary>Two games over a poor network: the tamer's and somebody else's.</summary>
+    [Fact]
+    public void BothGamesShowTheBeast()
+    {
+        var field = Given.Boar.On(Given.Map); var souls = new KeptSouls(); var t = new Table(C, field with { Start = field.Creatures[0].At + new Vector2(0, -2) }, Network.Usual, 3, souls); souls.Table = t; bool Run(double seconds, Func<bool>? until = null) => t.Run(seconds, () => { souls.Pass(); return until?.Invoke() == true; });
+        Seat Sits(ulong seed, Entered who) { var seat = t.Sit("x", "human", seed, true, who); seat.Bot.Idle = true; Assert.True(Run(5, () => seat.Link.Ready)); return seat; }
+        var ada = Sits(1, Ada); var eve = Sits(2, new(2, new Guid(2, 0, 0, new byte[8]), "Eve", new byte[32], 2)); var f = t.Region.Fighters[0]; foreach (var x in t.Region.Fighters) Able(x.Life); var heard = new List<Event>(); ada.Heard += heard.Add; Run(0.5);
+        for (var tries = 0; !f.Fight.Pack.All.Any(); tries++)
+        {
+            Assert.True(tries < 4); Assert.True(Run(700, () => t.Region.Beasts[0] is { Solid: true } b && b.Mind.Calmly && Vector2.Distance(b.At, f.At) < 2.5f)); Assert.Equal(t.Region.Beasts[0].Foe.Who, ada.Link.Beasts[0].Foe.Who); ada.Link.Press(Press.Offer, 0); Run(5); var mine = ada.Link.Fight!;
+            if (mine.Courting is null) continue; Assert.Same(ada.Link.Beasts[0].Foe, mine.Courting); Assert.InRange(mine.CourtShare, 0.02, 0.2); Assert.Null(eve.Link.Fight!.Courting); Run(Waits); Assert.Null(ada.Link.Fight!.Courting);
+        }
+        Run(3); var shown = Assert.Single(ada.Link.Fight!.Pack.All); Assert.Equal(f.Fight.Pack.All.Single().Who, shown.Who); Assert.Contains(heard, e => e is { Kind: EventKind.Pack, Who: (int)PackNews.Courted, A: (int)Courted.Tamed }); Assert.Empty(eve.Link.Fight!.Pack.All);
+        foreach (var seat in new[] { ada, eve }) { var pet = Assert.Single(seat.Link.Sight!.Pets); Assert.Equal((byte)f.Number, pet.Owner); Assert.InRange(Vector2.Distance(pet.At, f.At), 0, 8); Assert.False(seat.Link.Beasts[0] is { Foe.Alive: true } b && b.Foe.Who == shown.Who); }
+        // Hurt, then bandaged: the page says so while it works.
+        f.Fight.Pack.Companions[0].Health = 0.4; Run(0.5); Assert.Equal(0.4, ada.Link.Fight!.Pack.Companions[0].Health, 0.02); ada.Link.Press(Press.Tend, (int)TendKind.Bandage, shown.Who); Run(1); Assert.True(ada.Link.Fight!.Pack.Companions[0].MendsFor > 0); Assert.Null(ada.Link.Fight.BandageFor(ada.Link.Fight.Pack.Companions[0]));
+        // On its back, both see it.
+        ada.Link.Press(Press.Tend, (int)TendKind.Saddle, shown.Who); Run(0.5); ada.Link.Press(Press.Tend, (int)TendKind.Call); Run(1); Assert.True(ada.Link.Fight!.MountIn > 0); Run(4); Assert.True(ada.Link.Fight!.Riding); Assert.Equal(PetView.Mount, Assert.Single(eve.Link.Sight!.Pets).Place); Assert.Empty(ada.Link.Sight!.Pets);
+    }
+
+    /// <summary>What is there once is there once, whatever moment the server is killed at.</summary>
+    [Fact]
+    public void ABeastIsNeverWildAndTameAtOnceNorLost()
+    {
+        var luck = new SavedLuck(5); var field = Given.Boar.On(Given.Map); var (tame, wild) = (0, 0);
+        for (var i = 0ul; i < 24; i++)
+        {
+            var souls = new KeptSouls { Takes = 0.05 + luck.NextDouble() * 0.3 }; var t = new Table(C, field with { Start = field.Creatures[0].At + new Vector2(0, -2) }, Network.Usual, i, souls); souls.Table = t; bool Run(double seconds, Func<bool>? until = null) => t.Run(seconds, () => { souls.Pass(); return until?.Invoke() == true; });
+            var ada = t.Sit("x", "human", i, true, Ada); ada.Bot.Idle = true; Assert.True(Run(5, () => ada.Link.Ready)); var f = t.Region.Fighters[0]; Able(f.Life); var boar = t.Region.Beasts[0]; var name = boar.Foe.Who!;
+            ada.Link.Press(Press.Offer, boar.Number); Assert.True(Run(1, () => f.Fight.Courting is not null), $"{f.Fight.MayOffer(boar.Foe, 2, boar.Mind.Calmly)} {boar.Mood} {Vector2.Distance(boar.At, f.At)} {f.LastInput} {ada.Link.Beasts[0].Foe.Who}"); Run(Waits, () => f.Fight.CourtShare > 0.97); souls.Away = i % 4 == 0;
+            if (!Run(4, () => f.Fight.Pack.All.Any())) continue;   // it would not
+            Run(luck.NextDouble() * 0.6); t.Restart(); souls.Away = false; Assert.True(Run(5, () => t.Region.Fighters.Count == 1 && ada.Link.Ready)); Run(0.5);
+            var mine = t.Region.Fighters[0].Fight.Pack.All.Any(b => b.Who == name); var there = t.Region.Beasts[0] is { Foe.Alive: true } b && b.Foe.Who == name; Assert.True(mine != there, $"seed {i}: tame {mine}, wild {there}"); if (mine) tame++; else wild++;
+        }
+        Assert.True(tame > 3 && wild > 3, $"{tame} tame and {wild} still wild");
+    }
+}

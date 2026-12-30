@@ -57,7 +57,7 @@ public sealed partial class Creature
                 _deadFor += dt; if (_deadFor > 0.42f) ((IBody)this).Pace(0);   // it stays on its knees
                 break;
             case Mood.Gone:
-                if (began) _deadFor = 0; _deadFor += dt; if (_deadFor > 6.5f) Visible = false; Show(fast < 0.25f ? Kind.Stand : Kind.RunClip, 0.15f, Kind.Floats || fast < 0.25f ? 1 : fast / Kind.RunPace);
+                if (began) _deadFor = v.Health > 0 ? 0 : LongGone; _deadFor += dt; if (_deadFor > 6.5f) Visible = false; Show(fast < 0.25f ? Kind.Stand : Kind.RunClip, 0.15f, Kind.Floats || fast < 0.25f ? 1 : fast / Kind.RunPace);
                 break;
             case Mood.Hurt: if (began) Show("hurt", 0.03f); break;
             case Mood.Stagger: if (began) Show(Kind.Daze, 0.03f, Kind.DazeSeconds / (float)_fight.Life.Content.Config.Assumed.LiveCombat.StaggerSeconds); break;
