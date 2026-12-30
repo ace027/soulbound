@@ -66,7 +66,7 @@ public sealed partial class Main
 
     private void OnDoors(Event e)
     {
-        var pair = DoorPair.Read(e, _link!.Time); var look = new Node3D(); AddChild(look); Vector3 a = new(pair.A.X, pair.A.Y, pair.A.Z), b = new(pair.B.X, pair.B.Y, pair.B.Z); var turned = Mathf.Atan2(b.X - a.X, b.Z - a.Z);
+        var pair = DoorPair.Read(e, _link!.Time); if (_doorways.Exists(d => d.Item1.Number == pair.Number)) return; var look = new Node3D(); AddChild(look); Vector3 a = new(pair.A.X, pair.A.Y, pair.A.Z), b = new(pair.B.X, pair.B.Y, pair.B.Z); var turned = Mathf.Atan2(b.X - a.X, b.Z - a.Z);
         foreach (var at in new[] { a, b }) { look.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.82f, OuterRadius = 0.94f, Rings = 36, RingSegments = 8 }, MaterialOverride = Look.Of("toon", ("base_color", Gate), ("glow", 1.2f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = at + Vector3.Up * 1.15f, Rotation = new Vector3(Mathf.Pi / 2, turned, 0), Scale = new Vector3(1, 1, 1.25f) }); _effects.Ring(at + Vector3.Up, 1.5f, Gate, 0.6f); }
         _doorways.Add((pair, look));
     }

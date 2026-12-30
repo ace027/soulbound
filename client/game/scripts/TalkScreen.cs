@@ -55,10 +55,12 @@ public partial class TalkScreen : CanvasLayer
     }
 
     /// <summary>For an upright picture 620 wide: two choices in a row, and lines that fit.</summary>
-    internal void MakeUpright()
+    internal void MakeUpright(bool half = false)
     {
-        Upright = true; _choices.Columns = 2; _says.CustomMinimumSize = new Vector2(540, 80); _card.GetParent().RemoveChild(_card); Ui.Pin(_all, _card, 0.5f, 1, new Vector2(-292, -540), new Vector2(584, 500));
+        Upright = true; _choices.Columns = 2; _says.CustomMinimumSize = new Vector2(540, 80); _card.GetParent().RemoveChild(_card); Ui.Pin(_all, _card, 0.5f, 1, new Vector2(-292, half ? -300 : -540), new Vector2(584, half ? 290 : 500));
     }
+    /// <summary>The card shrinks again when there is less to say.</summary>
+    internal void Shrink() { _card.OffsetTop = -300; _card.OffsetBottom = -10; }
     internal bool Upright { get; private set; }
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"talk.{key}", with);
