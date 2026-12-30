@@ -49,7 +49,7 @@ public class DungeonPlanTests
         var floors = Rules.Floors[d.Core!]; for (var f = 0; f < floors.Length; f++) Assert.True(d.Rooms.Count(r => r.Floor == f) == floors[f], where); Assert.Equal(floors.Sum(), d.Rooms.Count);
         List<string> In(DenRoom? r) => [.. d.Groups.Where(g => g.Room == r!.Number).Select(g => g.Creature)]; string? Tier(DenRoom r) => Content.Creatures[In(r)[0]].Tier;
         Assert.True(d.Rooms.Count(r => r.Kind == DenRoomKind.Core) == 1 && d.Rooms.Count(r => r.Kind == DenRoomKind.Treasury) == 1 && d.Rooms[0].Kind == DenRoomKind.Entrance && In(d.Rooms[0]).Count == 0, where); Assert.Equal([Rules.Mimic], In(d.Treasury));
-        foreach (var r in d.Rooms) Assert.True(r.Kind is DenRoomKind.Entrance or DenRoomKind.Shrine || d.GauntletIn(r.Number) is not null ? In(r).Count == 0 : In(r).Count == 1, $"{where}: {r}");
+        foreach (var r in d.Rooms) Assert.True(r.Kind is DenRoomKind.Entrance or DenRoomKind.Shrine || d.GauntletIn(r.Number) is not null || r.Kind == DenRoomKind.Puzzle ? In(r).Count == 0 : In(r).Count == 1, $"{where}: {r}");
         Assert.Equal(d.Core == "shard" ? 0 : 1, d.Groups.Count(g => g.Creature == Rules.Warden)); Assert.Equal(d.Core == "shard" ? 0 : 1, d.Groups.Count(g => g.Creature == Rules.DoorKeeper)); Assert.True(d.Core == "shard" || d.Rooms.Any(r => r.Kind == DenRoomKind.Shrine), where);
         if (d.Core == "crystal") Assert.Equal([Rules.Warden], In(d.CoreRoom)); if (d.Core == "heart") { Assert.Equal("champion", Tier(d.CoreRoom!)); Assert.Equal([Rules.Warden], In(d.Rooms[d.CoreRoom!.Before])); }
         if (d.Core != "shard") Assert.Contains(d.Rooms, r => r.Kind == DenRoomKind.Guard && d.Rooms.Any(n => n.Before == r.Number && n.Floor == floors.Length - 1 && n.Floor == r.Floor + 1));
