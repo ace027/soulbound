@@ -26,7 +26,7 @@ public partial class Main
     /// <summary>The last bell of a town of the seed.</summary>
     private (string Town, int Day) _rung = ("", -1);
     /// <summary>Whoever of those towns has been called to a gate and isn't back yet.</summary>
-    private readonly HashSet<string> _called = [];
+    private readonly HashSet<string> _mustered = [];
     private double _raidStrikesAt, _guardsStrikeAt, _awayFor, _aloneFor, _unmetFor;
     /// <summary>The day the bell last rang, and the day whose raid is over. Both belong to the world, not to a life.</summary>
     private int _bellRungOn = -1, _raidOver = -1;
@@ -36,7 +36,7 @@ public partial class Main
     private string[] Defenders => _fight.Life.Quests.Raid?.Defenders ?? Raids.Defenders(_fight.Life, _field.Town);
     private Person Guard(int i) => _folk.Of(Defenders[i], _fight.Life);
     /// <summary>Whether this one is a guard whom the raids call away and send back.</summary>
-    private bool Answers(PersonDef p) => RaidRules.Guards.Contains(p.Id) || _called.Contains(p.Id);
+    private bool Answers(PersonDef p) => RaidRules.Guards.Contains(p.Id) || _mustered.Contains(p.Id);
 
     /// <summary>As far from a town as its bell carries: where its people can be seen from, and a little farther than Dawnwick's farms.</summary>
     private const float BellMeters = 160;
@@ -53,7 +53,7 @@ public partial class Main
     private string RaidWord(string id, params object[] with) => _field.Town == People.TownHome ? Ui.Word(_content, id, with) : Ui.Word(_content, id + ".town", [.. with, Areas.PlaceName(_content, _field.Town), Ui.Word(_content, $"way.{RaidSide}")]);
 
     /// <summary>A new life, or one that was picked up again: nobody comes at once.</summary>
-    private void BeginRaids() { _bellTown = null; _bellFor = 0; _rung = ("", -1); _called.Clear(); _field = _fight.Life.Quests.Raid is { } raid ? FieldOf(raid.Town, wait: true) ?? AtDawnwick : AtDawnwick; }
+    private void BeginRaids() { _bellTown = null; _bellFor = 0; _rung = ("", -1); _mustered.Clear(); _field = _fight.Life.Quests.Raid is { } raid ? FieldOf(raid.Town, wait: true) ?? AtDawnwick : AtDawnwick; }
 
     private void PutRaiders()
     {
@@ -121,10 +121,10 @@ public partial class Main
     }
 
     /// <summary>The guards go to their places outside the gate, and stay there.</summary>
-    private void Man() { var who = Defenders; for (var i = 0; i < who.Length; i++) { if (_folk.All.FirstOrDefault(x => x.Def.Id == who[i]) is not { } p) continue; if (_field.Town != People.TownHome) _called.Add(who[i]); if (p.Away || _fight.Life.Quests.Raid?.Guards[i] < 0) continue; if (!p.Marches && (p.Led is not { } at || new Vector2(at.X, at.Z).DistanceTo(_field.Posts[i]) > 0.6f) && !p.Busy) p.March(_field.Posts[i], 3.6f); p.LedYaw = p.Marches ? p.LedYaw : _field.Yaw; } }
+    private void Man() { var who = Defenders; for (var i = 0; i < who.Length; i++) { if (_folk.All.FirstOrDefault(x => x.Def.Id == who[i]) is not { } p) continue; if (_field.Town != People.TownHome) _mustered.Add(who[i]); if (p.Away || _fight.Life.Quests.Raid?.Guards[i] < 0) continue; if (!p.Marches && (p.Led is not { } at || new Vector2(at.X, at.Z).DistanceTo(_field.Posts[i]) > 0.6f) && !p.Busy) p.March(_field.Posts[i], 3.6f); p.LedYaw = p.Marches ? p.LedYaw : _field.Yaw; } }
 
     /// <summary>After it they walk back to where they would be now, and go on with their day.</summary>
-    private void SendGuardsBack() { if (_fight.Alarmed) return; foreach (var id in RaidRules.Guards.Concat(_called).ToList()) { if (_folk.All.FirstOrDefault(x => x.Def.Id == id) is not { } p) { _called.Remove(id); continue; } p.Lies = false; if (p.Away) continue; if (p.Led is null) _called.Remove(id); else if (!p.Marches) if (p.Back) { p.Led = null; p.Back = false; } else { p.March(p.At(_world.Sky.Hour).At, 1.4f); p.Back = true; } } }
+    private void SendGuardsBack() { if (_fight.Alarmed) return; foreach (var id in RaidRules.Guards.Concat(_mustered).ToList()) { if (_folk.All.FirstOrDefault(x => x.Def.Id == id) is not { } p) { _mustered.Remove(id); continue; } p.Lies = false; if (p.Away) continue; if (p.Led is null) _mustered.Remove(id); else if (!p.Marches) if (p.Back) { p.Led = null; p.Back = false; } else { p.March(p.At(_world.Sky.Hour).At, 1.4f); p.Back = true; } } }
 
     private void March(List<Creature> foes, Raid raid)
     {

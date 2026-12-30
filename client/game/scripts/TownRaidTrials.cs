@@ -41,7 +41,7 @@ public partial class Main
             Hour(Comes(town) + 0.02); _bellFor = 0; await Run(20, Watch); Check("  nobody comes to somebody who has only just arrived", _fight.Life.Quests.Raid is null); _bellFor = RaidRules.AfterArrival; await Run(0.3f); var raid = _fight.Life.Quests.Raid; Check($"  they come: {raid?.Foes.Count} with {raid?.Foes[^1]}, {_hud.Told}", raid is not null && raid.Town == town && Raiders.Count() == raid.Foes.Count);
         }
         Intent Watch() { Quiet(); return new Intent(); }
-        async Task Back(string town) { var out_ = _called.ToList(); await Run(200, Watch, () => _called.Count == 0); Check($"  and the guards are back at their day: {string.Join(", ", _called)}", out_.Count == 4 && _called.Count == 0 && out_.TrueForAll(id => _folk.All.FirstOrDefault(p => p.Def.Id == id) is not { Led: not null })); }
+        async Task Back(string town) { var out_ = _mustered.ToList(); await Run(200, Watch, () => _mustered.Count == 0); Check($"  and the guards are back at their day: {string.Join(", ", _mustered)}", out_.Count == 4 && _mustered.Count == 0 && out_.TrueForAll(id => _folk.All.FirstOrDefault(p => p.Def.Id == id) is not { Led: not null })); }
 
         if (Part("raids")) foreach (var town in towns)
         {
@@ -67,7 +67,7 @@ public partial class Main
         if (Part("away"))
         {
             // Nobody hears a bell from another town, and whoever comes too late finds the gate held.
-            var town = towns[0]; await Fresh(Next(town)); var other = towns.First(t => t != town && !Raids.On(_content, seed, t, today)); await Before(other, Raids.BellHour(_content, seed, town, today) + 0.02); await Run(0.3f); Check($"in {other} nobody hears of the raid on {town}: {string.Join(" / ", _hud.Tracked)}", RaidNote() is null && !Rang(town, today) && _called.Count == 0);
+            var town = towns[0]; await Fresh(Next(town)); var other = towns.First(t => t != town && !Raids.On(_content, seed, t, today)); await Before(other, Raids.BellHour(_content, seed, town, today) + 0.02); await Run(0.3f); Check($"in {other} nobody hears of the raid on {town}: {string.Join(" / ", _hud.Tracked)}", RaidNote() is null && !Rang(town, today) && _mustered.Count == 0);
             await Before(town, Comes(town) + 0.3); await Run(0.3f); _bellFor = 90; await Run(1); Check("who comes after it finds the town at its day", _fight.Life.Quests.Raid is null && _fight.Life.Towns.Raided[town] == today && RaidNote() is null);
             await Fresh(Next(town)); await Before(town, Raids.BellHour(_content, seed, town, today) + 0.05); await Run(3); Check("who comes after the bell is told of it", Rang(town, today) && RaidNote() is not null); await To(land.Here(plans[town].Place.X, plans[town].Place.Z) + _field.Out * -400); await Run(0.2f); Check("  and it doesn't follow anybody who leaves", RaidNote() is null); Hour(Comes(town) + 0.1); await Run(0.3f); Check("  the guards hold", _fight.Life.Quests.Raid is null && _fight.Life.Towns.Raided[town] == today);
             // Two worlds of days: half of the towns on one, half on the other.
