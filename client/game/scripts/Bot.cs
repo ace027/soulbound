@@ -23,6 +23,9 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     /// <summary>It goes the same way without seeing the weak spot, to tell what the skill does from what walking does.</summary>
     public bool Circles { get; set; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--circles") >= 0;
     private float _circles;
+    /// <summary>A caster without motes for a bolt runs around its foe until it has them, in place of striking. For measuring what a place gives a Hollow Core.</summary>
+    public bool Roams { get; set; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--roams") >= 0;
+    private static bool Dry(LiveCombat fight) { var bolts = false; foreach (var id in fight.SkillBar) if (fight.IsBolt(id)) { if (fight.CanPay(id)) return false; bolts = true; } return bolts; }
     private Vector3? Around(Player me, LiveCombat fight, Creature foe)
     {
         if (!Circles && !(Flanks && fight.Powers.SeesWeakSpots) || (_circles += 1 / 60f) > 1) return null;   // a second at most for each blow: some turn as fast as it runs
@@ -47,7 +50,8 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         if (plain) return 0;   // for comparing: a player who only strikes, guards and dodges
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && !Carried(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.SkillOf(bar[i]) switch
+        int Runners(string id) { var n = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < fight.ReachOf(id) && fight.Frightens(id, c.Foe)) n++; return n; }
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && !Carried(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.IsShout(bar[i]) ? Runners(bar[i]) is > 1 || Runners(bar[i]) > 0 && Hurt(fight, 0.6) : fight.SkillOf(bar[i]) switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
@@ -170,6 +174,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
             if (Retreat(fight, blow) is > 0 and var away) want = new Intent { Skill = away };
             return want;
         }
+        if (Roams && Dry(fight)) { want.Move = -to.Normalized().Rotated(Vector3.Up, gap < 9 ? 0.6f : 1.5f); want.Sprint = true; return want; }
         _seen = null; want.Gift = Many(fight, gap) || Loads(fight, foe, gap); want.Skill = Skill(me, creatures, fight, foe, gap);
         if (gap > (fight.Range > 0 && me.Sees(foe) ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk) { want.Move = Den is null && Deep is null ? to.Normalized() : Go(me, foe.Position).Move; want.Sprint = gap > 12; } else want.Attack = true;
         return want;

@@ -44,7 +44,8 @@ tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--a
          ("strike", args.port + 9, "21,229.6", [("Orla", "human", "bold"), ("Pim", "elf", "sees")], 300, "--coin", "2000", "--frail", "0.35"),
          ("steal", args.port + 10, "29.2,189.5", [("Quin", "human", "thief"), ("Rosa", "elf", "watch_out")], 120, "--also", "phantom_thief"),
          ("delve", args.port + 11, "-214,66", [("Sven", "human", "delve"), ("Tara", "elf", "delves")], 560, "--tended", "1"),
-         ("runes", args.port + 20, "15,228", [("Runa", "human", "runes")], 205, "--also", "took:runesmith,oak,shard")]
+         ("runes", args.port + 20, "15,228", [("Runa", "human", "runes")], 205, "--also", "took:runesmith,oak,shard"),
+         ("golem", args.port + 25, "15,228", [("Gus", "human", "golem")], 75, "--also", "smithing,enchanting,begun:golem:oak,oak,shard,crystal,repair_kit")]
 threads = [threading.Thread(target=errand, args=t) for t in tasks if not args.only or t[0] in args.only.split(",")]
 for t in threads: t.start()
 for t in threads: t.join()

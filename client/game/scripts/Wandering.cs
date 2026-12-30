@@ -20,7 +20,7 @@ public partial class Main
     private Task<Chart>? _chart;
     private WideLand? _charted;
 
-    private void BeginWhere() { _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; if (_charted != _world.Wide) { _highest.Clear(); _charted = _world.Wide; _chart = _charted is null ? null : Chart.Draw(_content, _charted); } _whereIn = 0; _inATown = false; _atGate = null; BeginLeylines(); _named.Clear(); if (_where is not null) _hud.WithMap(); }
+    private void BeginWhere() { _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; if (_charted != _world.Wide) { _highest.Clear(); _charted = _world.Wide; _chart = _charted is null ? null : Chart.Draw(_content, _charted); } BeginCores(); _whereIn = 0; _inATown = false; _atGate = null; BeginLeylines(); _named.Clear(); if (_where is not null) _hud.WithMap(); }
 
     /// <summary>In a world that a server decides. It says what was found there; the names and dangers of the lands this game knows by itself.</summary>
     private void BeginCountry()
@@ -35,14 +35,14 @@ public partial class Main
     private void OpenMap(Journeys? journeys = null)
     {
         if (_world.Wide is not { } land || _chart is null || _map is not null) return; if (!MayEvolve || Dungeon.Under(_player.Position)) { _hud.Notice("bag.not_now"); return; } if (!_chart.IsCompletedSuccessfully) { _hud.Notice("map.wait"); return; }
-        Pause(true); AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName, journeys, _where!.Around(_fight.Life, land.There(_player.Position.X, _player.Position.Z).X, land.There(_player.Position.X, _player.Position.Z).Z, _fight.Powers.MapMeters).ToList(), _world.Deep ? [] : _fight.SkyAhead(_world.Clock, _world.Age).ToList()); if (_bot is null) Hold(false);
+        Pause(true); AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName, journeys, _where!.Around(_fight.Life, land.There(_player.Position.X, _player.Position.Z).X, land.There(_player.Position.X, _player.Position.Z).Z, _fight.Powers.MapMeters).ToList(), _world.Deep ? [] : _fight.SkyAhead(_world.Clock, _world.Age).ToList(), _fight.Gifts.Leylines(land.Earth, land.There(_player.Position.X, _player.Position.Z).X, land.There(_player.Position.X, _player.Position.Z).Z)); if (_bot is null) Hold(false);
     }
 
     private void CloseMap() { _map?.QueueFree(); _map = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
     private void MapInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape or Key.M } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B or JoyButton.Start }) { GetViewport().SetInputAsHandled(); CloseMap(); } }
 
     /// <summary>Tells the fight which land, danger and aether are here. A life that comes back has to know it from its first moment on.</summary>
-    private void KnowTheLand() { if (_where is null || _den is not null) return; var (x, z) = _world.Wide!.There(_player.Position.X, _player.Position.Z); if (_where.Ashore(x, z)) _fight.Enter(_where.At(x, z)); }
+    private void KnowTheLand() { if (_where is null || _den is not null) return; var (x, z) = _world.Wide!.There(_player.Position.X, _player.Position.Z); if (_where.Ashore(x, z)) _fight.Enter(Lifted(_where.At(x, z))); }
 
     private readonly Dictionary<string, Task<double>> _highest = [];
 
@@ -59,7 +59,7 @@ public partial class Main
         if ((_whereIn -= dt) > 0) return; _whereIn = LookForPlacesEvery;
         if (_where is null) { _hud.Place(Areas.NameOf(_content, _fight.Region.Id)); return; }
         var (x, z) = _world.Wide!.There(_player.Position.X, _player.Position.Z); _inATown = _where.InTown(x, z); KnowTheLand(); if (_fallen is not null) return; if (_fight.Holds("featherstep")) StandsHigh(x, z);
-        foreach (var place in _where.FoundFrom(x, z))
+        foreach (var place in _where.FoundFrom(x, z, _cores, _world.Age))
         {
             if (_fight.Found(place)) continue; if (_named.Add(place.Id)) _hud.Notice("place.found", Areas.PlaceName(_content, place.Id), Areas.NameOf(_content, place.Land));
             if (_link is null && _fight.Discover(place) is { } gained) { if (_where.Hints(place)) _fight.FoundTheWay(); OnGained(gained); GD.Print($"Found {place.Id} for {gained.Xp:0} XP."); }
