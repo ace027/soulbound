@@ -63,7 +63,7 @@ public sealed partial class LiveCombat
     private bool OathStopsWeave(string id, bool begins = true) => Vows.Any && HeldBack(OathAct.Weave, begins, [.. _c.AspectsOf(id)]);
     /// <summary>A weave is finished, whether or not it hits anything.</summary>
     /// <param name="own">Out of the player's own motes, and not out of an item or a spell that was somebody else's.</param>
-    private void OathWeaves(string id, bool own) { if (!Vows.Any || Mirrors) return; Finishes(OathAct.Weave, [.. _c.AspectsOf(id)]); if (own) OathCounts(OathCount.SpellCast); }
+    private void OathWeaves(string id, bool own) { if (Mirrors) return; if (own) CountCast(id); if (!Vows.Any) return; Finishes(OathAct.Weave, [.. _c.AspectsOf(id)]); if (own) OathCounts(OathCount.SpellCast); }
 
     /// <summary>A lie, whether or not it is believed. A promise that is broken has its warning on the page where it is given up, and one that runs out of time has none.
     /// Words are chosen on a page, where the clock of a fight stands still, so the next lie may follow at once.</summary>
@@ -102,6 +102,7 @@ public sealed partial class LiveCombat
     {
         if (_blowSeen != _lastBlow) { _blowSeen = _lastBlow; _blowAt = Ground?.Me; }
         if (!Vows.Any || Fallen) { OathsInDanger = []; return; } if (Mirrors) return;   // the region says how long is left
+        CountOaths();
         var sun = _sky is not null && !Roofed && AtNight?.Invoke() == false; _outOfSun = sun ? 0 : _outOfSun + seconds;
         var danger = Vows.Pass(Away ? 0 : seconds, out var broken, sun ? true : _outOfSun < _c.Oaths.ShadeSeconds ? null : false, AllyLeft && !Away); OathsInDanger = danger; foreach (var id in broken) OathBroken?.Invoke(id);
     }
