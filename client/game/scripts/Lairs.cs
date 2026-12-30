@@ -49,7 +49,7 @@ public partial class Main
             case "calls" or "core" or "buds" or "false" or "falls" or "wind" or "tears": _hud.Notice($"boss.{what}"); break;
             case "dive" or "up": _hud.Notice("boss.away", name); break;
         }
-        if (what is "through" or "falls") _camera.Snap(_player.Position, _world);
+        if (_link is null && what is ("through" or "falls")) _camera.Snap(_player.Position, _world);
     }
 
     // ---- saving ------------------------------------------------------------------------------

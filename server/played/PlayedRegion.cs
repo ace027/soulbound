@@ -150,6 +150,8 @@ public sealed class PlayedRegion
     public const string Revival = "revival_potion";
     /// <summary>What a new life of this test also has: skills, one birthright, quests, things to use, or a first weapon, by their ids.</summary>
     public IReadOnlyList<string> Also { get; init; } = [];
+    /// <summary>The level that every such life begins with, to try what is far too strong for a new one.</summary>
+    public int Level { get; init; } = 1;
     /// <summary>Coin that every such life begins with, to try the stalls.</summary>
     public int Coin { get; init; }
     /// <summary>A life that begins or goes on here belongs to this place.</summary>
@@ -168,7 +170,7 @@ public sealed class PlayedRegion
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
         foreach (var id in new[] { "parry", "power_strike", "battle_cry" }) if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes };
         LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, Map.Player.TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
-        Settle(life); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1; life.Belongings.Coin += Coin;
+        Settle(life); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1; life.Belongings.Coin += Coin; if (Level > 1) { life.LifeLevel = Level; life.Hp = LifeEngine.Derive(life).MaxHp; }
         foreach (var id in Also)
             if (WillPlaces.All.Contains(id)) life.BarOrder.Add(id);
             else if (id.StartsWith(WillRank)) WillArts.Train(life, int.Parse(id[WillRank.Length..]));

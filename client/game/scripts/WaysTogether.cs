@@ -61,6 +61,7 @@ public partial class Main
     private void OnMovedOn(string why, float off)
     {
         _leyFor = 0; _hud.Fade(0); var far = off > FarOff && !Dungeon.Under(_player.Position);
+        if (why == Fighter.ByBoss) { if (far) WaitHere(); _camera.Snap(_player.Position, _world); return; }
         if (why == Ways.ByLeyline)
         {
             _journeys++; far = true; _player.Yaw = ShrineHere() is { } to && _towns.Outside(to) is { } outside ? outside.Yaw : 0; GD.Print($"Along the leyline to {ShrineHere()}.");

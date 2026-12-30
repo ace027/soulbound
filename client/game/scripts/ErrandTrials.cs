@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using Godot;
 using Soulbound.Played;
 using Soulbound.Rules;
+using Space = Soulbound.World.Space;
+using Soulbound.World;
 
 namespace Soulbound.Game;
 
@@ -13,6 +15,7 @@ public partial class Main
 {
     private Func<Intent>? _errand;
     private int _errandsFailed;
+    private Action<Event>? _onGreat;
 
     private async Task RunErrands()
     {
@@ -183,6 +186,32 @@ public partial class Main
             if (den.Chest is { } chest) { had = Own().Goods.Values.Sum() + Own().Coin; Check("the chest opens", await Goes(chest, 1.7f, 60, () => den.Told is { Open: true })); await Wait(0.5); Check($"with something in it: {had}, then {Own().Goods.Values.Sum() + Own().Coin}", Own().Goods.Values.Sum() + Own().Coin > had); }
             if (den.Core is { } core) { Check("the core breaks, or is broken", await Goes(core, 3.1f, 60, () => den.Dark)); await Wait(0.5); Check($"it is dark in here: {_fight.Region.Id}, {_world.Dim(_player.Position)}, {den.Told?.Days} days", den.Told is { Dark: true, Days: 7 }); }
             Check("they come out", await Goes(den.Landing, 1.5f, 120, () => _den is null)); await Until(() => _arrived < 0, 20); await Wait(1); Check($"before the door, {_player.Position.DistanceTo(door.Front):0.0} m off, {_hud.PlaceName}", _player.Position.DistanceTo(door.Front) < 3 && _player.Grounded && _world.Below is null); Check($"nobody was put back: {_putBack - put}", _putBack - put <= 2);
+        }
+        else if (asked == "great")
+        {
+            // Two fight one of the great ones. Everybody sees the same fight, and only who stands in a mark as it comes down is hit.
+            Check("the lair is there", await Until(() => _arrived < 0 && _lairs.Count == 1, 25)); if (_lairs.FirstOrDefault() is not { } lair) return; var boss = lair.Boss; var fight = lair.Fight; var put = _putBack; var led = 0; var id = boss.Kind.Id;
+            var seen = new HashSet<string>(); var told = lair.Told; lair.Told = (what, at) => { told?.Invoke(what, at); seen.Add(what); }; var parts = new HashSet<int>(); var most = 0; var fair = 0; var odd = new List<string>(); var before = new Queue<(double At, bool In)>(); var bodies = 0; var helpers = 0; var blows = 0; var broken = 0; var shown = new HashSet<string>();
+            static bool Under(Soulbound.World.BossMark k, System.Numerics.Vector3 at, float within) => k.Reaches(at) || Enumerable.Range(0, 8).Any(i => k.Reaches(at + Space.Facing(i * Mathf.Tau / 8) * within));
+            _onGreat = e =>
+            {
+                if (e.Kind == EventKind.Moved && e.Text == Fighter.ByBoss) led++;
+                if (e.Kind != EventKind.Blow || e.Who >= _creatures.Count || _creatures[e.Who] != boss) return; blows++; var (blow, ago) = e.Blow(_link!.Time); if (before.Any(b => Math.Abs(b.At - (_link.Time - ago)) < 0.15 && b.In)) fair++; else odd.Add($"{blow.Damage:0} at {_link.Time - ago:0.00}, {_player.Position.DistanceTo(boss.Position):0.0} m off, {string.Join(" ", fight.Marks.Select(k => $"{k.Move.Id} in {k.LandsIn:0.00}"))}");
+            };
+            _errand = () =>
+            {
+                var me = _player.Position; var plain = me.Plain(); parts.Add(fight.Part); most = Math.Max(most, fight.Marks.Count); foreach (var k in fight.Marks) if (k.Shown) shown.Add(k.Move.Id); bodies = Math.Max(bodies, _link!.Beasts.Count(b => b.Came?.What == Errand.Thing && b.Foe.Alive && b.InSight)); helpers = Math.Max(helpers, _link.Beasts.Count(b => b.Came?.What == Errand.Helps && b.Foe.Alive && b.InSight));
+                before.Enqueue((_link.Time, fight.Marks.Exists(k => k is { Shown: true, False: false, LandsIn: < 0.2f } && Under(k, plain, 0.6f)) || fight.Grounds.Exists(g => g.Reaches(plain)))); while (before.Count > 600) before.Dequeue();
+                Vector3 Way(Vector3 to) { var way = (to - me) with { Y = 0 }; return way.Length() < 0.25f ? Vector3.Zero : way.Normalized(); } Intent Near(Vector3 at, float bulk) { var way = (at - me) with { Y = 0 }; return way.Length() - bulk < 1.8f ? new Intent { Attack = _link!.Time * 2 % 1 < 0.2, Move = way.Normalized() * 0.1f, Aim = way.Normalized() } : new Intent { Move = Way(at), Aim = way.Normalized() }; }
+                if (Space.Length(Space.Flat(plain - fight.Middle)) > fight.Radius - 1.5f) return new Intent { Move = Way(fight.Middle.Seen()), Aim = _camera.Forward };
+                foreach (var k in fight.Marks) if (k is { Shown: true, False: false } && Under(k, plain, 0.4f)) return new Intent { Move = Way(k.WayOut(k.Reaches(plain) ? plain : plain + Space.Flat(k.At - plain) * 0.1f).Seen()), Aim = _camera.Forward };
+                if (_creatures.Where((c, i) => c.Foe.Alive && c.Visible && _link!.Beasts[i].Came?.What == Errand.Thing).MinBy(c => c.Position.DistanceTo(me)) is { } thing) return Near(thing.Position, thing.Bulk);
+                return boss.Visible ? Near(boss.Position, boss.Bulk) : new Intent { Aim = _camera.Forward };
+            };
+            Check($"{id}, level {boss.Foe.Level}, begins the fight", await Until(() => fight.Fighting, 25)); if (!fight.Fighting) return; await Wait(1); Check($"the screen says who it is: {Focus()?.Kind.Id}", Focus() == boss);
+            Check($"it falls: {boss.Foe.Hp / boss.Foe.MaxHp:P0}", await Until(() => !boss.Foe.Alive, 140)); GD.Print($"    parts {string.Join(" ", parts)}, {most} marks at once, {string.Join(" ", shown.Order())}; heard {string.Join(" ", seen.Order())}; {bodies} things to break, {helpers} helpers, {led} times put somewhere, {blows} blows, health {boss.Foe.Hp / boss.Foe.MaxHp:P0}");
+            Check($"all three parts were seen, and all or at least three of its moves", parts.SetEquals([1, 2, 3]) && shown.Count >= Math.Min(3, fight.Def.Moves.Count) && seen.Contains("part")); Check($"every blow came from a mark that lay under them: {fair} of {blows}{string.Concat(odd.Take(5).Select(o => "\n    " + o))}", fair == blows);
+            _errand = () => new Intent { Aim = _camera.Forward }; await Wait(4); Check($"nothing is left of the fight: {fight.Marks.Count} marks, {_creatures.Where((c, i) => c.Visible && c.Foe.Alive && _link!.Beasts[i].Came?.What is Errand.Thing or Errand.Helps).Count()} bodies", fight.Marks.Count == 0 && !fight.Fighting); Check($"nobody was put back but by the boss: {_putBack - put} times, {led} by it", _putBack - put - led <= 2); _onGreat = null;
         }
         else if (asked == "mouth")
         {

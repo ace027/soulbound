@@ -48,6 +48,8 @@ tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--a
          ("ferry", args.port + 14, "jetty", [("Wanda", "human", "ferry"), ("Xeno", "elf", "shore")], 215, "--world", "7", "--coin", "40"),
          ("den", args.port + 15, "den:the_old_ruin", [("Yrsa", "human", "den"), ("Zeno", "elf", "dens")], 560, "--world", "7", "--tended", "1"),
          ("mouth", args.port + 16, "den:cave_mouth.1", [("Alva", "human", "mouth")], 200, "--world", "7", "--tended", "1"),
+         ("great", args.port + 17, "lair:cloudbreaker", [("Bela", "human", "great"), ("Cato", "elf", "great")], 200, "--world", "7", "--tended", "1", "--level", "45", "--soft", "40"),
+         ("regent", args.port + 18, "lair:bone_regent", [("Dora", "human", "great"), ("Emil", "elf", "great")], 200, "--world", "10", "--tended", "1", "--level", "45", "--soft", "40"),
          ("runes", args.port + 20, "15,228", [("Runa", "human", "runes")], 205, "--also", "took:runesmith,oak,shard")]
 threads = [threading.Thread(target=errand, args=t) for t in tasks if not args.only or t[0] in args.only.split(",")]
 for t in threads: t.start()

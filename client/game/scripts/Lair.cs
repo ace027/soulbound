@@ -34,18 +34,29 @@ public sealed partial class Lair : Node3D, ILair
         _world = world; _effects = effects; Boss = boss; _spawn = spawn; _gone = gone; Name = $"lair_{boss.Kind.Id}"; Fight = BossFight.For(boss.Mind, this); Rim(); return this;
     }
 
+    /// <summary>A lair in a world that a server decides: the fight is as it says, see <see cref="SeenFight"/>.</summary>
+    /// <param name="bodies">Who has that number among everybody, if it is something that belongs to a boss.</param>
+    public Lair Setup(World world, Effects effects, Creature boss, V3 middle, Func<int, Creature?> bodies)
+    {
+        _world = world; _effects = effects; Boss = boss; _middle = middle; _bodies = bodies; Name = $"lair_{boss.Kind.Id}"; Fight = new SeenFight(boss.Mind, boss.Nearby.Content.Bosses.ById[boss.Kind.Id], this); Rim(); return this;
+    }
+    private V3? _middle; private Func<int, Creature?>? _bodies;
+
     // ---- what the fight asks of the lair -------------------------------------------------
 
     Around ILair.Around => Boss.Nearby;
-    public V3 Middle => Boss.Mind.Home;
+    public V3 Middle => _middle ?? Boss.Mind.Home;
 
-    IReadOnlyList<(V3 At, float Radius)>? ILair.Has(string kind) => LairLand.Has(_world.Wide?.Shape, Boss.Kind.Id, Boss.Mind.Home, kind);
+    IReadOnlyList<(V3 At, float Radius)>? ILair.Has(string kind) => LairLand.Has(_world.Wide?.Shape, Boss.Kind.Id, Middle, kind);
 
     Mind? ILair.Call(string kind, Foe foe, V3 at)
     {
         var c = _spawn(Kind.Of(kind) with { GiveUp = 300, Warns = 0, Notice = 60 }, _world.Clear(at.Seen(), Kind.Of(kind).Bulk), foe); _helpers.Add(c); _effects.Pillar(c.Position, new Color("b070ff")); return c.Mind;
     }
     void ILair.Dismiss(Mind helper) { if (_helpers.Find(h => h.Mind == helper) is not { } c) return; _helpers.Remove(c); _leaving.Add(c); if (c.Solid) _effects.Dust(c.Position, 12); }
+
+    /// <summary>The server said that something happened here.</summary>
+    internal void Hears(string what, V3 at) => ((ILair)this).Happens(what, at);
 
     void ILair.Happens(string what, V3 at)
     {
@@ -88,7 +99,7 @@ public sealed partial class Lair : Node3D, ILair
     public void Step(float dt)
     {
         // Some bosses are opened by enough damage at the right moment, whatever it came from.
-        var hp = Boss.Foe.Hp; if (hp < _hp && Boss.Foe.Alive) Boss.Mind.Dealt(PlayerSeen, _hp - hp); Counted();
+        var hp = Boss.Foe.Hp; if (hp < _hp && Boss.Foe.Alive && _bodies is null) Boss.Mind.Dealt(PlayerSeen, _hp - hp); Counted();
         ShowMarks(); ShowGrounds(); ShowThings(dt);
         if (Boss.Kind.Id == "wild_hunt" && Boss.Solid && Fight.Fighting && (_hooves -= dt) < 0) { _hooves = 0.35f; _effects.Dust(Boss.Position, 5); }   // the false ones raise none
         foreach (var c in _helpers) if (c.Buried) _leaving.Add(c); _helpers.RemoveAll(c => c.Buried); foreach (var c in _leaving) _gone(c); _leaving.Clear();
@@ -126,11 +137,15 @@ public sealed partial class Lair : Node3D, ILair
 
     private void ShowThings(float dt)
     {
-        foreach (var (t, c) in _breakables) if (!Fight.Things.Contains(t) || t.Gone || !c.Foe.Alive) { if (!c.Foe.Alive) _effects.Sparks(c.Middle, Vector3.Up, Tint(t.Kind), 24, 7); _leaving.Add(c); _breakables.Remove(t); }
+        foreach (var (t, c) in _breakables) if (!Fight.Things.Contains(t) || t.Gone || !c.Foe.Alive) { if (!c.Foe.Alive) _effects.Sparks(c.Middle, Vector3.Up, Tint(t.Kind), 24, 7); if (_bodies is null) _leaving.Add(c); _breakables.Remove(t); }
         foreach (var (t, n) in _things) if (!Fight.Things.Contains(t) || t.Gone) { n.QueueFree(); _things.Remove(t); }
         foreach (var t in Fight.Things)
         {
             if (t.Gone) continue;
+            if (Fight is SeenFight seen && seen.Body(t) is >= 0 and var number)
+            {
+                if (_bodies!(number) is { } body && body.Foe.Alive && _breakables.GetValueOrDefault(t) != body) { body.LooksLike(t.Kind == "false" ? Rider() : LairShapes.Of(t.Kind, t.Radius, Tint(t.Kind))); _breakables[t] = body; } continue;
+            }
             if (t.Foe is { } foe)
             {
                 if (!foe.Alive || _breakables.ContainsKey(t)) continue; var c = _spawn(Kind.Thing(t.Radius), t.At.Seen(), foe); c.LooksLike(t.Kind == "false" ? Rider() : LairShapes.Of(t.Kind, t.Radius, Tint(t.Kind))); _breakables[t] = c; continue;

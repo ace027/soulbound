@@ -90,7 +90,7 @@ public partial class Main
         while (link.Happened.TryDequeue(out var e)) Happen(e);
         LooseTies(); ShowTraps(); ShowGround(dt); StepDungeonTogether(dt);
         var me = link.Me; if (me is { } mine) { if (mine.Health <= 0 && !_player.Down) _player.Collapse(); else if (mine.Health > 0 && _player.Down && _toldFallen) { _toldFallen = false; RiseTogether(); } }
-        MeetGuests(); for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); SeeEffects(); StepReactions();
+        MeetGuests(); for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); StepLairsTogether(dt); SeeEffects(); StepReactions();
         ShowPartners(dt); ShowPets(dt); var away = Underway(dt); var other = Nearest(fallen: true);
 
         var want = _errand is { } errand ? errand() : _bot is null ? Unless(Read()) : Hikes(dt) ?? Throws(Staged(Together(_bot.Think(_player, _creatures, _fight), other), other)); if (_bot is not null && _errand is null && _becoming is null && _fight.CanEvolve) want.Evolve = MayEvolve; OnlyWhatWorks(ref want); if (Asked("--only") is { } spell && want.Skill > 0) want.Skill = _fight.SkillBar.ToList().IndexOf(spell) + 1; var near = CanHelp(other); if (away) { want = new Intent { Aim = want.Aim }; near = false; } var mercy = near || away || _player.Down ? null : KneelsHere(); var trap = near || mercy is not null || away || _player.Down ? null : (OfferDying() ?? OfferPile(fits: true) ?? OfferTrap() ?? OfferShrine() ?? OfferBoat() ?? OfferDungeon() ?? OfferGround() ?? OfferDressing() ?? OfferQuest() ?? OfferPlace() ?? OfferBoard() ?? OfferFoodThere() ?? OfferTheft(sneaking: true) ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferTheft(sneaking: false) ?? OfferPile(fits: false)); if (_bag is not null) _bag.Step(dt); _craft?.Step(dt); if (_bag is null && want.Bag) OpenBag(); StepFolkTogether(dt); StepQuestsTogether(dt); if (_quests is not null || _bag is not null || _craft is not null || _talk is not null || _skills is not null || _weaving is not null || _tending is not null || _map is not null || StepEvolutionTogether(dt)) want = new Intent { Aim = want.Aim }; if (mercy is not null) _hud.Offer("spare.key", NameOf(mercy)); else if (trap is { Word: "steal" or "boat" }) _hud.Say(_offered); else if (trap is { } lies) if (lies.Word is "enter.dungeon" or "enter.cave" or "enter.down" or "enter.up") OfferDoor(lies.Word); else if (lies.Word == "enter") _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else _hud.Offer(lies.Word, lies.Word switch { "talk.key" => _near!.Called, "quest.key" => _questOffer, "dying.key" => _dying, _ => _offered }); else _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
@@ -109,7 +109,7 @@ public partial class Main
         }
         Talks(); _world.Age = Math.Max(0, link.Age + link.Time);
         var foe = Focus(); if (_change is null && _talk is null) _camera.Follow((float)delta, _world, _player.Position, foe?.Position, _effects.Shake); if (_bot is not null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
-        RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position); _hud.Stealing = _fight.Stealing ? StealingWords : null; _hud.Refresh((float)delta, _fight, StepSenses((float)delta, foe)); _hud.Track((float)delta, QuestNotes);
+        RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position); _hud.Stealing = _fight.Stealing ? StealingWords : null; _hud.Refresh((float)delta, _fight, StepSenses((float)delta, foe), foe?.Mind.Boss); _hud.Track((float)delta, QuestNotes);
         if (_player.Down && !_toldFallen) { _toldFallen = true; FallTogether(); } if (_fallen is not null) StepFallTogether((float)delta, Nearest(fallen: false)); else TellReady();
         if (Pictures && other.Name is not null) { _shotAt ??= Moment(link.Sight); if (link.Time >= _shotAt) { TakeTogether(); return; } }
         _played += delta; if (_bot is not null) { _frames.Add(delta); if (_played >= _playFor && !Pictures) EndTogether(); }
@@ -241,8 +241,11 @@ public partial class Main
 
     private void Happen(Event e)
     {
+        _onGreat?.Invoke(e);
         switch (e.Kind)
         {
+            case EventKind.Lair: LairOf(e.Who)?.Hears(e.Text, new(e.A, 0, e.B)); break;
+            case EventKind.Thrown: _player.Thrown(new(e.A, 0, e.B)); break;
             case EventKind.Moved: _putBack++; if (_bot is not null) GD.Print($"Put back at {_link!.Time:0.00} s, by {new Vector2(e.A - _player.Position.X, e.B - _player.Position.Z).Length():0.00} m and {e.C - _player.Position.Y:0.00} m up, from {_player.Position} ({e.Text}), doing {_link.Me?.Doing}"); var from = _player.Position; _player.PutBack(new(e.A, e.C, e.B)); OnMovedOn(e.Text, ((_player.Position - from) with { Y = 0 }).Length()); if (e.Text == Fighter.LedOut) OnLedOut(); else if (e.Text == Depths.Door) OnThroughDoor(); break;
             case EventKind.Blow when e.Who < _creatures.Count: var (blow, ago) = e.Blow(_link!.Time); _fight.ShowBlow(blow, ago); if (blow.Damage > 0) EndChange(); OnAttacked(_creatures[e.Who], blow); break;
             case EventKind.Hit when e.Who < _creatures.Count:
