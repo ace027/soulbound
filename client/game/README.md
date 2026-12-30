@@ -329,6 +329,7 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 
 - **Under a fifth of its health** a foe that can think kneels, drops its weapon and waits. One press of E lets it go: it leaves half its coin and runs. A beast runs at once, and has got away after 24 m. Wisps, constructs, mindless undead, guards at their post and leaders never give up.
 - **Letting it go** counts as sparing it, gives the same experience as beating it, and no loot. It stays away for one day of the world. One that gets no answer until the fight ends slips away with its coin, and was spared too.
+- **Silver Tongue** ends a fight the same way before it has begun: near a foe that nobody has hurt, E says how likely it is to listen, and two seconds of talk decide (`Words.cs`). It kneels too, and waits for the same word.
 - **Striking it down** is cruel. For the first second after it gives up, blows that were already on their way do nothing, and a swing that also reaches a foe who still fights spares it.
 - **Karma counts deeds:** one mercy a day for sparing a thinking foe, and once a day two points of cruelty for killing one that had surrendered. The soul light shows both.
 - `LiveSurrender.cs` holds the rules, `spec.sparing` and `spec.karma` in `data/config.json` the values, `Mercy.cs` and `Creature` show it.
@@ -495,6 +496,7 @@ Put these after `--` on the Godot command line. The ones that take pictures need
 - `--growth`: grows Ember Touch after a fight, puts a skill to sleep and wakes it, uses the four grown spells and the dark ones on three boars, and prints what worked. `--growth-shots=FOLDER` also saves pictures, with `--only=page,burst` for some.
 - `--senses`: finds the weak spot of a boar, reads a foe, hears one from behind, sees a spell before it comes and the land in the dark, hides the signs on the Skills page, and prints what worked. `--senses-shots=FOLDER` saves pictures; add `--only=weak-spot,read` for some of them. With `--flanks` the test player of `--delve` and `--duels` goes around a foe to its weak spot, and with `--circles` it walks the same way without seeing one, to tell what the skill does from what walking does.
 - `--ways`: in the world of a seed, finds a hidden thing, follows a beast that ran away, reads things, sees the weather ahead, finds a place that Pathfinding shows and looks for food, and prints what worked. `--ways-shots=FOLDER` saves pictures.
+- `--speaking`: haggles at a stall, asks a second time, frightens raiders with a shout and by being near them, and talks a bandit out of a fight, and prints what worked. `--speaking-shots=FOLDER` saves pictures.
 - `--magic`: learns a spell, throws bolts in the real world, against walls and from safe ground, and mixes elements on two boars, and prints what worked.
 - `--spell-shots=FOLDER`: pictures of the Weaving page and the spells. Add `--fixed-fps 60` before the `--`, and `--only=page` for some of them: each takes about a minute without a graphics card.
 - `--skill-shots=FOLDER`: pictures of the skills in use, the bar and the card. Add `--fixed-fps 60` before the `--`, and `--only=3-land,5-cry` for some of them.
