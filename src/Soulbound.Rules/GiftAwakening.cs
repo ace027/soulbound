@@ -51,6 +51,13 @@ public sealed class GiftRecord
     /// <summary>Spell Thief: the spell it keeps, and the in-game day of this life on which it took it.</summary>
     public string? Stolen { get; set; }
     public int StolenOn { get; set; } = -1;
+    /// <summary>Long Memory: the skill that the Chronicle told all about.</summary>
+    public string? Told { get; set; }
+    /// <summary>Treasure Nose: the dungeons whose chest has held more for this life.</summary>
+    public HashSet<string> Chests { get; } = [];
+    /// <summary>Crossroads: the last choice that can still be taken back, and whether one has been.</summary>
+    public GiftChoice? Choice { get; set; }
+    public bool TookBack { get; set; }
     /// <summary>Stubborn Heart: items used since the last fall.</summary>
     public int UsedWhileDown { get; set; }
     /// <summary>Anchor Point: allies who have used this mark.</summary>

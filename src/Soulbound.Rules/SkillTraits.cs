@@ -329,6 +329,7 @@ public static class Traits
             "thrifty_weave" => ([], [new() { Does = "bonus", Stat = "cost", Flat = V("less") }]),
             // The best case: it walks to a fresh place often enough that motes never run out, so only the smaller pool is left to feel.
             "hollow_core" => ([Families.Conversion], [Bonus("core", V("share") - 1), Bonus("motes", FreshPlaces)]),
+            "echo_hearing" or "danger_sense" or "treasure_nose" => ([Families.Reveal], []), "old_soul" or "appraisers_eye" or "second_chance" or "crossroads" => ([], []),
             _ => b.Playable ? ([], []) : null,
         };
         return made is not var (kinds, parts) ? null : new(b.Id, "birthright", "unique", "none", [], Sorted(kinds.Concat(parts.SelectMany(p => FamiliesOf(c, p)))), Buckets.Birthright) { Moves = moves, Parts = parts };
