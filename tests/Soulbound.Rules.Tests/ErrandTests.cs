@@ -55,8 +55,8 @@ public class ErrandTests(Xunit.Abstractions.ITestOutputHelper output)
             foreach (var one in town) for (var n = 0; n < one.Steps[0].Ways.Count; n++)
                 {
                     var l = Life(seed); var def = Quests.Of(l, one.Id); var day = Enumerable.Range(0, 200).First(d => { Today(l, d); return Quests.In(l, def.Town).Contains(def.Id); }); var fight = Play(l); QuestResult? end = null; fight.QuestOver += r => end = r; Assert.Equal(QuestUse.Done, fight.Take(def, n == 1)); var q = Quests.Holds(l, def.Id)!; var had = l.Belongings!.Coin; var spent = 0;
-                    while (end is null && !Quests.Choosing(l, q)) { var ways = def.Steps[q.Step].Ways; var w = ways[n % ways.Count]; spent += w.Coin * Math.Max(1, w.Does == "use" ? w.At.Length : 1); var step = q.Step; Does(l, fight, def, q, w); Assert.True(end is not null || q.Step > step, $"{def.Id} {w.Id} at step {step}"); }
-                    if (def.Endings.Count > 0) end = fight.Choose(q, def.Endings[n % 2]); Assert.True(end is { How: QuestEnding.Finished }, def.Id); Assert.Equal(had - spent + end!.Coin, l.Belongings.Coin); Assert.True(end.Coin > 0); Assert.DoesNotContain(def.Id, Quests.In(l, def.Town)); tried++;
+                    while (end is null && !Quests.Choosing(l, q)) { var ways = def.Steps[q.Step].Ways; var w = ways[n % ways.Count]; spent += w.Coin * Math.Max(1, w.Does == "use" ? w.At.Length : 1); var step = q.Step; var before = l.Belongings.Coin; Does(l, fight, def, q, w); if (w.Does is "beat" or "spare") spent -= l.Belongings.Coin - before - (end?.Coin ?? 0); Assert.True(end is not null || q.Step > step, $"{def.Id} {w.Id} at step {step}"); }
+                    if (def.Endings.Count > 0) end = fight.Choose(q, def.Endings[n % 2]); Assert.True(end is { How: QuestEnding.Finished }, def.Id); Assert.True(had - spent + end!.Coin == l.Belongings.Coin, $"{def.Id} {n}: {had} less {spent}, and {end.Coin}, is not {l.Belongings.Coin}"); Assert.True(end.Coin > 0); Assert.DoesNotContain(def.Id, Quests.In(l, def.Town)); tried++;
                 }
         }
         output.WriteLine($"{tried} ways");

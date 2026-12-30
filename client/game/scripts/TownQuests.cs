@@ -19,7 +19,7 @@ public partial class Main
     private readonly Dictionary<string, Vector3> _errandSpots = [];
     private float _errandsIn;
 
-    private void BeginErrands() { _errandsIn = 0; if (_errandLand == _world.Wide) return; _errandLand = _world.Wide; _errandTowns.Clear(); _errandSpots.Clear(); }
+    private void BeginErrands() { _errandsIn = 0; _fight.Life.Towns.HasGround = def => _errandLand?.Errands is not { } ground || !ground.Known(def.Town) || ground.Has(def.From!); if (_errandLand == _world.Wide) return; _errandLand = _world.Wide; _errandTowns.Clear(); _errandSpots.Clear(); }
 
     /// <summary>Whether the places around a town are known. Asking begins the search.</summary>
     private bool KnowsErrands(string town)
