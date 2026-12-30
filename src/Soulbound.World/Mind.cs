@@ -56,7 +56,7 @@ public sealed partial class Mind
     public int Herd { get; init; } = -1;
     /// <summary>Where it lives, and goes back to.</summary>
     public Vector3 Home => _home;
-    public Mood Mood { get; private set { field = value; if (Foe is not null) Foe.Open = value == Mood.Open; } }
+    public Mood Mood { get; private set { field = value; if (Foe is null) return; Foe.Open = value == Mood.Open; Foe.Casting = value == Mood.WindUp && !_move.Melee && Foe.Def.Power == "magic"; } }
     /// <summary>The player it goes for, once it goes for one.</summary>
     public IRival? Target { get; private set; }
     public Vector3 At { get => _body.At; private set => _body.At = value; }
@@ -121,10 +121,10 @@ public sealed partial class Mind
 
     private StatusSpec Status => _around.Content.Config.Spec.Status;
     /// <summary>For how many seconds it can't act.</summary>
-    private double Held => Foe.Ailing?.HelplessFor(Status, _around.Time) ?? 0;
+    private double Held => Math.Max(Foe.Ailing?.HelplessFor(Status, _around.Time) ?? 0, Foe.CowedUntil - _around.Time);
     /// <summary>How fast it still moves, against 1.</summary>
     private float Moves => (float)(Foe.Ailing?.Moves(Status) ?? 1);
-    private bool Runs => Foe.Ailing?.Flees(Status) == true;
+    private bool Runs => Foe.Ailing?.Flees(Status) == true || Foe.CowedUntil > _around.Time;
     /// <summary>Who did it to it, if anybody here did.</summary>
     private IRival? Doer { get { if (Foe.Ailing is { } a) foreach (var it in a.Running.Values) foreach (var r in _around.Rivals) if (r.Fight.Did(it)) return r; return null; } }
 
@@ -285,7 +285,7 @@ public sealed partial class Mind
     private IPet? Nearest()
     {
         if (Pets.Count == 0 || Closest() is not { } one || one.Fight.Blinded(Foe)) return null; IPet? best = null; var near = one.Fight.Unseen ? Orders is { } other ? Space.Length(Flat(other - At)) : Kind.GiveUp : Space.Length(Flat(one.At - At)) - 0.3f;
-        for (var i = 0; i < Pets.Count; i++) if (Pets[i] is { InTheWay: true } b && MathF.Abs(b.At.Y - At.Y) < 3 && Space.Length(Flat(b.At - At)) - b.Bulk is var far && far < near) { near = far; best = b; }
+        for (var i = 0; i < Pets.Count; i++) if (Pets[i] is { InTheWay: true } b && b.Tamer.Fight == one.Fight && MathF.Abs(b.At.Y - At.Y) < 3 && Space.Length(Flat(b.At - At)) - b.Bulk is var far && far < near) { near = far; best = b; }
         return best;
     }
 

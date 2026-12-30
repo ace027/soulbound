@@ -10,7 +10,7 @@ public class LiveGrowthTests
     {
         public double Player { get; set; }
         public (double X, double Y, double Z) Me => (Player, 0, 0);
-        public (double X, double Y, double Z) At(Foe foe) => (this[foe], 0, 0);
+        public (double X, double Y, double Z) At(Foe foe) => (this.GetValueOrDefault(foe), 0, 0);
         public IEnumerable<Foe> Near((double X, double Y, double Z) place, double meters) => this.Where(p => Math.Abs(p.Value - place.X) <= meters).OrderBy(p => Math.Abs(p.Value - place.X)).Select(p => p.Key);
     }
 

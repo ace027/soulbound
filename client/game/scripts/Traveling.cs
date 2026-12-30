@@ -87,7 +87,7 @@ public partial class Main
         if (_arrived < 0) return false;
         if (_arrived == 0)
         {
-            _arriving += dt; if (_world.Far is { } far && (!far.Solid(_player.Position) || !far.Shown(_player.Position) && _arriving < 5) || !_towns.Stands(_player.Position) || !_folk.Stands(_player.Position) && _arriving < 5) { _arrivedAt = Engine.GetPhysicsFrames(); return true; } if (Engine.GetPhysicsFrames() < _arrivedAt + 2) return true;
+            _arriving += dt; if (_world.Far is { } far && (!far.Solid(_player.Position) || !far.Shown(_player.Position) && _arriving < 5) || !_towns.Stands(_player.Position) || !_folk.Stands(_player.Position) && _arriving < 5) { StepTowns(); _arrivedAt = Engine.GetPhysicsFrames(); return true; } if (Engine.GetPhysicsFrames() < _arrivedAt + 2) return true;
             _player.Place(_world.On(_player.Position.X, _player.Position.Z), _player.Yaw); _camera.Snap(_player.Position, _world); _whereIn = 0;
         }
         _arriving = 0; _arrived += dt; _hud.Fade(Mathf.Clamp(1 - _arrived / 0.5f, 0, 1)); if (_arrived >= 0.5f) { _arrived = -1; _hud.Fade(0); } return false;

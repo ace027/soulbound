@@ -127,7 +127,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>A connection begins. If there was one before, the server may have been started again since, and then its time and everything it counts begin anew.</summary>
     private void Begin(uint key)
     {
-        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
+        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); _names.Clear(); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
     }
 
     /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
@@ -142,20 +142,30 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         foreach (var v in sight.Beasts)
         {
             if (v.Number >= Beasts.Count) continue;
-            var b = Beasts[v.Number]; b.InSight = true; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Hp = v.Health; b.Foe.GaveUp = b.GaveUp; b.Foe.Spared = v.Mood == Mood.Gone; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
+            var b = Beasts[v.Number]; b.InSight = true; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Who = _names.TryGetValue(v.Number, out var known) && known.Turn == v.Turn ? known.Who : null; b.Foe.Hp = v.Health; b.Foe.GaveUp = b.GaveUp; b.Foe.Spared = v.Mood == Mood.Gone; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
         }
         // Will that was just spent here is only gone there once the server has heard of it.
-        if (Me is { } me && Fight is { } fight) { fight.Shared!.Answers.Clear(); foreach (var b in Beasts) if ((own.Answers >> b.View.Number & 1) != 0) fight.Shared.Answers.Add(b.Foe); fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), Now(me, own), own.LastInput >= _lastPress); }
+        if (Me is { } me && Fight is { } fight) { fight.Shared!.Answers.Clear(); foreach (var b in Beasts) if ((own.Answers >> b.View.Number & 1) != 0) fight.Shared.Answers.Add(b.Foe); fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), Now(me, own), own.LastInput >= _lastPress); Beside(fight, sight, own); }
         if (Fight is not { } shows) return;
         foreach (var b in Beasts) { var (aspect, left) = Magic.Read(b.View.Aspect); shows.Show(b.Foe, aspect, left); }
         shows.Show(sight.Patches.Where(p => Magic.Named(content, p.Reaction) is not null).Select(p => (Magic.Named(content, p.Reaction)!, (double)p.X, (double)p.Y, (double)p.Z, p.Left / 10.0)));
     }
 
+    /// <summary>What the server says of this player's own beasts.</summary>
+    private void Beside(LiveCombat fight, Sight sight, Own own)
+    {
+        if (own.LastInput >= _lastPress) { var (beast, share) = own.Courts ?? (-1, 0); fight.ShowBeasts(beast >= 0 && beast < Beasts.Count ? Beasts[beast].Foe : null, share, own.Mount == Own.Rides, own.Mount is > 0 and var soon ? soon : 0); }
+        foreach (var p in sight.Pets) if (p.Owner == You && p.Stands && p.Place < fight.Pack.Companions.Count) fight.ShowBeast(fight.Pack.Companions[p.Place], p.Health / 255.0, p.Mends);
+    }
+
     private Within Now(FighterView me, Own own)
     {
         Foe? Number(sbyte n) => n >= 0 && n < Beasts.Count ? Beasts[n].Foe : null;
-        return new(me.Health, own.Will, own.Motes, own.Cry, own.Shield, own.Ward, own.Borrowed, own.Momentum, Number(own.Striker), [.. (own.Ails ?? []).Select(a => (Suffering.Named(content, a.Effect)!, (double)a.Seconds, Number(a.By))).Where(a => a.Item1 is not null)]);
+        return new(me.Health, own.Will, own.Motes, own.Cry, own.Shield, own.Ward, own.Borrowed, own.Momentum, Number(own.Striker), [.. (own.Ails ?? []).Select(a => (Suffering.Named(content, a.Effect)!, (double)a.Seconds, Number(a.By))).Where(a => a.Item1 is not null)], own.Surge, own.Imbued, own.Stance == "" ? null : own.Stance);
     }
+
+    /// <summary>What the wild beasts are called, and which of those that have stood in that place. Players know their friends by it.</summary>
+    private readonly Dictionary<int, (byte Turn, string Who)> _names = [];
 
     private void Lies() => Fight?.Lies(Traps.Values.Where(t => t.Owner == You).Select(t => t.Trap));
 
@@ -164,6 +174,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
 
     private void Happen(Event e)
     {
+        if (e.Kind == EventKind.Named) { _names[e.Who] = ((byte)e.A, e.Text); if (e.Who < Beasts.Count && Beasts[e.Who].View.Turn == (byte)e.A) Beasts[e.Who].Foe.Who = e.Text; return; }
         if (e.Kind == EventKind.Trap) { var (number, owner, _, trap) = Snares.Read(e); Traps[number] = (trap, owner); Lies(); }
         if (e.Kind == EventKind.Sprung) { Traps.Remove(e.Who); Lies(); }
         if (e.Kind == EventKind.Moved) { _moved = e.Who; _spot = _spot with { Place = new(e.A, e.B), Height = e.C }; }
@@ -225,6 +236,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>The player does something with their things. What comes of it, <see cref="EventKind.Answer"/> says, with the number of this press.</summary>
     public int Press(Chore c) => Press(Played.Press.Chore, (int)c.What, c.Id, new(c.Count, c.Place));
 
+    /// <summary>The player says something to somebody. <see cref="EventKind.Reply"/> tells what came of it.</summary>
+    public int Press(Say s) { var (what, words, which) = Townsfolk.Put(s); return Press(Played.Press.Say, what, words, which); }
     /// <summary>The last press moved a creature. It stands there until the server says so too.</summary>
     public void Put(int beast, Vector2 at) { var b = Beasts[beast]; b.Put = (at, _lastPress); b.At = at; }
 

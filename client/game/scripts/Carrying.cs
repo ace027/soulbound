@@ -92,7 +92,7 @@ public partial class Main
     /// <param name="outside">The trader is the one outside the gate, who serves almost anyone.</param>
     private void OpenBag(bool shop = false, bool outside = false)
     {
-        if (_bag is not null || _skills is not null || _weaving is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
+        if (_bag is not null || _skills is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
         if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Uses = UseHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { if (_link is not null) { ShowSoul(); return; } CloseBag(); OpenQuests(QuestScreen.Shows.Held); }; if (_link is not null && _bag.Quests is { } none) { none.Visible = SoulPage.Any(_content, _soul); none.Text = Ui.Word(_content, "soul.open"); }   // there are no quests to hold there yet, so the button leads to the page of the soul
         if (_bot is null) Hold(false);

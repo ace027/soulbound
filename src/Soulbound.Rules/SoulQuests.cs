@@ -133,7 +133,7 @@ public static class SoulQuests
     {
         var c = life.Content; if (story.CountedLives >= soul.Lives) return false; story.CountedLives = soul.Lives;
         story.OathsCompleted.Clear(); story.OathsCompleted.AddRange((how.OathsCompleted ?? []).Distinct());
-        foreach (var id in life.Skills.Keys.Concat(how.Growth?.UsedUp.Keys ?? Enumerable.Empty<string>())) if (!c.RaceSkills.ById.ContainsKey(id)) story.Known.Add(id);
+        foreach (var id in life.Skills.Keys.Concat(how.Growth?.UsedUp.Keys ?? Enumerable.Empty<string>())) if (!c.RaceSkills.ById.ContainsKey(id) && !WillTechnique.IsBuilt(id)) story.Known.Add(id);
         foreach (var keeps in RaceSkills.Of(life).Select(s => s.SoulKeeps).OfType<string>()) story.Kept.Add(keeps);
         // A fusion spends several skills for one. What only grew spent one.
         Note(story, SoulTally.Fusions, times: how.Growth?.UsedUp.Values.GroupBy(u => u.Into).Count(g => g.Count() > 1) ?? 0);
