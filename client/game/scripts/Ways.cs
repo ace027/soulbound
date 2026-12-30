@@ -73,16 +73,20 @@ public partial class Main
     // ---- hidden things -------------------------------------------------------------------------------
 
     /// <summary>Somebody else's traps, and what is there only once in a land. The sign says that something is there, and not what.</summary>
-    private void FindHiddenThings(GeneralPowers powers)
+    private void FindHiddenThings()
     {
-        if (powers.Unveils(null, 0, body: false) == Glimpse.Nothing) return; var me = _player.Position; var there = new List<(string Key, Vector3 At)>();
-        foreach (var t in Theirs) there.Add(($"trap {t.X:0.0} {t.Z:0.0}", Spot(t))); foreach (var s in _growing.All) if (_growing.Here(s) && LiveCombat.Hides(_content.Materials[s.Material]) && Dungeon.Under(s.At) == Dungeon.Under(me)) there.Add((s.Key, s.At));
+        var powers = _fight.Gifts; var finds = powers.FindsThings; if (!finds && !_fight.Holds("treasure_nose")) return; var me = _player.Position; var there = new List<(string Key, Vector3 At)>();
+        foreach (var t in Theirs) there.Add((TrapKey + $"{t.X:0.0} {t.Z:0.0}", Spot(t))); foreach (var s in _growing.All) if (_growing.Here(s) && LiveCombat.Hides(_content.Materials[s.Material]) && Dungeon.Under(s.At) == Dungeon.Under(me)) there.Add((s.Key, s.At));
+        foreach (var s in _growing.All) if (_growing.Here(s) && Dungeon.Under(s.At) == Dungeon.Under(me) && s.At.DistanceTo(me) is < 30 and var gap && _fight.Glints(_content.Materials[s.Material], gap)) _sensed.Add(new(SenseKind.Glint, s.At + Vector3.Up * 0.7f, gap, ""));
+        if (!finds) return;
         foreach (var (key, at) in there)
         {
-            var far = (double)at.DistanceTo(me); if (powers.Unveils(null, far, body: false) == Glimpse.Nothing) { _shownThings.Remove(key); continue; }
+            var far = (double)at.DistanceTo(me); if (!(key.StartsWith(TrapKey) ? powers.FindsTrap(far) : powers.Unveils(null, far, body: false) != Glimpse.Nothing)) { _shownThings.Remove(key); continue; }
             _sensed.Add(new(SenseKind.Thing, at + Vector3.Up * 0.7f, far, "")); if (_shownThings.Add(key)) _fight.Uncovered();
         }
     }
+
+    private const string TrapKey = "trap ";
 
     // ---- food ----------------------------------------------------------------------------------------
 
