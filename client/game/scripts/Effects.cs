@@ -67,6 +67,15 @@ public partial class Effects : Node3D
         Add(ring, at, 0.3f, t => { ring.Scale = Vector3.One * size * (1.05f - t); look.SetShaderParameter("age", 0.25f + t * 0.35f); });
     }
 
+    /// <summary>A heavy attack is being charged: light runs into the hand, a full charge bursts once, and then the hand beats steadily. So it can be told from its movement as well as from its color.</summary>
+    /// <param name="charge">From 0 to 1.</param>
+    /// <param name="just">It became full just now.</param>
+    public void Charge(Vector3 hand, Vector3 feet, float tall, float charge, bool just)
+    {
+        var gold = new Color("ffc24a"); if (charge < 1) { Gather(hand, (0.5f + 0.9f * charge) * tall, gold); return; }
+        Ring(hand, (just ? 1.6f : 0.9f) * tall, gold, 0.35f, just ? 1 : 0); if (just) Wave(feet, 1.8f * tall, gold, 0.4f);
+    }
+
     /// <summary>A ring that runs out over the ground.</summary>
     public void Wave(Vector3 at, float meters, Color tint, float seconds)
     {

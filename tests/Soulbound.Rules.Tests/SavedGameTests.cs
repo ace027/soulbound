@@ -12,11 +12,14 @@ public class SavedGameTests
     private int _next;
 
     /// <summary>Some value of a type that is never the one it starts with, built from the inside, so a field added later is covered without touching this test.</summary>
+    /// <summary>It has stood firm before.</summary>
+    private Foe Sturdy(Foe foe) { typeof(Foe).GetProperty("Withstood", Inside)!.SetValue(foe, _next); return foe; }
+
     private object Some(Type t)
     {
         _next++; t = Nullable.GetUnderlyingType(t) ?? t;
         if (t == typeof(int)) return _next; if (t == typeof(long)) return (long)_next; if (t == typeof(double)) return _next + 0.1; if (t == typeof(bool)) return true; if (t == typeof(string)) return "text " + _next;
-        if (t == typeof(Foe)) return new Foe { Def = Content.Creatures[_next % 2 == 0 ? "dire_boar" : "forest_wolf"], Level = _next, Lf = _next + 0.2, MaxHp = _next + 0.3, Armor = _next + 0.4, Hp = _next + 0.5, NextAttack = _next + 0.6, Manifestation = _next + 0.7, Robbed = true };
+        if (t == typeof(Foe)) return Sturdy(new Foe { Def = Content.Creatures[_next % 2 == 0 ? "dire_boar" : "forest_wolf"], Level = _next, Lf = _next + 0.2, MaxHp = _next + 0.3, Armor = _next + 0.4, Hp = _next + 0.5, NextAttack = _next + 0.6, Manifestation = _next + 0.7, Robbed = true });
         if (t == typeof(FightResult)) { var r = new FightResult(); Fill(r); return r; }
         if (t == typeof(Swing)) { var s = new Swing(1, _next + 0.1, _next + 0.2) { Counter = true, Answers = true, Shot = true, Staggers = true, Bleeds = _next + 0.5, Power = _next + 0.4 }; s.Landed.Add((Foe)Some(typeof(Foe))); return s; }
         if (t == typeof(Ailing)) { var a = new Ailing { Controls = _next, ControlEnds = _next + 0.1 }; foreach (var id in new[] { "burn", "slow" }) a.Running[id] = new Ailment { Until = ++_next + 0.2, Next = _next + 0.3, Left = _next, Power = _next + 0.4, Stacks = _next + 1, By = (Foe)Some(typeof(Foe)) }; return a; }
@@ -30,7 +33,8 @@ public class SavedGameTests
         if (t.Name is "LaterHit" or "WillWave") { var x = Activator.CreateInstance(t, true)!; Fill(x); if (t.GetField("Id") is { } id) id.SetValue(x, "tech:sweep:crush"); return x; }
         if (t == typeof(SoulStory)) { var s = new SoulStory(); Fill(s); return s; } if (t == typeof(Dictionary<string, int>)) return new Dictionary<string, int> { ["text " + _next] = _next };
         if (t == typeof(SavedLuck)) return new SavedLuck((ulong)_next);
-        if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4, Charge = "text" };
+        if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4, LandsIn = _next + 0.5, Charge = "text" };
+        if (t == typeof(Bound)) return new Bound(_next + 0.1, "ember_bolt", _next + 0.2);
         if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(List<>)) { var list = (System.Collections.IList)Activator.CreateInstance(t)!; list.Add(Some(t.GetGenericArguments()[0])); return list; }
@@ -99,7 +103,7 @@ public class SavedGameTests
     /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair, and the one being enchanted, is saved by its place among the player's things: see CraftingTests and LiveImbuingTests. What <see cref="WillArts"/> runs is in LiveWillTests.</summary>
     private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "_setting", "_arts", "Shared", "_me", "Ground", "_witnessedPlayers",   // a fight shared with others belongs to a region, not to a save
         "_bossTook",   // what a boss took within the last second
-        "_ambushed", "_named", "_giftLooked", "_way", "_gifts", "_giftsWith", "SwingThrew", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy", "_courtShown"];   // the first is told from who fights (see below), the next two only say that the titles and the birthright were looked at since it began, _way is made from the life and has a test of its own below, _gifts too (MoreGiftsInPlayTests), the others are read the moment a swing or a strike lands, and a region shows the last one anew with every update
+        "_ambushed", "_named", "_giftLooked", "_way", "_gifts", "_giftsWith", "SwingThrewFor", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy", "_courtShown"];   // the first is told from who fights (see below), the next two only say that the titles and the birthright were looked at since it began, _way is made from the life and has a test of its own below, _gifts too (MoreGiftsInPlayTests), the others are read the moment a swing or a strike lands, and a region shows the last one anew with every update
 
     [Fact]
     public void EveryRunningPartOfAFightComesBack()

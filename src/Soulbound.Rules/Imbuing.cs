@@ -70,8 +70,8 @@ public sealed class SetWeave
 public sealed class Imbued
 {
     public SetWeave? Weave { get; internal set; }
-    /// <summary>An item that holds a spell with all its charges, without the work. For test starts.</summary>
-    public static void Give(Gear g, string skill, string crystal, int most) => (g.In ??= new()).Weave = new() { Skill = skill, Crystal = crystal, Most = most, Charges = most };
+    /// <summary>An item that holds a spell with all its charges, or with so many of them, without the work. For test starts and films.</summary>
+    public static void Give(Gear g, string skill, string crystal, int most, double? charges = null) => (g.In ??= new()).Weave = new() { Skill = skill, Crystal = crystal, Most = most, Charges = charges ?? most };
     /// <summary>A rune on an item without the work. For test starts.</summary>
     public static void Carve(ContentSet c, Gear g, string rune) => (g.In ??= new()).Runes.Add(c.Imbuing.Runes.Kinds.ContainsKey(rune) ? rune : throw new UnknownContentException(rune));
     public List<string> Runes { get; } = [];
