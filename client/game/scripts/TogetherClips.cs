@@ -77,11 +77,11 @@ public partial class Main
         {
             var parts = what.Split(':'); float? seconds = parts.Length > 1 ? float.Parse(parts[1], CultureInfo.InvariantCulture) : null; var seat = int.Parse(Asked("--seat") ?? throw new ArgumentException("--seat=1 or --seat=2 says which of the two this is."));
             _tryGifts = true; _playFor = 1e9; _bot = new Bot((ulong)(seat == 1 ? 3 : 8), good: parts[0] == "two-guard"); await Frame(); BeginTogether("the server");
-            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] switch { "two-steam" => ["ember_bolt", "tide_bolt"], "two-trade" => ["iron", "oak", "leather"], _ => [] }, parts[0] switch { "two-gather" => new(-72, 103), "two-trade" => new(27.5f, 181), "two-turn" => new(-18, -22), _ => null });
-            if (parts[0] == "two-gather") _errand = Picks(); if (parts[0] == "two-trade") _errand = seat == 1 ? Buys() : Forges(); _hurries = parts[0] != "two-reborn"; RenderingServer.RenderLoopEnabled = false;
+            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] switch { "two-steam" => ["ember_bolt", "tide_bolt"], "two-trade" => ["iron", "oak", "leather"], "two-weak" => ["weak_point"], _ => [] }, parts[0] switch { "two-gather" => new(-72, 103), "two-trade" => new(27.5f, 181), "two-turn" or "two-weak" => new(-18, -22), _ => null });
+            if (parts[0] == "two-gather") _errand = Picks(); if (parts[0] == "two-trade") _errand = seat == 1 ? Buys() : Forges(); _hurries = parts[0] != "two-reborn"; RenderingServer.RenderLoopEnabled = false; GetViewport().Disable3D = Rough > 1;
             await (parts[0] switch
             {
-                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 10, Falls()), "two-coin" => Both(seconds ?? 7, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-gather" => Both(seconds ?? 8, Peaceful()), "two-trade" => Both(seconds ?? 11, Peaceful()), "two-reborn" => Both(seconds ?? 20, LetsGo()),
+                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-weak" => Both(seconds ?? 9, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 10, Falls()), "two-coin" => Both(seconds ?? 7, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-gather" => Both(seconds ?? 8, Peaceful()), "two-trade" => Both(seconds ?? 11, Peaceful()), "two-reborn" => Both(seconds ?? 20, LetsGo()),
                 "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true), "two-stand" => Both(seconds ?? 8, WhereTheyWere(), aside: true),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
@@ -95,7 +95,7 @@ public partial class Main
 
     private async Task Both(float seconds, Staging stage, bool aside = false)
     {
-        var pair = _pair!; var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); var n = -1; ulong first = 0; var every = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--clip-every=")) is { } rough ? int.Parse(rough[13..]) : 1; var size = GetWindow().Size; if (size.X < size.Y * 1.3f) GetWindow().ContentScaleSize = new Vector2I(1000, 1000);
+        var pair = _pair!; var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); var n = -1; ulong first = 0; var every = Rough; var size = GetWindow().Size; if (size.X < size.Y * 1.3f) GetWindow().ContentScaleSize = new Vector2I(1000, 1000);
         while (true)
         {
             if (pair.Region is { } region)
@@ -105,7 +105,7 @@ public partial class Main
             _filmed = pair.Rolls ? _filmed + dt : 0; StepTogether(dt); if (_hud is not null) { if (!_hud.Upright && size.X < size.Y * 1.3f) _hud.MakeUpright(); _hud.Visible = !aside; _camera.Fov = Lens(WideFov); }
             if (aside && _knownFight is not null) LookAtBoth(Math.Max(0, n) / (float)frames);
             pair.Pass(dt); if (pair.Over) break;
-            if (pair.Rolls) { n++; if (n == 0) { RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 4; i++) await Frame(); first = Engine.GetProcessFrames(); } if (every > 1) RenderingServer.RenderLoopEnabled = n % every == 0; }
+            if (pair.Rolls) { n++; if (n == 0) { RenderingServer.RenderLoopEnabled = true; GetViewport().Disable3D = false; for (var i = 0; i < 4; i++) await Frame(); first = Engine.GetProcessFrames(); } if (every > 1) { RenderingServer.RenderLoopEnabled = n % every == 0; GetViewport().Disable3D = n % every > 2 && n % every < every - 2; } }
             await Frame();
         }
         GD.Print($"CLIP {first} {Engine.GetProcessFrames() - 1}");
