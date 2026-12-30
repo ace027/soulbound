@@ -51,6 +51,8 @@ internal sealed partial class BirthrightCards : VBoxContainer
 
     /// <summary>What a birthright does in this game so far, which can be less than its full text in the spec.</summary>
     public static string Effect(ContentSet c, string id) => c.Strings.TryGetValue($"birthright.{id}.now", out var now) ? now : c.Text("birthright", id, "effect");
+    /// <summary>The same for its stronger form.</summary>
+    public static string Awakened(ContentSet c, string id) => c.Strings.TryGetValue($"birthright.{id}.awakened_now", out var now) ? now : c.Text("birthright", id, "awakened");
 
     /// <summary>For an upright picture 720 wide: one below the other.</summary>
     internal void MakeUpright()

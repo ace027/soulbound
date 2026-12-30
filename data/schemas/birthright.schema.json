@@ -132,6 +132,9 @@
           "needsPast": {
             "type": "boolean"
           },
+          "needsOthers": {
+            "type": "boolean"
+          },
           "drawnBy": {
             "type": "array",
             "items": {
