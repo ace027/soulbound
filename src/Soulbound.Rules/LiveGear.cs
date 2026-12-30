@@ -43,7 +43,7 @@ public sealed partial class LiveCombat
     private void WearDown(Gear? g, double hundredths)
     {
         if (g is null || g.Broken) return;
-        g.Condition = Math.Max(0, g.Condition - hundredths / 100); if (g.Condition < 1e-9) { g.Condition = 0; Broke?.Invoke(g); }
+        g.Condition = Math.Max(0, g.Condition - hundredths / 100); if (g.Condition < 1e-9) { g.Condition = 0; WithinLimits(); Broke?.Invoke(g); }
     }
 
     /// <summary>A blow of this many seconds has landed.</summary>
@@ -127,7 +127,7 @@ public sealed partial class LiveCombat
         if (def.Slot == "armor") { Off(own.Suit); own.Suit = g; }
         else if (def.Slot == "shield" || second) { Off(own.Off); own.Off = g; if (!oneHanded) { Off(own.Main); own.Main = null; } }
         else { Off(own.Main); own.Main = g; if (def.Hands > 1) { Off(own.Off); own.Off = null; } }
-        return ItemUse.Done;
+        WithinLimits(); return ItemUse.Done;
     }
 
     /// <summary>Put something worn into the bag.</summary>
@@ -137,7 +137,7 @@ public sealed partial class LiveCombat
         if (Life.Belongings is not { } own || !own.Worn.Contains(g)) return ItemUse.NotHere;
         if (own.Main == g) { own.Main = null; if (own.Off is { } off && _c.Gear[off.Kind].Slot == "weapon") { own.Main = off; own.Off = null; } } else if (own.Off == g) own.Off = null; else own.Suit = null;   // the weapon of the other hand changes over
         own.Bag.Add(g);
-        return ItemUse.Done;
+        WithinLimits(); return ItemUse.Done;
     }
 
     /// <summary>Lay something from the bag on the ground. The caller remembers where.</summary>
@@ -175,6 +175,7 @@ public sealed partial class LiveCombat
     {
         if (Trades(out var own) is not ItemUse.Done and var why) return why;
         if (count < 1 || own.Goods.GetValueOrDefault(material) < count) return ItemUse.NotHere;
+        if (_c.Materials[material].Unsold) return ItemUse.NotForSale;
         own.Coin += Merchant.Pays(_c, _c.Materials[material]) * count; Spend(own, material, count);
         return ItemUse.Done;
     }

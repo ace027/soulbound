@@ -89,6 +89,7 @@
     {"id": "crayfish", "grade": "food", "kind": "fish", "sold": true, "gather": "fish"},
     {"id": "wheat", "grade": "food", "kind": "plant", "sold": true, "gather": "plant"},
     {"id": "carrot", "grade": "food", "kind": "plant", "sold": true, "gather": "plant"},
+    {"id": "wild_food", "grade": "food", "kind": "forage", "unsold": true, "price": 0, "use": {"meal": "nothing"}},
     {"id": "wild_onion", "grade": "food", "kind": "plant", "sold": true, "gather": "plant"},
     {"id": "apple", "grade": "food", "kind": "plant", "sold": true, "gather": "plant"}
   ],

@@ -16,7 +16,7 @@ public readonly record struct Input(int Number, Press What, double At, byte Othe
     private const byte Answer = 128;
     /// <summary>How many, and which piece.</summary>
     public (int Count, int Place) Which => (Whole(To.X), Whole(To.Y));
-    private static int Whole(float v) => v is >= -1 and <= 100_000 ? (int)v : -1;
+    private static int Whole(float v) => v is >= Chore.AtStall and <= 100_000 ? (int)v : -1;
     public static byte Of(Swing s) => (byte)(s.Step | (s.Counter ? Answer : 0));
     public (int Step, bool Counter) Swing => (Other & ~Answer, (Other & Answer) != 0);
 }
@@ -275,7 +275,7 @@ public sealed class Fighter : IRival
         Lands(tread.Fell, tread.Water);
         Do(() => { Fight.Wade(_legs.Deep, _legs.Under); if (Fight.Fallen) return; if (Fight.Afloat) Fight.Swam(far); else if (!Fight.Dodging && s.At > _leaps) Fight.Walked(far, dt); }); if (_legs.Deep) { _jumps = 0; if (!wet) Loose(Velocity.Length() / Glides); } Around();
         if (Fight.Handling is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopHandling();
-        if (Fight.Gathering is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopGathering(); _region.Grounds.Moved(this);
+        if ((Fight.Gathering is not null || Fight.Foraging) && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopGathering(); _region.Grounds.Moved(this);
         var ran = Velocity.Length(); var bound = Fight.Rooted; Do(() => _region.Snares.Trod(this)); if (!bound && Fight.Rooted) { _swing = null; _strike = null; Loose(ran * (float)Patience); }   // the player's own game runs on until it hears of it
         if (Fight.GiftRemembers is > 0 and var back) _path.Add(s, back + 1); Nose();
     }

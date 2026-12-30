@@ -55,9 +55,12 @@ public sealed class PlayedRegion
     public Snares Snares { get; }
     /// <summary>Things and work: what lies and grows here, the stalls and the stations.</summary>
     public Grounds Grounds { get; }
+    /// <summary>Tracks, and what each player's senses find.</summary>
+    public Ways Ways { get; }
     private readonly WorldClock _clock;
     /// <summary>The same hour the players' games show.</summary>
     public bool Night => _clock.At(Age + Now).Night;
+    internal Weather Sky => _clock.At(Age + Now).Now;
     /// <summary>How old this world was when the region began, in seconds. It has gone on in real time ever since it was made, whether a server ran or not.</summary>
     public double Age { get; private set; }
     /// <summary>Beaten creatures stay away as long as the rules of the world say, and come back sooner where many fight. Without this they are soon back, for tests with one or two players.</summary>
@@ -89,7 +92,7 @@ public sealed class PlayedRegion
         Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         Mind[] minds = [.. Beasts.Select(b => b.Mind)]; foreach (var m in minds) { m.Others = minds; m.Reset(); }
-        Snares = new(this); Grounds = new(this);
+        Snares = new(this); Grounds = new(this); Ways = new(this);
     }
 
     /// <summary>A new life like the one the game's "--trained" start gives: Parry, Power Strike, Battle Cry and the level that takes, and one Revival potion, so that two can help each other up.</summary>
@@ -103,6 +106,8 @@ public sealed class PlayedRegion
 
     /// <summary>"held:ember_bolt" sets that spell into the weapon, on the first place of the skill bar.</summary>
     public const string Held = "held:";
+    /// <summary>"took:runesmith" lets that form lie behind it.</summary>
+    public const string TookForm = "took:";
     /// <summary>"ready:power_strike" gives that skill at its full mastery and used, ready to become another one.</summary>
     public const string Ripe = "ready:";
     public LifeState NewLife(string race)
@@ -117,8 +122,9 @@ public sealed class PlayedRegion
             else if (Content.Materials.TryGetValue(id, out _)) life.Belongings.Goods[id] = 5;
             else if (Outfit.FirstWeapons(Content).Find(g => g.Kind == id) is { } weapon) life.Belongings.Main = weapon;
             else if (id.StartsWith(Held) && Content.WeaveOf(id[Held.Length..]) is not null) { Imbued.Give(life.Belongings.Main!, id[Held.Length..], "crystal", Content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
+            else if (id.StartsWith(TookForm) && Content.Imbuing.Runes.Forms.Contains(id[TookForm.Length..])) life.FormsTaken.Add(id[TookForm.Length..]);
             else if (id.StartsWith(Ripe) && Content.Skills.ContainsKey(id[Ripe.Length..])) { life.Skills[id[Ripe.Length..]] = new SkillState { Id = id[Ripe.Length..], Level = 10, Points = 1e6, UsesGroup = 1, LastUsedMinute = life.ClockMinutes }; life.Growth.Finishers[id[Ripe.Length..]] = 2; }
-            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon, \"held:\" with a spell or \"ready:\" with a skill");
+            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon, \"held:\" with a spell, \"ready:\" with a skill or \"took:\" with a form that carves runes");
         return life;
     }
 
@@ -167,7 +173,7 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
-        Snares.Step(); Grounds.Step();
+        Snares.Step(); Grounds.Step(); Ways.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();

@@ -29,6 +29,10 @@ public partial class BagScreen : CanvasLayer
     /// <summary>Does what the player wants done with a thing, and says what came of it. In a shared world the answer comes later, through <see cref="Answered"/>, and until then it says nothing.</summary>
     public Func<Chore, ItemUse?> Does { get; set; } = _ => ItemUse.NotNow;
     /// <summary>Eats, drinks or uses one of these.</summary>
+    /// <summary>The numbers on the card, for the tests.</summary>
+    internal string Numbers => _facts.Text;
+    /// <summary>The card of a thing was opened.</summary>
+    public Action<Chore>? Looks { get; set; }
     public Func<string, ItemUse> Uses { get; set; } = _ => ItemUse.NotNow;
     /// <summary>Lay a trap where the player stands.</summary>
     public Func<string, ItemUse>? Lays { get; set; }
@@ -139,14 +143,14 @@ public partial class BagScreen : CanvasLayer
         var sub = Hud.Text(Hud.Strong, 12, t.Gear is { Broken: true } ? new Color("ff9d7a") : t.Where == Lies.Stock && Price(t) <= Own.Coin ? Hud.Gold : Hud.Dim); sub.Text = line; var words = Hud.Stack<VBoxContainer>(0, name, sub); words.Alignment = BoxContainer.AlignmentMode.Center;
         var b = new Button { CustomMinimumSize = new Vector2(wide, 52), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         b.AddThemeStyleboxOverride("normal", Ui.Box(picked ? new Color("2c2612") : Panel, picked ? Hud.Gold : Edge, 10, 14, 6, picked ? 2 : 1)); b.AddThemeStyleboxOverride("hover", Ui.Box(Panel.Lightened(0.08f), Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Panel, Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
-        Ui.Fill(b, words, 8); b.FocusEntered += () => { if (_picked is null) Tell(t); }; b.MouseEntered += () => { if (_picked is null) Tell(t); }; b.Pressed += () => { _picked = t; Lay(t); };
+        Ui.Fill(b, words, 8); b.FocusEntered += () => { if (_picked is null) Tell(t); }; b.MouseEntered += () => { if (_picked is null) Tell(t); }; b.Pressed += () => { _picked = t; if ((t.Material ?? (t.Gear is { } its ? Chore.Like(its) : null)) is { } id) Looks?.Invoke(Chore.Look(id, t.Where == Lies.Stock)); Lay(t); };
         return b;
     }
 
     private void Tell(Thing t)
     {
         _name.Text = t.Material is { } m ? Things.Name(_content, m, t.Count) : t.Gear is { } g ? Things.Full(_content, g) : Named(t);
-        (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); _answer.Text = "";
+        (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (_fight.Powers.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
     }
 
     // ---- what can be done with it ----------------------------------------------------------

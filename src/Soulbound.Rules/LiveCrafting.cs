@@ -40,7 +40,7 @@ public sealed partial class LiveCombat
         return ItemUse.Done;
     }
     /// <summary>The player moved away, or a blow came through.</summary>
-    public void StopGathering() { StopStealing(); if (_gathering is null) return; _gathering = null; _busyUntil = Time; }
+    public void StopGathering() { StopStealing(); StopForaging(); if (_gathering is null) return; _gathering = null; _busyUntil = Time; }
 
     private void AdvanceGathering()
     {
@@ -58,7 +58,7 @@ public sealed partial class LiveCombat
     /// <summary>One piece of peaceful work: the same event as in the simulator, and practice for the skill it belongs to, weighted as the affinity is.</summary>
     private void Teach(EncounterSummary sum, string action, string what, double weight, int tier, bool well, string? skill)
     {
-        var ev = LifeEngine.AddEvent(Life, action == "enchant" ? [.. All.Bots.ActionTags["craft"], "magic"] : All.Bots.ActionTags[action == "gather" ? "gather" : "craft"], weight, Formulas.WorkRisk(Spec.Affinity.Risk, Region.DangerTier, Life.Stage), Formulas.Context(action, what, Region.Id), well ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, tier);
+        var ev = LifeEngine.AddEvent(Life, action is "enchant" or "carve" ? [.. All.Bots.ActionTags["craft"], "magic"] : All.Bots.ActionTags[action == "gather" ? "gather" : "craft"], weight, Formulas.WorkRisk(Spec.Affinity.Risk, Region.DangerTier, Life.Stage), Formulas.Context(action, what, Region.Id), well ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, tier);
         if (skill is not null) LifeEngine.Practice(Life, skill, ev.Weight);
         sum.Xp = ev.Xp; sum.LevelsGained = LifeEngine.GainXp(Life, ev.Xp); sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
     }
@@ -127,7 +127,7 @@ public sealed partial class LiveCombat
         if (quality is not null)
         {
             if (r.Craft == Crafting.Alchemy) Life.Bump(LiveCounters.PotionsBrewed, r.Count);
-            else if (r.Craft == Crafting.Cooking) Life.AddDistinct(Crafting.Dishes, Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id));
+            else if (r.Craft == Crafting.Cooking) { Cooks(r.Id, r.Count); Life.AddDistinct(Crafting.Dishes, Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id)); }
             else if (r.Craft is { } craft and not Crafting.Trapping) Life.Bump(craft switch { Crafting.Smithing => LiveCounters.ItemsForged, Crafting.Tailoring => LiveCounters.GarmentsMade, _ => LiveCounters.WoodenMade });
         }
         var skill = r.Craft is { } its && Life.Skills.ContainsKey(its) ? its : null; var weight = r.Craft == Crafting.Alchemy ? Spec.Affinity.Base["brew"] : Spec.Affinity.Base["craft"];
