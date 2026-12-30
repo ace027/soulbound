@@ -11,6 +11,8 @@ namespace Soulbound.Game;
 public sealed partial class Partner : Actor
 {
     private Label3D _plate = null!;
+    /// <summary>From nearer than this the plate says more than a name.</summary>
+    private const float Close = 15;
     private MeshInstance3D? _sword;
     private Body _body = null!;
     private Doing _doing;
@@ -41,7 +43,9 @@ public sealed partial class Partner : Actor
         Position = (!_seen || off > 4 ? on : stand.Lerp(on, ease)) + Vector3.Up * _lift; if (_seen) TurnToward(v.Yaw, 16, dt); else Yaw = v.Yaw; _seen = true;
         _speed = Mathf.Lerp(_speed, v.Velocity.Length(), ease); _busy -= dt; Act(v, (float)(time - v.Since));
         if (_sword is not null) _sword.Visible = v.Doing is Doing.Guard or Doing.Swing or Doing.Strike || _armed > time && v.Doing != Doing.Cast; if (v.Doing is Doing.Guard or Doing.Swing or Doing.Strike or Doing.Dodge) _armed = time + 2.5;
-        _plate.Text = $"{v.Name}\n{Ui.Word(content, "together.plate", content.Name("race", v.Race), v.Level, $"{Math.Ceiling(v.Health):0}", $"{v.MostHealth:0}")}" + (v.Health <= 0 ? "\n" + Ui.Word(content, "together.down") : v.Adrift ? "\n" + Ui.Word(content, "together.adrift") : "") + (v.Ails == 0 ? "" : "\n" + string.Join(" ", Suffering.Read(content, v.Ails).Ails.Select(a => $"{Marks.Sign(a)} {content.Name("effect", a)}")));
+        // Many names in one place would cover each other. Far off only the name is left, unless they are hurt.
+        var near = v.Health < v.MostHealth / 2 || (GetViewport().GetCamera3D() is { } eye ? eye.GlobalPosition.DistanceTo(Position) : 0) < Close;
+        _plate.Text = v.Name + (!near ? "" : "\n" + Ui.Word(content, "together.plate", content.Name("race", v.Race), v.Level, $"{Math.Ceiling(v.Health):0}", $"{v.MostHealth:0}")) + (v.Health <= 0 ? "\n" + Ui.Word(content, "together.down") : v.Adrift ? "\n" + Ui.Word(content, "together.adrift") : "") + (v.Ails == 0 ? "" : "\n" + string.Join(" ", Suffering.Read(content, v.Ails).Ails.Select(a => $"{Marks.Sign(a)} {content.Name("effect", a)}")));
         _plate.Modulate = v.Health <= 0 ? Hud.Foe : v.Adrift ? Hud.Dim : Hud.Ink; Settle(dt); Hang(dt);
     }
     private double _armed;
