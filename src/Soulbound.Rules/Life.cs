@@ -26,7 +26,12 @@ public sealed class LifeState
     public int FormLevel { get; set; } = 1;
     public double FormXp { get; set; }
     public int LifeLevel { get; set; } = 1;
+    /// <summary>The body's own time. In a shared world it runs only while the body is there: hunger, food, skills that fall asleep, a lesson, being touched by the Drift.</summary>
     public double ClockMinutes { get; set; }
+    /// <summary>Minutes that passed in the world without this body. Stays 0 in the game played alone, where the world waits.</summary>
+    public double AwayMinutes { get; set; }
+    /// <summary>The world's time, for everything that goes on without the body: mourning, news, a fine's day outside the gate, and whatever is allowed once a day.</summary>
+    public double WorldMinutes => ClockMinutes + AwayMinutes;
     public double PlayMinutes { get; set; }
     public double BornClockMinutes { get; set; }
     public Tally Current { get; } = new();

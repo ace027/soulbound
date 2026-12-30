@@ -125,7 +125,7 @@ public static class Water
     private static SwimmingSpec Spec(LifeState l) => l.Content.Config.Spec.Moving.Swimming;
 
     /// <summary>Constructs, Undead and Spirits need no air, and neither does anyone with Water Breathing. The Homunculus is the one Construct that does.</summary>
-    public static bool Breathes(LifeState l) => !LifeEngine.IsActive(l, "water_breathing") && NeedsAir(l);
+    public static bool Breathes(LifeState l) => !LifeEngine.IsActive(l, "water_breathing") && NeedsAir(l) && !(l.Birthright?.Id == "deep_lungs" && l.GiftRecord.Awakened);
     private static bool NeedsAir(LifeState l) => NeedsAir(l.Race);
     internal static bool NeedsAir(RaceDef race) => race.Category is not ("construct" or "undead" or "spirit") || race.Id == "homunculus";
 

@@ -59,6 +59,23 @@ public class WorldTimeTests
     }
 
     [Fact]
+    public void WhileSomebodyIsAwayTheWorldsDaysPassAndTheBodysDont()
+    {
+        var day = C.Config.Spec.Time.InGameDayRealMinutes; var (t, s) = Set(Given.Map); var ada = Enter(t, s, Ada); Enter(t, s, Eve, 6); var f = t.Region.Fighters[0]; var life = f.Life;
+        // For both it is the same day, however long each of them has been here.
+        Run(t, s, 5); Assert.Equal(life.WorldMinutes, t.Region.Fighters[1].Life.WorldMinutes, 0.02); Assert.Equal((t.Region.Age + t.Region.Now) / 60, life.WorldMinutes, 0.02);
+        // Shut out of town for a day, in mourning, robbed a pocket, learned nothing yet and hungry later.
+        life.OutsideUntil = life.WorldMinutes + day; var mourner = C.People.ById.Values.First(p => p.Close.Length > 0); life.Dead[mourner.Close[0]] = new Death { Mine = false, Follower = 0, Minute = life.WorldMinutes, Followed = life.WorldMinutes + 100 * day }; life.Lesson = new Lesson { Skill = "parry", Until = life.ClockMinutes + day }; var ate = life.AteAtMinute; life.DriftTouchedUntilMinute = life.ClockMinutes + 1;
+        Assert.False(Reputation.TownOpen(life)); Assert.True(Losses.Mourns(life, mourner)); var body = life.ClockMinutes; var today = People.DayOf(life);
+        t.Leave(ada); Assert.True(Run(t, s, 15, () => f.Gone)); t.Time.Skipped += 60 * (Losses.MourningMinutes(life) + day); t.Restart();
+        var back = t.Sit("x", "human", 7, true, Ada); back.Bot.Idle = true; Assert.True(Run(t, s, 5, () => back.Link.Ready)); var now = t.Region.Fighters.Single(x => x.Name == "Ada" && x.Here).Life; Assert.NotSame(life, now);
+        Assert.InRange(now.ClockMinutes - body, 0, 0.5); Assert.Equal(ate, now.AteAtMinute); Assert.True(LifeEngine.IsDriftTouched(now)); Assert.NotNull(now.Lesson); Assert.True(now.ClockMinutes < now.Lesson!.Until);
+        Assert.True(Reputation.TownOpen(now)); Assert.False(Losses.Mourns(now, mourner)); Assert.True(People.DayOf(now) > today + 1); Assert.Equal((t.Region.Age + t.Region.Now) / 60, now.WorldMinutes, 0.05);
+        // Their own game counts the same.
+        Assert.Equal(now.WorldMinutes, back.Link.Fight!.Life.WorldMinutes, 0.05);
+    }
+
+    [Fact]
     public void NightComesEvenIfTheServerIsAlwaysNew()
     {
         var (t, s) = Set(Given.Map with { Creatures = [], Camps = [] }); var nights = 0; for (var i = 0; i < 24; i++) { t.Time.Skipped += C.Config.Assumed.LiveWorld.DayMinutes * 60 / 24; t.Restart(); if (t.Region.Night) nights++; } Assert.InRange(nights, 10, 14);

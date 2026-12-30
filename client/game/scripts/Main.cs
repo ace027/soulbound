@@ -88,6 +88,7 @@ public partial class Main : Node3D
             if (arg.StartsWith("--water-shots=")) { _waterShots = arg[14..]; _tryGifts = _tryWater = true; }
             if (arg.StartsWith("--danger=")) _bring = arg[9..];
             if (arg == "--worlds") _worlds = true; if (arg == "--lives") _tryGifts = _tryLives = _worlds = true; if (arg == "--places") _tryGifts = _tryPlaces = _worlds = true; if (arg.StartsWith("--map-shots=")) { _mapShots = arg[12..]; _tryGifts = _tryPlaces = _worlds = true; } if (arg == "--towns" || arg.StartsWith("--town-shots=")) { _tryGifts = _tryTowns = _worlds = true; if (arg.Length > 13) _townShots = arg[13..]; } if (arg == "--folk" || arg.StartsWith("--folk-shots=")) { _tryGifts = _tryFolk = _worlds = true; if (arg.Length > 13) _folkShots = arg[13..]; } if (arg == "--bosses" || arg.StartsWith("--bosses=")) { _tryGifts = _worlds = true; _tryBosses = arg.Length > 9 ? arg[9..] : _tryBosses ?? ""; } if (arg.StartsWith("--boss-shots=")) { _tryGifts = _worlds = true; _tryBosses ??= ""; _bossShots = arg[13..]; } if (arg == "--boats" || arg.StartsWith("--boat-shots=")) { _tryGifts = _tryBoats = _worlds = true; if (arg.Length > 13) _boatShots = arg[13..]; } if (arg == "--underdeep" || arg.StartsWith("--underdeep-shots=")) { _tryGifts = _tryDeep = _worlds = true; if (arg.Length > 18) _deepShots = arg[18..]; } if (arg == "--dungeons" || arg.StartsWith("--dungeon-shots=")) { _tryGifts = _tryDens = _worlds = true; if (arg.Length > 16) _denShots = arg[16..]; } if (arg == "--wild") _tryGifts = _tryWild = _worlds = true; if (arg == "--duels" || arg.StartsWith("--duels=")) { _tryGifts = true; _duels = arg.Length > 8 ? arg[8..] : ""; }
+            if (arg.StartsWith("--journey=")) { _tryGifts = true; _journey = double.Parse(arg[10..], System.Globalization.CultureInfo.InvariantCulture); }
             if (arg is "--wide" || arg.StartsWith("--wide-shots=")) _tryGifts = _tryWide = true;
             if (arg == "--taming") _tryGifts = _tryTaming = true;
             if (arg.StartsWith("--taming-shots=")) { _tamingShots = arg[15..]; _tryGifts = _tryTaming = true; }
@@ -161,7 +162,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryGrowth) TryGrowth(); else if (_tryEnchanting) TryEnchanting(); else if (_tryRunes) TryRunes(); else if (_trySenses) TrySenses(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryFolk) TryFolk(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_tryBoats) TryBoats(); else if (_tryBosses is not null) TryBosses(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryGrowth) TryGrowth(); else if (_tryEnchanting) TryEnchanting(); else if (_tryRunes) TryRunes(); else if (_trySenses) TrySenses(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_journey > 0) TryJourney(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryFolk) TryFolk(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_tryBoats) TryBoats(); else if (_tryBosses is not null) TryBosses(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -280,7 +281,7 @@ public partial class Main : Node3D
         if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
         WatchWork(want); WatchTheft(want); WatchTraps(want); WatchLeylines(want);
                 _fight.Dim = _den?.Dim(_player.Position) ?? (_world.Below is not null ? _dungeon.Dim(_player.Position) : _world.Dim(_player.Position));
-        _player.Step(dt, want); StepDash();
+        _player.Step(dt, want); ShowWave(); StepDash();
         for (var i = 0; i < _creatures.Count; i++) _creatures[i].Step(dt);   // a boss may call somebody in the middle of this
         StepLairs(dt); StepWild(dt); StepBeasts(dt); StepTorch(); _bolts.Step(dt); _piles.Step(dt); StepTraps(); StepReactions();
         LookAround(); if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
@@ -422,7 +423,7 @@ public partial class Main : Node3D
 
     private void StepFall(float dt)
     {
-        var screen = _fallen!; screen.Step(dt);
+        var screen = _fallen!; screen.Lies(_player.Position); screen.Step(dt);
         if (!screen.Watching) { _camera.Yaw += dt * 0.06f; _camera.Pitch = Mathf.Lerp(_camera.Pitch, -0.42f, 1 - Mathf.Exp(-0.7f * dt)); }
         _idle += dt;
         if (_bot is not null && _deathShots is null) { if (_rescue) { if (_idle > 3) screen.Call(); } else if (_idle > 4) _fight.LetGo(); }
@@ -488,7 +489,7 @@ public partial class Main : Node3D
         var look = new Vector2(Stick(JoyAxis.RightX), Stick(JoyAxis.RightY)); if (look != Vector2.Zero) _camera.Turn(look * 0.045f);
         var want = new Intent
         {
-            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Using = Input.IsPhysicalKeyPressed(Key.E) || Input.IsJoyButtonPressed(0, JoyButton.Y), Gift = _gift, Evolve = _evolve, Weave = _weave, Arrange = _arrange, Bag = _carry, Take = _take, Other = _other, Beasts = _tend, TendElse = _tendElse, Ride = _ride, Sneak = _sneak, Dive = Input.IsKeyPressed(Key.V) || Input.IsJoyButtonPressed(0, JoyButton.B), Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
+            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Holds = Input.IsPhysicalKeyPressed(Key.Space) || Input.IsJoyButtonPressed(0, JoyButton.A) && !Held(JoyAxis.TriggerLeft) && !Held(JoyAxis.TriggerRight), Use = _use, Using = Input.IsPhysicalKeyPressed(Key.E) || Input.IsJoyButtonPressed(0, JoyButton.Y), Gift = _gift, Evolve = _evolve, Weave = _weave, Arrange = _arrange, Bag = _carry, Take = _take, Other = _other, Beasts = _tend, TendElse = _tendElse, Ride = _ride, Sneak = _sneak, Dive = Input.IsKeyPressed(Key.V) || Input.IsJoyButtonPressed(0, JoyButton.B), Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
             Guard = _held && Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder),
         };
         _attack = _dodge = _jump = _use = _gift = _evolve = _weave = _arrange = _carry = _take = _other = _sneak = _tend = _tendElse = _ride = false; _skill = 0;
@@ -508,6 +509,7 @@ public partial class Main : Node3D
         {
             if (fallen.Watching && e is InputEventMouseMotion look) _camera.Turn(look.Relative * 0.0026f);
             if (fallen.Watching && e is InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) fallen.Watch(false);
+            if (_fight.CrawlSpeed > 0) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.X }) _take = true; if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Z }) _fight.NextAtHand(); }
             return;
         }
         if (_tree is not null || _change is not null) { EvolutionInput(e); return; }

@@ -101,7 +101,7 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 - `dotnet test` builds 90 of the 630 possible sets of lands and checks each map from the outside. `SOULBOUND_ALL_WORLDS=1 dotnet test --filter WorldMapPart` builds all 630 in about 2 minutes. Run it after every change to the generator or to `lands.json`.
 - First values, not yet played: how far the seed moves the aether (15%), equal odds for every anomaly, ten cave systems. Test values: how strongly rich aspects draw skills, and the size and terrain of each land.
 - Open for the step that builds the lairs: the Drowned Leviathan lives in open water by the harbor and must be reachable without owning a ship.
-- Not built yet: anything that plays on this map. The game still has its one patch of the Sunfields.
+- The game plays on this map: every life has the world of its own seed, see [client/game/README.md](client/game/README.md).
 
 ### The land in meters, and who stands where (rules only)
 
@@ -117,13 +117,12 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 - **No walk between two towns takes over 50 minutes** (`longestWalk`). About one world in twenty would have one that does, so the whole map is smaller there, by a sixth at most. `LongestWalk` says how long it is.
 - **Trees, bushes and rocks:** `WorldScenery.In(ground, column, row)` lists them for one square of 128 m, always the same for a seed. They keep off ways, rivers and places. How many a land has is in the code, because it is only looks so far.
 - **Walk through it** with the client: `--world=SEED`, see [client/game/README.md](client/game/README.md).
-- Not in it yet: the Underdeep, which has its map but no ground, and the walls and houses of the other towns.
 
 ## Areas of a land (rules only)
 
-`data/areas.json` says who lives in the five areas of a land and what grows there. `Areas.cs` answers for one area: `Living` (kinds and levels), `Growing`, `HazardsOf`, `Around` (what `Hazards` needs to know) and `CoreOf` (the core of its dungeon). Every area knows its land, so a land's own hazards come there. Nothing in the played game uses this yet.
+`data/areas.json` says who lives in the five areas of a land and what grows there. `Areas.cs` answers for one area: `Living` (kinds and levels), `Growing`, `HazardsOf`, `Around` (what `Hazards` needs to know) and `CoreOf` (the core of its dungeon). Every area knows its land, so a land's own hazards come there. The wide land of the played game is filled from it.
 
-- **All twelve lands are in.** The Sunfields too, but the game doesn't read them from here: it still plays on its hand-made patch (`Growing.cs`, `Creatures.cs` and `World` in the client), which stays as it is until the step that builds the whole map. A new creature goes in `creatures.game.json`, its material in `items.json`, its name in `strings.en.json`, and its id in the list of its land. The validator and `AreaTests` check the rest.
+- **All twelve lands are in.** The Sunfields too, but the ground around Dawnwick stays made by hand (`Growing.cs`, `Creatures.cs` and `World` in the client). A new creature goes in `creatures.game.json`, its material in `items.json`, its name in `strings.en.json`, and its id in the list of its land. The validator and `AreaTests` check the rest.
 - **Where the rule by tiers doesn't fit:** `own` names who lives in one kind of area, and `levels` gives its levels. The Sunfields use both: the Old Ruin stays as it has been played, and Battlemages, not Knights, hold the Warlord's camp. `elsewhere` lists creatures that belong to no land, such as the Slayers.
 - **The simulator stays as it is.** A creature that it meets too gets its body for the played game under `bodies` in `creatures.game.json`, not in `creatures.json`.
 - **For the step that places creatures:** a Storm Hawk must land or dive low for each attack, so that somebody with a sword can reach it. The one Common creature on the land around a haven stands far from the gate and always alone.
@@ -371,11 +370,12 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **At the end of a life:** `Complete` comes just before `SoulEngine.EndLife`, and what it returns goes into `EndedLife`. Unbroken Oath carries those boosts into the next life.
 - **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) are in `OathSkills.cs`; `Opened` names the one that an oath opens.
 
-## Awakening of birthrights (rules only)
+## Awakening of birthrights
 
-`GiftAwakening.cs` holds how a birthright awakens into its stronger form, and what that form does. Nothing in the played game or the simulator uses it yet. The deeds and numbers are first values that nobody has played, in `data/birthrights.json` (`deed`, `awakenedValues`, `awakening`).
+`GiftAwakening.cs` holds how a birthright awakens into its stronger form, and what that form does. The 21 birthrights of the played game use it, alone and on the shared server; `LiveGifts.cs` is where a fight, a move or a visit reaches it. The deeds and numbers are first values that nobody has played, in `data/birthrights.json` (`deed`, `awakenedValues`, `awakening`).
 
-- **For whoever connects this:** `GiftRecord` is saved with the life (format 19). Call `Stirred` whenever the birthright does something and `Pass` with the time, so that each in-game day gives mastery. Won fights go to `FightWon`, everything else that a deed counts to `Did`. Ask `Awakens` afterwards: it is true once in a life.
+- **For whoever connects another one:** `GiftRecord` is saved with the life (format 19). `LiveCombat.PracticeGift` is for everything the birthright does, so each in-game day gives mastery. Won fights go to `FightWon` by themselves, everything else that a deed counts to `GiftDid`. A foe that gave up and was let go counts as beaten.
+- **When it happens:** `dotnet run -c Release --project src/Soulbound.Sim -- --awakenings gifts.json --seeds 20 --bots 100` lets simulated lives bear every birthright at once and tells in which hour each awakens. The file comes from the test players: `dotnet run -c Release --project server/played-bots -- gifts --seeds 1-20 --hunts 12 --out gifts`, which also compares fights with a birthright awake and not. What it takes for granted stands in `Awakenings.cs`.
 - **Different ones:** a deed names in `each` what has to be a different one, and in `of` what a world may have too little of. Then all that this world has is enough. A test goes through 400 worlds.
 - **Another player** who was beaten counts once in a life, and so do the people of deeds with others.
 - **The stronger forms** of the 21 birthrights that the game has are asked for one by one, such as `BreathsPerFight` or `Joins`. Before it awakens, each answers with what the birthright does already.

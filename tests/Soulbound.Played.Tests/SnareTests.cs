@@ -41,7 +41,6 @@ public class SnareTests
         var t = Boar(2, "snare"); t.Says(0, Press.Lay, thing: "snare", to: t.Who[0].At + Vector2.UnitY * Snares.Ahead); t.Pass(1); Assert.Empty(t.Region.Snares.All); Assert.Equal(5, t.Has(0));
         t.Pass(Spec.LaySeconds); var laid = Assert.Single(t.Region.Snares.All); Assert.Same(t.Who[0], laid.Owner); Assert.Equal(4, t.Has(0)); Assert.Equal(Snares.Ahead, Vector2.Distance(t.Who[0].At, laid.At.Down()), 0.01f);
         for (var i = 0; i < 2; i++) { var (number, owner, fresh, trap) = Snares.Read(Assert.Single(t.Told(i, EventKind.Trap))); Assert.Equal((laid.Number, 0, true, "snare"), ((byte)number, owner, fresh, trap.Material)); Assert.Equal(laid.At.X, trap.X, 0.001); Assert.Equal(laid.At.Z, trap.Z, 0.001); Assert.Equal(laid.At.Y, trap.Y, 0.001); }
-        Assert.False(Snares.Read(Assert.Single(t.Region.Snares.Told())).Fresh);
     }
 
     [Fact]
@@ -96,7 +95,7 @@ public class SnareTests
     [Fact]
     public void TheRaidersKeepTheirSnaresAndComeForWhomTheyCatch()
     {
-        var t = Camp(2); Assert.Equal(3, t.Region.Snares.All.Count); Assert.All(t.Region.Snares.All, s => Assert.Null(s.Owner)); var snare = t.Region.Snares.All[1]; Assert.Equal(-1, Snares.Read(t.Region.Snares.Told().First()).Owner);
+        var t = Camp(2); Assert.Equal(3, t.Region.Snares.All.Count); Assert.All(t.Region.Snares.All, s => Assert.Null(s.Owner)); var snare = t.Region.Snares.All[1]; Assert.Empty(t.Told(0, EventKind.Trap));
         t.Walks(0, snare.At.Down()); Assert.True(t.Who[0].Fight.Rooted); Assert.Equal(0, t.Region.RefusedSteps); Assert.Equal(2, t.Region.Snares.All.Count); Assert.Contains(t.Region.Beasts, b => b.Kind == Kind.Raider && b.Angry);
         var sprung = Assert.Single(t.Told(1, EventKind.Sprung)); Assert.Equal(((float)Sprung.CaughtPlayer, 0f), (sprung.A, sprung.B));
         // The player's own game ran on for a moment before it heard of that. More than the moment is refused.

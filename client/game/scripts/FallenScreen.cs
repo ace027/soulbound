@@ -25,6 +25,8 @@ public partial class FallenScreen : CanvasLayer
     /// <summary>In a shared world others may hear a call. It says how many did, see <see cref="Heard"/>.</summary>
     public bool Among { get; init; }
     private Label _near = null!;
+    /// <summary>What it says while nobody is near.</summary>
+    private string _nobody = "";
     private int _heardBy;
     public bool Watching { get; private set; }
     public event Action<bool>? WatchingChanged;
@@ -46,7 +48,7 @@ public partial class FallenScreen : CanvasLayer
         var middle = Hud.Stack<VBoxContainer>(12, Ui.Header(Ui.Word(content, "fallen.title"), new Color("a9bcd4"), 4), _dial, _chronicle, Ui.Header(Ui.Word(content, "chronicle"), Hud.Gold, 2));
         Ui.Pin(_panels, middle, 0.5f, 0, new Vector2(-300, 54), new Vector2(600, 380));
 
-        Ui.Pin(_panels, Ui.Panel(Ui.Header(Ui.Word(content, "fallen.reach"), Hud.Dim), _near = Ui.Para(Ui.Word(content, "fallen.alone"))), 0, 0, new Vector2(32, 64), new Vector2(280, 0));
+        Ui.Pin(_panels, Ui.Panel(Ui.Header(Ui.Word(content, "fallen.reach"), Hud.Dim), _near = Ui.Para(_nobody = Ui.Word(content, fight.CrawlSpeed > 0 ? "fallen.crawls" : "fallen.alone"))), 0, 0, new Vector2(32, 64), new Vector2(280, 0));
         var line = Ui.Word(content, "life_line", Evolution.Name(life), life.LifeLevel, Eulogy.TimeLived(content, life.PlayMinutes));
         Ui.Pin(_panels, Hud.Stack<VBoxContainer>(12, Ui.Panel(Ui.Header(Ui.Word(content, "fallen.if_revived"), Hud.Dim), Ui.Para(Ui.Word(content, "fallen.touched"))), Ui.Panel(Ui.Header(Ui.Word(content, "fallen.life"), Hud.Dim), Ui.Para(line))), 1, 0, new Vector2(-312, 64), new Vector2(280, 0));
 
@@ -67,6 +69,9 @@ public partial class FallenScreen : CanvasLayer
         });
         Step(0);
     }
+
+    /// <summary>A body that can still crawl takes its soul along.</summary>
+    public void Lies(Vector3 body) => _body = body;
 
     public void Step(float dt)
     {
@@ -101,7 +106,7 @@ public partial class FallenScreen : CanvasLayer
     /// <summary>So many others have heard the call.</summary>
     public void Heard(int others) => _heardBy = others;
     /// <summary>Who could reach the body, in words. Nothing if nobody is there.</summary>
-    public void Near(string? who) => _near.Text = who ?? Ui.Word(_content, "fallen.alone");
+    public void Near(string? who) => _near.Text = who ?? _nobody;
     /// <summary>A life the server has sent anew takes the place of the one before.</summary>
     internal void Take(LiveCombat fight) => _fight = fight;
 

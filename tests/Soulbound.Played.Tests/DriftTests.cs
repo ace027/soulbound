@@ -22,7 +22,7 @@ public class DriftTests
     {
         var (t, s) = Set(); var ada = Enter(t, s); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; LifeEngine.GainXp(f.Life, 5000); f.Life.Belongings!.Coin = 77; f.Holds.Picked["meadow"] = 9999; Run(t, s, 6); var first = s.Life(Ada)!; Assert.Equal(0, s.Soul(Ada).Lives);
         Fall(f); Assert.True(Run(t, s, 3, () => ada.Link.Fight!.Fallen)); Run(t, s, 1); Assert.InRange(ada.Link.Fight!.RevivalSecondsLeft, 3597, 3600); Assert.False(f.Over);
-        ada.Bot.LetsGoAfter = 2; Assert.True(Run(t, s, 5, () => ada.Link.Over is not null)); Assert.True(f.Over); Assert.False(f.Here); Assert.Empty(t.Host.Last!.Fighters); Assert.Null(ada.Link.Fight);
+        ada.Bot.LetsGoAfter = 2; Assert.True(Run(t, s, 5, () => ada.Link.Over is not null)); Assert.True(f.Over); Assert.False(f.Here); Assert.Empty(Sight.Of(t.Region).Fighters); Assert.Null(ada.Link.Fight);
         // The page shows what the server knows.
         var drift = ada.Link.Over!.Enter(C); Assert.Equal((first.LifeLevel, true, 1), (drift.Life.LifeLevel, drift.FirstDeath, drift.Soul.Lives)); Assert.True(drift.Earned > 0);
         Assert.True(Run(t, s, 5, () => ada.Link.Ready)); var now = t.Region.Fighters.Single(x => x.Here); var soul = s.Soul(Ada); var (carried, drawn) = ada.Bot.LastDrift; Assert.NotSame(f, now); Assert.True(f.Gone); Assert.Null(s.All[Ada.Account].Kept.Draw);
@@ -37,7 +37,7 @@ public class DriftTests
     public void TheHourRunsOutWhilePlayingAndWhileAway()
     {
         var (t, s) = Set(); var ada = Enter(t, s); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; Fall(f); Run(t, s, 2); t.Leave(ada); Assert.True(Run(t, s, 13, () => f.Gone)); t.Time.Skipped += 3700;
-        var back = t.Sit("x", "human", 6, true, Ada); var stood = false; Assert.True(Run(t, s, 5, () => { stood |= t.Host.Last?.Fighters.Length > 0; return back.Link.Over is not null; })); Assert.False(stood); Assert.Equal(0, s.Soul(Ada).Lives);
+        var back = t.Sit("x", "human", 6, true, Ada); var stood = false; Assert.True(Run(t, s, 5, () => { stood |= t.Region.Fighters.Exists(x => x.Here); return back.Link.Over is not null; })); Assert.False(stood); Assert.Equal(0, s.Soul(Ada).Lives);
         Assert.True(Run(t, s, 5, () => back.Link.Ready)); Assert.Equal(1, s.Soul(Ada).Lives);
         var g = t.Region.Fighters.Single(x => x.Here); Fall(g); back.Bot.LetsGoAfter = null; Run(t, s, 2); typeof(LiveCombat).GetMethod("PassedWhileAway")!.Invoke(g.Fight, [3590.0]); Assert.True(Run(t, s, 12, () => back.Link.Over is not null));
     }

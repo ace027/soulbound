@@ -46,6 +46,7 @@ public sealed partial class LiveCombat
         if (Life.Belongings?.Goods.GetValueOrDefault(id) is not > 0 || _c.Materials[id].Use is not { } use) return ItemUse.NotHere;
         if (use.Trap) return ItemUse.NotNow;   // it goes into the ground: see LayTrap
         if (Works(use) <= 0) return ItemUse.NoHelp;
+        if (Fallen) return UseDown(id, use, near);
         if (Stuck || Time < _busyUntil || Dodging || use.OnlyInPeace && !AtPeace) return ItemUse.NotNow;
         if (use.Prepares == Light && LitFor > 0) { PutOut(); return ItemUse.Done; }   // that torch is done, and no new one is spent
         if (use.Potion && PotionReadyIn > 0) return ItemUse.NotYet;
@@ -55,6 +56,14 @@ public sealed partial class LiveCombat
         if (use.Seconds <= 0) { Take(id, use, around); return ItemUse.Done; }
         _taking = id; _takenAt = _busyUntil = Time + use.Seconds;
         return ItemUse.Done;
+    }
+
+    /// <summary>Awakened, a Stubborn Heart can still use one thing while it lies fallen, such as a cloud of smoke. Nothing that heals: only a revival brings anybody back.</summary>
+    private ItemUse UseDown(string id, UseDef use, Func<double, IReadOnlyList<Foe>>? near)
+    {
+        if (_way.CrawlSpeed <= 0 || LifeOver) return ItemUse.NotNow; if (use.Health > 0 || use.Revives > 0 || use.Meal is not null) return ItemUse.NoHelp;
+        IReadOnlyList<Foe> around = OnFoes(use) && near is not null ? [.. near(use.Meters).Where(f => f.Fights)] : []; if (OnFoes(use) ? around.Count == 0 : use.Boost is null && use.Motes <= 0) return ItemUse.NoNeed;
+        if (!_way.UsesWhileDown(id)) return ItemUse.NotYet; Take(id, use, around); return ItemUse.Done;
     }
 
     private bool Needs(UseDef use)
