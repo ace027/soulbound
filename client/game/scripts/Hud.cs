@@ -287,7 +287,7 @@ public partial class Hud : CanvasLayer
     public void TestStart(string words = "test_start") { var l = Text(Strong, 11, Gold); l.Text = Ui(words); l.HorizontalAlignment = HorizontalAlignment.Right; Pin(l, 1, 0, new Vector2(-264, 44), new Vector2(240, 16)); }
 
     /// <summary>For an upright film: the foe's bar goes below the player's, because there is no room beside them. Long messages take two lines.</summary>
-    public void MakeUpright() { _notice.AutowrapMode = TextServer.AutowrapMode.WordSmart; _notice.OffsetLeft = -480; _notice.OffsetRight = 480; _foeBox.OffsetTop += 128; _foeBox.OffsetBottom += 128; }
+    public void MakeUpright() { _upright = true; _notice.AutowrapMode = TextServer.AutowrapMode.WordSmart; _notice.OffsetLeft = -480; _notice.OffsetRight = 480; _foeBox.OffsetTop += 128; _foeBox.OffsetBottom += 128; }
 
     public void Titled(string title) => _told.Enqueue((Ui("title.earned"), _content.Name("title", title), Ui("earned", _content.Text("title", title, "earned")), _content.Strings.TryGetValue($"title.{title}.now", out var now) ? now : ""));
 
@@ -322,11 +322,12 @@ public partial class Hud : CanvasLayer
     /// <summary>The name and level beside the portrait, for the tests.</summary>
     internal string Named => _name.Text;
     /// <summary>What was just found, one line for each thing, for a few seconds.</summary>
+    private bool _upright;
     public void Found(IEnumerable<string> lines)
     {
         foreach (var line in lines)
         {
-            var l = Text(Strong, 15, Gold); l.Text = line; l.HorizontalAlignment = HorizontalAlignment.Right; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(360, 0); _found.AddChild(l); _finds.Enqueue((l, _foundAge + FoundSeconds));
+            var l = Text(Strong, _upright ? 25 : 15, Gold); l.Text = line; l.HorizontalAlignment = HorizontalAlignment.Right; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(_upright ? 560 : 360, 0); _found.AddChild(l); _finds.Enqueue((l, _foundAge + FoundSeconds));
             if (_finds.Count > MostFound && _finds.TryDequeue(out var old)) old.Line.QueueFree();
         }
     }

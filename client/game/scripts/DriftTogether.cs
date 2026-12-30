@@ -41,7 +41,7 @@ public partial class Main
         screen.Near(other.Name is null ? null : other.Health <= 0 ? Ui.Word(_content, "fallen.near_down", other.Name) : Ui.Word(_content, "fallen.near", other.Name, $"{new Vector2(other.At.X - _player.Position.X, other.At.Y - _player.Position.Z).Length():0}"));
         if (!screen.Watching) { _camera.Yaw += dt * 0.06f; _camera.Pitch = Mathf.Lerp(_camera.Pitch, -0.42f, 1 - Mathf.Exp(-0.7f * dt)); }
         if (_letting is { } wait) { _letting = wait - dt; if (wait <= 0) { _letting = 1; _link!.Press(Press.LetGo); } }
-        if (_bot is not null && Asked("--lets-go") is { } after && _idle > float.Parse(after, CultureInfo.InvariantCulture)) { _idle = float.NegativeInfinity; _letting = 0; }
+        if (_bot is not null && (_hurries ? Asked("--lets-go") : "2.6") is { } after && _idle > float.Parse(after, CultureInfo.InvariantCulture)) { _idle = float.NegativeInfinity; _letting = 0; }
     }
 
     /// <summary>The server says that the body stands again.</summary>
@@ -73,7 +73,7 @@ public partial class Main
         }
         if (link.Drawn is { } drawn) { _drift!.Show(drawn.Next(_content), drawn.Dealt?.For(_content), drawn.LetGo); if (_next is { } next && !_toldNext) { _toldNext = true; link.Press(Press.Born, next.Weapon, next.Birthright); } }
         _drift!.Step(dt); _arming?.Step(dt); var still = Pictures && Asked("--at") == (_drift.Reborn is null ? "drift" : "gifts"); if (still && _idle > (_drift.Reborn is null ? 14 : 12)) { TakeTogether(); return; }
-        if (_bot is not null) { if (_arming is not null) TakeAny(); else if (_next is null && !still) DriftForTheBot(dt); else _idle += dt; }
+        if (_bot is not null) { if (_arming is not null) { if (_hurries || (_reads += dt) > 5.4f) TakeAny(); } else if (_next is null && !still) DriftForTheBot(dt); else _idle += dt; }
         if (link.Over is null && link.Ready) LeaveDrift();
     }
 

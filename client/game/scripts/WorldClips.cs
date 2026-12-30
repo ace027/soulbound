@@ -117,14 +117,6 @@ public partial class Main
         await Film(seconds, k => { _player.Visible = false; var a = Mathf.Lerp(0.5f, 1.0f, k); var eye = at + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * back; eye.Y = Math.Max(at.Y + 0.5f, _world.Height(eye.X, eye.Z) + 1.1f); _camera.Look(eye, at, Lens(46)); });
     }
 
-    /// <summary>Along the road and through the gate of a town where nobody lives yet, to its square.</summary>
-    private async Task EmptyTown(float seconds)
-    {
-        In(FirstWorld); Light(16); Quiet(); var town = Wide.Towns.First(x => x.Place.Kind == PlaceKind.Haven); var middle = PlaceAt(town.Place); var way = Wide.Earth.Ways.First(w => w.Road && (w.From == town.Place.Id || w.To == town.Place.Id)); var line = LineOf(way, town.Place).TakeWhile(p => p.DistanceTo(middle) < 76).Reverse().Where(p => p.DistanceTo(middle) > 7).ToList(); line.Add(middle + (line[^1] - middle).Normalized() * 8);
-        await Settle(line[0], YawOf(new Vector3(line[2].X - line[0].X, 0, line[2].Y - line[0].Y))); Quiet(); _camera.Release(); _camera.Distance = 5; _camera.Pitch = -0.08f; _camera.Yaw = _player.Yaw; _camera.Snap(_player.Position, _world);
-        await Film(seconds, k => { Follow(_player.Yaw + Mathf.Lerp(0.1f, 0.45f, k), 0); _camera.Fov = Lens(60); }, Along(line, 0.85f), show: true);
-    }
-
     // ---- from one world to the next -------------------------------------------------------
 
     private async Task WorldFall(float seconds) { In(FirstWorld); await LastBlow(seconds); }
