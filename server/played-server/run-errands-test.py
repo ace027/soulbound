@@ -4,7 +4,7 @@
     dotnet build -c Release server/played-server; dotnet build client/game
     python3 server/played-server/run-errands-test.py --godot godot
 
-One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge, and one carves a practice rune. Two others go for the same plant in the wild, once a common one and once a rare one. Two talk to the same person at once, and change what is on their skill bars. One feeds boars until one follows, rides it and lets it go, and another watches. One takes a job from the board and gives it up, and two pay raiders off together and end that quest in ways of their own. Two walk somebody home, and two meet a raid on the town. It takes up to seven minutes. Everything listens on this machine only.
+One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge, and one carves a practice rune. Two others go for the same plant in the wild, once a common one and once a rare one. Two talk to the same person at once, and change what is on their skill bars. One feeds boars until one follows, rides it and lets it go, and another watches. One takes a job from the board and gives it up, and two pay raiders off together and end that quest in ways of their own. Two walk somebody home, and two meet a raid on the town. One follows the leylines from another town of a whole world to Dawnwick and back, and one crosses the water twice while another watches. It takes up to seven minutes. Everything listens on this machine only.
 """
 import argparse, subprocess, sys, tempfile, threading
 from pathlib import Path
@@ -44,6 +44,8 @@ tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--a
          ("strike", args.port + 9, "21,229.6", [("Orla", "human", "bold"), ("Pim", "elf", "sees")], 300, "--coin", "2000", "--frail", "0.35"),
          ("steal", args.port + 10, "29.2,189.5", [("Quin", "human", "thief"), ("Rosa", "elf", "watch_out")], 120, "--also", "phantom_thief"),
          ("delve", args.port + 11, "-214,66", [("Sven", "human", "delve"), ("Tara", "elf", "delves")], 560, "--tended", "1"),
+         ("ways", args.port + 13, "town", [("Vera", "human", "ways")], 170, "--world", "7"),
+         ("ferry", args.port + 14, "jetty", [("Wanda", "human", "ferry"), ("Xeno", "elf", "shore")], 215, "--world", "7", "--coin", "40"),
          ("runes", args.port + 20, "15,228", [("Runa", "human", "runes")], 205, "--also", "took:runesmith,oak,shard")]
 threads = [threading.Thread(target=errand, args=t) for t in tasks if not args.only or t[0] in args.only.split(",")]
 for t in threads: t.start()

@@ -25,7 +25,7 @@ public partial class Main
     /// <summary>In a world that a server decides. It says what was found there; the names and dangers of the lands this game knows by itself.</summary>
     private void BeginCountry()
     {
-        _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; _whereIn = 0; _inATown = false; _named.Clear(); if (_where is null) return;
+        _where = _world.Wide is { } land ? new Whereabouts(_content, land.Earth) : null; _whereIn = 0; _inATown = false; _named.Clear(); _atGate = null; if (_where is null) return; _charted = _world.Wide; _chart = Chart.Draw(_content, _charted!); _hud.WithMap();
         foreach (var model in Kind.Wild.Select(k => k.Model).Distinct()) Actor.Scene(model); KnowTheLand();   // loading one when it comes into sight would hold the game up
     }
 
@@ -35,10 +35,10 @@ public partial class Main
     private void OpenMap(Journeys? journeys = null)
     {
         if (_world.Wide is not { } land || _chart is null || _map is not null) return; if (!MayEvolve || Dungeon.Under(_player.Position)) { _hud.Notice("bag.not_now"); return; } if (!_chart.IsCompletedSuccessfully) { _hud.Notice("map.wait"); return; }
-        Pause(true); AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName, journeys); if (_bot is null) Hold(false);
+        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName, journeys); if (_bot is null) Hold(false);
     }
 
-    private void CloseMap() { _map?.QueueFree(); _map = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
+    private void CloseMap() { _map?.QueueFree(); _map = null; if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
     private void MapInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape or Key.M } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B or JoyButton.Start }) { GetViewport().SetInputAsHandled(); CloseMap(); } }
 
     /// <summary>Tells the fight which land, danger and aether are here. A life that comes back has to know it from its first moment on.</summary>

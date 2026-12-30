@@ -16,7 +16,7 @@ public sealed record Stay(string Place, float X, float Z, float Height, float Ya
     internal static byte[] Write(string place, Fighter f, DateTime now)
     {
         var room = new MemoryStream(); using var w = new BinaryWriter(room);
-        w.Write(Format); w.Write(place); w.Write(f.At.X); w.Write(f.At.Y); w.Write(f.Height); w.Write(f.Yaw); w.Write(now.Ticks); w.Write(f.Luck.State);
+        w.Write(Format); w.Write(place); var (at, yaw) = f.Rests; w.Write(at.X); w.Write(at.Z); w.Write(at.Y); w.Write(yaw); w.Write(now.Ticks); w.Write(f.Luck.State);
         var fight = Keeper.Save(f.Life.Content, SavedGame.PlayFormat, f.Fight.Keep); w.Write(fight.Length); w.Write(fight); var holds = Keeper.Save(f.Life.Content, SavedGame.PlayFormat, k => Keep(k, f.Holds, f.Clock)); w.Write(holds.Length); w.Write(holds); w.Flush(); return room.ToArray();
     }
 
