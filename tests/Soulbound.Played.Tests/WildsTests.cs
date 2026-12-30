@@ -58,6 +58,21 @@ public class WildsTests
         var gone = again.Here[0]; gone.Mind.SendOff(); again.Run(20); Assert.Single(again.Here); again.Waits(again.Own + 60); Assert.Single(again.Here); again.Waits(Given.Content.Config.Spec.Sparing.StaysAwayDays * again.Region.DayMinutes * 60); Assert.Equal(3, again.Here.Count);
     }
 
+    [Fact]
+    public void ACampLaysItsSnaresAgainAndNobodyGetsRichOnThem()
+    {
+        var t = new Test(g => Life.Snares.Count(s => s.Group == g.Number) >= 2); var mine = Life.Snares.Where(s => s.Group == t.Group.Number).Select(s => Seed.Here(s.X, s.Z)).ToList(); int Lie() => t.Region.Snares.All.Count(l => mine.Exists(m => Vector2.Distance(m, l.At.Down()) < 0.1f)); var before = t.Region.Snares.All.Count;
+        Assert.Equal(mine.Count, Lie()); var one = t.Region.Snares.All.First(l => Vector2.Distance(mine[0], l.At.Down()) < 0.1f); t.Who.Fight.TrapTaken += (_, _) => { }; t.Region.Snares.Took(t.Who, one.Trap); Assert.Equal(mine.Count - 1, Lie());
+        // Far off the camp sleeps with its snares, and one that is gone is still gone when somebody comes again.
+        t.Goes(t.Who, 260); Assert.Equal(0, Lie()); t.Goes(t.Who, 80); Assert.Equal(mine.Count - 1, Lie());
+        // A world that stops knows it too. It is back once a day has passed and the raiders have come back.
+        var kept = Worlds.Write(t.Region, DateTime.UnixEpoch); var again = new PlayedRegion(Given.Content, World, 1) { Age = t.Region.Age + t.Region.Now }; Worlds.Read(again, kept, DateTime.UnixEpoch); again.Join("Ada", again.NewLife("human"), t.Middle + new Vector2(80, 0)); for (var i = 0; i < 30; i++) again.Step(); Assert.Equal(before - 1, again.Snares.All.Count);
+        t.Beats(t.Here[0]); t.Run(6); t.Goes(t.Who, 260); t.Waits(Math.Max(t.Own, t.Region.DayMinutes * 60) + 5); t.Run(1); var day = t.Region.DayMinutes * 60; for (var i = 0; i < day / PlayedRegion.Seconds; i++) t.Region.Step(); t.Goes(t.Who, 80); t.Run(1); Assert.Equal(mine.Count, Lie());
+        // The sixth of a day falls apart in the hands.
+        var most = Given.Content.Config.Spec.Traps.TheirsADay; for (var i = 0; i < most; i++) { var some = t.Region.Snares.All.First(l => l.Owner is null); Assert.False(t.Region.Snares.Worn(t.Who, some.Trap)); t.Region.Snares.Took(t.Who, some.Trap); }
+        Assert.True(t.Region.Snares.All.FirstOrDefault(l => l.Owner is null) is not { } last || t.Region.Snares.Worn(t.Who, last.Trap));
+    }
+
     /// <summary>What a game is told of the wild ones: who they are and how strong, before it sees them.</summary>
     [Fact]
     public void AGameHearsWhoStandsThere()
