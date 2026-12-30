@@ -115,7 +115,6 @@ python3 server/played-server/run-errands-test.py --godot $GODOT
 What isn't right yet:
 
 - There are no townspeople here, so the stall outside the gate is always minded, and no price depends on what a player did to somebody.
-- Chests and the dungeon come with part 5.
 
 ## Evolving, falling, the Drift and the next birth
 
@@ -244,6 +243,19 @@ What such a deed does to a life is in the rules (`Patrols.cs`, `Attacks.cs`, `Th
 
 `PatrolTests.cs`, `AssaultTests.cs` and `TheftTests.cs` test each of these. In `run-errands-test.py`, two games stand up to soldiers together (`hunt`), one strikes the smith while the other watches (`strike`), and two rob the same stall and somebody's pocket (`steal`). The server's `--hunted NAME` puts a bounty on somebody, and `--frail 0.35` leaves people who are attacked that share of their health.
 
+## The dungeon
+
+There is one dungeon, and everybody shares it. Its walls, lamps and creatures are in `Soulbound.World/Ruin.cs`, for the server and the game played alone. `Depths.cs` decides what happens in it. For the server it lies far to the west on the map (`Map.Ruin`), because a place on the ground has only one height there. The games of players who join lay it there too (`Dungeon.BeApart`).
+
+- **The door** is a press (`Press.Delve`). In it goes only for somebody nobody fights. The way out is always open.
+- **The rooms** fill again once per day of the world, all with what lived there before, and never around somebody.
+- **The chest** is for each player their own, once per day of the world. Whoever comes later that day finds their own things in it.
+- **The core** can be shattered once, when the guardian has fallen. Its crystals go by luck, one after another, to those who did 20% to the guardian and are still down there, or to whoever breaks it if there is nobody like that. Then it is dark for everybody for the rest of the turning, and neither rooms nor the chest fill again.
+- **Companions** follow the rule of the game played alone: one comes along, the other waits at the door. A person who walks along for a quest waits outside too, and no bounty patrol sets out for somebody below.
+- **A server that stops** keeps who lies there, what was refilled when, and whether the core is dark.
+
+`DepthsTests.cs` tests each of these. In the errand `delve`, two games go through every room, open the chest, wake the mimic, break the core and come out again.
+
 ## The map
 
 `sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, what grows where, the stations and the stalls, the lamps, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. `sunfields.solid` beside it holds the shapes of everything solid. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:
@@ -366,7 +378,6 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: the dungeon.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player
