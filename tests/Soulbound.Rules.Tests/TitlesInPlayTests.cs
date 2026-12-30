@@ -68,17 +68,16 @@ public class TitlesInPlayTests
     // ---- what the soul writes down ----
 
     [Fact]
-    public void TheDriftCountsWhatALifeAddsAndGivesNothingYet()
+    public void TheDriftCountsWhatALifeAddsAndFinishesWhatIsFull()
     {
         var soul = new SoulRecord(); var days = Content.Soul.LifeCountsAfterDays * SoulQuests.DayMinutes(Content);
         for (var n = 1; n <= 12; n++)
         {
             var l = Life("giant_slayer"); l.PlayMinutes = n == 12 ? days - 1 : days; l.Counters[Counters.Kills] = 1; l.Skills["parry"] = new SkillState { Id = "parry" };
-            _ = new SoulInTheDrift(Content, soul, l, "dire_boar"); soul = SavedSoul.Read(Content, SavedSoul.Write(Content, soul)); Assert.Equal(n, soul.Story.CountedLives);
+            var drift = new SoulInTheDrift(Content, soul, l, "dire_boar"); Assert.Equal(n == 3 ? ["bloodline"] : n == 10 ? ["the_long_road"] : [], drift.Finished.Select(q => q.Id)); soul = SavedSoul.Read(Content, SavedSoul.Write(Content, soul)); Assert.Equal(n, soul.Story.CountedLives);
         }
         Assert.Equal(11, soul.Story.Tally[SoulTally.Lives].Values.Sum()); Assert.Equal(11, soul.Story.Tally[SoulTally.Titles]["giant_slayer"]); Assert.Contains("parry", soul.Story.Known);   // a life of a few minutes doesn't count, but its skills do
-        Assert.Empty(soul.Story.Done); Assert.Empty(soul.Story.Skills); Assert.Equal(0, soul.Depth);
-        var last = Life(); last.PlayMinutes = days; SoulEngine.EndLife(Content, soul, last, null); Assert.Contains("the_long_road", SoulQuests.End(soul, soul.Story, last, new()).Select(q => q.Id));   // what is full by then is finished then
+        Assert.Equal(["bloodline_memory", "old_soul"], soul.Story.Skills.Order()); Assert.Equal(0, soul.Depth);
     }
 
     [Fact]
