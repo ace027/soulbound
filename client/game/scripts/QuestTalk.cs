@@ -98,12 +98,12 @@ public partial class TalkScreen
     /// <summary>The ways to put it, with the chance of each. One try a day.</summary>
     private void Manners(HeldQuest q, WayDef w)
     {
-        _note.Text = ""; var use = _fight.MaySay(q, w); _head.Text = use == QuestUse.TriedToday ? Say("ask.today") : Say("manner"); var ask = LiveCombat.Request(q, w); var lines = new List<(string, string, string?, bool, Action)>();
+        _note.Text = ""; var use = _fight.MaySay(q, w); _head.Text = use == QuestUse.TriedToday ? Say("ask.today") : Say(_fight.Tried(q, w) ? "ask.second" : "manner"); var ask = LiveCombat.Request(q, w); var lines = new List<(string, string, string?, bool, Action)>();
         if (use == QuestUse.Done)
-            foreach (var m in _fight.Manners(w))
+            foreach (var m in _fight.Manners(q, w))
             {
                 var listens = _onlyQuest || People.Listens(Life, _who, m); var words = m.Kind == "lie" ? w.Manner == "lie" ? Quest(q.Id, $"talk.{w.Id}") : Say("quest.lie") : Say($"manner.{m.Id}");
-                lines.Add((m.Id, words, listens ? Say("chance", People.Chance(Life, _who, ask, m)) + (_onlyQuest || m.Kind is null ? "" : "  ·  " + Say(m.Kind == "lie" ? "costs.lie" : "costs.threaten")) : Say("wont_listen"), listens, () => Put(q, w, m)));
+                lines.Add((m.Id, words, listens ? Say("chance", _fight.Chance(_who, ask, m)) + (_onlyQuest || m.Kind is null ? "" : "  ·  " + Say(m.Kind == "lie" ? "costs.lie" : "costs.threaten")) : Say("wont_listen"), listens, () => Put(q, w, m)));
             }
         lines.Add(("back", Say(_backTo is null ? "leave" : "back"), null, true, () => { if (_backTo is { } to) to(); else Closed?.Invoke(); })); Offer([.. lines]);
     }
@@ -118,9 +118,16 @@ public partial class TalkScreen
     /// <summary>The choice near the end. Nothing is lost by walking away from it first.</summary>
     private void Choice(HeldQuest q, IEnumerable<EndingDef> ends)
     {
-        Tell(Quest(q.Id, "choice")); _head.Text = Say("quest.choice"); var knows = Life.Birthright?.Id == "crossroads"; var lines = new List<(string, string, string?, bool, Action)>();
-        foreach (var e in ends) lines.Add(($"end.{e.Id}", Quest(q.Id, $"ending.{e.Id}"), knows ? Quest(q.Id, $"end.{e.Id}") : Quest(q.Id, $"means.{e.Id}"), true, () => End(q, e)));
+        Tell(Quest(q.Id, "choice")); _head.Text = Say("quest.choice"); var seen = _fight.Gifts.Branches(q); var lines = new List<(string, string, string?, bool, Action)>();
+        foreach (var e in ends) lines.Add(($"end.{e.Id}", Quest(q.Id, $"ending.{e.Id}"), Quest(q.Id, $"means.{e.Id}") + (seen.FirstOrDefault(v => v.Ending == e) is { } vision ? "  ·  " + Vision(vision) : ""), true, () => End(q, e)));
         lines.Add(("back", Say("quest.think"), null, true, () => { if (_backTo is { } to) to(); else Closed?.Invoke(); })); Offer([.. lines]);
+    }
+
+    /// <summary>What Crossroads shows of an ending: what it pays, and whose regard it changes.</summary>
+    private string Vision(GiftVision v)
+    {
+        string All(IEnumerable<string> who) => string.Join(", ", who.Select(f => _content.Name("faction", f))); var says = Say("quest.vision", v.Coin, _content.Name("faction", v.Faction), v.Standing > 0 ? $"+{v.Standing:0.#}" : $"{v.Standing:0.#}");
+        return says + (v.Up.Count > 0 ? " " + Say("quest.vision_up", All(v.Up)) : "") + (v.Down.Count > 0 ? " " + Say("quest.vision_down", All(v.Down)) : "");
     }
 
     private void End(HeldQuest q, EndingDef e)

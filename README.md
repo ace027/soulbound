@@ -186,13 +186,14 @@ Both are in the played game, see `client/game/README.md`. The simulator uses nei
 - **In the played game** `LiveImbuing.cs` does it: `StartEnchanting` for the work, `RefillCharge` for the motes. What is in an item is in `Gear.In`, so it is saved with it and goes where it goes. In a shared world both are chores (`LiveChores.cs`), and the server says when the work is done.
 - **Runes** are carved with `StartCarving`, practiced with `StartPractice`. Only a Runesmith can yet: the skill Runecraft is learned from books, which are not in the game, and still needs its entry in a skills file.
 
-## Golems (rules only)
+## Golems
 
-Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/golems.json`.
+The played game uses these (`client/game/README.md`, "Golems"), the simulator doesn't. The numbers are first values, in `data/golems.json`.
 
 - `Golems.cs`: one `Golems` for a life. `CanBuild` and `Build` make one, `Refuel`, `Mend` and `Relight` look after it, `Share`, `Blow`, `MaxHp` and `Defends` say what it does in a fight, `Within` says who comes along into a dungeon.
-- Beasts and golems share their places. The table in `golems.json` repeats the two taming skills of `spec.taming.bonds`, and the validator refuses it when they differ.
-- **For whoever connects this:** save `GolemRecord` with the life. `Pack` counts only beasts, so its room, power and health have to come from `Golems.Places` and `Golems.Share` for someone who has golems. A golem follows every other rule for companions. The skills Golem Craft and Golem Lord still need their entries, and their deed reads `GolemRecord.Built`. Measure golems in the dungeon first, as was done for beasts.
+- Beasts and golems share their places and are both a `Follower`. `Pack` holds them together and answers for both: who walks along, who fights, how strong each is. The table in `golems.json` repeats the two taming skills of `spec.taming.bonds`, and the validator refuses it when they differ.
+- **Golem Craft and Golem Lord** are not learned like others: Golem Craft is a fusion of Smithing or Carpentry with Enchanting (`data/growth.json`), and Golem Lord's deed asks for Golem Craft first. `GolemRecord` is saved with the life.
+- **Not on the shared server yet,** as companions and mounts. There nothing is offered that would build one.
 - Practice runes are `Imbuing.Practice`. The deed "carve 20 runes" is `ImbuedItems.Carved` and `Practiced` together.
 
 ## Battle Will: techniques, Surge, pressure
@@ -316,6 +317,15 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **Pathfinding** shows points without a name. It never shows a lair, a rift, a secret, the one spot of something rare, or a way that leads to one.
 - **Wild food** is one plain meal, once an in-game day. It can't be sold, and no recipe uses it. An in-game day counts as lived off the land when everything eaten on it was found or cooked by the player. Bodies that never eat can't earn Foraging.
 
+**Connected: skills for people (8).** Haggle, Persuasion, Intimidation, Charm, Deception, Silver Tongue, Dread Aura and Merchant Prince, in `LivePeople.cs`, with their numbers in `assumed.people`.
+
+- **A trade** is anything of at least 5 coin that is bought, sold or mended. Each kind of thing counts once in an in-game day, and ten at most. Whoever haggles pays less. What merchants pay stays the same for everybody.
+- **Requests, lies and threats** that worked count five a day each. A lie or a threat works toward the skill once a day for each person. After a no, Persuasion allows a second try on the same day, in another manner, but neither before nor after a lie or a threat.
+- **Friends** count once in a life each. Charm makes what people like somebody for count a quarter more, and does nothing about what they hold against them. Opinions are whole points, so a tenth would do nothing; that is why the most of its tier doesn't bind it.
+- **A shout** (Intimidation) makes lesser foes run for 2 s, each once in a fight, and none above the player's level. Dread Aura does it for 1 s to lesser and common foes that come within 5 m. The shout stays on the bar.
+- **Words in a fight** (Silver Tongue): two seconds of talk to a foe within 10 m that nobody has hurt. If it listens, it kneels and waits for the player's word, as a beaten one does. Never bosses, Champions, bounty patrols or townspeople, one in a fight, and one in 100 s.
+- **Merchant Prince** haggles better. The shop and the caravan come with the players' market.
+
 **What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
 
 **Learning.** A skill that works by itself gains 25 points for each in-game day of its own play in which it was of use (`passivePerDay`), beside 0.4 for each use. It was of use when:
@@ -346,6 +356,11 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 | Weather Sense | the weather changed on the way |
 | Pathfinding | a place was found that it had shown |
 | Foraging | food was found |
+| Haggle, Merchant Prince | something was bought or mended for less |
+| Persuasion, Silver Tongue | a request worked, or a foe was talked to in a fight |
+| Deception | a lie worked |
+| Intimidation, Dread Aura | a threat worked, or a foe of about the player's own level was frightened |
+| Charm | somebody got a reason to like the player: a talk, a gift |
 
 What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
 
@@ -409,6 +424,7 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **For whoever connects this:** make one `GiftPowers` for a life, from its `GiftAwakening` and its `GeneralPowers`, and ask it in place of `GeneralPowers` where it has the same question (such as `CritChance`, `Staggered`, `Lasts`, `Flow`). Call `BeginFight`. Then set `playable`, so that the birthright is dealt.
 - **`waits`** names what a birthright needs that doesn't exist. Ten have it, and the validator refuses to deal them.
 - **Once a day** means an in-game day of the life's own play. `GiftRecord` keeps count.
+- **In play** (`LiveGiftsMore.cs`, `LiveGiftsMagic.cs`): Steady Hands, Hundred Hands, Thick Blood, Iron Gut, Slow Hourglass, Loaded Dice, Mote Sight, Thrifty Weave, Leyline Child, Backlash Ward, Hollow Core and Spell Thief.
 - **Fault Line** rolls its pair at birth (`RollsFault`). **Spell Thief** takes a creature's magic for a plain bolt, because creatures have no weaves.
 - **Saved with the life:** the whole `GiftRecord`. Beside counts and days it holds the choice that Crossroads can take back (`GiftChoice`, with the quest as it was), the pieces of Living Workshop (`GiftPiece`, each with the item it belongs to), Treasure Nose's chests, the skill that Long Memory asked about, Fault Line's pairs and Spell Thief's spell.
 - **Crossroads:** every choice in a quest goes through `GiftPowers.Decides`, so that it can be taken back. That undoes what the choice did to this life, not what the world saw, and a skill earned meanwhile stays.
@@ -418,7 +434,7 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **Living Workshop:** tell it of each piece this life makes (`Made`), and call `Ages` whenever something leaves the bag. A name goes through the filter of the chat first.
 - **Appraiser's Eye**, awakened, sees who made an item, but `Gear` doesn't remember its maker yet.
 - **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. The same goes for a birthright kept by an echo: if it does nothing for the body drawn, `BeReborn` lets it go (`LetGo`), gives the Essence for the echo back and deals three.
-- **Hundred Hands, Hollow Core and Loaded Dice** have to be measured in the game before they can be dealt. If Hollow Core is too strong, turn the distance first (25 m in place of 10), then the share. Hollow Core is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
+- **Hollow Core** is dealt with 10 m: in paired fights in the game it is no stronger than striking between weaves. If it turns out too strong, turn the distance first (25 m in place of 10), then the share. In the practice fights it is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
 
 ## The calendar and the rifts (rules only)
 

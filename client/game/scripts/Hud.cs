@@ -47,7 +47,7 @@ public partial class Hud : CanvasLayer
     /// <summary>One nearly earned skill on the card.</summary>
     private sealed class HintRow(Control box, Label name, Label rule, Label count, Bar bar) { public readonly Control Box = box; public readonly Label Name = name, Rule = rule, Count = count; public readonly Bar Bar = bar; public string Skill = ""; }
     private readonly List<HintRow> _hints = [];
-    private const int MostHints = 3;
+    private const int MostHints = 3, AllHints = 6;
 
     /// <summary>A health-style bar: the value moves at once, a pale ghost follows.</summary>
     private sealed partial class Bar : ColorRect
@@ -122,7 +122,7 @@ public partial class Hud : CanvasLayer
         var knows = life.Skills.ContainsKey("parry");
         _guardLabel.Text = knows ? _content.Name("skill", "parry") : Ui("guard"); _guardLabel.Modulate = knows ? Gold : Dim;
 
-        Fill(_pack, fight.Pack.All.Select(b => (b.FellAt is null ? "" : "fear", BeastScreen.State(_content, fight, b, brief: true)))); _land.Text = Danger(fight); ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
+        Fill(_pack, BeastScreen.Corner(_content, fight)); _land.Text = Danger(fight); ShowGift(fight); ShowBelt(fight); ShowSkills(fight); ShowCast(fight);
 
         if (Visible && _unlockAge > 9 && _told.TryDequeue(out var told)) { (_unlockHead.Text, _unlockName.Text, _unlockHow.Text, _unlockWhat.Text) = told; _unlockHow.Visible = told.How != ""; _unlockAge = 0; }
         if (Visible) _unlockAge += dt; Slide(_unlock, _unlockAge, 9, -40);
@@ -215,12 +215,14 @@ public partial class Hud : CanvasLayer
         var key = wait > 0 ? Ui("belt.wait", Ui("belt.key"), $"{Math.Ceiling(wait):0}") : use.OnlyInPeace && fight.InFight ? Ui("belt.not_in_fight", Ui("belt.key")) : Ui("belt.key"); _beltKey.Text = fight.Belt.Count > 1 ? Ui("belt.more", key, Ui("belt.next_key")) : key;
     }
 
+    /// <summary>What stands beside the birthright's key.</summary>
+    internal string GiftKey => _giftKey.Text;
     private void ShowGift(LiveCombat fight)
     {
         if (fight.Gift is { } gift)
         {
             var wait = Math.Ceiling(fight.GiftReadyIn); var back = Math.Ceiling(fight.AnchorSecondsLeft);
-            _giftKey.Text = !gift.Active ? Ui("birth.passive") : gift.Id == "loaded_dice" ? Ui(fight.Gifts.UsesLeft > 0 ? $"gift.dice_{fight.DiceFor}" : "gift.dice_done") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
+            _giftKey.Text = !gift.Active ? Ui("birth.passive") : gift.Id == "spell_thief" ? fight.StolenSpell is { } bolt ? Ui(fight.StolenSecondsLeft > 0 ? "gift.steal" : "gift.steal_kept", _content.Name("skill", bolt.Id), $"{Math.Ceiling(fight.StolenSecondsLeft):0}") : Ui("gift.steal_none") : gift.Id == "loaded_dice" ? Ui(fight.Gifts.UsesLeft > 0 ? $"gift.dice_{fight.DiceFor}" : "gift.dice_done") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
         var lasting = fight.HandsSecondsLeft > 0 ? Ui("gift.hands_left", $"{Math.Ceiling(fight.HandsSecondsLeft):0}") : fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
@@ -276,19 +278,19 @@ public partial class Hud : CanvasLayer
         c.Modulate = new Color(1, 1, 1, a); c.OffsetTransform(from * (1 - Mathf.SmoothStep(0, 1, Mathf.Clamp(age * 4, 0, 1))));
     }
 
-    /// <summary>The skills closest to being earned, at most three. The counts move during a fight, though the deeds are only banked, and the skills earned, when it ends.</summary>
+    /// <summary>The skills closest to being earned, at most three, and more with Long Memory. The counts move during a fight, though the deeds are only banked, and the skills earned, when it ends.</summary>
     private void ShowHint(float dt, LiveCombat fight)
     {
-        var near = fight.NearlyEarned(MostHints); var shown = _hints.Count(h => h.Box.Visible);
-        for (var i = 0; i < MostHints; i++)
+        var near = fight.NearlyEarned(Math.Min(AllHints, fight.Gifts.HintsShown(MostHints))); var shown = _hints.Count(h => h.Box.Visible);
+        for (var i = 0; i < AllHints; i++)
         {
             var row = _hints[i]; row.Box.Visible = i < near.Count; if (i >= near.Count) { row.Skill = ""; continue; }
             var (skill, have, need) = near[i];
-            if (row.Skill != skill.Id) { row.Skill = skill.Id; row.Bar.Fill(); row.Name.Text = _content.Name("skill", skill.Id); row.Rule.Text = _content.Text("skill", skill.Id, "unlock"); }
+            if (row.Skill != skill.Id) { row.Skill = skill.Id; row.Bar.Fill(); row.Name.Text = _content.Name("skill", skill.Id); row.Rule.Text = _content.Text("skill", skill.Id, "unlock"); row.Rule.Visible = near.Count <= MostHints || i < MostHints - 1; }
             row.Count.Text = $"{Math.Floor(have):0} / {need:0}"; row.Bar.Set(have / need, dt);
         }
         _hint.Visible = near.Count > 0; if (shown != near.Count) _hint.ResetSize();   // the card is only as tall as it needs to be
-        _coin.Position = _coin.Position with { Y = Mathf.Max(170, _hint.Visible ? _hint.Position.Y + _hint.Size.Y + 8 : 0) }; _broken.Position = _broken.Position with { Y = _coin.Position.Y + 22 };
+        _coin.Position = _coin.Position with { Y = Mathf.Max(170, _hint.Visible ? _hint.Position.Y + _hint.Size.Y + 8 : 0) }; _found.Position = _found.Position with { Y = Mathf.Max(GetViewport().GetVisibleRect().Size.Y * 0.42f, near.Count > MostHints ? _coin.Position.Y + 60 : 0) }; _broken.Position = _broken.Position with { Y = _coin.Position.Y + 22 };
     }
 
     /// <summary>The nearly earned skills and how far they are, for the tests.</summary>
@@ -477,7 +479,7 @@ public partial class Hud : CanvasLayer
     private void BuildHint()
     {
         var head = Text(Strong, 11, Gold); head.Text = Ui("nearly"); var rows = Stack<VBoxContainer>(9, head);
-        for (var i = 0; i < MostHints; i++)
+        for (var i = 0; i < AllHints; i++)
         {
             Label name = Text(Title, 18, Ink), rule = Text(Body, 13, Dim), count = Text(Strong, 12, Ink); var bar = new Bar(new Vector2(150, 7), Gold);
             var row = Stack<VBoxContainer>(3, name, rule, Stack<HBoxContainer>(10, bar, count)); rows.AddChild(row); _hints.Add(new HintRow(row, name, rule, count, bar));
