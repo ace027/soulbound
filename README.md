@@ -178,12 +178,12 @@ Compounds and reactions work in the played game (`client/game/README.md`, "Marks
 
 ## Enchanting and runes
 
-Enchanting is in the played game, see `client/game/README.md`. Runes are rules only. The simulator uses neither. The numbers are first values that nobody has played, in `data/imbuing.json`.
+Both are in the played game, see `client/game/README.md`. The simulator uses neither. The numbers are first values that nobody has played, in `data/imbuing.json`.
 
 - `Imbuing.cs`: one `Imbuing` for a life. `CanEnchant` and `Enchant` set a spell into an item, `CanTrigger` and `Trigger` use a charge, `Rest` and `Refill` fill it again, `CanCarve` and `Carve` put runes in. `Bucket` and `ArmorValue` add worn runes to what gear does.
 - A new rune is a line in `imbuing.json` and two texts. A new spell needs nothing: whatever has a `weave` can be set.
 - **In the played game** `LiveImbuing.cs` does it: `StartEnchanting` for the work, `RefillCharge` for the motes. What is in an item is in `Gear.In`, so it is saved with it and goes where it goes. In a shared world both are chores (`LiveChores.cs`), and the server says when the work is done.
-- **For whoever connects runes:** the skill Runecraft still needs its entry in a skills file.
+- **Runes** are carved with `StartCarving`, practiced with `StartPractice`. Only a Runesmith can yet: the skill Runecraft is learned from books, which are not in the game, and still needs its entry in a skills file.
 
 ## Golems (rules only)
 
@@ -194,13 +194,14 @@ Nothing in the played game or the simulator uses these yet. The numbers are firs
 - **For whoever connects this:** save `GolemRecord` with the life. `Pack` counts only beasts, so its room, power and health have to come from `Golems.Places` and `Golems.Share` for someone who has golems. A golem follows every other rule for companions. The skills Golem Craft and Golem Lord still need their entries, and their deed reads `GolemRecord.Built`. Measure golems in the dungeon first, as was done for beasts.
 - Practice runes are `Imbuing.Practice`. The deed "carve 20 runes" is `ImbuedItems.Carved` and `Practiced` together.
 
-## Battle Will: techniques, Surge, pressure (rules only)
+## Battle Will: techniques, Surge, pressure
 
-Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/will.json`; what a technique costs and what builds Will stay in `spec.will` of `config.json`.
+The played game uses these (`client/game/README.md`, "Battle Will"). The simulator reads only Drive by race. The numbers are first values, in `data/will.json`; what a technique costs and what builds Will stay in `spec.will` of `config.json`.
 
 - `Techniques.cs`: `content.Will.Plan` turns a form and its intents into all that one use does and costs. `RankFor` and `Fits` say who can build what. A new form or intent is data only while it uses effects that exist.
 - `WillArts.cs`: one `WillArts` for a life. It answers for Proficiency, Discipline, Drive, `Surge`, `Imbue`, `CutsSpell`, `Presses` and `Clash`, and for magic and Will together (`Divided`, `Carry`, `StabilityOf`). The caller owns the meter and the clock.
-- **For whoever connects this:** save `WillRecord` with the life. Call `BeginFight` when a fight begins, `Learn` with the affinity earned by each weapon family, and `Landed` when a built technique hits. Use `Cut`, not `CutsSpell`, on a creature, because a cut counts as control. A technique that carries a weave leaves one mark and sets off one reaction. Before connecting, measure Drive for Beasts and Dragonkin alone, on 20 paired seeds. Only a technique's first hit builds Will. `discipline.speechForms` is empty: which forms give a beast speech isn't decided. The skills Spellblade and Unison need their entries first; Humans may earn Spellblade at rank 2 in both.
+- **How the game uses it (`LiveWill.cs`):** `WillRecord` is saved with the life, `BeginFight`, `Learn` and `Landed` are called for each fight, weapon and technique. `Cut`, not `CutsSpell`, is asked for a creature, because a cut counts as control. Only a technique's first hit builds Will. Clash, `Carry` and Unison wait for a part of their own.
+- **Stances.** Until 2026-12-30 one cost 10 Will a second and stopped all Will gain. A player in one lost their techniques, and even a nearly free stance won 1 or 2 of 20 dungeons, against 17 with techniques alone. Now Will is still gained and each intent has its own small price. In 20 paired dungeons each, Crush won 20, Ward 19, Swift, Pierce and Fortress (Ward with Steel) 18, Sever 15 and Steel 12. None of them clearly beats techniques alone, which is the aim. Only Ward clearly saves health, and Fortress clearly takes longer. Steel looks weak rather than strong.
 
 ## Race skills (rules only)
 
@@ -305,6 +306,15 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **For Weak Point, Foresight, Analyze and Ranger** the foe has to be of at least the player's level minus 5 to teach them.
 - **How many blows find the weak spot:** `dotnet run -c Release --project server/played-bots -- spots --seeds 1-20 --kinds dire_boar,knight`.
 
+**Connected: senses for the way (7).** Keen Eye, True Sight, Scent Tracking, Appraisal, Weather Sense, Pathfinding and Foraging, in `LiveWays.cs`, with their numbers in `assumed.ways`. Tracks are in `Tracks.cs` of Soulbound.World.
+
+- **Hidden things** are the one spot of something rare in a land and the traps of others. A sign says that something is there, never what. A spot counts once in a life, and of the traps that the same foes keep two in an in-game day. Secrets of a land will count once they can be found in the game.
+- **Tracks:** a beast that ran away leaves footprints for 100 s that anybody sees from 15 m. A nose also follows the freshest other trail. A trail counts when at least 30 m of it were followed to the end, once for each beast, and only for a beast of at least the player's level minus 5.
+- **Reading a thing** counts for each kind in each quality once in an in-game day. On a server the thing has to be there: in the bag, or on an open stall that the player stands at. The answer is only yes or no.
+- **Weather Sense** shows the next changes on the map. A change counts on the way, after 200 m under the open sky.
+- **Pathfinding** shows points without a name. It never shows a lair, a rift, a secret, the one spot of something rare, or a way that leads to one.
+- **Wild food** is one plain meal, once an in-game day. It can't be sold, and no recipe uses it. An in-game day counts as lived off the land when everything eaten on it was found or cooked by the player. Bodies that never eat can't earn Foraging.
+
 **What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
 
 **Learning.** A skill that works by itself gains 25 points for each in-game day of its own play in which it was of use (`passivePerDay`), beside 0.4 for each use. It was of use when:
@@ -328,6 +338,13 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 | Keen Hearing | somebody lay in wait |
 | Night Vision | a night from dusk to dawn without a light, outside towns and dungeons |
 | Ranger | a blow under the open sky |
+| Keen Eye | a hidden thing came in sight, or a trap |
+| True Sight | the same, or a hidden creature |
+| Scent Tracking | the tracks of a beast that ran away, followed to their end |
+| Appraisal | the tenth different thing read in an in-game day |
+| Weather Sense | the weather changed on the way |
+| Pathfinding | a place was found that it had shown |
+| Foraging | food was found |
 
 What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
 
@@ -464,11 +481,24 @@ python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... 
 python3 tools/batch.py first --race human=<dir>/human --race wolf=<dir>/wolf ... --out reports/first-lives
 ```
 
-Reports: `reports/world-run37.md` and `reports/world-compare-run37-anchor.md` (a spirit comes back at its Anchor), `reports/world-run36.md` and `reports/world-compare-run36-spirits.md` (spirits pay for their spells), `reports/world-compare-run35-return20.md`, `-return20-halfcoin.md` and `-return5-halfcoin.md` (paired against run 34: how soon strong creatures return, and half the creature coin), `-companions.md` and `-hazards.md` (what companions, and then hazards by region, add), `reports/world-run35.md` (all of it together), `reports/world-run34.md` (quests, gear, small deeds and lessons, before the coin change), `reports/world-run32.md` (gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/world-run40.md` and `reports/world-compare-run40-drive.md` (Drive by race), `reports/world-run39.md` and `reports/world-compare-run39-mastery-region.md` (mastery counts the region), `reports/world-run37.md` and `reports/world-compare-run37-anchor.md` (a spirit comes back at its Anchor), `reports/world-run36.md` and `reports/world-compare-run36-spirits.md` (spirits pay for their spells), `reports/world-compare-run35-return20.md`, `-return20-halfcoin.md` and `-return5-halfcoin.md` (paired against run 34: how soon strong creatures return, and half the creature coin), `-companions.md` and `-hazards.md` (what companions, and then hazards by region, add), `reports/world-run35.md` (all of it together), `reports/world-run34.md` (quests, gear, small deeds and lessons, before the coin change), `reports/world-run32.md` (gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 40, Drive by race (20 seeds, 1,000 bots; medians with 90% ranges)
+
+A rule of the spec that the simulator lacked, nothing tuned. Will builds 25% faster for Beast races and 25% slower for Dragonkin. Paired against the same version without it (`--set drive=0`) on the same seeds (`reports/world-compare-run40-drive.md`, all of it in `reports/world-run40.md`, the baseline for later runs):
+
+| Measure | Before | Now | Difference |
+|---|---|---|---|
+| Beast races: lives ended by a creature | 0.6% [0.4 to 1.0] | 0.2% [0.1 to 0.6] | -0.4 points [-0.8 to -0.1] |
+| Beast races: killed by a creature, per 100 h | 0.04 [0.02 to 0.06] | 0.01 [0.00 to 0.03] | -0.02 [-0.04 to -0.01] |
+| Dragonkin races: lives ended by a creature | 0.1% [0.0 to 0.3] | 0.3% [0.1 to 0.5] | no clear effect |
+
+- **Weak evidence:** it is one thing measured in two ways, out of more than 300 rows, and few such lives end by a creature at all. It points the way the rule should.
+- **No clear effect** on all other measures: life length, stages, levels gained per hour, coin and Griefers (31.5% of deaths, so the target of 25% is still missed).
 
 ### Run 39, mastery counts the region (20 seeds, 1,000 bots; medians with 90% ranges)
 
-A gap closed, no value tuned. Mastery slows down for a skill that is used on the same kind of creature again and again, and the Numbers tab says "in the same region". The code left the region out, so a kind that was worn out in one land stayed worn out in all of them. Now practice in another region is new again. Paired against the same version without it (`--set mastery-region=0`) on the same seeds (`reports/world-compare-run39-mastery-region.md`, all of it in `reports/world-run39.md`, the baseline for later runs):
+A gap closed, no value tuned. Mastery slows down for a skill that is used on the same kind of creature again and again, and the Numbers tab says "in the same region". The code left the region out, so a kind that was worn out in one land stayed worn out in all of them. Now practice in another region is new again. Paired against the same version without it (`--set mastery-region=0`) on the same seeds (`reports/world-compare-run39-mastery-region.md`, all of it in `reports/world-run39.md`):
 
 | Measure | Before | Now | Difference |
 |---|---|---|---|

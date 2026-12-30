@@ -189,7 +189,7 @@ public sealed class ContentSet
 {
     public required GameConfig Config { get; init; }
     public required Dictionary<string, RaceDef> Races { get; init; }
-    public required Dictionary<string, SkillDef> Skills { get; init; }
+    public required SkillBook Skills { get; init; }
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SpellPlan?> _grown = new();
     /// <summary>What a spell does that another one grew into. Its numbers stand with the general skills. Null for any other skill.</summary>
     public SpellPlan? GrownSpell(string id) => _grown.GetOrAdd(id, _ => Skills[id] is { Category: "active", System: "magic", Weave: null, Tier: not "basic" } && GeneralSkills.ById.GetValueOrDefault(id) is { Weave: not null } def ? Rules.GeneralSkills.Spell(this, def) : null);
@@ -263,7 +263,9 @@ public sealed class ContentSet
     internal Func<LifeState, List<string>>? UnlockCheckForTests { get; set; }
 
     /// <summary>Display name for a thing; text lives in strings.en.json so the game can be translated later.</summary>
-    public string Name(string kind, string id) => Text(kind, id, "name");
+    public string Name(string kind, string id) => kind == "skill" && WillTechnique.Of(id) is { } t && Will.Fits(t) ? NameOf(t) : Text(kind, id, "name");
+    /// <summary>A built technique is called after its parts: Crushing Sweep.</summary>
+    private string NameOf(WillTechnique t) => string.Join(' ', t.Intents.Order(StringComparer.Ordinal).Select(i => Text("intent", i, "made")).Append(Text("form_of_will", t.Form, "name")));
     public string Text(string kind, string id, string field) => Strings.TryGetValue($"{kind}.{id}.{field}", out var s) ? s : id;
 
     public static ContentSet Load(string dataDir)
@@ -319,7 +321,7 @@ public sealed class ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
             Races = races.Races.ToDictionary(r => r.Id),
-            Skills = skillFiles.SelectMany(f => f.Item2.Skills).ToDictionary(s => s.Id),
+            Skills = new SkillBook(skillFiles.SelectMany(f => f.Item2.Skills), will, magic),
             Creatures = creatures.Creatures.Concat(gameOnly.Creatures).ToDictionary(c => c.Id),
             Regions = regions.Regions.ToDictionary(r => r.Id),
             Strings = strings.Strings,
@@ -831,7 +833,7 @@ public static class ContentValidator
 
     private static void CheckItems(ContentSet c, List<string> errs)
     {
-        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice", "trap", "light"]; var effects = c.Config.Spec.Status.Effects;
+        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice", "trap", "light", "forage"]; var effects = c.Config.Spec.Status.Effects;
         foreach (var sk in c.Skills.Values) if (sk.Inflicts is { } i && !effects.ContainsKey(i.Status)) errs.Add($"skill {sk.Id}: unknown effect '{i.Status}'");
         foreach (var (who, two) in c.Config.Assumed.LiveCreatures.PlainBlows) if (!c.Creatures.TryGetValue(who, out var its) || two.Share is <= 0 or >= 1 || two.Without.Length == 0 || two.Without.Except(its.Tags).Any()) errs.Add($"creature {who}: unknown, or its plain blows take away a tag it doesn't have");
         foreach (var (who, i) in c.Config.Assumed.LiveCreatures.Inflicts) if (!c.Creatures.ContainsKey(who) || !effects.ContainsKey(i.Status)) errs.Add($"creature {who}: unknown, or inflicts an unknown effect '{i.Status}'");

@@ -55,15 +55,22 @@ public sealed class Grounds(PlayedRegion region)
     /// <summary>The region's time when it is back, for this player.</summary>
     private double Back(Growth g, Fighter f) => Shared(g) ? _shared.GetValueOrDefault(g.Key) : f.Holds.Picked.GetValueOrDefault(g.Key);
 
+    /// <summary>Whether this player finds something there now.</summary>
+    internal bool IsThere(Growth g, Fighter f) => Back(g, f) <= region.Now;
+
+    /// <summary>Said in place of a spot by somebody who looks for food where nothing grows.</summary>
+    public const int Food = Input.Nobody;
+
     internal ItemUse Gather(Fighter f, int place)
     {
+        if (place == Food) return f.Fight.Forage();
         if (region.Map.Growing.ElementAtOrDefault(place) is not { } g || Gap(g.At.Down(), f) > g.Reach + Leeway || MathF.Abs(g.At.Y - f.Height) > 4.5f || Back(g, f) > region.Now) return ItemUse.NotHere;
         var came = f.Fight.Gather(g.Material); if (came == ItemUse.Done) f.Holds.Picking = place; return came;
     }
 
     private void Gathered(Fighter f, Find found, Find left)
     {
-        if (f.Holds.Picking is not { } place) return; f.Holds.Picking = null; var g = region.Map.Growing[place]; var back = region.Now + Content.Config.Spec.Gathering.GrowsBackDays * Day;
+        if (f.Holds.Picking is not { } place) return; f.Holds.Picking = null; var g = region.Map.Growing[place]; if (LiveCombat.Hides(Content.Materials[g.Material])) f.Fight.FindsHidden(g.Key); var back = region.Now + Content.Config.Spec.Gathering.GrowsBackDays * Day;
         if (Shared(g)) { _shared[g.Key] = back; region.Takes(f, g.Key, back - region.Now); foreach (var o in region.Fighters) { if (o != f && o.Holds.Picking == place && o.Fight.Gathering is not null) { o.Holds.Picking = null; o.Fight.StopGathering(); region.Tell(o, new Event(EventKind.Stopped, 0)); } region.Tell(o, Grown(place, gone: true)); } }
         else { f.Holds.Picked[g.Key] = back; region.Tell(f, Grown(place, gone: true)); }
         Found(f, Finding.Gathered, "", found, left);
@@ -103,9 +110,9 @@ public sealed class Grounds(PlayedRegion region)
 
     internal ItemUse Do(Fighter f, Chore c)
     {
-        if (c.What is ChoreKind.Buy or ChoreKind.Sell or ChoreKind.Mend && StallNear(f) is null) return ItemUse.NotHere;
-        if (c.What == ChoreKind.Enchant && f.Fight.PieceOf(c) is { } piece && !At(f.Fight.EnchantsAt(piece), f)) return ItemUse.NotHere;
-        var came = f.Fight.Do(c, out var laid); if (laid is not null) Lay(f, laid); if (came == ItemUse.Done && c.What != ChoreKind.Enchant) region.Tell(f, new Event(EventKind.Life, 0)); return came;
+        if (c.Trades && StallNear(f) is null) return ItemUse.NotHere;
+        if (f.Fight.StationFor(c) is { } station && !At(station, f)) return ItemUse.NotHere;
+        var came = f.Fight.Do(c, out var laid); if (laid is not null) Lay(f, laid); if (came == ItemUse.Done && c.What is not (ChoreKind.Enchant or ChoreKind.Carve or ChoreKind.Practice or ChoreKind.Look)) region.Tell(f, new Event(EventKind.Life, 0)); return came;
     }
 
     private bool At(string station, Fighter f) => Crafting.Anywhere(f.Life, station) || region.Map.Stations.Any(s => s.Id == station && Gap(s.At, f) < StationReach + Leeway);
@@ -120,7 +127,7 @@ public sealed class Grounds(PlayedRegion region)
     private WorkUse Refused(Fighter f, WorkUse why) { region.Tell(f, new Event(EventKind.Life, 0)); return why; }
 
     /// <summary>The body has moved. Whoever walks away from their work leaves it.</summary>
-    internal void Moved(Fighter f) { if (f.Fight.Work is { } work && !At(work.Station, f)) Stops(f, work.Id, WorkUse.NotHere); else if (f.Fight.Enchanting is { } g && !At(f.Fight.EnchantsAt(g), f)) Stops(f, "", WorkUse.NotHere); }
+    internal void Moved(Fighter f) { if (f.Fight.Work is { } work && !At(work.Station, f)) Stops(f, work.Id, WorkUse.NotHere); else if (f.Fight.ImbuesAt is { } place && !At(place, f)) Stops(f, "", WorkUse.NotHere); }
     private void Stops(Fighter f, string recipe, WorkUse why) { f.Fight.StopWork(); region.Tell(f, new Event(EventKind.Stopped, 1, (int)why, Text: recipe)); region.Tell(f, new Event(EventKind.Life, 0)); }
 
     // ---- everything together --------------------------------------------------------------------------------
@@ -129,10 +136,12 @@ public sealed class Grounds(PlayedRegion region)
     {
         // Whoever comes back finds what they had begun, but nobody has gone on with it.
         var fight = f.Fight; fight.StopWork(); fight.StopGathering(); fight.Gathered += (_, found, left, sum) => { Gathered(f, found, left); Taught(f, sum); };
+        fight.Foraged += (found, left) => Found(f, Finding.Gathered, "", found, left);
         fight.Made += done => { Found(f, done.Quality is null ? Finding.Ruined : Finding.Made, done.Recipe.Id, done.Got, new Find()); Taught(f, done.Summary); };
         fight.WorkStopped += (r, why) => { region.Tell(f, new Event(EventKind.Stopped, 1, (int)why, Text: r.Id)); region.Tell(f, new Event(EventKind.Life, 0)); };
         fight.EnchantingStopped += () => region.Tell(f, new Event(EventKind.Stopped, 1, (int)WorkUse.NotNow));
         fight.Enchanted += (g, sum) => { region.Tell(f, new Event(EventKind.Stopped, 3, f.Life.Belongings!.All.ToList().IndexOf(g), Text: g.In!.Weave!.Skill)); region.Tell(f, new Event(EventKind.Life, 0)); Taught(f, sum); };
+        fight.Carved += (g, what, sum) => { region.Tell(f, new Event(EventKind.Stopped, 4, g is null ? -1 : f.Life.Belongings!.All.ToList().IndexOf(g), Text: what)); region.Tell(f, new Event(EventKind.Life, 0)); Taught(f, sum); };
         fight.Repaired += g => { region.Tell(f, new Event(EventKind.Stopped, 2, Text: Chore.Like(g))); region.Tell(f, new Event(EventKind.Life, 0)); };
     }
 
@@ -162,8 +171,11 @@ public sealed class Grounds(PlayedRegion region)
         region.Tell(f, new Event(EventKind.Life, 0));
     }
 
+    /// <summary>Somebody beside them has chosen this from what a foe left.</summary>
+    internal void ChosenBy(Fighter f, string name, Find what) => Told(f, new Event(EventKind.Found, (int)Finding.Chosen, Text: name), what);
+
     /// <summary>What the work taught, if it is worth a word.</summary>
-    private void Taught(Fighter f, EncounterSummary sum) { if (sum.LevelsGained > 0 || sum.NewSkills.Count > 0) region.Tell(f, new Event(EventKind.Learned, sum.LevelsGained, Text: string.Join(',', sum.NewSkills))); }
+    internal void Taught(Fighter f, EncounterSummary sum) { if (sum.LevelsGained > 0 || sum.NewSkills.Count > 0) region.Tell(f, new Event(EventKind.Learned, sum.LevelsGained, Text: string.Join(',', sum.NewSkills))); }
 
     /// <summary>Things travel in as many events as they need. Each says which part it is and how many there are.</summary>
     private void Told(Fighter f, Event e, Find? what)
@@ -176,5 +188,5 @@ public sealed class Grounds(PlayedRegion region)
     public static Find Read(ContentSet c, byte[] bytes) { Find? what = null; Keeper.Load(c, bytes, SavedGame.PlayFormat, k => what = LiveCombat.Keep(k, (Find?)null)); return what!; }
 }
 
-/// <summary>How somebody came by things.</summary>
-public enum Finding : byte { Gathered, PickedUp, Made, Ruined, Loot, Left }
+/// <summary>How somebody came by things. <see cref="Chosen"/> is what the Loaded Dice of another player chose for themselves, so that nobody who fought beside them thinks it got lost.</summary>
+public enum Finding : byte { Gathered, PickedUp, Made, Ruined, Loot, Left, Chosen }

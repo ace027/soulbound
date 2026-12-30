@@ -18,6 +18,11 @@ public partial class Main
     private void BeginThings(LifeState life)
     {
         Outfit.Begin(life, Given());   // only for a life that was never asked: the test bot, the test starts, and bodies that can't hold anything
+        if (Asked("--outfit") is { } good && life.Belongings is { Main: { } first } worn)
+        {
+            worn.Main = new Gear { Kind = first.Kind, Material = first.Material, Aspect = first.Aspect, Quality = good }; worn.Suit = new Gear { Kind = "jerkin", Material = worn.Suit?.Material ?? "leather", Quality = good }; if (_content.Gear[first.Kind].Hands == 1) worn.Off = new Gear { Kind = "shield", Material = "iron", Quality = good };
+            foreach (var rune in Asked("--carved")?.Split(',') ?? []) { var on = worn.Worn.First(g => (g.In?.Runes.Count ?? 0) < _fight.RuneSlots(g)); Imbued.Carve(_content, on, rune); }
+        }
         if (Asked("--held")?.Split(':') is { } held && life.Belongings?.Main is { } arm) { Imbued.Give(arm, _content.Skills[held[0]].Id, "crystal", held.Length > 1 ? int.Parse(held[1]) : _content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
         _piles?.QueueFree(); AddChild(_piles = new Piles()); _piles.Setup(_world, _fight);
         BeginBreaking();
@@ -64,8 +69,9 @@ public partial class Main
     private (string Word, Action Use)? OfferPile(bool fits)
     {
         if (_fight.InFight || _piles.Near(_player.Position) is not { } near || near.Fits != fits) return null;
-        if (_link is { } link && fits) { var number = _piles.Number(near.What); return ("pile", () => { link.Press(Press.PickUp, number); }); }
-        return fits ? ("pile", () => _hud.Found(Things.Lines(_content, _piles.PickUp(near.What)))) : ("pile.still", () => { });
+        if (_link is { } link && fits) { var number = _piles.Number(near.What); if (_fight.Powers.Appraises) _offered = Things.Coin(Things.Worth(_content, near.What)); return (_fight.Powers.Appraises ? "pile.worth" : "pile", () => { link.Press(Press.PickUp, number); }); }
+        if (fits && _fight.Powers.Appraises) _offered = Things.Coin(Things.Worth(_content, near.What));
+        return fits ? (_fight.Powers.Appraises ? "pile.worth" : "pile", () => _hud.Found(Things.Lines(_content, _piles.PickUp(near.What)))) : ("pile.still", () => { });
     }
 
     // ---- arrows -------------------------------------------------------------------------------
@@ -87,14 +93,16 @@ public partial class Main
     /// <param name="outside">The trader is the one outside the gate, who serves almost anyone.</param>
     private void OpenBag(bool shop = false, bool outside = false)
     {
-        if (_bag is not null || _skills is not null || _weaving is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
+        if (_bag is not null || _skills is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Uses = UseHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { if (_link is not null) { ShowSoul(); return; } CloseBag(); OpenQuests(QuestScreen.Shows.Held); }; if (_link is not null && _bag.Quests is { } none) { none.Visible = SoulPage.Any(_content, _soul); none.Text = Ui.Word(_content, "soul.open"); }   // there are no quests to hold there yet, so the button leads to the page of the soul
+        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Looks = LookAt; _bag.Uses = UseHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { if (_link is not null) { ShowSoul(); return; } CloseBag(); OpenQuests(QuestScreen.Shows.Held); }; if (_link is not null && _bag.Quests is { } none) { none.Visible = SoulPage.Any(_content, _soul); none.Text = Ui.Word(_content, "soul.open"); }   // there are no quests to hold there yet, so the button leads to the page of the soul
         if (_bot is null) Hold(false);
     }
 
     /// <summary>What the page asks for, in a game played alone.</summary>
     private ItemUse? DoHere(Chore what) { var came = _fight.Do(what, out var laid); if (laid is not null) _piles.Lay(laid, AtFeet()); return came; }
+    /// <summary>A card was opened. Nothing waits for the answer.</summary>
+    private void LookAt(Chore at) { if (_link is { } link) link.Press(at); else _fight.Do(at, out _); }
     private ItemUse UseHere(string id) { var came = _fight.Use(id); if (came == ItemUse.Done) _link?.Press(Press.Take, skill: id); return came; }
 
     /// <summary>The page of the soul over the bag, in a shared world. It goes with the bag when something strikes.</summary>

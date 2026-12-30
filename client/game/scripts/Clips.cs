@@ -53,7 +53,8 @@ public partial class Main
                 "play-bounty" => BountyComes(seconds ?? 11), "play-hunted" => FlightFromHunters(seconds ?? 9), "play-hunter-snared" => HunterSnared(seconds ?? 7), "play-bounty-paid" => BountyPaid(seconds ?? 10),
                 "world-out" => WorldOut(seconds ?? 10, FirstWorld), "world-out-next" => WorldOut(seconds ?? 10, NextWorld), "world-maps" => ThreeMaps(seconds ?? 13), "world-map" => WorldMap(seconds ?? 18, FirstWorld), "world-map-next" => WorldMap(seconds ?? 8, NextWorld),
                 "world-land-1" => WorldFlight(seconds ?? 5, "verdant_deep"), "world-land-2" => WorldFlight(seconds ?? 5, "spire_peaks"), "world-land-3" => WorldFlight(seconds ?? 5, "shardwastes"), "world-land-4" => WorldFlight(seconds ?? 5, "frostreach"),
-                "world-road" => WorldRoad(seconds ?? 20, 0.3f), "world-shrine" => Leylines(seconds ?? 21), "world-town" => EmptyTown(seconds ?? 16),
+                "world-road" => WorldRoad(seconds ?? 20, 0.55f), "world-shrine" => Leylines(seconds ?? 21), "world-town" => TownAtWork(seconds ?? 22, FirstWorld, 76), "world-gate" => TownAtWork(seconds ?? 7, FirstWorld, 70, 0.45f, 20), "world-town-next" => TownAtWork(seconds ?? 4, NextWorld, 30), "world-faces" => Faces(seconds ?? 9), "world-inn" => EveningAndNight(seconds ?? 8), "world-shut" => NotWelcome(seconds ?? 6), "world-ferry" => Ferry(seconds ?? 17),
+                "play-heavy" => HeavyBag(seconds ?? 9), "play-run" => RunsFar(seconds ?? 7), "habits-page" => HabitsPage(seconds ?? 5), "play-dark-sky" => DarkSky(seconds ?? 7),
                 "world-wolves" => Wildlife(seconds ?? 5, "forest_wolf"), "world-hawks" => Wildlife(seconds ?? 5, "storm_hawk"), "world-scorpions" => Wildlife(seconds ?? 5, "glass_scorpion"), "world-drakes" => Wildlife(seconds ?? 5, "fire_drake"),
                 "world-fall" => WorldFall(seconds ?? 6), "world-reborn" => WorldReborn(seconds ?? 6), "world-wakes" => WorldWakes(seconds ?? 9), "world-evening" => WorldEvening(seconds ?? 17),
                 "mix-mark" => Mix(seconds ?? 9, 3, 9.5f, [(0.8f, "ember_bolt"), (4.8f, "ember_bolt")]), "mix-sign" => Mix(seconds ?? 8, 1, 13, [(0.5f, "ember_bolt"), (4.2f, "tide_bolt")], sign: true), "mix-steam" => Mix(seconds ?? 12, 3, 9.5f, [(0.8f, "ember_bolt"), (2.4f, "tide_bolt")], OutOfSteam),
@@ -69,7 +70,7 @@ public partial class Main
                 "grow-lance" => Grown(seconds ?? 14, 3, 12, [(0.8f, "searing_lance"), (2.6f, "searing_lance"), (5.6f, "searing_lance"), (9, "searing_lance")], line: true), "grow-trail" => TrailOfFire(seconds ?? 19), "grow-message" => HasGrown(seconds ?? 12, "flame_burst"), "grow-page" => WhatItBecomes(seconds ?? 18),
                 "grow-flare" => Grown(seconds ?? 7, 3, 4, [(0.8f, "light_flare"), (4, "light_flare")]), "grow-radiant" => Grown(seconds ?? 8, 4, 4, [(0.8f, "radiant_burst"), (4.4f, "radiant_burst")]), "grow-bar" => Grown(seconds ?? 15, 3, 10, [(1, "flame_burst"), (4, "searing_lance"), (7.5f, "radiant_burst"), (11, "flame_burst")], hour: 18.3),
                 "dark-umbra" => Grown(seconds ?? 6, 1, 11, [(0.6f, "umbra_bolt"), (3, "umbra_bolt")]), "dark-poison" => Grown(seconds ?? 6, 1, 11, [(0.6f, "poison_bolt")]), "dark-necrotic" => Grown(seconds ?? 6, 1, 11, [(0.6f, "necrotic_bolt"), (3, "necrotic_bolt")], health: 0.4f),
-                "dark-both" => Opposed(seconds ?? 11, sleeps: false), "dark-asleep" => Opposed(seconds ?? 7, sleeps: true), "dark-page" => PutToSleep(seconds ?? 14), "card-grow" => Card(seconds ?? 21, "grow", 1), "card-killed" => Card(seconds ?? 12, "killed"),
+                "dark-both" => Opposed(seconds ?? 11, sleeps: false), "dark-asleep" => Opposed(seconds ?? 7, sleeps: true), "dark-page" => PutToSleep(seconds ?? 14), "card-grow" => Card(seconds ?? 21, "grow", 1), "card-killed" => Card(seconds ?? 12, "killed"), "card-steal" => Card(seconds ?? 16, "steal"), "card-fights" => Card(seconds ?? 22, "fights", 1), "card-cheat" => Card(seconds ?? 22, "cheat", 3),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             Closing.Quit(GetTree());
@@ -99,10 +100,18 @@ public partial class Main
             if (i == 0) first = Engine.GetProcessFrames();
             if (heal) { Heal(); if ((frames - i) * dt > 1.5f) foreach (var c in _creatures) if (c.Angry && c.Foe.Alive) c.Foe.Hp = Math.Max(c.Foe.Hp, c.Foe.MaxHp * 0.7); }   // a staged fight lasts until just before the cut
             if (i >= 0) Tick(dt, want?.Invoke() ?? new Intent());
-            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _skills is null && _arming is null && _quests is null && _craft is null && _tending is null && _map is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); if (every > 1) RenderingServer.RenderLoopEnabled = i <= 0 || i % every == 0; await Frame();
+            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _techniques is null && _skills is null && _arming is null && _quests is null && _craft is null && _tending is null && _map is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); Watch(i, i * dt); if (every > 1) RenderingServer.RenderLoopEnabled = i <= 0 || i % every == 0; await Frame();
         }
         GD.Print($"CLIP {first} {Engine.GetProcessFrames() - 1}");
     }
+
+    private float _clipFar;
+    /// <summary>What a look at a few stills would miss: a camera that jumps because something came between, and a hero who has fallen.</summary>
+    private void Watch(int frame, float t)
+    {
+        if (_drift is not null || !_player.IsInsideTree()) return; var (from, at) = _camera.Pose; var far = from.DistanceTo(at); if (frame > 0 && _player.Visible && far < 20 && Mathf.Abs(far - _clipFar) > 0.7f) GD.Print($"The camera jumps at {t:0.00} s, from {_clipFar:0.0} to {far:0.0} m"); _clipFar = far; if (_player.Down && !_wasDown) GD.Print($"The hero falls at {t:0.00} s"); _wasDown = _player.Down;
+    }
+    private bool _wasDown;
 
     /// <summary>Seconds in one frame of the movie. "--clip-fps=30" says it, because the time Godot reports can differ from it in the first frames.</summary>
     private float Step() => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--clip-fps=")) is { } fps ? 1f / int.Parse(fps[11..]) : (float)GetProcessDeltaTime();

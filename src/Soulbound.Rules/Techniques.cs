@@ -1,6 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace Soulbound.Rules;
 
-// Battle Will tab, "Techniques": a form (the motion) that carries intents (what the Will does). Every number is in will.json. Nothing in the played game or the simulator uses this yet.
+// Battle Will tab, "Techniques": a form (the motion) that carries intents (what the Will does). Every number is in will.json. The played game uses it through LiveWill.cs; the simulator doesn't.
 
 public sealed class WillSet
 {
@@ -40,11 +42,11 @@ public sealed class WillSet
     {
         var form = Forms[t.Form]; var whole = power ?? PowerByIntents[t.Intents.Length - 1]; var all = t.Intents.Select(i => Intents[i]).ToList(); var less = favorsAll || Favors(family, t) ? FavoredLess : 0;
         double Price(double full) => full <= 0 ? 0 : Math.Max(1, Math.Max(full * (1 - MostOff), full - less));
-        var stance = form.WillPerSecond > 0; var landing = stance ? 0 : Math.Max(0, whole - form.PowerLess) * form.Times * form.Share; var bleeds = landing * all.Sum(i => i.Bleeds);
-        return new(t, stance ? 0 : Price(Formulas.WillCost(prices, whole)), stance ? Price(form.WillPerSecond + form.WillPerIntent * t.Intents.Length) : 0, landing, (landing - bleeds) / form.Hits, form.Hits, bleeds)
+        var stance = form.Lasts; var landing = stance ? 0 : Math.Max(0, whole - form.PowerLess) * form.Times * form.Share; var bleeds = landing * all.Sum(i => i.Bleeds);
+        return new(t, stance ? 0 : Price(Formulas.WillCost(prices, whole)), stance ? all.Sum(i => i.WillPerSecond) : 0, landing, (landing - bleeds) / form.Hits, form.Hits, bleeds)
         {
             Everyone = form.Everyone, Meters = form.Meters, Degrees = form.Degrees, WithinSeconds = form.WithinSeconds, Staggers = all.Any(i => i.Staggers), BreaksGuard = all.Any(i => i.BreaksGuard), CutsSpells = all.Any(i => i.Cuts),
-            IgnoresArmor = all.Max(i => i.IgnoresArmor), Reach = all.Max(i => i.Reach), Wards = t.Form is "counter" || stance ? all.Max(i => i.Wards) : 0, Sooner = all.Max(i => i.Sooner), SteadySeconds = all.Max(i => i.SteadySeconds),
+            IgnoresArmor = all.Max(i => i.IgnoresArmor), Reach = all.Max(i => i.Reach), Wards = t.Form is "counter" || stance ? all.Max(i => i.Wards) : 0, Sooner = all.Max(i => i.Sooner), SteadySeconds = all.Max(i => i.SteadySeconds), Faster = stance ? all.Max(i => i.StanceFaster) : 0,
         };
     }
 
@@ -56,6 +58,7 @@ public sealed class WillSet
         foreach (var (id, t) in w.Skills) { if (!w.Fits(t)) errs.Add($"will: '{id}' is no technique"); if (!c.Skills.TryGetValue(id, out var s) || s.System != "will") errs.Add($"will: '{id}' is no Will skill"); }
         foreach (var (id, f) in w.Forms) { if (f.Hits < 1 || f.Share <= 0 || f.Times <= 0) errs.Add($"will: form '{id}' lands nothing"); if (!c.Strings.ContainsKey($"form_of_will.{id}.name")) errs.Add($"will: no name for the form '{id}'"); }
         foreach (var (id, _) in w.Intents) if (!c.Strings.ContainsKey($"intent.{id}.name")) errs.Add($"will: no name for the intent '{id}'");
+        foreach (var (id, i) in w.Intents) if (i.WillPerSecond <= 0) errs.Add($"will: '{id}' costs nothing in a stance");
         Known("intent", w.Favored.Values.SelectMany(x => x), w.Intents.ContainsKey); Known("weapon family", w.Favored.Keys, f => c.Gear.Values.Any(g => g.Family == f) || f == "shields");
         foreach (var family in c.Gear.Values.Where(g => g.Slot == "weapon").Select(g => g.Family).Distinct().Where(f => !w.Favored.ContainsKey(f))) errs.Add($"will: no favored intents for '{family}'");
         Known("race category", w.Discipline.Most.Keys.Concat(w.Races.Drive.Keys).Concat(w.Races.WillPerKill.Keys).Concat(w.Races.Fearless).Concat(w.Races.NeverFades).Concat(w.Races.NoBody), categories.Contains);
@@ -79,9 +82,15 @@ public sealed class WillForm
     public double Degrees { get; set; }
     /// <summary>Only so soon after a block or a parry.</summary>
     public double WithinSeconds { get; set; }
-    public double WillPerSecond { get; set; }
-    public double WillPerIntent { get; set; }
+    /// <summary>It lands no blow of its own. It lasts until it is ended, and each of its intents takes Will every second.</summary>
+    public bool Lasts { get; set; }
     public int Rank { get; set; } = 1;
+    /// <summary>It works at a distance, so it is no melee.</summary>
+    public bool Ranged { get; set; }
+    /// <summary>Seconds between its hits, or that it flies for its whole way.</summary>
+    public double Seconds { get; set; }
+    /// <summary>How wide it is, in meters.</summary>
+    public double Wide { get; set; }
 }
 
 public sealed class IntentDef
@@ -101,6 +110,10 @@ public sealed class IntentDef
     public double Sooner { get; set; }
     /// <summary>No stagger and no fear during the move and for this long after it.</summary>
     public double SteadySeconds { get; set; }
+    /// <summary>How much faster ordinary blows come in a stance.</summary>
+    public double StanceFaster { get; set; }
+    /// <summary>Will that it takes every second in a stance. A favored intent doesn't make it cheaper: the discount is made for what a blow costs.</summary>
+    public double WillPerSecond { get; set; }
 }
 
 /// <summary>A form and its intents. The order of the intents means nothing.</summary>
@@ -109,7 +122,13 @@ public sealed class WillTechnique
     public string Form { get; set; } = "";
     public string[] Intents { get; set; } = [];
     /// <summary>The same for the same technique, however its intents are ordered.</summary>
-    public string Id => $"{Form}:{string.Join("+", Intents.Order(StringComparer.Ordinal))}";
+    [JsonIgnore] public string Id => $"{Begins}{Form}:{string.Join("+", Intents.Order(StringComparer.Ordinal))}";
+    private const string Begins = "tech:";
+
+    /// <summary>Whether this is the id of a technique that a player built, and no skill of the catalog.</summary>
+    public static bool IsBuilt(string id) => id.StartsWith(Begins, StringComparison.Ordinal);
+    /// <summary>The parts of a built technique's id, whether or not they fit together. Null for every other id.</summary>
+    public static WillTechnique? Of(string id) => IsBuilt(id) && id[Begins.Length..].Split(':') is [var form, var intents] ? new() { Form = form, Intents = intents.Split('+') } : null;
 }
 
 /// <summary>All that one use of a technique does. <see cref="Power"/> is what each foe it reaches takes in all: <see cref="Hits"/> times <see cref="PerHit"/>, and what bleeds. Only the first hit builds Will or sets off a trigger.</summary>
@@ -127,6 +146,7 @@ public sealed record TechniquePlan(WillTechnique Technique, double Will, double 
     public double Wards { get; init; }
     public double Sooner { get; init; }
     public double SteadySeconds { get; init; }
+    public double Faster { get; init; }
 }
 
 public sealed class ProficiencyRules { public double AffinityPerPoint { get; set; } public double PowerAtMost { get; set; } }
@@ -145,6 +165,7 @@ public sealed class WillGains
     public double StrongerFoePerSecond { get; set; }
     public int StrongerFoeLevels { get; set; }
     public string[] StrongerFoeTiers { get; set; } = [];
+    public double StrongerFoeMeters { get; set; }
     public double Frightened { get; set; }
     /// <summary>By the kind of armor worn: the Will that landing a technique with one of these intents gives.</summary>
     public Dictionary<string, ArmorGain> Armor { get; set; } = [];
@@ -185,7 +206,7 @@ public sealed class PressureRules
     public int FearlessRank { get; set; }
     public double FearlessAbove { get; set; }
 }
-public sealed class WeaponImbuing { public int Rank { get; set; } public double Will { get; set; } public double Seconds { get; set; } public int AlwaysRank { get; set; } public double CutsFarMeters { get; set; } }
+public sealed class WeaponImbuing { /* after how long a severing technique lands that begins while its foe casts */ public double StrikesCastersInSeconds { get; set; } public int Rank { get; set; } public double Will { get; set; } public double Seconds { get; set; } public int AlwaysRank { get; set; } public double CutsFarMeters { get; set; } /* how long a caster is thrown off by a cut */ public double CutSeconds { get; set; } }
 public sealed class HybridRules
 {
     public int DividedFromRank { get; set; }

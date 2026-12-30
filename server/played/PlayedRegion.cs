@@ -4,7 +4,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
@@ -55,11 +55,17 @@ public sealed class PlayedRegion
     public Snares Snares { get; }
     /// <summary>Things and work: what lies and grows here, the stalls and the stations.</summary>
     public Grounds Grounds { get; }
+    /// <summary>Tracks, and what each player's senses find.</summary>
+    public Ways Ways { get; }
+    public Townsfolk Folk { get; }
     private readonly WorldClock _clock;
     /// <summary>The same hour the players' games show.</summary>
     public bool Night => _clock.At(Age + Now).Night;
+    /// <summary>The hour of the day, 0 to 24.</summary>
+    public double Hour => _clock.At(Age + Now).Hour;
+    internal Weather Sky => _clock.At(Age + Now).Now;
     /// <summary>How old this world was when the region began, in seconds. It has gone on in real time ever since it was made, whether a server ran or not.</summary>
-    public double Age { get; private set; }
+    public double Age { get; internal set; }
     /// <summary>Beaten creatures stay away as long as the rules of the world say, and come back sooner where many fight. Without this they are soon back, for tests with one or two players.</summary>
     public bool RealReturns { get; init; }
     /// <summary>How many players fit in. Nobody gets in on top, until a body has left.</summary>
@@ -89,7 +95,7 @@ public sealed class PlayedRegion
         Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         Mind[] minds = [.. Beasts.Select(b => b.Mind)]; foreach (var m in minds) { m.Others = minds; m.Reset(); }
-        Snares = new(this); Grounds = new(this);
+        Snares = new(this); Grounds = new(this); Folk = new(this); Ways = new(this);
     }
 
     /// <summary>A new life like the one the game's "--trained" start gives: Parry, Power Strike, Battle Cry and the level that takes, and one Revival potion, so that two can help each other up.</summary>
@@ -103,6 +109,10 @@ public sealed class PlayedRegion
 
     /// <summary>"held:ember_bolt" sets that spell into the weapon, on the first place of the skill bar.</summary>
     public const string Held = "held:";
+    /// <summary>"took:runesmith" lets that form lie behind it.</summary>
+    public const string TookForm = "took:";
+    /// <summary>Before a number: enough mastered skills of Battle Will for that rank.</summary>
+    private const string WillRank = "will-rank:";
     /// <summary>"ready:power_strike" gives that skill at its full mastery and used, ready to become another one.</summary>
     public const string Ripe = "ready:";
     public LifeState NewLife(string race)
@@ -112,13 +122,16 @@ public sealed class PlayedRegion
         LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, Map.Player.TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
         Settle(life); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1; life.Belongings.Coin += Coin;
         foreach (var id in Also)
-            if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
+            if (WillPlaces.All.Contains(id)) life.BarOrder.Add(id);
+            else if (id.StartsWith(WillRank)) WillArts.Train(life, int.Parse(id[WillRank.Length..]));
+            else if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
             else if (Content.Birthrights.TryGetValue(id, out var born) && born.Playable) life.Birthright = new BirthrightState { Id = id };
             else if (Content.Materials.TryGetValue(id, out _)) life.Belongings.Goods[id] = 5;
             else if (Outfit.FirstWeapons(Content).Find(g => g.Kind == id) is { } weapon) life.Belongings.Main = weapon;
             else if (id.StartsWith(Held) && Content.WeaveOf(id[Held.Length..]) is not null) { Imbued.Give(life.Belongings.Main!, id[Held.Length..], "crystal", Content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
+            else if (id.StartsWith(TookForm) && Content.Imbuing.Runes.Forms.Contains(id[TookForm.Length..])) life.FormsTaken.Add(id[TookForm.Length..]);
             else if (id.StartsWith(Ripe) && Content.Skills.ContainsKey(id[Ripe.Length..])) { life.Skills[id[Ripe.Length..]] = new SkillState { Id = id[Ripe.Length..], Level = 10, Points = 1e6, UsesGroup = 1, LastUsedMinute = life.ClockMinutes }; life.Growth.Finishers[id[Ripe.Length..]] = 2; }
-            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon, \"held:\" with a spell or \"ready:\" with a skill");
+            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon, \"held:\" with a spell, \"ready:\" with a skill, \"took:\" with a form that carves runes or \"will-rank:\" with a number");
         return life;
     }
 
@@ -167,7 +180,7 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
-        Snares.Step(); Grounds.Step();
+        Snares.Step(); Grounds.Step(); Ways.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();
@@ -239,6 +252,11 @@ public sealed class PlayedRegion
             var own = loads is null ? null : parts[paid.FindIndex(p => p.Who == loads)];
             foreach (var (id, count) in left.Goods) for (var i = 0; i < count; i++) (i == 0 && id == chosen ? own! : parts[_loot.Next(parts.Count)]).Add(id, 1);
             foreach (var g in left.Gear) (chosen == GiftPowers.WornGear ? own! : parts[_loot.Next(parts.Count)]).Gear.Add(g);
+            if (loads is not null && chosen is not null)
+            {
+                var what = new Find(); if (chosen == GiftPowers.WornGear) what.Gear.AddRange(left.Gear); else what.Add(chosen, 1);
+                foreach (var (who, _) in paid) if (who != loads) Grounds.ChosenBy(who, loads.Name, what);
+            }
         }
         foreach (var f in Fighters)
         {

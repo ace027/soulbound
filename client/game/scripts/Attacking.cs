@@ -19,7 +19,7 @@ public partial class TalkScreen
 
     private IEnumerable<(string, string, string?, bool, Action)> AttackLines()
     {
-        if (_fight.MayAttack(_who, Sacred) == AttackUse.Done) yield return ("attack", Say("attack"), Say("attack.means"), true, AskOnceMore);
+        if (Alone && _fight.MayAttack(_who, Sacred) == AttackUse.Done) yield return ("attack", Say("attack"), Say("attack.means"), true, AskOnceMore);
     }
 
     private void AskOnceMore()

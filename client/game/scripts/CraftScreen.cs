@@ -33,7 +33,8 @@ public partial class CraftScreen : CanvasLayer
     internal Button Back { get; private set; } = null!;
     /// <summary>Opens the page for setting a spell into an item, where this station works on something of the player's.</summary>
     internal Button? Enchant { get; private set; }
-    public event Action? ToEnchant;
+    internal Button? Carve { get; private set; }
+    public event Action? ToEnchant, ToCarve;
     internal string Told => _answer.Text;
     internal string Intro { get; private set; } = "";
     internal string Ways => string.Join(" | ", _ways.GetChildren().OfType<Label>().Select(l => l.Text));
@@ -57,6 +58,7 @@ public partial class CraftScreen : CanvasLayer
         var card = Ui.Panel(_name, _time, _parts, _ways, _doing, _bar, _actions, _answer); _card = card; Ui.Pin(_all, card, 0.5f, 0, new Vector2(10, 104), new Vector2(0, 300)); card.AnchorRight = 1; card.OffsetRight = -28;
         Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
         if (EnchantScreen.Items(content, fight, station).Count > 0 && _fight.Life.Skills.Keys.Any(id => content.WeaveOf(id) is not null)) { Enchant = Ui.Button(Ui.Word(content, "enchant.open"), false, () => ToEnchant?.Invoke()); Ui.Pin(_all, Enchant, 0, 1, new Vector2(252, -66), new Vector2(260, 42)); }
+        if (CarveScreen.Items(fight, station).Count > 0 || CarveScreen.Pieces(content, fight, station).Count > 0) { Carve = Ui.Button(Ui.Word(content, "carve.open"), false, () => ToCarve?.Invoke()); Ui.Pin(_all, Carve, 0, 1, new Vector2(Enchant is null ? 252 : 526, -66), new Vector2(200, 42)); }
         _picked = _fight.Work; Lay(); Step(0);
     }
 
@@ -72,6 +74,7 @@ public partial class CraftScreen : CanvasLayer
     internal void Nearer(float share)
     {
         if (_ways.GetChildren().OfType<Label>().LastOrDefault(l => l.Modulate == Colors.White && l.Text.Contains('%')) is not { } line) return;
+        if (_all.Size.X < _all.Size.Y) _card.OffsetRight = _all.Size.X / 1.7f - _all.Size.X;   // its lines still fit once they are larger
         _all.Scale = Vector2.One; _all.Position = Vector2.Zero; var at = _all.GetGlobalTransform().AffineInverse() * line.GetGlobalRect().GetCenter(); var to = _all.Size / 2; if (_all.Size.X < _all.Size.Y) { at.X = (_all.GetGlobalTransform().AffineInverse() * line.GlobalPosition).X; to.X = 22; }
         _all.PivotOffset = at; _all.Scale = Vector2.One * Mathf.Lerp(1, 1.7f, share); _all.Position = (to - at) * share;
     }

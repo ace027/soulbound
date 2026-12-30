@@ -19,6 +19,9 @@ public partial class Hud : CanvasLayer
     private Bar _hp = null!, _core = null!, _will = null!, _foeHp = null!, _stamina = null!, _breath = null!;
     private Label _tired = null!;
     private Label _name = null!, _hpText = null!, _foeName = null!, _foeTeaches = null!, _unlockName = null!, _unlockHow = null!, _unlockWhat = null!, _notice = null!;
+    private Label _surge = null!;
+    /// <summary>What is said beside the Will meter, for the tests.</summary>
+    internal string Surge => _surge.Text;
     private Label _touched = null!, _land = null!;
     private PanelContainer _guardSlot = null!;
     private HBoxContainer _row = null!;
@@ -66,7 +69,7 @@ public partial class Hud : CanvasLayer
         _root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; _root.SetAnchorsPreset(Control.LayoutPreset.FullRect); AddChild(_root);
         BuildPlayer(portrait); BuildFoe(); BuildPlace(life); BuildHint(); BuildUnlock(); BuildSkills(life); BuildKeys(); BuildWay(); BuildCast();
         _murk = Game.Ui.Fill(_root, new ColorRect { Color = new Color("0b3a5c") with { A = 0.45f }, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false }); _root.MoveChild(_murk, 0);
-        _notice = Text(Title, 30, Gold); _notice.HorizontalAlignment = HorizontalAlignment.Center; Pin(_notice, 0.5f, 0.24f, new Vector2(-300, 0), new Vector2(600, 44));
+        _notice = Text(Title, 30, Gold); _notice.HorizontalAlignment = HorizontalAlignment.Center; _notice.AutowrapMode = TextServer.AutowrapMode.WordSmart; Pin(_notice, 0.5f, 0.24f, new Vector2(-480, 0), new Vector2(960, 44));
         _veil = Game.Ui.Fill(_root, new ColorRect { Color = new Color("05070d") with { A = 0 }, MouseFilter = Control.MouseFilterEnum.Ignore });
         _touched = Text(Strong, 12, new Color("b9a4ff")); Pin(_touched, 0, 0, new Vector2(114, 112), new Vector2(340, 20));
         _state = Text(Strong, 13, Gold); Pin(_state, 0, 0, new Vector2(24, 134), new Vector2(430, 22));
@@ -99,7 +102,7 @@ public partial class Hud : CanvasLayer
     {
         var life = fight.Life; var stats = LifeEngine.Derive(life);
         var who = Ui("name_level", Evolution.Name(life), life.LifeLevel); _name.Text = Titles.Shown(life) is { } title ? Ui("title.name_level", who, _content.Name("title", title)) : who;
-        _hp.Set(life.Hp / stats.MaxHp, dt); _core.Set(life.Motes / stats.MaxMotes, dt); _motes.Text = Ui("motes", $"{Math.Floor(life.Motes + 1e-6):0}", $"{stats.MaxMotes:0}"); _will.Set(fight.Will / fight.MaxWill, dt); ShowStamina(dt, fight.Effort);
+        _hp.Set(life.Hp / stats.MaxHp, dt); _core.Set(life.Motes / stats.MaxMotes, dt); _motes.Text = Ui("motes", $"{Math.Floor(life.Motes + 1e-6):0}", $"{stats.MaxMotes:0}"); _will.Set(fight.Will / fight.MaxWill, dt); _surge.Text = fight.Surging ? Ui("will.surging", $"{Math.Ceiling(fight.SurgeSecondsLeft):0}") : ""; ShowStamina(dt, fight.Effort);
         _hpText.Text = $"{Math.Ceiling(life.Hp):0} / {stats.MaxHp:0}";
 
         _foeBox.Visible = foe is not null;
@@ -223,7 +226,8 @@ public partial class Hud : CanvasLayer
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
         var lasting = fight.HandsSecondsLeft > 0 ? Ui("gift.hands_left", $"{Math.Ceiling(fight.HandsSecondsLeft):0}") : fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
-        var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var meld = fight.Melded ? Ui("skill.meld_left", $"{Math.Ceiling(fight.MeldSecondsLeft):0}") : ""; var low = fight.Sneaking ? Ui(fight.Dim ? "sneaking_dim" : "sneaking") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; var potion = fight.Boost is { } boost ? Ui($"potion.{boost}", $"{Math.Ceiling(fight.BoostFor):0}") : ""; var hungry = Food.Hungry(fight.Life) ? Ui("food.hungry") : ""; var torch = fight.LitFor > 0 ? Ui("belt.torch", $"{Math.Ceiling(fight.LitFor):0}") : ""; _state.Text = string.Join("     ", new[] { low, torch, lasting, shield, meld, mending, potion, hungry }.Where(s => s != ""));
+        var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var meld = fight.Melded ? Ui("skill.meld_left", $"{Math.Ceiling(fight.MeldSecondsLeft):0}") : ""; var low = fight.Sneaking ? Ui(fight.Dim ? "sneaking_dim" : "sneaking") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; var potion = fight.Boost is { } boost ? Ui($"potion.{boost}", $"{Math.Ceiling(fight.BoostFor):0}") : ""; var hungry = Food.Hungry(fight.Life) ? Ui("food.hungry") : ""; var torch = fight.LitFor > 0 ? Ui("belt.torch", $"{Math.Ceiling(fight.LitFor):0}") : ""; var stance = fight.Stance is { } stands ? Ui("will.stance_now", _content.Name("skill", stands), $"{fight.Price(stands):0.#}") : ""; var imbued = fight.ImbuedSecondsLeft > 0 ? Ui("will.imbued_left", $"{Math.Ceiling(fight.ImbuedSecondsLeft):0}") : "";
+        _state.Text = string.Join("     ", new[] { stance, imbued, low, torch, lasting, shield, meld, mending, potion, hungry }.Where(s => s != ""));
     }
 
     /// <summary>A skill is lit while there is enough to pay for it: gold for Will, the aspect's own color for motes. The second four places only show once they hold something.</summary>
@@ -233,9 +237,9 @@ public partial class Hud : CanvasLayer
         for (var i = 0; i < _slots.Count; i++)
         {
             var (slot, name, key, sign) = _slots[i]; var here = i < bar.Count; slot.Visible = here || i < FirstSet; if (!slot.Visible) continue;
-            var item = here && LiveCombat.IsCharge(bar[i]) ? fight.ItemOf(bar[i]) : null; var skill = here ? fight.SkillOf(bar[i]) : ""; var spell = here && (item is not null || fight.TakesMotes(skill)); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]); var aspect = spell ? _content.Skills[skill].Aspect : null; sign.Aspect = aspect; sign.Visible = aspect is not null;
-            name.Text = here ? _content.Name("skill", skill) : ""; name.Modulate = !ready ? Dim : spell ? Aspects.Tint(aspect) : Gold; var price = here ? $"{Math.Ceiling(fight.Price(bar[i])):0}" : "";
-            key.Text = !here ? KeyOf(i + 1) : item?.In?.Weave is { } set ? item.Broken ? Ui("key.broken", KeyOf(i + 1)) : fight.ChargeWait > 0 && set.Charges >= 1 ? Ui("key.wait", KeyOf(i + 1), $"{Math.Ceiling(fight.ChargeWait):0}") : Ui("key.charges", KeyOf(i + 1), $"{Math.Floor(set.Charges + 1e-9):0}", set.Most) : bar[i] == fight.Learning ? Ui("key.learning", KeyOf(i + 1), $"{fight.CastsOf(bar[i]):0}", $"{fight.Toward(_content.Skills[bar[i]]).Need:0}") : Ui(spell ? "key.spell" : "key.skill", KeyOf(i + 1), price);
+            var item = here && LiveCombat.IsCharge(bar[i]) ? fight.ItemOf(bar[i]) : null; var skill = here ? fight.SkillOf(bar[i]) : ""; var spell = here && (item is not null || fight.TakesMotes(skill)); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]) && fight.WindowLeft(skill) > 0; var aspect = spell ? _content.Skills[skill].Aspect : null; sign.Aspect = aspect; sign.Visible = aspect is not null;
+            name.Text = here ? _content.Name("skill", skill) : ""; name.Modulate = !ready ? Dim : spell ? Aspects.Tint(aspect) : Gold; var price = here ? (fight.Price(bar[i]) is var each && each < 1 && each > 0 ? $"{each:0.#}" : $"{Math.Ceiling(each):0}") : "";
+            key.Text = !here ? KeyOf(i + 1) : item?.In?.Weave is { } set ? item.Broken ? Ui("key.broken", KeyOf(i + 1)) : fight.ChargeWait > 0 && set.Charges >= 1 ? Ui("key.wait", KeyOf(i + 1), $"{Math.Ceiling(fight.ChargeWait):0}") : Ui("key.charges", KeyOf(i + 1), $"{Math.Floor(set.Charges + 1e-9):0}", set.Most) : here && fight.WindowLeft(skill) <= 0 ? Ui("will.key_after_block", KeyOf(i + 1)) : here && fight.WindowLeft(skill) < 9 ? Ui("will.key_now", KeyOf(i + 1)) : bar[i] == fight.Trying ? Ui("key.learning", KeyOf(i + 1), $"{fight.TimesLanded(bar[i])}", $"{_content.Will.SavedAfter}") : fight.IsStance(skill) ? Ui(fight.Stance == skill ? "will.key_leave" : "will.key_stance", KeyOf(i + 1), price) : bar[i] == fight.Learning ? Ui("key.learning", KeyOf(i + 1), $"{fight.CastsOf(bar[i]):0}", $"{fight.Toward(_content.Skills[bar[i]]).Need:0}") : Ui(spell ? "key.spell" : "key.skill", KeyOf(i + 1), price);
             slot.Modulate = new Color(1, 1, 1, ready ? 1 : here ? 0.75f : 0.4f);
         }
         // Long names must not push the row past the edges of the screen.
@@ -253,12 +257,14 @@ public partial class Hud : CanvasLayer
         if (fight.MountIn > 0) { _castBox.Visible = true; _castName.Text = Ui("beast.coming"); _castName.Modulate = Gold; _castBar.Set(1 - fight.MountIn / _content.Config.Spec.Taming.MountCallSeconds, 9); return; }
         if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
+        if (fight.Foraging) { Doing(Ui("gather.now.forage"), fight.ForagingShare); return; }
         if (Stealing is { } theft) { Doing(theft, fight.StealingShare); return; }
         if (fight.LeyTo is { } shrine) { Doing(Ui("ley.going", Main.ShrineName(_content, shrine)), fight.LeyShare); return; }
         if (fight.Handling is { } trap) { Doing(Ui(fight.Lifting ? "trap.lifting" : "trap.laying", _content.Name("material", trap.Material)), fight.HandlingShare); return; }
         if (fight.Work is { } work) { Doing(Ui("craft.at_work", work.Gear is { } g ? Things.Name(_content, g) : _content.Name("material", work.Makes)), fight.WorkShare(work)); return; }
         if (fight.Repairing is { } mended) { Doing(Ui("craft.repairing", Things.Name(_content, mended)), fight.RepairShare); return; }
         if (fight.Enchanting is { } item) { Doing(Ui("enchant.at_work", Things.Name(_content, item)), fight.EnchantingShare); return; }
+        if (fight.Carving is { } rune) { Doing(Ui("carve.at_work", _content.Name("rune", rune)), fight.CarvingShare); return; } if (fight.Practicing is not null) { Doing(Ui("carve.at_practice"), fight.CarvingShare); return; }
         void Doing(string words, double share) { _castBox.Visible = true; _castName.Text = words; _castName.Modulate = Gold; _castBar.Set(share, 9); }
         _castBox.Visible = fight.Casting && fight.CurrentTechnique!.Id == fight.Learning; if (!_castBox.Visible) return;
         _castName.Text = _content.Name("skill", fight.Learning!); _castName.Modulate = Aspects.Tint(_content.Skills[fight.Learning!].Aspect); _castBar.Set(fight.CastShare, 9);
@@ -291,11 +297,14 @@ public partial class Hud : CanvasLayer
 
     public void Earned(string skill)
     {
-        _told.Enqueue((Ui("chronicle"), _content.Name("skill", skill), Ui("earned", _content.Text("skill", skill, "unlock")), What(skill)));
+        _told.Enqueue((Ui("chronicle"), _content.Name("skill", skill), Ui("earned", How(_content, skill)), What(skill)));
     }
 
     /// <summary>A skill became another one, by itself.</summary>
     public void Grew(string old, string skill) => _told.Enqueue((Ui("skills.grew"), _content.Name("skill", skill), Ui("skills.grew_from", _content.Name("skill", old), _content.Name("skill", skill)), What(skill)));
+
+    /// <summary>How a skill is earned. A technique that the player built has no deed in the catalog.</summary>
+    internal static string How(ContentSet content, string skill) => WillTechnique.IsBuilt(skill) ? Game.Ui.Word(content, "will.earned", content.Will.SavedAfter) : content.Text("skill", skill, "unlock");
 
     /// <summary>A skill could become another one, if the player wants that. Said once.</summary>
     public void MayGrow(string old, string skill) => _told.Enqueue((Ui("skills.ready"), _content.Name("skill", old), Ui("skills.ready_for", _content.Name("skill", skill)), What(skill)));
@@ -305,7 +314,7 @@ public partial class Hud : CanvasLayer
     /// <summary>What a skill does here, with its numbers, or the catalog's words.</summary>
     internal static string Now(ContentSet content, string skill)
     {
-        if (TechniqueCards.Text(content, skill) is { } filled) return filled;
+        if (WillWords.Now(content, skill) is { } built) return built; if (TechniqueCards.Text(content, skill) is { } filled) return filled;
         if (!content.Strings.TryGetValue($"skill.{skill}.now", out var now)) return content.Text("skill", skill, "effect");
         if (content.GrownSpell(skill) is { } grown)
             return string.Format(now, grown.Skill.Meters, grown.Skill.AreaMeters, content.Config.Spec.Status.Effects["burn"].Seconds, grown.Motes, $"{grown.Behind * 100:0}", grown.Skill.Trail?.Seconds ?? 0, grown.Statuses.FirstOrDefault(s => s.Status == "blind")?.Seconds ?? 0, grown.Hit.SmiteTimes);
@@ -320,7 +329,8 @@ public partial class Hud : CanvasLayer
     public void TestStart(string words = "test_start") { var l = Text(Strong, 11, Gold); l.Text = Ui(words); l.HorizontalAlignment = HorizontalAlignment.Right; Pin(l, 1, 0, new Vector2(-264, 44), new Vector2(240, 16)); }
 
     /// <summary>For an upright film: the foe's bar goes below the player's, because there is no room beside them. Long messages take two lines.</summary>
-    public void MakeUpright() { _notice.AutowrapMode = TextServer.AutowrapMode.WordSmart; _notice.OffsetLeft = -480; _notice.OffsetRight = 480; _foeBox.OffsetTop += 128; _foeBox.OffsetBottom += 128; }
+    internal bool Upright => _upright;
+    public void MakeUpright() { _upright = true; _foeBox.OffsetTop += 128; _foeBox.OffsetBottom += 128; }
 
     public void Titled(string title) => _told.Enqueue((Ui("title.earned"), _content.Name("title", title), Ui("earned", _content.Text("title", title, "earned")), _content.Strings.TryGetValue($"title.{title}.now", out var now) ? now : ""));
 
@@ -364,11 +374,12 @@ public partial class Hud : CanvasLayer
     /// <summary>The name and level beside the portrait, for the tests.</summary>
     internal string Named => _name.Text;
     /// <summary>What was just found, one line for each thing, for a few seconds.</summary>
+    private bool _upright;
     public void Found(IEnumerable<string> lines)
     {
         foreach (var line in lines)
         {
-            var l = Text(Strong, 15, Gold); l.Text = line; l.HorizontalAlignment = HorizontalAlignment.Right; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(360, 0); _found.AddChild(l); _finds.Enqueue((l, _foundAge + FoundSeconds));
+            var l = Text(Strong, _upright ? 25 : 15, Gold); l.Text = line; l.HorizontalAlignment = HorizontalAlignment.Right; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(_upright ? 560 : 360, 0); _found.AddChild(l); _finds.Enqueue((l, _foundAge + FoundSeconds));
             if (_finds.Count > MostFound && _finds.TryDequeue(out var old)) old.Line.QueueFree();
         }
     }
@@ -434,7 +445,9 @@ public partial class Hud : CanvasLayer
         Pin(rim, 0, 0, new Vector2(22, 18), new Vector2(80, 80));
         _name = Text(Title, 19, Ink); _hpText = Text(Strong, 12, Ink); _motes = Text(Strong, 11, Ink);
         _hp = new Bar(new Vector2(240, 12), Health); _core = new Bar(new Vector2(200, 7), Core); _will = new Bar(new Vector2(200, 7), Gold); _breath = new Bar(new Vector2(160, 5), Water); _stamina = new Bar(new Vector2(160, 5), Wind) { Modulate = new Color(1, 1, 1, 0) }; _tired = Text(Strong, 11, Ink);
-        Pin(Stack<VBoxContainer>(5, _name, Stack<HBoxContainer>(8, _hp, _hpText), Stack<HBoxContainer>(8, _core, _motes), _will, Stack<HBoxContainer>(8, _stamina, _tired), _breathing = Stack<HBoxContainer>(8, _breath, _gasp = Text(Strong, 12, Water))), 0, 0, new Vector2(114, 20), new Vector2(340, 80));
+        // From this mark on, foes near feel the player's Will.
+        var mark = new ColorRect { Color = Ink, MouseFilter = Control.MouseFilterEnum.Ignore, Size = new Vector2(2, 11), Position = new Vector2(200 * (float)_content.Will.Pressure.FromShare, -2) }; _will.AddChild(mark);
+        Pin(Stack<VBoxContainer>(5, _name, Stack<HBoxContainer>(8, _hp, _hpText), Stack<HBoxContainer>(8, _core, _motes), Stack<HBoxContainer>(8, _will, _surge = Text(Strong, 12, Gold)), Stack<HBoxContainer>(8, _stamina, _tired), _breathing = Stack<HBoxContainer>(8, _breath, _gasp = Text(Strong, 12, Water))), 0, 0, new Vector2(114, 20), new Vector2(340, 80));
     }
 
     private void BuildFoe()

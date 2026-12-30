@@ -100,6 +100,7 @@ What isn't right yet:
 
 `Grounds.cs` knows what lies and grows where and who may trade and work there. What comes of it, `LiveCombat` decides, as in the game played alone.
 
+- **Senses for the way** (`Ways.cs`): the region keeps the tracks, counts who followed one, tells the weather and uncovers hidden things for whoever has the sense. Looking for food is `Press.Gather` with `Grounds.Food`, and reading a thing is a `Chore`, answered with yes or no only.
 - **Every wish is a press:** wear, take off, drop, take apart, buy, sell and repair (`Press.Chore`, with a `Chore` in it), gather, pick up, work, and stopping. The server looks at the place, the coin, the weight and the hands, and answers each one by its number. The page changes nothing by itself. It waits for that answer and the life that comes after it.
 - **A chore names the thing it is about** and where it lies in the bag, because the page may be older than the bag. If something else lies there by now, nothing happens.
 - **Plants and veins** are each player's own, so nobody can empty a place for others. What is Rare or better is there once. If two reach for it, the first one has it and the other one's hands stop.
@@ -164,6 +165,21 @@ python3 server/played-server/run-world-test.py --godot $GODOT
 What isn't right yet:
 
 - Creatures come back one by one and even in sight. Whole groups that return unseen come with the large world, in part 7.
+
+## Talking to people
+
+The named people are the same for everybody, and each player has an acquaintance of their own with them. `Townsfolk.cs` says who can be spoken to, and `LiveTalk.cs` in the rules what a word does. The game played alone uses the same.
+
+- **Every word is a press** (`Press.Say`, with a `Say` in it): small talk, a request, a gift, a lesson, news, making amends. The server answers each one, and the life comes before the answer, so the page never shows something that isn't written down.
+- **Where somebody stands** follows from the hour of the world (`Rounds` in `Soulbound.World`, for the server and the game). The map file holds the three places of each person's day and the ways between them. A player speaks to them from 2 m away, and a talk may go on 2 m farther off.
+- **Nobody is held up.** The person goes on with their day while somebody talks to them. Several players can talk to one person at once, and none of them hears the others.
+- **The skill bar, sleeping skills and new spells** are presses as well (`Arrange`, `Sleep`, `Weave`). The pages stay open meanwhile and show the life as the server tells it again.
+
+The errand `talk` in `run-errands-test.py` lets two games talk to the same person at once, give a gift, move skills on the bar and take up a spell.
+
+What isn't right yet:
+
+- Fines are asked for by guards, and those come with attacks and patrols.
 
 ## The map
 
@@ -287,7 +303,7 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - Someone who has fallen and isn't helped up within a minute stays down. There is no next life here: start the game again.
 - The help on the screen and the belt still show keys that do nothing here, such as weaving a new spell.
 - A picture that takes longer than a second to draw counts as a lost connection. The body is taken up again right after.
-- Left out: the pages for skills and weaving, people, quests, the dungeon, companions and mounts.
+- Left out: quests, the dungeon, attacks on people, companions and mounts.
 - Test players aren't people. They guard on time or not by luck, and never plan together.
 
 ## What assumes one player

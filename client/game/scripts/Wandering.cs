@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Soulbound.Rules;
@@ -27,7 +28,7 @@ public partial class Main
     private void OpenMap(Journeys? journeys = null)
     {
         if (_world.Wide is not { } land || _chart is null || _map is not null) return; if (!MayEvolve || Dungeon.Under(_player.Position)) { _hud.Notice("bag.not_now"); return; } if (!_chart.IsCompletedSuccessfully) { _hud.Notice("map.wait"); return; }
-        Pause(true); AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName, journeys, _fight.Gifts.Leylines(land.Earth, land.There(_player.Position.X, _player.Position.Z).X, land.There(_player.Position.X, _player.Position.Z).Z)); if (_bot is null) Hold(false);
+        Pause(true); AddChild(_map = new MapScreen()); _map.Closed += CloseMap; _map.Setup(_content, land, _chart.Result, _fight.Life, _player.Position, _player.Yaw, _hud.PlaceName, journeys, _where!.Around(_fight.Life, land.There(_player.Position.X, _player.Position.Z).X, land.There(_player.Position.X, _player.Position.Z).Z, _fight.Powers.MapMeters).ToList(), _world.Deep ? [] : _fight.SkyAhead(_world.Clock, _world.Age).ToList(), _fight.Gifts.Leylines(land.Earth, land.There(_player.Position.X, _player.Position.Z).X, land.There(_player.Position.X, _player.Position.Z).Z)); if (_bot is null) Hold(false);
     }
 
     private void CloseMap() { _map?.QueueFree(); _map = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
@@ -54,7 +55,7 @@ public partial class Main
         foreach (var place in _where.FoundFrom(x, z))
         {
             if (_fight.Found(place)) continue; if (_named.Add(place.Id)) _hud.Notice("place.found", Areas.PlaceName(_content, place.Id), Areas.NameOf(_content, place.Land));
-            if (_fight.Discover(place) is { } gained) { OnGained(gained); GD.Print($"Found {place.Id} for {gained.Xp:0} XP."); }
+            if (_fight.Discover(place) is { } gained) { if (_where.Hints(place)) _fight.FoundTheWay(); OnGained(gained); GD.Print($"Found {place.Id} for {gained.Xp:0} XP."); }
         }
         var area = _where.AreaAt(x, z); _hud.Place(area is not null && _fight.Found(new Findable(area, _fight.Region.Id)) ? Areas.PlaceName(_content, area) : Areas.NameOf(_content, _fight.Region.Id));
     }

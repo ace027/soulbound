@@ -24,11 +24,13 @@ public sealed partial class GiftPowers
     }
     /// <summary>How well a weave holds in its hands. Thrifty Weave, awakened, steadies small ones. With Fault Line the opposed pair of a fracture costs no stability, if it is its own pair. The magic rank for fractures is still needed.</summary>
     /// <param name="more">What armor and skills add or take.</param>
-    public double StabilityOf(Weave w, double more = 0)
+    public double StabilityOf(Weave w, double more = 0) => _c.Magic.StabilityOf(w, more + Steadied(w));
+    /// <summary>What the birthright adds to the stability of a weave, before anything else is counted.</summary>
+    public double Steadied(Weave w)
     {
-        if (gift.Record.Awakened && Small(w)) more += Strong("stability");
+        var more = 0.0; if (gift.Record.Awakened && Small(w)) more += Strong("stability");
         if (Is("fault_line") && _c.Magic.Mix(w).Mixing == Mixing.Fracture && w.Aspects.Any(gift.Record.Faults.Contains)) more += w.OpposedPairs * _c.Magic.Stability.PerOpposedPair;
-        return _c.Magic.StabilityOf(w, more);
+        return more;
     }
 
     /// <summary>One aspect of each pair that Fault Line can have. Never light and dark.</summary>

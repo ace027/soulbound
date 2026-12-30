@@ -6,6 +6,8 @@ public sealed class TrapSpec
     public double LaySeconds { get; set; }
     /// <summary>To take one up again, one's own or somebody else's.</summary>
     public double TakeSeconds { get; set; }
+    /// <summary>So many of other people's can be kept in one day of the world. Any more fall apart in the hands, or a walk from camp to camp would be worth more than any craft.</summary>
+    public int TheirsADay { get; set; }
     /// <summary>How far around its middle it catches.</summary>
     public double Meters { get; set; }
     /// <summary>How many of one player's lie at once.</summary>
@@ -46,6 +48,9 @@ public sealed partial class LiveCombat
     /// <summary>A trap is in the bag again, or lies in front of the player if the bag is too heavy.</summary>
     public event Action<LaidTrap, Find>? TrapTaken;
 
+    /// <summary>Asked when a trap is taken up: whether it falls apart instead. Only the caller knows whose it was and how many the player had today.</summary>
+    public Func<LaidTrap, bool>? FallsApart { get; set; }
+
     /// <summary>Begin to lay one of the traps the player carries, at a place the caller has found good. It is in the ground when <see cref="TrapLaid"/> comes, and leaves the bag then, not before.</summary>
     public ItemUse LayTrap(string id, double x, double y, double z)
     {
@@ -73,7 +78,7 @@ public sealed partial class LiveCombat
         if (!AtPeace || Stuck) { StopHandling(); return; }
         if (Time < _handledAt) return;
         _handled = null; if (Mirrors) return;   // the region says when it lies there
-        if (_lifting) { _traps.Remove(trap); var find = new Find(); find.Add(trap.Material, 1); TrapTaken?.Invoke(trap, Take(find)); return; }
+        if (_lifting) { _traps.Remove(trap); var find = new Find(); if (FallsApart?.Invoke(trap) != true) find.Add(trap.Material, 1); TrapTaken?.Invoke(trap, Take(find)); return; }
         if (Life.Belongings?.Goods.ContainsKey(trap.Material) != true) return;
         // One more than the player can keep an eye on: the oldest falls apart, so none that was forgotten far away stands in the way of new ones.
         Spend(Life.Belongings, trap.Material, 1); LaidTrap? old = null; if (_traps.Count >= Spec.Traps.AtOnce) { old = _traps[0]; _traps.RemoveAt(0); }

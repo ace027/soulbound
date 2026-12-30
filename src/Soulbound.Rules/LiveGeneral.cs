@@ -58,7 +58,7 @@ public sealed partial class LiveCombat
     {
         if (Fallen || seconds <= 0) return; if (meters <= StillUpTo * seconds) return;
         _stoodSince = Time; if (Mirrors || Riding || Deep) return;
-        if (Overloaded) Life.Bump(LiveCounters.MinutesOverloaded, seconds / 60); if (Sneaking) return;
+        if (InTheWild) _underSky += meters; if (Overloaded) Life.Bump(LiveCounters.MinutesOverloaded, seconds / 60); if (Sneaking) return;
         Life.Bump(LiveCounters.MetersRun, meters); if ((_walkedSince += meters) >= 25) { _walkedSince = 0; Earns(); }
     }
     /// <summary>A minute of sprinting in one in-game day is what a skill for it learns from, and that once a day.</summary>
@@ -87,10 +87,10 @@ public sealed partial class LiveCombat
     // ---- blows of its own ----------------------------------------------------------------------------
 
     /// <summary>What skills make of the damage of a blow, a spell, or what one of them left burning.</summary>
-    private double Adds(Foe foe, bool physical)
+    private double Adds(Foe foe, bool physical, double skilled = 0)
     {
         var undead = foe.Def.Tags.Contains("undead"); var share = foe.Hp / foe.MaxHp;
-        var worth = Powers.Deals(foe.Def.Id, physical, Here, undead: undead, healthShare: share, woken: Woken, own: physical ? SkillDamage() - 1 : 0);
+        var worth = Powers.Deals(foe.Def.Id, physical, Here, undead: undead, healthShare: share, woken: Woken, own: physical ? SkillDamage(skilled) - 1 : 0);
         Practised(s => s.Deals is { } d && (d.Against == "undead" ? undead : d.Against == "wounded" && share < d.Below) || s.After is { Deals: > 0 } && _woken.GetValueOrDefault(s.Id) > Time || s.UnarmedIgnoresArmor > 0 && physical && Unarmed || s.InTheWild is not null && InTheWild && InEarnest(foe));
         return worth;
     }
