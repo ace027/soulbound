@@ -149,14 +149,13 @@ public sealed partial class LiveCombat
         if (Mirrors || Fallen || !Powers.Vowed) return false; var stats = LifeEngine.Derive(Life); var before = Life.Hp;
         if (Powers.StandsIn(before, bare * (1 - Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor)), meters, true, _saved) is not { } left) return false;
         // Those who came for somebody else stay their affair: whoever stands in isn't hunted for it, and is in no fight with them.
-        var mine = Concerns(foe); if (mine) Join(foe, attacks: true); _saved = true; _stoodIn = Time; Life.Hp = left; var took = before - left; _lastBlow = Time; WearArmor(took, stats.MaxHp);
+        var mine = Concerns(foe); if (mine) Join(foe, attacks: true); _saved = true; Shared?.StoodIn = Time; Life.Hp = left; var took = before - left; _lastBlow = Time; WearArmor(took, stats.MaxHp);
         if (InFight) { _result.DamageTaken += took; if (mine) _result.HitBy.Add(foe.Def.Id); _result.MinHpFraction = Math.Min(_result.MinHpFraction, left / stats.MaxHp); }
         CountUse(GuardiansVow); SkillStirred?.Invoke(GuardiansVow); return true;
     }
 
-    /// <summary>When the player last stood in for somebody. Outside a fight of their own, the next vow counts once a fight would have ended for want of blows.</summary>
-    private double _stoodIn = double.PositiveInfinity;
-    private void RestsAfterVow() { if (!InFight && Time - _stoodIn >= Live.LeaveFightSeconds) { _stoodIn = double.PositiveInfinity; _saved = false; } }
+    /// <summary>Whoever stood in for somebody else without a fight of their own may do so again once a fight would have ended for want of blows.</summary>
+    private void RestsAfterVow() { if (!InFight && Shared is { } shared && Time - shared.StoodIn >= Live.LeaveFightSeconds) { shared.StoodIn = double.PositiveInfinity; _saved = false; } }
 
     private void KeepOaths(Keeper k)
     {
