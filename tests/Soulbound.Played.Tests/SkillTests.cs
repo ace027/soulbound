@@ -88,7 +88,7 @@ public class SkillTests
     public void GrownSpellsReachMoreThanOne()
     {
         // A lance goes through the first and hits the second.
-        var h = new Hands(1, 8, beasts: 2, "searing_lance"); var (near, far) = (h.Region.Beasts[0], h.Region.Beasts[1]); double[] Lost() => [.. h.Region.Beasts.Select(b => b.Foe.MaxHp - b.Foe.Hp)]; Line(3); h.Pass(0.2);
+        var h = new Hands(1, 8, beasts: 2, "searing_lance"); var (near, far) = (h.Region.Beasts[0], h.Region.Beasts[1]); double[] Lost() => [.. h.Region.Beasts.Where(b => b.ForQuest is null).Select(b => b.Foe.MaxHp - b.Foe.Hp)]; Line(3); h.Pass(0.2);
         var told = new List<Event>(); h.Region.Told += (_, e) => told.Add(e); Throws("searing_lance"); h.Pass(1.5, () => Lost().All(x => x > 0)); Assert.All(Lost(), x => Assert.True(x > 0)); Assert.Equal([0, 1], told.Where(e => e.Kind == EventKind.Hit).Select(e => (int)e.Who)); h.Pass(0.6); Assert.Equal((true, true), (near.Angry, far.Angry));
 
         // A burst reaches the one beside, and the one who threw it is told of that too.
@@ -97,7 +97,7 @@ public class SkillTests
 
         // Around the caster, and the picture says which spell it was.
         h = new Hands(1, 3, beasts: 2, "radiant_burst"); told.Clear(); h.Region.Told += (_, e) => told.Add(e); Line(1.5f); h.Pass(0.2); h.Press(Press.Skill, skill: "radiant_burst"); h.Pass(0.1); Assert.All(Lost(), x => Assert.True(x > 0)); Assert.Equal((Doing.Raise, "radiant_burst"), (h.Who[0].Doing, h.Who[0].Skill));
-        Assert.Equal(2, told.Count(e => e.Kind == EventKind.Hit && e.Text == "radiant_burst")); Assert.All(h.Region.Beasts, b => Assert.Contains("blind", b.Foe.Ailing!.Running.Keys));
+        Assert.Equal(2, told.Count(e => e.Kind == EventKind.Hit && e.Text == "radiant_burst")); Assert.All(h.Region.Beasts.Where(b => b.ForQuest is null), b => Assert.Contains("blind", b.Foe.Ailing!.Running.Keys));
 
         void Line(float gap) => h.Region.Beasts[1].Mind.MoveTo(h.Region.Map.Land.On(h.Region.Beasts[0].At + new Vector2(0, gap)));
         void Throws(string spell) { h.Press(Press.Skill, skill: spell); h.Pass(Woven); h.Press(Press.Loose, other: 0, to: new(0, 1)); }
@@ -290,8 +290,8 @@ public class SkillTests
     public void EverythingRareAboutAPlayerTravelsAloneAndAllAtOnce()
     {
         var region = new PlayedRegion(Given.Content, Given.Map, 1); region.Join("One", region.NewLife("human")); region.Step(); var none = new Own(3, 1.5f, 1, 6);
-        Own[] parts = [none with { Cry = 1 }, none with { Shield = 2 }, none with { Ward = 3 }, none with { Borrowed = 4 }, none with { Answers = 5 }, none with { Courts = (2, 0.5f) }, none with { Mount = 6 }, none with { Surge = 7 }, none with { Imbued = 8 }, none with { Stance = "iron_stance" }];
-        var all = none with { Cry = 1, Shield = 2, Ward = 3, Borrowed = 4, Answers = 5, Courts = (2, 0.5f), Mount = 6, Surge = 7, Imbued = 8, Stance = "iron_stance" };
+        Own[] parts = [none with { Cry = 1 }, none with { Shield = 2 }, none with { Ward = 3 }, none with { Borrowed = 4 }, none with { Answers = 5 }, none with { Courts = (2, 0.5f) }, none with { Mount = 6 }, none with { Surge = 7 }, none with { Imbued = 8 }, none with { Stance = "iron_stance" }, none with { Fighting = 1ul << 40 }, none with { Answers = 1ul << 40 }];
+        var all = none with { Cry = 1, Shield = 2, Ward = 3, Borrowed = 4, Answers = 5, Courts = (2, 0.5f), Mount = 6, Surge = 7, Imbued = 8, Stance = "iron_stance", Fighting = 1ul << 40 | 6 };
         foreach (var own in (Own[])[none, .. parts, all]) Assert.True(Packets.Read(Packets.State(5, Sight.Of(region), own, [], out _), (_, r) => { r.ReadUInt32(); Assert.Equal(own, Packets.ReadState(r).Own); }));
     }
 

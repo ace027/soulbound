@@ -44,7 +44,7 @@ public partial class TalkScreen
         _backTo = Start; var price = Amends.Price(_content, w); var pay = _fight.MayPay(w); var work = _fight.MayWorkFor(w, World); var job = Amends.Job(Life, World, w);
         Tell(Say($"amends.{w.Kind}")); _head.Text = Say(w.Returned ? "amends.means.settled" : w.Cost.Count == 0 ? "amends.means.unseen" : "amends.means");
         List<(string, string, string?, bool, Action)> may = [("pay", Say("amends.pay", price), pay == AmendUse.Done ? null : Say($"amends.{pay.ToString().ToLowerInvariant()}"), pay == AmendUse.Done, () => Settle(w))];
-        if (Alone) may.Add(("work", job is null ? Say("amends.work.none") : Say("amends.work", Holder(job.Giver)), work == AmendUse.Done ? Quest(job!.Id, "name") : Say($"amends.{work.ToString().ToLowerInvariant()}"), work == AmendUse.Done, () => Work(w, job!)));
+        may.Add(("work", job is null ? Say("amends.work.none") : Say("amends.work", Holder(job.Giver)), work == AmendUse.Done ? Quest(job!.Id, "name") : Say($"amends.{work.ToString().ToLowerInvariant()}"), work == AmendUse.Done, () => Work(w, job!)));
         may.Add(("back", Say("back"), null, true, Start)); Offer([.. may]);
     }
 
