@@ -9,7 +9,7 @@ public class LiveWaysTests
     private static LiveCombat Start(params string[] skills) => Born("human", skills);
     private static LiveCombat Born(string race, params string[] skills)
     {
-        var life = NewLife(race); foreach (var id in skills) life.Skills[id] = new SkillState { Id = id };
+        var life = NewLife(race); life.Belongings ??= new(); foreach (var id in skills) life.Skills[id] = new SkillState { Id = id };
         return new LiveCombat(Content, life, Content.Regions["sunfields"], new Random(1), new SavedLuck(1)) { Outside = new Surroundings("sunfields", 1) };
     }
     private static double Count(LiveCombat f, string deed) => f.Life.Counters.GetValueOrDefault(deed);
@@ -20,6 +20,8 @@ public class LiveWaysTests
     private static void Wait(LiveCombat f, double seconds) { for (var end = f.Time + seconds; f.Time < end - 1e-9;) f.Advance(Math.Min(0.1, end - f.Time)); }
     private static int Of(LiveCombat f, string id) => f.Life.Belongings!.Goods.GetValueOrDefault(id);
     private static void Eat(LiveCombat f, string id) { f.Life.Belongings!.Goods.TryAdd(id, 1); Assert.Equal(ItemUse.Done, f.Use(id)); Wait(f, Content.Materials[id].Use!.Seconds + 0.2); }
+
+    private static Foe Beast(int level = 1) => new() { Def = Content.Creatures["dire_boar"], Level = level, Lf = 1, Hp = 100, MaxHp = 100 };
 
     // ---- hidden things -------------------------------------------------------------------------------
 
@@ -43,7 +45,8 @@ public class LiveWaysTests
     [Fact]
     public void TenTrailsEarnScentTracking()
     {
-        var f = Start(); for (var i = 0; i < 10; i++) { Assert.False(Has(f, "scent_tracking")); f.FollowedTrail(); } Assert.True(Has(f, "scent_tracking")); f.FollowedTrail(); Assert.Equal(Lesson, Points(f, "scent_tracking"), 6);
+        var f = Start(); for (var i = 0; i < 10; i++) { Assert.False(Has(f, "scent_tracking")); f.FollowedTrail(Beast()); } Assert.True(Has(f, "scent_tracking")); f.FollowedTrail(Beast()); Assert.Equal(Lesson, Points(f, "scent_tracking"), 6);
+        f = Start(); f.Life.LifeLevel = 10; f.FollowedTrail(Beast(4)); Assert.Equal(0, Count(f, Counters.TrailsFollowed)); f.FollowedTrail(Beast(5)); Assert.Equal(1, Count(f, Counters.TrailsFollowed));
     }
 
     // ---- things of worth -----------------------------------------------------------------------------
@@ -100,7 +103,7 @@ public class LiveWaysTests
     {
         Assert.Null(Start().MayForage); var f = Start("foraging"); f.Outside = f.Outside with { Safe = true }; Assert.Null(f.MayForage); f.Outside = f.Outside with { Safe = false, Below = true }; Assert.Null(f.MayForage); f.Outside = f.Outside with { Below = false };
         f.Forage(); Wait(f, 5); f.StopGathering(); Assert.False(f.Foraging); Wait(f, 10); Assert.Equal(0, Of(f, LiveCombat.WildFood)); Assert.Equal(ItemUse.Done, f.Forage());
-        Wait(f, 5); f.Engage(new Foe { Def = Content.Creatures["dire_boar"], Level = 1, Lf = 1, Hp = 100, MaxHp = 100 }); Wait(f, 1); Assert.False(f.Foraging); Assert.Null(f.MayForage);
+        Wait(f, 5); f.Engage(Beast()); Wait(f, 1); Assert.False(f.Foraging); Assert.Null(f.MayForage);
         foreach (var race in Content.Races.Values.Where(r => Config.Spec.Food.NeverHungry.Contains(r.Category)).Select(r => r.Id)) Assert.Null(Born(race, "foraging").MayForage);
     }
 
@@ -127,7 +130,7 @@ public class LiveWaysTests
     [Fact]
     public void AMirrorCountsNothing()
     {
-        var f = Start(); f.Mirrors = true; f.FindsHidden("a"); f.FindsTrap("camp"); f.FollowedTrail(); f.Inspects("iron"); f.UnderSky(Weather.Clear); f.Walked(500, 60); f.UnderSky(Weather.Rain); Eat(f, LiveCombat.WildFood); NextDay(f); Wait(f, 0.2);
+        var f = new LiveCombat(Content, Start().Life, Content.Regions["sunfields"], new Random(1)) { Outside = new Surroundings("sunfields", 1), Shared = new SharedFight { Mirror = true } }; f.FindsHidden("a"); f.FindsTrap("camp"); f.FollowedTrail(Beast()); f.Inspects("iron"); f.UnderSky(Weather.Clear); f.Walked(500, 60); f.UnderSky(Weather.Rain); Eat(f, LiveCombat.WildFood); NextDay(f); Wait(f, 0.2);
         Assert.All(new[] { LiveCounters.HiddenItemsFound, LiveCounters.ItemsInspected, LiveCounters.WeatherShiftsMet, LiveCounters.DaysOffTheLand, Counters.TrailsFollowed }, c => Assert.Equal(0, Count(f, c)));
     }
 

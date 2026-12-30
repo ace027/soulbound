@@ -48,8 +48,8 @@ public sealed partial class LiveCombat
 
     // ---- tracks --------------------------------------------------------------------------------------
 
-    /// <summary>The player followed the tracks of this creature to where they end.</summary>
-    public void FollowedTrail() { if (Mirrors || Fallen) return; Life.Bump(Counters.TrailsFollowed); Practised(s => s.Tracks is not null); Earns(); }
+    /// <summary>The player followed the tracks of this creature to where they end. As with other deeds, one far below their own level doesn't count.</summary>
+    public void FollowedTrail(Foe left) { if (Mirrors || Fallen || !InEarnest(left)) return; Life.Bump(Counters.TrailsFollowed); Practised(s => s.Tracks is not null); Earns(); }
 
     // ---- things of worth -----------------------------------------------------------------------------
 
@@ -105,7 +105,7 @@ public sealed partial class LiveCombat
     private void AdvanceForaging()
     {
         if (_foragedAt is not { } at) return; if (MayForage is null) { StopForaging(); return; } if (Time < at) return;
-        _foragedAt = null; if (Mirrors) return; Powers.Foraged(); Practised(s => s.Forages is not null); var find = new Find(); find.Add(WildFood, 1); Foraged?.Invoke(find, Take(find));
+        _foragedAt = null; if (Mirrors) return; Powers.Foraged(); Practised(s => s.Forages is not null); var find = new Find(); find.Add(WildFood, 1); var left = Take(find); Foraged?.Invoke(find, left);
     }
 
     /// <summary>A dish the player cooked is known by how many of its kind they made and haven't eaten. It stays with the life, so what is eaten tomorrow still counts.</summary>
