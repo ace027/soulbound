@@ -63,9 +63,15 @@ public partial class Main
         Check($"one is taken back: {string.Join(", ", _drift.Reborn!.Vows.Named)}", _drift.Reborn.Vows.Named.SequenceEqual(["unbowed_oath"])); Hit(page.Shut); await Wait(0.2f); await Save("birth-sworn"); _drift.Wake(); await Wait(3, () => _drift is null); TakeAny(); await Wait(0.4f); life = _fight.Life;
         Check($"it wakes with it: {string.Join(", ", life.Vows.Named)}", _drift is null && life.Vows.Kept.Single() is { Id: "unbowed_oath", AtBirth: true } && !life.Oathbreaker);
 
+        // A lie, while they talk.
+        said = ""; _fight.OathWarned += id => said += $"warned {id}. "; _fight.OathBroken += id => said += $"broken {id}. "; Check("the True Word can be sworn at a shrine", _fight.Swear("true_word") == OathRefusal.None);
+        void Press(string id) { if (_talk?.Choices.GetValueOrDefault(id) is { Disabled: false } b) Hit(b); else Check($"{id} can be pressed, not only {string.Join(", ", _talk?.Choices.Where(c => !c.Value.Disabled).Select(c => c.Key) ?? [])}", false); }
+        var posy = _folk.All.First(p => p.Def.Id == "posy_millard"); OpenTalk(posy); await Run(0.4f); Press("ask.news"); await Run(0.2f); Press("lie"); await Run(0.2f); Check($"a lie is held back, and nothing was asked: \"{said}\", \"{_talk!.Note}\"", said == "warned true_word. " && _talk.Note == Ui.Word(_content, "oath.warned", OathWords.Name(_content, "true_word")) && !_fight.Asked(posy.Def, _content.People.Requests[0]) && Ui.Spilling(_talk).Count == 0); await Save("lie");
+        Press("ask.news"); await Run(0.2f); Press("lie"); await Run(0.2f); Check($"the next one breaks it: \"{said}\"", said == "warned true_word. broken true_word. " && life.Oathbreaker && _fight.Asked(posy.Def, _content.People.Requests[0])); CloseTalk();
+
         // A fight that is left.
         async Task Leave() { _world.Hold = new SkyNow(12, Weather.Clear, Weather.Clear, 1); await Meets(boar => _fight.InFight && boar.Foe.Fights && life.Hp < LifeEngine.Derive(life).MaxHp); life.Hp = LifeEngine.Derive(life).MaxHp; await Run(0.3f); var away = _player.Position + new Vector3(90, 0, 0); Stand(_world.On(away.X, away.Z), 0); await Run(60, () => { life.Hp = LifeEngine.Derive(life).MaxHp; return new Intent(); }, () => !_fight.InFight); await Run(0.2f); }
-        said = ""; _fight.OathWarned += id => said += $"warned {id}. "; _fight.OathBroken += id => said += $"broken {id}. "; await Leave(); Check($"leaving a fight: \"{said}\", \"{_hud.Noticed}\"", said == "warned unbowed_oath. "); await Leave(); Check($"leaving another: \"{said}\"", said.EndsWith("broken unbowed_oath. ") && life.Oathbreaker);
+        said = ""; life.Hp = LifeEngine.Derive(life).MaxHp; await Leave(); Check($"leaving a fight: \"{said}\", \"{_hud.Noticed}\"", said == "warned unbowed_oath. "); await Leave(); Check($"leaving another: \"{said}\"", said.EndsWith("broken unbowed_oath. ") && life.Oathbreaker);
         GD.Print(bad == 0 ? "All of the oaths work." : $"{bad} failed."); return bad == 0 ? 0 : 1;
     }
 }

@@ -169,5 +169,5 @@ public class OathTests
     }
 
     [Fact]
-    public void WhatWaitsSaysForWhat() => Assert.Equal(["beggars_oath", "hunters_oath", "lone_road", "sworn_service", "true_word", "vengeance_oath", "wanderers_oath"], C.Oaths.Oaths.Where(o => o.Waits is not null).Select(o => o.Id).Order());
+    public void WhatWaitsSaysForWhat() => Assert.Equal(["beggars_oath", "hunters_oath", "lone_road", "sworn_service", "vengeance_oath", "wanderers_oath"], C.Oaths.Oaths.Where(o => o.Waits is not null).Select(o => o.Id).Order());
 }

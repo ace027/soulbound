@@ -163,7 +163,7 @@ public sealed class QuestBook
 }
 
 /// <summary>Why a quest can't be taken or a way can't be gone now, or that it can.</summary>
-public enum QuestUse { Done, Full, Held, NotOffered, Standing, Mourning, NotNow, OnlyAtNight, NoCoin, NotEnough, TooLate, TriedToday, NotHere, OneADay }
+public enum QuestUse { Done, Full, Held, NotOffered, Standing, Mourning, NotNow, OnlyAtNight, NoCoin, NotEnough, TooLate, TriedToday, NotHere, OneADay, Oath }
 
 public enum QuestEnding { Finished, Failed, Broken, Impossible }
 
