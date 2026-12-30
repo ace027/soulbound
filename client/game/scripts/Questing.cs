@@ -88,7 +88,7 @@ public partial class Main
     private void OpenQuests(QuestScreen.Shows shows)
     {
         if (_quests is not null) return; if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        if (_link is null) { LookAtBoard(); Pause(true); } else _hud.Visible = false; AddChild(_quests = new QuestScreen { World = _world.Seed, Soul = _soul, Elsewhere = _link is null ? null : AsksQuest }); _quests.Closed += CloseQuests; _quests.Changed += QuestTouched; _quests.Setup(_content, _fight, shows); if (_bot is null) Hold(false);
+        if (_link is null) { LookAtBoard(); Pause(true); } else _hud.Visible = false; AddChild(_quests = new QuestScreen { World = _world.Seed, Soul = _soul, Elsewhere = _link is null ? null : AsksQuest }); _quests.Closed += CloseQuests; _quests.Changed += QuestTouched; _quests.TookBack += PutFoes; _quests.Setup(_content, _fight, shows); if (_bot is null) Hold(false);
     }
 
     private void CloseQuests() { _quests?.QueueFree(); _quests = null; if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
