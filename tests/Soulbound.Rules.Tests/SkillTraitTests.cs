@@ -80,14 +80,15 @@ public class SkillTraitTests
         Parallel.ForEach(All, t => { var m = Sparring.Of(Content, [t]); Assert.True(m.Damage >= 1 && m.Group >= 1 && m.Endurance >= 1, t.Id); Assert.True(double.IsFinite(m.Most), t.Id); });
     }
 
-    /// <summary>The magic of the catalog is made of a weave, or moves its user.</summary>
+    /// <summary>The magic of the catalog is made of a weave, or moves its user. Its senses only show things.</summary>
     [Fact]
-    public void ASpellOfTheCatalogDoesWhatItsWeaveSays()
+    public void ASkillOfTheCatalogDoesWhatItsBlocksSay()
     {
         SkillTraits Written(string id) => Traits.Of(Content, Content.GeneralSkills.ById[id]);
         var barrier = Written("mana_barrier"); Assert.Equal("magic", barrier.System); Assert.Equal(["shield"], barrier.Families); Assert.True(barrier.Moves[0].Shields > 0 && barrier.Moves[0].AtOnce == 0 && barrier.Moves[0].Cost > 0);
         Assert.True(Written("flame_burst").Moves[0].Everyone); Assert.True(Written("searing_lance").Moves[0].Jumps > 1); Assert.Equal(1, Written("chain_lightning").Moves[0].Jumps); Assert.Contains("control", Written("glacial_prison").Families);
         Assert.Equal(["movement"], Written("wind_walker").Families); Assert.Equal("magic", Written("shadow_step").System); Assert.Equal(["reveal"], Written("minds_eye").Families);
+        Assert.Equal(["damage", "reveal"], Written("weak_point").Families.Order()); Assert.Equal(["damage", "movement"], Written("ranger").Families.Order()); Assert.Equal(["reveal"], Written("keen_eye").Families); Assert.Empty(Written("survival").Families);
         Assert.Equal(0.2, Written("mana_well").Parts.Single(p => p.Stat == "core").Amount); Assert.Equal(0.1, Written("mana_recovery").Parts.Single(p => p.Stat == "motes").Amount);
     }
 }
