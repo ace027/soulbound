@@ -304,6 +304,9 @@ public static class Traits
 
     // ---- birthrights ------------------------------------------------------------------------------------------------
 
+    /// <summary>Hollow Core on the move, against the flow of a Core: more than any cast needs.</summary>
+    private const double FreshPlaces = 20;
+
     /// <summary>The birthrights that the game can deal and those that only their rules know (<see cref="GiftPowers"/>), before they awaken. Null for one without rules.</summary>
     public static SkillTraits? Of(ContentSet c, BirthrightDef b)
     {
@@ -322,6 +325,10 @@ public static class Traits
             // Rules only. A chosen critical blow a day is too little to show in a practice fight, and seconds that good things last longer belong to those things.
             "steady_hands" => ([], [Bonus("critical", V("moving"))]), "unbroken" => ([Families.Control], []), "hundred_hands" => ([Families.Trigger, Families.Damage], []), "loaded_dice" => ([Families.Damage], []), "iron_gut" => ([], []),
             "thick_blood" => ([Families.Shield], [.. new[] { "bleed", "poison" }.Select(x => new PassivePart { Does = "bonus", Stat = "takes_less", Amount = V("less"), Against = x })]), "slow_hourglass" => ([Families.Heal, Families.Shield, Families.Control], []),
+            "mote_sight" => ([Families.Reveal], []), "backlash_ward" or "fault_line" => ([], []), "spell_thief" => ([Families.Copy], []), "leyline_child" => ([], [Bonus("motes", V("flow") - 1)]),
+            "thrifty_weave" => ([], [new() { Does = "bonus", Stat = "cost", Flat = V("less") }]),
+            // The best case: it walks to a fresh place often enough that motes never run out, so only the smaller pool is left to feel.
+            "hollow_core" => ([Families.Conversion], [Bonus("core", V("share") - 1), Bonus("motes", FreshPlaces)]),
             _ => b.Playable ? ([], []) : null,
         };
         return made is not var (kinds, parts) ? null : new(b.Id, "birthright", "unique", "none", [], Sorted(kinds.Concat(parts.SelectMany(p => FamiliesOf(c, p)))), Buckets.Birthright) { Moves = moves, Parts = parts };

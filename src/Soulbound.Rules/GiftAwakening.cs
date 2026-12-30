@@ -46,6 +46,11 @@ public sealed class GiftRecord
     /// <summary>What it can do only so often in a day: the last in-game day of this life on which it did, and how often.</summary>
     public int UsedOn { get; set; } = -1;
     public int Uses { get; set; }
+    /// <summary>Fault Line: one aspect of each opposed pair that it weaves without a penalty. The first is rolled at birth.</summary>
+    public List<string> Faults { get; } = [];
+    /// <summary>Spell Thief: the spell it keeps, and the in-game day of this life on which it took it.</summary>
+    public string? Stolen { get; set; }
+    public int StolenOn { get; set; } = -1;
     /// <summary>Stubborn Heart: items used since the last fall.</summary>
     public int UsedWhileDown { get; set; }
     /// <summary>Anchor Point: allies who have used this mark.</summary>

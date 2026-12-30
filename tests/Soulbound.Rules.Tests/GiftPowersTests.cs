@@ -4,7 +4,7 @@ using static Soulbound.Rules.Tests.TestData;
 namespace Soulbound.Rules.Tests;
 
 /// <summary>The birthrights that only their rules know, before and after they awaken. Nothing in the game uses them yet.</summary>
-public class GiftPowersTests
+public partial class GiftPowersTests
 {
     private static readonly ContentSet C = Content;
     private static readonly double Day = SoulQuests.DayMinutes(Content);
@@ -25,7 +25,7 @@ public class GiftPowersTests
     /// <summary>Those whose form from birth needs something that doesn't exist, with what it is.</summary>
     private static readonly string[] Waiting = ["aspect_born", "bound_thread", "echo_reader", "fair_winds", "glimpse", "green_thumb", "hearthkeeper", "pathless", "teachers_gift", "truthtaste"];
     /// <summary>Those that this has rules for. They are dealt once they are connected.</summary>
-    private static readonly string[] RulesOnly = ["hundred_hands", "iron_gut", "loaded_dice", "slow_hourglass", "steady_hands", "thick_blood", "unbroken"];
+    private static readonly string[] RulesOnly = ["backlash_ward", "fault_line", "hollow_core", "hundred_hands", "iron_gut", "leyline_child", "loaded_dice", "mote_sight", "slow_hourglass", "spell_thief", "steady_hands", "thick_blood", "thrifty_weave", "unbroken"];
 
     [Fact]
     public void WhatWaitsIsNeverDealt()
