@@ -29,7 +29,7 @@ public sealed class SoulInTheDrift
     {
         _c = content; Soul = soul; Life = life; KilledBy = killedBy; EndedBy = endedBy;
         FirstDeath = soul.Lives == 0;
-        NewInCodex = life.Skills.Keys.Count(id => !soul.Codex.Contains(id));
+        NewInCodex = life.Skills.Keys.Count(id => !WillTechnique.IsBuilt(id) && !soul.Codex.Contains(id));
         (Earned, _, Death) = SoulEngine.EndLife(content, soul, life, killedBy);
         Finished = SoulQuests.End(soul, soul.Story, life, new(killedBy, endedBy, life.Growth)); _skills = new(content, soul.Story); DeathAgain = _skills.AgainFrom(soul, Death);   // what a finished quest gives helps this birth already
         Pool = content.Config.Assumed.Slice.Races.Where(content.Races.ContainsKey).Select(id => content.Races[id]).ToList();
