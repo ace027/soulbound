@@ -63,6 +63,15 @@ public class KeepingTests
         Assert.Equal(20, kills); Assert.InRange(undone, 0, 10); Assert.InRange(atOnce, 4, 8);
     }
 
+    /// <summary>A title is earned on the server. The player's own game says so once, and shows it.</summary>
+    [Fact]
+    public void ATitleReachesThePlayer()
+    {
+        var (t, s) = Set(); var ada = Enter(t, s, Ada); ada.Bot.Idle = true; Run(t, s, 1); var f = t.Region.Fighters[0]; var told = new List<string>(); t.Region.Told += (_, e) => { if (e.Kind == EventKind.Said && (Rules.Said)(int)e.B == Rules.Said.Titled) told.Add(e.Text); }; Assert.Null(Titles.Shown(ada.Link.Fight!.Life));
+        foreach (var beast in Given.Content.Creatures.Values.Where(c => c.Tags.Contains("beast")).Take(6)) f.Life.AddDistinct("species", beast.Id); f.Fight.Engage(Combat.MakeFoe(Given.Content, Given.Content.Creatures["dire_boar"], 1));   // it is nowhere near, so the fight ends by itself
+        Assert.True(Run(t, s, 30, () => Titles.Shown(ada.Link.Fight!.Life) == "monster_hunter")); Assert.Equal(["monster_hunter"], told); Assert.Contains("monster_hunter", s.Life(Ada)!.Titles);
+    }
+
     [Fact]
     public void WhileTheDatabaseIsAwayNothingIsShownAsEarned()
     {
