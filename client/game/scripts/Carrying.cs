@@ -56,7 +56,7 @@ public partial class Main
 
     private void OnFound(string what)
     {
-        _hud.Notice(what == "core" ? "core.dark" : "chest"); var (found, left) = _fight.Plunder(what == "core", _den?.Plan.Core); OnLoot(found, left, AtFeet());
+        if (what == "core") Unties(); else _hud.Notice("chest"); var (found, left) = _fight.Plunder(what == "core", _den?.Plan.Core); OnLoot(found, left, AtFeet());
     }
 
     private Vector3 AtFeet() => _player.Position with { Y = _player.Position.Y - Math.Max(0, _player.Lift) };

@@ -14,14 +14,14 @@ public sealed class Whereabouts
     public const double FoundWithin = 60;
 
     private readonly ContentSet _c; private readonly WorldGround _g; private readonly Dictionary<string, RegionDef> _regions = [];
-    private readonly List<(Findable What, bool Town, double X, double Z, double Radius)> _places = [];
+    private readonly List<(Findable What, bool Town, double X, double Z, double Radius, WorldPlace Place)> _places = [];
     private readonly string _home;
 
     public Whereabouts(ContentSet content, WorldGround ground)
     {
         _c = content; _g = ground; var patch = content.Lands.Rules.Ground.Patch; _home = content.Lands[patch.Land].Areas[(int)AreaKind.Haven];
-        foreach (var p in ground.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Dungeon or PlaceKind.Outpost))
-            _places.Add(p.Id == _home ? (new(p.Id, p.Land), true, ground.Home.X, ground.Home.Z, ground.Home.Radius) : (new(p.Id, p.Land), p.Kind == PlaceKind.Haven, p.X, p.Z, p.Radius));
+        foreach (var p in ground.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Dungeon or PlaceKind.Knot or PlaceKind.Outpost))
+            _places.Add(p.Id == _home ? (new(p.Id, p.Land), true, ground.Home.X, ground.Home.Z, ground.Home.Radius, p) : (new(p.Id, p.Land), p.Kind == PlaceKind.Haven, p.X, p.Z, p.Radius, p));
     }
 
     private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
@@ -45,9 +45,10 @@ public sealed class Whereabouts
     public bool InTown(double x, double z) => _places.Exists(p => p.Town && Off(x - p.X, z - p.Z) < p.Radius);
 
     /// <summary>What somebody finds by standing here, whether or not they know it already.</summary>
-    public IEnumerable<Findable> FoundFrom(double x, double z)
+    /// <param name="cores">Which dungeons have grown by now. Without it, only those that a world opens with.</param>
+    public IEnumerable<Findable> FoundFrom(double x, double z, Cores? cores = null, double age = 0)
     {
-        foreach (var p in _places) if (Off(x - p.X, z - p.Z) < p.Radius + FoundWithin) yield return p.What;
+        foreach (var p in _places) if ((p.Place.Kind != PlaceKind.Knot || cores?.Stands(p.Place, age) == true) && Off(x - p.X, z - p.Z) < p.Radius + FoundWithin) yield return p.What;
         if (AtHome(x, z) || !Ashore(x, z)) yield break;
         if (_g.AreaAt(x, z) is not { } area) yield return new(LandSet.Wellspring, LandSet.Wellspring);
         else if (area.Kind is not (AreaKind.Haven or AreaKind.Dungeon)) yield return new(area.Id, _g.LandAt(x, z));
