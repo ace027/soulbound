@@ -15,12 +15,16 @@ public sealed class WideSolids
     private const float Over = 42;
 
     private readonly SeedLand _land;
+    private readonly Func<float, float, float> _height;
+    private readonly ILookup<(int, int), (Hull Hull, Matrix4x4 Stands)> _built;
     private readonly ConcurrentDictionary<(int, int), Lazy<Solids>> _squares = [];
     private readonly Dictionary<(int, int), List<Ford>> _fords = [];
 
-    public WideSolids(SeedLand land)
+    /// <param name="height">The bare ground at a place of the game.</param>
+    /// <param name="built">What people built out there, and where it stands.</param>
+    public WideSolids(SeedLand land, Func<float, float, float> height, IEnumerable<(Hull Hull, Matrix4x4 Stands)> built)
     {
-        _land = land;
+        _land = land; _height = height; _built = built.SelectMany(b => Squares(new Vector2(b.Stands.M41, b.Stands.M43) - new Vector2(Over), new Vector2(b.Stands.M41, b.Stands.M43) + new Vector2(Over)).Select(k => (k, b))).ToLookup(x => x.k, x => x.b);
         foreach (var f in land.Earth.Fords) { var at = land.Here(f.X, f.Z); if (at.DistanceTo(Patch.Middle) < land.Earth.Patch.Radius) continue; foreach (var k in Squares(at - new Vector2(Over), at + new Vector2(Over))) { if (!_fords.TryGetValue(k, out var here)) _fords[k] = here = []; here.Add(f); } }
     }
 
@@ -38,11 +42,12 @@ public sealed class WideSolids
         var trunks = new List<Solids.Trunk>(); var rocks = new List<Solids.Rock>();
         foreach (var t in WorldScenery.In(_land.Earth, k.X, k.Z))
         {
-            if (t.Solid <= 0) continue; var at = _land.Here(t.X, t.Z); var y = _land.Height(at.X, at.Y); var r = (float)t.Solid;
+            if (t.Solid <= 0) continue; var at = _land.Here(t.X, t.Z); var y = _height(at.X, at.Y); var r = (float)t.Solid;
             if (t.Kind == ThingKind.Rock) rocks.Add(new(new(at.X, y + 0.25f * r, at.Y), r)); else trunks.Add(new(new(at.X, y - 1, at.Y), r, 6));
         }
         var hulls = new List<Hull>(); var built = new List<Solids.Built>();
-        foreach (var f in _fords.GetValueOrDefault(k) ?? []) { var bridge = Bridge.Over(f, _land, _land.Height); foreach (var deck in bridge.Decks()) { built.Add(new(hulls.Count, bridge.Stands)); hulls.Add(deck); } }
+        foreach (var f in _fords.GetValueOrDefault(k) ?? []) { var bridge = Bridge.Over(f, _land, _height); foreach (var deck in bridge.Decks()) { built.Add(new(hulls.Count, bridge.Stands)); hulls.Add(deck); } }
+        foreach (var (hull, stands) in _built[k]) { built.Add(new(hulls.Count, stands)); hulls.Add(hull); }
         return new(hulls, built, trunks, rocks);
     }
 

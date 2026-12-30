@@ -45,6 +45,9 @@ public partial class Main
         List("wares", [.. _wares.All.Select(w => $"{{ \"id\": {Text(w.Place.Id)}, \"at\": [{N(w.At.X)}, {N(w.At.Y)}, {N(w.At.Z)}] }}")]);
         List("people", [.. _folk.Own.Select(p => { string Spot(Soulbound.World.Post s) => $"[{N(s.At.X)}, {N(s.At.Y)}, {N(s.Facing)}]"; var r = p.Rounds; return $"{{ \"id\": {Text(p.Def.Id)}, \"day\": {Spot(r.Day)}, \"evening\": {Spot(r.Evening)}, \"night\": {Spot(r.Night)}, \"ways\": [{string.Join(", ", r.Ways.Select(w => $"[{string.Join(", ", w.Points.Select(q => At(new Vector2(q.X, q.Y))))}]"))}] }}"; })]);
         List("posts", [.. Posts.Select(At)]); Line("raidFrom", At(RaidFrom));
+        // To the last bit, because the dice that plant the woods ask for them.
+        static string R(float v) => v.ToString("R", CultureInfo.InvariantCulture);
+        List("built", [.. _world.Solid.Take(_world.Built).Select(o => $"[{R(o.At.X)}, {R(o.At.Y)}, {R(o.Radius)}]")]);
         // One long list, but one to a line, so that a change to the land is easy to read.
         List("solid", [.. _world.Solid.Where(o => o.At.DistanceTo(Land.Middle) < Land.PlayRadius + 8).Select(o => $"[{N(o.At.X)}, {N(o.At.Y)}, {N(o.Radius)}]")], last: true);
         File.WriteAllText(file, s.Append("}\n").ToString()); var solid = SolidThings(); var walls = Path.ChangeExtension(file, ".solid"); using (var to = File.Create(walls)) solid.Write(to); GD.Print($"The map is in {file}, and what is solid in {walls}: {solid.Houses.Count} things of {solid.Hulls.Count} shapes, {solid.Trunks.Count} trunks and {solid.Rocks.Count} rocks."); Closing.Quit(GetTree(), await SameGround(walls) ? 0 : 1);
