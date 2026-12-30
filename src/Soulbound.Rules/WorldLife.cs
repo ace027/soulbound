@@ -31,6 +31,7 @@ public sealed class FillRules
     public double PeacefulFind { get; set; }
     /// <summary>Fish of the sea. All others live in rivers.</summary>
     public string[] SeaFish { get; set; } = [];
+    public ShoreRules Shore { get; set; } = new();
     public SnareRules Snares { get; set; } = new();
     /// <summary>The groups on the hand-made ground around Dawnwick, the same in every world. The seed puts none there.</summary>
     public List<HomeGroup> AroundHome { get; set; } = [];
@@ -38,6 +39,19 @@ public sealed class FillRules
 
 /// <summary>A group on the hand-made ground. Its place is in meters from the middle of that ground.</summary>
 public sealed record HomeGroup(string Creature, int Level, int Count, double X, double Z);
+
+/// <summary>Creatures of the sea, which live where it begins and never go far inland. Distances are in meters.</summary>
+public sealed class ShoreRules
+{
+    /// <summary>They live nowhere else.</summary>
+    public string[] Always { get; set; } = [];
+    /// <summary>They live there where the coast is near, and inland elsewhere.</summary>
+    public string[] Near { get; set; } = [];
+    /// <summary>They stand at most this far from the water.</summary>
+    public double Home { get; set; }
+    /// <summary>And go no farther from it than this.</summary>
+    public double Farthest { get; set; }
+}
 
 /// <summary>Whose camps have snares around them. Distances are in meters.</summary>
 public sealed class SnareRules
@@ -54,7 +68,11 @@ public sealed class SnareRules
 
 /// <summary>Creatures of one kind that stand together. The number is the same for the same seed on every machine.</summary>
 /// <param name="Area">The area of the land, or the outpost they live in.</param>
-public sealed record WorldGroup(int Number, string Creature, int Level, int Count, string Land, string Area, double X, double Z);
+public sealed record WorldGroup(int Number, string Creature, int Level, int Count, string Land, string Area, double X, double Z)
+{
+    /// <summary>It lives by the sea and stays there, see <see cref="ShoreRules"/>.</summary>
+    public bool Shore { get; init; }
+}
 
 /// <summary>A spot where something can be gathered.</summary>
 /// <param name="OneSpot">Its area has no other spot of it.</param>
@@ -117,12 +135,16 @@ public sealed class WorldLife
     private void PlaceGroups()
     {
         var world = _g.World; int wide = (int)(_g.Width / _r.GroupSquare) + 1, deep = (int)(_g.Depth / _r.GroupSquare) + 1; var living = _cells.Keys.ToDictionary(a => a, a => Areas.Living(_c, Areas.Of(_c, a)).Where(d => d.Creature.Tier != "calamity").ToList());
+        var beach = new Dictionary<int, List<(double X, double Z)>>(); foreach (var s in Shore()) { var n = (int)(s.Z / _r.GroupSquare) * wide + (int)(s.X / _r.GroupSquare); if (!beach.TryGetValue(n, out var here)) beach[n] = here = []; here.Add(s); }
         for (var n = 0; n < wide * deep; n++) for (var t = 0; t < Tries; t++)
             {
                 double x = (n % wide + Draw("group.x", n, t)) * _r.GroupSquare, z = (n / wide + Draw("group.z", n, t)) * _r.GroupSquare; if (AreaOn(x, z) is not { } area) continue;
                 if (Draw("group.held", n, 0) >= (area.Kind == AreaKind.Haven ? _r.HeldAtHaven : _r.Held)) break;
-                var kinds = living[area.Id]; if (kinds.Count == 0) break; var who = Pick(kinds, Draw("group.kind", n, 0)); if (!Room(x, z, who.Creature, area)) continue;
-                Stand(n, who, area.Id, _g.LandAt(x, z), Out(area, x, z), x, z); break;
+                var kinds = living[area.Id]; if (kinds.Count == 0) break; var who = Pick(kinds, Draw("group.kind", n, 0)); var by = false;
+                if (_r.Shore.Near.Contains(who.Creature.Id) && beach.TryGetValue(n, out var spots) && spots.Where(s => Free(s, who.Creature, area.Id)).ToList() is { Count: > 0 } free) { (x, z) = free[(int)(Draw("group.shore", n, 0) * free.Count)]; by = true; }
+                else if (_r.Shore.Always.Contains(who.Creature.Id)) { if (Nearest(who.Creature, area.Id, x, z) is not { } s) break; (x, z) = s; by = true; }
+                else if (!Room(x, z, who.Creature, area)) continue;
+                Stand(n, who, area.Id, _g.LandAt(x, z), Out(area, x, z), x, z, by); break;
             }
         // every kind of an area is somewhere in it, and so are the two dragons that a world has once
         foreach (var (id, kinds) in living.OrderBy(k => k.Key, StringComparer.Ordinal)) foreach (var who in kinds) if (!Handmade(id) && !_groups.Exists(g => g.Area == id && g.Creature == who.Creature.Id)) Add(who, id);
@@ -167,6 +189,28 @@ public sealed class WorldLife
         return _g.AreaAt(x, z);
     }
 
+    private bool Free((double X, double Z) s, CreatureDef who, string? area) => AreaOn(s.X, s.Z) is { } a && (area is null || a.Id == area) && Room(s.X, s.Z, who, a) && !_groups.Exists(g => Off(g.X - s.X, g.Z - s.Z) < 50);
+    /// <summary>The free spot by the sea that is nearest, in its own area if there is one.</summary>
+    /// <param name="abroad">Where its land has no free shore at all, the next land's will do. Five of 228 worlds with a Saltmarch need that.</param>
+    private (double X, double Z)? Nearest(CreatureDef who, string area, double x, double z, bool abroad = false)
+    {
+        var land = _g.World.Lands.First(l => l.Areas.Any(a => a.Id == area)).Id; foreach (var own in (string?[])[area, null]) foreach (var s in Shore().OrderBy(s => Off(s.X - x, s.Z - z))) if (_g.LandAt(s.X, s.Z) == land && Free(s, who, own)) return s;
+        return !abroad ? null : Shore().OrderBy(s => Off(s.X - x, s.Z - z)).Where(s => Free(s, who, null)).Select(s => ((double, double)?)s).FirstOrDefault();
+    }
+    private List<(double X, double Z)>? _shore;
+    /// <summary>Dry spots just above the water of the sea, about one for each stretch of the coast as long as a cell of the map.</summary>
+    private List<(double X, double Z)> Shore()
+    {
+        if (_shore is not null) return _shore; _shore = []; if (_g.World.IsDepths) return _shore;
+        foreach (var (x, z, _) in Shallows())
+        {
+            (double X, double Z)? best = null; var near = double.MaxValue;
+            foreach (var (sin, cos) in Compass) for (var k = 2; k <= 16; k++) if (k * 2 < near && _g.Standable(x + cos * k * 2, z + sin * k * 2)) { near = k * 2; best = (x + cos * near, z + sin * near); }
+            if (best is { } b && Compass.Any(c => _g.Height(b.X + c.Item2 * (_r.Shore.Home - 1), b.Z + c.Item1 * (_r.Shore.Home - 1)) < -.1)) _shore.Add(b);
+        }
+        return _shore;
+    }
+
     /// <summary>In a haven's area the one stronger kind lives only in the outer half.</summary>
     private bool Room(double x, double z, CreatureDef who, MapArea area) => _g.Standable(x, z) && !_jetties.Exists(j => Off(j.X - x, j.Z - z) < 45) && _g.WayGap(x, z, Strong(who) ? _r.StrongFromWay : _r.FromWay) is null && !(area.Kind == AreaKind.Haven && who.Tier != "lesser" && Out(area, x, z) < .5);
     private static bool Strong(CreatureDef who) => who.Tier is "elite" or "champion" or "calamity";
@@ -183,10 +227,10 @@ public sealed class WorldLife
         var r = c.Areas.Rules.Fill; var many = who.Behavior == "swarm" ? r.Swarm : Strong(who) ? [1, 1] : r.Pack; return many[0] + (int)(draw * (many[1] - many[0] + 1));
     }
 
-    private void Stand(int number, Dweller who, string area, string land, double outside, double x, double z)
+    private void Stand(int number, Dweller who, string area, string land, double outside, double x, double z, bool shore = false)
     {
         var alone = who.Lowest == _c.Areas.Rules.LonelyLevels[0] && who.Creature.Tier == "common";
-        _groups.Add(new(number, who.Creature.Id, who.LevelAt(outside), alone ? 1 : HowMany(_c, who.Creature, Draw("group.many", number, 0)), land, area, x, z));
+        _groups.Add(new(number, who.Creature.Id, who.LevelAt(outside), alone ? 1 : HowMany(_c, who.Creature, Draw("group.many", number, 0)), land, area, x, z) { Shore = shore });
     }
 
     /// <param name="lair">Meters around it on which it fights. They are dry and as level as its area allows.</param>
@@ -194,6 +238,7 @@ public sealed class WorldLife
     {
         var number = _extra++; bool Good(double x, double z, MapArea a) => Room(x, z, who.Creature, a) && !_groups.Exists(g => Off(g.X - x, g.Z - z) < 50);
         (double, double, MapArea)? at = null; if (lair > 0) foreach (var most in (double[])[7, 14, 28]) at ??= Somewhere(number, area, (x, z, a) => Good(x, z, a) && Level(x, z, lair, most));
+        if (_r.Shore.Always.Contains(who.Creature.Id)) { var home = _g.Places.First(p => p.Id == area); if (Nearest(who.Creature, area, home.X, home.Z, true) is var (sx, sz) && AreaOn(sx, sz) is { } on) Stand(number, who, area, _g.LandAt(sx, sz), on.Id == area ? Out(on, sx, sz) : 1, sx, sz, true); return; }
         if ((at ?? Somewhere(number, area, Good)) is var (x, z, a)) Stand(number, who, area, _g.LandAt(x, z), a.Id == area ? Out(a, x, z) : 1, x, z);
     }
 

@@ -33,8 +33,8 @@ public sealed class SoulInTheDrift
         _c = content; Soul = soul; Life = life; KilledBy = killedBy; EndedBy = endedBy;
         FirstDeath = soul.Lives == 0;
         NewInCodex = life.Skills.Keys.Count(id => !WillTechnique.IsBuilt(id) && !soul.Codex.Contains(id));
-        (Earned, _, Death) = SoulEngine.EndLife(content, soul, life, killedBy);
-        Finished = SoulQuests.End(soul, soul.Story, life, new(killedBy, endedBy, life.Growth)); _skills = new(content, soul.Story); DeathAgain = _skills.AgainFrom(soul, Death);   // what a finished quest gives helps this birth already
+        OathsKept = life.Vows.Complete(soul); (Earned, _, Death) = SoulEngine.EndLife(content, soul, life, killedBy);   // the title of whoever kept one counts for the soul already
+        Finished = SoulQuests.End(soul, soul.Story, life, new(killedBy, endedBy, life.Growth, OathsKept)); _skills = new(content, soul.Story); DeathAgain = _skills.AgainFrom(soul, Death);   // what a finished quest gives helps this birth already
         Pool = content.Config.Assumed.Slice.Races.Where(content.Races.ContainsKey).Select(id => content.Races[id]).ToList();
 
         // Echoes of echoes are not offered, as in the simulator. The death imprint is already free, so it isn't sold again.
@@ -58,6 +58,8 @@ public sealed class SoulInTheDrift
     public DeathImprint? Death { get; }
     /// <summary>With Deathwalker: the tag that a death leaves affinity for on top of <see cref="Death"/>.</summary>
     public string? DeathAgain { get; }
+    /// <summary>The oaths this life kept to its end, with what they named: "one_flame:fire".</summary>
+    public IReadOnlyList<string> OathsKept { get; }
     /// <summary>The soul quests that this life finished.</summary>
     public IReadOnlyList<SoulQuestDef> Finished { get; }
     /// <summary>With Wanderer's Soul: the bodies to choose from, once they are drawn. See <see cref="Draw"/>.</summary>
