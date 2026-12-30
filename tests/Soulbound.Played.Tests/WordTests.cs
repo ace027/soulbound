@@ -21,7 +21,7 @@ public class WordTests
         }
         private void Still() { foreach (var b in Region.Beasts) b.NextAttack = 1e9; }
         public void Pass(double seconds) { for (var end = Region.Now + seconds; Region.Now < end;) { Region.Step(); Still(); One.Stands(Region.Now); Other.Stands(Region.Now); } }
-        public void Does(Press what, string skill = "", byte at = Input.Nobody) { Region.Step(); Other.Stands(Region.Now); One.Stands(Region.Now, new Input(++_presses, what, Region.Now, at, skill, default)); }
+        public void Does(Press what, string skill = "", ushort at = Input.Nobody) { Region.Step(); Other.Stands(Region.Now); One.Stands(Region.Now, new Input(++_presses, what, Region.Now, at, skill, default)); }
         public IEnumerable<Event> Told(Fighter f, EventKind kind) => Heard.Where(h => h.To == f && h.Heard.Kind == kind).Select(h => h.Heard);
         public int Refused(Press what) => Region.RefusedPresses.GetValueOrDefault(what);
     }

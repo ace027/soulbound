@@ -228,7 +228,7 @@ public static class Packets
     {
         var number = r.ReadUInt32(); var last = r.ReadInt32(); var moved = r.ReadInt32(); var now = new Spot(r.ReadDouble(), Pair(r), r.ReadSingle(), r.ReadSingle()); int n = r.ReadByte(); if (n > MostPresses) throw new FormatException();
         var presses = new Input[n];
-        for (var i = 0; i < n; i++) { var p = new Input(r.ReadInt32(), (Press)r.ReadByte(), r.ReadDouble(), r.ReadByte()); if (Named(p.What)) p = p with { Skill = r.ReadString() }; presses[i] = Placed(p.What) ? p with { To = Pair(r) } : p; }
+        for (var i = 0; i < n; i++) { var p = new Input(r.ReadInt32(), (Press)r.ReadByte(), r.ReadDouble(), r.ReadUInt16()); if (Named(p.What)) p = p with { Skill = r.ReadString() }; presses[i] = Placed(p.What) ? p with { To = Pair(r) } : p; }
         return (number, last, moved, now, presses);
     }
 
