@@ -135,27 +135,27 @@ public static class Titles
     // ---- what the title on show gives. Whoever connects one of these asks it where the number is worked out. -----------
 
     private static TitleBonus? Bonus(LifeState l) => Shown(l) is { } id ? l.Content.Titles[id].Bonus : null;
-    /// <summary>How much every bonus is.</summary>
-    public static double Share(LifeState l) => l.Content.Config.Spec.PowerBudgets.PassiveBonusCap["title"];
-    private static double More(LifeState l, Func<TitleBonus, bool> applies) => Bonus(l) is { } b && applies(b) ? 1 + Share(l) : 1;
+    /// <summary>How much every bonus is. <paramref name="soul"/>, here and below, is what the soul's skills say, if they are connected: Bloodline Memory makes the title that was carried over stronger.</summary>
+    public static double Share(LifeState l, SoulSkills? soul = null) => l.Content.Config.Spec.PowerBudgets.PassiveBonusCap["title"] * (soul?.TitleTimes(Shown(l)) ?? 1);
+    private static double More(LifeState l, SoulSkills? soul, Func<TitleBonus, bool> applies) => Bonus(l) is { } b && applies(b) ? 1 + Share(l, soul) : 1;
 
     /// <summary>What the title on show does to a blow against this foe.</summary>
-    public static double DamageMultiplier(LifeState l, Foe foe) => More(l, b => b.Against switch
+    public static double DamageMultiplier(LifeState l, Foe foe, SoulSkills? soul = null) => More(l, soul, b => b.Against switch
     {
         null => false, "higher_level" => foe.Level > l.LifeLevel, "calamity_dragonkin" => foe.Def is { Family: "dragonkin", Tier: "calamity" }, var kind => foe.Def.Family == kind || foe.Def.Tags.Contains(kind),
     });
     /// <summary>What is left of a blow with these tags. It counts as a resistance, so the cap on mitigation holds for it too.</summary>
-    public static double DamageTaken(LifeState l, IEnumerable<string> tags, bool breath = false) => Bonus(l)?.Resists is { } what && (what == "breath" ? breath : tags.Contains(what)) ? 1 - Share(l) : 1;
+    public static double DamageTaken(LifeState l, IEnumerable<string> tags, bool breath = false, SoulSkills? soul = null) => Bonus(l)?.Resists is { } what && (what == "breath" ? breath : tags.Contains(what)) ? 1 - Share(l, soul) : 1;
     /// <summary>The chance of a material from this creature.</summary>
-    public static double LootChance(LifeState l, Foe foe) => More(l, b => b.Loot is { } tag && foe.Def.Tags.Contains(tag));
-    public static double Speed(LifeState l, bool swimming, bool night) => More(l, b => b.Faster == "water" && swimming || b.Faster == "night" && night);
-    public static double WillGain(LifeState l, bool outnumbered) => More(l, b => b.WillOutnumbered && outnumbered);
+    public static double LootChance(LifeState l, Foe foe, SoulSkills? soul = null) => More(l, soul, b => b.Loot is { } tag && foe.Def.Tags.Contains(tag));
+    public static double Speed(LifeState l, bool swimming, bool night, SoulSkills? soul = null) => More(l, soul, b => b.Faster == "water" && swimming || b.Faster == "night" && night);
+    public static double WillGain(LifeState l, bool outnumbered, SoulSkills? soul = null) => More(l, soul, b => b.WillOutnumbered && outnumbered);
     /// <summary>For gains only. A loss is never made larger or smaller.</summary>
-    public static double StandingGain(LifeState l) => More(l, b => b.Standing);
+    public static double StandingGain(LifeState l, SoulSkills? soul = null) => More(l, soul, b => b.Standing);
     /// <summary>From how much of a deed on a hint is shown.</summary>
-    public static double HintsFrom(LifeState l, double usually) => Bonus(l)?.Hints == true ? usually - Share(l) : usually;
+    public static double HintsFrom(LifeState l, double usually, SoulSkills? soul = null) => Bonus(l)?.Hints == true ? usually - Share(l, soul) : usually;
     /// <summary>What an oath's own bonus grows by: 0.05 makes 1.5 into 1.55.</summary>
-    public static double OathMore(LifeState l) => Bonus(l)?.Oaths == true ? Share(l) : 0;
+    public static double OathMore(LifeState l, SoulSkills? soul = null) => Bonus(l)?.Oaths == true ? Share(l, soul) : 0;
 }
 
 /// <summary>What one world has of the things a deed counts. Every deed that counts kinds, lands or places asks for a number "or all that this world has", so no world makes one impossible.</summary>

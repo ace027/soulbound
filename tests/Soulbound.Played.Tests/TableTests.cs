@@ -18,6 +18,7 @@ public class TableTests
     {
         var c = ContentSet.Load(Given.Data); c.Lands.Rules.DrawCounts = true; var region = new PlayedRegion(c, Given.Map, 1);
         var known = new[] { "human", "elf" }.Select(race => region.Join(race, region.NewLife(race)).Fight.Life.World!.Skills).ToList(); Assert.NotNull(known[0]); Assert.Equal(known[0], known[1]);
+        var back = region.NewLife("human"); back.World = new LifeWorld(region.Fighters[0].Fight.Life.World!.Seed, 1) { Skills = KnownSkills.Of([1, 2]) }; Assert.Equal(KnownSkills.Of([1, 2]), region.Join("back", back).Fight.Life.World!.Skills);   // a life that comes back keeps what it was drawn with
     }
 
     [Fact]

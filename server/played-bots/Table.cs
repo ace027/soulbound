@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using Soulbound.Accounts;
 using Soulbound.Played;
 using Soulbound.Rules;
 
@@ -33,6 +35,10 @@ public sealed class Seat
     /// <summary>What this machine's clock shows more than the server's. Nothing may rely on it.</summary>
     public double ClockAhead { get; init; }
     public double NextFrame { get; set; }
+    internal ContentSet Content { get; set; } = null!;
+    internal string Race { get; set; } = "human";
+    /// <summary>The right to enter, for a table whose souls are kept.</summary>
+    public Entered? Entry { get; init; }
     /// <summary>A new address each time the game is started.</summary>
     public int Address { get; set; }
     public bool Playing { get; set; } = true;
@@ -41,6 +47,8 @@ public sealed class Seat
     public List<double> HitWaits { get; } = [];
     private readonly Queue<double> _swings = new();
     public int PlacedBack { get; set; }
+    /// <summary>All experience this player was told of.</summary>
+    public double Paid { get; private set; }
     /// <summary>Presses that began here but not on the server.</summary>
     public int Refused { get; private set; }
     /// <summary>How often each skill, arrow or swing landed.</summary>
@@ -52,11 +60,13 @@ public sealed class Seat
 
     internal void Frame(double now)
     {
+        if (Link.Unborn) Link.Wish = Bot.Wishes(Content, Link, Race);
         var here = now + ClockAhead; var dt = Link.Pass(here); if (!Link.Ready) return;
         while (Link.Happened.TryDequeue(out var e))
             switch (e.Kind)
             {
                 case EventKind.Hit: Hits[e.Text] = Hits.GetValueOrDefault(e.Text) + 1; break;
+                case EventKind.Paid: Paid += e.A; break;
                 case EventKind.Refused: Refused++; break;
                 case EventKind.Moved: Body.Place(new(e.A, e.B)); PlacedBack++; break;
                 case EventKind.Blow: var (came, ago) = e.Blow(Link.Time); Link.Fight!.ShowBlow(came, ago); Blows[came.Outcome] = Blows.GetValueOrDefault(came.Outcome) + 1; if (e.Who < Link.Beasts.Count) Body.Take(came.Outcome, Link.Beasts[e.Who].At); break;
@@ -83,28 +93,55 @@ public sealed class Table
     private int _addresses;
 
     public double Now { get; private set; }
-    public PlayedRegion Region { get; }
-    public Host<int> Host { get; }
+    public PlayedRegion Region { get; private set; }
+    public Host<int> Host { get; private set; }
     public List<Seat> Seats { get; } = [];
     /// <summary>Screens that didn't show what the server knew.</summary>
     public int Different { get; private set; }
     public int Compared { get; private set; }
 
-    public Table(ContentSet content, Map map, Network network, ulong seed, params string[] also)
+    private readonly ulong _seed;
+    private readonly string[] _also;
+    private readonly ISouls? _souls;
+    private int _servers;
+
+    public Table(ContentSet content, Map map, Network network, ulong seed, params string[] also) : this(content, map, network, seed, null, also) { }
+
+    /// <param name="souls">Where the souls of the players are kept. Null gives everybody a test life.</param>
+    public Table(ContentSet content, Map map, Network network, ulong seed, ISouls? souls, string[]? also = null)
     {
-        _content = content; _map = map; _network = network; _way = new SavedLuck(seed * 31 + 9); Region = new PlayedRegion(content, map, seed) { Also = also };
-        Host = new Host<int>(Region, (to, bytes) => Post(false, to, bytes), new SavedLuck(seed * 17 + 3));
+        _content = content; _map = map; _network = network; _seed = seed; _also = also ?? []; _souls = souls; _way = new SavedLuck(seed * 31 + 9); Time = new(this); Restart();
     }
 
-    public Seat Sit(string name, string race, ulong seed, bool good)
+    /// <summary>The server is gone from one moment to the next, and another one begins in its place. It knows only what was kept.</summary>
+    [MemberNotNull(nameof(Region), nameof(Host))]
+    public void Restart()
     {
-        var seat = new Seat { Name = name, Ticket = seed * 2 + 1, Bot = new Bot(seed * 13 + 1, good), ClockAhead = _way.NextDouble() * 1000, NextFrame = Now + _way.NextDouble() * Frame }; Seats.Add(seat); Start(seat, race); return seat;
+        var number = _servers++; Region = new PlayedRegion(_content, _map, _seed + (ulong)number * 1000) { Also = _also }; _began = Now; _truth.Clear(); _arrived.Clear();
+        Host = new Host<int>(Region, (to, bytes) => { if (number == _servers - 1) Post(false, to, bytes); }, new SavedLuck((_seed + (ulong)number * 1000) * 17 + 3), souls: _souls, time: Time);
+    }
+    private double _began;
+
+    /// <summary>The table's own time, as if it were real.</summary>
+    public Pretended Time { get; }
+    public sealed class Pretended(Table table) : TimeProvider
+    {
+        /// <summary>Seconds nobody plays, added at once.</summary>
+        public double Skipped { get; set; }
+        public override long TimestampFrequency => 1_000_000;
+        public override long GetTimestamp() => (long)((table.Now + Skipped) * TimestampFrequency);
+        public override DateTimeOffset GetUtcNow() => new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddSeconds(table.Now + Skipped);
+    }
+
+    public Seat Sit(string name, string race, ulong seed, bool good, Entered? entry = null)
+    {
+        var seat = new Seat { Name = name, Ticket = seed * 2 + 1, Entry = entry, Bot = new Bot(seed * 13 + 1, good), ClockAhead = _way.NextDouble() * 1000, NextFrame = Now + _way.NextDouble() * Frame }; Seats.Add(seat); Start(seat, race); return seat;
     }
 
     /// <summary>Start this player's game, which knows nothing yet.</summary>
     public void Start(Seat seat, string race)
     {
-        seat.Address = ++_addresses; seat.Link = new Link(_content, _map, seat.Ticket, seat.Name, race); seat.Body = new Body(seat.Link, _map); seat.Playing = true; seat.NextFrame = Math.Max(seat.NextFrame, Now);
+        seat.Address = ++_addresses; seat.Content = _content; seat.Race = race; seat.Link = new Link(_content, _map, seat.Ticket, seat.Name, race); seat.Body = new Body(seat.Link, _map); seat.Playing = true; seat.NextFrame = Math.Max(seat.NextFrame, Now);
         seat.Link.Looked += s => { Compared++; if (!_truth.TryGetValue(s.Update, out var t) || !t.Same(s)) Different++; };
     }
 
@@ -129,11 +166,11 @@ public sealed class Table
         var end = Now + seconds;
         while (Now < end)
         {
-            var step = (Region.Steps + 1) * PlayedRegion.Seconds; var seat = Seats.Where(s => s.Playing).MinBy(s => s.NextFrame); var frame = seat?.NextFrame ?? double.MaxValue;
+            var step = _began + (Region.Steps + 1) * PlayedRegion.Seconds; var seat = Seats.Where(s => s.Playing).MinBy(s => s.NextFrame); var frame = seat?.NextFrame ?? double.MaxValue;
             Now = Math.Min(step, frame); Deliver();
             if (step <= frame)
             {
-                foreach (var (address, bytes, at) in _arrived) Host.Receive(address, bytes, at); _arrived.Clear();
+                foreach (var (address, bytes, at) in _arrived) Host.Receive(address, bytes, at - _began, Seats.Find(s => s.Address == address)?.Entry is { } entry ? new(entry) : null); _arrived.Clear();
                 // Whoever looks a second later compares with this.
                 Host.Step(); _truth[Region.Steps] = Host.Last!; _truth.Remove(Region.Steps - 40); if (until?.Invoke() == true) return true;
             }

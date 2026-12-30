@@ -195,6 +195,9 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
         return Deal = Birthrights.Deal(content, soul, Race, new PastLife(null, null, _answers.Values.SelectMany(a => a.Groups).ToList()), rng);
     }
 
+    /// <summary>For a game that only shows what a server has dealt.</summary>
+    public void Shown(string race, BirthrightDeal deal) { Race = Races.Single(r => r.Id == race); Deal = deal; }
+
     public LifeState BeBorn(string birthright, double clockMinutes)
     {
         if (Race is null || Deal is null) throw new InvalidOperationException("choose a race first");

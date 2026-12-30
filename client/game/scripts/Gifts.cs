@@ -185,7 +185,7 @@ var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.
         return true;
     }
 
-    private bool Rewind() { var then = _fight.Time - _fight.Value("seconds"); var (time, at) = _path.LastOrDefault(p => p.Time <= then, _path[0]); return GoBack(at, time); }
+    private bool Rewind() { if (_path.Count == 0) return false; var then = _fight.Time - _fight.Value("seconds"); var (time, at) = _path.LastOrDefault(p => p.Time <= then, _path[0]); return GoBack(at, time); }
 
     /// <summary>Back the way the player came. A door that has shut since, or a wall, stops it.</summary>
     private bool GoBack(Vector3 to, double since)
