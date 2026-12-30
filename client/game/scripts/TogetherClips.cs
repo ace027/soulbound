@@ -18,7 +18,7 @@ namespace Soulbound.Game;
 /// </summary>
 public sealed class Pair : IDisposable
 {
-    public enum Cue : byte { Play, Wait, Walk, Guard, Stand }
+    public enum Cue : byte { Play, Wait, Walk, Guard, Stand, Cast, Into }
 
     private readonly TcpClient _line; private readonly BinaryReader _in; private readonly BinaryWriter _out;
     private readonly Link _link; private readonly Host<int>? _host; private readonly Queue<byte[]> _come = new(); private readonly List<byte[]>[] _sent = [[], [], []]; private byte[]? _says;
@@ -34,12 +34,13 @@ public sealed class Pair : IDisposable
     public bool End { get; set; }
     public int Seat { get; }
 
-    public Pair(int seat, int port, ContentSet content, Link link)
+    /// <param name="also">Skills that both lives begin with.</param>
+    public Pair(int seat, int port, ContentSet content, Link link, params string[] also)
     {
         Seat = seat; _link = link;
         if (seat == 1)
         {
-            Region = new PlayedRegion(content, Map.Load(), 1); _host = new Host<int>(Region, (to, bytes) => _sent[to].Add(bytes), new Random(5));
+            Region = new PlayedRegion(content, Map.Load(), 1) { Also = also }; _host = new Host<int>(Region, (to, bytes) => _sent[to].Add(bytes), new Random(5));
             var door = new TcpListener(IPAddress.Loopback, port); door.Start(); _line = door.AcceptTcpClient(); door.Stop();
         }
         else for (var tries = 0; ; tries++) try { _line = new TcpClient(); _line.Connect(IPAddress.Loopback, port); break; } catch (SocketException) when (tries < 600) { System.Threading.Thread.Sleep(200); }
@@ -75,10 +76,10 @@ public partial class Main
         {
             var parts = what.Split(':'); float? seconds = parts.Length > 1 ? float.Parse(parts[1], CultureInfo.InvariantCulture) : null; var seat = int.Parse(Asked("--seat") ?? throw new ArgumentException("--seat=1 or --seat=2 says which of the two this is."));
             _tryGifts = true; _playFor = 1e9; _bot = new Bot((ulong)(seat == 1 ? 3 : 8), good: parts[0] == "two-guard"); await Frame(); BeginTogether("the server");
-            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!); RenderingServer.RenderLoopEnabled = false;
+            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] == "two-steam" ? ["ember_bolt", "tide_bolt"] : []); RenderingServer.RenderLoopEnabled = false;
             await (parts[0] switch
             {
-                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 15, Falls()), "two-coin" => Both(seconds ?? 12, Wins()), "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true),
+                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 15, Falls()), "two-coin" => Both(seconds ?? 12, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             _pair.Dispose(); Closing.Quit(GetTree());
@@ -114,10 +115,14 @@ public partial class Main
         {
             // A few steps back, with the shield up when it comes near.
             case Pair.Cue.Wait: if (foe is null) return new Intent(); var gap = foe.Position.DistanceTo(_player.Position); return gap < 4.5f ? new Intent { Move = -Toward(foe.Position) * 0.8f } : gap < 6 ? new Intent() : new Intent { Move = Toward(foe.Position) * 0.6f };
+            // One of them has fire, the other one water.
+            case Pair.Cue.Cast: return foe is null ? new Intent() : foe.BlowIn is < 0.4f && foe.Position.DistanceTo(_player.Position) < 4 ? new Intent { Guard = true, Aim = Toward(foe.Position) } : new Intent { Skill = _fight.Casting || _bolts.Flying > 0 ? 0 : Slot(_pair.Seat == 1 ? "ember_bolt" : "tide_bolt"), Aim = Toward(foe.Position) };
+            case Pair.Cue.Into: return foe is null ? new Intent() : foe.Position.DistanceTo(_player.Position) > 1.5f + foe.Bulk ? new Intent { Move = Toward(foe.Position) * 0.8f } : new Intent { Aim = Toward(foe.Position) };
             case Pair.Cue.Walk: return new Intent { Move = new Vector3(0, 0, 1) * 0.42f };
             // Where it stands, with the shield up or not. A blow of the creature makes it look around for somebody else.
             case Pair.Cue.Guard: case Pair.Cue.Stand: return foe is null ? new Intent() : foe.Position.DistanceTo(_player.Position) > 3.2f + foe.Bulk ? new Intent { Move = Toward(foe.Position) * 0.7f } : new Intent { Guard = _pair.Cues[_pair.Seat] == Pair.Cue.Guard, Aim = Toward(foe.Position) };
             default:
+                if (plays.Skill > 0 && Slot("tide_bolt") > 0) plays.Skill = 0;   // spells only when they are asked for
                 // One to each side of it, so that neither hides the other.
                 if (foe is null || foe.Position.DistanceTo(_player.Position) > 7 || plays.Attack || plays.Guard || plays.Dodge || plays.Skill > 0) return plays; var mine = _player.Position - foe.Position; var theirs = new Vector3(other.At.X, 0, other.At.Y) - foe.Position; var apart = Mathf.Wrap(Mathf.Atan2(mine.X, mine.Z) - Mathf.Atan2(theirs.X, theirs.Z), -Mathf.Pi, Mathf.Pi);
                 if (Mathf.Abs(apart) > 1.6f) return plays; var turn = Mathf.Abs(apart) < 0.05f ? _pair.Seat == 1 ? 1 : -1 : Mathf.Sign(apart); var side = new Vector3(mine.Z, 0, -mine.X).Normalized() * turn; plays.Move = (plays.Move * 0.5f + side).LimitLength(); return plays;
@@ -155,6 +160,17 @@ public partial class Main
     private Staging Wins()
     {
         Beast? it = null; var since = 0.0; return (r, t) => { Well(r); it ??= Shared(r); if (it is null) return false; if (since == 0) since = r.Now; if (r.Now < since + 6) { it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.4); return false; } if (t < 2) it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.15); return true; };
+    }
+
+    /// <summary>One throws fire, which marks the creature, and does it once more when the mark is gone. The other one throws water into that, and both step into the steam.</summary>
+    private Staging Steams()
+    {
+        Beast? it = null; var since = -1.0; var steam = -1.0; var wet = false; return (r, t) =>
+        {
+            Well(r); foreach (var f in r.Fighters) f.Life.Motes = f.Fight.MaxMotes; _pair!.Cues[1] = _pair.Cues[2] = Pair.Cue.Wait; it ??= r.Beasts.Where(b => b.Solid && b.Angry && r.Fighters.All(f => System.Numerics.Vector2.Distance(f.At, b.At) < 14)).MinBy(b => System.Numerics.Vector2.Distance(r.Fighters[0].At, b.At)); if (it is null) { _pair.Cues[1] = _pair.Cues[2] = Pair.Cue.Play; return false; }
+            it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.7); var mark = r.Fighters[0].Fight.MarkOn(it.Foe); if (mark is null) { if (since >= 0 && steam < 0 && wet && t < since + 2.9) { steam = t; GD.Print($"Steam at {t:0.0}"); } since = -1; wet = false; } else if (since < 0) { since = t; GD.Print($"Marked with {mark} at {t:0.0}"); }
+            if (steam >= 0) _pair.Cues[1] = _pair.Cues[2] = t < steam + 5 ? Pair.Cue.Into : Pair.Cue.Play; else if (mark is null && t > 0.8f) _pair.Cues[1] = Pair.Cue.Cast; else if (mark is not null && since > 3.5 && t > since + 1.2) { wet = true; _pair.Cues[2] = Pair.Cue.Cast; } return true;
+        };
     }
 
     /// <summary>The two heroes, walking next to each other.</summary>

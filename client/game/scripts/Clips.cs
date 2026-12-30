@@ -56,6 +56,15 @@ public partial class Main
                 "world-road" => WorldRoad(seconds ?? 20, 0.3f), "world-shrine" => Leylines(seconds ?? 21), "world-town" => EmptyTown(seconds ?? 16),
                 "world-wolves" => Wildlife(seconds ?? 5, "forest_wolf"), "world-hawks" => Wildlife(seconds ?? 5, "storm_hawk"), "world-scorpions" => Wildlife(seconds ?? 5, "glass_scorpion"), "world-drakes" => Wildlife(seconds ?? 5, "fire_drake"),
                 "world-fall" => WorldFall(seconds ?? 6), "world-reborn" => WorldReborn(seconds ?? 6), "world-wakes" => WorldWakes(seconds ?? 9), "world-evening" => WorldEvening(seconds ?? 17),
+                "mix-mark" => Mix(seconds ?? 9, 3, 12, [(0.8f, "ember_bolt"), (4.8f, "ember_bolt")]), "mix-sign" => Mix(seconds ?? 8, 1, 13, [(0.5f, "ember_bolt"), (4.2f, "tide_bolt")], sign: true), "mix-steam" => Mix(seconds ?? 12, 3, 12, [(0.8f, "ember_bolt"), (2.4f, "tide_bolt")], OutOfSteam),
+                "mix-sandstorm" => Mix(seconds ?? 7, 2, 12, [(0.6f, "stone_bolt"), (2.2f, "gale_bolt")]), "mix-wildfire" => Mix(seconds ?? 7, 3, 13, [(0.6f, "ember_bolt"), (2.2f, "gale_bolt")]), "mix-magma" => Mix(seconds ?? 7, 1, 12, [(0.6f, "ember_bolt"), (2.2f, "stone_bolt")]),
+                "mix-frost" => Mix(seconds ?? 5, 1, 12, [(0.6f, "frost_bolt")]), "mix-thorn" => Mix(seconds ?? 5, 1, 12, [(0.6f, "thorn_bolt")]), "mix-lava" => Mix(seconds ?? 5, 1, 12, [(0.6f, "magma_bolt")]), "mix-doubt" => Mix(seconds ?? 5, 1, 12, [(0.6f, "doubt_bolt")]),
+                "mix-marked" => MarkedByFoe(seconds ?? 9), "mix-page" => AllOnThePage(seconds ?? 18), "mix-plate" => InPlate(seconds ?? 12), "mix-all" => AllBolts(seconds ?? 14), "card-mix" => Card(seconds ?? 8, "mix"),
+                "play-firm" => StandsFirm(seconds ?? 14, 4), "play-throws" => StandsFirm(seconds ?? 8, 1), "card-firm" => Card(seconds ?? 10, "firm"),
+                "deep-hill" => DoorInHill(seconds ?? 7), "den-door-1" => AtDungeon(seconds ?? 7, 1), "den-door-2" => AtDungeon(seconds ?? 7, 2), "den-door-3" => AtDungeon(seconds ?? 7, 3),
+                "den-small" => SmallDungeon(seconds ?? 10), "den-stairs" => DownTheStairs(seconds ?? 8), "den-warden" => Warden(seconds ?? 17), "den-cave" => InCave(seconds ?? 14),
+                "deep-mouth" => CaveMouth(seconds ?? 6), "deep-tunnel" => DownTunnel(seconds ?? 10), "deep-out" => ComesOut(seconds ?? 12), "deep-view" => ThroughTheDeep(seconds ?? 15), "deep-map" => MapBelow(seconds ?? 6),
+                "deep-town" => Deephold(seconds ?? 12, alone: false), "deep-alone" => Deephold(seconds ?? 10, alone: true), "deep-up" => IntoDaylight(seconds ?? 12),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             Closing.Quit(GetTree());

@@ -38,7 +38,7 @@ public partial class Main
     private async Task WorldOut(float seconds, ulong seed)
     {
         In(seed); Light(10); Quiet(); await Prepare(0.3f); var valley = _world.On(20, 200); var start = new Vector3(-60, 60, -160); var end = new Vector3(-500, 900, -1500);
-        await Film(seconds, k => { var s = Mathf.SmoothStep(0, 1, k); _player.Visible = false; _camera.Look(valley + start.Lerp(end, s * s), valley + new Vector3(0, 0, Mathf.Lerp(0, 500, s)), Lens(WideFov)); });
+        await Film(seconds, k => { var s = Mathf.SmoothStep(0, 1, k); _player.Visible = false; _world.Haze = Mathf.Lerp(1, 0.18f, s); _camera.Look(valley + start.Lerp(end, s * s), valley + new Vector3(0, 0, Mathf.Lerp(0, 500, s)), Lens(WideFov)); });
     }
 
     /// <summary>Over one land after another, a short flight for each: along a road, or past a mountain. The land is chosen by its place in the world's own list.</summary>
@@ -109,7 +109,9 @@ public partial class Main
     /// <summary>One group of the wild, from near. The player stands far behind the camera.</summary>
     private async Task Wildlife(float seconds, string creature)
     {
-        In(FirstWorld); Light(10); Quiet(); if (Wide.Life.Groups.All(x => x.Creature != creature)) In(NextWorld); var group = Wide.Life.Groups.Where(x => x.Creature == creature).OrderBy(x => x.Number).First(); var middle = Wide.Here(group.X, group.Z);
+        // Not on a beach: solid ground all around, as far as one sees.
+        int Inland(WorldGroup x) => Enumerable.Range(0, 24).Count(i => { var p = Wide.Here(x.X, x.Z) + Vector2.FromAngle(i % 8 * Mathf.Pi / 4) * (70 * (1 + i / 8)); return _world.Height(p.X, p.Y) > _world.Water(new Vector3(p.X, 0, p.Y)) + 0.5f; });
+        In(FirstWorld); Light(10); Quiet(); if (Wide.Life.Groups.All(x => x.Creature != creature)) In(NextWorld); var group = Wide.Life.Groups.Where(x => x.Creature == creature).OrderByDescending(Inland).ThenBy(x => x.Number).First(); var middle = Wide.Here(group.X, group.Z);
         await Settle(middle + new Vector2(0, 38), Mathf.Pi); await Prepare(1.5f); var herd = OfHerd(group.Number).ToList(); if (herd.Count == 0) throw new InvalidOperationException($"No {creature} came.");
         var tall = herd[0].Kind.Bulk; var back = 5 + tall * 4; var at = herd.Aggregate(Vector3.Zero, (a, c) => a + c.Position) / herd.Count + Vector3.Up * (0.6f + tall * 0.6f);
         await Film(seconds, k => { _player.Visible = false; var a = Mathf.Lerp(0.5f, 1.0f, k); var eye = at + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * back; eye.Y = Math.Max(at.Y + 0.5f, _world.Height(eye.X, eye.Z) + 1.1f); _camera.Look(eye, at, Lens(46)); });
