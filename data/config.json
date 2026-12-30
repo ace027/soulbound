@@ -1420,6 +1420,7 @@
       "trackMeters": 15,
       "trackStep": 2,
       "followMeters": 30,
+      "followHomeMeters": 15,
       "followWithin": 3
     },
     "people": {

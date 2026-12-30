@@ -16,6 +16,8 @@ public partial class Main
     private Tracker _tracker = null!;
     private MultiMeshInstance3D? _prints;
     private double _tracksAt;
+    /// <summary>How many of a wild group were followed already. They count again once the group was beaten and has returned, not when it only slept.</summary>
+    private readonly Dictionary<int, int> _followed = [];
     private readonly HashSet<string> _shownThings = [];
     private float _heldUse, _stood;
     private bool _tends;
@@ -27,11 +29,11 @@ public partial class Main
     internal int Prints => _prints?.Multimesh.VisibleInstanceCount ?? 0;
     internal Tracks Tracks => _tracks;
 
-    private void BeginTracks() { var rules = _content.Config.Assumed.Ways; _tracks = new Tracks(rules.TrackSeconds, rules.TrackStep); _tracker = new Tracker(rules.FollowMeters, rules.FollowWithin); _tracksAt = 0; }
+    private void BeginTracks() { var rules = _content.Config.Assumed.Ways; _tracks = new Tracks(rules.TrackSeconds, rules.TrackStep); _tracker = new Tracker(rules.FollowMeters, rules.FollowWithin, rules.FollowHomeMeters); _tracksAt = 0; }
 
     private void BeginWays()
     {
-        BeginTracks(); _shownThings.Clear(); _heldUse = _stood = 0;
+        BeginTracks(); _followed.Clear(); _shownThings.Clear(); _heldUse = _stood = 0;
         if (_prints is null)
             AddChild(_prints = new MultiMeshInstance3D
             {
@@ -45,6 +47,9 @@ public partial class Main
 
     // ---- tracks --------------------------------------------------------------------------------------
 
+    private int HerdOf(Foe foe) => _creatures.Find(c => c.Foe == foe)?.Mind.Herd ?? -1;
+    private bool AllFollowed(Foe foe) => HerdOf(foe) is >= 0 and var herd && _herds is { } herds && _followed.GetValueOrDefault(herd) >= herds[herd].Count;
+
     /// <summary>Who went where, and whether the player follows somebody. Called in a game played alone and in a shared one, where the server counts for itself.</summary>
     private void StepWays()
     {
@@ -52,7 +57,7 @@ public partial class Main
         if (_link is null && !_player.Down && _fight.Powers.Frightful) foreach (var c in _creatures) if (c.Solid && !c.Hidden && c.Position.DistanceTo(_player.Position) - c.Bulk is var gap && gap < 6) _fight.ComesNear(c.Foe, gap, c.Hostile);
         if (Math.Abs(Clock - _tracksAt) < TracksEvery) return; _tracksAt = Clock;
         foreach (var c in _creatures) if (c.Visible || !c.Solid) _tracks.Watch(c.Mind, Clock);
-        _tracks.Step(Clock); var me = _player.Position.Plain(); if (!_player.Down && _link is null && _tracker.Step(_tracks, me, t => t.Fled) is { } trail) { _fight.FollowedTrail((Foe)trail.Of); _hud.Notice("tracks.end"); }
+        _tracks.Step(Clock); var me = _player.Position.Plain(); if (!_player.Down && _link is null && _tracker.Step(_tracks, me, t => t.Fled && !AllFollowed((Foe)t.Of)) is { } trail) { if (HerdOf((Foe)trail.Of) is >= 0 and var herd) _followed[herd] = _followed.GetValueOrDefault(herd) + 1; _fight.FollowedTrail((Foe)trail.Of); _hud.Notice("tracks.end"); }
         var marks = _prints!.Multimesh; var n = 0; var powers = _fight.Powers; var rules = _content.Config.Assumed.Ways; var nose = !SignChoice.Hidden && !_fight.InFight;
         foreach (var (of, mark) in _tracks.Seen(me, rules.TrackMeters, (t, m) => nose && powers.Tracks(Scent((Foe)t.Of), Clock - m.Time) != Glimpse.Nothing, powers.TrackMeters))
         {

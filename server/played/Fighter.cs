@@ -350,7 +350,7 @@ public sealed class Fighter : IRival
                 else busy = _legs.Aloft || _legs.Rises;   // it may have landed since the game last said where it is
                 break;
             case Press.Loose: worked = LetFly(p); break;
-            case Press.Gift: worked = UseGift(p); break;
+            case Press.Gift: worked = UseGift(p); busy = !worked && Fight.StolenSpell is not null; break;
             case Press.Take:
                 var took = ItemUse.NotHere; if (Life.Content.Materials.ContainsKey(p.Skill) && Fight.UseOf(p.Skill) is { Trap: false } does) { IReadOnlyList<Foe> reached = []; Do(() => took = Fight.Use(p.Skill, m => reached = Near(m))); if (took == ItemUse.Done && does.Boost == "smoke") _region.Smokes(this, reached, does.Lasts); } worked = took == ItemUse.Done; busy = took == ItemUse.NotNow;
                 if (worked && !Fight.Fallen) { _swing = null; _strike = null; Shows(Doing.Raise); }
@@ -368,6 +368,7 @@ public sealed class Fighter : IRival
             case Press.Sleep: worked = Changes(LiveCombat.IsCharge(p.Skill) || WillPlaces.All.Contains(p.Skill) ? Fight.TakeOff(p.Skill) : Fight.Sleep(p.Skill, p.Other != 0)); break;   // a weapon's spell, a Surge and Will in the weapon are taken off the bar
             case Press.Weave when p.Other == 1: var tries = WillTechnique.Of(p.Skill); worked = (p.Skill == "" || tries is not null) && Changes(Fight.Try(tries)); break;   // a technique to try out, or none
             case Press.Weave when p.Other == 2: worked = p.Skill.Split(' ') is [var on, var carried] && Changes(Fight.Carry(on, carried == "" ? null : carried)); break;   // a spell for a technique to carry, or none
+            case Press.Weave when p.Other == 3: worked = Changes(Fight.CanFuse(new HashSet<string>()).Find(o => o.Link.To == p.Skill) is { } fuses && Fight.Fuse(fuses)); break;   // two skills that become one, for good
             case Press.Weave: worked = Life.Content.Skills.ContainsKey(p.Skill) && Changes(Fight.Weave(p.Skill)); break;
             case Press.Say: _region.Folk.Say(this, p); break;
             case Press.Offer: var offered = _region.Companions.Offer(this, p.Other); if (offered == FoodUse.Started) { _swing = null; _strike = null; } Says(p, (int)offered); break;
@@ -490,7 +491,9 @@ public sealed class Fighter : IRival
             GiftUse.Rewind => _path.Passed(p.To, Known - Fight.Value("seconds")),
             _ => true,
         };
-        if (!may) return false; Do(() => Fight.UseGift(target?.Foe));
+        if (!may) return false; Do(() => use = Fight.UseGift(target?.Foe));
+        if (use == GiftUse.NotReady) return false;
+        if (use == GiftUse.GiveBack) { _swing = null; _strike = null; Loose(0.8f); Shows(Doing.Cast, Fight.CurrentTechnique!.Id); return true; }
         if (use == GiftUse.SetAnchor) _anchor = from;
         if (use == GiftUse.Duel) target!.Mind.Provoke(this);
         if (use is GiftUse.Mark or GiftUse.Duel or GiftUse.SetAnchor or GiftUse.Hands) return true;

@@ -10,9 +10,11 @@ public sealed class Trail(object of)
 {
     private readonly List<Track> _marks = [];
     public object Of { get; } = of;
-    /// <summary>It ran from a fight that it had lost. Such tracks everybody sees.</summary>
+    /// <summary>A beast ran from a fight that it had lost, or gave up a chase and went home. Such tracks everybody sees.</summary>
     public bool Fled { get; internal set; }
-    /// <summary>It is gone, so nothing more is added.</summary>
+    /// <summary>It leads home after a chase, which is never far.</summary>
+    public bool Home { get; internal set; }
+    /// <summary>It is gone or at home, so nothing more is added.</summary>
     public bool Ended { get; internal set; }
     /// <summary>The number of the first mark that is still there. The marks before it have faded.</summary>
     public int First { get; private set; }
@@ -30,17 +32,20 @@ public sealed class Tracks(double seconds, double step)
     public IEnumerable<Trail> All => _trails.Values;
 
     /// <summary>Somebody is here now. Whoever flies or floats leaves nothing, and the caller doesn't tell of them.</summary>
-    public void Walks(object who, Vector3 at, double now, bool flees = false)
+    /// <param name="home">They go home after a chase.</param>
+    /// <param name="flees">They run away or go home. Once they are there that trail has its end, and what they do then leaves no marks until it has faded.</param>
+    public void Walks(object who, Vector3 at, double now, bool flees = false, bool home = false)
     {
-        if (!_trails.TryGetValue(who, out var t) || t.Ended || flees && !t.Fled) { if (t is not null && flees && !t.Ended) t.Ended = true; _trails[who] = t = new Trail(who) { Fled = flees }; }
+        if (!flees && _trails.TryGetValue(who, out var way) && way.Fled) { way.Ended = true; return; }
+        if (!_trails.TryGetValue(who, out var t) || t.Ended || flees && (!t.Fled || t.Home != home)) { if (t is not null && flees && !t.Ended) t.Ended = true; _trails[who] = t = new Trail(who) { Fled = flees, Home = home }; }
         if (t.Marks.Count == 0 || Space.Distance(t.Marks[^1].At, at) >= step) t.Add(new(now, at));
     }
 
     /// <summary>One look at a creature: where it went, or that it is gone. What floats leaves nothing.</summary>
     public void Watch(Mind of, double now)
     {
-        var goes = of.Mood == Mood.Flee || of.Mood == Mood.Gone && !of.Away && _trails.GetValueOrDefault(of.Foe) is { Fled: true, Ended: false };
-        if (of.Kind.Floats || of.Hidden || !goes && !of.Solid) Ends(of.Foe); else Walks(of.Foe, of.At, now, goes);
+        var home = of.Mood == Mood.Home && of.Foe.Def.Flees && !of.Foe.Patrol; var goes = home || of.Mood == Mood.Flee || of.Mood == Mood.Gone && !of.Away && _trails.GetValueOrDefault(of.Foe) is { Fled: true, Ended: false };
+        if (of.Kind.Floats || of.Hidden || !goes && !of.Solid) Ends(of.Foe); else Walks(of.Foe, of.At, now, goes, home);
     }
 
     /// <summary>
@@ -73,7 +78,8 @@ public sealed class Tracks(double seconds, double step)
 /// <summary>Somebody who follows tracks on foot.</summary>
 /// <param name="least">Meters of a trail that have to be followed for it to count.</param>
 /// <param name="within">How near to the marks one has to stay.</param>
-public sealed class Tracker(double least, double within)
+/// <param name="leastHome">The same as <paramref name="least"/> for a trail that leads home.</param>
+public sealed class Tracker(double least, double within, double leastHome)
 {
     /// <summary>How many marks somebody may miss at a bend.</summary>
     private const int Skips = 4;
@@ -91,7 +97,7 @@ public sealed class Tracker(double least, double within)
             var known = _on.TryGetValue(t, out var is_); if (_done.Contains(t.Of) || !sees(t) || Nearest(t, at) is not { } near) continue; var n = t.First + near;
             if (!known || n < is_.On - Skips || n > is_.On + Skips) is_ = (n, 0);
             else if (n > is_.On) { for (var i = Math.Max(is_.On, t.First); i < n; i++) is_.Far += Space.Distance(t.Marks[i - t.First].At, t.Marks[i - t.First + 1].At); is_.On = n; }
-            if (t.Ended && n >= t.First + t.Marks.Count - 1 && is_.Far >= least) { _done.Add(t.Of); reached = t; }
+            if (t.Ended && n >= t.First + t.Marks.Count - 1 && is_.Far >= (t.Home ? leastHome : least)) { _done.Add(t.Of); reached = t; }
             _on[t] = is_;
         }
         return reached;

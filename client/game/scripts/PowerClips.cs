@@ -106,10 +106,10 @@ public partial class Main
     // ---- birthrights ------------------------------------------------------------------------
 
     /// <summary>The three cards after a rebirth, one from each of three groups, as the game deals them.</summary>
-    private async Task GiftChoice(float seconds)
+    private async Task GiftChoice(float seconds, int takes, params string[] ids)
     {
-        BirthrightCards.Instead = new BirthrightDeal([.. new[] { "featherstep", "lucky_break", "cats_fall" }.Select(id => new BirthrightOption(_content.Birthrights[id], true, false))], []);
-        Enlarge(); await UntilDrift(); _drift!.DrawFor("human"); _drift.BeReborn(); await Prepare(6); if (GetWindow().Size.X < GetWindow().Size.Y) { GetWindow().ContentScaleSize = new Vector2I(720, 405); _drift.Birthrights!.MakeUpright(); } var t = 0f; var cards = _drift.Birthrights!.Cards; var cues = new Cues((0.1f, () => cards[0].GrabFocus()), (1.8f, () => cards[1].GrabFocus()), (3.4f, () => cards[2].GrabFocus()), (5, () => cards[0].GrabFocus()), (5.6f, () => Push(cards[0])));
+        BirthrightCards.Instead = new BirthrightDeal([.. ids.Select(id => new BirthrightOption(_content.Birthrights[id], true, false))], []);
+        Enlarge(); await UntilDrift(); _drift!.DrawFor("human"); _drift.BeReborn(); await Prepare(6); if (GetWindow().Size.X < GetWindow().Size.Y) { GetWindow().ContentScaleSize = new Vector2I(720, 405); _drift.Birthrights!.MakeUpright(); } var t = 0f; var cards = _drift.Birthrights!.Cards; var cues = new Cues((0.1f, () => cards[0].GrabFocus()), (1.8f, () => cards[1].GrabFocus()), (3.4f, () => cards[2].GrabFocus()), (5, () => cards[takes].GrabFocus()), (seconds - 1.4f, () => Push(cards[takes])));
         await Film(seconds, _ => { t += Step(); cues.Step(t); }, heal: false);
     }
 

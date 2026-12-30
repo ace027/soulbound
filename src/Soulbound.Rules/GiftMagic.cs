@@ -24,11 +24,13 @@ public sealed partial class GiftPowers
     }
     /// <summary>How well a weave holds in its hands. Thrifty Weave, awakened, steadies small ones. With Fault Line the opposed pair of a fracture costs no stability, if it is its own pair. The magic rank for fractures is still needed.</summary>
     /// <param name="more">What armor and skills add or take.</param>
-    public double StabilityOf(Weave w, double more = 0)
+    public double StabilityOf(Weave w, double more = 0) => _c.Magic.StabilityOf(w, more + Steadied(w));
+    /// <summary>What the birthright adds to the stability of a weave, before anything else is counted.</summary>
+    public double Steadied(Weave w)
     {
-        if (gift.Record.Awakened && Small(w)) more += Strong("stability");
+        var more = 0.0; if (gift.Record.Awakened && Small(w)) more += Strong("stability");
         if (Is("fault_line") && _c.Magic.Mix(w).Mixing == Mixing.Fracture && w.Aspects.Any(gift.Record.Faults.Contains)) more += w.OpposedPairs * _c.Magic.Stability.PerOpposedPair;
-        return _c.Magic.StabilityOf(w, more);
+        return more;
     }
 
     /// <summary>One aspect of each pair that Fault Line can have. Never light and dark.</summary>
@@ -60,6 +62,12 @@ public sealed partial class GiftPowers
     public double Flow(double leylineMeters = double.PositiveInfinity) => Hollow ? 0 : skills.Flow * (OnLeyline(leylineMeters) ? V("flow") : 1);
     /// <summary>Whether its map shows this leyline: all of the land it is in.</summary>
     public bool Shows(Leyline line, string land) => Is("leyline_child") && line.Land == land;
+    /// <summary>The leylines that its map shows while it stands here, each from one end to the other. Those of the Underdeep lie where the Underdeep does.</summary>
+    public IReadOnlyList<((double X, double Z) From, (double X, double Z) To)> Leylines(WorldGround ground, double x, double z)
+    {
+        if (!Is("leyline_child")) return []; var land = ground.LandAt(x, z); var down = z - ground.Flat(z); (double, double) End(MapSpot at) { var (ax, az) = ground.Middle(at); return (ax, az + down); }
+        return [.. ground.World.Leylines.Where(l => Shows(l, land)).Select(l => (End(l.From), End(l.To)))];
+    }
     /// <summary>Awakened, once a day and never in a fight, the leyline fills its whole Core.</summary>
     public bool Refills(double leylineMeters, bool inFight) => Woke("leyline_child") && !inFight && OnLeyline(leylineMeters) && Uses();
 
@@ -89,6 +97,11 @@ public sealed partial class GiftPowers
     /// <summary>Awakened, it keeps the spell that has just hit it until the in-game day is over. One at a time: another one takes its place.</summary>
     public bool KeepsStolen(double now) { if (!Woke("spell_thief") || _struckBy is null || now >= _struckUntil) return false; (gift.Record.Stolen, gift.Record.StolenOn) = (_struckBy, gift.Today); _struckBy = null; return true; }
 
+    /// <summary>For how long the spell that has just hit it can still be given back.</summary>
+    public double StolenLeft(double now) => _struckBy is null ? 0 : Math.Max(0, _struckUntil - now);
+    /// <summary>What a saved fight keeps of these.</summary>
+    internal void KeepMagic(Keeper k) { _struckBy = k.It(_struckBy); _struckUntil = k.It(_struckUntil); k.All(_drawn, d => (k.It(d.X), k.It(d.Z), k.It(d.Motes), k.It(d.At))); }
+
     /// <summary>The aspects that it can weave: those of the spells it knows or is learning.</summary>
     public IReadOnlySet<string> Aspects => life.Skills.Keys.Append(life.Learning ?? "").Select(id => _c.Skills.GetValueOrDefault(id)?.Weave).Concat(skills.Skills.Select(s => s.Weave)).OfType<Weave>().SelectMany(w => w.Aspects).ToHashSet();
     /// <summary>
@@ -116,11 +129,15 @@ public sealed partial class GiftPowers
     /// <param name="density">That of the aspect it wants to cast.</param>
     public double Around(double x, double z, double core, double density, double now) => Hollow ? Math.Max(0, V("share") * core * density - Thinned(x, z, now).Sum(d => d.Motes)) : 0;
     private IEnumerable<(double X, double Z, double Motes, double At)> Thinned(double x, double z, double now) => _drawn.Where(d => now < d.At + V("backSeconds") && (d.X - x) * (d.X - x) + (d.Z - z) * (d.Z - z) <= V("meters") * V("meters"));
+    /// <summary>So many motes were drawn out of this place.</summary>
+    internal void Drew(double motes, double x, double z, double now) { _drawn.RemoveAll(d => now >= d.At + V("backSeconds")); _drawn.Add((x, z, motes, now)); }
     /// <summary>It draws the motes for a cast out of the place. Whether there were enough.</summary>
     public bool Draws(double motes, double x, double z, double core, double density, double now)
     {
         if (!Hollow || Around(x, z, core, density, now) < motes - 1e-9) return false; _drawn.RemoveAll(d => now >= d.At + V("backSeconds")); _drawn.Add((x, z, motes, now)); return true;
     }
+    /// <summary>Whether it has drawn motes near this place within the last minute.</summary>
+    public bool IsThinned(double x, double z, double now) => Hollow && Thinned(x, z, now).Any();
     /// <summary>What a foe's spell is worth that is cast here. Awakened, a place that it has thinned makes it weaker.</summary>
     public double FoesCastAt(double x, double z, double now) => Woke("hollow_core") && Thinned(x, z, now).Any() ? 1 - Strong("weaker") : 1;
 }
