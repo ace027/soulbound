@@ -291,6 +291,8 @@ public sealed class LiveCombatAssumed
     public double WaveSlack { get; set; }
     /// <summary>How much farther than a swing a foe may have moved for the later hits of a flurry to land.</summary>
     public double LaterHitSlack { get; set; }
+    /// <summary>How soon after one another the arrows of a skill leave the bow.</summary>
+    public double ArrowsApartSeconds { get; set; }
     /// <summary>Share of a blow that gets through a raised guard that was not timed.</summary>
     public double GuardDamageTaken { get; set; } = 1;
     public double PerfectGuardSeconds { get; set; }

@@ -50,7 +50,7 @@ public sealed record StrikeLook(string Clip, float TopOfClip, float Wind, float 
     public static StrikeLook Of(Technique strike) => Of(strike.Id) is var look && strike.LandsIn is { } soon ? look.In(soon) : look;
     public StrikeLook In(double seconds) => this with { Wind = (float)seconds - Fall };
     /// <summary>A strike that isn't listed is a heavy blow from above.</summary>
-    public static StrikeLook Of(string skill) => WillTechnique.Of(skill) is { } t ? Heavy with { Slash = t.Form switch { "sweep" or "projection" => 1, "flurry" or "counter" => 0, _ => 2 }, Size = t.Form == "sweep" ? 1.9f : 1.45f } : Own.GetValueOrDefault(skill, Heavy);
+    public static StrikeLook Of(string skill) => WillTechnique.Of(skill) is { } t ? Heavy with { Slash = t.Form switch { "sweep" or "projection" => 1, "flurry" or "counter" => 0, _ => 2 }, Size = t.Form == "sweep" ? 1.9f : 1.45f } : skill switch { "earthshaker" => Heavy with { Size = 1.9f }, "blade_dance" => Heavy with { Slash = 1, Size = 1.9f }, "shield_bash" => Heavy with { Slash = 0, Size = 1.1f }, _ => Own.GetValueOrDefault(skill, Heavy) };
 }
 
 /// <summary>The character under the player's control, of any race. Decides how things move and look; <see cref="LiveCombat"/> decides what they do.</summary>
@@ -382,7 +382,7 @@ public partial class Player : Actor
             var how = _fight.StartSkill(bar[_slot - 1], []); if (how == SkillUse.Busy) return false; _wantSkill = 0; if (how != SkillUse.Started) { Refused?.Invoke(how); return false; }
             _drawn = 2.5f; Tell(Press.Skill, null, bar[_slot - 1]); return true;
         }
-        var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = id == "battle_cry"; var flare = _fight.IsFlare(id); var meters = (float)_fight.ReachOf(id);
+        var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = _fight.IsCry(id); var flare = _fight.IsFlare(id); var meters = (float)_fight.ReachOf(id);
         var target = cry || flare ? null : _fight.IsWave(id) ? Aimed(StrikeFrom + (float)(_fight.StartsFarther(id) + _fight.ReachesFarther(id))) : Nearest(StrikeFrom + (float)_fight.StartsFarther(id), seen: true);
         var reached = new List<Creature>();
         if (target is not null) reached.Add(target); else if (cry || flare) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || flare && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);

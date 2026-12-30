@@ -97,6 +97,97 @@
       ],
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "shield_bash",
+      "number": 18,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "defense"
+      ],
+      "power": 8,
+      "unlock": [
+        {
+          "counter": "blocks_with_shield",
+          "gte": 40
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "earthshaker",
+      "number": 90,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "earth",
+        "melee"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "rapid_fire",
+      "number": 93,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "ranged"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "blade_dance",
+      "number": 95,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "melee"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "assassinate",
+      "number": 97,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "stealth"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "war_cry",
+      "number": 99,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "social",
+        "combat"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "area"
     }
   ]
 }

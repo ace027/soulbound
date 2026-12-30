@@ -13,12 +13,16 @@ public partial class Main
     /// <summary>The key for weaving opens the page that was read last.</summary>
     private bool _willLast;
     /// <summary>How often each thing was seen, for the tests.</summary>
-    private int _alsoHits, _wavesSeen, _cutsSeen;
+    private int _alsoHits, _wavesSeen, _cutsSeen, _arrowsSeen;
 
     private void BeginWill()
     {
         _fight.AlsoHit += OnAlsoHit;
         _fight.WaveLeft += (id, way) => ShowWave(_player, _player.Tall, id, _link is null ? new Vector3((float)way.X, 0, (float)way.Z) : _player.Facing);
+        _fight.ArrowLeft += (_, foe) =>
+        {
+            if (_creatures.Find(c => c.Foe == foe) is not { } c) return; var from = _player.Position + Vector3.Up * 1.35f * _player.Tall + _player.Facing * 0.45f; _bolts.Shoot(null, from, c.Middle - from, c, null, (float)_fight.Range); _arrowsSeen++;
+        };
         _fight.StanceChanged += id => ShowStance(_player, _player.Tall, id);
         _fight.Surged += () => ShowSurge(_player, _player.Tall);
         _fight.ImbuedWeapon += () => { _effects.Ring(_player.HandPosition(), 0.9f, Blaze, 0.4f); _effects.Word(Over(), _content.Name("skill", WillPlaces.Imbue), Blaze, 0.5f); };

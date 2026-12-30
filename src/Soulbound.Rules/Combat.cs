@@ -21,6 +21,8 @@ public sealed class Foe
     internal void ShakesOff() => Ailing = null;
     /// <summary>It lost its nerve to a Battle Cry and hits everybody softer until then, by the same clock as <see cref="Ailing"/>.</summary>
     public double ShakenUntil { get; internal set; }
+    /// <summary>The same for a War Cry, which takes more.</summary>
+    public double WarShakenUntil { get; internal set; }
     /// <summary>It stands open after a blow of its own, and nothing holds it up. Whoever runs its mind says so.</summary>
     public bool Open { get; set; }
     /// <summary>It is making a spell that hasn't left it yet, so it can be cut. Whoever runs its mind says so.</summary>

@@ -1293,6 +1293,7 @@
       "waveLeavesAt": 0.4,
       "waveSlack": 0.5,
       "laterHitSlack": 1.5,
+      "arrowsApartSeconds": 0.12,
       "guardDamageTaken": 0.5,
       "perfectGuardSeconds": 0.2,
       "perfectGuardSecondsWithParry": 0.35,

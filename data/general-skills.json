@@ -16,7 +16,7 @@
     {"id": "dual_wield", "number": 13, "tier": "basic", "kind": "passive", "catalogTags": ["melee"], "bothHands": true},
     {"id": "throwing", "number": 15, "tier": "basic", "kind": "active", "catalogTags": ["ranged"], "deed": "throw_50_objects_at_foes", "pays": "will", "power": 8, "tags": ["ranged"], "meters": 15, "throws": true},
     {"id": "ambush", "number": 16, "tier": "basic", "kind": "passive", "catalogTags": ["stealth"], "ambushTimes": 2},
-    {"id": "shield_bash", "number": 18, "tier": "basic", "kind": "active", "catalogTags": ["defense"], "deed": "block_40_hits_with_a_shield", "pays": "will", "power": 8, "tags": ["melee"], "meters": 2, "holding": "shield", "effects": [{"does": "status", "status": "stun", "seconds": 1}]},
+    {"id": "shield_bash", "number": 18, "tier": "basic", "kind": "active", "catalogTags": ["defense"], "pays": "will", "power": 8, "tags": ["melee"], "meters": 2, "holding": "shield", "effects": [{"does": "status", "status": "stun", "seconds": 1}]},
     {"id": "iron_stomach", "number": 22, "tier": "basic", "kind": "resistance", "catalogTags": ["poison"], "deed": "eat_20_spoiled_or_toxic_things", "waits": "food that has gone bad or is poisonous"},
     {"id": "poison_resistance", "number": 23, "tier": "basic", "kind": "resistance", "catalogTags": ["poison"], "resists": {"tags": ["poison"], "takes": 0.75}},
     {"id": "shock_resistance", "number": 26, "tier": "basic", "kind": "resistance", "catalogTags": ["lightning"], "resists": {"tags": ["lightning"], "takes": 0.75}},
