@@ -1,6 +1,14 @@
 {
   "schemaVersion": 1,
   "_comment": "Skill Catalog, the general skills that the game doesn't have yet. Number, tier, kind and catalogTags are the catalog's. First values, not yet played. Only the rules in GeneralSkills.cs and GeneralPowers.cs read them. A deed is something that nothing counts yet, and waits names what the game lacks. caps: Skill Interactions, hard caps.",
+  "groups": {
+    "_comment": "Which tab of the Skills page a skill stands on, where its kind doesn't say so: spells are magic, crafts, senses and skills for talking have their own tabs, resistances and changes of form belong to the body, and everything else is for the fight.",
+    "magic": ["spell_focus", "mana_recovery", "meditation", "quick_cast", "mana_well", "elemental_affinity", "blood_pact", "mirror_soul", "earthsong", "spellbreaker", "pure_weaver", "world_anchor", "void_step"],
+    "body": ["heavy_lifting", "iron_body", "undying_will", "iron_will", "wind_walker", "climbing", "sprint", "survival", "first_aid", "healer", "devourer", "last_stand", "magma_heart", "ghost_walk", "plague_bearer", "phoenix_spark", "lifebinder", "iron_ascetic", "endless_maw", "deathless", "saints_mercy", "purity", "stone_skin", "shadow_meld", "fire_resistance", "cold_resistance", "pain_tolerance", "fear_resistance", "endurance", "second_wind", "adrenaline", "swimming", "water_breathing"],
+    "senses": ["danger_sense", "scent_tracking", "pathfinding", "foraging", "ranger"],
+    "people": ["scholarship", "pacifists_grace", "oathkeeper", "pack_leader", "chronicler", "golden_touch", "gamblers_luck", "dungeon_heart", "phantom_thief"],
+    "crafts": ["living_forge"]
+  },
   "caps": { "criticalChance": 0.6, "speed": 0.5, "cooldown": 0.4, "cost": 0.5, "ownDamageHeals": 0.25, "avoids": 0.4 },
   "skills": [
     {"id": "quick_draw", "number": 9, "tier": "basic", "kind": "passive", "catalogTags": ["ranged"], "firstShotCrits": true},

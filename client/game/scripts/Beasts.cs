@@ -183,10 +183,15 @@ public partial class BeastScreen : CanvasLayer
         _content = content; _fight = fight; _near = near; Layer = 4;
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.93f } }); _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(500, 44));
-        var intro = Ui.Para(Say("intro", -content.Config.Spec.Taming.LoyaltyHurtCalmBeast), new Color("dde3f0"), 15); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 66), new Vector2(900, 44));
+        var intro = _intro = Ui.Para(Say("intro", -content.Config.Spec.Taming.LoyaltyHurtCalmBeast), new Color("dde3f0"), 15); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 66), new Vector2(900, 44));
         _rows = Hud.Stack<VBoxContainer>(12); Ui.Pin(_all, _rows, 0.5f, 0, new Vector2(-612, 128), new Vector2(1224, 420));
         var back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, back, 0, 1, new Vector2(28, -66), new Vector2(210, 42)); Choices["back"] = back; Lay(); Step(0);
     }
+
+    private Label _intro = null!;
+    /// <summary>For an upright picture 660 wide.</summary>
+    internal void MakeUpright() { Upright = true; _intro.CustomMinimumSize = new Vector2(600, 0); _intro.OffsetRight = _intro.OffsetLeft + 604; _rows.OffsetLeft = -302; _rows.OffsetRight = 302; _rows.OffsetTop = 210; _rows.CustomMinimumSize = new Vector2(604, 0); }
+    internal bool Upright { get; private set; }
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"beasts.{key}", with);
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }

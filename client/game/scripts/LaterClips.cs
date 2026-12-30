@@ -52,17 +52,17 @@ public partial class Main
     }
 
     /// <summary>The mount is called, comes running, and carries the player over the fields. The hero stands on its back, so the camera goes to the side.</summary>
-    private async Task Riding(float seconds, bool show)
+    private async Task Riding(float seconds, bool show, bool golem = false)
     {
         Live("human", true); Light(show ? 10 : 17.2); var road = Land.Roads[0]; foreach (var c in _creatures.Where(c => c.Room < 0).ToList()) { _creatures.Remove(c); c.QueueFree(); }
-        var step = 2; Stand(_world.On(road[1].X, road[1].Y), YawOf(new Vector3(road[2].X - road[1].X, 0, road[2].Y - road[1].Y))); StartWith(1); _fight.Saddle(_fight.Pack.Companions[0]); GatherBeasts(); var called = false; var t = 0f;
+        var step = 2; Stand(_world.On(road[1].X, road[1].Y), YawOf(new Vector3(road[2].X - road[1].X, 0, road[2].Y - road[1].Y))); if (golem) WithGolem("iron", mount: true); else { StartWith(1); _fight.Saddle(_fight.Pack.Companions[0]); GatherBeasts(); } var called = false; var t = 0f;
         Intent Along()
         {
             var here = new Vector2(_player.Position.X, _player.Position.Z); while (step < road.Length - 1 && here.DistanceTo(road[step]) < 3) step++;
             var way = (road[step] - here).Normalized(); return new Intent { Move = new Vector3(way.X, 0, way.Y), Sprint = true };
         }
         Intent Go() { t += Step(); if (!called) { called = true; return new Intent { Ride = true }; } return _fight.Riding ? Along() : new Intent(); }
-        _camera.Distance = 4.6f; _camera.Pitch = -0.1f; _camera.Yaw = _player.Yaw + 2.2f; if (!show) await Prepare(5, Go);
+        _camera.Distance = 4.6f; _camera.Pitch = -0.1f; _camera.Yaw = _player.Yaw + 2.2f; if (!show || golem) await Prepare(show ? 2 : 5, Go);
         if (show) await Film(seconds, _ => Follow(_player.Yaw, _fight.Riding ? 1.35f : 2.2f, 1.6f), Go, show: true, heal: false);
         else await Film(seconds, k => { var side = new Vector3(_player.Facing.Z, 0, -_player.Facing.X); var p = _player.Position; var eye = p + side * Mathf.Lerp(-5.5f, -4.2f, k) + _player.Facing * Mathf.Lerp(3.5f, 0.5f, k); eye.Y = _world.Height(eye.X, eye.Z) + 1.0f; _camera.Look(eye, p + Vector3.Up * 1.25f, Lens(46)); }, Go, heal: false);
     }

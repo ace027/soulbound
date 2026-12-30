@@ -182,7 +182,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, byte[
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 30;
+    public const byte Format = 31;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
