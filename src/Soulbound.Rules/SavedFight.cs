@@ -65,7 +65,7 @@ public sealed partial class LiveCombat
         // beasts
         if (k.Since(12))
         {
-            Pack.KeepRunning(k); k.All(_hurtAt, k.Who, k.It); _beastHurtAt = k.It(_beastHurtAt); _courted = k.It(_courted); var passes = _courted is { CalledBy: not null }; var court = k.Maybe(passes ? null : _courting, c => { c ??= new Courtship(Life, _courted!.Def); c.Waited = k.It(c.Waited); return c; }); if (k.Loading || !passes) _courting = court;
+            Pack.KeepRunning(k, each: !Mirrors); k.All(_hurtAt, k.Who, k.It); _beastHurtAt = k.It(_beastHurtAt); _courted = k.It(_courted); var passes = _courted is { CalledBy: not null }; var court = k.Maybe(passes ? null : _courting, c => { c ??= new Courtship(Life, _courted!.Def); c.Waited = k.It(c.Waited); return c; }); if (k.Loading || !passes) _courting = court;
             _mountAt = k.It(_mountAt); Riding = k.It(Riding); _sawCruelty = k.It(_sawCruelty);
         }
 
