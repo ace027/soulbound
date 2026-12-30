@@ -146,7 +146,7 @@ public partial class Main
         {
             if (c.Foe.Hp > 0 || c.Buried || c.Position.DistanceTo(_player.Position) > 2.2f || Losses.Unheard(life, c.Foe.Person!) is not { } dead || _folk.All.FirstOrDefault(p => Losses.Hears(life, p.Def, dead)) is not { } listener) continue;
             _dying = c.Named!; return ("dying.key", () => { void Hears() { _hud.Notice($"dying.{_folk.All.ToList().IndexOf(PersonOf(c)) % 4 + 1}", listener.Called); _hud.Found([Ui.Word(_content, "dying.heard", listener.Called)]); GD.Print($"Heard the last words of {dead}."); }
-                if (_link is not null) { _bends = _link.Press(new Say(SayKind.LastWord, c.Foe.Person!)); _heard = Hears; return; }
+                if (_link is not null) { _bends = _link.Press(new Say(SayKind.LastWord, c.Foe.Person!)); _heardOut = Hears; return; }
                 _fight.HearLastWords(PersonOf(c).Def); Hears(); if (Playing) Save(Now(), wait: true); });
         }
         return null;

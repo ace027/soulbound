@@ -60,6 +60,9 @@ public partial class Main
         }
         else if (asked == "forge")
         {
+            // Power Strike is ready to leave the bar. The server hears the yes.
+            await Once(new Intent { Arrange = true }); Check("the Skills page opens", _skills is not null); if (_skills is null) return; var offer = _skills.Open.GetValueOrDefault("grow:power_strike"); Press(offer, "the offer"); Press(_skills.Rest, "change it"); await Wait(0.5); Check($"once is not enough: {_skills?.Rest.Text}", _fight.Life.Skills.ContainsKey("power_strike"));
+            Press(_skills?.Rest, "yes"); Check("the server lets it change", await Until(() => _fight.Life.Skills.ContainsKey("executioner"))); Check("and it has left the bar and the page", !_fight.SkillBar.Contains("power_strike") && _skills?.Open.ContainsKey("grow:power_strike") == false && _skills.Open.ContainsKey("executioner")); Check("the rest of the page only shows", _skills!.Rest.Disabled); _skills.Close(); Check("and it closes", _skills is null && _hud.Visible);
             // The sword holds a spell already. One charge is used and filled again, then another spell takes its place.
             var charges = () => Own().Main?.In?.Weave?.Charges ?? 0; var full = charges(); Check($"the weapon holds a spell: {full} charges", full > 1 && _fight.SkillBar[0] == LiveCombat.MainCharge); await Once(new Intent { Skill = 1 }); Check("one is used", await Until(() => charges() < full - 0.5, 4)); await Until(() => _fight.AtPeace, 20);
             await Once(new Intent { Bag = true }); Pick(Things.Name(_content, Own().Main!)); Do("fill"); Check($"and filled from their own motes: {charges():0.#}", await Until(() => charges() > full - 0.5)); CloseBag();

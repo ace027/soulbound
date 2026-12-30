@@ -13,6 +13,9 @@ switch (mode)
         var (report, passed) = Trials.Report(content, map, seeds, int.Parse(opts.GetValueOrDefault("times", "5"))); Console.WriteLine(report); Console.WriteLine($"{watch.Elapsed.TotalSeconds:0} s");
         if (opts.GetValueOrDefault("out") is { } file) File.WriteAllText(file + ".md", "# Two players in the Sunfields: fights over a made-up network\n\n" + report);
         return passed ? 0 : 1;
+    case "spots":
+        // dotnet run -c Release --project server/played-bots -- spots --seeds 1-20 --kinds dire_boar,knight
+        Console.WriteLine(Spots.Report(content, map, seeds, opts.GetValueOrDefault("kinds", "dire_boar,knight").Split(','))); return 0;
     case "play":
         // dotnet run -c Release --project server/played-bots -- play --server 127.0.0.1:7777 --seconds 60 --players 2
         var to = System.Net.IPEndPoint.Parse(opts.GetValueOrDefault("server", "127.0.0.1:7777")); var until = double.Parse(opts.GetValueOrDefault("seconds", "60"));
@@ -29,5 +32,5 @@ switch (mode)
             line.Send(link.Bye()); Console.WriteLine($"Bot {i + 1}: ready {link.Ready}, {hurt:0} damage, {kills} kills, {xp:0} experience, fell {falls}, {link.BadPackets} bad packets");
         })).ToList();
         hands.ForEach(h => h.Start()); hands.ForEach(h => h.Join()); return 0;
-    default: Console.Error.WriteLine("trials or play"); return 2;
+    default: Console.Error.WriteLine("trials, spots or play"); return 2;
 }

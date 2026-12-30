@@ -34,10 +34,13 @@ public partial class Main
     private void BeginReactions()
     {
         foreach (var seen in _patchesSeen.Values) seen.QueueFree(); _patchesSeen.Clear(); _reached.Clear();
-        if (_link is null) _fight.Ground = new Around(this);
+        if (_link is null) _fight.Ground = new Around(this); TellThemApart();
         _fight.Reacted += OnReacted; _fight.Burst += OnBurst;
         _fight.Backlashed += damage => { _effects.Number(Over(), $"-{Math.Max(1, damage):0}", new Color("ff8a6a"), 0.8f); _effects.Word(Over() + Vector3.Up * 0.5f, _hud.Word("skill.backlash"), new Color("ff8a6a"), 0.45f); _player.Flash(new Color("ff8a6a"), 0.5f); _effects.Shake = Math.Max(_effects.Shake, 0.5f); };
     }
+
+    /// <summary>Which creature a foe is, and by which clock its weak spot wanders. Every new fight has to be told, also one that the server began.</summary>
+    private void TellThemApart() => _fight.TellsApart = foe => _link is null ? ((long)(_creatures.Find(c => c.Foe == foe)?.Luck ?? 0), _fight.Time) : (Math.Max(0, _creatures.FindIndex(c => c.Foe == foe)), _link.Time);
 
     private void OnReacted(Foe? foe, string reaction)
     {

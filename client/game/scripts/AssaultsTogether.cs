@@ -51,7 +51,7 @@ public partial class Main
     private bool AnswersAttack(Event e)
     {
         var done = Played.Townsfolk.Read(e).Done; if (e.Who == _attacks) { _attacks = -1; if (!done) _hud.Notice("bag.not_now"); return true; }
-        if (e.Who != _bends) return false; _bends = -1; if (done) _heard?.Invoke(); _heard = null; return true;
+        if (e.Who != _bends) return false; _bends = -1; if (done) _heardOut?.Invoke(); _heardOut = null; return true;
     }
-    private System.Action? _heard;
+    private System.Action? _heardOut;
 }

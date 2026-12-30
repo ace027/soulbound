@@ -101,7 +101,7 @@ public sealed partial class Bolts : Node3D
                 if (f.Number is not null) { if (f.Bolt is { AreaMeters: > 0 } shown) Burst?.Invoke(shown, hit.At); }   // the server says what comes of it
                 else if (!hit.Who.CanAnswer) { _effects.Ring(hit.At, 0.7f, tint, 0.25f, 0); Wasted?.Invoke(hit.Who, hit.At); }
                 else if (f.Bolt is { } bolt) { if (_fight.BoltLands(bolt, hit.Who.Foe) is > 0 and var damage) Hit?.Invoke(hit.Who, bolt.Spell, damage, hit.At); if (bolt.AreaMeters > 0) Burst?.Invoke(bolt, hit.At); }
-                else if (_fight.ArrowLands(f.Shot!, hit.Who.Foe, hit.Who.OffFace(from)) is > 0 and var dealt) Struck?.Invoke(hit.Who, f.Shot!, dealt, hit.At);
+                else if (_fight.ArrowLands(f.Shot!, hit.Who.Foe, hit.Who.AroundFace(from)) is > 0 and var dealt) Struck?.Invoke(hit.Who, f.Shot!, dealt, hit.At);
                 continue;
             }
             f.Flight.Left -= by; f.Orb.GlobalPosition = end; f.Flight.At = end.Plain();

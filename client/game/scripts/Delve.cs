@@ -32,6 +32,9 @@ public sealed class Delve(bool unaided = false, bool tended = false)
     private Vector3 _from;
     private float _still, _aside;
     private int _turns;
+    /// <summary>How far the deeds of the senses came on the way.</summary>
+    private static void Deeds(LiveCombat fight) => GD.Print($"DEEDS critical hits {fight.Life.Counter(LiveCounters.CriticalHits)}, hidden foes {fight.Life.Counter(LiveCounters.HiddenFoesFound)}, spells witnessed {fight.Life.Counter(LiveCounters.SpellsWitnessed)}, in {fight.Time:0} s");
+
     /// <summary>The bot walks straight at the next door, also when the chest or a pillar stands before its nose. Then it steps aside, once to the left and once to the right.</summary>
     private void Unstick(Player me, float dt, ref Intent want)
     {
@@ -53,14 +56,14 @@ public sealed class Delve(bool unaided = false, bool tended = false)
         ];
         var dt = (float)(fight.Time - _last); _last = fight.Time; _left -= dt;
         var full = LifeEngine.Derive(fight.Life).MaxHp; if (fight.Life.Hp < _hp) { _lost += (_hp - fight.Life.Hp) / full; _low = Math.Min(_low, fight.Life.Hp / full); } _hp = fight.Life.Hp;
-        if (unaided && fight.Fallen) { Done = true; GD.Print($"RESULT fell, {fight.Time:0} s, lost {_all + _lost:0.00}, before: {tasks[_step].Name}, to {fight.KilledBy}{Beasts(fight)}"); return new Intent(); }
+        if (unaided && fight.Fallen) { Done = true; Deeds(fight); GD.Print($"RESULT fell, {fight.Time:0} s, lost {_all + _lost:0.00}, before: {tasks[_step].Name}, to {fight.KilledBy}{Beasts(fight)}"); return new Intent(); }
         if (!unaided && !Told && fight.Life.Hp < full * 0.6) { fight.Life.Hp = _hp = full; _healed++; }
         if (fight.Life.Belongings?.Main is { In.Weave: { } set } held) { if (set.Charges < _charge - 0.5) _charges++; if (fight.AtPeace) fight.RefillCharge(held); _charge = set.Charges; }   // filled between fights, as anybody would
         if (tended && fight.AtPeace) foreach (var b in fight.Pack.Companions) { if (b.FellAt is not null) { fight.Pack.Revive(b, 1); _beastsFell++; } b.Health = 1; }
         if (_hid && fight.InFight && fight.CriticalBlow) _fromHiding++; _hid = fight.Sneaking && !fight.InFight;
         bot.Den = Dungeon.Under(me.Position) ? den : null;
         var task = tasks[_step];
-        if (task.Finished()) { GD.Print($"ok   {task.Name}, {(unaided ? 150 : 120) - _left:0} s, carrying {string.Join(" ", fight.Life.Belongings!.Goods.Select(g => $"{g.Key}:{g.Value}"))} and {fight.Life.Belongings.Coin} coin, healed {_healed} times"); _parts.Add($"{task.Name} {_lost:0.00}"); _all += _lost; _lost = 0; _left = unaided ? 150 : 120; if (++_step == tasks.Length) { Done = true; GD.Print(unaided ? $"RESULT cleared, {fight.Time:0} s, lost {_all:0.00}, lowest {_low:0.00}, {_fromHiding} opened from hiding, level {fight.Life.LifeLevel}, {string.Join(", ", _parts)}, charges used {_charges}, used {string.Join(" ", fight.Life.Skills.Values.Select(k => (k.Id, Times: k.UsesGroup + k.UsesSingle + k.UsesFleeing)).Where(k => k.Times > 0).Select(k => $"{k.Id}:{k.Times}"))}{Beasts(fight)}" : "The whole dungeon works."); } return new Intent(); }
+        if (task.Finished()) { GD.Print($"ok   {task.Name}, {(unaided ? 150 : 120) - _left:0} s, carrying {string.Join(" ", fight.Life.Belongings!.Goods.Select(g => $"{g.Key}:{g.Value}"))} and {fight.Life.Belongings.Coin} coin, healed {_healed} times"); _parts.Add($"{task.Name} {_lost:0.00}"); _all += _lost; _lost = 0; _left = unaided ? 150 : 120; if (++_step == tasks.Length) { Done = true; if (unaided) Deeds(fight); GD.Print(unaided ? $"RESULT cleared, {fight.Time:0} s, lost {_all:0.00}, lowest {_low:0.00}, {_fromHiding} opened from hiding, level {fight.Life.LifeLevel}, {string.Join(", ", _parts)}, charges used {_charges}, used {string.Join(" ", fight.Life.Skills.Values.Select(k => (k.Id, Times: k.UsesGroup + k.UsesSingle + k.UsesFleeing)).Where(k => k.Times > 0).Select(k => $"{k.Id}:{k.Times}"))}{Beasts(fight)}" : "The whole dungeon works."); } return new Intent(); }
         if (_left < 0) { Stuck = true; GD.Print($"FAIL {task.Name}: stuck at {me.Position - den.GlobalPosition}, HP {fight.Life.Hp:0} of {full:0}, left {string.Join("; ", den.All.Where(d => d.Foe.Alive).Select(d => $"{d.Kind.Id} {d.Position - den.GlobalPosition}"))}, angry {string.Join("; ", all.Where(c => c.Angry).Select(c => $"{c.Kind.Id} {c.Position - den.GlobalPosition} {c.Foe.Hp:0}"))}"); return new Intent(); }
         if (all.Any(c => c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 25)) return bot.Think(me, all, fight);
         if (all.FirstOrDefault(c => c.Yields && c.Position.DistanceTo(me.Position) < 25) is { } kneels) { var there = bot.Go(me, kneels.Position); there.Use = me.Position.DistanceTo(kneels.Position) < 3; return there; }
