@@ -10,21 +10,40 @@ import argparse, subprocess, sys, tempfile, threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-args = argparse.ArgumentParser(); args.add_argument("--godot", default="godot"); args.add_argument("--port", type=int, default=7961); args.add_argument("--delay", default="40"); args.add_argument("--keep", help="a folder for the logs"); args.add_argument("--only", help="the names of some errands, with commas"); args = args.parse_args()
+args = argparse.ArgumentParser(); args.add_argument("--godot", default="godot"); args.add_argument("--port", type=int, default=7961); args.add_argument("--games", type=int, default=8, help="so many games run at the same time; more need more memory than most machines have"); args.add_argument("--delay", default="40"); args.add_argument("--keep", help="a folder for the logs"); args.add_argument("--only", help="the names of some errands, with commas"); args = args.parse_args()
 logs = Path(args.keep or tempfile.mkdtemp(prefix="soulbound-errands-")); logs.mkdir(parents=True, exist_ok=True); failed = []
 
 
+room, free = threading.Condition(), args.games
+
+
 def errand(name, port, at, players, seconds, *options):
+    """Waits until there is room for its games. One that breaks off has failed too."""
+    global free
+    with room:
+        room.wait_for(lambda: free >= min(len(players), args.games)); free -= len(players)
+    try:
+        run(name, port, at, players, seconds, *options)
+    except Exception as e:
+        print(f"--- {name}\nFAIL it broke off: {type(e).__name__}", flush=True); failed.append(name)
+    finally:
+        with room:
+            free += len(players); room.notify_all()
+
+
+def run(name, port, at, players, seconds, *options):
     """A server of its own, and players that begin at one place."""
     dll = ROOT / "server/played-server/bin/Release/net10.0/Soulbound.PlayedServer.dll"
     with open(logs / f"{name}-server.log", "w") as out:
         server = subprocess.Popen(["dotnet", str(dll), "--port", str(port), "--at", at, "--seconds", str(seconds + 15), *options], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
+        games = []
         try:
             games = [subprocess.Popen([args.godot, "--headless", "--path", "client/game", "--", f"--join=127.0.0.1:{port}", f"--name={who}", f"--race={race}", f"--play={seconds}", f"--errands={what}", f"--seed={i + 1}", f"--delay={args.delay}"], cwd=ROOT, stdout=open(logs / f"{name}-{who}.log", "w"), stderr=subprocess.STDOUT)
                      for i, (who, race, what) in enumerate(players)]
             for g in games: g.wait(seconds + 60)
         finally:
             server.kill()
+            for g in games: g.kill()
     for who, _, _ in players:
         said = (logs / f"{name}-{who}.log").read_text(); lines = [l for l in said.splitlines() if l.startswith(("ok ", "FAIL", "ERRANDS")) or "Exception" in l]
         print(f"--- {name}, {who}\n" + "\n".join(lines), flush=True)
@@ -47,7 +66,7 @@ tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--a
          ("doors", args.port + 30, "-74,101", [("Dora", "human", "opens"), ("Finn", "elf", "follows")], 60, "--also", "threshold"),
          ("orders", args.port + 31, "-74,101", [("Cora", "human", "calls"), ("Gil", "elf", "comes")], 45, "--also", "commanders_voice"),
          ("golem", args.port + 25, "15,228", [("Gus", "human", "golem")], 75, "--also", "smithing,enchanting,begun:golem:oak,oak,shard,crystal,repair_kit")]
-threads = [threading.Thread(target=errand, args=t) for t in tasks if not args.only or t[0] in args.only.split(",")]
+threads = [threading.Thread(target=errand, args=t) for t in sorted(tasks, key=lambda t: -t[4]) if not args.only or t[0] in args.only.split(",")]
 for t in threads: t.start()
 for t in threads: t.join()
 print("Every errand went well" if not failed else f"FAILED: {', '.join(failed)}"); sys.exit(1 if failed else 0)
