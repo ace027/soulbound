@@ -12,6 +12,8 @@ public partial class Main
     private const float DoorWaits = 2;
     private bool _askedDoor;
     private float _doorFor;
+    /// <summary>In how many days the light of the dungeon returns.</summary>
+    private int _darkFor;
 
     /// <summary>Before anything that stands in it.</summary>
     private void BeginDungeonTogether() { Dungeon.BeApart(); AddChild(_dungeon = new Dungeon { Told = true }); _dungeon.Setup(_world, _effects); }
@@ -22,7 +24,7 @@ public partial class Main
     {
         if (_travel >= 0) Travels(dt);
         // The server may put a body anywhere: out of the door, or to where a new life begins.
-        var under = Dungeon.Under(_player.Position); if (under != _dungeon.Visible) { _dungeon.Visible = under; if (under) _hud.Notice("place.sunfields_dungeon"); }
+        var under = Dungeon.Under(_player.Position); if (under != _dungeon.Visible) { _dungeon.Visible = under; if (under && _darkFor > 1) _hud.Notice("core.returns", $"{_darkFor}"); else if (under) _hud.Notice(_darkFor == 1 ? "core.returns_soon" : "place.sunfields_dungeon"); }
         _dungeon.Step(dt, _world.Age, _player.Position); _world.Below = under ? _dungeon.Power : null;
         if (_fight.Pack.Within(under) && under && _fight.Pack.Companions.FirstOrDefault(b => _fight.Pack.Waits(b) && b.FellAt is null) is { } waits) _hud.Notice("beast.waits", Named(waits.Kind));
     }
@@ -45,7 +47,7 @@ public partial class Main
     private void OnDungeonNews(Event e)
     {
         var news = DepthsNews.Read(e); var opened = news.Open && !_dungeon.State.ChestOpen; _dungeon.State.Show(news.Dark, news.Open); if (opened && Dungeon.Under(_player.Position)) _effects.Ring(_dungeon.Chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f);
-        if (news.By < 0) return; if (Dungeon.Under(_player.Position)) _dungeon.Burst();
+        var back = _darkFor > 0 && !news.Dark; _darkFor = news.Days; if (back) _hud.Notice("core.back"); if (news.By < 0) return; if (Dungeon.Under(_player.Position)) _dungeon.Burst();
         if (news.By == _link!.You) _hud.Notice("core.dark"); else _hud.Notice("core.dark_by", _link.NameOf(news.By)); GD.Print($"The core is shattered by {_link.NameOf(news.By)}.");
     }
 }
