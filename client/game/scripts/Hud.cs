@@ -542,7 +542,7 @@ public partial class Hud : CanvasLayer
 
     private void BuildKeys()
     {
-        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -240), new Vector2(400, 162));
+        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; l.GrowVertical = Control.GrowDirection.Begin; Pin(l, 1, 1, new Vector2(-424, -240), new Vector2(400, 162));
     }
 }
 

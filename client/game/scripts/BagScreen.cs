@@ -79,7 +79,7 @@ public partial class BagScreen : CanvasLayer
     internal void MakeUpright()
     {
         Upright = true; _weight.AnchorLeft = 0; _weight.OffsetLeft = 28; _weight.OffsetRight = -28; _weight.OffsetTop = 112; _weight.OffsetBottom = 180; _weight.HorizontalAlignment = HorizontalAlignment.Left; _weight.AutowrapMode = TextServer.AutowrapMode.WordSmart; _weight.AddThemeFontSizeOverride("font_size", 22);
-        _middle.OffsetTop = 190; _middle.OffsetBottom = -400; _card.AnchorLeft = 0; _card.OffsetLeft = 28; _card.OffsetRight = -28; _card.OffsetTop = -390; _card.OffsetBottom = -190;
+        _middle.OffsetTop = 190; _middle.OffsetBottom = -400; _card.AnchorLeft = 0; _card.OffsetLeft = 28; _card.OffsetRight = -28; _card.OffsetTop = -390; _card.OffsetBottom = -190; _facts.AutowrapMode = TextServer.AutowrapMode.WordSmart; _facts.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
     }
     internal bool Upright { get; private set; }
 
