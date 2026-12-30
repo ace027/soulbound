@@ -24,6 +24,8 @@ public partial class SkillsScreen : CanvasLayer
     public Action<string, int>? Moves { get; init; }
     public Action<string, bool>? Rests { get; init; }
     public Action<string, string?>? Carries { get; init; }
+    /// <summary>Somebody else makes two skills one, such as a server. What it becomes is said here.</summary>
+    public Action<string>? Fuses { get; init; }
     /// <summary>The player said yes to what this skill would become.</summary>
     public event Action<string>? Grows;
     /// <summary>The Chronicle is asked about this skill.</summary>
@@ -46,9 +48,13 @@ public partial class SkillsScreen : CanvasLayer
     internal string Birth { get; private set; } = "";
     /// <summary>The skill that was pressed first, waiting for the one to change it with.</summary>
     internal string? Picked { get; private set; }
+    /// <summary>The skills this soul has found in any life: a fusion that leads to one of them is known.</summary>
+    private IReadOnlySet<string> _found = new HashSet<string>();
+    private FusionOffer? Together(string id) => id.StartsWith("fuse:") ? _fight.CanFuse(_found).Find(o => $"fuse:{o.Link.To}" == id) : null;
 
-    public void Setup(ContentSet content, LiveCombat fight, SoulLight? light)
+    public void Setup(ContentSet content, LiveCombat fight, SoulLight? light, IReadOnlySet<string>? found = null)
     {
+        _found = found ?? _found;
         _content = content; _fight = fight; Layer = 4;
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
@@ -83,7 +89,7 @@ public partial class SkillsScreen : CanvasLayer
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"skills.{key}", with);
     /// <summary>The life has changed on the server.</summary>
-    public void Take(LiveCombat fight) { _fight = fight; _sure &= _told is { } id && Offered(id) is not null; if (Picked is null) Lay(_told); }
+    public void Take(LiveCombat fight) { _fight = fight; _sure &= _told is { } id && (Offered(id) is not null || Together(id) is not null); if (Picked is null) Lay(_told); }
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
 
     /// <summary>One step back: first from a skill that was picked up, then out of the page.</summary>
@@ -105,6 +111,7 @@ public partial class SkillsScreen : CanvasLayer
         if (_fight.Unplaced.Count > 0) { _rows.AddChild(Ui.Header(Say("held"), Hud.Gold)); _rows.AddChild(Flow(_fight.Unplaced.Select(id => Skill(id, -1)))); }
         var own = _fight.Life.Skills.Keys.Where(id => !usable.Contains(id) && !_fight.Asleep(id)).ToList(); var sleeps = _fight.Life.Skills.Keys.Where(_fight.Asleep).ToList();
         if (own.Count > 0) { _rows.AddChild(Ui.Header(Say("passive"), Hud.Gold)); _rows.AddChild(Flow(own.Select(id => Skill(id, -2)))); }
+        if (_fight.CanFuse(_found) is { Count: > 0 } fuses) { _rows.AddChild(Ui.Header(Say("fusion"), Hud.Gold)); _rows.AddChild(Flow(fuses.Select(Fusion))); }
         if (sleeps.Count > 0) { _rows.AddChild(Ui.Header(Say("asleep"), Hud.Gold)); _rows.AddChild(Flow(sleeps.Select(id => Skill(id, -3)))); }
         if (_fight.MayAsk(MostQuestions) is { Count: > 0 } unknown) { _rows.AddChild(Ui.Header(Say("ask"), Hud.Gold)); _rows.AddChild(Flow(unknown.Select(s => Ask(s.Id)))); }
         if (_fight.Gifts.Told is { } answer)
@@ -129,6 +136,20 @@ public partial class SkillsScreen : CanvasLayer
     private Control Empty(int place)
     {
         var l = Ui.Centered(Hud.Strong, 12, Hud.Dim); l.Text = $"{place + 1}"; var p = new PanelContainer { CustomMinimumSize = new Vector2(298, 58), MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.5f) }; p.AddThemeStyleboxOverride("panel", Ui.Box(Panel, Edge, 10, 12, 8)); p.AddChild(l); return p;
+    }
+
+    /// <summary>Skills that could become one. What comes of it shows only if any life of this soul has had it.</summary>
+    private Button Fusion(FusionOffer o)
+    {
+        var id = $"fuse:{o.Link.To}"; var b = Ui.Button(Names(o.Spends, " + "), false, () => { Tell(id); Rest.GrabFocus(); }); b.CustomMinimumSize = new Vector2(298, 40); b.FocusEntered += () => Tell(id); b.MouseEntered += () => Tell(id); return Open[id] = b;
+    }
+    private string Names(IEnumerable<string> ids, string between) => string.Join(between, ids.Select(id => _content.Name("skill", id)));
+
+    /// <summary>What a fusion takes, before anybody says yes to it.</summary>
+    private void TellFusion(string id, FusionOffer o)
+    {
+        var known = _found.Contains(o.Link.To); if (_told != id) _sure = false; _told = id; Carry.Visible = false; _name.Text = Names(o.Spends, " + "); _what.Text = known ? Say("fusion.known", _content.Name("skill", o.Link.To), Hud.Now(_content, o.Link.To)) : Say("fusion.unknown");
+        _how.Text = Say("fusion.takes", Names(o.Spends, ", ")) + (o.Closes.Count > 0 ? " " + Say("fusion.closes", Names(o.Closes, ", ")) : ""); Rest.Text = Say(_sure ? "fusion.sure" : "fusion.join"); Rest.Disabled = !_fight.AtPeace;
     }
 
     /// <param name="place">Its place on the bar, -1 for one that isn't on it, and -2 for one that works by itself.</param>
@@ -187,6 +208,7 @@ public partial class SkillsScreen : CanvasLayer
 
     private void Tell(string id)
     {
+        if (Together(id) is { } fuse) { TellFusion(id, fuse); return; }
         if (Offered(id) is { } offer) { TellOffer(id, offer); return; } if (id.StartsWith(Question)) { TellQuestion(id); return; }
         if (_fight.ItemOf(id) is { } item)
         {
@@ -211,7 +233,8 @@ public partial class SkillsScreen : CanvasLayer
 
     private void Sleep()
     {
-        if (_told is not { } id) return; if (Offered(id) is { } offer) { if (!_sure) { _sure = true; TellOffer(id, offer); return; } _sure = false; Rest.Disabled = true; Grows?.Invoke(offer.From); if (Moves is null) { _told = null; Lay(offer.To); } return; }
+        if (_told is not { } id) return; if (Together(id) is { } fuse) { if (!_sure) { _sure = true; TellFusion(id, fuse); return; } _sure = false; if (Fuses is { } fuses) { fuses(fuse.Link.To); _told = null; } else if (_fight.Fuse(fuse)) { _told = null; Lay(fuse.Link.To); } return; }
+        if (Offered(id) is { } offer) { if (!_sure) { _sure = true; TellOffer(id, offer); return; } _sure = false; Rest.Disabled = true; Grows?.Invoke(offer.From); if (Moves is null) { _told = null; Lay(offer.To); } return; }
         if (id.StartsWith(Question)) { if (!_sure) { _sure = true; TellQuestion(id); return; } _sure = false; Rest.Disabled = true; Asks?.Invoke(id[Question.Length..]); if (Moves is null) { _told = null; Lay(null); } return; }
         if (_fight.Unplaced.Contains(id)) Move(id, Math.Min(_fight.Usable.Count, _fight.Places - 1)); else if (Rests is { } rests) rests(id, Comes(id) || !_fight.Asleep(id)); else if (Comes(id)) _fight.TakeOff(id); else _fight.Sleep(id, !_fight.Asleep(id)); Picked = null; Lay(id);
     }

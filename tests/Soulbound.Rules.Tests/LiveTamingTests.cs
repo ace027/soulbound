@@ -172,7 +172,7 @@ public class LiveTamingTests
     [Fact]
     public void ItIsHurtLikeItsTamerFallsAndRestsAtTheSameRate()
     {
-        var f = Tamer(); var boar = Tame(f); TamedBeast? fell = null; f.BeastFell += b => fell = b; var bandit = Beast("bandit", "x"); f.Engage(bandit); Wait(f, 2);
+        var f = Tamer(); var boar = Tame(f); Follower? fell = null; f.BeastFell += b => fell = b; var bandit = Beast("bandit", "x"); f.Engage(bandit); Wait(f, 2);
         var mine = f.Life.Hp; var hurt = f.Bitten(bandit, boar); var blow = f.FoeStrikes(bandit, true)!.Value.Damage; Assert.Equal(hurt, blow, 6); Assert.Equal(1 - hurt / f.Pack.MaxHp, boar.Health, 6); Assert.Equal(mine - blow, f.Life.Hp, 6);
         Wait(f, Config.Assumed.LiveCombat.LeaveFightSeconds + 8); Assert.False(f.InFight); boar.Health = 0.5; Wait(f, 10); Assert.Equal(0.5 + 10 * Config.Assumed.Pacing.RestHpRegenPerSecond, boar.Health, 3);
         f.Engage(bandit); while (fell is null) f.Bitten(bandit, boar); Assert.Same(boar, fell); Assert.False(f.MayBite(boar, bandit)); Assert.Equal(0, f.Bitten(bandit, boar)); Wait(f, 60); Assert.Equal(0, boar.Health);

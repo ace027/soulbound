@@ -41,7 +41,7 @@ public readonly record struct FighterView(byte Number, string Name, string Race,
 /// <summary>A tamed beast at its tamer's side, or the one that carries them.</summary>
 /// <param name="Owner">The number of its tamer.</param>
 /// <param name="Place">Which of theirs it is, or <see cref="Mount"/> for the one they ride, which stands where they do.</param>
-/// <param name="Kind">Its place in the list of beasts that can be tamed.</param>
+/// <param name="Kind">Its place in the list of beasts that can be tamed, or a golem, see <see cref="Looks"/>.</param>
 /// <param name="Health">Its share of health, in 255 steps. 0 only if it has fallen.</param>
 /// <param name="Bites">Goes up with every bite.</param>
 /// <param name="Mends">A bandage works on it.</param>
@@ -49,8 +49,16 @@ public readonly record struct PetView(byte Owner, byte Place, byte Kind, Vector2
 {
     public const byte Mount = 255;
     public bool Stands => Health > 0;
-    public static PetView Of(Companion c, int place) => new((byte)c.Tamer.Number, (byte)place, Tamed(c.Tamer.Life.Content, c.Beast.Kind), c.At, Rough.Of(c.Velocity), Rough.Of(c.Yaw), c.Feet.Y, c.Beast.FellAt is not null ? (byte)0 : (byte)Math.Clamp(Math.Ceiling(c.Beast.Health * 255), 1, 255), c.Bites, c.Beast.MendsFor > 0);
-    public static PetView Carrying(Fighter f) => new((byte)f.Number, Mount, Tamed(f.Life.Content, f.Fight.Pack.Mount!.Kind));
+    public static PetView Of(Companion c, int place) => new((byte)c.Tamer.Number, (byte)place, Coded(c.Tamer.Life.Content, c.Beast), c.At, Rough.Of(c.Velocity), Rough.Of(c.Yaw), c.Feet.Y, c.Beast.Down ? (byte)0 : (byte)Math.Clamp(Math.Ceiling(c.Beast.Health * 255), 1, 255), c.Bites, c.Beast is TamedBeast { MendsFor: > 0 });
+    public static PetView Carrying(Fighter f) => new((byte)f.Number, Mount, Coded(f.Life.Content, f.Fight.Pack.Steed!));
+    /// <summary>From here on <see cref="Kind"/> is a golem: two for each kind of body, the second to ride on.</summary>
+    private const byte Golems = 200;
+    private static byte Coded(ContentSet c, Follower one)
+    {
+        if (one is TamedBeast beast) return Tamed(c, beast.Kind); var golem = (Golem)one; var i = 0; foreach (var id in c.Golems.Bodies.Keys) { if (id == c.Materials[golem.Material].Kind) break; i++; } return (byte)(Golems + i * 2 + (golem.Mount ? 1 : 0));
+    }
+    /// <summary>What it looks like, or null for something this game doesn't know.</summary>
+    public Kind? Looks(ContentSet c) => Kind >= Golems ? c.Golems.Bodies.Keys.ElementAtOrDefault((Kind - Golems) / 2) is { } of ? World.Kind.Golem(c, of, (Kind - Golems) % 2 == 1) : null : Named(c) is { } id ? World.Kind.Tamed(id) : null;
     private static byte Tamed(ContentSet c, string kind) { var i = 0; foreach (var id in c.Config.Spec.Taming.Beasts.Keys) { if (id == kind) return (byte)i; i++; } throw new ArgumentException($"{kind} can't be tamed"); }
     public string? Named(ContentSet c) => c.Config.Spec.Taming.Beasts.Keys.ElementAtOrDefault(Kind);
 }
@@ -151,7 +159,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, uint 
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 21;
+    public const byte Format = 24;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>

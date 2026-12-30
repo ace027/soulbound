@@ -108,6 +108,69 @@ public class GolemTests
         Beast(l, "boar 1", "dire_boar"); Assert.True(l.Pack.Saddle(l.Pack.Companions[0])); Assert.Equal(GolemUse.NoRoom, w.CanBuild("iron", true));
     }
 
+    // ---- in the played game -------------------------------------------------------------------------------
+
+    private static LiveCombat Playing(params string[] knows)
+    {
+        var l = TestData.NewLife(); l.Belongings = new Belongings(); foreach (var id in new[] { "iron", "oak", "crystal", "shard", "repair_kit" }) l.Belongings.Goods[id] = 99;
+        l.Skills["smithing"] = new SkillState { Id = "smithing", Level = 60 }; foreach (var id in knows) l.Skills[id] = new SkillState { Id = id };
+        return new LiveCombat(TestData.Content, l, TestData.Content.Regions["sunfields"], new Random(1));
+    }
+    private static Golem Work(LiveCombat f, string recipe) { Golem? made = null; f.GolemStands += g => made = g; Assert.Equal(WorkUse.Ready, f.StartWork(recipe)); for (var i = 0; i < 4900 && made is null; i++) f.Advance(0.1); return made!; }
+
+    [Fact]
+    public void AGolemIsWorkAtAStationAndTakesItsPlaceFromTheFirstMinute()
+    {
+        Assert.Equal(WorkUse.Unknown, Playing().StartWork("golem:iron")); var f = Playing("golem_craft"); var all = TestData.Content.Recipes; Assert.Equal((Crafting.Forge, Crafting.Workbench), (all["golem:iron"].Station, all["golem:oak"].Station)); Assert.False(all.ContainsKey("golem_mount:oak"));
+        f.StartWork("golem:iron"); f.Advance(1); f.StopWork(); Assert.Equal(WorkUse.NoRoom, f.CanMake(all["golem:oak"])); Assert.Equal(WorkUse.Ready, f.CanMake(all["golem:iron"]));   // begun, so it has its place
+        var g = Work(f, "golem:iron"); Assert.Same(g, f.Pack.Followers.Single()); Assert.Equal(1, f.Life.Counter(LiveCounters.GolemsBuilt)); Assert.Equal(1, f.Life.Counter(Counters.Crafts)); Assert.Equal(0, f.Life.Counter(LiveCounters.ItemsForged)); Assert.False(f.Life.Belongings!.Goods.ContainsKey("golem")); Assert.Equal(WorkUse.NoRoom, f.CanMake(all["golem:iron"]));
+        var mount = Work(f, "golem_mount:iron"); Assert.Same(mount, f.Pack.Steed); Assert.True(f.Pack.Carries); Assert.Equal(MountUse.Started, f.Call(true));
+        f.Life.PlayMinutes += 41; f.Advance(0.1); Assert.False(f.Pack.Carries); Assert.Equal(GolemUse.Ready, f.Refuel(mount)); Assert.True(f.Pack.Carries);
+    }
+
+    [Fact]
+    public void ItStrikesAndIsStruckAsACompanionIs()
+    {
+        var f = Playing("golem_craft"); var g = Work(f, "golem:iron"); var foe = new Foe { Def = TestData.Content.Creatures["bandit"], Level = 1, Lf = 1, MaxHp = 500, Hp = 500 }; Assert.Null(f.Bites(g, foe)); f.Engage(foe);
+        var dealt = f.Bites(g, foe)!.Value; Assert.InRange(dealt / f.Pack.Bite(foe.Armor, 1), 0.8, 1.2); Assert.Null(f.Bites(g, foe)); Assert.Contains("golem_craft", f.Life.Skills.Keys);
+        Follower? fell = null; f.BeastFell += b => fell = b; f.Advance(2); var hurt = f.Bitten(foe, g); Assert.True(hurt > 0); Assert.Equal(1 - hurt / f.Pack.Golems.MaxHp(g), g.Health, 6);
+        for (var i = 0; i < 400 && fell is null; i++) f.Bitten(foe, g); Assert.Same(g, fell); Assert.True(g.Down); Assert.Null(f.Bites(g, foe)); Assert.Equal(GolemUse.NotNow, f.Mend(g));
+    }
+
+    [Fact]
+    public void ItDoesNotRestBackToHealth()
+    {
+        var f = Playing("golem_craft"); var g = Work(f, "golem:oak"); g.Health = 0.5; for (var i = 0; i < 600; i++) f.Advance(0.5); Assert.Equal(0.5, g.Health); Assert.Equal(GolemUse.Ready, f.Mend(g)); Assert.Equal(0.75, g.Health, 9);
+    }
+
+    [Fact]
+    public void OneOfBeastsAndGolemsComesAlong()
+    {
+        var f = Playing("golem_craft", "beast_master"); Beast(f.Life, "wolf 1"); var g = Work(f, "golem:iron"); var wolf = f.Pack.Companions.Single(); Assert.True(f.Pack.MustChoose); Assert.Equal((0.8, 2), (f.Pack.Power, f.Pack.Followers.Count()));
+        f.Pack.Prefer(g); f.Pack.Within(true); Assert.True(f.Pack.Waits(wolf)); Assert.False(f.Pack.Waits(g)); Assert.True(f.Pack.Fights(g)); Assert.False(f.Pack.Fights(wolf)); f.Pack.Within(false); f.Pack.Prefer(wolf); f.Pack.Within(true); Assert.False(f.Pack.Fights(g)); Assert.True(f.Pack.Fights(wolf));
+        Assert.Equal(TamingBar.NoRoom, Taming.ToTame(f.Life, f.Pack, TestData.Content.Creatures["forest_wolf"], "wolf 2"));
+    }
+
+    [Fact]
+    public void FiveOfThemMakeAGolemLord()
+    {
+        var f = Playing("golem_craft"); for (var i = 0; i < 5; i++) { Assert.DoesNotContain("golem_lord", f.Life.Skills.Keys); f.TakeApart(Work(f, "golem:oak")); } Assert.Contains("golem_lord", f.Life.Skills.Keys); Assert.Equal(3, f.Pack.Golems.Places);
+    }
+
+    [Fact]
+    public void SmithingAndEnchantingBecomeGolemCraftOnlyWhenThePlayerSaysSo()
+    {
+        var f = Playing("enchanting"); var o = Assert.Single(f.CanFuse(new HashSet<string>())); Assert.Equal("golem_craft", o.Link.To); Assert.Equal(["smithing", "enchanting"], o.Spends); f.Advance(5); Assert.False(f.Life.Skills.ContainsKey("golem_craft"));
+        var rank = Crafting.Rank(f.Life); var sword = TestData.Content.Recipes["sword:iron"]; var ways = Crafting.Chances(f.Life, sword); FusionOffer? told = null; f.Fused += x => told = x; Assert.True(f.Fuse(o)); Assert.NotNull(told);
+        Assert.Equal(["golem_craft"], f.Life.Skills.Keys); Assert.True(Crafting.Rank(f.Life) >= rank); Assert.Equal(ways, Crafting.Chances(f.Life, sword)); Assert.Empty(f.CanFuse(new HashSet<string>()));   // what was used up still counts for crafts
+    }
+
+    [Fact]
+    public void GolemsAreSavedWithTheLife()
+    {
+        var f = Playing("golem_craft"); var g = Work(f, "golem:iron"); g.Health = 0.4; var back = SavedLifeTests.Again(SavedLifeTests.Bytes(f.Life)); var again = back.GolemRecord.All.Single(); Assert.Equal((g.Who, "iron", g.Quality, 0.4, g.Fuel, 1), (again.Who, again.Material, again.Quality, again.Health, again.Fuel, back.GolemRecord.Built)); Assert.Same(again, back.Pack.Followers.Single());
+    }
+
     [Fact]
     public void PracticeRunesCountForTheDeedAndDoNothingElse()
     {
