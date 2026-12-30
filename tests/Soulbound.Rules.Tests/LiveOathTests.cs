@@ -117,7 +117,7 @@ public class LiveOathTests
     [Fact]
     public void WhatWaitsCanNotBeSworn()
     {
-        var (f, _) = Play([]); Assert.Equal(OathRefusal.Waits, f.Swear("true_word")); Assert.Equal(OathRefusal.Waits, f.Swear("shield_oath")); Assert.Equal(OathRefusal.None, Play([], shared: new SharedFight()).F.Swear("shield_oath")); Assert.Equal(OathRefusal.Choose, f.Swear("one_flame")); Assert.Equal(OathRefusal.None, f.Swear("one_flame", "water"));
+        var (f, _) = Play([]); Assert.Equal(OathRefusal.Waits, f.Swear("true_word")); Assert.Equal(OathRefusal.Waits, f.Swear("shield_oath")); Assert.Equal(OathRefusal.None, Play([], shared: new SharedFight()).F.Swear("shield_oath")); Assert.Equal(OathRefusal.Choose, f.Swear("one_flame")); Assert.Equal(OathRefusal.Choose, f.Swear("one_flame", "water")); Assert.Equal(OathRefusal.None, Play([], ["tide_bolt"]).F.Swear("one_flame", "water"));
         var (busy, _) = Play([]); busy.Engage(Foe()); Assert.Equal(OathRefusal.NotFree, busy.Swear("open_hand")); Assert.Equal((8, 9), (Oaths.Offered(Content, false).Count(), Oaths.Offered(Content, true).Count()));
     }
 

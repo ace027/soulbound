@@ -177,11 +177,14 @@ public sealed class Oaths(LifeState life, OathRecord record, SoulSkills? soul = 
         if (def.Needs is { } needs && !Can(needs)) return OathRefusal.CostsNothing; if (Kept.Any(o => def.NotWith.Contains(o.Id))) return OathRefusal.NotWithAnother; if (def.BrokenBy == OathAct.Joined && !free) return OathRefusal.NotFree;
         var fits = def.Chooses switch
         {
-            null => true, "aspect" => LandSet.Aspects.Contains(chosen), "foe" => chosen is not null && _c.Creatures.TryGetValue(chosen, out var foe) && (foe.Tier is "elite" or "champion" or "calamity"),
+            null => true, "aspect" => Aspects(atBirth).Contains(chosen), "foe" => chosen is not null && _c.Creatures.TryGetValue(chosen, out var foe) && (foe.Tier is "elite" or "champion" or "calamity"),
             _ => chosen is not null && Reputation.TierOf(life, chosen) == Tier.Sworn,
         };
         return fits ? OathRefusal.None : OathRefusal.Choose;
     }
+
+    /// <summary>The aspects an oath can name: any before the birth, at a shrine only those of the spells this life knows.</summary>
+    public IEnumerable<string> Aspects(bool atBirth) => atBirth ? LandSet.Aspects : LandSet.Aspects.Where(a => life.Skills.Keys.Any(id => _c.Skills.ContainsKey(id) && _c.AspectsOf(id).Contains(a)));
 
     private bool Can(string needs)
     {

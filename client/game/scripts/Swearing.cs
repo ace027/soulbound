@@ -29,7 +29,7 @@ public partial class Main
     // ---- at a wayshrine ------------------------------------------------------------------------------
 
     /// <summary>The patch by itself, alone or shared, has a wayshrine and no way to another.</summary>
-    private (string Word, Action Use)? OfferOaths() => _world.Wide is null && _bot is null && _fight.AtPeace && !_player.Down && !Dungeon.Under(_player.Position) && new Vector2(_player.Position.X, _player.Position.Z).Length() < _content.Config.Spec.Leylines.VisitMeters ? ("oath.key", OpenOaths) : null;
+    private (string Word, Action Use)? OfferOaths() => _world.Wide is null && (_bot is null || _errand is not null) && _fight.AtPeace && !_player.Down && !Dungeon.Under(_player.Position) && new Vector2(_player.Position.X, _player.Position.Z).Length() < _content.Config.Spec.Leylines.VisitMeters ? ("oath.key", OpenOaths) : null;
 
     private void OpenOaths()
     {

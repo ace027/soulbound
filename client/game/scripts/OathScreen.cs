@@ -41,7 +41,7 @@ public static class OathWords
     {
         OathRefusal.Full => Say(c, "refused.full"), OathRefusal.Oathbreaker => Say(c, "refused.oathbreaker"), OathRefusal.CostsNothing => Say(c, "refused.costs_nothing"),
         OathRefusal.NotWithAnother => Say(c, "refused.not_with", string.Join(", ", of.Kept.Where(o => c.Oaths.ById[id].NotWith.Contains(o.Id)).Select(o => Name(c, o.Id)))), OathRefusal.Waits => c.Strings.TryGetValue($"oath.{id}.waits", out var waits) ? waits : Say(c, "refused.alone"),
-        OathRefusal.FirstLife => Say(c, "refused.first_life"), _ => Say(c, "refused.not_now"),
+        OathRefusal.FirstLife => Say(c, "refused.first_life"), OathRefusal.Choose when c.Oaths.ById[id].Chooses == "aspect" => Say(c, "refused.no_spell"), _ => Say(c, "refused.not_now"),
     };
 }
 
@@ -83,7 +83,7 @@ public partial class OathScreen : CanvasLayer
     /// <summary>The life has come back from the server.</summary>
     internal void Take(LiveCombat fight) { if (_life == fight.Life) return; _life = fight.Life; if (_waits is null) Lay(null); }
 
-    private OathRefusal Refusal(OathDef o) => !Oaths.Offered(_content, Others).Contains(o) ? OathRefusal.Waits : _life.Vows.CanSwear(o.Id, _birth, o.Chooses is null ? null : _aspect ?? LandSet.Aspects[0], firstLife: _birth && _life.Soul is { Lives: 0 });
+    private OathRefusal Refusal(OathDef o) => !Oaths.Offered(_content, Others).Contains(o) ? OathRefusal.Waits : _life.Vows.CanSwear(o.Id, _birth, o.Chooses is null ? null : _aspect ?? _life.Vows.Aspects(_birth).FirstOrDefault(), firstLife: _birth && _life.Soul is { Lives: 0 });
 
     private void Lay(string? focus)
     {
@@ -116,11 +116,11 @@ public partial class OathScreen : CanvasLayer
 
     private Button Pressed(string id, string text, bool gold, Action does) { var b = Ui.Button(text, gold, does); b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin; b.Disabled = _waits is not null; Choices[id] = b; return b; }
 
-    /// <summary>One button for each aspect it can name.</summary>
+    /// <summary>One button for each aspect it can name: any before the birth, later those of the spells this life knows.</summary>
     private Control Aspects_(OathDef o)
     {
         var row = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("h_separation", 6); row.AddThemeConstantOverride("v_separation", 6);
-        foreach (var aspect in LandSet.Aspects)
+        foreach (var aspect in _life.Vows.Aspects(_birth))
         {
             var b = new Button { Text = _content.Name("tag", aspect), MouseDefaultCursorShape = Control.CursorShape.PointingHand, Disabled = _waits is not null }; b.AddThemeFontOverride("font", Hud.Strong); b.AddThemeFontSizeOverride("font_size", 13); b.AddThemeColorOverride("font_color", Aspects.Tint(aspect));
             b.AddThemeStyleboxOverride("normal", Ui.Box(new Color("0e1322"), new Color("3a4566"), 8, 12, 6)); foreach (var state in new[] { "hover", "pressed" }) b.AddThemeStyleboxOverride(state, Ui.Box(new Color("1a2236"), Hud.Gold, 8, 12, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(8)); b.Pressed += () => Press(o, aspect); Choices[$"{o.Id}:{aspect}"] = b; row.AddChild(b);

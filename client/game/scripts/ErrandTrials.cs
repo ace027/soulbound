@@ -56,6 +56,16 @@ public partial class Main
             await Wait(1.5); Check($"a {dish.Id} is on the fire: {_fight.WorkShare(dish) * 100:0}%", _fight.Work == dish && _fight.WorkShare(dish) > 0); Check("and it gets done", await Until(() => _made == 1, dish.Minutes * 60 + 3)); await Wait(0.5); Check($"it took one of each: {_craft?.Told}", dish.Takes.Select(t => Has(t.Id)).SequenceEqual(raw.Zip(dish.Takes, (n, t) => n - t.Count)) && _fight.Work is null);
             if (_craft?.Actions.GetValueOrDefault("one") is { } again) { Press(again, "one"); await Wait(2); CloseCraft(); var at = _player.Position; await Walk(at + (at - fire.At) with { Y = 0 } * 3, 0.5f, 4); Check("walking away leaves it", _fight.Work is null && _fight.WorkShare(dish) > 0 && _made == 1); } else Check("a second one could be made", false);
         }
+        else if (asked == "swears")
+        {
+            Check($"the wayshrine offers it: {_hud.Offered}", _hud.Offered == Word("oath.key")); await Once(new Intent { Use = true }); Check("its page opens", await Until(() => _vowing is not null)); if (_vowing is null) return;
+            Check($"others play here, so an ally can be left alone: {string.Join(", ", _vowing.Choices.Keys)}", _vowing.Choices.ContainsKey("shield_oath"));
+            foreach (var id in new[] { "null_oath", "night_oath" }) { Press(_vowing.Choices.GetValueOrDefault(id), id); await Wait(0.1); Press(_vowing.Choices.GetValueOrDefault(id), $"{id}, sure"); Check($"the server heard of it: {string.Join(", ", _fight.Vows.Named)}", await Until(() => _fight.Vows.Kept.Any(o => o.Id == id))); await Wait(0.2); }
+            Check($"the page says so, and that is all: {_vowing.Rows[0]}", _vowing.Choices.Count == 0); _vowing.Close(); Check("it closes", _vowing is null); Check($"a clock runs in the sun: {string.Join(", ", _fight.OathsInDanger)}", await Until(() => _fight.OathsInDanger.Any(o => o.Oath == "night_oath" && o.SecondsLeft < 57), 6));
+            var said = new List<string>(); _fight.OathWarned += id => said.Add($"warned {id}"); _fight.OathBroken += id => said.Add($"broken {id}"); var bolt = _fight.SkillBar.ToList().IndexOf("ember_bolt") + 1; await Once(new Intent { Skill = bolt }); await Wait(0.4); Check($"a weave is held back: {string.Join(", ", said)}, \"{_hud.Noticed}\"", said.SequenceEqual(["warned null_oath"]) && !_fight.Casting);
+            await Wait(0.3); await Once(new Intent { Skill = bolt }); await Wait(0.3); Check("too soon does nothing", said.Count == 1 && !_fight.Casting); await Wait(1.3); await Once(new Intent { Skill = bolt }); Check($"the next one breaks it: {string.Join(", ", said)}", await Until(() => said.Contains("broken null_oath"), 4)); Check("and everybody can see it in the life", await Until(() => _fight.Life.Oathbreaker && !_fight.Vows.Kept.Any(o => o.Id == "null_oath")));
+            Check($"the server warned nobody twice: {string.Join(", ", said)}", said.Count == 2); await Walk(new Vector3(9, 0, 9), 1); Check("away from the shrine nothing is offered", _hud.Offered != Word("oath.key"));
+        }
         else if (asked == "forge")
         {
             // Power Strike is ready to leave the bar. The server hears the yes.

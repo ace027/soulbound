@@ -24,6 +24,7 @@ public class SwornTests
     public void AnOathIsSwornAtTheWayshrineAndNowhereElse()
     {
         var (region, boar, heard) = New(); var near = region.Join("One", Life(region), new Vector2(0, 3)); OathRefusal Says(string oath) { heard.Clear(); Pass(region, 0.3, Press(near, Played.Press.Swear, region.Now + 0.01, oath)); return (OathRefusal)(int)Assert.Single(heard, e => e.Kind == EventKind.Answer).A; }
+        Assert.Equal(OathRefusal.Choose, Says("one_flame:fire")); near.Life.Skills["ember_bolt"] = new() { Id = "ember_bolt" };
         Assert.Equal(OathRefusal.None, Says("one_flame:fire")); Assert.Contains(heard, e => e.Kind == EventKind.Life); Assert.Equal("one_flame", Assert.Single(near.Life.Vows.Kept).Id);
         Assert.Equal(OathRefusal.NotWithAnother, Says("null_oath")); Assert.Equal(OathRefusal.Waits, Says("lone_road")); Assert.Equal(OathRefusal.NotFree, Says("no such oath"));
         Walks(region, near, new Vector2(0, (float)region.Content.Config.Spec.Leylines.VisitMeters + 1)); Assert.Equal(OathRefusal.NotFree, Says("gentle_path")); Assert.Single(near.Life.Vows.Kept);
@@ -69,5 +70,13 @@ public class SwornTests
             for (var i = 0; i < 40 && !ally.Fight.Fallen && who.Fight.Vowing; i++) { ally.Life.Hp = 0.5; Pass(region, 0.25); }
             Assert.Equal(near, !ally.Fight.Fallen); Assert.Equal(!near, who.Fight.Vowing); if (near) Assert.True(who.Life.Hp < who.Most()); Assert.False(who.Fight.Fallen);
         }
+    }
+
+    [Fact]
+    public void OthersSeeAMarkOfShameBesideTheName()
+    {
+        var (region, _, _) = New(); var one = region.Join("One", Life(region, "open_hand"), new Vector2(0, 3)); FighterView Seen() { FighterView seen = default; Assert.True(Packets.Read(Packets.State(5, Sight.Of(region), new Own(1, 1, 1, 1), [], out _), (_, r) => { r.ReadUInt32(); seen = Packets.ReadState(r).Sight.Fighters.Single(); })); return seen; }
+        Assert.Equal((false, false), (Seen().Wanted, Seen().Oathbreaker)); one.Life.Vows.Does(OathAct.ArmedBlow); one.Life.Vows.Does(OathAct.ArmedBlow); Assert.True(one.Life.Oathbreaker); Assert.Equal((false, true), (Seen().Wanted, Seen().Oathbreaker));
+        one.Life.Titles.Add("wanted"); Assert.Equal((true, true), (Seen().Wanted, Seen().Oathbreaker));
     }
 }

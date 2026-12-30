@@ -51,7 +51,7 @@ public partial class Main
         await Run(0.3f, () => new Intent { Skill = Bar("ember_bolt") }); await Run(2); Check($"fire is its own: \"{said}\", {life.Vows.Kept.First().Count} cast", said == "" && life.Vows.Kept.First().Count == 1); Quiet();
         await Run(Beat, () => new Intent { Skill = Bar("gust_step") }); await Run(0.3f); Check($"wind is held back: \"{said}\", the screen says \"{_hud.Noticed}\"", said == "warned one_flame. " && _hud.Noticed == Ui.Word(_content, "oath.warned", OathWords.Name(_content, "one_flame"))); await Save("warned");
         await Run(1.6f); await Run(Beat, () => new Intent { Skill = Bar("gust_step") }); await Run(0.5f); Check($"the second time it breaks: \"{said}\"", said == "warned one_flame. broken one_flame. " && life.Oathbreaker); await Save("broken");
-        Quiet(); OpenSkills(); await Frame(); Check($"the page of skills: {string.Join(" / ", _skills!.Oaths)}", _skills.Oaths.Count == 2); Check("it fits", Fits(_skills)); await Save("skills"); CloseSkills(); await Frame();
+        Quiet(); OpenSkills(); await Frame(); Check($"the page of skills: {string.Join(" / ", _skills!.Oaths)}", _skills.Oaths.Count == 2); Check("it fits", Fits(_skills)); await Wait(0.4f); await Save("skills"); CloseSkills(); await Frame();
         var kept = SavedGame.Read(_content, Now().Write(_content)); PickUpFrom(kept); for (var i = 0; i < 400 && _resuming is not null; i++) await Frame(); life = _fight.Life; Check($"all of it is there after loading: {string.Join(", ", life.Vows.Named)}", life.Vows.Named.SequenceEqual(["night_oath"]) && life.Oathbreaker);
 
         // Before the next life.

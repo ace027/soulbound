@@ -55,11 +55,10 @@ public sealed partial class LiveCombat
     /// <summary>Anything that is paid for with Will. A blow of it is one with what is in the hand as well.</summary>
     private bool OathStopsTechnique(bool strikes) => HeldBack(OathAct.Technique, false) || strikes && OathStopsBlow();
     /// <summary>A weave that is done at once, or one that takes shape first.</summary>
-    private bool OathStopsWeave(string id, bool begins = true) => Vows.Any && HeldBack(OathAct.Weave, begins, AspectsOf(id));
-    private string[] AspectsOf(string id) => _c.WeaveOf(id) is { } w ? [.. w.Aspects] : _c.Skills[id].Aspect is { } one ? [one] : [];
+    private bool OathStopsWeave(string id, bool begins = true) => Vows.Any && HeldBack(OathAct.Weave, begins, [.. _c.AspectsOf(id)]);
     /// <summary>A weave is finished, whether or not it hits anything.</summary>
     /// <param name="own">Out of the player's own motes, and not out of an item or a spell that was somebody else's.</param>
-    private void OathWeaves(string id, bool own) { if (!Vows.Any || Mirrors) return; Finishes(OathAct.Weave, AspectsOf(id)); if (own) OathCounts(OathCount.SpellCast); }
+    private void OathWeaves(string id, bool own) { if (!Vows.Any || Mirrors) return; Finishes(OathAct.Weave, [.. _c.AspectsOf(id)]); if (own) OathCounts(OathCount.SpellCast); }
 
     /// <summary>Food and spells are fine, and so is what only gives motes or strength.</summary>
     private bool OathStops(UseDef use) => use.Meal is null && !OnFoes(use) && (use.Health > 0 || use.Ends.Any(_own.Has)) && HeldBack(OathAct.HealingItem, false);
@@ -99,6 +98,16 @@ public sealed partial class LiveCombat
     public OathRefusal Swear(string id, string? chosen = null)
     {
         if (!AtPeace) return OathRefusal.NotFree; if (!Oaths.Offered(_c, Shared is not null).Any(o => o.Id == id)) return OathRefusal.Waits; var refused = Vows.Swear(id, atBirth: false, chosen); if (refused == OathRefusal.None) { Life.Unlocks.Again(); Earns(); } return refused;
+    }
+
+    // ---- Purity -------------------------------------------------------------------------------------
+
+    private readonly Dictionary<string, double> _purer = [];
+    /// <summary>How much more a spell of a single aspect does with energy levels that cost nothing. 1 for every other, and without the skill.</summary>
+    private double Purer(SkillDef spell)
+    {
+        if (!Powers.Skills.Any(s => s.PureLevels > 0) || _c.WeaveOf(spell.Id) is not { } w) return 1;
+        if (!_purer.TryGetValue(spell.Id, out var times)) _purer[spell.Id] = times = (double)Powers.Woven(w, spell.Tier).Power / w.Power; return times;
     }
 
     // ---- Guardian's Vow -----------------------------------------------------------------------------
