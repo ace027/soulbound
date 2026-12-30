@@ -175,6 +175,10 @@ public class GauntletTests
         var chain = Woven("bolt", ("fire", 2, 3), ("wind", 2, 3)); chain.Modifiers = [new() { Kind = "chain", Motes = 1 }]; Assert.Equal("chain_lightning", Checks.Check(Spell(chain), Life("human", ("lightning", 300))).Existing);
     }
 
+    /// <summary>Ranger deals and moves more as well, but only in the wild.</summary>
+    [Fact]
+    public void WhenAPassiveWorksIsAPartOfIt() => Assert.True(Checks.Check(Habit("advanced", Bonus("damage"), Bonus("takes_less")), Fighter()).Accepted);
+
     [Fact]
     public void TheSameShapeOfAnotherAspectIsAnotherSkill() => Assert.True(Checks.Check(Linked(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), to: "flame_burst"), Burner()).Accepted);
 
