@@ -2,118 +2,102 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using Soulbound.Rules;
+using Soulbound.World;
+using V3 = System.Numerics.Vector3;
 
 namespace Soulbound.Game;
 
-/// <summary>A tamed beast at its tamer's side. It follows, goes for what fights the player, and lies where it fell. <see cref="LiveCombat"/> and <see cref="Pack"/> decide what it can do.</summary>
-public sealed partial class Companion : Actor, Soulbound.World.IPet
+/// <summary>A tamed beast at its tamer's side. What it does is decided by its <see cref="Heel"/>, which a server runs too; this gives that mind a body among the walls and on the screen. <see cref="LiveCombat"/> and <see cref="Pack"/> decide what it can do.</summary>
+public sealed partial class Companion : Actor, IPet, IHeel
 {
-    System.Numerics.Vector3 Soulbound.World.IPet.At => Position.Plain();
-    private const float Lost = 32, Helps = 15, Wades = 0.8f;
+    private const float Wades = 0.8f;
+    private Heel _mind = null!;
     private LiveCombat _fight = null!;
     private Player _player = null!;
     private System.Func<Vector3, Vector3, Vector3> _way = null!;
     private Feet _feet = null!;
-    private IReadOnlyList<Creature> _creatures = [];
-    private Creature? _foe;
-    private float _speed, _busy, _shove;
-    private Vector3 _shoveWay;
-    private int _place;
 
     public TamedBeast Beast { get; private set; } = null!;
     public Kind Kind { get; private set; } = null!;
     public float Bulk => Kind.Bulk;
     public Vector3 Middle => Position + Vector3.Up * Kind.Middle;
-    public bool Stands => Beast.FellAt is null;
+    public bool Stands => _mind.Stands;
     /// <summary>Foes go for it as they do for the player: it stands, and it fights.</summary>
-    public bool InTheWay => Stands && _fight.Pack.Fights(Beast);
+    public bool InTheWay => _mind.InTheWay;
     /// <summary>The others at the player's side.</summary>
     public IReadOnlyList<Companion> Others { get; set; } = [];
     /// <summary>It bit something, and this is what it did.</summary>
     public Action<Companion, Creature, double>? Bit;
 
-    /// <summary>How a tamed beast looks. The wild ones in the open are the only ones there are so far.</summary>
-    public static Kind Looks(string beast) => Kind.Knows(beast) ? Kind.Of(beast) : Kind.Boar;
-
     public void Setup(TamedBeast beast, int place, World world, LiveCombat fight, Player player, System.Func<Vector3, Vector3, Vector3> way, IReadOnlyList<Creature> creatures, Vector3 at, float yaw)
     {
-        Beast = beast; Kind = Looks(beast.Kind); _place = place; _fight = fight; _player = player; _way = way; _creatures = creatures;
+        Beast = beast; Kind = Kind.Tamed(beast.Kind); _fight = fight; _player = player; _way = way; _mind = new Heel(beast, Kind, place, new Tamed(this), this, new Minds(creatures)) { Others = Others };
         Load(world, Kind.Model, [.. new HashSet<string>([.. Kind.Rests, Kind.Stand, Kind.RunClip, "walk"])]); Model.Scale = Vector3.One * Kind.Scale * 0.92f;
         AddChild(_feet = new Feet().Setup(Math.Min(Kind.Bulk * 0.75f, 0.55f), Math.Max(1.2f, 1.7f * Kind.Scale))); Stand(at, yaw); Show(Stands ? Kind.Stand : "down", 0);
     }
 
     /// <summary>Its place among the companions, which decides the side it walks on.</summary>
-    public void Take(int place) => _place = place;
-
-    public void Stand(Vector3 at, float yaw) { Position = at with { Y = World.Floor(at + Vector3.Up * 0.5f) }; Yaw = yaw; _speed = 0; _foe = null; Settle(0); Thaw(); }
+    public void Take(int place) => _mind.Take(place);
+    public void Stand(Vector3 at, float yaw) { _mind.Stand(at.Plain(), yaw); Settle(0); }
 
     /// <summary>On a deck that moves under it.</summary>
-    public void Ride(Vector3 at, float yaw, float dt) { Position = at; Yaw = yaw; _speed = 0; _foe = null; Show(Stands ? Kind.Stand : "down", 0.2f); Settle(dt); }
+    public void Ride(Vector3 at, float yaw, float dt) { Position = at; Yaw = yaw; _mind.Carried(); Show(Stands ? Kind.Stand : "down", 0.2f); Settle(dt); }
 
     public void Keep(Keeper k)
     {
-        Position = k.It(Position); Yaw = k.It(Yaw); _speed = k.It(_speed); _busy = k.It(_busy); _shove = k.It(_shove); _shoveWay = k.It(_shoveWay); _foe = k.One(_creatures, _foe);
+        Position = k.It(Position); Yaw = k.It(Yaw); _mind.Keep(k);
         if (k.Loading) { Show(Stands ? Kind.Stand : "down", 0); Settle(0); Thaw(); }
     }
 
-    private static Vector3 Flat(Vector3 v) => v with { Y = 0 };
-    /// <summary>Behind the player, to one side.</summary>
-    private Vector3 Side => _player.Position - _player.Facing.Rotated(Vector3.Up, _place % 2 == 0 ? 0.8f : -0.8f) * (1.7f + Bulk);
+    public void Step(float dt) => _mind.Step(dt);
+    /// <summary>A blow reached it.</summary>
+    public void Hurt(Vector3 from) => _mind.Hurt(from.Plain());
 
-    public void Step(float dt)
+    // ---- what its mind asks of its body ----
+
+    V3 IPet.At => Position.Plain();
+    IRival IPet.Tamer => _mind.Tamer;
+    V3 IBody.At { get => Position.Plain(); set => Position = value.Seen(); }
+    bool IBody.Shown { get => Visible; set => Visible = value; }
+    float IHeel.TamerYaw => _player.Yaw;
+    V3 IHeel.On(V3 at) => at with { Y = World.Floor(at.Seen() + Vector3.Up * 0.5f) };
+    V3 IHeel.Next(V3 to) => _way(Position, to.Seen()).Plain();
+    bool IHeel.Under(V3 at) => Dungeon.Under(at.Seen());
+    double? IHeel.Bites(Mind foe) { if (_fight.Bites(Beast, foe.Foe) is not { } damage) return null; Bit?.Invoke(this, ((Minds)_mind.Creatures).Of(foe), damage); return damage; }
+    bool IHeel.Go(V3 at)
     {
-        _busy -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * 12);
-        if (!Stands) { if (Clip != "down") Show("down", 0.06f); _foe = null; _speed = 0; Settle(dt); Hang(dt); return; }
-        var gone = Position.DistanceTo(_player.Position); if (gone > Lost || Dungeon.Under(Position) != Dungeon.Under(_player.Position)) { Stand(Side, _player.Yaw); gone = Position.DistanceTo(_player.Position); }
-
-        _foe = Pick(); var want = 0f; var under = Dungeon.Under(Position);
-        if (_foe is { } foe)
-        {
-            var to = Flat(foe.Position - Position); var reach = Bulk + foe.Bulk + 0.55f; TurnToward(YawTo(to.Length() > reach + 1 ? Way(foe.Position) : to), 8, dt);
-            if (to.Length() <= reach) { if (_busy <= 0) { if (_fight.Bites(Beast, foe.Foe) is { } damage) { _busy = 0.45f; Show(Kind.Moves[0].StrikeClip ?? Kind.Moves[0].WindClip, 0.04f); Bit?.Invoke(this, foe, damage); } else Show(Kind.Stand, 0.2f); } }
-            else { want = Math.Min(Kind.Run, (to.Length() - reach) * 6 + 1); if (_busy <= 0) Gait(want); }
-        }
-        else
-        {
-            var to = Flat(Side - Position); var far = to.Length();
-            if (far > (_speed > 0.2f ? 0.5f : 1.6f)) { want = Math.Clamp(far * 1.9f, 1.2f, Math.Max(Kind.Run, 12)); TurnToward(YawTo(Way(Side)), 7, dt); if (_busy <= 0) Gait(want); }
-            else if (_busy <= 0) { Show(_player.Speed < 0.3f && !_fight.InFight ? Kind.Rests[0] : Kind.Stand, 0.35f); }
-        }
-        _speed = Mathf.Lerp(_speed, want, 1 - Mathf.Exp(-9 * dt)); Walk((Facing * _speed + _shoveWay * _shove) * dt); Settle(dt);
-        if (Kind.FourLegs && !under && Math.Abs(World.Height(Position.X, Position.Z) - Position.Y) < 0.15f) { var up = World.Normal(Position.X, Position.Z); var f = Facing; f = (f - up * f.Dot(up)).Normalized(); Basis = new Basis(up.Cross(f).Normalized(), up, f); }
+        var to = _feet.Walk(Position, World.Inside(at.Seen()) - Position, true); to.Y = _feet.Floor;
+        var water = World.Water(to); if (water > to.Y - 4 && water - World.Floor(to) is var deep && deep > Wades && deep > World.Water(Position) - Position.Y) return false;   // it doesn't swim, and waits on the bank, or on a jetty's planks
+        Position = to; return true;
+    }
+    void IBody.Show(string clip, float blend, float pace) => Show(clip, blend, pace);
+    void IBody.Fresh(bool whole) => Thaw();
+    void IBody.Falls() { if (Clip != "down") Show("down", 0.06f); }
+    void IBody.Flinch(float strength) => Flash(new Color("ff6a5a"), strength);
+    void IBody.Settle(float dt, bool slope)
+    {
+        Settle(dt); if (slope && Math.Abs(World.Height(Position.X, Position.Z) - Position.Y) < 0.15f) { var up = World.Normal(Position.X, Position.Z); var f = Facing; f = (f - up * f.Dot(up)).Normalized(); Basis = new Basis(up.Cross(f).Normalized(), up, f); }
         Hang(dt);
     }
 
-    private void Gait(float speed) { if (speed > 3.6f) Show(Kind.RunClip, 0.15f, speed / Kind.RunPace); else Show("walk", 0.2f, Kind.FourLegs ? Math.Max(0.8f, speed / 1.6f) : 0.9f); }
-    private Vector3 Way(Vector3 to) => Flat((Dungeon.Under(Position) ? _way(Position, to) : to) - Position);
-
-    /// <summary>What it goes for: something that fights the player, close to both. It stays with one until that is over.</summary>
-    private Creature? Pick()
+    /// <summary>The player, as the companion sees them.</summary>
+    private sealed class Tamed(Companion of) : IRival
     {
-        if (_player.Down || !_fight.InFight || !_fight.Pack.Fights(Beast)) return null;
-        bool Fits(Creature c) => c.Solid && c.Angry && c.Foe.Fights && !_fight.Sleeps(c.Foe) && !_fight.HoldsBack(c.Foe) && c.Position.DistanceTo(_player.Position) < Helps && InFight(c.Foe);
-        if (_foe is { } now && Fits(now)) return now; Creature? best = null; var near = Helps * 1.5f;
-        foreach (var c in _creatures) if (Fits(c) && c.Position.DistanceTo(Position) is var far && far < near) { near = far; best = c; }
-        return best;
-    }
-    private bool InFight(Foe foe) { foreach (var f in _fight.Foes) if (f == foe) return true; return false; }
-
-    private void Walk(Vector3 by)
-    {
-        var at = Position + by; void Off(Vector3 from, float min) { var off = Flat(at - from); if (off.LengthSquared() < min * min && Mathf.Abs(from.Y - at.Y) < 3) at += (off.LengthSquared() < 1e-4f ? -Facing : off.Normalized()) * (min - off.Length()) * 0.3f; }
-        foreach (var o in Others) if (o != this && o.Stands) Off(o.Position, (Bulk + o.Bulk) * 0.95f);
-        foreach (var c in _creatures) if (c.Solid && c.Position.DistanceTo(at) < 4) Off(c.Position, (Bulk + c.Bulk) * 0.95f);
-        if (!_player.Down) Off(_player.Position, Bulk + 0.35f);
-        if (Flat(at - Position).LengthSquared() < 1e-8f) return;
-        at = _feet.Walk(Position, World.Inside(at) - Position, true); at.Y = _feet.Floor;
-        var water = World.Water(at); if (water > at.Y - 4 && water - World.Floor(at) is var deep && deep > Wades && deep > World.Water(Position) - Position.Y) { _speed = 0; return; }   // it doesn't swim, and waits on the bank, or on a jetty's planks, until the player is across
-        Position = at;
+        public LiveCombat Fight => of._fight;
+        public V3 At => of._player.Position.Plain();
+        public bool Down => of._player.Down;
+        public bool Still => of._player.Speed < 0.3f;
+        public bool Attacking => of._player.Attacking;
+        public float Lift => of._player.Lift;
     }
 
-    /// <summary>A blow reached it.</summary>
-    public void Hurt(Vector3 from)
+    private sealed class Minds(IReadOnlyList<Creature> all) : IReadOnlyList<Mind>
     {
-        Flash(new Color("ff6a5a"), 0.5f); _shoveWay = Flat(Position - from).Normalized(); _shove = 3; if (Stands && _busy <= 0) { Show("hurt", 0.03f); _busy = 0.28f; }
+        public int Count => all.Count;
+        public Mind this[int index] => all[index].Mind;
+        public Creature Of(Mind mind) { foreach (var c in all) if (c.Mind == mind) return c; throw new ArgumentException("nobody has this mind"); }
+        public IEnumerator<Mind> GetEnumerator() { foreach (var c in all) yield return c.Mind; }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }
 
