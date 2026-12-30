@@ -71,6 +71,26 @@
     {"id": "true_sight", "number": 116, "tier": "advanced", "kind": "sense", "catalogTags": ["light"], "unveils": {"meters": 15, "upTo": "advanced"}, "seesThroughIllusions": true},
     {"id": "analyze", "number": 117, "tier": "advanced", "kind": "sense", "catalogTags": ["scholarship"], "analyzes": {"afterSeconds": 1, "meters": 15}},
     {"id": "truth_seer", "number": 118, "tier": "advanced", "kind": "sense", "catalogTags": ["honesty"], "readsHearts": true},
-    {"id": "ranger", "number": 131, "tier": "advanced", "kind": "passive", "catalogTags": ["exploration"], "inTheWild": {"deals": 0.1, "moves": 0.1}}
+    {"id": "ranger", "number": 131, "tier": "advanced", "kind": "passive", "catalogTags": ["exploration"], "inTheWild": {"deals": 0.1, "moves": 0.1}},
+    {"id": "haggle", "number": 62, "tier": "basic", "kind": "social", "catalogTags": ["trade"], "deed": "negotiate_30_trades", "buysCheaper": 0.05},
+    {"id": "persuasion", "number": 63, "tier": "basic", "kind": "social", "catalogTags": ["social"], "deed": "win_15_requests", "persuades": {"requests": 10, "again": true}},
+    {"id": "intimidation", "number": 64, "tier": "basic", "kind": "social", "catalogTags": ["cruelty"], "deed": "threaten_15_people", "pays": "will", "power": 1.8, "persuades": {"threats": 10}, "frightens": {"meters": 8, "status": "fear", "seconds": 2, "tiers": ["lesser"]}, "onlyTheWeaker": true},
+    {"id": "charm", "number": 65, "tier": "basic", "kind": "social", "catalogTags": ["social", "mercy"], "deed": "befriend_10_people", "trustFaster": 0.1},
+    {"id": "deception", "number": 66, "tier": "basic", "kind": "social", "catalogTags": ["deceit"], "deed": "tell_10_lies_that_work", "persuades": {"lies": 10}},
+    {"id": "leadership", "number": 67, "tier": "basic", "kind": "social", "catalogTags": ["social"], "deed": "lead_a_party_through_20_fights", "bucket": "battle_state", "leads": {"followers": 0.1, "party": 0.05, "meters": 15, "squads": 1}},
+    {"id": "language_study", "number": 69, "tier": "basic", "kind": "social", "catalogTags": ["scholarship"], "deed": "talk_with_5_races", "waits": "languages"},
+    {"id": "performance", "number": 70, "tier": "basic", "kind": "social", "catalogTags": ["social"], "deed": "perform_20_times", "waits": "performances", "bucket": "battle_state", "performs": {"seconds": 60, "people": 5, "coin": 5}, "rallies": {"meters": 15, "seconds": 600, "deals": 0.05}},
+    {"id": "scholarship", "number": 79, "tier": "basic", "kind": "passive", "catalogTags": ["scholarship"], "deed": "read_30_books", "waits": "books", "loreMore": 0.1},
+    {"id": "first_aid", "number": 80, "tier": "basic", "kind": "active", "catalogTags": ["mercy"], "deed": "treat_20_wounds", "pays": "will", "power": 6, "meters": 2, "heals": true, "cures": ["bleed"], "restSeconds": 20},
+    {"id": "master_smith", "number": 119, "tier": "advanced", "kind": "craft", "catalogTags": ["crafting"], "masters": "smithing"},
+    {"id": "grand_alchemist", "number": 120, "tier": "advanced", "kind": "craft", "catalogTags": ["crafting"], "masters": "alchemy", "mixes": 0.75},
+    {"id": "gourmet", "number": 122, "tier": "advanced", "kind": "craft", "catalogTags": ["crafting"], "masters": "cooking", "mealsLend": true},
+    {"id": "silver_tongue", "number": 124, "tier": "advanced", "kind": "social", "catalogTags": ["social"], "persuades": {"requests": 20, "again": true}, "talksDown": {"seconds": 2, "meters": 10, "tiers": ["lesser", "common", "elite"], "size": "real", "waitSeconds": 100}},
+    {"id": "dread_aura", "number": 125, "tier": "advanced", "kind": "social", "catalogTags": ["cruelty"], "persuades": {"threats": 20}, "clang": {"meters": 5, "status": "fear", "seconds": 1, "tiers": ["lesser", "common"]}, "onlyTheWeaker": true},
+    {"id": "commander", "number": 127, "tier": "advanced", "kind": "social", "catalogTags": ["leadership"], "bucket": "battle_state", "leads": {"followers": 0.1, "party": 0.05, "meters": 15, "squads": 2}, "orders": {"kinds": ["attack", "stay", "return"], "meters": 60, "target": 0.1}},
+    {"id": "merchant_prince", "number": 128, "tier": "advanced", "kind": "social", "catalogTags": ["trade"], "buysCheaper": 0.1},
+    {"id": "polyglot", "number": 129, "tier": "advanced", "kind": "social", "catalogTags": ["scholarship"], "waits": "languages"},
+    {"id": "healer", "number": 130, "tier": "advanced", "kind": "active", "catalogTags": ["mercy"], "pays": "will", "power": 12, "meters": 2, "heals": true, "healsOver": true, "cures": ["bleed", "burn", "poison", "rot"], "restSeconds": 20},
+    {"id": "trap_master", "number": 132, "tier": "advanced", "kind": "craft", "catalogTags": ["trickery"], "masters": "trap_making", "trapsCast": {"power": 12, "shards": 1}}
   ]
 }

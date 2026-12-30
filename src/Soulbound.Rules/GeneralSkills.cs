@@ -133,13 +133,39 @@ public sealed class GeneralSkillDef : RaceSkillDef
     /// <summary>It reads the name and the aspects of a foe's spell as soon as the foe begins it.</summary>
     public bool ReadsSpells { get; set; }
 
+    // ---- people, trade and crafts --------------------------------------------------------------------------------
+    /// <summary>How much less it pays at stalls and for repairs. What merchants pay never changes.</summary>
+    public double BuysCheaper { get; set; }
+    public GeneralPersuades? Persuades { get; set; }
+    /// <summary>What a person comes to like it for counts so much more.</summary>
+    public double TrustFaster { get; set; }
+    /// <summary>It talks a foe out of a fight.</summary>
+    public GeneralTalks? TalksDown { get; set; }
+    /// <summary>What it frightens is never above its bearer's own level.</summary>
+    public bool OnlyTheWeaker { get; set; }
+    public GeneralLeads? Leads { get; set; }
+    public GeneralOrders? Orders { get; set; }
+    public GeneralPerforms? Performs { get; set; }
+    /// <summary>How much more experience reading and places of lore give. Entering an area is neither.</summary>
+    public double LoreMore { get; set; }
+    /// <summary>What it heals comes over time, and a little more of it (spec.healing).</summary>
+    public bool HealsOver { get; set; }
+    /// <summary>The craft that it goes on with, at its own tier.</summary>
+    public string? Masters { get; set; }
+    /// <summary>Two potions brewed as one, each with this share of its strength and of its price.</summary>
+    public double Mixes { get; set; }
+    /// <summary>A dish lends whoever eats it one of the cook's skills.</summary>
+    public bool MealsLend { get; set; }
+    /// <summary>Its traps take a bolt that their maker knows.</summary>
+    public GeneralTraps? TrapsCast { get; set; }
+
     /// <summary>
     /// Where its bonuses stand (Skill Interactions, stacking): "skill", or "battle_state" for a cry or a song, of which everybody has only the strongest, with those of the races. Bonuses in one bucket add together, and buckets multiply. Race skills are a bucket of their own.
     /// </summary>
     public string Bucket { get; set; } = "skill";
 
     /// <summary>The biggest of its bonuses, for the validator. More armor counts for the damage it takes off.</summary>
-    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
+    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, BuysCheaper, TrustFaster, LoreMore, (Leads?.Followers ?? 0) + (Orders?.Target ?? 0), Leads?.Party ?? 0, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
 }
 
 /// <summary>The most that all bonuses together may reach, whatever their buckets come to.</summary>
@@ -188,6 +214,18 @@ public sealed class GeneralWild { public double Deals { get; set; } public doubl
 /// <summary>A meal's worth of food, once per in-game day, that nobody can sell and only cooking can use up.</summary>
 public sealed class GeneralForage { public double Seconds { get; set; } }
 public sealed class GeneralLearns { public string Category { get; set; } = ""; public double Share { get; set; } }
+/// <summary>Points on the chance of a request, of a lie and of a threat. Again: after a no it may try once more on the same day, in another manner.</summary>
+public sealed class GeneralPersuades { public int Requests { get; set; } public int Lies { get; set; } public int Threats { get; set; } public bool Again { get; set; } }
+/// <summary>Size: how big a request it is. WaitSeconds: how long after one that worked until the next.</summary>
+public sealed class GeneralTalks { public double Seconds { get; set; } public double Meters { get; set; } public string[] Tiers { get; set; } = []; public string Size { get; set; } = ""; public double WaitSeconds { get; set; } }
+/// <summary>Followers: what companions and golems have more of, health and damage. Party: what other players of the party this near deal more, a battle state. Squads: how many more it can command.</summary>
+public sealed class GeneralLeads { public double Followers { get; set; } public double Party { get; set; } public double Meters { get; set; } public int Squads { get; set; } }
+/// <summary>Orders for followers this near. Target: what they deal more to the foe that it named.</summary>
+public sealed class GeneralOrders { public string[] Kinds { get; set; } = []; public double Meters { get; set; } public double Target { get; set; } }
+/// <summary>Before so many people in a town it earns this, once per in-game day and town.</summary>
+public sealed class GeneralPerforms { public double Seconds { get; set; } public int People { get; set; } public int Coin { get; set; } }
+/// <summary>Power: that of the bolt in the trap. Shards: what it costs besides.</summary>
+public sealed class GeneralTraps { public double Power { get; set; } public int Shards { get; set; } }
 public enum Glimpse { Nothing, Shimmer, Seen }
 
 /// <summary>One cast of a spell from the catalog. <see cref="Each"/> is the power that lands at once on every foe it reaches; what the hit does besides is in <see cref="Hit"/>.</summary>
@@ -245,6 +283,13 @@ public static class GeneralSkills
     /// <summary>Whether a taunt or a war cry does anything to it: one that fights, of these tiers. Never a boss, a person, a calm animal, or somebody who has given up.</summary>
     public static bool Hears(Foe foe, string[] tiers, bool hostile) => hostile && foe is { Fights: true, Person: null } && !foe.Def.IsBoss && tiers.Contains(foe.Def.Tier);
 
+    /// <summary>Whether a skill frightens this one: a foe that <see cref="Hears"/>, and for some skills no stronger than their bearer. Whoever flees from it gives nothing by that.</summary>
+    /// <param name="reached">What <see cref="AreaReach"/> says about it.</param>
+    public static bool Cows(GeneralSkillDef s, Foe foe, int level, bool reached) => (s.Frightens ?? s.Clang) is { } f && Hears(foe, f.Tiers, reached) && (!s.OnlyTheWeaker || foe.Level <= level);
+
+    /// <summary>Whether a dish can lend this one: Basic, passive, and nothing that gives coin, items or experience.</summary>
+    public static bool Lends(GeneralSkillDef s) => s is { Tier: "basic", Kind: "passive" or "resistance" or "sense", Waits: null, Forages: null, Performs: null, LoreMore: 0, BuysCheaper: 0 };
+
     internal static void Check(ContentSet c, List<string> errs)
     {
         var spec = c.Config.Spec; string[] tiers = [.. spec.Items.Loot.Keys]; string[] kinds = ["active", "passive", "resistance", "sense", "craft", "social", "transformation"];
@@ -274,6 +319,10 @@ public static class GeneralSkills
             if (s.Combo is { } co && co.MostOfHit < c.Magic.Reactions.MostOfHit) Bad("its reactions would be worth less than anyone's");
             foreach (var x in new[] { s.Unveils?.UpTo, s.Tracks?.UpTo }.OfType<string>().Where(x => !Tiers.Contains(x))) Bad($"unknown tier '{x}'"); if (s.Unveils?.Only is not (null or "things" or "moving")) Bad($"unknown kind of reveal '{s.Unveils!.Only}'");
             foreach (var x in (s.Tracks?.Never ?? []).Concat(new[] { s.Learns?.Category }.OfType<string>()).Where(x => !c.Races.Values.Any(r => r.Category == x))) Bad($"unknown category '{x}'");
+            foreach (var x in new[] { s.TalksDown?.Tiers, s.Clang?.Tiers }.OfType<string[]>().SelectMany(x => x).Where(x => !tiers.Contains(x))) Bad($"unknown tier '{x}'"); if (s.Clang is { } f && !spec.Status.Effects.ContainsKey(f.Status)) Bad($"unknown status '{f.Status}'");
+            if (s.TalksDown is { } talk && (!c.People.Rules.Request.Size.ContainsKey(talk.Size) || talk.Tiers.Contains("champion") || talk.Meters > 10)) Bad("it talks down more than Shared Peace would calm, or asks for a request of unknown size");
+            if (s.Masters is { } craft && !c.Growth.Evolutions.Exists(e => e.From == craft && e.To == s.Id)) Bad($"it didn't grow out of '{craft}'"); foreach (var x in s.Cures.Where(x => !spec.Status.Effects.ContainsKey(x))) Bad($"unknown status '{x}'");
+            if (s.TrapsCast is { } trap && trap.Power + c.Magic.PriceOf("bind", spec.Status.Effects["bind"].Seconds) > spec.PowerBudgets.ForTier(s.Tier)) Bad("the bolt in its trap and the hold are above the most of its tier"); if (s.Mixes is < 0 or > 1) Bad("a mixed potion can't be stronger than its parts");
             if (s.Holding is not (null or "shield" or "ranged")) Bad($"nobody holds '{s.Holding}'");
             foreach (var e in s.Effects) SkillPlans.Check(c, what, e, errs);
             foreach (var x in s.Tags.Concat(s.CatalogTags).Concat(s.Resists?.Tags ?? []).Concat(new[] { s.After?.Tag, s.SmallHeals?.Tag, s.Deals?.As }.OfType<string>()).Where(x => !c.Tags.Contains(x))) Bad($"unknown tag '{x}'");
