@@ -148,7 +148,7 @@ public sealed class SpiritBody(LifeState life, RacePowers powers, SpiritRecord r
     /// <summary>Resonance that comes from anything but a cast of its own: an echo, the soil, somebody else's healing.</summary>
     public void Give(double resonance) => record.Resonance = Math.Clamp(record.Resonance + resonance, 0, Most);
 
-    private double Now => life.ClockMinutes - powers.Record.Skipped;
+    private double Now => life.WorldMinutes - powers.Record.Skipped;
     /// <summary>What is left of the Anchor, mended if nothing took any of it for long enough.</summary>
     public double Anchor => Now - record.AnchorHurtAt >= Rules.AnchorMendsDays * _c.Config.Spec.Time.InGameDayRealMinutes && record.Anchor > 0 ? 1 : record.Anchor;
     /// <summary>A foe strikes at the Anchor. False if that was the last of it: a spirit that is dispersed then is dead, and any other has to find a new one.</summary>

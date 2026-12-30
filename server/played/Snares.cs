@@ -51,7 +51,7 @@ public sealed class Snares
     private static float Gap(Trapped t, Vector3 at) => Vector2.Distance(t.At.Down(), at.Down());
     private bool On(Trapped t, Vector3 feet) => Gap(t, feet) < Meters && MathF.Abs(t.At.Y - feet.Y) < 0.5f;
 
-    private Trapped Lie(LaidTrap trap, Fighter? owner) { byte free = 0; while (_laid.Exists(t => t.Number == free)) free++; var t = new Trapped(free, trap, owner); _laid.Add(t); foreach (var f in _region.Fighters) _region.Tell(f, Told(t, fresh: true)); return t; }
+    private Trapped Lie(LaidTrap trap, Fighter? owner) { byte free = 0; while (_laid.Exists(t => t.Number == free)) free++; var t = new Trapped(free, trap, owner); _laid.Add(t); foreach (var f in _region.Fighters) Shows(f, t, fresh: true); return t; }
 
     private static Event Told(Trapped t, bool fresh) => new(EventKind.Trap, t.Number | (t.Owner?.Number ?? Trapped.Raiders) + 1 << 8 | (fresh ? 1 << 16 : 0), t.At.X, t.At.Z, t.At.Y, t.Trap.Material);
     /// <summary>What a <see cref="EventKind.Trap"/> says: which trap, whose, and whether it was laid just now.</summary>
@@ -65,14 +65,20 @@ public sealed class Snares
         if (_kept.Find(k => Vector2.Distance(new((float)k.Trap.X, (float)k.Trap.Z), at) < near) is not { Set: { } set } kept) return;
         _laid.Remove(set); kept.Set = null; kept.Back = _region.Now + backIn; kept.Due = due; kept.Up = up;
     }
-    /// <summary>Everything in the ground, for a game that has just come.</summary>
-    public IEnumerable<Event> Told() => _laid.Select(t => Told(t, fresh: false));
+
+    /// <summary>How far somebody runs before their game hears of what is in the ground ahead.</summary>
+    private const float Warning = 3, Watched = 60;
+    /// <summary>Raiders hide their snares, so they are only seen from close by, and a changed game isn't told of the others. What players lay is seen from further away, and always by its owner.</summary>
+    private bool Sees(Fighter f, Trapped t) => t.Owner == f || f.Here && Vector2.Distance(t.At.Down(), f.At) < (t.Owner is null ? (float)_region.Content.Config.Spec.Traps.SeenMeters + Warning : Watched);
+    private void Shows(Fighter f, Trapped t, bool fresh) { if (Sees(f, t) && f.Knows.Add(t)) _region.Tell(f, Told(t, fresh)); }
 
     /// <param name="whom">The creature or the player it caught, or who took it.</param>
     private void Goes(Trapped t, Sprung how, int whom = -1, double damage = 0)
     {
         _laid.Remove(t); if (_kept.Find(k => k.Set == t) is { } kept) { kept.Set = null; kept.Due = false; if (how == Sprung.Taken) kept.Back = _region.Now + _region.DayMinutes * 60; }
-        foreach (var f in _region.Fighters) _region.Tell(f, new Event(EventKind.Sprung, t.Number, (int)how, whom, (float)damage));
+        // Whoever is near sees it close, even if they hadn't seen it before.
+        var seen = new Event(EventKind.Sprung, t.Number, (int)how, whom, (float)damage);
+        foreach (var f in _region.Fighters) { if (how != Sprung.FellApart && f.Here && Gap(t, f.Feet) < Watched && f.Knows.Add(t)) _region.Tell(f, Told(t, fresh: false)); if (f.Knows.Remove(t)) _region.Tell(f, seen); }
     }
 
     // ---- what players do -------------------------------------------------------------------
@@ -130,5 +136,6 @@ public sealed class Snares
             var up = k.Now; k.Due |= up > k.Up; k.Up = up;
             if (k.Set is null && k.Due && up > 0 && _region.Now >= k.Back && _region.Fighters.TrueForAll(f => !f.Here || Vector2.Distance(f.At, new((float)k.Trap.X, (float)k.Trap.Z)) > Reach * 4)) k.Set = Lie(k.Trap, null);
         }
+        foreach (var f in _region.Fighters) foreach (var t in _laid) if (!f.Knows.Contains(t)) Shows(f, t, fresh: false);
     }
 }

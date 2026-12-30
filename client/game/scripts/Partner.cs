@@ -20,6 +20,8 @@ public sealed partial class Partner : Actor
 
     public string Called { get; private set; } = "";
     public string Race { get; private set; } = "";
+    /// <summary>Tells them from whoever had their number before.</summary>
+    public byte Came { get; private set; }
     public bool Down => _doing == Doing.Down;
     private List<string> _ails = [];
     public bool Suffers(string effect) => _ails.Contains(effect);
@@ -28,7 +30,7 @@ public sealed partial class Partner : Actor
 
     public void Setup(World world, ContentSet content, FighterView v)
     {
-        Called = v.Name; Race = v.Race; Name = $"player_{v.Number}"; _body = Body.Of(content, content.Races[v.Race]); Load(world, _body.Model, "idle", "ready", "walk", "run", "sprint", "guard", "fall"); Model.Scale = _body.Stretch; _sword = Part("sword");
+        Called = v.Name; Race = v.Race; Came = v.Came; Name = $"player_{v.Number}"; _body = Body.Of(content, content.Races[v.Race]); Load(world, _body.Model, "idle", "ready", "walk", "run", "sprint", "guard", "fall"); Model.Scale = _body.Stretch; _sword = Part("sword");
         AddChild(_plate = new Label3D { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0011f, FontSize = 30, OutlineSize = 10, Position = Vector3.Up * (2.05f * _body.Tall + 0.15f), Font = Hud.Strong, NoDepthTest = true });
     }
 

@@ -146,7 +146,7 @@ public partial class Main
         // Waiting for things to come back goes in bigger steps.
         async Task Rest() { _fight.Advance(0.25); _world.Age += 0.25; _folk.Step(0.25f, _player.Position, false, _fight.Sneaking); if (++steps % 240 == 0) await Frame(); }
         bool Allowed(Vector3 at) => !outside || new Vector2(at.X, at.Z).DistanceTo(Land.Town) > Land.TownRadius + 1;
-        double Later(string key) => Math.Max(life.Thefts.TryGetValue(key, out var t) ? (t.Back - life.ClockMinutes) * 60 : 0, tries.GetValueOrDefault(key) - Now());
+        double Later(string key) => Math.Max(life.Thefts.TryGetValue(key, out var t) ? (t.Back - life.WorldMinutes) * 60 : 0, tries.GetValueOrDefault(key) - Now());
         float Far(Vector3 at) => ((at - _player.Position) with { Y = 0 }).Length();
         // Behind them, or beside them where a wall is behind.
         Vector3 Beside(Person p) => new[] { 180f, 150, -150, 120, -120, 95, -95 }.Select(a => p.Position + p.Facing.Rotated(Vector3.Up, Mathf.DegToRad(a)) * 1.2f).Append(p.Position - p.Facing * 1.2f).First(v => _world.Free(new Vector2(v.X, v.Z), 0.45f) || v == p.Position - p.Facing * 1.2f);

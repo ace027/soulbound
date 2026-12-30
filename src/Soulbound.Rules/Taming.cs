@@ -133,8 +133,9 @@ public sealed class Pack
     public Pack(LifeState life) { _life = life; _day = Today; }
 
     private TamingSpec Spec => _life.Content.Config.Spec.Taming;
-    // Played time, so nobody loses a beast while away.
+    // Played time for meals, so nobody loses a beast while away. A beast that said no can be asked again on the world's next day.
     private long Today => (long)(_life.PlayMinutes / _life.Content.Config.Spec.Time.InGameDayRealMinutes);
+    private long WorldToday => (long)((_life.PlayMinutes + _life.AwayMinutes) / _life.Content.Config.Spec.Time.InGameDayRealMinutes);
 
     public IReadOnlyList<TamedBeast> Companions => _companions;
     /// <summary>It carries, and doesn't fight. It takes no companion's place.</summary>
@@ -152,7 +153,7 @@ public sealed class Pack
     public long Named { get => _named; set => _named = value; }
 
     public bool IsFriend(string who) => _friends.Contains(who);
-    public bool TriedToday(string who) => _tried.TryGetValue(who, out var day) && day == Today;
+    public bool TriedToday(string who) => _tried.TryGetValue(who, out var day) && day == WorldToday;
     /// <summary>A place among the companions, or on the empty place of the mount.</summary>
     public bool HasRoomFor(string kind) => _companions.Count < (Taming.Bond(_life)?.Companions ?? 0) || Mount is null && Spec.Beasts[kind].Mount;
 
@@ -167,7 +168,7 @@ public sealed class Pack
     public TamedBeast? Tame(string who, CreatureDef beast, int level, Random rng)
     {
         if (Taming.ToTame(_life, this, beast, who) is not TamingBar.None and var no) throw new InvalidOperationException($"{beast.Id} can't be tamed: {no}");
-        if (rng.NextDouble() >= Taming.Chance(_life, beast, level)) { _tried[who] = Today; return null; }
+        if (rng.NextDouble() >= Taming.Chance(_life, beast, level)) { _tried[who] = WorldToday; return null; }
         Befriend(who, beast); var tamed = new TamedBeast { Who = who, Kind = beast.Id, Loyalty = Spec.LoyaltyAtFirst, FedToday = true };
         if (_companions.Count < Taming.Bond(_life)!.Companions) { _companions.Add(tamed); if (_inside && _came.Count < Spec.CompanionsInDungeons) _came.Add(who); } else Mount = tamed;
         return tamed;

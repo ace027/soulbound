@@ -74,7 +74,7 @@ public static class Theft
 
     /// <summary>Whether there is something to take. Where nobody holds the post there is nothing.</summary>
     public static bool Here(LifeState l, TheftPlace p) => Ready(l, p.Id) && (p.Owner is null || Losses.Lives(l, People.Now(l, p.Owner).Id));
-    private static bool Ready(LifeState l, string key) => !l.Thefts.TryGetValue(key, out var taken) || l.ClockMinutes >= taken.Back;
+    private static bool Ready(LifeState l, string key) => !l.Thefts.TryGetValue(key, out var taken) || l.WorldMinutes >= taken.Back;
     internal static string Pocket(PersonDef p) => $"pocket:{p.Id}";
     public static bool HasPurse(LifeState l, PersonDef p) => !p.Child && Ready(l, Pocket(p));
     /// <summary>People carry coin. So do the raiders and soldiers among the creatures, until it is gone.</summary>
@@ -205,7 +205,7 @@ public sealed partial class LiveCombat
         var sum = Learns(from, from == "pocket" ? Theft.PhantomThief : Theft.Place(_c, from).Locked ? Theft.Lockpicking : null); Stole?.Invoke(new Theirs(from, owner, find, left, seen, unseen, sum));
     }
 
-    private Taken Gone(double days, string? missed) => new() { Minute = Life.ClockMinutes, Back = Life.ClockMinutes + days * Spec.Time.InGameDayRealMinutes, Missed = missed };
+    private Taken Gone(double days, string? missed) => new() { Minute = Life.WorldMinutes, Back = Life.WorldMinutes + days * Spec.Time.InGameDayRealMinutes, Missed = missed };
 
     private EncounterSummary Learns(string from, string? skill = null)
     {

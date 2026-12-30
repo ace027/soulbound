@@ -90,7 +90,7 @@ public class KeepingTests
     [Fact]
     public void SomebodyWhoLeftMakesRoomForAnother()
     {
-        var (t, s) = Set(); var ada = Enter(t, s, Ada); var eve = Enter(t, s, Eve, seed: 6); var bob = t.Sit("x", "human", 7, true, Bob); Run(t, s, 2); Assert.False(bob.Link.Unborn);
+        var (t, s) = Set(); t.Region.Room = 2; var ada = Enter(t, s, Ada); var eve = Enter(t, s, Eve, seed: 6); var bob = t.Sit("x", "human", 7, true, Bob); Run(t, s, 2); Assert.False(bob.Link.Unborn);
         t.Leave(ada); Assert.True(Run(t, s, 18, () => bob.Link.Ready)); Assert.Equal(2, t.Region.Fighters.Count); Assert.Equal(ada.Link.You, bob.Link.You); Run(t, s, 1); Assert.Equal(["Bob", "Eve"], eve.Link.Sight!.Fighters.Select(f => f.Name).Order());
     }
 
