@@ -33,7 +33,7 @@ public sealed partial class LiveCombat
     /// <summary>Whether that hand holds an item with a weave.</summary>
     private bool HoldsWeave(string charge) => ItemOf(charge)?.In?.Weave is not null;
     /// <summary>What the hands hold with a weave in it, and the player hasn't put on the bar.</summary>
-    public IReadOnlyList<string> Unplaced => [.. new[] { MainCharge, OffCharge }.Where(p => HoldsWeave(p) && !Life.BarOrder.Contains(p))];
+    public IReadOnlyList<string> Unplaced => [.. new[] { MainCharge, OffCharge }.Where(p => HoldsWeave(p) && !Life.BarOrder.Contains(p)), .. WillPlaces.All.Where(p => HasPlace(p) && !Life.BarOrder.Contains(p))];
     /// <summary>What keeps a charge from being used, or Ready.</summary>
     public ImbueUse ChargeUse(string charge) => ItemOf(charge) is { } g ? Items.CanTrigger(g, Time) : ImbueUse.NotHere;
     /// <summary>Seconds until any charge works again.</summary>

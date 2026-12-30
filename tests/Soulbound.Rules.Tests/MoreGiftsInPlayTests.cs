@@ -212,7 +212,7 @@ public class MoreGiftsInPlayTests
     [Fact]
     public void AShotInTheAirAndWhatCountsSoFarAreSaved()
     {
-        var f = Play("steady_hands", true, "bow"); var foe = Foe(hp: 0.01); Shoot(f, foe); f.Advance(1.2); var shot = f.StartSwing()!; Assert.False(shot.Pierces); f.Walked(1, 0.2); f.Advance(shot.Seconds + 1.2); Assert.True(f.StartSwing()!.Pierces);
-        var saved = Keeper.Save(Content, SavedGame.PlayFormat, f.Keep); var back = Play(f.Life); Keeper.Load(Content, saved, SavedGame.PlayFormat, back.Keep); Assert.True(back.CurrentSwing!.Pierces); Assert.Equal(saved, Keeper.Save(Content, SavedGame.PlayFormat, back.Keep));
+        var f = Play("steady_hands", true, "bow"); var foe = Foe(hp: 0.01); Shoot(f, foe); f.Advance(1.2); var shot = f.StartSwing()!; Assert.Equal(0, shot.Pierces); f.Walked(1, 0.2); f.Advance(shot.Seconds + 1.2); Assert.Equal(1, f.StartSwing()!.Pierces);
+        var saved = Keeper.Save(Content, SavedGame.PlayFormat, f.Keep); var back = Play(f.Life); Keeper.Load(Content, saved, SavedGame.PlayFormat, back.Keep); Assert.Equal(1, back.CurrentSwing!.Pierces); Assert.Equal(saved, Keeper.Save(Content, SavedGame.PlayFormat, back.Keep));
     }
 }

@@ -82,6 +82,14 @@ public class BossFightTests
         var plain = Seen(false); var sooner = Seen(true); Assert.Equal(plain[0].Move, sooner[0].Move); Assert.Equal(plain[0].At, sooner[0].At, 3); Assert.Equal(0.5, sooner[0].Warns - plain[0].Warns, 3); Assert.True(sooner.Count > 2);
     }
 
+    /// <summary>One that keeps its distance backs away from whoever is close, with its face to them. Otherwise it could never cast at somebody who stays close.</summary>
+    [Fact]
+    public void ABossThatBacksAwayFacesWhoeverIsClose()
+    {
+        var pit = new Pit(Content, "bone_regent", Level("bone_regent"), 4); var one = pit.Join("sword", 1, false); int near = 0, faces = 0; pit.Boss.Provoke(one);
+        pit.Pass(20, () => { if (Vector3.Distance(one.At, pit.Boss.At) < 6) { near++; if (Space.Off(pit.Boss.Yaw, one.At - pit.Boss.At) < 30) faces++; } return false; }); Assert.True(near > 200); Assert.InRange(faces / (double)near, 0.8, 1);
+    }
+
     [Fact]
     public void TheBlowsOfABossTeachForesight()
     {

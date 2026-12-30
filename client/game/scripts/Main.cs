@@ -104,7 +104,7 @@ public partial class Main : Node3D
             if (arg == "--growth") _tryGifts = _tryGrowth = true;
             if (arg.StartsWith("--growth-shots=")) { _growthShots = arg[15..]; _tryGifts = _tryGrowth = true; }
             if (arg.StartsWith("--mending-shots=")) { _mendingShots = arg[16..]; _tryGifts = _tryMending = true; }
-            if (arg == "--enchanting") _tryGifts = _tryEnchanting = true; if (arg == "--runes") _tryGifts = _tryRunes = true; if (arg.StartsWith("--runes-shots=")) { _runeShots = arg[14..]; _tryGifts = _tryRunes = true; } if (arg.StartsWith("--enchanting-shots=")) { _enchantingShots = arg[19..]; _tryGifts = _tryEnchanting = true; }
+            if (arg == "--enchanting") _tryGifts = _tryEnchanting = true; if (arg == "--runes") _tryGifts = _tryRunes = true; if (arg == "--will") _tryGifts = _tryWill = true; if (arg.StartsWith("--will-shots=")) { _willShots = arg[13..]; _tryGifts = _tryWill = true; } if (arg.StartsWith("--runes-shots=")) { _runeShots = arg[14..]; _tryGifts = _tryRunes = true; } if (arg.StartsWith("--enchanting-shots=")) { _enchantingShots = arg[19..]; _tryGifts = _tryEnchanting = true; }
             if (arg == "--items") _tryGifts = _tryItems = true;
             if (arg == "--traps") _tryGifts = _tryTraps = true;
             if (arg.StartsWith("--trap-shots=")) { _trapShots = arg[13..]; _tryGifts = _tryTraps = true; }
@@ -136,7 +136,7 @@ public partial class Main : Node3D
             if (arg.StartsWith("--evolution-shots=")) { _evolutionShots = arg[18..]; _tryGifts = true; }
             if (arg.StartsWith("--birth-shots=")) _birthShots = arg[14..];
             if (arg.StartsWith("--clip=")) { clip = arg[7..]; _filming = _tryGifts = _trained = true; }
-            if (arg == "--delve") { var said = OS.GetCmdlineUserArgs(); _seed = int.Parse(said.FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"); _delve = new Delve(said.Contains("--unaided"), said.Contains("--tended")); _bot = new Bot((ulong)_seed, said.Contains("--careless"), said.Contains("--good"), said.Contains("--sneaks"), said.Contains("--plain"), said.Contains("--reacts")); _playFor = 1500; }
+            if (arg == "--delve") { var said = OS.GetCmdlineUserArgs(); _seed = int.Parse(said.FirstOrDefault(a => a.StartsWith("--seed="))?[7..] ?? "7"); _delve = new Delve(said.Contains("--unaided"), said.Contains("--tended")); _bot = new Bot((ulong)_seed, said.Contains("--careless"), said.Contains("--good"), said.Contains("--sneaks"), said.Contains("--plain"), said.Contains("--reacts"), said.Contains("--cuts")); _playFor = 1500; }
             if (arg.StartsWith("--hour=")) hour = double.Parse(arg[7..], System.Globalization.CultureInfo.InvariantCulture);
         }
         _content = ContentSet.Load(DataFolder()); Body.Report(_content);
@@ -163,7 +163,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryGrowth) TryGrowth(); else if (_tryEnchanting) TryEnchanting(); else if (_tryRunes) TryRunes(); else if (_trySenses) TrySenses(); else if (_tryWays) TryWays(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_journey > 0) TryJourney(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryFolk) TryFolk(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_tryBoats) TryBoats(); else if (_tryBosses is not null) TryBosses(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryGrowth) TryGrowth(); else if (_tryEnchanting) TryEnchanting(); else if (_tryRunes) TryRunes(); else if (_tryWill) TryWill(); else if (_trySenses) TrySenses(); else if (_tryWays) TryWays(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_journey > 0) TryJourney(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryFolk) TryFolk(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_tryBoats) TryBoats(); else if (_tryBosses is not null) TryBosses(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -172,7 +172,7 @@ public partial class Main : Node3D
     /// <param name="again">The life was saved, and goes on. <see cref="PutBack"/> then puts everything where it was.</param>
     private void BeginLife(LifeState life, bool again = false)
     {
-        if (_soul.Lives == 0 && !again) { if (_trained) Train(life); if (_spells) TrainSpells(life); Teach(life, _knows); }
+        if (_soul.Lives == 0 && !again) { if (_trained) Train(life); if (_spells) TrainSpells(life); foreach (var id in _knows) if (id.StartsWith("will-rank:")) WillArts.Train(life, int.Parse(id[10..])); else if (id.StartsWith("will:")) life.BarOrder.Add(id); else Teach(life, id); }
         BeginDens(); foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); DropLairs(); _player?.QueueFree(); _hud?.QueueFree(); foreach (var b in _beasts) b.QueueFree(); _beasts.Clear(); _steed?.QueueFree(); _steed = null; _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
         // Critical hits and the land's dangers have dice of their own, begun from the first ones without throwing them.
@@ -266,7 +266,8 @@ public partial class Main : Node3D
         if (DenSettles || StandsStill(dt, want)) return;
         if (_bot is not null && _fight.CanEvolve) want.Evolve = MayEvolve;
         if (_weaving is not null) { _weaving.Step(dt); return; }
-        if (want.Weave) { OpenWeaving(); if (_weaving is not null) return; }
+        if (_techniques is not null) { _techniques.Step(dt); return; }
+        if (want.Weave) { if (_willLast) OpenTechniques(); else OpenWeaving(); if (_weaving is not null || _techniques is not null) return; }
         if (_skills is not null) { _skills.Step(dt); return; }
         if (want.Arrange) { OpenSkills(); if (_skills is not null) return; }
         if (_bag is not null) { _bag.Step(dt); return; }
@@ -375,7 +376,7 @@ public partial class Main : Node3D
 
     private void OnRefused(SkillUse why)
     {
-        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes or SkillUse.NotReady or SkillUse.InFight or SkillUse.TooBright or SkillUse.InWater or SkillUse.NoCharge or SkillUse.ItemBroken) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NotEnoughMotes => "skill.no_motes", SkillUse.NotReady => "skill.not_ready", SkillUse.InFight => "skill.in_fight", SkillUse.TooBright => "skill.too_bright", SkillUse.InWater => "skill.in_water", SkillUse.NoCharge => "skill.no_charge", SkillUse.ItemBroken => "skill.item_broken", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
+        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes or SkillUse.NotReady or SkillUse.InFight or SkillUse.TooBright or SkillUse.InWater or SkillUse.NoCharge or SkillUse.ItemBroken or SkillUse.NoBlock) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NoBlock => "skill.no_block", SkillUse.NotEnoughMotes => "skill.no_motes", SkillUse.NotReady => "skill.not_ready", SkillUse.InFight => "skill.in_fight", SkillUse.TooBright => "skill.too_bright", SkillUse.InWater => "skill.in_water", SkillUse.NoCharge => "skill.no_charge", SkillUse.ItemBroken => "skill.item_broken", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
     }
 
     private void OnAttacked(Creature by, Blow blow)
@@ -520,6 +521,7 @@ public partial class Main : Node3D
         }
         if (_tree is not null || _change is not null) { EvolutionInput(e); return; }
         if (_weaving is not null) { WeavingInput(e); return; }
+        if (_techniques is not null) { TechniquesInput(e); return; }
         if (_skills is not null) { SkillsInput(e); return; }
         if (_bag is not null) { BagInput(e); return; }
         if (_talk is not null) { TalkInput(e); return; }
