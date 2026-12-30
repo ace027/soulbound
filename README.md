@@ -300,7 +300,7 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 **Connected: senses in a fight (8).** Mana Sense, Night Vision, Keen Hearing, Weak Point, Mind's Eye, Foresight, Analyze and Ranger, in `LiveSenses.cs`, with their numbers in `assumed.senses`.
 
 - **The weak spot** is on one of the four sides of a creature and moves every 10 seconds. `WeakSpots` works it out from the creature's number and the clock, so nothing is sent or saved, and everybody in a shared world sees the same one. A blow finds it from within 45 degrees of that side, an arrow too, and only for somebody who has Weak Point. In its first second on a side it doesn't count yet.
-- **Foresight:** every blow of a creature that is after this player begins 0.5 s earlier and lands when it would have, so whoever stands beside them sees it sooner too.
+- **Foresight:** every blow of a creature that is after this player begins 0.5 s earlier and lands when it would have, so whoever stands beside them sees it sooner too. The moves of a boss in its lair keep their own signs.
 - **Deeds:** a critical hit counts on foes of at least the player's level minus 5. A hidden foe counts when its first blow was dodged or stopped, or it was struck before it struck. A spell of somebody else counts within 30 m and in sight, once for each caster in a fight and 10 at most in an in-game day.
 - **For Weak Point, Foresight, Analyze and Ranger** the foe has to be of at least the player's level minus 5 to teach them.
 - **How many blows find the weak spot:** `dotnet run -c Release --project server/played-bots -- spots --seeds 1-20 --kinds dire_boar,knight`.
