@@ -178,11 +178,12 @@ public sealed class Pack
     }
 
     /// <summary>The patience paid off: now it either follows or it doesn't. Ask <see cref="Taming.ToTame"/> first.</summary>
+    /// <param name="sure">Loaded Dice chose that it does.</param>
     /// <returns>The beast, or null when it would not. Then it can be tried again the next in-game day.</returns>
-    public TamedBeast? Tame(string who, CreatureDef beast, int level, Random rng)
+    public TamedBeast? Tame(string who, CreatureDef beast, int level, Random rng, bool sure = false)
     {
         if (Taming.ToTame(_life, this, beast, who) is not TamingBar.None and var no) throw new InvalidOperationException($"{beast.Id} can't be tamed: {no}");
-        if (rng.NextDouble() >= Taming.Chance(_life, beast, level)) { _tried[who] = WorldToday; return null; }
+        if (!sure && rng.NextDouble() >= Taming.Chance(_life, beast, level)) { _tried[who] = WorldToday; return null; }
         Befriend(who, beast); var tamed = new TamedBeast { Who = who, Kind = beast.Id, Loyalty = Spec.LoyaltyAtFirst, FedToday = true };
         if (_companions.Count < Taming.Bond(_life)!.Companions) { _companions.Add(tamed); if (_inside && _came.Count < Spec.CompanionsInDungeons) _came.Add(who); } else Mount = tamed;
         return tamed;
