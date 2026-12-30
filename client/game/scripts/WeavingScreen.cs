@@ -95,6 +95,7 @@ public partial class WeavingScreen : CanvasLayer
         var told = Hud.Text(Hud.Strong, 12, Hud.Ink); told.Text = known ? Say("known") : Say("progress", have, need); pips.AddChild(told);
 
         var words = Hud.Stack<VBoxContainer>(11, new Glyph(aspect, 54), Hud.Stack<VBoxContainer>(0, name, kind), motes, what, facts, risk, pips);
+        if (_fight.Clashing(spell.Id)) { var clash = Ui.Para(Say("clash"), new Color("ffb36b"), 13); clash.CustomMinimumSize = new Vector2(380, 0); words.AddChild(clash); }
         if (!known) { var next = Hud.Text(Hud.Strong, 13, Hud.Gold); next.Text = !_fight.MayWeave(spell.Id) ? Say("needs_rank", _fight.RankToWeave(spell.Id)) : learning ? Say("learning") : Say("press"); words.AddChild(next); }
         var card = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.Fill }; card.AddThemeStyleboxOverride("panel", Ui.Box(known ? new Color("14251e") : Panel, known ? Done with { A = 0.7f } : learning ? Hud.Gold : tint with { A = 0.45f }, 12, 15, 18, learning ? 2 : 1)); card.AddChild(words); return card;
     }

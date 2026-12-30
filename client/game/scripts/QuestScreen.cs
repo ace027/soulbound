@@ -13,7 +13,7 @@ public partial class QuestScreen : CanvasLayer
 
     private ContentSet _content = null!;
     private LiveCombat _fight = null!;
-    private Control _all = null!;
+    private Control _all = null!, _left = null!, _right = null!, _shut = null!;
     private VBoxContainer _names = null!, _card = null!;
     private Shows _shows;
     private string? _picked;
@@ -31,10 +31,18 @@ public partial class QuestScreen : CanvasLayer
     {
         _content = content; _fight = fight; _shows = shows; Layer = 4; Ui.Fill(this, new ColorRect { Color = new Color("05070d") with { A = 0.72f } }); _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 30, Hud.Ink); title.Text = Say($"title.{Word}"); Ui.Pin(_all, title, 0.5f, 0, new Vector2(-520, 48), new Vector2(700, 40)); Ui.Pin(_all, Ui.Para(Say($"intro.{Word}"), Hud.Dim), 0.5f, 0, new Vector2(-520, 92), new Vector2(1040, 24));
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; _names = Hud.Stack<VBoxContainer>(8); _names.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; scroll.AddChild(_names); Ui.Pin(_all, scroll, 0.5f, 0, new Vector2(-520, 130), new Vector2(400, 500));
-        _card = Hud.Stack<VBoxContainer>(10); var panel = Ui.Panel(_card); Ui.Pin(_all, panel, 0.5f, 0, new Vector2(-100, 130), new Vector2(620, 420));
-        Ui.Pin(_all, Ui.Button(Say("close"), false, () => Closed?.Invoke()), 0.5f, 0, new Vector2(340, 44), new Vector2(180, 42)); Lay();
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; _names = Hud.Stack<VBoxContainer>(8); _names.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; scroll.AddChild(_names); _left = scroll; Ui.Pin(_all, scroll, 0.5f, 0, new Vector2(-520, 130), new Vector2(400, 500));
+        _card = Hud.Stack<VBoxContainer>(10); var panel = Ui.Panel(_card); _right = panel; Ui.Pin(_all, panel, 0.5f, 0, new Vector2(-100, 130), new Vector2(620, 420));
+        Ui.Pin(_all, _shut = Ui.Button(Say("close"), false, () => Closed?.Invoke()), 0.5f, 0, new Vector2(340, 44), new Vector2(180, 42)); Lay();
     }
+
+    /// <summary>For an upright film, as wide as a phone: the names on top, and the one that is picked below them.</summary>
+    internal void MakeUpright()
+    {
+        Upright = true; foreach (var old in _all.GetChildren().OfType<Label>()) if (old != _shut) { old.OffsetLeft = -310; old.OffsetRight = 120; } foreach (var c in new[] { _left, _right, _shut }) _all.RemoveChild(c);
+        Ui.Pin(_all, _left, 0.5f, 0, new Vector2(-310, 170), new Vector2(620, 310)); Ui.Pin(_all, _right, 0.5f, 0, new Vector2(-310, 510), new Vector2(620, 420)); Ui.Pin(_all, _shut, 0.5f, 0, new Vector2(140, 48), new Vector2(170, 42));
+    }
+    internal bool Upright { get; private set; }
 
     private string Word => _shows.ToString().ToLowerInvariant();
     private string Say(string key, params object[] with) => Ui.Word(_content, $"quest.{key}", with);

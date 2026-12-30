@@ -9,7 +9,8 @@ public class GauntletTests
     private static readonly Gauntlet Checks = new(Content);
     /// <summary>The checks beside the catalog without its rarest skills. Those are spells of the dark too, and a proposal so close to one of them is that skill.</summary>
     private static readonly Gauntlet Common = Without(s => s.Tier is not ("basic" or "advanced"));
-    private static Gauntlet Without(Predicate<GeneralSkillDef> which) { var c = ContentSet.Load(DataDir); c.GeneralSkills.Skills = [.. c.GeneralSkills.Skills.Where(s => !which(s))]; return new(c); }
+    /// <summary>And without the three dark bolts of the game, because a plain bolt of the dark is one of them.</summary>
+    private static Gauntlet Without(Predicate<GeneralSkillDef> which) { var c = ContentSet.Load(DataDir); foreach (var id in new[] { "umbra_bolt", "necrotic_bolt", "poison_bolt" }) c.Skills.Remove(id); c.GeneralSkills.Skills = [.. c.GeneralSkills.Skills.Where(s => !which(s))]; return new(c); }
 
     private static Dossier Life(string race, params (string Tag, double Affinity)[] known) => new()
     {
@@ -97,8 +98,8 @@ public class GauntletTests
     [Fact]
     public void HandWrittenSkillsKeepTheirRanks()
     {
-        // The seven compound bolts are Basic on purpose, and wait for magic rank 2, which a compound takes. A recipe that is made up may not do that.
-        string[] meant = ["dawn_bolt", "doubt_bolt", "frost_bolt", "magma_bolt", "mire_bolt", "storm_bolt", "thorn_bolt"];
+        // The nine compound bolts are Basic on purpose, and wait for magic rank 2, which a compound takes. A recipe that is made up may not do that.
+        string[] meant = ["dawn_bolt", "doubt_bolt", "frost_bolt", "magma_bolt", "mire_bolt", "necrotic_bolt", "poison_bolt", "storm_bolt", "thorn_bolt"];
         Assert.Equal(meant, Gauntlet.Ranks(Content).Where(x => !Gauntlet.RankFits(Content, x.Skill.Tier, x.Rank)).Select(x => x.Skill.Id).Order());
         Assert.All(meant, id => Assert.Equal(("basic", 2), (Content.Skills[id].Tier, Content.Magic.RankToWeave(Content.Skills[id].Weave!))));
     }
@@ -192,7 +193,7 @@ public class GauntletTests
 
     /// <summary>Shadow Puppeteer binds whom it hits, so a plain bolt of the dark is another skill. The checks see the whole catalog here.</summary>
     [Fact]
-    public void ABoltOfTheDarkIsNotShadowPuppeteer() { var v = Checks.Check(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), Burner()); Assert.Null(v.Existing); Assert.True(Checks.Check(Linked(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), to: "flame_burst"), Burner()).Accepted); }
+    public void ABoltOfTheDarkIsNotShadowPuppeteer() { Assert.Equal("umbra_bolt", Checks.Check(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), Burner()).Existing); var checks = Without(_ => false); var v = checks.Check(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), Burner()); Assert.Null(v.Existing); Assert.True(checks.Check(Linked(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), to: "flame_burst"), Burner()).Accepted); }
 
     /// <summary>But for its power, Dawn Herald is the same burst. It is Mythic, so a Basic idea is a skill of its own, and an Advanced one is Radiant Burst.</summary>
     [Fact]

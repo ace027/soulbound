@@ -29,12 +29,11 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         if (plain) return 0;   // for comparing: a player who only strikes, guards and dodges
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i] switch
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : bar[i] switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
             "mana_shield" => fight.ShieldSecondsLeft < 0.5 && gap < 8,
-            "light_flare" => gap < 4,
             "backstab" => gap < 4 && foe.OffFace(me.Position) > 130,
             _ => gap < 5,
         })) return i + 1;

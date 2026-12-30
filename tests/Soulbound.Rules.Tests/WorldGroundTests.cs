@@ -35,7 +35,7 @@ public class WorldGroundTests
             foreach (var b in life.Groups) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
             foreach (var b in g.Boats) text.Append(b.Id).Append((long)b.A.X).Append((long)b.A.Z).Append((long)b.B.X).Append((long)b.B.Z).Append((long)b.Meters);
         }
-        Assert.Equal((2, "49986DB51F76C354"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
+        Assert.Equal((2, "1FE2DE3B2D6590DE"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
     }
 
     [Fact]

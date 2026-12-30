@@ -26,7 +26,7 @@ public class RaceSkillTests
     public void WhatWaitsSaysForWhat()
     {
         // Whoever builds one of these takes it off the list. A skill that does nothing and doesn't wait would be forgotten.
-        string[] waits = ["bone_charm", "cairn", "unholy_banner", "legion_of_bone", "echoes", "taste_of_lore", "stolen_craft", "memory_theft", "mind_palace", "pestilence", "library_of_the_dead", "endless_grudge", "undying_post", "foretell", "requiem", "fates_thread", "gentle_passage",
+        string[] waits = ["bone_charm", "cairn", "unholy_banner", "legion_of_bone", "echoes", "taste_of_lore", "stolen_craft", "memory_theft", "mind_palace", "pestilence", "library_of_the_dead", "undying_post", "foretell", "requiem", "fates_thread", "gentle_passage",
             "walking_keep", "battlements", "gear_banner", "calculated_future", "symbiosis", "masters_link", "shared_breath", "grafting", "borrowed_spells", "adaptive_graft", "spell_copy", "living_elixir", "twin_graft", "page_cast", "perfect_chimera", "mind_vault",
             "bond_charm", "battle_chorus", "silver_court", "court_of_whispers", "brute_force", "siege_breaker", "patient_mind", "crimson_pact", "tyrants_grip", "horde",
             "moon_ward", "unfading_page", "eyrie", "sky_dominion", "prophecy", "highborn_command", "serpent_court", "forest_guardian",

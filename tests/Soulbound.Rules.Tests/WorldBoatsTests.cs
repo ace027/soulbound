@@ -2,12 +2,14 @@ using static Soulbound.Rules.Tests.TestData;
 
 namespace Soulbound.Rules.Tests;
 
-/// <summary>The ferries of a seed, and the lair in the sea with the boat that goes there. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 24.</summary>
+/// <summary>The ferries of a seed, and the lair in the sea with the boat that goes there. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 60 and those that were once wrong.</summary>
 public class WorldBoatsTests
 {
     private static readonly int Count = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is null ? 60 : 400;
+    /// <summary>A jetty once stood on a cliff here, or a boat ran onto a river mouth, the ground of a place, or the rocks of the lair.</summary>
+    private static readonly int[] OnceWrong = [91, 118, 141, 142, 178, 214, 225, 227, 238, 256, 272, 297, 302, 315, 347, 358];
     private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
-    private static readonly Lazy<List<(int Seed, WorldGround G)>> All = new(() => [.. Enumerable.Range(1, Count).AsParallel().AsOrdered().Select(seed => (seed, WorldGround.Of(Content.Lands, WorldGenerator.Build(Content.Lands, (ulong)seed))))]);
+    private static readonly Lazy<List<(int Seed, WorldGround G)>> All = new(() => [.. Enumerable.Range(1, Count).Union(OnceWrong).AsParallel().AsOrdered().Select(seed => (seed, WorldGround.Of(Content.Lands, WorldGenerator.Build(Content.Lands, (ulong)seed))))]);
     private static void Everywhere(Action<string, WorldGround> look) { var wrong = new System.Collections.Concurrent.ConcurrentBag<string>(); Parallel.ForEach(All.Value, w => { try { look($"seed {w.Seed}", w.G); } catch (Exception e) { wrong.Add($"seed {w.Seed}: {e.Message.ReplaceLineEndings(" ")}"); } }); Assert.True(wrong.IsEmpty, $"{wrong.Count} of {Count}\n{string.Join("\n", wrong.Order().Take(12))}"); }
 
     [Fact]

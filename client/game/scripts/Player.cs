@@ -107,7 +107,9 @@ public partial class Player : Actor
     /// <summary>The player melted into the dark.</summary>
     public event Action? Vanished;
     /// <summary>Light burst from the player over these.</summary>
-    public event Action<IReadOnlyList<Creature>>? Flared;
+    public event Action<string, IReadOnlyList<Creature>>? Flared;
+    /// <summary>Fire lies from now on where they go.</summary>
+    public event Action<string>? Trailed;
     /// <summary>A spell the caster keeps took hold.</summary>
     public event Action<string>? Mended;
     /// <summary>What was asked of the belt, and what came of it.</summary>
@@ -339,7 +341,7 @@ public partial class Player : Actor
     private bool UseSkill(Vector3 move)
     {
         var bar = _fight.SkillBar; if (_slot > bar.Count) { _wantSkill = 0; return false; }
-        var id = bar[_slot - 1]; var cry = id == "battle_cry"; var flare = id == "light_flare"; var meters = (float)_fight.ReachOf(id);
+        var id = bar[_slot - 1]; var cry = id == "battle_cry"; var flare = _fight.IsFlare(id); var meters = (float)_fight.ReachOf(id);
         var target = cry || flare ? null : Nearest(StrikeFrom, seen: true);
         var reached = new List<Creature>();
         if (target is not null) reached.Add(target); else if (cry || flare) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || flare && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
@@ -351,7 +353,8 @@ public partial class Player : Actor
         if (id == "mana_shield") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.08f); Shielded?.Invoke(); return true; }
         if (id == "shadow_meld") { _busy = (float)_fight.CastSeconds(id); Show("guard", 0.12f); Vanished?.Invoke(); return true; }
         if (cry) { _busy = (float)_fight.Life.Content.Config.Assumed.LiveCombat.BattleCrySeconds; Show("parry", 0.05f, 0.55f); Cried?.Invoke(reached); return true; }
-        if (flare) { _busy = (float)_fight.Life.Content.Config.Assumed.Combat.PlayerAttackIntervalSeconds; Show("parry", 0.05f, 0.7f); Flared?.Invoke(reached); return true; }
+        if (flare) { _busy = (float)_fight.Life.Content.Config.Assumed.Combat.PlayerAttackIntervalSeconds; Show("parry", 0.05f, 0.7f); Flared?.Invoke(id, reached); return true; }
+        if (_fight.LeavesTrail(id)) { _busy = 0.12f; Show("guard", 0.08f); Trailed?.Invoke(id); return true; }
         if (woven) { _cast = _fight.CurrentTechnique; _castAge = 0; _strike = null; _busy = 0; _target = _fight.Mends(id) ? null : Aimed(BoltMeters); if (_target is not null) Yaw = YawTo(_target.Position - Position); else if (_aim != Vector3.Zero && !_fight.Mends(id)) Yaw = YawTo(_aim); Show("guard", 0.12f); return true; }
         _strike = _fight.CurrentTechnique; _strikeAge = 0; _target = target; _busy = 0; Yaw = YawTo(target!.Position - Position);
         var tint = _fight.IsSpell(id) ? Aspects.Tint(_fight.Life.Content.Skills[id].Aspect) : Gold; _glow = tint;
