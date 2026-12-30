@@ -37,7 +37,8 @@ public partial class Main
         string[] Lines() => [.. _talk!.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text).Where(t => t != "")];
         await Frame(); await Frame();
 
-        foreach (var def in _content.Birthrights.Values.Where(b => b.Playable || only?.Contains(b.Id) == true && OS.GetCmdlineUserArgs().Contains("--measure")).OrderBy(b => b.Number))
+        // Those that need other players are tried with two games on a server: server/played-server/run-errands-test.py, "doors" and "orders".
+        foreach (var def in _content.Birthrights.Values.Where(b => b is { Playable: true, NeedsOthers: false } || only?.Contains(b.Id) == true && OS.GetCmdlineUserArgs().Contains("--measure")).OrderBy(b => b.Number))
         {
             if (only is not null && !only.Contains(def.Id)) continue;
             CloseFallen(); _soul.LastBirthright = null; BeginLife(Holding(def.Id)); await Run(0.2f); var stirred = ""; _fight.GiftStirred += id => stirred = id; _blows.Clear(); var press = new Intent { Gift = true };
