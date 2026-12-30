@@ -10,7 +10,7 @@ public class LiveSensesTests
     private static LiveCombat Seeded(int seed, params string[] skills)
     {
         var life = NewLife(); foreach (var id in skills) life.Skills[id] = new SkillState { Id = id };
-        return new LiveCombat(Content, life, Content.Regions["sunfields"], new Random(seed));
+        return new LiveCombat(Content, life, Content.Regions["sunfields"], new Random(seed), new SavedLuck((ulong)seed));
     }
     private static Foe Endless(string id = "dire_boar", int level = 1) => new() { Def = Content.Creatures[id], Level = level, Lf = 1, Hp = 1e9, MaxHp = 1e9 };
     private static double Count(LiveCombat f, string deed) => f.Life.Counters.GetValueOrDefault(deed);
@@ -140,6 +140,7 @@ public class LiveSensesTests
     public void WhatTheSensesCountedIsSaved()
     {
         var f = Start(); for (var i = 0; i < 6; i++) f.SpellGoesOff(i, 10); Land(f, Endless("ghoul")); Assert.Equal(6, Count(f, LiveCounters.SpellsWitnessed));
-        for (var i = 10; i < 30; i++) f.SpellGoesOff(i, 10); Assert.Equal(10, Count(f, LiveCounters.SpellsWitnessed));
+        var saved = Keeper.Save(Content, SavedGame.PlayFormat, f.Keep); var back = new LiveCombat(Content, f.Life, f.Region, new Random(1)); Keeper.Load(Content, saved, SavedGame.PlayFormat, back.Keep);
+        for (var i = 10; i < 30; i++) back.SpellGoesOff(i, 10); Assert.Equal(10, Count(back, LiveCounters.SpellsWitnessed));
     }
 }
