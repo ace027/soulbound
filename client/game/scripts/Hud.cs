@@ -297,6 +297,9 @@ public partial class Hud : CanvasLayer
     /// <summary>A skill became another one, by itself.</summary>
     public void Grew(string old, string skill) => _told.Enqueue((Ui("skills.grew"), _content.Name("skill", skill), Ui("skills.grew_from", _content.Name("skill", old), _content.Name("skill", skill)), What(skill)));
 
+    /// <summary>A skill could become another one, if the player wants that. Said once.</summary>
+    public void MayGrow(string old, string skill) => _told.Enqueue((Ui("skills.ready"), _content.Name("skill", old), Ui("skills.ready_for", _content.Name("skill", skill)), What(skill)));
+
     private string What(string skill) => Now(_content, skill);
 
     /// <summary>What a skill does here, with its numbers, or the catalog's words.</summary>

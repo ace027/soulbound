@@ -3,11 +3,11 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
 /// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
-/// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid, or what a <see cref="Press.Chore"/> is done with, or what is to be made, or the form to become, or what an imprint is about, or the birthright to be born with.</param>
+/// <param name="Skill">Which skill, for <see cref="Press.Skill"/>, or what is taken from the belt, for <see cref="Press.Take"/>, or which trap is laid, or what a <see cref="Press.Chore"/> is done with, or what is to be made, or the form to become, or what an imprint is about, or the birthright to be born with, or the skill that may become what it is ready for.</param>
 /// <param name="To">Which way a spell or an arrow leaves, or where a birthright takes the body, or where a trap is laid, or how many (X) of which piece (Y) for a chore and for work.</param>
 public readonly record struct Input(int Number, Press What, double At, byte Other = 0, string Skill = "", Vector2 To = default)
 {
@@ -352,6 +352,7 @@ public sealed class Fighter : IRival
             case Press.Work: Says(p, (int)_region.Grounds.Work(this, p.Skill, p.Which.Count)); break;
             case Press.Rest: if (p.Other != 2) Fight.StopGathering(); if (p.Other != 1) Fight.StopWork(); break;
             case Press.Evolve: worked = MayChange; if (worked) { Do(() => worked = Fight.Evolve(p.Skill) is not null); if (worked) { _becomesUntil = _region.Now + BecomesSeconds; _becomesAt = At; _region.Evolved(this); } } break;
+            case Press.Grow: worked = Calm; if (worked) { string? into = null; Do(() => into = Fight.Grow(p.Skill)); worked = into is not null; if (worked) _region.Grew(this, p.Skill, into!); } break;
             case Press.LetGo: Fight.LetGo(); break;
             case Press.Awake: break;
             case Press.Call: if (Fight.Fallen && Known >= _callsAgain) { _callsAgain = Known + CallSeconds; _region.Calls(this); } break;
@@ -367,7 +368,8 @@ public sealed class Fighter : IRival
     }
 
     /// <summary>A body changes only in peace: on its feet, with nothing after it and nothing begun.</summary>
-    private bool MayChange => Fight.CanEvolve && !Lifted && _swing is null && _strike is null && Fight.CurrentSwing is null && Fight.CurrentTechnique is null && _coming.Count == 0 && !_region.Beasts.Exists(b => b.Angry && b.Target == this);
+    private bool MayChange => Fight.CanEvolve && Calm;
+    private bool Calm => Fight.AtPeace && !Lifted && _swing is null && _strike is null && Fight.CurrentSwing is null && Fight.CurrentTechnique is null && _coming.Count == 0 && !_region.Beasts.Exists(b => b.Angry && b.Target == this);
     /// <summary>Somebody who has fallen can call for help this often.</summary>
     public const double CallSeconds = 8;
     private double _callsAgain;
