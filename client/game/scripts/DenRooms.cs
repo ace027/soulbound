@@ -88,6 +88,10 @@ public sealed partial class Den
 
     // ---- what it does ------------------------------------------------------------------------
 
+    /// <summary>Seconds since these rooms were built, which the lines go by.</summary>
+    public double Time => _time;
+    /// <summary>Every line of a gauntlet, whether its posts are up and whether it bursts.</summary>
+    public IEnumerable<(int Room, int Line, bool Shows, bool Bursts)> Lines => _lines.Select(l => (l.Of.Room.Number, l.Number, l.Sign.Visible, l.Wall.Visible));
     /// <summary>What the core's aspect does to the room somebody is in, or null.</summary>
     public DenSight? SightAt(Vector3 p) => State.Dark ? null : Plan.ThemeIn(Room(p))?.Sight;
     /// <summary>Whether somebody stands in a pool or a cloud. A jump gets over a pool.</summary>

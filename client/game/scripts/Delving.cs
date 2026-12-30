@@ -62,7 +62,7 @@ public partial class Main
 
     private float _searedIn;
     private (int, int, long)? _caught;
-    private long _gust;
+    private long _gust = -1;
 
     /// <summary>What the room does to the player: a gauntlet's line once for each burst, lava and spores for as long as one stands in them, water, stillness and gusts.</summary>
     private void StepRooms(Den den, float dt)
@@ -71,7 +71,7 @@ public partial class Main
         _fight.Wading = inIt && sight == DenSight.Shallows ? rules.Theme.Wading : 1; _fight.Stillness = sight == DenSight.Still ? rules.Theme.StillFlow : 1; _searedIn = Mathf.Max(0, _searedIn - dt);
         if (den.Caught(at) is { } line && line != _caught && _fight.Seared(rules.Gauntlet.Share, counts, sudden: true) > 0) { _caught = line; _effects.Shake = Mathf.Max(_effects.Shake, 0.5f); }
         if (inIt && _searedIn <= 0 && sight != DenSight.Shallows) { var every = sight == DenSight.Lava ? 0.25f : 1; _searedIn = every; _fight.Seared((sight == DenSight.Lava ? _content.Config.Spec.Hazards.LavaPerSecond : rules.Theme.SporesPerSecond) * every, counts, sudden: false); }
-        if (den.GustAt(at) is { } gust) { if (gust.Round > _gust && _gust > 0 && _player.Grounded) _player.Thrown(den.GustBefore(at) * (float)rules.Theme.GustMeters); _gust = gust.Round; } else _gust = 0;
+        if (den.GustAt(at) is { } gust) { if (gust.Round > _gust && _gust >= 0 && _player.Grounded) _player.Thrown(den.GustBefore(at) * (float)rules.Theme.GustMeters); _gust = gust.Round; } else _gust = -1;
     }
 
     private (string Word, System.Action Use)? OfferDen()

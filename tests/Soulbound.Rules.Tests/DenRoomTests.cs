@@ -43,6 +43,27 @@ public class DenRoomTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     [Fact]
+    public void WhoeverWaitsForEachLineLosesNothingAndRunningStraightOnCosts()
+    {
+        const double step = 1 / 60.0, body = .2; var r = Rules.Gauntlet; var waited = 0; var hits = 0; var runs = 0; var longest = 0.0;
+        foreach (var (where, _, d) in Dungeons) foreach (var g in d.Gauntlets) foreach (var pace in (double[])[3.2, 4.6]) for (var begin = 0.0; begin < r.Round; begin += .9) foreach (var waits in (bool[])[false, true])
+                    {
+                        double at = .3, t = begin; var end = g.Along[^1] + g.Along[0] - .3; var caught = new HashSet<(int, long)>();
+                        while (at < end)
+                        {
+                            Assert.True(t - begin < 40, $"{where}: nobody gets through"); var next = 0; while (next < g.Along.Count && g.Along[next] + g.Width / 2 + body <= at) next++; var go = true;
+                            if (waits && next < g.Along.Count && g.Along[next] - g.Width / 2 - body is var edge && at < edge && edge - at < .3)
+                            {
+                                var (phase, share, _) = g.At(r, next, t); var calm = phase switch { BurstPhase.Rests => (1 - share) * r.Rest + r.Warning, BurstPhase.Warns => (1 - share) * r.Warning, _ => 0 }; go = calm > (g.Width + 2 * body + .3) / pace;
+                            }
+                            if (go) at += pace * step; t += step; for (var i = 0; i < g.Along.Count; i++) if (Math.Abs(at - g.Along[i]) < g.Width / 2 + body && g.At(r, i, t) is { Phase: BurstPhase.Bursts } b) caught.Add((i, b.Round));
+                        }
+                        if (waits) { Assert.True(caught.Count == 0, $"{where}, room {g.Room.Number}: hit at {pace} m/s though they waited"); waited++; longest = Math.Max(longest, t - begin); } else { runs++; hits += caught.Count; }
+                    }
+        Assert.InRange((double)hits / runs, .5, 2); Assert.True(longest < 20, $"{longest:0} s"); output.WriteLine($"{waited} crossings: {(double)hits / runs * r.Share:P0} of the health for running straight on, {longest:0.0} s at most for waiting");
+    }
+
+    [Fact]
     public void HalfOfTheRoomsShowTheAspectAndLeaveTheWayFree()
     {
         var plain = 0; var shown = 0; var seen = new Dictionary<DenSight, int>();
