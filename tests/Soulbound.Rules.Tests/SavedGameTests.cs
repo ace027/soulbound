@@ -218,7 +218,7 @@ public class SavedGameTests
             Assert.True(drift.Toggle(new(ImprintKind.AffinityMemory, "melee"))); Assert.True(drift.Toggle(new(ImprintKind.RaceInfluence, "humanoid"))); Assert.True(drift.Toggle(new(ImprintKind.AffinityMemory, "fire")));
             var saved = SavedDraw.Rebirth(Content, drift, luck); var born = drift.BeReborn(luck, 77);
 
-            var other = new SavedLuck(999); var again = new SoulInTheDrift(Content, Soul(), Dead(), "dire_boar"); var back = SavedDraw.Again(Content, saved, again, other, 77);
+            var other = new SavedLuck(999); var again = new SoulInTheDrift(Content, Soul(), Dead(), "dire_boar"); var back = SavedDraw.Again(Content, saved, again, other, 77)!;
             Assert.Equal(born.Race.Id, back.Race.Id); Assert.Equal(drift.Deal!.Options.Select(o => o.Birthright.Id), again.Deal!.Options.Select(o => o.Birthright.Id)); Assert.Equal(Told(drift.Soul), Told(again.Soul)); Assert.Equal(luck.State, other.State);
             races.Add(born.Race.Id); deals.Add(string.Join(",", drift.Deal.Options.Select(o => o.Birthright.Id)));
         }

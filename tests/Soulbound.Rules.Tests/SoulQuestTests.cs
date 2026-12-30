@@ -3,7 +3,7 @@ using static Soulbound.Rules.Tests.TestData;
 
 namespace Soulbound.Rules.Tests;
 
-/// <summary>Soul quests and the skills that cross over between lives. Rules only, nothing in the game uses them yet.</summary>
+/// <summary>Soul quests and the skills that cross over between lives. The rules by themselves; SoulInPlayTests has them in the Drift, at a birth and in a life.</summary>
 public class SoulQuestTests
 {
     private static readonly ContentSet C = Content;

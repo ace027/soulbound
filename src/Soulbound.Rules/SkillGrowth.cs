@@ -97,7 +97,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
     /// <summary>The total mastery of a system. A skill that was used up keeps counting, so growing never costs a rank.</summary>
     public int RankPoints(string system) =>
         life.Skills.Values.Where(s => Holds(s.Id) && _c.Skills[s.Id].System == system).Sum(s => s.Level) + record.UsedUp.Where(u => _c.Skills[u.Key].System == system).Sum(u => u.Value.Mastery);
-    public int Rank(string system) => Formulas.Rank(_c.Config.Spec.Ranks, RankPoints(system), record.RankDeeds.Contains(system));
+    public int Rank(string system) => LifeEngine.OfSoul(life, system, Formulas.Rank(_c.Config.Spec.Ranks, RankPoints(system), record.RankDeeds.Contains(system)));
 
     /// <summary>The rank a skill asks for in its system. 0 for skills that belong to none.</summary>
     public int RankNeeded(SkillDef s) => Ranked.Contains(s.System) ? _c.Magic.RankForTier(s.Tier) : 0;
@@ -191,7 +191,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
     private void Gain(string id)
     {
         if (life.Skills.ContainsKey(id)) return;
-        life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; life.SkillsUnlocked++; life.EarnedThisLife.Add(id);
+        life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; life.SkillsUnlocked++; life.EarnedThisLife.Add(id); life.SoulSkills?.Learned(life, id);
     }
 
     // ---- sleep and conflicts ----------------------------------------------------------------------

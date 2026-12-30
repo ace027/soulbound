@@ -1,24 +1,25 @@
 namespace Soulbound.Rules;
 
-public enum ImprintKind { SkillEcho, AffinityMemory, RaceInfluence, SoulDepth, BirthrightEcho, TitleInheritance }
+public enum ImprintKind { SkillEcho, AffinityMemory, RaceInfluence, SoulDepth, BirthrightEcho, TitleInheritance, UniqueEcho, AnyEcho }
 
-/// <summary>Something a soul can carry into its next life. Id is the skill, the tag, the race category, the birthright or the title; empty for Soul depth.</summary>
+/// <summary>Something a soul can carry into its next life. UniqueEcho and AnyEcho are free: Sovereign Soul gives the one, Ouroboros the other. Id is the skill, the tag, the race category, the birthright or the title; empty for Soul depth.</summary>
 public readonly record struct Imprint(ImprintKind Kind, string Id);
 
 /// <summary>Why an imprint can't be chosen right now.</summary>
-public enum Refusal { None, TooCostly, TierTaken, OneInfluence, DepthFull, NotTwice, OneTitle }
+public enum Refusal { None, TooCostly, TierTaken, OneInfluence, DepthFull, NotTwice, OneTitle, OneGift }
 
 public sealed record Offer(Imprint Imprint, double Cost, bool Chosen, bool Free, Refusal Refusal);
 
 /// <summary>
 /// A soul between two lives. A player picks imprints here by hand; the simulator's bots use <see cref="SoulEngine.Distill"/>, with the same Essence, costs and death imprint.
-/// Choices can be changed freely until <see cref="BeReborn"/>, which spends the Essence and draws the next race.
+/// Choices can be changed freely until <see cref="Draw"/>, which spends the Essence and draws the next race.
 /// </summary>
 public sealed class SoulInTheDrift
 {
     private readonly ContentSet _c;
     private readonly List<Imprint> _offers = [];
     private readonly List<Imprint> _chosen = [];
+    private readonly SoulSkills _skills;
     private bool _reborn;
     private LifeState? _next;
 
@@ -29,7 +30,8 @@ public sealed class SoulInTheDrift
         _c = content; Soul = soul; Life = life; KilledBy = killedBy; EndedBy = endedBy;
         FirstDeath = soul.Lives == 0;
         NewInCodex = life.Skills.Keys.Count(id => !soul.Codex.Contains(id));
-        (Earned, _, Death) = SoulEngine.EndLife(content, soul, life, killedBy); SoulQuests.Count(soul, soul.Story, life, new(killedBy, endedBy, life.Growth));
+        (Earned, _, Death) = SoulEngine.EndLife(content, soul, life, killedBy);
+        Finished = SoulQuests.End(soul, soul.Story, life, new(killedBy, endedBy, life.Growth)); _skills = new(content, soul.Story); DeathAgain = _skills.AgainFrom(soul, Death);   // what a finished quest gives helps this birth already
         Pool = content.Config.Assumed.Slice.Races.Where(content.Races.ContainsKey).Select(id => content.Races[id]).ToList();
 
         // Echoes of echoes are not offered, as in the simulator. The death imprint is already free, so it isn't sold again.
@@ -39,6 +41,7 @@ public sealed class SoulInTheDrift
         foreach (var title in life.Titles.Where(t => !content.Titles[t].Negative)) _offers.Add(new(ImprintKind.TitleInheritance, title));
         if (life.Birthright is { } born) _offers.Add(new(ImprintKind.BirthrightEcho, born.Id));
         _offers.Add(new(ImprintKind.SoulDepth, ""));
+        foreach (var gift in _skills.Echoes) foreach (var id in _skills.Offers(gift, life).Where(id => id != Death?.Skill && content.Skills.ContainsKey(id))) _offers.Add(new(gift.Echo == "unique" ? ImprintKind.UniqueEcho : ImprintKind.AnyEcho, id));
     }
 
     public SoulRecord Soul { get; }
@@ -50,6 +53,12 @@ public sealed class SoulInTheDrift
     public double Earned { get; }
     public int NewInCodex { get; }
     public DeathImprint? Death { get; }
+    /// <summary>With Deathwalker: the tag that a death leaves affinity for on top of <see cref="Death"/>.</summary>
+    public string? DeathAgain { get; }
+    /// <summary>The soul quests that this life finished.</summary>
+    public IReadOnlyList<SoulQuestDef> Finished { get; }
+    /// <summary>With Wanderer's Soul: the bodies to choose from, once they are drawn. See <see cref="Draw"/>.</summary>
+    public IReadOnlyList<RaceDef>? Bodies { get; private set; }
     /// <summary>The races the next life can be drawn from.</summary>
     public IReadOnlyList<RaceDef> Pool { get; }
     /// <summary>The birthrights to pick from, once the race is drawn. Null before that, and when a Birthright echo already decided it: see also <see cref="LetGo"/>.</summary>
@@ -58,8 +67,8 @@ public sealed class SoulInTheDrift
     public string? LetGo { get; private set; }
     public double EssenceLeft => Soul.EssenceBank - Price(_chosen);
     public string? Influence => _chosen.Where(i => i.Kind == ImprintKind.RaceInfluence).Select(i => i.Id).FirstOrDefault();
-    public List<(RaceDef Race, double Chance)> Odds => SoulEngine.RaceOdds(_c, Soul, Pool, Influence, karma: true);
-    public IReadOnlyList<Offer> Offers => _offers.Select(i => new Offer(i, Cost(i), _chosen.Contains(i), i == Gift(_chosen), _chosen.Contains(i) ? Refusal.None : Check(i))).ToList();
+    public List<(RaceDef Race, double Chance)> Odds => SoulEngine.RaceOdds(_c, Soul, Pool, Influence, karma: true, Soul.Story.Races);
+    public IReadOnlyList<Offer> Offers => _offers.Select(i => new Offer(i, Cost(i), _chosen.Contains(i), Given(i) || i == Gift(_chosen), _chosen.Contains(i) ? Refusal.None : Check(i))).ToList();
 
     /// <summary>What is chosen, in the order it was. Choosing it again in this order always works.</summary>
     public IReadOnlyList<Imprint> Chosen => _chosen;
@@ -74,26 +83,41 @@ public sealed class SoulInTheDrift
         return true;
     }
 
-    /// <summary>Spend the Essence, draw a race and begin the next life. Only once. Unless an echo keeps the last birthright and it does something for the new body, three are dealt to fit the new body: see <see cref="Deal"/>.</summary>
-    public LifeState BeReborn(Random rng, double clockMinutes)
+    /// <summary><see cref="Draw"/> for whoever leaves it all to chance: with Wanderer's Soul it takes the first of the bodies.</summary>
+    public LifeState BeReborn(Random rng, double clockMinutes) => Draw(rng, clockMinutes) ?? Draw(rng, clockMinutes, Bodies![0].Id)!;
+
+    /// <summary>
+    /// Spend the Essence, draw a race and begin the next life. Only once. Unless an echo keeps the last birthright and it does something for the new body, three are dealt to fit the new body: see <see cref="Deal"/>.
+    /// With Wanderer's Soul the first call returns null and there are <see cref="Bodies"/> to choose from. Call it again with one of them.
+    /// </summary>
+    public LifeState? Draw(Random rng, double clockMinutes, string? body = null)
     {
-        if (_reborn) throw new InvalidOperationException("this soul has already been reborn");
+        if (_next is not null || _reborn && body is null) throw new InvalidOperationException("this soul has already been reborn");
+        if (!_reborn) { Spend(); if ((Bodies = _skills.Races(Soul, Pool, Soul.RaceInfluenceCategory, rng)) is not null) return null; }
+        return BeBorn(Bodies is null ? SoulEngine.DrawRace(_c, Soul, rng, karma: true, Pool, Soul.Story.Races) : Bodies.Single(r => r.Id == body), rng, clockMinutes);
+    }
+
+    private void Spend()
+    {
         _reborn = true;
         Soul.EssenceBank = EssenceLeft;
         foreach (var (kind, id) in _chosen)
             switch (kind)
             {
-                case ImprintKind.SkillEcho: Soul.PendingEchoes.Add(id); break;
+                case ImprintKind.SkillEcho or ImprintKind.UniqueEcho or ImprintKind.AnyEcho: Soul.PendingEchoes.Add(id); break;
                 case ImprintKind.AffinityMemory: Soul.AffinityMemory[id] = Soul.AffinityMemory.GetValueOrDefault(id) + _c.Config.Assumed.Essence.AffinityMemoryAmount; break;
                 case ImprintKind.RaceInfluence: Soul.RaceInfluenceCategory = id; break;
                 case ImprintKind.SoulDepth: Soul.Depth++; break;
                 case ImprintKind.BirthrightEcho: Soul.PendingBirthright = id; break;
                 case ImprintKind.TitleInheritance: Soul.PendingTitle = id; break;
             }
-        var race = SoulEngine.DrawRace(_c, Soul, rng, karma: true, Pool);
+    }
+
+    private LifeState BeBorn(RaceDef race, Random rng, double clockMinutes)
+    {
         // The echo was bought before anybody knew the body, so nobody pays for a birthright that does nothing for it. The first death never pays for an echo, so the whole cost was the soul's own.
         if (Soul.PendingBirthright is { } kept && !_c.Birthrights[kept].Suits(race)) { LetGo = kept; Soul.PendingBirthright = null; Soul.EssenceBank += Cost(new(ImprintKind.BirthrightEcho, kept)); }
-        _next = LifeEngine.Create(_c, race, clockMinutes, Soul);
+        _next = LifeEngine.Create(_c, race, clockMinutes, Soul); _skills.Begin(_next, Soul);
         if (_next.Birthright is null) Deal = Birthrights.Deal(_c, Soul, _next.Race, new PastLife(Life, KilledBy, [], EndedBy), rng);
         return _next;
     }
@@ -107,9 +131,14 @@ public sealed class SoulInTheDrift
         if (i.Kind == ImprintKind.RaceInfluence && Influence is not null) return Refusal.OneInfluence;
         if (i.Kind == ImprintKind.BirthrightEcho && Life.Birthright!.Echo) return Refusal.NotTwice;
         if (i.Kind == ImprintKind.TitleInheritance && _chosen.Any(o => o.Kind == ImprintKind.TitleInheritance)) return Refusal.OneTitle;
-        if (i.Kind == ImprintKind.SkillEcho && _chosen.Any(o => o.Kind == ImprintKind.SkillEcho && _c.Skills[o.Id].Tier == _c.Skills[i.Id].Tier)) return Refusal.TierTaken;   // echoes cap at one per tier per life
+        if (Given(i) && _chosen.Any(o => o.Kind == i.Kind)) return Refusal.OneGift;
+        if (IsEcho(i) && _chosen.Any(o => IsEcho(o) && _c.Skills[o.Id].Tier == _c.Skills[i.Id].Tier)) return Refusal.TierTaken;   // echoes cap at one per tier per life, bought or free
         return Price([.. _chosen, i]) > Soul.EssenceBank ? Refusal.TooCostly : Refusal.None;
     }
+
+    private static bool IsEcho(Imprint i) => i.Kind is ImprintKind.SkillEcho || Given(i);
+    /// <summary>A skill of the soul gives it, so it costs nothing.</summary>
+    private static bool Given(Imprint i) => i.Kind is ImprintKind.UniqueEcho or ImprintKind.AnyEcho;
 
     private double Cost(Imprint i)
     {
@@ -117,7 +146,7 @@ public sealed class SoulInTheDrift
         return i.Kind switch
         {
             ImprintKind.SkillEcho => costs.SkillEcho, ImprintKind.AffinityMemory => costs.AffinityMemory, ImprintKind.RaceInfluence => costs.RaceInfluence,
-            ImprintKind.TitleInheritance => costs.TitleInheritance, ImprintKind.BirthrightEcho => _c.Config.Assumed.Birthrights.EchoCost,
+            ImprintKind.TitleInheritance => costs.TitleInheritance, ImprintKind.BirthrightEcho => _c.Config.Assumed.Birthrights.EchoCost, ImprintKind.UniqueEcho or ImprintKind.AnyEcho => 0,
             _ => Formulas.SoulDepthCost(_c.Config.Spec.Soul, Soul.Depth),
         };
     }
@@ -128,7 +157,7 @@ public sealed class SoulInTheDrift
     private Imprint? Gift(List<Imprint> chosen)
     {
         if (!FirstDeath) return null;
-        var able = chosen.Where(i => i.Kind is not (ImprintKind.SoulDepth or ImprintKind.BirthrightEcho)).ToList();
+        var able = chosen.Where(i => i.Kind is not (ImprintKind.SoulDepth or ImprintKind.BirthrightEcho) && !Given(i)).ToList();
         return able.Count == 0 ? null : able.MaxBy(Cost);
     }
 }
