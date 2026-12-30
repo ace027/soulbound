@@ -177,13 +177,14 @@ Compounds and reactions work in the played game (`client/game/README.md`, "Marks
 - **Ask `LifeEngine.Knows`, never the list of skills,** when a rule, craft or deed wants to know whether a life has a skill: one that was used up is still known. Ask `Works` for a passive, because it may be asleep. `GrowthRecord` is saved with the life.
 - **In the simulator** a skill grows when its mastery and uses are enough. `--set growth-rank=1` also asks for the magic rank of the next tier, as the played game does, and `--set growth-keeps=1` lets a grown skill keep the levels of the old one for the rank.
 
-## Enchanting and runes (rules only)
+## Enchanting and runes
 
-Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/imbuing.json`.
+Enchanting is in the played game, see `client/game/README.md`. Runes are rules only. The simulator uses neither. The numbers are first values that nobody has played, in `data/imbuing.json`.
 
 - `Imbuing.cs`: one `Imbuing` for a life. `CanEnchant` and `Enchant` set a spell into an item, `CanTrigger` and `Trigger` use a charge, `Rest` and `Refill` fill it again, `CanCarve` and `Carve` put runes in. `Bucket` and `ArmorValue` add worn runes to what gear does.
 - A new rune is a line in `imbuing.json` and two texts. A new spell needs nothing: whatever has a `weave` can be set.
-- **For whoever connects this:** what is in an item stands in `ImbuedItems`, beside `Gear`, and has to be saved with it and handed on when it changes owner. `Price` replaces `Outfit.Price` for such items. The caller counts the work's minutes, takes the motes of a refill, calls `Interrupt` when a blow breaks the cast, and must not count a triggered charge for affinity, mastery or any deed but a plain kill. The skills Enchanting and Runecraft still need their entries in a skills file.
+- **In the played game** `LiveImbuing.cs` does it: `StartEnchanting` for the work, `RefillCharge` for the motes. What is in an item is in `Gear.In`, so it is saved with it and goes where it goes. In a shared world both are chores (`LiveChores.cs`), and the server says when the work is done.
+- **For whoever connects runes:** the skill Runecraft still needs its entry in a skills file.
 
 ## Golems (rules only)
 
@@ -300,7 +301,7 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 **Connected: senses in a fight (8).** Mana Sense, Night Vision, Keen Hearing, Weak Point, Mind's Eye, Foresight, Analyze and Ranger, in `LiveSenses.cs`, with their numbers in `assumed.senses`.
 
 - **The weak spot** is on one of the four sides of a creature and moves every 10 seconds. `WeakSpots` works it out from the creature's number and the clock, so nothing is sent or saved, and everybody in a shared world sees the same one. A blow finds it from within 45 degrees of that side, an arrow too, and only for somebody who has Weak Point. In its first second on a side it doesn't count yet.
-- **Foresight:** every blow of a creature that is after this player begins 0.5 s earlier and lands when it would have, so whoever stands beside them sees it sooner too. The moves of a boss in its lair keep their own signs.
+- **Foresight:** every blow of a creature that is after this player begins 0.5 s earlier and lands when it would have, so whoever stands beside them sees it sooner too. A boss that is after them marks its moves earlier too, and only what it does with its whole lair keeps its time.
 - **Deeds:** a critical hit counts on foes of at least the player's level minus 5. A hidden foe counts when its first blow was dodged or stopped, or it was struck before it struck. A spell of somebody else counts within 30 m and in sight, once for each caster in a fight and 10 at most in an in-game day.
 - **For Weak Point, Foresight, Analyze and Ranger** the foe has to be of at least the player's level minus 5 to teach them.
 - **How many blows find the weak spot:** `dotnet run -c Release --project server/played-bots -- spots --seeds 1-20 --kinds dire_boar,knight`.

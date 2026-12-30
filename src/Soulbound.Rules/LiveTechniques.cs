@@ -146,7 +146,7 @@ public sealed partial class LiveCombat
     public double RetreatReadyIn => Math.Max(0, _retreatReadyAt - Time);
 
     /// <summary>How far a skill carries the player, or 0 if it doesn't. The caller knows the ground.</summary>
-    public double LeapMeters(string id) => Number(id, "meters", 0);
+    public double LeapMeters(string id) => Number(SkillOf(id), "meters", 0);
     public double LeapSeconds(string id) => Number(id, "seconds");
     public double CastSeconds(string id) => Number(id, "seconds");
 
