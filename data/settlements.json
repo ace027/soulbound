@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Settlements tab, and Settlement values in the Numbers tab. First values that nobody has played. Days are real days on a shared server and in-game days for whoever plays alone. A building of the homestead tier belongs to a resident, and atMost counts for each of them. So does a market stall. The others belong to the settlement, and atMost counts for all of it.",
+  "tiers": [
+    {"id": "homestead", "claimMeters": 20, "upkeep": 10, "upkeepAlone": 5},
+    {"id": "hamlet", "claimMeters": 80, "upkeep": 40, "homesteads": 3, "keepsHomesteads": 2, "withinMeters": 200},
+    {"id": "village", "claimMeters": 120, "upkeep": 80, "residents": 5, "keeps": 4, "buildings": ["hall"], "council": true},
+    {"id": "town", "claimMeters": 180, "upkeep": 200, "residents": 12, "keeps": 8, "masterCrafts": 2, "council": true},
+    {"id": "city", "claimMeters": 260, "upkeep": 500, "residents": 30, "keeps": 20, "buildings": ["shrine"], "recognized": true, "onePerRegion": true, "council": true}
+  ],
+  "charters": [
+    {"id": "hearth", "highest": "town", "taxAtMost": 0.05, "sanctuary": true},
+    {"id": "banner", "highest": "city", "taxAtMost": 0.2, "sieges": true}
+  ],
+  "camp": {"hoursUntended": 24},
+  "claim": {"fromCoreMeters": 300, "fromNodeMeters": 300, "forbiddenZones": ["sanctuary", "contested"]},
+  "people": {"awayDays": 7, "afterDeathDays": 3, "councilAtMost": 5, "namesAtMost": 24},
+  "decline": {"belowDays": 3, "unpaidDays": 3, "unpaidDaysAlone": 7, "emptyDays": 3, "paidAheadDays": 7},
+  "upkeep": {"forEachCoin": 0.1, "materials": ["oak", "fieldstone"]},
+  "charterChange": {"days": 3, "perTurning": 1},
+  "raising": {"unitsPerMinute": 5, "handsAtMost": 5},
+  "house": {"safeAfterBlowSeconds": 60},
+  "buildings": [
+    {"id": "house", "tier": "homestead", "takes": {"oak": 6, "fieldstone": 20, "iron": 1}, "atMost": 1, "gives": {"chest": true, "safe": true, "restTimes": 2}},
+    {"id": "workshop", "tier": "homestead", "takes": {"oak": 4, "fieldstone": 10, "iron": 2}, "atMost": 1, "gives": {"oneLower": 0.15}},
+    {"id": "farm_plot", "tier": "homestead", "takes": {"oak": 1, "fieldstone": 5}, "atMost": 2, "gives": {"grows": "plant", "beds": 4, "each": 3, "days": 2}},
+    {"id": "garden", "tier": "homestead", "takes": {"oak": 1, "fieldstone": 5}, "atMost": 1, "gives": {"grows": "herb", "beds": 2, "each": 2, "days": 3}},
+    {"id": "beehive", "tier": "homestead", "takes": {"oak": 1, "fieldstone": 2}, "atMost": 1, "gives": {"makes": "honey", "each": 1, "days": 1, "holds": 3}},
+    {"id": "pen", "tier": "homestead", "takes": {"oak": 2, "fieldstone": 5}, "atMost": 1, "gives": {"feedsBeasts": true}},
+    {"id": "market_stall", "tier": "hamlet", "owned": true, "takes": {"oak": 2, "linen": 1}, "atMost": 1, "gives": {"offers": 10}},
+    {"id": "notice_board", "tier": "hamlet", "takes": {"oak": 1}, "atMost": 1},
+    {"id": "well", "tier": "hamlet", "takes": {"fieldstone": 20}, "atMost": 1},
+    {"id": "hall", "tier": "village", "raisedFrom": "hamlet", "takes": {"oak": 15, "fieldstone": 60, "iron": 5}, "atMost": 1},
+    {"id": "wall", "tier": "village", "takes": {"fieldstone": 20}},
+    {"id": "gate", "tier": "village", "takes": {"oak": 4, "iron": 2}},
+    {"id": "watchtower", "tier": "village", "takes": {"oak": 6, "fieldstone": 20}, "gives": {"warnsMinutes": 5}},
+    {"id": "inn", "tier": "town", "takes": {"oak": 20, "fieldstone": 60, "linen": 4}, "atMost": 1, "gives": {"mealLasts": 1.25}},
+    {"id": "guard_post", "tier": "town", "takes": {"oak": 8, "fieldstone": 40, "iron": 4}, "atMost": 1, "gives": {"guards": 2}},
+    {"id": "school", "tier": "town", "takes": {"oak": 12, "fieldstone": 40, "linen": 2}, "atMost": 1, "gives": {"mastery": 1.25}},
+    {"id": "shrine", "tier": "town", "onLeyline": true, "takes": {"fieldstone": 100, "crystal": 10}, "atMost": 1}
+  ]
+}
