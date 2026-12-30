@@ -30,5 +30,9 @@
   "proposals": { "tries": 3, "mostPerLife": 3, "tiers": [ "basic", "advanced", "unique" ], "astralCostTimes": 1.5,
     "shapes": { "bolt": "single", "lance": "single", "imbue": "single", "cone": "area", "burst": "area", "field": "area", "aura": "area", "ward": "shield", "self": "heal" },
     "modifiers": [ "chain", "push" ], "hottestEnergy": 5,
-    "nameLetters": [ 3, 40 ], "flavorLetters": 200 }
+    "nameLetters": [ 3, 40 ], "flavorLetters": 200 },
+  "catalog": {
+    "newPerWeek": { "basic": 20, "advanced": 10, "unique": 5 }, "probationDays": 2, "probationUses": 20, "probationFights": 3, "leastLives": 100,
+    "unlockRate": [ 0.01, 0.8 ], "leastUseRate": 0.2, "winRate": [ 0.45, 0.55 ], "mostStep": 0.1, "farmedShare": 0.6, "farmedLives": 3
+  }
 }
