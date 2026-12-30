@@ -238,6 +238,7 @@ public partial class Main : Node3D
     {
         if (_door is not null) { StepSigningIn(delta); return; }
         if (_line is not null) { StepTogether(delta); return; }
+        if (_movesOn) return;   // on the way to another world: the old line is gone, and the new one not there yet
         if (_resuming is { } saved) { if (Engine.GetPhysicsFrames() < _resumeAt) return; PutBack(saved); if (_drift is not null) _played += delta; return; }   // the Drift is entered in the middle of a step, so that step still counts
         if (_shots is null && _deathShots is null && _tour is null && _fightShots is null && !_tryGifts && _birthShots is null) Tick((float)Math.Min(delta, 0.05), _bot is null ? Read() : _delve is not null ? _delve.Think(_bot, _player, _creatures, _dungeon, _fight) : _bot.Think(_player, _creatures, _fight), delta);
         if (_delve is { Done: true } or { Stuck: true }) { Report(); Closing.Quit(GetTree(), _delve.Done ? 0 : 1); return; }
@@ -505,7 +506,7 @@ public partial class Main : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (_asking is not null) { AskInput(e); return; }
-        if (_bot is not null || _shots is not null || _tour is not null || _drift is not null || _first is not null || _arming is not null || _start is not null || _door is not null || _resuming is not null || _tryGifts) return;
+        if (_bot is not null || _shots is not null || _tour is not null || _drift is not null || _first is not null || _arming is not null || _start is not null || _door is not null || _resuming is not null || _movesOn || _tryGifts) return;
         // Whoever has fallen can still write, to ask for help.
         if (_chat is not null && (_chat.Open || _fallen is not null) && ChatInput(e)) return;
         if (_fallen is { } fallen)
