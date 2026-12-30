@@ -25,7 +25,7 @@ public partial class Main
     /// <summary>A life without a world gets one: a new life, or one from before lives had worlds. Then the game puts that world around it.</summary>
     private void SettleIn(LifeState life)
     {
-        _newlyPlaced = life.World is null; life.World ??= _landAhead is { } ahead && _soul.LastWorld is null ? new LifeWorld(ahead.Result.Wide!.Seed, WorldGround.Version) : LifeWorld.Next(_soul, Luck);
+        _newlyPlaced = life.World is null; if (_newlyPlaced) life.Towns.Lists = _content.People.Towns.Lists; life.World ??= _landAhead is { } ahead && _soul.LastWorld is null ? new LifeWorld(ahead.Result.Wide!.Seed, WorldGround.Version) : LifeWorld.Next(_soul, Luck);
         if (!_worlds || _world.Wide?.Seed == life.World.Seed) return;
         var begun = Time.GetTicksUsec(); var land = _landAhead is { } known && known.Result.Wide!.Seed == life.World.Seed ? known.Result : new Land(new WideLand(_content, life.World.Seed)); var waited = (Time.GetTicksUsec() - begun) / 1e6; _landAhead = null;
         // The hour stays, but another world is on its own first day.
