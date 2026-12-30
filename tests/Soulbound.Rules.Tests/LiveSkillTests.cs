@@ -58,6 +58,45 @@ public class LiveSkillTests
         Assert.InRange(total / strikes / expected, 0.98, 1.02);
     }
 
+    /// <summary>One Power Strike. Returns for how long it threw the foe.</summary>
+    private static double Throws(LiveCombat f, Foe foe)
+    {
+        f.Life.Hp = LifeEngine.Derive(f.Life).MaxHp; f.FillWill(); foe.NextAttack = f.Time; Assert.Equal(SkillUse.Started, f.StartSkill("power_strike", [foe])); f.Advance(0.4); foe.NextAttack = f.Time; Assert.True(f.TechniqueLands(foe) > 0);
+        Assert.Equal(f.StrikeThrew, foe.NextAttack - f.Time, 6); var threw = f.StrikeThrew; f.Advance(f.CurrentTechnique!.Seconds); return threw;
+    }
+
+    [Fact]
+    public void EveryFurtherStaggerHoldsShorterUntilNoneDoes()
+    {
+        var f = Start("power_strike"); var boar = Foe(toughness: 1000); f.Engage(boar); var whole = Live.StaggerSeconds;
+        Assert.Equal([whole, whole / 2, whole / 4, 0, 0], Enumerable.Range(0, 5).Select(_ => Math.Round(Throws(f, boar), 9)));
+        var other = Foe(toughness: 1000); f.Engage(other); Assert.Equal(whole, Throws(f, other), 9);   // each foe has its own timer
+        while (f.Time < boar.Ailing!.ControlEnds + TestData.Spec.Status.ControlClearsSeconds - 2) { f.StartSwing(); f.SwingLands(boar); f.Advance(0.05); }
+        f.Advance(1); Assert.Equal(0, Throws(f, boar)); Assert.Equal(whole, Throws(f, boar), 9);   // one that did nothing doesn't start the wait over
+    }
+
+    [Fact]
+    public void StaggersAndStunsShareOneTimer()
+    {
+        var f = Start("power_strike"); var boar = Foe(toughness: 1000); f.Engage(boar); Assert.True(f.Inflict(boar, "stun")); f.Advance(1.1); Assert.Equal(Live.StaggerSeconds / 2, Throws(f, boar), 9);
+        f.Engage(boar); Assert.True(f.Inflict(boar, "stun")); Assert.Equal(TestData.Spec.Status.Effects["stun"].Seconds / 4, f.HelplessFor(boar), 6); f.Advance(0.5); Assert.Equal(0, Throws(f, boar)); Assert.False(f.Inflict(boar, "fear"));
+    }
+
+    /// <summary>What is earned by a guard at the right moment always works, and takes nothing from the skills.</summary>
+    [Fact]
+    public void AParryIsNoControl()
+    {
+        var f = Start("parry", "power_strike"); var boar = Foe(toughness: 1000); f.Engage(boar);
+        for (var i = 0; i < 6; i++) { f.Advance(3); boar.NextAttack = f.Time; f.RaiseGuard(); f.Advance(0.05); var blow = f.FoeStrikes(boar, true)!.Value; f.LowerGuard(); Assert.True(blow.Staggers, $"{i}: {blow.Outcome}"); }
+        Assert.Equal(0, boar.Ailing?.Controls ?? 0); f.Advance(1); Assert.Equal(Live.StaggerSeconds, Throws(f, boar), 9);
+    }
+
+    [Fact]
+    public void AFoeThatFallsOrGivesUpIsNotThrown()
+    {
+        var f = Start("power_strike"); var boar = Foe(toughness: 0.001); f.Engage(boar); f.FillWill(); f.StartSkill("power_strike", [boar]); f.Advance(0.4); Assert.True(f.TechniqueLands(boar) > 0); Assert.False(boar.Alive); Assert.Equal(0, f.StrikeThrew);
+    }
+
     /// <summary>The review's condition: striking with everything there is can't keep a strong foe from ever striking back.</summary>
     [Theory]
     [InlineData("knight")]
