@@ -147,7 +147,7 @@ public class GiftTests
         double Lost(bool press)
         {
             var (region, boar, who) = WithBoar("hundred_hands", true, -1.5f); who.Life.Skills["power_strike"] = new SkillState { Id = "power_strike" }; who.Do(() => { who.Fight.Engage(boar.Foe); who.Fight.FillWill(); }); region.Step(); who.Stands(region.Now, press ? [new Input(1, Press.Gift, region.Now)] : []);
-            Assert.Equal(press, who.Fight.HandsSecondsLeft > 0); var whole = boar.Foe.Hp; region.Step(); who.Stands(region.Now, [new Input(press ? 2 : 1, Press.Skill, region.Now, (byte)boar.Number, "power_strike")]); Pass(region, who, 1.2); Assert.Empty(region.RefusedPresses); return whole - boar.Foe.Hp;
+            Pass(region, who, 0.2); Assert.Equal(press, who.Fight.HandsSecondsLeft > 0); var whole = boar.Foe.Hp; region.Step(); who.Stands(region.Now, [new Input(press ? 2 : 1, Press.Skill, region.Now, (byte)boar.Number, "power_strike")]); Pass(region, who, 1.2); Assert.Empty(region.RefusedPresses); return whole - boar.Foe.Hp;
         }
         var once = Lost(false); Assert.True(once > 0); Assert.InRange(Lost(true) / once, 1.6, 2.4);
     }
