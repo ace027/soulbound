@@ -33,6 +33,10 @@ public sealed class Foe
     public double Manifestation { get; set; } = 100;
     /// <summary>It was nearly beaten and strikes no more. What happens to it is up to the player.</summary>
     public bool GaveUp { get; set; }
+    /// <summary>A guard's blow brought it that low, so the player's next one makes it choose. Not saved: after loading it fights on.</summary>
+    internal bool StillToChoose { get; set; }
+    /// <summary>It gives up every time: whoever a quest is about, because letting them go is one of its ways, and named people.</summary>
+    internal bool AlwaysGivesUp => Def.GivesUp is not null && (ForQuest is not null || Person is not null);
     /// <summary>It gave up and was let go, so it is out of the fight alive.</summary>
     public bool Spared { get; set; }
     /// <summary>The place it has in a quest, "quest:foes:number", or null for everything that lives in the world anyway.</summary>
@@ -184,7 +188,7 @@ public static class Combat
 
         List<TamedBeast> beside = o.Beasts is { } pack ? pack.Companions.Where(pack.Fights).ToList() : []; var nextBite = beside.Count > 0 ? spec.Taming.BiteSeconds : double.PositiveInfinity;
 
-        for (var i = 0; i < foes.Count; i++) foes[i].NextAttack = 0.75 + 0.3 * i;
+        var decided = new HashSet<Foe>(); for (var i = 0; i < foes.Count; i++) foes[i].NextAttack = 0.75 + 0.3 * i;
         foreach (var f in foes) if (f.Def.Terror) res.TerrorFaced++;
 
         void FoeAttack(Foe f)
@@ -221,12 +225,12 @@ public static class Combat
             return d;
         }
 
-        // Those who are nearly beaten stop fighting, and the player lets them go or doesn't.
+        // Most thinking foes who are nearly beaten stop fighting, and the player lets them go or doesn't. The others made up their minds to fight on.
         void GiveUp()
         {
             foreach (var f in foes)
             {
-                if (!f.Fights || f.Def.GivesUp is null || f.Hp >= spec.Sparing.BelowHp * f.MaxHp) continue;
+                if (!f.Fights || !f.Def.Surrenders || f.Hp >= spec.Sparing.BelowHp * f.MaxHp || !decided.Add(f) || rng.NextDouble() < spec.Sparing.FightsOnChance) continue;
                 f.GaveUp = true; f.NextAttack = double.PositiveInfinity;
                 if (rng.NextDouble() < o.LetsGoChance) { f.Spared = true; res.Spared.Add(f); }
             }

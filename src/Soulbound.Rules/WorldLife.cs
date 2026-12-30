@@ -32,7 +32,12 @@ public sealed class FillRules
     /// <summary>Fish of the sea. All others live in rivers.</summary>
     public string[] SeaFish { get; set; } = [];
     public SnareRules Snares { get; set; } = new();
+    /// <summary>The groups on the hand-made ground around Dawnwick, the same in every world. The seed puts none there.</summary>
+    public List<HomeGroup> AroundHome { get; set; } = [];
 }
+
+/// <summary>A group on the hand-made ground. Its place is in meters from the middle of that ground.</summary>
+public sealed record HomeGroup(string Creature, int Level, int Count, double X, double Z);
 
 /// <summary>Whose camps have snares around them. Distances are in meters.</summary>
 public sealed class SnareRules
@@ -64,6 +69,8 @@ public sealed class WorldLife
 {
     /// <summary>What lives and grows in the Underdeep has numbers from this one on.</summary>
     public const int DeepNumbers = 10_000_000;
+    /// <summary>And the groups on the hand-made ground from this one on.</summary>
+    public const int HomeNumbers = 3_000_000;
     private const int Tries = 10, Extra = 1_000_000, Lairs = 2_000_000;
     private const double Climb = .7;   // what a body walks up, in meters for each meter
 
@@ -99,7 +106,7 @@ public sealed class WorldLife
             if (world.LandOf[i] >= world.Heart) continue; var land = world.Lands[world.LandOf[i]]; var spot = new MapSpot(i % world.Width, i / world.Width); var area = world.AreaAt(land.Id, spot).Id; var far = WorldGenerator.Far(land.Haven, spot);
             _cells[area].Add(spot); _span[area] = _span.TryGetValue(area, out var s) ? (Math.Min(s.Near, far), Math.Max(s.Far, far)) : (far, far);
         }
-        PlaceGroups(); PlaceFinds(); PlaceSnares(); if (ground.Deep is not { } deep) return;
+        PlaceGroups(); PlaceFinds(); PlaceSnares(); PlaceAroundHome(); if (ground.Deep is not { } deep) return;
         var below = new WorldLife(content, deep); _groups.AddRange(below._groups.Select(g => g with { Number = g.Number + DeepNumbers, Z = g.Z + ground.DeepFrom })); _finds.AddRange(below._finds.Select(f => f with { Number = f.Number + DeepNumbers, Z = f.Z + ground.DeepFrom })); _snares.AddRange(below._snares.Select(s => s with { Group = s.Group + DeepNumbers, Z = s.Z + ground.DeepFrom }));
     }
 
@@ -135,6 +142,12 @@ public sealed class WorldLife
         }
         // and each Calamity in the middle of its lair, where nobody else lives. Those of the Underdeep come from below
         var lairs = _g.Places.Where(p => p.Kind == PlaceKind.Boss && !_g.IsDeep(p.Z)).ToList(); for (var i = 0; i < lairs.Count; i++) Stand(Lairs + i, Areas.Living(_c, Areas.Of(_c, lairs[i].Id)).First(d => d.Creature.Tier == "calamity"), lairs[i].Id, lairs[i].Land, 1, lairs[i].X, lairs[i].Z);
+    }
+
+    /// <summary>Those come last, so that nothing the seed has placed moves for them, and nobody lays snares where new lives begin.</summary>
+    private void PlaceAroundHome()
+    {
+        if (_g.World.IsDepths) return; var all = _r.AroundHome; for (var i = 0; i < all.Count; i++) if (all[i] is var h) _groups.Add(new(HomeNumbers + i, h.Creature, h.Level, h.Count, _g.Patch.Land, _g.World[_g.Patch.Land].Areas[(int)AreaKind.Haven].Id, _g.Patch.X + h.X, _g.Patch.Z + h.Z));
     }
 
     /// <summary>The haven around the patch, which has all of its kinds there already.</summary>
