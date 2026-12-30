@@ -61,7 +61,7 @@ public partial class Main
 
     private void OnFound(string what)
     {
-        if (what == "core") Unties(); else _hud.Notice("chest"); var (found, left) = _fight.Plunder(what == "core", _den?.Plan.Core); OnLoot(found, left, AtFeet());
+        if (what == "core") Unties(); else _hud.Notice("chest"); var (found, left) = _fight.Plunder(what == "core", _den?.Plan.Core, _den?.Plan.Id ?? "old ruin"); OnLoot(found, left, AtFeet());
     }
 
     private Vector3 AtFeet() => _player.Position with { Y = _player.Position.Y - Math.Max(0, _player.Lift) };
@@ -69,9 +69,9 @@ public partial class Main
     private (string Word, Action Use)? OfferPile(bool fits)
     {
         if (_fight.InFight || _piles.Near(_player.Position) is not { } near || near.Fits != fits) return null;
-        if (_link is { } link && fits) { var number = _piles.Number(near.What); if (_fight.Powers.Appraises) _offered = Things.Coin(Things.Worth(_content, near.What)); return (_fight.Powers.Appraises ? "pile.worth" : "pile", () => { link.Press(Press.PickUp, number); }); }
-        if (fits && _fight.Powers.Appraises) _offered = Things.Coin(Things.Worth(_content, near.What));
-        return fits ? (_fight.Powers.Appraises ? "pile.worth" : "pile", () => _hud.Found(Things.Lines(_content, _piles.PickUp(near.What)))) : ("pile.still", () => { });
+        if (_link is { } link && fits) { var number = _piles.Number(near.What); if (_fight.Gifts.Appraises) _offered = Things.Coin(Things.Worth(_content, near.What)); return (_fight.Gifts.Appraises ? "pile.worth" : "pile", () => { link.Press(Press.PickUp, number); }); }
+        if (fits && _fight.Gifts.Appraises) _offered = Things.Coin(Things.Worth(_content, near.What));
+        return fits ? (_fight.Gifts.Appraises ? "pile.worth" : "pile", () => _hud.Found(Things.Lines(_content, _piles.PickUp(near.What)))) : ("pile.still", () => { });
     }
 
     // ---- arrows -------------------------------------------------------------------------------

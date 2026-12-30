@@ -25,6 +25,7 @@ public sealed class Ways(PlayedRegion region)
             f.Fight.UnderSky(Map.Under(f.At) ? null : sky); if (own.Follows.Step(_tracks, f.Feet, t => t.Fled) is { } trail) f.Fight.FollowedTrail((Foe)trail.Of);
             if (f.Fight.Powers.Frightful) foreach (var b in region.Beasts) if (b.Solid && !b.Mind.Hidden && Vector3.Distance(b.Mind.At, f.Feet) - b.Kind.Bulk is var gap && gap < 6) f.Fight.ComesNear(b.Foe, gap, b.Mind.HostileTo(f));
             if (f.Fight.Powers.Unveils(null, 0, body: false) != Glimpse.Nothing) Uncover(f, own.Shown);
+            if (f.Fight.Holds("treasure_nose")) foreach (var g in region.Map.Growing) if (Vector3.Distance(g.At, f.Feet) is < 30 and var far && region.Grounds.IsThere(g, f)) f.Fight.Glints(region.Content.Materials[g.Material], far);
         }
     }
 
