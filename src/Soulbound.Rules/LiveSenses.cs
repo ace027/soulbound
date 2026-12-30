@@ -98,7 +98,7 @@ public sealed partial class LiveCombat
     public static bool Casts(Foe foe) => foe.Def.Power is "magic" or "astral";
 
     /// <summary>A creature that lies in wait gave itself away: its first blow was dodged or stopped, or it was struck before it came to that.</summary>
-    private void FindsOut(Foe foe, bool found) { if (Mirrors || foe.Def.Behavior != "ambusher" || !_foundOut.Add(foe) || !found) return; Life.Bump(LiveCounters.HiddenFoesFound); }
+    private void FindsOut(Foe foe, bool found, BlowOutcome? came = null) { if (Mirrors || foe.Def.Behavior != "ambusher" || !_foundOut.Add(foe)) return; if (came is { } how) GiftAmbush(foe, how); if (!found) return; Life.Bump(LiveCounters.HiddenFoesFound); }
 
     /// <summary>A critical hit on somebody of about the player's own level.</summary>
     private void CountCritical(Foe foe, bool physical, double offFace)

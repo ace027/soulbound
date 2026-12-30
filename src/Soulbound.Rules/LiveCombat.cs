@@ -208,7 +208,7 @@ public sealed partial class LiveCombat
     /// <summary>What a blow that came tells the senses, a boss's as any other: whoever stopped or dodged the first one of somebody in hiding has found them out.</summary>
     private Blow? Teaches(Foe foe, bool meant, Blow? blow)
     {
-        if (blow is { } came && meant) { FindsOut(foe, came.Outcome is BlowOutcome.Dodged or BlowOutcome.PerfectDodge or BlowOutcome.Parried or BlowOutcome.Blocked); if (InEarnest(foe)) Practised(s => s.BlowsShowSooner > 0); }
+        if (blow is { } came && meant) { FindsOut(foe, came.Outcome is BlowOutcome.Dodged or BlowOutcome.PerfectDodge or BlowOutcome.Parried or BlowOutcome.Blocked, came.Outcome); if (InEarnest(foe)) Practised(s => s.BlowsShowSooner > 0); }
         return blow;
     }
 
@@ -348,7 +348,7 @@ public sealed partial class LiveCombat
             _result = new FightResult { MinHpFraction = hp }; _startHpFraction = hp; _fightStart = Time; _instinctUsed = false; _ambushed = false;
         }
         foe.NextAttack = Time + 0.75 + 0.3 * _foes.Count;   // as in Combat.Fight
-        if (foe.Def.Behavior == "ambusher") foe.NextAttack = Math.Max(foe.NextAttack, Time + Stealth.AmbushSignSeconds(Life));
+        if (foe.Def.Behavior == "ambusher") foe.NextAttack = Math.Max(foe.NextAttack, Time + Gifts.AmbushSignSeconds);
         _caught = FromHiding(foe) ? foe : null; _watches.Remove(foe); StepOut();
         if (foe.Def.Terror) _result.TerrorFaced++;
         _foes.Add(foe);

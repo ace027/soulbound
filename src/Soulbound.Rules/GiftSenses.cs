@@ -41,6 +41,10 @@ public sealed partial class GiftPowers
         var seen = skills.Unveils(tier, meters, body, moves); if (!Is("echo_hearing") || !body || !moves && !gift.Record.Awakened || meters > HearingMeters) return seen;
         var heard = tier is null || Array.IndexOf(GeneralSkills.Tiers, tier) <= Array.IndexOf(GeneralSkills.Tiers, gift.Record.Awakened ? "advanced" : "basic") ? Glimpse.Seen : Glimpse.Shimmer; return heard > seen ? heard : seen;
     }
+    /// <summary>Whether it finds somebody else's trap this far off.</summary>
+    public bool FindsTrap(double meters) => skills.Unveils(null, meters, false) != Glimpse.Nothing || Warns(meters);
+    /// <summary>Whether it finds hidden things at all, near or far.</summary>
+    public bool FindsThings => FindsTrap(0);
     private double HearingMeters => V(LifeEngine.IsActive(life, "keen_hearing") ? "withHearing" : "meters");
 
     // ---- Long Memory -------------------------------------------------------------------------------------------

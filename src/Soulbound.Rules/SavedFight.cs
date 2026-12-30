@@ -116,6 +116,7 @@ public sealed partial class LiveCombat
         if (k.Since(23)) KeepWays(k);
         if (k.Since(24)) KeepMoreGifts(k);
         if (k.Since(25)) KeepMagicGifts(k);
+        if (k.Since(26)) KeepSenseGifts(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)

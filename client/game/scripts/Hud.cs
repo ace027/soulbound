@@ -44,7 +44,7 @@ public partial class Hud : CanvasLayer
     /// <summary>One nearly earned skill on the card.</summary>
     private sealed class HintRow(Control box, Label name, Label rule, Label count, Bar bar) { public readonly Control Box = box; public readonly Label Name = name, Rule = rule, Count = count; public readonly Bar Bar = bar; public string Skill = ""; }
     private readonly List<HintRow> _hints = [];
-    private const int MostHints = 3;
+    private const int MostHints = 3, AllHints = 6;
 
     /// <summary>A health-style bar: the value moves at once, a pale ghost follows.</summary>
     private sealed partial class Bar : ColorRect
@@ -272,19 +272,19 @@ public partial class Hud : CanvasLayer
         c.Modulate = new Color(1, 1, 1, a); c.OffsetTransform(from * (1 - Mathf.SmoothStep(0, 1, Mathf.Clamp(age * 4, 0, 1))));
     }
 
-    /// <summary>The skills closest to being earned, at most three. The counts move during a fight, though the deeds are only banked, and the skills earned, when it ends.</summary>
+    /// <summary>The skills closest to being earned, at most three, and more with Long Memory. The counts move during a fight, though the deeds are only banked, and the skills earned, when it ends.</summary>
     private void ShowHint(float dt, LiveCombat fight)
     {
-        var near = fight.NearlyEarned(MostHints); var shown = _hints.Count(h => h.Box.Visible);
-        for (var i = 0; i < MostHints; i++)
+        var near = fight.NearlyEarned(Math.Min(AllHints, fight.Gifts.HintsShown(MostHints))); var shown = _hints.Count(h => h.Box.Visible);
+        for (var i = 0; i < AllHints; i++)
         {
             var row = _hints[i]; row.Box.Visible = i < near.Count; if (i >= near.Count) { row.Skill = ""; continue; }
             var (skill, have, need) = near[i];
-            if (row.Skill != skill.Id) { row.Skill = skill.Id; row.Bar.Fill(); row.Name.Text = _content.Name("skill", skill.Id); row.Rule.Text = _content.Text("skill", skill.Id, "unlock"); }
+            if (row.Skill != skill.Id) { row.Skill = skill.Id; row.Bar.Fill(); row.Name.Text = _content.Name("skill", skill.Id); row.Rule.Text = _content.Text("skill", skill.Id, "unlock"); row.Rule.Visible = near.Count <= MostHints || i < MostHints - 1; }
             row.Count.Text = $"{Math.Floor(have):0} / {need:0}"; row.Bar.Set(have / need, dt);
         }
         _hint.Visible = near.Count > 0; if (shown != near.Count) _hint.ResetSize();   // the card is only as tall as it needs to be
-        _coin.Position = _coin.Position with { Y = Mathf.Max(170, _hint.Visible ? _hint.Position.Y + _hint.Size.Y + 8 : 0) }; _broken.Position = _broken.Position with { Y = _coin.Position.Y + 22 };
+        _coin.Position = _coin.Position with { Y = Mathf.Max(170, _hint.Visible ? _hint.Position.Y + _hint.Size.Y + 8 : 0) }; _found.Position = _found.Position with { Y = Mathf.Max(GetViewport().GetVisibleRect().Size.Y * 0.42f, near.Count > MostHints ? _coin.Position.Y + 60 : 0) }; _broken.Position = _broken.Position with { Y = _coin.Position.Y + 22 };
     }
 
     /// <summary>The nearly earned skills and how far they are, for the tests.</summary>
@@ -466,7 +466,7 @@ public partial class Hud : CanvasLayer
     private void BuildHint()
     {
         var head = Text(Strong, 11, Gold); head.Text = Ui("nearly"); var rows = Stack<VBoxContainer>(9, head);
-        for (var i = 0; i < MostHints; i++)
+        for (var i = 0; i < AllHints; i++)
         {
             Label name = Text(Title, 18, Ink), rule = Text(Body, 13, Dim), count = Text(Strong, 12, Ink); var bar = new Bar(new Vector2(150, 7), Gold);
             var row = Stack<VBoxContainer>(3, name, rule, Stack<HBoxContainer>(10, bar, count)); rows.AddChild(row); _hints.Add(new HintRow(row, name, rule, count, bar));

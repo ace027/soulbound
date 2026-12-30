@@ -435,7 +435,7 @@ public sealed partial class Mind
     /// <summary>How long this blow is shown before it lands. The first blow of an ambusher keeps the time the rules promise, and longer for somebody with Danger Sense. For somebody with Foresight every blow begins earlier, and lands when it would have. Of the two the longer one counts.</summary>
     private float Winds(Move move)
     {
-        var sooner = move.WindUp + (float)_one!.Fight.Powers.BlowsShowSooner(); return _springs ? Math.Max(sooner, (float)Stealth.AmbushSignSeconds(_one.Fight.Life) - move.Impact) : sooner;
+        var sooner = move.WindUp + (float)_one!.Fight.Powers.BlowsShowSooner(); return _springs ? Math.Max(sooner, (float)_one.Fight.Gifts.AmbushSignSeconds - move.Impact) : sooner;
     }
 
     private void WindUp(Move move)
