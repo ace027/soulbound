@@ -115,6 +115,15 @@ public class OthersTests
         Pass(region, 15); Assert.Empty(region.Others.Doors); Pass(region, 0.3, (who, Press(who, Played.Press.Doors, region.Now + 0.01, to: far))); Assert.Empty(region.Others.Doors);   // a minute has to pass
     }
 
+    /// <summary>Nobody opens a door into the deep stretch of the river, and trying costs nothing.</summary>
+    [Fact]
+    public void NoDoorOpensWhereNobodyCouldWalkTo()
+    {
+        var region = Two("threshold").Region; var land = region.Map.Land; Vector2 deep = Soulbound.World.Patch.Deep, shore = default; for (var i = 0; i < 16 && shore == default; i++) { var (z, x) = MathF.SinCos(i * MathF.PI / 8); var at = deep + new Vector2(x, z) * 20; if (land.On(at).Y > land.Water(at.X, at.Y) && land.Clear(land.On(at) + Vector3.UnitY * 1.4f, land.On(deep) + Vector3.UnitY)) shore = at; }
+        Assert.NotEqual(default, shore); var who = region.Join("Diver", Gifted(region, "threshold", false), shore); Assert.False(region.Others.Opens(who, shore + Flat.Unit(deep - shore) * DoorPair.Beyond, deep)); Assert.Empty(region.Others.Doors); Assert.Equal(GiftUse.Doors, who.Fight.NextGift(null));
+        Assert.True(region.Others.Opens(who, shore + Flat.Unit(shore - deep) * DoorPair.Beyond, shore + Flat.Unit(shore - deep) * 12));
+    }
+
     [Fact]
     public void ACreatureTakesADoorThatBringsItNearer()
     {

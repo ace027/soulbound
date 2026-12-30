@@ -78,12 +78,12 @@ public sealed class Others(PlayedRegion region)
 
     // ---- Threshold -----------------------------------------------------------------------------
 
-    /// <summary>Somebody opens two doors: one just before them, and one where they say.</summary>
+    /// <summary>Somebody opens two doors: one just before them, and one where they say. Never where they couldn't walk to: behind deep water, a closed gate, or the edge of a lair.</summary>
     internal bool Opens(Fighter by, Vector2 near, Vector2 far)
     {
         var land = region.Map.Land; if (!float.IsFinite(near.X + near.Y + far.X + far.Y) || region.Map.Within(near) != near || region.Map.Within(far) != far || Vector2.Distance(near, by.At) > 2.5f) return false;
         Vector3 Stands(Vector2 at) => new(at.X, land.Under(new(at.X, by.Height, at.Y)), at.Y); var a = Stands(near); var b = Stands(far); var eyes = by.Feet + Vector3.UnitY * 1.4f * by.Tall;
-        var seen = land.Clear(eyes, a + Vector3.UnitY) && land.Clear(eyes, b + Vector3.UnitY) && land.Passes(b, b + new Vector3(0.05f, 0, 0), by.Tall); var open = by.Fight.OpensDoors(Vector2.Distance(near, far), seen); if (open <= 0) return false;
+        var seen = land.Clear(eyes, a + Vector3.UnitY) && land.Clear(eyes, b + Vector3.UnitY) && land.Passes(b, b + new Vector3(0.05f, 0, 0), by.Tall) && land.CanWalk(a, b, by.Tall, by.Fight.Sinks); var open = by.Fight.OpensDoors(Vector2.Distance(near, far), seen); if (open <= 0) return false;
         var pair = new DoorPair(++_opened % 256, by.Number, a, b, region.Now + open); _doors.Add(pair); foreach (var f in region.Fighters) if (f.Here && !f.Adrift) region.Tell(f, pair.Told(region.Now)); return true;
     }
 

@@ -249,7 +249,7 @@ public partial class Main
             case EventKind.Calls: OnCalls(e); break;
             case EventKind.Order: OnOrder(e); break;
             case EventKind.Doors: OnDoors(e); break;
-            case EventKind.Refused: RefuseChange(e.Who); break;
+            case EventKind.Refused: RefuseChange(e.Who); RefuseDoors(e.Who); break;
             case EventKind.Raised: _raised++; _hud.Notice(e.Who == _link!.You ? "together.raised" : "together.raised_them", _link!.NameOf(e.Who)); break;
         }
     }

@@ -58,8 +58,11 @@ public sealed partial class Main
         var from = _player.Position; var near = from + _player.Facing * DoorPair.Beyond; var eyes = from + Vector3.Up * 1.4f * _player.Tall; var way = (_camera.Forward with { Y = 0 }).Normalized();
         var most = (float)_fight.Value("meters") - DoorPair.Beyond; Vector3? far = null; for (var meters = most; meters >= 6 && far is null; meters -= 2) if (_player.Spot(way, meters) is var at && ((at - from) with { Y = 0 }).Length() >= 6 && Rays.Clear(this, eyes, at + Vector3.Up)) far = at;
         if (_fight.NextGift(null) == GiftUse.NotReady) { _gifts.Say("not_ready"); return; } if (far is not { } there || !Rays.Clear(this, eyes, near + Vector3.Up) || _fight.OpensDoors(((there - near) with { Y = 0 }).Length(), true) <= 0) { _gifts.Say("blocked"); return; }
-        _link!.Press(Press.Doors, to: new(there.X, there.Z));
+        _opening = _link!.Press(Press.Doors, to: new(there.X, there.Z));
     }
+    private int _opening;
+    /// <summary>The server knows of a wall, a gate or deep water between the two places.</summary>
+    private void RefuseDoors(int press) { if (press != _opening || _opening == 0) return; _opening = 0; _fight.DoorsRefused(); _gifts.Say("blocked"); }
 
     private void OnDoors(Event e)
     {

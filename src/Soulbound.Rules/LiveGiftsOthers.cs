@@ -59,6 +59,8 @@ public sealed partial class LiveCombat
     /// <summary>The player opens two doors.</summary>
     /// <returns>For how many seconds they stand open, or 0 if they can't open now.</returns>
     public double OpensDoors(double apart, bool bothInSight) { if (NextGift(null) != GiftUse.Doors) return 0; var open = Gifts.OpensDoors(apart, bothInSight, Time); if (open > 0) { _giftReadyAt = Time + Value("waitSeconds"); PracticeGift(); } return open; }
+    /// <summary>The region wouldn't let the doors stand there, so nothing was used up.</summary>
+    public void DoorsRefused() { if (Mirrors && Holds("threshold")) _giftReadyAt = Time; }
     /// <summary>Somebody else has gone through a door of this player.</summary>
     public void DoorUsed(string by) => GiftDid("threshold", by);
 }
