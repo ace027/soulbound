@@ -83,7 +83,7 @@ public sealed partial class LiveCombat
     private const double ChainLeeway = 0.1;
 
     /// <summary>What this fight has to tell the player's own game many times a second.</summary>
-    public Within Within => new(Life.Hp, Will, Life.Motes, CrySecondsLeft, ShieldSecondsLeft, WardLeft, BorrowedSecondsLeft, _momentum, _lastStriker, [.. OwnAils.Select(a => (a.Effect, a.Seconds, _own.Running[a.Effect].By))]);
+    public Within Within => new(Life.Hp, Will, Life.Motes, CrySecondsLeft, ShieldSecondsLeft, WardLeft, BorrowedSecondsLeft, _momentum, _lastStriker, [.. OwnAils.Select(a => (a.Effect, a.Seconds, _own.Running[a.Effect].By))], SurgeSecondsLeft, ImbuedSecondsLeft, _stance);
 
     /// <summary>Show what the region says: whom this player is fighting, and how they are.</summary>
     /// <param name="paid">The region has heard of everything that was pressed here. Until then what a press cost here isn't gone there yet, and what it began hasn't begun.</param>
@@ -92,7 +92,7 @@ public sealed partial class LiveCombat
         if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
         _foes.Clear(); _foes.AddRange(fighting); Life.Hp = w.Hp; if (w.Hp <= 0) Guarding = false; _momentum = w.Momentum; _way.Stacks(_momentum); _lastStriker = w.Striker;
         _borrowedFrom = w.Borrowed > 0 ? "" : null; _borrowedUntil = Time + w.Borrowed; _wardLeft = w.Ward; _wardUntil = w.Ward > 0 ? double.PositiveInfinity : 0;
-        if (paid) { Will = w.Will; Life.Motes = w.Motes; _cryUntil = Time + w.Cry; _shieldUntil = Time + w.Shield; }
+        if (paid) { Will = w.Will; Life.Motes = w.Motes; _cryUntil = Time + w.Cry; _shieldUntil = Time + w.Shield; ShowWill(w); }
         var could = !Helpless; _own.Running.Clear();
         foreach (var (effect, seconds, by) in w.Ails) _own.Running[effect] = new Ailment { Until = Time + seconds, Next = Time + seconds + 1, By = by };   // it only lasts here, and hurts there
         if (could && Helpless) LoseHold();
@@ -159,6 +159,10 @@ public sealed partial class LiveCombat
             case Said.Reaction: Reacted?.Invoke(foe, id); break;
             case Said.Burst: Burst?.Invoke(foe!, id, amount); break;
             case Said.Backlash: Backlashed?.Invoke(amount); break;
+            case Said.Cut: SpellCut?.Invoke(foe!); break;
+            case Said.Felt: Felt?.Invoke(foe!, (Pressed)(int)amount); break;
+            case Said.Offers: Offers?.Invoke(id, amount > 0); break;
+            case Said.Divided: BecameDivided?.Invoke(); break;
             case Said.Titled: Titled?.Invoke(id); break;
             case Said.Awoke: GiftAwoke?.Invoke(id); break;
             case Said.Lands: Landed?.Invoke(amount); break;
@@ -172,13 +176,14 @@ public sealed partial class LiveCombat
         Healed += got => told(Said.Healed, "", got, null); Shielded += (saved, holds) => told(Said.Shield, "", holds ? saved : -saved, null); Fizzled += () => told(Said.CameApart, "", 0, null);
         Learned += skills => { foreach (var id in skills) told(Said.Learned, id, 0, null); }; EarnedInPeace += skills => { foreach (var id in skills) told(Said.Earned, id, 0, null); };
         Reacted += (foe, id) => told(Said.Reaction, id, 0, foe); Burst += (foe, id, damage) => told(Said.Burst, id, damage, foe); Backlashed += damage => told(Said.Backlash, "", damage, null); Titled += id => told(Said.Titled, id, 0, null); GiftAwoke += id => told(Said.Awoke, id, 0, null); Landed += meters => told(Said.Lands, "", meters, null);
+        SpellCut += foe => told(Said.Cut, "", 0, foe); Felt += (foe, how) => told(Said.Felt, "", (int)how, foe); Offers += (id, fits) => told(Said.Offers, id, fits ? 1 : 0, null); BecameDivided += () => told(Said.Divided, "", 0, null);
     }
 
     /// <summary>A mirror takes the place of the one before it: whoever listened to that one listens to this one from now on.</summary>
     public void Replace(LiveCombat before)
     {
         SkillStirred = before.SkillStirred; GiftStirred = before.GiftStirred; Struck = before.Struck; Harmed = before.Harmed; Healed = before.Healed; Shielded = before.Shielded; Fizzled = before.Fizzled; Learned = before.Learned; EarnedInPeace = before.EarnedInPeace;
-        Took = before.Took; Flared = before.Flared; Broke = before.Broke; Reacted = before.Reacted; Burst = before.Burst; Backlashed = before.Backlashed; Titled = before.Titled; GiftAwoke = before.GiftAwoke; Landed = before.Landed; Drowns = before.Drowns; LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
+        Took = before.Took; Flared = before.Flared; Broke = before.Broke; Reacted = before.Reacted; Burst = before.Burst; Backlashed = before.Backlashed; Titled = before.Titled; GiftAwoke = before.GiftAwoke; Landed = before.Landed; Drowns = before.Drowns; ReplaceWill(before); LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
     }
 
     /// <summary>Another player's Battle Cry gives this one heart as well. Two never add up.</summary>
@@ -191,7 +196,10 @@ public sealed partial class LiveCombat
 /// <param name="Ward">What a shield of magic still takes.</param>
 /// <param name="Borrowed">Seconds left on Borrowed Time.</param>
 /// <param name="Striker">Who struck them last.</param>
-public readonly record struct Within(double Hp, double Will, double Motes, double Cry, double Shield, double Ward, double Borrowed, int Momentum, Foe? Striker, IReadOnlyList<(string Effect, double Seconds, Foe? By)> Ails);
+/// <param name="Surge">Seconds a Surge still lasts.</param>
+/// <param name="Imbued">Seconds that Will still runs through their weapon.</param>
+/// <param name="Stance">The stance they stand in.</param>
+public readonly record struct Within(double Hp, double Will, double Motes, double Cry, double Shield, double Ward, double Borrowed, int Momentum, Foe? Striker, IReadOnlyList<(string Effect, double Seconds, Foe? By)> Ails, double Surge = 0, double Imbued = 0, string? Stance = null);
 
 /// <summary>What a fight tells whoever shows it.</summary>
-public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned, Reaction, Burst, Backlash, Titled, Awoke, Lands }
+public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned, Reaction, Burst, Backlash, Titled, Awoke, Lands, Cut, Felt, Offers, Divided }

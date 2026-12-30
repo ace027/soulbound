@@ -205,7 +205,7 @@ public class BirthrightTests
 
     private static LiveCombat Fight(string birthright, int seed = 1) => new(Content, Born(birthright), Content.Regions["sunfields"], new Random(seed));
     private static Foe Boar(int level = 1) => Combat.MakeFoe(Content, Content.Creatures["dire_boar"], level);
-    private static Blow Strike(LiveCombat f, Foe foe) { f.Engage(foe); f.Advance(Math.Max(0, foe.NextAttack - f.Time) + 0.001); return f.FoeStrikes(foe, true)!.Value; }
+    private static Blow Strike(LiveCombat f, Foe foe) { f.Engage(foe); do f.Advance(Math.Max(0, foe.NextAttack - f.Time) + 0.001); while (f.Cowed(foe) || foe.NextAttack > f.Time); return f.FoeStrikes(foe, true)!.Value; }
     private static void Heal(LiveCombat f) => f.Life.Hp = LifeEngine.Derive(f.Life).MaxHp;
     private static double Swing(LiveCombat f, Foe foe) { for (var i = 0; f.StartSwing() is null; i++) { Assert.True(i < 100); f.Advance(0.1); } var d = f.SwingLands(foe); f.Advance(f.CurrentSwing!.Seconds + 0.001); return d; }
     /// <summary>The average over many seeds of what one thing came to, so the 15% variance in damage doesn't hide it.</summary>
