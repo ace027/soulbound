@@ -262,7 +262,7 @@ public static class Food
     public static double Adds(LifeState l, string what) => l.Meal is { } meal && meal.What == what && l.PlayMinutes < meal.UntilMinute ? meal.Share : 0;
     public static double Rest(LifeState l) => (1 + Adds(l, "rest")) * (Hungry(l) ? Spec(l).HungryRest : 1);
 
-    internal static void Eat(LifeState l, string what, double share) { l.Meal = new Meal(what, share, l.PlayMinutes + Spec(l).LastsDays * Day(l)); l.AteAtMinute = l.PlayMinutes; }
+    internal static void Eat(LifeState l, string what, double share) { if (share > 0) l.Meal = new Meal(what, share, l.PlayMinutes + Spec(l).LastsDays * Day(l)); l.AteAtMinute = l.PlayMinutes; }
 }
 
 /// <summary>What the last dish still does.</summary>

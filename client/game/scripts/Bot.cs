@@ -36,8 +36,14 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     public Intent Go(Player me, Vector3 to) { var way = (Den?.Way(me.Position, to) ?? Deep?.Way(me.Position, to) ?? to) - me.Position; way.Y = 0; return new Intent { Move = way.Length() < 0.3f ? Vector3.Zero : way.Normalized() }; }
 
     /// <summary>Use what the bar offers as soon as it can be paid for: a cry with two or more foes about, a strike on a foe in reach, a spell on one in sight, a retreat from a blow it might not live through.</summary>
+    /// <summary>It saves its Will while Hundred Hands are ready, and uses them with a full meter.</summary>
+    private static bool Saves(LiveCombat fight) => fight.Life.Birthright?.Id == "hundred_hands" && fight.GiftReadyIn <= 0 && fight.HandsSecondsLeft <= 0;
+    /// <summary>It keeps its chosen critical hit for the hardest foe of the way, and for a technique.</summary>
+    private static bool Loads(LiveCombat fight, Creature foe, float gap) => fight.Life.Birthright?.Id == "loaded_dice" && fight.DiceFor == LuckFor.Nothing && gap < 4 && foe.Foe.Def.Tier is ("elite" or "champion") && fight.NextGift(null) == GiftUse.Dice && fight.CanPay("power_strike");
+    private static bool Many(LiveCombat fight, float gap) => Saves(fight) && gap < 4 && fight.InFight && fight.Will >= fight.MaxWill * 0.9;
     private int Skill(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight, Creature foe, float gap)
     {
+        if (Saves(fight)) return 0;
         if (plain) return 0;   // for comparing: a player who only strikes, guards and dodges
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
@@ -154,11 +160,11 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
             if (want.Dodge) want.Move = to.Normalized().Rotated(Vector3.Up, 1.4f);
             if (!want.Guard && !want.Dodge && gap < 4 + foe.Bulk && Around(me, fight, foe) is { } side) { want.Move = side; want.Sprint = true; return want; }
             if (blow > _lead + 0.75f) want.Attack = true;
-            if (blow > 0.6f) want.Skill = Skill(me, creatures, fight, foe, gap);   // it lands first, and stops the blow
+            if (blow > 0.6f) want.Gift = Many(fight, gap); if (blow > 0.6f) want.Skill = Skill(me, creatures, fight, foe, gap);   // it lands first, and stops the blow
             if (Retreat(fight, blow) is > 0 and var away) want = new Intent { Skill = away };
             return want;
         }
-        _seen = null; want.Skill = Skill(me, creatures, fight, foe, gap);
+        _seen = null; want.Gift = Many(fight, gap) || Loads(fight, foe, gap); want.Skill = Skill(me, creatures, fight, foe, gap);
         if (gap > (fight.Range > 0 && me.Sees(foe) ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk) { want.Move = Den is null && Deep is null ? to.Normalized() : Go(me, foe.Position).Move; want.Sprint = gap > 12; } else want.Attack = true;
         return want;
     }

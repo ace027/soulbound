@@ -40,7 +40,7 @@ public sealed partial class LiveCombat
         return ItemUse.Done;
     }
     /// <summary>The player moved away, or a blow came through.</summary>
-    public void StopGathering() { StopStealing(); if (_gathering is null) return; _gathering = null; _busyUntil = Time; }
+    public void StopGathering() { StopStealing(); StopForaging(); if (_gathering is null) return; _gathering = null; _busyUntil = Time; }
 
     private void AdvanceGathering()
     {
@@ -127,7 +127,7 @@ public sealed partial class LiveCombat
         if (quality is not null)
         {
             if (r.Craft == Crafting.Alchemy) Life.Bump(LiveCounters.PotionsBrewed, r.Count);
-            else if (r.Craft == Crafting.Cooking) Life.AddDistinct(Crafting.Dishes, Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id));
+            else if (r.Craft == Crafting.Cooking) { Cooks(r.Id, r.Count); Life.AddDistinct(Crafting.Dishes, Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id)); }
             else if (r.Craft is { } craft and not Crafting.Trapping) Life.Bump(craft switch { Crafting.Smithing => LiveCounters.ItemsForged, Crafting.Tailoring => LiveCounters.GarmentsMade, _ => LiveCounters.WoodenMade });
         }
         var skill = r.Craft is { } its && Life.Skills.ContainsKey(its) ? its : null; var weight = r.Craft == Crafting.Alchemy ? Spec.Affinity.Base["brew"] : Spec.Affinity.Base["craft"];
@@ -186,7 +186,7 @@ public sealed partial class LiveCombat
     {
         if (use.Boost == "smoke") foreach (var foe in near) { _lost[foe] = Time + use.Lasts; foe.NextAttack = Math.Max(foe.NextAttack, Time + use.Lasts); }
         else if (use.Boost == "sleep") { DoesHarm(); if (near.Count > 0) Inflict(near[0], "sleep", longer: use.Lasts / Status.Effects["sleep"].Seconds); }
-        else { _boost = use.Boost; _boostBy = use.Strength * helps; _boostUntil = Time + use.Lasts; }
+        else { _boost = use.Boost; _boostBy = use.Strength * helps; _boostUntil = Time + Lasts(use.Lasts); }
     }
 
     private void AdvanceBoosts(double seconds)

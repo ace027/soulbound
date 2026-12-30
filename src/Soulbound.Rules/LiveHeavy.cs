@@ -42,7 +42,7 @@ public sealed partial class LiveCombat
         // Will follows the time it took, as with every swing. What a heavy attack deals beyond that earns none.
         return CurrentSwing = InStance(new Swing(Live.SwingSeconds.Length - 1, seconds, (h.Seconds + charge * h.ChargeSeconds) / Assumed.PlayerAttackIntervalSeconds * will)
         {
-            Heavy = true, Charge = charge, Drawn = charge * HeavyChargeSeconds, LandsAt = h.LandsAt, Power = power * (h.Power + (h.ChargedPower - h.Power) * charge), Shot = Range > 0,
+            Heavy = true, Charge = charge, Drawn = charge * HeavyChargeSeconds, LandsAt = h.LandsAt, Power = power * (h.Power + (h.ChargedPower - h.Power) * charge), Shot = Range > 0, Pierces = Range > 0 && GiftPierces() ? 1 : 0,
             Staggers = charge >= 1 && Range <= 0,   // an arrow would do it from 25 m away
         });
     }

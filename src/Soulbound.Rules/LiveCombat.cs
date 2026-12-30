@@ -113,7 +113,7 @@ public sealed partial class LiveCombat
         LowerGuard(); var last = Life.Belongings is not null && step == Live.SwingSeconds.Length - 1;
         _busyUntil = _lastSwingEnd = Time + seconds;
         _nextStep = (step + 1) % Live.SwingSeconds.Length;
-        BeginBlow(); return CurrentSwing = InStance(new Swing(step, seconds, share) { Power = power * part, Shot = Range > 0, Staggers = last && Weapon.LastBlowStaggers, Bleeds = last ? Weapon.LastBlowBleeds : 0, Answers = TakeAnswer() });
+        BeginBlow(); return CurrentSwing = InStance(new Swing(step, seconds, share) { Power = power * part, Shot = Range > 0, Pierces = Range > 0 && GiftPierces() ? 1 : 0, Staggers = last && Weapon.LastBlowStaggers, Bleeds = last ? Weapon.LastBlowBleeds : 0, Answers = TakeAnswer() });
     }
 
     /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once. <paramref name="offFace"/> is how many degrees around from the way it faces the blow comes: 0 is from the front, 180 from behind, 90 and -90 from its two sides.</summary>
@@ -143,7 +143,7 @@ public sealed partial class LiveCombat
         // A foe that bleeds already takes the whole blow at once: starting a bleed over with every chain would lose most of it.
         var bleeds = Ails(foe).Contains("bleed") ? 0 : Math.Min(swing.Bleeds, swing.Power);
         // Power and Will follow the length of the swing, so a sword's chain deals exactly what the simulator's one attack per interval does.
-        var damage = Deal(foe, swing.Power - bleeds, swing.Counter ? 0 : swing.Share, blow: !swing.Counter, offFace: offFace, shot: swing.Shot, pierces: swing.Pierces); SwingLanded(swing, foe); StanceServes(); if (opens && swing.Shot && !Mirrors) Life.Bump(LiveCounters.FightsOpenedAtRange);
+        var damage = Deal(foe, swing.Power - bleeds, swing.Counter ? 0 : swing.Share, blow: !swing.Counter, offFace: offFace, shot: swing.Shot, pierces: swing.Pierces); GiftShot(foe, swing); SwingLanded(swing, foe); StanceServes(); if (opens && swing.Shot && !Mirrors) Life.Bump(LiveCounters.FightsOpenedAtRange);
         if (bleeds > 0) Inflict(foe, "bleed", bleeds);
         // A heavy attack staggers on the shared timer, like a skill, or four of them would hold a foe until it is dead. The last blow of a chain always does it in full.
         SwingThrewFor = !swing.Staggers || !Throws(foe) ? 0 : swing.Heavy ? Throw(foe) : Live.StaggerSeconds; SwingWithstood = swing.Staggers && !SwingThrew;
@@ -167,7 +167,7 @@ public sealed partial class LiveCombat
         if (!lingers) DoesHarm();
         foe.Hp -= damage; Remembers(foe); Wake(foe);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
-        if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); CountUndead(foe); AddWill(_arts.WillForKill); }
+        if (!foe.Alive) { GiftSees(); _result.Killed.Add(foe); FrenzyAfterKill(); CountUndead(foe); AddWill(_arts.WillForKill); }
         NearlyBeaten(foe);
         Wrong(foe, lingers);
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
@@ -315,7 +315,7 @@ public sealed partial class LiveCombat
         Time += seconds; if (!_named) LooksAtName();
         AdvanceLand(seconds);
         if (Time > _busyUntil) { if (!HeavyHeld) CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(seconds); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); AdvanceWill(seconds); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
+        AdvanceGift(seconds); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWays(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); AdvanceWill(seconds); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
 
         var standing = _foes.Count(f => f.Alive);
         var fighting = _foes.Count(f => f.Fights); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
