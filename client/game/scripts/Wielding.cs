@@ -21,7 +21,7 @@ public partial class Main
         _fight.WaveLeft += (id, way) => ShowWave(_player, _player.Tall, id, _link is null ? new Vector3((float)way.X, 0, (float)way.Z) : _player.Facing);
         _fight.ArrowLeft += (_, foe) =>
         {
-            if (_creatures.Find(c => c.Foe == foe) is not { } c) return; var from = _player.Position + Vector3.Up * 1.35f * _player.Tall + _player.Facing * 0.45f; _bolts.Shoot(null, from, c.Middle - from, c, null, (float)_fight.Range); _arrowsSeen++;
+            if (_creatures.Find(c => c.Foe == foe) is not { } c) return; var from = _player.Position + Vector3.Up * 1.35f * _player.Tall + _player.Facing * 0.45f; _bolts.Shoot(null, from, c.Middle - from, c, 0, (float)_fight.Range); _arrowsSeen++;
         };
         _fight.StanceChanged += id => ShowStance(_player, _player.Tall, id);
         _fight.Surged += () => ShowSurge(_player, _player.Tall);
