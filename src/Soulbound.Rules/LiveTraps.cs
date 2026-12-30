@@ -77,7 +77,7 @@ public sealed partial class LiveCombat
         if (!AtPeace || Stuck) { StopHandling(); return; }
         if (Time < _handledAt) return;
         _handled = null; if (Mirrors) return;   // the region says when it lies there
-        if (_lifting) { _traps.Remove(trap); var find = new Find(); find.Add(trap.Material, 1); if (trap.Bolt is not null) find.Add("shard", Powers.BoltShards is > 0 and var shards ? shards : 1); TrapTaken?.Invoke(trap, Take(find)); return; }
+        if (_lifting) { _traps.Remove(trap); var find = new Find(); find.Add(trap.Material, 1); if (trap.Bolt is not null) find.Add("shard", Powers.BoltShards is > 0 and var shards ? shards : 1); var rest = Take(find); TrapTaken?.Invoke(trap, rest); return; }
         if (Life.Belongings?.Goods.ContainsKey(trap.Material) != true) return;
         if (trap.Bolt is not null) if (Powers.BoltShards is > 0 and var costs && Life.Belongings.Goods.GetValueOrDefault("shard") >= costs) Spend(Life.Belongings, "shard", costs); else trap = trap with { Bolt = null };
         // One more than the player can keep an eye on: the oldest falls apart, so none that was forgotten far away stands in the way of new ones.

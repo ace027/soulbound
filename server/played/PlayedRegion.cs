@@ -117,7 +117,7 @@ public sealed class PlayedRegion
         foreach (var id in new[] { "parry", "power_strike", "battle_cry" }) if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes };
         LifeEngine.GainXp(life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, Map.Player.TrainedLevel) - life.FormXp); life.Hp = LifeEngine.Derive(life).MaxHp;
         Settle(life); Outfit.Begin(life, null); life.Belongings!.Goods[Revival] = 1; life.Belongings.Coin += Coin;
-        foreach (var id in Also)
+        foreach (var id in Also.Select(a => a.StartsWith($"{race}:") ? a[(race.Length + 1)..] : a).Where(a => !Content.Races.Keys.Any(r => a.StartsWith($"{r}:"))))
             if (Content.Skills.ContainsKey(id)) { if (!life.Skills.ContainsKey(id)) life.Skills[id] = new SkillState { Id = id, LastUsedMinute = life.ClockMinutes }; }
             else if (Content.Birthrights.TryGetValue(id, out var born) && born.Playable) life.Birthright = new BirthrightState { Id = id };
             else if (Content.Materials.TryGetValue(id, out _)) life.Belongings.Goods[id] = 5;
@@ -336,7 +336,7 @@ public sealed class PlayedRegion
     /// <summary>A skill became another one, because its player said yes.</summary>
     internal void Grew(Fighter f, string from, string to) { Tell(f, new Event(EventKind.Learned, 0, Text: $"{from}>{to}")); Tell(f, new Event(EventKind.Life, 0)); }
 
-    /// <summary>Something about a shared meal. Both hear of it when it is eaten.</summary>
+    /// <summary>Something about a shared meal. Both hear of it when it is eaten, and the guest with a 1.</summary>
     internal void Meal(Fighter f, Meals what, int who, string dish = "", string skill = "", double until = 0) => Tell(f, new Event(EventKind.Meal, who, (float)until, (int)what, Text: $"{dish}>{skill}"));
 
     /// <summary>A body has become something new. Others see it by themselves.</summary>

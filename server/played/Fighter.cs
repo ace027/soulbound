@@ -392,7 +392,7 @@ public sealed class Fighter : IRival
     {
         if (_region.Fighters.Find(f => f.Number == number) is not { _meal: { } meal } cook || meal.To != this || _region.Now > meal.Until) return false;
         if (!SitsWith(cook)) return false; var eaten = false; cook.Do(() => Do(() => eaten = LiveCombat.ShareMeal(cook.Fight, Fight, meal.Dish, meal.Skill))); if (!eaten) return false;
-        cook._meal = null; foreach (var (one, other) in new[] { (cook, this), (this, cook) }) { one.Shows(Doing.Raise); _region.Meal(one, Meals.Eaten, other.Number, meal.Dish, meal.Skill); } return true;
+        cook._meal = null; foreach (var (one, other) in new[] { (cook, this), (this, cook) }) { one.Shows(Doing.Raise); _region.Meal(one, Meals.Eaten, other.Number, meal.Dish, meal.Skill, one == this ? 1 : 0); } return true;
     }
 
     /// <summary>The player's game is told what a dish lends them, as soon as that is something else than it knows.</summary>

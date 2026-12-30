@@ -69,6 +69,22 @@ public partial class Main
             Begin(); await Wait(3); Check($"the work goes on: {_fight.EnchantingShare * 100:0.0}%", _fight.EnchantingShare > 0.01); Press(_enchant.Begin, "stop"); await Wait(0.5); Check("it can be stopped", _fight.Enchanting is null); Begin(); await Wait(1);
             Check($"it gets done: {_enchant?.Told}", await Until(() => _fight.Enchanting is null, _content.Imbuing.Enchanting.Minutes * 60 + 3)); await Wait(0.5); Check($"{spell} is in the weapon, and one shard is gone", Own().Main!.In!.Weave!.Skill == spell && charges() == _content.Imbuing.Enchanting.ChargesUntaught && Has("shard") == had - 1); CloseEnchanting();
         }
+        else if (asked == "meal")
+        {
+            // Two of them: one is a Gourmet with dishes, the other one comes to the table.
+            Check("somebody else is here", await Until(() => _link!.Others.Any(), 40)); FighterView Other() => _link!.Others.FirstOrDefault(); var cooks = _fight.Life.Skills.ContainsKey("gourmet"); await Wait(2);
+            if (cooks)
+            {
+                var dish = Own().Goods.Keys.First(_fight.IsDish); var name = _content.Name("material", dish); var had = Has(dish); await Once(new Intent { Bag = true }); Pick(name); Check($"the card says what it lends: {string.Join(", ", _bag!.Actions.Keys)}", _bag.Actions.ContainsKey("lends")); var first = _fight.Shares!.Value.Skill; Do("lends"); await Wait(0.2); Check($"the cook picks another skill: {first}, then {_fight.Shares?.Skill}", _fight.Shares?.Skill != first && _fight.Life.Powers.MealsLend.Count() > 1); CloseBag();
+                var skill = _fight.Shares!.Value.Skill; Check("it is offered on the key", await Until(() => _hud.Offered == Word("meal.offer", name, Other().Name, _content.Name("skill", skill)), 30)); await Once(new Intent { Use = true }); Check($"both have eaten: {had}, then {Has(dish)}", await Until(() => _mealsEaten == 1 && Has(dish) == had - 2, 15)); Check($"the meal works: {_fight.Life.Meal}", _fight.Life.Meal is not null && _fight.Life.Powers.Lent is null);
+            }
+            else
+            {
+                Check("they walk to the cook", await Walk(new(Other().At.X, _player.Position.Y, Other().At.Y), 1.2f)); Check($"a meal is offered: {_hud.Offered}", await Until(() => _meal is not null && _hud.Offered?.StartsWith(Word("meal.yes", "|", "", "").Split('|')[0]) == true, 30)); var skill = _meal?.Skill; await Once(new Intent { Use = true });
+                Check($"they have eaten, and have {_fight.Life.Powers.Lent?.Skill}", await Until(() => _mealsEaten == 1 && _fight.Life.Meal is not null && _fight.Life.Powers.Lent?.Skill == skill && skill is not null, 5)); await Wait(1); Check("still after a second, and it is not their own", _fight.Life.Powers.Lent?.Skill == skill && !_fight.Life.Skills.ContainsKey(skill!)); await Once(new Intent { Bag = true }); await Wait(0.3); CloseBag();
+            }
+            await Wait(4);
+        }
         else
         {
             var spot = _growing.All.MinBy(s => Growing.Gap(s, _player.Position))!; Check($"they walk to the {spot.Material}", await Walk(spot.At, spot.Reach - 0.6f)); Check($"it is offered: {_hud.Offered}", _hud.Offered is not null && _growing.Here(spot)); var had = Has(spot.Material);
