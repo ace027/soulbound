@@ -17,6 +17,8 @@ public sealed record Move(string WindClip, string? StrikeClip, Shape Shape, floa
     public float Open { get; init; }
     /// <summary>A blade or a body. Anything else can be guarded against, but not parried.</summary>
     public bool Melee { get; init; } = true;
+    /// <summary>A dragon's breath. Some resist that and nothing else.</summary>
+    public bool Breath { get; init; }
     /// <summary>The mark lies under the player, not in front of the creature.</summary>
     public bool Under { get; init; }
     public bool Bolt { get; init; }

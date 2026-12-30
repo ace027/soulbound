@@ -308,11 +308,12 @@ public static class Outfit
 public static class Loot
 {
     /// <summary>What one defeated creature leaves. Coin always; the rest is luck.</summary>
-    public static Find From(ContentSet c, CreatureDef creature, Random rng)
+    /// <param name="material">How many times as often it is a material, see <see cref="Titles.LootChance"/>.</param>
+    public static Find From(ContentSet c, CreatureDef creature, Random rng, double material = 1)
     {
         var row = c.Config.Spec.Items.Loot[creature.Tier]; var find = new Find { Coin = Economy.Whole(c.Config.Spec.Economy.CreatureCoin[creature.Tier], rng) };
         if (creature.Wears.Length > 0) { if (rng.NextDouble() < row.GearChance) find.Gear.Add(Worn(c, creature, row.GearQuality, rng)); }
-        else if (creature.Drops is { } material && rng.NextDouble() < row.MaterialChance) find.Add(material, 1);
+        else if (creature.Drops is { } drop && rng.NextDouble() < row.MaterialChance * material) find.Add(drop, 1);
         if ((creature.Meat ?? creature.PlayedMeat) is { } meat) find.Add(meat, 1);   // always, so it needs no dice
         if (creature.Power == "magic" && rng.NextDouble() < row.CrystalChance) find.Add(row.Crystal, 1);
         return find;

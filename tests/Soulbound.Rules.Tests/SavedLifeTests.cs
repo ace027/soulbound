@@ -11,7 +11,7 @@ public class SavedLifeTests
     /// <summary>Sets every property that can be set to something it doesn't start with, so a property added later is covered without touching this test.</summary>
     private static void Fill(object o, ref int next)
     {
-        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright" or "Belongings" or "Lesson" or "Meal" or "Patrol" or "World")))
+        foreach (var p in o.GetType().GetProperties().Where(p => p.SetMethod is { IsPublic: true } && p.Name is not ("Content" or "Race" or "Id" or "Birthright" or "Belongings" or "Lesson" or "Meal" or "Patrol" or "World" or "Choice" or "Quest")))
         {
             next++;
             if (p.PropertyType == typeof(int)) p.SetValue(o, next); else if (p.PropertyType == typeof(double)) p.SetValue(o, next + 0.1); else if (p.PropertyType == typeof(bool)) p.SetValue(o, true);
@@ -42,6 +42,10 @@ public class SavedLifeTests
 
         l.Growth.UsedUp["ember_touch"] = new(++next, "flame_burst"); l.Growth.Finishers["parry"] = ++next; l.Growth.Asleep.Add("endurance"); l.Growth.RankDeeds.Add("magic");
         Fill(l.SkillRecord, ref next); l.SkillRecord.UsedOn["second_wind"] = ++next; l.SkillRecord.Spent.Add("one"); l.SkillRecord.Has.Add("two"); l.SkillRecord.Absorbed.Add("three"); l.SkillRecord.Copies.Add("four"); l.LearnedOn["iron_will"] = ++next;
+        var sworn = new SwornOath { Id = "iron", AtBirth = true, Chosen = "fire", Since = ++next }; Fill(sworn, ref next); l.OathRecord.Sworn.AddRange([sworn, new SwornOath { Id = "text" }]); l.OathRecord.SleptIn.Add("sunfields");
+        var gift = l.GiftRecord; Fill(gift, ref next); foreach (var set in (HashSet<string>[])[gift.Different, gift.Beaten, gift.Grudges, gift.Chests]) set.Add($"text {++next}"); gift.Faults.AddRange(["fire", "wind"]);
+        gift.Pieces.AddRange([new GiftPiece { Piece = l.Belongings.Bag[0], Since = ++next, Level = 2, Name = "Longshot" }, new GiftPiece { Piece = l.Belongings.Main!, Since = ++next }]);
+        var choice = new GiftChoice { Quest = held, Day = ++next, Evolutions = ++next, Payer = "the_crown" }; Fill(choice, ref next); choice.Goods["iron"] = ++next; choice.Affinity["fire"] = ++next; choice.Counters["kills"] = ++next; choice.Contexts["here"] = ++next; choice.Standings["the_crown"] = new GiftStanding { Now = ++next, Changed = ++next, Hurt = true, Grudge = true }; gift.Choice = choice;
         new SavedGameTests().FillPack(l.Pack); l.World = new LifeWorld(ulong.MaxValue - 5, ++next) { Skills = new((ulong)++next, (ulong)++next, (ulong)++next, (ulong)++next) };
 
         var back = Again(Bytes(l));
@@ -54,8 +58,9 @@ public class SavedLifeTests
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
             else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
             else if (p.Name == "Towns") Assert.True(back.Towns.Empty);   // a part of its own in the save: see TownsfolkTests
-            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth" or "SkillRecord") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
+            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth" or "SkillRecord" or "OathRecord" or "GiftRecord") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else if (p.Name != "Powers") Assert.Equal(p.GetValue(l), p.GetValue(back));
+        Assert.Same(back.Belongings!.Bag[0], back.GiftRecord.Pieces[0].Piece); Assert.Same(back.Belongings.Main, back.GiftRecord.Pieces[1].Piece);   // the same thing, not one like it
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));
         Assert.Equal(l.Skills.Keys, back.Skills.Keys); Assert.Equal(l.Counters.Keys, back.Counters.Keys);   // in the same order
         Assert.Equal(Bytes(l), Bytes(back));

@@ -27,6 +27,7 @@ public class SavedGameTests
             if (t == typeof(LaidTrap)) return new LaidTrap(_next % 2 == 0 ? "snare" : "spike_trap", _next + 0.1, _next + 0.2, _next + 0.3);
         if (t == typeof(Patch)) { var p = new Patch("magma", _next, _next + 0.1, _next + 0.2, _next + 0.3, _next + 0.4); p.Met.Add((Foe)Some(typeof(Foe))); return p; }
         if (t == typeof(Marks)) { var m = new Marks(); Fill(m, "_spent", "_lasting"); return m; }
+        if (t == typeof(SoulStory)) { var s = new SoulStory(); Fill(s); return s; } if (t == typeof(Dictionary<string, int>)) return new Dictionary<string, int> { ["text " + _next] = _next };
         if (t == typeof(SavedLuck)) return new SavedLuck((ulong)_next);
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4, Charge = "text" };
         if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
@@ -93,7 +94,7 @@ public class SavedGameTests
     /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair, and the one being enchanted, is saved by its place among the player's things: see CraftingTests and LiveImbuingTests.</summary>
     private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "_setting", "Shared", "_me", "Ground", "_witnessedPlayers",   // a fight shared with others belongs to a region, not to a save
         "_bossTook",   // what a boss took within the last second
-        "_ambushed", "SwingThrew", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy"];   // the first is told from who fights (see below), the others are read the moment a swing or a strike lands
+        "_ambushed", "_named", "SwingThrew", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy"];   // the first is told from who fights (see below), the second only says that the titles were looked at since it began, the others are read the moment a swing or a strike lands
 
     [Fact]
     public void EveryRunningPartOfAFightComesBack()
@@ -347,7 +348,7 @@ public class SavedGameTests
     [Fact]
     public void ASaveFromTheFirstVersionWithFactionsStillLoads()
     {
-        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-7.sav"); var old = WithThings(); old.Soul.Legacy["bone_court"] = -12.5; old.Life!.Mercy = 3; old.Life.Cruelty = 4; Reputation.Deed(old.Life, "the_crown", 20); Reputation.SmallDeed(old.Life, "the_crown");
+        var file = Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", "soul-7.sav"); var old = BeforeQuests(WithThings()); old.Soul.Legacy["bone_court"] = -12.5; old.Life!.Mercy = 3; old.Life.Cruelty = 4; Reputation.Deed(old.Life, "the_crown", 20); Reputation.SmallDeed(old.Life, "the_crown");
         var g = New(old.Life, new Random(1)); var mage = new Foe { Def = Content.Creatures["battlemage"], Level = 1, Lf = 1, Hp = 500, MaxHp = 500, Armor = 1 }; g.Engage(mage); g.Inflict(mage, "bleed", 1); g.Advance(1.5); Assert.True(mage.Hp < 500);
         old.Parts["fight"] = Keeper.Save(Content, SavedGame.PlayFormat, g.Keep); if (Environment.GetEnvironmentVariable("SOULBOUND_WRITE_SAVE") == "1") File.WriteAllBytes(file, old.Write(Content));
         var back = SavedGame.Read(Content, File.ReadAllBytes(file)); Assert.Equal(Told(old.Soul), Told(back.Soul)); Assert.Equal((1, 2), (back.Soul.Mercy, back.Soul.Cruelty)); Assert.Equivalent(old.Life.Standings, back.Life!.Standings, strict: true); Assert.Equal((3, 4), (back.Life.Mercy, back.Life.Cruelty));
@@ -433,7 +434,9 @@ public class SavedGameTests
         var back = SavedGame.Read(Content, File.ReadAllBytes(Path.Combine(DataDir, "..", "tests", "Soulbound.Rules.Tests", "saves", name)));
         Assert.Equal((0, 0), (back.Soul.Mercy, back.Soul.Cruelty)); Assert.Equal((0, 0), (back.Life!.Mercy, back.Life.Cruelty)); Assert.Empty(back.Soul.Legacy); Assert.Equal(10, Reputation.Of(back.Life, "the_crown")); Assert.Equal(12, back.Life.Standings.Count);
     }
-    private static SavedGame BeforeDeeds(SavedGame g) { g.Soul.Mercy = g.Soul.Cruelty = 0; return g; }
+    private static SavedGame BeforeDeeds(SavedGame g) { g.Soul.Mercy = g.Soul.Cruelty = 0; return BeforeQuests(g); }
+    /// <summary>What a soul from before there were soul quests remembers: the skills in its Codex, and that none of its lives is counted again.</summary>
+    private static SavedGame BeforeQuests(SavedGame g) { g.Soul.Story.CountedLives = g.Soul.Lives; g.Soul.Story.Known.UnionWith(g.Soul.Codex); return g; }
 
     /// <summary>The first version with gathering, crafting and food (game format 8, life format 9, play format 10). To keep the next one, raise the number, write it once with SOULBOUND_WRITE_SAVE=1 and leave the older files as they are.</summary>
     [Fact]

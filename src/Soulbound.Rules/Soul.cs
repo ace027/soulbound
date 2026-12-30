@@ -36,6 +36,8 @@ public sealed class SoulRecord
     public LifeWorld? LastWorld { get; set; }
     /// <summary>How often each kind of damage has ended a life.</summary>
     public Dictionary<string, int> DeathsByType { get; } = new();
+    /// <summary>What it remembers for its quests and its own skills. See <see cref="SoulQuests"/>.</summary>
+    public SoulStory Story { get; } = new();
 }
 
 public sealed record Distillation(double Earned, double LifetimeAffinity, double DeedBonus, List<string> Purchases, string? DeathImprint);
