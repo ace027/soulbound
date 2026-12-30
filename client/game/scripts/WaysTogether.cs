@@ -40,7 +40,7 @@ public partial class Main
     }
 
     /// <summary>A step, a leap or a blow of their own takes the player out of it.</summary>
-    private void WatchLeylinesTogether(Intent want) { if (_leyFor > 0 && Leaves(want)) { _leyFor = 0; _hud.Fade(0); _link!.Press(Press.Travel, skill: Ways.Stop); } }
+    private void WatchLeylinesTogether(Intent want) { if (_leyFor > 0 && Leaves(want)) { _leyFor = 0; _hud.Fade(0); _link!.Press(Press.Travel, skill: Passages.Stop); } }
 
     private void OnWayNews(Event e)
     {
@@ -61,14 +61,14 @@ public partial class Main
     private void OnMovedOn(string why, float off)
     {
         _leyFor = 0; _hud.Fade(0); var far = off > FarOff && !Dungeon.Under(_player.Position);
-        if (why == Ways.ByLeyline)
+        if (why == Passages.ByLeyline)
         {
             _journeys++; far = true; _player.Yaw = ShrineHere() is { } to && _towns.Outside(to) is { } outside ? outside.Yaw : 0; GD.Print($"Along the leyline to {ShrineHere()}.");
         }
-        else if (why == Ways.Ashore)
+        else if (why == Passages.Ashore)
         {
             var there = _world.Far!.Solid(_player.Position) && _boats.Stands(_player.Position); far = !there; if (_aboard is { } r) { _player.Yaw = Boats.Out(Ends(r)) + Mathf.Pi; _hud.Notice("boat.arrived", Areas.PlaceName(_content, r.Back ? r.Way.From : r.Way.To)); GD.Print($"Ashore from {r.Way.Id}."); }
         }
-        _aboard = null; _boats.Sailing = null; if (far) WaitHere(); if (!far && why != Ways.Ashore) return; _whereIn = 0; _camera.Yaw = _player.Yaw; _camera.Snap(_player.Position, _world);
+        _aboard = null; _boats.Sailing = null; if (far) WaitHere(); if (!far && why != Passages.Ashore) return; _whereIn = 0; _camera.Yaw = _player.Yaw; _camera.Snap(_player.Position, _world);
     }
 }

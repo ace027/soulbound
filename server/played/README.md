@@ -100,6 +100,7 @@ What isn't right yet:
 
 `Grounds.cs` knows what lies and grows where and who may trade and work there. What comes of it, `LiveCombat` decides, as in the game played alone.
 
+- **Senses for the way** (`Ways.cs`): the region keeps the tracks, counts who followed one, tells the weather and uncovers hidden things for whoever has the sense. Looking for food is `Press.Gather` with `Grounds.Food`, and reading a thing is a `Chore`, answered with yes or no only.
 - **Every wish is a press:** wear, take off, drop, take apart, buy, sell and repair (`Press.Chore`, with a `Chore` in it), gather, pick up, work, and stopping. The server looks at the place, the coin, the weight and the hands, and answers each one by its number. The page changes nothing by itself. It waits for that answer and the life that comes after it.
 - **A chore names the thing it is about** and where it lies in the bag, because the page may be older than the bag. If something else lies there by now, nothing happens.
 - **Plants and veins** are each player's own, so nobody can empty a place for others. What is Rare or better is there once. If two reach for it, the first one has it and the other one's hands stop.
@@ -268,11 +269,11 @@ With `--world SEED` a server keeps the whole world of that seed and not only the
 - **Wild creatures** (`Wilds.cs`) wake in groups when a player comes near, and sleep when nobody is. A beaten group is back once nobody is within 60 m, or after three times its own time, and never within 25 m of a player. Camps have their snares.
 - **The land** (`Country.cs`) says for each player how dangerous it is, where it gives shelter, and what they find by coming there.
 - **The other towns** (`Township.cs`) have walls, houses, workplaces, lamps, people, guards and a trader before the gate. `towns.solid` holds the shapes of what they are built from, and is written together with the map. A town's guards help only their own, and a raid stops nobody who isn't at Dawnwick.
-- **Leylines and boats** (`Ways.cs`) are presses. The server knows which shrine a player stands at and where a boat is. On deck a body is carried, nothing touches it and nothing it asks for is done. Its companions wait, and step ashore with it. If the game or the server stops on the way, the player wakes at the jetty they have paid for.
+- **Leylines and boats** (`Passages.cs`) are presses. The server knows which shrine a player stands at and where a boat is. On deck a body is carried, nothing touches it and nothing it asks for is done. Its companions wait, and step ashore with it. If the game or the server stops on the way, the player wakes at the jetty they have paid for.
 - **At the other end** the game keeps the picture dark until the ground, the town and its people stand. The server doesn't wait for that.
 - **The map** opens over a world that goes on, and closes when something comes for its player.
 
-`WildsTests.cs`, `TownshipTests.cs` and `WaysTests.cs` test each of these. In the errand `ways` a game goes from another town to Dawnwick and back along the leylines, and in `ferry` one crosses the water twice while another watches from the shore. `--at town` and `--at jetty` begin there. `--hike=1 --road=1` with `--join` and `--play` walks the road to the next town.
+`WildsTests.cs`, `TownshipTests.cs` and `JourneyTests.cs` test each of these. In the errand `ways` a game goes from another town to Dawnwick and back along the leylines, and in `ferry` one crosses the water twice while another watches from the shore. `--at town` and `--at jetty` begin there. `--hike=1 --road=1` with `--join` and `--play` walks the road to the next town.
 
 Still to come: caves, the other dungeons, the Underdeep and the bosses.
 

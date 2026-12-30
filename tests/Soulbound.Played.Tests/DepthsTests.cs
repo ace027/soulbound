@@ -49,7 +49,7 @@ public class DepthsTests
     [Fact]
     public void ThroughTheDoorAndBack()
     {
-        var t = new Below(peaceful: true); t.Enter(); Assert.All(t.All, f => Assert.InRange(f.Height, -70.3f, -69.7f)); Assert.All(t.All, f => Assert.True(f.Fight.Outside.Safe)); Assert.All(t.All, f => Assert.False(f.Fight.Sheltered));
+        var t = new Below(peaceful: true); t.Enter(); Assert.All(t.All, f => Assert.InRange(f.Height, -70.3f, -69.7f)); Assert.All(t.All, f => Assert.True(f.Fight.Outside.Safe)); Assert.All(t.All, f => Assert.False(f.Fight.Sheltered)); Assert.All(t.All, f => Assert.True(f.Fight.Outside.Below));
         t.Press(0, Delving.Through); Assert.False(Map.Under(t.All[0].At)); Assert.InRange(Vector2.Distance(t.All[0].At, new(t.Region.Map.Door!.Value.X, t.Region.Map.Door.Value.Z)), 0.9f, 1.1f); Assert.True(Map.Under(t.All[1].At));
         Assert.True(t.Walk(1, Ruin.Middle(1))); t.Press(1, Delving.Through); Assert.True(Map.Under(t.All[1].At)); Assert.Empty(t.PutBack);   // the way out is only at the entrance
     }

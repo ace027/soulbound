@@ -21,7 +21,7 @@ public class BirthrightTests
         var groups = Content.Birthrights.Values.GroupBy(b => b.Group).ToList(); Assert.Equal(8, groups.Count);
         Assert.All(groups, g => Assert.Equal((5, 2, 1), (g.Count(b => b.Rarity == "common"), g.Count(b => b.Rarity == "rare"), g.Count(b => b.Rarity == "fabled"))));
         Assert.Equal(["aspect_born", "bound_thread", "echo_reader", "familiar_face", "old_soul"], Content.Birthrights.Values.Where(b => b.NeedsPast).Select(b => b.Id).Order());
-        Assert.Equal(21, Content.Birthrights.Values.Count(b => b.Playable));
+        Assert.Equal(27, Content.Birthrights.Values.Count(b => b.Playable));
         foreach (var q in Content.SoulQuestions) { Assert.Equal(4, q.Answers.Count); Assert.True(Content.Strings.ContainsKey($"question.{q.Id}")); Assert.All(q.Answers, a => Assert.True(Content.Strings.ContainsKey($"question.{q.Id}.{a.Id}"))); }
         Assert.All(groups, g => Assert.True(Content.Strings.ContainsKey($"birthright_group.{g.Key}.name")));
     }
@@ -115,9 +115,10 @@ public class BirthrightTests
     [Fact]
     public void ARarityWithNothingLeftBecomesTheNextOneDown()
     {
-        // Only one group has a playable Fabled one. With it out, a Fabled roll must become a Rare.
+        // Here no Fabled one can be dealt but the one that is out, so a Fabled roll must become a Rare.
+        var content = ContentSet.Load(TestData.DataDir); foreach (var b in content.Birthrights.Values.Where(b => b.Rarity == "fabled" && b.Id != "borrowed_time")) b.Playable = false;
         var soul = new SoulRecord { Lives = 1, LastBirthright = "borrowed_time" }; var n = 0;
-        for (var seed = 0; seed < 3000; seed++) if (Birthrights.Deal(Content, soul, Slime, Past(), new Random(seed)).Options[0].Birthright.Rarity == "rare") n++;
+        for (var seed = 0; seed < 3000; seed++) if (Birthrights.Deal(content, soul, Slime, Past(), new Random(seed)).Options[0].Birthright.Rarity == "rare") n++;
         Assert.InRange(n / 3000.0, 0.27, 0.33);
     }
 

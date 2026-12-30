@@ -99,7 +99,7 @@ public sealed partial class LiveCombat
     private void Spoils(EncounterSummary summary)
     {
         if (Life.Belongings is null) return;
-        foreach (var foe in _result.Killed) if (Shared?.Parts.GetValueOrDefault(foe) is { } part) summary.Loot.Add(part); else if (!foe.Spent && !Encounters.Emptied(Life, foe)) { var left = Loot.From(_c, foe.Def, _rng, Titles.LootChance(Life, foe)); if (foe.Robbed) left.Coin = 0; summary.Loot.Add(left); }
+        foreach (var foe in _result.Killed) if (Shared?.Parts.GetValueOrDefault(foe) is { } part) summary.Loot.Add(part); else if (!foe.Spent && !Encounters.Emptied(Life, foe)) { var left = ChosenDrop(foe.Def, _rng)?.Left ?? Loot.From(_c, foe.Def, _rng, Titles.LootChance(Life, foe)); if (foe.Robbed) left.Coin = 0; summary.Loot.Add(left); }
         if (Shared is { } shared) foreach (var foe in _result.Spared) if (shared.Parts.GetValueOrDefault(foe) is { } handed) summary.Loot.Add(handed);
         summary.TooHeavy = Take(summary.Loot);
     }
@@ -178,6 +178,7 @@ public sealed partial class LiveCombat
     {
         if (Trades(out var own) is not ItemUse.Done and var why) return why;
         if (count < 1 || own.Goods.GetValueOrDefault(material) < count) return ItemUse.NotHere;
+        if (_c.Materials[material].Unsold) return ItemUse.NotForSale;
         own.Coin += Merchant.Pays(_c, _c.Materials[material]) * count; Spend(own, material, count);
         return ItemUse.Done;
     }

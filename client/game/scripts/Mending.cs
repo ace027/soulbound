@@ -40,7 +40,7 @@ public partial class Main
         _player.Mended += id => { _cast++; _skillsUsed++; var tint = Aspects.Tint(_content.Skills[id].Aspect); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.9f, tint, 0.55f, 0); _effects.Wave(_player.Position, 1.6f, tint, 0.5f); _player.Flash(tint, 0.45f); };
         _player.Flared += OnFlared; _player.Trailed += id => { _cast++; _skillsUsed++; var tint = Aspects.Tint(_content.Skills[id].Aspect); _effects.Ring(_player.Position + Vector3.Up * 0.3f, 1.4f, tint, 0.4f, 0); _player.Flash(tint, 0.5f); }; _player.Reached += OnReached;
         _waved = false; _fight.Landed += meters => { _waved = true; _effects.Wave(_player.Position, (float)meters, Stone, 0.5f); _effects.Dust(_player.Position, 18); _effects.Shake = Math.Max(_effects.Shake, 0.6f); };
-        _flared.Clear(); _fight.Flared += (foe, damage) => _flared.Add((foe, damage, _fight.CriticalBlow));
+        _repeats.Clear(); _fight.Repeated += (foe, damage) => { _repeats.Add(damage); if (_creatures.FirstOrDefault(c => c.Foe == foe) is { } by) _effects.Number(by.Middle + Vector3.Up * 0.9f, $"+{Math.Max(1, damage):0}", new Color("ffcf6a"), 0.7f); }; _flared.Clear(); _fight.Flared += (foe, damage) => _flared.Add((foe, damage, _fight.CriticalBlow));
     }
 
     private Vector3 Over() => _player.Position + Vector3.Up * 1.9f * _player.Tall;
