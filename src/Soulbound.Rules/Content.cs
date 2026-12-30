@@ -844,7 +844,7 @@ public static class ContentValidator
             if (cl.Distinct is { } d && !Counters.DistinctSets.Contains(d) && !((choice || gameOnly is not null) && LiveCounters.Sets.Contains(d))) errs.Add($"{owner}: rule uses unknown distinct set '{d}'");
             if (cl.Affinity is { } a && !c.Tags.Contains(a) && !(a is RaceElement.Own or RaceElement.Another && elements && cl.CurrentGte is null)) errs.Add($"{owner}: rule uses unknown tag '{a}'");
             if (cl.TopAffinityAny is { } ta) foreach (var t in ta) if (!c.Tags.Contains(t)) errs.Add($"{owner}: rule uses unknown tag '{t}'");
-            if (cl.Owns is { } o && !c.Skills.ContainsKey(o)) errs.Add($"{owner}: rule needs unknown skill '{o}'");
+            if (cl.Owns is { } o && !c.Skills.ContainsKey(o) && !c.GeneralSkills.ById.ContainsKey(o)) errs.Add($"{owner}: rule needs unknown skill '{o}'");
             if (cl.Race is { } r && !c.Races.ContainsKey(r)) errs.Add($"{owner}: rule names unknown race '{r}'");
         }
     }
