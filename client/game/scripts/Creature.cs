@@ -94,9 +94,11 @@ public sealed partial class Creature : Actor, IBody
     /// <summary>It has seen the player and gives them time to leave.</summary>
     public Action<Creature>? Warned;
 
+    /// <summary>What its choices and its weak spot follow from. It stays the same while the list of creatures changes.</summary>
+    public ulong Luck { get; private set; }
     public void Setup(Kind kind, World world, LiveCombat fight, Effects effects, Player player, Vector3 home, float yaw, ulong seed, Soulbound.World.IDen? den = null, int room = -1, int level = 1, int herd = -1)
     {
-        Kind = kind; _fight = fight; _effects = effects; _player = player; _den = den;
+        Luck = seed; Kind = kind; _fight = fight; _effects = effects; _player = player; _den = den;
         Load(world, kind.Model, kind.Stand == "ready" && !kind.Hides ? ["idle", "ready", "walk", "run"] : [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, .. kind.Roams > 0 || kind.FourLegs ? [kind.Floats ? "drift" : "walk"] : Array.Empty<string>()])]);
         Model.Scale = Vector3.One * kind.Scale;
         if (kind.StandIn is { } color) PaintPlain(new Color(color));
