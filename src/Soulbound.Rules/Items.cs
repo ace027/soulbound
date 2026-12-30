@@ -344,9 +344,9 @@ public enum ItemUse { Done, NotNow, NotHere, TooPoor, TooHeavy, NotForSale, NoNe
 public static class Merchant
 {
     /// <summary>The stalls trade with whoever the town lets in, and the trader outside its gate with everybody who isn't Hunted.</summary>
-    public static bool Serves(LifeState l, bool outside) => outside ? Reputation.TierOf(l, Reputation.TownRuler) > Tier.Hunted : Reputation.TownOpen(l);
+    public static bool Serves(LifeState l, bool outside) => outside ? Reputation.TierOf(l, Reputation.RulerHere(l)) > Tier.Hunted : Reputation.TownOpen(l, l.Towns.Here);
     /// <summary>What is asked of this life, against the listed price.</summary>
-    private static double Markup(LifeState l) => Reputation.TierOf(l, Reputation.TownRuler) >= Tier.Trusted ? 1 : 1 + l.Content.Factions.Rules.Wary;
+    private static double Markup(LifeState l) => Reputation.TierOf(l, Reputation.RulerHere(l)) >= Tier.Trusted ? 1 : 1 + l.Content.Factions.Rules.Wary;
 
     public static List<MaterialDef> Materials(ContentSet c) => [.. c.Materials.Values.Where(m => m.Sold)];
     public static List<Gear> Gear(ContentSet c) => [.. Outfit.Common(c)];

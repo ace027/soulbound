@@ -82,6 +82,7 @@ public sealed partial class LiveCombat
         if (k.Since(8)) { k.All(_gaveUp, k.Who, k.It); k.All(_result.Spared, k.Who); }
         // whether the guards are after the player
         if (k.Since(13)) Alarmed = k.It(Alarmed);
+        if (k.Loading && Alarmed) Life.Towns.Here = Reputation.LastShut(Life);   // their gate was the last to shut, wherever the player has run since
         // a hand in something that isn't theirs
         if (k.Since(15))
         {

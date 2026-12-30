@@ -107,9 +107,9 @@ public partial class Main
         OpenCard(t => t.SetupFine(_content, _fight, guard.Def, guard.Called, fighting), always: fighting, speaker: Chest(guard)); _talk!.Leaves += Banish;
     }
 
-    /// <summary>Out of the north gate, which stays shut for a day. The trader beside it still deals with everyone.</summary>
+    /// <summary>Out of the gate, which stays shut for a day. The trader beside it still deals with everyone.</summary>
     private void Banish()
     {
-        CloseTalk(); var out_ = _world.Clear(_world.On(OutsideGate.X, OutsideGate.Y), 0.6f); _player.Place(out_, Mathf.Pi); _hud.Notice("standing.outside"); if (Playing) Save(Now(), wait: true); GD.Print("Out of the gate for a day.");
+        CloseTalk(); var (at, yaw) = AtHome ? (OutsideGate, Mathf.Pi) : _towns.Outside(TownHere)!.Value; var spot = _world.On(at.X, at.Y); _player.Place(AtHome ? _world.Clear(spot, 0.6f) : spot, yaw); _hud.Notice("standing.outside"); if (Playing) Save(Now(), wait: true); GD.Print("Out of the gate for a day.");
     }
 }

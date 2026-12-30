@@ -38,7 +38,7 @@ public sealed partial class LiveCombat
     {
         // Someone of the town who gave up still tells; a raider or a soldier who was let go doesn't.
         foreach (var (foe, known) in _wronged) if (!known) if (foe.Person is { } id) { if (foe.Hp > 0) Reported(People.Now(Life, id), _cameForMe.Contains(foe)); } else if (foe.Alive) Deed(foe.Faction!, "struck", foe.Patrol || _cameForMe.Contains(foe));
-        if (!Fallen && NearTown?.Invoke() == true) foreach (var foe in _result.Killed.Concat(_result.Spared)) if (foe.Faction is null && foe.Def.AttacksFirst(Life)) Tell(Reputation.SmallDeed(Life, Reputation.TownRuler));
+        if (!Fallen && NearTown?.Invoke() == true) foreach (var foe in _result.Killed.Concat(_result.Spared)) if (foe.Faction is null && foe.Def.AttacksFirst(Life)) Tell(Reputation.SmallDeed(Life, Reputation.RulerHere(Life)));
         _wronged.Clear(); _cameForMe.Clear();
     }
 }

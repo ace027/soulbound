@@ -114,6 +114,8 @@ public sealed class LifeState
     public Dictionary<string, Taken> Thefts { get; } = [];
     /// <summary>The town's gate is shut for this life until this minute, because it wouldn't pay a fine.</summary>
     public double OutsideUntil { get; set; }
+    /// <summary>The same for the towns of the seed, and who lives in them.</summary>
+    public LifeTowns Towns { get; } = new();
     /// <summary>The named people who have died, by id. They stay dead in this world. See <see cref="Losses"/>.</summary>
     public Dictionary<string, Death> Dead { get; } = [];
     /// <summary>Those who are out for the bounty on this life, and the day of the world the last of them came.</summary>
