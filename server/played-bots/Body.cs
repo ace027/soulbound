@@ -9,6 +9,8 @@ public struct Want
 {
     public Vector2 Move;
     public bool Sprint, Attack, Guard, Dodge, Gift;
+    /// <summary>The button for heavy attacks is down.</summary>
+    public bool Heavy;
     /// <summary>Whom the birthright is meant for. Null for the nearest.</summary>
     public Seen? GiftOn;
     /// <summary>Drink something that heals.</summary>
@@ -70,6 +72,8 @@ public sealed class Body(Link link, Map map)
         if (want.Dodge && Fight.StartDodge()) { _dodge = Dodging; _swing = null; _strike = null; _wantSwing = 0; _dodgeWay = move.LengthSquared() > 0.01f ? Flat.Unit(move) : Flat.Facing(Yaw); Yaw = Flat.YawTo(_dodgeWay); link.Press(Press.Dodge); }
         else if (_wantSkill > 0 && _dodge <= 0 && Skill()) { }
         else if (_wantSwing > 0 && _dodge <= 0 && Fight.StartSwing() is { } swing) Begin(swing, move);
+        else if (Fight.HeavyHeld) { var full = Fight.HeavyCharge >= 1; if (!want.Heavy && !want.Guard && Fight.LetHeavyGo() is { } heavy) Begin(heavy, move, full); }
+        else if (want.Heavy && !want.Guard && _dodge <= 0 && _leap <= 0 && Fight.StartHeavy() == SkillUse.Started) { _swing = null; link.Press(Press.HeavyUp); }
         if (want.Take && _dodge <= 0 && _swing is null && _strike is null && !Fight.Casting && Fight.Belt.FirstOrDefault(id => Fight.Life.Content.Materials[id].Use is { Health: > 0, Trap: false, Potion: true }) is { } drink && Fight.Use(drink) == ItemUse.Done) link.Press(Press.Take, 0, drink);
         if (want.Gift) Gift(move, want.GiftOn);
         if (want.Guard && _dodge <= 0) { if (!Fight.Guarding) { Fight.RaiseGuard(); if (Fight.Guarding) link.Press(Press.GuardUp); } }
@@ -80,10 +84,11 @@ public sealed class Body(Link link, Map map)
         else if (_dodge > 0) speed = _dodgeWay * float.Lerp(_n.DodgeSlow, _n.DodgeFast, Math.Clamp(_dodge / Dodging, 0, 1));
         else if (_swing is { } s) speed = Swinging(s.Swing, s.Age + dt, dt, ref hurry);
         else if (_strike is { } k) speed = Striking(k, dt, ref hurry);
+        else if (Fight.HeavyHeld) { speed = move * _n.Shuffle; if (Nearest(5.5f) is { } foe) Yaw = Flat.Turn(Yaw, Flat.YawTo(foe.At - At), 12, dt); }
         else if (Fight.Casting) { speed = move * _n.Shuffle; Casts(); }
         else if (Fight.Guarding) { speed = move * _n.Shuffle; if (Nearest(7) is { } foe) Yaw = Flat.Turn(Yaw, Flat.YawTo(foe.At - At), 14, dt); }
         else if (move.LengthSquared() > 0.01f) { speed = move * (want.Sprint && Fight.Sprint(dt) ? _n.Sprint : _n.Run) * (float)Fight.MoveMultiplier; Yaw = Flat.Turn(Yaw, Flat.YawTo(move), 13, dt); }
-        _velocity = Vector2.Lerp(_velocity, speed, 1 - MathF.Exp(-(_dodge > 0 || _swing is not null || _strike is not null || Fight.Casting ? 40 : 14) * dt));
+        _velocity = Vector2.Lerp(_velocity, speed, 1 - MathF.Exp(-(_dodge > 0 || _swing is not null || _strike is not null || Fight.Casting || Fight.HeavyHeld ? 40 : 14) * dt));
         var at = At + (_velocity + _shoveWay * _shove) * dt;
         foreach (var b in link.Beasts) if (b.Solid) { var off = at - b.At; var min = b.Kind.Bulk + 0.32f - 0.15f; if (off.Length() < min) at = b.At + (off.LengthSquared() < 1e-4f ? Flat.Facing(Yaw) : Vector2.Normalize(off)) * min; }
         At = map.Around(at, 0.32f); link.Stand(At, Yaw, hurry); _path.Add((link.Time, At)); if (_path.Count > 1200) _path.RemoveRange(0, 600);
@@ -98,16 +103,16 @@ public sealed class Body(Link link, Map map)
         link.Press(Press.Gift, target?.View.Number ?? Input.Nobody, to: to); if (use == GiftUse.Swap) link.Put(target!.View.Number, from); Fight.UseGift(target?.Foe); if (to != At) { At = to; _swing = null; _strike = null; _dodge = _leap = 0; _path.Clear(); }
     }
 
-    private void Begin(Swing swing, Vector2 move)
+    private void Begin(Swing swing, Vector2 move, bool full = false)
     {
         _swing = (swing, 0); _wantSwing = 0; var foe = Nearest(5.5f);
         if (foe is not null && (move.LengthSquared() < 0.01f || Vector2.Dot(Flat.Unit(move), Flat.Unit(foe.At - At)) > 0.1f)) Yaw = Flat.YawTo(foe.At - At); else if (move.LengthSquared() > 0.01f) Yaw = Flat.YawTo(move);
-        link.Press(Press.Swing, Input.Of(swing)); _shot = swing.Shot;
+        if (swing.Heavy) link.Press(Press.HeavyGo, full ? 1 : 0); else link.Press(Press.Swing, Input.Of(swing)); _shot = swing.Shot;
     }
 
     private Vector2 Swinging(Swing swing, float age, float dt, ref bool hurry)
     {
-        var hit = _n.HitAt[swing.Step] * (float)swing.Seconds; _swing = age >= swing.Seconds ? null : (swing, age); if (age >= hit && age - dt < hit) hurry = true;
+        var hit = (float)((swing.LandsAt ?? _n.HitAt[swing.Step]) * swing.Seconds); _swing = age >= swing.Seconds ? null : (swing, age); if (age >= hit && age - dt < hit) hurry = true;
         if (swing.Shot) { if (_shot && age >= hit) { _shot = false; Looses(); } return Vector2.Zero; }
         if (age > hit) return Vector2.Zero;
         // Close the gap before the blade arrives, but never push into the foe.

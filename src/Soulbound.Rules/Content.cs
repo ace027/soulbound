@@ -145,7 +145,7 @@ public sealed class CreatureDef
     public bool GuardsTown { get; set; }
     /// <summary>The faction it serves, whose people take it amiss when it is hurt. Null for all who serve nobody, such as raiders and bandits.</summary>
     public string? Faction { get; set; }
-    /// <summary>What it does when it is nearly beaten: a thinking foe "surrenders" and a beast "flees". Null for what never gives up: constructs, elementals, mindless undead, leaders, the brave, and guards at their post.</summary>
+    /// <summary>What it does when it is nearly beaten: a thinking foe "surrenders", unless it fights on (<see cref="SparingSpec.FightsOnChance"/>). A beast "flees" only where a quest is about it, and otherwise fights to the end. Null for what never gives up: constructs, elementals, mindless undead, leaders, the brave, and guards at their post.</summary>
     public string? GivesUp { get; set; }
     [JsonIgnore] public bool Surrenders => GivesUp == "surrenders";
     /// <summary>The material in its body. Null for creatures the played game hasn't got yet.</summary>
