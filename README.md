@@ -338,21 +338,23 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 
 **To measure a fight:** `--duels=wyvern --trained --skilled --good --gear=rare --longest=400` in the [game](client/game/README.md), with `--knows=` for the skills.
 
-## Titles (rules only)
+## Titles
 
-`data/titles.json` holds all 23 titles and `Titles.cs` what they do. The played game knows Giant Slayer and Monster Hunter with their damage. The rest is rules with tests, first values that nobody has played.
+`data/titles.json` holds all 23 titles and `Titles.cs` what they do. The values are first ones that nobody has played.
 
-- **Every bonus is the 5% that a title may give** (`passiveBonusCap`), and only the title on show gives it. Ask `DamageMultiplier`, `DamageTaken`, `LootChance`, `Speed`, `WillGain`, `StandingGain`, `HintsFrom` and `OathMore` where the number is worked out.
-- **For whoever connects this:** call `Fought` for everybody who was in a fight, whoever struck last, with what was killed and not what was let go. `InStanding` after a standing has changed, `For` when another system sees a `TitleDeed`, and `Marks` whenever a bounty may have come or gone. `AfterFight` stays as it is, but it doesn't know whether others helped, and Giant Slayer is for a foe beaten alone.
+- **Every bonus is the 5% that a title may give** (`passiveBonusCap`), and only the title on show gives it. In the played game it counts for damage, for blows with a tag and a dragon's breath (`Move.Breath`), for materials and for standing. `Speed`, `WillGain`, `HintsFrom` and `OathMore` wait for the step that lets somebody earn those titles.
+- **How they are earned there:** every fight asks `AfterFight` and `Fought`, and every change of standing asks `InStanding` and `Marks` (`LiveStanding.cs`). `LiveCombat.Titled` tells of each new one, also on a shared server. `For` is for other systems that see a `TitleDeed`.
+- **Together:** a boss or a dragonkin counts for everybody who is paid for it, but Giant Slayer is for a foe beaten alone. When several fought, one Monster Hunter among them is enough for the better chance of a material.
+- **Lives from before:** each kind of dragonkin that a life has slain counts as one kill, because it kept the kinds and not the number.
 - **Marks of shame:** Oathbreaker stays for the life, also after a broken Peaceful Vow. Wanted ends with the last bounty. Neither can be hidden, inherited or counted for the soul, and `OnDisplay` names both if a life has both.
 - **`WorldDeeds`:** a deed that counts kinds, lands or places asks for a number or all that this world has. Some worlds have fewer than the six kinds of beasts that Monster Hunter asks for. Bosses are left out of what a world has, but they count when beaten.
 - **What waits:** seven titles name in `waits` the system they need. A test lists them.
 
 ## Soul quests and Soul skills (rules only)
 
-`SoulQuests.cs` counts the 17 quests that a soul works on over many lives, and `SoulSkills.cs` does what the 11 Soul skills say. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/soul.json`.
+`SoulQuests.cs` counts the 17 quests that a soul works on over many lives, and `SoulSkills.cs` does what the 11 Soul skills say. In the played game each life that ends is counted (`SoulQuests.Count`, from `SoulInTheDrift`), but no quest is finished or shown yet, and no Soul skill works. The simulator uses none of it. The numbers are first values that nobody has played, in `data/soul.json`.
 
-- **`SoulStory` has to be saved with the soul**, beside `SoulRecord`. It holds what was counted, what is done, and what the soul has and keeps. Its last four parts are about the life being lived.
+- **`SoulStory` is saved with the soul** (`SoulRecord.Story`, soul format 5). A soul from before keeps the skills of its Codex, and everything else begins at nothing, because nobody wrote down how long its lives were. It holds what was counted, what is done, and what the soul has and keeps. Its last four parts are about the life being lived.
 - **For whoever connects this, in this order:** `SoulEngine.EndLife`, then `SoulQuests.End` with what the life itself doesn't know (`EndedLife`), then in the Drift `AgainFrom`, `Races`, `Offers` and `Check`, then `LifeEngine.Create`, then `SoulSkills.Begin`. What a quest gives already helps the birth that follows. The Drift must refuse to sell an echo of a tier that a free one has taken.
 - **During a life:** `SoulQuests.Evolved` after each evolution, `Learned` for each new skill, `Rank` wherever a rank is asked, `Touch` and `Affinity` for world echoes, `Titles` with the soul's skills. Hand `SoulSkills.Kept` to `RacePowers.FromTheSoul`: those are the two skills of races that a soul keeps. Hand `SoulStory.Races` to every draw and to the odds on the Drift screen.
 - **A life counts after 3 in-game days of its own play**, for quests about lives and deaths. Fusions, forms, echoes and the Codex always count.
@@ -363,17 +365,17 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 
 `Oaths.cs` holds the 16 oaths: who can swear which, what breaks them, what they give and when they count as completed. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/oaths.json`.
 
-- **For whoever connects this:** save `OathRecord` with the life. `Does` before an act that a player chooses: it holds an act that would break an oath back once, with a warning. `Killed` and `Happened` for what can't be held back. `Pass` with the time, `DayEnds` each evening, `Fails` when an oath ends through no fault of the life.
+- **For whoever connects this:** `OathRecord` is saved with the life (format 19). `Does` before an act that a player chooses: it holds an act that would break an oath back once, with a warning. `Killed` and `Happened` for what can't be held back. `Pass` with the time, `DayEnds` each evening, `Fails` when an oath ends through no fault of the life.
 - **What it gives:** multiply affinity by `Affinity` for each tag, never the experience, and the mastery of a technique by `Mastery`. `Needs` halves the deed of a skill, `Counts` and `Opened` lead to the skill that only an oath opens. Two oaths for one thing don't add up.
 - **An oathbreaker**, also of the Peaceful Vow, can't swear again in this life, and `HoldDown` keeps the Dwarf Holds and the Temple of the Dawn at Hostile. Call it after every change of a standing.
 - **At the end of a life:** `Complete` comes just before `SoulEngine.EndLife`, and what it returns goes into `EndedLife`. Unbroken Oath carries those boosts into the next life.
-- **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) aren't built: `Opened` only names them.
+- **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) are in `OathSkills.cs`; `Opened` names the one that an oath opens.
 
 ## Awakening of birthrights (rules only)
 
 `GiftAwakening.cs` holds how a birthright awakens into its stronger form, and what that form does. Nothing in the played game or the simulator uses it yet. The deeds and numbers are first values that nobody has played, in `data/birthrights.json` (`deed`, `awakenedValues`, `awakening`).
 
-- **For whoever connects this:** save `GiftRecord` with the life. Call `Stirred` whenever the birthright does something and `Pass` with the time, so that each in-game day gives mastery. Won fights go to `FightWon`, everything else that a deed counts to `Did`. Ask `Awakens` afterwards: it is true once in a life.
+- **For whoever connects this:** `GiftRecord` is saved with the life (format 19). Call `Stirred` whenever the birthright does something and `Pass` with the time, so that each in-game day gives mastery. Won fights go to `FightWon`, everything else that a deed counts to `Did`. Ask `Awakens` afterwards: it is true once in a life.
 - **Different ones:** a deed names in `each` what has to be a different one, and in `of` what a world may have too little of. Then all that this world has is enough. A test goes through 400 worlds.
 - **Another player** who was beaten counts once in a life, and so do the people of deeds with others.
 - **The stronger forms** of the 21 birthrights that the game has are asked for one by one, such as `BreathsPerFight` or `Joins`. Before it awakens, each answers with what the birthright does already.
@@ -388,7 +390,7 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **`waits`** names what a birthright needs that doesn't exist. Ten have it, and the validator refuses to deal them.
 - **Once a day** means an in-game day of the life's own play. `GiftRecord` keeps count.
 - **Fault Line** rolls its pair at birth (`RollsFault`). **Spell Thief** takes a creature's magic for a plain bolt, because creatures have no weaves.
-- **Save with the life:** the whole `GiftRecord`. Beside counts and days it holds the choice that Crossroads can take back (`GiftChoice`, with the quest as it was), the pieces of Living Workshop (`GiftPiece`, each with the item it belongs to), Treasure Nose's chests, the skill that Long Memory asked about, Fault Line's pairs and Spell Thief's spell.
+- **Saved with the life:** the whole `GiftRecord`. Beside counts and days it holds the choice that Crossroads can take back (`GiftChoice`, with the quest as it was), the pieces of Living Workshop (`GiftPiece`, each with the item it belongs to), Treasure Nose's chests, the skill that Long Memory asked about, Fault Line's pairs and Spell Thief's spell.
 - **Crossroads:** every choice in a quest goes through `GiftPowers.Decides`, so that it can be taken back. That undoes what the choice did to this life, not what the world saw, and a skill earned meanwhile stays.
 - **Second Chance** is asked right after a failure, before the failure costs anything. The caller never asks twice for the same thing.
 - **Familiar Face:** call `Welcomes` right after `Reputation.Begin`, and again at the moment it awakens.

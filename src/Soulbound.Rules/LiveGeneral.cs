@@ -109,18 +109,18 @@ public sealed partial class LiveCombat
     // ---- what reaches it -----------------------------------------------------------------------------
 
     /// <summary>What skills leave of a hit. Where one that every life could learn before has grown into one of these, the better of the two counts.</summary>
-    private double Resisted(double damage, Foe? by, IReadOnlyCollection<string> tags, bool spell)
+    private double Resisted(double damage, Foe? by, IReadOnlyCollection<string> tags, bool spell, bool breath = false)
     {
         var fx = _c.Config.Assumed.SkillEffects; bool Has(string id) => LifeEngine.IsActive(Life, id); var before = 1.0;
         if (tags.Contains("fire") && Has("fire_resistance")) before *= 1 - fx.FireResistanceReduction; if (tags.Contains("ice") && Has("cold_resistance")) before *= 1 - fx.ColdResistanceReduction;
         var left = Math.Min(damage * before, Powers.Struck(damage, tags, spell, !spell, by?.Def.Tier).Damage);
-        Practised(s => s.Resists is { } r && r.Tags.Any(tags.Contains)); return left;
+        Practised(s => s.Resists is { } r && r.Tags.Any(tags.Contains)); return left * Titles.DamageTaken(Life, tags, breath);
     }
 
     /// <summary>What reaches the body of a blow: the part that is a plain blow, and the part that is of the foe's own nature. Few foes strike with both; of most the whole blow is of their nature.</summary>
-    private (double Plain, double OfNature) Reaches(Foe foe, double damage, string[] tags, bool spell)
+    private (double Plain, double OfNature) Reaches(Foe foe, double damage, string[] tags, bool spell, bool breath)
     {
-        double Left(double part, string[] of) => part <= 0 ? 0 : Resisted(part * Life.DamageTakenFrom(of), foe, of, spell);
+        double Left(double part, string[] of) => part <= 0 ? 0 : Resisted(part * Life.DamageTakenFrom(of), foe, of, spell, breath);
         if (spell || _c.Config.Assumed.LiveCreatures.PlainBlows.GetValueOrDefault(foe.Def.Id) is not { } two) return (0, Left(damage, tags));
         return (Left(damage * two.Share, [.. tags.Except(two.Without)]), Left(damage * (1 - two.Share), tags));
     }

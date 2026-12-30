@@ -18,7 +18,7 @@ public partial class Main
         _forgave = life.Counter(Counters.FactionsForgave);
         _fight.Watched = () => _folk.All.Any(p => p.Visible && p.Def != _talk?.Who && p.Position.DistanceTo(_player.Position) < _content.Factions.Rules.WitnessMeters);
         _fight.NearTown = () => !Dungeon.Under(_player.Position) && new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(Land.Town) < Land.TownRadius + _content.Factions.Rules.NearTownMeters;
-        _fight.StandingChanged += OnStanding;
+        _fight.StandingChanged += OnStanding; _fight.Titled += title => { _hud.Titled(title); GD.Print($"Earned the title {title}."); };
     }
 
     /// <summary>One line for the faction it was about, and one for each that now thinks differently of the player.</summary>

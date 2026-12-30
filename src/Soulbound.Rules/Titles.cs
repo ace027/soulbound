@@ -113,6 +113,13 @@ public static class Titles
     /// <summary>The counter for kills of a whole family.</summary>
     public static string Slain(string family) => $"slain_{family}";
 
+    /// <summary>A life from before kills of a family were counted. It still knows the kinds it has slain, and each of them fell at least once.</summary>
+    internal static void Remember(LifeState l)
+    {
+        foreach (var family in l.Content.Titles.Values.Select(t => t.EarnedBy?.Family).OfType<string>().Distinct())
+            if (l.DistinctItems("species")?.Count(id => l.Content.Creatures.TryGetValue(id, out var c) && c.Family == family) is > 0 and var kinds && l.Counter(Slain(family)) < kinds) l.Counters[Slain(family)] = kinds;
+    }
+
     /// <summary>After a standing has changed.</summary>
     public static List<string> InStanding(LifeState l) =>
         EarnAll(l, r => r.HonoredBy is { } many && l.Standings.Values.Count(s => Reputation.TierAt(l.Content.Factions.Rules, s.Now) >= Tier.Honored) >= many);

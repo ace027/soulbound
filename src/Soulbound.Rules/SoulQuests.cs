@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Soulbound.Rules;
 
-// Oaths, Quests, and Titles tab, "Soul quests": goals of a soul that take several lives. Nothing in the played game or the simulator uses this yet.
+// Oaths, Quests, and Titles tab, "Soul quests": goals of a soul that take several lives. The played game counts what each life adds (SoulInTheDrift), but finishes no quest yet. The simulator uses none of it.
 
 /// <summary>Everything in soul.json: the soul quests and the skills that cross over between lives.</summary>
 public sealed class SoulSet
@@ -122,14 +122,20 @@ public static class SoulQuests
     /// </summary>
     public static List<SoulQuestDef> End(SoulRecord soul, SoulStory story, LifeState life, EndedLife how)
     {
-        var c = life.Content; if (story.CountedLives >= soul.Lives) return []; story.CountedLives = soul.Lives;
+        return Count(soul, story, life, how) ? Finish(soul, story, life, _ => true) : [];
+    }
+
+    /// <summary>Only write down what this life adds. Nothing is finished and nothing is given: whatever is full by then is finished by the next <see cref="End"/>. Returns whether it hadn't been counted yet.</summary>
+    public static bool Count(SoulRecord soul, SoulStory story, LifeState life, EndedLife how)
+    {
+        var c = life.Content; if (story.CountedLives >= soul.Lives) return false; story.CountedLives = soul.Lives;
         story.OathsCompleted.Clear(); story.OathsCompleted.AddRange((how.OathsCompleted ?? []).Distinct());
         foreach (var id in life.Skills.Keys.Concat(how.Growth?.UsedUp.Keys ?? Enumerable.Empty<string>())) if (!c.RaceSkills.ById.ContainsKey(id)) story.Known.Add(id);
         foreach (var keeps in RaceSkills.Of(life).Select(s => s.SoulKeeps).OfType<string>()) story.Kept.Add(keeps);
         // A fusion spends several skills for one. What only grew spent one.
         Note(story, SoulTally.Fusions, times: how.Growth?.UsedUp.Values.GroupBy(u => u.Into).Count(g => g.Count() > 1) ?? 0);
         if (Counts(life)) CountLife(story, life, how);
-        return Finish(soul, story, life, _ => true);
+        return true;
     }
 
     private static void CountLife(SoulStory story, LifeState life, EndedLife how)
