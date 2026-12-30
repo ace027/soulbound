@@ -18,6 +18,7 @@
       "required": [
         "levels",
         "cores",
+        "wildCores",
         "inside",
         "living",
         "lonelyLevels",
@@ -47,6 +48,20 @@
           "propertyNames": {
             "pattern": "^[1-5]$"
           },
+          "additionalProperties": {
+            "enum": [
+              "shard",
+              "crystal",
+              "heart"
+            ]
+          }
+        },
+        "wildCores": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[1-5]$"
+          },
+          "minProperties": 5,
           "additionalProperties": {
             "enum": [
               "shard",
@@ -270,7 +285,8 @@
             "findSquare",
             "peacefulFind",
             "seaFish",
-            "snares"
+            "snares",
+            "aroundHome"
           ],
           "additionalProperties": false,
           "properties": {
@@ -285,6 +301,21 @@
                 "around": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "minItems": 2, "maxItems": 2},
                 "apart": {"type": "number", "minimum": 0},
                 "fromWay": {"type": "number", "minimum": 0}
+              }
+            },
+            "aroundHome": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["creature", "level", "count", "x", "z"],
+                "additionalProperties": false,
+                "properties": {
+                  "creature": {"type": "string"},
+                  "level": {"type": "integer", "minimum": 1},
+                  "count": {"type": "integer", "minimum": 1},
+                  "x": {"type": "number"},
+                  "z": {"type": "number"}
+                }
               }
             },
             "groupSquare": {

@@ -60,6 +60,8 @@ public sealed partial class Dungeon : Node3D, Soulbound.World.IDen
     public Creature Guardian => _dwellers.First(d => d.Kind == Kind.Guardian);
     /// <summary>The weakest and the strongest foes in here, for those who ask at the door.</summary>
     public (int Least, int Most) Levels => (_dwellers.Min(d => d.Foe.Level), _dwellers.Max(d => d.Foe.Level));
+    /// <summary>Whether this life is no match for somebody in there, by the same rule as at every other dungeon's door.</summary>
+    public bool TooStrong(LifeState life) => _dwellers.Any(d => Combat.TooStrong(life, d.Foe));
     /// <summary>Under the old ruin, or in one of the dens of the seed, which lie far deeper.</summary>
     public static bool Under(Vector3 p) => In(p) || p.Y < Den.Depth / 2;
     /// <summary>In this dungeon.</summary>
