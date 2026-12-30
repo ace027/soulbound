@@ -400,7 +400,7 @@ public sealed class Fighter : IRival
         foreach (var b in _region.Beasts.Where(b => Hits(b, place, yaw, _region.Map.Player.SwingReach + (float)Fight.Reach - 0.6f)).ToList())
         {
             var damage = 0.0; Do(() => damage = Fight.SwingLands(b.Foe, Flat.Off(b.Yaw, place - b.At))); if (damage <= 0) continue;
-            Struck(b, damage, swing.Step, "", place, swing.Staggers, counter: swing.Counter);
+            Struck(b, damage, swing.Step, "", place, Fight.SwingThrew, counter: swing.Counter);
         }
     }
 

@@ -54,6 +54,9 @@ public sealed class Chart
     }
 }
 
+/// <summary>Where the leylines lead from the shrine the player stands at, and what a journey takes.</summary>
+public sealed record Journeys(IReadOnlyList<(string Id, string Name)> To, double Motes, double Seconds, Action<string> Go);
+
 /// <summary>The map of this life's world: what it has seen, the names it has found, and what the towns say about the next ones. North is up.</summary>
 public partial class MapScreen : CanvasLayer
 {
@@ -66,12 +69,13 @@ public partial class MapScreen : CanvasLayer
     internal string Side => string.Join(" | ", _side.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text));
     internal Sheet Paper => _sheet;
 
-    public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place)
+    public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place, Journeys? journeys = null)
     {
         _content = content; Layer = 4; Ui.Fill(this, new ColorRect { Color = new Color("05070d") with { A = 0.88f } }); var all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var here = land.There(at.X, at.Z); _sheet = new Sheet(content, land, chart, life, chart.At(here.X, here.Z), yaw); Ui.Fill(all, _sheet, 24); _sheet.OffsetRight = -324; _sheet.OffsetTop = 24;
         _side = Hud.Stack<VBoxContainer>(10); var title = Hud.Text(Hud.Title, 28, Hud.Ink); title.Text = Say("title"); _side.AddChild(title); _side.AddChild(Ui.Para(Say("here", place), Hud.Ink, 16));
-        var signs = chart.Map.Signs(life).GroupBy(s => s.From).OrderBy(g => (chart.At(g.Key.X, g.Key.Z) - chart.At(here.X, here.Z)).Length()).Take(3).ToList(); if (signs.Count > 0) _side.AddChild(Ui.Header(Say("roads"), Hud.Gold));
+        if (journeys is not null) Offer(journeys);
+        var signs = journeys is not null ? [] : chart.Map.Signs(life).GroupBy(s => s.From).OrderBy(g => (chart.At(g.Key.X, g.Key.Z) - chart.At(here.X, here.Z)).Length()).Take(3).ToList(); if (signs.Count > 0) _side.AddChild(Ui.Header(Say("roads"), Hud.Gold));
         foreach (var town in signs)
         {
             _side.AddChild(Ui.Para(Say("from", Areas.PlaceName(content, town.Key.Id)), Hud.Ink, 15));
@@ -81,6 +85,14 @@ public partial class MapScreen : CanvasLayer
         foreach (var l in _side.FindChildren("*", "Label", true, false).Cast<Label>()) { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(268, 0); }
         Ui.Pin(all, _side, 1, 0, new Vector2(-300, 40), new Vector2(276, 640));
     }
+
+    /// <summary>The shrines this life has visited, for whoever stands at one.</summary>
+    private void Offer(Journeys j)
+    {
+        _side.AddChild(Ui.Header(Ui.Word(_content, "ley.title"), Hud.Gold)); _side.AddChild(Ui.Para(j.To.Count == 0 ? Ui.Word(_content, "ley.none") : Ui.Word(_content, "ley.price", j.Motes, j.Seconds), new Color("dde3f0"), 14));
+        foreach (var (id, name) in j.To) { var b = Ui.Button(name, false, () => j.Go(id)); _side.AddChild(b); Ways[id] = b; } Ways.Values.FirstOrDefault()?.CallDeferred(Control.MethodName.GrabFocus);
+    }
+    internal Dictionary<string, Button> Ways { get; } = [];
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"map.{key}", with);
     public void Close() => Closed?.Invoke();

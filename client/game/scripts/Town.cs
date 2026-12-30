@@ -10,8 +10,6 @@ public sealed partial class Town : Node3D
 {
     /// <summary>Which way the old ruin faces, in degrees.</summary>
     public const float RuinTurn = 61;
-    private readonly Dictionary<string, PackedScene> _models = [];
-    private readonly Dictionary<Mesh, Shape3D> _shapes = [];
     private readonly List<(OmniLight3D Light, float Strength)> _lamps = [];
     private readonly List<Node3D> _sails = [];
     private readonly RandomNumberGenerator _rng = new() { Seed = 77 };
@@ -112,7 +110,7 @@ public sealed partial class Town : Node3D
     private void Lamp(Vector2 at)
     {
         var post = Put("lamp_post", at, _rng.RandfRange(0, 360));
-        var light = new OmniLight3D { Position = new Vector3(0, 2.95f, 0), LightColor = new Color("ffc873"), OmniRange = 7.5f, OmniAttenuation = 1.2f, DistanceFadeEnabled = true, DistanceFadeBegin = 70, DistanceFadeLength = 25, Visible = false };
+        var light = Masonry.LampLight();
         post.AddChild(light); _lamps.Add((light, 0.8f));
     }
 
@@ -129,28 +127,9 @@ public sealed partial class Town : Node3D
 
     private Node3D Put(string model, Vector2 at, float turn, float? height = null)
     {
-        if (!_models.TryGetValue(model, out var scene)) _models[model] = scene = GD.Load<PackedScene>($"res://models/{model}.glb");
-        var node = scene.Instantiate<Node3D>(); AddChild(node); var big = 0f;
-        // Some houses' shutters are named after the cloth whose color they share.
-        var house = model.StartsWith("house") || model is "shop" or "inn"; Func<string, string>? wooden = house ? n => n == "t_cloth_teal" || model != "shop" && n == "t_cloth_red" ? n.Replace("cloth", "shutter") : n : null;
-        foreach (var part in Look.Dress(node, wooden))
-        {
-            var box = part.GetAabb(); big = Math.Max(big, Math.Max(box.Size.X, box.Size.Z) / 2);
-            if (big < 3) part.VisibilityRangeEnd = 190;
-            if (part.Name.ToString().StartsWith("sails")) continue;
-            if (!_shapes.TryGetValue(part.Mesh, out var shape)) _shapes[part.Mesh] = shape = part.Mesh.CreateTrimeshShape();
-            var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; body.AddChild(new CollisionShape3D { Shape = shape }); part.AddChild(body);
-        }
-        node.Position = new Vector3(at.X, height ?? Lowest(at, Math.Min(big, 4)), at.Y); node.RotationDegrees = new Vector3(0, turn, 0);
+        var (node, big) = _world.Masonry.Raise(this, model);
+        node.Position = new Vector3(at.X, height ?? Masonry.Lowest(_world, at, Math.Min(big, 4)), at.Y); node.RotationDegrees = new Vector3(0, turn, 0);
         if (model != "bunting") _world.Block(at, big * (model is "wall" or "fence" ? 0.5f : 0.95f));
         return node;
-    }
-
-    /// <summary>Stand on the lowest ground under the corners, so nothing floats on a slope.</summary>
-    private float Lowest(Vector2 at, float reach)
-    {
-        var low = _world.Height(at.X, at.Y); if (reach < 1.2f) return low;
-        for (var i = 0; i < 8; i++) { var p = at + Vector2.FromAngle(i * Mathf.Tau / 8) * reach; low = Math.Min(low, _world.Height(p.X, p.Y)); }
-        return low;
     }
 }

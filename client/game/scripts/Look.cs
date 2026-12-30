@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Soulbound.Game;
@@ -32,6 +33,31 @@ public static class Look
         }
         return parts;
     }
+
+    private static readonly string[] OfItsOwn = ["toon_alive", "figure", "figure_eye", "figure_outline", "face", "jelly", "wisp", "crystal"];
+    /// <summary>How many parts have a setting of their own, such as the flash. The engine has room for 4,096 and draws the rest wrongly. The second number adds those that wear the still toon look. For the tests.</summary>
+    internal static (int Own, int Still) Counted(Node root)
+    {
+        var shaders = Array.ConvertAll(OfItsOwn, Shader); bool Wears(Material? m, Predicate<Shader> what) { for (; m is not null; m = m.NextPass) if (m is ShaderMaterial s && what(s.Shader)) return true; return false; }
+        int own = 0, still = 0; foreach (var node in root.FindChildren("*", "GeometryInstance3D", true, false).Cast<GeometryInstance3D>())
+        {
+            var mesh = (node as MeshInstance3D)?.Mesh ?? (node as MultiMeshInstance3D)?.Multimesh?.Mesh ?? (node as GpuParticles3D)?.DrawPass1; var all = new List<Material?> { node.MaterialOverride }; for (var i = 0; node.MaterialOverride is null && mesh is not null && i < mesh.GetSurfaceCount(); i++) all.Add((node as MeshInstance3D)?.GetSurfaceOverrideMaterial(i) ?? mesh.SurfaceGetMaterial(i));
+            if (all.Exists(m => Wears(m, s => Array.IndexOf(shaders, s) >= 0))) own++; else if (all.Exists(m => Wears(m, s => s == Shader("toon")))) still++;
+        }
+        return (own, still);
+    }
+
+    private static readonly Dictionary<Material, Material> Living = new();
+
+    /// <summary>The same look for a part of a body, which lights up when a blow lands. Only bodies get it, because the engine has room for about 4,000 such parts.</summary>
+    public static Material Alive(Material look)
+    {
+        if (look is not ShaderMaterial still || still.Shader != Shader("toon")) return look;
+        if (!Living.TryGetValue(look, out var alive)) { var made = (ShaderMaterial)still.Duplicate(); made.Shader = Shader("toon_alive"); Living[look] = alive = made; } return alive;
+    }
+
+    /// <summary>Give every part of a body the look that can flash.</summary>
+    public static void Quicken(IEnumerable<MeshInstance3D> parts) { foreach (var part in parts) for (var i = 0; i < part.GetSurfaceOverrideMaterialCount(); i++) if (part.GetSurfaceOverrideMaterial(i) is { } look) part.SetSurfaceOverrideMaterial(i, Alive(look)); }
 
     public static Material For(string name, Color color, Texture2D? picture = null)
     {

@@ -569,6 +569,12 @@
       "seenMeters": 8,
       "tags": ["trickery"]
     },
+    "leylines": {
+      "_comment": "World tab, Leyline travel. First values, not yet played: ten motes, or as much Resonance, for five seconds of standing still at a shrine.",
+      "motes": 10,
+      "seconds": 5,
+      "visitMeters": 4
+    },
     "defeatCondition": {
       "_comment": "Numbers tab, 'Defeat' in conditions: any win in a party of 3 or fewer where the player dealt at least 20% of the damage. Gates the Defeat-style counters (elite_kills, champion_kills). duels_won stays solo by definition.",
       "maxPartySize": 3,

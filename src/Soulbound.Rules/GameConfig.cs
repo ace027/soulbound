@@ -45,6 +45,7 @@ public sealed class SpecConfig
     public StealthSpec Stealth { get; set; } = new();
     public TamingSpec Taming { get; set; } = new();
     public TrapSpec Traps { get; set; } = new();
+    public LeylineSpec Leylines { get; set; } = new();
     public SparingSpec Sparing { get; set; } = new();
     public DefeatConditionConfig DefeatCondition { get; set; } = new();
     public Dictionary<string, double> RarityDrawWeights { get; set; } = new();

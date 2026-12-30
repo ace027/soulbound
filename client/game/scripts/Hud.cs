@@ -215,6 +215,7 @@ public partial class Hud : CanvasLayer
         if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
         if (Stealing is { } theft) { Doing(theft, fight.StealingShare); return; }
+        if (fight.LeyTo is { } shrine) { Doing(Ui("ley.going", Main.ShrineName(_content, shrine)), fight.LeyShare); return; }
         if (fight.Handling is { } trap) { Doing(Ui(fight.Lifting ? "trap.lifting" : "trap.laying", _content.Name("material", trap.Material)), fight.HandlingShare); return; }
         if (fight.Work is { } work) { Doing(Ui("craft.at_work", work.Gear is { } g ? Things.Name(_content, g) : _content.Name("material", work.Makes)), fight.WorkShare(work)); return; }
         if (fight.Repairing is { } mended) { Doing(Ui("craft.repairing", Things.Name(_content, mended)), fight.RepairShare); return; }
@@ -281,7 +282,7 @@ public partial class Hud : CanvasLayer
     public void BornHolding(string birthright) => _told.Enqueue((Ui("chronicle"), Ui("birth.held", _content.Name("birthright", birthright)), "", BirthrightCards.Effect(_content, birthright)));
 
     /// <summary>Show the way to a place. The angle is from straight ahead, to the right.</summary>
-    public void Point(string place, float meters, float angle) { _way.Visible = true; _arrow.Rotation = angle; _wayText.Text = Ui("gift.wayfinder", Ui(place), $"{meters:0}"); }
+    public void Point(string name, float meters, float angle) { _way.Visible = true; _arrow.Rotation = angle; _wayText.Text = Ui("gift.wayfinder", name, $"{meters:0}"); }
 
     /// <summary>The words beside the arrow, for the tests.</summary>
     internal string Way => _wayText.Text;

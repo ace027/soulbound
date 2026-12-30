@@ -51,7 +51,7 @@ public partial class Main
     /// <summary>Tell the rules where the player is. Called right before time moves on.</summary>
     private void LookAround()
     {
-        _fight.Sheltered = _world.Below is null && (World.Shelter(_player.Position) || _inATown);
+        _fight.Sheltered = _world.Below is null && (World.Shelter(_player.Position) || _inATown || _world.AtShrine(_player.Position));
         _fight.Outside = new Surroundings(Areas.HazardsAt(_content, _fight.Region.Id), _fight.Region.DangerTier, Safe: _fight.Sheltered || _world.Below is not null, Aside: !_spot.Visible || !_spot.Reaches(_player.Position));
     }
 

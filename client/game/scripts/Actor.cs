@@ -34,7 +34,7 @@ public abstract partial class Actor : Node3D
     {
         World = world;
         Model = Scene(model).Instantiate<Node3D>(); AddChild(_stage); _stage.AddChild(Model);
-        _parts = Look.Dress(Model);
+        _parts = Look.Dress(Model); Look.Quicken(_parts);
         _clips = (AnimationPlayer)Model.FindChild("AnimationPlayer", true, false); Bones = (Skeleton3D)Model.FindChild("Skeleton3D", true, false);
         foreach (var loop in loops) { _loops.Add(loop); _clips.GetAnimation(loop).LoopMode = Animation.LoopModeEnum.Linear; }
     }
