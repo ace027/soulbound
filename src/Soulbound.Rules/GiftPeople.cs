@@ -34,17 +34,6 @@ public sealed partial class GiftPowers
 
     // ---- Honeyed Words -----------------------------------------------------------------------------------------
 
-    /// <summary>What stalls and repairs cost it, as <see cref="GeneralPowers.Buys"/>. With Honeyed Words those who are wary ask no more than of somebody they trust.</summary>
-    public double Buys => skills.Buys * (Is("silver_tongue") && Reputation.TierOf(life, Reputation.TownRuler) == Tier.Wary ? 1 / (1 + _c.Factions.Rules.Wary) : 1);
-    /// <summary>What a person thinks of it, as <see cref="People.Regard"/>. With Honeyed Words everybody starts out with a better opinion.</summary>
-    public int Regard(PersonDef p) => People.Regard(life, p) + (Is("silver_tongue") ? (int)V("regard") : 0);
-    public Feeling Feels(PersonDef p) => People.FeelsAt(_c, Regard(p));
-    /// <summary>The chance of a request, as <see cref="GeneralPowers.Chance"/>, with what this person thinks of it.</summary>
-    public int Chance(PersonDef p, RequestDef request, MannerDef manner)
-    {
-        if (!Is("silver_tongue") || manner.Kind == "threat") return skills.Chance(p, request, manner); var r = _c.People.Rules.Request; int For(Feeling f) => f switch { Feeling.CloseFriend => r.CloseFriend, Feeling.Friend => r.Friend, _ => 0 };
-        return People.Chance(life, p, request, manner, skills.Persuades(manner.Kind) + For(Feels(p)) - For(People.Feels(life, p)));
-    }
     /// <summary>The chance in percent to talk this foe out of the fight, as <see cref="GeneralPowers.TalksDown"/>. Awakened, once a day also without the skill Silver Tongue, or while that has to wait.</summary>
     public int? TalksDown(Foe foe, double meters, double since = double.PositiveInfinity)
     {

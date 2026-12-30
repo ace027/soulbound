@@ -46,4 +46,9 @@ public sealed partial class LiveCombat
     }
     /// <summary>The player gives a piece that has a level its name.</summary>
     public ItemUse Names(Gear g, string name) => !AtPeace ? ItemUse.NotNow : Life.Belongings?.All.Contains(g) != true || !Gifts.Names(g, GiftPowers.Clean(name)) ? ItemUse.NotHere : ItemUse.Done;
+
+    // ---- Honeyed Words ----------------------------------------------------------------------------------------
+
+    /// <summary>A fight that words have ended: with a foe, or with a band of a quest that would have had to be fought.</summary>
+    private void GiftTalkedOut(Foe? foe) { if (Mirrors || !Holds("silver_tongue")) return; PracticeGift(); GiftDid("silver_tongue", foe: foe); }
 }
