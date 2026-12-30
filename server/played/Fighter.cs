@@ -468,7 +468,7 @@ public sealed class Fighter : IRival
         if (!may) return false; Do(() => Fight.UseGift(target?.Foe));
         if (use == GiftUse.SetAnchor) _anchor = from;
         if (use == GiftUse.Duel) target!.Mind.Provoke(this);
-        if (use is GiftUse.Mark or GiftUse.Duel or GiftUse.SetAnchor) return true;
+        if (use is GiftUse.Mark or GiftUse.Duel or GiftUse.SetAnchor or GiftUse.Hands) return true;
         if (use == GiftUse.Blink && Through(from, p.To) is { } passed) Fight.BlinkedThrough(passed.Foe);
         if (use == GiftUse.Swap) target!.Mind.MoveTo(_region.Map.Land.On(from));
         // Whoever stands there moves the body out of its own. And a long frame walks on after the press, so the way since the last step still counts.

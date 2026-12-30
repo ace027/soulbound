@@ -114,7 +114,7 @@ public sealed partial class LiveCombat
         var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace, critical: strike.Critical); strike.Critical = CriticalBlow;
         Used(strike.Id, fromItem, !foe.Alive); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
         if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe);
-        return damage;
+        return spell ? damage : damage + GiftRepeats(foe, power * AtOnce(skill) * critical, IgnoresArmor(strike.Id));
     }
 
     /// <summary>Light bursts from the player over everyone near.</summary>

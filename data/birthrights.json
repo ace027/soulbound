@@ -55,7 +55,7 @@
     {"id": "second_chance", "number": 552, "group": "fate", "rarity": "common", "values": {"perDay": 1}, "deed": {"times": 10}, "awakenedValues": {"perDay": 3}},
     {"id": "crossroads", "number": 553, "group": "fate", "rarity": "rare", "deed": {"times": 15}},
     {"id": "rewind", "number": 554, "group": "fate", "rarity": "rare", "active": true, "playable": true, "values": {"seconds": 4}, "deed": {"times": 10, "values": {"gaveBack": 0.25}}},
-    {"id": "loaded_dice", "number": 555, "group": "fate", "rarity": "fabled", "values": {"perDay": 1}, "deed": {"times": 10}, "awakenedValues": {"perDay": 2}},
+    {"id": "loaded_dice", "number": 555, "group": "fate", "rarity": "fabled", "active": true, "values": {"perDay": 1}, "deed": {"times": 10}, "awakenedValues": {"perDay": 2}},
     {"id": "silver_tongue", "number": 556, "group": "bonds", "rarity": "common", "values": {"regard": 3}, "deed": {"times": 10}, "awakenedValues": {"perDay": 1}},
     {"id": "kindred_spirit", "number": 557, "group": "bonds", "rarity": "common", "values": {"meters": 15, "faster": 0.1}, "deed": {"times": 30, "foe": true}},
     {"id": "beast_friend", "number": 558, "group": "bonds", "rarity": "common", "playable": true, "drawnBy": [{"affinity": "beast"}], "deed": {"times": 3, "each": "kind", "of": "beasts"}, "awakenedValues": {"backAfterDays": 1}},

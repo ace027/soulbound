@@ -23,6 +23,25 @@ public sealed partial class LiveCombat
     /// <summary>A shot has landed, or a blow by hand.</summary>
     private void GiftShot(Foe foe, Swing swing) { if (Mirrors || !swing.Shot || !Holds("steady_hands")) return; PracticeGift(); if (!foe.Alive) _shotDown.Add(foe); }
 
+    // ---- Hundred Hands -----------------------------------------------------------------------------------------
+
+    /// <summary>For how many seconds techniques still repeat.</summary>
+    public double HandsSecondsLeft => Gifts.HandsLeft(Time);
+    /// <summary>A technique has landed. While Hundred Hands work it lands once more, at once and on the same foe. That costs nothing, gives no Will and teaches nothing, and it leaves nothing on the foe. Returns the damage.</summary>
+    private double GiftRepeats(Foe foe, double power, bool ignoresArmor)
+    {
+        var share = Gifts.RepeatShare(Time); if (share <= 0) return 0; var damage = foe.Alive ? Deal(foe, power * share, 0, blow: false, ignoresArmor: ignoresArmor, lingers: true) : 0;
+        if (damage > 0) Repeated?.Invoke(foe, damage); if (!foe.Alive && foe.Def.Tier == "champion") GiftDid("hundred_hands", foe: foe); return damage;
+    }
+    /// <summary>A technique has landed a second time by itself.</summary>
+    public event Action<Foe, double>? Repeated;
+
+    // ---- Loaded Dice -------------------------------------------------------------------------------------------
+
+    /// <summary>Which roll the dice are set for. The key goes from one to the next, and the choice is used up only when that roll comes.</summary>
+    public LuckFor DiceFor { get; private set; }
+    private bool ChosenHit() { if (DiceFor != LuckFor.Hit || !Gifts.ChoosesCritical()) return false; DiceFor = LuckFor.Nothing; GiftDid("loaded_dice"); return true; }
+
     // ---- Thick Blood -------------------------------------------------------------------------------------------
 
     private double GiftSuffers(string effect, double damage) { var left = Gifts.Suffers(effect, damage, double.PositiveInfinity); if (left < damage) GiftStirs(); return left; }
@@ -58,5 +77,5 @@ public sealed partial class LiveCombat
         if (_result.HitBy.Count == 0) foreach (var foe in _shotDown.Where(foes.Contains)) GiftDid("steady_hands", foe: foe);
     }
 
-    private void KeepMoreGifts(Keeper k) { k.All(_shotDown, k.Who); _piercedAt = k.It(_piercedAt); _goodAtEnd = k.It(_goodAtEnd); }
+    private void KeepMoreGifts(Keeper k) { k.All(_shotDown, k.Who); _piercedAt = k.It(_piercedAt); _goodAtEnd = k.It(_goodAtEnd); Gifts.Keep(k); }
 }
