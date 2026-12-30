@@ -85,8 +85,9 @@ public class InteractionTests
     [Fact]
     public void ControlThatNeverEndsIsFoundAndControlThatFadesIsNot()
     {
-        var staggers = new TraitMove("motes", 1, 1) { Power = 8, AtOnce = 1, StaggerSeconds = 3 }; Assert.Contains("held", Broken(Active("a", "basic", staggers)));
-        // Every further stun on the same foe is shorter, until none takes hold.
+        // Every further stagger or stun on the same foe is shorter, until none takes hold. Only one that is far too long to begin with holds a foe all the time.
+        TraitMove Staggers(double seconds) => new("motes", 1, 1) { Power = 8, AtOnce = 1, StaggerSeconds = seconds };
+        Assert.DoesNotContain("held", Broken(Active("a", "basic", Staggers(3)))); Assert.Contains("held", Broken(Active("a", "basic", Staggers(200))));
         var stuns = new TraitMove("motes", 1, 1) { Power = 8, AtOnce = 1, Statuses = [new("stun", 2, 0, 1, false)] }; Assert.DoesNotContain("held", Broken(Active("a", "basic", stuns)));
     }
 

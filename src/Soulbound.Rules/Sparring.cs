@@ -207,7 +207,8 @@ public static class Sparring
         private bool Holds(TraitMove m)
         {
             var f = _foes[0]; if (f.Next > _now + _beat) return false; var s = _c.Config.Spec.Status;
-            return m.StaggerSeconds > 0 || m.Statuses.Any(x => s.Effects[x.Status] is { Helpless: true } e && !e.NotOn.Contains(f.Foe.Def.Tier) && (f.Ails.Controls < s.ControlShares.Length || _now >= f.Ails.ControlEnds + s.ControlClearsSeconds));
+            return (f.Ails.Controls < s.ControlShares.Length || _now >= f.Ails.ControlEnds + s.ControlClearsSeconds)
+                && (m.StaggerSeconds > 0 || m.Statuses.Any(x => s.Effects[x.Status] is { Helpless: true } e && !e.NotOn.Contains(f.Foe.Def.Tier)));
         }
 
         private bool Affords(TraitMove m)
@@ -231,7 +232,7 @@ public static class Sparring
         {
             Hurt(f, power, ignores, m?.Mark is { } aspect ? (aspect, m.Power) : null, false, true, drains); _will = Math.Min(_me.Will, _will + (_me.Spirit ? 0 : _c.Config.Spec.Will.Hit * (1 + More("will")))); if (m is null) return;
             foreach (var s in m.Statuses.Where(s => !_c.Config.Spec.Status.Effects.GetValueOrDefault(s.Status)?.NotOn.Contains(f.Foe.Def.Tier) ?? false)) Ails(f, s.Status, s.Power * (1 + More("damage")), s.Stacks, s.Seconds);
-            if (m.StaggerSeconds > 0) f.Next = Math.Max(f.Next, _now + m.StaggerSeconds);
+            if (m.StaggerSeconds > 0 && f.Ails.Stagger(_c.Config.Spec.Status, _now, m.StaggerSeconds) is > 0 and var held) f.Next = Math.Max(f.Next, _now + held);
         }
 
         private void Ails(Target f, string status, double power, int stacks = 1, double? seconds = null)

@@ -78,10 +78,12 @@ public sealed partial class Mind
 
     /// <summary>Knocked off balance: whatever it was about to do doesn't happen. A spell already in the air still arrives.</summary>
     /// <param name="ago">Seconds since it was.</param>
-    public void Stagger(float ago = 0)
+    /// <param name="seconds">For how long in all. A skill's gets shorter the more often it is used, any other always holds the whole time.</param>
+    public void Stagger(float ago = 0, float? seconds = null)
     {
         if (!Solid || Foe.GaveUp || Mood == Mood.Strike && !_struck && !_move.Melee) return;
-        _held = false; Mood = Mood.Stagger; _timer = (float)_around.Content.Config.Assumed.LiveCombat.StaggerSeconds - ago; Marked = false; _body.Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer);
+        var left = Math.Max(0.05f, (seconds ?? (float)_around.Content.Config.Assumed.LiveCombat.StaggerSeconds) - ago); if (Mood == Mood.Stagger && !_held) left = Math.Max(left, _timer);   // a short one never ends a longer one early
+        _held = false; Mood = Mood.Stagger; _timer = left; Marked = false; _body.Show(Kind.Daze, 0.03f, Kind.DazeSeconds / _timer);
     }
 
     /// <summary>Stunned, asleep or afraid: it does nothing, or runs from the player. The blow it was making doesn't come, but a spell already in the air still arrives.</summary>
