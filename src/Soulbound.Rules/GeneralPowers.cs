@@ -36,7 +36,7 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
     /// <summary>What a technique from the catalog does with this kind of weapon in hand. Null if this life doesn't have it, or it is none.</summary>
     public TechniquePlan? Technique(string id, string family) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? GeneralSkills.Technique(_c, s, family, FavorsAll(family)) : null;
     /// <summary>What a spell from the catalog does and costs. Its price for this life is <see cref="Motes"/>.</summary>
-    public SpellPlan? Spell(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s && GeneralSkills.Spell(_c, s, s.Weave is { } w ? Woven(w, s.Tier) : null) is { } plan ? plan with { Stability = Stability(plan.Stability) } : null;
+    public SpellPlan? Spell(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s && GeneralSkills.Spell(_c, s, s.Weave is { } w ? Woven(w, s.Tier) : null, PureMost) is { } plan ? plan with { Stability = Stability(plan.Stability) } : null;
     /// <summary>Whether it holds what a skill needs.</summary>
     public static bool Holds(GeneralSkillDef s, string family, bool shield) => s.Holding switch { null => true, "shield" => shield, var need => need == family };
 
@@ -246,14 +246,22 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
     /// <param name="since">Seconds since the last one that it talked out of a fight.</param>
     public int? TalksDown(Foe foe, double meters, double since = double.PositiveInfinity)
     {
-        if (All(s => s.TalksDown).FirstOrDefault() is not { } t || meters > t.Meters || since < t.WaitSeconds || foe is not { Alive: true, GaveUp: false, Person: null } || foe.Def.IsBoss || !foe.Def.Surrenders || !t.Tiers.Contains(foe.Def.Tier) || foe.Hp < foe.MaxHp) return null;
+        if (Talks is not { } t || meters > t.Meters || since < t.WaitSeconds || foe is not { Alive: true, GaveUp: false, Person: null } || foe.Def.IsBoss || !foe.Def.Surrenders || !t.Tiers.Contains(foe.Def.Tier) || foe.Hp < foe.MaxHp) return null;
         var r = _c.People.Rules.Request; return Math.Clamp(r.Start - r.Size[t.Size] + Persuades(null), r.Lowest, r.Highest);
     }
+
+    /// <summary>Whether anybody is frightened just by coming near.</summary>
+    public bool Frightful => race.Skills.Any(s => s.Clang is not null) || Skills.Any(s => s.Clang is not null);
+    private GeneralTalks? Talks => All(s => s.TalksDown).FirstOrDefault();
+    public double TalkSeconds => Talks?.Seconds ?? 0;
+
+    /// <summary>The shout that a place on the bar stands for: a skill for people that frightens, also under the name of what it has grown into.</summary>
+    public GeneralSkillDef? Shout(string id) => Skills.FirstOrDefault(s => s is { Kind: "social", Frightens: not null } && Grown(s.Id) == id);
 
     /// <summary>What a foe suffers as it comes this near for the first time in a fight, from its skills or its race. Two of them don't add up.</summary>
     /// <param name="reached">What <see cref="AreaReach"/> says about it.</param>
     public (string Status, double Seconds)? Dreads(Foe foe, double meters, bool reached) =>
-        race.Clang(foe.Def, meters) ?? (Skills.FirstOrDefault(s => s.Clang is { } x && meters <= x.Meters && GeneralSkills.Cows(s, foe, life.LifeLevel, reached))?.Clang is { } c ? (c.Status, c.Seconds) : null);
+        race.Clang(foe.Def, meters) ?? (Skills.FirstOrDefault(s => s.Clang is { } x && meters <= x.Meters && GeneralSkills.Cows(s, x, foe, life.LifeLevel, reached))?.Clang is { } c ? (c.Status, c.Seconds) : null);
 
     // ---- leading ---------------------------------------------------------------------------------------------------
 

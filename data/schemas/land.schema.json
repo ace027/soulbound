@@ -36,6 +36,8 @@
         "cavesInSystem",
         "dungeonsAtStart",
         "dungeonsAtMost",
+        "dungeonGrowsEveryDays",
+        "brokenCoreLifts",
         "rich",
         "poor",
         "aetherVariance",
@@ -128,6 +130,15 @@
         "dungeonsAtMost": {
           "type": "integer",
           "minimum": 1
+        },
+        "dungeonGrowsEveryDays": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "brokenCoreLifts": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         },
         "rich": {
           "type": "number",
@@ -258,7 +269,8 @@
           "rich",
           "poor",
           "tiers",
-          "areas"
+          "areas",
+          "dens"
         ],
         "additionalProperties": false,
         "properties": {
@@ -364,6 +376,16 @@
             "maxItems": 5
           },
           "areas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "uniqueItems": true,
+            "minItems": 5,
+            "maxItems": 5
+          },
+          "dens": {
             "type": "array",
             "items": {
               "type": "string",

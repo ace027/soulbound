@@ -127,6 +127,7 @@ public sealed class GiftAwakening(LifeState life, GiftRecord record)
         ["damageTypes"] = (c, w) => WorldDeeds.Creatures(c, w).Select(Birthrights.DamageType).Distinct().Count(),
         ["beasts"] = (c, w) => WorldDeeds.Creatures(c, w).Count(x => c.Config.Spec.Taming.Beasts.ContainsKey(x.Id)),
         ["meats"] = (c, w) => WorldDeeds.Creatures(c, w).Select(x => x.Meat ?? x.PlayedMeat).OfType<string>().Distinct().Count(),
+        ["casters"] = (c, w) => WorldDeeds.Creatures(c, w).Count(x => x is { Power: "magic" or "astral", Behavior: "caster" or "controller", Tier: not "calamity" }),
         ["potions"] = Potions,
         ["factions"] = (c, w) => c.Lands.FactionsOf(w).Count(),
     };
@@ -196,7 +197,7 @@ public sealed class GiftAwakening(LifeState life, GiftRecord record)
 
     /// <summary>The highest spot of a land that a road, a trail or one of its places leads to. Peaks that nobody can climb don't count. This looks at every path of the world, so ask once for each land.</summary>
     public static double Highest(WorldGround ground, string land) =>
-        ground.Ways.SelectMany(w => w.Line).Select(p => (p.X, p.Z)).Concat(ground.Places.Where(p => p.Land == land).Select(p => (p.X, p.Z))).Where(p => ground.LandAt(p.X, p.Z) == land && ground.Standable(p.X, p.Z)).Max(p => ground.Height(p.X, p.Z));
+        ground.Ways.SelectMany(w => w.Line).Select(p => (p.X, p.Z)).Concat(ground.Places.Where(p => p.Land == land && ground.Ways.Any(w => w.From == p.Id || w.To == p.Id)).Select(p => (p.X, p.Z))).Where(p => ground.LandAt(p.X, p.Z) == land && ground.Standable(p.X, p.Z)).Max(p => ground.Height(p.X, p.Z));
 
     /// <summary>Featherstep: whether someone at this height stands on the highest place of a land. Whoever found a way higher up does so too.</summary>
     public bool OnTop(double height, double highest) => Def is { Id: "featherstep" } def && height >= highest - def.Deed.Values["withinMeters"];

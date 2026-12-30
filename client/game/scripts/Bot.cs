@@ -23,6 +23,9 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     /// <summary>It goes the same way without seeing the weak spot, to tell what the skill does from what walking does.</summary>
     public bool Circles { get; set; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--circles") >= 0;
     private float _circles;
+    /// <summary>A caster without motes for a bolt runs around its foe until it has them, in place of striking. For measuring what a place gives a Hollow Core.</summary>
+    public bool Roams { get; set; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--roams") >= 0;
+    private static bool Dry(LiveCombat fight) { var bolts = false; foreach (var id in fight.SkillBar) if (fight.IsBolt(id)) { if (fight.CanPay(id)) return false; bolts = true; } return bolts; }
     private Vector3? Around(Player me, LiveCombat fight, Creature foe)
     {
         if (!Circles && !(Flanks && fight.Powers.SeesWeakSpots) || (_circles += 1 / 60f) > 1) return null;   // a second at most for each blow: some turn as fast as it runs
@@ -30,7 +33,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         var from = me.Position - foe.Position; from.Y = 0; var way = from.Normalized().Rotated(Vector3.Up, 1.57f); var turned = foe.AroundFace(me.Position + way * 0.2f) - foe.AroundFace(me.Position); if (Mathf.Abs(turned) > 180) turned = -turned; return Mathf.Sign(turned) == Mathf.Sign((float)off) ? way : -way;
     }
 
-    internal void Keep(Keeper k, IReadOnlyList<Creature> creatures) { _rng.State = k.It(_rng.State); _lead = k.It(_lead); _seen = k.One(creatures, _seen); _dodges = k.It(_dodges); }
+    internal void Keep(Keeper k, IReadOnlyList<Creature> creatures) { _rng.State = k.It(_rng.State); _lead = k.It(_lead); _seen = k.One(creatures, _seen); _dodges = k.It(_dodges); if (k.Since(27)) { _heldFor = k.It(_heldFor); _full = k.It(_full); } }
 
     /// <summary>Go somewhere, or stand still once there.</summary>
     public Intent Go(Player me, Vector3 to) { var way = (Den?.Way(me.Position, to) ?? Deep?.Way(me.Position, to) ?? to) - me.Position; way.Y = 0; return new Intent { Move = way.Length() < 0.3f ? Vector3.Zero : way.Normalized() }; }
@@ -47,7 +50,8 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         if (plain) return 0;   // for comparing: a player who only strikes, guards and dodges
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
         if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
-        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.SkillOf(bar[i]) switch
+        int Runners(string id) { var n = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < fight.ReachOf(id) && fight.Frightens(id, c.Foe)) n++; return n; }
+        for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && !Saves(fight, bar[i]) && !Carried(fight, bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i].StartsWith("will:") || fight.FormOf(fight.SkillOf(bar[i])) is not null ? Wields(fight, bar[i], foe, gap, me) : fight.LeavesTrail(bar[i]) ? gap < 5 && fight.TrailSecondsLeft <= 0 : fight.IsFlare(bar[i]) ? gap < fight.ReachOf(bar[i]) - 1 : fight.IsShout(bar[i]) ? Runners(bar[i]) is > 1 || Runners(bar[i]) > 0 && Hurt(fight, 0.6) : fight.SkillOf(bar[i]) switch
         {
             "tactical_retreat" => false,   // only from a blow, below
             "gust_step" => false,          // it has nowhere to be
@@ -69,6 +73,12 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     {
         if (place == WillPlaces.Surge || fight.Surging || Stands(fight, place) || !(place is WillPlaces.Imbue or "power_strike" or "battle_cry" || fight.FormOf(fight.SkillOf(place)) is not null)) return false;
         foreach (var on in fight.SkillBar) if (on == WillPlaces.Surge) return true; return false;
+    }
+    /// <summary>A spell that a technique on the bar carries is let go alone only when there are motes for both.</summary>
+    private static bool Carried(LiveCombat fight, string place)
+    {
+        if (!fight.Carries || place.StartsWith("will:")) return false; var spell = fight.SkillOf(place); if (!fight.IsSpell(spell)) return false;
+        foreach (var on in fight.SkillBar) if (!on.StartsWith("will:") && fight.CarriedBy(fight.SkillOf(on)) is { } carried && fight.Life.Motes < fight.Price(place) + fight.Price(carried)) return true; return false;
     }
     private static bool Stands(LiveCombat fight, string place) => !place.StartsWith("will:") && fight.IsStance(fight.SkillOf(place));
 
@@ -113,11 +123,36 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
         return want;
     }
 
+    /// <summary>"--heavies=quick" strikes with uncharged heavy attacks as long as the stamina lasts, and "--heavies=full" charges them fully when no blow is coming. "--heavies=held" also holds the full charge for a moment, long enough for others to see it. Without it the bot only knows light ones, so older measurements can still be compared.</summary>
+    public string? Heavies { get; set; } = System.Array.Find(OS.GetCmdlineUserArgs(), a => a.StartsWith("--heavies="))?["--heavies=".Length..];
+    private float _heldFor, _full;
+    private Creature? _fights;
+
     public Intent Think(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight)
+    {
+        _fights = null; var want = Plan(me, creatures, fight); return Heavies is null || _fights is not { } foe ? want : Heavily(me, fight, foe, want);
+    }
+
+    /// <summary>Strike as planned, but with heavy attacks. It keeps enough stamina to never be out of breath.</summary>
+    private Intent Heavily(Player me, LiveCombat fight, Creature foe, Intent want)
+    {
+        var heavy = fight.Life.Content.Config.Assumed.LiveCombat.Heavy; var pace = (float)fight.Weapon.Seconds; var gap = foe.Position.DistanceTo(me.Position); var lands = (float)(heavy.Seconds * heavy.LandsAt) * pace; var blow = gap < Mathf.Max(5, foe.Reach + 1) ? foe.BlowIn : null;
+        if (fight.HeavyHeld)
+        {
+            _heldFor += 1 / 60f; if (want.Guard || want.Dodge || want.Skill > 0) return want;
+            var near = gap <= (fight.Range > 0 ? 14 : 2.2f + (float)fight.Reach) + foe.Bulk; want.Attack = false;
+            if (fight.HeavyCharge < 1) _full = 0; else _full += 1 / 60f;
+            want.Heavy = Heavies != "quick" && !(blow < lands + 0.15f) && (fight.HeavyCharge < 1 || Heavies == "held" && _full < 0.25f || !near && _heldFor < 4); return want;
+        }
+        _heldFor = 0; if (!want.Attack || fight.Effort.Stamina <= heavy.Stamina || Heavies != "quick" && blow is not null) return want;
+        want.Attack = false; want.Heavy = true; return want;
+    }
+
+    private Intent Plan(Player me, IReadOnlyList<Creature> creatures, LiveCombat fight)
     {
         var want = new Intent(); Creature? foe = null; var best = 999f;
         foreach (var b in creatures) { if (!b.Solid || !b.Visible || b.Hidden || !b.Angry && !b.Hostile || Mathf.Abs(b.Position.Y - me.Position.Y) > 6) continue; var d = b.Position.DistanceTo(me.Position) - (b.Angry ? 50 : 0); if (d < best) { best = d; foe = b; } }
-        if (foe is null || me.Down) return want;
+        if (foe is null || me.Down) return want; _fights = foe;
         var life = fight.Life;
         if (!careless && !fight.InFight && Hurt(fight, 0.8))   // catch a breath first, and mend if it can
         {
@@ -139,6 +174,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
             if (Retreat(fight, blow) is > 0 and var away) want = new Intent { Skill = away };
             return want;
         }
+        if (Roams && Dry(fight)) { want.Move = -to.Normalized().Rotated(Vector3.Up, gap < 9 ? 0.6f : 1.5f); want.Sprint = true; return want; }
         _seen = null; want.Gift = Many(fight, gap) || Loads(fight, foe, gap); want.Skill = Skill(me, creatures, fight, foe, gap);
         if (gap > (fight.Range > 0 && me.Sees(foe) ? 12 : 1.55f + (float)fight.Reach) + foe.Bulk) { want.Move = Den is null && Deep is null ? to.Normalized() : Go(me, foe.Position).Move; want.Sprint = gap > 12; } else want.Attack = true;
         return want;

@@ -50,16 +50,16 @@ public sealed partial class LiveCombat
     private void LooksAtGift() { if (Mirrors || !_way.Awakens()) return; Wakes(Life.Birthright!.Id); GiftAwoke?.Invoke(Life.Birthright.Id); }
 
     /// <summary>What it is worth at once when it awakens.</summary>
-    private void Wakes(string id) { if (id == "momentum") { _way.Stacks(0); _way.Stacks(_momentum); } }
+    private void Wakes(string id) { if (id == "momentum") { _way.Stacks(0); _way.Stacks(_momentum); } else if (id == "familiar_face") Remembered(); }
 
     /// <summary>Time has passed. A life that was saved when both were there already is looked at once.</summary>
     private void AdvanceAwakening(double seconds)
     {
-        if (Mirrors || Life.Birthright is not { } b) return; var before = b.Points; _way.Pass(); if (b.Points != before || !_giftLooked) { _giftLooked = true; LooksAtGift(); }
+        if (Mirrors || Life.Birthright is not { } b) return; AdvanceMemory(); AdvancePieces(seconds); var before = b.Points; _way.Pass(); if (b.Points != before || !_giftLooked) { if (!_giftLooked) Remembered(); _giftLooked = true; LooksAtGift(); }
         if (_duel is { } rival && !rival.Fights) { if (Time - seconds < _duelUntil) DuelIsWon(rival); _duel = null; }
         if (Borrowing && _lender is { Hp: <= 0 } && _way.LivesOn()) { _borrowedFrom = null; _lender = null; _endedBy = null; GiftStirred?.Invoke("borrowed_time"); }
         if (!Fallen && !Sheltered && _way.WeatherHeals(seconds, HarshHere, InFight) is > 0 and var share) Life.Hp = Math.Min(LifeEngine.Derive(Life).MaxHp, Life.Hp + share * LifeEngine.Derive(Life).MaxHp);
-        if (Shared is null && Holds("beast_friend")) Befriended();   // a shared world has no companions yet
+        if (Holds("beast_friend")) Befriended();
     }
 
     /// <summary>The land the player is in has heat, cold or storm.</summary>
@@ -96,7 +96,7 @@ public sealed partial class LiveCombat
             if (_result.Died && KilledBy is { } killer) _way.Lost(killer); else if (_result.Fled) foreach (var foe in _foes.Where(f => f.Fights && f.Person is null && _result.HitBy.Contains(f.Def.Id))) _way.Lost(foe.Def.Id);
             if (_result.Fled && _ranInFight) foreach (var foe in _foes.Where(f => f.Fights && f.Person is null && _cameForMe.Contains(f))) GiftDid("fleetfoot", foe: foe);
         }
-        _giftInFight = _duelWon = _ranInFight = false; _row = _bestRow = _breaths = 0; _wentBackAt = 1; _gaveBack = 0; _through = _swappedWith = null; _way.Stacks(0); _shotDown.Clear(); _goodAtEnd = 0; Gifts.BeginFight();
+        _giftInFight = _duelWon = _ranInFight = false; _row = _bestRow = _breaths = 0; _wentBackAt = 1; _gaveBack = 0; _through = _swappedWith = null; _way.Stacks(0); _shotDown.Clear(); _goodAtEnd = 0; ForgetMagic(); Gifts.BeginFight();
     }
 
     // ---- moves ------------------------------------------------------------------------------------------------
@@ -194,5 +194,5 @@ public sealed partial class LiveCombat
         k.All(_trails, k.Who, k.It); k.All(_pastMore, p => (k.It(p.Will), k.It(p.Motes))); _way.Keep(k);
         k.All(_scents, k.Who, marks => { marks ??= []; k.All(marks, m => (k.It(m.At), k.It(m.X), k.It(m.Z))); return marks; }); _sniffsAt = k.It(_sniffsAt);
     }
-    private void GiftsAlone() { _lender = _through = _swappedWith = null; _trails.Clear(); _scents.Clear(); _shotDown.Clear(); }
+    private void GiftsAlone() { _lender = _through = _swappedWith = null; _trails.Clear(); _scents.Clear(); _shotDown.Clear(); _onThinned.Clear(); ForgetSounds(); }
 }

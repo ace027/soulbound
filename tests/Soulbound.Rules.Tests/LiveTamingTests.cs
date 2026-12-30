@@ -81,7 +81,7 @@ public class LiveTamingTests
     [Fact]
     public void CompanionsLeaveAloneWhoeverGaveUp()
     {
-        var f = Tamer(); var boar = Tame(f); var bandit = Beast("bandit", "x", hp: 1000); bandit.Hp = 1000 * Content.Config.Spec.Sparing.BelowHp + 0.01; var gave = 0; f.GaveUp += _ => gave++;
+        var f = Tamer(); var boar = Tame(f); var bandit = Beast("bandit", "x", hp: 1000); bandit.ForQuest = "third:raiders:0"; bandit.Hp = 1000 * Content.Config.Spec.Sparing.BelowHp + 0.01; var gave = 0; f.GaveUp += _ => gave++;
         f.Engage(bandit); Assert.True(f.Bites(boar, bandit) > 0); Assert.Equal(1, gave); Assert.True(f.Surrendered(bandit)); var hp = bandit.Hp;
         Wait(f, 5); Assert.False(f.MayBite(boar, bandit)); Assert.Null(f.Bites(boar, bandit)); Assert.Equal(hp, bandit.Hp); Assert.NotNull(f.Spare(bandit));
     }
@@ -90,7 +90,7 @@ public class LiveTamingTests
     [Fact]
     public void CompanionsLeaveAloneWhoeverRuns()
     {
-        var f = Tamer(); var boar = Tame(f); var wild = Beast(who: "w", hp: 1000); wild.Hp = 1000 * Content.Config.Spec.Sparing.BelowHp + 0.01; var other = Beast("bandit", "x"); f.Engage(wild); f.Engage(other);
+        var f = Tamer(); var boar = Tame(f); var wild = Beast(who: "w", hp: 1000); wild.ForQuest = "fence:boar:0"; wild.Hp = 1000 * Content.Config.Spec.Sparing.BelowHp + 0.01; var other = Beast("bandit", "x"); f.Engage(wild); f.Engage(other);
         Assert.True(f.MayBite(boar, wild)); Assert.True(f.Bites(boar, wild) > 0); Assert.True(wild.GaveUp); Wait(f, 2); var hp = wild.Hp; Assert.Null(f.Bites(boar, wild)); f.GotAway(wild); Assert.Null(f.Bites(boar, wild)); Assert.Equal(hp, wild.Hp);
         Assert.NotNull(f.Bites(boar, other));   // whoever still fights is fair game
     }
@@ -172,7 +172,7 @@ public class LiveTamingTests
     [Fact]
     public void ItIsHurtLikeItsTamerFallsAndRestsAtTheSameRate()
     {
-        var f = Tamer(); var boar = Tame(f); TamedBeast? fell = null; f.BeastFell += b => fell = b; var bandit = Beast("bandit", "x"); f.Engage(bandit); Wait(f, 2);
+        var f = Tamer(); var boar = Tame(f); Follower? fell = null; f.BeastFell += b => fell = b; var bandit = Beast("bandit", "x"); f.Engage(bandit); Wait(f, 2);
         var mine = f.Life.Hp; var hurt = f.Bitten(bandit, boar); var blow = f.FoeStrikes(bandit, true)!.Value.Damage; Assert.Equal(hurt, blow, 6); Assert.Equal(1 - hurt / f.Pack.MaxHp, boar.Health, 6); Assert.Equal(mine - blow, f.Life.Hp, 6);
         Wait(f, Config.Assumed.LiveCombat.LeaveFightSeconds + 8); Assert.False(f.InFight); boar.Health = 0.5; Wait(f, 10); Assert.Equal(0.5 + 10 * Config.Assumed.Pacing.RestHpRegenPerSecond, boar.Health, 3);
         f.Engage(bandit); while (fell is null) f.Bitten(bandit, boar); Assert.Same(boar, fell); Assert.False(f.MayBite(boar, bandit)); Assert.Equal(0, f.Bitten(bandit, boar)); Wait(f, 60); Assert.Equal(0, boar.Health);
@@ -192,6 +192,15 @@ public class LiveTamingTests
         Strike(friend); Assert.Equal(30, boar.Loyalty); f.StartSwing(); f.SwingLands(friend); Assert.Equal(30, boar.Loyalty);   // once for each fight
         var other = Beast(who: "o2"); f.Pack.Befriend("o2", other.Def); f.Engage(other); Assert.Equal(30, boar.Loyalty);   // it began
         var gentle = Start(0.5, "beast_friend", "animal_taming"); var mine = Tame(gentle); gentle.StartSwing(); gentle.SwingLands(Beast(who: "w")); Assert.Equal(30, mine.Loyalty);
+    }
+
+    [Fact]
+    public void GentleHandsCountEveryKindTamedWithoutAWound()
+    {
+        var f = Start(0.3, "gentle_hands", "animal_taming", "beast_master"); var (record, gift) = (f.Life.GiftRecord, f.Life.Birthright!); var came = Court(f, Beast(who: "b1"), 30.05); Assert.Equal(Courted.Tamed, came.End);
+        Assert.Single(record.Different); Assert.True(gift.Points > 0); f.Release(f.Pack.All.Single()); Court(f, Beast(who: "b2"), 30.05); Assert.Single(record.Different);   // the same kind again
+        var hurt = Start(0.3, "gentle_hands", "animal_taming", "beast_master"); var boar = Beast(who: "b3"); boar.Hp /= 2; Assert.Equal(Courted.Tamed, Court(hurt, boar, 30.05).End); Assert.Empty(hurt.Life.GiftRecord.Different);
+        var friend = Start(0.3, "gentle_hands"); Assert.Equal(Courted.Befriended, Court(friend, Beast(), 30.05).End); Assert.Empty(friend.Life.GiftRecord.Different); Assert.True(friend.Life.Birthright!.Points > 0);
     }
 
     /// <summary>However often the same beast is asked, let go and asked again, it teaches once as a friend and once when it is first asked to follow.</summary>

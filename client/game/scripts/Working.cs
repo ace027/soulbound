@@ -53,7 +53,7 @@ public partial class Main
     }
 
     /// <summary>What a piece of work came to, in words.</summary>
-    private string Told(Finished done) => Told(done.Quality is null, done.Got);
+    private string Told(Finished done) => Golems.Makes(done.Recipe) && done.Quality is not null ? Ui.Word(_content, "craft.golem_stands", _content.Name("material", done.Recipe.Takes[0].Id)) : Told(done.Quality is null, done.Got);
     private string Told(bool ruined, Find got) => ruined ? got.Empty ? Ui.Word(_content, "craft.ruined") : Ui.Word(_content, "craft.ruined_left", Things.Listed(_content, got)) : Ui.Word(_content, "craft.made", Things.Listed(_content, got));
 
     private (string Word, Action Use)? OfferGround()
@@ -126,7 +126,7 @@ public partial class Main
         if (_fight.Gathering is not null && (want.Move.LengthSquared() > 0.01f || _player.Position.DistanceTo(_workAt) > 0.6f || _player.Attacking || _player.Down)) { _fight.StopGathering(); _growth = null; _link?.Press(Press.Rest, 1); }
         if (_fight.Work is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "craft.left")]); }
         if (_craft is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseCraft();
-        if (_link is not null && (!_fight.AtPeace || _player.Down || Hunted)) { if (_bag is not null) CloseBag(); if (_skills is not null) CloseSkills(); if (_weaving is not null) CloseWeaving(); if (_tending is not null) CloseBeasts(); if (_techniques is not null) CloseTechniques(); }   // nothing waits for a page there
+        if (_link is not null && (!_fight.AtPeace || _player.Down || Hunted)) { if (_bag is not null) CloseBag(); if (_skills is not null) CloseSkills(); if (_weaving is not null) CloseWeaving(); if (_tending is not null) CloseBeasts(); if (_vowing is not null) CloseOaths(); if (_techniques is not null) CloseTechniques(); }   // nothing waits for a page there
         if (_fight.Enchanting is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "enchant.left")]); }
         if ((_fight.Carving ?? _fight.Practicing) is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "enchant.left")]); } WatchCharges();
         if (_enchant is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseEnchanting();

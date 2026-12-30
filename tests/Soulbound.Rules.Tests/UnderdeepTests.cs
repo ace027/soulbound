@@ -12,7 +12,8 @@ public class UnderdeepTests(ITestOutputHelper print)
     private static readonly int Count = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is null ? 12 : 400;
     private static readonly Lazy<List<Made>> All = new(() => [.. Enumerable.Range(1, Count).Union([18, 214, 305]).AsParallel().AsOrdered().Select(s => { var g = WorldGround.Of(Content.Lands, WorldGenerator.Build(Content.Lands, (ulong)s)); return new Made((ulong)s, g, new(Content, g)); }).Where(m => m.Ground.Deep is not null)]);
     private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
-    private static List<WorldPlace> PlacesOf(WorldGround g) => [.. g.Places.Where(p => g.IsDeep(p.Z))];
+    /// <summary>Its areas and the ends of the ways down. The spots where dungeons grow have their own tests.</summary>
+    private static List<WorldPlace> PlacesOf(WorldGround g) => [.. g.Places.Where(p => g.IsDeep(p.Z) && !Content.Lands["underdeep"].Dens.Contains(p.Id))];
 
     [Fact]
     public void ItIsThereWhereTheSeedSaysSoAndNowhereElse()

@@ -38,6 +38,7 @@ public sealed partial class Gifts : Node3D
         AddChild(_grudge = Gem(0.16f, new Color("ff5a4a"))); AddChild(_anchorMark = Gem(0.20f, new Color("9fe6ff")));
         if (fight.Holds("keen_nose"))
             AddChild(_scent = new MultiMeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Meshes.Diamond(0.11f, Look.Of("toon", ("base_color", new Color("ff9a3c")), ("glow", 0.9f))), InstanceCount = TrailMarks, VisibleInstanceCount = 0 }, CustomAabb = new Aabb(-2000, -200, -2000, 4000, 400, 4000) });
+        fight.Welcomed += who => hud.Found(who.Select(f => hud.Word("gift.remembers", fight.Life.Content.Name("faction", f)))); fight.PieceGrew += (g, level) => hud.Found([hud.Word("gift.grew", fight.Gifts.Known(g).Name ?? Things.Name(fight.Life.Content, g), level)]);
         fight.GiftStirred += Stirred; fight.GiftAwoke += id => { hud.Awoke(id); effects.Ring(player.Position + Vector3.Up, 3, new Color("ffcf6a"), 1.1f, 0); GD.Print($"{id} awakens."); };
         fight.Around = meters => [.. creatures.Where(c => c.Solid && !c.Hidden && (c.Angry || c.Hostile) && Mathf.Abs(c.Position.Y - player.Position.Y) < 3 && Gap(c) <= meters).OrderBy(Gap).Select(c => c.Foe)];
         float Gap(Creature c) => c.Position.DistanceTo(player.Position) - c.Bulk;
@@ -51,12 +52,15 @@ public sealed partial class Gifts : Node3D
 
     /// <summary>How many scent marks are on show.</summary>
     internal int Scent => _scent?.Multimesh.VisibleInstanceCount ?? 0;
+    /// <summary>Whoever was smelled, also those who are gone by now.</summary>
+    internal IEnumerable<Creature> Smelled => _smelled.Keys;
     /// <summary>Told apart from other flashes so a test can count them.</summary>
     internal int Warnings { get; private set; }
 
     public void Keep(Keeper k)
     {
         _anchor = k.It(_anchor); _anchoredAt = k.It(_anchoredAt); k.All(_path, p => (k.It(p.Time), k.It(p.At)));
+        if (!k.Loading) foreach (var gone in _smelled.Keys.Except(_creatures).ToList()) _smelled.Remove(gone);   // nobody is left to follow
         k.All(_smelled, c => k.One(_creatures, c)!, k.It); var trail = _trail.ToList(); k.All(trail, p => (k.It(p.Time), k.It(p.At))); if (!k.Loading) return;
         _trail.Clear(); foreach (var mark in trail) _trail.Enqueue(mark);
     }
@@ -70,6 +74,7 @@ public sealed partial class Gifts : Node3D
         if (marked is not null) { _grudge.Position = marked.Middle + Vector3.Up * (marked.Bulk + 0.75f + Mathf.Sin(_age * 3) * 0.05f); _grudge.Rotation = new Vector3(0, _age * 2, 0); }
         _anchorMark.Visible = _fight.AnchorSecondsLeft > 0; _anchorMark.Position = _anchor + Vector3.Up * (0.9f + Mathf.Sin(_age * 2) * 0.08f); _anchorMark.Rotation = new Vector3(0, _age, 0);
         if (_fight.Holds("read_the_blade")) Warn();
+        if (_fight.Holds("echo_hearing")) _fight.Hears(_creatures.Where(c => c.Solid && c.Position.DistanceTo(_player.Position) < 30).Select(c => (c.Foe, (double)c.Position.DistanceTo(_player.Position), c.Moves, !c.Hidden && LiveCombat.InView(Mathf.RadToDeg(Mathf.AngleDifference(_player.Yaw, Mathf.Atan2(c.Position.X - _player.Position.X, c.Position.Z - _player.Position.Z)))) && c.InSight(_player.Position))));
         if (_scent is not null) { Smell(dt); _fight.Sniffs(_creatures.Where(c => c.Solid && c.Visible && !c.Hidden).Select(c => (c.Foe, (double)c.Position.X, (double)c.Position.Z)), _player.Position.X, _player.Position.Z); Fear(dt); }
         if (_fight.Holds("grudgebearer")) if (marked is not null && _fight.TracksGrudge) Point(_hud.Word("gift.grudge", _fight.Life.Content.Name("creature", marked.Foe.Def.Id)), marked.Position); else _hud.PointAway();
         if (_fight.Holds("wayfinder")) { var (name, at) = NearestSanctuary(); Point(name, at); }
@@ -143,6 +148,7 @@ var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.
         {
             case "second_wind": _hud.Notice("gift.second_wind"); _effects.Ring(_player.Position + Vector3.Up, 2.2f, new Color("8ff0a8"), 0.6f, 0); break;
             case "borrowed_time": _hud.Notice("gift.borrowed_time"); _effects.Ring(_player.Position + Vector3.Up, 2.6f, new Color("ffcf6a"), 0.9f, 0); break;
+            case "leyline_child": _hud.Notice("gift.leyline_child"); _effects.Ring(_player.Position + Vector3.Up, 2.4f, new Color("9fe6ff"), 0.9f, 0); break;
             default: _effects.Number(over, _hud.Word($"gift.{id}"), new Color("a9d8ff"), 0.45f); break;
         }
     }
@@ -161,6 +167,7 @@ var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.
             case GiftUse.Mark: Tell(); _fight.UseGift(null); Say("grudgebearer", new Color("ff8a7a")); return use;
             case GiftUse.Hands: Tell(); _fight.UseGift(null); _effects.Ring(from + Vector3.Up, 1.4f, new Color("ffcf6a"), 0.5f, 0); return use;
             case GiftUse.Dice: Tell(); _fight.UseGift(null); return use;
+            case GiftUse.GiveBack: Tell(); if (_fight.UseGift(null) == use) _player.Weaves(_fight.CurrentTechnique!.Id); return use;
             case GiftUse.Duel: Tell(target); _fight.UseGift(target!.Foe); if (!target.Angry) target.Provoke(); _hud.Notice("gift.duelists_call"); _effects.Ring(target.Middle, 1.6f, new Color("ffcf6a"), 0.5f, 0); return use;
             case GiftUse.SetAnchor: Tell(); _fight.UseGift(null); _anchor = from; _anchoredAt = _fight.Time; Say("anchor_set", new Color("9fe6ff")); _effects.Ring(from + Vector3.Up * 0.5f, 1.2f, new Color("9fe6ff"), 0.5f, 0); return use;
         }
@@ -171,10 +178,10 @@ var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.
         return use;
     }
 
-    private void Say(string word, Color? color = null) => _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word($"gift.{word}"), color ?? new Color("d5def2"), 0.45f);
+    internal void Say(string word, Color? color = null) => _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word($"gift.{word}"), color ?? new Color("d5def2"), 0.45f);
 
     /// <summary>The creature the player is looking at: near the middle of the view, in reach, and with nothing solid between. A mimic that still looks like a chest is no creature yet.</summary>
-    private Creature? Meant(float within)
+    internal Creature? Meant(float within)
     {
         Creature? best = null; var least = 45f;
         foreach (var c in _creatures)

@@ -622,6 +622,7 @@
     "sparing": {
       "_comment": "Numbers tab, Sparing and promises (first values, not yet played). Which creatures surrender and which flee is in the creature files.",
       "belowHp": 0.2,
+      "fightsOnChance": 0.3,
       "coinShare": 0.5,
       "staysAwayDays": 1,
       "choiceSeconds": 10
@@ -1288,6 +1289,7 @@
         0.7
       ],
       "chainResetSeconds": 0.6,
+      "heavy": { "seconds": 0.8, "landsAt": 0.35, "chargeSeconds": 1.0, "power": 1.0, "chargedPower": 2.25, "stamina": 25 },
       "swingMeters": 2.5,
       "strikeFromMeters": 6,
       "waveLeavesAt": 0.4,
@@ -1418,7 +1420,14 @@
       "trackMeters": 15,
       "trackStep": 2,
       "followMeters": 30,
+      "followHomeMeters": 15,
       "followWithin": 3
+    },
+    "people": {
+      "_comment": "Dealing with people in the played game: what counts toward the skills for it. The simulator reads none of this. First values, nobody has played them.",
+      "tradeCoin": 5,
+      "tradesPerDay": 10,
+      "wonPerDay": 5
     },
     "liveCreatures": {
       "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, the grade of the dungeon's core, its levels and how hard its guardian hits are first guesses.",
@@ -1496,6 +1505,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "Some foes fight on (Dyllan 2026-12-30, value approved by the review thread as a first one, nothing tuned): beasts and dragons no longer give up below 20% health, and new is spec.sparing.fightsOnChance 0.3, the chance that a thinking foe doesn't surrender either. It is drawn once, by the blow that takes it below that line. Named people and whoever a quest is about always give up. No value in assumed changed.",
       "Settlements (approved 2026-12-30 by the review thread as first values, nothing tuned): data/settlements.json, and Fieldstone (2 coin, no merchant buys it), honey and the claim stone (150 coin) in items.json. Nobody can find or make them yet, so no report changes. Planting takes one plant, which keeps two farm plots at 12 coin an hour at most, against 131.5 that Stage 1 earns in run 40.",
       "Drive by race in the simulator (a rule of the spec, nothing tuned): Will builds 1.25 times as fast for Beast races and 0.75 times for Dragonkin, data/will.json, races.drive. Run 40, 20 paired seeds: lives of Beast races ended by a creature 0.2% (0.6% before), weak evidence because few end that way; no clear effect on Dragonkin or anything else. --set drive=0 leaves it out.",
       "Mastery counts the region (approved 2026-12-30 by the review thread, nothing tuned): the slower practice on one kind of creature is counted for each region by itself, as the Numbers tab has always said. No value changed. Run 39, 20 paired seeds: lives with a skill at mastery 10 6.9% (0.9% before), and it still takes 15.4 of a median 17.5 hours. --set mastery-region=0 leaves it out.",
@@ -1578,7 +1588,8 @@
       "Creatures of all lands in the client (no existing value changed, the simulator reads none of it): added assumed.liveCreatures.tooStrongLevels 8, how many levels above the player a creature gives the warning that it is too strong. A first value, approved by the review.",
       "The Anchor in the simulator (run 37), on by default (--set anchor=0 leaves it out). A rule of the spec, nothing tuned: a spirit without Resonance disperses and is back at its Anchor with half its Resonance, a day has passed for its body alone, each time costs the Anchor half its health, and 3 days without make it whole. ASSUMED: the Anchor stands where the life began, the bot never moves it, nobody finds it, and what the spirit carries stays with it. No ally revives a spirit, and one that comes back was no kill.",
       "The limit for Griefers' share of deaths (Dyllan, 2026-12-29): spec.pvp.maxGrieferDeathShare 0.25, was 0.15. A target of the design, not a rule: nothing in the simulated world reads it, reports only say whether it is met. Run 37 has 32.0%, so it is still missed.",
-      "Bruisers in the client (the simulator reads none of it and has no staggers): added assumed.liveCreatures.bruiserStaggersEvery, common 2, elite 3, champion 3. The finishing blow of a weapon that staggers does so to a Common bruiser every second time and to an Elite or Champion every third. One that stands open after its own blow is always thrown. Skills and parries are as before. First values, approved by the review."
+      "Bruisers in the client (the simulator reads none of it and has no staggers): added assumed.liveCreatures.bruiserStaggersEvery, common 2, elite 3, champion 3. The finishing blow of a weapon that staggers does so to a Common bruiser every second time and to an Elite or Champion every third. One that stands open after its own blow is always thrown. Skills and parries are as before. First values, approved by the review.",
+      "Heavy attacks in played fights (the simulator reads none of it, its reports are the same byte for byte): added assumed.liveCombat.heavy. A strike takes 0.8 s and is worth 1 full attack; up to 1 s of charge more makes it 2.25, evenly. So it deals a quarter more than light swings in the same time, for 25 stamina each. A full charge staggers on the timer that skills share, and an arrow never does. Only heavy attacks count toward Power Strike now, no longer the third swing of a chain. First values, approved by the review."
     ],
     "party": {
       "_comment": "ASSUMED simple party model: bots group up against these creature tiers, using the Numbers tab's time-to-kill party size for the tier. Allies deal allyDamageRatio of the player's damage each; foes pick their target at random among the party.",

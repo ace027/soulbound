@@ -62,11 +62,11 @@ public sealed class DungeonPlan
     public DenRoom? Treasury => _rooms.Find(r => r.Kind == DenRoomKind.Treasury);
     public (int Least, int Most) Levels => (_groups.Min(g => g.Level), _groups.Max(g => g.Level));
 
-    /// <summary>The dungeon of an area.</summary>
+    /// <summary>The land's own dungeon, or one that grew elsewhere in it.</summary>
     public DungeonPlan(ContentSet c, WorldGround ground, WorldPlace place)
     {
-        _seed = ground.World.Facts.Seed; _place = Number(place); Id = place.Id; var area = Areas.Of(c, place.Id); Core = Areas.CoreOf(c, area.Land); var rules = c.Areas.Rules.Dungeon;
-        Aspect = area.Land.Rich[(int)(Draw("den.aspect", 0) * area.Land.Rich.Length)]; Build(rules.Floors[Core]); var living = Areas.Lairs(c, area);
+        _seed = ground.World.Facts.Seed; _place = Number(place); Id = place.Id; var area = Areas.Of(c, place.Land, AreaKind.Dungeon); Core = Areas.CoreOf(c, place); var rules = c.Areas.Rules.Dungeon;
+        Aspect = area.Land.Rich[(int)(Draw("den.aspect", 0) * area.Land.Rich.Length)]; Build(rules.Floors[Core]); var living = Areas.Lairs(c, place);
         foreach (var room in _rooms)
         {
             if (room.Kind is DenRoomKind.Entrance or DenRoomKind.Shrine) continue; var warden = Core != "shard" && (Core == "crystal" ? room.Kind == DenRoomKind.Core : room.Number == CoreRoom!.Before);
@@ -102,13 +102,13 @@ public sealed class DungeonPlan
     public double Length => _rooms[^1].Z + _rooms[^1].Deep / 2 + _rooms[0].Deep / 2;
 
     /// <summary>Whether somebody lives behind the door of a place.</summary>
-    public static bool Under(WorldPlace p) => p.Kind is PlaceKind.Dungeon or PlaceKind.Caves;
-    /// <summary>Whether there is a door at all: also the ways down to the Underdeep have one, at each end.</summary>
+    public static bool Under(WorldPlace p) => p.Kind is PlaceKind.Dungeon or PlaceKind.Knot or PlaceKind.Caves;
+    /// <summary>Whether there is a door at all, in a knot only once a core has grown there (<see cref="Cores.Stands"/>): also the ways down to the Underdeep have one, at each end.</summary>
     public static bool HasDoor(WorldPlace p) => Under(p) || p.Kind == PlaceKind.CaveMouth;
     /// <summary>The other end of a way down.</summary>
     public static WorldPlace OtherEnd(WorldGround g, WorldPlace p) { var up = p.Id.StartsWith(WorldGround.Foot, StringComparison.Ordinal); var id = up ? WorldGround.Mouth + p.Id[WorldGround.Foot.Length..] : WorldGround.Foot + p.Id[WorldGround.Mouth.Length..]; return g.Places.First(q => q.Id == id); }
     /// <summary>What lies behind the door of a dungeon, a cave or a way down.</summary>
-    public static DungeonPlan Of(ContentSet c, WorldGround g, WorldPlace p) => p.Kind == PlaceKind.CaveMouth ? new(g, g.IsDeep(p.Z) ? OtherEnd(g, p) : p) : p.Kind == PlaceKind.Dungeon ? new(c, g, p) : new(c, g, p, g.World.Caves[int.Parse(p.Id.AsSpan(p.Id.IndexOf('.') + 1), System.Globalization.CultureInfo.InvariantCulture) - 1].Caves);
+    public static DungeonPlan Of(ContentSet c, WorldGround g, WorldPlace p) => p.Kind == PlaceKind.CaveMouth ? new(g, g.IsDeep(p.Z) ? OtherEnd(g, p) : p) : p.Kind is PlaceKind.Dungeon or PlaceKind.Knot ? new(c, g, p) : new(c, g, p, g.World.Caves[int.Parse(p.Id.AsSpan(p.Id.IndexOf('.') + 1), System.Globalization.CultureInfo.InvariantCulture) - 1].Caves);
 
     private static long Number(WorldPlace p) => (long)(p.X * 7) * 100_000 + (long)(p.Z * 7);
     private double Draw(string what, int n) => SeedDraw.Share(_seed, what, _place * 1000 + n);

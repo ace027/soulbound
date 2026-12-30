@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-/// <summary>Foes who give up in a played fight (Numbers tab, Sparing and promises). Thinking foes surrender and wait for the player's word; beasts run. Whoever is let go leaves the fight alive.</summary>
+/// <summary>Foes who give up in a played fight (Numbers tab, Sparing and promises). Most thinking foes surrender and wait for the player's word, some fight on, and beasts fight to the end. Only a beast that a quest is about runs. Whoever is let go leaves the fight alive.</summary>
 public sealed partial class LiveCombat
 {
     /// <summary>When each foe of this fight gave up.</summary>
@@ -24,9 +24,20 @@ public sealed partial class LiveCombat
     /// <summary>A region says that this foe waits for this player's word, and no longer for another's.</summary>
     public void Asks(Foe foe) { Shared!.Answers.Add(foe); _gaveUp[foe] = Time; }
 
-    private void NearlyBeaten(Foe foe)
+    /// <summary>A foe that could have given up keeps fighting instead.</summary>
+    public event Action<Foe>? FightsOn;
+
+    /// <param name="before">Its health before the blow. It makes up its mind once, with the blow that brings it that low, or with the first one after a guard's that did.</param>
+    private void NearlyBeaten(Foe foe, double before)
     {
-        if (!foe.Fights || foe.Def.GivesUp is null || foe.CalledBy is not null || foe.Hp >= Sparing.BelowHp * foe.MaxHp) return;
+        if (!foe.Fights || foe.CalledBy is not null || foe.Hp >= Sparing.BelowHp * foe.MaxHp) return;
+        var chooses = foe.StillToChoose || before >= Sparing.BelowHp * foe.MaxHp; foe.StillToChoose = false;
+        if (!foe.AlwaysGivesUp) { if (!foe.Def.Surrenders || !chooses) return; if (_rng.NextDouble() < Sparing.FightsOnChance) { FightsOn?.Invoke(foe); return; } }
+        Yields(foe);
+    }
+    /// <summary>It fights no more, beaten or talked out of it.</summary>
+    private void Yields(Foe foe)
+    {
         foe.GaveUp = true; _gaveUp[foe] = Time; _ailing.Remove(foe); foe.ShakesOff(); foe.Marks = null; GaveUp?.Invoke(foe);   // nothing goes on hurting it
     }
 
@@ -44,7 +55,7 @@ public sealed partial class LiveCombat
     /// <summary>A beast that ran has got away.</summary>
     public void GotAway(Foe foe) { if (!Fallen && foe is { GaveUp: true, Alive: true } && !foe.Def.Surrenders && _foes.Contains(foe)) LetsGo(foe); }
 
-    private void LetsGo(Foe foe) { GiftSees(); foe.Spared = true; _result.Spared.Add(foe); }
+    private void LetsGo(Foe foe) { GiftSees(foe); foe.Spared = true; _result.Spared.Add(foe); }
 
     /// <summary>The fight is over. Whoever gave up and was neither struck down nor answered has slipped away with their coin, and was spared all the same. If the player fell, they take heart again.</summary>
     private void LetTheRestGo() { if (Shared is not null) { Shared.Ending?.Invoke(); return; } foreach (var foe in _foes) if (foe is { GaveUp: true, Alive: true }) if (Fallen) foe.GaveUp = false; else LetsGo(foe); }

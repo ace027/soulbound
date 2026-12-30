@@ -106,6 +106,10 @@ public sealed class LandRules
     public int[] CavesInSystem { get; set; } = [];
     public int DungeonsAtStart { get; set; }
     public int DungeonsAtMost { get; set; }
+    /// <summary>In-game days until another dungeon core grows in each land. See <see cref="Cores"/>.</summary>
+    public double DungeonGrowsEveryDays { get; set; }
+    /// <summary>How much more of its aspect a broken core gives the whole land, as a share.</summary>
+    public double BrokenCoreLifts { get; set; }
     public double Rich { get; set; }
     public double Poor { get; set; }
     /// <summary>The seed moves every density by up to this share, up or down.</summary>
@@ -169,6 +173,8 @@ public sealed class LandDef
     /// <summary>The five areas, in the order of <see cref="AreaKind"/>, and the danger tier of each.</summary>
     public string[] Areas { get; set; } = [];
     public int[] Tiers { get; set; } = [];
+    /// <summary>What the dungeons that grow beside the land's own one can be called. The seed deals these out to the spots where a core can grow.</summary>
+    public string[] Dens { get; set; } = [];
     public string? Boss { get; set; }
 }
 

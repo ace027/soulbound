@@ -23,6 +23,9 @@ public sealed class SoulInTheDrift
     private bool _reborn;
     private LifeState? _next;
 
+    /// <summary>The next life begins where others play too.</summary>
+    public bool Others { get; init; }
+
     /// <param name="killedBy">The creature that ended the life, or null.</param>
     /// <param name="endedBy">What ended it when no creature did: a <see cref="DeathCause"/> or a hazard's id. Null as well for a peaceful passing.</param>
     public SoulInTheDrift(ContentSet content, SoulRecord soul, LifeState life, string? killedBy, string? endedBy = null)
@@ -30,8 +33,8 @@ public sealed class SoulInTheDrift
         _c = content; Soul = soul; Life = life; KilledBy = killedBy; EndedBy = endedBy;
         FirstDeath = soul.Lives == 0;
         NewInCodex = life.Skills.Keys.Count(id => !WillTechnique.IsBuilt(id) && !soul.Codex.Contains(id));
-        (Earned, _, Death) = SoulEngine.EndLife(content, soul, life, killedBy);
-        Finished = SoulQuests.End(soul, soul.Story, life, new(killedBy, endedBy, life.Growth)); _skills = new(content, soul.Story); DeathAgain = _skills.AgainFrom(soul, Death);   // what a finished quest gives helps this birth already
+        OathsKept = life.Vows.Complete(soul); (Earned, _, Death) = SoulEngine.EndLife(content, soul, life, killedBy);   // the title of whoever kept one counts for the soul already
+        Finished = SoulQuests.End(soul, soul.Story, life, new(killedBy, endedBy, life.Growth, OathsKept)); _skills = new(content, soul.Story); DeathAgain = _skills.AgainFrom(soul, Death);   // what a finished quest gives helps this birth already
         Pool = content.Config.Assumed.Slice.Races.Where(content.Races.ContainsKey).Select(id => content.Races[id]).ToList();
 
         // Echoes of echoes are not offered, as in the simulator. The death imprint is already free, so it isn't sold again.
@@ -55,6 +58,8 @@ public sealed class SoulInTheDrift
     public DeathImprint? Death { get; }
     /// <summary>With Deathwalker: the tag that a death leaves affinity for on top of <see cref="Death"/>.</summary>
     public string? DeathAgain { get; }
+    /// <summary>The oaths this life kept to its end, with what they named: "one_flame:fire".</summary>
+    public IReadOnlyList<string> OathsKept { get; }
     /// <summary>The soul quests that this life finished.</summary>
     public IReadOnlyList<SoulQuestDef> Finished { get; }
     /// <summary>With Wanderer's Soul: the bodies to choose from, once they are drawn. See <see cref="Draw"/>.</summary>
@@ -118,7 +123,7 @@ public sealed class SoulInTheDrift
         // The echo was bought before anybody knew the body, so nobody pays for a birthright that does nothing for it. The first death never pays for an echo, so the whole cost was the soul's own.
         if (Soul.PendingBirthright is { } kept && !_c.Birthrights[kept].Suits(race)) { LetGo = kept; Soul.PendingBirthright = null; Soul.EssenceBank += Cost(new(ImprintKind.BirthrightEcho, kept)); }
         _next = LifeEngine.Create(_c, race, clockMinutes, Soul); _skills.Begin(_next, Soul);
-        if (_next.Birthright is null) Deal = Birthrights.Deal(_c, Soul, _next.Race, new PastLife(Life, KilledBy, [], EndedBy), rng);
+        if (_next.Birthright is null) Deal = Birthrights.Deal(_c, Soul, _next.Race, new PastLife(Life, KilledBy, [], EndedBy, Others), rng);
         return _next;
     }
 

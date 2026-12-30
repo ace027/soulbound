@@ -30,7 +30,7 @@ public sealed partial class LiveCombat
     /// </summary>
     private void LearnsToday(string id)
     {
-        if (Mirrors || Asleep(id) || !Life.Skills.ContainsKey(id) || _c.Skills[id].Category is not ("passive" or "resistance" or "sense")) return;
+        if (Mirrors || Asleep(id) || !Life.Skills.ContainsKey(id) || _c.Skills[id].Category is not ("passive" or "resistance" or "sense" or "social")) return;
         var day = Today; if (Life.LearnedOn.TryGetValue(id, out var last) && last >= day) return;
         Life.LearnedOn[id] = day; LifeEngine.Practice(Life, id, Spec.Mastery.PassivePerDay);
     }
@@ -139,7 +139,7 @@ public sealed partial class LiveCombat
     /// <summary>What a hit with these tags wakes in the body.</summary>
     private void Wakens(IReadOnlyCollection<string> tags) { foreach (var s in Powers.Skills.Where(s => s.After is { } a && tags.Contains(a.Tag)).ToList()) { var had = _woken.GetValueOrDefault(s.Id); _woken[s.Id] = Time + Lasts(s.After!.Seconds); if (_woken[s.Id] - had >= 1) SkillStirred?.Invoke(s.Id); } Practised(s => s.After is { } a && tags.Contains(a.Tag)); }
     /// <summary>The server says that a skill has stirred. If a hit wakes it, it is awake here too.</summary>
-    private void WokeToo(string id) { if (General.ById.TryGetValue(id, out var s) && s.After is { } a) _woken[id] = Time + Lasts(a.Seconds); }
+    private void WokeToo(string id) { if (id == GuardiansVow) { Powers.VowStands = false; _saved = true; } if (General.ById.TryGetValue(id, out var s) && s.After is { } a) _woken[id] = Time + Lasts(a.Seconds); }
 
     /// <summary>A small hit that heals instead. False if it hurts like any other.</summary>
     /// <param name="hit">All that it would take, its lasting harm included.</param>
@@ -180,7 +180,7 @@ public sealed partial class LiveCombat
     private void OutlivesHazard(string hazard) { if (Mirrors || Fallen || hazard != "lightning_strike") return; Life.Bump(LiveCounters.LightningSurvived); Earns(); }
 
     private bool _twoWeapons;
-    private void GeneralAfterFight() { if (_twoWeapons && !Mirrors) Life.Bump(LiveCounters.TwoWeaponFights); _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); SensesAfterFight(); }
+    private void GeneralAfterFight() { Powers.FightEnds(); if (_twoWeapons && !Mirrors) Life.Bump(LiveCounters.TwoWeaponFights); _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); SensesAfterFight(); }
 
     private void GeneralAlone() { SensesAfterFight(); _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); _enduring.Clear(); }
 

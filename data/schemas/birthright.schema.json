@@ -132,6 +132,9 @@
           "needsPast": {
             "type": "boolean"
           },
+          "needsOthers": {
+            "type": "boolean"
+          },
           "drawnBy": {
             "type": "array",
             "items": {
@@ -189,7 +192,7 @@
             "properties": {
               "times": { "type": "integer", "minimum": 1 },
               "each": { "enum": ["day", "land", "kind", "person"] },
-              "of": { "enum": ["lands", "weatherLands", "roughLands", "damageTypes", "beasts", "meats", "potions", "factions"] },
+              "of": { "enum": ["lands", "weatherLands", "roughLands", "damageTypes", "beasts", "meats", "potions", "casters", "factions"] },
               "foe": { "type": "boolean" },
               "values": { "type": "object", "additionalProperties": { "type": "number" } }
             }

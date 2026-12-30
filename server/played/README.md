@@ -5,6 +5,7 @@ Up to eight players share one region with the rules of the played game, on a ser
 ```
 dotnet run -c Release --project server/played-bots -- trials --seeds 1-20 --times 5 --out reports/two-players
 dotnet run -c Release --project server/played-bots -- gifts --seeds 1-20 --hunts 12 --out gifts
+dotnet run -c Release --project server/played-bots -- voices --seeds 1-20 --times 15 --players 4   # Commander's Voice in a group
 dotnet run -c Release --project server/played-server -- --port 7777 --seconds 305 --out reports/two-players-server
 dotnet run -c Release --project server/played-bots -- play --server 127.0.0.1:7777 --seconds 300 --players 2
 ```
@@ -32,6 +33,7 @@ The first plays thousands of fights over a made-up network in about half a minut
 - **The server** decides damage, health, Will, who is hit, who is paid, and whether a step was possible. It has one `LiveCombat` for each player, around the same creatures. `LiveShared.cs` is the one addition to the rules for that.
 - **Whose moment counts:** every press carries the time on the player's own screen. The server settles each player's side of things in the order of that time. So a blow that lands waits up to 0.2 s for the player's messages, and a guard raised in time counts even if its message was still on the way. Damage is never taken back. A press that arrives later than that counts from 0.2 s before it arrived, and a message can't change what an earlier one already covered.
 - **Steps** are refused when they are faster than the body can go, lead through something solid, or hang in the air longer than a jump lasts. The player is put back to where the server last had them. A strike, a leap and a birthright may carry the body as far as they say, once.
+- **A heavy attack** is three presses: drawn back, let go, or lowered. The region counts the charge itself. The game only says whether it was full there, which settles up to 0.05 seconds between the two clocks. Everybody sees who charges, and whether it is full (`Doing.Charge`, step 1).
 - **A swing says which one of the chain it is,** and whether it answers a block. The server checks that it was allowed, with a tenth of a second of leeway for a chain that ran out.
 - **Spells and arrows:** the player's game says when one leaves the hand, which way and toward whom. The server knows when it is ready, takes the motes, flies it (`Soulbound.World/Flight.cs`, the same sums as in the game) past creatures as that player saw them, and decides what it does. In the game it is only a picture.
 - **Birthrights that move the body:** the player's game knows the ground and says where the body went. The server checks how far that may be, that the anchor was there, or that the player really came through that place at that time.
@@ -101,6 +103,7 @@ What isn't right yet:
 `Grounds.cs` knows what lies and grows where and who may trade and work there. What comes of it, `LiveCombat` decides, as in the game played alone.
 
 - **Senses for the way** (`Ways.cs`): the region keeps the tracks, counts who followed one, tells the weather and uncovers hidden things for whoever has the sense. Looking for food is `Press.Gather` with `Grounds.Food`, and reading a thing is a `Chore`, answered with yes or no only.
+- **Skills for people:** a shout reaches whoever would attack, and lifts no other player. `Press.Spare` for a creature that doesn't kneel begins to talk to it. If it listens, all of the victory belongs to whoever spoke (`PlayedRegion.TalkedDown`), and everybody near sees it give up. If not, only the speaker is told, with `EventKind.Stopped`. The region sees who comes near somebody with Dread Aura.
 - **Every wish is a press:** wear, take off, drop, take apart, buy, sell and repair (`Press.Chore`, with a `Chore` in it), gather, pick up, work, and stopping. The server looks at the place, the coin, the weight and the hands, and answers each one by its number. The page changes nothing by itself. It waits for that answer and the life that comes after it.
 - **A chore names the thing it is about** and where it lies in the bag, because the page may be older than the bag. If something else lies there by now, nothing happens.
 - **Plants and veins** are each player's own, so nobody can empty a place for others. What is Rare or better is there once. If two reach for it, the first one has it and the other one's hands stop.
@@ -126,6 +129,8 @@ What changes a whole life is asked for with a press, and the server answers. `Fi
 
 - **Evolving** is allowed in peace, on one's own feet and with nothing after the player. The game asks first and starts the change on the screen when the server's life has the new form. The world goes on meanwhile. Nothing can touch the body for the few seconds it takes, unless its player does something.
 - **A skill that would leave the bar** waits for `Press.Grow` with its id. The server takes it in peace, as with evolving, if the skill is ready. The player is told after the fight that it is.
+- **The Chronicle** can be asked about one skill by whoever holds an awakened Long Memory: `Press.Ask` with its id, in peace. The server keeps what was asked, and refuses a second question.
+- **What one player's birthright does for others** is in `Others.cs`. `Press.Order` calls an order, and everybody within the reach of a battle cry hears it (`EventKind.Order`). `Press.Doors` opens two doors after the server has checked how far they are apart and that both are in sight, and everybody is told where they stand. `Press.Door` goes through one: the server checks that it is open, that the body stands in it, and where it comes out. A creature takes a door only toward whoever it is after. The errands `doors` and `orders` in `run-errands-test.py` try both with two games.
 - **Whoever has fallen** has an hour of real time in which others can raise them, also while their game is closed. They can call for help every 8 seconds, and everybody in the region is told where. They can let go. When the hour is up or they let go, the life is over.
 - **In the Drift** a soul has no body, and nothing in the world waits for it. It chooses what to carry, and each choice is a press. The server knows what the soul can afford.
 - **The dice of the Drift are thrown once.** What they gave (the race, the birthrights to choose from, the next life) is written down before the player sees it. Closing the game, losing the line and a server that is killed all lead back to the same draw. A soul that may choose its body is shown the bodies first (`Drawn.Bodies`), and `Press.Reborn` with one of them draws the rest.
@@ -293,7 +298,8 @@ A creature that kneels waits for whoever did the most damage to it. `PlayedRegio
 - **If they fall or leave,** the next one by damage has 10 s of their own. If everybody who hurt it has fallen, it takes heart and fights on.
 - **Without an answer** it is gone with its coin, and that is nobody's mercy.
 - **Pay:** everybody who would be paid for a kill gets what a spared foe gives: its experience, and an even part of the coin it hands over. The mercy, or the cruelty, and its karma are for the one who chose.
-- **A beast that runs** may be struck by anybody. Once it is away, everybody who is paid has let it go.
+- **Whether it kneels at all** is decided by the blow that brings it below a fifth of its health, with the dice of whoever struck it: three in ten fight on. Beasts fight to the end.
+- **A beast that runs**, which only those of quests do, may be struck by anybody. Once it is away, everybody who is paid has let it go.
 - **The fight waits** while a creature kneels before several players. Else it would be over after 10 s without a blow, and nobody would be paid.
 
 ## Traps and thrown things

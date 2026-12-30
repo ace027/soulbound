@@ -114,7 +114,7 @@ public sealed class Recipe
 }
 
 /// <summary>What keeps a life from a piece of work.</summary>
-public enum WorkUse { Ready, Unknown, TooHard, Lacking, NotHere, NotNow, NoNeed }
+public enum WorkUse { Ready, Unknown, TooHard, Lacking, NotHere, NotNow, NoNeed, NoRoom }
 
 /// <summary>What can be made, by whom and how well. No state of its own; <see cref="LiveCombat"/> does the work in the played game.</summary>
 public static class Crafting
@@ -188,19 +188,21 @@ public static class Crafting
         var foods = c.Materials.Values.Where(IsFood).ToList();
         foreach (var first in foods) foreach (var second in foods.Where(f => f != first))
             all.Add(new Recipe { Id = DishId(first.Id, second.Id), Craft = Cooking, Station = CookingFire, Makes = DishId(first.Id, second.Id), Minutes = s.Food.CookMinutes, Grade = "food", Takes = [(first.Id, 1), (second.Id, 1)] });
-        return all.ToDictionary(r => r.Id);
+        all.AddRange(Golems.Recipes(c)); return all.ToDictionary(r => r.Id);
     }
 
     /// <summary>One lesson is one kind of gear in one grade of material, or one potion.</summary>
     private static string Lesson(string what, string grade) => $"{what}.{grade}";
     /// <summary>Everything a recipe found in a chest of this grade could teach this life.</summary>
     public static List<string> Lessons(LifeState l, string grade) => [.. l.Content.Recipes.Values.Where(r => !r.Waits && !r.Daring && r.Grade == grade && r.Learn is not null && !l.HasMet(Learned, r.Learn)).Select(r => r.Learn!).Distinct()];
-    public static bool Knows(LifeState l, Recipe r) => !r.Waits && (r.Learn is null || l.HasMet(Learned, r.Learn)) && (!r.OnlyWithSkill || l.Skills.ContainsKey(r.Craft!));
+    public static bool Knows(LifeState l, Recipe r) => !r.Waits && (r.Learn is null || l.HasMet(Learned, r.Learn)) && (!r.OnlyWithSkill || Skill(l, r) is not null);
+    /// <summary>The skill this life has for it, one that was used up for another included: it still counts for crafts. For golems the better of two.</summary>
+    public static string? Skill(LifeState l, Recipe r) => r.Craft is not { } craft ? null : Golems.Makes(r) ? l.Content.Golems.Skills.LastOrDefault(id => LifeEngine.Knows(l, id)) : LifeEngine.Knows(l, craft) ? craft : null;
 
     // ---- how good it gets ------------------------------------------------------------------
 
     /// <summary>Total mastery of the craft skills a life owns, and the rank that comes of it.</summary>
-    public static int RankPoints(LifeState l) { var sum = 0; foreach (var s in l.Skills.Values) if (l.Content.Skills[s.Id].Category == "craft") sum += s.Level; return sum; }
+    public static int RankPoints(LifeState l) { var sum = 0; foreach (var s in l.Skills.Values) if (l.Content.Skills[s.Id].Category == "craft") sum += s.Level; foreach (var (id, used) in l.Growth.UsedUp) if (l.Content.Skills[id].Category == "craft") sum += used.Mastery; return sum; }
     public static int Rank(LifeState l) => Formulas.Rank(l.Content.Config.Spec.Ranks, RankPoints(l));
 
     /// <summary>How far the hardest part of the work is above this rank, and how many units of that there are.</summary>
@@ -218,9 +220,9 @@ public static class Crafting
     /// <param name="oneLower">The chance of coming out one lower in safe work, in a workshop: <see cref="SettlementBook.OneLower"/>.</param>
     public static List<(string? Quality, double Chance)> Chances(LifeState l, Recipe r, double? oneLower = null)
     {
-        var spec = l.Content.Config.Spec.Crafting; var ranks = l.Content.Config.Spec.Items.Quality.Keys.ToList(); var skill = r.Craft is { } craft ? l.Skills.GetValueOrDefault(craft) : null;
+        var spec = l.Content.Config.Spec.Crafting; var ranks = l.Content.Config.Spec.Items.Quality.Keys.ToList(); var skill = Skill(l, r);
         if (!r.Luck) return [(r.Gear is null && l.Content.Materials.GetValueOrDefault(r.Makes)?.Quality is null ? "standard" : skill is null ? Lowest : "standard", 1)];
-        var most = skill is null ? 0 : ranks.IndexOf(spec.SkillAims[l.Content.Skills[skill.Id].Tier]); var best = ranks.IndexOf(spec.RankAims[Math.Clamp(Rank(l), 1, spec.RankAims.Length) - 1]);
+        var most = skill is null ? 0 : ranks.IndexOf(spec.SkillAims[l.Content.Skills[skill].Tier]); var best = ranks.IndexOf(spec.RankAims[Math.Clamp(Rank(l), 1, spec.RankAims.Length) - 1]);
         var risky = Risky(l, r); var luck = risky ? spec.Risky : spec.Safe; var aim = risky ? best + 1 : Math.Min(Math.Min(most, best), ranks.IndexOf(l.Content.Config.Spec.Items.GradeAims[r.Grade]));
         List<(string?, double)> ways = []; void Way(int at, double chance) { if (chance <= 0) return; var q = ranks[Math.Clamp(Math.Min(at, most), 0, ranks.Count - 1)]; var i = ways.FindIndex(w => w.Item1 == q); if (i < 0) ways.Add((q, chance)); else ways[i] = (q, ways[i].Item2 + chance); }
         if (!risky && spec.NeverMisses.Contains(r.Grade)) Way(aim, 1);

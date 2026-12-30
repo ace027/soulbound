@@ -189,6 +189,8 @@ public static class Traits
         TraitMove Free(string pays, double seconds) => new(pays, pays == "will" ? Formulas.WillCost(c.Config.Spec.Will, 0) : Formulas.MoteCost(c.Config.Spec, a, 0), seconds);
         return s.Id switch
         {
+            // Spells and techniques that land together. What that is worth, will.json says.
+            "spellblade" or "unison" => new([Families.Trigger]),
             "backstab" => new([Families.Stealth], Moves: [Strike(N("critical", 1))]), "feint" => new([], Moves: [Strike()]),
             // How often a timed block works is up to the player, so it has no number here.
             "parry" => new([Families.Shield, Families.Control]),
@@ -205,7 +207,7 @@ public static class Traits
             // It eats one of the fallen, heals by it and may gain a skill from it.
             "devourer" => new([Families.Copy, Families.Heal], [new() { Does = "trigger", On = "kill", Gives = "health", Amount = more.DevourerHealFraction }], Moves: []),
             // No effect of any family: crafts, taming, and what works only outside a fight. Steady Aim shows a text but does nothing yet.
-            "steady_aim" or "cooking" or "smithing" or "enchanting" or "alchemy" or "herbalism" or "tailoring" or "carpentry" or "trap_making" or "mining" or "fishing" or "water_breathing" or "animal_taming" or "beast_master" or "lockpicking" => new([]),
+            "steady_aim" or "cooking" or "smithing" or "enchanting" or "alchemy" or "herbalism" or "tailoring" or "carpentry" or "trap_making" or "mining" or "fishing" or "water_breathing" or "animal_taming" or "beast_master" or "golem_craft" or "golem_lord" or "lockpicking" => new([]),
             _ => null,
         };
     }
@@ -215,7 +217,7 @@ public static class Traits
     /// <summary>The family of every block that a race skill or a skill of the catalog can have. A test holds that each property of <see cref="GeneralSkillDef"/> is here or in <see cref="NoFamily"/>, so that a new one can't be forgotten.</summary>
     internal static readonly IReadOnlyDictionary<string, string[]> BlockFamilies = new Dictionary<string, string[]>
     {
-        [Families.Damage] = ["Alone", "PureLevels", "GathersFire", "Follows", "Falls", "NearWater", "BloodPact", "Flames", "Gambles", "WeaponLevels", "KeepsWord", "TrapsCast", "WeakSpots", "InTheWild", "CastsFaster", "Combo", "FirstShotCrits", "Aims", "BothHands", "HeavyFaster", "UnarmedIgnoresArmor", "After", "Ends", "Returns", "Raises", "Dooms", "DoubleBelow", "Blade", "Objects", "Deals", "BlowAdds", "BlowsIgnoreArmor", "AmbushTimes", "Spells", "BlowsMore", "Charges", "ChargeAdds", "Siege", "AlliesNextSpell", "SecondElement", "Stores", "Twice", "SetsPower", "IgnoresArmor", "KillReadies", "Cheaper", "StoresWeaves", "BodyWeaves"],
+        [Families.Damage] = ["Alone", "PureLevels", "PureMost", "GathersFire", "Follows", "Falls", "NearWater", "BloodPact", "Flames", "Gambles", "WeaponLevels", "KeepsWord", "TrapsCast", "WeakSpots", "InTheWild", "CastsFaster", "Combo", "FirstShotCrits", "Aims", "BothHands", "HeavyFaster", "UnarmedIgnoresArmor", "After", "Ends", "Returns", "Raises", "Dooms", "DoubleBelow", "Blade", "Objects", "Deals", "BlowAdds", "BlowsIgnoreArmor", "AmbushTimes", "Spells", "BlowsMore", "Charges", "ChargeAdds", "Siege", "AlliesNextSpell", "SecondElement", "Stores", "Twice", "SetsPower", "IgnoresArmor", "KillReadies", "Cheaper", "StoresWeaves", "BodyWeaves"],
         [Families.Heal] = ["Revives", "HealsFriends", "Absorbs", "HealsOver", "SmallHeals", "Repairs", "Heals", "Patch", "GivesAway", "Cures", "Feeds", "FeedsInFight", "FeedsMore", "Grows", "HealthMore", "Mends", "HealingTaken", "Frenzy", "Roots", "AlliesMend", "HealsAll", "Sleeps"],
         [Families.Shield] = ["Earthworks", "ReactsLonger", "GoesBack", "Smoke", "Wraith", "Links", "Mirrors", "Resists", "Returns", "Shield", "Ward", "Stance", "BlocksAll", "Post", "ArmorMore", "Shelters", "Sheds", "Cover", "NoCrits", "Copies", "OppositeTaken"],
         [Families.Control] = ["Unravels", "Banishes", "ThenTheyFlee", "Anchored", "Draws", "AfterHold", "ActsSlower", "StandsDown", "TalksDown", "Frightens", "FoesDealLess", "Shortens", "Calms", "Haunts", "Staggers", "BreaksGuard", "Taunts", "Lures", "Enthralls", "Ground", "Wall", "Snatches", "Downs", "Puppets", "Possesses", "OneOf", "Lengthens", "Silences", "EveryBlow", "Answers", "Clang", "HeavyStaggers", "Shrugs", "Unstoppable", "ResolveMore", "SlowedDontHeal", "SleepSpreads"],
@@ -259,13 +261,13 @@ public static class Traits
         void Bonus(string stat, double amount, string? against = null) { if (amount > 0) parts.Add(new() { Does = "bonus", Stat = stat, Amount = amount, Against = against }); }
         Bonus("critical", s.Aims?.Chance ?? 0); Bonus("haste", s.HeavyFaster); Bonus("damage", s.After?.Deals ?? 0, s.After?.Tag); Bonus("speed", s.After?.Moves ?? 0); Bonus("critical", s.WeakSpots); Bonus("damage", s.InTheWild?.Deals ?? 0, "wild"); Bonus("speed", s.InTheWild?.Moves ?? 0, "wild"); Bonus("speed", s.SprintsFaster); Bonus("haste", s.CastsFaster); Bonus("motes", s.MotesFaster); Bonus("core", s.CoreMore); if (s.Combo is { } combo) parts.Add(new() { Does = "bonus", Stat = "cost", Flat = combo.Motes }); Bonus("damage", s.KeepsWord?.Deals ?? 0, "promised"); if (s.BloodPact is { } blood) { Bonus("damage", blood.Deals, "blood"); parts.Add(new() { Does = "convert", From = "health", To = "motes", Amount = 1 / blood.PerMote / c.Config.Spec.StartStats.Average.Core }); } foreach (var tag in s.Resists?.Tags ?? []) Bonus("takes_less", 1 - s.Resists!.Takes, tag);
         // Of an oath, the best case: nobody is ever near, and every spell is the one of a single aspect that gains the most.
-        Bonus("damage", s.Alone?.Deals ?? 0, "alone"); Bonus("will", s.Alone?.Drive ?? 0, "alone"); if (s.PureLevels > 0) Bonus("damage", PureMost(c, s.PureLevels), "single_aspect");
+        Bonus("damage", s.Alone?.Deals ?? 0, "alone"); Bonus("will", s.Alone?.Drive ?? 0, "alone"); if (s.PureLevels > 0) Bonus("damage", PureMost(c, s), "single_aspect");
         if (s.FoesDealLess > 0) moves = [.. moves.Select(m => m with { While = [.. m.While, new() { Does = "bonus", Stat = "takes_less", Amount = s.FoesDealLess }], LastsSeconds = Math.Max(m.LastsSeconds, s.Rallies?.Seconds ?? 0) })];
         var families = BlocksOf(s).SelectMany(b => BlockFamilies.GetValueOrDefault(b) ?? []).Concat(EffectFamilies(c, s.Effects)).Concat(moves.SelectMany(m => FamiliesOf(c, m))).Concat(parts.SelectMany(p => FamiliesOf(c, p)));
         return new(s.Id, "skill", s.Tier, s.Technique is not null || s.Pays == "will" ? "will" : s.Pays == "motes" || s.Weave is not null || s.Costs > 0 ? "magic" : "none", [.. s.CatalogTags.Union(s.Tags)], Sorted(families), s.Bucket == "battle_state" ? Buckets.Battle : Buckets.Skill) { Moves = moves, Parts = parts };
     }
 
-    private static double PureMost(ContentSet c, int levels) => c.GeneralSkills.Skills.Where(s => s.Weave is not null).Select(s => (Weave: s.Weave!, s.Tier)).Concat(c.Skills.Values.Where(s => s is { Weave: not null, Unlock: var by } && by?.Any(u => u.Race is not null) != true).Select(s => (Weave: s.Weave!, s.Tier))).Where(s => s.Weave.Shape is not ("ward" or "self" or "aura")).Max(s => OathSkills.Purer(c, s.Weave, s.Tier, levels).Power / s.Weave.Power - 1);
+    private static double PureMost(ContentSet c, GeneralSkillDef pure) => c.GeneralSkills.Skills.Where(s => s.Weave is not null).Select(s => (Weave: s.Weave!, s.Tier)).Concat(c.Skills.Values.Where(s => s is { Weave: not null, Unlock: var by } && by?.Any(u => u.Race is not null) != true).Select(s => (Weave: s.Weave!, s.Tier))).Where(s => s.Weave.Shape is not ("ward" or "self" or "aura")).Max(s => OathSkills.PurerBy(c, s.Weave, s.Tier, pure.PureLevels, pure.PureMost));
 
     private static TraitMove OfSpell(ContentSet c, SpellPlan p) => new("motes", p.Motes, c.Config.Assumed.Combat.PlayerAttackIntervalSeconds)
     {

@@ -57,7 +57,7 @@ public class DriftTests
         Assert.True(races.Count > 2);
     }
 
-    /// <summary>The server and the game played alone draw the same next life from the same dice: the same body, and the same three birthrights to choose from. None of them is one that does nothing for that body.</summary>
+    /// <summary>The server and the game played alone draw the same next life from the same dice: the same body, and the same three birthrights to choose from. None of them is one that does nothing for that body. Only what needs other players is left out for somebody who plays alone.</summary>
     [Fact]
     public void TheNextLifeIsDrawnAsInTheGamePlayedAlone()
     {
@@ -66,7 +66,7 @@ public class DriftTests
         {
             var from = C.Config.Assumed.Slice.Races[(int)(seed % (ulong)C.Config.Assumed.Slice.Races.Length)]; var soul = new SoulRecord(); var life = LifeEngine.Create(C, C.Races[from], 60); LifeEngine.GainXp(life, 200 * seed); life.Skills["parry"] = new SkillState { Id = "parry" }; life.Lifetime["fire"] = seed;
             var kept = new KeptSoul(SavedSoul.Write(C, soul), Host<int>.LifeBytes(life), null, null); var server = new Drifting(C, kept, "dire_boar", null, seed); Assert.True(server.Draw()); var shown = Drawn.Read(server.Shows().SelectMany(e => e.Bytes.ToArray()).ToArray());
-            var alone = new SoulInTheDrift(C, soul, life, "dire_boar", null); var next = alone.BeReborn(new SavedLuck(seed), life.ClockMinutes); var there = shown.Next(C);
+            var alone = new SoulInTheDrift(C, soul, life, "dire_boar", null) { Others = true }; var next = alone.BeReborn(new SavedLuck(seed), life.ClockMinutes); var there = shown.Next(C);
             Assert.Equal((next.Race.Id, next.ClockMinutes), (there.Race.Id, there.ClockMinutes)); Assert.Equal(alone.Deal!.Options.Select(o => (o.Birthright.Id, o.NeverHeld, o.DrawnByLastLife)), shown.Dealt!.Options); Assert.Equal(alone.Deal.GroupOdds.Select(o => (o.Group, (float)o.Chance)), shown.Dealt.Odds.Select(o => (o.Group, (float)o.Chance)));
             Assert.All(shown.Dealt.Options, o => Assert.True(C.Birthrights[o.Id].Suits(next.Race))); bodies.Add(next.Race.Id);
         }
@@ -82,7 +82,7 @@ public class DriftTests
         // The game can't draw a Skeleton yet, so the next body is the one named here.
         var c = ContentSet.Load(Given.Data); c.Config.Assumed.Slice.Races = [race]; var life = LifeEngine.Create(c, c.Races["human"], 0); life.CurrentRegion = "sunfields"; life.Birthright = new BirthrightState { Id = "deep_lungs" };
         var soul = new SoulRecord { Lives = 1, EssenceBank = 1000 }; var echo = new Imprint(ImprintKind.BirthrightEcho, "deep_lungs"); var kept = new KeptSoul(SavedSoul.Write(c, soul), Host<int>.LifeBytes(life), null, null); var server = new Drifting(c, kept, "dire_boar", null, 4); server.Carry(new Input(1, Press.Carry, 0, (byte)echo.Kind, echo.Id)); Assert.True(server.Draw());
-        var alone = new SoulInTheDrift(c, soul, life, "dire_boar"); Assert.True(alone.Toggle(echo)); alone.BeReborn(new SavedLuck(4), life.ClockMinutes); Assert.Equal(race == "skeleton" ? "deep_lungs" : null, alone.LetGo);
+        var alone = new SoulInTheDrift(c, soul, life, "dire_boar") { Others = true }; Assert.True(alone.Toggle(echo)); alone.BeReborn(new SavedLuck(4), life.ClockMinutes); Assert.Equal(race == "skeleton" ? "deep_lungs" : null, alone.LetGo);
         foreach (var from in new[] { server, new Drifting(c, server.Kept, "dire_boar", null, 99) })
         {
             var shown = Drawn.Read(from.Shows().SelectMany(e => e.Bytes.ToArray()).ToArray()); Assert.Equal(alone.LetGo, shown.LetGo); Assert.Equal(alone.Deal?.Options.Select(o => o.Birthright.Id), shown.Dealt?.Options.Select(o => o.Id)); Assert.Equal(race, shown.Next(c).Race.Id);
@@ -104,7 +104,8 @@ public class DriftTests
             var not = C.Config.Assumed.Slice.Races.First(r => !bodies.Contains(r)); link.Press(Press.Reborn, skill: not); link.Press(Press.Reborn); link.Press(Press.Born, 0, "blink"); Run(t, s, 1); Assert.Equal(bodies, link.Drawn!.Bodies); Assert.Null(link.Drawn.Dealt);
             var body = bodies[(int)(seed % 3)]; taken.Add(body); link.Press(Press.Reborn, skill: body); Assert.True(Run(t, s, 4, () => link.Drawn is { Bodies.Length: 0 })); var dealt = link.Drawn!.Dealt!; Assert.Equal(body, link.Drawn.Next(C).Race.Id);
             link.Press(Press.Reborn, skill: bodies.First(b => b != body)); if (seed % 4 < 2) t.Restart(); Run(t, s, 2); Assert.True(Run(t, s, 5, () => link.Drawn is not null)); Assert.Equal((body, string.Join(",", dealt.Options.Select(o => o.Id))), (link.Drawn!.Next(C).Race.Id, string.Join(",", link.Drawn.Dealt!.Options.Select(o => o.Id))));
-            link.Press(Press.Born, 0, dealt.Options[1].Id); Assert.True(Run(t, s, 5, () => link.Ready)); var now = t.Region.Fighters.Single(x => x.Here).Life; Assert.Equal((body, dealt.Options[1].Id, 7), (now.Race.Id, now.Birthright!.Id, now.Soul!.Lives)); Assert.True(now.Skills["devourer"].Echo); Assert.False(now.Skills.ContainsKey("parry"));
+            link.Press(Press.Born, 0, dealt.Options[1].Id + "|gentle_path|lone_road|unbowed_oath|night_oath|no such oath"); Assert.True(Run(t, s, 5, () => link.Ready)); var now = t.Region.Fighters.Single(x => x.Here).Life; Assert.Equal(["gentle_path", "unbowed_oath"], now.Vows.Kept.Select(o => o.Id)); Assert.All(now.Vows.Kept, o => Assert.True(o.AtBirth)); Assert.Equal(2, link.Fight!.Life.Vows.Kept.Count());   // two at most, and none that waits
+            Assert.Equal((body, dealt.Options[1].Id, 7), (now.Race.Id, now.Birthright!.Id, now.Soul!.Lives)); Assert.True(now.Skills["devourer"].Echo); Assert.False(now.Skills.ContainsKey("parry"));
             Assert.Equal(7, link.Fight!.Life.Soul!.Lives); if (seed % 4 == 3) Assert.Equal(0, t.Different);   // the others had a server that was killed
         }
         Assert.True(taken.Count > 2);

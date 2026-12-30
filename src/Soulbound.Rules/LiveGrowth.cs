@@ -16,6 +16,12 @@ public sealed partial class LiveCombat
     /// <summary>What a skill grows into and what it still waits for, or null where it goes no further here.</summary>
     public NextStep? GrowsInto(string id) => Growth.Next(id) is { Waits: not Waits.NotBuilt } next ? next : null;
 
+    /// <summary>Skills that can become one now. It never happens by itself, and what is used up can't be earned again in this life, so the player has to be told first.</summary>
+    /// <param name="found">The skills that any life of this soul has had. Only the fusions among them are known.</param>
+    public List<FusionOffer> CanFuse(IReadOnlySet<string> found) => Growth.Fusions(found).Where(o => o.Waits == Waits.Nothing).ToList();
+    /// <summary>Two skills became one.</summary>
+    public event Action<FusionOffer>? Fused;
+    public bool Fuse(FusionOffer offer) { if (!Growth.Fuse(offer, AtPeace)) return false; Fused?.Invoke(offer); return true; }
     /// <summary>The player says yes to what a skill would become. Only in peace. Returns what it is now, or null if it wasn't ready.</summary>
     public string? Grow(string id) => Growth.Agree(id, AtPeace);
 
@@ -45,7 +51,7 @@ public sealed partial class LiveCombat
     private HitPlan PlanOf(SkillDef spell) => Grown(spell.Id) is { } g ? g.Hit with { AtOnce = g.Each, Statuses = g.Statuses, Total = g.Hit.Total * (g.Skill.Everyone ? _c.RaceSkills.AreaShare : 1) } : SkillPlans.Of(_c, spell)!;
 
     /// <summary>What the caster's focus and the conflict of opposed spells make of a spell's power.</summary>
-    private double PowerOfSpell(SkillDef spell, bool fromItem = false, bool heals = false) => fromItem ? 1 : (Outfit.FocusPower(Life, spell.Aspect) + (heals ? 0 : Imbuing.Adds(Life, Imbuing.Spells))) * StrengthOf(spell.Id);
+    private double PowerOfSpell(SkillDef spell, bool fromItem = false, bool heals = false) => fromItem ? 1 : (Outfit.FocusPower(Life, spell.Aspect) + (heals ? 0 : Imbuing.Adds(Life, Imbuing.Spells))) * StrengthOf(spell.Id) * Purer(spell);
 
     /// <summary>A picture of a spell that somebody else let go. It does nothing.</summary>
     public Bolt Seen(string id) => Loose(id, 0);
@@ -84,8 +90,8 @@ public sealed partial class LiveCombat
     private SkillUse LayTrail(string id, string? charge)
     {
         if (Stuck || Dodging || Time < _busyUntil) return SkillUse.Busy;
-        if (charge is null && !CanPay(id)) return SkillUse.NotEnoughMotes;
-        LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart;
+        if (charge is null && !CanPay(id)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(id)) return SkillUse.Oath;
+        LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart; OathWeaves(id, charge is null);
         _busyUntil = Time + Live.CastSeconds; _trailFromItem = charge is not null; Used(id, _trailFromItem); _patches.RemoveAll(IsTrail);
         _trail = id; _trailUntil = Time + Grown(id)!.Skill.Trail!.Seconds; _trailTimes = times * PowerOfSpell(_c.Skills[id], _trailFromItem); _trailAt = null; _trailMet = [];
         return SkillUse.Started;

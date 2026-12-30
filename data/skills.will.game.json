@@ -97,6 +97,93 @@
       ],
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "spellblade",
+      "number": 479,
+      "tier": "unique",
+      "category": "active",
+      "system": "will",
+      "power": 0,
+      "tags": [
+        "melee"
+      ],
+      "unlock": [
+        {
+          "counter": "imbued_hits",
+          "gte": 100
+        },
+        {
+          "anyOf": [
+            {
+              "counter": "rank_in_magic_and_will",
+              "gte": 3
+            },
+            {
+              "race": "human",
+              "counter": "rank_in_magic_and_will",
+              "gte": 2
+            }
+          ]
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "unison",
+      "number": 480,
+      "tier": "mythic",
+      "category": "passive",
+      "system": "will",
+      "tags": [
+        "melee"
+      ],
+      "unlock": [
+        {
+          "counter": "rank_in_magic_and_will",
+          "gte": 5
+        },
+        {
+          "counter": "fights_won_at_full",
+          "gte": 1
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "intimidation",
+      "number": 64,
+      "tier": "basic",
+      "category": "social",
+      "system": "will",
+      "tags": [
+        "cruelty"
+      ],
+      "unlock": [
+        {
+          "counter": "people_threatened",
+          "gte": 15
+        }
+      ],
+      "source": "designer",
+      "target": "area",
+      "power": 1.8
+    },
+    {
+      "id": "dread_aura",
+      "number": 125,
+      "tier": "advanced",
+      "category": "social",
+      "system": "will",
+      "tags": [
+        "cruelty"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "area",
+      "power": 1.8
     }
   ]
 }

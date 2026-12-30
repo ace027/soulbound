@@ -135,10 +135,15 @@ public sealed class Gear
     public double Condition { get; set; } = 1;
     /// <summary>A life began with it, so it can't be sold.</summary>
     public bool Starting { get; set; }
+    /// <summary>Who made it, as far as anybody remembers.</summary>
+    public Maker By { get; set; }
     public bool Broken => Condition <= 0;
     /// <summary>The weave and the runes that were put into it, if any.</summary>
     public Imbued? In { get; internal set; }
 }
+
+/// <summary>Whose hands a piece comes from: this life's own, or those behind a merchant's stall. Of what somebody left behind nobody knows it.</summary>
+public enum Maker : byte { Unknown, Self, Smith }
 
 /// <summary>What one life carries and wears. It all stays behind when the life ends.</summary>
 public sealed class Belongings
@@ -232,10 +237,13 @@ public static class Outfit
     {
         if (l.Belongings is not { } own) return 1;
         if (own.Main is not { } main) return OwnBody(l) ? Natural(l) : 1;
-        double Of(Gear g) => g.Broken ? Spec(l).BrokenWeaponDamage : Spec(l).Quality[g.Quality];
+        double Of(Gear g) => g.Broken ? Spec(l).BrokenWeaponDamage : Spec(l).Quality[g.Quality] * Better(l, g);
         var edge = Dual(l) ? (Of(main) + Of(own.Off!)) / 2 : Of(main);
         return OwnBody(l) ? Math.Max(edge, Natural(l)) : edge;
     }
+
+    /// <summary>How much better a piece does what it does for whoever made it and has carried it for days, with a Living Workshop: a weapon's damage, armor's protection.</summary>
+    public static double Better(LifeState l, Gear g) => l.Birthright?.Id == "living_workshop" && !g.Broken && l.GiftRecord.Pieces.Find(p => ReferenceEquals(p.Piece, g)) is { Level: > 0 and var level } ? 1 + l.Content.Birthrights["living_workshop"].Values["perLevel"] * level : 1;
 
     private static IEnumerable<Gear> Held(LifeState l) => l.Belongings is { } own ? new[] { own.Main, own.Off }.OfType<Gear>().Where(g => !g.Broken) : [];
     private static IEnumerable<Gear> Foci(LifeState l, string aspect) => Held(l).Where(g => l.Content.Gear[g.Kind].Focus && g.Aspect == aspect);
@@ -254,7 +262,7 @@ public static class Outfit
     public static double Armor(LifeState l)
     {
         if (l.Belongings is not { } own) return l.Race.BaseArmor;
-        double Of(Gear? g) => g is { Broken: false } ? l.Content.Gear[g.Kind].Armor * Spec(l).Quality[g.Quality] : 0;
+        double Of(Gear? g) => g is { Broken: false } ? l.Content.Gear[g.Kind].Armor * Spec(l).Quality[g.Quality] * Better(l, g) : 0;
         var worn = Of(own.Suit) + Of(own.Off);
         return OwnBody(l) || l.Race.OwnArmor ? Math.Max(worn, l.Race.BaseArmor * Natural(l)) : worn;
     }
@@ -345,15 +353,15 @@ public static class Loot
 }
 
 /// <summary>Why something can't be done with an item.</summary>
-public enum ItemUse { Done, NotNow, NotHere, TooPoor, TooHeavy, NotForSale, NoNeed, CantHold, NoHelp, NotYet }
+public enum ItemUse { Done, NotNow, NotHere, TooPoor, TooHeavy, NotForSale, NoNeed, CantHold, NoHelp, NotYet, Oath }
 
 /// <summary>A town merchant: Common materials, Standard gear and shards, at the listed price, and a tenth more for those the town doesn't trust. They pay everyone two fifths of the listed price.</summary>
 public static class Merchant
 {
     /// <summary>The stalls trade with whoever the town lets in, and the trader outside its gate with everybody who isn't Hunted.</summary>
     public static bool Serves(LifeState l, bool outside) => outside ? Reputation.TierOf(l, Reputation.RulerHere(l)) > Tier.Hunted : Reputation.TownOpen(l, l.Towns.Here);
-    /// <summary>What is asked of this life, against the listed price.</summary>
-    private static double Markup(LifeState l) => Reputation.TierOf(l, Reputation.RulerHere(l)) >= Tier.Trusted ? 1 : 1 + l.Content.Factions.Rules.Wary;
+    /// <summary>What is asked of this life, against the listed price: more of whom the town doesn't trust, less of whoever haggles.</summary>
+    private static double Markup(LifeState l, bool haggled = true) => (Reputation.TierOf(l, Reputation.RulerHere(l)) is var tier && (tier >= Tier.Trusted || tier == Tier.Wary && People.Honeyed(l)) ? 1 : 1 + l.Content.Factions.Rules.Wary) * (haggled ? l.Powers.Buys : 1);
 
     public static List<MaterialDef> Materials(ContentSet c) => [.. c.Materials.Values.Where(m => m.Sold)];
     public static List<Gear> Gear(ContentSet c) => [.. Outfit.Common(c)];
@@ -363,8 +371,9 @@ public static class Merchant
     /// <summary>The listed price, which those the town trusts pay.</summary>
     public static int Asks(ContentSet c, MaterialDef m) => Up(Outfit.Price(c, m));
     public static int Asks(ContentSet c, Gear g) => Up(Outfit.Price(c, g));
-    public static int Asks(LifeState l, MaterialDef m) => Up(Outfit.Price(l.Content, m) * Markup(l));
-    public static int Asks(LifeState l, Gear g) => Up(Outfit.Price(l.Content, g) * Markup(l));
+    /// <param name="haggled">False for what somebody else of the same standing pays.</param>
+    public static int Asks(LifeState l, MaterialDef m, bool haggled = true) => Up(Outfit.Price(l.Content, m) * Markup(l, haggled));
+    public static int Asks(LifeState l, Gear g, bool haggled = true) => Up(Outfit.Price(l.Content, g) * Markup(l, haggled));
     public static int Pays(ContentSet c, MaterialDef m) => Down(Outfit.Price(c, m) * c.Config.Spec.Economy.SellToNpcFraction);
     /// <summary>What they give for a piece as it is now: worn gear is worth less.</summary>
     public static int Pays(ContentSet c, Gear g) => Down(Outfit.Price(c, g) * c.Config.Spec.Economy.SellToNpcFraction * g.Condition);

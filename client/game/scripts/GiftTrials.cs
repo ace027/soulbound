@@ -31,9 +31,14 @@ public partial class Main
         void Arrow() { _fight.Life.Belongings!.Main = new Gear { Kind = "bow", Material = "oak" }; }
         double LiveSeconds() { _fight.Heartened(); return _fight.CrySecondsLeft; }
         void Below(Vector3 at, float yaw) { Descend(); Stand(at, yaw); }
+        void Remember(LifeState l) { foreach (var (deed, much) in new[] { (Counters.DamageTaken, 20.0), (Counters.NearDeathFights, 1), (Counters.Ambushes, 5), (Counters.TerrorFoesFaced, 1), (LiveCounters.PlantsPicked, 4), (LiveCounters.OreMined, 3), (LiveCounters.CriticalHits, 2) }) l.Counters[deed] = much; }
+        HeldQuest Branch(LifeState l) { foreach (var s in l.Standings.Values) s.Now = 30; l.Quests.Board.Add("fence"); _fight.Take(_content.Quests.ById["fence"], false); var q = Quests.Holds(l, "fence")!; _fight.Use(q, Quests.Open(l, q).First(w => w.Id == "turnips"), "far_meadow_edge"); return q; }
+        async System.Threading.Tasks.Task Decide(HeldQuest q) { await Open(60, 40, 0); OpenTalk(_folk.All.First(p => p.Def.Id == _content.Quests.ById[q.Id].Giver)); _talk!.Choices[$"quest.{q.Id}"].EmitSignal(BaseButton.SignalName.Pressed); }
+        string[] Lines() => [.. _talk!.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text).Where(t => t != "")];
         await Frame(); await Frame();
 
-        foreach (var def in _content.Birthrights.Values.Where(b => b.Playable || only?.Contains(b.Id) == true && OS.GetCmdlineUserArgs().Contains("--measure")).OrderBy(b => b.Number))
+        // Those that need other players are tried with two games on a server: server/played-server/run-errands-test.py, "doors" and "orders".
+        foreach (var def in _content.Birthrights.Values.Where(b => b is { Playable: true, NeedsOthers: false } || only?.Contains(b.Id) == true && OS.GetCmdlineUserArgs().Contains("--measure")).OrderBy(b => b.Number))
         {
             if (only is not null && !only.Contains(def.Id)) continue;
             CloseFallen(); _soul.LastBirthright = null; BeginLife(Holding(def.Id)); await Run(0.2f); var stirred = ""; _fight.GiftStirred += id => stirred = id; _blows.Clear(); var press = new Intent { Gift = true };
@@ -122,6 +127,14 @@ public partial class Main
                     var boar = await Beside(Kind.Boar, 2.5f, angry: false); await Run(8); var calm = _creatures.Where(c => c.Kind == Kind.Boar).All(c => !c.Angry); Stand(boar.Position - boar.Facing * 1.6f, boar.Yaw); await Run(4, () => { _player.Yaw = Mathf.Atan2(boar.Position.X - _player.Position.X, boar.Position.Z - _player.Position.Z); return new Intent { Attack = true }; }, () => boar.Angry);
                     Check($"boars stay calm {calm}, until one is struck {boar.Angry}", calm && boar.Angry); await Open(60, 40, 0); await Beside(Kind.Raider, 5, angry: false); Check("raiders still come", await Run(4, until: () => _creatures.Any(c => c.Kind == Kind.Raider && c.Angry))); break;
                 }
+                case "gentle_hands":
+                {
+                    _fight.Life.Belongings!.Goods["boar_meat"] = 5; _fight.Life.Skills["animal_taming"] = new SkillState { Id = "animal_taming", LastUsedMinute = _fight.Life.ClockMinutes }; await Open(60, 40, 0);
+                    var boar = _creatures.First(c => c.Kind == Kind.Boar && c.Room < 0); bool There() => Gap(boar) < 2.4f && boar.Calmly;
+                    for (var tries = 0; tries < 6 && !There(); tries++) { boar.Forget(); _fight.Sneak(false); Stand(boar.Position - boar.Facing * 9, 0); await Run(1); await Run(Beat, () => new Intent { Sneak = true }); await Run(12, () => new Intent { Move = ((boar.Position - _player.Position) with { Y = 0 }).Normalized() * 0.5f }, () => There() || boar.Wary || boar.Angry); }
+                    await Run(Beat, () => new Intent { Use = true });
+                    var eats = _fight.Courting == boar.Foe; var took = 0f; await Run(61, () => { took += Beat; return new Intent(); }, () => _fight.Courting is null); Check($"a boar is a friend after {took:0} s: {eats}, and it grows by it ({_fight.Life.Birthright!.Points:0.#})", eats && took is > 28 and < 32 && _fight.IsFriend(boar.Foe) && _fight.Life.Birthright.Points > 0); break;
+                }
                 case "steady_hands":
                 {
                     var foe = await Beside(Kind.Boar, 6); Arrow(); var landed = 0; var critical = 0; for (var i = 0; i < 40; i++) { _fight.Life.Hp = Full(); foe.Foe.Hp = foe.Foe.MaxHp; var shot = _fight.StartSwing(); if (shot is null) { _fight.Advance(1); continue; } _fight.Walked(1, 0.2); _fight.Advance(shot.Seconds + 0.01); if (_fight.ArrowLands(shot, foe.Foe) > 0) landed++; if (_fight.CriticalBlow) critical++; }
@@ -137,6 +150,63 @@ public partial class Main
                     await Open(60, 40, 0); _fight.Life.Belongings!.Goods["boar_meat"] = 1; OpenBag(); var meat = _bag!.Open.Find(o => o.Name == _content.Name("material", "boar_meat")); meat.On.EmitSignal(BaseButton.SignalName.Pressed); var may = _bag.Actions.TryGetValue("use", out var eat); eat?.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.3f); CloseBag();
                     Check($"raw meat can be eaten from the bag: {_fight.Life.Meal?.What}", may && _fight.Life.Meal is not null && !_fight.Life.Belongings.Goods.ContainsKey("boar_meat")); break;
                 }
+                case "echo_hearing":
+                {
+                    var boar = await Beside(Kind.Boar, 9, angry: false); async System.Threading.Tasks.Task Walks(float yaw, float seconds) { var by = boar.Position; Stand(by - new Vector3(0, 0, 9), yaw); var t = 0f; await Run(seconds, () => { t += Beat; boar.MoveTo(by + new Vector3(Mathf.Sin(t * 2) * 2, 0, 0)); return new Intent(); }); boar.MoveTo(by); }
+                    _fight.Advance(31); await Walks(Mathf.Pi, 2); Check($"a boar walks behind one's back: {Shows(SenseKind.Moves)} shown, {_fight.Awakening.Done} counted", Shows(SenseKind.Moves) && _fight.Awakening.Done == 0); await Walks(0, 0.6f); Check($"and is found by looking around: {_fight.Awakening.Done}", _fight.Awakening.Done == 1); break;
+                }
+                case "old_soul":
+                {
+                    Remember(_fight.Life); await Open(60, 40, 0); await Run(1.2f); Check($"{_hud.Hints.Count} skills are shown: {string.Join(", ", _hud.Hints)}", _hud.Hints.Count == 6 && Ui.Spilling(_hud).Count == 0); break;
+                }
+                case "danger_sense":
+                {
+                    Descend(); var mimic = _dungeon.Mimic; Stand(mimic.Position + new Vector3(-2.2f, 0, 0), Mathf.Pi / 2); mimic.Wake(); var warned = 0f; await Run(9, () => { warned += Beat; return new Intent { Move = warned > 1.2f ? Vector3.Left : Vector3.Zero }; }, () => _fight.Awakening.Done > 0, heal: true);
+                    Check($"a Mimic's first blow comes after {warned:0.0} s and misses who steps away", _fight.Awakening.Done == 1 && warned >= _content.Config.Spec.Stealth.DangerSenseSignSeconds - 0.1); break;
+                }
+                case "appraisers_eye":
+                {
+                    await Open(60, 40, 0); var goods = _fight.Life.Belongings!.Goods; goods["iron"] = 2; goods["beast_hide"] = 1; OpenBag(); foreach (var id in new[] { "beast_hide", "iron", "iron" }) { var thing = _bag!.Open.Find(o => o.Name == _content.Name("material", id)).On; thing.GrabFocus(); thing.EmitSignal(BaseButton.SignalName.Pressed); } var says = string.Join(" ", _bag!.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text)); CloseBag();
+                    Check($"two things looked at: {_fight.Awakening.Done}; {Things.Worth(_content, null, "iron")}", _fight.Awakening.Done == 2 && says.Contains(Things.Worth(_content, null, "iron")!)); break;
+                }
+                case "treasure_nose":
+                {
+                    var spot = _growing.All.First(s => _growing.Here(s) && !Dungeon.Under(s.At) && _content.Materials[s.Material].Grade is "rare" or "epic"); foreach (var c in _creatures) c.Forget(); Stand(spot.At + new Vector3(10, 0, 0), 0); await Run(0.3f); var shines = Shows(SenseKind.Glint); Stand(spot.At + new Vector3(1.2f, 0, 0), -Mathf.Pi / 2); await Run(0.2f); await Run(20, () => new Intent { Use = _fight.Gathering is null, Using = true }, () => _fight.Awakening.Done > 0, heal: true);
+                    Check($"{spot.Material} glints from 10 m {shines}, and taking it counts {_fight.Awakening.Done}", shines && _fight.Awakening.Done == 1); break;
+                }
+                case "second_chance":
+                {
+                    await Open(60, 40, 0); var asked = 0; var plainly = _content.People.Manners.Single(m => m.Id == "plain"); foreach (var (who, request) in _content.People.ById.Values.Where(p => !p.Child).SelectMany(p => _content.People.Requests.Select(r => (p, r)))) { if (stirred != "") break; asked++; _fight.Life.PlayMinutes += _content.Config.Spec.Time.InGameDayRealMinutes; _fight.Ask(who, request, plainly); }
+                    await Run(0.1f); Check($"a no turns into a yes at the {asked}th asking", stirred == def.Id && _fight.Awakening.Done == 1); break;
+                }
+                case "crossroads":
+                {
+                    var q = Branch(_fight.Life); await Decide(q); Check($"both ways are shown: {string.Join(" / ", Lines())}", Lines().Count(l => l.Contains("standing with")) == 2 && Ui.Spilling(_talk!).Count == 0); _talk!.Choices["end.tell"].EmitSignal(BaseButton.SignalName.Pressed); CloseTalk(); await Run(0.1f);
+                    OpenQuests(QuestScreen.Shows.Held); Check($"a choice it showed counts: {_fight.Awakening.Done}, and stays made", _fight.Awakening.Done == 1 && !_quests!.Choices.ContainsKey(q.Id)); CloseQuests(); break;
+                }
+                case "silver_tongue":
+                {
+                    var l = _fight.Life; var like = Merchant.Gear(_content)[0]; var ruler = Reputation.RulerHere(l); int Asks(double at) { l.Standings[ruler].Now = at; return Merchant.Asks(l, like); } var (trusted, wary) = (Asks(30), Asks(0));
+                    var posy = _folk.All.First(p => p.Def.Id == "posy_millard").Def; Check($"a wary town asks {wary} coin and a trusting one {trusted}; {posy.Id} thinks {People.Regard(l, posy)} of a stranger", wary == trusted && People.Regard(l, posy) == 3); break;
+                }
+                case "familiar_face":
+                {
+                    var liked = _content.Factions.Factions[0].Id; var other = _content.Factions.Factions[1].Id; _soul.Legacy[liked] = 5; var again = Holding(def.Id); foreach (var s in again.Standings.Values) s.Now = 0; again.BelongTo(_soul); BeginLife(again); await Run(0.3f); _soul.Legacy.Remove(liked);
+                    Check($"{liked} remembers the soul and stands at {Reputation.TierOf(again, liked)}, {other} at {Reputation.TierOf(again, other)}", (Reputation.TierOf(again, liked), Reputation.TierOf(again, other)) == (Tier.Trusted, Tier.Wary)); break;
+                }
+                case "steady_forge" or "masterwork_spark":
+                {
+                    await Open(60, 40, 0); Teach(_fight.Life, ["smithing"]); var forge = def.Id == "steady_forge"; if (!forge) _fight.Life.Skills["smithing"].Level = 9; var l = _fight.Life; var works = _content.Recipes.Values.Where(r => r.Craft == "smithing" && r.Luck && Crafting.Knows(l, r) && !Crafting.TooHard(l, r)).ToList();
+                    var work = forge ? works.First(r => Crafting.Risky(l, r)) : works.MaxBy(r => _fight.Gifts.Chances(r).Where(w => w.Quality == GiftPowers.Masterwork).Sum(w => w.Chance))!; var made = 0;
+                    while (made < 200 && stirred == "") { made++; foreach (var (id, count) in work.Takes) l.Belongings!.Goods[id] = count; _fight.StartWork(work.Id, 1); for (var i = 0; i < 4000 && _fight.Work is not null; i++) _fight.Advance(1); }
+                    Check(forge ? $"the {made}th piece is ruined, and all of it is still there" : $"the {made}th piece is a masterwork: {_fight.Awakening.Done}", stirred == def.Id && (forge ? work.Takes.All(t => l.Belongings!.Goods.GetValueOrDefault(t.Id) == t.Count) : _fight.Awakening.Done == 1)); break;
+                }
+                case "living_workshop":
+                {
+                    await Open(60, 40, 0); var l = _fight.Life; var blade = new Gear { Kind = "sword", Material = "iron", By = Maker.Self }; l.Belongings!.Bag.Add(blade); _fight.Gifts.Made(blade); l.PlayMinutes += 3 * _content.Config.Spec.Time.InGameDayRealMinutes; await Run(1.2f); OpenBag();
+                    var plain = Things.Name(_content, blade); _bag!.Open.Last(o => o.Name == plain).On.EmitSignal(BaseButton.SignalName.Pressed); var may = _bag.Actions.ContainsKey("name"); if (may) { _bag.Actions["name"].EmitSignal(BaseButton.SignalName.Pressed); _bag.Naming!.Text = "Dawn's Edge"; _bag.Actions["ok"].EmitSignal(BaseButton.SignalName.Pressed); } await Frame(); await Frame();
+                    Check($"a sword carried for three days is level {_fight.Gifts.Known(blade).Level} and can be named: {string.Join(", ", _bag.Open.Select(o => o.Name).Take(5))}", may && _fight.Gifts.Known(blade) == (1, "Dawn's Edge") && _bag.Open.Any(o => o.Name == "Dawn's Edge") && Ui.Spilling(_bag).Count == 0); CloseBag(); break;
+                }
                 case "slow_hourglass":
                     await Open(60, 40, 0); var ward = LiveSeconds(); Check($"a battle cry lasts {ward:0.0} s", Math.Abs(ward - 1.3 * _content.Config.Assumed.LiveCombat.BattleCryLastsSeconds) < 0.01); break;
                 case "hundred_hands":
@@ -149,8 +219,40 @@ public partial class Main
                     await Run(Beat, () => press); var hit = _fight.DiceFor; await Run(0.2f); await Run(Beat, () => press); var drop = _fight.DiceFor; Check($"the key goes from a {hit} to a {drop}", (hit, drop) == (LuckFor.Hit, LuckFor.Drop));
                     var foe = await Beside(Kind.Boar, 1.5f); foe.Foe.Hp = 1; await Run(12, () => new Intent { Attack = true }, until: () => stirred == def.Id, heal: true); Check($"the boar left its hide: {_fight.Life.Belongings?.Goods.GetValueOrDefault("beast_hide")}", stirred == def.Id && _fight.DiceFor == LuckFor.Nothing && _fight.Life.Belongings?.Goods.GetValueOrDefault("beast_hide") == 1); break;
                 }
+                case "mote_sight":
+                {
+                    var foe = await Weaver(9); Check($"magic shows without any skill, and the land's: {_hud.AetherSays}", Shows(SenseKind.Magic) && _hud.AetherSays != ""); var seen = await Run(20, until: () => _fight.Awakening.Done >= 1, heal: true); Check($"a {foe.Kind.Id} was seen weaving: {_fight.Awakening.Done} of {_fight.Awakening.Needed}", seen); break;
+                }
+                case "thrifty_weave":
+                {
+                    Knows("ember_bolt"); var usual = _content.Skills["ember_bolt"].Weave!.Cost; Check($"an Ember Bolt costs {_fight.MoteCost("ember_bolt")} motes in place of {usual}", _fight.MoteCost("ember_bolt") == usual - 1); await Open(60, 40, 0); var had = _fight.Life.Motes = _fight.MaxMotes; await Casts("ember_bolt"); Check($"and that is what it takes: {had - _fight.Life.Motes:0.0}", had - _fight.Life.Motes is > 3 and < 4.01); break;
+                }
+                case "leyline_child":
+                    await Open(60, 40, 0); Stand(_world.Shrines[0] + new Vector3(1, 0, 3), 0); await Run(0.2f); var on = (_fight.OnLeyline, _fight.Flow); await Open(60, 40, 0); await Run(0.2f); Check($"{on.Flow:0.0} motes a second on a leyline, {_fight.Flow:0.0} away from it", on.OnLeyline && !_fight.OnLeyline && Math.Abs(on.Flow - 2 * _fight.Flow) < 1e-6);
+                    if (_world.Wide is { } wide) { var (hx, hz) = wide.There(_player.Position.X, _player.Position.Z); var lines = _fight.Gifts.Leylines(wide.Earth, hx, hz); var inLand = wide.Earth.World.Leylines.Count(l => l.Land == wide.Earth.LandAt(hx, hz)); Check($"the map shows the {lines.Count} leylines of this land", lines.Count > 0 && lines.Count == inLand); } break;
+                case "backlash_ward":
+                {
+                    Knows("ember_bolt"); _fight.Life.Belongings!.Suit = new Gear { Kind = "plate", Material = "iron", Condition = 1 }; await Open(60, 40, 0); var hurt = 0; _fight.Backlashed += _ => hurt++; for (var i = 0; i < 40 && stirred == ""; i++) { _fight.Life.Motes = _fight.MaxMotes; await Casts("ember_bolt"); } Check("a cast in plate came to nothing, and nothing struck back", stirred == def.Id && hurt == 0); break;
+                }
+                case "spell_thief":
+                {
+                    Knows("ember_bolt"); var foe = await Weaver(8); await Run(30, until: () => _fight.StolenSpell is not null, heal: true); await Run(0.1f, heal: true); var says = _hud.GiftKey; Check($"a spell hit, and the key says \"{says}\"", stirred == def.Id && says.Contains(_content.Name("skill", "ember_bolt")));
+                    var whole = foe.Foe.Hp; await Run(3, () => _fight.NextGift(null) == GiftUse.GiveBack ? press : new Intent(), until: () => _fight.Casting, heal: true); await Run(4, until: () => foe.Foe.Hp < whole, heal: true); Check($"the bolt went back and took {whole - foe.Foe.Hp:0.0} health, and it is gone: \"{_hud.GiftKey}\"", foe.Foe.Hp < whole && _fight.CastsOf("ember_bolt") == 0); break;
+                }
+                case "hollow_core":
+                {
+                    Knows("ember_bolt"); await Open(60, 40, 0); await Run(0.2f); await Casts("ember_bolt"); await Run(2); var there = _fight.Life.Motes; Stand(_world.On(75, 40), 0); await Run(0.2f); var fresh = _fight.Life.Motes; Stand(_world.On(60, 40), 0); await Run(0.2f);
+                    Check($"{there:0} motes where it wove, {fresh:0} 15 m further, {_fight.Life.Motes:0} back there, of a Core of {_fight.MaxMotes:0}", fresh - there > 4.5 && Math.Abs(_fight.Life.Motes - there) < 1e-6); break;
+                }
                 default: Check("has no trial", false); break;
             }
+        }
+        void Knows(string spell) { _fight.Life.Skills[spell] = new SkillState { Id = spell, LastUsedMinute = _fight.Life.ClockMinutes }; }
+        bool Shows(SenseKind kind) => _sensed.Any(x => x.Kind == kind);
+        async System.Threading.Tasks.Task Casts(string spell) { var at = _fight.SkillBar.ToList().IndexOf(spell) + 1; await Run(1, () => new Intent { Skill = at }, until: () => _fight.Casting); await Run(3, until: () => !_fight.Casting); await Run(0.1f); }
+        async System.Threading.Tasks.Task<Creature> Weaver(float gap)
+        {
+            await Open(60, 40, 0); _fight.Life.Motes = _fight.MaxMotes; var kind = Kind.Of("spark_elemental"); var foe = Spawn(kind, _world.On(60, 40 + gap), Mathf.Pi, of: new WorldGroup(1, kind.Id, 5, 1, "", "", 0, 0)); await Run(0.3f); foe.Provoke(); await Run(0.1f); return foe;
         }
         // Awake: what needs a body in the world. The rest is in the tests of the rules.
         async System.Threading.Tasks.Task<bool> Awake(string id, bool already = true)
@@ -208,7 +310,22 @@ public partial class Main
             var spot = _player.Position; await Run(4, () => new Intent { Move = Vector3.Forward }); Check($"fallen, it still drinks one thing ({_fight.Life.Belongings.Goods.GetValueOrDefault(drink)} left) and crawls {_player.Position.DistanceTo(spot):0.0} m in 4 s", _fight.Life.Belongings.Goods.GetValueOrDefault(drink) == 1 && _player.Position.DistanceTo(spot) is > 3.3f and < 5 && _fight.Fallen);
         }
         if (await Awake("blink")) { await Open(60, 40, 0); var from = _player.Position; await Run(Beat, () => new Intent { Gift = true }); await Run(0.3f); var first = _player.Position.DistanceTo(from); await Run(Beat, () => new Intent { Gift = true }); Check($"blinks twice: {first:0.0} m, then {_player.Position.DistanceTo(from):0.0} m", first > 7 && _player.Position.DistanceTo(from) > 14 && _gifts.Press(default) == GiftUse.NotReady); }
-        if (await Awake("beast_friend")) { await Open(60, 40, 0); await Run(3); Check($"{_beasts.Count} beast walks along: {string.Join(", ", _beasts.Select(b => b.Beast.Kind))}", _beasts.Count == 1); }
+        if (await Awake("old_soul"))
+        {
+            Remember(_fight.Life); _fight.Life.Current["fire"] = 60; await Run(0.2f); OpenSkills(); var asks = _skills!.Open.Keys.Where(k => k.StartsWith(SkillsScreen.Question)).ToList(); Check($"asks the Chronicle about {string.Join(", ", asks)}", asks.Count == 6 && Ui.Spilling(_skills).Count == 0);
+            if (asks.Count > 0) { _skills.Open[asks[0]].EmitSignal(BaseButton.SignalName.Pressed); for (var i = 0; i < 2; i++) _skills.Rest.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.1f); Check($"it answers: {_skills.Answer}", _fight.Gifts.Told == asks[0][SkillsScreen.Question.Length..] && _skills.Answer != "" && !_skills.Open.Keys.Any(k => k.StartsWith(SkillsScreen.Question)) && Ui.Spilling(_skills).Count == 0); } _skills.Close();
+        }
+        if (only?.Contains("crossroads") == true && await Awake("crossroads"))
+        {
+            var q = Branch(_fight.Life); await Decide(q); _talk!.Choices["end.tell"].EmitSignal(BaseButton.SignalName.Pressed); CloseTalk(); await Run(0.1f); OpenQuests(QuestScreen.Shows.Held); void Picks(string what) { if (_quests!.Choices.GetValueOrDefault(what) is { } b) b.EmitSignal(BaseButton.SignalName.Pressed); else Check($"{what} is there, not only {string.Join(", ", _quests.Choices.Keys)}", false); }
+            if (!_quests!.Choices.ContainsKey("undo")) Picks(q.Id); Picks("undo"); Picks("undo"); CloseQuests(); Check($"takes the choice back, and stands at the branch again: {Quests.Choosing(_fight.Life, q)}", Quests.Choosing(_fight.Life, q)); await Decide(q); Check("and may choose anew", _talk!.Choices.ContainsKey("end.hide")); CloseTalk();
+        }
+        if (await Awake("silver_tongue"))
+        {
+            var bandit = await Beside(Kind.Bandit, 6); foreach (var c in _creatures) if (c != bandit && c.Room < 0 && c.Position.DistanceTo(bandit.Position) < 60) c.MoveTo(c.Position + new Vector3(160, 0, 0)); _fight.Life.LifeLevel = Math.Max(_fight.Life.LifeLevel, bandit.Foe.Level); _fight.Engage(bandit.Foe); bandit.Foe.NextAttack = _fight.Time + 30; await Run(1, until: () => _hud.Offered?.Contains('%') == true);
+            Check($"offers to talk: {_hud.Offered}", _hud.Offered?.Contains('%') == true); await Run(0.1f, () => new Intent { Use = true, Using = true }); await Run(3, until: () => _fight.TalksTo is null); Check($"has talked, and the one of the day is spent: it {(bandit.Foe.GaveUp ? "listened" : "didn't listen")}", _fight.TalksTo is null && _fight.Gifts.UsesLeft == 0 && _fight.TalksDown(bandit.Foe, 5) is null);
+        }
+        if (await Awake("beast_friend")) { await Open(60, 40, 0); await Run(3); Check($"{_beasts.Count} beast walks along: {string.Join(", ", _beasts.Select(b => b.Beast).OfType<TamedBeast>().Select(b => b.Kind))}", _beasts.Count == 1); }
         if (await Awake("grudgebearer")) { await Beside(Kind.Boar, 3); await Run(20, until: () => _blows.GetValueOrDefault(BlowOutcome.Hit) > 0, heal: true); await Run(0.1f, () => new Intent { Gift = true }); await Run(0.2f); Check($"the way to the grudge: {_hud.Way}", _hud.Way.Contains("grudge")); }
         GD.Print(bad == 0 ? "Every birthright works." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }

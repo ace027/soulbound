@@ -44,13 +44,19 @@ public partial class Main
                 Must(_first!.Dealt is not null, "three birthrights are dealt"); GD.Print($"Dealt: {Cards(_first.Dealt!)}"); if (step == "deal-crash") OS.Kill(OS.GetProcessId()); break;
             case "deal-again":
                 await Continue(); await Wait(0.3); GD.Print($"Dealt: {Cards(_first!.Dealt!)}"); Must(_first.Choices.Count == 3 && _first.Page == 4, "the cards are back"); await Hit(_first.Choices[2]); await Hit(_first.Begin!); await Until(() => _first is null); await Weapon(0);
-                Must(_soul.FirstWords.Count == 3 && _fight.Life.Birthright is not null, $"born holding {_fight.Life.Birthright?.Id}, and the answers are kept"); await Wait(1); await Snap("born"); break;
+                Must(_soul.FirstWords.Count == 3 && _fight.Life.Birthright is not null, $"born holding {_fight.Life.Birthright?.Id}, and the answers are kept"); if (Asked("--holding") is { } held) _fight.Life.Birthright = new BirthrightState { Id = held }; await Wait(1); await Snap("born"); break;
 
             // ---- a world of its own ----
             case "world": case "world-again":
                 await Back(); GD.Print($"World: {_fight.Life.World!.Seed:x16}, towns {string.Join(" ", _world.Wide!.Earth.Places.Where(p => p.Kind == PlaceKind.Haven).Select(p => p.Id))}, wide ground {_world.Height(1500, 900):0.000} {_world.Height(-2100, -1700):0.000}");
                 if (step == "world-again") { Must(!_moved && Math.Abs(_player!.Position.Y - _world.Height(_player.Position.X, _player.Position.Z)) < 0.8f, $"stands where it was, on the ground: {_player.Position}"); break; }
                 var town = _world.Wide.Earth.Places.First(p => p.Kind == PlaceKind.Haven && p.Id != "dawnwick"); var gate = _world.Wide.Here(town.X, town.Z); Stand(_world.On(gate.X, gate.Y), 0); await Wait(1); Stand(_world.On(gate.X, gate.Y), 0); await Wait(1); break;
+
+            case "nose":
+                await Back(); var far = _world.Wide!.Earth.Places.First(p => p.Kind == PlaceKind.Haven && p.Id != "dawnwick"); var there = _world.Wide.Here(far.X, far.Z);
+                bool Roams() => _gifts.Smelled.Any(c => c.Mind.Herd > 0); foreach (var g in _world.Wide.Life.Groups.OrderBy(g => g.Level).Take(12)) { if (Roams()) break; var near = _world.Wide.Here(g.X, g.Z) + new Vector2(0, 80); Stand(_world.On(near.X, near.Y), 0); await Wait(1); }
+                Must(Roams(), "it smells somebody of a group that roams the land"); var roamer = _gifts.Smelled.FirstOrDefault(c => c.Mind.Herd > 0); Stand(_world.On(there.X, there.Y), 0); await Until(() => roamer is null || !_creatures.Contains(roamer)); break;
+            case "nose-again": await Back(); break;
 
             // ---- a fight ----
             case "fight":
@@ -73,9 +79,9 @@ public partial class Main
 
             // ---- work at a station, and something being picked ----
             case "work": case "work-again":
-                await Back(); var bag = _fight.Life.Belongings!; string Bench() => $"At the bench: {_fight.Work?.Id}, {_fight.WorkLeft} more, {string.Join(" ", bag.Goods.OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Value}"))}, {(_fight.Work is null ? 0 : _fight.Life.Begun[_fight.Work.Id]):0.0} s done";
-                if (step == "work-again") { GD.Print(Bench()); Must(_station?.Id == Crafting.Workbench, "still at the workbench"); await Until(() => _fight.Work is null, 60); Must(bag.Goods.GetValueOrDefault("bandage") == 3, $"and the work is finished: {Bench()}"); break; }
-                bag.Goods.Clear(); bag.Goods["linen"] = 1; _station = _stations.All.First(s => s.Id == Crafting.Workbench); Stand(_station.At + _station.Look.GlobalBasis.Z.Normalized() * 1.6f, 0); _workAt = _player.Position; Must(_fight.StartWork("bandage", 1) == WorkUse.Ready, "bandages are begun"); await Wait(20); GD.Print(Bench()); break;
+                await Back(); var bag = _fight.Life.Belongings!; string Bench() => $"At the bench: {_fight.Work?.Id}, {_fight.WorkLeft} more, {string.Join(" ", bag.Goods.OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Value}"))}, {(_fight.Work is null ? 0 : _fight.Life.Begun[_fight.Work.Id]):0.0} s done"; string Sworn() => $"Sworn: {string.Join(", ", _fight.Vows.Kept.Select(o => $"{o.Id} since {o.Since:0.000}, {o.Seconds:0.0} s of what breaks it, warned {o.Warned}"))}";
+                if (step == "work-again") { GD.Print(Bench()); GD.Print(Sworn()); Must(_station?.Id == Crafting.Workbench, "still at the workbench"); await Until(() => _fight.Work is null, 60); Must(bag.Goods.GetValueOrDefault("bandage") == 3, $"and the work is finished: {Bench()}"); break; }
+                foreach (var oath in (string[])["night_oath", "unbowed_oath"]) Must(_fight.Swear(oath) == OathRefusal.None, $"{oath} is sworn"); _world.Age = WorldClock.AgeAt(_world.Days, 12); bag.Goods.Clear(); bag.Goods["linen"] = 1; _station = _stations.All.First(s => s.Id == Crafting.Workbench); Stand(_station.At + _station.Look.GlobalBasis.Z.Normalized() * 1.6f, 0); _workAt = _player.Position; Must(_fight.StartWork("bandage", 1) == WorkUse.Ready, "bandages are begun"); await Wait(20); GD.Print(Bench()); GD.Print(Sworn()); break;
             case "pick": case "pick-again":
                 await Back(); var wort = _growing.All.First(s => s.Material == "sunwort"); bag = _fight.Life.Belongings!; string Picking() => $"By the herb: {_fight.Gathering}, {_fight.GatheringShare:0.0} done"; if (step == "pick-again") { GD.Print(Picking()); await Until(() => _fight.Gathering is null, 12); Must(bag.Goods.GetValueOrDefault("sunwort") == 1 && !_growing.Here(wort), "it is picked, and the spot is empty"); break; }
                 bag.Goods.Clear(); Stand(wort.At + new Vector3(1.2f, 0, 0), -Mathf.Pi / 2); await Wait(0.3); await Press(Key.E); await Wait(1); Must(_fight.Gathering == "sunwort", "it is being picked"); GD.Print(Picking()); break;

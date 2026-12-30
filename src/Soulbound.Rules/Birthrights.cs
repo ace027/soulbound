@@ -29,6 +29,8 @@ public sealed class BirthrightDef
     public string[] NothingFor { get; set; } = [];
     /// <summary>Whether it does anything for the body that somebody of this race is born with.</summary>
     public bool Suits(RaceDef race) => !NothingFor.Contains(race.Category) && !NothingFor.Contains(race.Id);
+    /// <summary>It does something for other players, or needs them. It is only dealt where others play too.</summary>
+    public bool NeedsOthers { get; set; }
     /// <summary>Needs a past life or a bond, so a first life is never dealt it.</summary>
     public bool NeedsPast { get; set; }
     public List<Draw> DrawnBy { get; set; } = [];
@@ -69,7 +71,7 @@ public static class DeathCause { public const string Fall = "fall", Drowning = "
 /// <param name="Life">The life that ended, or null before the first.</param>
 /// <param name="Answers">The groups a new soul's answers favor, one entry for each time.</param>
 /// <param name="EndedBy">What ended it when no creature did: a <see cref="DeathCause"/> or a hazard's id.</param>
-public sealed record PastLife(LifeState? Life, string? KilledBy, IReadOnlyList<string> Answers, string? EndedBy = null);
+public sealed record PastLife(LifeState? Life, string? KilledBy, IReadOnlyList<string> Answers, string? EndedBy = null, bool Others = false);
 
 /// <summary>How a birthright is chosen (Birthrights tab): weigh, roll a rarity for each option, deal three from different groups, pick one.</summary>
 public static class Birthrights
@@ -108,7 +110,7 @@ public static class Birthrights
     {
         var asm = c.Config.Assumed.Birthrights; var spec = c.Config.Spec.Birthrights;
         // No playable birthright breaks a race's hard limits: the spell ones, which can, are not playable yet.
-        foreach (var b in c.Birthrights.Values.Where(b => b.Playable && b.Suits(race) && b.Id != soul.LastBirthright).OrderBy(b => b.Number))
+        foreach (var b in c.Birthrights.Values.Where(b => b.Playable && (!b.NeedsOthers || past.Others) && b.Suits(race) && b.Id != soul.LastBirthright).OrderBy(b => b.Number))
         {
             if (past.Life is null && (b.NeedsPast || b.Rarity == "fabled")) continue;
             var w = past.Answers.Where(g => g == b.Group).Aggregate(1.0, (x, _) => x * spec.AnswerMultiplier); var drawn = false;
@@ -181,6 +183,8 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
 {
     private readonly Dictionary<string, SoulAnswer> _answers = [];
 
+    /// <summary>It will live where others play too.</summary>
+    public bool Others { get; init; }
     public IReadOnlyList<SoulQuestion> Questions => content.SoulQuestions;
     /// <summary>The Humanoids that have rules data.</summary>
     public IReadOnlyList<RaceDef> Races { get; } = content.Config.Assumed.Slice.Races.Where(content.Races.ContainsKey).Select(id => content.Races[id]).Where(r => r.Category == "humanoid").ToList();
@@ -189,7 +193,7 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
     public RaceDef? Race { get; private set; }
     public BirthrightDeal? Deal { get; private set; }
 
-    public bool CanBeDealt(string group) => content.Birthrights.Values.Any(b => b.Group == group && b.Playable && !b.NeedsPast && b.Rarity != "fabled");
+    public bool CanBeDealt(string group) => content.Birthrights.Values.Any(b => b.Group == group && b.Playable && (!b.NeedsOthers || Others) && !b.NeedsPast && b.Rarity != "fabled");
 
     public void Answer(string question, string answer)
     {
@@ -204,7 +208,7 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
         if (_answers.Count < Questions.Count) throw new InvalidOperationException("the Chronicle still has questions");
         Race = Races.Single(r => r.Id == race);
         foreach (var (q, a) in _answers) soul.FirstWords[q] = a.Id;
-        return Deal = Birthrights.Deal(content, soul, Race, new PastLife(null, null, _answers.Values.SelectMany(a => a.Groups).ToList()), rng);
+        return Deal = Birthrights.Deal(content, soul, Race, new PastLife(null, null, _answers.Values.SelectMany(a => a.Groups).ToList(), Others: Others), rng);
     }
 
     /// <summary>For a game that only shows what a server has dealt.</summary>
@@ -222,15 +226,17 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
 public static class LiveCounters
 {
     public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left", HeavyHits = "heavy_hits",
-        BlocksAnswered = "blocks_answered", Recoveries = "recoveries", BlowsBaited = "blows_baited",
+        BlocksAnswered = "blocks_answered", Recoveries = "recoveries", BlowsBaited = "blows_baited", ImbuedHits = "imbued_hits", RankInBoth = "rank_in_magic_and_will", WonAtFull = "fights_won_at_full",
         HitsNearDeath = "hits_near_death", KillsNearDeath = "kills_near_death", KillsFromBehind = "kills_from_behind", UnarmedKills = "unarmed_kills", LosingFightsEscaped = "losing_fights_escaped", AttacksDodged = "attacks_dodged", SpellsTaken = "spells_taken", UnseenMinutes = "unseen_minutes", MetersSwum = "meters_swum", NearlyDrowned = "nearly_drowned",
         ItemsForged = "items_forged", GarmentsMade = "garments_made", WoodenMade = "wooden_made", PotionsBrewed = "potions_brewed", PlantsPicked = "plants_picked", OreMined = "ore_mined", BeastsBefriended = "beasts_befriended", LocksOpened = "locks_opened", TargetsTrapped = "targets_trapped",
         FightsOpenedAtRange = "fights_opened_at_range", TwoWeaponFights = "two_weapon_fights", StrikesFromHiding = "strikes_from_hiding", LightningSurvived = "lightning_survived", BleedsSurvived = "bleeds_survived", SleepsWokenFrom = "sleeps_woken_from",
         MindEffectsResisted = "mind_effects_resisted", MinutesOverloaded = "minutes_overloaded", UndeadDestroyed = "undead_destroyed", MetersRun = "meters_run", HarshNights = "harsh_nights", ItemsInfused = "items_infused", RunesCarved = "runes_carved", RunesPracticed = "runes_practiced",
         CriticalHits = "critical_hits", HiddenFoesFound = "hidden_foes_found", SpellsWitnessed = "spells_witnessed", NightsWithoutLight = "nights_without_light",
-        HiddenItemsFound = "hidden_items_found", ItemsInspected = "items_inspected", WeatherShiftsMet = "weather_shifts_met", DaysOffTheLand = "days_off_the_land";
-    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined, BeastsBefriended, LocksOpened, TargetsTrapped,
-        FightsOpenedAtRange, TwoWeaponFights, StrikesFromHiding, LightningSurvived, BleedsSurvived, SleepsWokenFrom, MindEffectsResisted, MinutesOverloaded, UndeadDestroyed, MetersRun, HarshNights, ItemsInfused, RunesCarved, RunesPracticed, CriticalHits, HiddenFoesFound, SpellsWitnessed, NightsWithoutLight, HiddenItemsFound, ItemsInspected, WeatherShiftsMet, DaysOffTheLand];
+        HiddenItemsFound = "hidden_items_found", ItemsInspected = "items_inspected", WeatherShiftsMet = "weather_shifts_met", DaysOffTheLand = "days_off_the_land",
+        TradesMade = "trades_made", RequestsWon = "requests_won", PeopleThreatened = "people_threatened", LiesThatWorked = "lies_that_worked", PeopleBefriended = "people_befriended", GolemsBuilt = "golems_built";
+    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, ImbuedHits, RankInBoth, WonAtFull, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined, BeastsBefriended, LocksOpened, TargetsTrapped,
+        FightsOpenedAtRange, TwoWeaponFights, StrikesFromHiding, LightningSurvived, BleedsSurvived, SleepsWokenFrom, MindEffectsResisted, MinutesOverloaded, UndeadDestroyed, MetersRun, HarshNights, ItemsInfused, RunesCarved, RunesPracticed, CriticalHits, HiddenFoesFound, SpellsWitnessed, NightsWithoutLight, HiddenItemsFound, ItemsInspected, WeatherShiftsMet, DaysOffTheLand,
+        TradesMade, RequestsWon, PeopleThreatened, LiesThatWorked, PeopleBefriended, GolemsBuilt];
     /// <summary>Whether the player has been told that a skill could become this one.</summary>
     public static string Offered(string skill) => $"offered_{skill}";
     /// <summary>Finished casts of a spell.</summary>

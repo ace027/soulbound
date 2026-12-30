@@ -40,7 +40,7 @@ public partial class GiftPowersTests
     [Fact]
     public void TreasureNoseFindsTheRare()
     {
-        var one = With("treasure_nose").Now; var bright = C.Materials.Values.Where(m => one.Glints(m, 20)).ToList(); Assert.Equal(["epic", "legendary", "rare"], bright.Select(m => m.Grade).Distinct().Order()); Assert.DoesNotContain(bright, m => m.Kind == "crystal");
+        var one = With("treasure_nose").Now; var bright = C.Materials.Values.Where(m => one.Glints(m, 20)).ToList(); Assert.Equal(["epic", "legendary", "rare"], bright.Select(m => m.Grade).Distinct().Order()); Assert.DoesNotContain(bright, m => m.Kind == "crystal"); Assert.Contains(bright, m => m.Kind == "herb");
         Assert.All(bright, m => Assert.False(one.Glints(m, 20.1) || Other().Now.Glints(m, 1))); Assert.True(one.Glints(20)); Assert.False(one.Glints(20.1) || Other().Now.Glints(1)); Assert.Null(one.ChestAlso("a", "crystal", new Random(1)));
         var awake = Awake("treasure_nose"); foreach (var (grade, best) in new[] { ("shard", "fine"), ("crystal", "rare"), ("heart", "epic") }) Assert.Equal(best, C.Materials[awake.Now.ChestAlso(grade, grade, new Random(1))!].Grade);
         awake.Life.PlayMinutes += 3 * Day; Assert.Null(awake.Now.ChestAlso("heart", "heart", new Random(1))); Assert.NotNull(awake.Now.ChestAlso("another", "heart", new Random(1))); Assert.Equal(4, awake.Record.Chests.Count);

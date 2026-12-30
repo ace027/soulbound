@@ -218,7 +218,7 @@ public sealed partial class Creature : Actor, IBody
     void IBody.Lay(Move move, V3 at, float yaw) => Lay(move, at.Seen(), yaw);
     private void Lay(Move move, Vector3 at, float yaw) { var floor = Position.Y; _mark.Lay(move.Shape, at, yaw, move.Length, move.Width, new Color(move.Tint), move.Star, _den is null ? World.Height : (_, _) => floor); }
     void IBody.Begins(Move move) => Begins(move);
-    void IBody.Springs(IRival at) { if (LifeEngine.IsActive(_fight.Life, "danger_sense")) Sprung?.Invoke(this); }
+    void IBody.Springs(IRival at) { if (LifeEngine.IsActive(_fight.Life, "danger_sense") || _fight.Holds("danger_sense")) Sprung?.Invoke(this); }
     /// <summary>It springs an ambush, and the player feels where it comes from.</summary>
     public Action<Creature>? Sprung { get; init; }
     /// <summary>It let its blow go, whether that reaches anybody or not.</summary>
@@ -292,6 +292,8 @@ public sealed partial class Creature : Actor, IBody
         public override double Time => of._fight.Time;
         public override IReadOnlyList<IRival> Rivals => _rivals;
         public override double DayMinutes => of.World.Days.DayMinutes;
+        /// <summary>In the world of a seed everybody stays away as long as the wild groups do.</summary>
+        public override double Returns(Kind kind) => of.World.Wide is null ? kind.Returns : WorldLife.ReturnsAfterMinutes(Content, kind.Id) * 60;
         /// <summary>One that swims lies half out of the water.</summary>
         public override float Height(float x, float z) { var ground = of.World.Height(x, z); return of.Kind.Swims ? Math.Max(ground, of.World.Water(new Vector3(x, ground, z)) - of.Bulk * 0.35f) : ground; }
         public override V3 Clear(V3 at, float radius) => of.Kind.Swims ? at : of.World.Clear(at.Seen(), radius).Plain();

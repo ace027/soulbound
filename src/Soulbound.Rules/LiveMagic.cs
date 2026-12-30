@@ -11,6 +11,8 @@ public sealed record Bolt(SkillDef Spell)
     public bool FromItem { get; init; }
     /// <summary>Whether it went through this one already.</summary>
     public bool Passed(Foe foe) => Met.Contains(foe);
+    /// <summary>Spell Thief gave it back.</summary>
+    public bool Stolen { get; init; }
     internal HashSet<Foe> Met { get; } = [];
     internal bool Landed { get; set; }
     /// <summary>What an overload makes of its power.</summary>
@@ -32,7 +34,7 @@ public sealed partial class LiveCombat
 
     public double MaxMotes => LifeEngine.Derive(Life).MaxMotes;
     /// <summary>Motes drawn from the field each second. The density is that of the aspect cast last.</summary>
-    public double Flow => (Outfit.Flow(Life) + Imbuing.Adds(Life, Imbuing.Flow)) * Spec.Mana.FlowMotesPerSecond * (_lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1);
+    public double Flow => GiftFlow * (Outfit.Flow(Life) + Imbuing.Adds(Life, Imbuing.Flow)) * Spec.Mana.FlowMotesPerSecond * (_lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1);
     /// <summary>A spell is taking shape and hasn't left the hand. A blow or a dodge ends it.</summary>
     public bool Casting => CurrentTechnique is { Landed: false } t && IsWoven(t.Id);
 
@@ -44,13 +46,13 @@ public sealed partial class LiveCombat
     /// <summary>A spell that heals its own caster.</summary>
     public bool Mends(string id) => _c.Skills[SkillOf(id)] is { Category: "active", System: "magic", Weave.Shape: "self", Aspect: "life" };
     /// <summary>What a spell costs: the motes in its weave. Where the spec gives no weave, the simulator's formula stands in.</summary>
-    public double MoteCost(string id) => Math.Max(1, (_c.Skills[id].Weave?.Cost ?? Grown(id)?.Motes ?? Formulas.MoteCost(Spec, _c.Config.Assumed, _c.Skills[id].Power ?? 0)) - Outfit.MotesOff(Life, _c.Skills[id].Aspect));
+    public double MoteCost(string id) => Math.Max(1, Woven(id) - Outfit.MotesOff(Life, _c.Skills[id].Aspect));
     /// <summary>Paid for in motes: every spell, and Shadow Meld.</summary>
     public bool TakesMotes(string id) => IsSpell(id) || id == ShadowMeld;
     /// <summary>What a skill costs, in motes or in Will. An item pays with a charge instead.</summary>
-    public double Price(string id) => IsCharge(id) ? 0 : IsSpell(id) ? MoteCost(id) : id == ShadowMeld ? Sneaky.MeldMotes : WillCost(id);
+    public double Price(string id) => IsCharge(id) ? 0 : IsSpell(id) ? MoteCost(id) : id == ShadowMeld ? Sneaky.MeldMotes : id == GuardiansVow ? 0 : WillCost(id);
     public bool CanPay(string id) => IsCharge(id) ? ChargeUse(id) == ImbueUse.Ready : (TakesMotes(id) ? Life.Motes : Will) >= Price(id);
-    private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; } else if (TakesMotes(id)) Life.Motes -= Price(id); else Will -= WillCost(id); }
+    private void Pay(string id) { if (IsSpell(id)) { Life.Motes -= MoteCost(id); _lastAspect = _c.Skills[id].Aspect; GiftPaid(id); } else if (TakesMotes(id)) Life.Motes -= Price(id); else Will -= WillCost(id); }
 
     /// <summary>The spells that can be woven by hand, those of a higher magic rank included. One that isn't offered yet is left out.</summary>
     public IReadOnlyList<SkillDef> Weavable => [.. _c.Skills.Values.Where(s => s is { GameOnly: true, Offered: true } && IsWoven(s.Id))];
@@ -69,28 +71,29 @@ public sealed partial class LiveCombat
 
     private double SecondsToCast(string id, bool fromItem) => fromItem || Life.Skills.ContainsKey(id) ? Live.CastSeconds : Live.HandWovenCastSeconds;
 
-    private SkillUse StartWeave(string id, string? charge)
+    private SkillUse StartWeave(string id, string? charge, bool stolen = false)
     {
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
-        if (charge is null && !CanPay(id)) return SkillUse.NotEnoughMotes;
+        if (charge is null && !CanPay(id)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(id)) return SkillUse.Oath;
         // A known spell takes as long as any other attack in all, so it hits no more often. What a hand-woven one takes longer comes on top.
-        if (IsBolt(id)) DoesHarm(); LowerGuard(); CurrentSwing = null; var cast = SecondsToCast(id, charge is not null); var seconds = (Assumed.PlayerAttackIntervalSeconds + cast - Live.CastSeconds) / _own.Acts(Status); cast /= _own.Acts(Status);
-        _busyUntil = Time + seconds; CurrentTechnique = new Technique(id, seconds) { ReadyAt = Time + cast, Began = Time, Charge = charge };
+        if (IsBolt(id)) DoesHarm(); LowerGuard(); CurrentSwing = null; var cast = SecondsToCast(id, charge is not null || stolen); var seconds = (Assumed.PlayerAttackIntervalSeconds + cast - Live.CastSeconds) / _own.Acts(Status); cast /= _own.Acts(Status);
+        _busyUntil = Time + seconds; CurrentTechnique = new Technique(id, seconds) { ReadyAt = Time + cast, Began = Time, Charge = charge, Stolen = stolen };
         return SkillUse.Started;
     }
 
     /// <summary>How much of the spell taking shape is done, from 0 to 1.</summary>
-    public double CastShare => Casting ? Math.Clamp(1 - (CurrentTechnique!.ReadyAt - Time) * _own.Acts(Status) / SecondsToCast(CurrentTechnique.Id, CurrentTechnique.Charge is not null), 0, 1) : 0;
+    public double CastShare => Casting ? Math.Clamp(1 - (CurrentTechnique!.ReadyAt - Time) * _own.Acts(Status) / SecondsToCast(CurrentTechnique.Id, CurrentTechnique.Charge is not null || CurrentTechnique.Stolen), 0, 1) : 0;
 
     /// <summary>Let the spell go, once it is ready. Null until then. This is what counts as a finished cast, whether or not it hits anything. A spell the caster keeps does its work at once, and is no bolt.</summary>
     public Bolt? Release()
     {
         if (Fallen || !Casting || Time + 1e-9 < CurrentTechnique!.ReadyAt) return null;
         var id = CurrentTechnique.Id; var charge = CurrentTechnique.Charge; if (charge is not null && SkillOf(charge) != id) { StopCasting(); return null; }   // it changed hands
-        CurrentTechnique.Landed = true; if (charge is null) Pay(id); var times = Ends(id, charge); if (times <= 0 || Fallen) return null; if (charge is null) Life.Bump(LiveCounters.Casts(id));
+        var stolen = CurrentTechnique.Stolen; if (stolen && !GivenBack() && !Mirrors) { StopCasting(); return null; }
+        CurrentTechnique.Landed = true; if (charge is null) Pay(id); var times = Ends(id, charge); if (times <= 0 || Fallen) return null; OathWeaves(id, charge is null && !stolen); if (charge is null && !stolen) Life.Bump(LiveCounters.Casts(id));
         if (charge is null && !Mirrors && LifeEngine.CheckUnlocks(Life) is { Count: > 0 } learned) { if (Learning is { } was && Life.Skills.ContainsKey(was)) Learning = null; Learned?.Invoke(learned); }
         if (Mends(id)) { MendSelf(_c.Skills[id], times, charge is not null); return null; }
-        return Loose(id, times) with { FromItem = charge is not null };
+        return Loose(id, times) with { FromItem = charge is not null, Stolen = stolen };
     }
 
     /// <summary>A bolt meets a foe. Returns the damage.</summary>
@@ -101,16 +104,17 @@ public sealed partial class LiveCombat
         var plan = PlanOf(spell); var times = PowerOfSpell(spell, bolt.FromItem) * bolt.Times * (first ? 1 : Grown(spell.Id)!.Behind);
         var damage = Deal(foe, plan.AtOnce * times * plan.Against(foe.Def.Tags), first ? 1 : 0, physical: false); MagicDone(bolt.FromItem); if (first) Used(spell.Id, bolt.FromItem, !foe.Alive);
         if (bolt.AreaMeters > 0 && Ground is { } ground) Spreads(bolt, ground.At(foe), plan, times);
-        SpellTouches(foe, plan, times, damage);
+        SpellTouches(foe, plan, times, damage); GiftBoltLands(bolt, foe);
         return damage;
     }
 
-    private void StopCasting() { if (Casting) { if (CurrentTechnique!.Charge is not null) ChargeBreaksOff(); CurrentTechnique = null; _busyUntil = Time; } }
+    private void StopCasting() { LowerHeavy(); if (Casting) { if (CurrentTechnique!.Charge is not null) ChargeBreaksOff(); CurrentTechnique = null; _busyUntil = Time; } }
     /// <summary>What becomes of a cast, by hand or from an item.</summary>
     private double Ends(string id, string? charge) => charge is null ? CastEnds(id) : ChargeEnds(charge);
 
     private void AdvanceMagic(double seconds)
     {
+        AdvanceMagicGifts(); if (Gifts.Hollow) { Breathes(); return; }
         if (!Fallen) Life.Motes = Math.Clamp(Life.Motes + (Flow - Outfit.Drain(Life)) * seconds, 0, MaxMotes);
     }
 }

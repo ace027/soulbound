@@ -37,8 +37,9 @@ public partial class Main
         if (_skills is not null || _bag is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("skills.not_now"); return; }
         if (_link is null) Pause(true); else _hud.Visible = false;
-        AddChild(_skills = _link is not { } link ? new SkillsScreen() : new SkillsScreen { Moves = (id, place) => link.Press(Press.Arrange, place, id), Rests = (id, sleeps) => link.Press(Press.Sleep, sleeps ? 1 : 0, id) }); _skills.Setup(_content, _fight, _soulLight ? SoulLight.Of(_content, _soul, _fight.Life) : null); _skills.Closed += CloseSkills;
+        AddChild(_skills = _link is not { } link ? new SkillsScreen() : new SkillsScreen { Moves = (id, place) => link.Press(Press.Arrange, place, id), Rests = (id, sleeps) => link.Press(Press.Sleep, sleeps ? 1 : 0, id), Carries = (id, spell) => link.Press(Press.Weave, 2, $"{id} {spell}"), Fuses = into => link.Press(Press.Weave, 3, into) }); _skills.Setup(_content, _fight, _soulLight ? SoulLight.Of(_content, _soul, _fight.Life) : null, _soul.Codex); _skills.Closed += CloseSkills;
         _skills.Grows += id => { if (_link is { } link) link.Press(Press.Grow, skill: id); else if (_fight.Grow(id) is { } into) _hud.Grew(id, into); };
+        _skills.Asks += id => { if (_link is { } link) link.Press(Press.Ask, skill: id); else _fight.Asks(id); };
         if (_bot is null) Hold(false);
     }
 
@@ -52,6 +53,7 @@ public partial class Main
 
     private void OnSkillStirred(string id)
     {
+        if (id == "guardians_vow") { _hud.Notice("skill.guardians_vow"); _effects.Ring(_player.Position + Vector3.Up, 2.6f, Gilt, 0.8f, 0); _player.Flash(Gilt, 0.8f); }
         if (id == "undying_will") { _hud.Notice("skill.undying_will"); _effects.Ring(_player.Position + Vector3.Up, 2.6f, Gilt, 0.8f, 0); _player.Flash(Gilt, 0.8f); }
         if (id is "storm_body" or "frost_heart") { var tint = Aspects.Tint(id == "storm_body" ? "lightning" : "ice"); _effects.Ring(_player.Position + Vector3.Up, 1.4f, tint, 0.35f, 0); _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _content.Name("skill", id), tint, 0.4f); }
         if (id == "second_wind") { _hud.Notice("skill.second_wind"); _effects.Ring(_player.Position + Vector3.Up, 2.2f, Mint, 0.6f, 0); _player.Flash(Mint, 0.5f); }

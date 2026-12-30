@@ -319,6 +319,39 @@
       "target": "single"
     },
     {
+      "id": "golem_craft",
+      "number": 123,
+      "tier": "advanced",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "earth",
+        "magic"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "golem_lord",
+      "number": 165,
+      "tier": "unique",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "earth",
+        "magic"
+      ],
+      "unlock": [
+        {
+          "counter": "golems_built",
+          "gte": 5
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
       "id": "lockpicking",
       "number": 59,
       "tier": "basic",
@@ -917,6 +950,161 @@
       "system": "none",
       "tags": [
         "light"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "haggle",
+      "number": 62,
+      "tier": "basic",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "trade"
+      ],
+      "unlock": [
+        {
+          "counter": "trades_made",
+          "gte": 30
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "persuasion",
+      "number": 63,
+      "tier": "basic",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "social"
+      ],
+      "unlock": [
+        {
+          "counter": "requests_won",
+          "gte": 15
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "charm",
+      "number": 65,
+      "tier": "basic",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "social",
+        "mercy"
+      ],
+      "unlock": [
+        {
+          "counter": "people_befriended",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "deception",
+      "number": 66,
+      "tier": "basic",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "deceit"
+      ],
+      "unlock": [
+        {
+          "counter": "lies_that_worked",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "silver_tongue",
+      "number": 124,
+      "tier": "advanced",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "social"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "merchant_prince",
+      "number": 128,
+      "tier": "advanced",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "trade"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "empty_hand",
+      "number": 482,
+      "tier": "unique",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "unarmed",
+        "combat"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "pure_weaver",
+      "number": 484,
+      "tier": "unique",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "magic",
+        "discipline"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "guardians_vow",
+      "number": 486,
+      "tier": "unique",
+      "category": "active",
+      "system": "none",
+      "tags": [
+        "defense"
+      ],
+      "power": 0,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "purity",
+      "number": 487,
+      "tier": "unique",
+      "category": "passive",
+      "system": "none",
+      "tags": [
+        "magic",
+        "meditation"
       ],
       "unlock": null,
       "source": "designer",

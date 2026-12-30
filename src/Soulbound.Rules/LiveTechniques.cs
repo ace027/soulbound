@@ -156,7 +156,7 @@ public sealed partial class LiveCombat
         if (Stuck || Rooted || Dodging || Time < _busyUntil && CurrentSwing is null) return SkillUse.Busy;
         if (!InFight) return SkillUse.NoTarget;
         if (RetreatReadyIn > 0) return SkillUse.NotReady;
-        if (!CanPay(TacticalRetreat)) return SkillUse.NotEnoughWill;
+        if (!CanPay(TacticalRetreat)) return SkillUse.NotEnoughWill; if (OathStopsTechnique(strikes: false)) return SkillUse.Oath;
         LowerGuard(); Pay(TacticalRetreat); CurrentSwing = null; CountUse(TacticalRetreat);
         _busyUntil = Time + Number(TacticalRetreat, "seconds"); _untouchableUntil = Time + Number(TacticalRetreat, "untouchableSeconds"); _retreatReadyAt = Time + Number(TacticalRetreat, "againSeconds");
         return SkillUse.Started;
@@ -172,8 +172,8 @@ public sealed partial class LiveCombat
     {
         if (Stuck || Rooted || Dodging || Time < _busyUntil) return SkillUse.Busy;
         if (Resting(GustStep)) return SkillUse.NotReady;
-        if (!CanPay(GustStep)) return SkillUse.NotEnoughMotes;
-        LowerGuard(); Pay(GustStep); CurrentSwing = null; if (ComesApart(GustStep)) return SkillUse.CameApart; CountUse(GustStep);
+        if (!CanPay(GustStep)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(GustStep)) return SkillUse.Oath;
+        LowerGuard(); Pay(GustStep); CurrentSwing = null; if (ComesApart(GustStep)) return SkillUse.CameApart; OathWeaves(GustStep, true); CountUse(GustStep);
         _busyUntil = Time + Number(GustStep, "seconds"); _gustReadyAt = Time + Live.DodgeCooldownSeconds;   // no oftener than a dodge
         return SkillUse.Started;
     }
@@ -187,8 +187,8 @@ public sealed partial class LiveCombat
     private SkillUse RaiseShield()
     {
         if (Stuck || Dodging || Time < _busyUntil) return SkillUse.Busy;
-        if (!CanPay(ManaShield)) return SkillUse.NotEnoughMotes;
-        LowerGuard(); Pay(ManaShield); CurrentSwing = null; if (ComesApart(ManaShield)) return SkillUse.CameApart; CountUse(ManaShield);
+        if (!CanPay(ManaShield)) return SkillUse.NotEnoughMotes; if (OathStopsWeave(ManaShield)) return SkillUse.Oath;
+        LowerGuard(); Pay(ManaShield); CurrentSwing = null; if (ComesApart(ManaShield)) return SkillUse.CameApart; OathWeaves(ManaShield, true); CountUse(ManaShield);
         _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Lasts(Number(ManaShield, "lastsSeconds"));   // again renews it, and never adds up
         return SkillUse.Started;
     }
@@ -221,6 +221,8 @@ public static partial class TechniqueCards
             ["seconds"] = s.After?.Seconds ?? 0, ["after"] = s.After?.Deals ?? 0, ["faster"] = s.After?.Moves ?? 0, ["less"] = s.Resists is { } r ? 1 - r.Now("calamity") : 0, ["shorter"] = 1 - s.Shortens.Values.DefaultIfEmpty(1).Min(),
             ["points"] = s.WeakSpots * 100, ["turns"] = c.Config.Assumed.Senses.WeakSpotSeconds, ["sooner"] = s.BlowsShowSooner, ["reach"] = s.Unveils?.Meters ?? s.Analyzes?.Meters ?? s.SeesMagic, ["looks"] = s.Analyzes?.AfterSeconds ?? 0, ["wild"] = s.InTheWild?.Deals ?? 0,
             ["trail"] = s.Tracks?.Seconds ?? 0, ["ahead"] = s.Tracks?.Meters ?? 0, ["signs"] = s.HazardSignSeconds, ["changes"] = s.WeatherAhead, ["map"] = s.MapMeters, ["looking"] = s.Forages?.Seconds ?? 0,
+            ["cheaper"] = s.BuysCheaper, ["asks"] = s.Persuades?.Requests ?? 0, ["lies"] = s.Persuades?.Lies ?? 0, ["threats"] = s.Persuades?.Threats ?? 0, ["trust"] = s.TrustFaster, ["cows"] = (s.Frightens ?? s.Clang)?.Meters ?? 0, ["runs"] = (s.Frightens ?? s.Clang)?.Seconds ?? 0,
+            ["talks"] = s.TalksDown?.Seconds ?? 0, ["hears"] = s.TalksDown?.Meters ?? 0, ["waits"] = s.TalksDown?.WaitSeconds ?? 0,
         };
         return all.Where(n => n.Value > 0).ToDictionary();
     }
@@ -229,7 +231,7 @@ public static partial class TechniqueCards
     public static string? Text(ContentSet c, string skill)
     {
         if (!c.Strings.TryGetValue($"skill.{skill}.now", out var text)) return null;
-        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { Kind: "passive" or "resistance" or "sense" } general) return null; numbers = Numbers(c, general); }
+        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { Kind: "passive" or "resistance" or "sense" or "social" } general) return null; numbers = Numbers(c, general); }
         if (skill == "shadow_meld") numbers = new(numbers) { ["lasts"] = c.Config.Spec.Stealth.MeldSeconds, ["meters"] = c.Config.Spec.Stealth.LeastMeters };   // the spec's own numbers
         if (skill == "swimming") numbers = new(numbers) { ["faster"] = c.Config.Spec.Moving.Swimming.SkillSpeedBonus };
         if (skill == Theft.Lockpicking) numbers = new(numbers) { ["seconds"] = c.Factions.Rules.Theft.LockSecondsWithSkill, ["without"] = c.Factions.Rules.Theft.LockSeconds };

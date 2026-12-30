@@ -16,7 +16,7 @@ public class WhereaboutsTests
     public void EveryAreaTownDungeonAndOutpostCanBeFound(ulong seed)
     {
         var g = WorldGround.Of(C.Lands, WorldGenerator.Build(C.Lands, seed)); var where = new Whereabouts(C, g); var patch = C.Lands.Rules.Ground.Patch;
-        foreach (var p in g.Places.Where(p => p.Kind is not (PlaceKind.CaveMouth or PlaceKind.Caves or PlaceKind.Jetty)))
+        foreach (var p in g.Places.Where(p => p.Kind is not (PlaceKind.CaveMouth or PlaceKind.Caves or PlaceKind.Jetty or PlaceKind.Knot)))
         {
             var (x, z) = p.Id == "dawnwick" ? (g.Patch.X + patch.Town[0], g.Patch.Z + patch.Town[1]) : (p.X, p.Z); Assert.Contains(new Findable(p.Id, p.Land), where.FoundFrom(x, z));
             var r = where.At(x, z); Assert.Equal((p.Land, p.Kind == PlaceKind.Haven), (r.Id, r.HasTown)); Assert.Equal(p.Kind == PlaceKind.Haven, where.InTown(x, z)); if (p.Kind != PlaceKind.Outpost) Assert.Equal(p.Tier, r.DangerTier); Assert.Same(r, where.At(x, z));

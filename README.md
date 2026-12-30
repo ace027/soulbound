@@ -185,13 +185,14 @@ Both are in the played game, see `client/game/README.md`. The simulator uses nei
 - **In the played game** `LiveImbuing.cs` does it: `StartEnchanting` for the work, `RefillCharge` for the motes. What is in an item is in `Gear.In`, so it is saved with it and goes where it goes. In a shared world both are chores (`LiveChores.cs`), and the server says when the work is done.
 - **Runes** are carved with `StartCarving`, practiced with `StartPractice`. Only a Runesmith can yet: the skill Runecraft is learned from books, which are not in the game, and still needs its entry in a skills file.
 
-## Golems (rules only)
+## Golems
 
-Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/golems.json`.
+The played game uses these (`client/game/README.md`, "Golems"), the simulator doesn't. The numbers are first values, in `data/golems.json`.
 
 - `Golems.cs`: one `Golems` for a life. `CanBuild` and `Build` make one, `Refuel`, `Mend` and `Relight` look after it, `Share`, `Blow`, `MaxHp` and `Defends` say what it does in a fight, `Within` says who comes along into a dungeon.
-- Beasts and golems share their places. The table in `golems.json` repeats the two taming skills of `spec.taming.bonds`, and the validator refuses it when they differ.
-- **For whoever connects this:** save `GolemRecord` with the life. `Pack` counts only beasts, so its room, power and health have to come from `Golems.Places` and `Golems.Share` for someone who has golems. A golem follows every other rule for companions. The skills Golem Craft and Golem Lord still need their entries, and their deed reads `GolemRecord.Built`. Measure golems in the dungeon first, as was done for beasts.
+- Beasts and golems share their places and are both a `Follower`. `Pack` holds them together and answers for both: who walks along, who fights, how strong each is. The table in `golems.json` repeats the two taming skills of `spec.taming.bonds`, and the validator refuses it when they differ.
+- **Golem Craft and Golem Lord** are not learned like others: Golem Craft is a fusion of Smithing or Carpentry with Enchanting (`data/growth.json`), and Golem Lord's deed asks for Golem Craft first. `GolemRecord` is saved with the life.
+- **Not on the shared server yet,** as companions and mounts. There nothing is offered that would build one.
 - Practice runes are `Imbuing.Practice`. The deed "carve 20 runes" is `ImbuedItems.Carved` and `Practiced` together.
 
 ## Battle Will: techniques, Surge, pressure
@@ -200,7 +201,7 @@ The played game uses these (`client/game/README.md`, "Battle Will"). The simulat
 
 - `Techniques.cs`: `content.Will.Plan` turns a form and its intents into all that one use does and costs. `RankFor` and `Fits` say who can build what. A new form or intent is data only while it uses effects that exist.
 - `WillArts.cs`: one `WillArts` for a life. It answers for Proficiency, Discipline, Drive, `Surge`, `Imbue`, `CutsSpell`, `Presses` and `Clash`, and for magic and Will together (`Divided`, `Carry`, `StabilityOf`). The caller owns the meter and the clock.
-- **How the game uses it (`LiveWill.cs`):** `WillRecord` is saved with the life, `BeginFight`, `Learn` and `Landed` are called for each fight, weapon and technique. `Cut`, not `CutsSpell`, is asked for a creature, because a cut counts as control. Only a technique's first hit builds Will. Clash, `Carry` and Unison wait for a part of their own.
+- **How the game uses it (`LiveWill.cs`):** `WillRecord` is saved with the life, `BeginFight`, `Learn` and `Landed` are called for each fight, weapon and technique. `Cut`, not `CutsSpell`, is asked for a creature, because a cut counts as control. Only a technique's first hit builds Will. `LiveBlade.cs` uses `Carry`. Clash waits for a part of its own.
 - **Stances.** Until 2026-12-30 one cost 10 Will a second and stopped all Will gain. A player in one lost their techniques, and even a nearly free stance won 1 or 2 of 20 dungeons, against 17 with techniques alone. Now Will is still gained and each intent has its own small price. In 20 paired dungeons each, Crush won 20, Ward 19, Swift, Pierce and Fortress (Ward with Steel) 18, Sever 15 and Steel 12. None of them clearly beats techniques alone, which is the aim. Only Ward clearly saves health, and Fortress clearly takes longer. Steel looks weak rather than strong.
 
 ## Race skills (rules only)
@@ -309,11 +310,20 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 **Connected: senses for the way (7).** Keen Eye, True Sight, Scent Tracking, Appraisal, Weather Sense, Pathfinding and Foraging, in `LiveWays.cs`, with their numbers in `assumed.ways`. Tracks are in `Tracks.cs` of Soulbound.World.
 
 - **Hidden things** are the one spot of something rare in a land and the traps of others. A sign says that something is there, never what. A spot counts once in a life, and of the traps that the same foes keep two in an in-game day. Secrets of a land will count once they can be found in the game.
-- **Tracks:** a beast that ran away leaves footprints for 100 s that anybody sees from 15 m. A nose also follows the freshest other trail. A trail counts when at least 30 m of it were followed to the end, once for each beast, and only for a beast of at least the player's level minus 5.
+- **Tracks:** a beast that gives up a chase and goes home, or that ran away, leaves footprints for 100 s that anybody sees from 15 m. A nose also follows the freshest other trail. A trail counts when at least 30 m of it were followed to the end, or 15 m of one that leads home, because a beast gives up 24 to 33 m from there. It counts once for each beast until it was beaten and has returned, and only for a beast of at least the player's level minus 5.
 - **Reading a thing** counts for each kind in each quality once in an in-game day. On a server the thing has to be there: in the bag, or on an open stall that the player stands at. The answer is only yes or no.
 - **Weather Sense** shows the next changes on the map. A change counts on the way, after 200 m under the open sky.
 - **Pathfinding** shows points without a name. It never shows a lair, a rift, a secret, the one spot of something rare, or a way that leads to one.
 - **Wild food** is one plain meal, once an in-game day. It can't be sold, and no recipe uses it. An in-game day counts as lived off the land when everything eaten on it was found or cooked by the player. Bodies that never eat can't earn Foraging.
+
+**Connected: skills for people (8).** Haggle, Persuasion, Intimidation, Charm, Deception, Silver Tongue, Dread Aura and Merchant Prince, in `LivePeople.cs`, with their numbers in `assumed.people`.
+
+- **A trade** is anything of at least 5 coin that is bought, sold or mended. Each kind of thing counts once in an in-game day, and ten at most. Whoever haggles pays less. What merchants pay stays the same for everybody.
+- **Requests, lies and threats** that worked count five a day each. A lie or a threat works toward the skill once a day for each person. After a no, Persuasion allows a second try on the same day, in another manner, but neither before nor after a lie or a threat.
+- **Friends** count once in a life each. Charm makes what people like somebody for count a quarter more, and does nothing about what they hold against them. Opinions are whole points, so a tenth would do nothing; that is why the most of its tier doesn't bind it.
+- **A shout** (Intimidation) makes lesser foes run for 2 s, each once in a fight, and none above the player's level. Dread Aura does it for 1 s to lesser and common foes that come within 5 m. The shout stays on the bar.
+- **Words in a fight** (Silver Tongue): two seconds of talk to a foe within 10 m that nobody has hurt. If it listens, it kneels and waits for the player's word, as a beaten one does. Never bosses, Champions, bounty patrols or townspeople, one in a fight, and one in 100 s.
+- **Merchant Prince** haggles better. The shop and the caravan come with the players' market.
 
 **What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
 
@@ -340,11 +350,16 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 | Ranger | a blow under the open sky |
 | Keen Eye | a hidden thing came in sight, or a trap |
 | True Sight | the same, or a hidden creature |
-| Scent Tracking | the tracks of a beast that ran away, followed to their end |
+| Scent Tracking | the tracks of a beast that went home after a chase or ran away, followed to their end |
 | Appraisal | the tenth different thing read in an in-game day |
 | Weather Sense | the weather changed on the way |
 | Pathfinding | a place was found that it had shown |
 | Foraging | food was found |
+| Haggle, Merchant Prince | something was bought or mended for less |
+| Persuasion, Silver Tongue | a request worked, or a foe was talked to in a fight |
+| Deception | a lie worked |
+| Intimidation, Dread Aura | a threat worked, or a foe of about the player's own level was frightened |
+| Charm | somebody got a reason to like the player: a talk, a gift |
 
 What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
 
@@ -377,17 +392,19 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **What is shown:** `SoulQuests.Page` has what a player may know. A quest that is still hidden is on no page, and the Drift and the menu lead to the page of the soul only once there is something on it.
 - **A life counts after 3 in-game days of its own play**, for quests about lives and deaths. Fusions, forms, echoes and the Codex always count.
 - **A new quest is data** as long as something in `SoulTally` counts it. What another system sees comes in through `SoulQuests.Note`, with an id that tells apart what must not count twice.
-- **What waits:** five quests name in `waits` what they need, and a test lists them. Their counting works. The way back to the world of the last life (Wanderer's Soul) isn't built, because nobody has decided it.
+- **What waits:** four quests name in `waits` what they need, and a test lists them. Their counting works. The way back to the world of the last life (Wanderer's Soul) isn't built, because nobody has decided it.
 
-## Oaths (rules only)
+## Oaths
 
-`Oaths.cs` holds the 16 oaths: who can swear which, what breaks them, what they give and when they count as completed. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/oaths.json`.
+`Oaths.cs` holds the 16 oaths: who can swear which, what breaks them, what they give and when they count as completed. The played game uses them through `LiveOaths.cs`, alone and on the shared server; the simulator doesn't. The numbers are first values that nobody has played, in `data/oaths.json`.
 
 - **For whoever connects this:** `OathRecord` is saved with the life (format 19). `Does` before an act that a player chooses: it holds an act that would break an oath back once, with a warning. `Killed` and `Happened` for what can't be held back. `Pass` with the time, `DayEnds` each evening, `Fails` when an oath ends through no fault of the life.
 - **What it gives:** multiply affinity by `Affinity` for each tag, never the experience, and the mastery of a technique by `Mastery`. `Needs` halves the deed of a skill, `Counts` and `Opened` lead to the skill that only an oath opens. Two oaths for one thing don't add up.
 - **An oathbreaker**, also of the Peaceful Vow, can't swear again in this life, and `HoldDown` keeps the Dwarf Holds and the Temple of the Dawn at Hostile. Call it after every change of a standing.
 - **At the end of a life:** `Complete` comes just before `SoulEngine.EndLife`, and what it returns goes into `EndedLife`. Unbroken Oath carries those boosts into the next life.
-- **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) are in `OathSkills.cs`; `Opened` names the one that an oath opens.
+- **In play** (`LiveOaths.cs`): nine of the 16 can be sworn, Shield Oath only where others play. `HeldBack` stands before every act that a player chooses. The first time it warns, once for each oath in a life, and a second press only counts 1.5 s later. A weave warns when its cast begins and breaks the oath when it is finished. What can't be held back, such as a kill, a fight that is left, daylight or an ally in danger, runs through `Happened`, and `OathsInDanger` has the clocks.
+- **Swearing:** `LiveCombat.Swear` in peace at a wayshrine, or `SwearAtBirth` before a life begins. At a shrine One Flame can only name the aspect of a spell the life knows.
+- **What waits:** seven oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. Of the six oath skills (#482 to #487, `OathSkills.cs`) Empty Hand, Pure Weaver, Purity and Guardian's Vow work in play. Purity adds a quarter to a spell's power at most (`pureMost`), because one bolt alone got 1.4 times as strong in short fights without that.
 
 ## Awakening of birthrights
 
@@ -408,6 +425,7 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **For whoever connects this:** make one `GiftPowers` for a life, from its `GiftAwakening` and its `GeneralPowers`, and ask it in place of `GeneralPowers` where it has the same question (such as `CritChance`, `Staggered`, `Lasts`, `Flow`). Call `BeginFight`. Then set `playable`, so that the birthright is dealt.
 - **`waits`** names what a birthright needs that doesn't exist. Ten have it, and the validator refuses to deal them.
 - **Once a day** means an in-game day of the life's own play. `GiftRecord` keeps count.
+- **In play** (`LiveGiftsMore.cs`, `LiveGiftsMagic.cs`): Steady Hands, Hundred Hands, Thick Blood, Iron Gut, Slow Hourglass, Loaded Dice, Mote Sight, Thrifty Weave, Leyline Child, Backlash Ward, Hollow Core and Spell Thief.
 - **Fault Line** rolls its pair at birth (`RollsFault`). **Spell Thief** takes a creature's magic for a plain bolt, because creatures have no weaves.
 - **Saved with the life:** the whole `GiftRecord`. Beside counts and days it holds the choice that Crossroads can take back (`GiftChoice`, with the quest as it was), the pieces of Living Workshop (`GiftPiece`, each with the item it belongs to), Treasure Nose's chests, the skill that Long Memory asked about, Fault Line's pairs and Spell Thief's spell.
 - **Crossroads:** every choice in a quest goes through `GiftPowers.Decides`, so that it can be taken back. That undoes what the choice did to this life, not what the world saw, and a skill earned meanwhile stays.
@@ -417,7 +435,7 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **Living Workshop:** tell it of each piece this life makes (`Made`), and call `Ages` whenever something leaves the bag. A name goes through the filter of the chat first.
 - **Appraiser's Eye**, awakened, sees who made an item, but `Gear` doesn't remember its maker yet.
 - **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. The same goes for a birthright kept by an echo: if it does nothing for the body drawn, `BeReborn` lets it go (`LetGo`), gives the Essence for the echo back and deals three.
-- **Hundred Hands, Hollow Core and Loaded Dice** have to be measured in the game before they can be dealt. If Hollow Core is too strong, turn the distance first (25 m in place of 10), then the share. Hollow Core is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
+- **Hollow Core** is dealt with 10 m: in paired fights in the game it is no stronger than striking between weaves. If it turns out too strong, turn the distance first (25 m in place of 10), then the share. In the practice fights it is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
 
 ## Settlements (rules only)
 
@@ -497,7 +515,27 @@ python3 tools/batch.py parity --race human=<dir>/human --race elf=<dir>/elf ... 
 python3 tools/batch.py first --race human=<dir>/human --race wolf=<dir>/wolf ... --out reports/first-lives
 ```
 
-Reports: `reports/world-run40.md` and `reports/world-compare-run40-drive.md` (Drive by race), `reports/world-run39.md` and `reports/world-compare-run39-mastery-region.md` (mastery counts the region), `reports/world-run37.md` and `reports/world-compare-run37-anchor.md` (a spirit comes back at its Anchor), `reports/world-run36.md` and `reports/world-compare-run36-spirits.md` (spirits pay for their spells), `reports/world-compare-run35-return20.md`, `-return20-halfcoin.md` and `-return5-halfcoin.md` (paired against run 34: how soon strong creatures return, and half the creature coin), `-companions.md` and `-hazards.md` (what companions, and then hazards by region, add), `reports/world-run35.md` (all of it together), `reports/world-run34.md` (quests, gear, small deeds and lessons, before the coin change), `reports/world-run32.md` (gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+Reports: `reports/world-run41.md` and `reports/world-compare-run41-fight-on.md` (beasts fight to the end, some thinking foes fight on), `reports/world-run40.md` and `reports/world-compare-run40-drive.md` (Drive by race), `reports/world-run39.md` and `reports/world-compare-run39-mastery-region.md` (mastery counts the region), `reports/world-run37.md` and `reports/world-compare-run37-anchor.md` (a spirit comes back at its Anchor), `reports/world-run36.md` and `reports/world-compare-run36-spirits.md` (spirits pay for their spells), `reports/world-compare-run35-return20.md`, `-return20-halfcoin.md` and `-return5-halfcoin.md` (paired against run 34: how soon strong creatures return, and half the creature coin), `-companions.md` and `-hazards.md` (what companions, and then hazards by region, add), `reports/world-run35.md` (all of it together), `reports/world-run34.md` (quests, gear, small deeds and lessons, before the coin change), `reports/world-run32.md` (gear, loot and crafting), `reports/world-compare-run32-gear.md` (paired: with and without gear), `reports/world-run33.md` and `reports/world-run33-quests.md` (the written quests, without gear), `reports/world-compare-run31-meat.md` and `reports/world-compare-run31-repair.md` (paired, one switch each, on the code before critical hits by chance), `reports/world-run31.md` (foes who give up, karma from deeds; without gear), `reports/world-run30.md` (critical hits by chance, without gear), `reports/world-compare-run29-run30.md` (paired: no clear effect), `reports/world-run29.md` (25% health after a revival), `reports/world-compare-run28-run29.md` (paired: no clear effect), `reports/batch-run28.md` and `reports/world-run28.md` (the code before run 29), `reports/batch-run23.md` to `reports/batch-run27.md` and `reports/first-lives-*.md` (the 22 races, group by group), `reports/batch-compare-run22-run28.md` and `reports/world-compare-run22-run28.md` (all of them together, paired), `reports/batch-run22.md` and `reports/world-run22.md` (the code before run 23), `reports/batch-compare-run21-run22.md` and `reports/world-compare-run21-run22.md` (paired), `reports/batch-run21.md` and `reports/world-run21.md` (the code before run 22), `reports/batch-compare-run20-run21.md` and `reports/world-compare-run20-run21.md` (paired), `reports/run21-trial-hunt-for-defense.md` (a bot trial, not kept), `reports/batch-run20.md` and `reports/world-run20.md` (the code before run 21), `reports/batch-compare-run19-run20.md` and `reports/world-compare-run19-run20.md` (paired), `reports/batch-run19.md` and `reports/world-run19.md` (the code before run 20), `reports/batch-compare-run18-run19.md` and `reports/world-compare-run18-run19.md` (paired), `reports/batch-run18.md` and `reports/world-run18.md` (the code before run 19), `reports/batch-compare-run17-run18.md` and `reports/world-compare-run17-run18.md` (paired), `reports/batch-run17.md` (the code before run 18), `reports/rules-one-at-a-time.md`, `reports/life-length-trials.md`, `reports/peaceful-pace-trials.md` and `reports/hazard-death-trials.md` (rule tests), `reports/batch-run10.md` (before PR 22), `reports/batch-compare-run8-run10.md` (paired), `reports/batch-run10-branches.md` (each run 10 change on its own), `reports/batch-run8.md` (the code before PR 18), `reports/batch-run7.md` (the code before PR 17), `reports/batch-compare-run7-run8.md` (paired), `reports/playstyle-audit.md`. `reports/phase1-baseline.md` is one seed-42 run kept for debugging.
+
+### Run 41, beasts fight to the end (20 seeds, 1,000 bots; medians with 90% ranges)
+
+A rule of Dyllan's, with first values, nothing tuned. Beasts no longer flee below 20% health, and a thinking foe fights on in 3 of 10 cases (`spec.sparing.fightsOnChance`). Paired against the version before it on the same seeds (`reports/world-compare-run41-fight-on.md`, all of it in `reports/world-run41.md`, the baseline for later runs):
+
+| Measure | Before | Now | Difference |
+|---|---|---|---|
+| Killed by a creature, per 100 h | 0.12 [0.10 to 0.12] | 0.31 [0.29 to 0.32] | +0.20 [+0.18 to +0.22] |
+| Humanoid races: lives ended by a creature | 1.2% [1.0 to 1.4] | 3.6% [3.4 to 4.0] | +2.5 points [+2.1 to +2.8] |
+| Beast races: lives ended by a creature | 0.2% [0.1 to 0.6] | 1.7% [1.0 to 2.3] | +1.4 points [+0.9 to +2.0] |
+| Lives that end in a death | 8.5% [8.0 to 8.9] | 11.5% [11.2 to 11.7] | +3.1 points [+2.7 to +3.6] |
+| Median life, hours | 17.5 [17.4 to 17.6] | 17.3 [17.2 to 17.4] | -0.2 [-0.3 to -0.1] |
+| Mercy pull after ten lives, the middle soul | 0.70 [0.70 to 0.70] | 0.66 [0.66 to 0.67] | -0.03 [-0.04 to -0.03] |
+| Deaths by a Griefer | 31.5% [28.6 to 33.3] | 22.9% [21.1 to 25.1] | -8.4 points [-11.2 to -6.1] |
+| Coin per hour, Stage 1, the design's mix of playstyles | 132 [129 to 132] | 135 [133 to 136] | +4 [+2 to +5] |
+
+- **Creatures kill more often, and still seldom:** about once in 320 hours of play. Fights last longer when the last fifth of the health has to be beaten too.
+- **Griefers kill as often as before** (0.15 per 100 h). Their share is under the target of 25% only because other deaths grew.
+- **No clear effect** on peaceful lives in any row, on spirit races together (creature deaths) and on Dragonkin (creature deaths).
+- **What it understates:** a bot that wants to spare a beast still does so by its own choice of act, not in a fight. So the forms that ask for many spares are slower in the played game than here.
 
 ### Run 40, Drive by race (20 seeds, 1,000 bots; medians with 90% ranges)
 

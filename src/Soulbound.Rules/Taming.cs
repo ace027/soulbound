@@ -97,19 +97,28 @@ public sealed class Courtship(LifeState life, CreatureDef beast)
     }
 }
 
-/// <summary>One tamed beast. How strong it is depends on its tamer, not on its kind.</summary>
-public sealed class TamedBeast
+/// <summary>Someone at a life's side: a tamed beast or a golem. How strong it is depends on whom it follows.</summary>
+public abstract class Follower
 {
-    public required string Who { get; init; }
+    public abstract string Who { get; init; }
+    /// <summary>The share of its health it has left, so that it stays right when its owner grows.</summary>
+    public double Health { get; set; } = 1;
+    /// <summary>It fell or broke, and lies where that happened.</summary>
+    public abstract bool Down { get; }
+    /// <summary>The fight's clock when it can strike again.</summary>
+    internal double NextBite { get; set; }
+}
+
+/// <summary>One tamed beast. How strong it is depends on its tamer, not on its kind.</summary>
+public sealed class TamedBeast : Follower
+{
+    public override required string Who { get; init; }
     public required string Kind { get; init; }
     public double Loyalty { get; internal set; }
     public bool FedToday { get; internal set; }
-    /// <summary>The share of its health it has left, so that it stays right when the tamer grows.</summary>
-    public double Health { get; set; } = 1;
     /// <summary>The minute of the world's clock when it fell, or null while it stands.</summary>
     public double? FellAt { get; internal set; }
-    /// <summary>The fight's clock when it can bite again.</summary>
-    internal double NextBite { get; set; }
+    public override bool Down => FellAt is not null;
     /// <summary>A bandage works for so much longer, and gives this share of its health a second.</summary>
     public double MendsFor { get; internal set; }
     internal double Mends { get; set; }
@@ -138,6 +147,13 @@ public sealed class Pack
     private long WorldToday => (long)((_life.PlayMinutes + _life.AwayMinutes) / _life.Content.Config.Spec.Time.InGameDayRealMinutes);
 
     public IReadOnlyList<TamedBeast> Companions => _companions;
+    private Golems? _golems;
+    /// <summary>The golems of this life. They share the places of the beasts.</summary>
+    public Golems Golems => _golems ??= new Golems(_life, new SkillGrowth(_life, _life.Growth), _life.GolemRecord, this);
+    /// <summary>Everyone who takes a place, the beasts first. A golem whose core went dark takes none.</summary>
+    public IEnumerable<Follower> Followers => _life.GolemRecord.All.Count == 0 ? _companions : _companions.Concat<Follower>(Golems.Walkers);
+    /// <summary>The one that carries: a beast, or a golem built for it.</summary>
+    public Follower? Steed => (Follower?)Mount ?? Golems.Steed;
     /// <summary>It carries, and doesn't fight. It takes no companion's place.</summary>
     public TamedBeast? Mount { get; private set; }
     public IEnumerable<TamedBeast> All => Mount is null ? _companions : _companions.Append(Mount);
@@ -155,7 +171,8 @@ public sealed class Pack
     public bool IsFriend(string who) => _friends.Contains(who);
     public bool TriedToday(string who) => _tried.TryGetValue(who, out var day) && day == WorldToday;
     /// <summary>A place among the companions, or on the empty place of the mount.</summary>
-    public bool HasRoomFor(string kind) => _companions.Count < (Taming.Bond(_life)?.Companions ?? 0) || Mount is null && Spec.Beasts[kind].Mount;
+    public bool HasRoomFor(string kind) => RoomBeside || !Golems.HasMount && Spec.Beasts[kind].Mount;
+    private bool RoomBeside => Taming.Bond(_life) is not null && Golems.Places > 0;
 
     /// <summary>It is neutral to this life from now on. True the first time for each beast, which is when it counts for deeds.</summary>
     public bool Befriend(string who, CreatureDef beast) { _friendKinds.Add(beast.Id); return _friends.Add(who); }
@@ -168,8 +185,8 @@ public sealed class Pack
     private const string BoundName = "bound ";
     /// <summary>It joined a Beast Friend by itself. It never leaves out of hunger.</summary>
     public static bool Bound(TamedBeast beast) => beast.Who.StartsWith(BoundName, StringComparison.Ordinal);
-    /// <summary>Whether there is a place for it. Without any taming skill there is one, for this beast.</summary>
-    public bool RoomForFriend => _companions.Count < Math.Max(1, Taming.Bond(_life)?.Companions ?? 0);
+    /// <summary>Whether there is a place for it. Without any taming skill there is one, for this beast, which it shares with a golem like any other.</summary>
+    public bool RoomForFriend => RoomBeside || Taming.Bond(_life) is null && _companions.Count == 0 && (Golems.Places > 0 || Golems.Companions == 0);
     /// <summary>It comes and stays.</summary>
     public TamedBeast Joined(CreatureDef beast)
     {
@@ -179,20 +196,21 @@ public sealed class Pack
 
     /// <summary>The patience paid off: now it either follows or it doesn't. Ask <see cref="Taming.ToTame"/> first.</summary>
     /// <param name="sure">Loaded Dice chose that it does.</param>
+    /// <param name="again">Asked once it wouldn't: whether a second try has changed its mind.</param>
     /// <returns>The beast, or null when it would not. Then it can be tried again the next in-game day.</returns>
-    public TamedBeast? Tame(string who, CreatureDef beast, int level, Random rng, bool sure = false)
+    public TamedBeast? Tame(string who, CreatureDef beast, int level, Random rng, bool sure = false, Func<bool>? again = null)
     {
         if (Taming.ToTame(_life, this, beast, who) is not TamingBar.None and var no) throw new InvalidOperationException($"{beast.Id} can't be tamed: {no}");
-        if (!sure && rng.NextDouble() >= Taming.Chance(_life, beast, level)) { _tried[who] = WorldToday; return null; }
+        if (!sure && rng.NextDouble() >= Taming.Chance(_life, beast, level) && again?.Invoke() != true) { _tried[who] = WorldToday; return null; }
         Befriend(who, beast); var tamed = new TamedBeast { Who = who, Kind = beast.Id, Loyalty = Spec.LoyaltyAtFirst, FedToday = true };
-        if (_companions.Count < Taming.Bond(_life)!.Companions) { _companions.Add(tamed); if (_inside && _came.Count < Spec.CompanionsInDungeons) _came.Add(who); } else Mount = tamed;
+        if (RoomBeside) { _companions.Add(tamed); if (_inside && _came.Count < Spec.CompanionsInDungeons) _came.Add(who); } else Mount = tamed;
         return tamed;
     }
 
     /// <summary>Let a companion carry instead of fight. The one that carried so far takes its place.</summary>
     public bool Saddle(TamedBeast beast)
     {
-        var at = _companions.IndexOf(beast); if (at < 0 || !Spec.Beasts[beast.Kind].Mount || beast.FellAt is not null) return false;
+        var at = _companions.IndexOf(beast); if (at < 0 || Golems.Steed is not null || !Spec.Beasts[beast.Kind].Mount || beast.FellAt is not null) return false;
         if (Mount is { } before) _companions[at] = before; else _companions.RemoveAt(at);
         Mount = beast; return true;
     }
@@ -203,14 +221,14 @@ public sealed class Pack
     // ---- dungeons --------------------------------------------------------------------
 
     /// <summary>More follow than may come into a dungeon.</summary>
-    public bool MustChoose => _companions.Count > Spec.CompanionsInDungeons;
+    public bool MustChoose => Followers.Count() > Spec.CompanionsInDungeons;
     /// <summary>It would come along into the next dungeon, or came into this one. A fallen one can't, and then another goes.</summary>
-    public bool ComesAlong(TamedBeast beast) => _inside ? _came.Contains(beast.Who) : Chosen().Contains(beast);
+    public bool ComesAlong(Follower beast) => _inside ? _came.Contains(beast.Who) : Chosen().Contains(beast);
     /// <summary>It waits at the door of the dungeon the player is in. Nothing happens to it there, and it doesn't mind.</summary>
-    public bool Waits(TamedBeast beast) => _inside && beast != Mount && !_came.Contains(beast.Who);
+    public bool Waits(Follower beast) => _inside && beast != Steed && !_came.Contains(beast.Who);
     /// <summary>The player's choice of who comes along.</summary>
-    public void Prefer(TamedBeast beast) => _prefers = beast.Who;
-    private IEnumerable<TamedBeast> Chosen() => _companions.Where(b => b.FellAt is null).OrderBy(b => b.Who == _prefers ? 0 : 1).Take(Spec.CompanionsInDungeons);
+    public void Prefer(Follower beast) => _prefers = beast.Who;
+    private IEnumerable<Follower> Chosen() => Followers.Where(b => !b.Down).OrderBy(b => b.Who == _prefers ? 0 : 1).Take(Spec.CompanionsInDungeons);
 
     /// <summary>Say it whenever the player may have gone into a dungeon or come out of one. Who comes along is settled at the door.</summary>
     /// <returns>True when that changed something.</returns>
@@ -218,8 +236,9 @@ public sealed class Pack
     {
         if (dungeon == _inside) return false;
         _came.Clear(); if (dungeon) _came.AddRange(Chosen().Select(b => b.Who));
-        _inside = dungeon; return true;
+        _inside = dungeon; Settle(); return true;
     }
+    private void Settle() => Golems.Within(_inside, Golems.Walkers.FirstOrDefault(g => _came.Contains(g.Who)));
 
     // ---- loyalty ---------------------------------------------------------------------
 
@@ -239,36 +258,36 @@ public sealed class Pack
     /// <summary>Call it now and then: a hungry day ends, and a fallen beast can't wait for ever.</summary>
     public void Advance()
     {
-        foreach (var b in All.Where(b => b.FellAt is { } at && _life.ClockMinutes - at >= Spec.RevivalMinutes).ToList()) Leave(b);
+        Golems.Advance(); foreach (var b in All.Where(b => b.FellAt is { } at && _life.ClockMinutes - at >= Spec.RevivalMinutes).ToList()) Leave(b);
         for (; _day < Today; _day++) foreach (var b in All.Where(b => b.FellAt is null).ToList()) { var hungry = !b.FedToday; b.FedToday = false; if (hungry && !Waits(b)) Change(b, Spec.LoyaltyHungry); }
     }
 
     // ---- fighting --------------------------------------------------------------------
 
     // A beast that follows keeps the skill in use, so the skill can't fall dormant while its owner is away.
-    private BondSpec? Bond => Spec.Bonds.LastOrDefault(b => _life.Skills.ContainsKey(b.Key)).Value ?? (_companions.Any(Bound) ? Spec.Bonds.Values.First() : null);   // the one that came by itself fights as if its friend knew the first of these skills
+    private bool Bonded => Spec.Bonds.Any(b => _life.Skills.ContainsKey(b.Key)) || _companions.Any(Bound);   // the one that came by itself needs no skill
 
-    public bool Fights(TamedBeast beast) => Bond is not null && _companions.Contains(beast) && !Waits(beast) && beast.FellAt is null && beast.Loyalty >= Spec.LoyaltyToFight;
-    public bool Carries => Mount is { FellAt: null } m && m.Loyalty >= Spec.LoyaltyToFight;
+    public bool Fights(Follower one) => one is Golem golem ? !Waits(golem) && Golems.Fights(golem) : one is TamedBeast beast && Bonded && _companions.Contains(beast) && !Waits(beast) && beast.FellAt is null && beast.Loyalty >= Spec.LoyaltyToFight;
+    public bool Carries => Mount is { } m ? m.FellAt is null && m.Loyalty >= Spec.LoyaltyToFight : Golems.Steed is { } g && Golems.Carries(g);
 
-    /// <summary>It fights as one of two: beside another, or in a dungeon, where nobody should gain by having sent the other away.</summary>
-    private bool OneOfMore => _inside || _companions.Count > 1;
-    /// <summary>The one companion of someone who could have two is weaker in a dungeon than outside.</summary>
-    public bool WeakerInside => Bond is { Companions: > 1 } && _companions.Count == 1;
+    /// <summary>The one companion of someone who could have more is weaker in a dungeon than outside.</summary>
+    public bool WeakerInside => !_inside && Followers.Count() == 1 && Golems.Share.Power > _life.Content.Golems.InDungeons.Power;
 
-    /// <summary>What one bite is worth. A fallen one still counts as half of the pair, so the other doesn't grow stronger by its fall.</summary>
-    public double Power => Bond is not { } bond ? 0 : OneOfMore ? bond.PowerAsPair : bond.Power;
+    /// <summary>What one bite is worth, for beasts and golems alike. A fallen one still counts, so the others don't grow stronger by its fall.</summary>
+    public double Power => Golems.Share.Power;
     public double Bite(double armor, double levelFactor)
     {
         var c = _life.Content.Config.Spec.Combat; return Formulas.Damage(c, Power, LifeEngine.Derive(_life).AttackScalar, Formulas.Mitigation(c, armor, levelFactor));
     }
-    /// <summary>The most HP one of them has.</summary>
-    public double MaxHp => Bond is not { } bond ? 0 : LifeEngine.Derive(_life).MaxHp * bond.Health / (_inside ? bond.Companions : Math.Max(1, _companions.Count));
+    /// <summary>The most HP a beast has.</summary>
+    public double MaxHp => LifeEngine.Derive(_life).MaxHp * Golems.Share.Health;
+    public double MaxHpOf(Follower one) => one is Golem golem ? Golems.MaxHp(golem) : MaxHp;
 
     /// <summary>It takes damage, and falls at zero.</summary>
-    public void Hurt(TamedBeast beast, double damage)
+    public void Hurt(Follower one, double damage)
     {
-        if (beast.FellAt is not null || MaxHp <= 0) return;
+        if (one is Golem golem) Golems.Hurt(golem, damage);
+        if (one is not TamedBeast beast || beast.FellAt is not null || MaxHp <= 0) return;
         beast.Health = Math.Max(0, beast.Health - damage / MaxHp); if (beast.Health <= 0) { beast.FellAt = _life.ClockMinutes; beast.MendsFor = 0; }
     }
 
@@ -301,9 +320,9 @@ public sealed class Pack
     public void KeepRunning(Keeper k, bool each)
     {
         if (each) foreach (var b in All) { b.NextBite = k.It(b.NextBite); b.MendsFor = k.It(b.MendsFor); b.Mends = k.It(b.Mends); }
-        _inside = k.It(_inside); k.All(_came, k.Text);
+        _inside = k.It(_inside); k.All(_came, k.Text); if (each && k.Since(30)) foreach (var g in _life.GolemRecord.All) g.NextBite = k.It(g.NextBite); if (k.Loading) Settle();
     }
 
     /// <summary>The play begins anew somewhere: nobody is in a dungeon, bites or wears a bandage.</summary>
-    internal void Begin(Action<TamedBeast> left) { Left = left; _inside = false; _came.Clear(); foreach (var b in All) b.NextBite = b.MendsFor = b.Mends = 0; }
+    internal void Begin(Action<TamedBeast> left) { Left = left; _inside = false; _came.Clear(); foreach (var b in All) b.NextBite = b.MendsFor = b.Mends = 0; foreach (var g in _life.GolemRecord.All) g.NextBite = 0; Settle(); }
 }

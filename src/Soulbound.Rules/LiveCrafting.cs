@@ -40,7 +40,7 @@ public sealed partial class LiveCombat
         return ItemUse.Done;
     }
     /// <summary>The player moved away, or a blow came through.</summary>
-    public void StopGathering() { StopStealing(); StopForaging(); if (_gathering is null) return; _gathering = null; _busyUntil = Time; }
+    public void StopGathering() { StopStealing(); StopForaging(); StopTalking(); if (_gathering is null) return; _gathering = null; _busyUntil = Time; }
 
     private void AdvanceGathering()
     {
@@ -51,7 +51,7 @@ public sealed partial class LiveCombat
         find.Add(id, skill is not null && _rng.NextDouble() < s.SecondUnitChance ? 2 : 1);
         if (_rng.NextDouble() < (skill is null ? s.ShardChance : s.ShardChanceWithSkill.GetValueOrDefault(way, s.ShardChance))) find.Add("shard", 1);
         if (way == "plant") { Life.Bump(LiveCounters.PlantsPicked); Life.AddDistinct(LiveCounters.Plants, id); } else if (way == "ore") Life.Bump(LiveCounters.OreMined, find.Goods[id]); else if (way == "fish") Life.AddDistinct(LiveCounters.Fish, id);
-        LifeEngine.AbsorbMaterial(Life, id, tier, way == "ore");
+        LifeEngine.AbsorbMaterial(Life, id, tier, way == "ore"); GiftFinds(m);
         var sum = new EncounterSummary(); Teach(sum, "gather", id, Spec.Affinity.Base["gather"], tier, true, skill); var left = Take(find); Gathered?.Invoke(id, find, left, sum);
     }
 
@@ -73,7 +73,7 @@ public sealed partial class LiveCombat
     public bool HasMaterials(Recipe r) => Life.Belongings is { } own && r.Takes.All(t => own.Goods.GetValueOrDefault(t.Id) >= t.Count);
 
     /// <summary>What keeps this life from that work, station aside.</summary>
-    public WorkUse CanMake(Recipe r) => Life.Belongings is null ? WorkUse.NotHere : !Crafting.Knows(Life, r) ? WorkUse.Unknown : Life.Begun.ContainsKey(r.Id) ? WorkUse.Ready : Crafting.TooHard(Life, r) ? WorkUse.TooHard : HasMaterials(r) ? WorkUse.Ready : WorkUse.Lacking;
+    public WorkUse CanMake(Recipe r) => Life.Belongings is null ? WorkUse.NotHere : !Crafting.Knows(Life, r) ? WorkUse.Unknown : Life.Begun.ContainsKey(r.Id) ? WorkUse.Ready : Golems.Makes(r) && !Pack.Golems.RoomFor(r) ? WorkUse.NoRoom : Crafting.TooHard(Life, r) ? WorkUse.TooHard : HasMaterials(r) ? WorkUse.Ready : WorkUse.Lacking;
 
     /// <summary>Begin to make something, or take up what was left. It goes on by itself, one after the other, until <paramref name="count"/> are made or the materials run out.</summary>
     public WorkUse StartWork(string id, int count = 1)
@@ -116,21 +116,22 @@ public sealed partial class LiveCombat
 
     private void Finish(Recipe r)
     {
-        var quality = Crafting.Roll(Life, r, _rng); var got = new Find(); var sum = new EncounterSummary(); var s = Spec.Crafting;
-        if (quality is null) foreach (var (id, count) in Crafting.Scrap(_c, r)) got.Add(id, count);
-        else if (r.Gear is { } like) got.Gear.Add(new Gear { Kind = like.Kind, Material = like.Material, Aspect = like.Aspect, Quality = quality });
+        var quality = Gifts.Rolls(r, _rng); if (quality is null) quality = GiftWorksAgain(r); var got = new Find(); var sum = new EncounterSummary(); var s = Spec.Crafting;
+        if (quality is null) foreach (var (id, count) in Gifts.Scrap(r)) got.Add(id, count);
+        else if (Golems.Makes(r)) { var made = Pack.Golems.Stands(r.Takes[0].Id, r.Makes == "golem_mount", quality); Life.Bump(LiveCounters.GolemsBuilt); GolemStands?.Invoke(made); }
+        else if (r.Gear is { } like) got.Gear.Add(new Gear { Kind = like.Kind, Material = like.Material, Aspect = like.Aspect, Quality = quality, By = Maker.Self });
         else got.Add(Crafting.Variant(_c.Materials[r.Makes], quality), r.Count);
         // It was made of what the player carried, so it is never too heavy.
-        var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear);
+        var own = Life.Belongings!; foreach (var (id, count) in got.Goods) own.Goods[id] = own.Goods.GetValueOrDefault(id) + count; own.Bag.AddRange(got.Gear); GiftMakes(r, quality, got.Gear.FirstOrDefault());
 
         Life.Bump(Counters.Crafts);
         if (quality is not null)
         {
             if (r.Craft == Crafting.Alchemy) Life.Bump(LiveCounters.PotionsBrewed, r.Count);
             else if (r.Craft == Crafting.Cooking) { Cooks(r.Id, r.Count); Life.AddDistinct(Crafting.Dishes, Crafting.DishKind(r.Takes[0].Id, r.Takes[1].Id)); }
-            else if (r.Craft is { } craft and not Crafting.Trapping) Life.Bump(craft switch { Crafting.Smithing => LiveCounters.ItemsForged, Crafting.Tailoring => LiveCounters.GarmentsMade, _ => LiveCounters.WoodenMade });
+            else if (r.Craft is { } craft and not Crafting.Trapping && !Golems.Makes(r)) Life.Bump(craft switch { Crafting.Smithing => LiveCounters.ItemsForged, Crafting.Tailoring => LiveCounters.GarmentsMade, _ => LiveCounters.WoodenMade });
         }
-        var skill = r.Craft is { } its && Life.Skills.ContainsKey(its) ? its : null; var weight = r.Craft == Crafting.Alchemy ? Spec.Affinity.Base["brew"] : Spec.Affinity.Base["craft"];
+        var skill = Crafting.Skill(Life, r) is { } its && Life.Skills.ContainsKey(its) ? its : null; var weight = r.Craft == Crafting.Alchemy ? Spec.Affinity.Base["brew"] : Spec.Affinity.Base["craft"];
         Teach(sum, r.Craft == Crafting.Alchemy ? "brew" : "craft", r.Id, weight * (r.Minutes <= 1 ? s.ShortWork : 1), TierOf(r.Grade), quality is not null, skill);
         Made?.Invoke(new Finished(r, quality, got, sum));
     }
@@ -139,14 +140,16 @@ public sealed partial class LiveCombat
 
     /// <summary>The piece a kit is being used on, and how far along that is.</summary>
     public Gear? Repairing => _repairing;
-    public double RepairShare => _repairing is null ? 0 : Math.Clamp(1 - (_repairedAt - Time) / (Spec.Crafting.RepairMinutes * 60), 0, 1);
+    /// <summary>How long a repair kit takes this player. A Mender is quick.</summary>
+    public double RepairSeconds => Gifts.MendSeconds is > 0 and var quick ? quick : Spec.Crafting.RepairMinutes * 60;
+    public double RepairShare => _repairing is null ? 0 : Math.Clamp(1 - (_repairedAt - Time) / RepairSeconds, 0, 1);
 
     /// <summary>Use a repair kit on a piece, anywhere in peace. The kit is spent when it is done, not before.</summary>
     public ItemUse RepairWithKit(Gear g)
     {
         if (!AtPeace || Stuck) return ItemUse.NotNow; if (Life.Belongings is not { } own || !own.All.Contains(g)) return ItemUse.NotHere;
         if (g.Condition >= 1) return ItemUse.NoNeed; if (Crafting.Kit(_c, g) is not { } kit || !own.Goods.ContainsKey(kit.Id)) return ItemUse.NotForSale;
-        StopGathering(); StopWork(); _repairing = g; _repairedAt = Time + Spec.Crafting.RepairMinutes * 60;
+        StopGathering(); StopWork(); _repairing = g; _repairedAt = Time + RepairSeconds;
         return ItemUse.Done;
     }
 

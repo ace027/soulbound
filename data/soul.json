@@ -16,7 +16,7 @@
     {"id": "unbroken", "counts": "oath_lives", "times": 3, "gives": {"skill": "unbroken_oath"}},
     {"id": "fifty_fusions", "counts": "fusions", "times": 50, "gives": {"skill": "soul_forge"}},
     {"id": "mythic_thrice", "counts": "tiers", "of": ["mythic"], "times": 3, "gives": {"skill": "sovereign_soul"}},
-    {"id": "twin_paths", "counts": "skills", "of": ["spellblade"], "times": 3, "gives": {"skill": "twin_soul"}, "waits": "the skill Spellblade"},
+    {"id": "twin_paths", "counts": "skills", "of": ["spellblade"], "times": 3, "gives": {"skill": "twin_soul"}},
     {"id": "remembered", "counts": "echoes", "times": 5, "gives": {"skill": "world_remembered"}, "waits": "world echoes"},
     {"id": "bloodline", "counts": "titles", "how": "same", "times": 3, "gives": {"skill": "bloodline_memory"}},
     {"id": "half_the_codex", "counts": "codex", "times": 100, "gives": {"skill": "ouroboros"}},

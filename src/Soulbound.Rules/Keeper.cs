@@ -66,8 +66,17 @@ public sealed class Keeper
         items.Clear(); for (; n > 0; n--) items.Add(each(default!));
     }
     public void All(ICollection<string> items) => All(items, Text!);
-    public void All<TKey, T>(IDictionary<TKey, T> map, Func<TKey, TKey> key, Func<T, T> value) where TKey : notnull =>
-        All(!Loading && map.Keys.Any(i => Passing(i)) ? [.. map.Where(i => !Passing(i.Key))] : (ICollection<KeyValuePair<TKey, T>>)map, i => { var k = key(i.Key); return new(k, value(i.Value)); });
+    /// <summary>A map. What was kept about somebody who had left by then has nobody to belong to, so it is let go when loading.</summary>
+    public void All<TKey, T>(IDictionary<TKey, T> map, Func<TKey, TKey> key, Func<T, T> value) where TKey : notnull
+    {
+        if (Loading)
+        {
+            var n = It(0); if (n < 0) throw new InvalidDataException("a map has less than nothing in it");
+            map.Clear(); for (; n > 0; n--) { var k = key(default!); var v = value(default!); if (k is not null) map.Add(k, v); }
+            return;
+        }
+        All(map.Keys.Any(i => Passing(i)) ? [.. map.Where(i => !Passing(i.Key))] : (ICollection<KeyValuePair<TKey, T>>)map, i => { var k = key(i.Key); return new(k, value(i.Value)); });
+    }
 
     /// <summary>What a boss called or made belongs to its fight only, and comes anew when that is picked up again. So no save has it, wherever it is spoken of.</summary>
     private static bool Passing(object? it) => it is Foe { CalledBy: not null };
@@ -85,7 +94,7 @@ public sealed class Keeper
         if (at > _foes.Count) throw new InvalidDataException("a creature is missing");
         var def = Text(foe?.Def.Id!); var level = It(foe?.Level ?? 0); var lf = It(foe?.Lf ?? 0); var maxHp = It(foe?.MaxHp ?? 0); var armor = It(foe?.Armor ?? 0);
         foe ??= new Foe { Def = Content.Creatures.GetValueOrDefault(def) ?? throw new UnknownContentException(def), Level = level, Lf = lf, MaxHp = maxHp, Armor = armor }; _foes.Add(foe);
-        foe.Hp = It(foe.Hp); foe.NextAttack = It(foe.NextAttack); foe.Manifestation = It(foe.Manifestation); if (Since(8)) { foe.GaveUp = It(foe.GaveUp); foe.Spared = It(foe.Spared); }
+        foe.Hp = It(foe.Hp); foe.NextAttack = It(foe.NextAttack); foe.Manifestation = It(foe.Manifestation); if (Since(8)) { foe.GaveUp = It(foe.GaveUp); foe.Spared = It(foe.Spared); } if (Since(27)) foe.Withstood = It(foe.Withstood);
         if (Since(11)) { foe.ForQuest = It(foe.ForQuest); foe.Raids = It(foe.Raids); foe.Empty = It(foe.Empty); }
         if (Since(12)) foe.Who = It(foe.Who);
         if (Since(13)) { foe.Person = It(foe.Person); foe.Side = It(foe.Side); foe.Patrol = It(foe.Patrol); }
