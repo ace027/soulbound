@@ -159,9 +159,11 @@ public class GiftTests
         for (var i = 0; i < 6; i++)
         {
             var (region, boar, who) = WithBoar("loaded_dice", false, -1.5f); var other = region.Join("Friend", region.NewLife("human"), boar.At + new Vector2(0, 1.5f)); for (var n = 0; n < 2; n++) who.Do(() => who.Fight.UseGift(null)); Assert.Equal(LuckFor.Drop, who.Fight.DiceFor);
-            foreach (var f in new[] { who, other }) f.Do(() => f.Fight.Engage(boar.Foe)); boar.Foe.Hp = 30; var told = new List<Event>(); region.Told += (to, e) => { if (to == who) told.Add(e); };
+            foreach (var f in new[] { who, other }) f.Do(() => f.Fight.Engage(boar.Foe)); boar.Foe.Hp = 30; List<Event> told = [], beside = []; region.Told += (to, e) => (to == who ? told : beside).Add(e);
             for (var n = 1; n < 40 && boar.Foe.Alive; n++) foreach (var f in new[] { who, other }) { region.Step(); foreach (var g in new[] { who, other }) g.Hear(region.Now, new Spot(region.Now, g.At, Flat.YawTo(boar.At - g.At)), g.Moved, g == f ? [new Input(n, Press.Swing, region.Now)] : []); Pass(region, who, 0.6); other.Stands(region.Now); }
             Assert.False(boar.Foe.Alive); Assert.Equal(1, who.Life.Belongings!.Goods.GetValueOrDefault("beast_hide")); Assert.Equal(0, other.Life.Belongings!.Goods.GetValueOrDefault("beast_hide")); Assert.Equal(LuckFor.Nothing, who.Fight.DiceFor); Assert.Contains(told, e => e.Kind == EventKind.Said && (Rules.Said)(int)e.B == Rules.Said.Gift);
+            // Whoever fought beside them reads who chose it, and whoever chose it only sees the thing itself.
+            var chose = Assert.Single(beside, e => e.Kind == EventKind.Found && (Finding)e.Who == Finding.Chosen); Assert.Equal(who.Name, chose.Text); Assert.Equal(1, Grounds.Read(Given.Content, chose.Bytes.ToArray()).Goods["beast_hide"]); Assert.DoesNotContain(told, e => e.Kind == EventKind.Found && (Finding)e.Who == Finding.Chosen);
         }
     }
 

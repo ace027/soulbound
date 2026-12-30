@@ -130,7 +130,7 @@ public partial class SkillsScreen : CanvasLayer
     /// <param name="place">Its place on the bar, -1 for one that isn't on it, and -2 for one that works by itself.</param>
     private Button Skill(string id, int place)
     {
-        var item = _fight.ItemOf(id); var skill = _fight.SkillOf(id); var learning = id == _fight.Learning; var spell = _fight.IsSpell(id); var tint = spell ? Aspects.Tint(_content.Skills[skill].Aspect) : Hud.Gold; var picked = Picked == id;
+        var item = _fight.ItemOf(id); var skill = _fight.SkillOf(id); var learning = id == _fight.Learning || id == _fight.Trying; var spell = _fight.IsSpell(id); var tint = spell ? Aspects.Tint(_content.Skills[skill].Aspect) : Hud.Gold; var picked = Picked == id;
         var name = Hud.Text(Hud.Title, 18, place <= -2 ? Hud.Ink : tint); name.Text = _content.Name("skill", skill); var low = place <= -2;
         var sub = Hud.Text(Hud.Strong, 12, Hud.Dim); sub.Text = low ? "" : learning ? Say("learning", place + 1) : (place >= 0 ? $"{place + 1}  ·  " : "") + (item?.In?.Weave is { } w ? Say("from", Things.Name(_content, item), $"{Math.Floor(w.Charges + 1e-9):0}", w.Most) : Say(_fight.TakesMotes(id) ? "motes" : "will", $"{Math.Ceiling(_fight.Price(id)):0}")); sub.Visible = sub.Text != "";
         var words = Hud.Stack<VBoxContainer>(0, name, sub); words.Alignment = BoxContainer.AlignmentMode.Center;
@@ -173,8 +173,9 @@ public partial class SkillsScreen : CanvasLayer
         {
             _told = id; Hides.Visible = false; _name.Text = $"{_content.Name("skill", _fight.SkillOf(id))}: {Things.Name(_content, item)}"; _what.Text = Hud.Now(_content, _fight.SkillOf(id)); _how.Text = Say("from_item", _content.Imbuing.Enchanting.WaitSeconds); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return;
         }
+        if (WillPlaces.All.Contains(id)) { _told = id; Hides.Visible = false; _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _how.Text = Say("place"); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return; }
         _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _told = id; Hides.Visible = _content.GeneralSkills.ById.GetValueOrDefault(id) is { } sense && (sense.SeesMagic > 0 || sense.Unveils is not null); Rest.Text = Say(_fight.Asleep(id) ? "wake" : "sleep"); Rest.Disabled = !_fight.Life.Skills.ContainsKey(id);
-        _how.Text = _fight.Asleep(id) ? Say("asleep_now") : Next(id) ?? _content.Text("skill", id, "unlock");
+        _how.Text = _fight.Asleep(id) ? Say("asleep_now") : Next(id) ?? Hud.How(_content, id);
     }
 
     /// <summary>What a skill will become, why that and not another, and what is still missing. Null for one that never grows.</summary>
@@ -193,8 +194,11 @@ public partial class SkillsScreen : CanvasLayer
     {
         if (_told is not { } id) return; if (Offered(id) is { } offer) { if (!_sure) { _sure = true; TellOffer(id, offer); return; } _sure = false; Rest.Disabled = true; Grows?.Invoke(offer.From); if (Moves is null) { _told = null; Lay(offer.To); } return; }
         if (id.StartsWith(Question)) { if (!_sure) { _sure = true; TellQuestion(id); return; } _sure = false; Rest.Disabled = true; Asks?.Invoke(id[Question.Length..]); if (Moves is null) { _told = null; Lay(null); } return; }
-        if (_fight.Unplaced.Contains(id)) Move(id, Math.Min(_fight.Usable.Count, _fight.Places - 1)); else if (Rests is { } rests) rests(id, LiveCombat.IsCharge(id) || !_fight.Asleep(id)); else if (LiveCombat.IsCharge(id)) _fight.TakeOff(id); else _fight.Sleep(id, !_fight.Asleep(id)); Picked = null; Lay(id);
+        if (_fight.Unplaced.Contains(id)) Move(id, Math.Min(_fight.Usable.Count, _fight.Places - 1)); else if (Rests is { } rests) rests(id, Comes(id) || !_fight.Asleep(id)); else if (Comes(id)) _fight.TakeOff(id); else _fight.Sleep(id, !_fight.Asleep(id)); Picked = null; Lay(id);
     }
+    /// <summary>What comes onto the bar with a thing or with a rank, and is taken off it rather than put to sleep.</summary>
+    private static bool Comes(string id) => LiveCombat.IsCharge(id) || WillPlaces.All.Contains(id);
+
     private bool Move(string what, int to) { if (Moves is not { } moves) return _fight.Arrange(what, to); moves(what, to); return true; }
 
     /// <summary>The first press picks a skill up. The second one lets it change places with another.</summary>

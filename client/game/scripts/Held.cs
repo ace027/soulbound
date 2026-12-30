@@ -26,6 +26,17 @@ internal sealed class Held(Skeleton3D bones, MeshInstance3D? sword)
         var now = drawn && !_shown && main is not null; _shown = drawn; return now;
     }
 
+    /// <summary>An outline around the weapon, while Will runs through it.</summary>
+    public void Imbue(bool on)
+    {
+        if (_imbued == on && _around == _built) return; _imbued = on; _around = _built; var over = on ? Line : null;
+        if (sword is not null) sword.MaterialOverlay = over; if (_hands[0] is { } hand) foreach (var part in hand.FindChildren("*", "MeshInstance3D", true, false)) ((MeshInstance3D)part).MaterialOverlay = over;
+    }
+    private bool _imbued;
+    private string? _around;
+    private static StandardMaterial3D? _line;
+    internal static StandardMaterial3D Line => _line ??= new() { AlbedoColor = new Color("ffb02e"), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Front, Grow = true, GrowAmount = 0.02f };
+
     private void Build(int side, Gear? g)
     {
         if (_hands[side] is not { } hand) return;

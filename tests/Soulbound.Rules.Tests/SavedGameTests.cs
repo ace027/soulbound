@@ -27,6 +27,7 @@ public class SavedGameTests
             if (t == typeof(LaidTrap)) return new LaidTrap(_next % 2 == 0 ? "snare" : "spike_trap", _next + 0.1, _next + 0.2, _next + 0.3);
         if (t == typeof(Patch)) { var p = new Patch("magma", _next, _next + 0.1, _next + 0.2, _next + 0.3, _next + 0.4); p.Met.Add((Foe)Some(typeof(Foe))); return p; }
         if (t == typeof(Marks)) { var m = new Marks(); Fill(m, "_spent", "_lasting"); return m; }
+        if (t.Name is "LaterHit" or "WillWave") { var x = Activator.CreateInstance(t, true)!; Fill(x); if (t.GetField("Id") is { } id) id.SetValue(x, "tech:sweep:crush"); return x; }
         if (t == typeof(SoulStory)) { var s = new SoulStory(); Fill(s); return s; } if (t == typeof(Dictionary<string, int>)) return new Dictionary<string, int> { ["text " + _next] = _next };
         if (t == typeof(SavedLuck)) return new SavedLuck((ulong)_next);
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4, Charge = "text" };
@@ -55,7 +56,7 @@ public class SavedGameTests
     }
 
     /// <summary>What names something of the content has to name something real, or the save is refused.</summary>
-    private static void Real(LiveCombat f) { foreach (var (field, id) in new[] { ("_trail", "ember_trail"), ("_settingSpell", "ember_bolt"), ("_carving", "rune_of_embers"), ("_carvingInstead", "rune_of_stone"), ("_practicing", "iron") }) typeof(LiveCombat).GetField(field, Inside)!.SetValue(f, id); }
+    private static void Real(LiveCombat f) { foreach (var (field, id) in new[] { ("_trail", "ember_trail"), ("_stance", "tech:stance:steel"), ("_settingSpell", "ember_bolt"), ("_carving", "rune_of_embers"), ("_carvingInstead", "rune_of_stone"), ("_practicing", "iron") }) typeof(LiveCombat).GetField(field, Inside)!.SetValue(f, id); }
 
     private static string Name(FieldInfo f) => f.Name.StartsWith('<') ? f.Name[1..f.Name.IndexOf('>')] : f.Name;
 
@@ -95,8 +96,8 @@ public class SavedGameTests
 
     // ---- the fight ------------------------------------------------------------------
 
-    /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair, and the one being enchanted, is saved by its place among the player's things: see CraftingTests and LiveImbuingTests.</summary>
-    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "_setting", "Shared", "_me", "Ground", "_witnessedPlayers",   // a fight shared with others belongs to a region, not to a save
+    /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair, and the one being enchanted, is saved by its place among the player's things: see CraftingTests and LiveImbuingTests. What <see cref="WillArts"/> runs is in LiveWillTests.</summary>
+    private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "_setting", "_arts", "Shared", "_me", "Ground", "_witnessedPlayers",   // a fight shared with others belongs to a region, not to a save
         "_bossTook",   // what a boss took within the last second
         "_ambushed", "_named", "_giftLooked", "_way", "_gifts", "_giftsWith", "SwingThrew", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy",
         "_called", "Kindred"];   // what an ally called out is over within five seconds, and who stands nearby is told anew by the region. The first of the line above is told from who fights (see below), the next two only say that the titles and the birthright were looked at since it began, _way is made from the life and has a test of its own below, _gifts too (MoreGiftsInPlayTests), the others are read the moment a swing or a strike lands
@@ -108,6 +109,7 @@ public class SavedGameTests
         foreach (var (foe, ails) in (Dictionary<Foe, Ailing>)typeof(LiveCombat).GetField("_ailing", Inside)!.GetValue(f)!) { typeof(Foe).GetProperty("Ailing")!.SetValue(foe, ails); foe.Marks = (Marks)Some(typeof(Marks)); foe.Marks.Lit(ails, null); foe.Marks.Keep(ails); foreach (var it in ails.Running.Values) typeof(Ailment).GetProperty("Whose", Inside)!.SetValue(it, typeof(LiveCombat).GetField("_me", Inside)!.GetValue(f)); }   // a creature knows itself what it suffers from
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_shaken", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("ShakenUntil")!.SetValue(foe, until);
         Real(f);
+        foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_cowed", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("CowedUntil")!.SetValue(foe, until);
         var back = New(NewLife(), new Random(1));
         Assert.NotEqual(Told(f, GivenAgain), Told(back, GivenAgain));
         Keeper.Load(Content, Bytes(f), SavedGame.PlayFormat, back.Keep);
