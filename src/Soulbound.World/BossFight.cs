@@ -8,6 +8,8 @@ public interface ILair
 {
     Around Around { get; }
     Vector3 Middle { get; }
+    /// <summary>Where things of a kind stand here already, and how large they are, if the land has them. Otherwise the fight puts its own in a ring.</summary>
+    IReadOnlyList<(Vector3 At, float Radius)>? Has(string kind) => null;
     /// <summary>A helper comes at the rim. Its foe is made by <see cref="BossFight.Helper"/>.</summary>
     Mind? Call(string kind, Foe foe, Vector3 at) => null;
     /// <summary>A helper goes, dead or alive.</summary>
@@ -151,7 +153,7 @@ public abstract class BossFight
     private void Place()
     {
         Things.Clear(); var turn = Luck.Between(0, Space.Tau);
-        foreach (var t in Def.Things) { turn += 0.7f; for (var i = 0; i < t.Count; i++) { var at = Middle + Space.Facing(turn + i * Space.Tau / t.Count) * (float)(t.Ring * Def.Lair); Things.Add(new(t.Kind, OnGround(at), (float)t.Radius)); } }
+        foreach (var t in Def.Things) { turn += 0.7f; if (Lair.Has(t.Kind) is { } own) { foreach (var (at, radius) in own) Things.Add(new(t.Kind, OnGround(at), radius)); continue; } for (var i = 0; i < t.Count; i++) { var at = Middle + Space.Facing(turn + i * Space.Tau / t.Count) * (float)(t.Ring * Def.Lair); Things.Add(new(t.Kind, OnGround(at), (float)t.Radius)); } }
     }
 
     protected Vector3 OnGround(Vector3 at) => at with { Y = Lair.Around.Height(at.X, at.Z) };
@@ -159,6 +161,13 @@ public abstract class BossFight
     private void Begin()
     {
         Fighting = true; Part = 1; Time = 0; Openings = 0; _busy = 1.5f; _openAgain = _empty = _held = OpenFor = SignFor = 0; _lookAgain = 0; _ready.Clear(); _calls.Clear(); _burnt.Clear(); Marks.Clear(); Grounds.Clear(); Place(); Begins();
+    }
+
+    /// <summary>What a save has to know. Marks, things that can be broken and helpers aren't in it: a fight that is picked up again goes on in the same part with a breath to look around, and what belongs to that part comes anew.</summary>
+    public void Keep(Keeper k)
+    {
+        var fought = k.It(Fighting); var part = k.It(Part); if (!k.Loading || !fought || !Foe.Alive) return; if (part is < 1 or > 3) throw new InvalidDataException("a fight has three parts");
+        Foe.TakesMore = 0; Foe.OutOfReach = Foe.Aloft = false; Begin(); while (Part < part) { Part++; PartBegins(); } Mind.Is(Mood.Chase); Busy(3);
     }
 
     /// <summary>It is beaten, or back at its place and as good as new.</summary>
@@ -187,15 +196,15 @@ public abstract class BossFight
         Time += dt; _standing.Clear(); var climbs = false; foreach (var r in Lair.Around.Rivals) if (r.Here && !r.Down) if (Below(r)) climbs = true; else if (Within(r.At)) _standing.Add(r);
         if (_standing.Count > 0 || climbs) { _empty = 0; _whole = 0; } else if ((_empty += dt) >= Rules.EmptySeconds) { GoesBack(dt); return; }
         StepGrounds(dt); StepMarks(dt); if (!Foe.Alive) return; StepHelpers();
+        if (_held <= 0 && OpenFor <= 0) _busy = Math.Max(0, _busy - dt);   // before anything asks whether it is free
         var part = Foe.Hp < Rules.Lines[1] * Foe.MaxHp ? 3 : Foe.Hp < Rules.Lines[0] * Foe.MaxHp ? 2 : 1;
         if (part > Part && Free) { Part++; SignFor = (float)Rules.SignSeconds; _busy = Math.Max(_busy, SignFor); Lair.Happens("part", At); Mind.Looks("sign"); PartBegins(); }   // one at a time, however hard it was hit
         SignFor = Math.Max(0, SignFor - dt); _held = Math.Max(0, _held - dt); if (Mind.HeldFor > 0) _held = Math.Max(_held, (float)Mind.HeldFor);
         if (OpenFor > 0) { OpenFor -= dt; if (OpenFor <= 0) { OpenFor = 0; Foe.TakesMore = 0; Mind.Is(Mood.Chase); _busy = 0.8f; } }
         Look(dt); Always(dt); if (!Foe.Alive || !Fighting) return;
         if (_held > 0 || OpenFor > 0) { _speed = 0; Mind.Rests(dt); return; }
-        _busy = Math.Max(0, _busy - dt);
         if (Foe.OutOfReach || Foe.Aloft) { Away(dt); Mind.Rests(dt); return; }
-        if (Free && SignFor <= 0 && _standing.Count > 0 && !Special()) Choose();
+        if (Free && part == Part && SignFor <= 0 && _standing.Count > 0 && !Special()) Choose();   // a new part comes before another move
         Moves(dt);
     }
 

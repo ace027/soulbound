@@ -29,9 +29,9 @@
       ]
     },
     {
-      "id": "drowned_leviathan", "lair": 30, "run": 4.4, "turn": 2.6, "bulk": 2.4, "rests": 2.6, "opening": "wreck",
+      "id": "drowned_leviathan", "lair": 40, "run": 4.4, "turn": 2.6, "bulk": 2.4, "rests": 2.6, "opening": "wreck",
       "numbers": { "diveEvery": 30, "underSeconds": 2, "wreckMeters": 3 },
-      "things": [{ "kind": "wreck", "count": 3, "ring": 0.6, "radius": 3 }, { "kind": "rock", "count": 3, "ring": 0.4, "radius": 3 }],
+      "things": [{ "kind": "wreck", "count": 3, "ring": 0.675, "radius": 5 }, { "kind": "rock", "count": 9, "ring": 0.85, "radius": 5 }],
       "moves": [
         { "id": "bite", "shape": "cone", "length": 6, "width": 45, "from": 5.5, "warns": 1.1, "power": 1, "melee": true },
         { "id": "wave", "shape": "lane", "length": 28, "width": 7, "from": 26, "warns": 1.8, "big": true, "power": 2, "every": 22 },

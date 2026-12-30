@@ -196,7 +196,7 @@ public partial class Player : Actor
     public void Step(float dt, Intent want)
     {
         _aim = want.Aim; Aura.Step(dt); Arrives = false;
-        _busy -= dt; _dodge -= dt; if (_leap <= 0 && _leapSpeed > 0) { _leapSpeed = 0; _velocity = Vector3.Zero; } _wantSwing -= dt; _wantSkill -= dt; _drawn -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * 14);
+        _busy -= dt; _dodge -= dt; if (_leap <= 0 && _leapSpeed > 0) { _leapSpeed = 0; _velocity = Vector3.Zero; } _wantSwing -= dt; _wantSkill -= dt; _drawn -= dt; _shove = Mathf.MoveToward(_shove, 0, dt * PushFades);
         var armed = _fight.InFight || _drawn > 0 || Attacking || _fight.Guarding;
         if (_held.Show(_fight.Life, armed)) _effects.Glint(HandPosition());
         if (_fight.InFight) _drawn = 2.5f;
@@ -432,7 +432,7 @@ public partial class Player : Actor
         Creature? best = null; var least = float.MaxValue;
         foreach (var c in Creatures)
         {
-            var to = c.Position - Position; var far = to.Length(); if (!c.Solid || c.Hidden || !c.Angry && !c.Hostile || far > meters) continue;
+            var to = c.Position - Position; var far = to.Length(); if (!c.Solid || c.Hidden || !c.Angry && !c.Hostile && !c.Breaks || far > meters) continue;
             var off = _aim.AngleTo(to with { Y = 0 }); var score = off + far * 0.01f; if (off < wide + 1.2f / Mathf.Max(far, 1) && score < least && Sees(c)) { least = score; best = c; }
         }
         return best;
@@ -447,7 +447,7 @@ public partial class Player : Actor
     private Creature? Nearest(float within, bool seen = false)
     {
         Creature? best = null;
-        foreach (var b in Creatures) if (b.Solid && !b.Hidden && (b.Angry || b.Hostile) && b.Position.DistanceTo(Position) < within && (!seen || Sees(b))) { within = b.Position.DistanceTo(Position); best = b; }
+        foreach (var b in Creatures) if (b.Solid && !b.Hidden && (b.Angry || b.Hostile || b.Breaks) && b.Position.DistanceTo(Position) < within && (!seen || Sees(b))) { within = b.Position.DistanceTo(Position); best = b; }
         return best;
     }
 
@@ -459,6 +459,16 @@ public partial class Player : Actor
         _dodgeWay = move.LengthSquared() > 0.01f ? move.Normalized() : Facing; Yaw = YawTo(_dodgeWay);
         Show("dodge", 0.04f, 0.45f / DodgeSeconds); _effects.Dust(Position, 10);
     }
+
+    /// <summary>How fast a push wears off, in meters per second each second.</summary>
+    private const float PushFades = 14;
+    /// <summary>Something throws the player this far.</summary>
+    public void Thrown(Vector3 by) { by.Y = 0; if (by.LengthSquared() < 1e-4f || Evolution.StandsFast(_fight.Life)) return; _shoveWay = by.Normalized(); _shove = Mathf.Sqrt(2 * PushFades * by.Length()); _leap = 0; }
+    /// <summary>Something draws the player on a little. Walls still stop them.</summary>
+    public void Drawn(Vector3 by) { by.Y = 0; Position = _feet.Walk(Position, World.Inside(Position + by) - Position, _grounded) with { Y = Position.Y }; }
+    /// <summary>The player is suddenly somewhere else, and goes on with what they did.</summary>
+    public void Put(Vector3 at) { Place(at, Yaw); Moved?.Invoke(); }
+    public event Action? Moved;
 
     public void Take(Blow blow, Vector3 from)
     {

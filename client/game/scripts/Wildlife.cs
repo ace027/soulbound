@@ -31,12 +31,12 @@ public partial class Main
         }
         if ((_lookIn -= dt) > 0 || _world.Below is not null) return; _lookIn = LookEvery;
         var at = _world.Wide!.There(_player.Position.X, _player.Position.Z); _whoIsNear[0] = at; var woke = false;
-        _herds.Look(_world.Age, _whoIsNear, Busy, (g, left) => { var since = Time.GetTicksUsec(); PutHerd(g, left); var took = (Time.GetTicksUsec() - since) / 1000.0; if (_tryWild) _wakes.Add((g.Creature, left, took)); woke = true; }, g => { foreach (var c in OfHerd(g.Number).ToList()) { _creatures.Remove(c); c.QueueFree(); } });
+        _herds.Look(_world.Age, _whoIsNear, Busy, (g, left) => { var since = Time.GetTicksUsec(); PutHerd(g, left); var took = (Time.GetTicksUsec() - since) / 1000.0; if (_tryWild) _wakes.Add((g.Creature, left, took)); woke = true; }, g => { foreach (var c in OfHerd(g.Number).ToList()) { _creatures.Remove(c); c.QueueFree(); } DropLairs(); });
         if (woke) InOrder();
     }
 
     /// <summary>Anything but at peace: in a fight or chasing, held or asleep, on the way home, lying there, or waiting for the player's word.</summary>
-    private bool Busy(int number) { foreach (var c in _creatures) if (c.Mind.Herd == number && c.Mind.Mood is not (Mood.Rest or Mood.Roam)) return true; return false; }
+    private bool Busy(int number) { foreach (var c in _creatures) if (c.Mind.Herd == number && (c.Mind.Mood is not (Mood.Rest or Mood.Roam) || c.Mind.Boss is { Fighting: true })) return true; return false; }
 
     /// <summary>Danger Sense tells which side an ambush comes from, as seen by the camera.</summary>
     private void OnSprung(Creature by)
@@ -49,7 +49,8 @@ public partial class Main
     private void PutHerd(WorldGroup g, int many)
     {
         var middle = _world.Wide!.Here(g.X, g.Z); var kind = Kind.InTheWild(g.Creature);
-        for (var i = 0; i < many; i++) { var at = middle + (g.Count > 1 ? Vector2.FromAngle(g.Number * 0.7f + i * Mathf.Tau / g.Count) * (1.6f + kind.Bulk * 1.6f) : Vector2.Zero); Spawn(kind, _world.Clear(_world.On(at.X, at.Y), kind.Bulk), g.Number * 1.3f + i * 2, of: g, nth: i); }
+        float Turned(double by) => (float)(g.Number * by % Math.Tau);   // the numbers of some groups are so high that a small turn would be lost beside them
+        for (var i = 0; i < many; i++) { var at = middle + (g.Count > 1 ? Vector2.FromAngle(Turned(0.7) + i * Mathf.Tau / g.Count) * (1.6f + kind.Bulk * 1.6f) : Vector2.Zero); PutLair(Spawn(kind, kind.Swims ? _world.On(at.X, at.Y) : _world.Clear(_world.On(at.X, at.Y), kind.Bulk), Turned(1.3) + i * 2, of: g, nth: i)); }
     }
 
     /// <summary>Which groups are awake, how many of each are there, and who has losses. A part of the save of its own, read before the rest of the play.</summary>

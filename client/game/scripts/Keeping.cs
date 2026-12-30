@@ -14,7 +14,8 @@ internal static class Keeping
     public static Creature? One(this Keeper k, IReadOnlyList<Creature> all, Creature? c)
     {
         var at = -1; for (var i = 0; i < all.Count && at < 0; i++) if (all[i] == c) at = i;
-        at = k.It(at); return at < 0 ? null : at < all.Count ? all[at] : throw new System.IO.InvalidDataException("a creature is missing");
+        at = k.It(at); if (!k.Loading) return c;   // what a boss called isn't among them while the game is saved
+        return at < 0 ? null : at < all.Count ? all[at] : throw new System.IO.InvalidDataException("a creature is missing");
     }
 }
 

@@ -43,6 +43,11 @@ public sealed partial record Kind(string Id, string Model, Move[] Moves)
     public float LiesLow { get; init; }
     /// <summary>How many meters it rises while it draws back. It comes down for each blow, so a blade reaches it whenever it is near.</summary>
     public float Rises { get; init; }
+    /// <summary>It is at home in water as deep as it likes. Everybody else walks around it.</summary>
+    public bool Swims { get; init; }
+    /// <summary>It is a thing that can be broken, and does nothing.</summary>
+    public bool Still { get; init; }
+
     /// <summary>One flat color for a plain figure, until the kind has a model of its own.</summary>
     public string? StandIn { get; init; }
 
@@ -123,7 +128,7 @@ public sealed partial record Kind(string Id, string Model, Move[] Moves)
     /// <summary>Everyone who always lives in the Sunfields around Dawnwick.</summary>
     public static readonly IReadOnlyList<Kind> All = [Boar, Raider, Bandit, Knight, Battlemage, Slayer, Mimic, Wisps, Guardian];
     /// <summary>Filled on first use, because the kinds come from two files and either could be read first.</summary>
-    private static class Book { public static readonly Dictionary<string, Kind> ById = All.Concat([Bones, Captain, Deathknight, Hunter, Leader]).Concat(People).Concat(Wild).ToDictionary(k => k.Id); public static readonly Kind[] Rovers = [Battlemage with { Townsfolk = false, Roams = 4 }, Guardian with { KeepsRoom = false }]; }
+    private static class Book { public static readonly Dictionary<string, Kind> ById = All.Concat([Bones, Captain, Deathknight, Hunter, Leader]).Concat(People).Concat(Wild).Concat(Bosses).ToDictionary(k => k.Id); public static readonly Kind[] Rovers = [Battlemage with { Townsfolk = false, Roams = 4 }, Guardian with { KeepsRoom = false }]; }
     public static Kind Of(string id) => Book.ById[id];
     /// <summary>The same creature out in the open lands. A battlemage guards Dawnwick and never leaves it, and a rune guardian keeps its room; elsewhere there is no town or room to keep.</summary>
     public static Kind InTheWild(string id) => Book.Rovers.FirstOrDefault(k => k.Id == id) ?? Of(id);

@@ -19,6 +19,8 @@ internal sealed class Pit : Around, ILair
     public BossFight Fight { get; }
     public Luck Luck { get; }
     public List<Fighter> Party { get; } = [];
+    /// <summary>The ten draughts of each kind that everybody carries are filled up again, or are all there is.</summary>
+    public bool Endless { get; init; } = true;
     public List<string> Told { get; } = [];
     private readonly List<Mind> _helpers = [];
     public int Steps { get; private set; }
@@ -103,8 +105,8 @@ internal sealed class Fighter(Pit pit, LiveCombat fight, string weapon, double a
     /// <summary>It gives up and is far away from now on.</summary>
     public void Quits(Vector3 to) { At = to; _quit = true; }
     public int Drunk { get; private set; }
-    /// <summary>They carry ten of each, because more would be too heavy to roll with, and never run out here. How many it took is counted.</summary>
-    private bool Drinks(string id) { if (fight.Use(id) != ItemUse.Done) return false; Drunk++; fight.Life.Belongings!.Goods[id] = 10; return true; }
+    /// <summary>They carry ten of each, because more would be too heavy to roll with, and never run out here unless the pit says so. How many it took is counted.</summary>
+    private bool Drinks(string id) { if (fight.Use(id) != ItemUse.Done) return false; Drunk++; if (pit.Endless) fight.Life.Belongings!.Goods[id] = 10; return true; }
 
     /// <summary>Whether a blow that it has seen will land there.</summary>
     private bool Coming(Vector3 at) => pit.Fight.Marks.Exists(k => k is { Shown: true, False: false } && k.Reaches(at) && Leaves(k, avoids));

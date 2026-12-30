@@ -37,12 +37,12 @@ public sealed record WorldGroup(int Number, string Creature, int Level, int Coun
 /// <param name="OneSpot">Its area has no other spot of it.</param>
 public sealed record WorldFind(int Number, string Material, bool OneSpot, string Land, string Area, double X, double Z);
 
-/// <summary>Who stands where in a world and what grows where, above ground. Towns, dungeons, bosses and the hand-made patch have their own people and things, so nothing is put there.</summary>
+/// <summary>Who stands where in a world and what grows where, above ground. Towns, dungeons and the hand-made patch have their own people and things, so nothing is put there, and a boss has its lair to itself.</summary>
 public sealed class WorldLife
 {
     /// <summary>What lives and grows in the Underdeep has numbers from this one on.</summary>
     public const int DeepNumbers = 10_000_000;
-    private const int Tries = 10, Extra = 1_000_000;
+    private const int Tries = 10, Extra = 1_000_000, Lairs = 2_000_000;
     private const double Climb = .7;   // what a body walks up, in meters for each meter
 
     private readonly ContentSet _c; private readonly WorldGround _g; private readonly FillRules _r; private readonly ulong _seed;
@@ -55,7 +55,11 @@ public sealed class WorldLife
     public IReadOnlyList<WorldFind> Finds => _finds;
 
     /// <summary>How long a beaten group stays away. Everything that brings one back asks here.</summary>
-    public static double ReturnsAfterMinutes(ContentSet c, string creature) => c.Areas.Rules.Fill.ReturnMinutes[c.Creatures[creature].Tier];
+    public static double ReturnsAfterMinutes(ContentSet c, string creature)
+    {
+        var tier = c.Creatures[creature].Tier; if (tier != "calamity") return c.Areas.Rules.Fill.ReturnMinutes[tier]; var nest = c.Areas.Rules.Sleeper; var lands = c.Lands;
+        return (creature == nest.Creature ? lands.Outposts.First(o => o.Id == nest.Outpost).ReturnsAfterDays ?? lands.Rules.BossReturnsAfterDays : lands.Rules.BossReturnsAfterDays) * c.Config.Assumed.LiveWorld.DayMinutes;
+    }
 
     public WorldLife(ContentSet content, WorldGround ground)
     {
@@ -99,6 +103,8 @@ public sealed class WorldLife
                 Stand(number, kinds[i], post.Id, post.Land, .5, a.X, a.Z);
             }
         }
+        // and each Calamity in the middle of its lair, where nobody else lives. Those of the Underdeep come from below
+        var lairs = _g.Places.Where(p => p.Kind == PlaceKind.Boss && !_g.IsDeep(p.Z)).ToList(); for (var i = 0; i < lairs.Count; i++) Stand(Lairs + i, Areas.Living(_c, Areas.Of(_c, lairs[i].Id)).First(d => d.Creature.Tier == "calamity"), lairs[i].Id, lairs[i].Land, 1, lairs[i].X, lairs[i].Z);
     }
 
     /// <summary>The haven around the patch, which has all of its kinds there already.</summary>

@@ -81,7 +81,7 @@ public sealed partial class Mind
     /// <summary>It lies in wait and hopes not to be seen.</summary>
     public bool Low => Kind.LiesLow > 0 && Mood is Mood.Rest or Mood.Roam && !Wary;
     /// <summary>How many meters it is off the ground. Only for the eye: everything counts as on the ground, and it comes down for each blow.</summary>
-    public float Aloft => Mood == Mood.Back ? Kind.Rises : 0;
+    public float Aloft => Mood == Mood.Back || Foe.Aloft ? Kind.Rises : 0;
     /// <summary>Someone sneaks near it and it isn't sure yet.</summary>
     public bool Wary { get; private set; }
     /// <summary>It stands here for a quest or came with a raid, and never comes back.</summary>
@@ -178,6 +178,7 @@ public sealed partial class Mind
         _timer -= dt; _shove = Space.Toward(_shove, 0, dt * Slowing);
         if (Boss is { } b && (b.Fighting ? Mood is not (Mood.Dead or Mood.Gone) : Angry && Mood != Mood.Warn)) { _body.Shown = !Foe.OutOfReach; b.Step(dt); return; }
         if (Mood == Mood.Dead) { StepDead(dt); return; }
+        if (Kind.Still) { Mood = Mood.Rest; _shove = 0; _body.Settle(dt); return; }
         if (Mood == Mood.Gone) { StepGone(dt, to, gap); return; }
         if (Foe.Spared) { Leave(); return; }   // the player let it go, or the fight ended without an answer
         if (Mood is Mood.Yield or Mood.Flee) { if (Foe.GaveUp) StepGivenUp(dt, to, gap); else { _body.Arm(true); GoHome(); } return; }

@@ -29,6 +29,9 @@ public sealed partial class LiveCombat
     /// <param name="share">Of all they can hold.</param>
     public void BossDrains(double share) { if (!Fallen && !Mirrors) Life.Motes = Math.Max(0, Life.Motes - share * LifeEngine.Derive(Life).MaxMotes); }
 
+    /// <summary>What a boss had called or made is gone, and nobody killed it.</summary>
+    public void Vanishes(Foe foe) { _foes.Remove(foe); _shaken.Remove(foe); Forgets(foe); }
+
     private void TakenBy(Foe foe, double damage, Stats stats) => _bossTook.Add((Time, damage / stats.MaxHp / Stronger(foe, stats)));
     /// <summary>How much stronger a boss is than the player. For one of its own level the limits hold as they are.</summary>
     private static double Stronger(Foe foe, Stats stats) => Math.Max(1, foe.Lf / stats.LevelFactor);
