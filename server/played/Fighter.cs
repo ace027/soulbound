@@ -299,7 +299,7 @@ public sealed class Fighter : IRival
     /// <summary>What the land around the body means for its fight: a shelter, or the open country with its dangers.</summary>
     private void Around()
     {
-        var at = At; var map = _region.Map; Fight.Sheltered = map.Shelter(at); Fight.Outside = new Surroundings(Fight.Region.Id, Fight.Region.DangerTier, Safe: Fight.Sheltered || Map.Under(at), Aside: Vector2.Distance(at, _spot) > Life.Content.Config.Assumed.LiveDangers.SpotMeters);
+        var at = At; var map = _region.Map; Fight.Sheltered = map.Shelter(at); Fight.Outside = new Surroundings(Fight.Region.Id, Fight.Region.DangerTier, Safe: Fight.Sheltered || Map.Under(at), Aside: Vector2.Distance(at, _spot) > Life.Content.Config.Assumed.LiveDangers.SpotMeters, Below: Map.Under(at));
     }
 
     /// <summary>Something of the land comes for this player, or came.</summary>
