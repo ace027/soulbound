@@ -3,7 +3,7 @@ namespace Soulbound.Rules;
 /// <summary>One thing a hit does besides hurting, as a skill or a compound says it in data.</summary>
 public sealed class HitEffect
 {
-    /// <summary>"status", "chain" (jumps on), "push", "heal" (an ally), "smite" (foes with <see cref="Tag"/> take more), "drain" (heals the caster) or "erase" (ends what helps the target).</summary>
+    /// <summary>"status", "chain" (jumps on), "push", "heal" (an ally), "smite" (foes with <see cref="Tag"/> take more), "drain" (heals the caster), "erase" (ends what helps the target) or "no_healing" (nothing heals it, for <see cref="Seconds"/>).</summary>
     public string Does { get; set; } = "";
     public string? Status { get; set; }
     /// <summary>Left out: as long as the status effect lasts.</summary>
@@ -22,7 +22,7 @@ public sealed class HitEffect
     /// <summary>Water doesn't put it out (Witchfire).</summary>
     public bool Lasting { get; set; }
 
-    public static readonly string[] Kinds = ["status", "chain", "push", "heal", "smite", "drain", "erase"];
+    public static readonly string[] Kinds = ["status", "chain", "push", "heal", "smite", "drain", "erase", "no_healing"];
 }
 
 /// <summary>A status effect a hit leaves. <see cref="Power"/> is what a harmful one deals in all.</summary>

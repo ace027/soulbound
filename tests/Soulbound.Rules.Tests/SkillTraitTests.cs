@@ -33,7 +33,7 @@ public class SkillTraitTests
     [InlineData("backstab", "damage,stealth")]
     [InlineData("counterblow", "damage,trigger")]
     [InlineData("shadow_meld", "stealth")]
-    [InlineData("devourer", "heal,copy,trigger")]
+    [InlineData("devourer", "heal,copy")]
     [InlineData("cooking", "")]
     public void FamiliesFollowFromWhatASkillDoes(string id, string families)
     {

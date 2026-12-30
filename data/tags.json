@@ -70,7 +70,9 @@
       "sound",
       "fear",
       "status",
-      "leadership"
+      "leadership",
+      "luck",
+      "discipline"
     ]
   }
 }
