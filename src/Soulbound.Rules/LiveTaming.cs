@@ -88,11 +88,11 @@ public sealed partial class LiveCombat
 
     /// <summary>The taming skill in use, the better one.</summary>
     private string? BondSkill => Tames.Bonds.Keys.LastOrDefault(Life.Skills.ContainsKey);
-    /// <summary>A try teaches the skill as much as a use in a fight does, and less with every beast of the same kind.</summary>
+    /// <summary>A try teaches the skill as much as a use in a fight does, and less with every beast of the same kind in the same region.</summary>
     private void Practise(string beast)
     {
-        if (BondSkill is not { } id) return; var key = $"skill:{id}:{beast}"; Life.ContextsSeen.TryGetValue(key, out var seen); Life.ContextsSeen[key] = seen + 1;
-        Life.Skills[id].UsesSingle++; LifeEngine.Practice(Life, id, All.SkillEffects.MasteryPointsPerUse * Formulas.Novelty(seen));
+        if (BondSkill is not { } id) return;
+        Life.Skills[id].UsesSingle++; LifeEngine.PracticeOn(Life, id, beast, Region.Id, All.SkillEffects.MasteryPointsPerUse);
     }
 
     // ---- looking after them --------------------------------------------------------------------

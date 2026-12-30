@@ -25,8 +25,10 @@ public sealed class BirthrightDef
     public bool Playable { get; set; }
     /// <summary>What it needs that doesn't exist. Until then it has no rules and is never dealt, whatever else is connected.</summary>
     public string? Waits { get; set; }
-    /// <summary>The kinds of bodies that it does nothing for, by category: a spirit has no Core and no blood. Whoever connects it never deals it to them.</summary>
+    /// <summary>The kinds of bodies that it does nothing for, by category or by race: a spirit has no Core and no blood. It is never dealt to them.</summary>
     public string[] NothingFor { get; set; } = [];
+    /// <summary>Whether it does anything for the body that somebody of this race is born with.</summary>
+    public bool Suits(RaceDef race) => !NothingFor.Contains(race.Category) && !NothingFor.Contains(race.Id);
     /// <summary>Needs a past life or a bond, so a first life is never dealt it.</summary>
     public bool NeedsPast { get; set; }
     public List<Draw> DrawnBy { get; set; } = [];
@@ -76,7 +78,7 @@ public static class Birthrights
 
     public static BirthrightDeal Deal(ContentSet c, SoulRecord soul, RaceDef race, PastLife past, Random rng)
     {
-        var pool = Pool(c, soul, past).ToList(); var options = new List<BirthrightOption>(); var left = pool.ToList();
+        var pool = Pool(c, soul, race, past).ToList(); var options = new List<BirthrightOption>(); var left = pool.ToList();
         while (options.Count < c.Config.Spec.Birthrights.Options && left.Count > 0)
         {
             var rarity = Rarities[RollRarity(c, race, past, rng)];
@@ -101,11 +103,11 @@ public static class Birthrights
     /// <summary>What a creature's blows count as: the first element among its tags, or plain force.</summary>
     public static string DamageType(CreatureDef foe) => foe.Tags.FirstOrDefault(t => t is "fire" or "water" or "earth" or "wind" or "light" or "dark" or "life" or "null" or "lightning" or "ice" or "poison" or "void") ?? "physical";
 
-    private static IEnumerable<(BirthrightDef Def, double Weight, bool Drawn)> Pool(ContentSet c, SoulRecord soul, PastLife past)
+    private static IEnumerable<(BirthrightDef Def, double Weight, bool Drawn)> Pool(ContentSet c, SoulRecord soul, RaceDef race, PastLife past)
     {
         var asm = c.Config.Assumed.Birthrights; var spec = c.Config.Spec.Birthrights;
         // No playable birthright breaks a race's hard limits: the spell ones, which can, are not playable yet.
-        foreach (var b in c.Birthrights.Values.Where(b => b.Playable && b.Id != soul.LastBirthright).OrderBy(b => b.Number))
+        foreach (var b in c.Birthrights.Values.Where(b => b.Playable && b.Suits(race) && b.Id != soul.LastBirthright).OrderBy(b => b.Number))
         {
             if (past.Life is null && (b.NeedsPast || b.Rarity == "fabled")) continue;
             var w = past.Answers.Where(g => g == b.Group).Aggregate(1.0, (x, _) => x * spec.AnswerMultiplier); var drawn = false;

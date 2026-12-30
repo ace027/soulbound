@@ -126,7 +126,8 @@ public static class Water
 
     /// <summary>Constructs, Undead and Spirits need no air, and neither does anyone with Water Breathing. The Homunculus is the one Construct that does.</summary>
     public static bool Breathes(LifeState l) => !LifeEngine.IsActive(l, "water_breathing") && NeedsAir(l);
-    private static bool NeedsAir(LifeState l) => l.Race.Category is not ("construct" or "undead" or "spirit") || l.Race.Id == "homunculus";
+    private static bool NeedsAir(LifeState l) => NeedsAir(l.Race);
+    internal static bool NeedsAir(RaceDef race) => race.Category is not ("construct" or "undead" or "spirit") || race.Id == "homunculus";
 
     /// <summary>Plate, unless it is made of something that weighs next to nothing.</summary>
     public static bool HeavyArmor(LifeState l) => l.Belongings?.Suit is { Kind: "plate" } suit && !l.Content.Materials[suit.Material].Weightless;
