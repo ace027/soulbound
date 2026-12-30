@@ -31,6 +31,8 @@ public partial class Main
             };
             var there = await Until(() => ((to - _player.Position) with { Y = 0 }).Length() < near, most); _errand = () => new Intent { Aim = _camera.Forward }; await Wait(0.3); return there;
         }
+        // Farther off they go around whatever stands in the way.
+        async Task<bool> Hike(Vector3 to, float near, double most) { var end = _link!.Time + most; foreach (var p in Soulbound.Game.Way.ThroughGate(_world, new(_player.Position.X, _player.Position.Z), new(to.X, to.Z)).Points.Skip(1).SkipLast(1)) if (!await Walk(new(p.X, 0, p.Y), 1.2f, end - _link.Time)) { GD.Print($"    stuck at {_player.Position} on the way to {p}"); return false; } return await Walk(to, near, end - _link.Time); }
         Belongings Own() => _fight.Life.Belongings!; int Has(string id) => Own().Goods.GetValueOrDefault(id);
         bool Press(BaseButton? on, string what) { if (on is null) { Check($"{what} is there", false); return false; } on.EmitSignal(BaseButton.SignalName.Pressed); return true; }
         void Pick(string name) => Press(_bag?.Open.FindLast(o => o.Name.Contains(name)).On, $"{name} among {string.Join(", ", _bag?.Open.Select(o => o.Name) ?? [])}");
@@ -110,6 +112,22 @@ public partial class Main
             }
             Check($"put back {_putBack - put} times", _putBack == put);
         }
+        else if (asked == "board")
+        {
+            Check($"the board is offered: {_hud.Offered}", _hud.Offered == Word("quest.board")); await Once(new Intent { Use = true }); Check("it opens", await Until(() => _quests is not null)); if (_quests is null) return; var book = _fight.Life.Quests; Check($"it shows {string.Join(", ", book.Board)}", book.Board.Count > 3 && book.Board.TrueForAll(_quests.Choices.ContainsKey));
+            var id = book.Board.First(q => Quests.MayTake(_fight.Life, _content.Quests.ById[q]) == QuestUse.Done); Press(_quests.Choices[id], id); Press(_quests.Choices.GetValueOrDefault("take"), "take"); Check($"{id} is taken", await Until(() => Quests.Holds(_fight.Life, id) is not null)); await Wait(0.3); Check("and can't be taken twice", !_quests.Choices.ContainsKey("take")); await Wait(0.4);
+            CloseQuests(); Check($"the corner tells of it: {string.Join(" ", QuestNotes().Select(n => n.What))}", QuestNotes().Any(n => n.Name == _content.Text("quest", id, "name"))); await Once(new Intent { Bag = true }); if (_bag is null) { Check("the things open", false); return; } Press(_bag.Quests, "the page of quests"); Check("the bag leads to it", await Until(() => _quests is not null)); if (_quests is null) return;
+            Press(_quests.Choices.GetValueOrDefault("give_up"), "give up"); Press(_quests.Choices.GetValueOrDefault("really"), "really"); Check("it is given up", await Until(() => Quests.Holds(_fight.Life, id) is null)); await Wait(0.3); CloseQuests();
+        }
+        else if (asked is "band" or "beside")
+        {
+            // Both hold the same quest. One pays the raiders off, and the step is done for both. Then each ends it in a way of their own.
+            const string id = "her_name"; var pays = asked == "band"; HeldQuest? Mine() => Quests.Holds(_fight.Life, id); var coin = Own().Coin; Check("the raiders stand there", await Until(() => FoesOf(id).Count(c => c.Solid && c.Visible) == 2, 5)); Check($"the corner says where: {string.Join(" ", QuestNotes().Select(n => n.What))}", QuestNotes().Any());
+            if (pays) { await Wait(3); var fire = SpotAt("ruin_fire"); Check("they walk to the fire", await Walk(fire, 1.6f)); Check($"it is offered: {_hud.Offered}", _questOffer != "" && _hud.Offered == _questOffer); await Once(new Intent { Use = true }); }
+            Check("the raiders are paid", await Until(() => Mine() is { Step: 1 }, 40)); Check($"by one of them: {coin} coin, then {Own().Coin}", Own().Coin == coin - (pays ? 20 : 0)); Check($"the way was {string.Join(", ", Mine()?.Ways ?? [])}", Mine()?.Ways.SequenceEqual(["pay"]) == true); Check("and they leave", await Until(() => !FoesOf(id).Any(c => c.Solid), 3));
+            var pen = SpotAt("ruin_pen"); if (!pays) await Wait(2); Check("they walk to the pen", await Walk(pen, 1.6f)); Check($"there is a choice: {_hud.Offered}", _questOffer != "" && _hud.Offered == _questOffer); await Once(new Intent { Use = true }); Check("the card opens", await Until(() => _talk is not null)); if (_talk is null) return;
+            await Wait(0.3); var before = Own().Coin; Press(_talk.Choices.GetValueOrDefault(pays ? "end.both" : "end.leave"), "the ending"); Check("the quest is over", await Until(() => Mine() is null)); await Wait(0.3); Check($"the card says: {_talk.Says} {_talk.Note}", _talk.Choices.ContainsKey("leave") && _talk.Note != ""); Check($"it is paid: {before} coin, then {Own().Coin}", Own().Coin > before); CloseTalk(); Check($"and counted once: {_fight.Life.Quests.Done.GetValueOrDefault(id)}", _fight.Life.Quests.Done.GetValueOrDefault(id) == 1);
+        }
         else if (asked == "beasts")
         {
             // The birthright of this test lets boars leave them alone, so nobody has to sneak. Each of them can still refuse.
@@ -132,6 +150,36 @@ public partial class Main
         {
             var pet = await Until(() => _pets.Values.Any(p => p.Told.Place != PetView.Mount), 330); Check("they see somebody's beast walk along", pet); Check("it is the other's, not theirs", !_fight.Pack.All.Any() && _pets.Keys.All(k => k.Owner != _link!.You));
             Check("and then the other on its back", await Until(() => _partners.Values.Any(p => p.Saddle > 0), 60)); await Wait(1); Check($"who sits {_partners.Values.Max(p => p.Seat):0.0} m up", _partners.Values.Any(p => p.Seat > 0.5f)); Check("and gets off", await Until(() => _pets.Count == 0 && _partners.Values.All(p => p.Saddle == 0), 60));
+        }
+        else if (asked is "road" or "along")
+        {
+            // Both walk the same person home. They follow whoever set out first, and it counts for both.
+            const string id = "whole_road", with = "osric_vane"; var leads = asked == "road"; HeldQuest? Mine() => Quests.Holds(_fight.Life, id); var who = _folk.All.First(p => p.Def.Id == with); Vector3? Road() => _link!.Sight?.Walks.Where(w => _content.People.People[w.Who].Id == with).Select(w => (Vector3?)new Vector3(w.At.X, w.Height, w.At.Y)).FirstOrDefault();
+            if (leads)
+            {
+                Check($"they walk to {who.Called}", await Walk(who.Position, 1.7f)); await Once(new Intent { Use = true }); Check("a talk begins", await Until(() => _talk is not null)); if (_talk is null) return; await Wait(0.3); Press(_talk.Choices.GetValueOrDefault($"quest.{id}"), "setting out");
+            }
+            Check("somebody walks along", await Until(() => Road() is not null, 20)); Check("and the game shows them there", await Until(() => who.Visible && Road() is { } at && who.Position.DistanceTo(at) < 1.5f)); if (!leads) await Wait(1.5);
+            Check("they go by the mill", await Hike(SpotAt("mill_path"), 4, 90)); Check($"nobody stayed behind: {(who.Position - _player.Position).Length():0} m", (who.Position - _player.Position).Length() < 15); Check("and to the end of the road", await Hike(SpotAt("west_road_end"), leads ? 1.5f : 4, 90));
+            Check("they arrive, for both", await Until(() => Mine() is { Step: 1 }, 15)); Check($"the way was {string.Join(", ", Mine()?.Ways ?? [])}", Mine()?.Ways.SequenceEqual(["mill"]) == true); await Wait(leads ? 0.5 : 3);
+            Check("they walk to where it ends", await Walk(SpotAt("west_road_end"), 1.6f)); await Once(new Intent { Use = true }); Check("the card opens", await Until(() => _talk is not null)); if (_talk is null) return; await Wait(0.3); Press(_talk.Choices.GetValueOrDefault(leads ? "end.on" : "end.back"), "the ending"); Check("the quest is over", await Until(() => Mine() is null)); await Wait(0.3); Check($"the card says: {_talk.Says} {_talk.Note}", _talk.Note != ""); CloseTalk();
+        }
+        else if (asked == "talk")
+        {
+            // Two talk to the same person at once. Neither is told what the other hears.
+            var who = _folk.All.Where(p => p.Visible && !p.Def.Child && !p.At(_world.Sky.Hour).Walks && !Attacks.IsGuard(p.Def)).MinBy(p => p.Position.DistanceTo(_player.Position))!; var id = who.Def.Id; Acquaintance? Known() => _fight.Life.People.GetValueOrDefault(id);
+            Check($"they walk to {who.Called}", await Walk(who.Position, 1.7f)); Check($"it is offered: {_hud.Offered}", _hud.Offered == Word("talk.key", who.Called)); await Once(new Intent { Use = true }); Check("a talk begins", await Until(() => _talk is not null)); if (_talk is null) return; await Wait(0.3);
+            for (var i = 0; i < 3; i++) { var lines = Known()?.Lines ?? 0; Press(_talk.Choices.GetValueOrDefault("chat"), "chat"); Check($"they say something: {_talk.Says}", await Until(() => Known()?.Lines == lines + 1) && _talk.Says != ""); await Wait(0.3); }
+            Check($"it is remembered: {_talk.Note}", Known()!.Memories.Exists(m => m.Kind == "talk")); Press(_talk.Choices.GetValueOrDefault("gift"), "gift"); await Wait(0.1); var had = Has("iron"); Press(_talk.Choices.GetValueOrDefault("give.iron"), "iron as a gift");
+            Check("a gift is taken", await Until(() => Has("iron") < had && Known()!.Memories.Exists(m => m.Kind == "gift"))); await Wait(0.3); Check($"and thanked for: {_talk.Says} {_talk.Note}", _talk.Note != ""); Check("one a day", _talk.Choices["gift"].Disabled);
+            var asks = _content.People.Requests[0]; Press(_talk.Choices.GetValueOrDefault($"ask.{asks.Id}"), asks.Id); await Wait(0.1); Press(_talk.Choices.GetValueOrDefault("plain"), "plain"); Check("a question is answered", await Until(() => _talk.Choices.ContainsKey("chat"))); Check($"with: {_talk.Says}", _fight.MayAsk(who.Def, asks) != TalkUse.Done); CloseTalk(); Check("they part", _talk is null); await Wait(0.3);
+
+            await Once(new Intent { Arrange = true }); Check("the skills open", await Until(() => _skills is not null)); if (_skills is null) return; var bar = _fight.Usable.ToList(); Check($"there is something to move: {string.Join(", ", bar)}", bar.Count > 1); if (bar.Count < 2) return;
+            Press(_skills.Open.GetValueOrDefault(bar[1]), bar[1]); Press(_skills.Open.GetValueOrDefault(bar[0]), bar[0]); Check("two change places", await Until(() => _fight.Usable.First() == bar[1])); await Wait(0.2);
+            _skills.Open[bar[0]].GrabFocus(); await Wait(0.1); Press(_skills.Rest, "sleep"); Check($"{bar[0]} is put to sleep", await Until(() => _fight.Asleep(bar[0]))); await Wait(0.2); _skills.Open[bar[0]].GrabFocus(); await Wait(0.1); Press(_skills.Rest, "wake"); Check("and wakes", await Until(() => !_fight.Asleep(bar[0]))); CloseSkills(); await Wait(0.3);
+
+            await Once(new Intent { Weave = true }); Check("weaving opens", await Until(() => _weaving is not null)); if (_weaving is null) return; var spell = _weaving.Open.First(o => !o.Value.Disabled && !_fight.Life.Skills.ContainsKey(o.Key)).Key; Press(_weaving.Open[spell], spell); await Wait(0.1); if (_weaving is not null && _fight.Learning != spell) Press(_weaving.Open.GetValueOrDefault(spell), spell);
+            Check($"{spell} is taken up", await Until(() => _fight.Learning == spell)); await Wait(0.3); Check("and the page closes", _weaving is null); CloseWeaving();
         }
         else if (asked == "golem")
         {

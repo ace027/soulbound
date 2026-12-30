@@ -48,7 +48,7 @@ public class CrowdTests
     public void NobodyIsToldOfWhatIsTooFarAway()
     {
         var t = new Crowd(Given.Map, 2); var (a, b) = (t.Region.Fighters[0], t.Region.Fighters[1]); t.Pass(0.2); Assert.Equal(["P0", "P1"], t.Ears[0].Names.Order()); Assert.Equal(2, t.Ears[0].Sight!.Fighters.Length);
-        var all = t.Region.Beasts.Count; var near = t.Region.Beasts.Count(x => Vector2.Distance(x.At, a.At) < Eyes.Near); Assert.InRange(near, 1, all - 1); Assert.Equal(near, t.Ears[0].Sight!.Beasts.Length);
+        var all = t.Region.Beasts.Count(x => !x.Absent); var near = t.Region.Beasts.Count(x => !x.Absent && Vector2.Distance(x.At, a.At) < Eyes.Near); Assert.InRange(near, 1, all - 1); Assert.Equal(near, t.Ears[0].Sight!.Beasts.Length);
         // Somebody walks off. They stay in sight for a little longer than it takes to come into it.
         t.Put(b, a.At + new Vector2(Eyes.Near + 5, 0)); t.Pass(0.1); Assert.Equal(2, t.Ears[0].Sight!.Fighters.Length); t.Put(b, a.At + new Vector2(Eyes.Far + 1, 0)); t.Pass(0.1); Assert.Equal(0, Assert.Single(t.Ears[0].Sight!.Fighters).Number); Assert.Equal(1, Assert.Single(t.Ears[1].Sight!.Fighters).Number);
         t.Put(b, a.At + new Vector2(Eyes.Near + 5, 0)); t.Pass(0.1); Assert.Single(t.Ears[0].Sight!.Fighters); t.Put(b, a.At + new Vector2(Eyes.Near - 1, 0)); t.Pass(0.1); Assert.Equal(2, t.Ears[0].Sight!.Fighters.Length);
