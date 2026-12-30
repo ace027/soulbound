@@ -103,6 +103,23 @@ public sealed partial class LiveCombat
         foe.Ailing = new Ailing(); foreach (var id in ails) foe.Ailing.Running[id] = new Ailment { Until = double.PositiveInfinity };
     }
 
+    /// <summary>Show which aspect marks a creature, as the region says, and for how long still.</summary>
+    /// <param name="left">From 1 down to 0.</param>
+    public void Show(Foe foe, string? aspect, double left)
+    {
+        if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
+        if (aspect is null) { foe.Marks = null; return; }
+        (foe.Marks ??= new()).Show(aspect, FoesTime + left * _c.Magic.Reactions.MarkSeconds);
+    }
+
+    /// <summary>Show what lies on the ground, whoever's spell left it. What was there already stays the same piece.</summary>
+    public void Show(IEnumerable<(string Reaction, double X, double Y, double Z, double Left)> patches)
+    {
+        if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
+        var before = _patches.ToList(); _patches.Clear();
+        foreach (var p in patches) _patches.Add(before.Find(b => b.Reaction == p.Reaction && (b.X, b.Y, b.Z) == (p.X, p.Y, p.Z)) ?? new Patch(p.Reaction, p.X, p.Y, p.Z, double.PositiveInfinity, 0));
+    }
+
     /// <summary>A creature's blow has met the player there. What it interrupts stops here too.</summary>
     /// <param name="ago">Seconds since it landed. A spell begun after that goes on.</param>
     public void ShowBlow(Blow blow, double ago)
@@ -128,6 +145,9 @@ public sealed partial class LiveCombat
             case Said.CameApart: Fizzled?.Invoke(); break;
             case Said.Learned: Learned?.Invoke([id]); break;
             case Said.Earned: EarnedInPeace?.Invoke([id]); break;
+            case Said.Reaction: Reacted?.Invoke(foe, id); break;
+            case Said.Burst: Burst?.Invoke(foe!, id, amount); break;
+            case Said.Backlash: Backlashed?.Invoke(amount); break;
         }
     }
 
@@ -137,13 +157,14 @@ public sealed partial class LiveCombat
         SkillStirred += id => told(Said.Skill, id, 0, null); GiftStirred += id => told(Said.Gift, id, 0, null); Struck += (foe, id) => told(Said.Effect, id, 0, foe); Harmed += (foe, id, damage) => told(Said.Harm, id, damage, foe);
         Healed += got => told(Said.Healed, "", got, null); Shielded += (saved, holds) => told(Said.Shield, "", holds ? saved : -saved, null); Fizzled += () => told(Said.CameApart, "", 0, null);
         Learned += skills => { foreach (var id in skills) told(Said.Learned, id, 0, null); }; EarnedInPeace += skills => { foreach (var id in skills) told(Said.Earned, id, 0, null); };
+        Reacted += (foe, id) => told(Said.Reaction, id, 0, foe); Burst += (foe, id, damage) => told(Said.Burst, id, damage, foe); Backlashed += damage => told(Said.Backlash, "", damage, null);
     }
 
     /// <summary>A mirror takes the place of the one before it: whoever listened to that one listens to this one from now on.</summary>
     public void Replace(LiveCombat before)
     {
         SkillStirred = before.SkillStirred; GiftStirred = before.GiftStirred; Struck = before.Struck; Harmed = before.Harmed; Healed = before.Healed; Shielded = before.Shielded; Fizzled = before.Fizzled; Learned = before.Learned; EarnedInPeace = before.EarnedInPeace;
-        Took = before.Took; Flared = before.Flared; Broke = before.Broke; Drowns = before.Drowns; LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
+        Took = before.Took; Flared = before.Flared; Broke = before.Broke; Reacted = before.Reacted; Burst = before.Burst; Backlashed = before.Backlashed; Drowns = before.Drowns; LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
     }
 
     /// <summary>Another player's Battle Cry gives this one heart as well. Two never add up.</summary>
@@ -159,4 +180,4 @@ public sealed partial class LiveCombat
 public readonly record struct Within(double Hp, double Will, double Motes, double Cry, double Shield, double Ward, double Borrowed, int Momentum, Foe? Striker, IReadOnlyList<(string Effect, double Seconds, Foe? By)> Ails);
 
 /// <summary>What a fight tells whoever shows it.</summary>
-public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned }
+public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned, Reaction, Burst, Backlash }

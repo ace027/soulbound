@@ -555,6 +555,8 @@ public sealed class TrialsAssumed
     public double ChampionReturnMinutes { get; set; }
     /// <summary>The old fault, for the "before" side of run 36: a spirit's spells cost it nothing.</summary>
     public bool SpiritsCastFree { get; set; }
+    /// <summary>Beasts build Will faster and Dragonkin more slowly (Drive, in will.json). Off until its measurement is approved.</summary>
+    public bool DriveOfRaces { get; set; }
     /// <summary>The simulator without the Anchor, for the "before" side of run 37: a spirit without Resonance is dead, or an ally revives it.</summary>
     public bool SpiritsHaveNoAnchor { get; set; }
 }

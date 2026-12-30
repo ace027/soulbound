@@ -33,6 +33,7 @@ internal static class Things
         if (def.Focus && by > 1) more.Add(Say(c, "focus_strong", Round(by)));
         if (life.Race.MetalDrains && def.MetalDrain > 0 && c.Materials[g.Material].Kind == "metal") more.Add(Say(c, "elf", Round(def.MetalDrain)));
         if (c.Strings.TryGetValue($"material.{g.Material}.now", out var made)) more.Add(made);
+        if (def.Fizzle > 0) more.Add(Say(c, "strikes_back", $"{(1 - c.Magic.GoingWrong.Fizzle) * 100:0}"));
         if (g.Starting) more.Add(Say(c, "starting"));
         return (string.Join(" ", new[] { c.Strings[$"gear.{g.Kind}.now"] }.Concat(more)), string.Join("   ·   ", facts));
     }

@@ -462,7 +462,7 @@ public static class ContentValidator
             if (s.Aspect is { } aspect)
             {
                 if (!AspectTags.TryGetValue(aspect, out var allowed)) errs.Add($"skill {s.Id}: unknown aspect '{aspect}'");
-                else if (!s.Tags.Intersect(allowed).Any()) errs.Add($"skill {s.Id}: tags [{string.Join(", ", s.Tags)}] do not derive from aspect '{aspect}'");
+                else if (!s.Tags.Intersect(allowed).Any() && !(s.Weave is { } woven && Weave.Anchors.ContainsKey(woven.Shape) && s.Tags.All(c.Magic.Feeds(woven).ContainsKey))) errs.Add($"skill {s.Id}: tags [{string.Join(", ", s.Tags)}] do not derive from aspect '{aspect}'");
             }
 
             // 4 Pricing
@@ -790,8 +790,13 @@ public static class ContentValidator
         foreach (var t in c.Titles.Values)
         {
             Words($"title {t.Id}", "title", t.Id, "name", "earned", "bonus");
-            if (t.Negative && t.Bonus is not null) errs.Add($"title {t.Id}: a negative title has no bonus");
-            foreach (var tag in new[] { t.EarnedBy?.Tag, t.Bonus?.Against }.OfType<string>()) if (tag != "higher_level" && !c.Tags.Contains(tag)) errs.Add($"title {t.Id}: unknown tag '{tag}'");
+            void Bad(string what) => errs.Add($"title {t.Id}: {what}");
+            if (t.Negative && t.Bonus is not null) Bad("a negative title has no bonus"); if (!t.Negative && t.Waits is null && t.Bonus is not { Parts: > 0 }) Bad("it gives nothing");
+            if ((t.EarnedBy is null) != (t.Waits is not null)) Bad("it needs a rule, or the name of what it waits for"); if (t.Waits is not null && t.Bonus is not null) Bad("what waits has no bonus yet");
+            foreach (var tag in new[] { t.EarnedBy?.Tag, t.Bonus?.Against, t.Bonus?.Resists, t.Bonus?.Loot }.OfType<string>()) if (tag is not ("higher_level" or "calamity_dragonkin" or "dragonkin" or "breath") && !c.Tags.Contains(tag)) Bad($"unknown tag '{tag}'");
+            if (t.Bonus?.Faster is not (null or "water" or "night")) Bad($"nobody is faster in '{t.Bonus.Faster}'"); if (t.EarnedBy is not { } r) continue;
+            if (new[] { r.SoloLevelsAbove is not null, r.Kinds is not null, r.Boss is not null, r.Family is not null, r.HonoredBy is not null, r.By is not null }.Count(x => x) != 1 || (r.Kinds is null) != (r.Tag is null) || (r.Family is null) != (r.Kills is null)) Bad("it needs exactly one way to be earned");
+            if (r.Boss is { } boss && c.Creatures.GetValueOrDefault(boss)?.IsBoss != true) Bad($"'{boss}' is no boss"); if (r.Family is { } family && c.Creatures.Values.All(x => x.Family != family)) Bad($"no creature of the family '{family}'"); if (r.By is { } by && !TitleDeed.All.Contains(by)) Bad($"nothing tells of '{by}'");
         }
     }
 

@@ -28,7 +28,7 @@ public sealed class SoulRecord
     /// <summary>The birthright and the title the next life is born with, bought as imprints.</summary>
     public string? PendingBirthright { get; set; }
     public string? PendingTitle { get; set; }
-    /// <summary>How many lives have earned each title. Three with the same one is a soul quest (Bloodline), which isn't built.</summary>
+    /// <summary>How many lives have earned each title. Three with the same one is a soul quest (Bloodline), which isn't built. A mark of shame never counts.</summary>
     public Dictionary<string, int> LivesWithTitle { get; } = new();
     /// <summary>The kind of creature that ended the last life, or null if none did. A Revenant hunts it.</summary>
     public string? LastKiller { get; set; }
@@ -97,7 +97,7 @@ public static class SoulEngine
         soul.LastKiller = killedBy is not null && c.Creatures.ContainsKey(killedBy) ? killedBy : null;
         soul.PendingEchoes.Clear(); soul.AffinityMemory.Clear(); soul.RaceInfluenceCategory = null;
         soul.LastBirthright = life.Birthright?.Id; soul.PendingBirthright = null; soul.PendingTitle = null;
-        foreach (var title in life.TitlesEarned) soul.LivesWithTitle[title] = soul.LivesWithTitle.GetValueOrDefault(title) + 1;
+        foreach (var title in life.TitlesEarned.Where(t => !c.Titles[t].Negative)) soul.LivesWithTitle[title] = soul.LivesWithTitle.GetValueOrDefault(title) + 1;
         if (killedBy is not null && c.Creatures.TryGetValue(killedBy, out var killer)) { var type = Birthrights.DamageType(killer); soul.DeathsByType[type] = soul.DeathsByType.GetValueOrDefault(type) + 1; }
         return (earned, affinity, SeedDeathImprint(c, soul, killedBy));
     }

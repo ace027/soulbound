@@ -96,6 +96,9 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         }
         // Will that was just spent here is only gone there once the server has heard of it.
         if (Me is { } me && Fight is { } fight) { fight.Shared!.Answers.Clear(); foreach (var b in Beasts) if ((own.Answers >> b.View.Number & 1) != 0) fight.Shared.Answers.Add(b.Foe); fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), Now(me, own), own.LastInput >= _lastPress); }
+        if (Fight is not { } shows) return;
+        foreach (var b in Beasts) { var (aspect, left) = Magic.Read(b.View.Aspect); shows.Show(b.Foe, aspect, left); }
+        shows.Show(sight.Patches.Where(p => Magic.Named(content, p.Reaction) is not null).Select(p => (Magic.Named(content, p.Reaction)!, (double)p.X, (double)p.Y, (double)p.Z, p.Left / 10.0)));
     }
 
     private Within Now(FighterView me, Own own)

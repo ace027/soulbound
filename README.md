@@ -162,13 +162,14 @@ Nothing in the played game or the simulator uses this yet, and nothing calls an 
 - **Whoever connects it** runs a new name and flavor text through the safety filter before its finder sees them. A person reads them before the skill is shared. It also has to fill `Dossier.Contexts` (deeds by place and kind of foe) and to tell the catalog when a fight and when a life is over. Uses count for probation after each fight. An idea that ends in a known skill (`Found.Known`) never hands that skill over: it may be shown as a hint, but the soul has to earn it by its own rule, whatever its tier.
 - **Not built:** comparing skills by meaning, the look at lore and tone (a person reads each name and text before others get the skill), Unison Arts, weaves on oneself without Vita, constructs, death saves and conversions in new passives, craft and social skills, evolutions and fusions proposed by themselves, creatures and item recipes.
 
-## Compounds, reactions and skill growth (rules only)
+## Compounds, reactions and skill growth
 
-Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/magic.json`; the skill links are in `data/growth.json`.
+Compounds and reactions work in the played game (`client/game/README.md`, "Marks and reactions"); the simulator uses neither, and skill growth is still rules only. The numbers are first values, in `data/magic.json`; the skill links are in `data/growth.json`.
 
 - `Compounds.cs`: what a weave's core is (`Mix`), how well it holds (`StabilityOf`), the tags it feeds, the rank it takes, and what happens when a cast goes wrong (`EndOf`, `Lands`, `Backlash`). The game throws the dice, and only for a weave below 100%.
 - `SkillPlan.cs`: `SkillPlans.Of(content, skill)` turns a skill's data into everything its hit does. **A new spell is data only:** give it a `weave`, and it does what its compound does. Give it `effects` to do something else. Its `power` is what is left after the effects are paid for, and the validator checks the sum.
 - `Reactions.cs`: one `Marks` for each body. Call `Hit` for every hit with an aspect, and `Suffer` on each body the reaction reaches. Pass `triggered: true` for whatever a trigger did.
+- `LiveReactions.cs`: marks and reactions in a played fight. The mark is on the creature (`Foe.Marks`), so two players can work together. The rules know no distances: the game answers through `IWhereabouts`, and without one a reaction reaches only the creature that was hit.
 - `SkillGrowth.cs`: `Next` and `Evolve`, `Fusions` and `Fuse`, `Sleep` and `Wake`, `Clashes` and `Strength`. A link works as soon as both skills are in a skills file.
 - **For whoever connects this:** `GrowthRecord` has to be saved with the life. Unlock rules, crafts and passive bonuses have to ask `Knows` and `Works` instead of looking at the list of skills, and a skill that was used up must not be earned again. `LifeEngine.EvolveSkills` still grows Ember Touch in the simulator, without the rank rules, until those have been measured.
 
@@ -268,6 +269,16 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Endless Maw and Perfect Mimic:** call `Absorbed` for what was learned, and ask `Works` in place of `SkillGrowth.Works`. `Keeps` makes the copy of this fight stay if there is room: 36 power together, each counted as the most of its tier. A copy grows from level 1 and never into another skill. `RaceRecord.Absorbed` and `Copies` have to be saved.
 - **Living Forge:** `Minutes` is 0 for forged things of Epic and Legendary materials, and as always for all others. `Anywhere` works in peace.
 - **For the rules of bosses:** ice does nothing at all to a Frost Heart, so no boss may rely on ice alone.
+
+## Titles (rules only)
+
+`data/titles.json` holds all 23 titles and `Titles.cs` what they do. The played game knows Giant Slayer and Monster Hunter with their damage. The rest is rules with tests, first values that nobody has played.
+
+- **Every bonus is the 5% that a title may give** (`passiveBonusCap`), and only the title on show gives it. Ask `DamageMultiplier`, `DamageTaken`, `LootChance`, `Speed`, `WillGain`, `StandingGain`, `HintsFrom` and `OathMore` where the number is worked out.
+- **For whoever connects this:** call `Fought` for everybody who was in a fight, whoever struck last, with what was killed and not what was let go. `InStanding` after a standing has changed, `For` when another system sees a `TitleDeed`, and `Marks` whenever a bounty may have come or gone. `AfterFight` stays as it is, but it doesn't know whether others helped, and Giant Slayer is for a foe beaten alone.
+- **Marks of shame:** Oathbreaker stays for the life, also after a broken Peaceful Vow. Wanted ends with the last bounty. Neither can be hidden, inherited or counted for the soul, and `OnDisplay` names both if a life has both.
+- **`WorldDeeds`:** a deed that counts kinds, lands or places asks for a number or all that this world has. Some worlds have fewer than the six kinds of beasts that Monster Hunter asks for. Bosses are left out of what a world has, but they count when beaten.
+- **What waits:** seven titles name in `waits` the system they need. A test lists them.
 
 ## The calendar and the rifts (rules only)
 

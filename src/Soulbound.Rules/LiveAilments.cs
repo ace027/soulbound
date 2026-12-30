@@ -36,11 +36,11 @@ public sealed partial class LiveCombat
     public bool Flees(Foe foe) => foe.Ailing is { } a && a.Flees(Status);
 
     /// <summary>Put an effect on a foe. False if it does nothing to this one, or not again so soon.</summary>
-    public bool Inflict(Foe foe, string effect, double power = 0, int stacks = 1, double longer = 1)
+    public bool Inflict(Foe foe, string effect, double power = 0, int stacks = 1, double longer = 1, double? seconds = null)
     {
         var def = Status.Effects[effect]; if (!foe.Fights || Fallen || def.NotOn.Contains(foe.Def.Tier)) return false;
         Join(foe); var a = _ailing[foe] = foe.Ailing ??= new Ailing(); var anew = !a.Has(effect);
-        if (a.Begin(Status, effect, FoesTime, power, stacks, longer * (def.Control ? Status.ControlOnTier.GetValueOrDefault(foe.Def.Tier, 1) : 1), whose: _me) <= 0) return false;
+        if (a.Begin(Status, effect, FoesTime, power, stacks, longer * (def.Control ? Status.ControlOnTier.GetValueOrDefault(foe.Def.Tier, 1) : 1), length: seconds, whose: _me) <= 0) return false;
         if (Shared is not null && anew) a.Running[effect].Since = FoesTime;
         if (def.Helpless) foe.NextAttack = Math.Max(foe.NextAttack, a.Running[effect].Until + (Shared?.Ahead ?? 0));
         Struck?.Invoke(foe, effect);
@@ -75,9 +75,9 @@ public sealed partial class LiveCombat
     private bool Stuck => Fallen || Helpless;
 
     /// <summary>Put an effect on the player.</summary>
-    public bool Suffer(string effect, double power = 0, int stacks = 1, Foe? by = null)
+    public bool Suffer(string effect, double power = 0, int stacks = 1, Foe? by = null, double? seconds = null)
     {
-        if (Fallen || Untouchable || _own.Begin(Status, effect, Time, power, stacks, by: by) <= 0) return false;
+        if (Fallen || Untouchable || _own.Begin(Status, effect, Time, power, stacks, by: by, length: seconds) <= 0) return false;
         if (Status.Effects[effect].Helpless) LoseHold();
         Struck?.Invoke(null, effect);
         return true;
@@ -118,7 +118,8 @@ public sealed partial class LiveCombat
                     if (it.Left <= 1) a.Running.Remove(id); else { it.Left--; it.Next++; }
                     var damage = Deal(foe, it.Power * it.Stacks, 0, physical: Status.Effects[id].Physical, blow: false, lingers: true); Harmed?.Invoke(foe, id, damage);
                 }
-            if (!foe.Alive || a.Forgettable(Status, FoesTime)) { _ailing.Remove(foe); foe.ShakesOff(); }
+            if (!foe.Alive || foe.Marks?.Forgettable(a, FoesTime) == true) foe.Marks = null;
+            if (!foe.Alive || foe.Marks is null && a.Forgettable(Status, FoesTime)) { _ailing.Remove(foe); foe.ShakesOff(); }
         }
         _own.Fade(Status, Time);
         foreach (var id in _own.Running.Keys.ToList())
@@ -131,15 +132,16 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>An effect hurts the player again. It can kill, but only in a fight.</summary>
-    private void Linger(string id, Ailment it)
+    private void Linger(string id, Ailment it) => Linger(id, it.Power * it.Stacks, it.By);
+    private void Linger(string id, double power, Foe? by)
     {
-        var stats = LifeEngine.Derive(Life); var damage = Formulas.Damage(Spec.Combat, it.Power * it.Stacks, it.By?.Lf ?? 1, Formulas.Mitigation(Spec.Combat, stats.Armor + BoostOf("armor") * stats.AttackScalar, stats.LevelFactor)) * Variance();
+        var stats = LifeEngine.Derive(Life); var damage = Formulas.Damage(Spec.Combat, power, by?.Lf ?? 1, Formulas.Mitigation(Spec.Combat, stats.Armor + BoostOf("armor") * stats.AttackScalar, stats.LevelFactor)) * Variance();
         if (id == "burn" && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - _c.Config.Assumed.SkillEffects.FireResistanceReduction;
         damage -= WardTakes(damage); _meldedUntil = 0; Wake();
-        Life.Hp = Math.Max(!InFight || it.By is { } by && GiftKeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); ThrownOff(); Harmed?.Invoke(null, id, damage);
+        Life.Hp = Math.Max(!InFight || by is not null && GiftKeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); ThrownOff(); Harmed?.Invoke(null, id, damage);
         if (!InFight) return;
         _lastBlow = Time; _result.DamageTaken += damage; if (id == "burn") _result.FireDamage += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
-        if (Fallen) Falls(it.By);
+        if (Fallen) Falls(by);
     }
 
     /// <summary>Any harm would wake it.</summary>
@@ -156,7 +158,7 @@ public sealed partial class LiveCombat
     /// <summary>This fight is over, and what it did goes with it. Others may still be fighting the same creature: sleep or a slow lasts its time for them, but nothing goes on hurting it in the name of a player who has left.</summary>
     private void AilmentsAfterFight()
     {
-        foreach (var foe in _ailing.Keys) if (Shared is null) foe.ShakesOff(); else if (foe.Ailing is { } a) foreach (var id in a.Running.Where(r => Did(r.Value) && Status.Effects[r.Key].Harms).Select(r => r.Key).ToList()) a.Running.Remove(id);
+        foreach (var foe in _ailing.Keys) if (Shared is null) { foe.ShakesOff(); foe.Marks = null; } else if (foe.Ailing is { } a) foreach (var id in a.Running.Where(r => Did(r.Value) && Status.Effects[r.Key].Harms).Select(r => r.Key).ToList()) a.Running.Remove(id);
         _ailing.Clear();
     }
 }

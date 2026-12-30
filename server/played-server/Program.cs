@@ -2,6 +2,7 @@ using System.Globalization;
 using Soulbound.Accounts;
 using Soulbound.Gates;
 using Soulbound.Played;
+using Soulbound.PlayedBots;
 using Soulbound.Rules;
 using Soulbound.Server;
 
@@ -13,6 +14,10 @@ using Soulbound.Server;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var region = new PlayedRegion(ContentSet.Load(Machine.DataDir()), Map.Load(), ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries) };
 try { region.NewLife("human"); } catch (ArgumentException e) { Console.Error.WriteLine($"--also: {e.Message}"); return 2; }   // else nobody could join, and nothing would say why
+// What the program does for the first time has to be compiled, which can hold everybody up for a twentieth of a second. So it plays a few made-up fights before anybody can join.
+var clock = System.Diagnostics.Stopwatch.StartNew();
+foreach (var spells in new[] { ["ember_bolt"], ["tide_bolt"], region.Also.ToArray() }) { var table = new Table(region.Content, region.Map, Network.Usual, 1, spells); for (var i = 0; i < 2; i++) table.Sit($"Warm {i}", "human", (ulong)i, true); table.Run(30); table.Settle(); }
+Console.WriteLine($"Warmed up in {clock.Elapsed.TotalSeconds:0.0} s.");
 var data = Machine.DataDir(); var signIn = opts.ContainsKey("gate") || opts.ContainsKey("database");
 IKept? accounts = !signIn ? null : opts.GetValueOrDefault("database") is { } where ? await PostgresAccounts.Open(where) : new PassingAccounts();
 using var server = new UdpServer(region, int.Parse(opts.GetValueOrDefault("port", "7777")), accounts is null ? null : accounts.Look); var stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
@@ -46,6 +51,7 @@ var report = $"""
     | Sent to each player | {t.KilobytesEach:0.0} kB a second | 60 kB | {Mark(t.KilobytesEach <= 60)} |
 
     99% of updates began within {t.P99Late:0.0} ms of their time, the latest {t.WorstLate:0.0} ms.
+    The slowest: {string.Join("; ", t.Slow.Select(s => $"{s.Ms:0.0} ms at {s.At:0.0} s, {s.Compiling:0.0} of them compiling{(s.Told.Length > 0 ? $" ({s.Told})" : "")}"))}.
     Bodies put back: {(region.RefusedSteps == 0 ? "none" : string.Join(", ", region.RefusedWhy.Select(w => $"{w.Value} {w.Key}")))}.
 
     """;
