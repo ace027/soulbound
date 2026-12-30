@@ -111,6 +111,7 @@ Not simulated: settlements, armies, parties of players, NPC Slayers, patrols and
 - **Everything can be walked to.** A trail goes from each town to every area of its land. No road or trail is steeper than 20 degrees, and rivers are never deeper than 0.85 m, because Dwarves can't swim. `Fords` lists where a bridge belongs. Only the Leviathan's lair lies in the sea.
 - **The patch around Dawnwick** has 440 m of level ground in the middle of the Sunfields, with no river, way, place or creature of the seed. Its own river goes on from where it leaves the patch.
 - **The numbers** are under `ground` in `lands.json` and `fill` in `areas.json`. How the hills look is in the code.
+- **By the sea:** a Sea Serpent always lives where the sea begins. So does a Reef Crab whose square of the map touches the coast; the others live inland. `WorldGroup.Shore` says so, and whoever puts such a group into the world asks for `Kind.ByTheSea`, which never goes more than 25 m from the water.
 - **How long a beaten group stays away** is answered in one place, `WorldLife.ReturnsAfterMinutes`.
 - **A saved life names only its seed.** So every change to this code or its numbers moves the land under players. `ASeedAlwaysGivesTheSameGround` fails then: raise `WorldGround.Version` and say so in the pull request. The life was saved with the old number (`LifeWorld`), and wakes at the wayshrine.
 - `dotnet test` tries 12 worlds. `SOULBOUND_ALL_WORLDS=1 dotnet test -c Release --filter WorldGround` tries 400, which takes some minutes.
