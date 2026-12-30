@@ -50,6 +50,7 @@ public partial class Main
         {
             case Finding.Gathered: if (_growth is { } spot) _effects.Sparks(spot.At + Vector3.Up * 0.4f, Vector3.Up, new Color("dff5c0"), 12, 3); _growth = null; _hud.Found(Things.Lines(_content, what)); break;
             case Finding.Left: _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, what))]); break;
+            case Finding.Chosen: _hud.Found([Ui.Word(_content, "found.chosen", e.Text, Things.Listed(_content, what))]); break;
             case Finding.Made or Finding.Ruined: _made++; var words = Told((Finding)e.Who == Finding.Ruined, what); _hud.Found([words]); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.2f, (Finding)e.Who == Finding.Ruined ? new Color("9aa4bf") : Hud.Gold, 0.4f, 0); _craft?.Tell(words); break;
             default: _hud.Found(Things.Lines(_content, what)); break;
         }

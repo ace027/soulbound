@@ -25,7 +25,7 @@ public partial class GiftPowersTests
     /// <summary>Those whose form from birth needs something that doesn't exist, with what it is.</summary>
     private static readonly string[] Waiting = ["aspect_born", "bound_thread", "echo_reader", "fair_winds", "glimpse", "green_thumb", "hearthkeeper", "pathless", "teachers_gift", "truthtaste"];
     /// <summary>Those that this has rules for. They are dealt once they are connected.</summary>
-    private static readonly string[] RulesOnly = ["appraisers_eye", "backlash_ward", "brewers_instinct", "commanders_voice", "crossroads", "danger_sense", "echo_hearing", "familiar_face", "fault_line", "gentle_hands", "hollow_core", "hundred_hands", "iron_gut", "kindred_spirit", "leyline_child", "living_workshop", "loaded_dice", "masterwork_spark", "mender", "mote_sight", "old_soul", "second_chance", "silver_tongue", "slow_hourglass", "spell_thief", "spirit_speaker", "steady_forge", "steady_hands", "thick_blood", "threshold", "thrifty_weave", "treasure_nose", "unbroken"];
+    private static readonly string[] RulesOnly = ["appraisers_eye", "backlash_ward", "brewers_instinct", "commanders_voice", "crossroads", "danger_sense", "echo_hearing", "familiar_face", "fault_line", "gentle_hands", "hollow_core", "kindred_spirit", "leyline_child", "living_workshop", "masterwork_spark", "mender", "mote_sight", "old_soul", "second_chance", "silver_tongue", "spell_thief", "spirit_speaker", "steady_forge", "threshold", "thrifty_weave", "treasure_nose", "unbroken"];
 
     [Fact]
     public void WhatWaitsIsNeverDealt()
@@ -133,13 +133,13 @@ public partial class GiftPowersTests
     public void LoadedDiceChooseADrop()
     {
         var one = With("loaded_dice"); CreatureDef Of(string id) => C.Creatures[id];
-        Assert.Equal(["beast_hide"], one.Now.MayDrop(Of("dire_boar"))); Assert.Equal(["drake_scale", "crystal"], one.Now.MayDrop(Of("fire_drake"))); Assert.Equal(["gear", "crystal"], one.Now.MayDrop(Of("battlemage"))); Assert.Equal(["gear"], one.Now.MayDrop(Of("slayer"))); Assert.Empty(one.Now.MayDrop(Of("wyvern")));
+        Assert.Equal(["beast_hide"], one.Now.MayDrop(Of("dire_boar"))); Assert.Equal(["drake_scale", "crystal"], one.Now.MayDrop(Of("fire_drake"))); Assert.Equal(["gear", "crystal"], one.Now.MayDrop(Of("battlemage"))); Assert.Equal(["gear"], one.Now.MayDrop(Of("knight"))); Assert.Empty(one.Now.MayDrop(Of("wyvern"))); Assert.Empty(one.Now.MayDrop(Of("slayer")));   // a Champion's gear is a masterwork, and stays luck
         Assert.All(C.Creatures.Values, x => Assert.All(one.Now.MayDrop(x), what => Assert.True(x.Tier != "calamity" && (what == GiftPowers.WornGear || C.Materials[what].Grade is not ("epic" or "legendary" or "heart"))))); Assert.Empty(Other().Now.MayDrop(Of("dire_boar")));
         Assert.Null(one.Now.Drops(Of("wyvern"), "dragonbone", new Random(1))); Assert.Null(one.Now.Drops(Of("dire_boar"), "dragonbone", new Random(1))); Assert.Equal(1, one.Now.UsesLeft);   // what can't be chosen costs nothing
         for (var seed = 0; seed < 200; seed++)
         {
             var day = With("loaded_dice"); var find = day.Now.Drops(Of("dire_boar"), "beast_hide", new Random(seed))!; Assert.Equal((1, 1), (find.Goods["beast_hide"], find.Goods["boar_meat"])); Assert.Null(day.Now.Drops(Of("dire_boar"), "beast_hide", new Random(seed)));   // in place of the roll, never on top
-            Assert.Single(With("loaded_dice").Now.Drops(Of("slayer"), "gear", new Random(seed))!.Gear); var mage = With("loaded_dice").Now.Drops(Of("battlemage"), "crystal", new Random(seed))!; Assert.True(mage.Goods["crystal"] == 1 && mage.Gear.Count <= 1);
+            Assert.Single(With("loaded_dice").Now.Drops(Of("knight"), "gear", new Random(seed))!.Gear); var mage = With("loaded_dice").Now.Drops(Of("battlemage"), "crystal", new Random(seed))!; Assert.True(mage.Goods["crystal"] == 1 && mage.Gear.Count <= 1);
         }
     }
 
@@ -147,6 +147,7 @@ public partial class GiftPowersTests
     public void LoadedDiceWorkOnceADayAndTwiceAwakened()
     {
         var one = With("loaded_dice"); one.Life.PlayMinutes = .9 * Day; Assert.True(one.Now.ChoosesCritical()); Assert.False(one.Now.ChoosesCritical() || one.Now.ChoosesTame(C.Creatures["dire_boar"], TamingBar.None)); one.Life.PlayMinutes = Day; Assert.True(one.Now.ChoosesTame(C.Creatures["dire_boar"], TamingBar.None)); Assert.Equal(0, one.Now.UsesLeft);
+        var drops = Awake("loaded_dice"); Find? Hide() => drops.Now.Drops(C.Creatures["dire_boar"], "beast_hide", new Random(1)); Assert.NotNull(Hide()); Assert.Equal((1, false), (drops.Now.UsesLeft, drops.Now.DropLeft)); Assert.Null(Hide()); Assert.True(drops.Now.ChoosesCritical()); drops.Life.PlayMinutes += Day; Assert.NotNull(Hide());   // one drop a day
         var awake = Awake("loaded_dice"); Assert.Equal(2, awake.Now.UsesLeft); Assert.False(awake.Now.ChoosesTame(C.Creatures["roc"], TamingBar.None) || awake.Now.ChoosesTame(C.Creatures["dire_boar"], TamingBar.NeedsBeastMaster));   // one that can only be befriended, and one it couldn't tame
         Assert.True(awake.Now.ChoosesCritical()); Assert.True(awake.Now.ChoosesTame(C.Creatures["dire_boar"], TamingBar.None)); Assert.False(awake.Now.ChoosesCritical()); Assert.False(Other().Now.ChoosesCritical()); awake.Life.PlayMinutes = 3 * Day; Assert.Equal(2, awake.Now.UsesLeft);
         awake.Life.ClockMinutes += 5 * Day; awake.Now.ChoosesCritical(); awake.Now.ChoosesCritical(); awake.Life.ClockMinutes += 5 * Day; Assert.Equal(0, awake.Now.UsesLeft);   // the world's clock runs on while a player is away

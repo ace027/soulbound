@@ -88,17 +88,18 @@ public partial class MapScreen : CanvasLayer
     internal string Side => string.Join(" | ", _side.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text));
     internal Sheet Paper => _sheet;
 
-    public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place, Journeys? journeys = null)
+    public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place, Journeys? journeys = null, IReadOnlyList<(double X, double Z)>? unknown = null, IReadOnlyList<(double In, Weather What)>? sky = null)
     {
         _content = content; Layer = 4; Ui.Fill(this, new ColorRect { Color = new Color("05070d") with { A = 0.88f } }); var all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var here = land.There(at.X, at.Z); ShowsBelow = chart.Below is not null && land.IsDeep(at); Lay();
         void Lay()
         {
-            var old = _sheet; var sheet = ShowsBelow ? chart.Below! : chart; var isHere = sheet.Holds(here.Z); var spot = isHere ? sheet.At(here.X, here.Z) : new Vector2(sheet.Wide, sheet.High) / 2; _sheet = new Sheet(content, land, sheet, life, spot, isHere ? yaw : null);
+            var old = _sheet; var sheet = ShowsBelow ? chart.Below! : chart; var isHere = sheet.Holds(here.Z); var spot = isHere ? sheet.At(here.X, here.Z) : new Vector2(sheet.Wide, sheet.High) / 2; _sheet = new Sheet(content, land, sheet, life, spot, isHere ? yaw : null) { Unknown = [.. (unknown ?? []).Where(p => sheet.Holds(p.Z))] };
             Ui.Fill(all, _sheet, 24); _sheet.OffsetRight = -324; _sheet.OffsetTop = 24; old?.QueueFree(); if (_other is not null) _other.Text = Say(ShowsBelow ? "above" : "below");
         }
         _side = Hud.Stack<VBoxContainer>(10); var title = Hud.Text(Hud.Title, 28, Hud.Ink); title.Text = Say("title"); _side.AddChild(title); _side.AddChild(Ui.Para(Say("here", place), Hud.Ink, 16));
         if (journeys is not null) Offer(journeys);
+        if (sky is { Count: > 0 }) { _side.AddChild(Ui.Header(Say("weather"), Hud.Gold)); foreach (var (at_, what) in sky) _side.AddChild(Ui.Para(Say("weather_next", Math.Max(1, Math.Round(at_ / 60)), Ui.Word(content, $"weather.{what.ToString().ToLowerInvariant()}")), Hud.Ink, 15)); }
         var signs = journeys is not null ? [] : chart.Map.Signs(life).GroupBy(s => s.From).OrderBy(g => (chart.At(g.Key.X, g.Key.Z) - chart.At(here.X, here.Z)).Length()).Take(3).ToList(); if (signs.Count > 0) _side.AddChild(Ui.Header(Say("roads"), Hud.Gold));
         foreach (var town in signs)
         {
@@ -143,6 +144,8 @@ public partial class MapScreen : CanvasLayer
         private readonly ContentSet _content; private readonly WideLand _land; private readonly Chart _chart; private readonly LifeState _life; private readonly Vector2 _here; private readonly float? _yaw; private readonly Texture2D _picture;
         private float _zoom = 1; private Vector2 _shift; private bool _moved;
         public List<string> Names { get; } = [];
+        /// <summary>Where something lies that this life hasn't found, as Pathfinding shows it. Points without a name.</summary>
+        internal IReadOnlyList<(double X, double Z)> Unknown { get; init; } = [];
         private readonly List<Rect2> _taken = [];
 
         public Sheet(ContentSet content, WideLand land, Chart chart, LifeState life, Vector2 here, float? yaw)
@@ -182,6 +185,7 @@ public partial class MapScreen : CanvasLayer
             foreach (var river in _land.Earth.Rivers.Where(r => _chart.Holds(r[0].Z))) for (var i = 0; i + 1 < river.Count; i++) { var p = river[i]; var q = river[i + 1]; if (map.Knows(_life, _land.Earth.LandAt(p.X, p.Z))) DrawLine(Place(_chart.At(p.X, p.Z)), Place(_chart.At(q.X, q.Z)), new Color("4f8fc4"), 1.2f + _zoom * 0.4f); }
             foreach (var way in _land.Earth.Ways.Where(w => _chart.Holds(w.Line[0].Z))) for (var i = 0; i + 1 < way.Line.Count; i++) if (map.Shows(_life, way, i)) DrawLine(Place(_chart.At(way.Line[i].X, way.Line[i].Z)), Place(_chart.At(way.Line[i + 1].X, way.Line[i + 1].Z)), new Color("f0d9a0") with { A = way.Road ? 0.95f : 0.6f }, way.Road ? 2.2f : 1.3f);
             var marks = map.Marks(_life).Where(m => _chart.Holds(m.Z)).ToList(); foreach (var m in marks) Sign(m.Kind, Place(_chart.At(m.X, m.Z)));
+            foreach (var (x, z) in Unknown) { var at = Place(_chart.At(x, z)); DrawCircle(at, 6, new Color("0b0f1a")); DrawArc(at, 6, 0, Mathf.Tau, 20, Hud.Ink, 1.6f, true); DrawCircle(at, 2, Hud.Ink); }
             // The player last, so that nothing hides them, but their arrow keeps its room from the names.
             var me = Place(_here); if (_yaw is not null) _taken.Add(new Rect2(me - Vector2.One * 9, Vector2.One * 18));
             foreach (var m in marks.OrderBy(m => m.Kind == MarkKind.Town ? 0 : 1)) Label(Areas.PlaceName(_content, m.Id), Place(_chart.At(m.X, m.Z)) + new Vector2(0, -11), m.Kind == MarkKind.Town ? 16 : 13, m.Kind == MarkKind.Town ? Hud.Gold : Hud.Ink, true);
