@@ -184,6 +184,10 @@ public class GauntletTests
     [InlineData("cone", null)]
     public void WhetherASkillHoldsItsTargetIsAPartOfIt(string shape, string? same) => Assert.Equal(same, Checks.Check(Spell(Woven(shape, ("light", 4, 3))), Life("human", ("light", 400), ("combat", 200))).Existing);
 
+    /// <summary>Shadow Puppeteer binds whom it hits, so a plain bolt of the dark is another skill. The checks see the whole catalog here.</summary>
+    [Fact]
+    public void ABoltOfTheDarkIsNotShadowPuppeteer() { var v = Checks.Check(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), Burner()); Assert.Null(v.Existing); Assert.True(Checks.Check(Linked(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), to: "flame_burst"), Burner()).Accepted); }
+
     /// <summary>Ranger deals and moves more as well, but only in the wild.</summary>
     [Fact]
     public void WhenAPassiveWorksIsAPartOfIt() => Assert.True(Checks.Check(Habit("advanced", Bonus("damage"), Bonus("takes_less")), Fighter()).Accepted);
