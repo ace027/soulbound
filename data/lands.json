@@ -12,7 +12,7 @@
     "bossReturnsAfterDays": 36,
     "ground": {
       "metersPerMinute": 312, "longestWalk": 50, "peakMeters": 400, "steepestWay": 0.364,
-      "patch": {"land": "sunfields", "radius": 440, "fades": 660, "leastHeight": 24, "riverOut": [504.9, -12], "riverWidth": 8.5, "riverDrop": 13}
+      "patch": {"land": "sunfields", "radius": 440, "fades": 660, "leastHeight": 24, "riverOut": [504.9, -12], "riverWidth": 8.5, "riverDrop": 13, "town": [20, 122, 66]}
     }
   },
   "lands": [

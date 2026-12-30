@@ -36,6 +36,17 @@ public sealed class Footing(WorldGround ground, Func<int, int, IReadOnlyList<Wor
         return (x, z);
     }
 
+    /// <summary>
+    /// The nearest place where people can stand to work: it falls so little that nobody slides away, and in <paramref name="water"/> it is shallow. Where there is none, it is the place itself.
+    /// </summary>
+    public (double X, double Z) Level(double x, double z, bool water = false)
+    {
+        bool Good(double a, double b) => Math.Max(Math.Abs(ground.Height(a + 1.5, b) - ground.Height(a - 1.5, b)), Math.Abs(ground.Height(a, b + 1.5) - ground.Height(a, b - 1.5))) < 3 * Gentle && ground.Water(a, b) is var level && (water ? level - ground.Height(a, b) is > .2 and < Wades : level is null);
+        if (Good(x, z)) return (x, z); for (var far = 1.5; far <= 24; far += 1.5) foreach (var (dx, dz) in Ways) if (Good(x + dx * far, z + dz * far)) return (x + dx * far, z + dz * far); return (x, z);
+    }
+
+    /// <summary>How much ground may fall per meter where people stand to work, about 19 degrees each way.</summary>
+    private const double Gentle = .35;
     private const double Half = 0.70710678118654752;
     private static readonly (double, double)[] Ways = [(1, 0), (0, 1), (-1, 0), (0, -1), (Half, Half), (-Half, Half), (-Half, -Half), (Half, -Half)];
     private static int Square(double at) => (int)Math.Floor(at / WorldScenery.Square);

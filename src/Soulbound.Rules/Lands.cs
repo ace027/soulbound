@@ -146,6 +146,8 @@ public sealed class PatchDef
     public double RiverWidth { get; set; }
     /// <summary>How far below the patch's own ground its water stands there.</summary>
     public double RiverDrop { get; set; }
+    /// <summary>Where its town stands, counted from the middle of the patch, and how far the town reaches. The map puts the town of the other lands in the middle.</summary>
+    public double[] Town { get; set; } = [];
 }
 
 public sealed class LandDef

@@ -192,7 +192,8 @@
                 "leastHeight",
                 "riverOut",
                 "riverWidth",
-                "riverDrop"
+                "riverDrop",
+                "town"
               ],
               "additionalProperties": false,
               "properties": {
@@ -226,6 +227,15 @@
                 "riverDrop": {
                   "type": "number",
                   "exclusiveMinimum": 0
+                },
+                "town": {
+                  "description": "Where its town stands, counted from the middle of the patch, and how far the town reaches.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
                 }
               }
             }

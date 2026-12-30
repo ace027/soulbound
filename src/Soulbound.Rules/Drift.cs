@@ -136,7 +136,7 @@ public static class Eulogy
     public static List<string> Tell(ContentSet c, LifeState life, string? killedBy, string? endedBy = null)
     {
         string Say(string key, params object[] with) => string.Format(c.Strings[$"eulogy.{key}"], with);
-        var lines = new List<string> { Say("born", c.Name("race", life.Race.Id), c.Name("region", life.CurrentRegion)), Say(life.LifeLevel > 1 ? "lived" : "lived_level_one", TimeLived(c, life.PlayMinutes), life.LifeLevel) };
+        var lines = new List<string> { Say("born", c.Name("race", life.Race.Id), Areas.NameOf(c, life.CurrentRegion)), Say(life.LifeLevel > 1 ? "lived" : "lived_level_one", TimeLived(c, life.PlayMinutes), life.LifeLevel) };
         if (life.Birthright is { } born) lines.Insert(1, Say("birthright", c.Name("birthright", born.Id)));
         if (life.FormId != life.Race.Id) lines.Add(Say("evolved", Evolution.Name(life)));
 

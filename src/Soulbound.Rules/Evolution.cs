@@ -83,14 +83,17 @@ public sealed partial class LiveCombat
     private void FrenzyAfterKill() { if (Life.FormsTaken.Contains("wildblood")) _frenzyUntil = Time + _c.Config.Assumed.Slice.HuntFrenzySeconds; }
 
     /// <summary>Whether this life has found a place already.</summary>
-    public bool Found(string place) => Life.ContextsSeen.ContainsKey(Formulas.Context("discover", place, Region.Id));
+    public bool Found(string place) => Found(new Findable(place, Region.Id));
+    public bool Found(Findable place) => Life.HasFound(place);
 
     /// <summary>Find a place, once per life. The same event as a discovery in the simulator: what it feeds, how much it weighs and what it counts toward.</summary>
-    public EncounterSummary? Discover(string place)
+    public EncounterSummary? Discover(string place) => Discover(new Findable(place, Region.Id));
+    /// <summary>The same for a place that may lie just over the border of the land the player stands in. It counts for its own land.</summary>
+    public EncounterSummary? Discover(Findable at)
     {
-        if (!AtPeace || Found(place) || Life.SitesFound.GetValueOrDefault(Region.Id) >= All.World.DiscoverySitesPerRegion) return null;
-        LifeEngine.CountDiscovery(Life, Region);
-        var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["explore"], Spec.Affinity.Base["discovery"], 1, Formulas.Context("discover", place, Region.Id), Spec.Affinity.Outcome.Success, Region.DangerTier);
+        var place = at.Id; var region = at.Land == Region.Id ? Region : Areas.Region(_c, at.Land); if (!AtPeace || Found(at) || Life.SitesFound.GetValueOrDefault(region.Id) >= All.World.DiscoverySitesPerRegion) return null;
+        LifeEngine.CountDiscovery(Life, region);
+        var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["explore"], Spec.Affinity.Base["discovery"], 1, Formulas.Context("discover", place, region.Id), Spec.Affinity.Outcome.Success, region.DangerTier);
         var sum = new EncounterSummary { Xp = ev.Xp, LevelsGained = LifeEngine.GainXp(Life, ev.Xp) };
         sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
         return sum;

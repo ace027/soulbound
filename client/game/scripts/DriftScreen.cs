@@ -164,7 +164,7 @@ public partial class DriftScreen : CanvasLayer
 
     private void BuildBoard()
     {
-        var life = _soul.Life; var record = _soul.Soul; var race = Evolution.Name(life); var region = _content.Name("region", life.CurrentRegion);
+        var life = _soul.Life; var record = _soul.Soul; var race = Evolution.Name(life); var region = Areas.NameOf(_content, life.CurrentRegion);
         var number = Hud.Text(Hud.Body, 13, Hud.Dim); number.Text = Say("life", record.Lives); number.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; number.HorizontalAlignment = HorizontalAlignment.Right;
         var top = Hud.Stack<HBoxContainer>(0, Ui.Header(Ui.Word(_content, "drift"), Hud.Dim, 6), number);
 
@@ -262,7 +262,7 @@ public partial class DriftScreen : CanvasLayer
     }
 
     /// <summary>The world went on while the soul was away, so this says when it will really wake.</summary>
-    private void TellTheHour() { if (_when is not null) _when.Text = Say("turning", Ui.Word(_content, $"day.{_outside().ToString().ToLowerInvariant()}"), _content.Name("region", _soul.Life.CurrentRegion)); }
+    private void TellTheHour() { if (_when is not null) _when.Text = Say("turning", Ui.Word(_content, $"day.{_outside().ToString().ToLowerInvariant()}"), Areas.NameOf(_content, _soul.Life.CurrentRegion)); }
 
     // ---- one imprint -------------------------------------------------------------------
 

@@ -7,7 +7,7 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// What grows, swims and can be mined in the Sunfields, each in its own spot. Whatever is taken grows back after two days of the world, and that is saved with the play under the spot's own name, so spots can be added or moved.
+/// What grows, swims and can be mined: around Dawnwick in spots chosen by hand, and beyond where <see cref="WorldLife"/> put it. Whatever is taken grows back after two days of the world, and that is saved with the play under the spot's own name, so spots can be added or moved.
 /// <see cref="LiveCombat.Gather"/> decides what comes of it.
 /// </summary>
 public sealed partial class Growing : Node3D
@@ -29,10 +29,14 @@ public sealed partial class Growing : Node3D
     ];
 
     /// <summary>One spot, and what stands there.</summary>
-    public sealed class Spot(string key, string material, Vector3 at, Node3D look, Node3D light, Node3D? moves)
+    public sealed class Spot(string key, string material, Vector3 at, Node3D look, Node3D light, Node3D? moves, float phase, int find = -1)
     {
         public readonly string Key = key, Material = material;
-        public readonly Vector3 At = at;
+        public Vector3 At { get; internal set; } = at;
+        /// <summary>Its number among the finds of the wide world, or -1 for one of those placed by hand.</summary>
+        public readonly int Find = find;
+        internal readonly float Phase = phase;
+        internal bool Settled = find < 0;
         internal readonly Node3D Look = look, Light = light;
         internal readonly Node3D? Moves = moves;
         /// <summary>The world's age when it has grown back.</summary>
@@ -44,23 +48,66 @@ public sealed partial class Growing : Node3D
     private const float Seen = 95;
     private readonly List<Spot> _all = [];
     private World _world = null!;
+    private ContentSet _content = null!;
     private double _growsBack;
     private float _time;
     public IReadOnlyList<Spot> All => _all;
 
     public void Setup(World world, Dungeon dungeon, ContentSet content)
     {
-        _world = world; _growsBack = content.Config.Spec.Gathering.GrowsBackDays * world.Days.DayMinutes * 60;
+        _world = world; _content = content; _growsBack = content.Config.Spec.Gathering.GrowsBackDays * world.Days.DayMinutes * 60;
         foreach (var p in Places)
         {
             var material = p.Id.Split('.')[0]; if (content.Materials[material].Gather is null) throw new ArgumentException($"{material} can't be gathered.");
             var at = p.On == On.Below ? dungeon.GlobalPosition + new Vector3(p.X, 0, p.Z) : Ground(p);
-            var look = new Node3D { Name = p.Id.Replace('.', '_') }; AddChild(look); look.GlobalPosition = at; look.Rotation = new Vector3(0, _all.Count * 1.9f, 0);
-            var moves = Shapes.Grow(look, material); foreach (var part in look.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) part.VisibilityRangeEnd = Seen;
-            var light = new MeshInstance3D { Mesh = Meshes.Diamond(0.055f, Look.Of("toon", ("base_color", new Color("dff5c0")), ("glow", 1.6f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 45 }; look.AddChild(light);
-            _all.Add(new Spot(p.Id, material, at, look, light, moves));
+            Put(p.Id, material, at, _all.Count);
         }
+        if (world.Wide is not { } land) return;
+        foreach (var f in land.Life.Finds) { _finds[f.Number] = f; var k = Square(f.X, f.Z); if (!_squares.TryGetValue(k, out var here)) _squares[k] = here = []; here.Add(f); }
     }
+
+    private Spot Put(string key, string material, Vector3 at, float phase, int find = -1)
+    {
+        var look = new Node3D { Name = key.Replace('.', '_') }; AddChild(look); look.GlobalPosition = at; look.Rotation = new Vector3(0, phase * 1.9f, 0);
+        var moves = Shapes.Grow(look, material); foreach (var part in look.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) part.VisibilityRangeEnd = Seen;
+        var light = new MeshInstance3D { Mesh = Meshes.Diamond(0.055f, Look.Of("toon", ("base_color", new Color("dff5c0")), ("glow", 1.6f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 45 }; look.AddChild(light);
+        var spot = new Spot(key, material, at, look, light, moves, phase, find); _all.Add(spot); return spot;
+    }
+
+    // ---- the wide world -----------------------------------------------------------
+
+    // Hundreds grow in a world, so only those near the player are there. What was taken is remembered by its number.
+    private const float There = 110, Gone = 140, SettlesWithin = 45, LookEvery = 0.5f;
+    private const double Side = 160;
+    private const int AtOnce = 2;
+    private readonly Dictionary<int, WorldFind> _finds = [];
+    private readonly Dictionary<(int, int), List<WorldFind>> _squares = [];
+    private readonly SortedDictionary<int, double> _taken = [];
+    private readonly HashSet<int> _near = [];
+    private float _lookIn;
+
+    private static (int, int) Square(double x, double z) => ((int)Math.Floor(x / Side), (int)Math.Floor(z / Side));
+
+    private void LookAround(Vector3 player)
+    {
+        var land = _world.Wide!; var (x, z) = land.There(player.X, player.Z); var (i, j) = Square(x, z); var left = AtOnce;
+        for (var n = _all.Count - 1; n >= 0; n--)
+        {
+            var s = _all[n]; if (s.Find < 0) continue; var gap = Gap(s, player);
+            if (((player - s.At) with { Y = 0 }).Length() > Gone) { PutAway(n); continue; }
+            // It steps aside from a tree or a rock, once those are there.
+            if (!s.Settled && gap < SettlesWithin) { s.Settled = true; if (!s.Swims) { var at = _world.Clear(s.At, 0.5f); s.At = s.Look.GlobalPosition = _world.On(at.X, at.Z); } }
+        }
+        for (var a = i - 1; a <= i + 1; a++) for (var b = j - 1; b <= j + 1; b++) if (_squares.TryGetValue((a, b), out var here)) foreach (var f in here)
+                {
+                    if (left == 0 || _near.Contains(f.Number) || Math.Sqrt((f.X - x) * (f.X - x) + (f.Z - z) * (f.Z - z)) > There) continue; left--; _near.Add(f.Number);
+                    var (fx, fz) = _world.Footing!.Level(f.X, f.Z, Fish(f.Material)); var at = land.Here(fx, fz); var on = _world.On(at.X, at.Y); if (Fish(f.Material)) on.Y = (land.Water(at.X, at.Y) is > -900 and var level ? level : land.Sea) + 0.02f;
+                    var spot = Put($"w{f.Number}", f.Material, on, f.Number, f.Number); if (_taken.TryGetValue(f.Number, out var back)) spot.Back = back;
+                }
+    }
+
+    private bool Fish(string material) => _content.Materials[material].Gather == "fish";
+    private void PutAway(int n) { var s = _all[n]; _near.Remove(s.Find); _all.RemoveAt(n); s.Look.QueueFree(); }
 
     /// <summary>The nearest ground of the right kind. Found the same way every time, because the land is always the same.</summary>
     private Vector3 Ground(Place p)
@@ -85,23 +132,27 @@ public sealed partial class Growing : Node3D
     public static float Gap(Spot s, Vector3 at) => Mathf.Abs(s.At.Y - at.Y) > 4 ? 999 : ((at - s.At) with { Y = 0 }).Length();
 
     /// <summary>It has been taken, and begins to grow back.</summary>
-    public void Take(Spot s) => s.Back = _world.Age + _growsBack;
+    public void Take(Spot s) { s.Back = _world.Age + _growsBack; if (s.Find >= 0) _taken[s.Find] = s.Back; }
 
     public void Keep(Keeper k)
     {
-        var gone = _all.Where(s => !Here(s)).ToList(); var n = k.It(gone.Count);
-        if (k.Loading) foreach (var s in _all) s.Back = 0;
-        for (var i = 0; i < n; i++) { var key = k.Text(k.Loading ? "" : gone[i].Key); var back = k.It(k.Loading ? 0 : gone[i].Back); if (k.Loading && _all.Find(s => s.Key == key) is { } spot) spot.Back = back; }
+        List<(string Key, double Back)> gone = [.. _all.Where(s => s.Find < 0 && !Here(s)).Select(s => (s.Key, s.Back)), .. _taken.Where(t => t.Value > _world.Age).Select(t => ($"w{t.Key}", t.Value))]; var n = k.It(gone.Count);
+        if (k.Loading) { for (var i = _all.Count - 1; i >= 0; i--) if (_all[i].Find >= 0) PutAway(i); foreach (var s in _all) s.Back = 0; _taken.Clear(); _lookIn = 0; }
+        for (var i = 0; i < n; i++)
+        {
+            var key = k.Text(k.Loading ? "" : gone[i].Key); var back = k.It(k.Loading ? 0 : gone[i].Back); if (!k.Loading) continue;
+            if (_all.Find(s => s.Key == key) is { } spot) spot.Back = back; else if (key.StartsWith('w') && int.TryParse(key.AsSpan(1), out var find) && _finds.ContainsKey(find)) _taken[find] = back;
+        }
     }
 
-    public void Step(float dt, bool below)
+    public void Step(float dt, Vector3 player)
     {
-        _time += dt;
+        _time += dt; var below = Dungeon.Under(player); if (_finds.Count > 0 && !below && (_lookIn -= dt) <= 0) { _lookIn = LookEvery; LookAround(player); }
         for (var i = 0; i < _all.Count; i++)
         {
             var s = _all[i]; s.Look.Visible = Here(s) && Dungeon.Under(s.At) == below; if (!s.Look.Visible) continue;
-            s.Light.Position = new Vector3(0, 1.15f + Mathf.Sin(_time * 1.7f + i) * 0.05f, 0); s.Light.Rotation = new Vector3(0, _time * 1.2f + i, 0);
-            if (s.Moves is { } swims) { var t = _time * 0.5f + i; swims.Position = new Vector3(Mathf.Cos(t) * 0.5f, Mathf.Max(-0.25f, Mathf.Sin(t * 3) * 0.25f - 0.12f), Mathf.Sin(t) * 0.5f); swims.Rotation = new Vector3(Mathf.Cos(t * 3) * 0.4f, -t, 0); }
+            s.Light.Position = new Vector3(0, 1.15f + Mathf.Sin(_time * 1.7f + s.Phase) * 0.05f, 0); s.Light.Rotation = new Vector3(0, _time * 1.2f + s.Phase, 0);
+            if (s.Moves is { } swims) { var t = _time * 0.5f + s.Phase; swims.Position = new Vector3(Mathf.Cos(t) * 0.5f, Mathf.Max(-0.25f, Mathf.Sin(t * 3) * 0.25f - 0.12f), Mathf.Sin(t) * 0.5f); swims.Rotation = new Vector3(Mathf.Cos(t * 3) * 0.4f, -t, 0); }
         }
     }
 }
@@ -127,6 +178,10 @@ internal static class Shapes
         void Leaves(int many, Color color, float far, float high, float size) => Each(many, (_, a) => Ball(on, color, size, Round(a, far, high), new Vector3(1.5f, 0.22f, 0.75f), new Vector3(0, -Mathf.RadToDeg(a), 24)));
         void Straws(int many, Color color, float high, float lean) => Each(many, (i, a) => Post(on, color, 0.004f, 0.02f, high * (0.8f + i % 3 * 0.12f), Round(a, 0.10f, high * 0.42f), new Vector3(Mathf.Sin(a) * lean, 0, -Mathf.Cos(a) * lean), 5));
         void Cap(Color color, Vector3 at, float r, float high, float flat) { Post(on, new Color("efe4d2"), r * 0.22f, r * 0.3f, high, at + Vector3.Up * high / 2, sides: 8); Ball(on, color, r, at + Vector3.Up * high, new Vector3(1, flat, 1)); }
+        // Stand-ins for what only the wider world has: a rock with specks of its metal, points out of the ground, and two piles of logs.
+        void Vein(Color metal, string sheen) { Ball(on, Stone, 0.5f, new Vector3(0, 0.2f, 0), new Vector3(1.1f, 0.75f, 0.9f)); Each(6, (i, a) => on.AddChild(new MeshInstance3D { Mesh = Meshes.Diamond(0.1f, Look.For(sheen, metal)), Position = Round(a, 0.34f, 0.34f + i % 3 * 0.1f), RotationDegrees = new Vector3(i * 40, 0, i * 25) })); }
+        void Points(Color color, int many, float high) => Each(many, (i, a) => { var h = high * (0.7f + i % 3 * 0.2f); Post(on, color, 0, 0.09f, h, Round(a, i == 0 ? 0 : 0.2f, h * 0.42f), new Vector3(Mathf.Sin(a) * 18, 0, -Mathf.Cos(a) * 18), 6); });
+        void Logs(Color bark, Color wood) { foreach (var (x, y) in new[] { (-0.2f, 0.14f), (0.12f, 0.14f), (-0.04f, 0.4f) }) { Post(on, bark, 0.15f, 0.15f, 1.15f, new Vector3(x, y, 0), new Vector3(90, 0, 0)); foreach (var end in new[] { -0.58f, 0.58f }) Post(on, wood, 0.11f, 0.11f, 0.02f, new Vector3(x, y, end), new Vector3(90, 0, 0)); } }
         switch (material)
         {
             case "sunwort": Each(3, (i, a) => { var at = Round(a, 0.16f); Post(on, Dark, 0.012f, 0.018f, 0.5f + i * 0.08f, at + Vector3.Up * 0.25f, sides: 6); Ball(on, new Color("ffc93c"), 0.13f, at + Vector3.Up * (0.52f + i * 0.08f), new Vector3(1, 0.25f, 1)); Ball(on, new Color("b8622c"), 0.06f, at + Vector3.Up * (0.55f + i * 0.08f), new Vector3(1, 0.4f, 1)); }); Leaves(4, Leaf, 0.2f, 0.08f, 0.12f); break;
@@ -145,6 +200,15 @@ internal static class Shapes
             case "carrot": Each(3, (_, a) => { var at = Round(a, 0.14f); Post(on, new Color("f0843c"), 0.055f, 0.02f, 0.16f, at + Vector3.Up * 0.06f); for (var k = 0; k < 4; k++) Post(on, Leaf, 0.004f, 0.012f, 0.3f, at + new Vector3(0, 0.27f, 0), new Vector3(k * 14 - 20, k * 90, 14), 5); }); break;
             case "wild_onion": Each(3, (_, a) => Ball(on, new Color("f2e6da"), 0.07f, Round(a, 0.11f, 0.05f))); Straws(8, new Color("6fae58"), 0.5f, 12); break;
             case "apple": Post(on, Bark, 0.24f, 0.18f, 0.2f, new Vector3(0, 0.1f, 0)); Each(5, (i, a) => Ball(on, i % 2 == 0 ? new Color("d8433a") : new Color("e8a23c"), 0.08f, Round(a, 0.12f, 0.24f))); Ball(on, new Color("d8433a"), 0.08f, new Vector3(0, 0.3f, 0)); break;
+            case "bone": Each(5, (i, a) => { Post(on, new Color("e8e0cc"), 0.035f, 0.05f, 0.55f + i % 2 * 0.2f, Round(a, 0.18f, 0.24f), new Vector3(Mathf.Sin(a) * 34, 0, -Mathf.Cos(a) * 34), 6); Ball(on, new Color("f3ecda"), 0.06f, Round(a, 0.34f, 0.5f + i % 2 * 0.14f)); }); Ball(on, new Color("d8cfb8"), 0.2f, new Vector3(0, 0.08f, 0), new Vector3(1.4f, 0.5f, 1.4f)); break;
+            case "crystal": Points(new Color("9fe6ff"), 5, 0.55f); break;
+            case "shard": Points(new Color("ffd98a"), 7, 0.3f); break;
+            case "void_glass": Points(new Color("3a2a5c"), 4, 0.7f); break;
+            case "silver": Vein(new Color("e6ecf5"), "metal_steel"); break;
+            case "heartsteel": Vein(new Color("d9545c"), "metal_steel"); break;
+            case "skysteel": Vein(new Color("7fb4f0"), "metal_steel"); break;
+            case "ironwood": Logs(new Color("4b4550"), new Color("8f8796")); break;
+            case "moonwood": Logs(new Color("cfd6e6"), new Color("f4f6ff")); break;
             case "iron": Ball(on, Stone, 0.5f, new Vector3(0, 0.2f, 0), new Vector3(1.1f, 0.75f, 0.9f)); Ball(on, Stone.Darkened(0.12f), 0.32f, new Vector3(0.42f, 0.1f, 0.2f)); foreach (var (x, y, z) in new[] { (0.1f, 0.5f, 0.24f), (-0.34f, 0.34f, 0.2f), (0.28f, 0.42f, -0.18f), (-0.1f, 0.48f, -0.22f), (0.5f, 0.32f, 0.36f) }) on.AddChild(new MeshInstance3D { Mesh = Meshes.Diamond(0.085f, Look.For("metal_steel", new Color("c98a5e"))), Position = new Vector3(x, y, z), RotationDegrees = new Vector3(x * 200, 0, z * 160) }); break;
             case "oak": foreach (var (x, y) in new[] { (-0.2f, 0.14f), (0.12f, 0.14f), (-0.04f, 0.4f) }) { Post(on, Bark, 0.15f, 0.15f, 1.15f, new Vector3(x, y, 0), new Vector3(90, 0, 0)); foreach (var end in new[] { -0.58f, 0.58f }) Post(on, new Color("d9b98a"), 0.11f, 0.11f, 0.02f, new Vector3(x, y, end), new Vector3(90, 0, 0)); } break;
             default:   // a catch: rings on the water, and something that shows its back now and then
