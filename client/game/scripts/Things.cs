@@ -43,6 +43,14 @@ internal static class Things
         var m = c.Materials[material]; return (string.Format(c.Strings.GetValueOrDefault($"material.{material}.now", ""), Round(100 * (m.Use is { } u ? u.Health + u.Motes : 0)), Round(m.Use?.Over ?? 0), Round(c.Config.Spec.Healing.PotionWaitSeconds), Whole(100 * (m.Use?.Strength ?? 0)), Whole(m.Use?.Lasts ?? 0), Round(m.Use?.Meters ?? 0), Whole(m.Use?.Strength ?? 0), Whole((m.Use?.Days ?? 0) * c.Config.Spec.Time.InGameDayRealMinutes), Round(m.Use?.Power ?? 0), Round(c.Config.Spec.Status.Effects["bind"].Seconds), c.Config.Spec.Traps.AtOnce, Round(c.Config.Spec.Traps.LaySeconds)), $"{c.Name("grade", m.Grade)}   ·   {Say(c, "weight", Round(Outfit.Weight(c, m)))}");
     }
 
+    /// <summary>What Appraisal adds to a card. Null for what nobody buys.</summary>
+    public static string? Worth(ContentSet c, Gear? g, string? material)
+    {
+        if (g is { } piece) return piece.Starting ? null : Say(c, "worth", Coin(Outfit.Price(c, piece)), Merchant.Pays(c, piece)); if (material is null || c.Materials[material] is not { Unsold: false } m) return null; return Say(c, "worth", Coin(Outfit.Price(c, m)), Merchant.Pays(c, m));
+    }
+    public static double Worth(ContentSet c, Find f) => f.Coin + f.Goods.Sum(g => c.Materials[g.Key].Unsold ? 0 : Outfit.Price(c, c.Materials[g.Key]) * g.Value) + f.Gear.Where(g => !g.Starting).Sum(g => Outfit.Price(c, g));
+    public static string Coin(double worth) => Whole(worth);
+
     /// <summary>Everything in a find, one line for each.</summary>
     public static List<string> Lines(ContentSet c, Find f)
     {

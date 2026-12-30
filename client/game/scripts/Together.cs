@@ -70,7 +70,7 @@ public partial class Main
         if (_line is not null) { _silence = Math.Max(_silence, _line.Silent); _waiting!.Text = _line.Silent > 2 ? Ui.Word(_content, "together.silent") : ""; }
         if (link.Fight != _knownFight) { _fight = _knownFight = link.Fight!; _player.Take(_fight); foreach (var c in _creatures) c.Take(_fight); _gifts.Take(_fight); _bolts.Setup(_fight, _effects, _creatures); _piles.Take(_fight); _bag?.Take(_fight); _craft?.Take(_fight); }
         while (link.Happened.TryDequeue(out var e)) Happen(e);
-        LooseTies(); ShowTraps(); ShowGround(dt);
+        LooseTies(); ShowTraps(); ShowGround(dt); StepWays();
         var me = link.Me; if (me is { } mine) { if (mine.Health <= 0 && !_player.Down) _player.Collapse(); else if (mine.Health > 0 && _player.Down && _toldFallen) { _player.Rise(); _toldFallen = false; } }
         for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); SeeEffects(); StepReactions();
         var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You); if (other.Name is null || _partner is not null && (_partner.Called, _partner.Race) != (other.Name, other.Race)) { _partner?.QueueFree(); _partner = null; }

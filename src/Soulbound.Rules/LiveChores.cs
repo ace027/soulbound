@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What a player can do with what they carry, or at a stall.</summary>
-public enum ChoreKind : byte { Wear = 1, Second, TakeOff, Drop, Salvage, Kit, Buy, Sell, Mend }
+public enum ChoreKind : byte { Wear = 1, Second, TakeOff, Drop, Salvage, Kit, Buy, Sell, Mend, Look }
 
 /// <summary>
 /// One such wish, in words that can travel to a server. It names what it is about, because the page it was made on may be older than the bag.
@@ -14,6 +14,11 @@ public sealed record Chore(ChoreKind What, string Id, int Count = 1, int Place =
     public static string Like(Gear g) => string.Join('/', g.Kind, g.Material, g.Quality, g.Aspect);
     /// <summary>Something done with a piece from a stall.</summary>
     public static Chore Buy(Gear g) => new(ChoreKind.Buy, Like(g));
+    /// <summary>A close look at a thing, the player's own or one at a stall. It changes nothing, but it teaches what things are worth.</summary>
+    public static Chore Look(string id, bool stall) => new(ChoreKind.Look, id, Place: stall ? AtStall : -1);
+    public const int AtStall = -2;
+    /// <summary>Whether it needs a merchant beside the player.</summary>
+    public bool Trades => What is ChoreKind.Buy or ChoreKind.Sell or ChoreKind.Mend || What == ChoreKind.Look && Place == AtStall;
     /// <summary>Something done with a piece this life has.</summary>
     public static Chore With(ChoreKind what, LifeState life, Gear g) => new(what, Like(g), Place: life.Belongings?.All.ToList().IndexOf(g) ?? -1);
 }
@@ -25,6 +30,11 @@ public sealed partial class LiveCombat
     public ItemUse Do(Chore h, out Find? laid)
     {
         laid = null; if (Life.Belongings is not { } own || h.Count < 1) return ItemUse.NotHere;
+        if (h.What == ChoreKind.Look)
+        {
+            var there = h.Place == Chore.AtStall ? Merchant.Materials(_c).Any(x => x.Id == h.Id) || Merchant.Gear(_c).Any(g => Chore.Like(g) == h.Id) : own.Goods.GetValueOrDefault(h.Id) > 0 || own.All.Any(g => g is not null && Chore.Like(g) == h.Id);
+            return there && Inspects(h.Id) ? ItemUse.Done : ItemUse.NotHere;
+        }
         if (_c.Materials.TryGetValue(h.Id, out var m)) switch (h.What)
             {
                 case ChoreKind.Buy: return Buy(m);

@@ -29,7 +29,7 @@ public partial class Main
         _growth = null; _station = null;
         _fight.Gathered += (id, find, left, sum) =>
         {
-            if (_growth is { } spot) { _growing.Take(spot); _effects.Sparks(spot.At + Vector3.Up * 0.4f, Vector3.Up, new Color("dff5c0"), 12, 3); } _growth = null;
+            if (_growth is { } spot) { if (LiveCombat.Hides(_content.Materials[id])) _fight.FindsHidden(spot.Key); _growing.Take(spot); _effects.Sparks(spot.At + Vector3.Up * 0.4f, Vector3.Up, new Color("dff5c0"), 12, 3); } _growth = null;
             _hud.Found(Things.Lines(_content, find)); if (!left.Empty) { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, left))]); _piles.Lay(left, AtFeet()); } OnGained(sum);
         };
         _fight.Made += done => { _made++; _hud.Found([Told(done)]); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.2f, done.Quality is null ? new Color("9aa4bf") : Hud.Gold, 0.4f, 0); OnGained(done.Summary); _craft?.Tell(Told(done)); };
@@ -83,6 +83,7 @@ public partial class Main
     /// <summary>The player walked off, or a fight began: what was being done stops. Called before each step of the fight.</summary>
     private void WatchWork(Intent want)
     {
+        if (_fight.Foraging && (!want.Using || want.Move.LengthSquared() > 0.01f || _player.Attacking || _player.Down)) { _fight.StopForaging(); _link?.Press(Press.Rest, 1); }
         if (_fight.Gathering is not null && (want.Move.LengthSquared() > 0.01f || _player.Position.DistanceTo(_workAt) > 0.6f || _player.Attacking || _player.Down)) { _fight.StopGathering(); _growth = null; _link?.Press(Press.Rest, 1); }
         if (_fight.Work is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "craft.left")]); }
         if (_craft is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseCraft();

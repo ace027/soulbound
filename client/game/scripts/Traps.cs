@@ -49,7 +49,7 @@ public partial class Main
         _fight.TrapLaid += OnLaid;
         _fight.TrapTaken += (t, left) =>
         {
-            if (_snares.Find(s => s.Trap == t) is { } theirs) { theirs.Set = theirs.Due = false; theirs.Back = _world.Age + _world.Days.DayMinutes * 60; } var got = new Find(); got.Add(t.Material, 1);
+            if (_snares.Find(s => s.Trap == t) is { } theirs) { _fight.FindsTrap(theirs.Owners.FirstOrDefault()?.Room is >= 0 ? "den" : "camp"); theirs.Set = theirs.Due = false; theirs.Back = _world.Age + _world.Days.DayMinutes * 60; } var got = new Find(); got.Add(t.Material, 1);
             if (left.Empty) _hud.Found(Things.Lines(_content, got)); else { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, left))]); _piles.Lay(left, AtFeet()); }
         };
     }

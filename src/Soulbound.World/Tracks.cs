@@ -36,6 +36,30 @@ public sealed class Tracks(double seconds, double step)
         if (t.Marks.Count == 0 || Space.Distance(t.Marks[^1].At, at) >= step) t.Add(new(now, at));
     }
 
+    /// <summary>One look at a creature: where it went, or that it is gone. What floats leaves nothing.</summary>
+    public void Watch(Mind of, double now)
+    {
+        var goes = of.Mood == Mood.Flee || of.Mood == Mood.Gone && !of.Away && _trails.GetValueOrDefault(of.Foe) is { Fled: true, Ended: false };
+        if (of.Kind.Floats || of.Hidden || !goes && !of.Solid) Ends(of.Foe); else Walks(of.Foe, of.At, now, goes);
+    }
+
+    /// <summary>
+    /// What somebody sees of the tracks here. Whatever fled left marks that anybody sees from near. A nose for it also follows the freshest other trail that begins near, as far as it reaches.
+    /// </summary>
+    /// <param name="near">From how far a mark is found.</param>
+    /// <param name="smells">Whether their nose has this mark.</param>
+    /// <param name="reach">How far they follow a trail that they have found.</param>
+    public IEnumerable<(Trail Of, Track Mark)> Seen(Vector3 at, double near, Func<Trail, Track, bool> smells, double reach)
+    {
+        Trail? best = null; var fresh = double.NegativeInfinity;
+        foreach (var t in _trails.Values)
+        {
+            var close = double.NegativeInfinity; foreach (var m in t.Marks) if (Space.Distance(m.At, at) <= near && smells(t, m)) close = Math.Max(close, m.Time); if (t.Fled && double.IsFinite(close)) close += seconds;   // what ran away goes first
+            if (close > fresh) (best, fresh) = (t, close);
+        }
+        foreach (var t in _trails.Values) foreach (var m in t.Marks) if (Space.Distance(m.At, at) is var far && (t.Fled && far <= near || t == best && far <= reach && smells(t, m))) yield return (t, m);
+    }
+
     /// <summary>It is dead or gone.</summary>
     public void Ends(object who) { if (_trails.TryGetValue(who, out var t)) t.Ended = true; }
 
@@ -53,7 +77,9 @@ public sealed class Tracker(double least, double within)
 {
     /// <summary>How many marks somebody may miss at a bend.</summary>
     private const int Skips = 4;
-    private readonly Dictionary<Trail, (int On, double Far, bool Done)> _on = [];
+    private readonly Dictionary<Trail, (int On, double Far)> _on = [];
+    /// <summary>Whoever was followed to the end already. One that runs twice counts once.</summary>
+    private readonly HashSet<object> _done = [];
 
     /// <summary>The player stands here now.</summary>
     /// <returns>The trail whose end they have just reached, if there is one.</returns>
@@ -62,10 +88,10 @@ public sealed class Tracker(double least, double within)
         Trail? reached = null; foreach (var gone in _on.Keys.Where(t => t.Marks.Count == 0).ToList()) _on.Remove(gone);
         foreach (var t in tracks.All)
         {
-            var known = _on.TryGetValue(t, out var is_); if (is_.Done || !sees(t) || Nearest(t, at) is not { } near) continue; var n = t.First + near;
-            if (!known || n < is_.On - Skips || n > is_.On + Skips) is_ = (n, 0, false);
+            var known = _on.TryGetValue(t, out var is_); if (_done.Contains(t.Of) || !sees(t) || Nearest(t, at) is not { } near) continue; var n = t.First + near;
+            if (!known || n < is_.On - Skips || n > is_.On + Skips) is_ = (n, 0);
             else if (n > is_.On) { for (var i = Math.Max(is_.On, t.First); i < n; i++) is_.Far += Space.Distance(t.Marks[i - t.First].At, t.Marks[i - t.First + 1].At); is_.On = n; }
-            if (t.Ended && n >= t.First + t.Marks.Count - 1 && is_.Far >= least) { is_.Done = true; reached = t; }
+            if (t.Ended && n >= t.First + t.Marks.Count - 1 && is_.Far >= least) { _done.Add(t.Of); reached = t; }
             _on[t] = is_;
         }
         return reached;

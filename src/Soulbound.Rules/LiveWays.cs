@@ -26,6 +26,9 @@ public sealed partial class LiveCombat
     public const string WildFood = "wild_food";
     private WaysAssumed WayRules => _c.Config.Assumed.Ways;
 
+    /// <summary>Whether something that grows or lies in the open counts as hidden: what is rare in a land and has one spot there.</summary>
+    public static bool Hides(MaterialDef what) => what.Grade is "rare" or "epic" or "legendary" or "crystal";
+
     // ---- hidden things -------------------------------------------------------------------------------
 
     private readonly Dictionary<string, int> _trapsFound = [];
@@ -71,11 +74,17 @@ public sealed partial class LiveCombat
     private Weather? _sky;
     private double _underSky;
 
-    /// <summary>The weather where the player is. The caller says it again and again.</summary>
-    public void UnderSky(Weather now)
+    /// <summary>The weather where the player is, or null where there is no sky. The caller says it again and again.</summary>
+    public void UnderSky(Weather? now)
     {
-        if (_sky == now) return; var met = _sky is not null && InTheWild && !Fallen && _underSky >= WayRules.ShiftMeters; _sky = now; _underSky = 0; if (Mirrors || !met) return;
+        if (_sky == now) return; if (now is null) { _sky = null; return; } var met = _sky is not null && InTheWild && !Fallen && _underSky >= WayRules.ShiftMeters; _sky = now; _underSky = 0; if (Mirrors || !met) return;
         Life.Bump(LiveCounters.WeatherShiftsMet); Practised(s => s.WeatherAhead > 0); Earns();
+    }
+
+    /// <summary>How the weather will change, as Weather Sense knows it: in how many seconds, and to what. It may stay as it is.</summary>
+    public IEnumerable<(double In, Weather What)> SkyAhead(WorldClock clock, double worldSeconds)
+    {
+        var every = _c.Config.Assumed.LiveWorld.WeatherSeconds; var next = (Math.Floor(worldSeconds / every) + 1) * every; for (var i = 0; i < Powers.WeatherAhead; i++, next += every) yield return (next - worldSeconds, clock.At(next).Now);
     }
 
     // ---- places --------------------------------------------------------------------------------------

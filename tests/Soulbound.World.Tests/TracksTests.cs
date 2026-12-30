@@ -33,6 +33,15 @@ public class TracksTests
     }
 
     [Fact]
+    public void OnlyANoseFollowsWhatDidNotFlee()
+    {
+        var t = new Tracks(100, 2); for (var s = 0.0; s < 20; s += 0.1) t.Walks("deer", On(s * 3), s); for (var s = 20.0; s < 40; s += 0.1) t.Walks("wolf", On((s - 20) * 3, 5), s); List<object> Seen(double x, Func<Trail, bool> nose) => [.. t.Seen(On(x), 15, (of, _) => nose(of), 100).Select(m => m.Of.Of).Distinct()];
+        Assert.Empty(Seen(0, _ => false)); Assert.Equal(["wolf"], Seen(0, _ => true)); Assert.Equal(["deer"], Seen(0, of => (string)of.Of == "deer")); Assert.Empty(Seen(-40, _ => true));
+        var all = t.Seen(On(0), 15, (_, _) => true, 100).ToList(); Assert.Contains(all, m => m.Mark.At.X > 50);   // once found, it leads far
+        var fled = Ran("boar", 60); Assert.All(fled.Seen(On(0), 15, (_, _) => false, 100), m => Assert.True(m.Mark.At.X <= 15)); Assert.Equal(8, fled.Seen(On(0), 15, (_, _) => false, 100).Count()); Assert.True(fled.Seen(On(0), 15, (_, _) => true, 100).Count() > 25);
+    }
+
+    [Fact]
     public void MarksFadeFromTheOldestOn()
     {
         var t = Ran("boar", 60); var trail = t.All.Single(); Assert.True(trail.Fled); Assert.Equal(0, trail.First); t.Step(110); Assert.True(trail.First > 0); Assert.All(trail.Marks, m => Assert.True(m.Time >= 10)); t.Step(200); Assert.Empty(t.All);
