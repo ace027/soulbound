@@ -89,6 +89,7 @@ public partial class Main
         game.Parts["play"] = Keeper.Save(_content, SavedGame.PlayFormat, Keep); game.Parts["looks"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepLooks);
         if (_herds is not null) game.Parts["wild"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepWild);
         if (_lairs.Count > 0 || _paidAt.Count > 0) game.Parts["lairs"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepLairs);
+        if (_sprung.Count > 0) game.Parts["camps"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepCamps);
         if (_dens.Count > 0) game.Parts["dens"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepDens);
         if (_bot is not null) game.Parts["test"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepTest);
         return game;
@@ -186,6 +187,7 @@ public partial class Main
             if (_world.Wide is not null && !life.World!.Moved && game.Parts.TryGetValue("dens", out var dens)) Keeper.Load(_content, dens, SavedGame.PlayFormat, KeepDens);
             Keeper.Load(_content, game.Parts["play"], SavedGame.PlayFormat, Keep); Keeper.Load(_content, game.Parts["looks"], SavedGame.PlayFormat, KeepLooks);
             if (!_moved && game.Parts.TryGetValue("lairs", out var lairs)) Keeper.Load(_content, lairs, SavedGame.PlayFormat, KeepLairs);
+            if (!_moved && game.Parts.TryGetValue("camps", out var camps)) Keeper.Load(_content, camps, SavedGame.PlayFormat, KeepCamps);
             if (_bot is not null && game.Parts.TryGetValue("test", out var test)) Keeper.Load(_content, test, SavedGame.PlayFormat, KeepTest);
         }
         catch (Exception e) when (e is InvalidDataException or UnknownContentException or EndOfStreamException or KeyNotFoundException or IndexOutOfRangeException)

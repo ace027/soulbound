@@ -6,7 +6,7 @@ using static Soulbound.Rules.Tests.TestData;
 namespace Soulbound.Rules.Tests;
 
 /// <summary>The map of a seed as ground to walk on, and what lives and grows there. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 12.</summary>
-public class WorldGroundTests
+public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private sealed record Made(ulong Seed, SeededWorld World, WorldGround Ground, WorldLife Life);
     private static readonly int Count = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is null ? 12 : 400;
@@ -212,6 +212,27 @@ public class WorldGroundTests
             foreach (var area in life.Finds.GroupBy(f => f.Area).Where(a => Areas.Of(Content, a.Key).Kind is AreaKind.Haven or AreaKind.Works)) Assert.True(area.Count(f => life.Peaceful(f.X, f.Z)) * 2 >= area.Count(), $"{seed}: {area.Key}");
             foreach (var f in life.Finds) { var fish = Content.Materials[f.Material].Gather == "fish"; Assert.Equal(fish, !g.Standable(f.X, f.Z)); if (fish) Assert.True(Fill.SeaFish.Contains(f.Material) ? g.Height(f.X, f.Z) < 0 : g.RiverGap(f.X, f.Z) < 1); if (f.OneSpot) Assert.True(life.Reachable(f.X, f.Z)); }
         }
+    }
+
+    [Fact]
+    public void RaidersCampsHaveSnaresAroundThem()
+    {
+        var r = Fill.Snares; var camps = 0; var most = 0; var least = int.MaxValue; var hidden = 0;
+        foreach (var (seed, _, g, life) in All.Value)
+        {
+            var by = life.Snares.ToLookup(s => s.Group); var here = life.Groups.Where(b => b.Creature == r.Creature && b.Count >= r.Least).ToList(); camps += here.Count; (least, most) = (Math.Min(least, here.Count), Math.Max(most, here.Count)); Assert.Equal(here.Sum(c => by[c.Number].Count()), life.Snares.Count);
+            foreach (var c in here)
+            {
+                var laid = by[c.Number].ToList(); Assert.Equal(Enumerable.Range(0, laid.Count), laid.Select(s => s.Nth)); if (laid.Count < r.Count[0]) hidden++; Assert.True(laid.Count <= r.Count[1]);
+                foreach (var s in laid)
+                {
+                    Assert.InRange(Off(s.X - c.X, s.Z - c.Z), r.Around[0], r.Around[1]); Assert.True(g.Standable(s.X, s.Z)); Assert.False(g.WayGap(s.X, s.Z) < r.FromWay, $"seed {seed}: a snare on a way");
+                    Assert.DoesNotContain(laid, o => o != s && Off(o.X - s.X, o.Z - s.Z) < r.Apart); Assert.DoesNotContain(g.Places, p => Off(p.X - s.X, p.Z - s.Z) < p.Radius + r.FromWay); Assert.True(Off(s.X - g.Home.X, s.Z - g.Home.Z) > g.Home.Radius + 100);
+                }
+            }
+        }
+        output.WriteLine($"{camps / (double)All.Value.Count:0.0} camps in a world, {least} to {most}; {hidden} of {camps} with too little room for their snares"); Assert.True(least > 0); Assert.True(hidden <= camps / 50);
+        var one = All.Value[0]; Assert.Equal(one.Life.Snares, new WorldLife(Content, one.Ground).Snares);
     }
 
     [Fact] public void StrongerCreaturesStayAwayLonger() => Assert.Equal([10, 10, 20, 40], ((string[])["forest_wolf", "dire_boar", "shadow_panther", "roc"]).Select(c => WorldLife.ReturnsAfterMinutes(Content, c)));
