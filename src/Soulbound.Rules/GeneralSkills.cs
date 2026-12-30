@@ -450,7 +450,8 @@ public static class GeneralSkills
             if (s.Oath is not null ? !OathSkills.Opens(c, s) || c.Growth.ById.ContainsKey(s.Id) : !c.Growth.ById.TryGetValue(s.Id, out var entry) || entry.Number != s.Number || entry.Tier != s.Tier) { Bad("the catalog doesn't have it with this number and tier, or no oath opens it"); continue; }
             if (!kinds.Contains(s.Kind)) Bad($"unknown category '{s.Kind}'"); if (s.Race.Length > 0 || s.Form is not null) Bad("it belongs to no race");
             foreach (var x in new[] { "name", "effect", "unlock" }.Where(x => !c.Strings.ContainsKey($"skill.{s.Id}.{x}"))) Bad($"no text for its {x}");
-            var grown = c.Skills.ContainsKey(s.Id) || c.Growth.Evolutions.Exists(e => e.To == s.Id) || c.Growth.Fusions.Exists(f => f.To == s.Id);
+            // In the played game a skill has its rule there. One of an oath has none.
+            var grown = c.Skills.TryGetValue(s.Id, out var played) && (s.Oath is null || played.Unlock is not null) || c.Growth.Evolutions.Exists(e => e.To == s.Id) || c.Growth.Fusions.Exists(f => f.To == s.Id);
             if (new[] { s.Unlock is not null, s.Deed is not null, s.Oath is not null, grown }.Count(x => x) != 1) Bad("it needs one way to be earned: a rule, a deed that nothing counts yet, an oath, or another skill"); OathSkills.Check(c, s, Bad);
             ContentValidator.CheckRule(errs, what, s.Unlock, c, gameOnly: new SkillDef { Id = s.Id });
             if (s.Power > spec.PowerBudgets.ForTier(s.Tier)) Bad($"power {s.Power} is above the most of its tier");
