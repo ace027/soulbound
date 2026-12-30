@@ -22,7 +22,7 @@ public class PageTests
         /// <summary>Whether the server did it. Then it tells of the life, and else it says no.</summary>
         public bool Asks(Press what, string id, int other = 0)
         {
-            Heard.Clear(); Who.Stands(Region.Now, new Input(++_presses, what, Region.Now, (byte)other, id)); Pass(0.3); var no = Heard.Exists(e => e.Kind == EventKind.Refused && e.Who == _presses); Assert.Equal(!no, Heard.Exists(e => e.Kind == EventKind.Life)); return !no;
+            Heard.Clear(); Who.Stands(Region.Now, new Input(++_presses, what, Region.Now, (ushort)other, id)); Pass(0.3); var no = Heard.Exists(e => e.Kind == EventKind.Refused && e.Who == _presses); Assert.Equal(!no, Heard.Exists(e => e.Kind == EventKind.Life)); return !no;
         }
     }
 

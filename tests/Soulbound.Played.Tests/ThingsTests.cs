@@ -28,7 +28,7 @@ public class ThingsTests
         /// <summary>Press, and hear what comes of it.</summary>
         public int Says(Press what, int other = 0, string thing = "", Vector2 to = default, int who = 0)
         {
-            var number = ++_presses[who]; Who[who].Stands(Region.Now, new Input(number, what, Region.Now, (byte)other, thing, to)); Pass(0.1); return (int)(Told(who, EventKind.Answer).LastOrDefault(e => e.Who == number) is { Kind: EventKind.Answer } e ? e.A : -1);
+            var number = ++_presses[who]; Who[who].Stands(Region.Now, new Input(number, what, Region.Now, (ushort)other, thing, to)); Pass(0.1); return (int)(Told(who, EventKind.Answer).LastOrDefault(e => e.Who == number) is { Kind: EventKind.Answer } e ? e.A : -1);
         }
         public ItemUse Does(Chore c, int who = 0) => (ItemUse)Says(Press.Chore, (int)c.What, c.Id, new(c.Count, c.Place), who);
         public WorkUse Works(string recipe, int count = 1, int who = 0) => (WorkUse)Says(Press.Work, 0, recipe, new(count, 0), who);
@@ -187,7 +187,7 @@ public class ThingsTests
     public void AFightEndsAllOfIt()
     {
         var region = Given.Around(Given.Boar, 1); var f = region.Players[0]; List<Event> heard = []; region.Region.Told += (_, e) => heard.Add(e); f.Life.Belongings!.Goods["iron"] = 2; region.Beast.Mind.Provoke(f); f.Fight.Engage(region.Beast.Foe); Assert.True(f.Fight.InFight); var n = 0;
-        foreach (var c in new Chore[] { new(ChoreKind.Drop, "iron"), new(ChoreKind.Buy, Sold.Id), Chore.With(ChoreKind.TakeOff, f.Life, f.Life.Belongings.Main!) }) { f.Stands(region.Region.Now, new Input(++n, Press.Chore, region.Region.Now, (byte)c.What, c.Id, new(c.Count, c.Place))); region.Region.Step(); }
+        foreach (var c in new Chore[] { new(ChoreKind.Drop, "iron"), new(ChoreKind.Buy, Sold.Id), Chore.With(ChoreKind.TakeOff, f.Life, f.Life.Belongings.Main!) }) { f.Stands(region.Region.Now, new Input(++n, Press.Chore, region.Region.Now, (ushort)c.What, c.Id, new(c.Count, c.Place))); region.Region.Step(); }
         for (var i = 0; i < 6; i++) region.Region.Step(); Assert.Equal(3, heard.Count(e => e.Kind == EventKind.Answer && e.A != (float)ItemUse.Done)); Assert.Equal(2, f.Life.Belongings.Goods["iron"]); Assert.NotNull(f.Life.Belongings.Main);
     }
 
