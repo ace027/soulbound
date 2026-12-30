@@ -171,15 +171,24 @@ public sealed class Patch
             }
     }
 
+    /// <summary>How much of a spot is paved, 0 to 1.</summary>
+    private static float Paves(Vector2 p, float town)
+    {
+        // The town's streets: the round plaza, the main street, the cross street and the steps of the temple.
+        var street = Math.Min(Math.Min(town - 17.5f, Math.Max(Math.Abs(p.X - 20) - 4.2f, Math.Max(198 - p.Y, p.Y - 294))), Math.Max(Math.Abs(p.Y - 262) - 3.4f, Math.Abs(p.X - 20) - 62));
+        street = Math.Min(street, Math.Max(Math.Abs(p.X - 20) - 11.5f, Math.Abs(p.Y - 306) - 15));   // under the temple
+        return 1 - Sums.SmoothStep(-0.3f, 0.9f, street);
+    }
+
+    /// <summary>How much of the square meter around a spot is paved, 0 to 255, as the map has it.</summary>
+    internal static int Paving(Vector2 at) { var p = Middle + new Vector2((int)(at.X - Middle.X + Half) + 0.5f - Half, (int)(at.Y - Middle.Y + Half) + 0.5f - Half); return Byte(Paves(p, p.DistanceTo(Town))); }
+
     private void Paint(int i, int j)
     {
         var p = Middle + new Vector2(i + 0.5f - Half, j + 0.5f - Half); var k = (j * MaskSide + i) * 4; var gap = RoadGap(p); var town = p.DistanceTo(Town);
         var wear = Math.Max(1 - Sums.SmoothStep(0.9f, 2.4f, gap), 1 - Sums.SmoothStep(2.6f, 4.0f, p.Far()));
         foreach (var yard in new[] { (Farm, 9f), (EastFarm, 10f), (Mill, 5f), (Mill2, 5f), (Mill3, 5f) }) wear = Math.Max(wear, 0.95f * (1 - Sums.SmoothStep(yard.Item2 - 2, yard.Item2 + 3, p.DistanceTo(yard.Item1))));
-        // The town's streets: the round plaza, the main street, the cross street and the steps of the temple.
-        var street = Math.Min(Math.Min(town - 17.5f, Math.Max(Math.Abs(p.X - 20) - 4.2f, Math.Max(198 - p.Y, p.Y - 294))), Math.Max(Math.Abs(p.Y - 262) - 3.4f, Math.Abs(p.X - 20) - 62));
-        street = Math.Min(street, Math.Max(Math.Abs(p.X - 20) - 11.5f, Math.Abs(p.Y - 306) - 15));   // under the temple
-        var paved = 1 - Sums.SmoothStep(-0.3f, 0.9f, street);
+        var paved = Paves(p, town);
         var wheat = Sums.SmoothStep(0, 1.2f, InField(p, Crop.Wheat)) * (1 - Sums.SmoothStep(0, 0.4f, wear));
         var soil = Math.Max(Sums.SmoothStep(0, 1, InField(p, Crop.Rows)), 0.9f * Sums.SmoothStep(0, 1.5f, InField(p, Crop.Sunblooms)));
         soil = Math.Max(soil, 1 - Sums.SmoothStep(8.5f, 10, p.DistanceTo(Ruins)));
