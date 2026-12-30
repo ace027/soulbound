@@ -81,7 +81,7 @@ public sealed partial class DungeonPlan
     /// <summary>One on every floor but the last, in the ordinary room with the longest way through it. A dungeon of one floor may have one too.</summary>
     private void SetGauntlets(GauntletRules r)
     {
-        var last = _rooms[^1].Floor; var way = new HashSet<int>(); for (var at = CoreRoom!.Number; at >= 0; at = _rooms[at].Before) way.Add(at);
+        if (r.Lines == 0) return; var last = _rooms[^1].Floor; var way = new HashSet<int>(); for (var at = CoreRoom!.Number; at >= 0; at = _rooms[at].Before) way.Add(at);
         for (var f = 0; f <= last; f++)
         {
             if (last == 0 ? Draw("den.gauntlet", 0) >= r.OnOneFloor : f == last) continue; DenGauntlet? best = null; var longest = 0.0;
