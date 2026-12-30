@@ -10,6 +10,8 @@ public sealed record Growth(string Key, string Material, Vector3 At, float Reach
 {
     /// <summary>What grows by itself in a whole world is known by its number there, after those that were placed by hand.</summary>
     public const int Wild = 100_000_000;
+    /// <summary>What grows behind the doors of that world comes after that: so many for each door.</summary>
+    public const int Below = 200_000_000, EachDen = 1000;
 }
 /// <summary>A forge, a workbench, a brewing table or a cooking fire.</summary>
 public sealed record Workplace(string Id, Vector2 At);
@@ -60,10 +62,14 @@ public sealed class Grounds(PlayedRegion region)
     /// <summary>What grows in one place, by the number that games use for it.</summary>
     private Growth? At(int place)
     {
-        if (place < Growth.Wild) return region.Map.Growing.ElementAtOrDefault(place); if (!_wild.TryGetValue(place - Growth.Wild, out var f)) return null;
+        if (place < Growth.Wild) return region.Map.Growing.ElementAtOrDefault(place); if (place >= Growth.Below) return InDen(place - Growth.Below); if (!_wild.TryGetValue(place - Growth.Wild, out var f)) return null;
         return _seen.TryGetValue(place, out var known) ? known : _seen[place] = region.Map.Grows(f, fish: Content.Materials[f.Material].Gather == "fish");
     }
-    private int? Place(string key) => Array.FindIndex(region.Map.Growing, g => g.Key == key) is >= 0 and var place ? place : key.StartsWith('w') && int.TryParse(key.AsSpan(1), out var n) && _wild.ContainsKey(n) ? Growth.Wild + n : null;
+    private Growth? InDen(int number)
+    {
+        var (den, nth) = (number / Growth.EachDen, number % Growth.EachDen); if (region.Map.Dens is not { } dens || den >= dens.Count) return null; var (key, material, at) = dens[den].Finds.ElementAtOrDefault(nth); return key is null ? null : new(key, material, at, 2.1f);
+    }
+    private int? Place(string key) => Array.FindIndex(region.Map.Growing, g => g.Key == key) is >= 0 and var place ? place : key.IndexOf('/') is > 0 and var cut && region.Map.Dens is { } dens && int.TryParse(key.AsSpan(cut + 1), out var nth) && dens.Behind(key[..cut]) is var den ? Growth.Below + den * Growth.EachDen + nth : key.StartsWith('w') && int.TryParse(key.AsSpan(1), out var n) && _wild.ContainsKey(n) ? Growth.Wild + n : null;
 
     private bool Shared(Growth g) => Content.Materials[g.Material].Grade is not ("common" or "fine");
     /// <summary>The region's time when it is back, for this player.</summary>
@@ -92,6 +98,13 @@ public sealed class Grounds(PlayedRegion region)
     internal double BackIn(string key) => Math.Max(0, _shared.GetValueOrDefault(key) - region.Now);
     /// <summary>It is taken now, by all of these. The world and their souls are written down together.</summary>
     internal void Takes(string key, double seconds, IEnumerable<Fighter> by) { _shared[key] = region.Now + seconds; foreach (var f in by) region.Takes(f, key, seconds); }
+
+    /// <summary>What a shattered core leaves goes to these by luck, one thing at a time. The core itself is gone for so long.</summary>
+    internal void Splits(Find what, List<Fighter> share, SavedLuck dice, string key, double seconds)
+    {
+        var parts = share.ConvertAll(_ => new Find()); foreach (var (id, count) in what.Goods) for (var i = 0; i < count; i++) parts[dice.Next(parts.Count)].Add(id, 1);
+        Takes(key, seconds, share); for (var i = 0; i < share.Count; i++) if (!parts[i].Empty) { var had = new Find(); had.Add(parts[i]); var left = share[i].Fight.Take(parts[i]); Found(share[i], Finding.Loot, "core", had, left); }
+    }
 
     private static Event Grown(int place, bool gone) => new(EventKind.Grown, place, gone ? 1 : 0);
 

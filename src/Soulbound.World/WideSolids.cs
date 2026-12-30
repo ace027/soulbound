@@ -18,14 +18,17 @@ public sealed class WideSolids
     private readonly Func<float, float, float> _height;
     private readonly ILookup<(int, int), (Hull Hull, Matrix4x4 Stands)> _built;
     private readonly ILookup<(int, int), Solids.Trunk> _posts;
+    private readonly ILookup<(int, int), Solids.Rock> _rocks;
     private readonly ConcurrentDictionary<(int, int), Lazy<Piece>> _squares = [];
     private readonly Dictionary<(int, int), List<Ford>> _fords = [];
 
     /// <param name="height">The bare ground at a place of the game.</param>
     /// <param name="built">What people built out there, and where it stands.</param>
     /// <param name="posts">What they built that is round.</param>
-    public WideSolids(SeedLand land, Func<float, float, float> height, IEnumerable<(Hull Hull, Matrix4x4 Stands)> built, IEnumerable<Solids.Trunk>? posts = null)
+    /// <param name="rocks">Boulders that lie where something has its door.</param>
+    public WideSolids(SeedLand land, Func<float, float, float> height, IEnumerable<(Hull Hull, Matrix4x4 Stands)> built, IEnumerable<Solids.Trunk>? posts = null, IEnumerable<Solids.Rock>? rocks = null)
     {
+        _rocks = (rocks ?? []).SelectMany(r => Squares(new Vector2(r.At.X - r.Radius, r.At.Z - r.Radius), new Vector2(r.At.X + r.Radius, r.At.Z + r.Radius)).Select(k => (k, r))).ToLookup(x => x.k, x => x.r);
         _land = land; _height = height; _built = built.SelectMany(b => Squares(new Vector2(b.Stands.M41, b.Stands.M43) - new Vector2(Over), new Vector2(b.Stands.M41, b.Stands.M43) + new Vector2(Over)).Select(k => (k, b))).ToLookup(x => x.k, x => x.b); _posts = (posts ?? []).SelectMany(t => Squares(new Vector2(t.Foot.X - t.Radius, t.Foot.Z - t.Radius), new Vector2(t.Foot.X + t.Radius, t.Foot.Z + t.Radius)).Select(k => (k, t))).ToLookup(x => x.k, x => x.t);
         foreach (var f in land.Earth.Fords) { var at = land.Here(f.X, f.Z); if (at.DistanceTo(Patch.Middle) < land.Earth.Patch.Radius) continue; foreach (var k in Squares(at - new Vector2(Over), at + new Vector2(Over))) { if (!_fords.TryGetValue(k, out var here)) _fords[k] = here = []; here.Add(f); } }
     }
@@ -54,7 +57,7 @@ public sealed class WideSolids
             if (t.Solid <= 0) continue; var at = _land.Here(t.X, t.Z); var y = _height(at.X, at.Y); var r = (float)t.Solid;
             if (t.Kind == ThingKind.Rock) rocks.Add(new(new(at.X, y + 0.25f * r, at.Y), r)); else trunks.Add(new(new(at.X, y - 1, at.Y), r, 6));
         }
-        trunks.AddRange(_posts[k]); var hulls = new List<Hull>(); var built = new List<Solids.Built>(); var known = new Dictionary<Hull, int>();
+        trunks.AddRange(_posts[k]); rocks.AddRange(_rocks[k]); var hulls = new List<Hull>(); var built = new List<Solids.Built>(); var known = new Dictionary<Hull, int>();
         foreach (var f in _fords.GetValueOrDefault(k) ?? []) { var bridge = Bridge.Over(f, _land, _height); foreach (var deck in bridge.Decks()) { built.Add(new(hulls.Count, bridge.Stands)); hulls.Add(deck); } }
         foreach (var (hull, stands) in _built[k]) { if (!known.TryGetValue(hull, out var n)) { known[hull] = n = hulls.Count; hulls.Add(hull); } built.Add(new(n, stands)); }
         return new(new(hulls, built, trunks, rocks), things);

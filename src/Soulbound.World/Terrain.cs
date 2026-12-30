@@ -8,7 +8,9 @@ namespace Soulbound.World;
 /// <param name="ruin">The rooms under the old ruin, if they lie beside the land and not below it.</param>
 /// <param name="built">What people built in the world beyond the hand-made ground.</param>
 /// <param name="posts">What they built there that is round.</param>
-public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? ruin = null, IEnumerable<(Hull Hull, Matrix4x4 Stands)>? built = null, IEnumerable<Solids.Trunk>? posts = null)
+/// <param name="rocks">Boulders that no dice have thrown.</param>
+/// <param name="dens">What lies behind the doors of that world, beside the land as well.</param>
+public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? ruin = null, IEnumerable<(Hull Hull, Matrix4x4 Stands)>? built = null, IEnumerable<Solids.Trunk>? posts = null, IEnumerable<Solids.Rock>? rocks = null, Dens? dens = null)
 {
     /// <summary>A slope steeper than this can't be stood on. It is how far up its face looks.</summary>
     public const float Steepest = 0.62f;
@@ -20,22 +22,24 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? rui
     public SeedLand? Wide => wide;
     public Solids Solid => solid;
     /// <summary>What stands in the world beyond the hand-made ground.</summary>
-    public WideSolids? Beyond { get; } = wide is null ? null : new(wide, (x, z) => Patch.Holds(x, z) ? patch.Height(x, z) : wide.Height(x, z), built ?? [], posts);
+    public WideSolids? Beyond { get; } = wide is null ? null : new(wide, (x, z) => Patch.Holds(x, z) ? patch.Height(x, z) : wide.Height(x, z), built ?? [], posts, rocks);
+    public Dens? Dens => dens;
 
     /// <summary>The height of the bare ground.</summary>
-    public float Height(float x, float z) => ruin?.Spans(x, z) == true ? ruin.Floor : wide is not null && !Patch.Holds(x, z) ? wide.Height(x, z) : patch.Height(x, z);
+    public float Height(float x, float z) => ruin?.Spans(x, z) == true ? ruin.Floor : dens?.At(x, z) is >= 0 and var den ? dens[den].Floor(x, z) : wide is not null && !Patch.Holds(x, z) ? wide.Height(x, z) : patch.Height(x, z);
     public Vector3 On(Vector2 at) => new(at.X, Height(at.X, at.Y), at.Y);
     public Vector3 Normal(float x, float z) => Space.Unit(new(Height(x - 0.5f, z) - Height(x + 0.5f, z), 1, Height(x, z - 0.5f) - Height(x, z + 0.5f)));
 
     /// <summary>How high the water stands here, whether or not the ground is above it. Far below everything where there is none.</summary>
     public float Water(float x, float z)
     {
-        if (ruin?.Spans(x, z) == true) return -999; if (wide?.Water(x, z) is { } level) return level; var (gap, own) = patch.NearRiver(new(x, z)); return gap < Patch.RiverWidth + 6 ? own : -999;
+        if (ruin?.Spans(x, z) == true || dens?.At(x, z) >= 0) return -999; if (wide?.Water(x, z) is { } level) return level; var (gap, own) = patch.NearRiver(new(x, z)); return gap < Patch.RiverWidth + 6 ? own : -999;
     }
 
     /// <summary>The first solid thing in the way, near Dawnwick or anywhere in the world. The ground isn't one.</summary>
     private bool Meets(Vector3 from, Vector3 to, out float share, out Vector3 normal)
     {
+        if (dens?.At(from.X, from.Z) is >= 0 and var den) return dens.Solid(den).Hit(from, to, out share, out normal);
         var any = solid.Hit(from, to, out share, out normal); if (Beyond is null || !Beyond.Hit(from, to, out var farther, out var other) || farther >= share) return any;
         share = farther; normal = other; return true;
     }

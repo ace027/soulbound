@@ -47,10 +47,13 @@ public sealed class Ways(PlayedRegion region)
     /// <summary>The boat somebody is on.</summary>
     internal Voyage? Aboard(Fighter f) => _aboard.TryGetValue(f, out var a) ? a.Way : null;
 
+    /// <summary>How near one has to be to the small shrine in a dungeon. It has no name: one can only leave by it.</summary>
+    private const float Below = 3.4f;
+    private const string Rest = "";
     /// <summary>The shrine whose light somebody stands in. The hand-made ground by itself has no other one to go to.</summary>
     private string? ShrineHere(Fighter f)
     {
-        if (region.Map.Wide is null || Map.Under(f.At)) return null; var near = (float)region.Content.Config.Spec.Leylines.VisitMeters + Leeway; return f.At.Length() < near ? LiveCombat.Wayshrine : Array.Find(region.Map.Towns, t => Vector2.Distance(t.Shrine, f.At) < near)?.Id;
+        if (region.Map.Wide is null) return null; if (Map.Under(f.At)) return region.Map.Dens?.At(f.At.X, f.At.Y) is >= 0 and var den && region.Map.Dens[den].Shrine is { } rest && Vector3.Distance(rest, f.Feet) < Below + Leeway ? Rest : null; var near = (float)region.Content.Config.Spec.Leylines.VisitMeters + Leeway; return f.At.Length() < near ? LiveCombat.Wayshrine : Array.Find(region.Map.Towns, t => Vector2.Distance(t.Shrine, f.At) < near)?.Id;
     }
 
     internal void Do(Fighter f, Input p)
@@ -81,7 +84,7 @@ public sealed class Ways(PlayedRegion region)
             if (!f.Here || f.Gone) { _aboard.Remove(f); _stood.Remove(f); continue; }
             if (_aboard.TryGetValue(f, out var on)) { Sails(f, on.Way, (float)(region.Now - on.Began)); continue; }
             if (_stood.TryGetValue(f, out var stood) && Vector2.Distance(stood, f.At) > Still + Leeway) f.Fight.StopTravel();
-            if (!f.Fight.Fallen && ShrineHere(f) is { } here && f.Fight.Visit(here)) { region.Tell(f, new Event(EventKind.Life, 0)); Tell(f, WayNews.Visited, here); }
+            if (!f.Fight.Fallen && ShrineHere(f) is { Length: > 0 } here && f.Fight.Visit(here)) { region.Tell(f, new Event(EventKind.Life, 0)); Tell(f, WayNews.Visited, here); }
         }
     }
 

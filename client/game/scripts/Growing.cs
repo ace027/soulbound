@@ -100,7 +100,9 @@ public sealed partial class Growing : Node3D
     private readonly List<Spot> _deep = [];
     /// <summary>What was taken in the dens of the seed, by its key, and when it has grown back.</summary>
     private readonly SortedDictionary<string, double> _picked = new(StringComparer.Ordinal);
-    public void Open(IEnumerable<(string Key, string Material, Vector3 At)> finds) { Shut(); foreach (var f in finds) { var s = Put(f.Key, f.Material, f.At, _deep.Count, -2); s.Settled = true; if (_picked.TryGetValue(f.Key, out var back)) s.Back = back; _deep.Add(s); } }
+    public void Open(IEnumerable<(string Key, string Material, Vector3 At)> finds) { Shut(); foreach (var f in finds) { var s = Put(f.Key, f.Material, f.At, _deep.Count, InDen); s.Settled = true; if (_picked.TryGetValue(f.Key, out var back)) s.Back = back; _deep.Add(s); } }
+    /// <summary>The number of everything that grows behind a door. It is known by its name.</summary>
+    public const int InDen = -2;
     public void Shut() { foreach (var s in _deep) { _all.Remove(s); s.Look.QueueFree(); } _deep.Clear(); }
 
     public bool Here(Spot s) => _world.Age >= s.Back;

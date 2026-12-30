@@ -156,6 +156,8 @@ public class RaidTests
     {
         var t = new Town(Usual, 8, Gate); var at = new Vector2(19, 112); var most = 0; for (var round = 0; round < 5; round++) { var came = Enumerable.Range(0, 30).Select(_ => t.Region.Comes(Kind.Raider, at, 0, new(Errand.Raid))!).ToList(); most = Math.Max(most, t.Region.Beasts.Count); foreach (var b in came) { Assert.Same(b, t.Region.Beasts[b.Number]); b.Mind.Vanish(); } t.Pass(4); }
         Assert.Equal(Given.Map.QuestFoes.Length + 30, most); Assert.All(t.Region.Beasts.Where(b => b.Came is not null), b => Assert.Equal(5, b.Turn));
-        for (var i = 0; i < 200; i++) t.Region.Comes(Kind.Raider, at, 0, new(Errand.Raid)); Assert.InRange(t.Region.Beasts.Count, 100, 127); t.Pass(0.2);
+        // There are only so many numbers, and whoever finds none doesn't come.
+        while (t.Region.Comes(Kind.Raider, at, 0, new(Errand.Raid)) is not null) Assert.InRange(t.Region.Beasts.Count, 1, PlayedRegion.MostBeasts);
+        Assert.Equal(PlayedRegion.MostBeasts, t.Region.Beasts.Count);
     }
 }

@@ -46,7 +46,7 @@ public sealed class Companion : IHeel, IPet
     bool IBody.Shown { get; set; } = true;
     float IHeel.TamerYaw => Tamer.Yaw;
     bool IHeel.Under(Vector3 at) => Map.Under(at.Down());
-    Vector3 IHeel.Next(Vector3 to) => Map.Ruin.Way(Feet, to);
+    Vector3 IHeel.Next(Vector3 to) => (_region.Map.Below(At) ?? Map.Ruin).Way(Feet, to);
     Vector3 IHeel.On(Vector3 at) => at with { Y = _region.Map.Land.Under(at) };
     bool IHeel.Go(Vector3 at)
     {

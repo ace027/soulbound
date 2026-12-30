@@ -17,6 +17,7 @@ public partial class Main
     private async Task RunErrands()
     {
         var asked = Asked("--errands")!; var idle = new Intent(); _errand = () => new Intent { Aim = _camera.Forward };
+        var stillAt = Vector3.Zero; double stillFrom = 0;
         async Task<bool> Until(Func<bool> met, double most = 2) { for (var end = _link!.Time + most; _link.Time < end;) { if (met()) return true; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); } return met(); }
         async Task Wait(double seconds) => await Until(() => false, seconds);
         void Check(string what, bool good) { if (!good) _errandsFailed++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
@@ -161,6 +162,38 @@ public partial class Main
             await Asks(town); Check("and back", await Until(() => _journeys == 2, _content.Config.Spec.Leylines.Seconds + 3)); Check("the town stands again", await Until(() => _arrived < 0 && _towns.Stands(_player.Position) && _folk.Stands(_player.Position), 30)); await Wait(1);
             Check($"they are where they began, {_player.Position.DistanceTo(begun):0.0} m off", _player.Position.DistanceTo(begun) < 1 && _player.Grounded); await Walk(begun + (begun - Near(begun, town)).Normalized() * 6, 0.6f, 6); await Wait(0.5); Check($"nobody was put back meanwhile: {_putBack - put - 2}", _putBack - put == 2);
             Vector3 Near(Vector3 at, string id) { var t = _world.Wide!.Towns.First(p => p.Place.Id == id); var s = _world.Wide.Here(t.TheShrine.X, t.TheShrine.Z); return new(s.X, at.Y, s.Y); }
+        }
+        else if (asked is "den" or "dens")
+        {
+            // Two go through a dungeon of the seed. Everybody has the chest for themselves, and there is one core for both.
+            await Until(() => _arrived < 0 && DoorHere is not null, 20); if (DoorHere is not { } door) { Check("they stand before a door", false); return; } var id = door.Place.Id; if (asked == "dens") await Wait(2); var put = _putBack;
+            Check($"{id} is offered: {_hud.Offered}", _hud.Offered?.Contains(Areas.PlaceName(_content, id)) == true); await Once(new Intent { Use = true }); Check("they are inside", await Until(() => _den is not null, 4)); if (_den is not { } den) return; await Wait(1.5);
+            Check($"they stand on its floor: {_player.Position.Y - den.Landing.Y:0.00}, in {_hud.PlaceName}, {_fight.Region.Id}", _player.Grounded && Math.Abs(_player.Position.Y - den.Landing.Y) < 0.3f && _fight.Region.Id == door.Place.Land); var had = 0; var turn = 0;
+            Intent To(Vector3 at) { _bot!.Deep = _den; var want = _bot.Go(_player, at); if (_player.Position.DistanceTo(stillAt) > 0.4f) { stillAt = _player.Position; stillFrom = _link!.Time; } else if (_link!.Time > stillFrom + 1 && _link.Time < stillFrom + 1.7) want.Move = want.Move.Rotated(Vector3.Up, turn % 2 == 0 ? -1.9f : 1.9f); else if (_link.Time > stillFrom + 1.7) { stillFrom = _link.Time; turn++; } want.Aim = _camera.Forward; return want; }
+            async Task<bool> Goes(Vector3 at, float near, double most, Func<bool>? met = null)
+            {
+                bool There() => met?.Invoke() ?? (_player.Position - at with { Y = _player.Position.Y }).Length() < near && !Foes().Any(); IEnumerable<Creature> Foes() => _den is null ? [] : _creatures.Where(c => c.Solid && c.Foe.Fights && !c.Hidden && c.Position.DistanceTo(_player.Position) < 25 && (c.Angry || den.Room(c.Position) == den.Room(_player.Position)));
+                _errand = () => { if (_den is null) return new Intent(); if (Foes().Any()) { _bot!.Deep = _den; return _bot.Think(_player, _creatures, _fight); } var want = To(at); if ((_player.Position - at with { Y = _player.Position.Y }).Length() < near) { want.Move = Vector3.Zero; want.Use = met is not null; } return want; };
+                var good = await Until(There, most); if (!good) GD.Print($"    at {_player.Position - den.Landing}, wanted {at - den.Landing}, offered {_hud.Offered}, near {string.Join(", ", Foes().Select(c => $"{c.Kind.Id} {c.Foe.Hp:0} at {c.Position - den.Landing}"))}"); _errand = () => new Intent { Aim = _camera.Forward }; await Wait(0.2); return good;
+            }
+            foreach (var room in den.Plan.Rooms) Check($"room {room.Number}, {room.Kind}, is empty", await Goes(den.Middle(room.Number) + new Vector3(1.7f, 0, room.Kind == DenRoomKind.Core ? 2.4f : 1.7f), 1, 100));
+            if (den.Mimic is { } mimic) { Check("the mimic is touched", await Goes(mimic.Position, 1.7f, 60, () => !mimic.Hidden)); Check("and beaten", await Goes(_player.Position, 2, 60)); }
+            if (den.Chest is { } chest) { had = Own().Goods.Values.Sum() + Own().Coin; Check("the chest opens", await Goes(chest, 1.7f, 60, () => den.Told is { Open: true })); await Wait(0.5); Check($"with something in it: {had}, then {Own().Goods.Values.Sum() + Own().Coin}", Own().Goods.Values.Sum() + Own().Coin > had); }
+            if (den.Core is { } core) { Check("the core breaks, or is broken", await Goes(core, 3.1f, 60, () => den.Dark)); await Wait(0.5); Check($"it is dark in here: {_fight.Region.Id}, {_world.Dim(_player.Position)}, {den.Told?.Days} days", den.Told is { Dark: true, Days: 7 }); }
+            Check("they come out", await Goes(den.Landing, 1.5f, 120, () => _den is null)); await Until(() => _arrived < 0, 20); await Wait(1); Check($"before the door, {_player.Position.DistanceTo(door.Front):0.0} m off, {_hud.PlaceName}", _player.Position.DistanceTo(door.Front) < 3 && _player.Grounded && _world.Below is null); Check($"nobody was put back: {_putBack - put}", _putBack - put <= 2);
+        }
+        else if (asked == "mouth")
+        {
+            // Through a way down to the Underdeep, and up again.
+            await Until(() => _arrived < 0 && DoorHere is not null, 20); if (DoorHere is not { } door) { Check("they stand before a door", false); return; } var put = _putBack;
+            foreach (var up in new[] { false, true })
+            {
+                var from = up ? _doors.OtherEnd(door) : door; var to = up ? door : _doors.OtherEnd(door); Check($"it is offered: {_hud.Offered}", _hud.Offered == Word(up ? "enter.up" : "enter.down")); await Once(new Intent { Use = true }); Check("they are inside", await Until(() => _den is not null, 4)); if (_den is not { } den) return; await Wait(1.5);
+                var begin = up ? den.FarEnd!.Value : den.Landing; var end = up ? den.Landing : den.FarEnd!.Value; Check($"at the right end, {_player.Position.DistanceTo(begin):0.0} m off, in {_hud.PlaceName}", _player.Position.DistanceTo(begin) < 2 && _player.Grounded);
+                _errand = () => { if (_den is null) return new Intent(); _bot!.Deep = _den; var want = _bot.Go(_player, end); want.Aim = _camera.Forward; return want; }; Check("they walk through", await Until(() => (_player.Position - end with { Y = _player.Position.Y }).Length() < 1.2f, 120)); await Once(new Intent()); await Wait(0.3); Check($"the way out is offered: {_hud.Offered}", _hud.Offered is not null); await Once(new Intent { Use = true });
+                Check("they are out", await Until(() => _den is null, 5)); await Until(() => _arrived < 0, 30); await Wait(1.5); Check($"{_player.Position.DistanceTo(to.Front):0.0} m from the other door, {_hud.PlaceName}, deep {_world.Deep}", _player.Position.DistanceTo(to.Front) < 3 && _player.Grounded && _world.Deep == !up);
+            }
+            Check($"nobody was put back: {_putBack - put}", _putBack - put <= 4);
         }
         else if (asked is "ferry" or "shore")
         {
