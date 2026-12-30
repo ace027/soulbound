@@ -22,6 +22,21 @@ public class MindTests
         var land = new Meadow(); land.Join(0, 0); var (boar, body) = land.Put("dire_boar", 0, 200); var luck = boar.Luck.State; land.Pass(20); Assert.Equal(Mood.Rest, boar.Mood); Assert.Equal(luck, boar.Luck.State); Assert.False(body.Shown);
     }
 
+    /// <summary>Whatever lives by the sea fights whoever comes near the water, and lets everybody go who walks inland.</summary>
+    [Fact]
+    public void WhatLivesByTheSeaNeverGoesFarInland()
+    {
+        foreach (var id in (string[])["sea_serpent", "reef_crab"])
+        {
+            var land = new Meadow(); var r = land.Content.Areas.Rules.Fill.Shore; var kind = Kind.InTheWild(id).ByTheSea(r); var p = land.Join(0, 6); var (one, _) = land.Put(kind, 0, 0); Assert.True(kind.Leash + r.Home + 3 <= r.Farthest); var hurt = false; var far = 0f;
+            void Watch() { far = Math.Max(far, Space.Length(one.At)); p.Fight.Life.Hp = LifeEngine.Derive(p.Fight.Life).MaxHp; }
+            land.Pass(20, () => { Watch(); return hurt = one.Mood == Mood.Strike; }); Assert.True(hurt, id);
+            // It comes along for a while, then goes home, and minds nobody who stands farther in.
+            for (var i = 0; i < 400; i++) { p.At = new(0, 0, Math.Min(30, 6 + i * .1f)); land.Pass(.05, () => { Watch(); return false; }); } Assert.InRange(far, 3, kind.Leash); Assert.False(one.Angry); land.Pass(20, () => { Watch(); return one.Mood is Mood.Rest or Mood.Roam; }); Assert.InRange(far, 3, kind.Leash);
+            p.At = new(0, 0, kind.Leash + 2); land.Pass(10, () => one.Angry); Assert.False(one.Angry); Assert.False(one.CanAnswer(p)); p.At = new(0, 0, 6); land.Pass(20, () => one.Angry); Assert.True(one.Angry);
+        }
+    }
+
     [Fact]
     public void WithNobodyThereNothingHappens() { var land = new Meadow(); var (boar, _) = land.Put("dire_boar", 0, 5); land.Pass(20); Assert.Equal(Mood.Rest, boar.Mood); }
 

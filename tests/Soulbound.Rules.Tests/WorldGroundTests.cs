@@ -38,7 +38,7 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
             foreach (var b in life.Groups.Where(b => !AtHome(b))) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
             foreach (var b in g.Boats) text.Append(b.Id).Append((long)b.A.X).Append((long)b.A.Z).Append((long)b.B.X).Append((long)b.B.Z).Append((long)b.Meters);
         }
-        Assert.Equal((3, "268FFC822EA9E898"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
+        Assert.Equal((4, "50A70AF0B0D9F9E8"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
     }
 
     [Fact]
@@ -238,17 +238,18 @@ public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
         var one = All.Value[0]; Assert.Equal(one.Life.Snares, new WorldLife(Content, one.Ground).Snares);
     }
 
-    /// <summary>Reef Crabs and Sea Serpents live where the sea begins, in every world with a coast for them.</summary>
+    /// <summary>A Sea Serpent never lives anywhere but by the sea. A Reef Crab does where the coast is near, and it stays there.</summary>
     [Fact]
     public void WhatLivesByTheSeaStaysByTheSea()
     {
-        var r = Content.Areas.Rules.Fill.Shore; var said = new List<string>(); (double, double)[] ways = [.. Enumerable.Range(0, 32).Select(i => (Math.Sin(i * Math.PI / 16), Math.Cos(i * Math.PI / 16)))];
+        var r = Content.Areas.Rules.Fill.Shore; (double X, double Z)[] ways = [.. Enumerable.Range(0, 32).Select(i => (Math.Sin(i * Math.PI / 16), Math.Cos(i * Math.PI / 16)))]; var (serpents, crabs, inland, worlds) = (0, 0, 0, 0);
         foreach (var (seed, _, g, life) in All.Value)
         {
-            var here = life.Groups.Where(b => r.Creatures.Contains(b.Creature)).ToList(); said.Add($"{seed}: {string.Join(", ", r.Creatures.Select(c => $"{c} {here.Count(b => b.Creature == c)}"))} of {life.Groups.Count(b => here.Exists(h => h.Land == b.Land) && b.Land == "saltmarch")}");
-            Assert.All(here, b => Assert.True(ways.Any(w => Enumerable.Range(1, 16).Any(k => g.Height(b.X + w.Item1 * r.Home * k / 16, b.Z + w.Item2 * r.Home * k / 16) < 0)), $"{seed}: {b}"));
+            var here = life.Groups.Where(b => r.Always.Contains(b.Creature) || r.Near.Contains(b.Creature)).ToList(); if (here.Count > 0) worlds++; Assert.All(here.Where(b => r.Always.Contains(b.Creature)), b => Assert.True(b.Shore, $"{seed}: {b}")); Assert.All(life.Groups.Where(b => b.Shore), b => Assert.Contains(b, here));
+            Assert.All(here.Where(b => b.Shore), b => Assert.True(ways.Any(w => Enumerable.Range(1, 16).Any(k => g.Height(b.X + w.X * r.Home * k / 16, b.Z + w.Z * r.Home * k / 16) < 0)), $"{seed}: {b}"));
+            serpents += here.Count(b => r.Always.Contains(b.Creature)); crabs += here.Count(b => b.Shore && r.Near.Contains(b.Creature)); inland += here.Count(b => !b.Shore);
         }
-        output.WriteLine(string.Join("\n", said.Take(40)));
+        output.WriteLine($"{serpents} serpents, {crabs} groups of crabs by the sea and {inland} inland in {worlds} worlds"); Assert.True(serpents >= worlds && crabs > worlds);
     }
 
     [Fact] public void StrongerCreaturesStayAwayLonger() => Assert.Equal([10, 10, 20, 40], ((string[])["forest_wolf", "dire_boar", "shadow_panther", "roc"]).Select(c => WorldLife.ReturnsAfterMinutes(Content, c)));

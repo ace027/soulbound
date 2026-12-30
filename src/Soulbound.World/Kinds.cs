@@ -20,6 +20,10 @@ public sealed partial record Kind(string Id, string Model, Move[] Moves)
     /// <summary>How far from its home it goes after a player.</summary>
     public float Leash { get => _leash ?? GiveUp * 1.6f; init => _leash = value; }
     private readonly float? _leash;
+    /// <summary>It minds nobody who is farther from its home than it goes.</summary>
+    public bool Bound => _leash is not null;
+    /// <summary>The same kind where it lives by the sea. A few steps are left for where it stands in its group.</summary>
+    public Kind ByTheSea(Soulbound.Rules.ShoreRules r) => this with { Leash = (float)(r.Farthest - r.Home) - 3 };
     public string[] Rests { get; init; } = ["idle"];
     public string Stand { get; init; } = "ready";
     public string RunClip { get; init; } = "run";
