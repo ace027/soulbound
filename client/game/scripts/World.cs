@@ -282,11 +282,17 @@ public partial class World : Node3D
         var soul = (Node3D)shrine.FindChild("soul*", true, false); soul.SetMeta("shrine", shrine); return soul;
     }
 
+    /// <summary>What grows on the patch.</summary>
+    internal Soulbound.World.Groves Groves { get; private set; } = null!;
+    /// <summary>How many of <see cref="Solid"/> were built, and stand in every world.</summary>
+    internal int Built { get; private set; }
+
     /// <summary>What grows where is worked out in <see cref="Groves"/>, so that a server knows the same trees.</summary>
     private void PlantTrees()
     {
         var kinds = new Dictionary<string, List<Transform3D>>(); var trunks = new Dictionary<Vector2I, StaticBody3D>();
-        foreach (var g in new Soulbound.World.Groves(Land.Shape, _solid.ConvertAll(o => (o.At.Plain(), o.Radius))).All)
+        Built = _solid.Count; Groves = new(Land.Shape, _solid.ConvertAll(o => (o.At.Plain(), o.Radius)));
+        foreach (var g in Groves.All)
         {
             if (!kinds.TryGetValue(g.Model, out var list)) kinds[g.Model] = list = []; list.Add(new Transform3D(new Basis(Vector3.Up, g.Yaw).Scaled(Vector3.One * g.Size), g.At.Seen()));
             if (g.Radius <= 0) continue; var at = g.Spot.Seen(); Block(at, g.Radius); if (g.Rock) Rocks.Add((at, g.Radius)); else if (g.Model != "poplar") Trees.Add((at, g.Radius));

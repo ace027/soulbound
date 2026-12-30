@@ -55,7 +55,8 @@ public sealed class Groves
 
     private static (int, int, int, int) Squares(Vector2 at, float within) => ((int)MathF.Floor((at.X - within) / Square), (int)MathF.Floor((at.Y - within) / Square), (int)MathF.Floor((at.X + within) / Square), (int)MathF.Floor((at.Y + within) / Square));
 
-    private bool Free(Vector2 at, float gap)
+    /// <summary>Whether nothing solid stands here.</summary>
+    public bool Free(Vector2 at, float gap)
     {
         var (x0, y0, x1, y1) = Squares(at, gap);
         for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) if (_near.TryGetValue((x, y), out var here)) foreach (var (c, r) in here) if (c.DistanceSquaredTo(at) < (r + gap) * (r + gap)) return false;
@@ -63,7 +64,7 @@ public sealed class Groves
     }
 
     /// <summary>Whether nothing stands, grows in rows or runs through here.</summary>
-    private bool Open(Vector2 at, float gap) =>
+    public bool Open(Vector2 at, float gap) =>
         !(at.Far() < 9 + gap || _land.RoadGap(at) < 2.2f + gap || Patch.InField(at) > -gap || at.DistanceTo(Patch.Town) < Patch.TownRadius + 3 + gap || _land.NearRiver(at).Gap < Patch.RiverWidth + 2.5f + gap) && Free(at, gap);
 
     private Vector3 Normal(float x, float z) => Space.Unit(new(_height(x - 1, z) - _height(x + 1, z), 2, _height(x, z - 1) - _height(x, z + 1)));

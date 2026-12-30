@@ -48,7 +48,7 @@ public class WideSolidsTests
     [Fact]
     public void ManyMayAskAtOnce()
     {
-        var alone = new WideSolids(Seed); var many = new WideSolids(Seed); var luck = new Random(5); var ways = Enumerable.Range(0, 400).Select(_ => { var p = new Vector2(luck.Next(600, 1600), luck.Next(-600, 600)); var y = Seed.Height(p.X, p.Y) + 1; return (From: new Vector3(p.X, y, p.Y), To: new Vector3(p.X + 40, y, p.Y + 25)); }).ToArray();
+        var alone = new WideSolids(Seed, Seed.Height, []); var many = new WideSolids(Seed, Seed.Height, []); var luck = new Random(5); var ways = Enumerable.Range(0, 400).Select(_ => { var p = new Vector2(luck.Next(600, 1600), luck.Next(-600, 600)); var y = Seed.Height(p.X, p.Y) + 1; return (From: new Vector3(p.X, y, p.Y), To: new Vector3(p.X + 40, y, p.Y + 25)); }).ToArray();
         var said = new (bool, float)[ways.Length]; Parallel.For(0, ways.Length, i => said[i] = (many.Hit(ways[i].From, ways[i].To, out var share, out _), share)); for (var i = 0; i < ways.Length; i++) Assert.Equal((alone.Hit(ways[i].From, ways[i].To, out var share, out _), share), said[i]);
         Assert.Contains(said, s => s.Item1); Assert.Contains(said, s => !s.Item1);
     }

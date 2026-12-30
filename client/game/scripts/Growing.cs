@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Soulbound.Rules;
+using Soulbound.World;
 
 namespace Soulbound.Game;
 
@@ -12,22 +13,6 @@ namespace Soulbound.Game;
 /// </summary>
 public sealed partial class Growing : Node3D
 {
-    /// <summary>Where to look for the ground a thing needs, near the place that was asked for.</summary>
-    private enum On { Open, Tree, Rock, Bank, Water, Road, Edge, Below }
-
-    /// <param name="Id">The material, and a number where there is more than one.</param>
-    private sealed record Place(string Id, On On, float X, float Z);
-
-    // The better herbs and the one flower stand where strong creatures live: the Knight in the east and the Slayer in the south. The Veilcap grows in the dungeon's den.
-    private static readonly Place[] Places =
-    [
-        new("sunwort", On.Open, 34, 44), new("bluecap", On.Bank, -96, 150), new("frostmint", On.Bank, 118, 190), new("bitterroot", On.Tree, 78, -64), new("puffball", On.Tree, -158, 186), new("emberleaf", On.Open, -156, 300), new("swiftgrass", On.Road, -78, 100),
-        new("stonecress", On.Rock, 168, 236), new("dreambell", On.Tree, -72, 402), new("wheelflower", On.Open, -100, 430), new("veilcap", On.Below, -29.5f, 22.6f),
-        new("iron.1", On.Rock, -70, -62), new("iron.2", On.Rock, 178, 46), new("oak.1", On.Tree, -104, 28), new("oak.2", On.Tree, 140, -40), new("linen.1", On.Open, -26, 186), new("linen.2", On.Open, 92, 28),
-        new("river_trout", On.Water, 66, 158), new("silver_perch", On.Water, -170, 172), new("crayfish", On.Water, 236, 206),
-        new("wheat", On.Edge, 104, 112), new("carrot", On.Edge, 164, 226), new("wild_onion", On.Edge, -84, 126), new("apple", On.Tree, 212, 330),
-    ];
-
     /// <summary>One spot, and what stands there.</summary>
     public sealed class Spot(string key, string material, Vector3 at, Node3D look, Node3D light, Node3D? moves, float phase, int find = -1)
     {
@@ -57,10 +42,10 @@ public sealed partial class Growing : Node3D
     public void Setup(World world, Dungeon? dungeon, ContentSet content)
     {
         _world = world; _content = content; _growsBack = content.Config.Spec.Gathering.GrowsBackDays * world.Days.DayMinutes * 60;
-        foreach (var p in Places)
+        foreach (var p in HandPicked.Places)
         {
-            if (p.On == On.Below && dungeon is null) continue; var material = p.Id.Split('.')[0]; if (content.Materials[material].Gather is null) throw new ArgumentException($"{material} can't be gathered.");
-            var at = p.On == On.Below ? dungeon!.GlobalPosition + new Vector3(p.X, 0, p.Z) : Ground(p);
+            if (p.On == HandPicked.On.Below && dungeon is null) continue; var material = p.Material; if (content.Materials[material].Gather is null) throw new ArgumentException($"{material} can't be gathered.");
+            var at = p.On == HandPicked.On.Below ? dungeon!.GlobalPosition + new Vector3(p.X, 0, p.Z) : HandPicked.Ground(p, world.Land.Shape, world.Groves).Seen();
             Put(p.Id, material, at, _all.Count);
         }
         if (world.Wide is not { } land) return;
@@ -109,22 +94,6 @@ public sealed partial class Growing : Node3D
 
     private bool Fish(string material) => _content.Materials[material].Gather == "fish";
     private void PutAway(int n) { var s = _all[n]; _near.Remove(s.Find); _all.RemoveAt(n); s.Look.QueueFree(); }
-
-    /// <summary>The nearest ground of the right kind. Found the same way every time, because the land is always the same.</summary>
-    private Vector3 Ground(Place p)
-    {
-        var wish = new Vector2(p.X, p.Z);
-        Vector2 Around(Vector2 from, float least, Func<Vector2, bool> good) { for (var i = 0; i < 4000; i++) { var at = from + Vector2.FromAngle(i * 2.4f) * (least + 0.25f * Mathf.Sqrt(i)); if (good(at)) return at; } throw new InvalidOperationException($"No ground for {p.Id}."); }
-        Vector2 Beside(IEnumerable<(Vector2 At, float Radius)> things) { var (at, radius) = things.Where(t => t.At.DistanceTo(Land.Middle) < Land.PlayRadius - 8).MinBy(t => t.At.DistanceTo(wish)); return Around(at, radius + 0.75f, q => _world.Free(q, 0.3f)); }
-        Vector2 River(float gap) => Around(wish, 0, q => Mathf.Abs(_world.Land.NearRiver(q).Gap - gap) < 0.5f && _world.Free(q, 0.4f));
-        var found = p.On switch
-        {
-            On.Tree => Beside(_world.Trees), On.Rock => Beside(_world.Rocks), On.Bank => River(Land.RiverWidth + 2.6f), On.Water => River(Land.RiverWidth - 1.4f),
-            On.Road => Around(wish, 0, q => _world.Land.RoadGap(q) is > 2.6f and < 3.6f && _world.Free(q, 0.4f)), On.Edge => Around(wish, 0, q => Land.InField(q) is > -1.6f and < -0.5f && _world.Land.RoadGap(q) > 2 && _world.Free(q, 0.4f)),
-            _ => Around(wish, 0, q => _world.Open(q, 1)),
-        };
-        return p.On == On.Water ? new Vector3(found.X, _world.Land.NearRiver(found).Level + 0.02f, found.Y) : _world.On(found.X, found.Y);
-    }
 
     // ---- in a den ----------------------------------------------------------------
 
