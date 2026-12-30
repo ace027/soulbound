@@ -10,7 +10,7 @@ public sealed class Footing(WorldGround ground, Func<int, int, IReadOnlyList<Wor
     public const double Wades = 0.7;
     /// <summary>How far outside of a haven's walls its safe ground goes.</summary>
     private const double Outside = 3;
-    private readonly WorldPlace[] _safe = [.. ground.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Wellspring)];
+    private readonly (double X, double Z, double Radius)[] _safe = [.. ground.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Wellspring).Select(p => p.Kind == PlaceKind.Haven && p.Land == ground.Patch.Land ? ground.Home : (p.X, p.Z, p.Radius))];
 
     /// <summary>Ground that wild creatures don't enter.</summary>
     public bool Safe(double x, double z) { foreach (var p in _safe) if (Off(x - p.X, z - p.Z) < p.Radius + Outside) return true; return false; }

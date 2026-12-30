@@ -18,6 +18,8 @@ public partial class StartScreen : CanvasLayer
     private int _shownFor;
 
     public event Action<SavedGame>? Continued;
+    /// <summary>Whether what the life needs is worked out. Until then the page stays alive and says that it is loading.</summary>
+    public Func<bool> Ready { get; set; } = () => true;
     public event Action? Anew, Retried, Unsaved, Closed;
     /// <summary>The buttons on the page by their word, for the tests.</summary>
     internal Dictionary<string, Button> Buttons { get; } = [];
@@ -84,7 +86,7 @@ public partial class StartScreen : CanvasLayer
 
     public void Step(float dt)
     {
-        if (_going is { } game && ++_shownFor > 2) { Continued?.Invoke(game); return; }
+        if (_going is { } game && ++_shownFor > 2 && Ready()) { Continued?.Invoke(game); return; }
         _age += dt; var size = _back.Size; _sky.SetShaderParameter("ratio", size.X / Math.Max(1, size.Y)); _sky.SetShaderParameter("glow", 0.12f); _veil.Color = _veil.Color with { A = Mathf.Clamp(1 - _age * 1.2f, 0, 1) };
         if (_sure > 0 && (_sure -= dt) <= 0) _anew!.Text = Say("new");
     }

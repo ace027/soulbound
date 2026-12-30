@@ -59,6 +59,8 @@ public sealed partial class WorldGround
     public IReadOnlyList<Ford> Fords { get; private set; }
     /// <summary>The ground that was made by hand. The map keeps its rivers and ways out of it.</summary>
     public WorldPlace Patch { get; }
+    /// <summary>Where the town on that ground really stands, and how far its safe ground goes. Its place among <see cref="Places"/> is the middle of the whole ground instead.</summary>
+    public (double X, double Z, double Radius) Home => (Patch.X + _rules.Patch.Town[0], Patch.Z + _rules.Patch.Town[1], _rules.Patch.Town[2]);
 
     /// <summary>
     /// A seed's map in meters. Where the walk between two towns would take longer than the rules allow, the whole world is a little smaller instead.
