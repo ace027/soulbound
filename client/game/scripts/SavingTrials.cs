@@ -27,7 +27,7 @@ public partial class Main
         void AskToClose() => GetTree().Root.PropagateNotification((int)NotificationWMCloseRequest);
         void Leaves() { if (_missed > 0) { Closing.Quit(GetTree(), 1); return; } AskToClose(); }
         string Cards(BirthrightDeal deal) => string.Join(" ", deal.Options.Select(o => o.Birthright.Id));
-        async Task Continue() { await Until(() => _start is not null); await Wait(0.3); foreach (var line in _start!.Lines) GD.Print($"Start: {line}"); await Hit(_start.Buttons["continue"]); await Until(() => _start is null); }
+        async Task Continue() { await Until(() => _start is not null); await Wait(0.3); foreach (var line in _start!.Lines) GD.Print($"Start: {line}"); await Hit(_start.Buttons["continue"]); if (_landAhead is { } land) await land; await Until(() => _start is null); }   // the test's seconds run faster than real ones, and the land takes real ones
         async Task Back() { await Continue(); await Until(() => _resuming is null && _player is not null); if (_drift is null) { _camera.Look(Vector3.Zero, Vector3.One); _camera.Snap(_player!.Position, _world); } Must(_cover is null && (_drift is not null || Dungeon.Under(_player!.Position) || _camera.Pose.From is var c && c.Y > _world.Height(c.X, c.Z) && c.DistanceTo(_player.Position) < 9), "the first picture is from behind the player, above the ground"); }
         async Task Reborn() { await Until(() => _drift is { Reborn: not null }); await Wait(0.2); GD.Print($"Drawn: {_drift!.Reborn!.Race.Id}, {Cards(_drift.Soul.Deal!)}, luck {((SavedLuck)_chance).State}"); }
         var shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--saving-shots="))?[15..];
@@ -46,7 +46,7 @@ public partial class Main
                 await Continue(); await Wait(0.3); GD.Print($"Dealt: {Cards(_first!.Dealt!)}"); Must(_first.Choices.Count == 3 && _first.Page == 4, "the cards are back"); await Hit(_first.Choices[2]); await Hit(_first.Begin!); await Until(() => _first is null); await Weapon(0);
                 Must(_soul.FirstWords.Count == 3 && _fight.Life.Birthright is not null, $"born holding {_fight.Life.Birthright?.Id}, and the answers are kept"); await Wait(1); await Snap("born"); break;
 
-            // ---- a world of its own, with "--worlds" ----
+            // ---- a world of its own ----
             case "world": case "world-again":
                 await Back(); GD.Print($"World: {_fight.Life.World!.Seed:x16}, towns {string.Join(" ", _world.Wide!.Earth.Places.Where(p => p.Kind == PlaceKind.Haven).Select(p => p.Id))}, wide ground {_world.Height(1500, 900):0.000} {_world.Height(-2100, -1700):0.000}");
                 if (step == "world-again") { Must(!_moved && Math.Abs(_player!.Position.Y - _world.Height(_player.Position.X, _player.Position.Z)) < 0.8f, $"stands where it was, on the ground: {_player.Position}"); break; }
@@ -59,7 +59,7 @@ public partial class Main
                 GD.Print($"In the fight: boar {foe.Foe.Hp:0.000} HP, burning {_fight.Burning(foe.Foe)}, retreat again in {_fight.RetreatReadyIn:0.000}, me {_fight.Life.Hp:0.000} HP, {_fight.Will:0.000} Will, its blow in {foe.BlowIn:0.000}"); break;
             case "fight-again":
                 await Back(); foe = _creatures[boar]; GD.Print($"In the fight: boar {foe.Foe.Hp:0.000} HP, burning {_fight.Burning(foe.Foe)}, retreat again in {_fight.RetreatReadyIn:0.000}, me {_fight.Life.Hp:0.000} HP, {_fight.Will:0.000} Will, its blow in {foe.BlowIn:0.000}");
-                Must(_still > 0 && _stillText.Text != "", $"it says: {_stillText.Text}"); var before = Told(); await Wait(1); await Snap("still"); await Wait(1); Must(_still > 0 && Told() == before, "for two seconds nothing at all changes, on either side");
+                await Until(() => _stillText.Text != "", 1); Must(_still > 0 && _stillText.Text != "", $"it says: {_stillText.Text}"); var before = Told(); await Wait(1); await Snap("still"); await Wait(1); Must(_still > 0 && Told() == before, "for two seconds nothing at all changes, on either side");
                 Input.ParseInputEvent(new InputEventMouseMotion { Relative = new Vector2(50, 0) }); await Wait(0.2); Must(_still > 0, "looking around doesn't start it"); var at = _fight.Time; await Press(Key.Q); await Wait(0.2); Must(_still <= 0 && _fight.Time > at && _fight.InFight, "a dodge does"); break;
             case "fight-waits":
                 await Back(); await Until(() => _still <= 0, 6); at = _fight.Time; await Wait(0.3); Must(_fight.Time > at, "without a key it goes on by itself"); break;
@@ -99,7 +99,8 @@ public partial class Main
             case "wake":
                 await Continue(); await Reborn(); await Until(() => _drift!.Birthrights!.Cards[1].CanProcess()); await Hit(_drift!.Birthrights!.Cards[1]); await Wait(0.2); _drift.Wake(); await Until(() => _drift is null); await Wait(0.5);
                 if (_arming is not null) await Weapon(1); Must(_fight.Life.Belongings is not null, "and it has its things");
-                Must(_soul.Lives == 1 && _fight.Life.Birthright is not null, $"life {_soul.Lives + 1} as {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id}, counted once"); break;
+                Must(_soul.Lives == 1 && _fight.Life.Birthright is not null, $"life {_soul.Lives + 1} as {_fight.Life.Race.Id} holding {_fight.Life.Birthright?.Id}, counted once");
+                _world.Age += 2 * _world.Days.DayMinutes * 60; await Wait(0.2); _fight.Life.Quests.Board.RemoveAt(0); GD.Print($"Board: {string.Join(" ", _fight.Life.Quests.Board)}"); break;   // on a later day, with one job of the board done, the board stays as it is
 
             // ---- saves with something wrong, and a new soul ----
             case "look": await Until(() => _start is not null); await Wait(0.3); foreach (var line in _start!.Lines) GD.Print($"Start: {line}"); GD.Print($"Buttons: {string.Join(" ", _start.Buttons.Keys)}"); await Wait(0.7); await Snap("start"); break;

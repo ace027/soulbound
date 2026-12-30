@@ -21,7 +21,7 @@ public sealed class Whereabouts
     {
         _c = content; _g = ground; var patch = content.Lands.Rules.Ground.Patch; _home = content.Lands[patch.Land].Areas[(int)AreaKind.Haven];
         foreach (var p in ground.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Dungeon or PlaceKind.Outpost))
-            _places.Add(p.Id == _home ? (new(p.Id, p.Land), true, ground.Patch.X + patch.Town[0], ground.Patch.Z + patch.Town[1], patch.Town[2]) : (new(p.Id, p.Land), p.Kind == PlaceKind.Haven, p.X, p.Z, p.Radius));
+            _places.Add(p.Id == _home ? (new(p.Id, p.Land), true, ground.Home.X, ground.Home.Z, ground.Home.Radius) : (new(p.Id, p.Land), p.Kind == PlaceKind.Haven, p.X, p.Z, p.Radius));
     }
 
     private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
