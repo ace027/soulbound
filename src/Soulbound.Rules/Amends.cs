@@ -102,7 +102,7 @@ public sealed partial class LiveCombat
     /// <summary>A person was wronged. They remember it, and if it is told, their faction hears of it.</summary>
     private Wrong Wronged(PersonDef p, string kind, bool told, double? by = null, bool held = false)
     {
-        People.Remember(Life, p, kind == "promise" ? "lie" : kind); var w = new Wrong { Person = p.Id, Kind = kind, Minute = Life.ClockMinutes }; Life.Wrongs.Add(w); if (!told) return w;
+        People.Remember(Life, p, kind == "promise" ? "lie" : kind); var w = new Wrong { Person = p.Id, Kind = kind, Minute = Life.WorldMinutes }; Life.Wrongs.Add(w); if (!told) return w;
         var changed = Cost(w, p.Faction, by ?? Factions.Deeds[kind], held); w.Caught = kind is "threat" or "struck" && !held && !Alarmed && Amends.Fine(_c, w) > 0 && GuardSees?.Invoke(p) == true; Tell(changed); return w;
     }
 
@@ -161,6 +161,6 @@ public sealed partial class LiveCombat
     public void RefuseFine()
     {
         if (Fine == 0) return;
-        foreach (var w in Amends.Caught(Life).ToList()) { TakesBack(w); w.Caught = false; } Reputation.Shut(Life, Life.ClockMinutes + AmendValues.OutsideDays * Spec.Time.InGameDayRealMinutes, atLeast: false);
+        foreach (var w in Amends.Caught(Life).ToList()) { TakesBack(w); w.Caught = false; } Reputation.Shut(Life, Life.WorldMinutes + AmendValues.OutsideDays * Spec.Time.InGameDayRealMinutes, atLeast: false);
     }
 }

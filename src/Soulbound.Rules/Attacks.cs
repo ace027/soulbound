@@ -93,7 +93,7 @@ public sealed partial class LiveCombat
     /// <summary>The guards have lost the player, or have won.</summary>
     public void CalmDown() { if (!Alarmed) return; Alarmed = false; ShutOut(); }
 
-    private void ShutOut() => Reputation.Shut(Life, Life.ClockMinutes + AttackValues.OutsideDays * Spec.Time.InGameDayRealMinutes, atLeast: true);
+    private void ShutOut() => Reputation.Shut(Life, Life.WorldMinutes + AttackValues.OutsideDays * Spec.Time.InGameDayRealMinutes, atLeast: true);
 
     /// <summary>Somebody who ran has reached a guard, who has now heard of it. False if there was nothing to tell. It counts just as well when the fight ended on the way there.</summary>
     public bool TellsAGuard(Foe foe)
@@ -101,7 +101,7 @@ public sealed partial class LiveCombat
         if (foe is not { Person: { } id, Alive: true }) return false;
         var p = People.Now(Life, id); if (_foes.Contains(foe) && !_wronged.ContainsKey(foe)) { LetsGo(foe); return false; }   // no blow has landed
         if (_wronged.TryGetValue(foe, out var known)) { if (!known) Reported(p, _cameForMe.Contains(foe)); _wronged[foe] = true; }
-        var w = Life.Wrongs.FindLast(w => w.Person == id && w.Kind == "struck" && !w.Returned && Life.ClockMinutes - w.Minute < ToldWithinMinutes); if (w is not null && !Alarmed) w.Caught = Amends.Fine(_c, w) > 0;
+        var w = Life.Wrongs.FindLast(w => w.Person == id && w.Kind == "struck" && !w.Returned && Life.WorldMinutes - w.Minute < ToldWithinMinutes); if (w is not null && !Alarmed) w.Caught = Amends.Fine(_c, w) > 0;
         Leaves(foe); return w is not null;
     }
     private const double ToldWithinMinutes = 5;

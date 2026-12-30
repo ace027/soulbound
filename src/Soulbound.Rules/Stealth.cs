@@ -78,7 +78,7 @@ public sealed class UnseenTime
     /// <summary>Seconds that count toward deeds out of this long near a calm creature. <paramref name="creature"/> is that one creature, not its kind.</summary>
     public double Count(LifeState l, Foe creature, double seconds, double meters, double usual, bool hidden)
     {
-        var day = (long)(l.PlayMinutes / l.Content.Config.Spec.Time.InGameDayRealMinutes); if (day != _day) { _today.Clear(); _day = day; }
+        var day = (long)((l.PlayMinutes + l.AwayMinutes) / l.Content.Config.Spec.Time.InGameDayRealMinutes); if (day != _day) { _today.Clear(); _day = day; }
         if (!hidden || meters >= usual) return 0;
         var before = _today.GetValueOrDefault(creature); var counted = Math.Clamp(l.Content.Config.Spec.Stealth.UnseenSecondsPerCreaturePerDay - before, 0, seconds);
         _today[creature] = before + counted; return counted;

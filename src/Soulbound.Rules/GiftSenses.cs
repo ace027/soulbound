@@ -117,7 +117,7 @@ public sealed partial class GiftPowers
         if (!Woke("crossroads") || gift.Record.TookBack || q.For is not null) return choose();   // what makes up for a wrong is between the two of them
         var own = life.Belongings; var payer = Quests.Giver(life, Quests.Def(life, q)).Faction; double coin = own?.Coin ?? 0, xp = Progress(), mercy = life.Mercy; var goods = own?.Goods.ToDictionary(); var affinity = life.Lifetime.ToDictionary(x => x.Key, x => x.Value); var counters = life.Counters.ToDictionary(x => x.Key, x => x.Value); var contexts = life.ContextsSeen.ToDictionary();
         var before = life.Standings.ToDictionary(s => s.Key, s => new GiftStanding { Now = s.Value.Now, Changed = s.Value.Changed, Hurt = s.Value.Hurt, Grudge = s.Value.Grudge });
-        var made = new GiftChoice { Quest = q, Day = gift.Today, Evolutions = life.Evolutions, KindDay = life.KindDay, Payer = payer, PaidBefore = life.Quests.Paid.GetValueOrDefault(payer, -1), Minute = life.ClockMinutes };
+        var made = new GiftChoice { Quest = q, Day = gift.Today, Evolutions = life.Evolutions, KindDay = life.KindDay, Payer = payer, PaidBefore = life.Quests.Paid.GetValueOrDefault(payer, -1), Minute = life.WorldMinutes };
         if (choose() is not { How: QuestEnding.Finished } end) return null;
         made.Coin = (int)((own?.Coin ?? 0) - coin); made.Xp = Progress() - xp; made.Mercy = life.Mercy - mercy; made.PaidThen = life.Quests.Paid.GetValueOrDefault(payer, -1);
         foreach (var (id, count) in own?.Goods ?? []) if (count - goods!.GetValueOrDefault(id) is > 0 and var more) made.Goods[id] = more;
