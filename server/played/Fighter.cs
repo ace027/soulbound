@@ -3,7 +3,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Grow }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
 /// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
@@ -167,7 +167,7 @@ public sealed class Fighter : IRival
         double Fair(double at) => Math.Clamp(double.IsFinite(at) ? at : arrived, arrived - Patience, arrived);
         // An honest message has every press until the moment it speaks of, so nothing new can be older than the message before.
         _lastPress = Math.Max(_lastPress, _heardUntil);
-        foreach (var p in presses) if (p.Number == LastInput + 1) { LastInput++; _lastPress = Math.Max(_lastPress, Fair(p.At)); _presses.Add((_lastPress, p with { At = _lastPress })); }
+        foreach (var p in presses) if (p.Number == LastInput + 1) { LastInput++; UsedAt = _region.Now; _lastPress = Math.Max(_lastPress, Fair(p.At)); _presses.Add((_lastPress, p with { At = _lastPress })); }
         _heardUntil = Math.Max(_heardUntil, Fair(now.At)); if (moved == Moved && float.IsFinite(now.Place.X + now.Place.Y + now.Yaw) && !float.IsInfinity(now.Height)) _steps.Enqueue(now with { At = _heardUntil });
     }
 
@@ -175,7 +175,7 @@ public sealed class Fighter : IRival
     /// <param name="anew">With a game that has just started and counts its presses from 1.</param>
     internal void Hold(bool anew)
     {
-        if (anew) { _presses.Clear(); _steps.Clear(); LastInput = 0; Moved++; }
+        if (anew) { _presses.Clear(); _steps.Clear(); LastInput = 0; Moved++; UsedAt = _region.Now; }
         Adrift = false; if (Here || Over) return;
         if (Fight.Fallen) Fight.PassedWhileAway(_region.Now - _goneSince);   // a fallen body keeps its real hour, and nobody heals by going away
         Known = _heardUntil = _lastPress = _region.Now; Here = true; _been.Clear(); _been.Add(Stands(At, Yaw));
@@ -184,8 +184,14 @@ public sealed class Fighter : IRival
     /// <summary>The connection is lost.</summary>
     internal void LetGo() { if (Adrift) return; Adrift = true; _adriftSince = _region.Now; _presses.Add((_region.Now, new Input(0, Press.GuardDown, _region.Now))); Velocity = Vector2.Zero; }
 
-    /// <summary>Whether a body nobody holds goes away now: when its fight is over, or after a minute.</summary>
-    internal bool Leaves(double after) => Here && Adrift && (_region.Now - _adriftSince >= after || !Fight.InFight && !_region.Beasts.Exists(b => b.Angry && b.Target == this) && _coming.Count == 0);
+    /// <summary>Whether a body nobody holds goes away now: after a minute in a fight, after ten seconds in peace, and at once where it is safe.</summary>
+    internal bool Leaves()
+    {
+        if (!Here || !Adrift) return false; var gone = _region.Now - _adriftSince; if (gone >= PlayedRegion.AdriftSeconds) return true;
+        return (gone >= PlayedRegion.PeaceSeconds || _region.Map.Shelter(At)) && !Fight.InFight && _coming.Count == 0 && !_region.Beasts.Exists(b => b.Angry && b.Target == this);
+    }
+    /// <summary>When the player last pressed something, in the region's time.</summary>
+    public double UsedAt { get; private set; }
     internal void Leave() { _region.Snares.Leaves(this); Here = false; _goneSince = _region.Now; _coming.Clear(); _swing = null; _strike = null; _flying.Clear(); _helping = null; }
 
     /// <summary>For the tests: they have done what the first open form asks for.</summary>
@@ -348,6 +354,7 @@ public sealed class Fighter : IRival
             case Press.Evolve: worked = MayChange; if (worked) { Do(() => worked = Fight.Evolve(p.Skill) is not null); if (worked) { _becomesUntil = _region.Now + BecomesSeconds; _becomesAt = At; _region.Evolved(this); } } break;
             case Press.Grow: worked = Calm; if (worked) { string? into = null; Do(() => into = Fight.Grow(p.Skill)); worked = into is not null; if (worked) _region.Grew(this, p.Skill, into!); } break;
             case Press.LetGo: Fight.LetGo(); break;
+            case Press.Awake: break;
             case Press.Call: if (Fight.Fallen && Known >= _callsAgain) { _callsAgain = Known + CallSeconds; _region.Calls(this); } break;
             case Press.Help:
                 var who = _region.Fighters.Find(f => f.Number == p.Other); worked = who is not null && Reaches(who); if (worked) { _helping = (who!, Known + HelpSeconds); Shows(Doing.Help); }

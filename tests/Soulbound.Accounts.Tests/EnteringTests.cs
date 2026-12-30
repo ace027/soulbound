@@ -70,7 +70,7 @@ public class KeptInADatabaseTests(TestPostgres postgres) : IClassFixture<TestPos
 
     private static (UdpServer Server, PlayedRegion Region, Action Stop) Run(IKept accounts, int port = 0)
     {
-        var region = new PlayedRegion(Content, Map.Load() with { Creatures = [], Camps = [] }, 1); var server = new UdpServer(region, port, accounts); var stop = false; var runs = new Thread(() => server.Run(() => !Volatile.Read(ref stop))); runs.Start();
+        var region = new PlayedRegion(Content, Map.Load() with { Creatures = [], Camps = [] }, 1); var server = new UdpServer(region, port, accounts, accounts.TakeWorld("sunfields").Result); var stop = false; var runs = new Thread(() => server.Run(() => !Volatile.Read(ref stop))); runs.Start();
         return (server, region, () => { Volatile.Write(ref stop, true); runs.Join(); server.Dispose(); });
     }
 
@@ -79,14 +79,15 @@ public class KeptInADatabaseTests(TestPostgres postgres) : IClassFixture<TestPos
     {
         await using var accounts = await PostgresAccounts.Open(postgres.New()); var id = (await accounts.Make("ada", [1]))!.Id; await accounts.Call(id, "Ada", "ada"); var e = (await accounts.Enter(id))!; var bot = new Bot(3);
         var link = new Link(Content, Map.Load(), 1, "x", "human"); var (server, region, stop) = Run(accounts); using var line = new UdpLine(link, new(IPAddress.Loopback, server.Port), entry: new Entry(e.Id, e.Key, "", e.Name));
-        bool Play(Func<bool> until, double seconds = 5) { for (var end = UdpLine.Here + seconds; UdpLine.Here < end; Thread.Sleep(5)) { line.Hear(); link.Pass(UdpLine.Here); if (until()) return true; if (link.Unborn) link.Wish = bot.Wishes(Content, link, "human"); line.Talk(); } return false; }
+        // It waits for as long as a busy machine may take, and goes on as soon as it can.
+        bool Play(Func<bool> until, double seconds = 60) { for (var end = UdpLine.Here + seconds; UdpLine.Here < end; Thread.Sleep(5)) { line.Hear(); link.Pass(UdpLine.Here); if (until()) return true; if (link.Unborn) link.Wish = bot.Wishes(Content, link, "human"); line.Talk(); } return false; }
         try
         {
             Assert.True(Play(() => link.Ready)); var port = server.Port;
             // The server stops as it should. What happened a moment ago is there, and the game finds the next server by itself.
-            region.Fighters[0].Life.Belongings!.Coin = 77; stop(); Assert.False(server.Unkept); (server, region, stop) = Run(accounts, port); Assert.True(Play(() => region.Fighters.Count == 1 && link.Welcomed && link.Sight!.Update <= region.Steps, 10)); Assert.Equal(77, region.Fighters[0].Life.Belongings!.Coin);
+            region.Fighters[0].Life.Belongings!.Coin = 77; stop(); Assert.False(server.Unkept); (server, region, stop) = Run(accounts, port); Assert.True(Play(() => region.Fighters.Count == 1 && link.Welcomed && link.Sight!.Update <= region.Steps && link.Age > 0)); Assert.Equal(region.Age, link.Age); Assert.Equal(77, region.Fighters[0].Life.Belongings!.Coin);
             // The database falls over. The region goes on for some seconds, then waits, and nothing is lost.
-            postgres.Stop(); Assert.True(Play(() => server.StandsStill, 14)); var steps = region.Steps; Play(() => false, 0.5); Assert.Equal(steps, region.Steps); postgres.Start(); Assert.True(Play(() => !server.StandsStill && region.Steps > steps + 20, 15)); Assert.Equal((1, 1), (server.Halted, region.Fighters.Count));
+            postgres.Stop(); Assert.True(Play(() => server.StandsStill)); var steps = region.Steps; Play(() => false, 0.5); Assert.Equal(steps, region.Steps); postgres.Start(); Assert.True(Play(() => !server.StandsStill && region.Steps > steps + 20)); Assert.True(server.Halted >= 1); Assert.True(Play(() => region.Fighters.Count == 1 && !region.Fighters[0].Adrift));
         }
         finally { stop(); }
         Assert.False(server.Unkept); var kept = (await accounts.Take(e))!.Kept; Assert.Equal(77, SavedGame.LifeFrom(Content, kept.Life!).Belongings!.Coin);

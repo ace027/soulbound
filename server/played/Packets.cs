@@ -110,7 +110,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, uint 
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 9;
+    public const byte Format = 10;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
@@ -169,7 +169,8 @@ public static class Packets
     /// <summary>Nobody here has this key.</summary>
     public static byte[] Unknown(uint key) => Make(PacketKind.Unknown, w => w.Write(key));
 
-    public static byte[] Welcome(uint key, byte you) => Make(PacketKind.Welcome, w => { w.Write(key); w.Write(you); });
+    /// <param name="age">How old the world was when the region's time began, for its hour and weather.</param>
+    public static byte[] Welcome(uint key, byte you, double age) => Make(PacketKind.Welcome, w => { w.Write(key); w.Write(you); w.Write(age); });
 
     /// <param name="events">The events that wait, oldest first, already as bytes. As many as fit go along.</param>
     public static byte[] State(uint key, Sight s, Own own, IEnumerable<byte[]> events, out List<int> sent)

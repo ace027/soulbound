@@ -50,7 +50,7 @@ Whoever did at least 20% of all damage to a creature gets its whole experience a
 
 ## Losing the connection
 
-After a second of silence the body is nobody's. It stays and can be hit until its fight is over, for a minute at most, then it is gone until its player returns. Whoever comes back gets the same body, hurt as it was. A fallen body keeps its real hour. A game that crashed knows nothing, so it hears its whole life again.
+After a second of silence the body is nobody's. It stays and can be hit until its fight is over, for a minute at most, and for ten seconds without a fight. In the town and at the shrine it leaves at once. Then it is gone until its player returns. Whoever comes back gets the same body, hurt as it was. A fallen body keeps its real hour. A game that crashed knows nothing, so it hears its whole life again.
 
 Someone who has fallen can be helped up by the other one: stand within 2 m for a second. It takes a Revival potion, and everybody begins with one here.
 
@@ -99,7 +99,6 @@ python3 server/played-server/run-errands-test.py --godot $GODOT
 What isn't right yet:
 
 - There are no townspeople here, so the stall outside the gate is always minded, and no price depends on what a player did to somebody.
-- What only one can pick is there again when the region starts anew. That comes with the world's time, a later step of this part.
 - Chests and the dungeon come with part 5.
 
 ## Evolving, falling, the Drift and the next birth
@@ -124,6 +123,29 @@ What isn't right yet:
 
 - Another player's body doesn't show the change itself, only that they have a new stage afterwards.
 - Nobody is told of somebody's death beyond the call for help. The Chronicle for everybody comes with several worlds.
+
+## The time of the world
+
+The world goes on whether anybody is there or not, and even while no server runs it. `Worlds.cs` says what is kept.
+
+- **Its age** is real time since it was made. The hour, the moon and the weather follow from that. The server tells it to each game in its welcome, so every screen shows the same sky.
+- **Creatures** that were beaten stay away for 10 real minutes, Elites for 20 and Champions for 40 (`data/areas.json`). With more than four players there, the time is divided by how many times more they are, but it is never less than 3, 6 and 12 minutes. Which creatures are away, and the raiders' snares that are gone, are written every 5 seconds. All others are at home and well when a server starts.
+- **What only one can pick** is written in the same step as the soul that picked it. So it is never there twice and never lost, whatever moment the server is killed at.
+- **One world, one server.** Whoever takes a world is the only one who can write it. A server that was there before finds that out within 5 seconds and stops.
+- **Whoever presses nothing for an hour** is signed out, and their game says why. Walking, writing and turning pages all count.
+
+The open test without accounts keeps no world. It begins anew each time, and its creatures are back after seconds. `--quick 1` gives that to a server with accounts too, and `--idle 30` signs people out after 30 seconds, both to try things.
+
+`WorldTimeTests.cs` kills the server at 40 moments around a rare find. With the real programs, in about a minute:
+
+```
+python3 server/played-server/run-world-test.py --godot $GODOT
+```
+
+What isn't right yet:
+
+- What may happen "once a day" to a life still follows the life's own clock, which stands still while its player is away. The world's own day for that comes with people and quests, in part 5.
+- Creatures come back one by one and even in sight. Whole groups that return unseen come with the large world, in part 7.
 
 ## The map
 

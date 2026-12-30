@@ -45,6 +45,7 @@ public sealed partial class PassingAccounts(TimeSpan? entryLasts = null) : IKept
     private readonly Lock _one = new();
     private readonly List<Row> _rows = [];
     private readonly HashSet<string> _never = [];
+    private readonly Dictionary<string, HeldWorld> _worlds = [];
     private long _made;
 
     private Row? By(Guid id) => _rows.Find(r => r.Id == id);
@@ -63,7 +64,13 @@ public sealed partial class PassingAccounts(TimeSpan? entryLasts = null) : IKept
     public Task Leave(Guid account) => Do(() => { if (By(account) is { } r) r.Entry = null; return 0; });
     public Task<Entered?> Look(ulong entry) => Do(() => _rows.Find(r => r.Entry?.Id == entry) is { } r && DateTime.UtcNow - r.At < (entryLasts ?? Entries.Last) ? r.Entry : null);
     public Task<HeldSoul?> Take(Entered who) => Do(() => By(who.Account) is { } r && r.Entry?.Made == who.Made ? new HeldSoul(who.Account, r.HeldBy = ++_made, r.Kept) : null);
-    public Task<bool> Keep(HeldSoul held, KeptSoul now) => Do(() => { if (By(held.Account) is not { } r || r.HeldBy != held.Hold) return false; r.Kept = now; return true; });
+    public Task<bool> Keep(HeldSoul held, KeptSoul now, HeldWorld? from = null, IReadOnlyList<TakenThing>? taken = null) => Do(() =>
+    {
+        if (By(held.Account) is not { } r || r.HeldBy != held.Hold || from is not null && _worlds[from.Name].Hold != from.Hold) return false;
+        r.Kept = now; if (from is not null && taken is not null) _worlds[from.Name] = _worlds[from.Name] with { Finds = [.. _worlds[from.Name].Finds.Where(f => !taken.Any(t => t.Place == f.Place)), .. taken] }; return true;
+    });
+    public Task<HeldWorld> TakeWorld(string name) => Do(() => { var w = _worlds.GetValueOrDefault(name) ?? new(name, 0, DateTime.UtcNow, null, []); return _worlds[name] = w with { Hold = ++_made, Finds = [.. w.Finds.Where(f => f.Back > DateTime.UtcNow)] }; });
+    public Task<bool> KeepWorld(HeldWorld held, byte[] state) => Do(() => { if (_worlds[held.Name].Hold != held.Hold) return false; _worlds[held.Name] = _worlds[held.Name] with { State = state }; return true; });
     public Task<bool> Unname(string key) => Do(() => { if (_rows.Find(r => r.Key == key) is not { } r) return false; _never.Add(key); r.Name = r.Key = null; r.Entry = null; return true; });
     public Task<bool> Delete(string signIn) => Do(() => { if (_rows.Find(r => r.SignIn == signIn) is not { } r) return false; _rows.Remove(r); Forget(r.Id); return true; });
 }

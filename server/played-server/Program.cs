@@ -14,10 +14,11 @@ using Soulbound.Server;
 // "--coin 40" gives it coin, and "--at 31,250" lets it begin there: beside the stalls, for example.
 // "--ripe 8" gives everybody at 8 s what the first open form asks for, to see them evolve.
 // "--fell 15" lets everybody fall down dead every 15 s, to see many lives in a short time.
+// "--quick 1" brings beaten creatures back after seconds instead of minutes, "--idle 30" signs out whoever pressed nothing for 30 s instead of an hour.
 // "--weaken 20" leaves the first player 1 health at 20 s, to see a fall.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var map = Map.Load(); if (opts.GetValueOrDefault("at")?.Split(',').Select(float.Parse).ToArray() is [var x, var z]) map = map with { Start = new(x, z) };
-var region = new PlayedRegion(ContentSet.Load(Machine.DataDir()), map, ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries), Coin = int.Parse(opts.GetValueOrDefault("coin", "0")) };
+var region = new PlayedRegion(ContentSet.Load(Machine.DataDir()), map, ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries), Coin = int.Parse(opts.GetValueOrDefault("coin", "0")), RealReturns = (opts.ContainsKey("gate") || opts.ContainsKey("database")) && !opts.ContainsKey("quick"), IdleSeconds = double.Parse(opts.GetValueOrDefault("idle", "3600")) };
 try { region.NewLife("human"); } catch (ArgumentException e) { Console.Error.WriteLine($"--also: {e.Message}"); return 2; }   // else nobody could join, and nothing would say why
 // What the program does for the first time has to be compiled, which can hold everybody up for a twentieth of a second. So it plays a few made-up fights before anybody can join.
 var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -27,8 +28,11 @@ Console.WriteLine($"Warmed up in {clock.Elapsed.TotalSeconds:0.0} s.");
 for (var i = 0; i < 2; i++) GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true); System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
 var data = Machine.DataDir(); var signIn = opts.ContainsKey("gate") || opts.ContainsKey("database");
 IKept? accounts = !signIn ? null : opts.GetValueOrDefault("database") is { } where ? await PostgresAccounts.Open(where) : new PassingAccounts();
-using var server = new UdpServer(region, int.Parse(opts.GetValueOrDefault("port", "7777")), accounts); var stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
+// Whoever ran this world before can't write it any more from here on, and stops.
+var world = accounts is null ? null : await accounts.TakeWorld("sunfields");
+using var server = new UdpServer(region, int.Parse(opts.GetValueOrDefault("port", "7777")), accounts, world); var stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
 Console.WriteLine($"The Sunfields for two, on 127.0.0.1:{server.Port}. Nobody outside this machine can join. Ctrl+C ends it, and {(accounts is PostgresAccounts ? "everybody's life is kept in the database" : "nothing is kept")}.");
+if (world is not null) Console.WriteLine($"The world is {region.Age:0} s old, {region.Beasts.Count(b => !b.Foe.Alive)} creatures are away, and {world.Finds.Count} things that are there once are taken.");
 Action<(Guid, float, float)[]>? stand = null; var state = opts.GetValueOrDefault("state") ?? GateLine.Folder;
 if (accounts is not null && opts.GetValueOrDefault("gate") is { } door)
 {
@@ -47,6 +51,7 @@ var t = server.Run(() => !stop && (seconds <= 0 || region.Now < seconds), () =>
     if (weaken > 0 && region.Now >= weaken && region.Fighters is [{ Fight.InFight: true } first, ..]) { first.Life.Hp = 1; weaken = 0; }
     var now = region.Fighters.Count(f => f.Adrift && !f.Gone); if (now != adrift) Console.WriteLine($"{region.Now:0.0} s: {(now > adrift ? "somebody lost the connection" : "somebody is back")}"); adrift = now;
 });
+if (server.Host.WorldLost) Console.WriteLine("Another server has taken this world, so this one has stopped.");
 string Mark(bool good) => good ? "pass" : "**miss**";
 var report = $"""
     # Two players in the Sunfields: the server on a real network
