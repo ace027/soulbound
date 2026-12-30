@@ -15,6 +15,8 @@ public sealed partial class Doors : Node3D
     public sealed record Door(WorldPlace Place, Vector2 At, Vector3 Front, float Yaw);
 
     private readonly List<Door> _all = [];
+    private readonly List<WorldPlace> _waiting = [];
+    private readonly Dictionary<string, Node3D> _grown = [];
     private readonly Dictionary<string, DungeonPlan> _plans = [];
     private World _world = null!;
     private ContentSet _content = null!;
@@ -23,14 +25,30 @@ public sealed partial class Doors : Node3D
     public void Setup(World world, ContentSet content)
     {
         _world = world; _content = content; if (world.Wide is not { } land) return;
-        foreach (var p in land.Earth.Places.Where(DungeonPlan.HasDoor))
-        {
-            var (fx, fz) = DungeonPlan.Faces(land.Earth, p); var at = land.Here(p.X, p.Z); var yaw = Mathf.Atan2((float)fx, (float)fz); var way = new Vector2((float)fx, (float)fz);
-            var front = at + way * (p.Kind == PlaceKind.Dungeon ? -2.4f : 2.2f);   // the ruin's door stands at its far end, and one walks between the columns to it
-            if (p.Kind == PlaceKind.Dungeon) { var (node, _) = world.Masonry.Raise(this, "ruin"); node.Position = new Vector3(at.X, world.Height(at.X, at.Y) + 0.05f, at.Y); node.Rotation = new Vector3(0, yaw, 0); }
-            else { var node = new Node3D(); AddChild(node); node.Position = new Vector3(at.X, Masonry.Lowest(world, at, 3), at.Y); node.Rotation = new Vector3(0, yaw, 0); Mouth(node); }
-            _all.Add(new Door(p, at, new Vector3(front.X, world.Height(front.X, front.Y) + (p.Kind == PlaceKind.Dungeon ? 0.4f : 0), front.Y), yaw));
-        }
+        foreach (var p in land.Earth.Places.Where(DungeonPlan.HasDoor)) if (p.Kind == PlaceKind.Knot) _waiting.Add(p); else Raise(p);
+    }
+
+    private void Raise(WorldPlace p)
+    {
+        var land = _world.Wide!; var ruin = p.Kind is PlaceKind.Dungeon or PlaceKind.Knot; var (fx, fz) = DungeonPlan.Faces(land.Earth, p); var at = land.Here(p.X, p.Z); var yaw = Mathf.Atan2((float)fx, (float)fz); var way = new Vector2((float)fx, (float)fz);
+        var front = at + way * (ruin ? -2.4f : 2.2f); Node3D node;   // the ruin's door stands at its far end, and one walks between the columns to it
+        if (ruin) { (node, _) = _world.Masonry.Raise(this, "ruin"); node.Position = new Vector3(at.X, _world.Height(at.X, at.Y) + 0.05f, at.Y); node.Rotation = new Vector3(0, yaw, 0); }
+        else { node = new Node3D(); AddChild(node); node.Position = new Vector3(at.X, Masonry.Lowest(_world, at, 3), at.Y); node.Rotation = new Vector3(0, yaw, 0); Mouth(node); }
+        _all.Add(new Door(p, at, new Vector3(front.X, _world.Height(front.X, front.Y) + (ruin ? 0.4f : 0), front.Y), yaw)); if (p.Kind == PlaceKind.Knot) _grown[p.Id] = node;
+    }
+
+    /// <summary>Nobody sees a ruin come out of the ground: it waits until the player is this far away.</summary>
+    private const float Unseen = 160;
+
+    /// <summary>Raise the ruin of one core that has grown since, away from the player.</summary>
+    public void Grow(Cores cores, double age, Vector3 player) { var next = _waiting.FindIndex(p => cores.Stands(p, age) && _world.Wide!.Here(p.X, p.Z).DistanceTo(new Vector2(player.X, player.Z)) > Unseen); if (next < 0) return; var p = _waiting[next]; _waiting.RemoveAt(next); Raise(p); }
+
+    /// <summary>Have the ruins of exactly those cores that have grown at this age: for a life that comes back.</summary>
+    /// <param name="inside">The one that the player is in, or null.</param>
+    public void GrowAll(Cores cores, double age, string? inside = null)
+    {
+        foreach (var d in _all.Where(d => _grown.ContainsKey(d.Place.Id) && d.Place.Id != inside && !cores.Stands(d.Place, age)).ToList()) { _all.Remove(d); _grown.Remove(d.Place.Id, out var node); node!.QueueFree(); _waiting.Add(d.Place); }
+        foreach (var p in _waiting.Where(p => p.Id == inside || cores.Stands(p, age)).ToList()) { _waiting.Remove(p); Raise(p); }
     }
 
     /// <summary>The door this spot is in front of.</summary>

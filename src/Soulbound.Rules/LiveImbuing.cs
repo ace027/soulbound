@@ -65,7 +65,7 @@ public sealed partial class LiveCombat
 
     /// <summary>A spell was used and did what it does: practice for a caster, and nothing for whoever only holds an item.</summary>
     private void Used(string id, bool fromItem, bool finished = false) { if (!fromItem) CountUse(id, finished); }
-    private void MagicDone(bool fromItem) { if (fromItem) _result.UsedCharge = true; else _result.UsedMagic = true; }
+    private void MagicDone(bool fromItem) { if (fromItem) { _result.UsedCharge = true; GiftOtherwise(); } else _result.UsedMagic = true; }
 
     // ---- filling them again ---------------------------------------------------------------------------
 
