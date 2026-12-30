@@ -100,7 +100,7 @@ public sealed partial class LiveCombat
         BeginBlow(); return CurrentSwing = new Swing(step, seconds, share) { Power = power * part, Shot = Range > 0, Staggers = last && Weapon.LastBlowStaggers, Bleeds = last ? Weapon.LastBlowBleeds : 0, Answers = TakeAnswer() };
     }
 
-    /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once. <paramref name="offFace"/> is how many degrees from the way it faces the blow comes: 0 is from the front, 180 from behind.</summary>
+    /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once. <paramref name="offFace"/> is how many degrees around from the way it faces the blow comes: 0 is from the front, 180 from behind, 90 and -90 from its two sides.</summary>
     public double SwingLands(Foe foe, double offFace = 0)
     {
         return Fallen || !foe.Alive || CurrentSwing is not { Shot: false } swing || Time > _busyUntil ? 0 : Lands(swing, foe, offFace);
@@ -144,7 +144,7 @@ public sealed partial class LiveCombat
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * _own.Deals(Status) * Adds(foe, physical);
         if (JustGaveUp(foe) || OthersDecide(foe)) return 0;
-        if (!lingers) damage *= Critical(foe, critical, shot);
+        if (!lingers) { damage *= Critical(foe, critical, shot, physical ? offFace : null); CountCritical(foe, physical, offFace); FindsOut(foe, true); }
         if (!lingers) DoesHarm();
         foe.Hp -= damage; Remembers(foe); Wake(foe);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
@@ -197,7 +197,14 @@ public sealed partial class LiveCombat
     public void Engage(Foe foe) { if (!foe.Alive || Fallen) return; ComesForMe(foe); Join(foe, attacks: true); _caught = null; }
 
     /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing. A guard works against spells and spirits as well, but only melee blows teach Parry or can be answered with it.</summary>
-    public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true, bool meant = true, bool breath = false) => Strikes(foe, reaches, melee, meant, null, breath);
+    public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true, bool meant = true, bool breath = false) => Teaches(foe, meant, Strikes(foe, reaches, melee, meant, null, breath));
+
+    /// <summary>What a blow that came tells the senses, a boss's as any other: whoever stopped or dodged the first one of somebody in hiding has found them out.</summary>
+    private Blow? Teaches(Foe foe, bool meant, Blow? blow)
+    {
+        if (blow is { } came && meant) { FindsOut(foe, came.Outcome is BlowOutcome.Dodged or BlowOutcome.PerfectDodge or BlowOutcome.Parried or BlowOutcome.Blocked); if (InEarnest(foe)) Practised(s => s.BlowsShowSooner > 0); }
+        return blow;
+    }
 
     private Blow? Strikes(Foe foe, bool reaches, bool melee, bool meant, BossBlow? boss, bool breath = false)
     {

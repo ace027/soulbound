@@ -8,7 +8,7 @@ public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
-/// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing. For <see cref="EventKind.Loosed"/>, that and how far it flies, how high it begins and how it rises. For <see cref="EventKind.Moved"/>, why no body can have gone where theirs did. For <see cref="EventKind.Land"/>, the danger of the land that <see cref="Omen"/> Who speaks of, where it was seen coming (A, B), and when it comes or what it took (C). For <see cref="EventKind.Paid"/>, what was learned, and "old>new" for a skill that grew.</param>
+/// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing. For <see cref="EventKind.Loosed"/>, that and how far it flies, how high it begins and how it rises. For <see cref="EventKind.Moved"/>, why no body can have gone where theirs did. For <see cref="EventKind.Land"/>, the danger of the land that <see cref="Omen"/> Who speaks of, where it was seen coming (A, B), and when it comes or what it took (C). For <see cref="EventKind.Paid"/>, what was learned, "old>new" for a skill that grew, and "old?new" for one that would, if the player says yes. <see cref="EventKind.Learned"/> says it the same way.</param>
 /// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are. For <see cref="EventKind.Pile"/> and <see cref="EventKind.Found"/>, things. For <see cref="EventKind.Soul"/>, the saved soul. For <see cref="EventKind.Over"/>, an <see cref="Ended"/> life, and for <see cref="EventKind.Drawn"/>, the next one, see <see cref="Played.Drawn"/>.</param>
 /// <param name="Part">Which part of many this is, when things need more than one event.</param>
 public readonly record struct Event(EventKind Kind, int Who, float A = 0, float B = 0, float C = 0, string Text = "", ReadOnlyMemory<byte> Bytes = default, byte Part = 0, byte Parts = 0)
@@ -111,6 +111,8 @@ public sealed class PlayedRegion
 
     /// <summary>"held:ember_bolt" sets that spell into the weapon, on the first place of the skill bar.</summary>
     public const string Held = "held:";
+    /// <summary>"ready:power_strike" gives that skill at its full mastery and used, ready to become another one.</summary>
+    public const string Ripe = "ready:";
     public LifeState NewLife(string race)
     {
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
@@ -124,7 +126,8 @@ public sealed class PlayedRegion
             else if (Content.Quests.ById.ContainsKey(id)) life.Quests.Held.Add(new HeldQuest { Id = id });
             else if (Outfit.FirstWeapons(Content).Find(g => g.Kind == id) is { } weapon) life.Belongings.Main = weapon;
             else if (id.StartsWith(Held) && Content.WeaveOf(id[Held.Length..]) is not null) { Imbued.Give(life.Belongings.Main!, id[Held.Length..], "crystal", Content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
-            else throw new ArgumentException($"{id} is no skill, birthright, quest, material, thing to use, first weapon or \"held:\" with a spell");
+            else if (id.StartsWith(Ripe) && Content.Skills.ContainsKey(id[Ripe.Length..])) { life.Skills[id[Ripe.Length..]] = new SkillState { Id = id[Ripe.Length..], Level = 10, Points = 1e6, UsesGroup = 1, LastUsedMinute = life.ClockMinutes }; life.Growth.Finishers[id[Ripe.Length..]] = 2; }
+            else throw new ArgumentException($"{id} is no skill, birthright, quest, material, thing to use, first weapon, \"held:\" with a spell or \"ready:\" with a skill");
         return life;
     }
 
@@ -149,7 +152,7 @@ public sealed class PlayedRegion
         if (stay is not null) { Keeper.Load(Content, stay.Fight, SavedGame.PlayFormat, fight.Keep); fight.Alone(); fight.GatherTraps(); fight.PassedWhileAway((now - stay.At).TotalSeconds); }
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
-        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + 1.5f * new Vector2(number % 4, -(number / 4)) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0) { Came = (byte)_came }; fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); stay?.Hold(Content, f.Holds, Now, now);
+        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + 1.5f * new Vector2(number % 4, -(number / 4)) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0) { Came = (byte)_came }; fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); fight.TellsApart = foe => (Beasts.Find(b => b.Foe == foe)?.Number ?? 0, f.Known); stay?.Hold(Content, f.Holds, Now, now);
         if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Companions.Joined(f); Quests.Joined(f); Joined?.Invoke(f); return f;
     }
 
@@ -180,7 +183,17 @@ public sealed class PlayedRegion
 
     // ---- blows ---------------------------------------------------------------------------
 
-    internal void Launch(Falling blow) { Companions.Struck(blow.By); _falling.Add(blow); foreach (var f in Fighters) f.Await(blow); }
+    internal void Launch(Falling blow)
+    {
+        Companions.Struck(blow.By); _falling.Add(blow); foreach (var f in Fighters) f.Await(blow);
+        if (!blow.Move.Melee && LiveCombat.Casts(blow.By.Foe)) SpellSeen(blow.By.Foe, blow.By.Feet + new Vector3(0, blow.By.Kind.Middle, 0));
+    }
+
+    /// <summary>Somebody let a spell go. Whoever stands near enough and sees it has witnessed it.</summary>
+    private void SpellSeen(object who, Vector3 from)
+    {
+        foreach (var f in Fighters) if (f != who && f.Here && !f.Adrift && Vector3.Distance(f.Feet, from) is var far && far <= Content.Config.Assumed.Senses.WitnessMeters && Map.Land.Clear(f.Feet + new Vector3(0, 1.6f, 0), from)) f.Fight.SpellGoesOff(who, far);
+    }
 
     /// <summary>A creature was thrown off balance at a moment. A blade that would have landed later doesn't, for everyone who is still waiting for it. A spell already in the air does.</summary>
     internal void Stop(Beast b, double at) { foreach (var f in _falling) if (f.By == b && f.At > at && f.Move.Melee) f.Stopped = true; }
@@ -320,7 +333,7 @@ public sealed class PlayedRegion
     public void Over(Fighter f, EncounterSummary end)
     {
         Journal.Add(new(Now, What.Over, -1, 0, f.Number, end.Xp, end.Kills, end.Loot.Coin));
-        Tell(f, new Event(EventKind.Paid, end.Kills, (float)end.Xp, end.Loot.Coin, end.LevelsGained, string.Join(',', end.NewSkills.Concat(end.EvolvedSkills.Select(id => $"{f.Life.Growth.UsedUp.First(u => u.Value.Into == id).Key}>{id}"))))); var things = new Find(); things.Add(end.Loot); things.Coin = 0; Grounds.Found(f, Finding.Loot, "", things, end.TooHeavy);
+        Tell(f, new Event(EventKind.Paid, end.Kills, (float)end.Xp, end.Loot.Coin, end.LevelsGained, string.Join(',', end.NewSkills.Concat(end.EvolvedSkills.Select(id => $"{f.Life.Growth.UsedUp.First(u => u.Value.Into == id).Key}>{id}")).Concat(end.Offers.Select(o => $"{o.From}?{o.To}"))))); var things = new Find(); things.Add(end.Loot); things.Coin = 0; Grounds.Found(f, Finding.Loot, "", things, end.TooHeavy);
     }
 
     internal void Raised(Fighter f, Fighter by)
@@ -328,6 +341,9 @@ public sealed class PlayedRegion
         Journal.Add(new(Now, What.Raised, -1, 0, f.Number, by.Number));
         foreach (var each in new[] { f, by }) Tell(each, new Event(EventKind.Raised, f.Number, by.Number));
     }
+
+    /// <summary>A skill became another one, because its player said yes.</summary>
+    internal void Grew(Fighter f, string from, string to) { Tell(f, new Event(EventKind.Learned, 0, Text: $"{from}>{to}")); Tell(f, new Event(EventKind.Life, 0)); }
 
     /// <summary>A body has become something new. Others see it by themselves.</summary>
     internal void Evolved(Fighter f) => Tell(f, new Event(EventKind.Life, 0));
@@ -356,6 +372,7 @@ public sealed class PlayedRegion
     /// <summary>A spell or an arrow left somebody's hand. Whoever is near enough sees it fly.</summary>
     internal void Shows(Fighter by, string skill, Vector3 from, Vector3 way, Beast? to, float meters)
     {
+        if (Content.Skills.GetValueOrDefault(skill) is { System: "magic" }) SpellSeen(by, from);
         foreach (var f in Fighters) if (f != by && f.Here && !f.Adrift && Vector3.Distance(f.Feet, from) < SeenMeters) Tell(f, new Event(EventKind.Loosed, by.Number | (to?.Number + 1 ?? 0) << 8, from.X, from.Z, Space.YawTo(way), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{skill} {meters:0} {from.Y:0.00} {way.Y:0.000}")));
     }
     private const float SeenMeters = 70;
