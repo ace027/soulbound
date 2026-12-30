@@ -193,6 +193,8 @@ public sealed class ContentSet
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SpellPlan?> _grown = new();
     /// <summary>What a spell does that another one grew into. Its numbers stand with the general skills. Null for any other skill.</summary>
     public SpellPlan? GrownSpell(string id) => _grown.GetOrAdd(id, _ => Skills[id] is { Category: "active", System: "magic", Weave: null, Tier: not "basic" } && GeneralSkills.ById.GetValueOrDefault(id) is { Weave: not null } def ? Rules.GeneralSkills.Spell(this, def) : null);
+    /// <summary>What a spell is woven from, whether its numbers stand with its skill or with the general skills. Null for one without a weave.</summary>
+    public Weave? WeaveOf(string id) => Skills[id].Weave ?? GrownSpell(id)?.Skill.Weave;
     /// <summary>The skills the simulator and the region server use.</summary>
     public IEnumerable<SkillDef> SimulatedSkills => Skills.Values.Where(s => !s.GameOnly);
     public required Dictionary<string, CreatureDef> Creatures { get; init; }
