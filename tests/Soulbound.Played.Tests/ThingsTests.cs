@@ -56,6 +56,17 @@ public class ThingsTests
         Assert.Equal(ItemUse.Done, t.Does(Chore.With(ChoreKind.Mend, t.Who[0].Life, mine))); Assert.Equal(1, mine.Condition); Assert.Equal(ItemUse.Done, t.Does(Chore.With(ChoreKind.Sell, t.Who[0].Life, mine))); Assert.DoesNotContain(mine, t.Bag().Bag);
     }
 
+    /// <summary>The bars, what sleeps and what was looked at belong to the life on the server.</summary>
+    [Fact]
+    public void ThePageOfSkillsWorksOnTheServer()
+    {
+        var t = Field(); var life = t.Who[0].Life; foreach (var id in new[] { "power_strike", "battle_cry", "ember_touch", "endurance" }) life.Skills[id] = new SkillState { Id = id }; var fight = t.Who[0].Fight; var bar = fight.SkillBar.ToList();
+        Assert.Equal(ItemUse.Done, t.Does(new(ChoreKind.Bar, "", Place: 2))); t.Says(Press.Arrange, 0, bar[2]); Assert.Equal(bar[2], fight.SkillBar[0]); Assert.Contains(t.Told(0, EventKind.Life), _ => true);
+        Assert.Equal(ItemUse.Done, t.Does(new(ChoreKind.Bar, "", Place: 0))); Assert.Equal(bar, fight.SkillBar);
+        Assert.Equal(ItemUse.Done, t.Does(Chore.Seen(life.Skills.Keys))); Assert.False(fight.IsNew("endurance"));
+        foreach (var wrong in new Chore[] { new(ChoreKind.Bar, "", Place: 7), new(ChoreKind.Bar, "", Place: -1), Chore.Seen(["nothing", ""]) }) Assert.NotEqual(ItemUse.Done, t.Does(wrong));
+    }
+
     [Fact]
     public void NobodyCheatsAtAStall()
     {

@@ -1,13 +1,13 @@
 namespace Soulbound.Rules;
 
-/// <summary>What a player can do with what they carry, or at a stall.</summary>
-public enum ChoreKind : byte { Wear = 1, Second, TakeOff, Drop, Salvage, Kit, Buy, Sell, Mend, Fill, Enchant, Carve, Practice, Look }
+/// <summary>What a player can do with what they carry, at a stall, or on the Skills page.</summary>
+public enum ChoreKind : byte { Wear = 1, Second, TakeOff, Drop, Salvage, Kit, Buy, Sell, Mend, Fill, Enchant, Carve, Practice, Look, Bar, Seen }
 
 /// <summary>
 /// One such wish, in words that can travel to a server. It names what it is about, because the page it was made on may be older than the bag.
 /// </summary>
-/// <param name="Id">A material, or a piece of gear as <see cref="Like"/> writes it.</param>
-/// <param name="Place">Which of <see cref="Belongings.All"/> it is, for a piece the player has. Of two that are alike one can be worn out.</param>
+/// <param name="Id">The skills that were looked at, with a bar between. Otherwise a material, or a piece of gear as <see cref="Like"/> writes it.</param>
+/// <param name="Place">Which of <see cref="Belongings.All"/> it is, for a piece the player has, or which bar, from 0. Of two that are alike one can be worn out.</param>
 public sealed record Chore(ChoreKind What, string Id, int Count = 1, int Place = -1)
 {
     /// <summary>A piece in one word: its kind, material, quality and aspect.</summary>
@@ -25,6 +25,10 @@ public sealed record Chore(ChoreKind What, string Id, int Count = 1, int Place =
     public static Chore Enchant(LifeState life, Gear g, string spell, string crystal) => With(ChoreKind.Enchant, life, g) is var c ? c with { Id = string.Join('|', c.Id, spell, crystal) } : c;
     /// <summary>Begin to carve a rune into a piece this life has.</summary>
     public static Chore Carve(LifeState life, Gear g, string rune, string? instead) => With(ChoreKind.Carve, life, g) is var c ? c with { Id = string.Join('|', c.Id, rune, instead) } : c;
+    /// <summary>These skills were looked at.</summary>
+    public static Chore Seen(IEnumerable<string> skills) => new(ChoreKind.Seen, string.Join('|', skills));
+    /// <summary>Whether it belongs to the Skills page.</summary>
+    public bool OnBar => What >= ChoreKind.Bar;
     /// <summary>The piece it names, and what comes after it.</summary>
     internal string[] Named => Id.Split('|');
 }
@@ -35,7 +39,7 @@ public sealed partial class LiveCombat
     /// <param name="laid">What now lies on the ground.</param>
     public ItemUse Do(Chore h, out Find? laid)
     {
-        laid = null; if (Life.Belongings is not { } own || h.Count < 1) return ItemUse.NotHere;
+        laid = null; if (DoOnBar(h) is { } bar) return bar; if (Life.Belongings is not { } own || h.Count < 1) return ItemUse.NotHere;
         if (h.What == ChoreKind.Look)
         {
             var there = h.Place == Chore.AtStall ? Merchant.Materials(_c).Any(x => x.Id == h.Id) || Merchant.Gear(_c).Any(g => Chore.Like(g) == h.Id) : own.Goods.GetValueOrDefault(h.Id) > 0 || own.All.Any(g => g is not null && Chore.Like(g) == h.Id);
