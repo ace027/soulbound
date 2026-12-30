@@ -271,6 +271,13 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Tyrant's Dominion:** `MayRule` has the limits of the Mycelium's puppets, or takes a foe that is afraid. It counts as control on the shared timer and as cruelty, and whoever it ruled flees afterward. Measure it together with Dread Aura.
 - **Endless Maw and Perfect Mimic:** call `Absorbed` for what was learned, and ask `Works` in place of `SkillGrowth.Works`. `Keeps` makes the copy of this fight stay if there is room: 36 power together, each counted as the most of its tier. A copy grows from level 1 and never into another skill. `RaceRecord.Absorbed` and `Copies` have to be saved.
 - **Living Forge:** `Minutes` is 0 for forged things of Epic and Legendary materials, and as always for all others. `Anywhere` works in peace.
+- **Skills of oaths** (#482 to #487, `OathSkills.cs`): `oath` in the data is their only way to be earned, and no world draws them.
+  - Empty Hand: pass `FavorsAll(family)` to `WillSet.Plan` for built techniques. A technique is favored once, however many intents it has.
+  - Spellbreaker: `Unravels` says whether it reaches, then `Ailing.Interrupt` whether the foe can be interrupted again. A boss loses the weave and may start over at once.
+  - Pure Weaver: `Stability` comes last, after everything that lowers it.
+  - Lone Wolf: pass how far off the nearest ally is to `Deals` and `Drive`, with each blow. Companions, golems and whoever was called are allies. Without a distance it does nothing.
+  - Guardian's Vow: `Vows` when the key is pressed, `StandsIn` once the ally's own death saves have been asked. It uses up the death save of this fight for the one who takes the blow.
+  - Purity: weave what `Woven` gives, but take price, rank and stability from the weave as it was. **Measured:** 17% to 27% more for most spells of a single aspect, nothing for those at the limit of their tier, 40% for Ember Trail, which is above the band of 32% (check 8).
 - **For the rules of bosses:** ice does nothing at all to a Frost Heart, so no boss may rely on ice alone.
 
 ### Which skills a world knows

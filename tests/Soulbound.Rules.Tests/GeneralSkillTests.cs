@@ -26,7 +26,7 @@ public class GeneralSkillTests
     {
         Assert.Empty(ContentValidator.Validate(C));
         int[] fight = [9, 10, 13, 15, 16, 18, 22, 23, 26, 29, 30, 31, 36, 37, 39, 86, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 112, 134], magic = [33, 34, 43, 78, 81, 82, 83, 84, 85, 87, 88, 89, 107, 108, 109, 114, 135], wild = [41, 44, 45, 46, 47, 48, 49, 50, 73, 74, 75, 76, 77, 115, 116, 117, 118, 131], people = [62, 63, 64, 65, 66, 67, 69, 70, 79, 80, 119, 120, 122, 124, 125, 127, 128, 129, 130, 132], unique = [136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 166, 167, 169, 170, 171, 172, 173, 174, 175], mythic = [176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190];
-        Assert.Equal([.. fight, .. magic, .. wild, .. people, .. unique, .. mythic], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
+        int[] oaths = [482, 483, 484, 485, 486, 487]; Assert.Equal([.. fight, .. magic, .. wild, .. people, .. unique, .. mythic, .. oaths], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
         Assert.All(C.GeneralSkills.Skills, s => { Assert.NotEmpty(s.CatalogTags); Assert.Equal(s.Id, C.Text("skill", s.Id, "name").ToLowerInvariant().Replace(' ', '_').Replace("'", "")); });
         foreach (var s in C.GeneralSkills.Skills.Where(s => C.Skills.ContainsKey(s.Id) && s.Id != "scent_tracking"))   // the simulator reads another category and tag for that one
             { var built = C.Skills[s.Id]; Assert.Equal((s.Tier, s.Kind), (built.Tier, built.Category)); Assert.Equal(s.CatalogTags, built.Tags); }

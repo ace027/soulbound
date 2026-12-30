@@ -4,7 +4,7 @@ namespace Soulbound.Rules;
 /// One life's general skills at work, together with those of its race. It changes nothing but the record: health, Will and motes are the caller's.
 /// Bonuses of general skills add together, but of those that grew from one another only the best counts. What race skills give multiplies with it.
 /// </summary>
-public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePowers race)
+public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, RacePowers race)
 {
     private readonly ContentSet _c = life.Content;
     private int Today => People.DayAt(life, life.ClockMinutes - race.Record.Skipped);
@@ -33,9 +33,9 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     /// <summary>What one use of a skill does. Null if this life doesn't have it, or it isn't one to use. A technique has <see cref="Technique"/> instead.</summary>
     public RaceMove? Move(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? RaceSkills.Plan(_c, s) : null;
     /// <summary>What a technique from the catalog does with this kind of weapon in hand. Null if this life doesn't have it, or it is none.</summary>
-    public TechniquePlan? Technique(string id, string family) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? GeneralSkills.Technique(_c, s, family) : null;
+    public TechniquePlan? Technique(string id, string family) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? GeneralSkills.Technique(_c, s, family, FavorsAll(family)) : null;
     /// <summary>What a spell from the catalog does and costs. Its price for this life is <see cref="Motes"/>.</summary>
-    public SpellPlan? Spell(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? GeneralSkills.Spell(_c, s) : null;
+    public SpellPlan? Spell(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s && GeneralSkills.Spell(_c, s, s.Weave is { } w ? Woven(w, s.Tier) : null) is { } plan ? plan with { Stability = Stability(plan.Stability) } : null;
     /// <summary>Whether it holds what a skill needs.</summary>
     public static bool Holds(GeneralSkillDef s, string family, bool shield) => s.Holding switch { null => true, "shield" => shield, var need => need == family };
 
@@ -84,7 +84,7 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     /// <param name="stoppable">A plain parry can stop this blow, and it isn't the big one that a boss announces.</param>
     /// <param name="levelFactor">The bearer's own.</param>
     public (double Will, double Damage)? Parries(double blow, bool stoppable, string family, double will, double levelFactor) =>
-        stoppable && Skills.FirstOrDefault(s => s.Returns) is { } s && GeneralSkills.Technique(_c, s, family) is { } plan && plan.Will <= will ? (plan.Will, Math.Min(blow, Formulas.Damage(_c.Config.Spec.Combat, s.Power, levelFactor, 0))) : null;
+        stoppable && Skills.FirstOrDefault(s => s.Returns) is { } s && GeneralSkills.Technique(_c, s, family, FavorsAll(family)) is { } plan && plan.Will <= will ? (plan.Will, Math.Min(blow, Formulas.Damage(_c.Config.Spec.Combat, s.Power, levelFactor, 0))) : null;
 
     /// <summary>It would fall now. The seconds for which it keeps the last of its health and nothing hurts it, or null. A skill comes before a race's own, one that works in every fight before one that works once a day, and only one death save fires in a fight.</summary>
     public double? Holds(bool saved)
@@ -102,9 +102,10 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     /// <param name="smite">What the spell, the weapon or a title does more to the undead by itself. Of all bonuses against them only the strongest counts.</param>
     /// <param name="blood">It is a spell paid with blood (<see cref="BloodFor"/>).</param>
     /// <param name="own">What the skill itself does more here, such as <see cref="GeneralSkillDef.NearWater"/>.</param>
-    public double Deals(string kind, bool physical, RaceMoment at = default, bool undead = false, double healthShare = 1, IEnumerable<GeneralAfter>? woken = null, IEnumerable<double>? cries = null, double smite = 1, bool blood = false, double own = 0)
+    /// <param name="allyMeters">How far off its nearest ally is now, as in <see cref="Drive"/>.</param>
+    public double Deals(string kind, bool physical, RaceMoment at = default, bool undead = false, double healthShare = 1, IEnumerable<GeneralAfter>? woken = null, IEnumerable<double>? cries = null, double smite = 1, bool blood = false, double own = 0, double allyMeters = 0)
     {
-        var body = race.Deals(kind, physical, at); var more = Sum(s => s.Deals is { Against: "wounded" } d && healthShare < d.Below ? d.More : 0) + (woken ?? []).Sum(w => w.Deals) + (at.InTheWild ? Sum(s => s.InTheWild?.Deals ?? 0) : 0) + (blood ? Sum(s => s.BloodPact?.Deals ?? 0) : 0) + Sum(s => s.KeepsWord is { } word && Honest(s, at) ? word.Deals : 0) + own;
+        var body = race.Deals(kind, physical, at); var more = Sum(s => s.Alone is { } a && allyMeters > a.Meters ? a.Deals : 0) + Sum(s => s.Deals is { Against: "wounded" } d && healthShare < d.Below ? d.More : 0) + (woken ?? []).Sum(w => w.Deals) + (at.InTheWild ? Sum(s => s.InTheWild?.Deals ?? 0) : 0) + (blood ? Sum(s => s.BloodPact?.Deals ?? 0) : 0) + Sum(s => s.KeepsWord is { } word && Honest(s, at) ? word.Deals : 0) + own;
         var dead = undead ? new[] { race.Deals(kind, physical, at, undead: true) / body, 1 + Sum(s => s.Deals is { Against: "undead" } d ? d.More : 0), smite }.Max() : 1;
         return body * (1 + more) * (1 + (cries ?? []).DefaultIfEmpty(0).Max()) * dead;
     }
@@ -384,7 +385,7 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     private string? TierOf(string id) => _c.GeneralSkills.ById.GetValueOrDefault(id)?.Tier ?? _c.Skills.GetValueOrDefault(id)?.Tier ?? (_c.RaceSkills.Skills.Find(x => x.Id == id) is { } r ? _c.RaceSkills.TierOfStage[r.Form is null ? 1 : _c.Races[r.Race].Forms.First(f => f.Id == r.Form).Stage] : null);
     /// <summary>It copies the skill, at its own level and with its own body. What it had copied before is gone.</summary>
     public bool Copies(string id) { if (!MayCopy(id)) return false; Copied = id; return true; }
-    public void FightEnds() => Copied = null;
+    public void FightEnds() { Copied = null; _vowed = false; }
 
     /// <summary>Whether it sees a spirit this far off, in the world or not.</summary>
     public bool SeesSpirits(double meters) => Skills.Any(s => meters <= s.SeesSpirits);
