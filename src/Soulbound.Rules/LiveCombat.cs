@@ -4,7 +4,11 @@ namespace Soulbound.Rules;
 public enum BlowOutcome { Missed, Dodged, PerfectDodge, Blocked, Parried, Hit, Slipped }
 
 /// <summary>What one creature attack came to. A staggered creature can't attack for a while.</summary>
-public readonly record struct Blow(BlowOutcome Outcome, double Damage, bool Staggers);
+public readonly record struct Blow(BlowOutcome Outcome, double Damage, bool Staggers)
+{
+    /// <summary>For how many more seconds its striker hesitates.</summary>
+    public double HoldsBack { get; init; }
+}
 
 /// <summary>One swing of the basic attack chain. Step is its place in the chain, from 0.</summary>
 /// <param name="Share">How much of a full attack it is worth. Quicker swings are worth as much as slow ones.</param>
@@ -48,7 +52,7 @@ public sealed partial class LiveCombat
 
     /// <param name="criticalDice">What critical hits fall by, apart from all other luck. They are saved with the fight. Without them no blow rolls for one.</param>
     /// <param name="hazardDice">The same for the dangers of the land. Without them none ever comes.</param>
-    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; life.Played = true; Region = region; _rng = rng; _criticalDice = criticalDice; Effort = new Exertion(life); Effort.NearlyDrowned += CameUp; life.Pack.Begin(b => BeastLeft?.Invoke(b)); _hazardDice = hazardDice; if (hazardDice is null) return; Dangers = new Hazards(life, hazardDice); Dangers.Struck += what => _struckBy = _lastHazard = what.Id; Dangers.Ignored += what => { if (Mirrors) return; Practised(s => s.FreeOf.Contains(what.Id)); if (Powers.Shrugs(what.Id)) return; PracticeGift(); GiftStirred?.Invoke("weatherborn"); }; }
+    public LiveCombat(ContentSet content, LifeState life, RegionDef region, Random rng, SavedLuck? criticalDice = null, SavedLuck? hazardDice = null) { _c = content; Life = life; life.Played = true; Region = region; _rng = rng; _criticalDice = criticalDice; _way = new(life, life.GiftRecord); Effort = new Exertion(life); Effort.NearlyDrowned += CameUp; life.Pack.Begin(b => BeastLeft?.Invoke(b)); _hazardDice = hazardDice; if (hazardDice is null) return; Dangers = new Hazards(life, hazardDice); Dangers.Struck += what => _struckBy = _lastHazard = what.Id; Dangers.Ignored += what => { if (Mirrors) return; Practised(s => s.FreeOf.Contains(what.Id)); if (Powers.Shrugs(what.Id)) return; PracticeGift(); GiftDid("weatherborn", Outside.Region); GiftStirred?.Invoke("weatherborn"); }; }
 
     public LifeState Life { get; }
     public RegionDef Region { get; private set; }
@@ -152,7 +156,7 @@ public sealed partial class LiveCombat
         NearlyBeaten(foe);
         Wrong(foe, lingers);
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
-        if (blow) GiftAfterHit(foe);
+        if (blow) GiftAfterHit(foe, offFace);
         if (foe.Person is null) CountBlow(foe, physical && !lingers, offFace);
         _lastBlow = Time;
         return damage;
@@ -187,7 +191,7 @@ public sealed partial class LiveCombat
     public bool Revive()
     {
         if (!Fallen || LifeOver || InFight) return false;
-        LifeEngine.Revive(Life); KilledBy = null; _endedBy = null; Will = 0; _borrowedFall = false; Effort.Recover(); Dangers?.Clear();
+        LifeEngine.Revive(Life); KilledBy = null; _endedBy = null; Will = 0; _borrowedFall = false; GiftDid("stubborn_heart"); _way.Fell(); Effort.Recover(); Dangers?.Clear();
         return true;
     }
 
@@ -214,7 +218,7 @@ public sealed partial class LiveCombat
         if (meant && foe.Def.Behavior == "ambusher") _ambushed = true;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe);
         if (Untouchable || NothingHurts) return new Blow(BlowOutcome.Missed, 0, false);
-        if (!reaches) { if (meant) Baited(melee); return new Blow(BlowOutcome.Missed, 0, false); }
+        if (!reaches) { if (meant) { Baited(melee); GiftBlowWentBy(foe); } return new Blow(BlowOutcome.Missed, 0, false); }
         _lastBlow = Time; var ails = foe.Ailing; if (GoesWide(ails)) return new Blow(BlowOutcome.Missed, 0, false);
 
         if (Dodging)
@@ -234,7 +238,7 @@ public sealed partial class LiveCombat
                 GainWill(Spec.Will.PerfectParryOrDodge);
                 if (melee) LifeEngine.Touch(Life, "parry");
                 if (skilled) { _result.SkillUses["parry"] = _result.SkillUses.GetValueOrDefault("parry") + 1; foe.NextAttack += Live.StaggerSeconds; }
-                return new Blow(BlowOutcome.Parried, 0, skilled);
+                return new Blow(BlowOutcome.Parried, 0, skilled) { HoldsBack = melee ? GiftParried(foe) : 0 };
             }
         }
 
@@ -296,7 +300,7 @@ public sealed partial class LiveCombat
         Time += seconds; if (!_named) LooksAtName();
         AdvanceLand(seconds);
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWays(); AdvanceTalk(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
+        AdvanceGift(seconds); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWays(); AdvanceTalk(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
 
         var standing = _foes.Count(f => f.Alive);
         var fighting = _foes.Count(f => f.Fights); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);

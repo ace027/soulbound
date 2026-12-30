@@ -281,7 +281,7 @@ public partial class Main : Node3D
         if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
         WatchWork(want); WatchTheft(want); WatchTraps(want); WatchLeylines(want);
                 _fight.Dim = _den?.Dim(_player.Position) ?? (_world.Below is not null ? _dungeon.Dim(_player.Position) : _world.Dim(_player.Position));
-        _player.Step(dt, want); StepDash();
+        _player.Step(dt, want); ShowWave(); StepDash();
         for (var i = 0; i < _creatures.Count; i++) _creatures[i].Step(dt);   // a boss may call somebody in the middle of this
         StepLairs(dt); StepWild(dt); StepBeasts(dt); StepTorch(); _bolts.Step(dt); _piles.Step(dt); StepTraps(); StepReactions();
         LookAround(); if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
@@ -428,7 +428,7 @@ public partial class Main : Node3D
 
     private void StepFall(float dt)
     {
-        var screen = _fallen!; screen.Step(dt);
+        var screen = _fallen!; screen.Lies(_player.Position); screen.Step(dt);
         if (!screen.Watching) { _camera.Yaw += dt * 0.06f; _camera.Pitch = Mathf.Lerp(_camera.Pitch, -0.42f, 1 - Mathf.Exp(-0.7f * dt)); }
         _idle += dt;
         if (_bot is not null && _deathShots is null) { if (_rescue) { if (_idle > 3) screen.Call(); } else if (_idle > 4) _fight.LetGo(); }
@@ -494,7 +494,7 @@ public partial class Main : Node3D
         var look = new Vector2(Stick(JoyAxis.RightX), Stick(JoyAxis.RightY)); if (look != Vector2.Zero) _camera.Turn(look * 0.045f);
         var want = new Intent
         {
-            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Use = _use, Using = Input.IsPhysicalKeyPressed(Key.E) || Input.IsJoyButtonPressed(0, JoyButton.Y), Gift = _gift, Evolve = _evolve, Weave = _weave, Arrange = _arrange, Bag = _carry, Take = _take, Other = _other, Beasts = _tend, TendElse = _tendElse, Ride = _ride, Sneak = _sneak, Dive = Input.IsKeyPressed(Key.V) || Input.IsJoyButtonPressed(0, JoyButton.B), Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
+            Move = _camera.Forward * y + _camera.Right * x, Attack = _attack, Dodge = _dodge, Jump = _jump, Holds = Input.IsPhysicalKeyPressed(Key.Space) || Input.IsJoyButtonPressed(0, JoyButton.A) && !Held(JoyAxis.TriggerLeft) && !Held(JoyAxis.TriggerRight), Use = _use, Using = Input.IsPhysicalKeyPressed(Key.E) || Input.IsJoyButtonPressed(0, JoyButton.Y), Gift = _gift, Evolve = _evolve, Weave = _weave, Arrange = _arrange, Bag = _carry, Take = _take, Other = _other, Beasts = _tend, TendElse = _tendElse, Ride = _ride, Sneak = _sneak, Dive = Input.IsKeyPressed(Key.V) || Input.IsJoyButtonPressed(0, JoyButton.B), Aim = _camera.Forward, Skill = _skill, Sprint = Input.IsKeyPressed(Key.Shift) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick),
             Guard = _held && Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsJoyButtonPressed(0, JoyButton.LeftShoulder),
         };
         _attack = _dodge = _jump = _use = _gift = _evolve = _weave = _arrange = _carry = _take = _other = _sneak = _tend = _tendElse = _ride = false; _skill = 0;
@@ -514,6 +514,7 @@ public partial class Main : Node3D
         {
             if (fallen.Watching && e is InputEventMouseMotion look) _camera.Turn(look.Relative * 0.0026f);
             if (fallen.Watching && e is InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) fallen.Watch(false);
+            if (_fight.CrawlSpeed > 0) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.X }) _take = true; if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Z }) _fight.NextAtHand(); }
             return;
         }
         if (_tree is not null || _change is not null) { EvolutionInput(e); return; }
