@@ -101,7 +101,8 @@ public static class Birthrights
     }
 
     /// <summary>What a creature's blows count as: the first element among its tags, or plain force.</summary>
-    public static string DamageType(CreatureDef foe) => foe.Tags.FirstOrDefault(t => t is "fire" or "water" or "earth" or "wind" or "light" or "dark" or "life" or "null" or "lightning" or "ice" or "poison" or "void") ?? "physical";
+    public static string DamageType(CreatureDef foe) => DamageType(foe.Tags);
+    public static string DamageType(IEnumerable<string> tags) => tags.FirstOrDefault(t => t is "fire" or "water" or "earth" or "wind" or "light" or "dark" or "life" or "null" or "lightning" or "ice" or "poison" or "void") ?? "physical";
 
     private static IEnumerable<(BirthrightDef Def, double Weight, bool Drawn)> Pool(ContentSet c, SoulRecord soul, RaceDef race, PastLife past)
     {
@@ -221,14 +222,15 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
 public static class LiveCounters
 {
     public const string LongestFightSeconds = "longest_fight_seconds", SprintSeconds = "sprint_seconds", FightsLeft = "fights_left", HeavyHits = "heavy_hits",
-        BlocksAnswered = "blocks_answered", Recoveries = "recoveries", BlowsBaited = "blows_baited",
+        BlocksAnswered = "blocks_answered", Recoveries = "recoveries", BlowsBaited = "blows_baited", ImbuedHits = "imbued_hits", RankInBoth = "rank_in_magic_and_will", WonAtFull = "fights_won_at_full",
         HitsNearDeath = "hits_near_death", KillsNearDeath = "kills_near_death", KillsFromBehind = "kills_from_behind", UnarmedKills = "unarmed_kills", LosingFightsEscaped = "losing_fights_escaped", AttacksDodged = "attacks_dodged", SpellsTaken = "spells_taken", UnseenMinutes = "unseen_minutes", MetersSwum = "meters_swum", NearlyDrowned = "nearly_drowned",
         ItemsForged = "items_forged", GarmentsMade = "garments_made", WoodenMade = "wooden_made", PotionsBrewed = "potions_brewed", PlantsPicked = "plants_picked", OreMined = "ore_mined", BeastsBefriended = "beasts_befriended", LocksOpened = "locks_opened", TargetsTrapped = "targets_trapped",
         FightsOpenedAtRange = "fights_opened_at_range", TwoWeaponFights = "two_weapon_fights", StrikesFromHiding = "strikes_from_hiding", LightningSurvived = "lightning_survived", BleedsSurvived = "bleeds_survived", SleepsWokenFrom = "sleeps_woken_from",
         MindEffectsResisted = "mind_effects_resisted", MinutesOverloaded = "minutes_overloaded", UndeadDestroyed = "undead_destroyed", MetersRun = "meters_run", HarshNights = "harsh_nights", ItemsInfused = "items_infused", RunesCarved = "runes_carved", RunesPracticed = "runes_practiced",
-        CriticalHits = "critical_hits", HiddenFoesFound = "hidden_foes_found", SpellsWitnessed = "spells_witnessed", NightsWithoutLight = "nights_without_light";
-    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined, BeastsBefriended, LocksOpened, TargetsTrapped,
-        FightsOpenedAtRange, TwoWeaponFights, StrikesFromHiding, LightningSurvived, BleedsSurvived, SleepsWokenFrom, MindEffectsResisted, MinutesOverloaded, UndeadDestroyed, MetersRun, HarshNights, ItemsInfused, RunesCarved, RunesPracticed, CriticalHits, HiddenFoesFound, SpellsWitnessed, NightsWithoutLight];
+        CriticalHits = "critical_hits", HiddenFoesFound = "hidden_foes_found", SpellsWitnessed = "spells_witnessed", NightsWithoutLight = "nights_without_light",
+        HiddenItemsFound = "hidden_items_found", ItemsInspected = "items_inspected", WeatherShiftsMet = "weather_shifts_met", DaysOffTheLand = "days_off_the_land";
+    public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, ImbuedHits, RankInBoth, WonAtFull, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined, BeastsBefriended, LocksOpened, TargetsTrapped,
+        FightsOpenedAtRange, TwoWeaponFights, StrikesFromHiding, LightningSurvived, BleedsSurvived, SleepsWokenFrom, MindEffectsResisted, MinutesOverloaded, UndeadDestroyed, MetersRun, HarshNights, ItemsInfused, RunesCarved, RunesPracticed, CriticalHits, HiddenFoesFound, SpellsWitnessed, NightsWithoutLight, HiddenItemsFound, ItemsInspected, WeatherShiftsMet, DaysOffTheLand];
     /// <summary>Whether the player has been told that a skill could become this one.</summary>
     public static string Offered(string skill) => $"offered_{skill}";
     /// <summary>Finished casts of a spell.</summary>

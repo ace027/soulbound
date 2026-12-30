@@ -6,7 +6,7 @@ namespace Soulbound.Rules.Tests;
 public class LiveWillTests
 {
     /// <summary>The player stands in the middle, everybody else where the test puts them.</summary>
-    private sealed class Field : Dictionary<Foe, (double X, double Z)>, IWhereabouts
+    internal sealed class Field : Dictionary<Foe, (double X, double Z)>, IWhereabouts
     {
         public (double X, double Y, double Z) Me => (0, 0, 0);
         public (double X, double Y, double Z) At(Foe foe) => this.TryGetValue(foe, out var p) ? (p.X, 0, p.Z) : default;
@@ -50,6 +50,19 @@ public class LiveWillTests
             Assert.Equal(SkillUse.Started, f.StartSkill(t.Id, [boar])); left = f.Awakening.FreeSwift(); Assert.Equal(stacks ? sooner : 1, f.CurrentTechnique!.Sooner, 9); return f.CurrentTechnique.Seconds;
         }
         var plain = Took(false, out _); Assert.Equal(sooner, Took(true, out var kept) / plain, 6); Assert.Equal(sooner == 1, kept);
+    }
+
+    /// <summary>Hundred Hands lands every hit of a built technique once more, on whoever it struck, and gives no Will for it.</summary>
+    [Theory, InlineData("strike", 1), InlineData("flurry", 3)]
+    public void HundredHandsRepeatsABuiltTechniqueToo(string form, int hits)
+    {
+        (double Hurt, int Times, double Again, double Will) Of(bool hands)
+        {
+            var f = New(1); f.Life.Birthright = new BirthrightState { Id = "hundred_hands" }; var t = T(form, "crush"); f.Try(t); var boar = Boar(); Calm(f, boar); if (hands) Assert.Equal(GiftUse.Hands, f.UseGift(null));
+            var times = 0; var again = 0.0; f.Repeated += (_, d) => { times++; again += d; }; var before = boar.Hp; Land(f, t.Id, boar); return (before - boar.Hp, times, again, f.Will);
+        }
+        var plain = Of(false); var twice = Of(true); Assert.Equal(0, plain.Times); Assert.Equal(hits, twice.Times); Assert.Equal(plain.Will, twice.Will, 6);
+        var spread = 2.2 * Content.Config.Assumed.Combat.DamageVariance; Assert.InRange(twice.Again / (twice.Hurt - twice.Again), 0.5 * (1 - spread), 0.5 * (1 + spread));
     }
 
     [Fact]

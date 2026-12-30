@@ -136,7 +136,7 @@ public sealed partial class LiveCombat
     public void ShowBlow(Blow blow, double ago)
     {
         if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
-        if (blow.Outcome is BlowOutcome.Hit or BlowOutcome.Blocked) { StopGathering(); if (CurrentTechnique is not { } cast || cast.Began <= Time - ago) StopCasting(); }
+        if (blow.Outcome is BlowOutcome.Hit or BlowOutcome.Blocked) { StopGathering(); if (HeavyHeld ? _heavySince <= Time - ago : CurrentTechnique is not { } cast || cast.Began <= Time - ago) StopCasting(); }
     }
 
     /// <summary>A blow of the player landed there, a critical one or not.</summary>
@@ -148,7 +148,7 @@ public sealed partial class LiveCombat
         switch (what)
         {
             case Said.Skill: WokeToo(id); SkillStirred?.Invoke(id); break;
-            case Said.Gift: GiftStirred?.Invoke(id); break;
+            case Said.Gift: if (id == "loaded_dice") RolledThere(); GiftStirred?.Invoke(id); break;
             case Said.Effect: Struck?.Invoke(foe, id); break;
             case Said.Harm: Harmed?.Invoke(foe, id, amount); break;
             case Said.Healed: Healed?.Invoke(amount); break;
@@ -163,6 +163,7 @@ public sealed partial class LiveCombat
             case Said.Felt: Felt?.Invoke(foe!, (Pressed)(int)amount); break;
             case Said.Offers: Offers?.Invoke(id, amount > 0); break;
             case Said.Divided: BecameDivided?.Invoke(); break;
+            case Said.Carried: CarriedOver?.Invoke(foe!, id); break;
             case Said.Titled: Titled?.Invoke(id); break;
             case Said.Awoke: GiftAwoke?.Invoke(id); break;
             case Said.Lands: Landed?.Invoke(amount); break;
@@ -176,7 +177,7 @@ public sealed partial class LiveCombat
         Healed += got => told(Said.Healed, "", got, null); Shielded += (saved, holds) => told(Said.Shield, "", holds ? saved : -saved, null); Fizzled += () => told(Said.CameApart, "", 0, null);
         Learned += skills => { foreach (var id in skills) told(Said.Learned, id, 0, null); }; EarnedInPeace += skills => { foreach (var id in skills) told(Said.Earned, id, 0, null); };
         Reacted += (foe, id) => told(Said.Reaction, id, 0, foe); Burst += (foe, id, damage) => told(Said.Burst, id, damage, foe); Backlashed += damage => told(Said.Backlash, "", damage, null); Titled += id => told(Said.Titled, id, 0, null); GiftAwoke += id => told(Said.Awoke, id, 0, null); Landed += meters => told(Said.Lands, "", meters, null);
-        SpellCut += foe => told(Said.Cut, "", 0, foe); Felt += (foe, how) => told(Said.Felt, "", (int)how, foe); Offers += (id, fits) => told(Said.Offers, id, fits ? 1 : 0, null); BecameDivided += () => told(Said.Divided, "", 0, null);
+        SpellCut += foe => told(Said.Cut, "", 0, foe); Felt += (foe, how) => told(Said.Felt, "", (int)how, foe); Offers += (id, fits) => told(Said.Offers, id, fits ? 1 : 0, null); BecameDivided += () => told(Said.Divided, "", 0, null); CarriedOver += (foe, id) => told(Said.Carried, id, 0, foe);
     }
 
     /// <summary>A mirror takes the place of the one before it: whoever listened to that one listens to this one from now on.</summary>
@@ -187,7 +188,8 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Another player's Battle Cry gives this one heart as well. Two never add up.</summary>
-    public void Heartened() { if (!Fallen) _cryUntil = Math.Max(_cryUntil, Time + Live.BattleCryLastsSeconds); }
+    /// <param name="given">How long the one who cried out makes it last (<see cref="CryGives"/>).</param>
+    public void Heartened(double given = 0) { if (!Fallen) _cryUntil = Math.Max(_cryUntil, Time + Gifts.Keeps(Live.BattleCryLastsSeconds, given)); }
 }
 
 /// <summary>How a player is, as far as their own game has to know at once.</summary>
@@ -202,4 +204,4 @@ public sealed partial class LiveCombat
 public readonly record struct Within(double Hp, double Will, double Motes, double Cry, double Shield, double Ward, double Borrowed, int Momentum, Foe? Striker, IReadOnlyList<(string Effect, double Seconds, Foe? By)> Ails, double Surge = 0, double Imbued = 0, string? Stance = null);
 
 /// <summary>What a fight tells whoever shows it.</summary>
-public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned, Reaction, Burst, Backlash, Titled, Awoke, Lands, Cut, Felt, Offers, Divided }
+public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned, Reaction, Burst, Backlash, Titled, Awoke, Lands, Cut, Felt, Offers, Divided, Carried }

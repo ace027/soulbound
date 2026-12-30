@@ -228,6 +228,7 @@ public sealed class AssumedConfig
     public LiveWorldAssumed LiveWorld { get; set; } = new();
     public LiveCreaturesAssumed LiveCreatures { get; set; } = new();
     public SensesAssumed Senses { get; set; } = new();
+    public WaysAssumed Ways { get; set; } = new();
     public LiveDangersAssumed LiveDangers { get; set; } = new();
     public XpAssumed Xp { get; set; } = new();
     public PacingAssumed Pacing { get; set; } = new();
@@ -277,11 +278,27 @@ public sealed class LiveDangersAssumed
     public double SpotMeters { get; set; }
 }
 
+public sealed class HeavyAttackAssumed
+{
+    /// <summary>How long the blow takes once it is let go, and at which share of that it lands.</summary>
+    public double Seconds { get; set; } = 1;
+    public double LandsAt { get; set; }
+    /// <summary>How long a full charge takes before that.</summary>
+    public double ChargeSeconds { get; set; } = 1;
+    /// <summary>Its power without a charge and with a full one, in full attacks. It grows evenly in between.</summary>
+    public double Power { get; set; } = 1;
+    public double ChargedPower { get; set; } = 1;
+    /// <summary>What it costs, paid when it is let go.</summary>
+    public double Stamina { get; set; }
+}
+
 public sealed class LiveCombatAssumed
 {
     /// <summary>Length of each swing in the basic attack chain.</summary>
     public double[] SwingSeconds { get; set; } = [1];
     public double ChainResetSeconds { get; set; }
+    /// <summary>The heavy attack every weapon has. Times are a sword's; other weapons stretch them as they do their swings.</summary>
+    public HeavyAttackAssumed Heavy { get; set; } = new();
     /// <summary>How far a hand with a sword reaches, and from how far a strike can be begun. The player's body has the same.</summary>
     public double SwingMeters { get; set; }
     public double StrikeFromMeters { get; set; }

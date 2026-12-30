@@ -22,6 +22,16 @@ public sealed record Swing(int Step, double Seconds, double Share)
     public bool Shot { get; init; }
     /// <summary>The share of the armor it ignores, on top of what the weapon does.</summary>
     public double Pierces { get; init; }
+    /// <summary>A heavy attack, which stands outside the chain.</summary>
+    public bool Heavy { get; init; }
+    /// <summary>It is still being drawn back, and strikes nothing until it is let go.</summary>
+    public bool Held { get; init; }
+    /// <summary>How far a heavy attack was charged, from 0 to 1.</summary>
+    public double Charge { get; init; }
+    /// <summary>The seconds that drawing it back took.</summary>
+    public double Drawn { get; init; }
+    /// <summary>The share of its time at which the blade arrives, or null for a swing of the chain: the caller knows those.</summary>
+    public double? LandsAt { get; init; }
     /// <summary>It throws what it hits off balance.</summary>
     public bool Staggers { get; init; }
     /// <summary>How much of its power bleeds out of the foe over time, if the foe isn't bleeding yet.</summary>
@@ -95,7 +105,7 @@ public sealed partial class LiveCombat
     /// <param name="counters">And whether that was an answer to a block.</param>
     public Swing? StartSwing(int? asked = null, bool? counters = null)
     {
-        if (Stuck || Time < _busyUntil || Dodging || WeaponUseless) return null;
+        if (Stuck || Time < _busyUntil || Dodging || WeaponUseless || HeavyHeld) return null;
         DoesHarm(); if (counters != false && Counter() is { } counter) return counter;
         var step = asked is 0 || Time - _lastSwingEnd > Live.ChainResetSeconds + (asked == _nextStep ? ChainLeeway : 0) ? 0 : _nextStep;
         var (longer, power, will) = Hands(); var part = Live.SwingSeconds[step] / Assumed.PlayerAttackIntervalSeconds;
@@ -103,17 +113,19 @@ public sealed partial class LiveCombat
         LowerGuard(); var last = Life.Belongings is not null && step == Live.SwingSeconds.Length - 1;
         _busyUntil = _lastSwingEnd = Time + seconds;
         _nextStep = (step + 1) % Live.SwingSeconds.Length;
-        BeginBlow(); return CurrentSwing = InStance(new Swing(step, seconds, share) { Power = power * part, Shot = Range > 0, Staggers = last && Weapon.LastBlowStaggers, Bleeds = last ? Weapon.LastBlowBleeds : 0, Answers = TakeAnswer() });
+        BeginBlow(); return CurrentSwing = InStance(new Swing(step, seconds, share) { Power = power * part, Shot = Range > 0, Pierces = Range > 0 && GiftPierces() ? 1 : 0, Staggers = last && Weapon.LastBlowStaggers, Bleeds = last ? Weapon.LastBlowBleeds : 0, Answers = TakeAnswer() });
     }
 
     /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once. <paramref name="offFace"/> is how many degrees around from the way it faces the blow comes: 0 is from the front, 180 from behind, 90 and -90 from its two sides.</summary>
     public double SwingLands(Foe foe, double offFace = 0)
     {
-        return Fallen || !foe.Alive || CurrentSwing is not { Shot: false } swing || Time > _busyUntil ? 0 : Lands(swing, foe, offFace);
+        return Fallen || !foe.Alive || CurrentSwing is not { Shot: false, Held: false } swing || Time > _busyUntil ? 0 : Lands(swing, foe, offFace);
     }
 
     /// <summary>Whether the swing that landed last staggered its foe, and whether that foe stood firm against one that would have.</summary>
-    public bool SwingThrew { get; private set; }
+    public bool SwingThrew => SwingThrewFor > 0;
+    /// <summary>For how many seconds.</summary>
+    public double SwingThrewFor { get; private set; }
     public bool SwingWithstood { get; private set; }
 
     /// <summary>Bruisers are hard to stagger: only every second or third finishing blow does it. One that stands open after its own blow has nothing to hold on to.</summary>
@@ -131,12 +143,13 @@ public sealed partial class LiveCombat
         // A foe that bleeds already takes the whole blow at once: starting a bleed over with every chain would lose most of it.
         var bleeds = Ails(foe).Contains("bleed") ? 0 : Math.Min(swing.Bleeds, swing.Power);
         // Power and Will follow the length of the swing, so a sword's chain deals exactly what the simulator's one attack per interval does.
-        var damage = Deal(foe, swing.Power - bleeds, swing.Counter ? 0 : swing.Share, blow: !swing.Counter, offFace: offFace, shot: swing.Shot, pierces: swing.Pierces); SwingLanded(swing, foe); StanceServes(); if (opens && swing.Shot && !Mirrors) Life.Bump(LiveCounters.FightsOpenedAtRange);
+        var damage = Deal(foe, swing.Power - bleeds, swing.Counter ? 0 : swing.Share, blow: !swing.Counter, offFace: offFace, shot: swing.Shot, pierces: swing.Pierces); GiftShot(foe, swing); SwingLanded(swing, foe); StanceServes(); if (opens && swing.Shot && !Mirrors) Life.Bump(LiveCounters.FightsOpenedAtRange);
         if (bleeds > 0) Inflict(foe, "bleed", bleeds);
-        SwingThrew = swing.Staggers && Throws(foe); SwingWithstood = swing.Staggers && !SwingThrew;
-        if (SwingThrew) foe.NextAttack = Math.Max(foe.NextAttack, Time + Live.StaggerSeconds);
-        if (swing.Landed.Count == 1) WearWeapon(swing.Seconds);
-        if (swing.Step == Live.SwingSeconds.Length - 1 && foe.Person is null) CountHeavy(foe);
+        // A heavy attack staggers on the shared timer, like a skill, or four of them would hold a foe until it is dead. The last blow of a chain always does it in full.
+        SwingThrewFor = !swing.Staggers || !Throws(foe) ? 0 : swing.Heavy ? Throw(foe) : Live.StaggerSeconds; SwingWithstood = swing.Staggers && !SwingThrew;
+        if (SwingThrew) foe.NextAttack = Math.Max(foe.NextAttack, Time + SwingThrewFor);
+        if (swing.Landed.Count == 1) WearWeapon(swing.Seconds + swing.Drawn);
+        if (swing.Heavy && foe.Person is null) CountHeavy(foe);
         return damage;
     }
 
@@ -152,10 +165,10 @@ public sealed partial class LiveCombat
         if (JustGaveUp(foe) || OthersDecide(foe)) return 0;
         if (!lingers) { damage *= Critical(foe, critical, shot, physical ? offFace : null); CountCritical(foe, physical, offFace); FindsOut(foe, true); }
         if (!lingers) DoesHarm();
-        foe.Hp -= damage; Remembers(foe); Wake(foe);
+        var before = foe.Hp; foe.Hp -= damage; Remembers(foe); Wake(foe);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
-        if (!foe.Alive) { _result.Killed.Add(foe); FrenzyAfterKill(); CountUndead(foe); AddWill(_arts.WillForKill); }
-        NearlyBeaten(foe);
+        if (!foe.Alive) { GiftSees(); _result.Killed.Add(foe); FrenzyAfterKill(); CountUndead(foe); AddWill(_arts.WillForKill); }
+        NearlyBeaten(foe, before);
         Wrong(foe, lingers);
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
         if (blow) GiftAfterHit(foe, offFace);
@@ -167,7 +180,7 @@ public sealed partial class LiveCombat
     public void RaiseGuard()
     {
         if (Guarding || Deep || Stuck || Time < _busyUntil || Dodging) return;
-        Guarding = true; _guardSince = Time;
+        LowerHeavy(); Guarding = true; _guardSince = Time;
         _guardCanBeTimed = Time - _guardEnd >= Live.GuardResetSeconds;   // tapping guard over and over must not beat timing it
     }
 
@@ -281,7 +294,7 @@ public sealed partial class LiveCombat
     /// <summary>What a creature's blow does to a body like the player's, before anything they can do about it.</summary>
     private double BlowOf(Foe foe, Stats stats, double drunk = 0) => Formulas.Damage(Spec.Combat, PowerOf(foe), foe.Lf, Formulas.Mitigation(Spec.Combat, stats.Armor + drunk * stats.AttackScalar, stats.LevelFactor)) * Variance();
 
-    private void Falls(Foe? by, string? cause = null) { _result.KilledBy ??= by?.Def.Id; KilledBy = by?.Def.Id; _endedBy = cause; _fallenAt = Time; Guarding = false; _shieldUntil = _wardUntil = 0; StopTaking(); BountyTaken(); }
+    private void Falls(Foe? by, string? cause = null) { _result.KilledBy ??= by?.Def.Id; KilledBy = by?.Def.Id; _endedBy = cause; _fallenAt = Time; Guarding = false; LowerHeavy(); _shieldUntil = _wardUntil = 0; StopTaking(); BountyTaken(); }
 
     /// <summary>Move a spirit's Manifestation toward a target, at the pace the spec gives every spirit.</summary>
     public void Manifest(Foe foe, double percent, double seconds)
@@ -301,8 +314,8 @@ public sealed partial class LiveCombat
         if (seconds <= 0) return null;
         Time += seconds; if (!_named) LooksAtName();
         AdvanceLand(seconds);
-        if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(seconds); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); AdvanceWill(seconds); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
+        if (Time > _busyUntil) { if (!HeavyHeld) CurrentSwing = null; CurrentTechnique = null; }
+        AdvanceGift(seconds); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWays(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); AdvanceWill(seconds); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
 
         var standing = _foes.Count(f => f.Alive);
         var fighting = _foes.Count(f => f.Fights); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
@@ -327,7 +340,7 @@ public sealed partial class LiveCombat
         _result.Fled = !Fallen && !_result.Won;
         CountEscape();
         var level = Life.LifeLevel; var known = WeaponAffinity;
-        var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1, OthersWord = Shared?.OthersWord ?? [] }, _startHpFraction, _rng);
+        CountHybrid(pack); var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1, OthersWord = Shared?.OthersWord ?? [] }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         Name(summary, Titles.AfterFight(Life, Shared is { } shared ? _result.Killed.Where(f => !shared.Helped.Contains(f)) : _result.Killed, level)); Name(summary, Titles.Fought(Life, _result.Killed));
         LearnFromTraps(summary); CountFight(); LearnFromFight(); LearnsWeapon(known); Spoils(summary); Settle(); BeastsAfterFight();

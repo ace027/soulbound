@@ -27,7 +27,7 @@ internal sealed partial class BirthrightCards : VBoxContainer
         string Say(string key, params object[] with) => Ui.Word(content, $"birth.{key}", with);
         deal = Instead ?? deal; MouseFilter = MouseFilterEnum.Ignore; AddThemeConstantOverride("separation", 10);
         var head = Ui.Centered(Hud.Title, 22, Hud.Ink); head.Text = Say("choose"); AddChild(head);
-        var row = Hud.Stack<HBoxContainer>(16); row.Alignment = AlignmentMode.Center; AddChild(row);
+        var row = Hud.Stack<HBoxContainer>(16); row.Alignment = AlignmentMode.Center; AddChild(row); _row = row;
         foreach (var option in deal.Options)
         {
             var b = option.Birthright; var tint = Tints[b.Rarity];
@@ -45,12 +45,20 @@ internal sealed partial class BirthrightCards : VBoxContainer
         }
         var odds = Ui.Centered(Hud.Body, 12, Hud.Dim); odds.Text = string.Join("   ", deal.GroupOdds.OrderByDescending(o => o.Chance).Select(o => $"{content.Name("birthright_group", o.Group)} {o.Chance * 100:0}%".Replace(' ', '\u00a0'))); odds.CustomMinimumSize = new Vector2(830, 0);
         var why = Ui.Centered(Hud.Body, 12, Hud.Dim); why.Text = $"{Say("odds_note")} {Say(firstLife ? "why_first" : "why")}";
-        AddChild(Hud.Stack<VBoxContainer>(2, Ui.Header(Say("odds"), Hud.Dim, 2), odds, why));
+        _odds = odds; AddChild(Hud.Stack<VBoxContainer>(2, Ui.Header(Say("odds"), Hud.Dim, 2), odds, why));
         Paint();
     }
 
     /// <summary>What a birthright does in this game so far, which can be less than its full text in the spec.</summary>
     public static string Effect(ContentSet c, string id) => c.Strings.TryGetValue($"birthright.{id}.now", out var now) ? now : c.Text("birthright", id, "effect");
+
+    /// <summary>For an upright picture 720 wide: one below the other.</summary>
+    internal void MakeUpright()
+    {
+        var below = Hud.Stack<VBoxContainer>(12); AddChild(below); MoveChild(below, _row.GetIndex()); foreach (var (card, _, _) in _cards) { _row.RemoveChild(card); card.CustomMinimumSize = new Vector2(600, 150); below.AddChild(card); } _row.Visible = false; _odds.CustomMinimumSize = new Vector2(600, 0); _odds.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+    }
+    private readonly HBoxContainer _row;
+    private readonly Label _odds;
 
     public void Pick(string id) { Choice = id; Paint(); Picked?.Invoke(); }
 

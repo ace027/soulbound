@@ -220,10 +220,10 @@ public partial class Hud : CanvasLayer
         if (fight.Gift is { } gift)
         {
             var wait = Math.Ceiling(fight.GiftReadyIn); var back = Math.Ceiling(fight.AnchorSecondsLeft);
-            _giftKey.Text = !gift.Active ? Ui("birth.passive") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
+            _giftKey.Text = !gift.Active ? Ui("birth.passive") : gift.Id == "loaded_dice" ? Ui(fight.Gifts.UsesLeft > 0 ? $"gift.dice_{fight.DiceFor}" : "gift.dice_done") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
-        var lasting = fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
+        var lasting = fight.HandsSecondsLeft > 0 ? Ui("gift.hands_left", $"{Math.Ceiling(fight.HandsSecondsLeft):0}") : fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
         var shield = fight.ShieldSecondsLeft > 0 ? Ui("skill.shield_left", $"{Math.Ceiling(fight.ShieldSecondsLeft):0}") : ""; var meld = fight.Melded ? Ui("skill.meld_left", $"{Math.Ceiling(fight.MeldSecondsLeft):0}") : ""; var low = fight.Sneaking ? Ui(fight.Dim ? "sneaking_dim" : "sneaking") : ""; var mending = fight.Mending ? Ui("belt.mending", $"{Math.Ceiling(fight.MendingFor):0}") : ""; var potion = fight.Boost is { } boost ? Ui($"potion.{boost}", $"{Math.Ceiling(fight.BoostFor):0}") : ""; var hungry = Food.Hungry(fight.Life) ? Ui("food.hungry") : ""; var torch = fight.LitFor > 0 ? Ui("belt.torch", $"{Math.Ceiling(fight.LitFor):0}") : ""; var stance = fight.Stance is { } stands ? Ui("will.stance_now", _content.Name("skill", stands), $"{fight.Price(stands):0.#}") : ""; var imbued = fight.ImbuedSecondsLeft > 0 ? Ui("will.imbued_left", $"{Math.Ceiling(fight.ImbuedSecondsLeft):0}") : "";
         _state.Text = string.Join("     ", new[] { stance, imbued, low, torch, lasting, shield, meld, mending, potion, hungry }.Where(s => s != ""));
     }
@@ -235,9 +235,10 @@ public partial class Hud : CanvasLayer
         for (var i = 0; i < _slots.Count; i++)
         {
             var (slot, name, key, sign) = _slots[i]; var here = i < bar.Count; slot.Visible = here || i < FirstSet; if (!slot.Visible) continue;
-            var item = here && LiveCombat.IsCharge(bar[i]) ? fight.ItemOf(bar[i]) : null; var skill = here ? fight.SkillOf(bar[i]) : ""; var spell = here && (item is not null || fight.TakesMotes(skill)); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]) && fight.WindowLeft(skill) > 0; var aspect = spell ? _content.Skills[skill].Aspect : null; sign.Aspect = aspect; sign.Visible = aspect is not null;
+            var item = here && LiveCombat.IsCharge(bar[i]) ? fight.ItemOf(bar[i]) : null; var skill = here ? fight.SkillOf(bar[i]) : ""; var spell = here && (item is not null || fight.TakesMotes(skill)); var ready = here && fight.CanPay(bar[i]) && !fight.Resting(bar[i]) && fight.WindowLeft(skill) > 0; var aspect = spell ? _content.Skills[skill].Aspect : null; var rides = here && item is null ? fight.CarriedBy(skill) : null; var along = rides is not null && fight.CarriesNow(skill) is not null; if (rides is not null) aspect = _content.Skills[rides].Aspect; sign.Aspect = aspect; sign.Visible = aspect is not null; sign.Modulate = new Color(1, 1, 1, rides is null || along ? 1 : 0.35f);
             name.Text = here ? _content.Name("skill", skill) : ""; name.Modulate = !ready ? Dim : spell ? Aspects.Tint(aspect) : Gold; var price = here ? (fight.Price(bar[i]) is var each && each < 1 && each > 0 ? $"{each:0.#}" : $"{Math.Ceiling(each):0}") : "";
             key.Text = !here ? KeyOf(i + 1) : item?.In?.Weave is { } set ? item.Broken ? Ui("key.broken", KeyOf(i + 1)) : fight.ChargeWait > 0 && set.Charges >= 1 ? Ui("key.wait", KeyOf(i + 1), $"{Math.Ceiling(fight.ChargeWait):0}") : Ui("key.charges", KeyOf(i + 1), $"{Math.Floor(set.Charges + 1e-9):0}", set.Most) : here && fight.WindowLeft(skill) <= 0 ? Ui("will.key_after_block", KeyOf(i + 1)) : here && fight.WindowLeft(skill) < 9 ? Ui("will.key_now", KeyOf(i + 1)) : bar[i] == fight.Trying ? Ui("key.learning", KeyOf(i + 1), $"{fight.TimesLanded(bar[i])}", $"{_content.Will.SavedAfter}") : fight.IsStance(skill) ? Ui(fight.Stance == skill ? "will.key_leave" : "will.key_stance", KeyOf(i + 1), price) : bar[i] == fight.Learning ? Ui("key.learning", KeyOf(i + 1), $"{fight.CastsOf(bar[i]):0}", $"{fight.Toward(_content.Skills[bar[i]]).Need:0}") : Ui(spell ? "key.spell" : "key.skill", KeyOf(i + 1), price);
+            if (rides is not null && fight.WindowLeft(skill) >= 9 && bar[i] != fight.Trying) key.Text = Ui(along ? "key.both" : "key.both_not", KeyOf(i + 1), price, $"{Math.Ceiling(fight.MoteCost(rides)):0}");
             slot.Modulate = new Color(1, 1, 1, ready ? 1 : here ? 0.75f : 0.4f);
         }
         // Long names must not push the row past the edges of the screen.
@@ -253,8 +254,10 @@ public partial class Hud : CanvasLayer
     {
         if (fight.Courting is { } beast) { _castBox.Visible = true; _castName.Text = Ui("beast.stay", _content.Name("creature", beast.Def.Id)); _castName.Modulate = Gold; _castBar.Set(fight.CourtShare, 9); return; }
         if (fight.MountIn > 0) { _castBox.Visible = true; _castName.Text = Ui("beast.coming"); _castName.Modulate = Gold; _castBar.Set(1 - fight.MountIn / _content.Config.Spec.Taming.MountCallSeconds, 9); return; }
+        if (fight.HeavyCharge > 0.1) { Doing(Ui(fight.HeavyCharge >= 1 ? "heavy.full" : "heavy.charging"), fight.HeavyCharge); return; }   // a quick heavy blow needs no bar
         if (fight.Taking is not null) { _castBox.Visible = true; _castName.Text = Ui("belt.taking"); _castName.Modulate = Gold; _castBar.Set(fight.TakingShare, 9); return; }
         if (fight.Gathering is not null) { Doing(Ui($"gather.now.{_content.Materials[fight.Gathering].Gather}"), fight.GatheringShare); return; }
+        if (fight.Foraging) { Doing(Ui("gather.now.forage"), fight.ForagingShare); return; }
         if (Stealing is { } theft) { Doing(theft, fight.StealingShare); return; }
         if (fight.LeyTo is { } shrine) { Doing(Ui("ley.going", Main.ShrineName(_content, shrine)), fight.LeyShare); return; }
         if (fight.Handling is { } trap) { Doing(Ui(fight.Lifting ? "trap.lifting" : "trap.laying", _content.Name("material", trap.Material)), fight.HandlingShare); return; }
@@ -499,8 +502,8 @@ public partial class Hud : CanvasLayer
         }
         Label Name(string key) { var l = Text(Body, 13, Colors.White); l.Text = Ui(key); l.Modulate = Dim; return l; }
         // With a second set on the bar, attacking and jumping need no reminder, and the row needs the room.
-        _guardLabel = Name("guard"); _guardSlot = Slot(Ui("key.guard"), _guardLabel); _basics = [Slot(Ui("key.attack"), Name("attack")), Slot(Ui("key.jump"), Name("jump"))];
-        var row = _row = Stack<HBoxContainer>(8, _basics[0], _guardSlot, Slot(Ui("key.dodge"), Name("dodge")), _basics[1]);
+        _guardLabel = Name("guard"); _guardSlot = Slot(Ui("key.guard"), _guardLabel); _basics = [Slot(Ui("key.attack"), Name("attack")), Slot(Ui("key.heavy"), Name("heavy")), Slot(Ui("key.jump"), Name("jump"))];
+        var row = _row = Stack<HBoxContainer>(8, _basics[0], _basics[1], _guardSlot, Slot(Ui("key.dodge"), Name("dodge")), _basics[2]);
         for (var i = 0; i < LiveCombat.SkillSlots; i++)
         {
             var name = Name("attack"); var slot = Slot("", name); slot.CustomMinimumSize = new Vector2(92, 46); row.AddChild(slot);
@@ -532,7 +535,7 @@ public partial class Hud : CanvasLayer
 
     private void BuildKeys()
     {
-        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -218), new Vector2(400, 140));
+        var l = Text(Body, 13, Ink); l.Text = Ui("controls"); l.HorizontalAlignment = HorizontalAlignment.Right; _keys = l; Pin(l, 1, 1, new Vector2(-424, -240), new Vector2(400, 162));
     }
 }
 

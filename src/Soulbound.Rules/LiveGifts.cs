@@ -91,11 +91,12 @@ public sealed partial class LiveCombat
             {
                 var marked = Holds("grudgebearer") && Marked is { } m && foes.Contains(m) ? m.Def.Id : null;
                 if (_way.FightWon(new GiftFight(foes.Max(f => f.Level), HpShare) { Stirred = _giftInFight, InARow = _bestRow, Stacks = _momentum, DuelWon = _duelWon, Marked = marked, WentBackAt = _wentBackAt, GaveBack = _gaveBack })) LooksAtGift();
+                GiftWon(foes);
             }
             if (_result.Died && KilledBy is { } killer) _way.Lost(killer); else if (_result.Fled) foreach (var foe in _foes.Where(f => f.Fights && f.Person is null && _result.HitBy.Contains(f.Def.Id))) _way.Lost(foe.Def.Id);
             if (_result.Fled && _ranInFight) foreach (var foe in _foes.Where(f => f.Fights && f.Person is null && _cameForMe.Contains(f))) GiftDid("fleetfoot", foe: foe);
         }
-        _giftInFight = _duelWon = _ranInFight = false; _row = _bestRow = _breaths = 0; _wentBackAt = 1; _gaveBack = 0; _through = _swappedWith = null; _way.Stacks(0);
+        _giftInFight = _duelWon = _ranInFight = false; _row = _bestRow = _breaths = 0; _wentBackAt = 1; _gaveBack = 0; _through = _swappedWith = null; _way.Stacks(0); _shotDown.Clear(); _goodAtEnd = 0; Gifts.BeginFight();
     }
 
     // ---- moves ------------------------------------------------------------------------------------------------
@@ -193,5 +194,5 @@ public sealed partial class LiveCombat
         k.All(_trails, k.Who, k.It); k.All(_pastMore, p => (k.It(p.Will), k.It(p.Motes))); _way.Keep(k);
         k.All(_scents, k.Who, marks => { marks ??= []; k.All(marks, m => (k.It(m.At), k.It(m.X), k.It(m.Z))); return marks; }); _sniffsAt = k.It(_sniffsAt);
     }
-    private void GiftsAlone() { _lender = _through = _swappedWith = null; _trails.Clear(); _scents.Clear(); }
+    private void GiftsAlone() { _lender = _through = _swappedWith = null; _trails.Clear(); _scents.Clear(); _shotDown.Clear(); }
 }

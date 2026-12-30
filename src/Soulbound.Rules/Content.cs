@@ -145,7 +145,7 @@ public sealed class CreatureDef
     public bool GuardsTown { get; set; }
     /// <summary>The faction it serves, whose people take it amiss when it is hurt. Null for all who serve nobody, such as raiders and bandits.</summary>
     public string? Faction { get; set; }
-    /// <summary>What it does when it is nearly beaten: a thinking foe "surrenders" and a beast "flees". Null for what never gives up: constructs, elementals, mindless undead, leaders, the brave, and guards at their post.</summary>
+    /// <summary>What it does when it is nearly beaten: a thinking foe "surrenders", unless it fights on (<see cref="SparingSpec.FightsOnChance"/>). A beast "flees" only where a quest is about it, and otherwise fights to the end. Null for what never gives up: constructs, elementals, mindless undead, leaders, the brave, and guards at their post.</summary>
     public string? GivesUp { get; set; }
     [JsonIgnore] public bool Surrenders => GivesUp == "surrenders";
     /// <summary>The material in its body. Null for creatures the played game hasn't got yet.</summary>
@@ -665,11 +665,11 @@ public static class ContentValidator
         Name("land", LandSet.Wellspring); Land("map rules", [.. set.Rules.Always, .. set.Rules.OneOf, .. set.Rules.Apart.SelectMany(p => p)]); if (set.Rules.Apart.Any(p => p.Length != 2)) errs.Add("map rules: lands are kept apart in pairs");
         foreach (var l in set.Lands)
         {
-            Name("land", l.Id); foreach (var a in l.Areas) Name("area", a); if (l.Boss is { } boss) Name("creature", boss);
+            Name("land", l.Id); foreach (var a in l.Areas) Name("area", a); foreach (var d in l.Dens) Name("den", d); if (l.Dens.Length < set.Rules.DungeonsAtMost - 1) errs.Add($"land {l.Id}: too few names for its dungeons"); if (l.Boss is { } boss) Name("creature", boss);
             if (l.Areas.Length != 5 || l.Tiers.Length != 5) errs.Add($"land {l.Id}: needs five areas, each with a danger tier"); if (l.Tiers.Any(t => t is < 1 or > 5) || !l.Tiers.SequenceEqual(l.Tiers.Order())) errs.Add($"land {l.Id}: danger never falls on the way from the haven to the boss");
             foreach (var a in l.Rich.Concat(l.Poor)) if (!LandSet.Aspects.Contains(a)) errs.Add($"land {l.Id}: unknown aspect '{a}'"); if (l.Rich.Intersect(l.Poor).Any()) errs.Add($"land {l.Id}: rich and poor in the same aspect");
         }
-        if (set.Lands.SelectMany(l => l.Areas).GroupBy(a => a).Any(g => g.Count() > 1)) errs.Add("two areas share an id");
+        if (set.Lands.SelectMany(l => l.Areas.Concat(l.Dens)).Concat(set.Outposts.Select(o => o.Id)).GroupBy(a => a).Any(g => g.Count() > 1)) errs.Add("two areas share an id");
         foreach (var id in set.Factions.Select(f => f.Id).Except(c.Factions.Factions.Select(f => f.Id))) errs.Add($"lands: unknown faction '{id}'"); foreach (var f in c.Factions.Factions) if (set.Factions.Count(x => x.Id == f.Id) != 1) errs.Add($"faction {f.Id}: needs one entry with its homes in lands.json");
         foreach (var f in set.Factions) { Land($"homes of {f.Id}", f.Homes); if (f.Outpost is { } o) { Land($"homes of {f.Id}", [o]); if (!set.Rules.Always.Contains(o)) errs.Add($"homes of {f.Id}: '{o}' isn't in every world"); } }
         foreach (var o in set.Outposts) { Name("outpost", o.Id); Land($"outpost {o.Id}", [o.Copies, .. o.Unless]); Forms($"outpost {o.Id}", o.Forms); if (o.Where is not ("peak" or "root" or "range" or "cave" or "cliff")) errs.Add($"outpost {o.Id}: unknown place '{o.Where}'"); }
@@ -781,7 +781,7 @@ public static class ContentValidator
     private static void CheckAreas(ContentSet c, List<string> errs)
     {
         var r = c.Areas.Rules; if (r.Levels.Length != 5 || r.Levels.Any(l => l.Length != 2 || l[0] > l[1]) || r.Levels.Zip(r.Levels.Skip(1)).Any(p => p.Second[0] != p.First[1] + 1)) errs.Add("areas: every danger tier needs its own levels, one after the other");
-        foreach (var t in r.Living.Values.Concat(r.Inside.Values).SelectMany(t => t)) if (!CreatureTiers.Contains(t)) errs.Add($"areas: unknown creature tier '{t}'"); foreach (var core in r.Cores.Values) if (!r.Inside.ContainsKey(core)) errs.Add($"areas: nobody lives in a dungeon with the core '{core}'");
+        foreach (var t in r.Living.Values.Concat(r.Inside.Values).SelectMany(t => t)) if (!CreatureTiers.Contains(t)) errs.Add($"areas: unknown creature tier '{t}'"); if (Enumerable.Range(1, 5).Any(t => !r.WildCores.ContainsKey(t))) errs.Add("areas: a danger tier has no core for its wild dungeons"); foreach (var core in r.Cores.Values.Concat(r.WildCores.Values)) if (!r.Inside.ContainsKey(core)) errs.Add($"areas: nobody lives in a dungeon with the core '{core}'");
         if (c.Creatures.GetValueOrDefault(r.Wanderer.Creature) is not { } young) errs.Add($"areas: unknown wanderer '{r.Wanderer.Creature}'"); else if (!young.Regions.Order().SequenceEqual(c.Lands.Lands.Where(l => l.Tiers[(int)AreaKind.Wilds] >= r.Wanderer.FromTier).Select(l => l.Id).Order())) errs.Add($"creature {young.Id}: its regions aren't the lands with wilds of tier {r.Wanderer.FromTier} or higher");
         if (c.Creatures.GetValueOrDefault(r.Sleeper.Creature) is not { Tier: "calamity", IsBoss: false, Provoked: true }) errs.Add($"areas: '{r.Sleeper.Creature}' must be as strong as a boss, count as none and never attack first");
         if (!c.Lands.Outposts.Exists(o => o.Id == r.Sleeper.Outpost && o.Copies == r.Sleeper.Land)) errs.Add($"areas: the nest needs an outpost that copies {r.Sleeper.Land}");
@@ -807,7 +807,7 @@ public static class ContentValidator
             foreach (var tag in b.DrawnBy.SelectMany(d => new[] { d.Affinity, d.KillerTag }).OfType<string>()) if (!c.Tags.Contains(tag)) errs.Add($"birthright {b.Id}: unknown tag '{tag}'");
             foreach (var cause in b.DrawnBy.Select(d => d.DiedOf).OfType<string>()) if (cause is not (DeathCause.Fall or DeathCause.Drowning or "weather")) errs.Add($"birthright {b.Id}: unknown cause of death '{cause}'");
             foreach (var counter in b.DrawnBy.Select(d => d.Counter).OfType<string>()) if (!Counters.All.Contains(counter) && !LiveCounters.All.Contains(counter)) errs.Add($"birthright {b.Id}: unknown counter '{counter}'");
-            if (b is { Active: true, Playable: true } && !c.Config.Assumed.Birthrights.CooldownSeconds.ContainsKey(b.Id)) errs.Add($"birthright {b.Id}: no cooldown");
+            if (b is { Active: true, Playable: true } && !b.Values.ContainsKey("waitSeconds") && !b.Values.ContainsKey("perDay") && !c.Config.Assumed.Birthrights.CooldownSeconds.ContainsKey(b.Id)) errs.Add($"birthright {b.Id}: no cooldown");
         }
         foreach (var t in c.Titles.Values)
         {
@@ -833,7 +833,7 @@ public static class ContentValidator
 
     private static void CheckItems(ContentSet c, List<string> errs)
     {
-        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice", "trap", "light"]; var effects = c.Config.Spec.Status.Effects;
+        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice", "trap", "light", "forage"]; var effects = c.Config.Spec.Status.Effects;
         foreach (var sk in c.Skills.Values) if (sk.Inflicts is { } i && !effects.ContainsKey(i.Status)) errs.Add($"skill {sk.Id}: unknown effect '{i.Status}'");
         foreach (var (who, two) in c.Config.Assumed.LiveCreatures.PlainBlows) if (!c.Creatures.TryGetValue(who, out var its) || two.Share is <= 0 or >= 1 || two.Without.Length == 0 || two.Without.Except(its.Tags).Any()) errs.Add($"creature {who}: unknown, or its plain blows take away a tag it doesn't have");
         foreach (var (who, i) in c.Config.Assumed.LiveCreatures.Inflicts) if (!c.Creatures.ContainsKey(who) || !effects.ContainsKey(i.Status)) errs.Add($"creature {who}: unknown, or inflicts an unknown effect '{i.Status}'");

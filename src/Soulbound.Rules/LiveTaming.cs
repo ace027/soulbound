@@ -72,7 +72,7 @@ public sealed partial class LiveCombat
         var now = wait.Step(seconds, meters, calm && AtPeace && foe.Alive && CurrentSwing is null && CurrentTechnique is null && !Riding, SinceHurt(foe)); if (now == Patience.Waiting) return;
         _courting = null; _courted = null; if (now == Patience.Broken) { CourtEnded?.Invoke(foe, Courted.Broken, null); return; }
         // A friend it is in any case. Whether it follows is up to it.
-        var tries = MayTame(foe) == TamingBar.None; var first = Pack.Befriend(foe.Who!, foe.Def); var tamed = tries ? Pack.Tame(foe.Who!, foe.Def, foe.Level, _rng) : null; if (first) { Life.Bump(LiveCounters.BeastsBefriended); GiftDid("beast_friend", foe.Def.Id); }
+        var tries = MayTame(foe) == TamingBar.None; var first = Pack.Befriend(foe.Who!, foe.Def); var tamed = tries ? Pack.Tame(foe.Who!, foe.Def, foe.Level, _rng, ChosenTame(foe.Def, TamingBar.None)) : null; if (first) { Life.Bump(LiveCounters.BeastsBefriended); GiftDid("beast_friend", foe.Def.Id); }
         // A beast teaches once as a friend and once when it is first asked to follow. Asking again, or letting it go and starting over, teaches nothing.
         var asked = tries && Pack.Teaches(foe.Who!); if (!first && !asked) { CourtEnded?.Invoke(foe, tamed is not null ? Courted.Tamed : tries ? Courted.WouldNot : Courted.Befriended, new EncounterSummary()); return; }
         var outcome = tries && tamed is null ? Spec.Affinity.Outcome.Failure : Spec.Affinity.Outcome.Success;
@@ -158,7 +158,7 @@ public sealed partial class LiveCombat
         if (!MayBite(beast, foe)) return null;
         beast.NextBite = Time + Tames.BiteSeconds; _lastBlow = Time; if (BondSkill is { } id && _bonusUsed.Add(id)) CountUse(id); if (Life.VowKeeper) return 0;
         var damage = Pack.Bite(foe.Armor, foe.Lf) * Variance(); if (IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
-        foe.Hp -= damage; _result.TotalDamage += damage; Remembers(foe); if (!foe.Alive) _result.Killed.Add(foe); NearlyBeaten(foe); Wrong(foe, false);
+        var before = foe.Hp; foe.Hp -= damage; _result.TotalDamage += damage; Remembers(foe); if (!foe.Alive) _result.Killed.Add(foe); NearlyBeaten(foe, before); Wrong(foe, false);
         return damage;
     }
 
@@ -187,7 +187,7 @@ public sealed partial class LiveCombat
     {
         if (Pack.Mount is null) return MountUse.NoMount; if (InFight) return MountUse.InFight; if (!Pack.Carries) return MountUse.WontCarry;
         if (Fallen || Riding || _mountAt > 0 || Stuck) return MountUse.NotNow; if (!open || Deep) return MountUse.NoRoom;
-        _mountAt = Time + Tames.MountCallSeconds; return MountUse.Started;
+        LowerHeavy(); _mountAt = Time + Tames.MountCallSeconds; return MountUse.Started;
     }
 
     public void GetOff() { Riding = false; _mountAt = 0; }

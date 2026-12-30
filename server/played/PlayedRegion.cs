@@ -55,6 +55,8 @@ public sealed class PlayedRegion
     public Snares Snares { get; }
     /// <summary>Things and work: what lies and grows here, the stalls and the stations.</summary>
     public Grounds Grounds { get; }
+    /// <summary>Tracks, and what each player's senses find.</summary>
+    public Ways Ways { get; }
     public Townsfolk Folk { get; }
     /// <summary>The beasts that follow somebody.</summary>
     public Companions Companions { get; }
@@ -65,6 +67,7 @@ public sealed class PlayedRegion
     public bool Night => _clock.At(Age + Now).Night;
     /// <summary>The hour of the day, 0 to 24.</summary>
     public double Hour => _clock.At(Age + Now).Hour;
+    internal Weather Sky => _clock.At(Age + Now).Now;
     /// <summary>How old this world was when the region began, in seconds. It has gone on in real time ever since it was made, whether a server ran or not.</summary>
     public double Age { get; internal set; }
     /// <summary>Beaten creatures stay away as long as the rules of the world say, and come back sooner where many fight. Without this they are soon back, for tests with one or two players.</summary>
@@ -97,7 +100,7 @@ public sealed class PlayedRegion
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         foreach (var q in map.QuestFoes) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(q.Kind), q.At, seed * 1009 + (ulong)Beasts.Count, q));
         Companions = new(this); Mind[] minds = [.. Beasts.Select(b => b.Mind)]; Companions.Begin(minds); foreach (var m in minds) { m.Others = minds; m.Reset(); }
-        Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this);
+        Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this); Ways = new(this);
     }
 
     /// <summary>A new life like the one the game's "--trained" start gives: Parry, Power Strike, Battle Cry and the level that takes, and one Revival potion, so that two can help each other up.</summary>
@@ -183,7 +186,7 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
-        Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step();
+        Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Ways.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();
@@ -230,15 +233,22 @@ public sealed class PlayedRegion
     /// </summary>
     private void Pay(Beast b)
     {
-        var left = Loot.From(Content, b.Foe.Def, _loot, Hurt(b).Select(h => Titles.LootChance(h.Who.Life, b.Foe)).DefaultIfEmpty(1).Max()); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
-        Share(b, left, (f, own, others, players, part) => f.Fight.Beaten(b.Foe, own, others, players, part));
+        var (loads, chosen) = Chooses(b); var left = chosen?.Left ?? Loot.From(Content, b.Foe.Def, _loot, Hurt(b).Select(h => Titles.LootChance(h.Who.Life, b.Foe)).DefaultIfEmpty(1).Max()); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
+        Share(b, left, (f, own, others, players, part) => f.Fight.Beaten(b.Foe, own, others, players, part), loads, chosen?.Chosen);
+    }
+    /// <summary>Somebody who is paid has their dice set for a drop, and still gets something from this foe. Whoever did the most of them chooses.</summary>
+    private (Fighter? Who, (Find Left, string Chosen)? Drop) Chooses(Beast b)
+    {
+        foreach (var (who, _) in Paid(b).OrderByDescending(h => h.Damage)) if (!who.Fight.Emptied(b.Foe) && who.Fight.ChosenDrop(b.Foe.Def, _loot) is { } drop) return (who, drop); return (null, null);
+    }
+    private List<(Fighter Who, double Damage)> Paid(Beast b)
+    {
+        var hurt = Hurt(b); var all = hurt.Sum(h => h.Damage); var paid = hurt.Where(h => h.Damage >= Content.Config.Spec.DefeatCondition.MinDamageShare * all).ToList(); if (paid.Count == 0 && hurt.Count > 0) paid = [hurt.MaxBy(h => h.Damage)]; paid.RemoveAll(h => h.Who.Fight.LifeOver); return paid;
     }
 
-    private void Share(Beast b, Find left, Func<Fighter, double, double, int, Find?, EncounterSummary?> tell)
+    private void Share(Beast b, Find left, Func<Fighter, double, double, int, Find?, EncounterSummary?> tell, Fighter? loads = null, string? chosen = null)
     {
-        var hurt = Hurt(b); var all = hurt.Sum(h => h.Damage); var share = Content.Config.Spec.DefeatCondition.MinDamageShare;
-        var paid = hurt.Where(h => h.Damage >= share * all).ToList(); if (paid.Count == 0) paid = [hurt.MaxBy(h => h.Damage)];
-        paid.RemoveAll(h => h.Who.Fight.LifeOver);
+        var hurt = Hurt(b); var all = hurt.Sum(h => h.Damage); var paid = Paid(b);
         var parts = paid.Select(_ => new Find()).ToList();
         // One of a quest's foes gives nothing to somebody who has had everything from it before.
         var get = parts.Where((_, i) => !paid[i].Who.Fight.Emptied(b.Foe)).ToList();
@@ -246,8 +256,15 @@ public sealed class PlayedRegion
         {
             foreach (var p in get) p.Coin = left.Coin / get.Count;
             for (var i = left.Coin % get.Count; i > 0; i--) get[_loot.Next(get.Count)].Coin++;
-            foreach (var (id, count) in left.Goods) for (var i = 0; i < count; i++) get[_loot.Next(get.Count)].Add(id, 1);
-            foreach (var g in left.Gear) get[_loot.Next(get.Count)].Gear.Add(g);
+            // What the dice chose goes to whoever loaded them.
+            var own = loads is null ? null : parts[paid.FindIndex(p => p.Who == loads)];
+            foreach (var (id, count) in left.Goods) for (var i = 0; i < count; i++) (i == 0 && id == chosen ? own! : get[_loot.Next(get.Count)]).Add(id, 1);
+            foreach (var g in left.Gear) (chosen == GiftPowers.WornGear ? own! : get[_loot.Next(get.Count)]).Gear.Add(g);
+            if (loads is not null && chosen is not null)
+            {
+                var what = new Find(); if (chosen == GiftPowers.WornGear) what.Gear.AddRange(left.Gear); else what.Add(chosen, 1);
+                foreach (var (who, _) in paid) if (who != loads && !who.Fight.Emptied(b.Foe)) Grounds.ChosenBy(who, loads.Name, what);
+            }
         }
         foreach (var f in Fighters)
         {
@@ -366,8 +383,8 @@ public sealed class PlayedRegion
     internal void Said(Fighter f, Said what, string id, double amount, Foe? foe)
     {
         var on = foe is null ? null : Beasts.Find(b => b.Foe == foe); var e = new Event(EventKind.Said, on?.Number ?? -1, (float)amount, (float)what, 0, id); Tell(f, e);
-        // A reaction is seen by everybody near: another player's mark may be a part of it.
-        if (what == Soulbound.Rules.Said.Reaction && on is not null) foreach (var o in Fighters) if (o != f && o.Here && !o.Adrift && Vector3.Distance(o.Feet, on.Feet) < SeenMeters) Tell(o, e);
+        // A reaction is seen by everybody near: another player's mark may be a part of it. So is a spell on a technique.
+        if (what is Soulbound.Rules.Said.Reaction or Soulbound.Rules.Said.Carried && on is not null) foreach (var o in Fighters) if (o != f && o.Here && !o.Adrift && Vector3.Distance(o.Feet, on.Feet) < SeenMeters) Tell(o, e);
         if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned or Soulbound.Rules.Said.Titled or Soulbound.Rules.Said.Awoke) Tell(f, new Event(EventKind.Life, 0));
     }
 

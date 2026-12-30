@@ -55,7 +55,7 @@ public class DungeonPlanTests
         if (d.Core != "shard") Assert.Contains(d.Rooms, r => r.Kind == DenRoomKind.Guard && d.Rooms.Any(n => n.Before == r.Number && n.Floor == floors.Length - 1 && n.Floor == r.Floor + 1));
         // Whoever is farther in is never weaker, and all of them fit the land.
         var way = new List<int>(); for (var at = d.CoreRoom!.Number; at >= 0; at = d.Rooms[at].Before) way.Add(at); way.Reverse(); var levels = way.SelectMany(r => d.Groups.Where(g => g.Room == r && g.Creature != Rules.Warden).Select(g => g.Level)).ToList(); Assert.Equal(levels.Order(), levels);
-        var (least, most) = (Areas.Lairs(Content, Areas.Of(Content, place.Id))[0].Lowest, Areas.Lairs(Content, Areas.Of(Content, place.Id))[0].Highest); Assert.All(d.Groups, g => Assert.InRange(g.Level, least, most));
+        var (least, most) = (Areas.Lairs(Content, place)[0].Lowest, Areas.Lairs(Content, place)[0].Highest); Assert.All(d.Groups, g => Assert.InRange(g.Level, least, most));
     });
 
     [Fact]
