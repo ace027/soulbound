@@ -9,6 +9,10 @@ public sealed class Foe
     public double MaxHp { get; init; }
     public double Armor { get; init; }
     public double NextAttack { get; set; }
+    /// <summary>What its spells are made of besides its own nature, for a Core Warden: the aspect of the core it guards. Null for everybody else.</summary>
+    public string? Aspect { get; init; }
+    /// <summary>What a blow of it is made of.</summary>
+    internal string[] Made(bool melee) => melee || Aspect is null || Def.Tags.Contains(Aspect) ? Def.Tags : [.. Def.Tags, Aspect];
     /// <summary>What it suffers from. It belongs to the creature and not to one player's fight, so everybody who fights it finds it asleep, slowed or burning. Null while nothing ails it.</summary>
     public Ailing? Ailing { get; internal set; }
     /// <summary>The aspect that a spell left on it. It is the creature's own as well, so spells of two players react with each other. The clock is that of <see cref="Ailing"/>.</summary>
@@ -111,11 +115,11 @@ public sealed class FightResult
 
 public static class Combat
 {
-    public static Foe MakeFoe(ContentSet c, CreatureDef def, int level)
+    public static Foe MakeFoe(ContentSet c, CreatureDef def, int level, string? aspect = null)
     {
         var t = c.Config.Assumed.Combat.CreatureTiers[def.Tier];
         var lf = Formulas.LevelFactor(c.Config.Spec.Levels, level);
-        return new Foe { Def = def, Level = level, Lf = lf, Hp = t.Hp * lf, MaxHp = t.Hp * lf, Armor = t.Armor * lf };
+        return new Foe { Def = def, Level = level, Lf = lf, Hp = t.Hp * lf, MaxHp = t.Hp * lf, Armor = t.Armor * lf, Aspect = aspect };
     }
 
     /// <summary>What a spirit pays for a spell of this power: as much Resonance as anyone else pays motes.</summary>

@@ -78,8 +78,10 @@ public sealed partial class Heavens : Node3D
 
     /// <summary>Under the land: how strongly the dungeon's core shines, or null under the open sky.</summary>
     public float? Below { get; set; }
+    /// <summary>In the caverns of the Underdeep: no sky either, but one sees much farther than in a dungeon.</summary>
+    public bool Cavern { get; set; }
 
-    public void Show(SkyNow now, float dt) { ShowSky(now, dt); if (Below is { } power) ShowBelow(power); else Sun.ShadowEnabled = true; }
+    public void Show(SkyNow now, float dt) { ShowSky(now, dt); if (Below is { } power) ShowBelow(power); else if (Cavern) { ShowBelow(0.4f); _air.FogDensity = 0.0055f; } else Sun.ShadowEnabled = true; }
 
     /// <summary>No sky, no weather: a soft light from above gives things their shape, and the lamps do the rest.</summary>
     private void ShowBelow(float power)

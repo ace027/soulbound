@@ -61,7 +61,10 @@ public sealed partial class Dungeon : Node3D, Soulbound.World.IDen
     public Creature Guardian => _dwellers.First(d => d.Kind == Kind.Guardian);
     /// <summary>The weakest and the strongest foes in here, for those who ask at the door.</summary>
     public (int Least, int Most) Levels => (_dwellers.Min(d => d.Foe.Level), _dwellers.Max(d => d.Foe.Level));
-    public static bool Under(Vector3 p) => p.Y < Deep && new Vector2(p.X, p.Z).DistanceTo(Land.Ruins) < 120;   // far away the land itself may lie that deep
+    /// <summary>Under the old ruin, or in one of the dens of the seed, which lie far deeper.</summary>
+    public static bool Under(Vector3 p) => In(p) || p.Y < Den.Depth / 2;
+    /// <summary>In this dungeon.</summary>
+    public static bool In(Vector3 p) => p.Y < Deep && p.Y > Den.Depth / 2 && new Vector2(p.X, p.Z).DistanceTo(Land.Ruins) < 120;   // far away the land itself may lie that deep
 
     private static Rect2 Plan(float x0, float z0, float x1, float z1) => new(x0, z0, x1 - x0, z1 - z0);
     private Vector3 At(float x, float z, float y = 0) => GlobalPosition + new Vector3(x, y, z);
@@ -173,7 +176,7 @@ public sealed partial class Dungeon : Node3D, Soulbound.World.IDen
     /// <summary>What the player could use from where they stand, or null.</summary>
     public (string Word, Action Use)? Offer(Vector3 p, bool fighting, Action through, Action<string> found)
     {
-        if (!Under(p)) return p.DistanceTo(Door) < 2.6f && !fighting ? ("enter", through) : null;
+        if (!In(p)) return p.DistanceTo(Door) < 2.6f && !fighting ? ("enter", through) : null;
         if (p.DistanceTo(Landing) < 2.0f) return ("leave", through);   // running away is always allowed
         if (fighting) return null;
         if (!State.ChestOpen && p.DistanceTo(Chest) < 1.9f) return ("open_chest", () => { if (State.OpenChest()) found("chest"); _effects.Ring(Chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); });
@@ -192,7 +195,7 @@ public sealed partial class Dungeon : Node3D, Soulbound.World.IDen
     /// <summary>Lights, the core and the daily refill.</summary>
     public void Step(float dt, double age, Vector3 player)
     {
-        var here = Under(player) ? Room(player) : -1;
+        var here = In(player) ? Room(player) : -1;
         for (var room = 0; room < Rooms.Length; room++)
         {
             var mine = _dwellers.Where(d => d.Room == room).ToList();

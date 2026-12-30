@@ -12,7 +12,7 @@ public sealed partial class Companion : Actor, Soulbound.World.IPet
     private const float Lost = 32, Helps = 15, Wades = 0.8f;
     private LiveCombat _fight = null!;
     private Player _player = null!;
-    private Dungeon _dungeon = null!;
+    private System.Func<Vector3, Vector3, Vector3> _way = null!;
     private Feet _feet = null!;
     private IReadOnlyList<Creature> _creatures = [];
     private Creature? _foe;
@@ -35,9 +35,9 @@ public sealed partial class Companion : Actor, Soulbound.World.IPet
     /// <summary>How a tamed beast looks. The wild ones in the open are the only ones there are so far.</summary>
     public static Kind Looks(string beast) => Kind.Knows(beast) ? Kind.Of(beast) : Kind.Boar;
 
-    public void Setup(TamedBeast beast, int place, World world, LiveCombat fight, Player player, Dungeon dungeon, IReadOnlyList<Creature> creatures, Vector3 at, float yaw)
+    public void Setup(TamedBeast beast, int place, World world, LiveCombat fight, Player player, System.Func<Vector3, Vector3, Vector3> way, IReadOnlyList<Creature> creatures, Vector3 at, float yaw)
     {
-        Beast = beast; Kind = Looks(beast.Kind); _place = place; _fight = fight; _player = player; _dungeon = dungeon; _creatures = creatures;
+        Beast = beast; Kind = Looks(beast.Kind); _place = place; _fight = fight; _player = player; _way = way; _creatures = creatures;
         Load(world, Kind.Model, [.. new HashSet<string>([.. Kind.Rests, Kind.Stand, Kind.RunClip, "walk"])]); Model.Scale = Vector3.One * Kind.Scale * 0.92f;
         AddChild(_feet = new Feet().Setup(Math.Min(Kind.Bulk * 0.75f, 0.55f), Math.Max(1.2f, 1.7f * Kind.Scale))); Stand(at, yaw); Show(Stands ? Kind.Stand : "down", 0);
     }
@@ -82,7 +82,7 @@ public sealed partial class Companion : Actor, Soulbound.World.IPet
     }
 
     private void Gait(float speed) { if (speed > 3.6f) Show(Kind.RunClip, 0.15f, speed / Kind.RunPace); else Show("walk", 0.2f, Kind.FourLegs ? Math.Max(0.8f, speed / 1.6f) : 0.9f); }
-    private Vector3 Way(Vector3 to) => Flat((Dungeon.Under(Position) ? _dungeon.Way(Position, to) : to) - Position);
+    private Vector3 Way(Vector3 to) => Flat((Dungeon.Under(Position) ? _way(Position, to) : to) - Position);
 
     /// <summary>What it goes for: something that fights the player, close to both. It stays with one until that is over.</summary>
     private Creature? Pick()

@@ -244,6 +244,25 @@ public class CraftingTests
 
     /// <summary>A Cooling Draught counts as prepared for one day in this world, in hot lands, beside any other potion.</summary>
     [Fact]
+    public void EveryLandHasSomethingToPrepareWithAndTownsSellIt()
+    {
+        foreach (var (land, dangers) in Content.Config.Spec.Hazards.Regions)
+        {
+            var with = Content.Materials.Values.Single(m => m.Plain is null && m.Use is { Days: > 0 } use && (use.Prepares ?? m.Id) == dangers.PreparedBy); Assert.True(with.Sold, land); Assert.Contains(Content.RecipeDefs, r => r.Makes == with.Id && r.Count == 3);
+            var f = Has(new LiveCombat(Content, Start().Life, Content.Regions["sunfields"], new SavedLuck(1), null, new SavedLuck(5)) { Outside = new Surroundings(land, 1) }, (with.Id, 1)); Assert.Equal(ItemUse.Done, f.Use(with.Id)); Wait(f, 1.05, 0.05); Assert.Equal(40, f.PreparedFor, 0.01);
+        }
+    }
+
+    [Fact]
+    public void ATorchLightsTheWayAndHidesNobody()
+    {
+        var f = Has(new LiveCombat(Content, Start().Life, Content.Regions["sunfields"], new SavedLuck(1), null, new SavedLuck(5)) { Outside = new Surroundings("underdeep", 3) }, ("torch", 3), ("healing_draught", 1)); Assert.Equal(8, Outfit.Price(Content, Content.Materials["torch"])); Assert.Null(Content.Recipes["torch"].Craft);
+        f.Dim = true; Assert.True(f.Dim); f.Use("torch"); Wait(f, 1.05, 0.05); Assert.InRange(f.LitFor, 39.9, 40); Assert.False(f.Dim); Assert.Equal(0, f.PotionReadyIn); Assert.Equal(2, f.Life.Belongings!.Goods["torch"]);
+        Assert.Equal(ItemUse.Done, f.Use("torch")); Assert.Equal(0, f.LitFor); Assert.True(f.Dim); Assert.Equal(2, f.Life.Belongings.Goods["torch"]);   // put out by hand: no new one is spent
+        f.Use("torch"); Wait(f, 1.05, 0.05); Assert.True(f.LitFor > 39); Assert.Equal(1, f.Life.Belongings.Goods["torch"]); f.Wade(false, false); Assert.True(f.LitFor > 39); f.Wade(true, false); Assert.Equal(0, f.LitFor);
+    }
+
+    [Fact]
     public void ACoolingDraughtPreparesForHotLandsForADay()
     {
         var land = new Surroundings("sunfields", 1); LiveCombat Out(params (string, int)[] has) { var f = new LiveCombat(Content, Start().Life, Content.Regions["sunfields"], new SavedLuck(1), null, new SavedLuck(5)) { Outside = land }; return Has(f, has); }

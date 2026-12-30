@@ -237,16 +237,16 @@ public sealed partial class LiveCombat
 
         var stats = LifeEngine.Derive(Life); var fx = _c.Config.Assumed.SkillEffects;
         var damage = BlowOf(foe, stats, BoostOf("armor"));
-        damage *= Life.DamageTakenFrom(foe.Def.Tags);
-        if (foe.Def.Tags.Contains("fire") && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - fx.FireResistanceReduction;
-        if (foe.Def.Tags.Contains("ice") && LifeEngine.IsActive(Life, "cold_resistance")) damage *= 1 - fx.ColdResistanceReduction;
+        var made = foe.Made(melee); damage *= Life.DamageTakenFrom(made);
+        if (made.Contains("fire") && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - fx.FireResistanceReduction;
+        if (made.Contains("ice") && LifeEngine.IsActive(Life, "cold_resistance")) damage *= 1 - fx.ColdResistanceReduction;
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
         if (Guarding) damage *= Outfit.Shield(Life)?.GuardTaken ?? Live.GuardDamageTaken;
         damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1) * (1 - (Leaves(foe, melee)?.Costs ?? 0));
         if (!melee && damage > 0) Life.Bump(LiveCounters.SpellsTaken);
         damage -= WardTakes(damage); damage -= ShieldTakes(damage, stats.MaxHp); Wake();
-        if (foe.Def.Tags.Contains("fire")) _result.FireDamage += damage;
-        if (foe.Def.Tags.Contains("ice")) _result.ColdDamage += damage;
+        if (made.Contains("fire")) _result.FireDamage += damage;
+        if (made.Contains("ice")) _result.ColdDamage += damage;
         var least = GiftKeepsStanding(foe, damage) ? 1 : 0;
         Life.Hp = Math.Max(least, Life.Hp - damage); if (damage > 0) ThrownOff();
         WearArmor(damage, stats.MaxHp);

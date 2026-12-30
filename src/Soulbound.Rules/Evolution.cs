@@ -98,5 +98,13 @@ public sealed partial class LiveCombat
         sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
         return sum;
     }
+
+    /// <summary>Come into one more chamber of a cave, once per life. Each chamber is a cave explored, and the first one is a place found besides.</summary>
+    /// <returns>Null if there was nothing new, or somebody is fighting.</returns>
+    public EncounterSummary? Explore(Findable cave, int chamber)
+    {
+        var id = $"{cave.Id}.{chamber}"; if (!AtPeace || Life.HasMet("caves", id)) return null; Life.AddDistinct("caves", id); Life.Bump(Counters.CavesExplored);
+        var sum = Discover(cave) ?? new EncounterSummary(); sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life)); return sum;
+    }
     private AssumedConfig All => _c.Config.Assumed;
 }

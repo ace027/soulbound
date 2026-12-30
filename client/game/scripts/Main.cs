@@ -87,7 +87,7 @@ public partial class Main : Node3D
             if (arg == "--water") _tryGifts = _tryWater = true;
             if (arg.StartsWith("--water-shots=")) { _waterShots = arg[14..]; _tryGifts = _tryWater = true; }
             if (arg.StartsWith("--danger=")) _bring = arg[9..];
-            if (arg == "--worlds") _worlds = true; if (arg == "--lives") _tryGifts = _tryLives = _worlds = true; if (arg == "--places") _tryGifts = _tryPlaces = _worlds = true; if (arg.StartsWith("--map-shots=")) { _mapShots = arg[12..]; _tryGifts = _tryPlaces = _worlds = true; } if (arg == "--towns" || arg.StartsWith("--town-shots=")) { _tryGifts = _tryTowns = _worlds = true; if (arg.Length > 13) _townShots = arg[13..]; } if (arg == "--wild") _tryGifts = _tryWild = _worlds = true; if (arg == "--duels" || arg.StartsWith("--duels=")) { _tryGifts = true; _duels = arg.Length > 8 ? arg[8..] : ""; }
+            if (arg == "--worlds") _worlds = true; if (arg == "--lives") _tryGifts = _tryLives = _worlds = true; if (arg == "--places") _tryGifts = _tryPlaces = _worlds = true; if (arg.StartsWith("--map-shots=")) { _mapShots = arg[12..]; _tryGifts = _tryPlaces = _worlds = true; } if (arg == "--towns" || arg.StartsWith("--town-shots=")) { _tryGifts = _tryTowns = _worlds = true; if (arg.Length > 13) _townShots = arg[13..]; } if (arg == "--underdeep" || arg.StartsWith("--underdeep-shots=")) { _tryGifts = _tryDeep = _worlds = true; if (arg.Length > 18) _deepShots = arg[18..]; } if (arg == "--dungeons" || arg.StartsWith("--dungeon-shots=")) { _tryGifts = _tryDens = _worlds = true; if (arg.Length > 16) _denShots = arg[16..]; } if (arg == "--wild") _tryGifts = _tryWild = _worlds = true; if (arg == "--duels" || arg.StartsWith("--duels=")) { _tryGifts = true; _duels = arg.Length > 8 ? arg[8..] : ""; }
             if (arg is "--wide" || arg.StartsWith("--wide-shots=")) _tryGifts = _tryWide = true;
             if (arg == "--taming") _tryGifts = _tryTaming = true;
             if (arg.StartsWith("--taming-shots=")) { _tamingShots = arg[15..]; _tryGifts = _tryTaming = true; }
@@ -155,7 +155,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -165,7 +165,7 @@ public partial class Main : Node3D
     private void BeginLife(LifeState life, bool again = false)
     {
         if (_soul.Lives == 0 && !again) { if (_trained) Train(life); if (_spells) TrainSpells(life); Teach(life, _knows); }
-        foreach (var old in _creatures) old.QueueFree();
+        BeginDens(); foreach (var old in _creatures) old.QueueFree();
         _creatures.Clear(); _player?.QueueFree(); _hud?.QueueFree(); foreach (var b in _beasts) b.QueueFree(); _beasts.Clear(); _steed?.QueueFree(); _steed = null; _gifts?.QueueFree(); _places?.QueueFree(); _toldStage = 0;
         // Critical hits and the land's dangers have dice of their own, begun from the first ones without throwing them.
         var from = Luck; SettleIn(life);
@@ -178,7 +178,7 @@ public partial class Main : Node3D
         foreach (var (kind, x, z) in Wilds) Spawn(kind, _world.Clear(Stray(new Vector3(x, 0, z)), 1));
         // This one stands on the town's paving, which the physics engine only knows about after its first step.
         Spawn(Kind.Battlemage, MageAt with { Y = _world.Height(MageAt.X, MageAt.Z) + 0.1f }, Mathf.Pi);
-        _dungeon.Fill((kind, at, yaw, room) => Spawn(kind, at, yaw, room)); _dungeon.Visible = false; _world.Below = null; _travel = -1;
+        _dungeon.Fill((kind, at, yaw, room) => Spawn(kind, at, yaw, room)); _dungeon.Visible = false; _world.Below = null; _travel = -1; _behind = null;
         _camera.Yaw = 0.1f; _camera.Pitch = -0.20f; _camera.Snap(_player.Position, _world);
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body));
         AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
@@ -204,10 +204,11 @@ public partial class Main : Node3D
         return life;
     }
 
-    private Creature Spawn(Kind kind, Vector3 at, float yaw = 0, int room = -1, WorldGroup? of = null, int nth = 0)
+    private Creature Spawn(Kind kind, Vector3 at, float yaw = 0, int room = -1, WorldGroup? of = null, int nth = 0, Den? den = null, int level = 1, ulong? seed = null)
     {
         var c = new Creature { Attacked = OnAttacked, Others = _creatures, Beasts = _beasts, Mauled = OnMauled, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)), Wondered = w => _hud.Notice("wary", _content.Name("creature", w.Kind.Id)), Betrayed = OnBetrayed, Sprung = OnSprung }; AddChild(c);
-        c.Setup(kind, _world, _fight, _effects, _player, at, yaw, of is null ? (ulong)(_creatures.Count + 1 + _soul.Lives * 100) : (ulong)of.Number * 8 + (ulong)nth + 100000, room < 0 ? null : _dungeon, room, of?.Level ?? 1, of?.Number ?? -1); _creatures.Add(c);
+        var numbers = _content.Config.Assumed.LiveCreatures; if (room >= 0 && den is null) level = kind.KeepsRoom ? numbers.GuardianLevel : numbers.RoomLevels[room];
+        c.Setup(kind, _world, _fight, _effects, _player, at, yaw, seed ?? (of is null ? (ulong)(_creatures.Count + 1 + _soul.Lives * 100) : (ulong)of.Number * 8 + (ulong)nth + 100000), room < 0 ? null : den ?? (Soulbound.World.IDen)_dungeon, room, of?.Level ?? level, of?.Number ?? -1); _creatures.Add(c);
         return c;
     }
 
@@ -251,7 +252,7 @@ public partial class Main : Node3D
         if (_drift is not null) { _drift.Step(dt); if (_drift is not null && _bot is not null && _deathShots is null) DriftForTheBot(dt); return; }
         if (_tree is not null || _change is not null) { StepEvolution(dt); return; }
         _world.Far?.Catch(_player); _towns.Step(dt, _player.Position, _world.Night, _world.Below is not null); if (Arriving(dt)) return;
-        if (StandsStill(dt, want)) return;
+        if (DenSettles || StandsStill(dt, want)) return;
         if (_bot is not null && _fight.CanEvolve) want.Evolve = MayEvolve;
         if (_weaving is not null) { _weaving.Step(dt); return; }
         if (want.Weave) { OpenWeaving(); if (_weaving is not null) return; }
@@ -269,20 +270,20 @@ public partial class Main : Node3D
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
         if (want.Gift && _travel < 0 && !_player.Down) _gifts.Press(want.Move);
         WatchWork(want); WatchTheft(want); WatchTraps(want); WatchLeylines(want);
-                _fight.Dim = _world.Below is not null ? _dungeon.Dim(_player.Position) : _world.Dim(_player.Position);
+                _fight.Dim = _den?.Dim(_player.Position) ?? (_world.Below is not null ? _dungeon.Dim(_player.Position) : _world.Dim(_player.Position));
         _player.Step(dt, want); StepDash();
         foreach (var b in _creatures) b.Step(dt);
-        StepWild(dt); StepBeasts(dt); _bolts.Step(dt); _piles.Step(dt); StepTraps(); StepReactions();
+        StepWild(dt); StepBeasts(dt); StepTorch(); _bolts.Step(dt); _piles.Step(dt); StepTraps(); StepReactions();
         LookAround(); if (_fight.Advance(_fallen is null ? dt : real ?? dt) is { } end) OnFightOver(end);
         if (_fight.Fallen && _fallen is null) Fall();   // a borrowed minute can run out when no one is fighting
         _gifts.Step(dt); StepDangers(dt); StepWater(dt);
         if (_fallen is not null) StepFall(dt);
         if (_travel >= 0) StepTravel(dt);
-        _dungeon.Step(dt, _world.Age, _player.Position); if (_world.Below is not null) _world.Below = _dungeon.Power;
+        _dungeon.Step(dt, _world.Age, _player.Position); if (_den is null && _world.Below is not null) _world.Below = _dungeon.Power; StepDen(dt);
         StepWhere(dt); StepShrines();
-        var offer = _travel >= 0 || _player.Down ? null : OfferMercy() ?? OfferDying() ?? OfferPile(fits: true) ?? OfferTrap() ?? OfferShrine() ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferDressing() ?? OfferQuest() ?? OfferPlace() ?? OfferBoard() ?? OfferGround() ?? OfferTheft(sneaking: true) ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferTheft(sneaking: false) ?? OfferPile(fits: false) ?? OfferFood() ?? OfferBeast();
+        var offer = _travel >= 0 || _player.Down ? null : OfferMercy() ?? OfferDying() ?? OfferPile(fits: true) ?? OfferTrap() ?? OfferShrine() ?? OfferDen() ?? _dungeon.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound) ?? OfferDressing() ?? OfferQuest() ?? OfferPlace() ?? OfferBoard() ?? OfferGround() ?? OfferTheft(sneaking: true) ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferTheft(sneaking: false) ?? OfferPile(fits: false) ?? OfferFood() ?? OfferBeast();
         _places.Step(dt, _world.Below is not null); StepQuests(dt); StepFine(); StepAttacks(dt); StepPatrol(dt); _growing.Step(dt, _player.Position); _stations.Step(_world.Below is not null); _wares.Step(dt, _fight.Life, _world.Below is not null); _folk.Step(dt, _player.Position, _world.Below is not null, _fight.Sneaking); TellReady();
-        if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else if (offer is { Word: "spare.key" }) _hud.Offer("spare.key", NameOf(_kneeling!)); else if (offer is { Word: "dying.key" }) _hud.Offer("dying.key", _dying); else if (offer is { Word: "beast.feed_wild" or "beast.no_food" or "beast.was_hurt" }) _hud.Offer(offer.Value.Word, _offering); else if (offer is { Word: "quest.key" }) _hud.Offer("quest.key", _questOffer); else if (offer is { Word: var word } && (word.StartsWith("gather.") || word.StartsWith("trap.") || word == "station.key")) _hud.Offer(word, _offered); else if (offer is { Word: "steal" }) _hud.Say(_offered); else _hud.Offer(offer?.Word);
+        if (offer is { Word: "enter.dungeon" or "enter.cave" or "enter.down" or "enter.up" }) OfferDoor(offer.Value.Word); else if (offer is { Word: "enter" }) _hud.Offer("enter", _dungeon.Levels.Least, _dungeon.Levels.Most); else if (offer is { Word: "talk.key" }) _hud.Offer("talk.key", _near!.Called); else if (offer is { Word: "spare.key" }) _hud.Offer("spare.key", NameOf(_kneeling!)); else if (offer is { Word: "dying.key" }) _hud.Offer("dying.key", _dying); else if (offer is { Word: "beast.feed_wild" or "beast.no_food" or "beast.was_hurt" }) _hud.Offer(offer.Value.Word, _offering); else if (offer is { Word: "quest.key" }) _hud.Offer("quest.key", _questOffer); else if (offer is { Word: var word } && (word.StartsWith("gather.") || word.StartsWith("trap.") || word == "station.key")) _hud.Offer(word, _offered); else if (offer is { Word: "steal" }) _hud.Say(_offered); else _hud.Offer(offer?.Word);
         if (want.Use) { if (_fight.Riding) _fight.GetOff(); if (offer is { } does) does.Use(); else if (want.TendElse && _fight.Pack.All.Any()) OpenBeasts(); } if (_bag is not null || _talk is not null || _tending is not null || _quests is not null) return;
         var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
@@ -298,7 +299,7 @@ public partial class Main : Node3D
     private void StepTravel(float dt)
     {
         var before = _travel; _travel += dt; _hud.Fade(Mathf.Clamp(Mathf.Min(_travel * 3.5f, (1.0f - _travel) * 3.5f), 0, 1));
-        if (before < 0.45f && _travel >= 0.45f) { if (Dungeon.Under(_player.Position)) Surface(_dungeon.Door + new Vector3(0, 0, 1).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw); else Descend(); }
+        if (before < 0.45f && _travel >= 0.45f) { if (_den is not null) ClimbOut(); else if (_behind is { } door) { _behind = null; EnterDen(door); } else if (Dungeon.Under(_player.Position)) Surface(_dungeon.Door + new Vector3(0, 0, 1).Rotated(Vector3.Up, _dungeon.DoorYaw), _dungeon.DoorYaw); else Descend(); }
         if (_travel > 1) { _travel = -1; _hud.Fade(0); }
     }
 

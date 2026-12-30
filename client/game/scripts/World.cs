@@ -88,9 +88,13 @@ public partial class World : Node3D
         }
     }
 
-    public float Night => _heavens.Night;
+    /// <summary>Whether the player is in the Underdeep, whose caverns have no sky, no weather and no day.</summary>
+    public bool Deep { get => _heavens.Cavern; private set => _heavens.Cavern = value; }
+
+    public float Night => Deep ? 1 : _heavens.Night;
     public void ShowSky(float dt)
     {
+        if (Wide is { } wide && GetViewport().GetCamera3D() is { } seen) Deep = wide.IsDeep(seen.GlobalPosition);
         _heavens.Show(Sky, dt); _town.Show(_heavens.Night, dt);
         if (Below is null && GetViewport().GetCamera3D() is { } eye) { Far?.Around(eye.GlobalPosition, dt); _flora.Around(eye.GlobalPosition); _square.Show(eye.GlobalPosition, _heavens.Air, _heavens.High, _heavens.Low, _heavens.Night, _heavens.Daylight, _heavens.Overcast); }
     }
@@ -129,8 +133,8 @@ public partial class World : Node3D
 
     internal IEnumerable<(Vector3 At, float Reach)> Lamps => _town.Lamps;
 
-    /// <summary>Out of doors it is dim at night, away from lamps and shrines.</summary>
-    public bool Dim(Vector3 at) => Sky.Night && !_town.Lit(at) && Towns?.Lit(at) != true && !AtShrine(at) && !Shrines.Exists(s => s.DistanceTo(at) < 4);
+    /// <summary>Out of doors it is dim at night, and always in the Underdeep, away from lamps and shrines.</summary>
+    public bool Dim(Vector3 at) => (Sky.Night || Deep) && !_town.Lit(at) && Towns?.Lit(at) != true && !AtShrine(at) && !Shrines.Exists(s => s.DistanceTo(at) < 4);
 
     /// <summary>Keep the player inside the region.</summary>
     public static Vector3 Within(Vector3 p)

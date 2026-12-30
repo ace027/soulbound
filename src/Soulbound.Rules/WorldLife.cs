@@ -40,6 +40,8 @@ public sealed record WorldFind(int Number, string Material, bool OneSpot, string
 /// <summary>Who stands where in a world and what grows where, above ground. Towns, dungeons, bosses and the hand-made patch have their own people and things, so nothing is put there.</summary>
 public sealed class WorldLife
 {
+    /// <summary>What lives and grows in the Underdeep has numbers from this one on.</summary>
+    public const int DeepNumbers = 10_000_000;
     private const int Tries = 10, Extra = 1_000_000;
     private const double Climb = .7;   // what a body walks up, in meters for each meter
 
@@ -63,7 +65,8 @@ public sealed class WorldLife
             if (world.LandOf[i] >= world.Heart) continue; var land = world.Lands[world.LandOf[i]]; var spot = new MapSpot(i % world.Width, i / world.Width); var area = world.AreaAt(land.Id, spot).Id; var far = WorldGenerator.Far(land.Haven, spot);
             _cells[area].Add(spot); _span[area] = _span.TryGetValue(area, out var s) ? (Math.Min(s.Near, far), Math.Max(s.Far, far)) : (far, far);
         }
-        PlaceGroups(); PlaceFinds();
+        PlaceGroups(); PlaceFinds(); if (ground.Deep is not { } deep) return;
+        var below = new WorldLife(content, deep); _groups.AddRange(below._groups.Select(g => g with { Number = g.Number + DeepNumbers, Z = g.Z + ground.DeepFrom })); _finds.AddRange(below._finds.Select(f => f with { Number = f.Number + DeepNumbers, Z = f.Z + ground.DeepFrom }));
     }
 
     private double Draw(string stream, int square, int nth) => SeedDraw.Share(_seed, stream, (long)square * 64 + nth);
@@ -82,8 +85,9 @@ public sealed class WorldLife
             }
         // every kind of an area is somewhere in it, and so are the two dragons that a world has once
         foreach (var (id, kinds) in living.OrderBy(k => k.Key, StringComparer.Ordinal)) foreach (var who in kinds) if (!Handmade(id) && !_groups.Exists(g => g.Area == id && g.Creature == who.Creature.Id)) Add(who, id);
-        var wanderer = Areas.WandererLand(_c, world.Facts); if (!wanderer.Below) Add(Areas.Wanderer(_c, world.Facts), wanderer.Areas[(int)AreaKind.Wilds]);
-        var nest = _c.Areas.Rules.Sleeper; if (world.Facts.Has(nest.Land)) { var wilds = Areas.Of(_c, nest.Land, AreaKind.Wilds); Add(Areas.Living(_c, wilds).First(d => d.Creature.Id == nest.Creature), wilds.Id); }
+        bool Here(string land) => world.Lands.Any(l => l.Id == land && !l.Below);
+        var wanderer = Areas.WandererLand(_c, world.Facts); if (Here(wanderer.Id)) Add(Areas.Wanderer(_c, world.Facts), wanderer.Areas[(int)AreaKind.Wilds]);
+        var nest = _c.Areas.Rules.Sleeper; if (Here(nest.Land)) { var wilds = Areas.Of(_c, nest.Land, AreaKind.Wilds); Add(Areas.Living(_c, wilds).First(d => d.Creature.Id == nest.Creature), wilds.Id); }
         foreach (var post in _g.Places.Where(p => p.Kind == PlaceKind.Outpost))
         {
             var kinds = Areas.Living(_c, _c.Lands.Outposts.First(o => o.Id == post.Id));
@@ -97,7 +101,7 @@ public sealed class WorldLife
     }
 
     /// <summary>The haven around the patch, which has all of its kinds there already.</summary>
-    private bool Handmade(string area) => _g.World.Lands.First(l => l.Id == _g.Patch.Land).Areas[(int)AreaKind.Haven].Id == area;
+    private bool Handmade(string area) => _g.World.Lands.FirstOrDefault(l => l.Id == _g.Patch.Land)?.Areas[(int)AreaKind.Haven].Id == area;
 
     /// <summary>How far out in its area a spot is, from 0 at the side of the haven to 1.</summary>
     private double Out(MapArea area, double x, double z)
@@ -123,10 +127,16 @@ public sealed class WorldLife
         var sum = kinds.Sum(Weight) * draw; foreach (var k in kinds) if ((sum -= Weight(k)) < 0) return k; return kinds[^1];
     }
 
+    /// <summary>How many of a kind keep together. Swarms are more, and whoever is strong is alone. <paramref name="draw"/> is a share from 0 to 1.</summary>
+    public static int HowMany(ContentSet c, CreatureDef who, double draw)
+    {
+        var r = c.Areas.Rules.Fill; var many = who.Behavior == "swarm" ? r.Swarm : Strong(who) ? [1, 1] : r.Pack; return many[0] + (int)(draw * (many[1] - many[0] + 1));
+    }
+
     private void Stand(int number, Dweller who, string area, string land, double outside, double x, double z)
     {
-        var many = who.Creature.Behavior == "swarm" ? _r.Swarm : Strong(who.Creature) || who.Lowest == _c.Areas.Rules.LonelyLevels[0] && who.Creature.Tier == "common" ? [1, 1] : _r.Pack;
-        _groups.Add(new(number, who.Creature.Id, who.LevelAt(outside), many[0] + (int)(Draw("group.many", number, 0) * (many[1] - many[0] + 1)), land, area, x, z));
+        var alone = who.Lowest == _c.Areas.Rules.LonelyLevels[0] && who.Creature.Tier == "common";
+        _groups.Add(new(number, who.Creature.Id, who.LevelAt(outside), alone ? 1 : HowMany(_c, who.Creature, Draw("group.many", number, 0)), land, area, x, z));
     }
 
     private void Add(Dweller who, string area)
@@ -201,7 +211,7 @@ public sealed class WorldLife
     /// <summary>The spot of an area farthest from every road and trail that can still be walked to.</summary>
     private (double, double)? Remotest(string area)
     {
-        var world = _g.World; var on = new bool[world.LandOf.Length]; foreach (var way in _g.Ways) foreach (var p in way.Line) { var s = _g.SpotAt(p.X, p.Z); on[s.Y * world.Width + s.X] = true; }
+        var world = _g.World; var on = new bool[world.LandOf.Length]; foreach (var way in _g.Ways) foreach (var p in way.Line.Where(p => !_g.IsDeep(p.Z))) { var s = _g.SpotAt(p.X, p.Z); on[s.Y * world.Width + s.X] = true; }
         var far = new MapGrid(world.Width, world.Height).Distance(i => !on[i]);
         foreach (var cells in (List<MapSpot>[])[_cells[area], Around(area)]) foreach (var cell in cells.OrderByDescending(c => far[c.Y * world.Width + c.X]).ThenBy(c => c.Y * world.Width + c.X)) { var (x, z) = _g.Middle(cell); if (AreaOn(x, z) is { } a && (a.Id == area || cells != _cells[area]) && _g.Standable(x, z) && Reachable(x, z)) return (x, z); }
         return null;

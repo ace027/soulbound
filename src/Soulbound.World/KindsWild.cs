@@ -87,6 +87,16 @@ public sealed partial record Kind
         Flies(Breathes(Champion("old_dragon", Frame.Beast, "7a1a1a", Way.Skirmisher, 2.40f, Fire) with { Warns = 0, Roams = 0 }), 7),
     ];
 
+    /// <summary>The color of an aspect, the same as everywhere in the game.</summary>
+    public static string ColorOf(string aspect) => aspect switch { "fire" => "ff6a3a", "water" => "35c4c4", "earth" => "cf9a45", "wind" => "aee8b0", "light" => "ffe08a", "dark" => "8a5cd6", "life" => "6cc04a", _ => "a9b8cc" };
+
+    /// <summary>Who guards the core of a Crystal or Heart dungeon: slow and heavy, and its hardest blow is made of the core's aspect. It never leaves its room.</summary>
+    public static Kind Warden(string aspect)
+    {
+        var body = Elite("core_warden", Frame.Figure, "6f7a8c", Way.Bruiser, 1.45f, ColorOf(aspect)); var heavy = body.Moves[1] with { Melee = false, Slash = null, Tint = ColorOf(aspect), Width = 1.9f, WindUp = 1.20f, WindSpeed = 0.21f / 1.20f, Open = 0.7f };
+        return body with { Moves = [body.Moves[0], heavy], Aspect = aspect, Run = 4.2f, Notice = 14, GiveUp = 40, Roams = 0, KeepsRoom = true };
+    }
+
     /// <summary>One that flies stays low for a moment after its blow, so a blade can answer.</summary>
     private static Kind Flies(Kind k, float meters, float low = 1) => k with { Rises = meters, Moves = [.. k.Moves.Select(m => m with { Open = Math.Max(m.Open, low) })] };
 
