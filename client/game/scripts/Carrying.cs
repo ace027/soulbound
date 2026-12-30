@@ -94,16 +94,13 @@ public partial class Main
     {
         if (_bag is not null || _skills is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Uses = UseHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { if (_link is not null) { ShowSoul(); return; } CloseBag(); OpenQuests(QuestScreen.Shows.Held); }; if (_link is not null && _bag.Quests is { } none) { none.Visible = SoulPage.Any(_content, _soul); none.Text = Ui.Word(_content, "soul.open"); }   // there are no quests to hold there yet, so the button leads to the page of the soul
+        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Uses = UseHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { CloseBag(); OpenQuests(QuestScreen.Shows.Held); };
         if (_bot is null) Hold(false);
     }
 
     /// <summary>What the page asks for, in a game played alone.</summary>
     private ItemUse? DoHere(Chore what) { var came = _fight.Do(what, out var laid); if (laid is not null) _piles.Lay(laid, AtFeet()); return came; }
     private ItemUse UseHere(string id) { var came = _fight.Use(id); if (came == ItemUse.Done) _link?.Press(Press.Take, skill: id); return came; }
-
-    /// <summary>The page of the soul over the bag, in a shared world. It goes with the bag when something strikes.</summary>
-    private void ShowSoul() { if (_bag is null || _bag.GetChildren().OfType<SoulPage>().Any()) return; var page = new SoulPage(); _bag.AddChild(page); page.Setup(_content, _soul, _fight.Life); page.Closed += () => { page.QueueFree(); _bag?.Quests?.GrabFocus(); }; }
 
     private void CloseBag() { _bag?.QueueFree(); _bag = null; if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
 

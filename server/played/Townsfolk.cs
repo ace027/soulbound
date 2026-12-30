@@ -30,12 +30,17 @@ public sealed class Townsfolk(PlayedRegion region)
         if (!_days.TryGetValue(p.Id, out var day)) return null; var (at, _, _, indoors) = day.At(region.Hour); if (indoors) return null;
         var land = region.Map.Land; var on = land.On(at); return on with { Y = land.Floor(on + Vector3.UnitY * 0.5f, out _) };
     }
+    /// <summary>Where they are now: on the road with a player, or where their day has them.</summary>
+    internal Vector3? At(PersonDef p) => region.Quests.On(p.Id) ?? Where(p);
 
     /// <summary>Who holds this post in the world as this life knows it.</summary>
     private PersonDef? Named(Fighter f, string post) => region.Content.People.ById.ContainsKey(post) ? People.Now(f.Life, post) : null;
 
     /// <summary>The person of a post, if somebody in it is alive and near enough to this player.</summary>
-    private bool Near(Fighter f, PersonDef p, float reach) => Losses.Lives(f.Life, p.Id) && Where(p) is { } at && Vector3.Distance(at, f.Feet) < reach + Leeway;
+    private bool Near(Fighter f, PersonDef p, float reach) => Losses.Lives(f.Life, p.Id) && At(p) is { } at && Vector3.Distance(at, f.Feet) < reach + Leeway;
+
+    /// <summary>Whether they stand near enough to go on with a talk.</summary>
+    internal bool Hears(Fighter f, string post) => Named(f, post) is { } p && Near(f, p, Reach + Lets);
 
     internal Reply Do(Fighter f, Say s)
     {

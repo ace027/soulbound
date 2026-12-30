@@ -332,7 +332,7 @@ public sealed partial class LiveCombat
         Name(summary, Titles.AfterFight(Life, Shared is { } shared ? _result.Killed.Where(f => !shared.Helped.Contains(f)) : _result.Killed, level)); Name(summary, Titles.Fought(Life, _result.Killed));
         LearnFromTraps(summary); CountFight(); LearnFromFight(); LearnsWeapon(known); Spoils(summary); Settle(); BeastsAfterFight();
         if (Life.Quests.Raid is { } raid && _result.Killed.Exists(f => f.Raids)) raid.Killed = true;
-        foreach (var foe in _result.Killed) QuestFoeGone(foe, false); foreach (var foe in _result.Spared) QuestFoeGone(foe, true);
+        foreach (var foe in _result.Killed) QuestFoeGone(foe, false); foreach (var foe in _result.Spared) QuestFoeGone(foe, Shared?.OthersWord.Contains(foe) != true);   // somebody else's mercy is only a foe less
         _foes.Clear(); if (Shared is null) foreach (var foe in _shaken.Keys) foe.ShakenUntil = 0; _shaken.Clear(); _windSpent = false; _bonusUsed.Clear(); AilmentsAfterFight(); GeneralAfterFight(); WillRests(); _gaveUp.Clear(); _lost.Clear(); Shared?.Clear();
         return summary;
     }

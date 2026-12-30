@@ -50,9 +50,15 @@ public sealed class Beast : IBody
     /// <summary>Whether some player's fight counts it.</summary>
     public bool Fought => _region.Fighters.Exists(f => f.Fight.Foes.Contains(Foe));
 
-    internal Beast(PlayedRegion region, int number, Kind kind, Vector2 home, ulong seed)
+    /// <summary>The quest it stands here for, if it only does for one.</summary>
+    public QuestFoe? ForQuest { get; }
+    /// <summary>It stands here for a quest that nobody needs it for now, and nothing of it is left to see.</summary>
+    public bool Absent => ForQuest is not null && (Mind.Away || Mind.Buried);
+
+    internal Beast(PlayedRegion region, int number, Kind kind, Vector2 home, ulong seed, QuestFoe? quest = null)
     {
-        _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, region.Map.Land.On(region.Map.Clear(home, 1)), 0, seed);
+        ForQuest = quest;
+        _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, region.Map.Land.On(region.Map.Clear(home, 1)), quest?.Yaw ?? 0, seed);
     }
 
     /// <summary>Where its feet are.</summary>
@@ -68,7 +74,7 @@ public sealed class Beast : IBody
     public bool Taken { get; internal set; }
 
     /// <summary>It has stood up anew.</summary>
-    internal void Made() { Turn++; Taken = false; if (_region.Content.Config.Spec.Taming.Beasts.ContainsKey(Kind.Id)) Foe.Who = _region.NameFor(Kind.Id); NextAttack = 0; Array.Fill(_trail, (_region.Now, Mind.Home.Down())); _region.Healed(this); }
+    internal void Made() { Turn++; Taken = false; if (ForQuest is null && _region.Content.Config.Spec.Taming.Beasts.ContainsKey(Kind.Id)) Foe.Who = _region.NameFor(Kind.Id); NextAttack = 0; Array.Fill(_trail, (_region.Now, Mind.Home.Down())); _region.Healed(this); }
 
     /// <summary>Where it stood at a moment not long ago. Blows are judged by what the player saw.</summary>
     public Vector2 Where(double at)
