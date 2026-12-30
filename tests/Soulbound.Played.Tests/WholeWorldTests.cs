@@ -65,4 +65,13 @@ public class WholeWorldTests
             var link = new Link(Given.Content, Given.Whole, 1, "Ada", "human"); link.Receive(Packets.Welcome(5, 0, 12, map.Wide?.Seed ?? 0), 0); Assert.Equal(seed, link.World); Assert.Equal(seed == 0 ? PlayedRegion.FirstSeed : seed, new PlayedRegion(Given.Content, map, 3).WorldSeed);
         }
     }
+
+    [Fact]
+    public void AskingForSomethingKilometersAwayTakesNoTime()
+    {
+        // A changed game can name any creature and any place. The server may not work out half a world for it.
+        var region = new PlayedRegion(Given.Content, World, 1); var ada = region.Join("Ada", region.NewLife("human"), default); var known = World.Land.Beyond!.Known; var far = new Vector3(0, 300, 9000); var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.False(World.Land.Clear(ada.Feet + Vector3.UnitY, far)); Assert.False(World.Land.Passes(ada.Feet, far, 1)); Assert.False(World.Land.Sees(ada.Feet, 1, far, 1)); Assert.False(World.Land.Clear(ada.Feet, new(float.NaN, 0, 0)));
+        Assert.Equal(known, World.Land.Beyond.Known); Assert.True(watch.Elapsed.TotalSeconds < 1, $"{watch.Elapsed.TotalSeconds:0.0} s");
+    }
 }
