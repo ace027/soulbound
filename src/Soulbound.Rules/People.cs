@@ -319,7 +319,7 @@ public sealed partial class LiveCombat
         if (MayAsk(p, request, manner) is not TalkUse.Done and var why) return new Answer(why);
         if (manner.Kind == "threat" && p.Child) return new Answer(TalkUse.NotForThem);
         if (!People.Listens(Life, p, manner)) return new Answer(TalkUse.WontListen);   // and so it isn't the day's try
-        var works = _rng.NextDouble() * 100 < Chance(p, request, manner); var known = People.Known(Life, p);
+        var chance = Chance(p, request, manner); var works = _rng.NextDouble() * 100 < chance || GiftTries(chance / 100.0); var known = People.Known(Life, p);
         HasTried(known.Asked, request.Id, manner, works); if (works) { known.Told.Add(request.Id); Won(p, manner.Kind); }
         Line(p); if (manner.Kind == "threat") Wronged(p, "threat", Watched?.Invoke() == true); else if (manner.Kind == "lie" && !works) Wronged(p, "lie", true);
         var outcome = works ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure;
