@@ -94,7 +94,7 @@ public sealed class SoulSkills(ContentSet c, SoulStory story)
     {
         story.CarriedTitle = soul.PendingTitle; story.Touched.Clear(); story.Boons.Clear(); story.OathBoosts.Clear();
         // An oath's boost is carried into one life only, and never a second time.
-        if (The(s => s.CarriesOaths) is not null) foreach (var oath in story.OathsCompleted) if (story.OathsCarried.Add(oath)) story.OathBoosts.Add(oath);
+        if (The(s => s.CarriesOaths) is not null) foreach (var oath in story.OathsCompleted) if (story.OathsCarried.Add(Oaths.IdOf(oath))) story.OathBoosts.Add(oath);
         life.DepthMultiplier += The(s => s.Gains is not null)?.Gains ?? 0;
         if (story.Kept.Any(id => c.RaceSkills.ById[id].Deals?.Against == Rules.Counters.KillerSet) && soul.LastKiller is { } killer) life.AddDistinct(Rules.Counters.KillerSet, killer);
         foreach (var id in life.Skills.Keys.ToList()) Learned(life, id);
