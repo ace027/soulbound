@@ -101,7 +101,8 @@ public static class Birthrights
     }
 
     /// <summary>What a creature's blows count as: the first element among its tags, or plain force.</summary>
-    public static string DamageType(CreatureDef foe) => foe.Tags.FirstOrDefault(t => t is "fire" or "water" or "earth" or "wind" or "light" or "dark" or "life" or "null" or "lightning" or "ice" or "poison" or "void") ?? "physical";
+    public static string DamageType(CreatureDef foe) => DamageType(foe.Tags);
+    public static string DamageType(IEnumerable<string> tags) => tags.FirstOrDefault(t => t is "fire" or "water" or "earth" or "wind" or "light" or "dark" or "life" or "null" or "lightning" or "ice" or "poison" or "void") ?? "physical";
 
     private static IEnumerable<(BirthrightDef Def, double Weight, bool Drawn)> Pool(ContentSet c, SoulRecord soul, RaceDef race, PastLife past)
     {

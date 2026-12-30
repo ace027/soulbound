@@ -807,7 +807,7 @@ public static class ContentValidator
             foreach (var tag in b.DrawnBy.SelectMany(d => new[] { d.Affinity, d.KillerTag }).OfType<string>()) if (!c.Tags.Contains(tag)) errs.Add($"birthright {b.Id}: unknown tag '{tag}'");
             foreach (var cause in b.DrawnBy.Select(d => d.DiedOf).OfType<string>()) if (cause is not (DeathCause.Fall or DeathCause.Drowning or "weather")) errs.Add($"birthright {b.Id}: unknown cause of death '{cause}'");
             foreach (var counter in b.DrawnBy.Select(d => d.Counter).OfType<string>()) if (!Counters.All.Contains(counter) && !LiveCounters.All.Contains(counter)) errs.Add($"birthright {b.Id}: unknown counter '{counter}'");
-            if (b is { Active: true, Playable: true } && !c.Config.Assumed.Birthrights.CooldownSeconds.ContainsKey(b.Id)) errs.Add($"birthright {b.Id}: no cooldown");
+            if (b is { Active: true, Playable: true } && !b.Values.ContainsKey("waitSeconds") && !b.Values.ContainsKey("perDay") && !c.Config.Assumed.Birthrights.CooldownSeconds.ContainsKey(b.Id)) errs.Add($"birthright {b.Id}: no cooldown");
         }
         foreach (var t in c.Titles.Values)
         {
