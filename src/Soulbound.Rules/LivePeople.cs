@@ -74,6 +74,8 @@ public sealed partial class LiveCombat
     public bool IsShout(string id) => Powers.Shout(SkillOf(id)) is not null;
     /// <summary>Whether a skill reaches everybody around who would attack, not only those who do already.</summary>
     public bool Rouses(string id) => IsFlare(id) || IsShout(id);
+    /// <summary>Whether this shout would make that foe run now.</summary>
+    public bool Frightens(string id, Foe foe) => foe.Fights && IsShout(id) && Cows(SkillOf(id), foe);
     private bool Cows(string id, Foe foe) => Powers.Shout(id) is { } s && !_cowed.Contains(foe) && GeneralSkills.Cows(s, s.Frightens!, foe, Life.LifeLevel, reached: true);
 
     private void Shouts(string id, IReadOnlyList<Foe> foes)
