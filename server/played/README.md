@@ -278,6 +278,26 @@ With `--world SEED` a server keeps the whole world of that seed and not only the
 
 Known gap, for the check before outsiders may join: a changed game could stay where a great one pulls or throws it away from.
 
+## Several worlds
+
+Three worlds go on beside each other, each with a program of its own: `--place 1`, `--place 2` and `--place 3`, all with the same `--database`. A world has a number, a seed and an end. `Turnings.cs` in the rules says what it goes through: three days of Dawn, its Age, and six days of Dusk, ninety real days in all. When it has ended, the next one begins in its place with another land. The very first three begin as if a month lay between them, so two of them always take new souls.
+
+- **What the worlds know of each other** is in the database only. `Beside.cs` writes down every two seconds how its own world stands and reads what the others wrote.
+- **Being born:** after the birthright and the weapon the player sees the worlds in Dawn and Age, with the days each still lasts, how full it is (300 souls may live in one), its lands, and how well they suit the new body. They choose one or leave it to the Drift. The Drift takes the lands that suit best, then the world with most time left.
+- **Nobody goes back** to the world they have just lived in, also not when all others are full. Then the one with the fewest souls takes them in.
+- **Going there:** the soul and its new life are written down with the name of the other world. Only then the game hears `PacketKind.Elsewhere`, asks the gate again, and the gate sends it to the right region. A soul that knocks at the wrong one is sent on.
+- **The end** is announced an hour, ten minutes and one minute before (`EventKind.Ending`). Then every life there passes on in peace, wherever its body is, and nobody counts as fallen. The Drift stays open there for two minutes, and after that elsewhere.
+- **Whoever wasn't there** when their world ended finds the Drift open when they come back, with their life as they left it.
+- **Chat** stays within one world. Only whispers reach everybody.
+
+`BesideTests.cs` lets eight players live through more than a year of worlds in a few seconds. With the real programs, in about four minutes:
+
+```
+python3 server/played-server/run-worlds-test.py --godot $GODOT
+```
+
+`--faster 20000` lets a world end after six and a half minutes. `--into=3` sends the test bot into that world, if it can be had. Without `--place` everything is as before: one world that just goes on.
+
 ## The map
 
 `sunfields.json` is what the server knows of the Sunfields: where trees, rocks and walls stand, what grows where, the stations and the stalls, the lamps, the river's deep stretch, where creatures live, and the numbers of the player's body and blows. `sunfields.solid` beside it holds the shapes of everything solid. The game writes it, so that nothing is copied by hand. After a change to the land, to where creatures live or to `Player.cs`:
