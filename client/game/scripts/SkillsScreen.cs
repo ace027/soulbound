@@ -79,7 +79,7 @@ public partial class SkillsScreen : CanvasLayer
     /// <summary>For an upright picture 660 wide: two skills in a row, and the words about one above the way out.</summary>
     internal void MakeUpright()
     {
-        Upright = true; _inRow = 2; Across(306, -254); _card.CustomMinimumSize = new Vector2(604, 124); _card.OffsetLeft = -632; _card.OffsetRight = -28; _card.OffsetTop = -246; _card.OffsetBottom = -122; Rest.OffsetLeft = 252; Rest.OffsetRight = 462; Rest.OffsetTop = -66; Rest.OffsetBottom = -24; Hides.OffsetLeft = 476; Hides.OffsetRight = 632; Hides.OffsetTop = -66; Hides.OffsetBottom = -24; Lay(null);
+        Upright = true; _inRow = 2; Across(306, -282); _card.CustomMinimumSize = new Vector2(604, 124); _card.OffsetLeft = -632; _card.OffsetRight = -28; _card.OffsetTop = -274; _card.OffsetBottom = -150; Carry.OffsetTop = -112; Carry.OffsetBottom = -70; Rest.OffsetLeft = 252; Rest.OffsetRight = 462; Rest.OffsetTop = -66; Rest.OffsetBottom = -24; Hides.OffsetLeft = 476; Hides.OffsetRight = 632; Hides.OffsetTop = -66; Hides.OffsetBottom = -24; Lay(null);
     }
     /// <summary>Everything above the words of a skill. It scrolls once there is more than fits.</summary>
     internal ScrollContainer Scroll { get; private set; } = null!;
