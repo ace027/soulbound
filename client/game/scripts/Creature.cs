@@ -313,17 +313,4 @@ public sealed partial class Creature : Actor, IBody
     }
     private sealed class Minds(Creature of) : Row<Mind>(of) { public override int Count => Of.Others.Count; public override Mind this[int index] => Of.Others[index].Mind; }
     private sealed class Pets(Creature of) : Row<IPet>(of) { public override int Count => Of.Beasts.Count; public override IPet this[int index] => Of.Beasts[index]; }
-
-    // ---- looks ---------------------------------------------------------------------
-
-    private void PaintPlain(Color color)
-    {
-        var main = Look.Alive(Look.Plain(color)); var dark = Look.Alive(Look.Plain(color.Darkened(0.30f))); var pale = Look.Alive(Look.Plain(color.Lightened(0.45f)));
-        foreach (var part in Parts)
-        {
-            var name = part.Name.ToString(); if (name.StartsWith("face")) { part.Visible = false; continue; }
-            if (name.StartsWith("sword")) continue;
-            for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++) part.SetSurfaceOverrideMaterial(i, name.StartsWith("hair") ? dark : part.Mesh.SurfaceGetMaterial(i).ResourceName is "skin" ? pale : part.Mesh.SurfaceGetMaterial(i).ResourceName is "leather" or "cloth_slate" or "cloth_sash" ? dark : main);
-        }
-    }
 }

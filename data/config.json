@@ -1377,9 +1377,9 @@
       "huntFrenzySpeed": 1.25,
       "huntFrenzySeconds": 5,
       "deeds": {
-        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social", "mercy", "trade", "honesty", "cruelty", "crafting"],
-        "counters": ["kills", "spares", "night_spares", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits", "towns_defended", "rare_materials", "ore_absorbs", "thefts_unseen"],
-        "distinct": { "species": 8 }
+        "affinities": ["combat", "melee", "defense", "exploration", "scholarship", "beast", "trickery", "humanoid", "magic", "stealth", "spirit", "light", "fire", "water", "ranged", "social", "mercy", "trade", "honesty", "cruelty", "crafting", "dark", "earth", "ice", "lightning", "null", "poison", "wind", "growth", "life", "healing", "night", "sound"],
+        "counters": ["kills", "spares", "night_spares", "form_kills", "elite_kills", "duels_won", "blocks_made", "discoveries", "ranged_hits", "towns_defended", "rare_materials", "ore_absorbs", "thefts_unseen", "regions_visited", "people_protected", "caves_explored", "champion_kills", "fights_won", "melee_fights_won"],
+        "distinct": { "species": 61, "materials": 32 }
       }
     },
     "birthrights": {
@@ -1516,6 +1516,7 @@
       "oreEveryNthResource": 3
     },
     "_calibrationLog": [
+      "What a played life can do (asked for by the review thread 2026-12-30, nothing tuned): slice.deeds was still the list of the old small land, so the evolution page showed forms as closed that the seeded world opens. New affinities: dark, earth, ice, lightning, null, poison and wind from foes of the lands, growth and life from woven spells, healing, night and sound from quests. New counters: regions_visited (LiveCombat.Enter), people_protected (LiveQuests.Arrive), caves_explored (Evolution.Explore), champion_kills, fights_won and melee_fights_won (Encounters). Distinct: 61 kinds of creatures instead of 8, and 32 materials that can be gathered. Only the played game reads it: the evolution page, --ready and what the server prepares for tests. No bot and no rule of a life changes.",
       "Some foes fight on (Dyllan 2026-12-30, value approved by the review thread as a first one, nothing tuned): beasts and dragons no longer give up below 20% health, and new is spec.sparing.fightsOnChance 0.3, the chance that a thinking foe doesn't surrender either. It is drawn once, by the blow that takes it below that line. Named people and whoever a quest is about always give up. No value in assumed changed.",
       "Drive by race in the simulator (a rule of the spec, nothing tuned): Will builds 1.25 times as fast for Beast races and 0.75 times for Dragonkin, data/will.json, races.drive. Run 40, 20 paired seeds: lives of Beast races ended by a creature 0.2% (0.6% before), weak evidence because few end that way; no clear effect on Dragonkin or anything else. --set drive=0 leaves it out.",
       "Mastery counts the region (approved 2026-12-30 by the review thread, nothing tuned): the slower practice on one kind of creature is counted for each region by itself, as the Numbers tab has always said. No value changed. Run 39, 20 paired seeds: lives with a skill at mastery 10 6.9% (0.9% before), and it still takes 15.4 of a median 17.5 hours. --set mastery-region=0 leaves it out.",
