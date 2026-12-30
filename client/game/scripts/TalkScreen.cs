@@ -147,12 +147,15 @@ public partial class TalkScreen : CanvasLayer
         var before = Then();
         Does(new(SayKind.Ask, _who.Id, r.Id, m.Id), answer =>
         {
-            if (!answer.Done) { Main(); return; }
+            if (!answer.Done) { Main(); HeldBack(m); return; }
             Decided?.Invoke(); var told = Own(r.Id);
             Tell(!answer.Works ? Say($"no.{m.Id}.{Turn(2)}") : m.Kind is null ? told : $"{Say($"yes.{m.Id}")} {told}"); if (answer.Earned is { } earned) Gained?.Invoke(earned);
             After(before); Main();
         });
     }
+
+    /// <summary>An oath that a lie would break has held it back.</summary>
+    private void HeldBack(MannerDef m) { if (m.Kind == "lie" && Life.Vows.Against(OathAct.Lie).FirstOrDefault() is { } vow) _note.Text = Ui.Word(_content, "oath.warned", OathWords.Name(_content, vow)); }
 
     private void Give(Say gift)
     {

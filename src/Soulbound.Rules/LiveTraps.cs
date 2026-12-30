@@ -92,7 +92,7 @@ public sealed partial class LiveCombat
     public double? StepsOn(LaidTrap trap, Foe foe)
     {
         if (!WouldCatch(foe) || !_traps.Remove(trap)) return null;
-        var use = _c.Materials[trap.Material].Use!; Join(foe); _caught = null; _snared.Add(foe); _lastBlow = Time;
+        var use = _c.Materials[trap.Material].Use!; Join(foe); _trapHurt = true; _caught = null; _snared.Add(foe); _lastBlow = Time;
         // Only a hold teaches: a creature that nothing can bind, or that shook off three holds in a row, walks right through.
         var held = Inflict(foe, "bind"); if (held && Life.Skills.ContainsKey(TrapMaking)) CountUse(TrapMaking);
         if (held && !_taughtByTrap.Contains(foe)) { _taughtByTrap.Add(foe); Life.Bump(LiveCounters.TargetsTrapped); _lessons.Add(foe); }

@@ -8,7 +8,7 @@ public class OathTests
 {
     private static readonly ContentSet C = Content;
     private static (LifeState Life, Oaths Now) Life(string race = "human", SoulSkills? soul = null) { var l = NewLife(race); return (l, new Oaths(l, new(), soul)); }
-    private static (LifeState Life, Oaths Now) With(string oath, string? chosen = null, bool atBirth = true, string race = "human") { var (l, now) = Life(race); if (chosen is not null && l.Standings.TryGetValue(chosen, out var s)) s.Now = 95; Assert.Equal(OathRefusal.None, now.Swear(oath, atBirth, chosen)); return (l, now); }
+    private static (LifeState Life, Oaths Now) With(string oath, string? chosen = null, bool atBirth = true, string race = "human") { var (l, now) = Life(race); if (!atBirth) l.Skills["ember_bolt"] = new() { Id = "ember_bolt" }; if (chosen is not null && l.Standings.TryGetValue(chosen, out var s)) s.Now = 95; Assert.Equal(OathRefusal.None, now.Swear(oath, atBirth, chosen)); return (l, now); }
 
     // ---- swearing ----------------------------------------------------------------------------------------
 
@@ -44,6 +44,8 @@ public class OathTests
     public void WhatAnOathNamesHasToFit()
     {
         var (l, now) = Life(); Assert.Equal(OathRefusal.Choose, now.CanSwear("one_flame", true)); Assert.Equal(OathRefusal.Choose, now.CanSwear("one_flame", true, "ice")); Assert.Equal(OathRefusal.None, now.CanSwear("one_flame", true, "water"));
+        // At a shrine it is one of a spell the life knows.
+        Assert.Equal(8, now.Aspects(atBirth: true).Count()); Assert.Empty(now.Aspects(atBirth: false)); l.Skills["ember_bolt"] = new() { Id = "ember_bolt" }; Assert.Equal(["fire"], now.Aspects(atBirth: false)); Assert.Equal(OathRefusal.Choose, now.CanSwear("one_flame", false, "water")); Assert.Equal(OathRefusal.None, now.CanSwear("one_flame", false, "fire"));
         Assert.Equal(OathRefusal.Choose, now.CanSwear("vengeance_oath", true, "forest_wolf")); Assert.Equal(OathRefusal.None, now.CanSwear("vengeance_oath", true, "fire_drake")); Assert.Equal(OathRefusal.Choose, now.CanSwear("sworn_service", true, "the_crown")); l.Standings["the_crown"].Now = 90; Assert.Equal(OathRefusal.None, now.CanSwear("sworn_service", true, "the_crown"));
     }
 
@@ -151,7 +153,7 @@ public class OathTests
     [Fact]
     public void ThreeDaysMakeACompletedOath()
     {
-        var (l, now) = Life(); l.PlayMinutes = 100; now.Swear("one_flame", false, "fire"); l.PlayMinutes = 219; Assert.Empty(now.Complete(new())); Assert.Empty(l.TitlesEarned); l.PlayMinutes = 220; Assert.Equal(["one_flame:fire"], now.Complete(new())); Assert.Contains("oathbound", l.TitlesEarned);
+        var (l, now) = Life(); l.PlayMinutes = 100; l.Skills["ember_bolt"] = new() { Id = "ember_bolt" }; now.Swear("one_flame", false, "fire"); l.PlayMinutes = 219; Assert.Empty(now.Complete(new())); Assert.Empty(l.TitlesEarned); l.PlayMinutes = 220; Assert.Equal(["one_flame:fire"], now.Complete(new())); Assert.Contains("oathbound", l.TitlesEarned);
         var soul = new SoulRecord(); soul.Legacy["temple_of_the_dawn"] = 45; var (beggar, poor) = With("beggars_oath"); beggar.PlayMinutes = 120; poor.Complete(soul); Assert.Equal(50, soul.Legacy["temple_of_the_dawn"]);
     }
 
@@ -167,5 +169,5 @@ public class OathTests
     }
 
     [Fact]
-    public void WhatWaitsSaysForWhat() => Assert.Equal(["beggars_oath", "hunters_oath", "shield_oath", "sworn_service", "vengeance_oath", "wanderers_oath"], C.Oaths.Oaths.Where(o => o.Waits is not null).Select(o => o.Id).Order());
+    public void WhatWaitsSaysForWhat() => Assert.Equal(["beggars_oath", "hunters_oath", "lone_road", "sworn_service", "vengeance_oath", "wanderers_oath"], C.Oaths.Oaths.Where(o => o.Waits is not null).Select(o => o.Id).Order());
 }

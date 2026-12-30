@@ -36,6 +36,7 @@ public partial class Main
             case Press.Gather: if (use != ItemUse.Done) { _growth = null; if (use == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); } break;
             case Press.Steal: OnStealAnswer((TheftUse)(int)e.A); break;
             case Press.PickUp: if (use == ItemUse.TooHeavy) _hud.Notice("gather.too_heavy"); break;
+            case Press.Swear: OnSworn((OathRefusal)(int)e.A); break;
             case Press.Offer: OnOffered((FoodUse)(int)e.A); break;
             case Press.Tend: if (_calls == e.Who) OnCalled((MountUse)(int)e.A); break;
             case Press.Work: _craft?.Stopped((WorkUse)(int)e.A); break;

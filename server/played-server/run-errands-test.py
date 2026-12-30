@@ -4,7 +4,7 @@
     dotnet build -c Release server/played-server; dotnet build client/game
     python3 server/played-server/run-errands-test.py --godot godot
 
-One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge, and one carves a practice rune. Two others go for the same plant in the wild, once a common one and once a rare one. Two walk through the doors of a Threshold, and one comes when a Commander's Voice calls. Two talk to the same person at once, and change what is on their skill bars. One feeds boars until one follows, rides it and lets it go, and another watches. One takes a job from the board and gives it up, and two pay raiders off together and end that quest in ways of their own. Two walk somebody home, and two meet a raid on the town. It takes up to seven minutes. Everything listens on this machine only.
+One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge, and one carves a practice rune. Two others go for the same plant in the wild, once a common one and once a rare one. Two walk through the doors of a Threshold, and one comes when a Commander's Voice calls. Two talk to the same person at once, and change what is on their skill bars. One feeds boars until one follows, rides it and lets it go, and another watches. One takes a job from the board and gives it up, and two pay raiders off together and end that quest in ways of their own. Two walk somebody home, and two meet a raid on the town. It takes up to seven minutes. Everything listens on this machine only. One swears an oath at a wayshrine and breaks it.
 """
 import argparse, subprocess, sys, tempfile, threading
 from pathlib import Path
@@ -65,6 +65,7 @@ tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--a
          ("runes", args.port + 20, "15,228", [("Runa", "human", "runes")], 205, "--also", "took:runesmith,oak,shard"),
          ("doors", args.port + 30, "-74,101", [("Dora", "human", "opens"), ("Finn", "elf", "follows")], 60, "--also", "threshold"),
          ("orders", args.port + 31, "-74,101", [("Cora", "human", "calls"), ("Gil", "elf", "comes")], 45, "--also", "commanders_voice"),
+         ("oaths", args.port + 32, "0,3.2", [("Oona", "human", "swears")], 40, "--also", "ember_bolt"),
          ("golem", args.port + 25, "15,228", [("Gus", "human", "golem")], 75, "--also", "smithing,enchanting,begun:golem:oak,oak,shard,crystal,repair_kit")]
 threads = [threading.Thread(target=errand, args=t) for t in sorted(tasks, key=lambda t: -t[4]) if not args.only or t[0] in args.only.split(",")]
 for t in threads: t.start()
