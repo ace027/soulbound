@@ -43,8 +43,12 @@ internal static class Things
 
     public static (string What, string Facts) Tell(ContentSet c, string material)
     {
-        var m = c.Materials[material]; return (string.Format(c.Strings.GetValueOrDefault($"material.{material}.now", ""), Round(100 * (m.Use is { } u ? u.Health + u.Motes : 0)), Round(m.Use?.Over ?? 0), Round(c.Config.Spec.Healing.PotionWaitSeconds), Whole(100 * (m.Use?.Strength ?? 0)), Whole(m.Use?.Lasts ?? 0), Round(m.Use?.Meters ?? 0), Whole(m.Use?.Strength ?? 0), Whole((m.Use?.Days ?? 0) * c.Config.Spec.Time.InGameDayRealMinutes), Round(m.Use?.Power ?? 0), Round(c.Config.Spec.Status.Effects["bind"].Seconds), c.Config.Spec.Traps.AtOnce, Round(c.Config.Spec.Traps.LaySeconds)), $"{c.Name("grade", m.Grade)}   ·   {Say(c, "weight", Round(Outfit.Weight(c, m)))}");
+        var m = c.Materials[material]; string Of(string id, UseDef? u) => string.Format(c.Strings.GetValueOrDefault($"material.{id}.now", ""), Round(100 * (u?.Health + u?.Motes ?? 0)), Round(u?.Over ?? 0), Round(c.Config.Spec.Healing.PotionWaitSeconds), Whole(100 * (u?.Strength ?? 0)), Whole(u?.Lasts ?? 0), Round(u?.Meters ?? 0), Whole(u?.Strength ?? 0), Whole((u?.Days ?? 0) * c.Config.Spec.Time.InGameDayRealMinutes), Round(u?.Power ?? 0), Round(c.Config.Spec.Status.Effects["bind"].Seconds), c.Config.Spec.Traps.AtOnce, Round(c.Config.Spec.Traps.LaySeconds));
+        return (m.Mixed is { } two ? Both(Of(two.One, m.Use), Of(two.Other, m.Use!.Also)) : Of(material, m.Use), $"{c.Name("grade", m.Grade)}   ·   {Say(c, "weight", Round(Outfit.Weight(c, m)))}");
     }
+
+    /// <summary>What two potions as one do. The last sentence, on the wait that follows, is the same for both and is said once.</summary>
+    private static string Both(string one, string other) { var last = one.LastIndexOf(". ", StringComparison.Ordinal); return last > 0 && other.EndsWith(one[last..], StringComparison.Ordinal) ? $"{one[..(last + 1)]} {other}" : $"{one} {other}"; }
 
     /// <summary>What Appraisal adds to a card. Null for what nobody buys.</summary>
     public static string? Worth(ContentSet c, Gear? g, string? material)

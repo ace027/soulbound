@@ -11,6 +11,8 @@ public sealed class PeopleAssumed
     /// <summary>How long First Aid takes, and from what share of the health given back a wound counts as treated.</summary>
     public double TreatSeconds { get; set; } = 1.5;
     public double WoundShare { get; set; } = 0.1;
+    /// <summary>How new a piece of work still has to be to teach its craft for the day: 1 is the first of its kind, 0.25 the fourth.</summary>
+    public double WorkTeaches { get; set; } = 0.25;
 }
 
 /// <summary>

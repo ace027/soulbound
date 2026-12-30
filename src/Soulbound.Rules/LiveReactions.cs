@@ -136,7 +136,7 @@ public sealed partial class LiveCombat
         if (Fallen || AspectOf(foe) is not { } aspect) return;
         if (_myMarks.Hit(_c, _own, aspect, PowerOf(foe), Time) is not { } what) return;
         Reacted?.Invoke(null, what.Id); _myMarks.Ends(_own, what);
-        if (what.Def.Erases) { _boostUntil = Math.Min(_boostUntil, Time); _mendUntil = Math.Min(_mendUntil, Time); _wardUntil = Math.Min(_wardUntil, Time); }
+        if (what.Def.Erases) { _boostUntil = Math.Min(_boostUntil, Time); _alsoUntil = Math.Min(_alsoUntil, Time); _mendUntil = Math.Min(_mendUntil, Time); _wardUntil = Math.Min(_wardUntil, Time); }
         foreach (var s in what.Statuses) { var before = _own.Running.GetValueOrDefault(s.Status); if (Suffer(s.Status, s.Power, s.Stacks, foe, s.Seconds) && s.Status == "burn") _myMarks.Lit(_own, before); }
         if (what.Damage > 0) Linger(what.Id, what.Damage, foe);
     }

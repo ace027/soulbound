@@ -173,7 +173,7 @@ public sealed partial class LiveCombat
 
     public bool StartDodge()
     {
-        if (Deep || Stuck || Rooted || Overloaded || Time < _busyUntil && !Casting && _taking is null || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
+        if (Deep || Stuck || Rooted || Overloaded || Time < _busyUntil && !Casting && _taking is null && _treating is null || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
         StopCasting(); StopTaking(); LowerGuard(); Sneaking = false; _dodgeSince = Time;
         return true;
     }

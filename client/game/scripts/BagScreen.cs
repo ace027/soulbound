@@ -154,7 +154,7 @@ public partial class BagScreen : CanvasLayer
     private void Tell(Thing t)
     {
         _name.Text = t.Material is { } m ? Things.Name(_content, m, t.Count) : t.Gear is { } g ? Things.Full(_content, g) : Named(t);
-        (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (_fight.Powers.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
+        (_what.Text, _facts.Text) = t.Gear is { } piece ? Things.Tell(Life, piece) : t.Material is { } id ? Things.Tell(_content, id) : ("", ""); if (t.Material is { } trap && t.Where != Lies.Stock && _fight.BoltFor(trap) is { } bolt) _what.Text += " " + Say("trap_bolt", _content.Name("skill", bolt)); if (_fight.Powers.Appraises && Things.Worth(_content, t.Gear, t.Material) is { } worth) _facts.Text = _facts.Text == "" ? worth : $"{_facts.Text}   ·   {worth}"; _answer.Text = "";
     }
 
     // ---- what can be done with it ----------------------------------------------------------

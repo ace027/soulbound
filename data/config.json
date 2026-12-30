@@ -1420,7 +1420,8 @@
       "tradesPerDay": 10,
       "wonPerDay": 5,
       "treatSeconds": 1.5,
-      "woundShare": 0.1
+      "woundShare": 0.1,
+      "workTeaches": 0.25
     },
     "liveCreatures": {
       "_comment": "Creatures and the dungeon in the client. The simulator reads none of this. The bands and the pace of Manifestation are the spec's; where a wisp rests and strikes, the grade of the dungeon's core, its levels and how hard its guardian hits are first guesses.",

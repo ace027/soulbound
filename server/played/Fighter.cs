@@ -338,7 +338,7 @@ public sealed class Fighter : IRival
             case Press.Loose: worked = LetFly(p); break;
             case Press.Gift: worked = UseGift(p); break;
             case Press.Take:
-                var took = ItemUse.NotHere; if (Life.Content.Materials.TryGetValue(p.Skill, out var thing) && thing.Use is { Trap: false } does) { IReadOnlyList<Foe> reached = []; Do(() => took = Fight.Use(p.Skill, m => reached = Near(m))); if (took == ItemUse.Done && does.Boost == "smoke") _region.Smokes(this, reached, does.Lasts); } worked = took == ItemUse.Done; busy = took == ItemUse.NotNow;
+                var took = ItemUse.NotHere; if (Life.Content.Materials.TryGetValue(p.Skill, out var thing) && thing.Use is { Trap: false } does) { IReadOnlyList<Foe> reached = []; Do(() => took = Fight.Use(p.Skill, m => reached = Near(m))); if (took == ItemUse.Done && does.Each.FirstOrDefault(u => u.Boost == "smoke") is { } smoke) _region.Smokes(this, reached, smoke.Lasts); } worked = took == ItemUse.Done; busy = took == ItemUse.NotNow;
                 if (worked) { _swing = null; _strike = null; Shows(Doing.Raise); }
                 break;
             case Press.Sneak or Press.Stand: Do(() => Fight.Sneak(p.What == Press.Sneak)); break;

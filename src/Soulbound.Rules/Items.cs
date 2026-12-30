@@ -80,6 +80,8 @@ public sealed class MaterialDef
     /// <summary>How well it was made, for things that can be made better or worse, and the id of the one as good as its materials aim for. See <see cref="Crafting.Variant"/>.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public string? Quality { get; internal set; }
     [System.Text.Json.Serialization.JsonIgnore] public string? Plain { get; internal set; }
+    /// <summary>The two potions that are brewed as one in it. Null for everything else.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public (string One, string Other)? Mixed { get; internal set; }
     /// <summary>What it does for whoever takes it. Null for everything that is only made into something else.</summary>
     public UseDef? Use { get; set; }
 }

@@ -315,6 +315,8 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
     /// <summary>It has eaten a dish. Whatever the one before has lent is gone.</summary>
     public void Eats(string? lends) => Lent = lends is null || !_c.GeneralSkills.ById.TryGetValue(lends, out var s) || !GeneralSkills.Lends(s) ? null : (lends, life.ClockMinutes + _c.Config.Spec.Food.LastsDays * _c.Config.Spec.Time.InGameDayRealMinutes);
 
+    /// <summary>How many shards a bolt in a trap costs, or 0 for whoever can't put one in.</summary>
+    public int BoltShards => All(s => s.TrapsCast).FirstOrDefault()?.Shards ?? 0;
     /// <summary>What a trap of this maker does with a bolt in it, besides holding whoever steps on it. Null without the skill, or for a spell that is no bolt it knows.</summary>
     public HitPlan? TrapBolt(string bolt)
     {
