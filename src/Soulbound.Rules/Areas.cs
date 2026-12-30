@@ -15,6 +15,8 @@ public sealed class AreaRules
     public int[][] Levels { get; set; } = [];
     /// <summary>The core of a land's fixed dungeon, by the danger tier it lies in.</summary>
     public Dictionary<int, string> Cores { get; set; } = new();
+    /// <summary>The same for the dungeons that grow anywhere else in the land.</summary>
+    public Dictionary<int, string> WildCores { get; set; } = new();
     /// <summary>The tiers of creature that live in a dungeon, by its core.</summary>
     public Dictionary<string, string[]> Inside { get; set; } = new();
     /// <summary>The same for the other kinds of area. In a haven's area they live on the land around the walls, never inside.</summary>
@@ -102,11 +104,14 @@ public static class Areas
     /// <summary>What a region is called.</summary>
     public static string NameOf(ContentSet c, string id) => c.Name(c.Regions.ContainsKey(id) ? "region" : "land", id);
 
-    /// <summary>The name of an area, an outpost or the Wellspring.</summary>
-    public static string PlaceName(ContentSet c, string id) => id == LandSet.Wellspring ? c.Name("land", id) : c.Name(c.Lands.Outposts.Exists(o => o.Id == id) ? "outpost" : "area", id);
+    /// <summary>The name of an area, a dungeon, an outpost or the Wellspring.</summary>
+    public static string PlaceName(ContentSet c, string id) => id == LandSet.Wellspring ? c.Name("land", id) : c.Name(c.Lands.Outposts.Exists(o => o.Id == id) ? "outpost" : c.Lands.Lands.Exists(l => l.Dens.Contains(id)) ? "den" : "area", id);
 
     /// <summary>The core of the land's fixed dungeon.</summary>
     public static string CoreOf(ContentSet c, LandDef land) => c.Areas.Rules.Cores[land.Tiers[(int)AreaKind.Dungeon]];
+
+    /// <summary>The core of a dungeon in a world: that of the land's own one, or what the danger around the spot makes of it.</summary>
+    public static string CoreOf(ContentSet c, WorldPlace p) => c.Lands[p.Land].Dens.Contains(p.Id) ? c.Areas.Rules.WildCores[p.Tier] : CoreOf(c, c.Lands[p.Land]);
 
     private static readonly string[] AllTiers = ["lesser", "common", "elite", "champion", "calamity"];
 
@@ -128,7 +133,14 @@ public static class Areas
     /// <summary>Who fills the rooms of the land's dungeon: its creatures up to what the core allows. The mimic by the treasure and those who guard doors and cores come on top.</summary>
     public static IReadOnlyList<Dweller> Lairs(ContentSet c, AreaDef area)
     {
-        var life = c.Areas[area.Land.Id]!; var r = c.Areas.Rules; var tiers = r.Inside[CoreOf(c, area.Land)]; var levels = life.Levels.GetValueOrDefault("dungeon") ?? r.Levels[area.Tier - 1];
+        var life = c.Areas[area.Land.Id]!; return Lairs(c, area.Land, CoreOf(c, area.Land), life.Levels.GetValueOrDefault("dungeon") ?? c.Areas.Rules.Levels[area.Tier - 1]);
+    }
+    /// <summary>The same for a dungeon in a world, which may be one of those that grew later.</summary>
+    public static IReadOnlyList<Dweller> Lairs(ContentSet c, WorldPlace p) => c.Lands[p.Land].Dens.Contains(p.Id) ? Lairs(c, c.Lands[p.Land], CoreOf(c, p), c.Areas.Rules.Levels[p.Tier - 1]) : Lairs(c, Of(c, p.Id));
+
+    private static IReadOnlyList<Dweller> Lairs(ContentSet c, LandDef land, string core, int[] levels)
+    {
+        var life = c.Areas[land.Id]!; var tiers = c.Areas.Rules.Inside[core];
         return [.. life.Creatures.Select(id => c.Creatures[id]).Where(x => tiers.Contains(x.Tier)).OrderBy(x => Array.IndexOf(AllTiers, x.Tier)).Select(x => new Dweller(x, levels[0], levels[1]))];
     }
 
