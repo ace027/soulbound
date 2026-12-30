@@ -50,6 +50,8 @@ public sealed record Map
     public float DeepRadius { get; init; }
     public required BodyNumbers Player { get; init; }
     public Home[] Creatures { get; init; } = [];
+    /// <summary>Where raiders lay snares.</summary>
+    public Camp[] Camps { get; init; } = [];
     /// <summary>x, z and radius of everything solid.</summary>
     public Vector3[] Solid { get; init; } = [];
 

@@ -86,7 +86,7 @@ public sealed class Host<TAddress> where TAddress : notnull
         }
         // Whoever brings the same ticket takes over the same body, hurt as it is. Their game starts empty, so it hears everything again from the beginning.
         guest.Address = from; guest.Key = (uint)_keys.NextInt64(1, uint.MaxValue); guest.LastPacket = 0; guest.HeardAt = at; guest.LastEvent = 0; guest.Waiting.Clear(); guest.Fighter.Hold(anew: true);
-        Send(guest, Packets.Welcome(guest.Key, (byte)guest.Fighter.Number)); TellLife(guest); Tell(guest, new Event(EventKind.Moved, guest.Fighter.Moved, guest.Fighter.At.X, guest.Fighter.At.Y, guest.Fighter.Height));
+        Send(guest, Packets.Welcome(guest.Key, (byte)guest.Fighter.Number)); TellLife(guest); Tell(guest, new Event(EventKind.Moved, guest.Fighter.Moved, guest.Fighter.At.X, guest.Fighter.At.Y, guest.Fighter.Height)); foreach (var e in _region.Snares.Told()) Tell(guest, e);
         return true;
     }
 

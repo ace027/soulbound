@@ -144,7 +144,7 @@ The rules are in `LiveTraps.cs`, the numbers in `spec.traps`, and what each trap
 - **The raiders' snares:** three around their camp in the west, two in the dungeon's first room, with a rag on a stick. They are seen from 8 m. Whoever steps in is held for 2 s, unhurt, and the raiders come. Leap over them, walk around, or take them (E) while nobody fights you. They are back when a raider is, but one that you took only after a day of the world, because three snares a minute would be worth more than any craft.
 - **Being held** is said four ways: a caption, the word over you, the line with the seconds, and the rope around your feet for as long as it holds.
 - **Saved** with the place. If the land has changed, your traps are back in your bag.
-- **What isn't there yet:** Trap Master, whose trap holds a weave (step 8), traps in a dungeon of your own and against other players (step 9), Danger Sense warning of traps, the server for two players, and sounds.
+- **What isn't there yet:** Trap Master, whose trap holds a weave (step 8), traps in a dungeon of your own and against other players (step 9), Danger Sense warning of traps, and sounds. In a shared world the server says what a trap does: see `server/played/README.md`.
 
 ## The world of a seed
 

@@ -20,7 +20,7 @@ public class SkillTests
     [InlineData("duelists_call", "")]
     public void ItLandsAndNobodyIsPutBack(string also, string lands)
     {
-        var table = new Table(Given.Content, Given.Boar.On(Given.Map), Network.Usual, 2, also); for (ulong i = 0; i < 2; i++) table.Sit($"Bot {i}", "human", 20 + i, false); table.Run(40);
+        var table = new Table(Given.Stubborn, Given.Boar.On(Given.Map), Network.Usual, 2, also); for (ulong i = 0; i < 2; i++) table.Sit($"Bot {i}", "human", 20 + i, false); table.Run(40);
         Assert.Equal(0, table.Different); Assert.All(table.Seats, s => { Assert.True(s.Hits.GetValueOrDefault(lands) >= 5, $"{lands} landed {s.Hits.GetValueOrDefault(lands)} times"); Assert.Equal(1, s.PlacedBack); Assert.InRange(s.Refused, 0, 2); });   // everybody is placed once, at the start
     }
 

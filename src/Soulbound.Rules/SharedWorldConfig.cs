@@ -111,6 +111,8 @@ public sealed class SparingSpec
     /// <summary>What part of their coin those who surrender hand over.</summary>
     public double CoinShare { get; set; }
     public double StaysAwayDays { get; set; }
+    /// <summary>How long whoever did the most damage may choose, when several players hurt it.</summary>
+    public double ChoiceSeconds { get; set; }
 }
 
 /// <summary>Numbers tab, Karma values.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Soulbound.Played;
@@ -20,6 +21,8 @@ public sealed partial class Partner : Actor
     public string Called { get; private set; } = "";
     public string Race { get; private set; } = "";
     public bool Down => _doing == Doing.Down;
+    private List<string> _ails = [];
+    public bool Suffers(string effect) => _ails.Contains(effect);
     /// <summary>What the plate says, for the tests.</summary>
     internal string Plate => _plate.Text;
 
@@ -31,7 +34,7 @@ public sealed partial class Partner : Actor
 
     public void Follow(FighterView v, double heard, double time, ContentSet content, float dt)
     {
-        var late = (float)Math.Clamp(time - heard, 0, 0.25); var to = v.At + v.Velocity * late; var on = World.On(to.X, to.Y); var lift = v.Height - World.Floor(new(v.At.X, v.Height, v.At.Y)); if (lift < 0.6f) lift = 0; on.Y = World.Floor(on with { Y = Math.Max(on.Y, v.Height) }); var off = ((on - Position) with { Y = 0 }).Length();
+        _ails = Suffering.Read(content, v.Ails).Ails; var late = (float)Math.Clamp(time - heard, 0, 0.25); var to = v.At + v.Velocity * late; var on = World.On(to.X, to.Y); var lift = v.Height - World.Floor(new(v.At.X, v.Height, v.At.Y)); if (lift < 0.6f) lift = 0; on.Y = World.Floor(on with { Y = Math.Max(on.Y, v.Height) }); var off = ((on - Position) with { Y = 0 }).Length();
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-18 * dt)); var ease = 1 - Mathf.Exp(-16 * dt); var stand = Position - Vector3.Up * _lift;
         Position = (!_seen || off > 4 ? on : stand.Lerp(on, ease)) + Vector3.Up * _lift; if (_seen) TurnToward(v.Yaw, 16, dt); else Yaw = v.Yaw; _seen = true;
         _speed = Mathf.Lerp(_speed, v.Velocity.Length(), ease); _busy -= dt; Act(v, (float)(time - v.Since));

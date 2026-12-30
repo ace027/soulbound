@@ -14,6 +14,10 @@ public struct Want
     public string? Skill;
     /// <summary>The number of a fallen player to help up, or -1.</summary>
     public int Help;
+    /// <summary>A creature that kneels, to let it go.</summary>
+    public Seen? Spare;
+    /// <summary>Or to strike it down.</summary>
+    public Seen? Betray;
 }
 
 /// <summary>A test player's body: it runs, swings and dodges like the one in client/game/scripts/Player.cs, on flat ground and without looks. It answers at once, and tells the server what it did.</summary>
@@ -30,7 +34,8 @@ public sealed class Body(Link link, Map map)
     private Vector2 _leapWay;
     private readonly List<(double At, Vector2 Place)> _path = [];
     private Vector2 _anchor;
-    private double _helpUntil;
+    private double _helpUntil, _sparedAt = -1;
+    private Seen? _betrays;
 
     public Vector2 At { get; private set; }
     public float Yaw { get; private set; }
@@ -44,7 +49,7 @@ public sealed class Body(Link link, Map map)
     public Seen? Nearest(float within)
     {
         Seen? best = null;
-        foreach (var b in link.Beasts) if (b.Solid && (b.Angry || b.Foe.Def.AttacksFirst(Fight.Life)) && Vector2.Distance(b.At, At) < within) { within = Vector2.Distance(b.At, At); best = b; }
+        foreach (var b in link.Beasts) if (b.Solid && (b == _betrays || !b.GaveUp && (b.Angry || b.Foe.Def.AttacksFirst(Fight.Life))) && Vector2.Distance(b.At, At) < within) { within = Vector2.Distance(b.At, At); best = b; }
         return best;
     }
 
@@ -55,7 +60,8 @@ public sealed class Body(Link link, Map map)
     {
         _dodge -= dt; _wantSwing -= dt; _wantSkill -= dt; _shove = Flat.Toward(_shove, 0, dt * 14);
         if (Down) { _swing = null; _strike = null; _dodge = 0; _velocity = Vector2.Zero; link.Stand(At, Yaw); return; }
-        var move = want.Move; var hurry = false;
+        var move = want.Move; var hurry = false; _betrays = want.Betray;
+        if (want.Spare is { } kneels && link.Time > _sparedAt) { link.Press(Press.Spare, kneels.View.Number); _sparedAt = link.Time + 0.5; }
         if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
         if (want.Skill is { } skill) { _wantSkill = 0.28f; _skill = skill; }
         if (want.Help >= 0 && link.Time > _helpUntil) { link.Press(Press.Help, want.Help); _helpUntil = link.Time + Fighter.HelpSeconds + 0.5; }

@@ -28,11 +28,11 @@ public sealed partial class Creature
     {
         var v = seen.View; var fresh = v.Turn != _turnTold; var mood = v.Mood; _move ??= Kind.Moves[0]; var after = (float)(time - v.BlowAt); Mind.Mirror(seen.Foe, mood, seen.Angry, Array.IndexOf(Kind.Moves, _move), mood == Mood.Strike ? _move.Seconds - _move.Impact - after : -after - _move.Impact, after >= 0);
         var at = World.On(seen.At.X, seen.At.Y); var off = Flat(at - Position).Length();
-        if (fresh) { _turnTold = v.Turn; _hpTold = v.Health; _told = Mood.Rest; _deadFor = 0; Model.Position = Vector3.Zero; _mark.Visible = false; Thaw(); Show(Kind.Rests[0], 0); }
+        if (fresh) { _turnTold = v.Turn; _hpTold = v.Health; _told = Mood.Rest; _deadFor = 0; ((IBody)this).Arm(true); Model.Position = Vector3.Zero; _mark.Visible = false; Thaw(); Show(Kind.Rests[0], 0); }
         var gap = Flat(_player.Position - at).Length(); Visible = gap <= Mind.SeenFrom || Angry;
         Position = fresh || off > 3 ? at : World.On(Mathf.Lerp(Position.X, at.X, 1 - Mathf.Exp(-22 * dt)), Mathf.Lerp(Position.Z, at.Z, 1 - Mathf.Exp(-22 * dt)));
         if (fresh) Yaw = v.Yaw; else TurnToward(v.Yaw, 12, dt);
-        var fast = (float)v.Velocity.Length(); var began = mood != _told; _told = mood; if (v.Health < _hpTold - 0.01) Flash(Colors.White, 0.45f); _hpTold = v.Health;
+        var fast = (float)v.Velocity.Length(); var began = mood != _told; if (began && _told is Mood.Yield && mood is not (Mood.Dead or Mood.Gone)) ((IBody)this).Arm(true); _told = mood; if (v.Health < _hpTold - 0.01) Flash(Colors.White, 0.45f); _hpTold = v.Health;
         if (v.Marked) { var m = Kind.Moves[v.Move]; if (v.BlowAt != _blowTold && mood == Mood.WindUp) { _blowTold = v.BlowAt; _move = m; Mind.Mirror(seen.Foe, mood, seen.Angry, v.Move, -after - m.Impact, after >= 0); Begins(m); _mark.Visible = true; } }
         switch (mood)
         {
@@ -48,6 +48,13 @@ public sealed partial class Creature
                 if (began) { Show("down", 0.06f); _deadFor = 0; }
                 _deadFor += dt; if (_deadFor > 1.8f) Model.Position = new Vector3(0, -(_deadFor - 1.8f) * 0.35f, 0);
                 if (_deadFor > 4) Visible = false;
+                break;
+            case Mood.Yield:
+                if (began) { ((IBody)this).Arm(false); Show("down", 0.1f); _deadFor = 0; }
+                _deadFor += dt; if (_deadFor > 0.42f) ((IBody)this).Pace(0);   // it stays on its knees
+                break;
+            case Mood.Gone:
+                if (began) _deadFor = 0; _deadFor += dt; if (_deadFor > 6.5f) Visible = false; Show(fast < 0.25f ? Kind.Stand : Kind.RunClip, 0.15f, Kind.Floats || fast < 0.25f ? 1 : fast / Kind.RunPace);
                 break;
             case Mood.Hurt: if (began) Show("hurt", 0.03f); break;
             case Mood.Stagger: if (began) Show(Kind.Daze, 0.03f, Kind.DazeSeconds / (float)_fight.Life.Content.Config.Assumed.LiveCombat.StaggerSeconds); break;

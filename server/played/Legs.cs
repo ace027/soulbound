@@ -22,6 +22,8 @@ internal sealed class Legs(Terrain land, BodyNumbers body, float tall)
     private const float Eased = 0.35f;
     /// <summary>Half as wide as a body is.</summary>
     private const float Wide = 0.35f;
+    /// <summary>For so many seconds after a jump the server can still learn what it left from.</summary>
+    private const float Fresh = 0.1f;
     private float _climbs = Near;
     private (double At, float From, float Speed, float Early)? _air;
 
@@ -54,6 +56,16 @@ internal sealed class Legs(Terrain land, BodyNumbers body, float tall)
     public void Jump(double at, double early = 0) => _air = (at, From, body.JumpSpeed, (float)Math.Clamp(early, 0, 0.25));
 
     /// <summary>
+    /// Whoever comes down may have landed on the rim of something and jumped off it in the next frame, before their game said where they were. If there is such a rim under the feet, they stand on it now.
+    /// </summary>
+    /// <returns>How far it came down, or null if there is nothing to land on.</returns>
+    public float? Touch(Vector2 at, double when)
+    {
+        if (!Aloft || Deep || Climbs(when) || Edge(at, Height) is not { } rim) return null;
+        var fell = Math.Max(0, Top - rim); Floor = rim; Top = Height; Aloft = _spared = false; _air = null; _climbs = Near; return fell;
+    }
+
+    /// <summary>
     /// The last step was refused, so its game puts the body back where it was. Its fall starts anew there, once the game has heard of it, and no higher than it is. That works once in each flight: whoever is refused again comes down at once, so nobody glides from one refusal to the next.
     /// </summary>
     /// <returns>How far it came down.</returns>
@@ -77,7 +89,10 @@ internal sealed class Legs(Terrain land, BodyNumbers body, float tall)
         {
             // Off the ground a body rises and falls as gravity has it, from where it left or last jumped.
             // Whoever still stands may leave an edge now, or be on the way up from a jump that began a moment ago.
-            var stands = height <= floor + Near; if (!stands && !Aloft) { var edge = (At: at, From, Speed: 0f, Early: 0f); if (air is not { } jump || Risen(edge, 0) > Risen(jump, (float)(at - jump.At))) air = edge; }
+            var stands = height <= floor + Near;
+            // It may have landed on something higher and jumped again from there since its game last spoke. Then it left from what is under it here, as far as its height now allows.
+            if (air is { Speed: > 0 } left && (float)(at - left.At) is >= 0 and < Fresh and var since && (stands ? floor : Edge(to, height)) is { } off) air = left with { From = MathF.Max(left.From, MathF.Min(off, height - left.Speed * since + body.Gravity * since * since / 2)) };
+            if (!stands && !Aloft) { var edge = (At: at, From, Speed: 0f, Early: 0f); if (air is not { } jump || Risen(edge, 0) > Risen(jump, (float)(at - jump.At))) air = edge; }
             var most = air is { } a ? Risen(a, (float)Math.Max(0, at - a.At)) : float.NegativeInfinity;
             if (!stands && height > most && Edge(to, height) is { } edges) { floor = edges; stands = true; }
             if (stands) { if (up > climbs && height > Math.Max(most, Deep ? Height + 1 : most)) return new("too steep"); } else if (height > most) return new("in the air");
@@ -91,7 +106,7 @@ internal sealed class Legs(Terrain land, BodyNumbers body, float tall)
         {
             // Whoever walks down a slope hasn't fallen. Whoever is suddenly far below has, even if they never spoke of the air between.
             if (carried) fell = 0; else if (!stood && Aloft || stood && -up > Near + far * Rise) fell = top - Math.Max(floor, level);
-            Aloft = _spared = false; Top = height; if (!(_air is { Speed: > 0 } jump && at - jump.At < jump.Speed / body.Gravity)) _air = null;   // on the way up a slope can rise as fast as the body does
+            Aloft = _spared = false; Top = height; if (air is { Speed: > 0 }) _air = air; if (!Climbs(at)) _air = null;   // on the way up a slope can rise as fast as the body does
         }
         return new(null, Math.Max(0, fell), Math.Max(0, Wade(to, false)));
     }
@@ -99,9 +114,12 @@ internal sealed class Legs(Terrain land, BodyNumbers body, float tall)
     /// <summary>A body is round and has some width, so it can rest on the rim of something, a railing for instance, while its middle is already past it. The height of that rim, if there is one.</summary>
     private float? Edge(Vector2 at, float height)
     {
-        for (var i = 0; i < 8; i++) { var (z, x) = MathF.SinCos(i * MathF.PI / 4); if (land.Under(new(at.X + x * Wide, height, at.Y + z * Wide)) is var rim && height <= rim + Near) return rim; }
+        for (var i = 0; i < 16; i++) { var (z, x) = MathF.SinCos(i * MathF.PI / 4); var wide = i < 8 ? Wide : Wide / 2; if (land.Under(new(at.X + x * wide, height, at.Y + z * wide)) is var rim && height <= rim + Near) return rim; }
         return null;
     }
+
+    /// <summary>A jump still carries it up. One that may have begun earlier may be over earlier too.</summary>
+    private bool Climbs(double at) => _air is { Speed: > 0 } up && at - up.At + up.Early < up.Speed / body.Gravity;
 
     /// <summary>The highest it can be after this long.</summary>
     private float Risen((double At, float From, float Speed, float Early) air, float t) { t = Math.Clamp(air.Speed / body.Gravity, t, t + air.Early); return air.From + air.Speed * t - body.Gravity * t * t / 2 + Near; }
