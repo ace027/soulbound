@@ -88,7 +88,7 @@ public sealed class QuestDef
     public List<QuestStep> Steps { get; set; } = [];
     public List<EndingDef> Endings { get; set; } = [];
     /// <summary>For an errand, what the seed made it from, and its danger tier.</summary>
-    [JsonIgnore] public Errand? From { get; init; }
+    [JsonIgnore] public TownErrand? From { get; init; }
     [JsonIgnore] public int Tier { get; init; }
     /// <summary>The town whose people ask for it.</summary>
     [JsonIgnore] public string Town => From?.Town ?? People.TownHome;

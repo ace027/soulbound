@@ -58,7 +58,7 @@ public sealed class ErrandSet
 }
 
 /// <summary>One errand of one town, with everything the seed decides about it.</summary>
-public sealed record Errand(ErrandDef Def, string Town, string Land, IReadOnlyDictionary<string, string> Creatures, string Plant)
+public sealed record TownErrand(ErrandDef Def, string Town, string Land, IReadOnlyDictionary<string, string> Creatures, string Plant)
 {
     /// <summary>The level of its foes: that of their kind around this haven.</summary>
     public IReadOnlyDictionary<string, int> Levels { get; init; } = new Dictionary<string, int>();
@@ -94,7 +94,7 @@ public static class Errands
         string? Who(string? one) => one is null ? null : one == Band ? set.Bands[band] : Townsfolk.Id(town, one);
         return new QuestDef
         {
-            Id = id, Kind = def.Kind, Giver = Who(def.Giver)!, Region = land.Id, Small = def.Small, Tier = haven.Tier, From = new Errand(def, town, land.Id, who, plant) { Levels = level },
+            Id = id, Kind = def.Kind, Giver = Who(def.Giver)!, Region = land.Id, Small = def.Small, Tier = haven.Tier, From = new TownErrand(def, town, land.Id, who, plant) { Levels = level },
             Foes = def.Foes.ConvertAll(f => new QuestFoes { Id = f.Id, Creature = who[f.Creature], Count = f.Count, At = f.At, Waits = f.Waits, Level = level[f.Creature] }),
             Steps = def.Steps.ConvertAll(s => new QuestStep { Ways = s.Ways.ConvertAll(w => w.Filled(Who(w.With), [.. w.Who.Select(p => Who(p)!)], w.Material == Plant ? plant : w.Material)) }),
             Endings = def.Endings.ConvertAll(e => new EndingDef { Id = e.Id, At = e.At, With = Who(e.With), Style = e.Style, Returns = e.Returns, Tags = e.Tags }),
