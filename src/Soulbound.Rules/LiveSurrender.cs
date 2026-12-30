@@ -33,6 +33,11 @@ public sealed partial class LiveCombat
         if (!foe.Fights || foe.CalledBy is not null || foe.Hp >= Sparing.BelowHp * foe.MaxHp) return;
         var chooses = foe.StillToChoose || before >= Sparing.BelowHp * foe.MaxHp; foe.StillToChoose = false;
         if (!foe.AlwaysGivesUp) { if (!foe.Def.Surrenders || !chooses) return; if (_rng.NextDouble() < Sparing.FightsOnChance) { FightsOn?.Invoke(foe); return; } }
+        Yields(foe);
+    }
+    /// <summary>It fights no more, beaten or talked out of it.</summary>
+    private void Yields(Foe foe)
+    {
         foe.GaveUp = true; _gaveUp[foe] = Time; _ailing.Remove(foe); foe.ShakesOff(); foe.Marks = null; GaveUp?.Invoke(foe);   // nothing goes on hurting it
     }
 
@@ -50,7 +55,7 @@ public sealed partial class LiveCombat
     /// <summary>A beast that ran has got away.</summary>
     public void GotAway(Foe foe) { if (!Fallen && foe is { GaveUp: true, Alive: true } && !foe.Def.Surrenders && _foes.Contains(foe)) LetsGo(foe); }
 
-    private void LetsGo(Foe foe) { GiftSees(); foe.Spared = true; _result.Spared.Add(foe); }
+    private void LetsGo(Foe foe) { GiftSees(foe); foe.Spared = true; _result.Spared.Add(foe); }
 
     /// <summary>The fight is over. Whoever gave up and was neither struck down nor answered has slipped away with their coin, and was spared all the same. If the player fell, they take heart again.</summary>
     private void LetTheRestGo() { if (Shared is not null) { Shared.Ending?.Invoke(); return; } foreach (var foe in _foes) if (foe is { GaveUp: true, Alive: true }) if (Fallen) foe.GaveUp = false; else LetsGo(foe); }

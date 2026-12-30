@@ -244,6 +244,15 @@ public class GiftsInPlayTests
         f = Play("beast_friend"); f.Advance(5); Assert.Empty(f.Pack.Companions);
     }
 
+    /// <summary>A golem and the beast that comes by itself share the places: whoever makes one golem has no room for it, a Golem Lord does.</summary>
+    [Theory, InlineData("golem_craft", 0), InlineData("golem_lord", 1)]
+    public void TheBeastThatJoinsSharesPlacesWithGolems(string skill, int comes)
+    {
+        var l = Life("beast_friend", true); l.Skills[skill] = new SkillState { Id = skill }; l.GolemRecord.All.Add(new Golem { Who = "golem 1", Material = "oak", Quality = "common", Mount = false, Health = 1, Fuel = 1 });
+        var f = Play(l); f.Advance(5); Assert.Equal(comes, f.Pack.Companions.Count);
+        if (comes > 0) { Assert.True(f.Pack.Fights(f.Pack.Companions[0])); Assert.Equal(1.2, f.Pack.Power); }
+    }
+
     [Fact]
     public void FearCanBeSmelledAndAGrudgeFollowed()
     {

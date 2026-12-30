@@ -54,6 +54,7 @@ public partial class Main
     private void StepWays()
     {
         if (_link is null) _fight.UnderSky(_world.Deep || _world.Below is not null ? null : _world.Sky.Now);
+        if (_link is null && !_player.Down && _fight.Powers.Frightful) foreach (var c in _creatures) if (c.Solid && !c.Hidden && c.Position.DistanceTo(_player.Position) - c.Bulk is var gap && gap < 6) _fight.ComesNear(c.Foe, gap, c.Hostile);
         if (Math.Abs(Clock - _tracksAt) < TracksEvery) return; _tracksAt = Clock;
         foreach (var c in _creatures) if (c.Visible || !c.Solid) _tracks.Watch(c.Mind, Clock);
         _tracks.Step(Clock); var me = _player.Position.Plain(); if (!_player.Down && _link is null && _tracker.Step(_tracks, me, t => t.Fled && !AllFollowed((Foe)t.Of)) is { } trail) { if (HerdOf((Foe)trail.Of) is >= 0 and var herd) _followed[herd] = _followed.GetValueOrDefault(herd) + 1; _fight.FollowedTrail((Foe)trail.Of); _hud.Notice("tracks.end"); }
