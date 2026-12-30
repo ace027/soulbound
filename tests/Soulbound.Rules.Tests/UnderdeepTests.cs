@@ -5,12 +5,12 @@ using static Soulbound.Rules.Tests.TestData;
 
 namespace Soulbound.Rules.Tests;
 
-/// <summary>The land beneath the map. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 12.</summary>
+/// <summary>The land beneath the map. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 12 and three that once had a short river or a low roof.</summary>
 public class UnderdeepTests(ITestOutputHelper print)
 {
     private sealed record Made(ulong Seed, WorldGround Ground, WorldLife Life);
     private static readonly int Count = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is null ? 12 : 400;
-    private static readonly Lazy<List<Made>> All = new(() => [.. Enumerable.Range(1, Count).AsParallel().AsOrdered().Select(s => { var g = WorldGround.Of(Content.Lands, WorldGenerator.Build(Content.Lands, (ulong)s)); return new Made((ulong)s, g, new(Content, g)); }).Where(m => m.Ground.Deep is not null)]);
+    private static readonly Lazy<List<Made>> All = new(() => [.. Enumerable.Range(1, Count).Union([18, 214, 305]).AsParallel().AsOrdered().Select(s => { var g = WorldGround.Of(Content.Lands, WorldGenerator.Build(Content.Lands, (ulong)s)); return new Made((ulong)s, g, new(Content, g)); }).Where(m => m.Ground.Deep is not null)]);
     private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
     private static List<WorldPlace> PlacesOf(WorldGround g) => [.. g.Places.Where(p => g.IsDeep(p.Z))];
 

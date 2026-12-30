@@ -104,7 +104,7 @@ public partial class MapScreen : CanvasLayer
         foreach (var town in signs)
         {
             _side.AddChild(Ui.Para(Say("from", Areas.PlaceName(content, town.Key.Id)), Hud.Ink, 15));
-            foreach (var s in town.OrderBy(s => s.Minutes)) _side.AddChild(Ui.Para(Say(s.Past ? "road_past" : "road", Areas.PlaceName(content, s.To), Ui.Word(content, $"way.{LifeMap.Compass(s.East, s.South)}"), Math.Max(1, Math.Round(s.Minutes)), Areas.NameOf(content, LandSet.Wellspring)), new Color("dde3f0"), 14));
+            foreach (var s in town.OrderBy(s => s.Minutes)) _side.AddChild(Ui.Para(Say(s.Boat ? "ferry" : s.Past ? "road_past" : "road", Areas.PlaceName(content, s.To), Ui.Word(content, $"way.{LifeMap.Compass(s.East, s.South)}"), Math.Max(1, Math.Round(s.Minutes)), Areas.NameOf(content, LandSet.Wellspring)), new Color("dde3f0"), 14));
         }
         if (chart.Below is not null && chart.Map.Knows(life, content.Lands.Lands.First(l => l.Below).Id)) _side.AddChild(_other = Ui.Button(Say(ShowsBelow ? "above" : "below"), false, Turn));
         void Turn() { ShowsBelow = !ShowsBelow; Lay(); }

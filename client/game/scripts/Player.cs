@@ -500,6 +500,9 @@ public partial class Player : Actor
         _velocity = Vector3.Zero; _dodge = 0; _leap = 0; _shove = 0; _floor = World.Floor(at); _grounded = at.Y - _floor < 0.45f; _air = 0; if (_grounded) at.Y = _floor; _top = at.Y; Position = at; Thaw();
     }
 
+    /// <summary>They stand on a deck that moves under them.</summary>
+    public void Ride(Vector3 at, float yaw, float dt) { _velocity = Vector3.Zero; _air = 0; _floor = _top = at.Y; _grounded = true; Position = at; Yaw = yaw; Show("idle", 0.2f); Settle(dt); }
+
     /// <summary>A birthright puts the player somewhere else, in the middle of whatever they were doing.</summary>
     public void Carry(Vector3 at)
     {

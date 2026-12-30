@@ -20,13 +20,18 @@ public partial class Main
     private float _heldUse, _stood;
     private bool _tends;
 
+    /// <summary>The time that tracks grow old by.</summary>
+    private double Clock => _link?.Time ?? _fight.Time;
+
     /// <summary>How many marks can be seen now, for the tests.</summary>
     internal int Prints => _prints?.Multimesh.VisibleInstanceCount ?? 0;
     internal Tracks Tracks => _tracks;
 
+    private void BeginTracks() { var rules = _content.Config.Assumed.Ways; _tracks = new Tracks(rules.TrackSeconds, rules.TrackStep); _tracker = new Tracker(rules.FollowMeters, rules.FollowWithin); _tracksAt = 0; }
+
     private void BeginWays()
     {
-        var rules = _content.Config.Assumed.Ways; _tracks = new Tracks(rules.TrackSeconds, rules.TrackStep); _tracker = new Tracker(rules.FollowMeters, rules.FollowWithin); _tracksAt = 0; _shownThings.Clear(); _heldUse = _stood = 0;
+        BeginTracks(); _shownThings.Clear(); _heldUse = _stood = 0;
         if (_prints is null)
             AddChild(_prints = new MultiMeshInstance3D
             {
@@ -44,13 +49,13 @@ public partial class Main
     private void StepWays()
     {
         if (_link is null) _fight.UnderSky(_world.Deep || _world.Below is not null ? null : _world.Sky.Now);
-        if (Math.Abs(_world.Age - _tracksAt) < TracksEvery) return; _tracksAt = _world.Age;
-        foreach (var c in _creatures) if (c.Visible || !c.Solid) _tracks.Watch(c.Mind, _world.Age);
-        _tracks.Step(_world.Age); var me = _player.Position.Plain(); if (!_player.Down && _link is null && _tracker.Step(_tracks, me, t => t.Fled) is { } trail) { _fight.FollowedTrail((Foe)trail.Of); _hud.Notice("tracks.end"); }
+        if (Math.Abs(Clock - _tracksAt) < TracksEvery) return; _tracksAt = Clock;
+        foreach (var c in _creatures) if (c.Visible || !c.Solid) _tracks.Watch(c.Mind, Clock);
+        _tracks.Step(Clock); var me = _player.Position.Plain(); if (!_player.Down && _link is null && _tracker.Step(_tracks, me, t => t.Fled) is { } trail) { _fight.FollowedTrail((Foe)trail.Of); _hud.Notice("tracks.end"); }
         var marks = _prints!.Multimesh; var n = 0; var powers = _fight.Powers; var rules = _content.Config.Assumed.Ways; var nose = !SignChoice.Hidden && !_fight.InFight;
-        foreach (var (of, mark) in _tracks.Seen(me, rules.TrackMeters, (t, m) => nose && powers.Tracks(Scent((Foe)t.Of), _world.Age - m.Time) != Glimpse.Nothing, powers.TrackMeters))
+        foreach (var (of, mark) in _tracks.Seen(me, rules.TrackMeters, (t, m) => nose && powers.Tracks(Scent((Foe)t.Of), Clock - m.Time) != Glimpse.Nothing, powers.TrackMeters))
         {
-            if (n == TracksShown) break; var old = (float)((_world.Age - mark.Time) / rules.TrackSeconds); var at = new Vector3(mark.At.X, mark.At.Y + 0.06f, mark.At.Z);
+            if (n == TracksShown) break; var old = (float)((Clock - mark.Time) / rules.TrackSeconds); var at = new Vector3(mark.At.X, mark.At.Y + 0.06f, mark.At.Z);
             marks.SetInstanceTransform(n, new Transform3D(Basis.Identity, at)); marks.SetInstanceColor(n++, (of.Fled ? new Color("5a3a26") : new Color("9fe8c0")) with { A = Mathf.Lerp(0.95f, 0.2f, old) });
         }
         marks.VisibleInstanceCount = n;

@@ -29,6 +29,8 @@ public partial class BagScreen : CanvasLayer
     /// <summary>Does what the player wants done with a thing, and says what came of it. In a shared world the answer comes later, through <see cref="Answered"/>, and until then it says nothing.</summary>
     public Func<Chore, ItemUse?> Does { get; set; } = _ => ItemUse.NotNow;
     /// <summary>Eats, drinks or uses one of these.</summary>
+    /// <summary>The numbers on the card, for the tests.</summary>
+    internal string Numbers => _facts.Text;
     /// <summary>The card of a thing was opened.</summary>
     public Action<Chore>? Looks { get; set; }
     public Func<string, ItemUse> Uses { get; set; } = _ => ItemUse.NotNow;

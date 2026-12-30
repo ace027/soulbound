@@ -21,14 +21,21 @@ public class WorldGroundTests
         for (var i = 1; i < way.Line.Count; i++) { var (a, b) = (way.Line[i - 1], way.Line[i]); var n = (int)(Off(b.X - a.X, b.Z - a.Z) / 4) + 1; for (var k = 0; k < n; k++) yield return (a.X + (b.X - a.X) * k / n, a.Z + (b.Z - a.Z) * k / n); }
     }
 
+    /// <summary>A seed with ferries and with a lair in the sea. The first seed has neither.</summary>
+    private const ulong Sailors = 3;
+
     /// <summary>A saved life names only its seed, so the ground, the creatures and the finds of a seed must stay as they are, on every machine. If this fails after a change on purpose, players' worlds change too: raise WorldGround.Version, say so in the pull request, and write both new values here.</summary>
     [Fact]
     public void ASeedAlwaysGivesTheSameGround()
     {
-        var text = new StringBuilder(); var (_, _, g, life) = Make(1);
-        for (var z = 0.0; z < g.Depth; z += 97) for (var x = 0.0; x < g.Width; x += 97) text.Append((long)Math.Round(g.Height(x, z) * 100)).Append(g.Water(x, z) is null ? ' ' : '~');
-        foreach (var b in life.Groups) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
-        Assert.Equal((1, "28A66C2FD1CDEB63"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
+        var text = new StringBuilder(); foreach (var seed in new ulong[] { 1, Sailors })
+        {
+            var (_, _, g, life) = Make(seed);
+            for (var z = 0.0; z < g.Depth; z += 97) for (var x = 0.0; x < g.Width; x += 97) text.Append((long)Math.Round(g.Height(x, z) * 100)).Append(g.Water(x, z) is null ? ' ' : '~');
+            foreach (var b in life.Groups) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
+            foreach (var b in g.Boats) text.Append(b.Id).Append((long)b.A.X).Append((long)b.A.Z).Append((long)b.B.X).Append((long)b.B.Z).Append((long)b.Meters);
+        }
+        Assert.Equal((2, "E30AE13EF758FEB6"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
     }
 
     [Fact]
@@ -130,7 +137,7 @@ public class WorldGroundTests
     [Fact]
     public void PlacesStandLevelAndDry()
     {
-        foreach (var (seed, world, g, _) in All.Value) foreach (var p in g.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Works or PlaceKind.Outpost or PlaceKind.Boss && p.Id != "dawnwick"))
+        foreach (var (seed, world, g, _) in All.Value) foreach (var p in g.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Works or PlaceKind.Outpost or PlaceKind.Boss && p.Id != "dawnwick" && (p.Kind != PlaceKind.Boss || g.LairRocks.Count == 0 || p.Id != g.Boats.Single(b => b.Lair).To)))   // the lair in the sea has WorldBoatsTests
             {
                 var h = g.Height(p.X, p.Z); Assert.True(h > .5, $"{seed}: {p.Id} lies at {h:0.0} m"); var here = 0; var level = 0;
                 for (var i = -4; i <= 4; i++) for (var j = -4; j <= 4; j++) if (i * i + j * j <= 16) { here++; if (Math.Abs(g.Height(p.X + i * p.Radius / 5, p.Z + j * p.Radius / 5) - h) < 3) level++; }

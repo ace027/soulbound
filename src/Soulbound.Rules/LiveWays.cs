@@ -138,6 +138,6 @@ public sealed partial class LiveCombat
     private void AdvanceWays() { AdvanceForaging(); LivedOffTheLand(); }
     private void KeepWays(Keeper k)
     {
-        _trapsDay = k.It(_trapsDay); k.All(_trapsFound, k.Text, k.It); _readDay = k.It(_readDay); k.All(_read); _underSky = k.It(_underSky); var known = k.It(_sky is not null); var sky = k.It((int)(_sky ?? Weather.Clear)); if (k.Loading) _sky = known ? (Weather)sky : null;
+        var at = k.It(_foragedAt ?? -1); if (k.Loading) _foragedAt = at < 0 ? null : at;         _trapsDay = k.It(_trapsDay); k.All(_trapsFound, k.Text, k.It); _readDay = k.It(_readDay); k.All(_read); _underSky = k.It(_underSky); var known = k.It(_sky is not null); var sky = k.It((int)(_sky ?? Weather.Clear)); if (k.Loading) _sky = known ? (Weather)sky : null;
     }
 }

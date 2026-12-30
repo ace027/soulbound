@@ -162,6 +162,27 @@ public class BirthrightTests
     }
 
     [Fact]
+    public void AKeptBirthrightThatDoesNothingForTheNewBodyGivesItsEssenceBack()
+    {
+        // The game can't draw a Skeleton yet, so the next body is one of those named here.
+        static ContentSet Only(params string[] races) { var c = ContentSet.Load(TestData.DataDir); c.Config.Assumed.Slice.Races = races; return c; }
+        static SoulInTheDrift Echo(ContentSet c, SoulRecord soul) { var life = LifeEngine.Create(c, c.Races["human"], 0); life.CurrentRegion = "sunfields"; life.Birthright = new BirthrightState { Id = "deep_lungs" }; var d = new SoulInTheDrift(c, soul, life, "dire_boar"); Assert.True(d.Toggle(new(ImprintKind.BirthrightEcho, "deep_lungs"))); return d; }
+        static SoulRecord Soul() => new() { Lives = 1, EssenceBank = 1000 };
+
+        var bones = Only("skeleton"); var soul = Soul(); var d = Echo(bones, soul); var paid = d.EssenceLeft; Assert.Null(d.LetGo); var luck = new SavedLuck(5); var saved = SavedDraw.Rebirth(bones, d, luck);
+        var next = d.BeReborn(luck, 0); Assert.Equal("skeleton", next.Race.Id); Assert.Equal("deep_lungs", d.LetGo); Assert.Null(next.Birthright); Assert.Null(soul.PendingBirthright); Assert.Equal(paid + Test.EchoCost, soul.EssenceBank, 6);
+        Assert.Equal(3, d.Deal!.Options.Count); Assert.DoesNotContain(d.Deal.Options, o => o.Birthright.Id == "deep_lungs"); Assert.All(d.Deal.Options, o => Assert.True(o.Birthright.Suits(next.Race)));
+        d.Hold(d.Deal.Options[0].Birthright.Id); Assert.False(next.Birthright!.Echo);   // nothing was kept, so this one may be kept next time
+
+        // Whoever closes the game after the draw finds the same three, and the Essence back only once.
+        var other = Soul(); var again = Echo(bones, other); again.Toggle(new(ImprintKind.BirthrightEcho, "deep_lungs")); SavedDraw.Again(bones, saved, again, new SavedLuck(0), 0);
+        Assert.Equal("deep_lungs", again.LetGo); Assert.Equal(soul.EssenceBank, other.EssenceBank, 6); Assert.Equal(d.Deal.Options.Select(o => o.Birthright.Id), again.Deal!.Options.Select(o => o.Birthright.Id));
+
+        // A body that breathes keeps it, and the echo stays paid.
+        var flesh = Only("elf"); soul = Soul(); d = Echo(flesh, soul); paid = d.EssenceLeft; next = d.BeReborn(new Random(2), 0); Assert.Equal(("deep_lungs", true), (next.Birthright!.Id, next.Birthright.Echo)); Assert.Null(d.LetGo); Assert.Null(d.Deal); Assert.Equal(paid, soul.EssenceBank, 6);
+    }
+
+    [Fact]
     public void TheFirstDeathNeverPaysForABirthrightEcho()
     {
         var d = new SoulInTheDrift(Content, new SoulRecord(), Born("blink"), "dire_boar");
