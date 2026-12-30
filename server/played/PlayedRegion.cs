@@ -3,12 +3,12 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
 /// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing. For <see cref="EventKind.Loosed"/>, that and how far it flies, how high it begins and how it rises. For <see cref="EventKind.Moved"/>, why no body can have gone where theirs did. For <see cref="EventKind.Land"/>, the danger of the land that <see cref="Omen"/> Who speaks of, where it was seen coming (A, B), and when it comes or what it took (C). For <see cref="EventKind.Paid"/>, what was learned, and "old>new" for a skill that grew.</param>
-/// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are. For <see cref="EventKind.Pile"/> and <see cref="EventKind.Found"/>, things.</param>
+/// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are. For <see cref="EventKind.Pile"/> and <see cref="EventKind.Found"/>, things. For <see cref="EventKind.Soul"/>, the saved soul. For <see cref="EventKind.Over"/>, an <see cref="Ended"/> life, and for <see cref="EventKind.Drawn"/>, the next one, see <see cref="Played.Drawn"/>.</param>
 /// <param name="Part">Which part of many this is, when things need more than one event.</param>
 public readonly record struct Event(EventKind Kind, int Who, float A = 0, float B = 0, float C = 0, string Text = "", ReadOnlyMemory<byte> Bytes = default, byte Part = 0, byte Parts = 0)
 {
@@ -17,6 +17,12 @@ public readonly record struct Event(EventKind Kind, int Who, float A = 0, float 
     /// <summary>A moment as it travels, and back.</summary>
     public static float Moment(double at) => (float)(at % Round);
     public static double Until(float moment, double now) { var left = (moment - now) % Round; return left < -Round / 2 ? left + Round : left > Round / 2 ? left - Round : left; }
+    /// <summary>The same event as often as its bytes need. Whoever reads them puts them together again.</summary>
+    public IEnumerable<Event> InParts(byte[] bytes)
+    {
+        var parts = Math.Max(1, (bytes.Length + Packets.LifePartBytes - 1) / Packets.LifePartBytes); if (parts > byte.MaxValue) throw new ArgumentException($"{bytes.Length} bytes are too many for one {Kind}");
+        for (var i = 0; i < parts; i++) yield return this with { Part = (byte)i, Parts = (byte)parts, Bytes = bytes.AsMemory(i * Packets.LifePartBytes, Math.Min(Packets.LifePartBytes, bytes.Length - i * Packets.LifePartBytes)) };
+    }
     private const int Thrown = 16;
     public static Event Of(int creature, Blow came, double at) => new(EventKind.Blow, creature, (float)came.Damage, (int)came.Outcome + (came.Staggers ? Thrown : 0), (float)(at % Round));
     /// <summary>What a creature's blow did, and how long ago by <paramref name="now"/> it landed.</summary>
@@ -139,7 +145,7 @@ public sealed class PlayedRegion
         Snares.Step(); Grounds.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
-        foreach (var f in Fighters) if (f.Leaves(AdriftSeconds)) f.Leave();
+        foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves(AdriftSeconds)) f.Leave();
     }
 
     // ---- blows ---------------------------------------------------------------------------
@@ -282,7 +288,7 @@ public sealed class PlayedRegion
     private static int Things(Find f) => f.Goods.Values.Sum() + f.Gear.Count;
 
     /// <summary>A fight is over for this player, or they were paid outside of one.</summary>
-    internal void Over(Fighter f, EncounterSummary end)
+    public void Over(Fighter f, EncounterSummary end)
     {
         Journal.Add(new(Now, What.Over, -1, 0, f.Number, end.Xp, end.Kills, end.Loot.Coin));
         Tell(f, new Event(EventKind.Paid, end.Kills, (float)end.Xp, end.Loot.Coin, end.LevelsGained, string.Join(',', end.NewSkills.Concat(end.EvolvedSkills.Select(id => $"{f.Life.Growth.UsedUp.First(u => u.Value.Into == id).Key}>{id}"))))); var things = new Find(); things.Add(end.Loot); things.Coin = 0; Grounds.Found(f, Finding.Loot, "", things, end.TooHeavy);
@@ -292,6 +298,15 @@ public sealed class PlayedRegion
     {
         Journal.Add(new(Now, What.Raised, -1, 0, f.Number, by.Number));
         foreach (var each in new[] { f, by }) Tell(each, new Event(EventKind.Raised, f.Number, by.Number));
+    }
+
+    /// <summary>A body has become something new. Others see it by themselves.</summary>
+    internal void Evolved(Fighter f) => Tell(f, new Event(EventKind.Life, 0));
+
+    /// <summary>Somebody who has fallen calls for help. Everybody in the region hears it, and the one who called hears how many that were.</summary>
+    internal void Calls(Fighter f)
+    {
+        var heard = Fighters.Where(o => o != f && o.Here && !o.Adrift && !o.Fight.Fallen).ToList(); foreach (var o in heard) Tell(o, new Event(EventKind.Calls, f.Number)); Tell(f, new Event(EventKind.Calls, f.Number, heard.Count));
     }
 
     /// <summary>Something a player's own fight says of itself. Their game shows it.</summary>

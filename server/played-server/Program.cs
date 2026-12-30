@@ -12,6 +12,8 @@ using Soulbound.Server;
 // With accounts a soul that has never lived chooses its first life, and every life goes on where it was left. Without them everybody gets a trained test life.
 // "--also gust_step,ember_bolt,bow,blink" gives every test life these skills, first weapon or birthright as well, to try them.
 // "--coin 40" gives it coin, and "--at 31,250" lets it begin there: beside the stalls, for example.
+// "--ripe 8" gives everybody at 8 s what the first open form asks for, to see them evolve.
+// "--fell 15" lets everybody fall down dead every 15 s, to see many lives in a short time.
 // "--weaken 20" leaves the first player 1 health at 20 s, to see a fall.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var map = Map.Load(); if (opts.GetValueOrDefault("at")?.Split(',').Select(float.Parse).ToArray() is [var x, var z]) map = map with { Start = new(x, z) };
@@ -21,6 +23,8 @@ try { region.NewLife("human"); } catch (ArgumentException e) { Console.Error.Wri
 var clock = System.Diagnostics.Stopwatch.StartNew();
 foreach (var spells in new[] { ["ember_bolt"], ["tide_bolt"], region.Also.ToArray() }) { var table = new Table(region.Content, region.Map, Network.Usual, 1, spells); for (var i = 0; i < 2; i++) table.Sit($"Warm {i}", "human", (ulong)i, true); table.Run(30); table.Settle(); }
 Console.WriteLine($"Warmed up in {clock.Elapsed.TotalSeconds:0.0} s.");
+// Everything that was loaded stays for good. Moving it to where the program's memory is hardly ever looked through takes a tenth of a second, so that happens now and not in the middle of somebody's fight.
+for (var i = 0; i < 2; i++) GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true); System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
 var data = Machine.DataDir(); var signIn = opts.ContainsKey("gate") || opts.ContainsKey("database");
 IKept? accounts = !signIn ? null : opts.GetValueOrDefault("database") is { } where ? await PostgresAccounts.Open(where) : new PassingAccounts();
 using var server = new UdpServer(region, int.Parse(opts.GetValueOrDefault("port", "7777")), accounts); var stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
@@ -34,10 +38,12 @@ if (accounts is not null && opts.GetValueOrDefault("gate") is { } door)
 }
 else if (accounts is not null && opts.GetValueOrDefault("gate-at") is { } at) stand = new RegionLine("127.0.0.1", int.Parse(at), Certificate.In(state), Certificate.Pass(state), "sunfields").Stand;
 region.Joined += f => Console.WriteLine($"{region.Now:0.0} s: {f.Name} joined"); server.Host.Unread += (name, e) => Console.WriteLine($"{region.Now:0.0} s: {name}'s soul can't be read, so it is left as it is: {e.Message}");
-var adrift = 0; var weaken = double.Parse(opts.GetValueOrDefault("weaken", "0"));
+var fell = double.Parse(opts.GetValueOrDefault("fell", "0")); var ripe = double.Parse(opts.GetValueOrDefault("ripe", "0")); var adrift = 0; var weaken = double.Parse(opts.GetValueOrDefault("weaken", "0"));
 var t = server.Run(() => !stop && (seconds <= 0 || region.Now < seconds), () =>
 {
     if (stand is not null && region.Steps % 20 == 0) stand(server.Host.Places());
+    if (ripe > 0 && region.Now >= ripe) { ripe = 0; foreach (var f in region.Fighters.ToList()) { f.Ripen(); region.Over(f, new EncounterSummary()); } }
+    if (fell > 0 && region.Steps % (int)(fell / PlayedRegion.Seconds) == 0) foreach (var f in region.Fighters.ToList()) f.Fell();
     if (weaken > 0 && region.Now >= weaken && region.Fighters is [{ Fight.InFight: true } first, ..]) { first.Life.Hp = 1; weaken = 0; }
     var now = region.Fighters.Count(f => f.Adrift && !f.Gone); if (now != adrift) Console.WriteLine($"{region.Now:0.0} s: {(now > adrift ? "somebody lost the connection" : "somebody is back")}"); adrift = now;
 });
@@ -55,7 +61,7 @@ var report = $"""
 
     99% of updates began within {t.P99Late:0.0} ms of their time, the latest {t.WorstLate:0.0} ms.
     {(accounts is null ? "Nobody signed in, so nobody was kept." : $"The region stood still {server.Halted} times to wait for the database{(server.Unkept ? ", and **the last changes are not safe**" : ", and everything is safe")}.")}
-    The slowest: {string.Join("; ", t.Slow.Select(s => $"{s.Ms:0.0} ms at {s.At:0.0} s, {s.Compiling:0.0} of them compiling{(s.Told.Length > 0 ? $" ({s.Told})" : "")}"))}.
+    The slowest: {string.Join("; ", t.Slow.Select(s => $"{s.Ms:0.0} ms at {s.At:0.0} s, {s.Compiling:0.0} of them compiling, {s.Collecting:0.0} clearing memory{(s.Told.Length > 0 ? $" ({s.Told})" : "")}"))}.
     Bodies put back: {(region.RefusedSteps == 0 ? "none" : string.Join(", ", region.RefusedWhy.Select(w => $"{w.Value} {w.Key}")))}.
 
     """;

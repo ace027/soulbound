@@ -17,7 +17,7 @@ public sealed class GeneralSkillSet
 /// One skill of the catalog. It is made of the same blocks as a race skill, and of the few below that no race has.
 /// <see cref="RaceSkillDef.Kind"/> is its category, and <see cref="RaceSkillDef.Tags"/> are those of its hit. The catalog's own are <see cref="CatalogTags"/>.
 /// </summary>
-public sealed class GeneralSkillDef : RaceSkillDef
+public sealed partial class GeneralSkillDef : RaceSkillDef
 {
     public string Tier { get; set; } = "";
     public string[] CatalogTags { get; set; } = [];
@@ -241,7 +241,7 @@ public sealed class GeneralSkillDef : RaceSkillDef
     public string Bucket { get; set; } = "skill";
 
     /// <summary>The biggest of its bonuses, for the validator. More armor counts for the damage it takes off.</summary>
-    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, NearWater, ReactsLonger, BloodPact?.Deals ?? 0, KeepsWord?.Deals ?? 0, Beast?.Moves ?? 0, FindsMore, BuysCheaper, TrustFaster, LoreMore, (Leads?.Followers ?? 0) + (Orders?.Target ?? 0), Leads?.Party ?? 0, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
+    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, Alone?.Deals ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, NearWater, ReactsLonger, BloodPact?.Deals ?? 0, KeepsWord?.Deals ?? 0, Beast?.Moves ?? 0, FindsMore, BuysCheaper, TrustFaster, LoreMore, (Leads?.Followers ?? 0) + (Orders?.Target ?? 0), Leads?.Party ?? 0, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
 }
 
 /// <summary>The most that all bonuses together may reach, whatever their buckets come to.</summary>
@@ -371,9 +371,10 @@ public static class GeneralSkills
     }
 
     /// <summary>What one use of a technique from the catalog does and costs with this kind of weapon. Null for a skill that is none.</summary>
-    public static TechniquePlan? Technique(ContentSet c, GeneralSkillDef s, string family)
+    public static TechniquePlan? Technique(ContentSet c, GeneralSkillDef s, string family, bool favorsAll = false)
     {
-        if (s.Technique is not { } t) return null; var plan = c.Will.Plan(c.Config.Spec.Will, t, family, s.Power); plan = plan with { Will = Math.Ceiling(plan.Will - 1e-9) };
+        if (s.Technique is not { } t) return null; var plan = c.Will.Plan(c.Config.Spec.Will, t, family, s.Power, favorsAll); plan = plan with { Will = Math.Ceiling(plan.Will - 1e-9) };
+        if (s.Unravels is { } far) plan = plan with { Meters = Math.Max(plan.Meters, far.Meters) };
         if (!s.Around) return plan;
         // All around, everyone takes the share that any area gives, unless its form has taken it off already.
         var less = plan.Everyone ? 1 : c.RaceSkills.AreaShare;
@@ -381,10 +382,11 @@ public static class GeneralSkills
     }
 
     /// <summary>What one cast of a spell from the catalog does and costs, before anything its caster has. Null for a skill that is none.</summary>
-    public static SpellPlan? Spell(ContentSet c, GeneralSkillDef s)
+    /// <param name="woven">What it does in the hands of this caster (<see cref="GeneralPowers.Woven"/>). Price and stability stay its own.</param>
+    public static SpellPlan? Spell(ContentSet c, GeneralSkillDef s, Weave? woven = null)
     {
-        if (s.Weave is not { } w) return null; var area = s.Everyone ? c.RaceSkills.AreaShare : 1;
-        var hit = SkillPlans.Of(c, new SkillDef { Id = s.Id, Tier = s.Tier, Power = s.Power, Weave = w, Effects = s.Effects.Count > 0 ? s.Effects : null })!;
+        if (s.Weave is not { } w) return null; var does = woven ?? w; var area = s.Everyone ? c.RaceSkills.AreaShare : 1;
+        var hit = SkillPlans.Of(c, new SkillDef { Id = s.Id, Tier = s.Tier, Power = s.Power + does.Power - w.Power, Weave = does, Effects = s.Effects.Count > 0 ? s.Effects : null })!;
         // Whoever knows a Mythic spell has woven it so often that hot motes don't shake it any more. Open bonds and opposed pairs still do.
         return new(s, w.Cost, c.Magic.StabilityOf(w, s.Tier == "mythic" ? w.MotesAbove(c.Magic.Stability.HotAbove) * c.Magic.Stability.PerHotMote : 0), s.Shield || s.CoversAll ? 0 : hit.AtOnce * area, s.Shield || s.CoversAll ? [] : [.. hit.Statuses.Select(x => x with { Power = x.Power * area })], hit) { Behind = s.Through ? c.RaceSkills.AreaShare : 0, Gives = s.Shield ? hit.Total * area : 0, Heals = s.HealsFriends ? hit.Total * area : 0, Strikes = s.Falls?.Strikes ?? 1 };
     }
@@ -445,11 +447,11 @@ public static class GeneralSkills
         foreach (var s in c.GeneralSkills.Skills)
         {
             var what = $"general skill {s.Id}"; void Bad(string why) => errs.Add($"{what}: {why}");
-            if (!c.Growth.ById.TryGetValue(s.Id, out var entry) || entry.Number != s.Number || entry.Tier != s.Tier) { Bad("the catalog doesn't have it with this number and tier"); continue; }
+            if (s.Oath is not null ? !OathSkills.Opens(c, s) || c.Growth.ById.ContainsKey(s.Id) : !c.Growth.ById.TryGetValue(s.Id, out var entry) || entry.Number != s.Number || entry.Tier != s.Tier) { Bad("the catalog doesn't have it with this number and tier, or no oath opens it"); continue; }
             if (!kinds.Contains(s.Kind)) Bad($"unknown category '{s.Kind}'"); if (s.Race.Length > 0 || s.Form is not null) Bad("it belongs to no race");
             foreach (var x in new[] { "name", "effect", "unlock" }.Where(x => !c.Strings.ContainsKey($"skill.{s.Id}.{x}"))) Bad($"no text for its {x}");
             var grown = c.Skills.ContainsKey(s.Id) || c.Growth.Evolutions.Exists(e => e.To == s.Id) || c.Growth.Fusions.Exists(f => f.To == s.Id);
-            if (new[] { s.Unlock is not null, s.Deed is not null, grown }.Count(x => x) != 1) Bad("it needs one way to be earned: a rule, a deed that nothing counts yet, or another skill");
+            if (new[] { s.Unlock is not null, s.Deed is not null, s.Oath is not null, grown }.Count(x => x) != 1) Bad("it needs one way to be earned: a rule, a deed that nothing counts yet, an oath, or another skill"); OathSkills.Check(c, s, Bad);
             ContentValidator.CheckRule(errs, what, s.Unlock, c, gameOnly: new SkillDef { Id = s.Id });
             if (s.Power > spec.PowerBudgets.ForTier(s.Tier)) Bad($"power {s.Power} is above the most of its tier");
             if (s.Most(c) > spec.PowerBudgets.PassiveBonusCap[s.Tier] + 1e-9) Bad($"a bonus of {s.Most(c):P0} is above the most of its tier"); if (s.Bucket is not ("skill" or "battle_state")) Bad($"unknown bucket '{s.Bucket}'");

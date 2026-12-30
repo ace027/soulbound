@@ -20,6 +20,12 @@ public partial class FallenScreen : CanvasLayer
     private float _age, _sure, _dark, _answer = -1;
     private bool _shown;
 
+    /// <summary>In a shared world: what is pressed here is for the server.</summary>
+    public event Action? Called, HasLetGo;
+    /// <summary>In a shared world others may hear a call. It says how many did, see <see cref="Heard"/>.</summary>
+    public bool Among { get; init; }
+    private Label _near = null!;
+    private int _heardBy;
     public bool Watching { get; private set; }
     public event Action<bool>? WatchingChanged;
     /// <summary>Seconds since the last call for help, or -1.</summary>
@@ -40,7 +46,7 @@ public partial class FallenScreen : CanvasLayer
         var middle = Hud.Stack<VBoxContainer>(12, Ui.Header(Ui.Word(content, "fallen.title"), new Color("a9bcd4"), 4), _dial, _chronicle, Ui.Header(Ui.Word(content, "chronicle"), Hud.Gold, 2));
         Ui.Pin(_panels, middle, 0.5f, 0, new Vector2(-300, 54), new Vector2(600, 380));
 
-        Ui.Pin(_panels, Ui.Panel(Ui.Header(Ui.Word(content, "fallen.reach"), Hud.Dim), Ui.Para(Ui.Word(content, "fallen.alone"))), 0, 0, new Vector2(32, 64), new Vector2(280, 0));
+        Ui.Pin(_panels, Ui.Panel(Ui.Header(Ui.Word(content, "fallen.reach"), Hud.Dim), _near = Ui.Para(Ui.Word(content, "fallen.alone"))), 0, 0, new Vector2(32, 64), new Vector2(280, 0));
         var line = Ui.Word(content, "life_line", Evolution.Name(life), life.LifeLevel, Eulogy.TimeLived(content, life.PlayMinutes));
         Ui.Pin(_panels, Hud.Stack<VBoxContainer>(12, Ui.Panel(Ui.Header(Ui.Word(content, "fallen.if_revived"), Hud.Dim), Ui.Para(Ui.Word(content, "fallen.touched"))), Ui.Panel(Ui.Header(Ui.Word(content, "fallen.life"), Hud.Dim), Ui.Para(line))), 1, 0, new Vector2(-312, 64), new Vector2(280, 0));
 
@@ -80,7 +86,7 @@ public partial class FallenScreen : CanvasLayer
         var left = _fight.RevivalSecondsLeft; var thin = left < 600;
         _time.Text = Clock(left); _time.Modulate = thin ? new Color("ffb0a0") : Colors.White;
         _dial.Set((float)(left / _fight.RevivalWindowSeconds), thin ? new Color("c96a6a") : Hud.Gold);
-        _chronicle.Text = Ui.Word(_content, _answer is >= 0 and < 2 ? "fallen.calling" : _answer is >= 2 and < 8 ? "fallen.no_answer" : thin ? "fallen.thin" : "fallen.chronicle");
+        _chronicle.Text = Ui.Word(_content, _answer is >= 0 and < 2 ? "fallen.calling" : _answer is >= 2 and < 8 ? _heardBy > 0 ? "fallen.heard" : "fallen.no_answer" : thin ? "fallen.thin" : "fallen.chronicle");
         _watching.Text = Ui.Word(_content, "fallen.watching", Clock(left));
         if (_sure > 0 && (_sure -= dt) <= 0) _let.Text = Ui.Word(_content, "fallen.let_go");
     }
@@ -91,7 +97,13 @@ public partial class FallenScreen : CanvasLayer
     public static string Clock(double seconds) { var s = (int)Math.Ceiling(seconds); return $"{s / 60:00}:{s % 60:00}"; }
 
     /// <summary>Nobody else is in the world yet, so a call goes unanswered unless a test answers it.</summary>
-    public void Call() { if (_answer is < 0 or > 8) _answer = 0; }
+    public void Call() { if (_answer is >= 0 and <= 8) return; _answer = 0; _heardBy = 0; Called?.Invoke(); }
+    /// <summary>So many others have heard the call.</summary>
+    public void Heard(int others) => _heardBy = others;
+    /// <summary>Who could reach the body, in words. Nothing if nobody is there.</summary>
+    public void Near(string? who) => _near.Text = who ?? Ui.Word(_content, "fallen.alone");
+    /// <summary>A life the server has sent anew takes the place of the one before.</summary>
+    internal void Take(LiveCombat fight) => _fight = fight;
 
     /// <summary>Clear the screen and look around, or come back to the choices.</summary>
     public void Watch(bool watching)
@@ -105,7 +117,7 @@ public partial class FallenScreen : CanvasLayer
     private void LetGo()
     {
         if (_sure <= 0) { _sure = 4; _let.Text = Ui.Word(_content, "fallen.sure"); return; }
-        _fight.LetGo();
+        if (!Among) _fight.LetGo(); HasLetGo?.Invoke();   // among others the server says when it is over
     }
 
     /// <summary>Go dark. True once nothing can be seen.</summary>
