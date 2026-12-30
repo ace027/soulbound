@@ -112,7 +112,7 @@ public static class Traits
     public static SkillTraits Of(ContentSet c, SkillDef s, WillTechnique? technique, IReadOnlyList<PassivePart>? passive)
     {
         var coded = technique is null && passive is null ? Coded(c, s) : null; var parts = passive ?? coded?.Parts ?? [];
-        List<TraitMove> moves = coded?.Moves is { } own ? [.. own] : technique is not null ? [OfTechnique(c, technique, s.Power)] : SkillPlans.Of(c, s) is { Total: > 0 } plan ? [OfPlan(c, s, plan)] : [];
+        List<TraitMove> moves = coded?.Moves is { } own ? [.. own] : technique is not null ? [OfTechnique(c, c.Will.Plan(c.Config.Spec.Will, technique, "", s.Power))] : SkillPlans.Of(c, s) is { Total: > 0 } plan ? [OfPlan(c, s, plan)] : [];
         string[] families = [.. (coded?.Families ?? []).Concat(moves.SelectMany(m => FamiliesOf(c, m))).Concat(parts.SelectMany(p => FamiliesOf(c, p))).Concat(s.Weave is { Shape: "aura" } ? [Families.Aura] : []).Concat(EffectFamilies(c, s.Weave is null && s.Effects is null && s.Inflicts is null ? [] : SkillPlans.EffectsOf(c, s)))];
         return new(s.Id, "skill", s.Tier, s.System, s.Tags, Sorted(families), coded?.Bucket ?? Buckets.Skill)
         { Moves = moves, Parts = parts, Race = s.Unlock?.Select(x => x.Race).FirstOrDefault(r => r is not null), Known = coded is not null || moves.Count > 0 || parts.Count > 0 };
@@ -131,9 +131,9 @@ public static class Traits
 
     private static string? PaysOf(string system) => system switch { "will" => "will", "magic" => "motes", "astral" => "resonance", _ => null };
 
-    private static TraitMove OfTechnique(ContentSet c, WillTechnique t, double? power)
+    private static TraitMove OfTechnique(ContentSet c, TechniquePlan p)
     {
-        var p = c.Will.Plan(c.Config.Spec.Will, t, "", power); var beat = c.Config.Assumed.Combat.PlayerAttackIntervalSeconds;
+        var beat = c.Config.Assumed.Combat.PlayerAttackIntervalSeconds;
         // A stance is paid by the second, so one move of it is one second.
         return new("will", Math.Max(p.Will, p.WillPerSecond), Math.Max(0.35, beat - p.Sooner))
         {
@@ -212,13 +212,13 @@ public static class Traits
 
     // ---- race skills ------------------------------------------------------------------------------------------------
 
-    /// <summary>The family of every block that a race skill can have. A test holds that each property of <see cref="RaceSkillDef"/> is here or in <see cref="NoFamily"/>, so that a new one can't be forgotten.</summary>
+    /// <summary>The family of every block that a race skill or a skill of the catalog can have. A test holds that each property of <see cref="GeneralSkillDef"/> is here or in <see cref="NoFamily"/>, so that a new one can't be forgotten.</summary>
     internal static readonly IReadOnlyDictionary<string, string[]> BlockFamilies = new Dictionary<string, string[]>
     {
-        [Families.Damage] = ["Raises", "Dooms", "DoubleBelow", "Blade", "Objects", "Deals", "BlowAdds", "BlowsIgnoreArmor", "AmbushTimes", "Spells", "BlowsMore", "Charges", "ChargeAdds", "Siege", "AlliesNextSpell", "SecondElement", "Stores", "Twice", "SetsPower", "IgnoresArmor", "KillReadies", "Cheaper", "StoresWeaves", "BodyWeaves"],
-        [Families.Heal] = ["Repairs", "Heals", "Patch", "GivesAway", "Cures", "Feeds", "FeedsInFight", "FeedsMore", "Grows", "HealthMore", "Mends", "HealingTaken", "Frenzy", "Roots", "AlliesMend", "HealsAll", "Sleeps"],
-        [Families.Shield] = ["Shield", "Ward", "Stance", "BlocksAll", "Post", "ArmorMore", "Shelters", "Sheds", "Cover", "NoCrits", "Copies", "OppositeTaken"],
-        [Families.Control] = ["Calms", "Haunts", "Staggers", "BreaksGuard", "Taunts", "Lures", "Enthralls", "Ground", "Wall", "Snatches", "Downs", "Puppets", "Possesses", "OneOf", "Lengthens", "Silences", "EveryBlow", "Answers", "Clang", "HeavyStaggers", "Shrugs", "Unstoppable", "ResolveMore", "SlowedDontHeal", "SleepSpreads"],
+        [Families.Damage] = ["FirstShotCrits", "Aims", "BothHands", "HeavyFaster", "UnarmedIgnoresArmor", "After", "Ends", "Returns", "Raises", "Dooms", "DoubleBelow", "Blade", "Objects", "Deals", "BlowAdds", "BlowsIgnoreArmor", "AmbushTimes", "Spells", "BlowsMore", "Charges", "ChargeAdds", "Siege", "AlliesNextSpell", "SecondElement", "Stores", "Twice", "SetsPower", "IgnoresArmor", "KillReadies", "Cheaper", "StoresWeaves", "BodyWeaves"],
+        [Families.Heal] = ["SmallHeals", "Repairs", "Heals", "Patch", "GivesAway", "Cures", "Feeds", "FeedsInFight", "FeedsMore", "Grows", "HealthMore", "Mends", "HealingTaken", "Frenzy", "Roots", "AlliesMend", "HealsAll", "Sleeps"],
+        [Families.Shield] = ["Resists", "Returns", "Shield", "Ward", "Stance", "BlocksAll", "Post", "ArmorMore", "Shelters", "Sheds", "Cover", "NoCrits", "Copies", "OppositeTaken"],
+        [Families.Control] = ["Frightens", "FoesDealLess", "Shortens", "Calms", "Haunts", "Staggers", "BreaksGuard", "Taunts", "Lures", "Enthralls", "Ground", "Wall", "Snatches", "Downs", "Puppets", "Possesses", "OneOf", "Lengthens", "Silences", "EveryBlow", "Answers", "Clang", "HeavyStaggers", "Shrugs", "Unstoppable", "ResolveMore", "SlowedDontHeal", "SleepSpreads"],
         [Families.DeathSave] = ["Rise", "Holds", "Saves", "UndoesHits", "Dirge"],
         [Families.Stealth] = ["Vanishes", "HiddenIn", "Glamour", "SilentFlight", "HidesAfterAmbushKill"],
         [Families.Reveal] = ["Senses", "Sees", "Reveals", "Scouts", "Trails", "Marks", "SeesMagic", "SeesWeakness", "Unsurprised", "ForeseesDays"],
@@ -232,15 +232,16 @@ public static class Traits
     /// <summary>What says how a skill is used, or helps outside a fight. <see cref="RaceSkillDef.Effects"/> and <see cref="RaceSkillDef.Adds"/> are sorted by what they do.</summary>
     internal static readonly string[] NoFamily =
     [
+        "Tier", "CatalogTags", "Unlock", "Deed", "Technique", "Around", "Hits", "Holding", "Throws", "Immovable", "CarriesMore", "RangedMeters", "Zooms", "Daily", "Bucket",
         "Id", "Number", "Race", "Form", "Kind", "Waits", "Needs", "Note", "Pays", "Power", "Tags", "Effects", "Meters", "Degrees", "Everyone", "CoversAll", "Mounted", "Song", "ReleasesRunes", "InSiege", "OnlyIn", "Breath", "RestSeconds", "Behind", "DoseFrom", "Shifts", "AnchorsIn",
         "Changes", "Adds", "AddsTags", "AddsMeters", "SetsDegrees", "AnyElement", "Body", "WhilePromised", "DriveStays", "Reads", "MythicWaives", "WhileRooted", "FarFree", "Unscattered", "SeenByFriends", "SunHolds", "HoldsBelow", "ManyHands", "KeepsBodies", "SwapsElement", "TwoElements",
         "Compound", "ChangesCompound", "KnowsTheLands", "FreeOf", "SoulEssence", "SongsThroughWalls", "WindingTimes", "WindsPerBlock", "WindsItself", "Stations", "LeylineSeconds", "BrewsMore", "Transmutes",
     ];
 
-    private static readonly PropertyInfo[] Blocks = [.. typeof(RaceSkillDef).GetProperties().Where(p => p.CanWrite)];
-    private static readonly RaceSkillDef Plain = new();
+    private static readonly PropertyInfo[] Blocks = [.. typeof(GeneralSkillDef).GetProperties().Where(p => p.CanWrite)];
+    private static readonly GeneralSkillDef Plain = new();
     /// <summary>The blocks that a skill has.</summary>
-    private static IEnumerable<string> BlocksOf(RaceSkillDef s) => Blocks.Where(p => p.GetValue(s) is { } v && (v is System.Collections.ICollection many ? many.Count > 0 : !v.Equals(p.GetValue(Plain)))).Select(p => p.Name);
+    private static IEnumerable<string> BlocksOf(RaceSkillDef s) => Blocks.Where(p => p.DeclaringType!.IsInstanceOfType(s) && p.GetValue(s) is { } v && (v is System.Collections.ICollection many ? many.Count > 0 : !v.Equals(p.GetValue(Plain)))).Select(p => p.Name);
 
     /// <param name="holder">Whose skill it is, if later forms may have made it better.</param>
     public static SkillTraits Of(ContentSet c, RaceSkillDef s, LifeState? holder = null)
@@ -249,6 +250,17 @@ public static class Traits
         var families = BlocksOf(s).SelectMany(b => BlockFamilies.GetValueOrDefault(b) ?? []).Concat(EffectFamilies(c, s.Effects.Concat(s.Adds).Concat(s.BlowAdds).Concat(s.ChargeAdds))).Concat(moves.SelectMany(m => FamiliesOf(c, m)));
         return new(s.Id, "race", c.RaceSkills.TierOfStage[stage], s.Pays switch { "will" => "will", "motes" => "magic", "resonance" => "astral", _ => "none" }, move?.Tags ?? s.Tags, Sorted(families), s.Rallies is not null || s.Boost is not null || s.Stance is not null ? Buckets.Battle : Buckets.Race)
         { Moves = moves, Parts = parts, Race = s.Race, Form = s.Form };
+    }
+
+    /// <summary>A general skill of the catalog that the game doesn't have yet. It is made of the same blocks.</summary>
+    public static SkillTraits Of(ContentSet c, GeneralSkillDef s)
+    {
+        List<TraitMove> moves = GeneralSkills.Technique(c, s, "") is { } plan ? [OfTechnique(c, plan)] : MovesOf(c, s, s.Pays is null ? null : RaceSkills.Plan(c, s)); var parts = PartsOf(c, s);
+        void Bonus(string stat, double amount, string? against = null) { if (amount > 0) parts.Add(new() { Does = "bonus", Stat = stat, Amount = amount, Against = against }); }
+        Bonus("critical", s.Aims?.Chance ?? 0); Bonus("haste", s.HeavyFaster); Bonus("damage", s.After?.Deals ?? 0, s.After?.Tag); Bonus("speed", s.After?.Moves ?? 0); foreach (var tag in s.Resists?.Tags ?? []) Bonus("takes_less", 1 - s.Resists!.Takes, tag);
+        if (s.FoesDealLess > 0) moves = [.. moves.Select(m => m with { While = [.. m.While, new() { Does = "bonus", Stat = "takes_less", Amount = s.FoesDealLess }], LastsSeconds = Math.Max(m.LastsSeconds, s.Rallies?.Seconds ?? 0) })];
+        var families = BlocksOf(s).SelectMany(b => BlockFamilies.GetValueOrDefault(b) ?? []).Concat(EffectFamilies(c, s.Effects)).Concat(moves.SelectMany(m => FamiliesOf(c, m))).Concat(parts.SelectMany(p => FamiliesOf(c, p)));
+        return new(s.Id, "skill", s.Tier, s.Technique is not null || s.Pays == "will" ? "will" : s.Pays == "motes" ? "magic" : "none", [.. s.CatalogTags.Union(s.Tags)], Sorted(families), s.Bucket == "battle_state" ? Buckets.Battle : Buckets.Skill) { Moves = moves, Parts = parts };
     }
 
     private static List<TraitMove> MovesOf(ContentSet c, RaceSkillDef s, RaceMove? m)
@@ -270,7 +282,7 @@ public static class Traits
         void Bonus(string stat, double? amount, double below = 0, string? against = null, double flat = 0) { if (amount is > 0 || flat > 0) parts.Add(new() { Does = "bonus", Stat = stat, Amount = amount ?? 0, Below = below, Against = against, Flat = flat }); }
         void Save(double health, double seconds) => parts.Add(new() { Does = "save", Amount = health, GapSeconds = seconds });
         // The best case for its bearer: the foe it hates, its post, a full hoard. What holds then holds always.
-        Bonus("damage", s.Deals?.More, against: s.Deals?.Against); Bonus("damage", s.Post?.Deals); Bonus("damage", s.BlowsMore); Bonus("damage", s.Siege?.Deals); Bonus("damage", s.Spells is { } x ? Math.Max(x.More, x.Most) : null); Bonus("damage", s.Stores?.NextWeave);
+        Bonus("damage", s.Deals?.More * (s.Deals?.Against == "wounded" ? s.Deals.Below : 1), against: s.Deals?.Against); Bonus("damage", s.Post?.Deals); Bonus("damage", s.BlowsMore); Bonus("damage", s.Siege?.Deals); Bonus("damage", s.Spells is { } x ? Math.Max(x.More, x.Most) : null); Bonus("damage", s.Stores?.NextWeave);
         Bonus("takes_less", s.Post?.Takes); Bonus("takes_less", s.Cover?.Takes); Bonus("takes_less", s.Sheds?.Takes, s.Sheds?.Below ?? 0); Bonus("armor", s.ArmorMore); Bonus("health", s.HealthMore); Bonus("health", s.Grows?.Most); Bonus("healing", s.HealingTaken - 1); Bonus("leech", s.Frenzy?.Drains, s.Frenzy?.Below ?? 0); Bonus("cost", 0, flat: s.Cheaper?.Motes ?? 0);
         if (s.Mends is { In: null } m) parts.Add(new() { Does = "mend", Amount = m.PerSecond }); if (s.Roots is { } roots) parts.Add(new() { Does = "mend", Amount = roots.InFight });
         if (s.Aura is { } aura) parts.Add(new() { Does = "aura", Amount = aura.Power });
@@ -303,6 +315,6 @@ public static class Traits
         return new(b.Id, "birthright", "unique", "none", [], Sorted(kinds.Concat(parts.SelectMany(p => FamiliesOf(c, p)))), Buckets.Birthright) { Parts = parts };
     }
 
-    /// <summary>Everything the game or its rules have, in a fixed order: general skills, race skills, birthrights.</summary>
-    public static IReadOnlyList<SkillTraits> All(ContentSet c) => [.. c.Skills.Values.Select(s => Of(c, s)), .. c.RaceSkills.Skills.Select(s => Of(c, s)), .. c.Birthrights.Values.Select(b => Of(c, b)).OfType<SkillTraits>()];
+    /// <summary>Everything the game or its rules have, in a fixed order: general skills, those that only their rules know, race skills, birthrights.</summary>
+    public static IReadOnlyList<SkillTraits> All(ContentSet c) => [.. c.Skills.Values.Where(s => !c.GeneralSkills.ById.ContainsKey(s.Id)).Select(s => Of(c, s)), .. c.GeneralSkills.Skills.Select(s => Of(c, s)), .. c.RaceSkills.Skills.Select(s => Of(c, s)), .. c.Birthrights.Values.Select(b => Of(c, b)).OfType<SkillTraits>()];
 }

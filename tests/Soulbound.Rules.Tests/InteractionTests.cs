@@ -105,10 +105,10 @@ public class InteractionTests
     [Fact]
     public void NothingPassesItsHardCap()
     {
-        var caps = Content.Gauntlet.Caps; var chance = Spec.Critical.Chance;
-        Assert.Equal(Damages(Bonus("critical", caps.Critical - chance)), Damages(Bonus("critical", 1)), 6);   // Audit: Loaded Dice and Gambler's Luck
-        Assert.Equal(Endures(Bonus("avoid", caps.Avoid)), Endures(Bonus("avoid", 0.9)), 6);                    // Audit: Lucky Break
-        Assert.Equal(Endures(Bonus("leech", caps.Leech)), Endures(Bonus("leech", 0.9)), 6);
+        var caps = Content.GeneralSkills.Caps; var chance = Spec.Critical.Chance;
+        Assert.Equal(Damages(Bonus("critical", caps.CriticalChance - chance)), Damages(Bonus("critical", 1)), 6);   // Audit: Loaded Dice and Gambler's Luck
+        Assert.Equal(Endures(Bonus("avoid", caps.Avoids)), Endures(Bonus("avoid", 0.9)), 6);                    // Audit: Lucky Break
+        Assert.Equal(Endures(Bonus("leech", caps.OwnDamageHeals)), Endures(Bonus("leech", 0.9)), 6);
         Assert.Equal(Damages(Bonus("cost", caps.Cost)), Damages(Bonus("cost", 0.9)), 6);                       // Audit: Thrifty Weave and Purity
         Assert.Equal(Endures(Bonus("takes_less", 0.95)), Endures(Bonus("takes_less", 0.99)), 6);              // Audit: Second Skin with armor: the cap on all that armor and others take off
     }

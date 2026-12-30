@@ -106,7 +106,7 @@ public sealed class RaceBodyDef
 }
 
 /// <summary>One race skill. It has one or more of the blocks below, or says in <see cref="Waits"/> what the game lacks for it.</summary>
-public sealed class RaceSkillDef
+public class RaceSkillDef
 {
     public string Id { get; set; } = "";
     /// <summary>Its number in the Skill Catalog. The Main Network has none.</summary>
@@ -431,8 +431,8 @@ public sealed class RaceRise
 public sealed class RaceFeeds { public double Seconds { get; set; } public double Health { get; set; } public double InFight { get; set; } public string[] NotFrom { get; set; } = []; }
 /// <summary>A meal gives Will too.</summary>
 public sealed class RaceDrinks { public double Will { get; set; } }
-/// <summary>Against: "killers", the kinds that killed it in this life, or "flying", whatever is in the air.</summary>
-public sealed class RaceDeals { public string Against { get; set; } = ""; public double More { get; set; } }
+/// <summary>Against: "killers", the kinds that killed it in this life, "flying", whatever is in the air, "undead", or "wounded", whoever has less health than <see cref="Below"/>. As: the aspect that the more is dealt in.</summary>
+public sealed class RaceDeals { public string Against { get; set; } = ""; public double More { get; set; } public double Below { get; set; } public string? As { get; set; } }
 /// <summary>Whoever strikes it from near enough takes a share of the blow. No distance: from anywhere.</summary>
 public sealed class RaceReflects { public double Share { get; set; } public double Meters { get; set; } /// <summary>Only from foes with this tag.</summary>
     public string? Only { get; set; } }

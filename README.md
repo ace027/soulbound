@@ -216,6 +216,20 @@ What the skills of the races and forms do, for the races that can't be played ye
 - **Measure once these races can be played:** how often a flyer escapes a patrol, how much of the time a Revenant is above half health, how often spirits lose their Resonance to hazards and how often a player finds an Anchor, and whether every boss has an answer to a Siege Mode and a Bombard from out of its reach.
 - **Bonuses of one kind don't add up**, whichever skills they come from: the best of those that work now counts. A skill with `needs` sleeps in a body of another category.
 
+## General skills (rules only)
+
+What the skills of the Skill Catalog do that the game doesn't have yet, in groups. The first group is in: combat and resistance, 34 skills, of which Iron Stomach waits for food that has gone bad. Nothing in the played game or the simulator uses it. The numbers are first values that nobody has played, in `data/general-skills.json`.
+
+- `GeneralSkills.cs` holds the data's shape and the validator. A skill is made of the blocks of a race skill and a few more. `Awake(life, growth)` lists those that work: a passive one goes on working in what it grew into, a skill to use is replaced by it. `Technique` plans those that are a form and intents of Battle Will.
+- `GeneralPowers.cs`: one `GeneralPowers` for a life asks its `RacePowers` and puts both together. Whoever connects this calls `Struck`, `Deals`, `Armor`, `Resolve`, `Holds`, `Ambush`, `FreeOf` and `Moves` here and no longer there.
+- **How bonuses add up** (Skill Interactions): general skills add to one another, but of those that grew from one another only the best counts. A race skill multiplies with that. Cries and songs are a bucket of their own (`bucket`), where only the strongest counts. Against the undead only the strongest bonus of all counts. Status effects take the shortest time that a skill gives, because two halves would make none.
+- **The hard caps** hold over all of it: `caps` in the data, `GeneralCaps` in the code, one test for each. Cooldowns, prices, healing from own damage and avoided hits have their rule and wait for the skills that need it.
+- **Armor** is judged by the damage it takes off, not by its number: `GeneralSkills.LessTaken`, in the best suit of the tier. Stone Skin takes off 8%, Iron Body 12%.
+- **What nobody can earn yet:** `deed` names a deed that nothing counts. A test lists them. Whoever connects a skill adds its counter in the same step, never before.
+- **For whoever connects this:** a world that a saved life is in must keep its draw of skills, and `Awakening.Draw` takes a share of all there are. So save the drawn set, or a version of the catalog, before these skills are added. Stone Skin, Fire Resistance, Cold Resistance, Parry and the others that are in the game already do their work there: where one has grown into a skill of this file, count the better of the two, not both. The caller keeps the time that `Wakes` gives, and what `HealsFrom` has healed in the last second. A shield, a thing to throw or a bow in hand is asked with `Holds(skill, family, shield)`.
+- **Who a taunt and a war cry reach:** `GeneralSkills.Hears`. Never a boss, a person, a calm animal or somebody who has given up. Assassinate kills like any other blow, so it breaks a Peaceful Vow, and whoever sleeps is unaware. Perfect Parry sends back only what a plain parry can stop, never the big blow that a boss announces.
+- **For the rules of bosses:** ice does nothing at all to a Frost Heart, so no boss may rely on ice alone.
+
 ## The calendar and the rifts (rules only)
 
 `Calendar.cs` and `Rifts.cs` in `src/Soulbound.Rules` hold the moon, the seasons, the weather of each land, the great events and the rifts of a world. The numbers are in `data/calendar.json` (spec: Numbers tab, World values). Nothing in the played game or the simulator uses them yet.

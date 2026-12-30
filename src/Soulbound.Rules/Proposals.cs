@@ -130,14 +130,20 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
         static string Number(double? x) => x?.ToString("0.##", CultureInfo.InvariantCulture) ?? "";
         if (s.Category == "passive")
             return ["passive", string.Join(",", passive.Select(p => $"{p.Does}:{p.Stat ?? p.Gives}:{p.Status}").Order(StringComparer.Ordinal)), string.Join(",", passive.Select(p => $"{p.On}:{p.Against}:{Number(p.Below)}:{p.Rises}").Order(StringComparer.Ordinal)), string.Join(",", passive.Select(p => Number(p.Amount)).Order(StringComparer.Ordinal))];
-        if (s.System == "will") return ["will", technique?.Form ?? "", string.Join(",", (technique?.Intents ?? []).Order(StringComparer.Ordinal)), Number(s.Power)];
+        if (s.System == "will") return ["will", technique?.Form ?? "", string.Join(",", (technique?.Intents ?? []).Order(StringComparer.Ordinal))];
         return [s.System, string.Join(",", s.Tags.Order(StringComparer.Ordinal)), string.Join(",", (s.Weave?.Aspects ?? (s.Aspect is { } a ? [a] : [])).Order(StringComparer.Ordinal)), s.Weave?.Shape ?? "", s.Weave is { } w && c.Gauntlet.Proposals.Shapes.TryGetValue(w.Shape, out var does) ? does : s.Target, Number(s.Power), string.Join(",", (s.Weave?.Modifiers ?? []).Select(m => $"{m.Kind}{m.Motes}").Order(StringComparer.Ordinal))];
     }
 
-    private static int Differs(string[] a, string[] b) => a[0] != b[0] || a.Length != b.Length ? int.MaxValue : a.Zip(b).Count(x => x.First != x.Second && x.First != "" && x.Second != "");
+    private static int Differs(string[] a, string[] b)
+    {
+        if (a[0] != "will" || b[0] != "will") return Slots(a, b);
+        // Of a technique the form is one part and every intent another. Its power follows from how many there are.
+        string[] mine = a[2].Split(',', StringSplitOptions.RemoveEmptyEntries), theirs = b[2].Split(',', StringSplitOptions.RemoveEmptyEntries); return (a[1] == b[1] ? 0 : 1) + Math.Max(mine.Except(theirs).Count(), theirs.Except(mine).Count());
+    }
+    private static int Slots(string[] a, string[] b) => a[0] != b[0] || a.Length != b.Length ? int.MaxValue : a.Zip(b).Count(x => x.First != x.Second && x.First != "" && x.Second != "");
 
-    private string? TierOf(string id) => _made.FirstOrDefault(g => g.Id == id)?.Derived.Tier ?? c.Skills.GetValueOrDefault(id)?.Tier;
-    private IEnumerable<(string Id, string Tier, string System, IReadOnlyList<string> Tags)> Known => c.Skills.Values.Select(s => (s.Id, s.Tier, s.System, (IReadOnlyList<string>)s.Tags)).Concat(_made.Select(g => (g.Id, g.Derived.Tier, g.Recipe.System, g.Derived.Tags)));
+    private string? TierOf(string id) => _made.FirstOrDefault(g => g.Id == id)?.Derived.Tier ?? c.Skills.GetValueOrDefault(id)?.Tier ?? c.GeneralSkills.ById.GetValueOrDefault(id)?.Tier;
+    private IEnumerable<(string Id, string Tier, string System, IReadOnlyList<string> Tags)> Known => c.Skills.Values.Select(s => (s.Id, s.Tier, s.System, (IReadOnlyList<string>)s.Tags)).Concat(c.GeneralSkills.Skills.Where(s => !c.Skills.ContainsKey(s.Id)).Select(s => Traits.Of(c, s)).Select(t => (t.Id, t.Tier, t.System, t.Tags))).Concat(_made.Select(g => (g.Id, g.Derived.Tier, g.Recipe.System, g.Derived.Tags)));
 
     /// <summary>The first tier whose own rank is above what this takes is one too far: the law of check 2.</summary>
     internal static bool RankFits(ContentSet c, string tier, int rank) => Array.IndexOf(GauntletSet.Steps, tier) + 1 is var next && (next <= 0 || next >= GauntletSet.Steps.Length || rank < c.Magic.RankForTier(GauntletSet.Steps[next]));
@@ -270,6 +276,8 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
         {
             var mine = PartsOf(c, DefOf(c, "", _p, _tier, _tags), _p.Technique, _p.Passive ?? []);
             var others = c.Skills.Values.Where(s => s.System == _p.System || s.Category == "passive" && _p.Passive is not null).Where(s => s.Category == "passive" == _p.Passive is not null && (s.Category == "passive" ? Traits.Of(c, s).Parts.Count > 0 : s.Power > 0)).Select(s => (s.Id, Parts: PartsOf(c, s, c.Will.Skills.GetValueOrDefault(s.Id), s.Category == "passive" ? Traits.Of(c, s).Parts : [])))
+                .Concat(c.GeneralSkills.Skills.Where(s => !c.Skills.ContainsKey(s.Id)).Select(s => (s.Id, s.Technique, s.Power, Traits: Traits.Of(c, s))).Where(s => _p.Technique is not null && s.Technique is not null || _p.Passive is not null && s.Traits is { Moves.Count: 0, Parts.Count: > 0 })
+                    .Select(s => (s.Id, Parts: PartsOf(c, new() { System = s.Traits.System, Category = s.Technique is null ? "passive" : "active", Power = s.Power }, s.Technique, s.Traits.Parts))))
                 .Concat(all._made.Where(g => g.Recipe.System == _p.System).Select(g => (g.Id, Parts: PartsOf(c, g.Def(c), g.Recipe.Technique, g.Recipe.Passive ?? []))));
             var (id, differs) = others.Select(o => (o.Id, Differs: Differs(mine, o.Parts))).OrderBy(o => o.Differs).ThenBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault(); if (id is null || differs >= 2) return Fine();
             if (life.Skills.Contains(id)) return No($"it is nearly the same as '{id}', which this life has"); Existing = id; return No($"it is nearly the same as '{id}'");

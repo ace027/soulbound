@@ -128,8 +128,8 @@ public class GauntletTests
     [Fact]
     public void ATechniquesTierFollowsFromItsIntents()
     {
-        var v = Checks.Check(Art("sweep", "sever", "crush"), Fighter()); Assert.Equal(("advanced", 14.0, "will"), (v.Skill!.Derived.Tier, v.Skill.Derived.Power, v.Skill.Derived.Pays));
-        var p = Art("sweep", "sever", "crush"); p.Tier = "basic"; Assert.Equal("advanced", Checks.Check(p, Fighter()).Skill!.Derived.Tier);
+        var v = Checks.Check(Art("sweep", "pierce", "steel"), Fighter()); Assert.Equal(("advanced", 14.0, "will"), (v.Skill!.Derived.Tier, v.Skill.Derived.Power, v.Skill.Derived.Pays));
+        var p = Art("sweep", "pierce", "steel"); p.Tier = "basic"; Assert.Equal("advanced", Checks.Check(p, Fighter()).Skill!.Derived.Tier);
     }
 
     [Theory]
@@ -156,7 +156,7 @@ public class GauntletTests
     {
         var bolt = Checks.Check(Spell(Woven("bolt", ("fire", 3, 2)), "basic"), Burner()); Assert.Equal("ember_bolt", bolt.Existing); Assert.Equal(5, bolt.Checks[^1].Number);
         var knows = Burner(); knows.Skills = ["ember_bolt"]; var again = Checks.Check(Spell(Woven("bolt", ("fire", 3, 2)), "basic"), knows); Assert.Null(again.Existing); Assert.Contains("which this life has", again.Reason);
-        Assert.Equal("power_strike", Checks.Check(Art("strike", "crush"), Fighter()).Existing);
+        Assert.Equal("power_strike", Checks.Check(Art("strike", "crush"), Fighter()).Existing); Assert.Equal("earthshaker", Checks.Check(Art("sweep", "sever", "crush"), Fighter()).Existing);   // one intent more is one part
         Assert.Equal("cinder_veil", new Gauntlet(Content, [Checks.Check(Veil(), Burner()).Skill!]).Check(Spell(Woven("aura", ("fire", 2, 3), ("dark", 2, 2)), name: "Ash Veil"), Burner()).Existing);
     }
 

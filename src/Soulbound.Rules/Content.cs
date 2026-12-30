@@ -234,6 +234,8 @@ public sealed class ContentSet
     public required GolemSet Golems { get; init; }
     /// <summary>What the skills of races and their forms do.</summary>
     public required RaceSkillSet RaceSkills { get; init; }
+    /// <summary>What the general skills do that the game doesn't have yet.</summary>
+    public required GeneralSkillSet GeneralSkills { get; init; }
     /// <summary>What the checks for new skills go by.</summary>
     public required GauntletSet Gauntlet { get; init; }
 
@@ -298,6 +300,7 @@ public sealed class ContentSet
         var will = Read<WillSet>("will.json", f => f.SchemaVersion);
         var golems = Read<GolemSet>("golems.json", f => f.SchemaVersion);
         var raceSkills = Read<RaceSkillSet>("race-skills.json", f => f.SchemaVersion);
+        var generalSkills = Read<GeneralSkillSet>("general-skills.json", f => f.SchemaVersion);
         var gauntlet = Read<GauntletSet>("gauntlet.json", f => f.SchemaVersion);
         return new ContentSet
         {
@@ -326,6 +329,7 @@ public sealed class ContentSet
             Will = will,
             Golems = golems,
             RaceSkills = raceSkills,
+            GeneralSkills = generalSkills,
             Gauntlet = gauntlet,
         };
     }
@@ -423,6 +427,7 @@ public static class ContentValidator
         WillSet.Check(c, errs);
         Soulbound.Rules.Golems.Check(c, errs);
         Soulbound.Rules.RaceSkills.Check(c, errs);
+        Soulbound.Rules.GeneralSkills.Check(c, errs);
         GauntletSet.Check(c, errs);
         return new ValidationResult(errs, warns);
     }

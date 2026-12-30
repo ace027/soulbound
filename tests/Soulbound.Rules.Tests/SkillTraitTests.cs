@@ -12,7 +12,7 @@ public class SkillTraitTests
     [Fact]
     public void EverySkillIsKnownAndOnlyUsesKnownFamiliesAndBuckets()
     {
-        Assert.Equal(Content.Skills.Count + Content.RaceSkills.Skills.Count + Content.Birthrights.Values.Count(b => b.Playable), All.Count);
+        Assert.Equal(Content.Skills.Keys.Union(Content.GeneralSkills.ById.Keys).Count() + Content.RaceSkills.Skills.Count + Content.Birthrights.Values.Count(b => b.Playable), All.Count);
         Assert.Empty(All.Where(t => !t.Known).Select(t => t.Id));
         Assert.All(All, t => { Assert.Subset(Families.All.ToHashSet(), t.Families.ToHashSet()); Assert.Contains(t.Bucket, Buckets.All); });
     }
@@ -20,7 +20,7 @@ public class SkillTraitTests
     [Fact]
     public void EveryBlockOfARaceSkillIsSorted()
     {
-        var blocks = typeof(RaceSkillDef).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite).Select(p => p.Name).ToList();
+        var blocks = typeof(GeneralSkillDef).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite).Select(p => p.Name).ToList();
         Assert.Empty(blocks.Where(b => !Traits.BlockFamilies.ContainsKey(b) && !Traits.NoFamily.Contains(b)));
         Assert.Empty(Traits.BlockFamilies.Keys.Concat(Traits.NoFamily).Except(blocks));
         Assert.Empty(Traits.BlockFamilies.Keys.Intersect(Traits.NoFamily));

@@ -137,8 +137,8 @@ public static class Sparring
             if (_moves is not null) foreach (var m in _moves) if (_now < m.Until) foreach (var p in m.Move.While) Add(sums, p, m.Of.Bucket);
             var all = 1.0; foreach (var x in sums) all *= less ? 1 - Math.Min(1, x) : 1 + x; return less ? 1 - all : all - 1;
         }
-        private HardCaps Caps => _c.Gauntlet.Caps;
-        private double Price(TraitMove m) { var flat = m.Pays is "motes" or "resonance" ? _parts.Select(p => p.Part.Flat).DefaultIfEmpty(0).Max() : 0; return m.Cost <= 0 ? 0 : Math.Max(Caps.LeastCost, Math.Max(m.Cost - flat, 0) * (1 - Math.Min(Caps.Cost, More("cost", true)))); }
+        private GeneralCaps Caps => _c.GeneralSkills.Caps;
+        private double Price(TraitMove m) { var flat = m.Pays is "motes" or "resonance" ? _parts.Select(p => p.Part.Flat).DefaultIfEmpty(0).Max() : 0; return m.Cost <= 0 ? 0 : Caps.Price(Math.Max(Math.Min(1, m.Cost), m.Cost - flat), 1 - More("cost", true)); }
 
         // ---- time passes ----------------------------------------------------------------------------------------------
 
@@ -167,7 +167,7 @@ public static class Sparring
         {
             var move = Choose(); var haste = 1 + More("haste"); _next = Math.Max(_next, _now - Step) + (move?.Move.Seconds ?? _beat) / haste;   // what a blow is quicker than a whole step is kept for the next one
             if (move is null) { Hit(_foes[0], _c.Config.Assumed.Combat.BasicAttackPower, 0, null, 0); Fires("hit", _foes[0]); return; }
-            var m = move.Move; Pay(m); move.At = _now + m.WaitSeconds * (1 - Math.Min(Caps.Cooldown, More("cooldown", true))); if (m.LastsSeconds > 0) move.Until = _now + Math.Max(m.LastsSeconds, m.Seconds);
+            var m = move.Move; Pay(m); move.At = _now + Caps.Rests(m.WaitSeconds, 1 - More("cooldown", true)); if (m.LastsSeconds > 0) move.Until = _now + Math.Max(m.LastsSeconds, m.Seconds);
             if (m.AwaySeconds > 0) _awayUntil = _now + m.AwaySeconds;
             if (m.HealsOver > 0) (_mends, _mendsUntil) = (Worth(m) / m.HealsOver, _now + m.HealsOver); else if (m.Heals > 0) Heal(Worth(m), false);
             if (m.Shields > 0) { _shield = Math.Max(_shield, m.Shields * _c.Config.Spec.Status.ShieldPerPower * _me.Attack); _shieldUntil = _now + _c.Config.Spec.Status.ShieldSeconds; }
@@ -242,10 +242,10 @@ public static class Sparring
         /// <param name="direct">A hit, which can be a critical one, and wakes a sleeper. Damage over time does only the second.</param>
         private void Hurt(Target f, double power, double ignores, (string Aspect, double Power)? mark, bool triggered, bool direct, double drains = 0)
         {
-            var spec = _c.Config.Spec; var critical = direct ? 1 + (Math.Min(Caps.Critical, spec.Critical.Chance + More("critical")) * (spec.Critical.Multiplier - 1)) : 1 + spec.Critical.Chance * (spec.Critical.Multiplier - 1);
+            var spec = _c.Config.Spec; var critical = direct ? 1 + (Math.Min(Caps.CriticalChance, spec.Critical.Chance + More("critical")) * (spec.Critical.Multiplier - 1)) : 1 + spec.Critical.Chance * (spec.Critical.Multiplier - 1);
             var bonus = direct || triggered ? 1 + More("damage") : 1; var damage = Formulas.Damage(spec.Combat, power * bonus * critical, _me.Attack, Formulas.Mitigation(spec.Combat, f.Foe.Armor * (1 - ignores), f.Foe.Lf));
             Dealt += damage; if (damage > 0) foreach (var id in f.Ails.Running.Keys.Where(id => spec.Status.Effects[id].EndsWhenHurt).ToList()) f.Ails.Running.Remove(id);
-            if (!triggered) Heal(damage * Math.Min(Caps.Leech, drains + More("leech")), false);
+            if (!triggered) Heal(damage * Math.Min(Caps.OwnDamageHeals, drains + More("leech")), false);
             if (mark is { } by && f.Marks.Hit(_c, f.Ails, by.Aspect, by.Power, _now, triggered) is { } reaction) { if (reaction.Damage > 0) Hurt(f, reaction.Damage, 0, null, true, true); f.Marks.Suffer(_c, f.Ails, reaction, _now, lasts: spec.Status.ControlOnTier.GetValueOrDefault(f.Foe.Def.Tier, 1), tier: f.Foe.Def.Tier); }
         }
 
@@ -280,7 +280,7 @@ public static class Sparring
         {
             var s = _c.Config.Spec.Status; if (f.Ails.HelplessFor(s, _now) is > 0 and var wait) { f.Next = _now + wait; return; }
             f.Next = Math.Max(f.Next, _now - Step) + _gap * _part / f.Ails.Acts(s); _blows++; if (_now < _awayUntil) return; if (_ward > 0) { _ward -= _part; return; }
-            var spec = _c.Config.Spec; var avoided = Math.Min(Caps.Avoid, 1 - (1 - More("avoid", true)) * (1 - f.Ails.Misses(s)));
+            var spec = _c.Config.Spec; var avoided = Caps.Avoid(More("avoid", true), f.Ails.Misses(s));
             var through = Math.Max(1 - spec.Combat.MitigationCap, _through * (1 - More("takes_less", true))); var damage = Harm(f) * _part * f.Ails.Deals(s) * (1 - avoided) * through; var whole = damage;
             _reached += damage; if (_kind is Bouts.Dummies or Bouts.Held) damage = 0;   // these fights only ask what the fighter does, but being struck fills the Will and sets things off all the same
             if (_now < _motesUntil) { var each = _hpPerMote * _most; var stops = Math.Min(damage * _shares, _motes * each); _motes -= stops / each; damage -= stops; _soaked += stops; }

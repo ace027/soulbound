@@ -9,7 +9,6 @@ public sealed class GauntletSet
     public int ValidatorVersion { get; set; }
     /// <summary>Whether somebody has played the power bands of <see cref="Sparring"/>. Until then a skill outside its band is a warning, not a failure.</summary>
     public bool BandPlayed { get; set; }
-    public HardCaps Caps { get; set; } = new();
     public TriggerRules Triggers { get; set; } = new();
     /// <summary>What was turned into something else can't be turned back for so long.</summary>
     public double ConvertBackSeconds { get; set; }
@@ -31,24 +30,13 @@ public sealed class GauntletSet
         foreach (var (stat, family) in g.Passives.Stats) if (family is not null && !Families.All.Contains(family)) errs.Add($"gauntlet: '{stat}' is of the unknown family '{family}'");
         foreach (var stat in g.Passives.Stats.Keys) if (!g.Passives.StatTags.TryGetValue(stat, out var tag) || !c.Tags.Contains(tag)) errs.Add($"gauntlet: '{stat}' needs a known tag");
         if (g.Triggers.GapSeconds < g.Triggers.LeastGapSeconds) errs.Add("gauntlet: a trigger's usual gap is below the least one");
-        if (g.Caps.Cost != c.Will.MostOff) errs.Add("gauntlet: the most that comes off a price isn't what will.json says");
+        if (c.GeneralSkills.Caps.Cost != c.Will.MostOff) errs.Add("gauntlet: the most that comes off a price isn't what will.json says");
         if (g.Unlocks.Advanced < c.Config.Spec.Affinity.BasicUnlockThreshold) errs.Add("gauntlet: an Advanced skill asks for less affinity than a Basic one");
         foreach (var (shape, does) in g.Proposals.Shapes) if (!Weave.Anchors.ContainsKey(shape) || does is not ("single" or "area" or "shield" or "heal")) errs.Add($"gauntlet: unknown shape '{shape}', or nothing does '{does}'");
         foreach (var t in g.Proposals.Tiers.Where(t => !Steps.Contains(t))) errs.Add($"gauntlet: '{t}' is no tier to propose");
     }
 }
 
-/// <summary>Skill Interactions, "Hard caps". What armor and all else take off a blow together is capped by <see cref="CombatSpec.MitigationCap"/>.</summary>
-public sealed class HardCaps
-{
-    public double Critical { get; set; }
-    public double Cooldown { get; set; }
-    public double Cost { get; set; }
-    public double LeastCost { get; set; }
-    public double Speed { get; set; }
-    public double Leech { get; set; }
-    public double Avoid { get; set; }
-}
 public sealed class TriggerRules { public double LeastGapSeconds { get; set; } /// <summary>The gap that a generated trigger gets if it asks for less.</summary>
     public double GapSeconds { get; set; } }
 public sealed class ComboRules
