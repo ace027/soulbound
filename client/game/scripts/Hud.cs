@@ -217,7 +217,7 @@ public partial class Hud : CanvasLayer
         if (fight.Gift is { } gift)
         {
             var wait = Math.Ceiling(fight.GiftReadyIn); var back = Math.Ceiling(fight.AnchorSecondsLeft);
-            _giftKey.Text = !gift.Active ? Ui("birth.passive") : back > 0 ? Ui("gift.anchor_left", back) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
+            _giftKey.Text = !gift.Active ? Ui("birth.passive") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
         var lasting = fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";
@@ -326,11 +326,18 @@ public partial class Hud : CanvasLayer
     /// <summary>The form just taken, and what its skill does here.</summary>
     public void Became(string form) => _told.Enqueue((Ui("chronicle"), _content.Name("form", form), Ui("earned", _content.Text("form", form, "condition")), $"{_content.Text("form", form, "gains")}\n{EvolutionScreen.Now(_content, form)}"));
 
+    /// <summary>The birthright has awakened, and what it does from now on.</summary>
+    public void Awoke(string birthright) => _told.Enqueue((Ui("gift.awoke"), _content.Name("birthright", birthright), Ui("earned", _content.Text("birthright", birthright, "deed")), _content.Text("birthright", birthright, "awakened")));
+
     /// <summary>What this life was born holding, said once as it begins.</summary>
     public void BornHolding(string birthright) => _told.Enqueue((Ui("chronicle"), Ui("birth.held", _content.Name("birthright", birthright)), "", BirthrightCards.Effect(_content, birthright)));
 
     /// <summary>Show the way to a place. The angle is from straight ahead, to the right.</summary>
     public void Point(string name, float meters, float angle) { _way.Visible = true; _arrow.Rotation = angle; _wayText.Text = Ui("gift.wayfinder", name, $"{meters:0}"); }
+
+    /// <summary>The words of the last thing that was earned, for the tests.</summary>
+    internal string Unlocked => $"{_unlockHead.Text}: {_unlockName.Text}. {_unlockWhat.Text}";
+    public void PointAway() => _way.Visible = false;
 
     /// <summary>The words beside the arrow, for the tests.</summary>
     internal string Way => _wayText.Text;

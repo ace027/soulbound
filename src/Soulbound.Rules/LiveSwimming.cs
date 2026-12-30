@@ -40,7 +40,7 @@ public sealed partial class LiveCombat
     public void Swam(double meters)
     {
         if (!Afloat || Fallen || meters <= 0) return;
-        Life.Bump(LiveCounters.MetersSwum, meters); _swamSince += meters; if (_swamSince < 5 || InFight) return;
+        Life.Bump(LiveCounters.MetersSwum, meters); if (Under) GiftDid("deep_lungs", much: meters); _swamSince += meters; if (_swamSince < 5 || InFight) return;
         _swamSince = 0; if (LifeEngine.CheckUnlocks(Life) is { Count: > 0 } earned) EarnedInPeace?.Invoke(earned);
     }
 
@@ -54,7 +54,7 @@ public sealed partial class LiveCombat
     /// <summary>Came up alive after losing a quarter to drowning. Once a day is enough, so nobody learns it by ducking in and out.</summary>
     private void CameUp()
     {
-        var day = (long)(Life.PlayMinutes / Spec.Time.InGameDayRealMinutes); if (day == _nearlyDrownedOn) return;
+        var day = (long)((Life.PlayMinutes + Life.AwayMinutes) / Spec.Time.InGameDayRealMinutes); if (day == _nearlyDrownedOn) return;
         _nearlyDrownedOn = day; Life.Bump(LiveCounters.NearlyDrowned); if (!InFight && LifeEngine.CheckUnlocks(Life) is { Count: > 0 } earned) EarnedInPeace?.Invoke(earned);
     }
 }

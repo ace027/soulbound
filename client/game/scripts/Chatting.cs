@@ -46,7 +46,7 @@ public partial class Main
         bool Heard(string text) => chat.Lines.Any(l => l.From == other && l.Text == text);
         try
         {
-            OpenChat(true); Must(await Until(() => _partner is not null, 40), "the other one is here"); await Wait(2); await Write($"hello from {me}"); Must(chat.Entry.Text == "", "a line is sent"); Must(await Until(() => Heard($"hello from {other}")), "and the other's is heard");
+            OpenChat(true); Must(await Until(() => _partners.Count > 0, 40), "the other one is here"); await Wait(2); await Write($"hello from {me}"); Must(chat.Entry.Text == "", "a line is sent"); Must(await Until(() => Heard($"hello from {other}")), "and the other's is heard");
             await Write($"/w {other} psst"); Must(await Until(() => chat.Lines.Any(l => l.Channel == Channel.Whisper && l.Text == "psst" && l.From == other)), "a whisper arrives"); await Wait(1);
             if (first)
             {

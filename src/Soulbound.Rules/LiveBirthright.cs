@@ -24,7 +24,10 @@ public sealed partial class LiveCombat
 
     public BirthrightDef? Gift => Life.Birthright is { } b ? _c.Birthrights[b.Id] : null;
     public bool Holds(string birthright) => Life.Birthright?.Id == birthright;
-    public double GiftReadyIn => Math.Max(0, _giftReadyAt - Time);
+    public double GiftReadyIn => Math.Max(0, (GiftCharges > 1 ? Math.Min(_giftReadyAt, _giftAgainAt) : _giftReadyAt) - Time);
+    /// <summary>How often a birthright can be used before it has to rest, and how many of these are ready.</summary>
+    public int GiftCharges => Holds("blink") ? _way.BlinkCharges : 1;
+    public int GiftChargesReady => (_giftReadyAt <= Time ? 1 : 0) + (GiftCharges > 1 && _giftAgainAt <= Time ? 1 : 0);
     /// <summary>The foe a Grudgebearer has marked.</summary>
     public Foe? Marked { get; private set; }
     public Foe? DuelWith => _duel is { Alive: true } && Time < _duelUntil ? _duel : null;
@@ -66,17 +69,18 @@ public sealed partial class LiveCombat
     /// <summary>Press the button. For a move, call this once the player has really moved.</summary>
     public GiftUse UseGift(Foe? target)
     {
-        var use = NextGift(target);
+        var use = NextGift(target); var before = Life.Hp;
         switch (use)
         {
             case GiftUse.None or GiftUse.NotReady or GiftUse.NoTarget: return use;
             case GiftUse.Mark: Marked = _lastStriker; break;
             case GiftUse.Duel: Join(target!); _duel = target; _duelUntil = Time + Value("seconds"); _lastBlow = Time; break;
-            case GiftUse.SetAnchor: _anchorUntil = Time + Value("seconds"); return use;   // the wait begins once the player has gone back
+            case GiftUse.SetAnchor: _anchorUntil = Time + _way.MarkSeconds; if (!Mirrors) _way.Marks(); return use;   // the wait begins once the player has gone back
             case GiftUse.ReturnToAnchor: _anchorUntil = 0; break;
-            case GiftUse.Rewind: Life.Hp = Math.Min(LifeEngine.Derive(Life).MaxHp, HpAgo(Value("seconds"))); _past.Clear(); break;
+            case GiftUse.Rewind: RewindMore(Value("seconds")); Life.Hp = Math.Min(LifeEngine.Derive(Life).MaxHp, HpAgo(Value("seconds"))); _past.Clear(); _pastMore.Clear(); break;
         }
-        _giftReadyAt = Time + Test.CooldownSeconds.GetValueOrDefault(Gift!.Id); PracticeGift();
+        var again = Time + Test.CooldownSeconds.GetValueOrDefault(Gift!.Id); if (GiftCharges > 1 && _giftReadyAt > Time) _giftAgainAt = again; else _giftReadyAt = again;
+        GiftMoved(use, target, before); PracticeGift();
         return use;
     }
 
@@ -85,13 +89,14 @@ public sealed partial class LiveCombat
     {
         if (Life.Birthright is not { } b) return;
         b.Points += _c.Config.Assumed.SkillEffects.MasteryPointsPerUse * Life.DepthMultiplier; b.Level = Formulas.MasteryLevel(Spec.Mastery, b.Points);
+        _way.Stirred(); LooksAtGift();
     }
 
     /// <summary>The player has been sprinting.</summary>
     private void Sprinted(double seconds)
     {
         Life.Bump(LiveCounters.SprintSeconds, seconds);
-        if (Holds("fleetfoot")) Practises(seconds); SprintedLong(seconds);
+        if (Holds("fleetfoot")) { Practises(seconds); if (InFight) _ranInFight = true; } SprintedLong(seconds);
     }
 
     /// <summary>A birthright that works all the time gains as much from every half minute of it as another from one use.</summary>
@@ -106,24 +111,26 @@ public sealed partial class LiveCombat
     private double GiftDamageTo(Foe foe) => DuelWith is not { } rival ? 1 : foe == rival ? Value("eachOther") : Value("anyoneElse");
     private double GiftWillFrom(Foe foe) => Holds("grudgebearer") && foe == Marked ? Value("willMultiplier") : 1;
 
-    private void GiftAfterHit(Foe foe)
+    private void GiftAfterHit(Foe foe, double offFace)
     {
-        _provoked.Add(foe);
+        _provoked.Add(foe); GiftFromBehind(foe, offFace);
         if (Holds("momentum") && _momentum < (int)Value("maxStacks") && ++_momentum == (int)Value("maxStacks")) PracticeGift();
+        _way.Stacks(_momentum);
     }
 
     /// <summary>What the birthright does to a blow that is about to land.</summary>
     private double GiftDamageFrom(Foe foe, Stats stats)
     {
         var by = foe == DuelWith ? Value("eachOther") : 1;
-        if (Holds("lucky_break") && _rng.NextDouble() < Value("chance")) { by *= Value("damage"); PracticeGift(); GiftStirred?.Invoke("lucky_break"); }
+        if (Holds("lucky_break") && _rng.NextDouble() < _way.GlanceChance) { by *= Value("damage"); _giftInFight = true; if (_way.GlanceWill is > 0 and var will) Will = Math.Min(MaxWill, Will + will); PracticeGift(); GiftStirred?.Invoke("lucky_break"); }
         if (Holds("second_skin"))
         {
             var type = Birthrights.DamageType(foe.Def); var taken = _hitsByType.GetValueOrDefault(type); _hitsByType[type] = taken + 1;
-            if (taken == (int)Value("hits")) { PracticeGift(); GiftStirred?.Invoke("second_skin"); }
+            var held = _way.Resists(type) > 0;   // it is still hard from another fight today
+            if (taken == (int)Value("hits")) { _way.GrowsHard(type); PracticeGift(); GiftDid("second_skin", type, foe); GiftStirred?.Invoke("second_skin"); }
             // Armor and this together never stop more than the cap on mitigation.
             var through = 1 - Formulas.Mitigation(Spec.Combat, stats.Armor, stats.LevelFactor);
-            if (taken >= (int)Value("hits")) by *= Math.Min(1, Math.Max(1 - Value("resist"), (1 - Spec.Combat.MitigationCap) / through));
+            if (held || taken >= (int)Value("hits")) by *= Math.Min(1, Math.Max(1 - Value("resist"), (1 - Spec.Combat.MitigationCap) / through));
         }
         return by;
     }
@@ -133,7 +140,7 @@ public sealed partial class LiveCombat
     {
         if (Borrowing) return true;
         if (!Holds("borrowed_time") || Life.Birthright!.Spent || Life.Hp > damage) return false;
-        Life.Birthright.Spent = true; _borrowedFrom = foe?.Def.Id ?? ""; _endedBy = cause; _borrowedUntil = Time + Value("seconds");
+        Life.Birthright.Spent = true; _borrowedFrom = foe?.Def.Id ?? ""; _lender = foe; _endedBy = cause; _borrowedUntil = Time + Value("seconds");
         PracticeGift(); GiftStirred?.Invoke("borrowed_time");
         return true;
     }
@@ -143,28 +150,38 @@ public sealed partial class LiveCombat
 
     private void GiftAfterBlow(Foe foe, Stats stats)
     {
-        _lastStriker = foe; if (!Guarding) _momentum = 0;
-        if (!Holds("second_wind") || _secondWindUsed || Life.Hp >= Value("belowHp") * stats.MaxHp) return;
-        _secondWindUsed = true; Heal(Value("heal") * stats.MaxHp); Will = Math.Min(MaxWill, Will + Value("will"));
+        _lastStriker = foe; _row = 0; if (!Guarding) { _momentum = 0; _way.Stacks(0); }
+        if (!Holds("second_wind") || _secondWindUsed && _breaths + 1 >= _way.BreathsPerFight || Life.Hp >= Value("belowHp") * stats.MaxHp) return;
+        if (_secondWindUsed) _breaths++; _secondWindUsed = _giftInFight = true; if (_way.BreathEndsStagger) Cure(["stun"]); Heal(Value("heal") * stats.MaxHp); Will = Math.Min(MaxWill, Will + Value("will"));
         PracticeGift(); GiftStirred?.Invoke("second_wind");
     }
 
-    private void AdvanceGift()
+    private void AdvanceGift(double seconds)
     {
+        AdvanceAwakening(seconds);
         if (Holds("rewind") && !Fallen && (_past.Count == 0 || Time - _past[^1].Time >= SampleSeconds))
         {
-            _past.Add((Time, Life.Hp));
-            while (_past.Count > 1 && _past[1].Time <= Time - Value("seconds")) _past.RemoveAt(0);
+            if (_pastMore.Count != _past.Count) { _past.Clear(); _pastMore.Clear(); }   // saved before it kept these as well
+            _past.Add((Time, Life.Hp)); _pastMore.Add((Will, Life.Motes));
+            while (_past.Count > 1 && _past[1].Time <= Time - Value("seconds")) { _past.RemoveAt(0); _pastMore.RemoveAt(0); }
         }
         if (!Borrowing || Time < _borrowedUntil || Mirrors) return;
         KilledBy = _borrowedFrom is "" ? null : _borrowedFrom; if (InFight) _result.KilledBy ??= KilledBy; BountyTaken();   // the minute is up
-        _borrowedFrom = null; _borrowedFall = true; Life.Hp = 0; _fallenAt = Time; Guarding = false;
+        _borrowedFrom = null; _lender = null; _borrowedFall = true; Life.Hp = 0; _fallenAt = Time; Guarding = false;
     }
 
     private double HpAgo(double seconds) { var hp = Life.Hp; for (var i = _past.Count - 1; i >= 0; i--) { hp = _past[i].Hp; if (_past[i].Time <= Time - seconds) break; } return hp; }
 
+    /// <summary>Awakened, a Rewind gives back the Will and the motes of that moment too. It never takes any.</summary>
+    private void RewindMore(double seconds)
+    {
+        if (!_way.RewindsAll || _pastMore.Count == 0 || _pastMore.Count != _past.Count) return; var i = _past.Count - 1; while (i > 0 && _past[i].Time > Time - seconds) i--;
+        Will = Math.Clamp(Math.Max(Will, _pastMore[i].Will), 0, MaxWill); Life.Motes = Math.Min(LifeEngine.Derive(Life).MaxMotes, Math.Max(Life.Motes, _pastMore[i].Motes));
+    }
+
     private void CountFight()
     {
+        GiftAfterFight();
         if (_result.Seconds > Life.Counter(LiveCounters.LongestFightSeconds)) Life.Counters[LiveCounters.LongestFightSeconds] = _result.Seconds;
         if (_result.Fled) Life.Bump(LiveCounters.FightsLeft);
         _secondWindUsed = false; _momentum = 0; _hitsByType.Clear();   // a duel runs its full time, whatever the fight does

@@ -135,9 +135,9 @@ public static class Reputation
     public static Tier TierAt(FactionRules r, double v) => v <= r.Hunted ? Tier.Hunted : v <= r.Hostile ? Tier.Hostile : v < r.Trusted ? Tier.Wary : v < r.Honored ? Tier.Trusted : v < r.Sworn ? Tier.Honored : Tier.Sworn;
 
     /// <summary>Whether the town lets this life in. It keeps out whoever is Hostile or worse with those who run it, whatever their race, and for a day whoever wouldn't pay a fine.</summary>
-    public static bool TownOpen(LifeState l) => TierOf(l, TownRuler) > Tier.Hostile && l.ClockMinutes >= l.OutsideUntil;
+    public static bool TownOpen(LifeState l) => TierOf(l, TownRuler) > Tier.Hostile && l.WorldMinutes >= l.OutsideUntil;
     /// <summary>The same for any town. A farm or a camp has no gate, and is open to everybody.</summary>
-    public static bool TownOpen(LifeState l, string town) => town == People.TownHome ? TownOpen(l) : l.Content.People.Towns.Towns.Find(t => t.Id == town) is not { } t || TierOf(l, t.Faction) > Tier.Hostile && l.ClockMinutes >= l.Towns.ShutUntil.GetValueOrDefault(town);
+    public static bool TownOpen(LifeState l, string town) => town == People.TownHome ? TownOpen(l) : l.Content.People.Towns.Towns.Find(t => t.Id == town) is not { } t || TierOf(l, t.Faction) > Tier.Hostile && l.WorldMinutes >= l.Towns.ShutUntil.GetValueOrDefault(town);
     /// <summary>Whether a faction runs a town in the world of this life.</summary>
     internal static bool Rules(LifeState l, string faction) => faction == TownRuler || l.World is { } w && l.Content.Lands.Facts(w.Seed) is var world && l.Content.People.Towns.Towns.Exists(t => t.Faction == faction && l.Content.Lands.Lands.Exists(land => land.Areas[0] == t.Id && world.Has(land.Id)));
     /// <summary>The faction that runs a town.</summary>

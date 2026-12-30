@@ -84,6 +84,10 @@ public sealed class Fighter : IRival
     public bool Over { get; private set; }
     /// <summary>They won't come back as this one, so somebody else can have the number.</summary>
     public bool Gone { get; internal set; }
+    /// <summary>Goes up by one with everybody who comes, so that nobody is taken for whoever had the number before.</summary>
+    public byte Came { get; internal init; }
+    /// <summary>The traps their game has been told of.</summary>
+    internal HashSet<Trapped> Knows { get; } = [];
     /// <summary>The dice of their fights.</summary>
     internal SavedLuck Luck { get; }
     private double _adriftSince, _goneSince;
@@ -116,7 +120,7 @@ public sealed class Fighter : IRival
     {
         _region = region; Number = number; Name = name; Fight = fight; Luck = luck; At = at; Yaw = yaw; Known = _lastPress = _heardUntil = _began = region.Now;
         Tall = (float)region.Content.Config.Assumed.Slice.BodyOf(fight.Life.Race).Tall; _legs = new(region.Map.Land, region.Map.Player, Tall); _legs.Stand(at, height); _been.Add(Stands(at, yaw));
-        fight.AtNight = () => region.Night; fight.Clouded += (foe, seconds) => _clouded.Add((foe, seconds)); fight.Flared += (foe, damage) => _flared.Add((foe, damage, fight.CriticalBlow)); fight.Listen((what, id, amount, foe) => region.Said(this, what, id, amount, foe)); fight.Took += _ => region.Tell(this, new Event(EventKind.Life, 0)); fight.Listen(Lands); fight.Drowns += _ => { _swing = null; _strike = null; }; fight.TrapLaid += (t, old) => region.Snares.Laid(this, t, old); fight.TrapTaken += (t, _) => region.Snares.Took(this, t); Around();
+        fight.AtNight = () => region.Night; fight.Around = Near; fight.Clouded += (foe, seconds) => _clouded.Add((foe, seconds)); fight.Flared += (foe, damage) => _flared.Add((foe, damage, fight.CriticalBlow)); fight.Listen((what, id, amount, foe) => region.Said(this, what, id, amount, foe)); fight.Took += _ => region.Tell(this, new Event(EventKind.Life, 0)); fight.Listen(Lands); fight.Drowns += _ => { _swing = null; _strike = null; }; fight.TrapLaid += (t, old) => region.Snares.Laid(this, t, old); fight.TrapTaken += (t, _) => region.Snares.Took(this, t); Around();
     }
 
     // ---- what creatures see of them ----
@@ -256,10 +260,11 @@ public sealed class Fighter : IRival
     private void StepTo(Spot s)
     {
         var wet = _legs.Deep; var last = _been[^1]; var dt = (float)(s.At - last.At); var body = _region.Map.Player; var far = Vector2.Distance(s.Place, last.Place);
-        if (Fight.Fallen) return; if (s.At > _leaps) _free = Math.Min(_free, MostSlack);   // what a leap left over isn't saved for later
+        if (Fight.Fallen && Fight.CrawlSpeed <= 0) return; _legs.Glides = Fight.GlideFalls; _legs.Clings = Fight.WallSeconds; if (s.At > _leaps) _free = Math.Min(_free, MostSlack);   // what a leap left over isn't saved for later
         var speed = far > dt * body.Run * 1.1f + 0.05f && !_legs.Deep && _free <= Slack && dt > 0 && !Fight.Sprint(dt) ? body.Run : body.Sprint * (float)Fight.SprintMultiplier;
         if (Fight.CurrentSwing is not null || Fight.CurrentTechnique is { } t && (Fight.Casting || !Fight.IsWoven(t.Id)) || Fight.Taking is not null) speed = body.Shuffle;   // the lunge has its own meters
         if (_legs.Deep) speed = body.Run * (float)Fight.WaterSpeed(far > dt * body.Run * (float)Fight.WaterSpeed(false) * 1.1f + 0.05f && dt > 0 && Fight.SwimFast(dt));
+        if (Fight.Fallen) speed = (float)Fight.CrawlSpeed;
         var may = _free + speed * (float)Fight.MoveMultiplier * dt;
         if (_strike is { } on && Vector2.Distance(on.At.Where(Known), last.Place) - on.At.Kind.Bulk is > 0 and var gap && Vector2.Distance(on.At.Where(Known), s.Place) < Vector2.Distance(on.At.Where(Known), last.Place)) may = Math.Max(may, Math.Min(gap, StrikeSpeed * Math.Min(dt, (float)Patience)) + Slack);   // a strike goes after a creature that somebody else pushes away
         var why = far > may ? "too fast" : _region.Map.Within(s.Place) != s.Place ? "off the map" : null; var tread = why is null ? _legs.Step(last.Place, s.Place, s.Height, s.At, Fight.Sinks) : new Tread(why);
@@ -268,15 +273,15 @@ public sealed class Fighter : IRival
         if (dt > 1e-4f) Velocity = (s.Place - last.Place) / dt;
         At = s.Place; Yaw = s.Yaw; if (Vector2.Distance(At, _becomesAt) > 0.5f) _becomesUntil = 0; s = Stands(At, Yaw) with { At = s.At }; if (dt <= 0) _been[^1] = s; else _been.Add(s); if (_been.Count > 64) _been.RemoveRange(0, 32);
         Lands(tread.Fell, tread.Water);
-        Do(() => { Fight.Wade(_legs.Deep, _legs.Under); if (Fight.Afloat) Fight.Swam(far); else if (!Fight.Dodging && s.At > _leaps) Fight.Walked(far, dt); }); if (_legs.Deep) { _jumps = 0; if (!wet) Loose(Velocity.Length() / Glides); } Around();
+        Do(() => { Fight.Wade(_legs.Deep, _legs.Under); if (Fight.Fallen) return; if (Fight.Afloat) Fight.Swam(far); else if (!Fight.Dodging && s.At > _leaps) Fight.Walked(far, dt); }); if (_legs.Deep) { _jumps = 0; if (!wet) Loose(Velocity.Length() / Glides); } Around();
         if (Fight.Handling is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopHandling();
         if (Fight.Gathering is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopGathering(); _region.Grounds.Moved(this);
         var ran = Velocity.Length(); var bound = Fight.Rooted; Do(() => _region.Snares.Trod(this)); if (!bound && Fight.Rooted) { _swing = null; _strike = null; Loose(ran * (float)Patience); }   // the player's own game runs on until it hears of it
-        if (Fight.Holds("anchor_point") || Fight.Holds("rewind")) _path.Add(s, Fight.Value("seconds") + 1);
+        if (Fight.GiftRemembers is > 0 and var back) _path.Add(s, back + 1); Nose();
     }
 
     /// <summary>The body came down this far.</summary>
-    private void Lands(float fell, float water, bool kills = true) { if (fell <= 0) return; var hurt = 0.0; Do(() => hurt = Fight.Land(fell, water, kills)); if (hurt > 0) { _swing = null; _strike = null; if (Fight.Fallen) Falls(); } }
+    private void Lands(float fell, float water, bool kills = true) { if (fell <= 0) return; var hurt = 0.0; _flared.Clear(); Do(() => hurt = Fight.Land(fell, water, kills)); foreach (var (foe, damage, critical) in _flared) if (damage > 0 && _region.Beasts.Find(b => b.Foe == foe) is { } b) Struck(b, damage, 2, "", At, critical: critical); _flared.Clear(); if (hurt > 0) { _swing = null; _strike = null; if (Fight.Fallen) Falls(); } }
 
     private Vector2 _handsAt;
 
@@ -339,7 +344,7 @@ public sealed class Fighter : IRival
             case Press.Gift: worked = UseGift(p); break;
             case Press.Take:
                 var took = ItemUse.NotHere; if (Life.Content.Materials.TryGetValue(p.Skill, out var thing) && thing.Use is { Trap: false } does) { IReadOnlyList<Foe> reached = []; Do(() => took = Fight.Use(p.Skill, m => reached = Near(m))); if (took == ItemUse.Done && does.Boost == "smoke") _region.Smokes(this, reached, does.Lasts); } worked = took == ItemUse.Done; busy = took == ItemUse.NotNow;
-                if (worked) { _swing = null; _strike = null; Shows(Doing.Raise); }
+                if (worked && !Fight.Fallen) { _swing = null; _strike = null; Shows(Doing.Raise); }
                 break;
             case Press.Sneak or Press.Stand: Do(() => Fight.Sneak(p.What == Press.Sneak)); break;
             case Press.Skill: var use = UseSkill(p); worked = use == SkillUse.Started; busy = use == SkillUse.Busy; break;
@@ -400,7 +405,7 @@ public sealed class Fighter : IRival
             if (flare) foreach (var (foe, damage, critical) in _flared) { if (damage > 0 && reached.Find(b => b.Foe == foe) is { } b) Struck(b, damage, 0, id, At, critical: critical); }
             else if (around > 0) foreach (var f in _region.Fighters) if (f != this && f.Here && Vector2.Distance(f.At, At) < around) f.Fight.Heartened();
         }
-        else { _strike = (target, Known + body.Strike(id).At, id); var lunge = Vector2.Distance(target.Where(Known), At) - target.Kind.Bulk; Loose(MathF.Max(3, lunge), MathF.Max(MostSlack, lunge + Slack)); _leaps = Known + body.Strike(id).At + 0.1; Shows(Doing.Strike, id); }
+        else { var lands = body.Strike(id).At * Fight.CurrentTechnique.Sooner; _strike = (target, Known + lands, id); var lunge = Vector2.Distance(target.Where(Known), At) - target.Kind.Bulk; Loose(MathF.Max(3, lunge), MathF.Max(MostSlack, lunge + Slack)); _leaps = Known + lands + 0.1; Shows(Doing.Strike, id); }
         return use;
     }
     private bool Sees(Beast b) => _region.Map.Land.Sees(Feet, Tall, b.Stood(Known), b.Kind.Middle);
@@ -463,12 +468,23 @@ public sealed class Fighter : IRival
         if (use == GiftUse.SetAnchor) _anchor = from;
         if (use == GiftUse.Duel) target!.Mind.Provoke(this);
         if (use is GiftUse.Mark or GiftUse.Duel or GiftUse.SetAnchor) return true;
+        if (use == GiftUse.Blink && Through(from, p.To) is { } passed) Fight.BlinkedThrough(passed.Foe);
         if (use == GiftUse.Swap) target!.Mind.MoveTo(_region.Map.Land.On(from));
         // Whoever stands there moves the body out of its own. And a long frame walks on after the press, so the way since the last step still counts.
         var walked = _region.Map.Player.Sprint * (float)(Fight.SprintMultiplier * Fight.MoveMultiplier * Math.Clamp(Known - _been[^1].At, 0, Patience));
         At = p.To; _legs.Stand(At, _region.Map.Land.Under(new(At.X, Height, At.Y))); _been.Add(Stands(At, Yaw)); _path.Clear(); _swing = null; _strike = null; Loose(1.2f + walked);
         return true;
     }
+
+    /// <summary>The creature whose body lies on the way of a blink, the last one if there are several.</summary>
+    private Beast? Through(Vector2 from, Vector2 to)
+    {
+        var way = to - from; var long2 = way.LengthSquared(); if (long2 < 0.01f) return null;
+        return _region.Beasts.Where(b => b.Solid && !b.Mind.Hidden).Select(b => (Beast: b, At: b.Where(Known))).Select(b => (b.Beast, Share: Vector2.Dot(b.At - from, way) / long2, b.At)).Where(b => b.Share is > 0 and < 1 && Vector2.Distance(from + way * b.Share, b.At) <= b.Beast.Kind.Bulk + 0.3f).OrderByDescending(b => b.Share).FirstOrDefault().Beast;
+    }
+
+    /// <summary>A Keen Nose smells who came by here.</summary>
+    private void Nose() { if (Fight.Holds("keen_nose")) Fight.Sniffs(_region.Beasts.Where(b => b.Solid && !b.Mind.Hidden).Select(b => { var at = b.Where(Known); return (b.Foe, (double)at.X, (double)at.Y); }), At.X, At.Y); }
 
     /// <summary>Whether no wall stands between here and there.</summary>
     private bool Open(Vector2 to) { var land = _region.Map.Land; return land.Passes(Feet, new(to.X, land.Under(new(to.X, Height, to.Y)), to.Y), Tall); }
@@ -524,7 +540,7 @@ public sealed class Fighter : IRival
         Blow? came = null; Do(() => { Fight.Engage(foe); foe.NextAttack = double.NegativeInfinity; came = Fight.FoeStrikes(foe, reaches, blow.Move.Melee, breath: blow.Move.Breath); });
         if (came is not { } b) return;
         _region.Struck(this, blow, b);
-        if (b.Outcome == BlowOutcome.Parried && blow.Move.Melee) blow.By.Parried(b.Staggers, blow.At);
+        if (b.Outcome == BlowOutcome.Parried && blow.Move.Melee) { blow.By.Parried(b.Staggers, blow.At); blow.By.Hesitates(b.HoldsBack); }
         if (b.Outcome is BlowOutcome.Parried or BlowOutcome.Blocked or BlowOutcome.Hit) Loose(1.3f);
         if (b.Outcome is BlowOutcome.Hit or BlowOutcome.Blocked) _helping = null;
         if (Fight.Helpless) { _swing = null; _strike = null; Loose((float)(_region.Map.Player.Sprint * Fight.SprintMultiplier * Patience)); }   // asleep, afraid or stunned: the player's own game runs on until it hears of it
@@ -534,8 +550,8 @@ public sealed class Fighter : IRival
     /// <summary>Something that hurts over time, or the land, took the last of their health.</summary>
     private bool Drops() { if (!Fight.Fallen || Doing is Doing.Down) return false; Falls(); return true; }
 
-    /// <summary>No health is left: the body goes down where it is.</summary>
-    private void Falls() { _swing = null; _strike = null; _flying.Clear(); _presses.Clear(); _coming.Clear(); Velocity = Vector2.Zero; _legs.Stand(At); _been.Add(Stands(At, Yaw)); Shows(Doing.Down); _region.Tell(this, Fallen); }
+    /// <summary>No health is left: the body goes down where it is. If it can still crawl, its own game may have run on for a moment before it hears of the fall.</summary>
+    private void Falls() { _swing = null; _strike = null; _flying.Clear(); _presses.Clear(); _coming.Clear(); if (Fight.CrawlSpeed > 0) Loose(Velocity.Length() * (float)Patience); Velocity = Vector2.Zero; _legs.Stand(At); _been.Add(Stands(At, Yaw)); Shows(Doing.Down); _region.Tell(this, Fallen); }
     /// <summary>How the body went down, and how much is left of its hour.</summary>
     internal Event Fallen => new(EventKind.Fell, 0, (float)Fight.RevivalSecondsLeft, Text: $"{Fight.KilledBy}|{Fight.EndedBy}");
 }

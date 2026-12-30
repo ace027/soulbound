@@ -4,7 +4,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
@@ -62,6 +62,8 @@ public sealed class PlayedRegion
     public double Age { get; private set; }
     /// <summary>Beaten creatures stay away as long as the rules of the world say, and come back sooner where many fight. Without this they are soon back, for tests with one or two players.</summary>
     public bool RealReturns { get; init; }
+    /// <summary>How many players fit in. Nobody gets in on top, until a body has left.</summary>
+    public int Room { get; set; } = 8;
     /// <summary>Whoever hasn't pressed anything for so long is signed out.</summary>
     public double IdleSeconds { get; init; } = 60 * 60;
     /// <summary>Real minutes in a day of the world.</summary>
@@ -136,11 +138,12 @@ public sealed class PlayedRegion
         // Everybody here lives in one world, so they can learn the same skills. A life that comes back to it keeps the skills it was drawn with.
         if (Content.Lands.Rules.DrawCounts && life.World?.Seed != WorldSeed) life.World = LifeWorld.New(Content, WorldSeed);
         var seed = luck ?? _seed * 7919 + (ulong)_came * 104729; _came++; var dice = new SavedLuck(stay?.Luck ?? seed + 1);
+        life.AwayMinutes = (Age + Now) / 60 - life.ClockMinutes;   // the world went on without them, and for everybody in it it is as old
         var fight = new LiveCombat(Content, life, _place, dice, new SavedLuck(seed + 2), new SavedLuck(seed + 3)) { Shared = new SharedFight() };
         if (stay is not null) { Keeper.Load(Content, stay.Fight, SavedGame.PlayFormat, fight.Keep); fight.Alone(); fight.GatherTraps(); fight.PassedWhileAway((now - stay.At).TotalSeconds); }
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
-        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + new Vector2(1.5f * number, 0) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); fight.TellsApart = foe => (Beasts.Find(b => b.Foe == foe)?.Number ?? 0, f.Known); stay?.Hold(Content, f.Holds, Now, now);
+        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + 1.5f * new Vector2(number % 4, -(number / 4)) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0) { Came = (byte)_came }; fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); fight.TellsApart = foe => (Beasts.Find(b => b.Foe == foe)?.Number ?? 0, f.Known); stay?.Hold(Content, f.Holds, Now, now);
         if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Joined?.Invoke(f); return f;
     }
 
@@ -330,7 +333,7 @@ public sealed class PlayedRegion
     /// <summary>Somebody who has fallen calls for help. Everybody in the region hears it, and the one who called hears how many that were.</summary>
     internal void Calls(Fighter f)
     {
-        var heard = Fighters.Where(o => o != f && o.Here && !o.Adrift && !o.Fight.Fallen).ToList(); foreach (var o in heard) Tell(o, new Event(EventKind.Calls, f.Number)); Tell(f, new Event(EventKind.Calls, f.Number, heard.Count));
+        var heard = Fighters.Where(o => o != f && o.Here && !o.Adrift && !o.Fight.Fallen).ToList(); foreach (var o in heard) Tell(o, new Event(EventKind.Calls, f.Number, 0, f.At.X, f.At.Y, f.Name)); Tell(f, new Event(EventKind.Calls, f.Number, heard.Count));
     }
 
     /// <summary>Something a player's own fight says of itself. Their game shows it.</summary>
@@ -339,7 +342,7 @@ public sealed class PlayedRegion
         var on = foe is null ? null : Beasts.Find(b => b.Foe == foe); var e = new Event(EventKind.Said, on?.Number ?? -1, (float)amount, (float)what, 0, id); Tell(f, e);
         // A reaction is seen by everybody near: another player's mark may be a part of it.
         if (what == Soulbound.Rules.Said.Reaction && on is not null) foreach (var o in Fighters) if (o != f && o.Here && !o.Adrift && Vector3.Distance(o.Feet, on.Feet) < SeenMeters) Tell(o, e);
-        if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned or Soulbound.Rules.Said.Titled) Tell(f, new Event(EventKind.Life, 0));
+        if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned or Soulbound.Rules.Said.Titled or Soulbound.Rules.Said.Awoke) Tell(f, new Event(EventKind.Life, 0));
     }
 
     /// <summary>What the land does to a player. It comes for one of them, and only that one's game shows it.</summary>

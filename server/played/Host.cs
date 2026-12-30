@@ -22,11 +22,14 @@ public sealed class Host<TAddress> where TAddress : notnull
     public const double SilentSeconds = 1;
     /// <summary>A large event, such as a part of a life, is sent again after this many updates without an answer. Small ones go with every update until the answer comes, so that a lost packet costs a blow only one update.</summary>
     private const int Patience = 4, Large = 100;
-    public const int MostPlayers = 2, MostName = 24;
+    public const int MostName = 24;
+    /// <summary>As many packets as one update may take for one player, when there is much to tell.</summary>
+    private const int MostAtOnce = 3;
 
     private sealed class Guest
     {
         public required Fighter Fighter { get; set; }
+        public Eyes Eyes = null!;
         public required ulong Ticket { get; init; }
         public required Guid Account { get; init; }
         public TAddress Address = default!;
@@ -87,8 +90,8 @@ public sealed class Host<TAddress> where TAddress : notnull
     public long BadPackets { get; private set; }
     public long SentBytes { get; private set; }
     public long HeardBytes { get; private set; }
-    /// <summary>The world after the last update.</summary>
-    public Sight? Last { get; private set; }
+    /// <summary>What a player is shown after an update, for the tests.</summary>
+    public event Action<Fighter, Sight>? Showed;
 
     /// <param name="keys">Where the keys of connections come from. A real server must use one nobody can guess.</param>
     /// <param name="souls">Where the souls of those who signed in are kept. Null for a test in which everybody gets a new life.</param>
@@ -144,7 +147,7 @@ public sealed class Host<TAddress> where TAddress : notnull
         if (guest is not null && guest.Address.Equals(from) && !guest.Fighter.Adrift) { Send(guest, Packets.Welcome(guest.Key, (byte)guest.Fighter.Number, _region.Age)); return true; }   // the first answer got lost
         if (guest is null)
         {
-            if (_guests.Count + _arrivals.Count(a => a.Key != who?.Account) >= MostPlayers) return false;
+            if (_guests.Count + _arrivals.Count(a => a.Key != who?.Account) >= _region.Room) return false;
             if (who is not null && _souls is not null) { if ((guest = Arrive(from, who, wish)) is null) return true; }
             else if (name.Length is 0 or > MostName || !_region.Content.Config.Assumed.Slice.Races.Contains(race)) return false;
             else _guests.Add(guest = new Guest { Ticket = ticket, Account = who?.Account ?? default, Fighter = _region.Join(name, _born(race)), Soul = SavedSoul.Write(_region.Content, new SoulRecord()) });
@@ -157,10 +160,10 @@ public sealed class Host<TAddress> where TAddress : notnull
     /// <summary>A game that knows nothing yet: a key, and then everything from the beginning.</summary>
     private void Begin(Guest g)
     {
-        g.Key = (uint)_keys.NextInt64(1, uint.MaxValue); g.LastPacket = 0; g.LastEvent = 0; g.Waiting.Clear(); g.Held.Clear(); g.Fresh.Clear(); g.Left = false; g.SentOutAt = null; var f = g.Fighter; f.Hold(anew: true); Send(g, Packets.Welcome(g.Key, (byte)f.Number, _region.Age));
+        g.Key = (uint)_keys.NextInt64(1, uint.MaxValue); g.LastPacket = 0; g.LastEvent = 0; g.Waiting.Clear(); g.Held.Clear(); g.Fresh.Clear(); g.Left = false; g.SentOutAt = null; var f = g.Fighter; g.Eyes = new(_region, f); f.Knows.Clear(); f.Hold(anew: true); Send(g, Packets.Welcome(g.Key, (byte)f.Number, _region.Age));
         if (g.Drift is { } drift) { foreach (var e in drift.Tells()) Hold(g, () => Tell(g, e)); return; }
         foreach (var e in new Event(EventKind.Soul, 0).InParts(g.Soul)) Tell(g, e); if (g.Book is null) TellLife(g, LifeBytes(f.Life)); else g.Fresh.Add(new Event(EventKind.Life, 0));
-        Tell(g, new Event(EventKind.Moved, f.Moved, f.At.X, f.At.Y, f.Height)); if (f.Doing is Doing.Down) Tell(g, f.Fallen); foreach (var e in _region.Snares.Told()) Tell(g, e); _region.Grounds.Tell(f);
+        Tell(g, new Event(EventKind.Moved, f.Moved, f.At.X, f.At.Y, f.Height)); if (f.Doing is Doing.Down) Tell(g, f.Fallen); _region.Grounds.Tell(f);
     }
 
     /// <summary>Tell it when everything handed over so far is safe.</summary>
@@ -189,13 +192,14 @@ public sealed class Host<TAddress> where TAddress : notnull
     {
         foreach (var g in _guests) if (!g.Fighter.Adrift && g.HeardAt < _region.Now - SilentSeconds) g.Fighter.LetGo();
         foreach (var g in _guests) SignOut(g);
-        _region.Step(); foreach (var g in _guests) Drift(g); Last = Sight.Of(_region); Keep();
+        _region.Step(); foreach (var g in _guests) Drift(g); Keep();
         foreach (var g in _guests)
         {
-            if (g.Fighter.Adrift) continue;
+            if (g.Fighter.Adrift) continue; var sight = g.Eyes.Look(e => Tell(g, e)); Showed?.Invoke(g.Fighter, sight);
             var due = g.Waiting.Where(e => e.SentIn < 0 || _region.Steps - e.SentIn >= (e.Bytes.Length > Large ? Patience : 1)).ToList(); var own = Own.Of(_region, g.Fighter);
-            Send(g, Packets.State(g.Key, Last, own, due.Select(e => e.Bytes), out var sent));
-            foreach (var i in sent) { var at = g.Waiting.FindIndex(e => e.Number == due[i].Number); g.Waiting[at] = g.Waiting[at] with { SentIn = _region.Steps }; }
+            Send(g, Packets.State(g.Key, sight, own, due.Select(e => e.Bytes), out var sent)); Sent();
+            for (var more = 1; more < MostAtOnce && due.Count > 0; more++) { Send(g, Packets.Told(g.Key, due.Select(e => e.Bytes), out sent)); Sent(); }
+            void Sent() { foreach (var i in sent.OrderDescending()) { var at = g.Waiting.FindIndex(e => e.Number == due[i].Number); g.Waiting[at] = g.Waiting[at] with { SentIn = _region.Steps }; due.RemoveAt(i); } }
         }
     }
 
