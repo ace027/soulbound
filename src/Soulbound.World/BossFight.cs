@@ -178,6 +178,11 @@ public abstract class BossFight
 
     internal void Step(float dt)
     {
+        Steps(dt); var rim = Radius - Mind.Bulk; if (Fighting && Far(At, Middle) is var far && far > rim) Mind.Goes(Space.Unit(Space.Flat(Middle - At)) * (far - rim));   // however hard it was pushed
+    }
+
+    private void Steps(float dt)
+    {
         if (!Fighting) Begin();
         Time += dt; _standing.Clear(); var climbs = false; foreach (var r in Lair.Around.Rivals) if (r.Here && !r.Down) if (Below(r)) climbs = true; else if (Within(r.At)) _standing.Add(r);
         if (_standing.Count > 0 || climbs) { _empty = 0; _whole = 0; } else if ((_empty += dt) >= Rules.EmptySeconds) { GoesBack(dt); return; }

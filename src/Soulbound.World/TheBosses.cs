@@ -290,8 +290,9 @@ public sealed class Lamplighter(Mind mind, BossDef def, ILair lair) : BossFight(
     public override (Vector3, LairThing?)? Advice(IRival me)
     {
         if (Calls > 0) return Lanterns.FirstOrDefault(t => t.Of == me) is { } mine ? (mine.At, null) : null; if (!MayOpen) return null;
-        // One player alone goes to it, a few steps away, and back.
-        var t = _touched.Count > 0 ? _touched[^1].Lantern : Lanterns.MinBy(t => Far(t.At, me.At)); if (t is null) return null; return _on.Contains((t, me)) ? Standing.Count >= (int)Of("touches") ? null : (t.At + Space.Unit(Space.Flat(Middle - t.At)) * (t.Radius + 3), null) : (t.At, null);
+        // The nearest who are needed go to it. One player alone goes there, a few steps away, and back.
+        var t = _touched.Count > 0 ? _touched[^1].Lantern : Lanterns.MinBy(t => Far(t.At, me.At)); if (t is null || Standing.Count(r => r != me && !_on.Contains((t, r)) && Far(r.At, t.At) < Far(me.At, t.At)) >= (int)Of("touches")) return null;
+        return _on.Contains((t, me)) ? Standing.Count >= (int)Of("touches") ? null : (t.At + Space.Unit(Space.Flat(Middle - t.At)) * (t.Radius + 3), null) : (t.At, null);
     }
 }
 

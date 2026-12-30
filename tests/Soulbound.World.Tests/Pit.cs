@@ -53,7 +53,7 @@ internal sealed class Pit : Around, ILair
 
     public void Pass(double seconds, Func<bool>? until = null)
     {
-        for (var i = 0; i < seconds / Dt && until?.Invoke() != true; i++) { Steps++; Boss.Step(Dt); foreach (var h in _helpers.ToArray()) h.Step(Dt); foreach (var p in Party) p.Step(Dt); }
+        for (var i = 0; i < seconds / Dt && until?.Invoke() != true; i++) { Steps++; Boss.Step(Dt); foreach (var h in _helpers.ToArray()) h.Step(Dt); foreach (var p in Party) p.Step(Dt); foreach (var m in _helpers.Append(Boss)) if (!m.Foe.Alive && m.Solid) m.StruckByAnother(m.At + Space.Up); }   // a wound can kill as well
     }
 
     /// <summary>Until the boss is beaten or nobody can be brought back any more.</summary>
@@ -62,6 +62,8 @@ internal sealed class Pit : Around, ILair
         Boss.Provoke(Party[0]); Pass(minutes * 60, () => !Boss.Foe.Alive || Party.TrueForAll(p => p.Down)); return (!Boss.Foe.Alive, Steps * Dt / 60, Party.Sum(p => p.Falls), _openings);
     }
     private int _openings; internal void Count() => _openings = Math.Max(_openings, Fight.Openings);
+    /// <summary>All helpers, those who just fell among them.</summary>
+    public IReadOnlyList<Mind> Called => _helpers;
     public IEnumerable<Mind> Helpers => _helpers.Where(h => h.Foe.Alive);
 }
 
@@ -94,15 +96,20 @@ internal sealed class Fighter(Pit pit, LiveCombat fight, string weapon, double a
     {
         var was = fight.Fallen; var before = fight.Life.Hp; fight.Advance(dt); pit.Count(); if (fight.Fallen) { if (!_down) { _down = true; Falls++; } return; } _down = false;
         var stats = LifeEngine.Derive(fight.Life); _past.Add((pit.Time, fight.Life.Hp)); _past.RemoveAll(p => pit.Time - p.At > 0.95); Worst = Math.Max(Worst, (_past.Max(p => p.Hp) - fight.Life.Hp) / stats.MaxHp);
-        _was = At; Act(dt, stats); if (Space.Length(At) > pit.Fight.Radius && _climbs <= 0) At = Space.Unit(At) * pit.Fight.Radius; _still = Space.Distance(_was, At) < 0.001f ? _still + dt : 0;
+        if (_quit) return; _was = At; Act(dt, stats); if (Space.Length(At) > pit.Fight.Radius && _climbs <= 0) At = Space.Unit(At) * pit.Fight.Radius; _still = Space.Distance(_was, At) < 0.001f ? _still + dt : 0;
         if (_seen.Count > 200) _seen.Clear();
     }
-    private bool _down;
+    private bool _down, _quit;
+    /// <summary>It gives up and is far away from now on.</summary>
+    public void Quits(Vector3 to) { At = to; _quit = true; }
     public int Drunk { get; private set; }
     /// <summary>They carry ten of each, because more would be too heavy to roll with, and never run out here. How many it took is counted.</summary>
     private bool Drinks(string id) { if (fight.Use(id) != ItemUse.Done) return false; Drunk++; fight.Life.Belongings!.Goods[id] = 10; return true; }
 
-    private void Go(Vector3 to, float dt) { var way = Space.Flat(to - At); var far = Space.Length(way); if (fight.Rooted || fight.Helpless) return; var on = At + Space.Unit(way) * 0.6f; if (!pit.Fight.Grounds.Exists(g => g.Power > 0 && g.Reaches(At)) && pit.Fight.Grounds.Exists(g => g.Power > 0 && g.What != "blight" && g.Reaches(on) && Leaves(g, 0.9))) return; At += Space.Unit(way) * Math.Min(far, Walks * (float)fight.Freedom * (fight.CurrentSwing is null && fight.CurrentTechnique is null ? 1 : 0.33f) * dt); }
+    /// <summary>Whether a blow that it has seen will land there.</summary>
+    private bool Coming(Vector3 at) => pit.Fight.Marks.Exists(k => k is { Shown: true, False: false } && k.Reaches(at) && Leaves(k, avoids));
+
+    private void Go(Vector3 to, float dt) { var way = Space.Flat(to - At); var far = Space.Length(way); if (fight.Rooted || fight.Helpless) return; var on = At + Space.Unit(way) * 0.6f; if (!pit.Fight.Grounds.Exists(g => g.Power > 0 && g.Reaches(At)) && pit.Fight.Grounds.Exists(g => g.Power > 0 && g.What != "blight" && g.Reaches(on) && Leaves(g, 0.9))) return; if (Coming(on) && !Coming(At)) return; At += Space.Unit(way) * Math.Min(far, Walks * (float)fight.Freedom * (fight.CurrentSwing is null && fight.CurrentTechnique is null ? 1 : 0.33f) * dt); }
 
     private void Act(float dt, Stats stats)
     {
@@ -115,11 +122,12 @@ internal sealed class Fighter(Pit pit, LiveCombat fight, string weapon, double a
         foreach (var k in b.Marks) if (k is { Shown: true, False: false } && k.Reaches(At) && Leaves(k, k.Warns >= 3 ? 1 - (1 - avoids) * (1 - avoids) : avoids)) 
         {
             // There is time to walk out of every big one. Out of an ordinary one it may take a roll at the last moment.
-            fight.LowerGuard(); var way = k.WayOut(At); if (k.Move.Big || Space.Distance(way, At) < Walks * k.LandsIn) Go(way, dt); else if (k.LandsIn < 0.25f && fight.StartDodge()) At += Space.Unit(way - At) * 2; return;
+            fight.LowerGuard(); var way = Clear(k); if (k.Move.Big || Space.Distance(way, At) < Walks * k.LandsIn) Go(way, dt); else if (k.LandsIn < 0.25f && fight.StartDodge()) At += Space.Unit(way - At) * 2; return;
         }
         // Too late to walk, but not too late to raise the guard.
         if (b.Marks.Exists(k => k is { Shown: true, False: false, LandsIn: < 0.35f, Whole: false } && k.Reaches(At) && Guards(k))) { if (!fight.Guarding) fight.RaiseGuard(); if (fight.Guarding) return; } else fight.LowerGuard();
-        foreach (var g in b.Grounds) if (g.Power > 0 && g.Reaches(At) && Leaves(g, 0.9)) { Go(Out(g), dt); return; }
+        var cuts = opens && fight.Life.Hp > 0.4 * stats.MaxHp && b.Advice(this) is { Item2.Foe: not null };   // whoever cuts down a bud stands in its blight for that
+        foreach (var g in b.Grounds) if (g.Power > 0 && g.Reaches(At) && !(cuts && g.What == "blight") && Leaves(g, 0.9)) { Go(Out(g), dt); return; }
         foreach (var t in b.Things) if (t.Kind == "light" && t.Of == this && Space.Distance(t.At, At) < 5 && Leaves(t, avoids)) { Go(At + Space.Unit(Space.Flat(At - t.At)) * 3 + Space.Cross(Space.Up, Space.Unit(Space.Flat(At - t.At))), dt); return; }
         if (fight.Life.Hp < 0.55 * stats.MaxHp && fight.PotionReadyIn <= 0 && Drinks("healing_draught")) return;
         if (weapon == "spells" && fight.Life.Motes < 0.4 * stats.MaxMotes && fight.Life.Hp > 0.8 * stats.MaxHp && fight.PotionReadyIn <= 0 && Drinks("mana_draught")) return;
@@ -127,6 +135,13 @@ internal sealed class Fighter(Pit pit, LiveCombat fight, string weapon, double a
         if (pit.Party.Find(p => p.Down && !p.Fight.LifeOver && pit.Party.Where(o => !o.Down).MinBy(o => Space.Distance(o.At, p.At)) == this) is { } lies) { if (Space.Distance(lies.At, At) > 1.5f) { _helping = 0; Go(lies.At, dt); } else if ((_helping += dt) > HelpSeconds) { _helping = 0; lies.GetsUp(); } return; }
         if (opens && b.Advice(this) is { } tip) { if (tip.Strike is { Foe: { } foe } thing) { Strike(foe, thing.At, thing.Radius, dt); return; } if (Space.Distance(Space.Flat(tip.To), Space.Flat(At)) > 0.3f) { Go(tip.To, dt); return; } if (pit.Boss.Foe.OutOfReach || b is not HollowTitan and not StormKing) { Shoots(dt); return; } }
         if (Goes() is { } it) Strike(it.Foe, it.At, it.Bulk, dt);
+    }
+
+    /// <summary>The nearest place that none of the blows it has seen will reach, or else one that this blow doesn't.</summary>
+    private Vector3 Clear(BossMark k)
+    {
+        var way = k.WayOut(At); if (!Coming(way)) return way; for (var far = 0.5f; far < 14; far += 0.5f) for (var i = 0; i < 16; i++) { var p = At + Space.Facing(i * Space.Tau / 16) * far; if (Space.Length(p) < pit.Fight.Radius && !Coming(p)) return p; }
+        return way;
     }
 
     private Vector3 Out(BadGround g) { var best = At; var near = 99f; for (var i = 0; i < 12; i++) for (var far = 0.5f; far < 16; far += 0.5f) { var p = At + Space.Facing(i * Space.Tau / 12) * far; if (Space.Length(p) > pit.Fight.Radius || pit.Fight.Grounds.Exists(o => o.Power > 0 && o.Reaches(p))) continue; if (far < near) (near, best) = (far, p); break; } return best; }
@@ -156,6 +171,6 @@ internal sealed class Fighter(Pit pit, LiveCombat fight, string weapon, double a
 
     private void Hits(Foe foe, double damage)
     {
-        if (damage <= 0) return; Dealt += damage; if (foe == pit.Boss.Foe) { pit.Boss.Dealt(this, damage); pit.Boss.Hurt(this, At, 0); } else if (pit.Helpers.FirstOrDefault(h => h.Foe == foe) is { } h) { h.Dealt(this, damage); h.Hurt(this, At, 0); }
+        if (damage <= 0) return; Dealt += damage; if (foe == pit.Boss.Foe) { pit.Boss.Dealt(this, damage); pit.Boss.Hurt(this, At, 0); } else if (pit.Called.FirstOrDefault(h => h.Foe == foe) is { } h) { h.Dealt(this, damage); h.Hurt(this, At, 0); }
     }
 }

@@ -85,7 +85,7 @@ public sealed partial class Mind
     /// <summary>Someone sneaks near it and it isn't sure yet.</summary>
     public bool Wary { get; private set; }
     /// <summary>It stands here for a quest or came with a raid, and never comes back.</summary>
-    public bool Once => Foe.ForQuest is not null || Foe.Raids || Foe.Patrol || Foe.Person is not null;
+    public bool Once => Foe.ForQuest is not null || Foe.Raids || Foe.Patrol || Foe.Person is not null || Foe.CalledBy is not null;
     /// <summary>Nothing is left to see.</summary>
     public bool Buried => Mood == Mood.Dead && _dead > 4 + Lingers;
     /// <summary>It was let go or ran off, and is out of sight.</summary>
