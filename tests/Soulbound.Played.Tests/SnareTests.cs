@@ -104,6 +104,13 @@ public class SnareTests
     }
 
     [Fact]
+    public void OfTwoWhoTakeTheSameSnareAtTheSameMomentOnlyOneHasIt()
+    {
+        var t = Camp(2); foreach (var b in t.Region.Beasts) t.Region.Hurts(t.Who[0], b, 1e6); var snare = t.Region.Snares.All[1]; var at = snare.At.Down(); t.Walks(0, at + new Vector2(1.2f, 0)); t.Walks(1, at - new Vector2(1.2f, 0)); t.Pass(8); Assert.Equal((0, 0), (t.Has(0), t.Has(1)));
+        t.Says(0, Press.Lift, snare.Number); t.Says(1, Press.Lift, snare.Number); t.Pass(Spec.LaySeconds + 1); Assert.Equal(1, t.Has(0) + t.Has(1)); Assert.DoesNotContain(snare, t.Region.Snares.All); Assert.Equal((float)Sprung.Taken, Assert.Single(t.Told(0, EventKind.Sprung)).A);
+    }
+
+    [Fact]
     public void ASnareIsBackWithARaider()
     {
         var t = Camp(1); var snare = t.Region.Snares.All[1]; t.Walks(0, snare.At.Down()); Assert.Equal(2, t.Region.Snares.All.Count); var raider = t.Region.Beasts.First(b => b.Kind == Kind.Raider); t.Region.Hurts(t.Who[0], raider, 1e6);

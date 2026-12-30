@@ -280,7 +280,9 @@ public sealed class Fighter : IRival
             case Press.Dodge: Do(() => worked = Fight.StartDodge()); if (worked) { _swing = null; _strike = null; Loose(0.8f); Shows(Doing.Dodge); } break;
             case Press.Jump:
                 if (!_legs.Aloft && !_legs.Rises) _jumps = 0; else _jumps = Math.Max(_jumps, 1);   // stepping off a ledge uses up the first one
-                worked = !_legs.Deep && !Fight.Fallen && !Fight.Guarding && !Fight.Dodging && _swing is null && _strike is null && _jumps < Fight.Jumps;
+                worked = !_legs.Deep && !Fight.Fallen && !Fight.Guarding && !Fight.Dodging && _swing is null && _strike is null;
+                if (worked && _jumps >= Fight.Jumps && _legs.Touch(At, p.At) is { } came) { _jumps = 0; Lands(came, 0); worked = !Fight.Fallen; }
+                worked &= _jumps < Fight.Jumps;
                 if (worked) { if (_jumps++ > 0) Fight.PracticeGift(); _legs.Jump(p.At, p.At - _been[^1].At); Shows(Doing.Jump); }
                 else busy = _legs.Aloft || _legs.Rises;   // it may have landed since the game last said where it is
                 break;

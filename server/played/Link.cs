@@ -37,6 +37,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private uint _key, _packets;
     private int _lastEvent, _lastPress, _moved;
     private double _here, _sentAt = double.NegativeInfinity;
+    private bool _firm = true;
     private bool _hurry, _first = true;
     private int _hurryOn;
     private Spot _spot;
@@ -154,7 +155,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
 
     /// <summary>Where the player's body stands now.</summary>
     /// <param name="hurry">Something is being decided right now, such as a swing that lands, so tell the server at once. And with the next two frames: the game counts the frame of the press as part of the swing, so its blade is up to a frame ahead of the server's, frames aren't all as long, and a message can get lost.</param>
-    public void Stand(Vector2 at, float yaw, bool hurry = false, float height = float.NaN) { _spot = new Spot(Time, at, yaw, height); if (hurry) _hurryOn = 3; if (_hurryOn > 0) { _hurryOn--; _hurry = true; } }
+    /// <param name="firm">Its feet are on something. The server hears at once when that changes, because whoever lands on a rock may jump off it again in the next frame.</param>
+    public void Stand(Vector2 at, float yaw, bool hurry = false, float height = float.NaN, bool firm = true) { _spot = new Spot(Time, at, yaw, height); if (firm != _firm) { _firm = firm; _hurry = true; } if (hurry) _hurryOn = 3; if (_hurryOn > 0) { _hurryOn--; _hurry = true; } }
 
     /// <summary>Where the server put this player's body, when it did.</summary>
     public Vector2 Placed => _spot.Place;

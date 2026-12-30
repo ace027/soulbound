@@ -73,6 +73,15 @@ public class GivingUpTests
         t.Who[1].Life.Hp = 0; t.Pass(0.2); Assert.True(t.Asked(2)); t.Says(2, Press.Spare); t.Pass(0.5); Assert.False(t.Foe.Solid);
     }
 
+    /// <summary>The line of the one who may choose is cut while it kneels. The choice goes on to the next, and coming back pays nobody twice.</summary>
+    [Fact]
+    public void ALostConnectionHandsTheChoiceOnAndPaysNobodyTwice()
+    {
+        var t = Kneels(); double[] xp = [.. t.Who.Select(f => f.Life.XpEarned)]; t.Pass(2); t.Who[0].LetGo(); t.Pass(0.2); Assert.False(t.Asked(0)); Assert.True(t.Asked(1)); t.Who[0].Hold(anew: false); t.Pass(0.2); Assert.False(t.Asked(0));
+        t.Says(0, Press.Spare); t.Pass(0.3); Assert.Equal(1, t.Refused); t.Says(1, Press.Spare); t.Pass(0.3); Assert.False(t.Foe.Solid); double[] paid = [.. t.Who.Select(f => f.Life.XpEarned)]; Assert.True(paid[0] > xp[0]); Assert.True(paid[1] > xp[1]); Assert.Equal(xp[2], paid[2]);
+        t.Says(0, Press.Spare); t.Says(1, Press.Spare); t.Pass(3); Assert.Equal(paid, t.Who.Select(f => f.Life.XpEarned)); Assert.Equal((0.0, 1.0, 0.0), (t.Spares(0), t.Spares(1), t.Spares(2))); Assert.Empty(t.Region.Journal.Check(t.Region, [.. t.Who.Select(_ => ((double)t.Coin(2), 0.0))]));
+    }
+
     [Fact]
     public void AloneSomebodyMayTakeTheirTimeAndTheEndOfTheFightIsMercy()
     {
