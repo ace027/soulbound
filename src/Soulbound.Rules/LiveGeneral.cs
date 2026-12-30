@@ -178,6 +178,8 @@ public sealed partial class LiveCombat
     private bool _twoWeapons;
     private void GeneralAfterFight() { if (_twoWeapons && !Mirrors) Life.Bump(LiveCounters.TwoWeaponFights); _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); }
 
+    private void GeneralAlone() { _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); _enduring.Clear(); }
+
     private void CountUndead(Foe foe) { if (Mirrors || foe.Person is not null || !foe.Def.Tags.Contains("undead")) return; Life.Bump(LiveCounters.UndeadDestroyed); Life.AddDistinct(LiveCounters.Undead, foe.Def.Id); }
 
     /// <summary>The tags of what an effect does, for whoever resists it.</summary>
