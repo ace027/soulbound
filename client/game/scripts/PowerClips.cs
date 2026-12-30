@@ -24,10 +24,11 @@ public partial class Main
     /// <summary>Two swings, and then the fire comes out of the sword.</summary>
     private async Task SwordSpell(float seconds)
     {
-        Live("human", true); Armed(6); Light(10); var foes = BandOf(3); var foe = foes[0]; Toughen(foes); Stand(_world.On(foe.Position.X, foe.Position.Z - 2.6f), 0); await Prepare(0.2f); foreach (var c in foes) c.Provoke(); _camera.Distance = 4.2f; _camera.Pitch = -0.17f; _camera.Yaw = 0.6f; _fight.Life.Motes = 0; var t = 0f; var cast = false;
+        Live("human", true); Armed(6); Light(10); var foes = BandOf(3); var foe = foes[0]; Toughen(foes); Stand(_world.On(foe.Position.X, foe.Position.Z - 2.6f), 0); await Prepare(0.2f); foreach (var c in foes) c.Provoke(); _camera.Distance = 4.2f; _camera.Pitch = -0.17f; _camera.Yaw = 0.6f; _fight.Life.Motes = 0; var t = 0f; var cast = false; var threw = false;
         await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), 0.55f), () =>
         {
-            t += Step(); if (t > 2.3f && !cast && !_player.Attacking) { cast = _fight.Casting || _fight.ChargeWait > 0; return new Intent { Skill = 1, Aim = Toward(foe.Position) }; }
+            t += Step(); if (!threw && t > 2.1f) { threw = true; foreach (var c in foes) c.Stagger(1.6f); }   // a blow would break the spell off
+            if (t > 2.3f && !cast && !_player.Attacking) { cast = _fight.Casting || _fight.ChargeWait > 0; return new Intent { Skill = 1, Aim = Toward(foe.Position) }; }
             return t < 2.1f && !_player.Attacking && t > 0.2f ? new Intent { Attack = true, Aim = Toward(foe.Position) } : new Intent { Aim = Toward(foe.Position) };
         }, show: true);
     }
