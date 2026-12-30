@@ -139,14 +139,15 @@ public sealed partial class DungeonPlan
         var spots = there.Where(s => !s.Holds(x, z, Close) && !s.Holds(toX, toZ, Close)).ToList(); bool Clear(double ax, double az, double bx, double bz) => !spots.Exists(s => Near(s, ax, az, bx, bz) < s.Radius + Close); if (Clear(x, z, toX, toZ)) return (toX, toZ);
         List<(double X, double Z)> at = [(toX, toZ)]; foreach (var s in spots) for (var i = 0; i < Points; i++) { var (sin, cos) = Eighth(i); double px = s.X + cos * (s.Radius + Past), pz = s.Z + sin * (s.Radius + Past); if (r.Holds(px, pz, .5) && !spots.Exists(o => o.Holds(px, pz, Close))) at.Add((px, pz)); }
         // From the goal back to where one stands, so that the last step found is the first one to take.
-        var far = new double[at.Count]; var done = new bool[at.Count]; Array.Fill(far, double.MaxValue); far[0] = 0; var next = -1; var least = double.MaxValue;
+        var far = new double[at.Count]; var after = new int[at.Count]; var done = new bool[at.Count]; Array.Fill(far, double.MaxValue); far[0] = 0; var next = -1; var least = double.MaxValue;
         for (var n = 0; n < at.Count; n++)
         {
             var i = -1; for (var j = 0; j < at.Count; j++) if (!done[j] && far[j] < double.MaxValue && (i < 0 || far[j] < far[i])) i = j; if (i < 0) break; done[i] = true;
             var here = far[i] + Off(at[i], (x, z)); if (here < least && Clear(at[i].X, at[i].Z, x, z)) { least = here; next = i; }
-            for (var j = 0; j < at.Count; j++) if (!done[j] && far[i] + Off(at[i], at[j]) is var sum && sum < far[j] && Clear(at[i].X, at[i].Z, at[j].X, at[j].Z)) far[j] = sum;
+            for (var j = 0; j < at.Count; j++) if (!done[j] && far[i] + Off(at[i], at[j]) is var sum && sum < far[j] && Clear(at[i].X, at[i].Z, at[j].X, at[j].Z)) { far[j] = sum; after[j] = i; }
         }
-        return next < 0 ? (toX, toZ) : at[next];
+        // Whoever is as good as there goes for the one after it, or they would stop.
+        return next < 0 ? (toX, toZ) : Off(at[next], (x, z)) < .35 ? at[after[next]] : at[next];
         static double Off((double X, double Z) a, (double X, double Z) b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
         static (double Sin, double Cos) Eighth(int i) { const double Half = 0.70710678118654752; return i switch { 0 => (0, 1), 1 => (Half, Half), 2 => (1, 0), 3 => (Half, -Half), 4 => (0, -1), 5 => (-Half, -Half), 6 => (-1, 0), _ => (-Half, Half) }; }
     }

@@ -86,6 +86,20 @@ public class DenRoomTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     [Fact]
+    public void NobodyStopsBesideThePoolsOrTheCoreBeforeTheyAreThere()
+    {
+        // A body stands still once the next step is less than 0.3 m away.
+        foreach (var (where, _, d) in Dungeons.Where((_, i) => i % 6 == 0)) foreach (var r in d.Rooms.Where(r => r.Kind == DenRoomKind.Core || d.ThemeIn(r.Number) is { Sight: DenSight.Lava or DenSight.Pillars or DenSight.Spores }))
+            {
+                var (gx, gz) = r.Kind == DenRoomKind.Core ? (r.X, r.Z - 3) : (d.Between(r.Before, r.Number).BX, d.Between(r.Before, r.Number).BZ);
+                for (var sx = r.X - r.Wide / 2 + .6; sx < r.X + r.Wide / 2; sx += 1.3) for (var sz = r.Z - r.Deep / 2 + .6; sz < r.Z + r.Deep / 2; sz += 1.3)
+                    {
+                        double x = sx, z = sz; var steps = 0; while ((x - gx) * (x - gx) + (z - gz) * (z - gz) > .2) { var (tx, tz) = d.Way(x, z, gx, gz); var off = Math.Sqrt((tx - x) * (tx - x) + (tz - z) * (tz - z)); Assert.True(off >= .3 && ++steps < 900, $"{where}, room {r.Number}: from {sx:0.0}, {sz:0.0} one stops at {x:0.00}, {z:0.00} on the way to {gx:0.0}, {gz:0.0}"); x += (tx - x) / off * .087; z += (tz - z) / off * .087; }
+                    }
+            }
+    }
+
+    [Fact]
     public void AThirdOfTheGroupsIsOfTheCoresAspect()
     {
         var of = 0; var all = 0;
