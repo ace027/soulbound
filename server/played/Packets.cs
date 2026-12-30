@@ -5,8 +5,8 @@ namespace Soulbound.Played;
 
 // The test's own packet format. The player's game sends Hello until it hears Welcome, then Play at least 20 times a second. The server answers with State after every update. To a soul that has no life yet it answers with Unborn, and Hello then says what the player chooses. A server that has started again answers Unknown to a Play, and the game says Hello once more.
 // State holds everything in sight as it is, so a lost one costs nothing. What happened only once comes as an Event, which is numbered and sent again until the player's game says it has it.
-// What has no room beside the State follows in packets of its own, Told.
-public enum PacketKind : byte { Hello = 1, Play, Bye, Welcome, State, Unborn, Unknown, Told }
+// What has no room beside the State follows in packets of its own, Told. How the fight of a boss stands comes in one of its own too, Lair, which like the State says everything anew.
+public enum PacketKind : byte { Hello = 1, Play, Bye, Welcome, State, Unborn, Unknown, Told, Lair }
 
 /// <summary>A creature as players see it.</summary>
 public readonly record struct BeastView(ushort Number, byte Turn, Mood Mood, Vector2 At, Vector2 Velocity, float Yaw, float Health, sbyte Target, byte Move = 0, double BlowAt = 0, Vector2 MarkAt = default, float MarkYaw = 0, ushort Ails = 0, byte Aspect = 0)
@@ -253,6 +253,15 @@ public static class Packets
     }
     /// <summary>As many events as fit. A blow still fits beside a part of a life.</summary>
     private static void Put(BinaryWriter w, IEnumerable<byte[]> events, List<int> put) { var i = 0; foreach (var e in events) { if (w.BaseStream.Length + e.Length <= MostBytes) { w.Write(e); put.Add(i); } i++; } }
+    /// <summary>How a boss and its lair stand. Of ground that stays bad only so much is told as fits.</summary>
+    public static byte[] Lair(uint key, int update, Beast boss, BossDef def, LairSeen how)
+    {
+        while (true)
+        {
+            var packet = Make(PacketKind.Lair, w => { w.Write(key); w.Write(update); LairPacket.Put(w, boss.Number, (byte)boss.Turn, def, how); }); if (packet.Length <= MostBytes) return packet;
+            how = how.Grounds.Count > 0 ? how with { Grounds = [.. how.Grounds.Take(how.Grounds.Count - 4)] } : how with { Things = [.. how.Things.Take(how.Things.Count - 4)] };
+        }
+    }
     /// <summary>More events, when there was no room for all of them beside the state.</summary>
     public static byte[] Told(uint key, IEnumerable<byte[]> events, out List<int> sent) { var put = new List<int>(); var packet = Make(PacketKind.Told, w => { w.Write(key); Put(w, events, put); }); sent = put; return packet; }
     public static (Sight Sight, Own Own, List<(int Number, Event Event)> Events) ReadState(BinaryReader r)

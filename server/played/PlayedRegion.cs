@@ -4,7 +4,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Depths, Way }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Depths, Way, Lair, Thrown }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused. For <see cref="EventKind.Stopped"/>, what has come to its end: 0 gathering, 1 work, 2 a repair, 3 a spell set into an item, 4 a theft.</param>
@@ -70,6 +70,8 @@ public sealed class PlayedRegion
     /// <summary>People of the town who were struck, the guards who come for it, and the dead.</summary>
     public Assaults Assaults { get; }
     public Thefts Thefts { get; }
+    /// <summary>Where the great ones live.</summary>
+    public Lairs Lairs { get; }
     /// <summary>Leylines and boats.</summary>
     public Ways Ways { get; }
     /// <summary>The dungeon under the old ruin. There is one for everybody.</summary>
@@ -100,7 +102,7 @@ public sealed class PlayedRegion
     /// <summary>Real minutes in a day of the world.</summary>
     internal double DayMinutes => Content.Config.Assumed.LiveWorld.DayMinutes;
     /// <summary>Whether it is dark there: at night, away from lamps and the shrine.</summary>
-    internal bool Dim(Vector3 at) => Map.Under(at.Down()) ? Map.Ruin.Spans(at.X, at.Z) ? Map.Ruin.Dim(at, Depths.Power) : Hollows?.Dim(at) == true : Night && Vector3.Distance(at, Map.Land.On(default)) >= 4 && Country?.AtShrine(at.Down(), Map.ShrineRadius) != true && !Array.Exists(Map.Lamps, l => Vector3.Distance(at, new(l.X, l.Y, l.Z)) < l.W);
+    internal bool Dim(Vector3 at) => Lairs.Dark(at) || Map.Under(at.Down()) ? Map.Ruin.Spans(at.X, at.Z) ? Map.Ruin.Dim(at, Depths.Power) : Hollows?.Dim(at) == true : Night && Vector3.Distance(at, Map.Land.On(default)) >= 4 && Country?.AtShrine(at.Down(), Map.ShrineRadius) != true && !Array.Exists(Map.Lamps, l => Vector3.Distance(at, new(l.X, l.Y, l.Z)) < l.W);
     public double Now => _steps * Seconds;
     public int Steps => _steps;
     public List<Beast> Beasts { get; } = [];
@@ -121,7 +123,7 @@ public sealed class PlayedRegion
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         foreach (var q in map.QuestFoes) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(q.Kind), q.At, seed * 1009 + (ulong)Beasts.Count, q));
         if (map.Door is not null) foreach (var d in Ruin.Dwellers) Beasts.Add(new Beast(this, Beasts.Count, d, seed * 1009 + (ulong)Beasts.Count));
-        Companions = new(this); _minds.AddRange(Beasts.Select(b => b.Mind)); foreach (var b in Beasts) _whose[b.Mind] = b; Companions.Begin(_minds); foreach (var m in _minds) { m.Others = _minds; m.Reset(); }
+        Lairs = new(this); Companions = new(this); _minds.AddRange(Beasts.Select(b => b.Mind)); foreach (var b in Beasts) _whose[b.Mind] = b; Companions.Begin(_minds); foreach (var m in _minds) { m.Others = _minds; m.Reset(); }
         if (map.Wide is { } wide) { Country = new(this, wide); Wilds = new(this, wide); }
         Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this); Raids = new(this); Patrols = new(this); Justice = new(this); Assaults = new(this); Thefts = new(this); Depths = new(this); if (map.Dens is { } dens) Hollows = new(this, dens); Ways = new(this);
     }
@@ -221,9 +223,9 @@ public sealed class PlayedRegion
     public void Step()
     {
         _steps++;
-        foreach (var b in Beasts) b.Step(Now, (float)Seconds);
+        for (var i = 0; i < Beasts.Count; i++) Beasts[i].Step(Now, (float)Seconds);   // a boss may call somebody in the middle of this
         foreach (var f in Fighters) f.Catch(Now);
-        Depths.Step(); Hollows?.Step(); Ways.Step(); Country?.Step(); Wilds?.Step(); Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Raids.Step(); Patrols.Step(); Assaults.Step(); Folk.Step(); Thefts.Step(); Justice.Step();
+        Lairs.Step();         Depths.Step(); Hollows?.Step(); Ways.Step(); Country?.Step(); Wilds?.Step(); Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Raids.Step(); Patrols.Step(); Assaults.Step(); Folk.Step(); Thefts.Step(); Justice.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();
@@ -246,6 +248,10 @@ public sealed class PlayedRegion
     /// <summary>A creature was thrown off balance at a moment. A blade that would have landed later doesn't, for everyone who is still waiting for it. A spell already in the air does.</summary>
     internal void Stop(Beast b, double at) { foreach (var f in _falling) if (f.By == b && f.At > at && f.Move.Melee) f.Stopped = true; }
 
+    internal void Struck(Fighter f, Beast by, Blow came, double at)
+    {
+        Tell(f, Event.Of(by.Number, came, at)); Journal.Add(new(Now, What.Blow, by.Number, by.Turn, f.Number, came.Damage, (int)came.Outcome));
+    }
     internal void Struck(Fighter f, Falling blow, Blow came)
     {
         Tell(f, Event.Of(blow.By.Number, came, blow.At));
@@ -269,7 +275,8 @@ public sealed class PlayedRegion
 
     internal void Wounded(Beast b, Fighter by, double damage)
     {
-        _wounds[(b, by)] = _wounds.GetValueOrDefault((b, by)) + damage; b.Mind.Dealt(by, damage); Journal.Add(new(Now, What.Hurt, b.Number, b.Turn, by.Number, damage)); if (b.Foe.Raids) Raids.Struck(b, by, damage);
+        _wounds[(b, by)] = _wounds.GetValueOrDefault((b, by)) + damage; if (b.Foe.CalledBy is { } master && Beasts.Find(o => o.Foe == master) is { } great) _wounds[(great, by)] = _wounds.GetValueOrDefault((great, by)) + damage;   // whoever clears its helpers does their part too
+        b.Mind.Dealt(by, damage); Journal.Add(new(Now, What.Hurt, b.Number, b.Turn, by.Number, damage)); if (b.Foe.Raids) Raids.Struck(b, by, damage);
         if (b.Foe.Alive) { if (b.Foe.GaveUp) GivesUp(b, by); return; }
         if (b.Mood == Mood.Dead) return;
         b.Mind.Dies(); Pay(b); Settled(b);
@@ -282,7 +289,7 @@ public sealed class PlayedRegion
     /// <param name="byTown">A guard gave it the last blow. Then nobody is paid for having done the most of what players did.</param>
     private void Pay(Beast b, bool byTown = false)
     {
-        var left = Loot.From(Content, b.Foe.Def, _loot, Hurt(b).Select(h => Titles.LootChance(h.Who.Life, b.Foe)).DefaultIfEmpty(1).Max()); if (b.Foe.Robbed) left.Coin = 0; Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
+        var left = Loot.From(Content, b.Foe.Def, _loot, Hurt(b).Select(h => Titles.LootChance(h.Who.Life, b.Foe)).DefaultIfEmpty(1).Max()); if (b.Foe.Robbed) left.Coin = 0; if (b.Foe.Spent) left = new(); Lairs.Paid(b); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
         Share(b, left, byTown, (f, own, others, players, part) => f.Fight.Beaten(b.Foe, own, others, players, part));
     }
 

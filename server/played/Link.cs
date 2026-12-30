@@ -88,6 +88,9 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public SortedDictionary<int, (LaidTrap Trap, int Owner)> Traps { get; } = [];
     /// <summary>What lies around for this player, by the piles' numbers.</summary>
     public SortedDictionary<int, (Vector3 At, Find What)> Piles { get; } = [];
+    /// <summary>How the bosses in sight and their lairs stand, by the number of their bodies.</summary>
+    public Dictionary<int, (int Update, Seen Of, LairSeen How)> Lairs { get; } = [];
+    private BossDef? Great(int number, byte turn) => number < Beasts.Count && Beasts[number] is { Came: not null } b && b.Turn == turn ? content.Bosses.ById.GetValueOrDefault(b.Kind.Id) : null;
     /// <summary>What isn't there to be picked now, by its place in <see cref="Map.Growing"/>.</summary>
     public SortedSet<int> Picked { get; } = [];
     /// <summary>The soul as the server last told it.</summary>
@@ -112,8 +115,9 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
             if (kind == PacketKind.Unborn) { var (fine, dealt) = Packets.ReadUnborn(r); if (Welcomed) return; Unborn = fine; Unreadable = !fine; Dealt = dealt ?? Dealt; return; }
             if (kind == PacketKind.Welcome) { Unborn = Unreadable = false; var key = r.ReadUInt32(); You = r.ReadByte(); var age = r.ReadDouble(); Age = double.IsFinite(age) ? Math.Max(0, age) : 0; World = r.ReadUInt64(); if (key != _key) Begin(key); return; }
             if (kind == PacketKind.Unknown) { if (r.ReadUInt32() == _key) _key = 0; return; }   // say hello again
-            if (kind is not (PacketKind.State or PacketKind.Told) || r.ReadUInt32() != _key) return;
+            if (kind is not (PacketKind.State or PacketKind.Told or PacketKind.Lair) || r.ReadUInt32() != _key) return;
             if (kind == PacketKind.Told) { Hear(Packets.ReadTold(r)); return; }
+            if (kind == PacketKind.Lair) { var update = r.ReadInt32(); if (LairPacket.Read(r, update * PlayedRegion.Seconds, Great) is var (boss, how) && (!Lairs.TryGetValue(boss, out var older) || older.Update < update || older.Of != Beasts[boss])) Lairs[boss] = (update, Beasts[boss], how); return; }
             var (sight, own, events) = Packets.ReadState(r); Hear(events);
             _offsets.Enqueue(sight.At - here); if (_offsets.Count > 40) _offsets.Dequeue();
             if (Sight is null || _anew || sight.Update > Sight.Update) { _anew = false; Looked?.Invoke(sight); Look(sight, own); }
@@ -137,11 +141,11 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>A connection begins. If there was one before, the server may have been started again since, and then its time and everything it counts begin anew.</summary>
     private void Begin(uint key)
     {
-        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); _names.Clear(); if (Beasts.Count > Living) Beasts.RemoveRange(Living, Beasts.Count - Living); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
+        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); _met.Clear(); _names.Clear(); if (Beasts.Count > Living) Beasts.RemoveRange(Living, Beasts.Count - Living); Traps.Clear(); Piles.Clear(); Picked.Clear(); Lairs.Clear(); _things.Clear(); _life = []; Over = null; Drawn = null; _fell = null; _offsets.Clear(); SentOut = false; _first = _anew = true; foreach (var b in Beasts) b.Put = null;
     }
 
     /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
-    private static bool Urgent(Event e) => e.Kind is EventKind.Hit or EventKind.Blow or EventKind.Met;
+    private static bool Urgent(Event e) => e.Kind is EventKind.Hit or EventKind.Blow or EventKind.Met or EventKind.Thrown;
 
     /// <summary>As many creatures as have a place for good.</summary>
     private int Living => map.Creatures.Length + map.QuestFoes.Length + (map.Door is null ? 0 : Ruin.Dwellers.Count);
@@ -159,10 +163,10 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>Somebody comes who doesn't live here.</summary>
     private void Comes(Event e)
     {
-        var (turn, id, why) = Eyes.Guest(e); if (e.Who < Living || e.Who >= PlayedRegion.MostBeasts || !content.Creatures.TryGetValue(id, out var def)) return; var kind = why.What == Errand.Wild ? Kind.InTheWild(id) : why.What == Errand.Dwells ? DenGround.KindOf(content, id, why.Mark) : Kind.Of(id);
+        var (turn, id, why) = Eyes.Guest(e); if (e.Who < Living || e.Who >= PlayedRegion.MostBeasts) return; var great = Beasts.Find(b => b.Came is not null && b.InSight && content.Bosses.ById.ContainsKey(b.Kind.Id))?.Foe; if (!content.Creatures.TryGetValue(id, out var def)) return; var kind = why.Belongs(content, id, great)?.Kind ?? (why.What == Errand.Wild ? Kind.InTheWild(id) : why.What == Errand.Dwells ? DenGround.KindOf(content, id, why.Mark) : Kind.Of(id));
         if (Beasts.Count < Living) Fill(); while (Beasts.Count < e.Who) Beasts.Add(Guest(Beasts.Count));
         if (e.Who == Beasts.Count) Beasts.Add(Guest(e.Who)); else Beasts[e.Who] = Guest(e.Who);
-        Seen Guest(int number) { var foe = Combat.MakeFoe(content, def, why.Level); why.Put(foe); if (foe.Person is { } post) foe.Side = content.People.ById[post].Faction; return new Seen(kind, foe) { Came = why, Turn = turn, View = new((ushort)number, turn, Mood.Gone, default, default, 0, (float)foe.Hp, -1) }; }
+        Seen Guest(int number) { var foe = why.Belongs(content, id, great)?.Foe ?? Combat.MakeFoe(content, def, why.Level); why.Put(foe); if (foe.Person is { } post) foe.Side = content.People.ById[post].Faction; return new Seen(kind, foe) { Came = why, Turn = turn, View = new((ushort)number, turn, Mood.Gone, default, default, 0, (float)foe.Hp, -1) }; }
     }
 
     private void Look(Sight sight, Own own)

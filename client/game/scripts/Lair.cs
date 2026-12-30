@@ -31,7 +31,7 @@ public sealed partial class Lair : Node3D, ILair
 
     public Lair Setup(World world, Effects effects, Creature boss, Func<Kind, Vector3, Foe, Creature> spawn, Action<Creature> gone)
     {
-        _world = world; _effects = effects; Boss = boss; _spawn = spawn; _gone = gone; Name = $"lair_{boss.Kind.Id}"; Fight = BossFight.For(boss.Mind, this); if (boss.Kind.Id == "cloudbreaker") Rim(); return this;
+        _world = world; _effects = effects; Boss = boss; _spawn = spawn; _gone = gone; Name = $"lair_{boss.Kind.Id}"; Fight = BossFight.For(boss.Mind, this); Rim(); return this;
     }
 
     // ---- what the fight asks of the lair -------------------------------------------------
@@ -39,13 +39,7 @@ public sealed partial class Lair : Node3D, ILair
     Around ILair.Around => Boss.Nearby;
     public V3 Middle => Boss.Mind.Home;
 
-    /// <summary>The lair in the sea has its rocks and wrecks from the seed.</summary>
-    IReadOnlyList<(V3 At, float Radius)>? ILair.Has(string kind)
-    {
-        if (Boss.Kind.Id != "drowned_leviathan" || _world.Wide is not { } land || land.Earth.LairRocks.Count == 0) return null;
-        var here = Boss.Mind.Home; List<(V3, float)> Own(IEnumerable<LairRock> all, float share) => [.. all.Select(r => { var at = land.Here(r.X, r.Z); return (new V3(at.X, 0, at.Y), (float)r.Radius * share); }).Where(r => Space.Length(Space.Flat(r.Item1 - here)) < 45)];
-        return kind switch { "rock" when Own(land.Earth.LairRocks, 0.8f) is { Count: > 0 } rocks => rocks, "wreck" when Own(land.Earth.LairWrecks, 0.8f) is { Count: > 0 } wrecks => wrecks, _ => null };
-    }
+    IReadOnlyList<(V3 At, float Radius)>? ILair.Has(string kind) => LairLand.Has(_world.Wide?.Shape, Boss.Kind.Id, Boss.Mind.Home, kind);
 
     Mind? ILair.Call(string kind, Foe foe, V3 at)
     {
@@ -153,7 +147,7 @@ public sealed partial class Lair : Node3D, ILair
     /// <summary>The ledge of the Cloudbreaker: stones all around, but for the side that is open.</summary>
     private void Rim()
     {
-        for (var i = 0; i < 40; i++) { var yaw = i * Mathf.Tau / 40; if (Space.Off(((Cloudbreaker)Fight).EdgeYaw, Space.Facing(yaw)) <= (float)Fight.Def.Of("ledgeDegrees") / 2) continue; var at = (Middle + Space.Facing(yaw) * (Fight.Radius + 1)).Seen(); var stone = LairShapes.Of("rim", 1.2f, Colors.Gray); AddChild(stone); stone.Position = at with { Y = Ground(at.X, at.Z) }; stone.Rotation = new Vector3(0, yaw, 0); }
+        if (Fight.OpenEdge is not { } edge) return; for (var i = 0; i < 40; i++) { var yaw = i * Mathf.Tau / 40; if (Space.Off(edge, Space.Facing(yaw)) <= (float)Fight.Def.Of("ledgeDegrees") / 2) continue; var at = (Middle + Space.Facing(yaw) * (Fight.Radius + 1)).Seen(); var stone = LairShapes.Of("rim", 1.2f, Colors.Gray); AddChild(stone); stone.Position = at with { Y = Ground(at.X, at.Z) }; stone.Rotation = new Vector3(0, yaw, 0); }
     }
 
     /// <summary>The lair is put away, with everybody it called.</summary>

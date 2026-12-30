@@ -109,15 +109,16 @@ public abstract class BossFight
     public float Radius => (float)Def.Lair;
     protected Vector3 At => Mind.At;
     protected float Of(string number) => (float)Def.Of(number);
+    protected static Shape Of(BossMove m) => m.Shape switch { "lane" => Shape.Lane, "cone" => Shape.Cone, _ => Shape.Circle };
 
     /// <summary>1, 2 or 3.</summary>
-    public int Part { get; private set; } = 1;
+    public int Part { get; private protected set; } = 1;
     /// <summary>Seconds since the fight began.</summary>
-    public float Time { get; private set; }
-    public bool Fighting { get; private set; }
-    public float OpenFor { get; private set; }
+    public float Time { get; private protected set; }
+    public bool Fighting { get; private protected set; }
+    public float OpenFor { get; private protected set; }
     /// <summary>Seconds left of the sign that a new part begins.</summary>
-    public float SignFor { get; private set; }
+    public float SignFor { get; private protected set; }
     /// <summary>How often players opened it in this fight.</summary>
     public int Openings { get; private set; }
     public List<BossMark> Marks { get; } = [];
@@ -129,6 +130,10 @@ public abstract class BossFight
     public IRival? Target { get; private set; }
     /// <summary>The light is out: only what glows can be seen.</summary>
     public virtual bool Dark => false;
+    /// <summary>For a lair on a ledge, which way it is open. Everywhere else there is a wall.</summary>
+    public virtual float? OpenEdge => null;
+    /// <summary>Where a wind of its making blows everybody who stands there, and how fast.</summary>
+    public virtual Vector3 Wind => Vector3.Zero;
 
     private readonly List<IRival> _standing = [];
     private readonly Dictionary<string, float> _ready = [], _calls = [];
@@ -267,7 +272,7 @@ public abstract class BossFight
     {
         if (m.Every > 0) _ready[m.Id] = Time + (float)m.Every; var aim = Target is null ? Mind.Facing : Space.Flat(Target.At - At); if (m.Place == "front") Mind.Yaws(Space.YawTo(aim)); var last = 0f;
         var sooner = (float)(Target?.Fight.Powers.BlowsShowSooner() ?? 0); var warns = (float)m.Warns + sooner;   // for somebody with Foresight it begins earlier and rests less, so the next move comes when it would have
-        var many = m.Place == "each" ? _standing.Count : m.Count; var shape = m.Shape switch { "lane" => Shape.Lane, "cone" => Shape.Cone, _ => Shape.Circle };
+        var many = m.Place == "each" ? _standing.Count : m.Count; var shape = Of(m);
         for (var i = 0; i < many; i++)
         {
             var under = m.Place switch { "under" => Target, "each" => _standing[i], _ => null }; var shows = (float)m.Gap * i; var yaw = Mind.Yaw + (m.Place == "behind" ? MathF.PI : 0) + (i - (many - 1) / 2f) * (float)m.Spread * MathF.PI / 180;
@@ -279,7 +284,7 @@ public abstract class BossFight
     /// <summary>A mark of one's own making, somewhere in the lair.</summary>
     protected BossMark Mark(string move, Vector3 at, float yaw = 0, float shows = 0, float? warns = null, bool busy = true)
     {
-        var m = Def.Move(move); var w = warns ?? (float)m.Warns; var mark = new BossMark { Move = m, Shape = m.Shape switch { "lane" => Shape.Lane, "cone" => Shape.Cone, _ => Shape.Circle }, Length = (float)m.Length, Width = (float)m.Width, At = OnGround(at), Yaw = yaw, ShowsIn = shows, LandsIn = shows + w, Warns = w };
+        var m = Def.Move(move); var w = warns ?? (float)m.Warns; var mark = new BossMark { Move = m, Shape = Of(m), Length = (float)m.Length, Width = (float)m.Width, At = OnGround(at), Yaw = yaw, ShowsIn = shows, LandsIn = shows + w, Warns = w };
         Marks.Add(mark); if (busy) _busy = Math.Max(_busy, shows + w + RestAfter); return mark;
     }
 
@@ -308,7 +313,7 @@ public abstract class BossFight
     private void Lands(BossMark k)
     {
         Lair.Happens(k.Move.Id, k.At); if (k.FromBody && k.Move.Lunge > 0) Mind.Goes(Space.Facing(k.Yaw) * Math.Min((float)k.Move.Lunge, Room(Space.Facing(k.Yaw)))); if (k.FromBody) Mind.Is(Mood.Strike);
-        if (!k.False) foreach (var r in _standing.ToArray()) if (k.Reaches(r.At) && (k.Move.Big || r.Lift < 1.1f)) Strikes(r, k.Move, k.At);
+        if (!k.False) foreach (var r in _standing.ToArray()) Lair.Around.Judges(r, () => { if (k.Reaches(r.At) && (k.Move.Big || r.Lift < 1.1f)) Strikes(r, k.Move, k.At); });
         if (k.Move.Leaves > 0) Grounds.Add(new() { What = k.Move.Id, Shape = k.Shape, Length = k.Length, Width = k.Width, At = k.At, Yaw = k.Yaw, Left = (float)k.Move.Leaves, Power = (float)k.Move.LeavesPower, Pulls = (float)k.Move.Pulls });
         HasLanded(k);
     }
@@ -321,7 +326,7 @@ public abstract class BossFight
     {
         if (m.Power > 0 || m.Inflicts is not null)
         {
-            if (m.Power <= 0) r.Fight.Suffer(m.Inflicts!, by: Foe, seconds: m.InflictsSeconds > 0 ? m.InflictsSeconds : null);
+            if (m.Power <= 0) r.Does(() => r.Fight.Suffer(m.Inflicts!, by: Foe, seconds: m.InflictsSeconds > 0 ? m.InflictsSeconds : null));
             else if (Lair.Around.Strikes(Mind, r, new(m.Power * More(m), m.Big, m.Melee, m.Inflicts, m.InflictsSeconds)) is { } blow) { Mind.Struck(blow); if (blow.Outcome is not (BlowOutcome.Hit or BlowOutcome.Blocked)) return; }
         }
         if (m.Pushes > 0) Throws(r, Space.Unit(Space.Flat(r.At - from)) is var way && way == Vector3.Zero ? Mind.Facing : way, (float)m.Pushes);

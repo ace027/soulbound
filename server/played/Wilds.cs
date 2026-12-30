@@ -30,7 +30,7 @@ public sealed class Wilds
     public IEnumerable<Beast> Of(int group) => _bodies.Where(b => b.Group == group).Select(b => b.Body);
 
     /// <summary>Anything but at peace: in a fight or chasing, held or asleep, on the way home, lying there, or waiting for somebody's word.</summary>
-    private bool Busy(int group) { foreach (var (b, of) in _bodies) if (of == group && !b.Absent && b.Mood is not (Mood.Rest or Mood.Roam)) return true; return false; }
+    private bool Busy(int group) { foreach (var (b, of) in _bodies) if (of == group && !b.Absent && (b.Mood is not (Mood.Rest or Mood.Roam) || b.Mind.Boss is { Fighting: true })) return true; return false; }
 
     internal void Step()
     {
@@ -53,9 +53,8 @@ public sealed class Wilds
 
     private void Put(WorldGroup g, int many)
     {
-        if (_region.Content.Creatures[g.Creature].Tier == "calamity") return;   // the great ones have their lairs, and those aren't here yet
         var kind = Kind.InTheWild(g.Creature); _region.Snares.Wakes(g);
-        for (var i = 0; i < many; i++) { var (at, yaw) = Herds.Stands(g, kind, i); if (_region.Comes(kind, Land.Here(g.X, g.Z) + at, yaw, new(Errand.Wild, g.Level), g.Number) is { } b) _bodies.Add((b, g.Number)); }
+        for (var i = 0; i < many; i++) { var (at, yaw) = Herds.Stands(g, kind, i); if (_region.Comes(kind, Land.Here(g.X, g.Z) + at, yaw, new(Errand.Wild, g.Level), g.Number) is { } b) { _bodies.Add((b, g.Number)); _region.Lairs.Put(b); } }
     }
 
     /// <summary>Which groups have lost someone, and when they are whole again. Those who stand are at home and well when the world wakes.</summary>

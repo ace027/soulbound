@@ -11,7 +11,7 @@ namespace Soulbound.Played;
 internal static class Worlds
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    private const byte Format = 7;   // 2 added the names of beasts, 3 the raids, 4 the dead, 5 the dungeon, 6 the wild groups, 7 the dens of a whole world
+    private const byte Format = 8;   // 2 added the names of beasts, 3 the raids, 4 the dead, 5 the dungeon, 6 the wild groups, 7 the dens of a whole world, 8 who of the great ones has paid lately
     /// <summary>A creature or a snare is known by its place on the map, so that a map with others in it doesn't mix them up.</summary>
     private const float SamePlace = 0.5f;
 
@@ -25,7 +25,7 @@ internal static class Worlds
         // Players know their friends by name.
         w.Write(region.Names); var named = region.Beasts.Where(b => b.Foe.Who is not null && b.Mind.BackIn is null).ToList(); w.Write(named.Count);
         foreach (var b in named) { w.Write(b.Kind.Id); w.Write(b.Mind.Home.X); w.Write(b.Mind.Home.Z); w.Write(b.Foe.Who!); }
-        region.Raids.Write(w); region.Assaults.Write(w); region.Depths.Write(w); var wild = region.Wilds?.Kept() ?? []; w.Write(wild.Length); w.Write(wild); region.Snares.WriteCamps(w); if (region.Hollows is { } dens) dens.Write(w); else w.Write(0); w.Flush(); return room.ToArray();
+        region.Raids.Write(w); region.Assaults.Write(w); region.Depths.Write(w); var wild = region.Wilds?.Kept() ?? []; w.Write(wild.Length); w.Write(wild); region.Snares.WriteCamps(w); if (region.Hollows is { } dens) dens.Write(w); else w.Write(0); region.Lairs.Write(w); w.Flush(); return room.ToArray();
     }
 
     /// <summary>The region goes on from there, as if it had never stopped.</summary>
@@ -42,6 +42,6 @@ internal static class Worlds
         if (format < 2) return; region.Names += r.ReadInt64();   // whoever stands up anew must not get a name from before
         for (var n = r.ReadInt32(); n > 0; n--) { var kind = r.ReadString(); var home = new Vector2(r.ReadSingle(), r.ReadSingle()); var who = r.ReadString(); if (region.Beasts.Find(b => b.Kind.Id == kind && Vector2.Distance(b.Mind.Home.Down(), home) < SamePlace) is { } b) b.Foe.Who = who; }
         if (format >= 3) region.Raids.Read(r); if (format >= 4) region.Assaults.Read(r); if (format >= 5) region.Depths.Read(r); 
-        if (format < 6) return; var wild = r.ReadBytes(r.ReadInt32()); if (wild.Length > 0) region.Wilds?.Wake(wild); region.Snares.ReadCamps(r, passed); if (format >= 7) Hollows.Read(r, region.Hollows, region);
+        if (format < 6) return; var wild = r.ReadBytes(r.ReadInt32()); if (wild.Length > 0) region.Wilds?.Wake(wild); region.Snares.ReadCamps(r, passed); if (format >= 7) Hollows.Read(r, region.Hollows, region); if (format >= 8) region.Lairs.Read(r);
     }
 }
