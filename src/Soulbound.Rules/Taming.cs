@@ -162,6 +162,20 @@ public sealed class Pack
     /// <summary>Whether a try to tame this very beast still teaches anything. Each beast does so once, however often it is let go or asked again.</summary>
     public bool Teaches(string who) => _taught.Add(who);
 
+    // ---- the beast of an awakened Beast Friend ----------------------------------------------------
+
+    private const string BoundName = "bound ";
+    /// <summary>It joined a Beast Friend by itself. It never leaves out of hunger.</summary>
+    public static bool Bound(TamedBeast beast) => beast.Who.StartsWith(BoundName, StringComparison.Ordinal);
+    /// <summary>Whether there is a place for it. Without any taming skill there is one, for this beast.</summary>
+    public bool RoomForFriend => _companions.Count < Math.Max(1, Taming.Bond(_life)?.Companions ?? 0);
+    /// <summary>It comes and stays.</summary>
+    public TamedBeast Joined(CreatureDef beast)
+    {
+        var comes = new TamedBeast { Who = BoundName + NameFor(beast.Id), Kind = beast.Id, Loyalty = 100, FedToday = true }; Befriend(comes.Who, beast); _companions.Add(comes);
+        if (_inside && _came.Count < Spec.CompanionsInDungeons) _came.Add(comes.Who); return comes;
+    }
+
     /// <summary>The patience paid off: now it either follows or it doesn't. Ask <see cref="Taming.ToTame"/> first.</summary>
     /// <returns>The beast, or null when it would not. Then it can be tried again the next in-game day.</returns>
     public TamedBeast? Tame(string who, CreatureDef beast, int level, Random rng)
@@ -217,7 +231,7 @@ public sealed class Pack
     /// <summary>The tamer hurt a calm beast, and every one of theirs saw it.</summary>
     public void SawCruelty() { foreach (var b in All.Where(b => !Waits(b)).ToList()) Change(b, Spec.LoyaltyHurtCalmBeast); }
 
-    private void Change(TamedBeast beast, double by) { beast.Loyalty = Math.Clamp(beast.Loyalty + by, 0, 100); if (beast.Loyalty <= 0) Leave(beast); }
+    private void Change(TamedBeast beast, double by) { if (Bound(beast)) return; beast.Loyalty = Math.Clamp(beast.Loyalty + by, 0, 100); if (beast.Loyalty <= 0) Leave(beast); }
     private void Leave(TamedBeast beast) { if (Release(beast)) Left?.Invoke(beast); }
 
     /// <summary>Call it now and then: a hungry day ends, and a fallen beast can't wait for ever.</summary>
@@ -230,7 +244,7 @@ public sealed class Pack
     // ---- fighting --------------------------------------------------------------------
 
     // A beast that follows keeps the skill in use, so the skill can't fall dormant while its owner is away.
-    private BondSpec? Bond => Spec.Bonds.LastOrDefault(b => _life.Skills.ContainsKey(b.Key)).Value;
+    private BondSpec? Bond => Spec.Bonds.LastOrDefault(b => _life.Skills.ContainsKey(b.Key)).Value ?? (_companions.Any(Bound) ? Spec.Bonds.Values.First() : null);   // the one that came by itself fights as if its friend knew the first of these skills
 
     public bool Fights(TamedBeast beast) => Bond is not null && _companions.Contains(beast) && !Waits(beast) && beast.FellAt is null && beast.Loyalty >= Spec.LoyaltyToFight;
     public bool Carries => Mount is { FellAt: null } m && m.Loyalty >= Spec.LoyaltyToFight;

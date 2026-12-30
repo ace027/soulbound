@@ -28,6 +28,8 @@ public partial class SkillsScreen : CanvasLayer
     private string? _told;
     /// <summary>The words about it, for the tests.</summary>
     internal string Told => $"{_what.Text} {_how.Text}";
+    /// <summary>What it says about the birthright, for the tests.</summary>
+    internal string Birth { get; private set; } = "";
     /// <summary>The skill that was pressed first, waiting for the one to change it with.</summary>
     internal string? Picked { get; private set; }
 
@@ -76,8 +78,16 @@ public partial class SkillsScreen : CanvasLayer
         var own = _fight.Life.Skills.Keys.Where(id => !usable.Contains(id) && !_fight.Asleep(id)).ToList(); var sleeps = _fight.Life.Skills.Keys.Where(_fight.Asleep).ToList();
         if (own.Count > 0) { _rows.AddChild(Ui.Header(Say("passive"), Hud.Gold)); _rows.AddChild(Flow(own.Select(id => Skill(id, -2)))); }
         if (sleeps.Count > 0) { _rows.AddChild(Ui.Header(Say("asleep"), Hud.Gold)); _rows.AddChild(Flow(sleeps.Select(id => Skill(id, -3)))); }
+        if (_fight.Life.Birthright is { } born) { _rows.AddChild(Ui.Header(Say("birthright"), Hud.Gold)); Birth = Birthright(born.Id, born.Level); var words = Ui.Para(Birth, new Color("dde3f0"), 14); words.CustomMinimumSize = new Vector2(_inRow * 306, 0); _rows.AddChild(words); }
         (focus is not null && Open.TryGetValue(focus, out var there) ? there : Open.Values.FirstOrDefault() ?? Back).GrabFocus();
         if (Open.Count == 0) { _name.Text = Say("none"); _what.Text = Say("none_yet"); Rest.Disabled = true; }
+    }
+
+    /// <summary>What the birthright does, and what it still takes until it awakens. Once awake, its stronger form.</summary>
+    private string Birthright(string id, int mastery)
+    {
+        var way = _fight.Awakening; var name = _content.Name("birthright", id); var does = BirthrightCards.Effect(_content, id); if (_fight.GiftAwake) return Say("birthright_awake", name, does, _content.Text("birthright", id, "awakened"));
+        return Say("birthright_grows", name, does, _content.Config.Spec.Mastery.CumulativePointsForLevel2To10.Length + 1, mastery, _content.Text("birthright", id, "deed"), $"{Math.Min(way.Done, way.Needed):0}", way.Needed);
     }
 
     private HFlowContainer Flow(IEnumerable<Control> items) { var f = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(_inRow * 306, 0) }; f.AddThemeConstantOverride("h_separation", 10); f.AddThemeConstantOverride("v_separation", 8); foreach (var i in items) f.AddChild(i); return f; }

@@ -42,6 +42,7 @@ public sealed partial class LiveCombat
         if (Fallen) { Forgets(foe); return Awareness.Calm; }
         if (!_watches.TryGetValue(foe, out var watch)) _watches[foe] = watch = new Watch();
         var hidden = Sneaking || Melded && Dim && still;
+        GiftLetsBe(foe, meters, usual, inSight);
         var now = watch.Step(Life, seconds, meters, usual, new Approach(Sneaking, offFace, Dim, Melded && (Sneaking || still)), inSight);
         // A minute among three foes is still one minute.
         if (hostile && now == Awareness.Calm && inSight) _unseenNow = Math.Max(_unseenNow, _unseen.Count(Life, foe, seconds, meters, usual, hidden));

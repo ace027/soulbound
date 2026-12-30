@@ -123,6 +123,45 @@ public partial class Main
                 default: Check("has no trial", false); break;
             }
         }
+        // Awake: what needs a body in the world. The rest is in the tests of the rules.
+        async System.Threading.Tasks.Task<bool> Awake(string id, bool already = true)
+        {
+            if (only is not null && !only.Contains(id)) return false; CloseFallen(); _soul.LastBirthright = null; var life = Holding(id); life.Birthright!.Points = 1000; life.Birthright.Level = 10; life.GiftRecord.Awakened = already; if (!already) life.GiftRecord.Done = 1000;
+            BeginLife(life); _blows.Clear(); await Run(0.2f); return true;
+        }
+        if (await Awake("momentum", already: false))
+        {
+            await Run(12);
+            Check($"awakens once everything is done: {_hud.Unlocked}", _fight.GiftAwake && _hud.Unlocked.Contains(_content.Text("birthright", "momentum", "awakened"))); OpenSkills(); Check($"and the page says so: {_skills!.Birth}", _skills.Birth.Contains("awakened")); _skills.Close();
+            BeginLife(Holding("momentum")); await Run(0.1f); OpenSkills(); Check($"before that: {_skills!.Birth}", _skills.Birth.Contains("0 of 10") && Ui.Spilling(_skills).Count == 0); _skills.Close();
+        }
+        if (await Awake("featherstep"))
+        {
+            await Open(60, 40, 0); var hp = _fight.Life.Hp; _player.Carry(_player.Position + Vector3.Up * 12); var time = 0f; var from = _player.Position; await Run(9, () => { time += Beat; return new Intent { Holds = true, Move = Vector3.Back }; }, () => _player.Grounded); var way = ((_player.Position - from) with { Y = 0 }).Length(); var down = from.Y - _player.Position.Y;
+            Check($"glides {way:0} m far and {down:0.0} m down in {time:0.0} s, unhurt", down / time is > 2.7f and < 3.3f && way > 12 && _fight.Life.Hp >= hp); await Open(60, 40, 0); _player.Carry(_player.Position + Vector3.Up * 12); await Run(3, until: () => _player.Grounded); Check($"without the key it falls: {_fight.Life.Hp / Full():P0}", _fight.Life.Hp < Full());
+        }
+        if (await Awake("fleetfoot"))
+        {
+            var best = 0f; for (var i = 0; i < 12; i++)
+            {
+                var off = Vector3.Back.Rotated(Vector3.Up, i * Mathf.Tau / 12); var town = new Vector3(Land.Town.X, 0, Land.Town.Y); var by = town + off * (Land.TownRadius + 4); Stand(_world.On(by.X, by.Z), 0); await Frame(); for (var s = 0; s < 40; s++) by = _player.WalkTest(s == 0 ? _player.Position : by, -off * 0.15f); _player.Place(by, 0);
+                var n = 0; var held = 0f; Vector3 Along() => ((_player.Position - town) with { Y = 0 }).Normalized().Rotated(Vector3.Up, Mathf.Pi / 2) - ((_player.Position - town) with { Y = 0 }).Normalized() * 0.25f;
+                await Run(2.6f, () => { n++; if (_player.OnWall) held += Beat; return new Intent { Move = Along(), Sprint = true, Jump = n == 12, Holds = n >= 12 }; }); best = Math.Max(best, held);
+            }
+            Check($"runs along the town's wall for {best:0.00} s", best is > 1.3f and < 1.6f);
+        }
+        if (await Awake("cats_fall"))
+        {
+            var boar = await Beside(Kind.Boar, 3, angry: false); var was = boar.Foe.Hp; _player.Carry(_player.Position + Vector3.Up * 8); await Run(3, until: () => _player.Grounded); Check($"the boar beside the landing loses {was - boar.Foe.Hp:0} HP and is angry {boar.Angry || !boar.Foe.Alive}", boar.Foe.Hp < was - 5);
+        }
+        if (await Awake("stubborn_heart"))
+        {
+            const string drink = "swiftness"; _fight.Life.Belongings!.Goods[drink] = 2; await Beside(Kind.Boar, 3); _fight.Life.Hp = 1; await Run(20, until: () => _fallen is not null); while (_fight.AtHand != drink) _fight.NextAtHand(); for (var i = 0; i < 2; i++) { await Run(Beat, () => new Intent { Take = true }); await Run(1); }
+            var spot = _player.Position; await Run(4, () => new Intent { Move = Vector3.Forward }); Check($"fallen, it still drinks one thing ({_fight.Life.Belongings.Goods.GetValueOrDefault(drink)} left) and crawls {_player.Position.DistanceTo(spot):0.0} m in 4 s", _fight.Life.Belongings.Goods.GetValueOrDefault(drink) == 1 && _player.Position.DistanceTo(spot) is > 3.3f and < 5 && _fight.Fallen);
+        }
+        if (await Awake("blink")) { await Open(60, 40, 0); var from = _player.Position; await Run(Beat, () => new Intent { Gift = true }); await Run(0.3f); var first = _player.Position.DistanceTo(from); await Run(Beat, () => new Intent { Gift = true }); Check($"blinks twice: {first:0.0} m, then {_player.Position.DistanceTo(from):0.0} m", first > 7 && _player.Position.DistanceTo(from) > 14 && _gifts.Press(default) == GiftUse.NotReady); }
+        if (await Awake("beast_friend")) { await Open(60, 40, 0); await Run(3); Check($"{_beasts.Count} beast walks along: {string.Join(", ", _beasts.Select(b => b.Beast.Kind))}", _beasts.Count == 1); }
+        if (await Awake("grudgebearer")) { await Beside(Kind.Boar, 3); await Run(20, until: () => _blows.GetValueOrDefault(BlowOutcome.Hit) > 0, heal: true); await Run(0.1f, () => new Intent { Gift = true }); await Run(0.2f); Check($"the way to the grudge: {_hud.Way}", _hud.Way.Contains("grudge")); }
         GD.Print(bad == 0 ? "Every birthright works." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }
 

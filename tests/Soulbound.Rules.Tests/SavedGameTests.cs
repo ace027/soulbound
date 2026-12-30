@@ -32,6 +32,7 @@ public class SavedGameTests
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4, Charge = "text" };
         if (t.FullName!.StartsWith("System.ValueTuple")) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
         if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)) return Activator.CreateInstance(t, t.GetGenericArguments().Select(Some).ToArray())!;
+        if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(List<>)) { var list = (System.Collections.IList)Activator.CreateInstance(t)!; list.Add(Some(t.GetGenericArguments()[0])); return list; }
         throw new NotSupportedException($"say here what some {t} is");
     }
 
@@ -94,7 +95,7 @@ public class SavedGameTests
     /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair, and the one being enchanted, is saved by its place among the player's things: see CraftingTests and LiveImbuingTests.</summary>
     private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "_setting", "Shared", "_me", "Ground",   // a fight shared with others belongs to a region, not to a save
         "_bossTook",   // what a boss took within the last second
-        "_ambushed", "_named", "SwingThrew", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy"];   // the first is told from who fights (see below), the second only says that the titles were looked at since it began, the others are read the moment a swing or a strike lands
+        "_ambushed", "_named", "_giftLooked", "_way", "SwingThrew", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy"];   // the first is told from who fights (see below), the next two only say that the titles and the birthright were looked at since it began, _way is made from the life and has a test of its own below, the others are read the moment a swing or a strike lands
 
     [Fact]
     public void EveryRunningPartOfAFightComesBack()
@@ -123,6 +124,13 @@ public class SavedGameTests
         var foes = new List<Foe>(); Told(f, GivenAgain, foes); Assert.True(foes.Count > 10); var boss = new Foe { Def = Content.Creatures["bone_regent"], Level = 46, Lf = 1, Hp = 1, MaxHp = 1, Armor = 0 };
         for (var i = first; i < foes.Count; i += every) typeof(Foe).GetProperty("CalledBy")!.SetValue(foes[i], boss);
         var back = New(NewLife(), new Random(1)); var before = Told(f, GivenAgain); var saved = Bytes(f); Assert.Equal(before, Told(f, GivenAgain)); Keeper.Load(Content, saved, SavedGame.PlayFormat, back.Keep); Assert.Equal(saved, Bytes(back));
+    }
+
+    [Fact]
+    public void WhatABirthrightHoldsReadyComesBack()
+    {
+        var life = TestData.NewLife(); life.Birthright = new BirthrightState { Id = "momentum" }; life.GiftRecord.Awakened = true; LiveCombat New() => new(TestData.Content, life, TestData.Content.Regions["sunfields"], new Random(1));
+        var before = New(); before.Awakening.Stacks(5); var bytes = Keeper.Save(TestData.Content, SavedGame.PlayFormat, before.Keep); var after = New(); Assert.False(New().Awakening.FreeSwift()); Keeper.Load(TestData.Content, bytes, SavedGame.PlayFormat, after.Keep); Assert.True(after.Awakening.FreeSwift());
     }
 
     [Fact]

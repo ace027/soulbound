@@ -23,6 +23,10 @@ public sealed class Bot(ulong seed, bool good = false)
     /// <summary>It drinks what heals when it is badly hurt. The trials leave that out, so that their results stay comparable.</summary>
     public bool Drinks { get; set; }
 
+    /// <summary>It uses its birthright at the right moment, as somebody who wants to awaken it would, and not just now and then.</summary>
+    public bool Purposeful { get; set; }
+    private readonly List<(double At, double Hp)> _health = [];
+
     private float Between(float from, float to) => from + _luck.NextSingle() * (to - from);
 
     /// <summary>What it wants to be in its first life. It says so one page at a time, like a player.</summary>
@@ -81,7 +85,26 @@ public sealed class Bot(ulong seed, bool good = false)
         };
     }
 
-    public Want Think(Link link, Body me)
+    public Want Think(Link link, Body me) { var want = Decide(link, me); if (Purposeful && !Idle && !me.Down && me.Fight.InFight) want = Uses(want, link, me); return want; }
+
+    private Want Uses(Want want, Link link, Body me)
+    {
+        var fight = me.Fight; var most = LifeEngine.Derive(fight.Life).MaxHp; var now = fight.Life.Hp / most; _health.RemoveAll(h => h.At < link.Time - 30); _health.Add((link.Time, now)); if (fight.GiftReadyIn > 0 && fight.AnchorSecondsLeft <= 0 && fight.GiftChargesReady == 0) { want.Gift = false; return want; }
+        var angry = link.Beasts.Where(b => b.Solid && b.Angry && !b.GaveUp).ToList(); var near = me.Nearest(8);
+        switch (fight.Gift?.Id)
+        {
+            case "anchor_point": want.Gift = fight.AnchorSecondsLeft > 0 ? now < 0.25 : now > 0.6; break;
+            case "rewind": var ago = link.Time - fight.Value("seconds"); want.Gift = now < 0.7 && _health.FindLast(h => h.At <= ago) is { At: > 0 } then && then.Hp - now > 0.28; break;
+            case "duelists_call": want.Gift = fight.DuelWith is null && near is not null; want.GiftOn = near; break;
+            case "grudgebearer": want.Gift = fight.Marked is not { Alive: true }; break;
+            // Another one's blow is about to land: whoever stands farther off gets it.
+            case "swap": var strikes = angry.Find(b => b.View.Marked && b.View.BlowAt - link.Time is > 0.05 and < 0.45); var takes = angry.Find(b => b != strikes && Vector2.Distance(b.At, me.At) is > 2 and < 14); want.Gift = strikes is not null && takes is not null; want.GiftOn = takes; break;
+            case "blink": want.Gift = near is not null && Vector2.Distance(near.At, me.At) < 6 && (!near.View.Marked || near.View.BlowAt - link.Time < 0.6); if (want.Gift) { want.Move = Flat.Unit(near!.At - me.At); want.Guard = false; } break;
+        }
+        return want;
+    }
+
+    private Want Decide(Link link, Body me)
     {
         var want = new Want { Help = -1 }; if (!me.Down) _fellAt = null; else if (LetsGoAfter is { } after && link.Time > (_fellAt ??= link.Time) + after) { _fellAt = double.MaxValue; link.Press(Press.LetGo); }
         if (Idle || me.Down) return want;

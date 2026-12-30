@@ -34,12 +34,13 @@ internal sealed partial class BirthrightCards : VBoxContainer
             var kind = Ui.Header($"{content.Name("rarity", b.Rarity)} · {content.Name("birthright_group", b.Group)}", tint);
             var name = Hud.Text(Hud.Title, 21, Hud.Ink); name.Text = content.Name("birthright", b.Id);
             var what = Ui.Para(Effect(content, b.Id), new Color("dde3f0"), 13); what.SizeFlagsVertical = SizeFlags.ExpandFill;
+            var deed = Ui.Para(Say("awakens", content.Text("birthright", b.Id, "deed")), Hud.Dim, 12);
             var use = Hud.Text(Hud.Strong, 12, b.Active ? Hud.Gold : Hud.Dim); use.Text = b.Active ? Say("active", Say("key")) : Say("passive");
             List<string> notes = []; if (option.DrawnByLastLife) notes.Add(Say("drawn")); if (option.NeverHeld && !firstLife) notes.Add(Say("new"));
             var note = Hud.Text(Hud.Body, 12, new Color("a9d8ff")); note.Text = string.Join(" · ", notes);
             var card = new Button { CustomMinimumSize = new Vector2(264, 176), MouseDefaultCursorShape = CursorShape.PointingHand };
             card.AddThemeStyleboxOverride("focus", Ui.Ring(12));
-            var words = Ui.Fill(card, Hud.Stack<VBoxContainer>(5, kind, name, what, note, use)); words.OffsetLeft = 16; words.OffsetRight = -16; words.OffsetTop = 12; words.OffsetBottom = -12; Ui.Grow(card, words, 24);
+            var words = Ui.Fill(card, Hud.Stack<VBoxContainer>(5, kind, name, what, deed, note, use)); words.OffsetLeft = 16; words.OffsetRight = -16; words.OffsetTop = 12; words.OffsetBottom = -12; Ui.Grow(card, words, 24);
             card.Pressed += () => Pick(b.Id); _cards.Add((card, b.Id, tint)); row.AddChild(card);
         }
         var odds = Ui.Centered(Hud.Body, 12, Hud.Dim); odds.Text = string.Join("   ", deal.GroupOdds.OrderByDescending(o => o.Chance).Select(o => $"{content.Name("birthright_group", o.Group)} {o.Chance * 100:0}%".Replace(' ', '\u00a0'))); odds.CustomMinimumSize = new Vector2(830, 0);
