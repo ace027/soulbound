@@ -24,8 +24,8 @@ public partial class TalkScreen
     public void SetupFine(ContentSet content, LiveCombat fight, PersonDef guard, string called, bool fighting)
     {
         _fined = true; Lay(content, fight, guard, called); Refresh(); var fine = fight.Fine; Tell(Say(Amends.Caught(Life).Any(w => w.Kind == Theft.Robbed) ? "fine.robbed" : $"fine.{Turn(2)}")); _head.Text = Say("fine.means");
-        List<(string, string, string?, bool, Action)> may = [("pay", Say("fine.pay", fine), fight.CanPayFine ? Say("fine.pay.means") : Say("quest.nocoin"), fight.CanPayFine, () => { if (_fight.PayFine()) { _fight.StandDown(); Decided?.Invoke(); Closed?.Invoke(); } }),
-            ("outside", Say("fine.outside"), Say("fine.outside.means"), true, () => { _fight.RefuseFine(); _fight.StandDown(); Leaves?.Invoke(); })];
+        List<(string, string, string?, bool, Action)> may = [("pay", Say("fine.pay", fine), fight.CanPayFine ? Say("fine.pay.means") : Say("quest.nocoin"), fight.CanPayFine, () => Does(new(SayKind.PayFine, _who.Id), a => { if (!a.Done) return; Decided?.Invoke(); Closed?.Invoke(); })),
+            ("outside", Say("fine.outside"), Say("fine.outside.means"), true, () => Does(new(SayKind.RefuseFine, _who.Id), _ => Leaves?.Invoke()))];
         if (fighting) may.Add(("on", Say("fine.on"), Say("fine.on.means"), true, () => { _fight.RaiseAlarm(); Closed?.Invoke(); }));
         Offer([.. may]);
         Step(0);
@@ -43,27 +43,24 @@ public partial class TalkScreen
     {
         _backTo = Start; var price = Amends.Price(_content, w); var pay = _fight.MayPay(w); var work = _fight.MayWorkFor(w, World); var job = Amends.Job(Life, World, w);
         Tell(Say($"amends.{w.Kind}")); _head.Text = Say(w.Returned ? "amends.means.settled" : w.Cost.Count == 0 ? "amends.means.unseen" : "amends.means");
-        Offer(("pay", Say("amends.pay", price), pay == AmendUse.Done ? null : Say($"amends.{pay.ToString().ToLowerInvariant()}"), pay == AmendUse.Done, () => Settle(w)),
-            ("work", job is null ? Say("amends.work.none") : Say("amends.work", Holder(job.Giver)), work == AmendUse.Done ? Quest(job!.Id, "name") : Say($"amends.{work.ToString().ToLowerInvariant()}"), work == AmendUse.Done, () => Work(w, job!)),
-            ("back", Say("back"), null, true, Start));
+        List<(string, string, string?, bool, Action)> may = [("pay", Say("amends.pay", price), pay == AmendUse.Done ? null : Say($"amends.{pay.ToString().ToLowerInvariant()}"), pay == AmendUse.Done, () => Settle(w))];
+        if (Alone) may.Add(("work", job is null ? Say("amends.work.none") : Say("amends.work", Holder(job.Giver)), work == AmendUse.Done ? Quest(job!.Id, "name") : Say($"amends.{work.ToString().ToLowerInvariant()}"), work == AmendUse.Done, () => Work(w, job!)));
+        may.Add(("back", Say("back"), null, true, Start)); Offer([.. may]);
     }
 
     private void Settle(Wrong w)
     {
-        var before = Then(); if (_fight.PayFor(w) != AmendUse.Done) { Start(); return; }
-        Decided?.Invoke(); Tell(Say($"amends.thanks.{Turn(2)}")); After(before); _note.Text = Forgives(_content, _called) + (Reputation.Of(Life, _who.Faction) - before.Standing is not 0 and var by ? "  ·  " + Soulbound.Game.Main.Standing.Changed(_content, _who.Faction, by) : ""); Start();
+        var before = Then(); Does(new(SayKind.Pay, _who.Id), a => { if (!a.Done) { Start(); return; } Decided?.Invoke(); Tell(Say($"amends.thanks.{Turn(2)}")); After(before); _note.Text = Forgives(_content, _called) + (Reputation.Of(Life, _who.Faction) - before.Standing is not 0 and var by ? "  ·  " + Soulbound.Game.Main.Standing.Changed(_content, _who.Faction, by) : ""); Start(); });
     }
 
     private void Work(Wrong w, QuestDef job)
     {
-        if (_fight.WorkFor(w, World) != AmendUse.Done) { Start(); return; }
-        Decided?.Invoke(); Tell(People.Now(Life, job.Giver).Id == _who.Id ? Quest(job.Id, "ask") : Say("amends.sends", Holder(job.Giver))); QuestTouched?.Invoke(); Start(); _head.Text = Say("amends.asks", Holder(job.Giver)); _note.Text = Say("quest.where", Quest(job.Id, "name"));
+        Does(new(SayKind.WorkOff, _who.Id), a => { if (!a.Done) { Start(); return; } Decided?.Invoke(); Tell(People.Now(Life, job.Giver).Id == _who.Id ? Quest(job.Id, "ask") : Say("amends.sends", Holder(job.Giver))); QuestTouched?.Invoke(); Start(); _head.Text = Say("amends.asks", Holder(job.Giver)); _note.Text = Say("quest.where", Quest(job.Id, "name")); });
     }
 
     private void Words(string dead)
     {
-        var before = Then(); if (!_fight.TellLastWords(_who, dead)) { Start(); return; }
-        Decided?.Invoke(); Tell(Say(_who.Close.Contains(dead) ? $"words.thanks.{Turn(2)}" : "words.kept", Named(dead))); After(before); Start();
+        var before = Then(); Does(new(SayKind.LastWords, _who.Id, dead), a => { if (!a.Done) { Start(); return; } Decided?.Invoke(); Tell(Say(_who.Close.Contains(dead) ? $"words.thanks.{Turn(2)}" : "words.kept", Named(dead))); After(before); Start(); });
     }
 
     internal static string Forgives(ContentSet c, string called) => Ui.Word(c, "talk.amends.forgives", called);

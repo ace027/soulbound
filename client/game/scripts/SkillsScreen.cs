@@ -20,6 +20,10 @@ public partial class SkillsScreen : CanvasLayer
     private Control _card = null!;
 
     public event Action? Closed;
+    /// <summary>In a shared world the server moves a skill to a place on the bar, puts one to sleep or wakes it. The page shows it when the life comes back so. Null in the game played alone.</summary>
+    public Action<string, int>? Moves { get; init; }
+    public Action<string, bool>? Rests { get; init; }
+    internal void Take(LiveCombat fight) { _fight = fight; if (Picked is null) Lay(_told); }
     /// <summary>The buttons of the skills this life knows, by id.</summary>
     internal Dictionary<string, Button> Open { get; } = [];
     internal Button Back { get; private set; } = null!;
@@ -123,7 +127,8 @@ public partial class SkillsScreen : CanvasLayer
         } + why;
     }
 
-    private void Sleep() { if (_told is not { } id) return; if (_fight.Unplaced.Contains(id)) _fight.Arrange(id, Math.Min(_fight.Usable.Count, _fight.Places - 1)); else if (LiveCombat.IsCharge(id)) _fight.TakeOff(id); else _fight.Sleep(id, !_fight.Asleep(id)); Picked = null; Lay(id); }
+    private void Sleep() { if (_told is not { } id) return; if (_fight.Unplaced.Contains(id)) Move(id, Math.Min(_fight.Usable.Count, _fight.Places - 1)); else if (Rests is { } rests) rests(id, LiveCombat.IsCharge(id) || !_fight.Asleep(id)); else if (LiveCombat.IsCharge(id)) _fight.TakeOff(id); else _fight.Sleep(id, !_fight.Asleep(id)); Picked = null; Lay(id); }
+    private bool Move(string what, int to) { if (Moves is not { } moves) return _fight.Arrange(what, to); moves(what, to); return true; }
 
     /// <summary>The first press picks a skill up. The second one lets it change places with another.</summary>
     private void Press(string id)
@@ -131,7 +136,7 @@ public partial class SkillsScreen : CanvasLayer
         if (Picked is not { } first) { Picked = id; Lay(id); return; }
         Picked = null; List<string> order = [.. _fight.Usable, .. _fight.Unplaced]; int a = order.IndexOf(first), b = order.IndexOf(id);
         // One of the two has to be on the bar. Of two that aren't, the second is simply the new choice.
-        if (a != b && !(b < _fight.Places && !_fight.Unplaced.Contains(id) ? _fight.Arrange(first, b) : _fight.Arrange(id, a))) Picked = id;
+        if (a != b && !(b < _fight.Places && !_fight.Unplaced.Contains(id) ? Move(first, b) : Moves is null || a < _fight.Places && !_fight.Unplaced.Contains(first) ? Move(id, a) : false)) Picked = id;
         Lay(first == id || Picked is not null ? id : first);
     }
 }

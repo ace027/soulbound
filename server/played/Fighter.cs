@@ -3,7 +3,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Say, Arrange, Sleep, Weave }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
 /// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
@@ -354,6 +354,10 @@ public sealed class Fighter : IRival
             case Press.Gather: var picks = _region.Grounds.Gather(this, p.Other); if (picks == ItemUse.Done) { _handsAt = At; _swing = null; _strike = null; } Says(p, (int)picks); break;
             case Press.PickUp: Says(p, (int)_region.Grounds.PickUp(this, p.Other)); break;
             case Press.Work: Says(p, (int)_region.Grounds.Work(this, p.Skill, p.Which.Count)); break;
+            case Press.Arrange: worked = Changes(Fight.Arrange(p.Skill, p.Other)); break;
+            case Press.Sleep: worked = Changes(LiveCombat.IsCharge(p.Skill) ? Fight.TakeOff(p.Skill) : Fight.Sleep(p.Skill, p.Other != 0)); break;   // a weapon's spell is taken off the bar
+            case Press.Weave: worked = Life.Content.Skills.ContainsKey(p.Skill) && Changes(Fight.Weave(p.Skill)); break;
+            case Press.Say: _region.Folk.Say(this, p); break;
             case Press.Rest: if (p.Other != 2) Fight.StopGathering(); if (p.Other != 1) Fight.StopWork(); break;
             case Press.Evolve: worked = MayChange; if (worked) { Do(() => worked = Fight.Evolve(p.Skill) is not null); if (worked) { _becomesUntil = _region.Now + BecomesSeconds; _becomesAt = At; _region.Evolved(this); } } break;
             case Press.LetGo: Fight.LetGo(); break;
@@ -378,6 +382,9 @@ public sealed class Fighter : IRival
 
     /// <summary>What came of something done with things. The page it was done on waits for this.</summary>
     private void Says(Input p, int came) => _region.Tell(this, new Event(EventKind.Answer, p.Number, came, (int)p.What));
+
+    /// <summary>Something in the life is as its player wished. Their page shows it when they hear of the life.</summary>
+    private bool Changes(bool done) { if (done) _region.Tell(this, new Event(EventKind.Life, 0)); return done; }
 
     private bool Handles(Func<ItemUse> what) { var came = ItemUse.NotHere; Do(() => came = what()); if (came == ItemUse.Done) { _handsAt = At; _swing = null; _strike = null; } return came == ItemUse.Done; }
 

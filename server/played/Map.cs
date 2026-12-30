@@ -12,6 +12,8 @@ public sealed record BodyNumbers(float Run, float Sprint, float Gravity, float J
 }
 
 public sealed record Home(string Kind, Vector2 At);
+/// <summary>Three places of one of the named people (x, z and which way they look, in degrees), and the ways between them.</summary>
+public sealed record Daily(string Id, Vector3 Day, Vector3 Evening, Vector3 Night, Vector2[][] Ways);
 
 /// <summary>Angles and directions on the ground, as the game has them: x and z, and a yaw of 0 looks along z.</summary>
 public static class Flat
@@ -56,6 +58,8 @@ public sealed record Map
     public Growth[] Growing { get; init; } = [];
     public Workplace[] Stations { get; init; } = [];
     public Stall[] Stalls { get; init; } = [];
+    /// <summary>The named people, in the order of their turns, and where each of them is by day, in the evening and at night.</summary>
+    public Daily[] People { get; init; } = [];
     /// <summary>x, z and radius of everything solid.</summary>
     public Vector3[] Solid { get; init; } = [];
 
