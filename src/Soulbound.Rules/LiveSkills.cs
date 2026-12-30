@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
 public sealed record Technique(string Id, double Seconds)
@@ -9,6 +9,8 @@ public sealed record Technique(string Id, double Seconds)
     internal bool Landed { get; set; }
     internal double ReadyAt { get; init; }
     internal double Began { get; init; }
+    /// <summary>The place on the bar of the item it comes from, or null for a skill of the player's own.</summary>
+    public string? Charge { get; internal init; }
     /// <summary>What an overload makes of a spell's power.</summary>
     internal double Times { get; set; } = 1;
     /// <summary>It landed as a critical hit.</summary>
@@ -27,23 +29,27 @@ public sealed partial class LiveCombat
     private readonly Dictionary<Foe, double> _shaken = [];
     private double _cryUntil;
 
-    /// <summary>The active skills within reach in a fight. A spell still being learned always has the last place, so it can be practised.</summary>
+    /// <summary>The active skills within reach in a fight. A spell still being learned always has the last place, so it can be practised. An item that holds a weave is among them only where the player put it.</summary>
     public IReadOnlyList<string> SkillBar => [.. Usable.Take(Places), .. Learning is { } id ? [id] : Array.Empty<string>()];
 
     /// <summary>Every active skill this life can use, the ones on the bar first: in the order the player chose, then in the order they were earned.</summary>
-    public IReadOnlyList<string> Usable => [.. Life.BarOrder.Where(id => Life.Skills.ContainsKey(id) && WorksHere(id) && !Asleep(id)), .. Life.Skills.Keys.Where(id => WorksHere(id) && !Asleep(id) && !Life.BarOrder.Contains(id))];
+    public IReadOnlyList<string> Usable => [.. Life.BarOrder.Where(id => IsCharge(id) ? HoldsWeave(id) : Life.Skills.ContainsKey(id) && WorksHere(id) && !Asleep(id)), .. Life.Skills.Keys.Where(id => WorksHere(id) && !Asleep(id) && !Life.BarOrder.Contains(id))];
     /// <summary>The places the player can fill.</summary>
-    public int Places => Learning is null ? SkillSlots : SkillSlots - 1;
+    public int Places => SkillSlots - (Learning is null ? 0 : 1);
 
     /// <summary>Put a skill in a place on the bar, from 0. What was there takes the place it came from, on the bar or off it. Only in peace.</summary>
     public bool Arrange(string id, int place)
     {
-        var order = Usable.ToList(); var from = order.IndexOf(id);
+        var order = Usable.ToList(); if (Unplaced.Contains(id)) order.Add(id); var from = order.IndexOf(id);
         if (!AtPeace || from < 0 || place < 0 || place >= Math.Min(Places, order.Count)) return false;
         (order[from], order[place]) = (order[place], order[from]);
+        for (var i = order.Count - 1; i >= Places; i--) if (IsCharge(order[i])) order.RemoveAt(i);   // an item off the bar waits until it is put there again
         Life.BarOrder.Clear(); Life.BarOrder.AddRange(order);
         return true;
     }
+
+    /// <summary>Take an item's spell off the bar. What comes after it moves up. Only in peace.</summary>
+    public bool TakeOff(string charge) => AtPeace && IsCharge(charge) && Life.BarOrder.Remove(charge);
 
     /// <summary>The strike the player is making, if any.</summary>
     public Technique? CurrentTechnique { get; private set; }
@@ -60,21 +66,27 @@ public sealed partial class LiveCombat
     /// <summary>Use a skill. <paramref name="reached"/> is who a strike is meant for, or who can hear a cry: the caller knows what stands in between. Nothing is spent unless it starts.</summary>
     public SkillUse StartSkill(string id, IReadOnlyCollection<Foe> reached)
     {
-        if (!Life.Skills.ContainsKey(id) && id != Learning || !WorksHere(id) || Asleep(id)) return SkillUse.NotKnown;
-        if (IsWoven(id)) return StartWeave(id);
+        if (IsCharge(id)) return StartCharge(id, reached);
+        return !Life.Skills.ContainsKey(id) && id != Learning || !WorksHere(id) || Asleep(id) ? SkillUse.NotKnown : Begin(id, reached, null);
+    }
+
+    /// <param name="charge">The place on the bar of the item that this comes from. It costs a charge, and nothing else.</param>
+    private SkillUse Begin(string id, IReadOnlyCollection<Foe> reached, string? charge)
+    {
+        if (IsWoven(id)) return StartWeave(id, charge);
         if (Deep && (LeapMeters(id) > 0 || WeaponUseless && _c.Skills[id].System == "will" && IsStrike(id))) return SkillUse.InWater;   // a leap needs ground under the feet
         if (id == TacticalRetreat) return Retreat();
         if (id == GustStep) return Gust();
         if (id == ManaShield) return RaiseShield();
         if (id == ShadowMeld) return Meld();
-        if (LeavesTrail(id)) return LayTrail(id);
+        if (LeavesTrail(id)) return LayTrail(id, charge);
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
         // A cry shakes those already fighting. It never wakes anyone.
         var foes = reached.Where(f => f.Alive && (id != BattleCry || _foes.Contains(f))).ToList();
         if (foes.Count == 0) return SkillUse.NoTarget;
-        if (!CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
+        if (charge is null && !CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
-        DoesHarm(); LowerGuard(); Pay(id); CurrentSwing = null; BeginBlow(); var times = CastEnds(id); if (times <= 0 || Fallen) return SkillUse.CameApart;
+        DoesHarm(); LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; BeginBlow(); var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart;
         var seconds = (id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id)) / _own.Acts(Status);
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
@@ -82,8 +94,8 @@ public sealed partial class LiveCombat
             _cryUntil = Time + Live.BattleCryLastsSeconds; foreach (var f in foes) { _shaken[f] = _cryUntil; f.ShakenUntil = Math.Max(f.ShakenUntil, FoesTime + Live.BattleCryLastsSeconds); }   // again renews it, and never adds up
             CountUse(id);
         }
-        else if (IsFlare(id)) Flare(id, foes, times);
-        else CurrentTechnique = new Technique(id, seconds) { Times = times };
+        else if (IsFlare(id)) Flare(id, foes, times, charge is not null);
+        else CurrentTechnique = new Technique(id, seconds) { Times = times, Charge = charge };
         return SkillUse.Started;
     }
 
@@ -95,23 +107,23 @@ public sealed partial class LiveCombat
     {
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsWoven(strike.Id) || Time > _busyUntil) return 0;
         strike.Landed = true; StrikeThrew = 0; Join(foe); if (GoesWide(_own)) return 0;
-        var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? PowerOfSpell(skill) * strike.Times : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
+        var fromItem = strike.Charge is not null; var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? PowerOfSpell(skill, fromItem) * strike.Times : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
         var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace, critical: strike.Critical); strike.Critical = CriticalBlow;
-        CountUse(strike.Id, !foe.Alive); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
-        if (spell) _result.UsedMagic = true; if (Staggers(strike.Id)) StrikeThrew = Throw(foe);
+        Used(strike.Id, fromItem, !foe.Alive); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
+        if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe);
         return damage;
     }
 
     /// <summary>Light bursts from the player over everyone near.</summary>
-    private void Flare(string id, IReadOnlyList<Foe> foes, double times)
+    private void Flare(string id, IReadOnlyList<Foe> foes, double times, bool fromItem)
     {
-        var skill = _c.Skills[id]; times *= PowerOfSpell(skill); var plan = PlanOf(skill); var each = Grown(id) is null ? skill.Power!.Value : plan.AtOnce; CountUse(id); if (Mirrors) return;
-        foreach (var foe in foes) { Join(foe); _result.UsedMagic = true; if (GoesWide(_own)) continue; var damage = Deal(foe, each * times * plan.Against(foe.Def.Tags), foe == foes[0] ? 1 : 0, physical: false); Flared?.Invoke(foe, damage); SpellTouches(foe, plan, times, damage); }
+        var skill = _c.Skills[id]; times *= PowerOfSpell(skill, fromItem); var plan = PlanOf(skill); var each = Grown(id) is null ? skill.Power!.Value : plan.AtOnce; Used(id, fromItem); if (Mirrors) return;
+        foreach (var foe in foes) { Join(foe); MagicDone(fromItem); if (GoesWide(_own)) continue; var damage = Deal(foe, each * times * plan.Against(foe.Def.Tags), foe == foes[0] ? 1 : 0, physical: false); Flared?.Invoke(foe, damage); SpellTouches(foe, plan, times, damage); }
     }
     /// <summary>A flare hurt a foe.</summary>
     public event Action<Foe, double>? Flared;
     /// <summary>How far from the player a flare or a cry reaches.</summary>
-    public double ReachOf(string id) => id switch { BattleCry => Live.BattleCryMeters, LightFlare => Live.LightFlareMeters, _ => IsFlare(id) ? Grown(id)!.Skill.AreaMeters : 0 };
+    public double ReachOf(string id) => SkillOf(id) switch { BattleCry => Live.BattleCryMeters, LightFlare => Live.LightFlareMeters, _ => IsFlare(id) ? Grown(id)!.Skill.AreaMeters : 0 };
 
     /// <summary>All the Will the meter holds, for the tests.</summary>
     public void FillWill() => Will = MaxWill;

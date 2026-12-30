@@ -36,7 +36,7 @@ public class DriftTests
     [Fact]
     public void TheHourRunsOutWhilePlayingAndWhileAway()
     {
-        var (t, s) = Set(); var ada = Enter(t, s); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; Fall(f); Run(t, s, 2); t.Leave(ada); Assert.True(Run(t, s, 3, () => f.Gone)); t.Time.Skipped += 3700;
+        var (t, s) = Set(); var ada = Enter(t, s); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; Fall(f); Run(t, s, 2); t.Leave(ada); Assert.True(Run(t, s, 13, () => f.Gone)); t.Time.Skipped += 3700;
         var back = t.Sit("x", "human", 6, true, Ada); var stood = false; Assert.True(Run(t, s, 5, () => { stood |= t.Host.Last?.Fighters.Length > 0; return back.Link.Over is not null; })); Assert.False(stood); Assert.Equal(0, s.Soul(Ada).Lives);
         Assert.True(Run(t, s, 5, () => back.Link.Ready)); Assert.Equal(1, s.Soul(Ada).Lives);
         var g = t.Region.Fighters.Single(x => x.Here); Fall(g); back.Bot.LetsGoAfter = null; Run(t, s, 2); typeof(LiveCombat).GetMethod("PassedWhileAway")!.Invoke(g.Fight, [3590.0]); Assert.True(Run(t, s, 12, () => back.Link.Over is not null));

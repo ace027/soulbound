@@ -101,6 +101,7 @@ public partial class Main : Node3D
             if (arg == "--growth") _tryGifts = _tryGrowth = true;
             if (arg.StartsWith("--growth-shots=")) { _growthShots = arg[15..]; _tryGifts = _tryGrowth = true; }
             if (arg.StartsWith("--mending-shots=")) { _mendingShots = arg[16..]; _tryGifts = _tryMending = true; }
+            if (arg == "--enchanting") _tryGifts = _tryEnchanting = true; if (arg.StartsWith("--enchanting-shots=")) { _enchantingShots = arg[19..]; _tryGifts = _tryEnchanting = true; }
             if (arg == "--items") _tryGifts = _tryItems = true;
             if (arg == "--traps") _tryGifts = _tryTraps = true;
             if (arg.StartsWith("--trap-shots=")) { _trapShots = arg[13..]; _tryGifts = _tryTraps = true; }
@@ -159,7 +160,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryGrowth) TryGrowth(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_journey > 0) TryJourney(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryFolk) TryFolk(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_tryBoats) TryBoats(); else if (_tryBosses is not null) TryBosses(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryGrowth) TryGrowth(); else if (_tryEnchanting) TryEnchanting(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_journey > 0) TryJourney(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryFolk) TryFolk(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_tryBoats) TryBoats(); else if (_tryBosses is not null) TryBosses(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -270,6 +271,7 @@ public partial class Main : Node3D
         if (want.Beasts) { OpenBeasts(); if (_tending is not null) return; }
         if (Sails(dt)) return;
         if (want.Ride) CallMount();
+        if (_enchant is not null) { _enchant.Step(dt); want = new Intent { Aim = want.Aim }; }
         if (_craft is not null) { _craft.Step(dt); want = new Intent { Aim = want.Aim }; }   // the world goes on, but the keys belong to the page
         if (want.Evolve) { OpenTree(); if (_tree is not null) return; }
         if (_bot is not null && _fight.Gift is { Active: true } && _fight.Time > _botGiftAt) { want.Gift = true; _botGiftAt = _fight.Time + 5; }
@@ -366,7 +368,7 @@ public partial class Main : Node3D
 
     private void OnRefused(SkillUse why)
     {
-        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes or SkillUse.NotReady or SkillUse.InFight or SkillUse.TooBright or SkillUse.InWater) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NotEnoughMotes => "skill.no_motes", SkillUse.NotReady => "skill.not_ready", SkillUse.InFight => "skill.in_fight", SkillUse.TooBright => "skill.too_bright", SkillUse.InWater => "skill.in_water", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
+        if (why is SkillUse.NotEnoughWill or SkillUse.NoTarget or SkillUse.NotEnoughMotes or SkillUse.NotReady or SkillUse.InFight or SkillUse.TooBright or SkillUse.InWater or SkillUse.NoCharge or SkillUse.ItemBroken) _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word(why switch { SkillUse.NoTarget => "skill.no_target", SkillUse.NotEnoughMotes => "skill.no_motes", SkillUse.NotReady => "skill.not_ready", SkillUse.InFight => "skill.in_fight", SkillUse.TooBright => "skill.too_bright", SkillUse.InWater => "skill.in_water", SkillUse.NoCharge => "skill.no_charge", SkillUse.ItemBroken => "skill.item_broken", _ => "skill.no_will" }), new Color("d5def2"), 0.45f);
     }
 
     private void OnAttacked(Creature by, Blow blow)
@@ -514,6 +516,7 @@ public partial class Main : Node3D
         if (_tending is not null) { BeastsInput(e); return; }
         if (_quests is not null) { QuestInput(e); return; }
         if (_map is not null) { MapInput(e); return; }
+        if (_enchant is not null) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) CloseEnchanting(); return; }
         if (_craft is not null) { CraftInput(e); return; }
         if (_chat is not null && ChatInput(e)) return;
         switch (e)

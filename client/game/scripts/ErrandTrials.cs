@@ -8,7 +8,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--join" with "--play" and "--errands": buys, sells, lays down, gathers and cooks in a world that a server decides, with the page's real buttons. See run-errands-test.py beside the server.</summary>
+/// <summary>"--join" with "--play" and "--errands": buys, sells, lays down, gathers, cooks and sets a spell into a sword in a world that a server decides, with the page's real buttons. See run-errands-test.py beside the server.</summary>
 public partial class Main
 {
     private Func<Intent>? _errand;
@@ -55,6 +55,16 @@ public partial class Main
             await Once(new Intent { Use = true }); Check("its page opens", _craft is not null); if (_craft is null) return; var dish = _craft.Open.First(o => _fight.CanMake(o.What) is WorkUse.Ready).What; var raw = dish.Takes.Select(t => Has(t.Id)).ToList(); Press(_craft.Open.First(o => o.What == dish).On, dish.Id); Press(_craft.Actions.GetValueOrDefault("one"), "one");
             await Wait(1.5); Check($"a {dish.Id} is on the fire: {_fight.WorkShare(dish) * 100:0}%", _fight.Work == dish && _fight.WorkShare(dish) > 0); Check("and it gets done", await Until(() => _made == 1, dish.Minutes * 60 + 3)); await Wait(0.5); Check($"it took one of each: {_craft?.Told}", dish.Takes.Select(t => Has(t.Id)).SequenceEqual(raw.Zip(dish.Takes, (n, t) => n - t.Count)) && _fight.Work is null);
             if (_craft?.Actions.GetValueOrDefault("one") is { } again) { Press(again, "one"); await Wait(2); CloseCraft(); var at = _player.Position; await Walk(at + (at - fire.At) with { Y = 0 } * 3, 0.5f, 4); Check("walking away leaves it", _fight.Work is null && _fight.WorkShare(dish) > 0 && _made == 1); } else Check("a second one could be made", false);
+        }
+        else if (asked == "forge")
+        {
+            // The sword holds a spell already. One charge is used and filled again, then another spell takes its place.
+            var charges = () => Own().Main?.In?.Weave?.Charges ?? 0; var full = charges(); Check($"the weapon holds a spell: {full} charges", full > 1 && _fight.SkillBar[0] == LiveCombat.MainCharge); await Once(new Intent { Skill = 1 }); Check("one is used", await Until(() => charges() < full - 0.5, 4)); await Until(() => _fight.AtPeace, 20);
+            await Once(new Intent { Bag = true }); Pick(Things.Name(_content, Own().Main!)); Do("fill"); Check($"and filled from their own motes: {charges():0.#}", await Until(() => charges() > full - 0.5)); CloseBag();
+            var forge = _stations.All.Where(s => s.Id == Crafting.Forge).MinBy(s => s.At.DistanceTo(_player.Position))!; Check("they walk to the forge", await Walk(forge.At, 1.8f)); await Once(new Intent { Use = true }); Press(_craft?.Enchant, "the way to the page"); Check("its page opens", _enchant is not null && _craft is null); if (_enchant is null) return;
+            var spell = _fight.Life.Skills.Keys.First(id => _content.WeaveOf(id) is not null); var had = Has("shard"); void Begin() { Press(_enchant!.Open.GetValueOrDefault($"spell:{spell}"), spell); Press(_enchant.Open.GetValueOrDefault("crystal:shard"), "a shard"); Press(_enchant.Begin, "begin"); }
+            Begin(); await Wait(3); Check($"the work goes on: {_fight.EnchantingShare * 100:0.0}%", _fight.EnchantingShare > 0.01); Press(_enchant.Begin, "stop"); await Wait(0.5); Check("it can be stopped", _fight.Enchanting is null); Begin(); await Wait(1);
+            Check($"it gets done: {_enchant?.Told}", await Until(() => _fight.Enchanting is null, _content.Imbuing.Enchanting.Minutes * 60 + 3)); await Wait(0.5); Check($"{spell} is in the weapon, and one shard is gone", Own().Main!.In!.Weave!.Skill == spell && charges() == _content.Imbuing.Enchanting.ChargesUntaught && Has("shard") == had - 1); CloseEnchanting();
         }
         else
         {

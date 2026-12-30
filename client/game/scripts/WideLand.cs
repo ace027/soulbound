@@ -17,6 +17,8 @@ public sealed class WideLand
     public SeedLand Shape { get; }
     public SeededWorld World => Shape.World;
     public WorldGround Earth => Shape.Earth;
+    /// <summary>Whether a leyline runs this near to a place of the game.</summary>
+    public bool OnLeyline(float x, float z, double near) { var (wx, wz) = There(x, z); return Earth.OnLeyline(wx, wz, near); }
     /// <summary>Who stands where, and what grows where.</summary>
     public WorldLife Life { get; }
     public float Sea => Shape.Sea;

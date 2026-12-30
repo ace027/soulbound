@@ -1,9 +1,10 @@
 using System.Numerics;
+using Soulbound.Accounts;
 using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
@@ -36,8 +37,8 @@ public readonly record struct Event(EventKind Kind, int Who, float A = 0, float 
 public sealed class PlayedRegion
 {
     public const double Seconds = 0.05;
-    /// <summary>How long a body stays in a fight after its player's connection is lost.</summary>
-    public const double AdriftSeconds = 60;
+    /// <summary>How long a body stays after its player's connection is lost: in a fight, and in peace. In a town or at a shrine it leaves at once.</summary>
+    public const double AdriftSeconds = 60, PeaceSeconds = 10;
     /// <summary>The seed the game gives its world.</summary>
     public const ulong WorldSeed = 1;
     private readonly RegionDef _place;
@@ -56,7 +57,13 @@ public sealed class PlayedRegion
     public Grounds Grounds { get; }
     private readonly WorldClock _clock;
     /// <summary>The same hour the players' games show.</summary>
-    public bool Night => _clock.At(Now).Night;
+    public bool Night => _clock.At(Age + Now).Night;
+    /// <summary>How old this world was when the region began, in seconds. It has gone on in real time ever since it was made, whether a server ran or not.</summary>
+    public double Age { get; private set; }
+    /// <summary>Beaten creatures stay away as long as the rules of the world say, and come back sooner where many fight. Without this they are soon back, for tests with one or two players.</summary>
+    public bool RealReturns { get; init; }
+    /// <summary>Whoever hasn't pressed anything for so long is signed out.</summary>
+    public double IdleSeconds { get; init; } = 60 * 60;
     /// <summary>Real minutes in a day of the world.</summary>
     internal double DayMinutes => Content.Config.Assumed.LiveWorld.DayMinutes;
     /// <summary>Whether it is dark there: at night, away from lamps and the shrine.</summary>
@@ -92,6 +99,8 @@ public sealed class PlayedRegion
     /// <summary>A life that begins or goes on here belongs to this place.</summary>
     internal void Settle(LifeState life) { life.CurrentRegion = _place.Id; life.VisitedRegions.Add(_place.Id); }
 
+    /// <summary>"held:ember_bolt" sets that spell into the weapon, on the first place of the skill bar.</summary>
+    public const string Held = "held:";
     public LifeState NewLife(string race)
     {
         var life = LifeEngine.Create(Content, Content.Races[race], 0);
@@ -103,7 +112,8 @@ public sealed class PlayedRegion
             else if (Content.Birthrights.TryGetValue(id, out var born) && born.Playable) life.Birthright = new BirthrightState { Id = id };
             else if (Content.Materials.TryGetValue(id, out _)) life.Belongings.Goods[id] = 5;
             else if (Outfit.FirstWeapons(Content).Find(g => g.Kind == id) is { } weapon) life.Belongings.Main = weapon;
-            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use or first weapon");
+            else if (id.StartsWith(Held) && Content.WeaveOf(id[Held.Length..]) is not null) { Imbued.Give(life.Belongings.Main!, id[Held.Length..], "crystal", Content.Imbuing.Enchanting.Charges); life.BarOrder.Insert(0, LiveCombat.MainCharge); }
+            else throw new ArgumentException($"{id} is no skill, birthright, material, thing to use, first weapon or \"held:\" with a spell");
         return life;
     }
 
@@ -134,6 +144,14 @@ public sealed class PlayedRegion
     /// <summary>Somebody whose body has left the world won't be back with this one: everything of theirs is written down.</summary>
     internal void Free(Fighter f) { foreach (var key in _wounds.Keys.Where(k => k.Item2 == f).ToList()) _wounds.Remove(key); f.Fight.Alone(); f.Gone = true; }
 
+    /// <summary>The world as it was last kept, and what has happened by itself since. Before the first update.</summary>
+    internal void Wake(HeldWorld world, DateTime now) { Age = Math.Max(0, (now - world.Born).TotalSeconds); Grounds.Wake(world.Finds, now); if (world.State is not null) Worlds.Read(this, world.State, now); }
+    /// <summary>The world as it is now, for the database.</summary>
+    internal byte[] Kept(DateTime now) => Worlds.Write(this, now);
+    /// <summary>Somebody has taken something that is there once in this world: its place, and in how many seconds it is back. Their soul and the world have to be written down together.</summary>
+    internal event Action<Fighter, string, double>? Took;
+    internal void Takes(Fighter f, string place, double backIn) => Took?.Invoke(f, place, backIn);
+
     /// <summary>The soul as it is now, for the database.</summary>
     internal byte[] Stays(Fighter f, DateTime now) => Stay.Write(_place.Id, f, now);
 
@@ -145,7 +163,7 @@ public sealed class PlayedRegion
         Snares.Step(); Grounds.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
-        foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves(AdriftSeconds)) f.Leave();
+        foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();
     }
 
     // ---- blows ---------------------------------------------------------------------------
