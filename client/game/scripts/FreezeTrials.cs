@@ -19,14 +19,15 @@ public partial class Main
     {
         var bad = 0; void Check(string what, bool good) { if (!good) bad++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
         static AnimationPlayer Clips(Actor a) => (AnimationPlayer)a.FindChild("AnimationPlayer", true, false);
-        // One frame: the world moves, then Godot moves the pictures.
-        async Task Step(Intent want) { _fight.Life.Hp = Math.Max(_fight.Life.Hp, LifeEngine.Derive(_fight.Life).MaxHp * 0.9); Tick(Beat, want); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        Creature? one = null;
+        // One frame: the world moves, then Godot moves the pictures. Others of its camp stay out of it, because a blow of theirs would stop the picture as well.
+        async Task Step(Intent want) { if (one is not null) foreach (var c in _creatures) if (c != one && c.Angry) c.Forget(); _fight.Life.Hp = Math.Max(_fight.Life.Hp, LifeEngine.Derive(_fight.Life).MaxHp * 0.9); Tick(Beat, want); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         async Task<bool> Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null) { for (var t = 0f; t < seconds; t += Beat) { await Step(want?.Invoke() ?? new Intent()); if (until?.Invoke() == true) return true; } return until is null; }
         int Slot(string id) => _fight.SkillBar.ToList().IndexOf(id) + 1;
         async Task<Creature> Against(Kind kind, float gap)
         {
             foreach (var c in _creatures) c.Forget(); await Run(0.8f); _fight.Advance(30); _fight.FillWill(); _fight.Life.Motes = _fight.MaxMotes;
-            var foe = _creatures.First(c => c.Kind == kind && c.Room < 0 && c.Solid); Stand(foe.Position + new Vector3(0, 0, -gap), 0); foe.Foe.Hp = 5000; foe.Provoke(); await Run(0.05f); return foe;
+            var foe = _creatures.First(c => c.Kind == kind && c.Room < 0 && c.Solid); Stand(foe.Position + new Vector3(0, 0, -gap), 0); foe.Foe.Hp = 5000; one = foe; foe.Provoke(); await Run(0.05f); return foe;
         }
         // From the blow on: how many frames each side stands still, and whether the clock kept going. Whoever recoils spends two of them on that, and a creature that starts its next move is free at once.
         async Task Watch(string what, Creature foe, float seconds, bool both)

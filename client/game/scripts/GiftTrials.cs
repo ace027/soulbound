@@ -288,7 +288,7 @@ public partial class Main
             var q = Branch(_fight.Life); await Decide(q); _talk!.Choices["end.tell"].EmitSignal(BaseButton.SignalName.Pressed); CloseTalk(); await Run(0.1f); OpenQuests(QuestScreen.Shows.Held); void Picks(string what) { if (_quests!.Choices.GetValueOrDefault(what) is { } b) b.EmitSignal(BaseButton.SignalName.Pressed); else Check($"{what} is there, not only {string.Join(", ", _quests.Choices.Keys)}", false); }
             if (!_quests!.Choices.ContainsKey("undo")) Picks(q.Id); Picks("undo"); Picks("undo"); CloseQuests(); Check($"takes the choice back, and stands at the branch again: {Quests.Choosing(_fight.Life, q)}", Quests.Choosing(_fight.Life, q)); await Decide(q); Check("and may choose anew", _talk!.Choices.ContainsKey("end.hide")); CloseTalk();
         }
-        if (await Awake("beast_friend")) { await Open(60, 40, 0); await Run(3); Check($"{_beasts.Count} beast walks along: {string.Join(", ", _beasts.Select(b => b.Beast.Kind))}", _beasts.Count == 1); }
+        if (await Awake("beast_friend")) { await Open(60, 40, 0); await Run(3); Check($"{_beasts.Count} beast walks along: {string.Join(", ", _beasts.Select(b => b.Beast).OfType<TamedBeast>().Select(b => b.Kind))}", _beasts.Count == 1); }
         if (await Awake("grudgebearer")) { await Beside(Kind.Boar, 3); await Run(20, until: () => _blows.GetValueOrDefault(BlowOutcome.Hit) > 0, heal: true); await Run(0.1f, () => new Intent { Gift = true }); await Run(0.2f); Check($"the way to the grudge: {_hud.Way}", _hud.Way.Contains("grudge")); }
         GD.Print(bad == 0 ? "Every birthright works." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);
     }

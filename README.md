@@ -185,13 +185,14 @@ Both are in the played game, see `client/game/README.md`. The simulator uses nei
 - **In the played game** `LiveImbuing.cs` does it: `StartEnchanting` for the work, `RefillCharge` for the motes. What is in an item is in `Gear.In`, so it is saved with it and goes where it goes. In a shared world both are chores (`LiveChores.cs`), and the server says when the work is done.
 - **Runes** are carved with `StartCarving`, practiced with `StartPractice`. Only a Runesmith can yet: the skill Runecraft is learned from books, which are not in the game, and still needs its entry in a skills file.
 
-## Golems (rules only)
+## Golems
 
-Nothing in the played game or the simulator uses these yet. The numbers are first values that nobody has played, in `data/golems.json`.
+The played game uses these (`client/game/README.md`, "Golems"), the simulator doesn't. The numbers are first values, in `data/golems.json`.
 
 - `Golems.cs`: one `Golems` for a life. `CanBuild` and `Build` make one, `Refuel`, `Mend` and `Relight` look after it, `Share`, `Blow`, `MaxHp` and `Defends` say what it does in a fight, `Within` says who comes along into a dungeon.
-- Beasts and golems share their places. The table in `golems.json` repeats the two taming skills of `spec.taming.bonds`, and the validator refuses it when they differ.
-- **For whoever connects this:** save `GolemRecord` with the life. `Pack` counts only beasts, so its room, power and health have to come from `Golems.Places` and `Golems.Share` for someone who has golems. A golem follows every other rule for companions. The skills Golem Craft and Golem Lord still need their entries, and their deed reads `GolemRecord.Built`. Measure golems in the dungeon first, as was done for beasts.
+- Beasts and golems share their places and are both a `Follower`. `Pack` holds them together and answers for both: who walks along, who fights, how strong each is. The table in `golems.json` repeats the two taming skills of `spec.taming.bonds`, and the validator refuses it when they differ.
+- **Golem Craft and Golem Lord** are not learned like others: Golem Craft is a fusion of Smithing or Carpentry with Enchanting (`data/growth.json`), and Golem Lord's deed asks for Golem Craft first. `GolemRecord` is saved with the life.
+- **Not on the shared server yet,** as companions and mounts. There nothing is offered that would build one.
 - Practice runes are `Imbuing.Practice`. The deed "carve 20 runes" is `ImbuedItems.Carved` and `Practiced` together.
 
 ## Battle Will: techniques, Surge, pressure
@@ -309,7 +310,7 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 **Connected: senses for the way (7).** Keen Eye, True Sight, Scent Tracking, Appraisal, Weather Sense, Pathfinding and Foraging, in `LiveWays.cs`, with their numbers in `assumed.ways`. Tracks are in `Tracks.cs` of Soulbound.World.
 
 - **Hidden things** are the one spot of something rare in a land and the traps of others. A sign says that something is there, never what. A spot counts once in a life, and of the traps that the same foes keep two in an in-game day. Secrets of a land will count once they can be found in the game.
-- **Tracks:** a beast that ran away leaves footprints for 100 s that anybody sees from 15 m. A nose also follows the freshest other trail. A trail counts when at least 30 m of it were followed to the end, once for each beast, and only for a beast of at least the player's level minus 5.
+- **Tracks:** a beast that gives up a chase and goes home, or that ran away, leaves footprints for 100 s that anybody sees from 15 m. A nose also follows the freshest other trail. A trail counts when at least 30 m of it were followed to the end, or 15 m of one that leads home, because a beast gives up 24 to 33 m from there. It counts once for each beast until it was beaten and has returned, and only for a beast of at least the player's level minus 5.
 - **Reading a thing** counts for each kind in each quality once in an in-game day. On a server the thing has to be there: in the bag, or on an open stall that the player stands at. The answer is only yes or no.
 - **Weather Sense** shows the next changes on the map. A change counts on the way, after 200 m under the open sky.
 - **Pathfinding** shows points without a name. It never shows a lair, a rift, a secret, the one spot of something rare, or a way that leads to one.
@@ -349,7 +350,7 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 | Ranger | a blow under the open sky |
 | Keen Eye | a hidden thing came in sight, or a trap |
 | True Sight | the same, or a hidden creature |
-| Scent Tracking | the tracks of a beast that ran away, followed to their end |
+| Scent Tracking | the tracks of a beast that went home after a chase or ran away, followed to their end |
 | Appraisal | the tenth different thing read in an in-game day |
 | Weather Sense | the weather changed on the way |
 | Pathfinding | a place was found that it had shown |

@@ -76,12 +76,14 @@ public partial class Main
         try
         {
             var parts = what.Split(':'); float? seconds = parts.Length > 1 ? float.Parse(parts[1], CultureInfo.InvariantCulture) : null; var seat = int.Parse(Asked("--seat") ?? throw new ArgumentException("--seat=1 or --seat=2 says which of the two this is."));
+            if (Friendly.Contains(parts[0])) _content.Creatures[Kind.Boar.Id].Provoked = true;   // nobody has to sneak up to it
             _tryGifts = true; _playFor = 1e9; _bot = new Bot((ulong)(seat == 1 ? 3 : 8), good: parts[0] == "two-guard"); await Frame(); BeginTogether("the server");
-            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] switch { "two-steam" => ["ember_bolt", "tide_bolt"], "two-trade" => ["iron", "oak", "leather"], "two-weak" => ["weak_point"], _ => [] }, parts[0] switch { "two-gather" => new(-72, 103), "two-trade" => new(27.5f, 181), "two-turn" or "two-weak" => new(-18, -22), _ => null });
-            if (parts[0] == "two-gather") _errand = Picks(); if (parts[0] == "two-trade") _errand = seat == 1 ? Buys() : Forges(); _hurries = parts[0] != "two-reborn"; RenderingServer.RenderLoopEnabled = false; GetViewport().Disable3D = Rough > 1;
+            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!, parts[0] switch { "two-steam" => ["ember_bolt", "tide_bolt"], "two-trade" => ["iron", "oak", "leather"], "two-weak" => ["weak_point"], _ when Friendly.Contains(parts[0]) => ["animal_taming", "beast_master"], _ => [] }, parts[0] switch { "two-gather" => new(-72, 103), "two-trade" => new(27.5f, 181), "two-turn" or "two-weak" => new(-18, -22), _ when Friendly.Contains(parts[0]) => new(4, 41), _ => null });
+            if (parts[0] == "two-gather") _errand = Picks(); if (parts[0] == "two-trade") _errand = seat == 1 ? Buys() : Forges(); if (Friendly.Contains(parts[0])) _errand = seat == 1 ? Tames(parts[0]) : LooksOn(parts[0]); _hurries = parts[0] != "two-reborn"; RenderingServer.RenderLoopEnabled = false; GetViewport().Disable3D = Rough > 1;
             await (parts[0] switch
             {
                 "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-weak" => Both(seconds ?? 9, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 10, Falls()), "two-coin" => Both(seconds ?? 7, Wins()), "two-steam" => Both(seconds ?? 20, Steams()), "two-gather" => Both(seconds ?? 8, Peaceful()), "two-trade" => Both(seconds ?? 11, Peaceful()), "two-reborn" => Both(seconds ?? 20, LetsGo()),
+                "two-boar" => Both(seconds ?? 7, WithBoar(parts[0])), "two-feed" => Both(seconds ?? 10, WithBoar(parts[0])), "two-own" => Both(seconds ?? 7, WithBoar(parts[0])), "two-ride" => Both(seconds ?? 7, WithBoar(parts[0])), "two-friends" => Both(seconds ?? 5, WithBoar(parts[0]), aside: true),
                 "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true), "two-stand" => Both(seconds ?? 8, WhereTheyWere(), aside: true),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
@@ -103,7 +105,7 @@ public partial class Main
                 var may = region.Fighters.Count == 2 && stage(region, n < 0 ? -1 : n * dt); if (!pair.Roll && may) pair.Roll = true; if (!pair.Roll && pair.Now > 120) throw new TimeoutException("What this shot waits for never came."); pair.End = n >= frames - 1;
             }
             _filmed = pair.Rolls ? _filmed + dt : 0; StepTogether(dt); if (_hud is not null) { if (!_hud.Upright && size.X < size.Y * 1.3f) _hud.MakeUpright(); _hud.Visible = !aside; _camera.Fov = Lens(WideFov); }
-            if (aside && _knownFight is not null) LookAtBoth(Math.Max(0, n) / (float)frames);
+            if (_faces is { } yaw) _camera.Yaw = _facing = Mathf.LerpAngle(_firm ? _facing : _camera.Yaw, yaw, 1 - Mathf.Exp(-4 * dt)); if (aside && _knownFight is not null) LookAtBoth(Math.Max(0, n) / (float)frames);
             pair.Pass(dt); if (pair.Over) break;
             if (pair.Rolls) { n++; if (n == 0) { RenderingServer.RenderLoopEnabled = true; GetViewport().Disable3D = false; for (var i = 0; i < 4; i++) await Frame(); first = Engine.GetProcessFrames(); } if (every > 1) { RenderingServer.RenderLoopEnabled = n % every == 0; GetViewport().Disable3D = n % every > 2 && n % every < every - 2; } }
             await Frame();
@@ -225,12 +227,73 @@ public partial class Main
         };
     }
 
+    // ---- two players and one boar -------------------------------------------------------------------
+
+    private static readonly string[] Friendly = ["two-boar", "two-feed", "two-own", "two-ride", "two-friends"];
+    /// <summary>What the player of this game is waiting for before the film may begin is over.</summary>
+    private bool _ready;
+    /// <summary>Where the camera looks instead of ahead.</summary>
+    private float? _faces; private float _facing;
+    /// <summary>The camera keeps to that alone, wherever the player looks.</summary>
+    private bool _firm;
+
+    /// <summary>Both have food with them. What takes a minute happens before the film.</summary>
+    private Staging WithBoar(string what)
+    {
+        var at = -1.0; Beast? only = null; return (r, t) =>
+        {
+            Well(r); var tame = r.Fighters[0].Fight.Pack.All.Any(); foreach (var b in r.Beasts) if (b.Angry && b.Kind != Kind.Boar) b.Foe.Hp = 0; foreach (var f in r.Fighters) { f.Life.Belongings!.Goods["boar_meat"] = 3; if (what is not ("two-boar" or "two-feed")) f.Life.LifeLevel = tame ? 6 : 60; } only ??= r.Beasts.Where(b => b.Kind == Kind.Boar).MinBy(b => (b.At - new System.Numerics.Vector2(2, 53)).Length()); foreach (var b in r.Beasts) if (b.Kind == Kind.Boar && (tame || b != only)) b.Away();   // hardly any boar refuses somebody of that level
+            if (at < 0 && _ready && (what != "two-ride" || r.Fighters[0].Fight.Riding)) at = r.Now; return at >= 0 && r.Now > at + (what is "two-boar" or "two-feed" ? 0.5 : 5);
+        };
+    }
+
+    private Creature HerBoar => _creatures.Where(c => c.Kind == Kind.Boar && c.Foe.Alive && c.Visible).MinBy(c => c.Position.DistanceTo(_world.On(2, 53)))!;
+    private Vector3 At(float x, float z) => _world.On(x, z);
+
+    /// <summary>The first player: goes to the boar and feeds it, and walks or rides with it afterwards.</summary>
+    private Func<Intent> Tames(string what)
+    {
+        var asked = -1.0; var saddled = false; var called = false; var side = 0f; return () =>
+        {
+            _fight.Life.Belongings!.Goods["boar_meat"] = 3; var pack = _fight.Pack; var now = _link!.Time; var mine = pack.Companions.FirstOrDefault(); if (pack.All.Any()) _fight.Life.LifeLevel = 6;
+            if (mine is null && pack.Mount is null)
+            {
+                var boar = HerBoar; _faces = YawOf(Toward(boar.Position)) + 0.45f; if (what == "two-boar") { _ready = now > 2; return _filmed < 0.5f ? new Intent() : WalkTo(boar.Position, 0.55f, 3.6f); }
+                if (_fight.Courting is not null) return new Intent(); if (Gap(boar) > 1.7f) return WalkTo(boar.Position, 0.6f, 0.5f); _ready = what == "two-feed"; if (_ready && _filmed < 1.2f || now < asked + 2) return new Intent(); asked = now; return new Intent { Use = true };
+            }
+            if (what == "two-own") { _ready = true; _faces = 0.4f + _filmed * 0.05f; return _filmed < 0.3f ? new Intent() : new Intent { Move = new Vector3(0.12f, 0, -1).Normalized() * 0.6f }; }
+            if (what == "two-friends") { _ready = ((At(1.2f, 44) - _player.Position) with { Y = 0 }).Length() < 0.5f && Mine(mine!) is { } pet && pet.Position.DistanceTo(_player.Position) < 4; return WalkTo(At(1.2f, 44), 0.6f); }
+            // Away from the other one, up, and past them.
+            if (mine is not null) { if (!saddled) { saddled = true; AskFor(TendKind.Saddle, mine); } return new Intent(); } if (!_fight.Riding) { if (!called && now > asked + 1) { called = true; return new Intent { Ride = true }; } return new Intent(); }
+            var start = At(2, 62); if (side == 0 && ((start - _player.Position) with { Y = 0 }).Length() > 2.5f && _filmed <= 0) return WalkTo(start, 1); side = 1; _ready = true; _faces = Mathf.Pi - 0.5f; return _filmed < 0.3f ? new Intent { Aim = Vector3.Forward } : new Intent { Move = new Vector3(0, 0, -0.55f) };
+        };
+    }
+
+    /// <summary>The second player waits beside them, and looks on.</summary>
+    private Func<Intent> LooksOn(string what) => () =>
+    {
+        var other = _partners.Values.FirstOrDefault()?.Position ?? _player.Position; var boar = HerBoar;
+        switch (what)
+        {
+            case "two-boar": case "two-feed": _faces = YawOf(Toward(boar.Position)) - 0.45f; return _filmed < 0.5f && what == "two-boar" ? new Intent() : WalkTo(boar.Position + new Vector3(3.4f, 0, 1.2f), 0.6f, 0.4f);
+            case "two-own": _faces = YawOf(Toward(other)) + 0.2f; return WalkTo(other + new Vector3(3.2f, 0, 3.4f), 0.75f, 0.6f);
+            case "two-friends": _faces = null; return WalkTo(At(-1.0f, 44), 0.6f);
+            default: _firm = true; _faces = YawOf(Toward(other)) + 0.4f; return WalkTo(At(5.6f, 48), 0.6f, 0.4f);
+        }
+    };
+
     /// <summary>The two heroes, walking next to each other.</summary>
     /// <summary>Both stand where they are, the way the server had them.</summary>
     private Staging WhereTheyWere() => (r, t) => { _pair!.Cues[1] = _pair.Cues[2] = r.Now > 5 ? Pair.Cue.Stand : Pair.Cue.Walk; return r.Now > 6; };
     private Staging SideBySide() => (r, t) => { _pair!.Cues[1] = _pair.Cues[2] = Pair.Cue.Walk; return r.Now > 5; };
     private void LookAtBoth(float share)
     {
-        var a = _player.Position; var b = _partners.Values.FirstOrDefault()?.Position ?? a; var middle = (a + b) / 2 + Vector3.Up * 1.15f; var eye = middle + new Vector3(Mathf.Lerp(4.6f, 3.4f, share), Mathf.Lerp(0.2f, 0.5f, share), Mathf.Lerp(1.2f, 3.8f, share)); eye.Y = Math.Max(eye.Y, _world.Height(eye.X, eye.Z) + 0.7f); _camera.Look(eye, middle, Lens(40));
+        var a = _player.Position; var b = _partners.Values.FirstOrDefault()?.Position ?? a; var middle = (a + b) / 2 + Vector3.Up * 1.15f; if (_fight.Pack.Companions.FirstOrDefault() is { } own && Mine(own) is { } pet) { LookAtThree(middle, pet.Position, share); return; } var eye = middle + new Vector3(Mathf.Lerp(4.6f, 3.4f, share), Mathf.Lerp(0.2f, 0.5f, share), Mathf.Lerp(1.2f, 3.8f, share)); eye.Y = Math.Max(eye.Y, _world.Height(eye.X, eye.Z) + 0.7f); _camera.Look(eye, middle, Lens(40));
+    }
+
+    /// <summary>From the front, with the boar behind and between them.</summary>
+    private void LookAtThree(Vector3 middle, Vector3 pet, float share)
+    {
+        var way = ((middle - pet) with { Y = 0 }).Normalized().Rotated(Vector3.Up, Mathf.Lerp(-1.05f, -0.85f, share)); var side = (pet - middle) with { Y = 0 }; middle += side * 0.16f + Vector3.Down * 0.2f; var eye = middle + way * Mathf.Lerp(7.4f, 6.8f, share) + Vector3.Up * 0.5f; eye.Y = Math.Max(eye.Y, _world.Height(eye.X, eye.Z) + 0.9f); _camera.Look(eye, middle, Lens(40));
     }
 }
