@@ -194,9 +194,11 @@ public static class People
         return own + Losses.Blamed(l, p) * Worth(l.Content, "kin") + Math.Sign(Heard(l, p)) * l.Content.People.Rules.Hearsay;
     }
 
-    public static Feeling Feels(LifeState l, PersonDef p)
+    public static Feeling Feels(LifeState l, PersonDef p) => FeelsAt(l.Content, Regard(l, p));
+    /// <summary>What an opinion of this much comes to.</summary>
+    public static Feeling FeelsAt(ContentSet c, int regard)
     {
-        var r = l.Content.People.Rules; var regard = Regard(l, p);
+        var r = c.People.Rules;
         return regard >= r.CloseFriend ? Feeling.CloseFriend : regard >= r.Friend ? Feeling.Friend : regard <= r.Enemy ? Feeling.Enemy : Feeling.Stranger;
     }
 
