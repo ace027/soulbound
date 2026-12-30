@@ -49,7 +49,7 @@ public sealed class SavedGame
             var at = new DateTime(r.ReadInt64(), DateTimeKind.Utc); var soul = SavedSoul.Read(c, Part(r)); var life = r.ReadBoolean() ? LifeFrom(c, Part(r)) : null;
             var parts = new Dictionary<string, byte[]>(); for (var n = r.ReadInt32(); n > 0; n--) { var name = r.ReadString(); parts[name] = Part(r); if (parts[name] is [var made, ..] && made > Newest(name)) throw new NewerSaveException(); }
             if (life is not null && parts.TryGetValue(TownsPart, out var towns)) Keeper.Load(c, towns, PlayFormat, life.Towns.Keep);
-            Known(c, soul, life);
+            Known(c, soul, life); life?.BelongTo(soul);
             return new SavedGame { SavedAtUtc = at, Soul = soul, Life = life, Parts = parts };
         }
         catch (Exception e) when (e is EndOfStreamException or ArgumentException or FormatException or DecoderFallbackException) { throw new InvalidDataException("the saved soul makes no sense", e); }
@@ -69,7 +69,7 @@ public sealed class SavedGame
     {
         void Has(bool known, string id) { if (!known) throw new UnknownContentException(id); }
         foreach (var id in soul.PendingEchoes) Has(c.Skills.ContainsKey(id), id);
-        if (soul.PendingBirthright is { } echo) Has(c.Birthrights.ContainsKey(echo), echo); if (soul.PendingTitle is { } title) Has(c.Titles.ContainsKey(title), title);
+        if (soul.PendingBirthright is { } echo) Has(c.Birthrights.ContainsKey(echo), echo); if (soul.PendingTitle is { } title) Has(c.Titles.ContainsKey(title), title); foreach (var id in soul.Story.Kept) Has(c.RaceSkills.ById.ContainsKey(id), id);
         if (life is null) return;
         Has(Areas.Knows(c, life.CurrentRegion), life.CurrentRegion);
         foreach (var form in life.FormsTaken.Append(life.FormId)) Has(form == life.Race.Id || life.Race.Forms.Exists(f => f.Id == form), form);

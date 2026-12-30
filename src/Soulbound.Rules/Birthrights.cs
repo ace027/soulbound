@@ -212,7 +212,7 @@ public sealed class FirstBirth(ContentSet content, SoulRecord soul)
     public LifeState BeBorn(string birthright, double clockMinutes)
     {
         if (Race is null || Deal is null) throw new InvalidOperationException("choose a race first");
-        var life = LifeEngine.Create(content, Race, clockMinutes, soul); Birthrights.Hold(soul, life, Deal, birthright);
+        var life = LifeEngine.Create(content, Race, clockMinutes, soul); Birthrights.Hold(soul, life, Deal, birthright); new SoulSkills(content, soul.Story).Begin(life, soul);
         return life;
     }
 }
