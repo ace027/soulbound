@@ -47,6 +47,7 @@ public sealed class WorldLife
 
     private readonly ContentSet _c; private readonly WorldGround _g; private readonly FillRules _r; private readonly ulong _seed;
     private readonly Dictionary<string, List<MapSpot>> _cells = []; private readonly Dictionary<string, (double Near, double Far)> _span = [];
+    private readonly List<BoatLanding> _jetties;
     private readonly List<WorldGroup> _groups = []; private readonly List<WorldFind> _finds = [];
     private int _extra = Extra;
 
@@ -58,7 +59,7 @@ public sealed class WorldLife
 
     public WorldLife(ContentSet content, WorldGround ground)
     {
-        _c = content; _g = ground; _r = content.Areas.Rules.Fill; _seed = ground.World.Facts.Seed; var world = ground.World;
+        _jetties = [.. ground.Boats.SelectMany(b => new[] { b.A, b.B })]; _c = content; _g = ground; _r = content.Areas.Rules.Fill; _seed = ground.World.Facts.Seed; var world = ground.World;
         foreach (var land in world.Lands.Where(l => !l.Below)) foreach (var a in land.Areas) _cells[a.Id] = [];
         for (var i = 0; i < world.LandOf.Length; i++)
         {
@@ -118,7 +119,7 @@ public sealed class WorldLife
     }
 
     /// <summary>In a haven's area the one stronger kind lives only in the outer half.</summary>
-    private bool Room(double x, double z, CreatureDef who, MapArea area) => _g.Standable(x, z) && _g.WayGap(x, z, Strong(who) ? _r.StrongFromWay : _r.FromWay) is null && !(area.Kind == AreaKind.Haven && who.Tier != "lesser" && Out(area, x, z) < .5);
+    private bool Room(double x, double z, CreatureDef who, MapArea area) => _g.Standable(x, z) && !_jetties.Exists(j => Off(j.X - x, j.Z - z) < 45) && _g.WayGap(x, z, Strong(who) ? _r.StrongFromWay : _r.FromWay) is null && !(area.Kind == AreaKind.Haven && who.Tier != "lesser" && Out(area, x, z) < .5);
     private static bool Strong(CreatureDef who) => who.Tier is "elite" or "champion" or "calamity";
 
     private Dweller Pick(List<Dweller> kinds, double draw)

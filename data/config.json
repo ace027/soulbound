@@ -575,6 +575,11 @@
       "seconds": 5,
       "visitMeters": 4
     },
+    "boats": {
+      "_comment": "Numbers tab, Ferries, and the boat to the Leviathan's lair. First values, not yet played: five coin into a box at the jetty, and about one real minute on deck. The way back from the lair is part of the fare.",
+      "coin": 5,
+      "seconds": 60
+    },
     "defeatCondition": {
       "_comment": "Numbers tab, 'Defeat' in conditions: any win in a party of 3 or fewer where the player dealt at least 20% of the damage. Gates the Defeat-style counters (elite_kills, champion_kills). duels_won stays solo by definition.",
       "maxPartySize": 3,

@@ -7,6 +7,8 @@ internal static class Depths
 {
     private const double Floor = .02, Fall = .055;   // shares of the highest peak: the caverns lie from 8 to 30 m above the same zero as the land above, sloping toward where the river leaves
 
+    private const int LeastRiver = 40;   // cells: a river that is shorter looks for another wall to begin at
+
     /// <summary>Nothing in a world without an Underdeep.</summary>
     public static SeededWorld? Of(SeededWorld above)
     {
@@ -18,6 +20,7 @@ internal static class Depths
         var rough = grid.Noise(new(seed, "depths.river"), 9, 3); var cost = new double[grid.Cells]; foreach (var i in cells) cost[i] = Math.Max(.2, 1 + .7 * rough[i]) + (Away(i, areas) < 5 ? 40 : 0) + (wall[i] < 2 ? 3 : 0);
         var rim = cells.Where(i => wall[i] < 1.5 && Away(i, areas) > 6).ToArray(); if (rim.Length == 0) rim = [.. cells.Where(i => wall[i] < 1.5)];
         var from = rim[(int)(SeedDraw.Share(seed, "depths.spring", 0) * rim.Length)]; var far = grid.Cheapest(cost, [from]); var to = rim.OrderByDescending(i => far.Far[i]).ThenBy(i => i).First(); var river = far.To(to).ToList();
+        for (var i = 0; i < 2 && river.Count < LeastRiver; i++) { from = to; far = grid.Cheapest(cost, [from]); to = rim.OrderByDescending(i => far.Far[i]).ThenBy(i => i).First(); river = [.. far.To(to)]; }   // it began in the middle of the caverns, so it had no far wall
         foreach (var step in new[] { 1, -1, W, -W }) if (!under[to + step]) { river.Add(to + step); break; }   // the last step is into the rock
 
         // The ground rises with the way from where the river leaves.

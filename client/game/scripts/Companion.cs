@@ -47,6 +47,9 @@ public sealed partial class Companion : Actor, Soulbound.World.IPet
 
     public void Stand(Vector3 at, float yaw) { Position = at with { Y = World.Floor(at + Vector3.Up * 0.5f) }; Yaw = yaw; _speed = 0; _foe = null; Settle(0); Thaw(); }
 
+    /// <summary>On a deck that moves under it.</summary>
+    public void Ride(Vector3 at, float yaw, float dt) { Position = at; Yaw = yaw; _speed = 0; _foe = null; Show(Stands ? Kind.Stand : "down", 0.2f); Settle(dt); }
+
     public void Keep(Keeper k)
     {
         Position = k.It(Position); Yaw = k.It(Yaw); _speed = k.It(_speed); _busy = k.It(_busy); _shove = k.It(_shove); _shoveWay = k.It(_shoveWay); _foe = k.One(_creatures, _foe);
@@ -103,7 +106,7 @@ public sealed partial class Companion : Actor, Soulbound.World.IPet
         if (!_player.Down) Off(_player.Position, Bulk + 0.35f);
         if (Flat(at - Position).LengthSquared() < 1e-8f) return;
         at = _feet.Walk(Position, World.Inside(at) - Position, true); at.Y = _feet.Floor;
-        if (World.Water(at) - at.Y > Wades && World.Water(at) - at.Y > World.Water(Position) - Position.Y) { _speed = 0; return; }   // it doesn't swim, and waits on the bank until the player is across
+        var water = World.Water(at); if (water > at.Y - 4 && water - World.Floor(at) is var deep && deep > Wades && deep > World.Water(Position) - Position.Y) { _speed = 0; return; }   // it doesn't swim, and waits on the bank, or on a jetty's planks, until the player is across
         Position = at;
     }
 
