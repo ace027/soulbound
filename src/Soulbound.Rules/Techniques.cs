@@ -35,10 +35,10 @@ public sealed class WillSet
 
     public bool Favors(string family, WillTechnique t) => Favored.TryGetValue(family, out var likes) && t.Intents.All(likes.Contains);
 
-    /// <summary>What a technique does and costs. <paramref name="power"/> is a catalog skill's own; without it, that of a built one. <paramref name="family"/> is the weapon's.</summary>
-    public TechniquePlan Plan(WillConfig prices, WillTechnique t, string family, double? power = null)
+    /// <summary>What a technique does and costs. <paramref name="power"/> is a catalog skill's own; without it, that of a built one. <paramref name="family"/> is the weapon's. <paramref name="favorsAll"/>: see <see cref="GeneralPowers.FavorsAll"/>.</summary>
+    public TechniquePlan Plan(WillConfig prices, WillTechnique t, string family, double? power = null, bool favorsAll = false)
     {
-        var form = Forms[t.Form]; var whole = power ?? PowerByIntents[t.Intents.Length - 1]; var all = t.Intents.Select(i => Intents[i]).ToList(); var less = Favors(family, t) ? FavoredLess : 0;
+        var form = Forms[t.Form]; var whole = power ?? PowerByIntents[t.Intents.Length - 1]; var all = t.Intents.Select(i => Intents[i]).ToList(); var less = favorsAll || Favors(family, t) ? FavoredLess : 0;
         double Price(double full) => full <= 0 ? 0 : Math.Max(1, Math.Max(full * (1 - MostOff), full - less));
         var stance = form.WillPerSecond > 0; var landing = stance ? 0 : Math.Max(0, whole - form.PowerLess) * form.Times * form.Share; var bleeds = landing * all.Sum(i => i.Bleeds);
         return new(t, stance ? 0 : Price(Formulas.WillCost(prices, whole)), stance ? Price(form.WillPerSecond + form.WillPerIntent * t.Intents.Length) : 0, landing, (landing - bleeds) / form.Hits, form.Hits, bleeds)
