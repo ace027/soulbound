@@ -132,7 +132,7 @@ public sealed partial class LiveCombat
 
     /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done.</summary>
     public IReadOnlyList<(SkillDef Skill, double Have, double Need)> NearlyEarned(int most) =>
-        [.. _c.Skills.Values.Where(s => !LifeEngine.Knows(Life, s.Id) && (Learns(s) || s.Unlock?.Any(Counts) == true))   // meeting many kinds of foes is no deed to chase by itself
+        [.. _c.Skills.Values.Where(s => !LifeEngine.Knows(Life, s.Id) && Life.CanLearn(s) && (Learns(s) || s.Unlock?.Any(Counts) == true))   // meeting many kinds of foes is no deed to chase by itself
             .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && (Learns(n.Skill) || n.Have / n.Need >= 0.1)).OrderByDescending(n => Learns(n.Skill) ? 2 : n.Have / n.Need).Take(most)];
 
     /// <summary>Whether the player is taking a lesson in it. How far that skill is, is always shown.</summary>

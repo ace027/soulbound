@@ -23,6 +23,9 @@ public partial class CraftScreen : CanvasLayer
     private float _age;
 
     public event Action? Closed;
+    /// <summary>Work has begun, by its recipe and how many; or the player has stopped it.</summary>
+    public event Action<string, int>? Began;
+    public event Action? Left;
     /// <summary>What can be made here, in order, by recipe.</summary>
     internal List<(Recipe What, Button On)> Open { get; } = [];
     /// <summary>What can be done with the one that was pressed: "one", "all" and "stop".</summary>
@@ -72,6 +75,8 @@ public partial class CraftScreen : CanvasLayer
     /// <summary>One step back: first from the thing that was pressed, then out of the page. The work goes on.</summary>
     public void Close() { if (_picked is { } was && _fight.Work is null) { _picked = null; Lay(was); } else Closed?.Invoke(); }
 
+    /// <summary>The life the page is about has been told anew.</summary>
+    public void Take(LiveCombat fight) => _fight = fight;
     public void Tell(string words) { _answer.Text = words; }
     public void Stopped(WorkUse why) { if (why is not WorkUse.Ready) _answer.Text = _answer.Text == "" ? Why(why) : $"{_answer.Text} {Why(why)}"; }
     private string Why(WorkUse why) => Say(why switch { WorkUse.TooHard => "too_hard", WorkUse.Lacking => "lacking", WorkUse.Unknown => "unknown", _ => "not_now" });
@@ -162,8 +167,8 @@ public partial class CraftScreen : CanvasLayer
         foreach (var old in _actions.GetChildren()) { _actions.RemoveChild(old); old.QueueFree(); }
         Actions.Clear(); if (_picked is not { } r) return;
         void Add(string id, string words, Action act) { var b = Ui.Button(words, Actions.Count == 0, act); Actions[id] = b; _actions.AddChild(b); }
-        void Begin(int count) { var came = _fight.StartWork(r.Id, count); _answer.Text = came is WorkUse.Ready ? "" : Why(came); Lay(r); }
-        if (_fight.Work is { } work) { if (work.Id == r.Id || _picked is null) Add("stop", Say("stop"), () => { _fight.StopWork(); Lay(r); }); else Add("one", Say("instead"), () => Begin(1)); }
+        void Begin(int count) { var came = _fight.StartWork(r.Id, count); _answer.Text = came is WorkUse.Ready ? "" : Why(came); if (came is WorkUse.Ready) Began?.Invoke(r.Id, count); Lay(r); }
+        if (_fight.Work is { } work) { if (work.Id == r.Id || _picked is null) Add("stop", Say("stop"), () => { _fight.StopWork(); Left?.Invoke(); Lay(r); }); else Add("one", Say("instead"), () => Begin(1)); }
         else if (_fight.CanMake(r) is WorkUse.Ready and var _) { Add("one", Say(Life.Begun.ContainsKey(r.Id) ? "go_on" : "one"), () => Begin(1)); if (Most(r) > 1) Add("all", Say("all", Most(r)), () => Begin(Most(r))); }
         else if (_answer.Text == "") _answer.Text = Why(_fight.CanMake(r));
         if (Actions.Count > 0) (focus is not null && Actions.TryGetValue(focus, out var same) ? same : Actions.Values.First()).GrabFocus();

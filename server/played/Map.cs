@@ -52,6 +52,10 @@ public sealed record Map
     public Home[] Creatures { get; init; } = [];
     /// <summary>Where raiders lay snares.</summary>
     public Camp[] Camps { get; init; } = [];
+    /// <summary>What can be gathered here, where people work and where they trade.</summary>
+    public Growth[] Growing { get; init; } = [];
+    public Workplace[] Stations { get; init; } = [];
+    public Stall[] Stalls { get; init; } = [];
     /// <summary>x, z and radius of everything solid.</summary>
     public Vector3[] Solid { get; init; } = [];
 

@@ -42,8 +42,10 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private int _hurryOn;
     private Spot _spot;
     private byte[]?[] _life = [];
+    private readonly Dictionary<EventKind, List<byte>> _things = [];
     private LifeState? _newLife;
 
+    public Map Map => map;
     public bool Welcomed => _key != 0;
     /// <summary>Which player this is.</summary>
     public int You { get; private set; } = -1;
@@ -68,6 +70,10 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public Queue<Event> Happened { get; } = new();
     /// <summary>The traps in the ground, by their numbers, and whose they are.</summary>
     public SortedDictionary<int, (LaidTrap Trap, int Owner)> Traps { get; } = [];
+    /// <summary>What lies around for this player, by the piles' numbers.</summary>
+    public SortedDictionary<int, (Vector3 At, Find What)> Piles { get; } = [];
+    /// <summary>What isn't there to be picked now, by its place in <see cref="Map.Growing"/>.</summary>
+    public SortedSet<int> Picked { get; } = [];
     /// <summary>The whole life as the server last told it.</summary>
     public byte[]? Life { get; private set; }
     /// <summary>The world the server spoke of last, for the tests.</summary>
@@ -96,7 +102,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>A connection begins. If there was one before, the server may have been started again since, and then its time and everything it counts begin anew.</summary>
     private void Begin(uint key)
     {
-        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); Traps.Clear(); _life = []; _offsets.Clear(); _first = _anew = true; foreach (var b in Beasts) b.Put = null;
+        _key = key; _packets = 0; _lastEvent = 0; _lastPress = 0; _unheard.Clear(); _early.Clear(); Traps.Clear(); Piles.Clear(); Picked.Clear(); _things.Clear(); _life = []; _offsets.Clear(); _first = _anew = true; foreach (var b in Beasts) b.Put = null;
     }
 
     /// <summary>Blows are shown as soon as they are heard of. Everything else waits for its turn, and a lost part of a life can take a while to come again.</summary>
@@ -130,6 +136,17 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         if (e.Kind == EventKind.Trap) { var (number, owner, _, trap) = Snares.Read(e); Traps[number] = (trap, owner); Lies(); }
         if (e.Kind == EventKind.Sprung) { Traps.Remove(e.Who); Lies(); }
         if (e.Kind == EventKind.Moved) { _moved = e.Who; _spot = _spot with { Place = new(e.A, e.B), Height = e.C }; }
+        if (e.Parts > 0)
+        {
+            // Things come in parts, one after the other. Only the last one is passed on, with all of them.
+            if (e.Part == 0 || !_things.ContainsKey(e.Kind)) _things[e.Kind] = []; _things[e.Kind].AddRange(e.Bytes.Span); if (e.Part < e.Parts - 1) return; e = e with { Bytes = _things[e.Kind].ToArray() }; _things.Remove(e.Kind);
+        }
+        if (e.Kind == EventKind.Pile) { if (e.Parts == 0) Piles.Remove(e.Who); else Piles[e.Who] = (new(e.A, e.C, e.B), Grounds.Read(content, e.Bytes.ToArray())); }
+        if (e.Kind == EventKind.Grown) { if (e.A > 0) Picked.Add(e.Who); else Picked.Remove(e.Who); }
+        if (e.Kind == EventKind.Found && (Finding)e.Who is Finding.Made or Finding.Ruined) Fight?.ShowMade();
+        if (e.Kind == EventKind.Answer && e.B == (float)Played.Press.Work && (WorkUse)e.A != WorkUse.Ready) Fight?.StopWork();
+        if (e.Kind == EventKind.Answer && e.B == (float)Played.Press.Gather && (ItemUse)e.A != ItemUse.Done) Fight?.StopGathering();
+        if (e.Kind == EventKind.Stopped) { if (e.Who == 0) Fight?.StopGathering(); else Fight?.StopWork(); }
         if (e.Kind != EventKind.Life) { Happened.Enqueue(e); return; }   // what comes of these is for whoever shows the fight
         if (e.A == 0) _life = new byte[(int)e.B][];
         if (e.A < _life.Length) _life[(int)e.A] = e.Bytes.ToArray(); if (_life.Length == 0 || _life.Any(p => p is null)) return;
@@ -168,6 +185,9 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
 
     /// <summary>The player began something, right now.</summary>
     public int Press(Press what, int other = 0, string skill = "", Vector2 to = default) { _unheard.Add(new Input(++_lastPress, what, Time, (byte)other, skill, to)); _hurry = true; return _lastPress; }
+
+    /// <summary>The player does something with their things. What comes of it, <see cref="EventKind.Answer"/> says, with the number of this press.</summary>
+    public int Press(Chore c) => Press(Played.Press.Chore, (int)c.What, c.Id, new(c.Count, c.Place));
 
     /// <summary>The last press moved a creature. It stands there until the server says so too.</summary>
     public void Put(int beast, Vector2 at) { var b = Beasts[beast]; b.Put = (at, _lastPress); b.At = at; }

@@ -20,12 +20,12 @@ public partial class Main
     private ulong Luck => _chance is SavedLuck saved ? saved.State : (ulong)(_seed + _soul.Lives);
 
     /// <summary>Begin working out the next life's land.</summary>
-    private void LookAhead() { if (!_worlds) return; var seed = LifeWorld.Next(_soul, Luck).Seed; _landAhead = Task.Run(() => new Land(new WideLand(_content, seed))); }
+    private void LookAhead() { if (!_worlds) return; var seed = LifeWorld.Next(_soul, Luck); _landAhead = Task.Run(() => new Land(new WideLand(_content, seed))); }
 
     /// <summary>A life without a world gets one: a new life, or one from before lives had worlds. Then the game puts that world around it.</summary>
     private void SettleIn(LifeState life)
     {
-        _newlyPlaced = life.World is null; life.World ??= _landAhead is { } ahead && _soul.LastWorld is null ? new LifeWorld(ahead.Result.Wide!.Seed, WorldGround.Version) : LifeWorld.Next(_soul, Luck);
+        _newlyPlaced = life.World is null; life.World ??= _landAhead is { } ahead && _soul.LastWorld is null ? LifeWorld.New(_content, ahead.Result.Wide!.Seed) : LifeWorld.New(_content, LifeWorld.Next(_soul, Luck));
         if (!_worlds || _world.Wide?.Seed == life.World.Seed) return;
         var begun = Time.GetTicksUsec(); var land = _landAhead is { } known && known.Result.Wide!.Seed == life.World.Seed ? known.Result : new Land(new WideLand(_content, life.World.Seed)); var waited = (Time.GetTicksUsec() - begun) / 1e6; _landAhead = null;
         // The hour stays, but another world is on its own first day.

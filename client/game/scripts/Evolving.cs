@@ -8,7 +8,9 @@ namespace Soulbound.Game;
 public partial class Main
 {
     /// <summary>Only in peace, on their own feet, and with no one after them.</summary>
-    private bool MayEvolve => _fight.AtPeace && _fallen is null && !_player.Down && _travel < 0 && !_player.Attacking && _player.Lift < 0.1f && !_creatures.Exists(c => c.Angry);
+    private bool MayEvolve => _fight.AtPeace && _fallen is null && !_player.Down && _travel < 0 && !_player.Attacking && _player.Lift < 0.1f && !Hunted;
+    /// <summary>Something is after this player. What is after somebody else in a shared world is no concern of theirs.</summary>
+    private bool Hunted => _link is { } link ? link.Beasts.Exists(b => b.Angry && b.View.Target == link.You) : _creatures.Exists(c => c.Angry);
 
     private void OpenTree()
     {
