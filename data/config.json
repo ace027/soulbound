@@ -1415,7 +1415,7 @@
       "followWithin": 3
     },
     "people": {
-      "_comment": "Dealing with people in the played game: what counts toward the skills for it. The simulator reads none of this. First values, nobody has played them.",
+      "_comment": "Dealing with people in the played game: what counts toward the skills for it, and when work teaches a craft. The simulator reads only workTeaches. First values, nobody has played them.",
       "tradeCoin": 5,
       "tradesPerDay": 10,
       "wonPerDay": 5,

@@ -146,6 +146,11 @@ def metrics(rep):
             if p in C:
                 h = sum(C[p]['hours'])
                 for k, v in gear['coinFrom'][p].items(): put(f'coin per hour from {k}, {p}', ratio(v, h), 'num', sum(1 for x in W if x['Personality'] == p))
+        long = [l for l in GL if l['PlayHours'] >= 1]
+        for who, ls in (('all', long), ('crafter', [l for l in long if l['Personality'] == 'crafter'])):   # lives of an hour or more
+            smiths = [l['MasterSmithAt'] for l in ls if l.get('MasterSmithAt', -1) >= 0]; made = [l['MasterworkMadeAtLevel'] for l in ls if l.get('MasterworkMadeAtLevel', -1) >= 0]
+            put(f'became a Master Smith, {who}', ratio(len(smiths), len(ls)), 'share', len(ls)); put(f'hours of play until Master Smith, {who}', st.median(smiths) if smiths else None, 'num', len(smiths))
+            put(f'made a Masterwork sword, {who}', ratio(len(made), len(ls)), 'share', len(ls)); put(f'made one before life level 25, {who}', ratio(sum(x < 25 for x in made), len(ls)), 'share', len(ls))
         for name, key in (('Fine', 'FineAt'), ('Masterwork', 'MasterworkAt'), ('Legendary', 'LegendaryAt')):
             had = [x[key] for x in GL if x[key] >= 0]; put(f'lives that ever wore a {name} piece', ratio(len(had), len(GL)), 'share', len(GL)); put(f'median h until the first {name} piece', st.median(had) if had else None, 'num', len(had))
         for name, ls in (('all', GL), ('goblin', [x for x in GL if x['RaceId'] == 'goblin'])): put(f'fights with something worn broken, {name}', ratio(sum(x['FightsBroken'] for x in ls), sum(x['Fights'] for x in ls)), 'share', len(ls))

@@ -124,6 +124,7 @@ The rules are in `Taming.cs` and `LiveTaming.cs`, the numbers in `spec.taming`. 
 - **Befriending** needs no skill: come within 3 m of a calm beast, offer food it eats (E), and stay beside it for a minute. The food is gone either way. A wild boar attacks at sight, so sneak up from behind, or hold Beast Friend. A beast you hurt in the last five minutes won't have it. A friend never attacks again in this life, and every new beast in its place is another one.
 - **Taming:** ten friends teach Animal Taming. From then on, the beast may also follow at the end of the wait. One that doesn't is still a friend, and can be asked again the next day. Animal Taming grows into Beast Master, for two companions and large beasts.
 - **A companion** follows, bites what fights you, and draws blows to itself: a foe goes for whoever is nearest. A blow hurts it as it would hurt you, armor included, but it can't guard. It never swims, and catches up when it falls behind.
+- **Hands on a wound** (First Aid, Healer): from the bar, for the hurt companion one looks at, or else oneself (`Tending.cs`).
 - **Looking after them** (G, or Y on a gamepad with nothing else to use): food once a day keeps them loyal, bandages heal, a Revival Potion brings a fallen one back within an hour. A hungry one stops fighting, and leaves in the end. Letting one go asks twice; it stays a friend.
 - **In a dungeon** only one comes along (`spec.taming.companionsInDungeons`). On the page the player picks who. The other waits at the door, where nothing happens to it. Inside, every companion fights as one of two would, with half its strength and half its health (`powerAsPair` in `spec.taming`), so nobody gains by keeping only one.
 - **Nothing to farm:** the same beast teaches once as a friend and once when it is first asked to follow. Companions leave alone whoever gave up or ran, and what they do to somebody's soldier counts as the player's deed.
@@ -144,7 +145,8 @@ The rules are in `LiveTraps.cs`, the numbers in `spec.traps`, and what each trap
 - **The raiders' snares:** three around their camp in the west, two in the dungeon's first room, with a rag on a stick. They are seen from 8 m. Whoever steps in is held for 2 s, unhurt, and the raiders come. Leap over them, walk around, or take them (E) while nobody fights you. They are back when a raider is, but one that you took only after a day of the world, because three snares a minute would be worth more than any craft.
 - **Being held** is said four ways: a caption, the word over you, the line with the seconds, and the rope around your feet for as long as it holds.
 - **Saved** with the place. If the land has changed, your traps are back in your bag.
-- **What isn't there yet:** Trap Master, whose trap holds a weave (step 8), traps in a dungeon of your own and against other players (step 9), Danger Sense warning of traps, and sounds. In a shared world the server says what a trap does: see `server/played/README.md`.
+- **Trap Master** puts the first bolt on the bar into a Spike Trap, for one shard. The trap's card says which.
+- **What isn't there yet:** traps in a dungeon of your own and against other players (step 9), Danger Sense warning of traps, and sounds. In a shared world the server says what a trap does: see `server/played/README.md`.
 
 ## The world of a seed
 
@@ -227,6 +229,8 @@ The rules are in `Hazards.cs` and `LiveDangers.cs`, the numbers in `spec.hazards
 - **In the bag:** eat, take a piece of gear apart for half of its material (a Goblin gets three quarters), and mend a piece with a repair kit of its grade in a minute.
 - **The Revival Potion** (a wheelflower and a crystal) needs a Rare recipe, and the one dungeon so far only teaches Fine ones. It works on companions. Every quality of it does the same.
 - **Waiting for what they need:** Calming Incense can't be made yet, because nothing it does is in the game.
+- **A Grand Alchemist** finds "Brew it with another" on a potion's recipe, and picks the second one there.
+- **A Gourmet** picks on a dish's card which skill it lends a guest, and offers it with E beside another player in a shared world (`Meals.cs`).
 - `Crafting.cs` in the rules holds recipes, odds and food, `LiveCrafting.cs` what a player does. The numbers are `spec.crafting`, `spec.gathering` and `spec.food` in `data/config.json`, and the recipes in `data/items.json`. In the client, `Working` ties it together and `CraftScreen` is the page. The plants and stations are plain shapes for now.
 - **The simulator** finds, wears, repairs, crafts and sells gear in its shared world (`--phase 2`; `--off gear` leaves it out, `--set meat=0` or `repair-found=0` turn off one part). `SharedGear.cs` lists what it leaves out.
 

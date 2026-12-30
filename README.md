@@ -250,7 +250,7 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Silver Tongue:** `TalksDown` gives the chance, or null for a foe that won't listen. The caller asks each foe once, lets one leave in a fight, keeps the time since the last one, and lets it go as somebody who was spared. It gives nothing again until it has come back as a new one. A quest's own goal never leaves that way. The limits are those of Shared Peace.
 - **Fear:** `GeneralSkills.Cows` says whom Intimidation's shout and Dread Aura frighten, once per foe and fight, out of those that `AreaReach.Of` reaches. A foe that flees gives nothing by it. The shout isn't a skill of the bar in the catalog, so it goes on after Dread Aura. The control rules of a fight apply.
 - **Leading:** Leadership and Commander make companions and golems stronger. The bonus for a party is a battle state, so it doesn't add to a cry. Parties and squads don't exist yet, nor do the shop and the caravan of Merchant Prince.
-- **Crafts:** a skill that has grown into another leaves `LifeState.Skills`, and `Crafting` looks there. So whoever connects these asks `GeneralPowers.Craft` for the tier and `CraftPoints` for the rank, or a Master Smith would forge like somebody without a skill. Master Smith needs nothing else: its tier aims for Masterwork, and that has two rune slots.
+- **Crafts:** Master Smith needs no numbers of its own: its tier aims for Masterwork, and that has two rune slots.
 - **Dishes of a Gourmet** lend one Basic passive skill of the cook for as long as the dish works. One at a time. It counts for no deed, no fusion and no form, and never gives coin, items or experience. Scholarship counts for reading and places of lore, not for entering an area. Mixed potions count as one, and a second one ends both. A bolt in a trap comes besides the hold of the Spike Trap and in place of its blow.
 - **Unique spells:** `SpellPlan.Strikes` says how often Stormcaller strikes, each time with that part of `Each`. Lightbringer hurts only the undead and heals each friend in it with `Heals`. Nightmare deals its damage when the sleep ends (`AfterHold`), and `CanHold` says whom it can hold. `Field` is what Rime Field does to one foe: the slow and the longer blows are one control effect on the shared timer. Gravity Well never draws anyone over an edge or out of an arena.
 - **Blood Pact:** `BloodFor` gives the share of health a spell costs, or null if the spell doesn't start. Never for a spirit. What has turned into motes doesn't come back as health for 10 seconds, and the caller watches that.
@@ -324,6 +324,14 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **Words in a fight** (Silver Tongue): two seconds of talk to a foe within 10 m that nobody has hurt. If it listens, it kneels and waits for the player's word, as a beaten one does. Never bosses, Champions, bounty patrols or townspeople, one in a fight, and one in 100 s.
 - **Merchant Prince** haggles better. The shop and the caravan come with the players' market.
 
+**Connected: healing and crafts (6).** First Aid and Healer in `LiveTreating.cs`, Master Smith, Grand Alchemist and Trap Master in `Crafting.cs`, `LiveHealing.cs` and `LiveTraps.cs`, and Gourmet in `LiveSharing.cs`.
+
+- **Hands on a wound** treat the hurt companion or player one looks at within reach, or else oneself. It costs Will, which is there in a fight and for a while after it. A wound counts toward the skill when a tenth of the health came back or a bleeding ended, once for each body in a fight, and only after a foe of at least the player's level minus 5 made it.
+- **A craft that has grown** goes on where the first one stopped: `Crafting.SkillIn` follows what a skill has become, and its ten points of the craft rank stay. So Master Smith brings out Masterwork, once the rank is 3 and the metal is Rare. A rank of 3 takes 60 levels of crafts.
+- **Two potions as one** (Grand Alchemist): any two known ones that are both drunk or both thrown, and don't give the same thing. It takes the ingredients of both, each works at three quarters, and it costs three quarters of both. One drink, one wait. What only prepares for something or ends it stays whole.
+- **A bolt in a Spike Trap** (Trap Master): the first bolt on the bar, for one shard. It strikes at power 12 of its aspect with its effect, and the trap holds for 2 s as before. The shard comes back when the trap is taken up.
+- **A shared meal** (Gourmet): the use key beside another player out of a fight offers a dish, and theirs says yes within ten seconds. Both eat one of the same kind from the cook's bag. As long as the guest's meal works, they have one Basic skill of the cook's that works by itself, the one picked on the dish. It learns nothing, and the next dish or death ends it. Alone Gourmet does nothing.
+
 **What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
 
 **Learning.** A skill that works by itself gains 25 points for each in-game day of its own play in which it was of use (`passivePerDay`), beside 0.4 for each use. It was of use when:
@@ -359,6 +367,8 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 | Deception | a lie worked |
 | Intimidation, Dread Aura | a threat worked, or a foe of about the player's own level was frightened |
 | Charm | somebody got a reason to like the player: a talk, a gift |
+| First Aid, Healer | a wound was treated |
+| the crafts and gathering | a piece of work that still taught something: at most the fourth of its kind in that land |
 
 What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
 

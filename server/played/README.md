@@ -114,6 +114,8 @@ What isn't right yet:
 python3 server/played-server/run-errands-test.py --godot $GODOT
 ```
 
+**A shared meal** is offered (`Press.Share`) and taken (`Press.Accept`). The server asks everything again at the yes: both still here, near, on their feet and out of a fight, and the dishes still in the cook's bag. Both eat in the same moment. What a dish lends is no part of a saved life, so the player's game hears of it by itself (`Meals.Lent`). `--only table` runs only that errand, `MealTests.cs` tries the rest.
+
 What isn't right yet:
 
 - There are no townspeople here, so the stall outside the gate is always minded, and no price depends on what a player did to somebody.
@@ -186,7 +188,7 @@ With `--join` the game shows what the server says, and only the player's own bod
 - `--hike=1` with `--play=50` lets the bot wander over the whole land instead: it runs, jumps, swims, dives and goes over edges. The server's last lines say how often it put a body back and why. For somebody honest that should be never.
 - `--throws=1` with `--play=60` lets the bot step into a raiders' snare, throw what it has and lead creatures over its traps. The server gives it these things with `--also smoke_bomb,sleep_pollen,snare,spike_trap`.
 - `--errands=town` or `--errands=field` with `--play` presses the page's real buttons: see "Things and work". The server's `--at 31,249` lets everybody begin there, and `--coin 60` gives them coin.
-- The server's `--also ember_bolt,gust_step,bow,blink` gives every new life these skills, materials, things to use, a first weapon or a birthright, to try them.
+- The server's `--also ember_bolt,gust_step,bow,blink` gives every new life these skills, materials, things to use, a first weapon or a birthright, to try them. `elf:sprint` gives that to elves alone.
 - The server's `--weaken 20` leaves the first player 1 health in the first fight after 20 s, to see a fall. `--fell 15` lets everybody fall every 15 s, and with `--lets-go=5` the game's bot waits 5 s for help and then lets go. `--ripe 8` gives everybody at 8 s what an open form asks for.
 
 **Does the own body answer at once (row 2)?** Two pairs of games for five minutes each, played by the bot at 40 ms with 1% lost:

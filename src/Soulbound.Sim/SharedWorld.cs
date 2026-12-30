@@ -206,7 +206,7 @@ public sealed partial class SharedWorld
     {
         var l = bot.Life; var w = bot.World;
         if (!turningEnded && w.Wallet.Coin > 0) Market.Burn(w.Wallet, w.Wallet.Coin, "lost at death");
-        if (On.Gear) w.GearLives.Add(new GearLife(bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.Gear.WornAt.GetValueOrDefault("fine", -1), w.Gear.WornAt.GetValueOrDefault("masterwork", -1), w.Gear.WornAt.GetValueOrDefault("legendary", -1), w.Gear.Fights, w.Gear.FightsBroken, w.Gear.Kits));
+        if (On.Gear) w.GearLives.Add(new GearLife(bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.Gear.WornAt.GetValueOrDefault("fine", -1), w.Gear.WornAt.GetValueOrDefault("masterwork", -1), w.Gear.WornAt.GetValueOrDefault("legendary", -1), w.Gear.Fights, w.Gear.FightsBroken, w.Gear.Kits, l.LifeLevel, w.Gear.MasterworkMadeAtLevel, w.Gear.MasterSmithAt));
         w.Lives.Add(new WorldLife(bot.Id, bot.Personality, l.Race.Id, l.Stage, l.PlayMinutes / 60, w.VowTaken, l.Oathbreaker, l.PlayerKills, w.Wallet.Coin,
             Karma.Pull(_c.Config.Spec.Karma, bot.Soul.Mercy), Karma.Pull(_c.Config.Spec.Karma, bot.Soul.Cruelty), bot.Soul.Lives <= 1, bot.DispersedThisLife));
     }
