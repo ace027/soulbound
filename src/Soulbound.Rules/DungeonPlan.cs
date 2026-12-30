@@ -38,7 +38,7 @@ public sealed record DenHall(int From, int To, double AX, double AZ, double BX, 
 public sealed record DenGroup(int Room, string Creature, int Level, IReadOnlyList<(double X, double Z)> Spots);
 
 /// <summary>
-/// The dungeon of a land, or a cave behind its mouth: rooms, the halls between them, who is in them and what they hold. It follows from the seed alone.
+/// The dungeon of a land, a cave behind its mouth, or a way down to the Underdeep: rooms, the halls between them, who is in them and what they hold. It follows from the seed alone.
 /// The rooms lie on a grid and never touch. One way leads from the entrance to the core, and some rooms lie beside it, so there is only ever one way from one room to another.
 /// </summary>
 public sealed class DungeonPlan
@@ -89,10 +89,26 @@ public sealed class DungeonPlan
         var stone = Areas.Growing(c, works).Select(g => g.What).Where(m => m.Gather == "ore").Select(m => m.Id).ToList(); if (stone.Count > 0) Grow([stone[(int)(Draw("den.find", 99) * stone.Count)]]);
     }
 
-    /// <summary>Whether something lies behind the door of a place.</summary>
+    /// <summary>A way down to the Underdeep: a row of small chambers, each lower than the last. Nobody lives in it. It is the same from both ends.</summary>
+    private DungeonPlan(WorldGround ground, WorldPlace mouth)
+    {
+        _seed = ground.World.Facts.Seed; _place = Number(mouth); Id = mouth.Id; Tunnel = true; for (var i = 0; i < TunnelRooms; i++) Room(DenRoomKind.Ambush, 0, i - 1, 0, i, i / (TunnelRooms - 1.0), i * TunnelFall);
+    }
+    private const int TunnelRooms = 7; private const double TunnelFall = 3;   // about 190 m, and 18 of them down
+
+    /// <summary>It only leads from the land to the Underdeep. The first room lies behind the mouth, the last behind the door below.</summary>
+    public bool Tunnel { get; }
+    /// <summary>How long the way through it is, in meters.</summary>
+    public double Length => _rooms[^1].Z + _rooms[^1].Deep / 2 + _rooms[0].Deep / 2;
+
+    /// <summary>Whether somebody lives behind the door of a place.</summary>
     public static bool Under(WorldPlace p) => p.Kind is PlaceKind.Dungeon or PlaceKind.Caves;
-    /// <summary>What lies behind the door of a dungeon or a cave.</summary>
-    public static DungeonPlan Of(ContentSet c, WorldGround g, WorldPlace p) => p.Kind == PlaceKind.Dungeon ? new(c, g, p) : new(c, g, p, g.World.Caves[int.Parse(p.Id.AsSpan(p.Id.IndexOf('.') + 1), System.Globalization.CultureInfo.InvariantCulture) - 1].Caves);
+    /// <summary>Whether there is a door at all: also the ways down to the Underdeep have one, at each end.</summary>
+    public static bool HasDoor(WorldPlace p) => Under(p) || p.Kind == PlaceKind.CaveMouth;
+    /// <summary>The other end of a way down.</summary>
+    public static WorldPlace OtherEnd(WorldGround g, WorldPlace p) { var up = p.Id.StartsWith(WorldGround.Foot, StringComparison.Ordinal); var id = up ? WorldGround.Mouth + p.Id[WorldGround.Foot.Length..] : WorldGround.Foot + p.Id[WorldGround.Mouth.Length..]; return g.Places.First(q => q.Id == id); }
+    /// <summary>What lies behind the door of a dungeon, a cave or a way down.</summary>
+    public static DungeonPlan Of(ContentSet c, WorldGround g, WorldPlace p) => p.Kind == PlaceKind.CaveMouth ? new(g, g.IsDeep(p.Z) ? OtherEnd(g, p) : p) : p.Kind == PlaceKind.Dungeon ? new(c, g, p) : new(c, g, p, g.World.Caves[int.Parse(p.Id.AsSpan(p.Id.IndexOf('.') + 1), System.Globalization.CultureInfo.InvariantCulture) - 1].Caves);
 
     private static long Number(WorldPlace p) => (long)(p.X * 7) * 100_000 + (long)(p.Z * 7);
     private double Draw(string what, int n) => SeedDraw.Share(_seed, what, _place * 1000 + n);
@@ -132,11 +148,11 @@ public sealed class DungeonPlan
         DenRoomKind Plain(int n) => (int)(Draw("den.room", n) * 3) switch { 0 => DenRoomKind.Chamber, 1 => DenRoomKind.Hall, _ => DenRoomKind.Ambush };
     }
 
-    private void Room(DenRoomKind kind, int floor, int before, int column, int row, double depth)
+    private void Room(DenRoomKind kind, int floor, int before, int column, int row, double depth, double? down = null)
     {
         var n = _rooms.Count; var (wide, deep) = kind switch { DenRoomKind.Entrance => (14.0, 12.0), DenRoomKind.Hall => (12, 22), DenRoomKind.Ambush => (14, 14), DenRoomKind.Shrine => (12, 12), DenRoomKind.Treasury => (12, 12), DenRoomKind.Guard => (20, 18), DenRoomKind.Core => (24, 24), _ => (18, 18) };
         if (kind is DenRoomKind.Chamber or DenRoomKind.Ambush) { wide -= Math.Floor(Draw("den.wide", n) * 5); deep -= Math.Floor(Draw("den.deep", n) * 5); }
-        var room = new DenRoom(n, kind, floor, before, column * Cell, row * Cell, wide, deep, floor * Fall, depth); _rooms.Add(room); if (before < 0) return;
+        var room = new DenRoom(n, kind, floor, before, column * Cell, row * Cell, wide, deep, down ?? floor * Fall, depth); _rooms.Add(room); if (before < 0) return;
         var a = _rooms[before]; double vx = Math.Sign(room.X - a.X), vz = vx == 0 ? 1 : 0; _halls.Add(new(before, n, a.X + vx * a.Wide / 2, a.Z + vz * a.Deep / 2, room.X - vx * wide / 2, room.Z - vz * deep / 2, a.Down, room.Down));
     }
 

@@ -5,7 +5,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>The doors of the seed's dungeons and the mouths of its caves, up in the land. They all wear the old ruin's stones, or a few boulders, until their looks are designed.</summary>
+/// <summary>The doors of the seed's dungeons, the mouths of its caves and both ends of the ways down, up in the land. They all wear the old ruin's stones, or a few boulders, until their looks are designed.</summary>
 public sealed partial class Doors : Node3D
 {
     public const float Reach = 2.6f;
@@ -23,11 +23,11 @@ public sealed partial class Doors : Node3D
     public void Setup(World world, ContentSet content)
     {
         _world = world; _content = content; if (world.Wide is not { } land) return;
-        foreach (var p in land.Earth.Places.Where(DungeonPlan.Under))
+        foreach (var p in land.Earth.Places.Where(DungeonPlan.HasDoor))
         {
             var (fx, fz) = DungeonPlan.Faces(land.Earth, p); var at = land.Here(p.X, p.Z); var yaw = Mathf.Atan2((float)fx, (float)fz); var way = new Vector2((float)fx, (float)fz);
-            var front = at + way * (p.Kind == PlaceKind.Dungeon ? 2.4f : 2.2f);
-            if (p.Kind == PlaceKind.Dungeon) { var (node, _) = world.Masonry.Raise(this, "ruin"); node.Position = new Vector3(at.X, world.Height(at.X, at.Y) + 0.05f, at.Y); node.Rotation = new Vector3(0, yaw + Mathf.Pi, 0); }
+            var front = at + way * (p.Kind == PlaceKind.Dungeon ? -2.4f : 2.2f);   // the ruin's door stands at its far end, and one walks between the columns to it
+            if (p.Kind == PlaceKind.Dungeon) { var (node, _) = world.Masonry.Raise(this, "ruin"); node.Position = new Vector3(at.X, world.Height(at.X, at.Y) + 0.05f, at.Y); node.Rotation = new Vector3(0, yaw, 0); }
             else { var node = new Node3D(); AddChild(node); node.Position = new Vector3(at.X, Masonry.Lowest(world, at, 3), at.Y); node.Rotation = new Vector3(0, yaw, 0); Mouth(node); }
             _all.Add(new Door(p, at, new Vector3(front.X, world.Height(front.X, front.Y) + (p.Kind == PlaceKind.Dungeon ? 0.4f : 0), front.Y), yaw));
         }
@@ -35,6 +35,9 @@ public sealed partial class Doors : Node3D
 
     /// <summary>The door this spot is in front of.</summary>
     public Door? Near(Vector3 at) => _all.Find(d => d.Front.DistanceTo(at) < Reach);
+
+    /// <summary>Where one comes out who walks through a way down.</summary>
+    public Door OtherEnd(Door d) { var to = DungeonPlan.OtherEnd(_world.Wide!.Earth, d.Place).Id; return _all.First(o => o.Place.Id == to); }
 
     public DungeonPlan Plan(WorldPlace p) => _plans.TryGetValue(p.Id, out var known) ? known : _plans[p.Id] = DungeonPlan.Of(_content, _world.Wide!.Earth, p);
 

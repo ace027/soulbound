@@ -57,7 +57,8 @@
               "plant",
               "kit",
               "practice",
-              "trap"
+              "trap",
+              "light"
             ]
           },
           "sold": {
@@ -125,6 +126,7 @@
                 "type": "number",
                 "exclusiveMinimum": 0
               },
+              "prepares": { "type": "string", "description": "What it counts as against the dangers of a land, if not as itself" },
               "trap": { "type": "boolean", "description": "It is laid on the ground and holds the first who steps on it" },
               "power": { "type": "number", "exclusiveMinimum": 0, "description": "The blow a trap strikes with" },
               "revives": {

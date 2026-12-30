@@ -12,7 +12,7 @@ public partial class Main
     private Towns _towns = null!;
     private Vector3 _leyStood;
     /// <summary>Seconds since the player came out at another shrine, or less than nothing. The picture stays dark until the ground and the town there are solid.</summary>
-    private float _arrived = -1;
+    private float _arrived = -1, _arriving;
     private ulong _arrivedAt;
     private string? _atGate;
 
@@ -79,9 +79,9 @@ public partial class Main
         if (_arrived < 0) return false;
         if (_arrived == 0)
         {
-            if (_world.Far?.Solid(_player.Position) == false || !_towns.Stands(_player.Position)) { _arrivedAt = Engine.GetPhysicsFrames(); return true; } if (Engine.GetPhysicsFrames() < _arrivedAt + 2) return true;
+            _arriving += dt; if (_world.Far is { } far && (!far.Solid(_player.Position) || !far.Shown(_player.Position) && _arriving < 5) || !_towns.Stands(_player.Position)) { _arrivedAt = Engine.GetPhysicsFrames(); return true; } if (Engine.GetPhysicsFrames() < _arrivedAt + 2) return true;
             _player.Place(_world.On(_player.Position.X, _player.Position.Z), _player.Yaw); _camera.Snap(_player.Position, _world); _whereIn = 0;
         }
-        _arrived += dt; _hud.Fade(Mathf.Clamp(1 - _arrived / 0.5f, 0, 1)); if (_arrived >= 0.5f) { _arrived = -1; _hud.Fade(0); } return false;
+        _arriving = 0; _arrived += dt; _hud.Fade(Mathf.Clamp(1 - _arrived / 0.5f, 0, 1)); if (_arrived >= 0.5f) { _arrived = -1; _hud.Fade(0); } return false;
     }
 }

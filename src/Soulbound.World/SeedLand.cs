@@ -52,7 +52,12 @@ public sealed class SeedLand
         if (new Vector2(x, z).DistanceTo(Patch.Middle) < Earth.Patch.Radius) return null; return Earth.Water(x + _x, z + _z) is { } level ? Up(level) : -999;
     }
 
-    public Vector3 Inside(Vector3 p) => new((float)Math.Clamp(p.X, 20 - _x, Earth.Width - 20 - _x), p.Y, (float)Math.Clamp(p.Z, 20 - _z, Earth.Depth - 20 - _z));
+    /// <summary>Whether a spot lies in the Underdeep. It is far south of the land here, so that nothing of one is ever near the other.</summary>
+    public bool IsDeep(float z) => Earth.IsDeep(z + _z);
+    /// <summary>How high the roof hangs there, or null under the open sky.</summary>
+    public float? Roof(float x, float z) => Earth.Roof(x + _x, z + _z) is { } roof ? Up(roof) : null;
+
+    public Vector3 Inside(Vector3 p) { var from = IsDeep(p.Z) ? Earth.DeepFrom : 0; return new((float)Math.Clamp(p.X, 20 - _x, Earth.Width - 20 - _x), p.Y, (float)Math.Clamp(p.Z, 20 - _z + from, Earth.Depth - 20 - _z + from)); }
 
     /// <summary>The seed's roads and trails as far as they lie on the patch's square, and from where they end a road to the nearest end of the patch's own, on the same side of its river.</summary>
     public IEnumerable<Vector2[]> Join(Vector2[][] roads, float rim, Func<Vector2, float> height)

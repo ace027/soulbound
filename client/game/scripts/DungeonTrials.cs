@@ -16,15 +16,16 @@ public partial class Main
 
     private async Task PlayDens()
     {
+        if (_denShots is not null) RenderingServer.RenderLoopEnabled = false;   // nothing is drawn between two pictures, so start it with --fixed-fps 60
         var bad = 0; var beats = 0; void Check(string what, bool good) { if (!good) bad++; GD.Print($"{(good ? "ok  " : "FAIL")} {what}"); }
         async Task Frame() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); }
         async Task<bool> Run(float seconds, Func<Intent>? want = null, Func<bool>? until = null) { for (var t = 0f; t < seconds; t += Beat) { Tick(Beat, want?.Invoke() ?? new Intent()); if (until?.Invoke() == true) return true; if (++beats % 4 == 0) await Frame(); } return until is null; }
         void Quiet() { foreach (var c in _creatures) c.Forget(); _fight.Advance(10); _fight.Advance(40); _fight.Life.Hp = LifeEngine.Derive(_fight.Life).MaxHp; }
-        async Task Out(Doors.Door door) { var at = door.Front + new Vector3(0, 0, 0.8f).Rotated(Vector3.Up, door.Yaw); Stand(at, door.Yaw + Mathf.Pi); for (var i = 0; i < 8 || !_world.Far!.Solid(_player.Position); i++) await Frame(); Stand(at, door.Yaw + Mathf.Pi); await Run(0.4f); }
+        async Task Out(Doors.Door door) { var at = door.Front + new Vector3(0, 0, 0.8f).Rotated(Vector3.Up, door.Yaw); Stand(at, door.Yaw + Mathf.Pi); for (var i = 0; i < 8 || !_world.Far!.Solid(_player.Position) || _denShots is not null && i < 900 && !_world.Far.Shown(_player.Position); i++) await Frame(); Stand(at, door.Yaw + Mathf.Pi); await Run(0.4f); }
         async Task Through() { await Run(Beat, () => new Intent { Use = true }); await Run(0.6f); for (var i = 0; i < 4; i++) await Frame(); await Run(0.8f); }
         async Task Back(SavedGame game) { PickUpFrom(game); for (var i = 0; i < 400 && _resuming is not null; i++) await Frame(); Hold(false); for (var i = 0; i < 4; i++) await Frame(); }
         SavedGame Copy() => SavedGame.Read(_content, Now().Write(_content));
-        async Task Shoot(string name) { if (_denShots is null) return; System.IO.Directory.CreateDirectory(_denShots); for (var i = 0; i < 5; i++) { _camera.Snap(_player.Position, _world); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); } GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_denShots, name + ".png")); GD.Print($"Saved {name}"); }
+        async Task Shoot(string name) { if (_denShots is null) return; RenderingServer.RenderLoopEnabled = true; System.IO.Directory.CreateDirectory(_denShots); _camera.Snap(_player.Position, _world); for (var i = 0; i < 5; i++) { _camera.Follow(1, _world, _player.Position, null, 0); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); } GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_denShots, name + ".png")); GD.Print($"Saved {name}"); RenderingServer.RenderLoopEnabled = false; }
         async Task<bool> Walk(Vector3 to, float close = 1f)
         {
             var goal = to; float Gap() => ((_player.Position - goal) with { Y = 0 }).Length(); var stuck = 0f; var last = _player.Position; var since = 0f;

@@ -26,6 +26,23 @@ public class DungeonPlanTests
     }
 
     [Fact]
+    public void AWayDownIsTheSameFromBothEndsAndNobodyLivesInIt()
+    {
+        var some = 0;
+        foreach (var g in Enumerable.Range(1, Count).AsParallel().Select(Ground).Where(g => g.Deep is not null).ToList())
+        {
+            var mouths = g.Places.Where(p => p.Kind == PlaceKind.CaveMouth && !g.IsDeep(p.Z)).ToList(); Assert.Equal(3, mouths.Count); some++;
+            foreach (var m in mouths)
+            {
+                var foot = DungeonPlan.OtherEnd(g, m); Assert.True(g.IsDeep(foot.Z)); Assert.Equal(m, DungeonPlan.OtherEnd(g, foot)); Assert.True(DungeonPlan.HasDoor(m) && DungeonPlan.HasDoor(foot) && !DungeonPlan.Under(m));
+                DungeonPlan a = DungeonPlan.Of(Content, g, m), b = DungeonPlan.Of(Content, g, foot); Assert.Equal(a.Id, b.Id); Assert.Equal(a.Rooms, b.Rooms); Assert.Equal(a.Halls, b.Halls);
+                Assert.True(a.Tunnel); Assert.Empty(a.Groups); Assert.Empty(a.Finds); Assert.InRange(a.Length, 170, 230); Assert.Equal(18, Math.Abs(a.Rooms[^1].Down - a.Rooms[0].Down), 0.01);
+            }
+        }
+        Assert.True(some > 0);
+    }
+
+    [Fact]
     public void EveryCoreHasItsRoomsAndThoseWhoGuardIt() => Everywhere((where, place, d) =>
     {
         if (place.Kind == PlaceKind.Caves) { Assert.InRange(d.Rooms.Count, Content.Lands.Rules.CavesInSystem[0], Content.Lands.Rules.CavesInSystem[1]); Assert.Equal(d.Rooms.Count - 1, Assert.Single(d.Groups).Room); Assert.True(d.Finds.Count <= 1 && d.Core is null && d.Aspect is null, where); return; }

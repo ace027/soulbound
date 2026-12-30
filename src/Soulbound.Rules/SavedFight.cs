@@ -41,7 +41,7 @@ public sealed partial class LiveCombat
         // stamina, breath and sneaking
         if (k.Since(4))
         {
-            Effort.Keep(k); Sneaking = k.It(Sneaking); Dim = k.It(Dim); _meldedUntil = k.It(_meldedUntil); CriticalBlow = k.It(CriticalBlow); _caught = k.It(_caught);
+            Effort.Keep(k); Sneaking = k.It(Sneaking); _dim = k.It(_dim); _meldedUntil = k.It(_meldedUntil); CriticalBlow = k.It(CriticalBlow); _caught = k.It(_caught);
             k.All(_watches, k.Who, w => { w ??= new Watch(); w.Keep(k); return w; }); k.All(_unwarned, k.Who); _unseen.Keep(k); _unseenNow = k.It(_unseenNow); _unseenSince = k.It(_unseenSince);
         }
         if (k.Since(5)) { var dice = k.It(_criticalDice?.State ?? 0); if (_criticalDice is not null) _criticalDice.State = dice; }

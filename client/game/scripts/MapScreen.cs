@@ -21,29 +21,45 @@ public sealed class Chart
     /// <summary>The middle of each land in pixels, for its name.</summary>
     public Dictionary<string, Vector2> Middles { get; } = [];
 
-    private Chart(ContentSet content, WideLand land)
+    /// <summary>The sheet of the Underdeep, if this world has one.</summary>
+    public Chart? Below { get; }
+    private readonly double _x, _z; private readonly bool _deep;
+    /// <summary>Whether a spot belongs on this sheet.</summary>
+    public bool Holds(double z) => _earth.IsDeep(z) == _deep;
+    private readonly WorldGround _earth;
+
+    private Chart(ContentSet content, WideLand land, LifeMap? over = null)
     {
-        var watch = System.Diagnostics.Stopwatch.StartNew(); var earth = land.Earth; Map = new LifeMap(content, earth, new Whereabouts(content, earth)); Scale = Math.Max(earth.Width / Across, earth.Depth / Down); Wide = (int)(earth.Width / Scale); High = (int)(earth.Depth / Scale);
+        var watch = System.Diagnostics.Stopwatch.StartNew(); var earth = _earth = land.Earth; Map = over ?? new LifeMap(content, earth, new Whereabouts(content, earth)); _deep = over is not null; double wide = earth.Width, high = earth.Depth;
+        if (_deep) (_x, _z, wide, high) = Caverns(earth); else if (earth.Deep is not null) Below = new Chart(content, land, Map);
+        Scale = Math.Max(wide / Across, high / Down); Wide = (int)(wide / Scale); High = (int)(high / Scale);
         _colors = new byte[Wide * High * 3]; _lands = new byte[Wide * High]; _names = [.. earth.World.Lands.Select(l => l.Id), LandSet.Wellspring]; var sums = new (double X, double Y, int N)[_names.Count]; var above = new double[Wide];
         for (var y = 0; y < High; y++)
         {
             var before = 0.0;
             for (var x = 0; x < Wide; x++)
             {
-                double mx = (x + .5) * Scale, mz = (y + .5) * Scale, h = earth.Height(mx, mz); var i = y * Wide + x; var n = _names.IndexOf(earth.LandAt(mx, mz));
+                double mx = _x + (x + .5) * Scale, mz = _z + (y + .5) * Scale, h = earth.Height(mx, mz); var rock = _deep && h > earth.Roof(mx, mz) - 4; var i = y * Wide + x; var n = _names.IndexOf(earth.LandAt(mx, mz));
                 // The sea belongs to the nearest coast, but only as far as somebody on the beach would draw it.
-                var c = h < 0 ? new Color("2b4a68").Lerp(new Color("1c3350"), (float)Math.Clamp(-h / 20, 0, 1)) : land.Paint(land.Here(mx, mz), land.Up(h), 99).LinearToSrgb(); _lands[i] = h < -20 ? (byte)255 : (byte)n;
+                var c = h < 0 ? new Color("2b4a68").Lerp(new Color("1c3350"), (float)Math.Clamp(-h / 20, 0, 1)) : land.Paint(land.Here(mx, mz), land.Up(h), 99).LinearToSrgb(); _lands[i] = rock || h < -20 ? (byte)255 : (byte)n;
                 var slope = h < 0 || x == 0 ? 0 : (h - before + (h - above[x])) / Scale; c = slope > 0 ? c.Lightened((float)Math.Min(.35, slope * .9)) : c.Darkened((float)Math.Min(.5, -slope * 1.1)); above[x] = before = Math.Max(0, h);
-                _colors[i * 3] = (byte)(c.R * 235); _colors[i * 3 + 1] = (byte)(c.G * 235); _colors[i * 3 + 2] = (byte)(c.B * 235); if (h >= 0) sums[n] = (sums[n].X + x, sums[n].Y + y, sums[n].N + 1);
+                _colors[i * 3] = (byte)(c.R * 235); _colors[i * 3 + 1] = (byte)(c.G * 235); _colors[i * 3 + 2] = (byte)(c.B * 235); if (h >= 0 && !rock) sums[n] = (sums[n].X + x, sums[n].Y + y, sums[n].N + 1);
             }
         }
         for (var n = 0; n < sums.Length; n++) if (sums[n].N > 0) Middles[_names[n]] = new Vector2((float)(sums[n].X / sums[n].N), (float)(sums[n].Y / sums[n].N));
         Took = watch.Elapsed.TotalMilliseconds;
     }
 
+    /// <summary>The caverns with a little rock around them.</summary>
+    private static (double X, double Z, double Wide, double High) Caverns(WorldGround g)
+    {
+        var w = g.World; int x0 = w.Width, x1 = 0, z0 = w.Height, z1 = 0; for (var z = 0; z < w.Height; z++) for (var x = 0; x < w.Width; x++) if (w.UnderdeepBelow(new MapSpot(x, z))) { x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); z0 = Math.Min(z0, z); z1 = Math.Max(z1, z); }
+        const int rim = 6; return ((x0 - rim) * g.Cell, (z0 - rim) * g.Cell + g.DeepFrom, (x1 - x0 + 1 + 2 * rim) * g.Cell, (z1 - z0 + 1 + 2 * rim) * g.Cell);
+    }
+
     public static Task<Chart> Draw(ContentSet content, WideLand land) => Task.Run(() => new Chart(content, land));
 
-    public Vector2 At(double x, double z) => new((float)(x / Scale), (float)(z / Scale));
+    public Vector2 At(double x, double z) => new((float)((x - _x) / Scale), (float)((z - _z) / Scale));
 
     /// <summary>The picture with everything this life doesn't know left blank.</summary>
     public Image Picture(LifeState life)
@@ -62,6 +78,9 @@ public partial class MapScreen : CanvasLayer
 {
     private ContentSet _content = null!;
     private Sheet _sheet = null!;
+    private Button? _other;
+    /// <summary>Whether it shows the Underdeep.</summary>
+    internal bool ShowsBelow { get; private set; }
     private VBoxContainer _side = null!;
     public event Action? Closed;
     /// <summary>What can be read on it, for the tests.</summary>
@@ -72,7 +91,12 @@ public partial class MapScreen : CanvasLayer
     public void Setup(ContentSet content, WideLand land, Chart chart, LifeState life, Vector3 at, float yaw, string place, Journeys? journeys = null)
     {
         _content = content; Layer = 4; Ui.Fill(this, new ColorRect { Color = new Color("05070d") with { A = 0.88f } }); var all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
-        var here = land.There(at.X, at.Z); _sheet = new Sheet(content, land, chart, life, chart.At(here.X, here.Z), yaw); Ui.Fill(all, _sheet, 24); _sheet.OffsetRight = -324; _sheet.OffsetTop = 24;
+        var here = land.There(at.X, at.Z); ShowsBelow = chart.Below is not null && land.IsDeep(at); Lay();
+        void Lay()
+        {
+            var old = _sheet; var sheet = ShowsBelow ? chart.Below! : chart; var isHere = sheet.Holds(here.Z); var spot = isHere ? sheet.At(here.X, here.Z) : new Vector2(sheet.Wide, sheet.High) / 2; _sheet = new Sheet(content, land, sheet, life, spot, isHere ? yaw : null);
+            Ui.Fill(all, _sheet, 24); _sheet.OffsetRight = -324; _sheet.OffsetTop = 24; old?.QueueFree(); if (_other is not null) _other.Text = Say(ShowsBelow ? "above" : "below");
+        }
         _side = Hud.Stack<VBoxContainer>(10); var title = Hud.Text(Hud.Title, 28, Hud.Ink); title.Text = Say("title"); _side.AddChild(title); _side.AddChild(Ui.Para(Say("here", place), Hud.Ink, 16));
         if (journeys is not null) Offer(journeys);
         var signs = journeys is not null ? [] : chart.Map.Signs(life).GroupBy(s => s.From).OrderBy(g => (chart.At(g.Key.X, g.Key.Z) - chart.At(here.X, here.Z)).Length()).Take(3).ToList(); if (signs.Count > 0) _side.AddChild(Ui.Header(Say("roads"), Hud.Gold));
@@ -81,7 +105,9 @@ public partial class MapScreen : CanvasLayer
             _side.AddChild(Ui.Para(Say("from", Areas.PlaceName(content, town.Key.Id)), Hud.Ink, 15));
             foreach (var s in town.OrderBy(s => s.Minutes)) _side.AddChild(Ui.Para(Say(s.Past ? "road_past" : "road", Areas.PlaceName(content, s.To), Ui.Word(content, $"way.{LifeMap.Compass(s.East, s.South)}"), Math.Max(1, Math.Round(s.Minutes)), Areas.NameOf(content, LandSet.Wellspring)), new Color("dde3f0"), 14));
         }
-        _side.AddChild(Ui.Para(Say("help"), Hud.Dim, 13)); _side.AddChild(Ui.Button(Say("close"), false, () => Closed?.Invoke()));
+        if (chart.Below is not null && chart.Map.Knows(life, content.Lands.Lands.First(l => l.Below).Id)) _side.AddChild(_other = Ui.Button(Say(ShowsBelow ? "above" : "below"), false, Turn));
+        void Turn() { ShowsBelow = !ShowsBelow; Lay(); }
+        TurnOver = _other is null ? null : Turn; _side.AddChild(Ui.Para(Say("help"), Hud.Dim, 13)); _side.AddChild(Ui.Button(Say("close"), false, () => Closed?.Invoke()));
         foreach (var l in _side.FindChildren("*", "Label", true, false).Cast<Label>()) { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(268, 0); }
         Ui.Pin(all, _side, 1, 0, new Vector2(-300, 40), new Vector2(276, 640));
     }
@@ -92,6 +118,8 @@ public partial class MapScreen : CanvasLayer
         _side.AddChild(Ui.Header(Ui.Word(_content, "ley.title"), Hud.Gold)); _side.AddChild(Ui.Para(j.To.Count == 0 ? Ui.Word(_content, "ley.none") : Ui.Word(_content, "ley.price", j.Motes, j.Seconds), new Color("dde3f0"), 14));
         foreach (var (id, name) in j.To) { var b = Ui.Button(name, false, () => j.Go(id)); _side.AddChild(b); Ways[id] = b; } Ways.Values.FirstOrDefault()?.CallDeferred(Control.MethodName.GrabFocus);
     }
+    /// <summary>Shows the other sheet, once there are two.</summary>
+    internal Action? TurnOver { get; private set; }
     internal Dictionary<string, Button> Ways { get; } = [];
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"map.{key}", with);
@@ -106,12 +134,12 @@ public partial class MapScreen : CanvasLayer
     internal partial class Sheet : Control
     {
         private const float Closest = 6;
-        private readonly ContentSet _content; private readonly WideLand _land; private readonly Chart _chart; private readonly LifeState _life; private readonly Vector2 _here; private readonly float _yaw; private readonly Texture2D _picture;
+        private readonly ContentSet _content; private readonly WideLand _land; private readonly Chart _chart; private readonly LifeState _life; private readonly Vector2 _here; private readonly float? _yaw; private readonly Texture2D _picture;
         private float _zoom = 1; private Vector2 _shift; private bool _moved;
         public List<string> Names { get; } = [];
         private readonly List<Rect2> _taken = [];
 
-        public Sheet(ContentSet content, WideLand land, Chart chart, LifeState life, Vector2 here, float yaw)
+        public Sheet(ContentSet content, WideLand land, Chart chart, LifeState life, Vector2 here, float? yaw)
         {
             _content = content; _land = land; _chart = chart; _life = life; _here = here; _yaw = yaw; ClipContents = true; MouseFilter = MouseFilterEnum.Stop; TextureFilter = TextureFilterEnum.Linear;
             _picture = ImageTexture.CreateFromImage(chart.Picture(life)); Resized += Begin;
@@ -141,20 +169,20 @@ public partial class MapScreen : CanvasLayer
         public override void _Draw()
         {
             Names.Clear(); _taken.Clear(); var map = _chart.Map; var paper = new Rect2(_shift, new Vector2(_chart.Wide, _chart.High) * Fit * _zoom); DrawRect(new Rect2(Vector2.Zero, Size), new Color("0b101c")); DrawRect(paper, new Color("161d2e")); DrawTextureRect(_picture, paper, false);
-            foreach (var river in _land.Earth.Rivers) for (var i = 0; i + 1 < river.Count; i++) { var p = river[i]; var q = river[i + 1]; if (map.Knows(_life, _land.Earth.LandAt(p.X, p.Z))) DrawLine(Place(_chart.At(p.X, p.Z)), Place(_chart.At(q.X, q.Z)), new Color("4f8fc4"), 1.2f + _zoom * 0.4f); }
-            foreach (var way in _land.Earth.Ways) for (var i = 0; i + 1 < way.Line.Count; i++) if (map.Shows(_life, way, i)) DrawLine(Place(_chart.At(way.Line[i].X, way.Line[i].Z)), Place(_chart.At(way.Line[i + 1].X, way.Line[i + 1].Z)), new Color("f0d9a0") with { A = way.Road ? 0.95f : 0.6f }, way.Road ? 2.2f : 1.3f);
-            var marks = map.Marks(_life).ToList(); foreach (var m in marks) Sign(m.Kind, Place(_chart.At(m.X, m.Z)));
+            foreach (var river in _land.Earth.Rivers.Where(r => _chart.Holds(r[0].Z))) for (var i = 0; i + 1 < river.Count; i++) { var p = river[i]; var q = river[i + 1]; if (map.Knows(_life, _land.Earth.LandAt(p.X, p.Z))) DrawLine(Place(_chart.At(p.X, p.Z)), Place(_chart.At(q.X, q.Z)), new Color("4f8fc4"), 1.2f + _zoom * 0.4f); }
+            foreach (var way in _land.Earth.Ways.Where(w => _chart.Holds(w.Line[0].Z))) for (var i = 0; i + 1 < way.Line.Count; i++) if (map.Shows(_life, way, i)) DrawLine(Place(_chart.At(way.Line[i].X, way.Line[i].Z)), Place(_chart.At(way.Line[i + 1].X, way.Line[i + 1].Z)), new Color("f0d9a0") with { A = way.Road ? 0.95f : 0.6f }, way.Road ? 2.2f : 1.3f);
+            var marks = map.Marks(_life).Where(m => _chart.Holds(m.Z)).ToList(); foreach (var m in marks) Sign(m.Kind, Place(_chart.At(m.X, m.Z)));
             // The player last, so that nothing hides them, but their arrow keeps its room from the names.
-            var me = Place(_here); _taken.Add(new Rect2(me - Vector2.One * 9, Vector2.One * 18));
+            var me = Place(_here); if (_yaw is not null) _taken.Add(new Rect2(me - Vector2.One * 9, Vector2.One * 18));
             foreach (var m in marks.OrderBy(m => m.Kind == MarkKind.Town ? 0 : 1)) Label(Areas.PlaceName(_content, m.Id), Place(_chart.At(m.X, m.Z)) + new Vector2(0, -11), m.Kind == MarkKind.Town ? 16 : 13, m.Kind == MarkKind.Town ? Hud.Gold : Hud.Ink, true);
-            foreach (var s in map.Signs(_life))
+            foreach (var s in map.Signs(_life).Where(s => _chart.Holds(s.From.Z)))
             {
                 var way = new Vector2((float)s.East, (float)s.South); var from = Place(_chart.At(s.From.X, s.From.Z)); var a = from + way * 16; var b = from + way * 74; DrawLine(a, b, Hud.Gold with { A = 0.8f }, 1.5f); DrawColoredPolygon([b + way * 9, b + way.Orthogonal() * 4.5f, b - way.Orthogonal() * 4.5f], Hud.Gold);
                 Label($"{Areas.PlaceName(_content, s.To)}, {Ui.Word(_content, "map.minutes", Math.Max(1, Math.Round(s.Minutes)))}", b + way * 14 + new Vector2(0, way.Y > 0.3f ? 14 : -4), 13, Hud.Gold, true);
             }
             foreach (var (land, at) in _chart.Middles) if (map.Knows(_life, land) && land != LandSet.Wellspring) Label(Areas.NameOf(_content, land), Place(at), 22, Colors.White with { A = 0.6f }, false);
             // Yaw 0 looks along +Z, which is down on the paper.
-            var look = new Vector2(Mathf.Sin(_yaw), Mathf.Cos(_yaw)); var side = look.Orthogonal(); Vector2[] arrow = [me + look * 13, me - look * 8 + side * 8, me - look * 4, me - look * 8 - side * 8]; DrawColoredPolygon(arrow, new Color("ff6a5a")); DrawPolyline([.. arrow, arrow[0]], Colors.White, 1.5f, true);
+            if (_yaw is { } yaw) { var look = new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw)); var side = look.Orthogonal(); Vector2[] arrow = [me + look * 13, me - look * 8 + side * 8, me - look * 4, me - look * 8 - side * 8]; DrawColoredPolygon(arrow, new Color("ff6a5a")); DrawPolyline([.. arrow, arrow[0]], Colors.White, 1.5f, true); }
             var rose = new Vector2(34, 46); DrawLine(rose + new Vector2(0, 22), rose - new Vector2(0, 10), Hud.Ink, 2); DrawColoredPolygon([rose - new Vector2(0, 20), rose + new Vector2(6, -8), rose + new Vector2(-6, -8)], Hud.Ink); var n = Ui.Word(_content, "compass.n"); DrawString(Hud.Strong, rose + new Vector2(-6, -24), n, HorizontalAlignment.Left, -1, 15, Hud.Ink);
             DrawRect(new Rect2(Vector2.Zero, Size), new Color("26304c"), false, 2);
         }

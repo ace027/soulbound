@@ -39,6 +39,8 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
     public IEnumerable<Creature> All => _dwellers.Select(d => d.Who);
     public bool Cave => Plan.Core is null;
     public Vector3 Landing => Middle(0) - new Vector3(0, 0, (float)Plan.Rooms[0].Deep / 2 - 2.2f);
+    /// <summary>The far end of a way down, which leads out as well.</summary>
+    public Vector3? FarEnd => Plan.Tunnel ? Middle(Plan.Rooms.Count - 1) + new Vector3(0, 0, (float)Plan.Rooms[^1].Deep / 2 - 2.2f) : null;
     public Vector3? Shrine { get; private set; }
     public Vector3? Chest { get; private set; }
     public Vector3? Core { get; private set; }
@@ -158,7 +160,7 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
     /// <summary>What the player could use from where they stand, or null.</summary>
     public (string Word, Action Use)? Offer(Vector3 p, bool fighting, Action through, Action<string> found)
     {
-        if (p.DistanceTo(Landing) < 2.0f) return ("leave", through);   // running away is always allowed
+        if (p.DistanceTo(Landing) < 2.0f) return ("leave", through); if (FarEnd is { } far && p.DistanceTo(far) < 2.0f) return ("go.on", through);   // running away is always allowed
         if (fighting) return null;
         if (Chest is { } chest && !State.ChestOpen(_world.Age) && p.DistanceTo(chest) < 1.9f) return ("open_chest", () => { if (State.OpenChest(_world.Age)) found("chest"); _effects.Ring(chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); });
         if (Mimic is { Hidden: true } mimic && p.DistanceTo(mimic.Position) < 1.9f) return ("open_chest", mimic.Wake);

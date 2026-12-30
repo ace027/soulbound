@@ -78,6 +78,8 @@ public sealed class UseDef
     /// <summary>It can't be used in a fight, and stops working when one begins.</summary>
     public bool OnlyInPeace { get; set; }
     public string[] Ends { get; set; } = [];
+    /// <summary>What it counts as against the dangers of a land, if not as itself: a torch is a light.</summary>
+    public string? Prepares { get; set; }
     /// <summary>Brings a fallen companion back with this share of its health.</summary>
     public double Revives { get; set; }
     /// <summary>Something it does for a while: "speed", "armor" or "unseen" for its taker, "smoke" or "sleep" to foes within <see cref="Meters"/>. One at a time: a second potion ends the first.</summary>
