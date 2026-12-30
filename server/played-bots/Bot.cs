@@ -119,8 +119,8 @@ public sealed class Bot(ulong seed, bool good = false)
         if (Idle || me.Down) return want;
         Seen? foe = null; var best = 999f;
         foreach (var b in link.Beasts) { if (!b.Solid || b.GaveUp || !b.Angry && !b.Foe.Def.AttacksFirst(me.Fight.Life)) continue; var d = Vector2.Distance(b.At, me.At) - (b.Angry ? 50 : 0); if (d < best) { best = d; foe = b; } }
-        var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You);
-        if (other is { Name: not null, Health: <= 0 } && link.Own.Potions > 0 && !link.Beasts.Exists(b => b.Angry && b.View.Target == link.You))
+        var other = link.Others.Where(f => f.Health <= 0).OrderBy(f => Vector2.Distance(f.At, me.At)).FirstOrDefault();
+        if (other is { Name: not null } && link.Own.Potions > 0 && !link.Beasts.Exists(b => b.Angry && b.View.Target == link.You))
         {
             var way = other.At - me.At; if (way.Length() < Fighter.HelpMeters - 0.7f) want.Help = other.Number; else want.Move = Flat.Unit(way);
             return want;

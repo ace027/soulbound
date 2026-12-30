@@ -84,6 +84,10 @@ public sealed class Fighter : IRival
     public bool Over { get; private set; }
     /// <summary>They won't come back as this one, so somebody else can have the number.</summary>
     public bool Gone { get; internal set; }
+    /// <summary>Goes up by one with everybody who comes, so that nobody is taken for whoever had the number before.</summary>
+    public byte Came { get; internal init; }
+    /// <summary>The traps their game has been told of.</summary>
+    internal HashSet<Trapped> Knows { get; } = [];
     /// <summary>The dice of their fights.</summary>
     internal SavedLuck Luck { get; }
     private double _adriftSince, _goneSince;
