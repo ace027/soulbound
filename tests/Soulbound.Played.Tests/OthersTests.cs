@@ -134,6 +134,14 @@ public class OthersTests
     }
 
     [Fact]
+    public void WhoeverWasAwayWhenTheDoorsOpenedHearsOfThemLater()
+    {
+        var (region, _, who, friend) = Two("threshold", apart: 3); var heard = new List<string>(); region.Told += (f, e) => { if (e.Kind == EventKind.Doors) heard.Add(f.Name); }; friend.LetGo();
+        Assert.True(region.Others.Opens(who, who.At, who.At + new Vector2(0, 20))); region.Step(); Assert.Equal([who.Name], heard); friend.Hold(anew: false); region.Step(); region.Step(); Assert.Equal([who.Name, friend.Name], heard);
+        region.Join("Late", region.NewLife("human"), who.At + new Vector2(2, 0)); region.Step(); Assert.Equal([who.Name, friend.Name, "Late"], heard); friend.Hold(anew: true); region.Step(); region.Step(); Assert.Equal([who.Name, friend.Name, "Late", friend.Name], heard);
+    }
+
+    [Fact]
     public void ACreatureTakesADoorThatBringsItNearer()
     {
         var (region, boar, who, friend) = Two("threshold", apart: 3); var from = who.At; Pass(region, 0.3, (who, Press(who, Played.Press.Doors, region.Now + 0.01, to: from + new Vector2(0, 20)))); var door = Assert.Single(region.Others.Doors);

@@ -179,7 +179,7 @@ public sealed class Fighter : IRival
     /// <param name="anew">With a game that has just started and counts its presses from 1.</param>
     internal void Hold(bool anew)
     {
-        if (anew) { _presses.Clear(); _steps.Clear(); LastInput = 0; Moved++; UsedAt = _region.Now; }
+        if (anew) { _presses.Clear(); _steps.Clear(); LastInput = 0; Moved++; UsedAt = _region.Now; _region.Others.Returned(this); }
         Adrift = false; if (Here || Over) return;
         if (Fight.Fallen) Fight.PassedWhileAway(_region.Now - _goneSince);   // a fallen body keeps its real hour, and nobody heals by going away
         Known = _heardUntil = _lastPress = _region.Now; Here = true; _been.Clear(); _been.Add(Stands(At, Yaw));
