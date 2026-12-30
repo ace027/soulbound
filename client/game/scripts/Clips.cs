@@ -94,6 +94,11 @@ public partial class Main
                 "will-group" => WillSweep(seconds ?? 5, 0), "will-fifth" => WillSweep(seconds ?? 6, 4), "will-three" => WillThree(seconds ?? 15), "will-counter" => WillCounter(seconds ?? 17), "will-stance" => WillStance(seconds ?? 15), "will-cut" => WillCut(seconds ?? 13), "will-surge" => WillSurge(seconds ?? 12),
                 "will-dungeon" => WillDungeon(seconds ?? 16), "will-aura" => WillAura(seconds ?? 13), "will-evening" => WillEvening(seconds ?? 12), "card-will" => Card(seconds ?? 12, "will", 3),
                 "wyrm-run" => WyrmHunts(seconds ?? 9, stops: false), "wyrm-still" => WyrmLost(seconds ?? 6), "wyrm-hit" => WyrmOpen(seconds ?? 5), "wyrm-wait" => WyrmWait(seconds ?? 6), "card-bosses" => Card(seconds ?? 21, "bosses", 1),
+                "gate-lines" => GateLines(seconds ?? 5), "gate-run" => GateRun(seconds ?? 7), "gate-posts" => GatePosts(seconds ?? 7), "gate-wait" => GateWait(seconds ?? 8, 0.4f, 0.78f), "gate-long" => GateWait(seconds ?? 17, 9, 0.7f), "gate-back" => GateBack(seconds ?? 5),
+                "plates-room" => PlatesRoom(seconds ?? 6), "plates-steps" => PlatesSteps(seconds ?? 4, 1, 99, 0.42f), "plates-twice" => PlatesSteps(seconds ?? 8, 1, 6, 0.42f, twice: true), "plates-last" => PlatesSteps(seconds ?? 4, 99, 99, 0.8f), "stones-room" => StonesRoom(seconds ?? 10, 0, 2.4f),
+                "room-lava" => RoomOf(seconds ?? 4, DenSight.Lava, 0.55f), "room-gusts" => RoomOf(seconds ?? 4, DenSight.Gusts, 0), "room-spores" => RoomOf(seconds ?? 4, DenSight.Spores, 0.7f), "room-dark" => RoomOf(seconds ?? 4, DenSight.Unlit, 0.5f, torch: true), "room-core" => RoomCore(seconds ?? 6), "room-kin" => RoomKin(seconds ?? 13), "room-out" => RoomOut(seconds ?? 6),
+                "one-cards" => GiftChoice(seconds ?? 7, -1, "echo_hearing", "living_workshop", "crossroads"), "one-hears" => OneHears(seconds ?? 6), "one-sword" => OneSword(seconds ?? 8), "one-ways" => Piglets(seconds ?? 7, null, "crossroads"), "one-last" => GiftChoice(seconds ?? 5, -1, "echo_hearing", "living_workshop", "crossroads"),
+                "card-dens" => Card(seconds ?? 18, "dens"),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             Closing.Quit(GetTree());
