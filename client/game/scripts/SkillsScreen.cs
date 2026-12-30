@@ -94,6 +94,8 @@ public partial class SkillsScreen : CanvasLayer
     {
         Upright = true; _wide = 604; Across(306, -254); _card.CustomMinimumSize = new Vector2(604, 124); _card.OffsetLeft = -632; _card.OffsetRight = -28; _card.OffsetTop = -246; _card.OffsetBottom = -122; Rest.OffsetLeft = 252; Rest.OffsetRight = 462; Rest.OffsetTop = -66; Rest.OffsetBottom = -24; Hides.OffsetLeft = 476; Hides.OffsetRight = 632; Hides.OffsetTop = Carry.OffsetTop = -66; Hides.OffsetBottom = Carry.OffsetBottom = -24; Carry.OffsetLeft = 476; Carry.OffsetRight = 632; Lay(null);
     }
+    /// <summary>For a film: the words about a skill large enough for a phone, and one part of them stands out: 1 how, 2 what.</summary>
+    internal void Larger(int part) { _what.AddThemeFontSizeOverride("font_size", 22); _how.AddThemeFontSizeOverride("font_size", 22); _name.AddThemeFontSizeOverride("font_size", 27); _card.OffsetTop = -430; _what.Modulate = new Color(1, 1, 1, part == 2 ? 1 : 0.45f); _how.Modulate = part == 1 ? new Color(1.45f, 1.45f, 1.45f) : new Color(1, 1, 1, 0.6f); _place.OffsetBottom = -440; }
     /// <summary>The skills of the open tab. They scroll once there are more than fit.</summary>
     internal ScrollContainer Scroll { get; private set; } = null!;
     internal Control Card => _card;
@@ -316,7 +318,7 @@ public partial class SkillsScreen : CanvasLayer
 
     private void Sleep()
     {
-        if (_told is not { } id) return; if (Together(id) is { } fuse) { if (!_sure) { _sure = true; TellFusion(id, fuse); return; } _sure = false; if (Fuses is { } fuses) { fuses(fuse.Link.To); _told = null; } else if (_fight.Fuse(fuse)) { _told = null; Lay(fuse.Link.To); } return; }
+        if (_told is not { } id) return; if (Together(id) is { } fuse) { if (!_sure) { _sure = true; TellFusion(id, fuse); return; } _sure = false; if (Fuses is { } fuses) { fuses(fuse.Link.To); _told = fuse.Link.To; Rest.Disabled = true; } else if (_fight.Fuse(fuse)) { _told = null; Lay(fuse.Link.To); } return; }
         if (Offered(id) is { } offer) { if (!_sure) { _sure = true; TellOffer(id, offer); return; } _sure = false; Rest.Disabled = true; Grows?.Invoke(offer.From); if (!_fight.Life.Skills.ContainsKey(offer.From)) { _told = null; Lay(offer.To); } return; }
         if (id.StartsWith(Question)) { if (!_sure) { _sure = true; TellQuestion(id); return; } _sure = false; Rest.Disabled = true; Asks?.Invoke(id[Question.Length..]); if (Moves is null) { _told = null; Lay(null); } return; }
         if (_fight.Unplaced.Contains(id)) Move(id, Math.Min(_fight.Usable.Count, _fight.Places - 1)); else if (Rests is { } rests) rests(id, Comes(id) || !_fight.Asleep(id)); else if (Comes(id)) _fight.TakeOff(id); else _fight.Sleep(id, !_fight.Asleep(id)); Picked = null; Lay(id);

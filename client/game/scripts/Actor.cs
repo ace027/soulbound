@@ -130,4 +130,16 @@ public abstract partial class Actor : Node3D
 
     protected static float YawTo(Vector3 d) => Mathf.Atan2(d.X, d.Z);
     protected void TurnToward(float yaw, float rate, float dt) => Yaw += Mathf.Clamp(Mathf.AngleDifference(Yaw, yaw), -rate * dt, rate * dt);
+
+    /// <summary>One plain color all over, for whoever wears the body of another until it has its own.</summary>
+    protected void PaintPlain(Color color)
+    {
+        var main = Look.Alive(Look.Plain(color)); var dark = Look.Alive(Look.Plain(color.Darkened(0.30f))); var pale = Look.Alive(Look.Plain(color.Lightened(0.45f)));
+        foreach (var part in Parts)
+        {
+            var name = part.Name.ToString(); if (name.StartsWith("face")) { part.Visible = false; continue; }
+            if (name.StartsWith("sword")) continue;
+            for (var i = 0; i < part.Mesh.GetSurfaceCount(); i++) part.SetSurfaceOverrideMaterial(i, name.StartsWith("hair") ? dark : part.Mesh.SurfaceGetMaterial(i).ResourceName is "skin" ? pale : part.Mesh.SurfaceGetMaterial(i).ResourceName is "leather" or "cloth_slate" or "cloth_sash" ? dark : main);
+        }
+    }
 }

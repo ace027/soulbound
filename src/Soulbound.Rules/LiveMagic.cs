@@ -34,7 +34,7 @@ public sealed partial class LiveCombat
 
     public double MaxMotes => LifeEngine.Derive(Life).MaxMotes;
     /// <summary>Motes drawn from the field each second. The density is that of the aspect cast last.</summary>
-    public double Flow => GiftFlow * (Outfit.Flow(Life) + Imbuing.Adds(Life, Imbuing.Flow)) * Spec.Mana.FlowMotesPerSecond * (_lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1);
+    public double Flow => GiftFlow * (Outfit.Flow(Life) + Imbuing.Adds(Life, Imbuing.Flow)) * Spec.Mana.FlowMotesPerSecond * (_lastAspect is { } a ? Region.Aether.GetValueOrDefault(a, 1) : 1) * Stillness;
     /// <summary>A spell is taking shape and hasn't left the hand. A blow or a dodge ends it.</summary>
     public bool Casting => CurrentTechnique is { Landed: false } t && IsWoven(t.Id);
 
