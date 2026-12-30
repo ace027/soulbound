@@ -130,6 +130,18 @@ public class DriftTests
         Assert.Equal(60, kills); Assert.True(lives > 20 && inDrift > 5 && drawnAt > 3, $"{lives} lives, killed {inDrift} times in the Drift and {drawnAt} times with something drawn");
     }
 
+    /// <summary>A skill leaves the bar only when its player says so, and the server knows whether it may.</summary>
+    [Fact]
+    public void ASkillLeavesTheBarOnlyWithAYes()
+    {
+        var (t, s) = Set(Given.Boar); var ada = Enter(t, s); ada.Bot.Idle = true; Run(t, s, 1); var f = t.Region.Fighters[0]; f.Life.Skills["power_strike"] = new SkillState { Id = "power_strike", Points = 1e6, Level = 10 }; f.Life.Growth.Finishers["power_strike"] = 5;
+        var end = new EncounterSummary(); end.Offers.AddRange(f.Fight.Growth.NewOffers()); Assert.Single(end.Offers); var told = new List<Event>(); ada.Heard = told.Add; t.Region.Over(f, end); Run(t, s, 1); Assert.Contains(told, e => e.Kind == EventKind.Paid && e.Text == "power_strike?executioner"); Assert.Single(ada.Link.Fight!.Growth.Offers());
+        var refused = ada.Refused; foreach (var b in t.Region.Beasts) b.Mind.Provoke(f); Run(t, s, 0.3); ada.Link.Press(Press.Grow, skill: "power_strike"); Run(t, s, 0.5); Assert.True(f.Life.Skills.ContainsKey("power_strike")); Assert.Equal(refused + 1, ada.Refused);
+        (t, s) = Set(); ada = Enter(t, s); ada.Bot.Idle = true; ada.Heard = told.Add; Run(t, s, 1); f = t.Region.Fighters[0]; f.Life.Skills["power_strike"] = new SkillState { Id = "power_strike", Points = 1e6, Level = 10 }; f.Life.Growth.Finishers["power_strike"] = 5;
+        ada.Link.Press(Press.Grow, skill: "ember_bolt"); Run(t, s, 0.5); Assert.Equal(1, ada.Refused); ada.Link.Press(Press.Grow, skill: "power_strike"); Assert.True(Run(t, s, 3, () => ada.Link.Fight!.Life.Skills.ContainsKey("executioner")));
+        Assert.False(ada.Link.Fight!.Life.Skills.ContainsKey("power_strike")); Assert.True(s.Life(Ada)!.Skills.ContainsKey("executioner")); Assert.Contains(told, e => e.Kind == EventKind.Learned && e.Text == "power_strike>executioner");
+    }
+
     [Fact]
     public void ABodyChangesOnlyInPeace()
     {
