@@ -101,6 +101,26 @@ public sealed class LifeTowns
     /// <summary>Everybody as they were when the world began. Worked out once.</summary>
     internal IReadOnlyDictionary<string, PersonDef> Folk(ContentSet c, ulong seed) { if (_folk is null || _of != (seed, Lists)) { _of = (seed, Lists); _folk = Townsfolk.Of(c, seed, Lists); } return _folk; }
 
+    private IReadOnlyDictionary<string, QuestDef>? _errands;
+    private ulong _errandsOf;
+    /// <summary>Everything the people of these towns could ask for. Worked out once.</summary>
+    internal IReadOnlyDictionary<string, QuestDef> Errands(ContentSet c, ulong seed) { if (_errands is null || _errandsOf != seed) { _errandsOf = seed; _errands = Rules.Errands.Of(c, seed); } return _errands; }
+    /// <summary>The day of the world on which each errand was last done.</summary>
+    public SortedDictionary<string, int> Done { get; } = new(StringComparer.Ordinal);
+    internal void Does(LifeState l, string errand) { Done[errand] = l.Quests.BoardDay; _today.Clear(); }
+    private readonly Dictionary<string, IReadOnlyList<string>> _today = [];
+    private (int Day, int Dead) _listed;
+    /// <summary>What a town asks for today. It is drawn again on a new day, and when somebody has died.</summary>
+    internal IReadOnlyList<string> Today(LifeState l, string town)
+    {
+        var now = (l.Quests.BoardDay, l.Dead.Count); if (_listed != now) { _today.Clear(); _listed = now; }
+        if (!_today.TryGetValue(town, out var list)) _today[town] = list = Rules.Errands.On(l, town, l.Quests.BoardDay);
+        return HasGround is { } has && list.Any(id => !has(Quests.Of(l, id))) ? [.. list.Where(id => has(Quests.Of(l, id)))] : list;
+    }
+    /// <summary>Whether there is a place for an errand. Around one town in several hundred the ground is too narrow for somebody to be led two ways. The caller knows the land, and it isn't saved.</summary>
+    public Func<QuestDef, bool>? HasGround { get; set; }
+    public void KeepDone(Keeper k) => k.All(Done, k.Text, k.It);
+
     public bool Empty => Lists == 1 && ShutUntil.Count == 0;
     public void Keep(Keeper k) { Lists = k.It(Lists); k.All(ShutUntil, k.Text, k.It); }
 }

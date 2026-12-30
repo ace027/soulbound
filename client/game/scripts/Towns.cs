@@ -96,6 +96,7 @@ public sealed partial class Towns : Node3D
     private Built? Find(string town) => _all.Find(t => t.Plan.Place.Id == town);
     /// <summary>The haven of the seed within so many meters of its wall or its shrine, the closest one.</summary>
     public string? Close(Vector3 at, float within) => _all.Where(t => t.Plan.Place.Kind == PlaceKind.Haven && Gap(t, at) < within).MinBy(t => Gap(t, at))?.Plan.Place.Id;
+    public Vector2? Middle(string town) => Find(town)?.At;
     /// <summary>Inside its walls.</summary>
     public string? Inside(Vector3 at) => _all.Find(t => t.Plan.Place.Kind == PlaceKind.Haven && t.At.DistanceTo(new Vector2(at.X, at.Z)) < TownPlan.WallAt + 2)?.Plan.Place.Id;
     /// <summary>The day of a town, or null while it is being worked out.</summary>
