@@ -921,6 +921,105 @@
       "unlock": null,
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "haggle",
+      "number": 62,
+      "tier": "basic",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "trade"
+      ],
+      "unlock": [
+        {
+          "counter": "trades_made",
+          "gte": 30
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "persuasion",
+      "number": 63,
+      "tier": "basic",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "social"
+      ],
+      "unlock": [
+        {
+          "counter": "requests_won",
+          "gte": 15
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "charm",
+      "number": 65,
+      "tier": "basic",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "social",
+        "mercy"
+      ],
+      "unlock": [
+        {
+          "counter": "people_befriended",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "deception",
+      "number": 66,
+      "tier": "basic",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "deceit"
+      ],
+      "unlock": [
+        {
+          "counter": "lies_that_worked",
+          "gte": 10
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "silver_tongue",
+      "number": 124,
+      "tier": "advanced",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "social"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "merchant_prince",
+      "number": 128,
+      "tier": "advanced",
+      "category": "social",
+      "system": "none",
+      "tags": [
+        "trade"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
     }
   ]
 }

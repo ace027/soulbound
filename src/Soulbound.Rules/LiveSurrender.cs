@@ -33,6 +33,11 @@ public sealed partial class LiveCombat
         if (!foe.Fights || foe.CalledBy is not null || foe.Hp >= Sparing.BelowHp * foe.MaxHp) return;
         var chooses = foe.StillToChoose || before >= Sparing.BelowHp * foe.MaxHp; foe.StillToChoose = false;
         if (!foe.AlwaysGivesUp) { if (!foe.Def.Surrenders || !chooses) return; if (_rng.NextDouble() < Sparing.FightsOnChance) { FightsOn?.Invoke(foe); return; } }
+        Yields(foe);
+    }
+    /// <summary>It fights no more, beaten or talked out of it.</summary>
+    private void Yields(Foe foe)
+    {
         foe.GaveUp = true; _gaveUp[foe] = Time; _ailing.Remove(foe); foe.ShakesOff(); foe.Marks = null; GaveUp?.Invoke(foe);   // nothing goes on hurting it
     }
 

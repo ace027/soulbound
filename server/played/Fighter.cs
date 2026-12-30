@@ -357,7 +357,7 @@ public sealed class Fighter : IRival
                 break;
             case Press.Sneak or Press.Stand: Do(() => Fight.Sneak(p.What == Press.Sneak)); break;
             case Press.Skill: var use = UseSkill(p); worked = use == SkillUse.Started; busy = use == SkillUse.Busy; break;
-            case Press.Spare: worked = _region.Beasts.Find(b => b.Number == p.Other) is { } kneels && Vector2.Distance(kneels.Where(Known), At) - kneels.Kind.Bulk <= MercyMeters + Slack && _region.Spares(this, kneels); busy = true; break;
+            case Press.Spare: worked = _region.Beasts.Find(b => b.Number == p.Other) is { } kneels && Vector2.Distance(kneels.Where(Known), At) - kneels.Kind.Bulk <= MercyMeters + Slack && _region.Spares(this, kneels) || p.Other != Input.Nobody && TalksTo(p.Other); busy = true; break;
             case Press.Lay: worked = Handles(() => _region.Snares.Lay(this, p.Skill, p.To)); busy = true; break;
             case Press.Lift: worked = Handles(() => _region.Snares.Lift(this, p.Other)); busy = true; break;
             case Press.Chore: Says(p, (int)_region.Grounds.Do(this, new((ChoreKind)p.Other, p.Skill, p.Which.Count, p.Which.Place))); break;
@@ -410,11 +410,14 @@ public sealed class Fighter : IRival
     private IReadOnlyList<Foe> Near(double meters) => [.. _region.Beasts.Where(b => b.Solid && !b.Mind.Hidden && (Fight.Foes.Contains(b.Foe) || b.Mind.HostileTo(this)) && MathF.Abs(b.Stood(Known).Y - Height) < 3 && Gap(b) <= meters).OrderBy(Gap).Select(b => b.Foe)];
     private float Gap(Beast b) => Vector2.Distance(b.Where(Known), At) - b.Kind.Bulk;
 
+    /// <summary>The player begins to talk to a foe that fights them. Their word for one that kneels comes the same way.</summary>
+    private bool TalksTo(int number) { var talks = false; if (_region.Beasts.Find(b => b.Number == number) is { Solid: true } b && Sees(b)) Do(() => talks = Fight.TalkTo(b.Foe, Gap(b) - Slack)); return talks; }
+
     private SkillUse UseSkill(Input p)
     {
         var use = SkillUse.NotKnown; var place = p.Skill; if (!Fight.SkillBar.Contains(place)) return use; var id = Fight.SkillOf(place);   // a place on the bar can be what an item holds
         if (WillPlaces.All.Contains(place) || Fight.IsStance(id)) { Do(() => use = Fight.StartSkill(place, [])); return use; }   // no blow, so whatever the body does goes on
-        var body = _region.Map.Player; var around = (float)Fight.ReachOf(id); var target = _region.Beasts.Find(b => b.Number == p.Other); var reached = new List<Beast>(); var flare = Fight.IsFlare(id);
+        var body = _region.Map.Player; var around = (float)Fight.ReachOf(id); var target = _region.Beasts.Find(b => b.Number == p.Other); var reached = new List<Beast>(); var flare = Fight.Rouses(id); var shout = Fight.IsShout(id);
         if (around > 0) reached.AddRange(_region.Beasts.Where(b => b.Solid && !b.Mind.Hidden && (b.Angry || flare && b.Mind.HostileTo(this)) && Vector2.Distance(b.Where(Known), At) - (flare ? b.Kind.Bulk : 0) < around && Sees(b)));
         else if (target is not null && Open(target) && Vector2.Distance(target.Where(Known), At) < body.StrikeFrom + Fight.StartsFarther(id) + (Fight.IsWave(id) ? Fight.ReachesFarther(id) : 0) + 1 && Sees(target)) reached.Add(target);
         Fight.Dim = _region.Dim(Feet); _flared.Clear(); Do(() => use = Fight.StartSkill(place, reached.ConvertAll(b => b.Foe)));
@@ -424,9 +427,9 @@ public sealed class Fighter : IRival
         else if (Fight.IsWoven(id)) { Loose(0.8f); Shows(Doing.Cast, id); }   // a creature may run into the body, and on the player's screen it stands a little elsewhere
         else if (Fight.CurrentTechnique is null || target is null)
         {
-            Shows(around > 0 && !flare ? Doing.Cry : Doing.Raise, id);
+            Shows(around > 0 && (!flare || shout) ? Doing.Cry : Doing.Raise, id);
             if (flare) foreach (var (foe, damage, critical) in _flared) { if (damage > 0 && reached.Find(b => b.Foe == foe) is { } b) Struck(b, damage, 0, id, At, critical: critical); }
-            else if (around > 0) foreach (var f in _region.Fighters) if (f != this && f.Here && Vector2.Distance(f.At, At) < around) f.Fight.Heartened(Fight.CryGives);
+            else if (around > 0 && !shout) foreach (var f in _region.Fighters) if (f != this && f.Here && Vector2.Distance(f.At, At) < around) f.Fight.Heartened(Fight.CryGives);
         }
         else if (Fight.IsWave(id)) { Loose(0.8f); Shows(Doing.Strike, id); }   // it flies by itself, and the body stays
         else { var soon = Fight.CurrentTechnique?.LandsIn; var lands = Known + (soon ?? body.Strike(id).At * Fight.CurrentTechnique!.Sooner); _strike = (target, lands, id); var lunge = Vector2.Distance(target.Where(Known), At) - target.Kind.Bulk; Loose(MathF.Max(3, lunge), MathF.Max(MostSlack, lunge + Slack)); _leaps = lands + 0.1; Shows(Doing.Strike, id, soon is null ? 0 : 1); }

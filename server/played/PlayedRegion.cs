@@ -284,6 +284,9 @@ public sealed class PlayedRegion
         _givenUp[b] = (null, double.PositiveInfinity); foreach (var f in Fighters) if (f.Fight.Foes.Contains(b.Foe)) Tell(f, new Event(EventKind.GaveUp, b.Number, -1));
     }
 
+    /// <summary>A player has talked it out of the fight. Nobody has hurt it, so all of the victory is theirs, and so is the word on what becomes of it.</summary>
+    internal void TalkedDown(Beast b, Fighter by) { Healed(b); _wounds[(b, by)] = b.Foe.MaxHp; Journal.Add(new(Now, What.Hurt, b.Number, b.Turn, by.Number, b.Foe.MaxHp)); GivesUp(b, by); }
+
     private void Ask(Beast b)
     {
         var hurt = Hurt(b); var may = hurt.Where(h => MayAnswer(h.Who, b)).ToList(); if (_givenUp.GetValueOrDefault(b).Who is { } before) before.Fight.Shared!.Answers.Remove(b.Foe);
@@ -296,7 +299,7 @@ public sealed class PlayedRegion
     private static bool MayAnswer(Fighter f, Beast b) => f.Here && !f.Adrift && !f.Fight.Fallen && f.Fight.Foes.Contains(b.Foe);
 
     /// <summary>Whoever beat it has fallen, so it fights on.</summary>
-    private void TakesHeart(Beast b) { b.Foe.GaveUp = false; Settled(b); }
+    private void TakesHeart(Beast b) { b.Foe.GaveUp = false; if (b.Foe.Hp >= b.Foe.MaxHp) Healed(b); Settled(b); }
 
     private void Settled(Beast b) { _givenUp.Remove(b); foreach (var f in Fighters) { f.Fight.Shared!.Answers.Remove(b.Foe); f.Fight.Shared.Kneeling.Remove(b.Foe); } }
 
