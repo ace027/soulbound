@@ -18,6 +18,8 @@ public sealed class TownPlan
     private const double Piece = 8, TowerOff = 5.7, TowerRoom = 4.6, OpenFrom = 8, Square = 13;
     /// <summary>From the shrine to the gate, so that guards who stand there leave everybody at the shrine alone.</summary>
     private const double FromGate = 20;
+    /// <summary>How much higher one side may lie than the other, for each meter from the middle to the side.</summary>
+    private const double Level = .28;
     private static readonly string[] Homes = ["house_a", "house_b", "house_c", "shop"];
 
     private readonly WorldGround _g;
@@ -93,7 +95,9 @@ public sealed class TownPlan
         }
         Fill(0, 360);
 
-        void Set(string what, double turn, double reach) { var (dx, dz) = At(turn); double x = Place.X + dx * WallAt, z = Place.Z + dz * WallAt; if (what == Arch || Dry(x, z, 1.5)) _all.Add(new(what, x, z, dx, dz, reach)); }
+        void Set(string what, double turn, double reach) { var (dx, dz) = At(turn); double x = Place.X + dx * WallAt, z = Place.Z + dz * WallAt; if (what == Wall && Slants(x, z, dx, dz)) return; if (what == Arch || Dry(x, z, 1.5)) _all.Add(new(what, x, z, dx, dz, reach)); }
+        // A way that runs along the ring for a while before it goes through needs a wider gap there.
+        bool Slants(double x, double z, double dx, double dz) { for (var along = -4; along <= 4; along += 2) if (Reach(x - dz * along, z + dx * along) < 1.7) return true; return false; }
         void Fill(double a, double b)
         {
             var arc = (b - a) * WallAt * Math.PI / 180; var pieces = (int)Math.Ceiling(arc / Piece - .05); for (var i = 0; i < pieces; i++) Set(Wall, a + (b - a) * (i + .5) / pieces, 4);   // a river keeps its way through, and nobody comes in by it unseen
@@ -121,11 +125,11 @@ public sealed class TownPlan
     private double Reach(double x, double z) => _g.WayGap(x, z) ?? 99;
     private bool Dry(double x, double z, double gap) => !(_g.RiverGap(x, z) < gap);
     /// <summary>Room for something this wide: nothing else there, dry, and level.</summary>
-    private bool Clear(double x, double z, double reach)
+    private bool Clear(double x, double z, double reach, double tilt = Level)
     {
         foreach (var t in _all) if (Off(t.X - x, t.Z - z) < t.Reach + reach) return false; if (!Dry(x, z, reach + 1.5)) return false;
         foreach (var f in _g.Fords) if (Off(f.X - x, f.Z - z) < f.RiverWidth + 14 + reach) return false;
-        double low = double.MaxValue, high = double.MinValue; foreach (var (dx, dz) in ((double, double)[])[(0, 0), (reach, 0), (-reach, 0), (0, reach), (0, -reach)]) { var h = _g.Height(x + dx, z + dz); low = Math.Min(low, h); high = Math.Max(high, h); } return high - low < .28 * reach;
+        double low = double.MaxValue, high = double.MinValue; foreach (var (dx, dz) in ((double, double)[])[(0, 0), (reach, 0), (-reach, 0), (0, reach), (0, -reach)]) { var h = _g.Height(x + dx, z + dz); low = Math.Min(low, h); high = Math.Max(high, h); } return high - low < tilt * reach;
     }
 
     /// <summary>Houses with their fronts to the ways first, then behind them with their fronts to the square.</summary>
@@ -170,9 +174,10 @@ public sealed class TownPlan
         }
         TownThing? best = null; var near = double.MaxValue; var shrine = _all.Find(t => t.What == Shrine); double Gap((double X, double Z) g, double x, double z) => Off(g.X - x, g.Z - z);
         List<(double X, double Z)> gates = _gates.Count == 0 ? [(Place.X + WallAt, Place.Z)] : shrine is null ? _gates : [_gates.MinBy(g => Gap(g, shrine.X, shrine.Z))];
-        for (var far = WallAt + 3 + reach; far < WallAt + 44; far += 3) for (var n = 0; n < 180; n++)
+        // A town in the mountains may have no level ground so near. Then its shrine leans a little.
+        foreach (var tilt in what == Shrine ? new[] { Level, .4, .55 } : [Level]) if (best is null) for (var far = WallAt + 3 + reach; far < WallAt + 44; far += 3) for (var n = 0; n < 180; n++)
             {
-                var (dx, dz) = At(n * 2); double x = Place.X + dx * far, z = Place.Z + dz * far, off = gates.Min(g => Gap(g, x, z)); if (off >= near || off < fromGate || Reach(x, z) < reach + 3 || !Clear(x, z, reach) || !_g.Standable(x, z, reach) || !Open(x, z)) continue; near = off; best = new(what, x, z, dx, dz, reach);
+                var (dx, dz) = At(n * 2); double x = Place.X + dx * far, z = Place.Z + dz * far, off = gates.Min(g => Gap(g, x, z)); if (off >= near || off < fromGate || Reach(x, z) < reach + 3 || !Clear(x, z, reach, tilt) || !_g.Standable(x, z, reach) || !Open(x, z)) continue; near = off; best = new(what, x, z, dx, dz, reach);
             }
         if (best is not null) _all.Add(best); return best;
     }

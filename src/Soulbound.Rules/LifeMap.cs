@@ -9,7 +9,8 @@ public sealed record MapMark(string Id, MarkKind Kind, string Land, double X, do
 /// <param name="East">Which way to go, with <paramref name="South"/>: together they are one long.</param>
 /// <param name="Minutes">On foot, along the road.</param>
 /// <param name="Past">The road leads through the Wellspring, which is no town, so people name the one behind it too.</param>
-public sealed record Signpost(MapMark From, string To, string Land, double East, double South, double Minutes, bool Past = false);
+/// <param name="Boat">A ferry goes there. The way to go is the one to its jetty, and the minutes are the walks at both ends with the ride.</param>
+public sealed record Signpost(MapMark From, string To, string Land, double East, double South, double Minutes, bool Past = false, bool Boat = false);
 
 /// <summary>
 /// What a life has on its map. A land appears when one first walks into it, and names, roads and dungeons once they are found. Bosses' lairs, rifts, secrets and the one rare spot of an area are never on it.
@@ -30,7 +31,7 @@ public sealed class LifeMap
         foreach (var p in ground.Places)
         {
             MarkKind? kind = p.Kind switch { PlaceKind.Haven => MarkKind.Town, PlaceKind.Works or PlaceKind.Wilds => MarkKind.Area, PlaceKind.Dungeon => MarkKind.Dungeon, PlaceKind.Outpost => MarkKind.Outpost, PlaceKind.Wellspring => MarkKind.Wellspring, _ => null };
-            if (kind is not { } k) { _hidden.Add(p.Id); continue; } var home = k == MarkKind.Town && p.Land == Home; _marks.Add(new(p.Id, k, p.Land, home ? ground.Patch.X + patch.Town[0] : p.X, home ? ground.Patch.Z + patch.Town[1] : p.Z));
+            if (p.Kind == PlaceKind.Jetty) continue; if (kind is not { } k) { _hidden.Add(p.Id); continue; } var home = k == MarkKind.Town && p.Land == Home; _marks.Add(new(p.Id, k, p.Land, home ? ground.Patch.X + patch.Town[0] : p.X, home ? ground.Patch.Z + patch.Town[1] : p.Z));
         }
         var towns = _marks.Where(m => m.Kind is MarkKind.Town or MarkKind.Wellspring).ToDictionary(m => m.Id);
         var trails = new Dictionary<string, double>();
@@ -45,6 +46,11 @@ public sealed class LifeMap
         {
             var up = DungeonPlan.OtherEnd(ground, down); var below = towns.Values.First(m => m.Land == ground.LandAt(up.X, up.Z)); if (towns.Values.FirstOrDefault(m => m.Land == down.Land) is not { } above) continue;
             var far = trails.GetValueOrDefault(down.Id) + trails.GetValueOrDefault(up.Id) + DungeonPlan.Of(content, ground, down).Length / content.Lands.Rules.Ground.MetersPerMinute; _signs.Add(Sign(above, below, down, far)); _signs.Add(Sign(below, above, up, far));
+        }
+        foreach (var boat in ground.Boats.Where(b => !b.Lair))
+        {
+            if (towns.GetValueOrDefault(boat.From) is not { } a || towns.GetValueOrDefault(boat.To) is not { } b) continue; var far = trails.GetValueOrDefault(boat.A.Place) + trails.GetValueOrDefault(boat.B.Place) + content.Config.Spec.Boats.Seconds / 60;
+            _signs.Add(Aboard(a, b, boat.A)); _signs.Add(Aboard(b, a, boat.B)); Signpost Aboard(MapMark from, MapMark to, BoatLanding at) => Sign(from, new(to.Id, to.Kind, to.Land, at.X, at.Z), far) with { Boat = true };
         }
         var heart = _signs.Where(s => s.From.Kind == MarkKind.Wellspring).ToList();
         foreach (var from in heart) foreach (var to in heart) if (from.To != to.To && !_signs.Exists(s => s.From.Id == from.To && s.To == to.To)) _signs.Add(Sign(towns[from.To], towns[to.To], from.Minutes + to.Minutes, true));
