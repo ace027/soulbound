@@ -20,17 +20,20 @@ public partial class Main
     /// <summary>The bar is what this is about, so an upright picture shows it larger.</summary>
     private int DiceAcross => GetWindow().Size.X < GetWindow().Size.Y ? 820 : 1060;
 
+    /// <summary>Far from the boar until the note about the gift is gone, so that it doesn't notice the hero again and again, and then right in front of it.</summary>
+    private async Task FarFrom(Creature foe) { Stand(_world.On(foe.Position.X, foe.Position.Z - 45), 0); await Prepare(8); Stand(_world.On(foe.Position.X, foe.Position.Z - 2.7f), 0); }
+
     /// <summary>The blow that was chosen before lands as a critical one.</summary>
     private async Task DiceHit(float seconds)
     {
-        Gifted("loaded_dice", awake: false); Light(10); var foe = Meadow(); foe.Toughen(8); Stand(_world.On(foe.Position.X, foe.Position.Z - 2.7f), 0); await Prepare(8, () => { foe.Forget(); return new Intent(); }); _camera.Distance = 3.7f; _camera.Pitch = -0.16f; _camera.Yaw = 0.7f; await Prepare(Step(), () => new Intent { Gift = true }); foe.Provoke(); var t = 0f; var had = _fight.DiceFor; GD.Print($"Set for {had}");
+        Gifted("loaded_dice", awake: false); Light(10); var foe = Meadow(); foe.Toughen(8); await FarFrom(foe); _camera.Distance = 3.7f; _camera.Pitch = -0.16f; _camera.Yaw = 0.7f; await Prepare(Step(), () => new Intent { Gift = true }); foe.Provoke(); var t = 0f; var had = _fight.DiceFor; GD.Print($"Set for {had}");
         await Film(seconds, _ => Follow(YawOf(Toward(foe.Position)), 0.7f), () => { t += Step(); if (_fight.DiceFor != had) { had = _fight.DiceFor; GD.Print($"{t:0.0}: rolled, critical {_fight.CriticalBlow}"); } return new Intent { Attack = t > 0.9f && !_player.Attacking && had == LuckFor.Hit, Aim = Toward(foe.Position) }; }, show: true);
     }
 
     /// <summary>The last blows on a boar, and the find that was chosen.</summary>
     private async Task DiceFind(float seconds)
     {
-        Gifted("loaded_dice", awake: false); Light(10); var foe = Meadow(); foe.Toughen(3); Stand(_world.On(foe.Position.X, foe.Position.Z - 2.7f), 0); await Prepare(8, () => { foe.Forget(); return new Intent(); }); await Prepare(Step(), () => new Intent { Gift = true }); await Prepare(0.2f); await Prepare(Step(), () => new Intent { Gift = true }); foe.Provoke(); _camera.Distance = 3.7f; _camera.Pitch = -0.18f; _camera.Yaw = 0.7f; var t = 0f; var had = _fight.DiceFor; var bot = new Bot(7, plain: true); GD.Print($"Set for {had}");
+        Gifted("loaded_dice", awake: false); Light(10); var foe = Meadow(); foe.Toughen(3); await FarFrom(foe); await Prepare(Step(), () => new Intent { Gift = true }); await Prepare(0.2f); await Prepare(Step(), () => new Intent { Gift = true }); foe.Provoke(); _camera.Distance = 3.7f; _camera.Pitch = -0.18f; _camera.Yaw = 0.7f; var t = 0f; var had = _fight.DiceFor; var bot = new Bot(7, plain: true); GD.Print($"Set for {had}");
         await Film(seconds, _ => { if (foe.Foe.Alive) Follow(YawOf(Toward(foe.Position)), 0.7f); }, () =>
         {
             t += Step(); if (_fight.DiceFor != had) { had = _fight.DiceFor; GD.Print($"{t:0.0}: rolled, {string.Join(", ", _fight.Life.Belongings!.Goods.Select(g => $"{g.Key} {g.Value}"))}"); }
