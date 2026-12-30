@@ -959,25 +959,6 @@
       "target": "single"
     },
     {
-      "id": "intimidation",
-      "number": 64,
-      "tier": "basic",
-      "category": "social",
-      "system": "will",
-      "tags": [
-        "cruelty"
-      ],
-      "unlock": [
-        {
-          "counter": "people_threatened",
-          "gte": 15
-        }
-      ],
-      "source": "designer",
-      "target": "area",
-      "power": 1.8
-    },
-    {
       "id": "charm",
       "number": 65,
       "tier": "basic",
@@ -1026,20 +1007,6 @@
       "unlock": null,
       "source": "designer",
       "target": "single"
-    },
-    {
-      "id": "dread_aura",
-      "number": 125,
-      "tier": "advanced",
-      "category": "social",
-      "system": "will",
-      "tags": [
-        "cruelty"
-      ],
-      "unlock": null,
-      "source": "designer",
-      "target": "area",
-      "power": 1.8
     },
     {
       "id": "merchant_prince",
