@@ -32,7 +32,7 @@ public sealed partial class Companion : Actor, IPet, IHeel
     public void Setup(Follower beast, int place, World world, LiveCombat fight, Player player, System.Func<Vector3, Vector3, Vector3> way, IReadOnlyList<Creature> creatures, Vector3 at, float yaw)
     {
         Beast = beast; Kind = Kind.Beside(fight.Life.Content, beast); _fight = fight; _player = player; _way = way; _mind = new Heel(beast, Kind, place, new Tamed(this), this, new Minds(creatures)) { Others = Others };
-        Load(world, Kind.Model, [.. new HashSet<string>([.. Kind.Rests, Kind.Stand, Kind.RunClip, "walk"])]); Model.Scale = Vector3.One * Kind.Scale * 0.92f;
+        Load(world, Kind.Model, [.. new HashSet<string>([.. Kind.Rests, Kind.Stand, Kind.RunClip, "walk"])]); Model.Scale = Vector3.One * Kind.Scale * 0.92f; if (Kind.StandIn is { } color) PaintPlain(new Color(color));
         AddChild(_feet = new Feet().Setup(Math.Min(Kind.Bulk * 0.75f, 0.55f), Math.Max(1.2f, 1.7f * Kind.Scale))); Stand(at, yaw); Show(Stands ? Kind.Stand : "down", 0);
     }
 
@@ -111,7 +111,7 @@ public sealed partial class Steed : Actor
     public float Back => Kind.Middle * Kind.Scale + 0.12f;
     public bool Over => _gone > 2.2f;
 
-    public void Setup(Kind kind, World world, Vector3 at) { Kind = kind; Load(world, kind.Model, [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, "walk"])]); Model.Scale = Vector3.One * kind.Scale; Position = _from = at; Show(kind.RunClip, 0); }
+    public void Setup(Kind kind, World world, Vector3 at) { Kind = kind; Load(world, kind.Model, [.. new HashSet<string>([.. kind.Rests, kind.Stand, kind.RunClip, "walk"])]); Model.Scale = Vector3.One * kind.Scale; if (kind.StandIn is { } color) PaintPlain(new Color(color)); Position = _from = at; Show(kind.RunClip, 0); }
 
     /// <param name="share">How far along its way to the player it is, from 0 to 1.</param>
     public void Comes(Vector3 to, float share) { var at = _from.Lerp(to, share); var y = World.Floor(at + Vector3.Up * 2); if (share < 0.98f) Yaw = YawTo(to - _from); Position = at with { Y = y }; Show(Kind.RunClip, 0.1f, 1); Settle(0); }
