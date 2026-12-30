@@ -137,7 +137,7 @@ What real games walking over the whole land found, for whoever changes how a bod
 
 - **Two of everything that moves:** the creatures' minds and the test player's body exist here and in the game.
 - **The server's ground is a little kinder than the game's.** It allows for a late message, a steep slope and a slide into the water, so a cheat can hang in the air for about 0.3 s, or jump 0.6 m higher than the body can. Whoever is refused twice in one flight falls at once, and is hurt by the whole fall.
-- **Creatures still stand on flat ground** as far as reach is concerned: a blow doesn't ask how high somebody stands.
+- **Creatures walk around trees, rocks and walls as circles on the map,** not by the real shapes. They stand on the bare ground.
 - **A cheat can still gain** up to 0.2 s of reaction time by keeping quiet until a blow has landed, and a meter or so from each dodge.
 - **At 120 ms each way** some messages come later than 0.2 s. Presses then count later than they were made, which makes early guards look timed. It helps more than it hurts.
 - Nobody gives up here, also not when one player is measured alone, because whose word counts is open. Players can't hurt each other.
