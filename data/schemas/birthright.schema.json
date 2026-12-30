@@ -120,6 +120,9 @@
           "playable": {
             "type": "boolean"
           },
+          "waits": {
+            "type": "string"
+          },
           "needsPast": {
             "type": "boolean"
           },
