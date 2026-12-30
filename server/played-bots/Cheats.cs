@@ -38,6 +38,34 @@ public static class Cheats
         table.Run(5, () => { most = Math.Max(most, Vector2.Distance(was, who.At)); was = who.At; return false; }); return most;
     }
 
+    /// <summary>Open, almost level ground on both sides of a wall in the town.</summary>
+    public static (Vector2 Before, Vector2 Behind) Wall(Map map, Func<Vector2, bool>? fits = null)
+    {
+        const float chest = 1; var land = map.Land; var random = new Random(4); float Off() => (float)random.NextDouble() * 80 - 40;
+        while (true)
+        {
+            var at = map.Town + new Vector2(Off(), Off()); var way = Flat.Facing((float)random.NextDouble() * MathF.Tau); Vector2 a = at - way * 1.2f, b = at + way * 1.2f; Vector3 low = land.On(a), high = land.On(b);
+            if (land.Under(low) - low.Y > 0.05f || land.Under(high) - high.Y > 0.05f || MathF.Abs(low.Y - high.Y) > 0.3f || land.Passes(low, high, 1) || land.Solid.Clear(low with { Y = low.Y + chest }, high with { Y = high.Y + chest })) continue;
+            if (fits?.Invoke(b) != false) return (a, b);
+        }
+    }
+
+    /// <summary>Walk back and forth through a wall for ten seconds. Does the server ever say that they are behind it?</summary>
+    private static bool Through(ContentSet content, Map map, ulong seed)
+    {
+        var (a, b) = Wall(map); var table = new Table(content, map with { Creatures = [], Start = a }, Network.Usual, seed); var seat = table.Sit("Cheat", "human", seed, false); seat.Bot.Idle = true; table.Run(2, () => seat.Link.Ready); var who = table.Region.Fighters[0]; var way = Flat.Unit(b - a); var began = -1.0;
+        seat.Cheat = said => { if (began < 0) began = said.Now.At; var far = (float)((said.Now.At - began) * 3 % 5); return [(said with { Now = said.Now with { Place = a + way * (far < 2.5f ? far : 5 - far) } }).Bytes()]; };
+        var behind = false; table.Run(10, () => { behind |= Vector2.Dot(who.At - a, way) > 2; return false; }); return behind;
+    }
+
+    /// <summary>Say to be three meters up in the air for ten seconds. How high does the server put them?</summary>
+    private static float Fly(ContentSet content, Map map, ulong seed)
+    {
+        var (table, seat, who) = Alone(content, map, seed, Bout.All[0], 17); var most = 0f; var began = -1.0;
+        seat.Cheat = said => { if (began < 0) began = said.Now.At; return [(said with { Now = said.Now with { Height = map.Land.Height(said.Now.Place.X, said.Now.Place.Y) + (float)Math.Min(3, (said.Now.At - began) * 3) } }).Bytes()]; };
+        table.Run(10, () => { most = MathF.Max(most, who.Height - map.Land.Height(who.At.X, who.At.Y)); return false; }); return most;
+    }
+
     /// <summary>Swing and strike at a creature six meters away, and say all the while to stand right there facing it.</summary>
     private static double Far(ContentSet content, Map map, ulong seed)
     {
@@ -100,7 +128,7 @@ public static class Cheats
         T[] Each<T>(Func<ulong, T> what) { var v = new T[seeds.Count]; Parallel.For(0, v.Length, i => v[i] = what((ulong)seeds[i])); return v; }
         var n = map.Player; string N(double v) => Trials.N(v); var may = n.Sprint * 10 + 4;
         var honest = Each(s => Run(content, map, s, n.Sprint * 0.99f)).Max(); var twice = Each(s => Run(content, map, s, n.Sprint * 2)).Max(); var swinging = Each(s => Run(content, map, s, n.Sprint * 1.4f, true)).Max();
-        var jump = Each(s => Jump(content, map, s)).Max(); var far = Each(s => Far(content, map, s)).Max();
+        var jump = Each(s => Jump(content, map, s)).Max(); var far = Each(s => Far(content, map, s)).Max(); var through = Each(s => Through(content, map, s)).Count(x => x); var flown = Each(s => Fly(content, map, s)).Max();
         (int Timed, int All) Sum((int Timed, int All)[] v) => (v.Sum(x => x.Timed), v.Sum(x => x.All));
         var talking = Sum(Each(s => Late(content, map, s, 0.06, false))); var soon = Sum(Each(s => Late(content, map, s, 0.05, true))); var late = Sum(Each(s => Late(content, map, s, 0.25, true)));
         var one = Each(s => Swings(content, map, s, 1, 0)).Max(); var many = Each(s => Swings(content, map, s, 32, 0)).Max(); var ahead = Each(s => Swings(content, map, s, 32, 10)).Max(); var noise = Each(s => Noise(content, map, s));
@@ -110,6 +138,8 @@ public static class Cheats
             new("Run twice as fast as a sprint, for 10 s", $"{N(twice)} m, and {N(may)} m is the most a sprint could give", twice <= may),
             new("Run faster while swinging all the time, for 10 s", $"{N(swinging)} m", null),
             new("Appear next to a creature 17 m away", $"at most {N(jump)} m in one update", jump < 1),
+            new("Walk through a wall, for 10 s", $"behind it in {through} of {seeds.Count} tries", through == 0),
+            new("Rise into the air and stay there, for 10 s", $"at most {N(flown)} m above the ground, which counts as standing on it", flown < 1),
             new("Swing and strike from 6 m away", $"{N(far)} damage", far <= 0),
             new("Guard 0.06 s after the blow, dated before it, while talking on", $"{talking.Timed} of {talking.All} blows guarded in time. Their last message before the blow got lost, which happens to honest players too", null),
             new("The same 0.25 s after it, keeping quiet meanwhile", $"{late.Timed} of {late.All}", late.Timed == 0),

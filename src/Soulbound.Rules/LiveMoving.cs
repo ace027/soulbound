@@ -14,12 +14,13 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>The body comes down after falling this many meters, into this much water. Returns the damage. Armor, guards and shields are no help against the ground.</summary>
-    public double Land(double meters, double water = 0)
+    /// <param name="kills">Else at least 1 health is left.</param>
+    public double Land(double meters, double water = 0, bool kills = true)
     {
         if (Fallen) return 0;
         var most = LifeEngine.Derive(Life).MaxHp; var damage = Soulbound.Rules.Falls.Share(Life, meters, water) * most;
-        if (Soulbound.Rules.Falls.Softens(Life, meters, water)) { PracticeGift(); GiftStirred?.Invoke("cats_fall"); }
-        if (damage <= 0) return 0;
+        if (!Mirrors && Soulbound.Rules.Falls.Softens(Life, meters, water)) { PracticeGift(); GiftStirred?.Invoke("cats_fall"); }
+        if (!kills) damage = Math.Min(damage, Life.Hp - 1); if (damage <= 0) return 0;
         Suffers(damage, DeathCause.Fall); return damage;
     }
 }

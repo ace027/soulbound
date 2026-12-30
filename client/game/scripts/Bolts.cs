@@ -32,8 +32,6 @@ public sealed partial class Bolts : Node3D
     public event Action<Creature, Swing, double, Vector3>? Struck;
     /// <summary>A bolt met someone who couldn't have answered, so it did nothing.</summary>
     public event Action<Creature, Vector3>? Wasted;
-    /// <summary>A picture of a bolt met a wall that a server may not know of.</summary>
-    public event Action<int>? Stopped;
     public int Flying => _flying.Count;
     /// <summary>Where they are, for the tests.</summary>
     internal IEnumerable<Vector3> Places => _flying.ConvertAll(f => f.Orb.GlobalPosition);
@@ -97,7 +95,7 @@ public sealed partial class Bolts : Node3D
                 continue;
             }
             f.Flight.Left -= by; f.Orb.GlobalPosition = end; f.Flight.At = end.Plain();
-            if (wall is not null || f.Flight.Left <= 0.01f) { Gone(i, f); if (wall is not null && f.Number is > 0 and var number) Stopped?.Invoke(number); if (f.Bolt is not null) _effects.Ring(end, 0.8f, tint, 0.3f); if (wall is not null) _effects.Sparks(end, -f.Way, tint, 10, 4); continue; }
+            if (wall is not null || f.Flight.Left <= 0.01f) { Gone(i, f); if (f.Bolt is not null) _effects.Ring(end, 0.8f, tint, 0.3f); if (wall is not null) _effects.Sparks(end, -f.Way, tint, 10, 4); continue; }
             if (f.Arrow) { Point(f.Orb, f.Way); continue; }
             f.Orb.RotateY(dt * 14); f.Orb.RotateX(dt * 9);
             if ((f.Trail += by) > 0.9f) { f.Trail = 0; _effects.Ring(end, 0.42f, tint, 0.28f); }

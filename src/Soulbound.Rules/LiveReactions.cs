@@ -103,8 +103,9 @@ public sealed partial class LiveCombat
 
     private void AdvanceReactions()
     {
+        if (Mirrors) return;   // the region says what lies there
         _patches.RemoveAll(p => Time >= p.Until || Fallen);
-        if (Ground is null || Mirrors) return;
+        if (Ground is null) return;
         foreach (var p in _patches.ToList())
         {
             var what = Marks.Plan(_c, p.Reaction, p.Power);

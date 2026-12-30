@@ -86,6 +86,23 @@ public sealed partial class LiveCombat
         foe.Ailing = new Ailing(); foreach (var id in ails) foe.Ailing.Running[id] = new Ailment { Until = double.PositiveInfinity };
     }
 
+    /// <summary>Show which aspect marks a creature, as the region says, and for how long still.</summary>
+    /// <param name="left">From 1 down to 0.</param>
+    public void Show(Foe foe, string? aspect, double left)
+    {
+        if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
+        if (aspect is null) { foe.Marks = null; return; }
+        (foe.Marks ??= new()).Show(aspect, FoesTime + left * _c.Magic.Reactions.MarkSeconds);
+    }
+
+    /// <summary>Show what lies on the ground, whoever's spell left it. What was there already stays the same piece.</summary>
+    public void Show(IEnumerable<(string Reaction, double X, double Y, double Z, double Left)> patches)
+    {
+        if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
+        var before = _patches.ToList(); _patches.Clear();
+        foreach (var p in patches) _patches.Add(before.Find(b => b.Reaction == p.Reaction && (b.X, b.Y, b.Z) == (p.X, p.Y, p.Z)) ?? new Patch(p.Reaction, p.X, p.Y, p.Z, double.PositiveInfinity, 0));
+    }
+
     /// <summary>A creature's blow has met the player there. What it interrupts stops here too.</summary>
     /// <param name="ago">Seconds since it landed. A spell begun after that goes on.</param>
     public void ShowBlow(Blow blow, double ago)
@@ -130,7 +147,7 @@ public sealed partial class LiveCombat
     public void Replace(LiveCombat before)
     {
         SkillStirred = before.SkillStirred; GiftStirred = before.GiftStirred; Struck = before.Struck; Harmed = before.Harmed; Healed = before.Healed; Shielded = before.Shielded; Fizzled = before.Fizzled; Learned = before.Learned; EarnedInPeace = before.EarnedInPeace;
-        Took = before.Took; Flared = before.Flared; Broke = before.Broke; Reacted = before.Reacted; Burst = before.Burst; Backlashed = before.Backlashed;
+        Took = before.Took; Flared = before.Flared; Broke = before.Broke; Reacted = before.Reacted; Burst = before.Burst; Backlashed = before.Backlashed; Drowns = before.Drowns; LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
     }
 
     /// <summary>Another player's Battle Cry gives this one heart as well. Two never add up.</summary>

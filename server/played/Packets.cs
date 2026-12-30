@@ -8,28 +8,55 @@ namespace Soulbound.Played;
 public enum PacketKind : byte { Hello = 1, Play, Bye, Welcome, State }
 
 /// <summary>A creature as players see it.</summary>
-public readonly record struct BeastView(byte Number, byte Turn, Mood Mood, Vector2 At, Vector2 Velocity, float Yaw, float Health, sbyte Target, byte Move = 0, double BlowAt = 0, Vector2 MarkAt = default, float MarkYaw = 0, ushort Ails = 0)
+public readonly record struct BeastView(byte Number, byte Turn, Mood Mood, Vector2 At, Vector2 Velocity, float Yaw, float Health, sbyte Target, byte Move = 0, double BlowAt = 0, Vector2 MarkAt = default, float MarkYaw = 0, ushort Ails = 0, byte Aspect = 0)
 {
     public bool Marked => Mood is Mood.WindUp or Mood.Strike;
     public static BeastView Of(Beast b)
     {
-        var view = new BeastView((byte)b.Number, (byte)b.Turn, b.Mood, b.At, b.Velocity, b.Yaw, (float)b.Foe.Hp, (sbyte)(b.Target?.Number ?? -1)) { Ails = Suffering.Of(b.Region.Content, b.Foe.Ailing?.Running.Keys, b.Foe.ShakenUntil > b.Region.Now) };
+        var view = new BeastView((byte)b.Number, (byte)b.Turn, b.Mood, b.At, b.Velocity, b.Yaw, (float)b.Foe.Hp, (sbyte)(b.Target?.Number ?? -1)) { Ails = Suffering.Of(b.Region.Content, b.Foe.Ailing?.Running.Keys, b.Foe.ShakenUntil > b.Region.Now), Aspect = Magic.Of(b.Foe, b.Region) };
         return view.Marked ? view with { Move = (byte)b.MoveIndex, BlowAt = b.BlowAt, MarkAt = b.MarkAt, MarkYaw = b.MarkYaw } : view;
     }
 }
 
 /// <summary>A player as the other one sees them.</summary>
-public readonly record struct FighterView(byte Number, string Name, string Race, byte Stage, byte Level, Doing Doing, byte Step, double Since, Vector2 At, Vector2 Velocity, float Yaw, float Lift, float Health, float MostHealth, bool Sneaking, bool Adrift, string Skill = "", ushort Ails = 0)
+public readonly record struct FighterView(byte Number, string Name, string Race, byte Stage, byte Level, Doing Doing, byte Step, double Since, Vector2 At, Vector2 Velocity, float Yaw, float Height, float Health, float MostHealth, bool Sneaking, bool Adrift, string Skill = "", ushort Ails = 0)
 {
-    public static FighterView Of(Fighter f) => new((byte)f.Number, f.Name, f.Life.Race.Id, (byte)f.Life.Stage, (byte)f.Life.LifeLevel, f.Doing, (byte)f.Step, f.DoingSince, f.At, f.Velocity, f.Yaw, f.Lift(f.Known), (float)f.Life.Hp, (float)LifeEngine.Derive(f.Life).MaxHp, f.Fight.Sneaking, f.Adrift, f.Skill, Suffering.Of(f.Life.Content, f.Fight.OwnAils.Select(a => a.Effect), false));
+    public static FighterView Of(Fighter f) => new((byte)f.Number, f.Name, f.Life.Race.Id, (byte)f.Life.Stage, (byte)f.Life.LifeLevel, f.Doing, (byte)f.Step, f.DoingSince, f.At, f.Velocity, f.Yaw, f.Height, (float)f.Life.Hp, (float)LifeEngine.Derive(f.Life).MaxHp, f.Fight.Sneaking, f.Adrift, f.Skill, Suffering.Of(f.Life.Content, f.Fight.OwnAils.Select(a => a.Effect), false));
 }
 
 /// <summary>The world after an update, the same for everyone.</summary>
-public sealed record Sight(int Update, FighterView[] Fighters, BeastView[] Beasts)
+public sealed record Sight(int Update, FighterView[] Fighters, BeastView[] Beasts, PatchView[] Patches)
 {
     public double At => Update * PlayedRegion.Seconds;
-    public static Sight Of(PlayedRegion r) => new(r.Steps, [.. r.Fighters.Where(f => f.Here).Select(FighterView.Of)], [.. r.Beasts.Select(BeastView.Of)]);
-    public bool Same(Sight o) => Update == o.Update && Fighters.SequenceEqual(o.Fighters) && Beasts.SequenceEqual(o.Beasts);
+    public static Sight Of(PlayedRegion r) => new(r.Steps, [.. r.Fighters.Where(f => f.Here).Select(FighterView.Of)], [.. r.Beasts.Select(BeastView.Of)], [.. r.Fighters.Where(f => f.Here).SelectMany(f => f.Fight.Patches.Select(p => PatchView.Of(p, f.Fight))).OrderByDescending(p => p.Left).Take(PatchView.Most)]);
+    public bool Same(Sight o) => Update == o.Update && Fighters.SequenceEqual(o.Fighters) && Beasts.SequenceEqual(o.Beasts) && Patches.SequenceEqual(o.Patches);
+}
+
+/// <summary>Ground that burns, or a cloud, whoever left it.</summary>
+/// <param name="Left">For how many tenths of a second still.</param>
+public readonly record struct PatchView(byte Reaction, float X, float Y, float Z, byte Left)
+{
+    /// <summary>As many as one packet tells of. Those that stay longest come first.</summary>
+    public const int Most = 16;
+    public static PatchView Of(Soulbound.Rules.Patch p, LiveCombat fight) => new(Magic.Place(fight.Life.Content, p.Reaction), (float)p.X, (float)p.Y, (float)p.Z, (byte)Math.Clamp(Math.Ceiling((p.Until - fight.Time) * 10), 0, 255));
+}
+
+/// <summary>Aspect marks and reactions as they travel: each has its place in the list of the content, which is the same for everybody.</summary>
+public static class Magic
+{
+    private const int Steps = 15;
+    private static string[] Aspects { get; } = [.. Weave.Valence.Keys.Order(StringComparer.Ordinal)];
+
+    /// <summary>The mark on a creature in one byte: which aspect, and how much of its time is left. 0 for none.</summary>
+    internal static byte Of(Foe foe, PlayedRegion region)
+    {
+        if (foe.Marks?.Now(region.Now) is not { } aspect || Array.IndexOf(Aspects, aspect) is not (>= 0 and var i)) return 0;
+        return (byte)(i + 1 << 4 | (int)Math.Clamp(Math.Ceiling(foe.Marks.Left(region.Now) / region.Content.Magic.Reactions.MarkSeconds * Steps), 0, Steps));
+    }
+    public static (string? Aspect, double Left) Read(byte mark) => (Aspects.ElementAtOrDefault((mark >> 4) - 1), (mark & Steps) / (double)Steps);
+
+    public static byte Place(ContentSet c, string reaction) { var i = 0; foreach (var id in c.Magic.Reactions.Kinds.Keys) { if (id == reaction) return (byte)i; i++; } throw new ArgumentException($"there is no reaction {reaction}"); }
+    public static string? Named(ContentSet c, int place) => c.Magic.Reactions.Kinds.Keys.ElementAtOrDefault(place);
 }
 
 /// <summary>Status effects as they travel: each has its place in the list of the content, which is the same for everybody.</summary>
@@ -78,7 +105,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, uint 
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 2;
+    public const byte Format = 4;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
@@ -104,14 +131,14 @@ public static class Packets
 
     public static byte[] Play(uint key, uint number, int lastEvent, int moved, Spot now, IReadOnlyList<Input> presses) => Make(PacketKind.Play, w =>
     {
-        w.Write(key); w.Write(number); w.Write(lastEvent); w.Write(moved); w.Write(now.At); Put(w, now.Place); w.Write(now.Yaw); var n = Math.Min(MostPresses, presses.Count); w.Write((byte)n);
+        w.Write(key); w.Write(number); w.Write(lastEvent); w.Write(moved); w.Write(now.At); Put(w, now.Place); w.Write(now.Yaw); w.Write(now.Height); var n = Math.Min(MostPresses, presses.Count); w.Write((byte)n);
         for (var i = 0; i < n; i++) { var p = presses[i]; w.Write(p.Number); w.Write((byte)p.What); w.Write(p.At); w.Write(p.Other); if (Named(p.What)) w.Write(p.Skill); if (Placed(p.What)) Put(w, p.To); }
     });
     private static bool Named(Press what) => what is Press.Skill or Press.Take;
-    private static bool Placed(Press what) => what is Press.Loose or Press.Spent or Press.Gift;
+    private static bool Placed(Press what) => what is Press.Loose or Press.Gift;
     public static (uint Number, int LastEvent, int Moved, Spot Now, Input[] Presses) ReadPlay(BinaryReader r)
     {
-        var number = r.ReadUInt32(); var last = r.ReadInt32(); var moved = r.ReadInt32(); var now = new Spot(r.ReadDouble(), Pair(r), r.ReadSingle()); int n = r.ReadByte(); if (n > MostPresses) throw new FormatException();
+        var number = r.ReadUInt32(); var last = r.ReadInt32(); var moved = r.ReadInt32(); var now = new Spot(r.ReadDouble(), Pair(r), r.ReadSingle(), r.ReadSingle()); int n = r.ReadByte(); if (n > MostPresses) throw new FormatException();
         var presses = new Input[n];
         for (var i = 0; i < n; i++) { var p = new Input(r.ReadInt32(), (Press)r.ReadByte(), r.ReadDouble(), r.ReadByte()); if (Named(p.What)) p = p with { Skill = r.ReadString() }; presses[i] = Placed(p.What) ? p with { To = Pair(r) } : p; }
         return (number, last, moved, now, presses);
@@ -130,6 +157,7 @@ public static class Packets
             w.Write(key); w.Write(s.Update); own.Put(w);
             w.Write((byte)s.Fighters.Length); foreach (var f in s.Fighters) Put(w, f);
             w.Write((byte)s.Beasts.Length); foreach (var b in s.Beasts) Put(w, b);
+            w.Write((byte)s.Patches.Length); foreach (var p in s.Patches) { w.Write(p.Reaction); w.Write(p.X); w.Write(p.Y); w.Write(p.Z); w.Write(p.Left); }
             var i = 0; foreach (var e in events) { if (w.BaseStream.Length + e.Length <= MostBytes) { w.Write(e); put.Add(i); } i++; }   // a blow still fits beside a part of a life
         });
         sent = put; return packet;
@@ -139,8 +167,9 @@ public static class Packets
         var update = r.ReadInt32(); var own = Own.Read(r);
         var fighters = new FighterView[r.ReadByte()]; for (var i = 0; i < fighters.Length; i++) fighters[i] = ReadFighter(r);
         var beasts = new BeastView[r.ReadByte()]; for (var i = 0; i < beasts.Length; i++) beasts[i] = ReadBeast(r);
+        int lie = r.ReadByte(); if (lie > PatchView.Most) throw new FormatException(); var patches = new PatchView[lie]; for (var i = 0; i < lie; i++) patches[i] = new(r.ReadByte(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadByte());
         var events = new List<(int, Event)>(); while (r.BaseStream.Position < r.BaseStream.Length) events.Add(ReadEvent(r));
-        return (new Sight(update, fighters, beasts), own, events);
+        return (new Sight(update, fighters, beasts, patches), own, events);
     }
 
     /// <summary>An event with its number.</summary>
@@ -161,18 +190,18 @@ public static class Packets
 
     private static void Put(BinaryWriter w, BeastView b)
     {
-        w.Write(b.Number); w.Write(b.Turn); w.Write((byte)b.Mood); Put(w, b.At); Put(w, b.Velocity); w.Write(b.Yaw); w.Write(b.Health); w.Write(b.Target); w.Write(b.Ails);
+        w.Write(b.Number); w.Write(b.Turn); w.Write((byte)b.Mood); Put(w, b.At); Put(w, b.Velocity); w.Write(b.Yaw); w.Write(b.Health); w.Write(b.Target); w.Write(b.Ails); w.Write(b.Aspect);
         if (b.Marked) { w.Write(b.Move); w.Write(b.BlowAt); Put(w, b.MarkAt); w.Write(b.MarkYaw); }
     }
     private static BeastView ReadBeast(BinaryReader r)
     {
-        var b = new BeastView(r.ReadByte(), r.ReadByte(), (Mood)r.ReadByte(), Pair(r), Pair(r), r.ReadSingle(), r.ReadSingle(), r.ReadSByte()) { Ails = r.ReadUInt16() };
+        var b = new BeastView(r.ReadByte(), r.ReadByte(), (Mood)r.ReadByte(), Pair(r), Pair(r), r.ReadSingle(), r.ReadSingle(), r.ReadSByte()) { Ails = r.ReadUInt16(), Aspect = r.ReadByte() };
         return b.Marked ? b with { Move = r.ReadByte(), BlowAt = r.ReadDouble(), MarkAt = Pair(r), MarkYaw = r.ReadSingle() } : b;
     }
 
     private static void Put(BinaryWriter w, FighterView f)
     {
-        w.Write(f.Number); w.Write(f.Name); w.Write(f.Race); w.Write(f.Stage); w.Write(f.Level); w.Write((byte)f.Doing); w.Write(f.Step); w.Write(f.Since); Put(w, f.At); Put(w, f.Velocity); w.Write(f.Yaw); w.Write(f.Lift); w.Write(f.Health); w.Write(f.MostHealth); w.Write((byte)((f.Sneaking ? 1 : 0) | (f.Adrift ? 2 : 0) | (f.Skill.Length > 0 ? 4 : 0))); if (f.Skill.Length > 0) w.Write(f.Skill); w.Write(f.Ails);
+        w.Write(f.Number); w.Write(f.Name); w.Write(f.Race); w.Write(f.Stage); w.Write(f.Level); w.Write((byte)f.Doing); w.Write(f.Step); w.Write(f.Since); Put(w, f.At); Put(w, f.Velocity); w.Write(f.Yaw); w.Write(f.Height); w.Write(f.Health); w.Write(f.MostHealth); w.Write((byte)((f.Sneaking ? 1 : 0) | (f.Adrift ? 2 : 0) | (f.Skill.Length > 0 ? 4 : 0))); if (f.Skill.Length > 0) w.Write(f.Skill); w.Write(f.Ails);
     }
     private static FighterView ReadFighter(BinaryReader r)
     {

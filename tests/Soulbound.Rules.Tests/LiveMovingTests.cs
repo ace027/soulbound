@@ -66,6 +66,12 @@ public class LiveMovingTests
     }
 
     [Fact]
+    public void AFallTheServerOrdersLeavesOneHealth()
+    {
+        var f = Start(); f.Land(30, kills: false); Assert.False(f.Fallen); Assert.Equal(1, f.Life.Hp, 6); Assert.Equal(0, f.Land(30, kills: false)); Assert.False(f.Fallen); f = Start(); Assert.Equal(f.Land(6), Start().Land(6, kills: false), 6);
+    }
+
+    [Fact]
     public void ADeadlyFallNamesNoKiller()
     {
         var f = Start(); f.Land(15); Assert.True(f.Fallen); Assert.Null(f.KilledBy); Assert.InRange(f.RevivalSecondsLeft, 3599, 3600); Assert.Equal(0, f.Land(15));

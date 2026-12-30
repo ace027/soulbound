@@ -1,0 +1,81 @@
+using System.Numerics;
+
+namespace Soulbound.World;
+
+/// <summary>
+/// The ground of a land with everything solid on it, and its water: where a foot stands, what is in the way, how deep it is. For whoever has no physics engine, such as a server. The game asks its engine instead, and "--map" checks that both say the same.
+/// </summary>
+public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid)
+{
+    /// <summary>A slope steeper than this can't be stood on. It is how far up its face looks.</summary>
+    public const float Steepest = 0.62f;
+    /// <summary>What a foot climbs without a jump.</summary>
+    public const float StepUp = 0.42f;
+    private const float Stride = 0.5f;
+
+    public Patch Patch => patch;
+    public SeedLand? Wide => wide;
+    public Solids Solid => solid;
+
+    /// <summary>The height of the bare ground.</summary>
+    public float Height(float x, float z) => wide is not null && !Patch.Holds(x, z) ? wide.Height(x, z) : patch.Height(x, z);
+    public Vector3 On(Vector2 at) => new(at.X, Height(at.X, at.Y), at.Y);
+    public Vector3 Normal(float x, float z) => Space.Unit(new(Height(x - 0.5f, z) - Height(x + 0.5f, z), 1, Height(x, z - 0.5f) - Height(x, z + 0.5f)));
+
+    /// <summary>How high the water stands here, whether or not the ground is above it. Far below everything where there is none.</summary>
+    public float Water(float x, float z)
+    {
+        if (wide?.Water(x, z) is { } level) return level; var (gap, own) = patch.NearRiver(new(x, z)); return gap < Patch.RiverWidth + 6 ? own : -999;
+    }
+
+    /// <summary>The height of the first thing to stand on at or below a point: a floor, a bridge, a rock, or the ground.</summary>
+    /// <param name="normal">Which way its face looks.</param>
+    public float Floor(Vector3 from, out Vector3 normal)
+    {
+        var ground = Height(from.X, from.Z); var least = Math.Min(ground, from.Y - 0.01f);
+        if (solid.Hit(from, new(from.X, least, from.Z), out var share, out normal)) return from.Y + (least - from.Y) * share;
+        normal = Normal(from.X, from.Z); return ground;
+    }
+
+    /// <summary>What a foot at this height stands on. It looks from knee height, as the game does.</summary>
+    public float Under(Vector3 foot) => Floor(foot with { Y = Math.Max(foot.Y, Height(foot.X, foot.Z)) + 0.55f }, out _);
+
+    /// <summary>The first thing in the way from one point to another, the ground among them.</summary>
+    public bool Hit(Vector3 from, Vector3 to, out Vector3 at)
+    {
+        var any = solid.Hit(from, to, out var share, out _); at = from + (to - from) * share;
+        // The ground: step by step, and then ever closer.
+        var way = at - from; var steps = (int)(Space.Length(Space.Flat(way)) / Stride) + 1; float free = 0;
+        for (var i = 1; i <= steps; i++)
+        {
+            var far = i / (float)steps; if (!Below(from + way * far)) { free = far; continue; }
+            for (var k = 0; k < 12; k++) { var half = (free + far) / 2; if (Below(from + way * half)) far = half; else free = half; }
+            at = from + way * free; return true;
+        }
+        return any;
+    }
+
+    /// <summary>
+    /// Whether a body can have gone from one place to another without passing through a wall. Only its middle is looked at, at the knee and at the chest: a real one keeps a third of a meter away from walls, so it never comes close.
+    /// Between two messages it may have gone around a corner, so ways with one bend count too.
+    /// </summary>
+    /// <param name="tall">How tall it is, against a Human.</param>
+    public bool Passes(Vector3 from, Vector3 to, float tall)
+    {
+        const float knee = StepUp + 0.13f; var chest = 1.3f * tall;
+        bool Free(Vector3 a, Vector3 b) => solid.Clear(a with { Y = a.Y + knee }, b with { Y = b.Y + knee }) && solid.Clear(a with { Y = a.Y + chest }, b with { Y = b.Y + chest });
+        if (Free(from, to)) return true;
+        var way = Space.Flat(to - from); var far = Space.Length(way); if (far < 0.05f) return false; var side = new Vector3(way.Z, 0, -way.X) / far; var middle = (from + to) / 2;
+        foreach (var off in (ReadOnlySpan<float>)[0.4f, -0.4f, 0.9f, -0.9f]) if (Free(from, middle + side * off) && Free(middle + side * off, to)) return true;
+        return false;
+    }
+
+    /// <summary>Whether somebody who stands here can see that. A creature stands a little elsewhere on every screen, so its middle and its upper end both count.</summary>
+    public bool Sees(Vector3 foot, float tall, Vector3 there, float middle)
+    {
+        var eye = foot with { Y = foot.Y + 1.4f * tall }; return Clear(eye, there with { Y = there.Y + middle }) || Clear(eye, there with { Y = there.Y + middle * 1.6f });
+    }
+
+    private bool Below(Vector3 p) => p.Y < Height(p.X, p.Z);
+    public bool Clear(Vector3 from, Vector3 to) => !Hit(from, to, out _);
+}

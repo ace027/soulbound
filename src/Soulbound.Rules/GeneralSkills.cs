@@ -88,6 +88,8 @@ public sealed class GeneralSkillDef : RaceSkillDef
     public double CastsFaster { get; set; }
     /// <summary>It weaves by hand while it walks and runs, but not while it dodges or jumps.</summary>
     public bool WeavesMoving { get; set; }
+    /// <summary>Control: so many motes of a weave can be one step hotter than is safe and cost no stability.</summary>
+    public int SteadyMotes { get; set; }
     public double MotesFaster { get; set; }
     public double CoreMore { get; set; }
     /// <summary>How much faster health and motes come back while it rests out of a fight. The most of its tier doesn't count for what never works in a fight and gives no coin, items or experience.</summary>
@@ -96,8 +98,66 @@ public sealed class GeneralSkillDef : RaceSkillDef
     /// <summary>It sees how dense each aspect is where it stands.</summary>
     public bool SeesDensity { get; set; }
     public GeneralUnveils? Unveils { get; set; }
+    /// <summary>It sees through illusions and a glamour, and nothing of the kind blinds it. It tells nobody, so that alone changes no standing.</summary>
+    public bool SeesThroughIllusions { get; set; }
+    /// <summary>It sees in the dark as by day. Magic that blinds still does.</summary>
+    public bool SeesInDark { get; set; }
+    /// <summary>Hazards that it is prepared for without anything in its bag.</summary>
+    public string[] PreparedFor { get; set; } = [];
+    public GeneralTracks? Tracks { get; set; }
+    /// <summary>It sees the quality, the condition, the runes and the price of what others wear, hold and sell.</summary>
+    public bool Appraises { get; set; }
+    /// <summary>It shows where a foe is weak. A blow on that spot has this much more critical chance.</summary>
+    public double WeakSpots { get; set; }
+    /// <summary>How long ahead a hazard shows, and how many changes of the weather it knows.</summary>
+    public double HazardSignSeconds { get; set; }
+    public int WeatherAhead { get; set; }
+    /// <summary>So much sooner than for anyone else shows where a creature's next blow lands. Never a player's.</summary>
+    public double BlowsShowSooner { get; set; }
+    /// <summary>What it reads of a creature after looking at it for a while: its level, health, armor, weak and strong points and skills. Of a boss not the skills that it hasn't shown yet, of a player nothing.</summary>
+    public GeneralLook? Analyzes { get; set; }
+    /// <summary>It sees what a person wants and feels, and which sentence is a lie. Never what a quest or the story keeps hidden.</summary>
+    public bool ReadsHearts { get; set; }
+    /// <summary>What it has more of under the open sky, away from towns and dungeons.</summary>
+    public GeneralWild? InTheWild { get; set; }
+    public double SprintsFaster { get; set; }
+    public double ClimbsFaster { get; set; }
+    /// <summary>Places this near show on the map as unknown points, and so do the paths of an area. It is no discovery, and never shows a boss's lair, a rift, a secret, a rare spot, or a trail to one.</summary>
+    public double MapMeters { get; set; }
+    public GeneralForage? Forages { get; set; }
+    /// <summary>How much later hunger comes, and how much later a hazard that lingers hurts again, against anyone.</summary>
+    public double HungerLater { get; set; } = 1;
+    public double LingersLater { get; set; } = 1;
+    /// <summary>A category of races that needs only this share of the deed.</summary>
+    public GeneralLearns? Learns { get; set; }
     /// <summary>It reads the name and the aspects of a foe's spell as soon as the foe begins it.</summary>
     public bool ReadsSpells { get; set; }
+
+    // ---- people, trade and crafts --------------------------------------------------------------------------------
+    /// <summary>How much less it pays at stalls and for repairs. What merchants pay never changes.</summary>
+    public double BuysCheaper { get; set; }
+    public GeneralPersuades? Persuades { get; set; }
+    /// <summary>What a person comes to like it for counts so much more.</summary>
+    public double TrustFaster { get; set; }
+    /// <summary>It talks a foe out of a fight.</summary>
+    public GeneralTalks? TalksDown { get; set; }
+    /// <summary>What it frightens is never above its bearer's own level.</summary>
+    public bool OnlyTheWeaker { get; set; }
+    public GeneralLeads? Leads { get; set; }
+    public GeneralOrders? Orders { get; set; }
+    public GeneralPerforms? Performs { get; set; }
+    /// <summary>How much more experience reading and places of lore give. Entering an area is neither.</summary>
+    public double LoreMore { get; set; }
+    /// <summary>What it heals comes over time, and a little more of it (spec.healing).</summary>
+    public bool HealsOver { get; set; }
+    /// <summary>The craft that it goes on with, at its own tier.</summary>
+    public string? Masters { get; set; }
+    /// <summary>Two potions brewed as one, each with this share of its strength and of its price.</summary>
+    public double Mixes { get; set; }
+    /// <summary>A dish lends whoever eats it one of the cook's skills.</summary>
+    public bool MealsLend { get; set; }
+    /// <summary>Its traps take a bolt that their maker knows.</summary>
+    public GeneralTraps? TrapsCast { get; set; }
 
     /// <summary>
     /// Where its bonuses stand (Skill Interactions, stacking): "skill", or "battle_state" for a cry or a song, of which everybody has only the strongest, with those of the races. Bonuses in one bucket add together, and buckets multiply. Race skills are a bucket of their own.
@@ -105,7 +165,7 @@ public sealed class GeneralSkillDef : RaceSkillDef
     public string Bucket { get; set; } = "skill";
 
     /// <summary>The biggest of its bonuses, for the validator. More armor counts for the damage it takes off.</summary>
-    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
+    internal double Most(ContentSet c) => new[] { Deals?.More ?? 0, ResolveMore, Rallies?.Deals ?? 0, HeavyFaster, After?.Deals ?? 0, After?.Moves ?? 0, CastsFaster, MotesFaster, CoreMore, Combo?.Reactions ?? 0, InTheWild?.Deals ?? 0, InTheWild?.Moves ?? 0, SprintsFaster, BuysCheaper, TrustFaster, LoreMore, (Leads?.Followers ?? 0) + (Orders?.Target ?? 0), Leads?.Party ?? 0, WeakSpots * (c.Config.Spec.Critical.Multiplier - 1), (Aims?.Chance ?? 0) * (c.Config.Spec.Critical.Multiplier - 1), GeneralSkills.LessTaken(c, Tier, ArmorMore) }.Max();
 }
 
 /// <summary>The most that all bonuses together may reach, whatever their buckets come to.</summary>
@@ -145,8 +205,27 @@ public sealed class GeneralDash { public double Meters { get; set; } public doub
 public sealed class GeneralStep { public double Meters { get; set; } }
 /// <summary>A spell of another aspect than the last one, soon enough after it, costs fewer motes. Reactions: how much more those deal that its bearer sets off, and MostOfHit what one may then be worth of its hit.</summary>
 public sealed class GeneralCombo { public double Seconds { get; set; } public double Motes { get; set; } public double Reactions { get; set; } public double MostOfHit { get; set; } }
-/// <summary>It sees what a skill of this tier or a lower one hides. Of a higher one it sees a shimmer.</summary>
-public sealed class GeneralUnveils { public double Meters { get; set; } public string UpTo { get; set; } = ""; }
+/// <summary>It sees what a skill of this tier or a lower one hides. Of a higher one it sees a shimmer. Only: "things", never a body, or "moving", a body that isn't standing still, behind walls too.</summary>
+public sealed class GeneralUnveils { public double Meters { get; set; } public string UpTo { get; set; } = ""; public string? Only { get; set; } }
+/// <summary>The trail of living bodies that passed not longer ago than this, and so many meters of it ahead. Some categories leave none.</summary>
+public sealed class GeneralTracks { public double Seconds { get; set; } public double Meters { get; set; } public string UpTo { get; set; } = ""; public string[] Never { get; set; } = []; }
+public sealed class GeneralLook { public double AfterSeconds { get; set; } public double Meters { get; set; } }
+public sealed class GeneralWild { public double Deals { get; set; } public double Moves { get; set; } }
+/// <summary>A meal's worth of food, once per in-game day, that nobody can sell and only cooking can use up.</summary>
+public sealed class GeneralForage { public double Seconds { get; set; } }
+public sealed class GeneralLearns { public string Category { get; set; } = ""; public double Share { get; set; } }
+/// <summary>Points on the chance of a request, of a lie and of a threat. Again: after a no it may try once more on the same day, in another manner.</summary>
+public sealed class GeneralPersuades { public int Requests { get; set; } public int Lies { get; set; } public int Threats { get; set; } public bool Again { get; set; } }
+/// <summary>Size: how big a request it is. WaitSeconds: how long after one that worked until the next.</summary>
+public sealed class GeneralTalks { public double Seconds { get; set; } public double Meters { get; set; } public string[] Tiers { get; set; } = []; public string Size { get; set; } = ""; public double WaitSeconds { get; set; } }
+/// <summary>Followers: what companions and golems have more of, health and damage. Party: what other players of the party this near deal more, a battle state. Squads: how many more it can command.</summary>
+public sealed class GeneralLeads { public double Followers { get; set; } public double Party { get; set; } public double Meters { get; set; } public int Squads { get; set; } }
+/// <summary>Orders for followers this near. Target: what they deal more to the foe that it named.</summary>
+public sealed class GeneralOrders { public string[] Kinds { get; set; } = []; public double Meters { get; set; } public double Target { get; set; } }
+/// <summary>Before so many people in a town it earns this, once per in-game day and town.</summary>
+public sealed class GeneralPerforms { public double Seconds { get; set; } public int People { get; set; } public int Coin { get; set; } }
+/// <summary>Power: that of the bolt in the trap. Shards: what it costs besides.</summary>
+public sealed class GeneralTraps { public double Power { get; set; } public int Shards { get; set; } }
 public enum Glimpse { Nothing, Shimmer, Seen }
 
 /// <summary>One cast of a spell from the catalog. <see cref="Each"/> is the power that lands at once on every foe it reaches; what the hit does besides is in <see cref="Hit"/>.</summary>
@@ -198,8 +277,18 @@ public static class GeneralSkills
         return 1 - Taken(suit * (1 + more)) / Taken(suit);
     }
 
+    /// <summary>How much of its deed a body needs to earn a skill, against the number in its rule.</summary>
+    public static double Needs(GeneralSkillDef s, string category) => s.Learns is { } l && l.Category == category ? l.Share : 1;
+
     /// <summary>Whether a taunt or a war cry does anything to it: one that fights, of these tiers. Never a boss, a person, a calm animal, or somebody who has given up.</summary>
     public static bool Hears(Foe foe, string[] tiers, bool hostile) => hostile && foe is { Fights: true, Person: null } && !foe.Def.IsBoss && tiers.Contains(foe.Def.Tier);
+
+    /// <summary>Whether a skill frightens this one: a foe that <see cref="Hears"/>, and for some skills no stronger than their bearer. Whoever flees from it gives nothing by that.</summary>
+    /// <param name="reached">What <see cref="AreaReach"/> says about it.</param>
+    public static bool Cows(GeneralSkillDef s, Foe foe, int level, bool reached) => (s.Frightens ?? s.Clang) is { } f && Hears(foe, f.Tiers, reached) && (!s.OnlyTheWeaker || foe.Level <= level);
+
+    /// <summary>Whether a dish can lend this one: Basic, passive, and nothing that gives coin, items or experience.</summary>
+    public static bool Lends(GeneralSkillDef s) => s is { Tier: "basic", Kind: "passive" or "resistance" or "sense", Waits: null, Forages: null, Performs: null, LoreMore: 0, BuysCheaper: 0 };
 
     internal static void Check(ContentSet c, List<string> errs)
     {
@@ -228,13 +317,18 @@ public static class GeneralSkills
                 if (Spell(c, s) is { Hit.AtOnce: < -1e-9 }) Bad("its effects cost more than its power");
             }
             if (s.Combo is { } co && co.MostOfHit < c.Magic.Reactions.MostOfHit) Bad("its reactions would be worth less than anyone's");
-            if (s.Unveils is { } u && !Tiers.Contains(u.UpTo)) Bad($"unknown tier '{u.UpTo}'");
+            foreach (var x in new[] { s.Unveils?.UpTo, s.Tracks?.UpTo }.OfType<string>().Where(x => !Tiers.Contains(x))) Bad($"unknown tier '{x}'"); if (s.Unveils?.Only is not (null or "things" or "moving")) Bad($"unknown kind of reveal '{s.Unveils!.Only}'");
+            foreach (var x in (s.Tracks?.Never ?? []).Concat(new[] { s.Learns?.Category }.OfType<string>()).Where(x => !c.Races.Values.Any(r => r.Category == x))) Bad($"unknown category '{x}'");
+            foreach (var x in new[] { s.TalksDown?.Tiers, s.Clang?.Tiers }.OfType<string[]>().SelectMany(x => x).Where(x => !tiers.Contains(x))) Bad($"unknown tier '{x}'"); if (s.Clang is { } f && !spec.Status.Effects.ContainsKey(f.Status)) Bad($"unknown status '{f.Status}'");
+            if (s.TalksDown is { } talk && (!c.People.Rules.Request.Size.ContainsKey(talk.Size) || talk.Tiers.Contains("champion") || talk.Meters > 10)) Bad("it talks down more than Shared Peace would calm, or asks for a request of unknown size");
+            if (s.Masters is { } craft && !c.Growth.Evolutions.Exists(e => e.From == craft && e.To == s.Id)) Bad($"it didn't grow out of '{craft}'"); foreach (var x in s.Cures.Where(x => !spec.Status.Effects.ContainsKey(x))) Bad($"unknown status '{x}'");
+            if (s.TrapsCast is { } trap && trap.Power + c.Magic.PriceOf("bind", spec.Status.Effects["bind"].Seconds) > spec.PowerBudgets.ForTier(s.Tier)) Bad("the bolt in its trap and the hold are above the most of its tier"); if (s.Mixes is < 0 or > 1) Bad("a mixed potion can't be stronger than its parts");
             if (s.Holding is not (null or "shield" or "ranged")) Bad($"nobody holds '{s.Holding}'");
             foreach (var e in s.Effects) SkillPlans.Check(c, what, e, errs);
             foreach (var x in s.Tags.Concat(s.CatalogTags).Concat(s.Resists?.Tags ?? []).Concat(new[] { s.After?.Tag, s.SmallHeals?.Tag, s.Deals?.As }.OfType<string>()).Where(x => !c.Tags.Contains(x))) Bad($"unknown tag '{x}'");
             foreach (var x in s.Shortens.Keys.Append(s.Frightens?.Status).OfType<string>().Where(x => !spec.Status.Effects.ContainsKey(x) && !c.Tags.Contains(x))) Bad($"unknown status or tag '{x}'");
             foreach (var x in new[] { s.Ends?.Tiers, s.Resists?.Tiers, s.Frightens?.Tiers, s.Taunts?.Tiers }.OfType<string[]>().SelectMany(x => x).Where(x => !tiers.Contains(x))) Bad($"unknown tier '{x}'");
-            foreach (var h in s.FreeOf.Where(h => !spec.Hazards.Kinds.ContainsKey(h))) Bad($"unknown hazard '{h}'");
+            foreach (var h in s.FreeOf.Concat(s.PreparedFor).Where(h => !spec.Hazards.Kinds.ContainsKey(h))) Bad($"unknown hazard '{h}'");
         }
     }
 }

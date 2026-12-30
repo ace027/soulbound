@@ -27,7 +27,7 @@ public partial class Main
     private readonly List<(Vector2 At, string Aspect, float Left)> _signs = [];
     private bool _toldOfMarks;
     /// <summary>How many reactions came about, for the tests.</summary>
-    private int _reactions;
+    private int _reactions, _patchesShown, _marksShown;
 
     private void BeginReactions()
     {
@@ -58,7 +58,7 @@ public partial class Main
         // Whoever was drawn into the fight from beside the one that was hit knows it at once.
         foreach (var c in _reached) if (c.Solid && !c.Angry && _fight.Foes.Contains(c.Foe)) c.Provoke();
         _reached.Clear();
-        foreach (var p in _fight.Patches) if (!_patchesSeen.ContainsKey(p)) { var seen = Lies(p); AddChild(seen); seen.GlobalPosition = new Vector3((float)p.X, (float)p.Y, (float)p.Z); _patchesSeen[p] = seen; }
+        foreach (var p in _fight.Patches) if (!_patchesSeen.ContainsKey(p)) { var seen = Lies(p); AddChild(seen); seen.GlobalPosition = new Vector3((float)p.X, (float)p.Y, (float)p.Z); _patchesSeen[p] = seen; _patchesShown++; }
         foreach (var (p, seen) in _patchesSeen) if (!_fight.Patches.Contains(p)) { seen.QueueFree(); _patchesSeen.Remove(p); }
 
         _signs.Clear(); var eye = GetViewport().GetCamera3D();
@@ -69,7 +69,7 @@ public partial class Main
             _signs.Add((eye.UnprojectPosition(over), aspect, (float)_fight.MarkLeft(c.Foe)));
             if (!_toldOfMarks && _fight.Life.Skills.Keys.Concat(_fight.Learning is { } l ? [l] : Array.Empty<string>()).Where(_fight.IsWoven).Select(id => _content.Skills[id].Aspect).Distinct().Count() > 1) { _toldOfMarks = true; _hud.Found([Ui.Word(_content, "mark.learn")]); }
         }
-        _hud.Marked(_signs);
+        if (_signs.Count > 0) _marksShown++; _hud.Marked(_signs);
     }
 
     /// <summary>Stand-ins: a glowing ring for ground that burns, a pale ball for a cloud. The name was said when it began.</summary>

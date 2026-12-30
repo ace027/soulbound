@@ -8,13 +8,14 @@ using Godot;
 using Soulbound.Accounts;
 using Soulbound.Played;
 using Soulbound.Rules;
+using Soulbound.World;
 
 namespace Soulbound.Game;
 
 /// <summary>
 /// "--join=127.0.0.1:7777": play the Sunfields with one other player on a server of the two-player test, see server/played/README.md. "--name=" and "--race=" say who comes.
 /// The soul is made up and nothing is saved. Pages, people, the dungeon and most belongings are left out. Everything here only runs with "--join", so the game played alone doesn't change.
-/// "--delay=40" plays as if the server were 40 ms away, give or take 10, with 1% of packets lost. "--play=60" lets the bot play and prints what it measured. "--together-shots=FOLDER" saves one picture and ends: with "--at=40" at that second of the server's time, with "--at=fight" just before a creature strikes with both players near, with "--at=fall" when somebody has fallen. Two games then save the same moment.
+/// "--only=tide_bolt" lets the bot use no other skill, so that what the magic of two players does together can be told apart. "--delay=40" plays as if the server were 40 ms away, give or take 10, with 1% of packets lost. "--play=60" lets the bot play and prints what it measured. "--together-shots=FOLDER" saves one picture and ends: with "--at=40" at that second of the server's time, with "--at=fight" just before a creature strikes with both players near, with "--at=fall" when somebody has fallen. Two games then save the same moment.
 /// </summary>
 public partial class Main
 {
@@ -49,10 +50,11 @@ public partial class Main
     {
         var life = _link!.Fight!.Life; var me = _link.Me!.Value; _fight = _knownFight = _link.Fight; var body = Body.Of(_content, life.Race); _waiting!.Text = "";
         AddChild(_player = new Player()); _player.Setup(_world, _fight, _effects, body, () => SoulLight.Of(_content, _soul, life)); _player.Line = _link; _player.Creatures = _creatures; _player.Loosed += (shot, from, way, to) => _bolts.Shoot(shot, from, way, to, _player.Told); _player.Cried += OnCried; _player.Refused += OnRefused; _camera.Eye = 1.25f * body.Tall;
+        AddChild(_stations = new Stations()); _stations.Setup(_world);   // nobody can work there yet, but they stand in the way
         Stand(_world.On(me.At.X, me.At.Y), me.Yaw);
         foreach (var b in _link.Beasts) { var c = new Creature { Others = _creatures, Told = true }; AddChild(c); c.Setup(Array.Find([.. Wilds.Select(w => w.Kind), Kind.Boar], k => k.Id == b.Kind.Id)!, _world, _fight, _effects, _player, _world.On(b.At.X, b.At.Y), b.View.Yaw, 1); _creatures.Add(c); }
         AddChild(_hud = new Hud()); _hud.Setup(_content, life, Portrait(body)); _hud.TestStart("together.test"); AddChild(_gifts = new Gifts()); _gifts.Setup(_world, _fight, _effects, _player, _camera, _hud, _creatures);
-        BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginBreaking(); _bolts.Stopped += number => _link.Press(Press.Spent, to: new(number, 0)); _joinedAt = _link.Time;
+        BeginMagic(); BeginTechniques(); BeginMending(); BeginMoving(); BeginBreaking(); BeginDangers(); BeginWater(); _joinedAt = _link.Time;
         GD.Print($"Joined as {me.Name}, {me.Race}, number {_link.You}, at {_link.Time:0.0} s of the server's time");
     }
 
@@ -66,11 +68,11 @@ public partial class Main
         if (link.Fight != _knownFight) { _fight = _knownFight = link.Fight!; _player.Take(_fight); foreach (var c in _creatures) c.Take(_fight); _gifts.Take(_fight); _bolts.Setup(_fight, _effects, _creatures); }
         while (link.Happened.TryDequeue(out var e)) Happen(e);
         var me = link.Me; if (me is { } mine) { if (mine.Health <= 0 && !_player.Down) _player.Collapse(); else if (mine.Health > 0 && _player.Down && _toldFallen) { _player.Rise(); _toldFallen = false; } }
-        for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); SeeEffects();
+        for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); SeeEffects(); StepReactions();
         var other = Array.Find(link.Sight!.Fighters, f => f.Number != link.You); if (other.Name is null) { _partner?.QueueFree(); _partner = null; }
         else { if (_partner is null) { AddChild(_partner = new Partner()); _partner.Setup(_world, _content, other); _hud.Notice("together.joined", other.Name); } _partner.Follow(other, link.Sight.At, link.Time, _content, dt); }
 
-        var want = _bot is null ? Unless(Read()) : Together(_bot.Think(_player, _creatures, _fight), other); OnlyWhatWorks(ref want); var near = CanHelp(other); _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
+        var want = _bot is null ? Unless(Read()) : Hikes(dt) ?? Together(_bot.Think(_player, _creatures, _fight), other); OnlyWhatWorks(ref want); if (Asked("--only") is { } spell && want.Skill > 0) want.Skill = _fight.SkillBar.ToList().IndexOf(spell) + 1; var near = CanHelp(other); _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
         if (_helping >= 0) { if (link.Time > _helpUntil || !near || want.Attack || want.Dodge || want.Jump || want.Guard || want.Skill > 0 || want.Move.LengthSquared() > 0.01f && _bot is null) _helping = -1; else want = new Intent { Aim = want.Aim }; }
         else if (near && want.Use) { link.Press(Press.Help, other.Number); _helping = other.Number; _helpUntil = link.Time + Fighter.HelpSeconds + 0.5; want = new Intent { Aim = want.Aim }; }
         var free = !_player.Attacking && !_player.Busy && !_player.Down && !_fight.Guarding && !_fight.Dodging && _fight.CurrentSwing is null && _fight.CurrentTechnique is null; var may = free && (want.Attack && !want.Dodge && want.Skill == 0 || want.Move.LengthSquared() > 0.25f && !want.Attack && !want.Guard && want.Skill == 0); var was = _player.Position;
@@ -78,9 +80,9 @@ public partial class Main
         {
             if (_bot is not null && _fight.Gift is { Active: true } && link.Time > _botGiftAt) { want.Gift = true; _botGiftAt = link.Time + 5; }
             if (want.Gift && !_player.Down && _helping < 0) _gifts.Press(want.Move);
-            _fight.Dim = _world.Dim(_player.Position); _player.Step(dt, want); _bolts.Step(dt); _gifts.Step(dt); if (may) { _asked++; if (want.Attack ? _player.Attacking : _player.Speed > 0) _answered++; else GD.Print($"Not at once at {link.Time:0.00} s: {(want.Attack ? "a swing" : "a step")}, {(_player.Position - was).Length():0.00} m, will {_fight.Will:0}, server says {link.Me?.Doing}"); }
+            _fight.Dim = _world.Dim(_player.Position); _player.Step(dt, want); _bolts.Step(dt); _gifts.Step(dt); StepDangers(dt); StepWater(dt); if (may) { _asked++; if (want.Attack ? _player.Attacking : _player.Speed > 0) _answered++; else GD.Print($"Not at once at {link.Time:0.00} s: {(want.Attack ? "a swing" : "a step")}, {(_player.Position - was).Length():0.00} m, will {_fight.Will:0}, server says {link.Me?.Doing}"); }
             if (_player.Arrives) _swungAt.Enqueue(link.Time);
-            link.Stand(new(_player.Position.X, _player.Position.Z), _player.Yaw, _player.Arrives);
+            link.Stand(new(_player.Position.X, _player.Position.Z), _player.Yaw, _player.Arrives, _player.Position.Y);
         }
         _line.Talk(); _world.Age = Math.Max(0, link.Time);
         var foe = Focus(); _camera.Follow((float)delta, _world, _player.Position, foe?.Position, _effects.Shake); if (_bot is not null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
@@ -93,7 +95,7 @@ public partial class Main
     /// <summary>What the server doesn't know yet: pages, traps, thrown things and beasts.</summary>
     private void OnlyWhatWorks(ref Intent want)
     {
-        want.Evolve = want.Weave = want.Arrange = want.Bag = want.Beasts = want.Ride = want.Dive = false;
+        want.Evolve = want.Weave = want.Arrange = want.Bag = want.Beasts = want.Ride = false;
         if (want.Take && (_fight.AtHand is not { } id || _content.Materials[id].Use is not { Trap: false, Boost: not ("smoke" or "sleep") })) want.Take = false;
     }
 
@@ -106,11 +108,35 @@ public partial class Main
         var way = new Vector3(other.At.X, 0, other.At.Y) - _player.Position; way.Y = 0; return way.Length() < Fighter.HelpMeters - 0.7f ? new Intent { Use = true } : new Intent { Move = way.Normalized() };
     }
 
+    private readonly RandomNumberGenerator _paths = new();
+    private Vector3 _hikesTo, _hikedFrom;
+    private double _hikesUntil, _hikeJumps, _hiked, _climbed;
+    private float _hikeSide;
+    private bool _hikeRuns, _hikeDives;
+    private int _swam, _jumped, _flew;
+
+    /// <summary>"--hike=SEED" with "--play": the bot wanders over the whole land unless something is after it, runs, jumps, swims, dives and goes over edges. Nobody honest should be put back by the server's idea of the ground.</summary>
+    private Intent? Hikes(float dt)
+    {
+        if (Asked("--hike") is not { } seed || _player.Down || _link!.Beasts.Exists(b => b.Angry && b.View.Target == _link.You)) return null;
+        if (_hikesUntil == 0) _paths.Seed = ulong.Parse(seed, CultureInfo.InvariantCulture); _hiked += (_player.Position - _hikedFrom) with { Y = 0 } is var step && step.Length() < 2 ? step.Length() : 0; _climbed += Math.Abs(_player.Position.Y - _hikedFrom.Y) is var up && up < 2 ? up : 0; _hikedFrom = _player.Position; if (_fight.Deep) _swam++; if (!_player.Grounded && !_fight.Deep) _flew++;
+        var way = (_hikesTo - _player.Position) with { Y = 0 };
+        if (way.Length() < 1.5f || _link.Time > _hikesUntil)
+        {
+            Vector2[] places = [Land.Bridge, Land.Bridge + new Vector2(0, 14), Land.Bridge + new Vector2(5, 0), Land.Deep, Land.Ruins, Land.Farm, Land.EastFarm, Land.Mill, Land.Town, Land.Town + new Vector2(0, -60)]; var pick = _paths.RandiRange(0, places.Length * 2 - 1);
+            var near = new Vector2(_player.Position.X, _player.Position.Z) + Vector2.Right.Rotated(_paths.Randf() * Mathf.Tau) * _paths.RandfRange(5, 40); var to = pick < places.Length ? places[pick] : near; _hikesTo = new(to.X, 0, to.Y); _hikesUntil = _link.Time + (pick < places.Length ? 45 : 12); _hikeSide = 0;
+            _hikeRuns = _paths.Randf() < 0.5f; _hikeDives = _paths.Randf() < 0.4f; return new Intent();
+        }
+        // Whoever runs into a wall slides along it for a while.
+        if (_player.Speed < 0.5f && _paths.Randf() < dt * 2) _hikeSide = _paths.RandfRange(-2, 2); _hikeSide = Mathf.MoveToward(_hikeSide, 0, dt * 0.4f);
+        var jumps = _link.Time > _hikeJumps; if (jumps) { _hikeJumps = _link.Time + _paths.RandfRange(0.4f, 5); _jumped++; } return new Intent { Move = way.Normalized().Rotated(Vector3.Up, _hikeSide), Sprint = _hikeRuns, Jump = jumps, Dive = _hikeDives && _fight.Deep };
+    }
+
     private void Happen(Event e)
     {
         switch (e.Kind)
         {
-            case EventKind.Moved: _putBack++; if (_bot is not null) GD.Print($"Put back at {_link!.Time:0.00} s, by {new Vector2(e.A - _player.Position.X, e.B - _player.Position.Z).Length():0.00} m, doing {_link.Me?.Doing}"); _player.PutBack(_world.On(e.A, e.B)); break;
+            case EventKind.Moved: _putBack++; if (_bot is not null) GD.Print($"Put back at {_link!.Time:0.00} s, by {new Vector2(e.A - _player.Position.X, e.B - _player.Position.Z).Length():0.00} m and {e.C - _player.Position.Y:0.00} m up, from {_player.Position} ({e.Text}), doing {_link.Me?.Doing}"); _player.PutBack(new(e.A, e.C, e.B)); break;
             case EventKind.Blow when e.Who < _creatures.Count: var (blow, ago) = e.Blow(_link!.Time); _fight.ShowBlow(blow, ago); OnAttacked(_creatures[e.Who], blow); break;
             case EventKind.Hit when e.Who < _creatures.Count:
                 var by = _creatures[e.Who]; var way = by.Position - _player.Position; var at = by.Middle - way.Normalized() * Math.Min(by.Bulk, 0.5f); var step = (int)e.B; var how = (int)e.C; _fight.ShowHit((how & 1) != 0); var spell = e.Text.Length > 0 && e.Text != "arrow" ? _content.Skills[e.Text] : null;
@@ -124,6 +150,7 @@ public partial class Main
             case EventKind.Said when (Said)(int)e.B == Said.Effect && e.Who >= 0 && !NewOn(e.Who, e.Text): break;   // its sign was quicker
             case EventKind.Said: _fight.Say((Said)(int)e.B, e.Text, e.A, e.Who >= 0 && e.Who < _link!.Beasts.Count ? _link.Beasts[e.Who].Foe : null); break;
             case EventKind.Wasted when e.Who < _creatures.Count: OnWasted(_creatures[e.Who], _creatures[e.Who].Middle); break;
+            case EventKind.Land: var omen = (Omen)e.Who; _toldSpot = _world.On(e.A, e.B); _fight.Show(omen, e.Text, omen == Omen.Comes ? Event.Until(e.C, _link!.Time) : e.C); break;
             case EventKind.Loosed when _partner is not null: OnLoosed(e); break;
             case EventKind.Paid:
                 _fights++; _kills += e.Who; if (e.C > 0) { _hud.Notice("level_up", _fight.Life.LifeLevel); _effects.Ring(_player.Position + Vector3.Up, 2, new Color("ffd56b"), 0.8f, 0); }
@@ -155,8 +182,9 @@ public partial class Main
     /// <summary>Another player's spell or arrow left their hand. Here it is only a picture of it.</summary>
     private void OnLoosed(Event e)
     {
-        var to = (e.Who >> 8) - 1 is >= 0 and var n && n < _creatures.Count ? _creatures[n] : null; var from = _world.On(e.A, e.B) + Vector3.Up * 1.2f; var way = to is null ? new Vector3(Mathf.Sin(e.C), 0, Mathf.Cos(e.C)) : to.Middle - from; var said = e.Text.Split(' ');
-        if (said[0] == "arrow") _bolts.Shoot(null, from, way, to, 0, float.Parse(said[1], CultureInfo.InvariantCulture)); else if (_content.Skills.TryGetValue(said[0], out var spell)) _bolts.Throw(new Bolt(spell), from, way, to, 0);
+        var said = e.Text.Split(' '); float Number(int i) => float.Parse(said[i], CultureInfo.InvariantCulture); var rise = Number(3); var flat = Mathf.Sqrt(Mathf.Max(0, 1 - rise * rise));
+        var to = (e.Who >> 8) - 1 is >= 0 and var n && n < _creatures.Count ? _creatures[n] : null; var from = new Vector3(e.A, Number(2), e.B); var way = new Vector3(Mathf.Sin(e.C) * flat, rise, Mathf.Cos(e.C) * flat);
+        if (said[0] == "arrow") _bolts.Shoot(null, from, way, to, 0, Number(1)); else if (_content.Skills.TryGetValue(said[0], out var spell)) _bolts.Throw(new Bolt(spell), from, way, to, 0);
     }
 
     // ---- pictures and measuring ------------------------------------------------------------------
@@ -182,8 +210,11 @@ public partial class Main
         var life = _link.Fight!.Life; string Blows() => string.Join(", ", _blows.Select(b => $"{b.Key} {b.Value}")); var slow = _frames.Order().ToList();
         GD.Print($"TOGETHER {_link.Me?.Name}: {_kills} kills, {_falls} falls, {_raised} helped up, level {life.LifeLevel}, {life.Belongings!.Coin} coin, put back {_putBack} times, {_link.BadPackets} bad packets, a life is {_link.Life?.Length} bytes. Blows: {Blows()}");
         GD.Print($"  Skills and spells of its own that landed: {_skillsUsed}, spells let go: {_cast}. Of what the other player did to creatures it showed {_effectsSeen}: {string.Join(", ", _saidOf.Keys.Select(k => k.Effect).Distinct())}");
+        GD.Print($"  Magic of both on the same creatures: {_reactions} reactions seen, {_patchesShown} pieces of ground or cloud, marks shown for {_marksShown / 60.0:0} s");
         GD.Print($"  Own body: {_answered} of {_asked} moves and swings began in the frame they were asked for");
         GD.Print($"  Damage shown after the blade arrived: {waits.Count} hits, median {At(0.5):0} ms, 99% within {At(0.99):0} ms, slowest {At(1):0} ms; {waits.Count(w => w <= 0.2)} within 200 ms");
+        if (Asked("--hike") is not null) GD.Print($"  Hiked {_hiked:0} m and {_climbed:0} m up and down, {_swam / 60.0:0} s in deep water, {_jumped} jumps, {_flew / 60.0:0} s in the air");
+        Solids mine = SolidThings(), theirs = Map.Load().Land.Solid; if ((mine.Houses.Count, mine.Trunks.Count, mine.Rocks.Count) != (theirs.Houses.Count, theirs.Trunks.Count, theirs.Rocks.Count)) GD.Print($"FAIL solid here: {mine.Houses.Count}, {mine.Trunks.Count}, {mine.Rocks.Count}; on the server: {theirs.Houses.Count}, {theirs.Trunks.Count}, {theirs.Rocks.Count}");
         GD.Print($"  Frames: median {slow[slow.Count / 2] * 1000:0.0} ms, 99% within {slow[(int)(slow.Count * 0.99)] * 1000:0.0} ms");
         Closing.Quit(GetTree(), _asked == _answered ? 0 : 1);
     }

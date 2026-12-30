@@ -230,13 +230,13 @@ public static class People
     }
 
     /// <summary>The chance in a hundred that a request works, put like this. The player sees it before they choose.</summary>
-    public static int Chance(LifeState l, PersonDef p, RequestDef request, MannerDef manner)
+    public static int Chance(LifeState l, PersonDef p, RequestDef request, MannerDef manner, int skill = 0)
     {
         var r = l.Content.People.Rules.Request; var chance = r.Start - r.Size[request.Size] + r.Fits * Math.Sign(p.Traits.Count(manner.Fits.Contains) - p.Traits.Count(manner.Offends.Contains));
         if (manner.Kind == "threat") chance += Math.Clamp((l.LifeLevel - p.Level) * r.ThreatPerLevel, 0, r.ThreatMost);
         else chance += Feels(l, p) switch { Feeling.CloseFriend => r.CloseFriend, Feeling.Friend => r.Friend, _ => 0 } + ByStanding(l, p);
         if (manner.Kind == "lie") chance -= r.Lie + (p.Traits.Contains("suspicious") ? r.LieToSuspicious : 0);
-        return Math.Clamp(chance, r.Lowest, r.Highest);
+        return Math.Clamp(chance + skill, r.Lowest, r.Highest);
     }
 
     /// <summary>What standing with their faction does to a request. A threat rests on strength instead.</summary>

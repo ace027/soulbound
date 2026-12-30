@@ -95,6 +95,9 @@ public sealed class Marks
         }
     }
 
+    /// <summary>For whoever only shows it.</summary>
+    internal void Show(string aspect, double until) => (_aspect, _until) = (aspect, until);
+
     /// <summary>What a reaction ends on the body that was hit.</summary>
     public void Ends(Ailing on, Reaction what) { foreach (var id in what.Def.Ends) if (on.Running.GetValueOrDefault(id) is { } it && !ReferenceEquals(it, _lasting)) on.Running.Remove(id); }
 

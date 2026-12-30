@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Generated Content and Skill Interactions tabs: what a skill has to pass before anybody can earn it. First values, not yet played. The hard caps stand in general-skills.json. Only Gauntlet.cs, SkillTraits.cs, Sparring.cs, Interactions.cs and Proposals.cs read them; nothing in the played game or the simulator does. Raise validatorVersion whenever a number or a rule of the checks changes: every generated skill keeps the version that let it in.",
+  "validatorVersion": 1,
+  "bandPlayed": false,
+  "triggers": { "leastGapSeconds": 0.5, "gapSeconds": 5 },
+  "convertBackSeconds": 10,
+  "deathSaveSeconds": 60,
+  "interactions": { "mostOverBand": 1.5, "strongestPairs": 10, "mostUsed": 50, "mostExclusive": 3 },
+  "sparring": {
+    "stageOfTier": { "title": 1, "basic": 1, "advanced": 2, "unique": 3, "mythic": 7, "soul": 7, "unison": 7 },
+    "longestSeconds": 600,
+    "holdSeconds": 120,
+    "heldShare": 0.9,
+    "tolerance": 0.02,
+    "nothingBelow": 0.01
+  },
+  "passives": {
+    "mostParts": 3,
+    "stats": {
+      "damage": "damage", "critical": "damage", "haste": "damage", "takes_less": "shield", "armor": "shield", "avoid": "shield", "health": "heal", "healing": "heal", "leech": "heal",
+      "speed": "movement", "motes": null, "will": null, "core": null, "cost": null, "cooldown": null
+    },
+    "statTags": {
+      "damage": "combat", "critical": "combat", "haste": "combat", "takes_less": "defense", "armor": "defense", "avoid": "defense", "health": "physical", "healing": "healing", "leech": "absorb",
+      "speed": "movement", "motes": "magic", "will": "combat", "core": "magic", "cost": "combat", "cooldown": "combat"
+    }
+  },
+  "unlocks": { "advanced": 150, "leastContexts": 3, "topAffinities": 3 },
+  "proposals": { "tries": 3, "mostPerLife": 3, "tiers": [ "basic", "advanced", "unique" ], "astralCostTimes": 1.5,
+    "shapes": { "bolt": "single", "lance": "single", "imbue": "single", "cone": "area", "burst": "area", "field": "area", "aura": "area", "ward": "shield", "self": "heal" },
+    "modifiers": [ "chain", "push" ], "hottestEnergy": 5,
+    "nameLetters": [ 3, 40 ], "flavorLetters": 200 }
+}

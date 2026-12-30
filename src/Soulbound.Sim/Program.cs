@@ -5,6 +5,7 @@ using Soulbound.Sim;
 
 // usage: dotnet run --project src/Soulbound.Sim -- [--seed 42] [--bots 100] [--days 90] [--data data] [--out out] [--first-race slime] [--personality social] [--first-life-hours 25]
 //        [--phase 2 [--off economy,pvp,karma,vow,gear,people,companions,hazard-kinds] [--set stalk=0.4,pvp-damage=0.3,lets-go=1]]
+//        --skill-report: runs nothing and lists what the checks for generated skills say about the hand-written ones, alone and in pairs
 var opts = ParseArgs(args);
 var seed = int.Parse(opts.GetValueOrDefault("seed", "42"));
 var botCount = int.Parse(opts.GetValueOrDefault("bots", "100"));
@@ -15,6 +16,8 @@ var outDir = opts.GetValueOrDefault("out", "out");
 var content = ContentSet.Load(dataDir);
 var problems = ContentValidator.Validate(content);
 if (problems.Count > 0) { Console.Error.WriteLine("Content is invalid:"); problems.ForEach(p => Console.Error.WriteLine("  " + p)); return 1; }
+
+if (args.Contains("--skill-report")) { foreach (var f in Gauntlet.Report(content, pairs: true)) Console.WriteLine($"check {f.Check}, {f.What}: {string.Join(" + ", f.Skills)}: {f.Why}"); return 0; }
 
 var firstRace = opts.GetValueOrDefault("first-race");
 if (firstRace is not null && !content.Races.ContainsKey(firstRace)) { Console.Error.WriteLine($"unknown race '{firstRace}'"); return 1; }

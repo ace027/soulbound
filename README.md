@@ -139,15 +139,26 @@ The Main tab says hand-written catalog entries pass the same ten checks as gener
 | # | Check | Status |
 |---|---|---|
 | 1 | Schema | enforced: known tiers, systems, tags, counters, skills, races, creatures, regions; every name has a string |
-| 2 | Laws | partly: spirits cannot be given Will techniques; rank gates and declared conflicts wait for fields the data does not carry yet |
+| 2 | Laws | partly: spirits cannot be given Will techniques; a recipe that takes a rank too high for its tier is a warning |
 | 3 | Tags | enforced: a magic skill's tags must contain its aspect or a compound of it |
 | 4 | Pricing | enforced: power inside the tier budget; passives carry no power |
 | 5 | Uniqueness | enforced: no two skills differ in fewer than 2 recipe parts |
 | 6 | Unlock rule | enforced: rules name real tags and counters; a tag nothing can produce is a warning |
 | 7 | Graph fit | enforced: one tier up per evolution, no cycles; skills with no link are a warning |
-| 8 | Simulation | not in the validator: the report's time-to-kill table and the bot run play that role |
+| 8 | Simulation | only told, never enforced: see below |
 | 9 | Lore and naming | partly: names exist and are unique; lore and tone need a human |
-| 10 | Interactions | not yet: the Skill Interactions tab is a later phase |
+| 10 | Interactions | only told, never enforced: see below |
+
+### New skills that nobody wrote (rules only)
+
+Nothing in the played game or the simulator uses this yet, and nothing calls an AI. `Gauntlet.Check` takes a proposal and the deeds that inspired it, and runs all ten checks in order. A proposal is a recipe out of known parts: a weave, a technique or a passive. Everything else is worked out: tags, tier, rank, price, power, thresholds, families. The same proposal always gets the same answer, and each entry keeps the version of the checks that let it in. The numbers are first values that nobody has played, in `data/gauntlet.json`.
+
+- `SkillTraits.cs` says what every skill is made of: its families, its stacking bucket, and what it does in a fight. A new block of a race skill has to be added to `Traits.BlockFamilies` or `Traits.NoFamily`, and a hand-written skill without a recipe to `Traits.Coded`. Tests fail until it is.
+- `Sparring.cs` is a few fights without dice, a quarter of a second at a time, with the real rules for damage, status effects, reactions and prices. It compares a skill with what the budget of its tier buys anyone.
+- `Interactions.cs` tries a skill beside others: loops, free use, endless control, users who can't be killed, and the band.
+- **Hand-written skills are never changed.** `dotnet run --project src/Soulbound.Sim -c Release -- --skill-report` lists what the checks find in them, alone and in pairs.
+- While `bandPlayed` is false, a skill outside its power band gets a warning. Loops, free use, endless control and users who can't be killed are refused all the same.
+- **Not built:** comparing skills by meaning, the look at lore and tone (a person has to read each name and text first), Unison Arts, weaves on oneself without Vita, constructs, death saves and conversions in new passives, craft and social skills, evolutions and fusions proposed by themselves, creatures and item recipes.
 
 ## Compounds, reactions and skill growth
 
@@ -208,7 +219,7 @@ What the skills of the races and forms do, for the races that can't be played ye
 
 ## General skills (rules only)
 
-What the skills of the Skill Catalog do that the game doesn't have yet, in groups. Two groups are in: combat and resistance, 34 skills, of which Iron Stomach waits for food that has gone bad, and magic, 17 skills. Nothing in the played game or the simulator uses it. The numbers are first values that nobody has played, in `data/general-skills.json`.
+What the skills of the Skill Catalog do that the game doesn't have yet, in groups. Four groups are in: combat and resistance (34 skills), magic (17), senses and movement (18), and crafts and people (20). Iron Stomach waits for food that has gone bad, Lie Sense for people in quests who lie, Climbing for climbing, Language Study and Polyglot for languages, Performance for performances, and Scholarship for books and tablets. Nothing in the played game or the simulator uses it. The numbers are first values that nobody has played, in `data/general-skills.json`.
 
 - `GeneralSkills.cs` holds the data's shape and the validator. A skill is made of the blocks of a race skill and a few more. `Awake(life, growth)` lists those that work: a passive one goes on working in what it grew into, a skill to use is replaced by it. `Technique` plans those that are a form and intents of Battle Will.
 - `GeneralPowers.cs`: one `GeneralPowers` for a life asks its `RacePowers` and puts both together. Whoever connects this calls `Struck`, `Deals`, `Armor`, `Resolve`, `Holds`, `Ambush`, `FreeOf` and `Moves` here and no longer there.
@@ -219,8 +230,21 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **For whoever connects this:** a world that a saved life is in must keep its draw of skills, and `Awakening.Draw` takes a share of all there are. So save the drawn set, or a version of the catalog, before these skills are added. Stone Skin, Fire Resistance, Cold Resistance, Parry and the others that are in the game already do their work there: where one has grown into a skill of this file, count the better of the two, not both. The caller keeps the time that `Wakes` gives, and what `HealsFrom` has healed in the last second. A shield, a thing to throw or a bow in hand is asked with `Holds(skill, family, shield)`.
 - **Who a taunt and a war cry reach:** `GeneralSkills.Hears`. Never a boss, a person, a calm animal or somebody who has given up. Assassinate kills like any other blow, so it breaks a Peaceful Vow, and whoever sleeps is unaware. Perfect Parry sends back only what a plain parry can stop, never the big blow that a boss announces.
 - **Spells** of the catalog are weaves: `GeneralSkills.Spell` works out price, power, stability and effects from the motes. `GeneralPowers.Motes` is the price for this life and `CastSeconds` the time. `power` in this file is the whole power of the weave, as in the Magic tab. `skills.magic.json` keeps what is left after the burn and other effects, so move them over with care: the simulator reads that file. Ember Trail hurts each foe once per cast, and shields of Mana Barrier don't add up.
+- **Control:** Spell Focus takes the instability off two motes at energy 4, Quick Cast off all of them. Motes at energy 5, open bonds, opposed pairs and armor cost what they always do. Pass `SteadyMotes` to `WillArts.StabilityOf`: with a focus and with Unison it never adds up, the best one counts.
 - **Whom an area reaches:** `AreaReach.Of`, one rule for spells, techniques, reactions and fire on the ground. Never a calm animal, a companion, or somebody who has given up, and somebody of the town only if they fight already, and with a Peaceful Vow only those who already fight the player.
 - **Shadow Step and Wind Walker:** the caller checks that both spots are dim and that the way is in sight. Shadow Step has the limits of Phase Step, and the blow after it is no strike from hiding. The dash in the air works once until its bearer lands, and the glide isn't flying.
+- **Senses:** `Unveils` and `Tracks` say whether something is seen, shows as a shimmer or not at all, by the tier of the skill that hides it. Against players a sense shows what a body does or hides, never a name, a skill list or numbers. None of them shows a secret of the story, an unlock rule, or what the Codex keeps back. Truth Seer sees feelings and wishes, and later which sentence is a lie, which counts as a clue. True Sight tells nobody what it sees.
+- **Pathfinding** shows places as unknown points, which is no discovery. Leave out what `LifeMap` leaves out: a boss's lair, a rift, a secret, a rare spot, and any trail that leads to one.
+- **Weak Point:** the caller knows whether a blow hit the spot, because it lies on the body that is shown. `RaceMoment.InTheWild` is for the Ranger: under the open sky, away from towns and dungeons.
+- **Foraging:** call `Foraged` when the time is up and not before. The food can't be sold and only cooking can use it up.
+- **Scent Tracking** stands in `skills.general.json` with another category and one more tag than in the catalog. It stays so, because the simulator reads that file. `GeneralSkills.Needs` says that Beasts need half the trails.
+- **Asking, lying and threatening:** `GeneralPowers.Chance` takes the place of `People.Chance` and stays within the same 5% to 95%. `AsksAgain` allows one more try on the same day, in another manner. `Trust` multiplies what a person comes to like somebody for, never what they hold against them.
+- **Coin:** `Buys` is the price at stalls and for repairs. What merchants pay stays at 40% for everybody (spec), so work with bought things earns at most 60 coin an hour with Merchant Prince if nothing ever fails, and loses by it as it is. A test holds that. Round the whole purchase, not each unit, or 5% off 10 coin is nothing.
+- **Silver Tongue:** `TalksDown` gives the chance, or null for a foe that won't listen. The caller asks each foe once, lets one leave in a fight, keeps the time since the last one, and lets it go as somebody who was spared. It gives nothing again until it has come back as a new one. A quest's own goal never leaves that way. The limits are those of Shared Peace.
+- **Fear:** `GeneralSkills.Cows` says whom Intimidation's shout and Dread Aura frighten, once per foe and fight, out of those that `AreaReach.Of` reaches. A foe that flees gives nothing by it. The shout isn't a skill of the bar in the catalog, so it goes on after Dread Aura. The control rules of a fight apply.
+- **Leading:** Leadership and Commander make companions and golems stronger. The bonus for a party is a battle state, so it doesn't add to a cry. Parties and squads don't exist yet, nor do the shop and the caravan of Merchant Prince.
+- **Crafts:** a skill that has grown into another leaves `LifeState.Skills`, and `Crafting` looks there. So whoever connects these asks `GeneralPowers.Craft` for the tier and `CraftPoints` for the rank, or a Master Smith would forge like somebody without a skill. Master Smith needs nothing else: its tier aims for Masterwork, and that has two rune slots.
+- **Dishes of a Gourmet** lend one Basic passive skill of the cook for as long as the dish works. One at a time. It counts for no deed, no fusion and no form, and never gives coin, items or experience. Scholarship counts for reading and places of lore, not for entering an area. Mixed potions count as one, and a second one ends both. A bolt in a trap comes besides the hold of the Spike Trap and in place of its blow.
 - **For the rules of bosses:** ice does nothing at all to a Frost Heart, so no boss may rely on ice alone.
 
 ## The calendar and the rifts (rules only)

@@ -31,9 +31,10 @@ public sealed class RaceRecord
 /// <param name="Promised">A promise is open that this life hasn't broken. One made during a fight doesn't count for that fight.</param>
 /// <param name="Covered">A foe it turned to stone stands near enough to hide behind.</param>
 /// <param name="Rooted">It stands rooted in soil.</param>
+/// <param name="InTheWild">It is under the open sky, away from towns and dungeons.</param>
 /// <param name="FoeFlies">The foe it strikes is in the air.</param>
 /// <param name="InSun">It stands under open sun: no shade, roof, rain or clouds.</param>
-public readonly record struct RaceMoment(bool AtPost = false, bool Promised = false, bool Covered = false, bool InSun = false, bool FoeFlies = false, bool Rooted = false);
+public readonly record struct RaceMoment(bool AtPost = false, bool Promised = false, bool Covered = false, bool InSun = false, bool FoeFlies = false, bool Rooted = false, bool InTheWild = false);
 
 /// <summary>What a spell or a blow comes to for this body. One of the two is 0.</summary>
 public readonly record struct RaceHit(double Damage, double Heals);

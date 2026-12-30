@@ -3,16 +3,19 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
-/// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing.</param>
+/// <param name="Text">For a <see cref="EventKind.Hit"/>, the skill or "arrow" it came from, or nothing for a swing. For <see cref="EventKind.Loosed"/>, that and how far it flies, how high it begins and how it rises. For <see cref="EventKind.Moved"/>, why no body can have gone where theirs did. For <see cref="EventKind.Land"/>, the danger of the land that <see cref="Omen"/> Who speaks of, where it was seen coming (A, B), and when it comes or what it took (C).</param>
 /// <param name="Bytes">For <see cref="EventKind.Life"/>, a part of the saved life; A is which part and B how many there are.</param>
 public readonly record struct Event(EventKind Kind, int Who, float A = 0, float B = 0, float C = 0, string Text = "", ReadOnlyMemory<byte> Bytes = default)
 {
     /// <summary>A number this small keeps its thousandths of a second.</summary>
     private const double Round = 1024;
+    /// <summary>A moment as it travels, and back.</summary>
+    public static float Moment(double at) => (float)(at % Round);
+    public static double Until(float moment, double now) { var left = (moment - now) % Round; return left < -Round / 2 ? left + Round : left > Round / 2 ? left - Round : left; }
     private const int Thrown = 16;
     public static Event Of(int creature, Blow came, double at) => new(EventKind.Blow, creature, (float)came.Damage, (int)came.Outcome + (came.Staggers ? Thrown : 0), (float)(at % Round));
     /// <summary>What a creature's blow did, and how long ago by <paramref name="now"/> it landed.</summary>
@@ -43,8 +46,8 @@ public sealed class PlayedRegion
     private readonly WorldClock _clock;
     /// <summary>The same hour the players' games show.</summary>
     public bool Night => _clock.At(Now).Night;
-    /// <summary>Whether it is dark there. The server knows the shrine's light, but not the lamps of the town.</summary>
-    internal bool Dim(Vector2 at) => Night && at.Length() >= 4;
+    /// <summary>Whether it is dark there: at night, away from lamps and the shrine.</summary>
+    internal bool Dim(Vector3 at) => Night && Vector3.Distance(at, Map.Land.On(default)) >= 4 && !Array.Exists(Map.Lamps, l => Vector3.Distance(at, new(l.X, l.Y, l.Z)) < l.W);
     public double Now => _steps * Seconds;
     public int Steps => _steps;
     public List<Beast> Beasts { get; } = [];
@@ -54,7 +57,9 @@ public sealed class PlayedRegion
     public event Action<Fighter, Event>? Told;
     /// <summary>How often something a player asked for wasn't possible, by what it was.</summary>
     public Dictionary<Press, int> RefusedPresses { get; } = [];
-    public int RefusedSteps { get; private set; }
+    public int RefusedSteps => RefusedWhy.Values.Sum();
+    /// <summary>How often a body was put back, by what was wrong with its step.</summary>
+    public Dictionary<string, int> RefusedWhy { get; } = [];
 
     public PlayedRegion(ContentSet content, Map map, ulong seed)
     {
@@ -88,7 +93,7 @@ public sealed class PlayedRegion
 
     public Fighter Join(string name, LifeState life, Vector2? at = null)
     {
-        var seed = _seed * 7919 + (ulong)Fighters.Count * 104729; var fight = new LiveCombat(Content, life, _place, new SavedLuck(seed + 1), new SavedLuck(seed + 2)) { Shared = new SharedFight() };
+        var seed = _seed * 7919 + (ulong)Fighters.Count * 104729; var fight = new LiveCombat(Content, life, _place, new SavedLuck(seed + 1), new SavedLuck(seed + 2), new SavedLuck(seed + 3)) { Shared = new SharedFight() };
         var f = new Fighter(this, Fighters.Count, name, fight, at ?? Map.Start + new Vector2(1.5f * Fighters.Count, 0)); fight.Ground = new Nearby(this, f); Fighters.Add(f); return f;
     }
 
@@ -169,14 +174,22 @@ public sealed class PlayedRegion
     /// <summary>Something a player's own fight says of itself. Their game shows it.</summary>
     internal void Said(Fighter f, Said what, string id, double amount, Foe? foe)
     {
-        Tell(f, new Event(EventKind.Said, foe is null ? -1 : Beasts.FindIndex(b => b.Foe == foe), (float)amount, (float)what, 0, id));
+        var on = foe is null ? null : Beasts.Find(b => b.Foe == foe); var e = new Event(EventKind.Said, on?.Number ?? -1, (float)amount, (float)what, 0, id); Tell(f, e);
+        // A reaction is seen by everybody near: another player's mark may be a part of it.
+        if (what == Soulbound.Rules.Said.Reaction && on is not null) foreach (var o in Fighters) if (o != f && o.Here && !o.Adrift && Vector3.Distance(o.Feet, on.Feet) < SeenMeters) Tell(o, e);
         if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned) Tell(f, new Event(EventKind.Life, 0));
     }
 
-    /// <summary>A spell or an arrow left somebody's hand. Whoever is near enough sees it fly.</summary>
-    internal void Shows(Fighter by, string skill, Vector2 from, float yaw, Beast? to, float meters)
+    /// <summary>What the land does to a player. It comes for one of them, and only that one's game shows it.</summary>
+    internal void Lands(Fighter f, Omen what, string id, Vector2 spot, double amount)
     {
-        foreach (var f in Fighters) if (f != by && f.Here && !f.Adrift && Vector2.Distance(f.At, from) < SeenMeters) Tell(f, new Event(EventKind.Loosed, by.Number | (to?.Number + 1 ?? 0) << 8, from.X, from.Y, yaw, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{skill} {meters:0}")));
+        Tell(f, new Event(EventKind.Land, (int)what, spot.X, spot.Y, what == Omen.Comes ? Event.Moment(f.Known + amount) : (float)amount, id)); if (what is Omen.Strikes or Omen.Ends) Tell(f, new Event(EventKind.Life, 0));
+    }
+
+    /// <summary>A spell or an arrow left somebody's hand. Whoever is near enough sees it fly.</summary>
+    internal void Shows(Fighter by, string skill, Vector3 from, Vector3 way, Beast? to, float meters)
+    {
+        foreach (var f in Fighters) if (f != by && f.Here && !f.Adrift && Vector3.Distance(f.Feet, from) < SeenMeters) Tell(f, new Event(EventKind.Loosed, by.Number | (to?.Number + 1 ?? 0) << 8, from.X, from.Z, Space.YawTo(way), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{skill} {meters:0} {from.Y:0.00} {way.Y:0.000}")));
     }
     private const float SeenMeters = 70;
 
@@ -184,5 +197,5 @@ public sealed class PlayedRegion
 
     internal void Tell(Fighter f, Event e) => Told?.Invoke(f, e);
     internal void Count(Fighter f, Press what) => RefusedPresses[what] = RefusedPresses.GetValueOrDefault(what) + 1;
-    internal void Refused(Fighter f) { RefusedSteps++; Tell(f, new Event(EventKind.Moved, f.Moved, f.At.X, f.At.Y)); }
+    internal void Refused(Fighter f, string why) { RefusedWhy[why] = RefusedWhy.GetValueOrDefault(why) + 1; Tell(f, new Event(EventKind.Moved, f.Moved, f.At.X, f.At.Y, f.Height, why)); }
 }
