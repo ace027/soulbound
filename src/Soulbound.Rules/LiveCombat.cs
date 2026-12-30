@@ -105,7 +105,7 @@ public sealed partial class LiveCombat
     /// <param name="counters">And whether that was an answer to a block.</param>
     public Swing? StartSwing(int? asked = null, bool? counters = null)
     {
-        if (Stuck || Time < _busyUntil || Dodging || WeaponUseless || HeavyHeld) return null;
+        if (Stuck || Time < _busyUntil || Dodging || WeaponUseless || HeavyHeld || OathStopsBlow()) return null;
         DoesHarm(); if (counters != false && Counter() is { } counter) return counter;
         var step = asked is 0 || Time - _lastSwingEnd > Live.ChainResetSeconds + (asked == _nextStep ? ChainLeeway : 0) ? 0 : _nextStep;
         var (longer, power, will) = Hands(); var part = Live.SwingSeconds[step] / Assumed.PlayerAttackIntervalSeconds;
@@ -163,16 +163,16 @@ public sealed partial class LiveCombat
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * (lingers ? MoraleDealt : Heeds(foe, MoraleDealt)) * _own.Deals(Status) * Adds(foe, physical, skilled);
         if (JustGaveUp(foe) || OthersDecide(foe)) return 0;
-        if (!lingers) { if (damage > 0) Met(foe); damage *= plain ? 1 : Critical(foe, critical, shot, physical ? offFace : null); if (ends) damage = Math.Max(damage, foe.Hp); CountCritical(foe, physical, offFace); FindsOut(foe, true); }
+        var hiding = _caught == foe; if (!lingers) { if (damage > 0) Met(foe); damage *= plain ? 1 : Critical(foe, critical, shot, physical ? offFace : null); if (ends) damage = Math.Max(damage, foe.Hp); CountCritical(foe, physical, offFace); FindsOut(foe, true); }
         if (!lingers) DoesHarm(); if (physical) GiftOtherwise();
         var before = foe.Hp; foe.Hp -= damage; Remembers(foe); Wake(foe);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
-        if (!foe.Alive) { GiftSees(foe); _result.Killed.Add(foe); FrenzyAfterKill(); CountUndead(foe); AddWill(_arts.WillForKill); }
+        if (!foe.Alive) { GiftSees(foe); _result.Killed.Add(foe); OathKills(foe, physical && !lingers && !shot); FrenzyAfterKill(); CountUndead(foe); AddWill(_arts.WillForKill); }
         NearlyBeaten(foe, before);
         Wrong(foe, lingers);
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
         if (blow) GiftAfterHit(foe, offFace);
-        if (foe.Person is null) CountBlow(foe, physical && !lingers, offFace);
+        if (foe.Person is null) CountBlow(foe, physical && !lingers, offFace); CountStrike(foe, hiding && !lingers, shot);
         _lastBlow = Time;
         return damage;
     }
@@ -231,7 +231,7 @@ public sealed partial class LiveCombat
         ComesForMe(foe); Join(foe, attacks: true); _caught = null;
         if (boss is null && (Time < foe.NextAttack || HelplessFor(foe) > 0 || Cowed(foe))) return null;
         if (meant && foe.Def.Behavior == "ambusher") _ambushed = true;
-        foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe);
+        foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe); StruckBack(foe);
         if (Untouchable || NothingHurts) return new Blow(BlowOutcome.Missed, 0, false);
         if (!reaches) { if (meant) { Baited(melee); GiftBlowWentBy(foe); } return new Blow(BlowOutcome.Missed, 0, false); }
         _lastBlow = Time; var ails = foe.Ailing; if (GoesWide(ails)) return new Blow(BlowOutcome.Missed, 0, false);
@@ -279,7 +279,7 @@ public sealed partial class LiveCombat
         damage -= WardTakes(damage); damage -= ShieldTakes(damage, stats.MaxHp); Wake();
         if (made.Contains("fire")) _result.FireDamage += damage * nature;
         if (made.Contains("ice")) _result.ColdDamage += damage * nature; if (tags.Contains("poison")) _result.PoisonDamage += damage;
-        var least = KeepsStanding(foe, damage) ? 1 : 0;
+        var least = KeepsStanding(foe, damage) ? 1 : 0; if (least == 0 && OthersTake(foe, damage, stats)) { leaves = null; damage = 0; }
         Life.Hp = Math.Max(least, Life.Hp - damage); if (damage > 0) ThrownOff();
         WearArmor(damage, stats.MaxHp); if (damage > 0) HurtBy(foe, stats.MaxHp);
         _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id); if (!melee) GiftStruck(foe);
@@ -315,7 +315,7 @@ public sealed partial class LiveCombat
         Time += seconds; if (!_named) LooksAtName();
         AdvanceLand(seconds);
         if (Time > _busyUntil) { if (!HeavyHeld) CurrentSwing = null; CurrentTechnique = null; }
-        AdvanceGift(seconds); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWays(); AdvanceTalk(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); AdvanceWill(seconds); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
+        AdvanceGift(seconds); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceWays(); AdvanceTalk(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); AdvanceWill(seconds); AdvanceOaths(seconds); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
 
         var standing = _foes.Count(f => f.Alive);
         var fighting = _foes.Count(f => f.Fights); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
@@ -338,9 +338,9 @@ public sealed partial class LiveCombat
         _result.Died = Fallen;
         LetTheRestGo(); _result.Won = !Fallen && pack.All(f => !f.Alive);
         _result.Fled = !Fallen && !_result.Won;
-        CountEscape();
+        CountEscape(); OathAfterFight(_foes);
         var level = Life.LifeLevel; var known = WeaponAffinity;
-        CountHybrid(pack); var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1, OthersWord = Shared?.OthersWord ?? [] }, _startHpFraction, _rng);
+        CountHybrid(pack); CountFormDeeds(pack); var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1, OthersWord = Shared?.OthersWord ?? [] }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         Name(summary, Titles.AfterFight(Life, Shared is { } shared ? _result.Killed.Where(f => !shared.Helped.Contains(f)) : _result.Killed, level)); Name(summary, Titles.Fought(Life, _result.Killed));
         LearnFromTraps(summary); CountFight(); LearnFromFight(); LearnsWeapon(known); Spoils(summary); Settle(); BeastsAfterFight();

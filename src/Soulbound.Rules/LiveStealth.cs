@@ -55,7 +55,7 @@ public sealed partial class LiveCombat
     /// <summary>A blow now would come out of hiding: the player hides, and the creature is neither wary nor fighting.</summary>
     public bool Unaware(Foe foe) => (Sneaking || Melded) && !_foes.Contains(foe) && _watches.TryGetValue(foe, out var watch) && watch.Unaware;
 
-    private void BeginBlow() { _unwarned.Clear(); foreach (var foe in _watches.Keys) if (Unaware(foe)) _unwarned.Add(foe); }
+    private void BeginBlow() { DeedBegins(); _unwarned.Clear(); foreach (var foe in _watches.Keys) if (Unaware(foe)) _unwarned.Add(foe); }
     private bool FromHiding(Foe foe) => Unaware(foe) || (Sneaking || Melded) && _unwarned.Contains(foe);
 
     /// <summary>What a blow is multiplied by for being critical. One that is <paramref name="always"/> critical has that in its power already. A blow nobody saw coming is critical too, and only the others roll, so two reasons never make a double critical.</summary>

@@ -63,7 +63,7 @@ public sealed partial class LiveCombat
     /// <summary>What a technique that is made of a form does in this life's hands, or null for every other skill. A skill of the catalog that is one says so here as well, with its own power and reach.</summary>
     public FormUse? FormOf(string id) => WillTechnique.Of(id) is { } t && WillNumbers.Fits(t) ? new(id, PlanOf(t)) : Catalog(id);
     /// <summary>What a technique would do and cost with what is in the hands now.</summary>
-    public TechniquePlan PlanOf(WillTechnique t) => WillNumbers.Plan(Spec.Will, t, FamilyFor(t));
+    public TechniquePlan PlanOf(WillTechnique t) { var family = FamilyFor(t); return WillNumbers.Plan(Spec.Will, t, family, favorsAll: Powers.FavorsAll(family)); }
 
     public bool IsStance(string id) => _c.Skills[id].System == "will" && FormOf(id) is { Plan.WillPerSecond: > 0 };
     /// <summary>Whether it flies by itself. The caller only shows it.</summary>
@@ -94,7 +94,7 @@ public sealed partial class LiveCombat
         if (plan.WithinSeconds > 0 && Time - _stoppedAt > plan.WithinSeconds) return SkillUse.NoBlock;
         if (Lacks(id) is { } lacks) return lacks;
         if (reached.FirstOrDefault(f => f.Alive) is not { } foe) return SkillUse.NoTarget;
-        if (!CanPay(id)) return SkillUse.NotEnoughWill;
+        if (!CanPay(id)) return SkillUse.NotEnoughWill; if (OathStopsStrike(id)) return SkillUse.Oath;
         DoesHarm(); LowerGuard(); Pay(id); CurrentSwing = null; BeginBlow(); if (plan.WithinSeconds > 0) { _stoppedAt = double.NegativeInfinity; _counterWard = plan.Wards; }
         // Swift for free waits for a technique that hasn't got it. One that cuts a spell is as quick as can be already.
         var cuts = plan.CutsSpells && WeaponImbued && foe.Casting && !IsWave(id); var sooner = !cuts && !plan.Technique.Intents.Contains("swift") && _way.FreeSwift() ? 1 - WillNumbers.Intents["swift"].Sooner : 1; if (sooner < 1) GiftStirred?.Invoke("momentum");
@@ -135,7 +135,7 @@ public sealed partial class LiveCombat
         if (casts && plan.CutsSpells && foe.Fights && _arts.Cut(plan, _arts.NeedsFor(foe.Def), MetersTo(foe), foe.Ailing ??= new(), Time, FoesTime))
         {
             _ailing[foe] = foe.Ailing; threw = Math.Max(threw, WillNumbers.Imbuing.CutSeconds); foe.Casting = false;
-            foe.NextAttack = Math.Max(foe.NextAttack, Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe)); SpellCut?.Invoke(foe);
+            foe.NextAttack = Math.Max(foe.NextAttack, Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe)); SpellCut?.Invoke(foe); OathCounts(OathCount.WeaveCut);
         }
         if (damage > 0) damage += GiftRepeats(foe, plan.PerHit * with.Scale, plan.IgnoresArmor);   // only the blow comes twice, the spell on it was paid for once
         return damage + SpellLands(foe, with, plan.PerHit / plan.Power, first);
@@ -170,7 +170,7 @@ public sealed partial class LiveCombat
         if (Stuck || Dodging) return SkillUse.Busy;
         if (_stance == id) { LeaveStance(); return SkillUse.Started; }
         if (!InFight) return SkillUse.NoTarget;
-        if (_arts.CanUse(plan, Will, Time, built: false) != WillUse.Ready) return SkillUse.NotEnoughWill;
+        if (_arts.CanUse(plan, Will, Time, built: false) != WillUse.Ready) return SkillUse.NotEnoughWill; if (OathStopsTechnique(strikes: false)) return SkillUse.Oath;
         _stance = id; _stanceCounted = false; StanceChanged?.Invoke(id); return SkillUse.Started;
     }
     public void LeaveStance() { if (_stance is null) return; _stance = null; StanceChanged?.Invoke(null); }
@@ -209,8 +209,8 @@ public sealed partial class LiveCombat
     private SkillUse StartPlace(string id)
     {
         if (Stuck) return SkillUse.Busy;
-        if (id == WillPlaces.Imbue) { var spent = _arts.Imbue(Will, Time); if (spent <= 0) return SkillUse.NotEnoughWill; Will -= spent; ImbuedWeapon?.Invoke(); return SkillUse.Started; }
-        var (use, _, half) = SurgeNow(); if (use != WillUse.Ready) return use == WillUse.Wait ? SkillUse.NotReady : SkillUse.NotEnoughWill;
+        if (id == WillPlaces.Imbue) { if (_arts.CanImbue(Will) == WillUse.Ready && OathStopsTechnique(strikes: false)) return SkillUse.Oath; var spent = _arts.Imbue(Will, Time); if (spent <= 0) return SkillUse.NotEnoughWill; Will -= spent; ImbuedWeapon?.Invoke(); return SkillUse.Started; }
+        var (use, _, half) = SurgeNow(); if (use != WillUse.Ready) return use == WillUse.Wait ? SkillUse.NotReady : SkillUse.NotEnoughWill; if (OathStopsTechnique(strikes: false)) return SkillUse.Oath;
         Will -= _arts.Surge(half, Will, MaxWill, Time); Life.Motes = Math.Max(Life.Motes, Math.Min(MaxMotes, Life.Motes + _arts.SurgeFillsCore(half) * MaxMotes)); Surged?.Invoke(); return SkillUse.Started;
     }
 

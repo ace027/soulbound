@@ -101,7 +101,7 @@ public partial class QuestScreen : CanvasLayer
         {
             if (held.Promised) _card.AddChild(Ui.Para(Say("promised"), Hud.Dim)); if (_shows != Shows.Held) return;
             if (!_sure) Add("give_up", Say("give_up"), false, () => { _sure = true; Lay(); Choices["keep"].GrabFocus(); });
-            else { _card.AddChild(Ui.Para(Say(held.For is not null ? "sure.owed" : held.Promised ? "sure.promised" : "sure"), Hud.Ink)); Add("keep", Say("keep"), true, () => { _sure = false; Lay(); }); Add("really", Say("give_up"), false, () => { _sure = false; Does(new(QuestAct.GiveUp, held.Id)); }); }
+            else { _card.AddChild(Ui.Para(Say(held.For is not null ? "sure.owed" : held.Promised ? "sure.promised" : "sure"), Hud.Ink)); if (held.Promised && held.For is null && Life.Vows.Against(OathAct.Lie).FirstOrDefault() is { } vow) _card.AddChild(Ui.Para(Ui.Word(_content, "oath.promise", OathWords.Name(_content, vow)), Hud.Ink)); Add("keep", Say("keep"), true, () => { _sure = false; Lay(); }); Add("really", Say("give_up"), false, () => { _sure = false; Does(new(QuestAct.GiveUp, held.Id)); }); }
             return;
         }
         var may = Quests.MayTake(Life, def); if (may != QuestUse.Done) { _card.AddChild(Ui.Para(Say($"why.{TalkScreen.Word(may)}", _content.Name("faction", Quests.Giver(_content, def).Faction)), Hud.Dim, 15)); return; }

@@ -111,8 +111,9 @@ public sealed partial class LiveCombat
     private void GoesBack(Foe foe, bool big)
     {
         var whole = Formulas.Damage(Spec.Combat, PowerOf(foe), foe.Lf, 0) * (1 + foe.HitsMore); var before = foe.Hp;
+        if (Vows.Any && Vows.Against(OathAct.Technique).Count > 0) return;   // it costs Will, and an oath against that keeps it down
         if (Powers.Parries(whole, !big, WillFamily, Will, LifeEngine.Derive(Life).AttackScalar) is not { } back || JustGaveUp(foe) || OthersDecide(foe) || foe.OutOfReach) return;
-        Will -= back.Will; foe.Hp -= back.Damage; Remembers(foe); Wake(foe); _result.PlayerDamage += back.Damage; _result.TotalDamage += back.Damage; if (!foe.Alive) { _result.Killed.Add(foe); CountUndead(foe); }
+        Will -= back.Will; foe.Hp -= back.Damage; Remembers(foe); Wake(foe); _result.PlayerDamage += back.Damage; _result.TotalDamage += back.Damage; if (!foe.Alive) { _result.Killed.Add(foe); OathKills(foe, false); CountUndead(foe); }
         NearlyBeaten(foe, before); Wrong(foe, false); CountUse(PerfectParry, !foe.Alive); LifeEngine.Touch(Life, PerfectParry); AlsoHit?.Invoke(foe, PerfectParry, back.Damage, 0);
     }
 
@@ -156,7 +157,7 @@ public static partial class TechniqueCards
     /// <summary>The same for a technique that is used by hand.</summary>
     private static Dictionary<string, double> ByHand(ContentSet c, GeneralSkillDef s) => new Dictionary<string, double>
     {
-        ["meters"] = s.Rallies?.Meters ?? s.Taunts?.Meters ?? s.Meters, ["hits"] = s.Technique is { } t ? c.Will.Forms[t.Form].Hits : s.Hits, ["held"] = s.Taunts?.Seconds ?? s.Effects.Select(e => e.Seconds ?? 0).DefaultIfEmpty(0).Max(), ["price"] = GeneralSkills.Technique(c, s, "") is { } p ? Math.Max(p.Will, p.WillPerSecond) : 0, ["wards"] = s.Technique?.Intents.Max(i => c.Will.Intents[i].Wards) ?? 0, ["afraid"] = s.Frightens?.Seconds ?? 0, ["lasts"] = s.Rallies?.Seconds ?? 0,
+        ["meters"] = s.Rallies?.Meters ?? s.Taunts?.Meters ?? s.Meters, ["hits"] = s.Technique is { } t ? c.Will.Forms[t.Form].Hits : s.Hits, ["held"] = s.Taunts?.Seconds ?? s.Effects.Select(e => e.Seconds ?? 0).DefaultIfEmpty(0).Max(), ["price"] = GeneralSkills.Technique(c, s, "") is { } p ? Math.Max(p.Will, p.WillPerSecond) : 0, ["wards"] = GeneralSkills.Technique(c, s, "")?.Wards ?? 0, ["afraid"] = s.Frightens?.Seconds ?? 0, ["lasts"] = s.Rallies?.Seconds ?? 0,
         ["more"] = s.Rallies?.Deals ?? 0, ["softer"] = s.FoesDealLess, ["pierces"] = s.Technique?.Intents.Max(i => c.Will.Intents[i].IgnoresArmor) ?? 0,
     }.Where(n => n.Value > 0).ToDictionary();
 }

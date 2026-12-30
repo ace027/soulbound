@@ -59,6 +59,8 @@ public sealed partial class GeneralSkillDef : RaceSkillDef
     /// <summary>Foes that hear it suffer this, and deal less for as long as its friends deal more.</summary>
     public RaceClang? Frightens { get; set; }
     public double FoesDealLess { get; set; }
+    /// <summary>The share of every blow that its stance takes off, where that is more than what its intents do.</summary>
+    public double Wards { get; set; }
     /// <summary>It can't move while this lasts.</summary>
     public bool Immovable { get; set; }
 
@@ -375,7 +377,7 @@ public static class GeneralSkills
     /// <summary>What one use of a technique from the catalog does and costs with this kind of weapon. Null for a skill that is none.</summary>
     public static TechniquePlan? Technique(ContentSet c, GeneralSkillDef s, string family, bool favorsAll = false)
     {
-        if (s.Technique is not { } t) return null; var plan = c.Will.Plan(c.Config.Spec.Will, t, family, s.Power, favorsAll); plan = plan with { Will = Math.Ceiling(plan.Will - 1e-9) };
+        if (s.Technique is not { } t) return null; var plan = c.Will.Plan(c.Config.Spec.Will, t, family, s.Power, favorsAll); plan = plan with { Will = Math.Ceiling(plan.Will - 1e-9), Wards = Math.Max(plan.Wards, s.Wards) };
         if (s.Unravels is { } far) plan = plan with { Meters = Math.Max(plan.Meters, far.Meters) };
         if (!s.Around) return plan;
         // All around, everyone takes the share that any area gives, unless its form has taken it off already.
@@ -385,10 +387,10 @@ public static class GeneralSkills
 
     /// <summary>What one cast of a spell from the catalog does and costs, before anything its caster has. Null for a skill that is none.</summary>
     /// <param name="woven">What it does in the hands of this caster (<see cref="GeneralPowers.Woven"/>). Price and stability stay its own.</param>
-    public static SpellPlan? Spell(ContentSet c, GeneralSkillDef s, Weave? woven = null)
+    public static SpellPlan? Spell(ContentSet c, GeneralSkillDef s, Weave? woven = null, double most = 0)
     {
         if (s.Weave is not { } w) return null; var does = woven ?? w; var area = s.Everyone ? c.RaceSkills.AreaShare : 1;
-        var hit = SkillPlans.Of(c, new SkillDef { Id = s.Id, Tier = s.Tier, Power = s.Power + does.Power - w.Power, Weave = does, Effects = s.Effects.Count > 0 ? s.Effects : null })!;
+        var hit = SkillPlans.Of(c, new SkillDef { Id = s.Id, Tier = s.Tier, Power = s.Power + Math.Min(does.Power - w.Power, most * w.Power), Weave = does, Effects = s.Effects.Count > 0 ? s.Effects : null })!;
         // Whoever knows a Mythic spell has woven it so often that hot motes don't shake it any more. Open bonds and opposed pairs still do.
         return new(s, w.Cost, c.Magic.StabilityOf(w, s.Tier == "mythic" ? w.MotesAbove(c.Magic.Stability.HotAbove) * c.Magic.Stability.PerHotMote : 0), s.Shield || s.CoversAll ? 0 : hit.AtOnce * area, s.Shield || s.CoversAll ? [] : [.. hit.Statuses.Select(x => x with { Power = x.Power * area })], hit) { Behind = s.Through ? c.RaceSkills.AreaShare : 0, Gives = s.Shield ? hit.Total * area : 0, Heals = s.HealsFriends ? hit.Total * area : 0, Strikes = s.Falls?.Strikes ?? 1 };
     }
@@ -454,7 +456,8 @@ public static class GeneralSkills
             if (s.Oath is not null ? !OathSkills.Opens(c, s) || c.Growth.ById.ContainsKey(s.Id) : !c.Growth.ById.TryGetValue(s.Id, out var entry) || entry.Number != s.Number || entry.Tier != s.Tier) { Bad("the catalog doesn't have it with this number and tier, or no oath opens it"); continue; }
             if (!kinds.Contains(s.Kind)) Bad($"unknown category '{s.Kind}'"); if (s.Race.Length > 0 || s.Form is not null) Bad("it belongs to no race");
             foreach (var x in new[] { "name", "effect", "unlock" }.Where(x => !c.Strings.ContainsKey($"skill.{s.Id}.{x}"))) Bad($"no text for its {x}");
-            var grown = c.Skills.ContainsKey(s.Id) || c.Growth.Evolutions.Exists(e => e.To == s.Id) || c.Growth.Fusions.Exists(f => f.To == s.Id);
+            // In the played game a skill has its rule there. One of an oath has none.
+            var grown = c.Skills.TryGetValue(s.Id, out var played) && (s.Oath is null || played.Unlock is not null) || c.Growth.Evolutions.Exists(e => e.To == s.Id) || c.Growth.Fusions.Exists(f => f.To == s.Id);
             if (new[] { s.Unlock is not null, s.Deed is not null, s.Oath is not null, grown }.Count(x => x) != 1) Bad("it needs one way to be earned: a rule, a deed that nothing counts yet, an oath, or another skill"); OathSkills.Check(c, s, Bad);
             ContentValidator.CheckRule(errs, what, s.Unlock, c, gameOnly: new SkillDef { Id = s.Id });
             if (s.Power > spec.PowerBudgets.ForTier(s.Tier)) Bad($"power {s.Power} is above the most of its tier");

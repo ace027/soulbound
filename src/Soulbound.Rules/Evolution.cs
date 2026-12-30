@@ -35,7 +35,7 @@ public static class Evolution
     private static bool Possible(ContentSet c, RaceDef race, Clause cl)
     {
         var here = c.Config.Assumed.Slice.Deeds;
-        if (cl.Owns is not null) return false;   // no form asks for a skill yet
+        if (cl.Owns is { } skill && !(c.Skills.TryGetValue(skill, out var s) && s.Unlock is { } earned && earned.All(e => e.Race is { } only ? only == race.Id : Possible(c, race, e)))) return false;
         if (cl.TopAffinityAny is { } tags && !tags.Any(t => here.Affinities.Contains(t) || t == "absorb" && race.Kind == "slime")) return false;
         if (cl.Counter is { } counter && !(here.Counters.Contains(counter) || counter == Counters.Absorbs && race.Kind == "slime")) return false;
         if (cl.Distinct is { } set && here.Distinct.GetValueOrDefault(set) < cl.DistinctGte) return false;
@@ -50,14 +50,14 @@ public static class Evolution
         if (c.TopAffinityAny is { } tags) return new FormNeed(tags, "", 0, 0, met);
         if (c.Counter is { } counter) return new FormNeed([], counter, Math.Min(l.Counter(counter), c.Gte ?? 0), c.Gte ?? 0, met);
         if (c.Distinct is { } set) return new FormNeed([], set, Math.Min(l.DistinctCount(set), c.DistinctGte ?? 0), c.DistinctGte ?? 0, met);
-        return new FormNeed([], "pacifism", 0, c.PacifismGte ?? 0, met);
+        return new FormNeed([], c.Owns is null ? "pacifism" : "skill", 0, c.PacifismGte ?? 0, met);
     }
 
     /// <summary>Which deed opened a form: the strongest affinity it asks for, or the count that was reached. Asked just before evolving, because evolving clears the form's affinities.</summary>
     public static FormNeed Reason(LifeState l, FormDef form)
     {
         var need = Needs(l, form).SelectMany(g => g).First(n => n.Met);
-        return need.AnyOf.Length == 0 ? need with { Have = need.What is "species" or "materials" ? l.DistinctCount(need.What) : l.Counter(need.What) } : need with { AnyOf = [Strongest(l).First(need.AnyOf.Contains)] };
+        return need.AnyOf.Length == 0 ? need with { Have = Counters.DistinctSets.Contains(need.What) || l.DistinctItems(need.What) is not null ? l.DistinctCount(need.What) : l.Counter(need.What) } : need with { AnyOf = [Strongest(l).First(need.AnyOf.Contains)] };
     }
 }
 
@@ -101,9 +101,10 @@ public sealed partial class LiveCombat
 
     /// <summary>Come into one more chamber of a cave, once per life. Each chamber is a cave explored, and the first one is a place found besides.</summary>
     /// <returns>Null if there was nothing new, or somebody is fighting.</returns>
-    public EncounterSummary? Explore(Findable cave, int chamber)
+    /// <param name="of">How many chambers it has, if the caller knows. A cave whose every chamber has been entered is known whole.</param>
+    public EncounterSummary? Explore(Findable cave, int chamber, int of = 0)
     {
-        var id = $"{cave.Id}.{chamber}"; if (!AtPeace || Life.HasMet("caves", id)) return null; Life.AddDistinct("caves", id); Life.Bump(Counters.CavesExplored);
+        var id = $"{cave.Id}.{chamber}"; if (!AtPeace || Life.HasMet("caves", id)) return null; Life.AddDistinct("caves", id); Life.Bump(Counters.CavesExplored); CountCave(cave, of);
         var sum = Discover(cave) ?? new EncounterSummary(); sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life)); return sum;
     }
     private AssumedConfig All => _c.Config.Assumed;

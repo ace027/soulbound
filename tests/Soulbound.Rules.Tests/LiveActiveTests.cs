@@ -151,14 +151,21 @@ public class LiveActiveTests
     }
 
     [Fact]
-    public void FortressHoldsTheFeetAndHalvesEveryBlow()
+    public void FortressHoldsTheFeetAndTakesTwoThirdsOffEveryBlow()
     {
         double Blows(bool stands)
         {
             var sum = 0.0; for (var seed = 0; seed < 30; seed++) { var f = Holding("sword", null, seed, "fortress"); var boar = Some(); Fight(f, boar); if (stands) { Assert.Equal(SkillUse.Started, f.StartSkill("fortress", [])); Assert.Equal((0, true, true), (f.MoveMultiplier, f.Planted, f.Steady)); } while (f.Time < boar.NextAttack) { f.Advance(0.05); f.FillWill(); } sum += f.FoeStrikes(boar, true)!.Value.Damage; }
             return sum;
         }
-        Assert.Equal(0.5, Blows(true) / Blows(false), 6); var one = New("fortress"); var foe = Some(); Fight(one, foe); Assert.True(one.IsStance("fortress")); one.StartSkill("fortress", []); var had = one.Will; one.Advance(1); Assert.Equal(4, had - one.Will, 6); Assert.True(one.StartDodge()); Assert.Null(one.Stance); Assert.True(one.MoveMultiplier > 0);
+        Assert.Equal(1 / 3.0, Blows(true) / Blows(false), 3); var one = New("fortress"); var foe = Some(); Fight(one, foe); Assert.True(one.IsStance("fortress")); one.StartSkill("fortress", []); var had = one.Will; one.Advance(1); Assert.Equal(4, had - one.Will, 6); Assert.True(one.StartDodge()); Assert.Null(one.Stance); Assert.True(one.MoveMultiplier > 0);
+    }
+
+    [Fact]
+    public void FortressEndsWithTheWillHoweverMuchIsHealed()
+    {
+        var f = New("fortress"); Fight(f, Some()); f.FillWill(); Assert.Equal(SkillUse.Started, f.StartSkill("fortress", [])); var most = f.Will / 4 + 1;
+        for (var i = 0; i < most * 20; i++) { f.Advance(0.05); f.Life.Hp = 1e6; } Assert.Null(f.Stance); Assert.True(f.MoveMultiplier > 0);
     }
 
     [Fact]

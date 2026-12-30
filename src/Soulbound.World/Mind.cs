@@ -362,11 +362,11 @@ public sealed partial class Mind
     // ---- whom it goes for ----------------------------------------------------------------------
 
     private bool OutOfReach(IRival r) => !r.Here || (r.Down || Kind.Anywhere ? r.Down || Haven?.Invoke(r.At) == true : Kind.KeepsRoom && _den!.Room(r.At) != Room || (Kind.Townsfolk ? !_around.InTown(r.At) : _den is null && _around.Safe(r.At)));
-    private bool LostTo(IRival r) => OutOfReach(r) || (Space.Length(Flat(r.At - At)) > Kind.GiveUp || Space.Length(Flat(r.At - _home)) > Kind.GiveUp * 1.6f) && !(r == _farShot && _around.Time < _farUntil);
+    private bool LostTo(IRival r) => OutOfReach(r) || (Space.Length(Flat(r.At - At)) > Kind.GiveUp || Space.Length(Flat(r.At - _home)) > Kind.Leash) && !(r == _farShot && _around.Time < _farUntil);
     /// <summary>Somebody shot it from farther off than it hunts anyone. For a while it tries to get there, and then it goes home.</summary>
     private IRival? _farShot;
     private double _farUntil;
-    private float Ranges(IRival r) => Math.Max(Kind.GiveUp * 1.6f, (float)r.Fight.Powers.RangedMeters(0));
+    private float Ranges(IRival r) => Math.Max(Kind.Leash, (float)r.Fight.Powers.RangedMeters(0));
 
     /// <summary>Whether it could strike back at the player where they stand. A spell does nothing to one that couldn't, so nobody can wear it down from safe ground, from outside the room it keeps, or from a perch it can't come near.</summary>
     public bool CanAnswer(IRival r) => Boss is { } b ? b.Within(r.At) : !OutOfReach(r) && Space.Length(Flat(r.At - _home)) <= Ranges(r) && (_body.Feels || Space.Length(Flat(_around.Clear(r.At, Bulk * 0.82f) - r.At)) < Longest);
@@ -380,7 +380,7 @@ public sealed partial class Mind
         {
             if (!r.Here) continue;
             var to = r.At - At; var gap = MathF.Abs(to.Y) < 12 ? Space.Length(Flat(to)) : 999; var hostile = HostileTo(r); if (gap > Kind.Notice * 1.25f && !hostile) r.Fight.Forgets(Foe);   // it minds its own business again
-            var there = !OutOfReach(r); var near = gap < Kind.Notice && there; var now = r.Fight.Watches(Foe, dt, gap, Kind.Notice, Space.Off(Yaw, to), r.Still, hostile, there && r.Fight.Sees(Foe) && (!near || _den is null && !Kind.Anywhere || _body.Sees(r.At)));
+            var there = !OutOfReach(r) && !(Kind.Bound && Space.Length(Flat(r.At - _home)) > Kind.Leash); var near = gap < Kind.Notice && there; var now = r.Fight.Watches(Foe, dt, gap, Kind.Notice, Space.Off(Yaw, to), r.Still, hostile, there && r.Fight.Sees(Foe) && (!near || _den is null && !Kind.Anywhere || _body.Sees(r.At)));
             if (now == Awareness.Wary && gap < waryAt) { waryAt = gap; wary = r; }
             if (now is Awareness.Wary or Awareness.Calm || !hostile) continue;
             _noticed.Add(r); if (gap < nearest) { nearest = gap; first = r; }
