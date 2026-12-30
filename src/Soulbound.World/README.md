@@ -7,6 +7,7 @@ What creatures think and do, without the game engine, so that the game played al
 | `Mind.cs`, `MindDone.cs` | One creature: resting, noticing, chasing, marking a blow, striking, giving up, dying |
 | `Kinds.cs`, `Moves.cs` | How each kind moves and attacks, and which places a blow reaches |
 | `Around.cs` | What a mind asks for: the land, the players (`IRival`), companions (`IPet`), a dungeon (`IDen`), and a body (`IBody`) that gets through walls and shows what it does |
+| `BossFight.cs`, `TheBosses.cs`, `MindBoss.cs` | How a Calamity fights: marks before each blow, three parts, what opens it, helpers, and home again when nobody is left. The second file has what only one of them does. `ILair` is what a lair asks of the game or the server |
 | `Flight.cs` | The way of a spell or an arrow, for the game and for servers |
 | `Terrain.cs` | The ground of a land with everything solid on it: how high it is, what is under somebody, whether a body or a spell gets through |
 | `Patch.cs`, `SeedLand.cs` | How high the land lies, in the Sunfields and in a land made from a seed |

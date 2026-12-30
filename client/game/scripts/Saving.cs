@@ -80,13 +80,14 @@ public partial class Main
     private bool Playing => _store is not null && _start is null && _first is null && _drift is null && _arming is null && _resuming is null;
 
     /// <summary>Everything as it is now. The soul and the life are the parts a server will keep; the rest belongs to a world played alone.</summary>
-    private SavedGame Now() { SavedGame? all = null; AsIfAshore(() => all = NowHere()); return all!; }
+    private SavedGame Now() { SavedGame? all = null; AsIfAshore(() => WithoutHelpers(() => all = NowHere())); return all!; }
     private SavedGame NowHere()
     {
         if (_herds is not null) InOrder();   // coming back puts the wild groups in place before the people of the town
         var game = new SavedGame { SavedAtUtc = DateTime.UtcNow, Soul = _soul, Life = _fight.Life };
         game.Parts["play"] = Keeper.Save(_content, SavedGame.PlayFormat, Keep); game.Parts["looks"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepLooks);
         if (_herds is not null) game.Parts["wild"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepWild);
+        if (_lairs.Count > 0 || _paidAt.Count > 0) game.Parts["lairs"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepLairs);
         if (_dens.Count > 0) game.Parts["dens"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepDens);
         if (_bot is not null) game.Parts["test"] = Keeper.Save(_content, SavedGame.PlayFormat, KeepTest);
         return game;
@@ -183,12 +184,13 @@ public partial class Main
             if (_herds is not null && !life.World!.Moved && game.Parts.TryGetValue("wild", out var wild)) Keeper.Load(_content, wild, SavedGame.PlayFormat, KeepWild);   // before the rest, so that all of them are in their places
             if (_world.Wide is not null && !life.World!.Moved && game.Parts.TryGetValue("dens", out var dens)) Keeper.Load(_content, dens, SavedGame.PlayFormat, KeepDens);
             Keeper.Load(_content, game.Parts["play"], SavedGame.PlayFormat, Keep); Keeper.Load(_content, game.Parts["looks"], SavedGame.PlayFormat, KeepLooks);
+            if (!_moved && game.Parts.TryGetValue("lairs", out var lairs)) Keeper.Load(_content, lairs, SavedGame.PlayFormat, KeepLairs);
             if (_bot is not null && game.Parts.TryGetValue("test", out var test)) Keeper.Load(_content, test, SavedGame.PlayFormat, KeepTest);
         }
         catch (Exception e) when (e is InvalidDataException or UnknownContentException or EndOfStreamException or KeyNotFoundException or IndexOutOfRangeException)
         {
             // The soul and the life are sound, or the save would not have been offered. Only where they were is lost.
-            GD.PrintErr($"The place could not be put back, so this life wakes at the wayshrine: {e.Message}"); CloseFallen(); BeginLife(life, again: true); _moved = true;
+            GD.PrintErr($"The place could not be put back, so this life wakes at the wayshrine: {e.Message}{(_tryBosses is null ? "" : e.StackTrace)}"); CloseFallen(); BeginLife(life, again: true); _moved = true;
         }
         if (Asked("--save") is not null) GD.Print($"Back with {Told()}");
         _fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds); _milestones = _newlyPlaced ? 0 : Milestones(); _sinceSaved = 0; if (life.World!.Moved) life.World = life.World with { Land = WorldGround.Version };
