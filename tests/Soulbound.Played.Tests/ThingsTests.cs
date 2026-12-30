@@ -84,7 +84,7 @@ public class ThingsTests
     public void NonsenseDoesNothing()
     {
         var t = Stall(); t.Bag().Goods["iron"] = 3; var all = t.All(); var odd = new[] { 0f, -1, 1, 1e9f, float.NaN, float.PositiveInfinity, -1e30f };
-        foreach (var kind in new[] { 0, 1, 6, 9, 10, 11, 77, 255 }) foreach (var id in new[] { "", "iro", "sword/", "////", "||", "a|ember_bolt|shard", new string('x', 60) }) foreach (var n in odd) t.Says(Press.Chore, kind, id, new(n, n));
+        foreach (var kind in new[] { 0, 1, 6, 9, 10, 11, 12, 13, 77, 255 }) foreach (var id in new[] { "", "iro", "sword/", "////", "||", "a|ember_bolt|shard", new string('x', 60) }) foreach (var n in odd) t.Says(Press.Chore, kind, id, new(n, n));
         foreach (var p in new[] { Press.Gather, Press.PickUp }) foreach (var n in new[] { 0, 24, 255 }) t.Says(p, n); foreach (var n in odd) t.Says(Press.Work, 0, "sword:iron", new(n, n)); t.Says(Press.Work, 0, "nothing", new(1, 0)); t.Says(Press.Rest, 200);
         Assert.Equal(all, t.All()); Assert.Empty(t.Who[0].Holds.Piles); Assert.Null(t.Who[0].Fight.Work);
     }
@@ -163,6 +163,16 @@ public class ThingsTests
         t.Walks(at); t.Heard.Clear(); Assert.Equal(ItemUse.Done, t.Does(wish)); t.Pass(minutes - 2); Assert.Null(blade.In?.Weave); t.Pass(3); var said = t.Told(0, EventKind.Stopped).Single(); Assert.Equal((3, "ember_bolt", (float)wish.Place), (said.Who, said.Text, said.A)); Assert.NotEmpty(t.Told(0, EventKind.Life)); Assert.Equal(1, t.Has("shard"));
         // Full, so there is nothing to fill. How a charge is filled, the tests of the rules say.
         var fill = Chore.With(ChoreKind.Fill, f.Life, blade); Assert.Equal(ItemUse.NotNow, t.Does(fill)); Assert.Equal(ItemUse.NotNow, t.Does(Chore.With(ChoreKind.Fill, f.Life, t.Bag().All.First(g => g.In is null))));
+    }
+
+    [Fact]
+    public void ARuneIsCarvedAtItsStation()
+    {
+        var t = Station(Crafting.Forge); var f = t.Who[0]; var blade = new Gear { Kind = "sword", Material = "iron", Quality = "fine" }; t.Bag().Bag.Add(blade); t.Bag().Goods["crystal"] = 2; t.Bag().Goods["shard"] = 1; var wood = C.Materials.Values.First(m => m is { Kind: "wood", Grade: "common" }).Id; t.Bag().Goods[wood] = 1;
+        var wish = Chore.Carve(f.Life, blade, "rune_of_winds", null); Assert.Equal(ItemUse.NotNow, t.Does(wish)); f.Life.FormsTaken.Add("runesmith"); Assert.NotEqual(ItemUse.Done, t.Does(Chore.Carve(f.Life, blade, "rune_of_nothing", null))); Assert.NotEqual(ItemUse.Done, t.Does(Chore.Carve(f.Life, blade, "rune_of_winds", "rune_of_life"))); Assert.Equal(ItemUse.NotHere, t.Does(new(ChoreKind.Practice, wood)));
+        var minutes = C.Imbuing.Runes.Minutes * 60; Assert.Equal(ItemUse.Done, t.Does(wish)); t.Pass(minutes + 1); Assert.Equal(["rune_of_winds"], blade.In!.Runes); Assert.Equal(1, t.Has("crystal")); var said = t.Told(0, EventKind.Stopped).Single(); Assert.Equal((4, "rune_of_winds", (float)wish.Place), (said.Who, said.Text, said.A));
+        Assert.Equal(ItemUse.Done, t.Does(Chore.Carve(f.Life, blade, "rune_of_life", "rune_of_winds"))); t.Pass(minutes + 1); Assert.Equal(["rune_of_life"], blade.In.Runes);
+        t = Station(Crafting.Workbench); f = t.Who[0]; f.Life.FormsTaken.Add("runesmith"); t.Bag().Goods["shard"] = 1; t.Bag().Goods[wood] = 1; Assert.Equal(ItemUse.Done, t.Does(new(ChoreKind.Practice, wood))); t.Pass(minutes + 1); Assert.Equal(-1, t.Told(0, EventKind.Stopped).Single().A); Assert.Equal((0, 0, 1), (t.Has("shard"), t.Has(wood), (int)f.Life.Counter(LiveCounters.RunesPracticed)));
     }
 
     [Fact]

@@ -35,9 +35,16 @@ public partial class Main
         _fight.Made += done => { _made++; _hud.Found([Told(done)]); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.2f, done.Quality is null ? new Color("9aa4bf") : Hud.Gold, 0.4f, 0); OnGained(done.Summary); _craft?.Tell(Told(done)); };
         _fight.WorkStopped += (recipe, why) => { _craft?.Stopped(why); if (_craft is null && why is not WorkUse.NotNow) _hud.Found([why is WorkUse.Ready ? Ui.Word(_content, "craft.done") : Ui.Word(_content, "craft.lacking")]); };
         _fight.Enchanted += (g, sum) => { Enchanted(g, g.In!.Weave!.Skill); OnGained(sum); };
+        _fight.Carved += (g, what, sum) => { Carved(g, what); OnGained(sum); };
         _fight.Repaired += g => _hud.Found([Ui.Word(_content, "craft.repaired", Things.Name(_content, g))]);
     }
     private int _made;
+
+    /// <summary>A rune has been carved into an item, or a practice one into a plain piece.</summary>
+    private void Carved(Gear? g, string what)
+    {
+        _hud.Found([g is null ? Ui.Word(_content, "carve.practiced") : Ui.Word(_content, "carve.done", Things.Name(_content, g), _content.Name("rune", what))]); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.4f, g is null ? new Color("9aa4bf") : Aspects.Tint(_content.Imbuing.Runes.Kinds[what].Aspect), 0.5f, 0);
+    }
 
     /// <summary>A spell has been set into an item.</summary>
     private void Enchanted(Gear g, string spell)
@@ -81,7 +88,7 @@ public partial class Main
     private void OpenCraft(Stations.Station station)
     {
         if (_craft is not null || _bag is not null) return; if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        _station = station; AddChild(_craft = new CraftScreen()); _craft.Setup(_content, _fight, station.Id, anywhere: !_stations.All.Contains(station)); _craft.Closed += CloseCraft; _craft.Began += (what, count) => _link?.Press(Press.Work, skill: what, to: new(count, 0)); _craft.Left += () => _link?.Press(Press.Rest, 2); _craft.ToEnchant += OpenEnchanting; _hud.Visible = false;
+        _station = station; AddChild(_craft = new CraftScreen()); _craft.Setup(_content, _fight, station.Id, anywhere: !_stations.All.Contains(station)); _craft.Closed += CloseCraft; _craft.Began += (what, count) => _link?.Press(Press.Work, skill: what, to: new(count, 0)); _craft.Left += () => _link?.Press(Press.Rest, 2); _craft.ToEnchant += OpenEnchanting; _craft.ToCarve += OpenCarving; _hud.Visible = false;
         if (_bot is null) Hold(false);
     }
 
@@ -95,6 +102,13 @@ public partial class Main
         if (_station is not { } s || _enchant is not null) return; CloseCraft(); AddChild(_enchant = new EnchantScreen()); _enchant.Setup(_content, _fight, s.Id); _enchant.Closed += CloseEnchanting; _enchant.Began += c => DoThere(c); _enchant.Left += () => _link?.Press(Press.Rest, 2); _hud.Visible = false; if (_bot is null) Hold(false);
     }
     private void CloseEnchanting() { if (_enchant is null) return; _enchant.QueueFree(); _enchant = null; _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
+
+    private CarveScreen? _carve;
+    private void OpenCarving()
+    {
+        if (_station is not { } s || _carve is not null) return; CloseCraft(); AddChild(_carve = new CarveScreen()); _carve.Setup(_content, _fight, s.Id); _carve.Closed += CloseCarving; _carve.Began += c => DoThere(c); _carve.Left += () => _link?.Press(Press.Rest, 2); _hud.Visible = false; if (_bot is null) Hold(false);
+    }
+    private void CloseCarving() { if (_carve is null) return; _carve.QueueFree(); _carve = null; _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
 
     /// <summary>What is held fills up on a leyline. Nobody sees one in the ground, so it is said once on each visit. Every wayshrine stands on one.</summary>
     private void WatchCharges()
@@ -112,8 +126,10 @@ public partial class Main
         if (_fight.Work is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "craft.left")]); }
         if (_craft is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseCraft();
         if (_link is not null && (!_fight.AtPeace || _player.Down || Hunted)) { if (_bag is not null) CloseBag(); if (_skills is not null) CloseSkills(); if (_weaving is not null) CloseWeaving(); }   // nothing waits for a page there
-        if (_fight.Enchanting is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "enchant.left")]); } WatchCharges();
+        if (_fight.Enchanting is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "enchant.left")]); }
+        if ((_fight.Carving ?? _fight.Practicing) is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "enchant.left")]); } WatchCharges();
         if (_enchant is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseEnchanting();
+        if (_carve is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseCarving();
     }
 
     /// <summary>The page takes its own keys, so nothing pressed there reaches the game.</summary>
