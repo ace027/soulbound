@@ -19,6 +19,13 @@ if (problems.Count > 0) { Console.Error.WriteLine("Content is invalid:"); proble
 
 if (args.Contains("--skill-report")) { foreach (var f in Gauntlet.Report(content, pairs: true)) Console.WriteLine($"check {f.Check}, {f.What}: {string.Join(" + ", f.Skills)}: {f.Why}"); return 0; }
 
+if (opts.GetValueOrDefault("awakenings") is { } ratesFile)
+{
+    // --awakenings gifts-in-fights.json [--seeds 20] [--bots 100] [--days 30]: when the birthrights of simulated lives would awaken. The file comes from "gifts" in server/played-bots.
+    var told = Awakenings.Report(content, ratesFile, int.Parse(opts.GetValueOrDefault("seeds", "20")), botCount, int.Parse(opts.GetValueOrDefault("days", "30"))); Console.WriteLine(told);
+    if (opts.ContainsKey("out")) File.WriteAllText(outDir, told); return 0;
+}
+
 var firstRace = opts.GetValueOrDefault("first-race");
 if (firstRace is not null && !content.Races.ContainsKey(firstRace)) { Console.Error.WriteLine($"unknown race '{firstRace}'"); return 1; }
 var personality = opts.GetValueOrDefault("personality");

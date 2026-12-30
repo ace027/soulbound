@@ -32,5 +32,12 @@ switch (mode)
             line.Send(link.Bye()); Console.WriteLine($"Bot {i + 1}: ready {link.Ready}, {hurt:0} damage, {kills} kills, {xp:0} experience, fell {falls}, {link.BadPackets} bad packets");
         })).ToList();
         hands.ForEach(h => h.Start()); hands.ForEach(h => h.Join()); return 0;
-    default: Console.Error.WriteLine("trials, spots or play"); return 2;
+    case "gifts":
+        // dotnet run -c Release --project server/played-bots -- gifts --seeds 1-20 --hunts 6 --out reports/gifts-in-fights
+        // --blows 3 makes every creature strike three times as hard, because an average player is never in danger from the creatures of the Sunfields.
+        if (opts.GetValueOrDefault("blows") is { } harder) foreach (var tier in content.Config.Assumed.Combat.CreatureTiers.Values) tier.Power *= double.Parse(harder, System.Globalization.CultureInfo.InvariantCulture);
+        var gifts = GiftFights.Report(content, map, [.. seeds.Select(s => (ulong)s)], int.Parse(opts.GetValueOrDefault("hunts", "6")), opts.ContainsKey("good"), opts.GetValueOrDefault("only")?.Split(','), out var rates); Console.WriteLine(gifts); Console.WriteLine($"{watch.Elapsed.TotalSeconds:0} s");
+        if (opts.GetValueOrDefault("out") is { } to2) { File.WriteAllText(to2 + ".md", "# Birthrights in fights, from birth and awake\n\n" + gifts); File.WriteAllText(to2 + ".json", rates); }
+        return 0;
+    default: Console.Error.WriteLine("trials, spots, play or gifts"); return 2;
 }
