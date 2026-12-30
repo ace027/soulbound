@@ -113,7 +113,8 @@ public sealed partial class Creature : Actor, IBody
     /// <summary>What its mind knows of the world around it.</summary>
     internal Around Nearby { get; private set; } = null!;
     /// <summary>It looks like this, and not like its model.</summary>
-    public void LooksLike(Node3D shape) { Model.Visible = false; AddChild(shape); }
+    public void LooksLike(Node3D shape) { Model.Visible = false; _shaped = true; AddChild(shape); }
+    private bool _shaped;
 
     // ---- what happens to it: its mind decides what comes of that -------------------------
 
