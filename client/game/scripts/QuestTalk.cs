@@ -34,7 +34,9 @@ public partial class TalkScreen
     private bool IsHere(string person) => person == _who.Id;
 
     /// <summary>Everything this person has to do with quests now, the most pressing first.</summary>
-    private IEnumerable<(string, string, string?, bool, Action)> QuestLines()
+    private IEnumerable<(string, string, string?, bool, Action)> QuestLines() => Alone ? TaskLines().Concat(LessonLines()) : LessonLines();
+
+    private IEnumerable<(string, string, string?, bool, Action)> TaskLines()
     {
         foreach (var q in Life.Quests.Held)
         {
@@ -50,6 +52,10 @@ public partial class TalkScreen
         }
         foreach (var id in Life.Quests.Board) if (_content.Quests.ById[id] is var def && def.Giver == _who.Id && Quests.MayTake(Life, def) == QuestUse.Done) yield return ($"take.{id}", Say("quest.work"), Quest(id, "name"), true, () => Work(def));
         if (_who.Role == "gate_trader" && Life.Quests.Board.Any(id => _content.Quests.ById[id] is { Small: true } t && Quests.Outside(_content, t))) yield return ("tasks", Say("quest.tasks"), null, true, () => Tasks?.Invoke());
+    }
+
+    private IEnumerable<(string, string, string?, bool, Action)> LessonLines()
+    {
         foreach (var skill in _who.Teaches)
         {
             var use = _fight.MayLearn(_who, skill); if (use is LessonUse.KnownAlready or LessonUse.NotTaught) continue;
@@ -59,7 +65,7 @@ public partial class TalkScreen
 
     internal static string Word(QuestUse use) => use.ToString().ToLowerInvariant();
 
-    private void Learn(string skill) { if (_fight.Learn(_who, skill) != LessonUse.Done) { Main(); return; } Decided?.Invoke(); Tell(Say("lesson.begins", _content.Name("skill", skill))); QuestTouched?.Invoke(); Main(); }
+    private void Learn(string skill) => Does(new(SayKind.Learn, _who.Id, skill), a => { if (!a.Done) { Main(); return; } Decided?.Invoke(); Tell(Say("lesson.begins", _content.Name("skill", skill))); QuestTouched?.Invoke(); Main(); });
 
     /// <summary>Somebody asks for help, and the player answers.</summary>
     private void Work(QuestDef def)

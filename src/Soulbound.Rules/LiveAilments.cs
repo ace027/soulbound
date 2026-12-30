@@ -77,9 +77,10 @@ public sealed partial class LiveCombat
     /// <summary>Put an effect on the player.</summary>
     public bool Suffer(string effect, double power = 0, int stacks = 1, Foe? by = null, double? seconds = null)
     {
+        var fear = Status.Effects[effect].Flees; if (fear && NoFear) return false;
         if (Fallen || Untouchable || NothingHurts || Lasting(effect, by) is not (> 0 and var lasts) || _own.Begin(Status, effect, Time, power * lasts, stacks, length: (seconds ?? Status.Effects[effect].Seconds) * lasts, by: by) <= 0) return false;
         if (Status.Effects[effect].Helpless) LoseHold();
-        Struck?.Invoke(null, effect);
+        if (fear) Frightened(); Struck?.Invoke(null, effect);
         return true;
     }
 

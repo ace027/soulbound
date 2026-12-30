@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoWound }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoBlock, NoWound }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
 public sealed record Technique(string Id, double Seconds)
@@ -11,6 +11,8 @@ public sealed record Technique(string Id, double Seconds)
     internal double Began { get; init; }
     /// <summary>The place on the bar of the item it comes from, or null for a skill of the player's own.</summary>
     public string? Charge { get; internal init; }
+    /// <summary>It was begun against a spell that a foe is casting, so it lands after this many seconds, or null for its usual time.</summary>
+    public double? LandsIn { get; internal set; }
     /// <summary>What an overload makes of a spell's power.</summary>
     internal double Times { get; set; } = 1;
     /// <summary>How much of its usual time it takes. The Swift intent makes it land sooner.</summary>
@@ -32,12 +34,12 @@ public sealed partial class LiveCombat
     private double _cryUntil;
 
     /// <summary>The active skills within reach in a fight. A spell still being learned always has the last place, so it can be practised. An item that holds a weave is among them only where the player put it.</summary>
-    public IReadOnlyList<string> SkillBar => [.. Usable.Take(Places), .. Learning is { } id ? [id] : Array.Empty<string>()];
+    public IReadOnlyList<string> SkillBar => [.. Usable.Take(Places), .. Learning is { } id ? [id] : Array.Empty<string>(), .. Trying is { } t ? [t] : Array.Empty<string>()];
 
     /// <summary>Every active skill this life can use, the ones on the bar first: in the order the player chose, then in the order they were earned.</summary>
-    public IReadOnlyList<string> Usable => [.. Life.BarOrder.Where(id => IsCharge(id) ? HoldsWeave(id) : Life.Skills.ContainsKey(id) && WorksHere(id) && !Asleep(id)), .. Life.Skills.Keys.Where(id => WorksHere(id) && !Asleep(id) && !Life.BarOrder.Contains(id))];
+    public IReadOnlyList<string> Usable => [.. Life.BarOrder.Where(id => IsCharge(id) ? HoldsWeave(id) : IsPlace(id) ? HasPlace(id) : Life.Skills.ContainsKey(id) && WorksHere(id) && !Asleep(id)), .. Life.Skills.Keys.Where(id => WorksHere(id) && !Asleep(id) && !Life.BarOrder.Contains(id))];
     /// <summary>The places the player can fill.</summary>
-    public int Places => SkillSlots - (Learning is null ? 0 : 1);
+    public int Places => SkillSlots - (Learning is null ? 0 : 1) - (Trying is null ? 0 : 1);
 
     /// <summary>Put a skill in a place on the bar, from 0. What was there takes the place it came from, on the bar or off it. Only in peace.</summary>
     public bool Arrange(string id, int place)
@@ -45,13 +47,13 @@ public sealed partial class LiveCombat
         var order = Usable.ToList(); if (Unplaced.Contains(id)) order.Add(id); var from = order.IndexOf(id);
         if (!AtPeace || from < 0 || place < 0 || place >= Math.Min(Places, order.Count)) return false;
         (order[from], order[place]) = (order[place], order[from]);
-        for (var i = order.Count - 1; i >= Places; i--) if (IsCharge(order[i])) order.RemoveAt(i);   // an item off the bar waits until it is put there again
+        for (var i = order.Count - 1; i >= Places; i--) if (IsCharge(order[i]) || IsPlace(order[i])) order.RemoveAt(i);   // an item off the bar waits until it is put there again
         Life.BarOrder.Clear(); Life.BarOrder.AddRange(order);
         return true;
     }
 
-    /// <summary>Take an item's spell off the bar. What comes after it moves up. Only in peace.</summary>
-    public bool TakeOff(string charge) => AtPeace && IsCharge(charge) && Life.BarOrder.Remove(charge);
+    /// <summary>Take an item's spell, a Surge or imbuing off the bar. What comes after it moves up. Only in peace.</summary>
+    public bool TakeOff(string charge) => AtPeace && (IsCharge(charge) || IsPlace(charge)) && Life.BarOrder.Remove(charge);
 
     /// <summary>The strike the player is making, if any.</summary>
     public Technique? CurrentTechnique { get; private set; }
@@ -60,16 +62,16 @@ public sealed partial class LiveCombat
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
     public bool Shaken(Foe foe) => foe.ShakenUntil > FoesTime;
 
-    private bool WorksHere(string id) => IsStrike(id) || Treats(id) || IsWoven(id) || IsFlare(id) || IsShout(id) || LeavesTrail(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
+    private bool WorksHere(string id) => IsStrike(id) || Treats(id) || IsWoven(id) || IsFlare(id) || IsShout(id) || LeavesTrail(id) || IsStance(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
     private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee")) && !Treats(id);
-    public double WillCost(string id) => Formulas.WillCost(Spec.Will, _c.Skills[id].Power ?? 0);
+    public double WillCost(string id) => PriceOfWill(id);
 
     /// <summary>Use a skill. <paramref name="reached"/> is who a strike is meant for, or who can hear a cry: the caller knows what stands in between. Nothing is spent unless it starts.</summary>
     public SkillUse StartSkill(string id, IReadOnlyCollection<Foe> reached)
     {
-        if (IsCharge(id)) return StartCharge(id, reached);
-        return !Life.Skills.ContainsKey(id) && id != Learning || !WorksHere(id) || Asleep(id) ? SkillUse.NotKnown : Begin(id, reached, null);
+        if (IsCharge(id)) return StartCharge(id, reached); if (IsPlace(id)) return HasPlace(id) ? StartPlace(id) : SkillUse.NotKnown;
+        return !Life.Skills.ContainsKey(id) && id != Learning && id != Trying || !WorksHere(id) || Asleep(id) ? SkillUse.NotKnown : Begin(id, reached, null);
     }
 
     /// <param name="charge">The place on the bar of the item that this comes from. It costs a charge, and nothing else.</param>
@@ -83,6 +85,7 @@ public sealed partial class LiveCombat
         if (id == ManaShield) return RaiseShield();
         if (id == ShadowMeld) return Meld();
         if (LeavesTrail(id)) return LayTrail(id, charge);
+        if (FormOf(id) is { } form) return StartForm(form, reached);
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
         // A cry shakes those already fighting. It never wakes anyone. A shout is for whoever would attack, and works on each of them once.
         var shout = IsShout(id);
@@ -112,11 +115,12 @@ public sealed partial class LiveCombat
     public double TechniqueLands(Foe foe, double offFace = 0)
     {
         if (Fallen || !foe.Alive || CurrentTechnique is not { Landed: false } strike || IsWoven(strike.Id) || Time > _busyUntil) return 0;
-        strike.Landed = true; StrikeThrew = 0; Join(foe); if (GoesWide(_own)) return 0;
+        if (IsWave(strike.Id)) return 0;   // it flies, and meets whom it meets
+        strike.Landed = true; StrikeThrew = 0; if (FormOf(strike.Id) is { } form) return FormLands(foe, strike, form, offFace); Join(foe); if (GoesWide(_own)) return 0;
         var fromItem = strike.Charge is not null; var skill = _c.Skills[strike.Id]; var spell = IsSpell(strike.Id); var power = skill.Power!.Value * (spell ? PowerOfSpell(skill, fromItem) * strike.Times : 1); var critical = CriticalFrom(strike.Id, offFace); strike.Critical = critical > 1;
-        var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, ignoresArmor: IgnoresArmor(strike.Id), offFace: offFace, critical: strike.Critical); strike.Critical = CriticalBlow;
+        var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, pierces: IgnoresArmor(strike.Id) ? 1 : 0, offFace: offFace, critical: strike.Critical, skilled: spell ? 0 : Skilled); strike.Critical = CriticalBlow;
         Used(strike.Id, fromItem, !foe.Alive); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
-        if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe);
+        if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe); if (!spell && WillNumbers.Skills.TryGetValue(strike.Id, out var made) && _arts.WillFromArmor(PlanOf(made)) is > 0 and var more) AddWill(more);
         return damage;
     }
 
@@ -142,7 +146,7 @@ public sealed partial class LiveCombat
         if (finished) Life.Growth.Finishers[id] = Life.Growth.Finishers.GetValueOrDefault(id) + 1; else if (_foes.Count(f => f.Alive) > 1) s.UsesGroup++; else if (Life.Hp / LifeEngine.Derive(Life).MaxHp < Assumed.FleeingUsageHpFraction) s.UsesFleeing++; else s.UsesSingle++;
     }
 
-    private double MoraleDealt => CrySecondsLeft > 0 ? Live.BattleCryOwnDamage : 1;
+    private double MoraleDealt => (CrySecondsLeft > 0 ? Live.BattleCryOwnDamage : 1) + _arts.Damage(Time) - 1;
     private double MoraleTaken(Foe foe) => Shaken(foe) ? Live.BattleCryFoeDamage : 1;
 
     /// <summary>A heavy swing that lands counts toward Power Strike, once for each foe it hits.</summary>

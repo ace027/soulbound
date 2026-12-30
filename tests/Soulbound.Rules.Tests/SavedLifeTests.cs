@@ -41,6 +41,7 @@ public class SavedLifeTests
         var dead = new Death { Minute = ++next, Mine = true, Words = LastWords.Heard, Followed = ++next, Follower = ++next, Knew = new Acquaintance { GiftDay = ++next } }; dead.Knew.Memories.Add(new Memory("struck", ++next)); dead.Saw.UnionWith(["jory_latch", "posy_millard"]); l.Dead["hollis_furrow"] = dead; l.Dead["cob_penny"] = new Death { Minute = ++next, Mine = false, Followed = ++next, Follower = ++next }; l.Dead["cob_penny~1"] = new Death { Minute = ++next, Mine = true, Followed = ++next, Follower = ++next }; l.Quests.HuntedDay = ++next; l.VowUnderHunt = true; l.LastPatrol = ++next; l.Patrol = new Patrol { Faction = "the_crown", Day = ++next, Soldiers = 3, Led = true }; l.Standings["the_crown"].Hurt = true; l.Standings["bone_court"].Grudge = true;
 
         l.Growth.UsedUp["ember_touch"] = new(++next, "flame_burst"); l.Growth.Finishers["parry"] = ++next; l.Growth.Asleep.Add("endurance"); l.Growth.RankDeeds.Add("magic");
+        l.Will.ByFamily["blades"] = ++next + 0.5; l.Will.Landed["tech:sweep:crush"] = ++next; l.Will.Trying = "tech:sweep:crush"; l.Will.Told.Add("divided");
         Fill(l.SkillRecord, ref next); l.SkillRecord.UsedOn["second_wind"] = ++next; l.SkillRecord.Spent.Add("one"); l.SkillRecord.Has.Add("two"); l.SkillRecord.Absorbed.Add("three"); l.SkillRecord.Copies.Add("four"); l.LearnedOn["iron_will"] = ++next;
         var sworn = new SwornOath { Id = "iron", AtBirth = true, Chosen = "fire", Since = ++next }; Fill(sworn, ref next); l.OathRecord.Sworn.AddRange([sworn, new SwornOath { Id = "text" }]); l.OathRecord.SleptIn.Add("sunfields");
         var gift = l.GiftRecord; Fill(gift, ref next); foreach (var set in (HashSet<string>[])[gift.Different, gift.Beaten, gift.Grudges, gift.Chests]) set.Add($"text {++next}"); gift.Faults.AddRange(["fire", "wind"]);
@@ -58,7 +59,7 @@ public class SavedLifeTests
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
             else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
             else if (p.Name == "Towns") Assert.True(back.Towns.Empty);   // a part of its own in the save: see TownsfolkTests
-            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth" or "SkillRecord" or "OathRecord" or "GiftRecord") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
+            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth" or "SkillRecord" or "OathRecord" or "GiftRecord" or "Will") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else if (p.Name != "Powers") Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Same(back.Belongings!.Bag[0], back.GiftRecord.Pieces[0].Piece); Assert.Same(back.Belongings.Main, back.GiftRecord.Pieces[1].Piece);   // the same thing, not one like it
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));

@@ -189,7 +189,7 @@ public sealed class ContentSet
 {
     public required GameConfig Config { get; init; }
     public required Dictionary<string, RaceDef> Races { get; init; }
-    public required Dictionary<string, SkillDef> Skills { get; init; }
+    public required SkillBook Skills { get; init; }
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SpellPlan?> _grown = new();
     /// <summary>What a spell does that another one grew into. Its numbers stand with the general skills. Null for any other skill.</summary>
     public SpellPlan? GrownSpell(string id) => _grown.GetOrAdd(id, _ => Skills[id] is { Category: "active", System: "magic", Weave: null, Tier: not "basic" } && GeneralSkills.ById.GetValueOrDefault(id) is { Weave: not null } def ? Rules.GeneralSkills.Spell(this, def) : null);
@@ -263,7 +263,9 @@ public sealed class ContentSet
     internal Func<LifeState, List<string>>? UnlockCheckForTests { get; set; }
 
     /// <summary>Display name for a thing; text lives in strings.en.json so the game can be translated later.</summary>
-    public string Name(string kind, string id) => Text(kind, id, "name");
+    public string Name(string kind, string id) => kind == "skill" && WillTechnique.Of(id) is { } t && Will.Fits(t) ? NameOf(t) : Text(kind, id, "name");
+    /// <summary>A built technique is called after its parts: Crushing Sweep.</summary>
+    private string NameOf(WillTechnique t) => string.Join(' ', t.Intents.Order(StringComparer.Ordinal).Select(i => Text("intent", i, "made")).Append(Text("form_of_will", t.Form, "name")));
     public string Text(string kind, string id, string field) => Strings.TryGetValue($"{kind}.{id}.{field}", out var s) ? s : id;
 
     public static ContentSet Load(string dataDir)
@@ -318,7 +320,7 @@ public sealed class ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
             Races = races.Races.ToDictionary(r => r.Id),
-            Skills = skillFiles.SelectMany(f => f.Item2.Skills).ToDictionary(s => s.Id),
+            Skills = new SkillBook(skillFiles.SelectMany(f => f.Item2.Skills), will, magic),
             Creatures = creatures.Creatures.Concat(gameOnly.Creatures).ToDictionary(c => c.Id),
             Regions = regions.Regions.ToDictionary(r => r.Id),
             Strings = strings.Strings,

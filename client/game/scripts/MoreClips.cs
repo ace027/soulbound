@@ -27,7 +27,7 @@ public partial class Main
     {
         var foe = _creatures.First(c => c.Kind == kind && c.Room < 0);
         foreach (var c in _creatures.Where(c => c != foe && c.Room < 0 && c.Position.DistanceTo(foe.Position) < 60).ToList()) { _creatures.Remove(c); c.QueueFree(); }
-        return foe;
+        _snares.RemoveAll(s => s.Owners.Any(o => !IsInstanceValid(o) || o.IsQueuedForDeletion())); return foe;
     }
 
     /// <summary>The boar, or another foe, on the open meadow, where no sunflowers stand in the picture.</summary>
@@ -35,7 +35,7 @@ public partial class Main
     {
         var spot = _creatures.First(c => c.Kind == Kind.Raider && c.Room < 0).Position; var boar = _creatures.First(c => c.Kind == (kind ?? Kind.Boar) && c.Room < 0);
         foreach (var c in _creatures.Where(c => c != boar && c.Room < 0 && c.Position.DistanceTo(spot) < 60).ToList()) { _creatures.Remove(c); c.QueueFree(); }
-        boar.Settle(spot); return boar;
+        _snares.Clear(); boar.Settle(spot); return boar;   // the raiders took their snares along
     }
 
     /// <summary>Too close from the side: it hears something, and calms down again. Then from behind, and a blow out of hiding.</summary>
@@ -113,8 +113,8 @@ public partial class Main
     /// <summary>In an upright picture the pages get larger letters, and a talk two choices in a row.</summary>
     private void Fit()
     {
-        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null || _quests is not null || _craft is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
-        if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright(); if (_quests is { Upright: false }) _quests.MakeUpright(); if (_craft is { Upright: false }) _craft.MakeUpright();
+        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null || _quests is not null || _craft is not null || _bag is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
+        if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright(); if (_quests is { Upright: false }) _quests.MakeUpright(); if (_craft is { Upright: false }) _craft.MakeUpright(); if (_bag is { Upright: false }) _bag.MakeUpright();
     }
 
     /// <summary>Nobody hostile in the town.</summary>

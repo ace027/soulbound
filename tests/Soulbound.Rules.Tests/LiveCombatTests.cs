@@ -13,14 +13,10 @@ public class LiveCombatTests
     private static Blow Attack(LiveCombat f, Foe boar, double? guardLead = null)
     {
         f.LowerGuard(); f.Engage(boar);
-        var wait = Math.Max(0, boar.NextAttack - f.Time) + 0.001;
-        if (guardLead is { } lead)
-        {
-            if (wait > lead) f.Advance(wait - lead);
-            f.RaiseGuard(); f.Advance(lead);
-        }
-        else f.Advance(wait);
+        Until(guardLead ?? 0); if (guardLead is { } lead) { f.RaiseGuard(); f.Advance(lead + 0.001); }
         return f.FoeStrikes(boar, reaches: true)!.Value;
+        // A full meter can make it hesitate on the way, so the wait is worked out again in small steps.
+        void Until(double before) { f.Advance(0.001); while (boar.NextAttack - f.Time > before) f.Advance(Math.Min(0.05, boar.NextAttack - f.Time - before + 1e-6)); }
     }
 
     [Fact]

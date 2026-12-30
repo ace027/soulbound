@@ -85,6 +85,10 @@ public class WayTests
         Assert.Equal((0, 1), (t.Has(0, Counters.TrailsFollowed), t.Has(1, Counters.TrailsFollowed)));
     }
 
+    /// <summary>Nobody has to take a step first: whoever comes, or comes back, is where they stand from the beginning.</summary>
+    [Fact]
+    public void TheLandIsKnownBeforeTheFirstStep() { var r = Field(1).Region; var f = r.Join("New", r.NewLife("human"), new Vector2(-60, 60)); Assert.False(f.Fight.Outside.Safe); Assert.Equal("sunfields", f.Fight.Outside.Region); }
+
     [Fact]
     public void AChangeOfTheWeatherCountsForWhoeverWalkedThroughTheLand()
     {

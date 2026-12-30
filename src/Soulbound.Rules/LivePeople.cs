@@ -73,7 +73,7 @@ public sealed partial class LiveCombat
     // ---- fear ----------------------------------------------------------------------------------------
 
     /// <summary>Whom the player has already frightened in this fight, by a shout or by being there. Each foe once.</summary>
-    private readonly HashSet<Foe> _cowed = [], _dreaded = [];
+    private readonly HashSet<Foe> _awed = [], _dreaded = [];
 
     /// <summary>A shout that makes weak foes run. It stands on the bar under the name of the skill, or of what that has grown into.</summary>
     public bool IsShout(string id) => Powers.Shout(SkillOf(id)) is not null;
@@ -81,12 +81,12 @@ public sealed partial class LiveCombat
     public bool Rouses(string id) => IsFlare(id) || IsShout(id);
     /// <summary>Whether this shout would make that foe run now.</summary>
     public bool Frightens(string id, Foe foe) => foe.Fights && IsShout(id) && Cows(SkillOf(id), foe);
-    private bool Cows(string id, Foe foe) => Powers.Shout(id) is { } s && !_cowed.Contains(foe) && GeneralSkills.Cows(s, s.Frightens!, foe, Life.LifeLevel, reached: true);
+    private bool Cows(string id, Foe foe) => Powers.Shout(id) is { } s && !_awed.Contains(foe) && GeneralSkills.Cows(s, s.Frightens!, foe, Life.LifeLevel, reached: true);
 
     private void Shouts(string id, IReadOnlyList<Foe> foes)
     {
         CountUse(id); if (Mirrors) return; var fear = Powers.Shout(id)!.Frightens!;
-        foreach (var foe in foes) if (Inflict(foe, fear.Status, seconds: fear.Seconds)) _cowed.Add(foe);
+        foreach (var foe in foes) if (Inflict(foe, fear.Status, seconds: fear.Seconds)) _awed.Add(foe);
         if (foes.Any(InEarnest)) Practised(s => s.Id == id);
     }
 
@@ -130,10 +130,10 @@ public sealed partial class LiveCombat
         var works = Powers.TalksDown(foe, 0) is { } chance && _rng.NextDouble() * 100 < chance; if (works) { _talkedOne = true; _talkedAt = Time; Yields(foe); } Talked?.Invoke(foe, works);
     }
 
-    private void PeopleAfterFight() { _cowed.Clear(); _dreaded.Clear(); _spokenTo.Clear(); _talkedOne = false; _talksTo = null; }
+    private void PeopleAfterFight() { _awed.Clear(); _dreaded.Clear(); _spokenTo.Clear(); _talkedOne = false; _talksTo = null; }
     private void KeepPeople(Keeper k)
     {
         _tradeDay = k.It(_tradeDay); k.All(_traded); _wonDay = k.It(_wonDay); k.All(_won, k.Text, k.It); _talkedAt = k.It(_talkedAt); _talkedOne = k.It(_talkedOne);
-        k.All(_cowed, k.Who); k.All(_dreaded, k.Who); k.All(_spokenTo, k.Who); _talksTo = k.It(_talksTo); _talksUntil = k.It(_talksUntil);
+        k.All(_awed, k.Who); k.All(_dreaded, k.Who); k.All(_spokenTo, k.Who); _talksTo = k.It(_talksTo); _talksUntil = k.It(_talksUntil);
     }
 }

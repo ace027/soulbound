@@ -1,68 +1,68 @@
 using System.Numerics;
-using Soulbound.PlayedBots;
+using Soulbound.Played;
 using Soulbound.Rules;
-using Soulbound.World;
+using Xunit;
 
 namespace Soulbound.Played.Tests;
 
-/// <summary>The skills for people where several players meet the same creatures: words, a shout and dread.</summary>
+/// <summary>Talking to people through a server.</summary>
 public class TalkTests
 {
-    private static readonly Bout Bandits = new("Bandit", "bandit", 1);
+    private static ContentSet C => Given.Content;
+    private static readonly PersonDef Baker = C.People.People.First(p => !p.Child && !p.Outside && p.Teaches.Length == 0 && !Attacks.IsGuard(p));
+    private static readonly Vector2 There = Given.Map.Clear(new(-60, 60), 1);
 
-    /// <summary>Two players before a bandit that never strikes. The first has the skills.</summary>
+    /// <summary>Two players and one person of the town, who stands beside them.</summary>
     private sealed class Meeting
     {
-        public readonly PlayedRegion Region; public readonly Beast Foe; public readonly Fighter One, Other; public readonly List<(Fighter To, Event Heard)> Heard = []; private int _presses;
-        public Meeting(ulong seed, bool fights, params string[] skills)
+        public readonly PlayedRegion Region; public readonly Fighter[] Who; public readonly List<(Fighter To, Event Heard)> Heard = []; private readonly int[] _presses = new int[2]; public Vector2? Stands = There + new Vector2(1, 0);
+        public Meeting()
         {
-            Region = new PlayedRegion(Given.Content, Bandits.On(Given.Map), seed); Region.Told += (f, e) => Heard.Add((f, e)); Foe = Region.Beasts[0]; (One, Other) = (Join("One", -1.5f), Join("Other", 1.5f)); foreach (var id in skills) One.Life.Skills[id] = new SkillState { Id = id };
-            Still(); if (fights) foreach (var f in new[] { One, Other }) f.Do(() => f.Fight.Engage(Foe.Foe)); Fighter Join(string name, float aside) => Region.Join(name, Region.NewLife("human"), Foe.At + new Vector2(aside, -3));
+            Region = new PlayedRegion(C, Given.Map with { Start = There, Creatures = [], Camps = [] }, 1); Region.Told += (f, e) => Heard.Add((f, e));
+            Region.Folk.Where = p => p.Id == Baker.Id && Stands is { } at ? Region.Map.Land.On(at) : null;
+            Who = [.. Enumerable.Range(0, 2).Select(i => Region.Join($"P{i}", Region.NewLife("human"), There + new Vector2(0, i * 0.5f)))]; Pass(0.3); Heard.Clear();
         }
-        private void Still() { foreach (var b in Region.Beasts) b.NextAttack = 1e9; }
-        public void Pass(double seconds) { for (var end = Region.Now + seconds; Region.Now < end;) { Region.Step(); Still(); One.Stands(Region.Now); Other.Stands(Region.Now); } }
-        public void Does(Press what, string skill = "", byte at = Input.Nobody) { Region.Step(); Other.Stands(Region.Now); One.Stands(Region.Now, new Input(++_presses, what, Region.Now, at, skill, default)); }
-        public IEnumerable<Event> Told(Fighter f, EventKind kind) => Heard.Where(h => h.To == f && h.Heard.Kind == kind).Select(h => h.Heard);
-        public int Refused(Press what) => Region.RefusedPresses.GetValueOrDefault(what);
-    }
-
-    [Fact]
-    public void WordsEndAFightForBothAndAreTheMercyOfTheOneWhoSpoke()
-    {
-        int listened = 0, deaf = 0;
-        for (ulong seed = 1; seed <= 30; seed++)
+        public void Pass(double seconds) { for (var end = Region.Now + seconds; Region.Now < end - 1e-6;) { Region.Step(); foreach (var f in Who) f.Stands(Region.Now); } }
+        /// <summary>Press, and hear the answer as it would arrive in the player's game.</summary>
+        public Reply Says(Say s, int who = 0) { var (what, words, which) = Townsfolk.Put(s); return Says(what, words, which, who); }
+        public Reply Says(byte what, string words, Vector2 which, int who = 0)
         {
-            var t = new Meeting(seed, true, "silver_tongue"); var before = (t.One.Life.XpEarned, t.Other.Life.XpEarned); double[] coin = [t.One.Life.Belongings!.Coin, t.Other.Life.Belongings!.Coin]; t.Does(Press.Spare, at: (byte)t.Foe.Number); t.Pass(1.7); Assert.False(t.Foe.Foe.GaveUp); Assert.Same(t.Foe.Foe, t.One.Fight.TalksTo); t.Pass(0.7); Assert.Equal(0, t.Refused(Press.Spare));
-            if (!t.Foe.Foe.GaveUp) { deaf++; Assert.Single(t.Told(t.One, EventKind.Stopped), e => e.Who == 5 && e.A == t.Foe.Number); Assert.Empty(t.Told(t.Other, EventKind.Stopped)); t.Does(Press.Spare, at: (byte)t.Foe.Number); t.Pass(0.2); Assert.Equal(1, t.Refused(Press.Spare)); continue; }   // it is asked once
-            listened++; Assert.Equal(Mood.Yield, t.Foe.Mood); Assert.True(t.One.Fight.Surrendered(t.Foe.Foe)); Assert.False(t.Other.Fight.Surrendered(t.Foe.Foe)); foreach (var f in new[] { t.One, t.Other }) Assert.Single(t.Told(f, EventKind.GaveUp), e => e.Who == t.Foe.Number && e.A == t.One.Number);
-            t.Does(Press.Spare, at: (byte)t.Foe.Number); t.Pass(1); Assert.False(t.Foe.Solid); Assert.Equal((1.0, 0.0), (t.One.Life.Counter(Counters.Spares), t.Other.Life.Counter(Counters.Spares))); Assert.True(t.One.Life.XpEarned > before.Item1); Assert.Equal(before.Item2, t.Other.Life.XpEarned); Assert.Empty(t.Region.Journal.Check(t.Region, [(coin[0], 0), (coin[1], 0)]));
+            var number = ++_presses[who]; Heard.Clear(); Who[who].Stands(Region.Now, new Input(number, Press.Say, Region.Now, what, words, which)); Pass(0.1);
+            var told = Heard.Where(h => h.To == Who[who]).Select(h => h.Heard).ToList(); var at = told.FindIndex(e => e.Kind == EventKind.Reply && e.Who == number); Assert.True(at >= 0, "every press is answered");
+            var reply = Townsfolk.Read(told[at]); Assert.Equal(reply.Done, told.FindIndex(e => e.Kind == EventKind.Life) is >= 0 and var life && life < at); return reply;   // the life is told first
         }
-        Assert.InRange(listened, 8, 22); Assert.Equal(30, listened + deaf);
     }
 
     [Fact]
-    public void WhoeverCantTalkOrIsTooLateIsRefused()
+    public void SmallTalkShowsWhoSomebodyIsAndEachPlayerKnowsThemForThemselves()
     {
-        var plain = new Meeting(1, true, "persuasion"); plain.Does(Press.Spare, at: (byte)plain.Foe.Number); plain.Pass(0.2); Assert.Equal(1, plain.Refused(Press.Spare));
-        var t = new Meeting(1, true, "silver_tongue"); t.Region.Hurts(t.Other, t.Foe, 1); t.Does(Press.Spare, at: (byte)t.Foe.Number); t.Pass(0.2); Assert.Equal(1, t.Refused(Press.Spare)); Assert.Null(t.One.Fight.TalksTo);   // the other one has struck it
+        var t = new Meeting(); var a = t.Says(new(SayKind.Chat, Baker.Id)); Assert.True(a.Done); Assert.Contains(a.Trait, Baker.Traits);
+        Assert.Equal(1, t.Who[0].Life.People[Baker.Id].Lines); Assert.False(t.Who[1].Life.People.ContainsKey(Baker.Id));
+        for (var i = 0; i < 2; i++) t.Says(new(SayKind.Chat, Baker.Id)); Assert.Contains(t.Who[0].Life.People[Baker.Id].Memories, m => m.Kind == "talk");
     }
 
     [Fact]
-    public void AShoutReachesWhoeverWouldAttackAndLiftsNobody()
+    public void ARequestIsDecidedOnceADay()
     {
-        var region = new PlayedRegion(Given.Content, new Bout("Raiders", "goblin_raider", 2).On(Given.Map), 3); var raider = region.Beasts[0]; var f = region.Join("One", region.NewLife("human"), raider.At + new Vector2(0, -4)); var other = region.Join("Other", region.NewLife("human"), raider.At + new Vector2(2, -4));
-        f.Life.Skills["intimidation"] = new SkillState { Id = "intimidation" }; f.Life.LifeLevel = 30; f.Fight.FillWill(); region.Step(); other.Stands(region.Now); f.Stands(region.Now, new Input(1, Press.Skill, region.Now, Input.Nobody, "intimidation", default)); region.Step(); other.Stands(region.Now); f.Stands(region.Now);
-        Assert.Equal(0, region.RefusedPresses.GetValueOrDefault(Press.Skill)); Assert.True(raider.Foe.Ailing?.Has("fear")); Assert.Equal(0, other.Fight.CrySecondsLeft); Assert.Equal(0, f.Fight.CrySecondsLeft);
+        var t = new Meeting(); var r = C.People.Requests[0]; var m = C.People.Manners.First(m => m.Kind is null); var say = new Say(SayKind.Ask, Baker.Id, r.Id, m.Id);
+        var a = t.Says(say); Assert.True(a.Done); Assert.Equal(a.Works, t.Who[0].Life.People[Baker.Id].Told.Contains(r.Id)); Assert.False(t.Says(say).Done); Assert.True(t.Says(say, who: 1).Done);
     }
 
     [Fact]
-    public void DreadMakesThemRunFromTheOneWhoHasIt()
+    public void AGiftLeavesTheBag()
     {
-        bool Runs(params string[] skills)
-        {
-            var region = new PlayedRegion(Given.Content, new Bout("Raiders", "goblin_raider", 1).On(Given.Map), 3); var raider = region.Beasts[0]; var f = region.Join("One", region.NewLife("human"), raider.At + new Vector2(0, -3)); foreach (var id in skills) f.Life.Skills[id] = new SkillState { Id = id }; f.Life.LifeLevel = 30;
-            for (var i = 0; i < 40; i++) { region.Step(); f.Stands(region.Now); if (raider.Foe.Ailing?.Has("fear") == true) return true; } return false;
-        }
-        Assert.True(Runs("dread_aura")); Assert.False(Runs("intimidation"));
+        var t = new Meeting(); var f = t.Who[0]; var id = C.Materials.Values.First(m => m.Sold && Math.Ceiling(C.People.Rules.GiftWorth / f.Fight.GiftWorth(m.Id, 1)) is <= 20).Id; var need = (int)Math.Ceiling(C.People.Rules.GiftWorth / f.Fight.GiftWorth(id, 1) - 1e-9); f.Life.Belongings!.Goods[id] = need;
+        Assert.False(t.Says(new(SayKind.Give, Baker.Id, id, Count: need + 1)).Done); Assert.False(t.Says(new(SayKind.Give, Baker.Id, id, Count: -5)).Done); Assert.Equal(need, f.Life.Belongings.Goods[id]);
+        Assert.True(t.Says(new(SayKind.Give, Baker.Id, id, Count: need)).Done); Assert.Equal(0, f.Life.Belongings.Goods.GetValueOrDefault(id)); Assert.False(t.Says(new(SayKind.Give, Baker.Id, id, Count: need)).Done);
+    }
+
+    [Fact]
+    public void NobodyTalksToSomebodyWhoIsntThere()
+    {
+        var t = new Meeting(); var chat = new Say(SayKind.Chat, Baker.Id);
+        t.Stands = There + new Vector2(Townsfolk.Reach + Townsfolk.Lets + 1, 0); Assert.False(t.Says(chat).Done); t.Stands = null; Assert.False(t.Says(chat).Done); t.Stands = There + new Vector2(1, 0);
+        Assert.False(t.Says(new(SayKind.Chat, "nobody")).Done); Assert.False(t.Says(new(SayKind.Chat, C.People.People.First(p => p != Baker).Id)).Done); Assert.False(t.Says(new(SayKind.PayFine, Baker.Id)).Done);
+        foreach (var words in new[] { "", "|", "|||||", $"{Baker.Id}|x", $"{Baker.Id}||" }) Assert.False(t.Says(99, words, new(float.NaN, float.PositiveInfinity)).Done);
+        t.Who[0].Fell(); t.Pass(0.1); Assert.True(t.Who[0].Fight.Fallen); Assert.False(t.Says(chat).Done); Assert.Empty(t.Who[0].Life.People);
     }
 }

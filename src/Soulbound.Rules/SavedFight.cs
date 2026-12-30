@@ -74,6 +74,9 @@ public sealed partial class LiveCombat
         // weaves in items
         if (k.Since(19)) KeepImbuing(k);
 
+        // techniques on their way, a stance, a Surge
+        if (k.Since(23)) KeepWill(k);
+
         // the birthright
         k.All(_provoked, k.Who); k.All(_hitsByType, k.Text, k.It); k.All(_past, p => (k.It(p.Time), k.It(p.Hp)));
         _giftReadyAt = k.It(_giftReadyAt); _duelUntil = k.It(_duelUntil); _anchorUntil = k.It(_anchorUntil); _borrowedUntil = k.It(_borrowedUntil); _unpractised = k.It(_unpractised); _momentum = k.It(_momentum);
@@ -113,9 +116,9 @@ public sealed partial class LiveCombat
         if (k.Since(18)) { KeepGeneral(k); _result.PoisonDamage = k.It(_result.PoisonDamage); }
         if (k.Since(20)) KeepSenses(k);
         if (k.Since(21)) KeepGifts(k);
-        if (k.Since(23)) KeepWays(k);
-        if (k.Since(24)) KeepPeople(k);
-        if (k.Since(25)) { KeepTreating(k); KeepSharing(k); }
+        if (k.Since(24)) KeepWays(k);
+        if (k.Since(26)) KeepPeople(k);
+        if (k.Since(27)) { KeepTreating(k); KeepSharing(k); }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -148,7 +151,7 @@ public sealed partial class LiveCombat
     private static Technique Keep(Keeper k, Technique? t)
     {
         var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null; var sooner = k.Since(21) ? k.It(t?.Sooner ?? 1) : 1;
-        t ??= new Technique(id, seconds) { ReadyAt = ready, Charge = charge, Sooner = sooner }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times);
+        t ??= new Technique(id, seconds) { ReadyAt = ready, Charge = charge, Sooner = sooner }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times); if (k.Since(23)) t.LandsIn = k.It(t.LandsIn ?? -1) is >= 0 and var soon ? soon : null;
         return t;
     }
 
@@ -193,7 +196,7 @@ public sealed partial class LiveCombat
     public void Alone()
     {
         StopHandling(); StopEnchanting(); CurrentSwing = null; CurrentTechnique = null; Guarding = false; _taking = null; _treating = null; _treats = null; _gathering = _work = null; _foragedAt = null; _repairing = null; _workLeft = 0; _busyUntil = Math.Min(_busyUntil, Time);
-        _foes.Clear(); _patches.Clear(); _trail = null; _trailUntil = 0; _trailAt = null; _trailMet = []; _result = new(); _ambushed = _windSpent = _instinctUsed = false; _bonusUsed.Clear(); Shared?.Clear();
+        _foes.Clear(); _patches.Clear(); _trail = null; _trailUntil = 0; _trailAt = null; _trailMet = []; _result = new(); _later.Clear(); _wave = null; _cowed.Clear(); _stance = null; _ambushed = _windSpent = _instinctUsed = false; _bonusUsed.Clear(); Shared?.Clear();
         _ailing.Clear(); _shaken.Clear(); _watches.Clear(); _provoked.Clear(); _hurtAt.Clear(); _lost.Clear(); _gaveUp.Clear(); _wronged.Clear(); _snared.Clear(); _cameForMe.Clear(); _unwarned.Clear(); _taughtByTrap.Clear(); _lessons.Clear(); _unseen.Forget();
         _lastStriker = _duel = _caught = _courted = _purse = null; Marked = null; _courting = null; _robbing = null; _pocket = null; Alarmed = false; GeneralAlone(); GiftsAlone(); foreach (var a in _own.Running.Values) { a.By = null; }
     }
