@@ -154,10 +154,11 @@ public class LiveSkillTests
     }
 
     [Fact]
-    public void HeavySwingsThatLandCountOnceForEachFoeAndEarnPowerStrike()
+    public void HeavyAttacksThatLandCountOnceForEachFoeAndEarnPowerStrike()
     {
         var f = Start(); var skill = TestData.Content.Skills["power_strike"]; Foe a = Foe(toughness: 1000), b = Foe("bandit", 1000);
-        for (var i = 0; i < 3; i++) { var s = f.StartSwing()!; if (i < 2) { f.SwingLands(a); f.SwingLands(b); } else { f.SwingLands(a); f.SwingLands(a); f.SwingLands(b); } f.Advance(s.Seconds + 1e-6); }
+        for (var i = 0; i < 3; i++) { var s = f.StartSwing()!; f.SwingLands(a); f.SwingLands(b); f.Advance(s.Seconds + 1e-6); }   // no blow of a chain is a heavy one
+        f.StartHeavy(); var heavy = f.LetHeavyGo()!; f.SwingLands(a); f.SwingLands(a); f.SwingLands(b); f.Advance(heavy.Seconds + 1e-6);
         Assert.Equal(2, f.Life.Counter(LiveCounters.HeavyHits)); Assert.Equal(2, f.Life.DistinctCount(LiveCounters.HeavyTargets));
         Assert.Equal((2, 50), f.Toward(skill));
         f.Life.Counters[LiveCounters.HeavyHits] = 50; Assert.Equal((2, 5), f.Toward(skill)); Assert.False(LifeEngine.RuleHolds(f.Life, skill.Unlock, skill));
