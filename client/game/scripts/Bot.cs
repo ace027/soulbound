@@ -20,10 +20,12 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
 
     /// <summary>It goes around a creature that prepares a blow, to the weak spot it sees.</summary>
     public bool Flanks { get; set; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--flanks") >= 0;
+    /// <summary>It goes the same way without seeing the weak spot, to tell what the skill does from what walking does.</summary>
+    public bool Circles { get; set; } = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--circles") >= 0;
     private float _circles;
     private Vector3? Around(Player me, LiveCombat fight, Creature foe)
     {
-        if (!Flanks || !fight.Powers.SeesWeakSpots || (_circles += 1 / 60f) > 1) return null;   // a second at most for each blow: some turn as fast as it runs
+        if (!Circles && !(Flanks && fight.Powers.SeesWeakSpots) || (_circles += 1 / 60f) > 1) return null;   // a second at most for each blow: some turn as fast as it runs
         var (creature, clock) = fight.TellsApart!(foe.Foe); var off = ((WeakSpots.At(fight.Life.Content.Config.Assumed.Senses, creature, clock, out _) - foe.AroundFace(me.Position)) % 360 + 540) % 360 - 180; if (Mathf.Abs(off) <= 30) return null;
         var from = me.Position - foe.Position; from.Y = 0; var way = from.Normalized().Rotated(Vector3.Up, 1.57f); var turned = foe.AroundFace(me.Position + way * 0.2f) - foe.AroundFace(me.Position); if (Mathf.Abs(turned) > 180) turned = -turned; return Mathf.Sign(turned) == Mathf.Sign((float)off) ? way : -way;
     }
