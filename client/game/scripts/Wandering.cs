@@ -33,6 +33,9 @@ public partial class Main
     private void CloseMap() { _map?.QueueFree(); _map = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
     private void MapInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape or Key.M } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B or JoyButton.Start }) { GetViewport().SetInputAsHandled(); CloseMap(); } }
 
+    /// <summary>Tells the fight which land, danger and aether are here. A life that comes back has to know it from its first moment on.</summary>
+    private void KnowTheLand() { if (_where is null || _den is not null) return; var (x, z) = _world.Wide!.There(_player.Position.X, _player.Position.Z); if (_where.Ashore(x, z)) _fight.Enter(_where.At(x, z)); }
+
     private readonly Dictionary<string, Task<double>> _highest = [];
 
     /// <summary>For Featherstep: whether the player stands on the highest place of this land that a path leads to. Finding that place takes a moment, so it is looked for beside the game, once for each land.</summary>
@@ -47,7 +50,7 @@ public partial class Main
         if (_den is not null) { _whereIn = 0; return; } if (Dungeon.Under(_player.Position)) { _hud.Place(Ui.Word(_content, "place.sunfields_dungeon")); _whereIn = 0; return; }
         if ((_whereIn -= dt) > 0) return; _whereIn = LookForPlacesEvery;
         if (_where is null) { _hud.Place(Areas.NameOf(_content, _fight.Region.Id)); return; }
-        var (x, z) = _world.Wide!.There(_player.Position.X, _player.Position.Z); _inATown = _where.InTown(x, z); if (_where.Ashore(x, z)) _fight.Enter(_where.At(x, z)); if (_fallen is not null) return; if (_fight.Holds("featherstep")) StandsHigh(x, z);
+        var (x, z) = _world.Wide!.There(_player.Position.X, _player.Position.Z); _inATown = _where.InTown(x, z); KnowTheLand(); if (_fallen is not null) return; if (_fight.Holds("featherstep")) StandsHigh(x, z);
         foreach (var place in _where.FoundFrom(x, z))
         {
             if (_fight.Found(place)) continue; if (_named.Add(place.Id)) _hud.Notice("place.found", Areas.PlaceName(_content, place.Id), Areas.NameOf(_content, place.Land));
