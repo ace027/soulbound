@@ -53,7 +53,7 @@
     {"id": "fair_winds", "number": 550, "group": "fate", "rarity": "common", "waits": "meetings on the road", "deed": {"times": 10}},
     {"id": "slow_hourglass", "number": 551, "group": "fate", "rarity": "common", "playable": true, "values": {"good": 0.3, "bad": 0.15}, "deed": {"times": 20, "foe": true}, "awakenedValues": {"given": 0.3}},
     {"id": "second_chance", "number": 552, "group": "fate", "rarity": "common", "playable": true, "values": {"perDay": 1}, "deed": {"times": 10}, "awakenedValues": {"perDay": 3}},
-    {"id": "crossroads", "number": 553, "group": "fate", "rarity": "rare", "deed": {"times": 15}},
+    {"id": "crossroads", "number": 553, "group": "fate", "rarity": "rare", "playable": true, "deed": {"times": 15}},
     {"id": "rewind", "number": 554, "group": "fate", "rarity": "rare", "active": true, "playable": true, "values": {"seconds": 4}, "deed": {"times": 10, "values": {"gaveBack": 0.25}}},
     {"id": "loaded_dice", "number": 555, "group": "fate", "rarity": "fabled", "active": true, "playable": true, "values": {"perDay": 1}, "deed": {"times": 10}, "awakenedValues": {"perDay": 2}},
     {"id": "silver_tongue", "number": 556, "group": "bonds", "rarity": "common", "playable": true, "values": {"regard": 3}, "deed": {"times": 10}, "awakenedValues": {"perDay": 1}},
