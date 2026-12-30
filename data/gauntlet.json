@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "_comment": "Generated Content and Skill Interactions tabs: what a skill has to pass before anybody can earn it. First values, not yet played. The hard caps stand in general-skills.json. Only Gauntlet.cs, SkillTraits.cs, Sparring.cs, Interactions.cs and Proposals.cs read them; nothing in the played game or the simulator does. Raise validatorVersion whenever a number or a rule of the checks changes: every generated skill keeps the version that let it in.",
-  "validatorVersion": 3,
+  "validatorVersion": 4,
   "bandPlayed": false,
   "triggers": { "leastGapSeconds": 0.5, "gapSeconds": 5 },
   "convertBackSeconds": 10,

@@ -44,7 +44,7 @@ Keep a list of what the spec doesn't say. It goes into the pull request.
 
 In a `.now` text, `{heal}` is the number called `heal` in the skill's block, `{heal%}` is the same as a percentage, and `{price}` is what it costs. So a card can't say something else than the game does. Every number a player should know belongs in it, and so does any part of the catalog's effect that isn't built.
 
-If the skill's number, power, cost and price are all that changes, stop here: an active skill with `power` and the tag `melee` is already a strike that staggers. Its block can hold `seconds`, `staggers` (0 or 1) and `ignoresArmor` (0 or 1).
+If the skill's number, power, cost and price are all that changes, stop here: an active skill with `power` and the tag `melee` is already a strike that staggers, for a shorter time whenever it is repeated on the same foe. Its block can hold `seconds`, `staggers` (0 or 1) and `ignoresArmor` (0 or 1).
 
 A skill that costs motes goes into `skills.magic.game.json`, also when it isn't a bolt. Its price is 1 + 0.9 × power motes, never under 4.
 
