@@ -7,7 +7,7 @@ namespace Soulbound.Rules;
 public static class SavedLife
 {
     /// <summary>Raise this when the layout changes, and keep reading the older ones.</summary>
-    public const byte Format = 18;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things
+    public const byte Format = 19;   // 2 added the birthright and titles, 3 the forms taken, 4 the spell being learned, 5 the order of the skill bar, 6 what the life carries and wears, 7 what people remember, 8 where the life stands with the factions, and its karma, 9 the last meal, work begun and what was drunk against the land's dangers, 10 the quests it holds and has done, and its lessons, 11 its beasts, 12 the wrongs it hasn't made right and the people it has lost, 13 those who take their places and bounty patrols, 15 the world it is lived in, 16 what skills have grown into, 17 the general skills that world knows and what skills have to remember, 18 what was put into its things, 19 its oaths and what its birthright remembers
 
     public static void Write(LifeState l, BinaryWriter w)
     {
@@ -48,6 +48,7 @@ public static class SavedLife
         w.Write(l.World?.Skills is not null); if (l.World?.Skills is { } k) { w.Write(k.A); w.Write(k.B); w.Write(k.C); w.Write(k.D); }
         var kept = l.SkillRecord; Write(w, kept.UsedOn); w.Write(kept.Skipped); Write(w, kept.Spent); w.Write(kept.Grown); w.Write(kept.Souls); w.Write(kept.Wound); w.Write(kept.Tomes); w.Write(kept.Hoard); w.Write(kept.Shifted); w.Write(kept.Dose); Write(w, kept.Has); Write(w, kept.Absorbed); Write(w, kept.Copies);
         Write(w, l.LearnedOn);
+        var story = Keeper.Save(l.Content, Format, k => SavedStory.Keep(k, l)); w.Write(story.Length); w.Write(story);
     }
 
     private static void Write(BinaryWriter w, Dictionary<string, double> d) { w.Write(d.Count); foreach (var (name, v) in d) { w.Write(name); w.Write(v); } }
@@ -86,7 +87,7 @@ public static class SavedLife
 
     public static LifeState Read(ContentSet c, BinaryReader r)
     {
-        var l = Read(c, r, out var format); if (format < 16) Remembers(l); return l;
+        var l = Read(c, r, out var format); if (format < 16) Remembers(l); if (format < 19) Titles.Remember(l); return l;
     }
 
     /// <summary>A life from before it was written down what a skill grew into: whatever it earned and holds no more, while it holds what that grows into, was spent for it.</summary>
@@ -166,6 +167,8 @@ public static class SavedLife
         void Days(Dictionary<string, int> days) { for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadString(); days[id] = r.ReadInt32(); } }
         var kept = l.SkillRecord; Days(kept.UsedOn); kept.Skipped = r.ReadDouble(); Fill(kept.Spent); kept.Grown = r.ReadDouble(); kept.Souls = r.ReadInt32(); kept.Wound = r.ReadDouble(); kept.Tomes = r.ReadInt32(); kept.Hoard = r.ReadDouble(); kept.Shifted = r.ReadBoolean(); kept.Dose = r.ReadBoolean(); Fill(kept.Has); Fill(kept.Absorbed); Fill(kept.Copies);
         Days(l.LearnedOn);
+        if (format < 19) return l;
+        Keeper.Load(c, r.ReadBytes(r.ReadInt32()), format, k => SavedStory.Keep(k, l));
         return l;
     }
 

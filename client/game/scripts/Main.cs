@@ -405,7 +405,6 @@ public partial class Main : Node3D
         foreach (var skill in end.NewSkills) { _hud.Earned(skill); GD.Print($"Earned {skill} after {_fights} fights, {_fight.Life.Counter(Counters.BlocksMade):0} blocks, {_fight.Time:0} seconds."); }
         foreach (var skill in end.EvolvedSkills) { var old = _fight.Life.Growth.UsedUp.First(u => u.Value.Into == skill).Key; _hud.Grew(old, skill); GD.Print($"{old} grew into {skill} after {_fights} fights."); }
         if (end.NewSkills.Count + end.EvolvedSkills.Count > 0) SayClash();
-        foreach (var title in end.NewTitles) { _hud.Titled(title); GD.Print($"Earned the title {title}."); }
     }
 
     // ---- death and rebirth ---------------------------------------------------------

@@ -459,7 +459,7 @@ public sealed partial class Mind
     public void LandsNow()
     {
         if (_one is not { } r) return; var reaches = _move.Reaches(MarkAt, MarkYaw, r.At) && r.Lift < 1.1f;
-        if (r.Fight.FoeStrikes(Foe, reaches, _move.Melee, meant: _prey is null) is not { } blow) return;
+        if (r.Fight.FoeStrikes(Foe, reaches, _move.Melee, meant: _prey is null, breath: _move.Breath) is not { } blow) return;
         // The mark is the same promise for everyone who stands in it.
         foreach (var b in Pets) if (b.InTheWay && _move.Reaches(MarkAt, MarkYaw, b.At) && r.Fight.Bitten(Foe, b.Beast) is > 0 and var hurt) _body.Mauls(b, hurt);
         if (!reaches && _prey is not null) return;

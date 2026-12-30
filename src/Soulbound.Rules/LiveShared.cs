@@ -66,7 +66,7 @@ public sealed partial class LiveCombat
         var fallen = Fallen; var level = Life.LifeLevel;
         var result = new FightResult { PlayerDamage = own, TotalDamage = own + others, FinalHp = LifeEngine.Derive(Life).MaxHp }; (foe.Spared ? result.Spared : result.Killed).Add(foe);
         var summary = Encounters.Apply(_c, Life, result, [foe], new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = players, OthersWord = othersWord ? [foe] : new HashSet<Foe>() }, 1, _rng);
-        summary.NewTitles.AddRange(Titles.AfterFight(Life, players > 1 ? [] : result.Killed, level)); summary.Loot.Add(part); summary.TooHeavy = Take(part);
+        Name(summary, Titles.AfterFight(Life, players > 1 ? [] : result.Killed, level)); Name(summary, Titles.Fought(Life, result.Killed)); summary.Loot.Add(part); summary.TooHeavy = Take(part);
         if (fallen) Life.Hp = 0;
         return summary;
     }
@@ -159,6 +159,7 @@ public sealed partial class LiveCombat
             case Said.Reaction: Reacted?.Invoke(foe, id); break;
             case Said.Burst: Burst?.Invoke(foe!, id, amount); break;
             case Said.Backlash: Backlashed?.Invoke(amount); break;
+            case Said.Titled: Titled?.Invoke(id); break;
         }
     }
 
@@ -168,14 +169,14 @@ public sealed partial class LiveCombat
         SkillStirred += id => told(Said.Skill, id, 0, null); GiftStirred += id => told(Said.Gift, id, 0, null); Struck += (foe, id) => told(Said.Effect, id, 0, foe); Harmed += (foe, id, damage) => told(Said.Harm, id, damage, foe);
         Healed += got => told(Said.Healed, "", got, null); Shielded += (saved, holds) => told(Said.Shield, "", holds ? saved : -saved, null); Fizzled += () => told(Said.CameApart, "", 0, null);
         Learned += skills => { foreach (var id in skills) told(Said.Learned, id, 0, null); }; EarnedInPeace += skills => { foreach (var id in skills) told(Said.Earned, id, 0, null); };
-        Reacted += (foe, id) => told(Said.Reaction, id, 0, foe); Burst += (foe, id, damage) => told(Said.Burst, id, damage, foe); Backlashed += damage => told(Said.Backlash, "", damage, null);
+        Reacted += (foe, id) => told(Said.Reaction, id, 0, foe); Burst += (foe, id, damage) => told(Said.Burst, id, damage, foe); Backlashed += damage => told(Said.Backlash, "", damage, null); Titled += id => told(Said.Titled, id, 0, null);
     }
 
     /// <summary>A mirror takes the place of the one before it: whoever listened to that one listens to this one from now on.</summary>
     public void Replace(LiveCombat before)
     {
         SkillStirred = before.SkillStirred; GiftStirred = before.GiftStirred; Struck = before.Struck; Harmed = before.Harmed; Healed = before.Healed; Shielded = before.Shielded; Fizzled = before.Fizzled; Learned = before.Learned; EarnedInPeace = before.EarnedInPeace;
-        Took = before.Took; Flared = before.Flared; Broke = before.Broke; Reacted = before.Reacted; Burst = before.Burst; Backlashed = before.Backlashed; Drowns = before.Drowns; LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
+        Took = before.Took; Flared = before.Flared; Broke = before.Broke; Reacted = before.Reacted; Burst = before.Burst; Backlashed = before.Backlashed; Titled = before.Titled; Drowns = before.Drowns; LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
     }
 
     /// <summary>Another player's Battle Cry gives this one heart as well. Two never add up.</summary>
@@ -191,4 +192,4 @@ public sealed partial class LiveCombat
 public readonly record struct Within(double Hp, double Will, double Motes, double Cry, double Shield, double Ward, double Borrowed, int Momentum, Foe? Striker, IReadOnlyList<(string Effect, double Seconds, Foe? By)> Ails);
 
 /// <summary>What a fight tells whoever shows it.</summary>
-public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned, Reaction, Burst, Backlash }
+public enum Said : byte { Skill, Gift, Effect, Harm, Healed, Shield, CameApart, Learned, Earned, Reaction, Burst, Backlash, Titled }

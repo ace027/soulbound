@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "_comment": "The launch titles of the Skill Catalog tab. Each bonus is the 5% that a title may give (spec.powerBudgets.passiveBonusCap). waits names the system that a title needs and the game does not have yet. In the played game only Giant Slayer and Monster Hunter are connected, with their damage; the rest are rules with tests. Words are in strings.en.json.",
+  "_comment": "The launch titles of the Skill Catalog tab. Each bonus is the 5% that a title may give (spec.powerBudgets.passiveBonusCap). waits names the system that a title needs and the game does not have yet. Everything a fight or a standing earns is connected in the played game, and so are the bonuses against foes, their blows and breath, their materials and standing. Faster, willOutnumbered, hints and oaths wait for the step that lets somebody earn those titles. Words are in strings.en.json.",
   "titles": [
     {"id": "giant_slayer", "number": 110, "earnedBy": {"soloLevelsAbove": 3}, "bonus": {"against": "higher_level"}},
     {"id": "monster_hunter", "number": 111, "earnedBy": {"kinds": 6, "tag": "beast"}, "bonus": {"against": "beast", "loot": "beast"}},
