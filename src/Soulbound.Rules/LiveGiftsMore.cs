@@ -87,7 +87,7 @@ public sealed partial class LiveCombat
     {
         if (Holds("slow_hourglass") && _goodAtEnd >= Several) { PracticeGift(); GiftDid("slow_hourglass", foe: foes.MaxBy(f => f.Level)); }
         if (_result.HitBy.Count == 0) foreach (var foe in _shotDown.Where(foes.Contains)) GiftDid("steady_hands", foe: foe);
-        GiftWonByMagic(foes);
+        GiftWonByMagic(foes); GiftWonTogether(foes);
     }
 
     private void KeepMoreGifts(Keeper k) { k.All(_shotDown, k.Who); _piercedAt = k.It(_piercedAt); _goodAtEnd = k.It(_goodAtEnd); Gifts.Keep(k); DiceFor = (LuckFor)k.It((byte)DiceFor); }

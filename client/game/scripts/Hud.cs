@@ -213,6 +213,8 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>What stands beside the birthright's key.</summary>
+    /// <summary>The orders to pick from, while the birthright's key is held. Else nothing.</summary>
+    internal string Orders { get; set; } = "";
     internal string GiftKey => _giftKey.Text;
     private void ShowGift(LiveCombat fight)
     {
@@ -220,6 +222,7 @@ public partial class Hud : CanvasLayer
         {
             var wait = Math.Ceiling(fight.GiftReadyIn); var back = Math.Ceiling(fight.AnchorSecondsLeft);
             _giftKey.Text = !gift.Active ? Ui("birth.passive") : gift.Id == "spell_thief" ? fight.StolenSpell is { } bolt ? Ui(fight.StolenSecondsLeft > 0 ? "gift.steal" : "gift.steal_kept", _content.Name("skill", bolt.Id), $"{Math.Ceiling(fight.StolenSecondsLeft):0}") : Ui("gift.steal_none") : gift.Id == "loaded_dice" ? Ui(fight.Gifts.UsesLeft > 0 ? $"gift.dice_{fight.DiceFor}" : "gift.dice_done") : back > 0 ? Ui("gift.anchor_left", back) : fight.GiftCharges > 1 && fight.GiftChargesReady > 0 ? Ui("gift.charges", fight.GiftChargesReady) : wait > 0 ? Ui("gift.wait", wait) : Ui("birth.key");
+            if (Orders != "") _giftKey.Text = Orders;
             _giftName.Modulate = gift.Active && wait > 0 && back <= 0 ? Dim : Gold;
         }
         var lasting = fight.HandsSecondsLeft > 0 ? Ui("gift.hands_left", $"{Math.Ceiling(fight.HandsSecondsLeft):0}") : fight.CrySecondsLeft > 0 ? Ui("skill.cry_left", $"{Math.Ceiling(fight.CrySecondsLeft):0}") : fight.Borrowing ? Ui("gift.borrowed_left", FallenScreen.Clock(fight.BorrowedSecondsLeft)) : fight.DuelWith is not null ? Ui("gift.duel_left", FallenScreen.Clock(fight.DuelSecondsLeft)) : "";

@@ -4,7 +4,7 @@
     dotnet build -c Release server/played-server; dotnet build client/game
     python3 server/played-server/run-errands-test.py --godot godot
 
-One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge, and one carves a practice rune. Two others go for the same plant in the wild, once a common one and once a rare one. Two talk to the same person at once, and change what is on their skill bars. It takes about four minutes. Everything listens on this machine only.
+One player buys, sells, wears, lays down, takes up and cooks in the town. Another sets a spell into their weapon at the forge, and one carves a practice rune. Two others go for the same plant in the wild, once a common one and once a rare one. Two walk through the doors of a Threshold, and one comes when a Commander's Voice calls. Two talk to the same person at once, and change what is on their skill bars. It takes about four minutes. Everything listens on this machine only.
 """
 import argparse, subprocess, sys, tempfile, threading
 from pathlib import Path
@@ -35,7 +35,9 @@ tasks = [("town", args.port, "31.2,249.5", [("Ada", "human", "town")], 150, "--a
          ("field", args.port + 1, "-74,101", [("Brom", "elf", "field"), ("Cleo", "dwarf", "field")], 45),
          ("forge", args.port + 12, "22.5,234.8", [("Uma", "human", "forge")], 215, "--also", "held:frost_bolt,ember_bolt,shard,ready:power_strike"),
          ("talk", args.port + 2, "20,238", [("Dana", "human", "talk"), ("Egon", "elf", "talk")], 60, "--also", "ember_bolt,power_strike,iron"),
-         ("runes", args.port + 3, "15,228", [("Runa", "human", "runes")], 205, "--also", "took:runesmith,oak,shard")]
+         ("runes", args.port + 3, "15,228", [("Runa", "human", "runes")], 205, "--also", "took:runesmith,oak,shard"),
+         ("doors", args.port + 4, "-74,101", [("Dora", "human", "opens"), ("Finn", "elf", "follows")], 60, "--also", "threshold"),
+         ("orders", args.port + 5, "-74,101", [("Cora", "human", "calls"), ("Gil", "elf", "comes")], 45, "--also", "commanders_voice")]
 threads = [threading.Thread(target=errand, args=t) for t in tasks if not args.only or t[0] in args.only.split(",")]
 for t in threads: t.start()
 for t in threads: t.join()

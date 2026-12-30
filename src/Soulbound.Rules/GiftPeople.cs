@@ -19,6 +19,8 @@ public sealed partial class GiftPowers
 
     private double _doorsAt = double.NegativeInfinity;
     private bool Hunted => life.Patrol is not null || Patrols.Hunter(life) is not null;
+    /// <summary>Not while there is a bounty on it.</summary>
+    public bool MayOpenDoors => Is("threshold") && !Hunted;
     private double DoorSeconds => gift.Record.Awakened ? Strong("seconds") : V("seconds");
     private bool DoorsReady(double now) => Is("threshold") && !Hunted && now >= _doorsAt + V("waitSeconds");
 

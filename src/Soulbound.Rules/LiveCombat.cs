@@ -148,7 +148,7 @@ public sealed partial class LiveCombat
         if (physical) damage *= Outfit.Edge(Life) + Imbuing.Adds(Life, Imbuing.Blows);
         if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
-        damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * _own.Deals(Status) * Adds(foe, physical);
+        damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * (lingers ? MoraleDealt : Heeds(foe, MoraleDealt)) * _own.Deals(Status) * Adds(foe, physical);
         if (JustGaveUp(foe) || OthersDecide(foe)) return 0;
         if (!lingers) { damage *= Critical(foe, critical, shot, physical ? offFace : null); CountCritical(foe, physical, offFace); FindsOut(foe, true); }
         if (!lingers) DoesHarm(); if (physical) GiftOtherwise();
@@ -358,7 +358,7 @@ public sealed partial class LiveCombat
     {
         var low = Life.Hp / LifeEngine.Derive(Life).MaxHp < Spec.Will.LowHpThreshold ? Spec.Will.LowHpMultiplier : 1;
         var touched = LifeEngine.IsDriftTouched(Life) ? Live.DriftTouchedWillMultiplier : 1;
-        Will = Math.Min(MaxWill, Will + amount * low * touched);
+        Will = Math.Min(MaxWill, Will + amount * low * touched * Kindred);
     }
 
     private double Variance() => 1 + (_rng.NextDouble() * 2 - 1) * Assumed.DamageVariance;

@@ -132,7 +132,7 @@ internal sealed class Newborn
     private readonly FirstBirth _birth;
     private readonly SavedLuck _luck;
 
-    public Newborn(ContentSet content, SoulRecord soul, ulong luck, byte[]? drawn) { _content = content; _soul = soul; _birth = new(content, soul); _luck = new(luck); if (drawn is not null) SavedDraw.Again(content, drawn, _birth, _luck); }
+    public Newborn(ContentSet content, SoulRecord soul, ulong luck, byte[]? drawn) { _content = content; _soul = soul; _birth = new(content, soul) { Others = true }; _luck = new(luck); if (drawn is not null) SavedDraw.Again(content, drawn, _birth, _luck); }
 
     public Dealt? Dealt => _birth.Deal is { } deal ? Played.Dealt.Of(_birth.Race!, deal) : null;
 

@@ -84,19 +84,19 @@ public partial class Main
         LooseTies(); ShowTraps(); ShowGround(dt); StepWays();
         var me = link.Me; if (me is { } mine) { if (mine.Health <= 0 && !_player.Down) _player.Collapse(); else if (mine.Health > 0 && _player.Down && _toldFallen) { _toldFallen = false; RiseTogether(); } }
         for (var i = 0; i < _creatures.Count; i++) _creatures[i].Follow(link.Beasts[i], link.Time, dt); SeeEffects(); StepReactions();
-        ShowPartners(dt); var other = Nearest(fallen: true);
+        ShowPartners(dt); var other = Nearest(fallen: true); if (!CanHelp(other) && _link!.Others.FirstOrDefault(CanMend) is { Name: not null } hurt) other = hurt; var mends = CanMend(other);
 
-        var want = _errand is { } errand ? errand() : _bot is null ? Unless(Read()) : Hikes(dt) ?? Throws(Staged(Together(_bot.Think(_player, _creatures, _fight), other), other)); if (_bot is not null && _errand is null && _becoming is null && _fight.CanEvolve) want.Evolve = MayEvolve; OnlyWhatWorks(ref want); if (Asked("--only") is { } spell && want.Skill > 0) want.Skill = _fight.SkillBar.ToList().IndexOf(spell) + 1; var near = CanHelp(other); var mercy = near || _player.Down ? null : KneelsHere(); var trap = near || mercy is not null || _player.Down ? null : (OfferPile(fits: true) ?? OfferTrap() ?? OfferGround() ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferPile(fits: false)); if (_bag is not null) _bag.Step(dt); _craft?.Step(dt); if (_bag is null && want.Bag) OpenBag(); StepFolkTogether(dt); if (_bag is not null || _craft is not null || _talk is not null || _skills is not null || _weaving is not null || StepEvolutionTogether(dt)) want = new Intent { Aim = want.Aim }; if (mercy is not null) _hud.Offer("spare.key", NameOf(mercy)); else if (trap is { } lies) _hud.Offer(lies.Word, lies.Word switch { "talk.key" => _near!.Called, "quest.key" => _questOffer, _ => _offered }); else if (!near && LooksForFood(dt, want)) _hud.Offer("gather.forage"); else _hud.Offer(near ? "together.help" : null, near ? other.Name! : "");
+        var want = _errand is { } errand ? errand() : _bot is null ? Unless(Read()) : Hikes(dt) ?? Throws(Staged(Together(_bot.Think(_player, _creatures, _fight), other), other)); if (_bot is not null && _errand is null && _becoming is null && _fight.CanEvolve) want.Evolve = MayEvolve; OnlyWhatWorks(ref want); if (Asked("--only") is { } spell && want.Skill > 0) want.Skill = _fight.SkillBar.ToList().IndexOf(spell) + 1; var near = mends || CanHelp(other); var mercy = near || _player.Down ? null : KneelsHere(); var trap = near || mercy is not null || _player.Down ? null : (OfferPile(fits: true) ?? OfferTrap() ?? OfferGround() ?? OfferTalk() ?? OfferStation() ?? OfferStall() ?? OfferPile(fits: false)); if (_bag is not null) _bag.Step(dt); _craft?.Step(dt); if (_bag is null && want.Bag) OpenBag(); StepFolkTogether(dt); if (_bag is not null || _craft is not null || _talk is not null || _skills is not null || _weaving is not null || StepEvolutionTogether(dt)) want = new Intent { Aim = want.Aim }; if (mercy is not null) _hud.Offer("spare.key", NameOf(mercy)); else if (trap is { } lies) _hud.Offer(lies.Word, lies.Word switch { "talk.key" => _near!.Called, "quest.key" => _questOffer, _ => _offered }); else if (!near && LooksForFood(dt, want)) _hud.Offer("gather.forage"); else _hud.Offer(near ? mends ? "together.mend" : "together.help" : null, near ? other.Name! : "");
         if (_helping >= 0) { if (link.Time > _helpUntil || !near || want.Attack || want.Dodge || want.Jump || want.Guard || want.Skill > 0 || want.Move.LengthSquared() > 0.01f && _bot is null) _helping = -1; else want = new Intent { Aim = want.Aim }; }
-        else if (near && want.Use) { link.Press(Press.Help, other.Number); _helping = other.Number; _helpUntil = link.Time + Fighter.HelpSeconds + 0.5; want = new Intent { Aim = want.Aim }; }
+        else if (near && want.Use) { link.Press(Press.Help, other.Number); _helping = other.Number; _helpUntil = link.Time + (mends ? _fight.Gifts.MendSeconds : Fighter.HelpSeconds) + 0.5; want = new Intent { Aim = want.Aim }; }
         else if (mercy is not null && want.Use) { link.Press(Press.Spare, _creatures.IndexOf(mercy)); _mercyAt = link.Time; want.Use = false; }
         else if (trap is { } here && want.Use) { here.Use(); want.Use = false; }
         var free = !_player.Attacking && !_player.Busy && !_player.Down && !_fight.Guarding && !_fight.Dodging && _fight.CurrentSwing is null && _fight.CurrentTechnique is null && _fight.Taking is null; var may = free && (want.Attack && !want.Dodge && want.Skill == 0 && (_player.Grounded || _fight.Afloat) || want.Move.LengthSquared() > 0.25f && !want.Attack && !want.Guard && want.Skill == 0); var was = _player.Position;
         if (dt > 0)
         {
-            if (_bot is not null && _fight.Gift is { Active: true } && link.Time > _botGiftAt) { want.Gift = true; _botGiftAt = link.Time + 5; }
-            if (want.Gift && !_player.Down && _helping < 0) _gifts.Press(want.Move);
-            WatchCharges(); _fight.Dim = _world.Dim(_player.Position); if (_change is null) _player.Step(dt, want); _bolts.Step(dt); _gifts.Step(dt); StepDangers(dt); StepWater(dt); if (may) { _asked++; if (want.Attack ? _player.Attacking : _player.Speed > 0) _answered++; else GD.Print($"Not at once at {link.Time:0.00} s: {(want.Attack ? "a swing" : "a step")}, {(_player.Position - was).Length():0.00} m, will {_fight.Will:0}, server says {link.Me?.Doing}"); }
+            if (_bot is not null && _errand is null && _fight.Gift is { Active: true } && link.Time > _botGiftAt) { want.Gift = true; _botGiftAt = link.Time + 5; }
+            PickOrder(ref want); if (want.Gift && !_player.Down && _helping < 0) { if (_fight.Gift?.Id == "threshold") OpenDoors(); else _gifts.Press(want.Move); }
+            WatchCharges(); _fight.Dim = _world.Dim(_player.Position); if (_change is null) { _player.Step(dt, want); StepDoors(); } _bolts.Step(dt); _gifts.Step(dt); StepDangers(dt); StepWater(dt); if (may) { _asked++; if (want.Attack ? _player.Attacking : _player.Speed > 0) _answered++; else GD.Print($"Not at once at {link.Time:0.00} s: {(want.Attack ? "a swing" : "a step")}, {(_player.Position - was).Length():0.00} m, will {_fight.Will:0}, server says {link.Me?.Doing}"); }
             if (_player.Arrives) _swungAt.Enqueue(link.Time);
             link.Stand(new(_player.Position.X, _player.Position.Z), _player.Yaw, _player.Arrives, _player.Position.Y, _player.Grounded || _fight.Afloat);
         }
@@ -136,7 +136,7 @@ public partial class Main
     /// <summary>The nearest other player who has fallen, or who stands. If there is none like that, the nearest of the others. Without a name if nobody is in sight.</summary>
     private FighterView Nearest(bool fallen) => _link!.Others.OrderBy(f => f.Health <= 0 != fallen).ThenBy(f => new Vector2(f.At.X - _player.Position.X, f.At.Y - _player.Position.Z).LengthSquared()).FirstOrDefault();
 
-    private bool CanHelp(FighterView other) => other.Name is not null && other.Health <= 0 && !_player.Down && _link!.Own.Potions > 0 && new Vector2(other.At.X - _player.Position.X, other.At.Y - _player.Position.Z).Length() < Fighter.HelpMeters - 0.1f;
+    private bool CanHelp(FighterView other) => other.Name is not null && other.Health <= 0 && !_player.Down && _link!.Own.Potions > 0 && Near(other);
 
     private double _mercyAt = -1;
     private int _mercies;
@@ -247,6 +247,8 @@ public partial class Main
             case EventKind.Stopped: OnStopped(e); break;
             case EventKind.Learned: OnGained(new EncounterSummary { LevelsGained = e.Who }); SayLearned(e.Text); break;
             case EventKind.Calls: OnCalls(e); break;
+            case EventKind.Order: OnOrder(e); break;
+            case EventKind.Doors: OnDoors(e); break;
             case EventKind.Refused: RefuseChange(e.Who); break;
             case EventKind.Raised: _raised++; _hud.Notice(e.Who == _link!.You ? "together.raised" : "together.raised_them", _link!.NameOf(e.Who)); break;
         }

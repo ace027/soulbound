@@ -565,6 +565,14 @@ public partial class Player : Actor
     /// <summary>Cross up to this many meters at once, through creatures but never through anything solid. False if there is no room to go at least a little way.</summary>
     public bool Blink(Vector3 way, float meters, float least)
     {
+        var at = Spot(way, meters); if (((at - Position) with { Y = 0 }).Length() < least) return false;
+        Yaw = YawTo(way); Carry(at);
+        return true;
+    }
+
+    /// <summary>How far the ground lets a body go in one direction, up to so many meters.</summary>
+    internal Vector3 Spot(Vector3 way, float meters)
+    {
         const float step = 0.25f; var at = Position; var grounded = _grounded;
         for (var gone = 0f; gone < meters; gone += step)
         {
@@ -572,9 +580,7 @@ public partial class Player : Actor
             if (grounded && _feet.Floor < at.Y - 0.45f) grounded = false; else if (grounded) next.Y = _feet.Floor;
             at = next;
         }
-        if (((at - Position) with { Y = 0 }).Length() < least) return false;
-        Yaw = YawTo(way); Carry(at);
-        return true;
+        return at;
     }
 
     /// <summary>One step on foot from a place, for the tests.</summary>

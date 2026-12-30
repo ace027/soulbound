@@ -175,10 +175,10 @@ var best = !Reputation.TownOpen(_fight.Life) || Gap(shrine) <= Gap(town) - Land.
         return use;
     }
 
-    private void Say(string word, Color? color = null) => _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word($"gift.{word}"), color ?? new Color("d5def2"), 0.45f);
+    internal void Say(string word, Color? color = null) => _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word($"gift.{word}"), color ?? new Color("d5def2"), 0.45f);
 
     /// <summary>The creature the player is looking at: near the middle of the view, in reach, and with nothing solid between. A mimic that still looks like a chest is no creature yet.</summary>
-    private Creature? Meant(float within)
+    internal Creature? Meant(float within)
     {
         Creature? best = null; var least = 45f;
         foreach (var c in _creatures)
