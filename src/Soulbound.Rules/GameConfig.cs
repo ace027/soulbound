@@ -562,6 +562,8 @@ public sealed class TrialsAssumed
     public bool GrowthNeedsRank { get; set; }
     /// <summary>A skill that grew into another keeps counting for its rank and can't be earned again, as in the played game.</summary>
     public bool GrowthKeepsRank { get; set; }
+    /// <summary>The old fault, for the "before" side of run 39: the region didn't count for how new a use of a skill is.</summary>
+    public bool MasteryForgetsRegion { get; set; }
     /// <summary>The simulator without the Anchor, for the "before" side of run 37: a spirit without Resonance is dead, or an ally revives it.</summary>
     public bool SpiritsHaveNoAnchor { get; set; }
 }
