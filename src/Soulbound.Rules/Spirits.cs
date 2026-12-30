@@ -21,6 +21,8 @@ public sealed class SpiritSpec
     /// <summary>What each dispersal costs the Anchor, as a share of its health, at a shrine too, and the in-game days without one after which it is whole again. When the last of it goes, the life ends.</summary>
     public double AnchorLosesEachTime { get; set; }
     public double AnchorMendsDays { get; set; }
+    /// <summary>The most that a cast of its own gives back to it, as a share of what that cast took from it.</summary>
+    public double CastGivesBack { get; set; }
     /// <summary>The kinds of echo, and the tags that eating one feeds.</summary>
     public Dictionary<string, string[]> Echoes { get; set; } = [];
     /// <summary>From this Manifestation on it can take over things and creatures.</summary>
@@ -138,8 +140,12 @@ public sealed class SpiritBody(LifeState life, RacePowers powers, SpiritRecord r
         if (burns) taken *= powers.Body.IronTaken!.Value; if (physical && !pierces && !burns) taken *= Band.PhysicalTaken; Give(-taken); return taken;
     }
 
-    /// <summary>It pays for a spell or an art: as much Resonance as anyone pays motes. The last of it can't be spent.</summary>
-    public bool Pays(double cost) { if (record.Resonance <= cost || !Touches) return false; record.Resonance -= cost; return true; }
+    /// <summary>
+    /// It pays for a spell or an art: as much Resonance as anyone pays motes. The last of it can't be spent, and then this is null.
+    /// Whatever that cast heals of its own caster has to go through what this returns, never through <see cref="Give"/>. What it heals of others stays whole.
+    /// </summary>
+    public SpiritCast? Casts(double cost) { if (record.Resonance <= cost || !Touches) return null; record.Resonance -= cost; return new(this, cost * Rules.CastGivesBack); }
+    /// <summary>Resonance that comes from anything but a cast of its own: an echo, the soil, somebody else's healing.</summary>
     public void Give(double resonance) => record.Resonance = Math.Clamp(record.Resonance + resonance, 0, Most);
 
     private double Now => life.ClockMinutes - powers.Record.Skipped;
@@ -168,6 +174,22 @@ public sealed class SpiritBody(LifeState life, RacePowers powers, SpiritRecord r
     internal static bool MayTake(Foe foe, string[] tiers, double below, bool asleep) => foe is { Alive: true, GaveUp: false, Person: null } && !foe.Def.IsBoss && tiers.Contains(foe.Def.Tier) && (asleep || foe.Hp < below * foe.MaxHp);
     /// <summary>The spirit steps out of a body it had taken.</summary>
     public void StepsOut() { if (powers.Skills.Select(s => s.Possesses).OfType<RacePossesses>().FirstOrDefault() is { } p) record.Resonance *= 1 - p.Costs; }
+}
+
+/// <summary>
+/// One cast that a spirit has paid for, with what it may still give back. A spirit pays with its own health, so without this a healing art would feed itself.
+/// Keep it for as long as the cast works: a patch of ground, a drain from many foes and a second pulse all share one limit.
+/// </summary>
+public sealed class SpiritCast(SpiritBody body, double most)
+{
+    /// <summary>What it may still give back.</summary>
+    public double Left { get; private set; } = most;
+    /// <summary>The cast heals its own caster by so much.</summary>
+    /// <returns>What of it arrived.</returns>
+    public double Heals(double amount)
+    {
+        if (body.Dispersed) return 0; var before = body.Record.Resonance; body.Give(Math.Clamp(amount, 0, Left)); var got = body.Record.Resonance - before; Left -= got; return got;
+    }
 }
 
 /// <summary>Resonance each second while it stands rooted in soil, in peace and in a fight. Moving ends it.</summary>
