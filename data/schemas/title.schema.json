@@ -44,20 +44,63 @@
               },
               "tag": {
                 "type": "string"
+              },
+              "boss": {
+                "type": "string"
+              },
+              "family": {
+                "type": "string"
+              },
+              "kills": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "honoredBy": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "by": {
+                "type": "string"
               }
             }
           },
           "bonus": {
             "type": "object",
-            "required": [
-              "against"
-            ],
             "additionalProperties": false,
             "properties": {
               "against": {
                 "type": "string"
+              },
+              "resists": {
+                "type": "string"
+              },
+              "loot": {
+                "type": "string"
+              },
+              "faster": {
+                "enum": [
+                  "water",
+                  "night"
+                ]
+              },
+              "willOutnumbered": {
+                "const": true
+              },
+              "standing": {
+                "const": true
+              },
+              "hints": {
+                "const": true
+              },
+              "oaths": {
+                "const": true
               }
-            }
+            },
+            "minProperties": 1
+          },
+          "waits": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
