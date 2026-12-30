@@ -31,7 +31,7 @@ public sealed class Country
         foreach (var f in _region.Fighters)
         {
             if (!f.Here || Map.Under(f.At)) continue; Enters(f); if (f.Fight.Fallen) continue; var (x, z) = _land.There(f.At.X, f.At.Y);
-            foreach (var place in Where.FoundFrom(x, z)) if (f.Fight.Discover(place) is { } gained) { _region.Grounds.Taught(f, gained); _region.Tell(f, new Event(EventKind.Life, 0)); }
+            foreach (var place in Where.FoundFrom(x, z)) if (f.Fight.Discover(place) is { } gained) { if (Where.Hints(place)) f.Fight.FoundTheWay(); _region.Grounds.Taught(f, gained); _region.Tell(f, new Event(EventKind.Life, 0)); }
         }
     }
 }
