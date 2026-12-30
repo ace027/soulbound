@@ -98,7 +98,7 @@ public class SoulQuestTests
         var soul = new Soul(); for (var i = 0; i < 20; i++) SoulQuests.Note(soul.Story, SoulTally.Apprentices, "one friend"); Assert.Equal(1, soul.At("teacher_of_many"));
         for (var i = 0; i < 9; i++) SoulQuests.Note(soul.Story, SoulTally.Apprentices, $"friend {i}"); for (ulong world = 1; world < 4; world++) SoulQuests.Note(soul.Story, SoulTally.Led, $"{world}"); SoulQuests.Note(soul.Story, SoulTally.Echoes, times: 5);
         Assert.Equal(["kingmaker_of_ages", "remembered", "teacher_of_many"], soul.Live(minutes: 5).Order()); Assert.Equal(2, soul.Record.Depth);
-        Assert.Equal(["kingmaker_of_ages", "redemption", "remembered", "teacher_of_many", "twin_paths"], C.Soul.Quests.Where(q => q.Waits is not null).Select(q => q.Id).Order());   // whoever builds one takes it off
+        Assert.Equal(["kingmaker_of_ages", "redemption", "remembered", "teacher_of_many"], C.Soul.Quests.Where(q => q.Waits is not null).Select(q => q.Id).Order());   // whoever builds one takes it off
     }
 
     [Fact]
