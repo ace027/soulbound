@@ -49,7 +49,7 @@ public partial class Main
 
     private void OnCalls(Event e)
     {
-        if (e.Who == _link!.You) _fallen?.Heard((int)e.A); else if (_partner is { } friend) { _hud.Notice("together.calls", friend.Called, $"{friend.Position.DistanceTo(_player.Position):0}"); _effects.Ring(friend.Position + Vector3.Up * 0.5f, 6, new Color("a9d8ff"), 1.2f, 0); }
+        if (e.Who == _link!.You) _fallen?.Heard((int)e.A); else { var from = _world.On(e.B, e.C); _hud.Notice("together.calls", e.Text, $"{from.DistanceTo(_player.Position):0}"); _effects.Ring(from + Vector3.Up * 0.5f, 6, new Color("a9d8ff"), 1.2f, 0); }
     }
 
     // ---- the Drift ------------------------------------------------------------------------------
@@ -83,7 +83,7 @@ public partial class Main
         _drift!.QueueFree(); _drift = null; _next = null; _toldFallen = false; GetViewport().Disable3D = false; _rebirths++; _waiting!.Text = "";
         if (_knownFight is not null)
         {
-            foreach (var c in _creatures) c.QueueFree(); _creatures.Clear(); _player.QueueFree(); _hud.QueueFree(); _gifts.QueueFree(); _stations.QueueFree(); _growing.QueueFree(); _piles.QueueFree(); _partner?.QueueFree(); _partner = null; _knownFight = null; _growth = null; _wish = null; _suffers.Clear(); _lying.Clear(); _helping = -1;
+            foreach (var c in _creatures) c.QueueFree(); _creatures.Clear(); _player.QueueFree(); _hud.QueueFree(); _gifts.QueueFree(); _stations.QueueFree(); _growing.QueueFree(); _piles.QueueFree(); foreach (var p in _partners.Values) p.QueueFree(); _partners.Clear(); _knownFight = null; _growth = null; _wish = null; _suffers.Clear(); _lying.Clear(); _helping = -1;
         }
         Meet(); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); GD.Print($"Life {_soul.Lives + 1}: {Tells(_fight.Life)}, carrying [{string.Join(", ", _fight.Life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left");
     }
