@@ -16,7 +16,7 @@ public partial class Main
     private Person? InPost(string post) => _folk.All.FirstOrDefault(p => p.Def.Id == post);
 
     /// <summary>Whoever stands in for somebody of the town looks like them.</summary>
-    private void LooksLike(Creature c, Seen b) { if (b.Came!.What == Errand.Person && InPost(b.Came.Mark) is { } who) { c.StandsFor(who, b.Foe); c.Lingers = (float)AttackRules.DyingSeconds; } }
+    private void LooksLike(Creature c, Seen b) { if (b.Came!.What == Errand.Person && _folk.Of(b.Came.Mark, _fight.Life) is { } who) { c.StandsFor(who, b.Foe); c.Lingers = (float)AttackRules.DyingSeconds; } }
 
     /// <summary>Nobody is in two places: while they fight or lie there, their day goes on without them.</summary>
     private void StepAssaultsTogether()
@@ -28,7 +28,7 @@ public partial class Main
 
     private void OnAssaultNews(Event e)
     {
-        var who = InPost(e.Text); var called = who?.Called ?? "";
+        var who = InPost(e.Text); var called = who?.Called ?? (_content.People.ById.ContainsKey(e.Text) ? People.Name(_content, People.Now(_fight.Life, e.Text), _world.Seed) : "");
         switch ((AssaultNews)e.Who)
         {
             case AssaultNews.Begins: _hud.Notice(e.A > 0 ? "attack.begins" : "attack.runs", called); GD.Print($"{e.Text} is attacked, and {(e.A > 0 ? "fights" : "runs")}."); break;
@@ -45,7 +45,7 @@ public partial class Main
     }
 
     /// <summary>The body was put somewhere else by those who run the town.</summary>
-    private void OnLedOut() { if (_talk is not null) CloseTalk(); _player.Yaw = Mathf.Pi; _hud.Notice("standing.outside"); GD.Print("Out of the gate for a day."); }
+    private void OnLedOut() { if (_talk is not null) CloseTalk(); _player.Yaw = _towns.Outside(_fight.Life.Towns.Here)?.Yaw ?? Mathf.Pi; _hud.Notice("standing.outside"); GD.Print("Out of the gate for a day."); }
 
     /// <summary>What came of an attack or of bending down to somebody.</summary>
     private bool AnswersAttack(Event e)

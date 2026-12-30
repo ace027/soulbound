@@ -140,6 +140,51 @@ public partial class Main
             Check("they arrive, for both", await Until(() => Mine() is { Step: 1 }, 15)); Check($"the way was {string.Join(", ", Mine()?.Ways ?? [])}", Mine()?.Ways.SequenceEqual(["mill"]) == true); await Wait(leads ? 0.5 : 3);
             Check("they walk to where it ends", await Walk(SpotAt("west_road_end"), 1.6f)); await Once(new Intent { Use = true }); Check("the card opens", await Until(() => _talk is not null)); if (_talk is null) return; await Wait(0.3); Press(_talk.Choices.GetValueOrDefault(leads ? "end.on" : "end.back"), "the ending"); Check("the quest is over", await Until(() => Mine() is null)); await Wait(0.3); Check($"the card says: {_talk.Says} {_talk.Note}", _talk.Note != ""); CloseTalk();
         }
+        else if (asked == "ways")
+        {
+            // From the shrine of another town along the leylines to Dawnwick and back.
+            var town = _world.Wide!.Towns.First(t => t.Place.Kind == PlaceKind.Haven).Place.Id; Check($"they have visited the shrine of {town}", await Until(() => _fight.Visited(town), 4)); Check("the town stands, with everybody in it", await Until(() => _arrived < 0 && _towns.Stands(_player.Position) && _folk.Stands(_player.Position), 30));
+            await Wait(1); var begun = _player.Position; var put = _putBack; Check($"they are on the ground: {begun}", _player.Grounded && Math.Abs(begun.Y - _world.On(begun.X, begun.Z).Y) < 0.5);
+            var who = _folk.All.Where(p => p.Def.Home == town && p.Visible && !p.Def.Child && !p.At(_world.Sky.Hour).Walks && !Attacks.IsGuard(p.Def) && p.Position.DistanceTo(begun) > 9).MinBy(p => p.Position.DistanceTo(begun)); Check($"somebody is about: {who?.Called}, {who?.Def.Role}", who is not null);
+            if (who is not null)
+            {
+                Check("they walk there", await Hike(who.Position, 1.7f, 60)); Check($"a talk is offered: {_hud.Offered}", _hud.Offered == Word("talk.key", who.Called)); await Once(new Intent { Use = true }); Check("it begins", await Until(() => _talk is not null)); await Wait(0.3);
+                Press(_talk?.Choices.GetValueOrDefault("chat"), "chat"); Check($"they say something: {_talk?.Says}", await Until(() => _fight.Life.People.GetValueOrDefault(who.Def.Id)?.Lines == 1)); CloseTalk(); Check("they walk back to the shrine", await Hike(begun, 0.8f, 60));
+            }
+            async Task Asks(string to)
+            {
+                Check($"the shrine is offered: {_hud.Offered}", _hud.Offered == Word("ley.key")); await Until(() => _chart!.IsCompleted, 60); await Once(new Intent { Use = true }); Check("the map opens", await Until(() => _map is not null)); if (_map is null) return; await Until(() => _map.Names.Count > 0); Check($"it shows {string.Join(", ", _map.Names)} and leads to {string.Join(", ", _map.Ways.Keys)}", _map.Ways.ContainsKey(to));
+                Press(_map.Ways.GetValueOrDefault(to), to); Check("the leylines pull", await Until(() => _leyFor > 0) && _map is null);
+            }
+            var motes = _fight.Life.Motes; await Asks(LiveCombat.Wayshrine); await Wait(2); await Walk(begun + new Vector3(1.5f, 0, 0), 0.4f, 3); Check("a step breaks it", await Until(() => _leyFor <= 0) && _fight.Life.Motes >= motes); await Walk(begun, 0.5f, 3);
+            await Asks(LiveCombat.Wayshrine); Check("it takes them along", await Until(() => _journeys == 1, _content.Config.Spec.Leylines.Seconds + 3)); await Until(() => _arrived < 0, 20); await Wait(0.5); Check($"they stand at the old wayshrine: {_player.Position}", (_player.Position with { Y = 0 }).Length() < 5 && _player.Grounded);
+            await Asks(town); Check("and back", await Until(() => _journeys == 2, _content.Config.Spec.Leylines.Seconds + 3)); Check("the town stands again", await Until(() => _arrived < 0 && _towns.Stands(_player.Position) && _folk.Stands(_player.Position), 30)); await Wait(1);
+            Check($"they are where they began, {_player.Position.DistanceTo(begun):0.0} m off", _player.Position.DistanceTo(begun) < 1 && _player.Grounded); await Walk(begun + (begun - Near(begun, town)).Normalized() * 6, 0.6f, 6); await Wait(0.5); Check($"nobody was put back meanwhile: {_putBack - put - 2}", _putBack - put == 2);
+            Vector3 Near(Vector3 at, string id) { var t = _world.Wide!.Towns.First(p => p.Place.Id == id); var s = _world.Wide.Here(t.TheShrine.X, t.TheShrine.Z); return new(s.X, at.Y, s.Y); }
+        }
+        else if (asked is "ferry" or "shore")
+        {
+            // One takes the boat there and back. The other sees them leave and come again.
+            var way = _world.Wide!.Earth.Boats.First(b => !b.Lair); var a = _boats.On(way.A, way.A.Length - 2); var b = _boats.On(way.B, way.B.Length - 2); var all = _content.Config.Spec.Boats.Seconds; await Until(() => _arrived < 0 && _boats.Stands(_player.Position), 20); await Wait(0.5);
+            if (asked == "shore")
+            {
+                Check("somebody goes aboard", await Until(() => _partners.Values.Any(p => p.Sails), 60)); var one = _partners.Values.FirstOrDefault(p => p.Sails); if (one is null) { Check("they are seen", false); return; } await Wait(6); Check($"they stand {one.Position.Y - _world.Wide.Sea:0.0} m above the sea, {one.Position.DistanceTo(a):0} m off", Math.Abs(one.Position.Y - _world.Wide.Sea - Boats.Deck) < 0.3 && one.Position.DistanceTo(a) > 5);
+                Check("they are out of sight", await Until(() => _partners.Count == 0, all)); Check("and come back", await Until(() => _partners.Values.Any(p => p.Sails), all * 2 + 20)); Check("they step ashore", await Until(() => _partners.Values.Any(p => !p.Sails && p.Position.DistanceTo(a) < 4), all));
+            }
+            else
+            {
+            async Task Rides(BoatLanding from, BoatLanding to, string goal, int n)
+            {
+                Check($"they walk out on the planks: {_player.Position}", await Walk(_boats.On(from, from.Length - 2), 0.8f, 40) && Math.Abs(_player.Position.Y - _world.Wide!.Sea - Boats.Deck) < 0.4); Check($"the boat is offered: {_hud.Offered}", _hud.Offered?.Contains(Areas.PlaceName(_content, goal)) == true);
+                var coin = Own().Coin; await Once(new Intent { Use = true }); Check("they are aboard", await Until(() => _aboard is not null)); if (_aboard is null) return; Check($"for {coin - Own().Coin} coin", Own().Coin == coin - _content.Config.Spec.Boats.Coin); var last = _player.Position; var jump = 0f; var least = 99f; var begun = _link!.Time;
+                _errand = () => new Intent { Move = Vector3.Forward, Jump = true, Aim = _camera.Forward }; await Until(() => { var p = _player.Position; var step = p.DistanceTo(last); if (step < 5) jump = Math.Max(jump, step); last = p; least = Math.Min(least, _world.Wide!.Sea - _world.Wide.Height(p.X, p.Z)); return _aboard is null; }, all + 3); _errand = () => new Intent { Aim = _camera.Forward };
+                Check($"after {_link.Time - begun:0} s they are off it, over water at least {least:0.0} m deep, at most {jump:0.00} m in a frame", _aboard is null && Math.Abs(_link.Time - begun - all) < 2 && least > 0.5); await Until(() => _arrived < 0, 20); await Wait(1.5);
+                var end = _boats.On(to, to.Length - Ashore); Check($"they stand on the planks of {goal}, {_player.Position.DistanceTo(end):0.0} m off", _player.Position.DistanceTo(end) < 1.5 && _player.Grounded);
+            }
+            await Rides(way.A, way.B, way.To, 1); var put = _putBack; await Walk(_boats.On(way.B, 3), 0.8f, 30); OpenMap(); Check("the map opens", await Until(() => _map is { Names.Count: > 0 }, 5)); Check($"it knows {string.Join(", ", _map?.Names ?? [])}", _map?.Names.Count > 0); if (_map is not null) CloseMap(); await Wait(0.3);
+            Check($"nobody was put back on the planks: {_putBack - put}", _putBack == put); await Rides(way.B, way.A, way.From, 2); await Walk(_boats.On(way.A, 2), 0.8f, 30); Check($"nobody was put back: {_putBack - put - 1}", _putBack == put + 1);
+            }
+        }
         else if (asked is "raid" or "mends")
         {
             // One raid for both. One fights beside the guards, the other dresses their wounds.

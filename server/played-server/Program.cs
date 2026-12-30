@@ -12,6 +12,7 @@ using Soulbound.Server;
 // With accounts a soul that has never lived chooses its first life, and every life goes on where it was left. Without them everybody gets a trained test life.
 // "--also gust_step,ember_bolt,bow,blink" gives every test life these skills, first weapon or birthright as well, to try them. "held:ember_bolt" sets that spell into the weapon, "ready:power_strike" gives a skill that is ready to grow, "took:runesmith" lets a life carve runes.
 // "--coin 40" gives it coin, and "--at 31,250" lets it begin there: beside the stalls, for example.
+// With "--world", "--at town" begins at the shrine of another town, and "--at jetty" before a boat.
 // "--ripe 8" gives everybody at 8 s what the first open form asks for, to see them evolve.
 // "--fell 15" lets everybody fall down dead every 15 s, to see many lives in a short time.
 // "--quick 1" brings beaten creatures back after seconds instead of minutes, "--idle 30" signs out whoever pressed nothing for 30 s instead of an hour.
@@ -23,7 +24,7 @@ using Soulbound.Server;
 // "--tended" makes everybody whole again whenever they run low, to see a long way through and not a fight.
 // "--weaken 20" leaves the first player 1 health at 20 s, to see a fall.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var content = ContentSet.Load(Machine.DataDir()); var map = Map.Load(); if (opts.GetValueOrDefault("world") is { } whole) map = map.In(new Soulbound.World.SeedLand(content, ulong.Parse(whole))); if (opts.GetValueOrDefault("at")?.Split(',').Select(float.Parse).ToArray() is [var x, var z]) map = map with { Start = new(x, z) };
+var opts = Machine.Options(args); var seconds = double.Parse(opts.GetValueOrDefault("seconds", "0")); var content = ContentSet.Load(Machine.DataDir()); var map = Map.Load(); if (opts.GetValueOrDefault("world") is { } whole) map = map.In(new Soulbound.World.SeedLand(content, ulong.Parse(whole))); if (opts.GetValueOrDefault("at") is "town" or "jetty" && map.Wide is { } land) map = map with { Start = opts["at"] == "town" ? map.Towns.First(t => t.Haven).Outside.At : land.Earth.Boats.First(b => !b.Lair).A.On(-4) is var (jx, jz) ? land.Here(jx, jz) : default }; else if (opts.GetValueOrDefault("at")?.Split(',').Select(float.Parse).ToArray() is [var x, var z]) map = map with { Start = new(x, z) };
 var region = new PlayedRegion(content, map, ulong.Parse(opts.GetValueOrDefault("seed", "1"))) { Also = opts.GetValueOrDefault("also", "").Split(',', StringSplitOptions.RemoveEmptyEntries), Coin = int.Parse(opts.GetValueOrDefault("coin", "0")), RealReturns = (opts.ContainsKey("gate") || opts.ContainsKey("database")) && !opts.ContainsKey("quick"), IdleSeconds = double.Parse(opts.GetValueOrDefault("idle", "3600")), Room = int.Parse(opts.GetValueOrDefault("players", "8")) };
 try { region.NewLife("human"); } catch (ArgumentException e) { Console.Error.WriteLine($"--also: {e.Message}"); return 2; }   // else nobody could join, and nothing would say why
 if (opts.GetValueOrDefault("raid") is { } soon) region.Age = Raids.NextIn(region.Content, region.WorldSeed, double.Parse(soon));

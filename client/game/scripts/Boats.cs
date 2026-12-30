@@ -68,6 +68,16 @@ public sealed partial class Boats : Node3D
         boat.Position = at; boat.Rotation = new Vector3(0, yaw, 0); return boat;
     }
 
+    private readonly Dictionary<int, Node3D> _others = [];
+    /// <summary>A boat somebody else is on. Nobody can walk on it.</summary>
+    public void Carries(int who, Vector3 at, float yaw)
+    {
+        if (!_others.TryGetValue(who, out var boat)) { _others[who] = boat = new Node3D(); AddChild(boat); var body = new StaticBody3D(); Hull(boat, body, true); body.CollisionLayer = 0; }
+        boat.Position = at; boat.Rotation = new Vector3(0, yaw, 0);
+    }
+    /// <summary>Only these are still on the water.</summary>
+    public void Carry(ICollection<int> only) { foreach (var who in _others.Keys.Where(w => !only.Contains(w)).ToList()) { _others[who].QueueFree(); _others.Remove(who); } }
+
     private void Build(Mooring m)
     {
         AddChild(m.Root = new Node3D()); var body = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0 }; m.Root.AddChild(body); var yaw = Out(m.At); var end = m.At.Length; var land = _world.Wide!.Shape;
