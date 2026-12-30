@@ -171,7 +171,8 @@ public sealed class TownPlan
         }
         TownThing? best = null; var near = double.MaxValue; var shrine = _all.Find(t => t.What == Shrine); double Gap((double X, double Z) g, double x, double z) => Off(g.X - x, g.Z - z);
         List<(double X, double Z)> gates = _gates.Count == 0 ? [(Place.X + WallAt, Place.Z)] : shrine is null ? _gates : [_gates.MinBy(g => Gap(g, shrine.X, shrine.Z))];
-        for (var far = WallAt + 3 + reach; far < WallAt + 44; far += 3) for (var n = 0; n < 180; n++)
+        // A town in the mountains may have no level ground so near. Then its shrine stands farther off.
+        for (var far = WallAt + 3 + reach; far < WallAt + (what == Shrine && best is null ? 110 : 44); far += 3) for (var n = 0; n < 180; n++)
             {
                 var (dx, dz) = At(n * 2); double x = Place.X + dx * far, z = Place.Z + dz * far, off = gates.Min(g => Gap(g, x, z)); if (off >= near || off < fromGate || Reach(x, z) < reach + 3 || !Clear(x, z, reach) || !_g.Standable(x, z, reach) || !Open(x, z)) continue; near = off; best = new(what, x, z, dx, dz, reach);
             }

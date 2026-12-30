@@ -58,8 +58,7 @@ public partial class Main
                 if (!good) GD.Print($"     seed {land.Seed:x16}: {string.Join("; ", earth.Fords.Where(f => Here(f.X, f.Z).DistanceTo(middle) < 110).Select(f => $"ford {Here(f.X, f.Z) - middle} along {f.AlongX:0.00} {f.AlongZ:0.00} river {f.RiverWidth:0} road {f.Road} water {f.Water:0.0} height {f.Height:0.0}"))}; line {string.Join(" ", line.Select(p => p - middle))}");
                 Check($"{id}: in through the gate at {gate - middle}{(good ? "" : $", stopped at {stopped - middle}, {_player.Position.Y - _world.Height(stopped.X, stopped.Y):0.0} above the ground, beside {Beside(stopped)}")}", good);
             }
-            await Run(0.6f); Check($"{id}: nothing comes in here, and a line says it is empty", _fight.Outside.Safe && _atGate == id);
-var road = earth.Ways.SelectMany(w => w.Line).Select(p => Here(p.X, p.Z)).Where(p => p.DistanceTo(middle) is > 20 and < 60).MinBy(p => p.DistanceTo(middle)); await To(road, Mathf.Atan2(middle.X - road.X, middle.Y - road.Y)); await Shoot(id + "-square");
+var road = earth.Ways.SelectMany(w => w.Line).Select(p => Here(p.X, p.Z)).Where(p => p.DistanceTo(middle) is > 20 and < 60).MinBy(p => p.DistanceTo(middle)); await To(road, Mathf.Atan2(middle.X - road.X, middle.Y - road.Y)); await Run(0.6f); Check($"{id}: nothing comes in here, and a line says it is empty", _fight.Outside.Safe && _atGate == id); await Shoot(id + "-square");
             if (_townShots is not null) continue;
             // Each place to work, inside and out: somebody walks up to its front.
             foreach (var t in town.Things.Where(t => t.What is Crafting.Forge or Crafting.Workbench or Crafting.BrewingTable or Crafting.CookingFire))
