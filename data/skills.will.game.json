@@ -188,6 +188,105 @@
       "unlock": null,
       "source": "designer",
       "target": "area"
+    },
+    {
+      "id": "throwing",
+      "number": 15,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "ranged"
+      ],
+      "power": 8,
+      "unlock": [
+        {
+          "counter": "things_thrown",
+          "gte": 50
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "pin_down",
+      "number": 37,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "ranged"
+      ],
+      "power": 8,
+      "unlock": [
+        {
+          "counter": "hits_on_fleeing",
+          "gte": 20
+        }
+      ],
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "taunt",
+      "number": 39,
+      "tier": "basic",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "defense",
+        "social"
+      ],
+      "power": 8,
+      "unlock": [
+        {
+          "counter": "attacks_drawn",
+          "gte": 15
+        }
+      ],
+      "source": "designer",
+      "target": "area"
+    },
+    {
+      "id": "eagle_eye",
+      "number": 92,
+      "tier": "advanced",
+      "category": "passive",
+      "system": "will",
+      "tags": [
+        "ranged"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "perfect_parry",
+      "number": 94,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "melee"
+      ],
+      "power": 0,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "fortress",
+      "number": 98,
+      "tier": "advanced",
+      "category": "active",
+      "system": "will",
+      "tags": [
+        "defense"
+      ],
+      "power": 14,
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
     }
   ]
 }

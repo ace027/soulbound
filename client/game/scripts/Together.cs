@@ -170,7 +170,7 @@ public partial class Main
         {
             var behind = trap + ((trap - comes.Position) with { Y = 0 }).Normalized() * 2.5f; var go = (behind - _player.Position) with { Y = 0 }; return go.Length() < 0.6f ? new Intent() : new Intent { Move = go.Normalized(), Sprint = _fight.Will > 30 };
         }
-        if (_link.Time > _throwsAt && _fight.Belt.FirstOrDefault(id => own.GetValueOrDefault(id) > 0 && (angry ? _content.Materials[id].Use!.Boost is "smoke" or "sleep" : IsTrap(id) && _fight.AtPeace && _fight.Traps.Count < 3 && _creatures.Exists(c => c.Solid && c.Position.DistanceTo(_player.Position) < 26))) is { } thing)
+        if (_link.Time > _throwsAt && _fight.Belt.FirstOrDefault(id => own.GetValueOrDefault(id) > 0 && (angry ? _content.Materials[id].Use?.Boost is "smoke" or "sleep" : IsTrap(id) && _fight.AtPeace && _fight.Traps.Count < 3 && _creatures.Exists(c => c.Solid && c.Position.DistanceTo(_player.Position) < 26))) is { } thing)
         {
             _throwsAt = _link.Time + (angry ? 6 : 9); _fight.AtHand = thing; if (angry) _threw++; else { _lays++; _standsUntil = _link.Time + 3.6; } return new Intent { Take = true, Aim = want.Aim };
         }
@@ -294,7 +294,7 @@ public partial class Main
     {
         var said = e.Text.Split(' '); float Number(int i) => float.Parse(said[i], CultureInfo.InvariantCulture); var rise = Number(3); var flat = Mathf.Sqrt(Mathf.Max(0, 1 - rise * rise));
         var to = (e.Who >> 8) - 1 is >= 0 and var n && n < _creatures.Count ? _creatures[n] : null; var from = new Vector3(e.A, Number(2), e.B); var way = new Vector3(Mathf.Sin(e.C) * flat, rise, Mathf.Cos(e.C) * flat);
-        if (said[0] == "arrow") _bolts.Shoot(null, from, way, to, 0, Number(1)); else if (_content.Skills.TryGetValue(said[0], out var spell)) _bolts.Throw(_fight.Seen(spell.Id), from, way, to, 0);
+        if (said[0] == LiveCombat.Throwing) _bolts.Toss(from, way, to, Number(1)); else if (said[0] == "arrow") _bolts.Shoot(null, from, way, to, 0, Number(1)); else if (_content.Skills.TryGetValue(said[0], out var spell)) _bolts.Throw(_fight.Seen(spell.Id), from, way, to, 0);
     }
 
     // ---- pictures and measuring ------------------------------------------------------------------

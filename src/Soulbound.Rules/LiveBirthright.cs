@@ -107,7 +107,7 @@ public sealed partial class LiveCombat
     private double Pace => (Holds("momentum") ? 1 + _momentum * Test.MomentumPerStack : 1) * SkillSpeed * _own.Acts(Status);
     private double GiftGuardSeconds => Holds("read_the_blade") ? Test.ReadTheBladeGuardSeconds : 0;
     /// <summary>How long before a blow lands a guard raised now would still be a timed one.</summary>
-    public double TimedGuardSeconds => (Life.Skills.ContainsKey("parry") ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds;
+    public double TimedGuardSeconds => (LifeEngine.Parries(Life) ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds;
     private double GiftDamageTo(Foe foe) => DuelWith is not { } rival ? 1 : foe == rival ? Value("eachOther") : Value("anyoneElse");
     private double GiftWillFrom(Foe foe) => Holds("grudgebearer") && foe == Marked ? Value("willMultiplier") : 1;
 

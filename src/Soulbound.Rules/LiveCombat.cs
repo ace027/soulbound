@@ -141,7 +141,7 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Hurt a creature with a blow of this power. <paramref name="share"/> is how much of a full hit's Will it earns. Only what is <paramref name="physical"/> passes through a half-present spirit. Burning is no <paramref name="blow"/>, and what <paramref name="lingers"/> teaches nothing about striking.</summary>
-    private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true, double pierces = 0, double offFace = 0, bool lingers = false, bool critical = false, bool shot = false, double skilled = 0, bool ends = false)
+    private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true, double pierces = 0, double offFace = 0, bool lingers = false, bool critical = false, bool shot = false, double skilled = 0, bool ends = false, bool plain = false)
     {
         if (foe.OutOfReach) return 0;
         var damage = Formulas.Damage(Spec.Combat, power * (1 + foe.TakesMore), LifeEngine.Derive(Life).AttackScalar, pierces >= 1 ? 0 : Formulas.Mitigation(Spec.Combat, foe.Armor * (physical ? (1 - Math.Max(PiercesArmor, Unarmed ? Powers.UnarmedIgnoresArmor : 0)) * (1 - pierces) : 1), foe.Lf)) * Variance();
@@ -150,7 +150,7 @@ public sealed partial class LiveCombat
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * _own.Deals(Status) * Adds(foe, physical, skilled);
         if (JustGaveUp(foe) || OthersDecide(foe)) return 0;
-        if (!lingers) { damage *= Critical(foe, critical, shot, physical ? offFace : null); if (ends) damage = Math.Max(damage, foe.Hp); CountCritical(foe, physical, offFace); FindsOut(foe, true); }
+        if (!lingers) { if (damage > 0) Met(foe); damage *= plain ? 1 : Critical(foe, critical, shot, physical ? offFace : null); if (ends) damage = Math.Max(damage, foe.Hp); CountCritical(foe, physical, offFace); FindsOut(foe, true); }
         if (!lingers) DoesHarm();
         foe.Hp -= damage; Remembers(foe); Wake(foe);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
@@ -180,7 +180,7 @@ public sealed partial class LiveCombat
     public bool StartDodge()
     {
         if (Deep || Stuck || Rooted || Overloaded || Time < _busyUntil && !Casting && _taking is null || Time < _dodgeSince + Live.DodgeCooldownSeconds) return false;
-        StopCasting(); StopTaking(); LowerGuard(); Sneaking = false; _dodgeSince = Time;
+        Unplant(); StopCasting(); StopTaking(); LowerGuard(); Sneaking = false; _dodgeSince = Time;
         return true;
     }
 
@@ -233,13 +233,13 @@ public sealed partial class LiveCombat
         if (Guarding)
         {
             if (melee) { _result.Blocked.Add(foe); Stopped(); } StoodInTheWay(foe);
-            var skilled = melee && Life.Skills.ContainsKey("parry");
+            var skilled = melee && LifeEngine.Parries(Life);
             if (_guardCanBeTimed && Time - _guardSince <= (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds)
             {
                 if (Time - _guardSince > (skilled ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds)) PracticeGift();
                 GainWill(Spec.Will.PerfectParryOrDodge);
                 if (melee) LifeEngine.Touch(Life, "parry");
-                if (skilled) { _result.SkillUses["parry"] = _result.SkillUses.GetValueOrDefault("parry") + 1; foe.NextAttack += Live.StaggerSeconds; }
+                if (skilled) { _result.SkillUses["parry"] = _result.SkillUses.GetValueOrDefault("parry") + 1; foe.NextAttack += Live.StaggerSeconds; GoesBack(foe, big: boss is { Big: true }); }
                 return new Blow(BlowOutcome.Parried, 0, skilled) { HoldsBack = melee ? GiftParried(foe) : 0 };
             }
         }
@@ -333,7 +333,7 @@ public sealed partial class LiveCombat
         LearnFromTraps(summary); CountFight(); LearnFromFight(); LearnsWeapon(known); Spoils(summary); Settle(); BeastsAfterFight();
         if (Life.Quests.Raid is { } raid && _result.Killed.Exists(f => f.Raids)) raid.Killed = true;
         foreach (var foe in _result.Killed) QuestFoeGone(foe, false); foreach (var foe in _result.Spared) QuestFoeGone(foe, true);
-        _foes.Clear(); if (Shared is null) foreach (var foe in _shaken.Keys) foe.ShakenUntil = foe.WarShakenUntil = 0; _shaken.Clear(); _warShaken.Clear(); _windSpent = false; _bonusUsed.Clear(); AilmentsAfterFight(); GeneralAfterFight(); WillRests(); _gaveUp.Clear(); _lost.Clear(); Shared?.Clear();
+        _foes.Clear(); if (Shared is null) foreach (var foe in _shaken.Keys) foe.ShakenUntil = foe.WarShakenUntil = 0; _shaken.Clear(); _warShaken.Clear(); _windSpent = false; _bonusUsed.Clear(); AilmentsAfterFight(); GeneralAfterFight(); DrawsAfterFight(); WillRests(); _gaveUp.Clear(); _lost.Clear(); Shared?.Clear();
         return summary;
     }
 

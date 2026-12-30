@@ -95,7 +95,7 @@ public partial class Main
     {
         if (_bag is not null || _skills is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _player.Down || _fight.Life.Belongings is null) return;
         if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Looks = LookAt; _bag.Uses = UseHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { if (_link is not null) { ShowSoul(); return; } CloseBag(); OpenQuests(QuestScreen.Shows.Held); }; if (_link is not null && _bag.Quests is { } none) { none.Visible = SoulPage.Any(_content, _soul); none.Text = Ui.Word(_content, "soul.open"); }   // there are no quests to hold there yet, so the button leads to the page of the soul
+        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_bag = new BagScreen()); _bag.Does = _link is null ? DoHere : DoThere; _bag.Looks = LookAt; _bag.Uses = UseHere; _bag.Throws = ThrowHere; _bag.Setup(_content, _fight, shop, outside); _bag.Closed += CloseBag; _bag.ToForge += OpenForge; _bag.Lays = LayTrapHere; _bag.AsksQuests += () => { if (_link is not null) { ShowSoul(); return; } CloseBag(); OpenQuests(QuestScreen.Shows.Held); }; if (_link is not null && _bag.Quests is { } none) { none.Visible = SoulPage.Any(_content, _soul); none.Text = Ui.Word(_content, "soul.open"); }   // there are no quests to hold there yet, so the button leads to the page of the soul
         if (_bot is null) Hold(false);
     }
 
@@ -103,6 +103,8 @@ public partial class Main
     private ItemUse? DoHere(Chore what) { var came = _fight.Do(what, out var laid); if (laid is not null) _piles.Lay(laid, AtFeet()); return came; }
     /// <summary>A card was opened. Nothing waits for the answer.</summary>
     private void LookAt(Chore at) { if (_link is { } link) link.Press(at); else _fight.Do(at, out _); }
+    /// <summary>Put something on the belt to be thrown, or take it off again.</summary>
+    private ItemUse ThrowHere(string id) { var on = _fight.ToThrow != id; if (!_fight.PutToThrow(on ? id : null)) return ItemUse.NotNow; _link?.Press(Press.Take, Soulbound.Played.Input.Nobody, on ? id : "", Soulbound.Played.Input.Thrown); return ItemUse.Done; }
     private ItemUse UseHere(string id) { var came = _fight.Use(id); if (came == ItemUse.Done) _link?.Press(Press.Take, skill: id); return came; }
 
     /// <summary>The page of the soul over the bag, in a shared world. It goes with the bag when something strikes.</summary>

@@ -37,7 +37,7 @@ public class GeneralSkillTests
     {
         // Whoever builds one of these takes it off the list.
         Assert.Equal(["iron_stomach", "lie_sense", "climbing", "language_study", "performance", "scholarship", "polyglot", "chronicler", "kingmaker", "dungeon_heart"], C.GeneralSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id));
-        string[] uncounted = ["throwing", "iron_stomach", "disease_resistance", "pin_down", "taunt", "spell_focus", "mana_recovery", "elemental_affinity",
+        string[] uncounted = ["iron_stomach", "disease_resistance", "spell_focus", "mana_recovery", "elemental_affinity",
             "lie_sense", "climbing", 
             "haggle", "persuasion", "intimidation", "charm", "deception", "leadership", "language_study", "performance", "scholarship", "first_aid",
             "mimic", "blood_pact", "last_stand", "pacifists_grace", "reapers_mark", "shadow_puppeteer", "oathkeeper", "ghost_walk", "living_armory", "beast_tongue", "soul_sight", "pack_leader", "shapeshifter", "mirror_soul", "chronicler", "kingmaker", "golden_touch", "wraith_form", "lifebinder", "gamblers_luck", "weapon_saint", "iron_ascetic", "witchfire", "nightmare", "dungeon_heart", "many_faces", "spirit_bond"];

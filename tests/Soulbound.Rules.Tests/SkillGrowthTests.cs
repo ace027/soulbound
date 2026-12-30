@@ -78,10 +78,10 @@ public class SkillGrowthTests
     [Fact]
     public void BranchesDeedsAndUnbuiltSkillsWait()
     {
-        var (l, g) = Life(With(("earthshaker", "will", null), ("executioner", "will", null), ("endless_maw", "none", null), ("iron_body", "none", null)), ("power_strike", 10), ("parry", 10), ("devourer", 10), ("stone_skin", 10));
+        var (l, g) = Life(With(("earthshaker", "will", null), ("executioner", "will", null), ("endless_maw", "none", null), ("iron_body", "none", null)), ("power_strike", 10), ("mana_shield", 10), ("tactical_retreat", 10), ("devourer", 10), ("stone_skin", 10));
         l.Skills["power_strike"].UsesSingle = 50; Assert.Equal(Waits.Usage, g.Next("power_strike")!.Waits);   // neither on groups nor as a finisher
         l.Skills["power_strike"].UsesGroup = 3; g.Record.Finishers["power_strike"] = 4; Assert.Equal(("executioner", Waits.Choice), (g.Next("power_strike")!.To, g.Next("power_strike")!.Waits));
-        Assert.Equal(Waits.NotBuilt, g.Next("parry")!.Waits); Assert.Equal(Waits.Deed, g.Next("devourer")!.Waits); Assert.Null(g.Next("pain_tolerance"));
+        Assert.Equal(Waits.NotBuilt, g.Next("mana_shield")!.Waits); Assert.Equal(Waits.Deed, g.Next("devourer")!.Waits); Assert.Null(g.Next("pain_tolerance"));
         Assert.Equal(0, g.Next("stone_skin")!.RankNeeded); Assert.Equal(["iron_body"], g.Evolve()); Assert.Equal("executioner", g.Agree("power_strike", true));   // a skill of no system has no gate
     }
 
@@ -89,15 +89,15 @@ public class SkillGrowthTests
     public void ASkillIsNotSpentForOneThatThisLifeUsedUp()
     {
         // Earthshaker was learned from a Cave Drake and fused away. Power Strike would become it.
-        var (l, g) = Life(With(("earthshaker", "will", null), ("elemental_affinity", "none", null), ("gravity_well", "none", null)), ("power_strike", 10), ("parry", 10), ("earthshaker", 1), ("elemental_affinity", 1)); l.Skills["power_strike"].UsesGroup = 9;
+        var (l, g) = Life(With(("earthshaker", "will", null), ("elemental_affinity", "none", null), ("gravity_well", "none", null)), ("power_strike", 10), ("earthshaker", 1), ("elemental_affinity", 1)); l.Skills["power_strike"].UsesGroup = 9;
         Assert.True(g.Fuse(Assert.Single(g.Fusions(None)), resting: true)); Assert.Equal(Waits.Known, g.Next("power_strike")!.Waits); Assert.Empty(g.Evolve());
-        Assert.Equal(["gravity_well", "parry", "power_strike"], l.Skills.Keys.Order()); Assert.False(g.Record.UsedUp.ContainsKey("power_strike"));
+        Assert.Equal(["gravity_well", "power_strike"], l.Skills.Keys.Order()); Assert.False(g.Record.UsedUp.ContainsKey("power_strike"));
     }
 
     [Fact]
     public void ASkillIsNotSpentForOneThatThisLifeHoldsAlready()
     {
-        var (l, g) = Life(With(("earthshaker", "will", null)), ("power_strike", 10), ("parry", 10), ("earthshaker", 4)); l.Skills["power_strike"].UsesGroup = 9;
+        var (l, g) = Life(With(("earthshaker", "will", null)), ("power_strike", 10), ("earthshaker", 4)); l.Skills["power_strike"].UsesGroup = 9;
         Assert.Equal(Waits.Known, g.Next("power_strike")!.Waits); Assert.Empty(g.Evolve()); Assert.Equal((10, 4), (l.Skills["power_strike"].Level, l.Skills["earthshaker"].Level)); Assert.Empty(g.Record.UsedUp);
         // Nor when two skills would become the same one at once: only the first does.
         var (two, both) = Life(With(("earthsong", "none", null), ("gravity_well", "none", null), ("world_anchor", "none", null)), ("earthsong", 10), ("gravity_well", 10));

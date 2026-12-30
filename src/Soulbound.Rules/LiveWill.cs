@@ -9,6 +9,8 @@ public sealed record FormUse(string Id, TechniquePlan Plan, bool Around = false)
     public IReadOnlyList<PlannedStatus> Statuses { get; init; } = [];
     /// <summary>Its hits are arrows that leave one after another.</summary>
     public bool Shoots { get; init; }
+    /// <summary>It throws something out of the bag.</summary>
+    public bool Throws { get; init; }
 }
 
 /// <summary>

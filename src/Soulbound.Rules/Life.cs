@@ -283,6 +283,8 @@ public static class LifeEngine
 
     public static double DormancyMinutes(LifeState l) => l.Content.Config.Spec.Time.SkillDormancyInGameDays * l.Content.Config.Spec.Time.InGameDayRealMinutes;
 
+    /// <summary>Whether it knows how to parry. What Parry grew into does too.</summary>
+    public static bool Parries(LifeState l) => l.Skills.ContainsKey("parry") || l.Skills.ContainsKey("perfect_parry");
     /// <summary>A passive is on if owned and used within the dormancy window.</summary>
     /// <remarks>What a skill did by itself goes on as long as the one it grew into is awake.</remarks>
     public static bool IsActive(LifeState l, string skillId) =>

@@ -108,6 +108,7 @@ public class SavedGameTests
         foreach (var (foe, ails) in (Dictionary<Foe, Ailing>)typeof(LiveCombat).GetField("_ailing", Inside)!.GetValue(f)!) { typeof(Foe).GetProperty("Ailing")!.SetValue(foe, ails); foe.Marks = (Marks)Some(typeof(Marks)); foe.Marks.Lit(ails, null); foe.Marks.Keep(ails); foreach (var it in ails.Running.Values) typeof(Ailment).GetProperty("Whose", Inside)!.SetValue(it, typeof(LiveCombat).GetField("_me", Inside)!.GetValue(f)); }   // a creature knows itself what it suffers from
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_shaken", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("ShakenUntil")!.SetValue(foe, until);
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_warShaken", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("WarShakenUntil")!.SetValue(foe, until);
+        foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_taunted", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("TauntedUntil")!.SetValue(foe, until + 6);
         Real(f);
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_cowed", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("CowedUntil")!.SetValue(foe, until);
         var back = New(NewLife(), new Random(1));

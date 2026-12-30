@@ -102,4 +102,81 @@ public class LiveActiveTests
         }
         var plain = Blow(); Assert.Equal(1.1, Blow("battle_cry") / plain, 6); Assert.Equal(1.15, Blow("war_cry") / plain, 6); Assert.Equal(1.15, Blow("war_cry", "battle_cry") / plain, 6);
     }
+
+    [Fact]
+    public void PinDownHoldsAFoeFromAfar()
+    {
+        var boar = Some(); var f = Holding("bow", null, 1, "pin_down"); f.Ground = new Field { [boar] = (0, 20) }; Fight(f, boar); f.FillWill(); Assert.Equal(12, Math.Ceiling(f.WillCost("pin_down"))); Assert.Equal(SkillUse.NoBow, New("pin_down").Lacks("pin_down"));
+        Assert.Equal(SkillUse.Started, f.StartSkill("pin_down", [boar])); for (var i = 0; i < 100; i++) f.Advance(0.01); Assert.True(boar.Hp < 1e6); Assert.Contains("bind", f.Ails(boar)); for (var i = 0; i < 250; i++) f.Advance(0.01); Assert.DoesNotContain("bind", f.Ails(boar));
+    }
+
+    [Fact]
+    public void HitsOnThoseWhoRunTeachPinDown()
+    {
+        var f = New(); var all = Enumerable.Range(0, 8).Select(_ => Some()).ToArray(); Fight(f, all); void Hit(Foe foe) { f.StartSwing(); f.Advance(0.1); Assert.True(f.SwingLands(foe) > 0); f.Advance(2); }
+        Hit(all[0]); Assert.Equal(0, f.Life.Counter(LiveCounters.HitsOnFleeing)); foreach (var foe in all) { foe.Running = true; for (var i = 0; i < 4; i++) Hit(foe); }
+        Assert.Equal(24, f.Life.Counter(LiveCounters.HitsOnFleeing)); Assert.True(LifeEngine.CheckUnlocks(f.Life).Contains("pin_down"));   // three for each
+    }
+
+    [Fact]
+    public void ATauntHoldsFourSecondsAndNotAgainForTen()
+    {
+        var f = New("taunt"); Foe boar = Some(), calm = Some(), big = Some(Champion); Fight(f, boar); f.FillWill(); Assert.Equal(10, f.ReachOf("taunt")); var had = f.Will;
+        Assert.Equal(SkillUse.Started, f.StartSkill("taunt", [boar, calm, big])); Assert.Equal(f.WillCost("taunt"), had - f.Will, 6); Assert.Equal(12, Math.Ceiling(f.WillCost("taunt"))); Assert.True(f.Taunts(boar)); Assert.True(f.Taunts(calm)); Assert.False(f.Taunts(big)); f.Advance(3.9); Assert.True(f.Taunts(boar)); f.Advance(0.2); Assert.False(f.Taunts(boar));
+        f.FillWill(); Assert.Equal(SkillUse.NoTarget, f.StartSkill("taunt", [boar])); f.Advance(6); Assert.Equal(SkillUse.Started, f.StartSkill("taunt", [boar])); Assert.True(f.Taunts(boar)); Assert.Equal(1e6, boar.Hp); Assert.Equal(0, f.CrySecondsLeft);
+    }
+
+    [Fact]
+    public void DrawingFoesOffAnAllyTeachesTaunt()
+    {
+        var f = New(); var boar = Some(); Fight(f, boar); double Drawn() => f.Life.Counter(LiveCounters.AttacksDrawn); void Hit() { f.StartSwing(); f.Advance(0.1); Assert.True(f.SwingLands(boar) > 0); }
+        Hit(); f.AimsAt(boar, true); Assert.Equal(0, Drawn());   // it was after nobody else
+        f.AimsAt(boar, false); f.Advance(1); f.AimsAt(boar, true); Assert.Equal(0, Drawn());   // it came by itself
+        f.AimsAt(boar, false); f.Advance(1); Hit(); f.Advance(6); f.AimsAt(boar, true); Assert.Equal(0, Drawn());   // too late
+        for (var i = 1; i < 4; i++) { f.AimsAt(boar, false); f.Advance(1); Hit(); f.Advance(1); f.AimsAt(boar, true); Assert.Equal(Math.Min(2, i), Drawn()); }
+    }
+
+    [Fact]
+    public void EagleEyeSeesFartherWithABowOnly()
+    {
+        Assert.Equal((25, 40, 0), (Holding("bow", null, 1).Range, Holding("bow", null, 1, "eagle_eye").Range, New("eagle_eye").Range)); var f = Holding("bow", null, 1, "eagle_eye", "rapid_fire"); Assert.Equal(40, f.FormOf("rapid_fire")!.Plan.Meters); Assert.True(f.Powers.Zooms);
+    }
+
+    [Theory, InlineData(true, true), InlineData(false, true), InlineData(true, false)]
+    public void PerfectParrySendsTheBlowBack(bool will, bool knows)
+    {
+        var f = Holding("sword", null, 1, knows ? "perfect_parry" : "parry"); var boar = Some(); if (will) Fight(f, boar); else { f.Engage(boar); f.Advance(0.02); } var had = f.Will; List<(string, double)> back = []; f.AlsoHit += (_, id, d, _) => back.Add((id, d)); while (f.Time < boar.NextAttack) f.Advance(0.05);
+        f.RaiseGuard(); f.Advance(0.3); var blow = f.FoeStrikes(boar, true)!.Value; Assert.Equal((BlowOutcome.Parried, 0.0), (blow.Outcome, blow.Damage)); Assert.True(blow.Staggers); if (!will || !knows) { Assert.Empty(back); Assert.Equal(1e6, boar.Hp); return; }
+        var (which, much) = Assert.Single(back); Assert.Equal("perfect_parry", which); Assert.Equal(1e6 - much, boar.Hp, 6); Assert.InRange(much, 1, Formulas.Damage(Content.Config.Spec.Combat, 14, LifeEngine.Derive(f.Life).AttackScalar, 0)); Assert.Equal(16, had - f.Will, 6);
+    }
+
+    [Fact]
+    public void FortressHoldsTheFeetAndHalvesEveryBlow()
+    {
+        double Blows(bool stands)
+        {
+            var sum = 0.0; for (var seed = 0; seed < 30; seed++) { var f = Holding("sword", null, seed, "fortress"); var boar = Some(); Fight(f, boar); if (stands) { Assert.Equal(SkillUse.Started, f.StartSkill("fortress", [])); Assert.Equal((0, true, true), (f.MoveMultiplier, f.Planted, f.Steady)); } while (f.Time < boar.NextAttack) { f.Advance(0.05); f.FillWill(); } sum += f.FoeStrikes(boar, true)!.Value.Damage; }
+            return sum;
+        }
+        Assert.Equal(0.5, Blows(true) / Blows(false), 6); var one = New("fortress"); var foe = Some(); Fight(one, foe); Assert.True(one.IsStance("fortress")); one.StartSkill("fortress", []); var had = one.Will; one.Advance(1); Assert.Equal(4, had - one.Will, 6); Assert.True(one.StartDodge()); Assert.Null(one.Stance); Assert.True(one.MoveMultiplier > 0);
+    }
+
+    [Fact]
+    public void AThrownThingLiesWhereItLands()
+    {
+        var f = New("throwing"); var boar = Some(); f.Ground = new Field { [boar] = (0, 12) }; f.Life.Belongings!.Goods.Clear(); Fight(f, boar); f.FillWill(); Assert.Equal(SkillUse.NothingToThrow, f.StartSkill("throwing", [boar]));
+        var own = f.Life.Belongings.Goods; own["drake_scale"] = 1; Assert.Equal(SkillUse.NothingToThrow, f.StartSkill("throwing", [boar])); own["iron"] = 2; own["apple"] = 1; own["linen"] = 1; List<string> lies = []; f.ThingLies += (id, foe) => { Assert.Equal(boar, foe); lies.Add(id); };
+        void Go() { f.FillWill(); Assert.Equal(SkillUse.Started, f.StartSkill("throwing", [boar])); for (var i = 0; i < 200; i++) f.Advance(0.01); }
+        var had = own.Values.Sum(); Go(); Assert.Equal(had - 1, own.Values.Sum()); Assert.True(own.ContainsKey("drake_scale") && own.ContainsKey("apple")); Assert.Single(lies); Assert.True(boar.Hp < 1e6); Assert.Equal(1, f.Life.Counter(LiveCounters.ThingsThrown));
+        Assert.True(f.PutToThrow("apple")); Go(); Assert.False(own.ContainsKey("apple")); Assert.Single(lies); Assert.Null(f.ToThrow); Assert.True(f.PutToThrow("drake_scale")); Go(); Assert.Equal("drake_scale", lies[^1]);   // food breaks, and what the player chose is theirs to lose
+        for (var i = 0; i < 2; i++) Go(); Assert.Equal(3, f.Life.Counter(LiveCounters.ThingsThrown));   // three with the same foe
+    }
+
+    [Fact]
+    public void AnybodyCanThrowWhatLiesOnTheBelt()
+    {
+        var f = New(); var boar = Some(); f.Ground = new Field { [boar] = (0, 8) }; f.Life.Belongings!.Goods.Clear(); f.Life.Belongings.Goods["iron"] = 3; f.Life.Belongings.Goods["healing_draught"] = 1; Fight(f, boar); Assert.Equal(["healing_draught"], f.Belt); Assert.Equal(ItemUse.NotHere, f.Toss(boar));
+        Assert.False(f.PutToThrow("healing_draught")); Assert.True(f.PutToThrow("iron")); Assert.Equal(["healing_draught", "iron"], f.Belt); Assert.Equal("iron", f.AtHand); Assert.Equal(ItemUse.NoNeed, f.Toss(null)); var had = f.Will;
+        Assert.Equal(ItemUse.Done, f.Toss(boar)); f.Advance(0.7); Assert.Equal(ItemUse.NotYet, f.Toss(boar)); f.Advance(1); Assert.InRange(1e6 - boar.Hp, 0.1, 1.3 * Formulas.Damage(Content.Config.Spec.Combat, 2, LifeEngine.Derive(f.Life).AttackScalar, 0)); Assert.Equal(2, f.Life.Belongings.Goods["iron"]); Assert.True(f.Will >= had); Assert.Equal(ItemUse.Done, f.Toss(boar));
+    }
 }

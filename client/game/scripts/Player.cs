@@ -216,7 +216,8 @@ public partial class Player : Actor
             if (want.Other) _fight.NextAtHand();
             if (want.Sneak) { if (_fight.Sneak(!_fight.Sneaking)) Tell(_fight.Sneaking ? Press.Sneak : Press.Stand); else if (_fight.InFight) Refused?.Invoke(SkillUse.InFight); }
             if (want.Attack && _fight.WeaponUseless) Refused?.Invoke(SkillUse.InWater);
-            if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Life.Content.Materials[thing].Use is { Trap: true } && Lays is not null ? Lays(thing) : _fight.Use(thing, Near); if (came == ItemUse.Done) { Tell(Press.Take, skill: thing); _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
+            if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } stone && stone == _fight.ToThrow) Toss(stone);
+            else if (want.Take && firm && _dodge <= 0 && _leap <= 0 && !Attacking && _fight.AtHand is { } thing) { var came = _fight.Life.Content.Materials[thing].Use is { Trap: true } && Lays is not null ? Lays(thing) : _fight.Use(thing, Near); if (came == ItemUse.Done) { Tell(Press.Take, skill: thing); _busy = 0; _guardShown = false; _wantSwing = _wantSkill = 0; } Reached?.Invoke(thing, came); }
             if (want.Attack) _wantSwing = 0.28f;   // a press just before the last swing ends still counts
             if (want.Skill > 0) { _wantSkill = 0.28f; _slot = want.Skill; }
             if (want.Dodge && _grounded && _fight.StartDodge()) { BreakOff(); StartDodge(move); Tell(Press.Dodge); }
@@ -225,6 +226,7 @@ public partial class Player : Actor
             var guarded = _fight.Guarding;
             if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
             if (_fight.Guarding != guarded) Tell(guarded ? Press.GuardDown : Press.GuardUp);
+            if (want.Jump) _fight.Unplant();
             if (want.Jump && _grounded && !_fight.Deep && !Attacking && _dodge <= 0 && _leap <= 0 && !_fight.Guarding) { _air = JumpSpeed; _grounded = false; _busy = 0; _jumps = 1; Show("jump", 0.06f, 1.4f); Tell(Press.Jump); }
             else if (want.Jump && !_grounded && !_fight.Deep && !Attacking && _dodge <= 0 && Math.Max(_jumps, 1) < _fight.Jumps)   // stepping off a ledge uses up the first one
             {
@@ -385,7 +387,7 @@ public partial class Player : Actor
         var place = bar[_slot - 1]; var id = _fight.SkillOf(place); var cry = _fight.IsCry(id); var flare = _fight.IsFlare(id); var meters = (float)_fight.ReachOf(id);
         var target = cry || flare ? null : _fight.IsWave(id) ? Aimed(StrikeFrom + (float)(_fight.StartsFarther(id) + _fight.ReachesFarther(id))) : Nearest(StrikeFrom + (float)_fight.StartsFarther(id), seen: true);
         var reached = new List<Creature>();
-        if (target is not null) reached.Add(target); else if (cry || flare) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || flare && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
+        if (target is not null) reached.Add(target); else if (cry || flare) foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || (flare || LiveCombat.Provokes(id)) && c.Hostile) && c.Position.DistanceTo(Position) - (flare ? c.Bulk : 0) < meters && Sees(c)) reached.Add(c);
         var woven = _fight.IsWoven(id); var leaps = _fight.LeapMeters(id) is > 0; var use = _fight.StartSkill(place, reached.ConvertAll(c => c.Foe));
         if (use == SkillUse.Busy) return false;   // a press just before the last swing ends still counts
         _wantSkill = 0; if (use != SkillUse.Started) { Refused?.Invoke(use); return false; }
@@ -401,6 +403,13 @@ public partial class Player : Actor
         var tint = _fight.IsSpell(id) ? Aspects.Tint(_fight.Life.Content.Skills[id].Aspect) : Gold; _glow = tint;
         _look = Quick(StrikeLook.Of(_strike!)); if (_look.False is { } trick) Show(trick.Clip, 0.05f, 0.10f / trick.Seconds); else Show(_look.Clip, 0.06f, _look.TopOfClip / _look.Wind); Flash(tint, 0.45f);
         return true;
+    }
+
+    /// <summary>Throw what lies on the belt for it at whoever the player looks at.</summary>
+    private void Toss(string thing)
+    {
+        var at = Aimed((float)_fight.Life.Content.Config.Assumed.LiveCombat.TossMeters); var came = _fight.Toss(at?.Foe); if (came != ItemUse.Done) { Reached?.Invoke(thing, came); return; }
+        Tell(Press.Take, at, thing, Vector3.Right); _guardShown = false; _wantSwing = _wantSkill = 0; _swing = null; _swingDone = true; _drawn = 2.5f; _busy = (float)_fight.Life.Content.Config.Assumed.LiveCombat.TossSeconds; Yaw = YawTo(at!.Position - Position); Show("parry", 0.05f, 0.7f);
     }
 
     /// <summary>Cross some ground at once, on foot: whatever stops a dodge stops this. A retreat leads away from the nearest foe, and keeps its eyes on it.</summary>
@@ -510,7 +519,7 @@ public partial class Player : Actor
     /// <summary>How fast a push wears off, in meters per second each second.</summary>
     private const float PushFades = 14;
     /// <summary>Something throws the player this far.</summary>
-    public void Thrown(Vector3 by) { by.Y = 0; if (by.LengthSquared() < 1e-4f || Evolution.StandsFast(_fight.Life)) return; _shoveWay = by.Normalized(); _shove = Mathf.Sqrt(2 * PushFades * by.Length()); _leap = 0; }
+    public void Thrown(Vector3 by) { by.Y = 0; if (by.LengthSquared() < 1e-4f || _fight.StandsFast) return; _shoveWay = by.Normalized(); _shove = Mathf.Sqrt(2 * PushFades * by.Length()); _leap = 0; }
     /// <summary>Something draws the player on a little. Walls still stop them.</summary>
     public void Drawn(Vector3 by) { by.Y = 0; Position = _feet.Walk(Position, World.Inside(Position + by) - Position, _grounded) with { Y = Position.Y }; }
     /// <summary>The player is suddenly somewhere else, and goes on with what they did.</summary>
@@ -519,13 +528,14 @@ public partial class Player : Actor
 
     public void Take(Blow blow, Vector3 from)
     {
-        _shoveWay = (Position - from) with { Y = 0 }; _shoveWay = _shoveWay.Normalized(); var stands = Evolution.StandsFast(_fight.Life) || _fight.Powers.SureFooted;
+        _shoveWay = (Position - from) with { Y = 0 }; _shoveWay = _shoveWay.Normalized(); var stands = _fight.StandsFast || _fight.Powers.SureFooted;
         switch (blow.Outcome)
         {
             case BlowOutcome.Parried: _shove = stands ? 0 : 1.5f; Show("parry", 0.02f); _busy = 0.35f; _guardShown = false; break;
             case BlowOutcome.Blocked: _shove = stands ? 0 : 4.0f; Show("blocked", 0.03f); _busy = 0.30f; _guardShown = false; break;
             case BlowOutcome.Slipped: _shove = 5.0f; _swing = null; _strike = null; _cast = null; _swingDone = true; Show("dodge", 0.03f, 1.2f); _busy = 0.35f; _guardShown = false; break;
             case BlowOutcome.Hit:
+                if (_fight.Planted && !_fight.Fallen) { Flash(new Color("ff5a4a"), 0.4f); break; }
                 BreakOff(); _shove = 6.0f; Flash(new Color("ff5a4a"), 0.6f);
                 if (_fight.Fallen) { Down = true; _swing = null; _strike = null; _cast = null; _dodge = 0; _leap = 0; Show("down", 0.08f); }
                 else if (!Attacking) { Show("hurt", 0.03f); _busy = 0.32f; }

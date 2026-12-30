@@ -13,7 +13,7 @@ public partial class Main
     /// <summary>The key for weaving opens the page that was read last.</summary>
     private bool _willLast;
     /// <summary>How often each thing was seen, for the tests.</summary>
-    private int _alsoHits, _wavesSeen, _cutsSeen, _arrowsSeen;
+    private int _alsoHits, _wavesSeen, _cutsSeen, _arrowsSeen, _tossedSeen;
 
     private void BeginWill()
     {
@@ -23,6 +23,11 @@ public partial class Main
         {
             if (_creatures.Find(c => c.Foe == foe) is not { } c) return; var from = _player.Position + Vector3.Up * 1.35f * _player.Tall + _player.Facing * 0.45f; _bolts.Shoot(null, from, c.Middle - from, c, 0, (float)_fight.Range); _arrowsSeen++;
         };
+        _fight.ThingLeft += (_, foe) =>
+        {
+            if (_creatures.Find(c => c.Foe == foe) is not { } c) return; var from = _player.Position + Vector3.Up * 1.45f * _player.Tall + _player.Facing * 0.4f; _bolts.Toss(from, c.Middle - from, c, 40); _tossedSeen++;
+        };
+        _fight.ThingLies += (id, foe) => { if (_creatures.Find(c => c.Foe == foe) is not { } c) return; var it = new Find(); it.Add(id, 1); _piles.Lay(it, _world.On(c.Position.X, c.Position.Z)); };
         _fight.StanceChanged += id => ShowStance(_player, _player.Tall, id);
         _fight.Surged += () => ShowSurge(_player, _player.Tall);
         _fight.ImbuedWeapon += () => { _effects.Ring(_player.HandPosition(), 0.9f, Blaze, 0.4f); _effects.Word(Over(), _content.Name("skill", WillPlaces.Imbue), Blaze, 0.5f); };

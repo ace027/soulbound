@@ -23,6 +23,10 @@ public sealed class Foe
     public double ShakenUntil { get; internal set; }
     /// <summary>The same for a War Cry, which takes more.</summary>
     public double WarShakenUntil { get; internal set; }
+    /// <summary>Nobody can taunt it again before this moment.</summary>
+    public double TauntedUntil { get; internal set; } = double.NegativeInfinity;
+    /// <summary>It runs: home, from fear or from somebody's Will. Whoever moves it says so.</summary>
+    public bool Running { get; set; }
     /// <summary>It stands open after a blow of its own, and nothing holds it up. Whoever runs its mind says so.</summary>
     public bool Open { get; set; }
     /// <summary>It is making a spell that hasn't left it yet, so it can be cut. Whoever runs its mind says so.</summary>
@@ -179,7 +183,7 @@ public static class Combat
             .Where(d => d is { Category: "active", Power: > 0 } && d.System is "magic" or "will").OrderByDescending(d => d.Power!.Value).ToList();
         var aspect = actives.FirstOrDefault(d => d.System == "magic")?.Aspect;
         var density = aspect is null ? 1.0 : o.Region.Aether.GetValueOrDefault(aspect, 1.0);
-        var parry = l.Skills.ContainsKey("parry");
+        var parry = LifeEngine.Parries(l);
         var fearRes = LifeEngine.IsActive(l, "fear_resistance");
         var playerMit = Formulas.Mitigation(spec.Combat, st.Armor, st.LevelFactor);
         var lastFlee = -99.0; var nextPlayer = 0.0; var minHp = hp;

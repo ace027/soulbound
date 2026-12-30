@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What asking for a skill came to.</summary>
-public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoBlock, NoShield, NoBow }
+public enum SkillUse { Started, NotKnown, Busy, NotEnoughWill, NoTarget, NotEnoughMotes, NotReady, CameApart, InFight, TooBright, InWater, NoCharge, ItemBroken, NoBlock, NoShield, NoBow, NothingToThrow }
 
 /// <summary>A strike in the making. It is paid for when it starts and lands once. A spell is only paid for once it leaves the hand.</summary>
 public sealed record Technique(string Id, double Seconds)
@@ -87,7 +87,7 @@ public sealed partial class LiveCombat
         if (FormOf(id) is { } form) return StartForm(form, reached);
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
         // A cry shakes those already fighting. It never wakes anyone.
-        var foes = reached.Where(f => f.Alive && (!IsCry(id) || _foes.Contains(f))).ToList();
+        var foes = reached.Where(f => f.Alive && (id == Taunt ? Tauntable(f) : !IsCry(id) || _foes.Contains(f))).ToList();
         if (foes.Count == 0) return SkillUse.NoTarget;
         if (charge is null && !CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
@@ -126,7 +126,7 @@ public sealed partial class LiveCombat
     /// <summary>A flare hurt a foe.</summary>
     public event Action<Foe, double>? Flared;
     /// <summary>How far from the player a flare or a cry reaches.</summary>
-    public double ReachOf(string id) => SkillOf(id) switch { BattleCry => Live.BattleCryMeters, WarCry => War.Rallies!.Meters, LightFlare => Live.LightFlareMeters, _ => IsFlare(id) ? Grown(id)!.Skill.AreaMeters : 0 };
+    public double ReachOf(string id) => SkillOf(id) switch { BattleCry => Live.BattleCryMeters, WarCry => War.Rallies!.Meters, Taunt => Taunting.Meters, LightFlare => Live.LightFlareMeters, _ => IsFlare(id) ? Grown(id)!.Skill.AreaMeters : 0 };
 
     /// <summary>All the Will the meter holds, for the tests.</summary>
     public void FillWill() => Will = MaxWill;
