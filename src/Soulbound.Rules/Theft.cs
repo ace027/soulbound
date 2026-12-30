@@ -10,6 +10,8 @@ public sealed class TheftPlace
     public string? Owner { get; set; }
     /// <summary>It has a lock, and coin in it beside the thing.</summary>
     public bool Locked { get; set; }
+    /// <summary>In the towns of the seed: what it stands beside, such as "forge" or "inn".</summary>
+    public string By { get; set; } = "";
     /// <summary>What may lie there, and how many of it. The world's seed picks one each time.</summary>
     public TheftGoods[] Holds { get; set; } = [];
 }
@@ -43,6 +45,12 @@ public sealed class TheftRules
     public double Weight { get; set; }
     public string[] Tags { get; set; } = [];
     public List<TheftPlace> Places { get; set; } = [];
+    /// <summary>What every town of the seed has of it. The owner is a post.</summary>
+    public List<TheftPlace> Town { get; set; } = [];
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TheftPlace[]> _made = [];
+    /// <summary>The same in one of these towns, with its own people.</summary>
+    public IReadOnlyList<TheftPlace> In(string town) => _made.GetOrAdd(town, t => [.. Town.Select(p => new TheftPlace { Id = Townsfolk.Id(t, p.Id), Owner = p.Owner is { } post ? Townsfolk.Id(t, post) : null, Locked = p.Locked, By = p.By, Holds = p.Holds })]);
 }
 
 /// <summary>When something was last taken from a place or a pocket, and what the owner knows of it.</summary>
@@ -63,7 +71,9 @@ public static class Theft
     public const string Lockpicking = "lockpicking", PhantomThief = "phantom_thief", Sneak = "goblin_sneak", Scrounger = "goblin_scrounger", Robbed = "robbed";
 
     private static TheftRules Rules(ContentSet c) => c.Factions.Rules.Theft;
-    public static TheftPlace Place(ContentSet c, string id) => Rules(c).Places.Find(p => p.Id == id) ?? throw new UnknownContentException(id);
+    public static TheftPlace Place(ContentSet c, string id) => Rules(c).Places.Find(p => p.Id == id) ?? (id.IndexOf('.') is > 0 and var dot && c.People.Towns.Towns.Exists(t => t.Id == id[..dot]) ? Rules(c).In(id[..dot]).FirstOrDefault(p => p.Id == id) : null) ?? throw new UnknownContentException(id);
+    /// <summary>What people call it.</summary>
+    public static string Called(ContentSet c, TheftPlace p) => c.Strings[$"theft.{p.Id[(p.Id.IndexOf('.') + 1)..]}"];
 
     /// <summary>Whoever has learned it can do it. A skill that slept is awake again with the first use, as with gathering.</summary>
     public static bool Knows(LifeState l, string skill) => l.Skills.ContainsKey(skill);

@@ -26,16 +26,31 @@ public sealed partial class Wares : Node3D
     private float _time;
     public IReadOnlyList<Ware> All => _all;
 
+    private World _world = null!;
+    private string? _town;
+
     public void Setup(World world, ContentSet content)
     {
-        foreach (var p in content.Factions.Rules.Theft.Places)
+        _world = world; foreach (var p in content.Factions.Rules.Theft.Places)
         {
             var wish = Spots.TryGetValue(p.Id, out var there) ? there : throw new InvalidOperationException($"Nobody knows where {p.Id} is.");
-            var spot = Enumerable.Range(0, 2000).Select(i => wish + Vector2.FromAngle(i * 2.4f) * 0.2f * Mathf.Sqrt(i)).First(q => world.Free(q, 0.6f)); var at = world.On(spot.X, spot.Y);
-            var look = new Node3D { Name = p.Id }; AddChild(look); look.GlobalPosition = at; look.Rotation = new Vector3(0, _all.Count * 1.3f, 0); var goods = new Node3D(); look.AddChild(goods); if (p.Locked) Shapes.Chest(look, goods); else Shapes.Basket(look, goods);
-            foreach (var part in look.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) part.VisibilityRangeEnd = Seen;
-            var light = new MeshInstance3D { Mesh = Meshes.Diamond(0.05f, Look.Of("toon", ("base_color", new Color("e0c8ff")), ("glow", 1.4f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 24 }; look.AddChild(light); _all.Add(new Ware(p, at, look, goods, light));
+            var spot = Enumerable.Range(0, 2000).Select(i => wish + Vector2.FromAngle(i * 2.4f) * 0.2f * Mathf.Sqrt(i)).First(q => world.Free(q, 0.6f)); Put(p, spot);
         }
+    }
+
+    /// <summary>What lies about in a town of the seed is there while the player is near it, as its people are.</summary>
+    public void StepTowns(Vector3 player)
+    {
+        if (_world.Towns is not { } towns || _world.Wide is null || towns.Close(player, _town is null ? 90 : 130) is var near && near == _town) return;
+        foreach (var w in _all.Where(w => w.Place.By != "").ToList()) { _all.Remove(w); w.Look.QueueFree(); } _town = null; if (near is null || towns.Day(near) is not { } day) return;
+        _town = near; foreach (var (place, x, z) in day.Wares) Put(place, _world.Wide.Here(x, z));
+    }
+
+    private void Put(TheftPlace p, Vector2 spot)
+    {
+        var at = _world.On(spot.X, spot.Y); var look = new Node3D { Name = p.Id }; AddChild(look); look.GlobalPosition = at; look.Rotation = new Vector3(0, _all.Count * 1.3f, 0); var goods = new Node3D(); look.AddChild(goods); if (p.Locked) Shapes.Chest(look, goods); else Shapes.Basket(look, goods);
+        foreach (var part in look.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) part.VisibilityRangeEnd = Seen;
+        var light = new MeshInstance3D { Mesh = Meshes.Diamond(0.05f, Look.Of("toon", ("base_color", new Color("e0c8ff")), ("glow", 1.4f))), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 24 }; look.AddChild(light); _all.Add(new Ware(p, at, look, goods, light));
     }
 
     private static float Gap(Ware w, Vector3 at) => Mathf.Abs(w.At.Y - at.Y) > 3 ? 999 : ((at - w.At) with { Y = 0 }).Length();
@@ -99,7 +114,7 @@ public partial class Main
             { _offered = Offered("steal.pocket", [who.Called], SeenNow(who)); return ("steal", () => Begin(_fight.Rob(who.Def, OffFace(who)), who.Position, () => _purse = who)); }
         }
         if (_world.Below is not null || _wares.Near(_player.Position) is not { } w || _fight.MaySteal(w.Place) != TheftUse.Done) return null;
-        var place = _content.Strings[$"theft.{w.Place.Id}"]; var seen = w.Place.Owner is null ? Ui.Word(_content, "steal.nobodys") : SeenNow(); if (!_stealHint && w.Place.Owner is not null) { _stealHint = true; _hud.Found([Ui.Word(_content, "steal.hint")]); }
+        var place = Theft.Called(_content, w.Place); var seen = w.Place.Owner is null ? Ui.Word(_content, "steal.nobodys") : SeenNow(); if (!_stealHint && w.Place.Owner is not null) { _stealHint = true; _hud.Found([Ui.Word(_content, "steal.hint")]); }
         _offered = w.Place.Locked ? Offered("steal.open", [place], seen) : Offered("steal.take", [Things.Listed(_content, Theft.What(_fight.Life, _world.Seed, w.Place)), place], seen);
         return ("steal", () => { var came = _fight.Steal(w.Place); if (came == TheftUse.TooHeavy) _hud.Notice("gather.too_heavy"); Begin(came, w.At, () => _robbed = w); });
     }

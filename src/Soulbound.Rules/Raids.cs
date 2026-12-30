@@ -2,6 +2,13 @@ namespace Soulbound.Rules;
 
 // Numbers tab, "Quests and raids", and the Factions tab, "Raids". The numbers are in quests.json.
 
+/// <summary>Who raids the towns of one land.</summary>
+public sealed class RaidersDef
+{
+    public string Raider { get; set; } = "";
+    public string Leader { get; set; } = "";
+}
+
 public sealed class RaidRules
 {
     /// <summary>Dawnwick is raided every so many days of the world.</summary>
@@ -25,12 +32,24 @@ public sealed class RaidRules
     public string GuardTier { get; set; } = "";
     /// <summary>The people who stand at the gate.</summary>
     public string[] Guards { get; set; } = [];
+
+    /// <summary>In the towns of the seed: the posts that go to the gate, in this order, and how many of them.</summary>
+    public string[] TownGuards { get; set; } = [];
+    public int TownDefenders { get; set; }
+    /// <summary>Who raids there, by the land.</summary>
+    public Dictionary<string, RaidersDef> TownRaiders { get; set; } = new();
+    /// <summary>In lands whose wilds are this dangerous the leader comes from the start.</summary>
+    public int LeaderFromTier { get; set; }
+    /// <summary>Nobody comes to a town sooner than this after the player did, in seconds.</summary>
+    public double AfterArrival { get; set; }
 }
 
 /// <summary>A raid under way, as one life sees it.</summary>
 public sealed class Raid
 {
     public required int Day { get; init; }
+    /// <summary>The town they want.</summary>
+    public string Town { get; internal set; } = People.TownHome;
     /// <summary>The kinds of foes, the leader last.</summary>
     public List<string> Foes { get; } = [];
     public bool ByAChampion { get; init; }
@@ -43,6 +62,8 @@ public sealed class Raid
     public bool Killed { get; internal set; }
     /// <summary>The share of health each guard has left. One who is down sits it out, and is fine in the end. Below 0 there is nobody at that post.</summary>
     public double[] Guards { get; init; } = [];
+    /// <summary>Who they are. It follows from the town and who lives there.</summary>
+    public string[] Defenders { get; internal set; } = [];
 }
 
 /// <summary>How a raid ended for the player. The town always stands.</summary>
@@ -60,12 +81,44 @@ public static class Raids
     public static double Hour(ContentSet c, ulong world, int day) { var h = c.Quests.Rules.Raids.Hours; return h[0] + (h[1] - h[0]) * Share(world, day, 0xA11); }
     public static double BellHour(ContentSet c, ulong world, int day) => Hour(c, world, day) - c.Quests.Rules.Raids.BellMinutes / c.Config.Spec.Time.InGameDayRealMinutes * WorldClock.Hours;
 
-    public static Raid Of(LifeState l, ulong world, int day)
+    public static Raid Of(LifeState l, ulong world, int day) => Of(l, world, People.TownHome, day);
+
+    // ---- the towns of the seed ------------------------------------------------------------------
+
+    /// <summary>Whether a town is raided on a day of the world. Half of the towns have their raids on the days between those of the others, so that a traveler meets one. The first day is 0.</summary>
+    public static bool On(ContentSet c, ulong world, string town, int day) => On(c, day + Turn(c, world, town));
+    public static bool ByAChampion(ContentSet c, ulong world, string town, int day) => ByAChampion(c, day + Turn(c, world, town));
+
+    /// <summary>0 for the towns that keep Dawnwick's days, 1 for the others.</summary>
+    private static int Turn(ContentSet c, ulong world, string town)
     {
-        var r = l.Content.Quests.Rules.Raids; var mighty = ByAChampion(l.Content, day);
-        var raid = new Raid { Day = day, ByAChampion = mighty, Guards = [.. r.Guards.Select(id => Losses.Lives(l, id) ? 1.0 : -1)] }; var n = r.Count[0] + (int)(Share(world, day, 0xB22) * (r.Count[1] - r.Count[0] + 1));
-        raid.Foes.AddRange(Enumerable.Repeat(mighty ? r.ChampionRaider : r.Raider, n)); if (mighty) raid.Foes.Add(r.Champion); else if (l.Stage >= r.LeaderFromStage) raid.Foes.Add(r.Leader);
+        if (town == People.TownHome) return 0; var facts = c.Lands.Facts(world); var order = c.People.Towns.Towns.Where(t => facts.Has(c.Lands.Lands.Find(l => l.Areas[0] == t.Id)!.Id)).OrderBy(t => SeedDraw.Bits(world, "raids." + t.Id, 0)).ToList();
+        return (order.FindIndex(t => t.Id == town) + 1) % 2;
+    }
+
+    private static ulong Own(ulong world, string town) => town == People.TownHome ? world : SeedDraw.Bits(world, "raids." + town, 1);
+    public static double Hour(ContentSet c, ulong world, string town, int day) => Hour(c, Own(world, town), day);
+    public static double BellHour(ContentSet c, ulong world, string town, int day) => BellHour(c, Own(world, town), day);
+
+    /// <summary>Whoever of a town goes to its gate when the bell rings. In Dawnwick a post nobody holds stays empty, elsewhere the next guard takes it.</summary>
+    public static string[] Defenders(LifeState l, string town)
+    {
+        var r = l.Content.Quests.Rules.Raids; return town == People.TownHome ? r.Guards : [.. r.TownGuards.Select(post => Townsfolk.Id(town, post)).Where(id => Losses.Lives(l, id)).Take(r.TownDefenders)];
+    }
+
+    public static Raid Of(LifeState l, ulong world, string town, int day)
+    {
+        var c = l.Content; var r = c.Quests.Rules.Raids; var mighty = ByAChampion(c, world, town, day); var (raider, leader, soon) = (r.Raider, r.Leader, false); var who = Defenders(l, town);
+        if (town != People.TownHome) { var land = c.Lands.Lands.Find(x => x.Areas[0] == town)!; (raider, leader) = (r.TownRaiders[land.Id].Raider, r.TownRaiders[land.Id].Leader); soon = land.Tiers[2] >= r.LeaderFromTier; }
+        var raid = new Raid { Day = day, Town = town, ByAChampion = mighty, Defenders = who, Guards = [.. who.Select(id => Losses.Lives(l, id) ? 1.0 : -1)] }; var n = r.Count[0] + (int)(Share(Own(world, town), day, 0xB22) * (r.Count[1] - r.Count[0] + 1));
+        raid.Foes.AddRange(Enumerable.Repeat(mighty ? r.ChampionRaider : raider, n)); if (mighty) raid.Foes.Add(r.Champion); else if (soon || l.Stage >= r.LeaderFromStage) raid.Foes.Add(leader);
         return raid;
+    }
+
+    internal static void Check(ContentSet c, List<string> errs)
+    {
+        var r = c.Quests.Rules.Raids; var posts = c.People.Towns.Posts.Select(p => p.Id).ToHashSet(); foreach (var id in r.TownGuards) if (!posts.Contains(id)) errs.Add($"raids: nobody holds the post '{id}'"); if (r.TownDefenders < 1 || r.TownGuards.Length < r.TownDefenders) errs.Add("raids: too few guards for the other towns");
+        foreach (var town in c.People.Towns.Towns) if (c.Lands.Lands.Find(l => l.Areas[0] == town.Id) is not { } land || !r.TownRaiders.TryGetValue(land.Id, out var by)) errs.Add($"raids: nobody raids {town.Id}"); else foreach (var id in (string[])[by.Raider, by.Leader]) if (!c.Creatures.TryGetValue(id, out var kind)) errs.Add($"raids: unknown creature '{id}'"); else if (id == by.Leader && !kind.Surrenders) errs.Add($"raids: nobody can talk to the leader of those who raid {town.Id}");
     }
 }
 
@@ -74,13 +127,17 @@ public sealed partial class LiveCombat
     private RaidRules RaidValues => QuestValues.Raids;
 
     /// <summary>They are here. The caller puts them on the road.</summary>
-    public Raid BeginRaid(ulong world, int day) => Life.Quests.Raid = Raids.Of(Life, world, day);
+    public Raid BeginRaid(ulong world, int day) => BeginRaid(world, People.TownHome, day);
+    public Raid BeginRaid(ulong world, string town, int day) => Life.Quests.Raid = Raids.Of(Life, world, town, day);
+
+    /// <summary>They came while the player was somewhere else, or had only just arrived. The guards held the gate.</summary>
+    public void RaidWentBy(string town, int day) { if (Life.Quests.Raid is null) Life.Raided(town, day); }
 
     /// <summary>What a raider's blow would do to somebody without armor.</summary>
     private double BlowOf(Foe foe) => Formulas.Damage(Spec.Combat, Assumed.CreatureTiers[foe.Def.Tier].Power * _c.Config.Assumed.LiveCreatures.BlowPower.GetValueOrDefault(foe.Def.Id, 1), foe.Lf, 0);
 
     private double GuardsHealth(int guard) => Assumed.CreatureTiers[RaidValues.GuardTier].Hp * GuardsLevel(guard);
-    private double GuardsLevel(int guard) => Formulas.LevelFactor(Spec.Levels, _c.People.ById[RaidValues.Guards[guard]].Level);
+    private double GuardsLevel(int guard) => Formulas.LevelFactor(Spec.Levels, _c.People.ById[Life.Quests.Raid!.Defenders[guard]].Level);
 
     /// <summary>A guard strikes a raider. Returns the harm.</summary>
     public double GuardStrikes(int guard, Foe foe)
@@ -124,10 +181,10 @@ public sealed partial class LiveCombat
     public RaidResult? EndRaid(IReadOnlyCollection<Foe> foes)
     {
         if (Life.Quests.Raid is not { } raid) return null;
-        var share = RaidShare(foes); Life.Quests.Raid = null; Life.Quests.LastRaid = raid.Day;
+        var share = RaidShare(foes); Life.Quests.Raid = null; Life.Raided(raid.Town, raid.Day);
         if (raid.Missed || Fallen || share < RaidValues.Share) return new RaidResult(false, share, raid.ByAChampion);
-        Life.Bump(Counters.TownsDefended); Deed(Reputation.TownRuler, "town_defended"); if (raid.ByAChampion && !raid.Killed) Karma.SavedATown(Life);
-        var earned = new EncounterSummary(); earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life)); QuestsAfterRaid();
+        Life.Bump(Counters.TownsDefended); Deed(Reputation.RulerOf(_c, raid.Town), "town_defended"); if (raid.ByAChampion && !raid.Killed) Karma.SavedATown(Life);
+        var earned = new EncounterSummary(); earned.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life)); if (raid.Town == People.TownHome) QuestsAfterRaid();
         return new RaidResult(true, share, raid.ByAChampion, earned);
     }
 }

@@ -66,7 +66,7 @@ public sealed partial class Towns : Node3D
 
     public void Setup(World world, Stations stations, ContentSet content)
     {
-        _world = world; _set = content.People.Towns; _stations = stations; if (world.Wide is not { } land) return;
+        _world = world; _set = content.People.Towns; _wares = content.Factions.Rules.Theft; _stations = stations; if (world.Wide is not { } land) return;
         foreach (var plan in land.Towns) _all.Add(new Built(plan, land.Here(plan.Place.X, plan.Place.Z), land.Here(plan.TheShrine.X, plan.TheShrine.Z)));
     }
 
@@ -91,8 +91,9 @@ public sealed partial class Towns : Node3D
     // ---- the people's side of it ----------------------------------------------------------------
 
     /// <summary>Where the people of a town spend their day. It is worked out beside the picture, and kept as long as the world.</summary>
-    private Task<TownDay> Begin(Built t) => t.Day ??= Task.Run(() => new TownDay(_world.Wide!.Earth, t.Plan, _set));
+    private Task<TownDay> Begin(Built t) => t.Day ??= Task.Run(() => new TownDay(_world.Wide!.Earth, t.Plan, _set, _wares.In(t.Plan.Place.Id)));
     private TownFolkSet _set = null!;
+    private TheftRules _wares = null!;
     private Built? Find(string town) => _all.Find(t => t.Plan.Place.Id == town);
     /// <summary>The haven of the seed within so many meters of its wall or its shrine, the closest one.</summary>
     public string? Close(Vector3 at, float within) => _all.Where(t => t.Plan.Place.Kind == PlaceKind.Haven && Gap(t, at) < within).MinBy(t => Gap(t, at))?.Plan.Place.Id;

@@ -6,6 +6,9 @@ public readonly record struct Stand(double X, double Z, double FaceX, double Fac
 /// <summary>Where one of the town's people is by day, in the evening and at night, and the three ways between: to work, to the evening and home.</summary>
 public sealed record PostDay(PostDef Post, Stand Day, Stand Evening, Stand Night, IReadOnlyList<(double X, double Z)>[] Walks);
 
+/// <summary>Where a raid on a town is met: the guards' places in a row, the way they look, which is where the raiders come from, and where those begin.</summary>
+public sealed record RaidField(IReadOnlyList<(double X, double Z)> Posts, double OutX, double OutZ, (double X, double Z) From);
+
 /// <summary>
 /// Where the people of a town that the seed laid out spend their day, and the ways they walk around everything that stands there. It follows from the plan of the town alone, with nothing but + - * / and square roots, so everybody sees the same people in the same places.
 /// It takes some hundredths of a second, so the game works it out beside the picture.
@@ -30,12 +33,20 @@ public sealed class TownDay
     /// <summary>Where the trader stands who sells to those the town keeps out.</summary>
     public Stand Stall { get; }
 
-    public TownDay(WorldGround ground, TownPlan plan, TownFolkSet set)
+    /// <summary>What a town's goods and boxes can stand beside.</summary>
+    internal static readonly string[] WaresBy = ["market", "stall", "forge", "inn", "healer", "workbench", "hall", "clerk"];
+    /// <summary>Where the goods and the boxes stand that somebody could take from: near whoever they belong to, but not under their nose.</summary>
+    public IReadOnlyList<(TheftPlace Place, double X, double Z)> Wares { get; }
+    /// <summary>Where a raid is met, or null where no road leads to the gates over open ground. Nobody raids such a town.</summary>
+    public RaidField? Raid { get; }
+
+    public TownDay(WorldGround ground, TownPlan plan, TownFolkSet set, IReadOnlyList<TheftPlace>? wares = null)
     {
         _g = ground; _plan = plan;
         for (var i = 0; i < _near.Length; i++) _near[i] = [];
         foreach (var t in plan.Things) if (t.What != TownPlan.Arch) for (var j = Wide(t.Z - plan.Place.Z - 9); j <= Wide(t.Z - plan.Place.Z + 9); j++) for (var i = Wide(t.X - plan.Place.X - 9); i <= Wide(t.X - plan.Place.X + 9); i++) _near[j * Coarse + i].Add(t);
         All = Places(set); Stall = All.FirstOrDefault(p => p.Post.Work == "gate_stall")?.Day ?? default;
+        Wares = [.. Put(wares ?? [])]; Raid = Field();
     }
 
     private static int Wide(double off) => Math.Clamp((int)Math.Floor(off / 8 + Coarse / 2.0), 0, Coarse - 1);
@@ -117,6 +128,56 @@ public sealed class TownDay
             throw new InvalidOperationException($"Nobody can stand near {at.X:0}, {at.Z:0} in {p.Place.Id}.");
         }
         IReadOnlyList<(double X, double Z)> Way(Stand a, Stand b) => TownPlan.Off(a.X - b.X, a.Z - b.Z) < .1 ? [(a.X, a.Z)] : Path(a.X, a.Z, b.X, b.Z) ?? throw new InvalidOperationException($"No way on foot in {p.Place.Id} from {a} to {b}.");
+    }
+
+    // ---- goods and boxes ------------------------------------------------------------------------------
+
+    private IEnumerable<(TheftPlace, double, double)> Put(IReadOnlyList<TheftPlace> wares)
+    {
+        var homes = _plan.Things.Where(TownPlan.IsHome).ToList(); var inn = _plan.Things.First(t => t.What == "inn"); var taken = All.SelectMany(p => new[] { p.Day, p.Evening, p.Night }).Select(s => (s.X, s.Z)).ToList();
+        foreach (var w in wares)
+        {
+            // Goods lie at the side of what they belong to, a box stands behind it.
+            var (x, z) = w.By switch
+            {
+                "market" => Beside(All.First(p => p.Post.Id == "trader").Day), "stall" => Beside(Stall), "forge" => Around(Thing(Crafting.Forge)), "healer" => Around(Thing(Crafting.BrewingTable)), "workbench" => Around(Thing(Crafting.Workbench)), "inn" => Around(inn),
+                "hall" => Around(homes.Count == 0 ? inn : homes[0]), "clerk" => Around(homes.Count < 2 ? inn : homes[1]), _ => throw new InvalidOperationException($"Nobody knows where '{w.By}' is in a town."),
+            };
+            for (var i = 0; ; i++)
+            {
+                if (i == 1500) throw new InvalidOperationException($"No room for {w.Id} near {x:0}, {z:0}."); var (dx, dz) = TownPlan.At(i * 137.5 % 360); var far = .2 * Math.Sqrt(i); double ax = x + dx * far, az = z + dz * far; if (!Clear(ax, az, .6) || taken.Exists(o => TownPlan.Off(o.X - ax, o.Z - az) < 1.4) || !Reached(ax, az)) continue;
+                taken.Add((ax, az)); yield return (w, ax, az); break;
+            }
+            TownThing Thing(string what) => _plan.Things.First(t => t.What == what);
+            (double, double) Beside(Stand s) => (s.X - s.FaceX * .8 - s.FaceZ * 1.9, s.Z - s.FaceZ * .8 + s.FaceX * 1.9);
+            (double, double) Around(TownThing t) { var (wide, deep) = TownPlan.Half(t); double side = w.Locked ? wide * .5 : wide + 1, front = w.Locked ? -deep - 1 : deep * .3; return (t.X + t.FaceX * front - t.FaceZ * side, t.Z + t.FaceZ * front + t.FaceX * side); }
+        }
+    }
+
+    // ---- raids ----------------------------------------------------------------------------------------
+
+    /// <summary>So far outside of a gate the guards stand, on ground that raiders can walk on, and so much farther out the raid begins.</summary>
+    private static readonly double[] PostsOut = [19, 15, 24, 11], RaidsFrom = [72, 62, 52, 42, 33], Turned = [0, 8, -8, 16, -16, 24, -24, 32, -32, 40, -40, 50, -50], Row = [-4.5, -1.6, 1.6, 4.5];
+
+    /// <summary>The gate farthest from the shrine whose way out crosses open ground: the raiders come straight at it, and the guards stand in a row before it.</summary>
+    private RaidField? Field()
+    {
+        double mx = _plan.Place.X, mz = _plan.Place.Z; var gates = _plan.Gates.OrderByDescending(g => TownPlan.Off(g.X - _plan.TheShrine.X, g.Z - _plan.TheShrine.Z)).ToList(); if (gates.Count == 0) gates = [(mx + TownPlan.WallAt, mz)];
+        foreach (var (trees, row, shrine) in ((bool, double[], double)[])[(true, Row, 17), (false, Row, 17), (true, Row, 11), (false, [0], 11)]) foreach (var far in RaidsFrom) foreach (var g in gates) foreach (var post in PostsOut) foreach (var turn in Turned)
+                    {
+                        // The way out through the gate, and the raiders' way in, which may come at a slant.
+                        double ox = (g.X - mx) / TownPlan.WallAt, oz = (g.Z - mz) / TownPlan.WallAt; var (c, s) = TownPlan.At(turn); double dx = ox * c - oz * s, dz = ox * s + oz * c, px = g.X + ox * post, pz = g.Z + oz * post;
+                        if (TownPlan.Off(px - _plan.TheShrine.X, pz - _plan.TheShrine.Z) < shrine) continue; var posts = Row.Select((side, i) => (X: px + dx * (i is 1 or 2 ? 1.5 : 0) - dz * side, Z: pz + dz * (i is 1 or 2 ? 1.5 : 0) + dx * side)).ToList(); if (!posts.TrueForAll(p => Clear(p.X, p.Z)) || !Reached(px, pz)) continue;
+                        double fx = px + dx * far, fz = pz + dz * far; if (!row.All(side => Clear(fx - dz * side, fz + dx * side) && Walks(px - dz * side, pz + dx * side, fx - dz * side, fz + dx * side, trees))) continue;
+                        return new(posts, dx, dz, (fx, fz));
+                    }
+        return null;
+
+        bool Walks(double ax, double az, double bx, double bz, bool trees)
+        {
+            var n = (int)Math.Ceiling(TownPlan.Off(bx - ax, bz - az) / .5); for (var i = 0; i <= n; i++) { double t = i / (double)n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (trees ? !Clear(x, z) : TownPlan.Off(x - _plan.TheShrine.X, z - _plan.TheShrine.Z) < 12 || !(_g.WayGap(x, z) < 1.4) && (_g.RiverGap(x, z) < 1.5 || !_g.Standable(x, z, Room))) return false; }
+            return true;
+        }
     }
 
     // ---- where somebody can walk ----------------------------------------------------------------------

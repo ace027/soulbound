@@ -133,7 +133,7 @@ public static class SavedLife
         for (var n = r.ReadInt32(); n > 0; n--) { var recipe = r.ReadString(); l.Begun[recipe] = r.ReadDouble(); }
         for (var n = r.ReadInt32(); n > 0; n--) { var by = r.ReadString(); l.Prepared[by] = r.ReadDouble(); }
         if (format < 10) return l;
-        ReadQuests(r, l.Quests, format);
+        ReadQuests(r, l.Quests, format); if (l.Quests.Raid is { } raid) raid.Defenders = l.Content.Quests.Rules.Raids.Guards;
         if (r.ReadBoolean()) { l.Lesson = new Lesson { Skill = r.ReadString(), Until = r.ReadDouble() }; ReadInto(r, l.Lesson.From); }
         ReadInto(r, l.LessonsLearned);
         if (format < 11) return l;

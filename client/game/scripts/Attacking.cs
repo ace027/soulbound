@@ -108,7 +108,7 @@ public partial class Main
             if (!c.Runs || c.Stuck) SendForHelp(c); var guard = NearestGuard(c.Position); if (!c.RanThere && FromPlayer(c.Position) < OutOfSight && !(guard?.Position.DistanceTo(c.Position) < 2.5f)) continue;
             if (guard is not null && _fight.TellsAGuard(c.Foe)) { if (!_fight.Alarmed) _hud.Notice("attack.told", c.Named!); GD.Print($"{c.Foe.Person} told a guard."); } TurnBack(c);
         }
-        foreach (var p in _folk.All) if (p is { Back: true, Marches: false, Away: false } && !RaidRules.Guards.Contains(p.Def.Id)) { p.Led = null; p.Back = false; }
+        foreach (var p in _folk.All) if (p is { Back: true, Marches: false, Away: false } && !Answers(p.Def)) { p.Led = null; p.Back = false; }
         StepAlarm(); StepHunted();
     }
 

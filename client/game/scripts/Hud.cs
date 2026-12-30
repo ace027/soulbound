@@ -355,6 +355,8 @@ public partial class Hud : CanvasLayer
     /// <summary>What was said last, for the tests.</summary>
     internal string Told => _noticeAge < 2.6f ? _notice.Text : "";
     public void Notice(string key, params object[] with) { _notice.Text = Ui(key, with); _noticeAge = 0; }
+    /// <summary>The same with words that are ready.</summary>
+    public void Tell(string words) { _notice.Text = words; _noticeAge = 0; }
     /// <summary>A reminder that a form can be taken.</summary>
     public void CanEvolve(bool can) => _readyBox.Visible = can;
     public string Word(string key, params object[] with) => Ui(key, with);
