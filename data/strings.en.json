@@ -5245,6 +5245,7 @@
     "ui.gift.borrowed_time": "Borrowed Time",
     "ui.gift.cats_fall": "Landed softly",
     "ui.gift.duel_left": "Duel · {0} left",
+    "ui.gift.hands_left": "Hundred Hands · {0} s",
     "ui.gift.duelists_call": "Duel!",
     "ui.gift.grudgebearer": "Marked",
     "ui.gift.lucky_break": "Glanced off",

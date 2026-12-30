@@ -31,7 +31,8 @@ public sealed partial class LiveCombat
     private double GiftRepeats(Foe foe, double power, bool ignoresArmor)
     {
         var share = Gifts.RepeatShare(Time); if (share <= 0) return 0; var damage = foe.Alive ? Deal(foe, power * share, 0, blow: false, ignoresArmor: ignoresArmor, lingers: true) : 0;
-        if (damage > 0) Repeated?.Invoke(foe, damage); if (!foe.Alive && foe.Def.Tier == "champion") GiftDid("hundred_hands", foe: foe); return damage;
+        if (damage <= 0) return 0;
+        Repeated?.Invoke(foe, damage); if ((!foe.Alive || foe.GaveUp) && foe.Def.Tier == "champion") GiftDid("hundred_hands", foe: foe); return damage;
     }
     /// <summary>A technique has landed a second time by itself.</summary>
     public event Action<Foe, double>? Repeated;

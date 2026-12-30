@@ -47,6 +47,45 @@ public class MoreGiftsInPlayTests
         var sword = Play("steady_hands", weapon: "sword"); var near = Foe(hp: 0.01); sword.StartSwing(); sword.SwingLands(near); End(sword); Assert.Equal(0, Done(sword));
     }
 
+    // ---- Hundred Hands ----
+
+    /// <summary>One Power Strike on a foe without armor. Returns what it dealt, and what of it was the repeat.</summary>
+    private static (double All, double Again) Strikes(LiveCombat f, Foe foe)
+    {
+        var again = 0.0; void Counts(Foe _, double d) => again += d; f.Repeated += Counts; f.FillWill(); f.Life.Hp = MaxHp(f.Life); Assert.Equal(SkillUse.Started, f.StartSkill("power_strike", [foe])); var before = foe.Hp; f.Advance(f.CurrentTechnique!.Seconds * 0.9); f.TechniqueLands(foe); f.Repeated -= Counts; f.Advance(1); return (before - foe.Hp, again);
+    }
+    private static LiveCombat Many(bool awake, out Foe foe) { var f = Play("hundred_hands", awake, "sword"); f.Life.Skills["power_strike"] = new SkillState { Id = "power_strike" }; foe = Foe(armor: 0); f.Engage(foe); return f; }
+
+    [Theory, InlineData(false, 0.5), InlineData(true, 1)]
+    public void ATechniqueLandsOnceMoreForSixSecondsAndRestsForNinety(bool awake, double share)
+    {
+        var f = Many(awake, out var foe); Assert.Equal(0, Strikes(f, foe).Again); Assert.Equal(GiftUse.Hands, f.UseGift(null)); var spread = 2.2 * Content.Config.Assumed.Combat.DamageVariance;
+        var (all, again) = Strikes(f, foe); Assert.InRange(again / (all - again), share * (1 - spread), share * (1 + spread)); Assert.Equal(GiftUse.NotReady, f.UseGift(null));
+        f.Advance(6); Assert.Equal(0, f.HandsSecondsLeft); Assert.Equal(0, Strikes(f, foe).Again); Assert.InRange(f.GiftReadyIn, 75, 86); f.Advance(f.GiftReadyIn); Assert.Equal(GiftUse.Hands, f.UseGift(null));
+    }
+
+    [Fact]
+    public void AwakeOnlyTheFirstUseOfAFightRepeatsThemWhole()
+    {
+        var f = Many(true, out var foe); double Share() { f.UseGift(null); var (all, again) = Strikes(f, foe); return again / (all - again); }
+        Assert.True(Share() > 0.75); while (f.GiftReadyIn > 0) { f.FoeStrikes(foe, false); f.Life.Hp = MaxHp(f.Life); f.StartSwing(); f.Advance(0.5); f.SwingLands(foe); f.Advance(0.5); } Assert.True(f.InFight); Assert.InRange(Share(), 0.3, 0.7);
+    }
+
+    [Fact]
+    public void ARepeatGivesNoWillAndTeachesNothing()
+    {
+        (double Will, int Uses) After(bool many) { var f = Many(true, out var foe); if (many) f.UseGift(null); f.FillWill(); f.StartSkill("power_strike", [foe]); f.Advance(f.CurrentTechnique!.Seconds * 0.9); f.TechniqueLands(foe); return (f.Will, f.Life.Skills["power_strike"].UsesSingle); }
+        Assert.Equal(After(false), After(true));
+    }
+
+    [Fact]
+    public void OnlyARepeatThatBeatsAChampionCounts()
+    {
+        double Beats(double hp, string kind) { var f = Many(false, out _); var foe = Foe(kind, armor: 0, hp: hp); f.Engage(foe); f.UseGift(null); Strikes(f, foe); Assert.False(foe.Alive); return Done(f); }
+        double Once(string kind) { var f = Many(false, out _); var foe = Foe(kind, armor: 0); f.Engage(foe); return Strikes(f, foe).All; }
+        var champion = Content.Creatures.Values.First(c => c is { Tier: "champion", Surrenders: false }).Id; var blow = Once(champion); Assert.Equal(1, Beats(blow * 1.25, champion)); Assert.Equal(0, Beats(blow * 0.5, champion));
+    }
+
     // ---- Thick Blood ----
 
     [Theory, InlineData("bleed"), InlineData("poison")]
