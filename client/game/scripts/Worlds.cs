@@ -7,11 +7,11 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// Every life has the whole world of its own seed around Dawnwick, and the next life another one. "--patch" leaves it out, for tests that only need the land around the town and for what a server of today knows.
+/// Every life has the whole world of its own seed around Dawnwick, and the next life another one. "--patch" leaves it out, for tests that only need the land around the town and for what a server of today knows. Shots begin without it, too; those of the big world ask for theirs, see <see cref="In"/>.
 /// </summary>
 public partial class Main
 {
-    private bool _worlds = !OS.GetCmdlineUserArgs().Contains("--patch") && new[] { "--world", "--map", "--join", "--gate" }.All(o => Asked(o) is null);
+    private bool _worlds = !OS.GetCmdlineUserArgs().Contains("--patch") && new[] { "--world", "--map", "--join", "--gate", "--clip" }.All(o => Asked(o) is null);
     private bool _newlyPlaced;
     /// <summary>The land of the life to come, worked out while the soul is in the Drift or tells its first words.</summary>
     private Task<Land>? _landAhead;
