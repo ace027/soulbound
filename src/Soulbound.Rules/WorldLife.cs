@@ -19,6 +19,10 @@ public sealed class FillRules
     public double FromWalls { get; set; }
     /// <summary>Real minutes until a beaten group stands there again, by the tier of its kind.</summary>
     public Dictionary<string, double> ReturnMinutes { get; set; } = new();
+    /// <summary>With more players in an area than this, the time is divided by how many times more they are.</summary>
+    public double Crowd { get; set; }
+    /// <summary>But it is never shorter than this.</summary>
+    public Dictionary<string, double> ReturnMinutesAtLeast { get; set; } = new();
     /// <summary>But never while a player is this near.</summary>
     public double ReturnsUnseen { get; set; }
     /// <summary>One spot to gather for each square this wide.</summary>
@@ -56,6 +60,8 @@ public sealed class WorldLife
 
     /// <summary>How long a beaten group stays away. Everything that brings one back asks here.</summary>
     public static double ReturnsAfterMinutes(ContentSet c, string creature) => c.Areas.Rules.Fill.ReturnMinutes[c.Creatures[creature].Tier];
+    /// <summary>How many times faster it comes back while so many players are in its area.</summary>
+    public static double ReturnsFaster(ContentSet c, string creature, int players) { var r = c.Areas.Rules.Fill; var tier = c.Creatures[creature].Tier; return Math.Clamp(players / r.Crowd, 1, r.ReturnMinutes[tier] / r.ReturnMinutesAtLeast[tier]); }
 
     public WorldLife(ContentSet content, WorldGround ground)
     {

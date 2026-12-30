@@ -13,6 +13,10 @@ public abstract class Around
     public abstract IReadOnlyList<IRival> Rivals { get; }
     /// <summary>Real minutes in a day of the world.</summary>
     public virtual double DayMinutes => 0;
+    /// <summary>Seconds a beaten creature stays away.</summary>
+    public virtual double Returns(Kind kind) => kind.Returns;
+    /// <summary>How much faster that time passes, because many fight here.</summary>
+    public virtual float Haste(Kind kind) => 1;
     /// <summary>Steps are so long that what is left over of one has to count for the next. The game played alone has short ones, and leaves it out.</summary>
     public virtual bool Exact => false;
 

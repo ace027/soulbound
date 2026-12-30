@@ -13,6 +13,8 @@ public sealed partial class PostgresAccounts : IKept, IAsyncDisposable
         CREATE TABLE IF NOT EXISTS accounts (id uuid PRIMARY KEY, sign_in text NOT NULL UNIQUE, password bytea NOT NULL, made_at timestamptz NOT NULL DEFAULT now());
         CREATE TABLE IF NOT EXISTS souls (account uuid PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, name text, name_key text UNIQUE, soul bytea, life bytea, kept_by bigint NOT NULL DEFAULT 0, CHECK ((name IS NULL) = (name_key IS NULL)));
         ALTER TABLE souls ADD COLUMN IF NOT EXISTS stay bytea, ADD COLUMN IF NOT EXISTS draw bytea;
+        CREATE TABLE IF NOT EXISTS worlds (name text PRIMARY KEY, born timestamptz NOT NULL DEFAULT now(), state bytea, kept_by bigint NOT NULL);
+        CREATE TABLE IF NOT EXISTS finds (world text REFERENCES worlds ON DELETE CASCADE, place text, back timestamptz NOT NULL, PRIMARY KEY (world, place));
         CREATE TABLE IF NOT EXISTS entries (account uuid PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, id bigint NOT NULL UNIQUE, key bytea NOT NULL, made bigint NOT NULL, at timestamptz NOT NULL);
         CREATE TABLE IF NOT EXISTS refused_names (name_key text PRIMARY KEY);
         CREATE SEQUENCE IF NOT EXISTS entry_numbers;
@@ -80,7 +82,26 @@ public sealed partial class PostgresAccounts : IKept, IAsyncDisposable
     public Task<HeldSoul?> Take(Entered who) => Aside(() => One("""
         UPDATE souls s SET kept_by = nextval('entry_numbers') FROM entries e WHERE s.account = $1 AND e.account = s.account AND e.made = $2 RETURNING s.kept_by, s.soul, s.life, s.stay, s.draw
         """, r => { byte[]? Bytes(int i) => r.IsDBNull(i) ? null : r.GetFieldValue<byte[]>(i); return new HeldSoul(who.Account, r.GetInt64(0), new(Bytes(1), Bytes(2), Bytes(3), Bytes(4))); }, who.Account, who.Made));
-    public Task<bool> Keep(HeldSoul held, KeptSoul now) => Aside(async () => await Do("UPDATE souls SET soul = $3, life = $4, stay = $5, draw = $6 WHERE account = $1 AND kept_by = $2", held.Account, held.Hold, now.Soul, now.Life, now.Stay, now.Draw) == 1);
+    public Task<bool> Keep(HeldSoul held, KeptSoul now, HeldWorld? from = null, IReadOnlyList<TakenThing>? taken = null) => Aside(async () =>
+    {
+        const string write = "UPDATE souls SET soul = $3, life = $4, stay = $5, draw = $6 WHERE account = $1 AND kept_by = $2"; object?[] values = [held.Account, held.Hold, now.Soul, now.Life, now.Stay, now.Draw];
+        if (from is null || taken is not { Count: > 0 }) return await Do(write, values) == 1;
+        // The world is locked against a region that wants to take it, which so sees either all of this or stops it.
+        await using var c = await _db.OpenConnectionAsync(); await using var t = await c.BeginTransactionAsync();
+        await using (var m = Command(c, "SELECT 1 FROM worlds WHERE name = $1 AND kept_by = $2 FOR SHARE", [from.Name, from.Hold])) if (await m.ExecuteScalarAsync() is null) return false;
+        if (await Do(c, write, values) != 1) return false;
+        await Do(c, "INSERT INTO finds SELECT $1, * FROM unnest($2::text[], $3::timestamptz[]) ON CONFLICT (world, place) DO UPDATE SET back = excluded.back", from.Name, taken.Select(f => f.Place).ToArray(), taken.Select(f => f.Back).ToArray());
+        await t.CommitAsync(); return true;
+    });
+    public Task<HeldWorld> TakeWorld(string name) => Aside(async () =>
+    {
+        await using var c = await _db.OpenConnectionAsync(); await using var t = await c.BeginTransactionAsync(); long hold; DateTime born; byte[]? state; var finds = new List<TakenThing>();
+        await using (var m = Command(c, "INSERT INTO worlds (name, kept_by) VALUES ($1, nextval('entry_numbers')) ON CONFLICT (name) DO UPDATE SET kept_by = excluded.kept_by RETURNING kept_by, born, state", [name])) await using (var r = await m.ExecuteReaderAsync()) { await r.ReadAsync(); (hold, born, state) = (r.GetInt64(0), r.GetDateTime(1), r.IsDBNull(2) ? null : r.GetFieldValue<byte[]>(2)); }
+        await Do(c, "DELETE FROM finds WHERE world = $1 AND back <= now()", name);
+        await using (var m = Command(c, "SELECT place, back FROM finds WHERE world = $1 ORDER BY place", [name])) await using (var r = await m.ExecuteReaderAsync()) while (await r.ReadAsync()) finds.Add(new(r.GetString(0), r.GetDateTime(1)));
+        await t.CommitAsync(); return new HeldWorld(name, hold, born, state, finds);
+    });
+    public Task<bool> KeepWorld(HeldWorld held, byte[] state) => Aside(async () => await Do("UPDATE worlds SET state = $3 WHERE name = $1 AND kept_by = $2", held.Name, held.Hold, state) == 1);
     /// <summary>A region calls these in the middle of an update, which must not wait for as much as the beginning of it.</summary>
     private static Task<T> Aside<T>(Func<Task<T>> what) => Task.Run(what);
 

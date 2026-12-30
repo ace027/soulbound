@@ -25,9 +25,9 @@ public partial class Main
         if (Asked("--sign-in-shots") is { } folder) ShootSigningIn(folder); else if (Asked("--sign-in-trial") is { } name) TrySigningIn(name);
     }
 
-    private void OpenDoor(SignInScreen.Page page, Why? why = null)
+    private void OpenDoor(SignInScreen.Page page, Why? why = null, bool idle = false)
     {
-        AddChild(_door = new SignInScreen()); _door.Setup(_content, page, why); _door.Closed += () => { SetProcess(false); Closing.Quit(GetTree()); };
+        AddChild(_door = new SignInScreen()); _door.Setup(_content, page, why, idle); _door.Closed += () => { SetProcess(false); Closing.Quit(GetTree()); };
         _door.Signs += (who, password) => Ask(g => g.SignIn(who, password)); _door.Joins += (who, password) => Ask(g => g.Join(who, password)); _door.Names += name => Ask(g => g.Call(name));
     }
 
@@ -53,10 +53,11 @@ public partial class Main
 
     private void StepSigningIn(double delta) { _door!.Step(); _played += delta; }
 
-    /// <summary>Somebody else signed in to the account, or a moderator ended it, so this game has nothing more to do here.</summary>
+    /// <summary>Somebody else signed in to the account, or a moderator ended it, or nobody pressed anything for too long, so this game has nothing more to do here.</summary>
     private void BeSignedOut()
     {
-        GD.Print(_gate!.Out is { } said ? $"Signed out: {said}" : "Signed out, because the account was signed in to somewhere else"); _chat?.QueueFree(); _chat = null; _line!.Dispose(); _line = null; if (_hud is not null) _hud.Visible = false; if (_waiting is not null) _waiting.Text = ""; GetViewport().Disable3D = true; Hold(false); OpenDoor(SignInScreen.Page.Taken, _gate.Out);
+        var idle = _link!.SentOut; if (idle) { _line!.Send(_link.Bye()); _ = _gate?.DisposeAsync().AsTask(); }
+        GD.Print(idle ? "Signed out, because nothing was pressed for so long" : _gate!.Out is { } said ? $"Signed out: {said}" : "Signed out, because the account was signed in to somewhere else"); _chat?.QueueFree(); _chat = null; _line!.Dispose(); _line = null; if (_hud is not null) _hud.Visible = false; if (_waiting is not null) _waiting.Text = ""; GetViewport().Disable3D = true; Hold(false); OpenDoor(SignInScreen.Page.Taken, idle ? null : _gate!.Out, idle);
         if (Asked("--sign-in-trial") is not null) { SetProcess(false); Closing.Quit(GetTree()); }
     }
 
@@ -93,7 +94,7 @@ public partial class Main
     {
         Directory.CreateDirectory(folder);
         async Task Save(string name) { for (var i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(Path.Combine(folder, name + ".png")); var over = Ui.Spilling(this); GD.Print($"{(over.Count == 0 ? "Saved" : "FAIL words past the edge on")} {name}"); }
-        await Save("sign-in"); _door!.Refuse(Why.Wait, 840); await Save("wait"); _door.Show(SignInScreen.Page.New); Type("sign_in", "ada"); Type("password", "twelve or more"); await Save("new"); _door.Show(SignInScreen.Page.Name); Type("name", "Ada"); _door.Refuse(Why.NameTaken); await Save("name"); _door.Show(SignInScreen.Page.Taken); await Save("taken"); _door.Visible = false; await ShootChat(Save);
+        await Save("sign-in"); _door!.Refuse(Why.Wait, 840); await Save("wait"); _door.Show(SignInScreen.Page.New); Type("sign_in", "ada"); Type("password", "twelve or more"); await Save("new"); _door.Show(SignInScreen.Page.Name); Type("name", "Ada"); _door.Refuse(Why.NameTaken); await Save("name"); _door.Show(SignInScreen.Page.Taken); await Save("taken"); _door.Visible = false; OpenDoor(SignInScreen.Page.Taken, idle: true); await Save("idle"); _door.Visible = false; await ShootChat(Save);
         SetProcess(false); Closing.Quit(GetTree());
     }
 }

@@ -116,12 +116,24 @@ public sealed partial class Mind
 
     private void Leave() { Mood = Mood.Gone; _dead = 0; Marked = false; }
 
+    private double StaysAway => _around.Content.Config.Spec.Sparing.StaysAwayDays * _around.DayMinutes * 60;
+
+    /// <summary>Seconds until it stands here again, if nobody hurries it. Null if it is here, or never comes back by itself.</summary>
+    public double? BackIn => Once ? null : Mood switch { Mood.Dead => 4 + _around.Returns(Kind) - _dead, Mood.Gone => StaysAway - _dead, _ => null };
+
+    /// <summary>It was beaten or let go before this world was woken, and nothing of it is left to see.</summary>
+    public void Miss(bool gone, double backIn)
+    {
+        Mood = gone ? Mood.Gone : Mood.Dead; if (gone) Foe.Spared = true; else Foe.Hp = 0;
+        _dead = (float)Math.Max(gone ? LeavesFor : 4 + Lingers, (gone ? StaysAway : 4 + _around.Returns(Kind)) - backIn); Marked = false; Target = null; _body.Shown = false;
+    }
+
     /// <summary>It runs, out of the ruin or away from the player, is lost from sight, and stays away for a while. In the dungeon it comes back when its room fills again.</summary>
     private void StepGone(float dt, Vector3 to, float gap)
     {
         _dead += dt; _body.Shown = _dead < LeavesFor && gap < Asleep;
         if (_body.Shown) { Run(_den is null ? -to : Flat(_den.Way(At, _den.Landing) - At), dt); _body.Settle(dt); }
-        if (_den is null && !Once && Herd < 0 && _dead > _around.Content.Config.Spec.Sparing.StaysAwayDays * _around.DayMinutes * 60) Reset();
+        if (_den is null && !Once && Herd < 0 && _dead > StaysAway) Reset();
     }
 
     private void Run(Vector3 way, float dt)
@@ -132,12 +144,12 @@ public sealed partial class Mind
 
     private void StepDead(float dt)
     {
-        _dead += dt; _shove = Space.Toward(_shove, 0, dt * 6);
+        _dead += Buried ? dt * _around.Haste(Kind) : dt; _shove = Space.Toward(_shove, 0, dt * 6);
         if (_dead < 1) Walk(_shoveWay * _shove * dt);
         if (Spirit) { Foe.Manifestation = Math.Max(0, Foe.Manifestation - dt * 90); Ghost(dt); if (_dead > 0.9f) _body.Shown = false; }
         if (_dead > 1.8f + Lingers) { _sink += dt * 0.35f; _body.Sink(_sink); }
         if (_dead > 4 + Lingers) _body.Shown = false;
-        if (_den is null && !Once && Herd < 0 && _dead > 4 + Kind.Returns) Reset();   // rooms refill on the dungeon's own terms
+        if (_den is null && !Once && Herd < 0 && _dead > 4 + _around.Returns(Kind)) Reset();   // rooms refill on the dungeon's own terms
         else _body.Settle(dt);
     }
 }
