@@ -124,8 +124,8 @@ public sealed class Hazards
         LifeEngine.HazardHits(_life, Share(_life, coming.Id, coming.DangerTier), here.Prepared); Struck?.Invoke(coming);
     }
 
-    /// <summary>Weatherborn ignores heat, cold and storm.</summary>
-    public static bool Ignores(LifeState l, string hazard) => l.Birthright?.Id == "weatherborn" && l.Content.Config.Spec.Hazards.Kinds[hazard].Weather;
+    /// <summary>Weatherborn ignores heat, cold and storm, and some skills a hazard of their own.</summary>
+    public static bool Ignores(LifeState l, string hazard) => l.Powers.Shrugs(hazard) || l.Birthright?.Id == "weatherborn" && l.Content.Config.Spec.Hazards.Kinds[hazard].Weather;
 
     /// <summary>The share of maximum HP it costs this life.</summary>
     public static double Share(LifeState l, string hazard, int dangerTier)

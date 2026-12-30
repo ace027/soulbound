@@ -275,6 +275,9 @@
             "minimum": 0,
             "maximum": 1
           },
+          "harsh": {
+            "type": "boolean"
+          },
           "rich": {
             "type": "array",
             "items": {

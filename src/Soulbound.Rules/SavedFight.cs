@@ -106,6 +106,7 @@ public sealed partial class LiveCombat
                 var x = k.It(p?.X ?? 0); var y = k.It(p?.Y ?? 0); var z = k.It(p?.Z ?? 0); var until = k.It(p?.Until ?? 0); var power = k.It(p?.Power ?? 0); p ??= new Patch(id, x, y, z, until, power, trail ? _trailMet : null); k.All(p.Met, k.Who); return p;
             });
         }
+        if (k.Since(18)) { KeepGeneral(k); _result.PoisonDamage = k.It(_result.PoisonDamage); }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)

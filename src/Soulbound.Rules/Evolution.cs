@@ -78,8 +78,7 @@ public sealed partial class LiveCombat
 
     /// <summary>How much faster than usual the player moves right now: Hunt Frenzy, what skills add, and what is worn and carried.</summary>
     /// <remarks>What skills, forms and potions add together never comes to more than half again.</remarks>
-    public double MoveMultiplier => Math.Min(MostFaster, (Time < _frenzyUntil ? _c.Config.Assumed.Slice.HuntFrenzySpeed : 1) * SkillSpeed * (1 + BoostOf("speed"))) * Outfit.Speed(Life) * Freedom;
-    private const double MostFaster = 1.5;   // Skill Catalog, stacking limits
+    public double MoveMultiplier => Powers.Moves((Time < _frenzyUntil ? _c.Config.Assumed.Slice.HuntFrenzySpeed : 1) * (1 + BoostOf("speed")), Woken, own: SkillSpeed - 1) * Outfit.Speed(Life) * Freedom;
     private void FrenzyAfterKill() { if (Life.FormsTaken.Contains("wildblood")) _frenzyUntil = Time + _c.Config.Assumed.Slice.HuntFrenzySeconds; }
 
     /// <summary>Whether this life has found a place already.</summary>

@@ -26,7 +26,7 @@ public sealed partial class LiveCombat
     /// <summary>The moment for a passive skill has come. True if this life knows it and it isn't dormant. A dormant one wakes, and works the next time.</summary>
     private bool Stirs(string id)
     {
-        var awake = LifeEngine.IsActive(Life, id); LifeEngine.Touch(Life, id);
+        var awake = LifeEngine.IsActive(Life, id); LifeEngine.Touch(Life, id); if (awake) LearnsToday(id);
         return awake;
     }
 
@@ -211,10 +211,23 @@ public static partial class TechniqueCards
 
     private static double Price(ContentSet c, SkillDef s) => s.Id == "shadow_meld" ? c.Config.Spec.Stealth.MeldMotes : s.System == "magic" ? Formulas.MoteCost(c.Config.Spec, c.Config.Assumed, s.Power ?? 0) : Math.Ceiling(Formulas.WillCost(c.Config.Spec.Will, s.Power ?? 0));
 
+    /// <summary>What general-skills.json says of a skill that works by itself, by the names that its card uses.</summary>
+    private static Dictionary<string, double> Numbers(GeneralSkillDef s)
+    {
+        var all = new Dictionary<string, double>
+        {
+            ["times"] = s.AmbushTimes, ["carries"] = s.CarriesMore, ["swings"] = s.HeavyFaster, ["sprints"] = s.SprintsFaster, ["hunger"] = s.HungerLater - 1, ["armor"] = s.ArmorMore, ["ignores"] = s.UnarmedIgnoresArmor, ["resolve"] = s.ResolveMore,
+            ["holds"] = s.Holds?.Seconds ?? 0, ["still"] = s.Aims?.AfterSeconds ?? 0, ["chance"] = s.Aims?.Chance ?? 0, ["below"] = s.Deals?.Below ?? 0, ["more"] = s.Deals?.More ?? 0, ["upTo"] = s.SmallHeals?.UpTo ?? 0, ["perSecond"] = s.SmallHeals?.PerSecond ?? 0,
+            ["seconds"] = s.After?.Seconds ?? 0, ["after"] = s.After?.Deals ?? 0, ["faster"] = s.After?.Moves ?? 0, ["less"] = s.Resists is { } r ? 1 - r.Now("calamity") : 0, ["shorter"] = 1 - s.Shortens.Values.DefaultIfEmpty(1).Min(),
+        };
+        return all.Where(n => n.Value > 0).ToDictionary();
+    }
+
     /// <summary>The text of a skill with its numbers filled in: {heal%} is the number "heal" as a percentage, and {price} is what the skill costs. Null if the skill has no numbers here.</summary>
     public static string? Text(ContentSet c, string skill)
     {
-        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers) || !c.Strings.TryGetValue($"skill.{skill}.now", out var text)) return null;
+        if (!c.Strings.TryGetValue($"skill.{skill}.now", out var text)) return null;
+        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { } general) return null; numbers = Numbers(general); }
         if (skill == "shadow_meld") numbers = new(numbers) { ["lasts"] = c.Config.Spec.Stealth.MeldSeconds, ["meters"] = c.Config.Spec.Stealth.LeastMeters };   // the spec's own numbers
         if (skill == "swimming") numbers = new(numbers) { ["faster"] = c.Config.Spec.Moving.Swimming.SkillSpeedBonus };
         if (skill == Theft.Lockpicking) numbers = new(numbers) { ["seconds"] = c.Factions.Rules.Theft.LockSecondsWithSkill, ["without"] = c.Factions.Rules.Theft.LockSeconds };

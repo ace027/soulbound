@@ -1,0 +1,165 @@
+namespace Soulbound.Rules;
+
+/// <summary>
+/// The general skills that work by themselves in a played fight, with the deeds that earn them. What each does stands in general-skills.json, and <see cref="GeneralPowers"/> puts them together.
+/// The rest of <see cref="LiveCombat"/> asks in one line each. A mirror asks the same, but it throws no dice, counts no deed and spends nothing.
+/// </summary>
+public sealed partial class LiveCombat
+{
+    /// <summary>What the skills and the race of this life make of it.</summary>
+    public GeneralPowers Powers => Life.Powers;
+    private GeneralSkillSet General => _c.GeneralSkills;
+
+    private double _stoodSince = double.NegativeInfinity, _nothingHurtsUntil = double.NegativeInfinity, _drankAt = double.NegativeInfinity, _drank, _walkedSince;
+    /// <summary>The death save of this fight has fired. There is one, whatever gives it.</summary>
+    private bool _saved;
+    /// <summary>What hits have woken in the body, by skill, and until when.</summary>
+    private readonly Dictionary<string, double> _woken = [];
+    /// <summary>What still holds the body or bleeds it, and what of that this life has outlived in this fight, for each foe once.</summary>
+    private readonly Dictionary<string, Foe?> _enduring = [];
+    private readonly Dictionary<Foe, int> _outlived = [];
+    private bool _nightOut, _night;
+
+    private IEnumerable<GeneralAfter> Woken => _woken.Where(w => Time < w.Value).Select(w => General.ById[w.Key].After!);
+
+    /// <summary>The skills of this kind have just done something. A dormant one wakes, and works the next time.</summary>
+    private void Practised(Func<GeneralSkillDef, bool> which) { if (Mirrors) return; foreach (var id in Life.Skills.Keys.Where(id => General.ById.TryGetValue(id, out var s) && which(s) && !Asleep(id)).ToList()) if (InFight) Bonus(id); else Stirs(id); }
+
+    /// <summary>
+    /// A skill that works by itself is used far less often than one from the bar, so it also learns from every in-game day of play in which it did something.
+    /// </summary>
+    private void LearnsToday(string id)
+    {
+        if (Mirrors || Asleep(id) || !Life.Skills.ContainsKey(id) || _c.Skills[id].Category is not ("passive" or "resistance")) return;
+        var day = (int)(Life.PlayMinutes / Spec.Time.InGameDayRealMinutes); if (Life.LearnedOn.TryGetValue(id, out var last) && last >= day) return;
+        Life.LearnedOn[id] = day; LifeEngine.Practice(Life, id, Spec.Mastery.PassivePerDay);
+    }
+
+    /// <summary>
+    /// What a fight has taught skills without a moment of their own in it. Armor and toughness work whenever the body is hurt, a resistance when its harm came, and Danger Sense when somebody lay in wait.
+    /// </summary>
+    private void LearnFromFight()
+    {
+        if (_result.DamageTaken > 0) { foreach (var id in (string[])["stone_skin", "pain_tolerance", "endurance"]) LearnsToday(id); Practised(s => s.ArmorMore > 0); }
+        if (_result.FireDamage > 0) LearnsToday("fire_resistance"); if (_result.ColdDamage > 0) LearnsToday("cold_resistance");
+        if (_result.TerrorFaced > 0) { LearnsToday("fear_resistance"); Practised(s => s.ResolveMore > 0); }
+        if (_ambushed) LearnsToday("danger_sense");
+    }
+
+    // ---- walking -------------------------------------------------------------------------------------
+
+    /// <summary>For how long the body has stood still.</summary>
+    public double StillSeconds => Time - _stoodSince;
+
+    /// <summary>The body got this far on its own feet in this time. The caller sees that, every step.</summary>
+    public void Walked(double meters, double seconds)
+    {
+        if (Fallen || seconds <= 0) return; if (meters <= StillUpTo * seconds) return;
+        _stoodSince = Time; if (Mirrors || Riding || Deep) return;
+        if (Overloaded) Life.Bump(LiveCounters.MinutesOverloaded, seconds / 60); if (Sneaking) return;
+        Life.Bump(LiveCounters.MetersRun, meters); if ((_walkedSince += meters) >= 25) { _walkedSince = 0; Earns(); }
+    }
+    private const double StillUpTo = 0.3;   // meters a second. A body that sways or is pushed by the wind still stands
+
+    /// <summary>A deed was done outside a fight. In one, skills are earned when it ends.</summary>
+    private void Earns() { if (!InFight && LifeEngine.CheckUnlocks(Life) is { Count: > 0 } earned) EarnedInPeace?.Invoke(earned); }
+
+    /// <summary>A night outside, from dusk to dawn, in a land that is hard on a body.</summary>
+    private void PassNight()
+    {
+        if (AtNight is not { } dark || Mirrors) return; var night = dark(); var hard = !Outside.Safe && !Sheltered && !Fallen && _c.Lands.Lands.Find(l => l.Id == Region.Id) is { Harsh: true };
+        if (night && !_night) _nightOut = true; if (!hard) _nightOut = false;
+        if (!night && _night && _nightOut) { _nightOut = false; Life.Bump(LiveCounters.HarshNights); Practised(s => s.LingersLater > 1); Earns(); }
+        _night = night;
+    }
+
+    // ---- blows of its own ----------------------------------------------------------------------------
+
+    /// <summary>What skills make of the damage of a blow, a spell, or what one of them left burning.</summary>
+    private double Adds(Foe foe, bool physical)
+    {
+        var undead = foe.Def.Tags.Contains("undead"); var share = foe.Hp / foe.MaxHp;
+        var worth = Powers.Deals(foe.Def.Id, physical, undead: undead, healthShare: share, woken: Woken, own: physical ? SkillDamage() - 1 : 0);
+        Practised(s => s.Deals is { } d && (d.Against == "undead" ? undead : d.Against == "wounded" && share < d.Below) || s.After is { Deals: > 0 } && _woken.GetValueOrDefault(s.Id) > Time || s.UnarmedIgnoresArmor > 0 && physical && Unarmed);
+        return worth;
+    }
+
+    /// <summary>The chance that a blow is critical, and whether it surely is.</summary>
+    private double CritChance(bool ranged)
+    {
+        var first = ranged && _result.RangedHits == 1; var chance = Powers.CritChance(Spec.Critical.Chance, ranged, first, StillSeconds);
+        if (ranged) Practised(s => first && s.FirstShotCrits || s.Aims is { } a && StillSeconds >= a.AfterSeconds);
+        return chance;
+    }
+
+    /// <summary>What a blow out of hiding is worth, against a plain one. The blow has landed, so this is where it counts.</summary>
+    private double OutOfHiding() { if (!Mirrors) Life.Bump(LiveCounters.StrikesFromHiding); var times = Powers.Ambush(Sneaky.StrikeFromHiding); Practised(s => s.AmbushTimes > 0); return times; }
+
+    // ---- what reaches it -----------------------------------------------------------------------------
+
+    /// <summary>What skills leave of a hit. Where one that every life could learn before has grown into one of these, the better of the two counts.</summary>
+    private double Resisted(double damage, Foe? by, IReadOnlyCollection<string> tags, bool spell)
+    {
+        var fx = _c.Config.Assumed.SkillEffects; bool Has(string id) => LifeEngine.IsActive(Life, id); var before = 1.0;
+        if (tags.Contains("fire") && Has("fire_resistance")) before *= 1 - fx.FireResistanceReduction; if (tags.Contains("ice") && Has("cold_resistance")) before *= 1 - fx.ColdResistanceReduction;
+        var left = Math.Min(damage * before, Powers.Struck(damage, tags, spell, !spell, by?.Def.Tier).Damage);
+        Practised(s => s.Resists is { } r && r.Tags.Any(tags.Contains)); return left;
+    }
+
+    /// <summary>What a hit with these tags wakes in the body.</summary>
+    private void Wakens(IReadOnlyCollection<string> tags) { foreach (var s in Powers.Skills.Where(s => s.After is { } a && tags.Contains(a.Tag)).ToList()) { var had = _woken.GetValueOrDefault(s.Id); _woken[s.Id] = Time + s.After!.Seconds; if (_woken[s.Id] - had >= 1) SkillStirred?.Invoke(s.Id); } Practised(s => s.After is { } a && tags.Contains(a.Tag)); }
+    /// <summary>The server says that a skill has stirred. If a hit wakes it, it is awake here too.</summary>
+    private void WokeToo(string id) { if (General.ById.TryGetValue(id, out var s) && s.After is { } a) _woken[id] = Time + a.Seconds; }
+
+    /// <summary>A small hit that heals instead. False if it hurts like any other.</summary>
+    /// <param name="hit">All that it would take, its lasting harm included.</param>
+    private bool Drinks(double hit, IReadOnlyCollection<string> tags, double maxHp)
+    {
+        if (Time - _drankAt >= 1) { _drankAt = Time; _drank = 0; }
+        if (Powers.HealsFrom(hit / maxHp, tags, _drank, false) is not { } share) return false;
+        _drank += share; Practised(s => s.SmallHeals is not null); if (share > 0) Heal(share * maxHp); return true;
+    }
+
+    /// <summary>A blow would end this life, and a skill keeps the last of its health. Then nothing hurts it for a moment.</summary>
+    private bool HoldsOn(double damage)
+    {
+        if (Mirrors || Life.Hp > damage || Powers.Holds(_saved) is not { } seconds) return false;
+        _saved = true; _nothingHurtsUntil = Time + seconds; Practised(s => s.Holds is not null); foreach (var id in Life.Skills.Keys.Where(id => General.ById.TryGetValue(id, out var s) && s.Holds is not null).Take(1)) SkillStirred?.Invoke(id);
+        return true;
+    }
+    /// <summary>Nothing hurts the player right after a skill has kept them alive.</summary>
+    public bool NothingHurts => Time < _nothingHurtsUntil;
+
+    /// <summary>For how much of its time an effect holds the player. 0: it never begins.</summary>
+    private double Lasting(string effect, Foe? by) { string[] tags = [effect, .. TagsOf(effect), .. by?.Def.Tags ?? []]; var lasts = Powers.Lasts(effect, tags, by?.Def.Tier); Practised(s => s.Shortens.Keys.Any(tags.Contains)); return lasts; }
+
+    /// <summary>Effects that ended while the player stood, for the deeds that ask to have outlived some. One foe counts once in a fight for each deed.</summary>
+    private void Outlives()
+    {
+        if (Mirrors || _enduring.Count == 0 && _own.Running.Count == 0) return;
+        foreach (var (id, by) in _enduring.Where(e => !_own.Running.ContainsKey(e.Key)).ToList())
+        {
+            _enduring.Remove(id); if (Fallen || by is null) continue;
+            if (id == "bleed") Once(1, LiveCounters.BleedsSurvived); if (id == "sleep") Once(2, LiveCounters.SleepsWokenFrom); if (id is "sleep" or "fear") Once(4, LiveCounters.MindEffectsResisted);
+            void Once(int bit, string deed) { var had = _outlived.GetValueOrDefault(by); if ((had & bit) != 0) return; _outlived[by] = had | bit; Life.Bump(deed); }
+        }
+        foreach (var (id, it) in _own.Running) if (id is "bleed" or "sleep" or "fear") _enduring[id] = it.By;
+    }
+
+    /// <summary>The land struck, and the player lives.</summary>
+    private void OutlivesHazard(string hazard) { if (Mirrors || Fallen || hazard != "lightning_strike") return; Life.Bump(LiveCounters.LightningSurvived); Earns(); }
+
+    private bool _twoWeapons;
+    private void GeneralAfterFight() { if (_twoWeapons && !Mirrors) Life.Bump(LiveCounters.TwoWeaponFights); _twoWeapons = _saved = false; _outlived.Clear(); }
+
+    private void CountUndead(Foe foe) { if (Mirrors || foe.Person is not null || !foe.Def.Tags.Contains("undead")) return; Life.Bump(LiveCounters.UndeadDestroyed); Life.AddDistinct(LiveCounters.Undead, foe.Def.Id); }
+
+    /// <summary>The tags of what an effect does, for whoever resists it.</summary>
+    private static string[] TagsOf(string effect) => effect switch { "burn" => ["fire"], "chill" => ["ice"], _ => [effect] };
+
+    private void KeepGeneral(Keeper k)
+    {
+        _stoodSince = k.It(_stoodSince); _nothingHurtsUntil = k.It(_nothingHurtsUntil); _drankAt = k.It(_drankAt); _drank = k.It(_drank); _saved = k.It(_saved); _nightOut = k.It(_nightOut); _night = k.It(_night); _walkedSince = k.It(_walkedSince); _twoWeapons = k.It(_twoWeapons);
+        k.All(_woken, k.Text, k.It); k.All(_outlived, k.Who, k.It); k.All(_enduring, k.Text, k.It);
+    }
+}

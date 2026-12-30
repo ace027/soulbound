@@ -33,7 +33,7 @@ public sealed partial class LiveCombat
     /// <summary>Past the blow that should have ended this life, on Borrowed Time.</summary>
     public bool Borrowing => _borrowedFrom is not null;
     public double BorrowedSecondsLeft => Borrowing ? Math.Max(0, _borrowedUntil - Time) : 0;
-    public double SprintMultiplier => Holds("fleetfoot") ? Value("speedMultiplier") : 1;
+    public double SprintMultiplier => (Holds("fleetfoot") ? Value("speedMultiplier") : 1) * Powers.Sprints;
     public int Jumps => Holds("featherstep") ? (int)Value("jumps") : 1;
     public double RevivalWindowSeconds => Spec.Time.RevivalWindowRealMinutes * 60 * (Holds("stubborn_heart") ? Value("windowMultiplier") : 1) * (_borrowedFall ? _c.Birthrights["borrowed_time"].Values["windowMultiplier"] : 1);
 
@@ -91,7 +91,7 @@ public sealed partial class LiveCombat
     private void Sprinted(double seconds)
     {
         Life.Bump(LiveCounters.SprintSeconds, seconds);
-        if (Holds("fleetfoot")) Practises(seconds);
+        if (Holds("fleetfoot")) Practises(seconds); Practised(s => s.SprintsFaster > 0);
     }
 
     /// <summary>A birthright that works all the time gains as much from every half minute of it as another from one use.</summary>
@@ -137,6 +137,9 @@ public sealed partial class LiveCombat
         PracticeGift(); GiftStirred?.Invoke("borrowed_time");
         return true;
     }
+
+    /// <summary>A death save of any kind: the birthright's first, then a skill's. One fires in a fight.</summary>
+    private bool KeepsStanding(Foe? foe, double damage, string? cause = null) { var gift = GiftKeepsStanding(foe, damage, cause); if (gift) _saved = true; return gift || HoldsOn(damage); }
 
     private void GiftAfterBlow(Foe foe, Stats stats)
     {

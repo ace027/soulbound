@@ -172,7 +172,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
     // ---- sleep and conflicts ----------------------------------------------------------------------
 
     /// <summary>Put a skill to sleep, or wake it, while resting.</summary>
-    public bool Sleep(string id, bool resting) => resting && Holds(id) && record.Asleep.Add(id);
+    public bool Sleep(string id, bool resting) { if (!resting || !Holds(id) || !record.Asleep.Add(id)) return false; life.Powers.Look(); return true; }
     public bool Wake(string id, bool resting) { if (!resting || !Holds(id) || Works(id)) return false; record.Asleep.Remove(id); LifeEngine.Touch(life, id); return true; }
 
     /// <summary>The conflicts that hold right now. The game says so when one begins.</summary>

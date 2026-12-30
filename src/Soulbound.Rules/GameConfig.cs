@@ -129,7 +129,12 @@ public sealed class AffinityConfig
     public bool PeacefulTierByWork { get; set; } = true;
 }
 
-public sealed class MasteryConfig { public double[] CumulativePointsForLevel2To10 { get; set; } = []; }
+public sealed class MasteryConfig
+{
+    public double[] CumulativePointsForLevel2To10 { get; set; } = [];
+    /// <summary>What a passive skill or a resistance learns from each in-game day of play in which it did something, beside its uses. Only in the played game.</summary>
+    public double PassivePerDay { get; set; }
+}
 public sealed class RanksConfig { public double[] PointsForRank1To5 { get; set; } = []; }
 
 public sealed class CombatSpec

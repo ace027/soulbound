@@ -27,6 +27,7 @@ public static class Encounters
         yield return (Counters.DamageTaken, res.DamageTaken);
         yield return (Counters.FireDamageSurvived, res.FireDamage);
         yield return (Counters.ColdDamageSurvived, res.ColdDamage);
+        if (res.PoisonDamage > 0) yield return (Counters.PoisonDamageSurvived, res.PoisonDamage);
         yield return (Counters.BlocksMade, res.Blocks);
         yield return (Counters.RangedHits, res.RangedHits);
         yield return (Counters.TerrorFoesFaced, res.TerrorFaced);
