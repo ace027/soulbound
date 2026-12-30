@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "_comment": "Settlements tab, and Settlement values in the Numbers tab. First values that nobody has played. Days are real days on a shared server and in-game days for whoever plays alone. Fieldstone joins oak in upkeep.materials once it is a material.",
+  "tiers": [
+    {"id": "homestead", "claimMeters": 20, "upkeep": 10},
+    {"id": "hamlet", "claimMeters": 80, "upkeep": 40, "homesteads": 3, "keepsHomesteads": 2, "withinMeters": 200},
+    {"id": "village", "claimMeters": 120, "upkeep": 80, "residents": 5, "keeps": 4, "buildings": ["hall"], "council": true},
+    {"id": "town", "claimMeters": 180, "upkeep": 200, "residents": 12, "keeps": 8, "masterCrafts": 2, "council": true},
+    {"id": "city", "claimMeters": 260, "upkeep": 500, "residents": 30, "keeps": 20, "buildings": ["shrine"], "recognized": true, "onePerRegion": true, "council": true}
+  ],
+  "charters": [
+    {"id": "hearth", "highest": "town", "taxAtMost": 0.05, "sanctuary": true},
+    {"id": "banner", "highest": "city", "taxAtMost": 0.2, "sieges": true}
+  ],
+  "camp": {"hoursUntended": 24},
+  "claim": {"fromCoreMeters": 300, "fromNodeMeters": 300, "forbiddenZones": ["sanctuary", "contested"], "stoneRank": 2},
+  "people": {"awayDays": 7, "reclaimDays": 3, "councilAtMost": 5, "namesAtMost": 24},
+  "decline": {"belowDays": 3, "unpaidDays": 3, "unpaidDaysAlone": 7, "emptyDays": 3, "paidAheadDays": 7},
+  "upkeep": {"forEachCoin": 0.1, "materials": ["oak"]},
+  "charterChange": {"days": 3, "perTurning": 1},
+  "buildings": [
+    {"id": "house", "tier": "homestead"}, {"id": "farm_plot", "tier": "homestead"}, {"id": "garden", "tier": "homestead"}, {"id": "beehive", "tier": "homestead"}, {"id": "pen", "tier": "homestead"}, {"id": "workshop", "tier": "homestead"},
+    {"id": "market_stall", "tier": "hamlet"}, {"id": "well", "tier": "hamlet"}, {"id": "notice_board", "tier": "hamlet"},
+    {"id": "hall", "tier": "village", "raisedFrom": "hamlet"}, {"id": "wall", "tier": "village"}, {"id": "gate", "tier": "village"}, {"id": "watchtower", "tier": "village"},
+    {"id": "inn", "tier": "town"}, {"id": "guard_post", "tier": "town"}, {"id": "school", "tier": "town"}, {"id": "shrine", "tier": "town", "onLeyline": true}
+  ]
+}
