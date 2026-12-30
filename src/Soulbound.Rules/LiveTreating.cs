@@ -96,7 +96,7 @@ public sealed partial class LiveCombat
 
     private void KeepTreating(Keeper k)
     {
-        _treating = k.It(_treating); _treatedAt = k.It(_treatedAt); k.All(_treatAgainAt, k.Text, k.It); _wounded = k.It(_wounded); k.All(_treatedBy); k.All(_hurtBeasts); k.All(_treatedBeasts); if (k.Loading) _treats = null;   // whoever it was meant for is gone, so it goes to the player
+        var self = k.It(_treats is null ? _treating : null); if (k.Loading) { _treating = self; _treats = null; } _treatedAt = k.It(_treatedAt); k.All(_treatAgainAt, k.Text, k.It); _wounded = k.It(_wounded); k.All(_treatedBy); k.All(_hurtBeasts); k.All(_treatedBeasts);   // a friend's wound isn't found again after a load, so that hand is let go of
         _also = k.It(_also); _alsoUntil = k.It(_alsoUntil); _alsoBy = k.It(_alsoBy); foreach (var b in Pack.All) b.MendsInAFight = k.It(b.MendsInAFight);
     }
 }
