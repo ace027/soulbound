@@ -119,7 +119,7 @@ public sealed partial class LiveCombat
 
     private double Lands(Swing swing, Foe foe, double offFace)
     {
-        if (!swing.Landed.Add(foe)) return 0;
+        if (foe.Aloft && !swing.Shot || !swing.Landed.Add(foe)) return 0;
         var opens = !InFight; Join(foe); if (GoesWide(_own)) return 0;
         _result.Ranged = swing.Shot; if (swing.Shot) _result.RangedHits++;
         // A foe that bleeds already takes the whole blow at once: starting a bleed over with every chain would lose most of it.
@@ -137,7 +137,8 @@ public sealed partial class LiveCombat
     /// <summary>Hurt a creature with a blow of this power. <paramref name="share"/> is how much of a full hit's Will it earns. Only what is <paramref name="physical"/> passes through a half-present spirit. Burning is no <paramref name="blow"/>, and what <paramref name="lingers"/> teaches nothing about striking.</summary>
     private double Deal(Foe foe, double power, double share, bool physical = true, bool blow = true, bool ignoresArmor = false, double offFace = 0, bool lingers = false, bool critical = false, bool shot = false)
     {
-        var damage = Formulas.Damage(Spec.Combat, power, LifeEngine.Derive(Life).AttackScalar, ignoresArmor ? 0 : Formulas.Mitigation(Spec.Combat, foe.Armor * (physical ? 1 - Math.Max(PiercesArmor, Unarmed ? Powers.UnarmedIgnoresArmor : 0) : 1), foe.Lf)) * Variance();
+        if (foe.OutOfReach) return 0;
+        var damage = Formulas.Damage(Spec.Combat, power * (1 + foe.TakesMore), LifeEngine.Derive(Life).AttackScalar, ignoresArmor ? 0 : Formulas.Mitigation(Spec.Combat, foe.Armor * (physical ? 1 - Math.Max(PiercesArmor, Unarmed ? Powers.UnarmedIgnoresArmor : 0) : 1), foe.Lf)) * Variance();
         if (physical) damage *= Outfit.Edge(Life);
         if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
@@ -196,11 +197,13 @@ public sealed partial class LiveCombat
     public void Engage(Foe foe) { if (!foe.Alive || Fallen) return; ComesForMe(foe); Join(foe, attacks: true); _caught = null; }
 
     /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing. A guard works against spells and spirits as well, but only melee blows teach Parry or can be answered with it.</summary>
-    public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true, bool meant = true)
+    public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true, bool meant = true) => Strikes(foe, reaches, melee, meant, null);
+
+    private Blow? Strikes(Foe foe, bool reaches, bool melee, bool meant, BossBlow? boss)
     {
         if (!foe.Fights || Fallen || (meant ? !Sees(foe) : Blinded(foe))) return null;
         ComesForMe(foe); Join(foe, attacks: true); _caught = null;
-        if (Time < foe.NextAttack || HelplessFor(foe) > 0) return null;
+        if (boss is null && (Time < foe.NextAttack || HelplessFor(foe) > 0)) return null;
         if (meant && foe.Def.Behavior == "ambusher") _ambushed = true;
         foe.NextAttack = Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe);
         if (Untouchable || NothingHurts) return new Blow(BlowOutcome.Missed, 0, false);
@@ -236,13 +239,15 @@ public sealed partial class LiveCombat
         }
 
         var stats = LifeEngine.Derive(Life); var fx = _c.Config.Assumed.SkillEffects;
-        var made = foe.Made(melee); var blow = BlowOf(foe, stats, BoostOf("armor")); var damage = blow;
+        var made = foe.Made(melee); var blow = BlowOf(foe, stats, BoostOf("armor")); var damage = blow * (boss?.Power ?? 1) * (1 + foe.HitsMore);
         var leaves = Leaves(foe, melee); var lingers = leaves is not null && Status.Effects[leaves.Status].Harms; var begins = lingers && !Guarding && !_own.Has(leaves!.Status);   // one that harms begins only on somebody who doesn't have it yet
         string[] tags = lingers ? [.. made.Where(t => t != leaves!.Status)] : made;   // the blade isn't the poison on it
         var (plain, ofNature) = Reaches(foe, damage, tags, !melee); damage = plain + ofNature; var nature = damage > 0 ? ofNature / damage : 0;   // the part of it that is of the foe's own nature
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
+        damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1) * (lingers && !begins ? 1 : 1 - (leaves?.Costs ?? 0));
+        if (boss is not null || foe.CalledBy is not null) { damage = Math.Min(damage, MostFrom(foe, boss, stats) * (begins ? 1 - leaves!.Costs : 1)); TakenBy(foe, damage, stats); }   // what goes on harming is part of the most it may take
         if (Guarding) damage *= Outfit.Shield(Life)?.GuardTaken ?? Live.GuardDamageTaken;
-        damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1) * (lingers && !begins ? 1 : 1 - (leaves?.Costs ?? 0)); var rest = begins ? damage / blow / (1 - leaves!.Costs) * leaves.Costs * PowerOf(foe) : 0;
+        var rest = begins ? damage / blow / (1 - leaves!.Costs) * leaves.Costs * PowerOf(foe) : 0;
         Wakens(tags); if (damage > 0 && Drinks(damage * (begins ? 1 / (1 - leaves!.Costs) : 1), tags, stats.MaxHp)) { Wake(); return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, 0, false); }
         if (!melee && damage > 0) Life.Bump(LiveCounters.SpellsTaken);
         damage -= WardTakes(damage); damage -= ShieldTakes(damage, stats.MaxHp); Wake();
@@ -254,7 +259,7 @@ public sealed partial class LiveCombat
         _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id);
         _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);
-        if (Fallen) Falls(foe); else { AfterBlow(foe, stats); if (!Guarding) { if (leaves is not null && (begins || !lingers)) Suffer(leaves.Status, rest, by: foe); if (!melee) Touches(foe); } }
+        if (Fallen) Falls(foe); else { AfterBlow(foe, stats); if (!Guarding) { if (leaves is not null && (begins || !lingers)) Suffer(leaves.Status, rest, by: foe); if (!melee) Touches(foe); if (boss is { Inflicts: { } brings }) Suffer(brings, by: foe, seconds: boss.Value.Seconds > 0 ? boss.Value.Seconds : null); } }
         StopGathering(); StopCasting();   // a guard can't be up while weaving, so this blow came through
         return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, damage, false);
     }
@@ -300,7 +305,8 @@ public sealed partial class LiveCombat
     private EncounterSummary EndFight()
     {
         // People who meant no harm count for no deed, no mastery and no skill.
-        var pack = _foes.Where(f => f.Person is null).ToList(); foreach (var some in (List<Foe>[])[_result.Killed, _result.Spared]) some.RemoveAll(f => f.Person is not null); _result.HitBy.RemoveWhere(AttackValues.Fighters.ContainsKey);
+        // Neither do a boss's helpers.
+        var pack = _foes.Where(f => f.Person is null && f.CalledBy is null).ToList(); foreach (var some in (List<Foe>[])[_result.Killed, _result.Spared]) some.RemoveAll(f => f.Person is not null || f.CalledBy is not null); _result.Blocked.RemoveAll(f => f.CalledBy is not null); _result.HitBy.RemoveWhere(AttackValues.Fighters.ContainsKey);
         _result.Seconds = Time - _fightStart;
         _result.FinalHp = Life.Hp;
         _result.Died = Fallen;

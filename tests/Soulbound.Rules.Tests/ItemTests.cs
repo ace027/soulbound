@@ -372,6 +372,13 @@ public class ItemTests
     }
 
     [Fact]
+    public void OneThatHasPaidNotLongAgoLeavesNothingButStillCounts()
+    {
+        var f = With(Sword, suit: Jerkin); var foe = Endless(); foe.Hp = 0.1; foe.Spent = true; f.StartSwing(); f.SwingLands(foe); var end = f.Advance(0.01)!;
+        Assert.True(end.Loot.Empty); Assert.Equal(0, f.Life.Belongings!.Coin); Assert.Equal(1, end.Kills); Assert.True(end.Xp > 0); Assert.Contains(foe.Def.Id, f.Life.Distinct["species"]);
+    }
+
+    [Fact]
     public void TheDungeonsChestAndCoreHoldWhatTheTableSays()
     {
         var f = With(Sword); var (chest, _) = f.Plunder(core: false); Assert.Equal(30, chest.Coin); Assert.Equal(1, chest.Goods["shard"]); Assert.Equal(2, chest.Goods.Where(g => Content.Materials[g.Key].Grade is "common" or "fine").Sum(g => g.Value)); Assert.Equal(3, chest.Goods.Values.Sum());

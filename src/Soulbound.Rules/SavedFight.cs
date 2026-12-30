@@ -65,7 +65,7 @@ public sealed partial class LiveCombat
         // beasts
         if (k.Since(12))
         {
-            Pack.KeepRunning(k); k.All(_hurtAt, k.Who, k.It); _beastHurtAt = k.It(_beastHurtAt); _courted = k.It(_courted); _courting = k.Maybe(_courting, c => { c ??= new Courtship(Life, _courted!.Def); c.Waited = k.It(c.Waited); return c; });
+            Pack.KeepRunning(k); k.All(_hurtAt, k.Who, k.It); _beastHurtAt = k.It(_beastHurtAt); _courted = k.It(_courted); var passes = _courted is { CalledBy: not null }; var court = k.Maybe(passes ? null : _courting, c => { c ??= new Courtship(Life, _courted!.Def); c.Waited = k.It(c.Waited); return c; }); if (k.Loading || !passes) _courting = court;
             _mountAt = k.It(_mountAt); Riding = k.It(Riding); _sawCruelty = k.It(_sawCruelty);
         }
 
@@ -95,7 +95,7 @@ public sealed partial class LiveCombat
         // the marks of spells, and ground that reactions set alight
         if (k.Since(16))
         {
-            foreach (var (foe, a) in _ailing) foe.Marks = k.Maybe(foe.Marks, m => { m ??= new Marks(); m.Keep(k, a); return m; });
+            foreach (var (foe, a) in _ailing) if (foe.CalledBy is null) foe.Marks = k.Maybe(foe.Marks, m => { m ??= new Marks(); m.Keep(k, a); return m; });
             _myMarks.Keep(k, _own);
             // the trail of a spell, before its pieces
             if (k.Since(17))

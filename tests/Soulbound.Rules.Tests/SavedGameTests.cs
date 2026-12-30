@@ -92,6 +92,7 @@ public class SavedGameTests
 
     /// <summary>What a fight is given again when it is made anew. Everything else must be in the save. The piece under repair, and the one being enchanted, is saved by its place among the player's things: see CraftingTests and LiveImbuingTests.</summary>
     private static readonly string[] GivenAgain = ["_c", "_rng", "Life", "Region", "Outside", "Sheltered", "_repairing", "_setting", "Shared", "_me", "Ground",   // a fight shared with others belongs to a region, not to a save
+        "_bossTook",   // what a boss took within the last second
         "_ambushed", "SwingThrew", "SwingWithstood", "StrikeThrew", "_leyTo", "_leyAt", "_struckBy"];   // the first is told from who fights (see below), the others are read the moment a swing or a strike lands
 
     [Fact]
@@ -105,6 +106,22 @@ public class SavedGameTests
         Assert.NotEqual(Told(f, GivenAgain), Told(back, GivenAgain));
         Keeper.Load(Content, Bytes(f), SavedGame.PlayFormat, back.Keep);
         Assert.Equal(Told(f, GivenAgain), Told(back, GivenAgain)); Assert.Equal(Bytes(f), Bytes(back));
+    }
+
+    /// <summary>What a boss calls or makes is never saved, and nothing that speaks of it may trip up the save: whichever of the creatures it was, the rest comes back.</summary>
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(2, 0)]
+    [InlineData(2, 1)]
+    [InlineData(3, 1)]
+    public void WhatABossCalledIsLeftOutOfASave(int every, int first)
+    {
+        var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 });
+        foreach (var (foe, ails) in (Dictionary<Foe, Ailing>)typeof(LiveCombat).GetField("_ailing", Inside)!.GetValue(f)!) { typeof(Foe).GetProperty("Ailing")!.SetValue(foe, ails); foe.Marks = (Marks)Some(typeof(Marks)); foe.Marks.Lit(ails, null); foe.Marks.Keep(ails); }
+        typeof(LiveCombat).GetField("_trail", Inside)!.SetValue(f, "ember_trail");
+        var foes = new List<Foe>(); Told(f, GivenAgain, foes); Assert.True(foes.Count > 10); var boss = new Foe { Def = Content.Creatures["bone_regent"], Level = 46, Lf = 1, Hp = 1, MaxHp = 1, Armor = 0 };
+        for (var i = first; i < foes.Count; i += every) typeof(Foe).GetProperty("CalledBy")!.SetValue(foes[i], boss);
+        var back = New(NewLife(), new Random(1)); var before = Told(f, GivenAgain); var saved = Bytes(f); Assert.Equal(before, Told(f, GivenAgain)); Keeper.Load(Content, saved, SavedGame.PlayFormat, back.Keep); Assert.Equal(saved, Bytes(back));
     }
 
     [Fact]

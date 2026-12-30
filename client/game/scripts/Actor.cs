@@ -10,6 +10,7 @@ public abstract partial class Actor : Node3D
 {
     private readonly HashSet<string> _loops = [];
     private AnimationPlayer _clips = null!;
+    private string _model = "";
     private List<MeshInstance3D> _parts = [];
     protected IReadOnlyList<MeshInstance3D> Parts => _parts;
     private float _flash;
@@ -32,7 +33,7 @@ public abstract partial class Actor : Node3D
 
     protected void Load(World world, string model, params string[] loops)
     {
-        World = world;
+        World = world; _model = model;
         Model = Scene(model).Instantiate<Node3D>(); AddChild(_stage); _stage.AddChild(Model);
         _parts = Look.Dress(Model); Look.Quicken(_parts);
         _clips = (AnimationPlayer)Model.FindChild("AnimationPlayer", true, false); Bones = (Skeleton3D)Model.FindChild("Skeleton3D", true, false);
@@ -55,6 +56,13 @@ public abstract partial class Actor : Node3D
     {
         var clip = k.It(Clip) ?? ""; var at = k.It(_clips.IsPlaying() ? _clips.CurrentAnimationPosition : 99); var pace = k.It(_pace); if (!k.Loading || !_clips.HasAnimation(clip)) return;
         Clip = ""; Show(clip, 0, pace); _clips.Seek(Math.Min(at, _clips.CurrentAnimationLength), true);
+    }
+
+    /// <summary>A second body that looks like this one and only stands there.</summary>
+    public Node3D Double()
+    {
+        var other = (Node3D)Scene(_model).Instantiate(); var parts = Look.Dress(other); for (var i = 0; i < parts.Count && i < _parts.Count; i++) { parts[i].Visible = _parts[i].Visible; for (var s = 0; s < _parts[i].GetSurfaceOverrideMaterialCount(); s++) parts[i].SetSurfaceOverrideMaterial(s, _parts[i].GetSurfaceOverrideMaterial(s)); }
+        return other;
     }
 
     protected MeshInstance3D? Part(string name) => _parts.Find(p => p.Name.ToString().StartsWith(name));

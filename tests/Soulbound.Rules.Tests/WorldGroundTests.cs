@@ -35,7 +35,7 @@ public class WorldGroundTests
             foreach (var b in life.Groups) text.Append(b.Number).Append(b.Creature).Append(b.Level).Append(b.Count).Append((long)b.X).Append((long)b.Z); foreach (var f in life.Finds) text.Append(f.Number).Append(f.Material).Append((long)f.X).Append((long)f.Z);
             foreach (var b in g.Boats) text.Append(b.Id).Append((long)b.A.X).Append((long)b.A.Z).Append((long)b.B.X).Append((long)b.B.Z).Append((long)b.Meters);
         }
-        Assert.Equal((2, "E30AE13EF758FEB6"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
+        Assert.Equal((2, "1FE2DE3B2D6590DE"), (WorldGround.Version, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16]));
     }
 
     [Fact]
@@ -49,6 +49,23 @@ public class WorldGroundTests
     public void AWorldWithTooLongAWalkIsSmaller()
     {
         var w = Make(31); Assert.InRange(w.Ground.LongestWalk, 45, 50); Assert.InRange(w.Ground.Cell / (w.World.MinutesPerCell * 312), .8, .9);
+    }
+
+    /// <summary>One boss in the middle of each lair, with nobody else near, and it stays away far longer than others: 36 days, and the old dragon 6. A day takes 40 minutes.</summary>
+    [Fact]
+    public void EveryLairHasItsBoss()
+    {
+        foreach (var (seed, _, g, life) in All.Value)
+        {
+            var lairs = g.Places.Where(p => p.Kind == PlaceKind.Boss).ToList(); var bosses = life.Groups.Where(b => Content.Bosses.ById.ContainsKey(b.Creature)).ToList(); Assert.True(lairs.Count >= 6, $"{seed}: {lairs.Count} lairs"); Assert.Equal(bosses.Count, bosses.DistinctBy(b => b.Creature).Count()); Assert.Equal(life.Groups.Count, life.Groups.DistinctBy(b => b.Number).Count());
+            Assert.Equal(lairs.Select(p => (p.Id, p.X, p.Z)).Order(), bosses.Where(b => b.Creature != "old_dragon").Select(b => (b.Area, b.X, b.Z)).Order());
+            if (bosses.Find(b => b.Creature == "old_dragon") is { } nest)
+            {
+                var lair = Content.Bosses.ById["old_dragon"].Lair; var ground = Enumerable.Range(0, 36).Select(i => (X: nest.X + lair * Math.Cos(i * Math.PI / 18), Z: nest.Z + lair * Math.Sin(i * Math.PI / 18))).ToList();
+                Assert.All(ground, p => Assert.True(g.Water(p.X, p.Z) is null, $"{seed}: the nest is wet")); Assert.InRange(ground.Max(p => g.Height(p.X, p.Z)) - ground.Min(p => g.Height(p.X, p.Z)), 0, 15);
+            }
+            foreach (var b in bosses) { Assert.Equal(1, b.Count); Assert.DoesNotContain(life.Groups, o => o != b && Off(o.X - b.X, o.Z - b.Z) < Content.Bosses.ById[b.Creature].Lair + 10); Assert.Equal((b.Creature == "old_dragon" ? 6 : 36) * 40, WorldLife.ReturnsAfterMinutes(Content, b.Creature)); }
+        }
     }
 
     /// <summary>Trees, bushes and rocks: the same for a seed whoever asks first, never on a way, in water, inside a place or on the hand-made patch, and more trees in the woods than in the desert.</summary>
@@ -159,7 +176,7 @@ public class WorldGroundTests
                     foreach (var (what, one) in Areas.Growing(Content, area)) { var n = life.Finds.Count(f => f.Area == a.Id && f.Material == what.Id); Assert.True(one ? n == 1 : n > 0, $"{seed}: {n} spots of {what.Id} in {a.Id}"); }
                 }
             foreach (var p in g.Places.Where(p => p.Kind == PlaceKind.Outpost)) Assert.Equal(Areas.Living(Content, Content.Lands.Outposts.First(o => o.Id == p.Id)).Select(d => d.Creature.Id).Order(), life.Groups.Where(b => b.Area == p.Id).Select(b => b.Creature).Order());
-            Assert.All(life.Groups, b => Assert.False(Content.Creatures[b.Creature].IsBoss));
+            Assert.All(life.Groups.Where(b => Content.Creatures[b.Creature].IsBoss), b => Assert.Contains(g.Places, p => p.Kind == PlaceKind.Boss && p.Id == b.Area));
         }
     }
 
@@ -169,7 +186,7 @@ public class WorldGroundTests
         foreach (var (seed, _, g, life) in All.Value)
         {
             var towns = g.Places.Where(p => p.Kind is PlaceKind.Haven or PlaceKind.Wellspring).ToList(); var posts = g.Places.Where(p => p.Kind == PlaceKind.Outpost).Select(p => p.Id).ToHashSet();
-            foreach (var b in life.Groups.Where(b => !posts.Contains(b.Area)))
+            foreach (var b in life.Groups.Where(b => !posts.Contains(b.Area) && !Content.Bosses.ById.ContainsKey(b.Creature)))   // a way leads into every lair
             {
                 var strong = Content.Creatures[b.Creature].Tier is not ("lesser" or "common"); Assert.True(g.WayGap(b.X, b.Z, 90) is not { } gap || gap >= (strong ? Fill.StrongFromWay : Fill.FromWay), $"{seed}: {b.Creature} by the way");
                 Assert.True(g.Standable(b.X, b.Z)); Assert.All(towns, t => Assert.True(Off(t.X - b.X, t.Z - b.Z) >= t.Radius + Fill.FromWalls)); Assert.InRange(b.Count, 1, strong ? 1 : 4);
