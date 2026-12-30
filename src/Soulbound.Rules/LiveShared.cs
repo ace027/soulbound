@@ -92,7 +92,7 @@ public sealed partial class LiveCombat
         if (!Mirrors) throw new InvalidOperationException("only a mirror shows another fight");
         _foes.Clear(); _foes.AddRange(fighting); Life.Hp = w.Hp; if (w.Hp <= 0) Guarding = false; _momentum = w.Momentum; _way.Stacks(_momentum); _lastStriker = w.Striker;
         _borrowedFrom = w.Borrowed > 0 ? "" : null; _borrowedUntil = Time + w.Borrowed; _wardLeft = w.Ward; _wardUntil = w.Ward > 0 ? double.PositiveInfinity : 0;
-        if (paid) { Will = w.Will; Life.Motes = w.Motes; _cryUntil = Time + w.Cry; _shieldUntil = Time + w.Shield; ShowWill(w); }
+        if (paid) { Will = w.Will; Life.Motes = w.Motes; _cryUntil = Time + w.Cry; _warUntil = double.NegativeInfinity; _shieldUntil = Time + w.Shield; ShowWill(w); }
         var could = !Helpless; _own.Running.Clear();
         foreach (var (effect, seconds, by) in w.Ails) _own.Running[effect] = new Ailment { Until = Time + seconds, Next = Time + seconds + 1, By = by };   // it only lasts here, and hurts there
         if (could && Helpless) LoseHold();
@@ -148,7 +148,7 @@ public sealed partial class LiveCombat
         switch (what)
         {
             case Said.Skill: WokeToo(id); SkillStirred?.Invoke(id); break;
-            case Said.Gift: if (id == "loaded_dice") RolledThere(); GiftStirred?.Invoke(id); break;
+            case Said.Gift: if (id == "loaded_dice") RolledThere(); else if (id == "spell_thief") Gifts.StruckBy(GiftPowers.CreaturesBolt, Time); GiftStirred?.Invoke(id); break;
             case Said.Effect: Struck?.Invoke(foe, id); break;
             case Said.Harm: Harmed?.Invoke(foe, id, amount); break;
             case Said.Healed: Healed?.Invoke(amount); break;
@@ -187,9 +187,9 @@ public sealed partial class LiveCombat
         Took = before.Took; Flared = before.Flared; Broke = before.Broke; Reacted = before.Reacted; Burst = before.Burst; Backlashed = before.Backlashed; Titled = before.Titled; GiftAwoke = before.GiftAwoke; Landed = before.Landed; Drowns = before.Drowns; ReplaceWill(before); LandHurt = before.LandHurt; Treated = before.Treated; if (before.Dangers is { } land) Dangers?.Replace(land);
     }
 
-    /// <summary>Another player's Battle Cry gives this one heart as well. Two never add up.</summary>
+    /// <summary>Another player's cry gives this one heart as well. Two never add up: the stronger counts.</summary>
     /// <param name="given">How long the one who cried out makes it last (<see cref="CryGives"/>).</param>
-    public void Heartened(double given = 0) { if (!Fallen) _cryUntil = Math.Max(_cryUntil, Time + Gifts.Keeps(Live.BattleCryLastsSeconds, given)); }
+    public void Heartened(string cry = BattleCry, double given = 0) { if (!Fallen) Lifts(cry, given); }
 }
 
 /// <summary>How a player is, as far as their own game has to know at once.</summary>

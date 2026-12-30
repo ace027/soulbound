@@ -137,10 +137,15 @@ public sealed class Gear
     public double Condition { get; set; } = 1;
     /// <summary>A life began with it, so it can't be sold.</summary>
     public bool Starting { get; set; }
+    /// <summary>Who made it, as far as anybody remembers.</summary>
+    public Maker By { get; set; }
     public bool Broken => Condition <= 0;
     /// <summary>The weave and the runes that were put into it, if any.</summary>
     public Imbued? In { get; internal set; }
 }
+
+/// <summary>Whose hands a piece comes from: this life's own, or those behind a merchant's stall. Of what somebody left behind nobody knows it.</summary>
+public enum Maker : byte { Unknown, Self, Smith }
 
 /// <summary>What one life carries and wears. It all stays behind when the life ends.</summary>
 public sealed class Belongings

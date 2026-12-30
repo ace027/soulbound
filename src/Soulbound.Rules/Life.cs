@@ -56,6 +56,8 @@ public sealed class LifeState
     public string? Learning { get; set; }
     /// <summary>What its skills grew into, and which ones it put to sleep. <see cref="SkillGrowth"/> has the rules.</summary>
     public GrowthRecord Growth { get; } = new();
+    /// <summary>The golems it has built.</summary>
+    public GolemRecord GolemRecord { get; } = new();
     /// <summary>What its race's and general skills have to remember.</summary>
     public RaceRecord SkillRecord { get; } = new();
     /// <summary>What it has sworn, and what became of it. See <see cref="Oaths"/>.</summary>
@@ -83,6 +85,8 @@ public sealed class LifeState
     public double? Mastery10AtMinutes { get; internal set; }
     /// <summary>The order the player put their active skills in. Empty until they do: then it is the order they were earned in.</summary>
     public List<string> BarOrder { get; } = [];
+    /// <summary>The other bars they laid out, and which skills they have looked at.</summary>
+    public SavedBars Bars { get; } = new();
     /// <summary>The share of max HP a hazard that caught this character unprepared takes each time it hurts again (0 = nothing lingers), and the play-seconds since it last did.</summary>
     public double LingeringDamage { get; set; }
     public double LingeringSeconds { get; set; }
@@ -281,6 +285,8 @@ public static class LifeEngine
 
     public static double DormancyMinutes(LifeState l) => l.Content.Config.Spec.Time.SkillDormancyInGameDays * l.Content.Config.Spec.Time.InGameDayRealMinutes;
 
+    /// <summary>Whether it knows how to parry. What Parry grew into does too.</summary>
+    public static bool Parries(LifeState l) => l.Skills.ContainsKey("parry") || l.Skills.ContainsKey("perfect_parry");
     /// <summary>A passive is on if owned and used within the dormancy window.</summary>
     /// <remarks>What a skill did by itself goes on as long as the one it grew into is awake.</remarks>
     public static bool IsActive(LifeState l, string skillId) =>

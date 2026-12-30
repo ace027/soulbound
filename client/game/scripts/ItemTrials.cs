@@ -11,6 +11,7 @@ namespace Soulbound.Game;
 /// <summary>
 /// "--items": finds, wears, sells, lays down and breaks things in the real world, with every kind of weapon, and prints what worked. "--item-shots=FOLDER" saves pictures of the pages and the weapons instead; "--only=NAME,NAME" for some of them.
 /// "--weapon=KIND": a test start holds this weapon instead of a sword, so the test bot can play with it.
+/// "--carry=iron:20,oak:5": and it has these in its bag.
 /// </summary>
 public partial class Main
 {

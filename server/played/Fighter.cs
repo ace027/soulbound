@@ -3,7 +3,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown, Share, Accept }
+public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, Help, Sneak, Stand, Loose, Gift, Take, Spare, Lay, Lift, Chore, Gather, PickUp, Work, Rest, Evolve, LetGo, Call, Carry, Reborn, Born, Awake, Grow, Say, Arrange, Sleep, Weave, Offer, Tend, Title, HeavyUp, HeavyGo, HeavyDown, Ask, Share, Accept }
 
 /// <summary>Something a player began, at the moment they saw on their own screen.</summary>
 /// <param name="Other">The creature a strike, a spell or an arrow is meant for, or <see cref="Nobody"/>; the player to help up, to offer a meal to, or whose offer is taken; what to stop, for <see cref="Press.Rest"/> (1 gathering, 2 work, 0 both); the trap or the pile to take up; the place where something grows; the <see cref="ChoreKind"/>; for a swing, which one of the chain it is; for <see cref="Press.HeavyGo"/>, 1 if the charge was full in the player's own game; the <see cref="ImprintKind"/> for <see cref="Press.Carry"/>; or which first weapon, for <see cref="Press.Born"/>.</param>
@@ -12,6 +12,8 @@ public enum Press : byte { Swing = 1, GuardUp, GuardDown, Dodge, Jump, Skill, He
 public readonly record struct Input(int Number, Press What, double At, byte Other = 0, string Skill = "", Vector2 To = default)
 {
     public const byte Nobody = 255;
+    /// <summary>With <see cref="Press.Take"/>: it isn't used, but thrown.</summary>
+    public static readonly Vector2 Thrown = new(1, 0);
     /// <summary>Added to a swing that answers a block.</summary>
     private const byte Answer = 128;
     /// <summary>How many, and which piece.</summary>
@@ -120,7 +122,7 @@ public sealed class Fighter : IRival
     {
         _region = region; Number = number; Name = name; Fight = fight; Luck = luck; At = at; Yaw = yaw; Known = _lastPress = _heardUntil = _began = region.Now;
         Tall = (float)region.Content.Config.Assumed.Slice.BodyOf(fight.Life.Race).Tall; _legs = new(region.Map.Land, region.Map.Player, Tall); _legs.Stand(at, height); _been.Add(Stands(at, yaw));
-        fight.AtNight = () => region.Night; fight.Around = Near; fight.Clouded += (foe, seconds) => _clouded.Add((foe, seconds)); fight.Flared += (foe, damage) => _flared.Add((foe, damage, fight.CriticalBlow)); fight.Listen((what, id, amount, foe) => region.Said(this, what, id, amount, foe)); fight.Took += _ => region.Tell(this, new Event(EventKind.Life, 0)); fight.Listen(Lands); fight.AlsoHit += (foe, skill, damage, threw) => { if (region.Beasts.Find(b => b.Foe == foe) is { } b) Struck(b, damage, Also, skill, At, threw); }; fight.Drowns += _ => { _swing = null; _strike = null; }; fight.TrapLaid += (t, old) => region.Snares.Laid(this, t, old); fight.TrapTaken += (t, _) => region.Snares.Took(this, t); Around();
+        fight.AtNight = () => region.Night; fight.Around = Near; fight.Clouded += (foe, seconds) => _clouded.Add((foe, seconds)); fight.Flared += (foe, damage) => _flared.Add((foe, damage, fight.CriticalBlow)); fight.Listen((what, id, amount, foe) => region.Said(this, what, id, amount, foe)); fight.Took += _ => region.Tell(this, new Event(EventKind.Life, 0)); fight.Listen(Lands); fight.ArrowLeft += Shoots; fight.ThingLeft += (_, foe) => { Shoots(LiveCombat.Throwing, foe); region.Tell(this, new Event(EventKind.Life, 0)); }; fight.ThingLies += Lies; fight.AlsoHit += (foe, skill, damage, threw) => { if (region.Beasts.Find(b => b.Foe == foe) is { } b) Struck(b, damage, Also, skill, At, threw); }; fight.Drowns += _ => { _swing = null; _strike = null; }; fight.TrapLaid += (t, old) => region.Snares.Laid(this, t, old); fight.TrapTaken += (t, _) => region.Snares.Took(this, t); Around();
     }
 
     // ---- what creatures see of them ----
@@ -279,7 +281,7 @@ public sealed class Fighter : IRival
         if (Fight.Handling is not null && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopHandling();
         if ((Fight.Gathering is not null || Fight.Foraging) && Vector2.Distance(At, _handsAt) > Snares.Stays) Fight.StopGathering(); _region.Grounds.Moved(this);
         var ran = Velocity.Length(); var bound = Fight.Rooted; Do(() => _region.Snares.Trod(this)); if (!bound && Fight.Rooted) { _swing = null; _strike = null; Loose(ran * (float)Patience); }   // the player's own game runs on until it hears of it
-        if (Fight.GiftRemembers is > 0 and var back) _path.Add(s, back + 1); Nose();
+        if (Fight.GiftRemembers is > 0 and var back) _path.Add(s, back + 1); Nose(); Ears();
     }
 
     /// <summary>The body came down this far.</summary>
@@ -342,6 +344,7 @@ public sealed class Fighter : IRival
             case Press.GuardDown: Do(Fight.LowerGuard); break;
             case Press.Dodge: Do(() => worked = Fight.StartDodge()); if (worked) { _swing = null; _strike = null; Loose(0.8f); Shows(Doing.Dodge); } break;
             case Press.Jump:
+                Fight.Unplant();
                 if (!_legs.Aloft && !_legs.Rises) _jumps = 0; else _jumps = Math.Max(_jumps, 1);   // stepping off a ledge uses up the first one
                 worked = !_legs.Deep && !Fight.Fallen && !Fight.Guarding && !Fight.Dodging && _swing is null && _strike is null;
                 if (worked && _jumps >= Fight.Jumps && _legs.Touch(At, p.At) is { } came) { _jumps = 0; Lands(came, 0); worked = !Fight.Fallen; }
@@ -350,8 +353,9 @@ public sealed class Fighter : IRival
                 else busy = _legs.Aloft || _legs.Rises;   // it may have landed since the game last said where it is
                 break;
             case Press.Loose: worked = LetFly(p); break;
-            case Press.Gift: worked = UseGift(p); break;
+            case Press.Gift: worked = UseGift(p); busy = !worked && Fight.StolenSpell is not null; break;
             case Press.Take:
+                if (p.To == Input.Thrown) { var tossed = Tosses(p); worked = tossed == ItemUse.Done; busy = tossed == ItemUse.NotNow; break; }
                 var took = ItemUse.NotHere; if (Life.Content.Materials.ContainsKey(p.Skill) && Fight.UseOf(p.Skill) is { Trap: false } does) { IReadOnlyList<Foe> reached = []; Do(() => took = Fight.Use(p.Skill, m => reached = Near(m))); if (took == ItemUse.Done && does.Each.FirstOrDefault(u => u.Boost == "smoke") is { } smoke) _region.Smokes(this, reached, smoke.Lasts); } worked = took == ItemUse.Done; busy = took == ItemUse.NotNow;
                 if (worked && !Fight.Fallen) { _swing = null; _strike = null; Shows(Doing.Raise); }
                 break;
@@ -368,6 +372,7 @@ public sealed class Fighter : IRival
             case Press.Sleep: worked = Changes(LiveCombat.IsCharge(p.Skill) || WillPlaces.All.Contains(p.Skill) ? Fight.TakeOff(p.Skill) : Fight.Sleep(p.Skill, p.Other != 0)); break;   // a weapon's spell, a Surge and Will in the weapon are taken off the bar
             case Press.Weave when p.Other == 1: var tries = WillTechnique.Of(p.Skill); worked = (p.Skill == "" || tries is not null) && Changes(Fight.Try(tries)); break;   // a technique to try out, or none
             case Press.Weave when p.Other == 2: worked = p.Skill.Split(' ') is [var on, var carried] && Changes(Fight.Carry(on, carried == "" ? null : carried)); break;   // a spell for a technique to carry, or none
+            case Press.Weave when p.Other == 3: worked = Changes(Fight.CanFuse(new HashSet<string>()).Find(o => o.Link.To == p.Skill) is { } fuses && Fight.Fuse(fuses)); break;   // two skills that become one, for good
             case Press.Weave: worked = Life.Content.Skills.ContainsKey(p.Skill) && Changes(Fight.Weave(p.Skill)); break;
             case Press.Say: _region.Folk.Say(this, p); break;
             case Press.Offer: var offered = _region.Companions.Offer(this, p.Other); if (offered == FoodUse.Started) { _swing = null; _strike = null; } Says(p, (int)offered); break;
@@ -379,6 +384,7 @@ public sealed class Fighter : IRival
             case Press.Share: worked = Offers(p); break;
             case Press.Accept: worked = Accepts(p.Other); break;
             case Press.Awake: break;
+            case Press.Ask: worked = Calm && Fight.Asks(p.Skill); if (worked) _region.Tell(this, new Event(EventKind.Life, 0)); break;
             case Press.Title: worked = Titles.Show(Life, p.Skill); break;
             case Press.Call: if (Fight.Fallen && Known >= _callsAgain) { _callsAgain = Known + CallSeconds; _region.Calls(this); } break;
             case Press.Help:
@@ -445,7 +451,7 @@ public sealed class Fighter : IRival
         var use = SkillUse.NotKnown; var place = p.Skill; if (!Fight.SkillBar.Contains(place)) return use; var id = Fight.SkillOf(place);   // a place on the bar can be what an item holds
         if (WillPlaces.All.Contains(place) || Fight.IsStance(id)) { Do(() => use = Fight.StartSkill(place, [])); return use; }   // no blow, so whatever the body does goes on
         var body = _region.Map.Player; var around = (float)Fight.ReachOf(id); var target = _region.Beasts.Find(b => b.Number == p.Other); var reached = new List<Beast>(); var flare = Fight.Rouses(id); var shout = Fight.IsShout(id);
-        if (around > 0) reached.AddRange(_region.Beasts.Where(b => b.Solid && !b.Mind.Hidden && (b.Angry || flare && b.Mind.HostileTo(this)) && Vector2.Distance(b.Where(Known), At) - (flare ? b.Kind.Bulk : 0) < around && Sees(b)));
+        if (around > 0) reached.AddRange(_region.Beasts.Where(b => b.Solid && !b.Mind.Hidden && (b.Angry || (flare || LiveCombat.Provokes(id)) && b.Mind.HostileTo(this)) && Vector2.Distance(b.Where(Known), At) - (flare ? b.Kind.Bulk : 0) < around && Sees(b)));
         else if (target is not null && Open(target) && Vector2.Distance(target.Where(Known), At) < body.StrikeFrom + Fight.StartsFarther(id) + (Fight.IsWave(id) ? Fight.ReachesFarther(id) : 0) + 1 && Sees(target)) reached.Add(target);
         Fight.Dim = _region.Dim(Feet); _flared.Clear(); Do(() => use = Fight.StartSkill(place, reached.ConvertAll(b => b.Foe)));
         if (use == SkillUse.CameApart) _swing = null; if (use != SkillUse.Started) return use;
@@ -456,7 +462,7 @@ public sealed class Fighter : IRival
         {
             Shows(around > 0 && (!flare || shout) ? Doing.Cry : Doing.Raise, id);
             if (flare) foreach (var (foe, damage, critical) in _flared) { if (damage > 0 && reached.Find(b => b.Foe == foe) is { } b) Struck(b, damage, 0, id, At, critical: critical); }
-            else if (around > 0 && !shout) foreach (var f in _region.Fighters) if (f != this && f.Here && Vector2.Distance(f.At, At) < around) f.Fight.Heartened(Fight.CryGives);
+            else if (around > 0 && !shout && !LiveCombat.Provokes(id)) foreach (var f in _region.Fighters) if (f != this && f.Here && Vector2.Distance(f.At, At) < around) f.Fight.Heartened(id, Fight.CryGives(id));
         }
         else if (Fight.IsWave(id)) { Loose(0.8f); Shows(Doing.Strike, id); }   // it flies by itself, and the body stays
         else { var soon = Fight.CurrentTechnique?.LandsIn; var lands = Known + (soon ?? body.Strike(id).At * Fight.CurrentTechnique!.Sooner); _strike = (target, lands, id); var lunge = Vector2.Distance(target.Where(Known), At) - target.Kind.Bulk; Loose(MathF.Max(3, lunge), MathF.Max(MostSlack, lunge + Slack)); _leaps = lands + 0.1; Shows(Doing.Strike, id, soon is null ? 0 : 1); }
@@ -475,6 +481,23 @@ public sealed class Fighter : IRival
         Bolt? bolt = null; Do(() => bolt = Fight.Release()); if (Fight.Casting) return false;   // not ready yet
         if (bolt is not null) Fly(p.Number, new Loosed(cast.Id, bolt, null, live.BoltMetersPerSecond), way, target, (float)live.BoltMeters);
         return true;
+    }
+
+    /// <summary>An arrow of a skill leaves the bow. The rules know when it lands, so everybody else only sees it.</summary>
+    private void Shoots(string skill, Foe foe)
+    {
+        if (_region.Beasts.Find(b => b.Foe == foe) is not { } b) return; var from = Feet with { Y = Height + 1.2f * Tall }; var at = b.Stood(Known); _region.Shows(this, skill == LiveCombat.Throwing ? skill : Arrow, from, Space.Unit(at with { Y = at.Y + b.Kind.Middle } - from), b, skill == LiveCombat.Throwing ? 40 : (float)Fight.Range);
+    }
+
+    /// <summary>What was thrown lies where it came down, for whoever threw it.</summary>
+    private void Lies(string thing, Foe foe) { if (_region.Beasts.Find(b => b.Foe == foe) is not { } b) return; var it = new Find(); it.Add(thing, 1); _region.Grounds.Lay(this, it, b.Stood(Known)); }
+
+    /// <summary>The player throws something at a creature, or says what the belt is to hold for it. Nothing at all takes it off.</summary>
+    private ItemUse Tosses(Input p)
+    {
+        if (p.Other == Input.Nobody || p.Skill == "") return Fight.PutToThrow(p.Skill == "" ? null : p.Skill) ? ItemUse.Done : ItemUse.NotNow; if (Fight.ToThrow != p.Skill && !Fight.PutToThrow(p.Skill)) return ItemUse.NotHere;
+        var at = _region.Beasts.Find(b => b.Number == p.Other); if (at is null || !Open(at) || Vector2.Distance(at.Where(Known), At) > Live.TossMeters + 1 || !Sees(at)) return ItemUse.NoNeed;
+        var came = ItemUse.NotNow; Do(() => came = Fight.Toss(at.Foe)); if (came == ItemUse.Done) { _swing = null; _strike = null; Shows(Doing.Raise); } return came;
     }
 
     private void Fly(int number, Loosed it, Vector2 way, Beast? target, float meters)
@@ -518,7 +541,9 @@ public sealed class Fighter : IRival
             GiftUse.Rewind => _path.Passed(p.To, Known - Fight.Value("seconds")),
             _ => true,
         };
-        if (!may) return false; Do(() => Fight.UseGift(target?.Foe));
+        if (!may) return false; Do(() => use = Fight.UseGift(target?.Foe));
+        if (use == GiftUse.NotReady) return false;
+        if (use == GiftUse.GiveBack) { _swing = null; _strike = null; Loose(0.8f); Shows(Doing.Cast, Fight.CurrentTechnique!.Id); return true; }
         if (use == GiftUse.SetAnchor) _anchor = from;
         if (use == GiftUse.Duel) target!.Mind.Provoke(this);
         if (use is GiftUse.Mark or GiftUse.Duel or GiftUse.SetAnchor or GiftUse.Hands) return true;
@@ -539,6 +564,13 @@ public sealed class Fighter : IRival
 
     /// <summary>A Keen Nose smells who came by here.</summary>
     private void Nose() { if (Fight.Holds("keen_nose")) Fight.Sniffs(_region.Beasts.Where(b => b.Solid && !b.Mind.Hidden).Select(b => { var at = b.Where(Known); return (b.Foe, (double)at.X, (double)at.Y); }), At.X, At.Y); }
+
+    /// <summary>Echo Hearing hears who is near before the eyes find them.</summary>
+    private void Ears()
+    {
+        if (Fight.Holds("echo_hearing")) Fight.Hears(_region.Beasts.Where(b => b.Solid).Select(b => (Beast: b, At: b.Where(Known))).Where(b => Vector2.Distance(b.At, At) < 30)
+            .Select(b => (b.Beast.Foe, (double)Vector2.Distance(b.At, At), b.Beast.Velocity.LengthSquared() > 0.09f, !b.Beast.Mind.Hidden && LiveCombat.InView(Flat.Off(Yaw, b.At - At)) && Sees(b.Beast))));
+    }
 
     /// <summary>Whether no wall stands between here and there.</summary>
     private bool Open(Vector2 to) { var land = _region.Map.Land; return land.Passes(Feet, new(to.X, land.Under(new(to.X, Height, to.Y)), to.Y), Tall); }

@@ -127,6 +127,7 @@ public sealed class GiftAwakening(LifeState life, GiftRecord record)
         ["damageTypes"] = (c, w) => WorldDeeds.Creatures(c, w).Select(Birthrights.DamageType).Distinct().Count(),
         ["beasts"] = (c, w) => WorldDeeds.Creatures(c, w).Count(x => c.Config.Spec.Taming.Beasts.ContainsKey(x.Id)),
         ["meats"] = (c, w) => WorldDeeds.Creatures(c, w).Select(x => x.Meat ?? x.PlayedMeat).OfType<string>().Distinct().Count(),
+        ["casters"] = (c, w) => WorldDeeds.Creatures(c, w).Count(x => x is { Power: "magic" or "astral", Behavior: "caster" or "controller", Tier: not "calamity" }),
         ["potions"] = Potions,
         ["factions"] = (c, w) => c.Lands.FactionsOf(w).Count(),
     };

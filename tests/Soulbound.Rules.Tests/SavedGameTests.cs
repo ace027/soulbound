@@ -30,7 +30,7 @@ public class SavedGameTests
             if (t == typeof(LaidTrap)) return new LaidTrap(_next % 2 == 0 ? "snare" : "spike_trap", _next + 0.1, _next + 0.2, _next + 0.3);
         if (t == typeof(Patch)) { var p = new Patch("magma", _next, _next + 0.1, _next + 0.2, _next + 0.3, _next + 0.4); p.Met.Add((Foe)Some(typeof(Foe))); return p; }
         if (t == typeof(Marks)) { var m = new Marks(); Fill(m, "_spent", "_lasting"); return m; }
-        if (t.Name is "LaterHit" or "WillWave") { var x = Activator.CreateInstance(t, true)!; Fill(x); if (t.GetField("Id") is { } id) id.SetValue(x, "tech:sweep:crush"); return x; }
+        if (t.Name is "LaterHit" or "WillWave" or "SkillArrow") { var x = Activator.CreateInstance(t, true)!; Fill(x); if (t.GetField("Id") is { } id) id.SetValue(x, "tech:sweep:crush"); return x; }
         if (t == typeof(SoulStory)) { var s = new SoulStory(); Fill(s); return s; } if (t == typeof(Dictionary<string, int>)) return new Dictionary<string, int> { ["text " + _next] = _next };
         if (t == typeof(SavedLuck)) return new SavedLuck((ulong)_next);
         if (t == typeof(Technique)) return new Technique("text", _next + 0.1) { Landed = true, Critical = true, ReadyAt = _next + 0.3, Times = _next + 0.4, LandsIn = _next + 0.5, Charge = "text" };
@@ -56,7 +56,7 @@ public class SavedGameTests
     internal void FillPack(Pack pack)
     {
         foreach (var kind in new[] { "forest_wolf", "dire_boar" }) { var b = new TamedBeast { Who = "text " + ++_next, Kind = kind }; Fill(b, "Who", "Kind"); ((List<TamedBeast>)pack.Companions).Add(b); }
-        var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount");
+        var mount = new TamedBeast { Who = "mount", Kind = "cave_bear" }; Fill(mount, "Who", "Kind"); typeof(Pack).GetProperty("Mount")!.SetValue(pack, mount); Fill(pack, "_life", "_companions", "Mount", "_golems");
     }
 
     /// <summary>What names something of the content has to name something real, or the save is refused.</summary>
@@ -83,8 +83,8 @@ public class SavedGameTests
     }
 
     private static byte[] Bytes(LiveCombat f) => Keeper.Save(Content, SavedGame.PlayFormat, f.Keep);
-    private static LiveCombat New(LifeState life, Random luck) => new(Content, life, Content.Regions["sunfields"], luck, new SavedLuck(77), new SavedLuck(78)) { Outside = new("sunfields", 5) };
-    private static LifeState Again(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); room.Position = 0; return SavedLife.Read(Content, new BinaryReader(room)); }
+    internal static LiveCombat New(LifeState life, Random luck) => new(Content, life, Content.Regions["sunfields"], luck, new SavedLuck(77), new SavedLuck(78)) { Outside = new("sunfields", 5) };
+    internal static LifeState Again(LifeState l) { var room = new MemoryStream(); SavedLife.Write(l, new BinaryWriter(room)); room.Position = 0; return SavedLife.Read(Content, new BinaryReader(room)); }
 
     // ---- the soul -----------------------------------------------------------------
 
@@ -111,6 +111,8 @@ public class SavedGameTests
         var f = New(NewLife(), new Random(1)); Fill(f, [.. GivenAgain, "Dangers", "_hazardDice", "_courting"]); typeof(LiveCombat).GetField("_courting", Inside)!.SetValue(f, new Courtship(f.Life, ((Foe)typeof(LiveCombat).GetField("_courted", Inside)!.GetValue(f)!).Def) { Waited = 12.5 }); f.Dangers!.Advance(1e7, new("sunfields", 5)); Fill(f.Dangers, "_life", "_rng");   // the land throws the fight's own hazard dice, so they stay the same ones
         foreach (var (foe, ails) in (Dictionary<Foe, Ailing>)typeof(LiveCombat).GetField("_ailing", Inside)!.GetValue(f)!) { typeof(Foe).GetProperty("Ailing")!.SetValue(foe, ails); foe.Marks = (Marks)Some(typeof(Marks)); foe.Marks.Lit(ails, null); foe.Marks.Keep(ails); foreach (var it in ails.Running.Values) typeof(Ailment).GetProperty("Whose", Inside)!.SetValue(it, typeof(LiveCombat).GetField("_me", Inside)!.GetValue(f)); }   // a creature knows itself what it suffers from
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_shaken", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("ShakenUntil")!.SetValue(foe, until);
+        foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_warShaken", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("WarShakenUntil")!.SetValue(foe, until);
+        foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_taunted", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("TauntedUntil")!.SetValue(foe, until + 6);
         Real(f);
         foreach (var (foe, until) in (Dictionary<Foe, double>)typeof(LiveCombat).GetField("_cowed", Inside)!.GetValue(f)!) typeof(Foe).GetProperty("CowedUntil")!.SetValue(foe, until);
         var back = New(NewLife(), new Random(1));
@@ -558,4 +560,13 @@ public sealed class SoulStoreTests : IDisposable
 
     [Fact]
     public void InAHurryOnlyTheLatestSaveCounts() { using (var s = Open()) { for (var n = 1; n <= 200; n++) s.Save(Soul(n)); s.Finish(); Assert.InRange(s.Written, 1, 200); } Assert.Equal(200, Lives(Now)); }
+
+    /// <summary>Keen Nose remembers whom it smelled. One of them was gone when the game was saved, and the save couldn't be loaded.</summary>
+    [Fact]
+    public void WhatWasKeptAboutSomebodyWhoHadLeftIsLetGo()
+    {
+        var smelled = new Dictionary<string, int> { ["boar"] = 1, ["left"] = 2, ["wolf"] = 3 }; var after = 7; void Part(Keeper k) { k.All(smelled, who => k.It(who == "left" ? null : who)!, k.It); after = k.It(after); }
+        var saved = Keeper.Save(Content, SavedGame.PlayFormat, Part); smelled = new() { ["old"] = 9 }; after = 0; Keeper.Load(Content, saved, SavedGame.PlayFormat, Part);
+        Assert.Equal(new() { ["boar"] = 1, ["wolf"] = 3 }, smelled); Assert.Equal(7, after);
+    }
 }

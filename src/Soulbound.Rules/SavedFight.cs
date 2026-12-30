@@ -119,8 +119,11 @@ public sealed partial class LiveCombat
         if (k.Since(21)) KeepGifts(k);
         if (k.Since(24)) KeepWays(k);
         if (k.Since(25)) KeepMoreGifts(k);
+        if (k.Since(28)) KeepMagicGifts(k);
         if (k.Since(29)) KeepPeople(k);
-        if (k.Since(30)) { KeepTreating(k); KeepSharing(k); }
+        if (k.Since(31)) KeepSenseGifts(k);
+        if (k.Since(32)) KeepActives(k);
+        if (k.Since(33)) { KeepTreating(k); KeepSharing(k); }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -153,8 +156,8 @@ public sealed partial class LiveCombat
 
     private static Technique Keep(Keeper k, Technique? t)
     {
-        var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null; var sooner = k.Since(21) ? k.It(t?.Sooner ?? 1) : 1;
-        t ??= new Technique(id, seconds) { ReadyAt = ready, Charge = charge, Sooner = sooner }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times); if (k.Since(23)) t.LandsIn = k.It(t.LandsIn ?? -1) is >= 0 and var soon ? soon : null;
+        var id = k.Text(t?.Id!); var seconds = k.It(t?.Seconds ?? 0); var ready = k.It(t?.ReadyAt ?? 0); var charge = k.Since(19) ? k.It(t?.Charge) : null; var sooner = k.Since(21) ? k.It(t?.Sooner ?? 1) : 1; var stolen = k.Since(28) && k.It(t?.Stolen ?? false);
+        t ??= new Technique(id, seconds) { ReadyAt = ready, Charge = charge, Sooner = sooner, Stolen = stolen }; t.Landed = k.It(t.Landed); t.Critical = k.It(t.Critical); if (k.Since(16)) t.Times = k.It(t.Times); if (k.Since(23)) t.LandsIn = k.It(t.LandsIn ?? -1) is >= 0 and var soon ? soon : null;
         return t;
     }
 
@@ -186,8 +189,8 @@ public sealed partial class LiveCombat
         find ??= new Find(); find.Coin = k.It(find.Coin); k.All(find.Goods, id => k.Text(id) is var m ? Known(m, c.Materials.ContainsKey(m)) : m, k.It);
         k.All(find.Gear, g =>
         {
-            var kind = k.Text(g?.Kind!); var material = k.Text(g?.Material!); var quality = k.Text(g?.Quality!); var aspect = k.It(g?.Aspect); var condition = k.It(g?.Condition ?? 0); var starting = k.It(g?.Starting ?? false); var held = g?.In; if (k.Since(19)) held = k.Maybe(held, i => Imbued.Keep(k, i));
-            return g ?? new Gear { Kind = Known(kind, c.Gear.ContainsKey(kind)), Material = Known(material, c.Materials.ContainsKey(material)), Quality = Known(quality, c.Config.Spec.Items.Quality.ContainsKey(quality)), Aspect = aspect, Condition = condition, Starting = starting, In = held };
+            var kind = k.Text(g?.Kind!); var material = k.Text(g?.Material!); var quality = k.Text(g?.Quality!); var aspect = k.It(g?.Aspect); var condition = k.It(g?.Condition ?? 0); var starting = k.It(g?.Starting ?? false); var held = g?.In; if (k.Since(19)) held = k.Maybe(held, i => Imbued.Keep(k, i)); var by = g?.By ?? Maker.Unknown; if (k.Since(31)) by = k.Pick(by);
+            return g ?? new Gear { Kind = Known(kind, c.Gear.ContainsKey(kind)), Material = Known(material, c.Materials.ContainsKey(material)), Quality = Known(quality, c.Config.Spec.Items.Quality.ContainsKey(quality)), Aspect = aspect, Condition = condition, Starting = starting, In = held, By = by };
         });
         return find;
     }
@@ -200,7 +203,7 @@ public sealed partial class LiveCombat
     {
         StopHandling(); StopEnchanting(); CurrentSwing = null; CurrentTechnique = null; Guarding = false; _taking = null; _treating = null; _treats = null; _gathering = _work = null; _foragedAt = null; _repairing = null; _workLeft = 0; _busyUntil = Math.Min(_busyUntil, Time);
         _foes.Clear(); _patches.Clear(); _trail = null; _trailUntil = 0; _trailAt = null; _trailMet = []; _result = new(); _later.Clear(); _wave = null; _cowed.Clear(); _stance = null; _ambushed = _windSpent = _instinctUsed = false; _bonusUsed.Clear(); Shared?.Clear();
-        _ailing.Clear(); _shaken.Clear(); _watches.Clear(); _provoked.Clear(); _hurtAt.Clear(); _lost.Clear(); _gaveUp.Clear(); _wronged.Clear(); _snared.Clear(); _cameForMe.Clear(); _unwarned.Clear(); _taughtByTrap.Clear(); _lessons.Clear(); _unseen.Forget();
+        _ailing.Clear(); _shaken.Clear(); _warShaken.Clear(); _arrows.Clear(); DrawsAfterFight(); _watches.Clear(); _provoked.Clear(); _hurtAt.Clear(); _lost.Clear(); _gaveUp.Clear(); _wronged.Clear(); _snared.Clear(); _cameForMe.Clear(); _unwarned.Clear(); _taughtByTrap.Clear(); _lessons.Clear(); _unseen.Forget();
         _lastStriker = _duel = _caught = _courted = _purse = null; Marked = null; _courting = null; _robbing = null; _pocket = null; Alarmed = false; GeneralAlone(); GiftsAlone(); foreach (var a in _own.Running.Values) { a.By = null; }
     }
 

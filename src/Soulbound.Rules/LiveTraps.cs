@@ -103,7 +103,7 @@ public sealed partial class LiveCombat
         if (held && !_taughtByTrap.Contains(foe)) { _taughtByTrap.Add(foe); Life.Bump(LiveCounters.TargetsTrapped); _lessons.Add(foe); }
         // The trap strikes by itself, so the weapon in the player's hand, their techniques and their luck have no part in it.
         var damage = 0.0;
-        if (trap.Bolt is { } bolt && Powers.TrapBolt(bolt) is { } plan)
+        GiftOtherwise(); if (trap.Bolt is { } bolt && Powers.TrapBolt(bolt) is { } plan)
         {
             var made = Spec.Items.Quality[_c.Materials[trap.Material].Quality ?? "standard"]; damage = Deal(foe, plan.AtOnce * made * plan.Against(foe.Def.Tags), 0, physical: false, blow: false, lingers: true); SpellTouches(foe, plan, made, damage);
         }
@@ -136,7 +136,7 @@ public sealed partial class LiveCombat
         LaidTrap Whole(LaidTrap? t)
         {
             var id = k.Text(t?.Material!); if (k.Loading && _c.Materials.GetValueOrDefault(id)?.Use is not { Trap: true }) throw new UnknownContentException(id);
-            var (x, y, z) = (k.It(t?.X ?? 0), k.It(t?.Y ?? 0), k.It(t?.Z ?? 0)); var bolt = k.Since(30) ? k.It(t?.Bolt) : null; return t ?? new LaidTrap(id, x, y, z, bolt is not null && _c.Skills.ContainsKey(bolt) ? bolt : null);
+            var (x, y, z) = (k.It(t?.X ?? 0), k.It(t?.Y ?? 0), k.It(t?.Z ?? 0)); var bolt = k.Since(33) ? k.It(t?.Bolt) : null; return t ?? new LaidTrap(id, x, y, z, bolt is not null && _c.Skills.ContainsKey(bolt) ? bolt : null);
         }
         k.All(_traps, Whole); k.All(_snared, k.Who); k.All(_taughtByTrap, k.Who); k.All(_lessons, k.Who); _handled = k.Maybe(_handled, Whole); _lifting = k.It(_lifting); _handledAt = k.It(_handledAt);
     }

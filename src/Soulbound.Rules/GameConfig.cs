@@ -308,6 +308,19 @@ public sealed class LiveCombatAssumed
     public double WaveSlack { get; set; }
     /// <summary>How much farther than a swing a foe may have moved for the later hits of a flurry to land.</summary>
     public double LaterHitSlack { get; set; }
+    /// <summary>How soon after one another the arrows of a skill leave the bow.</summary>
+    public double ArrowsApartSeconds { get; set; }
+    /// <summary>A thing thrown by hand, without a skill: how long the throw takes, how soon there can be another, how far it goes and what it does. And how fast whatever is thrown flies.</summary>
+    public double TossSeconds { get; set; }
+    public double TossAgainSeconds { get; set; }
+    public double TossMeters { get; set; }
+    public double TossPower { get; set; }
+    public double ThrownMetersPerSecond { get; set; }
+    /// <summary>For so long the same foe can't be taunted again. And how soon after the player's blow a foe has to come for them to have been drawn off an ally.</summary>
+    public double TauntAgainSeconds { get; set; }
+    public double DrawnOffSeconds { get; set; }
+    /// <summary>For so long a foe that was shot from farther off than it hunts tries to get there.</summary>
+    public double FarShotSeconds { get; set; }
     /// <summary>Share of a blow that gets through a raised guard that was not timed.</summary>
     public double GuardDamageTaken { get; set; } = 1;
     public double PerfectGuardSeconds { get; set; }

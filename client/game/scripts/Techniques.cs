@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using Soulbound.Played;
 using Soulbound.Rules;
@@ -19,13 +20,20 @@ public partial class Main
             var at = _player.Position + Vector3.Up * _player.Tall; _effects.Ring(at, holds ? 1.3f : 2.2f, Mana, 0.35f); _player.Flash(Mana, 0.4f);
             if (!holds) _effects.Number(at + Vector3.Up * 0.9f * _player.Tall, _hud.Word("skill.shield_broke"), Mana, 0.5f);
         };
-        _fight.EarnedInPeace += skills => { foreach (var id in skills) { _hud.Earned(id); GD.Print($"Earned {id} in peace, {_fight.Time:0} seconds."); } };
+        _fight.EarnedInPeace += skills => { foreach (var id in skills) { Earned(id); GD.Print($"Earned {id} in peace, {_fight.Time:0} seconds."); } };
     }
 
     /// <summary>A swing answered a block.</summary>
     private void Countered(Creature by)
     {
         _effects.Ring(by.Middle, 1.5f, Gilt, 0.3f); _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _hud.Word("skill.counter"), Gilt, 0.5f);
+    }
+
+    /// <summary>Something new. If it is pressed and the bar is full, the player hears where it waits, and the first time also that there are four bars.</summary>
+    private void Earned(string id)
+    {
+        _hud.Earned(id); var order = _fight.Usable; if (!order.Contains(id) || _fight.SkillBar.Contains(id)) return;
+        _hud.Notice(order.Count - _fight.Places <= 1 ? "skills.full_first" : "skills.full", _content.Name("skill", id));
     }
 
     // ---- the page for the bar ----------------------------------------------------------
@@ -37,8 +45,9 @@ public partial class Main
         if (_skills is not null || _bag is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("skills.not_now"); return; }
         if (_link is null) Pause(true); else _hud.Visible = false;
-        AddChild(_skills = _link is not { } link ? new SkillsScreen() : new SkillsScreen { Moves = (id, place) => link.Press(Press.Arrange, place, id), Rests = (id, sleeps) => link.Press(Press.Sleep, sleeps ? 1 : 0, id), Carries = (id, spell) => link.Press(Press.Weave, 2, $"{id} {spell}") }); _skills.Setup(_content, _fight, _soulLight ? SoulLight.Of(_content, _soul, _fight.Life) : null); _skills.Closed += CloseSkills;
+        AddChild(_skills = _link is not { } link ? new SkillsScreen() : new SkillsScreen { Moves = (id, place) => link.Press(Press.Arrange, place, id), Rests = (id, sleeps) => link.Press(Press.Sleep, sleeps ? 1 : 0, id), Carries = (id, spell) => link.Press(Press.Weave, 2, $"{id} {spell}"), Fuses = into => link.Press(Press.Weave, 3, into) }); _skills.Does = _link is null ? DoHere : DoThere; _skills.Setup(_content, _fight, _soulLight ? SoulLight.Of(_content, _soul, _fight.Life) : null); _skills.Closed += CloseSkills;
         _skills.Grows += id => { if (_link is { } link) link.Press(Press.Grow, skill: id); else if (_fight.Grow(id) is { } into) _hud.Grew(id, into); };
+        _skills.Asks += id => { if (_link is { } link) link.Press(Press.Ask, skill: id); else _fight.Asks(id); };
         if (_bot is null) Hold(false);
     }
 
@@ -48,6 +57,8 @@ public partial class Main
     private void SkillsInput(InputEvent e)
     {
         if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape or Key.B } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) _skills!.Close();
+        else if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Q } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder }) _skills!.Turn(-1);
+        else if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.E } or InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder }) _skills!.Turn(1);
     }
 
     private void OnSkillStirred(string id)

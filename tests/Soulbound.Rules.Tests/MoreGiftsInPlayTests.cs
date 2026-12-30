@@ -201,7 +201,7 @@ public class MoreGiftsInPlayTests
     [Fact]
     public void WhatItGivesToOthersLastsLongerOnceAwakeAndNeverLongerTwice()
     {
-        double Heard(LiveCombat from, LiveCombat by) { by.Heartened(from.CryGives); return by.CrySecondsLeft; } var plain = Heard(Play("momentum"), Play("momentum"));
+        double Heard(LiveCombat from, LiveCombat by) { by.Heartened("battle_cry", from.CryGives("battle_cry")); return by.CrySecondsLeft; } var plain = Heard(Play("momentum"), Play("momentum"));
         Assert.Equal(plain, Heard(Play("slow_hourglass"), Play("momentum")), 6); Assert.Equal(1.3 * plain, Heard(Play("slow_hourglass", true), Play("momentum")), 6); Assert.Equal(1.3 * plain, Heard(Play("slow_hourglass", true), Play("slow_hourglass")), 6);
     }
 

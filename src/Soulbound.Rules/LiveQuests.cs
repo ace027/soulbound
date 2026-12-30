@@ -61,7 +61,7 @@ public sealed partial class LiveCombat
     {
         if (MaySay(q, w) is not QuestUse.Done and var why) return (why, false, null);
         var p = Quests.Voice(_c, w.With!); var named = _c.People.ById.ContainsKey(p.Id); if (named) p = People.Now(Life, p.Id); if (named && !People.Listens(Life, p, manner) || !Manners(q, w).Contains(manner)) return (QuestUse.NotHere, false, null);
-        var works = _rng.NextDouble() * 100 < Chance(p, Request(q, w), manner); HasTried(q.Tried, w.Id, manner, works); if (works) Won(p, manner.Kind);
+        var chance = Chance(p, Request(q, w), manner); var works = _rng.NextDouble() * 100 < chance || GiftTries(chance / 100.0); HasTried(q.Tried, w.Id, manner, works); if (works) Won(p, manner.Kind);
         // A lie or a threat costs what it always does, with those who have a faction to tell. A band on the road has none.
         if (named) { if (manner.Kind == "threat") Wronged(p, "threat", Watched?.Invoke() == true); else if (manner.Kind == "lie" && !works) Wronged(p, "lie", true); }
         var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["persuade"].Concat(manner.Tags), Spec.Affinity.Base["persuade"], 1, Formulas.Context("persuade", p.Id, Region.Id), works ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, Region.DangerTier);
@@ -143,7 +143,7 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>The choice near the end. The quest is over with it, and its giver's faction pays.</summary>
-    public QuestResult? Choose(HeldQuest q, EndingDef ending) => AtPeace && Life.Quests.Held.Contains(q) && Quests.Choosing(Life, q) && Quests.Def(Life, q).Endings.Contains(ending) ? Over(q, ending) : null;
+    public QuestResult? Choose(HeldQuest q, EndingDef ending) => AtPeace && Life.Quests.Held.Contains(q) && Quests.Choosing(Life, q) && Quests.Def(Life, q).Endings.Contains(ending) ? GiftDecides(q, ending) : null;
 
     private QuestResult Over(HeldQuest q, EndingDef? ending)
     {

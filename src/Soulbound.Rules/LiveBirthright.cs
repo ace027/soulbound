@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>What pressing the birthright button would do right now.</summary>
-public enum GiftUse { None, NotReady, NoTarget, Mark, Duel, SetAnchor, ReturnToAnchor, Blink, Swap, Rewind, Hands, Dice }
+public enum GiftUse { None, NotReady, NoTarget, Mark, Duel, SetAnchor, ReturnToAnchor, Blink, Swap, Rewind, Hands, Dice, GiveBack }
 
 /// <summary>What Loaded Dice wait for.</summary>
 public enum LuckFor { Nothing, Hit, Drop, Tame }
@@ -64,7 +64,7 @@ public sealed partial class LiveCombat
             "grudgebearer" => _lastStriker is { Alive: true } ? GiftUse.Mark : GiftUse.NoTarget,
             "duelists_call" => alive ? GiftUse.Duel : GiftUse.NoTarget,
             "swap" => alive ? GiftUse.Swap : GiftUse.NoTarget,
-            "anchor_point" => GiftUse.SetAnchor, "blink" => GiftUse.Blink, "rewind" => GiftUse.Rewind, "hundred_hands" => GiftUse.Hands, "loaded_dice" => Gifts.UsesLeft > 0 ? GiftUse.Dice : GiftUse.NotReady,
+            "anchor_point" => GiftUse.SetAnchor, "blink" => GiftUse.Blink, "rewind" => GiftUse.Rewind, "hundred_hands" => GiftUse.Hands, "spell_thief" => StolenSpell is { } bolt ? CanPay(bolt.Id) && !Stuck && Time >= _busyUntil && !Dodging ? GiftUse.GiveBack : GiftUse.NotReady : GiftUse.NoTarget, "loaded_dice" => Gifts.UsesLeft > 0 ? GiftUse.Dice : GiftUse.NotReady,
             _ => GiftUse.None,
         };
     }
@@ -81,6 +81,7 @@ public sealed partial class LiveCombat
             case GiftUse.SetAnchor: _anchorUntil = Time + _way.MarkSeconds; if (!Mirrors) _way.Marks(); return use;   // the wait begins once the player has gone back
             case GiftUse.ReturnToAnchor: _anchorUntil = 0; break;
             case GiftUse.Hands: Gifts.ManyHands(Time); break;
+            case GiftUse.GiveBack: if (!GivesBack()) return GiftUse.NotReady; PracticeGift(); return use;
             case GiftUse.Dice: DiceFor = NextRoll(); return use;   // nothing is used up until the roll comes
             case GiftUse.Rewind: RewindMore(Value("seconds")); Life.Hp = Math.Min(LifeEngine.Derive(Life).MaxHp, HpAgo(Value("seconds"))); _past.Clear(); _pastMore.Clear(); break;
         }
@@ -112,7 +113,7 @@ public sealed partial class LiveCombat
     private double Pace => (Holds("momentum") ? 1 + _momentum * Test.MomentumPerStack : 1) * SkillSpeed * _own.Acts(Status);
     private double GiftGuardSeconds => Holds("read_the_blade") ? Test.ReadTheBladeGuardSeconds : 0;
     /// <summary>How long before a blow lands a guard raised now would still be a timed one.</summary>
-    public double TimedGuardSeconds => (Life.Skills.ContainsKey("parry") ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds;
+    public double TimedGuardSeconds => (LifeEngine.Parries(Life) ? Live.PerfectGuardSecondsWithParry : Live.PerfectGuardSeconds) + GiftGuardSeconds;
     private double GiftDamageTo(Foe foe) => DuelWith is not { } rival ? 1 : foe == rival ? Value("eachOther") : Value("anyoneElse");
     private double GiftWillFrom(Foe foe) => Holds("grudgebearer") && foe == Marked ? Value("willMultiplier") : 1;
 

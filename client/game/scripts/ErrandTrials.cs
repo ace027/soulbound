@@ -60,7 +60,11 @@ public partial class Main
         {
             // Power Strike is ready to leave the bar. The server hears the yes.
             await Once(new Intent { Arrange = true }); Check("the Skills page opens", _skills is not null); if (_skills is null) return; var offer = _skills.Open.GetValueOrDefault("grow:power_strike"); Press(offer, "the offer"); Press(_skills.Rest, "change it"); await Wait(0.5); Check($"once is not enough: {_skills?.Rest.Text}", _fight.Life.Skills.ContainsKey("power_strike"));
-            Press(_skills?.Rest, "yes"); Check("the server lets it change", await Until(() => _fight.Life.Skills.ContainsKey("executioner"))); Check("and it has left the bar and the page", !_fight.SkillBar.Contains("power_strike") && _skills?.Open.ContainsKey("grow:power_strike") == false && _skills.Open.ContainsKey("executioner")); _skills!.Close(); Check("and it closes", _skills is null && _hud.Visible);
+            Press(_skills?.Rest, "yes"); Check("the server lets it change", await Until(() => _fight.Life.Skills.ContainsKey("executioner"))); Check("and it has left the bar and the page", !_fight.SkillBar.Contains("power_strike") && _skills?.Open.ContainsKey("grow:power_strike") == false && _fight.Life.Skills.ContainsKey("executioner"));
+            // The bar in a shared world: another one of the four, a change on it, and a skill that sleeps.
+            Button On(string id) => _skills!.At(id); var bar = _fight.SkillBar.ToList(); Press(_skills!.Fixed["bar:1"], "the second bar"); Check("the server takes the second bar", await Until(() => _fight.Life.Bars.Now == 1)); Press(On(bar[1]), bar[1]); Press(On(bar[2]), bar[2]); Check($"two on it change places: {string.Join(", ", _fight.SkillBar)}", await Until(() => _fight.SkillBar[1] == bar[2] && _fight.SkillBar[2] == bar[1]));
+            Press(_skills.Fixed["bar:0"], "the first bar"); Check("the first is as it was", await Until(() => _fight.Life.Bars.Now == 0 && _fight.SkillBar.SequenceEqual(bar))); On(bar[^1]).GrabFocus(); Press(_skills.Rest, "sleep"); Check($"{bar[^1]} falls asleep", await Until(() => _fight.Asleep(bar[^1]) && !_fight.SkillBar.Contains(bar[^1]))); Press(_skills.Rest, "wake"); Check("and wakes", await Until(() => !_fight.Asleep(bar[^1])));
+            _skills.Close(); Check("what was looked at is known there", await Until(() => _fight.Life.Bars.Looked.Contains(bar[1]))); Check("and it closes", _skills is null && _hud.Visible);
             // The sword holds a spell already. One charge is used and filled again, then another spell takes its place.
             var charges = () => Own().Main?.In?.Weave?.Charges ?? 0; var full = charges(); Check($"the weapon holds a spell: {full} charges", full > 1 && _fight.SkillBar[0] == LiveCombat.MainCharge); await Once(new Intent { Skill = 1 }); Check("one is used", await Until(() => charges() < full - 0.5, 4)); await Until(() => _fight.AtPeace, 20);
             await Once(new Intent { Bag = true }); Pick(Things.Name(_content, Own().Main!)); Do("fill"); Check($"and filled from their own motes: {charges():0.#}", await Until(() => charges() > full - 0.5)); CloseBag();
@@ -104,6 +108,22 @@ public partial class Main
             await Once(new Intent { Weave = true }); await Until(() => _weaving is not null); _weaving?.Turn(); Check("it turns to the techniques", _techniques is not null && _weaving is null); if (_techniques is null) return; var made = _techniques.Made.Id; Press(_techniques.Take, made);
             Check($"{made} is tried out", await Until(() => _fight.Trying == made)); await Wait(0.3); Check("and that page closes too", _techniques is null); CloseTechniques();
         }
+        else if (asked == "cries")
+        {
+            // Two fight side by side. One draws the foe off the other, and lifts both with a war cry.
+            var first = _link!.Me!.Value.Name == "Ida"; float Price(string id) => (float)_fight.Price(id); int Place(string id) => _fight.SkillBar.ToList().IndexOf(id) + 1;
+            void Fights() => _errand = () => _bot!.Think(_player, _creatures, _fight) with { Skill = 0, Aim = _camera.Forward };
+            Creature? Theirs() => _creatures.Where((c, i) => c.Solid && c.Foe.Alive && _link.Beasts[i].View.Target >= 0 && _link.Beasts[i].View.Target != _link.You && c.Position.DistanceTo(_player.Position) < 8).FirstOrDefault(); bool OnMe(Creature c) => _link.Beasts[_creatures.IndexOf(c)].View.Target == _link.You;
+            Fights();
+            if (first)
+            {
+                Creature? foe = null; var drawn = false; for (var i = 0; i < 6 && !drawn; i++) { if (!await Until(() => _fight.Will >= Price("taunt") && !_player.Down && (foe = Theirs()) is not null, 60)) break; await Once(new Intent { Skill = Place("taunt") }); drawn = await Until(() => OnMe(foe!), 1.5); Fights(); await Wait(2); }
+                Check($"a taunt draws the {foe?.Kind.Id} off {(foe is null ? "nobody" : "the other")}", drawn);
+                Check($"there is Will for a war cry: {_fight.Will:0} of {Price("war_cry"):0}", await Until(() => _fight.Will >= Price("war_cry") && !_player.Down && _creatures.Any(c => c.Angry && c.Foe.Alive && c.Position.DistanceTo(_player.Position) < 8), 70)); await Once(new Intent { Skill = Place("war_cry") });
+                Check($"it lifts whoever gave it: {_fight.CrySecondsLeft:0.0} s", await Until(() => _fight.CrySecondsLeft > 5, 1.5)); Fights(); await Wait(3);
+            }
+            else { var lifted = await Until(() => _fight.CrySecondsLeft > 5, 140); Check($"the war cry of another lifts them too: {_fight.CrySecondsLeft:0.0} s", lifted); }
+        }
         else if (asked == "beasts")
         {
             // The birthright of this test lets boars leave them alone, so nobody has to sneak. Each of them can still refuse.
@@ -126,6 +146,18 @@ public partial class Main
         {
             var pet = await Until(() => _pets.Values.Any(p => p.Told.Place != PetView.Mount), 330); Check("they see somebody's beast walk along", pet); Check("it is the other's, not theirs", !_fight.Pack.All.Any() && _pets.Keys.All(k => k.Owner != _link!.You));
             Check("and then the other on its back", await Until(() => _partners.Values.Any(p => p.Saddle > 0), 60)); await Wait(1); Check($"who sits {_partners.Values.Max(p => p.Seat):0.0} m up", _partners.Values.Any(p => p.Seat > 0.5f)); Check("and gets off", await Until(() => _pets.Count == 0 && _partners.Values.All(p => p.Saddle == 0), 60));
+        }
+        else if (asked == "golem")
+        {
+            // Two skills become Golem Craft on the page, and the server hears the second yes. The golem was nearly done.
+            await Once(new Intent { Arrange = true }); Check("the Skills page opens", _skills is not null); if (_skills is null) return; Press(_skills.Open.GetValueOrDefault("fuse:golem_craft"), "what two of them could do"); Press(_skills?.Rest, "make them one"); await Wait(0.5); Check($"once is not enough: {_skills?.Rest.Text}", _fight.Life.Skills.ContainsKey("smithing"));
+            Press(_skills?.Rest, "yes"); Check("the server makes them one", await Until(() => _fight.Life.Skills.ContainsKey("golem_craft") && !_fight.Life.Skills.ContainsKey("smithing"))); Check("and the page shows it", _skills?.Open.ContainsKey("fuse:golem_craft") == false && _skills.Open.ContainsKey("golem_craft")); CloseSkills();
+            var bench = _stations.All.Where(s => s.Id == Crafting.Workbench).MinBy(s => s.At.DistanceTo(_player.Position))!; Check("they walk to the workbench", await Walk(bench.At, 1.8f)); await Once(new Intent { Use = true }); if (_craft is null) { Check("its page opens", false); return; }
+            Press(_craft.Open.Find(o => o.What.Id == "golem:oak").On, "a golem of oak"); Press(_craft.Actions.GetValueOrDefault("one"), "go on"); Check("it stands up", await Until(() => _fight.Pack.Followers.Any(), 12)); await Wait(0.3); Check($"and the page says so: {_craft?.Told}", _hud.Finds.Contains(Word("craft.golem_stands", _content.Name("material", "oak")))); CloseCraft(); if (_fight.Pack.Followers.FirstOrDefault() is not Golem golem) return;
+            PetSeen? It() => _fight.Pack.Followers.FirstOrDefault() is { } one ? Mine(one) : null; await Until(() => It() is not null, 3); await Walk(_player.Position + new Vector3(4, 0, 0), 0.5f, 5); await Wait(2); Check($"it walks along, {It()?.Position.DistanceTo(_player.Position):0.0} m away", It()?.Position.DistanceTo(_player.Position) < 5 && It()!.Kind.StandIn != "");
+            await Once(new Intent { Beasts = true }); if (_tending is null) { Check("the page to look after it opens", false); return; } Check($"it can do: {string.Join(", ", _tending.Choices.Where(c => !c.Value.Disabled).Select(c => c.Key))}", _tending.Choices.ContainsKey("release.0")); var (fuel, had) = (golem.Fuel, Has("shard"));
+            Press(_tending.Choices.GetValueOrDefault("feed.0"), "fuel"); Check("a shard is fuel", await Until(() => Has("shard") == had - 1 && _fight.Pack.Followers.FirstOrDefault() is Golem { Fuel: var now } && now > fuel + 30)); await Wait(0.3); var oak = Has("oak");
+            Press(_tending?.Choices.GetValueOrDefault("release.0"), "take it apart"); Press(_tending?.Choices.GetValueOrDefault("release.0"), "sure"); Check("it is gone, and some oak is back", await Until(() => !_fight.Pack.Followers.Any() && Has("oak") > oak)); Check("for everybody", await Until(() => _pets.Count == 0)); CloseBeasts();
         }
         else if (asked == "runes")
         {

@@ -220,7 +220,7 @@ public static partial class TechniqueCards
             ["holds"] = s.Holds?.Seconds ?? 0, ["still"] = s.Aims?.AfterSeconds ?? 0, ["chance"] = s.Aims?.Chance ?? 0, ["below"] = s.Deals?.Below ?? 0, ["more"] = s.Deals?.More ?? 0, ["upTo"] = s.SmallHeals?.UpTo ?? 0, ["perSecond"] = s.SmallHeals?.PerSecond ?? 0,
             ["seconds"] = s.After?.Seconds ?? 0, ["after"] = s.After?.Deals ?? 0, ["faster"] = s.After?.Moves ?? 0, ["less"] = s.Resists is { } r ? 1 - r.Now("calamity") : 0, ["shorter"] = 1 - s.Shortens.Values.DefaultIfEmpty(1).Min(),
             ["points"] = s.WeakSpots * 100, ["turns"] = c.Config.Assumed.Senses.WeakSpotSeconds, ["sooner"] = s.BlowsShowSooner, ["reach"] = s.Unveils?.Meters ?? s.Analyzes?.Meters ?? s.SeesMagic, ["looks"] = s.Analyzes?.AfterSeconds ?? 0, ["wild"] = s.InTheWild?.Deals ?? 0,
-            ["trail"] = s.Tracks?.Seconds ?? 0, ["ahead"] = s.Tracks?.Meters ?? 0, ["signs"] = s.HazardSignSeconds, ["changes"] = s.WeatherAhead, ["map"] = s.MapMeters, ["looking"] = s.Forages?.Seconds ?? 0,
+            ["trail"] = s.Tracks?.Seconds ?? 0, ["ahead"] = s.Tracks?.Meters ?? 0, ["signs"] = s.HazardSignSeconds, ["changes"] = s.WeatherAhead, ["far"] = s.RangedMeters, ["map"] = s.MapMeters, ["looking"] = s.Forages?.Seconds ?? 0,
             ["cheaper"] = s.BuysCheaper, ["asks"] = s.Persuades?.Requests ?? 0, ["lies"] = s.Persuades?.Lies ?? 0, ["threats"] = s.Persuades?.Threats ?? 0, ["trust"] = s.TrustFaster, ["cows"] = (s.Frightens ?? s.Clang)?.Meters ?? 0, ["runs"] = (s.Frightens ?? s.Clang)?.Seconds ?? 0,
             ["talks"] = s.TalksDown?.Seconds ?? 0, ["hears"] = s.TalksDown?.Meters ?? 0, ["waits"] = s.TalksDown?.WaitSeconds ?? 0,
             ["treats"] = s.Heals ? c.Config.Assumed.People.TreatSeconds : 0, ["hands"] = s.Heals ? s.Meters : 0, ["rests"] = s.RestSeconds, ["keeps"] = s.Mixes, ["bolt"] = s.TrapsCast?.Power ?? 0, ["shards"] = s.TrapsCast?.Shards ?? 0, ["over"] = s.HealsOver ? c.Config.Spec.Healing.OverTimeSeconds : 0,
@@ -232,13 +232,13 @@ public static partial class TechniqueCards
     public static string? Text(ContentSet c, string skill)
     {
         if (!c.Strings.TryGetValue($"skill.{skill}.now", out var text)) return null;
-        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not ({ Kind: "passive" or "resistance" or "sense" or "social" or "craft" } or { Heals: true }) || c.GeneralSkills.ById[skill] is not { } general) return null; numbers = Numbers(c, general); }
+        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { } general || general.Kind == "active" && c.Skills.GetValueOrDefault(skill)?.System != "will") return null; numbers = Numbers(c, general); if (general.Kind == "active") foreach (var (name, n) in ByHand(c, general)) numbers[name] = n; }
         if (skill == "shadow_meld") numbers = new(numbers) { ["lasts"] = c.Config.Spec.Stealth.MeldSeconds, ["meters"] = c.Config.Spec.Stealth.LeastMeters };   // the spec's own numbers
         if (skill == "swimming") numbers = new(numbers) { ["faster"] = c.Config.Spec.Moving.Swimming.SkillSpeedBonus };
         if (skill == Theft.Lockpicking) numbers = new(numbers) { ["seconds"] = c.Factions.Rules.Theft.LockSecondsWithSkill, ["without"] = c.Factions.Rules.Theft.LockSeconds };
         return Named().Replace(text, m =>
         {
-            var value = m.Groups[1].Value == "price" ? Price(c, c.Skills[skill]) : numbers.TryGetValue(m.Groups[1].Value, out var n) ? n : throw new InvalidDataException($"skill {skill}: its text asks for '{m.Groups[1].Value}', which has no number");
+            var value = m.Groups[1].Value == "price" && !numbers.ContainsKey("price") ? Price(c, c.Skills[skill]) : numbers.TryGetValue(m.Groups[1].Value, out var n) ? n : throw new InvalidDataException($"skill {skill}: its text asks for '{m.Groups[1].Value}', which has no number");
             return (m.Groups[2].Length > 0 ? value * 100 : value).ToString("0.##", CultureInfo.InvariantCulture);
         });
     }

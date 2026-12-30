@@ -17,7 +17,7 @@ public sealed partial class LiveCombat
     /// <summary>Meters this weapon reaches past a sword.</summary>
     public double Reach => Life.Belongings is null ? 0 : Weapon.Reach;
     /// <summary>Meters its arrows fly, or 0.</summary>
-    public double Range => Life.Belongings is null ? 0 : Weapon.Range;
+    public double Range => Life.Belongings is null || Weapon.Range <= 0 ? 0 : Powers.RangedMeters(Weapon.Range);
 
     // ---- blows ---------------------------------------------------------------------
 
@@ -62,8 +62,8 @@ public sealed partial class LiveCombat
 
     // ---- spells ------------------------------------------------------------------------
 
-    /// <summary>How well a spell holds together, from 0 to 1: its weave, less what armor takes, and less while magic and Will pull the soul two ways and there is much Will. What isn't there is the chance that the cast goes wrong.</summary>
-    public double StabilityOf(string id, bool carried = false) => (_c.Skills[id].Weave ?? Grown(id)?.Skill.Weave) is { } w ? _arts.StabilityOf(w, Will / MaxWill, -Outfit.Fizzle(Life), carried) : Math.Clamp(1 - Outfit.Fizzle(Life), 0, 1);
+    /// <summary>How well a spell holds together, from 0 to 1: its weave and what the birthright adds, less what armor takes, and less while magic and Will pull the soul two ways and there is much Will. What isn't there is the chance that the cast goes wrong.</summary>
+    public double StabilityOf(string id, bool carried = false) => _c.WeaveOf(id) is { } w ? _arts.StabilityOf(w, Will / MaxWill, Gifts.Steadied(w) - Outfit.Fizzle(Life), carried) : Math.Clamp(1 - Outfit.Fizzle(Life), 0, 1);
 
     /// <summary>Whether a spell holds together now: what becomes of its power, and 0 if it came apart. One that goes wrong can hurt its caster. The dice are only thrown where they could fall badly.</summary>
     private double CastEnds(string id, bool carried = false)
@@ -71,7 +71,7 @@ public sealed partial class LiveCombat
         if (Mirrors || !IsSpell(id)) return 1;
         var end = _c.Magic.EndOf(StabilityOf(id, carried), _rng.NextDouble); if (end == CastEnd.Clean) return 1;
         var power = (Grown(id) is null ? SkillPlans.Of(_c, _c.Skills[id]) : PlanOf(_c.Skills[id]))?.Total ?? 0; if (end == CastEnd.Backfire && power <= 0) end = CastEnd.Fizzle;   // nothing in it that could strike back
-        if (end != CastEnd.Overload) Fizzled?.Invoke();
+        end = GiftEnds(end, MoteCost(id)); if (end != CastEnd.Overload) Fizzled?.Invoke();
         if (_c.Magic.Backlash(Life, power, end) is > 0 and var damage) { Backlashed?.Invoke(damage); Suffers(damage, DeathCause.Weave); }
         return _c.Magic.Lands(end);
     }
@@ -106,10 +106,11 @@ public sealed partial class LiveCombat
 
     /// <summary>What a dungeon's chest, or its core once it is shattered, gives.</summary>
     /// <param name="grade">The core's grade, or that of the old ruin.</param>
-    public (Find Found, Find TooHeavy) Plunder(bool core, string? grade = null)
+    /// <param name="dungeon">Names that one dungeon of this world, for whoever finds more in it once.</param>
+    public (Find Found, Find TooHeavy) Plunder(bool core, string? grade = null, string? dungeon = null)
     {
         grade ??= _c.Config.Assumed.LiveCreatures.CoreGrade; var found = Life.Belongings is null ? new Find() : core ? Loot.Core(_c, grade) : Loot.Chest(_c, grade, _rng, Life);
-        if (found.Lesson is { } lesson) Life.AddDistinct(Crafting.Learned, lesson);
+        if (found.Lesson is { } lesson) Life.AddDistinct(Crafting.Learned, lesson); if (!core && Life.Belongings is not null) GiftOpens(found, dungeon, grade);
         return (found, Take(found));
     }
 
@@ -161,7 +162,7 @@ public sealed partial class LiveCombat
     public ItemUse Buy(Gear like)
     {
         var sold = Merchant.Gear(_c).Find(g => (g.Kind, g.Material, g.Quality, g.Aspect) == (like.Kind, like.Material, like.Quality, like.Aspect));
-        return Buy(sold is not null, sold is null ? 0 : Merchant.Asks(Life, sold), sold is null ? 0 : Outfit.Weight(_c, sold), like.Kind, own => own.Bag.Add(sold!));
+        return Buy(sold is not null, sold is null ? 0 : Merchant.Asks(Life, sold), sold is null ? 0 : Outfit.Weight(_c, sold), like.Kind, own => { sold!.By = Maker.Smith; own.Bag.Add(sold); });
     }
     private ItemUse Buy(bool sold, int price, double weight, string what, Action<Belongings> give)
     {

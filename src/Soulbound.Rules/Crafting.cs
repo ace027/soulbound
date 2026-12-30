@@ -113,7 +113,7 @@ public sealed class Recipe
 }
 
 /// <summary>What keeps a life from a piece of work.</summary>
-public enum WorkUse { Ready, Unknown, TooHard, Lacking, NotHere, NotNow, NoNeed }
+public enum WorkUse { Ready, Unknown, TooHard, Lacking, NotHere, NotNow, NoNeed, NoRoom }
 
 /// <summary>What can be made, by whom and how well. No state of its own; <see cref="LiveCombat"/> does the work in the played game.</summary>
 public static class Crafting
@@ -215,14 +215,16 @@ public static class Crafting
         var foods = c.Materials.Values.Where(IsFood).ToList();
         foreach (var first in foods) foreach (var second in foods.Where(f => f != first))
             all.Add(new Recipe { Id = DishId(first.Id, second.Id), Craft = Cooking, Station = CookingFire, Makes = DishId(first.Id, second.Id), Minutes = s.Food.CookMinutes, Grade = "food", Takes = [(first.Id, 1), (second.Id, 1)] });
-        return all.ToDictionary(r => r.Id);
+        all.AddRange(Golems.Recipes(c)); return all.ToDictionary(r => r.Id);
     }
 
     /// <summary>One lesson is one kind of gear in one grade of material, or one potion.</summary>
     private static string Lesson(string what, string grade) => $"{what}.{grade}";
     /// <summary>Everything a recipe found in a chest of this grade could teach this life.</summary>
     public static List<string> Lessons(LifeState l, string grade) => [.. l.Content.Recipes.Values.Where(r => !r.Waits && !r.Daring && r.Grade == grade && r.Learn is not null && !l.HasMet(Learned, r.Learn)).Select(r => r.Learn!).Distinct()];
-    public static bool Knows(LifeState l, Recipe r) => !r.Waits && (r.Learn is null || l.HasMet(Learned, r.Learn)) && (!r.OnlyWithSkill || SkillIn(l, r.Craft!) is not null) && (r.Mixes is not { } two || l.Powers.Mixes(two.One.Makes, two.Other.Makes) is not null && Knows(l, two.One) && Knows(l, two.Other));
+    public static bool Knows(LifeState l, Recipe r) => !r.Waits && (r.Learn is null || l.HasMet(Learned, r.Learn)) && (!r.OnlyWithSkill || Skill(l, r) is not null) && (r.Mixes is not { } two || l.Powers.Mixes(two.One.Makes, two.Other.Makes) is not null && Knows(l, two.One) && Knows(l, two.Other));
+    /// <summary>The skill this life has for it, one that was used up for another included: it still counts for crafts. For golems the better of two.</summary>
+    public static string? Skill(LifeState l, Recipe r) => r.Craft is not { } craft ? null : Golems.Makes(r) ? l.Content.Golems.Skills.LastOrDefault(id => LifeEngine.Knows(l, id)) : SkillIn(l, craft) ?? (LifeEngine.Knows(l, craft) ? craft : null);
 
     /// <summary>The skill this life works a craft with: the one named after it, or what that has grown into. Null without one.</summary>
     public static string? SkillIn(LifeState l, string craft) { var id = craft; while (!l.Skills.ContainsKey(id)) if (l.Growth.UsedUp.TryGetValue(id, out var used)) id = used.Into; else return null; return id; }
@@ -247,7 +249,7 @@ public static class Crafting
     /// <summary>Every way this work can turn out, best first, with its chance. A null quality is ruined work. Work without luck has one outcome.</summary>
     public static List<(string? Quality, double Chance)> Chances(LifeState l, Recipe r)
     {
-        var spec = l.Content.Config.Spec.Crafting; var ranks = l.Content.Config.Spec.Items.Quality.Keys.ToList(); var skill = r.Craft is { } craft ? SkillIn(l, craft) : null;
+        var spec = l.Content.Config.Spec.Crafting; var ranks = l.Content.Config.Spec.Items.Quality.Keys.ToList(); var skill = Skill(l, r);
         if (!r.Luck) return [(r.Gear is null && l.Content.Materials.GetValueOrDefault(r.Makes)?.Quality is null ? "standard" : skill is null ? Lowest : "standard", 1)];
         var most = skill is null ? 0 : ranks.IndexOf(spec.SkillAims[l.Content.Skills[skill].Tier]); var best = ranks.IndexOf(spec.RankAims[Math.Clamp(Rank(l), 1, spec.RankAims.Length) - 1]);
         var risky = Risky(l, r); var luck = risky ? spec.Risky : spec.Safe; var aim = risky ? best + 1 : Math.Min(Math.Min(most, best), ranks.IndexOf(l.Content.Config.Spec.Items.GradeAims[r.Grade]));

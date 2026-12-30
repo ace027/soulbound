@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-// Numbers tab, "Golems". Every number is in golems.json. Nothing in the played game or the simulator uses this yet.
+// Numbers tab, "Golems". Every number is in golems.json. The simulator builds none.
 
 public sealed class GolemSet
 {
@@ -34,23 +34,26 @@ public sealed class GolemShare { public double Power { get; set; } public double
 public sealed class GolemBody { public double Speed { get; set; } = 1; public double Health { get; set; } = 1; public double Armor { get; set; } }
 
 /// <summary>One golem. How hard it hits depends on its maker's skill, not on what it is made of.</summary>
-public sealed class Golem
+public sealed class Golem : Follower
 {
+    /// <summary>Which of its maker's golems it is.</summary>
+    public override string Who { get; init; } = "";
     public required string Material { get; init; }
     public required string Quality { get; init; }
     /// <summary>Built to ride on. It carries, and doesn't fight.</summary>
     public required bool Mount { get; init; }
-    /// <summary>The share of its health it has left.</summary>
-    public double Health { get; internal set; } = 1;
     /// <summary>Minutes of play until it needs fuel.</summary>
     public double Fuel { get; internal set; }
     /// <summary>The minute of play when it broke, or null while it is whole.</summary>
     public double? BrokeAt { get; internal set; }
+    public override bool Down => BrokeAt is not null;
     /// <summary>Its core went out. The body stays, and takes nobody's place.</summary>
     public bool Dark { get; internal set; }
+    /// <summary>Whole and full again, as if somebody had all the kits in the world. Only for measuring.</summary>
+    public void Restore() { Health = 1; BrokeAt = null; Dark = false; }
 }
 
-/// <summary>What a life has to remember about its golems. Whoever connects it to the game saves it with the life. They stay behind and go dark when it ends.</summary>
+/// <summary>What a life remembers about its golems, saved with it. They stay behind and go dark when it ends.</summary>
 public sealed class GolemRecord
 {
     public List<Golem> All { get; } = [];
@@ -58,15 +61,28 @@ public sealed class GolemRecord
     public int Built { get; set; }
     /// <summary>The minute of play up to which fuel was burned.</summary>
     public double BurnedTo { get; set; }
+
+    internal void Keep(Keeper k)
+    {
+        k.All(All, g =>
+        {
+            var who = k.Text(g?.Who ?? ""); var material = k.Text(g?.Material ?? ""); var quality = k.Text(g?.Quality ?? ""); var mount = k.It(g?.Mount ?? false); if (!k.Content.Materials.ContainsKey(material)) throw new UnknownContentException(material);
+            g ??= new Golem { Who = who, Material = material, Quality = quality, Mount = mount }; g.Health = k.It(g.Health); g.Fuel = k.It(g.Fuel); g.BrokeAt = k.It(g.BrokeAt is not null) ? k.It(g.BrokeAt ?? 0) : null; g.Dark = k.It(g.Dark); return g;
+        });
+        Built = k.It(Built); BurnedTo = k.It(BurnedTo);
+    }
 }
 
 /// <summary>What keeps a life from building or tending a golem.</summary>
 public enum GolemUse { Ready, NeedsSkill, WrongMaterial, TooHard, Lacking, NoRoom, NotNow, NoNeed }
 
 /// <summary>One life's golems. They share their places with tamed beasts. In a fight they follow every rule for companions: they go for whoever their maker fights, and what they do is their maker's deed.</summary>
-public sealed class Golems(LifeState life, SkillGrowth growth, GolemRecord record)
+public sealed class Golems(LifeState life, SkillGrowth growth, GolemRecord record, Pack? pack = null)
 {
+    /// <summary>What the recipes of golems begin with, and those of golems to ride on.</summary>
+    public const string Walks = "golem:", Rides = "golem_mount:";
     private readonly ContentSet _c = life.Content;
+    private Pack Beasts => pack ?? life.Pack;
     private GolemSet Rules => _c.Golems;
     private double Day => _c.Config.Spec.Time.InGameDayRealMinutes;
     private bool _inside;
@@ -78,12 +94,16 @@ public sealed class Golems(LifeState life, SkillGrowth growth, GolemRecord recor
 
     // Whoever has companions keeps the skill in use, so what counts is that it is known.
     private GolemBond? Bond => Rules.Bonds.LastOrDefault(b => growth.Knows(b.Key)).Value;
-    private IEnumerable<Golem> Walkers => record.All.Where(g => !g.Mount && !g.Dark);
+    public IEnumerable<Golem> Walkers => record.All.Where(g => !g.Mount && !g.Dark);
     /// <summary>Beasts and golems that take a place. One that is broken or without fuel keeps its own.</summary>
-    public int Companions => life.Pack.Companions.Count + Walkers.Count();
+    public int Companions => Beasts.Companions.Count + Walkers.Count();
     /// <summary>How many more of either kind may follow. Large beasts need Beast Master all the same.</summary>
-    public int Places => Math.Max(0, (Bond?.Power.Length ?? 0) - Companions);
-    public bool HasMount => life.Pack.Mount is not null || record.All.Any(g => g.Mount && !g.Dark);
+    public int Places => Math.Max(0, (Bond?.Power.Length ?? 0) - Companions - Begun(Walks));
+    /// <summary>One that was begun at a station keeps its place.</summary>
+    private int Begun(string kind) => life.Begun.Keys.Count(id => id.StartsWith(kind, StringComparison.Ordinal));
+    public bool HasMount => Beasts.Mount is not null || Steed is not null || Begun(Rides) > 0;
+    /// <summary>The golem to ride on.</summary>
+    public Golem? Steed => record.All.Find(g => g.Mount && !g.Dark);
     private bool Room(bool mount) => mount ? !HasMount : Places > 0;
 
     // ---- building ----------------------------------------------------------------------------
@@ -91,13 +111,21 @@ public sealed class Golems(LifeState life, SkillGrowth growth, GolemRecord recor
     private string? Craft => Rules.Skills.LastOrDefault(id => life.Skills.ContainsKey(id) && growth.Works(id));
 
     /// <summary>The work of one golem, as any other piece that depends on the hand that makes it: <see cref="Crafting.Chances"/> says how it can turn out. It is one craft event. Null for what no body is made of.</summary>
-    public Recipe? Work(string material) => _c.Materials.TryGetValue(material, out var m) && Rules.Bodies.ContainsKey(m.Kind)
-        ? new Recipe { Id = $"golem:{material}", Craft = Craft, Station = Crafting.For(m.Kind).Station, Makes = "golem", Minutes = Rules.Minutes, Luck = true, Grade = m.Grade, Takes = [(material, Rules.Units), (Rules.Crystal, 1)] } : null;
+    public Recipe? Work(string material, bool mount = false) => _c.Materials.TryGetValue(material, out var m) && Rules.Bodies.ContainsKey(m.Kind) ? Of(_c, m, mount) : null;
+    private static Recipe Of(ContentSet c, MaterialDef m, bool mount) => new()
+    {
+        Id = $"{(mount ? Rides : Walks)}{m.Id}", Craft = c.Golems.Skills[0], OnlyWithSkill = true, Station = Crafting.For(m.Kind).Station, Makes = mount ? "golem_mount" : "golem", Minutes = c.Golems.Minutes, Luck = true, Grade = m.Grade, Takes = [(m.Id, c.Golems.Units), (c.Golems.Crystal, 1)],
+    };
+    /// <summary>Every golem that can be built, for the stations.</summary>
+    internal static IEnumerable<Recipe> Recipes(ContentSet c) => c.Materials.Values.Where(m => Crafting.IsMaterial(m) && c.Golems.Bodies.ContainsKey(m.Kind)).SelectMany(m => c.Golems.MountOf.Contains(m.Kind) ? [Of(c, m, false), Of(c, m, true)] : new[] { Of(c, m, false) });
+    public static bool Makes(Recipe r) => r.Makes is "golem" or "golem_mount";
+    /// <summary>Whether a place is free for what this recipe makes.</summary>
+    public bool RoomFor(Recipe r) => Room(r.Makes == "golem_mount");
 
     public GolemUse CanBuild(string material, bool mount = false)
     {
         if (Craft is null) return GolemUse.NeedsSkill;
-        if (Work(material) is not { } work || mount && !Rules.MountOf.Contains(_c.Materials[material].Kind)) return GolemUse.WrongMaterial;
+        if (Work(material, mount) is not { } work || mount && !Rules.MountOf.Contains(_c.Materials[material].Kind)) return GolemUse.WrongMaterial;
         if (!Room(mount)) return GolemUse.NoRoom;
         return Crafting.TooHard(life, work) ? GolemUse.TooHard : work.Takes.All(t => Has(t.Id, t.Count)) ? GolemUse.Ready : GolemUse.Lacking;
     }
@@ -106,10 +134,14 @@ public sealed class Golems(LifeState life, SkillGrowth growth, GolemRecord recor
     public (GolemUse Use, Golem? Made) Build(string material, bool mount, Random rng)
     {
         if (CanBuild(material, mount) is not GolemUse.Ready and var why) return (why, null);
-        var work = Work(material)!; foreach (var (id, count) in work.Takes) Spend(id, count);
+        var work = Work(material, mount)!; foreach (var (id, count) in work.Takes) Spend(id, count);
         if (Crafting.Roll(life, work, rng) is not { } quality) { foreach (var (id, count) in Crafting.Scrap(_c, work)) Gain(id, count); return (GolemUse.Ready, null); }
-        Advance(); var made = new Golem { Material = material, Quality = quality, Mount = mount, Fuel = Rules.FuelDays * Day }; record.All.Add(made); record.Built++;
-        return (GolemUse.Ready, made);
+        return (GolemUse.Ready, Stands(material, mount, quality));
+    }
+    /// <summary>A finished one stands up. The deed counts it.</summary>
+    internal Golem Stands(string material, bool mount, string quality)
+    {
+        Advance(); var made = new Golem { Who = $"golem {++record.Built}", Material = material, Quality = quality, Mount = mount, Fuel = Rules.FuelDays * Day }; record.All.Add(made); return made;
     }
 
     /// <summary>Take it apart, outside a fight. It gives back what salvage does, never the crystal.</summary>
@@ -152,6 +184,8 @@ public sealed class Golems(LifeState life, SkillGrowth growth, GolemRecord recor
         Spend(kit.Id, 1); g.Health = Math.Min(1, g.Health + Rules.KitHealth); g.BrokeAt = null; return GolemUse.Ready;
     }
 
+    /// <summary>Whether a dark one would find a place.</summary>
+    public bool Relights(Golem g) => g.Dark && Room(g.Mount);
     /// <summary>A new Crystal for a dark core. It stands up as after a kit, if there is room for it.</summary>
     public GolemUse Relight(Golem g, bool atPeace)
     {
@@ -170,12 +204,12 @@ public sealed class Golems(LifeState life, SkillGrowth growth, GolemRecord recor
     /// <summary>It carries by the rules and at the speed of any other mount.</summary>
     public bool Carries(Golem g) => g.Mount && Stands(g) && record.All.Contains(g);
 
-    /// <summary>What one blow of each companion is worth, beast or golem, and the share of its maker's health it has before its body and quality.</summary>
+    /// <summary>What one blow of each companion is worth, beast or golem, and the share of its maker's health it has before its body and quality. A beast that came to a Beast Friend by itself fights as if its friend knew the first of these skills.</summary>
     public GolemShare Share
     {
         get
         {
-            if (Bond is not { } bond) return new(); if (_inside) return Rules.InDungeons;
+            if ((Bond ?? (Beasts.Companions.Any(Pack.Bound) ? Rules.Bonds.Values.First() : null)) is not { } bond) return new(); if (_inside) return Rules.InDungeons;
             var at = Math.Clamp(Companions, 1, bond.Power.Length) - 1; return new() { Power = bond.Power[at], Health = bond.Health[at] };
         }
     }

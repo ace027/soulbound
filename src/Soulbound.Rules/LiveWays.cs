@@ -14,6 +14,8 @@ public sealed class WaysAssumed
     public double TrackMeters { get; set; } = 15;
     public double TrackStep { get; set; } = 2;
     public double FollowMeters { get; set; } = 30;
+    /// <summary>The same for a trail that leads home after a chase, which is never far.</summary>
+    public double FollowHomeMeters { get; set; } = 15;
     public double FollowWithin { get; set; } = 3;
 }
 
@@ -65,7 +67,7 @@ public sealed partial class LiveCombat
     public bool Inspects(string like)
     {
         string kind; if (_c.Materials.ContainsKey(like)) kind = like; else { var parts = like.Split('/'); if (parts.Length != 4 || !_c.Gear.ContainsKey(parts[0]) || !_c.Materials.ContainsKey(parts[1]) || !Spec.Items.Quality.ContainsKey(parts[2])) return false; kind = $"{parts[0]}/{parts[2]}"; }
-        if (Mirrors) return true; if (_readDay != Today) { _readDay = Today; _read.Clear(); } if (!_read.Add(kind)) return true;
+        if (Mirrors) return true; if (_readDay != Today) { _readDay = Today; _read.Clear(); } GiftReads(kind); if (!_read.Add(kind)) return true;
         Life.Bump(LiveCounters.ItemsInspected); if (_read.Count == WayRules.ReadsToLearn) Practised(s => s.Appraises); Earns(); return true;
     }
 

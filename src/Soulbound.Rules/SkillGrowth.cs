@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 // Main tab, "Skill growth": usage-driven evolution, fusion, conflicts, dormancy. The links are in growth.json, the conflict in magic.json.
-// The played game grows, puts to sleep and weakens by these rules. Nothing uses fusion yet. The simulator keeps its own way (LifeEngine.EvolveSkills), with two trials for what is different here.
+// The played game grows, puts to sleep and weakens by these rules. It fuses only where a player says so. The simulator keeps its own way (LifeEngine.EvolveSkills), with two trials for what is different here.
 
 public sealed class GrowthSet
 {
@@ -149,7 +149,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
 
     private void Become(NextStep step)
     {
-        Spend(step.From, step.To); Gain(step.To); if (life.BarOrder.IndexOf(step.From) is not (>= 0 and var place)) return;
+        Spend(step.From, step.To); Gain(step.To); life.Bars.Becomes(step.From, step.To, _c.Skills[step.To].Category == "active"); if (life.BarOrder.IndexOf(step.From) is not (>= 0 and var place)) return;
         life.BarOrder.Remove(step.To); place = Math.Min(place, life.BarOrder.Count - 1); if (_c.Skills[step.To].Category == "active") life.BarOrder[place] = step.To; else life.BarOrder.Remove(step.From);   // it takes the old one's place on the bar, if it is pressed at all
     }
 

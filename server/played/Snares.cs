@@ -68,8 +68,8 @@ public sealed class Snares
 
     /// <summary>How far somebody runs before their game hears of what is in the ground ahead.</summary>
     private const float Warning = 3, Watched = 60;
-    /// <summary>Raiders hide their snares, so they are only seen from close by, and a changed game isn't told of the others. What players lay is seen from further away, and always by its owner.</summary>
-    private bool Sees(Fighter f, Trapped t) => t.Owner == f || f.Here && Vector2.Distance(t.At.Down(), f.At) < (t.Owner is null ? (float)_region.Content.Config.Spec.Traps.SeenMeters + Warning : Watched);
+    /// <summary>Raiders hide their snares, so they are only seen from close by, and a changed game isn't told of the others. Whoever has a sense for them sees them from further away. What players lay is seen from further away, and always by its owner.</summary>
+    private bool Sees(Fighter f, Trapped t) => t.Owner == f || f.Here && Vector2.Distance(t.At.Down(), f.At) is var far && (far < (t.Owner is null ? (float)_region.Content.Config.Spec.Traps.SeenMeters + Warning : Watched) || f.Fight.Gifts.FindsTrap(far - Warning));
     private void Shows(Fighter f, Trapped t, bool fresh) { if (Sees(f, t) && f.Knows.Add(t)) _region.Tell(f, Told(t, fresh)); }
 
     /// <param name="whom">The creature or the player it caught, or who took it.</param>

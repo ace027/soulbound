@@ -19,7 +19,8 @@ public sealed partial class LiveCombat
     // ---- the belt ----------------------------------------------------------------------
 
     /// <summary>What can be used in a moment: the first few kinds of usable things the player carries.</summary>
-    public IReadOnlyList<string> Belt => Life.Belongings is not { } own ? [] : [.. _belt.Concat(_c.Materials.Values.Select(m => m.Id)).Where(id => own.Goods.ContainsKey(id) && _c.Materials[id].Use is { Meal: null, Revives: 0 } use && (use.Only is null || Works(use) > 0)).Distinct().Take(BeltPlaces)];
+    public IReadOnlyList<string> Belt => ToThrow is { } thing ? [.. OfUse.Take(BeltPlaces - 1), thing] : OfUse;
+    private IReadOnlyList<string> OfUse => Life.Belongings is not { } own ? [] : [.. _belt.Concat(_c.Materials.Values.Select(m => m.Id)).Where(id => own.Goods.ContainsKey(id) && _c.Materials[id].Use is { Meal: null, Revives: 0 } use && (use.Only is null || Works(use) > 0)).Distinct().Take(BeltPlaces)];
     private readonly List<string> _belt = [];
     /// <summary>Give something a place on the belt, before everything that was put there earlier.</summary>
     public void PutOnBelt(string id) { _belt.Remove(id); _belt.Insert(0, id); if (_belt.Count > BeltPlaces) _belt.RemoveAt(BeltPlaces); }
@@ -70,7 +71,7 @@ public sealed partial class LiveCombat
     {
         if (use.Meal is not null || use.Boost is not null || use.Days > 0) return true;
         var stats = LifeEngine.Derive(Life);
-        return use.Health > 0 && Life.Hp < stats.MaxHp - 1e-9 && !_own.StopsHealing(Status) && !(use.Over > 0 && Mending) || use.Motes > 0 && Life.Motes < stats.MaxMotes - 1e-9 || use.Ends.Any(_own.Has);
+        return use.Health > 0 && Life.Hp < stats.MaxHp - 1e-9 && !_own.StopsHealing(Status) && !(use.Over > 0 && Mending) || use.Motes > 0 && !Gifts.Hollow && Life.Motes < stats.MaxMotes - 1e-9 || use.Ends.Any(_own.Has);
     }
 
     private void Take(string id, UseDef use, IReadOnlyList<Foe>? near = null)
@@ -85,7 +86,7 @@ public sealed partial class LiveCombat
         if (use.Meal is { } meal) { if (_c.Materials[id].Use is null) EatsRaw(id); else { Food.Eat(Life, meal, use.Strength); Eats(_c.Materials[id].Plain ?? id); } Powers.Eats(null); WithinLimits(); } else if (use.Boost is not null) Begin(use, helps, near ?? []); else if (use.Days > 0) Life.Prepared[use.Prepares ?? _c.Materials[id].Plain ?? id] = Life.PlayMinutes + use.Days * Spec.Time.InGameDayRealMinutes;
         if (use.Health <= 0 && use.Motes <= 0) return;
         if (use.Over > 0) MendOver(use.Health * helps * stats.MaxHp, use.Over, use.OnlyInPeace); else Heal(use.Health * helps * stats.MaxHp);
-        Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes);
+        if (!Gifts.Hollow) Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes);
     }
 
     private void StopTaking() { StopGathering(); StopTreating(); if (_taking is null) return; _taking = null; _busyUntil = Time; }

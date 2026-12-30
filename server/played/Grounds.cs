@@ -84,9 +84,9 @@ public sealed class Grounds(PlayedRegion region)
     // ---- piles ------------------------------------------------------------------------------------
 
     /// <summary>Lay something at this player's feet, or onto what already lies there.</summary>
-    internal void Lay(Fighter f, Find what)
+    internal void Lay(Fighter f, Find what, Vector3? there = null)
     {
-        if (what.Empty) return; var piles = f.Holds.Piles; var at = f.Feet with { Y = region.Map.Land.Under(f.Feet) }; bool Room(Pile p) => p.What.Goods.Count + p.What.Gear.Count < MostKinds;
+        if (what.Empty) return; var piles = f.Holds.Piles; var at = there ?? f.Feet; at = at with { Y = region.Map.Land.Under(at) }; bool Room(Pile p) => p.What.Goods.Count + p.What.Gear.Count < MostKinds;
         var near = piles.Where(p => Vector3.Distance(p.At, at) < Close && Room(p)).MinBy(p => Vector3.Distance(p.At, at)) ?? (piles.Count < MostPiles ? null : piles.OrderBy(p => Room(p) ? 0 : 1).ThenBy(p => Vector3.Distance(p.At, at)).First());
         if (near is null) { var free = 0; while (piles.Exists(p => p.Number == free)) free++; piles.Add(near = new Pile(free, at, 0, new Find())); }
         near.What.Add(what); near.Until = region.Now + Day; Tell(f, near);

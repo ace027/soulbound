@@ -33,7 +33,7 @@ public class CraftingTests
     [Fact]
     public void PricesFollowFromWhatGoesIn()
     {
-        foreach (var r in Content.Recipes.Values.Where(r => r.Gear is null && Content.Materials[r.Makes].Kind != "dish"))
+        foreach (var r in Content.Recipes.Values.Where(r => r.Gear is null && !Golems.Makes(r) && Content.Materials[r.Makes].Kind != "dish"))
         {
             if (r.Mixes is { } two) { Assert.Equal(0.75 * (Outfit.Price(Content, Content.Materials[two.One.Makes]) + Outfit.Price(Content, Content.Materials[two.Other.Makes])), Outfit.Price(Content, Content.Materials[r.Makes]), 9); continue; }
             var cost = r.Takes.Sum(t => t.Count * Outfit.Price(Content, Content.Materials[t.Id])) / r.Count; var kind = Content.Materials[r.Makes].Kind;
@@ -56,7 +56,7 @@ public class CraftingTests
     {
         var f = Ranked(Start(skills: "smithing"), 20); Has(f, ("steel", 8), ("iron", 4)); Assert.Equal(WorkUse.Ready, f.CanMake(R("sword:iron"))); Assert.Equal(WorkUse.Unknown, f.CanMake(R("sword:steel"))); Assert.Equal(WorkUse.Unknown, f.StartWork("sword:steel"));
         f.Life.AddDistinct(Crafting.Learned, "sword.fine"); Assert.Equal(WorkUse.Ready, f.CanMake(R("sword:steel"))); Assert.Equal(WorkUse.Unknown, f.CanMake(R("spear:steel")));
-        Assert.DoesNotContain(Content.Recipes.Values, r => r.Learn is null && r.Luck && r.Grade != "common" && (r.Mixes is not { } two || two.One.Learn is null && two.Other.Learn is null));
+        Assert.DoesNotContain(Content.Recipes.Values, r => r.Learn is null && r.Luck && r.Grade != "common" && !Golems.Makes(r) && (r.Mixes is not { } two || two.One.Learn is null && two.Other.Learn is null));
     }
 
     [Fact]
