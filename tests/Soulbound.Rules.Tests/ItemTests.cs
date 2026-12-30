@@ -233,12 +233,12 @@ public class ItemTests
         Assert.Equal((1.0, 1.0, 0.97, 0.92), (Speed("robes", "linen"), Speed("jerkin", "leather"), Speed("mail", "iron"), Speed("plate", "iron")));
         (int Lost, double Motes) Cast(Gear suit)
         {
-            var f = With(Sword, suit: suit, seed: 5, even: false, skills: ["ember_bolt"]); var lost = 0; f.Fizzled += () => lost++; var spent = 0.0; var gone = 0;
-            for (var i = 0; i < 4000; i++) { f.Life.Motes = f.MaxMotes; Assert.Equal(SkillUse.Started, f.StartSkill("ember_bolt", [])); f.Advance(0.36); var before = f.Life.Motes; if (f.Release() is null) gone++; spent += before - f.Life.Motes; f.Advance(1); }
-            Assert.Equal(gone, lost); return (lost, spent / 4000);
+            var f = With(Sword, suit: suit, seed: 5, even: false, skills: ["ember_bolt"]); var lost = 0; var hurt = 0; f.Backlashed += _ => hurt++; f.Fizzled += () => lost++; var spent = 0.0; var gone = 0;
+            for (var i = 0; i < 4000; i++) { f.Life.Hp = LifeEngine.Derive(f.Life).MaxHp; f.Life.Motes = f.MaxMotes; Assert.Equal(SkillUse.Started, f.StartSkill("ember_bolt", [])); f.Advance(0.36); var before = f.Life.Motes; if (f.Release() is null) gone++; spent += before - f.Life.Motes; f.Advance(1); }
+            Assert.Equal(gone, lost); Assert.InRange(hurt, lost * 0.5, lost * 0.85); return (lost, spent / 4000);   // of those that go wrong half fizzle, a quarter strike back, and a quarter overload and strike back as well
         }
-        Assert.Equal(0, Cast(Jerkin).Lost); Assert.InRange(Cast(Piece("mail", "iron")).Lost, 150, 250); var (plate, motes) = Cast(Piece("plate", "iron")); Assert.InRange(plate, 530, 670); Assert.Equal(5, motes, 6);   // what comes apart is paid for as well
-        Assert.InRange(Cast(Piece("plate", "skysteel", "masterwork")).Lost, 150, 250);
+        Assert.Equal(0, Cast(Jerkin).Lost); Assert.InRange(Cast(Piece("mail", "iron")).Lost, 110, 190); var (plate, motes) = Cast(Piece("plate", "iron")); Assert.InRange(plate, 395, 505); Assert.Equal(5, motes, 6);   // what comes apart is paid for as well
+        Assert.InRange(Cast(Piece("plate", "skysteel", "masterwork")).Lost, 110, 190);
     }
 
     [Fact]

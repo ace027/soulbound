@@ -96,7 +96,7 @@ public sealed class PlayedRegion
     public Fighter Join(string name, LifeState life, Vector2? at = null)
     {
         var seed = _seed * 7919 + (ulong)Fighters.Count * 104729; var fight = new LiveCombat(Content, life, _place, new SavedLuck(seed + 1), new SavedLuck(seed + 2), new SavedLuck(seed + 3)) { Shared = new SharedFight() };
-        var f = new Fighter(this, Fighters.Count, name, fight, at ?? Map.Start + new Vector2(1.5f * Fighters.Count, 0)); fight.Shared.Ending = () => Leaves(f); Fighters.Add(f); return f;
+        var f = new Fighter(this, Fighters.Count, name, fight, at ?? Map.Start + new Vector2(1.5f * Fighters.Count, 0)); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); Fighters.Add(f); return f;
     }
 
     public void Step()
@@ -255,7 +255,9 @@ public sealed class PlayedRegion
     /// <summary>Something a player's own fight says of itself. Their game shows it.</summary>
     internal void Said(Fighter f, Said what, string id, double amount, Foe? foe)
     {
-        Tell(f, new Event(EventKind.Said, foe is null ? -1 : Beasts.FindIndex(b => b.Foe == foe), (float)amount, (float)what, 0, id));
+        var on = foe is null ? null : Beasts.Find(b => b.Foe == foe); var e = new Event(EventKind.Said, on?.Number ?? -1, (float)amount, (float)what, 0, id); Tell(f, e);
+        // A reaction is seen by everybody near: another player's mark may be a part of it.
+        if (what == Soulbound.Rules.Said.Reaction && on is not null) foreach (var o in Fighters) if (o != f && o.Here && !o.Adrift && Vector3.Distance(o.Feet, on.Feet) < SeenMeters) Tell(o, e);
         if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned) Tell(f, new Event(EventKind.Life, 0));
     }
 

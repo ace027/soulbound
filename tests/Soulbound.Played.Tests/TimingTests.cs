@@ -59,7 +59,7 @@ public class TimingTests
     public void AHitDoesntWaitForALostPartOfALife()
     {
         var link = new Link(Given.Content, Given.Map, 1, "One", "human"); link.Receive(Packets.Welcome(5, 0), 0); var hit = Packets.Bytes(2, new Event(EventKind.Hit, 3, 12)); var paid = Packets.Bytes(3, new Event(EventKind.Paid, 1));
-        void Hears(int update, params byte[][] events) => link.Receive(Packets.State(5, new Sight(update, [], []), default, events, out _), update * 0.05);
+        void Hears(int update, params byte[][] events) => link.Receive(Packets.State(5, new Sight(update, [], [], []), default, events, out _), update * 0.05);
         Hears(1, hit, paid); Assert.Equal(EventKind.Hit, Assert.Single(link.Happened).Kind);
         Hears(2, hit, paid); Assert.Single(link.Happened);
         Hears(3, Packets.Bytes(1, new Event(EventKind.Raised, 0)), hit, paid); Assert.Equal([EventKind.Hit, EventKind.Raised, EventKind.Paid], link.Happened.Select(e => e.Kind));

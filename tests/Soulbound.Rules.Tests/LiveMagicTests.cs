@@ -5,7 +5,7 @@ namespace Soulbound.Rules.Tests;
 /// <summary>Spells in a played fight: how the first ones are learned, what they cost and what they do.</summary>
 public class LiveMagicTests
 {
-    private static readonly string[] Bolts = ["ember_bolt", "tide_bolt", "radiant_bolt"];
+    private static readonly string[] Bolts = ["ember_bolt", "tide_bolt", "radiant_bolt", "stone_bolt", "gale_bolt", "magma_bolt", "frost_bolt", "mire_bolt", "storm_bolt", "thorn_bolt", "dawn_bolt", "doubt_bolt"];
     private static ContentSet Content => TestData.Content;
     private static LiveCombatAssumed Live => TestData.Config.Assumed.LiveCombat;
     private static LiveCombat Start(params string[] skills) => Start(3, skills);
@@ -39,10 +39,10 @@ public class LiveMagicTests
     }
 
     [Fact]
-    public void EveryBoltIsStableCostsFiveMotesAndStaysInsideTheBasicBudget()
+    public void EveryBoltIsStableCostsFiveOrSixMotesAndStaysInsideTheBasicBudget()
     {
         Assert.Equal(Bolts, Start().Weavable.Select(s => s.Id));   // Mend is built, but not offered yet
-        foreach (var s in Start().Weavable) { Assert.True(s.Weave!.Stable, s.Id); Assert.Equal(5, s.Weave.Cost); Assert.InRange(s.Power!.Value + s.Weave.Burn, 1, TestData.Spec.PowerBudgets.ForTier("basic")); }
+        foreach (var s in Start().Weavable) { Assert.True(s.Weave!.Stable, s.Id); Assert.InRange(s.Weave.Cost, 5, 6); Assert.InRange(s.Weave.Power, 6, TestData.Spec.PowerBudgets.ForTier("basic")); }
         Assert.Empty(ContentValidator.Validate(Content));
     }
 

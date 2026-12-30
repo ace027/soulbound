@@ -273,7 +273,7 @@ public static class Outfit
     // ---- a new life ----------------------------------------------------------------------------
 
     /// <summary>The weapons a life can begin with: one of each family that is held, and a focus for each aspect a beginner can cast.</summary>
-    public static List<Gear> FirstWeapons(ContentSet c) => [.. Common(c).Where(g => c.Gear[g.Kind].Slot == "weapon")];
+    public static List<Gear> FirstWeapons(ContentSet c) => [.. Common(c).Where(g => c.Gear[g.Kind].Slot == "weapon" && (g.Aspect is null || c.Skills.Values.Any(s => s is { GameOnly: true, Offered: true, Weave: { Shape: "bolt" } w } && s.Aspect == g.Aspect && c.Magic.RankToWeave(w) == 1)))];
 
     /// <summary>One Standard piece of every kind, from Common material.</summary>
     internal static IEnumerable<Gear> Common(ContentSet c)

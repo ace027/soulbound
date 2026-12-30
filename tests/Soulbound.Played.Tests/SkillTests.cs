@@ -31,9 +31,10 @@ public class SkillTests
     private sealed class Hands
     {
         public readonly PlayedRegion Region; public readonly Beast Boar; public readonly Fighter[] Who; private readonly int[] _presses;
-        public Hands(int players, float from, params string[] also)
+        public Hands(int players, float from, params string[] also) : this(players, from, 1, also) { }
+        public Hands(int players, float from, int beasts, params string[] also)
         {
-            Region = new PlayedRegion(Given.Content, Given.Boar.On(Given.Map), 1) { Also = also }; Boar = Region.Beasts[0]; _presses = new int[players];
+            Region = new PlayedRegion(Given.Content, (Given.Boar with { Count = beasts }).On(Given.Map), 1) { Also = also }; Boar = Region.Beasts[0]; _presses = new int[players];
             Who = [.. Enumerable.Range(0, players).Select(i => Region.Join($"P{i}", Region.NewLife("human"), Boar.At + new Vector2(i * 1.5f, -from)))];
         }
         public Input Press(Press what, int who = 0, byte other = Input.Nobody, string skill = "", Vector2 to = default) { Region.Step(); var p = new Input(++_presses[who], what, Region.Now, other, skill, to); var f = Who[who]; f.Hear(Region.Now, new Spot(Region.Now, what == Soulbound.Played.Press.Gift && to != default ? to : f.At, f.Yaw), f.Moved, [p]); return p; }
@@ -61,6 +62,52 @@ public class SkillTests
         {
             var h = new Hands(1, 15, "radiant_bolt"); var whole = h.Boar.Foe.Hp; h.Pass(0.2); h.Press(Press.Skill, skill: "radiant_bolt"); h.Pass(Woven); h.Press(Press.Loose, other: 0, to: way); h.Pass(2); Assert.Equal(hits, h.Boar.Foe.Hp < whole);
         }
+    }
+
+    [Fact]
+    public void TheSpellsOfTwoPlayersReactWithEachOther()
+    {
+        var h = new Hands(2, 12, "ember_bolt", "tide_bolt"); h.Pass(0.2); var said = new List<(int Who, string What)>(); foreach (var (f, i) in h.Who.Select((f, i) => (f, i))) f.Fight.Reacted += (_, id) => said.Add((i, id));
+        void Throws(int who, string spell) { var to = h.Boar.At - h.Who[who].At; h.Press(Press.Skill, who, skill: spell); h.Pass(Woven); h.Press(Press.Loose, who, other: 0, to: to / to.Length()); }
+        Throws(0, "ember_bolt"); h.Pass(2, () => h.Boar.Foe.Marks?.Now(h.Region.Now) is not null); Assert.Equal("fire", h.Who[1].Fight.MarkOn(h.Boar.Foe)); Assert.Empty(said);   // the other one sees it as well
+        Throws(1, "tide_bolt"); h.Pass(2, () => said.Count > 0); Assert.Equal((1, "steam"), Assert.Single(said)); Assert.Null(h.Boar.Foe.Marks!.Now(h.Region.Now)); Assert.DoesNotContain("burn", h.Boar.Foe.Ailing!.Running.Keys);
+        Assert.Single(h.Who[1].Fight.Patches); h.Pass(5); Assert.Empty(h.Who[1].Fight.Patches);
+    }
+
+    [Fact]
+    public void WhoeverAReactionReachesJoinsTheFight()
+    {
+        var h = new Hands(1, 12, beasts: 2, "ember_bolt", "gale_bolt"); var beside = h.Region.Beasts[1]; Keeps(); h.Pass(0.2); void Keeps() => beside.Mind.MoveTo(h.Region.Map.Land.On(h.Boar.At + new Vector2(3, 2)));
+        void Throws(string spell) { h.Press(Press.Skill, skill: spell); h.Pass(Woven); h.Press(Press.Loose, other: 0, to: new(0, 1)); }
+        Throws("ember_bolt"); h.Pass(2, () => h.Boar.Foe.Marks?.Now(h.Region.Now) is not null); Assert.False(beside.Angry); Throws("gale_bolt"); h.Pass(2, () => { Keeps(); return beside.Foe.Ailing?.Running.ContainsKey("burn") == true; });
+        Assert.Contains("burn", beside.Foe.Ailing!.Running.Keys); h.Pass(0.2); Assert.True(beside.Angry); Assert.Same(h.Who[0], beside.Target);
+    }
+
+    [Fact]
+    public void ASteamCloudHidesEverybodyFromWhoeverIsInIt()
+    {
+        var h = new Hands(2, 12, "ember_bolt", "tide_bolt"); h.Pass(0.2); var steam = false; h.Region.Told += (_, e) => steam |= e.Kind == EventKind.Said && e.Text == "steam";
+        void Throws(int who, string spell) { var to = h.Boar.At - h.Who[who].At; h.Press(Press.Skill, who, skill: spell); h.Pass(Woven); h.Press(Press.Loose, who, other: 0, to: to / to.Length()); }
+        Throws(0, "ember_bolt"); h.Pass(2, () => h.Boar.Foe.Marks?.Now(h.Region.Now) is not null); Assert.True(h.Boar.Angry); Throws(1, "tide_bolt"); h.Pass(2, () => steam); Assert.True(steam);
+        var from = h.Region.Now; Assert.All(h.Who, f => Assert.True(f.Fight.Blinded(h.Boar.Foe))); Assert.True(h.Boar.NextAttack > from + 1); var blows = h.Region.Journal.Lines.Count(l => l.What == What.Blow);
+        h.Pass(8, () => h.Region.Now >= h.Boar.NextAttack - 0.1); Assert.Equal(blows, h.Region.Journal.Lines.Count(l => l.What == What.Blow)); h.Pass(8); Assert.All(h.Who, f => Assert.False(f.Fight.Blinded(h.Boar.Foe)));
+    }
+
+    /// <summary>What the other player's game is told: whose mark it is doesn't matter, and neither does whose cloud.</summary>
+    [Fact]
+    public void BothPlayersAreShownTheMarkTheReactionAndTheCloud()
+    {
+        var h = new Hands(2, 12, "ember_bolt", "tide_bolt"); h.Pass(0.2); var told = new List<(int Who, string What)>(); h.Region.Told += (f, e) => { if (e.Kind == EventKind.Said && (Rules.Said)(int)e.B == Rules.Said.Reaction) { Assert.Equal(0, e.Who); told.Add((f.Number, e.Text)); } };
+        void Throws(int who, string spell) { var to = h.Boar.At - h.Who[who].At; h.Press(Press.Skill, who, skill: spell); h.Pass(Woven); h.Press(Press.Loose, who, other: 0, to: to / to.Length()); }
+        var mirror = Link.Renew(Given.Content, h.Region.NewLife("human"), null); var foe = Combat.MakeFoe(Given.Content, h.Boar.Foe.Def, 1);
+        void Look()
+        {
+            Sight s = null!; Assert.True(Packets.Read(Packets.State(5, Sight.Of(h.Region), new Own(1, 1, 1, 1), [], out _), (_, r) => { r.ReadUInt32(); s = Packets.ReadState(r).Sight; })); Assert.True(s.Same(Sight.Of(h.Region)));
+            var (aspect, left) = Magic.Read(s.Beasts[0].Aspect); mirror.Show(foe, aspect, left); mirror.Show(s.Patches.Select(p => (Magic.Named(Given.Content, p.Reaction)!, (double)p.X, (double)p.Y, (double)p.Z, p.Left / 10.0)));
+        }
+        Look(); Assert.Null(mirror.MarkOn(foe)); Throws(0, "ember_bolt"); h.Pass(2, () => h.Boar.Foe.Marks?.Now(h.Region.Now) is not null); Look(); Assert.Equal("fire", mirror.MarkOn(foe)); Assert.InRange(mirror.MarkLeft(foe), 0.9, 1); h.Pass(1); Look(); var later = mirror.MarkLeft(foe); Assert.InRange(later, 0.1, 0.9);
+        Throws(1, "tide_bolt"); h.Pass(2, () => told.Count > 0); Assert.Equal([(0, "steam"), (1, "steam")], told.Order()); Look(); Assert.Null(mirror.MarkOn(foe)); var cloud = Assert.Single(mirror.Patches); Assert.Equal("steam", cloud.Reaction); Assert.True(Vector3.Distance(new((float)cloud.X, (float)cloud.Y, (float)cloud.Z), h.Boar.Feet) < 1.5f);
+        h.Pass(1); mirror.Advance(1); Look(); Assert.Same(cloud, Assert.Single(mirror.Patches)); h.Pass(5); Look(); Assert.Empty(mirror.Patches);
     }
 
     [Fact]
