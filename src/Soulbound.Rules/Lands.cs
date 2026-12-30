@@ -169,6 +169,8 @@ public sealed class LandDef
     /// <summary>The five areas, in the order of <see cref="AreaKind"/>, and the danger tier of each.</summary>
     public string[] Areas { get; set; } = [];
     public int[] Tiers { get; set; } = [];
+    /// <summary>What the dungeons that grow beside the land's own one can be called. The seed deals these out to the spots where a core can grow.</summary>
+    public string[] Dens { get; set; } = [];
     public string? Boss { get; set; }
 }
 

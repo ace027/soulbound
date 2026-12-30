@@ -222,4 +222,6 @@ public sealed class HybridRules
     public string UnisonSkill { get; set; } = "";
     public double UnisonTimes { get; set; } = 1;
     public int UnisonControl { get; set; }
+    /// <summary>A foe this many levels below the player still counts for the deeds of Spellblade and Unison.</summary>
+    public int LevelsBelow { get; set; }
 }

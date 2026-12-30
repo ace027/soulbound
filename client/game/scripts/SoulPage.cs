@@ -28,7 +28,7 @@ public partial class SoulPage : CanvasLayer
         var rows = Hud.Stack<VBoxContainer>(10); rows.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; scroll.AddChild(rows);
         Ui.Fill(_all, scroll); (scroll.OffsetLeft, scroll.OffsetRight, scroll.OffsetTop, scroll.OffsetBottom) = (28, -28, 100, -82);
 
-        GridContainer Group(string head, Color ink) { rows.AddChild(Ui.Header(head, ink)); var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore }; grid.AddThemeConstantOverride("h_separation", 14); grid.AddThemeConstantOverride("v_separation", 8); rows.AddChild(grid); return grid; }
+        GridContainer Group(string head, Color ink) { rows.AddChild(Ui.Header(head, ink)); var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore }; grid.AddThemeConstantOverride("h_separation", 14); grid.AddThemeConstantOverride("v_separation", 8); rows.AddChild(grid); _grids.Add(grid); return grid; }
         void Card(GridContainer to, string name, Color ink, string? count, params string[] about)
         {
             var head = Hud.Text(Hud.Title, 17, ink); head.Text = name; head.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; head.AutowrapMode = TextServer.AutowrapMode.WordSmart; var line = Hud.Stack<HBoxContainer>(14, head);
@@ -54,6 +54,10 @@ public partial class SoulPage : CanvasLayer
         { Skill: { } skill } => $"{c.Name("skill", skill)}: {c.Text("skill", skill, "effect")}", { RaceSkill: { } race } => c.Name("race_skill", race),
         { Race: { } body } when !c.Config.Assumed.Slice.Races.Contains(body) => $"{c.Text("soul_quest", q.Id, "reward")}. {Ui.Word(c, "soul.later")}", _ => c.Text("soul_quest", q.Id, "reward"),
     };
+
+    /// <summary>For an upright picture: one below the other.</summary>
+    internal void MakeUpright() { foreach (var g in _grids) g.Columns = 1; }
+    private readonly List<GridContainer> _grids = [];
 
     public void Close() => Closed?.Invoke();
     public override void _Input(InputEvent e)
