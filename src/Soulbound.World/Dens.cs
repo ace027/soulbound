@@ -6,7 +6,7 @@ namespace Soulbound.World;
 /// <summary>
 /// The rooms behind a door of the seed, as a place in space: a dungeon, a cave or a way down. <see cref="DungeonPlan"/> says where they are, seen from the entrance. This says where the entrance itself lies, and has the walls.
 /// </summary>
-public sealed class DenGround : IDen
+public sealed partial class DenGround : IDen
 {
     public const float High = 4.8f, CoreHigh = 7.5f, HallHigh = 3.4f, Thick = 0.6f, Half = (float)DenHall.Width / 2;
     /// <summary>The stand of a core, and how high above the floor the core floats.</summary>
@@ -69,9 +69,10 @@ public sealed class DenGround : IDen
 
     /// <summary>Between the lamps it is dim, more so once the core is gone, and in a cave everywhere.</summary>
     /// <param name="power">How much light the core still gives, 0 to 1.</param>
-    public bool Dim(Vector3 at, float power)
+    /// <param name="dark">The core is broken, so its aspect does nothing to the rooms any more.</param>
+    public bool Dim(Vector3 at, float power, bool dark = false)
     {
-        if (Cave) return true; foreach (var (lamp, reach) in Lamps) if (Vector3.Distance(lamp, at) < reach * (0.4f + 0.4f * power)) return false;
+        if (Cave) return true; var sight = dark ? null : SightAt(at); if (sight == DenSight.Unlit) return true; if (sight == DenSight.Bright) return false; foreach (var (lamp, reach) in Lamps) if (Vector3.Distance(lamp, at) < reach * (0.4f + 0.4f * power)) return false;
         return Core is not { } core || Vector3.Distance(core + new Vector3(0, CoreLight, 0), at) > CoreShines * 0.7f * power;
     }
 
@@ -88,6 +89,7 @@ public sealed class DenGround : IDen
     /// <summary>The floor under a place on the map.</summary>
     public float Floor(float x, float z) => Origin.Y - (float)Plan.Down(x - Origin.X, z - Origin.Z);
 
+    private Solids.Trunk[]? _posts;
     /// <summary>The nearest point where a body of this size fits between the walls.</summary>
     public Vector2 Fits(Vector2 to, float radius)
     {
@@ -98,7 +100,7 @@ public sealed class DenGround : IDen
         {
             double l = h.Length, vx = (h.BX - h.AX) / l, vz = (h.BZ - h.AZ) / l, along = Math.Clamp((x - h.AX) * vx + (z - h.AZ) * vz, -Into, l + Into), aside = Math.Clamp((x - h.AX) * vz - (z - h.AZ) * vx, radius - Half, Half - radius); Try(h.AX + vx * along + vz * aside, h.AZ + vz * along - vx * aside);
         }
-        if (Plan.CoreRoom is { } heart) { double dx = bestX - heart.X, dz = bestZ - heart.Z, off = Math.Sqrt(dx * dx + dz * dz), least = StandRadius + radius; if (off < least) { if (off < 1e-4) (dx, dz, off) = (0, -1, 1); (near, bestX, bestZ) = (1, heart.X + dx / off * least, heart.Z + dz / off * least); } }
+        foreach (var post in _posts ??= [.. Posts()]) { double px = post.Foot.X - Origin.X, pz = post.Foot.Z - Origin.Z, dx = bestX - px, dz = bestZ - pz, off = Math.Sqrt(dx * dx + dz * dz), least = post.Radius + radius; if (off < least) { if (off < 1e-4) (dx, dz, off) = (0, -1, 1); (near, bestX, bestZ) = (1, px + dx / off * least, pz + dz / off * least); } }
         return near < 1e-8 ? to : new((float)(Origin.X + bestX), (float)(Origin.Z + bestZ));
     }
 
@@ -153,7 +155,7 @@ public sealed class DenGround : IDen
     {
         var hulls = new List<Hull> { Cube }; var built = Blocks().Select(b => new Solids.Built(0, Matrix4x4.CreateScale(b.Size) * Matrix4x4.CreateFromQuaternion(b.Turn) * Matrix4x4.CreateTranslation(b.At + Origin))).ToList();
         foreach (var (hull, stands) in more ?? []) { built.Add(new(hulls.Count, stands)); hulls.Add(hull); }
-        return new(hulls, built, Core is { } core ? [new(core - Vector3.UnitY * CoreFloats, StandRadius, StandHigh)] : [], []);
+        return new(hulls, built, [.. Posts()], []);
     }
 }
 

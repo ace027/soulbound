@@ -78,7 +78,7 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
             var stand = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 1.0f, BottomRadius = DenGround.StandRadius, Height = DenGround.StandHigh, RadialSegments = 12, Rings = 1 }, MaterialOverride = Look.Plain(Stone.Lightened(0.15f)) }; AddChild(stand); stand.GlobalPosition = Core.Value + Vector3.Down * 2.05f; var body = new CollisionShape3D { Shape = new CylinderShape3D { Radius = DenGround.StandRadius, Height = DenGround.StandHigh } }; _solid.AddChild(body); body.GlobalPosition = stand.GlobalPosition;
             AddChild(_coreLight = new OmniLight3D { LightColor = _tint, OmniRange = DenGround.CoreShines, OmniAttenuation = 0.9f }); _coreLight.GlobalPosition = Core.Value + Vector3.Up * DenGround.CoreLight;
         }
-        Shine();
+        DressRooms(); DressPuzzles(); ShowRooms(0); Shine();
     }
 
     private Node3D Dress(string model, Vector3 at) { var node = GD.Load<PackedScene>($"res://models/{model}.glb").Instantiate<Node3D>(); AddChild(node); node.GlobalPosition = at; Look.Dress(node); return node; }
@@ -134,13 +134,14 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
     // ---- what can be used ----------------------------------------------------------------
 
     /// <summary>What the player could use from where they stand, or null.</summary>
-    public (string Word, Action Use)? Offer(Vector3 p, bool fighting, Action through, Action<string> found, Action<Played.Delving>? ask = null)
+    public (string Word, Action Use)? Offer(Vector3 p, bool fighting, Action through, Action<string> found, Action<Played.Delving, string>? ask = null)
     {
         if (p.DistanceTo(Landing) < 2.0f) return ("leave", through); if (FarEnd is { } far && p.DistanceTo(far) < 2.0f) return ("go.on", through);   // running away is always allowed
         if (fighting) return null;
-        if (Chest is { } chest && !ChestOpen(_world.Age) && p.DistanceTo(chest) < 1.9f) return ("open_chest", ask is not null ? () => ask(Played.Delving.Chest) : () => { if (State.OpenChest(_world.Age)) found("chest"); _effects.Ring(chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); });
-        if (Mimic is { Hidden: true } mimic && p.DistanceTo(mimic.Position) < 1.9f) return ("open_chest", ask is not null ? () => ask(Played.Delving.Mimic) : mimic.Wake);
-        if (Core is { } core && !Dark && !Guarded && (p - core with { Y = p.Y }).Length() < 3.4f) return ("core.shatter", ask is not null ? () => ask(Played.Delving.Core) : () => { if (State.Shatter(Guarded)) found("core"); Burst(core); });
+        if (Chest is { } chest && !ChestOpen(_world.Age) && p.DistanceTo(chest) < 1.9f) return ("open_chest", ask is not null ? () => ask(Played.Delving.Chest, "") : () => { if (State.OpenChest(_world.Age)) found("chest"); _effects.Ring(chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); });
+        if (OfferPuzzle(p, found, ask) is { } riddle) return riddle;
+        if (Mimic is { Hidden: true } mimic && p.DistanceTo(mimic.Position) < 1.9f) return ("open_chest", ask is not null ? () => ask(Played.Delving.Mimic, "") : mimic.Wake);
+        if (Core is { } core && !Dark && !Guarded && (p - core with { Y = p.Y }).Length() < 3.4f) return ("core.shatter", ask is not null ? () => ask(Played.Delving.Core, "") : () => { if (State.Shatter(Guarded)) found("core"); Burst(core); });
         return null;
     }
 
@@ -154,7 +155,8 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
     }
 
     /// <summary>Lights, the core, and who comes back.</summary>
-    public void Step(float dt, double age, Vector3 player)
+    /// <param name="sooner">Seconds that the player sees a warning earlier than others.</param>
+    public void Step(float dt, double age, Vector3 player, double sooner = 0)
     {
         var here = Room(player);
         for (var room = 0; Told is null && room < Plan.Rooms.Count; room++)
@@ -162,7 +164,7 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
             var gone = 0; foreach (var c in _dwellers) if (c.Room == room && Missing(c)) gone++; if (gone == 0) continue; State.Loses(room, gone, age);
             if (!Plan.Beside(room, here) && State.Returns(room, age)) foreach (var c in _dwellers) if (c.Room == room) c.Reset();
         }
-        _time += dt; _power = Mathf.MoveToward(_power, Dark ? 0 : 1, dt * 0.7f); _shake = Mathf.MoveToward(_shake, 0, dt); Shine();
+        _time += dt; _power = Mathf.MoveToward(_power, Dark ? 0 : 1, dt * 0.7f); _shake = Mathf.MoveToward(_shake, 0, dt); Shine(); ShowRooms(sooner); StepPuzzles(dt, age, player);
         if (_soul is not null) { _soul.Position = _soul.Position with { Y = 1.72f + MathF.Sin(_time * 1.4f) * 0.07f }; _soul.Rotation = new Vector3(0, _time * 0.7f, 0); }
         var open = ChestOpen(age) ? 1f : 0; if (_lift != open) { _lift = Mathf.MoveToward(_lift, open, dt * 1.6f); Lift(); }
     }
@@ -171,13 +173,13 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
 
     private void Shine()
     {
-        for (var i = 0; i < _lamps.Count; i++) { var full = Cave ? 0.34f : Mathf.Lerp(0.34f, 0.85f, _power); _lamps[i].Light.LightEnergy = full * (1 + 0.05f * Mathf.Sin(_time * 7 + i * 2.1f)); if (!Cave) _lamps[i].Light.LightColor = new Color("8fa2e8").Lerp(_lamp, _power); }
+        for (var i = 0; i < _lamps.Count; i++) { var sight = Cave ? null : Plan.ThemeIn(i)?.Sight; var full = Cave ? 0.34f : Mathf.Lerp(0.34f, sight == DenSight.Unlit ? 0 : sight == DenSight.Bright ? 1.7f : 0.85f, _power); _lamps[i].Light.LightEnergy = full * (1 + 0.05f * Mathf.Sin(_time * 7 + i * 2.1f)); if (!Cave) _lamps[i].Light.LightColor = new Color("8fa2e8").Lerp(_lamp, _power); }
         if (_coreLight is null) return; _coreLight.LightEnergy = _power * (1.05f + 0.10f * Mathf.Sin(_time * 1.8f)) + _shake * 2; _glow!.SetShaderParameter(Names.Of("power"), _power); _gem!.Visible = !Dark; _gem.Position = new Vector3(0, Mathf.Sin(_time * 1.1f) * 0.10f, 0); _gem.Rotation = new Vector3(0, _time * 0.4f, 0);
         _ring!.Rotation = new Vector3(Mathf.Lerp(0.05f, 0.42f, _power), _time * 0.5f * _power, 0); _ring.Position = new Vector3(0, Mathf.Lerp(-1.36f, 0, Mathf.SmoothStep(0, 1, _power)), 0);
     }
 
     /// <summary>Between the lamps it is dim, more so once the core is gone, and in a cave everywhere.</summary>
-    public bool Dim(Vector3 at) => Ground.Dim(at.Plain(), _power);
+    public bool Dim(Vector3 at) => Ground.Dim(at.Plain(), _power, Dark);
 
     /// <summary>What the rules have to know in here. It only changes when a core breaks.</summary>
     /// <param name="land">The same for the ground above.</param>

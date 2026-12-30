@@ -5,18 +5,21 @@ using Soulbound.World;
 namespace Soulbound.Played;
 
 /// <summary>What somebody does in the dungeon or at its door.</summary>
-public enum Delving : byte { Through = 1, Chest, Core, Mimic }
+public enum Delving : byte { Through = 1, Chest, Core, Mimic, Riddle }
 
 /// <summary>What a game has to know of the dungeon, or what has just happened there.</summary>
 /// <param name="Days">In how many days the shattered core has grown back, the day that has begun among them. 0 while it is whole.</param>
 /// <param name="Open">This player has emptied the chest since it was last filled.</param>
 /// <param name="By">Who has shattered the core just now, or -1.</param>
+/// <param name="Riddles">The chests of the puzzles that this player has emptied since they were last filled, a bit for each.</param>
 /// <param name="Den">Which of the world's dens it is about, or -1 for the old ruin.</param>
-public readonly record struct DepthsNews(int Days, bool Open, int By = -1, int Den = -1)
+public readonly record struct DepthsNews(int Days, bool Open, int By = -1, int Den = -1, int Riddles = 0)
 {
     public bool Dark => Days > 0;
-    internal Event Tells() => new(EventKind.Depths, By, Days, Open ? 1 : 0, Den + 1);
-    public static DepthsNews Read(Event e) => new((int)e.A, e.B > 0, e.Who, (int)e.C - 1);
+    /// <summary>Whether the chest of a puzzle has nothing more for this player today.</summary>
+    public bool Emptied(int riddle) => (Riddles >> riddle & 1) != 0;
+    internal Event Tells() => new(EventKind.Depths, By, Days, (Open ? 1 : 0) + Riddles * 2, Den + 1);
+    public static DepthsNews Read(Event e) => new((int)e.A, ((int)e.B & 1) != 0, e.Who, (int)e.C - 1, (int)e.B >> 1);
 }
 
 /// <summary>

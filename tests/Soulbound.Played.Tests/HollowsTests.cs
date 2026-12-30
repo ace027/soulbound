@@ -148,4 +148,52 @@ public class HollowsTests
         var w = new Test(0); Worlds.Read(w.Region, u.Region.Kept(now), now.AddDays(Depths.DarkDays + 1)); var dan = w.Region.Join("Dan", w.Region.NewLife("human"), default); dan.Life.Hp = 1e6; w.Run(0.2); Assert.False(w.Region.Hollows!.Dark(Dungeon)); Breaks(w, dan); Assert.True(w.Region.Hollows.Dark(Dungeon)); Assert.Equal($"{Dungeon}", w.Heard.Last(h => h.What.Kind == EventKind.Cores).What.Text);
         w.Goes(dan, g.Landing); Assert.True(w.Does(dan, Delving.Through)); w.Run(0.6); Assert.Equal(more, dan.Fight.Region.Aether[aspect], 9);
     }
+
+    private static DungeonRules Rules => C.Areas.Rules.Dungeon;
+    /// <summary>A room of a dungeon that shows this, and a place in it where one feels it.</summary>
+    private static (int Den, int Room, Vector3 At) Shows(DenSight sight) { var den = First(p => p.Core is not null && p.Themes.Any(t => t.Sight == sight)); var g = Dens[den]; var t = g.Plan.Themes.First(t => t.Sight == sight); return (den, t.Room, t.Spots.Count > 0 ? g.At(t.Spots[0].X, t.Spots[0].Z, g.Plan.Rooms[t.Room].Down) : g.Middle(t.Room)); }
+    /// <summary>What it took of a player's health, as shares of all of it.</summary>
+    private static double Took(Test t, Fighter f, double seconds) { t.Heard.Clear(); f.Life.Hp = Given.Most(f); t.Run(seconds); return t.Heard.Where(h => h.Who == f && h.What.Kind == EventKind.Land && h.What.Who == (int)Omen.Hurts).Sum(h => h.What.C) / Given.Most(f); }
+
+    [Fact]
+    public void ALineOfAGauntletCatchesOnceForEachBurst()
+    {
+        var den = First(p => p.Gauntlets.Count > 0); var g = Dens[den]; var way = g.Plan.Gauntlets[0]; var r = Rules.Gauntlet; var t = new Test(2); foreach (var f in t.All) t.Enters(f, den); double x = way.X + way.VX * way.Along[0], z = way.Z + way.VZ * way.Along[0];
+        t.Goes(t.Ada, g.At(x, z, way.Room.Down)); Assert.InRange(Took(t, t.Ada, r.Round * 4) / r.Share, 3, 5.01); Assert.Equal(0, Took(t, t.All[1], r.Round));
+        // Between two lines nobody is caught, and none of them bursts any more once the core is gone.
+        var gap = (way.Along[0] + way.Along[1]) / 2; t.Goes(t.Ada, g.At(way.X + way.VX * gap, way.Z + way.VZ * gap, way.Room.Down)); Assert.Equal(0, Took(t, t.Ada, r.Round * 2));
+        foreach (var b in t.Region.Hollows!.In(den).ToList()) b.Away(); t.Goes(t.Ada, g.Core!.Value - new Vector3(0, DenGround.CoreFloats, -2.5f)); t.Run(0.2); Assert.True(t.Does(t.Ada, Delving.Core)); t.Goes(t.Ada, g.At(x, z, way.Room.Down)); Assert.Equal(0, Took(t, t.Ada, r.Round * 2));
+    }
+
+    [Fact]
+    public void TheCoresAspectDoesToEverybodyWhatItDoesToTheRoom()
+    {
+        double Lost(DenSight sight, double seconds) { var (den, _, at) = Shows(sight); var t = new Test(); t.Enters(t.Ada, den); foreach (var b in t.Region.Hollows!.In(den).ToList()) b.Away(); t.Goes(t.Ada, at); return Took(t, t.Ada, seconds); }
+        Assert.InRange(Lost(DenSight.Lava, 4), C.Config.Spec.Hazards.LavaPerSecond * 3.5, C.Config.Spec.Hazards.LavaPerSecond * 4.5); Assert.InRange(Lost(DenSight.Spores, 6), Rules.Theme.SporesPerSecond * 4, Rules.Theme.SporesPerSecond * 7);
+        foreach (var sight in new[] { DenSight.Shallows, DenSight.Still, DenSight.Unlit, DenSight.Bright })
+        {
+            if (!Dens.Doors.Any(d => Dens.Plan(Dens.Behind(d)).Themes.Any(q => q.Sight == sight))) continue; var (den, _, at) = Shows(sight); var t = new Test(); t.Enters(t.Ada, den); t.Goes(t.Ada, at); t.Run(0.2); Assert.Equal(sight == DenSight.Shallows ? Rules.Theme.Wading : 1, t.Ada.Fight.Wading); Assert.Equal(sight == DenSight.Still ? Rules.Theme.StillFlow : 1, t.Ada.Fight.Stillness);
+            if (sight is DenSight.Unlit or DenSight.Bright) Assert.Equal(sight == DenSight.Unlit, t.Region.Hollows!.Dim(t.Ada.Feet)); t.Goes(t.Ada, Dens[den].Landing); Assert.True(t.Does(t.Ada, Delving.Through)); t.Run(0.2); Assert.Equal((1, 1), (t.Ada.Fight.Wading, t.Ada.Fight.Stillness));
+        }
+    }
+
+    [Fact]
+    public void AGustPushesWhoeverStandsInIt()
+    {
+        var (den, room, at) = Shows(DenSight.Gusts); var t = new Test(); t.Enters(t.Ada, den); foreach (var b in t.Region.Hollows!.In(den).ToList()) b.Away(); t.Goes(t.Ada, at); t.Heard.Clear(); t.Run(Rules.Theme.GustEvery * 3); var gusts = t.Heard.Where(h => h.What.Kind == EventKind.Thrown).ToList();
+        Assert.InRange(gusts.Count, 2, 3); Assert.All(gusts, e => Assert.Equal(Rules.Theme.GustMeters, new Vector2(e.What.A, e.What.B).Length(), 3));
+    }
+
+    [Theory]
+    [InlineData(PuzzleKind.Stones)]
+    [InlineData(PuzzleKind.Plates)]
+    public void WhoeverSolvesAPuzzleOpensItsChestOnceADay(PuzzleKind kind)
+    {
+        var den = First(p => p.Puzzles.Any(q => q.Kind == kind)); var g = Dens[den]; var i = g.Plan.Puzzles.ToList().FindIndex(p => p.Kind == kind); var p = g.Plan.Puzzles[i]; var right = string.Join(',', p.Order.Prepend(i)); var t = new Test(2); foreach (var f in t.All) { t.Enters(f, den); f.Life.Belongings!.Goods.Clear(); f.Life.Belongings.Coin = 0; }
+        var chest = g.At(p.Chest.X - p.VX * 1.2, p.Chest.Z - p.VZ * 1.2, p.Room.Down); bool Opens(Fighter f, string how) => t.Region.Hollows!.Do(f, Delving.Riddle, how); Assert.False(Opens(t.Ada, right)); t.Goes(t.Ada, chest); t.Run(0.2); Assert.False(Opens(t.Ada, right));   // nobody is that fast
+        t.Run(3); foreach (var wrong in new[] { "", "x", $"{i}", $"{i},0", $"99,{right}", right + ",0", kind == PuzzleKind.Stones ? string.Join(',', p.Order.Reverse().Prepend(i)) : string.Join(',', p.Order.Select(_ => 0).Prepend(i)) }) Assert.False(Opens(t.Ada, wrong), wrong);
+        Assert.True(Opens(t.Ada, right)); Assert.False(Opens(t.Ada, right)); t.Run(0.2); Assert.True(t.News(t.Ada).Emptied(i)); Assert.False(t.News(t.Ada).Open); Assert.Contains(t.Heard, h => h.Who == t.Ada && h.What.Kind == EventKind.Found);
+        // For each player their own, and tomorrow again.
+        t.Goes(t.All[1], chest); t.Run(3); Assert.False(t.News(t.All[1]).Emptied(i)); Assert.True(Opens(t.All[1], right)); t.Run(t.Region.DayMinutes * 60 + 5); Assert.False(t.News(t.Ada).Emptied(i)); Assert.True(Opens(t.Ada, right));
+    }
 }

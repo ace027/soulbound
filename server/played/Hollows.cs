@@ -79,7 +79,7 @@ public sealed class Hollows
 
     private static string CoreOf(DungeonPlan plan) => plan.Id + ":core";
     public bool Dark(int den) => _dens.Plan(den).Core is not null && _region.Grounds.Gone(CoreOf(_dens.Plan(den)));
-    internal bool Dim(Vector3 at) => At(at.Down()) is >= 0 and var den && _dens[den].Dim(at, _open.GetValueOrDefault(den)?.Power ?? 1);
+    internal bool Dim(Vector3 at) => At(at.Down()) is >= 0 and var den && _dens[den].Dim(at, _open.GetValueOrDefault(den)?.Power ?? 1, Dark(den));
 
     // ---- who is there --------------------------------------------------------------------------------
 
@@ -111,7 +111,7 @@ public sealed class Hollows
     internal void Step()
     {
         if (_region.Steps % LookEvery == 0) Grows();
-        foreach (var f in _region.Fighters) if (f.Here && At(f.At) is >= 0 and var den) { Dig(den).Seen = _region.Now; if (!_told.TryGetValue(f, out var told) || told.Den != den) Tell(f, den); } else if (_told.Count > 0) _told.Remove(f);
+        foreach (var f in _region.Fighters) if (f.Here && At(f.At) is >= 0 and var den) { Dig(den).Seen = _region.Now; if (!_told.TryGetValue(f, out var told) || told.Den != den) Tell(f, den); } else if (_told.Remove(f)) { _rooms.Remove(f); f.Fight.Wading = f.Fight.Stillness = 1; }
         foreach (var h in _open.Values.ToList())
         {
             var inside = Inside(h.Number).ToList(); var dark = Dark(h.Number); h.Power = Flat.Toward(h.Power, dark ? 0 : 1, Fades * (float)PlayedRegion.Seconds);
@@ -121,7 +121,7 @@ public sealed class Hollows
                 if (!dark && !inside.Exists(f => h.Plan.Beside(room, h.Ground.Room(f.Feet))) && h.State.Returns(room, Age)) Raise(h, room);
             }
             if (inside.Count == 0 && _region.Now - h.Seen > Lingers) { foreach (var b in h.Bodies) if (!Missing(b)) b!.PutAway(); _open.Remove(h.Number); continue; }
-            foreach (var f in inside) { if (_told[f] is var told && told != News(f, h.Number) with { By = told.By }) Tell(f, h.Number); if (_region.Steps % LookEvery == 0) Looks(f, h); }
+            foreach (var f in inside) { Rooms(f, h, dark); if (_told[f] is var told && told != News(f, h.Number) with { By = told.By }) Tell(f, h.Number); if (_region.Steps % LookEvery == 0) Looks(f, h); }
         }
     }
 
@@ -138,14 +138,36 @@ public sealed class Hollows
         if (_open.Values.FirstOrDefault(h => Array.IndexOf(h.Bodies, b) >= 0) is not { } h || h.Plan.CoreRoom is not { } heart || h.Homes[Array.IndexOf(h.Bodies, b)].Room != heart.Number) return; foreach (var f in by) if (!h.Beat.Contains(f)) h.Beat.Add(f);
     }
 
+    // ---- what the rooms do ------------------------------------------------------------------------------
+
+    internal bool Wades(Vector3 at) => At(at.Down()) is >= 0 and var den && !Dark(den) && _dens[den].SightAt(at) == DenSight.Shallows && _dens[den].InSpot(at);
+
+    /// <summary>What the room somebody is in has done to them so far.</summary>
+    private sealed class InRoom { public int Room = -1; public double Since, Sears; public (int, int, long)? Caught; public long Gust = -1; }
+    private readonly Dictionary<Fighter, InRoom> _rooms = [];
+    private const double LavaEvery = 0.25, SporesEvery = 1;
+
+    /// <summary>A gauntlet's line catches once for each burst, lava and spores hurt for as long as one stands in them, and gusts push. All of it goes by the age of the world, so everybody sees the same, and by the moment that the player's own game shows.</summary>
+    private void Rooms(Fighter f, Hollow h, bool dark)
+    {
+        if (!_rooms.TryGetValue(f, out var on)) _rooms[f] = on = new(); var room = h.Ground.Room(f.Feet); if (room != on.Room) { on.Room = room; on.Since = f.Known; }
+        var rules = _region.Content.Areas.Rules.Dungeon; var counts = rules.Gauntlet.Counts.GetValueOrDefault(h.Plan.Aspect ?? "", []); var time = _region.Age + f.Known; var sight = dark ? null : h.Ground.SightAt(f.Feet); var inIt = sight is DenSight.Lava or DenSight.Shallows or DenSight.Spores && h.Ground.InSpot(f.Feet);
+        f.Wades(inIt && sight == DenSight.Shallows ? rules.Theme.Wading : 1); f.Fight.Stillness = sight == DenSight.Still ? rules.Theme.StillFlow : 1; if (f.Fight.Fallen) return;
+        if (!dark && h.Ground.Caught(f.Feet, rules.Gauntlet, time) is { } line && line != on.Caught && f.Seared(rules.Gauntlet.Share, counts, sudden: true)) on.Caught = line;
+        if (inIt && sight != DenSight.Shallows && f.Known >= on.Sears) { var every = sight == DenSight.Lava ? LavaEvery : SporesEvery; on.Sears = f.Known + every; f.Seared((sight == DenSight.Lava ? _region.Content.Config.Spec.Hazards.LavaPerSecond : rules.Theme.SporesPerSecond) * every, counts, sudden: false); }
+        if (sight != DenSight.Gusts) { on.Gust = -1; return; } var (round, _) = DenGround.Gust(room, rules.Theme, time); if (round > on.Gust && on.Gust >= 0 && f.Lift < 0.1f) ((IRival)f).Thrown(DenGround.GustWay(room, round - 1) * (float)rules.Theme.GustMeters); on.Gust = round;
+    }
+
     // ---- what a game has to know ------------------------------------------------------------------------
 
     /// <summary>The chest was last filled today, or on the day the core broke.</summary>
-    private string Chest(DungeonPlan plan) { var key = CoreOf(plan); var since = _region.Grounds.BackIn(key) is > 0 and var back ? Depths.DarkDays * 86400.0 - back : 0; return $"{plan.Id}:chest:{Day(Age - since)}"; }
-    private DepthsNews News(Fighter f, int den) { var plan = _dens.Plan(den); return new((int)Math.Ceiling(_region.Grounds.BackIn(CoreOf(plan)) / 86400), f.Holds.Picked.ContainsKey(Chest(plan)), Den: den); }
+    /// <param name="what">The chest of the treasury, or that of a puzzle by its number.</param>
+    private string Chest(DungeonPlan plan, string what = "chest") { var key = CoreOf(plan); var since = _region.Grounds.BackIn(key) is > 0 and var back ? Depths.DarkDays * 86400.0 - back : 0; return $"{plan.Id}:{what}:{Day(Age - since)}"; }
+    private static string Riddle(int number) => $"riddle{number}";
+    private DepthsNews News(Fighter f, int den) { var plan = _dens.Plan(den); return new((int)Math.Ceiling(_region.Grounds.BackIn(CoreOf(plan)) / 86400), f.Holds.Picked.ContainsKey(Chest(plan)), Den: den, Riddles: Enumerable.Range(0, plan.Puzzles.Count).Sum(i => f.Holds.Picked.ContainsKey(Chest(plan, Riddle(i))) ? 1 << i : 0)); }
     private void Tell(Fighter f, int den, int by = -1) { var news = _told[f] = News(f, den) with { By = by }; _region.Tell(f, news.Tells()); }
     /// <summary>A game that has just come knows nothing yet.</summary>
-    internal void Joined(Fighter f) { foreach (var gone in _told.Keys.Where(o => o.Gone || o == f).ToList()) _told.Remove(gone); TellCores(f); }
+    internal void Joined(Fighter f) { foreach (var gone in _told.Keys.Where(o => o.Gone || o == f).ToList()) { _told.Remove(gone); _rooms.Remove(gone); } TellCores(f); }
 
     // ---- what players do ------------------------------------------------------------------------------------
 
@@ -154,10 +176,11 @@ public sealed class Hollows
     private DenDoor? Door(Fighter f) => _dens.Doors.FirstOrDefault(d => Near(f, d.Front, DenDoor.Reach) && Cores.Stands(d.Place, Age));
     private static bool Near(Fighter f, Vector3 at, float reach) => Vector3.Distance(f.Feet, at) < reach + Leeway;
 
-    internal bool Do(Fighter f, Delving what)
+    /// <param name="how">For the chest of a puzzle: which one, and in what order its stones were lit or its plates stepped on.</param>
+    internal bool Do(Fighter f, Delving what, string how = "")
     {
         if (f.Fight.Fallen) return false; if (what == Delving.Through) return Through(f); if (f.Fight.InFight || Around(f) is not { } h) return false;
-        return what switch { Delving.Chest => Opens(f, h), Delving.Core => Shatters(f, h), Delving.Mimic => h.Bodies.FirstOrDefault(b => b?.Mind.Hidden == true) is { } m && Near(f, m.Feet, ChestReach) && Wakes(m, f), _ => false };
+        return what switch { Delving.Chest => Opens(f, h), Delving.Core => Shatters(f, h), Delving.Riddle => Solves(f, h, how), Delving.Mimic => h.Bodies.FirstOrDefault(b => b?.Mind.Hidden == true) is { } m && Near(f, m.Feet, ChestReach) && Wakes(m, f), _ => false };
     }
     private static bool Wakes(Beast b, Fighter by) { b.Mind.Wake(by); return true; }
 
@@ -175,9 +198,23 @@ public sealed class Hollows
 
     private bool Opens(Fighter f, Hollow h)
     {
-        var chest = Chest(h.Plan); if (h.Ground.Chest is not { } at || !Near(f, at, ChestReach) || f.Holds.Picked.ContainsKey(chest)) return false; var any = $"{h.Plan.Id}:chest:";
+        return h.Ground.Chest is { } at && Empties(f, h, "chest", at, h.Plan.Core);
+    }
+
+    /// <summary>Each game knows by itself how far its player has come with a puzzle, and says in the end how they did it. A mistake costs nothing there, so nothing of it has to be told.</summary>
+    private bool Solves(Fighter f, Hollow h, string how)
+    {
+        var order = how.Split(',').Select(s => int.TryParse(s, out var n) ? n : -1).ToList(); if (order[0] < 0 || order[0] >= h.Plan.Puzzles.Count) return false; var p = h.Plan.Puzzles[order[0]]; order.RemoveAt(0);
+        return p.Solves(order) && _rooms.TryGetValue(f, out var on) && on.Room == p.Room.Number && f.Known - on.Since > order.Count * StepSeconds && Empties(f, h, Riddle(h.Plan.Puzzles.ToList().IndexOf(p)), h.Ground.At(p.Chest.X, p.Chest.Z, p.Room.Down), _region.Content.Areas.Rules.Dungeon.Puzzle.Loot);
+    }
+    /// <summary>Nobody gets from one stone or plate to the next faster than this.</summary>
+    private const double StepSeconds = 0.1;
+
+    private bool Empties(Fighter f, Hollow h, string what, Vector3 at, string? grade)
+    {
+        var chest = Chest(h.Plan, what); if (!Near(f, at, ChestReach) || f.Holds.Picked.ContainsKey(chest)) return false; var any = $"{h.Plan.Id}:{what}:";
         foreach (var old in f.Holds.Picked.Keys.Where(k => k.StartsWith(any, StringComparison.Ordinal)).ToList()) f.Holds.Picked.Remove(old);
-        f.Holds.Picked[chest] = _region.Now + _region.Content.Config.Spec.Time.TurningRealDays * 24 * 60 * 60; var (found, left) = f.Fight.Plunder(core: false, h.Plan.Core); _region.Grounds.Found(f, Finding.Loot, "chest", found, left); return true;
+        f.Holds.Picked[chest] = _region.Now + _region.Content.Config.Spec.Time.TurningRealDays * 24 * 60 * 60; var (found, left) = f.Fight.Plunder(core: false, grade); _region.Grounds.Found(f, Finding.Loot, "chest", found, left); return true;
     }
 
     /// <summary>The core breaks, for everybody. What it leaves goes by luck to those who did their part against its guards and are still down there, or to whoever breaks it.</summary>
