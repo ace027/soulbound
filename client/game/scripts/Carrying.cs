@@ -81,7 +81,7 @@ public partial class Main
 
     private const float StallReach = 3.4f;
     /// <summary>Somebody minds the stall outside the gate until a new trader comes. They sell, and say nothing.</summary>
-    private (string Word, Action Use)? OfferGateStall() => _fight.InFight || _link is null && Losses.Lives(_fight.Life, GateTrader.Def.Id) || new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(GateStall) > StallReach || !Merchant.Serves(_fight.Life, outside: true) ? null : ("trade", () => OpenBag(shop: true, outside: true));
+    private (string Word, Action Use)? OfferGateStall() => _fight.InFight || _link is null && Losses.Lives(_fight.Life, GateTrader) || new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(GateStall) > StallReach || !Merchant.Serves(_fight.Life, outside: true) ? null : ("trade", () => OpenBag(shop: true, outside: true));
     private (string Word, Action Use)? OfferStall() => OfferGateStall() ?? (_fight.InFight || Dungeon.Under(_player.Position) || !Town.Stalls.Any(s => s.DistanceTo(new Vector2(_player.Position.X, _player.Position.Z)) < StallReach) ? null : ("trade", () => OpenBag(shop: true)));
 
     /// <param name="outside">The trader is the one outside the gate, who serves almost anyone.</param>

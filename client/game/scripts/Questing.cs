@@ -251,7 +251,7 @@ public partial class Main
     /// <summary>What quests add to the running play: where those stand who were brought along.</summary>
     private void KeepQuests(Keeper k)
     {
-        foreach (var p in _folk.All) { var led = k.It(p.Led is not null); var at = k.It(p.Led ?? Vector3.Zero); p.Led = led ? at : null; p.LedYaw = k.It(p.LedYaw); }
+        foreach (var p in _folk.Own) { var led = k.It(p.Led is not null); var at = k.It(p.Led ?? Vector3.Zero); p.Led = led ? at : null; p.LedYaw = k.It(p.LedYaw); }
         _strikesAt = k.It(_strikesAt); _raidStrikesAt = k.It(_raidStrikesAt); _guardsStrikeAt = k.It(_guardsStrikeAt); _awayFor = k.It(_awayFor); _aloneFor = k.It(_aloneFor); _bellRungOn = k.It(_bellRungOn); _raidOver = k.It(_raidOver);
     }
 }

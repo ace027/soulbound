@@ -36,12 +36,20 @@ public partial class Main
         if (_fight.LeyTo is not null) _hud.Fade(Mathf.Clamp(((float)_fight.LeyShare - FadeFrom) / (1 - FadeFrom), 0, 1)); StepGates();
     }
 
-    /// <summary>Until people move in, whoever comes through a gate reads why nobody answers.</summary>
+    /// <summary>Whoever comes through a gate reads whose town it is, and whether they are welcome.</summary>
     private void StepGates()
     {
-        if (_world.Wide is not { } land) return; var at = new Vector2(_player.Position.X, _player.Position.Z); string? inside = null;
-        for (var i = 0; i < land.Towns.Count && inside is null; i++) { var t = land.Towns[i]; if (t.Place.Kind == PlaceKind.Haven && land.Here(t.Place.X, t.Place.Z).DistanceTo(at) < TownPlan.WallAt + 2) inside = t.Place.Id; }
-        if (inside is not null && inside != _atGate && _fallen is null) _hud.Found([Ui.Word(_content, "town.empty", Areas.PlaceName(_content, inside))]); _atGate = inside;
+        if (_world.Wide is null) return; var inside = Dungeon.Under(_player.Position) ? null : _towns.Inside(_player.Position);
+        if (inside is not null && inside != _atGate && _fallen is null) _hud.Found([Ui.Word(_content, Reputation.TownOpen(_fight.Life, inside) ? "town.ruled" : "town.closed", Areas.PlaceName(_content, inside), _content.Name("faction", Reputation.RulerOf(_content, inside)))]); _atGate = inside;
+    }
+
+    /// <summary>From how far off a town's traders, guards and gates count.</summary>
+    private const float TownsGround = 90;
+    private void StepTowns()
+    {
+        if (_world.Wide is null || Dungeon.Under(_player.Position)) return; var life = _fight.Life;
+        if (_towns.Close(_player.Position, TownsGround) is { } here) life.Towns.Here = here; else if (!_fight.Alarmed || World.InTown(_player.Position)) life.Towns.Here = People.TownHome;   // guards who are still after the player shut their own gate, wherever they lose them
+        _folk.StepTowns(_player.Position, _fight.Life);
     }
 
     private (string Word, System.Action Use)? OfferShrine() => _fight.AtPeace && _fight.LeyTo is null && ShrineHere() is { } here ? ("ley.key", () => OpenShrine(here)) : null;
@@ -79,7 +87,7 @@ public partial class Main
         if (_arrived < 0) return false;
         if (_arrived == 0)
         {
-            _arriving += dt; if (_world.Far is { } far && (!far.Solid(_player.Position) || !far.Shown(_player.Position) && _arriving < 5) || !_towns.Stands(_player.Position)) { _arrivedAt = Engine.GetPhysicsFrames(); return true; } if (Engine.GetPhysicsFrames() < _arrivedAt + 2) return true;
+            _arriving += dt; if (_world.Far is { } far && (!far.Solid(_player.Position) || !far.Shown(_player.Position) && _arriving < 5) || !_towns.Stands(_player.Position) || !_folk.Stands(_player.Position) && _arriving < 5) { _arrivedAt = Engine.GetPhysicsFrames(); return true; } if (Engine.GetPhysicsFrames() < _arrivedAt + 2) return true;
             _player.Place(_world.On(_player.Position.X, _player.Position.Z), _player.Yaw); _camera.Snap(_player.Position, _world); _whereIn = 0;
         }
         _arriving = 0; _arrived += dt; _hud.Fade(Mathf.Clamp(1 - _arrived / 0.5f, 0, 1)); if (_arrived >= 0.5f) { _arrived = -1; _hud.Fade(0); } return false;

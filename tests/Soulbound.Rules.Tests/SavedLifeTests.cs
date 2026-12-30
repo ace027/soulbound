@@ -53,6 +53,7 @@ public class SavedLifeTests
             else if (p.Name == "People") Assert.Equivalent(l.People, back.People, strict: true);
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
             else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
+            else if (p.Name == "Towns") Assert.True(back.Towns.Empty);   // a part of its own in the save: see TownsfolkTests
             else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth" or "SkillRecord") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else if (p.Name != "Powers") Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Equal(["bear", "wolf"], back.DistinctItems("species")!.Order()); Assert.Equal(1, back.DistinctCount("materials"));

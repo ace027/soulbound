@@ -7,16 +7,20 @@ using Soulbound.Rules;
 namespace Soulbound.Game;
 
 /// <summary>
-/// The named people of the Sunfields. They work by day, meet in the evening and go home at night. Where someone is follows from the world's hour alone, so nothing about it has to be saved, and everyone on a server would see the same.
+/// The named people of the Sunfields, and those of the seed's towns while the player is near. They work by day, meet in the evening and go home at night. Where someone is follows from the world's hour alone, so nothing about it has to be saved, and everyone on a server would see the same.
 /// <see cref="PersonDef"/> says who they are and <see cref="LiveCombat"/> what comes of talking to them.
 /// </summary>
 public sealed partial class Folk : Node3D
 {
     private const float Reach = 2.0f;
-    private readonly List<Person> _all = [];
+    private readonly List<Person> _all = [], _own = [];
     private World _world = null!;
+    private ContentSet _content = null!;
     private bool _set;
+    /// <summary>Everybody who is there now.</summary>
     public IReadOnlyList<Person> All => _all;
+    /// <summary>The people of Dawnwick and its farms, who are always there.</summary>
+    public IReadOnlyList<Person> Own => _own;
     /// <summary>Who has died in this world. Nobody sees them again.</summary>
     public Func<string, bool> Dead { get; set; } = _ => false;
 
@@ -39,7 +43,7 @@ public sealed partial class Folk : Node3D
 
     public void Setup(World world, ContentSet content)
     {
-        _world = world; var taken = new Dictionary<string, List<Vector2>>(); var door = 0; var guests = 0;
+        _world = world; _content = content; var taken = new Dictionary<string, List<Vector2>>(); var door = 0; var guests = 0;
         // The closest free ground to where they mean to stand, a little apart from whoever is there at the same time.
         Vector2 Near(Vector2 at, params string[] when)
         {
@@ -53,7 +57,7 @@ public sealed partial class Folk : Node3D
             (Vector2, float) Guest() { var n = guests++; var table = Tables[n % Tables.Length]; var at = Near(table + Vector2.FromAngle(n / Tables.Length * Mathf.Tau / 4 + n % Tables.Length) * 1.2f, "evening"); var to = table - at; return (at, Mathf.RadToDeg(Mathf.Atan2(to.X, to.Y))); }
             (Vector2, float) Place(string id, params string[] when) => id == "home" ? (Near(home, "door"), 0) : (Near(Spots[id].At, when), Spots[id].Facing);
             var day = Place(def.Work, def.Evening != def.Work ? ["day"] : def.Night != def.Evening ? ["day", "evening"] : ["day", "evening", "night"]); var evening = def.Evening == def.Work ? day : def.Evening == "inn" ? Guest() : Place(def.Evening, "evening"); var night = def.Night == def.Evening ? evening : Place(def.Night, "night");
-            var p = new Person(); AddChild(p); p.Setup(world, def, People.Name(content, def, world.Seed), day, evening, night, _all.Count); _all.Add(p);
+            var p = new Person(); AddChild(p); p.Setup(world, def, People.Name(content, def, world.Seed), day, evening, night, _all.Count); _all.Add(p); _own.Add(p);
         }
     }
 
@@ -63,6 +67,43 @@ public sealed partial class Folk : Node3D
         // The physics engine only knows the paving after its first steps.
         if (!_set) { if (Engine.GetPhysicsFrames() <= 2) return; _set = true; }
         var hour = _world.Sky.Hour; foreach (var p in _all) if (Dead(p.Def.Id)) p.Visible = false; else p.Step(dt, hour, player, sneaks);
+    }
+
+    // ---- the towns of the seed ---------------------------------------------------------------------
+
+    /// <summary>From how far off the people of a town are there, and how far behind the player they are gone.</summary>
+    private const float Comes = 160, Goes = 230;
+    /// <summary>The longest one frame spent on them, in milliseconds.</summary>
+    public double Longest { get; set; }
+
+    /// <summary>Whether they live in this world.</summary>
+    public bool In(World world) => _world == world;
+    /// <summary>Another world: Dawnwick is the same in it, the other towns aren't.</summary>
+    public void MoveTo(World world) { _world = world; _set = false; foreach (var p in _all.Except(_own).ToList()) Remove(p); foreach (var p in _own) p.Into(world); }
+    private void Remove(Person p) { _all.Remove(p); p.QueueFree(); }
+
+    /// <summary>The people of a town come one in each frame while the player walks up to it, and go when it is far behind.</summary>
+    public void StepTowns(Vector3 at, LifeState life)
+    {
+        if (_world.Towns is not { } towns || _world.Wide is null) return; var begun = Time.GetTicksUsec();
+        if (_all.Count > _own.Count && towns.Close(at, Goes) is var near && _all.FindLast(p => p.Def.Home != near && !p.Away && !_own.Contains(p)) is { } gone) Remove(gone);
+        else if (towns.Close(at, Comes) is { } town && towns.Day(town) is { } day && day.All.FirstOrDefault(d => _all.TrueForAll(p => p.Def.Id != Townsfolk.Id(town, d.Post.Id))) is { } next) Put(town, day, next, life);
+        else return; Longest = Math.Max(Longest, (Time.GetTicksUsec() - begun) / 1e3);
+    }
+
+    /// <summary>Whether everybody who belongs around this spot is there.</summary>
+    public bool Stands(Vector3 at) => _world.Towns?.Close(at, 120) is not { } town || _all.Count(p => p.Def.Home == town) == _content.People.Towns.Posts.Count;
+
+    /// <summary>Somebody by their post. Whoever belongs to a town of the seed is fetched if they aren't there yet.</summary>
+    public Person Of(string post, LifeState life)
+    {
+        if (_all.Find(p => p.Def.Id == post) is { } there) return there; var town = _content.People.ById[post].Home; var day = _world.Towns!.Day(town, wait: true)!; return Put(town, day, day.All.First(d => Townsfolk.Id(town, d.Post.Id) == post), life);
+    }
+
+    private Person Put(string town, TownDay day, PostDay of, LifeState life)
+    {
+        var towns = _world.Towns!; (Vector2, float) At(Stand s) => (towns.Here(s), Mathf.RadToDeg(Mathf.Atan2((float)s.FaceX, (float)s.FaceZ))); var def = People.Now(life, Townsfolk.Id(town, of.Post.Id)); var p = new Person(); AddChild(p);
+        p.Setup(_world, def, People.Name(_content, def, _world.Seed), At(of.Day), At(of.Evening), At(of.Night), day.All.ToList().IndexOf(of), [.. of.Walks.Select(w => Way.Along(w.Select(q => _world.Wide!.Here(q.X, q.Z))))]); _all.Add(p); return p;
     }
 
     /// <summary>Who the player could talk to from here.</summary>
@@ -119,14 +160,17 @@ public sealed partial class Person : Actor
     public void Becomes(PersonDef def, string called) { Def = def; Called = called; Clothe(); }
 
     /// <summary>The Human's body in the color of their faction, until people get bodies of their own.</summary>
-    internal static Color Tint(string faction) => faction switch { "the_crown" => new("6f87c9"), "temple_of_the_dawn" => new("e6c878"), "merchant_league" => new("6fa58c"), _ => new("a86a5a") };
+    internal static Color Tint(string faction) => faction switch { "the_crown" => new("6f87c9"), "temple_of_the_dawn" => new("e6c878"), "merchant_league" => new("6fa58c"), "elven_courts" => new("7fae5f"), "dwarf_holds" => new("b07b4a"), "beast_clans" => new("9a8a6c"), "slayers_lodge" => new("8a4a55"), _ => new("a86a5a") };
 
-    public void Setup(World world, PersonDef def, string called, (Vector2, float) day, (Vector2, float) evening, (Vector2, float) night, int turn)
+    public void Setup(World world, PersonDef def, string called, (Vector2, float) day, (Vector2, float) evening, (Vector2, float) night, int turn, Way[]? ways = null)
     {
         Def = def; Called = called; Name = def.Id; _turn = turn; (_day, _evening, _night) = (day, evening, night); _late = turn * 0.37 % 1 * 0.9; _secondsPerHour = world.Days.DayMinutes * 60 / WorldClock.Hours;
-        _walks = [(Rises + _late, Way.Between(world, _night.At, _day.At)), (Rests + _late, Way.Between(world, _day.At, _evening.At)), (Sleeps + _late, Way.Between(world, _evening.At, _night.At))];
+        _walks = [(Rises + _late, ways?[0] ?? Way.Between(world, _night.At, _day.At)), (Rests + _late, ways?[1] ?? Way.Between(world, _day.At, _evening.At)), (Sleeps + _late, ways?[2] ?? Way.Between(world, _evening.At, _night.At))];
         Load(world, "human", "idle", "walk", "run"); Clothe(); Show("idle"); Visible = false;
     }
+
+    /// <summary>The same person in another world.</summary>
+    internal void Into(World world) { World = world; Settled(); }
 
     private void Clothe() { var turn = _turn + Def.Written * 3; Tall = Def.Child ? 0.68f : 0.94f + turn * 7 % 10 * 0.012f; Model.Scale = Vector3.One * Tall; Dress(Parts, Def, turn); }
     /// <summary>The same clothes and size for whoever stands in for them.</summary>
@@ -200,9 +244,12 @@ public sealed class Way : Soulbound.World.IWay
 
     private Way(IEnumerable<Vector2> points) { _points = [.. points]; for (var i = 1; i < _points.Length; i++) Length += _points[i - 1].DistanceTo(_points[i]); }
 
+    /// <summary>A way that is known already.</summary>
+    public static Way Along(IEnumerable<Vector2> points) => new(points);
+
     public static Way Between(World world, Vector2 a, Vector2 b)
     {
-        if (a.DistanceTo(b) < 0.1f) return new Way([a]);
+        if (a.DistanceTo(b) < 0.1f) return new Way([a]); if (world.Towns?.Way(a, b) is { } there) return new Way(there);
         const float inside = Land.TownRadius - 3; AStarGrid2D grid;
         if (a.DistanceTo(Land.Town) < inside && b.DistanceTo(Land.Town) < inside)
         {
