@@ -4,7 +4,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
@@ -57,12 +57,15 @@ public sealed class PlayedRegion
     public Grounds Grounds { get; }
     /// <summary>Tracks, and what each player's senses find.</summary>
     public Ways Ways { get; }
+    public Townsfolk Folk { get; }
     private readonly WorldClock _clock;
     /// <summary>The same hour the players' games show.</summary>
     public bool Night => _clock.At(Age + Now).Night;
+    /// <summary>The hour of the day, 0 to 24.</summary>
+    public double Hour => _clock.At(Age + Now).Hour;
     internal Weather Sky => _clock.At(Age + Now).Now;
     /// <summary>How old this world was when the region began, in seconds. It has gone on in real time ever since it was made, whether a server ran or not.</summary>
-    public double Age { get; private set; }
+    public double Age { get; internal set; }
     /// <summary>Beaten creatures stay away as long as the rules of the world say, and come back sooner where many fight. Without this they are soon back, for tests with one or two players.</summary>
     public bool RealReturns { get; init; }
     /// <summary>How many players fit in. Nobody gets in on top, until a body has left.</summary>
@@ -92,7 +95,7 @@ public sealed class PlayedRegion
         Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         Mind[] minds = [.. Beasts.Select(b => b.Mind)]; foreach (var m in minds) { m.Others = minds; m.Reset(); }
-        Snares = new(this); Grounds = new(this); Ways = new(this);
+        Snares = new(this); Grounds = new(this); Folk = new(this); Ways = new(this);
     }
 
     /// <summary>A new life like the one the game's "--trained" start gives: Parry, Power Strike, Battle Cry and the level that takes, and one Revival potion, so that two can help each other up.</summary>

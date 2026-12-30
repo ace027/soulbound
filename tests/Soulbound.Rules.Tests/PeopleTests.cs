@@ -182,4 +182,37 @@ public class PeopleTests
         Assert.Equal(0, Content.Gear["robes"].Fizzle);
         Assert.Contains("undead", Content.Creatures["slayer"].Hunts);    // hake_dunmore.news: the hunter in the northern woods
     }
+
+    // ---- the same in words that travel to a server ------------------------------------------------
+
+    [Fact]
+    public void WhatIsSaidInWordsComesToTheSame()
+    {
+        var (a, b) = (Play(), Play()); foreach (var f in new[] { a, b }) { f.Life.Belongings!.Coin = 500; f.Life.Belongings.Goods["iron"] = 40; } var smith = Who("bertram_oake");
+        for (var day = 0; day < 12; day++)
+        {
+            Assert.Equal(a.Chat(smith), b.Do(new(SayKind.Chat, smith.Id), smith, 1).Trait);
+            foreach (var r in Content.People.Requests) { var m = Content.People.Manners[day % Content.People.Manners.Count]; var x = a.Ask(smith, r, m); var y = b.Do(new(SayKind.Ask, smith.Id, r.Id, m.Id), smith, 1); Assert.Equal((x.Use == TalkUse.Done, x.Works, x.Earned?.Xp), (y.Done, y.Works, y.Earned?.Xp)); }
+            Assert.Equal(a.Give(smith, "iron", 3) == TalkUse.Done, b.Do(new(SayKind.Give, smith.Id, "iron", Count: 3), smith, 1).Done); Pass(a, 1); Pass(b, 1);
+        }
+        Assert.Equal(People.Regard(a.Life, smith), People.Regard(b.Life, smith)); Assert.Equal(a.Life.Belongings!.Goods["iron"], b.Life.Belongings!.Goods["iron"]); Assert.True(b.Life.Belongings.Goods["iron"] < 40);
+    }
+
+    [Fact]
+    public void WordsThatMakeNoSenseChangeNothing()
+    {
+        var f = Play(); var posy = Who("posy_millard"); var own = f.Life.Belongings!; own.Coin = 5; own.Goods["iron"] = 2; var axe = new Gear { Kind = "sword", Material = "iron", Quality = "fine" }; own.Bag.Add(axe);
+        foreach (var s in new Say[] { new(0, posy.Id), new((SayKind)200, posy.Id), new(SayKind.Ask, posy.Id, "crown", "nicely"), new(SayKind.Ask, posy.Id), new(SayKind.Give, posy.Id, "iron", Count: 3), new(SayKind.Give, posy.Id, "iron", Count: -3), new(SayKind.Give, posy.Id, "sword/iron/fine/", Place: 7), new(SayKind.Give, posy.Id, "sword/iron/poor/", Place: 0), new(SayKind.Learn, posy.Id, "parry"), new(SayKind.Learn, posy.Id, "nothing"), new(SayKind.Pay, posy.Id), new(SayKind.WorkOff, posy.Id), new(SayKind.LastWords, posy.Id, "cob_penny"), new(SayKind.PayFine, posy.Id), new(SayKind.RefuseFine, posy.Id) })
+            Assert.Equal(Reply.No, f.Do(s, posy, 1));
+        Assert.Equal((5, 2, 1), (own.Coin, own.Goods["iron"], own.Bag.Count)); Assert.False(f.Life.People.TryGetValue(posy.Id, out var known) && known.Memories.Count > 0); Assert.Equal(0, f.Life.OutsideUntil);
+        Assert.True(f.Do(Say.Gift(posy.Id, f.Life, axe), posy, 1).Done); Assert.Empty(own.Bag);
+    }
+
+    [Fact]
+    public void OnlyAGuardTakesAFine()
+    {
+        var f = Play(); f.Life.Belongings!.Coin = 1000; f.Watched = () => true; f.GuardSees = _ => true; var cob = Who("cob_penny"); var threat = By("threaten"); f.Ask(cob, For(Content.People.Requests[0].Id), threat); Assert.True(f.Fine > 0); var guard = Content.People.People.First(Attacks.IsGuard);
+        Assert.False(f.Do(new(SayKind.PayFine, cob.Id), cob, 1).Done); Assert.True(f.Do(new(SayKind.PayFine, guard.Id), guard, 1).Done); Assert.Equal(0, f.Fine); Assert.True(f.Life.Belongings.Coin < 1000); Assert.False(f.Do(new(SayKind.PayFine, guard.Id), guard, 1).Done);
+        Pass(f, 1); var coin = f.Life.Belongings.Coin; Assert.True(f.Do(new(SayKind.Pay, cob.Id), cob, 1).Done); Assert.Equal(coin - 60, f.Life.Belongings.Coin); Assert.Null(Amends.Owed(f.Life, cob));
+    }
 }

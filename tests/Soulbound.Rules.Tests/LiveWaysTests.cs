@@ -23,6 +23,16 @@ public class LiveWaysTests
 
     private static Foe Beast(int level = 1) => new() { Def = Content.Creatures["dire_boar"], Level = level, Lf = 1, Hp = 100, MaxHp = 100 };
 
+    /// <summary>The place is told after the first step of a game that goes on, so that step has to know it from the save.</summary>
+    [Fact]
+    public void TheFirstStepAfterLoadingCountsAsTheOthersDo()
+    {
+        var f = Start(); f.Sheltered = true; Wait(f, 0.1); f.Sheltered = false; var bytes = Keeper.Save(Content, SavedGame.PlayFormat, f.Keep); var back = new LiveCombat(Content, f.Life, Content.Regions["sunfields"], new Random(1), new SavedLuck(1));
+        Assert.False(back.InTheWild); Keeper.Load(Content, bytes, SavedGame.PlayFormat, back.Keep); Assert.True(back.InTheWild); Assert.Equal(f.Outside, back.Outside);
+        back.Walked(3, 0.5); f.Walked(3, 0.5); Assert.Equal(Keeper.Save(Content, SavedGame.PlayFormat, f.Keep), Keeper.Save(Content, SavedGame.PlayFormat, back.Keep));
+        f.Sheltered = true; Keeper.Load(Content, Keeper.Save(Content, SavedGame.PlayFormat, f.Keep), SavedGame.PlayFormat, back.Keep); Assert.True(back.Sheltered);
+    }
+
     // ---- hidden things -------------------------------------------------------------------------------
 
     [Fact]
