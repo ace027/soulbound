@@ -189,7 +189,7 @@ public sealed partial class LiveCombat
         if (Stuck || Dodging || Time < _busyUntil) return SkillUse.Busy;
         if (!CanPay(ManaShield)) return SkillUse.NotEnoughMotes;
         LowerGuard(); Pay(ManaShield); CurrentSwing = null; if (ComesApart(ManaShield)) return SkillUse.CameApart; CountUse(ManaShield);
-        _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Number(ManaShield, "lastsSeconds");   // again renews it, and never adds up
+        _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Lasts(Number(ManaShield, "lastsSeconds"));   // again renews it, and never adds up
         return SkillUse.Started;
     }
 
@@ -220,6 +220,7 @@ public static partial class TechniqueCards
             ["holds"] = s.Holds?.Seconds ?? 0, ["still"] = s.Aims?.AfterSeconds ?? 0, ["chance"] = s.Aims?.Chance ?? 0, ["below"] = s.Deals?.Below ?? 0, ["more"] = s.Deals?.More ?? 0, ["upTo"] = s.SmallHeals?.UpTo ?? 0, ["perSecond"] = s.SmallHeals?.PerSecond ?? 0,
             ["seconds"] = s.After?.Seconds ?? 0, ["after"] = s.After?.Deals ?? 0, ["faster"] = s.After?.Moves ?? 0, ["less"] = s.Resists is { } r ? 1 - r.Now("calamity") : 0, ["shorter"] = 1 - s.Shortens.Values.DefaultIfEmpty(1).Min(),
             ["points"] = s.WeakSpots * 100, ["turns"] = c.Config.Assumed.Senses.WeakSpotSeconds, ["sooner"] = s.BlowsShowSooner, ["reach"] = s.Unveils?.Meters ?? s.Analyzes?.Meters ?? s.SeesMagic, ["looks"] = s.Analyzes?.AfterSeconds ?? 0, ["wild"] = s.InTheWild?.Deals ?? 0,
+            ["trail"] = s.Tracks?.Seconds ?? 0, ["ahead"] = s.Tracks?.Meters ?? 0, ["signs"] = s.HazardSignSeconds, ["changes"] = s.WeatherAhead, ["map"] = s.MapMeters, ["looking"] = s.Forages?.Seconds ?? 0,
         };
         return all.Where(n => n.Value > 0).ToDictionary();
     }

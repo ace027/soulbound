@@ -812,7 +812,7 @@ public static class ContentValidator
             foreach (var tag in b.DrawnBy.SelectMany(d => new[] { d.Affinity, d.KillerTag }).OfType<string>()) if (!c.Tags.Contains(tag)) errs.Add($"birthright {b.Id}: unknown tag '{tag}'");
             foreach (var cause in b.DrawnBy.Select(d => d.DiedOf).OfType<string>()) if (cause is not (DeathCause.Fall or DeathCause.Drowning or "weather")) errs.Add($"birthright {b.Id}: unknown cause of death '{cause}'");
             foreach (var counter in b.DrawnBy.Select(d => d.Counter).OfType<string>()) if (!Counters.All.Contains(counter) && !LiveCounters.All.Contains(counter)) errs.Add($"birthright {b.Id}: unknown counter '{counter}'");
-            if (b is { Active: true, Playable: true } && !c.Config.Assumed.Birthrights.CooldownSeconds.ContainsKey(b.Id)) errs.Add($"birthright {b.Id}: no cooldown");
+            if (b is { Active: true, Playable: true } && !b.Values.ContainsKey("waitSeconds") && !b.Values.ContainsKey("perDay") && !c.Config.Assumed.Birthrights.CooldownSeconds.ContainsKey(b.Id)) errs.Add($"birthright {b.Id}: no cooldown");
         }
         foreach (var t in c.Titles.Values)
         {
@@ -838,7 +838,7 @@ public static class ContentValidator
 
     private static void CheckItems(ContentSet c, List<string> errs)
     {
-        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice", "trap", "light"]; var effects = c.Config.Spec.Status.Effects;
+        var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice", "trap", "light", "forage"]; var effects = c.Config.Spec.Status.Effects;
         foreach (var sk in c.Skills.Values) if (sk.Inflicts is { } i && !effects.ContainsKey(i.Status)) errs.Add($"skill {sk.Id}: unknown effect '{i.Status}'");
         foreach (var (who, two) in c.Config.Assumed.LiveCreatures.PlainBlows) if (!c.Creatures.TryGetValue(who, out var its) || two.Share is <= 0 or >= 1 || two.Without.Length == 0 || two.Without.Except(its.Tags).Any()) errs.Add($"creature {who}: unknown, or its plain blows take away a tag it doesn't have");
         foreach (var (who, i) in c.Config.Assumed.LiveCreatures.Inflicts) if (!c.Creatures.ContainsKey(who) || !effects.ContainsKey(i.Status)) errs.Add($"creature {who}: unknown, or inflicts an unknown effect '{i.Status}'");
