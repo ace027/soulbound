@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading.Tasks;
+using Godot;
+using Soulbound.Played;
+using Soulbound.Rules;
+
+namespace Soulbound.Game;
+
+/// <summary>
+/// Films two games of the two-player test at once. "--clip=two-fight --seat=1 --seat-port=7788" holds the server itself, and a second game with "--seat=2" joins it. Both take one step at a time and wait for each other, so the two films
+/// show the same moments however long a picture takes to draw. The players are bots; what the shot needs of them comes from the first game as a <see cref="Cue"/>. Everything stays on this machine.
+/// </summary>
+public sealed class Pair : IDisposable
+{
+    public enum Cue : byte { Play, Wait, Walk, Guard, Stand }
+
+    private readonly TcpClient _line; private readonly BinaryReader _in; private readonly BinaryWriter _out;
+    private readonly Link _link; private readonly Host<int>? _host; private readonly Queue<byte[]> _come = new(); private readonly List<byte[]>[] _sent = [[], [], []]; private byte[]? _says;
+    /// <summary>Seconds since both were there, the same in both games.</summary>
+    public double Now { get; private set; }
+    public PlayedRegion? Region { get; }
+    public Cue[] Cues { get; } = new Cue[3];
+    /// <summary>Whether the film runs. The first game decides it, for both, one step ahead.</summary>
+    public bool Rolls { get; private set; }
+    public bool Over { get; private set; }
+    /// <summary>What the first game wants from the next step on.</summary>
+    public bool Roll { get; set; }
+    public bool End { get; set; }
+    public int Seat { get; }
+
+    public Pair(int seat, int port, ContentSet content, Link link)
+    {
+        Seat = seat; _link = link;
+        if (seat == 1)
+        {
+            Region = new PlayedRegion(content, Map.Load(), 1); _host = new Host<int>(Region, (to, bytes) => _sent[to].Add(bytes), new Random(5));
+            var door = new TcpListener(IPAddress.Loopback, port); door.Start(); _line = door.AcceptTcpClient(); door.Stop();
+        }
+        else for (var tries = 0; ; tries++) try { _line = new TcpClient(); _line.Connect(IPAddress.Loopback, port); break; } catch (SocketException) when (tries < 600) { System.Threading.Thread.Sleep(200); }
+        _line.NoDelay = true; _line.ReceiveTimeout = 600_000; var stream = new BufferedStream(_line.GetStream()); _in = new(stream); _out = new(stream);
+    }
+
+    public void Hear() { while (_come.TryDequeue(out var packet)) _link.Receive(packet, Now); }
+    public void Talk() { _says = _link.Send(Now); }
+
+    /// <summary>Both have taken their step: what they say goes to the server, and what it answers is there for the next one.</summary>
+    public void Pass(double dt)
+    {
+        void Write(byte[]? b) { _out.Write(b?.Length ?? 0); if (b is not null) _out.Write(b); } byte[] Read() => _in.ReadBytes(_in.ReadInt32());
+        if (_host is null)
+        {
+            Write(_says); _out.Flush(); Cues[Seat] = (Cue)_in.ReadByte(); Rolls = _in.ReadBoolean(); Over = _in.ReadBoolean(); for (var n = _in.ReadInt32(); n > 0; n--) _come.Enqueue(Read()); Now += dt; return;
+        }
+        if (_says is { } mine) _host.Receive(1, mine, Now); if (Read() is { Length: > 0 } theirs) _host.Receive(2, theirs, Now);
+        while (Region!.Now + PlayedRegion.Seconds <= Now + 1e-6) _host.Step();
+        _out.Write((byte)Cues[2]); _out.Write(Roll); _out.Write(End); _out.Write(_sent[2].Count); foreach (var b in _sent[2]) Write(b); _out.Flush(); foreach (var b in _sent[1]) _come.Enqueue(b); _sent[1].Clear(); _sent[2].Clear(); Rolls = Roll; Over = End; Now += dt;
+    }
+
+    public void Dispose() { _line.Dispose(); }
+}
+
+public partial class Main
+{
+    private Pair? _pair;
+
+    private async void TakePair(string what)
+    {
+        try
+        {
+            var parts = what.Split(':'); float? seconds = parts.Length > 1 ? float.Parse(parts[1], CultureInfo.InvariantCulture) : null; var seat = int.Parse(Asked("--seat") ?? throw new ArgumentException("--seat=1 or --seat=2 says which of the two this is."));
+            _tryGifts = true; _playFor = 1e9; _bot = new Bot((ulong)(seat == 1 ? 3 : 8), good: parts[0] == "two-guard"); await Frame(); BeginTogether("the server");
+            _pair = new Pair(seat, int.Parse(Asked("--seat-port") ?? "7788"), _content, _link!); RenderingServer.RenderLoopEnabled = false;
+            await (parts[0] switch
+            {
+                "two-fight" => Both(seconds ?? 15, FirstBlows()), "two-turn" => Both(seconds ?? 14, Turns()), "two-guard" => Both(seconds ?? 12, FirstBlows()), "two-fall" => Both(seconds ?? 18, Falls()), "two-coin" => Both(seconds ?? 12, Wins()), "two-heroes" => Both(seconds ?? 12, SideBySide(), aside: true),
+                _ => throw new ArgumentException($"No clip is called {parts[0]}."),
+            });
+            _pair.Dispose(); Closing.Quit(GetTree());
+        }
+        catch (Exception e) { GD.PrintErr(e); Closing.Quit(GetTree(), 1); }
+    }
+
+    /// <summary>What the first game does before every step. It gives the seconds of film there are so far, below 0 before it begins, and answers whether the film may begin.</summary>
+    private delegate bool Staging(PlayedRegion region, float t);
+
+    private async Task Both(float seconds, Staging stage, bool aside = false)
+    {
+        var pair = _pair!; var dt = Step(); var frames = Mathf.RoundToInt(seconds / dt); var n = -1; ulong first = 0; var every = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--clip-every=")) is { } rough ? int.Parse(rough[13..]) : 1; var size = GetWindow().Size; if (size.X < size.Y * 1.3f) GetWindow().ContentScaleSize = new Vector2I(1000, 1000);
+        while (true)
+        {
+            if (pair.Region is { } region)
+            {
+                var may = region.Fighters.Count == 2 && stage(region, n < 0 ? -1 : n * dt); if (!pair.Roll && may) pair.Roll = true; if (!pair.Roll && pair.Now > 120) throw new TimeoutException("What this shot waits for never came."); pair.End = n >= frames - 1;
+            }
+            StepTogether(dt); if (_hud is not null) { _hud.Visible = !aside; _camera.Fov = Lens(WideFov); }
+            if (aside && _knownFight is not null) LookAtBoth(Math.Max(0, n) / (float)frames);
+            pair.Pass(dt); if (pair.Over) break;
+            if (pair.Rolls) { n++; if (n == 0) { RenderingServer.RenderLoopEnabled = true; for (var i = 0; i < 4; i++) await Frame(); first = Engine.GetProcessFrames(); } if (every > 1) RenderingServer.RenderLoopEnabled = n % every == 0; }
+            await Frame();
+        }
+        GD.Print($"CLIP {first} {Engine.GetProcessFrames() - 1}");
+    }
+
+    private Intent Staged(Intent plays, FighterView other)
+    {
+        if (_pair is null) return plays; var foe = _creatures.Where(c => c.Solid && c.Angry).MinBy(c => c.Position.DistanceTo(_player.Position));
+        switch (_pair.Cues[_pair.Seat])
+        {
+            // A few steps back, with the shield up when it comes near.
+            case Pair.Cue.Wait: if (foe is null) return new Intent(); var gap = foe.Position.DistanceTo(_player.Position); return gap < 4.5f ? new Intent { Move = -Toward(foe.Position) * 0.8f } : gap < 6 ? new Intent() : new Intent { Move = Toward(foe.Position) * 0.6f };
+            case Pair.Cue.Walk: return new Intent { Move = new Vector3(0, 0, 1) * 0.42f };
+            // Where it stands, with the shield up or not. A blow of the creature makes it look around for somebody else.
+            case Pair.Cue.Guard: case Pair.Cue.Stand: return foe is null ? new Intent() : foe.Position.DistanceTo(_player.Position) > 3.2f + foe.Bulk ? new Intent { Move = Toward(foe.Position) * 0.7f } : new Intent { Guard = _pair.Cues[_pair.Seat] == Pair.Cue.Guard, Aim = Toward(foe.Position) };
+            default: return plays;
+        }
+    }
+
+    private static Beast? Shared(PlayedRegion r) => r.Beasts.Where(b => b.Solid && b.Angry && r.Fighters.All(f => System.Numerics.Vector2.Distance(f.At, b.At) < 9)).MinBy(b => System.Numerics.Vector2.Distance(r.Fighters[0].At, b.At));
+    private static void Well(PlayedRegion r) { foreach (var f in r.Fighters) f.Life.Hp = Math.Max(f.Life.Hp, LifeEngine.Derive(f.Life).MaxHp * 0.6); }
+
+    /// <summary>Both run up to the same creature.</summary>
+    private Staging FirstBlows() { Beast? it = null; return (r, t) => { Well(r); it ??= Shared(r); if (it is null) return false; it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.45); return true; }; }
+
+    /// <summary>Whoever it goes for only holds the shield up, and the other one strikes, until it has had enough of that and turns.</summary>
+    private Staging Turns()
+    {
+        Beast? it = null; Fighter? at = null; var since = 0.0; return (r, t) =>
+        {
+            Well(r); it ??= Shared(r); if (it is null) return false; it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.6); if (it.Target is { } now && now != at) { at = now; since = r.Now; }
+            foreach (var f in r.Fighters) _pair!.Cues[f.Number + 1] = f == at || r.Now > since + 3 ? Pair.Cue.Guard : Pair.Cue.Play; return true;
+        };
+    }
+
+    /// <summary>One of them falls, the other one ends the fight and helps them up.</summary>
+    private Staging Falls()
+    {
+        Beast? it = null; return (r, t) =>
+        {
+            it ??= Shared(r); if (it is null) return false; var (one, two) = (r.Fighters[0], r.Fighters[1]); two.Life.Hp = Math.Max(two.Life.Hp, LifeEngine.Derive(two.Life).MaxHp * 0.6);
+            if (t < 2) { Well(r); it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.6); } else if (one.Life.Hp > 0 && !_fell) { one.Life.Hp = Math.Min(one.Life.Hp, 1); _pair!.Cues[1] = Pair.Cue.Stand; _pair.Cues[2] = Pair.Cue.Wait; it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.5); } else if (!_fell) { _fell = true; _pair!.Cues[1] = _pair.Cues[2] = Pair.Cue.Play; it.Foe.Hp = Math.Min(it.Foe.Hp, it.Foe.MaxHp * 0.25); } return true;
+        };
+    }
+    private bool _fell;
+
+    /// <summary>The last blows of a fight, and what each of them gets for it.</summary>
+    private Staging Wins()
+    {
+        Beast? it = null; var since = 0.0; return (r, t) => { Well(r); it ??= Shared(r); if (it is null) return false; if (since == 0) since = r.Now; if (r.Now < since + 6) { it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.4); return false; } if (t < 2) it.Foe.Hp = Math.Max(it.Foe.Hp, it.Foe.MaxHp * 0.15); return true; };
+    }
+
+    /// <summary>The two heroes, walking next to each other.</summary>
+    private Staging SideBySide() => (r, t) => { _pair!.Cues[1] = _pair.Cues[2] = Pair.Cue.Walk; return r.Now > 5; };
+    private void LookAtBoth(float share)
+    {
+        var a = _player.Position; var b = _partner?.Position ?? a; var middle = (a + b) / 2 + Vector3.Up * 1.15f; var eye = middle + new Vector3(Mathf.Lerp(4.6f, 3.4f, share), Mathf.Lerp(0.2f, 0.5f, share), Mathf.Lerp(1.2f, 3.8f, share)); eye.Y = Math.Max(eye.Y, _world.Height(eye.X, eye.Z) + 0.7f); _camera.Look(eye, middle, Lens(40));
+    }
+}

@@ -113,8 +113,8 @@ public partial class Main
     /// <summary>In an upright picture the pages get larger letters, and a talk two choices in a row.</summary>
     private void Fit()
     {
-        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
-        if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright();
+        var window = GetWindow(); if (window.Size.X >= window.Size.Y) return; var across = _talk is not null ? 620 : _start is not null ? 760 : _weaving is not null ? 860 : _skills is not null || _quests is not null || _craft is not null ? 660 : 1060; if (window.ContentScaleSize.X != across) window.ContentScaleSize = new Vector2I(across, across * 9 / 16);
+        if (_talk is { Upright: false }) _talk.MakeUpright(); if (_skills is { Upright: false }) _skills.MakeUpright(); if (_quests is { Upright: false }) _quests.MakeUpright(); if (_craft is { Upright: false }) _craft.MakeUpright();
     }
 
     /// <summary>Nobody hostile in the town.</summary>

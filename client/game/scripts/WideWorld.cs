@@ -17,7 +17,7 @@ public sealed partial class WideWorld : Node3D
 {
     private const int Cells = 64, Top = 4;   // the largest piece is 128 m times two, this often
     private const float Least = Cells * Land.Cell, Sight = 3400, Split = 1.7f, SolidWithin = 150, ThingsWithin = 420;
-    private const double Budget = 2.0;   // milliseconds of one frame for putting pieces into the scene
+    private const double Spare = 2.0;   // milliseconds of one frame for putting pieces into the scene
 
     private readonly record struct Key(int Level, int X, int Z);
     /// <summary>A piece as it comes from beside the game: only numbers.</summary>
@@ -69,15 +69,26 @@ public sealed partial class WideWorld : Node3D
 
     // ---- what is needed -------------------------------------------------------------
 
+    /// <summary>For films, where a frame may take as long as it needs: every piece is there before the picture is drawn.</summary>
+    public bool Patient { get; set; }
+    private double Budget => Patient ? 1e9 : Spare;
+    private int Hands => Patient ? 8 : 3;
+
     /// <summary>Bring the land up to date around the eye, and the solid ground around the player. Once a frame.</summary>
     public void Around(Vector3 eye, double seconds)
+    {
+        Come(eye, seconds); if (!Patient) return;
+        while (_asking.Count > 0 || _running > 0 || !_done.IsEmpty) { while (_running > 0 && _done.IsEmpty) System.Threading.Thread.Sleep(1); Come(eye, 0); }
+    }
+
+    private void Come(Vector3 eye, double seconds)
     {
         _age += seconds; var watch = _watch; watch.Restart(); var at = new Vector2(eye.X, eye.Z); _sea.Position = new Vector3(MathF.Round(eye.X / 64) * 64, _land.Sea, MathF.Round(eye.Z / 64) * 64); _asking.Clear();
         var under = new Key(0, Of(at).X, Of(at).Y); if (!Handmade(under)) { var p = Wanted(under, 0); if (p.Made is null) { var t = Stopwatch.GetTimestamp(); p.Made = Make(under); Took("at once", t); AtOnce++; } Show(under, p); Solidify(p); }
         while (watch.Elapsed.TotalMilliseconds < Budget && _done.TryDequeue(out var made)) if (_pieces.TryGetValue(made.Key, out var p) && p.Made is null) { p.Made = made; Show(made.Key, p); Count++; }
         var size = Least * (1 << Top); var first = ((at - Vector2.One * Sight - Land.Middle) / size).Floor(); var last = ((at + Vector2.One * Sight - Land.Middle) / size).Floor();
         var cover = Stopwatch.GetTimestamp(); for (var z = (int)first.Y; z <= last.Y; z++) for (var x = (int)first.X; x <= last.X; x++) { var k = new Key(Top, x, z); if (Gap(k, at) < Sight && OnMap(k)) Cover(k, at); }
-        Took("cover", cover); if (_running < 3 && _asking.Count > 0) Ask();
+        Took("cover", cover); if (_running < Hands && _asking.Count > 0) Ask();
         foreach (var (key, p) in _pieces) if (key.Level == 0 && p.Made is not null && watch.Elapsed.TotalMilliseconds < Budget) { if (_age - p.Wanted >= 1) continue; if (p.Gap < SolidWithin) Solidify(p); if (p.Gap < ThingsWithin) Dress(key, p); }
         { _old.Clear(); foreach (var (key, p) in _pieces) if (_age - p.Wanted > 4 && (p.Made is not null || !p.Asked)) { _old.Add(key); if (_old.Count == 2) break; } foreach (var key in _old) Drop(key); }
         Longest = Math.Max(Longest, watch.Elapsed.TotalMilliseconds);
@@ -87,7 +98,7 @@ public sealed partial class WideWorld : Node3D
     private void Ask()
     {
         _asking.Sort((a, b) => a.Gap.CompareTo(b.Gap));
-        foreach (var (key, gap) in _asking) { if (_running >= 3) return; var p = _pieces[key]; if (p.Asked) continue; p.Asked = true; _running++; Task.Run(() => { try { var w = Stopwatch.StartNew(); var made = Make(key); lock (_done) Spent += w.Elapsed.TotalMilliseconds; _done.Enqueue(made); } finally { System.Threading.Interlocked.Decrement(ref _running); } }); }
+        foreach (var (key, gap) in _asking) { if (_running >= Hands) return; var p = _pieces[key]; if (p.Asked) continue; p.Asked = true; _running++; Task.Run(() => { try { var w = Stopwatch.StartNew(); var made = Make(key); lock (_done) Spent += w.Elapsed.TotalMilliseconds; _done.Enqueue(made); } finally { System.Threading.Interlocked.Decrement(ref _running); } }); }
     }
 
     /// <summary>Whether the ground here is solid by now.</summary>

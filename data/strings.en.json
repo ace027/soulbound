@@ -5194,6 +5194,7 @@
     "ui.talk.yes.lie": "The guard? Oh. Well, if they're asking.",
     "ui.talk.yes.threaten": "All right! All right. Just step back.",
     "ui.teaches": "Teaches: {0}",
+    "ui.film.test_mode": "Test mode",
     "ui.test_start": "TEST START",
     "ui.tier.champion": "Champion",
     "ui.tier.common": "Common",

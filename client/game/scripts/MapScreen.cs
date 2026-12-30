@@ -94,6 +94,12 @@ public partial class MapScreen : CanvasLayer
     }
     internal Dictionary<string, Button> Ways { get; } = [];
 
+    /// <summary>For an upright film: what the towns say goes below the paper, because there is no room beside it.</summary>
+    internal void MakeUpright()
+    {
+        _sheet.OffsetRight = -24; _sheet.OffsetTop = 76; _sheet.AnchorBottom = 0.62f; _sheet.OffsetBottom = 0; _side.AnchorLeft = 0; _side.AnchorRight = 1; _side.AnchorTop = 0.62f; _side.AnchorBottom = 1; _side.OffsetLeft = 24; _side.OffsetRight = -24; _side.OffsetTop = 24; _side.OffsetBottom = -24;
+    }
+
     private string Say(string key, params object[] with) => Ui.Word(_content, $"map.{key}", with);
     public void Close() => Closed?.Invoke();
     public override void _Process(double delta)
@@ -120,9 +126,13 @@ public partial class MapScreen : CanvasLayer
         /// <summary>It opens on what is known, with the player in sight.</summary>
         private void Begin()
         {
-            if (_moved || Size.X < 10) return; _zoom = 2.2f; _shift = Size / 2 - _here * Fit * _zoom; Keep();
+            if (_moved || Size.X < 10) return; _zoom = Whole ? 1 : 2.2f; _shift = Size / 2 - _here * Fit * _zoom; Keep();
         }
         private float Fit => Math.Min(Size.X / _chart.Wide, Size.Y / _chart.High);
+        /// <summary>For a film: all of the paper at once, without the player.</summary>
+        internal bool Whole { get; init; }
+        /// <summary>Where the player stands on the paper.</summary>
+        internal Vector2 Me => Place(_here);
         private Vector2 Place(Vector2 p) => p * Fit * _zoom + _shift;
         public void Pan(Vector2 by) { _moved = true; _shift += by; Keep(); }
         public void Zoom(float by, Vector2 at) { _moved = true; var next = Math.Clamp(_zoom * by, 1, Closest); _shift = at - (at - _shift) * (next / _zoom); _zoom = next; Keep(); }

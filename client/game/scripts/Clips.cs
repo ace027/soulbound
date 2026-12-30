@@ -42,6 +42,20 @@ public partial class Main
                 "swim" => Swim(seconds ?? 10, false), "play-dive" => Swim(seconds ?? 12, true), "play-return" => Returning(seconds ?? 26),
                 "weaving-page" => WeavingPage(seconds ?? 16), "play-by-hand" => ByHand(seconds ?? 14), "play-learned" => Learned(seconds ?? 14), "play-bolts" => Bolts3(seconds ?? 18, show: true), "bolts" => Bolts3(seconds ?? 16, show: false), "play-magic-dungeon" => MagicBelow(seconds ?? 18),
                 "play-feint" => Newer("feint", seconds ?? 10), "play-backstab" => Newer("backstab", seconds ?? 10), "play-gust" => Newer("gust_step", seconds ?? 10), "skills-page" => SkillsPage(seconds ?? 14),
+                "play-feed" => Feeding(seconds ?? 16), "play-companion" => WithCompanion(seconds ?? 10), "play-ride" => Riding(seconds ?? 12, show: true), "ride" => Riding(seconds ?? 7, show: false),
+                "board" => BoardInTheSquare(seconds ?? 13), "quest-board" => ReadsBoard(seconds ?? 16), "play-fence" => Turnips(seconds ?? 11), "fence-choice" => Piglets(seconds ?? 10, null), "fence-tell" => Piglets(seconds ?? 9, "tell"), "fence-hide" => Piglets(seconds ?? 9, "hide"), "farmer" => Farmer(seconds ?? 9),
+                "play-band" => TalksBand(seconds ?? 11), "play-bell" => RaidAtTheGate(seconds ?? 10, bell: true), "play-raid" => RaidAtTheGate(seconds ?? 14, bell: false),
+                "play-iron" => Gathers(seconds ?? 7, "iron"), "play-herbs" => Gathers(seconds ?? 6, "sunwort"), "play-fish" => Gathers(seconds ?? 6, "river_trout", 3),
+                "forge-page" => ForgePage(seconds ?? 10, close: false), "forge-odds" => ForgePage(seconds ?? 6, close: true), "play-forge" => Forging(seconds ?? 10, done: false), "play-forged" => Forging(seconds ?? 8, done: true), "play-cook" => Cooks(seconds ?? 16),
+                "play-bench" => Steals(seconds ?? 16, "bakery", 12, seen: false), "play-seen" => Steals(seconds ?? 16, "bakery", 12, seen: true, walk: 2.4f), "play-box" => Steals(seconds ?? 19, "smithy_box", 22.4, seen: false), "box" => AtTheBox(seconds ?? 8), "walk-away" => WalksAway(seconds ?? 7),
+                "attack-page" => AsksOnceMore(seconds ?? 15), "play-alarm" => Alarm(seconds ?? 9), "play-shut-out" => ShutOut(seconds ?? 8), "outcast" => Outcast(seconds ?? 10), "talk-amends" => MakesRight(seconds ?? 16),
+                "play-snare" => LaysSnare(seconds ?? 7), "play-snared" => Snared(seconds ?? 9), "play-rag" => Rag(seconds ?? 7), "play-held" => Held(seconds ?? 7), "play-leap" => Leaps(seconds ?? 8),
+                "play-bounty" => BountyComes(seconds ?? 11), "play-hunted" => Hunted(seconds ?? 9), "play-hunter-snared" => HunterSnared(seconds ?? 7), "play-bounty-paid" => BountyPaid(seconds ?? 10),
+                "world-out" => WorldOut(seconds ?? 10, FirstWorld), "world-out-next" => WorldOut(seconds ?? 10, NextWorld), "world-maps" => ThreeMaps(seconds ?? 13), "world-map" => WorldMap(seconds ?? 18, FirstWorld), "world-map-next" => WorldMap(seconds ?? 8, NextWorld),
+                "world-land-1" => WorldFlight(seconds ?? 5, "verdant_deep"), "world-land-2" => WorldFlight(seconds ?? 5, "spire_peaks"), "world-land-3" => WorldFlight(seconds ?? 5, "shardwastes"), "world-land-4" => WorldFlight(seconds ?? 5, "frostreach"),
+                "world-road" => WorldRoad(seconds ?? 20, 0.3f), "world-shrine" => Leylines(seconds ?? 21), "world-town" => EmptyTown(seconds ?? 16),
+                "world-wolves" => Wildlife(seconds ?? 5, "forest_wolf"), "world-hawks" => Wildlife(seconds ?? 5, "storm_hawk"), "world-scorpions" => Wildlife(seconds ?? 5, "glass_scorpion"), "world-drakes" => Wildlife(seconds ?? 5, "fire_drake"),
+                "world-fall" => WorldFall(seconds ?? 6), "world-reborn" => WorldReborn(seconds ?? 6), "world-wakes" => WorldWakes(seconds ?? 9), "world-evening" => WorldEvening(seconds ?? 17),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             Closing.Quit(GetTree());
@@ -71,7 +85,7 @@ public partial class Main
             if (i == 0) first = Engine.GetProcessFrames();
             if (heal) { Heal(); if ((frames - i) * dt > 1.5f) foreach (var c in _creatures) if (c.Angry && c.Foe.Alive) c.Foe.Hp = Math.Max(c.Foe.Hp, c.Foe.MaxHp * 0.7); }   // a staged fight lasts until just before the cut
             if (i >= 0) Tick(dt, want?.Invoke() ?? new Intent());
-            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _skills is null && _arming is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); if (every > 1) RenderingServer.RenderLoopEnabled = i <= 0 || i % every == 0; await Frame();
+            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _skills is null && _arming is null && _quests is null && _craft is null && _tending is null && _map is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); if (every > 1) RenderingServer.RenderLoopEnabled = i <= 0 || i % every == 0; await Frame();
         }
         GD.Print($"CLIP {first} {Engine.GetProcessFrames() - 1}");
     }
