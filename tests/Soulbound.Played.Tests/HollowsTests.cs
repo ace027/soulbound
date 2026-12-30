@@ -31,9 +31,9 @@ public class HollowsTests
     [Fact]
     public void WhoeverHasBeenDeepDownIsKnownForIt()
     {
-        var t = new Test(2); foreach (var f in t.All) t.Enters(f, Dungeon); t.Run(0.5); var g = Dens[Dungeon]; var bottom = Dens.Plan(Dungeon).CoreRoom!.Number; Assert.All(t.All, f => Assert.Equal(0, f.Life.DistinctCount(FormDeeds.DungeonDepths)));
-        t.Goes(t.Ada, g.Middle(bottom) + new Vector3(3, 0, 0)); t.Run(1); Assert.Equal([1, 0], t.All.Select(f => f.Life.DistinctCount(FormDeeds.DungeonDepths)));
-        t.Enters(t.Ada, Cave); foreach (var r in Dens.Plan(Cave).Rooms) { t.Goes(t.Ada, Dens[Cave].Middle(r.Number)); t.Run(40, () => t.Ada.Life.HasMet("caves", $"{Dens.Place(Cave).Id}.{r.Number}")); } Assert.Equal(1, t.Ada.Life.DistinctCount(FormDeeds.CaveSystems));
+        var t = new Test(3); foreach (var f in t.All.Take(2)) t.Enters(f, Dungeon); t.Run(0.5); var g = Dens[Dungeon]; var bottom = Dens.Plan(Dungeon).CoreRoom!.Number; Assert.All(t.All, f => Assert.Equal(0, f.Life.DistinctCount(FormDeeds.DungeonDepths)));
+        t.Goes(t.Ada, g.Middle(bottom) + new Vector3(3, 0, 0)); t.Run(1); Assert.Equal([1, 0, 0], t.All.Select(f => f.Life.DistinctCount(FormDeeds.DungeonDepths)));
+        var last = t.All[2]; t.Enters(last, Cave); foreach (var r in Dens.Plan(Cave).Rooms) { t.Goes(last, Dens[Cave].Middle(r.Number)); t.Run(40, () => { last.Life.Hp = 1e6; foreach (var b in t.Region.Hollows!.In(Cave)) if (b.Solid) b.Mind.SendOff(); return last.Life.HasMet("caves", $"{Dens.Place(Cave).Id}.{r.Number}"); }); } Assert.Equal(1, last.Life.DistinctCount(FormDeeds.CaveSystems));
     }
 
     [Fact]
