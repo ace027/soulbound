@@ -18,8 +18,9 @@ public sealed partial class LiveCombat
 
     /// <summary>Moving low and quiet, at half the running speed.</summary>
     public bool Sneaking { get; private set; }
-    /// <summary>The player stands in dim light: outside at night, or in a room without a light. The caller sees that.</summary>
-    public bool Dim { get; set; }
+    /// <summary>The player stands in dim light: outside at night, or in a room without a light. The caller sees that. Whoever carries a burning torch is never in it.</summary>
+    public bool Dim { get => _dim && LitFor <= 0; set => _dim = value; }
+    private bool _dim;
     public double SneakSpeed => Sneaky.SneakSpeed;
     public bool Melded => Time < _meldedUntil;
     public double MeldSecondsLeft => Math.Max(0, _meldedUntil - Time);

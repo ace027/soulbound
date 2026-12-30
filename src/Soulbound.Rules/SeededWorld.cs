@@ -73,6 +73,8 @@ public sealed class SeededWorld
     internal float[] Ground { get; init; } = [];
     /// <summary>0 in the plains and about 1 on the crest of the Great Range.</summary>
     internal float[] Range { get; init; } = [];
+    /// <summary>This is the Underdeep, made into a map of its own by <see cref="Depths"/>.</summary>
+    internal bool IsDepths { get; init; }
     internal int Heart => Lands.Count(l => !l.Below);
 
     private Dictionary<string, int>? _index; private Dictionary<string, MapSpot[]>? _rifts;

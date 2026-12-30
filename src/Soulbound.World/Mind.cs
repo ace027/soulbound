@@ -50,7 +50,7 @@ public sealed partial class Mind
     public Luck Luck { get; }
     /// <summary>The dungeon room it belongs to, or -1 out in the open.</summary>
     public int Room { get; }
-    /// <summary>Its level out in the open.</summary>
+    /// <summary>Its level. Whoever puts it there says so.</summary>
     public int Level { get; init; } = 1;
     /// <summary>The wild group it belongs to, or -1. Whoever runs the world says when such a group comes back, so none of it gets up again by itself.</summary>
     public int Herd { get; init; } = -1;
@@ -133,7 +133,7 @@ public sealed partial class Mind
     /// <summary>Stand up anew, at home and at peace.</summary>
     public void Reset()
     {
-        Foe = Combat.MakeFoe(_around.Content, _around.Content.Creatures[Kind.Id], Room < 0 ? Level : Kind.KeepsRoom ? Numbers.GuardianLevel : Numbers.RoomLevels[Room]);
+        Foe = Combat.MakeFoe(_around.Content, _around.Content.Creatures[Kind.Id], Level, Kind.Aspect);
         if (Spirit) Foe.Manifestation = Numbers.SpiritDriftPercent; _serves?.Invoke(Foe);
         _prey = null; _around.Made(this);
         At = _body.Feels ? _home : new(_home.X, _around.Height(_home.X, _home.Z), _home.Z); Yaw = Kind.Roams > 0 && _den is null ? Luck.Between(0, Space.Tau) : _homeYaw;

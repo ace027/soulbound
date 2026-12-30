@@ -21,7 +21,7 @@ public sealed record Ford(double X, double Z, double AlongX, double AlongZ, doub
 
 /// <summary>
 /// A world's map as ground to walk on, in meters: hills, water, roads, trails and the places they lead to. The same seed gives the same ground on every machine, so it uses only + - * / and square roots, like the map.
-/// It is made for the surface. Heights are above the sea, and the seabed is below 0.
+/// Heights are above the sea, and the seabed is below 0. The Underdeep lies beneath the land, but in these numbers it is a second map south of the first, <see cref="DeepFrom"/> farther along Z. So one pair of numbers always means one spot, and whoever asks needs not know about it.
 /// </summary>
 public sealed class WorldGround
 {
@@ -32,6 +32,7 @@ public sealed class WorldGround
     public const int Version = 1;
 
     // How the picture looks. What is a rule stands in data/lands.json, under ground.
+    private const double Rock = 260;   // around the caverns, far above their roof
     private const double RoadHalf = 2.4, TrailHalf = 1.4, Shoulder = 34, Bank = .95, Ankle = .85, Dry = .3, Valley = 34, Reach = 48;
 
     private readonly SeededWorld _world; private readonly GroundRules _rules; private readonly MapGrid _grid; private readonly int _w, _h;
@@ -44,15 +45,18 @@ public sealed class WorldGround
 
     private readonly record struct Stretch(double Ax, double Az, double Bx, double Bz, double Ha, double Hb, double Wa, double Wb, bool Water, bool Road);
 
+    /// <summary>What the ids of the ways down begin with, up in the land and down in the Underdeep. The same number belongs to the same way.</summary>
+    public const string Mouth = "cave_mouth.", Foot = "cave_foot.";
+
     public SeededWorld World => _world;
     /// <summary>Meters from one cell of the map to the next.</summary>
     public double Cell { get; }
     public double Width => _w * Cell;
     public double Depth => _h * Cell;
-    public IReadOnlyList<WorldPlace> Places { get; }
-    public IReadOnlyList<WorldWay> Ways { get; }
-    public IReadOnlyList<IReadOnlyList<WayPoint>> Rivers { get; }
-    public IReadOnlyList<Ford> Fords { get; }
+    public IReadOnlyList<WorldPlace> Places { get; private set; }
+    public IReadOnlyList<WorldWay> Ways { get; private set; }
+    public IReadOnlyList<IReadOnlyList<WayPoint>> Rivers { get; private set; }
+    public IReadOnlyList<Ford> Fords { get; private set; }
     /// <summary>The ground that was made by hand. The map keeps its rivers and ways out of it.</summary>
     public WorldPlace Patch { get; }
 
@@ -63,8 +67,34 @@ public sealed class WorldGround
     {
         var most = set.Rules.Ground.LongestWalk; var size = 1.0; var g = new WorldGround(set, world, size);
         for (var i = 0; i < 4 && g.LongestWalk > most; i++) g = new WorldGround(set, world, size *= .985 * most / g.LongestWalk);
-        return g;
+        if (Depths.Of(world) is { } below) g.LayUnder(new WorldGround(set, below, size)); return g;
     }
+
+    // ---- the Underdeep ---------------------------------------------------------
+
+    private const double Beyond = 5000;   // farther than anyone sees
+    private WorldPlace[] _own = [];
+
+    /// <summary>The Underdeep in its own numbers, in worlds that have one. Its places, ways and rivers are among those here, moved by <see cref="DeepFrom"/>.</summary>
+    public WorldGround? Deep { get; private set; }
+    public double DeepFrom => Depth + Beyond;
+    /// <summary>Whether a spot lies in the Underdeep.</summary>
+    public bool IsDeep(double z) => Deep is not null && z > Depth + Beyond / 2;
+    /// <summary>What the spot of the surface over a place in the Underdeep has for Z, and the same back.</summary>
+    public double Flat(double z) => IsDeep(z) ? z - DeepFrom : z;
+
+    private void LayUnder(WorldGround deep)
+    {
+        Deep = deep; var by = DeepFrom; IReadOnlyList<WayPoint> Move(IReadOnlyList<WayPoint> line) => [.. line.Select(p => p with { Z = p.Z + by })];
+        Places = [.. Places, .. deep.Places.Select(p => p with { Z = p.Z + by })]; Ways = [.. Ways, .. deep.Ways.Select(w => w with { Line = Move(w.Line) })]; Rivers = [.. Rivers, .. deep.Rivers.Select(Move)]; Fords = [.. Fords, .. deep.Fords.Select(f => f with { Z = f.Z + by })];
+    }
+
+    private const double Headroom = 7;
+    /// <summary>How high the roof of the Underdeep hangs over a spot in it. Nothing under the open sky.</summary>
+    public double? Roof(double x, double z) => _world.IsDepths ? Vault(x, z) : IsDeep(z) ? Deep!.Vault(x, z - DeepFrom) : null;
+    private double Vault(double x, double z) => 76 + 16 * Bump(x / 150, z / 150, 41) + 5 * Bump(x / 45, z / 45, 42);
+    /// <summary>Pillars of rock hold the roof up, thickest where they stand apart.</summary>
+    private double Pillar(double x, double z) => Ease(.50, .72, Bump(x / 66, z / 66, 31) + .3 * Bump(x / 24, z / 24, 32));
 
     /// <summary>Minutes on foot by road between the two towns that lie farthest apart. Towns that only a ferry joins don't count.</summary>
     public double LongestWalk { get; }
@@ -89,24 +119,24 @@ public sealed class WorldGround
         _base = new double[_grid.Cells]; _rough = new double[_grid.Cells];
         for (var i = 0; i < _base.Length; i++)
         {
-            _base[i] = _land[i] ? world.Ground[i] * _rules.PeakMeters : -Math.Min(40, 4 + 5 * shore[i]);
+            _base[i] = _land[i] ? world.Ground[i] * _rules.PeakMeters : world.IsDepths ? Rock : -Math.Min(40, 4 + 5 * shore[i]);
             var t = world.LandOf[i] < world.Heart ? set[world.Lands[world.LandOf[i]].Id].Terrain : new LandTerrain();
             _rough[i] = !_land[i] ? 2 : (5 + 45 * t.Peaks + 60 * t.Hills + 26 * world.Range[i]) * (1 - .8 * t.Flat);
         }
         _nearest = Nearest();
 
-        var home = world[_rules.Patch.Land].Haven; var (hx, hz) = Middle(home);
-        Patch = new("patch", PlaceKind.Haven, _rules.Patch.Land, 1, hx, hz, _rules.Patch.Radius) { Height = Math.Max(_rules.Patch.LeastHeight, Smooth(_base, hx, hz)) };
+        if (world.IsDepths) Patch = new("patch", PlaceKind.Haven, "", 0, -1e7, -1e7, 0);   // nothing down there was made by hand
+        else { var (hx, hz) = Middle(world[_rules.Patch.Land].Haven); Patch = new("patch", PlaceKind.Haven, _rules.Patch.Land, 1, hx, hz, _rules.Patch.Radius) { Height = Math.Max(_rules.Patch.LeastHeight, Smooth(_base, hx, hz)) }; }
         var rivers = _waters = LetRiversRun(); foreach (var line in rivers) Lay([.. Curve(line, _level, _wide)], true, false);
         Rivers = [.. rivers.Select(r => (IReadOnlyList<WayPoint>)Curve(r, _level, _wide))];
 
         var places = new List<WorldPlace>(); var tiers = set.Rules;
         foreach (var land in world.Lands.Where(l => !l.Below)) foreach (var a in land.Areas) places.Add(Settle(a.Id, (PlaceKind)a.Kind, land.Id, a.Tier, a.At, a.Kind switch { AreaKind.Haven => 60, AreaKind.Works => 36, AreaKind.Wilds => 14, AreaKind.Dungeon => 22, _ => 42 }));
-        places.Add(Settle(LandSet.Wellspring, PlaceKind.Wellspring, LandSet.Wellspring, tiers.WellspringTier, world.Wellspring, 60));
+        if (!world.IsDepths) places.Add(Settle(LandSet.Wellspring, PlaceKind.Wellspring, LandSet.Wellspring, tiers.WellspringTier, world.Wellspring, 60));
         foreach (var o in world.Outposts) places.Add(Settle(o.Id, PlaceKind.Outpost, o.Land, set[o.Copies].Tiers[(int)AreaKind.Wilds], o.At, 34));
-        for (var i = 0; i < world.Mouths.Count; i++) places.Add(Settle($"cave_mouth.{i + 1}", PlaceKind.CaveMouth, world.Mouths[i].Land, set[world.Mouths[i].Land].Tiers[(int)AreaKind.Wilds], world.Mouths[i].Mouth, 12));
+        for (var i = 0; i < world.Mouths.Count; i++) places.Add(Settle($"{(world.IsDepths ? Foot : Mouth)}{i + 1}", PlaceKind.CaveMouth, world.Mouths[i].Land, set[world.Mouths[i].Land].Tiers[(int)AreaKind.Wilds], world.Mouths[i].Mouth, 12));
         for (var i = 0; i < world.Caves.Count; i++) if (!world.Outposts.Any(o => o.At == world.Caves[i].Mouth)) places.Add(Settle($"caves.{i + 1}", PlaceKind.Caves, world.Caves[i].Land, set[world.Caves[i].Land].Tiers[(int)AreaKind.Wilds], world.Caves[i].Mouth, 9));
-        Places = places;
+        Places = places; _own = [.. places];
 
         Ways = LayWays(); Settle(); Fords = FindFords(); LongestWalk = Farthest();
     }
@@ -122,10 +152,12 @@ public sealed class WorldGround
     /// <summary>How high the ground lies above the sea, riverbeds and seabed included.</summary>
     public double Height(double x, double z)
     {
+        if (IsDeep(z)) return Deep!.Height(x, z - DeepFrom);
         var ground = Smooth(_base, x, z); var h = ground + Math.Min(Smooth(_rough, x, z), 1 + .6 * Math.Abs(ground)) * Bumps(x, z);
+        if (_world.IsDepths) h = Mix(h, Rock, Pillar(x, z));
         // the patch's own hills stand on this; it only has to meet the land around it
         if (Off(Patch.X - x, Patch.Z - z) is var gap && gap < _rules.Patch.Fades) h = Mix(Patch.Height + 3 * Bumps(x, z), h, Ease(Patch.Radius, _rules.Patch.Fades, gap));
-        foreach (var p in Places) if (Off(p.X - x, p.Z - z) is var d && d < p.Radius * 2.4 + 30) h = Mix(p.Height, h, Ease(p.Radius, p.Radius * 2.4 + 30, d));
+        foreach (var p in _own) if (Off(p.X - x, p.Z - z) is var d && d < p.Radius * 2.4 + 30) h = Mix(p.Height, h, Ease(p.Radius, p.Radius * 2.4 + 30, d));
         var here = Near(Square(x, z)); if (here.Length == 0) return h;
         double most = 0, sum = 0, weight = 0, river = double.MaxValue, level = 0, half = 0, banks = 0, near = 0;   // land first, then the valley, the way through it, and last the water that cuts the way
         foreach (var s in here)
@@ -149,7 +181,7 @@ public sealed class WorldGround
     /// <summary>How high the water stands here: a river's own level, 0 at sea, and nothing on dry ground.</summary>
     public double? Water(double x, double z)
     {
-        double? found = null; var best = 2.0;
+        if (IsDeep(z)) return Deep!.Water(x, z - DeepFrom); double? found = null; var best = 2.0;
         foreach (var s in Near(Square(x, z))) if (s.Water) { var (d, t) = From(s, x, z); d -= s.Wa + (s.Wb - s.Wa) * t; if (d < best) { best = d; found = s.Ha + (s.Hb - s.Ha) * t; } }
         var ground = Height(x, z); return found > ground ? found : ground < 0 ? 0 : null;
     }
@@ -157,22 +189,22 @@ public sealed class WorldGround
     /// <summary>The land here, "the_wellspring", or the nearest land when this is water. Borders wander a little, so they don't follow the squares of the map.</summary>
     public string LandAt(double x, double z)
     {
-        var spot = SpotAt(x + 22 * Bump(x / 70, z / 70, 11), z + 22 * Bump(x / 70, z / 70, 12)); var n = _nearest[spot.Y * _w + spot.X]; return n == _world.Heart ? LandSet.Wellspring : _world.Lands[n].Id;
+        if (IsDeep(z)) return Deep!.LandAt(x, z - DeepFrom); var spot = SpotAt(x + 22 * Bump(x / 70, z / 70, 11), z + 22 * Bump(x / 70, z / 70, 12)); var n = _nearest[spot.Y * _w + spot.X]; return n == _world.Heart ? LandSet.Wellspring : _world.Lands[n].Id;
     }
 
     /// <summary>The area this spot belongs to, or nothing at the Wellspring.</summary>
-    public MapArea? AreaAt(double x, double z) => LandAt(x, z) is var land && land == LandSet.Wellspring ? null : _world.AreaAt(land, SpotAt(x, z));
+    public MapArea? AreaAt(double x, double z) => IsDeep(z) ? Deep!.AreaAt(x, z - DeepFrom) : LandAt(x, z) is var land && land == LandSet.Wellspring ? null : _world.AreaAt(land, SpotAt(x, z));
 
     /// <summary>Meters to the middle of the nearest road or trail, or null when none is this near.</summary>
     public double? WayGap(double x, double z, double within = Reach)
     {
-        var best = Gap(x, z, false); if (within <= Reach) return best < within ? best : null;
+        if (IsDeep(z)) return Deep!.WayGap(x, z - DeepFrom, within); var best = Gap(x, z, false); if (within <= Reach) return best < within ? best : null;
         // a line is noted in every square from which it is less than one reach away, so looking around one reach further finds it up to two
         foreach (var (dx, dz) in ((double, double)[])[(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)]) foreach (var s in Near(Square(x + dx * Reach, z + dz * Reach))) if (!s.Water && From(s, x, z).Far is var d && !(d >= best)) best = d;
         return best < within ? best : null;
     }
     /// <summary>Meters to the bank of the nearest river, 0 in its water, or null when none is within about 48 m.</summary>
-    public double? RiverGap(double x, double z) => Gap(x, z, true);
+    public double? RiverGap(double x, double z) => IsDeep(z) ? Deep!.RiverGap(x, z - DeepFrom) : Gap(x, z, true);
 
     private double? Gap(double x, double z, bool water)
     {
@@ -181,10 +213,10 @@ public sealed class WorldGround
         return best;
     }
 
-    /// <summary>Whether a body can stand here: on dry ground that isn't too steep.</summary>
+    /// <summary>Whether a body can stand here: on dry ground that isn't too steep, and under the open sky or a roof that is high enough.</summary>
     public bool Standable(double x, double z, double width = 1)
     {
-        var h = Height(x, z); return h > .3 && Water(x, z) is null && Math.Abs(Height(x + width, z) - Height(x - width, z)) < 1.4 * width && Math.Abs(Height(x, z + width) - Height(x, z - width)) < 1.4 * width;
+        var h = Height(x, z); return h > .3 && !(Roof(x, z) - h < Headroom) && Water(x, z) is null && Math.Abs(Height(x + width, z) - Height(x - width, z)) < 1.4 * width && Math.Abs(Height(x, z + width) - Height(x, z - width)) < 1.4 * width;
     }
 
     // ---- water ----------------------------------------------------------------
@@ -192,6 +224,7 @@ public sealed class WorldGround
     /// <summary>The map's rivers, always running down. Those that would cross the hand-made patch give way to its own river, which goes on from the patch to the next river or the sea.</summary>
     private List<int[]> LetRiversRun()
     {
+        if (_world.IsDepths) { var only = _world.Rivers.Select(r => r.Select(Index).ToArray()).ToList(); Run(only, []); return only; }
         bool Within(int i, double far) { var (x, z) = Middle(i); return Off(x - Patch.X, z - Patch.Z) < far; }
         bool Inside(int i) => Within(i, _rules.Patch.Fades + 20);
         var lines = new List<int[]>();
@@ -209,14 +242,20 @@ public sealed class WorldGround
             var ways = _grid.Cheapest(cost, [from]); var to = -1; for (var i = 0; i < cost.Length; i++) if ((!_land[i] || used.Contains(i)) && !Inside(i) && double.IsFinite(ways.Far[i]) && (to < 0 || ways.Far[i] < ways.Far[to])) to = i;
             if (to >= 0) lines.Add(own = ways.To(to));
         }
-        foreach (var l in lines) for (var k = 0; k < l.Length; k++) { var (x, z) = Middle(l[k]); _level[l[k]] = l == own && Inside(l[k]) ? Patch.Height - _rules.Patch.RiverDrop : _land[l[k]] ? Math.Max(.2, Smooth(_base, x, z) - 1.5) : 0; _wide[l[k]] = Math.Max(_wide.GetValueOrDefault(l[k]), 2.5 + Math.Min(4, .05 * k)); }
+        Run(lines, own, Inside); return lines;
+    }
+
+    /// <summary>How high the water of every river stands and how wide it is: never higher and never narrower than upstream.</summary>
+    /// <param name="own">The river of the patch, if there is one.</param>
+    private void Run(List<int[]> lines, int[] own, Func<int, bool>? inside = null)
+    {
+        foreach (var l in lines) for (var k = 0; k < l.Length; k++) { var (x, z) = Middle(l[k]); _level[l[k]] = l == own && inside!(l[k]) ? Patch.Height - _rules.Patch.RiverDrop : _land[l[k]] ? Math.Max(.2, Smooth(_base, x, z) - 1.5) : 0; _wide[l[k]] = Math.Max(_wide.GetValueOrDefault(l[k]), 2.5 + Math.Min(4, .05 * k)); }
         if (own.Length > 0) _wide[own[0]] = _rules.Patch.RiverWidth;
         for (var moved = true; moved;)
         {
             moved = false;
             foreach (var l in lines) for (var k = 1; k < l.Length; k++) { if (_level[l[k]] > _level[l[k - 1]]) { _level[l[k]] = _level[l[k - 1]]; moved = true; } if (_wide[l[k]] < _wide[l[k - 1]]) { _wide[l[k]] = _wide[l[k - 1]]; moved = true; } }
         }
-        return lines;
     }
 
     // ---- places and the ways to them --------------------------------------------

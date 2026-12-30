@@ -35,7 +35,7 @@ public partial class Main
 
     private void StepWhere(float dt)
     {
-        if (Dungeon.Under(_player.Position)) { _hud.Place(Ui.Word(_content, "place.sunfields_dungeon")); _whereIn = 0; return; }
+        if (_den is not null) { _whereIn = 0; return; } if (Dungeon.Under(_player.Position)) { _hud.Place(Ui.Word(_content, "place.sunfields_dungeon")); _whereIn = 0; return; }
         if ((_whereIn -= dt) > 0) return; _whereIn = LookForPlacesEvery;
         if (_where is null) { _hud.Place(Areas.NameOf(_content, _fight.Region.Id)); return; }
         var (x, z) = _world.Wide!.There(_player.Position.X, _player.Position.Z); _inATown = _where.InTown(x, z); if (_where.Ashore(x, z)) _fight.Enter(_where.At(x, z)); if (_fallen is not null) return;

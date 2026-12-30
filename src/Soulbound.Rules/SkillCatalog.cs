@@ -70,7 +70,7 @@ public sealed class CatalogRecord
     public Dictionary<string, List<SoulLife>> Souls { get; set; } = [];
 }
 
-/// <summary>New: it is in the catalog. Known: there is one like it, and the soul gets that one as soon as it may. Full: enough of its tier came in this week, so it is queued and waits for its turn. Refused: it failed a check.</summary>
+/// <summary>New: it is in the catalog. Known: there is one like it, which the soul still has to earn by its own rule, whatever its tier. Full: enough of its tier came in this week, so it is queued and waits for its turn. Refused: it failed a check.</summary>
 public enum Found { New, Known, Full, Refused }
 public sealed record Discovery(Found What, string? Skill, Verdict Verdict);
 

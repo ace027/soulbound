@@ -22,6 +22,12 @@ public sealed partial class LiveCombat
     /// <summary>Minutes of play for which something that was drunk still counts as prepared in this region.</summary>
     public double PreparedFor => _c.Config.Spec.Hazards.Regions.TryGetValue(Outside.Region, out var land) && Life.Prepared.TryGetValue(land.PreparedBy, out var until) ? Math.Max(0, until - Life.PlayMinutes) : 0;
 
+    /// <summary>Minutes of play for which the torch in hand goes on burning.</summary>
+    public double LitFor => Life.Prepared.TryGetValue(Light, out var until) ? Math.Max(0, until - Life.PlayMinutes) : 0;
+    private const string Light = "light";
+    /// <summary>By hand or in deep water. What was left of that torch is gone, and lighting takes a new one.</summary>
+    private void PutOut() => Life.Prepared.Remove(Light);
+
     /// <summary>The land took this much health: a hazard, or one from before that goes on.</summary>
     public event Action<double>? LandHurt;
     /// <summary>A town or Sanctuary ended what went on hurting.</summary>

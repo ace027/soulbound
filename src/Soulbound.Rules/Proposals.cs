@@ -76,7 +76,7 @@ public sealed record GeneratedSkill(string Id, string Name, string Flavor, int V
     public SkillTraits Traits(ContentSet c) => Soulbound.Rules.Traits.Of(c, Def(c), Recipe.Technique, Recipe.Passive) with { ExclusiveWith = Interactions.Exclusives };
 }
 
-/// <summary>What became of a proposal. If <see cref="Existing"/> is there, the soul gets that skill instead.</summary>
+/// <summary>What became of a proposal. If <see cref="Existing"/> is there, it is that skill, which the soul still has to earn by its own rule. Nothing here ever hands a skill over.</summary>
 public sealed record Verdict(IReadOnlyList<CheckOutcome> Checks, GeneratedSkill? Skill = null, string? Existing = null)
 {
     public bool Accepted => Skill is not null;
@@ -300,7 +300,9 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
                     .Select(s => (s.Def.Id, Parts: PartsOf(c, new() { System = s.Traits.System, Category = _p.Passive is null ? "active" : "passive", Tags = [.. s.Traits.Tags], Power = s.Def.Power, Weave = s.Def.Weave }, s.Def.Technique, s.Traits.Parts, s.Def.Shield ? "shield" : s.Def.Everyone ? "area" : "single", s.Traits))))
                 .Concat(all._made.Where(g => g.Recipe.System == _p.System).Select(g => (g.Id, Parts: PartsOf(c, g.Def(c), g.Recipe.Technique, g.Recipe.Passive ?? []))));
             // Of several that are as close, the one nearest in tier: a small idea shouldn't end in a Mythic skill.
-            var (id, differs) = others.Select(o => (o.Id, Differs: Differs(mine, o.Parts))).OrderBy(o => o.Differs).ThenBy(o => Math.Abs(Array.IndexOf(GeneralSkills.Tiers, all.TierOf(o.Id)) - Array.IndexOf(GeneralSkills.Tiers, _tier))).ThenBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault(); if (id is null || differs >= 2) return Fine();
+            int Above(string of) => Array.IndexOf(GeneralSkills.Tiers, all.TierOf(of)) - Array.IndexOf(GeneralSkills.Tiers, _tier);
+            // One two tiers above or more is another skill in that as well.
+            var (id, differs) = others.Select(o => (o.Id, Differs: Differs(mine, o.Parts) is var d && d < int.MaxValue && Above(o.Id) >= 2 ? d + 1 : d)).OrderBy(o => o.Differs).ThenBy(o => Math.Abs(Above(o.Id))).ThenBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault(); if (id is null || differs >= 2) return Fine();
             if (life.Skills.Contains(id)) return No($"it is nearly the same as '{id}', which this life has"); Existing = id; return No($"it is nearly the same as '{id}'");
         }
 

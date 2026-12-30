@@ -533,7 +533,7 @@ public partial class Player : Actor
 
     public void Rise() { Down = false; Show("rise", 0); _busy = 1.6f; _drawn = 0; }
 
-    public Vector3 HandPosition() => Bones.GlobalTransform * Bones.GetBoneGlobalPose(Bones.FindBone("hand_R")).Origin;
+    public Vector3 HandPosition(bool right = true) => Bones.GlobalTransform * Bones.GetBoneGlobalPose(Bones.FindBone(right ? "hand_R" : "hand_L")).Origin;
 
     private void Blink(float dt)
     {
