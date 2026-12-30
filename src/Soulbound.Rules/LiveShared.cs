@@ -182,7 +182,8 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Another player's Battle Cry gives this one heart as well. Two never add up.</summary>
-    public void Heartened() { if (!Fallen) _cryUntil = Math.Max(_cryUntil, Time + Live.BattleCryLastsSeconds); }
+    /// <param name="given">How long the one who cried out makes it last (<see cref="CryGives"/>).</param>
+    public void Heartened(double given = 0) { if (!Fallen) _cryUntil = Math.Max(_cryUntil, Time + Gifts.Keeps(Live.BattleCryLastsSeconds, given)); }
 }
 
 /// <summary>How a player is, as far as their own game has to know at once.</summary>

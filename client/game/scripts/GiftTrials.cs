@@ -28,6 +28,8 @@ public partial class Main
             var foe = _creatures.First(c => c.Kind == kind && c.Room < 0); Stand(foe.Position + new Vector3(0, 0, -gap), 0); if (angry) foe.Provoke(); await Run(0.1f); return foe;
         }
         async System.Threading.Tasks.Task Open(float x, float z, float yaw) { Stand(_world.On(x, z), yaw); foreach (var c in _creatures) c.Forget(); await Run(0.2f); }
+        void Arrow() { _fight.Life.Belongings!.Main = new Gear { Kind = "bow", Material = "oak" }; }
+        double LiveSeconds() { _fight.Heartened(); return _fight.CrySecondsLeft; }
         void Below(Vector3 at, float yaw) { Descend(); Stand(at, yaw); }
         await Frame(); await Frame();
 
@@ -120,6 +122,23 @@ public partial class Main
                     var boar = await Beside(Kind.Boar, 2.5f, angry: false); await Run(8); var calm = _creatures.Where(c => c.Kind == Kind.Boar).All(c => !c.Angry); Stand(boar.Position - boar.Facing * 1.6f, boar.Yaw); await Run(4, () => { _player.Yaw = Mathf.Atan2(boar.Position.X - _player.Position.X, boar.Position.Z - _player.Position.Z); return new Intent { Attack = true }; }, () => boar.Angry);
                     Check($"boars stay calm {calm}, until one is struck {boar.Angry}", calm && boar.Angry); await Open(60, 40, 0); await Beside(Kind.Raider, 5, angry: false); Check("raiders still come", await Run(4, until: () => _creatures.Any(c => c.Kind == Kind.Raider && c.Angry))); break;
                 }
+                case "steady_hands":
+                {
+                    var foe = await Beside(Kind.Boar, 6); Arrow(); var landed = 0; var critical = 0; for (var i = 0; i < 40; i++) { _fight.Life.Hp = Full(); foe.Foe.Hp = foe.Foe.MaxHp; var shot = _fight.StartSwing(); if (shot is null) { _fight.Advance(1); continue; } _fight.Walked(1, 0.2); _fight.Advance(shot.Seconds + 0.01); if (_fight.ArrowLands(shot, foe.Foe) > 0) landed++; if (_fight.CriticalBlow) critical++; }
+                    Check($"{critical} of {landed} arrows on the move hit critically", landed > 30 && critical >= 2); break;
+                }
+                case "thick_blood":
+                {
+                    var foe = await Beside(Kind.Boar, 3); var lost = 0.0; void Counts(Foe? on, string what, double much) { if (on is null) lost += much; } _fight.Harmed += Counts; _fight.Suffer("bleed", 10, by: foe.Foe); await Run(9, heal: true); _fight.Harmed -= Counts;
+                    Check($"a bleed took {lost:0.0}, and its end counts: {_fight.Awakening.Done}", lost > 0 && _fight.Awakening.Done == 1); break;
+                }
+                case "iron_gut":
+                {
+                    await Open(60, 40, 0); _fight.Life.Belongings!.Goods["boar_meat"] = 1; OpenBag(); var meat = _bag!.Open.Find(o => o.Name == _content.Name("material", "boar_meat")); meat.On.EmitSignal(BaseButton.SignalName.Pressed); var may = _bag.Actions.TryGetValue("use", out var eat); eat?.EmitSignal(BaseButton.SignalName.Pressed); await Run(0.3f); CloseBag();
+                    Check($"raw meat can be eaten from the bag: {_fight.Life.Meal?.What}", may && _fight.Life.Meal is not null && !_fight.Life.Belongings.Goods.ContainsKey("boar_meat")); break;
+                }
+                case "slow_hourglass":
+                    await Open(60, 40, 0); var ward = LiveSeconds(); Check($"a battle cry lasts {ward:0.0} s", Math.Abs(ward - 1.3 * _content.Config.Assumed.LiveCombat.BattleCryLastsSeconds) < 0.01); break;
                 default: Check("has no trial", false); break;
             }
         }

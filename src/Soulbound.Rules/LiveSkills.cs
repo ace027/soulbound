@@ -94,7 +94,7 @@ public sealed partial class LiveCombat
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
         {
-            _cryUntil = Time + Live.BattleCryLastsSeconds; foreach (var f in foes) { _shaken[f] = _cryUntil; f.ShakenUntil = Math.Max(f.ShakenUntil, FoesTime + Live.BattleCryLastsSeconds); }   // again renews it, and never adds up
+            _cryUntil = Time + Lasts(Live.BattleCryLastsSeconds); foreach (var f in foes) { _shaken[f] = Time + Live.BattleCryLastsSeconds; f.ShakenUntil = Math.Max(f.ShakenUntil, FoesTime + Live.BattleCryLastsSeconds); }   // again renews it, and never adds up
             CountUse(id);
         }
         else if (IsFlare(id)) Flare(id, foes, times, charge is not null);

@@ -77,7 +77,7 @@ public sealed partial class LiveCombat
         if (!Dim) return SkillUse.TooBright;
         if (!CanPay(ShadowMeld)) return SkillUse.NotEnoughMotes;
         LowerGuard(); Pay(ShadowMeld); CurrentSwing = null; CountUse(ShadowMeld);
-        _busyUntil = Time + Number(ShadowMeld, "seconds"); _meldedUntil = Time + Sneaky.MeldSeconds;   // again renews it, and never adds up
+        _busyUntil = Time + Number(ShadowMeld, "seconds"); _meldedUntil = Time + Lasts(Sneaky.MeldSeconds);   // again renews it, and never adds up
         return SkillUse.Started;
     }
 

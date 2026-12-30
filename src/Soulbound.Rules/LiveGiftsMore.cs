@@ -1,0 +1,62 @@
+namespace Soulbound.Rules;
+
+/// <summary>
+/// The birthrights of <see cref="GiftPowers"/> in the played game: Steady Hands, Thick Blood, Iron Gut and Slow Hourglass. What they are worth stands there; here is where a fight asks for it, and what counts for their deeds.
+/// </summary>
+public sealed partial class LiveCombat
+{
+    /// <summary>So many good things at work at the end of a fight make it count for Slow Hourglass.</summary>
+    private const int Several = 3;
+    private GiftPowers? _gifts; private GeneralPowers? _giftsWith;
+    /// <summary>What the birthright of this life changes beside its skills.</summary>
+    public GiftPowers Gifts { get { if (_gifts is null || _giftsWith != Powers) _gifts = new(Life, _way, _giftsWith = Powers); return _gifts; } }
+
+    private readonly HashSet<Foe> _shotDown = [];
+    private double _piercedAt = double.NaN;
+    private int _goodAtEnd;
+
+    // ---- Steady Hands ------------------------------------------------------------------------------------------
+
+    /// <summary>A shot begins. Awakened, the first one since its bearer came to a stop goes through armor.</summary>
+    private bool GiftPierces() { if (_piercedAt == _stoodSince || !Gifts.ShotIgnoresArmor(StillSeconds, true)) return false; _piercedAt = _stoodSince; return true; }
+
+    /// <summary>A shot has landed, or a blow by hand.</summary>
+    private void GiftShot(Foe foe, Swing swing) { if (Mirrors || !swing.Shot || !Holds("steady_hands")) return; PracticeGift(); if (!foe.Alive) _shotDown.Add(foe); }
+
+    // ---- Thick Blood -------------------------------------------------------------------------------------------
+
+    private double GiftSuffers(string effect, double damage) { var left = Gifts.Suffers(effect, damage, double.PositiveInfinity); if (left < damage) GiftStirs(); return left; }
+    /// <summary>What a bleed can still take, once shields have had their part.</summary>
+    private double GiftLeaves(string effect, double damage) => effect == "bleed" && GiftAwake && Holds("thick_blood") ? Math.Min(damage, Math.Max(0, Life.Hp - _c.Birthrights["thick_blood"].AwakenedValues["healthLeft"])) : damage;
+    /// <summary>A bleed or a poison is over, and the player stands. One foe counts once in a fight for each of the two.</summary>
+    private void GiftOutlived() { PracticeGift(); GiftDid("thick_blood"); }
+
+    // ---- Iron Gut ----------------------------------------------------------------------------------------------
+
+    /// <summary>How something can be used. With an Iron Gut raw meat is a plain meal.</summary>
+    public UseDef? UseOf(string id) => _c.Materials[id] is var m && m.Use is { } use ? use : Gifts.EatsRaw(m) ? new UseDef { Meal = Spec.Food.Helps[m.Kind], Strength = Spec.Food.Share, OnlyInPeace = true } : null;
+    private void EatsRaw(string meat) { Gifts.Eats(_c.Materials[meat]); if (Mirrors) return; PracticeGift(); GiftDid("iron_gut", meat); GiftStirred?.Invoke("iron_gut"); }
+    /// <summary>What is left of a hit of this nature for whoever ate a monster that hurts the same way.</summary>
+    private double GiftResists(IReadOnlyCollection<string> tags) => Life.Birthright is null ? 1 : 1 - Gifts.Resists(Birthrights.DamageType(tags));
+
+    // ---- Slow Hourglass ----------------------------------------------------------------------------------------
+
+    /// <summary>For how many seconds something good lasts on the player.</summary>
+    private double Lasts(double seconds) => Gifts.Keeps(seconds);
+    /// <summary>How long a battle cry of this player lasts on those who fight beside them.</summary>
+    public double CryGives => Gifts.Gives(Live.BattleCryLastsSeconds);
+    /// <summary>The good things at work on the player that will end by themselves: a cry, shields, a potion, a skill that a hit has woken, and a meal.</summary>
+    public int GoodEffects => (CrySecondsLeft > 0 ? 1 : 0) + (ShieldSecondsLeft > 0 ? 1 : 0) + (WardLeft > 0 ? 1 : 0) + (Boost is not null ? 1 : 0) + _woken.Values.Count(until => until > Time) + (Life.Meal is not null ? 1 : 0);
+
+    /// <summary>A foe falls or is let go. The last of them ends the fight, and what is at work then counts.</summary>
+    private void GiftSees() => _goodAtEnd = GoodEffects;
+
+    /// <summary>The fight is won against these foes.</summary>
+    private void GiftWon(IReadOnlyList<Foe> foes)
+    {
+        if (Holds("slow_hourglass") && _goodAtEnd >= Several) { PracticeGift(); GiftDid("slow_hourglass", foe: foes.MaxBy(f => f.Level)); }
+        if (_result.HitBy.Count == 0) foreach (var foe in _shotDown.Where(foes.Contains)) GiftDid("steady_hands", foe: foe);
+    }
+
+    private void KeepMoreGifts(Keeper k) { k.All(_shotDown, k.Who); _piercedAt = k.It(_piercedAt); _goodAtEnd = k.It(_goodAtEnd); }
+}

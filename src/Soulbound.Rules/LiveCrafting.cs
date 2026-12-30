@@ -186,7 +186,7 @@ public sealed partial class LiveCombat
     {
         if (use.Boost == "smoke") foreach (var foe in near) { _lost[foe] = Time + use.Lasts; foe.NextAttack = Math.Max(foe.NextAttack, Time + use.Lasts); }
         else if (use.Boost == "sleep") { DoesHarm(); if (near.Count > 0) Inflict(near[0], "sleep", longer: use.Lasts / Status.Effects["sleep"].Seconds); }
-        else { _boost = use.Boost; _boostBy = use.Strength * helps; _boostUntil = Time + use.Lasts; }
+        else { _boost = use.Boost; _boostBy = use.Strength * helps; _boostUntil = Time + Lasts(use.Lasts); }
     }
 
     private void AdvanceBoosts(double seconds)

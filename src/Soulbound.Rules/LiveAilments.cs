@@ -93,7 +93,7 @@ public sealed partial class LiveCombat
     private CreatureInflicts? Leaves(Foe foe, bool melee) => _c.Config.Assumed.LiveCreatures.Inflicts.GetValueOrDefault(foe.Def.Id) is { } i && !(melee && i.OnlySpells) ? i : null;
 
     /// <summary>A shield of this power takes what comes, for a while. A new one replaces the old if it holds more.</summary>
-    public void RaiseWard(double power) { var holds = power * Status.ShieldPerPower * LifeEngine.Derive(Life).AttackScalar; if (holds >= WardLeft) { _wardLeft = holds; _wardUntil = Time + Status.ShieldSeconds; } }
+    public void RaiseWard(double power) { var holds = power * Status.ShieldPerPower * LifeEngine.Derive(Life).AttackScalar; if (holds >= WardLeft) { _wardLeft = holds; _wardUntil = Time + Lasts(Status.ShieldSeconds); } }
     public double WardLeft => Time < _wardUntil ? _wardLeft : 0;
     private double WardTakes(double damage) { var taken = Math.Min(damage, WardLeft); if (taken > 0) _wardLeft -= taken; return taken; }
 
@@ -135,9 +135,9 @@ public sealed partial class LiveCombat
     private void Linger(string id, double power, Foe? by)
     {
         var stats = LifeEngine.Derive(Life); var damage = Formulas.Damage(Spec.Combat, power, by?.Lf ?? 1, Formulas.Mitigation(Spec.Combat, stats.Armor + BoostOf("armor") * stats.AttackScalar, stats.LevelFactor)) * Variance();
-        damage = Resisted(damage, by, TagsOf(id), !Status.Effects[id].Physical); if (NothingHurts) return;
+        damage = GiftSuffers(id, Resisted(damage, by, TagsOf(id), !Status.Effects[id].Physical)); if (NothingHurts) return;
         damage -= WardTakes(damage); _meldedUntil = 0; Wake();
-        Life.Hp = Math.Max(!InFight || by is not null && KeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); ThrownOff(); Harmed?.Invoke(null, id, damage);
+        damage = GiftLeaves(id, damage); Life.Hp = Math.Max(!InFight || by is not null && KeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); ThrownOff(); Harmed?.Invoke(null, id, damage);
         if (!InFight) return;
         _lastBlow = Time; _result.DamageTaken += damage; if (id == "burn") _result.FireDamage += damage; if (id == "poison") _result.PoisonDamage += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         if (Fallen) Falls(by);

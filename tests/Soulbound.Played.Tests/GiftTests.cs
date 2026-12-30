@@ -119,4 +119,24 @@ public class GiftTests
         var region = new PlayedRegion(Given.Content, Given.Map with { Creatures = [] }, 1); var life = Awake(region, "momentum"); life.GiftRecord.Awakened = false; life.GiftRecord.Done = 10; var told = new List<Event>(); region.Told += (_, e) => told.Add(e); var who = region.Join("New", life, Given.Map.Start); Pass(region, who, 0.5);
         Assert.True(who.Fight.GiftAwake); Assert.Contains(told, e => e.Kind == EventKind.Life); Assert.Single(told, e => e.Kind == EventKind.Said && (Rules.Said)(int)e.B == Rules.Said.Awoke);
     }
+
+    // ---- fights and body ----------------------------------------------------------------
+
+    [Theory, InlineData("iron_gut", true), InlineData("momentum", false)]
+    public void RawMeatIsAMealOnlyForAnIronGut(string gift, bool eats)
+    {
+        var region = new PlayedRegion(Given.Content, Given.Boar.On(Given.Map), 1); var life = Awake(region, gift, false); life.Belongings!.Goods["boar_meat"] = 1; var who = region.Join("Hungry", life, region.Beasts[0].At + new Vector2(0, -40)); Pass(region, who, 0.5, new Input(1, Press.Take, region.Now + 0.03) { Skill = "boar_meat" });
+        Assert.Equal((eats ? 0 : 1, eats), (life.Belongings.Goods.GetValueOrDefault("boar_meat"), life.Meal is not null)); Assert.Equal(eats ? 1 : 0, who.Fight.Awakening.Done);
+    }
+
+    [Theory, InlineData(true, 1.3), InlineData(false, 1)]
+    public void ACryOfASlowHourglassLastsLongerOnTheOthersOnceItIsAwake(bool awake, double longer)
+    {
+        double Heard(string gift, bool on)
+        {
+            var (region, boar, who) = WithBoar(gift, on); who.Life.Skills["battle_cry"] = new SkillState { Id = "battle_cry" }; var other = region.Join("Friend", region.NewLife("human"), who.At + new Vector2(1, 0)); who.Do(() => { who.Fight.Engage(boar.Foe); who.Fight.FillWill(); });
+            boar.Mind.Provoke(who); for (var i = 0; i < 6; i++) { region.Step(); who.Stands(region.Now, i == 2 ? [new Input(1, Press.Skill, region.Now) { Skill = "battle_cry" }] : []); other.Stands(region.Now, []); } return other.Fight.CrySecondsLeft + 6 * PlayedRegion.Seconds;
+        }
+        var plain = Heard("momentum", false); Assert.True(plain > 1); var cry = Given.Content.Config.Assumed.LiveCombat.BattleCryLastsSeconds; Assert.InRange(Heard("slow_hourglass", awake) - plain, (longer - 1) * cry - 0.01, (longer - 1) * cry + 0.01);
+    }
 }
