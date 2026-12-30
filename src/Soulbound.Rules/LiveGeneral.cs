@@ -30,7 +30,7 @@ public sealed partial class LiveCombat
     /// </summary>
     private void LearnsToday(string id)
     {
-        if (Mirrors || Asleep(id) || !Life.Skills.ContainsKey(id) || _c.Skills[id].Category is not ("passive" or "resistance" or "sense")) return;
+        if (Mirrors || Asleep(id) || !Life.Skills.ContainsKey(id) || _c.Skills[id].Category is not ("passive" or "resistance" or "sense" or "social")) return;
         var day = Today; if (Life.LearnedOn.TryGetValue(id, out var last) && last >= day) return;
         Life.LearnedOn[id] = day; LifeEngine.Practice(Life, id, Spec.Mastery.PassivePerDay);
     }
@@ -98,7 +98,7 @@ public sealed partial class LiveCombat
     /// <summary>The chance that a blow is critical, and whether it surely is.</summary>
     private double CritChance(bool ranged, bool weakSpot)
     {
-        var first = ranged && _result.RangedHits == 1; var chance = Powers.CritChance(Spec.Critical.Chance, ranged, first, StillSeconds, weakSpot);
+        var first = ranged && _result.RangedHits == 1; var chance = Gifts.CritChance(Spec.Critical.Chance, ranged, first, StillSeconds, weakSpot);
         if (ranged) Practised(s => first && s.FirstShotCrits || s.Aims is { } a && StillSeconds >= a.AfterSeconds);
         return chance;
     }
@@ -114,7 +114,7 @@ public sealed partial class LiveCombat
         var fx = _c.Config.Assumed.SkillEffects; bool Has(string id) => LifeEngine.IsActive(Life, id); var before = 1.0;
         if (tags.Contains("fire") && Has("fire_resistance")) before *= 1 - fx.FireResistanceReduction; if (tags.Contains("ice") && Has("cold_resistance")) before *= 1 - fx.ColdResistanceReduction;
         var left = Math.Min(damage * before, Powers.Struck(damage, tags, spell, !spell, by?.Def.Tier).Damage);
-        Practised(s => s.Resists is { } r && r.Tags.Any(tags.Contains)); return left * Titles.DamageTaken(Life, tags, breath);
+        Practised(s => s.Resists is { } r && r.Tags.Any(tags.Contains)); return left * Titles.DamageTaken(Life, tags, breath) * GiftResists(tags);
     }
 
     /// <summary>What reaches the body of a blow: the part that is a plain blow, and the part that is of the foe's own nature. Few foes strike with both; of most the whole blow is of their nature.</summary>
@@ -137,9 +137,9 @@ public sealed partial class LiveCombat
     private bool _hurtInEarnest, _nearlyBeaten;
 
     /// <summary>What a hit with these tags wakes in the body.</summary>
-    private void Wakens(IReadOnlyCollection<string> tags) { foreach (var s in Powers.Skills.Where(s => s.After is { } a && tags.Contains(a.Tag)).ToList()) { var had = _woken.GetValueOrDefault(s.Id); _woken[s.Id] = Time + s.After!.Seconds; if (_woken[s.Id] - had >= 1) SkillStirred?.Invoke(s.Id); } Practised(s => s.After is { } a && tags.Contains(a.Tag)); }
+    private void Wakens(IReadOnlyCollection<string> tags) { foreach (var s in Powers.Skills.Where(s => s.After is { } a && tags.Contains(a.Tag)).ToList()) { var had = _woken.GetValueOrDefault(s.Id); _woken[s.Id] = Time + Lasts(s.After!.Seconds); if (_woken[s.Id] - had >= 1) SkillStirred?.Invoke(s.Id); } Practised(s => s.After is { } a && tags.Contains(a.Tag)); }
     /// <summary>The server says that a skill has stirred. If a hit wakes it, it is awake here too.</summary>
-    private void WokeToo(string id) { if (General.ById.TryGetValue(id, out var s) && s.After is { } a) _woken[id] = Time + a.Seconds; }
+    private void WokeToo(string id) { if (General.ById.TryGetValue(id, out var s) && s.After is { } a) _woken[id] = Time + Lasts(a.Seconds); }
 
     /// <summary>A small hit that heals instead. False if it hurts like any other.</summary>
     /// <param name="hit">All that it would take, its lasting harm included.</param>
@@ -161,7 +161,7 @@ public sealed partial class LiveCombat
     public bool NothingHurts => Time < _nothingHurtsUntil;
 
     /// <summary>For how much of its time an effect holds the player. 0: it never begins.</summary>
-    private double Lasting(string effect, Foe? by) { string[] tags = [effect, .. TagsOf(effect), .. by?.Def.Tags ?? []]; var lasts = Powers.Lasts(effect, tags, by?.Def.Tier); Practised(s => s.Shortens.Keys.Any(tags.Contains)); return lasts; }
+    private double Lasting(string effect, Foe? by) { string[] tags = [effect, .. TagsOf(effect), .. by?.Def.Tags ?? []]; var lasts = Gifts.Lasts(effect, tags, by?.Def.Tier); Practised(s => s.Shortens.Keys.Any(tags.Contains)); return lasts; }
 
     /// <summary>Effects that ended while the player stood, for the deeds that ask to have outlived some. One foe counts once in a fight for each deed.</summary>
     private void Outlives()
@@ -169,11 +169,11 @@ public sealed partial class LiveCombat
         if (Mirrors || _enduring.Count == 0 && _own.Running.Count == 0) return;
         foreach (var (id, by) in _enduring.Where(e => !_own.Running.ContainsKey(e.Key)).ToList())
         {
-            _enduring.Remove(id); if (Fallen || by is null) continue;
-            if (id == "bleed") Once(1, LiveCounters.BleedsSurvived); if (id == "sleep") Once(2, LiveCounters.SleepsWokenFrom); if (id is "sleep" or "fear") Once(4, LiveCounters.MindEffectsResisted);
-            void Once(int bit, string deed) { var had = _outlived.GetValueOrDefault(by); if ((had & bit) != 0) return; _outlived[by] = had | bit; Life.Bump(deed); }
+            _enduring.Remove(id); if (Fallen || by is null) continue; int had;
+            if (id is "bleed" or "poison" && Holds("thick_blood") && ((had = _outlived.GetValueOrDefault(by)) & (id == "bleed" ? 8 : 16)) == 0) { _outlived[by] = had | (id == "bleed" ? 8 : 16); GiftOutlived(); } if (id == "bleed") Once(1, LiveCounters.BleedsSurvived); if (id == "sleep") Once(2, LiveCounters.SleepsWokenFrom); if (id is "sleep" or "fear") Once(4, LiveCounters.MindEffectsResisted);
+            void Once(int bit, string deed) { var was = _outlived.GetValueOrDefault(by); if ((was & bit) != 0) return; _outlived[by] = was | bit; Life.Bump(deed); }
         }
-        foreach (var (id, it) in _own.Running) if (id is "bleed" or "sleep" or "fear") _enduring[id] = it.By;
+        foreach (var (id, it) in _own.Running) if (id is "bleed" or "poison" or "sleep" or "fear") _enduring[id] = it.By;
     }
 
     /// <summary>The land struck, and the player lives.</summary>

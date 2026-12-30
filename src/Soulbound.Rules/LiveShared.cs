@@ -148,7 +148,7 @@ public sealed partial class LiveCombat
         switch (what)
         {
             case Said.Skill: WokeToo(id); SkillStirred?.Invoke(id); break;
-            case Said.Gift: GiftStirred?.Invoke(id); break;
+            case Said.Gift: if (id == "loaded_dice") RolledThere(); GiftStirred?.Invoke(id); break;
             case Said.Effect: Struck?.Invoke(foe, id); break;
             case Said.Harm: Harmed?.Invoke(foe, id, amount); break;
             case Said.Healed: Healed?.Invoke(amount); break;
@@ -187,7 +187,8 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Another player's cry gives this one heart as well. Two never add up: the stronger counts.</summary>
-    public void Heartened(string cry) { if (!Fallen) Lifts(cry); }
+    /// <param name="given">How long the one who cried out makes it last (<see cref="CryGives"/>).</param>
+    public void Heartened(string cry = BattleCry, double given = 0) { if (!Fallen) Lifts(cry, given); }
 }
 
 /// <summary>How a player is, as far as their own game has to know at once.</summary>

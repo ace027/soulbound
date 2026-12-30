@@ -327,6 +327,16 @@ public class SkillTests
         var effects = Given.Content.Config.Spec.Status.Effects.Keys.ToList(); Assert.True(effects.Count < 16); var some = new[] { effects[0], effects[^1] }; var (ails, shaken) = Suffering.Read(Given.Content, Suffering.Of(Given.Content, some, true)); Assert.Equal(some, ails); Assert.True(shaken);
     }
 
+    /// <summary>Most of it is rare, so each part has a sign that says whether it comes. No two may have the same sign, and all may come at once.</summary>
+    [Fact]
+    public void EverythingRareAboutAPlayerTravelsAloneAndAllAtOnce()
+    {
+        var region = new PlayedRegion(Given.Content, Given.Map, 1); region.Join("One", region.NewLife("human")); region.Step(); var none = new Own(3, 1.5f, 1, 6);
+        Own[] parts = [none with { Cry = 1 }, none with { Shield = 2 }, none with { Ward = 3 }, none with { Borrowed = 4 }, none with { Answers = 5 }, none with { Courts = (2, 0.5f) }, none with { Mount = 6 }, none with { Surge = 7 }, none with { Imbued = 8 }, none with { Stance = "iron_stance" }];
+        var all = none with { Cry = 1, Shield = 2, Ward = 3, Borrowed = 4, Answers = 5, Courts = (2, 0.5f), Mount = 6, Surge = 7, Imbued = 8, Stance = "iron_stance" };
+        foreach (var own in (Own[])[none, .. parts, all]) Assert.True(Packets.Read(Packets.State(5, Sight.Of(region), own, [], out _), (_, r) => { r.ReadUInt32(); Assert.Equal(own, Packets.ReadState(r).Own); }));
+    }
+
     [Fact]
     public void TheServerCountsTheSwingThePlayerSaw()
     {

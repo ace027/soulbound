@@ -99,6 +99,39 @@
       "target": "single"
     },
     {
+      "id": "intimidation",
+      "number": 64,
+      "tier": "basic",
+      "category": "social",
+      "system": "will",
+      "tags": [
+        "cruelty"
+      ],
+      "unlock": [
+        {
+          "counter": "people_threatened",
+          "gte": 15
+        }
+      ],
+      "source": "designer",
+      "target": "area",
+      "power": 1.8
+    },
+    {
+      "id": "dread_aura",
+      "number": 125,
+      "tier": "advanced",
+      "category": "social",
+      "system": "will",
+      "tags": [
+        "cruelty"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "area",
+      "power": 1.8
+    },
+    {
       "id": "shield_bash",
       "number": 18,
       "tier": "basic",

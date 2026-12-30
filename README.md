@@ -315,6 +315,15 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **Pathfinding** shows points without a name. It never shows a lair, a rift, a secret, the one spot of something rare, or a way that leads to one.
 - **Wild food** is one plain meal, once an in-game day. It can't be sold, and no recipe uses it. An in-game day counts as lived off the land when everything eaten on it was found or cooked by the player. Bodies that never eat can't earn Foraging.
 
+**Connected: skills for people (8).** Haggle, Persuasion, Intimidation, Charm, Deception, Silver Tongue, Dread Aura and Merchant Prince, in `LivePeople.cs`, with their numbers in `assumed.people`.
+
+- **A trade** is anything of at least 5 coin that is bought, sold or mended. Each kind of thing counts once in an in-game day, and ten at most. Whoever haggles pays less. What merchants pay stays the same for everybody.
+- **Requests, lies and threats** that worked count five a day each. A lie or a threat works toward the skill once a day for each person. After a no, Persuasion allows a second try on the same day, in another manner, but neither before nor after a lie or a threat.
+- **Friends** count once in a life each. Charm makes what people like somebody for count a quarter more, and does nothing about what they hold against them. Opinions are whole points, so a tenth would do nothing; that is why the most of its tier doesn't bind it.
+- **A shout** (Intimidation) makes lesser foes run for 2 s, each once in a fight, and none above the player's level. Dread Aura does it for 1 s to lesser and common foes that come within 5 m. The shout stays on the bar.
+- **Words in a fight** (Silver Tongue): two seconds of talk to a foe within 10 m that nobody has hurt. If it listens, it kneels and waits for the player's word, as a beaten one does. Never bosses, Champions, bounty patrols or townspeople, one in a fight, and one in 100 s.
+- **Merchant Prince** haggles better. The shop and the caravan come with the players' market.
+
 **What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
 
 **Learning.** A skill that works by itself gains 25 points for each in-game day of its own play in which it was of use (`passivePerDay`), beside 0.4 for each use. It was of use when:
@@ -345,6 +354,11 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 | Weather Sense | the weather changed on the way |
 | Pathfinding | a place was found that it had shown |
 | Foraging | food was found |
+| Haggle, Merchant Prince | something was bought or mended for less |
+| Persuasion, Silver Tongue | a request worked, or a foe was talked to in a fight |
+| Deception | a lie worked |
+| Intimidation, Dread Aura | a threat worked, or a foe of about the player's own level was frightened |
+| Charm | somebody got a reason to like the player: a talk, a gift |
 
 What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
 

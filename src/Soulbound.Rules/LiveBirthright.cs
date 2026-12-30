@@ -1,7 +1,10 @@
 namespace Soulbound.Rules;
 
 /// <summary>What pressing the birthright button would do right now.</summary>
-public enum GiftUse { None, NotReady, NoTarget, Mark, Duel, SetAnchor, ReturnToAnchor, Blink, Swap, Rewind }
+public enum GiftUse { None, NotReady, NoTarget, Mark, Duel, SetAnchor, ReturnToAnchor, Blink, Swap, Rewind, Hands, Dice }
+
+/// <summary>What Loaded Dice wait for.</summary>
+public enum LuckFor { Nothing, Hit, Drop, Tame }
 
 /// <summary>
 /// The birthright in a played fight. Every number comes from birthrights.json or assumed.birthrights.
@@ -61,7 +64,7 @@ public sealed partial class LiveCombat
             "grudgebearer" => _lastStriker is { Alive: true } ? GiftUse.Mark : GiftUse.NoTarget,
             "duelists_call" => alive ? GiftUse.Duel : GiftUse.NoTarget,
             "swap" => alive ? GiftUse.Swap : GiftUse.NoTarget,
-            "anchor_point" => GiftUse.SetAnchor, "blink" => GiftUse.Blink, "rewind" => GiftUse.Rewind,
+            "anchor_point" => GiftUse.SetAnchor, "blink" => GiftUse.Blink, "rewind" => GiftUse.Rewind, "hundred_hands" => GiftUse.Hands, "loaded_dice" => Gifts.UsesLeft > 0 ? GiftUse.Dice : GiftUse.NotReady,
             _ => GiftUse.None,
         };
     }
@@ -77,9 +80,11 @@ public sealed partial class LiveCombat
             case GiftUse.Duel: Join(target!); _duel = target; _duelUntil = Time + Value("seconds"); _lastBlow = Time; break;
             case GiftUse.SetAnchor: _anchorUntil = Time + _way.MarkSeconds; if (!Mirrors) _way.Marks(); return use;   // the wait begins once the player has gone back
             case GiftUse.ReturnToAnchor: _anchorUntil = 0; break;
+            case GiftUse.Hands: Gifts.ManyHands(Time); break;
+            case GiftUse.Dice: DiceFor = NextRoll(); return use;   // nothing is used up until the roll comes
             case GiftUse.Rewind: RewindMore(Value("seconds")); Life.Hp = Math.Min(LifeEngine.Derive(Life).MaxHp, HpAgo(Value("seconds"))); _past.Clear(); _pastMore.Clear(); break;
         }
-        var again = Time + Test.CooldownSeconds.GetValueOrDefault(Gift!.Id); if (GiftCharges > 1 && _giftReadyAt > Time) _giftAgainAt = again; else _giftReadyAt = again;
+        var again = Time + Gift!.Values.GetValueOrDefault("waitSeconds", Test.CooldownSeconds.GetValueOrDefault(Gift.Id)); if (GiftCharges > 1 && _giftReadyAt > Time) _giftAgainAt = again; else _giftReadyAt = again;
         GiftMoved(use, target, before); PracticeGift();
         return use;
     }

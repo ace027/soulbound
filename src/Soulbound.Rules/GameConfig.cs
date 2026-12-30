@@ -229,6 +229,7 @@ public sealed class AssumedConfig
     public LiveCreaturesAssumed LiveCreatures { get; set; } = new();
     public SensesAssumed Senses { get; set; } = new();
     public WaysAssumed Ways { get; set; } = new();
+    public PeopleAssumed People { get; set; } = new();
     public LiveDangersAssumed LiveDangers { get; set; } = new();
     public XpAssumed Xp { get; set; } = new();
     public PacingAssumed Pacing { get; set; } = new();

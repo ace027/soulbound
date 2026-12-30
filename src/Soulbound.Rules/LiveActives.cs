@@ -135,7 +135,7 @@ public sealed partial class LiveCombat
             if (war && !Mirrors && GeneralSkills.Cows(War, f, Life.LifeLevel, true)) Inflict(f, War.Frightens!.Status, seconds: War.Frightens.Seconds);
         }
     }
-    private void Lifts(string id) { if (id == WarCry) _warUntil = Math.Max(_warUntil, Time + CryLasts(id)); else _cryUntil = Math.Max(_cryUntil, Time + CryLasts(id)); }
+    private void Lifts(string id, double given = 0) { var until = Time + Gifts.Keeps(CryLasts(id), given); if (id == WarCry) _warUntil = Math.Max(_warUntil, until); else _cryUntil = Math.Max(_cryUntil, until); }
     /// <summary>Whether a cry also reaches those who aren't fighting yet, and would.</summary>
     public static bool Provokes(string id) => id == Taunt;
     /// <summary>What the strongest cry that the player hears adds.</summary>

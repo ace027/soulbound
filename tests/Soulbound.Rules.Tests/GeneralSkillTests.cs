@@ -39,7 +39,7 @@ public class GeneralSkillTests
         Assert.Equal(["iron_stomach", "lie_sense", "climbing", "language_study", "performance", "scholarship", "polyglot", "chronicler", "kingmaker", "dungeon_heart"], C.GeneralSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id));
         string[] uncounted = ["iron_stomach", "disease_resistance", "spell_focus", "mana_recovery", "elemental_affinity",
             "lie_sense", "climbing", 
-            "haggle", "persuasion", "intimidation", "charm", "deception", "leadership", "language_study", "performance", "scholarship", "first_aid",
+            "leadership", "language_study", "performance", "scholarship", "first_aid",
             "mimic", "blood_pact", "last_stand", "pacifists_grace", "reapers_mark", "shadow_puppeteer", "oathkeeper", "ghost_walk", "living_armory", "beast_tongue", "soul_sight", "pack_leader", "shapeshifter", "mirror_soul", "chronicler", "kingmaker", "golden_touch", "wraith_form", "lifebinder", "gamblers_luck", "weapon_saint", "iron_ascetic", "witchfire", "nightmare", "dungeon_heart", "many_faces", "spirit_bond"];
         Assert.Equal(uncounted, C.GeneralSkills.Skills.Where(s => s.Deed is not null).Select(s => s.Id));
     }
@@ -351,7 +351,7 @@ public class GeneralSkillTests
         Assert.Equal((ask + 10, lie, threat), (Chance(With("persuasion"), "plain"), Chance(With("persuasion"), "lie"), Chance(With("persuasion"), "threaten"))); Assert.Equal(ask + 20, Chance(Grown("persuasion", "silver_tongue"), "plain"));
         Assert.Equal((ask, lie + 10), (Chance(With("deception"), "plain"), Chance(With("deception"), "lie"))); Assert.Equal((threat + 10, threat + 20), (Chance(With("intimidation"), "threaten"), Chance(Grown("intimidation", "dread_aura"), "threaten")));
         Assert.Equal((false, true, true, false), (plain.Now.AsksAgain, With("persuasion").Now.AsksAgain, With("silver_tongue").Now.AsksAgain, With("deception").Now.AsksAgain));
-        Assert.Equal(C.People.Rules.Request.Highest, People.Chance(plain.Life, who, small, C.People.Manners[0], 1000)); Assert.Equal((1, 1.1), (plain.Now.Trust, With("charm").Now.Trust));
+        Assert.Equal(C.People.Rules.Request.Highest, People.Chance(plain.Life, who, small, C.People.Manners[0], 1000)); Assert.Equal((1, 1.25), (plain.Now.Trust, With("charm").Now.Trust));
     }
 
     [Fact]

@@ -108,6 +108,29 @@ public partial class Main
             }
             else Check($"the war cry of another lifts them too: {_fight.CrySecondsLeft:0.0} s", await Until(() => _fight.CrySecondsLeft > 5, 140));
         }
+        else if (asked == "beasts")
+        {
+            // The birthright of this test lets boars leave them alone, so nobody has to sneak. Each of them can still refuse.
+            var asks = 0; var refused = new HashSet<string>();
+            while (!_fight.Pack.All.Any() && asks < 6 && _creatures.Where(c => c.Kind.Id == "dire_boar" && c.Foe is { Alive: true, Who: var who } && (who is null || !refused.Contains(who))).MinBy(Gap) is { } boar)
+            {
+                asks++; for (var i = 0; i < 6 && !(Gap(boar) < 2.4f && _hud.Offered == Word("beast.feed_wild", Named(boar.Kind.Id))); i++) await Walk(boar.Position, boar.Kind.Bulk + 1.4f, 60); var name = boar.Foe.Who; if (asks == 1) Check($"food can be offered: {_hud.Offered}", name is not null && _hud.Offered == Word("beast.feed_wild", Named(boar.Kind.Id)));
+                var had = Has("boar_meat"); await Once(new Intent { Use = true }); var eats = await Until(() => _fight.Courting == boar.Foe); await Wait(1); Check($"it eats from the hand: {_fight.CourtShare * 100:0}%, {had} pieces of meat, then {Has("boar_meat")}", eats && Has("boar_meat") == had - 1);
+                await Until(() => _fight.Courting is null, 64); await Wait(0.5); if (!_fight.Pack.All.Any()) { refused.Add(name ?? ""); GD.Print($"it would not, after {asks}"); } else Check("it follows, and no longer stands there", _fight.Pack.All.Single().Who == name && !boar.Visible);
+            }
+            if (_fight.Pack.Companions.FirstOrDefault() is not { } mine) { Check("one of them follows", false); return; }
+            PetSeen? Pet() => Mine(_fight.Pack.Companions[0]); await Until(() => Pet() is not null, 3); await Walk(_player.Position + new Vector3(8, 0, 0), 0.5f, 6); await Wait(2); Check($"it walks along, {Pet()?.Position.DistanceTo(_player.Position):0.0} m away", Pet()?.Position.DistanceTo(_player.Position) < 5);
+            await Once(new Intent { Beasts = true }); Check("its page opens", _tending is not null); if (_tending is null) return; Check($"it can do: {string.Join(", ", _tending.Choices.Where(c => !c.Value.Disabled).Select(c => c.Key))}", _tending.Choices.ContainsKey("saddle.0"));
+            Press(_tending.Choices.GetValueOrDefault("saddle.0"), "saddle"); Check("it becomes the mount, and walks along no more", await Until(() => _fight.Pack.Mount is not null && !_fight.Pack.Companions.Any()) && await Until(() => _pets.Count == 0)); CloseBeasts();
+            await Once(new Intent { Ride = true }); Check("called, it comes", await Until(() => _steed is not null) && !_fight.Riding); Check("and carries them", await Until(() => _fight.Riding, 6)); var from = _player.Position; var start = _link!.Time; _errand = () => new Intent { Move = Vector3.Back, Aim = _camera.Forward }; await Wait(2); var fast = _player.Speed;
+            await Walk(from, 1.5f, 6); Check($"at {fast:0.0} m/s, without being put back", Math.Abs(fast - _fight.RideSpeed) < 0.5 && _fight.Riding); await Wait(3); await Once(new Intent { Attack = true }); Check("a blow gets off first", await Until(() => !_fight.Riding) && await Until(() => _steed is null, 5));
+            await Once(new Intent { Beasts = true }); if (_tending is null) { Check("the page opens again", false); return; } Press(_tending.Choices.GetValueOrDefault("release.mount") ?? _tending.Choices.FirstOrDefault(c => c.Key.StartsWith("release")).Value, "release"); Press(_tending?.Choices.FirstOrDefault(c => c.Key.StartsWith("release")).Value, "release, sure"); Check("let go, it is gone", await Until(() => !_fight.Pack.All.Any()) && await Until(() => _tending is null));
+        }
+        else if (asked == "watch")
+        {
+            var pet = await Until(() => _pets.Values.Any(p => p.Told.Place != PetView.Mount), 330); Check("they see somebody's beast walk along", pet); Check("it is the other's, not theirs", !_fight.Pack.All.Any() && _pets.Keys.All(k => k.Owner != _link!.You));
+            Check("and then the other on its back", await Until(() => _partners.Values.Any(p => p.Saddle > 0), 60)); await Wait(1); Check($"who sits {_partners.Values.Max(p => p.Seat):0.0} m up", _partners.Values.Any(p => p.Seat > 0.5f)); Check("and gets off", await Until(() => _pets.Count == 0 && _partners.Values.All(p => p.Saddle == 0), 60));
+        }
         else if (asked == "runes")
         {
             var bench = _stations.All.Where(s => s.Id == Crafting.Workbench).MinBy(s => s.At.DistanceTo(_player.Position))!; Check("they walk to the workbench", await Walk(bench.At, 1.8f)); await Once(new Intent { Use = true }); Press(_craft?.Carve, "the way to the page"); Check("its page opens", _carve is not null && _craft is null); if (_carve is null) return;

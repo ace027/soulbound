@@ -62,7 +62,7 @@ public sealed partial class LiveCombat
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
     public bool Shaken(Foe foe) => foe.ShakenUntil > FoesTime;
 
-    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || IsFlare(id) || LeavesTrail(id) || IsStance(id) || IsCry(id) || id is TacticalRetreat or GustStep or ManaShield or ShadowMeld;
+    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || IsFlare(id) || LeavesTrail(id) || IsStance(id) || IsCry(id) || IsShout(id) || id is TacticalRetreat or GustStep or ManaShield or ShadowMeld;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
     private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee"));
     public double WillCost(string id) => PriceOfWill(id);
@@ -86,16 +86,18 @@ public sealed partial class LiveCombat
         if (LeavesTrail(id)) return LayTrail(id, charge);
         if (FormOf(id) is { } form) return StartForm(form, reached);
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
-        // A cry shakes those already fighting. It never wakes anyone.
-        var foes = reached.Where(f => f.Alive && (id == Taunt ? Tauntable(f) : !IsCry(id) || _foes.Contains(f))).ToList();
+        // A cry shakes those already fighting. It never wakes anyone. A shout is for whoever would attack, and works on each of them once.
+        var shout = IsShout(id);
+        var foes = reached.Where(f => f.Alive && (id == Taunt ? Tauntable(f) : !IsCry(id) || _foes.Contains(f)) && (!shout || Cows(id, f))).ToList();
         if (foes.Count == 0) return SkillUse.NoTarget;
         if (charge is null && !CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
         DoesHarm(); LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; BeginBlow(); var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart;
-        var strikes = !IsCry(id) && !IsFlare(id); var sooner = charge is null && strikes && !IsSpell(id) && _way.FreeSwift() ? 1 - (_c.Will.Intents["swift"].Sooner) : 1; if (sooner < 1) GiftStirred?.Invoke("momentum");
-        var seconds = (IsCry(id) ? Live.BattleCrySeconds : StrikeSeconds(id)) * sooner / _own.Acts(Status);
+        var strikes = !IsCry(id) && !shout && !IsFlare(id); var sooner = charge is null && strikes && !IsSpell(id) && _way.FreeSwift() ? 1 - (_c.Will.Intents["swift"].Sooner) : 1; if (sooner < 1) GiftStirred?.Invoke("momentum");
+        var seconds = (IsCry(id) || shout ? Live.BattleCrySeconds : StrikeSeconds(id)) * sooner / _own.Acts(Status);
         _busyUntil = Time + seconds;
         if (IsCry(id)) { Cries(id, foes); CountUse(id); }
+        else if (shout) Shouts(id, foes);
         else if (IsFlare(id)) Flare(id, foes, times, charge is not null);
         else CurrentTechnique = new Technique(id, seconds) { Times = times, Charge = charge, Sooner = sooner };
         return SkillUse.Started;
@@ -114,7 +116,7 @@ public sealed partial class LiveCombat
         var damage = Deal(foe, power * AtOnce(skill) * critical, 1, physical: !spell, pierces: IgnoresArmor(strike.Id) ? 1 : 0, offFace: offFace, critical: strike.Critical, skilled: spell ? 0 : Skilled); strike.Critical = CriticalBlow;
         Used(strike.Id, fromItem, !foe.Alive); if (spell) SpellTouches(foe, SkillPlans.Of(_c, skill)!, power / skill.Power!.Value, damage); else Inflict(foe, skill, power); if (!spell) { WearWeapon(strike.Seconds); _result.Ranged = false; }
         if (spell) MagicDone(fromItem); if (Staggers(strike.Id)) StrikeThrew = Throw(foe); if (!spell && WillNumbers.Skills.TryGetValue(strike.Id, out var made) && _arts.WillFromArmor(PlanOf(made)) is > 0 and var more) AddWill(more);
-        return damage;
+        return spell ? damage : damage + GiftRepeats(foe, power * AtOnce(skill) * critical, IgnoresArmor(strike.Id) ? 1 : 0);
     }
 
     /// <summary>Light bursts from the player over everyone near.</summary>
@@ -126,7 +128,7 @@ public sealed partial class LiveCombat
     /// <summary>A flare hurt a foe.</summary>
     public event Action<Foe, double>? Flared;
     /// <summary>How far from the player a flare or a cry reaches.</summary>
-    public double ReachOf(string id) => SkillOf(id) switch { BattleCry => Live.BattleCryMeters, WarCry => War.Rallies!.Meters, Taunt => Taunting.Meters, LightFlare => Live.LightFlareMeters, _ => IsFlare(id) ? Grown(id)!.Skill.AreaMeters : 0 };
+    public double ReachOf(string id) => SkillOf(id) switch { BattleCry => Live.BattleCryMeters, WarCry => War.Rallies!.Meters, Taunt => Taunting.Meters, LightFlare => Live.LightFlareMeters, _ => IsFlare(id) ? Grown(id)!.Skill.AreaMeters : Powers.Shout(SkillOf(id))?.Frightens?.Meters ?? 0 };
 
     /// <summary>All the Will the meter holds, for the tests.</summary>
     public void FillWill() => Will = MaxWill;
