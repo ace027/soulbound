@@ -30,7 +30,7 @@ public sealed class LifeMap
         _g = ground; var patch = content.Lands.Rules.Ground.Patch; Home = patch.Land;
         foreach (var p in ground.Places)
         {
-            MarkKind? kind = p.Kind switch { PlaceKind.Haven => MarkKind.Town, PlaceKind.Works or PlaceKind.Wilds => MarkKind.Area, PlaceKind.Dungeon => MarkKind.Dungeon, PlaceKind.Outpost => MarkKind.Outpost, PlaceKind.Wellspring => MarkKind.Wellspring, _ => null };
+            MarkKind? kind = p.Kind switch { PlaceKind.Haven => MarkKind.Town, PlaceKind.Works or PlaceKind.Wilds => MarkKind.Area, PlaceKind.Dungeon or PlaceKind.Knot => MarkKind.Dungeon, PlaceKind.Outpost => MarkKind.Outpost, PlaceKind.Wellspring => MarkKind.Wellspring, _ => null };
             if (p.Kind == PlaceKind.Jetty) continue; if (kind is not { } k) { _hidden.Add(p.Id); continue; } var home = k == MarkKind.Town && p.Land == Home; _marks.Add(new(p.Id, k, p.Land, home ? ground.Home.X : p.X, home ? ground.Home.Z : p.Z));
         }
         var towns = _marks.Where(m => m.Kind is MarkKind.Town or MarkKind.Wellspring).ToDictionary(m => m.Id);

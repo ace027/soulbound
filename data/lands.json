@@ -6,7 +6,7 @@
     "apart": [["ashlands", "frostreach"], ["riftlands", "sunfields"], ["riftlands", "verdant_deep"]],
     "minutesAcross": 10, "largestToSmallest": 4.5, "bridgeCells": 3, "wellspringTier": 5,
     "caveMouths": 3, "caveSystems": 10, "cavesInSystem": [2, 4],
-    "dungeonsAtStart": 3, "dungeonsAtMost": 6,
+    "dungeonsAtStart": 3, "dungeonsAtMost": 6, "dungeonGrowsEveryDays": 7, "brokenCoreLifts": 0.05,
     "rich": 1.5, "poor": 0.5, "aetherVariance": 0.15,
     "generalSkills": 200, "awakeShare": 0.6, "drawCounts": false,
     "bossReturnsAfterDays": 36,
