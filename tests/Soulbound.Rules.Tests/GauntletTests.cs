@@ -194,6 +194,13 @@ public class GauntletTests
     [Fact]
     public void ABoltOfTheDarkIsNotShadowPuppeteer() { var v = Checks.Check(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), Burner()); Assert.Null(v.Existing); Assert.True(Checks.Check(Linked(Spell(Woven("bolt", ("dark", 4, 2)), "basic"), to: "flame_burst"), Burner()).Accepted); }
 
+    /// <summary>But for its power, Dawn Herald is the same burst. It is Mythic, so a Basic idea is a skill of its own, and an Advanced one is Radiant Burst.</summary>
+    [Fact]
+    public void ASmallIdeaDoesNotEndInAMuchRarerSkill()
+    {
+        var sun = Life("human", ("light", 400), ("combat", 200)); Assert.Null(Checks.Check(Spell(Woven("burst", ("light", 4, 2)), "basic"), sun).Existing); Assert.Equal("radiant_burst", Checks.Check(Spell(Woven("burst", ("light", 4, 3))), sun).Existing);
+    }
+
     /// <summary>Ranger deals and moves more as well, but only in the wild.</summary>
     [Fact]
     public void WhenAPassiveWorksIsAPartOfIt() => Assert.True(Checks.Check(Habit("advanced", Bonus("damage"), Bonus("takes_less")), Fighter()).Accepted);
@@ -258,7 +265,8 @@ public class GauntletTests
     [Fact]
     public void AFreeSkillIsRefusedWhateverTheBandSays()
     {
-        var p = new SkillProposal { Name = "Pale Rest", Flavor = "It mends itself.", System = "astral", Tier = "advanced", Weave = Woven("self", ("life", 4, 3)) }; Fails(10, "gives", p, Life("dryad", ("life", 400), ("healing", 300)));
+        var p = new SkillProposal { Name = "Pale Rest", Flavor = "It mends itself.", System = "astral", Tier = "advanced", Weave = Woven("self", ("life", 4, 3)) }; var dryad = Life("dryad", ("life", 400), ("healing", 300)); Assert.True(Checks.Check(p, dryad).Accepted);   // it gives back half of its price at most
+        var c = ContentSet.Load(DataDir); c.RaceSkills.Spirit.CastGivesBack = 9; var v = new Gauntlet(c).Check(p, dryad); Assert.False(v.Accepted); Assert.Equal(10, v.Checks[^1].Number); Assert.Contains("gives", v.Reason);
     }
 
     // ---- asking again ---------------------------------------------------------------------------------------------------

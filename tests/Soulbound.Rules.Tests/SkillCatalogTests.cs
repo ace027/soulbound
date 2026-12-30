@@ -74,6 +74,15 @@ public class SkillCatalogTests
         var catalog = Empty(); catalog.Propose(Veil(), Life(), Start); var again = catalog.Propose(Veil("Ash Veil"), Life("soul_b", "life_9"), Start.AddHours(1)); Assert.Equal((Found.Known, "cinder_veil"), (again.What, again.Skill)); Assert.Single(catalog.Record.Skills); Assert.Equal(["soul_a"], catalog.Credits("cinder_veil")); Assert.Empty(catalog.Open("soul_b"));
     }
 
+    /// <summary>Whether people wrote it or a soul found it, nobody gets it for the idea alone.</summary>
+    [Fact]
+    public void AnIdeaThatEndsInAKnownSkillHandsNothingOver()
+    {
+        var (catalog, id) = Shared(); var before = JsonSerializer.Serialize(catalog.Record); var life = Life("soul_b", "life_9"); var bolt = Veil("Small Flame", "bolt"); bolt.Tier = "basic"; bolt.Weave!.Core = [new() { Aspect = "fire", Count = 3, Energy = 2 }];
+        Assert.Equal((Found.Known, id), catalog.Propose(Veil("Ash Veil"), life, Start.AddDays(3)) is var a ? (a.What, a.Skill) : default); Assert.Equal((Found.Known, "ember_bolt"), catalog.Propose(bolt, life, Start.AddDays(3)) is var b ? (b.What, b.Skill) : default);
+        Assert.Empty(life.Skills); Assert.Equal(before, JsonSerializer.Serialize(catalog.Record)); Assert.NotEmpty(catalog.For(id, Start.AddDays(3))!.Skill.Unlock);
+    }
+
     [Fact]
     public void ALifeFindsThreeAtMostWhateverItsDossierSays()
     {
