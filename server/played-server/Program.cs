@@ -10,7 +10,7 @@ using Soulbound.Server;
 // dotnet run -c Release --project server/played-server -- --port 7777 --seed 1
 // "--gate 7700" opens a gate on that port, so that players have to sign in, see server/accounts/README.md. Its accounts and lives are gone at the end, unless "--database" says where to keep them. With "--database" alone, a gate that runs by itself lets them in, and "--gate-at 7700" tells it who stands where, for the chat.
 // With accounts a soul that has never lived chooses its first life, and every life goes on where it was left. Without them everybody gets a trained test life.
-// "--also gust_step,ember_bolt,bow,blink" gives every test life these skills, first weapon or birthright as well, to try them. "held:ember_bolt" sets that spell into the weapon, "ready:power_strike" gives a skill that is ready to grow, "elf:sprint" gives that to elves alone.
+// "--also gust_step,ember_bolt,bow,blink" gives every test life these skills, first weapon or birthright as well, to try them. "held:ember_bolt" sets that spell into the weapon, "ready:power_strike" gives a skill that is ready to grow, "took:runesmith" lets a life carve runes, "elf:sprint" gives that to elves alone.
 // "--coin 40" gives it coin, and "--at 31,250" lets it begin there: beside the stalls, for example.
 // "--ripe 8" gives everybody at 8 s what the first open form asks for, to see them evolve.
 // "--fell 15" lets everybody fall down dead every 15 s, to see many lives in a short time.

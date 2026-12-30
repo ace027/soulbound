@@ -117,7 +117,7 @@ public sealed partial class LiveCombat
     /// <summary>The spell that heals its own caster has left the hand. Healing magic burns the undead, though it never kills them.</summary>
     private void MendSelf(SkillDef spell, double times, bool fromItem)
     {
-        var amount = HealingOf(times * spell.Power!.Value * PowerOfSpell(spell, fromItem)); Used(spell.Id, fromItem);
+        var amount = HealingOf(times * spell.Power!.Value * PowerOfSpell(spell, fromItem, heals: true)); Used(spell.Id, fromItem);
         if (Mirrors) return; if (Life.Race.Category == "undead") Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - amount); else { CountsAsWound(amount, false); Heal(amount); }
     }
 }

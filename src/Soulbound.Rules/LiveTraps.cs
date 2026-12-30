@@ -6,6 +6,8 @@ public sealed class TrapSpec
     public double LaySeconds { get; set; }
     /// <summary>To take one up again, one's own or somebody else's.</summary>
     public double TakeSeconds { get; set; }
+    /// <summary>So many of other people's can be kept in one day of the world. Any more fall apart in the hands, or a walk from camp to camp would be worth more than any craft.</summary>
+    public int TheirsADay { get; set; }
     /// <summary>How far around its middle it catches.</summary>
     public double Meters { get; set; }
     /// <summary>How many of one player's lie at once.</summary>
@@ -47,6 +49,9 @@ public sealed partial class LiveCombat
     /// <summary>A trap is in the bag again, or lies in front of the player if the bag is too heavy.</summary>
     public event Action<LaidTrap, Find>? TrapTaken;
 
+    /// <summary>Asked when a trap is taken up: whether it falls apart instead. Only the caller knows whose it was and how many the player had today.</summary>
+    public Func<LaidTrap, bool>? FallsApart { get; set; }
+
     /// <summary>Begin to lay one of the traps the player carries, at a place the caller has found good. It is in the ground when <see cref="TrapLaid"/> comes, and leaves the bag then, not before.</summary>
     public ItemUse LayTrap(string id, double x, double y, double z)
     {
@@ -77,7 +82,7 @@ public sealed partial class LiveCombat
         if (!AtPeace || Stuck) { StopHandling(); return; }
         if (Time < _handledAt) return;
         _handled = null; if (Mirrors) return;   // the region says when it lies there
-        if (_lifting) { _traps.Remove(trap); var find = new Find(); find.Add(trap.Material, 1); if (trap.Bolt is not null) find.Add("shard", Powers.BoltShards is > 0 and var shards ? shards : 1); var rest = Take(find); TrapTaken?.Invoke(trap, rest); return; }
+        if (_lifting) { _traps.Remove(trap); var find = new Find(); if (FallsApart?.Invoke(trap) != true) find.Add(trap.Material, 1); if (trap.Bolt is not null) find.Add("shard", Powers.BoltShards is > 0 and var shards ? shards : 1); var rest = Take(find); TrapTaken?.Invoke(trap, rest); return; }
         if (Life.Belongings?.Goods.ContainsKey(trap.Material) != true) return;
         if (trap.Bolt is not null) if (Powers.BoltShards is > 0 and var costs && Life.Belongings.Goods.GetValueOrDefault("shard") >= costs) Spend(Life.Belongings, "shard", costs); else trap = trap with { Bolt = null };
         // One more than the player can keep an eye on: the oldest falls apart, so none that was forgotten far away stands in the way of new ones.
@@ -131,7 +136,7 @@ public sealed partial class LiveCombat
         LaidTrap Whole(LaidTrap? t)
         {
             var id = k.Text(t?.Material!); if (k.Loading && _c.Materials.GetValueOrDefault(id)?.Use is not { Trap: true }) throw new UnknownContentException(id);
-            var (x, y, z) = (k.It(t?.X ?? 0), k.It(t?.Y ?? 0), k.It(t?.Z ?? 0)); var bolt = k.Since(24) ? k.It(t?.Bolt) : null; return t ?? new LaidTrap(id, x, y, z, bolt is not null && _c.Skills.ContainsKey(bolt) ? bolt : null);
+            var (x, y, z) = (k.It(t?.X ?? 0), k.It(t?.Y ?? 0), k.It(t?.Z ?? 0)); var bolt = k.Since(25) ? k.It(t?.Bolt) : null; return t ?? new LaidTrap(id, x, y, z, bolt is not null && _c.Skills.ContainsKey(bolt) ? bolt : null);
         }
         k.All(_traps, Whole); k.All(_snared, k.Who); k.All(_taughtByTrap, k.Who); k.All(_lessons, k.Who); _handled = k.Maybe(_handled, Whole); _lifting = k.It(_lifting); _handledAt = k.It(_handledAt);
     }

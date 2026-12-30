@@ -59,7 +59,7 @@ public sealed partial class LiveCombat
     private void Teach(EncounterSummary sum, string action, string what, double weight, int tier, bool well, string? skill)
     {
         var context = Formulas.Context(action, what, Region.Id); var teaches = Formulas.Novelty(Life.ContextsSeen.GetValueOrDefault(context)) >= Dealings.WorkTeaches;
-        var ev = LifeEngine.AddEvent(Life, action == "enchant" ? [.. All.Bots.ActionTags["craft"], "magic"] : All.Bots.ActionTags[action == "gather" ? "gather" : "craft"], weight, Formulas.WorkRisk(Spec.Affinity.Risk, Region.DangerTier, Life.Stage), context, well ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, tier);
+        var ev = LifeEngine.AddEvent(Life, action is "enchant" or "carve" ? [.. All.Bots.ActionTags["craft"], "magic"] : All.Bots.ActionTags[action == "gather" ? "gather" : "craft"], weight, Formulas.WorkRisk(Spec.Affinity.Risk, Region.DangerTier, Life.Stage), context, well ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, tier);
         if (skill is not null) { if (teaches) LearnsToday(skill); LifeEngine.Practice(Life, skill, ev.Weight); }
         sum.Xp = ev.Xp; sum.LevelsGained = LifeEngine.GainXp(Life, ev.Xp); sum.NewSkills.AddRange(LifeEngine.CheckUnlocks(Life));
     }
