@@ -93,7 +93,7 @@ public partial class Main
     private void OpenQuests(QuestScreen.Shows shows, string town = People.TownHome)
     {
         if (_quests is not null) return; if (!MayEvolve) { _hud.Notice("bag.not_now"); return; }
-        LookAtBoard(); Pause(true); AddChild(_quests = new QuestScreen { World = _world.Seed, Soul = _soul, Town = _content.People.Towns.Towns.Exists(t => t.Id == town) ? town : People.TownHome }); _quests.Closed += CloseQuests; _quests.Changed += QuestTouched; _quests.Setup(_content, _fight, shows); if (_bot is null) Hold(false);
+        LookAtBoard(); Pause(true); AddChild(_quests = new QuestScreen { World = _world.Seed, Soul = _soul, Town = _content.People.Towns.Towns.Exists(t => t.Id == town) ? town : People.TownHome }); _quests.Closed += CloseQuests; _quests.Changed += QuestTouched; _quests.TookBack += PutFoes; _quests.Setup(_content, _fight, shows); if (_bot is null) Hold(false);
     }
 
     private void CloseQuests() { _quests?.QueueFree(); _quests = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }

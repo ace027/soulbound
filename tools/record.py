@@ -6,7 +6,7 @@
 
 A shot is a name and, if wanted, its length in seconds. The names are in client/game/scripts/Clips.cs.
 Every shot is also kept on its own in a folder beside the video, ready for an editor.
-Needs ffmpeg. Build and import the game first (client/game/README.md). The game has no sound yet, so neither do the clips.
+Needs ffmpeg. Build and import the game first (client/game/README.md). The game hardly has any sound yet, so clips are silent unless --sound is given.
 """
 import argparse, os, re, shutil, socket, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
@@ -78,7 +78,8 @@ def film(shot, number, args, width, height, raw, folder):
         picture = ["-filter_complex", f"[0:v]{cuts[0]}[a];[1:v]{cuts[1]}[b];[a][b]{side}=inputs=2:shortest=1,drawbox={line}:color=black:t=fill,{last_step}"]
     else:
         picture = ["-vf", f"{cuts[0]},{last_step}"]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *(x for m in seen for x in ("-i", str(m))), "-an", *picture,
+    sound = ["-af", f"atrim=start={first / args.fps}:end={(last + 1) / args.fps},asetpts=PTS-STARTPTS", "-c:a", "aac", "-b:a", "192k"] if args.sound and len(seen) == 1 else ["-an"]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *(x for m in seen for x in ("-i", str(m))), *sound, *picture,
                     "-c:v", "libx264", "-preset", "medium", "-crf", str(args.crf), "-r", str(args.fps),
                     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", str(done)], check=True)
     for movie in seen:
@@ -98,6 +99,7 @@ def main():
     p.add_argument("--fps", type=int, default=60)
     p.add_argument("--crf", type=int, default=16, help="lower is better and larger")
     p.add_argument("--hud", action="store_true", help="keep the on-screen display")
+    p.add_argument("--sound", action="store_true", help="keep the sound of the game; not for two games side by side")
     p.add_argument("--every", type=int, default=1, help="draw only every Nth picture: a quick look at the staging where drawing is slow")
     p.add_argument("--jobs", type=int, default=1, help="shots to film at the same time")
     p.add_argument("--position", default="0,0", help="where the window opens; 6000,100 keeps it off most screens")

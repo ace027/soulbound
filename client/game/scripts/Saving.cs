@@ -120,7 +120,7 @@ public partial class Main
         foreach (var (_, what) in _piles.All) { h.Add(what.Gear.Count); foreach (var (id, n) in what.Goods) { h.Add(id); h.Add(n); } }
         foreach (var (id, known) in l.People) { h.Add(id); h.Add(known.Memories.Count); h.Add(known.Told.Count); h.Add(known.Asked.Count); h.Add(known.GiftDay); }
         h.Add(l.Quests.Held.Count); foreach (var q in l.Quests.Held) { h.Add(q.Id); h.Add(q.Step); h.Add(q.Parts.Count); h.Add(q.Tried.Count); } foreach (var (id, n) in l.Quests.Done) { h.Add(id); h.Add(n); } h.Add(l.Lesson); h.Add(l.Quests.Raid is null); h.Add(l.Dead.Count); h.Add(l.Wrongs.Count); h.Add(l.Patrol is null);
-        h.Add(_fight.Pack.Friends); foreach (var b in _fight.Pack.All) { h.Add(b.Who); h.Add(b.FedToday); h.Add(b.FellAt); }
+        h.Add(_fight.Pack.Friends); foreach (var b in _fight.Pack.All) { h.Add(b.Who); h.Add(b.FedToday); h.Add(b.FellAt); } foreach (var g in _fight.Life.GolemRecord.All) { h.Add(g.Who); h.Add(g.BrokeAt); h.Add(g.Dark); }
         h.Add(_fight.Traps.Count); h.Add(_dungeon.State.ChestOpen); h.Add(_dungeon.State.Dark); foreach (var (id, den) in _dens) { h.Add(id); h.Add(den.Dark); h.Add(den.ChestOpen(_world.Age)); } h.Add(_den is null); h.Add(_fight.Fallen); h.Add(_fight.LifeOver);
         return h.ToHashCode();
     }

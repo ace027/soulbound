@@ -17,6 +17,8 @@ public sealed record Technique(string Id, double Seconds)
     internal double Times { get; set; } = 1;
     /// <summary>How much of its usual time it takes. The Swift intent makes it land sooner.</summary>
     public double Sooner { get; init; } = 1;
+    /// <summary>Spell Thief gives it back.</summary>
+    public bool Stolen { get; init; }
     /// <summary>It landed as a critical hit.</summary>
     public bool Critical { get; internal set; }
 }
@@ -62,7 +64,7 @@ public sealed partial class LiveCombat
     /// <summary>A foe that lost its nerve to a Battle Cry hits softer until the cry fades.</summary>
     public bool Shaken(Foe foe) => foe.ShakenUntil > FoesTime;
 
-    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || IsFlare(id) || LeavesTrail(id) || IsStance(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
+    private bool WorksHere(string id) => IsStrike(id) || IsWoven(id) || IsFlare(id) || IsShout(id) || LeavesTrail(id) || IsStance(id) || id is BattleCry or TacticalRetreat or GustStep or ManaShield or ShadowMeld;
     /// <summary>A blow by hand: a technique, or a spell that works by touch.</summary>
     private bool IsStrike(string id) => _c.Skills[id] is { Category: "active", Power: > 0, Target: not "area" } s && (s.System == "will" || s.System == "magic" && s.Tags.Contains("melee"));
     public double WillCost(string id) => PriceOfWill(id);
@@ -86,20 +88,22 @@ public sealed partial class LiveCombat
         if (LeavesTrail(id)) return LayTrail(id, charge);
         if (FormOf(id) is { } form) return StartForm(form, reached);
         if (Stuck || Time < _busyUntil || Dodging) return SkillUse.Busy;
-        // A cry shakes those already fighting. It never wakes anyone.
-        var foes = reached.Where(f => f.Alive && (id != BattleCry || _foes.Contains(f))).ToList();
+        // A cry shakes those already fighting. It never wakes anyone. A shout is for whoever would attack, and works on each of them once.
+        var shout = IsShout(id);
+        var foes = reached.Where(f => f.Alive && (id != BattleCry || _foes.Contains(f)) && (!shout || Cows(id, f))).ToList();
         if (foes.Count == 0) return SkillUse.NoTarget;
         if (charge is null && !CanPay(id)) return IsSpell(id) ? SkillUse.NotEnoughMotes : SkillUse.NotEnoughWill;
 
         DoesHarm(); LowerGuard(); if (charge is null) Pay(id); CurrentSwing = null; BeginBlow(); var times = Ends(id, charge); if (times <= 0 || Fallen) return SkillUse.CameApart;
-        var strikes = id != BattleCry && !IsFlare(id); var sooner = charge is null && strikes && !IsSpell(id) && _way.FreeSwift() ? 1 - (_c.Will.Intents["swift"].Sooner) : 1; if (sooner < 1) GiftStirred?.Invoke("momentum");
-        var seconds = (id == BattleCry ? Live.BattleCrySeconds : StrikeSeconds(id)) * sooner / _own.Acts(Status);
+        var strikes = id != BattleCry && !shout && !IsFlare(id); var sooner = charge is null && strikes && !IsSpell(id) && _way.FreeSwift() ? 1 - (_c.Will.Intents["swift"].Sooner) : 1; if (sooner < 1) GiftStirred?.Invoke("momentum");
+        var seconds = (id == BattleCry || shout ? Live.BattleCrySeconds : StrikeSeconds(id)) * sooner / _own.Acts(Status);
         _busyUntil = Time + seconds;
         if (id == BattleCry) 
         {
             _cryUntil = Time + Lasts(Live.BattleCryLastsSeconds); foreach (var f in foes) { _shaken[f] = Time + Live.BattleCryLastsSeconds; f.ShakenUntil = Math.Max(f.ShakenUntil, FoesTime + Live.BattleCryLastsSeconds); }   // again renews it, and never adds up
             CountUse(id);
         }
+        else if (shout) Shouts(id, foes);
         else if (IsFlare(id)) Flare(id, foes, times, charge is not null);
         else CurrentTechnique = new Technique(id, seconds) { Times = times, Charge = charge, Sooner = sooner };
         return SkillUse.Started;
@@ -130,7 +134,7 @@ public sealed partial class LiveCombat
     /// <summary>A flare hurt a foe.</summary>
     public event Action<Foe, double>? Flared;
     /// <summary>How far from the player a flare or a cry reaches.</summary>
-    public double ReachOf(string id) => SkillOf(id) switch { BattleCry => Live.BattleCryMeters, LightFlare => Live.LightFlareMeters, _ => IsFlare(id) ? Grown(id)!.Skill.AreaMeters : 0 };
+    public double ReachOf(string id) => SkillOf(id) switch { BattleCry => Live.BattleCryMeters, LightFlare => Live.LightFlareMeters, _ => IsFlare(id) ? Grown(id)!.Skill.AreaMeters : Powers.Shout(SkillOf(id))?.Frightens?.Meters ?? 0 };
 
     /// <summary>All the Will the meter holds, for the tests.</summary>
     public void FillWill() => Will = MaxWill;
@@ -149,10 +153,10 @@ public sealed partial class LiveCombat
     /// <summary>A heavy attack that lands counts toward Power Strike, once for each foe it hits.</summary>
     private void CountHeavy(Foe foe) { Life.Bump(LiveCounters.HeavyHits); Life.AddDistinct(LiveCounters.HeavyTargets, foe.Def.Id); }
 
-    /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done.</summary>
+    /// <summary>The skills closest to being earned, the closest first. Only those with a deed to count, and only once a tenth of the way is done, or with Long Memory anything at all.</summary>
     public IReadOnlyList<(SkillDef Skill, double Have, double Need)> NearlyEarned(int most) =>
         [.. _c.Skills.Values.Where(s => !LifeEngine.Knows(Life, s.Id) && Life.CanLearn(s) && (Learns(s) || s.Unlock?.Any(Counts) == true))   // meeting many kinds of foes is no deed to chase by itself
-            .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && (Learns(n.Skill) || n.Have / n.Need >= 0.1)).OrderByDescending(n => Learns(n.Skill) ? 2 : n.Have / n.Need).Take(most)];
+            .Select(s => { var (have, need) = Toward(s); return (Skill: s, Have: have, Need: need); }).Where(n => n.Need > 0 && (Learns(n.Skill) || Gifts.Hints(n.Have, n.Need, 0.1))).OrderByDescending(n => Learns(n.Skill) ? 2 : n.Have / n.Need).Take(most)];
 
     /// <summary>Whether the player is taking a lesson in it. How far that skill is, is always shown.</summary>
     public bool Learns(SkillDef s) => Life.Lesson?.Skill == s.Id;

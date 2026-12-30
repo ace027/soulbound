@@ -56,6 +56,8 @@ public sealed class LifeState
     public string? Learning { get; set; }
     /// <summary>What its skills grew into, and which ones it put to sleep. <see cref="SkillGrowth"/> has the rules.</summary>
     public GrowthRecord Growth { get; } = new();
+    /// <summary>The golems it has built.</summary>
+    public GolemRecord GolemRecord { get; } = new();
     /// <summary>What its race's and general skills have to remember.</summary>
     public RaceRecord SkillRecord { get; } = new();
     /// <summary>What it has sworn, and what became of it. See <see cref="Oaths"/>.</summary>

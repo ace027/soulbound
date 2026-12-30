@@ -42,21 +42,26 @@ public sealed partial class LiveCombat
         Moved(q, w); return QuestUse.Done;
     }
 
+    /// <summary>Whether it was tried today already.</summary>
+    public bool Tried(HeldQuest q, WayDef w) => q.Tried.GetValueOrDefault(w.Id, -1) == People.DayOf(Life);
+
     /// <summary>What a talk asks for, as a request like any other.</summary>
     public static RequestDef Request(HeldQuest q, WayDef w) => new() { Id = $"quest.{q.Id}.{w.Id}", Size = w.Size! };
 
     public QuestUse MaySay(HeldQuest q, WayDef w) =>
-        w.Does != "talk" || !Quests.Open(Life, q).Contains(w) ? QuestUse.NotHere : !AtPeace ? QuestUse.NotNow : q.Tried.GetValueOrDefault(w.Id, -1) == People.DayOf(Life) ? QuestUse.TriedToday : QuestUse.Done;
+        w.Does != "talk" || !Quests.Open(Life, q).Contains(w) ? QuestUse.NotHere : !AtPeace ? QuestUse.NotNow : q.Tried.GetValueOrDefault(w.Id, -1) == People.DayOf(Life) && !MayTryAgain(q.Tried, w.Id) ? QuestUse.TriedToday : QuestUse.Done;
 
-    /// <summary>The ways of putting it that fit this talk.</summary>
+    /// <summary>The ways of putting it that fit this talk and can be tried now.</summary>
+    public IEnumerable<MannerDef> Manners(HeldQuest q, WayDef w) => Manners(w).Where(m => q.Tried.GetValueOrDefault(w.Id, -1) != People.DayOf(Life) || MayTryAgain(q.Tried, w.Id, m));
+    /// <summary>All of them, tried or not.</summary>
     public IEnumerable<MannerDef> Manners(WayDef w) => People.Manners(_c, Quests.Voice(_c, w.With!)).Where(m => w.Manner is null || m.Id == w.Manner);
 
     /// <summary>Talk somebody round, by the odds of any request. One try a day.</summary>
     public (QuestUse Use, bool Works, EncounterSummary? Earned) Say(HeldQuest q, WayDef w, MannerDef manner)
     {
         if (MaySay(q, w) is not QuestUse.Done and var why) return (why, false, null);
-        var p = Quests.Voice(_c, w.With!); var named = _c.People.ById.ContainsKey(p.Id); if (named) p = People.Now(Life, p.Id); if (named && !People.Listens(Life, p, manner) || !Manners(w).Contains(manner)) return (QuestUse.NotHere, false, null);
-        q.Tried[w.Id] = People.DayOf(Life); var works = _rng.NextDouble() * 100 < People.Chance(Life, p, Request(q, w), manner);
+        var p = Quests.Voice(_c, w.With!); var named = _c.People.ById.ContainsKey(p.Id); if (named) p = People.Now(Life, p.Id); if (named && !People.Listens(Life, p, manner) || !Manners(q, w).Contains(manner)) return (QuestUse.NotHere, false, null);
+        var chance = Chance(p, Request(q, w), manner); var works = _rng.NextDouble() * 100 < chance || GiftTries(chance / 100.0); HasTried(q.Tried, w.Id, manner, works); if (works) Won(p, manner.Kind);
         // A lie or a threat costs what it always does, with those who have a faction to tell. A band on the road has none.
         if (named) { if (manner.Kind == "threat") Wronged(p, "threat", Watched?.Invoke() == true); else if (manner.Kind == "lie" && !works) Wronged(p, "lie", true); }
         var ev = LifeEngine.AddEvent(Life, All.Bots.ActionTags["persuade"].Concat(manner.Tags), Spec.Affinity.Base["persuade"], 1, Formulas.Context("persuade", p.Id, Region.Id), works ? Spec.Affinity.Outcome.Success : Spec.Affinity.Outcome.Failure, Region.DangerTier);
@@ -138,7 +143,7 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>The choice near the end. The quest is over with it, and its giver's faction pays.</summary>
-    public QuestResult? Choose(HeldQuest q, EndingDef ending) => AtPeace && Life.Quests.Held.Contains(q) && Quests.Choosing(Life, q) && Quests.Def(Life, q).Endings.Contains(ending) ? Over(q, ending) : null;
+    public QuestResult? Choose(HeldQuest q, EndingDef ending) => AtPeace && Life.Quests.Held.Contains(q) && Quests.Choosing(Life, q) && Quests.Def(Life, q).Endings.Contains(ending) ? GiftDecides(q, ending) : null;
 
     private QuestResult Over(HeldQuest q, EndingDef? ending)
     {
