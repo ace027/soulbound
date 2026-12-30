@@ -64,7 +64,7 @@ public sealed partial class GiftPowers(LifeState life, GiftAwakening gift, Gener
     /// <summary>For how many seconds techniques still repeat.</summary>
     public double HandsLeft(double now) => Math.Max(0, _handsUntil - now);
     /// <summary>The life got to know its soul in the middle of a fight, and what was at work stays at work.</summary>
-    internal void GoesOnFrom(GiftPowers before) { (_handsUntil, _handsReadyAt, _whole, _wholeUsed) = (before._handsUntil, before._handsReadyAt, before._whole, before._wholeUsed); _pressed.UnionWith(before._pressed); }
+    internal void GoesOnFrom(GiftPowers before) { (_handsUntil, _handsReadyAt, _whole, _wholeUsed) = (before._handsUntil, before._handsReadyAt, before._whole, before._wholeUsed); _pressed.UnionWith(before._pressed); (_struckBy, _struckUntil) = (before._struckBy, before._struckUntil); _drawn.AddRange(before._drawn); }
     internal void Keep(Keeper k) { _handsUntil = k.It(_handsUntil); _handsReadyAt = k.It(_handsReadyAt); _whole = k.It(_whole); _wholeUsed = k.It(_wholeUsed); k.All(_pressed); }
     /// <summary>What part of itself a technique repeats now, at once and on the same target. For one of the ten that stand in code; <see cref="Repeats"/> has the others.</summary>
     public double RepeatShare(double now) => now >= _handsUntil ? 0 : _whole ? Strong("share") : V("share");

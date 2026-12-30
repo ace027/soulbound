@@ -25,7 +25,7 @@ public sealed class Delve(bool unaided = false, bool tended = false)
 
     // "--tended": companions are whole again after every fight, as if the player had all the bandages and potions in the world. That is the most they can do.
     /// <summary>How the companions came through, for comparing runs with them.</summary>
-    private string Beasts(LiveCombat fight) => fight.Pack.Companions is { Count: > 0 } all ? $", companions fallen {all.Count(b => b.FellAt is not null)} of {all.Count}{(tended ? $", and {_beastsFell} times before" : "")}" : "";
+    private string Beasts(LiveCombat fight) => fight.Pack.Companions.Concat<Follower>(fight.Pack.Golems.Record.All.Where(g => !g.Mount)).ToList() is { Count: > 0 } all ? $", companions fallen {all.Count(b => b.Down)} of {all.Count}{(tended ? $", and {_beastsFell} times before" : "")}" : "";
 
     private Vector3 _from;
     private float _still, _aside;
@@ -60,6 +60,7 @@ public sealed class Delve(bool unaided = false, bool tended = false)
         if (fight.Surging && !_surging) _surges++; _surging = fight.Surging; if (fight.WeaponImbued && !_willIn) _imbued++; _willIn = fight.WeaponImbued; if (fight.Stance is not null) _stood += dt;
         if (fight.Life.Belongings?.Main is { In.Weave: { } set } held) { if (set.Charges < _charge - 0.5) _charges++; if (fight.AtPeace) fight.RefillCharge(held); _charge = set.Charges; }   // filled between fights, as anybody would
         if (tended && fight.AtPeace) foreach (var b in fight.Pack.Companions) { if (b.FellAt is not null) { fight.Pack.Revive(b, 1); _beastsFell++; } b.Health = 1; }
+        if (tended && fight.AtPeace) foreach (var g in fight.Pack.Golems.Record.All) { if (g.Down) _beastsFell++; g.Restore(); }
         if (_hid && fight.InFight && fight.CriticalBlow) _fromHiding++; _hid = fight.Sneaking && !fight.InFight;
         bot.Den = Dungeon.Under(me.Position) ? den : null;
         var task = tasks[_step];

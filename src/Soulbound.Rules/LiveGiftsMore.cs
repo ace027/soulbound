@@ -80,13 +80,14 @@ public sealed partial class LiveCombat
     public int GoodEffects => (CrySecondsLeft > 0 ? 1 : 0) + (ShieldSecondsLeft > 0 ? 1 : 0) + (WardLeft > 0 ? 1 : 0) + (Boost is not null ? 1 : 0) + _woken.Values.Count(until => until > Time) + (Life.Meal is not null ? 1 : 0);
 
     /// <summary>A foe falls or is let go. The last of them ends the fight, and what is at work then counts.</summary>
-    private void GiftSees() => _goodAtEnd = GoodEffects;
+    private void GiftSees(Foe foe) { _goodAtEnd = GoodEffects; if (Holds("hollow_core") && Casts(foe) && ThinnedAt(foe)) _onThinned.Add(foe); }
 
     /// <summary>The fight is won against these foes.</summary>
     private void GiftWon(IReadOnlyList<Foe> foes)
     {
         if (Holds("slow_hourglass") && _goodAtEnd >= Several) { PracticeGift(); GiftDid("slow_hourglass", foe: foes.MaxBy(f => f.Level)); }
         if (_result.HitBy.Count == 0) foreach (var foe in _shotDown.Where(foes.Contains)) GiftDid("steady_hands", foe: foe);
+        GiftWonByMagic(foes);
     }
 
     private void KeepMoreGifts(Keeper k) { k.All(_shotDown, k.Who); _piercedAt = k.It(_piercedAt); _goodAtEnd = k.It(_goodAtEnd); Gifts.Keep(k); DiceFor = (LuckFor)k.It((byte)DiceFor); }

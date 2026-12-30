@@ -164,10 +164,10 @@ public sealed partial class LiveCombat
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * _own.Deals(Status) * Adds(foe, physical, skilled);
         if (JustGaveUp(foe) || OthersDecide(foe)) return 0;
         if (!lingers) { if (damage > 0) Met(foe); damage *= plain ? 1 : Critical(foe, critical, shot, physical ? offFace : null); if (ends) damage = Math.Max(damage, foe.Hp); CountCritical(foe, physical, offFace); FindsOut(foe, true); }
-        if (!lingers) DoesHarm();
+        if (!lingers) DoesHarm(); if (physical) GiftOtherwise();
         var before = foe.Hp; foe.Hp -= damage; Remembers(foe); Wake(foe);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
-        if (!foe.Alive) { GiftSees(); _result.Killed.Add(foe); FrenzyAfterKill(); CountUndead(foe); AddWill(_arts.WillForKill); }
+        if (!foe.Alive) { GiftSees(foe); _result.Killed.Add(foe); FrenzyAfterKill(); CountUndead(foe); AddWill(_arts.WillForKill); }
         NearlyBeaten(foe, before);
         Wrong(foe, lingers);
         GainWill(Spec.Will.Hit * share * GiftWillFrom(foe));
@@ -221,7 +221,7 @@ public sealed partial class LiveCombat
     /// <summary>What a blow that came tells the senses, a boss's as any other: whoever stopped or dodged the first one of somebody in hiding has found them out.</summary>
     private Blow? Teaches(Foe foe, bool meant, Blow? blow)
     {
-        if (blow is { } came && meant) { FindsOut(foe, came.Outcome is BlowOutcome.Dodged or BlowOutcome.PerfectDodge or BlowOutcome.Parried or BlowOutcome.Blocked); if (InEarnest(foe)) Practised(s => s.BlowsShowSooner > 0); if (came.Outcome is BlowOutcome.Parried or BlowOutcome.Blocked) OnShield(foe); }
+        if (blow is { } came && meant) { FindsOut(foe, came.Outcome is BlowOutcome.Dodged or BlowOutcome.PerfectDodge or BlowOutcome.Parried or BlowOutcome.Blocked, came.Outcome); if (InEarnest(foe)) Practised(s => s.BlowsShowSooner > 0); if (came.Outcome is BlowOutcome.Parried or BlowOutcome.Blocked) OnShield(foe); }
         return blow;
     }
 
@@ -270,7 +270,7 @@ public sealed partial class LiveCombat
         string[] tags = lingers ? [.. made.Where(t => t != leaves!.Status)] : made;   // the blade isn't the poison on it
         var (plain, ofNature) = Reaches(foe, damage, tags, !melee, breath); damage = plain + ofNature; var nature = damage > 0 ? ofNature / damage : 0; if (!melee && foe.Def.Power == "magic") damage *= 1 + Imbuing.Adds(Life, Imbuing.SpellsTaken);   // the part of it that is of the foe's own nature
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
-        damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1) * (lingers && !begins ? 1 : 1 - (leaves?.Costs ?? 0));
+        damage *= (melee ? 1 : GiftWeakens(foe)) * GiftDamageFrom(foe, stats) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1) * (lingers && !begins ? 1 : 1 - (leaves?.Costs ?? 0));
         if (boss is not null || foe.CalledBy is not null) { damage = Math.Min(damage, MostFrom(foe, boss, stats) * (begins ? 1 - leaves!.Costs : 1)); TakenBy(foe, damage, stats); }   // what goes on harming is part of the most it may take
         damage *= Wards(Guarding ? Outfit.Shield(Life)?.GuardTaken ?? Live.GuardDamageTaken : 1); StanceServes();
         var rest = begins ? damage / blow / (1 - leaves!.Costs) * leaves.Costs * PowerOf(foe) : 0;
@@ -282,7 +282,7 @@ public sealed partial class LiveCombat
         var least = KeepsStanding(foe, damage) ? 1 : 0;
         Life.Hp = Math.Max(least, Life.Hp - damage); if (damage > 0) ThrownOff();
         WearArmor(damage, stats.MaxHp); if (damage > 0) HurtBy(foe, stats.MaxHp);
-        _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id);
+        _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id); if (!melee) GiftStruck(foe);
         _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);
         if (Fallen) Falls(foe); else { AfterBlow(foe, stats); if (!Guarding) { if (leaves is not null && (begins || !lingers)) Suffer(leaves.Status, rest, by: foe); if (!melee) Touches(foe); if (boss is { Inflicts: { } brings }) Suffer(brings, by: foe, seconds: boss.Value.Seconds > 0 ? boss.Value.Seconds : null); } }
@@ -361,7 +361,7 @@ public sealed partial class LiveCombat
             _result = new FightResult { MinHpFraction = hp }; _startHpFraction = hp; _fightStart = Time; _instinctUsed = false; _ambushed = false; WillWakes();
         }
         foe.NextAttack = Time + 0.75 + 0.3 * _foes.Count;   // as in Combat.Fight
-        if (foe.Def.Behavior == "ambusher") foe.NextAttack = Math.Max(foe.NextAttack, Time + Stealth.AmbushSignSeconds(Life));
+        if (foe.Def.Behavior == "ambusher") foe.NextAttack = Math.Max(foe.NextAttack, Time + Gifts.AmbushSignSeconds);
         _caught = FromHiding(foe) ? foe : null; _watches.Remove(foe); StepOut();
         if (foe.Def.Terror) _result.TerrorFaced++;
         _foes.Add(foe);

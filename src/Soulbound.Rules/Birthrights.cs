@@ -230,10 +230,10 @@ public static class LiveCounters
         CriticalHits = "critical_hits", HiddenFoesFound = "hidden_foes_found", SpellsWitnessed = "spells_witnessed", NightsWithoutLight = "nights_without_light",
         HiddenItemsFound = "hidden_items_found", ItemsInspected = "items_inspected", WeatherShiftsMet = "weather_shifts_met", DaysOffTheLand = "days_off_the_land",
         BlocksWithShield = "blocks_with_shield", ThingsThrown = "things_thrown", HitsOnFleeing = "hits_on_fleeing", AttacksDrawn = "attacks_drawn",
-        TradesMade = "trades_made", RequestsWon = "requests_won", PeopleThreatened = "people_threatened", LiesThatWorked = "lies_that_worked", PeopleBefriended = "people_befriended";
+        TradesMade = "trades_made", RequestsWon = "requests_won", PeopleThreatened = "people_threatened", LiesThatWorked = "lies_that_worked", PeopleBefriended = "people_befriended", GolemsBuilt = "golems_built";
     public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, ImbuedHits, RankInBoth, WonAtFull, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined, BeastsBefriended, LocksOpened, TargetsTrapped,
         FightsOpenedAtRange, TwoWeaponFights, StrikesFromHiding, LightningSurvived, BleedsSurvived, SleepsWokenFrom, MindEffectsResisted, MinutesOverloaded, UndeadDestroyed, MetersRun, HarshNights, ItemsInfused, RunesCarved, RunesPracticed, CriticalHits, HiddenFoesFound, SpellsWitnessed, NightsWithoutLight, HiddenItemsFound, ItemsInspected, WeatherShiftsMet, DaysOffTheLand,
-        TradesMade, RequestsWon, PeopleThreatened, LiesThatWorked, PeopleBefriended, BlocksWithShield, ThingsThrown, HitsOnFleeing, AttacksDrawn];
+        TradesMade, RequestsWon, PeopleThreatened, LiesThatWorked, PeopleBefriended, GolemsBuilt, BlocksWithShield, ThingsThrown, HitsOnFleeing, AttacksDrawn];
     /// <summary>Whether the player has been told that a skill could become this one.</summary>
     public static string Offered(string skill) => $"offered_{skill}";
     /// <summary>Finished casts of a spell.</summary>

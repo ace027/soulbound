@@ -200,11 +200,12 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
     /// <summary>Between the lamps it is dim, more so once the core is gone, and in a cave everywhere.</summary>
     public bool Dim(Vector3 at) => Cave || !_lamps.Exists(l => l.Light.GlobalPosition.DistanceTo(at) < l.Reach * Mathf.Lerp(0.4f, 0.8f, _power)) && (_coreLight is null || _coreLight.GlobalPosition.DistanceTo(at) > _coreLight.OmniRange * 0.7f * _power);
 
-    /// <summary>What the rules have to know in here. It only changes with the core.</summary>
+    /// <summary>What the rules have to know in here. It only changes when a core breaks.</summary>
     /// <param name="land">The same for the ground above.</param>
-    public RegionDef Inner(RegionDef land) { if (_inner is null || _innerDark != State.Dark) { _innerDark = State.Dark; _inner = Plan.Region(_content, land, State.Dark); } return _inner; }
+    public RegionDef Inner(RegionDef land) { if (_inner is null || _innerDark != State.Dark || _innerLand != land) { _innerDark = State.Dark; _innerLand = land; _inner = Plan.Region(_content, land, State.Dark); } return _inner; }
     private RegionDef? _inner;
     private bool _innerDark;
+    private RegionDef? _innerLand;
 
     /// <summary>What grows in here, under names of their own.</summary>
     public IEnumerable<(string Key, string Material, Vector3 At)> Finds => Plan.Finds.Select((f, i) => ($"{Plan.Id}/{i}", f.Material, At(f.X, f.Z, Plan.Rooms[f.Room].Down)));

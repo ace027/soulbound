@@ -15,7 +15,7 @@ public class SavedLifeTests
         {
             next++;
             if (p.PropertyType == typeof(int)) p.SetValue(o, next); else if (p.PropertyType == typeof(double)) p.SetValue(o, next + 0.1); else if (p.PropertyType == typeof(bool)) p.SetValue(o, true);
-            else if (p.PropertyType == typeof(string)) p.SetValue(o, "text " + next); else Assert.Fail($"give {p.Name} a value here");
+            else if (p.PropertyType == typeof(string)) p.SetValue(o, "text " + next); else if (p.PropertyType.IsEnum) p.SetValue(o, Enum.GetValues(p.PropertyType).GetValue(1)); else Assert.Fail($"give {p.Name} a value here");
         }
     }
 
@@ -44,6 +44,7 @@ public class SavedLifeTests
         l.Will.ByFamily["blades"] = ++next + 0.5; l.Will.Landed["tech:sweep:crush"] = ++next; l.Will.Trying = "tech:sweep:crush"; l.Will.Told.Add("divided");
         l.Bars.Now = 2; l.Bars.Laid[0].AddRange(["parry", "ember_touch"]); l.Bars.Laid[3].Add("light_flare"); l.Bars.Looked.UnionWith(["endurance", "parry"]);
         Fill(l.SkillRecord, ref next); l.SkillRecord.UsedOn["second_wind"] = ++next; l.SkillRecord.Spent.Add("one"); l.SkillRecord.Has.Add("two"); l.SkillRecord.Absorbed.Add("three"); l.SkillRecord.Copies.Add("four"); l.LearnedOn["iron_will"] = ++next;
+        l.GolemRecord.Built = ++next; l.GolemRecord.BurnedTo = ++next; l.GolemRecord.All.AddRange([new Golem { Who = "golem 1", Material = "iron", Quality = "fine", Mount = true, Health = ++next, Fuel = ++next, BrokeAt = ++next, Dark = true }, new Golem { Who = "golem 2", Material = "oak", Quality = "crude", Mount = false }]);
         var sworn = new SwornOath { Id = "iron", AtBirth = true, Chosen = "fire", Since = ++next }; Fill(sworn, ref next); l.OathRecord.Sworn.AddRange([sworn, new SwornOath { Id = "text" }]); l.OathRecord.SleptIn.Add("sunfields");
         var gift = l.GiftRecord; Fill(gift, ref next); foreach (var set in (HashSet<string>[])[gift.Different, gift.Beaten, gift.Grudges, gift.Chests]) set.Add($"text {++next}"); gift.Faults.AddRange(["fire", "wind"]);
         gift.Pieces.AddRange([new GiftPiece { Piece = l.Belongings.Bag[0], Since = ++next, Level = 2, Name = "Longshot" }, new GiftPiece { Piece = l.Belongings.Main!, Since = ++next }]);
@@ -60,7 +61,7 @@ public class SavedLifeTests
             else if (p.Name == "Standings") Assert.Equivalent(l.Standings, back.Standings, strict: true);
             else if (p.Name == "Pack") Assert.Equal(Keeper.Save(Content, 1, l.Pack.Keep), Keeper.Save(Content, 1, back.Pack.Keep));
             else if (p.Name == "Towns") Assert.True(back.Towns.Empty);   // a part of its own in the save: see TownsfolkTests
-            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth" or "SkillRecord" or "OathRecord" or "GiftRecord" or "Will" or "Bars") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
+            else if (p.Name is "Quests" or "Lesson" or "Wrongs" or "Dead" or "Patrol" or "Growth" or "SkillRecord" or "OathRecord" or "GiftRecord" or "Will" or "Bars" or "GolemRecord") Assert.Equivalent(p.GetValue(l), p.GetValue(back), strict: true);
             else if (p.Name != "Powers") Assert.Equal(p.GetValue(l), p.GetValue(back));
         Assert.Same(back.Belongings!.Bag[0], back.GiftRecord.Pieces[0].Piece); Assert.Same(back.Belongings.Main, back.GiftRecord.Pieces[1].Piece);   // the same thing, not one like it
         Assert.Equal(l.Bars.Laid, back.Bars.Laid);
