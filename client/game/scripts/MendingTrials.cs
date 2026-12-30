@@ -33,7 +33,7 @@ public partial class Main
         if (shots is not null) RenderingServer.RenderLoopEnabled = false;
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); await Run(0.3f); var life = _fight.Life; var own = life.Belongings!; double Full() => LifeEngine.Derive(life).MaxHp;
         _content.Skills["mend"].Offered = true;   // built, but not in play yet
-        TrainSpells(life); Teach(life, ["ember_touch", "frost_grip", "light_flare"]); int Slot(string id) => _fight.SkillBar.ToList().IndexOf(id) + 1;
+        Teach(life, ["ember_bolt", "tide_bolt", "radiant_bolt", "mend", "ember_touch", "frost_grip", "light_flare"]); int Slot(string id) => _fight.SkillBar.ToList().IndexOf(id) + 1;
         Creature[] boars = [.. _creatures.Where(c => c.Kind == Kind.Boar && c.Room < 0).Take(3)]; var boar = boars[0]; var field = boar.Position;
         void Fresh(float gap) { foreach (var c in _creatures) c.Forget(); _fight.Advance(10); _fight.Advance(40); life.Hp = Full(); life.Motes = _fight.MaxMotes; boar.Reset(); boar.MoveTo(field); boar.Foe.Hp = 4000; Stand(field + new Vector3(0, 0, -gap), 0); }
 
