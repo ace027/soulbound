@@ -47,6 +47,14 @@ public sealed partial class LiveCombat
         return true;
     }
 
+    /// <summary>A skill throws a foe off balance. It counts as control, on the same timer. Returns for how many seconds the foe can't strike, or 0 if it stands firm.</summary>
+    private double Throw(Foe foe)
+    {
+        if (!foe.Fights) return 0;
+        var held = (_ailing[foe] = foe.Ailing ??= new Ailing()).Stagger(Status, FoesTime, Live.StaggerSeconds); if (held > 0) foe.NextAttack = Math.Max(foe.NextAttack, Time + held);
+        return held;
+    }
+
     /// <summary>What a skill does to a foe besides hurting it. <paramref name="power"/> is that of the whole hit.</summary>
     private void Inflict(Foe foe, SkillDef skill, double power) { if (skill.Inflicts is { } i && foe.Fights) Inflict(foe, i.Status, power * i.Share, i.Stacks); }
     /// <summary>How much of a skill's power lands at once.</summary>
