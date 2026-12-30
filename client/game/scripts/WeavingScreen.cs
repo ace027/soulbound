@@ -32,7 +32,7 @@ public partial class WeavingScreen : CanvasLayer
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
-        var rank = LifeEngine.Rank(life, "magic"); var where = Hud.Text(Hud.Body, 14, Hud.Dim); where.Text = Say("rank", rank, Say($"rank_name.{rank}")); Ui.Pin(_all, where, 0, 0, new Vector2(28, 62), new Vector2(600, 22));
+        var rank = LifeEngine.Rank(life, "magic"); var where = Hud.Text(Hud.Body, 14, Hud.Dim); where.Text = Say("rank", rank, Say($"rank_name.{rank}")) + Ui.FromTheSoul(content, life, "magic"); Ui.Pin(_all, where, 0, 0, new Vector2(28, 62), new Vector2(600, 22));
         var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = $"{Say("intro")}\n{Say("keep")}\n{Say("marks", $"{content.Magic.Reactions.MarkSeconds:0}")}"; Ui.Pin(_all, intro, 0, 0, new Vector2(28, 92), new Vector2(780, 70)); intro.AutowrapMode = TextServer.AutowrapMode.WordSmart; intro.AddThemeFontSizeOverride("font_size", 14);
 
         var grid = new GridContainer { Columns = 3, MouseFilter = Control.MouseFilterEnum.Ignore }; grid.AddThemeConstantOverride("h_separation", 10); grid.AddThemeConstantOverride("v_separation", 10); foreach (var spell in fight.Weavable.OrderBy(s => fight.RankToWeave(s.Id))) grid.AddChild(Piece(spell));

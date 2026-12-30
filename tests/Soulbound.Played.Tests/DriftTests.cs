@@ -90,6 +90,42 @@ public class DriftTests
         }
     }
 
+    /// <summary>With Wanderer's Soul the server shows three bodies, and the player takes one. Neither is thrown again, whenever the server is killed, and nobody gets a body that wasn't shown.</summary>
+    [Fact]
+    public void ASoulThatWanderedPicksItsBodyOnTheServer()
+    {
+        var taken = new HashSet<string>();
+        for (var seed = 1ul; seed <= 8; seed++)
+        {
+            var (t, s) = Set(seed: seed); var ada = Enter(t, s, seed + 5); var f = t.Region.Fighters[0]; f.Life.Soul!.Story.Skills.UnionWith(["wanderers_soul", "sovereign_soul"]); f.Life.Soul.Lives = 6; f.Life.Skills["devourer"] = new SkillState { Id = "devourer" };
+            ada.Playing = false; Fall(f); f.Fight.LetGo(); Assert.True(Run(t, s, 3, () => f.Over)); var two = t.Sit("x", "human", seed + 50, true, Ada); two.Bot.Waits = true; Assert.True(Run(t, s, 5, () => two.Link.Over is not null)); var link = two.Link;
+            link.Press(Press.Carry, (int)ImprintKind.UniqueEcho, "devourer"); link.Press(Press.Carry, (int)ImprintKind.AnyEcho, "parry"); link.Press(Press.Reborn, skill: "slime"); Assert.True(Run(t, s, 4, () => link.Drawn is not null)); var bodies = link.Drawn!.Bodies; Assert.Equal(3, bodies.Distinct().Count()); Assert.Empty(link.Drawn.Life);
+            if (seed % 2 == 0) { t.Restart(); Assert.True(Run(t, s, 5, () => link.Drawn is { } d && d.Bodies.Length > 0)); Assert.Equal(bodies, link.Drawn!.Bodies); }
+            var not = C.Config.Assumed.Slice.Races.First(r => !bodies.Contains(r)); link.Press(Press.Reborn, skill: not); link.Press(Press.Reborn); link.Press(Press.Born, 0, "blink"); Run(t, s, 1); Assert.Equal(bodies, link.Drawn!.Bodies); Assert.Null(link.Drawn.Dealt);
+            var body = bodies[(int)(seed % 3)]; taken.Add(body); link.Press(Press.Reborn, skill: body); Assert.True(Run(t, s, 4, () => link.Drawn is { Bodies.Length: 0 })); var dealt = link.Drawn!.Dealt!; Assert.Equal(body, link.Drawn.Next(C).Race.Id);
+            link.Press(Press.Reborn, skill: bodies.First(b => b != body)); if (seed % 4 < 2) t.Restart(); Run(t, s, 2); Assert.True(Run(t, s, 5, () => link.Drawn is not null)); Assert.Equal((body, string.Join(",", dealt.Options.Select(o => o.Id))), (link.Drawn!.Next(C).Race.Id, string.Join(",", link.Drawn.Dealt!.Options.Select(o => o.Id))));
+            link.Press(Press.Born, 0, dealt.Options[1].Id); Assert.True(Run(t, s, 5, () => link.Ready)); var now = t.Region.Fighters.Single(x => x.Here).Life; Assert.Equal((body, dealt.Options[1].Id, 7), (now.Race.Id, now.Birthright!.Id, now.Soul!.Lives)); Assert.True(now.Skills["devourer"].Echo); Assert.False(now.Skills.ContainsKey("parry"));
+            Assert.Equal(7, link.Fight!.Life.Soul!.Lives); if (seed % 4 == 3) Assert.Equal(0, t.Different);   // the others had a server that was killed
+        }
+        Assert.True(taken.Count > 2);
+    }
+
+    /// <summary>What the soul is good for reaches the life on the server and its picture in the player's game, also after the server has started again. A form is written into the soul at once.</summary>
+    [Fact]
+    public void TheSoulGoesOnWithTheLifeOnTheServer()
+    {
+        var (t, s) = Set(); var ada = Enter(t, s); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; Assert.NotNull(f.Life.Soul); f.Life.Soul!.Story.Skills.Add("eternal_flame"); f.Ripen(); Run(t, s, 1); var form = LifeEngine.EvolutionCandidates(f.Life)[0].Id;
+        ada.Link.Press(Press.Evolve, skill: form); Assert.True(Run(t, s, 3, () => ada.Link.Fight!.Life.FormId == form)); Assert.Equal(1, s.Soul(Ada).Story.Tally[SoulTally.Forms][form]); Assert.Equal(1, ada.Link.Fight!.Life.Soul!.Story.Tally[SoulTally.Forms][form]); Assert.Contains("eternal_flame", ada.Link.Fight.Life.Soul.Story.Skills);
+        t.Restart(); Assert.True(Run(t, s, 5, () => ada.Link.Ready && t.Region.Fighters.Exists(x => x.Here))); Assert.Contains("eternal_flame", t.Region.Fighters.Single(x => x.Here).Life.Soul!.Story.Skills);
+    }
+
+    [Fact]
+    public void ThePlayerPicksTheTitleToShow()
+    {
+        var (t, s) = Set(); var ada = Enter(t, s); ada.Bot.Idle = true; var f = t.Region.Fighters[0]; Titles.Earn(f.Life, "giant_slayer"); Titles.Earn(f.Life, "monster_hunter"); Assert.Equal("giant_slayer", Titles.Shown(f.Life));
+        ada.Link.Press(Press.Title, skill: "monster_hunter"); Run(t, s, 1); Assert.Equal("monster_hunter", Titles.Shown(f.Life)); ada.Link.Press(Press.Title, skill: "wyrm_hunter"); Run(t, s, 1); Assert.Equal("monster_hunter", Titles.Shown(f.Life)); Assert.Equal(1, ada.Refused);
+    }
+
     [Fact]
     public void ACheatGetsNothingInTheDrift()
     {

@@ -459,6 +459,7 @@ public partial class Main : Node3D
         GetViewport().Disable3D = true;   // the Drift covers everything
         AddChild(_drift = new DriftScreen()); _drift.Setup(_content, new SoulInTheDrift(_content, _soul, _fight.Life, _fight.KilledBy, _fight.EndedBy), _chance, () => _world.Sky.Part, _soulLight); LookAhead();
         if (_store is not null) _drift.Drawing += soul => { _beforeDrift!.SavedAtUtc = DateTime.UtcNow; _beforeDrift.Parts["draw"] = SavedDraw.Rebirth(_content, soul, (SavedLuck)_chance); Save(_beforeDrift, wait: true); };
+        if (_store is not null) _drift.Embodied += race => { _beforeDrift!.SavedAtUtc = DateTime.UtcNow; _beforeDrift.Parts["draw"] = SavedDraw.Chosen(_content, _beforeDrift.Parts["draw"], race); Save(_beforeDrift, wait: true); };
         if (drawn is not null) _drift.Again(drawn);
         _drift.Woken += life => { _drift!.QueueFree(); _drift = null; GetViewport().Disable3D = false; Arm(life, old: false, () => Wake(life)); };
         void Wake(LifeState life) { BeginLife(life); if (_store is not null) Save(Now(), wait: true); _botGiftAt = 2; GD.Print($"Life {_soul.Lives + 1}: {life.Race.Id}, born holding {life.Birthright?.Id}, carrying [{string.Join(", ", life.Skills.Keys)}], {_soul.EssenceBank:0} Essence left, {_world.Sky.Part} at {_world.Sky.Hour:0.0} h"); _hud.Notice("born", _soul.Lives + 1); if (_bot is null) Hold(true); }
@@ -470,6 +471,7 @@ public partial class Main : Node3D
     {
         _idle += dt; var drift = _drift!;
         if (drift.Reborn is not null) { if (!_hurries && (_reads += dt) < 3.4f) { if (_reads > 1.8f) drift.PickBirthright(); return; } drift.PickBirthright(); drift.Wake(); }
+        else if (drift.Bodies.Count > 0) drift.Embody(drift.Bodies.Keys.First());
         else if (_idle > 3) { drift.ChooseFirst(); drift.BeReborn(); }
     }
 
@@ -597,7 +599,7 @@ public partial class Main : Node3D
     {
         var life = _fight.Life; if (life.Titles.Count == 0) return;
         var next = life.Titles[(life.Titles.IndexOf(Titles.Shown(life) ?? "") + 1) % life.Titles.Count];
-        if (Titles.Show(life, next)) _hud.Notice("title.shown", _content.Name("title", next));
+        if (Titles.Show(life, next)) { _link?.Press(Soulbound.Played.Press.Title, skill: next); _hud.Notice("title.shown", _content.Name("title", next)); }
     }
 
     // ---- pictures and tests ---------------------------------------------------------

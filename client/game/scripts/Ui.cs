@@ -10,6 +10,8 @@ internal static class Ui
 {
     private static readonly Color Night = new Color("0e1322") with { A = 0.92f }, Edge = new("26304c");
 
+    /// <summary>Behind a rank that a life hasn't earned itself: which skill of its soul gave it.</summary>
+    public static string FromTheSoul(ContentSet c, LifeState life, string system) => LifeEngine.Rank(life, system) > Formulas.Rank(c.Config.Spec.Ranks, LifeEngine.RankPoints(life, system)) ? Word(c, "rank_of_the_soul", c.Name("skill", "twin_soul")) : "";
     public static string Word(ContentSet c, string key, params object[] with) => c.Strings.TryGetValue($"ui.{key}", out var s) ? with.Length > 0 ? string.Format(s, with) : s : key;
 
     public static T Fill<T>(Node parent, T child, float margin = 0) where T : Control
