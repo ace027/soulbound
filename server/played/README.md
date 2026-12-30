@@ -5,6 +5,7 @@ Up to eight players share one region with the rules of the played game, on a ser
 ```
 dotnet run -c Release --project server/played-bots -- trials --seeds 1-20 --times 5 --out reports/two-players
 dotnet run -c Release --project server/played-bots -- gifts --seeds 1-20 --hunts 12 --out gifts
+dotnet run -c Release --project server/played-bots -- voices --seeds 1-20 --times 15 --players 4   # Commander's Voice in a group
 dotnet run -c Release --project server/played-server -- --port 7777 --seconds 305 --out reports/two-players-server
 dotnet run -c Release --project server/played-bots -- play --server 127.0.0.1:7777 --seconds 300 --players 2
 ```
@@ -129,6 +130,7 @@ What changes a whole life is asked for with a press, and the server answers. `Fi
 - **Evolving** is allowed in peace, on one's own feet and with nothing after the player. The game asks first and starts the change on the screen when the server's life has the new form. The world goes on meanwhile. Nothing can touch the body for the few seconds it takes, unless its player does something.
 - **A skill that would leave the bar** waits for `Press.Grow` with its id. The server takes it in peace, as with evolving, if the skill is ready. The player is told after the fight that it is.
 - **The Chronicle** can be asked about one skill by whoever holds an awakened Long Memory: `Press.Ask` with its id, in peace. The server keeps what was asked, and refuses a second question.
+- **What one player's birthright does for others** is in `Others.cs`. `Press.Order` calls an order, and everybody within the reach of a battle cry hears it (`EventKind.Order`). `Press.Doors` opens two doors after the server has checked how far they are apart and that both are in sight, and everybody is told where they stand. `Press.Door` goes through one: the server checks that it is open, that the body stands in it, and where it comes out. A creature takes a door only toward whoever it is after. The errands `doors` and `orders` in `run-errands-test.py` try both with two games.
 - **Whoever has fallen** has an hour of real time in which others can raise them, also while their game is closed. They can call for help every 8 seconds, and everybody in the region is told where. They can let go. When the hour is up or they let go, the life is over.
 - **In the Drift** a soul has no body, and nothing in the world waits for it. It chooses what to carry, and each choice is a press. The server knows what the soul can afford.
 - **The dice of the Drift are thrown once.** What they gave (the race, the birthrights to choose from, the next life) is written down before the player sees it. Closing the game, losing the line and a server that is killed all lead back to the same draw. A soul that may choose its body is shown the bodies first (`Drawn.Bodies`), and `Press.Reborn` with one of them draws the rest.

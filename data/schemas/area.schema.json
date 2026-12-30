@@ -331,6 +331,7 @@
             "findSquare",
             "peacefulFind",
             "seaFish",
+            "shore",
             "snares",
             "aroundHome"
           ],
@@ -512,6 +513,38 @@
               "type": "array",
               "items": {
                 "type": "string"
+              }
+            },
+            "shore": {
+              "type": "object",
+              "required": [
+                "always",
+                "near",
+                "home",
+                "farthest"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "always": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "near": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "home": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "farthest": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
               }
             }
           }

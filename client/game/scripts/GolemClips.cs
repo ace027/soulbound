@@ -28,7 +28,7 @@ public partial class Main
     /// <summary>The forge offers bodies. One is picked and begun, and the minutes of work run by.</summary>
     private async Task GolemForge(float seconds)
     {
-        AtStation(Crafting.Forge); var life = _fight.Life; Teach(life, "golem_craft"); life.Skills["smithing"].Level = 12; Goods(("iron", 16), ("oak", 16), ("guardian_stone", 8), ("crystal", 2)); await Prepare(0.3f); var used = false; await Prepare(0.2f, () => { var use = !used; used = true; return new Intent { Use = use }; }); Fit(); var t = 0f; const string what = "golem:iron"; var begun = -1f; var stands = -1f; var eye = Vector3.Zero; var look = Vector3.Zero; GD.Print($"The forge offers {string.Join(", ", _craft!.Open.Select(o => o.What.Id))}");
+        AtStation(Crafting.Forge); var life = _fight.Life; Teach(life, "golem_craft"); life.Skills["smithing"].Level = 12; Goods(("iron", 16), ("oak", 16), ("guardian_stone", 8), ("crystal", 2)); await Prepare(0.3f); var used = false; await Prepare(0.2f, () => { var use = !used; used = true; return new Intent { Use = use }; }); Fit(); _hud.NoFinds(); var t = 0f; const string what = "golem:iron"; var begun = -1f; var stands = -1f; var eye = Vector3.Zero; var look = Vector3.Zero; GD.Print($"The forge offers {string.Join(", ", _craft!.Open.Select(o => o.What.Id))}");
         var cues = new Cues((1.2f, () => { _craft!.Open.Find(o => o.What.Id == what).On.GrabFocus(); PickWork(what); }), (3.4f, () => { DoWork("one"); if (_craft is not null) CloseCraft(); begun = t; _camera.Distance = 4.6f; _camera.Pitch = -0.12f; _camera.Yaw = _player.Yaw + 2.2f; })); var yaw = _player.Yaw;
         await Film(seconds, _ =>
         {

@@ -206,8 +206,10 @@ public static class People
     public static int Regard(LifeState l, PersonDef p)
     {
         var own = l.People.TryGetValue(p.Id, out var known) ? Likes(l, known) + known.Memories.Sum(m => Math.Min(0, Worth(l.Content, m.Kind))) : 0;
-        return own + Losses.Blamed(l, p) * Worth(l.Content, "kin") + Math.Sign(Heard(l, p)) * l.Content.People.Rules.Hearsay;
+        return own + Losses.Blamed(l, p) * Worth(l.Content, "kin") + Math.Sign(Heard(l, p)) * l.Content.People.Rules.Hearsay + (Honeyed(l) ? (int)l.Content.Birthrights[l.Birthright!.Id].Values["regard"] : 0);
     }
+    /// <summary>Born with Honeyed Words: everybody starts out with a better opinion, and those who are wary ask no more than of somebody they trust. The simulator does without.</summary>
+    public static bool Honeyed(LifeState l) => l.Played && l.Birthright?.Id == "silver_tongue";
 
     /// <summary>What they like the player for. Charm makes it more, and does nothing about what they hold against them.</summary>
     private static int Likes(LifeState l, Acquaintance known) => (int)Math.Floor(known.Memories.Sum(m => Math.Max(0, Worth(l.Content, m.Kind))) * l.Powers.Trust + 1e-9);
