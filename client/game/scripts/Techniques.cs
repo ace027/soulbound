@@ -34,7 +34,7 @@ public partial class Main
 
     private void OpenSkills()
     {
-        if (_skills is not null || _bag is not null || _weaving is not null || _tree is not null || _change is not null || _player.Down) return;
+        if (_skills is not null || _bag is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("skills.not_now"); return; }
         if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_skills = new SkillsScreen { Elsewhere = _link is not null }); _skills.Setup(_content, _fight, _soulLight ? SoulLight.Of(_content, _soul, _fight.Life) : null); _skills.Closed += CloseSkills;
         _skills.Grows += id => { if (_link is { } link) link.Press(Press.Grow, skill: id); else if (_fight.Grow(id) is { } into) _hud.Grew(id, into); };

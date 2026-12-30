@@ -154,7 +154,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private Within Now(FighterView me, Own own)
     {
         Foe? Number(sbyte n) => n >= 0 && n < Beasts.Count ? Beasts[n].Foe : null;
-        return new(me.Health, own.Will, own.Motes, own.Cry, own.Shield, own.Ward, own.Borrowed, own.Momentum, Number(own.Striker), [.. (own.Ails ?? []).Select(a => (Suffering.Named(content, a.Effect)!, (double)a.Seconds, Number(a.By))).Where(a => a.Item1 is not null)]);
+        return new(me.Health, own.Will, own.Motes, own.Cry, own.Shield, own.Ward, own.Borrowed, own.Momentum, Number(own.Striker), [.. (own.Ails ?? []).Select(a => (Suffering.Named(content, a.Effect)!, (double)a.Seconds, Number(a.By))).Where(a => a.Item1 is not null)], own.Surge, own.Imbued, own.Stance == "" ? null : own.Stance);
     }
 
     private void Lies() => Fight?.Lies(Traps.Values.Where(t => t.Owner == You).Select(t => t.Trap));

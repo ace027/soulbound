@@ -17,6 +17,10 @@ public partial class WeavingScreen : CanvasLayer
 
     public event Action<string>? Chosen;
     public event Action? Closed;
+    /// <summary>To the page for techniques.</summary>
+    public event Action? Turned;
+    internal Button Other { get; private set; } = null!;
+    public void Turn() => Turned?.Invoke();
     private Control _told = null!;
     /// <summary>Every spell on the page, also those that are known, being learned or still out of reach.</summary>
     internal Dictionary<string, Button> Pieces { get; } = [];
@@ -39,8 +43,9 @@ public partial class WeavingScreen : CanvasLayer
         var room = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; foreach (var side in new[] { "left", "right", "top", "bottom" }) room.AddThemeConstantOverride($"margin_{side}", 5); room.AddChild(grid);
         var scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; scroll.AddChild(room); Ui.Fill(_all, scroll); scroll.OffsetLeft = 23; scroll.OffsetTop = 186; scroll.OffsetRight = -470; scroll.OffsetBottom = -84;
         _told = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; Ui.Pin(_all, _told, 1, 0, new Vector2(-448, 92), new Vector2(420, 560));
-        var later = Hud.Text(Hud.Body, 13, Hud.Dim); later.Text = Say("later"); later.HorizontalAlignment = HorizontalAlignment.Right; Ui.Pin(_all, later, 1, 1, new Vector2(-628, -54), new Vector2(600, 22));
+        var later = Hud.Text(Hud.Body, 13, Hud.Dim); later.Text = Say("later"); later.HorizontalAlignment = HorizontalAlignment.Right; Ui.Pin(_all, later, 1, 1, new Vector2(-688, -54), new Vector2(660, 22));
         Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
+        Other = Ui.Button(Say("other"), false, () => Turned?.Invoke()); Ui.Pin(_all, Other, 0, 1, new Vector2(250, -66), new Vector2(250, 42));
         (Open.Values.FirstOrDefault() ?? Pieces.Values.FirstOrDefault() ?? Back).GrabFocus(); Step(0);
     }
 
@@ -95,6 +100,7 @@ public partial class WeavingScreen : CanvasLayer
         var told = Hud.Text(Hud.Strong, 12, Hud.Ink); told.Text = known ? Say("known") : Say("progress", have, need); pips.AddChild(told);
 
         var words = Hud.Stack<VBoxContainer>(11, new Glyph(aspect, 54), Hud.Stack<VBoxContainer>(0, name, kind), motes, what, facts, risk, pips);
+        if (_fight.Arts.Divided) { var torn = Ui.Para(Ui.Word(_content, "will.divided"), new Color("ffb36b"), 13); torn.CustomMinimumSize = new Vector2(380, 0); words.AddChild(torn); }
         if (_fight.Clashing(spell.Id)) { var clash = Ui.Para(Say("clash"), new Color("ffb36b"), 13); clash.CustomMinimumSize = new Vector2(380, 0); words.AddChild(clash); }
         if (!known) { var next = Hud.Text(Hud.Strong, 13, Hud.Gold); next.Text = !_fight.MayWeave(spell.Id) ? Say("needs_rank", _fight.RankToWeave(spell.Id)) : learning ? Say("learning") : Say("press"); words.AddChild(next); }
         var card = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.Fill }; card.AddThemeStyleboxOverride("panel", Ui.Box(known ? new Color("14251e") : Panel, known ? Done with { A = 0.7f } : learning ? Hud.Gold : tint with { A = 0.45f }, 12, 15, 18, learning ? 2 : 1)); card.AddChild(words); return card;
