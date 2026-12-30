@@ -254,6 +254,7 @@ public partial class DriftScreen : CanvasLayer
         Line(carried.Count == 0 ? Say("carried_none") : Say("carried", string.Join(", ", carried)), Hud.Gold);
         _when = Line("", Hud.Dim); TellTheHour();
         Line(notes, new Color("b9a4ff"), 13);
+        if (_soul.LetGo is { } gone) Line(Ui.Word(_content, "birth.let_go", _content.Name("birthright", gone), _content.Config.Assumed.Birthrights.EchoCost), Hud.Gold);
         if (_soul.Deal is { } deal) _bornText.AddChild(_birthrights = new BirthrightCards(_content, deal, firstLife: false));
         else if (next.Birthright is { } kept) Line(Ui.Word(_content, "birth.echo", _content.Name("birthright", kept.Id)), Hud.Gold);
         _wake = Ui.Button(Say("wake"), true, Wake); _wake.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(_wake);

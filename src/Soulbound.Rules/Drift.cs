@@ -52,8 +52,10 @@ public sealed class SoulInTheDrift
     public DeathImprint? Death { get; }
     /// <summary>The races the next life can be drawn from.</summary>
     public IReadOnlyList<RaceDef> Pool { get; }
-    /// <summary>The birthrights to pick from, once the race is drawn. Null before that, and when a Birthright echo already decided it.</summary>
+    /// <summary>The birthrights to pick from, once the race is drawn. Null before that, and when a Birthright echo already decided it: see also <see cref="LetGo"/>.</summary>
     public BirthrightDeal? Deal { get; private set; }
+    /// <summary>The birthright a Birthright echo kept that does nothing for the body drawn. It is let go, its Essence is back in the bank, and three others are dealt. Null when nothing was lost.</summary>
+    public string? LetGo { get; private set; }
     public double EssenceLeft => Soul.EssenceBank - Price(_chosen);
     public string? Influence => _chosen.Where(i => i.Kind == ImprintKind.RaceInfluence).Select(i => i.Id).FirstOrDefault();
     public List<(RaceDef Race, double Chance)> Odds => SoulEngine.RaceOdds(_c, Soul, Pool, Influence, karma: true);
@@ -72,7 +74,7 @@ public sealed class SoulInTheDrift
         return true;
     }
 
-    /// <summary>Spend the Essence, draw a race and begin the next life. Only once. Unless an echo keeps the last birthright, three are dealt to fit the new body: see <see cref="Deal"/>.</summary>
+    /// <summary>Spend the Essence, draw a race and begin the next life. Only once. Unless an echo keeps the last birthright and it does something for the new body, three are dealt to fit the new body: see <see cref="Deal"/>.</summary>
     public LifeState BeReborn(Random rng, double clockMinutes)
     {
         if (_reborn) throw new InvalidOperationException("this soul has already been reborn");
@@ -88,7 +90,10 @@ public sealed class SoulInTheDrift
                 case ImprintKind.BirthrightEcho: Soul.PendingBirthright = id; break;
                 case ImprintKind.TitleInheritance: Soul.PendingTitle = id; break;
             }
-        _next = LifeEngine.Create(_c, SoulEngine.DrawRace(_c, Soul, rng, karma: true, Pool), clockMinutes, Soul);
+        var race = SoulEngine.DrawRace(_c, Soul, rng, karma: true, Pool);
+        // The echo was bought before anybody knew the body, so nobody pays for a birthright that does nothing for it. The first death never pays for an echo, so the whole cost was the soul's own.
+        if (Soul.PendingBirthright is { } kept && !_c.Birthrights[kept].Suits(race)) { LetGo = kept; Soul.PendingBirthright = null; Soul.EssenceBank += Cost(new(ImprintKind.BirthrightEcho, kept)); }
+        _next = LifeEngine.Create(_c, race, clockMinutes, Soul);
         if (_next.Birthright is null) Deal = Birthrights.Deal(_c, Soul, _next.Race, new PastLife(Life, KilledBy, [], EndedBy), rng);
         return _next;
     }

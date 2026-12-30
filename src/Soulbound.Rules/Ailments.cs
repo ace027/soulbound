@@ -103,6 +103,8 @@ public sealed class UseDef
         var it = (UseDef)MemberwiseClone(); it.Health *= by; it.Motes *= by; it.Strength *= by; it.Power *= by; it.Days *= by; if (Strength <= 0) it.Lasts *= by;
         return it;
     }
+    /// <summary>The same thing, and what it does for a while lasts this much longer. What it gives in all is the same.</summary>
+    internal UseDef Longer(double by) { var it = (UseDef)MemberwiseClone(); it.Lasts *= by; it.Days *= by; return it; }
 }
 
 /// <summary>A status effect a skill puts on whoever it hits.</summary>
