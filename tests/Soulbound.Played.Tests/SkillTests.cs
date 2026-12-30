@@ -216,6 +216,31 @@ public class SkillTests
     }
 
     [Fact]
+    public void ATauntTurnsTheBoarForFourSecondsAndTeachesNobodyWhoOnlyShouts()
+    {
+        var h = new Hands(2, 3, "taunt"); foreach (var f in h.Who) f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); h.Boar.Mind.Provoke(h.Who[1]); h.Pass(0.1); Assert.Equal(h.Who[1], h.Boar.Mind.Target); h.Press(Press.Skill, skill: "taunt"); h.Pass(0.2);
+        Assert.Equal(0, h.Refused(Press.Skill)); Assert.Equal(h.Who[0], h.Boar.Mind.Target); Assert.True(h.Who[0].Fight.Taunts(h.Boar.Foe)); Assert.False(h.Who[1].Fight.Taunts(h.Boar.Foe)); Assert.Equal(0, h.Who[1].Fight.CrySecondsLeft);
+        h.Boar.Foe.Hp = 4000; h.Boar.Mind.Dealt(h.Who[1], 100); h.Pass(3.5); Assert.Equal(h.Who[0], h.Boar.Mind.Target); h.Pass(4); Assert.False(h.Who[0].Fight.Taunts(h.Boar.Foe));
+        h.Who[0].Do(() => h.Who[0].Fight.FillWill()); h.Press(Press.Skill, skill: "taunt"); h.Pass(0.1); Assert.Equal(1, h.Refused(Press.Skill));   // not again so soon
+    }
+
+    [Fact]
+    public void AThrownThingIsLaidDownByTheRegionForWhoeverThrewIt()
+    {
+        var h = new Hands(2, 7); h.Boar.Foe.Hp = 4000; var f = h.Who[0]; f.Life.Belongings!.Goods["iron"] = 2; h.Pass(0.2); var told = new List<(Fighter To, Event E)>(); h.Region.Told += (to, e) => told.Add((to, e));
+        h.Press(Press.Take, other: 0, skill: "iron", to: Input.Thrown); h.Pass(1.6); Assert.Equal(1, f.Life.Belongings.Goods["iron"]); Assert.True(h.Boar.Foe.Hp < 4000); var pile = Assert.Single(f.Holds.Piles); Assert.Equal(1, pile.What.Goods["iron"]); Assert.Empty(h.Who[1].Holds.Piles); Assert.InRange(System.Numerics.Vector3.Distance(pile.At, h.Boar.Feet), 0, 3);
+        Assert.Single(told, x => x.To == h.Who[1] && x.E.Kind == EventKind.Loosed && x.E.Text.StartsWith("throwing")); Assert.Contains(told, x => x.To == f && x.E.Kind == EventKind.Pile); Assert.DoesNotContain(told, x => x.To == h.Who[1] && x.E.Kind == EventKind.Pile); Assert.Equal(1, f.Life.Counter(LiveCounters.ThingsThrown));
+        h.Press(Press.Take, other: 0, skill: "steel", to: Input.Thrown); h.Pass(0.1); Assert.Equal(1, h.Refused(Press.Take)); h.Press(Press.Take, other: Input.Nobody, to: Input.Thrown); h.Pass(0.1); Assert.Null(f.Fight.ToThrow);   // nothing one doesn't carry, and off the belt again
+    }
+
+    [Fact]
+    public void FortressKeepsTheFeetOnTheServerToo()
+    {
+        var h = new Hands(1, 3, "fortress"); var f = h.Who[0]; f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); h.Pass(0.2); h.Press(Press.Skill, skill: "fortress"); h.Pass(0.2); Assert.True(f.Fight.Planted); var (from, moved) = (f.At, f.Moved); h.Pass(1); h.Goes(from + new Vector2(0, -5)); Assert.Equal(moved + 1, f.Moved); Assert.InRange(Vector2.Distance(from, f.At), 0, 1.5f);
+        h.Press(Press.Jump); h.Pass(0.1); Assert.False(f.Fight.Planted);
+    }
+
+    [Fact]
     public void ABattleCryGivesHeartToWhoeverStandsNearAndIsSeenByEverybody()
     {
         var h = new Hands(3, 3); h.Goes(h.Boar.At + new Vector2(1.6f, -3), 1); var far = h.Region.Join("Far", h.Region.NewLife("human"), h.Boar.At + new Vector2(0, -60)); foreach (var f in h.Who) f.Do(() => { f.Fight.Engage(h.Boar.Foe); f.Fight.FillWill(); }); h.Boar.Mind.Provoke(h.Who[0]); h.Pass(0.1);

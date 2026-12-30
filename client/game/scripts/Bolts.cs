@@ -115,6 +115,7 @@ public sealed partial class Bolts : Node3D
             f.Flight.Left -= by; f.Orb.GlobalPosition = end; f.Flight.At = end.Plain();
             if (wall is not null || f.Flight.Left <= 0.01f) { Gone(i, f); if (f.Bolt is { } ends && (f.Number is null ? _fight.BoltEnds(ends, (end.X, end.Y, end.Z)) : ends.AreaMeters > 0)) Burst?.Invoke(ends, end); if (f.Bolt is not null) _effects.Ring(end, 0.8f, tint, 0.3f); if (wall is not null) _effects.Sparks(end, -f.Way, tint, 10, 4); continue; }
             if (f.Arrow) { Point(f.Orb, f.Way); continue; }
+            if (f.Tossed) { f.Orb.RotateX(dt * 12); continue; }
             if (f.Bolt!.Through) Point(f.Orb, f.Way); else { f.Orb.RotateY(dt * 14); f.Orb.RotateX(dt * 9); }
             if ((f.Trail += by) > 0.9f) { f.Trail = 0; _effects.Ring(end, 0.42f, tint, 0.28f); }
         }

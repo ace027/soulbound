@@ -299,7 +299,7 @@ public partial class Main : Node3D
         if (want.Use) { if (_fight.Riding) _fight.GetOff(); if (offer is { } does) does.Use(); else if (want.TendElse && _fight.Pack.All.Any()) { if (_fight.MayForage is null) OpenBeasts(); else _tends = true; } } if (_bag is not null || _talk is not null || _tending is not null || _quests is not null) return;
         var inTown = World.InTown(_player.Position); if (inTown && !_inTown && _fallen is null) _hud.Notice("place.sunfields_town"); _inTown = inTown;
         var foe = Focus();
-        _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe is null || foe.Position.DistanceTo(_player.Position) > 16 ? null : foe.Position, _effects.Shake);
+        _camera.Closer = _player.Closer; _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe is null || foe.Position.DistanceTo(_player.Position) > 16 ? null : foe.Position, _effects.Shake);
         if (_bot is not null && _fallen is null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
         RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position);
         _hud.Compass.Look(_camera.Forward); _hud.Stealing = _fight.Stealing ? StealingWords : null; _hud.Refresh(dt, _fight, StepSenses(dt, foe), foe?.Mind.Boss); _hud.Track(dt, QuestNotes);

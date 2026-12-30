@@ -209,7 +209,7 @@ public partial class Player : Actor
         if (_fight.InFight) _drawn = 2.5f;
 
         var crawls = Down ? (float)_fight.CrawlSpeed : 0; var move = Down && crawls <= 0 ? Vector3.Zero : want.Move.LimitLength(1); var dive = want.Dive; var firm = _grounded || _fight.Afloat;
-        if (_fight.Helpless && !Down) { LetGo(); want = default; move = Flight(); }   // stunned, asleep or afraid: the body does what it does
+        Closer = false; if (_fight.Helpless && !Down) { LetGo(); want = default; move = Flight(); }   // stunned, asleep or afraid: the body does what it does
         if (!Down)
         {
             if ((_fight.Riding || _fight.MountIn > 0) && (want.Attack || want.Skill > 0 || want.Guard || want.Dodge || want.Take || want.Sneak)) _fight.GetOff();   // hands and feet of its own again
@@ -223,6 +223,7 @@ public partial class Player : Actor
             if (want.Dodge && _grounded && _fight.StartDodge()) { BreakOff(); StartDodge(move); Tell(Press.Dodge); }
             else if (_wantSkill > 0 && firm && _dodge <= 0 && _leap <= 0 && UseSkill(move)) { }
             else if (_wantSwing > 0 && firm && _dodge <= 0 && _fight.StartSwing() is { } swing) { StartSwing(swing, move); Line?.Press(Press.Swing, Input.Of(swing)); }
+            Closer = want.Guard && !_fight.Guarding && LooksFar(); if (Closer) want.Guard = false;
             var guarded = _fight.Guarding;
             if (want.Guard && _grounded && _dodge <= 0) { _fight.RaiseGuard(); if (_fight.Guarding) _drawn = 2.5f; } else _fight.LowerGuard();
             if (_fight.Guarding != guarded) Tell(guarded ? Press.GuardDown : Press.GuardUp);
@@ -404,6 +405,11 @@ public partial class Player : Actor
         _look = Quick(StrikeLook.Of(_strike!)); if (_look.False is { } trick) Show(trick.Clip, 0.05f, 0.10f / trick.Seconds); else Show(_look.Clip, 0.06f, _look.TopOfClip / _look.Wind); Flash(tint, 0.45f);
         return true;
     }
+
+    /// <summary>With Eagle Eye and a bow the guard button looks closer instead, as long as no foe is near enough to strike.</summary>
+    private bool LooksFar() { if (_fight.Range <= 0 || !_fight.Powers.Zooms) return false; foreach (var c in Creatures) if (c.Solid && !c.Hidden && (c.Angry || c.Hostile) && c.Position.DistanceTo(Position) - c.Bulk < 5) return false; return true; }
+    /// <summary>The view is closer now.</summary>
+    public bool Closer { get; private set; }
 
     /// <summary>Throw what lies on the belt for it at whoever the player looks at.</summary>
     private void Toss(string thing)

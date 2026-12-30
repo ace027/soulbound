@@ -72,7 +72,37 @@ public partial class Main
             Hold("sword"); Keep("war_cry"); await Before(true, 4000, new(0, 0, 3), new(1, 0, 5), new(0, 0, 16)); var gap = boars[0].Position.DistanceTo(_player.Position); await Once(new Intent { Skill = 1 }, 0.4f); await Save("war_cry"); Check($"those near run, and the one 16 m away doesn't: {_fight.Flees(boars[0].Foe)}, {_fight.Flees(boars[1].Foe)}, {_fight.Flees(boars[2].Foe)}", _fight.Flees(boars[0].Foe) && _fight.Flees(boars[1].Foe) && !_fight.Flees(boars[2].Foe));
             Check($"the screen says how long it lifts the player: {_hud.State}", _hud.State.Contains('8') || _hud.State.Contains('7')); await Run(1.5f); Check($"it ran from {gap:0.0} m to {boars[0].Position.DistanceTo(_player.Position):0.0} m", boars[0].Position.DistanceTo(_player.Position) > gap + 2);
         }
-        foreach (var id in new[] { "shield_bash", "earthshaker", "blade_dance", "rapid_fire", "assassinate", "war_cry" }) { var says = Hud.Now(_content, id); Check($"{id}: {says}", !says.Contains('{') && says.Contains("Will")); }
+        if (Tries("pin_down"))
+        {
+            Hold("bow"); Keep("pin_down"); await Before(true, 4000, new Vector3(0, 0, 16)); await Once(new Intent { Skill = 1 }, 2, () => Lost(0) > 0); await Save("pin_down"); var at = boars[0].Position; await Run(1.5f); Check($"Pin Down hurts for {Lost(0):0.0}, and the boar gets {boars[0].Position.DistanceTo(at):0.0} m far in 1.5 s", Lost(0) > 0 && boars[0].Position.DistanceTo(at) < 0.6f); await Run(1.5f); Check("then it comes on", boars[0].Position.DistanceTo(at) > 1);
+        }
+        if (Tries("throwing"))
+        {
+            Hold("sword"); Keep("throwing"); own.Goods.Clear(); own.Goods["iron"] = 3; var lay = _piles.Count; await Before(true, 4000, new Vector3(0, 0, 13)); _tossedSeen = 0; await Once(new Intent { Skill = 1 }, 2, () => Lost(0) > 0); await Save("throwing"); await Run(0.2f); var spot = _piles.All.Last().At;
+            Check($"Throwing hurts for {Lost(0):0.0}, and the iron lies {spot.DistanceTo(boars[0].Position):0.0} m from the boar", Lost(0) > 0 && _tossedSeen == 1 && own.Goods["iron"] == 2 && _piles.Count == lay + 1 && spot.DistanceTo(boars[0].Position) < 4);
+            life.Skills.Remove("throwing"); Check("iron goes on the belt", _fight.PutToThrow("iron") && _fight.AtHand == "iron"); await Before(true, 4000, new Vector3(0, 0, 8)); await Run(0.1f); Check($"the belt says: {_hud.Belt}", _hud.Belt.Contains("throw")); await Once(new Intent { Take = true }, 1.2f, () => Lost(0) > 0); Check($"by hand it hurts for {Lost(0):0.0}", Lost(0) > 0 && own.Goods["iron"] == 1);
+            await Before(true, 4000, new Vector3(0, 0, 14)); await Once(new Intent { Take = true }, 0.8f); Check("and goes no farther than 10 m", own.Goods["iron"] == 1); var pile = _piles.All.Last().At; Stand(pile, 0); foreach (var c in _creatures) c.Forget(); foreach (var b in boars) b.MoveTo(_world.On(field.X + 60, field.Z + 60)); _fight.Advance(10); _fight.Advance(40); await Run(0.3f); await Once(new Intent { Use = true }, 0.5f); Check($"what was thrown can be picked up again: {own.Goods.GetValueOrDefault("iron")}", own.Goods.GetValueOrDefault("iron") >= 2); _fight.PutToThrow(null); own.Goods.Clear();
+        }
+        if (Tries("perfect_parry"))
+        {
+            Hold("sword"); Keep("perfect_parry"); await Before(true, 4000, new Vector3(0, 0, 1.9f)); boars[0].Foe.NextAttack = 0; await Run(6, () => new Intent { Guard = boars[0].BlowIn is < 0.12f }, () => also.Count > 0); await Save("perfect_parry"); Check($"Perfect Parry sends {Lost(0):0.0} back, and the player lost {LifeEngine.Derive(life).MaxHp - life.Hp:0.0}", also.Count == 1 && Lost(0) > 0 && life.Hp >= LifeEngine.Derive(life).MaxHp - 0.01);
+        }
+        if (Tries("fortress"))
+        {
+            Hold("sword", "shield"); Keep("fortress"); await Before(true, 4000, new Vector3(0, 0, 1.9f)); boars[0].Foe.NextAttack = 0; await Once(new Intent { Skill = 1 }, 0.3f); Check("Fortress begins", _fight.Planted); var from = _player.Position; await Run(5, () => new Intent { Move = Vector3.Back, Sprint = true }, () => life.Hp < LifeEngine.Derive(life).MaxHp - 0.5); await Save("fortress"); await Run(0.3f, () => new Intent { Move = Vector3.Back });
+            Check($"the feet stay where they are, through a blow of {LifeEngine.Derive(life).MaxHp - life.Hp:0.0}: {_player.Position.DistanceTo(from):0.00} m", _fight.Planted && _player.Position.DistanceTo(from) < 0.35f && life.Hp < LifeEngine.Derive(life).MaxHp); await Once(new Intent { Jump = true }, 0.3f); Check("a jump ends it", _fight.Stance is null && !_player.Grounded || _fight.Stance is null);
+        }
+        if (Tries("eagle_eye"))
+        {
+            Hold("bow"); Keep("throwing"); life.Skills.Remove("throwing"); await Before(false, 4000, new Vector3(0, 0, 36)); await Once(new Intent { Attack = true, Aim = Vector3.Back }, 1.6f); Check("a bow doesn't reach 36 m", Lost(0) == 0); Teach(life, "eagle_eye"); await Before(false, 4000, new Vector3(0, 0, 36)); await Run(0.6f, () => new Intent { Guard = true, Aim = Vector3.Back }); Check("the guard button looks closer", _player.Closer && !_fight.Guarding); await Save("eagle_eye");
+            await Once(new Intent { Attack = true, Aim = Vector3.Back }, 2.5f, () => Lost(0) > 0); Check($"with Eagle Eye it does: {Lost(0):0.0}", Lost(0) > 0); await Run(1); Check("the boar comes for the archer", boars[0].Angry); var began = _fight.Time; await Run(12, () => { if (boars[0].Angry) Stand(_world.On(boars[0].Position.X, boars[0].Position.Z - 34), 0); return new Intent(); }, () => !boars[0].Angry); Check($"out of reach it gives up after {_fight.Time - began + 1:0} s", _fight.Time - began is > 5 and < 9.5);
+            await Before(true, 4000, new Vector3(0, 0, 9)); await Run(4, () => new Intent { Guard = true, Aim = Vector3.Back }, () => _fight.Guarding); Check($"with a foe {boars[0].Position.DistanceTo(_player.Position):0.0} m away the same button guards", _fight.Guarding && !_player.Closer && boars[0].Position.DistanceTo(_player.Position) > 3.5f);
+        }
+        if (Tries("taunt"))
+        {
+            Hold("sword"); Keep("taunt"); await Before(true, 4000, new(0, 0, 4), new(0, 0, 14)); await Once(new Intent { Skill = 1 }, 0.4f); await Save("taunt"); Check($"Taunt reaches the boar 4 m away and not the one 14 m away: {_fight.Taunts(boars[0].Foe)}, {_fight.Taunts(boars[1].Foe)}", _fight.Taunts(boars[0].Foe) && !_fight.Taunts(boars[1].Foe));
+        }
+        foreach (var id in new[] { "shield_bash", "earthshaker", "blade_dance", "rapid_fire", "assassinate", "war_cry", "pin_down", "throwing", "perfect_parry", "fortress", "taunt" }) { var says = Hud.Now(_content, id); Check($"{id}: {says}", !says.Contains('{') && says.Contains("Will")); }
         GD.Print(bad == 0 ? "RESULT the techniques of the catalog: all good" : $"RESULT the techniques of the catalog: {bad} went wrong"); return bad == 0 ? 0 : 1;
     }
 }
