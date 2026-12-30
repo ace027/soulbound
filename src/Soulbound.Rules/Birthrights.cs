@@ -230,6 +230,8 @@ public static class LiveCounters
         HiddenItemsFound = "hidden_items_found", ItemsInspected = "items_inspected", WeatherShiftsMet = "weather_shifts_met", DaysOffTheLand = "days_off_the_land";
     public static readonly HashSet<string> All = [LongestFightSeconds, SprintSeconds, FightsLeft, HeavyHits, BlocksAnswered, Recoveries, BlowsBaited, HitsNearDeath, KillsNearDeath, KillsFromBehind, UnarmedKills, LosingFightsEscaped, AttacksDodged, SpellsTaken, UnseenMinutes, MetersSwum, NearlyDrowned, ItemsForged, GarmentsMade, WoodenMade, PotionsBrewed, PlantsPicked, OreMined, BeastsBefriended, LocksOpened, TargetsTrapped,
         FightsOpenedAtRange, TwoWeaponFights, StrikesFromHiding, LightningSurvived, BleedsSurvived, SleepsWokenFrom, MindEffectsResisted, MinutesOverloaded, UndeadDestroyed, MetersRun, HarshNights, ItemsInfused, RunesCarved, RunesPracticed, CriticalHits, HiddenFoesFound, SpellsWitnessed, NightsWithoutLight, HiddenItemsFound, ItemsInspected, WeatherShiftsMet, DaysOffTheLand];
+    /// <summary>Whether the player has been told that a skill could become this one.</summary>
+    public static string Offered(string skill) => $"offered_{skill}";
     /// <summary>Finished casts of a spell.</summary>
     public static string Casts(string spell) => $"casts_{spell}";
     /// <summary>The kinds of foes a heavy swing has landed on.</summary>
