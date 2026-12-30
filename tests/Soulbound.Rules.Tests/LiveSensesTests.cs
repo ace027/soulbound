@@ -65,6 +65,14 @@ public class LiveSensesTests
         Land(f, foe, at); Assert.True(f.Life.LearnedOn.ContainsKey("weak_point")); Assert.Equal(Config.Spec.Mastery.PassivePerDay, f.Life.Skills["weak_point"].Points, 6); Land(f, foe, at); Assert.Equal(Config.Spec.Mastery.PassivePerDay, f.Life.Skills["weak_point"].Points, 6);
     }
 
+    [Fact]
+    public void SensesLearnFromFoesOfAboutTheirOwnLevel()
+    {
+        string[] of = ["weak_point", "foresight", "analyze", "ranger"];
+        string[] Learned(int level) { var f = Start(of); f.Life.LifeLevel = 10; f.Outside = new Surroundings("sunfields", 1); f.TellsApart = _ => (7, 0); WeakSpots.At(Rules, 7, 0, out var since); f.TellsApart = _ => (7, 5 - since); var foe = Endless(level: level); Struck(f, foe); f.Advance(1); Land(f, foe, WeakSpots.At(Rules, 7, 5 - since, out _)); WaitForPeace(f); return [.. of.Where(f.Life.LearnedOn.ContainsKey)]; }
+        Assert.Equal(of, Learned(5)); Assert.Empty(Learned(4));
+    }
+
     // ---- the deeds --------------------------------------------------------------------------------
 
     [Fact]

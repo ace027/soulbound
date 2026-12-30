@@ -92,7 +92,7 @@ public partial class Main
         }
         Talks(); _world.Age = Math.Max(0, link.Time);
         var foe = Focus(); _camera.Follow((float)delta, _world, _player.Position, foe?.Position, _effects.Shake); if (_bot is not null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
-        RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position); _hud.Refresh((float)delta, _fight, foe);
+        RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position); _hud.Refresh((float)delta, _fight, StepSenses((float)delta, foe));
         if (_player.Down && !_toldFallen) { _toldFallen = true; _falls++; _hud.Notice("together.fallen"); }
         if (Pictures && other.Name is not null) { _shotAt ??= Moment(link.Sight); if (link.Time >= _shotAt) { TakeTogether(); return; } }
         _played += delta; if (_bot is not null) { _frames.Add(delta); if (_played >= _playFor && !Pictures) EndTogether(); }

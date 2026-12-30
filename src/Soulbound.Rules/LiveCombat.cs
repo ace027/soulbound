@@ -198,7 +198,7 @@ public sealed partial class LiveCombat
     /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing. A guard works against spells and spirits as well, but only melee blows teach Parry or can be answered with it.</summary>
     public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true, bool meant = true)
     {
-        var blow = Strikes(foe, reaches, melee, meant); if (blow is { } came && meant) { FindsOut(foe, came.Outcome is BlowOutcome.Dodged or BlowOutcome.PerfectDodge or BlowOutcome.Parried or BlowOutcome.Blocked); Practised(s => s.BlowsShowSooner > 0); }
+        var blow = Strikes(foe, reaches, melee, meant); if (blow is { } came && meant) { FindsOut(foe, came.Outcome is BlowOutcome.Dodged or BlowOutcome.PerfectDodge or BlowOutcome.Parried or BlowOutcome.Blocked); if (InEarnest(foe)) Practised(s => s.BlowsShowSooner > 0); }
         return blow;
     }
 

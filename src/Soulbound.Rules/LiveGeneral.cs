@@ -45,7 +45,7 @@ public sealed partial class LiveCombat
         if (_result.FireDamage > 0) LearnsToday("fire_resistance"); if (_result.ColdDamage > 0) LearnsToday("cold_resistance");
         if (_result.TerrorFaced > 0) { LearnsToday("fear_resistance"); Practised(s => s.ResolveMore > 0); }
         if (_ambushed) { LearnsToday("danger_sense"); Practised(s => s.Unveils is { Only: "moving" }); }
-        Practised(s => s.Analyzes is not null);
+        if (_foes.Exists(InEarnest)) Practised(s => s.Analyzes is not null);
     }
 
     // ---- walking -------------------------------------------------------------------------------------
@@ -91,7 +91,7 @@ public sealed partial class LiveCombat
     {
         var undead = foe.Def.Tags.Contains("undead"); var share = foe.Hp / foe.MaxHp;
         var worth = Powers.Deals(foe.Def.Id, physical, Here, undead: undead, healthShare: share, woken: Woken, own: physical ? SkillDamage() - 1 : 0);
-        Practised(s => s.Deals is { } d && (d.Against == "undead" ? undead : d.Against == "wounded" && share < d.Below) || s.After is { Deals: > 0 } && _woken.GetValueOrDefault(s.Id) > Time || s.UnarmedIgnoresArmor > 0 && physical && Unarmed || s.InTheWild is not null && InTheWild);
+        Practised(s => s.Deals is { } d && (d.Against == "undead" ? undead : d.Against == "wounded" && share < d.Below) || s.After is { Deals: > 0 } && _woken.GetValueOrDefault(s.Id) > Time || s.UnarmedIgnoresArmor > 0 && physical && Unarmed || s.InTheWild is not null && InTheWild && InEarnest(foe));
         return worth;
     }
 
@@ -128,9 +128,11 @@ public sealed partial class LiveCombat
     /// <summary>A foe that is no child's play for this life has hurt it. Only that teaches the body to bear blows, or to hold on when nearly beaten.</summary>
     private void HurtBy(Foe foe, double maxHp)
     {
-        if (foe.Level < Life.LifeLevel - _c.Config.Assumed.LiveCreatures.TeachesDownTo) return;
+        if (!InEarnest(foe)) return;
         _hurtInEarnest = true; if (!Fallen && Life.Hp < maxHp * Teetering) _nearlyBeaten = true;
     }
+    /// <summary>Not so far below this life that a fight with it is no lesson.</summary>
+    private bool InEarnest(Foe foe) => foe.Level >= Life.LifeLevel - _c.Config.Assumed.LiveCreatures.TeachesDownTo;
     private const double Teetering = 0.25;
     private bool _hurtInEarnest, _nearlyBeaten;
 

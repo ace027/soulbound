@@ -29,6 +29,8 @@ public partial class World : Node3D
     private Heavens _heavens = null!;
     /// <summary>How much of the usual haze lies in the air, for films from high up.</summary>
     internal float Haze { set => _heavens.Haze = value; }
+    /// <summary>The player sees in the dark.</summary>
+    internal bool DarkSight { set => _heavens.DarkSight = value; }
     private SquareLook _square = null!;
     private WorldClock _clock = null!;
     private ImageTexture _heightMap = null!, _maskMap = null!;

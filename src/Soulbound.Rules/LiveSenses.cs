@@ -101,7 +101,7 @@ public sealed partial class LiveCombat
     /// <summary>A critical hit on somebody of about the player's own level.</summary>
     private void CountCritical(Foe foe, bool physical, double offFace)
     {
-        if (Mirrors || !physical) return; if (CriticalBlow && foe.Level >= Life.LifeLevel - _c.Config.Assumed.LiveCreatures.TeachesDownTo) Life.Bump(LiveCounters.CriticalHits);
+        if (Mirrors || !physical) return; if (!InEarnest(foe)) return; if (CriticalBlow) Life.Bump(LiveCounters.CriticalHits);
         if (FindsWeakSpot(foe, offFace)) Practised(s => s.WeakSpots > 0);
     }
 

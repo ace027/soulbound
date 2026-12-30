@@ -44,8 +44,13 @@ public partial class SkillsScreen : CanvasLayer
         var card = Ui.Panel(_name, _what, _how); _card = card; card.CustomMinimumSize = new Vector2(940, 124); Ui.Pin(_all, card, 1, 1, new Vector2(-968, -150), new Vector2(940, 124));
         Back = Ui.Button(Say("back"), false, () => Closed?.Invoke()); Ui.Pin(_all, Back, 0, 1, new Vector2(28, -66), new Vector2(210, 42));
         Rest = Ui.Button(Say("sleep"), false, Sleep); Ui.Pin(_all, Rest, 0, 1, new Vector2(28, -118), new Vector2(210, 42));
+        Hides = Ui.Button("", false, () => { SignChoice.Hidden = !SignChoice.Hidden; SaySigns(); }); Ui.Pin(_all, Hides, 0, 1, new Vector2(28, -170), new Vector2(210, 42)); SaySigns();
         Lay(null); Step(0);
     }
+
+    /// <summary>For a sense that shows signs in the world: hides them all, or shows them again.</summary>
+    internal Button Hides { get; private set; } = null!;
+    private void SaySigns() => Hides.Text = Ui.Word(_content, SignChoice.Hidden ? "sense.show" : "sense.hide");
 
     /// <summary>For an upright picture 660 wide: two skills in a row, and the words about one above the way out.</summary>
     internal void MakeUpright()
@@ -102,7 +107,7 @@ public partial class SkillsScreen : CanvasLayer
 
     private void Tell(string id)
     {
-        _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _told = id; Rest.Text = Say(_fight.Asleep(id) ? "wake" : "sleep"); Rest.Disabled = !_fight.Life.Skills.ContainsKey(id);
+        _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _told = id; Hides.Visible = _content.GeneralSkills.ById.GetValueOrDefault(id) is { } sense && (sense.SeesMagic > 0 || sense.Unveils is not null); Rest.Text = Say(_fight.Asleep(id) ? "wake" : "sleep"); Rest.Disabled = !_fight.Life.Skills.ContainsKey(id);
         _how.Text = _fight.Asleep(id) ? Say("asleep_now") : Grows(id) ?? _content.Text("skill", id, "unlock");
     }
 

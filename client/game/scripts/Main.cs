@@ -93,6 +93,8 @@ public partial class Main : Node3D
             if (arg.StartsWith("--taming-shots=")) { _tamingShots = arg[15..]; _tryGifts = _tryTaming = true; }
             if (arg.StartsWith("--companions=")) _withBeasts = int.Parse(arg[13..]);
             if (arg == "--dangers") _tryGifts = _tryDangers = true;
+            if (arg == "--senses") _tryGifts = _trySenses = true;
+            if (arg.StartsWith("--senses-shots=")) { _senseShots = arg[15..]; _tryGifts = _trySenses = true; }
             if (arg.StartsWith("--dangers-shots=")) { _dangerShots = arg[16..]; _tryGifts = _tryDangers = true; }
             if (arg == "--moving") _tryGifts = _tryMoving = true;
             if (arg.StartsWith("--moving-shots=")) { _movingShots = arg[15..]; _tryGifts = _tryMoving = true; }
@@ -158,7 +160,7 @@ public partial class Main : Node3D
         if (_turntable is not null) TakeTurntable(); else if (_shots is not null) TakeShots();
         if (_deathShots is not null) TakeDeathShots();
         if (_fightShots is not null) TakeFightShots();
-        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryGrowth) TryGrowth(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
+        if (clip is not null) TakeClip(clip); else if (_skillShots is not null) TakeSkillShots(); else if (_tryGrowth) TryGrowth(); else if (_trySenses) TrySenses(); else if (_soulTrial is not null) TrySoulLight(); else if (_tryTraps) TryTraps(); else if (_tryWide) TryWide(); else if (_tryWild) TryWild(); else if (_tryPlaces) TryPlaces(); else if (_tryTowns) TryTowns(); else if (_tryDens) TryDens(); else if (_tryDeep) TryDeep(); else if (_duels is not null) TryDuels(); else if (_tryLives) TryLives(); else if (_tryItems) TryItems(); else if (_tryMending) TryMending(); else if (_tryPeople) TryPeople(); else if (_tryAmends) TryAmends(); else if (_tryThefts) TryThefts(); else if (_tryAttacks) TryAttacks(); else if (_tryQuests) TryQuests(); else if (_tryMoving) TryMoving(); else if (_tryDangers) TryDangers(); else if (_tryWater) TryWater(); else if (_tryCrafting) TryCrafting(); else if (_tryTaming) TryTaming(); else if (_tryMagic) TryMagic(); else if (_tryTechniques) TryTechniques(); else if (_tryFreezes) TryFreezes(); else if (_spellShots is not null) TakeSpellShots(); else if (_tryRaces) TryRaces(); else if (_tryEvolutions) TryEvolutions(); else if (_evolutionShots is not null) TakeEvolutionShots(); else if (_raceShots is not null) TakeRaceShots(); else if (_tryGifts) TryGifts();
         if (_birthShots is not null) TakeBirthShots();
         if (_tour is "") Tour.Walk(this, _world, _player, _creatures, _fight); else if (_souls) SoulShots.Take(this, _world, _player, _camera, _hud, _dungeon, _tour!); else if (_tour is not null) Tour.Take(this, _world, _player, _camera, _hud, _dungeon, _tour);
     }
@@ -209,7 +211,7 @@ public partial class Main : Node3D
 
     private Creature Spawn(Kind kind, Vector3 at, float yaw = 0, int room = -1, WorldGroup? of = null, int nth = 0, Den? den = null, int level = 1, ulong? seed = null)
     {
-        var c = new Creature { Attacked = OnAttacked, Others = _creatures, Beasts = _beasts, Mauled = OnMauled, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)), Wondered = w => _hud.Notice("wary", _content.Name("creature", w.Kind.Id)), Betrayed = OnBetrayed, Sprung = OnSprung }; AddChild(c);
+        var c = new Creature { Attacked = OnAttacked, LetsGo = OnLetGo, Others = _creatures, Beasts = _beasts, Mauled = OnMauled, Warned = w => _hud.Notice("warned", _content.Name("creature", w.Kind.Id)), Wondered = w => _hud.Notice("wary", _content.Name("creature", w.Kind.Id)), Betrayed = OnBetrayed, Sprung = OnSprung }; AddChild(c);
         var numbers = _content.Config.Assumed.LiveCreatures; if (room >= 0 && den is null) level = kind.KeepsRoom ? numbers.GuardianLevel : numbers.RoomLevels[room];
         c.Setup(kind, _world, _fight, _effects, _player, at, yaw, seed ?? (of is null ? (ulong)(_creatures.Count + 1 + _soul.Lives * 100) : (ulong)of.Number * 8 + (ulong)nth + 100000), room < 0 ? null : den ?? (Soulbound.World.IDen)_dungeon, room, of?.Level ?? level, of?.Number ?? -1); _creatures.Add(c);
         return c;
@@ -293,7 +295,7 @@ public partial class Main : Node3D
         _camera.Follow(dt, _world, _player.Position + Vector3.Up * (_fallen is null ? 0 : 0.15f), foe?.Position, _effects.Shake);
         if (_bot is not null && _fallen is null) _camera.Yaw = Mathf.LerpAngle(_camera.Yaw, foe is null ? _player.Yaw : Mathf.Atan2(foe.Position.X - _player.Position.X, foe.Position.Z - _player.Position.Z) + 0.5f, 1 - Mathf.Exp(-1.6f * dt));
         RenderingServer.GlobalShaderParameterSet(Names.Of("walker"), _player.Position);
-        _hud.Compass.Look(_camera.Forward); _hud.Stealing = _fight.Stealing ? StealingWords : null; _hud.Refresh(dt, _fight, foe); _hud.Track(dt, QuestNotes);
+        _hud.Compass.Look(_camera.Forward); _hud.Stealing = _fight.Stealing ? StealingWords : null; _hud.Refresh(dt, _fight, StepSenses(dt, foe)); _hud.Track(dt, QuestNotes);
     }
 
     // ---- the dungeon ---------------------------------------------------------------
