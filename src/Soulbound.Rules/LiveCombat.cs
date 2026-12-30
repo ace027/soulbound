@@ -100,7 +100,7 @@ public sealed partial class LiveCombat
         BeginBlow(); return CurrentSwing = new Swing(step, seconds, share) { Power = power * part, Shot = Range > 0, Staggers = last && Weapon.LastBlowStaggers, Bleeds = last ? Weapon.LastBlowBleeds : 0, Answers = TakeAnswer() };
     }
 
-    /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once. <paramref name="offFace"/> is how many degrees from the way it faces the blow comes: 0 is from the front, 180 from behind.</summary>
+    /// <summary>The current swing reaches a creature. Returns the damage; each swing hurts each creature once. <paramref name="offFace"/> is how many degrees around from the way it faces the blow comes: 0 is from the front, 180 from behind, 90 and -90 from its two sides.</summary>
     public double SwingLands(Foe foe, double offFace = 0)
     {
         return Fallen || !foe.Alive || CurrentSwing is not { Shot: false } swing || Time > _busyUntil ? 0 : Lands(swing, foe, offFace);
@@ -144,7 +144,7 @@ public sealed partial class LiveCombat
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * _own.Deals(Status) * Adds(foe, physical);
         if (JustGaveUp(foe) || OthersDecide(foe)) return 0;
-        if (!lingers) damage *= Critical(foe, critical, shot);
+        if (!lingers) { damage *= Critical(foe, critical, shot, physical ? offFace : null); CountCritical(foe, physical, offFace); FindsOut(foe, true); }
         if (!lingers) DoesHarm();
         foe.Hp -= damage; Remembers(foe); Wake(foe);
         _result.PlayerDamage += damage; _result.TotalDamage += damage;
@@ -197,9 +197,16 @@ public sealed partial class LiveCombat
     public void Engage(Foe foe) { if (!foe.Alive || Fallen) return; ComesForMe(foe); Join(foe, attacks: true); _caught = null; }
 
     /// <summary>A creature's attack arrives. Null when it isn't allowed to attack yet. <paramref name="reaches"/> says whether it would touch a player who did nothing. A guard works against spells and spirits as well, but only melee blows teach Parry or can be answered with it.</summary>
-    public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true, bool meant = true) => Strikes(foe, reaches, melee, meant, null);
+    public Blow? FoeStrikes(Foe foe, bool reaches, bool melee = true, bool meant = true, bool breath = false) => Teaches(foe, meant, Strikes(foe, reaches, melee, meant, null, breath));
 
-    private Blow? Strikes(Foe foe, bool reaches, bool melee, bool meant, BossBlow? boss)
+    /// <summary>What a blow that came tells the senses, a boss's as any other: whoever stopped or dodged the first one of somebody in hiding has found them out.</summary>
+    private Blow? Teaches(Foe foe, bool meant, Blow? blow)
+    {
+        if (blow is { } came && meant) { FindsOut(foe, came.Outcome is BlowOutcome.Dodged or BlowOutcome.PerfectDodge or BlowOutcome.Parried or BlowOutcome.Blocked); if (InEarnest(foe)) Practised(s => s.BlowsShowSooner > 0); }
+        return blow;
+    }
+
+    private Blow? Strikes(Foe foe, bool reaches, bool melee, bool meant, BossBlow? boss, bool breath = false)
     {
         if (!foe.Fights || Fallen || (meant ? !Sees(foe) : Blinded(foe))) return null;
         ComesForMe(foe); Join(foe, attacks: true); _caught = null;
@@ -242,7 +249,7 @@ public sealed partial class LiveCombat
         var made = foe.Made(melee); var blow = BlowOf(foe, stats, BoostOf("armor")); var damage = blow * (boss?.Power ?? 1) * (1 + foe.HitsMore);
         var leaves = Leaves(foe, melee); var lingers = leaves is not null && Status.Effects[leaves.Status].Harms; var begins = lingers && !Guarding && !_own.Has(leaves!.Status);   // one that harms begins only on somebody who doesn't have it yet
         string[] tags = lingers ? [.. made.Where(t => t != leaves!.Status)] : made;   // the blade isn't the poison on it
-        var (plain, ofNature) = Reaches(foe, damage, tags, !melee); damage = plain + ofNature; var nature = damage > 0 ? ofNature / damage : 0;   // the part of it that is of the foe's own nature
+        var (plain, ofNature) = Reaches(foe, damage, tags, !melee, breath); damage = plain + ofNature; var nature = damage > 0 ? ofNature / damage : 0;   // the part of it that is of the foe's own nature
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
         damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1) * (lingers && !begins ? 1 : 1 - (leaves?.Costs ?? 0));
         if (boss is not null || foe.CalledBy is not null) { damage = Math.Min(damage, MostFrom(foe, boss, stats) * (begins ? 1 - leaves!.Costs : 1)); TakenBy(foe, damage, stats); }   // what goes on harming is part of the most it may take
@@ -286,7 +293,7 @@ public sealed partial class LiveCombat
     {
         HuntOver();
         if (seconds <= 0) return null;
-        Time += seconds;
+        Time += seconds; if (!_named) LooksAtName();
         AdvanceLand(seconds);
         if (Time > _busyUntil) { CurrentSwing = null; CurrentTechnique = null; }
         AdvanceGift(); AdvanceMagic(seconds); AdvanceAilments(); AdvanceReactions(); AdvanceHealing(seconds); AdvanceGathering(); AdvanceTheft(); AdvanceWork(seconds); AdvanceImbuing(seconds); AdvanceBoosts(seconds); AdvanceWater(seconds); AdvanceStealth(); AdvanceTaming(seconds); AdvanceTraps(); AdvanceTravel(); CatchBreath(); FeelAdrenaline(); QuestsRunOut(); Lessons.Pass(Life);
@@ -316,7 +323,7 @@ public sealed partial class LiveCombat
         var level = Life.LifeLevel;
         var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1, OthersWord = Shared?.OthersWord ?? [] }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
-        summary.NewTitles.AddRange(Titles.AfterFight(Life, Shared is { } shared ? _result.Killed.Where(f => !shared.Helped.Contains(f)) : _result.Killed, level));
+        Name(summary, Titles.AfterFight(Life, Shared is { } shared ? _result.Killed.Where(f => !shared.Helped.Contains(f)) : _result.Killed, level)); Name(summary, Titles.Fought(Life, _result.Killed));
         LearnFromTraps(summary); CountFight(); LearnFromFight(); Spoils(summary); Settle(); BeastsAfterFight();
         if (Life.Quests.Raid is { } raid && _result.Killed.Exists(f => f.Raids)) raid.Killed = true;
         foreach (var foe in _result.Killed) QuestFoeGone(foe, false); foreach (var foe in _result.Spared) QuestFoeGone(foe, true);

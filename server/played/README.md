@@ -23,7 +23,7 @@ The first plays thousands of fights over a made-up network in about half a minut
 |---|---|
 | `played` | The region, the messages, and a player's end of the line. It uses `Soulbound.Rules`, `Soulbound.World` for what creatures do, and `Soulbound.Accounts` for encryption |
 | `played-server` | The server program |
-| `played-bots` | Test players, the made-up network, and the trials |
+| `played-bots` | Test players, the made-up network, the trials, and `spots`, which counts blows on weak spots |
 
 ## Who decides what
 

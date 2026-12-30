@@ -298,6 +298,14 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 
 **Connected: body and resistances (22).** Quick Draw, Steady Aim, Dual Wield, Ambush, Iron Fist, Executioner, Undead Bane, Heavy Lifting, Sprint, Survival, Iron Body, Undying Will, Iron Will, Unshakable, Poison, Shock and Sleep Resistance, Clotting, Poison Immunity, Flame Ward, Frost Heart and Storm Body.
 
+**Connected: senses in a fight (8).** Mana Sense, Night Vision, Keen Hearing, Weak Point, Mind's Eye, Foresight, Analyze and Ranger, in `LiveSenses.cs`, with their numbers in `assumed.senses`.
+
+- **The weak spot** is on one of the four sides of a creature and moves every 10 seconds. `WeakSpots` works it out from the creature's number and the clock, so nothing is sent or saved, and everybody in a shared world sees the same one. A blow finds it from within 45 degrees of that side, an arrow too, and only for somebody who has Weak Point. In its first second on a side it doesn't count yet.
+- **Foresight:** every blow of a creature that is after this player begins 0.5 s earlier and lands when it would have, so whoever stands beside them sees it sooner too. A boss that is after them marks its moves earlier too, and only what it does with its whole lair keeps its time.
+- **Deeds:** a critical hit counts on foes of at least the player's level minus 5. A hidden foe counts when its first blow was dodged or stopped, or it was struck before it struck. A spell of somebody else counts within 30 m and in sight, once for each caster in a fight and 10 at most in an in-game day.
+- **For Weak Point, Foresight, Analyze and Ranger** the foe has to be of at least the player's level minus 5 to teach them.
+- **How many blows find the weak spot:** `dotnet run -c Release --project server/played-bots -- spots --seeds 1-20 --kinds dire_boar,knight`.
+
 **What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
 
 **Learning.** A skill that works by itself gains 25 points for each in-game day of its own play in which it was of use (`passivePerDay`), beside 0.4 for each use. It was of use when:
@@ -314,30 +322,39 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 | Undying Will | it kept the body alive, or a foe of at least the player's level minus 5 brought it below 25% health and it lived |
 | Sprint | 60 seconds of sprinting in that day |
 | Survival | a night from dusk to dawn outside, in a harsh land |
+| Weak Point | a blow landed on the weak spot |
+| Foresight | a foe's blow came at the player |
+| Analyze | a fight with a creature |
+| Mana Sense, Mind's Eye | somebody else let go a spell within 15 m |
+| Keen Hearing | somebody lay in wait |
+| Night Vision | a night from dusk to dawn without a light, outside towns and dungeons |
+| Ranger | a blow under the open sky |
 
 What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
 
-**In a 12 hour life** one such step to mastery 10 takes up to 8.5 hours. Deathless, Fate Reader and Archive Mind need two in a row, so they take the grown skill at mastery 5 (`grown` in `data/growth.json`). Every other fusion is as the catalog says.
+**In a 12 hour life** one such step to mastery 10 takes up to 8.5 hours. Deathless, Fate Reader and Archive Mind need two in a row, so they take the grown skill at mastery 5 (`grown` in `data/growth.json`). Mind's Eye and True Sight grow from two senses, which learn once an in-game day at most, so both are needed at mastery 5 only: about 6 to 9 hours instead of 13 to 16. Every other fusion is as the catalog says.
 
 **Nobody can earn these yet:** Disease Resistance and Plague Bearer (no illness), Leadership and Commander (no parties), Many Faces (no disguises), Spirit Bond (no spirit to befriend), Truth Seer and Archive Mind (they grow from skills that wait), Void Step, Abyssal Tide and Tempest Lord (void rifts, the deep sea and great storms can't be met).
 
 **To measure a fight:** `--duels=wyvern --trained --skilled --good --gear=rare --longest=400` in the [game](client/game/README.md), with `--knows=` for the skills.
 
-## Titles (rules only)
+## Titles
 
-`data/titles.json` holds all 23 titles and `Titles.cs` what they do. The played game knows Giant Slayer and Monster Hunter with their damage. The rest is rules with tests, first values that nobody has played.
+`data/titles.json` holds all 23 titles and `Titles.cs` what they do. The values are first ones that nobody has played.
 
-- **Every bonus is the 5% that a title may give** (`passiveBonusCap`), and only the title on show gives it. Ask `DamageMultiplier`, `DamageTaken`, `LootChance`, `Speed`, `WillGain`, `StandingGain`, `HintsFrom` and `OathMore` where the number is worked out.
-- **For whoever connects this:** call `Fought` for everybody who was in a fight, whoever struck last, with what was killed and not what was let go. `InStanding` after a standing has changed, `For` when another system sees a `TitleDeed`, and `Marks` whenever a bounty may have come or gone. `AfterFight` stays as it is, but it doesn't know whether others helped, and Giant Slayer is for a foe beaten alone.
+- **Every bonus is the 5% that a title may give** (`passiveBonusCap`), and only the title on show gives it. In the played game it counts for damage, for blows with a tag and a dragon's breath (`Move.Breath`), for materials and for standing. `Speed`, `WillGain`, `HintsFrom` and `OathMore` wait for the step that lets somebody earn those titles.
+- **How they are earned there:** every fight asks `AfterFight` and `Fought`, and every change of standing asks `InStanding` and `Marks` (`LiveStanding.cs`). `LiveCombat.Titled` tells of each new one, also on a shared server. `For` is for other systems that see a `TitleDeed`.
+- **Together:** a boss or a dragonkin counts for everybody who is paid for it, but Giant Slayer is for a foe beaten alone. When several fought, one Monster Hunter among them is enough for the better chance of a material.
+- **Lives from before:** each kind of dragonkin that a life has slain counts as one kill, because it kept the kinds and not the number.
 - **Marks of shame:** Oathbreaker stays for the life, also after a broken Peaceful Vow. Wanted ends with the last bounty. Neither can be hidden, inherited or counted for the soul, and `OnDisplay` names both if a life has both.
 - **`WorldDeeds`:** a deed that counts kinds, lands or places asks for a number or all that this world has. Some worlds have fewer than the six kinds of beasts that Monster Hunter asks for. Bosses are left out of what a world has, but they count when beaten.
 - **What waits:** seven titles name in `waits` the system they need. A test lists them.
 
 ## Soul quests and Soul skills (rules only)
 
-`SoulQuests.cs` counts the 17 quests that a soul works on over many lives, and `SoulSkills.cs` does what the 11 Soul skills say. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/soul.json`.
+`SoulQuests.cs` counts the 17 quests that a soul works on over many lives, and `SoulSkills.cs` does what the 11 Soul skills say. In the played game each life that ends is counted (`SoulQuests.Count`, from `SoulInTheDrift`), but no quest is finished or shown yet, and no Soul skill works. The simulator uses none of it. The numbers are first values that nobody has played, in `data/soul.json`.
 
-- **`SoulStory` has to be saved with the soul**, beside `SoulRecord`. It holds what was counted, what is done, and what the soul has and keeps. Its last four parts are about the life being lived.
+- **`SoulStory` is saved with the soul** (`SoulRecord.Story`, soul format 5). A soul from before keeps the skills of its Codex, and everything else begins at nothing, because nobody wrote down how long its lives were. It holds what was counted, what is done, and what the soul has and keeps. Its last four parts are about the life being lived.
 - **For whoever connects this, in this order:** `SoulEngine.EndLife`, then `SoulQuests.End` with what the life itself doesn't know (`EndedLife`), then in the Drift `AgainFrom`, `Races`, `Offers` and `Check`, then `LifeEngine.Create`, then `SoulSkills.Begin`. What a quest gives already helps the birth that follows. The Drift must refuse to sell an echo of a tier that a free one has taken.
 - **During a life:** `SoulQuests.Evolved` after each evolution, `Learned` for each new skill, `Rank` wherever a rank is asked, `Touch` and `Affinity` for world echoes, `Titles` with the soul's skills. Hand `SoulSkills.Kept` to `RacePowers.FromTheSoul`: those are the two skills of races that a soul keeps. Hand `SoulStory.Races` to every draw and to the odds on the Drift screen.
 - **A life counts after 3 in-game days of its own play**, for quests about lives and deaths. Fusions, forms, echoes and the Codex always count.
@@ -348,17 +365,17 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 
 `Oaths.cs` holds the 16 oaths: who can swear which, what breaks them, what they give and when they count as completed. Nothing in the played game or the simulator uses them yet. The numbers are first values that nobody has played, in `data/oaths.json`.
 
-- **For whoever connects this:** save `OathRecord` with the life. `Does` before an act that a player chooses: it holds an act that would break an oath back once, with a warning. `Killed` and `Happened` for what can't be held back. `Pass` with the time, `DayEnds` each evening, `Fails` when an oath ends through no fault of the life.
+- **For whoever connects this:** `OathRecord` is saved with the life (format 19). `Does` before an act that a player chooses: it holds an act that would break an oath back once, with a warning. `Killed` and `Happened` for what can't be held back. `Pass` with the time, `DayEnds` each evening, `Fails` when an oath ends through no fault of the life.
 - **What it gives:** multiply affinity by `Affinity` for each tag, never the experience, and the mastery of a technique by `Mastery`. `Needs` halves the deed of a skill, `Counts` and `Opened` lead to the skill that only an oath opens. Two oaths for one thing don't add up.
 - **An oathbreaker**, also of the Peaceful Vow, can't swear again in this life, and `HoldDown` keeps the Dwarf Holds and the Temple of the Dawn at Hostile. Call it after every change of a standing.
 - **At the end of a life:** `Complete` comes just before `SoulEngine.EndLife`, and what it returns goes into `EndedLife`. Unbroken Oath carries those boosts into the next life.
-- **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) aren't built: `Opened` only names them.
+- **What waits:** six oaths name in `waits` what the game can't tell yet, such as sleeping. A test lists them. The six oath skills themselves (#482 to #487) are in `OathSkills.cs`; `Opened` names the one that an oath opens.
 
 ## Awakening of birthrights (rules only)
 
 `GiftAwakening.cs` holds how a birthright awakens into its stronger form, and what that form does. Nothing in the played game or the simulator uses it yet. The deeds and numbers are first values that nobody has played, in `data/birthrights.json` (`deed`, `awakenedValues`, `awakening`).
 
-- **For whoever connects this:** save `GiftRecord` with the life. Call `Stirred` whenever the birthright does something and `Pass` with the time, so that each in-game day gives mastery. Won fights go to `FightWon`, everything else that a deed counts to `Did`. Ask `Awakens` afterwards: it is true once in a life.
+- **For whoever connects this:** `GiftRecord` is saved with the life (format 19). Call `Stirred` whenever the birthright does something and `Pass` with the time, so that each in-game day gives mastery. Won fights go to `FightWon`, everything else that a deed counts to `Did`. Ask `Awakens` afterwards: it is true once in a life.
 - **Different ones:** a deed names in `each` what has to be a different one, and in `of` what a world may have too little of. Then all that this world has is enough. A test goes through 400 worlds.
 - **Another player** who was beaten counts once in a life, and so do the people of deeds with others.
 - **The stronger forms** of the 21 birthrights that the game has are asked for one by one, such as `BreathsPerFight` or `Joins`. Before it awakens, each answers with what the birthright does already.
@@ -373,7 +390,7 @@ What a use changes counts from the next moment on, so a dormant skill sleeps thr
 - **`waits`** names what a birthright needs that doesn't exist. Ten have it, and the validator refuses to deal them.
 - **Once a day** means an in-game day of the life's own play. `GiftRecord` keeps count.
 - **Fault Line** rolls its pair at birth (`RollsFault`). **Spell Thief** takes a creature's magic for a plain bolt, because creatures have no weaves.
-- **Save with the life:** the whole `GiftRecord`. Beside counts and days it holds the choice that Crossroads can take back (`GiftChoice`, with the quest as it was), the pieces of Living Workshop (`GiftPiece`, each with the item it belongs to), Treasure Nose's chests, the skill that Long Memory asked about, Fault Line's pairs and Spell Thief's spell.
+- **Saved with the life:** the whole `GiftRecord`. Beside counts and days it holds the choice that Crossroads can take back (`GiftChoice`, with the quest as it was), the pieces of Living Workshop (`GiftPiece`, each with the item it belongs to), Treasure Nose's chests, the skill that Long Memory asked about, Fault Line's pairs and Spell Thief's spell.
 - **Crossroads:** every choice in a quest goes through `GiftPowers.Decides`, so that it can be taken back. That undoes what the choice did to this life, not what the world saw, and a skill earned meanwhile stays.
 - **Second Chance** is asked right after a failure, before the failure costs anything. The caller never asks twice for the same thing.
 - **Familiar Face:** call `Welcomes` right after `Reputation.Begin`, and again at the moment it awakens.

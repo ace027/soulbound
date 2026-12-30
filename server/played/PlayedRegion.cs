@@ -140,7 +140,7 @@ public sealed class PlayedRegion
         if (stay is not null) { Keeper.Load(Content, stay.Fight, SavedGame.PlayFormat, fight.Keep); fight.Alone(); fight.GatherTraps(); fight.PassedWhileAway((now - stay.At).TotalSeconds); }
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
-        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + new Vector2(1.5f * number, 0) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); stay?.Hold(Content, f.Holds, Now, now);
+        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + new Vector2(1.5f * number, 0) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); fight.TellsApart = foe => (Beasts.Find(b => b.Foe == foe)?.Number ?? 0, f.Known); stay?.Hold(Content, f.Holds, Now, now);
         if (free < 0) Fighters.Add(f); else Fighters[free] = f; Grounds.Joined(f); Joined?.Invoke(f); return f;
     }
 
@@ -171,7 +171,17 @@ public sealed class PlayedRegion
 
     // ---- blows ---------------------------------------------------------------------------
 
-    internal void Launch(Falling blow) { _falling.Add(blow); foreach (var f in Fighters) f.Await(blow); }
+    internal void Launch(Falling blow)
+    {
+        _falling.Add(blow); foreach (var f in Fighters) f.Await(blow);
+        if (!blow.Move.Melee && LiveCombat.Casts(blow.By.Foe)) SpellSeen(blow.By.Foe, blow.By.Feet + new Vector3(0, blow.By.Kind.Middle, 0));
+    }
+
+    /// <summary>Somebody let a spell go. Whoever stands near enough and sees it has witnessed it.</summary>
+    private void SpellSeen(object who, Vector3 from)
+    {
+        foreach (var f in Fighters) if (f != who && f.Here && !f.Adrift && Vector3.Distance(f.Feet, from) is var far && far <= Content.Config.Assumed.Senses.WitnessMeters && Map.Land.Clear(f.Feet + new Vector3(0, 1.6f, 0), from)) f.Fight.SpellGoesOff(who, far);
+    }
 
     /// <summary>A creature was thrown off balance at a moment. A blade that would have landed later doesn't, for everyone who is still waiting for it. A spell already in the air does.</summary>
     internal void Stop(Beast b, double at) { foreach (var f in _falling) if (f.By == b && f.At > at && f.Move.Melee) f.Stopped = true; }
@@ -200,7 +210,7 @@ public sealed class PlayedRegion
     /// </summary>
     private void Pay(Beast b)
     {
-        var left = Loot.From(Content, b.Foe.Def, _loot); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
+        var left = Loot.From(Content, b.Foe.Def, _loot, Hurt(b).Select(h => Titles.LootChance(h.Who.Life, b.Foe)).DefaultIfEmpty(1).Max()); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
         Share(b, left, (f, own, others, players, part) => f.Fight.Beaten(b.Foe, own, others, players, part));
     }
 
@@ -329,7 +339,7 @@ public sealed class PlayedRegion
         var on = foe is null ? null : Beasts.Find(b => b.Foe == foe); var e = new Event(EventKind.Said, on?.Number ?? -1, (float)amount, (float)what, 0, id); Tell(f, e);
         // A reaction is seen by everybody near: another player's mark may be a part of it.
         if (what == Soulbound.Rules.Said.Reaction && on is not null) foreach (var o in Fighters) if (o != f && o.Here && !o.Adrift && Vector3.Distance(o.Feet, on.Feet) < SeenMeters) Tell(o, e);
-        if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned) Tell(f, new Event(EventKind.Life, 0));
+        if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned or Soulbound.Rules.Said.Titled) Tell(f, new Event(EventKind.Life, 0));
     }
 
     /// <summary>What the land does to a player. It comes for one of them, and only that one's game shows it.</summary>
@@ -341,6 +351,7 @@ public sealed class PlayedRegion
     /// <summary>A spell or an arrow left somebody's hand. Whoever is near enough sees it fly.</summary>
     internal void Shows(Fighter by, string skill, Vector3 from, Vector3 way, Beast? to, float meters)
     {
+        if (Content.Skills.GetValueOrDefault(skill) is { System: "magic" }) SpellSeen(by, from);
         foreach (var f in Fighters) if (f != by && f.Here && !f.Adrift && Vector3.Distance(f.Feet, from) < SeenMeters) Tell(f, new Event(EventKind.Loosed, by.Number | (to?.Number + 1 ?? 0) << 8, from.X, from.Z, Space.YawTo(way), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{skill} {meters:0} {from.Y:0.00} {way.Y:0.000}")));
     }
     private const float SeenMeters = 70;

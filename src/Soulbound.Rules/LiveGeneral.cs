@@ -30,7 +30,7 @@ public sealed partial class LiveCombat
     /// </summary>
     private void LearnsToday(string id)
     {
-        if (Mirrors || Asleep(id) || !Life.Skills.ContainsKey(id) || _c.Skills[id].Category is not ("passive" or "resistance")) return;
+        if (Mirrors || Asleep(id) || !Life.Skills.ContainsKey(id) || _c.Skills[id].Category is not ("passive" or "resistance" or "sense")) return;
         var day = Today; if (Life.LearnedOn.TryGetValue(id, out var last) && last >= day) return;
         Life.LearnedOn[id] = day; LifeEngine.Practice(Life, id, Spec.Mastery.PassivePerDay);
     }
@@ -44,7 +44,8 @@ public sealed partial class LiveCombat
         if (_hurtInEarnest) { foreach (var id in (string[])["stone_skin", "pain_tolerance", "endurance"]) LearnsToday(id); Practised(s => s.ArmorMore > 0); }
         if (_result.FireDamage > 0) LearnsToday("fire_resistance"); if (_result.ColdDamage > 0) LearnsToday("cold_resistance");
         if (_result.TerrorFaced > 0) { LearnsToday("fear_resistance"); Practised(s => s.ResolveMore > 0); }
-        if (_ambushed) LearnsToday("danger_sense");
+        if (_ambushed) { LearnsToday("danger_sense"); Practised(s => s.Unveils is { Only: "moving" }); }
+        if (_foes.Exists(InEarnest)) Practised(s => s.Analyzes is not null);
     }
 
     // ---- walking -------------------------------------------------------------------------------------
@@ -73,12 +74,13 @@ public sealed partial class LiveCombat
     /// <summary>A deed was done outside a fight. In one, skills are earned when it ends.</summary>
     private void Earns() { if (!InFight && LifeEngine.CheckUnlocks(Life) is { Count: > 0 } earned) EarnedInPeace?.Invoke(earned); }
 
-    /// <summary>A night outside, from dusk to dawn, in a land that is hard on a body.</summary>
+    /// <summary>A night outside, from dusk to dawn: in a land that is hard on a body, and one without a light.</summary>
     private void PassNight()
     {
         if (AtNight is not { } dark || Mirrors) return; var night = dark(); var hard = !Outside.Safe && !Sheltered && !Fallen && _c.Lands.Lands.Find(l => l.Id == Region.Id) is { Harsh: true };
-        if (night && !_night) _nightOut = true; if (!hard) _nightOut = false;
+        if (night && !_night) _nightOut = _nightDark = true; if (!hard) _nightOut = false; if (Outside.Safe || Sheltered || Fallen || LitFor > 0) _nightDark = false;
         if (!night && _night && _nightOut) { _nightOut = false; Life.Bump(LiveCounters.HarshNights); Practised(s => s.LingersLater > 1); Earns(); }
+        if (!night && _night && _nightDark) { _nightDark = false; Life.Bump(LiveCounters.NightsWithoutLight); Practised(s => s.SeesInDark); Earns(); }
         _night = night;
     }
 
@@ -88,15 +90,15 @@ public sealed partial class LiveCombat
     private double Adds(Foe foe, bool physical)
     {
         var undead = foe.Def.Tags.Contains("undead"); var share = foe.Hp / foe.MaxHp;
-        var worth = Powers.Deals(foe.Def.Id, physical, undead: undead, healthShare: share, woken: Woken, own: physical ? SkillDamage() - 1 : 0);
-        Practised(s => s.Deals is { } d && (d.Against == "undead" ? undead : d.Against == "wounded" && share < d.Below) || s.After is { Deals: > 0 } && _woken.GetValueOrDefault(s.Id) > Time || s.UnarmedIgnoresArmor > 0 && physical && Unarmed);
+        var worth = Powers.Deals(foe.Def.Id, physical, Here, undead: undead, healthShare: share, woken: Woken, own: physical ? SkillDamage() - 1 : 0);
+        Practised(s => s.Deals is { } d && (d.Against == "undead" ? undead : d.Against == "wounded" && share < d.Below) || s.After is { Deals: > 0 } && _woken.GetValueOrDefault(s.Id) > Time || s.UnarmedIgnoresArmor > 0 && physical && Unarmed || s.InTheWild is not null && InTheWild && InEarnest(foe));
         return worth;
     }
 
     /// <summary>The chance that a blow is critical, and whether it surely is.</summary>
-    private double CritChance(bool ranged)
+    private double CritChance(bool ranged, bool weakSpot)
     {
-        var first = ranged && _result.RangedHits == 1; var chance = Powers.CritChance(Spec.Critical.Chance, ranged, first, StillSeconds);
+        var first = ranged && _result.RangedHits == 1; var chance = Powers.CritChance(Spec.Critical.Chance, ranged, first, StillSeconds, weakSpot);
         if (ranged) Practised(s => first && s.FirstShotCrits || s.Aims is { } a && StillSeconds >= a.AfterSeconds);
         return chance;
     }
@@ -107,18 +109,18 @@ public sealed partial class LiveCombat
     // ---- what reaches it -----------------------------------------------------------------------------
 
     /// <summary>What skills leave of a hit. Where one that every life could learn before has grown into one of these, the better of the two counts.</summary>
-    private double Resisted(double damage, Foe? by, IReadOnlyCollection<string> tags, bool spell)
+    private double Resisted(double damage, Foe? by, IReadOnlyCollection<string> tags, bool spell, bool breath = false)
     {
         var fx = _c.Config.Assumed.SkillEffects; bool Has(string id) => LifeEngine.IsActive(Life, id); var before = 1.0;
         if (tags.Contains("fire") && Has("fire_resistance")) before *= 1 - fx.FireResistanceReduction; if (tags.Contains("ice") && Has("cold_resistance")) before *= 1 - fx.ColdResistanceReduction;
         var left = Math.Min(damage * before, Powers.Struck(damage, tags, spell, !spell, by?.Def.Tier).Damage);
-        Practised(s => s.Resists is { } r && r.Tags.Any(tags.Contains)); return left;
+        Practised(s => s.Resists is { } r && r.Tags.Any(tags.Contains)); return left * Titles.DamageTaken(Life, tags, breath);
     }
 
     /// <summary>What reaches the body of a blow: the part that is a plain blow, and the part that is of the foe's own nature. Few foes strike with both; of most the whole blow is of their nature.</summary>
-    private (double Plain, double OfNature) Reaches(Foe foe, double damage, string[] tags, bool spell)
+    private (double Plain, double OfNature) Reaches(Foe foe, double damage, string[] tags, bool spell, bool breath)
     {
-        double Left(double part, string[] of) => part <= 0 ? 0 : Resisted(part * Life.DamageTakenFrom(of), foe, of, spell);
+        double Left(double part, string[] of) => part <= 0 ? 0 : Resisted(part * Life.DamageTakenFrom(of), foe, of, spell, breath);
         if (spell || _c.Config.Assumed.LiveCreatures.PlainBlows.GetValueOrDefault(foe.Def.Id) is not { } two) return (0, Left(damage, tags));
         return (Left(damage * two.Share, [.. tags.Except(two.Without)]), Left(damage * (1 - two.Share), tags));
     }
@@ -126,9 +128,11 @@ public sealed partial class LiveCombat
     /// <summary>A foe that is no child's play for this life has hurt it. Only that teaches the body to bear blows, or to hold on when nearly beaten.</summary>
     private void HurtBy(Foe foe, double maxHp)
     {
-        if (foe.Level < Life.LifeLevel - _c.Config.Assumed.LiveCreatures.TeachesDownTo) return;
+        if (!InEarnest(foe)) return;
         _hurtInEarnest = true; if (!Fallen && Life.Hp < maxHp * Teetering) _nearlyBeaten = true;
     }
+    /// <summary>Not so far below this life that a fight with it is no lesson.</summary>
+    private bool InEarnest(Foe foe) => foe.Level >= Life.LifeLevel - _c.Config.Assumed.LiveCreatures.TeachesDownTo;
     private const double Teetering = 0.25;
     private bool _hurtInEarnest, _nearlyBeaten;
 
@@ -176,9 +180,9 @@ public sealed partial class LiveCombat
     private void OutlivesHazard(string hazard) { if (Mirrors || Fallen || hazard != "lightning_strike") return; Life.Bump(LiveCounters.LightningSurvived); Earns(); }
 
     private bool _twoWeapons;
-    private void GeneralAfterFight() { if (_twoWeapons && !Mirrors) Life.Bump(LiveCounters.TwoWeaponFights); _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); }
+    private void GeneralAfterFight() { if (_twoWeapons && !Mirrors) Life.Bump(LiveCounters.TwoWeaponFights); _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); SensesAfterFight(); }
 
-    private void GeneralAlone() { _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); _enduring.Clear(); }
+    private void GeneralAlone() { SensesAfterFight(); _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); _enduring.Clear(); }
 
     private void CountUndead(Foe foe) { if (Mirrors || foe.Person is not null || !foe.Def.Tags.Contains("undead")) return; Life.Bump(LiveCounters.UndeadDestroyed); Life.AddDistinct(LiveCounters.Undead, foe.Def.Id); }
 

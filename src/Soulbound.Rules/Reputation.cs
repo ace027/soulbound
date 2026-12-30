@@ -161,13 +161,13 @@ public static class Reputation
     public static List<(string Faction, double By)> Deed(LifeState l, string faction, double by, bool held = false)
     {
         var set = l.Content.Factions; var r = set.Rules; var all = new List<(string, double)>(); if (!l.Standings.TryGetValue(faction, out var first) || by == 0) return all;
-        first.Known = true; if (by < 0) first.Hurt = true; var moved = Move(first, by, held ? r.SpillLimit : 100); if (moved == 0) return all;
-        all.Add((faction, moved)); var from = set.ById[faction];
+        first.Known = true; if (by < 0) first.Hurt = true; var gain = Titles.StandingGain(l); var moved = Move(first, by > 0 ? by * gain : by, held ? r.SpillLimit : 100); if (moved == 0) return all;
+        all.Add((faction, moved)); var from = set.ById[faction]; var plain = by > 0 ? moved / gain : moved;   // the title on show helps with what is gained, and never adds to what is lost
         foreach (var other in set.Factions)
         {
             if (other.Id == faction) continue;
             var way = from.AgainstAll ? -1 : from.Allies.Contains(other.Id) ? 1 : from.Feuds.Contains(other.Id) ? -1 : 0;
-            if (way != 0 && Move(l.Standings[other.Id], way * moved * r.SpillShare, r.SpillLimit) is not 0 and var spilled) all.Add((other.Id, spilled));
+            if (way != 0 && Move(l.Standings[other.Id], way * plain * r.SpillShare * (way * plain > 0 ? gain : 1), r.SpillLimit) is not 0 and var spilled) all.Add((other.Id, spilled));
         }
         Weigh(l, all); return all;
     }
@@ -195,7 +195,7 @@ public static class Reputation
     {
         var r = l.Content.Factions.Rules; if (!l.Standings.TryGetValue(faction, out var s)) return [];
         var today = People.DayOf(l); if (s.SmallDay != today) { s.SmallDay = today; s.SmallToday = 0; }
-        var by = Math.Min(Math.Min(r.Deeds["small"], r.SmallPerDay - s.SmallToday), r.SmallUpTo - s.Now); if (by <= 0) return [];
+        var by = Math.Min(Math.Min(r.Deeds["small"], r.SmallPerDay - s.SmallToday), (r.SmallUpTo - s.Now) / Titles.StandingGain(l)); if (by <= 0) return [];
         s.SmallToday += by; return Deed(l, faction, by);
     }
 

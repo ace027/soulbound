@@ -120,7 +120,7 @@ public sealed partial class LiveCombat
 
     // ---- Backstab ------------------------------------------------------------------
 
-    private bool Behind(double offFace) => offFace >= 180 - Number(Backstab, "behindDegrees") / 2;
+    private bool Behind(double offFace) => Math.Abs(offFace) >= 180 - Number(Backstab, "behindDegrees") / 2;
     /// <summary>From behind, a Backstab is always a critical hit.</summary>
     private double CriticalFrom(string id, double offFace) => id == Backstab && Behind(offFace) ? Number(Backstab, "critical") : 1;
 
@@ -212,13 +212,14 @@ public static partial class TechniqueCards
     private static double Price(ContentSet c, SkillDef s) => s.Id == "shadow_meld" ? c.Config.Spec.Stealth.MeldMotes : s.System == "magic" ? Formulas.MoteCost(c.Config.Spec, c.Config.Assumed, s.Power ?? 0) : Math.Ceiling(Formulas.WillCost(c.Config.Spec.Will, s.Power ?? 0));
 
     /// <summary>What general-skills.json says of a skill that works by itself, by the names that its card uses.</summary>
-    private static Dictionary<string, double> Numbers(GeneralSkillDef s)
+    private static Dictionary<string, double> Numbers(ContentSet c, GeneralSkillDef s)
     {
         var all = new Dictionary<string, double>
         {
             ["times"] = s.AmbushTimes, ["carries"] = s.CarriesMore, ["swings"] = s.HeavyFaster, ["sprints"] = s.SprintsFaster, ["hunger"] = s.HungerLater - 1, ["armor"] = s.ArmorMore, ["ignores"] = s.UnarmedIgnoresArmor, ["resolve"] = s.ResolveMore,
             ["holds"] = s.Holds?.Seconds ?? 0, ["still"] = s.Aims?.AfterSeconds ?? 0, ["chance"] = s.Aims?.Chance ?? 0, ["below"] = s.Deals?.Below ?? 0, ["more"] = s.Deals?.More ?? 0, ["upTo"] = s.SmallHeals?.UpTo ?? 0, ["perSecond"] = s.SmallHeals?.PerSecond ?? 0,
             ["seconds"] = s.After?.Seconds ?? 0, ["after"] = s.After?.Deals ?? 0, ["faster"] = s.After?.Moves ?? 0, ["less"] = s.Resists is { } r ? 1 - r.Now("calamity") : 0, ["shorter"] = 1 - s.Shortens.Values.DefaultIfEmpty(1).Min(),
+            ["points"] = s.WeakSpots * 100, ["turns"] = c.Config.Assumed.Senses.WeakSpotSeconds, ["sooner"] = s.BlowsShowSooner, ["reach"] = s.Unveils?.Meters ?? s.Analyzes?.Meters ?? s.SeesMagic, ["looks"] = s.Analyzes?.AfterSeconds ?? 0, ["wild"] = s.InTheWild?.Deals ?? 0,
         };
         return all.Where(n => n.Value > 0).ToDictionary();
     }
@@ -227,7 +228,7 @@ public static partial class TechniqueCards
     public static string? Text(ContentSet c, string skill)
     {
         if (!c.Strings.TryGetValue($"skill.{skill}.now", out var text)) return null;
-        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { Kind: "passive" or "resistance" or "sense" } general) return null; numbers = Numbers(general); }
+        if (!c.Config.Assumed.LiveTechniques.Skills.TryGetValue(skill, out var numbers)) { if (c.GeneralSkills.ById.GetValueOrDefault(skill) is not { Kind: "passive" or "resistance" or "sense" } general) return null; numbers = Numbers(c, general); }
         if (skill == "shadow_meld") numbers = new(numbers) { ["lasts"] = c.Config.Spec.Stealth.MeldSeconds, ["meters"] = c.Config.Spec.Stealth.LeastMeters };   // the spec's own numbers
         if (skill == "swimming") numbers = new(numbers) { ["faster"] = c.Config.Spec.Moving.Swimming.SkillSpeedBonus };
         if (skill == Theft.Lockpicking) numbers = new(numbers) { ["seconds"] = c.Factions.Rules.Theft.LockSecondsWithSkill, ["without"] = c.Factions.Rules.Theft.LockSeconds };

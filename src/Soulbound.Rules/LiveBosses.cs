@@ -6,7 +6,7 @@ public sealed partial class LiveCombat
     private readonly List<(double At, double Share)> _bossTook = [];
 
     /// <summary>A boss's blow lands on the player, who stood in its mark. Several can come in one breath, so the boss's own clock says when, and not <see cref="Foe.NextAttack"/>.</summary>
-    public Blow? BossStrikes(Foe boss, BossBlow blow) => Strikes(boss, true, blow.Melee, true, blow);
+    public Blow? BossStrikes(Foe boss, BossBlow blow) => Teaches(boss, true, Strikes(boss, true, blow.Melee, true, blow));
 
     /// <summary>The player stands in fire, blight or heat that a boss left. No guard stops it, and it is no blow that could be answered. Returns the damage.</summary>
     /// <param name="power">Against an ordinary blow of a Calamity, for all the time that passed.</param>

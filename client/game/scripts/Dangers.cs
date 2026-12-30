@@ -52,7 +52,7 @@ public partial class Main
     private void LookAround()
     {
         _fight.Sheltered = _world.Below is null && (World.Shelter(_player.Position) || _inATown || _world.AtShrine(_player.Position));
-        _fight.Outside = new Surroundings(Areas.HazardsAt(_content, _fight.Region.Id), _fight.Region.DangerTier, Safe: _fight.Sheltered || (_den is null ? _world.Below is not null : Areas.Around(_content, Areas.Of(_content, _denDoor!.Place.Land, AreaKind.Dungeon), inside: true).Safe), Aside: !_spot.Visible || !_spot.Reaches(_player.Position));
+        _fight.Outside = new Surroundings(Areas.HazardsAt(_content, _fight.Region.Id), _fight.Region.DangerTier, Safe: _fight.Sheltered || (_den is null ? _world.Below is not null : Areas.Around(_content, Areas.Of(_content, _denDoor!.Place.Land, AreaKind.Dungeon), inside: true).Safe), Aside: !_spot.Visible || !_spot.Reaches(_player.Position), Below: _den is not null || _world.Below is not null);
     }
 
     /// <summary>"--danger=lightning" or "--danger=heat": a test start, not part of the game. This one comes every few seconds instead of every fifty hours, and the player is in control.</summary>
