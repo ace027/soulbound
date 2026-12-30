@@ -137,12 +137,12 @@ public partial class Main
     /// <summary>A leap over the raiders' snare, and then it is taken.</summary>
     private async Task Leaps(float seconds)
     {
-        Live("human", true); Light(16.5); var (s, at, way) = TheirSnare(); foreach (var c in s.Owners) c.Settle(at + new Vector3(0, 0, 90)); var from = at - way * 7; Stand(_world.On(from.X, from.Z), YawOf(way)); _camera.Distance = 3.6f; _camera.Pitch = -0.2f; _camera.Yaw = YawOf(way) + 0.9f; await Prepare(0.2f); var leapt = false; var past = false; var takes = false; var t = 0f; var over = 0f;
+        Live("human", true); Light(16.5); var (s, at, way) = TheirSnare(); foreach (var c in s.Owners) c.Settle(at + new Vector3(0, 0, 90)); _snares.RemoveAll(o => o != s); var from = at - way * 7; Stand(_world.On(from.X, from.Z), YawOf(way)); _camera.Distance = 3.6f; _camera.Pitch = -0.2f; _camera.Yaw = YawOf(way) + 0.9f; await Prepare(0.2f); var leapt = false; var past = false; var takes = false; var t = 0f; var over = 0f;
         await Film(seconds, _ => Follow(YawOf(way), 1.0f), () =>
         {
-            t += Step(); if (!past) { var jump = !leapt && Gap3(at) < 1.8f; leapt |= jump; if (leapt && _player.Grounded && Gap3(at) > 1.6f && (_player.Position - at).Dot(way) > 0) { past = true; over = t; } return new Intent { Move = way, Sprint = true, Jump = jump }; }
+            t += Step(); if (!past) { var jump = !leapt && Gap3(at) < 2.9f; leapt |= jump; if (leapt && _player.Grounded && Gap3(at) > 1.6f && (_player.Position - at).Dot(way) > 0) { past = true; over = t; } return new Intent { Move = way, Sprint = true, Jump = jump }; }
             if (t < over + 0.5f) return new Intent(); if (!takes && Gap3(at) > 1.6f) return new Intent { Move = Toward(at) * 0.6f }; if (!takes) { takes = true; return new Intent { Use = true }; } return new Intent();
-        }, show: true, heal: false);
+        }, show: true, heal: false); GD.Print($"Leapt {leapt}, caught {_trapped} times, {_fight.Life.Belongings!.Goods.GetValueOrDefault("snare")} snares now");
     }
 
     // ---- a bounty ------------------------------------------------------------------------------------
@@ -163,14 +163,14 @@ public partial class Main
     /// <summary>The message, and four figures far down the road.</summary>
     private async Task BountyComes(float seconds)
     {
-        var way = Bounty(48); _camera.Distance = 3.6f; _camera.Pitch = -0.1f; _camera.Yaw = YawOf(way) + 0.3f; await Prepare(0.3f); var t = 0f; var cues = new Cues((0.8f, () => SendPatrol(tell: true)));
+        var way = Bounty(48); _camera.Lean = 0.08f; _camera.Distance = 3.6f; _camera.Pitch = -0.1f; _camera.Yaw = YawOf(way) + 0.3f; await Prepare(0.3f); var t = 0f; var cues = new Cues((0.8f, () => SendPatrol(tell: true)));
         await Film(seconds, _ => { t += Step(); cues.Step(t); Follow(YawOf(way), 0.4f); }, () => t < 1 ? new Intent { Move = way * 0.4f } : new Intent(), show: true);
     }
 
     /// <summary>Running from them, seen from the front.</summary>
     private async Task FlightFromHunters(float seconds)
     {
-        var way = Bounty(11, 6); await Prepare(0.2f); SendPatrol(tell: false); foreach (var c in Hunters) c.Provoke(); await Prepare(0.6f, () => new Intent { Move = -way, Sprint = true }); _camera.Distance = 5.2f; _camera.Pitch = -0.16f; _camera.Yaw = YawOf(way) + 0.35f; var road = Land.Roads[0]; var step = 5;
+        var way = Bounty(11, 6); _camera.Lean = 0.08f; await Prepare(0.2f); SendPatrol(tell: false); foreach (var c in Hunters) c.Provoke(); await Prepare(0.6f, () => new Intent { Move = -way, Sprint = true }); /* an upright picture stays over the road, where no sunflower stands before it */ _camera.Distance = GetWindow().Size.X < GetWindow().Size.Y ? 3.8f : 5.2f; _camera.Pitch = -0.16f; _camera.Yaw = YawOf(way) + 0.35f; var road = Land.Roads[0]; var step = 5;
         await Film(seconds, _ => Follow(YawOf(way), 0.35f), () => { var here = new Vector2(_player.Position.X, _player.Position.Z); while (step > 0 && here.DistanceTo(road[step]) < 2) step--; var to = (road[step] - here).Normalized(); return new Intent { Move = new Vector3(to.X, 0, to.Y), Sprint = true }; }, show: true);
     }
 

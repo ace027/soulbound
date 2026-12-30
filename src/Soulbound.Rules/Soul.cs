@@ -93,7 +93,7 @@ public static class SoulEngine
         soul.Lives++; soul.LastWorld = life.World is { } world ? world with { Skills = null } : soul.LastWorld;
         soul.LifetimeEssence += earned;
         soul.EssenceBank = (c.Config.Assumed.Essence.UnspentEssenceCarriesOver ? soul.EssenceBank : 0) + earned;
-        foreach (var id in life.Skills.Keys) soul.Codex.Add(id);
+        foreach (var id in life.Skills.Keys) if (!WillTechnique.IsBuilt(id)) soul.Codex.Add(id);
         soul.Mercy += life.Mercy; soul.Cruelty += life.Cruelty; Reputation.Remember(soul, life);
         SoulLight.Keep(c, soul, life);
         soul.LastKiller = killedBy is not null && c.Creatures.ContainsKey(killedBy) ? killedBy : null;
