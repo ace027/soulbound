@@ -857,7 +857,7 @@ public static class ContentValidator
             if (!c.Strings.ContainsKey($"material.{m.Id}.name")) errs.Add($"material {m.Id}: no name in strings.en.json");
             if (!s.GradePrices.ContainsKey(m.Grade)) errs.Add($"material {m.Id}: unknown grade '{m.Grade}'"); if (!kinds.Contains(m.Kind)) errs.Add($"material {m.Id}: unknown kind '{m.Kind}'");
             foreach (var e in m.Use?.Ends ?? []) if (!effects.ContainsKey(e)) errs.Add($"material {m.Id}: ends an unknown effect '{e}'");
-            if (m.Gather is { } way && way is not ("plant" or "ore" or "fish" or "wood")) errs.Add($"material {m.Id}: unknown way to gather it '{way}'");
+            if (m.Gather is { } way && way is not ("plant" or "ore" or "fish" or "wood" or "rock")) errs.Add($"material {m.Id}: unknown way to gather it '{way}'");
             foreach (var aspect in m.MotesOff) if (!AspectTags.ContainsKey(aspect)) errs.Add($"material {m.Id}: unknown aspect '{aspect}'");
         }
         foreach (var g in c.Gear.Values)

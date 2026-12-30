@@ -66,12 +66,29 @@ public sealed class CharterDef
     public bool Sieges { get; set; }
 }
 
-public sealed class CampSpec { public double HoursUntended { get; set; } }
+/// <summary>A tent and a fire: what it takes, how much faster one rests how near to it, and how long it stands without its owner.</summary>
+public sealed class CampSpec
+{
+    public Dictionary<string, int> Takes { get; set; } = new();
+    public double Seconds { get; set; }
+    public double RestTimes { get; set; } = 1;
+    public double RestMeters { get; set; }
+    /// <summary>Its owner looks after it while they are this near.</summary>
+    public double TendedMeters { get; set; }
+    /// <summary>Hours on a shared server, and in-game days for whoever plays alone.</summary>
+    public double HoursUntended { get; set; }
+    public double DaysUntendedAlone { get; set; }
+}
 
 public sealed class ClaimSpec
 {
     public double FromCoreMeters { get; set; }
     public double FromNodeMeters { get; set; }
+    /// <summary>From where creatures live, and from the edge of a town or another place of the world.</summary>
+    public double FromCreaturesMeters { get; set; }
+    public double FromPlaceMeters { get; set; }
+    /// <summary>How much the ground of a homestead may rise and fall.</summary>
+    public double LevelMeters { get; set; }
     public string[] ForbiddenZones { get; set; } = [];
 }
 
@@ -115,6 +132,8 @@ public sealed class BuildingDef
     private bool _owned;
     /// <summary>It is part of a home, and stands on its plot.</summary>
     [JsonIgnore] public bool OnPlot => Tier == "homestead";
+    /// <summary>How far it reaches from its middle, so that no two stand in each other. 0 if nobody has needed to know yet.</summary>
+    public double Radius { get; set; }
     /// <summary>What it is built of.</summary>
     public Dictionary<string, int> Takes { get; set; } = new();
     [JsonIgnore] public int Units => Takes.Values.Sum();
@@ -191,6 +210,8 @@ public sealed class Building
 {
     public required string Id { get; init; }
     public required Vector2 At { get; init; }
+    /// <summary>Which way its front looks, in degrees.</summary>
+    public float Turn { get; init; }
     /// <summary>The soul it belongs to. Null for what belongs to the settlement, and for a home that stands empty.</summary>
     public string? Owner { get; set; }
     /// <summary>The craft of a workshop.</summary>
@@ -288,8 +309,8 @@ public sealed partial class SettlementBook(ContentSet content, bool alone = fals
     {
         if (CanClaim(soul, spot) != ClaimRefusal.None) return null;
         var made = new Settlement { Number = ++_last, Region = spot.Region, Founded = now, Stone = spot.At, Founder = soul, Steward = soul, Leyline = spot.Leyline, PaidUntil = now + 1 }; made.Residents.Add(new Resident { Soul = soul, Since = now, Seen = now, Plot = spot.At }); 
-        // What is left of others here is taken over with the ground.
-        foreach (var ruin in All.Where(s => s.Ruin && s.Region == spot.Region).ToList()) { var here = ruin.Buildings.Where(b => Vector2.Distance(b.At, spot.At) <= _set.Tiers[0].ClaimMeters).ToList(); Empty(here); made.Buildings.AddRange(here); ruin.Buildings.RemoveAll(here.Contains); if (ruin.Buildings.Count == 0) All.Remove(ruin); }
+        // What is left of others here is taken over with the ground. Whoever comes back to their own ruin finds their things in it.
+        foreach (var ruin in All.Where(s => s.Ruin && s.Region == spot.Region).ToList()) { var here = ruin.Buildings.Where(b => Vector2.Distance(b.At, spot.At) <= _set.Tiers[0].ClaimMeters).ToList(); Empty(here.Where(b => b.Owner != soul)); made.Buildings.AddRange(here); ruin.Buildings.RemoveAll(here.Contains); if (ruin.Buildings.Count == 0) All.Remove(ruin); }
         All.Add(made); TakeOver(made, made.Residents[0]); return made;
     }
 
@@ -452,6 +473,6 @@ public sealed partial class SettlementBook(ContentSet content, bool alone = fals
         }
         foreach (var b in set.Buildings) { if (!c.Strings.ContainsKey($"building.{b.Id}.name")) Bad($"no name for the building {b.Id}"); if (!Known(b.Tier) || b.RaisedFrom is { } from && !Known(from)) Bad($"the building {b.Id} has no tier"); }
         foreach (var x in set.Charters) { if (!c.Strings.ContainsKey($"charter.{x.Id}.name")) Bad($"no name for the charter {x.Id}"); if (!Known(x.Highest) || x.TaxAtMost is < 0 or > 1 || x.Sanctuary && x.Sieges) Bad($"the charter {x.Id} contradicts itself"); }
-        if (new[] { set.People.AwayDays, set.People.AfterDeathDays, set.Decline.BelowDays, set.Decline.UnpaidDays, set.Decline.UnpaidDaysAlone, set.Decline.EmptyDays, set.Decline.PaidAheadDays, set.CharterChange.Days, set.Camp.HoursUntended }.Any(x => x <= 0)) Bad("a time is missing"); if (set.Upkeep.ForEachCoin < 0 || set.Upkeep.Materials.Length == 0) Bad("upkeep takes no material"); CheckBuildings(c, Bad);
+        if (new[] { set.People.AwayDays, set.People.AfterDeathDays, set.Decline.BelowDays, set.Decline.UnpaidDays, set.Decline.UnpaidDaysAlone, set.Decline.EmptyDays, set.Decline.PaidAheadDays, set.CharterChange.Days, set.Camp.HoursUntended, set.Camp.DaysUntendedAlone, set.Camp.Seconds, set.Camp.RestMeters, set.Camp.TendedMeters }.Any(x => x <= 0)) Bad("a time is missing"); if (set.Upkeep.ForEachCoin < 0 || set.Upkeep.Materials.Length == 0) Bad("upkeep takes no material"); if (set.Camp.RestTimes < 1 || set.Camp.Takes.Count == 0 || set.Camp.Takes.Any(t => t.Value < 1 || !c.Materials.ContainsKey(t.Key))) Bad("a camp takes nothing, or something unknown"); CheckBuildings(c, Bad);
     }
 }
