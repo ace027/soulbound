@@ -40,6 +40,8 @@ public sealed class Dossier
     public string[] Skills { get; set; } = [];
     /// <summary>How many skills were generated for this life already.</summary>
     public int Generated { get; set; }
+    /// <summary>Where its deeds happened and against what, and how many there were in each such context. It only serves to tell a farmed life from a played one.</summary>
+    public Dictionary<string, int> Contexts { get; set; } = [];
 
     /// <summary>The same for the same deeds, in whatever order they were noted.</summary>
     public string Hash()
@@ -56,7 +58,11 @@ public sealed record CheckOutcome(int Number, string Name, How How, string Why =
 
 public sealed record Provenance(string SoulId, string LifeId, string DossierHash, string Source, int ValidatorVersion);
 /// <param name="Pays">"motes", "will" or "resonance". Null for a passive.</param>
-public sealed record DerivedNumbers(IReadOnlyList<string> Tags, string Tier, int RankRequired, string? Pays, double Cost, double Power, double Stability);
+public sealed record DerivedNumbers(IReadOnlyList<string> Tags, string Tier, int RankRequired, string? Pays, double Cost, double Power, double Stability)
+{
+    /// <summary>Of a passive: how much of what its tier allows it uses. Rebalancing changes this.</summary>
+    public double Strength { get; init; } = 1;
+}
 public sealed record SkillLinks(IReadOnlyList<string> EvolvesFrom, IReadOnlyList<string> EvolvesTo, IReadOnlyList<string> Fuses);
 /// <summary>How it did in <see cref="Sparring"/>: the time to kill against the usual one, and how much more harm its user can take.</summary>
 public sealed record SimNumbers(string Band, double TtkRatio, double SurvivalDelta);
@@ -98,9 +104,20 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
         return last ?? new([new(1, Names[0], How.Failed, "nothing was proposed")]);
     }
 
-    public Verdict Check(SkillProposal given, Dossier life)
+    public Verdict Check(SkillProposal given, Dossier life) => Check(new Run(c, this, given, life));
+
+    /// <summary>
+    /// A skill of the catalog goes through the checks once more, as it is or changed a little. Its name, its rule and its finder stay. This gauntlet must not know it as one of the others.
+    /// </summary>
+    public Verdict Again(GeneratedSkill skill, SkillProposal? changed = null, double? strength = null)
     {
-        var run = new Run(c, this, given, life); var done = new List<CheckOutcome>(); Func<Said>[] checks = [run.Schema, run.Laws, run.Tags, run.Pricing, run.Uniqueness, run.UnlockRule, run.Graph, run.Simulation, run.Naming, run.Together];
+        var anyone = c.Races.Values.First(r => r.Kind == "spirit" == (skill.Recipe.System == "astral") && r.Category != "undead").Id;
+        return Check(new Run(c, this, changed ?? skill.Recipe, new() { Race = anyone }, skill, strength ?? skill.Derived.Strength));
+    }
+
+    private static Verdict Check(Run run)
+    {
+        var done = new List<CheckOutcome>(); Func<Said>[] checks = [run.Schema, run.Laws, run.Tags, run.Pricing, run.Uniqueness, run.UnlockRule, run.Graph, run.Simulation, run.Naming, run.Together];
         for (var i = 0; i < checks.Length; i++)
         {
             var (how, why) = checks[i](); done.Add(new(i + 1, Names[i], how, why)); if (how == How.Failed) return new(done, Existing: run.Existing);
@@ -118,7 +135,7 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
         if (p.Technique is { } t) def.Power = c.Will.PowerByIntents[t.Intents.Length - 1];
         if (p.Weave is { } w)
         {
-            var does = c.Gauntlet.Proposals.Shapes[w.Shape]; def.Weave = w; def.Aspect = w.Aspects[0]; def.Target = does == "area" ? "area" : "single";
+            var does = c.Gauntlet.Proposals.Shapes.GetValueOrDefault(w.Shape, "single"); def.Weave = w; def.Aspect = w.Aspects[0]; def.Target = does == "area" ? "area" : "single";
             if (does is "shield" or "heal") { def.Effects = []; def.Power = w.Power; } else def.Power = w.Power - SkillPlans.EffectsOf(c, def).Sum(e => SkillPlans.PriceOf(c, e, w.Power));
         }
         return def;
@@ -150,7 +167,8 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
 
     // ---- one proposal ---------------------------------------------------------------------------------------------------
 
-    private sealed class Run(ContentSet c, Gauntlet all, SkillProposal given, Dossier life)
+    /// <param name="old">What it was, if it is in the catalog already.</param>
+    private sealed class Run(ContentSet c, Gauntlet all, SkillProposal given, Dossier life, GeneratedSkill? old = null, double strength = 1)
     {
         private readonly GauntletSet _g = c.Gauntlet; private readonly ProposalRules _rules = c.Gauntlet.Proposals; private readonly SpecConfig _spec = c.Config.Spec;
         private SkillProposal _p = new(); private string _tier = "", _id = "", _name = "", _flavor = ""; private string[] _tags = [], _exclusive = []; private List<Clause> _unlock = []; private SkillLinks _links = new([], [], []); private Measured? _measured; private SkillTraits? _traits;
@@ -166,7 +184,7 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
         // 1
         public Said Schema()
         {
-            var repaired = new List<string>(); if (life.Generated >= _rules.MostPerLife) return No($"this life already has {life.Generated} skills of its own"); if (!c.Races.ContainsKey(life.Race)) return No($"unknown race '{life.Race}'");
+            var repaired = new List<string>(); if (old is null && life.Generated >= _rules.MostPerLife) return No($"this life already has {life.Generated} skills of its own"); if (!c.Races.ContainsKey(life.Race)) return No($"unknown race '{life.Race}'");
             if (!_rules.Tiers.Contains(given.Tier)) return No($"'{given.Tier}' is no tier that a new skill can start at"); _tier = given.Tier;
             if (new object?[] { given.Weave, given.Technique, given.Passive }.Count(x => x is not null) != 1) return No("it needs one recipe: a weave, a technique or a passive");
             _p = new() { System = given.System };
@@ -230,7 +248,7 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
         }
 
         // 4
-        public Said Pricing() { if (_p.Weave is { } w) return PriceWeave(w); if (_p.Passive is { } parts) PricePassive(parts, 1); return Fine(); }
+        public Said Pricing() { if (_p.Weave is { } w) return PriceWeave(w); if (_p.Passive is { } parts) PricePassive(parts, _times); return Fine(); }
 
         private Said PriceWeave(Weave w)
         {
@@ -286,6 +304,7 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
         // 6
         public Said UnlockRule()
         {
+            if (old is not null) { var errs = new List<string>(); _unlock = [.. old.Unlock]; ContentValidator.CheckRule(errs, old.Id, _unlock, c, gameOnly: new() { Id = old.Id }); return errs.Count > 0 ? No(string.Join("; ", errs)) : Fine(); }
             var u = _g.Unlocks; var repaired = new List<string>(); var top = life.Affinities.Where(a => a.Value > 0).OrderByDescending(a => a.Value).ThenBy(a => a.Key, StringComparer.Ordinal).Take(u.TopAffinities).Select(a => a.Key).ToList();
             string[] fits = [.. top.Where(_tags.Contains)]; if (fits.Length == 0) return No($"this life is known for {string.Join(", ", top)}, and the skill has none of that");
             // What it asks for is something its first finder did, and the affinity is that of its tier.
@@ -336,7 +355,7 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
         }
 
         private void Measure() { _traits = Traits.Of(c, DefOf(c, "?", _p, _tier, _tags), _p.Technique, _p.Passive); _measured = Sparring.Of(c, [_traits]); }
-        private double _times = 1;
+        private double _times = strength;
         /// <summary>One step weaker, if that leaves it in its tier. A technique has the power of its intents and no other.</summary>
         private bool Weaken()
         {
@@ -347,13 +366,14 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
         // 9
         public Said Naming()
         {
+            if (old is not null) { (_id, _name, _flavor) = (old.Id, old.Name, old.Flavor); return Fine(); }
             var name = string.Join(" ", given.Name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)); if (name.Length < _rules.NameLetters[0] || name.Length > _rules.NameLetters[1]) return No($"a name has {_rules.NameLetters[0]} to {_rules.NameLetters[1]} letters");
             if (!name.All(x => char.IsLetter(x) || x is ' ' or '\'' or '-') || !char.IsLetter(name[0])) return No("a name is made of letters"); _flavor = given.Flavor.Trim(); if (_flavor.Length == 0) return No("it needs a line of flavor text"); if (_flavor.Length > _rules.FlavorLetters || _flavor.Any(char.IsControl)) return No($"its flavor text is one line of up to {_rules.FlavorLetters} letters");
             var taken = c.Strings.Where(s => s.Key.EndsWith(".name", StringComparison.Ordinal) && s.Key.Split('.')[0] is "skill" or "race_skill" or "birthright" or "title").Select(s => s.Value).Concat(all._made.Select(g => g.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var ids = c.Growth.ById.Keys.Concat(c.Skills.Keys).Concat(c.RaceSkills.ById.Keys).Concat(c.Birthrights.Keys).Concat(all._made.Select(g => g.Id)).ToHashSet(); _name = name;
             for (var i = 2; taken.Contains(_name) || ids.Contains(Slug(_name)); i++) _name = $"{name} {Roman(i)}"; _id = Slug(_name);
             // What the words mean is for a person to judge, so that much is always left open.
-            return new(_name == name ? How.Warning : How.Repaired, (_name == name ? "" : $"the name is taken, so it is '{_name}'; ") + "a person has to read its name and flavor text before players do");
+            return new(_name == name ? How.Warning : How.Repaired, (_name == name ? "" : $"the name is taken, so it is '{_name}'; ") + "a person has to read its name and flavor text before it is shared");
         }
         private static string Slug(string name) => string.Join("_", new string([.. name.ToLowerInvariant().Where(x => x != '\'').Select(x => x == '-' ? ' ' : x)]).Split(' ', StringSplitOptions.RemoveEmptyEntries));
         private static string Roman(int n) { var s = ""; foreach (var (v, r) in new[] { (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I") }) while (n >= v) { s += r; n -= v; } return s; }
@@ -373,7 +393,7 @@ public sealed class Gauntlet(ContentSet c, IReadOnlyList<GeneratedSkill>? made =
         public GeneratedSkill Done()
         {
             var plan = DefOf(c, _id, _p, _tier, _tags); var move = _traits!.Moves.FirstOrDefault(); var rank = _p.Passive is null ? Math.Max(Rank, c.Magic.RankForTier(_tier)) : 0; _p.Name = _name; _p.Flavor = _flavor; _p.Tier = _tier; _p.Tags = _tags; _p.Unlock = _unlock; _p.EvolvesFrom = [.. _links.EvolvesFrom]; _p.EvolvesTo = [.. _links.EvolvesTo]; _p.Fuses = [.. _links.Fuses];
-            return new(_id, _name, _flavor, 1, new(life.SoulId, life.LifeId, life.Hash(), "llm", _g.ValidatorVersion), _p, new(_tags, _tier, rank, move?.Pays, Math.Round(move?.Cost ?? 0, 2), plan.Power ?? 0, _p.Weave is { } w ? Math.Round(c.Magic.StabilityOf(w), 3) : 1), _unlock, _links,
+            return new(_id, _name, _flavor, old?.Version ?? 1, old is null ? new(life.SoulId, life.LifeId, life.Hash(), "llm", _g.ValidatorVersion) : old.Provenance with { ValidatorVersion = _g.ValidatorVersion }, _p, new(_tags, _tier, rank, move?.Pays, Math.Round(move?.Cost ?? 0, 2), plan.Power ?? 0, _p.Weave is { } w ? Math.Round(c.Magic.StabilityOf(w), 3) : 1) { Strength = Math.Round(_times, 4) }, _unlock, _links,
                 new(_tier, Math.Round(1 / _measured!.Damage, 3), Math.Round(_measured.Endurance - 1, 3)), new(_traits.Families, _traits.Bucket, _exclusive));
         }
     }
