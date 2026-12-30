@@ -65,6 +65,11 @@ public partial class Main
                 "den-small" => SmallDungeon(seconds ?? 10), "den-stairs" => DownTheStairs(seconds ?? 8), "den-warden" => Warden(seconds ?? 17), "den-cave" => InCave(seconds ?? 14),
                 "deep-mouth" => CaveMouth(seconds ?? 6), "deep-tunnel" => DownTunnel(seconds ?? 10), "deep-out" => ComesOut(seconds ?? 12), "deep-view" => ThroughTheDeep(seconds ?? 15), "deep-map" => MapBelow(seconds ?? 6),
                 "deep-town" => Deephold(seconds ?? 12, alone: false), "deep-alone" => Deephold(seconds ?? 10, alone: true), "deep-up" => IntoDaylight(seconds ?? 12),
+                "grow-touch" => Grown(seconds ?? 15, 1, 5, [(0.5f, "ember_touch"), (3, "ember_touch"), (5.5f, "ember_touch"), (8, "ember_touch"), (10.5f, "ember_touch"), (13, "ember_touch")]), "grow-burst" => Grown(seconds ?? 13, 4, 11, [(0.7f, "flame_burst"), (3, "flame_burst"), (6, "flame_burst"), (9, "flame_burst")]),
+                "grow-lance" => Grown(seconds ?? 14, 3, 12, [(0.8f, "searing_lance"), (2.6f, "searing_lance"), (5.6f, "searing_lance"), (9, "searing_lance")], line: true), "grow-trail" => TrailOfFire(seconds ?? 19), "grow-message" => HasGrown(seconds ?? 12, "flame_burst"), "grow-page" => WhatItBecomes(seconds ?? 18),
+                "grow-flare" => Grown(seconds ?? 7, 3, 4, [(0.8f, "light_flare"), (4, "light_flare")]), "grow-radiant" => Grown(seconds ?? 8, 4, 4, [(0.8f, "radiant_burst"), (4.4f, "radiant_burst")]), "grow-bar" => Grown(seconds ?? 15, 3, 10, [(1, "flame_burst"), (4, "searing_lance"), (7.5f, "radiant_burst"), (11, "flame_burst")], hour: 18.3),
+                "dark-umbra" => Grown(seconds ?? 6, 1, 11, [(0.6f, "umbra_bolt"), (3, "umbra_bolt")]), "dark-poison" => Grown(seconds ?? 6, 1, 11, [(0.6f, "poison_bolt")]), "dark-necrotic" => Grown(seconds ?? 6, 1, 11, [(0.6f, "necrotic_bolt"), (3, "necrotic_bolt")], health: 0.4f),
+                "dark-both" => Opposed(seconds ?? 11, sleeps: false), "dark-asleep" => Opposed(seconds ?? 7, sleeps: true), "dark-page" => PutToSleep(seconds ?? 14), "card-grow" => Card(seconds ?? 12, "grow", 1), "card-killed" => Card(seconds ?? 12, "killed"),
                 _ => throw new ArgumentException($"No clip is called {parts[0]}."),
             });
             Closing.Quit(GetTree());
