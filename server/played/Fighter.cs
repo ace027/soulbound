@@ -523,7 +523,7 @@ public sealed class Fighter : IRival
     {
         var foe = blow.By.Foe; var stood = Where(blow.At); var reaches = blow.Move.Reaches(blow.From.Up(), blow.Yaw, stood.Feet) && stood.Lift < 1.1f;
         if (blow.Stopped || Fight.Fallen || !reaches && blow.Aimed != this) return;
-        Blow? came = null; Do(() => { Fight.Engage(foe); foe.NextAttack = double.NegativeInfinity; came = Fight.FoeStrikes(foe, reaches, blow.Move.Melee); });
+        Blow? came = null; Do(() => { Fight.Engage(foe); foe.NextAttack = double.NegativeInfinity; came = Fight.FoeStrikes(foe, reaches, blow.Move.Melee, breath: blow.Move.Breath); });
         if (came is not { } b) return;
         _region.Struck(this, blow, b);
         if (b.Outcome == BlowOutcome.Parried && blow.Move.Melee) blow.By.Parried(b.Staggers, blow.At);

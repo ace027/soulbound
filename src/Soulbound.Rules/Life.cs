@@ -58,6 +58,10 @@ public sealed class LifeState
     public GrowthRecord Growth { get; } = new();
     /// <summary>What its race's and general skills have to remember.</summary>
     public RaceRecord SkillRecord { get; } = new();
+    /// <summary>What it has sworn, and what became of it. See <see cref="Oaths"/>.</summary>
+    public OathRecord OathRecord { get; } = new();
+    /// <summary>What its birthright has to remember. See <see cref="GiftAwakening"/>.</summary>
+    public GiftRecord GiftRecord { get; } = new();
     /// <summary>The day of its own play on which a skill that works by itself last learned from having done something.</summary>
     public Dictionary<string, int> LearnedOn { get; } = [];
     private GeneralPowers? _powers;

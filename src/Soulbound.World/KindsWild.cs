@@ -115,5 +115,5 @@ public sealed partial record Kind
     private static Kind Flies(Kind k, float meters, float low = 1) => k with { Rises = meters, Moves = [.. k.Moves.Select(m => m with { Open = Math.Max(m.Open, low) })] };
 
     /// <summary>A cone of fire before it, besides its dive.</summary>
-    private static Kind Breathes(Kind k) => k with { Moves = [.. k.Moves, Blow(Frame.Beast, 1, Shape.Cone, 6.0f, 35, 1.20f) with { From = 5.4f, Melee = false, Tint = Fire, Open = 0.5f }] };
+    private static Kind Breathes(Kind k) => k with { Moves = [.. k.Moves, Blow(Frame.Beast, 1, Shape.Cone, 6.0f, 35, 1.20f) with { From = 5.4f, Melee = false, Breath = true, Tint = Fire, Open = 0.5f }] };
 }

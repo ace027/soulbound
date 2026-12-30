@@ -29,7 +29,7 @@ public sealed class SoulInTheDrift
         _c = content; Soul = soul; Life = life; KilledBy = killedBy; EndedBy = endedBy;
         FirstDeath = soul.Lives == 0;
         NewInCodex = life.Skills.Keys.Count(id => !soul.Codex.Contains(id));
-        (Earned, _, Death) = SoulEngine.EndLife(content, soul, life, killedBy);
+        (Earned, _, Death) = SoulEngine.EndLife(content, soul, life, killedBy); SoulQuests.Count(soul, soul.Story, life, new(killedBy, endedBy, life.Growth));
         Pool = content.Config.Assumed.Slice.Races.Where(content.Races.ContainsKey).Select(id => content.Races[id]).ToList();
 
         // Echoes of echoes are not offered, as in the simulator. The death imprint is already free, so it isn't sold again.
