@@ -113,7 +113,7 @@ public sealed partial class LiveCombat
         if (k.Since(18)) { KeepGeneral(k); _result.PoisonDamage = k.It(_result.PoisonDamage); }
         if (k.Since(20)) KeepSenses(k);
         if (k.Since(21)) KeepGifts(k);
-        if (k.Since(22)) KeepMoreGifts(k);
+        if (k.Since(24)) KeepMoreGifts(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -138,7 +138,7 @@ public sealed partial class LiveCombat
     public static Swing Keep(Keeper k, Swing? s)
     {
         var step = k.It(s?.Step ?? 0); var seconds = k.It(s?.Seconds ?? 0); var share = k.It(s?.Share ?? 0); var counter = k.It(s?.Counter ?? false);
-        var power = s?.Power ?? share * k.Content.Config.Assumed.Combat.BasicAttackPower; var shot = s?.Shot ?? false; var staggers = s?.Staggers ?? false; if (k.Since(2)) { power = k.It(power); shot = k.It(shot); staggers = k.It(staggers); } var bleeds = s?.Bleeds ?? 0; if (k.Since(3)) bleeds = k.It(bleeds); var pierces = s?.Pierces ?? false; if (k.Since(22)) pierces = k.It(pierces);
+        var power = s?.Power ?? share * k.Content.Config.Assumed.Combat.BasicAttackPower; var shot = s?.Shot ?? false; var staggers = s?.Staggers ?? false; if (k.Since(2)) { power = k.It(power); shot = k.It(shot); staggers = k.It(staggers); } var bleeds = s?.Bleeds ?? 0; if (k.Since(3)) bleeds = k.It(bleeds); var pierces = s?.Pierces ?? false; if (k.Since(24)) pierces = k.It(pierces);
         s ??= new Swing(step, seconds, share) { Counter = counter, Power = power, Shot = shot, Staggers = staggers, Bleeds = bleeds, Pierces = pierces }; s.Answers = k.It(s.Answers); k.All(s.Landed, k.Who);
         return s;
     }

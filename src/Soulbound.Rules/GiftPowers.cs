@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-// Birthrights tab: the birthrights that the played game doesn't have yet, each with its stronger form. LiveBirthright.cs has the others. Nothing in the played game or the simulator uses this yet.
+// Birthrights tab: the later birthrights, each with its stronger form. LiveBirthright.cs has the first ones, and LiveGiftsMore.cs puts these into the played game, part by part. The simulator doesn't use them.
 
 /// <summary>What is repeated of a technique, and what it is worth against the first time.</summary>
 public sealed record GiftRepeat(TechniquePlan Plan, double Share);
@@ -63,6 +63,8 @@ public sealed partial class GiftPowers(LifeState life, GiftAwakening gift, Gener
     }
     /// <summary>For how many seconds techniques still repeat.</summary>
     public double HandsLeft(double now) => Math.Max(0, _handsUntil - now);
+    /// <summary>The life got to know its soul in the middle of a fight, and what was at work stays at work.</summary>
+    internal void GoesOnFrom(GiftPowers before) { (_handsUntil, _handsReadyAt, _whole, _wholeUsed) = (before._handsUntil, before._handsReadyAt, before._whole, before._wholeUsed); _pressed.UnionWith(before._pressed); }
     internal void Keep(Keeper k) { _handsUntil = k.It(_handsUntil); _handsReadyAt = k.It(_handsReadyAt); _whole = k.It(_whole); _wholeUsed = k.It(_wholeUsed); k.All(_pressed); }
     /// <summary>What part of itself a technique repeats now, at once and on the same target. For one of the ten that stand in code; <see cref="Repeats"/> has the others.</summary>
     public double RepeatShare(double now) => now >= _handsUntil ? 0 : _whole ? Strong("share") : V("share");
@@ -107,26 +109,29 @@ public sealed partial class GiftPowers(LifeState life, GiftAwakening gift, Gener
     /// <summary>How many seconds something good lasts that it gives to somebody else. Who receives it has a Slow Hourglass too, or not: it is never made longer twice.</summary>
     public double Gives(double seconds) => seconds * (Woke("slow_hourglass") ? 1 + Strong("given") : 1);
 
-    /// <summary>Loaded Dice: what it can make sure that this creature leaves: "gear", or a material up to Rare. Never anything of a Calamity's.</summary>
+    /// <summary>Loaded Dice: what it can make sure that this creature leaves: "gear" that is Fine at most, or a material up to Rare. Never anything of a Calamity's. A Champion's gear stays luck.</summary>
     public IReadOnlyList<string> MayDrop(CreatureDef foe)
     {
         if (!Is("loaded_dice") || foe.Tier == "calamity") return []; var row = _c.Config.Spec.Items.Loot[foe.Tier]; var could = new List<string>();
-        if (foe.Wears.Length > 0) { if (row.GearChance > 0) could.Add(WornGear); } else if (foe.Drops is { } material && row.MaterialChance > 0) could.Add(material);
+        if (foe.Wears.Length > 0) { if (row.GearChance > 0 && UpToFine.Contains(row.GearQuality)) could.Add(WornGear); } else if (foe.Drops is { } material && row.MaterialChance > 0) could.Add(material);
         if (foe.Power == "magic" && row.CrystalChance > 0) could.Add(row.Crystal);
         return [.. could.Where(x => x == WornGear || UpToRare.Contains(_c.Materials[x].Grade))];
     }
     public const string WornGear = "gear";
+    private static readonly string[] UpToFine = ["standard", "fine"];
+    /// <summary>Loaded Dice: whether one of today's choices can still be a drop. Only one a day is, awakened too.</summary>
+    public bool DropLeft => UsesLeft > 0 && gift.Record.StolenOn != gift.Today;
     private static readonly string[] UpToRare = ["common", "fine", "rare", "shard", "crystal"];
 
     /// <summary>Loaded Dice, before the roll: all that this creature leaves, the chosen thing among it. That takes the place of its own roll, so there is never a second one. Null if it can't. Never what another player carries.</summary>
     public Find? Drops(CreatureDef foe, string what, Random rng)
     {
-        if (!MayDrop(foe).Contains(what) || !Uses()) return null; var find = Loot.From(_c, foe, rng);
+        if (!DropLeft || !MayDrop(foe).Contains(what) || !Uses()) return null; gift.Record.StolenOn = gift.Today; var find = Loot.From(_c, foe, rng);
         if (what == WornGear) { if (find.Gear.Count == 0) find.Gear.Add(Loot.Worn(_c, foe.Wears, _c.Config.Spec.Items.Loot[foe.Tier].GearQuality, rng)); } else if (!find.Goods.ContainsKey(what)) find.Add(what, 1);
         return find;
     }
     /// <summary>One of its choices was used up somewhere else, on the server.</summary>
-    internal void Rolled() => Uses();
+    internal void Rolled(bool drop) { if (Uses() && drop) gift.Record.StolenOn = gift.Today; }
     /// <summary>Loaded Dice: the next blow is critical, whoever it hits. It deals what a plain critical blow does, because nothing rolled it.</summary>
     public bool ChoosesCritical() => Is("loaded_dice") && Uses();
     /// <summary>Loaded Dice: this beast is tamed. Only one that its bearer could tame anyway, with luck.</summary>

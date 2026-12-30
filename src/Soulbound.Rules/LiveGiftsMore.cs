@@ -9,7 +9,7 @@ public sealed partial class LiveCombat
     private const int Several = 3;
     private GiftPowers? _gifts; private GeneralPowers? _giftsWith;
     /// <summary>What the birthright of this life changes beside its skills.</summary>
-    public GiftPowers Gifts { get { if (_gifts is null || _giftsWith != Powers) _gifts = new(Life, _way, _giftsWith = Powers); return _gifts; } }
+    public GiftPowers Gifts { get { if (_gifts is null || _giftsWith != Powers) { var before = _gifts; _gifts = new(Life, _way, _giftsWith = Powers); if (before is not null) _gifts.GoesOnFrom(before); } return _gifts; } }
 
     private readonly HashSet<Foe> _shotDown = [];
     private double _piercedAt = double.NaN;
@@ -51,7 +51,8 @@ public sealed partial class LiveCombat
     }
     private bool Rolled() { DiceFor = LuckFor.Nothing; GiftStirred?.Invoke("loaded_dice"); GiftDid("loaded_dice"); return true; }
     /// <summary>The server says that the roll came.</summary>
-    private void RolledThere() { DiceFor = LuckFor.Nothing; Gifts.Rolled(); }
+    private void RolledThere() { Gifts.Rolled(DiceFor == LuckFor.Drop); DiceFor = LuckFor.Nothing; }
+    private LuckFor NextRoll() { var next = (LuckFor)(((int)DiceFor + 1) % 4); return next == LuckFor.Drop && !Gifts.DropLeft ? LuckFor.Tame : next; }
 
     // ---- Thick Blood -------------------------------------------------------------------------------------------
 

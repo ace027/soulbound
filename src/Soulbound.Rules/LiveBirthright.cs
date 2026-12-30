@@ -81,7 +81,7 @@ public sealed partial class LiveCombat
             case GiftUse.SetAnchor: _anchorUntil = Time + _way.MarkSeconds; if (!Mirrors) _way.Marks(); return use;   // the wait begins once the player has gone back
             case GiftUse.ReturnToAnchor: _anchorUntil = 0; break;
             case GiftUse.Hands: Gifts.ManyHands(Time); break;
-            case GiftUse.Dice: DiceFor = (LuckFor)(((int)DiceFor + 1) % 4); return use;   // nothing is used up until the roll comes
+            case GiftUse.Dice: DiceFor = NextRoll(); return use;   // nothing is used up until the roll comes
             case GiftUse.Rewind: RewindMore(Value("seconds")); Life.Hp = Math.Min(LifeEngine.Derive(Life).MaxHp, HpAgo(Value("seconds"))); _past.Clear(); _pastMore.Clear(); break;
         }
         var again = Time + Gift!.Values.GetValueOrDefault("waitSeconds", Test.CooldownSeconds.GetValueOrDefault(Gift.Id)); if (GiftCharges > 1 && _giftReadyAt > Time) _giftAgainAt = again; else _giftReadyAt = again;

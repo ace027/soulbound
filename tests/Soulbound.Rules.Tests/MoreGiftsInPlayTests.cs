@@ -86,6 +86,15 @@ public class MoreGiftsInPlayTests
         var champion = Content.Creatures.Values.First(c => c is { Tier: "champion", Surrenders: false }).Id; var blow = Once(champion); Assert.Equal(1, Beats(blow * 1.25, champion)); Assert.Equal(0, Beats(blow * 0.5, champion));
     }
 
+    [Theory, InlineData(false, 0.5), InlineData(true, 1)]
+    public void TheRepeatsGoOnAfterASave(bool awake, double share)
+    {
+        var f = Many(awake, out var foe); f.UseGift(null); f.Advance(2); var back = Play(f.Life); Foe? again = null; Keeper.Load(Content, Keeper.Save(Content, SavedGame.PlayFormat, k => { k.It(foe); f.Keep(k); }), SavedGame.PlayFormat, k => { again = k.It((Foe?)null); back.Keep(k); });
+        Assert.Equal((f.HandsSecondsLeft, f.GiftReadyIn), (back.HandsSecondsLeft, back.GiftReadyIn)); var (all, more) = Strikes(back, again!); Assert.InRange(more / (all - more), share * 0.7, share * 1.3);
+        back.Life.BelongTo(new SoulRecord()); Assert.Equal(f.HandsSecondsLeft, back.HandsSecondsLeft + (back.Time - f.Time), 6);
+        while (back.GiftReadyIn > 0) { back.Life.Hp = MaxHp(back.Life); back.StartSwing(); back.SwingLands(again!); back.Advance(1); Assert.True(back.InFight); } back.UseGift(null); (all, more) = Strikes(back, again!); Assert.InRange(more / (all - more), 0.3, 0.7);   // the whole one of this fight is spent
+    }
+
     // ---- Loaded Dice ----
 
     private static LiveCombat Dice(LuckFor what, bool awake = false) { var f = Play("loaded_dice", awake, "sword"); while (f.DiceFor != what) Assert.Equal(GiftUse.Dice, f.UseGift(null)); return f; }
@@ -116,6 +125,12 @@ public class MoreGiftsInPlayTests
             var l = Life("loaded_dice"); l.Skills["animal_taming"] = new SkillState { Id = "animal_taming" }; l.Belongings!.Goods["boar_meat"] = 1; var f = new LiveCombat(Content, l, Content.Regions["sunfields"], new Random(seed)); while (f.DiceFor != LuckFor.Tame) f.UseGift(null);
             var boar = Foe(); boar.Who = "a boar"; Assert.Equal(FoodUse.Started, f.Offer(boar, 1, true)); for (var t = 0.0; f.Courting is not null && t < 200; t += 0.5) { f.Sit(0.5, 1, true); f.Advance(0.5); } Assert.Single(l.Pack.Companions); Assert.Equal(0, f.Gifts.UsesLeft);
         }
+    }
+
+    [Fact]
+    public void AwakeTheKeyPassesTheDropOnceOneWasChosenToday()
+    {
+        var f = Dice(LuckFor.Drop, awake: true); Assert.NotNull(f.ChosenDrop(Content.Creatures["dire_boar"], new Random(1))); List<LuckFor> seen = []; for (var i = 0; i < 3; i++) { f.UseGift(null); seen.Add(f.DiceFor); } Assert.Equal([LuckFor.Hit, LuckFor.Tame, LuckFor.Nothing], seen);
     }
 
     [Fact]
