@@ -39,5 +39,8 @@ switch (mode)
         var gifts = GiftFights.Report(content, map, [.. seeds.Select(s => (ulong)s)], int.Parse(opts.GetValueOrDefault("hunts", "6")), opts.ContainsKey("good"), opts.GetValueOrDefault("only")?.Split(','), out var rates); Console.WriteLine(gifts); Console.WriteLine($"{watch.Elapsed.TotalSeconds:0} s");
         if (opts.GetValueOrDefault("out") is { } to2) { File.WriteAllText(to2 + ".md", "# Birthrights in fights, from birth and awake\n\n" + gifts); File.WriteAllText(to2 + ".json", rates); }
         return 0;
-    default: Console.Error.WriteLine("trials, spots, play or gifts"); return 2;
+    case "voices":
+        // dotnet run -c Release --project server/played-bots -- voices --seeds 1-20 --times 10 --players 4
+        Console.WriteLine(Voices.Report(content, map, seeds, int.Parse(opts.GetValueOrDefault("times", "10")), int.Parse(opts.GetValueOrDefault("players", "4")))); return 0;
+    default: Console.Error.WriteLine("trials, spots, play, gifts or voices"); return 2;
 }

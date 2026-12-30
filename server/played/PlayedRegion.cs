@@ -7,7 +7,7 @@ namespace Soulbound.Played;
 /// <summary>What has come to its end, see <see cref="EventKind.Stopped"/>. A rune is a carved one, and talk one that somebody didn't listen to.</summary>
 public enum Halt : byte { Gathering, Work, Repair, Spell, Rune, Talk, Theft }
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Reply, Pack, Named, Quest, QuestReply, Comes, Raid, Patrol, Standing, Warned, Assault, Stole, Order, Doors }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused. For <see cref="EventKind.Stopped"/>, what has come to its end, see <see cref="Halt"/>.</param>
@@ -61,6 +61,8 @@ public sealed class PlayedRegion
     public Grounds Grounds { get; }
     /// <summary>Tracks, and what each player's senses find.</summary>
     public Ways Ways { get; }
+    /// <summary>What birthrights do for the players around their bearer.</summary>
+    public Others Others { get; }
     public Townsfolk Folk { get; }
     /// <summary>The beasts that follow somebody.</summary>
     public Companions Companions { get; }
@@ -113,7 +115,7 @@ public sealed class PlayedRegion
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         foreach (var q in map.QuestFoes) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(q.Kind), q.At, seed * 1009 + (ulong)Beasts.Count, q));
         Companions = new(this); _minds.AddRange(Beasts.Select(b => b.Mind)); Companions.Begin(_minds); foreach (var m in _minds) { m.Others = _minds; m.Reset(); }
-        Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this); Ways = new(this); Raids = new(this); Patrols = new(this); Justice = new(this); Assaults = new(this); Thefts = new(this);
+        Snares = new(this); Grounds = new(this); Folk = new(this); Quests = new(this); Ways = new(this); Raids = new(this); Patrols = new(this); Justice = new(this); Assaults = new(this); Thefts = new(this); Others = new(this);
     }
 
     private readonly List<Mind> _minds = [];
@@ -218,7 +220,7 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
-        Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Ways.Step(); Raids.Step(); Patrols.Step(); Assaults.Step(); Folk.Step(); Thefts.Step(); Justice.Step();
+        Companions.Step(); Snares.Step(); Grounds.Step(); Quests.Step(); Ways.Step(); Raids.Step(); Patrols.Step(); Assaults.Step(); Folk.Step(); Thefts.Step(); Justice.Step(); Others.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();

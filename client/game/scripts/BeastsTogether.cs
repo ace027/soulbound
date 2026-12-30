@@ -66,7 +66,7 @@ public partial class Main
         {
             case PackNews.Bit when foe is not null: _petBites++; if (e.A > 0) { _effects.Sparks(foe.Middle, mine?.Facing ?? Vector3.Up, Warm, 8, 4); _effects.Number(foe.Middle + Vector3.Up * 0.4f, $"{Math.Max(1, e.A):0}", Warm, 0.65f); } foe.Flash(Warm, 0.3f); break;
             case PackNews.Mauled when mine is not null: mine.Hurt(); _effects.Number(mine.Position + Vector3.Up * (mine.Kind.Middle + 0.6f), $"-{Math.Max(1, e.A):0}", new Color("ff9a7a"), 0.6f); break;
-            case PackNews.Fell: _hud.Notice("beast.fell", Called(e.Text)); break; case PackNews.Stands: _made++; var stands = Ui.Word(_content, "craft.golem_stands", _content.Name("material", e.Text[6..])); _hud.Found([stands]); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.2f, Hud.Gold, 0.4f, 0); _craft?.Tell(stands); break; case PackNews.Left: _hud.Notice("beast.left", Named(e.Text)); break;
+            case PackNews.Fell: _hud.Notice("beast.fell", Called(e.Text)); break; case PackNews.Stands: _made++; var stands = Ui.Word(_content, "craft.golem_stands", _content.Name("material", e.Text[6..])); _hud.Found([stands]); _effects.Ring(_player.Position + Vector3.Up * _player.Tall, 1.2f, Hud.Gold, 0.4f, 0); _craft?.Tell(stands); break; case PackNews.Left: _hud.Notice("beast.left", Named(e.Text)); break; case PackNews.Joined: _hud.Notice("beast.joined", Named(e.Text)); break;
             case PackNews.Thrown: _hud.Notice("beast.thrown"); _effects.Dust(_player.Position, 12); break;
             case PackNews.Courted:
                 var end = (Courted)(int)e.A; _hud.Notice(end switch { Courted.Broken => "beast.broken", Courted.Tamed => "beast.tamed", Courted.WouldNot => "beast.would_not", _ => "beast.befriended" }, Named(e.Text));
