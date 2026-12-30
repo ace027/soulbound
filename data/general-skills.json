@@ -53,6 +53,24 @@
     {"id": "quick_cast", "number": 108, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "castsFaster": 0.2, "weavesMoving": true},
     {"id": "mana_well", "number": 109, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "coreMore": 0.2},
     {"id": "minds_eye", "number": 114, "tier": "advanced", "kind": "sense", "catalogTags": ["magic"], "unveils": {"meters": 15, "upTo": "advanced"}, "readsSpells": true},
-    {"id": "elemental_affinity", "number": 135, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "deed": "use_4_elements_50_times_each", "combo": {"seconds": 10, "motes": 1, "reactions": 0.2, "mostOfHit": 0.6}}
+    {"id": "elemental_affinity", "number": 135, "tier": "advanced", "kind": "passive", "catalogTags": ["magic"], "deed": "use_4_elements_50_times_each", "combo": {"seconds": 10, "motes": 1, "reactions": 0.2, "mostOfHit": 0.6}},
+    {"id": "keen_eye", "number": 41, "tier": "basic", "kind": "sense", "catalogTags": ["exploration"], "deed": "find_20_hidden_items", "unveils": {"meters": 15, "upTo": "basic", "only": "things"}},
+    {"id": "night_vision", "number": 44, "tier": "basic", "kind": "sense", "catalogTags": ["night"], "deed": "spend_10_nights_without_light", "seesInDark": true, "preparedFor": ["darkness"]},
+    {"id": "keen_hearing", "number": 45, "tier": "basic", "kind": "sense", "catalogTags": ["stealth"], "deed": "detect_20_hidden_foes", "unveils": {"meters": 15, "upTo": "basic", "only": "moving"}},
+    {"id": "scent_tracking", "number": 46, "tier": "basic", "kind": "sense", "catalogTags": ["beast"], "tracks": {"seconds": 100, "meters": 100, "upTo": "basic", "never": ["construct", "spirit"]}, "learns": {"category": "beast", "share": 0.5}},
+    {"id": "appraisal", "number": 47, "tier": "basic", "kind": "sense", "catalogTags": ["trade"], "deed": "inspect_100_items", "appraises": true},
+    {"id": "lie_sense", "number": 48, "tier": "basic", "kind": "sense", "catalogTags": ["social", "honesty"], "deed": "catch_5_lies", "waits": "people in quests who lie"},
+    {"id": "weak_point", "number": 49, "tier": "basic", "kind": "sense", "catalogTags": ["combat"], "deed": "land_50_critical_hits", "weakSpots": 0.2},
+    {"id": "weather_sense", "number": 50, "tier": "basic", "kind": "sense", "catalogTags": ["exploration"], "deed": "travel_through_20_weather_shifts", "hazardSignSeconds": 6, "weatherAhead": 2},
+    {"id": "climbing", "number": 73, "tier": "basic", "kind": "passive", "catalogTags": ["exploration"], "deed": "climb_50_surfaces", "waits": "climbing", "climbsFaster": 0.2},
+    {"id": "sprint", "number": 74, "tier": "basic", "kind": "passive", "catalogTags": ["movement"], "deed": "run_50_km", "sprintsFaster": 0.1},
+    {"id": "pathfinding", "number": 75, "tier": "basic", "kind": "passive", "catalogTags": ["exploration"], "unlock": [{"counter": "discoveries", "gte": 20}], "mapMeters": 300},
+    {"id": "foraging", "number": 76, "tier": "basic", "kind": "passive", "catalogTags": ["exploration"], "deed": "live_off_the_land_for_5_days", "forages": {"seconds": 10}},
+    {"id": "survival", "number": 77, "tier": "basic", "kind": "passive", "catalogTags": ["exploration"], "deed": "survive_3_nights_in_harsh_biomes", "hungerLater": 1.5, "lingersLater": 2},
+    {"id": "foresight", "number": 115, "tier": "advanced", "kind": "sense", "catalogTags": ["combat"], "blowsShowSooner": 0.5},
+    {"id": "true_sight", "number": 116, "tier": "advanced", "kind": "sense", "catalogTags": ["light"], "unveils": {"meters": 15, "upTo": "advanced"}, "seesThroughIllusions": true},
+    {"id": "analyze", "number": 117, "tier": "advanced", "kind": "sense", "catalogTags": ["scholarship"], "analyzes": {"afterSeconds": 1, "meters": 15}},
+    {"id": "truth_seer", "number": 118, "tier": "advanced", "kind": "sense", "catalogTags": ["honesty"], "readsHearts": true},
+    {"id": "ranger", "number": 131, "tier": "advanced", "kind": "passive", "catalogTags": ["exploration"], "inTheWild": {"deals": 0.1, "moves": 0.1}}
   ]
 }

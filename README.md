@@ -207,7 +207,7 @@ What the skills of the races and forms do, for the races that can't be played ye
 
 ## General skills (rules only)
 
-What the skills of the Skill Catalog do that the game doesn't have yet, in groups. Two groups are in: combat and resistance, 34 skills, of which Iron Stomach waits for food that has gone bad, and magic, 17 skills. Nothing in the played game or the simulator uses it. The numbers are first values that nobody has played, in `data/general-skills.json`.
+What the skills of the Skill Catalog do that the game doesn't have yet, in groups. Three groups are in: combat and resistance (34 skills), magic (17), and senses and movement (18). Iron Stomach waits for food that has gone bad, Lie Sense for people in quests who lie, and Climbing for climbing. Nothing in the played game or the simulator uses it. The numbers are first values that nobody has played, in `data/general-skills.json`.
 
 - `GeneralSkills.cs` holds the data's shape and the validator. A skill is made of the blocks of a race skill and a few more. `Awake(life, growth)` lists those that work: a passive one goes on working in what it grew into, a skill to use is replaced by it. `Technique` plans those that are a form and intents of Battle Will.
 - `GeneralPowers.cs`: one `GeneralPowers` for a life asks its `RacePowers` and puts both together. Whoever connects this calls `Struck`, `Deals`, `Armor`, `Resolve`, `Holds`, `Ambush`, `FreeOf` and `Moves` here and no longer there.
@@ -220,6 +220,11 @@ What the skills of the Skill Catalog do that the game doesn't have yet, in group
 - **Spells** of the catalog are weaves: `GeneralSkills.Spell` works out price, power, stability and effects from the motes. `GeneralPowers.Motes` is the price for this life and `CastSeconds` the time. `power` in this file is the whole power of the weave, as in the Magic tab. `skills.magic.json` keeps what is left after the burn and other effects, so move them over with care: the simulator reads that file. Ember Trail hurts each foe once per cast, and shields of Mana Barrier don't add up.
 - **Whom an area reaches:** `AreaReach.Of`, one rule for spells, techniques, reactions and fire on the ground. Never a calm animal, a companion, or somebody who has given up, and somebody of the town only if they fight already, and with a Peaceful Vow only those who already fight the player.
 - **Shadow Step and Wind Walker:** the caller checks that both spots are dim and that the way is in sight. Shadow Step has the limits of Phase Step, and the blow after it is no strike from hiding. The dash in the air works once until its bearer lands, and the glide isn't flying.
+- **Senses:** `Unveils` and `Tracks` say whether something is seen, shows as a shimmer or not at all, by the tier of the skill that hides it. Against players a sense shows what a body does or hides, never a name, a skill list or numbers. None of them shows a secret of the story, an unlock rule, or what the Codex keeps back. Truth Seer sees feelings and wishes, and later which sentence is a lie, which counts as a clue. True Sight tells nobody what it sees.
+- **Pathfinding** shows places as unknown points, which is no discovery. Leave out what `LifeMap` leaves out: a boss's lair, a rift, a secret, a rare spot, and any trail that leads to one.
+- **Weak Point:** the caller knows whether a blow hit the spot, because it lies on the body that is shown. `RaceMoment.InTheWild` is for the Ranger: under the open sky, away from towns and dungeons.
+- **Foraging:** call `Foraged` when the time is up and not before. The food can't be sold and only cooking can use it up.
+- **Scent Tracking** stands in `skills.general.json` with another category and one more tag than in the catalog. It stays so, because the simulator reads that file. `GeneralSkills.Needs` says that Beasts need half the trails.
 - **For the rules of bosses:** ice does nothing at all to a Frost Heart, so no boss may rely on ice alone.
 
 ## The calendar and the rifts (rules only)
