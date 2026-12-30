@@ -82,7 +82,7 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     /// <param name="smite">What the spell, the weapon or a title does more to the undead by itself. Of all bonuses against them only the strongest counts.</param>
     public double Deals(string kind, bool physical, RaceMoment at = default, bool undead = false, double healthShare = 1, IEnumerable<GeneralAfter>? woken = null, IEnumerable<double>? cries = null, double smite = 1)
     {
-        var body = race.Deals(kind, physical, at); var more = Sum(s => s.Deals is { Against: "wounded" } d && healthShare < d.Below ? d.More : 0) + (woken ?? []).Sum(w => w.Deals);
+        var body = race.Deals(kind, physical, at); var more = Sum(s => s.Deals is { Against: "wounded" } d && healthShare < d.Below ? d.More : 0) + (woken ?? []).Sum(w => w.Deals) + (at.InTheWild ? Sum(s => s.InTheWild?.Deals ?? 0) : 0);
         var dead = undead ? new[] { race.Deals(kind, physical, at, undead: true) / body, 1 + Sum(s => s.Deals is { Against: "undead" } d ? d.More : 0), smite }.Max() : 1;
         return body * (1 + more) * (1 + (cries ?? []).DefaultIfEmpty(0).Max()) * dead;
     }
@@ -93,8 +93,9 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     /// <summary>The critical chance of a blow. 1 for one that is always critical.</summary>
     /// <param name="first">It is the first blow of the fight.</param>
     /// <param name="still">Seconds that its bearer has stood still.</param>
-    public double CritChance(double anyone, bool ranged, bool first = false, double still = 0) =>
-        ranged && first && Skills.Any(s => s.FirstShotCrits) ? 1 : Math.Min(_c.GeneralSkills.Caps.CriticalChance, anyone + (ranged ? Sum(s => s.Aims is { } a && still >= a.AfterSeconds ? a.Chance : 0) : 0));
+    /// <param name="weakSpot">It hits the spot that Weak Point shows.</param>
+    public double CritChance(double anyone, bool ranged, bool first = false, double still = 0, bool weakSpot = false) =>
+        ranged && first && Skills.Any(s => s.FirstShotCrits) ? 1 : Math.Min(_c.GeneralSkills.Caps.CriticalChance, anyone + (ranged ? Sum(s => s.Aims is { } a && still >= a.AfterSeconds ? a.Chance : 0) : 0) + (weakSpot ? Sum(s => s.WeakSpots) : 0));
 
     /// <summary>What a strike out of hiding does, against a plain blow.</summary>
     public double Ambush(double forAnyone) => race.Ambush(Math.Max(forAnyone, Skills.Select(s => s.AmbushTimes).DefaultIfEmpty(0).Max()));
@@ -103,7 +104,8 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     public static bool Ends(GeneralSkillDef s, Foe foe, int level, bool unaware) => unaware && s.Ends is { } e && foe is { Alive: true, GaveUp: false, Person: null } && !foe.Def.IsBoss && e.Tiers.Contains(foe.Def.Tier) && foe.Level <= level;
 
     /// <summary>How fast it moves. <paramref name="others"/> is what its gear, its birthright and potions make of it. A mount sets its own speed and has nothing to do with this.</summary>
-    public double Moves(double others = 1, IEnumerable<GeneralAfter>? woken = null) => race.Walks * _c.GeneralSkills.Caps.Moves(others * (1 + (woken ?? []).Sum(w => w.Moves)));
+    public double Moves(double others = 1, IEnumerable<GeneralAfter>? woken = null, RaceMoment at = default, bool sprints = false) =>
+        race.Walks * _c.GeneralSkills.Caps.Moves(others * (1 + (woken ?? []).Sum(w => w.Moves) + (at.InTheWild ? Sum(s => s.InTheWild?.Moves ?? 0) : 0) + (sprints ? Sum(s => s.SprintsFaster) : 0)));
 
     /// <summary>What blows with a weapon in each hand deal, against what they deal for anyone.</summary>
     public double BothHands(double anyone) => Skills.Any(s => s.BothHands) ? 1 : anyone;
@@ -118,6 +120,9 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
 
     /// <summary>How long a spell takes. What a race adds to it comes on top.</summary>
     public double CastSeconds(double anyone, IReadOnlyCollection<string> aspects) => anyone * (1 - Sum(s => s.CastsFaster)) + race.SpellsOf(aspects).Longer;
+    /// <summary>Its Control: how many motes of a weave cost no stability one step above the safe energy (<see cref="MagicSet.Steadies"/>). Whoever steadies them all gives <see cref="int.MaxValue"/>.</summary>
+    /// <param name="focus">What the focus in its hand steadies. The better one counts, never both.</param>
+    public int SteadyMotes(int focus = 0) => Math.Max(focus, Skills.Select(s => s.SteadyMotes).DefaultIfEmpty(0).Max());
     public bool WeavesMoving => Skills.Any(s => s.WeavesMoving);
     /// <summary>What a spell costs it, or other magic. Never under 1, and never under half.</summary>
     /// <param name="aspects">Those in its core, the strongest first.</param>
@@ -146,11 +151,47 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     /// <summary>Whether it sees the magic that someone or something carries this far off.</summary>
     public bool SeesMagic(double meters) => race.Skills.Concat(Skills).Any(s => s.SeesMagic > 0 && meters <= s.SeesMagic);
     public bool SeesDensity => Skills.Any(s => s.SeesDensity);
-    /// <summary>What it sees of somebody or something that a skill of this tier hides. Null: it is hidden by itself, without a skill.</summary>
-    public Glimpse Unveils(string? tier, double meters)
+    /// <summary>What it sees of somebody or something that is hidden, this far off.</summary>
+    /// <param name="tier">That of the skill that hides it. Null: it is hidden without one.</param>
+    /// <param name="body">A creature or a person, not a thing.</param>
+    /// <param name="moves">It isn't standing still. Whoever sneaks moves.</param>
+    public Glimpse Unveils(string? tier, double meters, bool body = true, bool moves = false) =>
+        Sees(tier, All(s => s.Unveils).Where(u => meters <= u.Meters && u.Only switch { null => true, "things" => !body, _ => body && moves }).Select(u => u.UpTo));
+    private static Glimpse Sees(string? tier, IEnumerable<string> upTo)
     {
-        var best = All(s => s.Unveils).Where(u => meters <= u.Meters).Select(u => Array.IndexOf(GeneralSkills.Tiers, u.UpTo)).DefaultIfEmpty(-1).Max();
+        var best = upTo.Select(x => Array.IndexOf(GeneralSkills.Tiers, x)).DefaultIfEmpty(-1).Max();
         return best < 0 ? Glimpse.Nothing : tier is null || Array.IndexOf(GeneralSkills.Tiers, tier) <= best ? Glimpse.Seen : Glimpse.Shimmer;
     }
+    /// <summary>What it smells of a trail.</summary>
+    /// <param name="category">What the one is that left it.</param>
+    /// <param name="ago">Seconds since it passed.</param>
+    /// <param name="tier">That of a skill that hides it.</param>
+    /// <param name="follows">It is on this trail already. Then it doesn't fade for it.</param>
+    public Glimpse Tracks(string category, double ago, string? tier = null, bool follows = false) => Sees(tier, All(s => s.Tracks).Where(t => (follows || ago <= t.Seconds) && !t.Never.Contains(category)).Select(t => t.UpTo));
+    public double TrackMeters => All(s => s.Tracks).Select(t => t.Meters).DefaultIfEmpty(0).Max();
+    public bool SeesThroughIllusions => Skills.Any(s => s.SeesThroughIllusions);
+    public bool SeesInDark => Skills.Any(s => s.SeesInDark);
+    public bool Appraises => Skills.Any(s => s.Appraises);
+    public bool Analyzes(double seconds, double meters) => All(s => s.Analyzes).Any(a => seconds >= a.AfterSeconds && meters <= a.Meters);
+    public bool ReadsHearts => Skills.Any(s => s.ReadsHearts);
+    public bool SeesWeakSpots => Skills.Any(s => s.WeakSpots > 0);
+    /// <summary>How long before a blow of a creature its bearer sees where it lands, more than anyone. With the longer sign of an ambusher the longer one counts.</summary>
+    public double BlowsShowSooner(double other = 0) => Math.Max(other, Skills.Select(s => s.BlowsShowSooner).DefaultIfEmpty(0).Max());
     public bool ReadsSpells => Skills.Any(s => s.ReadsSpells);
+
+    // ---- the wild --------------------------------------------------------------------------------------------------
+
+    /// <summary>How long ahead a hazard shows, and how many changes of the weather it knows.</summary>
+    public double HazardSign(double anyone) => Math.Max(anyone, Skills.Select(s => s.HazardSignSeconds).DefaultIfEmpty(0).Max());
+    public int WeatherAhead => Skills.Select(s => s.WeatherAhead).DefaultIfEmpty(0).Max();
+    public bool PreparedFor(string hazard) => Skills.Any(s => s.PreparedFor.Contains(hazard));
+    public double HungryAfter => Skills.Select(s => s.HungerLater).DefaultIfEmpty(1).Max();
+    /// <summary>How much later a hazard that lingers hurts again. It can still kill.</summary>
+    public double LingersLater => Skills.Select(s => s.LingersLater).DefaultIfEmpty(1).Max();
+    public double MapMeters => Skills.Select(s => s.MapMeters).DefaultIfEmpty(0).Max();
+    /// <summary>The seconds it takes to look for food here, or null: not here, or it has found some today.</summary>
+    /// <param name="wild">Under the open sky, away from towns and dungeons, and in peace.</param>
+    public double? Forages(bool wild) => wild && Skills.FirstOrDefault(s => s.Forages is not null) is { } s && race.Record.UsedOn.GetValueOrDefault(s.Id, -1) != Today ? s.Forages!.Seconds : null;
+    /// <summary>It has looked long enough and found its meal.</summary>
+    public void Foraged() { foreach (var s in Skills.Where(s => s.Forages is not null)) race.Record.UsedOn[s.Id] = Today; }
 }

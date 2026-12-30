@@ -25,18 +25,20 @@ public class GeneralSkillTests
     public void TheFileIsSound()
     {
         Assert.Empty(ContentValidator.Validate(C));
-        int[] fight = [9, 10, 13, 15, 16, 18, 22, 23, 26, 29, 30, 31, 36, 37, 39, 86, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 112, 134], magic = [33, 34, 43, 78, 81, 82, 83, 84, 85, 87, 88, 89, 107, 108, 109, 114, 135];
-        Assert.Equal([.. fight, .. magic], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
+        int[] fight = [9, 10, 13, 15, 16, 18, 22, 23, 26, 29, 30, 31, 36, 37, 39, 86, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 112, 134], magic = [33, 34, 43, 78, 81, 82, 83, 84, 85, 87, 88, 89, 107, 108, 109, 114, 135], wild = [41, 44, 45, 46, 47, 48, 49, 50, 73, 74, 75, 76, 77, 115, 116, 117, 118, 131];
+        Assert.Equal([.. fight, .. magic, .. wild], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
         Assert.All(C.GeneralSkills.Skills, s => { Assert.NotEmpty(s.CatalogTags); Assert.Equal(s.Id, C.Text("skill", s.Id, "name").ToLowerInvariant().Replace(' ', '_').Replace("'", "")); });
-        foreach (var s in C.GeneralSkills.Skills.Where(s => C.Skills.ContainsKey(s.Id))) { var built = C.Skills[s.Id]; Assert.Equal((s.Tier, s.Kind), (built.Tier, built.Category)); Assert.Equal(s.CatalogTags, built.Tags); }
+        foreach (var s in C.GeneralSkills.Skills.Where(s => C.Skills.ContainsKey(s.Id) && s.Id != "scent_tracking"))   // the simulator reads another category and tag for that one
+            { var built = C.Skills[s.Id]; Assert.Equal((s.Tier, s.Kind), (built.Tier, built.Category)); Assert.Equal(s.CatalogTags, built.Tags); }
     }
 
     [Fact]
     public void WhatWaitsAndWhatNobodyCanEarnYetIsListed()
     {
         // Whoever builds one of these takes it off the list.
-        Assert.Equal(["iron_stomach"], C.GeneralSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id));
-        string[] uncounted = ["quick_draw", "dual_wield", "throwing", "ambush", "shield_bash", "iron_stomach", "shock_resistance", "sleep_resistance", "disease_resistance", "clotting", "heavy_lifting", "pin_down", "taunt", "undead_bane", "iron_will", "spell_focus", "mana_recovery", "mana_sense", "elemental_affinity"];
+        Assert.Equal(["iron_stomach", "lie_sense", "climbing"], C.GeneralSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id));
+        string[] uncounted = ["quick_draw", "dual_wield", "throwing", "ambush", "shield_bash", "iron_stomach", "shock_resistance", "sleep_resistance", "disease_resistance", "clotting", "heavy_lifting", "pin_down", "taunt", "undead_bane", "iron_will", "spell_focus", "mana_recovery", "mana_sense", "elemental_affinity",
+            "keen_eye", "night_vision", "keen_hearing", "appraisal", "lie_sense", "weak_point", "weather_sense", "climbing", "sprint", "foraging", "survival"];
         Assert.Equal(uncounted, C.GeneralSkills.Skills.Where(s => s.Deed is not null).Select(s => s.Id));
     }
 
@@ -242,6 +244,15 @@ public class GeneralSkillTests
     }
 
     [Fact]
+    public void ControlSteadiesMotesAtEnergyFour()
+    {
+        double Holds(One one, int hot, int energy = 4, int focus = 0, string? other = null) { var w = new Weave { Core = [new() { Aspect = "fire", Count = hot, Energy = energy }], Shape = "bolt" }; if (other is not null) w.Core.Add(new() { Aspect = other, Count = 2, Energy = 2 }); return Math.Round(C.Magic.StabilityOf(w, C.Magic.Steadies(w, one.Now.SteadyMotes(focus))), 9); }
+        var (none, focus, quick) = (With(), With("spell_focus"), Grown("spell_focus", "quick_cast")); Assert.Equal((0.82, 0.94, 1), (Holds(none, 3), Holds(focus, 3), Holds(quick, 3))); Assert.Equal((0.76, 0.88, 1), (Holds(none, 4), Holds(focus, 4), Holds(quick, 4)));
+        Assert.Equal((0.82, 0.82), (Holds(focus, 3, 5), Holds(quick, 3, 5))); Assert.Equal(1, Holds(focus, 3, focus: int.MaxValue)); Assert.Equal(0.94, Holds(focus, 3, focus: 1));   // the better one, never both
+        Assert.Equal(0.8, Holds(quick, 2, other: "water"));   // opposed pairs still cost
+    }
+
+    [Fact]
     public void AnotherAspectThanTheLastCostsLess()
     {
         var one = With("elemental_affinity").Now; Assert.Equal((5, 5, 4, 5), (one.Motes(6, ["fire"], "fire", 1) - 1, one.Motes(5, ["fire"]), one.Motes(5, ["fire", "wind"], "wind", 10), one.Motes(5, ["fire"], "wind", 11)));
@@ -280,6 +291,52 @@ public class GeneralSkillTests
     {
         var sense = With("mana_sense").Now; Assert.Equal((true, false, true), (sense.SeesMagic(15), sense.SeesMagic(16), sense.SeesDensity)); Assert.True(Born("ogre", ["ogre_seer"], "mana_sense").Now.SeesMagic(30)); Assert.False(With().Now.SeesMagic(1));
         var eye = With("minds_eye").Now; Assert.Equal((Glimpse.Seen, Glimpse.Seen, Glimpse.Seen, Glimpse.Shimmer, Glimpse.Nothing, Glimpse.Nothing), (eye.Unveils(null, 15), eye.Unveils("basic", 15), eye.Unveils("advanced", 15), eye.Unveils("unique", 15), eye.Unveils("basic", 16), sense.Unveils("basic", 1))); Assert.True(eye.ReadsSpells);
+    }
+
+    // ---- senses and the wild -----------------------------------------------------------------------------------------
+
+    [Fact]
+    public void WhatEachSenseReveals()
+    {
+        var eye = With("keen_eye").Now; Assert.Equal((Glimpse.Seen, Glimpse.Shimmer, Glimpse.Nothing, Glimpse.Nothing), (eye.Unveils(null, 15, body: false), eye.Unveils("advanced", 15, body: false), eye.Unveils(null, 16, body: false), eye.Unveils(null, 5, moves: true)));
+        var ear = With("keen_hearing").Now; Assert.Equal((Glimpse.Seen, Glimpse.Shimmer, Glimpse.Nothing, Glimpse.Nothing), (ear.Unveils("basic", 15, moves: true), ear.Unveils("unique", 15, moves: true), ear.Unveils("basic", 15), ear.Unveils(null, 5, body: false)));
+        var sight = With("true_sight").Now; Assert.True(sight.SeesThroughIllusions); Assert.Equal((Glimpse.Seen, Glimpse.Shimmer), (sight.Unveils("advanced", 15), sight.Unveils("mythic", 15))); Assert.Equal(Glimpse.Seen, With("keen_eye", "true_sight").Now.Unveils("advanced", 10, body: false));
+        var night = With("night_vision").Now; Assert.Equal((true, true, false), (night.SeesInDark, night.PreparedFor("darkness"), night.PreparedFor("cold"))); Assert.False(With().Now.PreparedFor("darkness"));
+    }
+
+    [Fact]
+    public void AScentFadesUnlessItIsFollowed()
+    {
+        var nose = With("scent_tracking").Now; Assert.Equal((Glimpse.Seen, Glimpse.Nothing, Glimpse.Seen, Glimpse.Nothing, Glimpse.Shimmer), (nose.Tracks("beast", 100), nose.Tracks("beast", 101), nose.Tracks("beast", 9999, follows: true), nose.Tracks("spirit", 1), nose.Tracks("beast", 1, "advanced"))); Assert.Equal(100, nose.TrackMeters);
+        Assert.Equal((0.5, 1, 1), (GeneralSkills.Needs(C.GeneralSkills.ById["scent_tracking"], "beast"), GeneralSkills.Needs(C.GeneralSkills.ById["scent_tracking"], "humanoid"), GeneralSkills.Needs(C.GeneralSkills.ById["pathfinding"], "beast")));
+    }
+
+    [Fact]
+    public void ReadingFoesPeopleAndGoods()
+    {
+        Assert.Equal((true, false), (With("appraisal").Now.Appraises, With().Now.Appraises)); Assert.True(Grown("appraisal", "analyze").Now.Appraises);
+        var look = With("analyze").Now; Assert.Equal((true, false, false), (look.Analyzes(1, 15), look.Analyzes(0.9, 15), look.Analyzes(5, 16))); Assert.True(With("truth_seer").Now.ReadsHearts); Assert.False(With().Now.ReadsHearts);
+        Assert.Equal((0, 0.5, 1), (With().Now.BlowsShowSooner(), With("foresight").Now.BlowsShowSooner(), With("foresight").Now.BlowsShowSooner(1)));   // the longer sign counts
+    }
+
+    [Fact]
+    public void AWeakSpotRaisesTheCriticalChance()
+    {
+        var one = With("weak_point", "steady_aim").Now; Assert.True(one.SeesWeakSpots); Assert.Equal((0.05, 0.25, 0.45), (one.CritChance(0.05, true), one.CritChance(0.05, false, weakSpot: true), Math.Round(one.CritChance(0.05, true, still: 1, weakSpot: true), 9))); Assert.Equal(0.6, one.CritChance(0.3, true, still: 1, weakSpot: true)); Assert.Equal(0.05, With().Now.CritChance(0.05, true, weakSpot: true));
+    }
+
+    [Fact]
+    public void ARangerIsAtHomeInTheWild()
+    {
+        var one = With("ranger", "sprint").Now; var wild = new RaceMoment(InTheWild: true); Assert.Equal((1, 1.1), (one.Deals("forest_wolf", true), one.Deals("forest_wolf", true, wild))); Assert.Equal((1, 1.1, 1.1, 1.2), (one.Moves(), one.Moves(at: wild), one.Moves(sprints: true), Math.Round(one.Moves(at: wild, sprints: true), 9)));
+        Assert.Equal(1.5, one.Moves(1.4, at: wild, sprints: true));
+    }
+
+    [Fact]
+    public void LivingOffTheLand()
+    {
+        var one = With("foraging", "survival", "pathfinding", "weather_sense"); Assert.Null(one.Now.Forages(false)); Assert.Equal(10, one.Now.Forages(true)); Assert.Equal(10, one.Now.Forages(true)); one.Now.Foraged(); Assert.Null(one.Now.Forages(true)); one.Life.ClockMinutes += C.Config.Spec.Time.InGameDayRealMinutes; Assert.Equal(10, one.Now.Forages(true)); Assert.Null(With().Now.Forages(true));
+        Assert.Equal((1.5, 2, 300, 6, 2), (one.Now.HungryAfter, one.Now.LingersLater, one.Now.MapMeters, one.Now.HazardSign(3), one.Now.WeatherAhead)); Assert.Equal((1, 1, 0, 3, 0), (With().Now.HungryAfter, With().Now.LingersLater, With().Now.MapMeters, With().Now.HazardSign(3), With().Now.WeatherAhead));
     }
 
     [Fact]
