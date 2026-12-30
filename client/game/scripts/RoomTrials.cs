@@ -7,7 +7,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>"--rooms": one goes through a few gauntlets of a world, straight on and waiting for each line, and stands in a room of each aspect. A broken core ends all of it. "--rooms=N" does so in another world. "--room-shots=FOLDER" takes pictures of them.</summary>
+/// <summary>"--rooms": one goes through a few gauntlets of a world, straight on and waiting for each line, and stands in a room of each aspect. A broken core ends all of it. Then it solves a puzzle of each kind. "--rooms=N" does so in another world. "--room-shots=FOLDER" takes pictures of them.</summary>
 public partial class Main
 {
     private bool _tryRooms;
@@ -91,6 +91,19 @@ public partial class Main
             // Once the core is broken, all of it ends. Only the pillars stay.
             Stand(den.Middle(plan.CoreRoom!.Number) + new Vector3(0, 0, -3), 0); await Run(0.3f); Quiet(); await Run(Beat, () => new Intent { Use = true }); await Run(2.5f); Check($"{what}the core is broken, {den.SightAt(center)?.ToString() ?? "nothing"} is left, {den.Lines.Count(l => l.Shows || l.Bursts)} lines", den.State.Dark && den.SightAt(center) is null && !den.Lines.Any(l => l.Shows || l.Bursts));
             if (sight == DenSight.Lava) { var after = await Loses(Spot(theme.Spots[0]), 1); Check($"{what}and where the lava was, one loses {after:P0}", after <= 0); }
+        }
+        // A side room of each kind: a mistake costs nothing, the chest only opens for whoever solved it, and only once a day.
+        foreach (var kind in Enum.GetValues<PuzzleKind>())
+        {
+            var (door, plan, p) = doors.Select(d => (Door: d, Plan: _doors.Plan(d.Place))).SelectMany(d => d.Plan.Puzzles.Where(q => q.Kind == kind).Select(q => (d.Door, d.Plan, q))).First(); await In(door); var den = _den!; var room = p.Room; var what = $"{kind} in {door.Place.Id}, room {room.Number}: "; PuzzleTry Try() => den.TryIn(room.Number)!;
+            var chest = In3(room, p.Chest.X, p.Chest.Z); var way = new Vector3((float)p.VX, 0, (float)p.VZ); var hall = plan.Between(room.Before, room.Number); var enter = In3(room, hall.BX, hall.BZ) + way * 0.6f; Vector3 Before() => chest - way * 1.4f; Vector3 Of(int i) => In3(room, p.Spots[i].X, p.Spots[i].Z); async Task Use() { await Run(Beat, () => new Intent { Use = true }); await Run(0.7f); }
+            async Task<bool> To(Vector3 to, float close = 0.12f) => await Run(8, () => new Intent { Move = ((to - _player.Position) with { Y = 0 }).Normalized() * Mathf.Min(1, ((to - _player.Position) with { Y = 0 }).Length() * 2) }, () => ((to - _player.Position) with { Y = 0 }).Length() < close);
+            async Task Solve(int steps) { if (kind == PuzzleKind.Stones) foreach (var i in p.Order.Take(steps)) { Stand(Of(i) - way, 0); await Run(0.2f); await Use(); } else { Stand(In3(room, p.Spots[0].X, p.Spots[0].Z) - way * 1.3f, 0); await Run(0.2f); foreach (var i in p.Order.Take(steps)) if (!await To(Of(i))) { Check($"{what}no way onto plate {i}", false); return; } } }
+            Stand(enter, Mathf.Atan2(-way.X, -way.Z)); await Run(0.3f); await Shoot($"puzzle-{kind}"); Stand(Before(), 0); await Run(0.2f); var hp = life.Hp; Check($"{what}\"{_hud.Offered}\" at the chest", _hud.Offered?.Contains("lid") == true); await Use(); Check($"{what}and it stays shut", !den.State.Taken(room.Number, _world.Age));
+            await Solve(2); var two = Try().Lit.Count; await Shoot($"puzzle-{kind}-begun"); if (kind == PuzzleKind.Stones) { Stand(Of(p.Order[3]) - way, 0); await Run(0.2f); await Use(); } else await To(Of(0)); Check($"{what}{two} lit, {Try().Lit.Count} after a mistake, and it doesn't hurt", two == 2 && Try().Lit.Count == 0 && life.Hp >= hp);
+            Stand(enter, 0); await Run(0.2f); await Solve(99); await Shoot($"puzzle-{kind}-solved"); Check($"{what}solved, {Try().Lit.Count} of {p.Spots.Count} lit", Try().Solved); var coin = life.Belongings!.Coin; var goods = life.Belongings.Goods.Values.Sum(); Stand(Before(), 0); await Run(0.2f); var open = _hud.Offered; await Use(); Check($"{what}\"{open}\", {life.Belongings.Coin - coin} coin and {life.Belongings.Goods.Values.Sum() - goods} things", open?.Contains("Open") == true && life.Belongings.Coin > coin); await Run(0.5f); Check($"{what}nothing more today, \"{_hud.Offered}\"", _hud.Offered?.Contains("Open") != true && _hud.Offered?.Contains("lid") != true);
+            _away = 0; PickUpFrom(SavedGame.Read(_content, Now().Write(_content))); for (var i = 0; i < 400 && _resuming is not null; i++) await Frame(); Hold(false); for (var i = 0; i < 4; i++) await Frame(); den = _den!; life = _fight.Life; await Run(0.5f); Check($"{what}the same after coming back", den.State.Taken(room.Number, _world.Age) && Try().Solved);
+            _world.Age += _world.Days.DayMinutes * 60; Stand(den.Landing, 0); await Run(1); Quiet(); Stand(Before(), 0); await Run(0.2f); Check($"{what}the next day \"{_hud.Offered}\", {Try().Lit.Count} lit", _hud.Offered?.Contains("lid") == true && !Try().Solved);
         }
         LeaveDen(); Check("outside the usual pace and flow", _fight.Wading == 1 && _fight.Stillness == 1);
         foreach (var c in _creatures) c.Forget(); GD.Print(bad == 0 ? "Every room does what it shows." : $"{bad} went wrong."); Closing.Quit(GetTree(), bad == 0 ? 0 : 1);

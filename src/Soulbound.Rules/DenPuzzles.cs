@@ -37,12 +37,13 @@ public sealed record DenPuzzle(DenRoom Room, PuzzleKind Kind, double VX, double 
 }
 
 /// <summary>How far somebody has come with a puzzle. It is not saved: whoever comes back begins again, and what they solved shows on the chest.</summary>
-public sealed class PuzzleTry(DenPuzzle puzzle)
+/// <param name="solved">Somebody solved it earlier today.</param>
+public sealed class PuzzleTry(DenPuzzle puzzle, bool solved = false)
 {
-    private readonly List<int> _lit = []; private int _on = -1;
+    private readonly List<int> _lit = solved ? [.. puzzle.Order] : []; private int _on = -1;
     public DenPuzzle Puzzle => puzzle;
     public IReadOnlyList<int> Lit => _lit;
-    public bool Solved { get; private set; }
+    public bool Solved { get; private set; } = solved;
 
     /// <summary>Touch a stone. A wrong one puts all of them out, also the right one at the wrong time.</summary>
     public PuzzleStep Touch(int stone)

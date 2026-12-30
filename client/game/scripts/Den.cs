@@ -72,7 +72,7 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
             var stand = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 1.0f, BottomRadius = 1.4f, Height = 1.1f, RadialSegments = 12, Rings = 1 }, MaterialOverride = Look.Plain(Stone.Lightened(0.15f)) }; AddChild(stand); stand.GlobalPosition = Core.Value + Vector3.Down * 2.05f; var body = new CollisionShape3D { Shape = new CylinderShape3D { Radius = 1.4f, Height = 1.1f } }; _solid.AddChild(body); body.GlobalPosition = stand.GlobalPosition;
             AddChild(_coreLight = new OmniLight3D { LightColor = _tint, OmniRange = 17, OmniAttenuation = 0.9f }); _coreLight.GlobalPosition = Core.Value + Vector3.Up * 0.6f;
         }
-        DressRooms(); ShowRooms(0); Shine();
+        DressRooms(); DressPuzzles(); ShowRooms(0); Shine();
     }
 
     private Node3D Dress(string model, Vector3 at) { var node = GD.Load<PackedScene>($"res://models/{model}.glb").Instantiate<Node3D>(); AddChild(node); node.GlobalPosition = at; Look.Dress(node); return node; }
@@ -163,6 +163,7 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
         if (p.DistanceTo(Landing) < 2.0f) return ("leave", through); if (FarEnd is { } far && p.DistanceTo(far) < 2.0f) return ("go.on", through);   // running away is always allowed
         if (fighting) return null;
         if (Chest is { } chest && !State.ChestOpen(_world.Age) && p.DistanceTo(chest) < 1.9f) return ("open_chest", () => { if (State.OpenChest(_world.Age)) found("chest"); _effects.Ring(chest + Vector3.Up * 0.8f, 1.4f, new Color("ffd25a"), 0.6f); });
+        if (OfferPuzzle(p, found) is { } riddle) return riddle;
         if (Mimic is { Hidden: true } mimic && p.DistanceTo(mimic.Position) < 1.9f) return ("open_chest", mimic.Wake);
         if (Core is { } core && !State.Dark && !Guarded && (p - core with { Y = p.Y }).Length() < 3.4f) return ("core.shatter", () => { if (State.Shatter(Guarded)) found("core"); Burst(core); });
         return null;
@@ -184,7 +185,7 @@ public sealed partial class Den : Node3D, Soulbound.World.IDen
             var gone = 0; foreach (var (c, _) in _dwellers) if (c.Room == room && Missing(c)) gone++; if (gone == 0) continue; State.Loses(room, gone, age);
             if (!Plan.Beside(room, here) && State.Returns(room, age)) foreach (var (c, _) in _dwellers) if (c.Room == room) c.Reset();
         }
-        _time += dt; _power = Mathf.MoveToward(_power, State.Dark ? 0 : 1, dt * 0.7f); _shake = Mathf.MoveToward(_shake, 0, dt); Shine(); ShowRooms(sooner);
+        _time += dt; _power = Mathf.MoveToward(_power, State.Dark ? 0 : 1, dt * 0.7f); _shake = Mathf.MoveToward(_shake, 0, dt); Shine(); ShowRooms(sooner); StepPuzzles(dt, age, player);
         if (_soul is not null) { _soul.Position = _soul.Position with { Y = 1.72f + MathF.Sin(_time * 1.4f) * 0.07f }; _soul.Rotation = new Vector3(0, _time * 0.7f, 0); }
         var open = State.ChestOpen(age) ? 1f : 0; if (_lift != open) { _lift = Mathf.MoveToward(_lift, open, dt * 1.6f); Lift(); }
     }
