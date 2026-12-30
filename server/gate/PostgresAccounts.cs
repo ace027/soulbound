@@ -12,6 +12,7 @@ public sealed partial class PostgresAccounts : IKept, IAsyncDisposable
     private const string Tables = """
         CREATE TABLE IF NOT EXISTS accounts (id uuid PRIMARY KEY, sign_in text NOT NULL UNIQUE, password bytea NOT NULL, made_at timestamptz NOT NULL DEFAULT now());
         CREATE TABLE IF NOT EXISTS souls (account uuid PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, name text, name_key text UNIQUE, soul bytea, life bytea, kept_by bigint NOT NULL DEFAULT 0, CHECK ((name IS NULL) = (name_key IS NULL)));
+        ALTER TABLE souls ADD COLUMN IF NOT EXISTS stay bytea, ADD COLUMN IF NOT EXISTS draw bytea;
         CREATE TABLE IF NOT EXISTS entries (account uuid PRIMARY KEY REFERENCES accounts ON DELETE CASCADE, id bigint NOT NULL UNIQUE, key bytea NOT NULL, made bigint NOT NULL, at timestamptz NOT NULL);
         CREATE TABLE IF NOT EXISTS refused_names (name_key text PRIMARY KEY);
         CREATE SEQUENCE IF NOT EXISTS entry_numbers;
@@ -75,8 +76,13 @@ public sealed partial class PostgresAccounts : IKept, IAsyncDisposable
     public Task<Entered?> Look(ulong entry) => One("SELECT e.account, s.name, e.key, e.made FROM entries e JOIN souls s ON s.account = e.account WHERE e.id = $1 AND s.name IS NOT NULL AND e.at > now() - $2",
         r => new Entered(entry, r.GetGuid(0), r.GetString(1), r.GetFieldValue<byte[]>(2), r.GetInt64(3)), unchecked((long)entry), _lasts);
 
-    public async Task<bool> Keep(Entered who, KeptSoul soul) => await Do("UPDATE souls SET soul = $2, life = $3, kept_by = $4 WHERE account = $1 AND kept_by <= $4", who.Account, soul.Soul, soul.Life, who.Made) == 1;
-    public Task<KeptSoul?> Kept(Guid account) => One("SELECT soul, life FROM souls WHERE account = $1 AND soul IS NOT NULL", r => new KeptSoul(r.GetFieldValue<byte[]>(0), r.GetFieldValue<byte[]>(1)), account);
+    // "kept_by" is the number of the hold. It comes from the same counter as the entries, so it only goes up.
+    public Task<HeldSoul?> Take(Entered who) => Aside(() => One("""
+        UPDATE souls s SET kept_by = nextval('entry_numbers') FROM entries e WHERE s.account = $1 AND e.account = s.account AND e.made = $2 RETURNING s.kept_by, s.soul, s.life, s.stay, s.draw
+        """, r => { byte[]? Bytes(int i) => r.IsDBNull(i) ? null : r.GetFieldValue<byte[]>(i); return new HeldSoul(who.Account, r.GetInt64(0), new(Bytes(1), Bytes(2), Bytes(3), Bytes(4))); }, who.Account, who.Made));
+    public Task<bool> Keep(HeldSoul held, KeptSoul now) => Aside(async () => await Do("UPDATE souls SET soul = $3, life = $4, stay = $5, draw = $6 WHERE account = $1 AND kept_by = $2", held.Account, held.Hold, now.Soul, now.Life, now.Stay, now.Draw) == 1);
+    /// <summary>A region calls these in the middle of an update, which must not wait for as much as the beginning of it.</summary>
+    private static Task<T> Aside<T>(Func<Task<T>> what) => Task.Run(what);
 
     public async Task<bool> Unname(string key) => await One("""
         WITH s AS (UPDATE souls SET name = NULL, name_key = NULL WHERE name_key = $1 RETURNING account),

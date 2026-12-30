@@ -77,6 +77,10 @@ public sealed class Fighter : IRival
     public bool Here { get; private set; } = true;
     /// <summary>The connection is lost, and nobody holds the body.</summary>
     public bool Adrift { get; private set; }
+    /// <summary>They won't come back as this one, so somebody else can have the number.</summary>
+    public bool Gone { get; internal set; }
+    /// <summary>The dice of their fights.</summary>
+    internal SavedLuck Luck { get; }
     private double _adriftSince, _goneSince;
     /// <summary>How often the server put the body back. Steps from before the player heard of it are ignored.</summary>
     public int Moved { get; private set; }
@@ -100,10 +104,10 @@ public sealed class Fighter : IRival
     /// <summary>Neither foot is on the ground.</summary>
     internal bool Lifted => _legs.Aloft || _legs.Deep;
 
-    internal Fighter(PlayedRegion region, int number, string name, LiveCombat fight, Vector2 at)
+    internal Fighter(PlayedRegion region, int number, string name, LiveCombat fight, SavedLuck luck, Vector2 at, float? height = null, float yaw = 0)
     {
-        _region = region; Number = number; Name = name; Fight = fight; At = at; Known = _lastPress = _heardUntil = _began = region.Now;
-        Tall = (float)region.Content.Config.Assumed.Slice.BodyOf(fight.Life.Race).Tall; _legs = new(region.Map.Land, region.Map.Player, Tall); _legs.Stand(at); _been.Add(Stands(at, 0));
+        _region = region; Number = number; Name = name; Fight = fight; Luck = luck; At = at; Yaw = yaw; Known = _lastPress = _heardUntil = _began = region.Now;
+        Tall = (float)region.Content.Config.Assumed.Slice.BodyOf(fight.Life.Race).Tall; _legs = new(region.Map.Land, region.Map.Player, Tall); _legs.Stand(at, height); _been.Add(Stands(at, yaw));
         fight.AtNight = () => region.Night; fight.Flared += (foe, damage) => _flared.Add((foe, damage, fight.CriticalBlow)); fight.Listen((what, id, amount, foe) => region.Said(this, what, id, amount, foe)); fight.Took += _ => region.Tell(this, new Event(EventKind.Life, 0)); fight.Listen(Lands); fight.Drowns += _ => { _swing = null; _strike = null; }; fight.TrapLaid += (t, old) => region.Snares.Laid(this, t, old); fight.TrapTaken += (t, _) => region.Snares.Took(this, t); Around();
     }
 

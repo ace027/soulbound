@@ -25,6 +25,13 @@ public sealed class Bot(ulong seed, bool good = false)
 
     private float Between(float from, float to) => from + _luck.NextSingle() * (to - from);
 
+    /// <summary>What it wants to be in its first life. It says so one page at a time, like a player.</summary>
+    public Wish Wishes(ContentSet content, Link link, string race)
+    {
+        if (link.Dealt is { } dealt) return link.Wish.Birthright != "" ? link.Wish : link.Wish with { Birthright = dealt.Options[_luck.Next(dealt.Options.Length)].Id, Weapon = _luck.Next(Outfit.FirstWeapons(content).Count) };
+        return link.Wish.Race != "" ? link.Wish : new(content.SoulQuestions.ToDictionary(q => q.Id, q => q.Answers[_luck.Next(q.Answers.Count)].Id), race);
+    }
+
     private static string? Skill(Link link, Body me, float gap)
     {
         var fight = me.Fight; var angry = link.Beasts.Count(c => c.Solid && c.Angry && Vector2.Distance(c.At, me.At) < 9);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Soulbound.Played;
 using Soulbound.Rules;
 
 namespace Soulbound.Game;
@@ -24,6 +25,8 @@ public partial class FirstBirthScreen : CanvasLayer
     public event Action<LifeState>? Born;
     /// <summary>The birthrights are about to be dealt, for this race. Whoever saves the game does it now, before anyone sees them.</summary>
     public event Action<FirstBirth, string>? Dealing;
+    /// <summary>A server deals the birthrights: it hears of the wish through <see cref="Dealing"/>, and what it dealt comes back with <see cref="Show"/>.</summary>
+    public bool Elsewhere { get; init; }
     /// <summary>The buttons that choose something on this page, in order.</summary>
     internal IReadOnlyList<Button> Choices { get; private set; } = [];
     internal Button? Begin => _begin;
@@ -41,6 +44,9 @@ public partial class FirstBirthScreen : CanvasLayer
 
     /// <summary>Back to the cards that were dealt before the game closed. They are the same ones.</summary>
     public void Again(byte[] dealt) { SavedDraw.Again(_content, dealt, _birth, (SavedLuck)_chance); Turn(_birth.Questions.Count + 1); }
+
+    /// <summary>What the server has dealt, now or before the game was closed.</summary>
+    public void Show(Dealt dealt) { if (_birth.Deal is not null) return; _birth.Shown(dealt.Race, dealt.For(_content)); Turn(_birth.Questions.Count + 1); }
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"birth.{key}", with);
 
@@ -87,7 +93,7 @@ public partial class FirstBirthScreen : CanvasLayer
         Lay(all, _birth.Races.Select(r =>
         {
             var (traits, notes) = Body.Tell(_content, r);
-            return (_content.Name("race", r.Id), traits, notes, (Action)(() => { Dealing?.Invoke(_birth, r.Id); _birth.ChooseRace(r.Id, _chance); Turn(_at + 1); }));
+            return (_content.Name("race", r.Id), traits, notes, (Action)(() => { Dealing?.Invoke(_birth, r.Id); if (Elsewhere) { foreach (var b in Choices) b.Disabled = true; return; } _birth.ChooseRace(r.Id, _chance); Turn(_at + 1); }));
         }), 196);
     }
 
