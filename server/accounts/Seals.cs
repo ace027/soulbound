@@ -140,7 +140,7 @@ public sealed class Doors<TAddress>(Func<ulong, Task<Entered?>> look, TimeSpan? 
     private readonly Dictionary<ulong, Guest> _guests = [];
     private readonly Dictionary<Guid, Guest> _newest = [];
     private readonly Dictionary<TAddress, Guest> _byAddress = [];
-    private readonly Dictionary<ulong, Task<Entered?>> _looking = [];
+    private readonly Dictionary<ulong, (Task<Entered?> Look, long Since)> _looking = [];
     private readonly Dictionary<ulong, long> _strangers = [];
 
     /// <summary>Packets that weren't genuine.</summary>
@@ -191,7 +191,13 @@ public sealed class Doors<TAddress>(Func<ulong, Task<Entered?>> look, TimeSpan? 
     {
         if (_guests.TryGetValue(id, out var g)) return g;
         if (_strangers.TryGetValue(id, out var since)) { if (Environment.TickCount64 - since < ForgetAfter.TotalMilliseconds) { Refused++; return null; } _strangers.Remove(id); }
-        if (!_looking.TryGetValue(id, out var task)) { if (_looking.Values.Count(t => !t.IsCompleted) >= MostLooks) return null; foreach (var done in _looking.Where(l => l.Value.IsCompleted && l.Key != id).Select(l => l.Key).ToList()) _looking.Remove(done); _looking[id] = look(id); return null; }
+        if (!_looking.TryGetValue(id, out var asked))
+        {
+            // An answer waits for the next knock. It is only thrown away when none has come for a while: two who knock in turns must not throw away each other's.
+            if (_looking.Values.Count(l => !l.Look.IsCompleted) >= MostLooks) return null; foreach (var done in _looking.Where(l => l.Value.Look.IsCompleted && Environment.TickCount64 - l.Value.Since >= ForgetAfter.TotalMilliseconds).Select(l => l.Key).ToList()) _looking.Remove(done);
+            if (_looking.Count >= MostStrangers) _looking.Remove(_looking.Where(l => l.Value.Look.IsCompleted).MinBy(l => l.Value.Since).Key); _looking[id] = (look(id), Environment.TickCount64); return null;
+        }
+        var task = asked.Look;
         if (!task.IsCompleted) return null;
         _looking.Remove(id); if (!task.IsCompletedSuccessfully) { _ = task.Exception; return null; }   // the database is away: the next knock asks again
         if (task.Result is not { } who || _newest.TryGetValue(who.Account, out var other) && other.Who.Made > who.Made) { Stranger(id); Refused++; return null; }

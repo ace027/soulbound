@@ -309,7 +309,7 @@ public sealed partial class LiveCombat
         var level = Life.LifeLevel;
         var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1, OthersWord = Shared?.OthersWord ?? [] }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
-        summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
+        summary.NewTitles.AddRange(Titles.AfterFight(Life, Shared is { } shared ? _result.Killed.Where(f => !shared.Helped.Contains(f)) : _result.Killed, level));
         LearnFromTraps(summary); CountFight(); Spoils(summary); Settle(); BeastsAfterFight();
         if (Life.Quests.Raid is { } raid && _result.Killed.Exists(f => f.Raids)) raid.Killed = true;
         foreach (var foe in _result.Killed) QuestFoeGone(foe, false); foreach (var foe in _result.Spared) QuestFoeGone(foe, true);

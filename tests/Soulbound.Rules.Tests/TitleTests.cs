@@ -29,6 +29,18 @@ public class TitleTests
         if (earned) Assert.Empty(Beat(Fight(l), its + 20).NewTitles);   // once
     }
 
+    /// <summary>In a shared world. Whoever has left the fight by then is paid in another way, so both are looked at.</summary>
+    [Theory]
+    [InlineData(1, false, true)]
+    [InlineData(2, false, false)]
+    [InlineData(2, true, false)]
+    public void WhatIsWonTogetherIsNoDeedDoneAlone(int players, bool left, bool earned)
+    {
+        var l = TestData.NewLife(); l.CurrentRegion = "sunfields"; var f = new LiveCombat(Content, l, Content.Regions["sunfields"], new Random(1)) { Shared = new SharedFight() }; var foe = Boar(l.LifeLevel + 3); var most = foe.Hp; foe.Hp = 0.01; if (!left) { f.Engage(foe); f.StartSwing(); f.SwingLands(foe); } else foe.Hp = 0;
+        var paid = f.Beaten(foe, most / players, players > 1 ? most / 2 : 0, players, new Find()); if (left) Assert.NotNull(paid); else { Assert.Null(paid); paid = f.Advance(1); }
+        Assert.Equal(1, l.Counter(Counters.Kills)); Assert.Equal(earned ? ["giant_slayer"] : [], paid!.NewTitles);
+    }
+
     [Fact]
     public void AMonsterHunterNeedsSixKindsOfBeast()
     {

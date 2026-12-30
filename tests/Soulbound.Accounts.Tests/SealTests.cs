@@ -67,6 +67,14 @@ public class SealTests
         using var game = new GameSeal(entry); p.Meet(game); Assert.Equal("hello", p.Up(game, "hello"));
     }
 
+    /// <summary>Two games that come at the same moment knock in turns. Neither may keep the other out, and strangers in between can't either.</summary>
+    [Fact]
+    public void TwoWhoKnockInTurnsBothGetIn()
+    {
+        var p = new Pair(); using var ada = new GameSeal(p.Enter()); using var brom = new GameSeal(p.Enter()); for (var i = 0; i < 3; i++) { p.Doors.Hear("ada", ada.Knock(), a => ada.Read(a)); p.Doors.Hear("brom", brom.Knock(), a => brom.Read(a)); } Assert.True(ada.Open && brom.Open);
+        using var eve = new GameSeal(p.Enter()); for (var i = 0; i < 3; i++) { p.Doors.Hear("eve", eve.Knock(), a => eve.Read(a)); for (var n = 0; n < 900; n++) { using var nobody = new GameSeal(new((ulong)(10_000 + i * 900 + n), new byte[32], "", "")); p.Doors.Hear("x", nobody.Knock(), _ => { }); } } Assert.True(eve.Open);
+    }
+
     [Fact]
     public void ARegionThatIsntTheRightOneCantOpen()
     {
