@@ -1456,6 +1456,17 @@
         "storm": 0.7
       }
     },
+    "turnings": {
+      "_comment": "The worlds that players share. The simulator reads none of this. The three phases are from the Multiplayer tab (a few days, most of three months, the last few days); the numbers of days and souls are first values, approved by the review thread. The two limits say when lands suit a race well or little: each land counts +1 if it is rich in something the race is good at, and -1 if it is poor in that; first guesses.",
+      "dawnDays": 3,
+      "ageDays": 81,
+      "duskDays": 6,
+      "souls": 300,
+      "apartDays": 30,
+      "toldSeconds": [3600, 600, 60],
+      "suitsWell": 0.15,
+      "suitsLittle": -0.05
+    },
     "skillEffects": {
       "stoneSkinArmorBonus": 0.25,
       "enduranceHpBonus": 0.08,

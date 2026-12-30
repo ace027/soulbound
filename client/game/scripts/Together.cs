@@ -40,12 +40,19 @@ public partial class Main
     private void BeginTogether(string to, Entry? entry = null)
     {
         var race = Asked("--race") ?? "human"; if (!_content.Config.Assumed.Slice.Races.Contains(race)) throw new ArgumentException($"{race} can't be played yet.");
-        var far = double.Parse(Asked("--delay") ?? "0", CultureInfo.InvariantCulture) / 1000; var name = entry?.Name ?? Asked("--name") ?? Ui.Word(_content, "together.player"); _camera.Position = Vector3.Zero;
-        _link = new Link(_content, Map.Load(), (ulong)System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue) << 32 | (uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue), name.Length > 24 ? name[..24] : name, race);
-        if (!_filming) _line = new UdpLine(_link, IPEndPoint.Parse(to), far, far > 0 ? 0.010 : 0, far > 0 ? 0.01 : 0, entry);
-        var over = new CanvasLayer { Layer = 6 }; AddChild(over); _waiting = Hud.Text(Hud.Title, 26, Hud.Gold); _waiting.SetAnchorsPreset(Control.LayoutPreset.Center); _waiting.GrowHorizontal = Control.GrowDirection.Both; _waiting.Text = Ui.Word(_content, "together.waiting", to); over.AddChild(_waiting);
+        _camera.Position = Vector3.Zero; if (_waiting is null) { var over = new CanvasLayer { Layer = 6 }; AddChild(over); _waiting = Hud.Text(Hud.Title, 26, Hud.Gold); _waiting.SetAnchorsPreset(Control.LayoutPreset.Center); _waiting.GrowHorizontal = Control.GrowDirection.Both; over.AddChild(_waiting); }
+        JoinThere(to, entry);
         if (Pictures || Asked("--chat-shots") is not null) { RenderingServer.RenderLoopEnabled = false; GetViewport().Disable3D = true; }   // drawing takes many seconds without a graphics card, and the server would think the line is dead
         if (_bot is not null || Pictures || Asked("--chat-shots") is not null) { DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Engine.MaxFps = 60; } else Hold(true);
+    }
+
+    /// <summary>A line to this server, for a game that knows nothing of what goes on there yet.</summary>
+    private void JoinThere(string to, Entry? entry)
+    {
+        var race = Asked("--race") ?? "human"; var far = double.Parse(Asked("--delay") ?? "0", CultureInfo.InvariantCulture) / 1000; var name = entry?.Name ?? Asked("--name") ?? Ui.Word(_content, "together.player");
+        _link = new Link(_content, Map.Load(), (ulong)System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue) << 32 | (uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue), name.Length > 24 ? name[..24] : name, race);
+        if (!_filming) _line = new UdpLine(_link, IPEndPoint.Parse(to), far, far > 0 ? 0.010 : 0, far > 0 ? 0.01 : 0, entry);
+        _waiting!.Text = Ui.Word(_content, "together.waiting", to);
     }
 
     /// <summary>Whether the server's world is there. It is worked out beside the game, which goes on talking to the server.</summary>
@@ -80,8 +87,9 @@ public partial class Main
     private void StepTogether(double delta)
     {
         if (_gate is { Taken: true } or { Out: not null } || _link!.SentOut) { BeSignedOut(); return; }
+        if (_movesOn) { _waiting!.Text = Ui.Word(_content, "together.moving"); StepChat((float)delta); return; }
         if (_touched && (_wakeIn += delta) > WakeEvery && _link.Welcomed) { _touched = false; _wakeIn = 0; _link.Press(Press.Awake); }
-        StepChat((float)delta); var link = _link!; if (_pair is { } film) film.Hear(); else _line!.Hear(); var dt = (float)Math.Min(link.Pass(_pair?.Now ?? UdpLine.Here), 0.25);
+        StepChat((float)delta); if (_link.Elsewhere && _gate is not null) { MoveOn(); return; } var link = _link!; if (_pair is { } film) film.Hear(); else _line!.Hear(); var dt = (float)Math.Min(link.Pass(_pair?.Now ?? UdpLine.Here), 0.25);
         if (link.Over is not null || _drift is not null) { StepDriftTogether((float)delta); Talks(); _played += delta; _waiting!.Text = _line?.Silent > 2 ? Ui.Word(_content, "together.silent") : _next is not null ? Ui.Word(_content, "together.next_life") : ""; if (_bot is not null && _played >= _playFor) EndTogether(); return; }
         if (link.Ready && _knownFight is null) { if (HasLand(link.World)) Meet(); else Talks(); return; }   // building everything takes a while, and a message sent after that would speak of a moment long gone
         if (_knownFight is null) { StepBirthTogether((float)delta); Talks(); _played += delta; if (_bot is not null && _played > 20) { GD.Print("FAIL nobody answered"); Closing.Quit(GetTree(), 1); SetProcess(false); } return; }
@@ -291,6 +299,7 @@ public partial class Main
             case EventKind.Learned: OnGained(new EncounterSummary { LevelsGained = e.Who }); SayLearned(e.Text); break;
             case EventKind.Calls: OnCalls(e); break;
             case EventKind.Refused: RefuseChange(e.Who); break;
+            case EventKind.Ending: OnEnding(e); break;
             case EventKind.Raised: _raised++; _hud.Notice(e.Who == _link!.You ? "together.raised" : "together.raised_them", _link!.NameOf(e.Who)); break;
         }
     }

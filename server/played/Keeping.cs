@@ -100,7 +100,8 @@ internal static class Clocks
 /// <param name="Race">Empty until everything is answered. Then the birthrights are dealt, and neither can be changed.</param>
 /// <param name="Birthright">One of those dealt, or empty.</param>
 /// <param name="Weapon">Which of the first weapons, counted from 0, or -1. A body without hands may say any.</param>
-public sealed record Wish(IReadOnlyDictionary<string, string> Answers, string Race = "", string Birthright = "", int Weapon = -1)
+/// <param name="World">The number of the world to be born in, or 0 to leave that to the Drift. Where there is only one, it counts for nothing.</param>
+public sealed record Wish(IReadOnlyDictionary<string, string> Answers, string Race = "", string Birthright = "", int Weapon = -1, int World = 0)
 {
     public static readonly Wish None = new(new Dictionary<string, string>());
 }

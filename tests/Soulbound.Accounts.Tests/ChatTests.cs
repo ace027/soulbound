@@ -54,6 +54,13 @@ public class ChatTests
     private static Task<World> Four() => new World().With(("Ada", "sunfields", 0), ("Bob", "sunfields", 29), ("Cid", "sunfields", 31), ("Dan", "gloamfen", 0));
 
     [Fact]
+    public async Task NobodyHearsWhatIsSaidInAnotherWorld()
+    {
+        var w = await new World().With(("Ada", "world 1/sunfields", 0), ("Bob", "world 1/gloamfen", 0), ("Cid", "world 2/sunfields", 0)); foreach (var (channel, text) in new[] { (Channel.Say, "near"), (Channel.Region, "region"), (Channel.World, "world") }) Assert.Null(await w.Say("Ada", channel, text)); Assert.Null(await w.Say("Ada", Channel.Whisper, "secret", "cid"));
+        Assert.Equal(["", "", "B", "C"], new[] { "near", "region", "world", "secret" }.Select(w.Who));
+    }
+
+    [Fact]
     public async Task EachChannelReachesWhomItShould()
     {
         var w = await Four(); foreach (var (channel, text) in new[] { (Channel.Say, "near"), (Channel.Region, "region"), (Channel.World, "world") }) Assert.Null(await w.Say("Ada", channel, text)); Assert.Null(await w.Say("Ada", Channel.Whisper, "secret", "dan"));

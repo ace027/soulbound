@@ -5,8 +5,9 @@ namespace Soulbound.Played;
 
 // The test's own packet format. The player's game sends Hello until it hears Welcome, then Play at least 20 times a second. The server answers with State after every update. To a soul that has no life yet it answers with Unborn, and Hello then says what the player chooses. A server that has started again answers Unknown to a Play, and the game says Hello once more.
 // State holds everything in sight as it is, so a lost one costs nothing. What happened only once comes as an Event, which is numbered and sent again until the player's game says it has it.
+// To a soul that lives in another world than this one it answers with Elsewhere, and the game asks the gate again where to go.
 // What has no room beside the State follows in packets of its own, Told. How the fight of a boss stands comes in one of its own too, Lair, which like the State says everything anew.
-public enum PacketKind : byte { Hello = 1, Play, Bye, Welcome, State, Unborn, Unknown, Told, Lair }
+public enum PacketKind : byte { Hello = 1, Play, Bye, Welcome, State, Unborn, Unknown, Told, Lair, Elsewhere }
 
 /// <summary>A creature as players see it.</summary>
 public readonly record struct BeastView(ushort Number, byte Turn, Mood Mood, Vector2 At, Vector2 Velocity, float Yaw, float Health, sbyte Target, byte Move = 0, double BlowAt = 0, Vector2 MarkAt = default, float MarkYaw = 0, ushort Ails = 0, byte Aspect = 0)
@@ -174,7 +175,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, ushor
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 23;
+    public const byte Format = 24;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
@@ -199,12 +200,12 @@ public static class Packets
     public static byte[] Hello(ulong ticket, string name, string race, Wish? wish = null) => Make(PacketKind.Hello, w =>
     {
         w.Write(Format); w.Write(ticket); w.Write(name); w.Write(race); wish ??= Wish.None; w.Write((byte)wish.Answers.Count); foreach (var (question, answer) in wish.Answers) { w.Write(question); w.Write(answer); }
-        w.Write(wish.Race); w.Write(wish.Birthright); w.Write((sbyte)wish.Weapon);
+        w.Write(wish.Race); w.Write(wish.Birthright); w.Write((sbyte)wish.Weapon); w.Write(wish.World);
     });
     internal static (ulong Ticket, string Name, string Race, Wish Wish) ReadHello(BinaryReader r)
     {
         var (ticket, name, race) = (r.ReadUInt64(), r.ReadString(), r.ReadString()); var answers = new Dictionary<string, string>(); for (int n = r.ReadByte(); n > 0; n--) answers[r.ReadString()] = r.ReadString();
-        return (ticket, name, race, new(answers, r.ReadString(), r.ReadString(), r.ReadSByte()));
+        return (ticket, name, race, new(answers, r.ReadString(), r.ReadString(), r.ReadSByte(), r.ReadInt32()));
     }
     public static byte[] Bye(uint key) => Make(PacketKind.Bye, w => w.Write(key));
 
@@ -214,7 +215,7 @@ public static class Packets
         for (var i = 0; i < n; i++) { var p = presses[i]; w.Write(p.Number); w.Write((byte)p.What); w.Write(p.At); w.Write(p.Other); if (Named(p.What)) w.Write(p.Skill); if (Placed(p.What)) Put(w, p.To); }
     });
     private static bool Named(Press what) => what is Press.Skill or Press.Take or Press.Lay or Press.Chore or Press.Work or Press.Evolve or Press.Carry or Press.Born or Press.Grow or Press.Say or Press.Arrange or Press.Sleep or Press.Weave or Press.Tend or Press.Quest or Press.Travel or Press.Steal or Press.Reborn or Press.Title;
-    private static bool Placed(Press what) => what is Press.Loose or Press.Gift or Press.Lay or Press.Chore or Press.Work or Press.Say;
+    private static bool Placed(Press what) => what is Press.Born or Press.Loose or Press.Gift or Press.Lay or Press.Chore or Press.Work or Press.Say;
     public static (uint Number, int LastEvent, int Moved, Spot Now, Input[] Presses) ReadPlay(BinaryReader r)
     {
         var number = r.ReadUInt32(); var last = r.ReadInt32(); var moved = r.ReadInt32(); var now = new Spot(r.ReadDouble(), Pair(r), r.ReadSingle(), r.ReadSingle()); int n = r.ReadByte(); if (n > MostPresses) throw new FormatException();
@@ -227,8 +228,11 @@ public static class Packets
 
     /// <summary>An answer to Hello: this soul has no life yet, or the server can't read it.</summary>
     /// <param name="dealt">The birthrights to choose from, once they have been dealt.</param>
-    public static byte[] Unborn(bool readable, Dealt? dealt) => Make(PacketKind.Unborn, w => { w.Write(readable); w.Write(dealt is not null); dealt?.Put(w); });
-    internal static (bool Readable, Dealt? Dealt) ReadUnborn(BinaryReader r) => (r.ReadBoolean(), r.ReadBoolean() ? Dealt.Read(r) : null);
+    public static byte[] Unborn(bool readable, Dealt? dealt, ContentSet? content = null, IReadOnlyCollection<WorldOffer>? worlds = null) => Make(PacketKind.Unborn, w => { w.Write(readable); w.Write(dealt is not null); dealt?.Put(w); w.Write(worlds is not null); if (worlds is not null) Offers.Put(w, content!, worlds); });
+    internal static (bool Readable, Dealt? Dealt, WorldOffer[]? Worlds) ReadUnborn(BinaryReader r, ContentSet content) => (r.ReadBoolean(), r.ReadBoolean() ? Dealt.Read(r) : null, r.ReadBoolean() ? Offers.Read(r, content) : null);
+
+    /// <summary>This soul has to go to another region. The gate knows which one.</summary>
+    public static byte[] Elsewhere() => Make(PacketKind.Elsewhere, _ => { });
 
     /// <summary>Nobody here has this key.</summary>
     public static byte[] Unknown(uint key) => Make(PacketKind.Unknown, w => w.Write(key));
