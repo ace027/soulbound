@@ -225,6 +225,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     /// <summary>The player does something with their things. What comes of it, <see cref="EventKind.Answer"/> says, with the number of this press.</summary>
     public int Press(Chore c) => Press(Played.Press.Chore, (int)c.What, c.Id, new(c.Count, c.Place));
 
+    /// <summary>The player says something to somebody. <see cref="EventKind.Reply"/> tells what came of it.</summary>
+    public int Press(Say s) { var (what, words, which) = Townsfolk.Put(s); return Press(Played.Press.Say, what, words, which); }
     /// <summary>The last press moved a creature. It stands there until the server says so too.</summary>
     public void Put(int beast, Vector2 at) { var b = Beasts[beast]; b.Put = (at, _lastPress); b.At = at; }
 

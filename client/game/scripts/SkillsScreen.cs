@@ -20,10 +20,11 @@ public partial class SkillsScreen : CanvasLayer
     private Control _card = null!;
 
     public event Action? Closed;
+    /// <summary>In a shared world the server moves a skill to a place on the bar, puts one to sleep or wakes it. The page shows it when the life comes back so. Null in the game played alone.</summary>
+    public Action<string, int>? Moves { get; init; }
+    public Action<string, bool>? Rests { get; init; }
     /// <summary>The player said yes to what this skill would become.</summary>
     public event Action<string>? Grows;
-    /// <summary>The life is kept by a server. It takes a yes to a skill that is ready, and doesn't know the order of the bar or what sleeps yet.</summary>
-    public bool Elsewhere { get; init; }
     private bool _sure;
     private const string Ready = "grow:";
     private NextStep? Offered(string id) => id.StartsWith(Ready) ? _fight.Growth.Offers().Find(o => o.From == id[Ready.Length..]) : null;
@@ -46,7 +47,7 @@ public partial class SkillsScreen : CanvasLayer
         Ui.Fill(this, new ColorRect { Color = new Color("0b0f1a") with { A = 0.97f } });
         _all = Ui.Fill(this, new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
         var title = Hud.Text(Hud.Title, 34, Hud.Ink); title.Text = Say("heading"); Ui.Pin(_all, title, 0, 0, new Vector2(28, 18), new Vector2(400, 44));
-        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Say(Elsewhere ? "intro_elsewhere" : "intro"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(620, 22));
+        var intro = Hud.Text(Hud.Body, 15, new Color("dde3f0")); intro.Text = Say("intro"); Ui.Pin(_all, intro, 0, 0, new Vector2(28, 64), new Vector2(620, 22));
         if (light is not null) Ui.Pin(_all, SoulAura.Panel(content, light), 1, 0, new Vector2(-588, 8), new Vector2(560, 0));
         _rows = Hud.Stack<VBoxContainer>(8); var room = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; foreach (var side in new[] { "left", "right", "top", "bottom" }) room.AddThemeConstantOverride($"margin_{side}", 5); room.AddChild(_rows);
         Scroll = new ScrollContainer { FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; Scroll.AddChild(room); Ui.Fill(_all, Scroll); Scroll.AnchorLeft = Scroll.AnchorRight = 0.5f; Across(612, -180);
@@ -75,7 +76,7 @@ public partial class SkillsScreen : CanvasLayer
 
     private string Say(string key, params object[] with) => Ui.Word(_content, $"skills.{key}", with);
     /// <summary>The life has changed on the server.</summary>
-    public void Take(LiveCombat fight) { _fight = fight; Picked = null; _sure = false; Lay(_told); }
+    public void Take(LiveCombat fight) { _fight = fight; _sure &= _told is { } id && Offered(id) is not null; if (Picked is null) Lay(_told); }
     public void Step(float dt) { _age += dt; _all.Modulate = new Color(1, 1, 1, Mathf.Clamp(_age * 5, 0, 1)); }
 
     /// <summary>One step back: first from a skill that was picked up, then out of the page.</summary>
@@ -127,7 +128,7 @@ public partial class SkillsScreen : CanvasLayer
         var b = new Button { CustomMinimumSize = new Vector2(low ? 196 : 298, low ? 40 : 58), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         b.AddThemeStyleboxOverride("normal", Ui.Box(picked ? new Color("2c2612") : Panel, picked ? Hud.Gold : Edge, 10, 14, 6, picked ? 2 : 1)); b.AddThemeStyleboxOverride("hover", Ui.Box(Panel.Lightened(0.08f), Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("pressed", Ui.Box(Panel, Hud.Gold, 10, 14, 6)); b.AddThemeStyleboxOverride("focus", Ui.Ring(10));
         Ui.Fill(b, words, 8); b.FocusEntered += () => Tell(id); b.MouseEntered += () => Tell(id);
-        if (!low && !learning && !Elsewhere) b.Pressed += () => Press(id);
+        if (!low && !learning) b.Pressed += () => Press(id);
         return Open[id] = b;
     }
 
@@ -149,9 +150,9 @@ public partial class SkillsScreen : CanvasLayer
         if (Offered(id) is { } offer) { TellOffer(id, offer); return; }
         if (_fight.ItemOf(id) is { } item)
         {
-            _told = id; Hides.Visible = false; _name.Text = $"{_content.Name("skill", _fight.SkillOf(id))}: {Things.Name(_content, item)}"; _what.Text = Hud.Now(_content, _fight.SkillOf(id)); _how.Text = Say("from_item", _content.Imbuing.Enchanting.WaitSeconds); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = Elsewhere; return;
+            _told = id; Hides.Visible = false; _name.Text = $"{_content.Name("skill", _fight.SkillOf(id))}: {Things.Name(_content, item)}"; _what.Text = Hud.Now(_content, _fight.SkillOf(id)); _how.Text = Say("from_item", _content.Imbuing.Enchanting.WaitSeconds); Rest.Text = Say(_fight.Unplaced.Contains(id) ? "put_on" : "take_off"); Rest.Disabled = false; return;
         }
-        _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _told = id; Hides.Visible = _content.GeneralSkills.ById.GetValueOrDefault(id) is { } sense && (sense.SeesMagic > 0 || sense.Unveils is not null); Rest.Text = Say(_fight.Asleep(id) ? "wake" : "sleep"); Rest.Disabled = Elsewhere || !_fight.Life.Skills.ContainsKey(id);
+        _name.Text = _content.Name("skill", id); _what.Text = Hud.Now(_content, id); _told = id; Hides.Visible = _content.GeneralSkills.ById.GetValueOrDefault(id) is { } sense && (sense.SeesMagic > 0 || sense.Unveils is not null); Rest.Text = Say(_fight.Asleep(id) ? "wake" : "sleep"); Rest.Disabled = !_fight.Life.Skills.ContainsKey(id);
         _how.Text = _fight.Asleep(id) ? Say("asleep_now") : Next(id) ?? _content.Text("skill", id, "unlock");
     }
 
@@ -169,9 +170,10 @@ public partial class SkillsScreen : CanvasLayer
 
     private void Sleep()
     {
-        if (_told is not { } id) return; if (Offered(id) is { } offer) { if (!_sure) { _sure = true; TellOffer(id, offer); return; } _sure = false; Rest.Disabled = true; Grows?.Invoke(offer.From); if (!Elsewhere) { _told = null; Lay(offer.To); } return; }
-        if (Elsewhere) return; if (_fight.Unplaced.Contains(id)) _fight.Arrange(id, Math.Min(_fight.Usable.Count, _fight.Places - 1)); else if (LiveCombat.IsCharge(id)) _fight.TakeOff(id); else _fight.Sleep(id, !_fight.Asleep(id)); Picked = null; Lay(id);
+        if (_told is not { } id) return; if (Offered(id) is { } offer) { if (!_sure) { _sure = true; TellOffer(id, offer); return; } _sure = false; Rest.Disabled = true; Grows?.Invoke(offer.From); if (Moves is null) { _told = null; Lay(offer.To); } return; }
+        if (_fight.Unplaced.Contains(id)) Move(id, Math.Min(_fight.Usable.Count, _fight.Places - 1)); else if (Rests is { } rests) rests(id, LiveCombat.IsCharge(id) || !_fight.Asleep(id)); else if (LiveCombat.IsCharge(id)) _fight.TakeOff(id); else _fight.Sleep(id, !_fight.Asleep(id)); Picked = null; Lay(id);
     }
+    private bool Move(string what, int to) { if (Moves is not { } moves) return _fight.Arrange(what, to); moves(what, to); return true; }
 
     /// <summary>The first press picks a skill up. The second one lets it change places with another.</summary>
     private void Press(string id)
@@ -179,7 +181,7 @@ public partial class SkillsScreen : CanvasLayer
         if (Picked is not { } first) { Picked = id; Lay(id); return; }
         Picked = null; List<string> order = [.. _fight.Usable, .. _fight.Unplaced]; int a = order.IndexOf(first), b = order.IndexOf(id);
         // One of the two has to be on the bar. Of two that aren't, the second is simply the new choice.
-        if (a != b && !(b < _fight.Places && !_fight.Unplaced.Contains(id) ? _fight.Arrange(first, b) : _fight.Arrange(id, a))) Picked = id;
+        if (a != b && !(b < _fight.Places && !_fight.Unplaced.Contains(id) ? Move(first, b) : Moves is null || a < _fight.Places && !_fight.Unplaced.Contains(first) ? Move(id, a) : false)) Picked = id;
         Lay(first == id || Picked is not null ? id : first);
     }
 }
