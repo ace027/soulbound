@@ -296,9 +296,12 @@ public sealed class Pack
     }
 
     /// <summary>What belongs to the running play. The life has to be loaded first.</summary>
-    public void KeepRunning(Keeper k)
+    public void KeepRunning(Keeper k) => KeepRunning(k, each: true);
+    /// <summary>The same for a mirror as well.</summary>
+    /// <param name="each">False for a mirror: when a beast joins or leaves, the life after it has another number of them than the one before.</param>
+    public void KeepRunning(Keeper k, bool each)
     {
-        foreach (var b in All) { b.NextBite = k.It(b.NextBite); b.MendsFor = k.It(b.MendsFor); b.Mends = k.It(b.Mends); }
+        if (each) foreach (var b in All) { b.NextBite = k.It(b.NextBite); b.MendsFor = k.It(b.MendsFor); b.Mends = k.It(b.Mends); }
         _inside = k.It(_inside); k.All(_came, k.Text);
     }
 
