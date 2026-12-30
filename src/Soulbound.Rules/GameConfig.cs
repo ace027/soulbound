@@ -130,7 +130,12 @@ public sealed class AffinityConfig
     public bool PeacefulTierByWork { get; set; } = true;
 }
 
-public sealed class MasteryConfig { public double[] CumulativePointsForLevel2To10 { get; set; } = []; }
+public sealed class MasteryConfig
+{
+    public double[] CumulativePointsForLevel2To10 { get; set; } = [];
+    /// <summary>What a passive skill or a resistance learns from each in-game day of play in which it did something, beside its uses. Only in the played game.</summary>
+    public double PassivePerDay { get; set; }
+}
 public sealed class RanksConfig { public double[] PointsForRank1To5 { get; set; } = []; }
 
 public sealed class CombatSpec
@@ -398,6 +403,10 @@ public sealed class LiveCreaturesAssumed
     public Dictionary<string, double> BlowPower { get; set; } = new();
     /// <summary>The status effect some creatures' blows leave behind, by their id. The spec says that controllers slow, but not how much.</summary>
     public Dictionary<string, CreatureInflicts> Inflicts { get; set; } = new();
+    /// <summary>Creatures of which a blow with a weapon or the body is only partly of their own nature. The total stays the same.</summary>
+    public Dictionary<string, PlainBlows> PlainBlows { get; set; } = new();
+    /// <summary>How many levels below the player a foe may be so that being hurt by it still teaches the body something.</summary>
+    public int TeachesDownTo { get; set; }
 }
 
 /// <summary>Time of day and weather in the played world. The simulator reads none of this.</summary>

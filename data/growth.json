@@ -274,9 +274,9 @@
     {"to": "phoenix_spark", "from": [["undying_will"], ["flame_ward"]]},
     {"to": "tidecaller", "from": [["frost_heart"], ["water_breathing"]], "deed": "water_kills"},
     {"to": "gravity_well", "from": [["earthshaker"], ["elemental_affinity"]]},
-    {"to": "deathless", "from": [["last_stand"], ["undying_will"]], "atMastery": 10},
-    {"to": "fate_reader", "from": [["foresight"], ["soul_sight"]], "atMastery": 10},
-    {"to": "archive_mind", "from": [["chronicler"], ["analyze"]], "atMastery": 10},
+    {"to": "deathless", "from": [["last_stand"], ["undying_will"]], "atMastery": 10, "grown": {"undying_will": 5}},
+    {"to": "fate_reader", "from": [["foresight"], ["soul_sight"]], "atMastery": 10, "grown": {"foresight": 5}},
+    {"to": "archive_mind", "from": [["chronicler"], ["analyze"]], "atMastery": 10, "grown": {"analyze": 5}},
     {"to": "saints_mercy", "from": [["pacifists_grace"], ["lifebinder"]], "atMastery": 10},
     {"to": "tyrants_dominion", "from": [["reapers_mark"], ["dread_aura"]], "atMastery": 10}
   ],

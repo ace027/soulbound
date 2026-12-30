@@ -831,6 +831,7 @@ public static class ContentValidator
     {
         var s = c.Config.Spec.Items; string[] kinds = ["metal", "leather", "wood", "cloth", "stone", "dust", "crystal", "potion", "bandage", "herb", "meat", "fish", "plant", "dish", "kit", "practice", "trap", "light"]; var effects = c.Config.Spec.Status.Effects;
         foreach (var sk in c.Skills.Values) if (sk.Inflicts is { } i && !effects.ContainsKey(i.Status)) errs.Add($"skill {sk.Id}: unknown effect '{i.Status}'");
+        foreach (var (who, two) in c.Config.Assumed.LiveCreatures.PlainBlows) if (!c.Creatures.TryGetValue(who, out var its) || two.Share is <= 0 or >= 1 || two.Without.Length == 0 || two.Without.Except(its.Tags).Any()) errs.Add($"creature {who}: unknown, or its plain blows take away a tag it doesn't have");
         foreach (var (who, i) in c.Config.Assumed.LiveCreatures.Inflicts) if (!c.Creatures.ContainsKey(who) || !effects.ContainsKey(i.Status)) errs.Add($"creature {who}: unknown, or inflicts an unknown effect '{i.Status}'");
         foreach (var id in c.Config.Spec.Healing.FirstThings.Keys) if (c.Materials.GetValueOrDefault(id)?.Use is null) errs.Add($"a new life begins with '{id}', which can't be used");
         foreach (var m in c.Materials.Values)

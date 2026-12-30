@@ -10,7 +10,21 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     private int Today => People.DayAt(life, life.ClockMinutes - race.Record.Skipped);
 
     /// <summary>The skills that work now, by their number.</summary>
-    public IReadOnlyList<GeneralSkillDef> Skills { get { var own = GeneralSkills.Awake(life, growth).ToList(); return Lent is { } x && life.ClockMinutes < x.Until && own.All(s => s.Id != x.Skill) ? [.. own, _c.GeneralSkills.ById[x.Skill]] : own; } }
+    public IReadOnlyList<GeneralSkillDef> Skills
+    {
+        get
+        {
+            // Asked many times for each blow. What works changes only with the skills, with what sleeps, and when one has lain idle too long.
+            var now = (life.Skills.Version, growth.UsedUp.Count, growth.Asleep.Count, Lent); if (_skills is not null && _seen == now && life.ClockMinutes >= _from && life.ClockMinutes <= _until) return _skills;
+            _seen = now; _from = life.ClockMinutes; _until = Lent is { } dish && dish.Until > _from ? Math.BitDecrement(dish.Until) : double.PositiveInfinity;
+            foreach (var s in life.Skills.Values) if (_c.GeneralSkills.ById.ContainsKey(s.Id) && s.LastUsedMinute + LifeEngine.DormancyMinutes(life) is var idle && idle >= _from) _until = Math.Min(_until, idle);
+            return _skills = Work();
+        }
+    }
+    private IReadOnlyList<GeneralSkillDef>? _skills; private (int, int, int, (string, double)?) _seen; private double _from, _until;
+    /// <summary>A skill has just been used, so one that lay idle may work again.</summary>
+    internal void Look() => _skills = null;
+    private IReadOnlyList<GeneralSkillDef> Work() { var own = GeneralSkills.Awake(life, growth).ToList(); return Lent is { } x && life.ClockMinutes < x.Until && own.All(s => s.Id != x.Skill) ? [.. own, _c.GeneralSkills.ById[x.Skill]] : own; }
     private IEnumerable<T> All<T>(Func<GeneralSkillDef, T?> of) where T : class => Skills.Select(of).OfType<T>();
     /// <summary>What a skill has grown into by now, or itself.</summary>
     private string Grown(string id) => growth.UsedUp.TryGetValue(id, out var used) ? Grown(used.Into) : id;
@@ -52,11 +66,17 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     public IEnumerable<GeneralAfter> Wakes(IReadOnlyCollection<string> tags, bool friendly) => friendly ? [] : All(s => s.After).Where(a => tags.Contains(a.Tag));
 
     /// <summary>Its armor, against what it wears.</summary>
-    public double Armor => race.Armor * (1 + Sum(s => s.ArmorMore));
+    public double Armor => race.Armor * (1 + ArmorMore);
+    /// <summary>The same without its race.</summary>
+    public double ArmorMore => Sum(s => s.ArmorMore);
+    public double ResolveMore => Sum(s => s.WhilePromised ? 0 : s.ResolveMore);
     public double Resolve(RaceMoment at = default) => race.Resolve(at) * (1 + Sum(s => s.WhilePromised && !Honest(s, at) ? 0 : s.ResolveMore));
     /// <summary>Nothing pushes it back.</summary>
     public bool SureFooted => race.Skills.Any(s => s.SureFooted) || Skills.Any(s => s.SureFooted);
     public bool FreeOf(string hazard) => race.FreeOf(hazard) || Skills.Any(s => s.FreeOf.Contains(hazard));
+
+    /// <summary>The same without its race.</summary>
+    public bool Shrugs(string hazard) => Skills.Any(s => s.FreeOf.Contains(hazard));
 
     /// <summary>
     /// What a parry in time sends back of a blow, for the Will it costs. Null without such a skill or without the Will: then it is a plain parry. It is triggered damage, so it builds no Will and sets off nothing.
@@ -105,13 +125,18 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     /// <param name="unaware">It was neither wary nor fighting as the blow began. Whoever sleeps isn't.</param>
     public static bool Ends(GeneralSkillDef s, Foe foe, int level, bool unaware) => unaware && s.Ends is { } e && foe is { Alive: true, GaveUp: false, Person: null } && !foe.Def.IsBoss && e.Tiers.Contains(foe.Def.Tier) && foe.Level <= level;
 
-    /// <summary>How fast it moves. <paramref name="others"/> is what its gear, its birthright and potions make of it. A mount sets its own speed and has nothing to do with this.</summary>
-    public double Moves(double others = 1, IEnumerable<GeneralAfter>? woken = null, RaceMoment at = default, bool sprints = false) =>
-        race.Walks * _c.GeneralSkills.Caps.Moves(others * (1 + (woken ?? []).Sum(w => w.Moves) + (at.InTheWild ? Sum(s => s.InTheWild?.Moves ?? 0) : 0) + (sprints ? Sum(s => s.SprintsFaster) : 0) + (AsBeast ? Sum(s => s.Beast?.Moves ?? 0) : 0)));
+    /// <summary>How fast it moves. <paramref name="others"/> is what its gear, its birthright and potions make of it. A mount sets its own speed and has nothing to do with this. <paramref name="own"/> is what skills add that aren't in this file.</summary>
+    public double Moves(double others = 1, IEnumerable<GeneralAfter>? woken = null, RaceMoment at = default, bool sprints = false, double own = 0) =>
+        race.Walks * _c.GeneralSkills.Caps.Moves(others * (1 + own + (woken ?? []).Sum(w => w.Moves) + (at.InTheWild ? Sum(s => s.InTheWild?.Moves ?? 0) : 0) + (sprints ? Sum(s => s.SprintsFaster) : 0) + (AsBeast ? Sum(s => s.Beast?.Moves ?? 0) : 0)));
+
+    /// <summary>How much faster it sprints for its skills alone.</summary>
+    public double Sprints => 1 + Sum(s => s.SprintsFaster);
 
     /// <summary>What blows with a weapon in each hand deal, against what they deal for anyone.</summary>
     public double BothHands(double anyone) => Skills.Any(s => s.BothHands) ? 1 : anyone;
     public double WeightLimit => (race.Body.CarryShare ?? 1) * (1 + Sum(s => s.CarriesMore));
+    /// <summary>The same without its race.</summary>
+    public double CarriesMore => 1 + Sum(s => s.CarriesMore);
     public double HeavySwings => 1 + Sum(s => s.HeavyFaster);
     /// <summary>How far a ranged weapon carries for it.</summary>
     public double RangedMeters(double anyone) => Math.Max(anyone, Skills.Select(s => s.RangedMeters).DefaultIfEmpty(0).Max());

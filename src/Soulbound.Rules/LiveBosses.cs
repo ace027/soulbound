@@ -12,9 +12,9 @@ public sealed partial class LiveCombat
     /// <param name="power">Against an ordinary blow of a Calamity, for all the time that passed.</param>
     public double BossGround(Foe boss, double power)
     {
-        if (!boss.Fights || Fallen || Untouchable || Mirrors) return 0; Join(boss, attacks: true);
+        if (!boss.Fights || Fallen || Untouchable || NothingHurts || Mirrors) return 0; Join(boss, attacks: true);
         var stats = LifeEngine.Derive(Life); var damage = Math.Min(BlowOf(boss, stats) * power * Life.DamageTakenFrom(boss.Made(false)), MostFrom(boss, null, stats)); TakenBy(boss, damage, stats);
-        Life.Hp = Math.Max(GiftKeepsStanding(boss, damage) ? 1 : 0, Life.Hp - damage); _lastBlow = Time; _result.DamageTaken += damage; _result.HitBy.Add(boss.Def.Id); _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
+        Life.Hp = Math.Max(KeepsStanding(boss, damage) ? 1 : 0, Life.Hp - damage); _lastBlow = Time; _result.DamageTaken += damage; _result.HitBy.Add(boss.Def.Id); _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         if (Fallen) Falls(boss); return damage;
     }
 
@@ -22,7 +22,7 @@ public sealed partial class LiveCombat
     /// <param name="share">Of full health, at most.</param>
     public double BossThrowsDown(Foe boss, double share)
     {
-        if (Fallen || Mirrors) return 0; Join(boss, attacks: true); var damage = Math.Min(share * LifeEngine.Derive(Life).MaxHp, Math.Max(0, Life.Hp - 1)); Life.Hp -= damage; _lastBlow = Time; _result.DamageTaken += damage; return damage;
+        if (Fallen || NothingHurts || Mirrors) return 0; Join(boss, attacks: true); var damage = Math.Min(share * LifeEngine.Derive(Life).MaxHp, Math.Max(0, Life.Hp - 1)); Life.Hp -= damage; _lastBlow = Time; _result.DamageTaken += damage; return damage;
     }
 
     /// <summary>Something near the player takes their motes.</summary>

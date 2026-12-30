@@ -26,8 +26,8 @@ public sealed partial class LiveCombat
     {
         if (Life.Belongings is null) return (1, Assumed.BasicAttackPower, 1);
         if (Life.Race.OwnBlows is { } own && !Outfit.CanHold(Life)) return (own.Seconds, own.Power, own.Seconds);
-        var w = Weapon; var s = Spec.Items; var dual = Outfit.Dual(Life); var longer = dual ? w.Seconds / s.DualWieldFaster : w.Seconds;
-        return (longer, dual ? w.Power * s.DualWieldDamage : w.Power, longer * w.Will);
+        var w = Weapon; var s = Spec.Items; var dual = Outfit.Dual(Life); var longer = dual ? w.Seconds / s.DualWieldFaster : w.Family == "heavy" ? w.Seconds / Powers.HeavySwings : w.Seconds;
+        return (longer, dual ? w.Power * Powers.BothHands(s.DualWieldDamage) : w.Power, longer * w.Will);
     }
 
     /// <summary>How many times faster than a sword what is in the hands strikes, or 1. The step toward a foe keeps up with it, so a quick weapon doesn't reach less far.</summary>
@@ -50,7 +50,7 @@ public sealed partial class LiveCombat
     private void WearWeapon(double seconds)
     {
         if (Life.Belongings is not { } own) return;
-        var wear = seconds / Spec.Items.WeaponSecondsPerPercent; WearDown(own.Main, wear); if (Outfit.Dual(Life)) WearDown(own.Off, wear);
+        var wear = seconds / Spec.Items.WeaponSecondsPerPercent; WearDown(own.Main, wear); if (Outfit.Dual(Life)) { WearDown(own.Off, wear); _twoWeapons = true; Practised(s => s.BothHands); } else if (Weapon.Family == "heavy") Practised(s => s.HeavyFaster > 0);
     }
 
     /// <summary>A blow came through to the body.</summary>

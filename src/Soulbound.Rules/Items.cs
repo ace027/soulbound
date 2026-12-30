@@ -199,7 +199,7 @@ public static class Outfit
         var load = 0.0; foreach (var (id, n) in own.Goods) load += n * Weight(l.Content, l.Content.Materials[id]); foreach (var g in own.All) load += Weight(l.Content, g);
         return load;
     }
-    public static double Limit(LifeState l) => l.Content.Config.Spec.Items.WeightLimits[l.Race.StartClass];
+    public static double Limit(LifeState l) => l.Content.Config.Spec.Items.WeightLimits[l.Race.StartClass] * l.Powers.CarriesMore;
     /// <summary>Too much on the back to sprint or dodge.</summary>
     public static bool Overloaded(LifeState l) => l.Belongings is not null && Load(l) > Limit(l) + 1e-9;
     /// <summary>Whether this much more can be carried at all.</summary>

@@ -77,6 +77,10 @@
               },
               "minItems": 9,
               "maxItems": 9
+            },
+            "passivePerDay": {
+              "type": "number",
+              "minimum": 0
             }
           }
         },

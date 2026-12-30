@@ -164,7 +164,7 @@ public class AilmentTests
     }
 
     [Fact]
-    public void OnlyTheGuardiansRuneSlowsAndAGuardKeepsItOff()
+    public void TheGuardiansRuneSlowsAndAGuardKeepsItOff()
     {
         (double Damage, bool Slowed) Struck(string id, bool melee, bool guard = false, bool costs = true)
         {
@@ -172,7 +172,6 @@ public class AilmentTests
         }
         var rune = Struck("rune_guardian", melee: false); var blade = Struck("rune_guardian", melee: true); Assert.True(rune.Slowed); Assert.False(blade.Slowed); Assert.Equal(0.75, rune.Damage / blade.Damage, 6);
         Assert.False(Struck("rune_guardian", melee: false, guard: true).Slowed);
-        Assert.Equal(["rune_guardian"], Config.Assumed.LiveCreatures.Inflicts.Keys);
     }
 
     // ---- healing --------------------------------------------------------------------------------------

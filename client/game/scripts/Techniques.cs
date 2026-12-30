@@ -49,6 +49,8 @@ public partial class Main
 
     private void OnSkillStirred(string id)
     {
+        if (id == "undying_will") { _hud.Notice("skill.undying_will"); _effects.Ring(_player.Position + Vector3.Up, 2.6f, Gilt, 0.8f, 0); _player.Flash(Gilt, 0.8f); }
+        if (id is "storm_body" or "frost_heart") { var tint = Aspects.Tint(id == "storm_body" ? "lightning" : "ice"); _effects.Ring(_player.Position + Vector3.Up, 1.4f, tint, 0.35f, 0); _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _content.Name("skill", id), tint, 0.4f); }
         if (id == "second_wind") { _hud.Notice("skill.second_wind"); _effects.Ring(_player.Position + Vector3.Up, 2.2f, Mint, 0.6f, 0); _player.Flash(Mint, 0.5f); }
         if (id == "adrenaline") { _effects.Ring(_player.Position + Vector3.Up, 1.4f, Ember, 0.35f, 0); _effects.Number(_player.Position + Vector3.Up * 1.9f * _player.Tall, _content.Name("skill", id), Ember, 0.4f); }
     }
