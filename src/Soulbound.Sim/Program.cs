@@ -113,6 +113,7 @@ static void ApplySettings(GameConfig c, string? text)
             case "drive": c.Assumed.Trials.DriveOfRaces = value == "1"; break;
             case "growth-rank": c.Assumed.Trials.GrowthNeedsRank = value == "1"; break;
             case "growth-keeps": c.Assumed.Trials.GrowthKeepsRank = value == "1"; break;
+            case "mastery-region": c.Assumed.Trials.MasteryForgetsRegion = value == "0"; break;
             case "champion-return": c.Assumed.Trials.ChampionReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "creature-coin": foreach (var tier in c.Spec.Economy.CreatureCoin.Keys.ToList()) c.Spec.Economy.CreatureCoin[tier] *= double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "lets-go": c.Assumed.Bots.LetsGoChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
