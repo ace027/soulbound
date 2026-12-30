@@ -81,7 +81,7 @@ public partial class Main
                 var xp = life.XpEarned; await Run(0.2f); await Run(Beat, () => new Intent { Use = true }); var gained = life.XpEarned - xp; await Run(0.2f); await Run(Beat, () => new Intent { Use = true }); if (_travel >= 0) await Run(1.2f); if (near > 1.5f) solid.Add(place.Id);
                 Check($"{place.Id}: walked to {near:0.0} m from it, found for {gained:0} XP, a second look gives {life.XpEarned - xp - gained:0}", _fight.Found(place.Id) && gained > 0 && life.XpEarned - xp - gained < 0.01 && near < 1.5f && !Dungeon.Under(_player.Position));
             }
-            Check($"{life.Counter(Counters.Discoveries):0} found, strongest: {string.Join(", ", Evolution.Strongest(life))}", life.Counter(Counters.Discoveries) == Places.All.Length);
+            Check($"{life.Counter(Counters.Discoveries):0} found, strongest: {string.Join(", ", Evolution.Strongest(life))}", Places.All.All(p => _fight.Found(p.Id)) && life.Counter(Counters.Discoveries) >= Places.All.Length);   // in the wide world the town counts too
             Stand(_dungeon.Door, 0); await Run(0.3f); await Run(Beat, () => new Intent { Use = true }); await Run(1.2f); Check($"the ruin's door still opens {Dungeon.Under(_player.Position)}", Dungeon.Under(_player.Position));
         }
 
