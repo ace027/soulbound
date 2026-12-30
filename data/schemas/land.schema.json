@@ -36,6 +36,8 @@
         "cavesInSystem",
         "dungeonsAtStart",
         "dungeonsAtMost",
+        "dungeonGrowsEveryDays",
+        "brokenCoreLifts",
         "rich",
         "poor",
         "aetherVariance",
@@ -128,6 +130,15 @@
         "dungeonsAtMost": {
           "type": "integer",
           "minimum": 1
+        },
+        "dungeonGrowsEveryDays": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "brokenCoreLifts": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         },
         "rich": {
           "type": "number",

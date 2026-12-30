@@ -169,6 +169,9 @@ public sealed class CreatureDef
 
 public sealed class RegionDef
 {
+    /// <summary>The same region with another aether.</summary>
+    internal RegionDef With(Dictionary<string, double> aether) { var other = (RegionDef)MemberwiseClone(); other.Aether = aether; return other; }
+
     public string Id { get; set; } = "";
     public int Number { get; set; }
     public int DangerTier { get; set; }

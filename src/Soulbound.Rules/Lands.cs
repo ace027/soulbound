@@ -106,6 +106,10 @@ public sealed class LandRules
     public int[] CavesInSystem { get; set; } = [];
     public int DungeonsAtStart { get; set; }
     public int DungeonsAtMost { get; set; }
+    /// <summary>In-game days until another dungeon core grows in each land. See <see cref="Cores"/>.</summary>
+    public double DungeonGrowsEveryDays { get; set; }
+    /// <summary>How much more of its aspect a broken core gives the whole land, as a share.</summary>
+    public double BrokenCoreLifts { get; set; }
     public double Rich { get; set; }
     public double Poor { get; set; }
     /// <summary>The seed moves every density by up to this share, up or down.</summary>
