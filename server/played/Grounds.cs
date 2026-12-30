@@ -74,6 +74,8 @@ public sealed class Grounds(PlayedRegion region)
 
     /// <summary>Whether something that is there once has been taken, and isn't back.</summary>
     internal bool Gone(string key) => _shared.GetValueOrDefault(key) > region.Now;
+    /// <summary>Seconds until it is there again, or 0.</summary>
+    internal double BackIn(string key) => Math.Max(0, _shared.GetValueOrDefault(key) - region.Now);
     /// <summary>It is taken now, by all of these. The world and their souls are written down together.</summary>
     internal void Takes(string key, double seconds, IEnumerable<Fighter> by) { _shared[key] = region.Now + seconds; foreach (var f in by) region.Takes(f, key, seconds); }
 

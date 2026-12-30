@@ -111,7 +111,7 @@ public class DepthsTests
         // Two of them beat it, and the third is only there.
         foreach (var f in t.All.Take(2)) { f.Do(() => f.Fight.Engage(guard.Foe)); f.Do(() => guard.Foe.Hp -= guard.Foe.MaxHp * 0.4); } t.Slay(guard, t.All[0]); t.Pass(6); t.Put(2, Ruin.At(1, 53.2f)); var had = t.All.ConvertAll(f => f.Life.Belongings!.Goods.GetValueOrDefault("shard"));
         t.Press(2, Delving.Core); Assert.True(t.Region.Depths.Dark); Assert.Equal(had.Sum() + C.Config.Spec.Items.DungeonLoot["shard"].CoreCrystals, t.Shards); Assert.Equal(had[2], t.All[2].Life.Belongings!.Goods.GetValueOrDefault("shard"));
-        Assert.All(new[] { 0, 1, 2 }, i => Assert.True(t.Last(i).Dark)); Assert.Equal(3, t.Heard.Count(h => h.Heard.Kind == EventKind.Depths && h.Heard.Who == 2)); var all = t.Shards; t.Press(0, Delving.Core); Assert.Equal(all, t.Shards);
+        Assert.All(new[] { 0, 1, 2 }, i => Assert.Equal(Depths.DarkDays, t.Last(i).Days)); Assert.Equal(3, t.Heard.Count(h => h.Heard.Kind == EventKind.Depths && h.Heard.Who == 2)); var all = t.Shards; t.Press(0, Delving.Core); Assert.Equal(all, t.Shards);
         // Nothing fills again in the dark, and the lamps burn low.
         t.Pass(2); Assert.Equal(0, t.Region.Depths.Power); for (var i = 0; i < 3; i++) t.Put(i, Ruin.At(i, 2)); for (var i = 0; i < 3; i++) t.Press(i, Delving.Through); t.Region.Age += 3 * Day; t.Pass(1); Assert.All(t.Region.Depths.Dwellers, b => Assert.False(b.Foe.Alive));
     }
@@ -124,7 +124,7 @@ public class DepthsTests
         var soon = Next(20, []); Assert.Equal(t.Region.Depths.Dwellers.Select(b => b.Foe.Alive), soon.Depths.Dwellers.Select(b => b.Foe.Alive)); soon.Step(); Assert.Equal(t.Region.Depths.Dwellers.Select(b => b.Foe.Alive), soon.Depths.Dwellers.Select(b => b.Foe.Alive));
         var late = Next(Day, []); late.Step(); Assert.All(late.Depths.Dwellers, b => Assert.True(b.Foe.Alive)); Assert.False(late.Depths.Dark);
         t.Put(0, Ruin.At(0, 53.2f)); t.Press(0, Delving.Core); Assert.True(t.Region.Depths.Dark); Assert.Equal(["ruin:core"], taken.Select(x => x.Place)); var dark = Next(Day, taken); dark.Step(); Assert.True(dark.Depths.Dark); Assert.Equal(0, dark.Depths.Power); Assert.Contains(dark.Depths.Dwellers, b => !b.Foe.Alive);
-        var turned = Next(91 * 24 * 3600, taken); turned.Step(); Assert.False(turned.Depths.Dark); Assert.All(turned.Depths.Dwellers, b => Assert.True(b.Foe.Alive));
+        var sixth = Next(6.5 * 86400, taken); sixth.Step(); Assert.True(sixth.Depths.Dark); var grown = Next((Depths.DarkDays + 0.1) * 86400, taken); grown.Step(); Assert.False(grown.Depths.Dark); Assert.All(grown.Depths.Dwellers, b => Assert.True(b.Foe.Alive));
     }
 
     [Fact]

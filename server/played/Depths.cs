@@ -8,18 +8,19 @@ namespace Soulbound.Played;
 public enum Delving : byte { Through = 1, Chest, Core, Mimic }
 
 /// <summary>What a game has to know of the dungeon, or what has just happened there.</summary>
-/// <param name="Dark">The core is shattered.</param>
+/// <param name="Days">In how many days the shattered core has grown back, the day that has begun among them. 0 while it is whole.</param>
 /// <param name="Open">This player has emptied the chest since it was last filled.</param>
 /// <param name="By">Who has shattered the core just now, or -1.</param>
-public readonly record struct DepthsNews(bool Dark, bool Open, int By = -1)
+public readonly record struct DepthsNews(int Days, bool Open, int By = -1)
 {
-    internal Event Tells() => new(EventKind.Depths, By, Dark ? 1 : 0, Open ? 1 : 0);
-    public static DepthsNews Read(Event e) => new(e.A > 0, e.B > 0, e.Who);
+    public bool Dark => Days > 0;
+    internal Event Tells() => new(EventKind.Depths, By, Days, Open ? 1 : 0);
+    public static DepthsNews Read(Event e) => new((int)e.A, e.B > 0, e.Who);
 }
 
 /// <summary>
 /// The dungeon under the old ruin. There is one for everybody: its rooms fill again once per day of the world, and never around somebody. The chest is for each player their own, once per day.
-/// Its core can be shattered once. Then it is dark for everybody for the rest of the turning, and no room fills again.
+/// Its core can be shattered. Then it is dark for everybody and no room fills again, until it has grown back after a week. In a game played alone it stays dark for the rest of the turning, but here one visitor would take it from everybody.
 /// </summary>
 public sealed class Depths
 {
@@ -29,6 +30,8 @@ public sealed class Depths
     private const float Leeway = 0.3f;
     /// <summary>How fast the lamps burn down once the core is gone.</summary>
     private const float Fades = 0.7f;
+    /// <summary>Real days until a shattered core has grown back.</summary>
+    public const int DarkDays = 7;
     private const string CoreKey = "ruin:core", ChestKey = "ruin:chest:";
     /// <summary>Why a body is somewhere else: it went through the door.</summary>
     public const string Door = "the door";
@@ -78,7 +81,7 @@ public sealed class Depths
     internal void Joined(Fighter f) { _told.Remove(f); foreach (var gone in _told.Keys.Where(o => o.Gone).ToList()) _told.Remove(gone); }
 
     private string Chest => ChestKey + _filled;
-    private DepthsNews News(Fighter f) => new(Dark, f.Holds.Picked.ContainsKey(Chest));
+    private DepthsNews News(Fighter f) => new((int)Math.Ceiling(_region.Grounds.BackIn(CoreKey) / 86400), f.Holds.Picked.ContainsKey(Chest));
     /// <summary>How it looks down there now, for a game that has just come or when that has changed.</summary>
     internal void Tell(Fighter f, int by = -1) { if (_dwellers.Count == 0) return; var news = _told[f] = News(f); _region.Tell(f, (news with { By = by }).Tells()); }
 
@@ -122,7 +125,7 @@ public sealed class Depths
         if (Dark || Guarded || !Map.Under(f.At) || Vector2.Distance(f.At, Map.Ruin.Core.Down()) > CoreReach + Leeway) return false;
         var share = _beat.Where(o => o.Here && !o.Gone && !o.Fight.LifeOver && Map.Under(o.At)).ToList(); if (share.Count == 0) share.Add(f);
         var parts = share.ConvertAll(_ => new Find()); foreach (var (id, count) in f.Fight.CoreLeaves().Goods) for (var i = 0; i < count; i++) parts[_dice.Next(parts.Count)].Add(id, 1);
-        _region.Grounds.Takes(CoreKey, Turning, share); for (var i = 0; i < share.Count; i++) if (!parts[i].Empty) { var had = new Find(); had.Add(parts[i]); var left = share[i].Fight.Take(parts[i]); _region.Grounds.Found(share[i], Finding.Loot, "core", had, left); }
+        _region.Grounds.Takes(CoreKey, DarkDays * 86400.0, share); for (var i = 0; i < share.Count; i++) if (!parts[i].Empty) { var had = new Find(); had.Add(parts[i]); var left = share[i].Fight.Take(parts[i]); _region.Grounds.Found(share[i], Finding.Loot, "core", had, left); }
         foreach (var o in _region.Fighters) if (o.Here) Tell(o, f.Number); return true;
     }
 
