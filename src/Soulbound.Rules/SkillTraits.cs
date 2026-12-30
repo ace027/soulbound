@@ -330,6 +330,9 @@ public static class Traits
             // The best case: it walks to a fresh place often enough that motes never run out, so only the smaller pool is left to feel.
             "hollow_core" => ([Families.Conversion], [Bonus("core", V("share") - 1), Bonus("motes", FreshPlaces)]),
             "echo_hearing" or "danger_sense" or "treasure_nose" => ([Families.Reveal], []), "old_soul" or "appraisers_eye" or "second_chance" or "crossroads" => ([], []),
+            // What helps only others, such as an order or motes that come back faster, does nothing in a practice fight alone.
+            "threshold" => ([Families.Movement], []), "commanders_voice" => ([Families.Damage, Families.Movement], []), "mender" => ([Families.Heal], []), "living_workshop" => ([], [Bonus("damage", V("perLevel") * V("levels"))]),
+            "silver_tongue" or "kindred_spirit" or "familiar_face" or "spirit_speaker" or "steady_forge" or "brewers_instinct" or "gentle_hands" or "masterwork_spark" => ([], []),
             _ => b.Playable ? ([], []) : null,
         };
         return made is not var (kinds, parts) ? null : new(b.Id, "birthright", "unique", "none", [], Sorted(kinds.Concat(parts.SelectMany(p => FamiliesOf(c, p)))), Buckets.Birthright) { Moves = moves, Parts = parts };

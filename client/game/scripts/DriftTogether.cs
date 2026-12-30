@@ -71,7 +71,7 @@ public partial class Main
             // The server has started again, or the line was cut. It knows of nothing that was chosen since, unless something was drawn.
             _toldOver = newer; _toldNext = false; foreach (var i in _drift!.Soul.Chosen) link.Press(Press.Carry, (int)i.Kind, i.Id); if (_drift.Asking) link.Press(Press.Reborn);
         }
-        if (link.Drawn is { } drawn) { _drift!.Show(drawn.Next(_content), drawn.Dealt?.For(_content)); if (_next is { } next && !_toldNext) { _toldNext = true; link.Press(Press.Born, next.Weapon, next.Birthright); } }
+        if (link.Drawn is { } drawn) { _drift!.Show(drawn.Next(_content), drawn.Dealt?.For(_content), drawn.LetGo); if (_next is { } next && !_toldNext) { _toldNext = true; link.Press(Press.Born, next.Weapon, next.Birthright); } }
         _drift!.Step(dt); _arming?.Step(dt); var still = Pictures && Asked("--at") == (_drift.Reborn is null ? "drift" : "gifts"); if (still && _idle > (_drift.Reborn is null ? 14 : 12)) { TakeTogether(); return; }
         if (_bot is not null) { if (_arming is not null) TakeAny(); else if (_next is null && !still) DriftForTheBot(dt); else _idle += dt; }
         if (link.Over is null && link.Ready) LeaveDrift();

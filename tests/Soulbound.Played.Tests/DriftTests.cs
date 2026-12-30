@@ -73,6 +73,23 @@ public class DriftTests
         Assert.True(bodies.Count > 3, string.Join(", ", bodies));
     }
 
+    /// <summary>A Skeleton doesn't breathe, so Deep Lungs does nothing for it. The echo is let go, three others are dealt, the Essence is back, and the player is told of it, also after the server has started again.</summary>
+    [Theory]
+    [InlineData("skeleton")]
+    [InlineData("elf")]
+    public void AKeptBirthrightThatDoesNothingForTheNewBodyIsLetGoAndThePlayerIsTold(string race)
+    {
+        // The game can't draw a Skeleton yet, so the next body is the one named here.
+        var c = ContentSet.Load(Given.Data); c.Config.Assumed.Slice.Races = [race]; var life = LifeEngine.Create(c, c.Races["human"], 0); life.CurrentRegion = "sunfields"; life.Birthright = new BirthrightState { Id = "deep_lungs" };
+        var soul = new SoulRecord { Lives = 1, EssenceBank = 1000 }; var echo = new Imprint(ImprintKind.BirthrightEcho, "deep_lungs"); var kept = new KeptSoul(SavedSoul.Write(c, soul), Host<int>.LifeBytes(life), null, null); var server = new Drifting(c, kept, "dire_boar", null, 4); server.Carry(new Input(1, Press.Carry, 0, (byte)echo.Kind, echo.Id)); Assert.True(server.Draw());
+        var alone = new SoulInTheDrift(c, soul, life, "dire_boar"); Assert.True(alone.Toggle(echo)); alone.BeReborn(new SavedLuck(4), life.ClockMinutes); Assert.Equal(race == "skeleton" ? "deep_lungs" : null, alone.LetGo);
+        foreach (var from in new[] { server, new Drifting(c, server.Kept, "dire_boar", null, 99) })
+        {
+            var shown = Drawn.Read(from.Shows().SelectMany(e => e.Bytes.ToArray()).ToArray()); Assert.Equal(alone.LetGo, shown.LetGo); Assert.Equal(alone.Deal?.Options.Select(o => o.Birthright.Id), shown.Dealt?.Options.Select(o => o.Id)); Assert.Equal(race, shown.Next(c).Race.Id);
+            var born = from.BeBorn(new Input(2, Press.Born, 0, 0, shown.Dealt?.Options[0].Id ?? ""))!.Value; Assert.Equal(alone.Soul.EssenceBank, born.Soul.EssenceBank, 6); Assert.Equal(race == "elf", born.Life.Birthright!.Id == "deep_lungs");
+        }
+    }
+
     [Fact]
     public void ACheatGetsNothingInTheDrift()
     {

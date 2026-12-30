@@ -47,6 +47,11 @@ public partial class Main
             Fresh(0, -40); var ground = _player.Position; _player.Carry(ground + Vector3.Up * meters); await Run(3, until: () => _player.Lift < 0.01f && _player.Speed < 0.1f && _fight.Life.Hp < Full() || _player.Lift < 0.01f);
             var took = 1 - _fight.Life.Hp / Full(); Check($"a fall of {meters:0} m takes {took:P0}", Math.Abs(took - share) < 0.02); if (share > 0.4) await Save("fell");
         }
+        // Walking over an edge, without a jump: a block of stone in the open, 8 m high.
+        Fresh(0, -40); var foot = _player.Position; var block = new StaticBody3D { CollisionLayer = Feet.Ground, CollisionMask = 0, Position = foot + Vector3.Up * 4 }; block.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(4, 8, 4) } }); _world.AddChild(block);
+        _player.Carry(foot + Vector3.Up * 8.5f); await Run(1); var stood = _player.Position.Y - foot.Y; var whole = _fight.Life.Hp >= Full(); var aloft = 0f; var over = false;
+        await Run(4, () => { over |= Mathf.Abs(_player.Position.X - foot.X) > 2.2f; if (_player.Position.Y - foot.Y is > 0.3f and < 7.7f) aloft += Beat; return new Intent { Move = over ? Vector3.Zero : Vector3.Right }; }, () => over && _fight.Life.Hp < Full());
+        var hurts = 1 - _fight.Life.Hp / Full(); Check($"whoever walks over an edge of {stood:0.0} m falls for {aloft:0.0} s, which takes {hurts:P0}", whole && Mathf.Abs(stood - 8) < 0.1f && aloft > 0.6f && Math.Abs(hurts - 0.3) < 0.04); block.QueueFree(); await Run(0.2f);
         Fresh(0, -40); await Once(new Intent { Jump = true }, 1.5f); Check("a jump hurts nobody", _fight.Life.Hp >= Full());
         Fresh(0, -40); _player.Carry(_player.Position + Vector3.Up * 16); await Run(4, until: () => _fallen is not null); Check("a fall of 16 m is the last one", _fight.Fallen && _fallen is not null && _fight.KilledBy is null && _fight.EndedBy == DeathCause.Fall); _fight.Revive(); Rescue(); await Run(2);
 

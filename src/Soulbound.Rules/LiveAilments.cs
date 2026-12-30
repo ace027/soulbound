@@ -77,7 +77,7 @@ public sealed partial class LiveCombat
     /// <summary>Put an effect on the player.</summary>
     public bool Suffer(string effect, double power = 0, int stacks = 1, Foe? by = null, double? seconds = null)
     {
-        if (Fallen || Untouchable || _own.Begin(Status, effect, Time, power, stacks, by: by, length: seconds) <= 0) return false;
+        if (Fallen || Untouchable || NothingHurts || Lasting(effect, by) is not (> 0 and var lasts) || _own.Begin(Status, effect, Time, power * lasts, stacks, length: (seconds ?? Status.Effects[effect].Seconds) * lasts, by: by) <= 0) return false;
         if (Status.Effects[effect].Helpless) LoseHold();
         Struck?.Invoke(null, effect);
         return true;
@@ -90,7 +90,6 @@ public sealed partial class LiveCombat
     private void Cure(IEnumerable<string> effects) { foreach (var id in effects) _own.Running.Remove(id); }
 
     /// <summary>What a creature's blow leaves behind once it has come through. A guard keeps it off.</summary>
-    private void SufferFrom(Foe foe, bool melee) { if (Leaves(foe, melee) is { } i) Suffer(i.Status, by: foe); }
     private CreatureInflicts? Leaves(Foe foe, bool melee) => _c.Config.Assumed.LiveCreatures.Inflicts.GetValueOrDefault(foe.Def.Id) is { } i && !(melee && i.OnlySpells) ? i : null;
 
     /// <summary>A shield of this power takes what comes, for a while. A new one replaces the old if it holds more.</summary>
@@ -128,7 +127,7 @@ public sealed partial class LiveCombat
                 if (it.Left <= 1) _own.Running.Remove(id); else { it.Left--; it.Next++; }
                 Linger(id, it);
             }
-        if (Fallen) _own.Running.Clear();
+        Outlives(); if (Fallen) _own.Running.Clear();
     }
 
     /// <summary>An effect hurts the player again. It can kill, but only in a fight.</summary>
@@ -136,11 +135,11 @@ public sealed partial class LiveCombat
     private void Linger(string id, double power, Foe? by)
     {
         var stats = LifeEngine.Derive(Life); var damage = Formulas.Damage(Spec.Combat, power, by?.Lf ?? 1, Formulas.Mitigation(Spec.Combat, stats.Armor + BoostOf("armor") * stats.AttackScalar, stats.LevelFactor)) * Variance();
-        if (id == "burn" && LifeEngine.IsActive(Life, "fire_resistance")) damage *= 1 - _c.Config.Assumed.SkillEffects.FireResistanceReduction;
+        damage = Resisted(damage, by, TagsOf(id), !Status.Effects[id].Physical); if (NothingHurts) return;
         damage -= WardTakes(damage); _meldedUntil = 0; Wake();
-        Life.Hp = Math.Max(!InFight || by is not null && GiftKeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); ThrownOff(); Harmed?.Invoke(null, id, damage);
+        Life.Hp = Math.Max(!InFight || by is not null && KeepsStanding(by, damage) ? 1 : 0, Life.Hp - damage); ThrownOff(); Harmed?.Invoke(null, id, damage);
         if (!InFight) return;
-        _lastBlow = Time; _result.DamageTaken += damage; if (id == "burn") _result.FireDamage += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
+        _lastBlow = Time; _result.DamageTaken += damage; if (id == "burn") _result.FireDamage += damage; if (id == "poison") _result.PoisonDamage += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         if (Fallen) Falls(by);
     }
 

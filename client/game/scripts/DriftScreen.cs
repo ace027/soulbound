@@ -33,6 +33,8 @@ public partial class DriftScreen : CanvasLayer
     private BirthrightCards? _birthrights;
 
     private BirthrightDeal? _deal;
+    /// <summary>The birthright an echo kept that does nothing for the new body.</summary>
+    private string? _letGo;
 
     /// <summary>A server draws: it hears of every choice through <see cref="Changed"/> and of the wish to be born through <see cref="Asked"/>. What it drew comes back with <see cref="Show"/>.</summary>
     public bool Elsewhere { get; init; }
@@ -130,11 +132,11 @@ public partial class DriftScreen : CanvasLayer
     public void Again(byte[] drawn) { Born(SavedDraw.Again(_content, drawn, _soul, (SavedLuck)_chance, _soul.Life.ClockMinutes)); _draw = DrawSeconds - 0.01f; }
 
     /// <summary>What the server has drawn. Whoever saw it before the game was closed isn't shown the wheel again.</summary>
-    public void Show(LifeState next, BirthrightDeal? deal) { if (Reborn is not null) return; var again = !Asking; Asking = true; Born(next, deal); if (again) _draw = DrawSeconds - 0.01f; }
+    public void Show(LifeState next, BirthrightDeal? deal, string? letGo) { if (Reborn is not null) return; var again = !Asking; Asking = true; Born(next, deal, letGo); if (again) _draw = DrawSeconds - 0.01f; }
 
-    private void Born(LifeState next, BirthrightDeal? deal = null)
+    private void Born(LifeState next, BirthrightDeal? deal = null, string? letGo = null)
     {
-        _deal = Elsewhere ? deal : _soul.Deal;
+        (_deal, _letGo) = Elsewhere ? (deal, letGo) : (_soul.Deal, _soul.LetGo);
         Reborn = next; _draw = 0;
         _board.ProcessMode = ProcessModeEnum.Disabled; _born.Visible = true; FillBirth(Reborn);
     }
@@ -271,6 +273,7 @@ public partial class DriftScreen : CanvasLayer
         Line(carried.Count == 0 ? Say("carried_none") : Say("carried", string.Join(", ", carried)), Hud.Gold);
         _when = Line("", Hud.Dim); TellTheHour();
         Line(notes, new Color("b9a4ff"), 13);
+        if (_letGo is { } gone) Line(Ui.Word(_content, "birth.let_go", _content.Name("birthright", gone), _content.Config.Assumed.Birthrights.EchoCost), Hud.Gold);
         if (_deal is { } deal) _bornText.AddChild(_birthrights = new BirthrightCards(_content, deal, firstLife: false));
         else if (next.Birthright is { } kept) Line(Ui.Word(_content, "birth.echo", _content.Name("birthright", kept.Id)), Hud.Gold);
         _wake = Ui.Button(Say("wake"), true, Wake); _wake.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter; _bornText.AddChild(_wake);

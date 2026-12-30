@@ -4,7 +4,7 @@ namespace Soulbound.Rules;
 public sealed partial class LiveCombat
 {
     private readonly SavedLuck? _hazardDice;
-    private string? _endedBy, _lastHazard;
+    private string? _endedBy, _lastHazard, _struckBy;
 
     /// <summary>What is on its way, and how long until it comes. Null when no dice were given, and then nothing ever comes.</summary>
     public Hazards? Dangers { get; }
@@ -17,7 +17,7 @@ public sealed partial class LiveCombat
     /// <summary>A hazard goes on hurting until the player reaches a town or Sanctuary, and nobody can rest before that.</summary>
     public bool Lingers => Life.LingeringDamage > 0;
     /// <summary>Seconds of play until it hurts again.</summary>
-    public double LingersNextIn => Math.Max(0, _c.Config.Spec.EnvironmentalDangers.UnpreparedRepeatMinutes * 60 - Life.LingeringSeconds);
+    public double LingersNextIn => Math.Max(0, LifeEngine.HazardRepeats(Life) - Life.LingeringSeconds);
 
     /// <summary>Minutes of play for which something that was drunk still counts as prepared in this region.</summary>
     public double PreparedFor => _c.Config.Spec.Hazards.Regions.TryGetValue(Outside.Region, out var land) && Life.Prepared.TryGetValue(land.PreparedBy, out var until) ? Math.Max(0, until - Life.PlayMinutes) : 0;
@@ -44,14 +44,15 @@ public sealed partial class LiveCombat
             if (Sheltered && Lingers) { Life.LingeringDamage = 0; Treated?.Invoke(); }
             LifeEngine.PassHazardTime(Life, seconds); if (Fallen) Dangers?.Clear(); else Dangers?.Advance(seconds, Outside with { InFight = InFight, Prepared = Outside.Prepared || PreparedFor > 0 });
         }
-        if (before > Life.Hp) { var damage = before - Life.Hp; Life.Hp = before; Suffers(damage, _lastHazard); LandHurt?.Invoke(damage); }
+        if (before > Life.Hp) { var damage = before - Life.Hp; Life.Hp = before; Suffers(damage, _lastHazard); LandHurt?.Invoke(damage); if (_struckBy is { } hazard) OutlivesHazard(hazard); }
+        _struckBy = null; PassNight();
     }
 
     /// <summary>Harm that no creature does and no guard, armor or shield stops.</summary>
     private void Suffers(double damage, string? cause)
     {
         if (Mirrors) { Life.Hp = Math.Max(Math.Min(1, Life.Hp), Life.Hp - damage); StopCasting(); return; }   // a good guess, but only the region ends a life
-        var most = LifeEngine.Derive(Life).MaxHp; Life.Hp = Math.Max(GiftKeepsStanding(null, damage, cause) ? 1 : 0, Life.Hp - damage); StepOut(); Wake(); StopCasting(); StopTaking(); ThrownOff();
+        if (NothingHurts) return; var most = LifeEngine.Derive(Life).MaxHp; Life.Hp = Math.Max(KeepsStanding(null, damage, cause) ? 1 : 0, Life.Hp - damage); StepOut(); Wake(); StopCasting(); StopTaking(); ThrownOff();
         if (InFight) { _result.DamageTaken += damage; _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / most); }
         if (Fallen) Falls(null, cause);
     }

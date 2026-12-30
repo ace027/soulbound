@@ -159,6 +159,8 @@ public sealed class LandDef
     public double Size { get; set; } = 1;
     /// <summary>0 lies in the hot south, 1 in the cold north.</summary>
     public double Cold { get; set; }
+    /// <summary>A night outside here is hard on a body.</summary>
+    public bool Harsh { get; set; }
     public string[] Rich { get; set; } = [];
     public string[] Poor { get; set; } = [];
     /// <summary>The land lies beneath the continent.</summary>

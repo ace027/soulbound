@@ -113,7 +113,7 @@ public partial class Main
         int Inland(WorldGroup x) => Enumerable.Range(0, 24).Count(i => { var p = Wide.Here(x.X, x.Z) + Vector2.FromAngle(i % 8 * Mathf.Pi / 4) * (70 * (1 + i / 8)); return _world.Height(p.X, p.Y) > _world.Water(new Vector3(p.X, 0, p.Y)) + 0.5f; });
         In(FirstWorld); Light(10); Quiet(); if (Wide.Life.Groups.All(x => x.Creature != creature)) In(NextWorld); var group = Wide.Life.Groups.Where(x => x.Creature == creature).OrderByDescending(Inland).ThenBy(x => x.Number).First(); var middle = Wide.Here(group.X, group.Z);
         await Settle(middle + new Vector2(0, 38), Mathf.Pi); await Prepare(1.5f); var herd = OfHerd(group.Number).ToList(); if (herd.Count == 0) throw new InvalidOperationException($"No {creature} came.");
-        var tall = herd[0].Kind.Bulk; var back = 5 + tall * 4; var at = herd.Aggregate(Vector3.Zero, (a, c) => a + c.Position) / herd.Count + Vector3.Up * (0.6f + tall * 0.6f);
+        var tall = herd[0].Kind.Bulk; var back = 3 + tall * 3.4f; var at = herd.Aggregate(Vector3.Zero, (a, c) => a + c.Position) / herd.Count + Vector3.Up * (0.6f + tall * 0.6f);
         await Film(seconds, k => { _player.Visible = false; var a = Mathf.Lerp(0.5f, 1.0f, k); var eye = at + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * back; eye.Y = Math.Max(at.Y + 0.5f, _world.Height(eye.X, eye.Z) + 1.1f); _camera.Look(eye, at, Lens(46)); });
     }
 

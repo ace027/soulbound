@@ -224,7 +224,7 @@ What the skills of the races and forms do, for the races that can't be played ye
 
 ## General skills (rules only)
 
-What the skills of the Skill Catalog do that the game doesn't have yet, in groups. All six groups are in: combat and resistance (34 skills), magic (17), senses and movement (18), crafts and people (20), the Unique tier (38) and the Mythic tier (15). Iron Stomach waits for food that has gone bad, Lie Sense for people in quests who lie, Climbing for climbing, Language Study and Polyglot for languages, Performance for performances, Scholarship for books and tablets, Chronicler for the Codex, Kingmaker for settlements, and Dungeon Heart for dungeons that somebody can claim. Nothing in the played game or the simulator uses it. The numbers are first values that nobody has played, in `data/general-skills.json`.
+What the skills of the Skill Catalog do that the game doesn't have yet, in groups. All six groups are in: combat and resistance (34 skills), magic (17), senses and movement (18), crafts and people (20), the Unique tier (38) and the Mythic tier (15). Iron Stomach waits for food that has gone bad, Lie Sense for people in quests who lie, Climbing for climbing, Language Study and Polyglot for languages, Performance for performances, Scholarship for books and tablets, Chronicler for the Codex, Kingmaker for settlements, and Dungeon Heart for dungeons that somebody can claim. The simulator uses none of it. The played game has the 22 of [the body](#general-skills-in-the-played-game) so far. The numbers are first values that nobody has played, in `data/general-skills.json`.
 
 - `GeneralSkills.cs` holds the data's shape and the validator. A skill is made of the blocks of a race skill and a few more. `Awake(life, growth)` lists those that work: a passive one goes on working in what it grew into, a skill to use is replaced by it. `Technique` plans those that are a form and intents of Battle Will.
 - `GeneralPowers.cs`: one `GeneralPowers` for a life asks its `RacePowers` and puts both together. Whoever connects this calls `Struck`, `Deals`, `Armor`, `Resolve`, `Holds`, `Ambush`, `FreeOf` and `Moves` here and no longer there.
@@ -283,6 +283,37 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **On the server** everybody in a region lives in the world of that region, so they all know the same skills.
 - **Saved with a life** (format 17): the drawn set, what skills used up or absorbed (`SkillRecord`), and the last day on which each skill learned from being of use (`LearnedOn`).
 
+### General skills in the played game
+
+`LiveGeneral.cs` connects them, and the other `Live` files ask it in one line each. A skill stands in `data/skills.general.game.json` with the deed that earns it, so the simulator never meets it. A game that only shows a fight of the server throws no dice, counts no deed and pays nothing.
+
+**Connected: body and resistances (22).** Quick Draw, Steady Aim, Dual Wield, Ambush, Iron Fist, Executioner, Undead Bane, Heavy Lifting, Sprint, Survival, Iron Body, Undying Will, Iron Will, Unshakable, Poison, Shock and Sleep Resistance, Clotting, Poison Immunity, Flame Ward, Frost Heart and Storm Body.
+
+**What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
+
+**Learning.** A skill that works by itself gains 25 points for each in-game day of its own play in which it was of use (`passivePerDay`), beside 0.4 for each use. It was of use when:
+
+| Skill | |
+|---|---|
+| Stone Skin, Pain Tolerance, Endurance, Iron Body | a foe of at least the player's level minus 5 hurt the body |
+| Fire, Cold, Poison, Shock and Sleep Resistance, Clotting, Poison Immunity, Flame Ward, Frost Heart, Storm Body | a hit, an effect or a hazard of that kind came |
+| Fear Resistance, Iron Will, Unshakable | a foe that spreads terror was faced, or an effect came that the skill shortens |
+| Danger Sense | somebody lay in wait |
+| Quick Draw, Steady Aim | the first arrow of a fight, an arrow after standing for a second |
+| Dual Wield, Heavy Lifting, Iron Fist | a blow with two weapons, a heavy one, bare hands |
+| Ambush, Executioner, Undead Bane | a blow out of hiding, on a foe below 25% health, on an undead |
+| Undying Will | it kept the body alive, or a foe of at least the player's level minus 5 brought it below 25% health and it lived |
+| Sprint | 60 seconds of sprinting in that day |
+| Survival | a night from dusk to dawn outside, in a harsh land |
+
+What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
+
+**In a 12 hour life** one such step to mastery 10 takes up to 8.5 hours. Deathless, Fate Reader and Archive Mind need two in a row, so they take the grown skill at mastery 5 (`grown` in `data/growth.json`). Every other fusion is as the catalog says.
+
+**Nobody can earn these yet:** Disease Resistance and Plague Bearer (no illness), Leadership and Commander (no parties), Many Faces (no disguises), Spirit Bond (no spirit to befriend), Truth Seer and Archive Mind (they grow from skills that wait), Void Step, Abyssal Tide and Tempest Lord (void rifts, the deep sea and great storms can't be met).
+
+**To measure a fight:** `--duels=wyvern --trained --skilled --good --gear=rare --longest=400` in the [game](client/game/README.md), with `--knows=` for the skills.
+
 ## Titles (rules only)
 
 `data/titles.json` holds all 23 titles and `Titles.cs` what they do. The played game knows Giant Slayer and Monster Hunter with their damage. The rest is rules with tests, first values that nobody has played.
@@ -328,15 +359,19 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 
 `GiftPowers.cs` holds what a birthright does that the played game doesn't have, in both forms. The numbers are in `data/birthrights.json` (`values`, `awakenedValues`), first values that nobody has played.
 
-- **Built so far:** Steady Hands, Unbroken, Hundred Hands, Thick Blood, Iron Gut, Slow Hourglass and Loaded Dice. Of magic (`GiftMagic.cs`): Mote Sight, Thrifty Weave, Leyline Child, Backlash Ward, Spell Thief, Fault Line and Hollow Core. Of senses, luck and ways (`GiftSenses.cs`): Echo Hearing, Long Memory, Warning Chill, Appraiser's Eye, Treasure Nose, Second Chance and Crossroads.
+- **Built so far:** Steady Hands, Unbroken, Hundred Hands, Thick Blood, Iron Gut, Slow Hourglass and Loaded Dice. Of magic (`GiftMagic.cs`): Mote Sight, Thrifty Weave, Leyline Child, Backlash Ward, Spell Thief, Fault Line and Hollow Core. Of senses, luck and ways (`GiftSenses.cs`): Echo Hearing, Long Memory, Warning Chill, Appraiser's Eye, Treasure Nose, Second Chance and Crossroads. Of people and crafts (`GiftPeople.cs`): Threshold, Honeyed Words, Kindred Spirit, Familiar Face, Spirit Speaker, Commander's Voice, Steady Forge, Brewer's Instinct, Gentle Hands, Masterwork Spark, Mender and Living Workshop. That is all but the ten that wait.
 - **For whoever connects this:** make one `GiftPowers` for a life, from its `GiftAwakening` and its `GeneralPowers`, and ask it in place of `GeneralPowers` where it has the same question (such as `CritChance`, `Staggered`, `Lasts`, `Flow`). Call `BeginFight`. Then set `playable`, so that the birthright is dealt.
 - **`waits`** names what a birthright needs that doesn't exist. Ten have it, and the validator refuses to deal them.
 - **Once a day** means an in-game day of the life's own play. `GiftRecord` keeps count.
 - **Fault Line** rolls its pair at birth (`RollsFault`). **Spell Thief** takes a creature's magic for a plain bolt, because creatures have no weaves.
+- **Save with the life:** the whole `GiftRecord`. Beside counts and days it holds the choice that Crossroads can take back (`GiftChoice`, with the quest as it was), the pieces of Living Workshop (`GiftPiece`, each with the item it belongs to), Treasure Nose's chests, the skill that Long Memory asked about, Fault Line's pairs and Spell Thief's spell.
 - **Crossroads:** every choice in a quest goes through `GiftPowers.Decides`, so that it can be taken back. That undoes what the choice did to this life, not what the world saw, and a skill earned meanwhile stays.
 - **Second Chance** is asked right after a failure, before the failure costs anything. The caller never asks twice for the same thing.
+- **Familiar Face:** call `Welcomes` right after `Reputation.Begin`, and again at the moment it awakens.
+- **Commander's Voice:** an order counts as a battle cry. Pass what the cry does, and the stronger of the two comes back.
+- **Living Workshop:** tell it of each piece this life makes (`Made`), and call `Ages` whenever something leaves the bag. A name goes through the filter of the chat first.
 - **Appraiser's Eye**, awakened, sees who made an item, but `Gear` doesn't remember its maker yet.
-- **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. A birthright kept by an echo stays, whatever the next body is.
+- **`nothingFor`** names the bodies that a birthright does nothing for, such as a spirit, which has no Core. The deal skips it for them. The same goes for a birthright kept by an echo: if it does nothing for the body drawn, `BeReborn` lets it go (`LetGo`), gives the Essence for the echo back and deals three.
 - **Hundred Hands, Hollow Core and Loaded Dice** have to be measured in the game before they can be dealt. If Hollow Core is too strong, turn the distance first (25 m in place of 10), then the share. Hollow Core is worth 1.80 times its budget to somebody who reaches a fresh place every 4 seconds, and stays within 1.32 only at 8 seconds and more. In the practice fights Hundred Hands is worth 1.26 times the budget of its tier, where 1.32 is the most. Awakened, the one use that repeats techniques whole is worth 1.51.
 
 ## The calendar and the rifts (rules only)

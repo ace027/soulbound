@@ -248,7 +248,8 @@ public partial class Player : Actor
         at = _feet.Walk(Position, World.Inside(at) - Position, _grounded);
 
         var floor = _feet.Floor; at = InWater(at, floor, dive, dt);
-        if (_fight.Afloat) { _fight.Swam(((at - Position) with { Y = 0 }).Length()); }
+        if (!_fight.Afloat && _leap <= 0 && _dodge <= 0) _fight.Walked(((at - Position) with { Y = 0 }).Length(), dt);
+        if (_fight.Afloat) _fight.Swam(((at - Position) with { Y = 0 }).Length());
         else if (_grounded && floor < _floor - 0.45f) _grounded = false;
         if (_fight.Afloat) { }
         else if (_grounded) { _top = floor; _floor = Mathf.Lerp(_floor, floor, 1 - Mathf.Exp(-22 * dt)); at.Y = _floor; }
@@ -465,7 +466,7 @@ public partial class Player : Actor
 
     public void Take(Blow blow, Vector3 from)
     {
-        _shoveWay = (Position - from) with { Y = 0 }; _shoveWay = _shoveWay.Normalized(); var stands = Evolution.StandsFast(_fight.Life);
+        _shoveWay = (Position - from) with { Y = 0 }; _shoveWay = _shoveWay.Normalized(); var stands = Evolution.StandsFast(_fight.Life) || _fight.Powers.SureFooted;
         switch (blow.Outcome)
         {
             case BlowOutcome.Parried: _shove = stands ? 0 : 1.5f; Show("parry", 0.02f); _busy = 0.35f; _guardShown = false; break;
@@ -498,6 +499,9 @@ public partial class Player : Actor
     {
         _velocity = Vector3.Zero; _dodge = 0; _leap = 0; _shove = 0; _floor = World.Floor(at); _grounded = at.Y - _floor < 0.45f; _air = 0; if (_grounded) at.Y = _floor; _top = at.Y; Position = at; Thaw();
     }
+
+    /// <summary>They stand on a deck that moves under them.</summary>
+    public void Ride(Vector3 at, float yaw, float dt) { _velocity = Vector3.Zero; _air = 0; _floor = _top = at.Y; _grounded = true; Position = at; Yaw = yaw; Show("idle", 0.2f); Settle(dt); }
 
     /// <summary>A birthright puts the player somewhere else, in the middle of whatever they were doing.</summary>
     public void Carry(Vector3 at)

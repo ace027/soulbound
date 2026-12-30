@@ -255,7 +255,7 @@ public static class Food
 
     public static bool GetsHungry(LifeState l) => l.Belongings is not null && !Spec(l).NeverHungry.Contains(l.Race.Category);
     /// <summary>Minutes of play until hunger. Below 0 once it is there.</summary>
-    public static double HungryIn(LifeState l) => l.AteAtMinute + Spec(l).HungryAfterDays * Day(l) - l.PlayMinutes;
+    public static double HungryIn(LifeState l) => l.AteAtMinute + Spec(l).HungryAfterDays * l.Powers.HungryAfter * Day(l) - l.PlayMinutes;
     public static bool Hungry(LifeState l) => GetsHungry(l) && HungryIn(l) <= 0;
 
     /// <summary>What the last meal still adds to "health", "core" or "rest".</summary>
