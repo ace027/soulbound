@@ -58,6 +58,10 @@ public sealed class GiftRecord
     /// <summary>Crossroads: the last choice that can still be taken back, and whether one has been.</summary>
     public GiftChoice? Choice { get; set; }
     public bool TookBack { get; set; }
+    /// <summary>Familiar Face: how often factions have met this life one step higher.</summary>
+    public int Welcomed { get; set; }
+    /// <summary>Living Workshop: what this life made and carries.</summary>
+    public List<GiftPiece> Pieces { get; } = [];
     /// <summary>Stubborn Heart: items used since the last fall.</summary>
     public int UsedWhileDown { get; set; }
     /// <summary>Anchor Point: allies who have used this mark.</summary>
