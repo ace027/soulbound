@@ -208,7 +208,7 @@ public partial class Main
         if (Asked("--hike") is not { } seed || _player.Down || _link!.Beasts.Exists(b => b.Angry && b.View.Target == _link.You)) return null;
         if (_hikesUntil == 0) _paths.Seed = ulong.Parse(seed, CultureInfo.InvariantCulture); _hiked += (_player.Position - _hikedFrom) with { Y = 0 } is var step && step.Length() < 2 ? step.Length() : 0; _climbed += Math.Abs(_player.Position.Y - _hikedFrom.Y) is var up && up < 2 ? up : 0; _hikedFrom = _player.Position; if (_fight.Deep) _swam++; if (!_player.Grounded && !_fight.Deep) _flew++;
         if (_askGroundIn-- <= 0) { _askGroundIn = 30; AsksGround(); }
-        if (Asked("--road") is not null && Picks() is { } picks) return picks;
+        if (Asked("--road") is not null && GoesPicking() is { } picks) return picks;
         var way = (_hikesTo - _player.Position) with { Y = 0 };
         if (way.Length() < 1.5f || _link.Time > _hikesUntil)
         {
@@ -228,7 +228,7 @@ public partial class Main
     }
 
     /// <summary>On its way the bot takes what grows beside the road, each once.</summary>
-    private Intent? Picks()
+    private Intent? GoesPicking()
     {
         if (_fight.Gathering is not null) return new Intent(); if (!_fight.AtPeace) return null;
         if (_growing.All.Where(s => s.Find >= 0 && _growing.Here(s) && !_sought.Contains(s.Find)).MinBy(s => Growing.Gap(s, _player.Position)) is not { } spot || Growing.Gap(spot, _player.Position) > 30) return null;
