@@ -304,12 +304,17 @@ public static class Traits
 
     // ---- birthrights ------------------------------------------------------------------------------------------------
 
-    /// <summary>The birthrights that the game can deal, with the numbers of the spec. Null for one that still waits for its system.</summary>
+    /// <summary>Hollow Core on the move, against the flow of a Core: more than any cast needs.</summary>
+    private const double FreshPlaces = 20;
+
+    /// <summary>The birthrights that the game can deal and those that only their rules know (<see cref="GiftPowers"/>), before they awaken. Null for one without rules.</summary>
     public static SkillTraits? Of(ContentSet c, BirthrightDef b)
     {
-        if (!b.Playable) return null; double V(string name) => b.Values[name]; var own = c.Config.Assumed.Birthrights;
+        double V(string name) => b.Values[name]; var own = c.Config.Assumed.Birthrights;
         PassivePart Bonus(string stat, double amount) => new() { Does = "bonus", Stat = stat, Amount = amount };
-        (string[] kinds, PassivePart[] parts) = b.Id switch
+        // Techniques at half power once more: as if all blows dealt that much more, which is the best case.
+        TraitMove[] moves = b.Id == "hundred_hands" ? [new(null, 0, 0.25) { While = [Bonus("damage", V("share"))], LastsSeconds = V("seconds"), WaitSeconds = V("waitSeconds") }] : [];
+        (string[] kinds, PassivePart[] parts)? made = b.Id switch
         {
             "second_wind" => (new[] { Families.Trigger, Families.Heal }, new[] { new PassivePart { Does = "trigger", On = "low_health", Below = V("belowHp"), Gives = "health", Amount = V("heal"), OnceAFight = true, GapSeconds = c.Gauntlet.DeathSaveSeconds } }),
             "momentum" => ([Families.Trigger, Families.Damage], [Bonus("haste", V("maxStacks") * own.MomentumPerStack)]),
@@ -317,9 +322,17 @@ public static class Traits
             "second_skin" => ([Families.Shield], [Bonus("takes_less", V("resist"))]), "lucky_break" => ([Families.Shield], [Bonus("avoid", V("chance") * V("damage"))]),
             "borrowed_time" => ([Families.DeathSave], [new() { Does = "save", Amount = 0.01, GapSeconds = V("seconds") }]), "stubborn_heart" => ([Families.DeathSave], []), "read_the_blade" => ([Families.Reveal, Families.Shield], []), "keen_nose" => ([Families.Reveal], []),
             "fleetfoot" => ([Families.Movement], [Bonus("speed", V("speedMultiplier") - 1)]), "featherstep" or "anchor_point" or "blink" or "swap" => ([Families.Movement], []), "rewind" => ([Families.Movement, Families.Heal], []),
-            _ => (Array.Empty<string>(), Array.Empty<PassivePart>()),
+            // Rules only. A chosen critical blow a day is too little to show in a practice fight, and seconds that good things last longer belong to those things.
+            "steady_hands" => ([], [Bonus("critical", V("moving"))]), "unbroken" => ([Families.Control], []), "hundred_hands" => ([Families.Trigger, Families.Damage], []), "loaded_dice" => ([Families.Damage], []), "iron_gut" => ([], []),
+            "thick_blood" => ([Families.Shield], [.. new[] { "bleed", "poison" }.Select(x => new PassivePart { Does = "bonus", Stat = "takes_less", Amount = V("less"), Against = x })]), "slow_hourglass" => ([Families.Heal, Families.Shield, Families.Control], []),
+            "mote_sight" => ([Families.Reveal], []), "backlash_ward" or "fault_line" => ([], []), "spell_thief" => ([Families.Copy], []), "leyline_child" => ([], [Bonus("motes", V("flow") - 1)]),
+            "thrifty_weave" => ([], [new() { Does = "bonus", Stat = "cost", Flat = V("less") }]),
+            // The best case: it walks to a fresh place often enough that motes never run out, so only the smaller pool is left to feel.
+            "hollow_core" => ([Families.Conversion], [Bonus("core", V("share") - 1), Bonus("motes", FreshPlaces)]),
+            "echo_hearing" or "danger_sense" or "treasure_nose" => ([Families.Reveal], []), "old_soul" or "appraisers_eye" or "second_chance" or "crossroads" => ([], []),
+            _ => b.Playable ? ([], []) : null,
         };
-        return new(b.Id, "birthright", "unique", "none", [], Sorted(kinds.Concat(parts.SelectMany(p => FamiliesOf(c, p)))), Buckets.Birthright) { Parts = parts };
+        return made is not var (kinds, parts) ? null : new(b.Id, "birthright", "unique", "none", [], Sorted(kinds.Concat(parts.SelectMany(p => FamiliesOf(c, p)))), Buckets.Birthright) { Moves = moves, Parts = parts };
     }
 
     /// <summary>Everything the game or its rules have, in a fixed order: general skills, those that only their rules know, race skills, birthrights.</summary>

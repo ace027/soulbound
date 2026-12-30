@@ -8,7 +8,7 @@ A shot is a name and, if wanted, its length in seconds. The names are in client/
 Every shot is also kept on its own in a folder beside the video, ready for an editor.
 Needs ffmpeg. Build and import the game first (client/game/README.md). The game has no sound yet, so neither do the clips.
 """
-import argparse, os, re, shutil, subprocess, sys, tempfile
+import argparse, os, re, shutil, socket, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -17,27 +17,72 @@ OVERRIDE = "override.cfg"
 MARK = "; Written by tools/record.py and removed when it ends. Safe to delete.\n"
 
 
+# Two games of the two-player test, filmed at once and shown next to each other, or one above the other in an upright video.
+PAIRS = "two-"
+# Of these only the first game is shown, in the whole picture.
+WHOLE = {"two-heroes"}
+PLAYERS = [["--seat=1", "--name=Ada", "--race=human"], ["--seat=2", "--name=Brom", "--race=elf"]]
+
+
+def halved(shot):
+    name = shot.split(":")[0]
+    return name.startswith(PAIRS) and name not in WHOLE
+
+
 def film(shot, number, args, width, height, raw, folder):
-    movie = raw / f"{number}.avi"
-    command = [args.godot, "--path", str(args.game), "--position", args.position,
-               "--write-movie", str(movie), "--fixed-fps", str(args.fps), "--disable-vsync", "--", f"--clip={shot}", f"--clip-fps={args.fps}"]
-    if args.hud:
-        command.append("--hud")
-    if args.every > 1:
-        command.append(f"--clip-every={args.every}")
-    if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
-        command = ["xvfb-run", "-a", "-s", f"-screen 0 {width}x{height}x24", *command]
-    ran = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-    frames = re.search(r"^CLIP (\d+) (\d+)", ran.stdout, re.M)
-    if ran.returncode or not frames:
-        raise SystemExit(f"{shot} was not filmed (exit code {ran.returncode}):\n{ran.stdout[-3000:]}")
-    first, last = map(int, frames.groups())
-    done = folder / f"{number:02}-{shot.split(':')[0]}.mp4"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(movie), "-an",
-                    "-vf", f"trim=start_frame={first}:end_frame={last + 1},setpts=PTS-STARTPTS,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+    name = shot.split(":")[0]
+    pair = name.startswith(PAIRS)
+    games = []
+    if pair:
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+    for seat in range(2 if pair else 1):
+        movie = raw / f"{number}-{seat}.avi"
+        hidden = seat == 1 and name in WHOLE
+        shown = ["--headless"] if hidden else ["--position", args.position, "--write-movie", str(movie), "--disable-vsync"]
+        command = [args.godot, "--path", str(args.game), *shown, "--fixed-fps", str(args.fps), "--", f"--clip={shot}", f"--clip-fps={args.fps}"]
+        if args.hud:
+            command.append("--hud")
+        if args.every > 1:
+            command.append(f"--clip-every={args.every}")
+        if pair:
+            command += [*PLAYERS[seat], f"--seat-port={port}"]
+        if sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and not hidden:
+            command = ["xvfb-run", "-a", "-s", f"-screen 0 {width}x{height}x24", *command]
+        log = open(raw / f"{number}-{seat}.log", "w+", encoding="utf-8", errors="replace")
+        games.append((subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT), log, None if hidden else movie))
+    # If one of two games ends early, the other one would wait for it.
+    while any(g.poll() is None for g, _, _ in games):
+        if any(g.poll() for g, _, _ in games):
+            for g, _, _ in games:
+                g.kill()
+        time.sleep(0.2)
+    seen, cuts = [], []
+    for game, log, movie in games:
+        log.seek(0)
+        said = log.read()
+        log.close()
+        frames = re.search(r"^CLIP (\d+) (\d+)", said, re.M)
+        if game.returncode or not frames:
+            raise SystemExit(f"{shot} was not filmed (exit code {game.returncode}):\n{said[-3000:]}")
+        first, last = map(int, frames.groups())
+        if movie:
+            seen.append(movie)
+            cuts.append(f"trim=start_frame={first}:end_frame={last + 1},setpts=PTS-STARTPTS")
+    done = folder / f"{number:02}-{name}.mp4"
+    last_step = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
+    if len(seen) == 2:
+        side = "hstack" if args.shape == "wide" else "vstack"
+        line = "x=iw/2-2:y=0:w=4:h=ih" if args.shape == "wide" else "x=0:y=ih/2-2:w=iw:h=4"
+        picture = ["-filter_complex", f"[0:v]{cuts[0]}[a];[1:v]{cuts[1]}[b];[a][b]{side}=inputs=2:shortest=1,drawbox={line}:color=black:t=fill,{last_step}"]
+    else:
+        picture = ["-vf", f"{cuts[0]},{last_step}"]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *(x for m in seen for x in ("-i", str(m))), "-an", *picture,
                     "-c:v", "libx264", "-preset", "medium", "-crf", str(args.crf), "-r", str(args.fps),
                     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", str(done)], check=True)
-    movie.unlink()
+    for movie in seen:
+        movie.unlink()
     print(f"{shot}: {(last + 1 - first) / args.fps:.1f} s", flush=True)
     return done
 
@@ -62,6 +107,10 @@ def main():
         raise SystemExit("ffmpeg is needed.")
     long_side = args.size * 16 // 9 // 2 * 2
     width, height = (long_side, args.size) if args.shape == "wide" else (args.size, long_side)
+    if any(map(halved, args.shots)):
+        if not all(map(halved, args.shots)):
+            raise SystemExit("Shots of two games side by side need a run of their own, because their pictures are half as large.")
+        width, height = (width // 2, height) if args.shape == "wide" else (width, height // 2)
     override = args.game / OVERRIDE
     if override.exists() and not override.read_text(encoding="utf-8").startswith(MARK):
         raise SystemExit(f"{override} is already there and isn't from this tool. Move it away first.")
