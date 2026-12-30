@@ -29,6 +29,14 @@ public class HollowsTests
     }
 
     [Fact]
+    public void WhoeverHasBeenDeepDownIsKnownForIt()
+    {
+        var t = new Test(2); foreach (var f in t.All) t.Enters(f, Dungeon); t.Run(0.5); var g = Dens[Dungeon]; var bottom = Dens.Plan(Dungeon).CoreRoom!.Number; Assert.All(t.All, f => Assert.Equal(0, f.Life.DistinctCount(FormDeeds.DungeonDepths)));
+        t.Goes(t.Ada, g.Middle(bottom) + new Vector3(3, 0, 0)); t.Run(1); Assert.Equal([1, 0], t.All.Select(f => f.Life.DistinctCount(FormDeeds.DungeonDepths)));
+        t.Enters(t.Ada, Cave); foreach (var r in Dens.Plan(Cave).Rooms) { t.Goes(t.Ada, Dens[Cave].Middle(r.Number)); t.Run(40, () => t.Ada.Life.HasMet("caves", $"{Dens.Place(Cave).Id}.{r.Number}")); } Assert.Equal(1, t.Ada.Life.DistinctCount(FormDeeds.CaveSystems));
+    }
+
+    [Fact]
     public void EveryDenHasAPlaceOfItsOwnBesideTheLand()
     {
         Assert.InRange(Dens.Count, 10, 200); var doors = Dens.Doors.Select(d => Dens.Behind(d)).Distinct().Count(); Assert.Equal(Dens.Count, doors);
