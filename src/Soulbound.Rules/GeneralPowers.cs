@@ -10,7 +10,7 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     private int Today => People.DayAt(life, life.ClockMinutes - race.Record.Skipped);
 
     /// <summary>The skills that work now, by their number.</summary>
-    public IReadOnlyList<GeneralSkillDef> Skills => [.. GeneralSkills.Awake(life, growth)];
+    public IReadOnlyList<GeneralSkillDef> Skills { get { var own = GeneralSkills.Awake(life, growth).ToList(); return Lent is { } x && life.ClockMinutes < x.Until && own.All(s => s.Id != x.Skill) ? [.. own, _c.GeneralSkills.ById[x.Skill]] : own; } }
     private IEnumerable<T> All<T>(Func<GeneralSkillDef, T?> of) where T : class => Skills.Select(of).OfType<T>();
     /// <summary>What a skill has grown into by now, or itself.</summary>
     private string Grown(string id) => growth.UsedUp.TryGetValue(id, out var used) ? Grown(used.Into) : id;
@@ -194,4 +194,91 @@ public sealed class GeneralPowers(LifeState life, GrowthRecord growth, RacePower
     public double? Forages(bool wild) => wild && Skills.FirstOrDefault(s => s.Forages is not null) is { } s && race.Record.UsedOn.GetValueOrDefault(s.Id, -1) != Today ? s.Forages!.Seconds : null;
     /// <summary>It has looked long enough and found its meal.</summary>
     public void Foraged() { foreach (var s in Skills.Where(s => s.Forages is not null)) race.Record.UsedOn[s.Id] = Today; }
+
+    // ---- people and trade ------------------------------------------------------------------------------------------
+
+    /// <summary>What stalls and repairs cost it, against anyone else with the same standing.</summary>
+    public double Buys => 1 - Sum(s => s.BuysCheaper);
+    /// <summary>Points on the chance of a manner of asking: a threat, a lie, or any other.</summary>
+    public int Persuades(string? kind) => (int)Sum(s => s.Persuades is not { } p ? 0 : kind switch { "threat" => p.Threats, "lie" => p.Lies, _ => p.Requests });
+    /// <summary>The chance of a request, its skill for it included. It stays within the same limits.</summary>
+    public int Chance(PersonDef p, RequestDef request, MannerDef manner) => People.Chance(life, p, request, manner, Persuades(manner.Kind));
+    /// <summary>After a no it may try once more on the same day, in another manner. Not with a lie or a threat.</summary>
+    public bool AsksAgain => Skills.Any(s => s.Persuades?.Again == true);
+    /// <summary>How much more a person likes it for the same thing.</summary>
+    public double Trust => 1 + Sum(s => s.TrustFaster);
+
+    /// <summary>
+    /// The chance in percent to talk this foe out of the fight, or null if it won't listen: one that could surrender, up to Elite, and that nobody has hurt yet. Each foe is asked once, and only one in a fight leaves. It then counts as spared.
+    /// </summary>
+    /// <param name="since">Seconds since the last one that it talked out of a fight.</param>
+    public int? TalksDown(Foe foe, double meters, double since = double.PositiveInfinity)
+    {
+        if (All(s => s.TalksDown).FirstOrDefault() is not { } t || meters > t.Meters || since < t.WaitSeconds || foe is not { Alive: true, GaveUp: false, Person: null } || foe.Def.IsBoss || !foe.Def.Surrenders || !t.Tiers.Contains(foe.Def.Tier) || foe.Hp < foe.MaxHp) return null;
+        var r = _c.People.Rules.Request; return Math.Clamp(r.Start - r.Size[t.Size] + Persuades(null), r.Lowest, r.Highest);
+    }
+
+    /// <summary>What a foe suffers as it comes this near for the first time in a fight, from its skills or its race. Two of them don't add up.</summary>
+    /// <param name="hostile">The foe fights it, or would.</param>
+    public (string Status, double Seconds)? Dreads(Foe foe, double meters, bool hostile) =>
+        race.Clang(foe.Def, meters) ?? (Skills.FirstOrDefault(s => s.Clang is { } x && meters <= x.Meters && GeneralSkills.Cows(s, foe, life.LifeLevel, hostile))?.Clang is { } c ? (c.Status, c.Seconds) : null);
+
+    // ---- leading ---------------------------------------------------------------------------------------------------
+
+    /// <summary>The health of its companions and golems, against theirs without it.</summary>
+    public double FollowersHealth => 1 + Sum(s => s.Leads?.Followers ?? 0);
+    /// <summary>And their damage. <paramref name="named"/>: to the foe that it told them to attack.</summary>
+    public double FollowersDeal(bool named = false) => FollowersHealth + (named ? Sum(s => s.Orders?.Target ?? 0) : 0);
+    /// <summary>What other players of its party this near deal more. It is a battle state: whoever hears several, or a cry too, has only the strongest.</summary>
+    public double PartyDeals(double meters) => All(s => s.Leads).Where(x => meters <= x.Meters).Select(x => x.Party).DefaultIfEmpty(0).Max();
+    /// <summary>How many more squads it can command. The cap for everybody stays.</summary>
+    public int Squads => All(s => s.Leads).Select(x => x.Squads).DefaultIfEmpty(0).Max();
+    public bool Orders(string kind, double meters) => All(s => s.Orders).Any(o => meters <= o.Meters && o.Kinds.Contains(kind));
+
+    // ---- healing ---------------------------------------------------------------------------------------------------
+
+    /// <summary>What a healing skill gives a body that such things work on, over how long (0: at once), and what it ends. Null if it doesn't have the skill, or it heals nobody.</summary>
+    public (double Health, double Seconds, string[] Ends)? Heals(string id, double levelFactor)
+    {
+        if (Skills.FirstOrDefault(s => s.Id == id) is not { Heals: true } s) return null; var spec = _c.Config.Spec.Healing;
+        return (s.Power * spec.PerPower * levelFactor * (s.HealsOver ? spec.OverTimeMore : 1), s.HealsOver ? spec.OverTimeSeconds : 0, s.Cures);
+    }
+
+    // ---- crafts ----------------------------------------------------------------------------------------------------
+
+    /// <summary>The tier of its skill in a craft, also when the skill has grown into another. Null without one. It says what quality the work aims for.</summary>
+    public string? Craft(string craft) => Skills.Where(s => s.Masters == craft).Select(s => s.Tier).FirstOrDefault() ?? (life.Skills.ContainsKey(craft) ? _c.Skills[craft].Tier : null);
+    /// <summary>The rank points of its crafts. What a skill had learned before it grew into another still counts.</summary>
+    public int CraftPoints
+    {
+        get
+        {
+            bool IsCraft(string id) => (_c.Skills.GetValueOrDefault(id)?.Category ?? _c.GeneralSkills.ById.GetValueOrDefault(id)?.Kind) == "craft";
+            return life.Skills.Values.Where(s => IsCraft(s.Id)).Sum(s => s.Level) + growth.UsedUp.Where(x => IsCraft(x.Key)).Sum(x => x.Value.Mastery);
+        }
+    }
+
+    /// <summary>
+    /// Two potions brewed as one, or null if they don't go together: two that are drunk or two that are thrown, never the same, and never one that revives. It takes the ingredients of both, and counts as one potion.
+    /// Each has a part of its strength. What only prepares or ends something stays whole.
+    /// </summary>
+    public (UseDef, UseDef)? Mixes(string one, string other)
+    {
+        var share = Skills.Select(s => s.Mixes).DefaultIfEmpty(0).Max(); if (share <= 0 || one == other || _c.Materials.GetValueOrDefault(one)?.Use is not { Potion: true } a || _c.Materials.GetValueOrDefault(other)?.Use is not { Potion: true } b || a.Meters > 0 != b.Meters > 0) return null;
+        UseDef Part(UseDef u) => u.Days > 0 || u.Ends.Length > 0 ? u : u.Times(share); return (Part(a), Part(b));
+    }
+
+    /// <summary>The skills that a dish of this cook can lend. The cook picks one for each dish.</summary>
+    public IEnumerable<string> MealsLend => Skills.Any(s => s.MealsLend) ? GeneralSkills.Awake(life, growth).Where(GeneralSkills.Lends).Select(s => s.Id) : [];
+    /// <summary>What the last dish has lent, and until when on the life's clock. It counts for no deed, no fusion and no form, and never grows.</summary>
+    public (string Skill, double Until)? Lent { get; private set; }
+    /// <summary>It has eaten a dish. Whatever the one before has lent is gone.</summary>
+    public void Eats(string? lends) => Lent = lends is null || !_c.GeneralSkills.ById.TryGetValue(lends, out var s) || !GeneralSkills.Lends(s) ? null : (lends, life.ClockMinutes + _c.Config.Spec.Food.LastsDays * _c.Config.Spec.Time.InGameDayRealMinutes);
+
+    /// <summary>What a trap of this maker does with a bolt in it, besides holding whoever steps on it. Null without the skill, or for a spell that is no bolt it knows.</summary>
+    public HitPlan? TrapBolt(string bolt)
+    {
+        if (All(s => s.TrapsCast).FirstOrDefault() is not { } t || !life.Skills.ContainsKey(bolt) || !new SkillGrowth(life, growth).Works(bolt) || _c.Skills.GetValueOrDefault(bolt) is not { Weave.Shape: "bolt" } s) return null;
+        var effects = SkillPlans.EffectsOf(_c, s); return SkillPlans.Of(_c, new SkillDef { Id = s.Id, Tier = s.Tier, Category = "active", Aspect = s.Aspect ?? s.Weave.Aspects[0], Tags = s.Tags, Effects = effects, Power = t.Power - effects.Sum(e => SkillPlans.PriceOf(_c, e, 0)) });
+    }
 }

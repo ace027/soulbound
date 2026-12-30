@@ -25,8 +25,8 @@ public class GeneralSkillTests
     public void TheFileIsSound()
     {
         Assert.Empty(ContentValidator.Validate(C));
-        int[] fight = [9, 10, 13, 15, 16, 18, 22, 23, 26, 29, 30, 31, 36, 37, 39, 86, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 112, 134], magic = [33, 34, 43, 78, 81, 82, 83, 84, 85, 87, 88, 89, 107, 108, 109, 114, 135], wild = [41, 44, 45, 46, 47, 48, 49, 50, 73, 74, 75, 76, 77, 115, 116, 117, 118, 131];
-        Assert.Equal([.. fight, .. magic, .. wild], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
+        int[] fight = [9, 10, 13, 15, 16, 18, 22, 23, 26, 29, 30, 31, 36, 37, 39, 86, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 112, 134], magic = [33, 34, 43, 78, 81, 82, 83, 84, 85, 87, 88, 89, 107, 108, 109, 114, 135], wild = [41, 44, 45, 46, 47, 48, 49, 50, 73, 74, 75, 76, 77, 115, 116, 117, 118, 131], people = [62, 63, 64, 65, 66, 67, 69, 70, 79, 80, 119, 120, 122, 124, 125, 127, 128, 129, 130, 132];
+        Assert.Equal([.. fight, .. magic, .. wild, .. people], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
         Assert.All(C.GeneralSkills.Skills, s => { Assert.NotEmpty(s.CatalogTags); Assert.Equal(s.Id, C.Text("skill", s.Id, "name").ToLowerInvariant().Replace(' ', '_').Replace("'", "")); });
         foreach (var s in C.GeneralSkills.Skills.Where(s => C.Skills.ContainsKey(s.Id) && s.Id != "scent_tracking"))   // the simulator reads another category and tag for that one
             { var built = C.Skills[s.Id]; Assert.Equal((s.Tier, s.Kind), (built.Tier, built.Category)); Assert.Equal(s.CatalogTags, built.Tags); }
@@ -36,9 +36,10 @@ public class GeneralSkillTests
     public void WhatWaitsAndWhatNobodyCanEarnYetIsListed()
     {
         // Whoever builds one of these takes it off the list.
-        Assert.Equal(["iron_stomach", "lie_sense", "climbing"], C.GeneralSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id));
+        Assert.Equal(["iron_stomach", "lie_sense", "climbing", "language_study", "performance", "scholarship", "polyglot"], C.GeneralSkills.Skills.Where(s => s.Waits is not null).Select(s => s.Id));
         string[] uncounted = ["quick_draw", "dual_wield", "throwing", "ambush", "shield_bash", "iron_stomach", "shock_resistance", "sleep_resistance", "disease_resistance", "clotting", "heavy_lifting", "pin_down", "taunt", "undead_bane", "iron_will", "spell_focus", "mana_recovery", "mana_sense", "elemental_affinity",
-            "keen_eye", "night_vision", "keen_hearing", "appraisal", "lie_sense", "weak_point", "weather_sense", "climbing", "sprint", "foraging", "survival"];
+            "keen_eye", "night_vision", "keen_hearing", "appraisal", "lie_sense", "weak_point", "weather_sense", "climbing", "sprint", "foraging", "survival",
+            "haggle", "persuasion", "intimidation", "charm", "deception", "leadership", "language_study", "performance", "scholarship", "first_aid"];
         Assert.Equal(uncounted, C.GeneralSkills.Skills.Where(s => s.Deed is not null).Select(s => s.Id));
     }
 
@@ -337,6 +338,91 @@ public class GeneralSkillTests
     {
         var one = With("foraging", "survival", "pathfinding", "weather_sense"); Assert.Null(one.Now.Forages(false)); Assert.Equal(10, one.Now.Forages(true)); Assert.Equal(10, one.Now.Forages(true)); one.Now.Foraged(); Assert.Null(one.Now.Forages(true)); one.Life.ClockMinutes += C.Config.Spec.Time.InGameDayRealMinutes; Assert.Equal(10, one.Now.Forages(true)); Assert.Null(With().Now.Forages(true));
         Assert.Equal((1.5, 2, 300, 6, 2), (one.Now.HungryAfter, one.Now.LingersLater, one.Now.MapMeters, one.Now.HazardSign(3), one.Now.WeatherAhead)); Assert.Equal((1, 1, 0, 3, 0), (With().Now.HungryAfter, With().Now.LingersLater, With().Now.MapMeters, With().Now.HazardSign(3), With().Now.WeatherAhead));
+    }
+
+    // ---- crafts and people ---------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void AskingLyingAndThreatening()
+    {
+        var who = C.People.People[0]; var small = C.People.Requests.First(r => r.Size == "small"); int Chance(One one, string manner) => one.Now.Chance(who, small, C.People.Manners.First(m => m.Id == manner));
+        var plain = With(); var (ask, lie, threat) = (Chance(plain, "plain"), Chance(plain, "lie"), Chance(plain, "threaten"));
+        Assert.Equal((ask + 10, lie, threat), (Chance(With("persuasion"), "plain"), Chance(With("persuasion"), "lie"), Chance(With("persuasion"), "threaten"))); Assert.Equal(ask + 20, Chance(Grown("persuasion", "silver_tongue"), "plain"));
+        Assert.Equal((ask, lie + 10), (Chance(With("deception"), "plain"), Chance(With("deception"), "lie"))); Assert.Equal((threat + 10, threat + 20), (Chance(With("intimidation"), "threaten"), Chance(Grown("intimidation", "dread_aura"), "threaten")));
+        Assert.Equal((false, true, true, false), (plain.Now.AsksAgain, With("persuasion").Now.AsksAgain, With("silver_tongue").Now.AsksAgain, With("deception").Now.AsksAgain));
+        Assert.Equal(C.People.Rules.Request.Highest, People.Chance(plain.Life, who, small, C.People.Manners[0], 1000)); Assert.Equal((1, 1.1), (plain.Now.Trust, With("charm").Now.Trust));
+    }
+
+    [Fact]
+    public void BuyingCostsLessAndSellingStays()
+    {
+        Assert.Equal((1, 0.95, 0.9), (With().Now.Buys, With("haggle").Now.Buys, Grown("haggle", "merchant_prince").Now.Buys));
+        // Bought metal made into a weapon sells for what the metal costs anyone. With the best of these skills that is a tenth, 4 coin for 4 minutes at the forge.
+        var spec = C.Config.Spec; var metal = C.Materials.Values.First(m => m is { Kind: "metal", Grade: "common" }); var paid = 4 * Outfit.Price(C, metal); Assert.Equal(paid, 2.5 * paid * spec.Economy.SellToNpcFraction, 9); Assert.Equal(4, paid - paid * With("merchant_prince").Now.Buys, 9);
+    }
+
+    [Fact]
+    public void AFoeThatIsNotHurtCanBeTalkedOutOfAFight()
+    {
+        var one = With("silver_tongue").Now; Foe Bandit(string tier = "common") => new() { Def = C.Creatures.Values.First(x => x.Tier == tier && x.Surrenders && !x.IsBoss), Level = 9, Lf = 1, Hp = 10, MaxHp = 10 };
+        Assert.Equal(50, one.TalksDown(Bandit(), 10)); Assert.Null(one.TalksDown(Bandit(), 10.1)); Assert.Null(With("persuasion").Now.TalksDown(Bandit(), 5)); Assert.Null(one.TalksDown(Bandit(), 5, since: 99)); Assert.Equal(50, one.TalksDown(Bandit(), 5, since: 100));
+        var hurt = Bandit(); hurt.Hp = 9; Assert.Null(one.TalksDown(hurt, 5)); var gone = Bandit(); gone.GaveUp = true; Assert.Null(one.TalksDown(gone, 5));
+        foreach (var beast in C.Creatures.Values.Where(x => !x.Surrenders || x.IsBoss || x.Tier is "champion" or "calamity")) Assert.Null(one.TalksDown(new() { Def = beast, Level = 1, Lf = 1, Hp = 10, MaxHp = 10 }, 5));
+        var calm = C.RaceSkills.ById["shared_peace"].Calms!; var talk = C.GeneralSkills.ById["silver_tongue"].TalksDown!; Assert.Equal(calm.Meters, talk.Meters); Assert.Equal(calm.Tiers, talk.Tiers);
+    }
+
+    [Fact]
+    public void OnlyTheWeakAreFrightened()
+    {
+        var shout = With("intimidation").Now.Move("intimidation")!; var s = (GeneralSkillDef)shout.Skill; Assert.Equal((8, 0, 8, 2), (shout.Cost, shout.Each, s.Frightens!.Meters, s.Frightens.Seconds));
+        bool Cows(string tier, int level, bool hostile = true) => GeneralSkills.Cows(s, Someone(tier, level), 5, hostile); Assert.Equal((true, false, false, false), (Cows("lesser", 5), Cows("lesser", 6), Cows("common", 5), Cows("lesser", 5, false))); Assert.True(GeneralSkills.Cows(C.GeneralSkills.ById["war_cry"], Someone("elite", 99), 5, true));
+        var aura = Grown("intimidation", "dread_aura"); aura.Life.LifeLevel = 5; Assert.Equal(("fear", 1), aura.Now.Dreads(Someone("common", 5), 5, true)!.Value); Assert.Null(aura.Now.Dreads(Someone("common", 6), 5, true)); Assert.Null(aura.Now.Dreads(Someone("elite", 1), 5, true)); Assert.Null(aura.Now.Dreads(Someone(), 5.1, true)); Assert.Null(aura.Now.Dreads(Someone(), 1, false)); Assert.Null(aura.Now.Dreads(Someone(person: "somebody"), 1, true)); Assert.NotNull(aura.Now.Move("intimidation"));   // no skill of the bar, so the shout goes on
+    }
+
+    [Fact]
+    public void LeadersMakeTheirFollowersStronger()
+    {
+        var (lead, command) = (With("leadership").Now, Grown("leadership", "commander").Now); Assert.Equal((1, 1.1, 1.1, 1.1), (With().Now.FollowersHealth, lead.FollowersHealth, lead.FollowersDeal(), lead.FollowersDeal(named: true))); Assert.Equal((1.1, 1.1, 1.2), (command.FollowersHealth, command.FollowersDeal(), Math.Round(command.FollowersDeal(named: true), 9)));
+        Assert.Equal((0.05, 0, 0.05), (lead.PartyDeals(15), lead.PartyDeals(16), command.PartyDeals(15))); Assert.Equal((0, 1, 2), (With().Now.Squads, lead.Squads, command.Squads)); Assert.Equal((false, true, false, false), (lead.Orders("attack", 1), command.Orders("attack", 60), command.Orders("attack", 61), command.Orders("dance", 1)));
+        Assert.Equal(1.15, With().Now.Deals("forest_wolf", true, cries: [lead.PartyDeals(5), 0.15]), 9);
+    }
+
+    [Fact]
+    public void FirstAidAndTheHealer()
+    {
+        var aid = With("first_aid").Now; var (health, seconds, ends) = aid.Heals("first_aid", 1)!.Value; Assert.Equal((12, 0, 11), (health, seconds, aid.Move("first_aid")!.Cost)); Assert.Equal(["bleed"], ends); Assert.Equal(24, aid.Heals("first_aid", 2)!.Value.Health); Assert.Null(aid.Heals("healer", 1));
+        var one = Grown("first_aid", "healer").Now; (health, seconds, ends) = one.Heals("healer", 1)!.Value; Assert.Equal((30, 8, 15), (Math.Round(health, 9), seconds, one.Move("healer")!.Cost)); Assert.Equal(["bleed", "burn", "poison", "rot"], ends); Assert.Null(one.Heals("first_aid", 1)); Assert.Null(With("war_cry").Now.Heals("war_cry", 1));
+    }
+
+    [Fact]
+    public void ACraftGoesOnInWhatItsSkillGrewInto()
+    {
+        var aims = C.Config.Spec.Crafting.SkillAims; foreach (var (from, into) in new[] { ("smithing", "master_smith"), ("alchemy", "grand_alchemist"), ("cooking", "gourmet"), ("trap_making", "trap_master") }) { Assert.Null(With().Now.Craft(from)); Assert.Equal("basic", With(from).Now.Craft(from)); Assert.Equal("advanced", Grown(from, into).Now.Craft(from)); }
+        Assert.Equal(("masterwork", 2), (aims["advanced"], C.Imbuing.Runes.Slots["masterwork"])); var smith = Grown("smithing", "master_smith"); smith.Life.Skills["master_smith"].Level = 3; Assert.Equal(13, smith.Now.CraftPoints);   // ten that Smithing had, and three of its own
+    }
+
+    [Fact]
+    public void TwoPotionsInOne()
+    {
+        var one = With("grand_alchemist").Now; var (heal, fast) = one.Mixes("healing_draught", "swiftness")!.Value; Assert.Equal((0.225, 0.15, 30), (Math.Round(heal.Health, 9), Math.Round(fast.Strength, 9), fast.Lasts)); Assert.Equal(1, one.Mixes("cooling_draught", "mana_draught")!.Value.Item1.Days);
+        Assert.Null(one.Mixes("swiftness", "swiftness")); Assert.Null(one.Mixes("revival_potion", "swiftness")); Assert.Null(one.Mixes("bandage", "swiftness")); Assert.Null(one.Mixes("smoke_bomb", "swiftness")); Assert.NotNull(one.Mixes("smoke_bomb", "sleep_pollen")); Assert.Null(With().Now.Mixes("healing_draught", "swiftness"));
+    }
+
+    [Fact]
+    public void ADishLendsASkillForADay()
+    {
+        var cook = With("gourmet", "sprint", "foraging", "executioner", "taunt", "night_vision"); Assert.Equal(["night_vision", "sprint"], cook.Now.MealsLend); Assert.Empty(With("sprint").Now.MealsLend);
+        var guest = With("steady_aim"); guest.Now.Eats("sprint"); Assert.Equal(1.1, guest.Now.Moves(sprints: true), 9); Assert.DoesNotContain("sprint", guest.Life.Skills.Keys); guest.Now.Eats("night_vision"); Assert.Equal((1, true), (guest.Now.Moves(sprints: true), guest.Now.SeesInDark));
+        guest.Life.ClockMinutes += C.Config.Spec.Time.InGameDayRealMinutes; Assert.False(guest.Now.SeesInDark); foreach (var never in new[] { "foraging", "scholarship", "executioner", "taunt", "nothing" }) { guest.Now.Eats(never); Assert.Null(guest.Now.Lent); }
+        var runner = With("sprint").Now; runner.Eats("sprint"); Assert.Equal(1.1, runner.Moves(sprints: true), 9); var archer = Grown("steady_aim", "eagle_eye").Now; archer.Eats("steady_aim"); Assert.Equal(0.25, archer.CritChance(0.05, true, still: 1), 9);   // nothing twice
+    }
+
+    [Fact]
+    public void ATrapWithABoltInIt()
+    {
+        var bolt = C.Skills.Values.First(s => s is { Weave.Shape: "bolt", Tier: "basic" } && SkillPlans.EffectsOf(C, s).Count > 0).Id; var one = With("trap_master", bolt).Now; var plan = one.TrapBolt(bolt)!; Assert.Equal(12, plan.AtOnce + plan.Statuses.Sum(s => s.Power + C.Magic.PriceOf(s.Status, s.Seconds)), 9); Assert.NotEmpty(plan.Statuses); Assert.Equal(C.Skills[bolt].Aspect, plan.Mark);
+        Assert.Null(With("trap_master").Now.TrapBolt(bolt)); Assert.Null(With(bolt).Now.TrapBolt(bolt)); Assert.Null(With("trap_master", "mend").Now.TrapBolt("mend"));
+        foreach (var s in C.Skills.Values.Where(s => s.Weave?.Shape == "bolt")) Assert.True(With("trap_master", s.Id).Now.TrapBolt(s.Id)!.AtOnce >= 0);
     }
 
     [Fact]
