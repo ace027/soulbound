@@ -98,6 +98,28 @@ public partial class Main
             await Once(new Intent { Weave = true }); await Until(() => _weaving is not null); _weaving?.Turn(); Check("it turns to the techniques", _techniques is not null && _weaving is null); if (_techniques is null) return; var made = _techniques.Made.Id; Press(_techniques.Take, made);
             Check($"{made} is tried out", await Until(() => _fight.Trying == made)); await Wait(0.3); Check("and that page closes too", _techniques is null); CloseTechniques();
         }
+        else if (asked is "opens" or "follows" or "calls" or "comes")
+        {
+            // Two players with the same birthright. One uses it, and the other does what it is for.
+            var stirred = 0; _fight.GiftStirred += id => { if (id == _fight.Life.Birthright?.Id) stirred++; }; var put = _putBack; Vector3 There(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z); Check("they see one another", await Until(() => _partners.Count == 1, 20)); if (_partners.Count == 0) return; var other = _partners.Values.First(); var began = _player.Position;
+            async Task Into(System.Numerics.Vector3 door) { var went = _wentThrough; _errand = () => new Intent { Move = ((There(door) - _player.Position) with { Y = 0 }).Normalized(), Aim = _camera.Forward }; await Until(() => _wentThrough > went, 8); _errand = () => new Intent { Aim = _camera.Forward }; await Wait(0.5); }
+            if (asked is "opens" or "follows")
+            {
+                if (asked == "opens") { await Wait(3); foreach (var turn in Enumerable.Range(0, 16).Select(i => i * Mathf.Pi / 8).OrderByDescending(yaw => _player.Spot(new(Mathf.Sin(yaw), 0, Mathf.Cos(yaw)), 28).DistanceTo(_player.Position)).Take(5)) { if (_doorways.Count > 0) break; _camera.Yaw = _player.Yaw = turn; await Once(new Intent { Gift = true }); await Until(() => _doorways.Count > 0, 1); } }
+                Check("two doors open", await Until(() => _doorways.Count == 1, 30)); if (_doorways.Count == 0) return; var (pair, _) = _doorways[0]; var apart = There(pair.A).DistanceTo(There(pair.B)); Check($"{apart:0.0} m apart, for {pair.Until - _link!.Time:0.0} s", apart is > 10 and < 31 && pair.Until - _link.Time is > 13 and <= 15.1);
+                if (asked == "opens") Check($"the birthright rests: {_hud.GiftKey}", _fight.NextGift(null) == GiftUse.NotReady); await Into(pair.A); Check($"through one and out of the other: {_player.Position.DistanceTo(There(pair.B)):0.0} m from it, {_wentThrough} times", _wentThrough == 1 && _player.Position.DistanceTo(There(pair.B)) < 4);
+                await Into(pair.B); Check($"and back: {_player.Position.DistanceTo(There(pair.A)):0.0} m from the first", _wentThrough == 2 && _player.Position.DistanceTo(There(pair.A)) < 4); Check("they close", await Until(() => _doorways.Count == 0, 16));
+            }
+            else if (asked == "calls")
+            {
+                await Until(() => other.Position.DistanceTo(_player.Position) > 6.5f, 20); await Wait(1.5); await Once(new Intent { Gift = true, Skill = 2 }); Check($"the voice rests: {_hud.GiftKey}", await Until(() => _fight.NextGift(null) == GiftUse.NotReady, 1)); Check("the other one comes, and the voice did it", await Until(() => stirred > 0, 6)); Check($"they stand {other.Position.DistanceTo(_player.Position):0.0} m away", other.Position.DistanceTo(_player.Position) < 4);
+            }
+            else
+            {
+                Check("they go away", await Walk(began + new Vector3(0, 0, -7.4f), 0.4f)); var usual = _fight.MoveMultiplier; Check("somebody calls", await Until(() => _called > 0, 20)); Check($"and the way is faster: {_fight.MoveMultiplier / usual:0.00}", Math.Abs(_fight.MoveMultiplier / usual - 1.2) < 0.001); await Walk(other.Position, 2, 5); Check($"they stand beside them, {other.Position.DistanceTo(_player.Position):0.0} m", other.Position.DistanceTo(_player.Position) < 3); await Wait(6); Check("and are as slow as before", Math.Abs(_fight.MoveMultiplier / usual - 1) < 0.001);
+            }
+            Check($"put back {_putBack - put} times", _putBack == put);
+        }
         else if (asked == "board")
         {
             Check($"the board is offered: {_hud.Offered}", _hud.Offered == Word("quest.board")); await Once(new Intent { Use = true }); Check("it opens", await Until(() => _quests is not null)); if (_quests is null) return; var book = _fight.Life.Quests; Check($"it shows {string.Join(", ", book.Board)}", book.Board.Count > 3 && book.Board.TrueForAll(_quests.Choices.ContainsKey));

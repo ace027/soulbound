@@ -10,7 +10,7 @@ public sealed record Ended(byte[] Soul, byte[] Life, string? KilledBy, string? E
     internal static Ended Read(byte[] bytes) { using var r = new BinaryReader(new MemoryStream(bytes)); return new(r.ReadBytes(r.ReadInt32()), r.ReadBytes(r.ReadInt32()), Or(r.ReadString()), Or(r.ReadString())); }
     private static string? Or(string s) => s == "" ? null : s;
 
-    public SoulInTheDrift Enter(ContentSet c) { using var r = new BinaryReader(new MemoryStream(Life)); return new(c, SavedSoul.Read(c, Soul), SavedLife.Read(c, r), KilledBy, EndedBy); }
+    public SoulInTheDrift Enter(ContentSet c) { using var r = new BinaryReader(new MemoryStream(Life)); return new(c, SavedSoul.Read(c, Soul), SavedLife.Read(c, r), KilledBy, EndedBy) { Others = true }; }
 }
 
 /// <summary>The next life as it was drawn, before anything is chosen for it. A soul with Wanderer's Soul is shown <see cref="Bodies"/> first, and there is no life yet.</summary>
