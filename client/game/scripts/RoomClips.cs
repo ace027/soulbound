@@ -105,7 +105,7 @@ public partial class Main
     }
 
     /// <summary>The room with its closed chest, from the door on.</summary>
-    private async Task PlatesRoom(float seconds) { await AtRiddle(PuzzleKind.Plates); var side = RiddleWay.Cross(Vector3.Up); var at = _player.Position; Stand(at + RiddleWay * 1.9f - side * 1.1f, _player.Yaw); await Prepare(0.2f); await Film(seconds, k => { var s = Mathf.SmoothStep(0, 1, k); _camera.Look(at - RiddleWay * Mathf.Lerp(2.2f, 0.9f, s) + side * 0.7f + Vector3.Up * Mathf.Lerp(2.0f, 2.8f, s), at.Lerp(RiddleChest, 0.62f) + side * 0.2f + Vector3.Up * 0.3f, Lens(62)); }, show: true); }
+    private async Task PlatesRoom(float seconds) { await AtRiddle(PuzzleKind.Plates); var side = RiddleWay.Cross(Vector3.Up); var at = _player.Position; Stand(at + RiddleWay * 1.9f - side * (GetWindow().Size.X < GetWindow().Size.Y ? 0.35f : 1.1f), _player.Yaw); await Prepare(0.2f); await Film(seconds, k => { var s = Mathf.SmoothStep(0, 1, k); _camera.Look(at - RiddleWay * Mathf.Lerp(2.6f, 1.7f, s) + side * 0.7f + Vector3.Up * Mathf.Lerp(2.0f, 2.8f, s), at.Lerp(RiddleChest, 0.62f) + side * 0.2f + Vector3.Up * 0.3f, Lens(62)); }, show: true); }
 
     /// <param name="lit">How many plates shine at the start, and up to which one the hero goes on.</param>
     /// <param name="twice">Then back onto the one before.</param>
