@@ -81,7 +81,7 @@ public class LiveTamingTests
     [Fact]
     public void CompanionsLeaveAloneWhoeverGaveUp()
     {
-        var f = Tamer(); var boar = Tame(f); var bandit = Beast("bandit", "x", hp: 1000); bandit.Hp = 1000 * Content.Config.Spec.Sparing.BelowHp + 0.01; var gave = 0; f.GaveUp += _ => gave++;
+        var f = Tamer(); var boar = Tame(f); var bandit = Beast("bandit", "x", hp: 1000); bandit.ForQuest = "third:raiders:0"; bandit.Hp = 1000 * Content.Config.Spec.Sparing.BelowHp + 0.01; var gave = 0; f.GaveUp += _ => gave++;
         f.Engage(bandit); Assert.True(f.Bites(boar, bandit) > 0); Assert.Equal(1, gave); Assert.True(f.Surrendered(bandit)); var hp = bandit.Hp;
         Wait(f, 5); Assert.False(f.MayBite(boar, bandit)); Assert.Null(f.Bites(boar, bandit)); Assert.Equal(hp, bandit.Hp); Assert.NotNull(f.Spare(bandit));
     }
@@ -90,7 +90,7 @@ public class LiveTamingTests
     [Fact]
     public void CompanionsLeaveAloneWhoeverRuns()
     {
-        var f = Tamer(); var boar = Tame(f); var wild = Beast(who: "w", hp: 1000); wild.Hp = 1000 * Content.Config.Spec.Sparing.BelowHp + 0.01; var other = Beast("bandit", "x"); f.Engage(wild); f.Engage(other);
+        var f = Tamer(); var boar = Tame(f); var wild = Beast(who: "w", hp: 1000); wild.ForQuest = "fence:boar:0"; wild.Hp = 1000 * Content.Config.Spec.Sparing.BelowHp + 0.01; var other = Beast("bandit", "x"); f.Engage(wild); f.Engage(other);
         Assert.True(f.MayBite(boar, wild)); Assert.True(f.Bites(boar, wild) > 0); Assert.True(wild.GaveUp); Wait(f, 2); var hp = wild.Hp; Assert.Null(f.Bites(boar, wild)); f.GotAway(wild); Assert.Null(f.Bites(boar, wild)); Assert.Equal(hp, wild.Hp);
         Assert.NotNull(f.Bites(boar, other));   // whoever still fights is fair game
     }
