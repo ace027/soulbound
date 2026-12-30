@@ -5568,7 +5568,6 @@
     "ui.skills.heading": "Skills",
     "ui.skills.held": "IN YOUR HANDS",
     "ui.skills.intro": "Eight active skills fit on the bar. Press one, then another, and they change places.",
-    "ui.skills.intro_elsewhere": "What you know. The order of the bar can't be changed in a shared world yet.",
     "ui.skills.learning": "{0}  ·  Learning, so it keeps this place",
     "ui.skills.motes": "{0} motes",
     "ui.skills.no_further": "This is as far as it goes here.",

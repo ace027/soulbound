@@ -111,8 +111,7 @@ public partial class Main
         if (_fight.Gathering is not null && (want.Move.LengthSquared() > 0.01f || _player.Position.DistanceTo(_workAt) > 0.6f || _player.Attacking || _player.Down)) { _fight.StopGathering(); _growth = null; _link?.Press(Press.Rest, 1); }
         if (_fight.Work is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "craft.left")]); }
         if (_craft is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseCraft();
-        if (_link is not null && _bag is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseBag();   // nothing waits for a page there
-        if (_link is not null && _skills is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseSkills();
+        if (_link is not null && (!_fight.AtPeace || _player.Down || Hunted)) { if (_bag is not null) CloseBag(); if (_skills is not null) CloseSkills(); if (_weaving is not null) CloseWeaving(); }   // nothing waits for a page there
         if (_fight.Enchanting is not null && (_station is null || !AtWork(_station))) { _fight.StopWork(); _link?.Press(Press.Rest, 2); _hud.Found([Ui.Word(_content, "enchant.left")]); } WatchCharges();
         if (_enchant is not null && (!_fight.AtPeace || _player.Down || Hunted)) CloseEnchanting();
     }
