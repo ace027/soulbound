@@ -51,7 +51,7 @@ public partial class Main
 
         // The first weapon.
         Creature Fresh(float gap, double hp = 4000) { Calm(); boar.MoveTo(field); boar.Reset(); boar.MoveTo(field); boar.Foe.Hp = hp; Stand(field + new Vector3(0, 0, -gap), 0); return boar; }
-        var life = Holding(null); Gear? got = null; Arm(life, false, () => got = life.Belongings!.Main); Check($"a new life is asked for one of {_arming?.Choices.Count} weapons, and can't go on without one", _arming is { Take.Disabled: true, Choices.Count: 17 }); await Run(0.6f); Check("every card holds its words", Ui.Spilling(_arming!).Count == 0); await Save("first-weapon");
+        var life = Holding(null); Gear? got = null; Arm(life, false, () => got = life.Belongings!.Main); Check($"a new life is asked for one of {_arming?.Choices.Count} weapons, and can't go on without one", _arming is { Take.Disabled: true, Choices.Count: 15 }); Check("the button that takes it is on the screen", _arming!.Take.GetGlobalRect().End.Y < GetViewport().GetVisibleRect().Size.Y); await Run(0.6f); Check("every card holds its words", Ui.Spilling(_arming!).Count == 0); await Save("first-weapon");
         _arming!.Choices[2].EmitSignal(BaseButton.SignalName.Pressed); await Run(beat); _arming.Take.EmitSignal(BaseButton.SignalName.Pressed); await Run(beat); Check($"it wakes with a {got?.Kind} and a {life.Belongings?.Suit?.Kind}", _arming is null && got?.Kind == "spear" && life.Belongings!.Suit!.Kind == "jerkin");
         var slime = LifeEngine.Create(_content, _content.Races["slime"], 0); var went = false; Arm(slime, false, () => went = true); Check("a Slime isn't asked", _arming is null && went);
 

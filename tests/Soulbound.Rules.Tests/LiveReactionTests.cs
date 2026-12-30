@@ -6,7 +6,7 @@ public class LiveReactionTests
     private static ContentSet Content => TestData.Content;
 
     /// <summary>Creatures on a line: each stands so many meters along it.</summary>
-    private sealed class Line : Dictionary<Foe, double>, IGround
+    private sealed class Line : Dictionary<Foe, double>, IWhereabouts
     {
         public HashSet<Foe> Calm { get; } = [];
         public (double X, double Y, double Z) At(Foe foe) => (this[foe], 0, 0);

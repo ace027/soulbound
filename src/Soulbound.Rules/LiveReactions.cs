@@ -1,7 +1,7 @@
 namespace Soulbound.Rules;
 
 /// <summary>Where creatures stand. The rules never measure a distance themselves: the game, or a server's region, answers here.</summary>
-public interface IGround
+public interface IWhereabouts
 {
     (double X, double Y, double Z) At(Foe foe);
     /// <summary>The creatures within so many meters of a place that the player's magic may reach, the nearest first: whoever fights the player already or would attack them on sight. Never calm animals, townspeople, companions, or someone who gave up.</summary>
@@ -31,7 +31,7 @@ public sealed partial class LiveCombat
     private readonly Marks _myMarks = new();
 
     /// <summary>Where creatures stand. Without it a reaction reaches only the creature that was hit.</summary>
-    public IGround? Ground { get; set; }
+    public IWhereabouts? Ground { get; set; }
     /// <summary>A reaction came about on a foe, or on the player when the foe is null.</summary>
     public event Action<Foe?, string>? Reacted;
     /// <summary>A reaction hurt a foe at once.</summary>

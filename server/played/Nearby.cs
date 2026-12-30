@@ -4,7 +4,7 @@ using Soulbound.Rules;
 namespace Soulbound.Played;
 
 /// <summary>Tells a player's fight where creatures stood at the moment it has come to, so that a reaction or a spell can reach whoever is near.</summary>
-internal sealed class Nearby(PlayedRegion region, Fighter who) : IGround
+internal sealed class Nearby(PlayedRegion region, Fighter who) : IWhereabouts
 {
     public (double X, double Y, double Z) At(Foe foe)
     {

@@ -10,7 +10,7 @@ namespace Soulbound.Game;
 public partial class Main
 {
     /// <summary>Tells the rules where creatures stand.</summary>
-    private sealed class Around(Main game) : IGround
+    private sealed class Around(Main game) : IWhereabouts
     {
         public (double X, double Y, double Z) At(Foe foe) { var at = game._creatures.Find(c => c.Foe == foe)?.Position ?? game._player.Position; return (at.X, at.Y, at.Z); }
 
