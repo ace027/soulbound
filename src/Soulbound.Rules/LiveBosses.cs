@@ -14,7 +14,7 @@ public sealed partial class LiveCombat
     {
         if (!boss.Fights || Fallen || Untouchable || NothingHurts || Mirrors) return 0; Join(boss, attacks: true);
         var stats = LifeEngine.Derive(Life); var damage = Math.Min(BlowOf(boss, stats) * power * Life.DamageTakenFrom(boss.Made(false)), MostFrom(boss, null, stats)); TakenBy(boss, damage, stats);
-        Life.Hp = Math.Max(KeepsStanding(boss, damage) ? 1 : 0, Life.Hp - damage); _lastBlow = Time; _result.DamageTaken += damage; _result.HitBy.Add(boss.Def.Id); _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
+        var least = KeepsStanding(boss, damage) ? 1 : 0; if (least == 0 && OthersTake(boss, damage, stats)) damage = 0; Life.Hp = Math.Max(least, Life.Hp - damage); _lastBlow = Time; _result.DamageTaken += damage; _result.HitBy.Add(boss.Def.Id); _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         if (Fallen) Falls(boss); return damage;
     }
 

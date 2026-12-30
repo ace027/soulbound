@@ -22,7 +22,7 @@
       "groupSquare": 160, "heldAtHaven": 0.4, "held": 0.7, "weights": {"lesser": 1, "common": 1, "elite": 0.5, "champion": 0.1}, "swarm": [3, 4], "pack": [1, 2],
       "fromWay": 25, "strongFromWay": 60, "fromWalls": 150, "returnMinutes": {"lesser": 10, "common": 10, "elite": 20, "champion": 40}, "returnsUnseen": 60,
       "crowd": 4, "returnMinutesAtLeast": {"lesser": 3, "common": 3, "elite": 6, "champion": 12},
-      "findSquare": 145, "peacefulFind": 40, "seaFish": ["herring", "sea_bass"],
+      "findSquare": 145, "peacefulFind": 40, "seaFish": ["herring", "sea_bass"], "shore": {"always": ["sea_serpent"], "near": ["reef_crab"], "home": 8, "farthest": 25},
       "snares": {"creature": "goblin_raider", "least": 2, "count": [2, 3], "around": [5, 11], "apart": 4, "fromWay": 8},
       "aroundHome": [
         {"creature": "goblin_raider", "level": 1, "count": 1, "x": -10, "z": 0},

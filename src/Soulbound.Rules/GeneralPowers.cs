@@ -36,7 +36,7 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
     /// <summary>What a technique from the catalog does with this kind of weapon in hand. Null if this life doesn't have it, or it is none.</summary>
     public TechniquePlan? Technique(string id, string family) => Skills.FirstOrDefault(s => s.Id == id) is { } s ? GeneralSkills.Technique(_c, s, family, FavorsAll(family)) : null;
     /// <summary>What a spell from the catalog does and costs. Its price for this life is <see cref="Motes"/>.</summary>
-    public SpellPlan? Spell(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s && GeneralSkills.Spell(_c, s, s.Weave is { } w ? Woven(w, s.Tier) : null) is { } plan ? plan with { Stability = Stability(plan.Stability) } : null;
+    public SpellPlan? Spell(string id) => Skills.FirstOrDefault(s => s.Id == id) is { } s && GeneralSkills.Spell(_c, s, s.Weave is { } w ? Woven(w, s.Tier) : null, PureMost) is { } plan ? plan with { Stability = Stability(plan.Stability) } : null;
     /// <summary>Whether it holds what a skill needs.</summary>
     public static bool Holds(GeneralSkillDef s, string family, bool shield) => s.Holding switch { null => true, "shield" => shield, var need => need == family };
 

@@ -122,6 +122,8 @@ public sealed partial class LiveCombat
         if (k.Since(28)) KeepMagicGifts(k);
         if (k.Since(29)) KeepPeople(k);
         if (k.Since(31)) KeepSenseGifts(k);
+        if (k.Since(32)) KeepOaths(k);
+        if (k.Since(33)) KeepDeeds(k);
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)
@@ -202,7 +204,7 @@ public sealed partial class LiveCombat
         StopHandling(); StopEnchanting(); CurrentSwing = null; CurrentTechnique = null; Guarding = false; _taking = null; _gathering = _work = null; _foragedAt = null; _repairing = null; _workLeft = 0; _busyUntil = Math.Min(_busyUntil, Time);
         _foes.Clear(); _patches.Clear(); _trail = null; _trailUntil = 0; _trailAt = null; _trailMet = []; _result = new(); _later.Clear(); _wave = null; _cowed.Clear(); _stance = null; _ambushed = _windSpent = _instinctUsed = false; _bonusUsed.Clear(); Shared?.Clear();
         _ailing.Clear(); _shaken.Clear(); _watches.Clear(); _provoked.Clear(); _hurtAt.Clear(); _lost.Clear(); _gaveUp.Clear(); _wronged.Clear(); _snared.Clear(); _cameForMe.Clear(); _unwarned.Clear(); _taughtByTrap.Clear(); _lessons.Clear(); _unseen.Forget();
-        _lastStriker = _duel = _caught = _courted = _purse = null; Marked = null; _courting = null; _robbing = null; _pocket = null; Alarmed = false; GeneralAlone(); GiftsAlone(); foreach (var a in _own.Running.Values) { a.By = null; }
+        _lastStriker = _duel = _caught = _courted = _purse = null; Marked = null; _courting = null; _robbing = null; _pocket = null; Alarmed = false; GeneralAlone(); GiftsAlone(); DeedsAlone(); foreach (var a in _own.Running.Values) { a.By = null; }
     }
 
     /// <summary>Time went by outside the game while the player lay fallen. The hour in which they can be brought back is a real one, so it kept running. Nothing else did.</summary>
