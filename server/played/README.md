@@ -131,6 +131,7 @@ What real games walking over the whole land found, for whoever changes how a bod
 - **After a slow picture** several steps come at once, and all their time counts.
 - **A body has some width.** It rests on a railing while its middle is already past it.
 - **A body that runs downhill is drawn a little above the slope,** and may jump from there.
+- **A body that lands may jump again in the next frame,** from a rock its game never spoke of. So the game tells of a landing at once, and where that message is lost the server looks for the rim itself.
 - **One refusal must not lead to the next.** The game puts the body back a moment later than the server does, and until then its steps still come from the old place.
 - **What is solid must be the same on both sides.** The game says so with `FAIL` if it isn't. The crafting stations had been missing in the joined game.
 
