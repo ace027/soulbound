@@ -55,9 +55,10 @@ public sealed class UdpServer : IDisposable
 
     /// <param name="port">0 takes any free one.</param>
     /// <param name="souls">Who has an entry from the gate, and their souls. Null lets everybody in, unencrypted, with a new life that nobody keeps.</param>
-    public UdpServer(PlayedRegion region, int port, ISouls? souls = null)
+    /// <param name="world">The world this region is, see <see cref="Host{T}"/>.</param>
+    public UdpServer(PlayedRegion region, int port, ISouls? souls = null, HeldWorld? world = null)
     {
-        _doors = souls is null ? null : new(souls.Look); Region = region; Host = new Host<IPEndPoint>(region, Send, new Unguessable(), souls: souls); Quiet(_socket);
+        _doors = souls is null ? null : new(souls.Look); Region = region; Host = new Host<IPEndPoint>(region, Send, new Unguessable(), souls: souls, world: world); Quiet(_socket);
         _socket.Bind(new IPEndPoint(IPAddress.Loopback, port)); new Thread(Listen) { IsBackground = true, Name = "receive" }.Start();
     }
 
@@ -93,7 +94,7 @@ public sealed class UdpServer : IDisposable
         var took = new List<double>(); var late = new List<double>(); var length = Stopwatch.Frequency * PlayedRegion.Seconds; var start = Stopwatch.GetTimestamp() - (long)(Region.Steps * length); var sent = 0L; var since = 0;
         var slow = new List<(double Ms, double At, double Compiling, double Collecting, string Told)>(); var told = new List<Event>(); Region.Told += (_, e) => told.Add(e);
         double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency; double Time(long at) => (at - start) / (double)Stopwatch.Frequency;
-        while (goOn())
+        while (goOn() && !Host.WorldLost)
         {
             // The database is away, or too slow. What happens now could be lost, so nothing does.
             if (Host.Behind > Host<IPEndPoint>.MostBehind) { var stands = Stopwatch.GetTimestamp(); if (!StandsStill) Halted++; StandsStill = true; Host.Rest(); _doors?.Tend(); Thread.Sleep(10); start += Stopwatch.GetTimestamp() - stands; continue; }

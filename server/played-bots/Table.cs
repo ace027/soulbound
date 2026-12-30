@@ -126,7 +126,7 @@ public sealed class Table
     public void Restart()
     {
         var number = _servers++; Region = new PlayedRegion(_content, _map, _seed + (ulong)number * 1000) { Also = _also }; _began = Now; _truth.Clear(); _arrived.Clear();
-        Host = new Host<int>(Region, (to, bytes) => { if (number == _servers - 1) Post(false, to, bytes); }, new SavedLuck((_seed + (ulong)number * 1000) * 17 + 3), souls: _souls, time: Time);
+        Host = new Host<int>(Region, (to, bytes) => { if (number == _servers - 1) Post(false, to, bytes); }, new SavedLuck((_seed + (ulong)number * 1000) * 17 + 3), souls: _souls, time: Time, world: _souls?.TakeWorld("sunfields").Result);
     }
     private double _began;
 
