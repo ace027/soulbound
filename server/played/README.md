@@ -229,6 +229,7 @@ What isn't right yet:
 - **How many come** is settled when the bell rings: the number for one player, and 3 more for each further player in the town or near its north gate, at most 30. An elite leader comes along if one of them is at stage 3.
 - **The guards win without help.** They stand at their four posts. While no player who can stand is within 85 m of them, nothing is played out, and after 45 s it is over.
 - **Whoever did 20% of the health of one raider has defended the town.** Blows, stopped blows and dressed wounds count. It is kept by name, so somebody who leaves and comes back goes on with it, and somebody who isn't there at the end is thanked when they return. A life knows the last raid it was told of, so nobody is thanked twice.
+- **The deeds that forms ask for** count for each defender as they do alone. The gate was held alone by a player who never went farther from it than 20 m, with no other player that near since the raiders came, and who did at least 80% of what the Champion suffered.
 - **A raider that a guard brings down** is paid to those players who did 20% of all the damage to it, with that of the guards counted. If nobody did, nobody is paid.
 - **Dressing a wound** is a press (`QuestAct.Dress`) and takes a bandage.
 - **The raid quest** hangs on the board until today's raid is over. For whoever still holds it then and didn't defend the town, it can't be done any more.
@@ -244,11 +245,11 @@ What isn't right yet: a packet tells of at most 20 creatures, so of 30 raiders t
 
 What such a deed does to a life is in the rules (`Patrols.cs`, `Attacks.cs`, `Theft.cs`), for the server and the game played alone. The server says who stands where, who sees it, and whom else it concerns.
 
-- **Soldiers for a bounty** (`Patrols.cs`) come for one player. A friend's first blow at them does nothing but bring a warning to their screen. The second one counts: the same loss of standing, and no pay. `Justice.cs` holds the warnings. Healing whoever they fight is no crime.
+- **Soldiers for a bounty** (`Patrols.cs`) come for one player. A friend's first blow at them does nothing but bring a warning to their screen. The second one counts: the same loss of standing, and no pay. `Justice.cs` holds the warnings. Healing whoever they fight is no crime, and neither is standing in for them with Guardian's Vow: nobody comes after the one who took the blow.
 - **Attacks on people** (`Assaults.cs`): a body stands in for the person, so everybody sees the fight. It concerns only whoever struck them, and the same warning keeps others from striking by accident. Whoever can't fight runs to the nearest guard, around the houses (`Paths.cs`). Afterwards they walk back to their day.
 - **The guards** come for each player who is wanted. One guard goes for the nearest of them.
 - **A fine** is asked by a guard, and the player has 30 seconds to answer. Nobody strikes them meanwhile. No answer means outside the gate for a day, and walking more than 8 m off means going on.
-- **The dead are dead for everybody.** The world keeps who died and who takes their place. A life that comes later hears of it. Everybody who struck the person in that fight has killed them. Their last words can be heard by each player.
+- **The dead are dead for everybody.** The world keeps who died and who takes their place. A life that comes later hears of it. Everybody who struck the person in that fight has killed them, and so has everybody who struck a soldier, also as far as an oath not to kill goes. Their last words can be heard by each player.
 - **Theft** (`Thefts.cs`): each player can empty every basket, box and pocket for themselves, so nobody is too late. What a creature carries is there once, and it gives no coin afterwards. The server says who of the town sees a hand, by where they stand and which way they look. People look up at the nearest player who comes close, so a friend in front of them helps a thief behind them.
 - **Nothing Rare lies in any of these places.** If that changes, it has to be there once for everybody, as with plants. A test says so.
 
