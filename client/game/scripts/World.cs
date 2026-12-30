@@ -127,6 +127,8 @@ public partial class World : Node3D
 
     public static bool InTown(Vector3 p) => new Vector2(p.X, p.Z).DistanceTo(Land.Town) < Land.TownRadius - 3;
 
+    internal IEnumerable<(Vector3 At, float Reach)> Lamps => _town.Lamps;
+
     /// <summary>Out of doors it is dim at night, away from lamps and shrines.</summary>
     public bool Dim(Vector3 at) => Sky.Night && !_town.Lit(at) && Towns?.Lit(at) != true && !AtShrine(at) && !Shrines.Exists(s => s.DistanceTo(at) < 4);
 
@@ -344,7 +346,7 @@ public partial class World : Node3D
         var spots = new List<Vector3>();
         foreach (var f in Land.Fields)
         {
-            if (f.Crop != Land.Crop.Sunblooms) continue;
+            if (f.Crop != Soulbound.World.Patch.Crop.Sunblooms) continue;
             for (var x = -f.Size.X + 0.5f; x < f.Size.X; x += 0.62f) for (var z = -f.Size.Y + 0.5f; z < f.Size.Y; z += 1.15f) { var p = f.Out(x + _rng.RandfRange(-0.14f, 0.14f), z + _rng.RandfRange(-0.14f, 0.14f)); if (Land.RoadGap(p) > 2.6f) spots.Add(On(p.X, p.Y)); }
         }
         Vector2[] beds = [new(12, 9), new(-13, 12), new(18, 34), new(-16, 38), new(-30, -2), new(20, 52), new(-9, -16), new(-46, 16), new(34, 180), new(4, 186), new(-30, 152), new(96, 188), new(-120, 190), new(150, 60), new(-170, 100), new(60, -30)];
@@ -362,7 +364,7 @@ public partial class World : Node3D
     private void PlantRows()
     {
         var spots = new List<Vector3>();
-        foreach (var f in Land.Fields) if (f.Crop == Land.Crop.Rows) for (var x = -f.Size.X + 0.8f; x < f.Size.X; x += 1.5f) for (var z = -f.Size.Y + 0.6f; z < f.Size.Y; z += 0.85f) { var p = f.Out(x, z); spots.Add(On(p.X, p.Y)); }
+        foreach (var f in Land.Fields) if (f.Crop == Soulbound.World.Patch.Crop.Rows) for (var x = -f.Size.X + 0.8f; x < f.Size.X; x += 1.5f) for (var z = -f.Size.Y + 0.6f; z < f.Size.Y; z += 0.85f) { var p = f.Out(x, z); spots.Add(On(p.X, p.Y)); }
         Scatter(spots, [(Meshes.Cabbage(), Look.Of("leaves", ("base_color", new Color("8cc06a")), ("light_color", new Color("cfe79a")), ("deep_color", new Color("3f8a68")), ("sway", 0f)))], 30, 150, 1);
     }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Soulbound.Game;
@@ -92,8 +93,8 @@ public sealed partial class Town : Node3D
         Yard(Land.Farm, 0); Yard(Land.EastFarm, 180);
         foreach (var f in Land.Fields)
         {
-            if (f.Crop == Land.Crop.Rows) Put("scarecrow", f.Out(f.Size.X * 0.3f, -f.Size.Y * 0.2f), _rng.RandfRange(0, 360));
-            if (f.Crop != Land.Crop.Wheat) continue;
+            if (f.Crop == Soulbound.World.Patch.Crop.Rows) Put("scarecrow", f.Out(f.Size.X * 0.3f, -f.Size.Y * 0.2f), _rng.RandfRange(0, 360));
+            if (f.Crop != Soulbound.World.Patch.Crop.Wheat) continue;
             // Fences along two sides with a way in, bales on the stubble at the corners.
             var turn = -Mathf.RadToDeg(f.Turn);
             for (var x = -f.Size.X + 2; x < f.Size.X; x += 4) if (Math.Abs(x) > 3) { Fence(f.Out(x, -f.Size.Y - 1.6f), turn); }
@@ -115,6 +116,8 @@ public sealed partial class Town : Node3D
 
     /// <summary>Whether a lamp burns near enough to stand in its light.</summary>
     public bool Lit(Vector3 at) => _lamps.Exists(l => l.Light.Visible && l.Light.GlobalPosition.DistanceTo(at) < l.Light.OmniRange * 0.8f);
+    /// <summary>Every lamp, and how far away somebody still stands in its light.</summary>
+    internal IEnumerable<(Vector3 At, float Reach)> Lamps => _lamps.Select(l => (l.Light.GlobalPosition, l.Light.OmniRange * 0.8f));
 
     // ---- putting one thing down ------------------------------------------------------
 

@@ -17,6 +17,8 @@ public sealed class Outcomes
     public List<double> Lowest { get; } = [];
     public double Xp, Coin, Minutes, Bytes, NetworkSeconds;
     public List<string> Wrong { get; } = [];
+    /// <summary>What was wrong with the steps that were refused.</summary>
+    public Dictionary<string, int> Why { get; } = [];
 
     private int Of(params BlowOutcome[] which) => which.Sum(o => Blows.GetValueOrDefault(o));
     /// <summary>Of the blows that reached a player, the share that met a guard or a dodge at the right moment.</summary>
@@ -25,7 +27,7 @@ public sealed class Outcomes
     public void Add(Outcomes t)
     {
         Fights += t.Fights; Won += t.Won; Fell += t.Fell; Compared += t.Compared; Different += t.Different; RefusedPresses += t.RefusedPresses; RefusedSteps += t.RefusedSteps; Presses += t.Presses; foreach (var (o, n) in t.Blows) Blows[o] = Blows.GetValueOrDefault(o) + n;
-        Seconds.AddRange(t.Seconds); Lowest.AddRange(t.Lowest); Xp += t.Xp; Coin += t.Coin; Minutes += t.Minutes; Bytes += t.Bytes; NetworkSeconds += t.NetworkSeconds; Wrong.AddRange(t.Wrong);
+        Seconds.AddRange(t.Seconds); Lowest.AddRange(t.Lowest); Xp += t.Xp; Coin += t.Coin; Minutes += t.Minutes; Bytes += t.Bytes; NetworkSeconds += t.NetworkSeconds; Wrong.AddRange(t.Wrong); foreach (var (why, n) in t.Why) Why[why] = Why.GetValueOrDefault(why) + n;
     }
 }
 
@@ -56,7 +58,7 @@ public static class Trials
         });
         var ended = region.Now; tally.Bytes = table.Host.SentBytes; tally.NetworkSeconds = ended * players; table.Settle();
         if (region.Beasts.TrueForAll(b => !b.Solid)) { tally.Won = 1; tally.Seconds.Add(ended - began!.Value); tally.Lowest.Add(lowest * 100); }
-        tally.Fell = region.Fighters.Count(f => f.Fight.Fallen); tally.Minutes = (ended - (began ?? ended)) / 60 * players; tally.Compared = table.Compared; tally.Different = table.Different; tally.RefusedPresses = region.RefusedPresses.Values.Sum(); tally.RefusedSteps = region.RefusedSteps;
+        tally.Fell = region.Fighters.Count(f => f.Fight.Fallen); tally.Minutes = (ended - (began ?? ended)) / 60 * players; tally.Compared = table.Compared; tally.Different = table.Different; tally.RefusedPresses = region.RefusedPresses.Values.Sum(); tally.RefusedSteps = region.RefusedSteps; foreach (var (why, n) in region.RefusedWhy) tally.Why[why] = n;
         tally.Presses = region.Fighters.Sum(f => f.LastInput);
         foreach (var seat in table.Seats) foreach (var (o, n) in seat.Blows) tally.Blows[o] = tally.Blows.GetValueOrDefault(o) + n;
         foreach (var l in region.Journal.Lines.Where(l => l.What == What.Over)) { tally.Xp += l.A; tally.Coin += l.B; }
@@ -127,6 +129,7 @@ public static class Trials
         s.Append("## Timed guards and dodges\n\nThe share of blows that met a guard or a dodge at the right moment, two players, all fights of a seed together.\n\n| Test player | Delay | Timed | Against no network | Presses refused | Steps refused |\n|---|---|---|---|---|---|\n");
         foreach (var (name, all) in new[] { ("usual", sloppy), ("good", sharp) })
             foreach (var (d, t) in all) { var sum = Sum(t.SelectMany(x => x)); s.Append($"| {name} | {N(d, "0")} ms | {Range(Timed(t))}% | {(d == 0 ? "" : Range(Less(t, all[0])) + " points")} | {sum.RefusedPresses} of {sum.Presses} | {sum.RefusedSteps} |\n"); }
+        if (every.Why.Count > 0) s.Append($"\nSteps refused in all fights: {string.Join(", ", every.Why.OrderByDescending(w => w.Value).Select(w => $"{w.Value} {w.Key}"))}.\n");
         s.Append("\nIn a fight the rhythm of the test player's own swings also decides which guards come too late, and a different delay shifts that rhythm. So here is the same test player for two minutes at a time, only guarding and dodging the Knight:\n\n| Delay | Timed | Against no network |\n|---|---|---|\n");
         double[] Drills(double ms) { var v = new double[seeds.Count]; Parallel.For(0, v.Length, i => { var sum = new Outcomes(); for (var n = 0; n < times; n++) sum.Add(Drill(content, map, Network.Of(ms), (ulong)(seeds[i] * 1000 + n))); v[i] = sum.Timed; }); return v; }
         var still = Drills(0); foreach (var d in delays) { var v = d == 0 ? still : Drills(d); s.Append($"| {N(d, "0")} ms | {Range(v)}% | {(d == 0 ? "" : Range(v.Zip(still, (x, y) => x - y)) + " points")} |\n"); }

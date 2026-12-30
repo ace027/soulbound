@@ -236,6 +236,8 @@ public sealed class ContentSet
     public required RaceSkillSet RaceSkills { get; init; }
     /// <summary>What the general skills do that the game doesn't have yet.</summary>
     public required GeneralSkillSet GeneralSkills { get; init; }
+    /// <summary>What the checks for new skills go by.</summary>
+    public required GauntletSet Gauntlet { get; init; }
 
     private UnlockIndex? _unlockIndex;
     /// <summary>The skill rules, indexed by what they read. Rebuilt when skills are added; to change the rule of an existing skill, load a new content set.</summary>
@@ -299,6 +301,7 @@ public sealed class ContentSet
         var golems = Read<GolemSet>("golems.json", f => f.SchemaVersion);
         var raceSkills = Read<RaceSkillSet>("race-skills.json", f => f.SchemaVersion);
         var generalSkills = Read<GeneralSkillSet>("general-skills.json", f => f.SchemaVersion);
+        var gauntlet = Read<GauntletSet>("gauntlet.json", f => f.SchemaVersion);
         return new ContentSet
         {
             Config = config, RecipeDefs = items.Recipes,
@@ -327,6 +330,7 @@ public sealed class ContentSet
             Golems = golems,
             RaceSkills = raceSkills,
             GeneralSkills = generalSkills,
+            Gauntlet = gauntlet,
         };
     }
 
@@ -388,15 +392,15 @@ public static class ContentValidator
     public static readonly (int Number, string Name, string Status)[] Checks =
     [
         (1, "Schema", "enforced: known tiers, systems, tags, counters, skills, races, creatures and regions; every name has a string"),
-        (2, "Laws", "partly: spirits cannot be given Will techniques; rank gates and declared conflicts wait for a rank/conflict field"),
+        (2, "Laws", "partly: spirits cannot be given Will techniques; a recipe that takes a rank too high for its tier is a warning; opposed magic is halved in play, not refused"),
         (3, "Tags", "enforced: a magic skill's tags must contain its aspect or a compound of it"),
         (4, "Pricing", "enforced: power inside the tier budget; passives carry no power"),
         (5, "Uniqueness", "enforced: no two skills differ in fewer than 2 recipe parts (system, aspect, target, power, tags, effect, unlock rule)"),
         (6, "Unlock rule", "enforced: rules name real tags and counters; a tag nothing can produce is a warning"),
         (7, "Graph fit", "enforced: evolutions step up exactly one tier, no cycles, targets exist; skills with no link are a warning"),
-        (8, "Simulation", "not in the validator: the report's time-to-kill table and the bot run play that role"),
+        (8, "Simulation", "only told, never enforced: Gauntlet.Report measures every skill in the same practice fights"),
         (9, "Lore and naming", "partly: names exist and are unique; lore and tone need a human or the LLM"),
-        (10, "Interactions", "not yet: the Skill Interactions tab (stacking caps, loops) is a later phase"),
+        (10, "Interactions", "only told, never enforced: Gauntlet.Report tries every pair for loops, free use, endless control, unkillable users and the band"),
     ];
 
     public static List<string> Validate(ContentSet c) => Run(c).Errors;
@@ -424,6 +428,7 @@ public static class ContentValidator
         Soulbound.Rules.Golems.Check(c, errs);
         Soulbound.Rules.RaceSkills.Check(c, errs);
         Soulbound.Rules.GeneralSkills.Check(c, errs);
+        GauntletSet.Check(c, errs);
         return new ValidationResult(errs, warns);
     }
 
@@ -472,6 +477,9 @@ public static class ContentValidator
                         warns.Add($"skill {s.Id}: nothing in the starter data produces '{cl.Affinity}' affinity, so it cannot be earned yet");
         }
 
+        // 2 Laws: the rank its recipe takes against the one its tier may ask for. Only told, because people may have wanted it so.
+        foreach (var (s, rank) in Gauntlet.Ranks(c)) if (Tiers.Contains(s.Tier) && !Gauntlet.RankFits(c, s.Tier, rank)) warns.Add($"skill {s.Id}: its recipe takes rank {rank}, which is too much for the {s.Tier} tier");
+
         // 5 Uniqueness: near-identical = differs in fewer than 2 recipe parts
         var list = c.Skills.Values.ToList();
         string[] Parts(SkillDef s) =>
@@ -511,7 +519,7 @@ public static class ContentValidator
     }
 
     /// <summary>A spell's power and price follow from its weave (Magic tab), so the data can't say otherwise.</summary>
-    private static void CheckWeave(List<string> errs, SkillDef s, Weave w, ContentSet c)
+    internal static void CheckWeave(List<string> errs, SkillDef s, Weave w, ContentSet c)
     {
         var range = c.Config.Spec.Mana.WeaveCostMotes;
         if (!Weave.Anchors.ContainsKey(w.Shape)) { errs.Add($"skill {s.Id}: unknown shape '{w.Shape}'"); return; }

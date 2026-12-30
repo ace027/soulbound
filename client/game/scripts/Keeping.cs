@@ -23,4 +23,6 @@ internal static class Points
 {
     public static System.Numerics.Vector3 Plain(this Vector3 v) => new(v.X, v.Y, v.Z);
     public static Vector3 Seen(this System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
+    public static System.Numerics.Vector2 Plain(this Vector2 v) => new(v.X, v.Y);
+    public static Vector2 Seen(this System.Numerics.Vector2 v) => new(v.X, v.Y);
 }

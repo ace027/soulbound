@@ -150,13 +150,14 @@ public sealed class WillArts(LifeState life, SkillGrowth growth, WillRecord reco
     }
     public bool Unison => growth.Works(Rules.Hybrid.UnisonSkill);
 
-    /// <summary>A weave's stability in the hands of someone with so much Will. <paramref name="carried"/>: on a technique, where the soul doesn't pull two ways.</summary>
-    public double StabilityOf(Weave w, double willShare, double more = 0, bool carried = false)
+    /// <summary>A weave's stability in the hands of someone with so much Will. <paramref name="carried"/>: on a technique, where the soul doesn't pull two ways. <paramref name="steady"/>: the motes that a skill or a focus steadies (<see cref="GeneralPowers.SteadyMotes"/>). It doesn't add to what Unison does.</summary>
+    public double StabilityOf(Weave w, double willShare, double more = 0, bool carried = false, int steady = 0)
     {
         var h = Rules.Hybrid; var high = willShare > h.AboveWill; var rules = _c.Magic.Stability;
         if (high && Divided && !carried) more -= h.StabilityLost;
-        if (high && Unison) more += (w.MotesAbove(rules.HotAbove) - w.MotesAbove(rules.HotAbove + h.UnisonControl)) * rules.PerHotMote;
-        return _c.Magic.StabilityOf(w, more);
+        var held = _c.Magic.Steadies(w, steady);
+        if (high && Unison) held = Math.Max(held, (w.MotesAbove(rules.HotAbove) - w.MotesAbove(rules.HotAbove + h.UnisonControl)) * rules.PerHotMote);
+        return _c.Magic.StabilityOf(w, more + held);
     }
 
     /// <summary>A technique with a known weave on it. Null without the skill for it, or if the life doesn't hold the spell. In Unison they are worth half as much again. Only a <see cref="UnisonArt"/> goes above the Mythic budget. The hit leaves one mark and can set off one reaction.</summary>

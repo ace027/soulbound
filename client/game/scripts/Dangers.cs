@@ -17,6 +17,8 @@ public partial class Main
     };
     private Mark _spot = null!;
     private Vector3 _spotAt;
+    /// <summary>Where a server says it comes. Null when playing alone.</summary>
+    private Vector3? _toldSpot;
     private float _sweat;
     private string? _bring;
     private float _bringIn = BringEvery;
@@ -28,7 +30,7 @@ public partial class Main
         if (_fight.Dangers is not { } land) return;
         land.Announced += what =>
         {
-            _sweat = 0; if (what.Sudden) { _spotAt = _player.Position; LaySpot(); } _hud.Notice(what.Sudden ? "land.sudden_sign" : "land.creeping_sign", _content.Name("hazard", what.Id));
+            _sweat = 0; if (what.Sudden) { _spotAt = _toldSpot ?? _player.Position; LaySpot(); } _hud.Notice(what.Sudden ? "land.sudden_sign" : "land.creeping_sign", _content.Name("hazard", what.Id));
         };
         land.Struck += what => { _spot.Visible = false; if (what.Sudden) Strike(_spotAt, what.Id); };
         land.Avoided += what => { _spot.Visible = false; if (what.Sudden) Strike(_spotAt, what.Id); _hud.Notice(what.Sudden ? "land.missed" : "land.stopped", _content.Name("hazard", what.Id)); };

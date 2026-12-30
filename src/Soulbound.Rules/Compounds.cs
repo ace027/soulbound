@@ -33,6 +33,9 @@ public sealed class MagicSet
         return Math.Clamp(1 - w.MotesAbove(Stability.HotAbove) * Stability.PerHotMote - open * Stability.PerOpenBond - w.OpposedPairs * Stability.PerOpposedPair + more, 0, 1);
     }
 
+    /// <summary>The stability that Control gives back: motes one step above the safe energy, up to so many of them, cost none. Hotter ones cost what they always do. Of all that gives Control only the best counts.</summary>
+    public double Steadies(Weave w, int motes) => Math.Min(motes, w.MotesAbove(Stability.HotAbove) - w.MotesAbove(Stability.HotAbove + 1)) * Stability.PerHotMote;
+
     /// <summary>The affinity tags a weave feeds, and how much of an event's weight each one gets.</summary>
     public IReadOnlyDictionary<string, double> Feeds(Weave w)
     {

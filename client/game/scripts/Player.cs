@@ -86,8 +86,8 @@ public partial class Player : Actor
     /// <summary>What the server knows the spell or arrow by that just left the hand. Null when playing alone.</summary>
     internal int? Told { get; private set; }
     private int? Tell(Press what, Creature? to = null, string skill = "", Vector3 way = default) => Line?.Press(what, to is null ? Input.Nobody : Creatures.ToList().IndexOf(to), skill, new(way.X, way.Z));
-    /// <summary>A spell or an arrow leaves the hand, unless a wall is right before it.</summary>
-    private void LetFly(Vector3 way, bool clear) { Told = Tell(Press.Loose, _target, way: way); if (!clear && Told is { } number) Line!.Press(Press.Spent, to: new(number, 0)); }
+    /// <summary>A spell or an arrow leaves the hand.</summary>
+    private void LetFly(Vector3 way) => Told = Tell(Press.Loose, _target, way: way);
     /// <summary>The server spoke of this life again.</summary>
     internal void Take(LiveCombat fight) => _fight = fight;
 
@@ -252,7 +252,8 @@ public partial class Player : Actor
         else if (_grounded) { _top = floor; _floor = Mathf.Lerp(_floor, floor, 1 - Mathf.Exp(-22 * dt)); at.Y = _floor; }
         else
         {
-            _air -= Gravity * dt; at.Y = Position.Y + _air * dt; _top = Mathf.Max(_top, at.Y);
+            _air -= Gravity * dt; if (_air > 0 && Rays.Hit(this, at + Vector3.Up * 0.55f, at + Vector3.Up * (1.75f * Tall + _air * dt), out _, out _)) _air = 0;   // its head meets a bridge or a floor above
+            at.Y = Position.Y + _air * dt; _top = Mathf.Max(_top, at.Y);
             if (at.Y <= floor && _air < 0)
             {
                 at.Y = _floor = floor; var hurt = Down ? 0 : _fight.Land(_top - Math.Max(floor, World.Water(at)), Math.Max(0, Depth)); if (hurt > 0) { LetGo(); Fell?.Invoke(hurt); }
@@ -302,7 +303,7 @@ public partial class Player : Actor
         if (!_swingDone && _swingAge >= HitAt[_swing.Step] * length)
         {
             _swingDone = true; _guardShown = false; Show("swing2", 0.03f, 1.5f); var from = Position + Vector3.Up * 1.35f * Tall + Facing * 0.45f; var to = _target?.Middle ?? Ahead();
-            var clear = Clear(from); LetFly(to - from, clear); if (clear) Loosed?.Invoke(_swing, from, to - from, _target);   // never through a wall one stands against
+            var clear = Clear(from); LetFly(to - from); if (clear) Loosed?.Invoke(_swing, from, to - from, _target);   // never through a wall one stands against
         }
         if (_swingAge >= length) _swing = null;
         return move * Shuffle;
@@ -409,7 +410,7 @@ public partial class Player : Actor
             var from = Position + Vector3.Up * 1.2f * Tall + Facing * 0.45f; var to = _target?.Middle ?? Ahead();
             _cast = null; _busy = 0.32f; _guardShown = false; Show("swing2", 0.03f, 1.5f);
             // Someone standing against a wall must not throw through it.
-            var clear = Clear(from); LetFly(to - from, clear); if (clear) Cast?.Invoke(bolt, from, to - from, _target); else _effects.Ring(from, 0.9f, tint, 0.3f);
+            var clear = Clear(from); LetFly(to - from); if (clear) Cast?.Invoke(bolt, from, to - from, _target); else _effects.Ring(from, 0.9f, tint, 0.3f);
             return Vector3.Zero;
         }
         if (!_fight.Casting) { BreakOff(); return Vector3.Zero; }

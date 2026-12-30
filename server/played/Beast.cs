@@ -17,7 +17,7 @@ public sealed class Falling
 }
 
 /// <summary>
-/// A creature of the region. What it thinks and does is decided by its <see cref="Mind"/>, the same as in the game played alone. This is what a server adds: a body without looks on flat ground, where it stood a moment ago, and blows that wait for what each player was doing.
+/// A creature of the region. What it thinks and does is decided by its <see cref="Mind"/>, the same as in the game played alone. This is what a server adds: a body without looks, where it stood a moment ago, and blows that wait for what each player was doing.
 /// </summary>
 public sealed class Beast : IBody
 {
@@ -52,10 +52,12 @@ public sealed class Beast : IBody
 
     internal Beast(PlayedRegion region, int number, Kind kind, Vector2 home, ulong seed)
     {
-        _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, region.Map.Clear(home, 1).Up(), 0, seed);
+        _region = region; Number = number; Mind = new Mind(kind, region.Ground, this, region.Map.Land.On(region.Map.Clear(home, 1)), 0, seed);
     }
 
-    Vector3 IBody.At { get => At.Up(); set => At = value.Down(); }
+    /// <summary>Where its feet are.</summary>
+    public Vector3 Feet { get; private set; }
+    Vector3 IBody.At { get => Feet; set { Feet = value; At = value.Down(); } }
     float IBody.Yaw { get => Yaw; set => Yaw = value; }
     bool IBody.Shown { get; set; }
     void IBody.Begins(Move move) => BlowAt = _region.Now + move.WindUp + move.Impact;
@@ -78,6 +80,9 @@ public sealed class Beast : IBody
         return after.Place;
     }
 
+    /// <summary>The same in space.</summary>
+    internal Vector3 Stood(double at) => _region.Map.Land.On(Where(at));
+
     internal void Step(double now, float dt)
     {
         var was = At; Foe.Ailing?.Fade(_region.Content.Config.Spec.Status, now); Mind.Step(dt); Velocity = (At - was) / dt;
@@ -95,7 +100,7 @@ public sealed class Beast : IBody
     // ---- what is done to it ------------------------------------------------------------------
 
     /// <summary>A blow landed on it.</summary>
-    internal void Hurt(Fighter by, Vector2 from, int step, float push = 0) => Mind.Hurt(by, from.Up(), step, push);
+    internal void Hurt(Fighter by, Vector2 from, int step, float push = 0) => Mind.Hurt(by, _region.Map.Land.On(from), step, push);
 
     /// <summary>A guard at the right moment throws its blade back.</summary>
     internal void Parried(bool staggers, double at) { Mind.ThrownBack(staggers); if (staggers) { NextAttack += _region.Content.Config.Assumed.LiveCombat.StaggerSeconds; Stagger(at); } }
@@ -120,8 +125,8 @@ internal sealed class Ground(PlayedRegion region) : Around
     public override double Time => region.Now;
     public override IReadOnlyList<IRival> Rivals => region.Fighters;
     public override bool Exact => true;
-    public override float Height(float x, float z) => 0;
-    public override Vector3 Clear(Vector3 at, float radius) => region.Map.Clear(at.Down(), radius).Up();
+    public override float Height(float x, float z) => region.Map.Land.Height(x, z);
+    public override Vector3 Clear(Vector3 at, float radius) => region.Map.Clear(at.Down(), radius).Up() with { Y = at.Y };
     public override bool Safe(Vector3 at) => region.Map.Safe(at.Down());
     public override bool InTown(Vector3 at) => Vector2.Distance(at.Down(), region.Map.Town) < region.Map.TownRadius - 3;
     public override double NextBlow(Mind mind) => Of(mind).NextAttack;
