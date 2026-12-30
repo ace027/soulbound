@@ -10,7 +10,7 @@ namespace Soulbound.Accounts.Tests;
 /// <summary>From the gate into the played region, over this machine's real network.</summary>
 public class EnteringTests
 {
-    private static readonly ContentSet Content = PlayedRegion.Rules(Path.Combine(NameTests.Repository, "data"));
+    private static readonly ContentSet Content = ContentSet.Load(Path.Combine(NameTests.Repository, "data"));
 
     /// <summary>A region that runs by itself until the end of the test.</summary>
     private sealed class World : IAsyncDisposable

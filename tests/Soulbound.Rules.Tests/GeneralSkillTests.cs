@@ -25,8 +25,8 @@ public class GeneralSkillTests
     public void TheFileIsSound()
     {
         Assert.Empty(ContentValidator.Validate(C));
-        int[] fight = [9, 10, 13, 15, 16, 18, 22, 23, 26, 29, 30, 31, 36, 37, 39, 86, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 112, 134], magic = [33, 34, 43, 78, 81, 82, 83, 84, 85, 87, 88, 89, 107, 108, 109, 114, 135], wild = [41, 44, 45, 46, 47, 48, 49, 50, 73, 74, 75, 76, 77, 115, 116, 117, 118, 131], people = [62, 63, 64, 65, 66, 67, 69, 70, 79, 80, 119, 120, 122, 124, 125, 127, 128, 129, 130, 132], unique = [136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 166, 167, 169, 170, 171, 172, 173, 174, 175];
-        Assert.Equal([.. fight, .. magic, .. wild, .. people, .. unique], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
+        int[] fight = [9, 10, 13, 15, 16, 18, 22, 23, 26, 29, 30, 31, 36, 37, 39, 86, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 102, 103, 104, 105, 106, 112, 134], magic = [33, 34, 43, 78, 81, 82, 83, 84, 85, 87, 88, 89, 107, 108, 109, 114, 135], wild = [41, 44, 45, 46, 47, 48, 49, 50, 73, 74, 75, 76, 77, 115, 116, 117, 118, 131], people = [62, 63, 64, 65, 66, 67, 69, 70, 79, 80, 119, 120, 122, 124, 125, 127, 128, 129, 130, 132], unique = [136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 166, 167, 169, 170, 171, 172, 173, 174, 175], mythic = [176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190];
+        Assert.Equal([.. fight, .. magic, .. wild, .. people, .. unique, .. mythic], C.GeneralSkills.Skills.Select(s => s.Number!.Value));
         Assert.All(C.GeneralSkills.Skills, s => { Assert.NotEmpty(s.CatalogTags); Assert.Equal(s.Id, C.Text("skill", s.Id, "name").ToLowerInvariant().Replace(' ', '_').Replace("'", "")); });
         foreach (var s in C.GeneralSkills.Skills.Where(s => C.Skills.ContainsKey(s.Id) && s.Id != "scent_tracking"))   // the simulator reads another category and tag for that one
             { var built = C.Skills[s.Id]; Assert.Equal((s.Tier, s.Kind), (built.Tier, built.Category)); Assert.Equal(s.CatalogTags, built.Tags); }
@@ -604,5 +604,123 @@ public class GeneralSkillTests
     {
         var gold = With("golden_touch").Now; var pairs = (from a in C.Materials.Values from b in C.Materials.Values select (From: a, To: b, Takes: gold.Exchanges(a, b))).Where(x => x.Takes is not null).ToList(); Assert.NotEmpty(pairs);
         Assert.All(pairs, x => { Assert.Equal(3, x.Takes); Assert.True(Outfit.Price(C, x.To) <= 3 * Outfit.Price(C, x.From)); Assert.Equal(("common", "common"), (x.From.Grade, x.To.Grade)); Assert.NotEqual("crystal", x.To.Kind); Assert.Null(x.To.Use); }); Assert.Null(With().Now.Exchanges(pairs[0].From, pairs[0].To));
+    }
+
+    // ---- the Mythic tier -----------------------------------------------------------------------------------------------
+
+    private static void Tomorrow(One one) => one.Life.ClockMinutes += C.Config.Spec.Time.InGameDayRealMinutes;
+    private static Foe Down(string tier) { var foe = Someone(tier); foe.Hp = 0; return foe; }
+    private static Foe Undead(string tier) => Kind(x => x.Family == "undead" && x.Tier == tier && !x.IsBoss);
+
+    [Fact]
+    public void MythicSpells()
+    {
+        SpellPlan Plan(string id) => With(id).Now.Spell(id)!; double R(double x) => Math.Round(x, 1);
+        Assert.All(new[] { "inferno_sovereign", "abyssal_tide", "tempest_lord", "dawn_herald", "night_sovereign" }, id => { Assert.Equal((10, 36), (Plan(id).Motes, Def(id).Power)); Assert.Equal("mythic", Def(id).Tier); });
+        // Their own hot motes don't shake them, an open bond still does. Woven by hand they hold as badly as any.
+        Assert.Equal([1, 1, 1, 0.95, 0.95], new[] { "inferno_sovereign", "abyssal_tide", "tempest_lord", "dawn_herald", "night_sovereign" }.Select(id => Math.Round(Plan(id).Stability, 9))); Assert.Equal(0.46, C.Magic.StabilityOf(Def("tempest_lord").Weave!), 9);
+        var fire = Plan("inferno_sovereign"); Assert.Equal((10.8, "burn", 10.8), (R(fire.Each), Assert.Single(fire.Statuses).Status, R(fire.Statuses[0].Power))); var s = Def("inferno_sovereign");
+        Assert.True(GeneralSkills.Gathers(s, 20, false, false)); Assert.False(GeneralSkills.Gathers(s, 21, false, false)); Assert.False(GeneralSkills.Gathers(s, 1, ofAnotherPlayer: true, false)); Assert.False(GeneralSkills.Gathers(s, 1, false, ofTheLand: true)); Assert.False(GeneralSkills.Gathers(Def("witchfire"), 1, false, false));
+        // Pushing six meters costs a wave nine power.
+        var wave = Plan("abyssal_tide"); var tide = Def("abyssal_tide"); Assert.Equal((16.2, 20, 8, true), (R(wave.Each), tide.Line!.Meters, tide.Line.Width, tide.PutsOutFire)); Assert.Equal((6, 0, 0), (GeneralSkills.Pushes(tide, Someone()), GeneralSkills.Pushes(tide, Someone("champion")), GeneralSkills.Pushes(s, Someone()))); Assert.Equal(("slow", 0.0), GeneralSkills.Field(tide, Someone()));
+        var storm = Plan("tempest_lord"); Assert.Equal((21.6, 5, true), (R(storm.Each), storm.Strikes, storm.Skill.Follows)); Assert.Equal(21.6, R(Plan("dawn_herald").Each));
+    }
+
+    [Fact]
+    public void OnlyTheWeatherOfTomorrowIsAsked()
+    {
+        var one = With("tempest_lord"); Assert.Equal(0, one.Now.Forecasts(inFight: true)); Assert.Equal(1, one.Now.Forecasts(false)); Assert.Equal(0, one.Now.Forecasts(false)); Tomorrow(one); Assert.Equal(1, one.Now.Forecasts(false)); Assert.Equal(0, With().Now.Forecasts(false));
+    }
+
+    [Fact]
+    public void TheUndeadFleeFromTheDawn()
+    {
+        var s = Def("dawn_herald"); var b = s.Banishes!; Assert.True(GeneralSkills.Banishes(s, Undead("common"))); Assert.False(GeneralSkills.Banishes(s, Someone("champion"))); Assert.False(GeneralSkills.Banishes(s, Kind(x => x.Family == "beast"))); Assert.False(GeneralSkills.Banishes(Def("lightbringer"), Undead("common")));
+        Assert.All(C.Creatures.Values.Where(x => x.Family == "undead" && (x.IsBoss || x.Tier is "champion" or "calamity")), x => Assert.False(GeneralSkills.Banishes(s, new() { Def = x, Level = 1, Lf = 1, Hp = 1, MaxHp = 1 })));
+        Assert.Equal((3, 10), (b.FleeSeconds, b.Meters)); Assert.Equal(C.Config.Spec.Time.InGameDayRealMinutes / 24 * 60, b.Seconds, 9);
+    }
+
+    [Fact]
+    public void OfPacksThatAreCalledOneFightsAtATime()
+    {
+        var wolf = Born("wolf", ["packmaster", "wolf_sovereign"], "night_sovereign"); var r = Def("night_sovereign").Raises!; Assert.Equal((8, 2.4, 1.5, 30, 120), (r.Count, r.Power, r.Health, r.Seconds, r.WaitSeconds)); Assert.Equal(1.5, Def("night_sovereign").HelpersTake["light"]); Assert.Equal(0, wolf.Now.Spell("night_sovereign")!.Each);
+        Assert.Null(wolf.Now.Calls("night_sovereign")); Assert.Null(wolf.Now.Calls("night_sovereign")); Assert.Equal("night_sovereign", wolf.Now.Calls("sovereign_howl")); Assert.Equal("sovereign_howl", wolf.Now.Pack); Assert.Equal("sovereign_howl", wolf.Now.Calls("night_sovereign")); wolf.Now.PackLeaves(); Assert.Null(wolf.Now.Calls("sovereign_howl"));
+        // A spirit that is a companion was never called, and stays.
+        var bond = With("spirit_bond", "night_sovereign").Now; Assert.Null(bond.Calls("spirit_bond")); Assert.Null(bond.Pack);
+    }
+
+    [Fact]
+    public void AStepAcrossTheWorld()
+    {
+        var one = With("void_step"); Assert.Equal((30, 22), (Def("void_step").Blinks!.Meters, one.Now.Move("void_step")!.Cost)); double? Go(bool found = true, bool fights = false, double since = 10, bool hunted = false, bool dungeon = false) => one.Now.Journeys(found, fights, since, hunted, dungeon);
+        Assert.Equal(10, Go()); Assert.Null(Go(found: false)); Assert.Null(Go(fights: true)); Assert.Null(Go(since: 9)); Assert.Null(Go(hunted: true)); Assert.Null(Go(dungeon: true));
+        Assert.Equal(10, Go());   // a blow broke it off, so the day's use is still there
+        one.Now.Arrived(); Assert.Null(Go()); Tomorrow(one); Assert.Equal(10, Go()); Assert.Null(With("ghost_walk").Now.Journeys(true, false, 100, false, false));
+    }
+
+    [Fact]
+    public void NothingMovesAnAnchor()
+    {
+        var one = Grown("earthsong", "world_anchor").Now; Assert.True(one.Unmoved(true)); Assert.False(one.Unmoved(onGround: false)); Assert.False(one.Staggered(true)); Assert.True(one.Staggered(onGround: false)); Assert.True(one.Staggered(true, parried: true)); Assert.True(one.Staggered(true, guardBroken: true)); Assert.True(With().Now.Staggered(true)); Assert.True(one.Senses("moving", 30));
+        var s = Def("world_anchor"); Assert.Equal((8, 3, 30), (s.Earthworks!.Long, s.Earthworks.High, s.Earthworks.Seconds)); Assert.All(new[] { "wall", "ramp", "step" }, x => Assert.True(GeneralSkills.MayRaise(s, x, false, false, false))); Assert.False(GeneralSkills.MayRaise(s, "tower", false, false, false));
+        Assert.False(GeneralSkills.MayRaise(s, "wall", inTown: true, false, false)); Assert.False(GeneralSkills.MayRaise(s, "wall", false, onRoad: true, false)); Assert.False(GeneralSkills.MayRaise(s, "wall", false, false, shutsIn: true)); Assert.Equal(("motes", 10), (one.Move("world_anchor")!.Pays, one.Move("world_anchor")!.Cost));
+    }
+
+    [Fact]
+    public void ADeathlessBodyLosesNothing()
+    {
+        var one = With("deathless", "last_stand", "undying_will"); one.Growth.UsedUp["last_stand"] = new(10, "deathless"); one.Growth.UsedUp["undying_will"] = new(10, "deathless"); Assert.Equal(3, one.Now.Denies(false)); Assert.Null(one.Now.Denies(saved: true)); Assert.Null(one.Now.Holds(saved: true)); Assert.Empty(one.Race.Record.UsedOn); Assert.Null(With("last_stand").Now.Denies(false));
+    }
+
+    [Fact]
+    public void OnlyTheBrokenObey()
+    {
+        var one = With("tyrants_dominion").Now; var foe = Someone(); Assert.Equal(32, one.Move("tyrants_dominion")!.Cost); Assert.False(one.MayRule(foe, false, 5, 0)); foe.Hp = 2.9; Assert.True(one.MayRule(foe, false, 15, 2)); Assert.False(one.MayRule(foe, false, 16, 0)); Assert.False(one.MayRule(foe, false, 5, ruled: 3));
+        Assert.True(one.MayRule(Someone("elite"), afraid: true, 5, 0)); Assert.False(one.MayRule(Someone("champion"), true, 5, 0)); Assert.False(one.MayRule(Someone(gaveUp: true), true, 5, 0)); Assert.False(one.MayRule(Someone(person: "guard"), true, 5, 0)); Assert.Equal((10, true), (Def("tyrants_dominion").Puppets!.Seconds, Def("tyrants_dominion").ThenTheyFlee));
+    }
+
+    [Fact]
+    public void WhatAMawHasEatenStays()
+    {
+        var one = With("endless_maw", "ember_bolt"); Assert.Equal((0.1, 0.15), one.Now.Absorbs(Down("common"), false)); Assert.Equal((0.25, 0.15), one.Now.Absorbs(Down("champion"), false)); Assert.Equal((0.05, 0.1), With("devourer").Now.Absorbs(Down("champion"), false)); Assert.Null(one.Now.Absorbs(Down("common"), usedUp: true)); Assert.Null(one.Now.Absorbs(Someone(), false)); Assert.Null(With().Now.Absorbs(Down("common"), false));
+        // Any skill falls asleep when nobody uses it for long.
+        void Waits(One x) { x.Life.ClockMinutes += LifeEngine.DormancyMinutes(x.Life) + 1; foreach (var id in new[] { "endless_maw", "devourer" }) LifeEngine.Touch(x.Life, id); }
+        Waits(one); Assert.False(one.Now.Works("ember_bolt")); one.Now.Absorbed("ember_bolt"); Assert.True(one.Now.Works("ember_bolt")); one.Growth.Asleep.Add("ember_bolt"); Assert.False(one.Now.Works("ember_bolt"));   // unless the player puts it to sleep
+        var small = With("devourer", "ember_bolt"); small.Now.Absorbed("ember_bolt"); Waits(small); Assert.False(small.Now.Works("ember_bolt"));
+    }
+
+    [Fact]
+    public void CopiesThatStayShareOneBudget()
+    {
+        var one = With("perfect_mimic").Now; Assert.Equal(22, one.Move("perfect_mimic")!.Cost); Assert.False(one.Keeps()); Assert.True(one.Copies("reapers_mark")); Assert.True(one.Keeps()); Assert.False(one.Keeps()); Assert.True(one.Copies("earthshaker")); Assert.True(one.Keeps());   // 22 and 14 are 36
+        Assert.True(one.Copies("power_strike")); Assert.False(one.Keeps()); Assert.False(one.LetsGo("earthshaker", inFight: true)); Assert.True(one.LetsGo("earthshaker", false)); Assert.True(one.Keeps()); one.FightEnds(); Assert.Equal(["power_strike", "reapers_mark"], one.Kept.Order()); Assert.False(one.Copies("saints_mercy")); Assert.False(one.Copies("mimic"));
+        var mimic = With("mimic").Now; Assert.True(mimic.Copies("power_strike")); Assert.False(mimic.Keeps()); Assert.Empty(mimic.Kept);
+    }
+
+    [Fact]
+    public void AFallenFriendComesBackOnceADay()
+    {
+        var one = With("saints_mercy"); var r = one.Now.Revives(59)!; Assert.Equal((3, 0.5), (r.Seconds, r.Health)); Assert.Null(one.Now.Revives(60)); Assert.NotNull(one.Now.Revives(1)); one.Now.Revived(); Assert.Null(one.Now.Revives(1)); Tomorrow(one); Assert.NotNull(one.Now.Revives(1)); Assert.Null(With("lifebinder").Now.Revives(1));
+    }
+
+    [Fact]
+    public void TenSecondsBackOnceADay()
+    {
+        var one = Grown("foresight", "fate_reader"); Assert.Null(one.Now.GoesBack(fallen: true, false)); Assert.Null(one.Now.GoesBack(false, crossed: true)); Assert.Equal(10, one.Now.GoesBack(false, false)); Assert.Null(one.Now.GoesBack(false, false)); Tomorrow(one); Assert.Equal(10, one.Now.GoesBack(false, false));
+        Assert.Equal(0, Def("fate_reader").BlowsShowSooner); Assert.Equal(With("foresight").Now.Skills.Single().BlowsShowSooner, one.Now.Skills.Max(s => s.BlowsShowSooner));   // Foresight's signs go on, and no longer than before
+    }
+
+    [Fact]
+    public void AMindThatIsFasterThanABlow()
+    {
+        var one = With("archive_mind").Now; Assert.True(one.Analyzes(0, 15)); Assert.False(one.Analyzes(0, 16)); Assert.False(With("analyze").Now.Analyzes(0, 5)); Assert.Equal((0.29, 0.2), (Math.Round(one.Reacts(0.2), 9), With().Now.Reacts(0.2))); Assert.Equal(C.Config.Spec.PowerBudgets.PassiveBonusCap["mythic"], Def("archive_mind").ReactsLonger);
+    }
+
+    [Fact]
+    public void OnlyWhatNoStallSellsIsForgedAtOnce()
+    {
+        var one = Grown("living_armory", "living_forge").Now; Assert.True(one.Anywhere(Crafting.Forge)); Assert.False(one.Anywhere(Crafting.Workbench)); Assert.Equal("unique", one.Craft("smithing"));
+        var all = C.Recipes.Values.ToList(); Assert.Contains(all, r => one.Minutes(r) == 0 && r.Minutes > 0); Assert.All(all, r => Assert.Equal(r.Station == Crafting.Forge && r.Grade is "epic" or "legendary" && r.Station == Crafting.Forge ? 0 : r.Minutes, one.Minutes(r))); Assert.All(all, r => Assert.Equal(r.Minutes, With("living_armory").Now.Minutes(r)));
+        Assert.All(all.Where(r => one.Minutes(r) == 0 && r.Minutes > 0), r => Assert.Contains(r.Takes, t => C.Materials[t.Item1].Grade is "epic" or "legendary"));
     }
 }

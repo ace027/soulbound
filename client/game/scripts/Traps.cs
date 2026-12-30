@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Soulbound.Played;
 using Soulbound.Rules;
 
 namespace Soulbound.Game;
@@ -31,6 +32,9 @@ public partial class Main
     private float TrapMeters => (float)_content.Config.Spec.Traps.Meters;
     internal IEnumerable<(LaidTrap Trap, bool Set)> RaidersTraps => _snares.Select(s => (s.Trap, s.Set));
 
+    /// <summary>Somebody else's: the raiders', or in a shared world another player's.</summary>
+    private IEnumerable<LaidTrap> Theirs => _link is { } link ? link.Traps.Values.Where(t => t.Owner != link.You).Select(t => t.Trap) : _snares.Where(s => s.Set).Select(s => s.Trap);
+
     private void BeginTraps()
     {
         foreach (var old in _trapLooks.Values) old.QueueFree(); _trapLooks.Clear(); _snares.Clear(); LooseTies(all: true);
@@ -42,16 +46,18 @@ public partial class Main
         }
         void Keep(Vector3 at, Creature[] owners) => _snares.Add(new RaidersSnare(new LaidTrap(Snare, at.X, at.Y, at.Z), owners));
         _player.Lays = LayTrapHere;
-        _fight.TrapLaid += (t, old) =>
-        {
-            _effects.Ring(Spot(t) + Vector3.Up * 0.15f, TrapMeters, Hud.Gold, 0.4f, 0);
-            _hud.Found([old is null ? Ui.Word(_content, "trap.laid", _content.Name("material", t.Material)) : Ui.Word(_content, "trap.oldest", _content.Name("material", t.Material), _content.Name("material", old.Material))]);
-        };
+        _fight.TrapLaid += OnLaid;
         _fight.TrapTaken += (t, left) =>
         {
             if (_snares.Find(s => s.Trap == t) is { } theirs) { theirs.Set = theirs.Due = false; theirs.Back = _world.Age + _world.Days.DayMinutes * 60; } var got = new Find(); got.Add(t.Material, 1);
             if (left.Empty) _hud.Found(Things.Lines(_content, got)); else { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, left))]); _piles.Lay(left, AtFeet()); }
         };
+    }
+
+    private void OnLaid(LaidTrap t, LaidTrap? old)
+    {
+        _effects.Ring(Spot(t) + Vector3.Up * 0.15f, TrapMeters, Hud.Gold, 0.4f, 0);
+        _hud.Found([old is null ? Ui.Word(_content, "trap.laid", _content.Name("material", t.Material)) : Ui.Word(_content, "trap.oldest", _content.Name("material", t.Material), _content.Name("material", old.Material))]);
     }
 
     /// <summary>Lay a trap one step ahead of the player, or at their feet if something stands there.</summary>
@@ -60,18 +66,18 @@ public partial class Main
         if (_fight.Riding) _fight.GetOff();
         var ahead = _player.Position + _player.Facing * 0.9f; var under = Dungeon.Under(ahead); var good = under ? _dungeon.Holds(ahead) : _world.Free(new Vector2(ahead.X, ahead.Z), 0.3f); var at = good ? ahead : _player.Position; at.Y = _world.Floor(at + Vector3.Up * 0.3f);
         if (!_player.Grounded || _fight.Deep || Mathf.Abs(at.Y - _player.Position.Y) > 0.7f) return ItemUse.NotNow;
-        var came = _fight.LayTrap(id, at.X, at.Y, at.Z); _trapAt = _player.Position; return came;
+        var came = _fight.LayTrap(id, at.X, at.Y, at.Z); _trapAt = _player.Position; if (came == ItemUse.Done) _link?.Press(Press.Lay, skill: id, to: new(at.X, at.Z)); return came;
     }
 
     /// <summary>One within reach that can be taken up: the player's own, or one of the raiders'.</summary>
     private (string Word, Action Use)? OfferTrap()
     {
         if (!_fight.AtPeace || _fight.Life.Belongings is null || _fight.Handling is not null) return null;
-        var theirs = _snares.Where(s => s.Set).Select(s => s.Trap); if (_fight.Traps.Concat(theirs).Where(t => Gap(t, _player.Position) < TrapReach && Mathf.Abs(Spot(t).Y - _player.Position.Y) < 1.5f).MinBy(t => Gap(t, _player.Position)) is not { } near) return null;
+        var theirs = _link is { } link ? link.Traps.Values.Where(t => t.Owner == Trapped.Raiders).Select(t => t.Trap) : Theirs; if (_fight.Traps.Concat(theirs).Where(t => Gap(t, _player.Position) < TrapReach && Mathf.Abs(Spot(t).Y - _player.Position.Y) < 1.5f).MinBy(t => Gap(t, _player.Position)) is not { } near) return null;
         _offered = _content.Name("material", near.Material);
         return (_fight.Traps.Contains(near) ? "trap.take" : "trap.take_theirs", () =>
         {
-            if (_fight.TakeTrap(near) != ItemUse.Done) return; var to = Spot(near) - _player.Position; if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z)); _trapAt = _player.Position;
+            if (_fight.TakeTrap(near) != ItemUse.Done) return; if (_link is { } line) line.Press(Press.Lift, line.Traps.First(t => t.Value.Trap == near).Key); var to = Spot(near) - _player.Position; if ((to with { Y = 0 }).Length() > 0.1f) _player.Place(_player.Position, Mathf.Atan2(to.X, to.Z)); _trapAt = _player.Position;
         });
     }
 
@@ -95,31 +101,36 @@ public partial class Main
         LooseTies(); ShowTraps();
     }
 
-    private void Caught(Creature c, LaidTrap t, double damage)
+    private void Caught(Creature c, LaidTrap t, double damage) { Closes(c, t, damage); if (c.Foe.Fights && !c.Angry) c.Provoke(); }
+
+    private void Snaps(LaidTrap t) => _effects.Ring(Spot(t) + Vector3.Up * 0.3f, 1.4f, Marks.Tint("bind"), 0.35f, 0);
+
+    private void Closes(Creature c, LaidTrap t, double damage)
     {
-        _effects.Ring(Spot(t) + Vector3.Up * 0.3f, 1.4f, Marks.Tint("bind"), 0.35f, 0); _effects.Sparks(Spot(t) + Vector3.Up * 0.2f, Vector3.Up, new Color("e6d3a8"), 14, 5); _effects.Word(c.Middle + Vector3.Up * (c.Bulk + 0.9f), _hud.Word("trap.caught"), Hud.Gold, 0.45f);
+        Snaps(t); _effects.Sparks(Spot(t) + Vector3.Up * 0.2f, Vector3.Up, new Color("e6d3a8"), 14, 5); _effects.Word(c.Middle + Vector3.Up * (c.Bulk + 0.9f), _hud.Word("trap.caught"), Hud.Gold, 0.45f);
         if (damage > 0) { c.Hurt(Spot(t), 0); _effects.Number(c.Middle + Vector3.Up * 0.5f, $"{Math.Max(1, damage):0}", Colors.White, 0.9f); }
-        if (c.Foe.Fights && !c.Angry) c.Provoke(); if (_fight.Moves(c.Foe) <= 0) Tie(c, c.Foe, Spot(t));
+        if (_fight.Moves(c.Foe) <= 0) Tie(c, () => c.Foe.Alive && _fight.Moves(c.Foe) <= 0, Spot(t));
     }
 
     private void StepIn(RaidersSnare s)
     {
-        s.Set = s.Due = false; if (_fight.Riding) _fight.GetOff(); if (!_fight.StepInto(s.Trap.Material)) return;
-        _effects.Ring(Spot(s.Trap) + Vector3.Up * 0.3f, 1.4f, Marks.Tint("bind"), 0.35f, 0); _effects.Shake = Math.Max(_effects.Shake, 0.4f); _hud.Notice("trap.mine"); _trapped++; Tie(_player, null, Spot(s.Trap));
+        s.Set = s.Due = false; if (_fight.Riding) _fight.GetOff(); if (!_fight.StepInto(s.Trap.Material)) return; Closes(s.Trap);
         foreach (var c in s.Owners) if (c.Solid && !c.Angry && c.Hostile && c.Position.DistanceTo(_player.Position) < 25) c.Provoke();
     }
+    /// <summary>It closes around the player.</summary>
+    private void Closes(LaidTrap t) { Snaps(t); _effects.Shake = Math.Max(_effects.Shake, 0.4f); _hud.Notice("trap.mine"); _trapped++; Tie(_player, () => _fight.Rooted, Spot(t)); }
     private int _trapped;
 
     // ---- what is seen ------------------------------------------------------------------------
 
     /// <summary>The rope pulled tight around whoever is caught, for as long as it holds. It says "you can't leave" at the very feet, without a word or a color.</summary>
-    private readonly List<(Node3D Rope, Foe? Whom)> _ties = [];
-    private void Tie(Actor who, Foe? foe, Vector3 at) { var rope = new Node3D(); AddChild(rope); rope.GlobalPosition = who.Position; Shapes.Tie(rope, foe is null ? 0.42f : ((Creature)who).Bulk * 0.8f, at - who.Position); _ties.Add((rope, foe)); }
-    private void LooseTies(bool all = false) { for (var i = _ties.Count - 1; i >= 0; i--) if (all || (_ties[i].Whom is { } foe ? !foe.Alive || _fight.Moves(foe) > 0 : !_fight.Rooted)) { _ties[i].Rope.QueueFree(); _ties.RemoveAt(i); } }
+    private readonly List<(Node3D Rope, Func<bool> Holds)> _ties = [];
+    private void Tie(Actor who, Func<bool> holds, Vector3 at) { var rope = new Node3D(); AddChild(rope); rope.GlobalPosition = who.Position; Shapes.Tie(rope, who is Creature c ? c.Bulk * 0.8f : 0.42f, at - who.Position); _ties.Add((rope, holds)); }
+    private void LooseTies(bool all = false) { for (var i = _ties.Count - 1; i >= 0; i--) if (all || !_ties[i].Holds()) { _ties[i].Rope.QueueFree(); _ties.RemoveAt(i); } }
 
     private void ShowTraps()
     {
-        var seen = (float)_content.Config.Spec.Traps.SeenMeters; var all = _fight.Traps.Select(t => (Trap: t, Theirs: false)).Concat(_snares.Where(s => s.Set).Select(s => (s.Trap, true))).ToList();
+        var seen = (float)_content.Config.Spec.Traps.SeenMeters; var all = _fight.Traps.Select(t => (Trap: t, Theirs: false)).Concat(Theirs.Select(t => (Trap: t, Theirs: true))).ToList();
         foreach (var gone in _trapLooks.Keys.Where(k => !all.Exists(a => a.Trap == k)).ToList()) { _trapLooks[gone].QueueFree(); _trapLooks.Remove(gone); }
         foreach (var (t, theirs) in all)
         {

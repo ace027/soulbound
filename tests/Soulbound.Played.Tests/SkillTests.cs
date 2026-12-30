@@ -20,7 +20,7 @@ public class SkillTests
     [InlineData("duelists_call", "")]
     public void ItLandsAndNobodyIsPutBack(string also, string lands)
     {
-        var table = new Table(Given.Content, Given.Boar.On(Given.Map), Network.Usual, 2, also); for (ulong i = 0; i < 2; i++) table.Sit($"Bot {i}", "human", 20 + i, false); table.Run(40);
+        var table = new Table(Given.Stubborn, Given.Boar.On(Given.Map), Network.Usual, 2, also); for (ulong i = 0; i < 2; i++) table.Sit($"Bot {i}", "human", 20 + i, false); table.Run(40);
         Assert.Equal(0, table.Different); Assert.All(table.Seats, s => { Assert.True(s.Hits.GetValueOrDefault(lands) >= 5, $"{lands} landed {s.Hits.GetValueOrDefault(lands)} times"); Assert.Equal(1, s.PlacedBack); Assert.InRange(s.Refused, 0, 2); });   // everybody is placed once, at the start
     }
 
@@ -81,6 +81,16 @@ public class SkillTests
         void Throws(string spell) { h.Press(Press.Skill, skill: spell); h.Pass(Woven); h.Press(Press.Loose, other: 0, to: new(0, 1)); }
         Throws("ember_bolt"); h.Pass(2, () => h.Boar.Foe.Marks?.Now(h.Region.Now) is not null); Assert.False(beside.Angry); Throws("gale_bolt"); h.Pass(2, () => { Keeps(); return beside.Foe.Ailing?.Running.ContainsKey("burn") == true; });
         Assert.Contains("burn", beside.Foe.Ailing!.Running.Keys); h.Pass(0.2); Assert.True(beside.Angry); Assert.Same(h.Who[0], beside.Target);
+    }
+
+    [Fact]
+    public void ASteamCloudHidesEverybodyFromWhoeverIsInIt()
+    {
+        var h = new Hands(2, 12, "ember_bolt", "tide_bolt"); h.Pass(0.2); var steam = false; h.Region.Told += (_, e) => steam |= e.Kind == EventKind.Said && e.Text == "steam";
+        void Throws(int who, string spell) { var to = h.Boar.At - h.Who[who].At; h.Press(Press.Skill, who, skill: spell); h.Pass(Woven); h.Press(Press.Loose, who, other: 0, to: to / to.Length()); }
+        Throws(0, "ember_bolt"); h.Pass(2, () => h.Boar.Foe.Marks?.Now(h.Region.Now) is not null); Assert.True(h.Boar.Angry); Throws(1, "tide_bolt"); h.Pass(2, () => steam); Assert.True(steam);
+        var from = h.Region.Now; Assert.All(h.Who, f => Assert.True(f.Fight.Blinded(h.Boar.Foe))); Assert.True(h.Boar.NextAttack > from + 1); var blows = h.Region.Journal.Lines.Count(l => l.What == What.Blow);
+        h.Pass(8, () => h.Region.Now >= h.Boar.NextAttack - 0.1); Assert.Equal(blows, h.Region.Journal.Lines.Count(l => l.What == What.Blow)); h.Pass(8); Assert.All(h.Who, f => Assert.False(f.Fight.Blinded(h.Boar.Foe)));
     }
 
     /// <summary>What the other player's game is told: whose mark it is doesn't matter, and neither does whose cloud.</summary>

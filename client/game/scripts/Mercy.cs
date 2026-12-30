@@ -8,7 +8,7 @@ namespace Soulbound.Game;
 /// <summary>Foes who give up, in the played game: who kneels or runs, and the key that lets them go. <see cref="LiveCombat.Spare"/> decides what that is worth.</summary>
 public partial class Main
 {
-    private const float MercyMeters = 3.5f;
+    private const float MercyMeters = Played.Fighter.MercyMeters;
     private Creature? _kneeling;
 
     private void BeginMercy()

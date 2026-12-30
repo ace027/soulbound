@@ -116,13 +116,13 @@ public static class Encounters
             var outcome = res.FinalHp / st.MaxHp < spec.Affinity.Risk.LowHpThreshold ? spec.Affinity.Outcome.NarrowEscape : spec.Affinity.Outcome.Success;
             var ev = LifeEngine.AddEvent(l, tags, spec.Affinity.Base["kill"], risk, Formulas.Context("defeat", foe.Def.Id, o.Region.Id), outcome, tierIdx + 1, parents);
 
-            if (foe.GaveUp && foe.Def.Surrenders) Karma.Heartless(l);
+            if (foe.GaveUp && foe.Def.Surrenders && !o.OthersWord.Contains(foe)) Karma.Heartless(l);
             sum.Xp += CreatureXp(foe) + ev.Xp;   // enemy XP, plus the event's own XP from every affinity event (Numbers tab)
         }
         // --- those who gave up and were let go: a fight won without a death (Numbers tab, Sparing and promises)
         foreach (var foe in res.Spared)
         {
-            sum.Spared++; if (foe.Empty) continue;
+            sum.Spared++; if (foe.Empty) continue; if (o.OthersWord.Contains(foe)) { sum.Xp += CreatureXp(foe); continue; }
             l.Bump(Counters.Spares); if (!o.Daytime) l.Bump(Counters.NightSpares);
             if (foe.Def.Surrenders) Karma.Kindness(l);
             var risk = Formulas.Risk(spec.Affinity.Risk, startHpFraction, pack.Count - 1, Math.Max(0, foe.Level - l.LifeLevel));

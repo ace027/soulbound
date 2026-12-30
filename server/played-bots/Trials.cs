@@ -35,7 +35,7 @@ public sealed class Outcomes
 public sealed record Bout(string Name, string Kind, int Count, string Race = "human")
 {
     public static readonly Bout[] All = [new("Dire Boar", "dire_boar", 1), new("3 Goblin Raiders", "goblin_raider", 3), new("2 Bandits", "bandit", 2), new("Knight", "knight", 1), new("Slayer", "slayer", 1, "goblin")];
-    public Map On(Map map) { var homes = map.Creatures.Where(c => c.Kind == Kind).Take(Count).ToArray(); return map with { Creatures = homes, Start = map.Clear(homes[0].At + new Vector2(0, -17), 1) }; }
+    public Map On(Map map) { var homes = map.Creatures.Where(c => c.Kind == Kind).Take(Count).ToArray(); return map with { Creatures = homes, Camps = [], Start = map.Clear(homes[0].At + new Vector2(0, -17), 1) }; }
 }
 
 /// <summary>Many fights over a made-up network, for the plan's rows 1, 3, 4 and 6, and the comparison of one player with two.</summary>
@@ -133,7 +133,7 @@ public static class Trials
         s.Append("\nIn a fight the rhythm of the test player's own swings also decides which guards come too late, and a different delay shifts that rhythm. So here is the same test player for two minutes at a time, only guarding and dodging the Knight:\n\n| Delay | Timed | Against no network |\n|---|---|---|\n");
         double[] Drills(double ms) { var v = new double[seeds.Count]; Parallel.For(0, v.Length, i => { var sum = new Outcomes(); for (var n = 0; n < times; n++) sum.Add(Drill(content, map, Network.Of(ms), (ulong)(seeds[i] * 1000 + n))); v[i] = sum.Timed; }); return v; }
         var still = Drills(0); foreach (var d in delays) { var v = d == 0 ? still : Drills(d); s.Append($"| {N(d, "0")} ms | {Range(v)}% | {(d == 0 ? "" : Range(v.Zip(still, (x, y) => x - y)) + " points")} |\n"); }
-        s.Append("\n## One player against two\n\nThe same creatures, at 40 ms. Reported only, nothing was tuned. Nobody gives up in either. Experience and coin are for each player and minute of fighting.\n\n| Fight | Players | Won | Falls | Seconds to win | Lowest health | Experience | Coin |\n|---|---|---|---|---|---|---|---|\n");
+        s.Append("\n## One player against two\n\nThe same creatures, at 40 ms. Reported only, nothing was tuned. Creatures give up, and the test players let three of four go. Experience and coin are for each player and minute of fighting.\n\n| Fight | Players | Won | Falls | Seconds to win | Lowest health | Experience | Coin |\n|---|---|---|---|---|---|---|---|\n");
         for (var b = 0; b < Bout.All.Length; b++)
             foreach (var (n, t) in new[] { (1, alone), (2, sloppy[40]) })
             {

@@ -36,6 +36,8 @@ public sealed partial class LiveCombat
     public event Action<Foe?, string>? Reacted;
     /// <summary>A reaction hurt a foe at once.</summary>
     public event Action<Foe, string, double>? Burst;
+    /// <summary>A cloud hides the player from a foe for so many seconds. Among several players it hides them all, and the region sees to that.</summary>
+    public event Action<Foe, double>? Clouded;
     /// <summary>The ground that reactions still hold.</summary>
     public IReadOnlyList<Patch> Patches => _patches;
 
@@ -98,7 +100,7 @@ public sealed partial class LiveCombat
     private void LosesSight(Foe who, double seconds)
     {
         var held = (who.Ailing ??= new()).Control(Status, seconds, FoesTime, Status.ControlOnTier.GetValueOrDefault(who.Def.Tier, 1)); _ailing[who] = who.Ailing; if (held <= 0) return;
-        _lost[who] = Math.Max(_lost.GetValueOrDefault(who), Time + held); who.NextAttack = Math.Max(who.NextAttack, Time + held);
+        _lost[who] = Math.Max(_lost.GetValueOrDefault(who), Time + held); who.NextAttack = Math.Max(who.NextAttack, Time + held); Clouded?.Invoke(who, held);
     }
 
     private void AdvanceReactions()

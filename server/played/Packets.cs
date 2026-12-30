@@ -78,26 +78,28 @@ public static class Suffering
 /// <summary>What only this player is told in every packet: the last press the server has dealt with, and what their own fight knows.</summary>
 /// <param name="Fighting">One bit for each creature of the player's fight.</param>
 /// <param name="Striker">The creature that struck them last, or -1.</param>
+/// <param name="Answers">One bit for each creature that kneels and waits for this player's word.</param>
 /// <param name="Ails">What they suffer from, for how many seconds still, and from which creature, or -1. Null for nothing.</param>
-public readonly record struct Own(int LastInput, float Will, byte Potions, uint Fighting, float Motes = 0, float Cry = 0, float Shield = 0, float Ward = 0, float Borrowed = 0, byte Momentum = 0, sbyte Striker = -1, (byte Effect, float Seconds, sbyte By)[]? Ails = null)
+public readonly record struct Own(int LastInput, float Will, byte Potions, uint Fighting, float Motes = 0, float Cry = 0, float Shield = 0, float Ward = 0, float Borrowed = 0, byte Momentum = 0, sbyte Striker = -1, (byte Effect, float Seconds, sbyte By)[]? Ails = null, uint Answers = 0)
 {
     public static Own Of(PlayedRegion region, Fighter f)
     {
-        var w = f.Fight.Within; var fighting = 0u; sbyte Number(Foe? foe) => (sbyte)(foe is null ? -1 : region.Beasts.FindIndex(b => b.Foe == foe)); foreach (var b in region.Beasts) if (f.Fight.Foes.Contains(b.Foe)) fighting |= 1u << b.Number;
-        return new(f.LastInput, (float)w.Will, (byte)Math.Min(255, f.Potions), fighting, (float)w.Motes, (float)w.Cry, (float)w.Shield, (float)w.Ward, (float)w.Borrowed, (byte)w.Momentum, Number(w.Striker), w.Ails.Count == 0 ? null : [.. w.Ails.Select(a => (Suffering.Place(region.Content, a.Effect), (float)a.Seconds, Number(a.By)))]);
+        var w = f.Fight.Within; var fighting = 0u; var answers = 0u; sbyte Number(Foe? foe) => (sbyte)(foe is null ? -1 : region.Beasts.FindIndex(b => b.Foe == foe)); foreach (var b in region.Beasts) { if (f.Fight.Foes.Contains(b.Foe)) fighting |= 1u << b.Number; if (f.Fight.Surrendered(b.Foe)) answers |= 1u << b.Number; }
+        return new(f.LastInput, (float)w.Will, (byte)Math.Min(255, f.Potions), fighting, (float)w.Motes, (float)w.Cry, (float)w.Shield, (float)w.Ward, (float)w.Borrowed, (byte)w.Momentum, Number(w.Striker), w.Ails.Count == 0 ? null : [.. w.Ails.Select(a => (Suffering.Place(region.Content, a.Effect), (float)a.Seconds, Number(a.By)))], answers);
     }
 
+    private const int Asked = 16;
     internal void Put(BinaryWriter w)
     {
         w.Write(LastInput); w.Write(Will); w.Write(Potions); w.Write(Fighting); w.Write(Motes); w.Write(Momentum); w.Write(Striker);
         // Most of the time none of these is running.
-        float[] rare = [Cry, Shield, Ward, Borrowed]; var has = 0; for (var i = 0; i < rare.Length; i++) if (rare[i] > 0) has |= 1 << i; w.Write((byte)has); foreach (var v in rare) if (v > 0) w.Write(v);
+        float[] rare = [Cry, Shield, Ward, Borrowed]; var has = 0; for (var i = 0; i < rare.Length; i++) if (rare[i] > 0) has |= 1 << i; if (Answers != 0) has |= Asked; w.Write((byte)has); foreach (var v in rare) if (v > 0) w.Write(v); if (Answers != 0) w.Write(Answers);
         w.Write((byte)(Ails?.Length ?? 0)); foreach (var (effect, seconds, by) in Ails ?? []) { w.Write(effect); w.Write(seconds); w.Write(by); }
     }
     internal static Own Read(BinaryReader r)
     {
         var own = new Own(r.ReadInt32(), r.ReadSingle(), r.ReadByte(), r.ReadUInt32(), r.ReadSingle()) { Momentum = r.ReadByte(), Striker = r.ReadSByte() }; var has = r.ReadByte(); float Rare(int i) => (has >> i & 1) != 0 ? r.ReadSingle() : 0;
-        own = own with { Cry = Rare(0), Shield = Rare(1), Ward = Rare(2), Borrowed = Rare(3) }; int n = r.ReadByte(); if (n == 0) return own;
+        own = own with { Cry = Rare(0), Shield = Rare(1), Ward = Rare(2), Borrowed = Rare(3) }; if ((has & Asked) != 0) own = own with { Answers = r.ReadUInt32() }; int n = r.ReadByte(); if (n == 0) return own;
         var ails = new (byte, float, sbyte)[n]; for (var i = 0; i < n; i++) ails[i] = (r.ReadByte(), r.ReadSingle(), r.ReadSByte()); return own with { Ails = ails };
     }
 }
@@ -105,7 +107,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, uint 
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 4;
+    public const byte Format = 5;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
@@ -134,8 +136,8 @@ public static class Packets
         w.Write(key); w.Write(number); w.Write(lastEvent); w.Write(moved); w.Write(now.At); Put(w, now.Place); w.Write(now.Yaw); w.Write(now.Height); var n = Math.Min(MostPresses, presses.Count); w.Write((byte)n);
         for (var i = 0; i < n; i++) { var p = presses[i]; w.Write(p.Number); w.Write((byte)p.What); w.Write(p.At); w.Write(p.Other); if (Named(p.What)) w.Write(p.Skill); if (Placed(p.What)) Put(w, p.To); }
     });
-    private static bool Named(Press what) => what is Press.Skill or Press.Take;
-    private static bool Placed(Press what) => what is Press.Loose or Press.Gift;
+    private static bool Named(Press what) => what is Press.Skill or Press.Take or Press.Lay;
+    private static bool Placed(Press what) => what is Press.Loose or Press.Gift or Press.Lay;
     public static (uint Number, int LastEvent, int Moved, Spot Now, Input[] Presses) ReadPlay(BinaryReader r)
     {
         var number = r.ReadUInt32(); var last = r.ReadInt32(); var moved = r.ReadInt32(); var now = new Spot(r.ReadDouble(), Pair(r), r.ReadSingle(), r.ReadSingle()); int n = r.ReadByte(); if (n > MostPresses) throw new FormatException();

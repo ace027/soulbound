@@ -142,7 +142,7 @@ public sealed partial class LiveCombat
         if (physical && IsSpirit(foe)) damage *= Formulas.SpiritBandFor(Spec.Spirit, foe.Manifestation).PhysicalTaken;
         if (foe.Def.Terror && !LifeEngine.IsActive(Life, "fear_resistance")) damage *= Assumed.FearDamageMultiplier;
         damage *= Titles.DamageMultiplier(Life, foe) * GiftDamageTo(foe) * MoraleDealt * _own.Deals(Status) * (physical ? SkillDamage() : 1);
-        if (JustGaveUp(foe)) return 0;
+        if (JustGaveUp(foe) || OthersDecide(foe)) return 0;
         if (!lingers) damage *= Critical(foe, critical);
         if (!lingers) DoesHarm();
         foe.Hp -= damage; Remembers(foe); Wake(foe);
@@ -287,7 +287,7 @@ public sealed partial class LiveCombat
 
         var standing = _foes.Count(f => f.Alive);
         var fighting = _foes.Count(f => f.Fights); if (fighting > 1) GainWill(Math.Min(fighting - 1, Spec.Will.ExtraFoeCap) * Spec.Will.ExtraFoePerSecond * seconds);
-        if (InFight && Shared?.Waits(_foes) != true && (standing == 0 && !Hurting || Fallen || Time - Math.Max(_lastBlow, _fightStart) >= Live.LeaveFightSeconds)) return EndFight();
+        if (InFight && Shared?.Waits(_foes, Fallen) != true && (standing == 0 && !Hurting || Fallen || Time - Math.Max(_lastBlow, _fightStart) >= Live.LeaveFightSeconds)) return EndFight();
         if (InFight || Fallen || Borrowing) return null;
 
         if (Time - _lastBlow > Spec.Will.OutOfCombatDrainDelaySeconds) Will = Math.Max(0, Will - Spec.Will.OutOfCombatDrainPerSecond * seconds);
@@ -307,7 +307,7 @@ public sealed partial class LiveCombat
         _result.Fled = !Fallen && !_result.Won;
         CountEscape();
         var level = Life.LifeLevel;
-        var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1 }, _startHpFraction, _rng);
+        var summary = pack.Count == 0 ? new EncounterSummary() : Encounters.Apply(_c, Life, _result, pack, new FightOptions { Region = Region, Ambushed = _ambushed, Daytime = AtNight?.Invoke() != true, PartySize = Shared?.Players ?? 1, OthersWord = Shared?.OthersWord ?? [] }, _startHpFraction, _rng);
         if (_result.Died) Life.Hp = 0;   // what a Slime absorbed along the way doesn't bring it back
         summary.NewTitles.AddRange(Titles.AfterFight(Life, _result.Killed, level));
         LearnFromTraps(summary); CountFight(); Spoils(summary); Settle(); BeastsAfterFight();

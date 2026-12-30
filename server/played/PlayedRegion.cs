@@ -3,7 +3,7 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land }
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
@@ -43,9 +43,13 @@ public sealed class PlayedRegion
     public ContentSet Content { get; }
     public Map Map { get; }
     internal Ground Ground { get; }
+    /// <summary>The traps in the ground, everybody's.</summary>
+    public Snares Snares { get; }
     private readonly WorldClock _clock;
     /// <summary>The same hour the players' games show.</summary>
     public bool Night => _clock.At(Now).Night;
+    /// <summary>Real minutes in a day of the world.</summary>
+    internal double DayMinutes => Content.Config.Assumed.LiveWorld.DayMinutes;
     /// <summary>Whether it is dark there: at night, away from lamps and the shrine.</summary>
     internal bool Dim(Vector3 at) => Night && Vector3.Distance(at, Map.Land.On(default)) >= 4 && !Array.Exists(Map.Lamps, l => Vector3.Distance(at, new(l.X, l.Y, l.Z)) < l.W);
     public double Now => _steps * Seconds;
@@ -67,10 +71,8 @@ public sealed class PlayedRegion
         Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         Mind[] minds = [.. Beasts.Select(b => b.Mind)]; foreach (var m in minds) { m.Others = minds; m.Reset(); }
+        Snares = new(this);
     }
-
-    /// <summary>The game's rules, but nobody gives up. With two players it isn't settled whose word counts then, so this test leaves it out.</summary>
-    public static ContentSet Rules(string dataFolder) { var c = ContentSet.Load(dataFolder); foreach (var d in c.Creatures.Values) d.GivesUp = null; return c; }
 
     /// <summary>A new life like the one the game's "--trained" start gives: Parry, Power Strike, Battle Cry and the level that takes, and one Revival potion, so that two can help each other up.</summary>
     public const string Revival = "revival_potion";
@@ -94,7 +96,7 @@ public sealed class PlayedRegion
     public Fighter Join(string name, LifeState life, Vector2? at = null)
     {
         var seed = _seed * 7919 + (ulong)Fighters.Count * 104729; var fight = new LiveCombat(Content, life, _place, new SavedLuck(seed + 1), new SavedLuck(seed + 2), new SavedLuck(seed + 3)) { Shared = new SharedFight() };
-        var f = new Fighter(this, Fighters.Count, name, fight, at ?? Map.Start + new Vector2(1.5f * Fighters.Count, 0)); fight.Ground = new Nearby(this, f); Fighters.Add(f); return f;
+        var f = new Fighter(this, Fighters.Count, name, fight, at ?? Map.Start + new Vector2(1.5f * Fighters.Count, 0)); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f); Fighters.Add(f); return f;
     }
 
     public void Step()
@@ -102,6 +104,8 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
+        Snares.Step();
+        StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Leaves(AdriftSeconds)) f.Leave();
     }
@@ -126,8 +130,9 @@ public sealed class PlayedRegion
     internal void Wounded(Beast b, Fighter by, double damage)
     {
         _wounds[(b, by)] = _wounds.GetValueOrDefault((b, by)) + damage; b.Mind.Dealt(by, damage); Journal.Add(new(Now, What.Hurt, b.Number, b.Turn, by.Number, damage));
-        if (b.Foe.Alive || b.Mood == Mood.Dead) return;
-        b.Mind.Dies(); Pay(b);
+        if (b.Foe.Alive) { if (b.Foe.GaveUp) GivesUp(b, by); return; }
+        if (b.Mood == Mood.Dead) return;
+        b.Mind.Dies(); Pay(b); Settled(b);
     }
 
     /// <summary>
@@ -136,10 +141,15 @@ public sealed class PlayedRegion
     /// </summary>
     private void Pay(Beast b)
     {
-        var hurt = Fighters.Select(f => (Who: f, Damage: _wounds.GetValueOrDefault((b, f)))).Where(h => h.Damage > 0).ToList(); var all = hurt.Sum(h => h.Damage); var share = Content.Config.Spec.DefeatCondition.MinDamageShare;
+        var left = Loot.From(Content, b.Foe.Def, _loot); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
+        Share(b, left, (f, own, others, players, part) => f.Fight.Beaten(b.Foe, own, others, players, part));
+    }
+
+    private void Share(Beast b, Find left, Func<Fighter, double, double, int, Find?, EncounterSummary?> tell)
+    {
+        var hurt = Hurt(b); var all = hurt.Sum(h => h.Damage); var share = Content.Config.Spec.DefeatCondition.MinDamageShare;
         var paid = hurt.Where(h => h.Damage >= share * all).ToList(); if (paid.Count == 0) paid = [hurt.MaxBy(h => h.Damage)];
         paid.RemoveAll(h => h.Who.Fight.LifeOver);
-        var left = Loot.From(Content, b.Foe.Def, _loot); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
         var parts = paid.Select(_ => new Find()).ToList();
         if (paid.Count > 0)
         {
@@ -151,9 +161,80 @@ public sealed class PlayedRegion
         foreach (var f in Fighters)
         {
             var i = paid.FindIndex(p => p.Who == f); var own = _wounds.GetValueOrDefault((b, f)); if (i >= 0) Journal.Add(new(Now, What.Share, b.Number, b.Turn, f.Number, parts[i].Coin, Things(parts[i])));
-            if (f.Fight.Beaten(b.Foe, own, all - own, hurt.Count, i < 0 ? null : parts[i]) is { } owed) Over(f, owed);
+            if (tell(f, own, all - own, hurt.Count, i < 0 ? null : parts[i]) is { } owed) Over(f, owed);
         }
         Healed(b);
+    }
+
+    private List<(Fighter Who, double Damage)> Hurt(Beast b) => [.. Fighters.Select(f => (f, _wounds.GetValueOrDefault((b, f)))).Where(h => h.Item2 > 0)];
+
+    // ---- giving up ---------------------------------------------------------------------------
+
+    /// <summary>Who may say what becomes of a creature that kneels, and until when. Nobody for a beast that runs.</summary>
+    private readonly Dictionary<Beast, (Fighter? Who, double Until)> _givenUp = [];
+
+    /// <summary>It is nearly beaten. Whoever did the most damage may let it go or strike it down, and nobody else can hurt it meanwhile.</summary>
+    private void GivesUp(Beast b, Fighter by)
+    {
+        if (_givenUp.TryGetValue(b, out var chooses)) { if (chooses.Who == by && chooses.Until < double.PositiveInfinity) _givenUp[b] = (by, Now + Content.Config.Spec.Sparing.ChoiceSeconds); return; }   // whoever strikes it down gets the time for that
+        Stop(b, by.Known); b.Mind.GiveUp(); Journal.Add(new(Now, What.GaveUp, b.Number, b.Turn, by.Number));
+        if (b.Foe.Def.Surrenders) { Ask(b); return; }
+        _givenUp[b] = (null, double.PositiveInfinity); foreach (var f in Fighters) if (f.Fight.Foes.Contains(b.Foe)) Tell(f, new Event(EventKind.GaveUp, b.Number, -1));
+    }
+
+    private void Ask(Beast b)
+    {
+        var hurt = Hurt(b); var may = hurt.Where(h => MayAnswer(h.Who, b)).ToList(); if (_givenUp.GetValueOrDefault(b).Who is { } before) before.Fight.Shared!.Answers.Remove(b.Foe);
+        if (may.Count == 0) { if (hurt.Exists(h => h.Who.Fight.Fallen)) TakesHeart(b); else Release(b, null); return; }
+        // Alone somebody may take as long as the fight lasts.
+        var who = may.MaxBy(h => h.Damage).Who; var most = hurt.Count > 1 ? Content.Config.Spec.Sparing.ChoiceSeconds : 0; _givenUp[b] = (who, most > 0 ? Now + most : double.PositiveInfinity); who.Fight.Asks(b.Foe); if (most > 0) foreach (var (each, _) in may) each.Fight.Shared!.Kneeling.Add(b.Foe);
+        foreach (var f in Fighters) if (f == who || f.Fight.Foes.Contains(b.Foe)) Tell(f, new Event(EventKind.GaveUp, b.Number, who.Number, (float)most));
+    }
+
+    private static bool MayAnswer(Fighter f, Beast b) => f.Here && !f.Adrift && !f.Fight.Fallen && f.Fight.Foes.Contains(b.Foe);
+
+    /// <summary>Whoever beat it has fallen, so it fights on.</summary>
+    private void TakesHeart(Beast b) { b.Foe.GaveUp = false; Settled(b); }
+
+    private void Settled(Beast b) { _givenUp.Remove(b); foreach (var f in Fighters) { f.Fight.Shared!.Answers.Remove(b.Foe); f.Fight.Shared.Kneeling.Remove(b.Foe); } }
+
+    private void StepGivenUp()
+    {
+        foreach (var (b, (who, until)) in _givenUp.ToList())
+        {
+            if (!b.Foe.Alive || !b.Foe.GaveUp) { _givenUp.Remove(b); continue; }
+            if (who is null) { if (Hurt(b).TrueForAll(h => h.Who.Fight.Fallen)) TakesHeart(b); }
+            else if (!MayAnswer(who, b)) Ask(b);
+            else if (Now >= until) Release(b, null);
+        }
+    }
+
+    /// <summary>Smoke hides everybody from the creatures in it, not only whoever threw it.</summary>
+    internal void Smokes(Fighter by, IReadOnlyList<Foe> around, double seconds) { foreach (var b in Beasts) if (around.Contains(b.Foe)) { b.NextAttack = Math.Max(b.NextAttack, by.Known + seconds); foreach (var f in Fighters) if (f != by) f.Fight.Blind(b.Foe, seconds); } }
+
+    /// <summary>A player's fight ends. A creature that only they have hurt slips away with its coin, and that was their mercy.</summary>
+    private void Leaves(Fighter f)
+    {
+        if (f.Fight.Fallen) return;
+        foreach (var b in _givenUp.Keys.ToList()) if (b.Foe is { Alive: true, GaveUp: true } && Hurt(b) is [var only] && only.Who == f) Release(b, f, answered: false);
+    }
+
+    /// <summary>A player lets a creature go that kneels before them.</summary>
+    internal bool Spares(Fighter f, Beast b)
+    {
+        if (!f.Fight.Surrendered(b.Foe) || !_givenUp.ContainsKey(b)) return false;
+        Release(b, f); return true;
+    }
+
+    /// <summary>It is gone, alive. Whoever would be paid for a kill gets the experience and a part of the coin it hands over.</summary>
+    /// <param name="by">Whose mercy it is. Nobody's if the time ran out. A beast that runs was let go by everybody.</param>
+    /// <param name="answered">Somebody said so. Else it keeps its coin.</param>
+    internal void Release(Beast b, Fighter? by, bool answered = true)
+    {
+        var spec = Content.Config.Spec; var hands = by is not null && answered && b.Foe.Def.Surrenders; var left = new Find { Coin = hands ? Economy.Whole(spec.Economy.CreatureCoin[b.Foe.Def.Tier] * spec.Sparing.CoinShare, _loot) : 0 };
+        _givenUp.Remove(b); b.Foe.Spared = true; Journal.Add(new(Now, What.LetGo, b.Number, b.Turn, by?.Number ?? -1, left.Coin));
+        foreach (var f in Fighters) if (f.Fight.Foes.Contains(b.Foe)) Tell(f, new Event(EventKind.Spared, b.Number, by?.Number ?? -1, left.Coin));
+        Share(b, left, (f, own, others, players, part) => f.Fight.Released(b.Foe, own, others, players, part, f == by || !b.Foe.Def.Surrenders)); Settled(b);
     }
 
     private static int Things(Find f) => f.Goods.Values.Sum() + f.Gear.Count;

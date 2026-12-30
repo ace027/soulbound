@@ -14,8 +14,10 @@ public sealed class Seen(Kind kind, Foe foe)
     public Move Move => Kind.Moves[View.Move];
     /// <summary>A birthright put it somewhere, and the server hasn't heard of that press yet.</summary>
     internal (Vector2 At, int Press)? Put { get; set; }
-    public bool Solid => View.Mood != Mood.Dead;
-    public bool Angry => View.Mood is not (Mood.Rest or Mood.Roam or Mood.Home or Mood.Dead);
+    public bool Solid => View.Mood is not (Mood.Dead or Mood.Gone);
+    public bool Angry => View.Mood is not (Mood.Rest or Mood.Roam or Mood.Home or Mood.Dead or Mood.Yield or Mood.Flee or Mood.Gone);
+    /// <summary>It fights no more: it kneels or runs.</summary>
+    public bool GaveUp => View.Mood is Mood.Yield or Mood.Flee or Mood.Gone;
 }
 
 /// <summary>
@@ -35,6 +37,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private uint _key, _packets;
     private int _lastEvent, _lastPress, _moved;
     private double _here, _sentAt = double.NegativeInfinity;
+    private bool _firm = true;
     private bool _hurry, _first = true;
     private int _hurryOn;
     private Spot _spot;
@@ -55,6 +58,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     public bool Ready => Fight is not null && Me is not null;
     /// <summary>What happened to this player since the last look, in order.</summary>
     public Queue<Event> Happened { get; } = new();
+    /// <summary>The traps in the ground, by their numbers, and whose they are.</summary>
+    public SortedDictionary<int, (LaidTrap Trap, int Owner)> Traps { get; } = [];
     /// <summary>The whole life as the server last told it.</summary>
     public byte[]? Life { get; private set; }
     /// <summary>The world the server spoke of last, for the tests.</summary>
@@ -68,7 +73,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     {
         if (!Packets.Read(packet, (kind, r) =>
         {
-            if (kind == PacketKind.Welcome) { var key = r.ReadUInt32(); You = r.ReadByte(); if (key != _key) { _key = key; _lastEvent = 0; _early.Clear(); } return; }
+            if (kind == PacketKind.Welcome) { var key = r.ReadUInt32(); You = r.ReadByte(); if (key != _key) { _key = key; _lastEvent = 0; _early.Clear(); Traps.Clear(); } return; }
             if (kind != PacketKind.State || r.ReadUInt32() != _key) return;
             var (sight, own, events) = Packets.ReadState(r);
             foreach (var (number, e) in events) if (number > _lastEvent && _early.TryAdd(number, e) && Urgent(e)) Happened.Enqueue(e);
@@ -87,10 +92,10 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         foreach (var v in sight.Beasts)
         {
             while (Beasts.Count <= v.Number) { var kind = Kind.Of(map.Creatures[Beasts.Count].Kind); Beasts.Add(new Seen(kind, Combat.MakeFoe(content, content.Creatures[kind.Id], 1))); }
-            var b = Beasts[v.Number]; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Hp = v.Health; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
+            var b = Beasts[v.Number]; if (b.View.Turn != v.Turn) b.Foe = Combat.MakeFoe(content, b.Foe.Def, 1); b.View = v; b.Foe.Hp = v.Health; b.Foe.GaveUp = b.GaveUp; b.Foe.Spared = v.Mood == Mood.Gone; var (ails, shaken) = Suffering.Read(content, v.Ails); LiveCombat.Show(b.Foe, ails, shaken);
         }
         // Will that was just spent here is only gone there once the server has heard of it.
-        if (Me is { } me && Fight is { } fight) fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), Now(me, own), own.LastInput >= _lastPress);
+        if (Me is { } me && Fight is { } fight) { fight.Shared!.Answers.Clear(); foreach (var b in Beasts) if ((own.Answers >> b.View.Number & 1) != 0) fight.Shared.Answers.Add(b.Foe); fight.Show(Beasts.Where(b => (own.Fighting >> b.View.Number & 1) != 0).Select(b => b.Foe), Now(me, own), own.LastInput >= _lastPress); }
         if (Fight is not { } shows) return;
         foreach (var b in Beasts) { var (aspect, left) = Magic.Read(b.View.Aspect); shows.Show(b.Foe, aspect, left); }
         shows.Show(sight.Patches.Where(p => Magic.Named(content, p.Reaction) is not null).Select(p => (Magic.Named(content, p.Reaction)!, (double)p.X, (double)p.Y, (double)p.Z, p.Left / 10.0)));
@@ -102,8 +107,12 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         return new(me.Health, own.Will, own.Motes, own.Cry, own.Shield, own.Ward, own.Borrowed, own.Momentum, Number(own.Striker), [.. (own.Ails ?? []).Select(a => (Suffering.Named(content, a.Effect)!, (double)a.Seconds, Number(a.By))).Where(a => a.Item1 is not null)]);
     }
 
+    private void Lies() => Fight?.Lies(Traps.Values.Where(t => t.Owner == You).Select(t => t.Trap));
+
     private void Happen(Event e)
     {
+        if (e.Kind == EventKind.Trap) { var (number, owner, _, trap) = Snares.Read(e); Traps[number] = (trap, owner); Lies(); }
+        if (e.Kind == EventKind.Sprung) { Traps.Remove(e.Who); Lies(); }
         if (e.Kind == EventKind.Moved) { _moved = e.Who; _spot = _spot with { Place = new(e.A, e.B), Height = e.C }; }
         if (e.Kind != EventKind.Life) { Happened.Enqueue(e); return; }   // what comes of these is for whoever shows the fight
         if (e.A == 0) _life = new byte[(int)e.B][];
@@ -125,7 +134,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         {
             // What was earned comes with the next quiet moment, so it never cuts a swing short.
             Fight = Renew(content, life, Fight); _newLife = null;
-            if (Sight is not null) Look(Sight, Own);
+            Lies(); if (Sight is not null) Look(Sight, Own);
         }
         if (dt > 0) Fight?.Advance(dt);
         // The same question the server asks when the blow lands there, see Fighter.Meet.
@@ -149,7 +158,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
 
     /// <summary>Where the player's body stands now.</summary>
     /// <param name="hurry">Something is being decided right now, such as a swing that lands, so tell the server at once. And with the next two frames: the game counts the frame of the press as part of the swing, so its blade is up to a frame ahead of the server's, frames aren't all as long, and a message can get lost.</param>
-    public void Stand(Vector2 at, float yaw, bool hurry = false, float height = float.NaN) { _spot = new Spot(Time, at, yaw, height); if (hurry) _hurryOn = 3; if (_hurryOn > 0) { _hurryOn--; _hurry = true; } }
+    /// <param name="firm">Its feet are on something. The server hears at once when that changes, because whoever lands on a rock may jump off it again in the next frame.</param>
+    public void Stand(Vector2 at, float yaw, bool hurry = false, float height = float.NaN, bool firm = true) { _spot = new Spot(Time, at, yaw, height); if (firm != _firm) { _firm = firm; _hurry = true; } if (hurry) _hurryOn = 3; if (_hurryOn > 0) { _hurryOn--; _hurry = true; } }
 
     /// <summary>Where the server put this player's body, when it did.</summary>
     public Vector2 Placed => _spot.Place;

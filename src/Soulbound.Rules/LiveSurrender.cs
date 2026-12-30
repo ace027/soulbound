@@ -16,6 +16,14 @@ public sealed partial class LiveCombat
     /// <summary>It has only just given up, so a blow that was already on its way does it no harm.</summary>
     private bool JustGaveUp(Foe foe) => _gaveUp.TryGetValue(foe, out var at) && Time < at + Live.GiveUpGraceSeconds;
 
+    /// <summary>It has surrendered to several players, and the word is another one's. Until that is spoken nobody else's blows hurt it.</summary>
+    private bool OthersDecide(Foe foe) => Shared is { } shared && foe.GaveUp && foe.Def.Surrenders && !shared.Answers.Contains(foe);
+    /// <summary>Whether a blow of the player's can reach this foe at all.</summary>
+    public bool MayHurt(Foe foe) => foe.Alive && !OthersDecide(foe);
+
+    /// <summary>A region says that this foe waits for this player's word, and no longer for another's.</summary>
+    public void Asks(Foe foe) { Shared!.Answers.Add(foe); _gaveUp[foe] = Time; }
+
     private void NearlyBeaten(Foe foe)
     {
         if (!foe.Fights || foe.Def.GivesUp is null || foe.Hp >= Sparing.BelowHp * foe.MaxHp) return;
@@ -23,12 +31,12 @@ public sealed partial class LiveCombat
     }
 
     /// <summary>Whether this foe has surrendered and waits for the player's word.</summary>
-    public bool Surrendered(Foe foe) => !Fallen && foe is { GaveUp: true, Alive: true } && foe.Def.Surrenders && _foes.Contains(foe);
+    public bool Surrendered(Foe foe) => !Fallen && foe is { GaveUp: true, Alive: true } && foe.Def.Surrenders && _foes.Contains(foe) && (Shared is null || Shared.Answers.Contains(foe));
 
-    /// <summary>Let a foe go that has surrendered. It hands over part of its coin and is out of the fight. Returns the coin, or null if there is nobody to let go.</summary>
+    /// <summary>Let a foe go that has surrendered. It hands over part of its coin and is out of the fight. Among several players the region does that, see <see cref="Released"/>. Returns the coin, or null if there is nobody to let go.</summary>
     public int? Spare(Foe foe)
     {
-        if (!Surrendered(foe)) return null;
+        if (Shared is not null || !Surrendered(foe)) return null;
         LetsGo(foe); if (Life.Belongings is not { } own || foe.Empty || foe.Robbed) return 0;
         var coin = Economy.Whole(Spec.Economy.CreatureCoin[foe.Def.Tier] * Sparing.CoinShare, _rng); own.Coin += coin; return coin;
     }
@@ -39,5 +47,5 @@ public sealed partial class LiveCombat
     private void LetsGo(Foe foe) { foe.Spared = true; _result.Spared.Add(foe); }
 
     /// <summary>The fight is over. Whoever gave up and was neither struck down nor answered has slipped away with their coin, and was spared all the same. If the player fell, they take heart again.</summary>
-    private void LetTheRestGo() { foreach (var foe in _foes) if (foe is { GaveUp: true, Alive: true }) if (Fallen) foe.GaveUp = false; else LetsGo(foe); }
+    private void LetTheRestGo() { if (Shared is not null) { Shared.Ending?.Invoke(); return; } foreach (var foe in _foes) if (foe is { GaveUp: true, Alive: true }) if (Fallen) foe.GaveUp = false; else LetsGo(foe); }
 }

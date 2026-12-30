@@ -131,6 +131,8 @@ internal sealed class Ground(PlayedRegion region) : Around
     public override bool InTown(Vector3 at) => Vector2.Distance(at.Down(), region.Map.Town) < region.Map.TownRadius - 3;
     public override double NextBlow(Mind mind) => Of(mind).NextAttack;
     public override void Made(Mind mind) => Of(mind).Made();
+    public override double DayMinutes => region.DayMinutes;
+    public override void GotAway(Mind mind) => region.Release(Of(mind), null);
     public override void Healed(Mind mind) => region.Healed(Of(mind));
     public override void Lands(Mind mind, float ago) => Of(mind).LetGo();
     private Beast Of(Mind mind) => region.Beasts.Find(b => b.Mind == mind)!;
