@@ -69,7 +69,8 @@ var road = earth.Ways.SelectMany(w => w.Line).Select(p => Here(p.X, p.Z)).Where(
         }
         longest.Sort(); Check($"the longest frame of building took {longest[longest.Count / 2]:0.0} ms in most towns, {longest[^1]:0.0} at most", longest[longest.Count / 2] < 12);   // other programs may be busy beside this one
 
-        // Along the leylines.
+        // Along the leylines. Whoever only takes pictures hasn't been to every town.
+        if (_townShots is not null) foreach (var t in land.Towns) _fight.Visit(t.Place.Id);
         var life = _fight.Life; var towns = land.Towns; double Full() => life.Motes = 40; var goal = towns[^1]; var last = towns[0]; await To(Here(last.TheShrine.X, last.TheShrine.Z) + new Vector2((float)last.TheShrine.FaceX, (float)last.TheShrine.FaceZ) * 3.3f); Quiet(); Full(); await Run(0.1f);
         async Task Choose(string to) { await Run(Beat, () => new Intent { Use = true }); await Frame(); await Shoot("shrine-page"); if (_map?.Ways.GetValueOrDefault(to) is not { } way) { Check($"{to} can be chosen: {_map?.Side}", false); return; } way.EmitSignal(BaseButton.SignalName.Pressed); await Frame(); }
         async Task<bool> Went(float seconds) { var stood = _player.Position; return await Run(seconds, null, () => _player.Position.DistanceTo(stood) > 50); }

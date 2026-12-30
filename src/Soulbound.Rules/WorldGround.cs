@@ -1,6 +1,6 @@
 namespace Soulbound.Rules;
 
-public enum PlaceKind { Haven, Works, Wilds, Dungeon, Boss, Wellspring, Outpost, CaveMouth, Caves }
+public enum PlaceKind { Haven, Works, Wilds, Dungeon, Boss, Wellspring, Outpost, CaveMouth, Caves, Jetty }
 
 /// <summary>Somewhere to go, on level ground of its own. X runs east and Z south, in meters from the northwest corner of the map.</summary>
 /// <param name="Land">The land it lies in, or "the_wellspring".</param>
@@ -23,13 +23,13 @@ public sealed record Ford(double X, double Z, double AlongX, double AlongZ, doub
 /// A world's map as ground to walk on, in meters: hills, water, roads, trails and the places they lead to. The same seed gives the same ground on every machine, so it uses only + - * / and square roots, like the map.
 /// Heights are above the sea, and the seabed is below 0. The Underdeep lies beneath the land, but in these numbers it is a second map south of the first, <see cref="DeepFrom"/> farther along Z. So one pair of numbers always means one spot, and whoever asks needs not know about it.
 /// </summary>
-public sealed class WorldGround
+public sealed partial class WorldGround
 {
     /// <summary>
     /// Raise this with every change that moves any seed's land: the generator, the ground, or their numbers in lands.json. Lives keep it beside their seed, and one that was saved on other land wakes at the wayshrine.
     /// <c>ASeedAlwaysGivesTheSameGround</c> fails when it is time.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     // How the picture looks. What is a rule stands in data/lands.json, under ground.
     private const double Rock = 260;   // around the caverns, far above their roof
@@ -136,9 +136,10 @@ public sealed class WorldGround
         foreach (var o in world.Outposts) places.Add(Settle(o.Id, PlaceKind.Outpost, o.Land, set[o.Copies].Tiers[(int)AreaKind.Wilds], o.At, 34));
         for (var i = 0; i < world.Mouths.Count; i++) places.Add(Settle($"{(world.IsDepths ? Foot : Mouth)}{i + 1}", PlaceKind.CaveMouth, world.Mouths[i].Land, set[world.Mouths[i].Land].Tiers[(int)AreaKind.Wilds], world.Mouths[i].Mouth, 12));
         for (var i = 0; i < world.Caves.Count; i++) if (!world.Outposts.Any(o => o.At == world.Caves[i].Mouth)) places.Add(Settle($"caves.{i + 1}", PlaceKind.Caves, world.Caves[i].Land, set[world.Caves[i].Land].Tiers[(int)AreaKind.Wilds], world.Caves[i].Mouth, 9));
-        Places = places; _own = [.. places];
+        if (places.Find(p => p.Kind == PlaceKind.Boss && !world.IsDepths && !_land[Index(SpotAt(p.X, p.Z))]) is { } sea) RingLair(sea, places.First(p => p.Kind == PlaceKind.Haven && p.Land == sea.Land));
+        PlanBoats(places); Places = places; _own = [.. places];
 
-        Ways = LayWays(); Settle(); Fords = FindFords(); LongestWalk = Farthest();
+        Ways = LayWays(); Settle(); Fords = FindFords(); Moor(); LongestWalk = Farthest();
     }
 
     // ---- asking about a spot --------------------------------------------------
@@ -157,7 +158,8 @@ public sealed class WorldGround
         if (_world.IsDepths) h = Mix(h, Rock, Pillar(x, z));
         // the patch's own hills stand on this; it only has to meet the land around it
         if (Off(Patch.X - x, Patch.Z - z) is var gap && gap < _rules.Patch.Fades) h = Mix(Patch.Height + 3 * Bumps(x, z), h, Ease(Patch.Radius, _rules.Patch.Fades, gap));
-        foreach (var p in _own) if (Off(p.X - x, p.Z - z) is var d && d < p.Radius * 2.4 + 30) h = Mix(p.Height, h, Ease(p.Radius, p.Radius * 2.4 + 30, d));
+        foreach (var p in _own) if (Off(p.X - x, p.Z - z) is var d && d < p.Radius * 2.4 + 30) h = ReferenceEquals(p, _lair) ? Ring(x, z, d, h) : Mix(p.Height, h, Ease(p.Radius, p.Radius * 2.4 + 30, d));
+        foreach (var (p, sx, sz) in _seaward) if (Off(p.X - x, p.Z - z) is < 90 and var d) h = Beach((x - p.X) * sx + (z - p.Z) * sz, d, h, p.Height);
         var here = Near(Square(x, z)); if (here.Length == 0) return h;
         double most = 0, sum = 0, weight = 0, river = double.MaxValue, level = 0, half = 0, banks = 0, near = 0;   // land first, then the valley, the way through it, and last the water that cuts the way
         foreach (var s in here)
@@ -371,7 +373,7 @@ public sealed class WorldGround
             }
         var lowLying = new List<int>(); foreach (var p in Places)
         {
-            if (!number.TryGetValue(Index(SpotAt(p.X, p.Z)), out var at)) continue; if (p.Kind == PlaceKind.Haven && p.Land == Patch.Land) land[at] = fixedAt[at] = Patch.Height; else if (((double, double)[])[(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] is var sides && sides.Any(s => RiverGap(p.X + s.Item1 * p.Radius, p.Z + s.Item2 * p.Radius) is not null)) lowLying.Add(at);
+            if (!number.TryGetValue(Index(SpotAt(p.X, p.Z)), out var at)) continue; if (p.Kind == PlaceKind.Haven && p.Land == Patch.Land) land[at] = fixedAt[at] = Patch.Height; else if (p.Kind == PlaceKind.Jetty) land[at] = fixedAt[at] = JettyHeight; else if (((double, double)[])[(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] is var sides && sides.Any(s => RiverGap(p.X + s.Item1 * p.Radius, p.Z + s.Item2 * p.Radius) is not null)) lowLying.Add(at);
             var level = p.Kind == PlaceKind.Haven && p.Land == Patch.Land ? Patch.Radius + Cell : p.Radius + .7 * Cell;
             for (var i = 0; i < cells.Length; i++) { var (x, z) = Middle(cells[i]); if (i != at && Off(x - p.X, z - p.Z) < level) { land[i] = land[at]; edges[at].Add((i, 0)); edges[i].Add((at, 0)); } }
         }

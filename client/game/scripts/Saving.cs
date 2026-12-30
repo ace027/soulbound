@@ -80,7 +80,8 @@ public partial class Main
     private bool Playing => _store is not null && _start is null && _first is null && _drift is null && _arming is null && _resuming is null;
 
     /// <summary>Everything as it is now. The soul and the life are the parts a server will keep; the rest belongs to a world played alone.</summary>
-    private SavedGame Now()
+    private SavedGame Now() { SavedGame? all = null; AsIfAshore(() => all = NowHere()); return all!; }
+    private SavedGame NowHere()
     {
         if (_herds is not null) InOrder();   // coming back puts the wild groups in place before the people of the town
         var game = new SavedGame { SavedAtUtc = DateTime.UtcNow, Soul = _soul, Life = _fight.Life };
@@ -191,7 +192,7 @@ public partial class Main
         }
         if (Asked("--save") is not null) GD.Print($"Back with {Told()}");
         _fight.PassedWhileAway(_away ?? (DateTime.UtcNow - game.SavedAtUtc).TotalSeconds); _milestones = _newlyPlaced ? 0 : Milestones(); _sinceSaved = 0; if (life.World!.Moved) life.World = life.World with { Land = WorldGround.Version };
-        _dungeon.Visible = Dungeon.In(_player.Position); _world.Below = _dungeon.Visible ? _dungeon.Power : _den?.Power; HandOverCrystals(); FindStation(); _camera.Snap(_player.Position, _world); _hud.Refresh(0, _fight, Focus());
+        WakeOnPlanks(); _dungeon.Visible = Dungeon.In(_player.Position); _world.Below = _dungeon.Visible ? _dungeon.Power : _den?.Power; HandOverCrystals(); FindStation(); _camera.Snap(_player.Position, _world); _hud.Refresh(0, _fight, Focus());
         GD.Print($"Back as {Evolution.Name(_fight.Life)}, life {_soul.Lives + 1}, level {_fight.Life.LifeLevel}, {_fight.Life.Hp:0.0} HP, {_fight.Will:0} Will, at {_player.Position}, in a fight {_fight.InFight}, fallen {_fight.Fallen}");
         if (_fight.LifeOver && _fallen is not { Dark: false }) EnterDrift(game.Parts.GetValueOrDefault("draw"));
         else if (_moved) { if (!_fight.Fallen) _hud.Notice("save.moved"); }   // nothing here to look around for, and nobody has a pose to stand still in yet
