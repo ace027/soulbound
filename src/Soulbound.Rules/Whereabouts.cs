@@ -44,6 +44,19 @@ public sealed class Whereabouts
     /// <summary>Inside a town no danger of the land comes, and what lingers can be treated.</summary>
     public bool InTown(double x, double z) => _places.Exists(p => p.Town && Off(x - p.X, z - p.Z) < p.Radius);
 
+    private static bool Marked(PlaceKind k) => k is PlaceKind.Haven or PlaceKind.Works or PlaceKind.Wilds or PlaceKind.Dungeon or PlaceKind.Outpost or PlaceKind.Wellspring;
+    /// <summary>Whether Pathfinding may show such a place before it is found.</summary>
+    public bool Hints(Findable what) => _g.Places.Any(p => p.Id == what.Id && Marked(p.Kind));
+
+    /// <summary>
+    /// Places near a spot that a life hasn't found yet, as Pathfinding shows them: where something lies, and never what. Lairs, rifts, secrets and ways down are never among them, as on the map.
+    /// </summary>
+    public IEnumerable<(double X, double Z)> Around(LifeState life, double x, double z, double meters)
+    {
+        if (meters <= 0) yield break; var deep = _g.IsDeep(z);
+        foreach (var p in _g.Places) if (Marked(p.Kind) && _g.IsDeep(p.Z) == deep && p.Id != _home && Off(x - p.X, z - p.Z) <= meters && !life.HasFound(new(p.Id, p.Land))) yield return (p.X, p.Z);
+    }
+
     /// <summary>What somebody finds by standing here, whether or not they know it already.</summary>
     public IEnumerable<Findable> FoundFrom(double x, double z)
     {

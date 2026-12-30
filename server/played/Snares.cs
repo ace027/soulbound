@@ -102,7 +102,7 @@ public sealed class Snares
     internal void Took(Fighter f, LaidTrap trap)
     {
         // Two can reach for the same snare. The second one finds nothing.
-        if (_laid.Find(t => t.Trap == trap && (t.Owner is null || t.Owner == f)) is { } t) Goes(t, Sprung.Taken, f.Number);
+        if (_laid.Find(t => t.Trap == trap && (t.Owner is null || t.Owner == f)) is { } t) { if (_kept.Find(k => k.Set == t) is { } kept) f.Fight.FindsTrap($"camp {kept.Owners[0].Number}"); Goes(t, Sprung.Taken, f.Number); }
         else if (f.Life.Belongings is { } own && own.Goods.TryGetValue(trap.Material, out var has)) { if (has > 1) own.Goods[trap.Material] = has - 1; else own.Goods.Remove(trap.Material); }
         _region.Tell(f, new Event(EventKind.Life, 0));
     }

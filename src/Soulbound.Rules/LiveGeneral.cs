@@ -58,7 +58,7 @@ public sealed partial class LiveCombat
     {
         if (Fallen || seconds <= 0) return; if (meters <= StillUpTo * seconds) return;
         _stoodSince = Time; if (Mirrors || Riding || Deep) return;
-        if (Overloaded) Life.Bump(LiveCounters.MinutesOverloaded, seconds / 60); if (Sneaking) return;
+        if (InTheWild) _underSky += meters; if (Overloaded) Life.Bump(LiveCounters.MinutesOverloaded, seconds / 60); if (Sneaking) return;
         Life.Bump(LiveCounters.MetersRun, meters); if ((_walkedSince += meters) >= 25) { _walkedSince = 0; Earns(); }
     }
     /// <summary>A minute of sprinting in one in-game day is what a skill for it learns from, and that once a day.</summary>

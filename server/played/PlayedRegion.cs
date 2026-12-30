@@ -55,6 +55,8 @@ public sealed class PlayedRegion
     public Snares Snares { get; }
     /// <summary>Things and work: what lies and grows here, the stalls and the stations.</summary>
     public Grounds Grounds { get; }
+    /// <summary>Tracks, and what each player's senses find.</summary>
+    public Ways Ways { get; }
     public Townsfolk Folk { get; }
     /// <summary>The beasts that follow somebody.</summary>
     public Companions Companions { get; }
@@ -63,6 +65,7 @@ public sealed class PlayedRegion
     public bool Night => _clock.At(Age + Now).Night;
     /// <summary>The hour of the day, 0 to 24.</summary>
     public double Hour => _clock.At(Age + Now).Hour;
+    internal Weather Sky => _clock.At(Age + Now).Now;
     /// <summary>How old this world was when the region began, in seconds. It has gone on in real time ever since it was made, whether a server ran or not.</summary>
     public double Age { get; internal set; }
     /// <summary>Beaten creatures stay away as long as the rules of the world say, and come back sooner where many fight. Without this they are soon back, for tests with one or two players.</summary>
@@ -94,7 +97,7 @@ public sealed class PlayedRegion
         Ground = new Ground(this); _clock = new WorldClock(content.Config.Assumed.LiveWorld, WorldSeed);
         foreach (var h in map.Creatures) Beasts.Add(new Beast(this, Beasts.Count, Kind.Of(h.Kind), h.At, seed * 1009 + (ulong)Beasts.Count));
         Companions = new(this); Mind[] minds = [.. Beasts.Select(b => b.Mind)]; Companions.Begin(minds); foreach (var m in minds) { m.Others = minds; m.Reset(); }
-        Snares = new(this); Grounds = new(this); Folk = new(this);
+        Snares = new(this); Grounds = new(this); Folk = new(this); Ways = new(this);
     }
 
     /// <summary>A new life like the one the game's "--trained" start gives: Parry, Power Strike, Battle Cry and the level that takes, and one Revival potion, so that two can help each other up.</summary>
@@ -179,7 +182,7 @@ public sealed class PlayedRegion
         _steps++;
         foreach (var b in Beasts) b.Step(Now, (float)Seconds);
         foreach (var f in Fighters) f.Catch(Now);
-        Companions.Step(); Snares.Step(); Grounds.Step();
+        Companions.Step(); Snares.Step(); Grounds.Step(); Ways.Step();
         StepGivenUp();
         _falling.RemoveAll(b => b.At < Now - Fighter.Patience - Seconds);
         foreach (var f in Fighters) if (f.Here && f.Fight.LifeOver) f.Ends(); else if (f.Leaves()) f.Leave();
