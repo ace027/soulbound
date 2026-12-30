@@ -27,7 +27,7 @@ public partial class SkillsScreen : CanvasLayer
     /// <summary>The life is kept by a server. It takes a yes to a skill that is ready, and doesn't know the order of the bar or what sleeps yet.</summary>
     public bool Elsewhere { get; init; }
     private bool _sure;
-    private const string Ready = "grow:", Question = "ask:";
+    private const string Ready = "grow:"; internal const string Question = "ask:";
     private const int MostQuestions = 6;
     private NextStep? Offered(string id) => id.StartsWith(Ready) ? _fight.Growth.Offers().Find(o => o.From == id[Ready.Length..]) : null;
     /// <summary>The buttons of the skills this life knows, by id.</summary>

@@ -25,8 +25,10 @@ public class SenseGiftsInPlayTests
     {
         var f = Play("echo_hearing"); var one = Foe(); Near(f, one, 1.5, 12, true, false); Assert.Equal(0, Done(f)); Near(f, one, 0.3, 12, true, true); Assert.Equal(1, Done(f)); Near(f, one, 1.5, 12, true, false); Near(f, one, 0.3, 12, true, true); Assert.Equal(1, Done(f));   // each of them once
         var brief = Foe(); Near(f, brief, 0.5, 12, true, false); Near(f, brief, 0.3, 12, true, true); var still = Foe(); Near(f, still, 2, 12, false, false); Near(f, still, 0.3, 12, false, true); var far = Foe(); Near(f, far, 2, 16, true, false); Near(f, far, 0.3, 12, true, true); var late = Foe(); Near(f, late, 2, 12, true, false); f.Advance(11); Near(f, late, 0.3, 12, true, true); Assert.Equal(1, Done(f));
-        var fights = Foe(); Near(f, fights, 2, 12, true, false); f.Engage(fights); Near(f, fights, 0.3, 2, true, true); Assert.Equal(1, Done(f)); var weak = Foe(level: 1); var strong = Play(Life("echo_hearing")); strong.Life.LifeLevel = 20; Near(strong, weak, 2, 12, true, false); Near(strong, weak, 0.3, 12, true, true); Assert.Equal(0, Done(strong));
-        var none = Play((string?)null); Near(none, Foe(), 2, 12, true, false); Near(none, Foe(), 0.3, 12, true, true);
+        var comes = Foe(); f.Engage(comes); Near(f, comes, 2, 12, true, false); Near(f, comes, 0.3, 2, true, true); Assert.Equal(2, Done(f));   // one that comes from behind
+        var known = Foe(); Near(f, known, 1, 12, true, true); Near(f, known, 3, 12, true, false); Near(f, known, 0.3, 12, true, true); Assert.Equal(2, Done(f)); f.Advance(31); Near(f, known, 3, 12, true, false); Near(f, known, 0.3, 12, true, true); Assert.Equal(3, Done(f));   // it was seen a moment ago, and then not for long
+        var weak = Foe(level: 1); var strong = Play(Life("echo_hearing")); strong.Life.LifeLevel = 20; Near(strong, weak, 2, 12, true, false); Near(strong, weak, 0.3, 12, true, true); Assert.Equal(0, Done(strong));
+        var none = Play((string?)null); Near(none, Foe(), 2, 12, true, false); Near(none, Foe(), 0.3, 12, true, true); Assert.Equal(0, Done(none));
         Assert.True(LiveCombat.InView(-60) && !LiveCombat.InView(61));
     }
 

@@ -15,7 +15,7 @@ public class SavedLifeTests
         {
             next++;
             if (p.PropertyType == typeof(int)) p.SetValue(o, next); else if (p.PropertyType == typeof(double)) p.SetValue(o, next + 0.1); else if (p.PropertyType == typeof(bool)) p.SetValue(o, true);
-            else if (p.PropertyType == typeof(string)) p.SetValue(o, "text " + next); else Assert.Fail($"give {p.Name} a value here");
+            else if (p.PropertyType == typeof(string)) p.SetValue(o, "text " + next); else if (p.PropertyType.IsEnum) p.SetValue(o, Enum.GetValues(p.PropertyType).GetValue(1)); else Assert.Fail($"give {p.Name} a value here");
         }
     }
 

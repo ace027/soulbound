@@ -7,9 +7,10 @@ public sealed partial class LiveCombat
 {
     // ---- Echo Hearing ------------------------------------------------------------------------------------------
 
-    /// <summary>For so long somebody has to be heard before the eyes find them, how long that is remembered, and how far to each side of the nose the eyes see, in degrees.</summary>
-    private const double HeardFirst = 1, HeardLasts = 10, EyesTo = 60;
+    /// <summary>For so long somebody has to be heard before the eyes find them, how long that is remembered, for how long the eyes must not have seen them before, and how far to each side of the nose the eyes see, in degrees.</summary>
+    private const double HeardFirst = 1, HeardLasts = 10, UnseenFor = 30, EyesTo = 60;
     private readonly Dictionary<Foe, (double Since, double Last)> _ears = [];
+    private readonly Dictionary<Foe, double> _eyed = [];
     private readonly HashSet<Foe> _byEar = [];
     private double _hearsAt;
 
@@ -20,10 +21,15 @@ public sealed partial class LiveCombat
         if (Mirrors || !Holds("echo_hearing") || Fallen || Time < _hearsAt) return; _hearsAt = Time + 0.2;
         foreach (var (foe, meters, moves, seen) in around)
         {
-            if (!foe.Fights) { _ears.Remove(foe); continue; }
-            if (!seen) { if (Gifts.Unveils(null, meters, moves: moves) != Glimpse.Nothing) { _ears[foe] = (_ears.TryGetValue(foe, out var heard) && Time - heard.Last <= HeardLasts ? heard.Since : Time, Time); GiftStirs(); } continue; }
-            if (!_ears.Remove(foe, out var was) || Time - was.Last > HeardLasts || was.Last - was.Since < HeardFirst || _foes.Contains(foe) || !_byEar.Add(foe)) continue; PracticeGift(); GiftDid("echo_hearing", foe: foe);
+            if (!foe.Fights) { _ears.Remove(foe); _eyed.Remove(foe); continue; }
+            if (!seen)
+            {
+                if (Gifts.Unveils(null, meters, moves: moves) == Glimpse.Nothing) continue; GiftStirs(); var before = _ears.TryGetValue(foe, out var heard) && Time - heard.Last <= HeardLasts;
+                if (before || !_eyed.TryGetValue(foe, out var eyed) || Time - eyed >= UnseenFor) _ears[foe] = (before ? heard.Since : Time, Time); continue;
+            }
+            _eyed[foe] = Time; if (!_ears.Remove(foe, out var was) || Time - was.Last > HeardLasts || was.Last - was.Since < HeardFirst || !_byEar.Add(foe)) continue; PracticeGift(); GiftDid("echo_hearing", foe: foe);
         }
+        foreach (var (foe, at) in _eyed) if (Time - at > UnseenFor) _eyed.Remove(foe);
     }
     /// <summary>Whether something this many degrees off the way the player looks is in front of their eyes.</summary>
     public static bool InView(double off) => Math.Abs(off) <= EyesTo;
@@ -100,10 +106,10 @@ public sealed partial class LiveCombat
         PracticeGift(); WithinLimits(); GiftStirred?.Invoke("crossroads"); if (q is not null) QuestMoved?.Invoke(q); return QuestUse.Done;
     }
 
-    private void ForgetSounds() { _ears.Clear(); _byEar.Clear(); }
+    private void ForgetSounds() { _ears.Clear(); _eyed.Clear(); _byEar.Clear(); }
 
     private void KeepSenseGifts(Keeper k)
     {
-        _hearsAt = k.It(_hearsAt); _remembersAt = k.It(_remembersAt); k.All(_hinted); k.All(_byEar, k.Who); k.All(_ears, k.Who, v => (k.It(v.Since), k.It(v.Last)));
+        _hearsAt = k.It(_hearsAt); _remembersAt = k.It(_remembersAt); k.All(_hinted); k.All(_byEar, k.Who); k.All(_ears, k.Who, v => (k.It(v.Since), k.It(v.Last))); k.All(_eyed, k.Who, k.It);
     }
 }

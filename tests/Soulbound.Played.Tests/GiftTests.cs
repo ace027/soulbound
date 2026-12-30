@@ -192,4 +192,27 @@ public class GiftTests
     {
         var (region, caster, who) = WithCaster("mote_sight", false); caster.Mind.Provoke(who); for (var i = 0; i < 600; i++) { who.Life.Hp = Given.Most(who); region.Step(); who.Stands(region.Now, []); } Assert.Equal(["spark_elemental"], who.Life.GiftRecord.Different);
     }
+
+    // ---- senses and ways ------------------------------------------------------------------
+
+    /// <summary>A boar runs up from behind. It is heard, and counts once the body has turned to it before the fight.</summary>
+    [Fact]
+    public void WhoComesFromBehindIsHeardAndFoundOnTheServer()
+    {
+        foreach (var (turns, gift) in new[] { (true, "echo_hearing"), (false, "echo_hearing"), (true, "momentum") })
+        {
+            var (region, boar, who) = WithBoar(gift, false, -14); who.Life.LifeLevel = boar.Foe.Level; var away = Flat.YawTo(who.At - boar.At); boar.Mind.Provoke(who); var heard = 0.0;
+            for (var i = 0; i < 400 && Vector2.Distance(boar.At, who.At) > 3; i++) { region.Step(); if (boar.Velocity.Length() > 0.3f) heard += PlayedRegion.Seconds; who.Hear(region.Now, new Spot(region.Now, who.At, turns && heard > 1.5 ? away + MathF.PI : away), who.Moved, []); }
+            Assert.True(heard > 1.5); Assert.Equal(turns && gift == "echo_hearing" ? 1 : 0, who.Fight.Awakening.Done);
+        }
+    }
+
+    [Fact]
+    public void TheChronicleIsAskedOnceOnTheServer()
+    {
+        var region = new PlayedRegion(Given.Content, Given.Map with { Creatures = [] }, 1); Fighter Joins(bool awake) { var life = Awake(region, "old_soul", awake); life.Current["fire"] = 60; return region.Join("Old", life, Given.Map.Start); } void Asks(Fighter f, int number, string what) => Pass(region, f, 0.2, new Input(number, Press.Ask, region.Now + 0.03) { Skill = what });
+        var young = Joins(false); Pass(region, young, 0.3); Asks(young, 1, "ember_touch"); Assert.Null(young.Fight.Gifts.Told); var told = new List<Event>(); region.Told += (_, e) => told.Add(e);
+        var old = Joins(true); Pass(region, old, 0.3); told.Clear(); foreach (var (odd, i) in new[] { "", "nothing", "devourer" }.Select((o, i) => (o, i))) Asks(old, i + 1, odd); Assert.Null(old.Fight.Gifts.Told); Assert.DoesNotContain(told, e => e.Kind == EventKind.Life);
+        Asks(old, 4, "ember_touch"); Assert.Equal("ember_touch", old.Fight.Gifts.Told); Assert.Contains(told, e => e.Kind == EventKind.Life); Asks(old, 5, "frost_grip"); Assert.Equal("ember_touch", old.Fight.Gifts.Told);
+    }
 }

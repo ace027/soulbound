@@ -78,7 +78,7 @@ public sealed partial class GiftPowers
     // ---- Treasure Nose -----------------------------------------------------------------------------------------
 
     /// <summary>Whether a material glints for it this far off: any above the Fine grade, but no crystal.</summary>
-    public bool Glints(MaterialDef material, double meters) => Glints(meters) && Crafting.IsMaterial(material) && material.Grade is not ("common" or "fine");
+    public bool Glints(MaterialDef material, double meters) => Glints(meters) && (Crafting.IsMaterial(material) || material.Kind == "herb") && material.Grade is not ("common" or "fine");
     /// <summary>Whether a hidden place glints for it this far off.</summary>
     public bool Glints(double meters) => Is("treasure_nose") && meters <= V("meters");
     /// <summary>Awakened, the chest at a dungeon's core holds one more material for it, of the best grade that such a chest can hold. Once for each dungeon and life.</summary>
