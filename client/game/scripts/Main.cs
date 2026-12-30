@@ -405,6 +405,7 @@ public partial class Main : Node3D
         if (end.LevelsGained > 0) { _hud.Notice("level_up", _fight.Life.LifeLevel); _effects.Ring(_player.Position + Vector3.Up, 2.0f, new Color("ffd56b"), 0.8f, 0); }
         foreach (var skill in end.NewSkills) { _hud.Earned(skill); GD.Print($"Earned {skill} after {_fights} fights, {_fight.Life.Counter(Counters.BlocksMade):0} blocks, {_fight.Time:0} seconds."); }
         foreach (var skill in end.EvolvedSkills) { var old = _fight.Life.Growth.UsedUp.First(u => u.Value.Into == skill).Key; _hud.Grew(old, skill); GD.Print($"{old} grew into {skill} after {_fights} fights."); }
+        foreach (var offer in end.Offers) { _hud.MayGrow(offer.From, offer.To); GD.Print($"{offer.From} could become {offer.To}."); }
         if (end.NewSkills.Count + end.EvolvedSkills.Count > 0) SayClash();
     }
 
