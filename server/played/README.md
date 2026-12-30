@@ -84,6 +84,7 @@ What isn't right yet:
 
 `Grounds.cs` knows what lies and grows where and who may trade and work there. What comes of it, `LiveCombat` decides, as in the game played alone.
 
+- **Senses for the way** (`Ways.cs`): the region keeps the tracks, counts who followed one, tells the weather and uncovers hidden things for whoever has the sense. Looking for food is `Press.Gather` with `Grounds.Food`, and reading a thing is a `Chore`, answered with yes or no only.
 - **Every wish is a press:** wear, take off, drop, take apart, buy, sell and repair (`Press.Chore`, with a `Chore` in it), gather, pick up, work, and stopping. The server looks at the place, the coin, the weight and the hands, and answers each one by its number. The page changes nothing by itself. It waits for that answer and the life that comes after it.
 - **A chore names the thing it is about** and where it lies in the bag, because the page may be older than the bag. If something else lies there by now, nothing happens.
 - **Plants and veins** are each player's own, so nobody can empty a place for others. What is Rare or better is there once. If two reach for it, the first one has it and the other one's hands stop.
