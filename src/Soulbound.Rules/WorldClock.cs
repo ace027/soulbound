@@ -22,6 +22,9 @@ public sealed class WorldClock(LiveWorldAssumed settings, ulong seed)
     /// <summary>How old the world is when an hour of the day first comes round.</summary>
     public static double AgeAt(LiveWorldAssumed settings, double hour) => ((hour - settings.StartHour) % Hours + Hours) % Hours / Hours * settings.DayMinutes * 60;
 
+    /// <summary>Which day of the world that is. Everybody in it has the same.</summary>
+    public static int DayAt(LiveWorldAssumed settings, double worldSeconds) => (int)Math.Floor((worldSeconds / (settings.DayMinutes * 60) * Hours + settings.StartHour) / Hours);
+
     public SkyNow At(double worldSeconds)
     {
         var hour = (settings.StartHour + worldSeconds / (settings.DayMinutes * 60) * Hours) % Hours;

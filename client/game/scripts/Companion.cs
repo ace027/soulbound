@@ -41,7 +41,7 @@ public sealed partial class Companion : Actor, IPet, IHeel
     public void Stand(Vector3 at, float yaw) { _mind.Stand(at.Plain(), yaw); Settle(0); }
 
     /// <summary>On a deck that moves under it.</summary>
-    public void Ride(Vector3 at, float yaw, float dt) { Position = at; Yaw = yaw; _mind.Carried(); Show(Stands ? Kind.Stand : "down", 0.2f); Settle(dt); }
+    public void Ride(Vector3 at, float yaw, float dt) { Position = at; Yaw = yaw; _mind.Halt(); Show(Stands ? Kind.Stand : "down", 0.2f); Settle(dt); }
 
     public void Keep(Keeper k)
     {
@@ -67,8 +67,7 @@ public sealed partial class Companion : Actor, IPet, IHeel
     bool IHeel.Go(V3 at)
     {
         var to = _feet.Walk(Position, World.Inside(at.Seen()) - Position, true); to.Y = _feet.Floor;
-        var water = World.Water(to); if (water > to.Y - 4 && water - World.Floor(to) is var deep && deep > Wades && deep > World.Water(Position) - Position.Y) return false;   // it doesn't swim, and waits on the bank, or on a jetty's planks
-        Position = to; return true;
+        var water = World.Water(to); if (water > to.Y - 4 && water - World.Floor(to) is var deep && deep > Wades && deep > World.Water(Position) - Position.Y) return false; Position = to; return true;   // on a jetty it goes by the water under the planks
     }
     void IBody.Show(string clip, float blend, float pace) => Show(clip, blend, pace);
     void IBody.Fresh(bool whole) => Thaw();
