@@ -71,7 +71,7 @@ public sealed class Chart
 }
 
 /// <summary>Where the leylines lead from the shrine the player stands at, and what a journey takes.</summary>
-public sealed record Journeys(IReadOnlyList<(string Id, string Name)> To, double Motes, double Seconds, Action<string> Go);
+public sealed record Journeys(IReadOnlyList<(string Id, string Name)> To, double Motes, double Seconds, Action<string> Go, Action? Swear = null);
 
 /// <summary>The map of this life's world: what it has seen, the names it has found, and what the towns say about the next ones. North is up.</summary>
 public partial class MapScreen : CanvasLayer
@@ -117,11 +117,13 @@ public partial class MapScreen : CanvasLayer
     private void Offer(Journeys j)
     {
         _side.AddChild(Ui.Header(Ui.Word(_content, "ley.title"), Hud.Gold)); _side.AddChild(Ui.Para(j.To.Count == 0 ? Ui.Word(_content, "ley.none") : Ui.Word(_content, "ley.price", j.Motes, j.Seconds), new Color("dde3f0"), 14));
-        foreach (var (id, name) in j.To) { var b = Ui.Button(name, false, () => j.Go(id)); _side.AddChild(b); Ways[id] = b; } Ways.Values.FirstOrDefault()?.CallDeferred(Control.MethodName.GrabFocus);
+        foreach (var (id, name) in j.To) { var b = Ui.Button(name, false, () => j.Go(id)); _side.AddChild(b); Ways[id] = b; } if (j.Swear is { } swear) _side.AddChild(ToOaths = Ui.Button(Ui.Word(_content, "oath.open"), false, swear)); (Ways.Values.FirstOrDefault() ?? ToOaths)?.CallDeferred(Control.MethodName.GrabFocus);
     }
     /// <summary>Shows the other sheet, once there are two.</summary>
     internal Action? TurnOver { get; private set; }
     internal Dictionary<string, Button> Ways { get; } = [];
+    /// <summary>Leads to the page of the oaths.</summary>
+    internal Button? ToOaths { get; private set; }
 
     /// <summary>For an upright film: what the towns say goes below the paper, because there is no room beside it.</summary>
     internal void MakeUpright()

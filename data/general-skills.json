@@ -153,11 +153,11 @@
     {"id": "saints_mercy", "number": 188, "tier": "mythic", "kind": "active", "catalogTags": ["mercy"], "pays": "will", "power": 36, "revives": {"seconds": 3, "within": 60, "health": 0.5}},
     {"id": "tyrants_dominion", "number": 189, "tier": "mythic", "kind": "active", "catalogTags": ["cruelty"], "pays": "will", "power": 36, "meters": 15, "puppets": {"below": 0.3, "count": 3, "seconds": 10, "tiers": ["lesser", "common", "elite"]}, "thenTheyFlee": true},
     {"id": "living_forge", "number": 190, "tier": "mythic", "kind": "passive", "catalogTags": ["crafting"], "stations": ["forge"], "forgesAtOnce": ["epic", "legendary"]},
-    {"id": "empty_hand", "number": 482, "tier": "unique", "kind": "passive", "catalogTags": ["unarmed"], "oath": "open_hand", "handsFavorAll": true},
+    {"id": "empty_hand", "number": 482, "tier": "unique", "kind": "passive", "catalogTags": ["unarmed", "combat"], "oath": "open_hand", "handsFavorAll": true},
     {"id": "spellbreaker", "number": 483, "tier": "unique", "kind": "active", "catalogTags": ["discipline"], "oath": "null_oath", "power": 20, "technique": {"form": "projection", "intents": ["sever"]}, "unravels": {"meters": 15}, "restSeconds": 12},
-    {"id": "pure_weaver", "number": 484, "tier": "unique", "kind": "passive", "catalogTags": ["magic"], "oath": "weavers_oath", "stabilityAtLeast": 0.9},
+    {"id": "pure_weaver", "number": 484, "tier": "unique", "kind": "passive", "catalogTags": ["magic", "discipline"], "oath": "weavers_oath", "stabilityAtLeast": 0.9},
     {"id": "lone_wolf", "number": 485, "tier": "unique", "kind": "passive", "catalogTags": ["combat"], "oath": "lone_road", "alone": {"meters": 30, "deals": 0.2, "drive": 0.3}},
     {"id": "guardians_vow", "number": 486, "tier": "unique", "kind": "active", "catalogTags": ["defense"], "oath": "shield_oath", "standsIn": {"meters": 10}},
-    {"id": "purity", "number": 487, "tier": "unique", "kind": "passive", "catalogTags": ["magic"], "oath": "one_flame", "pureLevels": 1}
+    {"id": "purity", "number": 487, "tier": "unique", "kind": "passive", "catalogTags": ["magic", "meditation"], "oath": "one_flame", "pureLevels": 1, "pureMost": 0.25}
   ]
 }

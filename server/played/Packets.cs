@@ -33,9 +33,10 @@ internal static class Rough
 
 /// <summary>A player as others see them. Their name and race come once, see <see cref="EventKind.Met"/>.</summary>
 /// <param name="Came">Tells whoever has this number now from whoever had it before.</param>
-public readonly record struct FighterView(byte Number, string Name, string Race, byte Stage, byte Level, Doing Doing, byte Step, double Since, Vector2 At, Vector2 Velocity, float Yaw, float Height, float Health, float MostHealth, bool Sneaking, bool Adrift, string Skill = "", ushort Ails = 0, byte Came = 0, bool Surging = false, bool Imbued = false, string Stance = "")
+/// <param name="Wanted">The marks of shame, which nobody can hide.</param>
+public readonly record struct FighterView(byte Number, string Name, string Race, byte Stage, byte Level, Doing Doing, byte Step, double Since, Vector2 At, Vector2 Velocity, float Yaw, float Height, float Health, float MostHealth, bool Sneaking, bool Adrift, string Skill = "", ushort Ails = 0, byte Came = 0, bool Surging = false, bool Imbued = false, string Stance = "", bool Wanted = false, bool Oathbreaker = false)
 {
-    public static FighterView Of(Fighter f) => new((byte)f.Number, f.Name, f.Life.Race.Id, (byte)f.Life.Stage, (byte)f.Life.LifeLevel, f.Doing, (byte)f.Step, f.DoingSince, f.At, Rough.Of(f.Velocity), Rough.Of(f.Yaw), f.Height, (float)f.Life.Hp, (float)LifeEngine.Derive(f.Life).MaxHp, f.Fight.Sneaking, f.Adrift, f.Skill, Suffering.Of(f.Life.Content, f.Fight.OwnAils.Select(a => a.Effect), false), f.Came, f.Fight.Surging, f.Fight.WeaponImbued, f.Fight.Stance ?? "");
+    public static FighterView Of(Fighter f) => new((byte)f.Number, f.Name, f.Life.Race.Id, (byte)f.Life.Stage, (byte)f.Life.LifeLevel, f.Doing, (byte)f.Step, f.DoingSince, f.At, Rough.Of(f.Velocity), Rough.Of(f.Yaw), f.Height, (float)f.Life.Hp, (float)LifeEngine.Derive(f.Life).MaxHp, f.Fight.Sneaking, f.Adrift, f.Skill, Suffering.Of(f.Life.Content, f.Fight.OwnAils.Select(a => a.Effect), false), f.Came, f.Fight.Surging, f.Fight.WeaponImbued, f.Fight.Stance ?? "", f.Life.Titles.Contains("wanted"), f.Life.Titles.Contains("oathbreaker"));
 }
 
 /// <summary>A tamed beast at its tamer's side, or the one that carries them.</summary>
@@ -182,7 +183,7 @@ public readonly record struct Own(int LastInput, float Will, byte Potions, byte[
 public static class Packets
 {
     /// <summary>A server and a game of different versions don't play together.</summary>
-    public const byte Format = 32;
+    public const byte Format = 33;
     /// <summary>The most bytes in one packet, so that no network on the way has to split it.</summary>
     public const int MostBytes = 1200;
     /// <summary>What IPv4 and UDP add to every packet.</summary>
@@ -221,7 +222,7 @@ public static class Packets
         w.Write(key); w.Write(number); w.Write(lastEvent); w.Write(moved); w.Write(now.At); Put(w, now.Place); w.Write(now.Yaw); w.Write(now.Height); var n = Math.Min(MostPresses, presses.Count); w.Write((byte)n);
         for (var i = 0; i < n; i++) { var p = presses[i]; w.Write(p.Number); w.Write((byte)p.What); w.Write(p.At); w.Write(p.Other); if (Named(p.What)) w.Write(p.Skill); if (Placed(p.What)) Put(w, p.To); }
     });
-    private static bool Named(Press what) => what is Press.Skill or Press.Take or Press.Lay or Press.Chore or Press.Work or Press.Evolve or Press.Carry or Press.Born or Press.Grow or Press.Say or Press.Arrange or Press.Sleep or Press.Weave or Press.Tend or Press.Quest or Press.Steal or Press.Reborn or Press.Title or Press.Ask or Press.Order;
+    private static bool Named(Press what) => what is Press.Skill or Press.Take or Press.Lay or Press.Chore or Press.Work or Press.Evolve or Press.Carry or Press.Born or Press.Grow or Press.Say or Press.Arrange or Press.Sleep or Press.Weave or Press.Tend or Press.Quest or Press.Steal or Press.Reborn or Press.Title or Press.Ask or Press.Order or Press.Held or Press.Swear;
     private static bool Placed(Press what) => what is Press.Loose or Press.Gift or Press.Doors or Press.Door or Press.Lay or Press.Chore or Press.Work or Press.Say;
     public static (uint Number, int LastEvent, int Moved, Spot Now, Input[] Presses) ReadPlay(BinaryReader r)
     {
@@ -317,11 +318,11 @@ public static class Packets
 
     private static void Put(BinaryWriter w, FighterView f)
     {
-        w.Write(f.Number); w.Write(f.Came); w.Write(f.Stage); w.Write(f.Level); w.Write((byte)f.Doing); w.Write(f.Step); w.Write(f.Since); Put(w, f.At); Small(w, f.Velocity); w.Write(Rough.Bytes(f.Yaw)); w.Write(f.Height); w.Write(f.Health); w.Write(f.MostHealth); w.Write((byte)((f.Sneaking ? 1 : 0) | (f.Adrift ? 2 : 0) | (f.Skill.Length > 0 ? 4 : 0) | (f.Surging ? 8 : 0) | (f.Imbued ? 16 : 0) | (f.Stance.Length > 0 ? 32 : 0))); if (f.Skill.Length > 0) w.Write(f.Skill); w.Write(f.Ails); if (f.Stance.Length > 0) w.Write(f.Stance);
+        w.Write(f.Number); w.Write(f.Came); w.Write(f.Stage); w.Write(f.Level); w.Write((byte)f.Doing); w.Write(f.Step); w.Write(f.Since); Put(w, f.At); Small(w, f.Velocity); w.Write(Rough.Bytes(f.Yaw)); w.Write(f.Height); w.Write(f.Health); w.Write(f.MostHealth); w.Write((byte)((f.Sneaking ? 1 : 0) | (f.Adrift ? 2 : 0) | (f.Skill.Length > 0 ? 4 : 0) | (f.Surging ? 8 : 0) | (f.Imbued ? 16 : 0) | (f.Stance.Length > 0 ? 32 : 0) | (f.Wanted ? 64 : 0) | (f.Oathbreaker ? 128 : 0))); if (f.Skill.Length > 0) w.Write(f.Skill); w.Write(f.Ails); if (f.Stance.Length > 0) w.Write(f.Stance);
     }
     private static FighterView ReadFighter(BinaryReader r)
     {
         var number = r.ReadByte(); var came = r.ReadByte(); var f = new FighterView(number, "", "", r.ReadByte(), r.ReadByte(), (Doing)r.ReadByte(), r.ReadByte(), r.ReadDouble(), Pair(r), SmallPair(r), Rough.Yaw(r.ReadUInt16()), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), false, false); var flags = r.ReadByte();
-        return f with { Sneaking = (flags & 1) != 0, Adrift = (flags & 2) != 0, Skill = (flags & 4) != 0 ? r.ReadString() : "", Ails = r.ReadUInt16(), Came = came, Surging = (flags & 8) != 0, Imbued = (flags & 16) != 0, Stance = (flags & 32) != 0 ? r.ReadString() : "" };
+        return f with { Sneaking = (flags & 1) != 0, Adrift = (flags & 2) != 0, Skill = (flags & 4) != 0 ? r.ReadString() : "", Ails = r.ReadUInt16(), Came = came, Surging = (flags & 8) != 0, Imbued = (flags & 16) != 0, Stance = (flags & 32) != 0 ? r.ReadString() : "", Wanted = (flags & 64) != 0, Oathbreaker = (flags & 128) != 0 };
     }
 }

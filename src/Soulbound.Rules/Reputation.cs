@@ -183,6 +183,12 @@ public static class Reputation
     /// <summary>A faction that was wronged holds a grudge once this life is Hostile to it, and forgives when it is Trusted again.</summary>
     private static void Weigh(LifeState l, List<(string Faction, double By)> changed)
     {
+        if (l.Oathbreaker)
+        {
+            // What somebody gains with those who hate an oathbreaker comes to nothing, and nobody is told of it.
+            var had = changed.Select(c => l.Standings[c.Faction].Now).ToList(); Oaths.HoldDown(l);
+            for (var i = changed.Count - 1; i >= 0; i--) { var (f, by) = changed[i]; by -= had[i] - l.Standings[f].Now; if (Math.Abs(by) < 1e-9) changed.RemoveAt(i); else changed[i] = (f, by); }
+        }
         foreach (var (id, _) in changed)
         {
             var s = l.Standings[id]; var tier = TierOf(l, id); if (s.Hurt && tier <= Tier.Hostile) s.Grudge = true;

@@ -165,6 +165,8 @@ public sealed class LandDef
     public double Cold { get; set; }
     /// <summary>A night outside here is hard on a body.</summary>
     public bool Harsh { get; set; }
+    /// <summary>It is one great forest.</summary>
+    public bool Forest { get; set; }
     public string[] Rich { get; set; } = [];
     public string[] Poor { get; set; } = [];
     /// <summary>The land lies beneath the continent.</summary>

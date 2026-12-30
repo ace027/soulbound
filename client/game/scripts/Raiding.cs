@@ -58,7 +58,7 @@ public partial class Main
             // Nobody sees it, so it isn't played out. It goes the way it always goes.
             _fight.AwayFromRaid(); _awayFor += dt; if (_awayFor >= AwaySeconds && !_fight.InFight) EndRaid(foes); return;
         }
-        March(foes, raid);
+        March(foes, raid); _fight.FarFromGate(new Vector2(_player.Position.X, _player.Position.Z).DistanceTo(Posts[1]));
         // A leader whose host is beaten turns back, unless the player has a fight with them. The guards alone would need half an hour for a champion.
         var lead = foes.Where(c => c.Solid).ToList(); if (lead is not [{ Angry: false, Foe.GaveUp: false } last] || last.Kind.Id != RaidRules.Leader && last.Kind.Id != RaidRules.Champion) _aloneFor = 0;
         else if ((_aloneFor += dt) >= AloneSeconds) { last.SendOff(); _hud.Notice("raid.turns_back", _content.Name("creature", last.Kind.Id)); GD.Print($"The {last.Kind.Id} turns back."); }
