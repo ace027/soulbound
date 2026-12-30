@@ -169,7 +169,7 @@ public class SettlementTests
     [Fact]
     public void WhoeverPlaysAloneLosesNothingByBeingAway()
     {
-        var book = new SettlementBook(C, alone: true); var home = book.Claim("ada", At(0), 0)!; Assert.Equal((10, 1), book.Upkeep(home)); Assert.True(book.Counts(home.Of("ada")!, 100));
+        var book = new SettlementBook(C, alone: true); var home = book.Claim("ada", At(0), 0)!; Assert.Equal((5, 1), book.Upkeep(home)); Assert.Equal((10, 1), new SettlementBook(C).Upkeep(home)); Assert.True(book.Counts(home.Of("ada")!, 100));
         Assert.Equal([SettlementNews.Paused], Days(book, home, 0, 7.75, pays: false, "ada")); Assert.Equal([SettlementNews.Lapsed], Days(book, home, 7.75, 8, pays: false, "ada"));   // seven unpaid days of its own world
     }
 

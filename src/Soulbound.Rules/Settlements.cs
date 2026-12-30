@@ -35,6 +35,8 @@ public sealed class SettlementTier
     public double ClaimMeters { get; set; }
     /// <summary>Coin for each real day.</summary>
     public int Upkeep { get; set; }
+    /// <summary>Coin for each in-game day of whoever plays alone, if that is less.</summary>
+    public int? UpkeepAlone { get; set; }
     /// <summary>Homesteads that have to join, how many of them it needs to stay one, and how near they have to be to each other.</summary>
     public int? Homesteads { get; set; }
     public int? KeepsHomesteads { get; set; }
@@ -373,7 +375,7 @@ public sealed class SettlementBook(ContentSet content, bool alone = false)
     // ---- time ----------------------------------------------------------------------------------------
 
     /// <summary>Coin for one more day, and how much of oak or stone.</summary>
-    public (int Coin, int Goods) Upkeep(Settlement s) => (TierOf(s).Upkeep, (int)Math.Ceiling(TierOf(s).Upkeep * _set.Upkeep.ForEachCoin - 1e-9));
+    public (int Coin, int Goods) Upkeep(Settlement s) { var coin = alone ? TierOf(s).UpkeepAlone ?? TierOf(s).Upkeep : TierOf(s).Upkeep; return (coin, (int)Math.Ceiling(coin * _set.Upkeep.ForEachCoin - 1e-9)); }
     private double Unpaid => alone ? _set.Decline.UnpaidDaysAlone : _set.Decline.UnpaidDays;
     /// <summary>Pays so many days. A debt isn't asked for: whoever pays late begins anew from now. Returns what it takes, or null if that is further ahead than allowed.</summary>
     public (int Coin, int Goods)? Pay(Settlement s, int days, double now)

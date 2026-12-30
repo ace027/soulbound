@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "_comment": "Settlements tab, and Settlement values in the Numbers tab. First values that nobody has played. Days are real days on a shared server and in-game days for whoever plays alone. Fieldstone joins oak in upkeep.materials once it is a material.",
   "tiers": [
-    {"id": "homestead", "claimMeters": 20, "upkeep": 10},
+    {"id": "homestead", "claimMeters": 20, "upkeep": 10, "upkeepAlone": 5},
     {"id": "hamlet", "claimMeters": 80, "upkeep": 40, "homesteads": 3, "keepsHomesteads": 2, "withinMeters": 200},
     {"id": "village", "claimMeters": 120, "upkeep": 80, "residents": 5, "keeps": 4, "buildings": ["hall"], "council": true},
     {"id": "town", "claimMeters": 180, "upkeep": 200, "residents": 12, "keeps": 8, "masterCrafts": 2, "council": true},
