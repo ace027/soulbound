@@ -67,12 +67,16 @@ public partial class Main
     {
         if (_techniques is not null || _weaving is not null || _bag is not null || _skills is not null || _tree is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("will.not_now"); return; }
-        _willLast = true; Pause(true); AddChild(_techniques = new WillScreen()); _techniques.Setup(_content, _fight); _techniques.Closed += CloseTechniques; _techniques.Turned += () => { CloseTechniques(); OpenWeaving(); };
-        _techniques.Chosen += t => { if (!_fight.Try(t)) return; CloseTechniques(); if (t is not null) _hud.Notice("will.chosen", _content.Name("skill", t.Id), _hud.KeyOf(_fight.SkillBar.Count)); };
+        _willLast = true; _triesOut = null; if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_techniques = new WillScreen()); _techniques.Setup(_content, _fight); _techniques.Closed += CloseTechniques; _techniques.Turned += () => { CloseTechniques(); OpenWeaving(); };
+        _techniques.Chosen += t => { if (_link is { } link) { _triesOut = t?.Id ?? ""; link.Press(Played.Press.Weave, 1, t?.Id ?? ""); } else if (_fight.Try(t)) TriedOut(t?.Id ?? ""); };
         if (_bot is null) Hold(false);
     }
 
-    private void CloseTechniques() { _techniques?.QueueFree(); _techniques = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
+    /// <summary>A technique the server was asked for, until the life says that it is being tried out. Empty to stop with one.</summary>
+    private string? _triesOut;
+    private void TriedOut(string id) { _triesOut = null; CloseTechniques(); if (id != "") _hud.Notice("will.chosen", _content.Name("skill", id), _hud.KeyOf(_fight.SkillBar.Count)); }
+
+    private void CloseTechniques() { _techniques?.QueueFree(); _techniques = null; if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
 
     /// <summary>The page takes its own keys, so nothing pressed there reaches the game.</summary>
     private void TechniquesInput(InputEvent e)

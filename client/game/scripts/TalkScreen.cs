@@ -111,34 +111,59 @@ public partial class TalkScreen : CanvasLayer
     {
         _giving = true; _note.Text = ""; var least = _content.People.Rules.GiftWorth; var own = Life.Belongings!; var may = new List<(string, string, string?, bool, Action)>();
         foreach (var (id, n) in own.Goods.OrderBy(g => g.Key, StringComparer.Ordinal))
-            if ((int)Math.Ceiling(least / _fight.GiftWorth(id, 1) - 1e-9) is var need && need <= n) may.Add(($"give.{id}", Things.Name(_content, id, need), Say("gift.worth", Math.Floor(_fight.GiftWorth(id, need))), true, () => Give(() => _fight.Give(_who, id, need))));
-        foreach (var g in own.Bag) if (!g.Starting && _fight.GiftWorth(g) >= least) may.Add(($"give.{g.Kind}", Things.Full(_content, g), Say("gift.worth", Math.Floor(_fight.GiftWorth(g))), true, () => Give(() => _fight.Give(_who, g))));
+            if ((int)Math.Ceiling(least / _fight.GiftWorth(id, 1) - 1e-9) is var need && need <= n) may.Add(($"give.{id}", Things.Name(_content, id, need), Say("gift.worth", Math.Floor(_fight.GiftWorth(id, need))), true, () => Give(new(SayKind.Give, _who.Id, id, Count: need))));
+        foreach (var g in own.Bag) if (!g.Starting && _fight.GiftWorth(g) >= least) may.Add(($"give.{g.Kind}", Things.Full(_content, g), Say("gift.worth", Math.Floor(_fight.GiftWorth(g))), true, () => Give(Rules.Say.Gift(_who.Id, Life, g))));
         _head.Text = Say(may.Count == 0 ? "gift.none" : "gift.pick", least); if (may.Count > 7) may.RemoveRange(7, may.Count - 7);
         may.Add(("back", Say("back"), null, true, Main)); Offer([.. may]);
     }
 
     // ---- what comes of it -----------------------------------------------------------------
 
+    /// <summary>In a shared world the server decides what comes of it, and its answer takes a moment. Null in the game played alone.</summary>
+    public Action<Say>? Elsewhere { get; init; }
+    /// <summary>Quests, small jobs and attacks on people aren't in a shared world yet.</summary>
+    private bool Alone => Elsewhere is null;
+    private Action<Reply>? _then;
+
+    /// <summary>Say it, and go on when there is an answer. Nothing else can be said meanwhile.</summary>
+    private void Does(Say what, Action<Reply> then)
+    {
+        if (Elsewhere is null) { then(_fight.Do(what, _who, World)); return; }
+        if (_then is not null) return; _then = then; foreach (var b in Choices.Values) b.Disabled = true; Elsewhere(what);
+    }
+
+    /// <summary>The server's answer. The life already is as it was afterwards.</summary>
+    internal void Answered(Reply a) { if (_then is not { } then) return; _then = null; then(a); }
+    /// <summary>The server told of the life again.</summary>
+    internal void Take(LiveCombat fight) => _fight = fight;
+
     private void Tell(string words) { _says.Text = words; _note.Text = ""; }
 
     private void Chat()
     {
-        var before = Then(); if (_fight.Chat(_who) is not { } trait) return;
-        Tell(_content.Text("trait", trait, Turn(2).ToString())); After(before); Main();
+        var before = Then(); Does(new(SayKind.Chat, _who.Id), a => { if (a.Trait is not { } trait) return; Tell(_content.Text("trait", trait, Turn(2).ToString())); After(before); Main(); });
     }
 
     private void Put(RequestDef r, MannerDef m)
     {
-        var before = Then(); var answer = _fight.Ask(_who, r, m); if (answer.Use != TalkUse.Done) { Main(); return; }
-        Decided?.Invoke(); var told = Own(r.Id);
-        Tell(!answer.Works ? Say($"no.{m.Id}.{Turn(2)}") : m.Kind is null ? told : $"{Say($"yes.{m.Id}")} {told}"); if (answer.Earned is { } earned) Gained?.Invoke(earned);
-        After(before); Main();
+        var before = Then();
+        Does(new(SayKind.Ask, _who.Id, r.Id, m.Id), answer =>
+        {
+            if (!answer.Done) { Main(); return; }
+            Decided?.Invoke(); var told = Own(r.Id);
+            Tell(!answer.Works ? Say($"no.{m.Id}.{Turn(2)}") : m.Kind is null ? told : $"{Say($"yes.{m.Id}")} {told}"); if (answer.Earned is { } earned) Gained?.Invoke(earned);
+            After(before); Main();
+        });
     }
 
-    private void Give(Func<TalkUse> give)
+    private void Give(Say gift)
     {
-        var before = Then(); if (give() != TalkUse.Done) { Main(); return; }
-        Decided?.Invoke(); var own = (string[])["greedy", "suspicious", "humble"]; Tell(own.FirstOrDefault(_who.Traits.Contains) is { } t ? Say($"gift.thanks.{t}") : Say($"gift.thanks.{Turn(2)}")); After(before); Main();
+        var before = Then();
+        Does(gift, a =>
+        {
+            if (!a.Done) { Main(); return; }
+            Decided?.Invoke(); var own = (string[])["greedy", "suspicious", "humble"]; Tell(own.FirstOrDefault(_who.Traits.Contains) is { } t ? Say($"gift.thanks.{t}") : Say($"gift.thanks.{Turn(2)}")); After(before); Main();
+        });
     }
 
     private (Feeling Feels, int Memories, double Standing) Then() => (People.Feels(Life, _who), Life.People.TryGetValue(_who.Id, out var known) ? People.Regard(Life, _who) * 100 + known.Memories.Count : 0, Reputation.Of(Life, _who.Faction));
