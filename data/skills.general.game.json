@@ -1020,6 +1020,58 @@
       "unlock": null,
       "source": "designer",
       "target": "single"
+    },
+    {
+      "id": "master_smith",
+      "number": 119,
+      "tier": "advanced",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "crafting"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "grand_alchemist",
+      "number": 120,
+      "tier": "advanced",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "crafting"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "gourmet",
+      "number": 122,
+      "tier": "advanced",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "crafting"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
+    },
+    {
+      "id": "trap_master",
+      "number": 132,
+      "tier": "advanced",
+      "category": "craft",
+      "system": "none",
+      "tags": [
+        "trickery"
+      ],
+      "unlock": null,
+      "source": "designer",
+      "target": "single"
     }
   ]
 }

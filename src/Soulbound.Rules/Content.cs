@@ -504,7 +504,7 @@ public static class ContentValidator
         string[] Parts(SkillDef s) =>
         [
             s.System, s.Aspect ?? "", s.Target, s.Power?.ToString("0.##") ?? "", string.Join(",", s.Tags.OrderBy(x => x)), c.Text("skill", s.Id, "effect"),
-            s.Unlock is null ? "" : System.Text.Json.JsonSerializer.Serialize(s.Unlock),   // meaning: how it is earned
+            s.Unlock is null ? string.Join(",", c.Growth.Evolutions.Where(e => e.To == s.Id).Select(e => e.From)) : System.Text.Json.JsonSerializer.Serialize(s.Unlock),   // meaning: how it is earned, or what it grows from
         ];
         for (var i = 0; i < list.Count; i++)
             for (var j = i + 1; j < list.Count; j++)

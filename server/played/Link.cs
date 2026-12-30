@@ -183,11 +183,16 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         if (e.Kind == EventKind.Answer && e.B == (float)Played.Press.Work && (WorkUse)e.A != WorkUse.Ready) Fight?.StopWork();
         if (e.Kind == EventKind.Answer && e.B == (float)Played.Press.Gather && (ItemUse)e.A != ItemUse.Done) Fight?.StopGathering();
         if (e.Kind == EventKind.Stopped) { if (e.Who == 0) Fight?.StopGathering(); else Fight?.StopWork(); }
+        if (e.Kind == EventKind.Meal && (Meals)(int)e.B == Meals.Lent) { _lent = (e.Text[1..], e.A); Lends(); return; }
         if (e.Kind != EventKind.Life) { Happened.Enqueue(e); return; }   // what comes of these is for whoever shows the fight
         if (e.A == 0) _life = new byte[(int)e.B][];
         if (e.A < _life.Length) _life[(int)e.A] = e.Bytes.ToArray(); if (_life.Length == 0 || _life.Any(p => p is null)) return;
         Life = [.. _life.SelectMany(p => p!)]; _life = []; using var r = new BinaryReader(new MemoryStream(Life)); _newLife = SavedLife.Read(content, r);
     }
+
+    /// <summary>What a dish of somebody else lends this player. It is no part of the life, so it comes by itself.</summary>
+    private (string Skill, double Until)? _lent;
+    private void Lends() { if (_lent is { } dish && Fight is { } fight) { fight.Life.Powers.Lends(dish.Skill == "" ? null : dish.Skill, dish.Until); _lent = null; } }
 
     // ---- the player's own time ---------------------------------------------------------------
 
@@ -202,7 +207,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         if (_newLife is { } life && (Fight is null || Fight is { CurrentSwing: null, CurrentTechnique: null, Guarding: false, Dodging: false }))
         {
             // What was earned comes with the next quiet moment, so it never cuts a swing short.
-            Fight = Renew(content, life, Fight); _newLife = null;
+            Fight = Renew(content, life, Fight); _newLife = null; Lends();
             Lies(); Falls(); if (Sight is not null) Look(Sight, Own);
         }
         if (dt > 0) Fight?.Advance(dt);

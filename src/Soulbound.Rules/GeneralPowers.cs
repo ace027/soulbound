@@ -313,7 +313,9 @@ public sealed partial class GeneralPowers(LifeState life, GrowthRecord growth, R
     /// <summary>What the last dish has lent, and until when on the life's clock. It counts for no deed, no fusion and no form, and never grows.</summary>
     public (string Skill, double Until)? Lent { get; private set; }
     /// <summary>It has eaten a dish. Whatever the one before has lent is gone.</summary>
-    public void Eats(string? lends) => Lent = lends is null || !_c.GeneralSkills.ById.TryGetValue(lends, out var s) || !GeneralSkills.Lends(s) ? null : (lends, life.ClockMinutes + _c.Config.Spec.Food.LastsDays * _c.Config.Spec.Time.InGameDayRealMinutes);
+    public void Eats(string? lends) => Lends(lends, life.ClockMinutes + _c.Config.Spec.Food.LastsDays * _c.Config.Spec.Time.InGameDayRealMinutes);
+    /// <summary>The same, until a moment that is already known: after a save, and as the server tells it.</summary>
+    public void Lends(string? skill, double until) => Lent = skill is null || until <= life.ClockMinutes || !_c.GeneralSkills.ById.TryGetValue(skill, out var s) || !GeneralSkills.Lends(s) ? null : (skill, until);
 
     /// <summary>How many shards a bolt in a trap costs, or 0 for whoever can't put one in.</summary>
     public int BoltShards => All(s => s.TrapsCast).FirstOrDefault()?.Shards ?? 0;

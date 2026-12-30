@@ -73,7 +73,7 @@ public sealed partial class LiveCombat
     private void Works(string id, UseDef use, IReadOnlyList<Foe>? near)
     {
         var stats = LifeEngine.Derive(Life); var helps = Works(use); var stanched = use.Ends.Contains(Bleeding) && _own.Has(Bleeding); Cure(use.Ends); CountsAsWound(use.Health * helps * stats.MaxHp, stanched);
-        if (use.Meal is { } meal) { Food.Eat(Life, meal, use.Strength); WithinLimits(); Eats(_c.Materials[id].Plain ?? id); } else if (use.Boost is not null) Begin(use, helps, near ?? []); else if (use.Days > 0) Life.Prepared[use.Prepares ?? _c.Materials[id].Plain ?? id] = Life.PlayMinutes + use.Days * Spec.Time.InGameDayRealMinutes;
+        if (use.Meal is { } meal) { Food.Eat(Life, meal, use.Strength); Powers.Eats(null); WithinLimits(); Eats(_c.Materials[id].Plain ?? id); } else if (use.Boost is not null) Begin(use, helps, near ?? []); else if (use.Days > 0) Life.Prepared[use.Prepares ?? _c.Materials[id].Plain ?? id] = Life.PlayMinutes + use.Days * Spec.Time.InGameDayRealMinutes;
         if (use.Health <= 0 && use.Motes <= 0) return;
         if (use.Over > 0) MendOver(use.Health * helps * stats.MaxHp, use.Over, use.OnlyInPeace); else Heal(use.Health * helps * stats.MaxHp);
         Life.Motes = Math.Min(stats.MaxMotes, Life.Motes + use.Motes * helps * stats.MaxMotes);

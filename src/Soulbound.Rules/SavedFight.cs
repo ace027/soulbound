@@ -113,7 +113,7 @@ public sealed partial class LiveCombat
         if (k.Since(18)) { KeepGeneral(k); _result.PoisonDamage = k.It(_result.PoisonDamage); }
         if (k.Since(20)) KeepSenses(k);
         if (k.Since(21)) KeepWays(k);
-        if (k.Since(22)) KeepPeople(k); if (k.Since(23)) KeepTreating(k);
+        if (k.Since(22)) KeepPeople(k); if (k.Since(23)) { KeepTreating(k); KeepSharing(k); }
     }
 
     private static Ailing Keep(Keeper k, Ailing? a)

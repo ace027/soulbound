@@ -4,7 +4,10 @@ using Soulbound.Rules;
 
 namespace Soulbound.Played;
 
-public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met }
+/// <summary>What is said about a shared meal: somebody offers one, it was eaten, what the last dish lends and until when on the life's own clock (or nothing), and that the other one has that skill already.</summary>
+public enum Meals : byte { Offered, Eaten, Lent, Known }
+
+public enum EventKind : byte { Hit = 1, Blow, Refused, Moved, Paid, Raised, Life, Said, Wasted, Loosed, Land, GaveUp, Spared, Trap, Sprung, Answer, Pile, Grown, Found, Learned, Stopped, Fell, Calls, Soul, Over, Drawn, Idle, Met, Meal }
 
 /// <summary>Something one player has to hear of, whatever gets lost on the way. What the numbers mean depends on the kind.</summary>
 /// <param name="Who">The creature or player it is about, or the number of the press that was refused.</param>
@@ -332,6 +335,9 @@ public sealed class PlayedRegion
 
     /// <summary>A skill became another one, because its player said yes.</summary>
     internal void Grew(Fighter f, string from, string to) { Tell(f, new Event(EventKind.Learned, 0, Text: $"{from}>{to}")); Tell(f, new Event(EventKind.Life, 0)); }
+
+    /// <summary>Something about a shared meal. Both hear of it when it is eaten.</summary>
+    internal void Meal(Fighter f, Meals what, int who, string dish = "", string skill = "", double until = 0) => Tell(f, new Event(EventKind.Meal, who, (float)until, (int)what, Text: $"{dish}>{skill}"));
 
     /// <summary>A body has become something new. Others see it by themselves.</summary>
     internal void Evolved(Fighter f) => Tell(f, new Event(EventKind.Life, 0));
