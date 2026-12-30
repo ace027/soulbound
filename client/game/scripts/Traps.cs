@@ -51,10 +51,12 @@ public partial class Main
         void Keep(Vector3 at, Creature[] owners) => _snares.Add(new RaidersSnare(new LaidTrap(Snare, at.X, at.Y, at.Z), owners));
         _player.Lays = LayTrapHere;
         _fight.TrapLaid += OnLaid;
+        _fight.FallsApart = t => _snares.Exists(s => s.Trap == t) && TakenToday >= _content.Config.Spec.Traps.TheirsADay;
         _fight.TrapTaken += (t, left) =>
         {
+            var worn = _fight.FallsApart!(t);
             if (_snares.Find(s => s.Trap == t) is { } theirs) { theirs.Set = theirs.Due = false; theirs.Back = _world.Age + _world.Days.DayMinutes * 60; Remember(theirs); } var got = new Find(); got.Add(t.Material, 1);
-            if (left.Empty) _hud.Found(Things.Lines(_content, got)); else { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, left))]); _piles.Lay(left, AtFeet()); }
+            if (worn) _hud.Found([Ui.Word(_content, "trap.worn", _content.Name("material", t.Material))]); else if (left.Empty) _hud.Found(Things.Lines(_content, got)); else { _hud.Found([Ui.Word(_content, "found.left", Things.Listed(_content, left))]); _piles.Lay(left, AtFeet()); }
         };
     }
 
@@ -85,6 +87,9 @@ public partial class Main
         List<(int Herd, int Nth, bool Due, double Back)> all = [.. _sprung.Select(s => (s.Key.Herd, s.Key.Nth, s.Value.Due, s.Value.Back))]; k.All(all, s => (k.It(s.Herd), k.It(s.Nth), k.It(s.Due), k.It(s.Back))); if (!k.Loading) return;
         _sprung.Clear(); foreach (var s in all) _sprung[(s.Herd, s.Nth)] = (s.Due, s.Back); foreach (var s in _snares.Where(s => s.Herd >= 0)) Recall(s);
     }
+
+    /// <summary>How many of the raiders' snares the player took in the last day of the world. Each of them is still gone, so this needs no count of its own.</summary>
+    private int TakenToday => _snares.Count(s => s.Herd < 0 && s.Back > _world.Age) + _sprung.Values.Count(s => s.Back > _world.Age);
 
     private void OnLaid(LaidTrap t, LaidTrap? old)
     {
