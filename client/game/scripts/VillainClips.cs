@@ -102,8 +102,8 @@ public partial class Main
     /// <summary>A snare is laid on the road.</summary>
     private async Task LaysSnare(float seconds)
     {
-        Live("human", true); Light(10); NobodyAbout(); var (at, way) = OnTheRoad(); Goods(("snare", 3)); _fight.AtHand = "snare"; Stand(at - way * 2.5f, YawOf(way)); _camera.Distance = 3.1f; _camera.Pitch = -0.3f; _camera.Yaw = YawOf(way) + 0.9f; await Prepare(0.3f); var laid = false;
-        await Film(seconds, _ => Follow(YawOf(way), 0.9f), () => { if (!laid && Gap3(at) > 0.5f) return new Intent { Move = way * 0.5f }; if (!laid) { laid = true; return new Intent { Take = true }; } return new Intent(); }, show: true, heal: false);
+        Live("human", true); Light(10); NobodyAbout(); var (at, way) = OnTheRoad(); Goods(("snare", 3)); _fight.AtHand = "snare"; Stand(at - way * 2.5f, YawOf(way)); _camera.Distance = 3.1f; _camera.Pitch = -0.3f; _camera.Yaw = YawOf(way) + 0.5f; await Prepare(0.3f); var laid = false;
+        await Film(seconds, _ => Follow(YawOf(way), 0.5f), () => { if (!laid && Gap3(at) > 0.5f) return new Intent { Move = way * 0.5f }; if (!laid) { laid = true; return new Intent { Take = true }; } return new Intent(); }, show: true, heal: false);
     }
 
     /// <summary>A raider comes running, is held by the snare, and is struck meanwhile.</summary>
@@ -164,13 +164,13 @@ public partial class Main
     private async Task BountyComes(float seconds)
     {
         var way = Bounty(48); _camera.Distance = 3.6f; _camera.Pitch = -0.1f; _camera.Yaw = YawOf(way) + 0.3f; await Prepare(0.3f); var t = 0f; var cues = new Cues((0.8f, () => SendPatrol(tell: true)));
-        await Film(seconds, _ => { t += Step(); cues.Step(t); Follow(YawOf(way), 0.25f); }, () => t < 1 ? new Intent { Move = way * 0.4f } : t > seconds - 2.2f ? new Intent { Move = -way, Sprint = true } : new Intent(), show: true);
+        await Film(seconds, _ => { t += Step(); cues.Step(t); Follow(YawOf(way), 0.4f); }, () => t < 1 ? new Intent { Move = way * 0.4f } : new Intent(), show: true);
     }
 
     /// <summary>Running from them, seen from the front.</summary>
     private async Task Hunted(float seconds)
     {
-        var way = Bounty(16, 6); await Prepare(0.2f); SendPatrol(tell: false); foreach (var c in Hunters) c.Provoke(); await Prepare(0.6f, () => new Intent { Move = -way, Sprint = true }); _camera.Distance = 5.2f; _camera.Pitch = -0.16f; _camera.Yaw = YawOf(way) + 0.35f; var road = Land.Roads[0]; var step = 5;
+        var way = Bounty(11, 6); await Prepare(0.2f); SendPatrol(tell: false); foreach (var c in Hunters) c.Provoke(); await Prepare(0.6f, () => new Intent { Move = -way, Sprint = true }); _camera.Distance = 5.2f; _camera.Pitch = -0.16f; _camera.Yaw = YawOf(way) + 0.35f; var road = Land.Roads[0]; var step = 5;
         await Film(seconds, _ => Follow(YawOf(way), 0.35f), () => { var here = new Vector2(_player.Position.X, _player.Position.Z); while (step > 0 && here.DistanceTo(road[step]) < 2) step--; var to = (road[step] - here).Normalized(); return new Intent { Move = new Vector3(to.X, 0, to.Y), Sprint = true }; }, show: true);
     }
 
@@ -179,7 +179,7 @@ public partial class Main
     {
         var way = Bounty(24); Goods(("snare", 1)); _fight.AtHand = "snare"; await Prepare(0.2f); var laid = false; await Prepare(3.6f, () => { var first = !laid; laid = true; return new Intent { Take = first }; }); var trap = _fight.Traps.Count > 0 ? Spot(_fight.Traps[0]) : _player.Position; Stand(_player.Position - way * 4.5f, YawOf(way));
         SendPatrol(tell: false); var hunters = Hunters.ToList(); hunters[0].MoveTo(trap + way * 12); foreach (var c in hunters) c.Provoke(); _camera.Distance = 4.6f; _camera.Pitch = -0.2f; _camera.Yaw = YawOf(way) + 0.45f; var t = 0f; var held = -1f;
-        await Film(seconds, _ => Follow(YawOf(way), 0.45f), () => { t += Step(); if (held < 0 && _fight.Traps.Count == 0) { held = t; } return held > 0 && t > held + 1.2f ? new Intent { Move = -way, Sprint = true } : new Intent(); }, show: true);
+        await Film(seconds, _ => Follow(YawOf(way), 0.45f), () => { t += Step(); if (held < 0 && _fight.Traps.Count == 0) { held = t; } return held > 0 && t > seconds - 1.2f ? new Intent { Move = -way, Sprint = true } : new Intent(); }, show: true);
     }
 
     /// <summary>They get the player.</summary>

@@ -18,6 +18,8 @@ public partial class CameraRig : Node3D
     public float Distance { get; set; } = 4.6f;
     /// <summary>How far above the player's feet it looks.</summary>
     public float Eye { get; set; } = 1.25f;
+    /// <summary>How far it looks from the player toward the foe. An upright film is so narrow that the player would leave it.</summary>
+    public float Lean { get; set; } = 0.28f;
     public float Fov { set => _camera.Fov = value; }
     public Vector3 Forward => new(Mathf.Sin(Yaw), 0, Mathf.Cos(Yaw));
     public Vector3 Right => new(-Mathf.Cos(Yaw), 0, Mathf.Sin(Yaw));
@@ -45,7 +47,7 @@ public partial class CameraRig : Node3D
         _time += dt;
         _wide = Mathf.Lerp(_wide, foe is null ? 0 : 1, 1 - Mathf.Exp(-2.5f * dt));
         var focus = player + Vector3.Up * Eye;
-        if (foe is { } f) focus = focus.Lerp(f + Vector3.Up * 0.9f, 0.28f);
+        if (foe is { } f) focus = focus.Lerp(f + Vector3.Up * 0.9f, Lean);
         _focus = _focus.Lerp(focus, 1 - Mathf.Exp(-11 * dt));
         var way = Way; var below = Dungeon.Under(player); var want = Distance + _wide * 1.7f; var free = Room(world, _focus, way, want, below);
         // Out again slowly, but in at once: easing in would show the inside of the wall or pillar for a few frames.

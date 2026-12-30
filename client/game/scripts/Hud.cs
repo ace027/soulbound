@@ -270,8 +270,8 @@ public partial class Hud : CanvasLayer
     /// <summary>Say all the time that this is a test start, not the game as it is meant to begin.</summary>
     public void TestStart(string words = "test_start") { var l = Text(Strong, 11, Gold); l.Text = Ui(words); l.HorizontalAlignment = HorizontalAlignment.Right; Pin(l, 1, 0, new Vector2(-264, 44), new Vector2(240, 16)); }
 
-    /// <summary>For an upright film: the foe's bar goes below the player's, because there is no room beside them.</summary>
-    public void MakeUpright() { _foeBox.OffsetTop += 128; _foeBox.OffsetBottom += 128; }
+    /// <summary>For an upright film: the foe's bar goes below the player's, because there is no room beside them. Long messages take two lines.</summary>
+    public void MakeUpright() { _notice.AutowrapMode = TextServer.AutowrapMode.WordSmart; _notice.OffsetLeft = -480; _notice.OffsetRight = 480; _foeBox.OffsetTop += 128; _foeBox.OffsetBottom += 128; }
 
     public void Titled(string title) => _told.Enqueue((Ui("title.earned"), _content.Name("title", title), Ui("earned", _content.Text("title", title, "earned")), _content.Strings.TryGetValue($"title.{title}.now", out var now) ? now : ""));
 
