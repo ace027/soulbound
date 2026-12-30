@@ -168,7 +168,7 @@ public sealed class TownDay
                     {
                         // The way out through the gate, and the raiders' way in, which may come at a slant.
                         double ox = (g.X - mx) / TownPlan.WallAt, oz = (g.Z - mz) / TownPlan.WallAt; var (c, s) = TownPlan.At(turn); double dx = ox * c - oz * s, dz = ox * s + oz * c, px = g.X + ox * post, pz = g.Z + oz * post;
-                        if (TownPlan.Off(px - _plan.TheShrine.X, pz - _plan.TheShrine.Z) < shrine) continue; var posts = Row.Select((side, i) => (X: px + dx * (i is 1 or 2 ? 1.5 : 0) - dz * side, Z: pz + dz * (i is 1 or 2 ? 1.5 : 0) + dx * side)).ToList(); if (!posts.TrueForAll(p => Clear(p.X, p.Z)) || !Reached(px, pz)) continue;
+                        if (TownPlan.Off(px - _plan.TheShrine.X, pz - _plan.TheShrine.Z) < shrine) continue; var posts = Row.Select((side, i) => (X: px + dx * (i is 1 or 2 ? 1.5 : 0) - dz * side, Z: pz + dz * (i is 1 or 2 ? 1.5 : 0) + dx * side)).ToList(); if (!posts.TrueForAll(p => Clear(p.X, p.Z) && TownPlan.Off(p.X - mx, p.Z - mz) > _plan.Place.Radius + 3 && TownPlan.Off(p.X - _plan.TheShrine.X, p.Z - _plan.TheShrine.Z) > 8) || !Reached(px, pz)) continue;
                         double fx = px + dx * far, fz = pz + dz * far; if (!row.All(side => Clear(fx - dz * side, fz + dx * side) && Walks(px - dz * side, pz + dx * side, fx - dz * side, fz + dx * side, trees))) continue;
                         return new(posts, dx, dz, (fx, fz));
                     }
