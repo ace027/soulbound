@@ -92,6 +92,6 @@ public partial class Main
     {
         Live("human", false); await Prepare(0.1f); var all = Ui.Fill(Over(30), new ColorRect { Color = new Color("0b101c") }); var upright = GetWindow().Size.X < GetWindow().Size.Y; Enlarge(upright ? 720 : 1060); var lines = Hud.Stack<VBoxContainer>(26); lines.Alignment = BoxContainer.AlignmentMode.Center; Ui.Fill(all, lines); var shown = new List<Control>();
         for (var i = 1; i <= numbers; i++) foreach (var (key, size, color) in new[] { ("number", 92, i < numbers ? Hud.Ink : Hud.Gold), ("words", 28, Hud.Dim) }) { var l = Hud.Text(key == "number" ? Hud.Title : Hud.Body, size, color); l.Text = Ui.Word(_content, $"film.{id}.{key}_{i}"); l.HorizontalAlignment = HorizontalAlignment.Center; l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; lines.AddChild(l); shown.Add(l); }
-        await Film(seconds, k => { for (var i = 0; i < shown.Count; i++) shown[i].Modulate = new Color(1, 1, 1, Mathf.Clamp((k * seconds - (i < 2 ? 0.4f : seconds * 0.42f)) * 2.5f, 0, 1)); }, heal: false);
+        await Film(seconds, k => { for (var i = 0; i < shown.Count; i++) shown[i].Modulate = new Color(1, 1, 1, Mathf.Clamp((k * seconds - (i < 2 ? 0.4f : i / 2 * seconds * 0.84f / numbers)) * 2.5f, 0, 1)); }, heal: false);
     }
 }

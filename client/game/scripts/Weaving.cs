@@ -43,13 +43,17 @@ public partial class Main
     {
         if (_weaving is not null || _bag is not null || _skills is not null || _tree is not null || _change is not null || _player.Down) return;
         if (!MayEvolve) { _hud.Notice("weave.not_now"); return; }
-        Pause(true); AddChild(_weaving = new WeavingScreen()); _weaving.Setup(_content, _fight);
+        if (_link is null) Pause(true); else _hud.Visible = false; _takesUp = null; AddChild(_weaving = new WeavingScreen()); _weaving.Setup(_content, _fight);
         _weaving.Closed += CloseWeaving;
-        _weaving.Chosen += id => { if (!_fight.Weave(id)) return; CloseWeaving(); _hud.Notice("weave.chosen", _content.Name("skill", id), _hud.KeyOf(_fight.SkillBar.Count)); };
+        _weaving.Chosen += id => { if (_link is { } link) { _takesUp = id; link.Press(Played.Press.Weave, skill: id); } else if (_fight.Weave(id)) TakenUp(id); };
         if (_bot is null) Hold(false);
     }
 
-    private void CloseWeaving() { _weaving?.QueueFree(); _weaving = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
+    /// <summary>A spell the server was asked for, until the life says that it is being learned.</summary>
+    private string? _takesUp;
+    private void TakenUp(string id) { _takesUp = null; CloseWeaving(); _hud.Notice("weave.chosen", _content.Name("skill", id), _hud.KeyOf(_fight.SkillBar.Count)); }
+
+    private void CloseWeaving() { _weaving?.QueueFree(); _weaving = null; if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
 
     /// <summary>The page takes its own keys, so nothing pressed there reaches the game.</summary>
     private void WeavingInput(InputEvent e)

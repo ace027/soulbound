@@ -138,6 +138,8 @@ public sealed partial class LiveCombat
     private void AdvanceWays() { AdvanceForaging(); LivedOffTheLand(); }
     private void KeepWays(Keeper k)
     {
-        var at = k.It(_foragedAt ?? -1); if (k.Loading) _foragedAt = at < 0 ? null : at;         _trapsDay = k.It(_trapsDay); k.All(_trapsFound, k.Text, k.It); _readDay = k.It(_readDay); k.All(_read); _underSky = k.It(_underSky); var known = k.It(_sky is not null); var sky = k.It((int)(_sky ?? Weather.Clear)); if (k.Loading) _sky = known ? (Weather)sky : null;
+        var at = k.It(_foragedAt ?? -1); if (k.Loading) _foragedAt = at < 0 ? null : at; _trapsDay = k.It(_trapsDay); k.All(_trapsFound, k.Text, k.It); _readDay = k.It(_readDay); k.All(_read); _underSky = k.It(_underSky); var known = k.It(_sky is not null); var sky = k.It((int)(_sky ?? Weather.Clear)); if (k.Loading) _sky = known ? (Weather)sky : null;
+        // Where the player stands is told each step, but only after the first one has moved them. Without this that one would count as walked in a safe place.
+        var o = Outside; Sheltered = k.It(Sheltered); Outside = new Surroundings(k.It(o.Region)!, k.It(o.DangerTier), k.It(o.Safe), k.It(o.InFight), k.It(o.Campfire), k.It(o.Prepared), k.It(o.Aside), k.It(o.Below));
     }
 }
