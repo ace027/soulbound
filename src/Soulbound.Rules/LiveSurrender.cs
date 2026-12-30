@@ -50,7 +50,7 @@ public sealed partial class LiveCombat
     /// <summary>A beast that ran has got away.</summary>
     public void GotAway(Foe foe) { if (!Fallen && foe is { GaveUp: true, Alive: true } && !foe.Def.Surrenders && _foes.Contains(foe)) LetsGo(foe); }
 
-    private void LetsGo(Foe foe) { foe.Spared = true; _result.Spared.Add(foe); }
+    private void LetsGo(Foe foe) { GiftSees(); foe.Spared = true; _result.Spared.Add(foe); }
 
     /// <summary>The fight is over. Whoever gave up and was neither struck down nor answered has slipped away with their coin, and was spared all the same. If the player fell, they take heart again.</summary>
     private void LetTheRestGo() { if (Shared is not null) { Shared.Ending?.Invoke(); return; } foreach (var foe in _foes) if (foe is { GaveUp: true, Alive: true }) if (Fallen) foe.GaveUp = false; else LetsGo(foe); }
