@@ -345,7 +345,7 @@ public sealed class Fighter : IRival
             case Press.Loose: worked = LetFly(p); break;
             case Press.Gift: worked = UseGift(p); break;
             case Press.Take:
-                var took = ItemUse.NotHere; if (Life.Content.Materials.TryGetValue(p.Skill, out var thing) && thing.Use is { Trap: false } does) { IReadOnlyList<Foe> reached = []; Do(() => took = Fight.Use(p.Skill, m => reached = Near(m))); if (took == ItemUse.Done && does.Boost == "smoke") _region.Smokes(this, reached, does.Lasts); } worked = took == ItemUse.Done; busy = took == ItemUse.NotNow;
+                var took = ItemUse.NotHere; if (Life.Content.Materials.ContainsKey(p.Skill) && Fight.UseOf(p.Skill) is { Trap: false } does) { IReadOnlyList<Foe> reached = []; Do(() => took = Fight.Use(p.Skill, m => reached = Near(m))); if (took == ItemUse.Done && does.Boost == "smoke") _region.Smokes(this, reached, does.Lasts); } worked = took == ItemUse.Done; busy = took == ItemUse.NotNow;
                 if (worked && !Fight.Fallen) { _swing = null; _strike = null; Shows(Doing.Raise); }
                 break;
             case Press.Sneak or Press.Stand: Do(() => Fight.Sneak(p.What == Press.Sneak)); break;
@@ -417,7 +417,7 @@ public sealed class Fighter : IRival
         {
             Shows(around > 0 && !flare ? Doing.Cry : Doing.Raise, id);
             if (flare) foreach (var (foe, damage, critical) in _flared) { if (damage > 0 && reached.Find(b => b.Foe == foe) is { } b) Struck(b, damage, 0, id, At, critical: critical); }
-            else if (around > 0) foreach (var f in _region.Fighters) if (f != this && f.Here && Vector2.Distance(f.At, At) < around) f.Fight.Heartened();
+            else if (around > 0) foreach (var f in _region.Fighters) if (f != this && f.Here && Vector2.Distance(f.At, At) < around) f.Fight.Heartened(Fight.CryGives);
         }
         else if (Fight.IsWave(id)) { Loose(0.8f); Shows(Doing.Strike, id); }   // it flies by itself, and the body stays
         else { var soon = Fight.CurrentTechnique?.LandsIn; var lands = Known + (soon ?? body.Strike(id).At * Fight.CurrentTechnique!.Sooner); _strike = (target, lands, id); var lunge = Vector2.Distance(target.Where(Known), At) - target.Kind.Bulk; Loose(MathF.Max(3, lunge), MathF.Max(MostSlack, lunge + Slack)); _leaps = lands + 0.1; Shows(Doing.Strike, id, soon is null ? 0 : 1); }
@@ -482,7 +482,7 @@ public sealed class Fighter : IRival
         if (!may) return false; Do(() => Fight.UseGift(target?.Foe));
         if (use == GiftUse.SetAnchor) _anchor = from;
         if (use == GiftUse.Duel) target!.Mind.Provoke(this);
-        if (use is GiftUse.Mark or GiftUse.Duel or GiftUse.SetAnchor) return true;
+        if (use is GiftUse.Mark or GiftUse.Duel or GiftUse.SetAnchor or GiftUse.Hands) return true;
         if (use == GiftUse.Blink && Through(from, p.To) is { } passed) Fight.BlinkedThrough(passed.Foe);
         if (use == GiftUse.Swap) target!.Mind.MoveTo(_region.Map.Land.On(from));
         // Whoever stands there moves the body out of its own. And a long frame walks on after the press, so the way since the last step still counts.

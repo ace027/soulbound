@@ -229,22 +229,36 @@ public sealed class PlayedRegion
     /// </summary>
     private void Pay(Beast b)
     {
-        var left = Loot.From(Content, b.Foe.Def, _loot, Hurt(b).Select(h => Titles.LootChance(h.Who.Life, b.Foe)).DefaultIfEmpty(1).Max()); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
-        Share(b, left, (f, own, others, players, part) => f.Fight.Beaten(b.Foe, own, others, players, part));
+        var (loads, chosen) = Chooses(b); var left = chosen?.Left ?? Loot.From(Content, b.Foe.Def, _loot, Hurt(b).Select(h => Titles.LootChance(h.Who.Life, b.Foe)).DefaultIfEmpty(1).Max()); Journal.Add(new(Now, What.Left, b.Number, b.Turn, -1, left.Coin, Things(left)));
+        Share(b, left, (f, own, others, players, part) => f.Fight.Beaten(b.Foe, own, others, players, part), loads, chosen?.Chosen);
+    }
+    /// <summary>Somebody who is paid has their dice set for a drop. Whoever did the most of them chooses.</summary>
+    private (Fighter? Who, (Find Left, string Chosen)? Drop) Chooses(Beast b)
+    {
+        foreach (var (who, _) in Paid(b).OrderByDescending(h => h.Damage)) if (who.Fight.ChosenDrop(b.Foe.Def, _loot) is { } drop) return (who, drop); return (null, null);
+    }
+    private List<(Fighter Who, double Damage)> Paid(Beast b)
+    {
+        var hurt = Hurt(b); var all = hurt.Sum(h => h.Damage); var paid = hurt.Where(h => h.Damage >= Content.Config.Spec.DefeatCondition.MinDamageShare * all).ToList(); if (paid.Count == 0 && hurt.Count > 0) paid = [hurt.MaxBy(h => h.Damage)]; paid.RemoveAll(h => h.Who.Fight.LifeOver); return paid;
     }
 
-    private void Share(Beast b, Find left, Func<Fighter, double, double, int, Find?, EncounterSummary?> tell)
+    private void Share(Beast b, Find left, Func<Fighter, double, double, int, Find?, EncounterSummary?> tell, Fighter? loads = null, string? chosen = null)
     {
-        var hurt = Hurt(b); var all = hurt.Sum(h => h.Damage); var share = Content.Config.Spec.DefeatCondition.MinDamageShare;
-        var paid = hurt.Where(h => h.Damage >= share * all).ToList(); if (paid.Count == 0) paid = [hurt.MaxBy(h => h.Damage)];
-        paid.RemoveAll(h => h.Who.Fight.LifeOver);
+        var hurt = Hurt(b); var all = hurt.Sum(h => h.Damage); var paid = Paid(b);
         var parts = paid.Select(_ => new Find()).ToList();
         if (paid.Count > 0)
         {
             foreach (var p in parts) p.Coin = left.Coin / paid.Count;
             for (var i = left.Coin % paid.Count; i > 0; i--) parts[_loot.Next(parts.Count)].Coin++;
-            foreach (var (id, count) in left.Goods) for (var i = 0; i < count; i++) parts[_loot.Next(parts.Count)].Add(id, 1);
-            foreach (var g in left.Gear) parts[_loot.Next(parts.Count)].Gear.Add(g);
+            // What the dice chose goes to whoever loaded them.
+            var own = loads is null ? null : parts[paid.FindIndex(p => p.Who == loads)];
+            foreach (var (id, count) in left.Goods) for (var i = 0; i < count; i++) (i == 0 && id == chosen ? own! : parts[_loot.Next(parts.Count)]).Add(id, 1);
+            foreach (var g in left.Gear) (chosen == GiftPowers.WornGear ? own! : parts[_loot.Next(parts.Count)]).Gear.Add(g);
+            if (loads is not null && chosen is not null)
+            {
+                var what = new Find(); if (chosen == GiftPowers.WornGear) what.Gear.AddRange(left.Gear); else what.Add(chosen, 1);
+                foreach (var (who, _) in paid) if (who != loads) Grounds.ChosenBy(who, loads.Name, what);
+            }
         }
         foreach (var f in Fighters)
         {

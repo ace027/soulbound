@@ -171,6 +171,9 @@ public sealed class Grounds(PlayedRegion region)
         region.Tell(f, new Event(EventKind.Life, 0));
     }
 
+    /// <summary>Somebody beside them has chosen this from what a foe left.</summary>
+    internal void ChosenBy(Fighter f, string name, Find what) => Told(f, new Event(EventKind.Found, (int)Finding.Chosen, Text: name), what);
+
     /// <summary>What the work taught, if it is worth a word.</summary>
     internal void Taught(Fighter f, EncounterSummary sum) { if (sum.LevelsGained > 0 || sum.NewSkills.Count > 0) region.Tell(f, new Event(EventKind.Learned, sum.LevelsGained, Text: string.Join(',', sum.NewSkills))); }
 
@@ -185,5 +188,5 @@ public sealed class Grounds(PlayedRegion region)
     public static Find Read(ContentSet c, byte[] bytes) { Find? what = null; Keeper.Load(c, bytes, SavedGame.PlayFormat, k => what = LiveCombat.Keep(k, (Find?)null)); return what!; }
 }
 
-/// <summary>How somebody came by things.</summary>
-public enum Finding : byte { Gathered, PickedUp, Made, Ruined, Loot, Left }
+/// <summary>How somebody came by things. <see cref="Chosen"/> is what the Loaded Dice of another player chose for themselves, so that nobody who fought beside them thinks it got lost.</summary>
+public enum Finding : byte { Gathered, PickedUp, Made, Ruined, Loot, Left, Chosen }

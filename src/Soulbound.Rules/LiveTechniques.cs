@@ -189,7 +189,7 @@ public sealed partial class LiveCombat
         if (Stuck || Dodging || Time < _busyUntil) return SkillUse.Busy;
         if (!CanPay(ManaShield)) return SkillUse.NotEnoughMotes;
         LowerGuard(); Pay(ManaShield); CurrentSwing = null; if (ComesApart(ManaShield)) return SkillUse.CameApart; CountUse(ManaShield);
-        _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Number(ManaShield, "lastsSeconds");   // again renews it, and never adds up
+        _busyUntil = Time + Number(ManaShield, "seconds"); _shieldUntil = Time + Lasts(Number(ManaShield, "lastsSeconds"));   // again renews it, and never adds up
         return SkillUse.Started;
     }
 
