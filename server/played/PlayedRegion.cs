@@ -40,7 +40,9 @@ public sealed class PlayedRegion
     /// <summary>How long a body stays after its player's connection is lost: in a fight, and in peace. In a town or at a shrine it leaves at once.</summary>
     public const double AdriftSeconds = 60, PeaceSeconds = 10;
     /// <summary>The seed the game gives its world.</summary>
-    public const ulong WorldSeed = 1;
+    public const ulong FirstSeed = 1;
+    /// <summary>The seed of the world around it: what is on the board, when raiders come, what weather there is.</summary>
+    public ulong WorldSeed => Map.Wide?.Seed ?? FirstSeed;
     private readonly RegionDef _place;
     private readonly ulong _seed;
     internal ulong Seed => _seed;

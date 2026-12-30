@@ -56,6 +56,8 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
     private LifeState? _newLife;
 
     public Map Map => map;
+    /// <summary>The seed of the world that the server keeps, or 0 for the hand-made ground alone. Whoever draws it has to work it out first.</summary>
+    public ulong World { get; private set; }
     public bool Welcomed => _key != 0;
     /// <summary>Which player this is.</summary>
     public int You { get; private set; } = -1;
@@ -108,7 +110,7 @@ public sealed class Link(ContentSet content, Map map, ulong ticket, string name,
         if (!Packets.Read(packet, (kind, r) =>
         {
             if (kind == PacketKind.Unborn) { var (fine, dealt) = Packets.ReadUnborn(r); if (Welcomed) return; Unborn = fine; Unreadable = !fine; Dealt = dealt ?? Dealt; return; }
-            if (kind == PacketKind.Welcome) { Unborn = Unreadable = false; var key = r.ReadUInt32(); You = r.ReadByte(); var age = r.ReadDouble(); Age = double.IsFinite(age) ? Math.Max(0, age) : 0; if (key != _key) Begin(key); return; }
+            if (kind == PacketKind.Welcome) { Unborn = Unreadable = false; var key = r.ReadUInt32(); You = r.ReadByte(); var age = r.ReadDouble(); Age = double.IsFinite(age) ? Math.Max(0, age) : 0; World = r.ReadUInt64(); if (key != _key) Begin(key); return; }
             if (kind == PacketKind.Unknown) { if (r.ReadUInt32() == _key) _key = 0; return; }   // say hello again
             if (kind is not (PacketKind.State or PacketKind.Told) || r.ReadUInt32() != _key) return;
             if (kind == PacketKind.Told) { Hear(Packets.ReadTold(r)); return; }

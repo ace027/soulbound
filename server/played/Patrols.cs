@@ -60,8 +60,8 @@ public sealed class PatrolGround(PlayedRegion region)
         {
             if (!f.Here || f.Gone || f.Over) continue; if (_hunts.Find(h => h.For == f) is { } on) { Step(on); continue; }
             if (f.Life.Patrol is { } before) { if (f.Fight.Fallen) f.Fight.EndPatrol(); else Begin(f, before, From(f) ?? region.Map.Within(f.At + new Vector2(0, -(float)Rules.FromMeters))); continue; }
-            if (f.Adrift || f.Fight.Fallen || Map.Under(f.At) || Vector2.Distance(f.At, region.Map.Town) < Rules.TownMeters || region.Map.Safe(f.At) || !Patrols.Due(f.Life, PlayedRegion.WorldSeed, region.Quests.Day, region.Hour) || !f.Quiet || From(f) is not { } from) continue;
-            Patrol? comes = null; f.Do(() => comes = f.Fight.BeginPatrol(PlayedRegion.WorldSeed, region.Quests.Day, region.Hour)); if (comes is null) continue;
+            if (f.Adrift || f.Fight.Fallen || Map.Under(f.At) || Vector2.Distance(f.At, region.Map.Town) < Rules.TownMeters || region.Map.Safe(f.At) || !Patrols.Due(f.Life, region.WorldSeed, region.Quests.Day, region.Hour) || !f.Quiet || From(f) is not { } from) continue;
+            Patrol? comes = null; f.Do(() => comes = f.Fight.BeginPatrol(region.WorldSeed, region.Quests.Day, region.Hour)); if (comes is null) continue;
             Begin(f, comes, from); region.Tell(f, new Event(EventKind.Life, 0)); Tell(f, PatrolNews.Comes, comes.Soldiers + (comes.Led ? 1 : 0), from - f.At, comes.Faction);
         }
     }

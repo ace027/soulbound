@@ -253,7 +253,7 @@ public sealed class Assaults
         }
         foreach (var b in foes) if (b.Target == f || b.Target is null) b.NextAttack = Math.Max(b.NextAttack, _region.Now + 1);
         if (Vector2.Distance(f.At, h.Asks.At) > Stays) { f.Do(f.Fight.RaiseAlarm); _region.Tell(f, new Event(EventKind.Life, 0)); }
-        else if (_region.Now >= h.Asks.Until) { f.Do(() => f.Fight.Do(new(SayKind.RefuseFine, h.Asks.Guard.Id), h.Asks.Guard, PlayedRegion.WorldSeed)); LeadsOut(f); _region.Tell(f, new Event(EventKind.Life, 0)); }
+        else if (_region.Now >= h.Asks.Until) { f.Do(() => f.Fight.Do(new(SayKind.RefuseFine, h.Asks.Guard.Id), h.Asks.Guard, _region.WorldSeed)); LeadsOut(f); _region.Tell(f, new Event(EventKind.Life, 0)); }
     }
 
     private void LeadsOut(Fighter f) { Of(f).Asks = null; f.Led(_outside, MathF.PI); }
@@ -270,7 +270,7 @@ public sealed class Assaults
             case SayKind.PayFine or SayKind.RefuseFine or SayKind.GoOn:
                 var h = Of(f); if (h.Asks is not { } asked || asked.Guard.Id != s.Person) return Reply.No;
                 if (s.What == SayKind.GoOn) { f.Do(f.Fight.RaiseAlarm); return Reply.Yes; }
-                var reply = Reply.No; f.Do(() => reply = f.Fight.Do(s, asked.Guard, PlayedRegion.WorldSeed)); if (reply.Done) h.Asks = null; if (reply.Done && s.What == SayKind.RefuseFine) LeadsOut(f); return reply;
+                var reply = Reply.No; f.Do(() => reply = f.Fight.Do(s, asked.Guard, _region.WorldSeed)); if (reply.Done) h.Asks = null; if (reply.Done && s.What == SayKind.RefuseFine) LeadsOut(f); return reply;
             default: return null;
         }
     }

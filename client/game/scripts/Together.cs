@@ -48,6 +48,13 @@ public partial class Main
         if (_bot is not null || Pictures || Asked("--chat-shots") is not null) { DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Engine.MaxFps = 60; } else Hold(true);
     }
 
+    /// <summary>Whether the server's world is there. It is worked out beside the game, which goes on talking to the server.</summary>
+    private bool HasLand(ulong seed)
+    {
+        if (seed == 0 || _world.Wide?.Seed == seed) return true; _landAhead ??= System.Threading.Tasks.Task.Run(() => new Land(new WideLand(_content, seed))); if (!_landAhead.IsCompleted) return false;
+        var land = _landAhead.Result; _landAhead = null; RemoveChild(_world); _world.QueueFree(); AddChild(_world = new World { Wide = land.Wide, Land = land, Seed = seed, Days = _world.Days, Age = _world.Age }); _camera.Sight = 3600; return false;
+    }
+
     private void Meet()
     {
         if (_link!.Soul is { } soul) _soul = SavedSoul.Read(_content, soul); var life = _link.Fight!.Life; var me = _link.Me!.Value; _fight = _knownFight = _link.Fight; TellThemApart(); var body = Body.Of(_content, life.Race); _waiting!.Text = "";
@@ -76,7 +83,7 @@ public partial class Main
         if (_touched && (_wakeIn += delta) > WakeEvery && _link.Welcomed) { _touched = false; _wakeIn = 0; _link.Press(Press.Awake); }
         StepChat((float)delta); var link = _link!; if (_pair is { } film) film.Hear(); else _line!.Hear(); var dt = (float)Math.Min(link.Pass(_pair?.Now ?? UdpLine.Here), 0.25);
         if (link.Over is not null || _drift is not null) { StepDriftTogether((float)delta); Talks(); _played += delta; _waiting!.Text = _line?.Silent > 2 ? Ui.Word(_content, "together.silent") : _next is not null ? Ui.Word(_content, "together.next_life") : ""; if (_bot is not null && _played >= _playFor) EndTogether(); return; }
-        if (link.Ready && _knownFight is null) { Meet(); return; }   // building everything takes a while, and a message sent after that would speak of a moment long gone
+        if (link.Ready && _knownFight is null) { if (HasLand(link.World)) Meet(); else Talks(); return; }   // building everything takes a while, and a message sent after that would speak of a moment long gone
         if (_knownFight is null) { StepBirthTogether((float)delta); Talks(); _played += delta; if (_bot is not null && _played > 20) { GD.Print("FAIL nobody answered"); Closing.Quit(GetTree(), 1); SetProcess(false); } return; }
         if (_line is not null) { _silence = Math.Max(_silence, _line.Silent); _waiting!.Text = _line.Silent > 2 ? Ui.Word(_content, "together.silent") : ""; }
         if (link.Fight != _knownFight) { _fight = _knownFight = link.Fight!; TellThemApart(); if (_tiersOf != _rebirths) { _tiersOf = _rebirths; KnowTiers(_fight.Life); } _player.Take(_fight); foreach (var c in _creatures) c.Take(_fight); _gifts.Take(_fight); _bolts.Setup(_fight, _effects, _creatures); _piles.Take(_fight); _bag?.Take(_fight); _craft?.Take(_fight); _enchant?.Take(_fight); _talk?.Take(_fight); _quests?.Take(_fight); _skills?.Take(_fight); _tending?.Take(_fight); if (_weaving is not null && _takesUp is { } taken && _fight.Learning == taken) TakenUp(taken); _fallen?.Take(_fight); }
@@ -191,9 +198,11 @@ public partial class Main
     private double _hikesUntil, _hikeJumps, _hiked, _climbed;
     private float _hikeSide;
     private bool _hikeRuns, _hikeDives;
+    private Vector2[] _road = [];
+    private int _roadAt;
     private int _swam, _jumped, _flew;
 
-    /// <summary>"--hike=SEED" with "--play": the bot wanders over the whole land unless something is after it, runs, jumps, swims, dives and goes over edges. Nobody honest should be put back by the server's idea of the ground.</summary>
+    /// <summary>"--hike=SEED" with "--play": the bot wanders over the whole land unless something is after it, runs, jumps, swims, dives and goes over edges. In a whole world "--road=1" sends it along the road to the next town instead. Nobody honest should be put back by the server's idea of the ground.</summary>
     private Intent? Hikes(float dt)
     {
         if (Asked("--hike") is not { } seed || _player.Down || _link!.Beasts.Exists(b => b.Angry && b.View.Target == _link.You)) return null;
@@ -201,6 +210,12 @@ public partial class Main
         var way = (_hikesTo - _player.Position) with { Y = 0 };
         if (way.Length() < 1.5f || _link.Time > _hikesUntil)
         {
+            if (Asked("--road") is not null && _world.Wide is { } land)
+            {
+                // Along the road from Dawnwick to the next town, and nearly in a straight line where it is lost.
+                if (_road.Length == 0) { var home = land.Earth.Places.First(p => p.Id == People.TownHome); var one = land.Earth.Ways.Where(w => w.Road && (w.From == home.Id || w.To == home.Id)).MinBy(w => w.Line.Count)!; _road = LineOf(one, home); GD.Print($"The road from {one.From} to {one.To} has {_road.Length} points."); }
+                if (_roadAt == 0 || way.Length() < 6) _roadAt = Math.Min(_roadAt + 1, _road.Length - 1); var next = _road[_roadAt]; _hikesTo = new(next.X, 0, next.Y); _hikesUntil = _link.Time + 20; _hikeRuns = true; return new Intent();
+            }
             Vector2[] places = [Land.Bridge, Land.Bridge + new Vector2(0, 14), Land.Bridge + new Vector2(5, 0), Land.Deep, Land.Ruins, Land.Farm, Land.EastFarm, Land.Mill, Land.Town, Land.Town + new Vector2(0, -60)]; var pick = _paths.RandiRange(0, places.Length * 2 - 1);
             var near = new Vector2(_player.Position.X, _player.Position.Z) + Vector2.Right.Rotated(_paths.Randf() * Mathf.Tau) * _paths.RandfRange(5, 40); var to = pick < places.Length ? places[pick] : near; _hikesTo = new(to.X, 0, to.Y); _hikesUntil = _link.Time + (pick < places.Length ? 45 : 12); _hikeSide = 0;
             _hikeRuns = _paths.Randf() < 0.5f; _hikeDives = _paths.Randf() < 0.4f; return new Intent();

@@ -37,7 +37,7 @@ public class WideSolidsTests
         for (var x = 4; x < 12; x++)
             for (var z = -4; z < 4; z++)
             {
-                var here = Land.Beyond!.In((x, z));
+                var here = Land.Beyond!.In((x, z)).Solid;
                 foreach (var t in here.Trunks) { var a = t.Foot + new Vector3(-t.Radius - 0.3f, 2, 0); Assert.True(Land.Beyond.Hit(a, a + new Vector3(2 * t.Radius + 0.6f, 0, 0), out _, out _)); trunks++; }
                 foreach (var r in here.Rocks) { var top = r.At + new Vector3(0, r.Radius + 0.2f, 0); Assert.True(Land.Floor(top, out _) >= r.At.Y + r.Radius - 0.01f); rocks++; }
             }

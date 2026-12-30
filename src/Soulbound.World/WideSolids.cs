@@ -17,7 +17,7 @@ public sealed class WideSolids
     private readonly SeedLand _land;
     private readonly Func<float, float, float> _height;
     private readonly ILookup<(int, int), (Hull Hull, Matrix4x4 Stands)> _built;
-    private readonly ConcurrentDictionary<(int, int), Lazy<Solids>> _squares = [];
+    private readonly ConcurrentDictionary<(int, int), Lazy<Piece>> _squares = [];
     private readonly Dictionary<(int, int), List<Ford>> _fords = [];
 
     /// <param name="height">The bare ground at a place of the game.</param>
@@ -35,12 +35,19 @@ public sealed class WideSolids
     private static IEnumerable<(int, int)> Squares(Vector2 low, Vector2 high) { var (a, b) = (Of(low), Of(high)); for (var x = a.X; x <= b.X; x++) for (var z = a.Z; z <= b.Z; z++) yield return (x, z); }
 
     /// <summary>What stands in one square, and every bridge that reaches into it.</summary>
-    public Solids In((int X, int Z) square) => _squares.GetOrAdd(square, k => new(() => Build(k))).Value;
+    public Piece In((int X, int Z) square) => _squares.GetOrAdd(square, k => new(() => Build(k))).Value;
 
-    private Solids Build((int X, int Z) k)
+    /// <summary>One square: everything that stops somebody, and what grows and lies there with its places in the seed's own measure.</summary>
+    public sealed record Piece(Solids Solid, IReadOnlyList<WorldThing> Things);
+
+    /// <summary>The squares that a circle touches.</summary>
+    public IEnumerable<Piece> Around(Vector2 at, float radius) => Squares(at - new Vector2(radius), at + new Vector2(radius)).Select(In);
+
+    private Piece Build((int X, int Z) k)
     {
         var trunks = new List<Solids.Trunk>(); var rocks = new List<Solids.Rock>();
-        foreach (var t in WorldScenery.In(_land.Earth, k.X, k.Z))
+        var things = WorldScenery.In(_land.Earth, k.X, k.Z);
+        foreach (var t in things)
         {
             if (t.Solid <= 0) continue; var at = _land.Here(t.X, t.Z); var y = _height(at.X, at.Y); var r = (float)t.Solid;
             if (t.Kind == ThingKind.Rock) rocks.Add(new(new(at.X, y + 0.25f * r, at.Y), r)); else trunks.Add(new(new(at.X, y - 1, at.Y), r, 6));
@@ -48,7 +55,7 @@ public sealed class WideSolids
         var hulls = new List<Hull>(); var built = new List<Solids.Built>();
         foreach (var f in _fords.GetValueOrDefault(k) ?? []) { var bridge = Bridge.Over(f, _land, _height); foreach (var deck in bridge.Decks()) { built.Add(new(hulls.Count, bridge.Stands)); hulls.Add(deck); } }
         foreach (var (hull, stands) in _built[k]) { built.Add(new(hulls.Count, stands)); hulls.Add(hull); }
-        return new(hulls, built, trunks, rocks);
+        return new(new(hulls, built, trunks, rocks), things);
     }
 
     /// <summary>The first thing in the way from one point to another. The share says how much of the way is free.</summary>
@@ -56,7 +63,7 @@ public sealed class WideSolids
     {
         share = 1; normal = Vector3.UnitY; var any = false; const float edge = 3;   // no trunk or rock is thicker
         var (low, high) = (Of(new(MathF.Min(from.X, to.X) - edge, MathF.Min(from.Z, to.Z) - edge)), Of(new(MathF.Max(from.X, to.X) + edge, MathF.Max(from.Z, to.Z) + edge)));
-        for (var x = low.X; x <= high.X; x++) for (var z = low.Z; z <= high.Z; z++) if (In((x, z)).Hit(from, to, out var s, out var n) && s < share) { share = s; normal = n; any = true; }
+        for (var x = low.X; x <= high.X; x++) for (var z = low.Z; z <= high.Z; z++) if (In((x, z)).Solid.Hit(from, to, out var s, out var n) && s < share) { share = s; normal = n; any = true; }
         return any;
     }
 }
