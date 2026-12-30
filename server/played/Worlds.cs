@@ -25,7 +25,7 @@ internal static class Worlds
         // Players know their friends by name.
         w.Write(region.Names); var named = region.Beasts.Where(b => b.Foe.Who is not null && b.Mind.BackIn is null).ToList(); w.Write(named.Count);
         foreach (var b in named) { w.Write(b.Kind.Id); w.Write(b.Mind.Home.X); w.Write(b.Mind.Home.Z); w.Write(b.Foe.Who!); }
-        region.Raids.Write(w); region.Assaults.Write(w); region.Depths.Write(w); var wild = region.Wilds?.Kept() ?? []; w.Write(wild.Length); w.Write(wild); w.Flush(); return room.ToArray();
+        region.Raids.Write(w); region.Assaults.Write(w); region.Depths.Write(w); var wild = region.Wilds?.Kept() ?? []; w.Write(wild.Length); w.Write(wild); region.Snares.WriteCamps(w); w.Flush(); return room.ToArray();
     }
 
     /// <summary>The region goes on from there, as if it had never stopped.</summary>
@@ -41,6 +41,7 @@ internal static class Worlds
         for (var n = r.ReadInt32(); n > 0; n--) { var at = new Vector2(r.ReadSingle(), r.ReadSingle()); var (left, due, up) = (r.ReadDouble() - passed, r.ReadBoolean(), r.ReadByte()); region.Snares.Miss(at, SamePlace, left, due, up); }
         if (format < 2) return; region.Names += r.ReadInt64();   // whoever stands up anew must not get a name from before
         for (var n = r.ReadInt32(); n > 0; n--) { var kind = r.ReadString(); var home = new Vector2(r.ReadSingle(), r.ReadSingle()); var who = r.ReadString(); if (region.Beasts.Find(b => b.Kind.Id == kind && Vector2.Distance(b.Mind.Home.Down(), home) < SamePlace) is { } b) b.Foe.Who = who; }
-        if (format >= 3) region.Raids.Read(r); if (format >= 4) region.Assaults.Read(r); if (format >= 5) region.Depths.Read(r); if (format >= 6 && r.ReadInt32() is > 0 and var many) region.Wilds?.Wake(r.ReadBytes(many));
+        if (format >= 3) region.Raids.Read(r); if (format >= 4) region.Assaults.Read(r); if (format >= 5) region.Depths.Read(r); 
+        if (format < 6) return; var wild = r.ReadBytes(r.ReadInt32()); if (wild.Length > 0) region.Wilds?.Wake(wild); region.Snares.ReadCamps(r, passed);
     }
 }

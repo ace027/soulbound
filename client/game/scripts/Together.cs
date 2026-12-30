@@ -305,6 +305,7 @@ public partial class Main
             case Sprung.Caught when by < _creatures.Count: _caughtOnes++; Closes(_creatures[by], trap, e.C); break;
             case Sprung.CaughtPlayer when by == _link.You: Closes(trap); break;
             case Sprung.CaughtPlayer when _partners.GetValueOrDefault(by) is { } friend: Snaps(trap); Tie(friend, () => friend.Suffers("bind"), Spot(trap)); break;
+            case Sprung.Worn when by == _link.You: _hud.Found([Ui.Word(_content, "trap.worn", _content.Name("material", trap.Material))]); break;
             case Sprung.Taken when by == _link.You: var got = new Find(); got.Add(trap.Material, 1); _hud.Found(Things.Lines(_content, got)); break;
         }
     }
