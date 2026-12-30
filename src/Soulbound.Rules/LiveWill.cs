@@ -127,6 +127,7 @@ public sealed partial class LiveCombat
             _ailing[foe] = foe.Ailing; threw = Math.Max(threw, WillNumbers.Imbuing.CutSeconds); foe.Casting = false;
             foe.NextAttack = Math.Max(foe.NextAttack, Time + Assumed.CreatureAttackIntervalSeconds / Acts(foe)); SpellCut?.Invoke(foe);
         }
+        if (damage > 0) damage += GiftRepeats(foe, plan.PerHit * with.Scale, plan.IgnoresArmor);   // only the blow comes twice, the spell on it was paid for once
         return damage + SpellLands(foe, with, plan.PerHit / plan.Power, first);
     }
 
@@ -171,7 +172,7 @@ public sealed partial class LiveCombat
     private Swing InStance(Swing s)
     {
         if (Stands is not { } t) return s; var all = t.Technique.Intents.Select(i => WillNumbers.Intents[i]); var last = s.Step == Live.SwingSeconds.Length - 1 && !s.Counter;
-        return s with { Bleeds = Math.Max(s.Bleeds, s.Power * all.Sum(i => i.Bleeds)), Staggers = s.Staggers || last && t.Staggers, Pierces = t.IgnoresArmor };
+        return s with { Bleeds = Math.Max(s.Bleeds, s.Power * all.Sum(i => i.Bleeds)), Staggers = s.Staggers || last && t.Staggers, Pierces = Math.Max(s.Pierces, t.IgnoresArmor) };
     }
 
     /// <summary>What a blow is multiplied by, for a stance or a counter that wards. A raised guard doesn't add to it: the better one counts.</summary>
@@ -278,7 +279,8 @@ public sealed partial class LiveCombat
         for (var i = 0; i < _later.Count; i++)
         {
             var h = _later[i]; if (Time < h.At) continue; _later.RemoveAt(i--); if (!h.Foe.Fights || Helpless || MetersTo(h.Foe) > Live.SwingMeters + Reach + Live.LaterHitSlack) continue;
-            if (Deal(h.Foe, h.Power * h.With.Scale, 0, blow: false, pierces: FormOf(h.Id)?.Plan.IgnoresArmor ?? 0, skilled: Skilled) + SpellLands(h.Foe, h.With, FormOf(h.Id) is { Plan: var p } ? p.PerHit / p.Power : 0, false) is > 0 and var damage) AlsoHit?.Invoke(h.Foe, h.Id, damage, 0);
+            var form = FormOf(h.Id)?.Plan; var pierces = form?.IgnoresArmor ?? 0; var damage = Deal(h.Foe, h.Power * h.With.Scale, 0, blow: false, pierces: pierces, skilled: Skilled); if (damage > 0) damage += GiftRepeats(h.Foe, h.Power * h.With.Scale, pierces);
+            damage += SpellLands(h.Foe, h.With, form is { } p ? p.PerHit / p.Power : 0, false); if (damage > 0) AlsoHit?.Invoke(h.Foe, h.Id, damage, 0);
         }
         if (_wave is not null) WaveFlies(_wave);
         Presses(); foreach (var (foe, until) in _cowed) if (Time >= until || !foe.Alive) Recovers(foe);
@@ -318,13 +320,13 @@ public sealed partial class LiveCombat
 
     private void KeepWill(Keeper k)
     {
-        if (k.Since(24)) _bothFull = k.It(_bothFull);
+        if (k.Since(26)) _bothFull = k.It(_bothFull);
         _arts.Keep(k); _stance = k.It(_stance); if (k.Loading && _stance is { } s && FormOf(s) is null) throw new UnknownContentException(s);
         _stanceCounted = k.It(_stanceCounted); _steadyUntil = k.It(_steadyUntil); _counterWard = k.It(_counterWard);
-        k.All(k.Loading ? _later : [.. _later.Where(h => h.Foe.CalledBy is null)], h => { h ??= new(); h.Id = k.Text(h.Id); h.Foe = k.Who(h.Foe); h.At = k.It(h.At); h.Power = k.It(h.Power); if (k.Since(24)) h.With = Keep(k, h.With); return h; });
+        k.All(k.Loading ? _later : [.. _later.Where(h => h.Foe.CalledBy is null)], h => { h ??= new(); h.Id = k.Text(h.Id); h.Foe = k.Who(h.Foe); h.At = k.It(h.At); h.Power = k.It(h.Power); if (k.Since(26)) h.With = Keep(k, h.With); return h; });
         _wave = k.Maybe(_wave, w =>
         {
-            w ??= new(); w.Id = k.Text(w.Id); w.Leaves = k.It(w.Leaves); w.X = k.It(w.X); w.Y = k.It(w.Y); w.Z = k.It(w.Z); w.WayX = k.It(w.WayX); w.WayZ = k.It(w.WayZ); w.Aimed = k.It(w.Aimed); k.All(w.Met, k.Who); w.Left = k.It(w.Left); if (k.Since(24)) w.With = Keep(k, w.With); return w;
+            w ??= new(); w.Id = k.Text(w.Id); w.Leaves = k.It(w.Leaves); w.X = k.It(w.X); w.Y = k.It(w.Y); w.Z = k.It(w.Z); w.WayX = k.It(w.WayX); w.WayZ = k.It(w.WayZ); w.Aimed = k.It(w.Aimed); k.All(w.Met, k.Who); w.Left = k.It(w.Left); if (k.Since(26)) w.With = Keep(k, w.With); return w;
         });
         k.All(_cowed, k.Who, k.It); if (k.Loading) foreach (var (foe, until) in _cowed) foe.CowedUntil = until;
     }
