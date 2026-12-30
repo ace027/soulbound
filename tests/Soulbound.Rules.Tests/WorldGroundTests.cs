@@ -5,12 +5,12 @@ using static Soulbound.Rules.Tests.TestData;
 
 namespace Soulbound.Rules.Tests;
 
-/// <summary>The map of a seed as ground to walk on, and what lives and grows there. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 12.</summary>
+/// <summary>The map of a seed as ground to walk on, and what lives and grows there. Set SOULBOUND_ALL_WORLDS to try 400 seeds in place of 12, or to "1-100" and so on to try them in parts, because all of them at once take more than 10 GB of memory.</summary>
 public class WorldGroundTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private sealed record Made(ulong Seed, SeededWorld World, WorldGround Ground, WorldLife Life);
-    private static readonly int Count = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is null ? 12 : 400;
-    private static readonly Lazy<List<Made>> All = new(() => [.. Enumerable.Range(1, Count).AsParallel().AsOrdered().Select(s => Make((ulong)s))]);
+    private static readonly int[] Seeds = Environment.GetEnvironmentVariable("SOULBOUND_ALL_WORLDS") is not { } said ? [1, 12] : said.Split('-') is [var from, var to] ? [int.Parse(from), int.Parse(to)] : [1, 400];
+    private static readonly Lazy<List<Made>> All = new(() => [.. Enumerable.Range(Seeds[0], Seeds[1] - Seeds[0] + 1).AsParallel().AsOrdered().Select(s => Make((ulong)s))]);
     private static Made Make(ulong seed) { var w = WorldGenerator.Build(Content.Lands, seed); var g = WorldGround.Of(Content.Lands, w); return new(seed, w, g, new(Content, g)); }
     private static double Off(double x, double z) => Math.Sqrt(x * x + z * z);
     private static FillRules Fill => Content.Areas.Rules.Fill;
