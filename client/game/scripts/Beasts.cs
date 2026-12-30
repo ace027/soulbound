@@ -125,7 +125,7 @@ public partial class Main
 
     private void OpenBeasts()
     {
-        if (_tending is not null || _bag is not null || _skills is not null || _weaving is not null || _tree is not null || _change is not null || _talk is not null || _craft is not null || _quests is not null || _player.Down) return;
+        if (_tending is not null || _bag is not null || _skills is not null || _weaving is not null || _techniques is not null || _tree is not null || _change is not null || _talk is not null || _craft is not null || _quests is not null || _player.Down) return;
         if (!_fight.Pack.All.Any()) { _hud.Notice("beast.none"); return; }
         if (!MayEvolve) { _hud.Notice("beast.not_now"); return; }
         Pause(true); AddChild(_tending = new BeastScreen()); _tending.Closed += CloseBeasts; _tending.Called += () => { CloseBeasts(); CallMount(); }; _tending.Changed += GatherBeasts;

@@ -104,6 +104,47 @@ public class SkillTests
     }
 
     [Fact]
+    public void ATechniqueHitsEverybodyItReaches()
+    {
+        const string sweep = "tech:sweep:crush"; var h = new Hands(1, 1.9f, beasts: 3, sweep); var told = new List<Event>(); h.Region.Told += (_, e) => told.Add(e); double Lost(int i) => h.Region.Beasts[i].Foe.MaxHp - h.Region.Beasts[i].Foe.Hp;
+        Put(1, new(1.5f, 0)); Put(2, new(0, -4.5f)); h.Pass(0.2); h.Who[0].Fight.FillWill(); h.Press(Press.Skill, other: 0, skill: sweep); h.Pass(0.1); Assert.Equal((Doing.Strike, sweep), (h.Who[0].Doing, h.Who[0].Skill)); h.Pass(1);
+        Assert.True(Lost(0) > 0 && Lost(1) > 0); Assert.Equal(0, Lost(2)); var hits = told.Where(e => e.Kind == EventKind.Hit).ToList(); Assert.Equal([(0, 2f), (1, (float)Fighter.Also)], hits.Select(e => ((int)e.Who, e.B)).Order()); Assert.All(hits, e => Assert.Equal(2, (int)e.C & 2));   // both were thrown off balance
+
+        // A flurry: one blow, and two more that find the same creature.
+        const string flurry = "tech:flurry:swift"; h = new Hands(1, 1.9f, flurry); told.Clear(); h.Region.Told += (_, e) => told.Add(e); h.Pass(0.2); h.Who[0].Fight.FillWill(); h.Press(Press.Skill, other: 0, skill: flurry); h.Pass(1.2); Assert.Equal([2f, 3f, 3f], told.Where(e => e.Kind == EventKind.Hit).Select(e => e.B));
+        void Put(int i, Vector2 beside) => h.Region.Beasts[i].Mind.MoveTo(h.Region.Map.Land.On(h.Boar.At + beside));
+    }
+
+    [Fact]
+    public void AProjectionFliesByItselfAndALungeComesFromFartherAway()
+    {
+        const string wave = "tech:projection:sever", lunge = "tech:lunge:pierce", strike = "tech:strike:pierce";
+        var h = new Hands(1, 8, "will-rank:3", wave); var whole = h.Boar.Foe.Hp; h.Pass(0.2); h.Who[0].Fight.FillWill(); h.Press(Press.Skill, other: 0, skill: wave); var from = h.Who[0].At; h.Pass(0.5); Assert.Equal(whole, h.Boar.Foe.Hp); h.Pass(1); Assert.True(h.Boar.Foe.Hp < whole); Assert.Equal(from, h.Who[0].At);
+        foreach (var (skill, far, starts) in new[] { (lunge, 10f, true), (strike, 10f, false), (strike, 5f, true) })
+        {
+            h = new Hands(1, far, skill); h.Pass(0.2); h.Who[0].Fight.FillWill(); h.Press(Press.Skill, other: 0, skill: skill); h.Pass(0.1); Assert.Equal(starts ? 0 : 1, h.Refused(Press.Skill));
+        }
+    }
+
+    [Fact]
+    public void StancesAndASurgeAreSeenByBothPlayers()
+    {
+        const string cut = "tech:strike:sever";
+        double Until(bool casts)
+        {
+            var k = new Hands(1, 1.9f, "will-rank:3", cut, WillPlaces.Imbue); k.Pass(0.2); var by = k.Who[0].Fight; by.Engage(k.Boar.Foe); by.FillWill(); k.Press(Press.Skill, skill: WillPlaces.Imbue); k.Pass(0.1); by.FillWill(); var hp = k.Boar.Foe.Hp; var from = k.Region.Now; k.Press(Press.Skill, other: 0, skill: cut); var soon = false; k.Pass(1, () => { k.Boar.Foe.Casting = casts; soon |= k.Who[0].Step == 1; return k.Boar.Foe.Hp < hp; }); Assert.Equal(casts, soon); return k.Region.Now - from;
+        }
+        Assert.InRange(Until(true), 0.25, 0.4); Assert.InRange(Until(false), 0.5, 0.7);
+        const string stance = "tech:stance:steel"; var h = new Hands(2, 1.9f, "will-rank:3", stance, WillPlaces.Surge, WillPlaces.Imbue); h.Pass(0.2); var fight = h.Who[0].Fight; fight.Engage(h.Boar.Foe); fight.FillWill();
+        h.Press(Press.Skill, skill: WillPlaces.Imbue); h.Pass(0.1); fight.FillWill(); h.Press(Press.Skill, skill: WillPlaces.Surge); h.Pass(0.1); fight.FillWill(); h.Press(Press.Skill, skill: stance); h.Pass(0.1); Assert.Equal(0, h.Refused(Press.Skill));
+        var seen = Sight.Of(h.Region).Fighters[0]; Assert.Equal((true, true, stance), (seen.Surging, seen.Imbued, seen.Stance)); var own = Own.Of(h.Region, h.Who[0]); Assert.InRange(own.Surge, 5, 6); Assert.InRange(own.Imbued, 9, 10); Assert.Equal(stance, own.Stance);
+        // It is the same after the way through a packet, and shows in the player's own game.
+        (Sight Sight, Own Own, List<(int, Event)> Events) read = default; Assert.True(Packets.Read(Packets.State(1, Sight.Of(h.Region), own, [], out _), (_, r) => { r.ReadUInt32(); read = Packets.ReadState(r); })); Assert.True(read.Sight.Same(Sight.Of(h.Region))); Assert.Equal((own.Surge, own.Imbued, own.Stance), (read.Own.Surge, read.Own.Imbued, read.Own.Stance));
+        var mirror = Link.Renew(Given.Content, h.Who[0].Life, null); string? stood = null; mirror.StanceChanged += id => stood = id; mirror.Show([h.Boar.Foe], fight.Within); Assert.True(mirror.Surging && mirror.WeaponImbued); Assert.Equal((stance, stance), (mirror.Stance, stood));
+        h.Press(Press.Skill, skill: stance); h.Pass(0.1); Assert.Null(fight.Stance); mirror.Show([h.Boar.Foe], fight.Within); Assert.Null(mirror.Stance);
+    }
+
+    [Fact]
     public void ATrailLiesWhereThePlayerWentAndEverybodySeesIt()
     {
         var h = new Hands(2, 10, "ember_trail"); h.Pass(0.2); var whole = h.Boar.Foe.Hp; h.Press(Press.Skill, skill: "ember_trail"); h.Pass(0.1); var from = h.Who[0].At;

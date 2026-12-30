@@ -49,9 +49,17 @@ public class PageTests
     }
 
     [Fact]
+    public void ATechniqueIsTriedOutAndLeftAgain()
+    {
+        var t = new Alone(); const string crush = "tech:strike:crush"; Assert.True(t.Asks(Press.Weave, crush, 1)); Assert.Equal(crush, t.Who.Fight.Trying); Assert.Contains(crush, t.Who.Fight.SkillBar);
+        foreach (var no in new[] { "tech:projection:sever", "tech:strike:crush+swift", "tech:strike:nothing", "tech:nothing:crush", "tech:strike:", "tech:strike", "tech:", "ember_bolt", "no_such_technique" }) Assert.False(t.Asks(Press.Weave, no, 1), no); Assert.Equal(crush, t.Who.Fight.Trying);
+        Assert.True(t.Asks(Press.Weave, "", 1)); Assert.Null(t.Who.Fight.Trying); Assert.False(t.Asks(Press.Weave, crush)); Assert.Null(t.Who.Fight.Learning);
+    }
+
+    [Fact]
     public void NothingOfThatInAFight()
     {
         var t = new Alone(boar: true); t.Who.Do(() => t.Who.Fight.Engage(t.Region.Beasts[0].Foe)); Assert.False(t.Who.Fight.AtPeace); var bar = t.Who.Fight.SkillBar.ToList();
-        Assert.False(t.Asks(Press.Arrange, bar[1], 0)); Assert.False(t.Asks(Press.Sleep, bar[1], 1)); Assert.False(t.Asks(Press.Weave, t.Who.Fight.Weavable.First(s => !t.Who.Life.Skills.ContainsKey(s.Id)).Id)); Assert.Equal(bar, t.Who.Fight.SkillBar);
+        Assert.False(t.Asks(Press.Arrange, bar[1], 0)); Assert.False(t.Asks(Press.Sleep, bar[1], 1)); Assert.False(t.Asks(Press.Weave, t.Who.Fight.Weavable.First(s => !t.Who.Life.Skills.ContainsKey(s.Id)).Id)); Assert.False(t.Asks(Press.Weave, "tech:strike:crush", 1)); Assert.Equal(bar, t.Who.Fight.SkillBar);
     }
 }

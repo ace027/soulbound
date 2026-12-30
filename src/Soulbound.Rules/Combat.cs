@@ -23,6 +23,10 @@ public sealed class Foe
     public double ShakenUntil { get; internal set; }
     /// <summary>It stands open after a blow of its own, and nothing holds it up. Whoever runs its mind says so.</summary>
     public bool Open { get; set; }
+    /// <summary>It is making a spell that hasn't left it yet, so it can be cut. Whoever runs its mind says so.</summary>
+    public bool Casting { get; set; }
+    /// <summary>It runs from a player's pressure until then, by the same clock as <see cref="Ailing"/>.</summary>
+    public double CowedUntil { get; internal set; } = double.NegativeInfinity;
     /// <summary>How many finishing blows a bruiser has stood firm against since it last staggered. Everybody who fights it adds to it.</summary>
     internal int Withstood { get; set; }
     /// <summary>How much of a spirit is in the material world, 0 to 100. It decides what share of a physical blow lands. Bodies are always whole. The simulator leaves it at 100.</summary>
