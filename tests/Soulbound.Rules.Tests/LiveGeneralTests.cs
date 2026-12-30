@@ -245,6 +245,30 @@ public class LiveGeneralTests
         f.Life.PlayMinutes += Day; f.Life.ClockMinutes += Day; var before = Points("stone_skin"); Heal(f); Struck(f, Endless()); WaitForPeace(f); Assert.InRange(Points("stone_skin") - before, 25, 26); Assert.InRange(Points("clotting"), 25, 27);   // nothing bled today
     }
 
+    /// <summary>A weak creature teaches the body nothing, and one that nearly beat it teaches it to hold on.</summary>
+    [Fact]
+    public void OnlyAFoeOfAboutItsOwnLevelTeachesABodyToBearBlows()
+    {
+        double Learned(string id, int below, double health) { var f = Start(id); LifeEngine.GainXp(f.Life, Formulas.XpToReachFormLevel(Content.Config.Spec.Levels, 9) - f.Life.FormXp); Assert.True(f.Life.LifeLevel >= 8); var foe = new Foe { Def = Content.Creatures["dire_boar"], Level = f.Life.LifeLevel - below, Lf = 0.1, Hp = 1e9, MaxHp = 1e9 }; f.Life.Hp = MaxHp(f) * health; Struck(f, foe); Heal(f); WaitForPeace(f); return f.Life.Skills[id].Points; }
+        foreach (var id in new[] { "stone_skin", "pain_tolerance", "endurance", "iron_body" }) { Assert.InRange(Learned(id, 5, 1), 25, 27); Assert.InRange(Learned(id, 6, 1), 0, 2); }
+        Assert.Equal(25, Learned("undying_will", 5, 0.2), 6); Assert.Equal(0, Learned("undying_will", 6, 0.2)); Assert.Equal(0, Learned("undying_will", 5, 1));
+    }
+
+    [Fact]
+    public void AMinuteOfSprintingInOneDayTeachesSprintOnce()
+    {
+        var f = Start("sprint"); double Points() => f.Life.Skills["sprint"].Points; void Runs(int seconds) { for (var i = 0; i < seconds; i++) { Assert.True(f.Sprint(1)); } }
+        Runs(59); Assert.Equal(0, Points()); f.Life.PlayMinutes += Day; Runs(59); Assert.Equal(0, Points()); Runs(1); var day = Points(); Assert.InRange(day, 25, 26); Runs(200); Assert.Equal(day, Points());
+    }
+
+    /// <summary>Half of a blow with its sword is plain, so somebody whom ice can't hurt still has to mind it. Its spells are all ice.</summary>
+    [Fact]
+    public void TheKnightOfWinterDoesNotRelyOnIceAlone()
+    {
+        Assert.Equal(0.5, Against("frost_heart", "winter_fae_knight"), 6); Assert.Equal(0, Against("frost_heart", "winter_fae_knight", melee: false), 6);
+        Assert.Equal(1 - Content.Config.Assumed.SkillEffects.ColdResistanceReduction / 2, Against("cold_resistance", "winter_fae_knight"), 6);
+    }
+
     [Fact]
     public void ADormantSkillSleepsThroughOneMomentAndASleepingOneThroughAll()
     {

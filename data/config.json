@@ -1407,6 +1407,8 @@
       "blowPower": {
         "rune_guardian": 2
       },
+      "teachesDownTo": 5,
+      "plainBlows": { "winter_fae_knight": { "share": 0.5, "without": ["ice", "water"] } },
       "inflicts": {
         "rune_guardian": { "status": "slow", "costs": 0.25, "onlySpells": true },
         "shadow_panther": { "status": "bleed", "costs": 0.25 },

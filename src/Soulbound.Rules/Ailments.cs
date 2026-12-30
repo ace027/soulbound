@@ -115,6 +115,9 @@ public sealed class Inflicts
     public int Stacks { get; set; } = 1;
 }
 
+/// <summary>A creature whose blow is partly plain: this share of it has nothing of these tags of its nature.</summary>
+public sealed class PlainBlows { public double Share { get; set; } public string[] Without { get; set; } = []; }
+
 /// <summary>What a creature's blow does besides hurting, and the share of the blow it gives up for that. Of an effect that harms, this share is what it deals over time instead of at once, and it begins only on somebody who doesn't have it yet.</summary>
 public sealed class CreatureInflicts
 {

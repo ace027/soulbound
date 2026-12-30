@@ -91,7 +91,7 @@ public sealed partial class LiveCombat
     private void Sprinted(double seconds)
     {
         Life.Bump(LiveCounters.SprintSeconds, seconds);
-        if (Holds("fleetfoot")) Practises(seconds); Practised(s => s.SprintsFaster > 0);
+        if (Holds("fleetfoot")) Practises(seconds); SprintedLong(seconds);
     }
 
     /// <summary>A birthright that works all the time gains as much from every half minute of it as another from one use.</summary>

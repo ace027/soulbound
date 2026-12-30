@@ -43,6 +43,9 @@ public sealed class FusionLink
     public string[][] From { get; set; } = [];
     /// <summary>The mastery each of them needs. The catalog asks for it only sometimes.</summary>
     public int AtMastery { get; set; } = 1;
+    /// <summary>Skills that need less, because they have already taken the mastery of another one to come to.</summary>
+    public Dictionary<string, int> Grown { get; set; } = [];
+    public int MasteryOf(string id) => Grown.GetValueOrDefault(id, AtMastery);
     public string? Deed { get; set; }
 }
 
@@ -138,7 +141,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
         {
             if (Inputs(f) is not { } spends) continue;
             var need = RankNeeded(_c.Skills[f.To]);
-            var waits = spends.Any(id => life.Skills[id].Level < f.AtMastery) ? Waits.Mastery : f.Deed is not null ? Waits.Deed : need > Rank(_c.Skills[f.To].System) ? Waits.Rank : Waits.Nothing;
+            var waits = spends.Any(id => life.Skills[id].Level < f.MasteryOf(id)) ? Waits.Mastery : f.Deed is not null ? Waits.Deed : need > Rank(_c.Skills[f.To].System) ? Waits.Rank : Waits.Nothing;
             var closes = _c.Growth.Fusions.Where(o => o != f && known.Contains(o.To) && !Knows(o.To) && o.From.Any(g => g.Any(spends.Contains) && !g.Any(id => !spends.Contains(id) && !record.UsedUp.ContainsKey(id)))).Select(o => o.To).ToList();
             offers.Add(new(f, spends, closes, waits, need));
         }
@@ -217,6 +220,7 @@ public sealed class SkillGrowth(LifeState life, GrowthRecord record)
         foreach (var id in g.Evolutions.SelectMany(e => new[] { e.From, e.To }).Concat(g.Fusions.SelectMany(f => f.From.SelectMany(x => x).Append(f.To))).Concat(g.Asks.SelectMany(a => new[] { a.To, a.Skill })).Where(id => !g.ById.ContainsKey(id)).Distinct().ToList()) { errs.Add($"growth: unknown skill '{id}'"); return; }
         foreach (var e in g.Evolutions) { if (Step(e.From) < 0 || Step(e.To) != Step(e.From) + 1) errs.Add($"growth: {e.From} evolves to {e.To}, which is not exactly one tier up"); if (e.Usage is not (null or "group" or "single" or "fleeing" or "finisher")) errs.Add($"growth: unknown usage '{e.Usage}'"); }
         foreach (var branches in g.Evolutions.GroupBy(e => e.From).Where(b => b.Count() > 1 && (b.Any(e => e.Usage is null) || b.Select(e => e.Usage).Distinct().Count() < b.Count()))) errs.Add($"growth: the branches of {branches.Key} need a usage each");
+        foreach (var f in g.Fusions) foreach (var id in f.Grown.Keys) if (!f.From.Any(x => x.Contains(id))) errs.Add($"growth: {f.To} doesn't take {id}");
         foreach (var f in g.Fusions) if (f.From.Length < 2 || Step(f.To) <= f.From.Max(x => x.Max(Step))) errs.Add($"growth: {f.To} needs two skills or more, and a higher tier than each of them");
         foreach (var s in c.Skills.Values.Where(s => s.Number is >= 1 and <= 200)) if (!g.ById.TryGetValue(s.Id, out var entry) || entry.Number != s.Number || entry.Tier != s.Tier) errs.Add($"growth: {s.Id} is not what the catalog says");
         foreach (var x in g.Catalog.Where(x => x.Number is < 1 or >= KnownSkills.Most || g.Catalog.Exists(y => y != x && y.Number == x.Number))) errs.Add($"growth: {x.Id} needs a number of its own below {KnownSkills.Most}");

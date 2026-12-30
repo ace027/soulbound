@@ -239,19 +239,18 @@ public sealed partial class LiveCombat
         var made = foe.Made(melee); var blow = BlowOf(foe, stats, BoostOf("armor")); var damage = blow;
         var leaves = Leaves(foe, melee); var lingers = leaves is not null && Status.Effects[leaves.Status].Harms; var begins = lingers && !Guarding && !_own.Has(leaves!.Status);   // one that harms begins only on somebody who doesn't have it yet
         string[] tags = lingers ? [.. made.Where(t => t != leaves!.Status)] : made;   // the blade isn't the poison on it
-        damage *= Life.DamageTakenFrom(tags);
-        damage = Resisted(damage, foe, tags, !melee);
+        var (plain, ofNature) = Reaches(foe, damage, tags, !melee); damage = plain + ofNature; var nature = damage > 0 ? ofNature / damage : 0;   // the part of it that is of the foe's own nature
         if (LifeEngine.IsActive(Life, "pain_tolerance")) damage *= 1 - fx.PainToleranceReduction;
         if (Guarding) damage *= Outfit.Shield(Life)?.GuardTaken ?? Live.GuardDamageTaken;
         damage *= GiftDamageFrom(foe, stats) * MoraleTaken(foe) * (ails?.Deals(Status) ?? 1) * (lingers && !begins ? 1 : 1 - (leaves?.Costs ?? 0)); var rest = begins ? damage / blow / (1 - leaves!.Costs) * leaves.Costs * PowerOf(foe) : 0;
         Wakens(tags); if (damage > 0 && Drinks(damage * (begins ? 1 / (1 - leaves!.Costs) : 1), tags, stats.MaxHp)) { Wake(); return new Blow(Guarding ? BlowOutcome.Blocked : BlowOutcome.Hit, 0, false); }
         if (!melee && damage > 0) Life.Bump(LiveCounters.SpellsTaken);
         damage -= WardTakes(damage); damage -= ShieldTakes(damage, stats.MaxHp); Wake();
-        if (made.Contains("fire")) _result.FireDamage += damage;
-        if (made.Contains("ice")) _result.ColdDamage += damage; if (tags.Contains("poison")) _result.PoisonDamage += damage;
+        if (made.Contains("fire")) _result.FireDamage += damage * nature;
+        if (made.Contains("ice")) _result.ColdDamage += damage * nature; if (tags.Contains("poison")) _result.PoisonDamage += damage;
         var least = KeepsStanding(foe, damage) ? 1 : 0;
         Life.Hp = Math.Max(least, Life.Hp - damage); if (damage > 0) ThrownOff();
-        WearArmor(damage, stats.MaxHp);
+        WearArmor(damage, stats.MaxHp); if (damage > 0) HurtBy(foe, stats.MaxHp);
         _result.DamageTaken += damage; _result.HitBy.Add(foe.Def.Id);
         _result.MinHpFraction = Math.Min(_result.MinHpFraction, Life.Hp / stats.MaxHp);
         GainWill(damage / stats.MaxHp / 0.05 * Spec.Will.DamagePerFivePercentMaxHp);

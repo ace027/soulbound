@@ -31,16 +31,17 @@ public sealed partial class LiveCombat
     private void LearnsToday(string id)
     {
         if (Mirrors || Asleep(id) || !Life.Skills.ContainsKey(id) || _c.Skills[id].Category is not ("passive" or "resistance")) return;
-        var day = (int)(Life.PlayMinutes / Spec.Time.InGameDayRealMinutes); if (Life.LearnedOn.TryGetValue(id, out var last) && last >= day) return;
+        var day = Today; if (Life.LearnedOn.TryGetValue(id, out var last) && last >= day) return;
         Life.LearnedOn[id] = day; LifeEngine.Practice(Life, id, Spec.Mastery.PassivePerDay);
     }
 
     /// <summary>
-    /// What a fight has taught skills without a moment of their own in it. Armor and toughness work whenever the body is hurt, a resistance when its harm came, and Danger Sense when somebody lay in wait.
+    /// What a fight has taught skills without a moment of their own in it. Armor and toughness work when a foe of about its own level hurt the body, a skill that holds it up when it was nearly beaten and lived, a resistance when its harm came, and Danger Sense when somebody lay in wait.
     /// </summary>
     private void LearnFromFight()
     {
-        if (_result.DamageTaken > 0) { foreach (var id in (string[])["stone_skin", "pain_tolerance", "endurance"]) LearnsToday(id); Practised(s => s.ArmorMore > 0); }
+        if (_nearlyBeaten && !Fallen) foreach (var id in Life.Skills.Keys.Where(id => General.ById.TryGetValue(id, out var s) && s.Holds is not null).ToList()) LearnsToday(id);
+        if (_hurtInEarnest) { foreach (var id in (string[])["stone_skin", "pain_tolerance", "endurance"]) LearnsToday(id); Practised(s => s.ArmorMore > 0); }
         if (_result.FireDamage > 0) LearnsToday("fire_resistance"); if (_result.ColdDamage > 0) LearnsToday("cold_resistance");
         if (_result.TerrorFaced > 0) { LearnsToday("fear_resistance"); Practised(s => s.ResolveMore > 0); }
         if (_ambushed) LearnsToday("danger_sense");
@@ -59,6 +60,14 @@ public sealed partial class LiveCombat
         if (Overloaded) Life.Bump(LiveCounters.MinutesOverloaded, seconds / 60); if (Sneaking) return;
         Life.Bump(LiveCounters.MetersRun, meters); if ((_walkedSince += meters) >= 25) { _walkedSince = 0; Earns(); }
     }
+    /// <summary>A minute of sprinting in one in-game day is what a skill for it learns from, and that once a day.</summary>
+    private void SprintedLong(double seconds)
+    {
+        if (Mirrors) return; if (Today != _sprintDay) { _sprintDay = Today; _sprinted = 0; }
+        var had = _sprinted; _sprinted += seconds; if (had < 60 && _sprinted >= 60) Practised(s => s.SprintsFaster > 0);
+    }
+    private double _sprinted; private int _sprintDay = -1;
+    private int Today => (int)(Life.PlayMinutes / Spec.Time.InGameDayRealMinutes);
     private const double StillUpTo = 0.3;   // meters a second. A body that sways or is pushed by the wind still stands
 
     /// <summary>A deed was done outside a fight. In one, skills are earned when it ends.</summary>
@@ -106,6 +115,23 @@ public sealed partial class LiveCombat
         Practised(s => s.Resists is { } r && r.Tags.Any(tags.Contains)); return left;
     }
 
+    /// <summary>What reaches the body of a blow: the part that is a plain blow, and the part that is of the foe's own nature. Few foes strike with both; of most the whole blow is of their nature.</summary>
+    private (double Plain, double OfNature) Reaches(Foe foe, double damage, string[] tags, bool spell)
+    {
+        double Left(double part, string[] of) => part <= 0 ? 0 : Resisted(part * Life.DamageTakenFrom(of), foe, of, spell);
+        if (spell || _c.Config.Assumed.LiveCreatures.PlainBlows.GetValueOrDefault(foe.Def.Id) is not { } two) return (0, Left(damage, tags));
+        return (Left(damage * two.Share, [.. tags.Except(two.Without)]), Left(damage * (1 - two.Share), tags));
+    }
+
+    /// <summary>A foe that is no child's play for this life has hurt it. Only that teaches the body to bear blows, or to hold on when nearly beaten.</summary>
+    private void HurtBy(Foe foe, double maxHp)
+    {
+        if (foe.Level < Life.LifeLevel - _c.Config.Assumed.LiveCreatures.TeachesDownTo) return;
+        _hurtInEarnest = true; if (!Fallen && Life.Hp < maxHp * Teetering) _nearlyBeaten = true;
+    }
+    private const double Teetering = 0.25;
+    private bool _hurtInEarnest, _nearlyBeaten;
+
     /// <summary>What a hit with these tags wakes in the body.</summary>
     private void Wakens(IReadOnlyCollection<string> tags) { foreach (var s in Powers.Skills.Where(s => s.After is { } a && tags.Contains(a.Tag)).ToList()) { var had = _woken.GetValueOrDefault(s.Id); _woken[s.Id] = Time + s.After!.Seconds; if (_woken[s.Id] - had >= 1) SkillStirred?.Invoke(s.Id); } Practised(s => s.After is { } a && tags.Contains(a.Tag)); }
     /// <summary>The server says that a skill has stirred. If a hit wakes it, it is awake here too.</summary>
@@ -150,7 +176,7 @@ public sealed partial class LiveCombat
     private void OutlivesHazard(string hazard) { if (Mirrors || Fallen || hazard != "lightning_strike") return; Life.Bump(LiveCounters.LightningSurvived); Earns(); }
 
     private bool _twoWeapons;
-    private void GeneralAfterFight() { if (_twoWeapons && !Mirrors) Life.Bump(LiveCounters.TwoWeaponFights); _twoWeapons = _saved = false; _outlived.Clear(); }
+    private void GeneralAfterFight() { if (_twoWeapons && !Mirrors) Life.Bump(LiveCounters.TwoWeaponFights); _twoWeapons = _saved = _hurtInEarnest = _nearlyBeaten = false; _outlived.Clear(); }
 
     private void CountUndead(Foe foe) { if (Mirrors || foe.Person is not null || !foe.Def.Tags.Contains("undead")) return; Life.Bump(LiveCounters.UndeadDestroyed); Life.AddDistinct(LiveCounters.Undead, foe.Def.Id); }
 
@@ -159,7 +185,7 @@ public sealed partial class LiveCombat
 
     private void KeepGeneral(Keeper k)
     {
-        _stoodSince = k.It(_stoodSince); _nothingHurtsUntil = k.It(_nothingHurtsUntil); _drankAt = k.It(_drankAt); _drank = k.It(_drank); _saved = k.It(_saved); _nightOut = k.It(_nightOut); _night = k.It(_night); _walkedSince = k.It(_walkedSince); _twoWeapons = k.It(_twoWeapons);
+        _stoodSince = k.It(_stoodSince); _nothingHurtsUntil = k.It(_nothingHurtsUntil); _drankAt = k.It(_drankAt); _drank = k.It(_drank); _saved = k.It(_saved); _nightOut = k.It(_nightOut); _night = k.It(_night); _walkedSince = k.It(_walkedSince); _twoWeapons = k.It(_twoWeapons); _hurtInEarnest = k.It(_hurtInEarnest); _nearlyBeaten = k.It(_nearlyBeaten); _sprinted = k.It(_sprinted); _sprintDay = k.It(_sprintDay);
         k.All(_woken, k.Text, k.It); k.All(_outlived, k.Who, k.It); k.All(_enduring, k.Text, k.It);
     }
 }
