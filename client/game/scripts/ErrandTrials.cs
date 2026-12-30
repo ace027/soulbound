@@ -210,8 +210,9 @@ public partial class Main
             if (hunted) _errand = () => bot.Think(_player, _creatures, _fight);
             else
             {
-                Check("they come near", await Until(() => all.Exists(c => c.Solid && c.Position.DistanceTo(_player.Position) < 12), 40)); var swings = true;
+                var swings = false; // the other fights them where it meets them, so the friend goes there too
                 _errand = () => { if (all.Where(c => c.Solid).MinBy(c => c.Position.DistanceTo(_player.Position)) is not { } c) return new Intent(); var to = (c.Position - _player.Position) with { Y = 0 }; return new Intent { Move = to.Length() > 1.7f ? to.Normalized() : Vector3.Zero, Attack = swings && to.Length() < 2.2f, Aim = to.Normalized() }; };
+                Check("they come near", await Until(() => all.Exists(c => c.Solid && c.Position.DistanceTo(_player.Position) < 12), 40)); swings = true;
                 Check("a first blow only brings a warning", await Until(() => _warnings == 1, 40)); swings = false; Check("and nothing else", all.TrueForAll(c => !_fight.Concerns(c.Foe))); await Wait(Justice.Grace + 0.3); swings = true;
                 Check("a second one counts", await Until(() => all.Exists(c => _fight.Concerns(c.Foe)), 40)); Check($"for all of them, and with one warning: {_warnings}", _warnings == 1 && all.TrueForAll(c => _fight.Concerns(c.Foe))); _errand = () => bot.Think(_player, _creatures, _fight);
             }
