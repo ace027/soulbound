@@ -114,7 +114,7 @@ public sealed class PlayedRegion
         if (stay is not null) { Keeper.Load(Content, stay.Fight, SavedGame.PlayFormat, fight.Keep); fight.Alone(); fight.GatherTraps(); fight.PassedWhileAway((now - stay.At).TotalSeconds); }
         // Whoever left the world for good has left their number too.
         var free = Fighters.FindIndex(o => o.Gone); var number = free < 0 ? Fighters.Count : free;
-        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + new Vector2(1.5f * number, 0) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0); fight.Shared.Ending = () => Leaves(f);
+        var f = new Fighter(this, number, name, fight, dice, at is null ? Map.Start + new Vector2(1.5f * number, 0) : Map.Within(at.Value), at is null ? null : stay?.Height, stay?.Yaw ?? 0); fight.Shared.Ending = () => Leaves(f); fight.Ground = new Nearby(this, f);
         if (free < 0) Fighters.Add(f); else Fighters[free] = f; Joined?.Invoke(f); return f;
     }
 
@@ -280,7 +280,9 @@ public sealed class PlayedRegion
     /// <summary>Something a player's own fight says of itself. Their game shows it.</summary>
     internal void Said(Fighter f, Said what, string id, double amount, Foe? foe)
     {
-        Tell(f, new Event(EventKind.Said, foe is null ? -1 : Beasts.FindIndex(b => b.Foe == foe), (float)amount, (float)what, 0, id));
+        var on = foe is null ? null : Beasts.Find(b => b.Foe == foe); var e = new Event(EventKind.Said, on?.Number ?? -1, (float)amount, (float)what, 0, id); Tell(f, e);
+        // A reaction is seen by everybody near: another player's mark may be a part of it.
+        if (what == Soulbound.Rules.Said.Reaction && on is not null) foreach (var o in Fighters) if (o != f && o.Here && !o.Adrift && Vector3.Distance(o.Feet, on.Feet) < SeenMeters) Tell(o, e);
         if (what is Soulbound.Rules.Said.Learned or Soulbound.Rules.Said.Earned) Tell(f, new Event(EventKind.Life, 0));
     }
 

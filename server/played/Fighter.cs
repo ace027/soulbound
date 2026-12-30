@@ -108,7 +108,7 @@ public sealed class Fighter : IRival
     {
         _region = region; Number = number; Name = name; Fight = fight; Luck = luck; At = at; Yaw = yaw; Known = _lastPress = _heardUntil = _began = region.Now;
         Tall = (float)region.Content.Config.Assumed.Slice.BodyOf(fight.Life.Race).Tall; _legs = new(region.Map.Land, region.Map.Player, Tall); _legs.Stand(at, height); _been.Add(Stands(at, yaw));
-        fight.AtNight = () => region.Night; fight.Flared += (foe, damage) => _flared.Add((foe, damage, fight.CriticalBlow)); fight.Listen((what, id, amount, foe) => region.Said(this, what, id, amount, foe)); fight.Took += _ => region.Tell(this, new Event(EventKind.Life, 0)); fight.Listen(Lands); fight.Drowns += _ => { _swing = null; _strike = null; }; fight.TrapLaid += (t, old) => region.Snares.Laid(this, t, old); fight.TrapTaken += (t, _) => region.Snares.Took(this, t); Around();
+        fight.AtNight = () => region.Night; fight.Clouded += (foe, seconds) => _clouded.Add((foe, seconds)); fight.Flared += (foe, damage) => _flared.Add((foe, damage, fight.CriticalBlow)); fight.Listen((what, id, amount, foe) => region.Said(this, what, id, amount, foe)); fight.Took += _ => region.Tell(this, new Event(EventKind.Life, 0)); fight.Listen(Lands); fight.Drowns += _ => { _swing = null; _strike = null; }; fight.TrapLaid += (t, old) => region.Snares.Laid(this, t, old); fight.TrapTaken += (t, _) => region.Snares.Took(this, t); Around();
     }
 
     // ---- what creatures see of them ----
@@ -139,7 +139,11 @@ public sealed class Fighter : IRival
             b.Held(Known);
             if (b.Foe.Hp < health[b.Number]) _region.Wounded(b, this, health[b.Number] - Math.Max(0, b.Foe.Hp));
         }
+        foreach (var (foe, seconds) in _clouded) _region.Smokes(this, [foe], seconds); _clouded.Clear();
     }
+
+    /// <summary>Whom a cloud of this player's magic has just taken the sight from, and for how long.</summary>
+    private readonly List<(Foe Foe, double Seconds)> _clouded = [];
 
     // ---- what arrives -----------------------------------------------------------------
 
@@ -170,6 +174,9 @@ public sealed class Fighter : IRival
     internal bool Leaves(double after) => Here && Adrift && (_region.Now - _adriftSince >= after || !Fight.InFight && !_region.Beasts.Exists(b => b.Target == this) && _coming.Count == 0);
     internal void Leave() { _region.Snares.Leaves(this); Here = false; _goneSince = _region.Now; _coming.Clear(); _swing = null; _strike = null; _flying.Clear(); _helping = null; }
 
+    /// <summary>Who stood where a reaction or a spell of this player reached, since the last update.</summary>
+    internal HashSet<Beast> Reached { get; } = [];
+
     internal void Await(Falling blow) { if (Here && !Fight.Fallen && (blow.Aimed == this || Vector2.Distance(At, blow.From) < 25)) _coming.Add(blow); }
 
     // ---- the player's own time ------------------------------------------------------------
@@ -180,7 +187,9 @@ public sealed class Fighter : IRival
         if (!Here) return;
         var to = Math.Max(Known, Math.Max(Math.Min(_heardUntil, now), now - Patience));
         while (Next() is var (at, what) && at <= to) { Pass(at); if (!Drops()) what(); }
-        Pass(to); Drops(); if (_swing is { Swing.Shot: true } && Fight.CurrentSwing is null) _swing = null;
+        Pass(to); Drops();
+        foreach (var b in Reached) if (b.Solid && !b.Angry && Fight.Foes.Contains(b.Foe)) b.Mind.Provoke(this); Reached.Clear();   // whoever was drawn into the fight from beside the one that was hit
+        if (_swing is { Swing.Shot: true } && Fight.CurrentSwing is null) _swing = null;
         if (Doing is Doing.Dodge && !Fight.Dodging || Doing is Doing.Swing && _swing is null && Fight.CurrentSwing is null || Doing is Doing.Strike && Fight.CurrentTechnique is null || Doing is Doing.Cast && !Fight.Casting && _swing is null || Doing is Doing.Leap or Doing.Raise && Known > DoingSince + 0.5 || Doing is Doing.Cry && Known > DoingSince + Live.BattleCrySeconds || Doing is Doing.Guard && !Fight.Guarding || Doing is Doing.Jump && Known > DoingSince + 0.15 && !_legs.Aloft) Shows(Doing.Nothing);
     }
 

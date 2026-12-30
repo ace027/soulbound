@@ -90,6 +90,7 @@ public static class Encounters
         }
 
         // --- kills
+        var parents = res.SkillUses.Keys.Select(id => c.Skills[id].Weave).OfType<Weave>().SelectMany(w => w.Aspects).ToList();   // a compound feeds the aspects it is made of a little as well
         var usedTags = res.SkillUses.Keys.SelectMany(id => c.Skills[id].Tags).ToList();
         foreach (var foe in res.Killed)
         {
@@ -113,7 +114,7 @@ public static class Encounters
             if (l.Race.Id == "mycelium" && foe.Def.Tags.Contains("undead")) tags.Add("decay");   // breaking down the dead
             var risk = Formulas.Risk(spec.Affinity.Risk, startHpFraction, pack.Count - 1, Math.Max(0, foe.Level - l.LifeLevel));
             var outcome = res.FinalHp / st.MaxHp < spec.Affinity.Risk.LowHpThreshold ? spec.Affinity.Outcome.NarrowEscape : spec.Affinity.Outcome.Success;
-            var ev = LifeEngine.AddEvent(l, tags, spec.Affinity.Base["kill"], risk, Formulas.Context("defeat", foe.Def.Id, o.Region.Id), outcome, tierIdx + 1);
+            var ev = LifeEngine.AddEvent(l, tags, spec.Affinity.Base["kill"], risk, Formulas.Context("defeat", foe.Def.Id, o.Region.Id), outcome, tierIdx + 1, parents);
 
             if (foe.GaveUp && foe.Def.Surrenders && !o.OthersWord.Contains(foe)) Karma.Heartless(l);
             sum.Xp += CreatureXp(foe) + ev.Xp;   // enemy XP, plus the event's own XP from every affinity event (Numbers tab)

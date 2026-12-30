@@ -4,8 +4,8 @@ using Soulbound.Rules;
 
 namespace Soulbound.Game;
 
-/// <summary>Plays the game through the same controls a person has, so the slice can be tested end to end. It guards with human-like timing: usually early, sometimes sharp, sometimes late. A careless one never guards, to test falling. A good one is never early. One that sneaks creeps up behind whatever is calm and strikes from hiding.</summary>
-public sealed class Bot(ulong seed, bool careless = false, bool good = false, bool sneaks = false, bool plain = false)
+/// <summary>Plays the game through the same controls a person has, so the slice can be tested end to end. It guards with human-like timing: usually early, sometimes sharp, sometimes late. A careless one never guards, to test falling. A good one is never early. One that reacts mixes the elements of its spells on purpose. One that sneaks creeps up behind whatever is calm and strikes from hiding.</summary>
+public sealed class Bot(ulong seed, bool careless = false, bool good = false, bool sneaks = false, bool plain = false, bool reacts = false)
 {
     private readonly RandomNumberGenerator _rng = new() { Seed = seed };
     private float _lead = 0.3f;
@@ -28,6 +28,7 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
     {
         if (plain) return 0;   // for comparing: a player who only strikes, guards and dodges
         var bar = fight.SkillBar; var angry = 0; foreach (var c in creatures) if (c.Solid && c.Angry && c.Position.DistanceTo(me.Position) < 9) angry++;
+        if (reacts && Mix(fight, foe, gap, me) is > 0 and var mixed) return mixed;
         for (var i = 0; i < bar.Count; i++) if (fight.CanPay(bar[i]) && (fight.Mends(bar[i]) ? Hurt(fight, 0.6) : bar[i] == "battle_cry" ? angry > 1 && fight.CrySecondsLeft <= 0 : fight.IsBolt(bar[i]) ? gap < 15 && (fight.Learning != bar[i] || gap > 8) && me.Sees(foe) : bar[i] switch
         {
             "tactical_retreat" => false,   // only from a blow, below
@@ -37,6 +38,20 @@ public sealed class Bot(ulong seed, bool careless = false, bool good = false, bo
             "backstab" => gap < 4 && foe.OffFace(me.Position) > 130,
             _ => gap < 5,
         })) return i + 1;
+        return 0;
+    }
+
+    /// <summary>The bolt that reacts with the sign on a foe. On one without a sign, a bolt that another on the bar could answer, once there are motes for both.</summary>
+    private static int Mix(LiveCombat fight, Creature foe, float gap, Player me)
+    {
+        if (gap >= 15 || !me.Sees(foe)) return 0;
+        var c = fight.Life.Content; var bar = fight.SkillBar; string Of(string id) => c.Skills[id].Aspect!; var mark = fight.MarkOn(foe.Foe);
+        for (var i = 0; i < bar.Count; i++)
+        {
+            if (!fight.IsBolt(bar[i]) || !fight.CanPay(bar[i])) continue;
+            if (mark is not null) { if (c.Magic.Reactions.Between(mark, Of(bar[i])) is not null) return i + 1; continue; }
+            foreach (var other in bar) if (fight.IsBolt(other) && c.Magic.Reactions.Between(Of(bar[i]), Of(other)) is not null && fight.Life.Motes >= fight.Price(bar[i]) + fight.Price(other)) return i + 1;
+        }
         return 0;
     }
 

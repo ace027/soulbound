@@ -19,7 +19,11 @@ public sealed class Unguessable : Random
 }
 
 /// <summary>How long updates took, and how late they came.</summary>
-public sealed record Timing(int Updates, double Median, double P99, double Worst, double P99Late, double WorstLate, double KilobytesEach);
+public sealed record Timing(int Updates, double Median, double P99, double Worst, double P99Late, double WorstLate, double KilobytesEach)
+{
+    /// <summary>The three slowest updates: when, how much of that was the program compiling something it did for the first time, and what the players were told.</summary>
+    public IReadOnlyList<(double Ms, double At, double Compiling, string Told)> Slow { get; init; } = [];
+}
 
 /// <summary>
 /// The played region on this machine's own network, in real time. It listens on the loopback address only, so nobody outside this machine can reach it. Anything else needs Dyllan's word first, and somebody who knows security to look at the encryption.
@@ -87,6 +91,7 @@ public sealed class UdpServer : IDisposable
     public Timing Run(Func<bool> goOn, Action? after = null, double warmup = 5)
     {
         var took = new List<double>(); var late = new List<double>(); var length = Stopwatch.Frequency * PlayedRegion.Seconds; var start = Stopwatch.GetTimestamp() - (long)(Region.Steps * length); var sent = 0L; var since = 0;
+        var slow = new List<(double Ms, double At, double Compiling, string Told)>(); var told = new List<Event>(); Region.Told += (_, e) => told.Add(e);
         double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency; double Time(long at) => (at - start) / (double)Stopwatch.Frequency;
         while (goOn())
         {
@@ -94,15 +99,17 @@ public sealed class UdpServer : IDisposable
             if (Host.Behind > Host<IPEndPoint>.MostBehind) { var stands = Stopwatch.GetTimestamp(); if (!StandsStill) Halted++; StandsStill = true; Host.Rest(); _doors?.Tend(); Thread.Sleep(10); start += Stopwatch.GetTimestamp() - stands; continue; }
             StandsStill = false;
             var due = start + (long)((Region.Steps + 1) * length); for (long wait; (wait = due - Stopwatch.GetTimestamp()) > 0;) if (Ms(wait) > 2) Thread.Sleep((int)Ms(wait) - 1); else Thread.SpinWait(50);
-            var began = Stopwatch.GetTimestamp(); if (Ms(began - due) > 1000) start += began - due;   // the machine slept: the region's time stood still meanwhile
+            var began = Stopwatch.GetTimestamp(); var compiled = System.Runtime.JitInfo.GetCompilationTime(currentThread: true); told.Clear(); if (Ms(began - due) > 1000) start += began - due;   // the machine slept: the region's time stood still meanwhile
             while (_in.TryPeek(out var p) && p.At <= began && _in.TryDequeue(out p)) Hear(p.From, p.Bytes, Time(p.At));
             _doors?.Tend(); Host.Step(); var ended = Stopwatch.GetTimestamp(); if (Time(began) < 0) continue;
-            if (Region.Now >= warmup) { if (took.Count == 0) { sent = Host.SentBytes; since = Region.Steps; } took.Add(Ms(ended - began)); late.Add(Math.Max(0, Ms(began - due))); }
+            if (Region.Now >= warmup) { if (took.Count == 0) { sent = Host.SentBytes; since = Region.Steps; } took.Add(Ms(ended - began)); late.Add(Math.Max(0, Ms(began - due)));
+                if (slow.Count < 3 || slow[^1].Ms < took[^1]) { slow.Add((took[^1], Region.Now, (System.Runtime.JitInfo.GetCompilationTime(currentThread: true) - compiled).TotalMilliseconds, string.Join(", ", told.Select(e => $"{e.Kind} {e.Text}".Trim()).Distinct()))); slow.Sort((a, b) => b.Ms.CompareTo(a.Ms)); if (slow.Count > 3) slow.RemoveAt(3); }
+            }
             after?.Invoke();
         }
         Host.KeepEverybody(); for (var until = Stopwatch.GetTimestamp() + LastWrites * Stopwatch.Frequency; !Host.Rest() && Stopwatch.GetTimestamp() < until;) Thread.Sleep(5); Unkept = !Host.Rest();
         double At(List<double> v, double share) { if (v.Count == 0) return 0; var o = v.Order().ToList(); return o[(int)Math.Min(o.Count - 1, Math.Ceiling(share * o.Count) - 1)]; }
-        return new(took.Count, At(took, 0.5), At(took, 0.99), At(took, 1), At(late, 0.99), At(late, 1), (Host.SentBytes - sent) / 1000.0 / Math.Max(1, (Region.Steps - since) * PlayedRegion.Seconds) / Math.Max(1, Region.Fighters.Count));
+        return new(took.Count, At(took, 0.5), At(took, 0.99), At(took, 1), At(late, 0.99), At(late, 1), (Host.SentBytes - sent) / 1000.0 / Math.Max(1, (Region.Steps - since) * PlayedRegion.Seconds) / Math.Max(1, Region.Fighters.Count)) { Slow = slow };
     }
 
     public void Dispose() { _closed = true; _socket.Dispose(); _doors?.Dispose(); }

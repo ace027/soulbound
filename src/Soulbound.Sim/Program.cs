@@ -97,6 +97,7 @@ static void ApplySettings(GameConfig c, string? text)
             case "elite-return": c.Assumed.Trials.EliteReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "anchor": c.Assumed.Trials.SpiritsHaveNoAnchor = value == "0"; break;
             case "spirits-free": c.Assumed.Trials.SpiritsCastFree = value == "1"; break;
+            case "drive": c.Assumed.Trials.DriveOfRaces = value == "1"; break;
             case "champion-return": c.Assumed.Trials.ChampionReturnMinutes = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "creature-coin": foreach (var tier in c.Spec.Economy.CreatureCoin.Keys.ToList()) c.Spec.Economy.CreatureCoin[tier] *= double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
             case "lets-go": c.Assumed.Bots.LetsGoChance = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;

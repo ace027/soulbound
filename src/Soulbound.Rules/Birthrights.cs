@@ -52,7 +52,7 @@ public sealed record BirthrightOption(BirthrightDef Birthright, bool NeverHeld, 
 public sealed record BirthrightDeal(IReadOnlyList<BirthrightOption> Options, IReadOnlyList<(string Group, double Chance)> GroupOdds);
 
 /// <summary>What can end a life besides a creature. The third kind is a hazard, under its own id.</summary>
-public static class DeathCause { public const string Fall = "fall", Drowning = "drowning"; }
+public static class DeathCause { public const string Fall = "fall", Drowning = "drowning", Weave = "weave"; }
 
 /// <summary>What the last life says about the next birthright.</summary>
 /// <param name="Life">The life that ended, or null before the first.</param>
