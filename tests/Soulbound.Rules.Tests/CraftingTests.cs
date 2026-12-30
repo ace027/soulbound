@@ -24,7 +24,7 @@ public class CraftingTests
     public void EveryPieceOfGearAndEveryPotionHasARecipe()
     {
         foreach (var g in Content.Gear.Values.Where(g => !g.Natural)) foreach (var m in Content.Materials.Values.Where(m => g.MadeOf.Contains(m.Kind))) Assert.Contains(Content.Recipes.Values, r => r.Gear?.Kind == g.Id && r.Gear.Material == m.Id && r.Takes[0] == (m.Id, g.Units) && r.Minutes == g.Units);
-        foreach (var m in Content.Materials.Values.Where(m => m.Use is not null && m.Plain is null)) Assert.Contains(Content.Recipes.Values, r => r.Makes == m.Id);
+        foreach (var m in Content.Materials.Values.Where(m => m.Use is not null && m.Plain is null && m.Id != LiveCombat.WildFood)) Assert.Contains(Content.Recipes.Values, r => r.Makes == m.Id);
         Assert.Equal(("forge", "smithing"), (R("sword:iron").Station, R("sword:iron").Craft)); Assert.Equal(("workbench", "carpentry"), (R("bow:oak").Station, R("bow:oak").Craft)); Assert.Equal("tailoring", R("robes:linen").Craft);
         Assert.Equal([("oak", 3), ("shard", 1)], R("wand:oak:fire").Takes); Assert.Equal([("iron", 3), ("steel", 1)], R("sword:iron+steel").Takes);
     }

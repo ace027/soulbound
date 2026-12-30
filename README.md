@@ -306,6 +306,15 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 - **For Weak Point, Foresight, Analyze and Ranger** the foe has to be of at least the player's level minus 5 to teach them.
 - **How many blows find the weak spot:** `dotnet run -c Release --project server/played-bots -- spots --seeds 1-20 --kinds dire_boar,knight`.
 
+**Connected: senses for the way (7).** Keen Eye, True Sight, Scent Tracking, Appraisal, Weather Sense, Pathfinding and Foraging, in `LiveWays.cs`, with their numbers in `assumed.ways`. Tracks are in `Tracks.cs` of Soulbound.World.
+
+- **Hidden things** are the one spot of something rare in a land and the traps of others. A sign says that something is there, never what. A spot counts once in a life, and of the traps that the same foes keep two in an in-game day. Secrets of a land will count once they can be found in the game.
+- **Tracks:** a beast that ran away leaves footprints for 100 s that anybody sees from 15 m. A nose also follows the freshest other trail. A trail counts when at least 30 m of it were followed to the end, once for each beast, and only for a beast of at least the player's level minus 5.
+- **Reading a thing** counts for each kind in each quality once in an in-game day. On a server the thing has to be there: in the bag, or on an open stall that the player stands at. The answer is only yes or no.
+- **Weather Sense** shows the next changes on the map. A change counts on the way, after 200 m under the open sky.
+- **Pathfinding** shows points without a name. It never shows a lair, a rift, a secret, the one spot of something rare, or a way that leads to one.
+- **Wild food** is one plain meal, once an in-game day. It can't be sold, and no recipe uses it. An in-game day counts as lived off the land when everything eaten on it was found or cooked by the player. Bodies that never eat can't earn Foraging.
+
 **What creatures leave behind** (`inflicts` in `assumed.liveCreatures`). The share of a blow given up for it is in `costs`. Of an effect that harms, that share is dealt over time, and it only begins on somebody who doesn't have it yet. Sleep and fear are on the shared control timer, only come with spells, which show a sign first, and a guard keeps them off. The Winter Fae Knight's sword is half plain (`plainBlows`), so Frost Heart doesn't make it harmless.
 
 **Learning.** A skill that works by itself gains 25 points for each in-game day of its own play in which it was of use (`passivePerDay`), beside 0.4 for each use. It was of use when:
@@ -329,6 +338,13 @@ A world awakens 60% of the 200 general skills, more likely those of the aspects 
 | Keen Hearing | somebody lay in wait |
 | Night Vision | a night from dusk to dawn without a light, outside towns and dungeons |
 | Ranger | a blow under the open sky |
+| Keen Eye | a hidden thing came in sight, or a trap |
+| True Sight | the same, or a hidden creature |
+| Scent Tracking | the tracks of a beast that ran away, followed to their end |
+| Appraisal | the tenth different thing read in an in-game day |
+| Weather Sense | the weather changed on the way |
+| Pathfinding | a place was found that it had shown |
+| Foraging | food was found |
 
 What a use changes counts from the next moment on, so a dormant skill sleeps through one and then works.
 
