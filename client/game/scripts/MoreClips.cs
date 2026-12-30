@@ -27,7 +27,7 @@ public partial class Main
     {
         var foe = _creatures.First(c => c.Kind == kind && c.Room < 0);
         foreach (var c in _creatures.Where(c => c != foe && c.Room < 0 && c.Position.DistanceTo(foe.Position) < 60).ToList()) { _creatures.Remove(c); c.QueueFree(); }
-        return foe;
+        _snares.RemoveAll(s => s.Owners.Any(o => !IsInstanceValid(o) || o.IsQueuedForDeletion())); return foe;
     }
 
     /// <summary>The boar, or another foe, on the open meadow, where no sunflowers stand in the picture.</summary>
@@ -35,7 +35,7 @@ public partial class Main
     {
         var spot = _creatures.First(c => c.Kind == Kind.Raider && c.Room < 0).Position; var boar = _creatures.First(c => c.Kind == (kind ?? Kind.Boar) && c.Room < 0);
         foreach (var c in _creatures.Where(c => c != boar && c.Room < 0 && c.Position.DistanceTo(spot) < 60).ToList()) { _creatures.Remove(c); c.QueueFree(); }
-        boar.Settle(spot); return boar;
+        _snares.Clear(); boar.Settle(spot); return boar;   // the raiders took their snares along
     }
 
     /// <summary>Too close from the side: it hears something, and calms down again. Then from behind, and a blow out of hiding.</summary>

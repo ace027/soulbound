@@ -21,8 +21,8 @@ public partial class Main
     private void In(ulong seed)
     {
         _worlds = true; var life = Holding(null); life.World = new LifeWorld(seed, WorldGround.Version); BeginLife(life); _world.Far!.Patient = true;
-        if (_labeled) return; _labeled = true; var layer = Over(20); var words = Hud.Text(Hud.Strong, 22, Hud.Gold); words.Text = Ui.Word(_content, "film.test_mode"); words.HorizontalAlignment = HorizontalAlignment.Center;
-        Ui.Pin(Ui.Fill(layer, new Control { MouseFilter = Control.MouseFilterEnum.Ignore }), words, 0.5f, 0, new Vector2(-150, 14), new Vector2(300, 30));
+        if (_labeled) return; _labeled = true; var layer = Over(20); var words = Hud.Text(Hud.Strong, 22, Hud.Gold); words.Text = Ui.Word(_content, "film.test_mode"); words.HorizontalAlignment = HorizontalAlignment.Right;   // under the name of the region, where no part of the display is
+        Ui.Pin(Ui.Fill(layer, new Control { MouseFilter = Control.MouseFilterEnum.Ignore }), words, 1, 0, new Vector2(-324, 50), new Vector2(300, 30));
     }
 
     /// <summary>Stand somewhere far off, once the ground and the town there are solid.</summary>
@@ -99,7 +99,7 @@ public partial class Main
     {
         In(FirstWorld); Light(17); Quiet(); await Drawn(); foreach (var town in Wide.Towns.Where(x => x.Place.Kind == PlaceKind.Haven).Take(3)) _fight.Visit(town.Place.Id); _fight.Life.Motes = 60; Stand(_world.On(0, 9), Mathf.Pi); await Prepare(0.4f); _camera.Release(); _camera.Distance = 5; _camera.Pitch = -0.15f; _camera.Yaw = Mathf.Pi + 0.35f; _camera.Snap(_player.Position, _world);
         var opened = -1f; var gone = -1f; var t = 0f; var walked = 0f; var arrived = false; _fight.LeyTaken += _ => { arrived = true; };
-        await Film(seconds, _ => { t += Step(); if (_map is not null && gone < 0) { if (opened < 0) opened = t; if (t > opened + 3.6f) { gone = t; var to = _map.Ways.Keys.Last(); Follow(to); } } else if (_map is null) Follow(arrived ? _player.Yaw + 0.5f : Mathf.Pi + 0.35f, 0); }, () =>
+        await Film(seconds, _ => { t += Step(); if (_map is not null && gone < 0) { if (opened < 0) opened = t; if (t > opened + 1.8f) _map.Ways.Values.Last().GrabFocus(); if (t > opened + 3.6f) { gone = t; var to = _map.Ways.Keys.Last(); Follow(to); } } else if (_map is null) Follow(arrived ? _player.Yaw + 0.5f : Mathf.Pi + 0.35f, 0); }, () =>
         {
             if (arrived) { if (_arrived >= 0) return new Intent(); walked += Step(); return walked > 1.2f && walked < 6 ? new Intent { Move = _player.Facing * 0.6f } : new Intent(); }
             if (gone >= 0 || opened >= 0) return new Intent(); if (new Vector2(_player.Position.X, _player.Position.Z).Length() > 3.2f) return new Intent { Move = Vector3.Forward * 0.6f }; return new Intent { Use = t > 2.5f };

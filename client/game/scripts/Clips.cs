@@ -53,7 +53,7 @@ public partial class Main
                 "play-bounty" => BountyComes(seconds ?? 11), "play-hunted" => FlightFromHunters(seconds ?? 9), "play-hunter-snared" => HunterSnared(seconds ?? 7), "play-bounty-paid" => BountyPaid(seconds ?? 10),
                 "world-out" => WorldOut(seconds ?? 10, FirstWorld), "world-out-next" => WorldOut(seconds ?? 10, NextWorld), "world-maps" => ThreeMaps(seconds ?? 13), "world-map" => WorldMap(seconds ?? 18, FirstWorld), "world-map-next" => WorldMap(seconds ?? 8, NextWorld),
                 "world-land-1" => WorldFlight(seconds ?? 5, "verdant_deep"), "world-land-2" => WorldFlight(seconds ?? 5, "spire_peaks"), "world-land-3" => WorldFlight(seconds ?? 5, "shardwastes"), "world-land-4" => WorldFlight(seconds ?? 5, "frostreach"),
-                "world-road" => WorldRoad(seconds ?? 20, 0.3f), "world-shrine" => Leylines(seconds ?? 21), "world-town" => TownAtWork(seconds ?? 22, FirstWorld, 76), "world-gate" => TownAtWork(seconds ?? 7, FirstWorld, 70, 0.45f, 20), "world-town-next" => TownAtWork(seconds ?? 4, NextWorld, 30), "world-faces" => Faces(seconds ?? 9), "world-inn" => EveningAndNight(seconds ?? 8), "world-shut" => NotWelcome(seconds ?? 6), "world-ferry" => Ferry(seconds ?? 17),
+                "world-road" => WorldRoad(seconds ?? 20, 0.55f), "world-shrine" => Leylines(seconds ?? 21), "world-town" => TownAtWork(seconds ?? 22, FirstWorld, 76), "world-gate" => TownAtWork(seconds ?? 7, FirstWorld, 70, 0.45f, 20), "world-town-next" => TownAtWork(seconds ?? 4, NextWorld, 30), "world-faces" => Faces(seconds ?? 9), "world-inn" => EveningAndNight(seconds ?? 8), "world-shut" => NotWelcome(seconds ?? 6), "world-ferry" => Ferry(seconds ?? 17),
                 "play-heavy" => HeavyBag(seconds ?? 9), "play-run" => RunsFar(seconds ?? 7), "habits-page" => HabitsPage(seconds ?? 5), "play-dark-sky" => DarkSky(seconds ?? 7),
                 "world-wolves" => Wildlife(seconds ?? 5, "forest_wolf"), "world-hawks" => Wildlife(seconds ?? 5, "storm_hawk"), "world-scorpions" => Wildlife(seconds ?? 5, "glass_scorpion"), "world-drakes" => Wildlife(seconds ?? 5, "fire_drake"),
                 "world-fall" => WorldFall(seconds ?? 6), "world-reborn" => WorldReborn(seconds ?? 6), "world-wakes" => WorldWakes(seconds ?? 9), "world-evening" => WorldEvening(seconds ?? 17),
@@ -100,10 +100,18 @@ public partial class Main
             if (i == 0) first = Engine.GetProcessFrames();
             if (heal) { Heal(); if ((frames - i) * dt > 1.5f) foreach (var c in _creatures) if (c.Angry && c.Foe.Alive) c.Foe.Hp = Math.Max(c.Foe.Hp, c.Foe.MaxHp * 0.7); }   // a staged fight lasts until just before the cut
             if (i >= 0) Tick(dt, want?.Invoke() ?? new Intent());
-            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _skills is null && _arming is null && _quests is null && _craft is null && _tending is null && _map is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); if (every > 1) RenderingServer.RenderLoopEnabled = i <= 0 || i % every == 0; await Frame();
+            _hud.Visible = hud && _change is null && _tree is null && _fallen is null && _drift is null && _talk is null && _bag is null && _start is null && _weaving is null && _skills is null && _arming is null && _quests is null && _craft is null && _tending is null && _map is null; each(Math.Clamp(i / (float)Math.Max(1, frames - 1), 0, 1)); Watch(i, i * dt); if (every > 1) RenderingServer.RenderLoopEnabled = i <= 0 || i % every == 0; await Frame();
         }
         GD.Print($"CLIP {first} {Engine.GetProcessFrames() - 1}");
     }
+
+    private float _clipFar;
+    /// <summary>What a look at a few stills would miss: a camera that jumps because something came between, and a hero who has fallen.</summary>
+    private void Watch(int frame, float t)
+    {
+        if (_drift is not null || !_player.IsInsideTree()) return; var (from, at) = _camera.Pose; var far = from.DistanceTo(at); if (frame > 0 && _player.Visible && far < 20 && Mathf.Abs(far - _clipFar) > 0.7f) GD.Print($"The camera jumps at {t:0.00} s, from {_clipFar:0.0} to {far:0.0} m"); _clipFar = far; if (_player.Down && !_wasDown) GD.Print($"The hero falls at {t:0.00} s"); _wasDown = _player.Down;
+    }
+    private bool _wasDown;
 
     /// <summary>Seconds in one frame of the movie. "--clip-fps=30" says it, because the time Godot reports can differ from it in the first frames.</summary>
     private float Step() => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--clip-fps=")) is { } fps ? 1f / int.Parse(fps[11..]) : (float)GetProcessDeltaTime();

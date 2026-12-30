@@ -72,6 +72,7 @@ public partial class CraftScreen : CanvasLayer
     internal void Nearer(float share)
     {
         if (_ways.GetChildren().OfType<Label>().LastOrDefault(l => l.Modulate == Colors.White && l.Text.Contains('%')) is not { } line) return;
+        if (_all.Size.X < _all.Size.Y) _card.OffsetRight = _all.Size.X / 1.7f - _all.Size.X;   // its lines still fit once they are larger
         _all.Scale = Vector2.One; _all.Position = Vector2.Zero; var at = _all.GetGlobalTransform().AffineInverse() * line.GetGlobalRect().GetCenter(); var to = _all.Size / 2; if (_all.Size.X < _all.Size.Y) { at.X = (_all.GetGlobalTransform().AffineInverse() * line.GlobalPosition).X; to.X = 22; }
         _all.PivotOffset = at; _all.Scale = Vector2.One * Mathf.Lerp(1, 1.7f, share); _all.Position = (to - at) * share;
     }
