@@ -389,6 +389,8 @@ public partial class Hud : CanvasLayer
     private readonly Queue<(Label Line, float Until)> _finds = [];
     private VBoxContainer _found = null!;
     private float _foundAge;
+    /// <summary>Without the list of what was found, for a film where it would lie across a face.</summary>
+    internal void NoFinds() => _found.Visible = false;
     private void StepFound(float dt)
     {
         _foundAge += dt; foreach (var (line, until) in _finds) line.Modulate = new Color(1, 1, 1, Mathf.Clamp(until - _foundAge, 0, 1));
