@@ -165,17 +165,20 @@ public sealed record DenDoor(WorldPlace Place, Vector3 At, Vector3 Front, float 
 {
     /// <summary>Within how many meters of the front somebody can use it.</summary>
     public const float Reach = 2.6f;
-    public bool Dungeon => Place.Kind == PlaceKind.Dungeon;
+    public bool Dungeon => Ruined(Place);
+    /// <summary>Nobody sees a ruin come out of the ground: it waits until everybody is this far away.</summary>
+    public const float Unseen = 160;
+    private static bool Ruined(WorldPlace p) => p.Kind is PlaceKind.Dungeon or PlaceKind.Knot;
 
-    /// <summary>Every door of a world.</summary>
+    /// <summary>Every door of a world, those of cores that have yet to grow among them.</summary>
     /// <param name="height">The bare ground at a place of the game.</param>
     public static List<DenDoor> Of(SeedLand land, Func<float, float, float> height)
     {
         var all = new List<DenDoor>();
         foreach (var p in land.Earth.Places.Where(DungeonPlan.HasDoor))
         {
-            var (fx, fz) = DungeonPlan.Faces(land.Earth, p); var at = land.Here(p.X, p.Z); var front = at + new Vector2((float)fx, (float)fz) * (p.Kind == PlaceKind.Dungeon ? -2.4f : 2.2f);   // the ruin's door stands at its far end, and one walks between the columns to it
-            all.Add(new(p, new(at.X, height(at.X, at.Y), at.Y), new(front.X, height(front.X, front.Y) + (p.Kind == PlaceKind.Dungeon ? 0.4f : 0), front.Y), MathF.Atan2((float)fx, (float)fz)));
+            var (fx, fz) = DungeonPlan.Faces(land.Earth, p); var at = land.Here(p.X, p.Z); var front = at + new Vector2((float)fx, (float)fz) * (Ruined(p) ? -2.4f : 2.2f);   // the ruin's door stands at its far end, and one walks between the columns to it
+            all.Add(new(p, new(at.X, height(at.X, at.Y), at.Y), new(front.X, height(front.X, front.Y) + (Ruined(p) ? 0.4f : 0), front.Y), MathF.Atan2((float)fx, (float)fz)));
         }
         return all;
     }

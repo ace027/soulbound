@@ -19,7 +19,7 @@ public partial class Main
     /// <summary>The door the player was offered, or came in by.</summary>
     private Doors.Door? DoorHere => _denDoor ?? (_world.Wide is null ? null : _doors.Near(_player.Position));
 
-    private void BeginDens() { LeaveDen(); _dens.Clear(); }
+    private void BeginDens() { LeaveDen(); _dens.Clear(); _cores?.Whole(); }
 
     private DenState StateOf(string id) => _dens.TryGetValue(id, out var known) ? known : _dens[id] = new DenState(_world.Days.DayMinutes);
 
@@ -58,7 +58,7 @@ public partial class Main
     private void StepDen(float dt)
     {
         if (_den is not { } den) return; den.Step(dt, _world.Age, _player.Position); _world.Below = den.Power; if (_fallen is not null) return;
-        var place = _denDoor!.Place; var (x, z) = (place.X, place.Z); _hud.Place(DenName); if (_where is not null) _fight.Enter(den.Inner(_where.At(x, z)));
+        var place = _denDoor!.Place; var (x, z) = (place.X, place.Z); _hud.Place(DenName); if (_where is not null) _fight.Enter(den.Inner(Lifted(_where.At(x, z))));
         if (den.Cave && !den.Plan.Tunnel && _fight.AtPeace && den.Holds(_player.Position) && _fight.Explore(new Findable(place.Id, place.Land), den.Room(_player.Position)) is { } gained) { OnGained(gained); _hud.Notice("cave.found"); GD.Print($"Chamber {den.Room(_player.Position)} of {place.Id} for {gained.Xp:0} XP."); }
     }
 
@@ -69,7 +69,7 @@ public partial class Main
             if (den.Shrine is { } rest && _fight.AtPeace && _fight.LeyTo is null && _player.Position.DistanceTo(rest) < 3.4f) return ("ley.key", () => OpenShrine(""));
             return den.Offer(_player.Position, _fight.InFight, () => _travel = 0, OnFound);
         }
-        if (_fight.InFight || Dungeon.Under(_player.Position) || DoorHere is not { } door) return null; return (door.Place.Kind switch { PlaceKind.Dungeon => "enter.dungeon", PlaceKind.CaveMouth => IsFoot(door) ? "enter.up" : "enter.down", _ => "enter.cave" }, () => { _behind = door; _travel = 0; });
+        if (_fight.InFight || Dungeon.Under(_player.Position) || DoorHere is not { } door) return null; return (door.Place.Kind switch { PlaceKind.Dungeon or PlaceKind.Knot => "enter.dungeon", PlaceKind.CaveMouth => IsFoot(door) ? "enter.up" : "enter.down", _ => "enter.cave" }, () => { _behind = door; _travel = 0; });
     }
 
     /// <summary>The words over a door: whose it is and how strong they are inside, with a warning for whoever is no match for them.</summary>
@@ -79,12 +79,44 @@ public partial class Main
         var name = plan.Core is null ? "" : Areas.PlaceName(_content, plan.Id); _hud.Offer(strong ? word + ".strong" : word, name, least, most);
     }
 
+    // ---- cores that grow and break ------------------------------------------------------
+
+    private Cores? _cores;
+    /// <summary>How many cores each land had when the player was last told.</summary>
+    private int _coresTold;
+    private float _coresIn;
+
+    private RegionDef Lifted(RegionDef here) => _cores?.Lifted(here) ?? here;
+
+    private void BeginCores() { _cores = _world.Wide is { } land ? new Cores(_content, land.Earth, _link is null ? _world.Days.DayMinutes : Cores.RealDay) : null; if (_cores is null) return; if (_link is { } link) _world.Age = System.Math.Max(0, link.Age + link.Time); _coresTold = _cores.Grown(_world.Age); _doors.GrowAll(_cores, _world.Age); }
+
+    /// <summary>A life that comes back finds the land as it left it. Which cores are broken stands with the dens.</summary>
+    private void CoresAgain()
+    {
+        if (_cores is null) return; _cores.Whole(); _coresTold = _cores.Grown(_world.Age); _doors.GrowAll(_cores, _world.Age, _denDoor?.Place.Id);
+        foreach (var d in _doors.All) if (_dens.TryGetValue(d.Place.Id, out var den) && den.Dark && _doors.Plan(d.Place).Aspect is { } aspect) _cores.Broke(d.Place, aspect, _where!.At(d.Place.X, d.Place.Z));
+    }
+
+    /// <summary>A new core every week in every land. Whoever is in one hears of it, but not where it is.</summary>
+    private void StepCores(float dt)
+    {
+        if (_cores is null || (_coresIn -= dt) > 0) return; _coresIn = 0.5f; _doors.Grow(_cores, _world.Age, _player.Position); var grown = _cores.Grown(_world.Age); if (grown == _coresTold) return;
+        _coresTold = grown; if (_fallen is null && _fight.Region.Id != LandSet.Wellspring) _hud.Notice("core.grown", Areas.NameOf(_content, _fight.Region.Id)); GD.Print($"Day {_world.Age / _world.Days.DayMinutes / 60:0.0}: {grown} cores in each land.");
+    }
+
+    /// <summary>The core in here broke, and its knot unties.</summary>
+    private void Unties()
+    {
+        if (_den is not { Plan.Aspect: { } aspect } || _cores is null) { _hud.Notice("core.dark"); return; } var place = _denDoor!.Place; var more = _cores.Broke(place, aspect, _where!.At(place.X, place.Z));
+        if (more) _hud.Notice("core.unties", _content.Name("aspect", aspect)); else _hud.Notice("core.dark");
+    }
+
     // ---- saving ------------------------------------------------------------------------
 
     /// <summary>What happened in every den, and which one the player is in. A part of the save of its own, read before the rest of the play, so that everybody in there is in their place.</summary>
     private void KeepDens(Keeper k)
     {
         var ids = _dens.Keys.ToList(); var n = k.It(ids.Count); if (k.Loading) _dens.Clear(); for (var i = 0; i < n; i++) StateOf(k.Text(k.Loading ? "" : ids[i])).Keep(k);
-        var inside = k.It(_denDoor?.Place.Id); if (k.Loading && inside is not null && _doors.All.FirstOrDefault(d => d.Place.Id == inside) is { } door) { Dig(door); _den!.Visible = true; }
+        var inside = k.It(_denDoor?.Place.Id); if (k.Loading && inside is not null) _doors.GrowAll(_cores!, 0, inside); if (k.Loading && inside is not null && _doors.All.FirstOrDefault(d => d.Place.Id == inside) is { } door) { Dig(door); _den!.Visible = true; }
     }
 }

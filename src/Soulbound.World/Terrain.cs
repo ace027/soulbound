@@ -22,8 +22,10 @@ public sealed class Terrain(Patch patch, SeedLand? wide, Solids solid, Ruin? rui
     public SeedLand? Wide => wide;
     public Solids Solid => solid;
     /// <summary>What stands in the world beyond the hand-made ground.</summary>
-    public WideSolids? Beyond { get; } = wide is null ? null : new(wide, (x, z) => Patch.Holds(x, z) ? patch.Height(x, z) : wide.Height(x, z), built ?? [], posts, rocks);
+    public WideSolids? Beyond { get; private set; } = wide is null ? null : new(wide, (x, z) => Patch.Holds(x, z) ? patch.Height(x, z) : wide.Height(x, z), built ?? [], posts, rocks);
     public Dens? Dens => dens;
+    /// <summary>The same land for a world of its own, where something can come to stand that doesn't elsewhere.</summary>
+    public Terrain Own() { var own = (Terrain)MemberwiseClone(); own.Beyond = Beyond?.Own(); return own; }
 
     /// <summary>The height of the bare ground.</summary>
     public float Height(float x, float z) => ruin?.Spans(x, z) == true ? ruin.Floor : dens?.At(x, z) is >= 0 and var den ? dens[den].Floor(x, z) : wide is not null && !Patch.Holds(x, z) ? wide.Height(x, z) : patch.Height(x, z);

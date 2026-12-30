@@ -64,7 +64,7 @@ public partial class Main
 
     private void BeginCamps(WideLand land, Herds herds)
     {
-        _campSnares = _noSnares ? null : land.Life.Snares.ToLookup(s => s.Group); herds.Returned = g => { foreach (var k in _sprung.Keys.Where(k => k.Herd == g.Number).ToList()) _sprung[k] = _sprung[k] with { Due = true }; };
+        _campSnares = _noSnares ? null : land.Life.Snares.ToLookup(s => s.Group); herds.Returned = g => { _followed.Remove(g.Number); foreach (var k in _sprung.Keys.Where(k => k.Herd == g.Number).ToList()) _sprung[k] = _sprung[k] with { Due = true }; };
     }
 
     /// <summary>A camp wakes, and its snares lie where they always do.</summary>
