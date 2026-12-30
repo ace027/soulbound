@@ -277,7 +277,8 @@ public sealed partial class LiveCombat
         for (var i = 0; i < _later.Count; i++)
         {
             var h = _later[i]; if (Time < h.At) continue; _later.RemoveAt(i--); if (!h.Foe.Fights || Helpless || MetersTo(h.Foe) > Live.SwingMeters + Reach + Live.LaterHitSlack) continue;
-            if (Deal(h.Foe, h.Power, 0, blow: false, pierces: FormOf(h.Id)?.Plan.IgnoresArmor ?? 0, skilled: Skilled) is > 0 and var damage) AlsoHit?.Invoke(h.Foe, h.Id, damage + GiftRepeats(h.Foe, h.Power, FormOf(h.Id)?.Plan.IgnoresArmor ?? 0), 0);
+            var pierces = FormOf(h.Id)?.Plan.IgnoresArmor ?? 0; var damage = Deal(h.Foe, h.Power, 0, blow: false, pierces: pierces, skilled: Skilled); if (damage <= 0) continue;
+            damage += GiftRepeats(h.Foe, h.Power, pierces); AlsoHit?.Invoke(h.Foe, h.Id, damage, 0);
         }
         if (_wave is not null) WaveFlies(_wave);
         Presses(); foreach (var (foe, until) in _cowed) if (Time >= until || !foe.Alive) Recovers(foe);
