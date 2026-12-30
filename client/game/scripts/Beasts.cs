@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Soulbound.Played;
 using Soulbound.Rules;
 
 namespace Soulbound.Game;
@@ -98,14 +99,17 @@ public partial class Main
 
     private bool Open => _world.Below is null && !_fight.Deep && _travel < 0;
 
+    private int _calls = -1;
+
     /// <summary>Call the mount, or get off it.</summary>
     private void CallMount()
     {
-        if (_fight.Riding || _fight.MountIn > 0) { _fight.GetOff(); return; }
+        if (_fight.Riding || _fight.MountIn > 0) { _fight.GetOff(); if (_link is not null) AskFor(TendKind.GetOff); return; }
+        if (_link is not null) { _calls = _link.Press(Press.Tend, (int)TendKind.Call); return; }
         switch (_fight.Call(Open))
         {
             case MountUse.Started:
-                var kind = Companion.Looks(_fight.Pack.Mount!.Kind); _steed?.QueueFree(); AddChild(_steed = new Steed()); _steed.Setup(kind, _world, _world.On(_player.Position.X - _player.Facing.X * 16, _player.Position.Z - _player.Facing.Z * 16)); _player.Saddle = _steed.Back; break;
+                var kind = Kind.Tamed(_fight.Pack.Mount!.Kind); _steed?.QueueFree(); AddChild(_steed = new Steed()); _steed.Setup(kind, _world, _world.On(_player.Position.X - _player.Facing.X * 16, _player.Position.Z - _player.Facing.Z * 16)); _player.Saddle = _steed.Back; break;
             case MountUse.NoMount: _hud.Notice("beast.no_mount"); break; case MountUse.WontCarry: _hud.Notice("beast.wont_carry", Named(_fight.Pack.Mount!.Kind)); break;
             case MountUse.InFight: _hud.Notice("beast.not_in_fight"); break; case MountUse.NoRoom: _hud.Notice("beast.no_room"); break;
         }
@@ -114,7 +118,7 @@ public partial class Main
     private void StepSteed(float dt)
     {
         if (_fight.Riding && !Open) _fight.GetOff();
-        if (_steed is null) { if (!_fight.Riding && _fight.MountIn <= 0) return; AddChild(_steed = new Steed()); _steed.Setup(Companion.Looks(_fight.Pack.Mount!.Kind), _world, _player.Position); _player.Saddle = _steed.Back; }   // a game that was closed on its back
+        if (_steed is null) { if (!_fight.Riding && _fight.MountIn <= 0) return; AddChild(_steed = new Steed()); _steed.Setup(Kind.Tamed(_fight.Pack.Mount!.Kind), _world, _fight.Riding ? _player.Position : _world.On(_player.Position.X - _player.Facing.X * 16, _player.Position.Z - _player.Facing.Z * 16)); _player.Saddle = _steed.Back; }   // a game that was closed on its back
         if (_fight.Riding) _steed.Carries(_player, dt); else if (_fight.MountIn > 0) _steed.Comes(_player.Position, 1 - (float)(_fight.MountIn / _content.Config.Spec.Taming.MountCallSeconds)); else { _steed.Leaves(dt); if (_steed.Over) { _effects.Dust(_steed.Position, 8); _steed.QueueFree(); _steed = null; } }
     }
 
@@ -127,11 +131,11 @@ public partial class Main
         if (_tending is not null || _bag is not null || _skills is not null || _weaving is not null || _tree is not null || _change is not null || _talk is not null || _craft is not null || _quests is not null || _player.Down) return;
         if (!_fight.Pack.All.Any()) { _hud.Notice("beast.none"); return; }
         if (!MayEvolve) { _hud.Notice("beast.not_now"); return; }
-        Pause(true); AddChild(_tending = new BeastScreen()); _tending.Closed += CloseBeasts; _tending.Called += () => { CloseBeasts(); CallMount(); }; _tending.Changed += GatherBeasts;
-        _tending.Setup(_content, _fight, b => _beasts.Find(c => c.Beast == b) is not { } c || c.Position.DistanceTo(_player.Position) < 6); if (_bot is null) Hold(false);
+        if (_link is null) Pause(true); else _hud.Visible = false; AddChild(_tending = _link is null ? new BeastScreen() : new BeastScreen { Asks = AskFor }); _tending.Closed += CloseBeasts; _tending.Called += () => { CloseBeasts(); CallMount(); }; if (_link is null) _tending.Changed += GatherBeasts;
+        _tending.Setup(_content, _fight, _link is not null ? b => Mine(b) is not { } c || c.Position.DistanceTo(_player.Position) < Played.Companions.Reach : b => _beasts.Find(c => c.Beast == b) is not { } c || c.Position.DistanceTo(_player.Position) < 6); if (_bot is null) Hold(false);
     }
 
-    private void CloseBeasts() { _tending?.QueueFree(); _tending = null; Pause(false); if (_bot is null && !_tryGifts) Hold(true); }
+    private void CloseBeasts() { _tending?.QueueFree(); _tending = null; if (_link is null) Pause(false); else _hud.Visible = true; if (_bot is null && !_tryGifts) Hold(true); }
 
     /// <summary>The page takes its own keys, so nothing pressed there reaches the game.</summary>
     private void BeastsInput(InputEvent e)
@@ -152,6 +156,9 @@ public partial class BeastScreen : CanvasLayer
     private float _age;
 
     public event Action? Closed, Called, Changed;
+    /// <summary>In a world that a server decides: what is asked for. The page shows what came of it when the life is told again.</summary>
+    public Action<TendKind, TamedBeast>? Asks { get; init; }
+    internal void Take(LiveCombat fight) { _fight = fight; if (_leaving is { } old) _leaving = fight.Pack.All.FirstOrDefault(b => b.Who == old.Who); if (!fight.Pack.All.Any()) Closed?.Invoke(); else Lay(Choices.FirstOrDefault(c => c.Value.HasFocus()).Key); }
     /// <summary>What can be pressed, such as "feed.0" for the first one. The mount comes last.</summary>
     internal Dictionary<string, Button> Choices { get; } = [];
 
@@ -180,6 +187,8 @@ public partial class BeastScreen : CanvasLayer
         return string.Join("  ·  ", new[] { health, Say("loyalty", $"{b.Loyalty:0}"), b.FedToday ? Say("fed") : "", mood }.Where(w => w != ""));
     }
 
+    private void Do(TendKind what, TamedBeast beast, Action here) { if (Asks is { } asks) asks(what, beast); else here(); }
+
     private void Lay(string? focus = null)
     {
         foreach (var old in _rows.GetChildren()) { _rows.RemoveChild(old); old.QueueFree(); }
@@ -194,16 +203,16 @@ public partial class BeastScreen : CanvasLayer
         var state = Hud.Text(Hud.Body, 15, new Color("dde3f0")); state.Text = State(_content, _fight, b, brief: false); var row = Hud.Stack<HBoxContainer>(10); var near = _near(b);
         void Add(string id, string words, bool may, Action then) { var k = $"{id}.{n}"; var button = Ui.Button(words, false, () => { then(); if (IsInstanceValid(this) && !IsQueuedForDeletion()) Lay(k); }); button.Disabled = !may; button.FocusMode = may ? Control.FocusModeEnum.All : Control.FocusModeEnum.None; button.CustomMinimumSize = new Vector2(196, 42); Choices[k] = button; row.AddChild(button); }
         if (_fight.Pack.Waits(b)) return Ui.Panel(name, state);   // out of reach until the player is back at the door
-        if (_leaving == b) { Add("release", Say("release_sure"), true, () => { _fight.Release(b); _leaving = null; Changed?.Invoke(); if (!_fight.Pack.All.Any()) Closed?.Invoke(); }); Add("stay", Say("stay"), true, () => _leaving = null); }
+        if (_leaving == b) { Add("release", Say("release_sure"), true, () => { Do(TendKind.Release, b, () => _fight.Release(b)); _leaving = null; Changed?.Invoke(); if (!_fight.Pack.All.Any()) Closed?.Invoke(); }); Add("stay", Say("stay"), true, () => _leaving = null); }
         else
         {
             var eats = _fight.FoodFor(b.Kind); var stands = b.FellAt is null;
-            if (stands) Add("feed", b.FedToday ? Say("fed_today") : eats is null ? Say("no_food", string.Join(", ", _content.Config.Spec.Taming.Beasts[b.Kind].Eats.Select(f => Say($"eats.{f}")))) : Say("feed", _content.Name("material", eats)), !b.FedToday && eats is not null, () => _fight.Feed(b));
-            else Add("revive", near ? _fight.RevivalFor(b) is { } saves ? Say("revive", _content.Name("material", saves)) : Say("no_revival") : Say("too_far"), near && _fight.RevivalFor(b) is not null, () => _fight.Revive(b));
-            if (stands && !mount && b.Health < 1) Add("bandage", b.MendsFor > 0 ? Say("mending") : Say("bandage"), _fight.BandageFor(b) is not null, () => _fight.Bandage(b));
-            if (stands && !mount && _fight.Pack.MustChoose) Add("along", Say(_fight.Pack.ComesAlong(b) ? "comes_along" : "take_along"), !_fight.Pack.ComesAlong(b), () => _fight.Pack.Prefer(b));
+            if (stands) Add("feed", b.FedToday ? Say("fed_today") : eats is null ? Say("no_food", string.Join(", ", _content.Config.Spec.Taming.Beasts[b.Kind].Eats.Select(f => Say($"eats.{f}")))) : Say("feed", _content.Name("material", eats)), !b.FedToday && eats is not null, () => Do(TendKind.Feed, b, () => _fight.Feed(b)));
+            else Add("revive", near ? _fight.RevivalFor(b) is { } saves ? Say("revive", _content.Name("material", saves)) : Say("no_revival") : Say("too_far"), near && _fight.RevivalFor(b) is not null, () => Do(TendKind.Revive, b, () => _fight.Revive(b)));
+            if (stands && !mount && b.Health < 1) Add("bandage", b.MendsFor > 0 ? Say("mending") : Say("bandage"), _fight.BandageFor(b) is not null, () => Do(TendKind.Bandage, b, () => _fight.Bandage(b)));
+            if (stands && !mount && _fight.Pack.MustChoose) Add("along", Say(_fight.Pack.ComesAlong(b) ? "comes_along" : "take_along"), !_fight.Pack.ComesAlong(b), () => Do(TendKind.Prefer, b, () => _fight.Pack.Prefer(b)));
             if (mount) Add("call", Say("call"), _fight.Pack.Carries, () => Called?.Invoke());
-            else if (stands && _content.Config.Spec.Taming.Beasts[b.Kind].Mount) Add("saddle", Say("saddle"), true, () => { _fight.Saddle(b); Changed?.Invoke(); });
+            else if (stands && _content.Config.Spec.Taming.Beasts[b.Kind].Mount) Add("saddle", Say("saddle"), true, () => { Do(TendKind.Saddle, b, () => _fight.Saddle(b)); Changed?.Invoke(); });
             Add("release", Say("release"), true, () => _leaving = b);
         }
         return !mount && b.FellAt is null && _fight.Pack.WeakerInside ? Ui.Panel(name, state, Ui.Para(Say("weaker_inside"), new Color("aab4c8")), row) : Ui.Panel(name, state, row);

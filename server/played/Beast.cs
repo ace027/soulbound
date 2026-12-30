@@ -64,8 +64,11 @@ public sealed class Beast : IBody
     /// <summary>A bolt arrives when it gets there, and only now is it known how far it flies.</summary>
     void IBody.Strikes(Move move, Vector3 prey) { if (move.Bolt) BlowAt = _region.Now + Mind.BlowIn!.Value; }
 
+    /// <summary>It went along with a player, and nothing of it is left here.</summary>
+    public bool Taken { get; internal set; }
+
     /// <summary>It has stood up anew.</summary>
-    internal void Made() { Turn++; NextAttack = 0; Array.Fill(_trail, (_region.Now, Mind.Home.Down())); _region.Healed(this); }
+    internal void Made() { Turn++; Taken = false; if (_region.Content.Config.Spec.Taming.Beasts.ContainsKey(Kind.Id)) Foe.Who = _region.NameFor(Kind.Id); NextAttack = 0; Array.Fill(_trail, (_region.Now, Mind.Home.Down())); _region.Healed(this); }
 
     /// <summary>Where it stood at a moment not long ago. Blows are judged by what the player saw.</summary>
     public Vector2 Where(double at)
